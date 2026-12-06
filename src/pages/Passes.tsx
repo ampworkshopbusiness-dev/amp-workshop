@@ -10,19 +10,11 @@ import { pageMeta } from "../config/pages";
 import type { PlanId } from "../config/membership";
 import { confirmCheckout, probeCheckout, startCheckout } from "../lib/membership";
 import { captchaConfigured, solve } from "../lib/captcha";
+import { PlanCards } from "../components/money/PlanCards";
 
 const premiumCauses = symptoms.flatMap((s) =>
   s.causes.filter((c) => c.premium).map((c) => ({ symptom: s, cause: c })),
 );
-
-/**
- * Which card is which plan is a rendering decision, not wording. The free tier gets the
- * ghost button and the muted price; the two paid cards are checkout buttons. `copy.ts`
- * asks that tier entries are added rather than reordered, which is what makes an index
- * safe to hang this on.
- */
-const FREE_TIER = 0;
-const PAID_PLANS: (PlanId | null)[] = [null, "monthly", "yearly"];
 
 type CheckoutState = "idle" | "confirming" | "success" | "cancelled" | "failed";
 
@@ -155,61 +147,7 @@ export function Passes() {
         </p>
       )}
 
-      <div style={{ display: "grid", gap: 13, gridTemplateColumns: "repeat(auto-fill, minmax(272px, 1fr))" }}>
-        {copy.passes.tiers.map((t, i) => {
-          const forever = i === FREE_TIER;
-          const plan = PAID_PLANS[i] ?? null;
-          return (
-            <div
-              key={t.name}
-              className="card-tint"
-              style={{ "--tint": t.tone, display: "grid", gap: 12 } as CSSProperties}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-                <h2 className="t-h3" style={{ color: t.tone }}>
-                  {t.name}
-                </h2>
-                <span className="t-num" style={{ fontSize: 14.5, color: forever ? "var(--muted)" : t.tone }}>
-                  {t.price}
-                </span>
-              </div>
-              <p className="t-sm" style={{ margin: 0, maxWidth: "none" }}>
-                {t.line}
-              </p>
-              <ul className="list" style={{ "--tone": t.tone, margin: 0, maxWidth: "none" } as CSSProperties}>
-                {t.includes.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-                {t.exclude.map((item) => (
-                  <li key={item} className="muted">
-                    <span aria-hidden>{copy.passes.notWord} </span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              {forever ? (
-                <Link to="/diagnose" className="btn btn-ghost" style={{ marginTop: "auto" }}>
-                  {t.cta}
-                </Link>
-              ) : unlocked ? (
-                <Link to="/account" className="btn btn-ghost" style={{ marginTop: "auto" }}>
-                  {copy.passes.manageCta}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ marginTop: "auto" }}
-                  disabled={configured !== true || busyPlan !== null || !plan}
-                  onClick={() => plan && void buy(plan)}
-                >
-                  {plan && busyPlan === plan ? copy.passes.opening : t.cta}
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      <PlanCards configured={configured} unlocked={unlocked} busyPlan={busyPlan} onBuy={(plan) => void buy(plan)} />
 
       <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.65, margin: "14px 0 0", maxWidth: "72ch" }}>
         {copy.passes.smallPrint}

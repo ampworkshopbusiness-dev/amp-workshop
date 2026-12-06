@@ -7,6 +7,7 @@ import type { PlanId } from "../config/membership";
 import { fetchMembership, forgetMember, memberAction, startCheckout, type MembershipStatus } from "../lib/membership";
 import { linkEmail, restoreByEmail, useBike } from "../lib/customer";
 import { captchaConfigured, solve } from "../lib/captcha";
+import { PlanCards } from "../components/money/PlanCards";
 import { Tour, tourSeen } from "../components/money/Tour";
 
 /**
@@ -265,25 +266,11 @@ export function Account() {
             </p>
           )}
 
-          {/* Membership options right where the question lands: signed in, no plan, buy here. */}
-          <div style={{ display: "grid", gap: 8 }}>
+          {/* The same boxes as the membership page, right where the question lands:
+              signed in, no plan, buy here. Once a plan runs, this whole block is gone. */}
+          <div style={{ display: "grid", gap: 10 }}>
             <span className="muted" style={{ fontSize: 12.5 }}>{copy.account.plansLead}</span>
-            <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
-              {copy.passes.tiers.slice(1).map((t, i) => {
-                const plan: PlanId = i === 0 ? "monthly" : "yearly";
-                return (
-                  <button
-                    key={t.name}
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={planBusy !== null}
-                    onClick={() => void buy(plan)}
-                  >
-                    {t.cta} · {t.price}
-                  </button>
-                );
-              })}
-            </div>
+            <PlanCards configured={data.configured} unlocked={false} busyPlan={planBusy} onBuy={(plan) => void buy(plan)} />
             {planError && (
               <span style={{ color: "var(--danger)", fontSize: 13 }} role="alert">{planError}</span>
             )}
