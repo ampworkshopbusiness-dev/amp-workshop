@@ -76,6 +76,50 @@ export const BASE = PLACES[0];
 export const HOTSPOTS = PLACES.slice(1);
 
 /**
+ * The town the site names as its curb drop-off point, resolved from the same string
+ * the prose quotes.
+ *
+ * The name lives in `site.service.dropoffTown` so it can be reworded from a phone, and
+ * the coordinates have to follow it: a highlighted marker on the map pointing at one
+ * town while every sentence names another is the exact drift this file exists to
+ * prevent. Falls back to Cupertino, the town the owner gave, if the name stops matching
+ * anything here.
+ */
+export function dropoffPlace(town: string): Place {
+  const wanted = town.trim().toLowerCase();
+  return (
+    PLACES.find((p) => p.name.toLowerCase() === wanted) ??
+    PLACES.find((p) => p.id === "cupertino") ??
+    BASE
+  );
+}
+
+/** `near` and `past` both mean push it; `mention` means leave it in the panel. */
+export type DropoffMode = "near" | "past" | "mention";
+
+/**
+ * Whether the page should push a curb drop-off or simply mention it.
+ *
+ * Two independent reasons, and the order matters: a point can be both close to the
+ * curb and past the line, and the useful sentence there is the distance they can see,
+ * not the radius they are outside.
+ *
+ * The callout itself is deliberately absent from this decision. It pays for the drive
+ * the van makes, so it applies in every town including the one with the curb, and the
+ * page says so rather than letting a place name read as a discount.
+ */
+export function dropoffMode(
+  baseMiles: number,
+  curbMiles: number,
+  radiusMiles: number,
+  curbRadiusMiles: number,
+): DropoffMode {
+  if (curbMiles <= curbRadiusMiles) return "near";
+  if (baseMiles > radiusMiles) return "past";
+  return "mention";
+}
+
+/**
  * Surrounding cities, same source. These are map furniture rather than promises:
  * they let someone place their own town against the ring. Distances are computed,
  * never stored, so a radius change cannot leave a stale number behind.
@@ -147,6 +191,18 @@ export interface TravelEstimate {
 export function travelEstimate(oneWayMiles: number): TravelEstimate {
   const roadOneWay = oneWayMiles * ROAD_FACTOR;
   return { roadOneWay, roadRoundTrip: roadOneWay * 2, usd: (roadOneWay * 2) / TRAVEL_MILES_PER_USD };
+}
+
+/**
+ * What a visit is billed: the flat callout, or the drive when the drive is more. The
+ * bigger number replaces the smaller one, it never stacks on top of it.
+ *
+ * Named here because three surfaces quote it - the drive card, the drop-off note and
+ * the worked examples - and two spellings of the same rule is how a page ends up
+ * quoting itself a price it does not charge.
+ */
+export function visitFee(oneWayMiles: number, calloutUsd: number): number {
+  return Math.max(calloutUsd, Math.round(travelEstimate(oneWayMiles).usd));
 }
 
 /** The named place a point is closest to - used to orient someone tapping blindly. */

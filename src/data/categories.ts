@@ -71,6 +71,7 @@ export const site: SiteMeta = {
     hourlyRateUsd: 40,
     calloutUsd: 10,
     dropoffTown: "Cupertino",
+    dropoffMiles: 10,
     payment: "Zelle or cash",
     availability: "7 days a week, around a class schedule",
     replyPromise: "Same-day reply",

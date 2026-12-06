@@ -12,6 +12,7 @@ import {
   type Place,
 } from "../../data/geo";
 import { placeLabels, type LabelRequest } from "./mapLabels";
+import { copy } from "../../data/copy";
 
 interface View {
   x: number;
@@ -81,6 +82,8 @@ const useMeasured = typeof window === "undefined" ? useEffect : useLayoutEffect;
  */
 export function AreaMap({
   base,
+  dropoff,
+  dropoffMiles,
   hotspots,
   radiusMiles,
   probe,
@@ -88,8 +91,11 @@ export function AreaMap({
   user,
 }: {
   base: Place;
-  hotspots: Place[];
+  /** The curb town, drawn as a base of its own rather than as one more dot. */
+  dropoff: Place;
+  dropoffMiles: number;
   radiusMiles: number;
+  hotspots: Place[];
   probe: LatLng | null;
   onProbe: (p: LatLng) => void;
   user: LatLng | null;
@@ -162,6 +168,8 @@ export function AreaMap({
   const u = (n: number) => +(n * upx).toFixed(3);
   const [bx, by] = project(base);
   const r = +(radiusMiles * UNITS_PER_MILE).toFixed(2);
+  const [dx, dy] = project(dropoff);
+  const dr = +(dropoffMiles * UNITS_PER_MILE).toFixed(2);
   /**
    * The scale bar is a round distance that fits the frame it is drawn in.
    *
@@ -197,9 +205,14 @@ export function AreaMap({
    * instead of the frame emptying out and refilling.
    */
   const frameTowns = useMemo(() => {
-    if (view.w > 150) return STATE_CITIES;
-    return [...hotspots.map((h) => ({ name: h.name, lat: h.lat, lon: h.lon })), ...CONTEXT];
-  }, [hotspots, view.w]);
+    const named =
+      view.w > 150
+        ? STATE_CITIES
+        : [...hotspots.map((h) => ({ name: h.name, lat: h.lat, lon: h.lon })), ...CONTEXT];
+    // The curb gets a base marker of its own; an ordinary dot under it would just
+    // be the same town drawn twice, once in the wrong register.
+    return named.filter((t) => t.name !== dropoff.name);
+  }, [dropoff.name, hotspots, view.w]);
 
   /**
    * The named places the map knows about, base and towns alike.
@@ -209,14 +222,14 @@ export function AreaMap({
    * name.
    */
   const namedPlaces = useMemo(() => {
-    const all = [base, ...hotspots, ...frameTowns];
+    const all = [base, dropoff, ...hotspots, ...frameTowns];
     const seen = new Set<string>();
     return all.filter((p) => {
       if (seen.has(p.name)) return false;
       seen.add(p.name);
       return true;
     });
-  }, [base, frameTowns, hotspots]);
+  }, [base, dropoff, frameTowns, hotspots]);
 
   /**
    * The town the probe is sitting on, if it is sitting on one.
@@ -249,6 +262,9 @@ export function AreaMap({
       .filter((t) => t.px[0] > -12 && t.px[0] < box.w + 12 && t.px[1] > -12 && t.px[1] < view.h * scale + 12);
 
     const basePx = toPx([bx, by]);
+    const dropPx = toPx([dx, dy]);
+    // The probe is standing on the curb; one name is enough.
+    const onCurb = !!probe && probeMatch?.name === dropoff.name;
 
     const requests: LabelRequest[] = [
       {
@@ -261,6 +277,22 @@ export function AreaMap({
         priority: 0,
         tone: "base",
       },
+      // Ahead of the towns and level with the probe: the curb is the thing a reader
+      // is being asked to consider, so it keeps its name when space is short.
+      ...(onCurb
+        ? []
+        : [
+            {
+              key: "dropoff",
+              text: dropoff.name,
+              x: dropPx[0],
+              y: dropPx[1],
+              r: 10,
+              size: 12,
+              priority: 1,
+              tone: "dropoff" as const,
+            },
+          ]),
     ];
 
     if (probe) {
@@ -295,6 +327,7 @@ export function AreaMap({
 
     const dots = [
       { x: basePx[0], y: basePx[1], r: 12 },
+      { x: dropPx[0], y: dropPx[1], r: 10 },
       ...towns.map((t) => ({ x: t.px[0], y: t.px[1], r: 3.4 })),
     ];
     if (probe) {
@@ -313,7 +346,21 @@ export function AreaMap({
     });
 
     return placeLabels(requests, dots);
-  }, [base, barUnits, box.w, frameTowns, probe, probeMatch, upx, user, view.h, view.x]);
+  }, [
+    base,
+    barUnits,
+    box.w,
+    dx,
+    dy,
+    dropoff.name,
+    frameTowns,
+    probe,
+    probeMatch,
+    upx,
+    user,
+    view.h,
+    view.x,
+  ]);
 
   return (
     <div style={{ position: "relative" }}>
@@ -323,7 +370,7 @@ export function AreaMap({
         preserveAspectRatio="xMidYMid meet"
         onClick={pick}
         role="img"
-        aria-label={`Map of the towns around ${base.name} with a ${radiusMiles} mile service circle drawn on it. Tap anywhere on the map to measure how far that point is from the base.`}
+        aria-label={`Map of the towns around ${base.name} with a ${radiusMiles} mile service circle drawn on it, and a ${dropoffMiles} mile circle around the ${dropoff.name} drop-off point. Tap anywhere on the map to measure how far that point is from the base.`}
         style={{
           display: "block",
           width: "100%",
@@ -370,6 +417,26 @@ export function AreaMap({
           strokeDasharray={`${u(5)} ${u(4)}`}
         />
 
+        {/*
+         * The curb's own catchment. Amber, because the owner asked for the curb to be
+         * the yellow thing on the map - which is why the tapped point moved to violet
+         * rather than sharing the hue. A tighter dash than the service ring on purpose:
+         * two circles mean two different promises, and the line style is the cheapest
+         * way to say which is which. No wash - the mobile area is the thing that fills,
+         * and a second fill would read as one bigger blob.
+         */}
+        <circle
+          className="map-ring"
+          cx={dx}
+          cy={dy}
+          r={dr}
+          fill="none"
+          stroke="var(--warn)"
+          strokeWidth={u(1.2)}
+          strokeDasharray={`${u(3)} ${u(3)}`}
+          opacity={0.85}
+        />
+
         {frameTowns.map((t) => {
           const [x, y] = project(t);
           // The probe is standing on this town; one marker is enough.
@@ -395,7 +462,7 @@ export function AreaMap({
             y1={by}
             x2={probeXY[0]}
             y2={probeXY[1]}
-            stroke="var(--warn)"
+            stroke="var(--violet)"
             strokeWidth={u(1.5)}
             strokeDasharray={`${u(4)} ${u(4)}`}
           />
@@ -407,6 +474,21 @@ export function AreaMap({
             d={`M${bx},${by - u(15)} L${bx + u(7)},${by} L${bx},${by + u(6.5)} L${bx - u(7)},${by} Z`}
             fill="var(--volt)"
             stroke="var(--on-volt)"
+            strokeWidth={u(1.1)}
+          />
+        </g>
+
+        {/*
+         * The curb, a size smaller than the base and in the map's yellow: it is a place
+         * bikes arrive at, not the place the van leaves from, and the map has to keep
+         * those two apart while still making the curb the loudest dot on it.
+         */}
+        <g className="map-base">
+          <circle cx={dx} cy={dy} r={u(9)} fill="none" stroke="var(--warn)" strokeWidth={u(1.1)} opacity={0.75} />
+          <path
+            d={`M${dx},${dy - u(11)} L${dx + u(5.4)},${dy} L${dx},${dy + u(5)} L${dx - u(5.4)},${dy} Z`}
+            fill="var(--warn)"
+            stroke="var(--on-warn)"
             strokeWidth={u(1.1)}
           />
         </g>
@@ -423,8 +505,8 @@ export function AreaMap({
             cx={probeXY[0]}
             cy={probeXY[1]}
             r={u(5.6)}
-            fill="var(--warn)"
-            stroke="var(--on-warn)"
+            fill="var(--violet)"
+            stroke="var(--map-land)"
             strokeWidth={u(1.3)}
           />
         ) : null}
@@ -437,8 +519,14 @@ export function AreaMap({
             textAnchor={l.anchor}
             dominantBaseline="central"
             fontSize={+(l.size * upx).toFixed(3)}
-            fontWeight={l.tone === "base" ? 700 : 500}
-            fill={l.tone === "probe" ? "var(--warn)" : "var(--text)"}
+            fontWeight={l.tone === "base" || l.tone === "dropoff" ? 700 : 500}
+            fill={
+              l.tone === "probe"
+                ? "var(--violet)"
+                : l.tone === "dropoff"
+                  ? "var(--warn)"
+                  : "var(--text)"
+            }
             stroke="var(--map-land)"
             strokeWidth={+(3 * upx).toFixed(3)}
             strokeLinejoin="round"
@@ -486,6 +574,17 @@ export function AreaMap({
         </span>
         <span className="map-legend-item">
           <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true" focusable="false">
+            <path
+              d="M9,2.6 L12.6,7 L9,11.4 L5.4,7 Z"
+              fill="var(--warn)"
+              stroke="var(--on-warn)"
+              strokeWidth="1"
+            />
+          </svg>
+          {copy.coverage.legendDropoff}
+        </span>
+        <span className="map-legend-item">
+          <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true" focusable="false">
             <circle cx="9" cy="7" r="2.6" fill="var(--muted-2)" />
           </svg>
           a town
@@ -494,7 +593,7 @@ export function AreaMap({
 
       <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.6, margin: "9px 0 0" }}>
         Every dot is a town, placed where it is. The circle is how far I travel from the base, measured
-        in a straight line.
+        in a straight line. {copy.coverage.mapCurbNote}
       </p>
 
       <button

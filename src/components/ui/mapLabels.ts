@@ -30,7 +30,7 @@ export interface LabelRequest {
   size: number;
   /** Lower runs first and gets first pick of the positions. */
   priority: number;
-  tone: "base" | "town" | "probe";
+  tone: "base" | "dropoff" | "town" | "probe";
 }
 
 export interface PlacedLabel extends LabelRequest {

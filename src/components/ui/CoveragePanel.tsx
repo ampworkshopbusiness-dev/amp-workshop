@@ -11,9 +11,13 @@ import {
   ROAD_FACTOR,
   TRAVEL_MILES_PER_USD,
   coverage,
+  dropoffMode,
+  dropoffPlace,
   milesBetween,
   nearestPlace,
   travelEstimate,
+  visitFee,
+  type DropoffMode,
   type LatLng,
 } from "../../data/geo";
 
@@ -60,10 +64,11 @@ function TravelCard({ oneWayMiles, calloutUsd }: { oneWayMiles: number; calloutU
   const t = travelEstimate(oneWayMiles);
   // Two numbers, and the page has to say which one it is showing: `drive` is what the
   // trip costs to run, `fee` is what the visit is billed - the bigger of the drive and
-  // the flat rate. The headline is the fee, because that is the number being paid; the
-  // drive figure only belongs in the sentence that explains it.
+  // the flat rate, from the same helper the worked examples use. The headline is the
+  // fee, because that is the number being paid; the drive figure only belongs in the
+  // sentence that explains it.
   const drive = Math.round(t.usd);
-  const fee = Math.max(calloutUsd, drive);
+  const fee = visitFee(oneWayMiles, calloutUsd);
   const past = drive > calloutUsd;
   const c = copy.coverage;
   return (
@@ -115,23 +120,73 @@ function TravelCard({ oneWayMiles, calloutUsd }: { oneWayMiles: number; calloutU
 }
 
 /**
- * The way to book that makes the drive maths irrelevant.
+ * The way to book that makes the drive maths irrelevant - and the reason this reader
+ * should or should not be walked toward it.
  *
- * Sits under `TravelCard` rather than inside it: a drop-off has no drive to price, so
- * folding it into that arithmetic would blur two different numbers. Offered for any
- * probe, including one outside the line - taking a bike to a curb costs the bench
- * nothing extra however far the reader drove to get it there. The address is
- * deliberately absent; it goes in the reply once the job is booked.
+ * One rule from `geo.ts` picks between three states: `near` when the curb is a short
+ * trip for them, `past` when there is no house call to book in the first place, and
+ * `mention` for everyone else - close to the base and far from the curb, where a visit
+ * is simply the easier option and pushing the curb would lose the job. Only the first
+ * two get the volt treatment; the third stays a flat sentence so the panel is not
+ * shouting at someone the rule does not apply to.
+ *
+ * The fact every state keeps straight: the callout pays for the drive the van makes, so
+ * a visit to the curb town is not free - only the handoff at the curb is. The address
+ * stays off the page; it goes in the reply once the job is booked.
  */
-function DropoffNote() {
+function DropoffNote({
+  town,
+  mode,
+  curbMiles,
+  curbRadiusMiles,
+  pastMiles,
+  fee,
+}: {
+  town: string;
+  mode: DropoffMode;
+  curbMiles: number;
+  /** The ring the map draws, which is what the `near` sentence quotes. */
+  curbRadiusMiles: number;
+  pastMiles: number;
+  fee: number;
+}) {
   const c = copy.coverage;
+  const pushed = mode !== "mention";
   return (
-    <div className="panel" style={{ padding: 16 }}>
+    <div
+      className="panel"
+      style={{
+        padding: 16,
+        // Amber, matching the curb on the map above it: one place, one color, even
+        // though the site's own accent is green.
+        borderColor: pushed ? "var(--warn)" : undefined,
+        background: pushed ? "color-mix(in oklab, var(--warn) 7%, transparent)" : undefined,
+      }}
+    >
       <p style={{ fontSize: 14.5, fontWeight: 700, margin: 0 }}>
-        {c.dropoffTitle} {site.service.dropoffTown}
+        {c.dropoffTitle} {town}
       </p>
-      <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.68, margin: "8px 0 0" }}>
-        {c.dropoffBody}
+      <p className={pushed ? undefined : "muted"} style={{ fontSize: 14.2, lineHeight: 1.68, margin: "8px 0 0" }}>
+        {mode === "near" ? (
+          <>
+            {c.dropoffWhyNearBefore}
+            {curbRadiusMiles}
+            {c.dropoffWhyNearMiddle}
+            {fee}
+            {c.dropoffWhyNearAfter}
+          </>
+        ) : mode === "past" ? (
+          <>
+            {c.dropoffWhyPastBefore}
+            {pastMiles.toFixed(0)}
+            {c.dropoffWhyPastMiddle}
+            {curbMiles.toFixed(0)}
+            {c.dropoffWhyPastAfter}
+          </>
+        ) : (
+          c.dropoffBody
+        )}
+        {pushed ? ` ${c.dropoffPushBody}` : null}
       </p>
     </div>
   );
@@ -158,9 +213,16 @@ export function CoveragePanel() {
   const [zipError, setZipError] = useState("");
   const [gpsError, setGpsError] = useState("");
 
+  /** The curb the panel measures against, resolved from the town the settings name. */
+  const curb = dropoffPlace(s.dropoffTown);
   const miles = probe ? milesBetween(BASE, probe) : null;
+  const curbMiles = probe ? milesBetween(curb, probe) : null;
   const band = miles === null ? null : coverage(miles, s.radiusMiles);
   const nearest = probe ? nearestPlace(probe) : null;
+  const mode: DropoffMode =
+    miles === null || curbMiles === null
+      ? "mention"
+      : dropoffMode(miles, curbMiles, s.radiusMiles, s.dropoffMiles);
 
   function fromMap(p: LatLng) {
     const n = nearestPlace(p);
@@ -224,6 +286,8 @@ export function CoveragePanel() {
       <div className="coverage-map" style={{ minWidth: 0 }}>
         <AreaMap
           base={BASE}
+          dropoff={curb}
+          dropoffMiles={s.dropoffMiles}
           hotspots={HOTSPOTS}
           radiusMiles={s.radiusMiles}
           probe={probe}
@@ -342,21 +406,46 @@ export function CoveragePanel() {
           <TravelCard oneWayMiles={miles} calloutUsd={s.calloutUsd} />
         ) : null}
 
-        {band ? <DropoffNote /> : null}
+        {band && miles !== null && curbMiles !== null ? (
+          <DropoffNote
+            town={curb.name}
+            mode={mode}
+            curbMiles={curbMiles}
+            curbRadiusMiles={s.dropoffMiles}
+            pastMiles={Math.max(0, miles - s.radiusMiles)}
+            fee={visitFee(miles, s.calloutUsd)}
+          />
+        ) : null}
       </aside>
 
-      {band === "outside" ? null : (
+      {band ? (
         <div className="panel coverage-book" style={{ padding: 18 }}>
-          <h3 className="t-h3" style={{ marginBottom: 10, color: band === "inside" ? "var(--volt)" : "var(--text)" }}>
-            {band === "inside" ? c.bookTitle : c.askTitle}
+          <h3
+            className="t-h3"
+            style={{
+              marginBottom: 10,
+              // Amber only where the heading is naming the curb, so the color means the
+              // same thing here as it does on the map above it.
+              color:
+                band === "outside"
+                  ? "var(--warn)"
+                  : band === "inside"
+                    ? "var(--volt)"
+                    : "var(--text)",
+            }}
+          >
+            {/* Past the line the only thing on offer is the curb, so the heading says so. */}
+            {band === "inside" ? c.bookTitle : band === "outside" ? c.dropoffBookTitle : c.askTitle}
           </h3>
           <LeadForm
             compact
             initialZip={probe?.zip ?? zip}
-            context={`Service-area check: ${probe?.label ?? ""}, ${miles?.toFixed(0) ?? "?"} miles from ${BASE.name} (straight-line, ${s.radiusMiles} mile radius).`}
+            context={`Service-area check: ${probe?.label ?? ""}, ${miles?.toFixed(0) ?? "?"} miles from ${BASE.name} and ${
+              curbMiles?.toFixed(0) ?? "?"
+            } from the ${curb.name} curb (straight-line, ${s.radiusMiles} mile radius).`}
           />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

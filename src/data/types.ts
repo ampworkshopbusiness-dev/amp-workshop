@@ -271,16 +271,23 @@ export interface SiteMeta {
      */
     calloutUsd: number;
     /**
-     * The town with a drop-off door, which cancels the visit fee outright: the reader
-     * makes the drive instead of the van, so the fee's own reason for existing is gone.
-     * Labour still bills at `hourlyRateUsd`, and the bike can stay as many nights as the
-     * job needs because nights are never billed.
+     * The town with a drop-off door. The fee is for the drive the van makes, so a visit
+     * to this town still pays `calloutUsd` like any other - what the curb cancels is the
+     * drive, and with it the fee. Labor still bills at `hourlyRateUsd`, and the bike can
+     * stay as many nights as the job needs because nights are never billed.
      *
      * A town and nothing more. The door itself goes in the booking reply - this is a
      * curbside handoff at a home, and publishing the street would put a home address on
      * a page that search engines crawl.
      */
     dropoffTown: string;
+    /**
+     * How far from that curb the site stops offering a drop-off as an alternative worth
+     * pushing, in straight-line miles like every other distance here. Kept beside the
+     * town rather than buried in the map so one edit moves the ring, the marker and the
+     * sentence together.
+     */
+    dropoffMiles: number;
     payment: string;
     availability: string;
     replyPromise: string;
