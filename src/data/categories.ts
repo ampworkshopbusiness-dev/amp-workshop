@@ -70,6 +70,7 @@ export const site: SiteMeta = {
     hotspots: ["Cupertino", "Redwood City", "Santa Cruz"],
     hourlyRateUsd: 40,
     calloutUsd: 10,
+    dropoffTown: "Cupertino",
     payment: "Zelle or cash",
     availability: "7 days a week, around a class schedule",
     replyPromise: "Same-day reply",

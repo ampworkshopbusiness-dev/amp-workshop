@@ -115,6 +115,29 @@ function TravelCard({ oneWayMiles, calloutUsd }: { oneWayMiles: number; calloutU
 }
 
 /**
+ * The way to book that makes the drive maths irrelevant.
+ *
+ * Sits under `TravelCard` rather than inside it: a drop-off has no drive to price, so
+ * folding it into that arithmetic would blur two different numbers. Offered for any
+ * probe, including one outside the line - taking a bike to a curb costs the bench
+ * nothing extra however far the reader drove to get it there. The address is
+ * deliberately absent; it goes in the reply once the job is booked.
+ */
+function DropoffNote() {
+  const c = copy.coverage;
+  return (
+    <div className="panel" style={{ padding: 16 }}>
+      <p style={{ fontSize: 14.5, fontWeight: 700, margin: 0 }}>
+        {c.dropoffTitle} {site.service.dropoffTown}
+      </p>
+      <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.68, margin: "8px 0 0" }}>
+        {c.dropoffBody}
+      </p>
+    </div>
+  );
+}
+
+/**
  * The service area, folded into the home page.
  *
  * The map, the ZIP check and the drive cost are one thing to a reader, so they live
@@ -319,6 +342,7 @@ export function CoveragePanel() {
           <TravelCard oneWayMiles={miles} calloutUsd={s.calloutUsd} />
         ) : null}
 
+        {band ? <DropoffNote /> : null}
       </aside>
 
       {band === "outside" ? null : (
