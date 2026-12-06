@@ -30,7 +30,8 @@ rider who hits "stop before you ride" is the highest-intent visitor the site wil
 ## 3. Membership (Stripe Checkout, live once the keys are set)
 
 `/passes` sells one thing in two billing periods: **$12/month or $99/year**. Both include every paid
-procedure, 10% off labour on any repair, and email replies on your own diagnosis. `/account` shows the
+procedure, 10% off labour on any repair (12% on the yearly plan), and email replies on your own
+diagnosis. `/account` shows the
 member their plan, status, renewal date and days left, and lets them cancel at period end, resume, or
 switch plan. Cancelling never cuts access mid-period; a plan change is prorated on the next invoice.
 
