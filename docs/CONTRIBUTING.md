@@ -3,9 +3,16 @@
 Who this is for: you, on the machine that already has the project. It is written as things to type and
 buttons to press, in order. Nothing here needs you to understand git internals.
 
-**Where things stand right now:** this folder has a git history on `main`, and the wording edits made on a
-phone have been baked into `src/data` - but there is no GitHub repository yet, so steps 1-4 below have
-never been run. A helper that clones the repository reads [`../AGENTS.md`](../AGENTS.md) in the project
+**Where things stand right now:** steps 1-3 are done. The repository is
+`https://github.com/ampworkshopbusiness-dev/amp-workshop`, `main` is pushed and protected, and the wording
+edits made on a phone have been baked into `src/data`. **Step 4 - the token you hand out - is the only
+setup left.** The repository is public, not private: on a free GitHub account, branch protection and
+rulesets are both refused on a private repository ("Upgrade to GitHub Pro or make this repository public"),
+and a `main` nobody can push to was worth more than an unreadable source tree. Everything in it is already
+on the live site.
+
+The commands below stay written as a runbook, so the setup can be repeated if this repository is ever
+deleted or moved. A helper that clones the repository reads [`../AGENTS.md`](../AGENTS.md) in the project
 root; this file is the one-time setup only you can do, by hand.
 
 ---
@@ -18,22 +25,32 @@ root; this file is the one-time setup only you can do, by hand.
 gh auth login
 ```
 
-Answer: `GitHub.com` → `HTTPS` → `Login with a web browser` → copy the 8-character code into
-github.com/login/device. This is your account, so this part is yours to do; an AI should never run it
-for you, and your password should never appear in a chat window.
+Answer: `GitHub.com` → `HTTPS` → `Yes` (authenticate Git with your GitHub credentials) → `Login with a web
+browser` → copy the 8-character code into github.com/login/device. This is your account, so this part is
+yours to do; an AI should never run it for you, and your password should never appear in a chat window.
+Done 2026-12-06 as `ampworkshopbusiness-dev`.
 
 **Check it worked:** `gh auth status` says you are logged in.
 
-### 2. Turn the folder into a private repository
+### 2. Turn the folder into a repository
 
 From the project folder:
 
 ```
-gh repo create amp-workshop --private --source=. --remote=origin --push
+gh repo create amp-workshop --public --source=. --remote=origin --push
 ```
 
 That creates the repository under your account, names it `amp-workshop`, connects this folder to it as
 `origin`, and uploads what is committed.
+
+**Why `--public` rather than `--private`:** `--private` was the original plan, and it worked for creating
+the repository - but GitHub refused both branch protection and rulesets on it afterwards, on the free
+account, with *"Upgrade to GitHub Pro or make this repository public to enable this feature."* A repository
+you cannot lock is worse than one the world can read, and nothing in the tree is secret: `.dev.vars`,
+`dist/`, `handoff/` and `shots/` are gitignored, and the two committed env files hold only values that are
+compiled into the browser bundle anyway. If you later pay for GitHub Pro you can flip it back with
+`gh repo edit ampworkshopbusiness-dev/amp-workshop --visibility private` - then re-run step 3, because a
+visibility change is not something I have tested and it may reset the rules.
 
 **Before you run it, look at what is about to go up:**
 
@@ -51,15 +68,47 @@ github.com with your files.
 
 ### 3. Make `main` the only approved version
 
-Repository → **Settings** → **Branches** → **Add branch protection rule**:
+Applied 2026-12-06 through the API rather than the Settings screen. The rules on `main` are: a change must
+arrive as a pull request, **zero approvals** are needed to merge one, admins cannot bypass the rule, force
+pushes are blocked, and the branch cannot be deleted.
 
-- Branch name pattern: `main`
-- Tick **Require a pull request before merging**
-- Tick **Do not allow bypassing the above settings**
+Zero approvals is deliberate. Contributors push with *your* token, so GitHub sees the pull request as
+authored by you - and GitHub does not let anyone approve their own pull request. Requiring one approval
+would have meant nothing could ever be merged. Your review is still the gate: you cannot approve, but you
+are the only one who can press **Merge**, and nothing deploys until you run `npm run deploy`.
+
+**Check it is still on:**
+
+```
+gh api repos/ampworkshopbusiness-dev/amp-workshop/branches/main/protection \
+  --jq '"require PR=\(.required_pull_request_reviews != null) approvals=\(.required_pull_request_reviews.required_approving_review_count) admin_bypass=\(.enforce_admins.enabled | if . then "blocked" else "ALLOWED" end)"'
+```
+
+**Re-apply it after a visibility change or an accidental delete** - this is the exact body that worked;
+the GitHub web UI offers the same under **Settings → Branches → Add branch protection rule** with
+*Require a pull request before merging* and *Do not allow bypassing the above settings* ticked:
+
+```
+gh api --method PUT repos/ampworkshopbusiness-dev/amp-workshop/branches/main/protection --input - <<'JSON'
+{
+  "required_status_checks": null,
+  "enforce_admins": true,
+  "required_pull_request_reviews": { "required_approving_review_count": 0 },
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false,
+  "required_conversation_resolution": true
+}
+JSON
+```
+
+Two notes from applying it: `"restrictions": null` is required for a personal repository (omitting it
+returns *"restrictions wasn't supplied"*, and supplying a list returns *"Only organization repositories can
+have users and team restrictions"*), and every rule needs the repository to be public on a free account.
 
 Now nobody - including a helper with write access, and including you in a hurry - can change the live
-source without you approving it. This is the control that makes handing out access safe against
-accidents, which is the realistic failure mode with an AI helper.
+source with a plain `git push`. That was proven the blunt way: an empty commit pushed straight at `main`
+came back `remote rejected - Changes must be made through a pull request`.
 
 ### 4. Make the token you hand out
 
@@ -89,11 +138,15 @@ that cannot read files. It is the same list the `/dev` Handoff tab writes into
 known gaps.
 
 ```
-git clone https://github.com/<you>/amp-workshop.git
+git clone https://github.com/ampworkshopbusiness-dev/amp-workshop.git
 cd amp-workshop
 npm ci
 git switch -c <short-name-for-the-change>
 ```
+
+Cloning needs nothing - the repository is public, so a stranger could read it. The step that asks for the
+token from step 4 is `git push`. On Windows do this in **Git Bash**, not PowerShell: `scripts/domains.sh`
+is a shell script, and Node has to be `22.12` or newer for `wrangler` to run.
 
 Then: make the change (copy lives in `src/data`, layout in `src/components` and `src/pages`), and prove
 it:

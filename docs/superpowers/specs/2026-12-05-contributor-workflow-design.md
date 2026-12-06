@@ -22,7 +22,9 @@ Three things stop a second computer - or a second AI - from doing useful work he
 
 - Contributors change **code and layout**, not just wording. That means real source
   access, so we need a repository with reviewable diffs.
-- The repository lives on **GitHub, private**.
+- The repository lives on **GitHub, private**. *Revised 2026-12-06 to **public** on the owner's call:
+  GitHub Free refuses both branch protection and rulesets on a private repository, and the lock on `main`
+  was worth more than an unreadable tree. Step 4 stands otherwise.*
 - **One shared token** that you hand out, rather than an account per helper.
 - We **bake the phone changes into the code**, then make the code the only truth.
 - Sequence: **A** - lock the door, bake, start history, push to GitHub, rewrite the
