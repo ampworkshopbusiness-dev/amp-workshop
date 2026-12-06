@@ -857,7 +857,7 @@ export const copy = {
     lead: "Finding out what's wrong stays free. The membership is for the jobs where knowing the fault isn't the same as being able to do it: the teardown, the readings, the tightening order, and someone to ask when yours doesn't match.",
     noticeLead: "Cancel anytime.",
     noticeBody:
-      "Billed by Stripe. Monthly or yearly, 10% off labour on any repair while it is active, and email replies on your own diagnosis.",
+      "Billed by Stripe. 10% off labour on any repair while a membership runs - 12% on the yearly plan - and email replies on your own diagnosis.",
     /** Shown only when the deployment has no Stripe keys, so no button is dead. */
     notReadyLead: "Checkout is not open on this deployment yet.",
     notReadyBody:
@@ -915,7 +915,7 @@ export const copy = {
         includes: [
           "Everything in the monthly plan",
           "Two months free over the year",
-          "10% off labour on any repair",
+          "12% off labour on any repair",
           "Email replies on your own diagnosis",
         ],
         exclude: [],
@@ -1004,7 +1004,7 @@ export const copy = {
     /* ------------------------------------------------------------- welcome */
     welcomeTitle: "Welcome to the bench.",
     welcomeBody:
-      "You're in. Here is the ten-second version of what changed: every paid teardown on the site is open, repairs are 10% off labour while you're a member, and you can write to me about your own diagnosis and get an answer.",
+      "You're in. Here is the ten-second version of what changed: every paid teardown on the site is open, repairs are 10% off labour while you're a member (12% on yearly), and you can write to me about your own diagnosis and get an answer.",
     welcomeTourCta: "Show me around",
     threadTitle: "Your saved bike and messages",
     threadRestored: "Found it - your saved bike and message thread are on this device now.",
@@ -1023,7 +1023,7 @@ export const copy = {
     step2Title: "This page runs the membership",
     step2Body: "Plan, renewal date, cancel at the end of a paid period, or switch monthly and yearly. It reads live from Stripe, so a change made anywhere shows up here.",
     step3Title: "You can write back",
-    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. Repairs are 10% off labour while you're a member.",
+    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. Repairs are 10% off labour while you're a member - 12% on yearly.",
     nextCta: "Next",
     doneCta: "Done",
     dismiss: "Skip the tour",
@@ -1050,7 +1050,7 @@ export const copy = {
     calloutAfter: "drop-off pays no visit fee at all.",
     costsBody:
       "The visit fee covers the drive, so it applies in every town on the map - the drop-off town included - and it is charged once, however long I stay. Bring the bike to the drop-off point and there is no drive to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
-    memberDiscount: "Members take 10% off labour on any repair.",
+    memberDiscount: "Members take 10% off labour on any repair - 12% on the yearly plan.",
     memberDiscountCta: "See the membership",
     /** The worked examples are a table now, not two sentences around a sum. */
     exampleNear: "90-minute wiring repair near the base",
