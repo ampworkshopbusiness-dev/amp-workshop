@@ -34,7 +34,8 @@ export const copy = {
       { to: "/codes", label: "Error codes", tone: "var(--warn)" },
       { to: "/labs", label: "Labs", tone: "var(--violet)" },
       { to: "/service", label: "Repair service", tone: "var(--volt)" },
-      { to: "/passes", label: "Guide pass", tone: "var(--rose)" },
+      { to: "/passes", label: "Membership", tone: "var(--rose)" },
+      { to: "/account", label: "Account", tone: "var(--info)" },
     ],
     /** Only shown once the passcode has been entered. */
     dev: { to: "/dev", label: "Dev", tone: "var(--info)" },
@@ -846,11 +847,27 @@ export const copy = {
   },
 
   passes: {
-    h1: "Guide passes",
-    lead: "Finding out what's wrong stays free. You pay for the teardowns where knowing the fault isn't the same as being able to do the job.",
-    noticeLead: "Not for sale yet.",
+    h1: "Membership",
+    lead: "Finding out what's wrong stays free. The membership is for the jobs where knowing the fault isn't the same as being able to do it: the teardown, the readings, the tightening order, and someone to ask when yours doesn't match.",
+    noticeLead: "Cancel anytime.",
     noticeBody:
-      "Checkout isn't set up. Paid guides open with a code for now, so they can be reviewed, and the real gate moves server-side before any money is taken.",
+      "Billed by Stripe. Monthly or yearly, 10% off labour on any repair while it is active, and email replies on your own diagnosis.",
+    /** Shown only when the deployment has no Stripe keys, so no button is dead. */
+    notReadyLead: "Checkout is not open on this deployment yet.",
+    notReadyBody:
+      "The Stripe keys have not been added, so no card can be charged. Nothing is lost: the free diagnosis is unchanged, and the paid guides open as soon as billing is configured.",
+    successTitle: "Membership active.",
+    successBody: "The paid guides on this browser are open. Manage or cancel from Account.",
+    cancelledTitle: "Checkout cancelled.",
+    cancelledBody: "Nothing was charged. You can start again whenever you want.",
+    confirming: "Confirming the payment with Stripe…",
+    opening: "Opening checkout…",
+    failedTitle: "That did not complete.",
+    failedBody:
+      "Stripe did not confirm a payment, so nothing has been charged. Try again, or email me and I'll look at it.",
+    memberTitle: "You're a member.",
+    memberBody: "Every paid procedure is open on this browser.",
+    manageCta: "Manage membership",
     tiers: [
       {
         name: "Free",
@@ -868,47 +885,95 @@ export const copy = {
           "Teardown order and bolt sequence",
           "Battery worksheets with pass/fail numbers",
         ],
-        cta: { to: "/diagnose", label: "Diagnose for free" },
+        cta: "Diagnose for free",
       },
       {
-        name: "Guide pass",
-        price: "$12 / guide",
+        name: "Monthly",
+        price: "$12 / month",
         tone: "var(--volt)",
-        line: "One repair, done properly, start to finish.",
+        line: "The guides, the discount, and a person to ask.",
         includes: [
-          "The full teardown, step by step",
-          "Test readings: what healthy looks like",
-          "Connector and pinout references",
-          "Bolt torque where the maker publishes it",
-        ],
-        exclude: [],
-        cta: { to: "/diagnose", label: "Pick a repair" },
-      },
-      {
-        name: "Bench pass",
-        price: "$59 / year",
-        tone: "var(--violet)",
-        line: "For whoever takes this apart most often.",
-        includes: [
-          "Every guide, now and later",
-          "New problems the week they're written",
-          "The wiring and connector reference set",
+          "Every paid teardown, now and later",
+          "Test readings and connector pinouts",
+          "10% off labour on any repair",
           "Email replies on your own diagnosis",
         ],
         exclude: [],
-        cta: { to: "/service", label: "Talk to the bench" },
+        cta: "Start monthly",
+      },
+      {
+        name: "Yearly",
+        price: "$99 / year",
+        tone: "var(--violet)",
+        line: "Two months cheaper than paying monthly.",
+        includes: [
+          "Everything in the monthly plan",
+          "Two months free over the year",
+          "10% off labour on any repair",
+          "Email replies on your own diagnosis",
+        ],
+        exclude: [],
+        cta: "Start yearly",
       },
     ],
     /** Rendered before an excluded line. */
     notWord: "Not:",
-    premiumTitle: "Procedures that need a pass",
+    premiumTitle: "Procedures that need a membership",
     premiumEmpty:
       "None written yet. The first ones come with the teardown guides that need real measurements to be worth following.",
     whyTitle: "Why some guides cost money",
     whyBody:
       "The free half is what makes the paid half worth trusting. The paid ones are the jobs where one wrong step ruins a part - so the numbers and the order have to be exactly right.",
+    /** Kept so an older published overlay still has a home for this leaf. */
     clearUnlockCta: "Clear the dev unlock on this device",
     sceneLabel: "Planetary gear stage",
+    /** Under the tier cards, where the price is last seen. */
+    smallPrint:
+      "Stripe handles the card and the receipt. Cancel from Account; access runs to the end of the period you paid for.",
+  },
+
+  account: {
+    h1: "Your membership",
+    lead: "This page reads the membership attached to the browser that completed the checkout.",
+    signedOutTitle: "No membership on this browser.",
+    signedOutBody:
+      "If you paid on another device, open the receipt from Stripe on that device, or write to me and I'll sort it out.",
+    joinCta: "See the membership",
+    notConfiguredTitle: "Billing is not set up yet.",
+    notConfiguredBody:
+      "The Stripe keys have not been added to this deployment, so there is nothing to manage here.",
+    planMonthly: "Monthly",
+    planYearly: "Yearly",
+    planUnknown: "Membership",
+    statusActive: "Active",
+    statusTrialing: "Trialing",
+    statusPastDue: "Payment needs attention",
+    statusCanceled: "Cancelled",
+    statusUnpaid: "Unpaid",
+    statusIncomplete: "Incomplete",
+    statusNone: "No membership",
+    statusUnverified: "Active, not re-checked",
+    renewsOn: "Renews on",
+    endsOn: "Access ends on",
+    daysLeft: "days left in this period",
+    cancelsOn: "Cancels on",
+    cancelsBody: "You keep access until then. Nothing else is charged.",
+    cancelCta: "Cancel at period end",
+    resumeCta: "Keep membership",
+    changeToMonthly: "Switch to monthly",
+    changeToYearly: "Switch to yearly",
+    changeNote: "A plan change is prorated on the next invoice.",
+    busy: "Working…",
+    errorLead: "That did not work.",
+    emailLead: "Receipts go to",
+    stripeNote: "Card details and receipts are handled by Stripe. This page never sees a card number.",
+    refreshCta: "Check again",
+    checking: "Checking this browser…",
+    savedNote: "Saved. Stripe has the change.",
+    pastDueNote:
+      "Stripe will retry the card. If it keeps failing, update the card from the receipt email or write to me.",
+    endedTitle: "This membership has ended.",
+    endedBody: "The paid guides are closed on this browser. The free diagnosis is unchanged.",
   },
 
   service: {
@@ -929,6 +994,8 @@ export const copy = {
     calloutBefore: "+",
     calloutAfter: "visit fee, or the cost of the drive - whichever of the two is higher",
     costsBody: "The visit fee covers the drive and is charged once, however long I stay.",
+    memberDiscount: "Members take 10% off labour on any repair.",
+    memberDiscountCta: "See the membership",
     /** The two worked examples are a table now, not two sentences around a sum. */
     exampleNear: "90-minute wiring repair near the base",
     exampleFar: "Same job at the edge of the radius",
@@ -1194,14 +1261,23 @@ export const copy = {
 
   gate: {
     /** Split around the price, which `priceUsd` carries. */
-    passChipBefore: "Guide pass ·",
+    passChipBefore: "Membership · $",
+    passChipAfter: "/mo",
     /** Callers render `${cause.name} - ${this}`, so the cause name stays a data leaf. */
     titleAfter: "full procedure",
+    openCta: "Open the membership",
+    memberNote:
+      "The monthly plan includes every paid procedure, 10% off labour, and email replies on your own diagnosis.",
+    checkingNote: "Checking the membership on this browser…",
+    /**
+     * Kept for an older published overlay. The access-code path is gone: charging
+     * money behind a code compiled into the bundle would be worse than no gate.
+     */
     codeCta: "I have an access code",
     codePlaceholder: "Access code",
     checkCta: "Check code",
     badCode: "That code did not work.",
-    offlineNote: "Checkout isn't live yet. The paid guides still open with a code.",
+    offlineNote: "Checkout is handled by Stripe. This browser opens the paid guides once it has a membership.",
   },
 
   lead: {

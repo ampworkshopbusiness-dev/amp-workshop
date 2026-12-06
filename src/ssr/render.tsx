@@ -13,6 +13,7 @@ import { Passes } from "../pages/Passes";
 import { Service } from "../pages/Service";
 import { Labs } from "../pages/Labs";
 import { Dev } from "../pages/Dev";
+import { Account } from "../pages/Account";
 
 /**
  * Server-side render for the pre-render step.
@@ -38,6 +39,7 @@ const PAGES: Record<PageName, ComponentType> = {
   codes: ErrorCodes,
   notFound: NotFound,
   passes: Passes,
+  account: Account,
   service: Service,
   labs: Labs,
   // Satisfies the exhaustive record; never actually pre-rendered, because
