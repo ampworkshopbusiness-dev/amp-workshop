@@ -8,8 +8,8 @@
 # Any value works locally; changing it invalidates every cookie already handed out.
 DEV_TOKEN=local-dev-signing-key-not-a-real-secret
 
-# The panel passcode. Unset, the gate falls back to the one written in
-# functions/api/session.ts — set this before the site has anything on it.
+# The panel passcode. There is no built-in value: unset, /api/session refuses every
+# sign-in with a 503, so a deployment without this secret has an unopenable panel.
 DEV_PASSCODE=change-me
 
 # Turnstile. Both halves are needed for the bot check to run: the secret lives here, the
