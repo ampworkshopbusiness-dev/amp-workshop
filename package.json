@@ -12,6 +12,7 @@
     "content:check": "node scripts/check-content.mjs",
     "builds:check": "node scripts/check-builds.mjs",
     "bake": "node scripts/bake.mjs",
+    "hero:art": "node scripts/make-hero-art.mjs",
     "prerender": "node scripts/prerender.mjs",
     "seo": "node scripts/generate-seo.mjs",
     "deploy": "VITE_SITE_URL=https://ampworkshop.pages.dev npm run build && wrangler pages deploy dist --project-name ampworkshop --branch main --commit-dirty=true",

@@ -29,11 +29,9 @@ const INFO = "var(--info)";
  * starts coming down. The landing is not a reversal: the nose is still travelling the same way,
  * it simply has less and less far to go.
  *
- * The drawing is one traced silhouette plus two drawn wheels. The body path came from contouring
- * the reference PNG the owner picked, cut away where each tyre sits, so the machine keeps the
- * proportions of that picture while the wheels stay a graphic that can actually rotate. Nothing
- * here is a hand-placed tube any more, which is why the plastics, the subframe and the guards
- * finally read as one vehicle instead of a pile of strokes.
+ * The bodywork is the reference picture the owner picked, painted through a mask, and the two
+ * wheels are still drawn by hand - the picture's own tyres cannot rotate, and a traced outline of
+ * it loses every gap the artist left, because on this picture the detail *is* the gaps.
  *
  * All of it is SMIL, which means the preview pausing in `Scene.tsx` reaches it - and the
  * two spinning wheels are the one CSS part, stilled by `data-run="off"` in `index.css`.
@@ -63,16 +61,15 @@ const SURGE = [0, 7, 8, 2, 0];
 const orbit = (deg: number, pivot: string) => `${deg} ${pivot}`;
 
 /**
- * The bodywork, contoured out of the reference drawing and simplified to 2.2 units of
- * straight-line error on a 246-unit-wide window, so under 1% of the drawing's own width.
+ * Where the reference picture lands in scene coordinates. It is 360 px square; `0.63` is the scale
+ * that puts its rear hub, at 72,212 in the file, on the wheelie pivot at 88,147 - which also lands
+ * its front hub on the drawn front axle, the placement the hand-drawn frame used.
  *
- * Both tyre discs are cut out of it, so the boundary you see around each wheel is the drawn
- * `Knobby` underneath, not an edge of this path. Run `node scripts/trace-hero.mjs` if the
- * reference picture ever changes - it reproduces this string exactly, so it is generated
- * output and not something to nudge by hand.
+ * The asset is the picture with its ink turned white, because it is used as a luminance mask and
+ * the colour that gets painted is the theme's, not the file's. `npm run hero:art` rebuilds it
+ * from `scripts/fixtures/hero-source.png` if the picture ever changes.
  */
-const SILHOUETTE =
-  "M171.5,63.2,179.4,62.9,193.2,71.7,203.9,93.1,228.5,93.1,245.8,106.0,237.9,105.1,226.6,96.9,205.5,100.4,214.0,117.7,234.2,117.7,244.2,123.4,250.2,130.0,254.6,140.7,255.3,149.5,252.7,160.2,246.4,169.7,239.8,175.0,228.8,174.7,241.1,168.1,249.6,155.2,250.2,141.3,243.9,128.7,231.0,120.2,217.2,119.6,207.1,124.0,197.0,134.7,205.5,121.8,196.4,105.1,183.4,123.1,190.1,103.2,176.5,124.9,181.6,136.9,178.7,142.3,175.9,140.7,174.6,132.5,173.1,132.2,169.6,139.4,161.1,145.4,147.9,146.7,137.8,144.8,136.5,139.8,122.0,144.8,119.2,147.6,120.4,150.8,115.4,164.6,111.3,170.0,103.1,175.0,94.0,174.1,106.3,168.1,113.5,158.3,115.4,141.3,112.3,133.1,106.3,125.9,96.2,120.2,82.3,119.6,74.1,122.7,62.5,135.7,60.6,152.7,66.9,165.3,82.0,174.7,69.1,173.1,59.3,160.9,56.8,145.7,60.6,131.3,71.0,120.2,73.5,120.9,80.4,116.4,94.9,116.4,108.2,122.7,116.4,132.8,130.5,129.4,128.6,123.7,120.8,115.8,117.6,118.3,110.7,118.3,74.8,100.7,73.2,94.1,76.7,91.9,93.0,98.8,91.2,91.2,65.0,85.3,84.2,85.6,101.9,88.7,107.5,87.5,130.8,91.2,144.7,91.2,167.4,84.3,170.5,87.5,172.7,85.9,172.1,82.1,174.6,79.6,173.4,74.5,175.9,72.0,175.9,69.5,170.8,65.7ZM160.8,107.9,164.2,109.5,168.6,107.6,172.1,117.4,175.9,118.0,175.3,120.5,173.7,122.1,170.5,120.9,170.2,116.1,165.8,113.6,164.9,110.1,164.5,113.0,159.5,115.5,159.2,119.0,153.5,119.0,156.4,116.1,155.1,112.3ZM179.7,72.7,184.1,75.8,185.3,81.5,182.5,86.8,180.3,80.8,174.6,77.7,174.6,74.5ZM134.3,137.6,135.6,138.2,132.7,139.8,119.2,143.8,120.1,141.6ZM143.8,124.3,147.9,124.0,150.1,126.8,143.4,129.0Z";
+const ART = { scale: 0.63, size: 226.8, x: 42.6, y: 13.4, ground: 175.8 };
 
 /**
  * Speed lines as scrolling dash fields, not as dashes that fade in and out.
@@ -141,15 +138,28 @@ export function Wheelie({ label }: SceneProps) {
     /*
      * The drawing is authored on a 320x200 grid but framed to a 246x154 window: the same 1.6
      * ratio, 1.3x closer. The window is set by what the cycle actually reaches - measured over
-     * every keyframe with both transforms applied and the 1.6 outline counted, the art spans
-     * x 53.7-259.1 and y 38.8-178.7 (the bars at rest, the front tyre at the crest, the tyres
-     * and the shadow on the ground line), which leaves about 12 above, 2 below and 20 either
-     * side. The scale itself was solved the same way: 0.63 is the largest the trace can be and
-     * still clear that box. Anything that moves further needs the window re-measured, and
-     * `thumb` is never used with this scene because its slice band would move.
+     * every keyframe with both transforms applied, the painted art spans x 51.7-247.0 and
+     * y 39.2-146.3, and the drawn tyres carry the bottom down to 177.5 and the right edge out to
+     * 252.5. That leaves about 12 above, 3 below and 19 to 27 to either side. Anything that moves
+     * further needs the window re-measured, and `thumb` is never used with this scene because its
+     * slice band would move.
      */
     <svg viewBox="33 27 246 154" role="img" aria-label={label}>
       <title>{label}</title>
+
+      <defs>
+        {/*
+         * White ink means "paint here", so the theme colour is what arrives and the artist's own
+         * gaps stay empty. Cut back out: the picture's baked drop shadow, which would otherwise
+         * land as a slate ellipse on the ground line, and both tyres, because those are drawn.
+         */}
+        <mask id="amp-hero-bike">
+          <image href="/img/hero-bike.png" x={ART.x} y={ART.y} width={ART.size} height={ART.size} />
+          <rect x="0" y={ART.ground} width="320" height="40" fill="black" />
+          <circle cx="88" cy="147" r="33.8" fill="black" />
+          <circle cx="222" cy="147" r="33.8" fill="black" />
+        </mask>
+      </defs>
 
       {/* ground: a plain line plus a dash field that scrolls exactly ten periods per loop */}
       <path d="M0 175 H320" stroke={FRAME} strokeWidth="1.6" />
@@ -188,33 +198,29 @@ export function Wheelie({ label }: SceneProps) {
           <animateTransform attributeName="transform" type="rotate" values={lift} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={CYCLE} repeatCount="indefinite" />
 
           {/*
-           * The wheels are the one part still drawn rather than traced: a traced tyre would
-           * carry the fork and the swingarm inside it and spin those with the wheel. They sit
-           * under the body path, which is cut away exactly where each tyre was, so the overlap
-           * is hidden and the two parts read as one machine.
+           * The bodywork is the owner's picture, painted in the frame tone through a mask, so
+           * every gap the artist left - engine, plastics, fork legs - survives as a gap. A
+           * traced outline of the same picture cannot do that: its detail is negative space, so
+           * contouring it throws the detail away and leaves a jagged lump.
            */}
+          <rect x={ART.x} y={ART.y} width={ART.size} height={ART.size} fill={BODY} mask="url(#amp-hero-bike)" />
+
+          {/* the wheels, as they have always been drawn, so they can spin */}
           <g className="vw-spin" style={{ animationDuration: "1.15s" }}>
-            <Knobby cx={88} cy={147} r={26.7} />
-            <circle cx="88" cy="147" r="21" fill="none" stroke={STRUCT} strokeWidth="1.6" />
-            <Spokes cx={88} cy={147} inner={8} outer={20} />
-            <circle cx="88" cy="147" r="8.5" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.6" />
-            <Sprocket cx={88} cy={147} r={8.5} />
+            <Knobby cx={88} cy={147} r={27} />
+            <circle cx="88" cy="147" r="22" fill="none" stroke={STRUCT} strokeWidth="1.6" />
+            <Spokes cx={88} cy={147} inner={8} outer={21} />
+            <circle cx="88" cy="147" r="9" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.6" />
+            <Sprocket cx={88} cy={147} r={9} />
           </g>
           <circle cx="88" cy="147" r="3.4" fill={STEEL} />
           <g className="vw-spin" style={{ animationDuration: "0.72s" }}>
-            <Knobby cx={222.8} cy={147} r={26.7} />
-            <circle cx="222.8" cy="147" r="21" fill="none" stroke={STRUCT} strokeWidth="1.6" />
-            <Spokes cx={222.8} cy={147} inner={8} outer={20} />
-            <circle cx="222.8" cy="147" r="7.5" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.4" />
+            <Knobby cx={222} cy={147} r={27} />
+            <circle cx="222" cy="147" r="22" fill="none" stroke={STRUCT} strokeWidth="1.6" />
+            <Spokes cx={222} cy={147} inner={8} outer={21} />
+            <circle cx="222" cy="147" r="8" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.4" />
           </g>
-          <circle cx="222.8" cy="147" r="3.4" fill={STEEL} />
-
-          {/*
-           * Bodywork, one traced mass. The old drawing was a dozen hand-placed tubes and
-           * shells; the shape below is the reference picture's own outline, so the plastics,
-           * the subframe and the guards agree with each other for the first time.
-           */}
-          <path d={SILHOUETTE} fill={BODY} fillRule="evenodd" stroke={OUT} strokeWidth="1.6" strokeLinejoin="round" />
+          <circle cx="222" cy="147" r="3.4" fill={STEEL} />
 
         </g>
       </g>
