@@ -49,11 +49,13 @@ verification story. `builds:check` takes ~4s and is the only thing that catches 
   `copy.labs.build.panel.issues`. A new warning kind must also be added to `FIGURE_KEYS` in
   `scripts/check-builds.mjs`, which fails on purpose when it is missing.
 - **Scenes are hand-written SVG** in `src/components/anim/`, SMIL-driven so reduced-motion works
-  (`Scene.tsx` explains why not CSS). No animation library, no Lottie. Register the key in
+  (`Scene.tsx` explains why not CSS). No animation library, no Lottie. The one exception is the home
+  hero's `SILHOUETTE`, which is contour data traced from `scripts/fixtures/hero-source.png` — run
+  `node scripts/trace-hero.mjs` rather than editing the numbers. Register the key in
   `ANIMATION_KEYS` (`src/data/types.ts`) and in `Scene.tsx` — the typed registry fails the build on a
   missing component, which is the point.
 - **Drawing conventions the owner has corrected repeatedly:** limb length is constant across every frame
-  (`hero.tsx:78`), a hand is one flat mass and never individual fingers (`hero.tsx:324`).
+  (`workshop.tsx:45`), a hand is one flat mass and never individual fingers (`throttle.tsx:113`).
 - **Card order is deliberate:** a scene sits below the words that name it — except the lab boxes, which
   put the animation first on purpose. Do not "harmonise" them back.
 - `functions/` runs on Workers, not Node: no Node builtins. `npm run typecheck` covers it.
