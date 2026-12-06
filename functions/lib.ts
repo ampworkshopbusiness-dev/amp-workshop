@@ -33,7 +33,7 @@ export interface Env {
    * panel uses. A browser never sees either form of it.
    */
   DEV_TOKEN?: string;
-  /** Overrides the panel's built-in gate passcode. Worth setting. */
+  /** The panel's gate passcode. Required: without it `/api/session` refuses every sign-in. */
   DEV_PASSCODE?: string;
   /** Turnstile secret key - the bot check on the public write path and on sign-in. */
   TURNSTILE_SECRET_KEY?: string;

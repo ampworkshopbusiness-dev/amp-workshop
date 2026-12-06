@@ -52,13 +52,15 @@ export function Library() {
               }}
             >
               <div className="panel" style={{ padding: 16, display: "grid", gap: 12 }}>
-                <Scene animation={cat.animation} label={cat.name} compact />
+                {/* Same order as the home page's category cards: the name and what it
+                    covers first, the picture underneath it. */}
                 <div>
                   <h2 className="t-h3" style={{ color: cat.accent }}>{cat.name}</h2>
                   <p className="t-sm" style={{ margin: "7px 0 0", color: "var(--muted)" }}>
                     {cat.tagline}
                   </p>
                 </div>
+                <Scene animation={cat.animation} label={cat.name} compact />
               </div>
               <div style={{ display: "grid", gap: 10 }}>
                 {symptomsOf(cat.id).map((s) => (

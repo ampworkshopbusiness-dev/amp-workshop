@@ -7,17 +7,28 @@
  * tab answers "how fast would this go"; this one answers "how far, how long, and what
  * would I pay for it", using the same answers to the same questions.
  *
+ * The current limits come from the *controller*, not the motor. That is the whole
+ * teaching point of the lab: a 8000W hub behind a 30A box behaves like a 30A build,
+ * and the reader gets to watch the range and the hill-climb collapse without the
+ * model pretending the motor had a say.
+ *
  * What it cannot know is the rider's route. A hilly commute is a different number from
  * a flat one, wind is not in here at all, and a cold pack gives up capacity the model
  * treats as available. Every figure this returns is an estimate to reason with.
  */
 import {
   buildEstimates,
+  controllers,
   effortChoices,
+  frames,
   motorKits,
+  suspensions,
   wheelChoices,
+  type Controller,
   type EffortChoice,
+  type FrameChoice,
   type MotorKit,
+  type SuspensionChoice,
   type WheelChoice,
 } from "../data/builds";
 import { packOf } from "../data/packs";
@@ -25,7 +36,10 @@ import { cruiseDraw, simulate, type SpeedResult, type SpeedSetup } from "./speed
 
 export interface BuildChoices {
   motorId: string;
+  controllerId: string;
   wheelId: string;
+  frameId: string;
+  suspId: string;
   effortId: string;
   series: number;
   ampHours: number;
@@ -37,7 +51,10 @@ export interface BuildChoices {
 /** A mid-kit commuter on a 48V pack: the build most people are actually asking about. */
 export const BUILD_DEFAULTS: BuildChoices = {
   motorId: "qiwang-500",
+  controllerId: "generic-48-30",
   wheelId: "w26",
+  frameId: "hardtail",
+  suspId: "f80",
   effortId: "mid",
   series: 13,
   ampHours: 12.8,
@@ -54,6 +71,9 @@ export interface PackSpec {
   wattHours: number;
   usableWh: number;
   priceUsd: number;
+  /** Full-charge volts, which is what a controller's voltage rating is actually tested against. */
+  maxVolts: number;
+  weightLb: number;
 }
 
 export interface CruiseSpec {
@@ -67,7 +87,11 @@ export interface CruiseSpec {
   amps: number;
   sagV: number;
   riderW: number;
-  /** The controller cannot supply this speed even at full assist. */
+  /**
+   * The speed was refused specifically by the controller's current limit, rather than by
+   * running out of volts. Worth separating: one refusal means a bigger battery, the other
+   * means a different motor.
+   */
   starved: boolean;
 }
 
@@ -85,25 +109,41 @@ export interface CostLine {
  * buried in prose.
  */
 export interface BuildIssue {
-  kind: "voltage" | "starved" | "clamped" | "effort";
+  kind:
+    | "voltage"
+    | "overvoltage"
+    | "clearance"
+    | "light"
+    | "rough"
+    | "starved"
+    | "clamped"
+    | "effort";
   numbers: number[];
 }
 
 export interface BuildPlan {
   setup: SpeedSetup;
   kit: MotorKit;
+  ctrl: Controller;
   wheel: WheelChoice;
+  frame: FrameChoice;
+  susp: SuspensionChoice;
   effort: EffortChoice;
   pack: PackSpec;
   cruise: CruiseSpec;
   top: SpeedResult;
+  /** What the picked parts weigh before a rider, a route or a backpack stands on them. */
+  partsWeightLb: number;
   cost: { lines: CostLine[]; totalUsd: number; budgetUsd: number; overUsd: number };
   /** Things the combination gets wrong, in the order a builder would care about them. */
   issues: BuildIssue[];
 }
 
 const kitOf = (id: string): MotorKit => motorKits.find((k) => k.id === id) ?? motorKits[0];
-const wheelOf = (id: string): WheelChoice => wheelChoices.find((w) => w.id === id) ?? wheelChoices[3];
+const ctrlOf = (id: string): Controller => controllers.find((c) => c.id === id) ?? controllers[0];
+const wheelOf = (id: string): WheelChoice => wheelChoices.find((w) => w.id === id) ?? wheelChoices[4];
+const frameOf = (id: string): FrameChoice => frames.find((f) => f.id === id) ?? frames[0];
+const suspOf = (id: string): SuspensionChoice => suspensions.find((s) => s.id === id) ?? suspensions[0];
 
 /**
  * The same bike ridden four ways, so the biggest lever in a range figure is visible at
@@ -128,7 +168,10 @@ function packResistance(ampHours: number): number {
 
 export function planBuild(c: BuildChoices): BuildPlan {
   const kit = kitOf(c.motorId);
+  const ctrl = ctrlOf(c.controllerId);
   const wheel = wheelOf(c.wheelId);
+  const frame = frameOf(c.frameId);
+  const susp = suspOf(c.suspId);
   const effort = effortChoices.find((e) => e.id === c.effortId) ?? effortChoices[2];
   const { size } = packOf(c.series);
   const e = buildEstimates;
@@ -142,12 +185,14 @@ export function planBuild(c: BuildChoices): BuildPlan {
     wattHours: wh,
     usableWh: wh * e.usableShare,
     priceUsd: Math.max(e.packFloorUsd, Math.round(wh * e.pricePerWh)),
+    maxVolts: Math.round(c.series * e.cellFullVolts),
+    weightLb: (wh / 100) * e.lbPer100Wh,
   };
 
   const setup: SpeedSetup = {
-    batteryAmps: kit.batteryAmps,
-    phaseAmps: kit.phaseAmps,
-    limiterMph: kit.limiterMph,
+    batteryAmps: ctrl.batteryAmps,
+    phaseAmps: ctrl.phaseAmps,
+    limiterMph: ctrl.limiterMph,
     kv: kit.kv,
     ratio: kit.ratio,
     windingOhm: kit.windingOhm,
@@ -165,10 +210,21 @@ export function planBuild(c: BuildChoices): BuildPlan {
   const wanted = Math.max(5, c.cruiseMph);
   const mph = Math.min(wanted, Math.max(5, top.topMph * 0.99));
   const d = cruiseDraw(setup, mph, effort.share);
+  /** The same figure measured at the speed that was *asked for*, which is what a refusal is about. */
+  const wish = cruiseDraw(setup, wanted, effort.share);
+  const clamped = wanted > mph + 0.4;
+  /*
+   * A refused cruise has a cause, and the two cards disagree about it. Past the volts there
+   * is nothing to argue with; past the *current* the speed is in the bike and the controller
+   * is what says no - which is the one lesson this lab exists to teach, and the reason it is
+   * a separate card instead of a second sentence on the same one. A phase-limit refusal
+   * stays generic, because the honest number there is winding current, not pack current.
+   */
+  const starved = clamped && top.limitReason === "power" && wish.amps > ctrl.batteryAmps;
   const whPerMile = d.packW / Math.max(1, mph);
   const cruise: CruiseSpec = {
     mph,
-    clamped: wanted > mph + 0.4,
+    clamped,
     whPerMile,
     rangeMiles: whPerMile > 0 ? pack.usableWh / whPerMile : 0,
     hours: d.packW > 0 ? pack.usableWh / d.packW : 0,
@@ -176,11 +232,27 @@ export function planBuild(c: BuildChoices): BuildPlan {
     amps: d.amps,
     sagV: d.sagV,
     riderW: d.riderW,
-    starved: d.starved,
+    starved,
   };
 
+  const partsWeightLb =
+    frame.addedWeightLb +
+    kit.addedWeightLb +
+    ctrl.addedWeightLb +
+    wheel.addedWeightLb +
+    susp.addedWeightLb +
+    pack.weightLb +
+    e.sundriesLb;
+
   const cost: CostLine[] = [
-    { label: `${kit.brand} ${kit.model}`, usd: kit.priceUsd, note: "motor and the controller it ships with" },
+    { label: `${kit.brand} ${kit.model}`, usd: kit.priceUsd, note: `${kit.watts.toLocaleString("en-US")}W motor, bare` },
+    { label: `${ctrl.brand} ${ctrl.model}`, usd: ctrl.priceUsd, note: `${ctrl.batteryAmps}A from the pack, ${ctrl.phaseAmps}A at the windings` },
+    { label: `${frame.label} frame`, usd: frame.priceUsd, note: `clears up to ${frame.maxTireIn}" of tire` },
+    {
+      label: susp.priceUsd > 0 ? susp.label : "Rigid fork",
+      usd: susp.priceUsd,
+      note: "changes weight and cost, not speed or range",
+    },
     { label: `${pack.volts}V ${pack.ampHours.toFixed(1)}Ah pack`, usd: pack.priceUsd, note: `about $${e.pricePerWh} per watt-hour, prebuilt` },
     { label: "Wheel, tire and tube", usd: wheel.priceUsd, note: "leave it out if the kit arrives laced into a rim" },
     { label: "Display, throttle, sensors, cabling", usd: e.sundriesUsd, note: "the line every budget build forgets" },
@@ -198,8 +270,17 @@ export function planBuild(c: BuildChoices): BuildPlan {
       numbers: [packOf(kit.sMin).size.volts, packOf(kit.sMax).size.volts, pack.volts],
     });
   }
+  if (pack.maxVolts > ctrl.voltMax) {
+    issues.push({ kind: "overvoltage", numbers: [ctrl.voltMax, pack.maxVolts] });
+  }
+  if (wheel.tireDiameterIn > frame.maxTireIn) {
+    issues.push({ kind: "clearance", numbers: [wheel.tireDiameterIn, frame.maxTireIn] });
+  }
+  if (c.weightLb < partsWeightLb) {
+    issues.push({ kind: "light", numbers: [Math.round(partsWeightLb), Math.round(c.weightLb)] });
+  }
   if (cruise.starved) {
-    issues.push({ kind: "starved", numbers: [cruise.amps, kit.batteryAmps] });
+    issues.push({ kind: "starved", numbers: [wish.amps, ctrl.batteryAmps] });
   }
   if (cruise.clamped && !cruise.starved) {
     issues.push({ kind: "clamped", numbers: [wanted, mph] });
@@ -207,16 +288,32 @@ export function planBuild(c: BuildChoices): BuildPlan {
   if (effort.share < 1 && cruise.riderW > 260) {
     issues.push({ kind: "effort", numbers: [cruise.riderW] });
   }
+  if (mph >= e.roughMph) {
+    issues.push({ kind: "rough", numbers: [mph, e.roughMph] });
+  }
 
   return {
     setup,
     kit,
+    ctrl,
     wheel,
+    frame,
+    susp,
     effort,
     pack,
     cruise,
     top,
+    partsWeightLb,
     cost: { lines: cost, totalUsd, budgetUsd: c.budgetUsd, overUsd: totalUsd - c.budgetUsd },
     issues,
   };
+}
+
+/**
+ * The controller a motor arrives with, so the picker can follow the part rather than
+ * leaving a mismatched box selected. Null on a bare hub, where the choice is genuinely
+ * the reader's.
+ */
+export function stockControllerOf(motorId: string): string | null {
+  return kitOf(motorId).stockControllerId;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { AnimationKey } from "../../data/types";
-import type { SceneProps } from "./types";
+import type { BuildRigSpec, SceneProps } from "./types";
 import { BareScene } from "./kit";
 import { getPrefs, subscribe } from "../../lib/prefs";
 import { BatteryPack, CircuitFlow, ConnectorCorrosion, Thermal, VoltageSag } from "./power";
@@ -9,6 +9,9 @@ import { BrakeHydraulic, DisplayMock, RotorRub } from "./mech";
 import { BluetoothLink, ConfigParams, ControllerBoard, CurrentLimits } from "./control";
 import { BearingPlay, ErrorCode, ForkDamping, SteeringLoad } from "./ride";
 import { Wheelie } from "./hero";
+import { AxleSocket } from "./workshop";
+import { ThrottleTwist } from "./throttle";
+import { BuildRig } from "./rig";
 
 const registry: Record<AnimationKey, (p: SceneProps) => JSX.Element> = {
   wheelie: Wheelie,
@@ -31,6 +34,9 @@ const registry: Record<AnimationKey, (p: SceneProps) => JSX.Element> = {
   "steering-load": SteeringLoad,
   "bearing-play": BearingPlay,
   "error-code": ErrorCode,
+  "axle-socket": AxleSocket,
+  "throttle-twist": ThrottleTwist,
+  "build-rig": BuildRig,
 };
 
 /**
@@ -65,6 +71,7 @@ export function Scene({
   maxWidth,
   bare,
   thumb,
+  rig,
 }: {
   animation: AnimationKey;
   fault?: string;
@@ -98,6 +105,8 @@ export function Scene({
    * words underneath.
    */
   thumb?: boolean;
+  /** The parts a live drawing is built from - only `build-rig` reads it. */
+  rig?: BuildRigSpec;
 }) {
   const box = useRef<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -175,7 +184,7 @@ export function Scene({
         style={{ background: "var(--well-deep)", maxWidth }}
       >
         {/* remounting on a new fault resets the controls to the authored state */}
-        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} />
+        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} />
       </figure>
     </BareScene.Provider>
   );

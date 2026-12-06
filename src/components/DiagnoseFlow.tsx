@@ -9,6 +9,7 @@ import { fx, spark } from "../lib/fx";
 import { Scene, sceneFault } from "./anim/Scene";
 import { ConfidenceBar, Chip, DiyChip, KindBadge, SeverityChip, severityOf } from "./ui/Badge";
 import { rich } from "./ui/Rich";
+import { Prose } from "./ui/Prose";
 import { Clamp } from "./ui/Clamp";
 import { Photo } from "./ui/Photo";
 import { Disclosure, PartsList, rangeText } from "./money/Parts";
@@ -204,7 +205,7 @@ function QuestionCard({
             </button>
             {open && (
               <ol
-                className="vw-rise"
+                className="vw-rise mk"
                 style={{ margin: "12px 0 0", paddingLeft: 22, fontSize: 15, lineHeight: 1.72, color: "var(--text-2)" }}
               >
                 {question.steps.map((step, i) => (
@@ -550,7 +551,7 @@ function ResultPanel({
         <h4 style={{ margin: "0 0 10px", fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>
           {copy.diagnose.trailTitle}
         </h4>
-        <ul style={{ margin: 0, paddingLeft: 20, fontSize: 14.5, lineHeight: 1.75, color: "var(--text-2)" }}>
+        <ul className="mk" style={{ margin: 0, paddingLeft: 20, fontSize: 14.5, lineHeight: 1.75, color: "var(--text-2)" }}>
           {steps.map(({ question, answer }) => (
             <li key={question.id} style={{ marginBottom: 6 }}>
               {question.prompt}
@@ -844,9 +845,7 @@ export function DiagnoseFlow() {
             <summary style={{ cursor: "pointer", fontSize: 13.8, fontWeight: 620 }}>
               {copy.diagnose.orderTitle}
             </summary>
-            <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.7, margin: "10px 0 0" }}>
-              {copy.diagnose.orderBody}
-            </p>
+            <Prose text={copy.diagnose.orderBody} className="muted" style={{ fontSize: 14.2, lineHeight: 1.7, margin: "10px 0 0" }} />
           </details>
         </div>
 

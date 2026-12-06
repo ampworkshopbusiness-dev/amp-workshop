@@ -46,6 +46,9 @@ export const ANIMATION_KEYS = [
   "steering-load",
   "bearing-play",
   "error-code",
+  "axle-socket",
+  "throttle-twist",
+  "build-rig",
 ] as const;
 
 export type AnimationKey = (typeof ANIMATION_KEYS)[number];
@@ -242,6 +245,16 @@ export interface SiteMeta {
    * `kind: "logo"` the same way they are on a photograph.
    */
   brands: { id: string; name: string; kind: string; logo?: ImageRef }[];
+  /**
+   * Kinds of vehicle the owner says they will take on alongside e-bikes, in their own
+   * words. Separate from `brands` on purpose: a brand is something the advice pages
+   * carry settings for, while this is the bench's wider scope - a petrol dirt bike has
+   * no controller to talk about, so it belongs here and not in a brand table.
+   *
+   * The specialty stays e-bikes and electric dirt bikes, so this list is always
+   * rendered as "also", never as a second headline.
+   */
+  otherVehicles: string[];
   /**
    * Radius center and size, kept separate from the prose `serviceArea` so the
    * lead form can state the boundary the same way the service page does.

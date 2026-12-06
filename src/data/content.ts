@@ -2,7 +2,7 @@ import { categories, site, symptoms } from "./index";
 import { GLOSSARY } from "./glossary";
 import { codeGroups, faultClasses } from "./codes";
 import { packSizes } from "./packs";
-import { buildEstimates, effortChoices, motorKits, wheelChoices } from "./builds";
+import { buildEstimates, controllers, effortChoices, frames, motorKits, suspensions, wheelChoices } from "./builds";
 import { copy } from "./copy";
 
 /**
@@ -31,11 +31,17 @@ export interface ContentGraph {
    * The build lab's parts list: typical street prices and typical specs. These are
    * estimates by admission, which is exactly why they belong here - a wrong price is
    * corrected from the editing panel the same day, not at the next deploy.
+   *
+   * Six lists, and the panel edits an entry rather than adding a seventh controller:
+   * a new part needs a scene and a warning to go with it, which is a code change.
    */
   builds: {
     estimates: typeof buildEstimates;
     motors: typeof motorKits;
+    controllers: typeof controllers;
     wheels: typeof wheelChoices;
+    frames: typeof frames;
+    suspensions: typeof suspensions;
     efforts: typeof effortChoices;
   };
   /** Page wording - nav, titles, cards, buttons - which used to live in JSX. */
@@ -49,7 +55,15 @@ export const content: ContentGraph = {
   glossary: GLOSSARY,
   codes: { faultClasses, codeGroups },
   packSizes,
-  builds: { estimates: buildEstimates, motors: motorKits, wheels: wheelChoices, efforts: effortChoices },
+  builds: {
+    estimates: buildEstimates,
+    motors: motorKits,
+    controllers,
+    wheels: wheelChoices,
+    frames,
+    suspensions,
+    efforts: effortChoices,
+  },
   copy,
 };
 

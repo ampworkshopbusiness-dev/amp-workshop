@@ -1,7 +1,28 @@
+/**
+ * The numbers the build lab's drawing is made from.
+ *
+ * A scene normally takes a `fault` string and nothing else. This one is the live bike,
+ * so it takes the picked dimensions instead - and every value in it comes from
+ * `planBuild`, which means the drawing cannot disagree with the arithmetic.
+ */
+export interface BuildRigSpec {
+  /** Inflated tire diameter, inches - sets both the wheel size and where the ground is. */
+  tireDiameterIn: number;
+  wattHours: number;
+  volts: number;
+  motorWatts: number;
+  travelMm: number;
+  rearTravelMm: number;
+  /** Whether the frame has a rear triangle to put a shock in. */
+  rearShock: boolean;
+}
+
 export interface SceneProps {
   /** Scene-specific highlight: e.g. "weak-group", "hot", "hall", "gear-wear". */
   fault?: string;
   label: string;
   /** Start with the control strip collapsed. */
   compact?: boolean;
+  /** Only `build-rig` reads this; every other scene ignores it. */
+  rig?: BuildRigSpec;
 }

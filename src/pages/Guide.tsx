@@ -150,7 +150,7 @@ export function Guide() {
                 </div>
               )}
               {q.steps && (
-                <ul style={{ margin: "12px 0 0", paddingLeft: 21, fontSize: 14.8, lineHeight: 1.7, color: "var(--text-2)" }}>
+                <ul className="mk" style={{ margin: "12px 0 0", paddingLeft: 21, fontSize: 14.8, lineHeight: 1.7, color: "var(--text-2)" }}>
                   {q.steps.map((s, j) => (
                     <li key={j} style={{ marginBottom: 8 }}>
                       {rich(s, { lead: true })}
@@ -228,7 +228,7 @@ export function Guide() {
                 >
                   {copy.guide.fixTitle}
                 </div>
-                <ol>
+                <ol className="mk">
                   {c.fix.steps.map((s, i) => (
                     <li key={i}>
                       <b>{s.title}.</b> {rich(s.body)}

@@ -3,6 +3,7 @@ import { useLabField } from "../../lib/customer";
 import { copy } from "../../data/copy";
 import { packOf, packSizes } from "../../data/packs";
 import { rich } from "../ui/Rich";
+import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
 
 const FRAME = "var(--line-strong)";
@@ -477,9 +478,10 @@ export function LimitLab() {
         </div>
       </div>
 
-      <p className="muted" style={{ fontSize: 13, lineHeight: 1.65, margin: 0 }}>
-        {panel.footnote}
-      </p>
+      <div className="muted" style={{ margin: 0 }}>
+        <p style={{ fontSize: 13, lineHeight: 1.65, margin: "0 0 5px" }}>{rich(panel.footnoteLead)}</p>
+        <Prose text={panel.footnote} style={{ fontSize: 13, lineHeight: 1.65 }} />
+      </div>
     </div>
   );
 }

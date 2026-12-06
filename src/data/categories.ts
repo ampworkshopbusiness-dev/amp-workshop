@@ -57,6 +57,13 @@ export const site: SiteMeta = {
     { id: "ebox", name: "EBOX", kind: "Moped-style e-bikes", logo: brand("ebox", "EBOX") },
     { id: "other-moto", name: "Other brands", kind: "Ask me about yours" },
   ],
+  /**
+   * The owner's own list, given 2026-12-06: they specialize in e-bikes and electric
+   * dirt bikes, and take on what is below as well. Nothing here claims a diagnosis
+   * path exists for these - the troubleshooter stays e-bike-only - so every surface
+   * that renders them pairs it with the way to ask instead.
+   */
+  otherVehicles: ["Dirt bikes", "Mountain bikes", "Motorcycles", "One-wheels", "E-scooters"],
   service: {
     from: "Los Gatos",
     radiusMiles: 30,
@@ -81,35 +88,35 @@ site.serviceArea = `Mobile e-bike repair within ${site.service.radiusMiles} mile
 export const categories: Category[] = [
   {
     id: "battery",
-    name: "Battery & range",
+    name: "Battery & Range",
     tagline: "Dies under load, range drops, charger says full but isn't",
     animation: "battery-pack",
     accent: "var(--green)",
   },
   {
     id: "motor",
-    name: "Motor & drive",
-    tagline: "Grinding, clicking, no power from a stop",
+    name: "Motor & Drive",
+    tagline: "Grinding, clicking, little/no power from a stop",
     animation: "hub-motor",
     accent: "var(--info)",
   },
   {
     id: "electrical",
-    name: "Electrical & power",
-    tagline: "Cuts out at random, corroded plugs, bad wiring",
+    name: "Electrical & Power",
+    tagline: "Cuts out randomly, corroded plugs, bad wiring",
     animation: "circuit-flow",
     accent: "var(--warn)",
   },
   {
     id: "controller",
-    name: "Controllers & tuning",
+    name: "Controllers & Tuning",
     tagline: "Limits set too low, cutoffs, overheating, app won't connect",
     animation: "controller-board",
     accent: "var(--rose)",
   },
   {
     id: "display",
-    name: "Display & sensors",
+    name: "Display & Sensors",
     tagline: "Error codes, blank screen, damaged cables",
     animation: "display-mock",
     accent: "var(--violet)",

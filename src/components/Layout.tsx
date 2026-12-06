@@ -6,6 +6,8 @@ import { FxLayer } from "./ui/FxLayer";
 import type { CSSProperties, ReactNode } from "react";
 import { site } from "../data/categories";
 import { copy } from "../data/copy";
+import { Prose } from "./ui/Prose";
+import { AlsoVehiclesLine } from "./ui/AlsoVehicles";
 import { absolute, seoLive } from "../config/seo";
 
 /**
@@ -197,14 +199,12 @@ export function Layout({ children }: { children: ReactNode }) {
           <div>
             <strong style={{ fontSize: 14 }}>{site.brand}</strong>
             <p className="muted" style={{ fontSize: 13.6, lineHeight: 1.68, margin: "7px 0 0" }}>
-              {site.tagline}. {copy.footer.note}
+              {site.tagline}. {copy.footer.note} <AlsoVehiclesLine />
             </p>
           </div>
           <div>
             <strong style={{ fontSize: 13 }}>{copy.footer.safeTitle}</strong>
-            <p className="muted" style={{ fontSize: 13.2, lineHeight: 1.65, margin: "7px 0 0" }}>
-              {copy.footer.safeBody}
-            </p>
+            <Prose text={copy.footer.safeBody} className="muted" style={{ fontSize: 13.2, lineHeight: 1.65, margin: "7px 0 0" }} />
           </div>
           <div>
             <strong style={{ fontSize: 13 }}>{copy.footer.affiliateTitle}</strong>

@@ -1,0 +1,154 @@
+# Letting another computer (or another AI) work on this site
+
+Who this is for: you, on the machine that already has the project. It is written as things to type and
+buttons to press, in order. Nothing here needs you to understand git internals.
+
+**Where things stand right now:** the project has a git history on `main` with one commit, and no GitHub
+repository yet. Steps 1-4 below are the ones that have never been run. Steps 5-9 are what a helper does
+once they exist.
+
+---
+
+## Part 1 - one-time setup, on this Mac
+
+### 1. Log in to GitHub from the terminal
+
+```
+gh auth login
+```
+
+Answer: `GitHub.com` → `HTTPS` → `Login with a web browser` → copy the 8-character code into
+github.com/login/device. This is your account, so this part is yours to do; an AI should never run it
+for you, and your password should never appear in a chat window.
+
+**Check it worked:** `gh auth status` says you are logged in.
+
+### 2. Turn the folder into a private repository
+
+From the project folder:
+
+```
+gh repo create amp-workshop --private --source=. --remote=origin --push
+```
+
+That creates the repository under your account, names it `amp-workshop`, connects this folder to it as
+`origin`, and uploads what is committed.
+
+**Before you run it, look at what is about to go up:**
+
+```
+git status --short
+```
+
+Anything listed there is work that is not committed yet. `.dev.vars` (the real token), `dist/`,
+`node_modules/`, `handoff/` and `shots/` are ignored and will not be uploaded. If you see a file you did
+expect to be ignored, stop and check it before pushing - a secret pushed to GitHub stays in the history
+even after you delete it.
+
+**Check it worked:** `git remote -v` prints a `github.com` URL twice, and the repository appears on
+github.com with your files.
+
+### 3. Make `main` the only approved version
+
+Repository → **Settings** → **Branches** → **Add branch protection rule**:
+
+- Branch name pattern: `main`
+- Tick **Require a pull request before merging**
+- Tick **Do not allow bypassing the above settings**
+
+Now nobody - including a helper with write access, and including you in a hurry - can change the live
+source without you approving it. This is the control that makes handing out access safe against
+accidents, which is the realistic failure mode with an AI helper.
+
+### 4. Make the token you hand out
+
+GitHub → your avatar → **Settings** → **Developer settings** → **Fine-grained personal access tokens** →
+**Generate new token**:
+
+- Token name: `helper`
+- **Repository access → Only select repositories → `amp-workshop`** (this is the important line - it
+  cannot reach anything else you own)
+- Permissions → Contents: **Read and write**
+- Everything else: no access
+
+That token is what a second computer or an AI needs. It can push branches. It cannot change settings,
+delete the repository, or see your other work.
+
+**To take it back:** same screen → the token → **Revoke**. Reissuing takes about a minute, and nothing
+breaks until the old one stops working.
+
+---
+
+## Part 2 - on the other machine, or with an AI helper
+
+Send this to the other computer (or paste it into an AI as its instructions). It is the same list the
+`/dev` Handoff tab writes into `handoff/ampworkshop-contributor-brief.md`, which also carries the
+business facts, the routes and the known gaps.
+
+```
+git clone https://github.com/<you>/amp-workshop.git
+cd amp-workshop
+npm ci
+git switch -c <short-name-for-the-change>
+```
+
+Then: make the change (copy lives in `src/data`, layout in `src/components` and `src/pages`), and prove
+it:
+
+```
+npm run typecheck && npm run content:check && npm run build
+npm run preview        # then open http://localhost:4173 at a phone width and use the thing
+```
+
+All three checks must pass, and the page must actually work at phone width - a typecheck proves the code
+compiles, not that the site behaves.
+
+```
+git add -A
+git commit
+git push -u origin <branch>
+```
+
+Then open a **pull request** on GitHub: the site shows a yellow bar after a push, with a **Compare &
+pull request** button.
+
+Two rules for any helper: never run `npm run deploy`, and never work on `main`. Deploying is yours, from
+merged `main` only.
+
+---
+
+## Part 3 - reviewing and merging, from your phone
+
+1. Open the GitHub app (or github.com in a browser) → the repository → **Pull requests**.
+2. Read the description, then the **Files changed** tab. That tab shows every line added and removed,
+   in colour, so you can see exactly what moved.
+3. If something is wrong, leave a comment on that line - or just say so in chat and the helper fixes the
+   same branch and pushes again; the pull request updates itself.
+4. If it is right: **Merge pull request** → **Confirm**.
+5. On this Mac: `npm run deploy`. That builds and publishes the merged version.
+
+You are approving a diff, not trusting a description. If the diff is bigger than the change you asked
+for, that is the signal to say no.
+
+---
+
+## Part 4 - the one thing that bites
+
+The editing panel at `/dev` does not change these files. It stores wording changes in Cloudflare's KV
+store, and the browser puts them on top of whatever the code says. So a helper's text change can be
+merged, deployed, and still invisible - the stored edit wins.
+
+`npm run bake` fixes that: it reads the stored list, writes each change into the `src/data` file that
+already holds it, prints what it touched, refuses anything it cannot place, and then runs the three
+checks. The values it replaced are saved in `docs/bake-report.json`.
+
+Run it whenever the stored list has grown, and after you have looked at the live site and agree it looks
+the same as the code, empty the list in `/dev` so the repository is the only place words can change.
+
+---
+
+## If a machine cannot reach GitHub
+
+`npm run handoff` writes `handoff/` - the contributor brief plus a copy of the source. Carry that folder
+over by any means, and commit and push from a machine that can reach GitHub. It is slower, and it is the
+reason the zip still exists.

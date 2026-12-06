@@ -5,6 +5,8 @@ import { travelEstimate } from "../data/geo";
 import { LeadForm } from "../components/money/LeadForm";
 import { Scene } from "../components/anim/Scene";
 import { rich } from "../components/ui/Rich";
+import { VehicleChips } from "../components/ui/AlsoVehicles";
+import type { AnimationKey } from "../data/types";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 
@@ -14,16 +16,35 @@ import { pageMeta } from "../config/pages";
  * plus a realistic time - and time is the one figure only the bench can confirm.
  * The bands and the questions live in `copy.service`, where the owner can edit them;
  * add a `typical` duration there once enough jobs are logged to mean it.
+ *
+ * The page is read on a phone by someone whose bike is dead right now, so the two
+ * worked examples are arithmetic in a table rather than two sentences with a sum
+ * pasted into them, and the drawings are cropped strips that sit under the words.
  */
+const EXAMPLE_HOURS = 1.5;
+
+/**
+ * The strip each band earns, keyed by the band's `id` rather than its `name` -
+ * `name` is prose the owner rewords from a phone, and a renamed band would
+ * silently lose its drawing.
+ */
+const BAND_STRIP: Record<string, { animation: AnimationKey; fault?: string; label: string }> = {
+  electrical: { animation: "connector-corrosion", fault: "corroded", label: copy.service.stripElectrical },
+  mechanical: { animation: "brake-hydraulic", label: copy.service.stripBrake },
+  battery: { animation: "battery-pack", label: copy.service.stripBattery },
+};
+
 export function Service() {
   const s = site.service;
   // The second worked example needs the fee at the edge of the radius, so it goes
   // through the same maths the coverage card uses rather than a typed-out figure.
   const farFee = Math.max(s.calloutUsd, Math.round(travelEstimate(s.radiusMiles).usd));
+  const example = (fee: number) =>
+    `${EXAMPLE_HOURS} × $${s.hourlyRateUsd} + $${fee} = $${EXAMPLE_HOURS * s.hourlyRateUsd + fee}`;
   useSeo(pageMeta("/service"));
   return (
     <div className="page">
-      <header style={{ maxWidth: 680, marginBottom: 22 }}>
+      <header style={{ maxWidth: 680, marginBottom: 18 }}>
         <h1 className="t-h1">{copy.service.h1}</h1>
         <p className="t-body muted" style={{ marginTop: 12 }}>
           {copy.service.ledeBefore} {s.from}
@@ -39,7 +60,19 @@ export function Service() {
             </span>
           ))}
         </div>
+        {site.otherVehicles.length > 0 && (
+          <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>
+            <span className="muted" style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+              {copy.home.alsoKicker}
+            </span>
+            <VehicleChips tone="var(--cyan)" />
+          </div>
+        )}
       </header>
+
+      <div style={{ marginBottom: 14 }}>
+        <Scene animation="signal-trace" bare thumb label={copy.service.stripSignal} />
+      </div>
 
       <div
         style={{
@@ -78,30 +111,44 @@ export function Service() {
           </span>
         </div>
         <p className="muted" style={{ fontSize: 15.5, lineHeight: 1.72, margin: "10px 0 0", maxWidth: "66ch" }}>
-          {copy.service.costsBody} {s.payment}. {copy.service.costsBodyAfter}
+          {copy.service.costsBody} {s.payment}.
         </p>
-        <p className="t-body" style={{ marginTop: 14 }}>
-          <b>{copy.service.exampleLead}</b> {copy.service.exampleBefore}{" "}
-          <span style={{ fontFamily: "var(--font-mono)" }}>
-            1.5 × ${s.hourlyRateUsd} + ${s.calloutUsd} = ${1.5 * s.hourlyRateUsd + s.calloutUsd}
-          </span>{" "}
-          {copy.service.exampleAfter}
-        </p>
-        <p className="t-body" style={{ marginTop: 10 }}>
-          {copy.service.exampleFarBefore} {s.radiusMiles} {copy.service.exampleFarMiddle}{" "}
-          <span style={{ fontFamily: "var(--font-mono)" }}>
-            1.5 × ${s.hourlyRateUsd} + ${farFee} = ${1.5 * s.hourlyRateUsd + farFee}
-          </span>{" "}
-          {copy.service.exampleFarTail}
-        </p>
+
+        {/*
+          `exampleNear` names the job in words and `EXAMPLE_HOURS` is the same job in
+          arithmetic, so the two have to move together - reword the label to a
+          different duration and the sum beside it needs changing here too.
+        */}
+        <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
+          {[
+            { l: copy.service.exampleNear, fee: s.calloutUsd },
+            { l: copy.service.exampleFar, fee: farFee },
+          ].map((row) => (
+            <div
+              key={row.l}
+              style={{
+                display: "flex",
+                gap: 12,
+                justifyContent: "space-between",
+                alignItems: "baseline",
+                flexWrap: "wrap",
+                borderTop: "1px solid var(--line-soft)",
+                paddingTop: 8,
+              }}
+            >
+              <span style={{ fontSize: 14.6, color: "var(--text-2)", maxWidth: "36ch" }}>{row.l}</span>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: 14.5, color: "var(--volt)" }}>
+                {example(row.fee)}
+              </span>
+            </div>
+          ))}
+        </div>
+        <p className="muted" style={{ fontSize: 13.5, margin: "8px 0 0" }}>{copy.service.exampleTail}</p>
+
         <p className="muted" style={{ fontSize: 14.5, lineHeight: 1.7, margin: "14px 0 0", maxWidth: "66ch" }}>
           {copy.service.pastRadiusBefore} {s.radiusMiles} {copy.service.pastRadiusAfter}{" "}
           <a href="/#service-area" style={{ color: "var(--volt)" }}>
             {copy.service.pastRadiusMap}
-          </a>{" "}
-          {copy.service.pastRadiusMiddle}{" "}
-          <a href="/library" style={{ color: "var(--volt)" }}>
-            {copy.service.pastRadiusLibrary}
           </a>{" "}
           {copy.service.pastRadiusEnd}
         </p>
@@ -109,18 +156,21 @@ export function Service() {
 
       <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))" }}>
         {copy.service.bands.map((b) => (
-          <div key={b.name} className="panel" style={{ padding: 18, display: "grid", gap: 11 }}>
-            <h2 className="t-h3" style={{ lineHeight: 1.3 }}>{b.name}</h2>
+          <div key={b.id} className="panel" style={{ padding: 18, display: "grid", gap: 11, alignContent: "start" }}>
+            <h2 className="t-h3" style={{ lineHeight: 1.3, margin: 0 }}>{b.name}</h2>
             <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.65, margin: 0 }}>
               {rich(b.note)}
             </p>
-            <ul style={{ margin: 0, paddingLeft: 19, fontSize: 14.6, lineHeight: 1.7, color: "var(--text-2)" }}>
+            <ul className="mk" style={{ margin: 0, paddingLeft: 19, fontSize: 14.6, lineHeight: 1.7, color: "var(--text-2)" }}>
               {b.items.map((i) => (
                 <li key={i} style={{ marginBottom: 6 }}>
                   {rich(i)}
                 </li>
               ))}
             </ul>
+            {BAND_STRIP[b.id] && (
+              <Scene animation={BAND_STRIP[b.id].animation} fault={BAND_STRIP[b.id].fault} bare thumb label={BAND_STRIP[b.id].label} />
+            )}
           </div>
         ))}
       </div>
@@ -136,15 +186,15 @@ export function Service() {
       >
         <div>
           <h2 className="t-h2" style={{ margin: "0 0 12px" }}>{copy.service.howTitle}</h2>
-          <ol style={{ margin: 0, paddingLeft: 21, fontSize: 15.2, lineHeight: 1.75, color: "var(--text-2)" }}>
+          <ol className="mk" style={{ margin: 0, paddingLeft: 21, fontSize: 15.2, lineHeight: 1.75, color: "var(--text-2)" }}>
             {copy.service.howSteps.map((step, i) => (
               <li key={step} style={{ marginBottom: i === copy.service.howSteps.length - 1 ? 0 : 9 }}>
                 {step}
               </li>
             ))}
           </ol>
-          <div style={{ marginTop: 18 }}>
-            <Scene animation="connector-corrosion" fault="corroded" label={copy.service.sceneLabel} />
+          <div style={{ marginTop: 16 }}>
+            <Scene animation="axle-socket" bare thumb label={copy.service.stripAxle} />
           </div>
         </div>
         <div style={{ display: "grid", gap: 18 }}>

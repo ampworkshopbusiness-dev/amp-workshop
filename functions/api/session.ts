@@ -4,9 +4,11 @@
  *
  * This is what replaces the deploy token in the browser. A token typed on a phone
  * lives in `localStorage` forever and is readable by any script on the page, so it
- * was the one credential worth removing from client reach. The passcode itself stays
- * in the bundle - it was always visible there - which is why a guess has to clear a
- * bot check and a per-address throttle before it gets anything at all.
+ * was the one credential worth removing from client reach. The passcode is a secret now:
+ * with `DEV_PASSCODE` unset this endpoint refuses every sign-in, so a deployment that
+ * never set one has an editing screen that cannot be opened rather than a shared default
+ * that a stranger can guess. What makes the answer stick is the bot check and the
+ * per-address throttle in front of it.
  */
 import type { Env } from "../lib";
 import {
@@ -25,8 +27,7 @@ import {
   throttle,
 } from "../lib";
 
-/** The built-in gate. Set `DEV_PASSCODE` to make the screen mean something. */
-const FALLBACK_PASSCODE = "3333";
+/** There is no built-in passcode. `DEV_PASSCODE` unset means the panel cannot be entered. */
 const ATTEMPTS = 8;
 const WINDOW_S = 15 * 60;
 
@@ -73,7 +74,20 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return captchaDenied();
   }
 
-  const want = env.DEV_PASSCODE || FALLBACK_PASSCODE;
+  /*
+   * Checked after the throttle on purpose: an unconfigured deployment still burns an
+   * attempt slot per guess, so a script probing a site with no passcode set cannot
+   * hammer this endpoint for free.
+   */
+  if (!env.DEV_PASSCODE) {
+    return json(
+      { error: "Panel sign-in is not configured on this deployment. Set the DEV_PASSCODE secret in Cloudflare." },
+      503,
+      headers,
+    );
+  }
+
+  const want = env.DEV_PASSCODE;
   if (String(body.passcode ?? "").trim() !== want) {
     return json({ error: "That passcode doesn't match." }, 401, headers);
   }

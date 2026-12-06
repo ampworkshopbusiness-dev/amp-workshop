@@ -316,6 +316,10 @@ body {
     padding-left: 24px;
     margin: 0 0 18px;
     max-width: var(--measure);
+    list-style-type: disc;
+  }
+  .prose-volt ol {
+    list-style-type: decimal;
   }
   .prose-volt li {
     margin-bottom: 10px;
@@ -730,6 +734,12 @@ svg text {
 .amp-hero {
   position: relative;
   isolation: isolate;
+  /*
+   * The glow below bleeds past the page box on both sides, which is a 20px sideways
+   * scroll on a phone. `clip` (not `hidden`) so only the axis that needs it is cut:
+   * `hidden` would turn the other axis into a scroll container and clip the top bleed.
+   */
+  overflow-x: clip;
 }
 .amp-hero::before {
   content: "";
@@ -762,6 +772,66 @@ svg text {
   .amp-hero-top {
     grid-template-columns: minmax(0, 1fr) 320px;
     gap: 30px;
+  }
+}
+
+/*
+ * The two things you can do here, unequal on purpose.
+ *
+ * The booking card has three facts and a button; the troubleshooter card has a list and
+ * a link. Equal columns made the shorter one look padded rather than finished, so the
+ * first gets the wider share from the moment two of them fit.
+ */
+.amp-hero-cards {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 8px;
+}
+@media (min-width: 640px) {
+  .amp-hero-cards {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  }
+}
+
+/*
+ * The problems grid: eight categories plus the code table, so nine boxes.
+ *
+ * Three tracks on a desktop is what makes it read as a square block rather than a long
+ * list, and `1fr` rows make every box in the block the height of the tallest one. Below
+ * 640px there is only one track; asking for three there is how you get a horizontal
+ * scrollbar on a phone.
+ */
+.amp-problems {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 620px) {
+  .amp-problems {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .amp-problems {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
+  /* Even box, not evenly spread text: the surplus stays under the last line. */
+  .amp-problems > * {
+    align-content: start;
+  }
+}
+
+/* The four labs, two across, so the strip is a square instead of a banner. */
+.amp-labs-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+  .amp-labs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -954,11 +1024,15 @@ a.card-plain:focus-visible {
   color: var(--muted);
 }
 
-/* The coverage block on the home page: the road map, the ZIP check and the drive cost. */
+/* The coverage block on the home page: the road map, the ZIP check and the drive cost.
+   The track has to be `minmax(0, 1fr)`, not the implicit `auto`: auto sizes to the form's
+   max-content, which is wider than the rail it sits in, and between about 940px and 1080px
+   that pushes the whole page 30px sideways. */
 .coverage-side {
   display: grid;
   gap: 14px;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* The map key: route numbers and the service ring, under the map. */
@@ -1488,14 +1562,29 @@ body.amp-picking main {
   letter-spacing: -0.02em;
 }
 
-/* A bulleted list that is part of the page rather than inside an article. */
+/* A bulleted list that is part of the page rather than inside an article.
+   `list-style` is stated, not inherited: the preflight reset sets every list to `none`, so
+   without this line a list is indented text with no marker, and the reader cannot see that the
+   items are separate points. Fifteen lists on the home page alone were rendering that way. */
 .list {
+  list-style-type: disc;
   margin: 0;
   padding-left: 20px;
   font-size: var(--fs-body);
   line-height: 1.66;
   color: var(--text-2);
   max-width: var(--measure);
+}
+ol.list {
+  list-style-type: decimal;
+}
+/* The same restoration for lists that carry their own spacing and type inline rather than
+   taking `.list`. Without this they get the preflight `none` and read as one run-on block. */
+.mk {
+  list-style-type: disc;
+}
+ol.mk {
+  list-style-type: decimal;
 }
 .list li {
   margin-bottom: 7px;

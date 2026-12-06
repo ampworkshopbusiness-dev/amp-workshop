@@ -81,6 +81,12 @@ graph, the lab envelope, preference defaults, storage keys, standing rules and t
 assembled from the running bundle, so it can be handed to another assistant or developer without going
 stale.
 
+Contributions themselves go through git: a branch, a pull request, and an approval from the owner before
+`main` changes. [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) is the step-by-step for setting that up, for
+working from a second machine, and for reviewing a diff on a phone. `npm run bake` is the bridge back to
+the code: it folds the published KV overlay into `src/data`, because an edit that only lives in KV
+silently outranks whatever a contributor merges.
+
 ### Reader suggestions
 
 The home page ends with a box where a reader can say what to change - a wrong price, a missing bike, a

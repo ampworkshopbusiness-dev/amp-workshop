@@ -18,6 +18,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createServer } from "vite";
+import { execSync } from "node:child_process";
 import { resolveOrigin } from "./site-url.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -28,6 +29,17 @@ const root = resolve(import.meta.dirname, "..");
  * claiming rev 0, which reads exactly like an empty overlay.
  */
 const origin = (process.env.AMP_ORIGIN ?? resolveOrigin(root) ?? "").replace(/\/+$/, "") || "https://ampworkshop.pages.dev";
+
+/**
+ * The brief tells a contributor where to clone from, so it has to be the real remote rather than a
+ * sentence typed into the template - a URL that drifted from the repository is worse than none.
+ */
+let repoUrl = "";
+try {
+  repoUrl = execSync("git remote get-url origin", { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+} catch {
+  /* No remote yet: the brief says so and points at the zip fallback. */
+}
 
 const server = await createServer({
   root,
@@ -76,6 +88,7 @@ const md = buildHandoff({
   tasks: queueReached ? tasks : [],
   origin,
   queueReached,
+  repoUrl,
   includePatches: true,
 });
 

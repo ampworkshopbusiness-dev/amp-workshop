@@ -44,8 +44,11 @@ export const copy = {
     /** Follows `site.tagline`, which is why it starts mid-sentence. */
     note: "Written from real repairs, added to one problem at a time.",
     safeTitle: "Use it safely",
-    safeBody:
-      "The rankings are a best guess based on your answers, not a certified diagnosis. If you're not confident about anything inside the battery, the brakes or the steering, take it to a shop. Check bolt tightness and tire clearance before riding.",
+    safeBody: [
+      "The rankings are a best guess based on your answers, not a certified diagnosis.",
+      "If you're not confident about anything inside the battery, the brakes or the steering, take it to a shop.",
+      "Check bolt tightness and tire clearance before riding.",
+    ],
     affiliateTitle: "Affiliate links",
     affiliateBody:
       "Affiliate links are marked on every page that uses them. No one pays for a part to be recommended - the picks come from what works on the bench.",
@@ -56,14 +59,31 @@ export const copy = {
   },
 
   home: {
-    badge: "One person, no shop front",
-    h1: "Mobile e-bike repair, and diagnosis you can run yourself.",
+    badge: "A single person shop",
+    h1: "Mobile e-bike shop, with diagnosis you can do yourself.",
     /** Split around the radius and the town, both of which come from `site.service`. */
-    ledeBefore: "I ride to where the bike already lives - driveway, apartment lot, garage - within",
+    ledeBefore: "I go where the bike already lives: driveway, apartment, or garage - within",
     ledeMiddle: "miles of",
     ledeAfter:
-      ". The troubleshooter on this site is the same checklist, for riders who'd rather run it first.",
+      ". This website's troubleshooter has the same checklist, for riders who'd rather have an answer first.",
     visitTitle: "The visit",
+    /**
+     * The wider bench. The vehicles themselves are `site.otherVehicles`, so adding a
+     * kind is one data edit rather than a hunt for the four sentences that name them.
+     *
+     * `alsoNote` exists because the list is honest about the workshop and dishonest
+     * about this website if it stands alone: the troubleshooter below it only covers
+     * e-bikes, so the line has to say how to ask about the rest.
+     */
+    alsoKicker: "Also on the bench",
+    alsoLead: "I specialize in e-bikes and electric dirt bikes, and I also work on:",
+    alsoNote:
+      "The diagnosis paths on this site are written for e-bikes. For anything else on that list, send the bike model, the problem and your ZIP the same way as any other job - it is the same bench.",
+    /** The one-line version, for the footer and the facts strip. */
+    alsoShortBefore: "Also on the bench: ",
+    alsoShortAfter: ".",
+    /** Travels with `alsoNote`: the list is only useful if it ends on a way to ask. */
+    alsoNoteCta: "Ask about yours",
     /** Bullet 1: `site.founded` sits between these two. */
     visitSinceBefore: "Running since",
     visitSinceAfter: ". No shop to drop it at.",
@@ -94,6 +114,7 @@ export const copy = {
       perVisit: "visit fee, or the drive",
       problems: "problems written up",
       checks: "checks to run",
+      kinds: "other kinds I take on",
     },
     areasKicker: "Where I come to you",
     problemsKicker: "Where the problems live",
@@ -134,7 +155,7 @@ export const copy = {
      * survives the crop.
      */
     artHero:
-      "An e-bike in side view: the front wheel lifts into a wheelie, the bike surges away, and the wheel comes back down.",
+      "An electric dirt bike in side view: the front wheel lifts into a wheelie, the bike surges away, and the wheel comes back down.",
     /**
      * What each card's art strip shows, for someone hearing the page instead of
      * looking at it. Keyed by card, because those are the cards that carry art; the
@@ -241,8 +262,8 @@ export const copy = {
      * The inference row. Worded so it can never be mistaken for the sourced line
      * above it: the hedge is in the label, not only in the styling.
      */
-    likelyWord: "Likely, not sourced:",
-    likelyTail: "an inference from how this code family behaves. Test it; do not trust it.",
+    likelyWord: "Likely (based on research):",
+    likelyTail: "An inference from how this code family behaves. Test it; do not trust it.",
     unconfirmedText: "Not confirmed, and nothing here will guess at it.",
     showWord: "Show",
     hideWord: "Hide",
@@ -262,6 +283,8 @@ export const copy = {
       "Rough teaching models: the relationships are the point, the figures are not, and none of them replaces your maker's ratings.",
     chooseTitle: "Which one do you want?",
     openCta: "Open the lab",
+    /** The summary of the list every lab opens, so a reader inside one can jump to another. */
+    listCta: "All four experiments",
     chooseNote:
       "Each preview is the same drawing the lab uses, running only while it is on your screen and holding still if you have motion switched off. Nothing is calculated until you open one, and each lab keeps its own numbers on this device afterwards.",
     /** Screen-reader prefix for a chooser preview; the rest of the label is the lab's own. */
@@ -298,8 +321,11 @@ export const copy = {
       ctaPrimary: "Diagnose a tuning fault",
       ctaGhost: "Diagnose a connection fault",
       sceneLabel: "Two ceilings, one shared pack",
-      disclaimer:
-        "This covers programmable controllers like FarDriver and similar units, set up from a phone app or a cable. They all work the same way; only the menu names differ. Nothing here replaces your maker's ratings - wire, fuse and connector sizes come from those ratings, never from a model like this.",
+      disclaimer: [
+        "This covers programmable controllers like FarDriver and similar units, set up from a phone app or a cable.",
+        "They all work the same way; only the menu names differ.",
+        "Nothing here replaces your maker's ratings - wire, fuse and connector sizes come from those ratings, never from a model like this.",
+      ],
       /**
        * The panel's own wording. Figures stay out of these strings and are put back
        * by the component, because a leaf containing `{watts}` would never match the
@@ -392,8 +418,13 @@ export const copy = {
         okF2: "V against a ",
         okF3: "V floor while it gives the ",
         okF4: "A this load wants, so the assist stays on. That's what a setup within its limits looks like. If a real bike does otherwise, the difference is resistance or settings, and both can be measured.",
-        footnote:
-          "Left out on purpose: each request is a rough power figure, and the current comes from it and the pack voltage, so a real hill that slows the wheel changes the numbers again. The resistance is one lumped figure standing in for the cells, the leads and the connectors, fixed for the whole ride with no change for temperature or charge level; there's no protection-board current limit and no cell imbalance, and the heat figures are proportional rather than measured. Fuse and wire sizes come from the maker's ratings and the battery's own protection board - never from a slider.",
+        footnoteLead: "Left out on purpose:",
+        footnote: [
+          "Each request is a rough power figure, and the current comes from it and the pack voltage, so a real hill that slows the wheel changes the numbers again.",
+          "The resistance is one lumped figure standing in for the cells, the leads and the connectors, fixed for the whole ride with no change for temperature or charge level.",
+          "There's no protection-board current limit and no cell imbalance, and the heat figures are proportional rather than measured.",
+          "Fuse and wire sizes come from the maker's ratings and the battery's own protection board - never from a slider.",
+        ],
       },
     },
     speed: {
@@ -402,8 +433,8 @@ export const copy = {
         "If a real bike is slower than its parts suggest, something is holding it back that this model doesn't include - voltage dropping under load, a limit set lower than you think, a connector adding resistance, or a motor easing off to protect itself. Those are faults, and the flows below start from there.",
       ctaPrimary: "Diagnose a tuning fault",
       ctaGhost: "Diagnose a range collapse",
-      /** The speed lab had no scene before the chooser asked for one. */
-      sceneLabel: "A display reading its own speed back to you",
+      /** The speed lab's own drawing: the grip, not a gauge. */
+      sceneLabel: "A twist grip rolled open, and the rush that follows",
       factorsTitle: "What moves the number most",
       factors: [
         "Pack voltage and KV - together they set the top speed on flat ground.",
@@ -412,8 +443,11 @@ export const copy = {
         "Tire size - a taller tire covers more ground per turn of the motor.",
         "Weight and how you sit - what the air and the hill charge you for.",
       ],
-      disclaimer:
-        "Nothing here replaces your maker's ratings. Wire, fuse and connector sizes come from those ratings, and the battery's own protection board decides what it will give - a model like this can't see either one.",
+      disclaimer: [
+        "Nothing here replaces your maker's ratings.",
+        "Wire, fuse and connector sizes come from those ratings.",
+        "The battery's own protection board decides what it will give - a model like this can't see either one.",
+      ],
       panel: {
         h2: "What this setup would do",
         chip: "hypothetical model",
@@ -534,8 +568,10 @@ export const copy = {
       ctaPrimary: "Diagnose a range collapse",
       ctaGhost: "Diagnose a charging fault",
       sceneLabel: "A pack taken down too far",
-      disclaimer:
-        "Nothing on this page is a build plan. If a pack needs cells, a board or a connector replaced, that's work for a bench with the right tools and the maker's ratings in front of it.",
+      disclaimer: [
+        "Nothing on this page is a build plan.",
+        "If a pack needs cells, a board or a connector replaced, that's work for a bench with the right tools and the maker's ratings in front of it.",
+      ],
       panel: {
         h2: "Reading the numbers on a pack label",
         chip: "label arithmetic",
@@ -614,37 +650,85 @@ export const copy = {
       ctaPrimary: "Diagnose a range collapse",
       ctaGhost: "See what the parts would do",
       sceneLabel: "A pack emptying itself along a ride",
-      disclaimer:
-        "Every number is an estimate from a teaching model, and the prices are typical street prices, not quotes. The shop's own rates are on the service page, and no build on this page is a recommendation to skip a fuse, a connector rating or your maker's numbers.",
+      /**
+       * The chooser card shows the wrench, not the pack: a build is assembled with
+       * tools, and this is the one drawing on the site that says so.
+       */
+      workLabel: "Both hands on a socket on the axle nut, one stroke and back",
+      disclaimer: [
+        "Every number is an estimate from a teaching model, and the prices are typical street prices, not quotes.",
+        "The shop's own rates are on the service page.",
+        "No build on this page is a recommendation to skip a fuse, a connector rating or your maker's numbers.",
+      ],
       panel: {
         h2: "Build a bike, get the numbers",
         chip: "estimate, not a quote",
         /** Printed as `prices as of <date>`, with the date from `src/data/builds.ts`. */
         asOfBefore: "prices as of ",
         body:
-          "Pick a kit, a wheel size and a pack, then say how you ride. It works out how far one charge takes you at the speed you actually hold, how long that is in the saddle, how fast the build would go, and roughly what the parts cost.",
+          "Pick a motor, a controller, a pack, a tire, a frame and a fork, then say how you ride. It works out how far one charge takes you at the speed you actually hold, how long that is in the saddle, how fast the build would go, and roughly what the parts cost.",
+        rigTitle: "The bike those parts make",
+        rigLabel:
+          "Side view of the build: the wheel is the tire you picked, the box is the pack, the glow is the motor, and the frame sits on the wheels by the travel you picked.",
+        /** What each color in that drawing stands for. The pack's is volts, not quality. */
+        legend: {
+          frame: "frame",
+          motor: "motor",
+          pack: "pack, by volts",
+          suspension: "suspension",
+          tire: "tire",
+        },
         groups: {
-          kit: "Kit",
-          rolling: "Pack and wheels",
+          parts: "The parts",
+          battery: "Pack capacity",
           ride: "How you ride it",
           money: "Budget",
         },
+        pickers: {
+          motor: "Motor",
+          controller: "Controller",
+          pack: "Pack voltage",
+          tire: "Wheel and tire",
+          frame: "Frame",
+          suspension: "Suspension",
+        },
+        motorWoundBefore: "wound for ",
+        motorWoundTail: "V",
+        ctrlBattBefore: "controller ",
+        ctrlBattMiddle: "A from the pack, ",
+        ctrlBattTail: "A at the windings",
+        ctrlVoltBefore: "rated to ",
+        ctrlVoltTail: "V",
+        ctrlApp: "programmable from an app",
+        ctrlHint:
+          "The box sets what the motor is allowed to draw, so it decides the current limits and the top the pack can be charged to. Hub kits are priced bare; a mid-drive is listed with the controller it arrives bolted to.",
+        packUsableBefore: "usable ",
+        packUsableTail: "Wh",
+        tireDiaBefore: "measured ",
+        tireWide: " wide",
+        tireCrrBefore: " · rolling drag ",
+        frameClearBefore: "clears up to ",
+        frameClearTail: " of tire",
+        frameRear: "rear shock mounts",
+        frameRigid: "rigid rear",
+        frameHint:
+          "The frame decides what tire fits, how much the bike weighs and whether there is a rear shock at all. It does not decide the speed or the range, so it is not in the maths.",
+        suspTravelBefore: "travel ",
+        suspTravelTail: " mm",
+        suspHint:
+          "Travel moves the picture, the weight and the price. It is not in the range model: extra suspension on a commuting bike costs watts rather than saving them, and the honest answer is that nobody has measured yours.",
+        partsWeighBefore: "The parts on this list weigh about ",
+        partsWeighTail: " lb before you stand on it, so a lower number here is a lighter rider than the bike.",
         kitHint:
-          "Common brands and the generic kits the bench sees most, with the current limits their bundled controllers are usually set to. The list runs cheap to large, not bad to good - a 3000W drive is the wrong answer to a grocery run.",
-        kitLimitBefore: "controller about ",
-        kitLimitMiddle: "A from the pack, ",
-        kitLimitAfter: "A at the windings",
-        kitVoltageBefore: "wound for ",
-        kitVoltageMiddle: "V to ",
-        kitVoltageTail: "V",
+          "Common motors and the generics the bench sees most, priced bare. A mid-drive is listed with its own stock box, because that is how it is sold and what most people end up programming.",
         kitLimiterBefore: " · speed limit set to ",
         kitLimiterTail: " mph",
         kitNoLimiter: "no speed limit set",
         wheelHint:
-          "The wheel's name, not the tire's measured diameter. A taller tire covers more ground per motor turn, which is why the same kit is faster on 29-inch wheels than on a fat 20.",
-        seriesLabel: "Pack voltage",
+          "The wheel's name, not the tire's measured diameter. A taller tire covers more ground per motor turn, which is why the same motor is faster on 29-inch wheels than on a fat 20.",
         seriesHint:
-          "Nominal volts, the same 3.6V cells the pack lab counts. A kit wound for 48V does not become a 96V kit because the slider moved - the warning says so when that happens.",
+          "Nominal volts, the same 3.6V cells the pack lab counts. A motor wound for 48V does not become a 96V build because the picker moved - the warning says so when that happens.",
+
         ahLabel: "Pack capacity",
         ahUnit: "Ah",
         ahHint:
@@ -716,6 +800,25 @@ export const copy = {
             "Those windings are matched to a narrower voltage range than the pack you picked, so the figures above describe a different bike than the one you would order. Change the pack or the kit, then read them again.",
           voltageFig: "kit is wound for",
           voltageFig2: "you picked",
+          overvoltageLead: "That pack charges past this controller. ",
+          overvoltageBody:
+            "A controller's voltage rating is tested against a full charge, not the name printed on the pack. Past that ceiling the parts inside are outside anything anyone rated them for, which is how a controller dies rather than how it gets tuned.",
+          overvoltageFig: "controller rated to",
+          overvoltageFig2: "full charge reaches",
+          clearanceLead: "That tire will not fit that frame. ",
+          clearanceBody:
+            "Clearance belongs to the frame, not the wheel, and the second number is the largest tire that goes round without rubbing. Either the tire comes down or the frame goes up - the maths cannot split the difference.",
+          clearanceFig: "tire measures",
+          clearanceFig2: "frame clears",
+          lightLead: "That weight is the machine, not the machine and the rider. ",
+          lightBody:
+            "The figure is used exactly as typed, so the range and the ride time below are optimistic. A bike has to move itself and you, and this was fed less than the parts alone weigh.",
+          lightFig: "parts alone weigh",
+          lightFig2: "you typed",
+          roughLead: "Past this the model stops being a good guess. ",
+          roughBody:
+            "Everything here assumes an upright commuter: seated, a modest frontal area, tires meant for roads. A machine that genuinely holds 30 mph and above is ridden differently, on different tires, with the air doing most of the work. Read the numbers as the shape of the trade-off, not a prediction of your speedometer.",
+          roughFig: "modelled as a commuter to about",
           starvedLead: "The current limit says no. ",
           starvedBody:
             "Holding that speed asks for more out of the pack than the controller is set to give. In real life the bike reaches it slowly or not at all, and the last stretch of every hill is where you find out.",
@@ -730,9 +833,13 @@ export const copy = {
           effortBody:
             "The assist you chose leaves your legs doing more than most people can hold for half an hour. More assist or a slower cruise brings the number down; if the watts suit you, the range figure is honest.",
           effortFig: "your legs would supply",
-          footnoteLead: "What is left out, on purpose: ",
-          footnote:
-            "wind, hills, stop-start traffic, tire pressure, a cold pack giving up capacity, and the last tenth of a charge the board will not let you have. Prices are rounded street prices from the date on the chip and move with sales and shipping. The share of the work your legs do is a single number standing in for a whole ride. Treat every figure as a range of possibilities rather than a prediction, and never as a reason to size a fuse or a cable from a slider.",
+          footnoteLead: "What is left out, on purpose:",
+          footnote: [
+            "Wind, hills, stop-start traffic, tire pressure, a cold pack giving up capacity, and the last tenth of a charge the board will not let you have.",
+            "Prices are rounded street prices from the date on the chip and move with sales and shipping.",
+            "The share of the work your legs do is a single number standing in for a whole ride.",
+            "Treat every figure as a range of possibilities rather than a prediction, and never as a reason to size a fuse or a cable from a slider.",
+          ],
         },
       },
     },
@@ -821,112 +928,108 @@ export const copy = {
     rateUnit: "/hr",
     calloutBefore: "+",
     calloutAfter: "visit fee, or the cost of the drive - whichever of the two is higher",
-    costsBody:
-      "The visit fee covers the drive and is charged once, however long I stay. Hourly time starts when I'm working on the bike, not when I leave home.",
-    costsBodyAfter:
-      "Rush jobs and second trips cost extra, and I'll say so before you agree.",
-    exampleLead: "Worked example:",
-    exampleBefore: "a 90-minute wiring repair close to the base is",
-    exampleAfter:
-      "in labor, plus parts at what they actually cost. If it turns out to be a $12 part, I'll tell you that's what it was.",
-    /** The second case, where the drive beats the flat fee. Split around the radius. */
-    exampleFarBefore: "The same job at the edge of the radius,",
-    exampleFarMiddle:
-      "miles out: the drive costs more than the flat fee, so the visit fee becomes the drive.",
-    exampleFarTail: "plus parts at cost.",
-    pastRadiusBefore: "If you're just past the",
-    pastRadiusAfter:
-      "miles, send your ZIP anyway. I weigh a longer drive against the job before I say no. The",
+    costsBody: "The visit fee covers the drive and is charged once, however long I stay.",
+    /** The two worked examples are a table now, not two sentences around a sum. */
+    exampleNear: "90-minute wiring repair near the base",
+    exampleFar: "Same job at the edge of the radius",
+    exampleTail: "plus parts at cost",
+    pastRadiusBefore: "Just past the",
+    pastRadiusAfter: "miles? Send your ZIP anyway - I weigh a longer drive against the job before I say no. The",
     pastRadiusMap: "coverage map",
-    pastRadiusMiddle: "shows where the line falls. If I'm too far, the",
-    pastRadiusLibrary: "symptom library",
-    pastRadiusEnd:
-      "covers the same faults and the same fixes, and it helps you explain the problem to a local shop.",
+    pastRadiusEnd: "shows where the line falls.",
+    /**
+     * `id` is not editable prose - it is the hook the page uses to hang a drawing on the
+     * right band, because `name` is a string the owner rewords from a phone.
+     */
     bands: [
       {
+        id: "finding",
         name: "Fault finding",
-        note: "Billed as diagnosis time. If you go ahead with the repair, the diagnosis time is part of the same job.",
+        note: "Billed as diagnosis time, part of the repair.",
         items: [
-          "Full electrical check: voltages, connectors, cut-off switches, throttle and pedal-assist signals",
-          "Error codes read against your bike's own protocol, not a generic chart",
-          "A straight answer: what failed, what it costs to fix, what it costs to ignore",
+          "Full electrical check: voltages, connectors, cut-offs",
+          "Throttle and pedal-assist signals, measured",
+          "Error codes read against your bike's own protocol",
+          "What failed, what it costs, what waiting costs",
         ],
       },
       {
+        id: "electrical",
         name: "Electrical and soldering",
-        note: "The work other shops turn away, and why so many of these bikes end up with me.",
+        note: "The work other shops turn away.",
         items: [
-          "Connector re-pinning, replacement, and waterproofing",
-          "Soldered and sealed joints that take the pull - not crimped and taped",
-          "Display and signal cables, and fixing wires worn through",
-          "Pedal-assist sensor alignment, brake cut-off sensors, throttle replacement",
+          "Connectors re-pinned, replaced and waterproofed",
+          "Soldered and sealed joints, not crimped and taped",
+          "Worn wires, display and signal cables",
+          "Throttle, PAS and brake cut-off sensors",
         ],
       },
       {
+        id: "mechanical",
         name: "Mechanical",
-        note: "Tires, brakes and chain - plus the adjustments that fix half of what people call a fault.",
+        note: "Adjustments fix half of what people call a fault.",
         items: [
-          "Pads and discs, brake bleeding, caliper service",
-          "Chain and cassette replacement, with wear measured before you buy parts",
-          "Tires, tubes, bearings, spoke tension, straightening a bent disc",
-          "Torque-arm and axle checks on powerful conversions",
+          "Pads, discs, bleeding and caliper service",
+          "Chain and cassette, wear measured first",
+          "Tires, tubes, bearings and spoke tension",
+          "Torque-arm and axle checks on conversions",
         ],
       },
       {
+        id: "cosmetic",
         name: "Cosmetic",
-        note: "Paint, buff and polish. Usually done alongside a mechanical job while the bike is apart.",
-        items: [
-          "Scratch and scuff buffing, paint touch-up, clear coat",
-          "Case, fender, and display-face polish",
-          "Full repaints quoted separately from the hourly rate",
-        ],
+        note: "Usually done while the bike is apart.",
+        items: ["Scratch and scuff buffing, paint touch-up", "Case, fender and display-face polish", "Full repaints quoted separately"],
       },
       {
+        id: "maintenance",
         name: "Maintenance",
-        note: "The cheapest way to avoid the bigger jobs.",
-        items: [
-          "Lube, tension, torque checks, tire pressure, brake wear",
-          "Cleaning and greasing the connectors",
-          "Pre-season check-over, or a post-crash all-clear",
-        ],
+        note: "The cheapest way to avoid the big jobs.",
+        items: ["Lube, tension, torque, pressure, brake wear", "Cleaning and greasing the connectors", "Pre-season check, or post-crash all-clear"],
       },
       {
+        id: "battery",
         name: "Battery work",
-        note: "Checked first, always. Nothing gets opened without your say-so.",
+        note: "Checked first. Nothing opens without your say-so.",
         items: [
           "Cell-group voltage and resistance testing",
-          "New protection board or temperature sensor when the cells are still good",
-          "Rebuild quotes with matched cells - or an honest recommendation to recycle",
-          "Never: packs whose cells cannot be identified, or a short the charger has already confirmed",
+          "New board or sensor when the cells are good",
+          "Matched-cell rebuild quotes, or a recycler",
+          "Never: unidentified cells, or a confirmed short",
         ],
       },
     ],
     howTitle: "How a job runs",
     howSteps: [
-      "You send the bike model, the problem and your ZIP. That's what makes a quote possible before I drive anywhere.",
-      "I tell you what it probably is, whether it's a roadside fix or a bench job, and what it costs to confirm. No mystery quotes.",
-      "I come to you. Most electrical, mechanical and maintenance work happens where the bike already lives.",
-      "Work starts on the bike, and the hourly clock starts with it - not with the drive.",
-      "Repair, or an honest “don't bother”. Either way you keep the diagnostic notes.",
+      "Send the model, the problem and your ZIP.",
+      "I say what it is, and what confirming costs.",
+      "I come to you, where the bike already lives.",
+      "Time starts on the bike, not on the drive.",
+      "Repair, or an honest no. You keep the notes.",
     ],
-    sceneLabel: "What a bike looks like on the bench",
+    /** The cropped strips, each naming what the drawing actually shows. */
+    stripSignal: "A signal trace down a cable",
+    stripElectrical: "A corroded connector, measured through",
+    stripBrake: "A hydraulic brake: lever, line, caliper",
+    stripBattery: "A pack, drawn as its cell groups",
+    stripAxle: "Both hands on a socket on the axle nut",
     faqTitle: "Common questions",
     faq: [
       {
         q: "Do you take conversion kits and DIY builds?",
-        a: "Yes, with one catch. If the wiring was done without sealed plugs, the right wire size, or anything taking the pull off the joints, the first job is making it safe. The second is finding the fault. Say it's a DIY build when you write - it changes what I ask you to bring.",
+        a: "Yes. If the wiring has no sealed plugs or no right gauge, the first job is making it safe - say it's a DIY build when you write.",
       },
       {
         q: "How long does a diagnosis take?",
-        a: "An hour to a day for faults that come and go, because the only way to catch one is to catch it in the act. If it needs a certain road, temperature or battery level to show up, tell me that up front.",
+        a: "An hour to a day for faults that come and go, because the only way to catch one is to catch it in the act. Tell me up front if it needs a certain road, temperature or battery level to appear.",
       },
       {
         q: "Can you fix a battery that won't charge?",
-        a: "Sometimes - if the cells are still good and it's the board or a temperature sensor. If the pack has sat dead for months, the right service is a written report and a recycler, not a revival. I'd rather lose the job than hand you a pack that fails in your garage.",
+        a: "Sometimes, if the cells are good and it's the board or a sensor. A pack that has sat dead for months gets a written report and a recycler, not a revival.",
       },
       {
         q: "Is it worth repairing my bike at all?",
-        a: "Ask me - send the make, the age, and the quote you were given. Some bikes aren't worth $300 of labor and I'll say so in the first email. That answer has saved more riders money than any repair I've done.",
+        a: "Ask me, with the make, the age and any quote you were given. Some bikes aren't worth $300 of labor and I'll say so in the first email.",
       },
     ],
     notNearBefore: "Not near me? The",
@@ -1024,8 +1127,12 @@ export const copy = {
     stopTitle: "What you just described is the dangerous fault",
     stopCta: "Go back through the checks",
     orderTitle: "The checks come in order, not as a list",
-    orderBody:
-      "A flat checklist makes you decide what matters. Order matters a lot here - the cheap test that rules out half the list should come first. Each answer shifts the ranking, so the flow you're on fits what you've already seen. It also stops when the evidence says stop, instead of making you read about brake pads to fix a battery.",
+    orderBody: [
+      "A flat checklist makes you decide what matters.",
+      "Order matters a lot here - the cheap test that rules out half the list should come first.",
+      "Each answer shifts the ranking, so the flow you're on fits what you've already seen.",
+      "It also stops when the evidence says stop, instead of making you read about brake pads to fix a battery.",
+    ],
   },
 
   /**

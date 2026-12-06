@@ -1,11 +1,23 @@
 import { useMemo, type ReactNode } from "react";
-import { buildSeries, effortChoices, motorKits, wheelChoices, buildEstimates } from "../../data/builds";
+import {
+  buildSeries,
+  controllers,
+  effortChoices,
+  frames,
+  motorKits,
+  suspensions,
+  wheelChoices,
+  buildEstimates,
+} from "../../data/builds";
 import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
 import { packOf } from "../../data/packs";
-import { effortRanges, planBuild, BUILD_DEFAULTS } from "../../lib/buildModel";
+import { effortRanges, planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue } from "../../lib/buildModel";
 import { Slider, Tiles } from "./LimitLab";
+import { Scene } from "../anim/Scene";
+import { packTint } from "../anim/rig";
 import { rich } from "../ui/Rich";
+import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
 
 const VOLT = "var(--volt)";
@@ -48,22 +60,35 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A pick row. Buttons, not a `<select>`: on a phone this is the primary input. */
+/**
+ * A row of buttons, still the right control for a short list.
+ *
+ * Only the parts pickers went to dropdowns, and only because they now run to fourteen
+ * entries. Four ways of pedaling, visible at once and tappable in one press, beat a
+ * control you have to open, read and close.
+ */
 function Chips({
   items,
   value,
   onPick,
+  label,
   hint,
   accent = VOLT,
 }: {
-  items: { id: string; label: string; sub?: string }[];
+  items: { id: string; label: string }[];
   value: string;
   onPick: (id: string) => void;
+  label?: string;
   hint?: string;
   accent?: string;
 }) {
   return (
     <div style={{ display: "grid", gap: 6 }}>
+      {label && (
+        <span className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
+          {label}
+        </span>
+      )}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {items.map((item) => {
           const on = item.id === value;
@@ -86,11 +111,6 @@ function Chips({
               }}
             >
               {item.label}
-              {item.sub && (
-                <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)", fontFamily: "var(--font-mono)" }}>
-                  {item.sub}
-                </span>
-              )}
             </button>
           );
         })}
@@ -100,6 +120,112 @@ function Chips({
           {hint}
         </span>
       )}
+    </div>
+  );
+}
+
+/**
+ * A parts picker: one row, whatever the list length.
+ *
+ * Native `<select>`, because a phone gives it a real picker sheet, working keyboard
+ * behaviour and a screen-reader announcement for free, and because two of these lists
+ * now run past a dozen entries - as chips that is three wrapped rows per list, which is
+ * the reason the build lab stopped being readable on a narrow screen.
+ *
+ * The detail a chip used to carry goes underneath instead: price, the spec line that
+ * matters for that part, and its note. A dropdown hides the list, so it must not also
+ * hide what the chosen item actually is.
+ */
+function Pick({
+  label,
+  items,
+  value,
+  onPick,
+  spec,
+  note,
+  hint,
+  accent = VOLT,
+}: {
+  label: string;
+  items: { id: string; label: string; priceUsd: number }[];
+  value: string;
+  onPick: (id: string) => void;
+  spec: string;
+  note?: string;
+  hint?: string;
+  accent?: string;
+}) {
+  const chosen = items.find((i) => i.id === value);
+  return (
+    <div style={{ display: "grid", gap: 7 }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+        <label className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
+          {label}
+        </label>
+        <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: accent, whiteSpace: "nowrap" }}>
+          ${chosen ? chosen.priceUsd.toLocaleString("en-US") : 0}
+        </span>
+      </div>
+      <select
+        value={value}
+        onChange={(ev) => onPick(ev.target.value)}
+        aria-label={label}
+        style={{
+          width: "100%",
+          minHeight: 44,
+          padding: "10px 12px",
+          fontSize: 14,
+          borderRadius: 10,
+          background: "var(--panel)",
+          color: "var(--text)",
+          border: `1px solid color-mix(in oklab, ${accent} 40%, var(--line))`,
+        }}
+      >
+        {items.map((i) => (
+          <option key={i.id} value={i.id}>
+            {i.label} - ${i.priceUsd.toLocaleString("en-US")}
+          </option>
+        ))}
+      </select>
+      <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>{spec}</span>
+      {note && <span style={{ fontSize: 13, lineHeight: 1.55, color: "var(--muted-2)" }}>{rich(note)}</span>}
+      {hint && (
+        <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>
+          {hint}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What each color in the drawing stands for.
+ *
+ * Five chips, because a color-coded diagram without a legend is a decoration. The pack
+ * chip reads its own color from the same function the drawing uses, so the two cannot
+ * drift apart.
+ */
+function RigLegend({ volts }: { volts: number }) {
+  const l = p.legend;
+  const chips = [
+    { c: FRAME, t: l.frame },
+    { c: VOLT, t: l.motor },
+    { c: packTint(volts), t: l.pack },
+    { c: CYAN, t: l.suspension },
+    { c: "var(--art-3)", t: l.tire },
+  ];
+  return (
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      {chips.map((chip) => (
+        <span
+          key={chip.t}
+          className="chip"
+          style={{ fontSize: 11.8, textTransform: "none", letterSpacing: "0.01em", padding: "4px 9px", display: "inline-flex", gap: 6, alignItems: "center" }}
+        >
+          <span aria-hidden style={{ width: 9, height: 9, borderRadius: 3, background: chip.c, boxShadow: `0 0 0 1px color-mix(in oklab, ${chip.c} 60%, transparent)` }} />
+          {chip.t}
+        </span>
+      ))}
     </div>
   );
 }
@@ -202,9 +328,69 @@ function EffortBars({ rows, chosen }: { rows: { id: string; miles: number }[]; c
   );
 }
 
+/**
+ * One card, one problem.
+ *
+ * The model reports a kind and the numbers behind it; every word here comes from
+ * `copy.labs.build.panel.issues`. That split is the whole reason a warning can be
+ * reworded from a phone: the check that fires lives in the maths, the sentence it
+ * produces lives with the rest of the page's prose. Numbers go in `figures` rather
+ * than inside the sentence, so a reworded warning cannot accidentally drop the
+ * measurement that justifies it.
+ */
+function issueText(issue: BuildIssue): { lead: string; body: string; figures: string } {
+  const s = p.issues;
+  const n = issue.numbers;
+  switch (issue.kind) {
+    case "voltage":
+      return {
+        lead: s.voltageLead,
+        body: s.voltageBody,
+        figures: `${s.voltageFig} ${n[0]}–${n[1]}V · ${s.voltageFig2} ${n[2]}V`,
+      };
+    case "overvoltage":
+      return {
+        lead: s.overvoltageLead,
+        body: s.overvoltageBody,
+        figures: `${s.overvoltageFig} ${n[0]}V · ${s.overvoltageFig2} ${n[1]}V`,
+      };
+    case "clearance":
+      return {
+        lead: s.clearanceLead,
+        body: s.clearanceBody,
+        figures: `${s.clearanceFig} ${n[0].toFixed(1)}" · ${s.clearanceFig2} ${n[1].toFixed(1)}"`,
+      };
+    case "light":
+      return {
+        lead: s.lightLead,
+        body: s.lightBody,
+        figures: `${s.lightFig} ${n[0]} lb · ${s.lightFig2} ${n[1]} lb`,
+      };
+    case "starved":
+      return {
+        lead: s.starvedLead,
+        body: s.starvedBody,
+        figures: `${s.starvedFig} ${Math.round(n[0])}A · ${s.starvedFig2} ${Math.round(n[1])}A`,
+      };
+    case "clamped":
+      return {
+        lead: s.clampedLead,
+        body: s.clampedBody,
+        figures: `${s.clampedFig} ${Math.round(n[0])} mph · ${s.clampedFig2} ${n[1].toFixed(1)} mph`,
+      };
+    case "effort":
+      return { lead: s.effortLead, body: s.effortBody, figures: `${s.effortFig} ${Math.round(n[0])}W` };
+    case "rough":
+      return { lead: s.roughLead, body: s.roughBody, figures: `${s.roughFig} ${n[1]} mph` };
+  }
+}
+
 export function BuildLab() {
   const [motorId, setMotorId] = useLabField("build", "motorId", BUILD_DEFAULTS.motorId);
+  const [controllerId, setControllerId] = useLabField("build", "controllerId", BUILD_DEFAULTS.controllerId);
   const [wheelId, setWheelId] = useLabField("build", "wheelId", BUILD_DEFAULTS.wheelId);
+  const [frameId, setFrameId] = useLabField("build", "frameId", BUILD_DEFAULTS.frameId);
+  const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [effortId, setEffortId] = useLabField("build", "effortId", BUILD_DEFAULTS.effortId);
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
   const [ampHours, setAmpHours] = useLabField("build", "ampHours", BUILD_DEFAULTS.ampHours);
@@ -213,8 +399,21 @@ export function BuildLab() {
   const [budgetUsd, setBudgetUsd] = useLabField("build", "budgetUsd", BUILD_DEFAULTS.budgetUsd);
 
   const plan = useMemo(
-    () => planBuild({ motorId, wheelId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd }),
-    [motorId, wheelId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    () =>
+      planBuild({
+        motorId,
+        controllerId,
+        wheelId,
+        frameId,
+        suspId,
+        effortId,
+        series,
+        ampHours,
+        cruiseMph,
+        weightLb,
+        budgetUsd,
+      }),
+    [motorId, controllerId, wheelId, frameId, suspId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const rows = useMemo(
     () => effortRanges(plan.setup, plan.cruise.mph, plan.pack.usableWh),
@@ -222,14 +421,22 @@ export function BuildLab() {
   );
 
   const kit = plan.kit;
+  const ctrl = plan.ctrl;
   const cr = plan.cruise;
   const over = plan.cost.overUsd;
-  const seriesIndex = Math.max(0, buildSeries.findIndex((s) => s >= series));
-  const chosen = buildSeries[seriesIndex] ?? series;
+  const e = buildEstimates;
+  /* The series slider works in index terms: the ladder is the pack names, not every cell count. */
+  const seriesIndex = Math.max(
+    0,
+    buildSeries.reduce((best, s, i) => (Math.abs(s - series) < Math.abs(buildSeries[best] - series) ? i : best), 0),
+  );
 
   const reset = () => {
     setMotorId(BUILD_DEFAULTS.motorId);
+    setControllerId(BUILD_DEFAULTS.controllerId);
     setWheelId(BUILD_DEFAULTS.wheelId);
+    setFrameId(BUILD_DEFAULTS.frameId);
+    setSuspId(BUILD_DEFAULTS.suspId);
     setEffortId(BUILD_DEFAULTS.effortId);
     setSeries(BUILD_DEFAULTS.series);
     setAmpHours(BUILD_DEFAULTS.ampHours);
@@ -238,10 +445,23 @@ export function BuildLab() {
     setBudgetUsd(BUILD_DEFAULTS.budgetUsd);
   };
 
+  /**
+   * Picking a motor also picks the box it arrives with, when there is one.
+   *
+   * A mid-drive's controller is not a separate purchase, so leaving a 140A e-moto box
+   * selected after a switch to a TSDZ2 would be modelling a bike nobody can buy. A bare
+   * hub keeps whatever is already chosen: there the controller genuinely is a decision.
+   */
+  const pickMotor = (id: string) => {
+    setMotorId(id);
+    const stock = stockControllerOf(id);
+    if (stock) setControllerId(stock);
+  };
+
   /** The one sentence that says what the page is for, built out of editable fragments. */
   const reason =
     plan.top.limitReason === "limiter"
-      ? `${p.reasonLimiterBefore}${plan.kit.limiterMph}${p.reasonLimiterTail}`
+      ? `${p.reasonLimiterBefore}${ctrl.limiterMph}${p.reasonLimiterTail}`
       : plan.top.limitReason === "voltage"
         ? p.reasonVoltage
         : plan.top.limitReason === "power"
@@ -284,54 +504,100 @@ export function BuildLab() {
 
       <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(288px, 1fr))", alignItems: "start" }}>
         <div style={{ display: "grid", gap: 18, minWidth: 0 }}>
-          <Group title={p.groups.kit}>
-            <Chips
-              items={motorKits.map((k) => ({
-                id: k.id,
-                label: `${k.brand} ${k.model}`,
-                sub: `$${k.priceUsd}`,
-              }))}
+          <div className="panel-flat" style={{ padding: 12, display: "grid", gap: 9 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)" }}>{p.rigTitle}</div>
+            <Scene
+              animation="build-rig"
+              bare
+              maxWidth={430}
+              label={p.rigLabel}
+              rig={{
+                tireDiameterIn: plan.wheel.tireDiameterIn,
+                wattHours: plan.pack.wattHours,
+                volts: plan.pack.volts,
+                motorWatts: kit.watts,
+                travelMm: plan.susp.travelMm,
+                rearTravelMm: plan.susp.rearMm,
+                rearShock: plan.frame.rearShock && plan.susp.rearMm > 0,
+              }}
+            />
+            <RigLegend volts={plan.pack.volts} />
+          </div>
+
+          <Group title={p.groups.parts}>
+            <Pick
+              label={p.pickers.motor}
+              items={motorKits.map((k) => ({ id: k.id, label: `${k.brand} ${k.model}`, priceUsd: k.priceUsd }))}
               value={motorId}
-              onPick={setMotorId}
+              onPick={pickMotor}
+              spec={`${kit.watts.toLocaleString("en-US")}W · ${kit.kv} kv · ${kit.addedWeightLb} lb · ${p.motorWoundBefore}${packOf(kit.sMin).size.volts}–${packOf(kit.sMax).size.volts}${p.motorWoundTail}`}
+              note={kit.note}
               hint={p.kitHint}
             />
-            <div className="panel-flat" style={{ padding: "10px 12px", display: "grid", gap: 5 }}>
-              <span style={{ fontSize: 13, lineHeight: 1.55, color: "var(--muted-2)" }}>{rich(kit.note)}</span>
-              <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--muted)" }}>
-                {p.kitLimitBefore}
-                {kit.batteryAmps}
-                {p.kitLimitMiddle}
-                {kit.phaseAmps}
-                {p.kitLimitAfter} · {p.kitVoltageBefore}
-                {packOf(kit.sMin).size.volts}
-                {p.kitVoltageMiddle}
-                {packOf(kit.sMax).size.volts}
-                {p.kitVoltageTail}
-                {kit.limiterMph > 0 ? `${p.kitLimiterBefore}${kit.limiterMph}${p.kitLimiterTail}` : ` · ${p.kitNoLimiter}`}
-              </span>
-            </div>
-          </Group>
-
-          <Group title={p.groups.rolling}>
-            <Chips
-              items={wheelChoices.map((w) => ({ id: w.id, label: w.label, sub: `$${w.priceUsd}` }))}
+            <Pick
+              label={p.pickers.controller}
+              items={controllers.map((c) => ({ id: c.id, label: `${c.brand} ${c.model}`, priceUsd: c.priceUsd }))}
+              value={controllerId}
+              onPick={setControllerId}
+              accent={BLUE}
+              spec={`${p.ctrlBattBefore}${ctrl.batteryAmps}${p.ctrlBattMiddle}${ctrl.phaseAmps}${p.ctrlBattTail} · ${p.ctrlVoltBefore}${ctrl.voltMax}${p.ctrlVoltTail}${ctrl.limiterMph > 0 ? ` · ${p.kitLimiterBefore}${ctrl.limiterMph}${p.kitLimiterTail}` : ` · ${p.kitNoLimiter}`}${ctrl.app ? ` · ${p.ctrlApp}` : ""}`}
+              note={ctrl.note}
+              hint={p.ctrlHint}
+            />
+            <Pick
+              label={p.pickers.pack}
+              items={buildSeries.map((s) => ({
+                id: String(s),
+                label: `${packOf(s).size.volts}V · ${s}S`,
+                priceUsd: Math.max(e.packFloorUsd, Math.round(s * e.cellNomVolts * ampHours * e.pricePerWh)),
+              }))}
+              value={String(buildSeries[seriesIndex])}
+              onPick={(id) => {
+                const n = Number(id);
+                if (!Number.isNaN(n)) setSeries(n);
+              }}
+              accent={packTint(plan.pack.volts)}
+              spec={`${Math.round(plan.pack.wattHours)}Wh · ${p.packUsableBefore}${Math.round(plan.pack.usableWh)}${p.packUsableTail} · ${plan.pack.weightLb.toFixed(1)} lb`}
+              hint={p.seriesHint}
+            />
+            <Pick
+              label={p.pickers.tire}
+              items={wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))}
               value={wheelId}
               onPick={setWheelId}
               accent={CYAN}
+              spec={`${p.tireDiaBefore}${plan.wheel.tireDiameterIn}" · ${plan.wheel.widthIn}" ${p.tireWide}${p.tireCrrBefore}${plan.wheel.crr}`}
+              note={plan.wheel.note}
               hint={p.wheelHint}
             />
-            <Chips
-              items={buildSeries.map((s) => ({ id: String(s), label: `${packOf(s).size.volts}V`, sub: `${s}S` }))}
-              value={String(chosen)}
-              onPick={(id) => setSeries(Number(id))}
-              accent={BLUE}
-              hint={p.seriesHint}
+            <Pick
+              label={p.pickers.frame}
+              items={frames.map((f) => ({ id: f.id, label: f.label, priceUsd: f.priceUsd }))}
+              value={frameId}
+              onPick={setFrameId}
+              accent={FRAME}
+              spec={`${p.frameClearBefore}${plan.frame.maxTireIn}"${p.frameClearTail} · ${plan.frame.addedWeightLb} lb${plan.frame.rearShock ? ` · ${p.frameRear}` : ` · ${p.frameRigid}`}`}
+              note={plan.frame.note}
+              hint={p.frameHint}
             />
+            <Pick
+              label={p.pickers.suspension}
+              items={suspensions.map((s) => ({ id: s.id, label: s.label, priceUsd: s.priceUsd }))}
+              value={suspId}
+              onPick={setSuspId}
+              accent={CYAN}
+              spec={`${p.suspTravelBefore}${plan.susp.travelMm}${p.suspTravelTail}${plan.susp.rearMm ? ` + ${plan.susp.rearMm} mm` : ""} · ${plan.susp.addedWeightLb} lb`}
+              note={plan.susp.note}
+              hint={p.suspHint}
+            />
+          </Group>
+
+          <Group title={p.groups.battery}>
             <Slider
               label={p.ahLabel}
               value={ampHours}
               min={4}
-              max={30}
+              max={60}
               step={0.4}
               digits={1}
               unit={p.ahUnit}
@@ -343,16 +609,17 @@ export function BuildLab() {
 
           <Group title={p.groups.ride}>
             <Chips
-              items={effortChoices.map((e) => ({ id: e.id, label: e.label }))}
+              items={effortChoices.map((el) => ({ id: el.id, label: el.label }))}
               value={effortId}
               onPick={setEffortId}
+              label={p.effortLabel}
               hint={p.effortHint}
             />
             <Slider
               label={p.cruiseLabel}
               value={cruiseMph}
               min={8}
-              max={45}
+              max={55}
               unit={p.speedUnit}
               onChange={setCruiseMph}
               hint={p.cruiseHint}
@@ -366,7 +633,7 @@ export function BuildLab() {
               unit="lb"
               accent={WARN}
               onChange={setWeightLb}
-              hint={p.weightHint}
+              hint={`${p.weightHint} ${p.partsWeighBefore}${Math.round(plan.partsWeightLb)}${p.partsWeighTail}`}
             />
           </Group>
 
@@ -375,7 +642,7 @@ export function BuildLab() {
               label={p.budgetLabel}
               value={budgetUsd}
               min={600}
-              max={6000}
+              max={14000}
               step={50}
               unit="$"
               accent={CYAN}
@@ -404,19 +671,9 @@ export function BuildLab() {
           </div>
 
           {plan.issues.map((issue) => {
-            const s = p.issues;
-            const bad = issue.kind === "voltage" || issue.kind === "starved";
+            const t = issueText(issue);
+            const bad = issue.kind === "voltage" || issue.kind === "overvoltage" || issue.kind === "starved" || issue.kind === "clearance";
             const tone = bad ? DANGER : WARN;
-            const lead = issue.kind === "voltage" ? s.voltageLead : issue.kind === "starved" ? s.starvedLead : issue.kind === "clamped" ? s.clampedLead : s.effortLead;
-            const body = issue.kind === "voltage" ? s.voltageBody : issue.kind === "starved" ? s.starvedBody : issue.kind === "clamped" ? s.clampedBody : s.effortBody;
-            const figures =
-              issue.kind === "voltage"
-                ? `${s.voltageFig} ${issue.numbers[0]}–${issue.numbers[1]}V · ${s.voltageFig2} ${issue.numbers[2]}V`
-                : issue.kind === "starved"
-                  ? `${s.starvedFig} ${Math.round(issue.numbers[0])}A · ${s.starvedFig2} ${Math.round(issue.numbers[1])}A`
-                  : issue.kind === "clamped"
-                    ? `${s.clampedFig} ${Math.round(issue.numbers[0])} mph · ${s.clampedFig2} ${issue.numbers[1].toFixed(1)} mph`
-                    : `${s.effortFig} ${Math.round(issue.numbers[0])}W`;
             return (
               <div
                 key={issue.kind}
@@ -433,10 +690,10 @@ export function BuildLab() {
                 }}
               >
                 <span>
-                  <b>{lead}</b>
-                  {rich(body)}
+                  <b>{t.lead}</b>
+                  {rich(t.body)}
                 </span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, opacity: 0.85 }}>{figures}</span>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, opacity: 0.85 }}>{t.figures}</span>
               </div>
             );
           })}
@@ -482,17 +739,17 @@ export function BuildLab() {
             items={[
               { l: p.tiles.range, v: `${Math.round(cr.rangeMiles)} ${p.milesUnit}`, note: `${cr.whPerMile.toFixed(1)} ${p.whMiUnit}`, tone: VOLT },
               { l: p.wattsWord, v: `${Math.round(cr.packW)} W`, note: cr.riderW > 1 ? `${Math.round(cr.riderW)} ${p.wattsLegs}` : p.wattsAll },
-              { l: p.ampsWord, v: `${cr.amps.toFixed(0)} A`, note: `${cr.sagV.toFixed(1)} ${p.ampsSag}`, tone: cr.starved ? DANGER : cr.amps > kit.batteryAmps * 0.85 ? WARN : "var(--text)" },
+              { l: p.ampsWord, v: `${cr.amps.toFixed(0)} A`, note: `${cr.sagV.toFixed(1)} ${p.ampsSag}`, tone: cr.amps > ctrl.batteryAmps * 0.85 ? WARN : "var(--text)" },
               { l: p.energyWord, v: `${Math.round(plan.pack.wattHours)} Wh`, note: `${Math.round(plan.pack.usableWh)} ${p.whWord}`, tone: BLUE },
             ]}
           />
         </div>
       </div>
 
-      <p className="muted" style={{ fontSize: 13, lineHeight: 1.65, margin: 0 }}>
-        <b>{p.issues.footnoteLead}</b>
-        {rich(p.issues.footnote)}
-      </p>
+      <div className="muted" style={{ margin: 0 }}>
+        <p style={{ fontSize: 13, lineHeight: 1.65, margin: "0 0 5px" }}><b>{p.issues.footnoteLead}</b></p>
+        <Prose text={p.issues.footnote} style={{ fontSize: 13, lineHeight: 1.65 }} />
+      </div>
     </div>
   );
 }
