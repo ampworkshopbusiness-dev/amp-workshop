@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { site } from "../data";
 import { copy } from "../data/copy";
-import { travelEstimate } from "../data/geo";
+import { visitFee } from "../data/geo";
 import { LeadForm } from "../components/money/LeadForm";
 import { Scene } from "../components/anim/Scene";
 import { rich } from "../components/ui/Rich";
@@ -37,8 +37,8 @@ const BAND_STRIP: Record<string, { animation: AnimationKey; fault?: string; labe
 export function Service() {
   const s = site.service;
   // The second worked example needs the fee at the edge of the radius, so it goes
-  // through the same maths the coverage card uses rather than a typed-out figure.
-  const farFee = Math.max(s.calloutUsd, Math.round(travelEstimate(s.radiusMiles).usd));
+  // through the same helper the coverage card uses rather than a typed-out figure.
+  const farFee = visitFee(s.radiusMiles, s.calloutUsd);
   /**
    * A drop-off has no fee term, so the sum drops it instead of writing `+ $0`.
    * The absent number is the point of that row.

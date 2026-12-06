@@ -1044,7 +1044,7 @@ export const copy = {
     calloutDrop: "visit fee, or the cost of the drive - whichever of the two is higher. A",
     calloutAfter: "drop-off pays no visit fee at all.",
     costsBody:
-      "The visit fee covers the drive and is charged once, however long I stay. Bring the bike to the drop-off point and there is no drive to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
+      "The visit fee covers the drive, so it applies in every town on the map - the drop-off town included - and it is charged once, however long I stay. Bring the bike to the drop-off point and there is no drive to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
     memberDiscount: "Members take 10% off labour on any repair.",
     memberDiscountCta: "See the membership",
     /** The worked examples are a table now, not two sentences around a sum. */
@@ -1156,7 +1156,7 @@ export const copy = {
       },
       {
         q: "Can I drop the bike off instead of having you come out?",
-        a: "Yes. There's a curbside drop-off point, and the exact spot goes in the reply once we book a time. No visit fee applies, because nobody is driving to you, and the bike can stay overnight or longer with no storage charge - you're billed for the hours I spend on it and nothing else. You get an hours estimate before I start, and I stop and tell you if I go past it.",
+        a: "Yes. There's a curbside drop-off point, and the exact spot goes in the reply once we book a time. Drop it off and no visit fee applies, because nobody is driving to you - the fee pays for that drive, so a visit to that same town still carries it. The bike can stay overnight or longer with no storage charge: you're billed for the hours I spend on it and nothing else. You get an hours estimate before I start, and I stop and tell you if I go past it.",
       },
     ],
     notNearBefore: "Not near me? The",
@@ -1426,6 +1426,25 @@ export const copy = {
     dropoffTitle: "Or drop it in",
     dropoffBody:
       "No visit fee applies, since nobody is driving to you, and the bike can stay overnight or longer with no storage charge. Only the hours on the bike bill.",
+    /**
+     * The push, for the two cases where the curb genuinely beats a visit. Split around
+     * each figure the panel computes, so a radius or fee change cannot leave a stale
+     * number in the prose - and no town is named inside a sentence, because the town is
+     * a setting and this copy has to survive the owner changing it.
+     */
+    dropoffWhyNearBefore: "You're within ",
+    dropoffWhyNearMiddle: " miles of the curb, and a visit to you still carries the $",
+    dropoffWhyNearAfter:
+      " callout - that fee pays for the drive I make, not for the town you're in. Drop it at the curb and there is no drive, so there is no callout.",
+    dropoffWhyPastBefore: "You're ",
+    dropoffWhyPastMiddle:
+      " miles outside the line I drive from, but the curb still takes the bike: about ",
+    dropoffWhyPastAfter: " miles of driving for you, and no callout to pay.",
+    dropoffPushBody:
+      "The bike can stay overnight or longer with no storage charge - only the hours on it bill, and you get an hours estimate before I start.",
+    legendDropoff: "the drop-off curb",
+    mapCurbNote: "The tighter circle is how near the curb you have to be to drop the bike off instead.",
+    dropoffBookTitle: "Book a curb drop-off",
     mapCreditBefore: "Distances are straight-line from",
     mapCreditAfter:
       "; the road will be longer. Outline: Natural Earth (public domain). ZIP centroids: GeoNames via zippopotam.us.",
