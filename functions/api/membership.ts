@@ -14,6 +14,7 @@ import {
 } from "../lib";
 import {
   getSubscription,
+  subscriptionPeriodEnd,
   subscriptionPlan,
   updateSubscription,
   type StripeSubscription,
@@ -89,7 +90,8 @@ function fromStripe(env: Env, member: { email: string; plan: string }, sub: Stri
     status,
     plan: subscriptionPlan(env, sub),
     email: member.email,
-    periodEnd: (sub.current_period_end ?? 0) * 1000,
+    /* New API versions keep the period end on the item, not the subscription. */
+    periodEnd: subscriptionPeriodEnd(sub) * 1000,
     cancelAtPeriodEnd: sub.cancel_at_period_end === true,
     canChange: Boolean(env.STRIPE_PRICE_MONTHLY && env.STRIPE_PRICE_YEARLY),
   });
