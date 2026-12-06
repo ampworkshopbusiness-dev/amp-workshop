@@ -79,6 +79,8 @@ export function Passes() {
   }
 
   const memberPlan = member.plan === "monthly" ? copy.passes.tiers[1].name : member.plan === "yearly" ? copy.passes.tiers[2].name : "";
+  const memberTone =
+    member.plan === "monthly" ? copy.passes.tiers[1].tone : member.plan === "yearly" ? copy.passes.tiers[2].tone : "var(--volt)";
 
   return (
     <div className="page">
@@ -88,13 +90,36 @@ export function Passes() {
       </header>
 
       {unlocked ? (
-        <div className="panel" style={{ padding: 16, marginBottom: 20, display: "grid", gap: 8 }}>
-          <strong style={{ fontSize: 15.5 }}>{copy.passes.memberTitle}</strong>
-          <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.65 }}>
+        <div
+          className="panel"
+          style={{
+            padding: 18,
+            marginBottom: 20,
+            display: "grid",
+            gap: 10,
+            borderColor: "color-mix(in oklab, var(--volt) 35%, var(--line))",
+            background:
+              "linear-gradient(180deg, color-mix(in oklab, var(--volt) 10%, var(--panel)), var(--panel))",
+          }}
+        >
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden>
+              <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
+            </svg>
+            <strong style={{ fontSize: 17 }}>{copy.passes.memberTitle}</strong>
+            {memberPlan && (
+              <span
+                className="chip"
+                style={{ color: memberTone, borderColor: `color-mix(in oklab, ${memberTone} 35%, var(--line))` }}
+              >
+                {memberPlan}
+              </span>
+            )}
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: 14.2, lineHeight: 1.68 }}>
             {copy.passes.memberBody}
-            {memberPlan ? ` ${memberPlan}.` : ""}
           </p>
-          <Link to="/account" className="btn btn-ghost" style={{ justifySelf: "start", marginTop: 4 }}>
+          <Link to="/account" className="btn btn-ghost" style={{ justifySelf: "start" }}>
             {copy.passes.manageCta}
           </Link>
         </div>
@@ -118,9 +143,25 @@ export function Passes() {
         </p>
       )}
       {state === "success" && (
-        <div className="panel" style={{ padding: 15, marginBottom: 18 }}>
-          <strong style={{ fontSize: 15 }}>{copy.passes.successTitle}</strong>
-          <p className="muted" style={{ margin: "5px 0 0", fontSize: 14, lineHeight: 1.65 }}>
+        <div
+          className="panel"
+          style={{
+            padding: 18,
+            marginBottom: 18,
+            display: "grid",
+            gap: 8,
+            borderColor: "color-mix(in oklab, var(--volt) 35%, var(--line))",
+            background:
+              "linear-gradient(180deg, color-mix(in oklab, var(--volt) 10%, var(--panel)), var(--panel))",
+          }}
+        >
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <svg width="18" height="18" viewBox="0 0 64 64" aria-hidden>
+              <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
+            </svg>
+            <strong style={{ fontSize: 16.5 }}>{copy.passes.successTitle}</strong>
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: 14.2, lineHeight: 1.68 }}>
             {copy.passes.successBody}
           </p>
         </div>

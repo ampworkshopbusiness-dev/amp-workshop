@@ -862,8 +862,9 @@ export const copy = {
     notReadyLead: "Checkout is not open on this deployment yet.",
     notReadyBody:
       "The Stripe keys have not been added, so no card can be charged. Nothing is lost: the free diagnosis is unchanged, and the paid guides open as soon as billing is configured.",
-    successTitle: "Membership active.",
-    successBody: "The paid guides on this browser are open. Manage or cancel from Account.",
+    successTitle: "Welcome aboard — your membership is active.",
+    successBody:
+      "Every paid guide on this browser just unlocked. Thank you for backing the bench — manage or cancel any time from your account.",
     cancelledTitle: "Checkout cancelled.",
     cancelledBody: "Nothing was charged. You can start again whenever you want.",
     confirming: "Confirming the payment with Stripe…",
@@ -871,8 +872,9 @@ export const copy = {
     failedTitle: "That did not complete.",
     failedBody:
       "Stripe did not confirm a payment, so nothing has been charged. Try again, or email me and I'll look at it.",
-    memberTitle: "You're a member.",
-    memberBody: "Every paid procedure is open on this browser.",
+    memberTitle: "Thank you — you're a member.",
+    memberBody:
+      "Every paid procedure on the site is open to you. Your support keeps the bench running and the new guides coming.",
     manageCta: "Manage membership",
     tiers: [
       {
