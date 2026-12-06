@@ -120,6 +120,13 @@ export function Service() {
         <p className="muted" style={{ fontSize: 15.5, lineHeight: 1.72, margin: "10px 0 0", maxWidth: "66ch" }}>
           {copy.service.costsBody} {s.payment}.
         </p>
+        <p className="muted" style={{ fontSize: 14, lineHeight: 1.65, margin: "7px 0 0", maxWidth: "66ch" }}>
+          {copy.service.memberDiscount}{" "}
+          <Link to="/passes" style={{ color: "var(--volt)" }}>
+            {copy.service.memberDiscountCta}
+          </Link>
+          .
+        </p>
 
         {/*
           `exampleNear` names the job in words and `EXAMPLE_HOURS` is the same job in

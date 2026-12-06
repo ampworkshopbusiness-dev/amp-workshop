@@ -9,6 +9,7 @@ import { copy } from "../data/copy";
 import { Prose } from "./ui/Prose";
 import { AlsoVehiclesLine } from "./ui/AlsoVehicles";
 import { absolute, seoLive } from "../config/seo";
+import { trackView } from "../lib/membership";
 
 /**
  * Key written by `src/dev/store.ts` when the editing panel is opened with the passcode.
@@ -94,6 +95,8 @@ export function Layout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    /* The owner's own screens are not traffic, and neither is the member's private page. */
+    if (pathname !== "/dev" && pathname !== "/account") trackView(pathname);
   }, [pathname]);
 
   // The nav item only exists once the passcode has been entered, so a first-time
@@ -177,6 +180,33 @@ export function Layout({ children }: { children: ReactNode }) {
                 {n.label}
               </NavLink>
             ))}
+            {/*
+             * The member's corner. Not one of the tabs: a person badge with a gap before
+             * it, so the account reads as "who am I here" rather than one more section.
+             * The label stays in copy.ts - it is the accessible name and the tooltip.
+             */}
+            <NavLink
+              to={copy.nav.account.to}
+              aria-label={copy.nav.account.label}
+              title={copy.nav.account.label}
+              className="tab tab-account"
+              style={{ "--tone": copy.nav.account.tone } as CSSProperties}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <circle cx="12" cy="7.8" r="3.6" />
+                <path d="M4.6 20.4c1.7-3.8 4.3-5.6 7.4-5.6s5.7 1.8 7.4 5.6" />
+              </svg>
+            </NavLink>
           </nav>
         </div>
       </header>

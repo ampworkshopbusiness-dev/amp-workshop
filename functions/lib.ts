@@ -37,6 +37,26 @@ export interface Env {
   DEV_PASSCODE?: string;
   /** Turnstile secret key - the bot check on the public write path and on sign-in. */
   TURNSTILE_SECRET_KEY?: string;
+
+  /* ------------------------------------------------------------- membership */
+
+  /**
+   * Stripe secret key (`sk_live_…` or `sk_test_…`). Server only. Unset means
+   * `/api/checkout` answers 503 and the passes page says checkout is not open, rather
+   * than sending anyone to a dead button.
+   */
+  STRIPE_SECRET_KEY?: string;
+  /** The signing secret Stripe shows for the webhook endpoint (`whsec_…`). */
+  STRIPE_WEBHOOK_SECRET?: string;
+  /** Price IDs created in the Stripe dashboard. The amounts must match the page copy. */
+  STRIPE_PRICE_MONTHLY?: string;
+  STRIPE_PRICE_YEARLY?: string;
+  /**
+   * Signs the member cookie `/api/entitlement` hands back after a completed checkout.
+   * Separate from `DEV_TOKEN` on purpose: a customer credential must never share a key
+   * with the owner credential, and rotating one must not sign the other out.
+   */
+  MEMBER_TOKEN?: string;
 }
 
 /* ------------------------------------------------------------------ session */
@@ -71,11 +91,7 @@ export async function mintSession(env: Env): Promise<string> {
 
 export async function validSession(req: Request, env: Env): Promise<boolean> {
   if (!env.DEV_TOKEN) return false;
-  const header = req.headers.get("cookie") ?? "";
-  const hit = header
-    .split(/;\s*/)
-    .find((c) => c.startsWith(`${SESSION_COOKIE}=`))
-    ?.slice(SESSION_COOKIE.length + 1);
+  const hit = cookieValue(req, SESSION_COOKIE);
   if (!hit) return false;
   const [exp, sig] = hit.split(".");
   if (!exp || !sig || !/^\d+$/.test(exp)) return false;
@@ -90,7 +106,7 @@ export function sessionCookie(value: string): string {
 
 export const clearSessionCookie = `${SESSION_COOKIE}=; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
 
-function timingSafeEqual(a: string, b: string): boolean {
+export function timingSafeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -273,3 +289,127 @@ export function newCode(): string {
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
 }
+
+/* ---------------------------------------------------------------- membership */
+
+/**
+ * Two credentials live on this site and they are deliberately unrelated.
+ *
+ * `ampdev` is the owner's: 12 hours, Path=/api, signed with DEV_TOKEN, and it can
+ * publish content. `ampmember` is a customer's: 90 days, Path=/api, signed with
+ * MEMBER_TOKEN, and all it proves is which Stripe session paid. Rotating one never
+ * signs the other out, and a leaked customer cookie can never reach a dev endpoint.
+ */
+export const MEMBER_COOKIE = "ampmember";
+/**
+ * 90 days, refreshed on every account visit and every guide that asks for entitlement.
+ * Long enough that a member does not hit a paywall while paying, short enough that a
+ * forgotten browser is not a permanent credential.
+ */
+export const MEMBER_TTL_S = 60 * 60 * 24 * 90;
+/** Stripe Checkout session ids are `cs_` plus an opaque suffix. */
+export const MEMBER_SESSION_RE = /^cs_[A-Za-z0-9_]{10,200}$/;
+
+export const CHECKOUT_PREFIX = "pay:co:";
+export const SUB_PREFIX = "pay:sub:";
+export const PAY_EVENT_PREFIX = "pay:evt:";
+export const LEAD_PREFIX = "lead:";
+export const STATS_PREFIX = "stat:";
+export const LEAD_TTL_S = 60 * 60 * 24 * 180;
+/** A payment record outlives the subscription it describes, so a refund is traceable. */
+export const PAY_TTL_S = 60 * 60 * 24 * 400;
+
+export interface Member {
+  email: string;
+  plan: string;
+  sub: string;
+  /** Unix seconds. */
+  exp: number;
+}
+
+/** Whether the owner has wired the Stripe secrets this deployment needs. */
+export function checkoutConfigured(env: Env): boolean {
+  return Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_MONTHLY && env.STRIPE_PRICE_YEARLY);
+}
+
+export function membershipConfigured(env: Env): boolean {
+  return Boolean(env.MEMBER_TOKEN);
+}
+
+function b64urlDecode(value: string): Uint8Array {
+  const s = value.replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(s + "=".repeat((4 - (s.length % 4)) % 4));
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+/** Hex HMAC-SHA256, which is the encoding Stripe's webhook signatures use. */
+export async function hmacHex(key: string, value: string): Promise<string> {
+  const material = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(key),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", material, new TextEncoder().encode(value)));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function mintMember(env: Env, member: Omit<Member, "exp">): Promise<string | null> {
+  if (!env.MEMBER_TOKEN) return null;
+  const payload: Member = { ...member, exp: Math.floor(Date.now() / 1000) + MEMBER_TTL_S };
+  const body = b64url(new TextEncoder().encode(JSON.stringify(payload)));
+  return `${body}.${await hmac("member:" + env.MEMBER_TOKEN, body)}`;
+}
+
+export async function readMember(req: Request, env: Env): Promise<Member | null> {
+  if (!env.MEMBER_TOKEN) return null;
+  const hit = cookieValue(req, MEMBER_COOKIE);
+  if (!hit) return null;
+  const dot = hit.lastIndexOf(".");
+  if (dot < 1) return null;
+  const body = hit.slice(0, dot);
+  const expect = await hmac("member:" + env.MEMBER_TOKEN, body);
+  if (!timingSafeEqual(expect, hit.slice(dot + 1))) return null;
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(b64urlDecode(body))) as Member;
+    if (!parsed || typeof parsed.exp !== "number" || parsed.exp * 1000 < Date.now()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function memberCookie(value: string, secure: boolean): string {
+  return `${MEMBER_COOKIE}=${value}; Path=/api; HttpOnly;${secure ? " Secure;" : ""} SameSite=Lax; Max-Age=${MEMBER_TTL_S}`;
+}
+
+export const CLEAR_MEMBER_COOKIE = `${MEMBER_COOKIE}=; Path=/api; HttpOnly; SameSite=Lax; Max-Age=0`;
+
+function cookieValue(req: Request, name: string): string | undefined {
+  return (req.headers.get("cookie") ?? "")
+    .split(/;\s*/)
+    .find((c) => c.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
+}
+
+/**
+ * A one-way bucket name for throttling a public endpoint.
+ *
+ * The rate limiter needs some stable key, but storing the visitor's address in KV is a
+ * privacy cost this site does not need to pay. Ten bytes of SHA-256 is enough to tell
+ * callers apart for an hour and impossible to turn back into an address; the raw IP
+ * never leaves the request.
+ */
+export async function clientKey(req: Request, scope: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`${scope}|${clientIp(req)}`),
+  );
+  return Array.from(new Uint8Array(digest).slice(0, 10))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+

@@ -3,16 +3,18 @@ import type { FormEvent } from "react";
 import { site } from "../../data/categories";
 import { copy } from "../../data/copy";
 import { fx, spark } from "../../lib/fx";
+import { captchaConfigured, solve } from "../../lib/captcha";
+import { trackLeadStart } from "../../lib/membership";
 
 /**
  * Lead capture for the repair service.
  *
- * Static-hosting friendly: posts to VITE_LEAD_ENDPOINT when configured
- * (Formspark / Basin / Formspree / Netlify Forms), otherwise falls back to a
- * prefilled mailto so the button is never dead on a local build. Swap in a real
- * CRM call before launch - do not leave the mailto path in production traffic.
+ * Posts to `/api/lead` by default, which stores the enquiry where the `/dev` Log tab can
+ * read it, applies the bot check and the per-address throttle, and keeps the lead even
+ * when the visitor has no mail client. `VITE_LEAD_ENDPOINT` still overrides the
+ * destination for a shop that already has a CRM.
  */
-const ENDPOINT = (import.meta.env.VITE_LEAD_ENDPOINT as string | undefined) ?? "";
+const ENDPOINT = ((import.meta.env.VITE_LEAD_ENDPOINT as string | undefined) || "/api/lead").trim();
 
 export interface Lead {
   symptomId?: string;
@@ -26,6 +28,8 @@ export interface Lead {
    */
   zip: string;
   message: string;
+  /** The page the form was on, so the owner can see where the enquiry started. */
+  page: string;
 }
 
 export function LeadForm({
@@ -48,6 +52,18 @@ export function LeadForm({
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const form = useRef<HTMLFormElement | null>(null);
+  const started = useRef(false);
+
+  /* "Started a form" is the low-intent signal: it shows up in the Log before a send. */
+  function markStarted() {
+    if (started.current) return;
+    started.current = true;
+    try {
+      trackLeadStart(window.location.pathname);
+    } catch {
+      /* Counting is best-effort. */
+    }
+  }
 
   /* The outcome is the one moment a form is allowed to make a noise: it answers a
      request that left the device, so a green box alone can be missed. */
@@ -70,7 +86,15 @@ export function LeadForm({
       setStatus("error");
       return;
     }
-    const payload: Lead = { symptomId, suspectId, bike, contact, zip, message };
+    const payload: Lead = {
+      symptomId,
+      suspectId,
+      bike,
+      contact,
+      zip,
+      message,
+      page: typeof window !== "undefined" ? window.location.pathname : "",
+    };
 
     if (!ENDPOINT) {
       const body = encodeURIComponent(
@@ -85,10 +109,13 @@ export function LeadForm({
 
     setStatus("sending");
     try {
+      /* The bot check only applies to our own endpoint; a configured CRM owns its own. */
+      const token =
+        ENDPOINT === "/api/lead" && captchaConfigured() ? await solve("lead") : "";
       const res = await fetch(ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, turnstile: token || undefined }),
       });
       setStatus(res.ok ? "sent" : "error");
     } catch {
@@ -109,7 +136,7 @@ export function LeadForm({
   }
 
   return (
-    <form ref={form} onSubmit={submit} className="panel" style={{ padding: compact ? 15 : 20, display: "grid", gap: 11 }}>
+    <form ref={form} onSubmit={submit} onFocus={markStarted} className="panel" style={{ padding: compact ? 15 : 20, display: "grid", gap: 11 }}>
       {!compact && (
         <div>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{copy.lead.title}</h3>

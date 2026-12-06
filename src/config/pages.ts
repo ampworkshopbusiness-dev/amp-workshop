@@ -153,9 +153,9 @@ const LABS: PageMeta = {
 
 function passesMeta(): PageMeta {
   return {
-    title: `Guide passes - ${site.brand}`,
+    title: `Membership - ${site.brand}`,
     description:
-      "Finding out what's wrong stays free. The paid guides are the teardowns that need pinouts, test readings and a tightening order to be safe to follow.",
+      "Finding out what's wrong stays free. The membership opens every paid teardown, takes 10% off labour on a repair, and gets email replies on your own diagnosis. $12/month or $99/year, cancel anytime.",
     path: "/passes",
     type: "website",
     image: absolute("/og.png"),
@@ -172,6 +172,22 @@ function devMeta(): PageMeta {
     title: `Editing panel - ${site.brand}`,
     description: "Private content studio. Not part of the site, and not for visitors.",
     path: "/dev",
+    type: "website",
+    image: "",
+    noindex: true,
+  };
+}
+
+/**
+ * The member's own page. Like `/dev`, it is reached from the header but kept out of
+ * `STATIC_PATHS`: it has nothing a crawler should index, and pre-rendering a page whose
+ * whole body depends on a cookie would only publish the signed-out state.
+ */
+function accountMeta(): PageMeta {
+  return {
+    title: `Your membership - ${site.brand}`,
+    description: "See the membership on this browser, change the plan, or cancel at the end of the paid period.",
+    path: "/account",
     type: "website",
     image: "",
     noindex: true,
@@ -200,6 +216,7 @@ const STATIC: Record<string, () => PageMeta> = {
   "/service": serviceMeta,
   "/labs": () => LABS,
   "/passes": passesMeta,
+  "/account": accountMeta,
   "/dev": devMeta,
 };
 
