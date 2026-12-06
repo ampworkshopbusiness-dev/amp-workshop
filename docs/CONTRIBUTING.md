@@ -3,9 +3,10 @@
 Who this is for: you, on the machine that already has the project. It is written as things to type and
 buttons to press, in order. Nothing here needs you to understand git internals.
 
-**Where things stand right now:** the project has a git history on `main` with one commit, and no GitHub
-repository yet. Steps 1-4 below are the ones that have never been run. Steps 5-9 are what a helper does
-once they exist.
+**Where things stand right now:** this folder has a git history on `main`, and the wording edits made on a
+phone have been baked into `src/data` - but there is no GitHub repository yet, so steps 1-4 below have
+never been run. A helper that clones the repository reads [`../AGENTS.md`](../AGENTS.md) in the project
+root; this file is the one-time setup only you can do, by hand.
 
 ---
 
@@ -81,9 +82,11 @@ breaks until the old one stops working.
 
 ## Part 2 - on the other machine, or with an AI helper
 
-Send this to the other computer (or paste it into an AI as its instructions). It is the same list the
-`/dev` Handoff tab writes into `handoff/ampworkshop-contributor-brief.md`, which also carries the
-business facts, the routes and the known gaps.
+Send this to the other computer (or paste it into an AI as its instructions). A coding agent pointed at
+the repository root picks up `AGENTS.md` on its own, so this list is for a plain terminal or an assistant
+that cannot read files. It is the same list the `/dev` Handoff tab writes into
+`handoff/ampworkshop-contributor-brief.md`, which also carries the business facts, the routes and the
+known gaps.
 
 ```
 git clone https://github.com/<you>/amp-workshop.git

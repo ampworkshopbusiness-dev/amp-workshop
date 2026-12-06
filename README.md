@@ -84,7 +84,9 @@ assembled from the running bundle, so it can be handed to another assistant or d
 stale.
 
 Contributions themselves go through git: a branch, a pull request, and an approval from the owner before
-`main` changes. [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) is the step-by-step for setting that up, for
+`main` changes. [`AGENTS.md`](AGENTS.md) in the project root is the short operating brief a coding agent
+reads first - the gates, the traps, and the commands it must never run.
+[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) is the step-by-step for setting that up, for
 working from a second machine, and for reviewing a diff on a phone. `npm run bake` is the bridge back to
 the code: it folds the published KV overlay into `src/data`, because an edit that only lives in KV
 silently outranks whatever a contributor merges.
