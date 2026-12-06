@@ -12,7 +12,6 @@ const BODY = STRUCT;
 const OUT = STEEL;
 const VOLT = "var(--volt)";
 const INFO = "var(--info)";
-const ACCENT = "var(--accent)";
 
 /**
  * The front-page drawing: an electric dirt bike that lifts, pulls away and lands, then
@@ -30,9 +29,11 @@ const ACCENT = "var(--accent)";
  * starts coming down. The landing is not a reversal: the nose is still travelling the same way,
  * it simply has less and less far to go.
  *
- * The rider is one flat color on purpose. It is the only figure on the site that moves, and
- * tying it to `--accent` means it follows the accent the reader picks in Settings instead of
- * arguing with it.
+ * The drawing is one traced silhouette plus two drawn wheels. The body path came from contouring
+ * the reference PNG the owner picked, cut away where each tyre sits, so the machine keeps the
+ * proportions of that picture while the wheels stay a graphic that can actually rotate. Nothing
+ * here is a hand-placed tube any more, which is why the plastics, the subframe and the guards
+ * finally read as one vehicle instead of a pile of strokes.
  *
  * All of it is SMIL, which means the preview pausing in `Scene.tsx` reaches it - and the
  * two spinning wheels are the one CSS part, stilled by `data-run="off"` in `index.css`.
@@ -53,41 +54,25 @@ const KEYS = "0;0.3;0.5;0.78;1";
 const SPLINES = "0.35 0 0.6 1; 0.4 0 0.6 1; 0.3 0 0.55 0.9; 0.35 0.57 0.65 1";
 /** The surge travels a different distance in the same time, so its touchdown slope differs. */
 const SURGE_SPLINES = "0.35 0 0.6 1; 0.4 0 0.6 1; 0.3 0 0.55 0.9; 0.4 0.21 0.7 1";
+/** The rear hub, which is the axle a wheelie actually turns about. */
 const PIVOT = "88 147";
-/** The rider's hip: the legs stay on the pegs while everything above this leans back. */
-const HIP = "132 104";
-/** The neck, which is the pivot for the helmet's counter-roll. */
-const NECK = "128 62";
 /** Nose-up is counter-clockwise on screen, which is a negative angle in SVG. */
 const LIFT = [0, -17.5, -15.5, -1.5, 0];
-/**
- * Recline of the torso about the hip. At rest it is exactly zero, which is the point:
- * the figure used to be *drawn* about 18 degrees forward, so the lean changed degree
- * rather than kind and nothing read as "he leaned back".
- */
-const LEAN = [0, -14, -12, -1, 0];
 const SURGE = [0, 7, 8, 2, 0];
 
 const orbit = (deg: number, pivot: string) => `${deg} ${pivot}`;
 
 /**
- * The arm, solved at each of the five keyframes rather than rotated.
+ * The bodywork, contoured out of the reference drawing and simplified to 2.2 units of
+ * straight-line error on a 246-unit-wide window, so under 1% of the drawing's own width.
  *
- * The shoulder travels with the lean and the hand stays on the grip, so the elbow is
- * the only thing free: upper arm 28 and forearm 26 units, placed on the lower side of
- * the line between them. Limb length is constant across all five states - stretching an
- * arm is the thing that makes a stick figure read as wrong.
- *
- * This replaces an arm drawn *inside* the lean group, which pivots on the hip: the hand
- * sits 60 units from there, so the lean walked it off a 4-unit-wide bar.
+ * Both tyre discs are cut out of it, so the boundary you see around each wheel is the drawn
+ * `Knobby` underneath, not an edge of this path. Run `node scripts/trace-hero.mjs` if the
+ * reference picture ever changes - it reproduces this string exactly, so it is generated
+ * output and not something to nudge by hand.
  */
-const ARM = [
-  "M128 62 L150.7 78.4 L170 61",
-  "M118 64.2 L145.4 69.6 L170 61",
-  "M119.4 63.8 L146.3 71.6 L170 61",
-  "M127.3 62.1 L150.3 78 L170 61",
-  "M128 62 L150.7 78.4 L170 61",
-];
+const SILHOUETTE =
+  "M171.5,63.2,179.4,62.9,193.2,71.7,203.9,93.1,228.5,93.1,245.8,106.0,237.9,105.1,226.6,96.9,205.5,100.4,214.0,117.7,234.2,117.7,244.2,123.4,250.2,130.0,254.6,140.7,255.3,149.5,252.7,160.2,246.4,169.7,239.8,175.0,228.8,174.7,241.1,168.1,249.6,155.2,250.2,141.3,243.9,128.7,231.0,120.2,217.2,119.6,207.1,124.0,197.0,134.7,205.5,121.8,196.4,105.1,183.4,123.1,190.1,103.2,176.5,124.9,181.6,136.9,178.7,142.3,175.9,140.7,174.6,132.5,173.1,132.2,169.6,139.4,161.1,145.4,147.9,146.7,137.8,144.8,136.5,139.8,122.0,144.8,119.2,147.6,120.4,150.8,115.4,164.6,111.3,170.0,103.1,175.0,94.0,174.1,106.3,168.1,113.5,158.3,115.4,141.3,112.3,133.1,106.3,125.9,96.2,120.2,82.3,119.6,74.1,122.7,62.5,135.7,60.6,152.7,66.9,165.3,82.0,174.7,69.1,173.1,59.3,160.9,56.8,145.7,60.6,131.3,71.0,120.2,73.5,120.9,80.4,116.4,94.9,116.4,108.2,122.7,116.4,132.8,130.5,129.4,128.6,123.7,120.8,115.8,117.6,118.3,110.7,118.3,74.8,100.7,73.2,94.1,76.7,91.9,93.0,98.8,91.2,91.2,65.0,85.3,84.2,85.6,101.9,88.7,107.5,87.5,130.8,91.2,144.7,91.2,167.4,84.3,170.5,87.5,172.7,85.9,172.1,82.1,174.6,79.6,173.4,74.5,175.9,72.0,175.9,69.5,170.8,65.7ZM160.8,107.9,164.2,109.5,168.6,107.6,172.1,117.4,175.9,118.0,175.3,120.5,173.7,122.1,170.5,120.9,170.2,116.1,165.8,113.6,164.9,110.1,164.5,113.0,159.5,115.5,159.2,119.0,153.5,119.0,156.4,116.1,155.1,112.3ZM179.7,72.7,184.1,75.8,185.3,81.5,182.5,86.8,180.3,80.8,174.6,77.7,174.6,74.5ZM134.3,137.6,135.6,138.2,132.7,139.8,119.2,143.8,120.1,141.6ZM143.8,124.3,147.9,124.0,150.1,126.8,143.4,129.0Z";
 
 /**
  * Speed lines as scrolling dash fields, not as dashes that fade in and out.
@@ -150,20 +135,18 @@ function Sprocket({ cx, cy, r }: { cx: number; cy: number; r: number }) {
 
 export function Wheelie({ label }: SceneProps) {
   const lift = LIFT.map((d) => orbit(d, PIVOT)).join(";");
-  const lean = LEAN.map((d) => orbit(d, HIP)).join(";");
-  const roll = LEAN.map((d) => orbit(-d * 0.7, NECK)).join(";");
   const surge = SURGE.map((d) => `${d} 0`).join(";");
 
   return (
     /*
      * The drawing is authored on a 320x200 grid but framed to a 246x154 window: the same 1.6
      * ratio, 1.3x closer. The window is set by what the cycle actually reaches - measured over
-     * every keyframe with all three transforms applied and the stroke widths counted, the art
-     * spans x 54-258.2 and y 30.5-178.5 (the rear guard and the front fender tip, the helmet
-     * top at the crest, the tyres and the shadow on the ground line), so this box leaves 3.5
-     * above, 2.5 below and about 20 either side. Anything that moves further than that needs
-     * the window re-measured, and `thumb` is never used with this scene because its slice band
-     * would move.
+     * every keyframe with both transforms applied and the 1.6 outline counted, the art spans
+     * x 53.7-259.1 and y 38.8-178.7 (the bars at rest, the front tyre at the crest, the tyres
+     * and the shadow on the ground line), which leaves about 12 above, 2 below and 20 either
+     * side. The scale itself was solved the same way: 0.63 is the largest the trace can be and
+     * still clear that box. Anything that moves further needs the window re-measured, and
+     * `thumb` is never used with this scene because its slice band would move.
      */
     <svg viewBox="33 27 246 154" role="img" aria-label={label}>
       <title>{label}</title>
@@ -204,129 +187,35 @@ export function Wheelie({ label }: SceneProps) {
         <g>
           <animateTransform attributeName="transform" type="rotate" values={lift} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={CYCLE} repeatCount="indefinite" />
 
-          {/* swingarm: the arm holding the wheel, mostly under the bodywork */}
-          <path d="M88 147 L146 141" stroke={STRUCT} strokeWidth="5.5" strokeLinecap="round" fill="none" />
-
-          {/* wheels: knobbies over spokes, and the rear one carrying the drive sprocket */}
+          {/*
+           * The wheels are the one part still drawn rather than traced: a traced tyre would
+           * carry the fork and the swingarm inside it and spin those with the wheel. They sit
+           * under the body path, which is cut away exactly where each tyre was, so the overlap
+           * is hidden and the two parts read as one machine.
+           */}
           <g className="vw-spin" style={{ animationDuration: "1.15s" }}>
-            <Knobby cx={88} cy={147} r={27} />
-            <circle cx="88" cy="147" r="22" fill="none" stroke={STRUCT} strokeWidth="1.6" />
-            <Spokes cx={88} cy={147} inner={8} outer={21} />
-            <circle cx="88" cy="147" r="9" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.6" />
-            <Sprocket cx={88} cy={147} r={9} />
+            <Knobby cx={88} cy={147} r={26.7} />
+            <circle cx="88" cy="147" r="21" fill="none" stroke={STRUCT} strokeWidth="1.6" />
+            <Spokes cx={88} cy={147} inner={8} outer={20} />
+            <circle cx="88" cy="147" r="8.5" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.6" />
+            <Sprocket cx={88} cy={147} r={8.5} />
           </g>
           <circle cx="88" cy="147" r="3.4" fill={STEEL} />
           <g className="vw-spin" style={{ animationDuration: "0.72s" }}>
-            <Knobby cx={222} cy={147} r={27} />
-            <circle cx="222" cy="147" r="22" fill="none" stroke={STRUCT} strokeWidth="1.6" />
-            <Spokes cx={222} cy={147} inner={8} outer={21} />
-            <circle cx="222" cy="147" r="8" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.4" />
+            <Knobby cx={222.8} cy={147} r={26.7} />
+            <circle cx="222.8" cy="147" r="21" fill="none" stroke={STRUCT} strokeWidth="1.6" />
+            <Spokes cx={222.8} cy={147} inner={8} outer={20} />
+            <circle cx="222.8" cy="147" r="7.5" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.4" />
           </g>
-          <circle cx="222" cy="147" r="3.4" fill={STEEL} />
-
-          {/* fork: one leg, one slider, the crown where they meet the steering head, and the
-              bar stack on top of it */}
-          <path d="M196 90 L222 147" stroke={STRUCT} strokeWidth="5.5" strokeLinecap="round" fill="none" />
-          <path d="M191 94 L215 141" stroke={STEEL} strokeWidth="3" strokeLinecap="round" fill="none" opacity="0.7" />
-          <path d="M190 82 Q198 78 207 84 L205 94 Q197 90 190 91 Z" fill={STRUCT} stroke={OUT} strokeWidth="1.4" />
-          <path d="M196 90 L190 68" stroke={OUT} strokeWidth="4" strokeLinecap="round" fill="none" />
-          <path d="M190 68 L168 60" stroke={STEEL} strokeWidth="4.5" strokeLinecap="round" fill="none" />
-          <path d="M190 68 L205 71" stroke={STEEL} strokeWidth="3.5" strokeLinecap="round" fill="none" />
-
-          {/* chain, low and tight between the two sprockets. Two runs, not one path, because
-              they travel in opposite directions: the top run is pulled forward, the bottom
-              run is fed back. */}
-          <path d="M88 138 L152 128" stroke={STEEL} strokeWidth="2.2" strokeDasharray="4 3" fill="none">
-            <animate attributeName="stroke-dashoffset" values="0;-42" dur="1.2s" repeatCount="indefinite" />
-          </path>
-          <path d="M88 156 L152 148" stroke={STEEL} strokeWidth="2.2" strokeDasharray="4 3" fill="none">
-            <animate attributeName="stroke-dashoffset" values="0;42" dur="1.2s" repeatCount="indefinite" />
-          </path>
+          <circle cx="222.8" cy="147" r="3.4" fill={STEEL} />
 
           {/*
-           * Bodywork, split the way the machine is actually built. The old drawing was one
-           * 60x44 egg sitting over the motor, and a single round mass on two round wheels is
-           * exactly the silhouette that reads as a blob. So: a thin seat that the hip lands
-           * on, a tank that rises toward the bars, a side panel below it, and a deliberate
-           * dark slot between the last two. The stepping - not the corner radius - is what
-           * makes it look assembled, and the motor can is left visible underneath instead of
-           * being buried inside the plastic.
+           * Bodywork, one traced mass. The old drawing was a dozen hand-placed tubes and
+           * shells; the shape below is the reference picture's own outline, so the plastics,
+           * the subframe and the guards agree with each other for the first time.
            */}
-          <path d="M120 108 L98 140" stroke={STRUCT} strokeWidth="4.5" strokeLinecap="round" fill="none" />
-          <path d="M84 92 Q110 100 136 103 Q148 104 152 105 Q154 110 151 113 Q128 111 108 107 Q94 103 82 98 Q80 94 84 92 Z" fill={BODY} stroke={OUT} strokeWidth="1.6" />
-          <path d="M88 95 Q112 102 148 106" stroke={OUT} strokeWidth="1.4" opacity="0.45" fill="none" />
-          {/* rear guard: one arc stroked twice - outline, then fill - so it keeps an even
-              thickness all the way round the tyre. As a filled polygon it kept collapsing
-              into a blade that either buried itself in the knobby or floated off it. */}
-          <path d="M59 122 Q70 111 84 107 Q94 105 102 106" stroke={OUT} strokeWidth="10" strokeLinecap="round" fill="none" />
-          <path d="M59 122 Q70 111 84 107 Q94 105 102 106" stroke={BODY} strokeWidth="7" strokeLinecap="round" fill="none" />
-          <path d="M151 106 Q155 92 174 88 Q192 85 201 95 Q203 102 199 108 Q180 104 163 107 Q154 110 151 106 Z" fill={BODY} stroke={OUT} strokeWidth="1.6" />
-          <path d="M158 112 Q176 107 197 111 Q200 120 194 128 Q180 133 166 130 Q158 122 158 112 Z" fill={BODY} stroke={OUT} strokeWidth="1.6" />
-          {/* the seam between tank and panel, cut in the background color so the two masses
-              stay two masses */}
-          <path d="M153 109 Q174 104 199 109" stroke="var(--well-deep)" strokeWidth="2.6" fill="none" />
-          {/* the top edge catching the light, which is what makes a flat mass look rounded */}
-          <path d="M158 96 Q178 89 197 95" stroke={OUT} strokeWidth="1.6" opacity="0.5" fill="none" />
-          <path d="M163 120 Q176 125 190 123" stroke={VOLT} strokeWidth="2.6" opacity="0.6" fill="none" />
-          {/* front number plate: tall, narrow, leaning with the fork */}
-          <path d="M197 89 Q208 90 217 96 Q216 111 211 123 Q200 120 193 114 Q193 100 197 89 Z" fill={BODY} stroke={OUT} strokeWidth="1.6" />
+          <path d={SILHOUETTE} fill={BODY} fillRule="evenodd" stroke={OUT} strokeWidth="1.6" strokeLinejoin="round" />
 
-          {/* rear shock, drawn over the panel because it is the one diagonal the clip art is
-              built on - hiding it behind the plastic loses the shape of the machine */}
-          <path d="M112 128 L140 104" stroke={OUT} strokeWidth="2.6" strokeLinecap="round" fill="none" />
-          <path d="M120 122 L132 112" stroke={STRUCT} strokeWidth="6" strokeLinecap="round" fill="none" />
-          {/* the spring as four coils laid across the shock's axis. A thick dashed line here
-              looked like a zip, because dashes follow the path direction and a spring does
-              not: its turns are perpendicular to it. */}
-          <path d="M114.5 121.9 L119.5 128.1 M120.5 115.9 L125.5 122.1 M126.5 109.9 L131.5 116.1 M132.5 103.9 L137.5 110.1" stroke={STEEL} strokeWidth="2.4" strokeLinecap="round" fill="none" />
-
-          {/* mid-drive motor: the round can where an engine would be */}
-          <circle cx="152" cy="138" r="14" fill="var(--well-deep)" stroke={OUT} strokeWidth="2" />
-          <Sprocket cx={152} cy={138} r={11} />
-          {/* the cradle pipe under the can. Without it the motor is a disc glued to air. */}
-          <path d="M139 146 Q152 154 169 144" stroke={OUT} strokeWidth="3" strokeLinecap="round" fill="none" />
-          {/* the peg the foot rests on, in front of the can */}
-          <rect x="142" y="152" width="19" height="4.5" rx="2.2" fill={STEEL} />
-
-          {/* front fender: the underside follows the tyre arc and the mass tapers to a beak */}
-          <path d="M198 100 Q222 96 244 112 Q254 120 256 128 Q246 120 232 114 Q214 108 199 108 Z" fill={BODY} stroke={OUT} strokeWidth="1.6" />
-
-          {/*
-           * The rider, upright and centred at rest, sitting on the seat rather than hovering
-           * over it. Stiffness came from the whole upper body being one rigid group: the leg,
-           * the back and the arm are now three separate chains.
-           *
-           * The leg is static and deliberately not animated. Both of its ends are bolted to
-           * the machine - hip on the seat, foot on the peg - so a knee that bent would either
-           * stretch the limb or slide the boot off the peg. All of the movement lives above
-           * the hip, where the rider is actually free to move. Thigh 34.5 and shin 27.2 units.
-           */}
-          <path d="M132 104 L156.6 127.5 L150 151" stroke={ACCENT} strokeWidth="10" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          {/* one foot mass on the peg, same flat treatment as the hand */}
-          <rect x="141" y="146" width="18" height="6.5" rx="3.2" fill={ACCENT} />
-          <g>
-            <animateTransform attributeName="transform" type="rotate" values={lean} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={CYCLE} repeatCount="indefinite" />
-            {/* a back that curves as it reclines: a straight torso plus a rotating head is
-                what made the figure read as a plank with a ball on it */}
-            <path d="M132 104 Q124 84 128 62" stroke={ACCENT} strokeWidth="13" strokeLinecap="round" fill="none" />
-            <g>
-              {/* the helmet rolls against the lean so the peak stays near level - a head that
-                  tips back with the torso reads as a passenger being tipped, not a rider */}
-              <animateTransform attributeName="transform" type="rotate" values={roll} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={CYCLE} repeatCount="indefinite" />
-              <path d="M128 62 L127 53" stroke={ACCENT} strokeWidth="7" strokeLinecap="round" fill="none" />
-              <circle cx="126" cy="44" r="11.5" fill={ACCENT} />
-              <path d="M132 38 Q143 41 146 45 Q137 46 131 45 Z" fill={ACCENT} />
-            </g>
-          </g>
-          {/*
-           * The arm is outside the lean group and re-solved per keyframe (see ARM), because the
-           * shoulder travels with the back while the hand has to stay on the grip. One flat
-           * stroke with an elbow, plus one hand mass - never individual fingers.
-           */}
-          <path d={ARM[0]} stroke={ACCENT} strokeWidth="7" fill="none" strokeLinecap="round" strokeLinejoin="round">
-            <animate attributeName="d" values={ARM.join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={CYCLE} repeatCount="indefinite" />
-          </path>
-          <ellipse cx="170" cy="61" rx="6.5" ry="4.8" fill={ACCENT} />
         </g>
       </g>
     </svg>
