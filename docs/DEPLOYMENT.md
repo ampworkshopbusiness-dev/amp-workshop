@@ -18,6 +18,8 @@ your host's dashboard for production.
 | `STRIPE_PRICE_YEARLY` | The Stripe **Price** id for $99/year recurring. |
 | `STRIPE_WEBHOOK_SECRET` | The signing secret for the `checkout.session.completed` and `customer.subscription.*` webhook (`whsec_…`). Without it the webhook refuses every delivery, so money still lands in Stripe but the panel's subscription log stays empty. |
 | `MEMBER_TOKEN` | Signs the member cookie (`ampmember`) that `POST /api/entitlement` mints after a paid checkout. Deliberately separate from `DEV_TOKEN`: rotating it signs members out of the *view*, which sends them back through `/api/entitlement` with the same Stripe session, and never cancels a subscription. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | The OAuth client for "sign in with Google" - how a member reaches their membership from a new computer. The flow is server-side: the browser sees only Google's consent screen, and the id_token's RSA signature is verified against Google's keys before the email is read. That email is looked up in Stripe; sign-in grants nothing by itself. Unset, `/api/auth/google` says so instead of drawing a dead button. |
+| `GMAIL_RELAY_URL` / `GMAIL_RELAY_TOKEN` | The shop's own emails (purchase confirmation, the welcome), sent through the Apps Script relay in `scripts/gmail-relay.gs` from the owner's Gmail address - Pages Functions cannot speak SMTP and the site owns no mail domain. Unset, purchases still record but no email is sent. Stripe's own receipts and renewal invoices are separate and automatic. |
 
 Nothing in that table except the `VITE_` rows ever reaches a browser, and the reason is structural:
 the `/dev` panel used to keep `DEV_TOKEN` in `localStorage` and send it as a header on every request. A token
@@ -152,6 +154,9 @@ before the check existed, or edited straight into the namespace, would land.
 | `POST /api/track` | public, rate-limited | Anonymous page-view / parts-click / form-start counters, deduped client-side per browser per page per day before sending |
 | `POST /api/lead` | public, rate-limited + bot check | Stores a repair enquiry for the Log tab and the `/dev` inbox; `VITE_LEAD_ENDPOINT` can redirect it to a CRM |
 | `GET /api/log` | session cookie *or* header | The Log tab's aggregate: views, parts clicks, form starts, checkout attempts, subscriptions, leads and Stripe-charged MRR |
+| `GET /api/auth/google` | public | Starts the Google sign-in: a signed one-use state, then Google's consent screen |
+| `GET /api/auth/google/callback` | state cookie + Google | Exchanges the code server-side, verifies the id_token against Google's keys, finds the Stripe subscription for that email, mints the same member cookie checkout would have |
+| `GET /api/customer/lookup` | member cookie | Finds the saved bike and message thread by the email Stripe charged, so they follow a sign-in to a new computer |
 
 The dev endpoints accept either credential on purpose: the cookie is what the panel can hold, and the header is
 what a script or a `curl` in the deployment docs can use. `authorized()` checks the header, `validSession()`
@@ -226,6 +231,30 @@ In the Stripe dashboard, add the webhook endpoint
 secret into `STRIPE_WEBHOOK_SECRET`. The secret key alone is not enough: without the webhook, money
 still reaches Stripe but the `/dev` Log never hears about it, and the member page has only the
 browser's cookie to go on.
+
+### Google sign-in (once)
+
+1. Open https://console.cloud.google.com as the shop's Google account. Create a project
+   (any name; "Amp Workshop" is fine) - the free tier is enough.
+2. APIs & Services → OAuth consent screen → External, fill the app name and the shop's
+   email, add yourself as a test user, publish. Google shows an unverified warning for
+   the first week or so; that is fine for a consent screen whose only scope is email.
+3. APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
+   Authorized redirect URI: `https://ampworkshop.pages.dev/api/auth/google/callback`
+   (add `http://localhost:8788/api/auth/google/callback` for local runs).
+4. The client ID and secret are the site's `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+
+The site asks Google for `openid email profile` only. It verifies the id_token against
+Google's published keys, keeps the email, and asks Stripe for the subscription at that
+address - nothing about the Google account is stored.
+
+### The Gmail relay (once)
+
+Deploy `scripts/gmail-relay.gs` as an Apps Script web app from the shop's Google
+account - the file's header has the exact clicks. The deployment URL becomes
+`GMAIL_RELAY_URL` and the script property `RELAY_TOKEN` becomes `GMAIL_RELAY_TOKEN`.
+Emails send only with that token; rotate it by editing the property and redeploying
+the script.
 
 Generate values into files and pipe them - never paste a token into a chat, a commit, a handoff document or a
 shell history line you then share. `.dev.vars` is gitignored; the Pages secret is the production copy. Without

@@ -106,3 +106,57 @@ export async function updateSubscription(
   }
   return stripeRequest<StripeSubscription>(env, "POST", `subscriptions/${id}`, form);
 }
+
+/* ------------------------------------------------------- sign-in by email ---- */
+
+interface StripeCustomerPage {
+  data?: { id?: string }[];
+}
+
+interface StripeSubscriptionPage {
+  data?: StripeSubscription[];
+}
+
+/**
+ * The bridge between a Google-verified email and a membership: find the Stripe
+ * customer with that address, then their live subscription. Sign-in grants nothing by
+ * itself - it only tells the site whose subscription to ask Stripe about, and the
+ * answer is the same one checkout would have produced.
+ */
+export async function subscriptionByEmail(
+  env: Env,
+  email: string,
+): Promise<{ ok: true; sub: StripeSubscription; customerId: string } | { ok: false; error: string; status: number }> {
+  if (!env.STRIPE_SECRET_KEY) {
+    return { ok: false, status: 503, error: "Billing is not configured on this deployment." };
+  }
+
+  const list = await stripeRequest<StripeCustomerPage>(
+    env,
+    "GET",
+    `customers?email=${encodeURIComponent(email)}&limit=1`,
+  );
+  const customerId = list.data?.data?.[0]?.id;
+  if (!list.ok || !list.data) {
+    return { ok: false, status: list.status, error: list.error || "Could not read the Stripe customer." };
+  }
+  if (!customerId) {
+    return { ok: false, status: 404, error: "No Stripe customer has that email." };
+  }
+
+  const subs = await stripeRequest<StripeSubscriptionPage>(
+    env,
+    "GET",
+    `subscriptions?customer=${encodeURIComponent(customerId)}&limit=20`,
+  );
+  if (!subs.ok || !subs.data) {
+    return { ok: false, status: subs.status, error: subs.error || "Could not read the subscriptions." };
+  }
+  const sub = (subs.data.data ?? []).find(
+    (s) => s.status === "active" || s.status === "trialing" || s.status === "past_due",
+  );
+  if (!sub?.id) {
+    return { ok: false, status: 404, error: "No active membership for that email." };
+  }
+  return { ok: true, sub, customerId };
+}

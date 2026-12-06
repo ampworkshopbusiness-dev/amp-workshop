@@ -30,3 +30,16 @@ STRIPE_PRICE_YEARLY=
 # Signs the member cookie (ampmember), separately from DEV_TOKEN. Rotating it signs every
 # member out of this browser's view; it does not touch the subscription in Stripe.
 MEMBER_TOKEN=local-member-signing-key-not-a-real-secret
+
+# "Sign in with Google" - the way a member reaches their membership from a new computer.
+# Create an OAuth client in Google Cloud (see docs/DEPLOYMENT.md), then paste both halves.
+# Unset means /api/auth/google answers 503 and the account page says sign-in is not wired.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# The Gmail relay (scripts/gmail-relay.gs): an Apps Script web app deployed from the
+# shop's own Google account. GMAIL_RELAY_URL is the /exec deployment URL; the token is
+# the RELAY_TOKEN script property. Unset means purchases still record, but no
+# confirmation or welcome email is sent.
+GMAIL_RELAY_URL=
+GMAIL_RELAY_TOKEN=
