@@ -4,8 +4,9 @@ import { copy } from "../data/copy";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 import type { PlanId } from "../config/membership";
-import { fetchMembership, forgetMember, memberAction, type MembershipStatus } from "../lib/membership";
+import { fetchMembership, forgetMember, memberAction, startCheckout, type MembershipStatus } from "../lib/membership";
 import { linkEmail, restoreByEmail, useBike } from "../lib/customer";
+import { captchaConfigured, solve } from "../lib/captcha";
 import { Tour, tourSeen } from "../components/money/Tour";
 
 /**
@@ -92,6 +93,8 @@ export function Account() {
   const [notice, setNotice] = useState("");
   const [showTour, setShowTour] = useState(false);
   const [thread, setThread] = useState<ThreadState>("idle");
+  const [planBusy, setPlanBusy] = useState<PlanId | null>(null);
+  const [planError, setPlanError] = useState("");
   const bike = useBike();
   const memberEmail = data?.email ?? "";
   const threadChecked = useRef(false);
@@ -172,6 +175,21 @@ export function Account() {
     await load();
   }
 
+  /* A signed-in visitor buying from the account page itself. The return trip and the
+     confirmation panel live on /passes, which is where Stripe sends the browser back. */
+  async function buy(plan: PlanId) {
+    if (planBusy !== null) return;
+    setPlanBusy(plan);
+    setPlanError("");
+    try {
+      const token = captchaConfigured() ? await solve("checkout") : "";
+      window.location.assign(await startCheckout(plan, token));
+    } catch (err) {
+      setPlanError(err instanceof Error ? err.message : "Checkout could not be opened.");
+      setPlanBusy(null);
+    }
+  }
+
   async function link() {
     if (!memberEmail) return;
     const err = await linkEmail(memberEmail);
@@ -230,10 +248,53 @@ export function Account() {
           <strong style={{ fontSize: 15.5 }}>
             {data.status === "canceled" ? copy.account.endedTitle : copy.account.signedOutTitle}
           </strong>
-          <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
-            {data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody}
-          </p>
-          {data.google ? (
+
+          {data.signedInAs ? (
+            <>
+              <p style={{ margin: 0, fontSize: 14.4, lineHeight: 1.6 }}>
+                <span className="muted">{copy.account.signedInAsLead} </span>
+                <strong>{data.signedInAs}</strong>
+              </p>
+              <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.65 }}>
+                {data.status === "canceled" ? copy.account.endedBody : copy.account.googleNoMember}
+              </p>
+            </>
+          ) : (
+            <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
+              {data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody}
+            </p>
+          )}
+
+          {/* Membership options right where the question lands: signed in, no plan, buy here. */}
+          <div style={{ display: "grid", gap: 8 }}>
+            <span className="muted" style={{ fontSize: 12.5 }}>{copy.account.plansLead}</span>
+            <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
+              {copy.passes.tiers.slice(1).map((t, i) => {
+                const plan: PlanId = i === 0 ? "monthly" : "yearly";
+                return (
+                  <button
+                    key={t.name}
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={planBusy !== null}
+                    onClick={() => void buy(plan)}
+                  >
+                    {t.cta} · {t.price}
+                  </button>
+                );
+              })}
+            </div>
+            {planError && (
+              <span style={{ color: "var(--danger)", fontSize: 13 }} role="alert">{planError}</span>
+            )}
+            <span className="muted" style={{ fontSize: 12.2, lineHeight: 1.6 }}>{copy.account.plansNote}</span>
+          </div>
+
+          {data.signedInAs ? (
+            <button type="button" className="btn btn-ghost" style={{ justifySelf: "start" }} onClick={() => void signOut()}>
+              {copy.account.signOutCta}
+            </button>
+          ) : data.google ? (
             <>
               <a href="/api/auth/google" className="btn btn-primary" style={{ justifySelf: "start", marginTop: 2 }}>
                 {copy.account.googleCta}
@@ -247,6 +308,7 @@ export function Account() {
               {copy.account.googleUnconfigured}
             </p>
           )}
+
           <Link to="/passes" className="btn btn-ghost" style={{ justifySelf: "start" }}>
             {copy.account.joinCta}
           </Link>

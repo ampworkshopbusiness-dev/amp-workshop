@@ -19,6 +19,9 @@ export interface MembershipStatus extends MemberStatus {
   configured: boolean;
   /** Whether Google sign-in is wired on this deployment. */
   google?: boolean;
+  /** The Google-verified identity on this browser, member or not. Display only. */
+  signedInAs?: string;
+  signedInName?: string;
   periodEnd: number;
   cancelAtPeriodEnd: boolean;
   canChange: boolean;

@@ -8,6 +8,7 @@ import {
   memberCookie,
   membershipConfigured,
   mintMember,
+  readGUser,
   readJson,
   readMember,
   throttle,
@@ -41,6 +42,9 @@ interface View {
   configured: boolean;
   /** Whether Google sign-in is wired on this deployment, so the button never lies. */
   google: boolean;
+  /** The Google-verified identity on this browser, member or not. Display only. */
+  signedInAs: string;
+  signedInName: string;
   active: boolean;
   status: string;
   plan: string;
@@ -55,6 +59,8 @@ const ACTIVE = new Set(["active", "trialing", "past_due"]);
 const view = (patch: Partial<View>): View => ({
   configured: true,
   google: false,
+  signedInAs: "",
+  signedInName: "",
   active: false,
   status: "none",
   plan: "unknown",
@@ -110,9 +116,17 @@ async function refresh(env: Env, request: Request, member: { email: string; plan
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const configured = Boolean(env.STRIPE_SECRET_KEY) && membershipConfigured(env);
   const google = googleConfigured(env);
+  /* Remembered on the Google callback even without a membership - the page shows who. */
+  const guser = await readGUser(request, env);
+  const signedInAs = guser?.email ?? "";
+  const signedInName = guser?.name ?? "";
   const member = await readMember(request, env);
   if (!member) {
-    return json({ ...view({ configured, google }), expiresInDays: 0 }, 200, { "cache-control": "no-store" });
+    return json(
+      { ...view({ configured, google, signedInAs, signedInName }), expiresInDays: 0 },
+      200,
+      { "cache-control": "no-store" },
+    );
   }
 
   if (!member.sub) {
@@ -164,6 +178,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   data.configured = configured;
   data.google = google;
+  data.signedInAs = signedInAs;
+  data.signedInName = signedInName;
   const headers: Record<string, string> = { "cache-control": "no-store" };
   if (data.active) {
     const cookie = await refresh(env, request, member, data.plan);

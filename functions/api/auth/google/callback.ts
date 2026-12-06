@@ -1,5 +1,12 @@
 import { STATE_COOKIE } from "../google";
-import { googleConfigured, memberCookie, mintMember, type Env } from "../../../lib";
+import {
+  googleConfigured,
+  guserCookie,
+  memberCookie,
+  mintGUser,
+  mintMember,
+  type Env,
+} from "../../../lib";
 import { exchangeCode, stateOk, verifyIdToken } from "../../../google";
 import { subscriptionByEmail, subscriptionPlan } from "../../../stripe";
 
@@ -13,22 +20,24 @@ import { subscriptionByEmail, subscriptionPlan } from "../../../stripe";
  * downstream page - the gate, the account, the log - behaves identically whether the
  * member arrived from a payment on this device or a sign-in on a new one.
  *
- * A Google account with no live subscription is told so and sent to the plans page.
- * Nothing is stored about the visit: no profile, no picture, no last-seen.
+ * The verified identity is remembered either way, in its own display-only cookie: a
+ * visitor who signs in with no running subscription should still be greeted by name
+ * and offered the plans, not asked to sign in again as though nothing happened. That
+ * cookie grants nothing - it is the who, not the what.
  */
-const backTo = (origin: string, outcome: string) =>
-  new Response(null, {
-    status: 302,
-    headers: {
-      location: `${origin}/account?google=${outcome}`,
-      "cache-control": "no-store",
-      "set-cookie": `${STATE_COOKIE}=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0`,
-    },
-  });
+const redirect = (location: string, cookies: string[]) => {
+  const headers = new Headers({ location, "cache-control": "no-store" });
+  for (const c of cookies) headers.append("set-cookie", c);
+  return new Response(null, { status: 302, headers });
+};
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);
-  if (!googleConfigured(env) || !env.MEMBER_TOKEN) return backTo(url.origin, "unconfigured");
+  if (!googleConfigured(env) || !env.MEMBER_TOKEN) {
+    return redirect(`${url.origin}/account?google=unconfigured`, [
+      `${STATE_COOKIE}=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0`,
+    ]);
+  }
 
   const code = url.searchParams.get("code") ?? "";
   const stateCookie = request.headers
@@ -40,29 +49,41 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   /* Both halves must agree: the cookie we set on the way out, the state Google brought back. */
   if (!code || !stateCookie || decodeURIComponent(stateCookie) !== state || !(await stateOk(env, state))) {
-    return backTo(url.origin, "state");
+    return redirect(`${url.origin}/account?google=state`, [
+      `${STATE_COOKIE}=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0`,
+    ]);
   }
 
   const redirectUri = `${url.origin}/api/auth/google/callback`;
   const exchanged = await exchangeCode(env, code, redirectUri);
-  if (!exchanged.ok) return backTo(url.origin, "refused");
+  if (!exchanged.ok) {
+    return redirect(`${url.origin}/account?google=refused`, [
+      `${STATE_COOKIE}=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0`,
+    ]);
+  }
 
   const identity = await verifyIdToken(env, exchanged.idToken);
-  if (!identity) return backTo(url.origin, "refused");
+  const clearState = `${STATE_COOKIE}=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0`;
+  if (!identity) {
+    return redirect(`${url.origin}/account?google=refused`, [clearState]);
+  }
+
+  const secure = url.protocol === "https:";
+  const remembered = await mintGUser(env, { email: identity.email, name: identity.name });
+  const who = remembered ? guserCookie(remembered, secure) : "";
 
   const found = await subscriptionByEmail(env, identity.email);
-  if (!found.ok) return backTo(url.origin, "nomember");
+  if (!found.ok) {
+    return redirect(`${url.origin}/account?google=nomember`, who ? [clearState, who] : [clearState]);
+  }
 
   const plan = subscriptionPlan(env, found.sub);
-  const value = await mintMember(env, { email: identity.email, plan, sub: found.sub.id });
-  if (!value) return backTo(url.origin, "unconfigured");
+  const member = await mintMember(env, { email: identity.email, plan, sub: found.sub.id });
+  if (!member) {
+    return redirect(`${url.origin}/account?google=unconfigured`, who ? [clearState, who] : [clearState]);
+  }
 
-  return new Response(null, {
-    status: 302,
-    headers: {
-      location: `/account?google=signedin`,
-      "cache-control": "no-store",
-      "set-cookie": memberCookie(value, url.protocol === "https:"),
-    },
-  });
+  const cookies = [clearState, memberCookie(member, secure)];
+  if (who) cookies.push(who);
+  return redirect(`${url.origin}/account?google=signedin`, cookies);
 };
