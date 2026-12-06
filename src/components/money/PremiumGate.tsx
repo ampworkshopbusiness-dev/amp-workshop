@@ -1,63 +1,47 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { rich } from "../ui/Rich";
 import { copy } from "../../data/copy";
+import { fetchMember, memberHint, type MemberStatus } from "../../lib/membership";
 
 /**
- * Entitlement stub.
+ * Entitlement for the paid procedure text.
  *
- * There is no payment provider wired yet, so this deliberately reads a local
- * flag and nothing more. It is NOT access control - client-side gates never are.
- * Before charging anyone, put the paywall at the *data* layer: serve premium
- * `Cause` content from an authenticated endpoint (or an edge function with a
- * Stripe check) so the guide text never reaches an unpaid browser at all.
+ * The cookie is httpOnly and server-signed, so this hook cannot read or forge it - it
+ * only asks `/api/entitlement` whether the browser has one, and the server re-checks
+ * the Stripe subscription behind it. The local hint is a paint optimisation, not a
+ * credential: it stops a paying member seeing the paywall for a few hundred
+ * milliseconds while that request is in flight.
+ *
+ * This is still presentation, not access control. The premium cause text ships in the
+ * bundle because the guide data is imported by the app; moving those payloads behind an
+ * authenticated endpoint is the follow-up that makes the gate real. The membership
+ * being sold here buys the work, the support and the discount, and the copy says so.
  */
-const KEY = "vw.entitlement";
-
 export function useEntitlement() {
-  // `typeof window` rather than the try/catch alone: the pre-render pass runs in
-  // Node, where a `localStorage` global exists but has no business being read.
-  const [unlocked, setUnlocked] = useState<boolean>(() => {
-    try {
-      return typeof window !== "undefined" && localStorage.getItem(KEY) === "pro";
-    } catch {
-      return false;
-    }
-  });
+  const [member, setMember] = useState<MemberStatus>(() => ({ active: memberHint() }));
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    const next = await fetchMember(true);
+    setMember(next);
+    setLoading(false);
+    return next;
+  }, []);
 
   useEffect(() => {
-    const onStorage = () => {
-      try {
-        setUnlocked(localStorage.getItem(KEY) === "pro");
-      } catch {
-        /* storage disabled */
-      }
+    let live = true;
+    void fetchMember().then((next) => {
+      if (!live) return;
+      setMember(next);
+      setLoading(false);
+    });
+    return () => {
+      live = false;
     };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  // Placeholder for the real checkout callback.
-  const redeem = useCallback((code: string) => {
-    if (code.trim().toUpperCase() !== "AMPWORKSHOP-DEV") return false;
-    try {
-      localStorage.setItem(KEY, "pro");
-    } catch {
-      /* ignore */
-    }
-    setUnlocked(true);
-    return true;
-  }, []);
-
-  const release = useCallback(() => {
-    try {
-      localStorage.removeItem(KEY);
-    } catch {
-      /* ignore */
-    }
-    setUnlocked(false);
-  }, []);
-
-  return { unlocked, redeem, release };
+  return { member, unlocked: member.active, loading, refresh };
 }
 
 export function PremiumGate({
@@ -69,10 +53,7 @@ export function PremiumGate({
   blurb: string;
   priceUsd?: number;
 }) {
-  const [open, setOpen] = useState(false);
-  const [code, setCode] = useState("");
-  const [bad, setBad] = useState(false);
-  const { unlocked, redeem } = useEntitlement();
+  const { unlocked, loading } = useEntitlement();
 
   if (unlocked) return null;
 
@@ -94,46 +75,26 @@ export function PremiumGate({
           <strong style={{ fontSize: 14.5 }}>{title}</strong>
         </div>
         <span className="chip" style={{ borderColor: "var(--line)", color: "var(--volt)" }}>
-          {copy.gate.passChipBefore} ${priceUsd}
+          {copy.gate.passChipBefore}
+          {priceUsd}
+          {copy.gate.passChipAfter}
         </span>
       </div>
       <p className="muted" style={{ fontSize: 14.4, lineHeight: 1.7, margin: "9px 0 12px" }}>
         {rich(blurb)}
       </p>
-      {!open ? (
-        <button className="btn btn-ghost" onClick={() => setOpen(true)} type="button">
-          {copy.gate.codeCta}
-        </button>
-      ) : (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <input
-            className="field"
-            style={{ maxWidth: 220 }}
-            placeholder={copy.gate.codePlaceholder}
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value);
-              setBad(false);
-            }}
-          />
-          <button
-            className="btn btn-primary"
-            type="button"
-            onClick={() => {
-              if (!redeem(code)) setBad(true);
-            }}
-          >
-            {copy.gate.checkCta}
-          </button>
-          {bad && (
-            <span style={{ color: "var(--danger)", fontSize: 12.5, alignSelf: "center" }}>
-              {copy.gate.badCode}
-            </span>
-          )}
-        </div>
-      )}
+      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <Link to="/passes" className="btn btn-primary">
+          {copy.gate.openCta}
+        </Link>
+        {loading ? (
+          <span className="muted" style={{ fontSize: 12.5 }}>
+            {copy.gate.checkingNote}
+          </span>
+        ) : null}
+      </div>
       <p className="muted" style={{ fontSize: 12.5, margin: "12px 0 0", lineHeight: 1.6 }}>
-        {copy.gate.offlineNote}
+        {copy.gate.memberNote} {copy.gate.offlineNote}
       </p>
     </div>
   );
