@@ -1002,6 +1002,8 @@ export const copy = {
     signOutCta: "Sign out on this device",
     signOutNote:
       "Signing out only clears this browser. The membership itself lives with Stripe and can be signed back in from any device.",
+    /** Opens Google's account picker: pick another account and the site re-checks Stripe for it. */
+    switchAccountCta: "Switch account",
 
     /* ------------------------------------------------------------- welcome */
     welcomeTitle: "Welcome to the bench.",

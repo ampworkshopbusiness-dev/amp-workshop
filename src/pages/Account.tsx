@@ -318,6 +318,12 @@ export function Account() {
           </div>
 
           <div style={{ display: "grid", gap: 5, fontSize: 14.2, lineHeight: 1.65 }}>
+            {(data.signedInAs || data.email) && (
+              <span>
+                <span className="muted">{copy.account.signedInAsLead} </span>
+                <strong>{data.signedInAs || data.email}</strong>
+              </span>
+            )}
             {periodEnd && (
               <span>
                 <span className="muted">{data.cancelAtPeriodEnd ? copy.account.endsOn : copy.account.renewsOn} </span>
@@ -382,7 +388,20 @@ export function Account() {
             <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => void load()}>
               {copy.account.refreshCta}
             </button>
+
+            {data.google && (
+              <a href="/api/auth/google" className="btn btn-ghost" style={{ textDecoration: "none" }}>
+                {copy.account.switchAccountCta}
+              </a>
+            )}
+            <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => void signOut()}>
+              {copy.account.signOutCta}
+            </button>
           </div>
+
+          <p className="muted" style={{ margin: 0, fontSize: 12.4, lineHeight: 1.6 }}>
+            {copy.account.signOutNote}
+          </p>
 
           {data.canChange && otherPlan && (
             <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
@@ -399,17 +418,9 @@ export function Account() {
             <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
               {copy.account.welcomeBody}
             </p>
-            <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
-              <button type="button" className="btn btn-ghost" onClick={() => setShowTour(true)}>
-                {copy.account.welcomeTourCta}
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={() => void signOut()}>
-                {copy.account.signOutCta}
-              </button>
-            </div>
-            <p className="muted" style={{ margin: 0, fontSize: 12.4, lineHeight: 1.6 }}>
-              {copy.account.signOutNote}
-            </p>
+            <button type="button" className="btn btn-ghost" style={{ justifySelf: "start" }} onClick={() => setShowTour(true)}>
+              {copy.account.welcomeTourCta}
+            </button>
           </div>
 
           <div className="panel" style={{ padding: 18, display: "grid", gap: 9, marginTop: 14 }}>
