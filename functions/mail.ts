@@ -38,7 +38,14 @@ export async function sendMail(env: Env, mail: ShopEmail): Promise<boolean> {
       redirect: "follow",
       headers: { accept: "application/json" },
     });
-    return res.ok;
+    if (!res.ok) return false;
+    /* The relay reports its own failures inside a 200, so the body is the verdict. */
+    try {
+      const out = (await res.json()) as { ok?: boolean };
+      return out.ok === true;
+    } catch {
+      return false;
+    }
   } catch {
     return false;
   }
