@@ -1,4 +1,5 @@
 import {
+  CLEAR_GUSER_COOKIE,
   CLEAR_MEMBER_COOKIE,
   MEMBER_SESSION_RE,
   MEMBER_TTL_S,
@@ -146,5 +147,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   );
 };
 
-export const onRequestDelete: PagesFunction<Env> = async () =>
-  json({ ok: true }, 200, { "cache-control": "no-store", "set-cookie": CLEAR_MEMBER_COOKIE });
+export const onRequestDelete: PagesFunction<Env> = async () => {
+  /* Two identities can live on this browser - the member and the Google sign-in - and
+     "sign out" has to mean both, or the page would still greet them by name. Built as
+     a raw Response because two Set-Cookie lines need `append`, not a plain object. */
+  const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  headers.append("set-cookie", CLEAR_MEMBER_COOKIE);
+  headers.append("set-cookie", CLEAR_GUSER_COOKIE);
+  return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
+};

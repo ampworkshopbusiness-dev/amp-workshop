@@ -988,10 +988,15 @@ export const copy = {
     googleUnconfigured: "Sign-in with Google is not wired up on this deployment yet.",
     googleSignedInNote: "Signed in. This browser now has your membership.",
     googleNoMember:
-      "That Google account has no running membership. Either the subscription lapsed, or the purchase was made with a different email.",
+      "There is no running membership for that account. Either the subscription lapsed, or the purchase was made with a different email.",
     googleRefused: "Google did not vouch for that sign-in, so nothing was opened.",
     googleBadState: "That sign-in link was stale. Try again.",
     googleError: "Sign-in is not configured on this deployment.",
+    /** Rendered before the identity email - split so the address stays its own leaf. */
+    signedInAsLead: "Signed in as",
+    /** The buy-now block for a signed-in visitor without a running plan. */
+    plansLead: "Start a membership on this browser:",
+    plansNote: "Stripe handles the card. The membership appears here the moment the payment clears.",
     signOutCta: "Sign out on this device",
     signOutNote:
       "Signing out only clears this browser. The membership itself lives with Stripe and can be signed back in from any device.",
