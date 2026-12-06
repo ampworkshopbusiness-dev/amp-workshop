@@ -12,7 +12,7 @@ import {
   type Leaf,
   type Patches,
 } from "../data/content";
-import type { InboxSummary, InboxThread } from "../dev/store";
+import type { InboxSummary, InboxThread, DevLog } from "../dev/store";
 import { HandoffTab } from "../dev/HandoffTab";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { symptoms, validateContent } from "../data";
@@ -23,6 +23,7 @@ import {
   deleteTask,
   dropDraft,
   fetchLive,
+  fetchLog,
   getDraft,
   isUnlocked,
   listHistory,
@@ -66,12 +67,13 @@ import {
 
 const KEEP_REVISIONS = 30;
 
-type Tab = "content" | "photos" | "inbox" | "suggestions" | "tasks" | "handoff" | "history" | "sync";
+type Tab = "content" | "photos" | "inbox" | "log" | "suggestions" | "tasks" | "handoff" | "history" | "sync";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "content", label: "Content" },
   { id: "photos", label: "Photos" },
   { id: "inbox", label: "Customers" },
+  { id: "log", label: "Log" },
   { id: "suggestions", label: "Suggestions" },
   { id: "tasks", label: "Ask Qoder" },
   { id: "handoff", label: "Handoff" },
@@ -480,6 +482,7 @@ function Studio({ onLock }: { onLock: () => void }) {
         />
       ) : null}
       {tab === "inbox" ? <InboxTab /> : null}
+      {tab === "log" ? <LogTab /> : null}
       {tab === "suggestions" ? <SuggestionsTab /> : null}
       {tab === "tasks" ? <TasksTab /> : null}
       {tab === "handoff" ? <HandoffTab live={live} draft={draft} /> : null}
@@ -903,6 +906,317 @@ function InboxTab() {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function RankList({
+  title,
+  rows,
+  empty,
+}: {
+  title: string;
+  rows: { name: string; count: number }[];
+  empty: string;
+}) {
+  return (
+    <div className="panel" style={{ padding: 16 }}>
+      <h3
+        style={{
+          fontSize: 12,
+          fontWeight: 700,
+          letterSpacing: "0.07em",
+          textTransform: "uppercase",
+          color: "var(--muted)",
+          margin: "0 0 8px",
+        }}
+      >
+        {title}
+      </h3>
+      {!rows.length ? (
+        <p className="muted" style={{ fontSize: 13, margin: 0 }}>{empty}</p>
+      ) : (
+        rows.slice(0, 15).map((row) => (
+          <div
+            key={row.name}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "minmax(0,1fr) auto",
+              gap: 10,
+              borderTop: "1px solid var(--line-soft)",
+              padding: "7px 0",
+              fontSize: 13,
+            }}
+          >
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={row.name}>
+              {row.name}
+            </span>
+            <span className="muted" style={{ fontFamily: "var(--font-mono)" }}>
+              {row.count}
+            </span>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+/**
+ * The owner's read of the public side: page views, parts clicks, checkout attempts,
+ * subscriptions and repair enquiries, all in one place.
+ *
+ * The money figures come from what Stripe actually charged, not from the page copy. If a
+ * price changes in the repo and the Stripe Price does not follow, this tab shows the
+ * real charge and the mismatch becomes visible. The view counts are deduped per browser
+ * per day in the client and are a reach estimate, not billing data.
+ */
+function LogTab() {
+  const [data, setData] = useState<DevLog | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function load() {
+    setBusy(true);
+    setErr("");
+    fetchLog()
+      .then(setData)
+      .catch((e: unknown) => setErr(e instanceof Error ? e.message : "Log unreachable."))
+      .finally(() => setBusy(false));
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const fmtMoney = (cents: number, currency = "usd") => {
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: (currency || "usd").toUpperCase(),
+      }).format((cents || 0) / 100);
+    } catch {
+      return `$${((cents || 0) / 100).toFixed(2)}`;
+    }
+  };
+
+  if (!data) {
+    return (
+      <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
+        <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: 0 }}>Activity log</h2>
+        {err ? (
+          <>
+            <p style={{ color: "var(--danger)", fontSize: 13, margin: 0 }}>{err}</p>
+            <button type="button" className="btn btn-ghost" style={{ justifySelf: "start" }} onClick={load}>
+              Retry
+            </button>
+          </>
+        ) : (
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>{busy ? "Loading…" : "Nothing yet."}</p>
+        )}
+      </div>
+    );
+  }
+
+  const paid = data.checkouts.filter((c) => c.status === "paid");
+  const live = data.subs.filter((s) => s.status === "active" || s.status === "trialing");
+  const fmt = (n: number) => n.toLocaleString();
+
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: 0 }}>Activity log</h2>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            style={{ padding: "6px 11px", fontSize: 12.5 }}
+            onClick={load}
+            disabled={busy}
+          >
+            {busy ? "Loading…" : "Reload"}
+          </button>
+          <span className="muted" style={{ fontSize: 12.5, marginLeft: "auto" }}>
+            {new Date(data.now).toLocaleString()}
+          </span>
+        </div>
+        {!data.configured && (
+          <p style={{ color: "var(--warn)", fontSize: 13, lineHeight: 1.6, margin: 0 }}>
+            Stripe is not configured on this deployment. Checkout attempts and paid records will stay empty until
+            the keys are added.
+          </p>
+        )}
+        <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.62, margin: 0 }}>
+          Views are counted once per browser per page per day, so this is reach rather than a hit counter. KV is
+          eventually consistent: two simultaneous views can lose one. Stripe is the record for money.
+        </p>
+      </div>
+
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(132px, 1fr))" }}>
+        {[
+          { label: "Views · 30d", value: fmt(data.stats.totals.views) },
+          { label: "Parts clicks · 30d", value: fmt(data.stats.totals.parts) },
+          { label: "Forms started · 30d", value: fmt(data.stats.totals.starts) },
+          { label: "Checkouts opened", value: fmt(data.checkouts.length) },
+          { label: "Paid members", value: fmt(live.length) },
+          { label: "MRR", value: fmtMoney(data.mrr) },
+        ].map((s) => (
+          <div key={s.label} className="panel-flat" style={{ padding: "12px 14px" }}>
+            <div style={{ fontSize: 20, fontWeight: 750, letterSpacing: "-0.02em", color: "var(--volt)" }}>{s.value}</div>
+            <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="panel" style={{ padding: 16 }}>
+        <h3
+          style={{
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: "0.07em",
+            textTransform: "uppercase",
+            color: "var(--muted)",
+            margin: "0 0 10px",
+          }}
+        >
+          Last 30 days
+        </h3>
+        <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fill, minmax(76px, 1fr))" }}>
+          {data.stats.days.map((d) => (
+            <div key={d.day} className="panel-flat" style={{ padding: "7px 8px" }} title={`${d.views} views, ${d.parts} parts clicks, ${d.starts} forms started`}>
+              <div className="muted" style={{ fontSize: 10.5, fontFamily: "var(--font-mono)" }}>{d.day.slice(5)}</div>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>{d.views}</div>
+              <div className="muted" style={{ fontSize: 10.5 }}>{d.parts}p · {d.starts}f</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
+        <RankList title="Pages · 30d" rows={data.stats.pages} empty="No page views recorded yet." />
+        <RankList title="Parts clicks · 30d" rows={data.stats.parts} empty="No parts links clicked yet." />
+        <RankList title="Forms started · 30d" rows={data.stats.starts} empty="No repair form has been started yet." />
+      </div>
+
+      <div className="panel" style={{ padding: 16 }}>
+        <h3 style={{ fontSize: 15.5, fontWeight: 720, margin: "0 0 6px" }}>
+          Checkouts ({paid.length} paid of {data.checkouts.length})
+        </h3>
+        <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.6, margin: "0 0 10px" }}>
+          A row appears when a Stripe Checkout page is opened, before any card is entered. "Abandoned" means the
+          session expired without a payment; those are the people who nearly bought.
+        </p>
+        {!data.checkouts.length ? (
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>No checkout has been opened yet.</p>
+        ) : (
+          <div style={{ display: "grid", gap: 8 }}>
+            {data.checkouts.map((c) => {
+              const abandoned = c.status === "opened" && (c.expiresAt ?? 0) > 0 && (c.expiresAt ?? 0) < data.now;
+              return (
+                <div key={c.id} className="panel-flat" style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
+                  <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
+                    <span
+                      className="chip"
+                      style={{
+                        fontSize: 10,
+                        color: c.status === "paid" ? "var(--volt)" : abandoned ? "var(--warn)" : "var(--muted)",
+                      }}
+                    >
+                      {c.status === "paid" ? "paid" : abandoned ? "abandoned" : "opened"}
+                    </span>
+                    <strong style={{ fontSize: 13.5 }}>{c.email || "no email yet"}</strong>
+                    <span className="muted" style={{ fontSize: 12.5 }}>
+                      {c.plan} · {fmtMoney(c.amount ?? 0, c.currency)}
+                    </span>
+                    <span className="muted" style={{ fontSize: 11.8, marginLeft: "auto" }}>
+                      {new Date(c.paidAt ?? c.at).toLocaleString()}
+                    </span>
+                  </div>
+                  <span className="muted" style={{ fontSize: 11, fontFamily: "var(--font-mono)", wordBreak: "break-all" }}>
+                    {c.id}
+                    {c.sub ? ` · ${c.sub}` : ""}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="panel" style={{ padding: 16 }}>
+        <h3 style={{ fontSize: 15.5, fontWeight: 720, margin: "0 0 6px" }}>
+          Subscriptions ({live.length} active)
+        </h3>
+        <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.6, margin: "0 0 10px" }}>
+          Written by the Stripe webhook, so a cancellation or a failed payment appears here even if the member never
+          opens the site again.
+        </p>
+        {!data.subs.length ? (
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>No subscriptions recorded yet.</p>
+        ) : (
+          <div style={{ display: "grid", gap: 8 }}>
+            {data.subs.map((s) => (
+              <div key={s.id} className="panel-flat" style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
+                  <span
+                    className="chip"
+                    style={{ fontSize: 10, color: s.status === "active" || s.status === "trialing" ? "var(--volt)" : "var(--warn)" }}
+                  >
+                    {s.status}
+                  </span>
+                  <strong style={{ fontSize: 13.5 }}>{s.email || "no email yet"}</strong>
+                  <span className="muted" style={{ fontSize: 12.5 }}>
+                    {s.plan} · {fmtMoney(s.amount, s.currency)}
+                    {s.cancelAtPeriodEnd ? " · cancels at period end" : ""}
+                  </span>
+                  <span className="muted" style={{ fontSize: 11.8, marginLeft: "auto" }}>
+                    {s.periodEnd ? `renews ${new Date(s.periodEnd).toLocaleDateString()}` : "no period end yet"}
+                  </span>
+                </div>
+                <span className="muted" style={{ fontSize: 11, fontFamily: "var(--font-mono)", wordBreak: "break-all" }}>
+                  {s.id}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="panel" style={{ padding: 16 }}>
+        <h3 style={{ fontSize: 15.5, fontWeight: 720, margin: "0 0 6px" }}>
+          Repair enquiries ({data.leads.length})
+        </h3>
+        <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.6, margin: "0 0 10px" }}>
+          Someone who described a bike and left a way to reply. These are the closest thing to an order that has not
+          happened yet.
+        </p>
+        {!data.leads.length ? (
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>No enquiries yet.</p>
+        ) : (
+          <div style={{ display: "grid", gap: 8 }}>
+            {data.leads.map((lead) => (
+              <div key={lead.id} className="panel-flat" style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
+                <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
+                  <a href={`mailto:${lead.contact}`} style={{ color: "var(--volt)", fontSize: 13.5, fontWeight: 650 }}>
+                    {lead.contact}
+                  </a>
+                  <span className="muted" style={{ fontSize: 12.5 }}>
+                    {lead.bike || "bike not given"}{lead.zip ? ` · ${lead.zip}` : ""}
+                  </span>
+                  <span className="muted" style={{ fontSize: 11.8, marginLeft: "auto" }}>
+                    {new Date(lead.at).toLocaleString()}
+                  </span>
+                </div>
+                {lead.page && (
+                  <span className="muted" style={{ fontSize: 11.2, fontFamily: "var(--font-mono)" }}>{lead.page}</span>
+                )}
+                {lead.message && (
+                  <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.58 }}>{lead.message}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
