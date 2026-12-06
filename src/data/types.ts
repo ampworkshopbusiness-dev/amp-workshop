@@ -279,6 +279,10 @@ export interface SiteMeta {
      * A town and nothing more. The door itself goes in the booking reply - this is a
      * curbside handoff at a home, and publishing the street would put a home address on
      * a page that search engines crawl.
+     *
+     * As of 2026-12-06 this is the same town as `from`, because the curb is the address
+     * the van already leaves from. Nothing here assumes it: set a different town and the
+     * map draws the curb somewhere else, with its own ring.
      */
     dropoffTown: string;
     /**

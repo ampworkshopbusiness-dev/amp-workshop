@@ -64,11 +64,16 @@ export function milesBetween(a: LatLng, b: LatLng): number {
  * Radius centre and the hotspots the listing already names. Kept here rather than
  * in `site.service` because that object is prose the site quotes; these are numbers
  * the map and the distance maths consume.
+ *
+ * The base is Cupertino, the owner's own town, as of 2026-12-06. Los Gatos was the
+ * address the first Marketplace listing named and is now one of the towns the van
+ * drives out to, so it stays on the map as a hotspot rather than disappearing - a
+ * reader who lives there still needs to see themselves on the page.
  */
 export const PLACES = [
-  { id: "los-gatos", name: "Los Gatos", zip: "95030", kind: "base" as const, lat: 37.2296, lon: -121.9834 },
+  { id: "cupertino", name: "Cupertino", zip: "95014", kind: "base" as const, lat: 37.318, lon: -122.0449 },
+  { id: "los-gatos", name: "Los Gatos", zip: "95030", kind: "hotspot" as const, lat: 37.2296, lon: -121.9834 },
   { id: "redwood-city", name: "Redwood City", zip: "94063", kind: "hotspot" as const, lat: 37.4815, lon: -122.2091 },
-  { id: "cupertino", name: "Cupertino", zip: "95014", kind: "hotspot" as const, lat: 37.318, lon: -122.0449 },
   { id: "santa-cruz", name: "Santa Cruz", zip: "95060", kind: "hotspot" as const, lat: 37.0313, lon: -122.1198 },
 ];
 
@@ -82,16 +87,13 @@ export const HOTSPOTS = PLACES.slice(1);
  * The name lives in `site.service.dropoffTown` so it can be reworded from a phone, and
  * the coordinates have to follow it: a highlighted marker on the map pointing at one
  * town while every sentence names another is the exact drift this file exists to
- * prevent. Falls back to Cupertino, the town the owner gave, if the name stops matching
- * anything here.
+ * prevent. Falls back to the base if the name stops matching anything here - which,
+ * since the base is Cupertino and the curb is a Cupertino address, means the curb stays
+ * where the van starts from rather than drifting to a different town.
  */
 export function dropoffPlace(town: string): Place {
   const wanted = town.trim().toLowerCase();
-  return (
-    PLACES.find((p) => p.name.toLowerCase() === wanted) ??
-    PLACES.find((p) => p.id === "cupertino") ??
-    BASE
-  );
+  return PLACES.find((p) => p.name.toLowerCase() === wanted) ?? BASE;
 }
 
 /** `near` and `past` both mean push it; `mention` means leave it in the panel. */
@@ -103,6 +105,10 @@ export type DropoffMode = "near" | "past" | "mention";
  * Two independent reasons, and the order matters: a point can be both close to the
  * curb and past the line, and the useful sentence there is the distance they can see,
  * not the radius they are outside.
+ *
+ * With the curb at the base address those two distances are the same number, so the
+ * overlap cannot happen today. It stays two inputs because the curb is a setting, not
+ * a coordinate: name a different town in `/dev` and the two reasons part again.
  *
  * The callout itself is deliberately absent from this decision. It pays for the drive
  * the van makes, so it applies in every town including the one with the curb, and the
