@@ -8,13 +8,18 @@ your host's dashboard for production.
 | Variable | Purpose |
 | --- | --- |
 | `VITE_SITE_URL` | Public origin without trailing slash, e.g. `https://example.com`. Drives canonical tags, Open Graph URLs, `robots.txt`'s Sitemap line, and the generated `sitemap.xml`. Empty until the domain is set, in which case canonical/OG emission is skipped rather than leaking a localhost URL. |
-| `VITE_LEAD_ENDPOINT` | Where `LeadForm` POSTs. Unset falls back to a prefilled `mailto:` so the button is never dead. |
+| `VITE_LEAD_ENDPOINT` | Where `LeadForm` POSTs. Empty posts to this site's own `/api/lead`, which stores the enquiry for the `/dev` Log tab; set it only to send leads to a CRM instead. The form never falls back to `mailto:`. |
 | `VITE_TURNSTILE_SITE_KEY` | The browser half of the bot check. Inlined into the bundle like any `VITE_` value, which is fine because a site key is public by design. Set it **with** `TURNSTILE_SECRET_KEY`, not instead of it: the server refuses a submit it cannot verify, so a site key with no secret is a form nobody can send. |
 | `DEV_TOKEN` | **Not a `VITE_` variable, and not a build var.** Two jobs: it signs the panel's session cookie (HMAC-SHA256 over the cookie's own expiry, so validation needs no server-side state) and it is the fallback `x-dev-token` header for non-browser callers. Set as a Pages *secret*. Changing it invalidates every cookie handed out, which is the quickest way to end all panel sessions. |
 | `DEV_PASSCODE` | The panel sign-in string, compared **on the server**. Unset, `/api/session` answers **503 to every sign-in** and `/dev` cannot be opened at all - there is no built-in fallback, so set it on any deployment you intend to edit. |
 | `TURNSTILE_SECRET_KEY` | The server half of the bot check, verified against Cloudflare on panel sign-in, on creating a customer record and on posting a suggestion. Unset means the endpoints report `captcha: "not-configured"` and say so in the UI rather than pretending a check ran. |
+| `STRIPE_SECRET_KEY` | The Stripe secret key (`sk_live_…` or `sk_test_…`). Server-only. With it absent, `/api/checkout` answers `503` and both `/passes` and `/account` say billing is not configured instead of drawing a dead button. |
+| `STRIPE_PRICE_MONTHLY` | The Stripe **Price** id for $12/month recurring. Checkout stays closed until this *and* the yearly price are set, so the page copy and the charged amount can only diverge if a dashboard price is edited without telling the repo. |
+| `STRIPE_PRICE_YEARLY` | The Stripe **Price** id for $99/year recurring. |
+| `STRIPE_WEBHOOK_SECRET` | The signing secret for the `checkout.session.completed` and `customer.subscription.*` webhook (`whsec_…`). Without it the webhook refuses every delivery, so money still lands in Stripe but the panel's subscription log stays empty. |
+| `MEMBER_TOKEN` | Signs the member cookie (`ampmember`) that `POST /api/entitlement` mints after a paid checkout. Deliberately separate from `DEV_TOKEN`: rotating it signs members out of the *view*, which sends them back through `/api/entitlement` with the same Stripe session, and never cancels a subscription. |
 
-Nothing in that table except the two `VITE_` rows ever reaches a browser, and the reason is structural:
+Nothing in that table except the `VITE_` rows ever reaches a browser, and the reason is structural:
 the `/dev` panel used to keep `DEV_TOKEN` in `localStorage` and send it as a header on every request. A token
 sitting in `localStorage` is readable by any script that ever gets onto the page and never expires, so it was
 the one credential worth removing from client reach. Signing in now returns a cookie the page cannot read, and
@@ -81,9 +86,10 @@ breaking any deep link that hasn't been pre-rendered - worth doing only once the
   when `VITE_SITE_URL` is unset, so a preview build can't publish a localhost sitemap.
 - **Hidden routes stay out.** `src/routes.tsx` flags a route `hidden`, which drops it from
   `STATIC_PATHS` (so no file is pre-rendered, no sitemap entry, no nav listing) and into `NO_INDEX`,
-  which becomes `Disallow: /dev` in `robots.txt`. `/dev` also carries `meta robots noindex,nofollow`
-  client-side, so the one link that does exist - the nav item shown after the passcode - can't drag it
-  into the index.
+  which becomes `Disallow:` lines in `robots.txt` - `/dev` and `/account` today. `/dev` also carries
+  `meta robots noindex,nofollow` client-side, so the one link that does exist - the nav item shown after
+  the passcode - can't drag it into the index. `/account` is left out because its whole body depends on
+  a cookie: pre-rendering it would only publish the signed-out state.
 
 Both read the origin through `scripts/site-url.mjs`, and both the pages and the pre-render step read
 their head values through `pageMeta()`, so the HTML a crawler receives and the tags the app sets later
@@ -105,7 +111,7 @@ holds everything:
 
 | Binding | Namespace id | Keys |
 | --- | --- | --- |
-| `AMP_DEV` | `44cefa36fb6b406889ffbd19bfd4fa5e` | `content:live`, `content:revisions`, `content:rev:<n>`, `dev:tasks`, `dev:suggestions`, `media:<key>`, `cust:<CODE>`, `rl:<bucket>` |
+| `AMP_DEV` | `44cefa36fb6b406889ffbd19bfd4fa5e` | `content:live`, `content:revisions`, `content:rev:<n>`, `dev:tasks`, `dev:suggestions`, `media:<key>`, `cust:<CODE>`, `rl:<bucket>`, `pay:co:<session>`, `pay:sub:<subscription>`, `pay:evt:<event>`, `lead:<id>`, `stat:<day>` |
 
 `rl:` rows are the rate-limit counters. They are the only keys with a TTL of their own, and losing one early
 costs a few extra allowed attempts, never a locked-out owner - KV is eventually consistent, and the throttle
@@ -136,6 +142,16 @@ before the check existed, or edited straight into the namespace, would land.
 | `GET`/`POST`/`PATCH`/`DELETE /api/inbox` | session cookie *or* header | The shop side of those threads |
 | `POST /api/suggestions` | public, rate-limited | A reader suggesting a change to the site. Honeypot, bot check, eight per address per hour |
 | `GET`/`PATCH`/`DELETE /api/suggestions` | session cookie *or* header | Reading the suggestions and changing their status (`new` → `kept` → `done`) |
+| `GET /api/checkout` | public | `{ configured, plans }` - the page asks before drawing a buy button, so an unconfigured deployment says so instead of offering a dead one |
+| `POST /api/checkout` | public, rate-limited + bot check | Creates a Stripe Checkout **subscription** session and records the attempt before redirecting. `503` while the secret or either Price id is missing |
+| `POST /api/stripe-webhook` | Stripe signature (`STRIPE_WEBHOOK_SECRET`) | Idempotent `checkout.session.completed`, `invoice.*` and `customer.subscription.*` records. The webhook is the billing record; the page never writes money state itself |
+| `GET /api/entitlement` | member cookie | `{ active, plan, status, expiresAt }`, re-checked against Stripe; `?session_id=` confirms a checkout return and mints the cookie |
+| `DELETE /api/entitlement` | member cookie | Clears `ampmember` from this browser. Does **not** cancel the subscription |
+| `GET /api/membership` | member cookie | Plan, status, renewal date and days left, read live from Stripe with the KV webhook record as fallback |
+| `POST /api/membership` | member cookie + same-origin | `cancel` (at period end), `resume`, or `change` plan (prorated on the next invoice) |
+| `POST /api/track` | public, rate-limited | Anonymous page-view / parts-click / form-start counters, deduped client-side per browser per page per day before sending |
+| `POST /api/lead` | public, rate-limited + bot check | Stores a repair enquiry for the Log tab and the `/dev` inbox; `VITE_LEAD_ENDPOINT` can redirect it to a CRM |
+| `GET /api/log` | session cookie *or* header | The Log tab's aggregate: views, parts clicks, form starts, checkout attempts, subscriptions, leads and Stripe-charged MRR |
 
 The dev endpoints accept either credential on purpose: the cookie is what the panel can hold, and the header is
 what a script or a `curl` in the deployment docs can use. `authorized()` checks the header, `validSession()`
@@ -192,7 +208,24 @@ npx wrangler pages secret put DEV_PASSCODE --project-name ampworkshop
 # that comes back from the same command is the value for VITE_TURNSTILE_SITE_KEY.
 npx wrangler turnstile widget create amp-workshop --mode managed \
   --domains ampworkshop.pages.dev --json
+
+# Membership billing. Create the two recurring Prices in the Stripe dashboard first ($12/month and
+# $99/year), then set all four values. Checkout stays closed until the secret key and BOTH price ids
+# are present, so a half-finished setup cannot take a card.
+npx wrangler pages secret put STRIPE_SECRET_KEY --project-name ampworkshop
+npx wrangler pages secret put STRIPE_WEBHOOK_SECRET --project-name ampworkshop
+npx wrangler pages secret put STRIPE_PRICE_MONTHLY --project-name ampworkshop
+npx wrangler pages secret put STRIPE_PRICE_YEARLY --project-name ampworkshop
+npx wrangler pages secret put MEMBER_TOKEN --project-name ampworkshop
 ```
+
+In the Stripe dashboard, add the webhook endpoint
+`https://ampworkshop.pages.dev/api/stripe-webhook` for `checkout.session.completed`,
+`customer.subscription.created`, `customer.subscription.updated`,
+`customer.subscription.deleted` and `invoice.payment_failed`, and copy *that endpoint's* signing
+secret into `STRIPE_WEBHOOK_SECRET`. The secret key alone is not enough: without the webhook, money
+still reaches Stripe but the `/dev` Log never hears about it, and the member page has only the
+browser's cookie to go on.
 
 Generate values into files and pipe them - never paste a token into a chat, a commit, a handoff document or a
 shell history line you then share. `.dev.vars` is gitignored; the Pages secret is the production copy. Without
@@ -232,7 +265,8 @@ That cookie is the whole credential, and `grep ampdev dist/assets/*.js` finds no
 curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://ampworkshop.pages.dev/diagnose   # 200 text/html
 curl -si https://ampworkshop.pages.dev/api/content | head -5      # 200 application/json, not the HTML shell
 curl -si https://ampworkshop.pages.dev/api/session | head -8      # JSON, and the CSP header on the same response
-curl -s  https://ampworkshop.pages.dev/robots.txt                 # Disallow: /dev + the Sitemap line
+curl -s  https://ampworkshop.pages.dev/robots.txt                 # Disallow: /dev + /account, Sitemap line
+curl -s  https://ampworkshop.pages.dev/api/checkout               # {"configured":true,...} once Stripe is set
 ```
 
 The middle check is the one that can silently regress: `public/_redirects` sends unmatched paths to

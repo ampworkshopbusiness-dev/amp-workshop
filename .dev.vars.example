@@ -17,3 +17,16 @@ DEV_PASSCODE=change-me
 # With the secret unset, the endpoints say the check is not configured instead of
 # pretending it passed.
 TURNSTILE_SECRET_KEY=
+
+# Stripe. The secret key and the two Price ids are all server-side. Checkout stays closed
+# (503, and the page says so) until the secret and BOTH price ids are present, so a
+# half-configured deployment cannot take a card. Create the prices in the Stripe dashboard
+# first: $12/month recurring and $99/year recurring, then paste their `price_...` ids.
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_PRICE_MONTHLY=
+STRIPE_PRICE_YEARLY=
+
+# Signs the member cookie (ampmember), separately from DEV_TOKEN. Rotating it signs every
+# member out of this browser's view; it does not touch the subscription in Stripe.
+MEMBER_TOKEN=local-member-signing-key-not-a-real-secret
