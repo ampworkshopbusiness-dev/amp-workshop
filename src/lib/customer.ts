@@ -221,6 +221,40 @@ export function signOut() {
   set({ code: "", unseen: 0 });
 }
 
+/**
+ * Restores the saved bike and thread that belong to a member's email - the
+ * new-computer case. The member cookie carries the address Stripe charged, so the
+ * lookup needs nothing from this device.
+ */
+export async function restoreByEmail(): Promise<{ code: string | null; error?: string }> {
+  try {
+    const res = await fetch("/api/customer/lookup", {
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+    });
+    const data = (await res.json().catch(() => ({}))) as { code?: string | null; error?: string };
+    if (!res.ok) return { code: null, error: data.error || "The lookup did not answer." };
+    if (!data.code) return { code: null };
+    const err = await signIn(data.code);
+    return err ? { code: null, error: err } : { code: data.code };
+  } catch {
+    return { code: null, error: "Could not reach the server." };
+  }
+}
+
+/** Links this device's record to the member email so other devices can find it. */
+export async function linkEmail(email: string): Promise<string> {
+  if (!state.code) return "Nothing is saved on this device yet.";
+  const prev = state.contact.email;
+  set({ contact: { ...state.contact, email } });
+  const err = await sync();
+  if (err) {
+    set({ contact: { ...state.contact, email: prev } });
+    return err;
+  }
+  return "";
+}
+
 export async function sendMessage(text: string): Promise<string> {
   const clean = text.trim();
   if (!clean) return "";

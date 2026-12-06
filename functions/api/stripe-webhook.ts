@@ -5,9 +5,11 @@ import {
   SUB_PREFIX,
   hmacHex,
   json,
+  mailConfigured,
   timingSafeEqual,
   type Env,
 } from "../lib";
+import { confirmationEmail, sendMail, welcomeEmail, type ShopEmail } from "../mail";
 
 /**
  * Stripe webhook: the only place a payment becomes a record.
@@ -185,6 +187,30 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           startedAt: Date.now(),
         });
       }
+
+      /*
+       * The shop's own emails. A relay outage must not fail the webhook that just
+       * recorded the payment, so their failure is logged in the response only - but
+       * each send gets one retry, because the first call to a cold relay is exactly
+       * the one a transient drop eats. The welcome goes once per customer, not once
+       * per renewal: the key is remembered alongside the payment records.
+       */
+      if (mailConfigured(env) && email) {
+        const origin = new URL(request.url).origin;
+        const planName = plan === "yearly" ? "yearly" : "monthly";
+        const confirmation: ShopEmail = {
+          to: email,
+          subject: "Your Amp Workshop membership is active",
+          html: confirmationEmail(origin, planName, amount, currency),
+        };
+        if (!(await sendMail(env, confirmation))) await sendMail(env, confirmation);
+        const welcomedKey = `pay:welcomed:${subId || sessionId}`;
+        if (!(await env.AMP_DEV.get(welcomedKey, "text"))) {
+          await env.AMP_DEV.put(welcomedKey, "1", { expirationTtl: PAY_TTL_S });
+          const welcome: ShopEmail = { to: email, subject: "Welcome to the bench", html: welcomeEmail(origin) };
+          if (!(await sendMail(env, welcome))) await sendMail(env, welcome);
+        }
+      }
       break;
     }
 
@@ -217,15 +243,17 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
       const subId = str(object.id);
-      const item = (object.items as { data?: { price?: { id?: unknown } }[] } | null)?.data?.[0];
+      const item = (object.items as { data?: { price?: { id?: unknown }; current_period_end?: unknown }[] } | null)?.data?.[0];
       const priceId = str(item?.price?.id);
       const meta = str((object.metadata as { plan?: unknown } | null)?.plan);
       const deleted = event.type === "customer.subscription.deleted";
+      /* The period end may arrive on the item (new API versions) or the subscription. */
+      const periodEnd = num(object.current_period_end) || num(item?.current_period_end);
       await patchSub(env, subId, {
         id: subId,
         status: deleted ? "canceled" : str(object.status),
         plan: planFor(env, priceId, meta),
-        periodEnd: num(object.current_period_end) * 1000,
+        periodEnd: periodEnd * 1000,
         cancelAtPeriodEnd: deleted ? false : object.cancel_at_period_end === true,
       });
       break;

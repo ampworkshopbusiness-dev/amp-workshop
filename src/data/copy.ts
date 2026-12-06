@@ -980,6 +980,48 @@ export const copy = {
       "Stripe will retry the card. If it keeps failing, update the card from the receipt email or write to me.",
     endedTitle: "This membership has ended.",
     endedBody: "The paid guides are closed on this browser. The free diagnosis is unchanged.",
+
+    /* ------------------------------------------------- sign in from anywhere */
+    googleCta: "Sign in with Google",
+    googleNote:
+      "Paid on another device? Sign in with the Google account you paid with and this browser becomes a member browser. Nothing is stored here about your Google account - the site only asks Stripe whether that email has a running membership.",
+    googleUnconfigured: "Sign-in with Google is not wired up on this deployment yet.",
+    googleSignedInNote: "Signed in. This browser now has your membership.",
+    googleNoMember:
+      "That Google account has no running membership. Either the subscription lapsed, or the purchase was made with a different email.",
+    googleRefused: "Google did not vouch for that sign-in, so nothing was opened.",
+    googleBadState: "That sign-in link was stale. Try again.",
+    googleError: "Sign-in is not configured on this deployment.",
+    signOutCta: "Sign out on this device",
+    signOutNote:
+      "Signing out only clears this browser. The membership itself lives with Stripe and can be signed back in from any device.",
+
+    /* ------------------------------------------------------------- welcome */
+    welcomeTitle: "Welcome to the bench.",
+    welcomeBody:
+      "You're in. Here is the ten-second version of what changed: every paid teardown on the site is open, repairs are 10% off labour while you're a member, and you can write to me about your own diagnosis and get an answer.",
+    welcomeTourCta: "Show me around",
+    threadTitle: "Your saved bike and messages",
+    threadRestored: "Found it - your saved bike and message thread are on this device now.",
+    threadMissing: "No saved bike is linked to your email yet.",
+    threadLinkCta: "Link this device's saved bike to my email",
+    threadLinked: "Linked. Your saved bike now follows your sign-in.",
+    threadStart: "Start a saved bike",
+    threadNote: "The labs and the message thread save against a code this browser used to hold. With a sign-in, they follow the email instead.",
+  },
+
+  /** The one-time walk-around after a purchase or a first sign-in. */
+  tour: {
+    /** `rich()` renders the *emphasis* markers. */
+    step1Title: "The paid steps are open",
+    step1Body: "Every teardown, connector pinout and test reading on the site is included now. Start from any symptom you're chasing.",
+    step2Title: "This page runs the membership",
+    step2Body: "Plan, renewal date, cancel at the end of a paid period, or switch monthly and yearly. It reads live from Stripe, so a change made anywhere shows up here.",
+    step3Title: "You can write back",
+    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. Repairs are 10% off labour while you're a member.",
+    nextCta: "Next",
+    doneCta: "Done",
+    dismiss: "Skip the tour",
   },
 
   service: {
