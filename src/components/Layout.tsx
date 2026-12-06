@@ -9,6 +9,7 @@ import { copy } from "../data/copy";
 import { Prose } from "./ui/Prose";
 import { AlsoVehiclesLine } from "./ui/AlsoVehicles";
 import { absolute, seoLive } from "../config/seo";
+import { trackView } from "../lib/membership";
 
 /**
  * Key written by `src/dev/store.ts` when the editing panel is opened with the passcode.
@@ -94,6 +95,8 @@ export function Layout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    /* The owner's own screens are not traffic, and neither is the member's private page. */
+    if (pathname !== "/dev" && pathname !== "/account") trackView(pathname);
   }, [pathname]);
 
   // The nav item only exists once the passcode has been entered, so a first-time

@@ -3,6 +3,7 @@ import { copy } from "../../data/copy";
 import type { PartRef } from "../../data/types";
 import type { ReactNode } from "react";
 import { rich } from "../ui/Rich";
+import { trackPartsClick } from "../../lib/membership";
 
 /**
  * Amazon Associates deep-links to a *search*, not an ASIN, so inventory churn
@@ -40,6 +41,7 @@ export function AffiliateLink({
       rel="nofollow sponsored noopener noreferrer"
       className={className}
       data-affiliate={site.affiliateTag}
+      onClick={() => trackPartsClick(search)}
     >
       {children}
     </a>

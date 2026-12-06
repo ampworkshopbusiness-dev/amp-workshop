@@ -482,6 +482,80 @@ export function markInboxRead(code: string): Promise<InboxSummary> {
   return call<InboxSummary>("/api/inbox", { method: "PATCH", body: JSON.stringify({ code }) });
 }
 
+/* ------------------------------------------------------------------ *
+ * The Log tab - views, checkout attempts, paid members and leads
+ * (functions/api/log.ts)
+ * ------------------------------------------------------------------ */
+
+export interface LogCount {
+  name: string;
+  count: number;
+}
+
+export interface LogDay {
+  day: string;
+  views: number;
+  parts: number;
+  starts: number;
+}
+
+export interface LogCheckout {
+  id: string;
+  at: number;
+  plan: string;
+  status: "opened" | "paid";
+  email?: string;
+  amount?: number;
+  currency?: string;
+  sub?: string;
+  paidAt?: number;
+  expiresAt?: number;
+}
+
+export interface LogSubscription {
+  id: string;
+  email: string;
+  plan: string;
+  status: string;
+  amount: number;
+  currency: string;
+  startedAt: number;
+  periodEnd: number;
+  cancelAtPeriodEnd: boolean;
+  updatedAt: number;
+}
+
+export interface LogLead {
+  id: string;
+  at: number;
+  contact: string;
+  bike: string;
+  zip: string;
+  message: string;
+  page: string;
+}
+
+export interface DevLog {
+  configured: boolean;
+  now: number;
+  stats: {
+    days: LogDay[];
+    pages: LogCount[];
+    parts: LogCount[];
+    starts: LogCount[];
+    totals: { views: number; parts: number; starts: number };
+  };
+  checkouts: LogCheckout[];
+  subs: LogSubscription[];
+  leads: LogLead[];
+  /** Monthly recurring revenue in the currency's smallest unit, from Stripe's amounts. */
+  mrr: number;
+}
+
+export function fetchLog(): Promise<DevLog> {
+  return call<DevLog>("/api/log");
+}
+
 /**
  * Photos go to KV as base64, not to R2.
  *
