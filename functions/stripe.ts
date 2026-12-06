@@ -13,7 +13,16 @@ export interface StripeSubscription {
   cancel_at_period_end?: boolean;
   current_period_end?: number;
   metadata?: { plan?: string } | null;
-  items?: { data?: { id?: string; price?: { id?: string } }[] };
+  items?: { data?: { id?: string; price?: { id?: string }; current_period_end?: number }[] };
+}
+
+/**
+ * Where the paid-through date lives depends on the API version answering: newer
+ * versions moved it off the subscription onto its items, and the top-level field
+ * comes back empty. Both are read; 0 means Stripe has not said yet.
+ */
+export function subscriptionPeriodEnd(sub: StripeSubscription): number {
+  return sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end ?? 0;
 }
 
 export interface StripeResult<T> {

@@ -217,15 +217,17 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
       const subId = str(object.id);
-      const item = (object.items as { data?: { price?: { id?: unknown } }[] } | null)?.data?.[0];
+      const item = (object.items as { data?: { price?: { id?: unknown }; current_period_end?: unknown }[] } | null)?.data?.[0];
       const priceId = str(item?.price?.id);
       const meta = str((object.metadata as { plan?: unknown } | null)?.plan);
       const deleted = event.type === "customer.subscription.deleted";
+      /* The period end may arrive on the item (new API versions) or the subscription. */
+      const periodEnd = num(object.current_period_end) || num(item?.current_period_end);
       await patchSub(env, subId, {
         id: subId,
         status: deleted ? "canceled" : str(object.status),
         plan: planFor(env, priceId, meta),
-        periodEnd: num(object.current_period_end) * 1000,
+        periodEnd: periodEnd * 1000,
         cancelAtPeriodEnd: deleted ? false : object.cancel_at_period_end === true,
       });
       break;
