@@ -9,7 +9,7 @@ import {
   timingSafeEqual,
   type Env,
 } from "../lib";
-import { confirmationEmail, sendMail, welcomeEmail } from "../mail";
+import { confirmationEmail, sendMail, welcomeEmail, type ShopEmail } from "../mail";
 
 /**
  * Stripe webhook: the only place a payment becomes a record.
@@ -190,22 +190,25 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
       /*
        * The shop's own emails. A relay outage must not fail the webhook that just
-       * recorded the payment, so their failure is logged in the response only. The
-       * welcome goes once per customer, not once per renewal: the key is remembered
-       * alongside the payment records.
+       * recorded the payment, so their failure is logged in the response only - but
+       * each send gets one retry, because the first call to a cold relay is exactly
+       * the one a transient drop eats. The welcome goes once per customer, not once
+       * per renewal: the key is remembered alongside the payment records.
        */
       if (mailConfigured(env) && email) {
         const origin = new URL(request.url).origin;
         const planName = plan === "yearly" ? "yearly" : "monthly";
-        await sendMail(env, {
+        const confirmation: ShopEmail = {
           to: email,
           subject: "Your Amp Workshop membership is active",
           html: confirmationEmail(origin, planName, amount, currency),
-        });
+        };
+        if (!(await sendMail(env, confirmation))) await sendMail(env, confirmation);
         const welcomedKey = `pay:welcomed:${subId || sessionId}`;
         if (!(await env.AMP_DEV.get(welcomedKey, "text"))) {
           await env.AMP_DEV.put(welcomedKey, "1", { expirationTtl: PAY_TTL_S });
-          await sendMail(env, { to: email, subject: "Welcome to the bench", html: welcomeEmail(origin) });
+          const welcome: ShopEmail = { to: email, subject: "Welcome to the bench", html: welcomeEmail(origin) };
+          if (!(await sendMail(env, welcome))) await sendMail(env, welcome);
         }
       }
       break;
