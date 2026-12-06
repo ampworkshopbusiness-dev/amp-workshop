@@ -118,7 +118,8 @@ export function LeadForm({
             {copy.lead.bodyBefore}
             {site.service.hourlyRateUsd}
             {copy.lead.bodyMiddle}
-            {site.service.calloutUsd} {copy.lead.bodyAfter} {site.service.payment}.
+            {site.service.calloutUsd} {copy.lead.bodyAfter} {site.service.dropoffTown}{" "}
+            {copy.lead.bodyDrop} {site.service.payment}.
           </p>
         </div>
       )}

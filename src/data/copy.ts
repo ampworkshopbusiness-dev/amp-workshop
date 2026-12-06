@@ -86,11 +86,12 @@ export const copy = {
     alsoNoteCta: "Ask about yours",
     /** Bullet 1: `site.founded` sits between these two. */
     visitSinceBefore: "Running since",
-    visitSinceAfter: ". No shop to drop it at.",
-    /** Bullet 2: the two figures come from `site.service`. */
+    visitSinceAfter: ". No shopfront - the work comes to you, or you drop it at a curb.",
+    /** Bullet 2: the figures and the drop-off town all come from `site.service`. */
     visitRateMiddle: "/hr +",
-    visitRateAfter:
-      " visit fee, or the cost of the drive when that works out higher. Paid by",
+    visitRateFee:
+      "visit fee, or the cost of the drive when that works out higher - and no visit fee at all for a",
+    visitRateAfter: "drop-off. Paid by",
     visitRateEnd: ".",
     /** Bullet 3: availability and the reply promise are settings, not prose. */
     visitReplyMiddle: ", and a",
@@ -926,12 +927,16 @@ export const copy = {
     },
     costsTitle: "What it costs",
     rateUnit: "/hr",
+    /** The drop-off town is interpolated between these two by the page. */
     calloutBefore: "+",
-    calloutAfter: "visit fee, or the cost of the drive - whichever of the two is higher",
-    costsBody: "The visit fee covers the drive and is charged once, however long I stay.",
-    /** The two worked examples are a table now, not two sentences around a sum. */
+    calloutDrop: "visit fee, or the cost of the drive - whichever of the two is higher. A",
+    calloutAfter: "drop-off pays no visit fee at all.",
+    costsBody:
+      "The visit fee covers the drive and is charged once, however long I stay. Bring the bike to the drop-off point and there is no drive to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
+    /** The worked examples are a table now, not two sentences around a sum. */
     exampleNear: "90-minute wiring repair near the base",
     exampleFar: "Same job at the edge of the radius",
+    exampleDropoff: "Same job as a drop-off",
     exampleTail: "plus parts at cost",
     pastRadiusBefore: "Just past the",
     pastRadiusAfter: "miles? Send your ZIP anyway - I weigh a longer drive against the job before I say no. The",
@@ -1000,11 +1005,15 @@ export const copy = {
       },
     ],
     howTitle: "How a job runs",
+    /**
+     * The panel edits a step by its position, so a step is reworded in place rather
+     * than inserted - a new item in the middle would repoint every phone edit below it.
+     */
     howSteps: [
       "Send the model, the problem and your ZIP.",
       "I say what it is, and what confirming costs.",
-      "I come to you, where the bike already lives.",
-      "Time starts on the bike, not on the drive.",
+      "Choose the handoff: I come to you, or you drop it at the curb.",
+      "Time starts on the bike, not on the drive or the nights it sits.",
       "Repair, or an honest no. You keep the notes.",
     ],
     /** The cropped strips, each naming what the drawing actually shows. */
@@ -1030,6 +1039,10 @@ export const copy = {
       {
         q: "Is it worth repairing my bike at all?",
         a: "Ask me, with the make, the age and any quote you were given. Some bikes aren't worth $300 of labor and I'll say so in the first email.",
+      },
+      {
+        q: "Can I drop the bike off instead of having you come out?",
+        a: "Yes. There's a curbside drop-off point, and the exact spot goes in the reply once we book a time. No visit fee applies, because nobody is driving to you, and the bike can stay overnight or longer with no storage charge - you're billed for the hours I spend on it and nothing else. You get an hours estimate before I start, and I stop and tell you if I go past it.",
       },
     ],
     notNearBefore: "Not near me? The",
@@ -1206,12 +1219,14 @@ export const copy = {
 
   lead: {
     title: "Not your thing? Send it to Amp!",
-    /** Follows `site.serviceArea`; the two figures after it come from `site.service`. */
+    /** Follows `site.serviceArea`; the figures and town after it come from `site.service`. */
     bodyBefore:
       ". To get a real quote, send the bike model, what's wrong and your ZIP. Rates are $",
     /** The `$` belongs to the figure, and the figure comes from `site.service`. */
     bodyMiddle: "/hr plus a $",
-    bodyAfter: " visit fee, or the cost of the drive when that works out higher,",
+    bodyAfter:
+      " visit fee, or the cost of the drive when that works out higher - and no fee for a",
+    bodyDrop: "drop-off. Paid by",
     sentTitle: "Inquiry sent.",
     /** Follows `site.service.replyPromise`. */
     sentBody:
@@ -1281,6 +1296,13 @@ export const copy = {
     drivePastMiddle: ", which is over the flat $",
     drivePastTail: " visit fee - so the visit fee becomes $",
     drivePastAfter: ". It replaces the flat rate rather than adding to it.",
+    /**
+     * The alternative to the whole calculation, so it sits under it. The town is the
+     * heading because it is the thing a reader scanning the panel is looking for.
+     */
+    dropoffTitle: "Or drop it in",
+    dropoffBody:
+      "No visit fee applies, since nobody is driving to you, and the bike can stay overnight or longer with no storage charge. Only the hours on the bike bill.",
     mapCreditBefore: "Distances are straight-line from",
     mapCreditAfter:
       "; the road will be longer. Outline: Natural Earth (public domain). ZIP centroids: GeoNames via zippopotam.us.",

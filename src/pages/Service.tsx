@@ -39,8 +39,14 @@ export function Service() {
   // The second worked example needs the fee at the edge of the radius, so it goes
   // through the same maths the coverage card uses rather than a typed-out figure.
   const farFee = Math.max(s.calloutUsd, Math.round(travelEstimate(s.radiusMiles).usd));
+  /**
+   * A drop-off has no fee term, so the sum drops it instead of writing `+ $0`.
+   * The absent number is the point of that row.
+   */
   const example = (fee: number) =>
-    `${EXAMPLE_HOURS} × $${s.hourlyRateUsd} + $${fee} = $${EXAMPLE_HOURS * s.hourlyRateUsd + fee}`;
+    `${EXAMPLE_HOURS} × $${s.hourlyRateUsd}${fee ? ` + $${fee}` : ""} = $${
+      EXAMPLE_HOURS * s.hourlyRateUsd + fee
+    }`;
   useSeo(pageMeta("/service"));
   return (
     <div className="page">
@@ -107,7 +113,8 @@ export function Service() {
             {copy.service.rateUnit}
           </span>
           <span className="muted" style={{ fontSize: 14 }}>
-            {copy.service.calloutBefore} ${s.calloutUsd} {copy.service.calloutAfter}
+            {copy.service.calloutBefore} ${s.calloutUsd} {copy.service.calloutDrop}{" "}
+            {s.dropoffTown} {copy.service.calloutAfter}
           </span>
         </div>
         <p className="muted" style={{ fontSize: 15.5, lineHeight: 1.72, margin: "10px 0 0", maxWidth: "66ch" }}>
@@ -123,6 +130,7 @@ export function Service() {
           {[
             { l: copy.service.exampleNear, fee: s.calloutUsd },
             { l: copy.service.exampleFar, fee: farFee },
+            { l: copy.service.exampleDropoff, fee: 0 },
           ].map((row) => (
             <div
               key={row.l}

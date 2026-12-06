@@ -140,10 +140,14 @@ export function buildHandoff(input: HandoffInput): string {
     "",
     row(
       "Rate",
-      `$${site.service.hourlyRateUsd}/hr, plus a visit fee of $${site.service.calloutUsd} flat or the cost of the drive when that works out higher - the two never stack. Drive maths: $1 per ${TRAVEL_MILES_PER_USD} miles driven, straight line stretched ${ROAD_FACTOR}x, counted round trip.`,
+      `$${site.service.hourlyRateUsd}/hr, plus a visit fee of $${site.service.calloutUsd} flat or the cost of the drive when that works out higher - the two never stack. A ${site.service.dropoffTown} drop-off pays no visit fee, and the nights a bike sits are never billed. Drive maths: $1 per ${TRAVEL_MILES_PER_USD} miles driven, straight line stretched ${ROAD_FACTOR}x, counted round trip.`,
     ),
     row("Payment", site.service.payment),
     row("Coverage", `${site.service.radiusMiles} mile radius from ${site.service.from}`),
+    row(
+      "Drop-off point",
+      `curbside in ${site.service.dropoffTown} - no shopfront. The address goes in the booking reply and is never published on a page.`,
+    ),
     row("Named hotspots", site.service.hotspots.join(", ")),
     row("Availability", site.service.availability),
     row("Reply promise", site.service.replyPromise),

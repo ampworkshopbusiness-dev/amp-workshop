@@ -106,13 +106,13 @@ export function Home() {
               </li>
               <li>
                 ${s.hourlyRateUsd}
-                {copy.home.visitRateMiddle} ${s.calloutUsd} {copy.home.visitRateAfter}{" "}
-                {s.payment}
+                {copy.home.visitRateMiddle} ${s.calloutUsd} {copy.home.visitRateFee}{" "}
+                {s.dropoffTown} {copy.home.visitRateAfter} {s.payment}
                 {copy.home.visitRateEnd}
               </li>
               <li>
                 {s.availability}
-                {copy.home.visitReplyMiddle} {s.replyPromise.toLowerCase()}
+                {copy.home.visitReplyMiddle} {s.replyPromise.toLowerCase()}{" "}
                 {copy.home.visitReplyAfter}
               </li>
               <li>

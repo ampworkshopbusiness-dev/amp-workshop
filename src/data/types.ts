@@ -270,6 +270,17 @@ export interface SiteMeta {
      * this, a long one pays its own drive cost instead, and the two never add up.
      */
     calloutUsd: number;
+    /**
+     * The town with a drop-off door, which cancels the visit fee outright: the reader
+     * makes the drive instead of the van, so the fee's own reason for existing is gone.
+     * Labour still bills at `hourlyRateUsd`, and the bike can stay as many nights as the
+     * job needs because nights are never billed.
+     *
+     * A town and nothing more. The door itself goes in the booking reply - this is a
+     * curbside handoff at a home, and publishing the street would put a home address on
+     * a page that search engines crawl.
+     */
+    dropoffTown: string;
     payment: string;
     availability: string;
     replyPromise: string;
