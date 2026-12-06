@@ -71,7 +71,9 @@ page to change it, the way a document is edited in a document editor.
 
 Reads are public. Writes need a session: `/dev` posts the passcode to `/api/session`, which checks it against
 the `DEV_PASSCODE` secret on the server - behind a Turnstile bot check and a per-address attempt limit - and
-answers with a 12-hour `HttpOnly`, `SameSite=Strict` cookie scoped to `/api`. The browser holds that and
+answers with a 12-hour `HttpOnly`, `SameSite=Strict` cookie scoped to `/api`. There is **no built-in
+passcode**: with that secret unset the endpoint refuses every sign-in, so a deployment that never set one has
+an editing screen that cannot be opened. The browser holds the cookie and
 nothing else; `DEV_TOKEN`, which signs it, never ships in client code, and no credential is readable from
 devtools. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the endpoints, the secrets and what each guard
 covers.
@@ -129,6 +131,7 @@ Affiliate parts links (disclosed, single `affiliateUrl()` chokepoint), repair-se
 | `npm run deploy` | Build with the production origin and push `dist` to Pages. |
 | `npm run deploy:watch` | Publish on every save: watches `src/`, `public/` and the build scripts, and after each change runs the full build and uploads it. A failed build is never uploaded - the live site stays on the last good build. |
 | `npm run content:check` | Validate the whole corpus from the command line. |
+| `npm run builds:check` | Walk every build-lab combination and fail on a NaN or a warning that should have fired. |
 | `npm run typecheck` | `tsc -b` across the app, the build scripts and `functions/`. |
 
 ## Known gaps

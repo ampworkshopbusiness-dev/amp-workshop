@@ -96,12 +96,15 @@ Then: make the change (copy lives in `src/data`, layout in `src/components` and 
 it:
 
 ```
-npm run typecheck && npm run content:check && npm run build
+npm run typecheck && npm run content:check && npm run builds:check && npm run build
 npm run preview        # then open http://localhost:4173 at a phone width and use the thing
 ```
 
-All three checks must pass, and the page must actually work at phone width - a typecheck proves the code
-compiles, not that the site behaves.
+All four checks must pass, and the page must actually work at phone width - a typecheck proves the code
+compiles, not that the site behaves. `builds:check` is the build lab's gate: it walks every motor ×
+controller × tire × frame pairing plus the slider extremes and fails on a non-finite figure or on a warning
+that did not fire when its condition was true. If you add a warning kind to `planBuild`, add it there too -
+the gate is written to notice.
 
 ```
 git add -A
