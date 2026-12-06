@@ -255,46 +255,47 @@ export function Account() {
               <p style={{ margin: 0, fontSize: 14.4, lineHeight: 1.6 }}>
                 <span className="muted">{copy.account.signedInAsLead} </span>
                 <strong>{data.signedInAs}</strong>
+                <button type="button" className="btn btn-ghost" style={{ padding: "4px 10px", fontSize: 12, marginLeft: 10 }} onClick={() => void signOut()}>
+                  {copy.account.signOutCta}
+                </button>
               </p>
               <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.65 }}>
                 {data.status === "canceled" ? copy.account.endedBody : copy.account.googleNoMember}
               </p>
             </>
+          ) : data.google ? (
+            <>
+              <a href="/api/auth/google" className="btn btn-primary" style={{ justifySelf: "start" }}>
+                {copy.account.googleCta}
+              </a>
+              <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.65 }}>
+                {data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody}
+              </p>
+              <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
+                {copy.account.googleNote}
+              </p>
+            </>
           ) : (
-            <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
-              {data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody}
-            </p>
+            <>
+              <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
+                {data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody}
+              </p>
+              <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
+                {copy.account.googleUnconfigured}
+              </p>
+            </>
           )}
 
           {/* The same boxes as the membership page, right where the question lands:
               signed in, no plan, buy here. Once a plan runs, this whole block is gone. */}
           <div style={{ display: "grid", gap: 10 }}>
             <span className="muted" style={{ fontSize: 12.5 }}>{copy.account.plansLead}</span>
-            <PlanCards configured={data.configured} unlocked={false} busyPlan={planBusy} onBuy={(plan) => void buy(plan)} />
+            <PlanCards compact configured={data.configured} unlocked={false} busyPlan={planBusy} onBuy={(plan) => void buy(plan)} />
             {planError && (
               <span style={{ color: "var(--danger)", fontSize: 13 }} role="alert">{planError}</span>
             )}
             <span className="muted" style={{ fontSize: 12.2, lineHeight: 1.6 }}>{copy.account.plansNote}</span>
           </div>
-
-          {data.signedInAs ? (
-            <button type="button" className="btn btn-ghost" style={{ justifySelf: "start" }} onClick={() => void signOut()}>
-              {copy.account.signOutCta}
-            </button>
-          ) : data.google ? (
-            <>
-              <a href="/api/auth/google" className="btn btn-primary" style={{ justifySelf: "start", marginTop: 2 }}>
-                {copy.account.googleCta}
-              </a>
-              <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
-                {copy.account.googleNote}
-              </p>
-            </>
-          ) : (
-            <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
-              {copy.account.googleUnconfigured}
-            </p>
-          )}
 
           <Link to="/passes" className="btn btn-ghost" style={{ justifySelf: "start" }}>
             {copy.account.joinCta}
