@@ -1,0 +1,87 @@
+import {
+  LEAD_PREFIX,
+  LEAD_TTL_S,
+  captchaConfigured,
+  captchaDenied,
+  captchaOk,
+  clientKey,
+  clipText,
+  gated,
+  json,
+  readJson,
+  throttle,
+  type Env,
+} from "../lib";
+
+/**
+ * A repair enquiry, stored where the panel can read it.
+ *
+ * `LeadForm` used to post to `VITE_LEAD_ENDPOINT` or fall back to a `mailto:`. Both are
+ * still supported, but this endpoint is the default because it makes the enquiry a row
+ * in the Log tab rather than an email that depends on the visitor having a mail client.
+ *
+ * Public and unauthenticated, so it gets the same two guards as the other public
+ * writes: Turnstile when configured, and a per-address budget either way. A lead is a
+ * potential order, which is exactly why it must not be free to flood.
+ */
+interface Lead {
+  id: string;
+  at: number;
+  contact: string;
+  bike: string;
+  zip: string;
+  message: string;
+  page: string;
+  symptomId: string;
+  suspectId: string;
+  status: "new";
+}
+
+const clean = (value: unknown, max: number) => clipText(value, max).trim();
+const emailish = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+
+export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  let body: {
+    contact?: unknown;
+    bike?: unknown;
+    zip?: unknown;
+    message?: unknown;
+    page?: unknown;
+    symptomId?: unknown;
+    suspectId?: unknown;
+    turnstile?: unknown;
+  } = {};
+  try {
+    body = await readJson<typeof body>(request);
+  } catch {
+    return json({ error: "Send a JSON body." }, 400);
+  }
+
+  if (captchaConfigured(env) && !(await captchaOk(request, env, body.turnstile))) {
+    return captchaDenied();
+  }
+  const room = await throttle(env, `lead:${await clientKey(request, "lead")}`, 12, 60 * 60);
+  if (!room.allowed) return gated(room.retryAfter);
+
+  const contact = clean(body.contact, 160);
+  if (!contact || (!emailish.test(contact) && contact.replace(/\D/g, "").length < 7)) {
+    return json({ error: "Add an email address or a phone number I can reply to." }, 400);
+  }
+
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  const lead: Lead = {
+    id,
+    at: Date.now(),
+    contact,
+    bike: clean(body.bike, 120),
+    zip: clean(body.zip, 20),
+    message: clean(body.message, 2000),
+    page: clean(body.page, 160),
+    symptomId: clean(body.symptomId, 80),
+    suspectId: clean(body.suspectId, 80),
+    status: "new",
+  };
+
+  await env.AMP_DEV.put(LEAD_PREFIX + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL_S });
+  return json({ ok: true, id }, 200, { "cache-control": "no-store" });
+};
