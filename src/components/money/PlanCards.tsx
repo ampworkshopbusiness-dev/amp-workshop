@@ -22,6 +22,7 @@ export function PlanCards({
   unlocked,
   busyPlan,
   onBuy,
+  compact = false,
 }: {
   /** From the server probe: null while asking, true when checkout can open. */
   configured: boolean | null;
@@ -30,9 +31,17 @@ export function PlanCards({
   /** The plan whose checkout is opening, so its card says so. */
   busyPlan: PlanId | null;
   onBuy: (plan: PlanId) => void;
+  /** One small 1x3 row without the bullet lists - the account page's buy strip. */
+  compact?: boolean;
 }) {
   return (
-    <div style={{ display: "grid", gap: 13, gridTemplateColumns: "repeat(auto-fill, minmax(272px, 1fr))" }}>
+    <div
+      style={{
+        display: "grid",
+        gap: compact ? 10 : 13,
+        gridTemplateColumns: compact ? "repeat(3, minmax(0, 1fr))" : "repeat(auto-fill, minmax(272px, 1fr))",
+      }}
+    >
       {copy.passes.tiers.map((t, i) => {
         const forever = i === FREE_TIER;
         const plan = PAID_PLANS[i] ?? null;
@@ -40,43 +49,48 @@ export function PlanCards({
           <div
             key={t.name}
             className="card-tint"
-            style={{ "--tint": t.tone, display: "grid", gap: 12 } as CSSProperties}
+            style={{ "--tint": t.tone, display: "grid", gap: compact ? 8 : 12 } as CSSProperties}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-              <h2 className="t-h3" style={{ color: t.tone }}>
+              <h2 className="t-h3" style={{ color: t.tone, fontSize: compact ? 14.5 : undefined }}>
                 {t.name}
               </h2>
-              <span className="t-num" style={{ fontSize: 14.5, color: forever ? "var(--muted)" : t.tone }}>
+              <span
+                className="t-num"
+                style={{ fontSize: compact ? 12.5 : 14.5, color: forever ? "var(--muted)" : t.tone }}
+              >
                 {t.price}
               </span>
             </div>
-            <p className="t-sm" style={{ margin: 0, maxWidth: "none" }}>
+            <p className="t-sm" style={{ margin: 0, maxWidth: "none", fontSize: compact ? 12.8 : undefined }}>
               {t.line}
             </p>
-            <ul className="list" style={{ "--tone": t.tone, margin: 0, maxWidth: "none" } as CSSProperties}>
-              {t.includes.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-              {t.exclude.map((item) => (
-                <li key={item} className="muted">
-                  <span aria-hidden>{copy.passes.notWord} </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
+            {!compact && (
+              <ul className="list" style={{ "--tone": t.tone, margin: 0, maxWidth: "none" } as CSSProperties}>
+                {t.includes.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+                {t.exclude.map((item) => (
+                  <li key={item} className="muted">
+                    <span aria-hidden>{copy.passes.notWord} </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
             {forever ? (
-              <Link to="/diagnose" className="btn btn-ghost" style={{ marginTop: "auto" }}>
+              <Link to="/diagnose" className="btn btn-ghost" style={{ marginTop: "auto", padding: compact ? "6px 10px" : undefined, fontSize: compact ? 12.5 : undefined }}>
                 {t.cta}
               </Link>
             ) : unlocked ? (
-              <Link to="/account" className="btn btn-ghost" style={{ marginTop: "auto" }}>
+              <Link to="/account" className="btn btn-ghost" style={{ marginTop: "auto", padding: compact ? "6px 10px" : undefined, fontSize: compact ? 12.5 : undefined }}>
                 {copy.passes.manageCta}
               </Link>
             ) : (
               <button
                 type="button"
                 className="btn btn-primary"
-                style={{ marginTop: "auto" }}
+                style={{ marginTop: "auto", padding: compact ? "6px 10px" : undefined, fontSize: compact ? 12.5 : undefined }}
                 disabled={configured !== true || busyPlan !== null || !plan}
                 onClick={() => plan && onBuy(plan)}
               >

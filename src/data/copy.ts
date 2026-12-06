@@ -944,7 +944,7 @@ export const copy = {
     signedOutTitle: "No membership on this browser.",
     signedOutBody:
       "If you paid on another device, open the receipt from Stripe on that device, or write to me and I'll sort it out.",
-    joinCta: "See the membership",
+    joinCta: "Show me more",
     notConfiguredTitle: "Billing is not set up yet.",
     notConfiguredBody:
       "The Stripe keys have not been added to this deployment, so there is nothing to manage here.",
