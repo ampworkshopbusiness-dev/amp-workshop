@@ -46,8 +46,8 @@ export const copy = {
     safeTitle: "Use it safely",
     safeBody: [
       "The rankings are a best guess based on your answers, not a certified diagnosis.",
-      "If you're not confident about anything inside the battery, the brakes or the steering, take it to a shop.",
-      "Check bolt tightness and tire clearance before riding.",
+      "If you're not confident about anything inside the battery, the brakes or the steering, take it to us or a local shop.",
+      "ALWAYS check bolt tightness and tire clearance before riding.",
     ],
     affiliateTitle: "Affiliate links",
     affiliateBody:
@@ -60,7 +60,7 @@ export const copy = {
 
   home: {
     badge: "A single person shop",
-    h1: "Mobile e-bike shop, with diagnosis you can do yourself.",
+    h1: "Mobile e-bike shop, with diagnosis you can do yourself!",
     /** Split around the radius and the town, both of which come from `site.service`. */
     ledeBefore: "I go where the bike already lives: driveway, apartment, or garage - within",
     ledeMiddle: "miles of",
@@ -75,8 +75,8 @@ export const copy = {
      * about this website if it stands alone: the troubleshooter below it only covers
      * e-bikes, so the line has to say how to ask about the rest.
      */
-    alsoKicker: "Also on the bench",
-    alsoLead: "I specialize in e-bikes and electric dirt bikes, and I also work on:",
+    alsoKicker: "Also on the table",
+    alsoLead: "I specialize in e-bikes and electric dirt bikes, but I also work on:",
     alsoNote:
       "The diagnosis paths on this site are written for e-bikes. For anything else on that list, send the bike model, the problem and your ZIP the same way as any other job - it is the same bench.",
     /** The one-line version, for the footer and the facts strip. */
@@ -172,13 +172,13 @@ export const copy = {
       drivetrain: "A magnet ring passing a sensor, one pulse at a time",
       codes: "A screen throwing a code, and the wiring behind it",
     } satisfies Record<CategoryId | "codes", string>,
-    correctionsTitle: "Corrections welcome",
+    correctionsTitle: "Corrections & Suggestions",
     correctionsBody:
-      "One person wrote all of this, and some of it is wrong. If a price, a distance or a step doesn't match your bench, tell me.",
+      "One person wrote all of this, and there may be errors. If something doesn't look right, please reach out.",
     correctionsItems: [
       "A fact that's out of date",
       "A bike or symptom nobody has written up",
-      "A step that read like nonsense",
+      "A step that read like nonsense, or something that needs clarification",
     ],
   },
 
@@ -1205,7 +1205,7 @@ export const copy = {
   },
 
   lead: {
-    title: "Not your thing? Send it to the bench.",
+    title: "Not your thing? Send it to Amp!",
     /** Follows `site.serviceArea`; the two figures after it come from `site.service`. */
     bodyBefore:
       ". To get a real quote, send the bike model, what's wrong and your ZIP. Rates are $",
@@ -1227,13 +1227,13 @@ export const copy = {
     submitCta: "Request a quote",
     submitCtaCompact: "Ask the bench",
     sending: "Sending…",
-    privacyNote: "No newsletter, no resale of your details.",
+    privacyNote: "No newsletter or spam, I promise.",
   },
 
   suggest: {
     title: "Tell me what to change",
     body:
-      "A wrong price, a broken link, a bike I never covered, a step that made no sense - say it in your own words.",
+      "A wrong price, a broken link, a bike I never covered, a step that needs clarification, etc",
     legend: "What kind of change?",
     /** `id` is structural, so the codes the endpoint expects can't be retyped here. */
     kinds: [
@@ -1254,7 +1254,7 @@ export const copy = {
     errorAfter: "directly.",
     submitCta: "Send it",
     sending: "Sending…",
-    privacyNote: "Kept so I can act on it. No newsletter, nothing sold.",
+    privacyNote: "Kept so I can review and act on it.",
     sentTitle: "Got it - it's in the queue.",
     sentBody:
       "I read every one of these. A wrong fact gets corrected before the next publish. The rest join the same list as everything else I'm changing.",
