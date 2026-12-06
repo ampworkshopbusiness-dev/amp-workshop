@@ -1,0 +1,37 @@
+# Response headers for the deployed site (Cloudflare Pages reads this file from the
+# build output). Everything here is about the two things a static host can actually
+# control: what a browser is allowed to run on this origin, and what it leaks when it
+# leaves.
+#
+# Why the CSP has no `script-src 'unsafe-inline'`: the panel sign-in, the customer
+# records and the published content overlay all live on this origin, so an injected
+# script is the interesting attack - it can read the DOM, replay the session cookie in a
+# same-origin fetch, and it does not need the token, because the cookie rides along by
+# itself. Allowing inline scripts would make the policy decorative. The one script that
+# used to be inline moved to /prefs.js for exactly this reason.
+#
+# `style-src 'unsafe-inline'` stays because React sets `style` attributes everywhere, and
+# a hash-per-attribute policy is not a thing anyone can maintain. Inline styles cannot
+# execute code, which is the line worth holding.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https:; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(self), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
+
+# Vite fingerprints every bundle filename, so a new build can never collide with a
+# cached one and a year of immutability is free.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Same-origin and unhashed. If this goes stale the whole site paints in the wrong theme,
+# so it revalidates instead of being trusted for a year.
+/prefs.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+# The editing endpoints answer differently depending on the session cookie, so none of
+# them may be cached anywhere between this browser and the function.
+/api/*
+  Cache-Control: no-store

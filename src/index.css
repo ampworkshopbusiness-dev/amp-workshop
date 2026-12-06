@@ -1,0 +1,1720 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-ink-950: #05090b;
+  --color-ink-900: #0b1013;
+  --color-ink-850: #10181c;
+  --color-ink-800: #162126;
+  --color-volt-400: #4ade80;
+  --color-volt-500: #34d399;
+  --color-volt-600: #10b981;
+  --color-amber-warn: #fbbf24;
+  --color-danger: #fb7185;
+}
+
+/*
+ * Every color the site draws is decided here and nowhere else.
+ *
+ * Components reference role names (`--panel`, `--art-2`, `--danger-soft`) rather
+ * than hex values, which is what makes a light theme possible at all: the other
+ * block below re-declares the same roles against a white page and the whole site -
+ * including the animation art, which is drawn with these - follows. A hardcoded
+ * color is the one thing that cannot follow.
+ *
+ * `--accent` is the single input the settings panel changes. `--volt-*` are derived
+ * from it with color-mix, per theme, so picking cyan doesn't just recolor the
+ * buttons and leave pale cyan text that nobody can read on white.
+ *
+ * `--warn` and `--danger` are deliberately NOT derived from the accent. Amber means
+ * "watch out" and rose means "stop"; if a reader could tune those away, the colors
+ * would stop carrying the warning they are there to carry.
+ */
+:root {
+  color-scheme: dark;
+
+  --accent: #34d399;
+
+  /* Page, inset, card, raised. */
+  --bg: #05090b;
+  --well-deep: #0a1013;
+  --well: #0c1418;
+  --panel: #0e1519;
+  --panel-2: #121c21;
+  /* The map's land: it has to read as land against the page behind it. */
+  --map-land: #16232a;
+  --raise: #16242a;
+
+  /* Edges. */
+  --line-soft: #17242a;
+  --line: #1e2b31;
+  --line-strong: #2c3f47;
+
+  /* The metal the scenes are drawn with, dark to light. */
+  --art-1: #24363d;
+  --art-2: #3c565f;
+  --art-3: #55707a;
+
+  /* Text, brightest to dimmest. */
+  --text: #e6f1f0;
+  --text-2: #c9dadb;
+  --muted: #8fa5a9;
+  --muted-2: #7e959a;
+  --muted-3: #5c7178;
+
+  /* Accent family, all from --accent. */
+  --volt: var(--accent);
+  --volt-hi: color-mix(in oklab, var(--accent) 72%, white);
+  --volt-lo: color-mix(in oklab, var(--accent) 74%, black);
+  --volt-soft: color-mix(in oklab, var(--accent) 42%, var(--text));
+  --on-volt: color-mix(in oklab, var(--accent) 52%, black);
+
+  /* Signal colors, fixed. */
+  --warn: #fbbf24;
+  --warn-soft: color-mix(in oklab, var(--warn) 40%, var(--text));
+  --warn-dim: color-mix(in oklab, var(--warn) 30%, var(--well));
+  --on-warn: color-mix(in oklab, var(--warn) 45%, black);
+  --danger: #fb7185;
+  --danger-soft: color-mix(in oklab, var(--danger) 38%, var(--text));
+  --danger-dim: color-mix(in oklab, var(--danger) 22%, var(--well));
+  --green: #34d399;
+  --green-soft: color-mix(in oklab, var(--green) 40%, var(--text));
+  --info: #60a5fa;
+  --rose: #f472b6;
+  --cyan: #22d3ee;
+  --violet: #a78bfa;
+  --fluid: #2f6f7a;
+
+  /* Overlays on top of the page. */
+  --scrim: rgba(0, 0, 0, 0.5);
+  --shade: rgba(0, 0, 0, 0.45);
+}
+
+/*
+ * Light. Same roles, opposite page: surfaces become paper and go lighter as they
+ * lift, text goes dark, and the art ramp inverts so a "metal" part is still the
+ * lighter thing on a lighter card. Accents darken instead - the dark theme's
+ * #34d399 is about 1.9:1 on white, which reads as decoration rather than text.
+ */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f2f6f7;
+  --well-deep: #e6edee;
+  --well: #ecf2f3;
+  --panel: #ffffff;
+  --panel-2: #f7fafb;
+  --map-land: #ffffff;
+  --raise: #dde8ea;
+
+  --line-soft: #e4edee;
+  --line: #cfdbde;
+  --line-strong: #acc0c5;
+
+  --art-1: #c9d7db;
+  --art-2: #a1b6bc;
+  --art-3: #6d868d;
+
+  --text: #0b1618;
+  --text-2: #23373c;
+  --muted: #4f686e;
+  --muted-2: #5f787e;
+  --muted-3: #7d949a;
+
+  --volt: color-mix(in oklab, var(--accent) 58%, black);
+  --volt-hi: color-mix(in oklab, var(--accent) 44%, black);
+  --volt-lo: color-mix(in oklab, var(--accent) 66%, black);
+  --volt-soft: color-mix(in oklab, var(--accent) 52%, black);
+  --on-volt: color-mix(in oklab, var(--accent) 22%, white);
+
+  --warn: color-mix(in oklab, #fbbf24 58%, black);
+  --warn-soft: color-mix(in oklab, #fbbf24 48%, black);
+  --warn-dim: color-mix(in oklab, #fbbf24 26%, var(--panel));
+  --on-warn: color-mix(in oklab, #fbbf24 20%, white);
+  --danger: color-mix(in oklab, #fb7185 62%, black);
+  --danger-soft: color-mix(in oklab, #fb7185 52%, black);
+  --danger-dim: color-mix(in oklab, #fb7185 16%, var(--panel));
+  --green: color-mix(in oklab, #34d399 58%, black);
+  --green-soft: color-mix(in oklab, #34d399 48%, black);
+  --info: color-mix(in oklab, #60a5fa 66%, black);
+  --rose: color-mix(in oklab, #f472b6 62%, black);
+  --cyan: color-mix(in oklab, #22d3ee 62%, black);
+  --violet: color-mix(in oklab, #a78bfa 62%, black);
+  --fluid: color-mix(in oklab, #2f6f7a 62%, black);
+
+  --scrim: rgba(11, 22, 24, 0.42);
+  --shade: rgba(11, 22, 24, 0.12);
+}
+
+/* The other choices the color setting offers. Only the hue changes; every
+   derived tone above follows, in both themes. */
+[data-accent="cyan"] {
+  --accent: #22d3ee;
+}
+[data-accent="amber"] {
+  --accent: #fbbf24;
+}
+[data-accent="violet"] {
+  --accent: #a78bfa;
+}
+[data-accent="rose"] {
+  --accent: #f472b6;
+}
+[data-accent="blue"] {
+  --accent: #60a5fa;
+}
+
+* {
+  border-color: var(--line);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.011em;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--volt) 32%, transparent);
+}
+
+@layer components {
+  .panel {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 16px;
+  }
+  .panel-flat {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    background: var(--well-deep);
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 12px;
+    padding: 11px 18px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition:
+      transform 0.12s ease,
+      background 0.16s ease,
+      border-color 0.16s ease;
+    border: 1px solid transparent;
+  }
+  .btn:active {
+    transform: translateY(1px) scale(0.995);
+  }
+  .btn-primary {
+    background: var(--volt);
+    color: var(--on-volt);
+  }
+  .btn-primary:hover {
+    background: var(--volt-hi);
+  }
+  .btn-ghost {
+    background: var(--well);
+    border-color: var(--line);
+    color: var(--text);
+  }
+  .btn-ghost:hover {
+    border-color: var(--line-strong);
+    background: color-mix(in oklab, var(--volt) 6%, var(--well));
+  }
+  .field {
+    width: 100%;
+    background: var(--well-deep);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 11px 13px;
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+  }
+  .field:focus {
+    outline: none;
+    border-color: color-mix(in oklab, var(--volt) 60%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--volt) 14%, transparent);
+  }
+  .prose-volt {
+    /* Reading width: past ~70 characters the eye loses the line on the way back. */
+    --measure: 68ch;
+  }
+  .prose-volt h2 {
+    font-size: 22px;
+    font-weight: 760;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    margin: 46px 0 14px;
+    text-wrap: balance;
+  }
+  /* A short accent rule above each section heading, so the sections read as
+     chapters instead of as one continuous scroll. */
+  .prose-volt h2::before {
+    content: "";
+    display: block;
+    width: 26px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--volt);
+    opacity: 0.75;
+    margin-bottom: 13px;
+  }
+  .prose-volt h3 {
+    font-size: 16.5px;
+    font-weight: 700;
+    margin: 26px 0 9px;
+    letter-spacing: -0.005em;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+  .prose-volt p {
+    color: var(--text-2);
+    font-size: 16px;
+    line-height: 1.78;
+    margin: 0 0 16px;
+    max-width: var(--measure);
+    text-wrap: pretty;
+  }
+  .prose-volt p:last-child {
+    margin-bottom: 0;
+  }
+  .prose-volt ul,
+  .prose-volt ol {
+    color: var(--text-2);
+    font-size: 16px;
+    line-height: 1.78;
+    padding-left: 24px;
+    margin: 0 0 18px;
+    max-width: var(--measure);
+  }
+  .prose-volt li {
+    margin-bottom: 10px;
+    padding-left: 2px;
+  }
+  .prose-volt li::marker {
+    color: var(--volt);
+  }
+  .prose-volt strong,
+  .prose-volt b {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .prose-volt code {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    background: var(--well);
+    border: 1px solid var(--line);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+  /* The opening paragraph of a page: bigger, brighter, and given room to breathe. */
+  .lead {
+    font-size: 17.5px;
+    line-height: 1.72;
+    color: var(--text-2);
+    max-width: 66ch;
+    text-wrap: pretty;
+  }
+  .lead + .lead {
+    margin-top: 14px;
+  }
+  /* Measurements and money, lifted out of the prose by the renderer. */
+  .num {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+  }
+}
+
+/* Headings that never leave a word alone on the last line; paragraphs that never
+   leave a single word on the last line either. Both are no-ops where unsupported. */
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+p,
+li {
+  text-wrap: pretty;
+}
+
+/*
+ * `body` sets letter-spacing in `em`, which computes once to a pixel value and then
+ * inherits as pixels. Inside an SVG viewBox the font sizes are tiny user units
+ * (`fontSize={u(13)}` is ~1.5 units), so that inherited -0.176px is worth more than
+ * a whole word space and every label draws run together - "50mileradius". SVG text
+ * gets no tracking at all rather than HTML's, because the two live in different
+ * coordinate systems.
+ */
+svg text {
+  letter-spacing: normal;
+}
+
+@keyframes vw-dash {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+@keyframes vw-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes vw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes vw-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vw-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-1.5px);
+  }
+  75% {
+    transform: translateX(1.5px);
+  }
+}
+@keyframes vw-flow {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+.vw-rise {
+  animation: vw-rise 0.34s ease-out both;
+}
+.vw-spin {
+  animation: vw-spin 3.2s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.vw-pulse {
+  animation: vw-pulse 1.5s ease-in-out infinite;
+}
+.vw-dash {
+  stroke-dasharray: 5 6;
+  animation: vw-dash 1.1s linear infinite;
+}
+.vw-shake {
+  animation: vw-shake 0.5s ease-in-out infinite;
+}
+
+/* Draw-on traces: write themselves, hold long enough to be read, then replay. */
+@keyframes vw-draw {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  50% {
+    stroke-dashoffset: 0;
+  }
+  88% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  96% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  100% {
+    stroke-dashoffset: 100;
+    opacity: 0;
+  }
+}
+.vw-draw {
+  animation: vw-draw 4.6s ease-in-out infinite;
+}
+
+/* The service radius: draws itself in, then the dashes creep around the circle. */
+@keyframes map-ring-draw {
+  from {
+    stroke-dashoffset: 240;
+    opacity: 0;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+.map-ring {
+  animation:
+    map-ring-draw 1.1s ease-out both,
+    vw-dash 16s linear 1.1s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-ring {
+    animation: none;
+  }
+}
+
+/*
+ * ------------------------------------------------------------------
+ * FX layer: tap ripples, sparks, scroll entrances, rolling numbers.
+ *
+ * All of it is decoration drawn above the content by `src/components/ui/FxLayer.tsx`,
+ * which is why the layer takes no pointer input and every rule below has an "off"
+ * escape. A reader on a slow phone, in reduced motion, or with the setting flipped
+ * loses the flourish and nothing else.
+ * ------------------------------------------------------------------
+ */
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fx-ripple {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in oklab, var(--volt) 65%, transparent);
+  animation: fx-ripple 0.5s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+@keyframes fx-ripple {
+  from {
+    transform: scale(0.5);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(8);
+    opacity: 0;
+  }
+}
+
+.fx-spark {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 999px;
+  background: var(--volt);
+  box-shadow: 0 0 7px color-mix(in oklab, var(--volt) 55%, transparent);
+  animation: fx-spark 0.48s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+}
+@keyframes fx-spark {
+  from {
+    transform: translate(0, 0) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--dx), var(--dy)) scale(0.25);
+    opacity: 0;
+  }
+}
+
+/* Below the fold and waiting. Never applied to content already on screen. */
+[data-fx-in="wait"] {
+  opacity: 0;
+  transform: translateY(12px);
+}
+.fx-enter {
+  animation: fx-in 0.5s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  animation-delay: var(--fx-delay, 0ms);
+}
+@keyframes fx-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fx-roll {
+  display: inline-block;
+  animation: fx-roll 0.18s ease-out both;
+}
+/*
+ * Short and shallow on purpose: a dragged slider re-mounts this span several times a
+ * second, and a long fade would leave the number half-invisible mid-drag.
+ */
+@keyframes fx-roll {
+  from {
+    transform: translateY(0.22em);
+    opacity: 0.35;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.fx-page {
+  animation: fx-page 0.3s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+@keyframes fx-page {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Draws the eye to the mute button once per visit; keyframes outrank inline styles. */
+.fx-mute-hint {
+  animation: fx-hint 2s ease-out 3;
+}
+@keyframes fx-hint {
+  0% {
+    box-shadow:
+      0 10px 26px var(--scrim),
+      0 0 0 0 color-mix(in oklab, var(--volt) 42%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow:
+      0 10px 26px var(--scrim),
+      0 0 0 12px color-mix(in oklab, var(--volt) 0%, transparent);
+  }
+}
+
+/* Press and hover feedback that a keyboard reader also gets, never color alone. */
+@media (hover: hover) {
+  .btn:hover {
+    transform: translateY(-1px);
+  }
+  .panel-flat {
+    transition:
+      border-color 0.18s ease,
+      background 0.18s ease;
+  }
+  .panel-flat:hover {
+    border-color: color-mix(in oklab, var(--volt) 26%, var(--line));
+  }
+  /*
+   * Only cards you can actually tap rise off the page. A text block that lifts under
+   * the cursor promises a destination it does not have, so `a.card-*` is deliberate -
+   * the hero's two information cards stay flat and the nine category links do not.
+   */
+  a.card-tint,
+  a.card-plain {
+    transition:
+      transform 0.18s ease,
+      border-color 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+  a.card-tint:hover,
+  a.card-plain:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 16px 30px -20px rgb(0 0 0 / 0.95);
+  }
+}
+/*
+ * A home-page art strip: the drawing cropped to a band, no panel of its own.
+ *
+ * The crop is set by aspect ratio, not by a pixel height, because the band a strip
+ * reveals depends only on ratio: a scene is 320x200, so 16/5 shows the middle 100
+ * units of 200 at any card width. A fixed height instead would show half the drawing
+ * in a narrow column and a third of it in a wide one.
+ *
+ * The drawing is taken out of the flow on purpose. A scene is an <svg> with a
+ * `viewBox` and no width or height, so it has an intrinsic size, and in flow that
+ * size becomes the strip's minimum width: a card in a 341px column demanded 735px
+ * and drew its mechanism over the card border and into the next one. Absolute on a
+ * clipped box, the strip can only ever be as wide as the card that holds it.
+ */
+.amp-thumb {
+  aspect-ratio: 16 / 5;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+.amp-thumb > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Opened previews are the same problem one level up: art must not outgrow its panel. */
+.amp-bare {
+  overflow: hidden;
+  min-width: 0;
+}
+
+/*
+ * SMIL is not the whole of a scene.
+ *
+ * A preview is stilled with `pauseAnimations()`, which only reaches <animate>
+ * elements. The parts drawn from these shared keyframes - a hub can turning, a danger
+ * pulse, a creeping dash - are CSS and ignore that call, so a thumbnail scrolled off
+ * screen kept spinning on a phone and the motion switch never reached it either.
+ * `Scene` now hands its verdict down as `data-run` and these rules finish the job.
+ *
+ * `animation: none` rather than pausing on purpose: paused freezes a drawn-on trace
+ * at its undrawn frame, which reads as a broken picture rather than a still one.
+ */
+.amp-bare[data-run="off"] :is(.vw-spin, .vw-pulse, .vw-dash, .vw-shake, .vw-draw),
+[data-motion="off"] :is(.vw-spin, .vw-pulse, .vw-dash, .vw-shake, .vw-draw) {
+  animation: none;
+}
+
+/*
+ * The front page's one light source.
+ *
+ * Every other surface here is a flat panel on a flat background, which is why the top
+ * of the page and the middle of it look like the same screen. A single radial behind
+ * the hero gives the page somewhere to begin. It is mixed from `--volt` rather than a
+ * hex so the accent setting moves it with everything else, and it is dimmed on paper,
+ * where a glow at full strength is a smudge instead of a light.
+ */
+.amp-hero {
+  position: relative;
+  isolation: isolate;
+}
+.amp-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -60px -20px auto;
+  height: 460px;
+  pointer-events: none;
+  background: radial-gradient(
+    62% 52% at 24% 0%,
+    color-mix(in oklab, var(--volt) 17%, transparent),
+    transparent 72%
+  );
+}
+[data-theme="light"] .amp-hero::before {
+  opacity: 0.5;
+}
+
+/* The drawing beside the title, until there is only room for one of them. */
+.amp-hero-top {
+  display: grid;
+  gap: 18px;
+  align-items: center;
+}
+/* A grid stretches its items, which turned the badge chip into a full-width bar. */
+.amp-hero-top .chip {
+  justify-self: start;
+}
+@media (min-width: 900px) {
+  .amp-hero-top {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 30px;
+  }
+}
+
+.btn:focus-visible,
+.chip:focus-visible,
+a.card-tint:focus-visible,
+a.card-plain:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--volt) 55%, transparent);
+  outline-offset: 2px;
+}
+/* The lift a pointer gets on hover, for whoever tabs to the same card. */
+a.card-tint:focus-visible,
+a.card-plain:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 30px -20px rgb(0 0 0 / 0.95);
+}
+
+[data-motion="off"] .fx-ripple,
+[data-motion="off"] .fx-spark,
+[data-motion="calm"] .fx-spark {
+  display: none;
+}
+[data-motion="off"] .fx-roll,
+[data-motion="off"] .fx-page,
+[data-motion="off"] .fx-mute-hint,
+[data-motion="calm"] .fx-page {
+  animation: none;
+}
+[data-motion="off"] [data-fx-in="wait"] {
+  opacity: 1;
+  transform: none;
+}
+/* Printing a guide must not depend on what had been scrolled to yet. */
+@media print {
+  [data-fx-in="wait"] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.wizard-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 940px) {
+  .wizard-grid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(270px, 0.6fr);
+  }
+}
+
+.page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 34px 20px 0;
+}
+.page-narrow {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 34px 20px 0;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+  .panel,
+  .panel-flat {
+    background: #fff;
+    border-color: #bbb;
+    break-inside: avoid;
+  }
+  .muted,
+  .prose-volt p,
+  .prose-volt li {
+    color: #222;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Suggestion box - the kind picker is a radio group, so it must work by keyboard. */
+.suggest-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 9px;
+}
+.suggest-kind {
+  cursor: pointer;
+}
+.suggest-kind input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.suggest-kind span {
+  display: inline-block;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--well-deep);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 620;
+}
+.suggest-kind input:checked + span {
+  color: var(--volt);
+  border-color: color-mix(in oklab, var(--volt) 45%, transparent);
+  background: color-mix(in oklab, var(--volt) 8%, var(--well-deep));
+}
+.suggest-kind input:focus-visible + span {
+  outline: 2px solid color-mix(in oklab, var(--volt) 55%, transparent);
+  outline-offset: 2px;
+}
+/* Off-screen rather than hidden: a bot that only fills visible fields skips it. */
+.hp-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* Section kickers and the home page's about block. */
+.section-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.about-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 860px) {
+  .about-grid {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  }
+}
+.about-grid > .panel {
+  display: grid;
+  align-content: start;
+}
+.about-facts {
+  display: grid;
+  gap: 10px 14px;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  margin: 0 0 13px;
+}
+.about-fact {
+  border-left: 2px solid color-mix(in oklab, var(--volt) 45%, transparent);
+  padding-left: 10px;
+}
+.about-fact dt {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.about-fact dd {
+  margin: 1px 0 0;
+  font-size: 12.4px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* The coverage block on the home page: the road map, the ZIP check and the drive cost. */
+.coverage-side {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* The map key: route numbers and the service ring, under the map. */
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin-top: 11px;
+}
+.map-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/*
+ * The page editor.
+ *
+ * Owner-facing only: it mounts after the dev panel is unlocked, so a visitor never
+ * sees these rules applied. The bar sits along the bottom on a phone and along the
+ * top on a wide screen, where a bottom bar would cover the text being edited.
+ */
+.amp-editbar {
+  position: fixed;
+  z-index: 60;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in oklab, var(--volt) 34%, var(--line));
+  border-radius: 13px;
+  background: color-mix(in oklab, var(--panel) 94%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 16px 40px var(--scrim);
+  font-size: 13px;
+}
+@media (min-width: 900px) {
+  .amp-editbar {
+    top: 74px;
+    bottom: auto;
+    left: auto;
+    right: 16px;
+    max-width: 640px;
+  }
+}
+.amp-editbar .btn {
+  padding: 7px 12px;
+  font-size: 12.8px;
+}
+.amp-editbar-note {
+  color: var(--muted);
+  font-size: 12.2px;
+  line-height: 1.45;
+}
+.amp-editbar-msg {
+  flex-basis: 100%;
+  color: var(--volt-soft);
+  font-size: 12.2px;
+  line-height: 1.45;
+}
+
+/* Text that can be tapped to edit. */
+.amp-editable {
+  outline: 1px dashed color-mix(in oklab, var(--volt) 45%, transparent);
+  outline-offset: 3px;
+  border-radius: 3px;
+  cursor: text;
+}
+.amp-editable:hover {
+  background: color-mix(in oklab, var(--volt) 7%, transparent);
+}
+.amp-editing {
+  outline: 2px solid var(--volt);
+  outline-offset: 3px;
+  background: color-mix(in oklab, var(--volt) 9%, transparent);
+}
+
+/* The small editor that opens over the text. */
+.amp-card {
+  position: fixed;
+  /* Above the comments dock, which is a full-screen sheet on a phone. */
+  z-index: 64;
+  display: grid;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid color-mix(in oklab, var(--volt) 40%, var(--line));
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 22px 54px var(--scrim);
+}
+.amp-card-head {
+  display: grid;
+  gap: 2px;
+}
+.amp-card-title {
+  font-size: 13.4px;
+}
+.amp-card-head .muted,
+.amp-card-choice .muted {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.amp-card-text {
+  width: 100%;
+  min-height: 150px;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--well);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13.6px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.amp-card-text:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--volt) 55%, transparent);
+  outline-offset: 1px;
+}
+.amp-card-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.amp-card-actions {
+  display: flex;
+  gap: 8px;
+}
+.amp-card-choice {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  text-align: left;
+  padding: 8px 11px;
+  font-size: 12.6px;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ comments
+ *
+ * The page-comment layer. Underlines are drawn *over* the page from measured range
+ * rects rather than by wrapping the selected characters, because React owns that DOM:
+ * a route change, a published content patch or a theme repaint would take any injected
+ * markup with it, and the note would point at nothing. Rects are re-measured on scroll,
+ * resize and content change, so the line follows the words it belongs to.
+ *
+ * Everything below is owner-only - the layer mounts with an unlocked panel session, so
+ * a reader never gets these nodes, these rules or this script.
+ */
+.amp-notes-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  pointer-events: none;
+}
+.amp-note-rect {
+  position: absolute;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--volt) 13%, transparent);
+  border-bottom: 2px solid color-mix(in oklab, var(--volt) 70%, transparent);
+}
+.amp-note-rect.is-done {
+  background: color-mix(in oklab, var(--muted-2) 14%, transparent);
+  border-bottom: 2px dotted color-mix(in oklab, var(--muted-2) 60%, transparent);
+}
+/* The words moved since the note was written: still shown, but honestly dashed. */
+.amp-note-rect.is-moved {
+  border-bottom-style: dashed;
+  background: color-mix(in oklab, var(--warn) 10%, transparent);
+}
+.amp-note-rect.is-flash,
+.amp-note-num.is-flash {
+  background: color-mix(in oklab, var(--warn) 34%, transparent);
+  border-bottom-color: var(--warn);
+}
+.amp-note-num {
+  position: absolute;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  text-align: center;
+  user-select: none;
+  border: 1px solid color-mix(in oklab, var(--volt) 55%, transparent);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--volt);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.amp-note-num.is-done {
+  color: var(--muted);
+  border-color: var(--line);
+}
+/* Dashed, because there is no underline to attach it to. */
+.amp-note-num.is-moved {
+  color: var(--warn);
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--warn) 60%, transparent);
+}
+.amp-note-selpill {
+  position: fixed;
+  z-index: 62;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border: 1px solid color-mix(in oklab, var(--volt) 45%, var(--line));
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--volt);
+  font-size: 13px;
+  font-weight: 660;
+  box-shadow: 0 12px 30px var(--scrim);
+  cursor: pointer;
+}
+.amp-note-hint {
+  position: fixed;
+  z-index: 62;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 130px);
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--panel) 94%, transparent);
+  border: 1px solid color-mix(in oklab, var(--volt) 40%, var(--line));
+  color: var(--text-2);
+  font-size: 12.4px;
+}
+body.amp-picking main {
+  cursor: crosshair;
+}
+.amp-note-toast {
+  position: fixed;
+  z-index: 66;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
+  max-width: min(520px, 92vw);
+  margin: 0;
+  padding: 9px 13px;
+  border-radius: 11px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 14px 34px var(--scrim);
+  color: var(--text-2);
+  font-size: 12.6px;
+  line-height: 1.5;
+}
+@media (min-width: 900px) {
+  .amp-note-toast,
+  .amp-note-hint {
+    bottom: auto;
+    top: 158px;
+  }
+}
+
+/* The dock: a phone sheet, a desktop rail. */
+.amp-dock {
+  position: fixed;
+  z-index: 62;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  top: 62px;
+  display: grid;
+  gap: 11px;
+  align-content: start;
+  padding: 13px;
+  overflow-y: auto;
+  border: 1px solid color-mix(in oklab, var(--volt) 34%, var(--line));
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 22px 54px var(--scrim);
+}
+@media (min-width: 900px) {
+  .amp-dock {
+    left: 16px;
+    right: auto;
+    top: 74px;
+    bottom: 16px;
+    width: min(372px, 36vw);
+  }
+}
+.amp-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.4px;
+}
+.amp-dock-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12.2px;
+}
+.amp-dock-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.amp-note {
+  display: grid;
+  gap: 7px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+.amp-note.is-done {
+  opacity: 0.62;
+}
+.amp-note-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.amp-note-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--volt) 45%, transparent);
+  color: var(--volt);
+  font-size: 10.6px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.amp-note-moved {
+  color: var(--warn);
+  border-color: color-mix(in oklab, var(--warn) 45%, transparent);
+  font-size: 10.6px;
+}
+.amp-note-quote {
+  margin: 0;
+  color: var(--text);
+  font-size: 13.2px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.amp-note-comment {
+  min-height: 62px;
+  font-size: 13px;
+}
+.amp-note-leaf {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10.8px;
+  overflow-wrap: anywhere;
+}
+.amp-note-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.amp-note-actions .btn {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+@media print {
+  .amp-notes-layer,
+  .amp-dock,
+  .amp-note-selpill,
+  .amp-note-hint,
+  .amp-note-toast {
+    display: none;
+  }
+}
+
+
+/* ---------------------------------------------------------------- type scale
+ *
+ * Sizes used to be authored per element as inline styles, which is how the site
+ * ended up with eleven different body sizes and no rhythm. These are the only
+ * ones new markup should reach for; the classes below carry the size, the measure
+ * and the spacing together so a page reads the same as every other page.
+ *
+ * `text-wrap: balance` on headings and `pretty` on prose cost nothing and remove
+ * the orphaned last words that make a screenful of short lines look accidental.
+ */
+:root {
+  /* The page title has to be the loudest thing on the screen it opens. At 40px it
+     lost to its own section cards, which is most of why the top of the site read as
+     a paragraph rather than a heading. */
+  --fs-display: clamp(32px, 5.2vw, 54px);
+  --fs-h1: clamp(24px, 3.4vw, 32px);
+  --fs-h2: clamp(18px, 2.3vw, 23px);
+  --fs-h3: 17px;
+  --fs-lead: 17px;
+  --fs-body: 15.5px;
+  --fs-sm: 14px;
+  --fs-meta: 12.6px;
+  --fs-kicker: 11.4px;
+
+  --lh-head: 1.24;
+  --lh-body: 1.7;
+
+  --sp-1: 6px;
+  --sp-2: 10px;
+  --sp-3: 14px;
+  --sp-4: 20px;
+  --sp-5: 28px;
+  --sp-6: 40px;
+  --sp-7: 58px;
+
+  --measure: 66ch;
+  --measure-sm: 54ch;
+}
+
+.stack {
+  display: grid;
+  align-content: start;
+}
+.stack-1 { gap: var(--sp-1); }
+.stack-2 { gap: var(--sp-2); }
+.stack-3 { gap: var(--sp-3); }
+.stack-4 { gap: var(--sp-4); }
+.stack-5 { gap: var(--sp-5); }
+
+.t-page {
+  font-size: var(--fs-display);
+  font-weight: 780;
+  line-height: 1.13;
+  letter-spacing: -0.032em;
+  margin: 0;
+  max-width: 26ch;
+  text-wrap: balance;
+}
+.t-h1 {
+  font-size: var(--fs-h1);
+  font-weight: 770;
+  line-height: var(--lh-head);
+  letter-spacing: -0.028em;
+  margin: 0;
+  text-wrap: balance;
+}
+.t-h2 {
+  font-size: var(--fs-h2);
+  font-weight: 750;
+  line-height: var(--lh-head);
+  letter-spacing: -0.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+.t-h3 {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.008em;
+  margin: 0;
+  text-wrap: balance;
+}
+/* The small all-caps label that opens a section. Same job as .section-kicker, with
+   a color hook so sections can be told apart at a glance instead of all being grey. */
+.t-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tone, var(--muted));
+  margin: 0;
+}
+/* The kicker's own tick mark, widened into a fading rule: it already carried the
+   section's colour, and a 16px dot reads as a bullet while a 30px fade reads as a
+   chapter mark. Same element, so no page needs new markup to get it. */
+.t-kicker::before {
+  content: "";
+  width: 30px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--tone, var(--volt)), transparent);
+  opacity: 0.85;
+  flex: none;
+}
+.t-lead {
+  font-size: var(--fs-lead);
+  line-height: 1.68;
+  color: var(--text-2);
+  margin: 0;
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+.t-body {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+  margin: 0;
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+.t-sm {
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--text-2);
+  margin: 0;
+  max-width: var(--measure);
+}
+.t-meta {
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 0;
+}
+.t-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* A bulleted list that is part of the page rather than inside an article. */
+.list {
+  margin: 0;
+  padding-left: 20px;
+  font-size: var(--fs-body);
+  line-height: 1.66;
+  color: var(--text-2);
+  max-width: var(--measure);
+}
+.list li {
+  margin-bottom: 7px;
+}
+.list li:last-child {
+  margin-bottom: 0;
+}
+.list li::marker {
+  color: var(--tone, var(--volt));
+}
+
+/* A card whose tint comes from the category it belongs to. Set `--tint` inline and
+   the border, the wash and the marker color all follow, so color carries meaning
+   rather than decoration. */
+.card-tint {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--tint) 7%, var(--panel-2)),
+    var(--panel)
+  );
+  border: 1px solid color-mix(in oklab, var(--tint) 26%, var(--line));
+  border-radius: 16px;
+  padding: 18px;
+}
+.card-tint:hover {
+  border-color: color-mix(in oklab, var(--tint) 46%, var(--line));
+}
+.card-plain {
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+}
+
+/* Tab strips: the boxes at the top of a page that say "pick one". Each tab is its
+   own colored box so the choice reads as a set of doors, not a row of text links. */
+.tabbox {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--well);
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in oklab, var(--tone, var(--volt)) 30%, transparent);
+  background: color-mix(in oklab, var(--tone, var(--volt)) 11%, var(--panel));
+  color: var(--tone, var(--volt));
+  font-size: var(--fs-sm);
+  font-weight: 660;
+  line-height: 1.3;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tab:hover {
+  background: color-mix(in oklab, var(--tone, var(--volt)) 19%, var(--panel));
+  border-color: color-mix(in oklab, var(--tone, var(--volt)) 52%, transparent);
+}
+.tab[aria-current="page"],
+.tab.is-on {
+  background: var(--tone, var(--volt));
+  border-color: var(--tone, var(--volt));
+  /* Derived from the tab's own tone, not the site accent: `--on-volt` would paint
+     dark green text on a blue or amber tab. */
+  color: var(--on-tone, color-mix(in oklab, var(--tone, var(--volt)) 46%, black));
+  font-weight: 720;
+}
+.tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.8;
+  flex: none;
+}
+.tab-count {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  opacity: 0.75;
+}
+
+/* Section dividers, so a long page reads as chapters. */
+.rule {
+  height: 1px;
+  border: 0;
+  margin: var(--sp-6) 0 0;
+  background: linear-gradient(90deg, var(--line-strong), transparent 72%);
+}
+
+@media (max-width: 560px) {
+  .tabbox {
+    padding: 8px;
+    gap: 7px;
+  }
+  .tab {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 10px 12px;
+  }
+}
+
+/* The header strip keeps the tab colors and drops the surrounding tray, since the
+   sticky bar already gives it an edge. */
+.tabbox.is-nav {
+  padding: 0;
+  border: 0;
+  background: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tabbox.is-nav .tab {
+  font-size: var(--fs-meta);
+  padding: 6px 11px;
+  border-radius: 9px;
+  gap: 6px;
+}
+.tabbox.is-nav .tab-dot {
+  width: 6px;
+  height: 6px;
+}
+
+/* The brand code tables. A real table, because the content is a lookup: three
+   columns, a code you can scan with your eyes, and a status that has to be
+   legible at a glance. Horizontally scrollable on a phone rather than squashed. */
+.code-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.code-table th {
+  text-align: left;
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 12px 8px 0;
+  border-bottom: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+.code-table td {
+  padding: 11px 12px 11px 0;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+  line-height: 1.6;
+}
+.code-table tr:last-child td {
+  border-bottom: 0;
+}
+.code-table tr.is-open td {
+  background: color-mix(in oklab, var(--warn) 6%, transparent);
+}
+
+/* A control that reads as a link because it only opens more text. */
+.linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  text-align: left;
+}
+.linkish:hover {
+  text-decoration-color: currentColor;
+}
+
+/* The coverage panel's three cells. The booking form used to be the last item in the
+   rail, which is narrower than the map and taller than it - so the form was crowded
+   under the drive-cost card while the space under the map stayed empty. Row 2 now
+   holds the form under the map, and the rail spans both rows beside it. */
+.coverage-grid > .coverage-map {
+  order: 1;
+}
+.coverage-grid > .coverage-side {
+  order: 2;
+}
+.coverage-grid > .coverage-book {
+  order: 3;
+}
+@media (min-width: 940px) {
+  .coverage-grid > .coverage-map {
+    grid-column: 1;
+    grid-row: 1;
+    order: 0;
+  }
+  .coverage-grid > .coverage-side {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-content: start;
+    order: 0;
+  }
+  .coverage-grid > .coverage-book {
+    grid-column: 1;
+    grid-row: 2;
+    order: 0;
+  }
+}
+
+/* Standing honesty notice: something about how the site works that a reader would
+   otherwise assume. Amber, quiet, never a modal. */
+.warn-box {
+  border: 1px solid color-mix(in oklab, var(--warn) 32%, transparent);
+  background: var(--warn-dim);
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: var(--fs-sm);
+  line-height: 1.68;
+  color: var(--warn-soft);
+  max-width: var(--measure);
+  margin: 0;
+}

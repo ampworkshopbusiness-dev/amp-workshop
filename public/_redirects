@@ -1,0 +1,17 @@
+# The service area is now part of the home page - the map, the ZIP check and the
+# towns covered all sit in one block there. The old address still works and lands
+# on the section that replaced it.
+#
+# These specific rules come first on purpose. Pages applies the first rule that
+# matches, so the catch-all rewrite at the bottom would otherwise swallow every
+# one of them and answer with the home page instead of the redirect.
+/service-area / 301
+
+# The two labs moved onto one Labs page with tabs. Old links and the URLs that were
+# already indexed keep working and pass their ranking on.
+/tuning /labs?lab=limits 301
+/speed /labs?lab=speed 301
+
+# SPA deep links. Without this, a shared /guide/ebike-hub-motor-clicking URL
+# returns 404 on Cloudflare Pages and Netlify because no such file exists.
+/* /index.html 200

@@ -1,0 +1,19 @@
+# Copy to .dev.vars for `wrangler pages dev`. .dev.vars is gitignored.
+#
+# These are test values for the local run, not secrets. Production reads the Pages secret
+# of the same name (`wrangler pages secret put DEV_TOKEN`), and nothing here ships in the
+# browser bundle — the panel now authenticates with the httpOnly cookie /api/session sets.
+
+# Signs the session cookie and is the fallback `x-dev-token` header for scripts.
+# Any value works locally; changing it invalidates every cookie already handed out.
+DEV_TOKEN=local-dev-signing-key-not-a-real-secret
+
+# The panel passcode. Unset, the gate falls back to the one written in
+# functions/api/session.ts — set this before the site has anything on it.
+DEV_PASSCODE=change-me
+
+# Turnstile. Both halves are needed for the bot check to run: the secret lives here, the
+# site key is a VITE_ var (see .env.example) because the browser has to render the widget.
+# With the secret unset, the endpoints say the check is not configured instead of
+# pretending it passed.
+TURNSTILE_SECRET_KEY=

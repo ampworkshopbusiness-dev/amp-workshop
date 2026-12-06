@@ -1,0 +1,38 @@
+# Cloudflare Pages configuration.
+#
+# `wrangler pages dev` and `wrangler pages deploy` both read this file. The Pages
+# dashboard shows the same bindings, and the two must agree — if a namespace is
+# created in the dashboard, put its id here too, otherwise a local run silently
+# gets an empty KV and the /dev panel looks like nothing was ever published.
+#
+# `DEV_TOKEN` is a Pages secret in production (`wrangler pages secret put`) and a
+# `.dev.vars` line locally — `wrangler pages dev` ignores the shell environment and
+# reads only that file, which is gitignored. It is the key that signs the panel's
+# session cookie and the fallback `x-dev-token` header; without it every write, including
+# the Customers tab, answers 503 and the panel's Publish button says so: an unconfigured
+# site is a read-only site. `DEV_PASSCODE` (the gate) and `TURNSTILE_SECRET_KEY` (the bot
+# check) are optional secrets in the same place.
+#
+# Top-level keys must come before the first `[[table]]` header: TOML scoping puts
+# anything after `[[kv_namespaces]]` inside that array, and wrangler reports
+# "Unexpected fields found in kv_namespaces[0]".
+#
+# There is deliberately no `run_worker_first` here. Wrangler rejects it for Pages
+# projects — the supported field list is name, compatibility_date/flags, vars, the
+# bindings, dev, limits and a few others, and that key is not among them; it belongs
+# to a Worker's `assets` block instead. It also isn't needed: `/api/*` and `/media/*`
+# have no file on disk, so the Functions router answers them instead of the
+# `/* /index.html 200` rule in `public/_redirects`. Verified on the live deployment
+# (2026-12-05): `/api/content` returns `content-type: application/json` and a missing
+# `/media/<key>` returns 404, not the shell. If that ever regresses, replace the
+# catch-all with one rule per client-only path rather than looking for this flag.
+
+name = "ampworkshop"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+# Content overlay and uploaded photos for the editing panel (src/pages/Dev.tsx).
+# Created with `wrangler kv namespace create AMP_DEV`.
+[[kv_namespaces]]
+binding = "AMP_DEV"
+id = "44cefa36fb6b406889ffbd19bfd4fa5e"

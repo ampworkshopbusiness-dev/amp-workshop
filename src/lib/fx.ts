@@ -1,0 +1,258 @@
+/**
+ * Tap feedback: sound, and the phone vibration that goes with it.
+ *
+ * Every voice is built from oscillators and a noise buffer at play time rather than
+ * shipped as an audio file. That is a deliberate constraint: a downloaded sound is
+ * something I would have to licence and something every visitor would have to fetch,
+ * and a two-note chime costs about forty lines of code and no bytes at all. It also
+ * means a voice can follow the accent color's pitch instead of a fixed recording.
+ *
+ * Nothing here runs before a gesture. Browsers refuse to start an `AudioContext` from
+ * a script - `main.tsx` mounting on page load is not a gesture - so `unlock()` waits
+ * for the first pointer or key event and the engine is silent until then. Trying to
+ * play before that returns quietly instead of throwing, which is what a reader who
+ * never taps anything should get: no console noise, no half-started context.
+ */
+import { DEFAULTS, getPrefs, subscribe, type Prefs } from "./prefs";
+
+export type SoundName =
+  | "tap"
+  | "pick"
+  | "toggleOn"
+  | "toggleOff"
+  | "tick"
+  | "slide"
+  | "open"
+  | "close"
+  | "good"
+  | "bad"
+  | "warn"
+  | "pop";
+
+/** The shortest gap two voices of the same kind may sit at. */
+const REPEAT: Partial<Record<SoundName, number>> = { tick: 58, tap: 70, slide: 220 };
+/** The shortest gap between any two voices, so a fast click never machine-guns. */
+const GLOBAL_GAP = 26;
+/** The ceiling on simultaneous voices; a runaway observer cannot stack infinitely. */
+const MAX_VOICES = 10;
+/**
+ * Even at the volume slider's top the site stays quieter than a system click.
+ * This is a reading tool people use beside their bed and in a shop, not a game.
+ */
+const MASTER_CEILING = 0.4;
+
+type Voice = "sine" | "triangle" | "square" | "noise";
+interface Step {
+  f: number;
+  /** Pitch the step bends toward, for the ones that glide. */
+  to?: number;
+  d: number;
+  g?: number;
+  type?: Voice;
+  delay?: number;
+}
+
+/**
+ * Short, dry, and mostly sine - the "clean UI" end of the range. Anything with a
+ * long tail reads as a notification rather than as the button answering a touch.
+ */
+const VOICES: Record<SoundName, Step[]> = {
+  tap: [{ f: 640, d: 0.05, g: 0.5 }, { f: 1400, d: 0.02, g: 0.22, type: "noise" }],
+  pick: [
+    { f: 620, d: 0.045, g: 0.5 },
+    { f: 930, d: 0.06, g: 0.45, delay: 0.05 },
+  ],
+  toggleOn: [{ f: 470, to: 700, d: 0.07, g: 0.55 }],
+  toggleOff: [{ f: 700, to: 430, d: 0.07, g: 0.5 }],
+  tick: [{ f: 1250, d: 0.016, g: 0.3, type: "triangle" }],
+  slide: [{ f: 380, to: 1500, d: 0.16, g: 0.4, type: "noise" }],
+  open: [{ f: 500, to: 800, d: 0.1, g: 0.45 }],
+  close: [{ f: 800, to: 480, d: 0.1, g: 0.4 }],
+  good: [
+    { f: 660, d: 0.07, g: 0.45 },
+    { f: 880, d: 0.07, g: 0.42, delay: 0.07 },
+    { f: 1320, d: 0.12, g: 0.34, delay: 0.14 },
+  ],
+  bad: [{ f: 190, to: 120, d: 0.22, g: 0.6, type: "triangle" }],
+  warn: [
+    { f: 540, d: 0.05, g: 0.45 },
+    { f: 540, d: 0.05, g: 0.4, delay: 0.1 },
+  ],
+  pop: [{ f: 880, to: 560, d: 0.06, g: 0.55 }],
+};
+
+/** Buzz once for the confirmations, twice for the things that went wrong. */
+const HAPTIC: Partial<Record<SoundName, number | number[]>> = {
+  tap: 6,
+  pick: 9,
+  toggleOn: 11,
+  toggleOff: 8,
+  tick: 4,
+  good: [10, 40, 16],
+  bad: [22, 40, 22],
+  warn: [12, 40, 12],
+  pop: 12,
+  slide: 5,
+  open: 8,
+  close: 7,
+};
+
+let ctx: AudioContext | null = null;
+let noise: AudioBuffer | null = null;
+let master: GainNode | null = null;
+let unlocked = false;
+let voices = 0;
+const lastAt = new Map<string, number>();
+/** The preference panel writes here; the engine reads instead of subscribing so a
+ *  page with no sound still costs one localStorage read and no audio graph. */
+let prefs: Prefs = DEFAULTS;
+
+if (typeof window !== "undefined") {
+  prefs = { ...getPrefs() };
+  subscribe((p) => {
+    prefs = p;
+    if (master) master.gain.value = p.volume * MASTER_CEILING;
+  });
+}
+
+function ensureCtx(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (ctx) return ctx;
+  const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  try {
+    ctx = new Ctor();
+    master = ctx.createGain();
+    master.gain.value = prefs.volume * MASTER_CEILING;
+    master.connect(ctx.destination);
+    const len = Math.floor(ctx.sampleRate * 0.3);
+    noise = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  } catch {
+    // A blocked or unsupported AudioContext simply means a silent, still-usable site.
+    ctx = null;
+  }
+  return ctx;
+}
+
+/** Safe to call on every gesture; the expensive part happens once. */
+export function unlock(): void {
+  if (typeof window === "undefined") return;
+  const c = ensureCtx();
+  if (!c) return;
+  unlocked = true;
+  if (c.state === "suspended") void c.resume();
+}
+
+function step(c: AudioContext, s: Step, at: number) {
+  const g = c.createGain();
+  const peak = (s.g ?? 0.5) * 0.9;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), at + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + s.d);
+
+  let src: AudioScheduledSourceNode;
+  if (s.type === "noise") {
+    src = c.createBufferSource();
+    (src as AudioBufferSourceNode).buffer = noise;
+    const bp = c.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(s.f, at);
+    if (s.to) bp.frequency.linearRampToValueAtTime(s.to, at + s.d);
+    bp.Q.value = 1.1;
+    src.connect(bp);
+    bp.connect(g);
+  } else {
+    const o = c.createOscillator();
+    o.type = s.type ?? "sine";
+    o.frequency.setValueAtTime(s.f, at);
+    if (s.to) o.frequency.exponentialRampToValueAtTime(Math.max(20, s.to), at + s.d);
+    src = o;
+    o.connect(g);
+  }
+  g.connect(master!);
+  src.start(at);
+  src.stop(at + s.d + 0.02);
+  voices++;
+  src.onended = () => {
+    voices--;
+    g.disconnect();
+  };
+}
+
+export function fx(name: SoundName): void {
+  if (typeof window === "undefined") return;
+
+  if (prefs.haptics) {
+    const pattern = HAPTIC[name];
+    if (pattern) {
+      try {
+        navigator.vibrate?.(pattern);
+      } catch {
+        /* Firefox behind a permission prompt, or a device with no motor. */
+      }
+    }
+  }
+
+  if (!prefs.sound) return;
+  const c = ensureCtx();
+  if (!c || (!unlocked && c.state !== "running")) return;
+  if (c.state === "suspended") void c.resume();
+
+  const now = c.currentTime;
+  const prev = lastAt.get(name) ?? -1;
+  if (now - prev < (REPEAT[name] ?? GLOBAL_GAP) / 1000) return;
+  if (voices >= MAX_VOICES) return;
+  lastAt.set(name, now);
+
+  for (const s of VOICES[name]) step(c, s, now + (s.delay ?? 0));
+}
+
+/**
+ * Classifies a pointerdown for the delegated listener. Ordered most-specific first:
+ * a pressed toggle chip is a `button` with `aria-pressed`, and the toggle reading is
+ * the more informative one.
+ */
+export function soundFor(target: EventTarget | null): SoundName | null {
+  const el = (target as Element | null)?.closest?.(
+    "button,a,input,summary,[role='button'],[role='tab'],[role='switch']",
+  ) as HTMLElement | null;
+  if (!el) return null;
+  if (el.dataset.fxIgnore === "1") return null;
+  if (el.tagName === "INPUT") {
+    const type = (el as HTMLInputElement).type;
+    return type === "checkbox" || type === "radio" ? "toggleOn" : "tap";
+  }
+  const pressed = el.getAttribute("aria-pressed");
+  if (pressed !== null) return pressed === "true" ? "toggleOff" : "toggleOn";
+  if (el.getAttribute("role") === "tab" || el.getAttribute("aria-selected") !== null) return "pick";
+  const tag = el.tagName.toLowerCase();
+  if (tag === "a") return el.classList.contains("btn") ? "pick" : "tap";
+  if (tag === "summary") return "open";
+  if (el.classList.contains("btn-primary")) return "pick";
+  return "tap";
+}
+
+/** True when the reader should get moving things at all. */
+export function motionOn(): boolean {
+  return prefs.motion !== "off";
+}
+
+/**
+ * Asks the FX layer for a spark burst at an element. Dispatched as an event rather
+ * than a direct call so a form deep in the tree does not have to reach up to the
+ * overlay that draws it, and so the overlay stays removable without touching callers.
+ */
+export function spark(el?: Element | null): void {
+  if (typeof window === "undefined" || prefs.motion === "off") return;
+  const r = el?.getBoundingClientRect?.();
+  const at = r
+    ? { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+    : { x: window.innerWidth / 2, y: window.innerHeight * 0.3 };
+  window.dispatchEvent(new CustomEvent("amp:spark", { detail: at }));
+}
+
+export function fxLevel(): Prefs["motion"] {
+  return prefs.motion;
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Amp Workshop - Fix your e-bike without guessing</title>
+    <meta
+      name="description"
+      content="Interactive e-bike troubleshooting and mobile repair within 30 miles of Los Gatos. Work through the guided checks and see the likely cause, with animations."
+    />
+    <meta name="theme-color" content="#05090b" />
+    <!--
+         The pre-paint theme painter. A file rather than an inline block so the
+         Content-Security-Policy in public/_headers can leave 'unsafe-inline' out of
+         script-src; it stays a blocking head script so the attributes land before the
+         first paint. See public/prefs.js for why both of those constraints exist.
+    -->
+    <script src="/prefs.js"></script>
+    <!--
+         og:image is written here as a placeholder resolved by scripts/prerender.mjs
+         rather than by src/lib/useSeo.ts, because a scraper that doesn't run JavaScript
+         would otherwise see no image at all - and the share preview is the whole point
+         when the only traffic source is Facebook. That script substitutes the same
+         resolved origin that scripts/generate-seo.mjs writes into sitemap.xml and
+         robots.txt, so the three can never disagree. Unset (local dev) leaves the URL
+         relative, which is harmless there.
+    -->
+    <meta property="og:site_name" content="Amp Workshop" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="%VITE_SITE_URL%/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="%VITE_SITE_URL%/og.png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,1223 @@
+/**
+ * The words the site wears, as content rather than as markup.
+ *
+ * Until now everything below the data layer was hardcoded inside JSX: nav labels,
+ * page titles, card headings, button text, the service bands, the tier table. Those
+ * strings render, so the owner can see them - but the editor finds leaves by walking
+ * `ContentGraph`, and a string that lives in a `.tsx` file is not a leaf. Tapping one
+ * did nothing, which is what "not the entire website is editable" actually meant.
+ *
+ * So the page copy lives here and the pages read it. Three rules keep that honest:
+ *
+ * 1. **Nothing here computes.** Where a sentence carries a real figure - the radius,
+ *    the hourly rate, a count - the string is split around it so each part is still a
+ *    plain leaf. A `{token}` template would not match the text on screen, and an owner
+ *    could delete a placeholder without noticing.
+ * 2. **Route targets and colors stay out of reach.** `to`, `tone`, `severity` and the
+ *    rest are in `STRUCTURAL_KEYS`, so the editor refuses them and says why. A typo in
+ *    a link destination breaks a page in a way no proofreading pass catches.
+ * 3. **The wording is unchanged.** Moving text is not the same as rewriting it; every
+ *    string below is what the page already rendered.
+ *
+ * The array order matters for anything keyed by index in a published overlay, so add
+ * entries rather than reordering them.
+ */
+
+import type { CategoryId } from "./types";
+
+export const copy = {
+  nav: {
+    /** The header's primary action, rendered as a button rather than a tab. */
+    cta: "Start diagnosis",
+    items: [
+      { to: "/library", label: "Symptoms", tone: "var(--cyan)" },
+      { to: "/codes", label: "Error codes", tone: "var(--warn)" },
+      { to: "/labs", label: "Labs", tone: "var(--violet)" },
+      { to: "/service", label: "Repair service", tone: "var(--volt)" },
+      { to: "/passes", label: "Guide pass", tone: "var(--rose)" },
+    ],
+    /** Only shown once the passcode has been entered. */
+    dev: { to: "/dev", label: "Dev", tone: "var(--info)" },
+  },
+
+  footer: {
+    /** Follows `site.tagline`, which is why it starts mid-sentence. */
+    note: "Written from real repairs, added to one problem at a time.",
+    safeTitle: "Use it safely",
+    safeBody:
+      "The rankings are a best guess based on your answers, not a certified diagnosis. If you're not confident about anything inside the battery, the brakes or the steering, take it to a shop. Check bolt tightness and tire clearance before riding.",
+    affiliateTitle: "Affiliate links",
+    affiliateBody:
+      "Affiliate links are marked on every page that uses them. No one pays for a part to be recommended - the picks come from what works on the bench.",
+    reportTitle: "Report a mistake.",
+    reportBody:
+      "A wrong price, a missing bike, a step that read badly - tell me and I'll fix it.",
+    suggestCta: "Suggest a change →",
+  },
+
+  home: {
+    badge: "One person, no shop front",
+    h1: "Mobile e-bike repair, and diagnosis you can run yourself.",
+    /** Split around the radius and the town, both of which come from `site.service`. */
+    ledeBefore: "I ride to where the bike already lives - driveway, apartment lot, garage - within",
+    ledeMiddle: "miles of",
+    ledeAfter:
+      ". The troubleshooter on this site is the same checklist, for riders who'd rather run it first.",
+    visitTitle: "The visit",
+    /** Bullet 1: `site.founded` sits between these two. */
+    visitSinceBefore: "Running since",
+    visitSinceAfter: ". No shop to drop it at.",
+    /** Bullet 2: the two figures come from `site.service`. */
+    visitRateMiddle: "/hr +",
+    visitRateAfter:
+      " visit fee, or the cost of the drive when that works out higher. Paid by",
+    visitRateEnd: ".",
+    /** Bullet 3: availability and the reply promise are settings, not prose. */
+    visitReplyMiddle: ", and a",
+    visitReplyAfter: "either way.",
+    visitCta: "What a visit covers",
+    troubleshootTitle: "The troubleshooter",
+    troubleshootPoints: [
+      "Say what the bike does, then run the checks: look, listen, feel, measure.",
+      "Likely causes ranked, with what each fix costs.",
+    ],
+    troubleshootPassBefore: "Free to find out. The teardowns that need pinouts sit behind a",
+    troubleshootPassLink: "pass",
+    troubleshootPassAfter: ".",
+    troubleshootCta: "Diagnose my bike",
+    /** Shown only when `site.certifications` is filled in. */
+    trainingLabel: "Training:",
+    facts: {
+      clients: "clients served",
+      models: "models worked on",
+      radius: "radius I travel",
+      perVisit: "visit fee, or the drive",
+      problems: "problems written up",
+      checks: "checks to run",
+    },
+    areasKicker: "Where I come to you",
+    problemsKicker: "Where the problems live",
+    pathsSingular: "path",
+    pathsPlural: "paths",
+    codesCard: {
+      title: "Error codes",
+      listed: "listed",
+      body: "What the screen is reporting, and the test that says whether it's real.",
+      points: [
+        "Low-voltage cutoff that trips at half charge",
+        "A code left in memory from last week",
+        "Shorted controller - the wheel that's hard to spin",
+      ],
+    },
+    labsKicker: "Try it before you read about it",
+    /** Split around the two inline links. */
+    labsNoteBefore: "That's one setting out of many.",
+    labsNoteLabs: "The labs",
+    labsNoteMiddle: "go deeper;",
+    labsNoteWizard: "the troubleshooter",
+    labsNoteAfter:
+      "ranks the causes against what your bike actually does.",
+    wontTitle: "Three things this site won't do",
+    wontOneTitle: "Treat an error code as an answer.",
+    wontOneBefore: "A code points at an area. The",
+    wontOneLink: "code page",
+    wontOneAfter: "says which part I check.",
+    wontTwoTitle: "Call a battery good without testing it.",
+    wontTwoAfter:
+      "If it needs opening, I'll send you to someone who does it safely.",
+    wontThreeTitle: "Hide who pays us.",
+    wontThreeAfter: "Parts links are affiliate links, and every list says so.",
+    sceneConnection: "Where a connection fails",
+    /**
+     * The hero shows the whole drawing rather than the cropped band a card strip uses,
+     * so it gets its own words instead of borrowing the label that describes only what
+     * survives the crop.
+     */
+    artHero:
+      "An e-bike in side view: the front wheel lifts into a wheelie, the bike surges away, and the wheel comes back down.",
+    /**
+     * What each card's art strip shows, for someone hearing the page instead of
+     * looking at it. Keyed by card, because those are the cards that carry art; the
+     * drawing itself is chosen by `animation` in `categories.ts`.
+     */
+    artLabel: {
+      battery: "A pack of cell groups, and the current leaving them",
+      motor: "A hub motor's magnets and windings, seen from the side",
+      electrical: "Current travelling a wire and the plug it stumbles at",
+      controller: "The controller board from above, with its stages",
+      display: "A head unit reporting speed, charge and assist level",
+      suspension: "A fork going down into a bump and coming back",
+      brakes: "Lever, line and caliper, with fluid between them",
+      drivetrain: "A magnet ring passing a sensor, one pulse at a time",
+      codes: "A screen throwing a code, and the wiring behind it",
+    } satisfies Record<CategoryId | "codes", string>,
+    correctionsTitle: "Corrections welcome",
+    correctionsBody:
+      "One person wrote all of this, and some of it is wrong. If a price, a distance or a step doesn't match your bench, tell me.",
+    correctionsItems: [
+      "A fact that's out of date",
+      "A bike or symptom nobody has written up",
+      "A step that read like nonsense",
+    ],
+  },
+
+  library: {
+    h1: "Symptom library",
+    /** The three counts are derived from the corpus, so the sentence is split around them. */
+    ledeAfterFirst: "problems,",
+    ledeAfterSecond: "checks,",
+    ledeAfter:
+      "causes. Each one is a step-by-step check.",
+    codesTab: "Error codes",
+    chipCommon: "Common",
+    chipUrgent: "Don't ignore",
+    checksCount: "checks",
+    walkCta: "Walk me through it",
+    readCta: "Read the guide",
+    footerNote: "Don't see your problem? I add them in the order riders ask.",
+  },
+
+  notFound: {
+    h1: "Nothing at that address",
+    body: "The guide you wanted may not be written yet.",
+    cta: "Back to the library",
+  },
+
+  codes: {
+    h1: "E-bike error codes",
+    lead: "What the screen is reporting, and the test that tells you whether it is real.",
+    /** Chips: the counts come from `codes.ts`, the words are here. */
+    mechanismsChip: "fault mechanisms explained",
+    sourcedMiddle: "of",
+    sourcedEnd: "brand codes sourced",
+    formatsChip: "code formats",
+    beforeTitle: "Before you search the number",
+    beforeBody:
+      "Three different situations print the same characters, and only one of them means a part has failed. Work out which one you are in first - it is free, and it takes two minutes.",
+    sceneLabel: "What an error code on an e-bike display actually means",
+    situations: [
+      {
+        h: "It's happening now",
+        p: "The fault is present while you ride. This is the only case where the code is a live description of a problem.",
+      },
+      {
+        h: "It's left from earlier",
+        p: "Controllers store faults. Clear it, ride, and see whether it returns - a code you can't reproduce describes history, not a broken part.",
+      },
+      {
+        h: "It's a state, not a fault",
+        p: "A limit doing its job, a mode you switched into, or a low battery. Nothing is broken and no repair will make the number go away.",
+      },
+    ],
+    searchLabel: "Search",
+    searchPlaceholder: "E18, ErL0, 6 blinks, hall, undervoltage…",
+    matchMiddle: "mechanisms and",
+    matchAfter: "codes match",
+    mechTitle: "The mechanisms",
+    mechBody:
+      "Every controller on every bike in the list protects itself from roughly these eight things. A brand's number is a label for one of them, so reading the mechanism gets you a test even where the label is unknown.",
+    noMechanisms: "No mechanism matches that.",
+    brandTitle: "Codes by brand",
+    /** Split around the unconfirmed/total counts. */
+    honestBefore: "The honest part.",
+    honestMiddle: "of the",
+    honestAfter:
+      "codes below have no confirmed meaning, because I could not trace the table they come from to a vendor document or a bench result. Each one carries the reading I think most likely, marked as a guess, alongside the mechanism to test - a guess that tells you what to measure beats a blank cell, but it is still a guess. Fill in a confirmed meaning and it replaces the guess here as fact.",
+    noBrands: "No brand code matches that.",
+    severityDangerous: "Stop and read this first",
+    typicalCost: "typical",
+    whyTitle: "Why it happens",
+    checksTitle: "Check these, in this order",
+    fixTitle: "The fix",
+    stopTitle: "When to stop",
+    groupWhereTitle: "Where the real list is:",
+    groupQuickTitle: "Read it without the table",
+    tableCode: "Code",
+    tableMeaning: "Meaning",
+    tableTest: "Test while it's unconfirmed",
+    sourcedWord: "sourced:",
+    sourcedFallback: "vendor table",
+    /**
+     * The inference row. Worded so it can never be mistaken for the sourced line
+     * above it: the hedge is in the label, not only in the styling.
+     */
+    likelyWord: "Likely, not sourced:",
+    likelyTail: "an inference from how this code family behaves. Test it; do not trust it.",
+    unconfirmedText: "Not confirmed, and nothing here will guess at it.",
+    showWord: "Show",
+    hideWord: "Hide",
+    checksWord: "checks",
+    wizardCta: "Run the wizard instead",
+    gotTitle: "Got the table for yours?",
+    gotBody:
+      "If your bike came with a printed fault list - taped inside the controller cover counts - send a photo and the code goes on this page with its source named. Brands the bench works on:",
+    gotCta: "Send it over",
+    gotCtaGhost: "Or start from the symptom",
+  },
+
+  labs: {
+    h1: "Labs",
+    lead: "Four models you can push around. Change the numbers and each one shows the fault, the range or the bill that follows.",
+    meta:
+      "Rough teaching models: the relationships are the point, the figures are not, and none of them replaces your maker's ratings.",
+    chooseTitle: "Which one do you want?",
+    openCta: "Open the lab",
+    chooseNote:
+      "Each preview is the same drawing the lab uses, running only while it is on your screen and holding still if you have motion switched off. Nothing is calculated until you open one, and each lab keeps its own numbers on this device afterwards.",
+    /** Screen-reader prefix for a chooser preview; the rest of the label is the lab's own. */
+    thumbBefore: "Preview: ",
+    /** Keyed by lab id, which is why these are objects rather than an array. */
+    items: {
+      limits: {
+        label: "Current limits",
+        name: "Why your bike quits with charge left",
+        blurb: "Two current ceilings and a cutoff, and which symptom each one causes.",
+      },
+      speed: {
+        label: "Hypothetical speed",
+        name: "What your parts would do if nothing were holding them back",
+        blurb: "Top speed, the speed after five seconds, and the limit you actually hit.",
+      },
+      packs: {
+        label: "Pack numbers",
+        name: "What 13S4P, 48V and 14Ah are telling you",
+        blurb:
+          "Series and parallel, the volts and watt-hours they add up to, and what each one is for.",
+      },
+      build: {
+        label: "Build a bike",
+        name: "What a kit, a pack and your legs add up to",
+        blurb:
+          "Range in miles, hours in the saddle, top speed and a rough parts bill - from a kit list and how you actually ride.",
+      },
+    },
+    limits: {
+      h2: "Turn a knob into a symptom",
+      body:
+        "Each setting above is one of the causes the troubleshooter looks for. If the lab showed what your bike does, you've already narrowed it down - the two flows below start from there.",
+      ctaPrimary: "Diagnose a tuning fault",
+      ctaGhost: "Diagnose a connection fault",
+      sceneLabel: "Two ceilings, one shared pack",
+      disclaimer:
+        "This covers programmable controllers like FarDriver and similar units, set up from a phone app or a cable. They all work the same way; only the menu names differ. Nothing here replaces your maker's ratings - wire, fuse and connector sizes come from those ratings, never from a model like this.",
+      /**
+       * The panel's own wording. Figures stay out of these strings and are put back
+       * by the component, because a leaf containing `{watts}` would never match the
+       * text a rider actually taps on.
+       */
+      panel: {
+        chip: "teaching model",
+        body:
+          "Move the limits and watch which problem you get. Real settings, deliberately simple physics - this is for understanding how the numbers relate, not for choosing a fuse. The pack sizes run **10S to 32S** - **36V to 120V** - with up to **200A** from the battery and **300A** at the phases. A commuter bike and a 120V drive use the same model.",
+        loads: {
+          flat: "Flat, max assist",
+          hill: "Steady climb",
+          grade: "Steep climb from a stop",
+          moto: "E-moto launch",
+          hyper: "Wide open",
+        },
+        packs: {
+          tight: "Big pack, short leads",
+          healthy: "Healthy commuter",
+          worn: "Worn / cold",
+          damaged: "Corroded / damaged",
+        },
+        sizeLabel: "Pack size",
+        sizeHint:
+          "The sizes riders actually call a pack by, not every cell count. 48V is 13S, 52V is 14S, 72V is 20S, 120V is 32S.",
+        battLabel: "Battery current limit",
+        battHint:
+          "How much the battery may give. Sets total power, connector heat and range. Most commuter bikes sit under 40A; an e-moto or a 120V build is the reason this goes to 200.",
+        phaseLabel: "Phase current limit",
+        phaseHint:
+          "How much the motor windings see. Sets how hard it pulls from a stop, and motor heat. It never adds watts the battery can't give.",
+        cutoffLabel: "Cutoff per cell",
+        /** The readout beside the slider: `V · 36.4` + this. */
+        cutoffUnitTail: "V pack",
+        cutoffHint:
+          "Go below the safe floor for your cells and you're damaging the battery, not protecting it.",
+        chartAria: "Pack voltage under load against the configured cutoff",
+        chartCutoff: "cutoff",
+        chartStops: "controller stops pulling here",
+        chartBattery: "battery limit",
+        chartPhase: "phase limit",
+        chartCapMiddle: "A cap · ",
+        chartCapTail: "A asked",
+        chartTorqueTail: "A torque ceiling",
+        chartBarsLead: "bars 0–",
+        chartBarsTail: "A",
+        chartStarvedTail: "A · the pack can't supply that power",
+        cutoffWord: "at the cutoff",
+        cutoffTripped: "TRIPPED",
+        cutoffSpare: "spare voltage",
+        cutoffAssist: "assist stops here",
+        lostWord: "lost in the battery",
+        lostNoteTail: "W of heat, inside the battery",
+        ceilingWord: "pack ceiling",
+        ceilingNoteBefore: "volts × ",
+        ceilingNoteMiddle: "A, vs ",
+        ceilingNoteAfter: "W asked",
+        pullWord: "pull",
+        pullViolent: "violent",
+        pullStrong: "strong",
+        pullGentle: "gentle",
+        pullNote: "set by the phase limit",
+        usableWord: "usable energy",
+        usableNote: "usable before the cutoff",
+        usableLocked: "locked out, not empty",
+        tripsLead: "This is the fault people buy a battery for. ",
+        tripsF1: "W off a ",
+        tripsF2: "V pack wants about ",
+        tripsF3: "A. The battery gives ",
+        tripsF4: "A and the voltage drops ",
+        tripsF5: "V - down to ",
+        tripsF6: "V, under the ",
+        tripsF7: "V cutoff. The controller stops pulling while the cells still hold most of their charge. Switch off, wait two minutes, and the voltage climbs back toward ",
+        tripsF8: "V: the \"empty\" reading was never about charge.",
+        starvedF1: "And at ",
+        starvedF2: "milliohms this pack can't hand over ",
+        starvedF3: "W at ",
+        starvedF4: "V at all - the most any setting can pull is about ",
+        starvedF5: "A, because past that point the pack loses more volts than it gains amps. That is the battery, the leads or a connection, not a number to tune.",
+        /** The branch shown when the pack *can* supply the watts and only the cutoff is the problem. */
+        tripsAlt:
+          "Two honest fixes: lower the cutoff only if the cells and the protection board allow it, or cut the current that causes the drop. If neither is possible, the resistance is the finding - not the controller's setting.",
+        cappedLead: "This is a setting, not a fault. ",
+        cappedF1: "W at ",
+        cappedF2: "S wants about ",
+        cappedF3: "A, and the battery limit allows ",
+        cappedF4: "A, so the output just stops there: no code, no warning, no bar dropping - a ceiling. The bike feels soft on this hill and fine on the flat. Raising the number is a whole-system decision: the battery, its protection board, the connectors, the wire size, the motor and the controller's cooling all have to cope with it, and the weakest one sets the limit.",
+        okLead: "Nothing is wrong here. ",
+        okF1: "The battery holds ",
+        okF2: "V against a ",
+        okF3: "V floor while it gives the ",
+        okF4: "A this load wants, so the assist stays on. That's what a setup within its limits looks like. If a real bike does otherwise, the difference is resistance or settings, and both can be measured.",
+        footnote:
+          "Left out on purpose: each request is a rough power figure, and the current comes from it and the pack voltage, so a real hill that slows the wheel changes the numbers again. The resistance is one lumped figure standing in for the cells, the leads and the connectors, fixed for the whole ride with no change for temperature or charge level; there's no protection-board current limit and no cell imbalance, and the heat figures are proportional rather than measured. Fuse and wire sizes come from the maker's ratings and the battery's own protection board - never from a slider.",
+      },
+    },
+    speed: {
+      h2: "When the model isn't the bike",
+      body:
+        "If a real bike is slower than its parts suggest, something is holding it back that this model doesn't include - voltage dropping under load, a limit set lower than you think, a connector adding resistance, or a motor easing off to protect itself. Those are faults, and the flows below start from there.",
+      ctaPrimary: "Diagnose a tuning fault",
+      ctaGhost: "Diagnose a range collapse",
+      /** The speed lab had no scene before the chooser asked for one. */
+      sceneLabel: "A display reading its own speed back to you",
+      factorsTitle: "What moves the number most",
+      factors: [
+        "Pack voltage and KV - together they set the top speed on flat ground.",
+        "Battery current limit - the watt ceiling, and what a hill actually runs into.",
+        "Phase current limit - how hard it pulls away from a stop.",
+        "Tire size - a taller tire covers more ground per turn of the motor.",
+        "Weight and how you sit - what the air and the hill charge you for.",
+      ],
+      disclaimer:
+        "Nothing here replaces your maker's ratings. Wire, fuse and connector sizes come from those ratings, and the battery's own protection board decides what it will give - a model like this can't see either one.",
+      panel: {
+        h2: "What this setup would do",
+        chip: "hypothetical model",
+        body:
+          "Enter the parts and it works out the top speed, the speed after five seconds, and the time to 30 mph - then shows which limit you hit. It shows why one change helps and another does nothing.",
+        groups: {
+          controller: "Controller",
+          motor: "Motor",
+          battery: "Battery",
+          rolling: "Tires and weight",
+          road: "Air and road",
+        },
+        layouts: { dd: "Direct-drive hub", geared: "Geared hub", mid: "Mid-drive" },
+        tires: { road: "Road slick", city: "City", gravel: "Gravel", knobby: "Knobby", fat: "Fat" },
+        positions: { upright: "Upright", lean: "Leaning in", tuck: "Tucked" },
+        packStates: { full: "Full", mid: "Mid-ride", low: "Low" },
+        limiters: { "0": "Off", "20": "20 mph", "25": "25 mph", "28": "28 mph" },
+        topWord: "top speed",
+        topStalled: "0",
+        cantLaunch: "can't launch",
+        onFlat: "on the flat",
+        after5Word: "speed after 5 s",
+        fromStandstill: "from a standstill",
+        zero30Word: "0–30 mph",
+        neverReaches: "never",
+        noTime: "-",
+        topsOutBefore: "tops out at ",
+        topsOutAfter: " mph",
+        batteryLabel: "Battery current limit",
+        batteryHint:
+          "Sets total power. With the pack voltage, this is your watt limit. Most commuter kits sit under 40A; the slider reaches 200A because e-moto and 120V builds do.",
+        phaseLabel: "Phase current limit",
+        phaseHint:
+          "How much the motor windings see. Sets how hard it pulls from a stop, and how much heat they carry. Reaches 300A for e-moto controllers; a hub motor never needs that.",
+        limiterHint: "What the controller is told to stop at. Off means no limit is set.",
+        layoutHint: "A typical shape for that layout on a 48V pack - a starting point to edit, not a spec.",
+        kvLabel: "KV",
+        kvHint: "No-load motor speed per volt. Higher KV spins faster and pulls softer; lower KV is the opposite.",
+        ratioLabel: "Gear ratio",
+        ratioHint: "Motor turns per wheel turn. A direct-drive hub is 1:1; geared hubs and mid-drives step it down.",
+        windingLabel: "Winding resistance",
+        windingHint: "Per phase. This is what makes loaded speed lower than no-load speed.",
+        seriesLabel: "Cells in series",
+        seriesHint: "The size a pack is sold as: 36V is 10S, 48V is 13S, 52V is 14S, 120V is 32S. Voltage is what top speed is made of.",
+        packStateHint: "How full the pack is. The same bike is slower on a half-empty pack.",
+        packOhmLabel: "Pack internal resistance",
+        packOhmHint:
+          "A healthy pack is a few hundredths of an ohm, and a pack built for 200A is lower still. A cold, worn or badly connected one gives up volts under load.",
+        tireLabel: "Tire outer diameter",
+        tireHint:
+          "Measure the inflated tire, not the wheel's name - a 26-inch wheel is usually nearer 26.5 with the tire on.",
+        tirePickHint: "Rolling resistance. Knobby and fat tires cost real speed.",
+        weightLabel: "Bike + rider + gear",
+        weightHint: "Everything the motor has to move. Matters most on hills and off the line.",
+        positionHint: "How much of you the wind gets to push on.",
+        gradeLabel: "Road grade",
+        gradeHint: "0 is flat. Negative is downhill, where gravity does the work.",
+        resetCta: "Reset to a 48V hub build",
+        timeTitle: "Speed against time",
+        timeAriaBefore: "Speed against time, reaching ",
+        timeAriaAfter: " mph",
+        mphWord: "mph",
+        mark5Before: "5 s · ",
+        mark5After: " mph",
+        sWord: "s",
+        zeroWord: "0 s",
+        stalledPlot: "no motion to plot",
+        forceTitle: "Push available against push required",
+        forceAriaBefore: "Push available against push required, by speed. Top speed ",
+        forceAriaAfter: " mph.",
+        nWord: "N",
+        zeroAxis: "0",
+        legend: {
+          phase: "phase limit",
+          battery: "battery limit",
+          voltage: "voltage headroom",
+          road: "what the road asks for",
+        },
+        peakWord: "peak launch",
+        peakNote: "ignores wheel and motor spin-up",
+        powerWord: "power at top speed",
+        powerNote: "mechanical, at the wheel",
+        sagWord: "pack sag at top speed",
+        sagNoteBefore: "of ",
+        sagNoteAfter: " V at rest",
+        unladenWord: "no-load speed",
+        unladenNote: "what KV and voltage give with no load",
+        stalledLead: "This combination won't move. ",
+        stalledF1: "The hill and the weight ask for about ",
+        stalledF2: " N before the bike has moved at all, and this setup can only make ",
+        stalledF3: " N. Lower the hill or the weight - or accept that a bike this heavy needs a bigger motor and a battery that can feed it.",
+        limiterLead: "The controller's speed limit is what's holding this. ",
+        limiterF1: "With the limiter off, the same parts would run about ",
+        limiterF2: " mph. A limit is a setting, not a fault - but whether you may ride at that speed is a question for your local rules, not for a slider.",
+        voltageLead: "The motor's own voltage is the ceiling. ",
+        voltageF1: "At about ",
+        voltageF2: " mph the motor's own voltage has used up everything the battery can add, so more current won't push it faster. This is the usual limit on flat ground: a higher pack voltage or a faster-winding motor buys speed, and a bigger current number mostly buys heat.",
+        powerLead: "The battery current limit is the ceiling. ",
+        powerF1: "The battery can give about ",
+        powerF2: " V at the limit you set, and the air and tires are asking for more than that at this speed. More phase current won't fix it - the watts have to come from the battery, and the battery, its board, the connectors and the cables all have to cope with whatever you ask for.",
+        phaseLead: "The phase current limit is the ceiling. ",
+        phaseBody:
+          "There isn't enough current in the windings to push past what the air and the tires are asking for at this speed. It still pulls hard from a standstill - that part is fine - but it runs out of push before it runs out of voltage.",
+        neverLead: "It never reaches 30 mph",
+        neverBody: " - it settles at ",
+        neverTail: ", so there is no 0–30 time to give.",
+        openBody:
+          "It was still accelerating when the model stopped at 90 seconds, so treat ",
+        openTail: " as a floor.",
+        footnote:
+          "What's left out, on purpose: full throttle from a stop with no pedaling, one overall 85% efficiency, no wheel or motor spin-up, no wind, no temperature, no field weakening (the extra push some controllers add at speed), no heat-based power cut, and a controller that fades the assist over the last mile per hour before its limit. The voltage line is pack voltage minus the motor's own voltage and the winding's drop. Treat the numbers as a shape to reason with, never as a prediction for your bike - and never as a reason to raise a limit. Sizes come from the maker's ratings and the battery's own protection board.",
+      },
+    },
+    packs: {
+      h2: "Why the same watts behave differently",
+      body:
+        "A 48V pack and a 52V pack can hold the same energy and still ride differently. The one with more volts needs less current for the same power, so less of it is lost as heat on the way. That difference is what the current-limits lab shows as sag, and what a worn pack turns into a cutoff that trips too early.",
+      ctaPrimary: "Diagnose a range collapse",
+      ctaGhost: "Diagnose a charging fault",
+      sceneLabel: "A pack taken down too far",
+      disclaimer:
+        "Nothing on this page is a build plan. If a pack needs cells, a board or a connector replaced, that's work for a bench with the right tools and the maker's ratings in front of it.",
+      panel: {
+        h2: "Reading the numbers on a pack label",
+        chip: "label arithmetic",
+        body:
+          "13S4P means 13 cells in series and 4 in parallel. Series stacks volts, parallel stacks capacity. Build the pack the label describes and the numbers come out of the drawing, not out of a guess.",
+        chems: { liion: "Li-ion", lifepo4: "LiFePO4", sla: "Lead-acid" },
+        units: { liion: "cell", lifepo4: "cell", sla: "12V block" },
+        unitsPlural: { liion: "cells", lifepo4: "cells", sla: "12V blocks" },
+        tails: {
+          liion:
+            "Li-ion stores the most energy for the weight, and its protection board is what decides where the top and bottom actually are.",
+          lifepo4:
+            "LiFePO4 is heavier for the same watt-hours and holds a flatter voltage line, which is why its state-of-charge estimate is so often wrong.",
+          sla: "Lead-acid wants charging after every ride. Left discharged, the plates sulphate and the capacity does not come back.",
+        },
+        seriesLabel: "Units in series",
+        seriesHintBefore: "Each ",
+        seriesHintAfter:
+          " in a chain adds its voltage. This is the number that sets the bike's \"48V\" or \"52V\", and the ladder ends at the 32S pack sold as 120V.",
+        parallelLabel: "Rows in parallel",
+        parallelHint:
+          "Same cells side by side: voltage stays put, capacity grows and the current splits across the rows.",
+        ahLabelBefore: "Capacity per ",
+        ahHint: "Read it off the cell or block label - this is an input, not a recommendation.",
+        drawLabel: "Average draw on your rides",
+        drawHint:
+          "Assist level, wind, tires, hills and your weight all move this. Use a typical ride, not the steepest one.",
+        chargerLabel: "Charger output",
+        chargerHint:
+          "From the charger's own label. A charger that isn't matched to the pack is a fire problem, not a speed problem.",
+        ariaBefore: "A ",
+        ariaMiddle: "by ",
+        ariaGrid: "grid of ",
+        ariaUnits: "units at ",
+        ariaVolts: "volts and ",
+        ariaAh: "amp hours",
+        chartSeriesLead: "series → ",
+        chartSeriesEq: "=",
+        chartSeriesUnit: "S",
+        chartParallelLead: "↓ parallel:",
+        chartRow: "row",
+        chartRows: "rows",
+        chartShare: "share",
+        chartEach: "each",
+        markers: { cutoff: "cutoff", nominal: "nominal", full: "full" },
+        nameWord: "pack name",
+        nameLabel: "what the label says",
+        nominalWord: "nominal",
+        nominalNote: "the \"48V\" or \"52V\" name",
+        capacityWord: "capacity",
+        capacityNote: "amp-hours at nominal volts",
+        energyWord: "energy",
+        energyNote: "volts × amp-hours",
+        drawWord: "at your draw",
+        drawNote: "watt-hours ÷ your average watts",
+        chargeWord: "charge time",
+        chargeNote: "the last stretch slows down",
+        readbackLead: "Reading it back. ",
+        readbackF1: "in series is ",
+        readbackF2: "nominal, and ",
+        readbackF3: "of",
+        readbackF4: "is",
+        readbackF5: ", so the pack is",
+        readbackF6: "- the figure that decides how far you get. Volts set what the motor can do with them; amp-hours set how long it can keep doing it. Your",
+        readbackF7: "average draw is",
+        readbackF8: "out of that pack, split",
+        readbackF9: "per row.",
+        footnote:
+          "What this cannot tell you, on purpose: whether a pack is safe to build, charge or keep riding. Cell matching, the protection board's current limit, fuse and wire sizes, connector ratings and balance leads are a builder's job and the maker's numbers, not arithmetic. Range in miles is missing too - it depends on the rider and the weather more than the label. The build lab turns those watt-hours into miles.",
+      },
+    },
+    build: {
+      h2: "Where the miles come from",
+      body:
+        "The pack lab stops at watt-hours on purpose. This is where they become distance: the same 500Wh is 15 miles of throttle-only riding above 25 mph, or 45 miles of pedaling with a little help. Cost is here too, because a build that gets you 12 miles and one that gets you 40 are not the same purchase.",
+      ctaPrimary: "Diagnose a range collapse",
+      ctaGhost: "See what the parts would do",
+      sceneLabel: "A pack emptying itself along a ride",
+      disclaimer:
+        "Every number is an estimate from a teaching model, and the prices are typical street prices, not quotes. The shop's own rates are on the service page, and no build on this page is a recommendation to skip a fuse, a connector rating or your maker's numbers.",
+      panel: {
+        h2: "Build a bike, get the numbers",
+        chip: "estimate, not a quote",
+        /** Printed as `prices as of <date>`, with the date from `src/data/builds.ts`. */
+        asOfBefore: "prices as of ",
+        body:
+          "Pick a kit, a wheel size and a pack, then say how you ride. It works out how far one charge takes you at the speed you actually hold, how long that is in the saddle, how fast the build would go, and roughly what the parts cost.",
+        groups: {
+          kit: "Kit",
+          rolling: "Pack and wheels",
+          ride: "How you ride it",
+          money: "Budget",
+        },
+        kitHint:
+          "Common brands and the generic kits the bench sees most, with the current limits their bundled controllers are usually set to. The list runs cheap to large, not bad to good - a 3000W drive is the wrong answer to a grocery run.",
+        kitLimitBefore: "controller about ",
+        kitLimitMiddle: "A from the pack, ",
+        kitLimitAfter: "A at the windings",
+        kitVoltageBefore: "wound for ",
+        kitVoltageMiddle: "V to ",
+        kitVoltageTail: "V",
+        kitLimiterBefore: " · speed limit set to ",
+        kitLimiterTail: " mph",
+        kitNoLimiter: "no speed limit set",
+        wheelHint:
+          "The wheel's name, not the tire's measured diameter. A taller tire covers more ground per motor turn, which is why the same kit is faster on 29-inch wheels than on a fat 20.",
+        seriesLabel: "Pack voltage",
+        seriesHint:
+          "Nominal volts, the same 3.6V cells the pack lab counts. A kit wound for 48V does not become a 96V kit because the slider moved - the warning says so when that happens.",
+        ahLabel: "Pack capacity",
+        ahUnit: "Ah",
+        ahHint:
+          "Amp-hours decide how far; volts decide how fast. Watt-hours are the product of the two, and the usable part of them is what the range is made of.",
+        whWord: "usable",
+        cruiseLabel: "Cruising speed",
+        cruiseHint:
+          "The speed you hold on your route, not the top the bike can reach. Above about 20 mph most extra watts go into pushing air, and the range falls off a cliff.",
+        effortLabel: "How hard you pedal",
+        effortHint:
+          "The biggest swing factor in any range figure, and the one a spec sheet leaves out. A maker's claim is usually this page with a light rider, flat ground, no wind and a lot of pedaling.",
+        weightLabel: "Rider + bike + gear",
+        weightHint: "Everything the motor has to move. Matters most on hills and stop-start streets.",
+        budgetLabel: "Your budget",
+        budgetHint:
+          "The parts list gets compared against it. Going over is not a failure - it tells you which part to buy second.",
+        resetCta: "Reset to a 48V commuter",
+        tiles: {
+          range: "range",
+          rangeNote: "one charge, at your cruise",
+          top: "top speed",
+          topNote: "flat ground, mid-ride volts",
+          time: "ride time",
+          timeNoteBefore: "at about ",
+          timeNoteAfter: " mph",
+          cost: "parts",
+          costNote: "typical street prices",
+        },
+        milesUnit: "mi",
+        speedUnit: "mph",
+        hoursUnit: "h",
+        dollarsUnit: "$",
+        whMiUnit: "Wh/mi",
+        wattsWord: "cruise watts",
+        wattsLegs: "W from your legs",
+        wattsAll: "all from the pack",
+        ampsWord: "current at cruise",
+        ampsSag: "V sag",
+        energyWord: "pack energy",
+        compareTitle: "Same bike, four ways of riding it",
+        compareNote: "Range on one charge, at your cruising speed, from throttle-only to pedaling most of it.",
+        compareAriaBefore: "Range in miles for each way of riding, from ",
+        compareAriaTail: " miles throttle-only to ",
+        compareAriaTail2: " miles mostly pedaling",
+        effortBar: { throttle: "throttle", high: "high", mid: "middle", low: "low" },
+        costTitle: "The parts list",
+        costTotal: "total",
+        costBudgetBefore: "budget ",
+        costOver: "over budget by ",
+        costUnder: "under budget by ",
+        costEven: "exactly your budget",
+        verdictLead: "Here is what that adds up to. ",
+        verdictF1: "spends about ",
+        verdictF2: "Wh per mile holding ",
+        verdictF3: " mph, so the ",
+        verdictF4: "Wh you can reach on one charge is roughly ",
+        verdictF5: "miles - about ",
+        verdictF6:
+          "hours in the saddle. Top speed on the flat comes out near ",
+        verdictTail: " mph.",
+        reasonLimiterBefore: " The controller's own ",
+        reasonLimiterTail: " mph limit is what stops it there.",
+        reasonVoltage: " It runs out of voltage before it runs out of current, which is the usual ceiling on flat ground: more amps will not make it faster.",
+        reasonPower: " The pack's current limit is the ceiling, so the watts have to come from volts or a bigger battery.",
+        reasonTorque: " The windings run out of push first, so it is the phase limit rather than the battery holding it.",
+        issues: {
+          voltageLead: "Wrong pack for this kit. ",
+          voltageBody:
+            "Those windings are matched to a narrower voltage range than the pack you picked, so the figures above describe a different bike than the one you would order. Change the pack or the kit, then read them again.",
+          voltageFig: "kit is wound for",
+          voltageFig2: "you picked",
+          starvedLead: "The current limit says no. ",
+          starvedBody:
+            "Holding that speed asks for more out of the pack than the controller is set to give. In real life the bike reaches it slowly or not at all, and the last stretch of every hill is where you find out.",
+          starvedFig: "cruise wants",
+          starvedFig2: "controller set to",
+          clampedLead: "That cruise is past this build. ",
+          clampedBody:
+            "The figures are plotted at the speed it can actually hold. Cruising at top speed is also the most expensive way to spend a charge - the wind takes almost everything above 20 mph.",
+          clampedFig: "asked for",
+          clampedFig2: "plotted at",
+          effortLead: "That is a hard ride, not a commute. ",
+          effortBody:
+            "The assist you chose leaves your legs doing more than most people can hold for half an hour. More assist or a slower cruise brings the number down; if the watts suit you, the range figure is honest.",
+          effortFig: "your legs would supply",
+          footnoteLead: "What is left out, on purpose: ",
+          footnote:
+            "wind, hills, stop-start traffic, tire pressure, a cold pack giving up capacity, and the last tenth of a charge the board will not let you have. Prices are rounded street prices from the date on the chip and move with sales and shipping. The share of the work your legs do is a single number standing in for a whole ride. Treat every figure as a range of possibilities rather than a prediction, and never as a reason to size a fuse or a cable from a slider.",
+        },
+      },
+    },
+  },
+
+  passes: {
+    h1: "Guide passes",
+    lead: "Finding out what's wrong stays free. You pay for the teardowns where knowing the fault isn't the same as being able to do the job.",
+    noticeLead: "Not for sale yet.",
+    noticeBody:
+      "Checkout isn't set up. Paid guides open with a code for now, so they can be reviewed, and the real gate moves server-side before any money is taken.",
+    tiers: [
+      {
+        name: "Free",
+        price: "$0",
+        tone: "var(--cyan)",
+        line: "Everything that tells you what is wrong.",
+        includes: [
+          "Every problem and every check",
+          "Ranked causes, with the reason",
+          "Parts lists and what to check before ordering",
+          "A printable checklist",
+        ],
+        exclude: [
+          "Connector pinouts and test points",
+          "Teardown order and bolt sequence",
+          "Battery worksheets with pass/fail numbers",
+        ],
+        cta: { to: "/diagnose", label: "Diagnose for free" },
+      },
+      {
+        name: "Guide pass",
+        price: "$12 / guide",
+        tone: "var(--volt)",
+        line: "One repair, done properly, start to finish.",
+        includes: [
+          "The full teardown, step by step",
+          "Test readings: what healthy looks like",
+          "Connector and pinout references",
+          "Bolt torque where the maker publishes it",
+        ],
+        exclude: [],
+        cta: { to: "/diagnose", label: "Pick a repair" },
+      },
+      {
+        name: "Bench pass",
+        price: "$59 / year",
+        tone: "var(--violet)",
+        line: "For whoever takes this apart most often.",
+        includes: [
+          "Every guide, now and later",
+          "New problems the week they're written",
+          "The wiring and connector reference set",
+          "Email replies on your own diagnosis",
+        ],
+        exclude: [],
+        cta: { to: "/service", label: "Talk to the bench" },
+      },
+    ],
+    /** Rendered before an excluded line. */
+    notWord: "Not:",
+    premiumTitle: "Procedures that need a pass",
+    premiumEmpty:
+      "None written yet. The first ones come with the teardown guides that need real measurements to be worth following.",
+    whyTitle: "Why some guides cost money",
+    whyBody:
+      "The free half is what makes the paid half worth trusting. The paid ones are the jobs where one wrong step ruins a part - so the numbers and the order have to be exactly right.",
+    clearUnlockCta: "Clear the dev unlock on this device",
+    sceneLabel: "Planetary gear stage",
+  },
+
+  service: {
+    h1: "I come to you",
+    ledeBefore: "Anywhere around",
+    ledeAfter:
+      ". One rate, agreed before I start, and if a repair isn't worth doing I'll say so.",
+    brandsKicker: "Brands I work on",
+    stats: {
+      clients: "clients served",
+      models: "models worked on",
+      radius: "radius from",
+      days: "7 days",
+      daysNote: "a week",
+    },
+    costsTitle: "What it costs",
+    rateUnit: "/hr",
+    calloutBefore: "+",
+    calloutAfter: "visit fee, or the cost of the drive - whichever of the two is higher",
+    costsBody:
+      "The visit fee covers the drive and is charged once, however long I stay. Hourly time starts when I'm working on the bike, not when I leave home.",
+    costsBodyAfter:
+      "Rush jobs and second trips cost extra, and I'll say so before you agree.",
+    exampleLead: "Worked example:",
+    exampleBefore: "a 90-minute wiring repair close to the base is",
+    exampleAfter:
+      "in labor, plus parts at what they actually cost. If it turns out to be a $12 part, I'll tell you that's what it was.",
+    /** The second case, where the drive beats the flat fee. Split around the radius. */
+    exampleFarBefore: "The same job at the edge of the radius,",
+    exampleFarMiddle:
+      "miles out: the drive costs more than the flat fee, so the visit fee becomes the drive.",
+    exampleFarTail: "plus parts at cost.",
+    pastRadiusBefore: "If you're just past the",
+    pastRadiusAfter:
+      "miles, send your ZIP anyway. I weigh a longer drive against the job before I say no. The",
+    pastRadiusMap: "coverage map",
+    pastRadiusMiddle: "shows where the line falls. If I'm too far, the",
+    pastRadiusLibrary: "symptom library",
+    pastRadiusEnd:
+      "covers the same faults and the same fixes, and it helps you explain the problem to a local shop.",
+    bands: [
+      {
+        name: "Fault finding",
+        note: "Billed as diagnosis time. If you go ahead with the repair, the diagnosis time is part of the same job.",
+        items: [
+          "Full electrical check: voltages, connectors, cut-off switches, throttle and pedal-assist signals",
+          "Error codes read against your bike's own protocol, not a generic chart",
+          "A straight answer: what failed, what it costs to fix, what it costs to ignore",
+        ],
+      },
+      {
+        name: "Electrical and soldering",
+        note: "The work other shops turn away, and why so many of these bikes end up with me.",
+        items: [
+          "Connector re-pinning, replacement, and waterproofing",
+          "Soldered and sealed joints that take the pull - not crimped and taped",
+          "Display and signal cables, and fixing wires worn through",
+          "Pedal-assist sensor alignment, brake cut-off sensors, throttle replacement",
+        ],
+      },
+      {
+        name: "Mechanical",
+        note: "Tires, brakes and chain - plus the adjustments that fix half of what people call a fault.",
+        items: [
+          "Pads and discs, brake bleeding, caliper service",
+          "Chain and cassette replacement, with wear measured before you buy parts",
+          "Tires, tubes, bearings, spoke tension, straightening a bent disc",
+          "Torque-arm and axle checks on powerful conversions",
+        ],
+      },
+      {
+        name: "Cosmetic",
+        note: "Paint, buff and polish. Usually done alongside a mechanical job while the bike is apart.",
+        items: [
+          "Scratch and scuff buffing, paint touch-up, clear coat",
+          "Case, fender, and display-face polish",
+          "Full repaints quoted separately from the hourly rate",
+        ],
+      },
+      {
+        name: "Maintenance",
+        note: "The cheapest way to avoid the bigger jobs.",
+        items: [
+          "Lube, tension, torque checks, tire pressure, brake wear",
+          "Cleaning and greasing the connectors",
+          "Pre-season check-over, or a post-crash all-clear",
+        ],
+      },
+      {
+        name: "Battery work",
+        note: "Checked first, always. Nothing gets opened without your say-so.",
+        items: [
+          "Cell-group voltage and resistance testing",
+          "New protection board or temperature sensor when the cells are still good",
+          "Rebuild quotes with matched cells - or an honest recommendation to recycle",
+          "Never: packs whose cells cannot be identified, or a short the charger has already confirmed",
+        ],
+      },
+    ],
+    howTitle: "How a job runs",
+    howSteps: [
+      "You send the bike model, the problem and your ZIP. That's what makes a quote possible before I drive anywhere.",
+      "I tell you what it probably is, whether it's a roadside fix or a bench job, and what it costs to confirm. No mystery quotes.",
+      "I come to you. Most electrical, mechanical and maintenance work happens where the bike already lives.",
+      "Work starts on the bike, and the hourly clock starts with it - not with the drive.",
+      "Repair, or an honest “don't bother”. Either way you keep the diagnostic notes.",
+    ],
+    sceneLabel: "What a bike looks like on the bench",
+    faqTitle: "Common questions",
+    faq: [
+      {
+        q: "Do you take conversion kits and DIY builds?",
+        a: "Yes, with one catch. If the wiring was done without sealed plugs, the right wire size, or anything taking the pull off the joints, the first job is making it safe. The second is finding the fault. Say it's a DIY build when you write - it changes what I ask you to bring.",
+      },
+      {
+        q: "How long does a diagnosis take?",
+        a: "An hour to a day for faults that come and go, because the only way to catch one is to catch it in the act. If it needs a certain road, temperature or battery level to show up, tell me that up front.",
+      },
+      {
+        q: "Can you fix a battery that won't charge?",
+        a: "Sometimes - if the cells are still good and it's the board or a temperature sensor. If the pack has sat dead for months, the right service is a written report and a recycler, not a revival. I'd rather lose the job than hand you a pack that fails in your garage.",
+      },
+      {
+        q: "Is it worth repairing my bike at all?",
+        a: "Ask me - send the make, the age, and the quote you were given. Some bikes aren't worth $300 of labor and I'll say so in the first email. That answer has saved more riders money than any repair I've done.",
+      },
+    ],
+    notNearBefore: "Not near me? The",
+    notNearLibrary: "symptom library",
+    notNearMiddle:
+      "has the same knowledge without the labor, and the",
+    notNearWizard: "troubleshooter",
+    notNearAfter:
+      "gives you the words to explain it to a local shop.",
+  },
+
+  /**
+   * `/guide/:slug`. The prose itself is content (`guideTitle`, `questions`, `causes`);
+   * this is the scaffolding around it - the section names and the lead-ins.
+   */
+  guide: {
+    notTitle: "Guide not written yet",
+    notBody: "Try the troubleshooter instead - it covers the same ground faster.",
+    notCta: "Diagnose my bike",
+    backLibrary: "← Library",
+    /** Split around the check count, which the authored flow decides. */
+    runChecksBefore: "Run the",
+    runChecksAfter: "-check diagnosis",
+    runChecksNote:
+      "Faster than reading, and it ranks the causes from what your bike actually does.",
+    checksTitle: "The checks, in order",
+    checksNote:
+      "Order matters. Each check either points at a suspect or rules a whole group of them out.",
+    rankedTitle: "Ranked causes",
+    fixTitle: "The fix, in order",
+    carefulLead: "Careful:",
+    escalateLead: "Take it to a shop when:",
+    gateBlurb:
+      "Pinouts, test readings, tightening order, and the exact parts for this repair.",
+    /** Split around the category name. */
+    otherBefore: "Other",
+    otherAfter: "faults",
+  },
+
+  /** `/diagnose`, including the wizard chrome around each question. */
+  diagnose: {
+    searchPlaceholder:
+      "Describe it in your own words - “dies over bumps”, “clicking in the rear”…",
+    /** Split around the contact address, which comes from `site`. */
+    noMatchBefore: "No match? Search doesn't catch everything -",
+    noMatchAfter: "answers the odd ones.",
+    noResults:
+      "Nothing written for that yet. I add problems one at a time - start with the closest one, or send yours in from the service page.",
+    chipCommon: "Common",
+    chipUrgent: "Don't ignore",
+    /** "7 checks · 5 suspects" - both counts come from the data. */
+    checksWord: "checks",
+    suspectsWord: "suspects",
+    whyTitle: "Why this question",
+    moreLabel: "More",
+    fullStepLabel: "Full step",
+    carefulLead: "Careful -",
+    /** "How to do it (3 steps)" - the count is the authored step list. */
+    howToBefore: "How to do it",
+    howToSteps: "steps",
+    toolsLead: "Tools:",
+    skipCta: "Can't do this check → skip it",
+    beforeLead: "Before you go further -",
+    tellsLead: "What that tells you -",
+    happeningTitle: "What's happening",
+    fixTitle: "Fix",
+    dontLead: "Don't -",
+    torqueLead: "torque:",
+    /** "≈$40 in parts" - the range is computed from the part list. */
+    inParts: "in parts",
+    partsTitle: "Parts that fit this repair",
+    escalateLead: "Take it to a shop when:",
+    /** Split around the step count from the repair. */
+    gateBlurbBefore:
+      "The free part above tells you what's wrong and whether it's a job for you or a shop. The paid guide has the",
+    gateBlurbAfter:
+      "-step teardown, the connector pinout, the test readings, and the exact parts.",
+    relatedLead: "Also reads like:",
+    /** "ranked from 6 observations" - count plus the plural, which code decides. */
+    rankedBefore: "ranked from",
+    rankedOne: "observation",
+    rankedMany: "observations",
+    /** Split around the top cause name. */
+    mostLikelyBefore: "Most likely:",
+    bestGuess:
+      "It's a best guess, not a verdict - the checks you did are what make it worth trusting. Try the top one first.",
+    trailTitle: "Your trail",
+    printCta: "Print this checklist",
+    restartCta: "Start over",
+    suspectsTitle: "Leading suspects",
+    suspectsNote:
+      "Re-ranks as you answer. Nothing is hidden - a low score just means the evidence points away from it.",
+    backCta: "← change symptom",
+    stopChip: "Stop before you ride",
+    stopTitle: "What you just described is the dangerous fault",
+    stopCta: "Go back through the checks",
+    orderTitle: "The checks come in order, not as a list",
+    orderBody:
+      "A flat checklist makes you decide what matters. Order matters a lot here - the cheap test that rules out half the list should come first. Each answer shifts the ranking, so the flow you're on fits what you've already seen. It also stops when the evidence says stop, instead of making you read about brake pads to fix a battery.",
+  },
+
+  /**
+   * The small vocabulary the badges and chips print.
+   *
+   * The colors stay in the components: a severity's tint is part of how the ranking
+   * reads at a glance, and a mis-typed `var(--…)` renders as nothing at all.
+   */
+  labels: {
+    severity: {
+      cosmetic: "Cosmetic",
+      minor: "Minor",
+      moderate: "Fix soon",
+      serious: "Fix now",
+      dangerous: "Safety issue",
+    },
+    diy: {
+      "zero-tools": "No tools",
+      basic: "Basic tools",
+      intermediate: "Intermediate tools",
+      "pro-only": "Shop job",
+    },
+    kind: {
+      look: "Look",
+      listen: "Listen",
+      feel: "Feel",
+      measure: "Measure",
+      swap: "Swap a part",
+      spec: "Check the spec",
+    },
+    /** The collapse control every clamped paragraph shares. */
+    showLess: "Show less",
+    readMore: "Read more",
+  },
+
+  photo: {
+    kinds: {
+      photo: "From the bench",
+      screenshot: "App screenshot",
+      diagram: "Diagram",
+      illustrative: "Illustration - not a real part",
+      logo: "Brand mark",
+    },
+    slotTitle: "Image slot open",
+    /** Screen-reader text, so it never appears as page text the editor can match. */
+    zoomLabel: "Enlarge:",
+  },
+
+  parts: {
+    disclosure:
+      "As an Amazon Associate I earn from qualifying purchases. The parts below are picked for the repair, not the commission - where a cheaper part will do, the list says so.",
+    /** `rangeText` extremes: a zero-cost fault and a free part. */
+    noPartsNeeded: "No parts needed",
+    free: "free",
+    emptyNote: "No parts for this one - it's an adjustment or a riding habit.",
+    beforeOrderLead: "Before you order:",
+    searchCta: "Search parts",
+  },
+
+  gate: {
+    /** Split around the price, which `priceUsd` carries. */
+    passChipBefore: "Guide pass ·",
+    /** Callers render `${cause.name} - ${this}`, so the cause name stays a data leaf. */
+    titleAfter: "full procedure",
+    codeCta: "I have an access code",
+    codePlaceholder: "Access code",
+    checkCta: "Check code",
+    badCode: "That code did not work.",
+    offlineNote: "Checkout isn't live yet. The paid guides still open with a code.",
+  },
+
+  lead: {
+    title: "Not your thing? Send it to the bench.",
+    /** Follows `site.serviceArea`; the two figures after it come from `site.service`. */
+    bodyBefore:
+      ". To get a real quote, send the bike model, what's wrong and your ZIP. Rates are $",
+    /** The `$` belongs to the figure, and the figure comes from `site.service`. */
+    bodyMiddle: "/hr plus a $",
+    bodyAfter: " visit fee, or the cost of the drive when that works out higher,",
+    sentTitle: "Inquiry sent.",
+    /** Follows `site.service.replyPromise`. */
+    sentBody:
+      ". If it's urgent, put the date in the first line - that's what I sort by.",
+    bikePlaceholder: "Bike make / motor / battery voltage",
+    contactPlaceholder: "Email or phone",
+    zipPlaceholder: "Zip code",
+    zipAria: "Zip code, to check you're within the service radius",
+    messagePlaceholder: "What's it doing? Say what happens and roughly when it started.",
+    /** Split around the contact address. */
+    errorBefore: "That didn't send. Check the contact field, or email",
+    errorAfter: "directly.",
+    submitCta: "Request a quote",
+    submitCtaCompact: "Ask the bench",
+    sending: "Sending…",
+    privacyNote: "No newsletter, no resale of your details.",
+  },
+
+  suggest: {
+    title: "Tell me what to change",
+    body:
+      "A wrong price, a broken link, a bike I never covered, a step that made no sense - say it in your own words.",
+    legend: "What kind of change?",
+    /** `id` is structural, so the codes the endpoint expects can't be retyped here. */
+    kinds: [
+      { id: "wording", label: "Wording is confusing" },
+      { id: "wrong-fact", label: "A fact looks wrong" },
+      { id: "broken", label: "Something is broken" },
+      { id: "missing-problem", label: "A bike or symptom is missing" },
+      { id: "other", label: "Something else" },
+    ],
+    textPlaceholder: "What's wrong, and what should it say instead?",
+    textAria: "Your suggestion",
+    emailPlaceholder: "Email - only if you want a reply",
+    emailAria: "Your email address, optional",
+    tooShort: "Say a bit more - a sentence is plenty.",
+    failed: "That didn't send.",
+    /** Split around the contact address. */
+    errorBefore: "You can also email",
+    errorAfter: "directly.",
+    submitCta: "Send it",
+    sending: "Sending…",
+    privacyNote: "Kept so I can act on it. No newsletter, nothing sold.",
+    sentTitle: "Got it - it's in the queue.",
+    sentBody:
+      "I read every one of these. A wrong fact gets corrected before the next publish. The rest join the same list as everything else I'm changing.",
+    againCta: "Send another",
+  },
+
+
+  /**
+   * The home service-area panel: the map, the ZIP and location lookups, and the
+   * drive-cost card. Every string splits around a number the page computes rather than
+   * stores, so a radius or rate change cannot leave a stale figure behind in prose.
+   */
+  coverage: {
+    driveTitle: "What the visit costs",
+    driveMilesBefore: "for",
+    driveMilesAfter: "round-trip road miles",
+    driveBodyBefore: "Worked at $1 per",
+    driveBodyMiddle: "miles driven, with the straight line on the map stretched",
+    driveBodyAfter: "x to allow for the road.",
+    driveFlatBefore: "The drive works out to $",
+    driveFlatMiddle: ", which is under the flat visit fee - so the fee stays $",
+    driveFlatAfter: ". The drive is covered by that fee, not added to it.",
+    drivePastBefore: "The drive works out to $",
+    drivePastMiddle: ", which is over the flat $",
+    drivePastTail: " visit fee - so the visit fee becomes $",
+    drivePastAfter: ". It replaces the flat rate rather than adding to it.",
+    mapCreditBefore: "Distances are straight-line from",
+    mapCreditAfter:
+      "; the road will be longer. Outline: Natural Earth (public domain). ZIP centroids: GeoNames via zippopotam.us.",
+    milesLead: "miles from",
+    sideNoteTail: ", straight-line. Enter a ZIP, use your location, or tap the map.",
+    zipLabel: "Your ZIP code",
+    checkCta: "Check",
+    checking: "Checking…",
+    gpsCta: "Use my current location",
+    gpsNote:
+      "Location uses your phone, which is not always where the bike is. The ZIP is what I quote from.",
+    verdict: {
+      inside: "Inside the service area",
+      edge: "Just past the line",
+      outside: "Outside the service area"
+    },
+    limitWord: "mile limit",
+    nearestLead: "nearest anchor",
+    milesShort: "mi",
+    insideBefore:
+      "Yes - I can come to you. Send the bike model, what's wrong and your ZIP, and you'll get a",
+    edgeBefore: "About",
+    edgeAfter:
+      "miles past the line. Still worth asking - I weigh a longer drive against the job instead of saying no on reflex.",
+    outsideBefore: "Too far for a house call. The",
+    outsideLink: "symptom library",
+    outsideAfter:
+      "has the same faults and the same fixes, and it helps you explain the problem to a local shop.",
+    pickTitle: "Pick a point",
+    pickBody:
+      "A ZIP, your location, or a tap on the map. Nothing leaves the page until you send the booking form.",
+    bookTitle: "Book the visit",
+    askTitle: "Ask about this address",
+    zipInvalid: "Five digits, like 95032.",
+    zipNotFound: "Couldn't look that ZIP up.",
+    zipMissing: "That ZIP isn't in the database. Check the digits.",
+    zipOffline: "The ZIP service didn't answer. Tap the map instead.",
+    zipNoCoords: "No coordinates for that ZIP.",
+    gpsUnavailable: "This browser has no location service. Your ZIP works just as well.",
+    gpsBlocked: "Location was blocked or timed out. Your ZIP gives the same answer.",
+    mapNear: "near",
+    mapPoint: "your point",
+    youLead: "you",
+    onTheMap: "on the map"
+  },
+
+}

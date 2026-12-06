@@ -1,0 +1,182 @@
+import { Link } from "react-router-dom";
+import { site } from "../data";
+import { copy } from "../data/copy";
+import { travelEstimate } from "../data/geo";
+import { LeadForm } from "../components/money/LeadForm";
+import { Scene } from "../components/anim/Scene";
+import { rich } from "../components/ui/Rich";
+import { useSeo } from "../lib/useSeo";
+import { pageMeta } from "../config/pages";
+
+/**
+ * What a visit covers, described by the work rather than by an invented flat
+ * price. Billing is hourly (`site.service`), so the honest number is the rate
+ * plus a realistic time - and time is the one figure only the bench can confirm.
+ * The bands and the questions live in `copy.service`, where the owner can edit them;
+ * add a `typical` duration there once enough jobs are logged to mean it.
+ */
+export function Service() {
+  const s = site.service;
+  // The second worked example needs the fee at the edge of the radius, so it goes
+  // through the same maths the coverage card uses rather than a typed-out figure.
+  const farFee = Math.max(s.calloutUsd, Math.round(travelEstimate(s.radiusMiles).usd));
+  useSeo(pageMeta("/service"));
+  return (
+    <div className="page">
+      <header style={{ maxWidth: 680, marginBottom: 22 }}>
+        <h1 className="t-h1">{copy.service.h1}</h1>
+        <p className="t-body muted" style={{ marginTop: 12 }}>
+          {copy.service.ledeBefore} {s.from}
+          {copy.service.ledeAfter}
+        </p>
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", marginTop: 14 }}>
+          <span className="muted" style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+            {copy.service.brandsKicker}
+          </span>
+          {site.brands.map((b) => (
+            <span key={b.id} className="chip" style={{ fontSize: 12.5, textTransform: "none", letterSpacing: "0.01em", padding: "5px 10px" }}>
+              {b.name}
+            </span>
+          ))}
+        </div>
+      </header>
+
+      <div
+        style={{
+          display: "grid",
+          gap: 10,
+          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+          marginBottom: 18,
+        }}
+      >
+        {[
+          { n: `${s.clientsServed}+`, l: copy.service.stats.clients },
+          { n: `${s.modelsWorkedOn}+`, l: copy.service.stats.models },
+          { n: `${s.radiusMiles} mi`, l: `${copy.service.stats.radius} ${s.from}` },
+          { n: copy.service.stats.days, l: copy.service.stats.daysNote },
+        ].map((stat) => (
+          <div key={stat.l} className="panel-flat" style={{ padding: "13px 15px" }}>
+            <div style={{ fontSize: 21, fontWeight: 750, letterSpacing: "-0.02em", color: "var(--volt)" }}>
+              {stat.n}
+            </div>
+            <div className="muted" style={{ fontSize: 12.5, marginTop: 3 }}>
+              {stat.l}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="panel" style={{ padding: 20, marginBottom: 26 }}>
+        <div style={{ display: "flex", gap: 14, alignItems: "baseline", flexWrap: "wrap" }}>
+          <h2 className="t-h3">{copy.service.costsTitle}</h2>
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: 19, color: "var(--volt)" }}>
+            ${s.hourlyRateUsd}
+            {copy.service.rateUnit}
+          </span>
+          <span className="muted" style={{ fontSize: 14 }}>
+            {copy.service.calloutBefore} ${s.calloutUsd} {copy.service.calloutAfter}
+          </span>
+        </div>
+        <p className="muted" style={{ fontSize: 15.5, lineHeight: 1.72, margin: "10px 0 0", maxWidth: "66ch" }}>
+          {copy.service.costsBody} {s.payment}. {copy.service.costsBodyAfter}
+        </p>
+        <p className="t-body" style={{ marginTop: 14 }}>
+          <b>{copy.service.exampleLead}</b> {copy.service.exampleBefore}{" "}
+          <span style={{ fontFamily: "var(--font-mono)" }}>
+            1.5 × ${s.hourlyRateUsd} + ${s.calloutUsd} = ${1.5 * s.hourlyRateUsd + s.calloutUsd}
+          </span>{" "}
+          {copy.service.exampleAfter}
+        </p>
+        <p className="t-body" style={{ marginTop: 10 }}>
+          {copy.service.exampleFarBefore} {s.radiusMiles} {copy.service.exampleFarMiddle}{" "}
+          <span style={{ fontFamily: "var(--font-mono)" }}>
+            1.5 × ${s.hourlyRateUsd} + ${farFee} = ${1.5 * s.hourlyRateUsd + farFee}
+          </span>{" "}
+          {copy.service.exampleFarTail}
+        </p>
+        <p className="muted" style={{ fontSize: 14.5, lineHeight: 1.7, margin: "14px 0 0", maxWidth: "66ch" }}>
+          {copy.service.pastRadiusBefore} {s.radiusMiles} {copy.service.pastRadiusAfter}{" "}
+          <a href="/#service-area" style={{ color: "var(--volt)" }}>
+            {copy.service.pastRadiusMap}
+          </a>{" "}
+          {copy.service.pastRadiusMiddle}{" "}
+          <a href="/library" style={{ color: "var(--volt)" }}>
+            {copy.service.pastRadiusLibrary}
+          </a>{" "}
+          {copy.service.pastRadiusEnd}
+        </p>
+      </div>
+
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))" }}>
+        {copy.service.bands.map((b) => (
+          <div key={b.name} className="panel" style={{ padding: 18, display: "grid", gap: 11 }}>
+            <h2 className="t-h3" style={{ lineHeight: 1.3 }}>{b.name}</h2>
+            <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.65, margin: 0 }}>
+              {rich(b.note)}
+            </p>
+            <ul style={{ margin: 0, paddingLeft: 19, fontSize: 14.6, lineHeight: 1.7, color: "var(--text-2)" }}>
+              {b.items.map((i) => (
+                <li key={i} style={{ marginBottom: 6 }}>
+                  {rich(i)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <section
+        style={{
+          marginTop: 36,
+          display: "grid",
+          gap: 22,
+          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+          alignItems: "start",
+        }}
+      >
+        <div>
+          <h2 className="t-h2" style={{ margin: "0 0 12px" }}>{copy.service.howTitle}</h2>
+          <ol style={{ margin: 0, paddingLeft: 21, fontSize: 15.2, lineHeight: 1.75, color: "var(--text-2)" }}>
+            {copy.service.howSteps.map((step, i) => (
+              <li key={step} style={{ marginBottom: i === copy.service.howSteps.length - 1 ? 0 : 9 }}>
+                {step}
+              </li>
+            ))}
+          </ol>
+          <div style={{ marginTop: 18 }}>
+            <Scene animation="connector-corrosion" fault="corroded" label={copy.service.sceneLabel} />
+          </div>
+        </div>
+        <div style={{ display: "grid", gap: 18 }}>
+          <LeadForm context="Service page inquiry." />
+          <div className="panel" style={{ padding: 16 }}>
+            <h3 className="t-kicker" style={{ margin: "0 0 10px" }}>
+              {copy.service.faqTitle}
+            </h3>
+            {copy.service.faq.map((f) => (
+              <details key={f.q} style={{ borderBottom: "1px solid var(--line-soft)", padding: "12px 0" }}>
+                <summary style={{ cursor: "pointer", fontSize: 15, fontWeight: 640, lineHeight: 1.45 }}>
+                  {f.q}
+                </summary>
+                <p className="muted" style={{ fontSize: 14.6, lineHeight: 1.72, margin: "9px 0 0" }}>
+                  {rich(f.a)}
+                </p>
+              </details>
+            ))}
+          </div>
+          <p className="muted" style={{ fontSize: 14, lineHeight: 1.65 }}>
+            {copy.service.notNearBefore}{" "}
+            <Link to="/library" style={{ color: "var(--volt)" }}>
+              {copy.service.notNearLibrary}
+            </Link>{" "}
+            {copy.service.notNearMiddle}{" "}
+            <Link to="/diagnose" style={{ color: "var(--volt)" }}>
+              {copy.service.notNearWizard}
+            </Link>{" "}
+            {copy.service.notNearAfter}
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}

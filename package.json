@@ -1,0 +1,36 @@
+{
+  "name": "amp-workshop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build && node scripts/prerender.mjs && node scripts/generate-seo.mjs",
+    "content:check": "node scripts/check-content.mjs",
+    "preview": "vite preview",
+    "serve": "wrangler pages dev dist",
+    "typecheck": "tsc -b --noEmit",
+    "prerender": "node scripts/prerender.mjs",
+    "seo": "node scripts/generate-seo.mjs",
+    "deploy": "VITE_SITE_URL=https://ampworkshop.pages.dev npm run build && wrangler pages deploy dist --project-name ampworkshop --branch main --commit-dirty=true",
+    "deploy:watch": "node scripts/auto-deploy.mjs",
+    "domains": "bash scripts/domains.sh",
+    "handoff": "node scripts/handoff.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "wrangler": "^4.171.0"
+  }
+}
