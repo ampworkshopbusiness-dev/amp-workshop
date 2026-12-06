@@ -35,8 +35,13 @@ export const copy = {
       { to: "/labs", label: "Labs", tone: "var(--violet)" },
       { to: "/service", label: "Repair service", tone: "var(--volt)" },
       { to: "/passes", label: "Membership", tone: "var(--rose)" },
-      { to: "/account", label: "Account", tone: "var(--info)" },
     ],
+    /*
+     * The member's page, kept out of `items` on purpose: it renders as its own icon
+     * badge set apart from the tab strip rather than as another tab. The label is the
+     * accessible name and the hover tooltip, so it is still wording the owner edits.
+     */
+    account: { to: "/account", label: "Account", tone: "var(--info)" },
     /** Only shown once the passcode has been entered. */
     dev: { to: "/dev", label: "Dev", tone: "var(--info)" },
   },

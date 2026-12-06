@@ -1713,6 +1713,21 @@ ol.mk {
   height: 6px;
 }
 
+/* The member's corner of the header. Same door language as the tabs, but a round
+   person badge with a gap before it, so the account reads as "who am I here"
+   rather than one more section of the site. Icon-only: the copy.ts label is the
+   accessible name and the tooltip. Fixed-size and flex-none so the phone rule
+   that stretches tabs cannot balloon it into a full-width pill. */
+.tabbox.is-nav .tab-account {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 999px;
+  margin-left: 10px;
+}
+
 /* The brand code tables. A real table, because the content is a lookup: three
    columns, a code you can scan with your eyes, and a status that has to be
    legible at a glance. Horizontally scrollable on a phone rather than squashed. */
