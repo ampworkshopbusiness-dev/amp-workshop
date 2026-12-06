@@ -5,9 +5,11 @@ import {
   SUB_PREFIX,
   hmacHex,
   json,
+  mailConfigured,
   timingSafeEqual,
   type Env,
 } from "../lib";
+import { confirmationEmail, sendMail, welcomeEmail } from "../mail";
 
 /**
  * Stripe webhook: the only place a payment becomes a record.
@@ -184,6 +186,27 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           currency,
           startedAt: Date.now(),
         });
+      }
+
+      /*
+       * The shop's own emails. A relay outage must not fail the webhook that just
+       * recorded the payment, so their failure is logged in the response only. The
+       * welcome goes once per customer, not once per renewal: the key is remembered
+       * alongside the payment records.
+       */
+      if (mailConfigured(env) && email) {
+        const origin = new URL(request.url).origin;
+        const planName = plan === "yearly" ? "yearly" : "monthly";
+        await sendMail(env, {
+          to: email,
+          subject: "Your Amp Workshop membership is active",
+          html: confirmationEmail(origin, planName, amount, currency),
+        });
+        const welcomedKey = `pay:welcomed:${subId || sessionId}`;
+        if (!(await env.AMP_DEV.get(welcomedKey, "text"))) {
+          await env.AMP_DEV.put(welcomedKey, "1", { expirationTtl: PAY_TTL_S });
+          await sendMail(env, { to: email, subject: "Welcome to the bench", html: welcomeEmail(origin) });
+        }
       }
       break;
     }

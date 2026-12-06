@@ -3,6 +3,7 @@ import {
   SUB_PREFIX,
   clientKey,
   gated,
+  googleConfigured,
   json,
   memberCookie,
   membershipConfigured,
@@ -38,6 +39,8 @@ import {
  */
 interface View {
   configured: boolean;
+  /** Whether Google sign-in is wired on this deployment, so the button never lies. */
+  google: boolean;
   active: boolean;
   status: string;
   plan: string;
@@ -51,6 +54,7 @@ const ACTIVE = new Set(["active", "trialing", "past_due"]);
 
 const view = (patch: Partial<View>): View => ({
   configured: true,
+  google: false,
   active: false,
   status: "none",
   plan: "unknown",
@@ -105,8 +109,11 @@ async function refresh(env: Env, request: Request, member: { email: string; plan
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const configured = Boolean(env.STRIPE_SECRET_KEY) && membershipConfigured(env);
+  const google = googleConfigured(env);
   const member = await readMember(request, env);
-  if (!member) return json({ ...view({ configured }), expiresInDays: 0 }, 200, { "cache-control": "no-store" });
+  if (!member) {
+    return json({ ...view({ configured, google }), expiresInDays: 0 }, 200, { "cache-control": "no-store" });
+  }
 
   if (!member.sub) {
     /* A cookie from before subscriptions existed: trust it until it expires. */
@@ -114,6 +121,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       {
         ...view({
           configured,
+          google,
           active: true,
           status: "unverified",
           plan: member.plan,
@@ -155,6 +163,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   data.configured = configured;
+  data.google = google;
   const headers: Record<string, string> = { "cache-control": "no-store" };
   if (data.active) {
     const cookie = await refresh(env, request, member, data.plan);

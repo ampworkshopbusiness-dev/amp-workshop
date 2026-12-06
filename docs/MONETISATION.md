@@ -70,6 +70,14 @@ figures there come from what Stripe actually charged, not from page copy, so a p
 visible rather than silent. View counts are reach, not analytics: one per browser per page per day, no
 pixels and no visitor ids.
 
+A member is not locked to the browser they paid on: **sign in with Google** on the account page proves
+an email to Stripe's satisfaction and mints the same member cookie - the flow grants nothing itself,
+it only tells the site which subscription to ask Stripe about. The saved bike and message thread
+follow the same email via `/api/customer/lookup`. Purchases trigger the shop's own emails - a
+confirmation with what was bought and the account link, and a one-time welcome with the
+ten-second tour - sent through the Gmail relay in `scripts/gmail-relay.gs`; Stripe's own receipts and
+renewal invoices still arrive separately and automatically.
+
 ## Traffic reality
 
 Affiliate and paid content both need search traffic, and the pages built for it are `/guide/:slug`.

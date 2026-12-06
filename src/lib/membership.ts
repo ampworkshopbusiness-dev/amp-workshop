@@ -17,6 +17,8 @@ export interface MemberStatus {
 
 export interface MembershipStatus extends MemberStatus {
   configured: boolean;
+  /** Whether Google sign-in is wired on this deployment. */
+  google?: boolean;
   periodEnd: number;
   cancelAtPeriodEnd: boolean;
   canChange: boolean;

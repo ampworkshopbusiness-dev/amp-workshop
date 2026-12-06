@@ -57,6 +57,31 @@ export interface Env {
    * with the owner credential, and rotating one must not sign the other out.
    */
   MEMBER_TOKEN?: string;
+  /**
+   * Google OAuth client for "sign in with Google" - the way a member reaches their
+   * benefits from a new computer. Both halves are server-side; the browser only ever
+   * sees the consent screen and the redirect. Unset means `/api/auth/google` says so
+   * instead of drawing a dead button.
+   */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  /**
+   * The Gmail relay: an Apps Script web app deployed from the shop's own Google
+   * account, which sends mail from the owner's address. Unset means the webhook
+   * records the purchase as always but no confirmation or welcome email is sent.
+   */
+  GMAIL_RELAY_URL?: string;
+  GMAIL_RELAY_TOKEN?: string;
+}
+
+/** Whether Google sign-in can run on this deployment. */
+export function googleConfigured(env: Env): boolean {
+  return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+}
+
+/** Whether the shop's own emails can be sent from this deployment. */
+export function mailConfigured(env: Env): boolean {
+  return Boolean(env.GMAIL_RELAY_URL && env.GMAIL_RELAY_TOKEN);
 }
 
 /* ------------------------------------------------------------------ session */
@@ -82,6 +107,7 @@ async function hmac(key: string, value: string): Promise<string> {
   );
   return b64url(await crypto.subtle.sign("HMAC", material, new TextEncoder().encode(value)));
 }
+export { hmac };
 
 /** `<expiry>.<signature>` - nothing in it is trusted until the signature checks out. */
 export async function mintSession(env: Env): Promise<string> {
