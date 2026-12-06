@@ -6,7 +6,12 @@ import { type Env } from "./lib";
  * Pages Functions cannot speak SMTP, and the site owns no mail domain, so the sending
  * happens in an Apps Script web app deployed from the shop's own Google account - it
  * is the one thing allowed to call `GmailApp.sendEmail` from this address. The relay
- * answers only with the relay token in the body, which never reaches the browser.
+ * answers only with the relay token in the request, which never reaches the browser.
+ *
+ * The call is a GET, not a POST, on purpose: Google refuses to forward anonymous POST
+ * bodies to an Apps Script web app (the 302 to its echo endpoint eats them), while a
+ * GET executes cleanly end to end. The token rides as a URL parameter, which is a
+ * header in spirit; these emails are a couple of kilobytes, far under any URL limit.
  *
  * Failures are deliberately quiet in the caller: a mail relay outage must not fail a
  * webhook that has just recorded a payment, and Stripe is the record for money
@@ -22,15 +27,16 @@ export async function sendMail(env: Env, mail: ShopEmail): Promise<boolean> {
   const relay = env.GMAIL_RELAY_URL;
   if (!relay || !env.GMAIL_RELAY_TOKEN || !mail.to) return false;
   try {
-    const res = await fetch(relay, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        secret: env.GMAIL_RELAY_TOKEN,
-        to: mail.to,
-        subject: mail.subject,
-        html: mail.html,
-      }),
+    const url = new URL(relay);
+    url.searchParams.set("secret", env.GMAIL_RELAY_TOKEN);
+    url.searchParams.set("to", mail.to);
+    url.searchParams.set("subject", mail.subject);
+    /* A safety margin under URL limits, well above anything these emails reach. */
+    url.searchParams.set("html", mail.html.slice(0, 6000));
+    const res = await fetch(url.toString(), {
+      method: "GET",
+      redirect: "follow",
+      headers: { accept: "application/json" },
     });
     return res.ok;
   } catch {
