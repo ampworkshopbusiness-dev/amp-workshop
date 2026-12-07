@@ -919,6 +919,43 @@ a.card-plain:focus-visible {
   animation: none;
 }
 
+/* Scroll reveals: the class is added by an observer, and the animation starts from
+   the section's real position rather than holding it invisible. No class, no motion,
+   and no chance of a blank page when scripting is unavailable. */
+[data-reveal].is-visible {
+  animation: aw-rise 0.5s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+
+/* The primary action gets a single quiet sheen on hover - enough to say "this is the
+   button" without a permanent pulse competing with the guide text. */
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+}
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.16) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 0.55s ease;
+}
+.btn-primary:hover::after,
+.btn-primary:focus-visible::after {
+  transform: translateX(120%);
+}
+[data-motion="off"] .btn-primary::after,
+[data-motion="calm"] [data-reveal].is-visible {
+  animation: none;
+}
+[data-motion="off"] .btn-primary::after {
+  display: none;
+}
+[data-motion="calm"] .btn-primary::after {
+  transition: none;
+}
+
 /* ------------------------------------------------------------------ *
  * Compact affiliate rows with a hover preview - the codes page and
  * the labs get one line per part, and the honest detail (why, the

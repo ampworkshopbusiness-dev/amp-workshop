@@ -99,6 +99,31 @@ export function Layout({ children }: { children: ReactNode }) {
     if (pathname !== "/dev" && pathname !== "/account") trackView(pathname);
   }, [pathname]);
 
+  /*
+   * Scroll reveals, installed once per page. Content is never hidden by CSS - a
+   * section that has not been observed yet simply arrives already visible, and the
+   * observer adds a class that plays a one-off entrance. If scripting is off, or the
+   * reader asked for calm motion, nothing changes at all.
+   */
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    if (document.documentElement.getAttribute("data-motion") === "off") return;
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (!nodes.length) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add("is-visible");
+          io.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -40px 0px" },
+    );
+    for (const node of nodes) io.observe(node);
+    return () => io.disconnect();
+  }, [pathname]);
+
   // The nav item only exists once the passcode has been entered, so a first-time
   // visitor never sees a link to a login they can't use. The flag lives in session
   // storage, so a new tab is a normal visitor again.
