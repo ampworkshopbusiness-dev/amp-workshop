@@ -450,7 +450,7 @@ export const controllerSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If the pack sags to its floor while still showing plenty of charge, and the connections are clean, the battery needs assessing: internal resistance, a parallel group that has dropped out, or a management board cutting out. Get it measured before you keep riding it flat.",
+          "If the pack sags to its floor while still showing plenty of charge, and the connections are clean, the battery has an internal fault - high resistance, a dropped group, or a failing board. Get it tested before you keep riding it flat. A pack with an internal fault is replaced, not repaired.",
         relatedSymptoms: ["range-collapse", "power-cuts"],
       },
       {

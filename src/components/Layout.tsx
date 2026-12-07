@@ -81,7 +81,7 @@ function localBusinessJsonLd() {
     knowsAbout: [
       "e-bike repair",
       "hub motors",
-      "battery and BMS diagnosis",
+      "battery testing and replacement",
       "electric bike electrical faults",
       "pedal assist sensors",
       "hydraulic brake service",
