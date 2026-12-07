@@ -826,7 +826,7 @@ svg text {
   }
 }
 
-/* The four labs, two across, so the strip is a square instead of a banner. */
+/* The six labs, three across, so the grid is 3x2 instead of 2x3. */
 .amp-labs-grid {
   display: grid;
   gap: 14px;
@@ -835,6 +835,11 @@ svg text {
 @media (min-width: 640px) {
   .amp-labs-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 960px) {
+  .amp-labs-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
