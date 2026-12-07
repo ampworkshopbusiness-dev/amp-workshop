@@ -1,7 +1,9 @@
 import { STATE_COOKIE } from "../google";
 import {
+  PAY_TTL_S,
   googleConfigured,
   guserCookie,
+  mailConfigured,
   memberCookie,
   mintGUser,
   mintMember,
@@ -9,6 +11,7 @@ import {
 } from "../../../lib";
 import { exchangeCode, stateOk, verifyIdToken } from "../../../google";
 import { subscriptionByEmail, subscriptionPlan } from "../../../stripe";
+import { sendMail, welcomeEmail, type ShopEmail } from "../../../mail";
 
 /**
  * "Sign in with Google", step two: Google sends the browser back with a one-use code.
@@ -73,6 +76,21 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const who = remembered ? guserCookie(remembered, secure) : "";
 
   const found = await subscriptionByEmail(env, identity.email);
+
+  /*
+   * The welcome goes out the moment someone signs up, not just when they pay - an
+   * account with nothing running still deserves the hello, worded for what they
+   * actually have. One key per email, shared with the purchase path, so a member who
+   * signed up first is not welcomed twice when the payment lands.
+   */
+  const welcomeKey = `pay:welcomed:email:${identity.email}`;
+  if (mailConfigured(env) && !(await env.AMP_DEV.get(welcomeKey, "text"))) {
+    await env.AMP_DEV.put(welcomeKey, "1", { expirationTtl: PAY_TTL_S });
+    const welcome = welcomeEmail(url.origin, found.ok);
+    const mail: ShopEmail = { to: identity.email, subject: "Welcome to the bench", text: welcome.text, html: welcome.html };
+    if (!(await sendMail(env, mail))) await sendMail(env, mail);
+  }
+
   if (!found.ok) {
     return redirect(`${url.origin}/account?google=nomember`, who ? [clearState, who] : [clearState]);
   }
