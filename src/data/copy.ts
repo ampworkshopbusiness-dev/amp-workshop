@@ -1356,9 +1356,22 @@ export const copy = {
    *  is one quoted line. Only the owner's actual words go here - never invented ones. */
   reviews: {
     kicker: "From the people I've worked on bikes for",
+    /** Counted from the owner's Facebook page - the ratings-only rows count too. */
+    summary: "18 reviews · 17 five-star, 1 four-star",
     /** Falls back to the listing's own claim until real quotes are pasted in. */
     fallback: "Positive customer reviews - see the Marketplace listing for the full set",
-    items: [] as string[],
+    /** Verbatim quotes from the owner's Facebook page. Names as given, spelling untouched. */
+    items: [
+      "★★★★★ “Very professional and respectful person” — Doorhinge",
+      "★★★★★ “Awesome dude” — Ali",
+      "★★★★★ “amazing comunicate” — Ethan",
+      "★★★★★ “super nice guy, worked out a quick and easy deal. 100% recommend” — Rohan",
+      "★★★★★ “He did a good job on my son's ebike. He upgraded the brakes to hydraulics. I would recommend.” — Bong",
+      "★★★★★ “He was so nice” — Donovan",
+      "★★★★★ “Chill dude he fixed my ridstar so I didn't have to buy a whole new motor saved me 200 dollars” — Lincoln",
+      "★★★★★ “Very flexible and answers fast. Good seller” — Isaiah",
+      "★★★★★ “Chill seller” — MetaWorld",
+    ],
   },
 
   gate: {
