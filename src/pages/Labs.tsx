@@ -211,7 +211,6 @@ function BuildTab() {
 function TuningTab() {
   return (
     <>
-      <LabBox id="tuning" animation="tune-gears" label={copy.labs.tuning.sceneLabel} />
       <TuningLab />
       <After>
         <div>

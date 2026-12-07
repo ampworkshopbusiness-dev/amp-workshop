@@ -76,6 +76,7 @@ export function Scene({
   rig,
   motorKind,
   sprocketRatio,
+  tireTexture,
 }: {
   animation: AnimationKey;
   fault?: string;
@@ -115,6 +116,8 @@ export function Scene({
   motorKind?: "hub-dd" | "hub-geared" | "mid";
   /** Sprocket ratio for the tuning lab animation - scales the outer ring radius. */
   sprocketRatio?: number;
+  /** Tire texture for the tuning lab animation - changes the wheel's visual tread pattern. */
+  tireTexture?: string;
 }) {
   const box = useRef<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -192,7 +195,7 @@ export function Scene({
         style={{ background: "var(--well-deep)", maxWidth }}
       >
         {/* remounting on a new fault resets the controls to the authored state */}
-        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} motorKind={motorKind} sprocketRatio={sprocketRatio} />
+        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} motorKind={motorKind} sprocketRatio={sprocketRatio} tireTexture={tireTexture} />
       </figure>
     </BareScene.Provider>
   );
