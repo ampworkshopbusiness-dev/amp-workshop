@@ -1,10 +1,9 @@
 import { useMemo } from "react";
 import { copy } from "../../data/copy";
-import { MOD_LIST, MODS_STOCK } from "../../data/mods";
+import { MOD_LIST, MODS_STOCK, type ModId } from "../../data/mods";
 import { useLabField } from "../../lib/customer";
 import { planMods, type ModsConfig } from "../../lib/modsModel";
 import { Scene } from "../anim/Scene";
-import { Slider } from "./LimitLab";
 
 const p = copy.labs.mods;
 
@@ -21,6 +20,16 @@ export function ModsLab() {
   const [field, setField] = useLabField("mods", "field", MODS_STOCK.field);
   const [battery, setBattery] = useLabField("mods", "battery", MODS_STOCK.battery);
   const [drivetrain, setDrivetrain] = useLabField("mods", "drivetrain", MODS_STOCK.drivetrain);
+
+  const setters: Record<ModId, (v: number) => void> = {
+    shunt: setShunt,
+    weight: setWeight,
+    cooling: setCooling,
+    aero: setAero,
+    field: setField,
+    battery: setBattery,
+    drivetrain: setDrivetrain,
+  };
 
   const cfg = useMemo<ModsConfig>(
     () => ({
@@ -128,6 +137,13 @@ export function ModsLab() {
         {MOD_LIST.map((mod) => {
           const val = cfg[mod.id as keyof typeof cfg] as number;
           const active = val > 0;
+          const levels = mod.levels;
+          const offLevel = levels[0];
+          const activeLevels = levels.slice(1);
+          const currentLevel = active ? levels.find((l) => l.value === val) ?? activeLevels[0] : null;
+          const selectedLevelId = currentLevel?.id ?? activeLevels[0].id;
+          const setter = setters[mod.id];
+
           return (
             <div
               key={mod.id}
@@ -140,27 +156,63 @@ export function ModsLab() {
                 gap: 8,
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-                <b style={{ fontSize: 13.4 }}>{mod.label}</b>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, color: active ? (mod.severity === "danger" ? DANGER : WARN) : "var(--muted)" }}>
-                  {val}
-                  {mod.unit}
-                </span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13.4, fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={active}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setter(activeLevels[0].value);
+                      } else {
+                        setter(offLevel.value);
+                      }
+                    }}
+                    style={{ accentColor: mod.severity === "danger" ? "var(--danger)" : "var(--warn)", width: 16, height: 16, cursor: "pointer" }}
+                  />
+                  {mod.label}
+                </label>
+                {active && (
+                  <select
+                    value={selectedLevelId}
+                    onChange={(e) => {
+                      const level = levels.find((l) => l.id === e.target.value);
+                      if (level) setter(level.value);
+                    }}
+                    style={{
+                      background: "var(--well-deep)",
+                      color: mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)",
+                      border: `1px solid color-mix(in oklab, ${mod.severity === "danger" ? DANGER : WARN} 40%, transparent)`,
+                      borderRadius: 6,
+                      padding: "4px 8px",
+                      fontSize: 12,
+                      fontFamily: "var(--font-mono)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {activeLevels.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               <p className="muted" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5 }}>{mod.does}</p>
-              <Slider
-                label={mod.label}
-                value={val}
-                min={mod.min}
-                max={mod.max}
-                step={mod.step}
-                unit={mod.unit}
-                accent={mod.severity === "danger" ? DANGER : WARN}
-                onChange={(v: number) => {
-                  const setters: Record<string, (v: number) => void> = { shunt: setShunt, weight: setWeight, cooling: setCooling, aero: setAero, field: setField, battery: setBattery, drivetrain: setDrivetrain };
-                  setters[mod.id]?.(v);
-                }}
-              />
+              {active && currentLevel && (
+                <div
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 1.5,
+                    color: "var(--muted)",
+                    padding: "4px 8px",
+                    background: `color-mix(in oklab, ${mod.severity === "danger" ? DANGER : WARN} 6%, transparent)`,
+                    borderRadius: 6,
+                  }}
+                >
+                  <b style={{ color: mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)" }}>Included:</b> {currentLevel.includes}
+                </div>
+              )}
               {active && (
                 <div
                   style={{
