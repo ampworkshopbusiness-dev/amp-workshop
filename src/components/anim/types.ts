@@ -22,6 +22,13 @@ export interface BuildRigSpec {
   /** The picked controller's battery-side current rating, in amps. Only the
    *  build-rig reads it: the controller box in the drawing grows with it. */
   controllerAmps?: number;
+  /** Mod lab values: visual changes for hypothetical mods. */
+  shunt?: number;
+  cooling?: number;
+  aero?: number;
+  field?: number;
+  batteryCooling?: number;
+  drivetrain?: number;
 }
 
 export interface SceneProps {

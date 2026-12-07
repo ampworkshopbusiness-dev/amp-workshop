@@ -220,6 +220,12 @@ export function ModsLab() {
             rearTravelMm: 60,
             rearShock: true,
             controllerAmps: 25,
+            shunt,
+            cooling,
+            aero,
+            field,
+            batteryCooling: battery,
+            drivetrain,
           }}
         />
         <p className="muted" style={{ margin: 0, fontSize: 12, lineHeight: 1.5 }}>{p.sceneNote}</p>
