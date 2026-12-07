@@ -21,6 +21,7 @@ export type PageName =
   | "account"
   | "service"
   | "labs"
+  | "legal"
   | "dev";
 
 export interface RouteDef {
@@ -44,6 +45,14 @@ export const ROUTE_DEFS: RouteDef[] = [
   { path: "/service", page: "service" },
   { path: "/labs", page: "labs" },
   { path: "/passes", page: "passes" },
+  /*
+   * The three policy documents share one page component and pick their content from the
+   * pathname. They are listed rather than hidden: a customer looking for the refund policy
+   * from a search engine should find it, and a checkout link that 404s is worse than none.
+   */
+  { path: "/terms", page: "legal" },
+  { path: "/privacy", page: "legal" },
+  { path: "/refund", page: "legal" },
   { path: "/account", page: "account", hidden: true },
   { path: "/dev", page: "dev", hidden: true },
   { path: "*", page: "notFound" },

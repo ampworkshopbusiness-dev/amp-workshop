@@ -1508,4 +1508,242 @@ export const copy = {
     onTheMap: "on the map"
   },
 
+  /**
+   * The three policy pages, as data rather than markup.
+   *
+   * Every sentence here has to be something the code actually does, because a policy
+   * that overstates the shop is worse than no policy: it is the document a dispute is
+   * read against. So the retention numbers come from the TTLs in `functions/lib.ts`,
+   * the third-party list from the outbound calls in `src`, and the refund page says how
+   * to ask rather than promising a window nobody has chosen. Nothing here is legal
+   * advice, and none of it computes - figures are split out into their own leaves.
+   */
+  legal: {
+    updated: "December 6, 2026",
+    updatedLead: "Last changed",
+    footerLead: "The small print, in plain words:",
+    termsLink: "Terms",
+    privacyLink: "Privacy",
+    refundLink: "Refunds",
+    openLead: "This page in one line:",
+    backToShop: "Back to the repair service",
+    backToPasses: "See the membership",
+    terms: {
+      h1: "Terms of use",
+      lead:
+        "Amp Workshop is one person: a technician who repairs e-bikes around Cupertino and writes the guides on this site. These are the terms for reading the site, asking for a repair, and buying a membership.",
+      sections: [
+        {
+          h: "What this site is for",
+          p: [
+            "It is a teaching tool and a shop front. The troubleshooter walks you through checks and ranks the likely causes, and the labs show what your parts would add up to.",
+            "The rankings are a best guess based on your answers, not a certified diagnosis. Every figure on the site is an estimate - the prices are typical street prices, not quotes, and the labs are rough models rather than predictions for your bike.",
+          ],
+        },
+        {
+          h: "Safety comes before anything here",
+          p: [
+            "You are responsible for the bike that leaves your hands. Check bolt tightness and tire clearance before riding, and if you are not confident about anything inside the battery, the brakes or the steering, take it to a shop.",
+            "Nothing on this site authorizes a modification. Whether you may ride at a given speed is a question for your local rules, and a bike changed past its limits stops being an ordinary bicycle in most places.",
+          ],
+        },
+        {
+          h: "Booking a repair",
+          p: [
+            "Send the model, the problem and your ZIP. I say what it is and what confirming it costs, then we choose the handoff: I come to you, or you drop it at the curb.",
+            "Time starts on the bike, not on the drive or the nights it sits. I send an hours estimate before I start and stop if I go past it.",
+          ],
+          list: [
+            "The rate is $40 an hour, plus a $10 visit fee, or the drive when it costs more than that.",
+            "A curbside drop-off close to home carries no visit fee.",
+            "Payment is Zelle or cash.",
+            "Work runs seven days a week around a class schedule, and I aim to reply the same day.",
+          ],
+        },
+        {
+          h: "The membership",
+          p: [
+            "The membership renews automatically - monthly or yearly - and keeps renewing until you cancel. Charging happens through Stripe; this site never sees a card number.",
+            "Cancel from your account page and the plan stops at the end of the period you already paid for. You keep access until then, and nothing else is charged.",
+            "The labor discount applies to labor on a repair while a membership is running, not to parts and not to the drive fee.",
+          ],
+        },
+        {
+          h: "Refunds and disputes",
+          p: [
+            "They are handled one at a time, by email. The refund page says what to expect and how to ask.",
+          ],
+        },
+        {
+          h: "Affiliate links",
+          p: [
+            "Some parts links earn a commission from qualifying purchases. The picks come from what works on the bench, and no one pays for a part to be recommended.",
+          ],
+        },
+        {
+          h: "What you send me",
+          p: [
+            "Your enquiry stays yours. Sending it tells me you have the right to send it and that you want a reply about that bike. Please do not send anything that is not yours to send.",
+            "Corrections are welcome. One person wrote all of this, and there may be errors.",
+          ],
+        },
+        {
+          h: "The limits of what I can promise",
+          p: [
+            "The site is provided as it is. I do not promise that a figure is exactly right, that a page is always up, or that a diagnosis from an email is the same as one with the bike on a stand.",
+            "This is not legal, tax or insurance advice, and it is not a substitute for the maker's own ratings and manuals.",
+          ],
+        },
+        {
+          h: "Where this applies",
+          p: [
+            "The shop runs out of Cupertino, California, in Santa Clara County. If something goes wrong, the first step is an email rather than a filing - most problems here are a misunderstanding about a part.",
+          ],
+        },
+      ],
+    },
+    privacy: {
+      h1: "Privacy",
+      lead:
+        "This site is built to need very little about you. It has no advertising pixels and no visitor ids, and the counters it keeps cannot be traced back to a person. Here is everything it does hold.",
+      sections: [
+        {
+          h: "What is collected, and why",
+          list: [
+            "Booking form: your email or phone, the bike, your ZIP, your message, and which page you sent it from. It is what I need to reply, price the drive, and know which fault you mean.",
+            "Suggestion box: what you think is wrong or missing, the page it is on, and an optional email so I can answer you.",
+            "Membership: the email on the payment, so the account page knows it is yours on a new device.",
+            "Your preferences: theme, accent color, language, sound. These stay in your own browser and are never sent anywhere.",
+          ],
+        },
+        {
+          h: "What is not collected",
+          p: [
+            "There are no marketing pixels, no social embeds on the pages, and no visitor id of any kind. Viewing counts are one number per page per day, stored as a daily total rather than as a list of visits.",
+            "The rate limiter needs to tell callers apart for an hour, and it does that with ten bytes of a one-way hash of your address. The stored key is not your address and cannot be turned back into one.",
+          ],
+        },
+        {
+          h: "Cookies",
+          list: [
+            "ampmember - 90 days - remembers that this browser holds a membership.",
+            "ampguser - 30 days - the sign-in for your account page.",
+            "ampdev - 12 hours - the owner's editing panel only.",
+            "ampgstate - 10 minutes - a one-use guard on the sign-in redirect.",
+          ],
+        },
+        {
+          h: "Who else sees something",
+          p: [
+            "A handful of services are load-bearing. None of them get more than the piece they need.",
+          ],
+          list: [
+            "Stripe: the card, the receipt and the renewal invoices. The payment happens on Stripe's page, so this site never handles a card number.",
+            "Cloudflare: hosts the site, and Turnstile checks that a form was sent by a person. That check receives your IP address.",
+            "Google: the web fonts, the optional sign-in for your account page, and the mail relay that sends the shop's own emails. Your browser tells Google its address when it loads a font, which is true of most websites.",
+            "The ZIP lookup: when you type a ZIP on the coverage page, your browser asks zippopotam.us for that town. It is the five digits you typed and nothing about who typed them.",
+            "Amazon: only if you click a parts link. Your browser goes to amazon.com carrying the part you searched for.",
+          ],
+        },
+        {
+          h: "Location",
+          p: [
+            "The map can ask your browser where you are. That is optional, the coordinates stay in your browser, and typing a ZIP gives the same answer.",
+            "One thing to know: if you use it and then send the booking form, the place name it produced can end up inside the message I store. Do not turn it on if you would rather I did not have that.",
+          ],
+        },
+        {
+          h: "How long anything is kept",
+          p: [
+            "Nothing here is kept forever. Each record has its own expiry, and the oldest things on the site are the payment records, which outlive the subscription they describe so that a charge stays traceable.",
+          ],
+          list: [
+            "A repair enquiry: 180 days. Two seasons of riding is long enough.",
+            "A saved bike and its notes: 90 days of not being opened.",
+            "A suggestion: 180 days at most, and only the newest 300 are kept at any moment.",
+            "Payment records: 400 days, alongside what Stripe keeps on its side.",
+            "Daily view counts: 400 days, as totals.",
+          ],
+        },
+        {
+          h: "Your choices",
+          p: [
+            "A saved bike on this browser can be deleted by you, from the account page, without asking me. Anything else - an enquiry, a suggestion, a wrong detail - send me the email or the page and I will remove it.",
+            "You can refuse the ZIP, refuse the location, and clear your own browser storage at any time. None of it locks the free diagnosis away.",
+          ],
+        },
+        {
+          h: "Children",
+          p: [
+            "This is a repair shop and a technical library, and it is not aimed at children. I do not knowingly collect information from anyone who is not old enough to book their own bike repair.",
+          ],
+        },
+      ],
+    },
+    refund: {
+      h1: "Refunds and cancellations",
+      lead:
+        "There is no refund form and no automated process, because there is no support queue - there is one person with an inbox. Every one of these starts with an email, and most are settled the same day.",
+      sections: [
+        {
+          h: "Stopping a membership",
+          p: [
+            "Cancel from your account page and that is the whole process: the plan ends at the close of the period you already paid for, you keep access until then, and nothing further is charged.",
+            "You do not need to explain why, and there is no offer you have to click past. Changing between monthly and yearly is on the same page, and Stripe prorates the change on the next invoice.",
+          ],
+        },
+        {
+          h: "A partial period",
+          p: [
+            "A paid period is not normally refunded part-way through, because the guides opened the moment it cleared and the discount is yours to use any time in it.",
+            "That has exceptions. If you were charged after cancelling, charged twice, or charged for a plan you did not agree to, say so and I will reverse it.",
+          ],
+        },
+        {
+          h: "A repair that did not hold",
+          p: [
+            "Write before booking anything else. Tell me the bike, roughly when the job was, and what it is doing now.",
+            "I do not publish a fixed guarantee, because the honest answer depends on what failed: a re-pinned connector and a pack that was already cooked are not the same conversation. What I will do is look at it again before either of us spends more money, and say plainly if the fault was mine.",
+            "If a job was never started, you are not billed for it. Time starts on the bike.",
+          ],
+        },
+        {
+          h: "A checkout you walked away from",
+          p: [
+            "Nothing was charged. Closing the payment page before it finishes leaves no record of a sale and no recurring plan.",
+          ],
+        },
+        {
+          h: "If you would rather go through your bank",
+          p: [
+            "You can dispute a charge with your card issuer, and Stripe's receipt is the paper trail for it. Please email me first - a dispute costs both of us more than the twelve dollars usually involved, and I would rather fix it.",
+          ],
+        },
+      ],
+    },
+  },
+
+  /**
+   * The renewal consent, which is a separate agreement rather than a clause buried in
+   * the terms. California's automatic renewal rules ask for consent to the renewal
+   * itself, given on its own, before the billing information is confirmed - so this
+   * sits next to the buy buttons and gates them, on both surfaces that sell a plan.
+   *
+   * `version` is the fingerprint of what a buyer was shown. The server stores it with
+   * the attempt so that a charge a year later can be answered with the wording that
+   * covered it. Bump it whenever the lines below change.
+   */
+  consent: {
+    version: "2026-12-06",
+    heading: "Before you pay",
+    box: "I agree that this membership renews automatically until I cancel.",
+    chargedBefore: "You'll be charged ",
+    /** Joins the two tier prices, which are read from the cards themselves rather than retyped. */
+    priceJoin: " or ",
+    chargedAfter: " today, then the same amount on the same schedule until you cancel.",
+    cancelLine: "Cancel from your account at any time before the renewal date, and nothing further is charged.",
+    docsBefore: "Reading it first: ",
+    error: "Tick the renewal box to open checkout.",
+  },
+
 }

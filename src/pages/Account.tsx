@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { copy } from "../data/copy";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
-import type { PlanId } from "../config/membership";
+import type { PlanId, RenewalConsent } from "../config/membership";
 import { fetchMembership, forgetMember, memberAction, startCheckout, type MembershipStatus } from "../lib/membership";
 import { linkEmail, restoreByEmail, useBike } from "../lib/customer";
 import { captchaConfigured, solve } from "../lib/captcha";
@@ -181,13 +181,13 @@ export function Account() {
 
   /* A signed-in visitor buying from the account page itself. The return trip and the
      confirmation panel live on /passes, which is where Stripe sends the browser back. */
-  async function buy(plan: PlanId) {
+  async function buy(plan: PlanId, consent: RenewalConsent) {
     if (planBusy !== null) return;
     setPlanBusy(plan);
     setPlanError("");
     try {
       const token = captchaConfigured() ? await solve("checkout") : "";
-      window.location.assign(await startCheckout(plan, token));
+      window.location.assign(await startCheckout(plan, token, consent));
     } catch (err) {
       setPlanError(err instanceof Error ? err.message : "Checkout could not be opened.");
       setPlanBusy(null);
@@ -295,7 +295,7 @@ export function Account() {
               signed in, no plan, buy here. Once a plan runs, this whole block is gone. */}
           <div style={{ display: "grid", gap: 10 }}>
             <span className="muted" style={{ fontSize: 12.5 }}>{copy.account.plansLead}</span>
-            <PlanCards compact configured={data.configured} unlocked={false} busyPlan={planBusy} onBuy={(plan) => void buy(plan)} />
+            <PlanCards compact configured={data.configured} unlocked={false} busyPlan={planBusy} onBuy={(plan, consent) => void buy(plan, consent)} />
             {planError && (
               <span style={{ color: "var(--danger)", fontSize: 13 }} role="alert">{planError}</span>
             )}

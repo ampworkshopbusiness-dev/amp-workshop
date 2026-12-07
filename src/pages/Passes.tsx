@@ -7,7 +7,7 @@ import { Scene } from "../components/anim/Scene";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
-import type { PlanId } from "../config/membership";
+import type { PlanId, RenewalConsent } from "../config/membership";
 import { confirmCheckout, probeCheckout, startCheckout } from "../lib/membership";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
@@ -65,13 +65,13 @@ export function Passes() {
     }
   }, [refresh]);
 
-  async function buy(plan: PlanId) {
+  async function buy(plan: PlanId, consent: RenewalConsent) {
     if (configured !== true || busyPlan) return;
     setBusyPlan(plan);
     setError("");
     try {
       const token = captchaConfigured() ? await solve("checkout") : "";
-      const url = await startCheckout(plan, token);
+      const url = await startCheckout(plan, token, consent);
       window.location.assign(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout could not be opened.");
@@ -189,7 +189,7 @@ export function Passes() {
         </p>
       )}
 
-      <PlanCards configured={configured} unlocked={unlocked} busyPlan={busyPlan} onBuy={(plan) => void buy(plan)} />
+      <PlanCards configured={configured} unlocked={unlocked} busyPlan={busyPlan} onBuy={(plan, consent) => void buy(plan, consent)} />
 
       <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.65, margin: "14px 0 0", maxWidth: "72ch" }}>
         {copy.passes.smallPrint}

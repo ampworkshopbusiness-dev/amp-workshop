@@ -14,6 +14,7 @@ import { Service } from "../pages/Service";
 import { Labs } from "../pages/Labs";
 import { Dev } from "../pages/Dev";
 import { Account } from "../pages/Account";
+import { Legal } from "../pages/Legal";
 
 /**
  * Server-side render for the pre-render step.
@@ -41,6 +42,7 @@ const PAGES: Record<PageName, ComponentType> = {
   passes: Passes,
   account: Account,
   service: Service,
+  legal: Legal,
   labs: Labs,
   // Satisfies the exhaustive record; never actually pre-rendered, because
   // `STATIC_PATHS` drops hidden routes. A `/dev/index.html` on the live site would

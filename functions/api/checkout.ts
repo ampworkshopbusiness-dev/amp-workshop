@@ -31,8 +31,39 @@ import {
 const NOT_OPEN =
   "Checkout is not open yet. The Stripe keys have not been added to this deployment.";
 
+/**
+ * Shown when a POST arrives with no consent record. The page cannot normally produce
+ * this - the buy buttons are disabled until the box is ticked - so reaching it means
+ * someone called the endpoint directly. This file cannot import the page copy, so the
+ * sentence is repeated here rather than referenced.
+ */
+const NO_CONSENT = "Confirm the auto-renewing plan on the page first.";
+
 const isPlan = (value: unknown): value is "monthly" | "yearly" =>
   value === "monthly" || value === "yearly";
+
+/**
+ * The buyer's separate agreement to a plan that renews on its own.
+ *
+ * Kept on the Stripe subscription as well as in KV, because the KV record is a
+ * convenience copy that expires: a subscription can outlive its `pay:co:` row, and the
+ * question "what did this customer agree to" is asked about an old charge, not a new one.
+ * Stripe keeps subscription metadata for the life of the account.
+ */
+interface RenewalConsent {
+  at: number;
+  version: string;
+}
+
+/** Shape-checked, not trusted: a timestamp has to be a number and a version has to exist. */
+function cleanConsent(value: unknown): RenewalConsent | null {
+  if (typeof value !== "object" || value === null) return null;
+  const c = value as Record<string, unknown>;
+  const at = typeof c.at === "number" && Number.isFinite(c.at) ? Math.trunc(c.at) : 0;
+  const version = typeof c.version === "string" ? c.version.slice(0, 40) : "";
+  if (!at || !version) return null;
+  return { at, version };
+}
 
 /** The slice of a Checkout Session reply this endpoint uses. */
 interface CheckoutSessionReply {
@@ -59,13 +90,17 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) =>
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!checkoutConfigured(env)) return json({ error: NOT_OPEN, configured: false }, 503);
 
-  let body: { plan?: unknown; turnstile?: unknown } = {};
+  let body: { plan?: unknown; turnstile?: unknown; consent?: unknown } = {};
   try {
     body = await readJson<typeof body>(request);
   } catch {
     return json({ error: "Send a JSON body." }, 400);
   }
   if (!isPlan(body.plan)) return json({ error: "Pick monthly or yearly." }, 400);
+
+  /* The renewal agreement is a precondition, not a note: no consent, no session. */
+  const consent = cleanConsent(body.consent);
+  if (!consent) return json({ error: NO_CONSENT, configured: true }, 400);
 
   if (captchaConfigured(env) && !(await captchaOk(request, env, body.turnstile))) {
     return captchaDenied();
@@ -90,8 +125,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   form.set("cancel_url", `${origin}/passes/?checkout=cancelled`);
   form.set("billing_address_collection", "auto");
   form.set("metadata[plan]", body.plan);
+  form.set("metadata[consent_version]", consent.version);
   form.set("subscription_data[metadata][plan]", body.plan);
   form.set("subscription_data[metadata][source]", "amp-workshop");
+  /* Both halves of the proof, in the form a human reads and the form code sorts. */
+  form.set("subscription_data[metadata][consent_at]", String(consent.at));
+  form.set("subscription_data[metadata][consent_iso]", new Date(consent.at).toISOString());
+  form.set("subscription_data[metadata][consent_version]", consent.version);
 
   let res: Response;
   try {
@@ -126,6 +166,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       id: out.id,
       at: Date.now(),
       plan: body.plan,
+      consent,
       status: "opened",
       email: "",
       amount: typeof out.amount_total === "number" ? out.amount_total : 0,
