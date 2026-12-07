@@ -27,6 +27,19 @@ const CYAN = "var(--cyan)";
 const FRAME = "var(--line-strong)";
 const INK = "var(--art-3)";
 
+/**
+ * Power-based color coding: gradient from white (low power) to intense red (high power).
+ * Used for motors, controllers, and batteries to show relative power at a glance.
+ */
+function powerColor(watts: number, maxWatts: number = 10000): string {
+  const intensity = Math.min(1, watts / maxWatts);
+  // Interpolate from white (low) to red (high)
+  const r = 255;
+  const g = Math.round(255 * (1 - intensity));
+  const b = Math.round(255 * (1 - intensity));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 const p = copy.labs.build.panel;
 
 /**
@@ -146,7 +159,7 @@ function Pick({
   accent = VOLT,
 }: {
   label: string;
-  items: { id: string; label: string; priceUsd: number }[];
+  items: { id: string; label: string; priceUsd: number; itemColor?: string }[];
   value: string;
   onPick: (id: string) => void;
   spec: string;
@@ -176,12 +189,12 @@ function Pick({
           fontSize: 14,
           borderRadius: 10,
           background: "var(--panel)",
-          color: "var(--text)",
+          color: chosen?.itemColor || "var(--text)",
           border: `1px solid color-mix(in oklab, ${accent} 40%, var(--line))`,
         }}
       >
         {items.map((i) => (
-          <option key={i.id} value={i.id}>
+          <option key={i.id} value={i.id} style={{ color: i.itemColor || "var(--text)" }}>
             {i.label} - ${i.priceUsd.toLocaleString("en-US")}
           </option>
         ))}
@@ -530,7 +543,7 @@ export function BuildLab() {
           <Group title={p.groups.parts}>
             <Pick
               label={p.pickers.motor}
-              items={motorKits.map((k) => ({ id: k.id, label: `${k.brand} ${k.model}`, priceUsd: k.priceUsd }))}
+              items={motorKits.map((k) => ({ id: k.id, label: `${k.brand} ${k.model}`, priceUsd: k.priceUsd, itemColor: powerColor(k.watts) }))}
               value={motorId}
               onPick={pickMotor}
               spec={`${kit.watts.toLocaleString("en-US")}W · ${kit.kv} kv · ${kit.addedWeightLb} lb · ${p.motorWoundBefore}${packOf(kit.sMin).size.volts}–${packOf(kit.sMax).size.volts}${p.motorWoundTail}`}
@@ -539,7 +552,7 @@ export function BuildLab() {
             />
             <Pick
               label={p.pickers.controller}
-              items={controllers.map((c) => ({ id: c.id, label: `${c.brand} ${c.model}`, priceUsd: c.priceUsd }))}
+              items={controllers.map((c) => ({ id: c.id, label: `${c.brand} ${c.model}`, priceUsd: c.priceUsd, itemColor: powerColor(c.phaseAmps * c.voltMax, 15000) }))}
               value={controllerId}
               onPick={setControllerId}
               accent={BLUE}
@@ -553,6 +566,7 @@ export function BuildLab() {
                 id: String(s),
                 label: `${packOf(s).size.volts}V · ${s}S`,
                 priceUsd: Math.max(e.packFloorUsd, Math.round(s * e.cellNomVolts * ampHours * e.pricePerWh)),
+                itemColor: powerColor(s * 4.2 * ampHours, 3000),
               }))}
               value={String(buildSeries[seriesIndex])}
               onPick={(id) => {
