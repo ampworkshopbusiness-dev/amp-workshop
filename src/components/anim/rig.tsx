@@ -50,6 +50,8 @@ interface Geo {
   packW: number;
   packH: number;
   packTone: string;
+  /** The controller box: width from the picked board's battery-side amps. */
+  ctrlW: number;
   /** How far the sprung mass drops onto the wheels, and how far the rear end lifts. */
   drop: number;
   rearDrop: number;
@@ -86,9 +88,41 @@ const pack = (g: Geo, x: number, y: number) => (
 );
 
 /**
+ * The controller box, wherever the body puts it - usually under the seat, which
+ * is where these frames actually carry it. Width from the board's battery-side
+ * amp rating, so a 300A fardriver reads bigger than a 20A townie board.
+ */
+const controller = (g: Geo, x: number, y: number) => (
+  <g>
+    <rect
+      x={x}
+      y={y}
+      width={g.ctrlW}
+      height={11}
+      rx="2.5"
+      fill="color-mix(in oklab, var(--rose) 16%, var(--well-deep))"
+      stroke="var(--rose)"
+      strokeWidth="1.6"
+    />
+    {/* the row of phase wires leaving the box - the detail that says "controller" */}
+    {[0, 1, 2].map((i) => (
+      <path
+        key={i}
+        d={`M${x + 3 + i * 4} ${y + 11} v3.5`}
+        stroke="var(--rose)"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        opacity="0.75"
+        fill="none"
+      />
+    ))}
+  </g>
+);
+
+/**
  * A crank and one pedal, for the frames that arrive with pedals.
  *
- * The moped and the e-moto are drawn without it: they have a foot peg instead, which is the
+ * The mini-bike and the e-moto are drawn without it: they have a foot peg instead, which is the
  * distinction the lab warns you about, not decoration.
  */
 const crank = (c: Point) => (
@@ -110,28 +144,6 @@ const steerAxis = (g: Geo, y: number, rake: number): Point => ({
   x: +(g.frontAxle.x - (g.frontAxle.y - y) * rake).toFixed(1),
   y: +y.toFixed(1),
 });
-
-/**
- * The rear end of a frame that has travel. It moves against the sprung mass, so it carries
- * its own copy of the same clock rather than a new one - two clocks would drift.
- */
-const rearEnd = (g: Geo, children: ReactNode) => (
-  <g>
-    {g.rearShock && g.rearDrop > 0 && (
-      <animateTransform
-        attributeName="transform"
-        type="translate"
-        values={`0 ${(-g.rearDrop).toFixed(1)}; 0 0; ${(-g.rearDrop * 0.5).toFixed(1)} 0; 0 0; 0 ${(-g.rearDrop).toFixed(1)}`}
-        keyTimes={KEYS}
-        calcMode="spline"
-        keySplines={SPLINES}
-        dur={BOUNCE}
-        repeatCount="indefinite"
-      />
-    )}
-    {children}
-  </g>
-);
 
 /** A stanchion that stays with the wheel while the body drops onto it. Cyan = suspension. */
 const stanchion = (g: Geo, top: Point, axle: Point, w = 6): ReactNode => (
@@ -168,6 +180,7 @@ function tracedSprung(t: FrameTrace, id: string): ReactNode {
         d={t.d}
         transform={`matrix(${t.sx} 0 0 ${t.sy} ${t.tx} ${t.ty})`}
         fill="var(--well-deep)"
+        fillRule="evenodd"
         stroke={FRAME}
         strokeWidth="2.2"
         strokeLinejoin="round"
@@ -215,6 +228,8 @@ const diamondSprung = (g: Geo) => {
       {tube(`M${headTop.x - 12} ${headTop.y - 4} q16 -8 30 -1`, 4, STRUCT)}
       <path d={`M${seatTop.x - 12} ${seatTop.y - 2} q10 -7 20 -2 q6 3 -2 6 l-14 1 z`} fill={STRUCT} stroke={FRAME} strokeWidth="1.2" />
       {pack(g, ra.x + 42, ra.y - 26)}
+      {/* the controller under the saddle, on the seat tube - the usual spot on a hardtail */}
+      {controller(g, ra.x + 50, ra.y - 40)}
     </>
   );
 };
@@ -232,7 +247,9 @@ const diamondUnsprung = (g: Geo) =>
 const fatTireSprung = (g: Geo) => (
   <>
     {tracedSprung(TRACES["fat-tire"], "arch-cut-fat-tire")}
-    {pack(g, 129 - g.packW / 2, 49)}
+    {pack(g, 130 - g.packW / 2, 54)}
+    {/* the controller under the saddle, beside the tank case that holds the pack */}
+    {controller(g, 78, 58)}
     {crank({ x: 150, y: g.ground - 15 })}
   </>
 );
@@ -240,68 +257,56 @@ const fatTireSprung = (g: Geo) => (
 const fatTireUnsprung = (g: Geo) => (
   <>
     {tracedMask(g, TRACES["fat-tire"], "arch-cut-fat-tire")}
-    {stanchion(g, steerAxis(g, g.frontAxle.y - g.wheelR * 0.5, 0.34), g.frontAxle, 7)}
+    {stanchion(g, steerAxis(g, g.frontAxle.y - 60, 0.6), g.frontAxle, 7)}
   </>
 );
 
 /* ---------------------------------------------------------------- full susp */
 
 /**
- * The full-suspension frame: a slacker front end with the battery in the down tube, and a
- * rear triangle that hangs off a rocker rather than the seat tube. The linkages are the
- * maintenance, so they are drawn as pivots you can count.
+ * The full-suspension frame, traced from the owner's studio reference: the
+ * photo's own outline - bars over the front triangle, a saddle behind them,
+ * and a rear linkage whose gaps the evenodd holes keep open. Its front tire
+ * is white-on-white like the rest of this studio set, so the front axle
+ * comes from the config's manual anchor and the runtime arch cut opens the
+ * wheel bay. The pack rides in the down tube, the controller under the
+ * saddle, and the cyan shock overlays the traced linkage for the legend.
  */
-const fullSusSprung = (g: Geo) => {
-  const { rearAxle: ra, frontAxle: fa, wheelR: R } = g;
-  const seatTop = { x: 140, y: ra.y - 54 };
-  const headTop = { x: fa.x - 24, y: fa.y - 58 };
-  const pivot = { x: ra.x + 46, y: ra.y + 6 };
-  return (
-    <>
-      {tube(`M${pivot.x} ${pivot.y} L${seatTop.x - 4} ${seatTop.y} L${headTop.x + 4} ${headTop.y + 4}`, 5)}
-      {tube(`M${seatTop.x} ${seatTop.y + 4} L${pivot.x} ${pivot.y}`, 4.5)}
-      {tube(`M${headTop.x + 6} ${headTop.y + 6} L${fa.x - 2} ${fa.y - R * 0.4}`, 6, STRUCT)}
-      {tube(`M${headTop.x - 12} ${headTop.y - 6} q16 -8 30 -1`, 4, STRUCT)}
-      {/* a dropper post is two stages, which is how you can tell it from a seat post */}
-      {tube(`M${seatTop.x - 4} ${seatTop.y - 4} L${seatTop.x - 4} ${seatTop.y + 20}`, 5, STRUCT)}
-      {tube(`M${seatTop.x - 4} ${seatTop.y + 12} L${seatTop.x - 4} ${seatTop.y + 22}`, 2.6, FRAME)}
-      <path d={`M${seatTop.x - 16} ${seatTop.y - 8} q12 -6 24 -1 q6 3 -3 6 l-17 1 z`} fill={STRUCT} stroke={FRAME} strokeWidth="1.2" />
-      {pack(g, ra.x + 40, ra.y - 30)}
-      {rearEnd(
-        g,
-        <>
-          {tube(`M${ra.x} ${ra.y} L${seatTop.x - 10} ${seatTop.y + 6}`, 3.2)}
-          {tube(`M${ra.x} ${ra.y} L${pivot.x} ${pivot.y}`, 4)}
-          {tube(`M${seatTop.x - 14} ${seatTop.y + 16} L${pivot.x - 6} ${pivot.y - 8}`, 5, CYAN)}
-          <circle cx={pivot.x} cy={pivot.y} r="3.6" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
-        </>,
-      )}
-    </>
-  );
-};
+const fullSusSprung = (g: Geo) => (
+  <>
+    {tracedSprung(TRACES["full-sus"], "arch-cut-full-sus")}
+    {pack(g, 130 - g.packW / 2, 86)}
+    {controller(g, 132, 68)}
+    {/* the rear shock, drawn along the traced linkage: cyan is the legend's suspension */}
+    {tube(`M${g.rearAxle.x + 52} ${g.rearAxle.y + 4} L${g.rearAxle.x + 30} ${g.rearAxle.y - g.wheelR * 0.55}`, 5, CYAN)}
+    <circle cx={g.rearAxle.x + 56} cy={g.rearAxle.y + 6} r="3.6" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
+  </>
+);
 
-const fullSusUnsprung = (g: Geo) =>
-  stanchion(g, { x: g.frontAxle.x - 3, y: g.frontAxle.y - g.wheelR * 0.56 }, g.frontAxle);
+const fullSusUnsprung = (g: Geo) => (
+  <>
+    {tracedMask(g, TRACES["full-sus"], "arch-cut-full-sus")}
+    {stanchion(g, steerAxis(g, g.frontAxle.y - 70, 0.36), g.frontAxle, 6)}
+  </>
+);
 
 /* -------------------------------------------------------------------- moped */
 
 /**
- * The moped-style frame, traced from the owner's studio reference: a low deck rail
- * running between the wheels with the battery riding on it, a tall raked column,
- * and a long bench seat propped on twin thin rails.
- *
- * The silhouette is the photo's own outline (a ghost render - the script keeps what
- * light there is). Its bar tips were too faint to survive the threshold, so mini-ape
- * bars are drawn over the column top, and the pack rides on the rail where this
- * frame actually carries its battery. No crank: pegs, not pedals.
+ * The mini-bike frame, traced from the owner's studio reference: tall swept
+ * bars, twin rails, a long bench seat and small wheels. The silhouette is the
+ * photo's own outline (white-studio shot, dark subject). Its front tire is
+ * white-on-white and the photo is cropped past it, so the front axle comes
+ * from the config's manual anchor and the runtime arch cut opens the wheel
+ * bay anyway. The pack rides under the bench and the controller under the
+ * seat, where a frame like this carries them. No crank: pegs, not pedals.
  */
 const mopedSprung = (g: Geo) => (
   <>
     {tracedSprung(TRACES.moped, "arch-cut-moped")}
-    {/* mini-ape bars over the traced column, sweeping back to the grip */}
-    {tube(`M192 14 q-26 -6 -50 4`, 5, STRUCT)}
-    {tube(`M144 18 q-6 2 -5 7`, 4.5, STRUCT)}
-    {pack(g, 128 - g.packW / 2, 104)}
+    {/* under the bench: the pack and the controller, where a mini-bike carries them */}
+    {pack(g, 128 - g.packW / 2, 88)}
+    {controller(g, 150, 86)}
   </>
 );
 
@@ -309,8 +314,8 @@ const mopedUnsprung = (g: Geo) => (
   <>
     {tracedMask(g, TRACES.moped, "arch-cut-moped")}
     {/* twin sliders converging on the axle, the way the reference's fork reads */}
-    {stanchion(g, steerAxis(g, g.frontAxle.y - g.wheelR * 0.55, 0.5), { x: g.frontAxle.x - 2, y: g.frontAxle.y }, 5)}
-    {stanchion(g, steerAxis(g, g.frontAxle.y - g.wheelR * 0.55, 0.42), { x: g.frontAxle.x + 3, y: g.frontAxle.y }, 5)}
+    {stanchion(g, steerAxis(g, g.frontAxle.y - 66, 0.14), { x: g.frontAxle.x - 2, y: g.frontAxle.y }, 5)}
+    {stanchion(g, steerAxis(g, g.frontAxle.y - 66, 0.1), { x: g.frontAxle.x + 3, y: g.frontAxle.y }, 5)}
   </>
 );
 
@@ -332,13 +337,15 @@ const motoSprung = (g: Geo) => {
       {tracedSprung(TRACES.moto, "arch-cut-moto")}
       {tube(`M${pivot.x + 24} ${pivot.y - 22} L${pivot.x - 4} ${pivot.y + 2}`, 5, CYAN)}
       <circle cx={pivot.x} cy={pivot.y} r="3.4" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
-      {pack(g, 166 - g.packW / 2, 73)}
+      {pack(g, 173 - g.packW / 2, 76)}
+      {/* the controller under the seat, behind the shroud the pack lives in */}
+      {controller(g, 100, 78)}
     </>
   );
 };
 
 const motoUnsprung = (g: Geo) => {
-  const mid = steerAxis(g, g.frontAxle.y - g.wheelR * 0.55, 0.5);
+  const mid = steerAxis(g, g.frontAxle.y - 70, 0.55);
   return (
     <>
       {tracedMask(g, TRACES.moto, "arch-cut-moto")}
@@ -403,6 +410,9 @@ export function BuildRig({ label, rig }: SceneProps) {
   /* The box: width from watt-hours, so a 500Wh pack is visibly smaller than a 2.5 kWh one. */
   const packW = r ? Math.max(15, Math.min(52, 12 + Math.sqrt(Math.max(0, r.wattHours)) / 3.2)) : 24;
   const packTone = r ? packTint(r.volts) : CYAN;
+  /* The controller: width from the picked board's battery-side amps - a 300A
+     fardriver reads bigger than the 20A board on a townie bike. */
+  const ctrlW = r ? Math.max(14, Math.min(30, 12 + (r.controllerAmps ?? 30) / 8)) : 20;
   /* The hub: opacity and radius both from the rating, because a bigger motor is a hotter one. */
   const hubGlow = r ? Math.max(0.22, Math.min(0.95, r.motorWatts / 9000)) : 0.3;
   const hubR = r ? Math.max(9, Math.min(17, 8 + r.motorWatts / 900)) : 11;
@@ -415,6 +425,7 @@ export function BuildRig({ label, rig }: SceneProps) {
     packW,
     packH: 20,
     packTone,
+    ctrlW,
     drop,
     rearDrop,
     rearShock: r?.rearShock ?? false,

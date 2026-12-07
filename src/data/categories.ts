@@ -54,7 +54,7 @@ export const site: SiteMeta = {
     { id: "tuttio", name: "Tuttio", kind: "Electric dirt bikes", logo: brand("tuttio", "Tuttio") },
     { id: "macfox", name: "Macfox", kind: "Fat-tire commuters", logo: brand("macfox", "Macfox") },
     { id: "ridstar", name: "Ridstar", kind: "Fat-tire e-bikes", logo: brand("ridstar", "Ridstar") },
-    { id: "ebox", name: "EBOX", kind: "Moped-style e-bikes", logo: brand("ebox", "EBOX") },
+    { id: "ebox", name: "EBOX", kind: "Mini-bike-style e-bikes", logo: brand("ebox", "EBOX") },
     { id: "other-moto", name: "Other brands", kind: "Ask me about yours" },
   ],
   /**

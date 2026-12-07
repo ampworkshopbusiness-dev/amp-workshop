@@ -26,7 +26,7 @@
 # kept with the generator so the trace is reproducible.
 
 param(
-  [int]$WorkW = 440,
+  [int]$WorkW = 320,
   [double]$SimplifyEps = 1.35,
   [switch]$Diag,
   [int]$DiagCols = 110,
@@ -40,16 +40,19 @@ Add-Type -AssemblyName System.Drawing
 
 # Per-image recipe. Axle positions are MEASURED, not guessed: the script finds
 # the ground row, then the tire contact patches on it.
-#   threshold -> luminance cutoff (background is near-black in all three)
+#   mode      -> "bright": dark studio, the subject is brighter than the cutoff.
+#                "dark": white studio, the subject is *dimmer* than the cutoff.
+#   threshold -> luminance cutoff for whichever mode is set
 #   topPad     -> trace-space rows trimmed off the top before tracing
 $images = @(
-  @{ key = "moto";     file = "emoto-reference.png"; threshold = 40; topPad = 0 }
-  @{ key = "fat-tire"; file = "fat-reference.png";   threshold = 26; topPad = 0 }
-  @{ key = "moped";    file = "moped-reference.png"; threshold = 17; topPad = 70 }
+  @{ key = "moto";     file = "emoto-reference.png";   mode = "bright"; threshold = 40;  topPad = 0 }
+  @{ key = "fat-tire"; file = "fat-reference.png";     mode = "dark";  threshold = 216; topPad = 0 }
+  @{ key = "moped";    file = "minibike-reference.png"; mode = "dark"; threshold = 216; topPad = 0; rearX = 64; frontX = 269 }
+  @{ key = "full-sus"; file = "fullsus-reference.png"; mode = "dark";  threshold = 216; topPad = 0; rearX = 64; frontX = 233 }
 )
 
 function Get-Mask {
-  param($Path, $Width, $Threshold, $TopPad)
+  param($Path, $Width, $Threshold, $TopPad, [string]$Mode)
   $img = [System.Drawing.Image]::FromFile($Path)
   $height = [Math]::Max(1, [int][Math]::Round($img.Height / $img.Width * $Width))
   $bmp = New-Object System.Drawing.Bitmap($Width, $height)
@@ -63,11 +66,67 @@ function Get-Mask {
     for ($x = 0; $x -lt $Width; $x++) {
       $c = $bmp.GetPixel($x, $y)
       $lum = 0.299 * $c.R + 0.587 * $c.G + 0.114 * $c.B
-      $mask[$x, $y] = ($lum -gt $Threshold) -and ($y -ge $TopPad)
+      $lit = if ($Mode -eq "dark") { $lum -lt $Threshold } else { $lum -gt $Threshold }
+      $mask[$x, $y] = $lit -and ($y -ge $TopPad)
     }
   }
   $bmp.Dispose()
   return @{ mask = $mask; w = $Width; h = $height }
+}
+
+function Get-Holes {
+  # Enclosed background: unmasked regions that a flood fill from the image
+  # border cannot reach. These are the gaps that make a silhouette read - between
+  # fork stanchions, under the bars, through a linkage - and they are emitted as
+  # extra subpaths so `fill-rule: evenodd` punches them open. Returns the
+  # largest few, skipping specks.
+  param($Mask, $W, $H, [int]$MinCells = 120, [int]$MaxHoles = 12)
+  $seen = New-Object 'bool[,]' $W, $H
+  $stack = New-Object System.Collections.Stack
+  for ($x = 0; $x -lt $W; $x++) {
+    if (-not $Mask[$x, 0]) { $stack.Push(@{ x = $x; y = 0 }); $seen[$x, 0] = $true }
+    if (-not $Mask[$x, ($H - 1)]) { $stack.Push(@{ x = $x; y = ($H - 1) }); $seen[$x, ($H - 1)] = $true }
+  }
+  for ($y = 0; $y -lt $H; $y++) {
+    if (-not $Mask[0, $y]) { $stack.Push(@{ x = 0; y = $y }); $seen[0, $y] = $true }
+    if (-not $Mask[($W - 1), $y]) { $stack.Push(@{ x = ($W - 1); y = $y }); $seen[($W - 1), $y] = $true }
+  }
+  while ($stack.Count -gt 0) {
+    $p = $stack.Pop()
+    foreach ($d in @(@(-1, 0), @(1, 0), @(0, -1), @(0, 1))) {
+      $nx = $p.x + $d[0]; $ny = $p.y + $d[1]
+      if ($nx -lt 0 -or $ny -lt 0 -or $nx -ge $W -or $ny -ge $H) { continue }
+      if (-not $Mask[$nx, $ny] -and -not $seen[$nx, $ny]) {
+        $seen[$nx, $ny] = $true
+        $stack.Push(@{ x = $nx; y = $ny })
+      }
+    }
+  }
+  # remaining unmasked, unseen cells are enclosed holes: collect as components
+  $holes = New-Object System.Collections.Generic.List[object]
+  for ($y = 0; $y -lt $H; $y++) {
+    for ($x = 0; $x -lt $W; $x++) {
+      if ($Mask[$x, $y] -or $seen[$x, $y]) { continue }
+      $stack2 = New-Object System.Collections.Stack
+      $stack2.Push(@{ x = $x; y = $y })
+      $seen[$x, $y] = $true
+      $cells = New-Object System.Collections.Generic.List[object]
+      while ($stack2.Count -gt 0) {
+        $p = $stack2.Pop()
+        $cells.Add($p)
+        foreach ($d in @(@(-1, 0), @(1, 0), @(0, -1), @(0, 1))) {
+          $nx = $p.x + $d[0]; $ny = $p.y + $d[1]
+          if ($nx -lt 0 -or $ny -lt 0 -or $nx -ge $W -or $ny -ge $H) { continue }
+          if (-not $Mask[$nx, $ny] -and -not $seen[$nx, $ny]) {
+            $seen[$nx, $ny] = $true
+            $stack2.Push(@{ x = $nx; y = $ny })
+          }
+        }
+      }
+      if ($cells.Count -ge $MinCells) { $holes.Add($cells) }
+    }
+  }
+  return @($holes | Sort-Object -Property Count -Descending | Select-Object -First $MaxHoles)
 }
 
 function Get-Components {
@@ -100,8 +159,14 @@ function Get-Components {
       $comps.Add($cells)
     }
   }
-  $max = ($comps | Measure-Object -Property Count -Maximum).Maximum
-  return @($comps | Where-Object { $_.Count -ge [Math]::Max(24, [int]($max * $Floor)) })
+  # floor of the largest component: an absolute minimum as well as a fraction,
+  # so the speckle a white studio background throws at a threshold cannot
+  # survive as thousands of "components" in a photo whose subject is fragmented
+  $max = 0
+  foreach ($c in $comps) { if ($c.Count -gt $max) { $max = $c.Count } }
+  $kept = @($comps | Where-Object { $_.Count -ge [Math]::Max(300, [int]($max * $Floor)) })
+  Write-Host ("  components: {0} raw, largest {1} cells, kept {2}" -f $comps.Count, $max, $kept.Count)
+  return $kept
 }
 
 function Trace-Contour {
@@ -185,7 +250,7 @@ function Simplify-Polygon {
 
 function Measure-Anchors {
   # Ground row, tire contact patches -> axle x positions, wheel radii.
-  param($Set, $W, $H)
+  param($Set, $W, $H, [int]$ManualRear = -1, [int]$ManualFront = -1)
   $ground = 0
   for ($y = 0; $y -lt $H; $y++) {
     for ($x = 0; $x -lt $W; $x++) { if ($Set[$x, $y] -and $y -gt $ground) { $ground = $y } }
@@ -200,8 +265,15 @@ function Measure-Anchors {
   # widens until the two extreme runs are a plausible wheelbase apart - a bright
   # spoke can split one contact patch into two runs, and a faint tire (the moped
   # reference is a ghost render) can bottom out shy of the other wheel's line.
+  # A config override (an axle the photo cannot show, e.g. a wheel cropped out
+  # of frame) skips the search and uses the given trace-px x directly.
   $runs = $null
   $rearX = -1; $frontX = -1
+  if ($ManualRear -ge 0 -and $ManualFront -ge 0) {
+    $rearX = $ManualRear
+    $frontX = $ManualFront
+    Write-Host ("  ground={0}, manual axles: rear {1}, front {2}" -f $ground, $rearX, $frontX)
+  }
   foreach ($window in @(5, 12, 20, 28, 40)) {
     $found = New-Object System.Collections.Generic.List[object]
     $x0 = -1
@@ -218,11 +290,19 @@ function Measure-Anchors {
     $fX = [int](($found[$found.Count - 1].from + $found[$found.Count - 1].to) / 2)
     if ($fX - $rX -ge 150) { $runs = $found; $rearX = $rX; $frontX = $fX; break }
   }
-  if ($rearX -lt 0) { throw "no plausible pair of tire contact patches found" }
+  if ($rearX -lt 0) {
+    Write-Host "  window ladder exhausted; ground=$ground; bottom profile (every 8th col):"
+    $prof = ""
+    for ($x = 0; $x -lt $W; $x += 8) { $prof += if ($bottom[$x] -lt 0) { "." } elseif ($bottom[$x] -ge $ground - 40) { "#" } else { " " } }
+    Write-Host "  $prof"
+    throw "no plausible pair of tire contact patches found"
+  }
   Write-Host ("  ground={0}, contact runs: {1}" -f $ground, (($runs | ForEach-Object { "{0}-{1}" -f $_.from, $_.to }) -join "  "))
-  $rearX = [int](($runs[0].from + $runs[0].to) / 2)
-  $frontRun = $runs[$runs.Count - 1]
-  $frontX = [int](($frontRun.from + $frontRun.to) / 2)
+  if ($null -ne $runs) {
+    $rearX = [int](($runs[0].from + $runs[0].to) / 2)
+    $frontRun = $runs[$runs.Count - 1]
+    $frontX = [int](($frontRun.from + $frontRun.to) / 2)
+  }
 
   # wheel radius at an axle column: iterate to the top of the tire only
   function Get-WheelR([int]$ax, [int]$gy) {
@@ -245,8 +325,9 @@ function Measure-Anchors {
 $results = @{}
 foreach ($img in ($images | Where-Object { $Only -eq "" -or $_.key -eq $Only })) {
   $path = Join-Path $PSScriptRoot ("reference-frames/" + $img.file)
-  $m = Get-Mask -Path $path -Width $WorkW -Threshold $img.threshold -TopPad $img.topPad
+  $m = Get-Mask -Path $path -Width $WorkW -Threshold $img.threshold -TopPad $img.topPad -Mode $img.mode
   $comps = Get-Components -Mask $m.mask -W $m.w -H $m.h
+  $holes = Get-Holes -Mask $m.mask -W $m.w -H $m.h
 
   $set = New-Object 'bool[,]' $m.w, $m.h
   foreach ($cells in $comps) { foreach ($c in $cells) { $set[$c.x, $c.y] = $true } }
@@ -270,9 +351,12 @@ foreach ($img in ($images | Where-Object { $Only -eq "" -or $_.key -eq $Only }))
     continue
   }
 
-  $anchors = Measure-Anchors -Set $set -W $m.w -H $m.h
+  $mr = if ($null -ne $img.rearX) { [int]$img.rearX } else { -1 }
+  $mf = if ($null -ne $img.frontX) { [int]$img.frontX } else { -1 }
+  $anchors = Measure-Anchors -Set $set -W $m.w -H $m.h -ManualRear $mr -ManualFront $mf
 
-  # one closed subpath per component, joined into a single multi-subpath `d`
+  # one closed subpath per component, plus one per enclosed gap, joined into a
+  # single multi-subpath `d` - the gaps read as holes under fill-rule evenodd
   $subpaths = @()
   $allPts = 0
   $topRow = $m.h
@@ -284,13 +368,20 @@ foreach ($img in ($images | Where-Object { $Only -eq "" -or $_.key -eq $Only }))
     $allPts += $pts.Count
     $subpaths += ((($pts | ForEach-Object { "{0:N1} {1:N1}" -f [double]$_.x, [double]$_.y }) -join " L ") -replace "^", "M ") + " Z"
   }
+  foreach ($cells in $holes) {
+    $contour = Trace-Contour -Cells $cells -W $m.w -H $m.h
+    if ($contour.Count -lt 3) { continue }
+    $pts = Simplify-Polygon -Pts $contour -Eps $SimplifyEps
+    $allPts += $pts.Count
+    $subpaths += ((($pts | ForEach-Object { "{0:N1} {1:N1}" -f [double]$_.x, [double]$_.y }) -join " L ") -replace "^", "M ") + " Z"
+  }
   $d = $subpaths -join " "
 
   # Fit into rig space: rear axle x=86, front axle x=244, ground line y=182.
   $wb = $anchors.frontX - $anchors.rearX
   $sx = 158.0 / $wb
-  $heightPx = $anchors.ground - $topRow
-  $sy = [Math]::Min($sx, $MaxRigHeight / $heightPx)
+  $heightPx = [Math]::Max(40, $anchors.ground - $topRow)
+  $sy = [Math]::Max(0.2, [Math]::Min($sx, $MaxRigHeight / $heightPx))
   $tx = 86.0 - $anchors.rearX * $sx
   $ty = 182.0 - $anchors.ground * $sy
 
@@ -342,8 +433,8 @@ $ts += "  rearR: number;"
 $ts += "  frontR: number;"
 $ts += "}"
 $ts += ""
-$ts += "export const TRACES: Record<`"moto`" | `"fat-tire`" | `"moped`", FrameTrace> = {"
-$emitOrder = @("moto", "fat-tire", "moped") | Where-Object { $Only -eq "" -or $_ -eq $Only }
+$ts += "export const TRACES: Record<`"moto`" | `"fat-tire`" | `"moped`" | `"full-sus`", FrameTrace> = {"
+$emitOrder = @("moto", "fat-tire", "moped", "full-sus") | Where-Object { $Only -eq "" -or $_ -eq $Only }
 foreach ($key in $emitOrder) {
   $r = $results[$key]
   $ts += ("  `"{0}`": {{" -f $key)

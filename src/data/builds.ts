@@ -531,13 +531,13 @@ export const frames: FrameChoice[] = [
   },
   {
     id: "moped",
-    label: "Moped-style",
+    label: "Mini-bike",
     priceUsd: 980,
     addedWeightLb: 46,
     maxTireIn: 20.8,
     rearShock: true,
     body: "moped",
-    note: "Small wheels, a long body and a seat that carries two. Heavy, and it steers like it.",
+    note: "Small wheels, a long body and a bench seat. Heavy, and it steers like it.",
   },
   {
     id: "full-sus",
