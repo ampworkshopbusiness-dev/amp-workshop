@@ -51,10 +51,10 @@ export const TUNE_LIMITS = {
    * model itself: limiter off, best posture, best pressure, lightest rider, biggest listed pack.
    * The gate re-derives them. A dial may ask past them; that is what the wall card is for.
    */
-  wallMph: 72.9,
+  wallMph: 67,
   wallNm: 1239,
   wallHp: 22.4,
-  wallMiles: 1352,
+  wallMiles: 1329,
   wallAsOf: "2026-12-07",
 };
 

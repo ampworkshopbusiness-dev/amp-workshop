@@ -345,6 +345,7 @@ export function TuningLab() {
       <Scene
         animation="tune-gears"
         bare
+        maxWidth={260}
         label={copy.labs.tuning.sceneLabel}
         motorKind={chosenMotor.kind}
         sprocketRatio={cfg.ratioMult}

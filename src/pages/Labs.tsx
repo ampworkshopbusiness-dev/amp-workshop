@@ -41,14 +41,14 @@ const toneOf = (id: LabId) => LABS.find((l) => l.id === id)?.tone;
  * already asked. A lab box is the other thing: a figure with a caption, so it is labelled
  * before it moves.
  */
-function LabBox({ id, animation, fault, label }: { id: LabId; animation: AnimationKey; fault?: string; label: string }) {
+function LabBox({ id, animation, fault, label, rig, maxWidth }: { id: LabId; animation: AnimationKey; fault?: string; label: string; rig?: import("../components/anim/types").BuildRigSpec; maxWidth?: number }) {
   const c = labCopy(id);
   return (
     <div className="panel-flat" style={{ padding: 14, display: "grid", gap: 10, alignItems: "start" }}>
       <p className="t-kicker" style={{ margin: 0, color: toneOf(id) }}>
         {c.label}
       </p>
-      <Scene animation={animation} fault={fault} label={label} />
+      <Scene animation={animation} fault={fault} label={label} rig={rig} maxWidth={maxWidth} />
       <h3 className="t-h3" style={{ margin: 0 }}>
         {c.name}
       </h3>
@@ -234,7 +234,23 @@ function TuningTab() {
 function ModsTab() {
   return (
     <>
-      <LabBox id="mods" animation="build-rig" label={copy.labs.mods.sceneLabel} />
+      <LabBox
+        id="mods"
+        animation="build-rig"
+        label={copy.labs.mods.sceneLabel}
+        maxWidth={320}
+        rig={{
+          body: "moto",
+          tireDiameterIn: 26,
+          wattHours: 600,
+          volts: 48,
+          motorWatts: 750,
+          travelMm: 80,
+          rearTravelMm: 60,
+          rearShock: true,
+          controllerAmps: 25,
+        }}
+      />
       <ModsLab />
       <After>
         <div>
@@ -272,13 +288,27 @@ const PANELS: Record<string, () => ReactElement> = {
  * wrench rather than the pack curve, because assembling a build is the part a drawing can
  * show. The speed lab used to borrow the display mockup; it has its own scene now.
  */
-const PREVIEWS: Record<string, { animation: AnimationKey; fault?: string; label: string }> = {
+const PREVIEWS: Record<string, { animation: AnimationKey; fault?: string; label: string; rig?: import("../components/anim/types").BuildRigSpec }> = {
   limits: { animation: "current-limits", fault: "both", label: copy.labs.limits.sceneLabel },
   speed: { animation: "throttle-twist", label: copy.labs.speed.sceneLabel },
   packs: { animation: "battery-pack", fault: "deep-discharge", label: copy.labs.packs.sceneLabel },
   build: { animation: "axle-socket", label: copy.labs.build.workLabel },
   tuning: { animation: "tune-gears", label: copy.labs.tuning.sceneLabel },
-  mods: { animation: "build-rig", label: copy.labs.mods.sceneLabel },
+  mods: {
+    animation: "build-rig",
+    label: copy.labs.mods.sceneLabel,
+    rig: {
+      body: "moto",
+      tireDiameterIn: 26,
+      wattHours: 600,
+      volts: 48,
+      motorWatts: 750,
+      travelMm: 80,
+      rearTravelMm: 60,
+      rearShock: true,
+      controllerAmps: 25,
+    },
+  },
 };
 
 export function Labs() {
@@ -313,6 +343,7 @@ export function Labs() {
                 <Scene
                   animation={PREVIEWS[l.id].animation}
                   fault={PREVIEWS[l.id].fault}
+                  rig={PREVIEWS[l.id].rig}
                   bare
                   label={`${copy.labs.thumbBefore}${PREVIEWS[l.id].label}`}
                 />

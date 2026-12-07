@@ -569,16 +569,6 @@ export const frames: FrameChoice[] = [
     note: "Small wheels, a long body and a bench seat. Heavy, and it steers like it.",
   },
   {
-    id: "full-sus",
-    label: "Full suspension",
-    priceUsd: 1250,
-    addedWeightLb: 43,
-    maxTireIn: 29.2,
-    rearShock: true,
-    body: "full-sus",
-    note: "Rear travel soaks up what a hardtail sends to your hands. The linkages are the maintenance.",
-  },
-  {
     id: "dirt",
     label: "Dirt / e-moto",
     priceUsd: 1650,
