@@ -11,6 +11,7 @@ import type { PlanId } from "../config/membership";
 import { confirmCheckout, probeCheckout, startCheckout } from "../lib/membership";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
+import { rich } from "../components/ui/Rich";
 
 const premiumCauses = symptoms.flatMap((s) =>
   s.causes.filter((c) => c.premium).map((c) => ({ symptom: s, cause: c })),
@@ -86,7 +87,7 @@ export function Passes() {
     <div className="page">
       <header className="stack stack-2" style={{ maxWidth: 680, marginBottom: 24 }}>
         <h1 className="t-page">{copy.passes.h1}</h1>
-        <p className="t-lead">{copy.passes.lead}</p>
+        <p className="t-lead">{rich(copy.passes.lead)}</p>
       </header>
 
       {unlocked ? (
@@ -117,7 +118,7 @@ export function Passes() {
             )}
           </div>
           <p className="muted" style={{ margin: 0, fontSize: 14.2, lineHeight: 1.68 }}>
-            {copy.passes.memberBody}
+            {rich(copy.passes.memberBody)}
           </p>
           <Link to="/account" className="btn btn-ghost" style={{ justifySelf: "start" }}>
             {copy.passes.manageCta}
@@ -162,7 +163,7 @@ export function Passes() {
             <strong style={{ fontSize: 16.5 }}>{copy.passes.successTitle}</strong>
           </div>
           <p className="muted" style={{ margin: 0, fontSize: 14.2, lineHeight: 1.68 }}>
-            {copy.passes.successBody}
+            {rich(copy.passes.successBody)}
           </p>
         </div>
       )}

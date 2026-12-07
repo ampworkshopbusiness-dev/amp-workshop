@@ -10,6 +10,8 @@ import { linkEmail, restoreByEmail, useBike } from "../lib/customer";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
 import { Tour, tourSeen } from "../components/money/Tour";
+import { Scene } from "../components/anim/Scene";
+import { rich } from "../components/ui/Rich";
 
 /**
  * The member-facing side of the subscription.
@@ -263,7 +265,7 @@ export function Account() {
                 </button>
               </p>
               <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.65 }}>
-                {data.status === "canceled" ? copy.account.endedBody : copy.account.googleNoMember}
+                {rich(data.status === "canceled" ? copy.account.endedBody : copy.account.googleNoMember)}
               </p>
             </>
           ) : data.google ? (
@@ -275,13 +277,13 @@ export function Account() {
                 {data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody}
               </p>
               <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
-                {copy.account.googleNote}
+                {rich(copy.account.googleNote)}
               </p>
             </>
           ) : (
             <>
               <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
-                {data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody}
+                {rich(data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody)}
               </p>
               <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
                 {copy.account.googleUnconfigured}
@@ -303,6 +305,14 @@ export function Account() {
           <Link to="/passes" className="btn btn-ghost" style={{ justifySelf: "start" }}>
             {copy.account.joinCta}
           </Link>
+
+          {/*
+           * And the guest gets the battery the site already draws for packs - the free
+           * half of the site is where every member started.
+           */}
+          <div className="aw-rise" style={{ "--i": 3, display: "grid", justifyItems: "center" } as CSSProperties}>
+            <Scene animation="battery-pack" label={copy.account.sceneGuest} compact maxWidth={360} />
+          </div>
         </div>
       ) : null}
 
@@ -441,8 +451,8 @@ export function Account() {
             } as CSSProperties}
           >
             <strong style={{ fontSize: 15.5 }}>{copy.account.welcomeTitle}</strong>
-            <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
-              {copy.account.welcomeBody}
+            <p className="muted" style={{ margin: 0, fontSize: 14.6, lineHeight: 1.7 }}>
+              {rich(copy.account.welcomeBody)}
             </p>
             <button type="button" className="btn btn-ghost" style={{ justifySelf: "start" }} onClick={() => setShowTour(true)}>
               {copy.account.welcomeTourCta}
@@ -496,6 +506,14 @@ export function Account() {
                 {copy.account.threadLinked}
               </p>
             )}
+          </div>
+
+          {/*
+           * The celebration gets a bike to prove it: the wheelie the rest of the site
+           * already knows how to draw, mounted the same way /passes mounts its hub motor.
+           */}
+          <div className="aw-rise" style={{ "--i": 3, marginTop: 16, display: "grid", justifyItems: "center" } as CSSProperties}>
+            <Scene animation="wheelie" label={copy.account.sceneMember} compact maxWidth={360} />
           </div>
         </>
       ) : null}
