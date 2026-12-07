@@ -48,9 +48,14 @@ var RELAY = function () {
       );
     },
     send: function (secret, to, subject, html) {
+      return this.sendText(secret, to, subject, html, "");
+    },
+    /* The text part is not a formality: spam filters penalize HTML-only mail, and some
+       readers open mail with rendering off. Same token, same fields, one more part. */
+    sendText: function (secret, to, subject, html, text) {
       if (!token || secret !== token) return this.reply({ ok: false, error: "not authorized" });
       if (!to || !subject || !html) return this.reply({ ok: false, error: "missing field" });
-      GmailApp.sendEmail(to, subject, "", {
+      GmailApp.sendEmail(to, subject, text || stripTags(html), {
         htmlBody: html,
         name: "Amp Workshop",
         replyTo: "ampworkshop.business@gmail.com"
@@ -59,6 +64,16 @@ var RELAY = function () {
     }
   };
 };
+
+/* A rough plain-text fallback if a caller sends HTML only. */
+function stripTags(html) {
+  return String(html)
+    .replace(/<style[\s\S]*?<\/style>/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 2000);
+}
 
 /** The path the website calls: everything arrives as URL parameters on a GET. */
 function doGet(e) {
@@ -71,7 +86,8 @@ function doGet(e) {
     /* No decode here on purpose: Apps Script hands parameters over already decoded,
        and decoding again throws "URI malformed" the first time an email body contains
        a percent sign - which both of this site's emails do ("10% off labour"). */
-    return RELAY().send(p.secret, p.to, p.subject, p.html || "");
+    /* The plain-text twin rides along too: spam filters penalize HTML-only mail. */
+    return RELAY().sendText(p.secret, p.to, p.subject, p.html || "", p.text || "");
   } catch (err) {
     return RELAY().reply({ ok: false, error: String(err) });
   }

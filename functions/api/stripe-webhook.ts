@@ -198,17 +198,25 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       if (mailConfigured(env) && email) {
         const origin = new URL(request.url).origin;
         const planName = plan === "yearly" ? "yearly" : "monthly";
-        const confirmation: ShopEmail = {
+        const confirmation = confirmationEmail(origin, planName, amount, currency);
+        const confirmationMail: ShopEmail = {
           to: email,
           subject: "Your Amp Workshop membership is active",
-          html: confirmationEmail(origin, planName, amount, currency),
+          text: confirmation.text,
+          html: confirmation.html,
         };
-        if (!(await sendMail(env, confirmation))) await sendMail(env, confirmation);
+        if (!(await sendMail(env, confirmationMail))) await sendMail(env, confirmationMail);
         const welcomedKey = `pay:welcomed:${subId || sessionId}`;
         if (!(await env.AMP_DEV.get(welcomedKey, "text"))) {
           await env.AMP_DEV.put(welcomedKey, "1", { expirationTtl: PAY_TTL_S });
-          const welcome: ShopEmail = { to: email, subject: "Welcome to the bench", html: welcomeEmail(origin) };
-          if (!(await sendMail(env, welcome))) await sendMail(env, welcome);
+          const welcome = welcomeEmail(origin);
+          const welcomeMail: ShopEmail = {
+            to: email,
+            subject: "Welcome to the bench",
+            text: welcome.text,
+            html: welcome.html,
+          };
+          if (!(await sendMail(env, welcomeMail))) await sendMail(env, welcomeMail);
         }
       }
       break;

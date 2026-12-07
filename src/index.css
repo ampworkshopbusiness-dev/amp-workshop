@@ -687,7 +687,10 @@ svg text {
  * clipped box, the strip can only ever be as wide as the card that holds it.
  */
 .amp-thumb {
-  aspect-ratio: 16 / 5;
+  /* 16/6 rather than 16/5: a taller band keeps more of a scene's mechanism and its
+     drawn-in labels, where 16/5 used to slice labels mid-character at the band edge.
+     Captions (y≈166+ in the 320x200 authoring box) still fall outside the window. */
+  aspect-ratio: 16 / 6;
   position: relative;
   overflow: hidden;
   min-width: 0;

@@ -24,6 +24,8 @@ import { type Env } from "./lib";
 export interface ShopEmail {
   to: string;
   subject: string;
+  /** The plain-text twin: spam filters penalize HTML-only mail. */
+  text: string;
   html: string;
 }
 
@@ -35,6 +37,7 @@ export async function sendMail(env: Env, mail: ShopEmail): Promise<boolean> {
     url.searchParams.set("secret", env.GMAIL_RELAY_TOKEN);
     url.searchParams.set("to", mail.to);
     url.searchParams.set("subject", mail.subject);
+    url.searchParams.set("text", mail.text.slice(0, 2000));
     /* A safety margin under URL limits, well above anything these emails reach. */
     url.searchParams.set("html", mail.html.slice(0, 6000));
     const res = await fetch(url.toString(), {
@@ -83,6 +86,8 @@ function emailShell(preheader: string, bodyHtml: string): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
 <title>Amp Workshop</title>
 </head>
 <body style="margin:0;padding:0;background:${COLORS.bg};">
@@ -136,7 +141,12 @@ function row(label: string, value: string): string {
 /* ------------------------------------------------------------- the two mails */
 
 /** Everything the buyer needs within an hour of paying, in one screen. */
-export function confirmationEmail(origin: string, plan: string, amount: number, currency: string): string {
+export function confirmationEmail(
+  origin: string,
+  plan: string,
+  amount: number,
+  currency: string,
+): { html: string; text: string } {
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "usd" }).format(
     (amount || 0) / 100,
   );
@@ -164,14 +174,25 @@ Stripe sends the card receipt and every renewal invoice separately, so each paym
 <em>Cancel any time from the account page</em> - access runs to the end of what you paid for.
 </p>`;
 
-  return emailShell(
-    `Your ${planName} membership is active - every paid guide just unlocked.`,
-    body,
-  );
+  return {
+    html: emailShell(
+      `Your ${planName} membership is active - every paid guide just unlocked.`,
+      body,
+    ),
+    text: [
+      `Your membership is active.`,
+      ``,
+      `${money} for the ${planName} plan. Every paid teardown on the site is open to you now, plus ${labour} on any repair and email replies on your own diagnosis.`,
+      ``,
+      `Open your account: ${origin}/account`,
+      ``,
+      `Stripe sends the card receipt and every renewal invoice separately. Cancel any time from the account page - access runs to the end of what you paid for.`,
+    ].join("\n"),
+  };
 }
 
 /** The one-time hello: what a new member should click first. */
-export function welcomeEmail(origin: string): string {
+export function welcomeEmail(origin: string): { html: string; text: string } {
   const step = (n: number, lead: string, rest: string) =>
     `<tr>
 <td style="width:34px;vertical-align:top;padding:10px 12px 10px 0;">
@@ -201,5 +222,20 @@ ${emailButton(`${origin}/account`, "Show me around")}
 <em>One person runs this site.</em> Emails are answered in the evening, Pacific time.
 </p>`;
 
-  return emailShell("Three things worth a minute, new member.", body);
+  return {
+    html: emailShell("Three things worth a minute, new member.", body),
+    text: [
+      `Welcome to the bench.`,
+      ``,
+      `Thanks for joining. Three things worth a minute:`,
+      ``,
+      `1. Diagnose your bike as always - the paid steps inside every guide are open to you now.`,
+      `2. Your account page runs the membership: plan, renewal date, cancel or switch. On a new computer, sign in with Google and it follows you.`,
+      `3. Hit a wall mid-repair? Reply to this email with what you measured and I'll answer.`,
+      ``,
+      `Show me around: ${origin}/account`,
+      ``,
+      `One person runs this site. Emails are answered in the evening, Pacific time.`,
+    ].join("\n"),
+  };
 }
