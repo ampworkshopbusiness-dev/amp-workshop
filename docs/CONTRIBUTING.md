@@ -118,20 +118,26 @@ git push -u origin <branch>
 Then open a **pull request** on GitHub: the site shows a yellow bar after a push, with a **Compare &
 pull request** button.
 
-Two rules for any helper: never run `npm run deploy`, and never work on `main`. Deploying is yours, from
-merged `main` only.
+Two rules for any helper: never commit straight onto `main`, and never publish something that has not been
+merged. Deploying is the helper's job now (you handed it over on 2026-12-07): it runs `npm run deploy` from
+merged `main`, then proves the live host actually changed.
 
 ---
 
-## Part 3 - reviewing and merging, from your phone
+## Part 3 - reviewing, after the change is live
 
-1. Open the GitHub app (or github.com in a browser) → the repository → **Pull requests**.
-2. Read the description, then the **Files changed** tab. That tab shows every line added and removed,
-   in colour, so you can see exactly what moved.
-3. If something is wrong, leave a comment on that line - or just say so in chat and the helper fixes the
-   same branch and pushes again; the pull request updates itself.
-4. If it is right: **Merge pull request** → **Confirm**.
-5. On this Mac: `npm run deploy`. That builds and publishes the merged version.
+The helper now merges its own pull request and publishes it - but only once the four gates pass and it has
+seen the change working at 390px in a browser. So you review the merged commit rather than approving the
+merge first:
+
+1. Open the GitHub app (or github.com in a browser) → the repository → **Pull requests** → the one that
+   just merged. Read the description, then the **Files changed** tab. That tab shows every line added and
+   removed, in colour, so you can see exactly what moved.
+2. If something is wrong, say so - leave a comment on that line, or just say it in chat. The fix goes in
+   the same way: branch, gates, merge, publish. Nothing gets force-pushed or rewritten after the fact.
+3. By then the live site should already be the merged version. If it is not, tell the helper rather than
+   running `npm run deploy` yourself: two uploads in flight at once can leave the site serving HTML where
+   a script belongs, and the page still looks fine until you check.
 
 You are approving a diff, not trusting a description. If the diff is bigger than the change you asked
 for, that is the signal to say no.
