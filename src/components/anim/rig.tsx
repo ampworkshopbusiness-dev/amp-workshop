@@ -427,6 +427,8 @@ export function BuildRig({ label, rig }: SceneProps) {
   const weight = r?.weight ?? 0;
   /* Field weakening spins the wheel faster - the motor is pushing past its voltage limit. */
   const wheelSpinDur = field > 0 ? Math.max(0.4, 1 - field / 100) : 1;
+  /* Battery height scales with watt-hours: base 20, max 30 (1.5x), extending downwards */
+  const packH = r ? Math.min(30, 20 + (Math.sqrt(Math.max(0, r.wattHours)) - 22) / 2.5) : 20;
 
   const g: Geo = {
     rearAxle,
@@ -434,7 +436,7 @@ export function BuildRig({ label, rig }: SceneProps) {
     wheelR,
     ground,
     packW,
-    packH: 20,
+    packH,
     packTone,
     ctrlW,
     drop,
