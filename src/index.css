@@ -968,27 +968,59 @@ a.card-plain:focus-visible {
   width: clamp(190px, 17vw, 250px);
   pointer-events: none;
   opacity: 0;
-  transform: translateY(12px);
-  transition:
-    opacity 0.28s ease,
-    transform 0.28s ease;
 }
 .ambient-review.is-shown {
-  opacity: 1;
-  transform: none;
+  animation: ambient-in var(--in, 0.62s) cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0s) both;
 }
-/* Three distinct gutter slots, so three cards can be on screen without overlap. */
+.ambient-review.is-leaving {
+  animation: ambient-out var(--out, 0.46s) ease-in both;
+}
+@keyframes ambient-in {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.97);
+  }
+  72% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes ambient-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.99);
+  }
+}
+/* Three distinct gutter slots, each with its own pace so the batch never
+   arrives or leaves as one mechanical block. */
 .ambient-slot-0 {
   left: clamp(12px, 2vw, 42px);
   top: 27vh;
+  --in: 0.62s;
+  --out: 0.44s;
+  --delay: 0s;
 }
 .ambient-slot-1 {
   right: clamp(12px, 2vw, 42px);
   top: 42vh;
+  --in: 0.78s;
+  --out: 0.56s;
+  --delay: 0.12s;
 }
 .ambient-slot-2 {
   left: clamp(12px, 2vw, 42px);
   top: 63vh;
+  --in: 0.55s;
+  --out: 0.5s;
+  --delay: 0.07s;
 }
 .ambient-card {
   padding: 13px 15px;

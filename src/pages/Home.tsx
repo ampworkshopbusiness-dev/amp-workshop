@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { categories, coverage, site, symptoms } from "../data";
 import type { Category, Symptom } from "../data/types";
 import { copy } from "../data/copy";
+import { AmbientReviews } from "../components/money/AmbientReviews";
 import { Scene } from "../components/anim/Scene";
 import { CoveragePanel } from "../components/ui/CoveragePanel";
 import { AlsoVehicles, AlsoVehiclesLine, AlsoVehiclesNote } from "../components/ui/AlsoVehicles";
@@ -72,6 +73,7 @@ export function Home() {
   return (
     <>
       <section data-reveal className="page stack stack-3 amp-hero" style={{ paddingTop: 36 }}>
+        <AmbientReviews />
         <div className="amp-hero-top">
           <div className="stack stack-3">
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>

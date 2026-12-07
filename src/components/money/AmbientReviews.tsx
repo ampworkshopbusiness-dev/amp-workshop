@@ -18,21 +18,29 @@ function parts(line: string): { stars: string; note: string } {
 
 export function AmbientReviews() {
   const items = copy.reviews.items;
-  /** Up to three visible at once, each in its own gutter slot. */
+  /** Up to three visible at once, each in its own gutter slot. `leaving` lets the
+   *  exit animation finish before the cards are removed from the DOM. */
   const [visible, setVisible] = useState<number[]>([]);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     if (!items.length) return;
     let showTimer = 0;
+    let exitTimer = 0;
     let gapTimer = 0;
     let at = 0;
 
     const cycle = () => {
       setVisible([at % items.length, (at + 1) % items.length, (at + 2) % items.length].slice(0, 3));
+      setLeaving(false);
       at = (at + 3) % items.length;
       showTimer = window.setTimeout(() => {
-        setVisible([]);
-        gapTimer = window.setTimeout(cycle, 2200);
+        /* Each card runs its own exit duration in CSS; 600ms covers the slowest. */
+        setLeaving(true);
+        exitTimer = window.setTimeout(() => {
+          setVisible([]);
+          gapTimer = window.setTimeout(cycle, 2200);
+        }, 600);
       }, 3400);
     };
 
@@ -40,6 +48,7 @@ export function AmbientReviews() {
     gapTimer = window.setTimeout(cycle, 4500);
     return () => {
       window.clearTimeout(showTimer);
+      window.clearTimeout(exitTimer);
       window.clearTimeout(gapTimer);
     };
   }, [items.length]);
@@ -53,7 +62,7 @@ export function AmbientReviews() {
         return (
           <aside
             key={`${i}-${slot}`}
-            className={`ambient-review ambient-slot-${slot} is-shown`}
+            className={`ambient-review ambient-slot-${slot} ${leaving ? "is-leaving" : "is-shown"}`}
             aria-hidden="true"
           >
             <div className="ambient-card">

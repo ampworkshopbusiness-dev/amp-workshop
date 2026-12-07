@@ -3,7 +3,6 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { SettingsDock } from "./ui/SettingsDock";
 import { MessageDock } from "./ui/MessageDock";
 import { FxLayer } from "./ui/FxLayer";
-import { AmbientReviews } from "./money/AmbientReviews";
 import type { CSSProperties, ReactNode } from "react";
 import { site } from "../data/categories";
 import { copy } from "../data/copy";
@@ -142,7 +141,6 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      {pathname !== "/dev" && <AmbientReviews />}
       {seoLive && (
         <script
           type="application/ld+json"
