@@ -1066,7 +1066,6 @@ export const copy = {
         safetyTitle: "Active safety warnings",
         safetyBody:
           "Every mod you've enabled carries a risk. The warnings below are not exhaustive - read your maker's ratings and the rules where you ride before changing anything.",
-        sceneNote: "The drawing shows the base bike. Mods change the numbers, not the silhouette.",
     },
   },
 

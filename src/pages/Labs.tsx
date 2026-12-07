@@ -234,23 +234,6 @@ function TuningTab() {
 function ModsTab() {
   return (
     <>
-      <LabBox
-        id="mods"
-        animation="build-rig"
-        label={copy.labs.mods.sceneLabel}
-        maxWidth={320}
-        rig={{
-          body: "moto",
-          tireDiameterIn: 26,
-          wattHours: 600,
-          volts: 48,
-          motorWatts: 750,
-          travelMm: 80,
-          rearTravelMm: 60,
-          rearShock: true,
-          controllerAmps: 25,
-        }}
-      />
       <ModsLab />
       <After>
         <div>
