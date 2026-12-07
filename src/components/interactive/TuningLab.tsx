@@ -39,6 +39,19 @@ const WARN = "var(--warn)";
 const DANGER = "var(--danger)";
 const BLUE = "var(--info)";
 
+/**
+ * Power-based color coding: gradient from white (low power) to intense red (high power).
+ * Used for motors, controllers, and batteries to show relative power at a glance.
+ */
+function powerColor(watts: number, maxWatts: number = 10000): string {
+  const intensity = Math.min(1, watts / maxWatts);
+  // Interpolate from white (low) to red (high)
+  const r = 255;
+  const g = Math.round(255 * (1 - intensity));
+  const b = Math.round(255 * (1 - intensity));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 const p = copy.labs.tuning.panel;
 const OBJECTIVES = Object.keys(TUNE_OBJECTIVES) as TuneObjectiveId[];
 const HARD = new Set(["overvolt", "wound", "clearance"]);
@@ -86,12 +99,13 @@ function Pick({
   accent = VOLT,
 }: {
   label: string;
-  items: { id: string; label: string }[];
+  items: { id: string; label: string; itemColor?: string }[];
   value: string;
   onPick: (id: string) => void;
   note?: string;
   accent?: string;
 }) {
+  const chosen = items.find((i) => i.id === value);
   return (
     <div style={{ display: "grid", gap: 6 }}>
       <label className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
@@ -108,12 +122,12 @@ function Pick({
           fontSize: 14,
           borderRadius: 10,
           background: "var(--panel)",
-          color: "var(--text)",
+          color: chosen?.itemColor || "var(--text)",
           border: `1px solid color-mix(in oklab, ${accent} 38%, var(--line))`,
         }}
       >
         {items.map((item) => (
-          <option key={item.id} value={item.id}>
+          <option key={item.id} value={item.id} style={{ color: item.itemColor || "var(--text)" }}>
             {item.label}
           </option>
         ))}
@@ -440,7 +454,7 @@ export function TuningLab() {
                 label={TUNE_CONTROLS.drive.motor.label}
                 value={cfg.motorId}
                 onPick={(value) => setControl("motor", value)}
-                items={motorKits.map((m) => ({ id: m.id, label: `${partLabel(m)} · ${m.watts}W` }))}
+                items={motorKits.map((m) => ({ id: m.id, label: `${partLabel(m)} · ${m.watts}W`, itemColor: powerColor(m.watts) }))}
                 note={chosenMotor.note}
               />
             </Field>
@@ -449,7 +463,7 @@ export function TuningLab() {
                 label={TUNE_CONTROLS.drive.controller.label}
                 value={cfg.controllerId}
                 onPick={(value) => setControl("controller", value)}
-                items={controllers.map((c) => ({ id: c.id, label: `${partLabel(c)} · ${c.batteryAmps}A · ${c.voltMax}V` }))}
+                items={controllers.map((c) => ({ id: c.id, label: `${partLabel(c)} · ${c.batteryAmps}A · ${c.voltMax}V`, itemColor: powerColor(c.phaseAmps * c.voltMax, 15000) }))}
                 note={chosenController.note}
               />
             </Field>
