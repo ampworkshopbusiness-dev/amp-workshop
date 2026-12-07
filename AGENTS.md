@@ -9,8 +9,12 @@ flow, [docs/CONTENT-GUIDE.md](docs/CONTENT-GUIDE.md) for content and images,
 
 ## Never
 
-- `npm run deploy`, `npm run deploy:watch`, or `wrangler pages deploy`. Publishing is the owner's call.
-- `main`. Branch, push, open a pull request; the owner reviews the diff on a phone.
+- Committing straight onto `main`, or merging a PR whose gates have not been seen to pass. Branch, push,
+  open the pull request, merge it once the four gates and a 390px browser pass are green — then ship it,
+  see **Ship** below. (Publishing was handed to the agent by the owner on 2026-12-07.)
+- Two `npm run deploy` runs in flight at once. Check `ps -eo command | grep -i "pages deploy"` first; a
+  collision leaves the alias serving HTML where a JS module belongs, so the site loads with zero
+  hydration while every page still returns 200.
 - Reading, printing, or pasting `.dev.vars`, `.env*`, or any `DEV_` secret. `DEV_PASSCODE` has no
   built-in fallback by design — do not add one back.
 - Inventing a price, spec, torque, or part. Numbers in `src/data` are dated public-listing estimates and
@@ -35,19 +39,33 @@ verification story. `builds:check` takes ~4s and is the only thing that catches 
 - `npm run preview` then check **390px wide**. This site is read on a phone at a workbench. On the live
   host a bare path answers 308 to the trailing-slash URL — that is Pages, not a broken route.
 
+## Ship
+
+Merging `main` is what the owner reads as "shipped", so publish immediately after the merge — do not wait
+to be asked. `npm run deploy` builds with `VITE_SITE_URL` set and uploads `dist`; run it from a checkout
+of merged `main`, never from a feature branch.
+
+- Prove the live host, not the upload. Fetch `https://ampworkshop.pages.dev/<page>/` and the per-deployment
+  hostname the deploy prints, and confirm both show the change.
+- Then fetch one `/assets/index-*.js` and check `content_type` is `application/javascript`. A `text/html`
+  answer means the alias is serving a module as a page — the site looks fine and never hydrates.
+- Nothing to publish for a docs-only merge. Say "no deploy needed" instead of churning a build.
+- `npm run deploy:watch` is for a machine somebody is sitting at. Leave it to the owner.
+
 ## Traps
 
 - **The KV overlay outranks the bundle.** A merged copy change can deploy and still be invisible. The
   fix is `npm run bake` (folds published patches into `src/data`, refuses ambiguity) followed by the
   owner emptying the overlay in `/dev`. A contribution must never write to KV.
-- **Physics lives in `src/lib/speedModel.ts` and nowhere else.** `buildModel.ts` only chooses inputs.
-  A second model makes the speed lab and the build lab disagree about one bike.
+- **Physics lives in `src/lib/speedModel.ts` and nowhere else.** `buildModel.ts` and `tuneModel.ts` only
+  choose inputs. A second model makes the speed lab, the build lab and the tuning lab disagree about one
+  bike.
 - **Visible strings live in `src/data`.** A literal typed into JSX cannot be edited from a phone. A leaf
   must be registered in `src/data/content.ts` to be editable at all, and the panel edits an existing
   entry — it can never add one, so a new list needs its own content root.
-- **`BuildIssue` carries `kind` + `numbers`, never sentences.** Wording belongs in
-  `copy.labs.build.panel.issues`. A new warning kind must also be added to `FIGURE_KEYS` in
-  `scripts/check-builds.mjs`, which fails on purpose when it is missing.
+- **`BuildIssue` and `TuneIssue` carry `kind` + `numbers`, never sentences.** Wording belongs in
+  `copy.labs.build.panel.issues` and `copy.labs.tuning.panel.issues`. A new warning kind must also be
+  added to `FIGURE_KEYS` in `scripts/check-builds.mjs`, which fails on purpose when it is missing.
 - **Scenes are hand-written SVG** in `src/components/anim/`, SMIL-driven so reduced-motion works
   (`Scene.tsx` explains why not CSS). No animation library, no Lottie. The one exception is the home
   hero's bodywork, which paints `public/img/hero-bike.png` through a mask — rebuild that asset with
@@ -59,12 +77,19 @@ verification story. `builds:check` takes ~4s and is the only thing that catches 
   (`workshop.tsx:45`), a hand is one flat mass and never individual fingers (`throttle.tsx:113`).
 - **Card order is deliberate:** a scene sits below the words that name it — except the lab boxes, which
   put the animation first on purpose. Do not "harmonise" them back.
+- **A new lab is wired in five places and only one of them is checked.** `LABS` in `LabTabs.tsx` defines
+  `LabId`, and `LAB_SHOP: Record<LabId, …>` in `Labs.tsx` is the only typed one, so it is the only missing
+  entry the compiler can see. `PANELS` and `PREVIEWS` are `Record<string, …>`, and `PREVIEWS[l.id].animation`
+  is read unguarded (`Labs.tsx:290`) — a missing key there is a blank page, not a build error.
+  `MAX_LABS` in `functions/api/customer.ts` is a bare number: raise it with the count, or a saved experiment
+  list quietly loses the newest lab.
 - `functions/` runs on Workers, not Node: no Node builtins. `npm run typecheck` covers it.
 - New routes must be added to `src/config/pages.ts` or they are not pre-rendered and crawl badly.
 - American spelling is house style. AI images are `kind: "illustrative"` and never `photo`.
 
 ## Definition of done
 
-Four gates pass, the flow actually works at 390px, and the diff is no bigger than the ask. If you could
-not open a browser, say "not visually verified" — never claim pixels you did not see. When a command in
-this file stops working, fix this file in the same change.
+Four gates pass, the flow actually works at 390px, the diff is no bigger than the ask, and the change is
+merged and live — with the live host fetched afterwards to prove it, or a sentence saying why no publish was
+needed. If you could not open a browser, say "not visually verified" — never claim pixels you did not see.
+When a command in this file stops working, fix this file in the same change.
