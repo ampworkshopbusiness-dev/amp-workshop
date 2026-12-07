@@ -205,8 +205,23 @@ export function ModsLab() {
         </div>
       )}
 
-      <div style={{ display: "grid", gap: 10 }}>
-        <Scene animation="build-rig" label={p.sceneLabel} />
+      <div style={{ display: "grid", gap: 10, maxWidth: 320 }}>
+        <Scene
+          animation="build-rig"
+          bare
+          label={p.sceneLabel}
+          rig={{
+            body: "moto",
+            tireDiameterIn: 26,
+            wattHours: 600,
+            volts: 48,
+            motorWatts: 750,
+            travelMm: 80,
+            rearTravelMm: 60,
+            rearShock: true,
+            controllerAmps: 25,
+          }}
+        />
         <p className="muted" style={{ margin: 0, fontSize: 12, lineHeight: 1.5 }}>{p.sceneNote}</p>
       </div>
     </div>

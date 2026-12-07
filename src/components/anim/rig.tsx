@@ -235,35 +235,6 @@ const fatTireUnsprung = (g: Geo) => (
   </>
 );
 
-/* ---------------------------------------------------------------- full susp */
-
-/**
- * The full-suspension frame, traced from the owner's studio reference: the
- * photo's own outline - bars over the front triangle, a saddle behind them,
- * and a rear linkage whose gaps the evenodd holes keep open. Its front tire
- * is white-on-white like the rest of this studio set, so the front axle
- * comes from the config's manual anchor and the runtime arch cut opens the
- * wheel bay. The pack rides in the down tube, the controller under the
- * saddle, and the cyan shock overlays the traced linkage for the legend.
- */
-const fullSusSprung = (g: Geo) => (
-  <>
-    {tracedSprung(TRACES["full-sus"], "arch-cut-full-sus")}
-    {pack(g, 130 - g.packW / 2, 86)}
-    {controller(g, 132, 68)}
-    {/* the rear shock, drawn along the traced linkage: cyan is the legend's suspension */}
-    {tube(`M${g.rearAxle.x + 52} ${g.rearAxle.y + 4} L${g.rearAxle.x + 30} ${g.rearAxle.y - g.wheelR * 0.55}`, 5, CYAN)}
-    <circle cx={g.rearAxle.x + 56} cy={g.rearAxle.y + 6} r="3.6" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
-  </>
-);
-
-const fullSusUnsprung = (g: Geo) => (
-  <>
-    {tracedMask(g, TRACES["full-sus"], "arch-cut-full-sus")}
-    {stanchion(g, steerAxis(g, g.frontAxle.y - 70, 0.36), g.frontAxle, 6)}
-  </>
-);
-
 /* ------------------------------------------------------------------ minibike */
 
 /**
@@ -340,12 +311,9 @@ const motoUnsprung = (g: Geo) => {
  * The shapes are traced from the owner's studio reference photos by
  * scripts/trace-frames.ps1 - threshold, components, boundary walk, simplify -
  * so each silhouette is the photo's own outline, mapped onto the rig's axles.
- * The diamond and full-suspension bodies are still drawn by hand; their
- * silhouettes are ordinary bicycles and the hand is quicker than the camera.
  */
 const BODIES: Record<FrameBody, { sprung: (g: Geo) => ReactNode; unsprung: (g: Geo) => ReactNode }> = {
   "fat-tire": { sprung: fatTireSprung, unsprung: fatTireUnsprung },
-  "full-sus": { sprung: fullSusSprung, unsprung: fullSusUnsprung },
   minibike: { sprung: minibikeSprung, unsprung: minibikeUnsprung },
   moto: { sprung: motoSprung, unsprung: motoUnsprung },
 };
