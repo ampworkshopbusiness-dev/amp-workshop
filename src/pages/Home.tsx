@@ -88,6 +88,7 @@ export function Home() {
                 className="chip"
                 style={{ color: "var(--volt)", textDecoration: "none", borderColor: "color-mix(in oklab, var(--volt) 35%, transparent)" }}
                 aria-label={`${copy.home.ratingValue} from ${copy.home.reviewCount}`}
+                title={copy.reviews.summary}
               >
                 <span aria-hidden>{copy.home.ratingStar}</span> {copy.home.ratingValue} · {copy.home.reviewCount}
               </Link>

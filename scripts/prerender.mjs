@@ -66,6 +66,11 @@ function applyHead(html, meta) {
     `<meta property="og:title" content="${attr(meta.title)}" />`,
     `<meta property="og:description" content="${attr(meta.description)}" />`,
   ];
+  if (meta.noindex) {
+    // The hidden routes ship as files but stay out of the index: robots.txt
+    // disallows them, and the page itself has to agree.
+    injected.push(`<meta name="robots" content="noindex" />`);
+  }
   if (origin) {
     const url = `${origin}${meta.path}`;
     injected.push(
@@ -120,10 +125,38 @@ for (const path of routes) {
 }
 
 /*
+ * The hidden client-only routes as real files. A _redirects rewrite to
+ * /index.html answers these with a 308 chain to "/" on Cloudflare Pages - the
+ * Account link opening the home page, again - so they get prerendered instead:
+ * the file answers 200 with the signed-out shell, and React takes over from
+ * there exactly as it did under the SPA catch-all.
+ */
+for (const path of ["/account", "/dev"]) {
+  const markup = renderRoute(path);
+  if (!markup.includes("<main") || markup.includes("Nothing at that address")) {
+    console.error(`[prerender] ${path} did not render its own page - check src/routes.tsx.`);
+    process.exit(1);
+  }
+  const meta = pageMeta(path);
+  if (meta.path !== path) {
+    console.error(`[prerender] ${path} has no entry in src/config/pages.ts (got ${meta.path}).`);
+    process.exit(1);
+  }
+  const page = applyHead(shell, meta).replace(
+    /<div id="root"><\/div>/,
+    () => `<div id="root">${markup}</div>`,
+  );
+  const target = resolve(root, "dist", path.slice(1), "index.html");
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, page);
+  written += 1;
+}
+
+/*
  * The 404 file. Cloudflare Pages serves dist/404.html - with a real 404 status -
  * for any address that matches no file, which is what lets public/_redirects drop
  * its SPA catch-all: a mistyped URL now answers 404 instead of the home page
- * wearing a 200. Only the two client-only routes keep their shell rewrites.
+ * wearing a 200.
  */
 const missing = renderRoute("/definitely-not-a-real-page");
 if (!missing.includes("Nothing at that address")) {
@@ -141,7 +174,6 @@ if (origin) {
     .replace(/\s*<link rel="canonical"[^>]*>/, "")
     .replace(/\s*<meta property="og:url"[^>]*>/, "");
 }
-missingPage = missingPage.replace("</head>", `    <meta name="robots" content="noindex" />\n  </head>`);
 writeFileSync(resolve(root, "dist/404.html"), missingPage);
 written += 1;
 
