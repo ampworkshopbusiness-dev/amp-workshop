@@ -918,6 +918,69 @@ a.card-plain:focus-visible {
 [data-motion="calm"] .aw-glow {
   animation: none;
 }
+
+/* ------------------------------------------------------------------ *
+ * Compact affiliate rows with a hover preview - the codes page and
+ * the labs get one line per part, and the honest detail (why, the
+ * check before ordering, the exact search) rides in a popover.
+ * Hover shows it, focus shows it for keyboards, and a touch screen
+ * just opens the search: nothing important is hover-only.
+ * ------------------------------------------------------------------ */
+.part-row {
+  position: relative;
+  min-width: 0;
+}
+.part-row-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--panel) 65%, var(--bg));
+  color: var(--text);
+  text-decoration: none;
+  font-size: 13.6;
+  font-weight: 620;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+.part-row-link:hover,
+.part-row-link:focus-visible {
+  border-color: color-mix(in oklab, var(--volt) 40%, var(--line));
+  background: color-mix(in oklab, var(--volt) 8%, var(--panel));
+  transform: translateY(-1px);
+}
+.part-row-icon {
+  display: inline-flex;
+  color: var(--volt);
+}
+.part-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 50;
+  width: min(340px, calc(100vw - 48px));
+  padding: 13px 15px;
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  background: var(--well-deep);
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.85);
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
+}
+.part-row:hover .part-pop,
+.part-row-link:focus-visible + .part-pop,
+.part-row:focus-within .part-pop {
+  opacity: 1;
+  transform: none;
+}
 [data-motion="off"] [data-fx-in="wait"] {
   opacity: 1;
   transform: none;

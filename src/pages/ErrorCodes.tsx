@@ -7,8 +7,18 @@ import { site } from "../data/categories";
 import { copy } from "../data/copy";
 import { Scene } from "../components/anim/Scene";
 import { rich } from "../components/ui/Rich";
+import { PartLinkRow } from "../components/money/Parts";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
+
+/** Which sticker each fault mechanism's parts wear, by the class id. */
+const PART_CATEGORY: Record<string, string> = {
+  undervoltage: "electrical",
+  mosfet: "controller",
+  hall: "motor",
+  "brake-cut": "brakes",
+  comms: "display",
+};
 
 /**
  * The three "before you search" cards, by position: the wording is content, the color is
@@ -101,6 +111,18 @@ function ClassCard({ f }: { f: FaultClass }) {
             {rich(f.fix)}
           </p>
         </div>
+        {f.parts && f.parts.length > 0 && (
+          <div>
+            <span className="t-kicker" style={{ "--tone": "var(--rose)" } as React.CSSProperties}>
+              {copy.codes.partsTitle}
+            </span>
+            <div style={{ display: "grid", gap: 7, marginTop: 8 }}>
+              {f.parts.map((p) => (
+                <PartLinkRow key={p.name} part={p} categoryId={PART_CATEGORY[f.id]} />
+              ))}
+            </div>
+          </div>
+        )}
         <p
           className="t-sm"
           style={{

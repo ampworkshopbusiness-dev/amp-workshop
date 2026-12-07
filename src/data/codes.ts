@@ -1,4 +1,4 @@
-import type { AnimationKey, Severity } from "./types";
+import type { AnimationKey, PartRef, Severity } from "./types";
 
 /**
  * The fault-code reference behind `/codes`.
@@ -76,6 +76,11 @@ export interface FaultClass {
   fix: string;
   /** Where this stops being a weekend job. */
   escalate: string;
+  /**
+   * What a driveway fix usually consumes. Absent on the classes that are adjustments
+   * or diagnosis-only, because a parts row that sells nothing is the honest row.
+   */
+  parts?: PartRef[];
   severity: Severity;
   costEstUsd: [number, number];
   /** Symptom ids whose wizard covers this. */
@@ -106,6 +111,16 @@ export const faultClasses: FaultClass[] = [
       "Check the cutoff threshold in the tuning app if the controller has one - a number above about 41.5V on 13S makes the bike quit early and steals real range.",
     ],
     fix: "Tighten and clean the discharge path first: the connector, the BMS board leads, any inline switch or fuse holder. That is free and it is the most common cause on a bike that has been rained on. Then either raise the pack's health (a balanced charge cycle, or a rebuild if one group is down) or set the cutoff back to a sane floor. 13S should not cut above 41.5V.",
+    parts: [
+      {
+        name: "A multimeter that reads DC volts",
+        why: "Every check on this page is a voltage comparison, and the meter is the entire toolkit. A backlight is worth having for checking under a deck.",
+        beforeBuying:
+          "Auto-ranging with a DC voltage range past 100V covers any e-bike pack. A ten-dollar meter with the same spec is the same tool with shorter leads.",
+        search: "digital multimeter auto ranging DC voltage backlight",
+        estCostUsd: [12, 45],
+      },
+    ],
     escalate: "A pack with one group sagging 0.5V or more under load is finished. Charging it repeatedly is a fire risk, not a repair - stop and get it opened by someone who does this for a living.",
     relatedSymptoms: ["range-collapse", "power-cuts", "wont-charge"],
   },
@@ -149,6 +164,16 @@ export const faultClasses: FaultClass[] = [
       "Check what killed it before replacing it: pinch in the phase cable, a corroded connector arcing, or settings above what the motor takes.",
     ],
     fix: "Replace the controller, or have the board repaired by someone who has the right fets and a hot-air station. Filing the code away and re-setting the limits will not work - a shorted switch is a shorted switch.",
+    parts: [
+      {
+        name: "Replacement controller, matched to the bike",
+        why: "A shorted switch cannot be reset away; the board is the part. Matched honestly, it is also the cheaper half of a motor-and-controller pair.",
+        beforeBuying:
+          "Voltage (36/48/60/72V), rated current, and the connector family - phase, hall, display - all have to match the harness. A controller that pairs to its own display strand is the wrong part for a bike you want to keep.",
+        search: "ebike brushless motor controller 48V replacement waterproof",
+        estCostUsd: [35, 160],
+      },
+    ],
     escalate: "Stop riding a bike that drags. A shorted phase leg pulls uncontrolled current from a pack with no BMS reason to cut it off. That is how a battery pack in a garage gets hot enough to vent.",
     relatedSymptoms: ["motor-dead", "hub-noise"],
   },
@@ -169,6 +194,23 @@ export const faultClasses: FaultClass[] = [
       "Note where in the rotation it fails. A dead spot at exactly one position per rev is a hall element; random is a connector.",
     ],
     fix: "Repair the wire at the strain point rather than splicing mid-run, and replace the hall board if a signal is genuinely dead. Some controllers have a sensorless mode that runs without halls; it is a way to get home, not a repair, and it is rough at low speed.",
+    parts: [
+      {
+        name: "Hall sensor board for the hub",
+        why: "One dead element kills the whole pattern, and the board is a cheap part inside an expensive hub.",
+        beforeBuying:
+          "Boards are sold by degree spacing - 60 or 120 - and by magnet pitch. Read the old board's markings or the motor's spec before ordering; a board with the right plug but the wrong spacing runs worse than the dead one.",
+        search: "hub motor hall sensor board 120 degree replacement",
+        estCostUsd: [8, 30],
+      },
+      {
+        name: "Waterproof 5-pin hall connector set",
+        why: "More of these faults are the plug than the element, and a fresh sealed connector at the strain point outlives a splice.",
+        beforeBuying: "Count the pins and match the keying - phase and hall plugs are near-twins and only the key differs.",
+        search: "ebike hall connector 5 pin waterproof set",
+        estCostUsd: [5, 20],
+      },
+    ],
     escalate: "The hall board lives inside the hub under the stator. Opening a hub needs the right puller and a careful hand with the magnets, and a dropped rotor is a new bill. This is the check that is worth paying for.",
     relatedSymptoms: ["motor-dead", "hub-noise", "assist-lag"],
   },
@@ -211,6 +253,16 @@ export const faultClasses: FaultClass[] = [
       "If the bike has a twist throttle with a cutoff in the grip, roll it with the connector unplugged to separate the two circuits.",
     ],
     fix: "Adjust the lever so the pad clears the rotor, replace the switch, or clean and dry the connector. On a bike where the rider wants assist to survive a light brake touch - a dirt bike with a rear cutoff, say - the behavior is a firmware setting rather than a fault.",
+    parts: [
+      {
+        name: "Brake cutoff sensor pair",
+        why: "A switch that stays wet or swollen holds the bike in cut state forever; the sensor is a ten-minute swap at the lever.",
+        beforeBuying:
+          "Match the type: mechanical switch at the lever boss, or magnetic sensor with its magnet. Hydraulic levers almost always take the magnetic kind, and the magnet gap matters.",
+        search: "ebike brake cutoff sensor magnetic hydraulic lever",
+        estCostUsd: [7, 25],
+      },
+    ],
     escalate: "If assist stays dead with both brake connectors unplugged, the signal is coming from somewhere else - a throttle circuit or the controller's own input - and that belongs to the electrical wizard rather than this page.",
     relatedSymptoms: ["motor-dead", "brake-feel", "power-cuts"],
   },
@@ -252,6 +304,22 @@ export const faultClasses: FaultClass[] = [
       "Unplug and re-seat every display and controller connector once with the power off. Corroded pins that were re-seated in the past can look fine and still be intermittent.",
     ],
     fix: "Re-seat or re-crimp the pin, replace the coil cable, dry the connector and put a film of dielectric grease in it. A damaged data wire is usually repaired at the plug end rather than mid-cable, because mid-cable splices in a flexing harness come back.",
+    parts: [
+      {
+        name: "Contact cleaner and dielectric grease",
+        why: "Half of comms faults are a wet plug; cleaning and sealing one is the repair, not the preamble.",
+        beforeBuying: "Any electronics-grade contact cleaner works. The grease is dielectric - it seals without conducting, so a normal conductive grease is the wrong tube.",
+        search: "electrical contact cleaner dielectric grease connector",
+        estCostUsd: [8, 18],
+      },
+      {
+        name: "Display extension or coil cable",
+        why: "A pinched data line comes back every ride until the cable is replaced, and the run is the cheap part.",
+        beforeBuying: "Match the connector at both ends and the pin count - displays are not interchangeable across brands even when the plug looks the same.",
+        search: "ebike display extension cable connector repair",
+        estCostUsd: [8, 30],
+      },
+    ],
     escalate: "If the 5V supply is missing, the short may be inside the controller's regulator rather than in the cable. That is a board-level question, and the cheapest test is a known-good display on the same plug.",
     relatedSymptoms: ["display-errors", "power-cuts", "vooc-no-connect"],
   },
