@@ -1780,7 +1780,15 @@ ol.mk {
 /* The coverage panel's three cells. The booking form used to be the last item in the
    rail, which is narrower than the map and taller than it - so the form was crowded
    under the drive-cost card while the space under the map stayed empty. Row 2 now
-   holds the form under the map, and the rail spans both rows beside it. */
+   holds the form under the map, and the rail spans both rows beside it.
+   The drop-off note is inside that second cell rather than the rail: it is the
+   argument for the form, so it sits directly above it at every width. */
+.coverage-book {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  min-width: 0;
+}
 .coverage-grid > .coverage-map {
   order: 1;
 }
