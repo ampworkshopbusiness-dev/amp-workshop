@@ -196,6 +196,41 @@ function accountMeta(): PageMeta {
   };
 }
 
+/**
+ * The three policy documents, which share one component and differ only by pathname.
+ * The descriptions are written out rather than derived from the copy because a search
+ * snippet for a policy page should say what is answered there, not quote a heading.
+ */
+const LEGAL_META: Record<string, PageMeta> = {
+  "/terms": {
+    title: `Terms of use - ${site.brand}`,
+    description: summarize(
+      "What the site is for, what a repair costs and how it is booked, how the membership renews and cancels, and what a one-person shop can and cannot promise.",
+    ),
+    path: "/terms",
+    type: "website",
+    image: absolute("/og.png"),
+  },
+  "/privacy": {
+    title: `Privacy - ${site.brand}`,
+    description: summarize(
+      "What this site holds about you, what it never collects, who else sees a piece of it, and how long each record lives before it expires on its own.",
+    ),
+    path: "/privacy",
+    type: "website",
+    image: absolute("/og.png"),
+  },
+  "/refund": {
+    title: `Refunds and cancellations - ${site.brand}`,
+    description: summarize(
+      "How to stop a renewing membership, what happens to a period already paid for, and what to expect when a repair did not hold.",
+    ),
+    path: "/refund",
+    type: "website",
+    image: absolute("/og.png"),
+  },
+};
+
 export function guideMeta(slug: string): PageMeta | undefined {
   const symptom = symptomBySlug.get(slug);
   if (!symptom) return undefined;
@@ -218,6 +253,9 @@ const STATIC: Record<string, () => PageMeta> = {
   "/service": serviceMeta,
   "/labs": () => LABS,
   "/passes": passesMeta,
+  "/terms": () => LEGAL_META["/terms"],
+  "/privacy": () => LEGAL_META["/privacy"],
+  "/refund": () => LEGAL_META["/refund"],
   "/account": accountMeta,
   "/dev": devMeta,
 };

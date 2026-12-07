@@ -6,7 +6,7 @@ import {
   captchaDenied,
   captchaOk,
   clipText as clip,
-  clientIp,
+  clientKey,
   gated,
   json,
   newCode,
@@ -143,7 +143,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
      * real code, and charging a KV write for every honest page view would spend the daily
      * allowance on traffic instead of on the guessing this limit exists to slow down.
      */
-    const room = await throttle(env, `guess:${clientIp(request)}`, MISS_LIMIT, MISS_WINDOW_S);
+    const room = await throttle(env, `guess:${await clientKey(request, "guess")}`, MISS_LIMIT, MISS_WINDOW_S);
     if (!room.allowed) return gated(room.retryAfter);
     return missing("No saved bike under that code. It may have expired.");
   }
@@ -185,7 +185,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (captchaConfigured(env) && !(await captchaOk(request, env, body.turnstile))) {
       return captchaDenied();
     }
-    const room = await throttle(env, `create:${clientIp(request)}`, CREATE_LIMIT, CREATE_WINDOW_S);
+    const room = await throttle(env, `create:${await clientKey(request, "create")}`, CREATE_LIMIT, CREATE_WINDOW_S);
     if (!room.allowed) return gated(room.retryAfter);
   }
 
@@ -243,7 +243,7 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
   // The code is the credential, so the rate limit is what stands between a stranger and
   // a sweep of the eight-hundred-million possibilities. KV throttling is eventually
   // consistent, which is enough to make that arithmetic unpleasant rather than impossible.
-  const room = await throttle(env, `delete:${clientIp(request)}`, DELETE_LIMIT, CREATE_WINDOW_S);
+  const room = await throttle(env, `delete:${await clientKey(request, "delete")}`, DELETE_LIMIT, CREATE_WINDOW_S);
   if (!room.allowed) return gated(room.retryAfter);
   await env.AMP_DEV.delete(CUST_PREFIX + code);
   return json({ ok: true }, 200, { "cache-control": "no-store" });

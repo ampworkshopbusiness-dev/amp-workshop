@@ -290,4 +290,6 @@ const COPY_PAGES: Record<string, string> = {
   gate: "locked guide sections",
   lead: "the booking form",
   suggest: "the suggestion box",
+  legal: "/terms, /privacy, /refund",
+  consent: "next to the buy buttons",
 };

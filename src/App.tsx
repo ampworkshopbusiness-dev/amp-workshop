@@ -23,6 +23,7 @@ const LOADERS: Record<PageName, () => Promise<{ default: ComponentType }>> = {
   passes: () => import("./pages/Passes").then((m) => ({ default: m.Passes })),
   account: () => import("./pages/Account").then((m) => ({ default: m.Account })),
   service: () => import("./pages/Service").then((m) => ({ default: m.Service })),
+  legal: () => import("./pages/Legal").then((m) => ({ default: m.Legal })),
   labs: () => import("./pages/Labs").then((m) => ({ default: m.Labs })),
   dev: () => import("./pages/Dev").then((m) => ({ default: m.Dev })),
 };
@@ -43,6 +44,7 @@ const PAGES: Record<PageName, ComponentType> = {
   passes: lazy(LOADERS.passes),
   account: lazy(LOADERS.account),
   service: lazy(LOADERS.service),
+  legal: lazy(LOADERS.legal),
   labs: lazy(LOADERS.labs),
   dev: lazy(LOADERS.dev),
 };

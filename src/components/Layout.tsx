@@ -271,6 +271,35 @@ export function Layout({ children }: { children: ReactNode }) {
             </a>
           </div>
         </div>
+        {/* The policies a customer looks for before paying, on every page rather than
+            only next to the buy button - CalOPPA wants the privacy page reachable, not
+            merely existing. */}
+        <div
+          style={{
+            maxWidth: 1080,
+            margin: "0 auto",
+            padding: "0 20px 26px",
+            display: "flex",
+            gap: 14,
+            flexWrap: "wrap",
+            alignItems: "center",
+            borderTop: "1px solid var(--line)",
+            paddingTop: 14,
+          }}
+        >
+          <span className="muted" style={{ fontSize: 12.5 }}>
+            {copy.legal.footerLead}
+          </span>
+          <Link to="/terms" style={{ color: "var(--volt)", fontSize: 13 }}>
+            {copy.legal.termsLink}
+          </Link>
+          <Link to="/privacy" style={{ color: "var(--volt)", fontSize: 13 }}>
+            {copy.legal.privacyLink}
+          </Link>
+          <Link to="/refund" style={{ color: "var(--volt)", fontSize: 13 }}>
+            {copy.legal.refundLink}
+          </Link>
+        </div>
       </footer>
 
       <SettingsDock />

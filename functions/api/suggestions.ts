@@ -3,9 +3,10 @@ import {
   allowed,
   captchaConfigured,
   captchaDenied,
+  LEAD_TTL_S,
   captchaOk,
   clipText,
-  clientIp,
+  clientKey,
   denied,
   gated,
   json,
@@ -77,8 +78,17 @@ async function all(env: Env): Promise<Suggestion[]> {
   }
 }
 
+/*
+ * The whole box is one key, so the expiry is on the table rather than per row: it lapses
+ * 180 days after the newest suggestion arrives. That is weaker than a per-row TTL, and it
+ * is still a bound - before this, an unanswered suggestion with an email in it was held
+ * indefinitely, which is the one store on the site that was. Making it per-row would mean
+ * a key per suggestion and a rewrite of the panel's read path, for a table capped at 300.
+ */
 const save = (env: Env, list: Suggestion[]) =>
-  env.AMP_DEV.put(SUGGEST_KEY, JSON.stringify(list.slice(0, MAX_LIST)));
+  env.AMP_DEV.put(SUGGEST_KEY, JSON.stringify(list.slice(0, MAX_LIST)), {
+    expirationTtl: LEAD_TTL_S,
+  });
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   interface Post {
@@ -118,7 +128,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (captchaConfigured(env) && !(await captchaOk(request, env, body.turnstile))) {
     return captchaDenied();
   }
-  const room = await throttle(env, `suggest:${clientIp(request)}`, WRITE_LIMIT, WRITE_WINDOW_S);
+  const room = await throttle(env, `suggest:${await clientKey(request, "suggest")}`, WRITE_LIMIT, WRITE_WINDOW_S);
   if (!room.allowed) return gated(room.retryAfter);
 
   const suggestion: Suggestion = {

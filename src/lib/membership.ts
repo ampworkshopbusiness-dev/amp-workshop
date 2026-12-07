@@ -1,4 +1,4 @@
-import type { PlanId } from "../config/membership";
+import type { PlanId, RenewalConsent } from "../config/membership";
 
 /**
  * Browser half of membership and the anonymous counters.
@@ -65,10 +65,14 @@ export async function probeCheckout(): Promise<boolean> {
   }
 }
 
-export async function startCheckout(plan: PlanId, turnstile = ""): Promise<string> {
+export async function startCheckout(
+  plan: PlanId,
+  turnstile = "",
+  consent?: RenewalConsent,
+): Promise<string> {
   const out = await jsonCall<{ url?: string }>("/api/checkout", {
     method: "POST",
-    body: JSON.stringify({ plan, turnstile: turnstile || undefined }),
+    body: JSON.stringify({ plan, turnstile: turnstile || undefined, consent }),
   });
   if (!out.url) throw new Error("Stripe did not return a checkout page.");
   return out.url;
