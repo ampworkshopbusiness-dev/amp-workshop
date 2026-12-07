@@ -27,21 +27,22 @@ const VOLT = "var(--volt)";
  * The teeth are a dashed stroke rather than drawn teeth on purpose: as the radius animates, the
  * dashes redistribute around the circle, so a bigger ring automatically carries more of them. That
  * is the one fact about gearing nobody argues with, and it costs one attribute.
+ *
+ * Hub motors skip the crank and grow the rear wheel instead - the motor is the wheel, so gearing
+ * changes show as a bigger tire. Mid-drives keep the crank but the sprocket color shifts with the
+ * ratio, and the pedal disappears because the motor does the work.
  */
 const DUR = "4s";
 /** Hold, climb, hold, come back, hold. A leg that does not move cannot be eased wrongly. */
 const KEYS = "0;0.075;0.175;0.825;0.925;1";
 const SPLINES = "0 0 1 1; 0.4 0 0.6 1; 0 0 1 1; 0.4 0 0.6 1; 0 0 1 1";
 
-const BB = "94 138";
 const HUB = "240 130";
 const RING = [18, 18, 27, 27, 18, 18];
 const COG = 12;
 /** Bottom of the tire lands on the bench line, so the bike is standing on something. */
 const WHEEL = 46;
 
-/** Two crank turns to the wheel's four, distributed by the ratio each leg is riding. */
-const CRANK = [0, 72, 152, 568, 648, 720];
 const TURN = [0, 1440];
 /** A dash period is 12 + 12, and 13 of them is 312 units - one full loop of chain, no jump. */
 const CHAIN = "0;-312";
@@ -51,7 +52,20 @@ const angles = (list: number[], pivot: string) => list.map((d) => orbit(d, pivot
 /** Spokes, so the wheel's steady rate is the one thing the eye can lock onto. */
 const SPOKES = [0, 72, 144, 216, 288];
 
-export function TuneGears({ label }: SceneProps) {
+/**
+ * How much the sprocket grows per 0.1 of ratio change. The outer ring radius scales with this,
+ * so a taller gear visibly fills more of the drawing.
+ */
+const SPROCKET_GROWTH_PER_TENTH = 3;
+
+export function TuneGears({ label, motorKind, sprocketRatio }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number }) {
+  const isMid = motorKind === "mid";
+  const ratio = sprocketRatio ?? 1;
+  const sprocketGrowth = Math.max(0, (ratio - 1) * 10) * SPROCKET_GROWTH_PER_TENTH;
+  const ringRadius = RING.map((r) => r + sprocketGrowth);
+  /** Hub motors grow the rear wheel instead of the sprocket - the motor is the wheel. */
+  const hubWheelGrowth = isMid ? 0 : sprocketGrowth;
+
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
       <title>{label}</title>
@@ -59,14 +73,14 @@ export function TuneGears({ label }: SceneProps) {
       {/* the wheel, and nothing on this page changes its rate - the speed being held */}
       <g>
         <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={DUR} calcMode="linear" repeatCount="indefinite" />
-        <circle cx="240" cy="130" r={WHEEL} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" />
+        <circle cx="240" cy="130" r={WHEEL + hubWheelGrowth} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" />
         {SPOKES.map((deg) => (
           <line
             key={deg}
             x1="240"
             y1="130"
-            x2={240 + (WHEEL - 5) * Math.cos((deg * Math.PI) / 180)}
-            y2={130 + (WHEEL - 5) * Math.sin((deg * Math.PI) / 180)}
+            x2={240 + (WHEEL + hubWheelGrowth - 5) * Math.cos((deg * Math.PI) / 180)}
+            y2={130 + (WHEEL + hubWheelGrowth - 5) * Math.sin((deg * Math.PI) / 180)}
             stroke={STRUCT}
             strokeWidth="2"
             opacity="0.6"
@@ -85,11 +99,11 @@ export function TuneGears({ label }: SceneProps) {
        */}
       <g stroke={VOLT} strokeWidth="3.2" strokeLinecap="round" strokeDasharray="12 12">
         <line x1="94" y1="120" x2="240" y2={130 - COG}>
-          <animate attributeName="y1" values={RING.map((r) => 138 - r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
+          <animate attributeName="y1" values={ringRadius.map((r) => 138 - r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
           <animate attributeName="stroke-dashoffset" values={CHAIN} dur={DUR} calcMode="linear" repeatCount="indefinite" />
         </line>
         <line x1="240" y1={130 + COG} x2="94" y2="156">
-          <animate attributeName="y2" values={RING.map((r) => 138 + r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
+          <animate attributeName="y2" values={ringRadius.map((r) => 138 + r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
           <animate attributeName="stroke-dashoffset" values={CHAIN} dur={DUR} calcMode="linear" repeatCount="indefinite" />
         </line>
       </g>
@@ -98,20 +112,15 @@ export function TuneGears({ label }: SceneProps) {
       <circle cx="240" cy="130" r="2.6" fill={FRAME} />
 
       {/* the size being climbed to, faded out as the chain arrives on it */}
-      <circle cx="94" cy="138" r="27" fill="none" stroke={INFO} strokeWidth="1.6" strokeDasharray="4 5" opacity="0.5">
+      <circle cx="94" cy="138" r={27 + sprocketGrowth} fill="none" stroke={INFO} strokeWidth="1.6" strokeDasharray="4 5" opacity="0.5">
         <animate attributeName="opacity" values="0.5;0.5;0.12;0.12;0.5;0.5" keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
       </circle>
 
-      <circle cx="94" cy="138" r="18" fill="var(--well-deep)" stroke={STEEL} strokeWidth="4" strokeDasharray="4 4">
-        <animate attributeName="r" values={RING.join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
+      <circle cx="94" cy="138" r={18 + sprocketGrowth} fill="var(--well-deep)" stroke={isMid ? ACCENT : STEEL} strokeWidth="4" strokeDasharray="4 4">
+        <animate attributeName="r" values={ringRadius.join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
       </circle>
 
-      {/* the crank, turning two revolutions to the wheel's four */}
-      <g>
-        <animateTransform attributeName="transform" type="rotate" values={angles(CRANK, BB)} dur={DUR} calcMode="linear" repeatCount="indefinite" />
-        <line x1="94" y1="138" x2="94" y2="104" stroke={STRUCT} strokeWidth="5" strokeLinecap="round" />
-        <circle cx="94" cy="104" r="5" fill={ACCENT} />
-      </g>
+      {/* the crank is hidden for both motor types - mid-drives have the motor doing the work, hub motors are the wheel itself */}
       <circle cx="94" cy="138" r="3.2" fill={FRAME} />
 
       {/* the bench line, so this sits in the same room as the other lab drawings */}

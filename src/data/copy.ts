@@ -909,6 +909,7 @@ export const copy = {
         gearRatioBefore: "total reduction ",
         gearRatioAfter: "× the kit's own",
         gearLocked: "A direct-drive hub turns the wheel once per motor turn. There is no sprocket pair to change; the reduction lives in the winding's rpm-per-volt.",
+        gearHubOnly: "Sprocket changes apply to mid-drive kits only. A hub motor's reduction is fixed in the winding.",
         gearUnsourced: "This kit's stock tooth counts are not in the parts table, so the sheet shows the ratio rather than guess a ring and cog.",
         headline: {
           current: "as set",

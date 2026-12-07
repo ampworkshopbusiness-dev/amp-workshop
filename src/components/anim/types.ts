@@ -32,4 +32,8 @@ export interface SceneProps {
   compact?: boolean;
   /** Only `build-rig` reads this; every other scene ignores it. */
   rig?: BuildRigSpec;
+  /** Motor kind for the tuning lab: hub motors grow the wheel, mid-drives shift the sprocket. */
+  motorKind?: "hub-dd" | "hub-geared" | "mid";
+  /** Sprocket ratio for the tuning lab - scales the outer ring radius. Only mid-drives use this. */
+  sprocketRatio?: number;
 }

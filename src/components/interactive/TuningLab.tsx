@@ -31,6 +31,7 @@ import { Slider } from "./LimitLab";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
+import { Scene } from "../anim/Scene";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -336,6 +337,14 @@ export function TuningLab() {
         </button>
       </header>
 
+      <Scene
+        animation="tune-gears"
+        bare
+        label={copy.labs.tuning.sceneLabel}
+        motorKind={chosenMotor.kind}
+        sprocketRatio={cfg.ratioMult}
+      />
+
       <Group title={p.objectiveTitle} note={p.objectiveNote}>
         <div style={{ display: "grid", gap: 7, gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))" }}>
           {OBJECTIVES.map((id) => {
@@ -455,10 +464,10 @@ export function TuningLab() {
               <Slider label={TUNE_CONTROLS.drive.phaseAmps.label} value={cfg.phaseAmps} min={5} max={300} step={5} unit={p.units.amps} accent="var(--rose)" onChange={(value) => setControl("phaseAmps", value)} />
             </Field>
             <Field hot={hot.has("gear")}>
-              {chosenMotor.ratio <= 1 ? (
+              {chosenMotor.kind !== "mid" ? (
                 <div style={{ display: "grid", gap: 5 }}>
                   <span style={{ fontSize: 13, fontWeight: 650 }}>{TUNE_CONTROLS.drive.gear.label}</span>
-                  <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>{gearHint}</span>
+                  <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>{p.gearHubOnly}</span>
                 </div>
               ) : (
                 <Slider label={TUNE_CONTROLS.drive.gear.label} value={cfg.ratioMult} min={TUNE_LIMITS.gearMinMult} max={TUNE_LIMITS.gearMaxMult} step={0.01} digits={2} unit={p.units.gear} accent={VOLT} onChange={(value) => setControl("gear", value)} hint={gearHint} />
