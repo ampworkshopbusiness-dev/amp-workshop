@@ -510,16 +510,6 @@ export interface FrameChoice {
 
 export const frames: FrameChoice[] = [
   {
-    id: "hardtail",
-    label: "Hardtail",
-    priceUsd: 420,
-    addedWeightLb: 33,
-    maxTireIn: 26.6,
-    rearShock: false,
-    body: "diamond",
-    note: "The ordinary mountain-bike frame a hub kit gets bolted into. Nothing to flex, nothing to service.",
-  },
-  {
     id: "fat-hardtail",
     label: "Fat tire e-bike",
     priceUsd: 560,

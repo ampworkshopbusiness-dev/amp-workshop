@@ -62,7 +62,7 @@ export type AnimationKey = (typeof ANIMATION_KEYS)[number];
  * traced fails `npm run typecheck` instead of quietly drawing a bicycle and looking
  * correct. The drawing is the only place a builder can see the frame they picked.
  */
-export const FRAME_BODIES = ["diamond", "fat-tire", "full-sus", "moped", "moto"] as const;
+export const FRAME_BODIES = ["fat-tire", "full-sus", "moped", "moto"] as const;
 
 export type FrameBody = (typeof FRAME_BODIES)[number];
 
