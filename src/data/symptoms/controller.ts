@@ -118,6 +118,8 @@ export const controllerSymptoms: Symptom[] = [
           "Let it rest two minutes without switching off, then try the same hill again.",
         ],
         tools: ["Stand or a wall", "A hill you can repeat"],
+        safety:
+          "A wheel off the ground at full assist can pull a sleeve or a finger into the spokes, and a bike on a shaky stand can walk itself off it. Prop the bike so it cannot fall, keep hands, clothing and bystanders clear of the spinning wheel and drivetrain, and stop the moment anything sounds or feels wrong.",
         answers: [
           {
             id: "bars-collapse",

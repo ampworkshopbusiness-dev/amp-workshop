@@ -885,11 +885,12 @@ export const motorSymptoms: Symptom[] = [
           "Switch on and look for a brake symbol on the display, then squeeze each lever slowly and watch for it appearing and clearing.",
           "Release both levers and check they return fully. A lever held open by a stiff rubber boot, a gummed pivot, an over-tight cable or a pad spring keeps its switch on.",
           "Find the cut-off connectors - usually a small two-pin plug near each lever, or at the caliper on hydraulic brakes - and unplug them one at a time.",
-          "Try assist again with each one unplugged. Instant return of assist names the fault without any measurement.",
+          "Still parked, wheels on the ground: try assist again with each one unplugged. Instant return of assist names the fault without any measurement.",
+          "Plug the cut-off back in before the bike moves another metre. A bike that only assists with its brake cut-off disconnected is a bike waiting to crash.",
         ],
         tools: ["Nothing - you are unplugging, not disassembling"],
         safety:
-          "Riding with a cut-off unplugged is a test, not a repair, and it removes a safety interlock. Test it standing still or in a private space. The bike still brakes normally - the switch only tells the controller you are braking.",
+          "A cut-off unplugged is a test, not a repair, and it removes a safety interlock. Do it standing still or in a private space, and only with the mechanical brakes working - the switch only tells the controller you are braking; the pads are what stop the bike. If unplugging one is the only way the motor runs, that is where the test ends: replace the sensor or lever, or book the repair before riding again.",
         answers: [
           {
             id: "unplug-fixed-it",

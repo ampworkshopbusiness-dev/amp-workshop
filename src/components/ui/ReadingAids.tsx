@@ -115,7 +115,9 @@ export function ReadingProgress() {
           style={{
             position: "fixed",
             right: 18,
-            bottom: 18,
+            /* Clears the floating dock launcher at the bottom-right corner on
+               every page, so the two controls never sit on top of each other. */
+            bottom: "calc(env(safe-area-inset-bottom) + 78px)",
             zIndex: 70,
             padding: "9px 13px",
             fontSize: 14,

@@ -733,7 +733,7 @@ export const displaySymptoms: Symptom[] = [
           steps: [
             {
               title: "Isolate by disconnection",
-              body: "Switch off, unplug the throttle, switch on, and test the bike on pedal assist alone. Repeat with each brake cutoff unplugged, then the cadence sensor. Whichever unplugging changes the code holds your fault. Do not ride with a cutoff unplugged - this is a test, not a repair.",
+              body: "Switch off, unplug the throttle, switch on, and test the bike on pedal assist alone - parked, wheels on the ground. Repeat with each brake cutoff unplugged, then the cadence sensor, plugging each one back in before you touch the next. Whichever unplugging changes the code holds your fault. Do not ride with a cutoff unplugged - this is a test, not a repair.",
               caution:
                 "Never bypass a brake cutoff or a throttle and ride. Both are safety locks, and a motor that assists while you brake is a crash waiting for a corner.",
             },

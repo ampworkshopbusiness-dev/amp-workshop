@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { site } from "../../data/categories";
 import { copy } from "../../data/copy";
@@ -52,7 +52,21 @@ export function LeadForm({
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const form = useRef<HTMLFormElement | null>(null);
+  const contactField = useRef<HTMLInputElement | null>(null);
   const started = useRef(false);
+
+  /* One form can appear twice on a page (hero strip plus a compact follow-up),
+     so every label/id pair is namespaced with `useId` - the label points at its
+     own field, not at another copy's. */
+  const uid = useId();
+  const bikeId = `${uid}-bike`;
+  const contactId = `${uid}-contact`;
+  const zipId = `${uid}-zip`;
+  const messageId = `${uid}-message`;
+  const errorId = `${uid}-error`;
+
+  /** Small, bold, persistent: the same voice as the form's other micro-headings. */
+  const labelStyle = { display: "block", fontSize: 12.5, fontWeight: 700, letterSpacing: "0.01em", marginBottom: 5 };
 
   /* "Started a form" is the low-intent signal: it shows up in the Log before a send. */
   function markStarted() {
@@ -84,6 +98,9 @@ export function LeadForm({
     e.preventDefault();
     if (!contact.trim()) {
       setStatus("error");
+      /* The failed field is announced and focused, so a keyboard user lands
+         exactly where the fix is instead of hunting for what went wrong. */
+      contactField.current?.focus();
       return;
     }
     const payload: Lead = {
@@ -150,42 +167,69 @@ export function LeadForm({
           </p>
         </div>
       )}
-      <input
-        className="field"
-        placeholder={copy.lead.bikePlaceholder}
-        value={bike}
-        onChange={(e) => setBike(e.target.value)}
-        autoComplete="off"
-      />
-      <div style={{ display: "grid", gap: 11, gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
+      <div>
+        <label htmlFor={bikeId} className="muted" style={labelStyle}>
+          {copy.lead.bikeLabel}
+        </label>
         <input
+          id={bikeId}
           className="field"
-          placeholder={copy.lead.contactPlaceholder}
-          value={contact}
-          onChange={(e) => setContact(e.target.value)}
-          required
-          autoComplete="email"
-        />
-        <input
-          className="field"
-          placeholder={copy.lead.zipPlaceholder}
-          value={zip}
-          onChange={(e) => setZip(e.target.value.replace(/[^0-9-]/g, "").slice(0, 10))}
-          inputMode="numeric"
-          autoComplete="postal-code"
-          aria-label={copy.lead.zipAria}
+          placeholder={copy.lead.bikePlaceholder}
+          value={bike}
+          onChange={(e) => setBike(e.target.value)}
+          autoComplete="off"
         />
       </div>
-      <textarea
-        className="field"
-        placeholder={copy.lead.messagePlaceholder}
-        rows={compact ? 2 : 4}
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        style={{ resize: "vertical", fontFamily: "inherit" }}
-      />
+      <div style={{ display: "grid", gap: 11, gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
+        <div>
+          <label htmlFor={contactId} className="muted" style={labelStyle}>
+            {copy.lead.contactLabel}
+          </label>
+          <input
+            id={contactId}
+            ref={contactField}
+            className="field"
+            placeholder={copy.lead.contactPlaceholder}
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            required
+            autoComplete="email"
+            aria-invalid={status === "error" || undefined}
+            aria-describedby={status === "error" ? errorId : undefined}
+          />
+        </div>
+        <div>
+          <label htmlFor={zipId} className="muted" style={labelStyle}>
+            {copy.lead.zipLabel}
+          </label>
+          <input
+            id={zipId}
+            className="field"
+            placeholder={copy.lead.zipPlaceholder}
+            value={zip}
+            onChange={(e) => setZip(e.target.value.replace(/[^0-9-]/g, "").slice(0, 10))}
+            inputMode="numeric"
+            autoComplete="postal-code"
+            aria-label={copy.lead.zipAria}
+          />
+        </div>
+      </div>
+      <div>
+        <label htmlFor={messageId} className="muted" style={labelStyle}>
+          {copy.lead.messageLabel}
+        </label>
+        <textarea
+          id={messageId}
+          className="field"
+          placeholder={copy.lead.messagePlaceholder}
+          rows={compact ? 2 : 4}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          style={{ resize: "vertical", fontFamily: "inherit" }}
+        />
+      </div>
       {status === "error" && (
-        <p style={{ color: "var(--danger)", fontSize: 13.6, margin: 0 }}>
+        <p id={errorId} role="status" style={{ color: "var(--danger)", fontSize: 13.6, margin: 0 }}>
           {copy.lead.errorBefore} {site.contactEmail} {copy.lead.errorAfter}
         </p>
       )}

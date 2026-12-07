@@ -1419,6 +1419,15 @@ export const copy = {
     zipPlaceholder: "Zip code",
     zipAria: "Zip code, to check you're within the service radius",
     messagePlaceholder: "What's it doing? Say what happens and roughly when it started.",
+    /**
+     * Visible, persistent labels. Placeholders vanish the moment a field has
+     * content, and not every screen reader announces them, so the label is the
+     * accessible name and the placeholder is only an example.
+     */
+    bikeLabel: "Your bike",
+    contactLabel: "How to reach you",
+    zipLabel: "ZIP code",
+    messageLabel: "What's it doing?",
     /** Split around the contact address. */
     errorBefore: "That didn't send. Check the contact field, or email",
     errorAfter: "directly.",

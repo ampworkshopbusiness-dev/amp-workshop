@@ -1993,6 +1993,31 @@ ol.mk {
   margin-left: 10px;
 }
 
+/* Phones: the header nav becomes one line that scrolls sideways, not a stack of
+   full-width pills that pushes the page down and competes with the content. The
+   account badge grows a little so a thumb lands on it instead of the brand next
+   door. The page-level "pick one" tab strips keep their wrapping behaviour. */
+@media (max-width: 560px) {
+  .tabbox.is-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-left: 0;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .tabbox.is-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .tabbox.is-nav .tab {
+    flex: 0 0 auto;
+  }
+  .tabbox.is-nav .tab-account {
+    width: 40px;
+    height: 40px;
+  }
+}
+
 /* The brand code tables. A real table, because the content is a lookup: three
    columns, a code you can scan with your eyes, and a status that has to be
    legible at a glance. Horizontally scrollable on a phone rather than squashed. */
