@@ -390,6 +390,56 @@ export async function mintMember(env: Env, member: Omit<Member, "exp">): Promise
   return `${body}.${await hmac("member:" + env.MEMBER_TOKEN, body)}`;
 }
 
+/*
+ * The Google-signed-in identity, kept apart from membership on purpose. This cookie
+ * grants nothing: it is the display name for a browser that proved an email to Google
+ * but does not (yet, or anymore) have a running subscription. Without it the account
+ * page would greet a signed-in visitor with the sign-in button again, which reads as
+ * "nothing happened".
+ */
+export const GUSER_COOKIE = "ampguser";
+export const GUSER_TTL_S = 60 * 60 * 24 * 30;
+
+export interface GUser {
+  email: string;
+  /** What Google calls them, for the friendly line. May be empty. */
+  name: string;
+  /** Unix seconds. */
+  exp: number;
+}
+
+export async function mintGUser(env: Env, user: Omit<GUser, "exp">): Promise<string | null> {
+  if (!env.MEMBER_TOKEN) return null;
+  const payload: GUser = { ...user, exp: Math.floor(Date.now() / 1000) + GUSER_TTL_S };
+  const body = b64url(new TextEncoder().encode(JSON.stringify(payload)));
+  return `${body}.${await hmac("guser:" + env.MEMBER_TOKEN, body)}`;
+}
+
+export async function readGUser(req: Request, env: Env): Promise<GUser | null> {
+  if (!env.MEMBER_TOKEN) return null;
+  const hit = cookieValue(req, GUSER_COOKIE);
+  if (!hit) return null;
+  const dot = hit.lastIndexOf(".");
+  if (dot < 1) return null;
+  const body = hit.slice(0, dot);
+  const expect = await hmac("guser:" + env.MEMBER_TOKEN, body);
+  if (!timingSafeEqual(expect, hit.slice(dot + 1))) return null;
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(b64urlDecode(body))) as GUser;
+    if (!parsed || typeof parsed.exp !== "number" || parsed.exp * 1000 < Date.now()) return null;
+    if (typeof parsed.email !== "string" || !parsed.email) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function guserCookie(value: string, secure: boolean): string {
+  return `${GUSER_COOKIE}=${value}; Path=/api; HttpOnly;${secure ? " Secure;" : ""} SameSite=Lax; Max-Age=${GUSER_TTL_S}`;
+}
+
+export const CLEAR_GUSER_COOKIE = `${GUSER_COOKIE}=; Path=/api; HttpOnly; SameSite=Lax; Max-Age=0`;
+
 export async function readMember(req: Request, env: Env): Promise<Member | null> {
   if (!env.MEMBER_TOKEN) return null;
   const hit = cookieValue(req, MEMBER_COOKIE);

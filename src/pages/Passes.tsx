@@ -10,19 +10,11 @@ import { pageMeta } from "../config/pages";
 import type { PlanId } from "../config/membership";
 import { confirmCheckout, probeCheckout, startCheckout } from "../lib/membership";
 import { captchaConfigured, solve } from "../lib/captcha";
+import { PlanCards } from "../components/money/PlanCards";
 
 const premiumCauses = symptoms.flatMap((s) =>
   s.causes.filter((c) => c.premium).map((c) => ({ symptom: s, cause: c })),
 );
-
-/**
- * Which card is which plan is a rendering decision, not wording. The free tier gets the
- * ghost button and the muted price; the two paid cards are checkout buttons. `copy.ts`
- * asks that tier entries are added rather than reordered, which is what makes an index
- * safe to hang this on.
- */
-const FREE_TIER = 0;
-const PAID_PLANS: (PlanId | null)[] = [null, "monthly", "yearly"];
 
 type CheckoutState = "idle" | "confirming" | "success" | "cancelled" | "failed";
 
@@ -87,6 +79,8 @@ export function Passes() {
   }
 
   const memberPlan = member.plan === "monthly" ? copy.passes.tiers[1].name : member.plan === "yearly" ? copy.passes.tiers[2].name : "";
+  const memberTone =
+    member.plan === "monthly" ? copy.passes.tiers[1].tone : member.plan === "yearly" ? copy.passes.tiers[2].tone : "var(--volt)";
 
   return (
     <div className="page">
@@ -96,13 +90,36 @@ export function Passes() {
       </header>
 
       {unlocked ? (
-        <div className="panel" style={{ padding: 16, marginBottom: 20, display: "grid", gap: 8 }}>
-          <strong style={{ fontSize: 15.5 }}>{copy.passes.memberTitle}</strong>
-          <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.65 }}>
+        <div
+          className="panel"
+          style={{
+            padding: 18,
+            marginBottom: 20,
+            display: "grid",
+            gap: 10,
+            borderColor: "color-mix(in oklab, var(--volt) 35%, var(--line))",
+            background:
+              "linear-gradient(180deg, color-mix(in oklab, var(--volt) 10%, var(--panel)), var(--panel))",
+          }}
+        >
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden>
+              <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
+            </svg>
+            <strong style={{ fontSize: 17 }}>{copy.passes.memberTitle}</strong>
+            {memberPlan && (
+              <span
+                className="chip"
+                style={{ color: memberTone, borderColor: `color-mix(in oklab, ${memberTone} 35%, var(--line))` }}
+              >
+                {memberPlan}
+              </span>
+            )}
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: 14.2, lineHeight: 1.68 }}>
             {copy.passes.memberBody}
-            {memberPlan ? ` ${memberPlan}.` : ""}
           </p>
-          <Link to="/account" className="btn btn-ghost" style={{ justifySelf: "start", marginTop: 4 }}>
+          <Link to="/account" className="btn btn-ghost" style={{ justifySelf: "start" }}>
             {copy.passes.manageCta}
           </Link>
         </div>
@@ -126,9 +143,25 @@ export function Passes() {
         </p>
       )}
       {state === "success" && (
-        <div className="panel" style={{ padding: 15, marginBottom: 18 }}>
-          <strong style={{ fontSize: 15 }}>{copy.passes.successTitle}</strong>
-          <p className="muted" style={{ margin: "5px 0 0", fontSize: 14, lineHeight: 1.65 }}>
+        <div
+          className="panel"
+          style={{
+            padding: 18,
+            marginBottom: 18,
+            display: "grid",
+            gap: 8,
+            borderColor: "color-mix(in oklab, var(--volt) 35%, var(--line))",
+            background:
+              "linear-gradient(180deg, color-mix(in oklab, var(--volt) 10%, var(--panel)), var(--panel))",
+          }}
+        >
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <svg width="18" height="18" viewBox="0 0 64 64" aria-hidden>
+              <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
+            </svg>
+            <strong style={{ fontSize: 16.5 }}>{copy.passes.successTitle}</strong>
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: 14.2, lineHeight: 1.68 }}>
             {copy.passes.successBody}
           </p>
         </div>
@@ -155,61 +188,7 @@ export function Passes() {
         </p>
       )}
 
-      <div style={{ display: "grid", gap: 13, gridTemplateColumns: "repeat(auto-fill, minmax(272px, 1fr))" }}>
-        {copy.passes.tiers.map((t, i) => {
-          const forever = i === FREE_TIER;
-          const plan = PAID_PLANS[i] ?? null;
-          return (
-            <div
-              key={t.name}
-              className="card-tint"
-              style={{ "--tint": t.tone, display: "grid", gap: 12 } as CSSProperties}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-                <h2 className="t-h3" style={{ color: t.tone }}>
-                  {t.name}
-                </h2>
-                <span className="t-num" style={{ fontSize: 14.5, color: forever ? "var(--muted)" : t.tone }}>
-                  {t.price}
-                </span>
-              </div>
-              <p className="t-sm" style={{ margin: 0, maxWidth: "none" }}>
-                {t.line}
-              </p>
-              <ul className="list" style={{ "--tone": t.tone, margin: 0, maxWidth: "none" } as CSSProperties}>
-                {t.includes.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-                {t.exclude.map((item) => (
-                  <li key={item} className="muted">
-                    <span aria-hidden>{copy.passes.notWord} </span>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              {forever ? (
-                <Link to="/diagnose" className="btn btn-ghost" style={{ marginTop: "auto" }}>
-                  {t.cta}
-                </Link>
-              ) : unlocked ? (
-                <Link to="/account" className="btn btn-ghost" style={{ marginTop: "auto" }}>
-                  {copy.passes.manageCta}
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ marginTop: "auto" }}
-                  disabled={configured !== true || busyPlan !== null || !plan}
-                  onClick={() => plan && void buy(plan)}
-                >
-                  {plan && busyPlan === plan ? copy.passes.opening : t.cta}
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      <PlanCards configured={configured} unlocked={unlocked} busyPlan={busyPlan} onBuy={(plan) => void buy(plan)} />
 
       <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.65, margin: "14px 0 0", maxWidth: "72ch" }}>
         {copy.passes.smallPrint}

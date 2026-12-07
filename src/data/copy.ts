@@ -857,13 +857,14 @@ export const copy = {
     lead: "Finding out what's wrong stays free. The membership is for the jobs where knowing the fault isn't the same as being able to do it: the teardown, the readings, the tightening order, and someone to ask when yours doesn't match.",
     noticeLead: "Cancel anytime.",
     noticeBody:
-      "Billed by Stripe. Monthly or yearly, 10% off labour on any repair while it is active, and email replies on your own diagnosis.",
+      "Billed by Stripe. 10% off labour on any repair while a membership runs - 12% on the yearly plan - and email replies on your own diagnosis.",
     /** Shown only when the deployment has no Stripe keys, so no button is dead. */
     notReadyLead: "Checkout is not open on this deployment yet.",
     notReadyBody:
       "The Stripe keys have not been added, so no card can be charged. Nothing is lost: the free diagnosis is unchanged, and the paid guides open as soon as billing is configured.",
-    successTitle: "Membership active.",
-    successBody: "The paid guides on this browser are open. Manage or cancel from Account.",
+    successTitle: "Welcome aboard — your membership is active.",
+    successBody:
+      "Every paid guide on this browser just unlocked. Thank you for backing the bench — manage or cancel any time from your account.",
     cancelledTitle: "Checkout cancelled.",
     cancelledBody: "Nothing was charged. You can start again whenever you want.",
     confirming: "Confirming the payment with Stripe…",
@@ -871,8 +872,9 @@ export const copy = {
     failedTitle: "That did not complete.",
     failedBody:
       "Stripe did not confirm a payment, so nothing has been charged. Try again, or email me and I'll look at it.",
-    memberTitle: "You're a member.",
-    memberBody: "Every paid procedure is open on this browser.",
+    memberTitle: "Thank you — you're a member.",
+    memberBody:
+      "Every paid procedure on the site is open to you. Your support keeps the bench running and the new guides coming.",
     manageCta: "Manage membership",
     tiers: [
       {
@@ -915,7 +917,7 @@ export const copy = {
         includes: [
           "Everything in the monthly plan",
           "Two months free over the year",
-          "10% off labour on any repair",
+          "12% off labour on any repair",
           "Email replies on your own diagnosis",
         ],
         exclude: [],
@@ -944,7 +946,7 @@ export const copy = {
     signedOutTitle: "No membership on this browser.",
     signedOutBody:
       "If you paid on another device, open the receipt from Stripe on that device, or write to me and I'll sort it out.",
-    joinCta: "See the membership",
+    joinCta: "Show me more",
     notConfiguredTitle: "Billing is not set up yet.",
     notConfiguredBody:
       "The Stripe keys have not been added to this deployment, so there is nothing to manage here.",
@@ -988,18 +990,25 @@ export const copy = {
     googleUnconfigured: "Sign-in with Google is not wired up on this deployment yet.",
     googleSignedInNote: "Signed in. This browser now has your membership.",
     googleNoMember:
-      "That Google account has no running membership. Either the subscription lapsed, or the purchase was made with a different email.",
+      "There is no running membership for that account. Either the subscription lapsed, or the purchase was made with a different email.",
     googleRefused: "Google did not vouch for that sign-in, so nothing was opened.",
     googleBadState: "That sign-in link was stale. Try again.",
     googleError: "Sign-in is not configured on this deployment.",
+    /** Rendered before the identity email - split so the address stays its own leaf. */
+    signedInAsLead: "Signed in as",
+    /** The buy-now block for a signed-in visitor without a running plan. */
+    plansLead: "Start a membership on this browser:",
+    plansNote: "Stripe handles the card. The membership appears here the moment the payment clears.",
     signOutCta: "Sign out on this device",
     signOutNote:
       "Signing out only clears this browser. The membership itself lives with Stripe and can be signed back in from any device.",
+    /** Opens Google's account picker: pick another account and the site re-checks Stripe for it. */
+    switchAccountCta: "Switch account",
 
     /* ------------------------------------------------------------- welcome */
     welcomeTitle: "Welcome to the bench.",
     welcomeBody:
-      "You're in. Here is the ten-second version of what changed: every paid teardown on the site is open, repairs are 10% off labour while you're a member, and you can write to me about your own diagnosis and get an answer.",
+      "You're in. Here is the ten-second version of what changed: every paid teardown on the site is open, repairs are 10% off labour while you're a member (12% on yearly), and you can write to me about your own diagnosis and get an answer.",
     welcomeTourCta: "Show me around",
     threadTitle: "Your saved bike and messages",
     threadRestored: "Found it - your saved bike and message thread are on this device now.",
@@ -1018,7 +1027,7 @@ export const copy = {
     step2Title: "This page runs the membership",
     step2Body: "Plan, renewal date, cancel at the end of a paid period, or switch monthly and yearly. It reads live from Stripe, so a change made anywhere shows up here.",
     step3Title: "You can write back",
-    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. Repairs are 10% off labour while you're a member.",
+    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. Repairs are 10% off labour while you're a member - 12% on yearly.",
     nextCta: "Next",
     doneCta: "Done",
     dismiss: "Skip the tour",
@@ -1045,7 +1054,7 @@ export const copy = {
     calloutAfter: "drop-off pays no visit fee at all.",
     costsBody:
       "The visit fee covers the drive, so it applies in every town on the map - the drop-off town included - and it is charged once, however long I stay. Bring the bike to the drop-off point and there is no drive to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
-    memberDiscount: "Members take 10% off labour on any repair.",
+    memberDiscount: "Members take 10% off labour on any repair - 12% on the yearly plan.",
     memberDiscountCta: "See the membership",
     /** The worked examples are a table now, not two sentences around a sum. */
     exampleNear: "90-minute wiring repair near the base",
