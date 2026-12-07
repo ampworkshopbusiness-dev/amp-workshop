@@ -291,7 +291,8 @@ export const copy = {
 
   labs: {
     h1: "Labs",
-    lead: "Four models you can push around. Change the numbers and each one shows the fault, the range or the bill that follows.",
+    lead:
+      "Every model here is one you can push around. Change the numbers and each one shows the fault, the range or the bill that follows.",
     meta:
       "Rough teaching models: the relationships are the point, the figures are not, and none of them replaces your maker's ratings.",
     chooseTitle: "Which one do you want?",
@@ -299,7 +300,7 @@ export const copy = {
     /** Above the shop strip a lab shows when it argues about real parts. */
     shopTitle: "Bench tools for what you just modeled",
     /** The summary of the list every lab opens, so a reader inside one can jump to another. */
-    listCta: "All four experiments",
+    listCta: "Every experiment on this page",
     chooseNote:
       "Each preview is the same drawing the lab uses, running only while it is on your screen and holding still if you have motion switched off. Nothing is calculated until you open one, and each lab keeps its own numbers on this device afterwards.",
     /** Screen-reader prefix for a chooser preview; the rest of the label is the lab's own. */
@@ -327,6 +328,12 @@ export const copy = {
         name: "What a kit, a pack and your legs add up to",
         blurb:
           "Range in miles, hours in the saddle, top speed and a rough parts bill - from a kit list and how you actually ride.",
+      },
+      tuning: {
+        label: "Tune for speed",
+        name: "What each change buys and what it takes away",
+        blurb:
+          "A target speed you make up, then the parts and settings that move it - with the torque, the range and the ratings each one costs.",
       },
     },
     limits: {
@@ -855,6 +862,143 @@ export const copy = {
             "The share of the work your legs do is a single number standing in for a whole ride.",
             "Treat every figure as a range of possibilities rather than a prediction, and never as a reason to size a fuse or a cable from a slider.",
           ],
+        },
+      },
+    },
+    tuning: {
+      h2: "Chase a number, then pay for it",
+      body:
+        "Pick a speed nobody has promised you and add the changes one at a time. Every chip is a physical part, and the row it writes shows what it bought and what it cost in the same units the other labs use - so a taller ring that adds ceiling and takes wheel torque away is a trade you can see rather than a win you assume.",
+      ctaPrimary: "Diagnose a controller fault",
+      ctaGhost: "See how the limits are set",
+      sceneLabel:
+        "Side view of a chainring, chain and rear wheel: the chain climbs onto a bigger ring while the wheel keeps turning at the same speed, and the crank visibly slows down",
+      disclaimer: [
+        "Every figure is a teaching model of a hypothetical bike, run through the same physics as the speed lab.",
+        "Nothing here is advice to defeat a speed setting or to ride faster than the rules where you are allowed.",
+        "The parts and their ratings are the build lab's, with the same dated-listing caveat printed there.",
+      ],
+      panel: {
+        h2: "Build the fastest bike this one can become",
+        chip: "estimate, not a promise",
+        body:
+          "Start from one bike - a BBS02 on a 48V pack, the tire the site calls the default, a 205 lb rider and throttle only - and type in the speed you want to see. Then add the changes. Nothing is calculated until you touch a chip, and the model is the one the speed lab uses, so a tune that does not move the physics does not move the number either.",
+        resetCta: "Put every chip back",
+        targetTitle: "The number you are chasing",
+        targetLabel: "Target top speed",
+        targetHint:
+          "Nothing you type is a claim about a real bike. It only decides which warnings this page has to raise.",
+        presetTitle: "or jump to a number that means something",
+        /** `limiter` is the stock controller's own figure, the other two are from `tunes.ts`. */
+        presets: {
+          limiter: "the limiter's own number",
+          class: "the assist cutoff",
+          rating: "the tire's marking",
+          far: "past anything rated",
+        },
+        chipTitle: "The changes on the bench",
+        chipNote:
+          "Each one is a part you could actually buy or a setting you could actually change, applied in the order you tapped them.",
+        /** The four claims a chip can make, printed as the badge on it. */
+        buys: {
+          ceiling: "raises the ceiling",
+          pull: "raises the torque",
+          unlock: "switches a setting off",
+          feel: "changes how it responds",
+          both: "raises both",
+        },
+        ledgerTitle: "What each change did",
+        ledgerNote:
+          "Every row is the whole model run again with that chip added, not a table of expected gains. That is why the order matters: a gear change bought before the limiter is switched off buys nothing at the speed you asked for and a lot afterwards.",
+        cols: {
+          mph: "top speed",
+          free: "ceiling",
+          launch: "wheel torque",
+          pull: "mid-range pull",
+          range: "range",
+        },
+        stockRow: "the bike as it stands",
+        emptyRows: "No chips yet. The list above is the whole tune menu, and it starts with a setting.",
+        mphUnit: "mph",
+        nmUnit: "N·m",
+        nUnit: "N",
+        miUnit: "mi",
+        /** The reference speed `pull` is measured at, from `speedModel.ts`, so it cannot drift. */
+        pullNoteBefore: "Pull is the push still available at ",
+        pullNoteTail:
+          " mph - the speed a ride spends most of its time under, and the one a taller gear quietly takes away.",
+        tiles: {
+          top: "top speed",
+          topNote: "with the setting as it stands",
+          ceiling: "what it could reach",
+          ceilingNote: "same parts, limiter off",
+          launch: "from a stop",
+          launchNote: "newton-metres at the wheel",
+          range: "range",
+          rangeNote: "one charge at your cruise",
+        },
+        verdictLead: "Here is where that lands. ",
+        verdictF1: "reaches ",
+        verdictF2: " mph against the ",
+        verdictF3: " you asked for, with ",
+        verdictF4: " N·m at the wheel from a stop and about ",
+        verdictF5: " miles of range on the pack you started with.",
+        reachedTail: " That number is inside the machine you just described.",
+        shortTail: " That number is not, and the ceiling row above is the honest reason why.",
+        recipeTitle: "The same list at a workbench",
+        recipeNote:
+          "In the order you added them, with what each one is and the sentence a technician would say before you buy it. Nothing here is a price, because a price would have to be invented for a hypothetical bike.",
+        recipeEmpty: "Add a chip and the recipe writes itself here.",
+        recipeSource: "where that came from",
+        recipeResult: "finishes at ",
+        recipeResultTail: " mph",
+        footnote: [
+          "Left out on purpose, because a number would have to be invented: grip as a top-speed limit, heat, field weakening, a headwind and a rider's legs.",
+          "Traction decides whether the wheel turns, leans or stops - it is not what caps a steady 30 mph on a hub motor, which is why there is no tire-grip slider here.",
+          "Range holds the stock pack's watt-hours fixed, because comparing rows only works if the same energy is being asked about.",
+          "Treat every figure as the shape of a trade-off, never as a prediction for your bike.",
+        ],
+        issues: {
+          overvoltLead: "That pack now charges past this controller. ",
+          overvoltBody:
+            "A voltage rating is tested against a full charge, not the number printed on the label. Past that ceiling the parts inside are outside anything anyone rated them for, which is how a controller dies rather than how it gets tuned.",
+          overvoltFig: "full charge reaches",
+          overvoltFig2: "this controller is rated to",
+          woundLead: "Those windings are not matched to that pack. ",
+          woundBody:
+            "A mid-drive is wound for a voltage range, and the speed figures above assume a motor that can turn at the volts you handed it. Outside that range the page is describing a different bike than the one you would order.",
+          woundFig: "you set",
+          woundFig2: "this kit is wound for",
+          clearanceLead: "That tire will not fit that frame. ",
+          clearanceBody:
+            "Clearance belongs to the frame, not to the wheel, and the second figure is the largest tire that goes round without rubbing. Either the tire comes down or the frame goes up - the arithmetic cannot split the difference.",
+          clearanceFig: "the tire measures",
+          clearanceFig2: "the frame clears",
+          harshLead: "Less rolling resistance is paid for with a harder ride. ",
+          harshBody:
+            "A fast casing is the same tire with less giving in it. That is what moves the range figure and barely twitches the speed one - and it is also the only grip the bike has, on the one surface where grip decides whether you stop.",
+          harshFig: "this casing",
+          harshFig2: "the tire you started with",
+          ratingLead: "Past this speed the tire is unrated. ",
+          ratingBody:
+            "A casing carries a speed marking for the same reason it carries a load one: the heat that builds at the contact patch is what breaks it, and the marking is the only test anyone has done. Nothing in the model changes at that number. What changes is that the tire you are describing has not been tested at it.",
+          ratingFig: "you asked for",
+          ratingFig2: "what a rated casing is marked to",
+          classLead: "That number is past what this bike was sold to do. ",
+          classBody:
+            "The cutoff is a legal one and it belongs to where you ride rather than to this model - past it, most places call the machine a moped and want registration, insurance and a license with it. The lab keeps the figures honest because the trade-offs are the same either way; whether you may ride it is not a physics question.",
+          classFig: "you asked for",
+          classFig2: "the assist cutoff",
+          speedoLead: "Your display no longer tells the truth. ",
+          speedoBody:
+            "The readout is worked out from the motor's turns and a wheel size it was told about. Change the gearing or the tire and those two numbers drift apart, so the speed you think you are holding and the speed you are holding stop being the same figure - and every range number inherits the same error.",
+          speedoFig: "the display understates by",
+          speedoFig2: "shown against real",
+          nochangeLead: "That change did not move the number you typed in. ",
+          nochangeBody:
+            "While the speed setting is still switched on, the mechanical parts raise the ceiling under it rather than the speed you get. This is the order most people buy backwards: the setting costs nothing to change and a chainring does. Switch the setting off first, then let each part earn its place - and once it is off, this card cannot come back.",
+          nochangeFig: "this chip bought",
+          nochangeFig2: "still held under the limiter",
         },
       },
     },

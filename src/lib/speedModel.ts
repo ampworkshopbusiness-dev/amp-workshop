@@ -27,6 +27,19 @@ const INCH = 0.0254;
 const DRIVE_EFF = 0.85;
 /** The controller eases assist off over this much speed rather than cutting it dead. */
 const TAPER_MPH = 1;
+/**
+ * The speed `pullN` is measured at, and it is a fixed number on purpose.
+ *
+ * "How hard does it pull" only means something if every setup is asked at the same place on
+ * the speedometer - sampling at a fraction of each bike's own top speed would make a taller
+ * gear look like more pull purely because it moved the ruler. 20 mph sits under every limiter
+ * on this site and above the speed a hill drops a commuter to, so a tuned bike and a stock one
+ * are both asked a speed they are actually holding.
+ *
+ * Exported because the tuning lab prints the ruler alongside the measurement - a figure a reader
+ * is told "at a fixed speed" about has to be the same number the maths used.
+ */
+export const PULL_REF_MPH = 20;
 const STEP = 0.02;
 const HORIZON = 90;
 
@@ -90,6 +103,17 @@ export interface SpeedResult {
   unlimitedTopMph: number;
   limitReason: LimitReason;
   peakAccelG: number;
+  /**
+   * Newton-metres at the axle from a dead stop, which is the only torque number a rider can
+   * feel without a dyno. Not a claim about the motor's own shaft torque - that figure depends
+   * on the gearing ratio, and the wheel is where it lands.
+   */
+  launchTorqueNm: number;
+  /**
+   * Newtons of drive still available at {@link PULL_REF_MPH}: the mid-range shove, which is
+   * what a raised current limit changes and a taller gear does not.
+   */
+  pullN: number;
   /** Mechanical power being spent at the top-speed point. */
   mechWattsAtTop: number;
   packSagAtTopV: number;
@@ -288,6 +312,8 @@ export function simulate(s: SpeedSetup): SpeedResult {
     unlimitedTopMph: free.v / MPH,
     limitReason,
     peakAccelG: main.peakA / G,
+    launchTorqueNm: launch.drive * radius,
+    pullN: at(s, PULL_REF_MPH * MPH, mass, radius, packVolts).drive,
     mechWattsAtTop: main.last.drive * main.v,
     packSagAtTopV: main.last.iBatt * s.packOhm,
     packVolts,
