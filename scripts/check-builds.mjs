@@ -338,6 +338,7 @@ function cleanCfg(cfg) {
   const ctrl = controllers.find((item) => item.id === cfg.controllerId);
   const wheel = wheelChoices.find((item) => item.id === cfg.wheelId);
   const frame = frames.find((item) => item.id === cfg.frameId);
+  if (!kit || !ctrl || !wheel || !frame) return false;
   return cfg.series >= kit.sMin && cfg.series <= kit.sMax &&
     cfg.series * buildEstimates.cellFullVolts <= ctrl.voltMax + 1e-9 &&
     wheel.tireDiameterIn <= frame.maxTireIn + 0.01;

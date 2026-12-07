@@ -51,8 +51,8 @@ export const TUNE_LIMITS = {
    * The gate re-derives them. A dial may ask past them; that is what the wall card is for.
    */
   wallMph: 72.9,
-  wallNm: 608,
-  wallHp: 15.9,
+  wallNm: 1239,
+  wallHp: 22.4,
   wallMiles: 1352,
   wallAsOf: "2026-12-07",
 };
