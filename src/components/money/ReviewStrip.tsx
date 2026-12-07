@@ -29,19 +29,21 @@ export function ReviewStrip() {
         padding: "12px 0",
       }}
     >
-      <span
-        className="t-kicker"
-        style={{ "--tone": "var(--volt)", padding: "0 18px" } as React.CSSProperties}
-      >
-        {copy.reviews.kicker}
-      </span>
+      <div style={{ display: "flex", gap: 12, alignItems: "baseline", flexWrap: "wrap", padding: "0 18px" }}>
+        <span
+          className="t-kicker"
+          style={{ "--tone": "var(--volt)" } as React.CSSProperties}
+        >
+          {copy.reviews.kicker}
+        </span>
+        <span className="t-meta">{copy.reviews.summary}</span>
+      </div>
       <div className="review-window">
         <div className="review-track">
           {[0, 1].map((pass) => (
             <div key={pass} className="review-set" aria-hidden={pass === 1}>
               {lines.map((line, i) => (
                 <span key={`${pass}-${i}`} className="review-item" tabIndex={pass === 0 ? 0 : -1}>
-                  <span aria-hidden style={{ color: "var(--volt)", marginRight: 8 }}>❝</span>
                   {line}
                 </span>
               ))}
