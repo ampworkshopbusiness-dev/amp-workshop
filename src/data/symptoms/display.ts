@@ -467,6 +467,15 @@ export const displaySymptoms: Symptom[] = [
               title: "Rebuild the loom if it's failed in more than one place",
               body: "If the cable is worn in several places, or runs inside the frame with the break stuck in a tube, fit an outside cable of the right pin count instead of pulling one through the frame. Add ties that hold the cable - not a cable holding the ties.",
             },
+            {
+              title: "Put switches and lights on the signal side",
+              body: "A brake-cutoff switch and a display feed are signals, not motor power. Join them at the plug made for them, never into a phase wire. If the controller has a lighting or accessory output, use it; otherwise a light needs its own fused feed switched from the battery side. Where your model's wiring diagram says something different, the diagram wins.",
+              caution: "Never branch a switch or a light into the three heavy phase leads - they carry motor current, not switched accessory power, and a tap there puts pack current through whatever you connected.",
+            },
+            {
+              title: "Check the new branch with the wheel off the ground",
+              body: "Switch on with the wheel lifted: the display should stay steady, the cutoff should kill assist when the lever is pulled, and a light should come on at the right switch position without the motor reacting at all. If any of those overlap, the branch is on the wrong circuit and it goes back apart.",
+            },
           ],
           parts: [
             {

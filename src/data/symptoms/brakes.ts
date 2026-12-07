@@ -439,6 +439,15 @@ export const brakeSymptoms: Symptom[] = [
               title: "Test it, then check again over two days",
               body: "The lever should be firm, with short travel and no springiness. Refit the wheel, check for rub, then test from walking pace up in a safe empty area. If it goes soft again within a day or two, air is getting in somewhere or the seal is letting pressure past. That's the master cylinder, not a bad bleed.",
             },
+            {
+              title: "Bleed at the nipple, not by pumping on an open valve",
+              body: "Stand the bike so the reservoir sits level, fit the adapter that actually fits your nipple, and run clear tubing into a jar. Crack the nipple, squeeze the lever slowly, then close the nipple *before* you let the lever come back. Pumping with the valve open pulls air back past the threads and you will chase bubbles all afternoon. Watch the stream instead of counting strokes: a clear, steady flow with no bubbles is the end point.",
+              caution: "Check the reservoir every few strokes and top it up before it reads low. If it runs dry, start again from the top - air in the master cylinder takes far longer to shift than air at the caliper.",
+            },
+            {
+              title: "Protect the paint and the pads while the system is open",
+              body: "Wrap a rag around the nipple and the lever body before you start; brake fluid strips paint and swells rubber. Leave the bleed block or a clean pad spacer in the caliper so a stray lever pull cannot push a piston out. Never reuse the fluid that came out, however clean it looks.",
+            },
           ],
           parts: [
             {
