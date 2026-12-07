@@ -1,4 +1,5 @@
 import type { SceneProps } from "./types";
+import { GlowFilter } from "./lighting";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -76,6 +77,9 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture }: Scen
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
       <title>{label}</title>
+      <defs>
+        <GlowFilter id="chain-glow" stdDeviation={2} />
+      </defs>
 
       {/* the wheel, and nothing on this page changes its rate - the speed being held */}
       <g>
@@ -104,7 +108,7 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture }: Scen
        * The chain: two runs, each drawn the way the links travel, so one dash offset drives both.
        * The top run pulls toward the cog, the bottom returns, and neither of them changes speed.
        */}
-      <g stroke={VOLT} strokeWidth="3.2" strokeLinecap="round" strokeDasharray="12 12">
+      <g stroke={VOLT} strokeWidth="3.2" strokeLinecap="round" strokeDasharray="12 12" filter="url(#chain-glow)" opacity="0.9">
         <line x1="94" y1="120" x2="240" y2={130 - COG}>
           <animate attributeName="y1" values={ringRadius.map((r) => 138 - r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
           <animate attributeName="stroke-dashoffset" values={CHAIN} dur={DUR} calcMode="linear" repeatCount="indefinite" />
