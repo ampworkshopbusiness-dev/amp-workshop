@@ -1062,6 +1062,10 @@ export const copy = {
       "The visit fee covers the drive, so it applies in every town on the map - the drop-off town included - and it is charged once, however long I stay. Bring the bike to the drop-off point and there is no drive to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
     memberDiscount: "Members take 10% off labour on any repair - 12% on the yearly plan.",
     memberDiscountCta: "See the membership",
+    /** The person behind the invoices - the missing half of the trust story. */
+    whoTitle: "Who you're booking",
+    whoBody:
+      "Amp Workshop is one person with a van, a meter and a bench. No call centre, no script: you get a plain answer about whether the repair is worth doing, and the same person does the work.",
     /** The worked examples are a table now, not two sentences around a sum. */
     exampleNear: "90-minute wiring repair near the base",
     exampleFar: "Same job at the edge of the radius",
@@ -1205,6 +1209,10 @@ export const copy = {
       "New to e-bikes? Words with a dotted line under them explain themselves - tap or hover one.",
     glossHintClose: "Got it",
     backTopLabel: "Back to top of guide",
+    /** The hand-off at the top of a guide for riders who don't want the bench job. */
+    helpCta: "Rather I did it?",
+    helpBody: "Tell me the bike and the symptom and I'll say whether it's worth the drive.",
+    helpCtaLink: "Ask the bench",
     rankedTitle: "Ranked causes",
     fixTitle: "The fix, in order",
     carefulLead: "Careful:",

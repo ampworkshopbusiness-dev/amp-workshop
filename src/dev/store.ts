@@ -543,6 +543,7 @@ export interface DevLog {
     pages: LogCount[];
     parts: LogCount[];
     starts: LogCount[];
+    sources: LogCount[];
     totals: { views: number; parts: number; starts: number };
   };
   checkouts: LogCheckout[];

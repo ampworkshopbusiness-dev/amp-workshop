@@ -28,9 +28,11 @@ interface Day {
   p: Record<string, number>;
   /** Lead forms started, by path. */
   s: Record<string, number>;
+  /** Views tagged with a campaign source, by source name. */
+  u: Record<string, number>;
 }
 
-const EMPTY = (): Day => ({ v: {}, p: {}, s: {} });
+const EMPTY = (): Day => ({ v: {}, p: {}, s: {}, u: {} });
 const DAY_TTL_S = 60 * 60 * 24 * 400;
 
 const isKind = (value: unknown): value is "view" | "parts" | "lead_start" =>
@@ -42,7 +44,7 @@ const clean = (value: unknown, max: number): string =>
 const today = () => new Date().toISOString().slice(0, 10);
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  let body: { kind?: unknown; path?: unknown; name?: unknown } = {};
+  let body: { kind?: unknown; path?: unknown; name?: unknown; source?: unknown } = {};
   try {
     body = await readJson<typeof body>(request);
   } catch {
@@ -74,6 +76,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         v: parsed.v && typeof parsed.v === "object" ? parsed.v : {},
         p: parsed.p && typeof parsed.p === "object" ? parsed.p : {},
         s: parsed.s && typeof parsed.s === "object" ? parsed.s : {},
+        u: parsed.u && typeof parsed.u === "object" ? parsed.u : {},
       };
     } catch {
       /* A corrupt day resets rather than taking the beacon down. */
@@ -84,6 +87,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const target = body.kind === "parts" ? name : path;
   const current = bucket[target];
   bucket[target] = (typeof current === "number" && Number.isFinite(current) ? current : 0) + 1;
+
+  /* A campaign source is optional and only ever counted, never stored per visitor. */
+  const source = body.kind === "view" ? clean(body.source, 60).toLowerCase() : "";
+  if (source) day.u[source] = (day.u[source] ?? 0) + 1;
 
   await env.AMP_DEV.put(key, JSON.stringify(day), { expirationTtl: DAY_TTL_S });
   return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });

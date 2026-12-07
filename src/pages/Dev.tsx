@@ -1095,6 +1095,7 @@ function LogTab() {
         <RankList title="Pages · 30d" rows={data.stats.pages} empty="No page views recorded yet." />
         <RankList title="Parts clicks · 30d" rows={data.stats.parts} empty="No parts links clicked yet." />
         <RankList title="Forms started · 30d" rows={data.stats.starts} empty="No repair form has been started yet." />
+        <RankList title="Where visitors came from · 30d" rows={data.stats.sources} empty="No tagged links yet - add ?utm_source=facebook to a link you post." />
       </div>
 
       <div className="panel" style={{ padding: 16 }}>

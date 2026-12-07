@@ -56,6 +56,25 @@ export function Service() {
           {copy.service.ledeBefore} {s.from}
           {copy.service.ledeAfter}
         </p>
+        <div
+          className="panel aw-rise"
+          style={{
+            marginTop: 16,
+            padding: "14px 16px",
+            display: "grid",
+            gap: 6,
+            borderColor: "color-mix(in oklab, var(--cyan) 30%, var(--line))",
+            background: "linear-gradient(180deg, color-mix(in oklab, var(--cyan) 8%, var(--panel)), var(--panel))",
+          }}
+        >
+          <strong style={{ fontSize: 14.5 }}>{copy.service.whoTitle}</strong>
+          <p className="muted" style={{ margin: 0, fontSize: 13.8, lineHeight: 1.65 }}>
+            {copy.service.whoBody}
+          </p>
+          <a href={`mailto:${site.contactEmail}`} style={{ color: "var(--volt)", fontSize: 13.4, justifySelf: "start" }}>
+            {site.contactEmail}
+          </a>
+        </div>
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", marginTop: 14 }}>
           <span className="muted" style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
             {copy.service.brandsKicker}
