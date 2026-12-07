@@ -969,11 +969,16 @@ a.card-plain:focus-visible {
  * screens. Never pointer-interactive, never on a narrow screen, and gone
  * entirely when motion is turned down - decoration that cannot get in
  * the way of the page.
+ *
+ * The card is sized to the gutter, never to the viewport: the text column
+ * is `.page`'s 1080px centred by 20px padding, so the clear space each side
+ * is (100vw - 1080px) / 2. The card's near edge stops 32px short of that,
+ * which keeps it outside the column even before the padding is counted.
  * ------------------------------------------------------------------ */
 .ambient-review {
   position: fixed;
   z-index: 55;
-  width: clamp(190px, 17vw, 250px);
+  width: min(250px, calc((100vw - 1080px) / 2 - 32px));
   pointer-events: none;
   opacity: 0;
 }
@@ -1048,7 +1053,9 @@ a.card-plain:focus-visible {
   line-height: 1.55;
   color: var(--text-2);
 }
-@media (max-width: 1180px) {
+/* Below this width the gutter cannot hold a readable card: (100vw - 1080px) / 2
+   would have to be at least 200px for a 168px card with breathing room. */
+@media (max-width: 1479px) {
   .ambient-review {
     display: none;
   }
