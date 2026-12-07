@@ -215,6 +215,8 @@ export function CoveragePanel() {
 
   /** The curb the panel measures against, resolved from the town the settings name. */
   const curb = dropoffPlace(s.dropoffTown);
+  /** The curb is the base address, so the lead note says the distance once, not twice. */
+  const curbIsBase = curb.name === BASE.name;
   const miles = probe ? milesBetween(BASE, probe) : null;
   const curbMiles = probe ? milesBetween(curb, probe) : null;
   const band = miles === null ? null : coverage(miles, s.radiusMiles);
@@ -440,9 +442,9 @@ export function CoveragePanel() {
           <LeadForm
             compact
             initialZip={probe?.zip ?? zip}
-            context={`Service-area check: ${probe?.label ?? ""}, ${miles?.toFixed(0) ?? "?"} miles from ${BASE.name} and ${
-              curbMiles?.toFixed(0) ?? "?"
-            } from the ${curb.name} curb (straight-line, ${s.radiusMiles} mile radius).`}
+            context={`Service-area check: ${probe?.label ?? ""}, ${miles?.toFixed(0) ?? "?"} miles from ${BASE.name}${
+              curbIsBase ? "" : ` and ${curbMiles?.toFixed(0) ?? "?"} from the ${curb.name} curb`
+            } (straight-line, ${s.radiusMiles} mile radius).`}
           />
         </div>
       ) : null}

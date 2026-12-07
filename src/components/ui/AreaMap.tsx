@@ -171,6 +171,12 @@ export function AreaMap({
   const [dx, dy] = project(dropoff);
   const dr = +(dropoffMiles * UNITS_PER_MILE).toFixed(2);
   /**
+   * The curb and the base are the same town as of 2026-12-06 - the drop-off door is the
+   * address the van already leaves from. Everything below that would draw two things at
+   * one pixel checks this instead of assuming the two are apart.
+   */
+  const curbIsBase = dropoff.name === base.name;
+  /**
    * The scale bar is a round distance that fits the frame it is drawn in.
    *
    * The two frames cover very different ground - the Bay Area and the whole
@@ -278,8 +284,9 @@ export function AreaMap({
         tone: "base",
       },
       // Ahead of the towns and level with the probe: the curb is the thing a reader
-      // is being asked to consider, so it keeps its name when space is short.
-      ...(onCurb
+      // is being asked to consider, so it keeps its name when space is short. Unless
+      // the base already names this town, or the probe does - one name is enough.
+      ...(onCurb || curbIsBase
         ? []
         : [
             {
@@ -350,6 +357,7 @@ export function AreaMap({
     base,
     barUnits,
     box.w,
+    curbIsBase,
     dx,
     dy,
     dropoff.name,
@@ -479,19 +487,29 @@ export function AreaMap({
         </g>
 
         {/*
-         * The curb, a size smaller than the base and in the map's yellow: it is a place
-         * bikes arrive at, not the place the van leaves from, and the map has to keep
-         * those two apart while still making the curb the loudest dot on it.
+         * The curb. In another town it gets its own filled diamond, a size smaller than
+         * the base: bikes arrive there, the van leaves from here. At the base itself a
+         * second diamond would only cover the first, so the curb becomes an amber outline
+         * around it and the amber ring is what says "drop it here instead".
          */}
-        <g className="map-base">
-          <circle cx={dx} cy={dy} r={u(9)} fill="none" stroke="var(--warn)" strokeWidth={u(1.1)} opacity={0.75} />
+        {curbIsBase ? (
           <path
-            d={`M${dx},${dy - u(11)} L${dx + u(5.4)},${dy} L${dx},${dy + u(5)} L${dx - u(5.4)},${dy} Z`}
-            fill="var(--warn)"
-            stroke="var(--on-warn)"
-            strokeWidth={u(1.1)}
+            d={`M${dx},${dy - u(18)} L${dx + u(8.6)},${dy} L${dx},${dy + u(7.8)} L${dx - u(8.6)},${dy} Z`}
+            fill="none"
+            stroke="var(--warn)"
+            strokeWidth={u(1.5)}
           />
-        </g>
+        ) : (
+          <g className="map-base">
+            <circle cx={dx} cy={dy} r={u(9)} fill="none" stroke="var(--warn)" strokeWidth={u(1.1)} opacity={0.75} />
+            <path
+              d={`M${dx},${dy - u(11)} L${dx + u(5.4)},${dy} L${dx},${dy + u(5)} L${dx - u(5.4)},${dy} Z`}
+              fill="var(--warn)"
+              stroke="var(--on-warn)"
+              strokeWidth={u(1.1)}
+            />
+          </g>
+        )}
 
         {userXY ? (
           <g>
@@ -574,12 +592,17 @@ export function AreaMap({
         </span>
         <span className="map-legend-item">
           <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true" focusable="false">
-            <path
-              d="M9,2.6 L12.6,7 L9,11.4 L5.4,7 Z"
-              fill="var(--warn)"
-              stroke="var(--on-warn)"
-              strokeWidth="1"
-            />
+            {curbIsBase ? (
+              // The same outline the map draws, so the key matches the mark.
+              <path
+                d="M9,1.2 L13.9,7 L9,12.8 L4.1,7 Z"
+                fill="none"
+                stroke="var(--warn)"
+                strokeWidth="1.4"
+              />
+            ) : (
+              <path d="M9,2.6 L12.6,7 L9,11.4 L5.4,7 Z" fill="var(--warn)" stroke="var(--on-warn)" strokeWidth="1" />
+            )}
           </svg>
           {copy.coverage.legendDropoff}
         </span>

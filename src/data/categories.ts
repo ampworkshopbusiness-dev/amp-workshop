@@ -65,11 +65,13 @@ export const site: SiteMeta = {
    */
   otherVehicles: ["Dirt bikes", "Mountain bikes", "Motorcycles", "One-wheels", "E-scooters"],
   service: {
-    from: "Los Gatos",
+    from: "Cupertino",
     radiusMiles: 30,
-    hotspots: ["Cupertino", "Redwood City", "Santa Cruz"],
+    hotspots: ["Los Gatos", "Redwood City", "Santa Cruz"],
     hourlyRateUsd: 40,
     calloutUsd: 10,
+    // Not a typo: the curb is the same address the van leaves from, so the map draws
+    // one marker inside two rings and the fee rule still separates a visit from a drop-off.
     dropoffTown: "Cupertino",
     dropoffMiles: 10,
     payment: "Zelle or cash",
@@ -81,11 +83,16 @@ export const site: SiteMeta = {
 };
 
 /**
- * The service-area sentence, written after the site object so the radius it quotes
- * is the one in `site.service` - the two can't drift apart. The town list keeps the
- * order the hotspots are named in.
+ * The service-area sentence, written after the site object so the radius and the town
+ * it quotes are the ones in `site.service` - none of them can drift apart. The covered
+ * towns come from `hotspots`, which is why the base is not in that list: naming
+ * Cupertino twice in one sentence, once as the center and once as coverage, reads like
+ * two different shops describing the same van.
+ *
+ * It must not end with a full stop - `copy.lead.bodyBefore` opens with one and the lead
+ * form prints the two back to back.
  */
-site.serviceArea = `Mobile e-bike repair within ${site.service.radiusMiles} miles of Los Gatos, covering Cupertino, Redwood City, Santa Cruz and the towns in between`;
+site.serviceArea = `Mobile e-bike repair within ${site.service.radiusMiles} miles of ${site.service.from}, covering ${site.service.hotspots.join(", ")} and the towns in between`;
 
 export const categories: Category[] = [
   {
