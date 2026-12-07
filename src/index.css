@@ -957,6 +957,56 @@ a.card-plain:focus-visible {
 }
 
 /* ------------------------------------------------------------------ *
+ * Review banner: real customer words, one looping strip. The duplicate
+ * set makes the -50% loop seamless; hovering or focusing stops it so a
+ * quote can be read, and the motion settings turn it into a plain strip.
+ * ------------------------------------------------------------------ */
+.review-window {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.review-track {
+  display: flex;
+  width: max-content;
+  animation: review-scroll 38s linear infinite;
+}
+.review-window:hover .review-track,
+.review-track:focus-within {
+  animation-play-state: paused;
+}
+.review-set {
+  display: flex;
+  gap: 16px;
+  padding-right: 16px;
+}
+.review-item {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 7px 14px;
+  font-size: 13.6;
+  line-height: 1.5;
+  color: var(--text-2);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+@keyframes review-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+[data-motion="off"] .review-track,
+[data-motion="calm"] .review-track {
+  animation: none;
+}
+[data-motion="off"] .review-window,
+[data-motion="calm"] .review-window {
+  overflow-x: auto;
+}
+
+/* ------------------------------------------------------------------ *
  * Compact affiliate rows with a hover preview - the codes page and
  * the labs get one line per part, and the honest detail (why, the
  * check before ordering, the exact search) rides in a popover.

@@ -1352,6 +1352,15 @@ export const copy = {
     popSearch: "Opens an Amazon search for:",
   },
 
+  /** Real reviews from the owner's Facebook page, as a scrolling banner. Each entry
+   *  is one quoted line. Only the owner's actual words go here - never invented ones. */
+  reviews: {
+    kicker: "From the people I've worked on bikes for",
+    /** Falls back to the listing's own claim until real quotes are pasted in. */
+    fallback: "Positive customer reviews - see the Marketplace listing for the full set",
+    items: [] as string[],
+  },
+
   gate: {
     /** Split around the price, which `priceUsd` carries. */
     passChipBefore: "Membership · $",
