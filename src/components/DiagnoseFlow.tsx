@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { categoryById, site, symptomById, symptoms } from "../data";
 import { copy } from "../data/copy";
@@ -7,6 +8,7 @@ import { choose, initState, nextQuestion, replay, rank, trail } from "../engine/
 import type { EngineState, Ranked } from "../engine/diagnose";
 import { fx, spark } from "../lib/fx";
 import { Scene, sceneFault } from "./anim/Scene";
+import { CategoryIcon } from "./ui/CategoryIcon";
 import { ConfidenceBar, Chip, DiyChip, KindBadge, SeverityChip, severityOf } from "./ui/Badge";
 import { rich } from "./ui/Rich";
 import { Prose } from "./ui/Prose";
@@ -63,20 +65,35 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
       )}
 
       <div style={{ display: "grid", gap: 22 }}>
-        {grouped.map(([catId, list]) => {
+        {grouped.map(([catId, list], gi) => {
           const cat = categoryById.get(catId as Symptom["categoryId"]);
           return (
-            <section key={catId}>
-              <h3 style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", margin: "0 0 11px", color: cat?.accent }}>
+            <section key={catId} className="aw-rise" style={{ "--i": gi } as CSSProperties}>
+              <h3
+                style={{
+                  fontSize: 13,
+                  fontWeight: 700,
+                  letterSpacing: "0.08em",
+                  textTransform: "uppercase",
+                  margin: "0 0 11px",
+                  color: cat?.accent,
+                  display: "flex",
+                  gap: 8,
+                  alignItems: "center",
+                }}
+              >
+                <CategoryIcon id={catId as Symptom["categoryId"]} size={17} />
                 {cat?.name}
               </h3>
               <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill, minmax(288px, 1fr))" }}>
-                {list.map((s) => (
+                {list.map((s, li) => (
                   <button
                     key={s.id}
                     onClick={() => onPick(s)}
-                    className="panel"
+                    className="panel pick-card aw-rise"
                     style={{
+                      "--i": gi * 3 + li,
+                      "--tone": cat?.accent,
                       textAlign: "left",
                       padding: 15,
                       cursor: "pointer",
@@ -84,9 +101,12 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
                       font: "inherit",
                       display: "grid",
                       gap: 8,
-                    }}
+                    } as CSSProperties}
                   >
                     <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <span style={{ color: cat?.accent, display: "inline-flex" }}>
+                        <CategoryIcon id={catId as Symptom["categoryId"]} size={19} />
+                      </span>
                       <strong style={{ fontSize: 15.5, lineHeight: 1.35, fontWeight: 660 }}>{s.title}</strong>
                     </div>
                     <p className="muted" style={{ fontSize: 14, lineHeight: 1.6, margin: 0 }}>

@@ -13,9 +13,13 @@ import { type Env } from "./lib";
  * GET executes cleanly end to end. The token rides as a URL parameter, which is a
  * header in spirit; these emails are a couple of kilobytes, far under any URL limit.
  *
- * Failures are deliberately quiet in the caller: a mail relay outage must not fail a
- * webhook that has just recorded a payment, and Stripe is the record for money
- * either way.
+ * The design below is word formatting first - bold figures, italic warmth, a size
+ * ramp - because that is what makes an email feel written rather than generated. Every
+ * style is inline (email clients discard stylesheets), the layout is tables (Outlook
+ * requires them), and the palette is the site's own so a receipt from Stripe and a
+ * note from the shop read as one voice. Failures are deliberately quiet in the
+ * caller: a mail relay outage must not fail a webhook that has just recorded a
+ * payment, and Stripe is the record for money either way.
  */
 export interface ShopEmail {
   to: string;
@@ -51,6 +55,84 @@ export async function sendMail(env: Env, mail: ShopEmail): Promise<boolean> {
   }
 }
 
+/* ------------------------------------------------------------------ the shell */
+
+/** The site's own palette, hardcoded because an email cannot read the stylesheet. */
+const COLORS = {
+  bg: "#05090b",
+  panel: "#0e1519",
+  edge: "#1e2b31",
+  text: "#e6f1f0",
+  muted: "#8fa5a9",
+  volt: "#34d399",
+  onVolt: "#06251a",
+};
+
+const BOLT =
+  '<svg width="18" height="18" viewBox="0 0 64 64" style="vertical-align:-3px"><path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="' +
+  COLORS.volt +
+  '"/></svg>';
+
+/**
+ * One shared frame: hidden preview line, a branded header, the body, and a footer that
+ * says why the email arrived. Inline styles and table layout only.
+ */
+function emailShell(preheader: string, bodyHtml: string): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amp Workshop</title>
+</head>
+<body style="margin:0;padding:0;background:${COLORS.bg};">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:${COLORS.bg};">${preheader}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.bg};">
+<tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="540" cellpadding="0" cellspacing="0" style="width:100%;max-width:540px;">
+
+<tr><td style="background:${COLORS.panel};border:1px solid ${COLORS.edge};border-bottom:0;border-radius:14px 14px 0 0;padding:18px 24px;">
+<span style="font-size:15px;font-weight:700;color:${COLORS.text};letter-spacing:-0.01em;">${BOLT}&nbsp; Amp Workshop</span>
+</td></tr>
+
+<tr><td style="background:${COLORS.panel};border-left:1px solid ${COLORS.edge};border-right:1px solid ${COLORS.edge};padding:28px 26px 10px;">
+${bodyHtml}
+</td></tr>
+
+<tr><td style="background:${COLORS.panel};border:1px solid ${COLORS.edge};border-top:0;border-radius:0 0 14px 14px;padding:0 26px;">
+<div style="height:1px;background:${COLORS.edge};margin:0 -26px 14px;"></div>
+<p style="margin:0 0 4px;font-size:12px;line-height:1.6;color:${COLORS.muted};text-align:center;">
+Amp Workshop &middot; <a href="https://ampworkshop.pages.dev" style="color:${COLORS.muted};text-decoration:underline;">ampworkshop.pages.dev</a> &middot; reply reaches a person
+</p>
+<p style="margin:0 0 18px;font-size:11.5px;line-height:1.6;color:${COLORS.muted};text-align:center;opacity:0.75;">
+You are receiving this because a membership was bought with this email address.
+</p>
+</td></tr>
+
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+}
+
+/** The rounded action button, as the one table Outlook cannot mangle. */
+function emailButton(href: string, label: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px auto 8px;">
+<tr><td style="background:${COLORS.volt};border-radius:10px;">
+<a href="${href}" style="display:inline-block;padding:12px 26px;font-size:14.5px;font-weight:700;color:${COLORS.onVolt};text-decoration:none;border-radius:10px;">${label}</a>
+</td></tr>
+</table>`;
+}
+
+/** A summary row pair, for the numbers a buyer scans for. */
+function row(label: string, value: string): string {
+  return `<tr>
+<td style="padding:7px 0;font-size:13.5px;color:${COLORS.muted};">${label}</td>
+<td align="right" style="padding:7px 0;font-size:13.5px;font-weight:700;color:${COLORS.text};">${value}</td>
+</tr>`;
+}
+
 /* ------------------------------------------------------------- the two mails */
 
 /** Everything the buyer needs within an hour of paying, in one screen. */
@@ -58,37 +140,66 @@ export function confirmationEmail(origin: string, plan: string, amount: number, 
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "usd" }).format(
     (amount || 0) / 100,
   );
+  const planName = plan === "yearly" ? "Yearly" : "Monthly";
   const labour = plan === "yearly" ? "12% off labour" : "10% off labour";
-  return `<!doctype html>
-<body style="margin:0;padding:24px;background:#f4f4f2;font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1c1c1a;">
-  <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:14px;border:1px solid #e4e4e0;overflow:hidden">
-    <div style="padding:20px 24px;border-bottom:1px solid #e4e4e0;font-weight:700;font-size:15px">Amp Workshop</div>
-    <div style="padding:24px">
-      <h1 style="margin:0 0 10px;font-size:19px">Your membership is active</h1>
-      <p style="margin:0 0 14px;font-size:14px;line-height:1.6">Payment received: <strong>${money}</strong> for the <strong>${plan}</strong> plan. Every paid teardown on the site is open to you now, plus ${labour} on any repair and email replies on your own diagnosis.</p>
-      <p style="margin:0 0 14px;font-size:14px;line-height:1.6"><a href="${origin}/account" style="color:#1a7f37">Your account page</a> shows the plan, the renewal date, and the cancel and switch buttons. Nothing else is charged until the renewal.</p>
-      <p style="margin:0;font-size:12.5px;line-height:1.6;color:#6b6b66">Stripe sends the receipt and every renewal invoice separately, so there is a paper trail for each payment. Reply to this email if anything looks wrong.</p>
-    </div>
-  </div>
-</body>`;
+
+  const body = `
+<p style="margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:${COLORS.volt};">Payment received</p>
+<h1 style="margin:0 0 14px;font-size:26px;line-height:1.25;color:${COLORS.text};font-weight:800;letter-spacing:-0.02em;">Your membership is active</h1>
+<p style="margin:0 0 18px;font-size:15px;line-height:1.7;color:${COLORS.text};">
+<strong style="color:${COLORS.volt};font-size:16px;">${money}</strong> for the <strong>${planName}</strong> plan.
+Every paid teardown on the site is open to you now, plus <strong>${labour}</strong> on any repair and <em>email replies</em> on your own diagnosis.
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px;border:1px solid ${COLORS.edge};border-radius:10px;padding:6px 14px;">
+${row("Plan", planName)}
+${row("Amount", money)}
+${row("Status", '<span style="color:' + COLORS.volt + ';">Active</span>')}
+</table>
+
+${emailButton(`${origin}/account`, "Open your account")}
+
+<p style="margin:16px 0 16px;font-size:13px;line-height:1.7;color:${COLORS.muted};">
+Stripe sends the card receipt and every renewal invoice separately, so each payment has its own paper trail.
+<em>Cancel any time from the account page</em> - access runs to the end of what you paid for.
+</p>`;
+
+  return emailShell(
+    `Your ${planName} membership is active - every paid guide just unlocked.`,
+    body,
+  );
 }
 
 /** The one-time hello: what a new member should click first. */
 export function welcomeEmail(origin: string): string {
-  return `<!doctype html>
-<body style="margin:0;padding:24px;background:#f4f4f2;font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1c1c1a;">
-  <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:14px;border:1px solid #e4e4e0;overflow:hidden">
-    <div style="padding:20px 24px;border-bottom:1px solid #e4e4e0;font-weight:700;font-size:15px">Amp Workshop</div>
-    <div style="padding:24px">
-      <h1 style="margin:0 0 10px;font-size:19px">Welcome to the bench</h1>
-      <p style="margin:0 0 14px;font-size:14px;line-height:1.6">Thanks for joining. Three things worth a minute:</p>
-      <ol style="margin:0 0 14px;padding-left:22px;font-size:14px;line-height:1.8">
-        <li><a href="${origin}/diagnose" style="color:#1a7f37">Diagnose your bike</a> as always - the paid steps inside each guide are open to you now.</li>
-        <li><a href="${origin}/account" style="color:#1a7f37">Your account page</a> holds the plan, the renewal date, cancel and switch. On a new computer, sign in there with Google and your membership follows you.</li>
-        <li>Hit a wall mid-repair? Reply to this email with what you measured and I will answer.</li>
-      </ol>
-      <p style="margin:0;font-size:12.5px;line-height:1.6;color:#6b6b66">One person runs this site. Emails are answered in the evening, Pacific time.</p>
-    </div>
-  </div>
-</body>`;
+  const step = (n: number, lead: string, rest: string) =>
+    `<tr>
+<td style="width:34px;vertical-align:top;padding:10px 12px 10px 0;">
+<span style="display:inline-block;width:26px;height:26px;border-radius:999px;background:${COLORS.volt};color:${COLORS.onVolt};font-size:13px;font-weight:800;line-height:26px;text-align:center;">${n}</span>
+</td>
+<td style="vertical-align:top;padding:12px 0;font-size:14.5px;line-height:1.7;color:${COLORS.text};">
+<strong>${lead}</strong> <span style="color:${COLORS.muted};">${rest}</span>
+</td>
+</tr>`;
+
+  const body = `
+<p style="margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:${COLORS.volt};">From the bench</p>
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;color:${COLORS.text};font-weight:800;letter-spacing:-0.02em;">Welcome to the bench</h1>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:${COLORS.text};">
+Thanks for joining. <em>Three things worth a minute:</em>
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+${step(1, "Diagnose your bike", "as always - the paid steps inside every guide are open to you now.")}
+${step(2, "Your account page", "runs the membership: plan, renewal date, cancel or switch. On a new computer, sign in with Google and it follows you.")}
+${step(3, "Hit a wall mid-repair?", "Reply to this email with what you measured and I&rsquo;ll answer.")}
+</table>
+
+${emailButton(`${origin}/account`, "Show me around")}
+
+<p style="margin:16px 0 16px;font-size:13px;line-height:1.7;color:${COLORS.muted};">
+<em>One person runs this site.</em> Emails are answered in the evening, Pacific time.
+</p>`;
+
+  return emailShell("Three things worth a minute, new member.", body);
 }

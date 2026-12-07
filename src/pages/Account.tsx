@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { copy } from "../data/copy";
 import { useSeo } from "../lib/useSeo";
@@ -9,6 +10,8 @@ import { linkEmail, restoreByEmail, useBike } from "../lib/customer";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
 import { Tour, tourSeen } from "../components/money/Tour";
+import { Scene } from "../components/anim/Scene";
+import { rich } from "../components/ui/Rich";
 
 /**
  * The member-facing side of the subscription.
@@ -200,6 +203,8 @@ export function Account() {
   const periodEnd = data ? dateLabel(data.periodEnd) : "";
   const otherPlan: PlanId | null = data?.plan === "monthly" ? "yearly" : data?.plan === "yearly" ? "monthly" : null;
   const gNotice = googleNotice(googleOutcome, data?.active ?? false);
+  /* The plan's own tier color drives the panel's tint, so monthly and yearly glow differently. */
+  const planTone = data?.plan === "yearly" ? copy.passes.tiers[2].tone : copy.passes.tiers[1].tone;
 
   return (
     <div className="page-narrow">
@@ -260,7 +265,7 @@ export function Account() {
                 </button>
               </p>
               <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.65 }}>
-                {data.status === "canceled" ? copy.account.endedBody : copy.account.googleNoMember}
+                {rich(data.status === "canceled" ? copy.account.endedBody : copy.account.googleNoMember)}
               </p>
             </>
           ) : data.google ? (
@@ -272,13 +277,13 @@ export function Account() {
                 {data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody}
               </p>
               <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
-                {copy.account.googleNote}
+                {rich(copy.account.googleNote)}
               </p>
             </>
           ) : (
             <>
               <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
-                {data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody}
+                {rich(data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody)}
               </p>
               <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
                 {copy.account.googleUnconfigured}
@@ -300,14 +305,34 @@ export function Account() {
           <Link to="/passes" className="btn btn-ghost" style={{ justifySelf: "start" }}>
             {copy.account.joinCta}
           </Link>
+
+          {/*
+           * And the guest gets the battery the site already draws for packs - the free
+           * half of the site is where every member started.
+           */}
+          <div className="aw-rise" style={{ "--i": 3, display: "grid", justifyItems: "center" } as CSSProperties}>
+            <Scene animation="battery-pack" label={copy.account.sceneGuest} compact maxWidth={360} />
+          </div>
         </div>
       ) : null}
 
       {data && data.active ? (
-        <div className="panel" style={{ padding: 18, display: "grid", gap: 14 }}>
+        <div
+          className="panel aw-rise"
+          style={{
+            padding: 18,
+            display: "grid",
+            gap: 14,
+            borderColor: `color-mix(in oklab, ${planTone} 35%, var(--line))`,
+            background: `linear-gradient(180deg, color-mix(in oklab, ${planTone} 10%, var(--panel)), var(--panel))`,
+          }}
+        >
           <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-            <strong style={{ fontSize: 17 }}>{planLabel(data.plan)}</strong>
-            <span className="chip" style={{ color: data.status === "past_due" ? "var(--warn)" : "var(--volt)" }}>
+            <strong style={{ fontSize: 17, color: planTone }}>{planLabel(data.plan)}</strong>
+            <span
+              className="chip aw-glow"
+              style={{ color: data.status === "past_due" ? "var(--warn)" : "var(--volt)" }}
+            >
               {statusLabel(data.status, data.active)}
             </span>
             {data.expiresInDays > 0 && (
@@ -413,17 +438,39 @@ export function Account() {
 
       {data && data.active ? (
         <>
-          <div className="panel" style={{ padding: 18, display: "grid", gap: 10, marginTop: 14 }}>
+          <div
+            className="panel aw-rise"
+            style={{
+              padding: 18,
+              display: "grid",
+              gap: 10,
+              marginTop: 14,
+              "--i": 1,
+              borderColor: "color-mix(in oklab, var(--violet) 30%, var(--line))",
+              background: "linear-gradient(180deg, color-mix(in oklab, var(--violet) 8%, var(--panel)), var(--panel))",
+            } as CSSProperties}
+          >
             <strong style={{ fontSize: 15.5 }}>{copy.account.welcomeTitle}</strong>
-            <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
-              {copy.account.welcomeBody}
+            <p className="muted" style={{ margin: 0, fontSize: 14.6, lineHeight: 1.7 }}>
+              {rich(copy.account.welcomeBody)}
             </p>
             <button type="button" className="btn btn-ghost" style={{ justifySelf: "start" }} onClick={() => setShowTour(true)}>
               {copy.account.welcomeTourCta}
             </button>
           </div>
 
-          <div className="panel" style={{ padding: 18, display: "grid", gap: 9, marginTop: 14 }}>
+          <div
+            className="panel aw-rise"
+            style={{
+              padding: 18,
+              display: "grid",
+              gap: 9,
+              marginTop: 14,
+              "--i": 2,
+              borderColor: "color-mix(in oklab, var(--cyan) 30%, var(--line))",
+              background: "linear-gradient(180deg, color-mix(in oklab, var(--cyan) 8%, var(--panel)), var(--panel))",
+            } as CSSProperties}
+          >
             <strong style={{ fontSize: 15.5 }}>{copy.account.threadTitle}</strong>
             {thread === "checking" && (
               <p className="muted" style={{ margin: 0, fontSize: 13.6 }}>{copy.account.checking}</p>
@@ -459,6 +506,14 @@ export function Account() {
                 {copy.account.threadLinked}
               </p>
             )}
+          </div>
+
+          {/*
+           * The celebration gets a bike to prove it: the wheelie the rest of the site
+           * already knows how to draw, mounted the same way /passes mounts its hub motor.
+           */}
+          <div className="aw-rise" style={{ "--i": 3, marginTop: 16, display: "grid", justifyItems: "center" } as CSSProperties}>
+            <Scene animation="wheelie" label={copy.account.sceneMember} compact maxWidth={360} />
           </div>
         </>
       ) : null}
