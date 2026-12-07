@@ -860,6 +860,61 @@ a.card-plain:focus-visible {
 [data-motion="calm"] .fx-page {
   animation: none;
 }
+
+/* ------------------------------------------------------------------ *
+ * Cheap satisfaction: staggered entrances, a soft glow on the live
+ * status chip, and a hover lift for the picker cards. Pure CSS, and
+ * every rule is inside the motion-preference guards above.
+ * ------------------------------------------------------------------ */
+@keyframes aw-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.aw-rise {
+  animation: aw-rise 0.42s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  /* Capped so a long list cannot make the last card wait half a second. */
+  animation-delay: calc(min(var(--i, 0), 12) * 30ms);
+}
+
+@keyframes aw-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in oklab, currentColor 24%, transparent);
+  }
+}
+.aw-glow {
+  animation: aw-glow 2.4s ease-in-out infinite;
+}
+
+.pick-card {
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.pick-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--tone, var(--volt)) 45%, var(--line));
+  box-shadow: 0 8px 20px -14px rgb(0 0 0 / 0.7);
+}
+
+[data-motion="off"] .aw-rise,
+[data-motion="calm"] .aw-rise {
+  animation: none;
+}
+[data-motion="off"] .aw-glow,
+[data-motion="calm"] .aw-glow {
+  animation: none;
+}
 [data-motion="off"] [data-fx-in="wait"] {
   opacity: 1;
   transform: none;

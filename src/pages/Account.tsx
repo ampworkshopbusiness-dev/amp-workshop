@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { copy } from "../data/copy";
 import { useSeo } from "../lib/useSeo";
@@ -200,6 +201,8 @@ export function Account() {
   const periodEnd = data ? dateLabel(data.periodEnd) : "";
   const otherPlan: PlanId | null = data?.plan === "monthly" ? "yearly" : data?.plan === "yearly" ? "monthly" : null;
   const gNotice = googleNotice(googleOutcome, data?.active ?? false);
+  /* The plan's own tier color drives the panel's tint, so monthly and yearly glow differently. */
+  const planTone = data?.plan === "yearly" ? copy.passes.tiers[2].tone : copy.passes.tiers[1].tone;
 
   return (
     <div className="page-narrow">
@@ -304,10 +307,22 @@ export function Account() {
       ) : null}
 
       {data && data.active ? (
-        <div className="panel" style={{ padding: 18, display: "grid", gap: 14 }}>
+        <div
+          className="panel aw-rise"
+          style={{
+            padding: 18,
+            display: "grid",
+            gap: 14,
+            borderColor: `color-mix(in oklab, ${planTone} 35%, var(--line))`,
+            background: `linear-gradient(180deg, color-mix(in oklab, ${planTone} 10%, var(--panel)), var(--panel))`,
+          }}
+        >
           <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-            <strong style={{ fontSize: 17 }}>{planLabel(data.plan)}</strong>
-            <span className="chip" style={{ color: data.status === "past_due" ? "var(--warn)" : "var(--volt)" }}>
+            <strong style={{ fontSize: 17, color: planTone }}>{planLabel(data.plan)}</strong>
+            <span
+              className="chip aw-glow"
+              style={{ color: data.status === "past_due" ? "var(--warn)" : "var(--volt)" }}
+            >
               {statusLabel(data.status, data.active)}
             </span>
             {data.expiresInDays > 0 && (
@@ -413,7 +428,18 @@ export function Account() {
 
       {data && data.active ? (
         <>
-          <div className="panel" style={{ padding: 18, display: "grid", gap: 10, marginTop: 14 }}>
+          <div
+            className="panel aw-rise"
+            style={{
+              padding: 18,
+              display: "grid",
+              gap: 10,
+              marginTop: 14,
+              "--i": 1,
+              borderColor: "color-mix(in oklab, var(--violet) 30%, var(--line))",
+              background: "linear-gradient(180deg, color-mix(in oklab, var(--violet) 8%, var(--panel)), var(--panel))",
+            } as CSSProperties}
+          >
             <strong style={{ fontSize: 15.5 }}>{copy.account.welcomeTitle}</strong>
             <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
               {copy.account.welcomeBody}
@@ -423,7 +449,18 @@ export function Account() {
             </button>
           </div>
 
-          <div className="panel" style={{ padding: 18, display: "grid", gap: 9, marginTop: 14 }}>
+          <div
+            className="panel aw-rise"
+            style={{
+              padding: 18,
+              display: "grid",
+              gap: 9,
+              marginTop: 14,
+              "--i": 2,
+              borderColor: "color-mix(in oklab, var(--cyan) 30%, var(--line))",
+              background: "linear-gradient(180deg, color-mix(in oklab, var(--cyan) 8%, var(--panel)), var(--panel))",
+            } as CSSProperties}
+          >
             <strong style={{ fontSize: 15.5 }}>{copy.account.threadTitle}</strong>
             {thread === "checking" && (
               <p className="muted" style={{ margin: 0, fontSize: 13.6 }}>{copy.account.checking}</p>
