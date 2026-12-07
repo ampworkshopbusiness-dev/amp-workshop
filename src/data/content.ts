@@ -2,6 +2,7 @@ import { categories, site, symptoms } from "./index";
 import { GLOSSARY } from "./glossary";
 import { codeGroups, faultClasses } from "./codes";
 import { packSizes } from "./packs";
+import { TUNES, TUNE_LIMITS } from "./tunes";
 import { buildEstimates, controllers, effortChoices, frames, motorKits, suspensions, wheelChoices } from "./builds";
 import { copy } from "./copy";
 
@@ -27,6 +28,19 @@ export interface ContentGraph {
   codes: { faultClasses: typeof faultClasses; codeGroups: typeof codeGroups };
   /** The pack ladder the labs snap to, so a wrong S pairing is fixable here. */
   packSizes: typeof packSizes;
+  /**
+   * The tuning lab's chips, and the two ceilings a chip has to clear.
+   *
+   * The chip's `label`, `does`, `verdict` and `source` are bench sentences the shop may well
+   * reword, and the multipliers are part numbers - a 52T ring rather than 50T. What the panel
+   * will not do is move a chip onto an input the model never reads, or add a tenth chip: an
+   * entry has to exist in the bundle for the overlay to have anything to attach to.
+   *
+   * `TUNE_STOCK` stays out of the graph. It is a parts selection rather than wording, and an
+   * id edited from a phone would silently fall back to a different motor while every sentence
+   * on the page kept describing the one it replaced.
+   */
+  tunes: { list: typeof TUNES; limits: typeof TUNE_LIMITS };
   /**
    * The build lab's parts list: typical street prices and typical specs. These are
    * estimates by admission, which is exactly why they belong here - a wrong price is
@@ -55,6 +69,7 @@ export const content: ContentGraph = {
   glossary: GLOSSARY,
   codes: { faultClasses, codeGroups },
   packSizes,
+  tunes: { list: TUNES, limits: TUNE_LIMITS },
   builds: {
     estimates: buildEstimates,
     motors: motorKits,
@@ -72,7 +87,8 @@ export const content: ContentGraph = {
  *
  * `id` and `slug` are how the router, the engine and the evidence weights find a
  * record; `kind` selects a renderer; `animation` names a component; `to` is a route;
- * `tone` is a CSS custom property; `severity` picks both a color and a word. Editing
+ * `buys` picks the claim a tune chip prints; `tone` is a CSS custom property;
+ * `severity` picks both a color and a word. Editing
  * one from a browser would orphan references that no validation pass can see, so the
  * editor refuses them and says why.
  */
@@ -81,6 +97,7 @@ export const STRUCTURAL_KEYS = new Set([
   "slug",
   "categoryId",
   "kind",
+  "buys",
   "animation",
   "body",
   "requires",
@@ -265,6 +282,7 @@ export function leafPages(path: string): string[] {
   if (path.startsWith("codes.faultClasses.")) pages.add("/codes");
   if (path.startsWith("codes.codeGroups.")) pages.add("/codes");
   if (path.startsWith("packSizes.")) pages.add("/labs - the pack size ladder");
+  if (path.startsWith("tunes.")) pages.add("/labs - the tuning bench");
   const section = /^copy\.(\w+)/.exec(path)?.[1];
   if (section) pages.add(COPY_PAGES[section] ?? "every page");
   return [...pages];

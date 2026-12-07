@@ -49,6 +49,7 @@ export const ANIMATION_KEYS = [
   "axle-socket",
   "throttle-twist",
   "build-rig",
+  "tune-gears",
 ] as const;
 
 export type AnimationKey = (typeof ANIMATION_KEYS)[number];

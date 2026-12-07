@@ -12,6 +12,7 @@ import { Wheelie } from "./hero";
 import { AxleSocket } from "./workshop";
 import { ThrottleTwist } from "./throttle";
 import { BuildRig } from "./rig";
+import { TuneGears } from "./tune";
 
 const registry: Record<AnimationKey, (p: SceneProps) => JSX.Element> = {
   wheelie: Wheelie,
@@ -37,6 +38,7 @@ const registry: Record<AnimationKey, (p: SceneProps) => JSX.Element> = {
   "axle-socket": AxleSocket,
   "throttle-twist": ThrottleTwist,
   "build-rig": BuildRig,
+  "tune-gears": TuneGears,
 };
 
 /**

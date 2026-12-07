@@ -1,0 +1,121 @@
+import type { SceneProps } from "./types";
+
+const FRAME = "var(--line-strong)";
+const STRUCT = "var(--art-2)";
+const STEEL = "var(--art-3)";
+const ACCENT = "var(--accent)";
+const INFO = "var(--info)";
+const VOLT = "var(--volt)";
+
+/**
+ * The tuning lab's drawing: a chain climbing onto a bigger ring while the bike holds its speed.
+ *
+ * The whole gear trade in one mechanism, and the physics of it is the part a drawing can say
+ * honestly. The wheel turns at a steady four revolutions a loop, so the chain travels at a steady
+ * speed - the cog did not change, and chain speed is the cog's circumference times wheel rpm. The
+ * front is what changes: a ring half again as wide has to pull that same chain with a crank turning
+ * slower, and a slower crank at the same road speed is exactly what a taller gear is. Nobody is
+ * pedalling harder here; the pedals just get further between.
+ *
+ * Three clocks that agree because 4s is built out of all of them: the master loop (the ring grows
+ * and shrinks back, so the gesture has no seam), the wheel at a linear 1440 degrees, and the chain
+ * over thirteen dash periods. The crank carries the argument, so its rate is not eased - it is
+ * encoded in the angle per leg, 240 degrees a second while the ring is small and 160 while it is
+ * big, which is 12:18 against 12:27, and lands on exactly two turns by the end of the loop. Only
+ * the radius legs get the rest-to-rest easing the home page wheelie established.
+ *
+ * The teeth are a dashed stroke rather than drawn teeth on purpose: as the radius animates, the
+ * dashes redistribute around the circle, so a bigger ring automatically carries more of them. That
+ * is the one fact about gearing nobody argues with, and it costs one attribute.
+ */
+const DUR = "4s";
+/** Hold, climb, hold, come back, hold. A leg that does not move cannot be eased wrongly. */
+const KEYS = "0;0.075;0.175;0.825;0.925;1";
+const SPLINES = "0 0 1 1; 0.4 0 0.6 1; 0 0 1 1; 0.4 0 0.6 1; 0 0 1 1";
+
+const BB = "94 138";
+const HUB = "240 130";
+const RING = [18, 18, 27, 27, 18, 18];
+const COG = 12;
+/** Bottom of the tire lands on the bench line, so the bike is standing on something. */
+const WHEEL = 46;
+
+/** Two crank turns to the wheel's four, distributed by the ratio each leg is riding. */
+const CRANK = [0, 72, 152, 568, 648, 720];
+const TURN = [0, 1440];
+/** A dash period is 12 + 12, and 13 of them is 312 units - one full loop of chain, no jump. */
+const CHAIN = "0;-312";
+
+const orbit = (deg: number, pivot: string) => `${deg} ${pivot}`;
+const angles = (list: number[], pivot: string) => list.map((d) => orbit(d, pivot)).join(";");
+/** Spokes, so the wheel's steady rate is the one thing the eye can lock onto. */
+const SPOKES = [0, 72, 144, 216, 288];
+
+export function TuneGears({ label }: SceneProps) {
+  return (
+    <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <title>{label}</title>
+
+      {/* the wheel, and nothing on this page changes its rate - the speed being held */}
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={DUR} calcMode="linear" repeatCount="indefinite" />
+        <circle cx="240" cy="130" r={WHEEL} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" />
+        {SPOKES.map((deg) => (
+          <line
+            key={deg}
+            x1="240"
+            y1="130"
+            x2={240 + (WHEEL - 5) * Math.cos((deg * Math.PI) / 180)}
+            y2={130 + (WHEEL - 5) * Math.sin((deg * Math.PI) / 180)}
+            stroke={STRUCT}
+            strokeWidth="2"
+            opacity="0.6"
+          />
+        ))}
+      </g>
+
+      {/* the rest of the cluster behind the live cog, so a stack of cogs is what the eye finds there */}
+      {[16, 8].map((r) => (
+        <circle key={r} cx="240" cy="130" r={r} fill="none" stroke={FRAME} strokeWidth="1.4" opacity="0.5" />
+      ))}
+
+      {/*
+       * The chain: two runs, each drawn the way the links travel, so one dash offset drives both.
+       * The top run pulls toward the cog, the bottom returns, and neither of them changes speed.
+       */}
+      <g stroke={VOLT} strokeWidth="3.2" strokeLinecap="round" strokeDasharray="12 12">
+        <line x1="94" y1="120" x2="240" y2={130 - COG}>
+          <animate attributeName="y1" values={RING.map((r) => 138 - r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
+          <animate attributeName="stroke-dashoffset" values={CHAIN} dur={DUR} calcMode="linear" repeatCount="indefinite" />
+        </line>
+        <line x1="240" y1={130 + COG} x2="94" y2="156">
+          <animate attributeName="y2" values={RING.map((r) => 138 + r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
+          <animate attributeName="stroke-dashoffset" values={CHAIN} dur={DUR} calcMode="linear" repeatCount="indefinite" />
+        </line>
+      </g>
+
+      <circle cx="240" cy="130" r={COG} fill="none" stroke={STEEL} strokeWidth="4" strokeDasharray="3 3" />
+      <circle cx="240" cy="130" r="2.6" fill={FRAME} />
+
+      {/* the size being climbed to, faded out as the chain arrives on it */}
+      <circle cx="94" cy="138" r="27" fill="none" stroke={INFO} strokeWidth="1.6" strokeDasharray="4 5" opacity="0.5">
+        <animate attributeName="opacity" values="0.5;0.5;0.12;0.12;0.5;0.5" keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
+      </circle>
+
+      <circle cx="94" cy="138" r="18" fill="var(--well-deep)" stroke={STEEL} strokeWidth="4" strokeDasharray="4 4">
+        <animate attributeName="r" values={RING.join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
+      </circle>
+
+      {/* the crank, turning two revolutions to the wheel's four */}
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values={angles(CRANK, BB)} dur={DUR} calcMode="linear" repeatCount="indefinite" />
+        <line x1="94" y1="138" x2="94" y2="104" stroke={STRUCT} strokeWidth="5" strokeLinecap="round" />
+        <circle cx="94" cy="104" r="5" fill={ACCENT} />
+      </g>
+      <circle cx="94" cy="138" r="3.2" fill={FRAME} />
+
+      {/* the bench line, so this sits in the same room as the other lab drawings */}
+      <path d="M0 176 H320" stroke={FRAME} strokeWidth="1.6" />
+    </svg>
+  );
+}

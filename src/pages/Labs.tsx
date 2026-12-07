@@ -9,6 +9,7 @@ import { LimitLab } from "../components/interactive/LimitLab";
 import { SpeedLab } from "../components/interactive/SpeedLab";
 import { PackLab } from "../components/interactive/PackLab";
 import { BuildLab } from "../components/interactive/BuildLab";
+import { TuningLab } from "../components/interactive/TuningLab";
 import { Scene } from "../components/anim/Scene";
 import { Prose } from "../components/ui/Prose";
 import { rich } from "../components/ui/Rich";
@@ -206,11 +207,38 @@ function BuildTab() {
   );
 }
 
+function TuningTab() {
+  return (
+    <>
+      <TuningLab />
+      <After>
+        <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", alignItems: "start" }}>
+          <div>
+            <h2 className="t-h2">{copy.labs.tuning.h2}</h2>
+            <p className="t-body">{rich(copy.labs.tuning.body)}</p>
+            <div style={{ display: "flex", gap: 10, marginTop: 15, flexWrap: "wrap" }}>
+              <Link to="/diagnose?s=controller-config" className="btn btn-primary" style={{ padding: "11px 17px", fontSize: 14 }}>
+                {copy.labs.tuning.ctaPrimary}
+              </Link>
+              <Link to="/labs?lab=limits" className="btn btn-ghost" style={{ padding: "11px 17px", fontSize: 14 }}>
+                {copy.labs.tuning.ctaGhost}
+              </Link>
+            </div>
+          </div>
+          <LabBox id="tuning" animation="tune-gears" label={copy.labs.tuning.sceneLabel} />
+        </div>
+        <Prose text={copy.labs.tuning.disclaimer} className="t-meta" />
+      </After>
+    </>
+  );
+}
+
 const PANELS: Record<string, () => ReactElement> = {
   limits: LimitsTab,
   speed: SpeedTab,
   packs: PacksTab,
   build: BuildTab,
+  tuning: TuningTab,
 };
 
 /**
@@ -226,6 +254,7 @@ const PREVIEWS: Record<string, { animation: AnimationKey; fault?: string; label:
   speed: { animation: "throttle-twist", label: copy.labs.speed.sceneLabel },
   packs: { animation: "battery-pack", fault: "deep-discharge", label: copy.labs.packs.sceneLabel },
   build: { animation: "axle-socket", label: copy.labs.build.workLabel },
+  tuning: { animation: "tune-gears", label: copy.labs.tuning.sceneLabel },
 };
 
 export function Labs() {
@@ -368,6 +397,30 @@ const LAB_SHOP: Record<LabId, { category: string; part: PartRef }[]> = {
         beforeBuying: "Voltage, phase-current rating, and the connector family on your harness.",
         search: "ebike brushless motor controller 48V replacement waterproof",
         estCostUsd: [35, 160],
+      },
+    },
+  ],
+  tuning: [
+    {
+      category: "controller",
+      part: {
+        name: "Controller programming cable",
+        why: "The first chip on that lab is a setting, and a setting needs the cable and the laptop to change.",
+        beforeBuying:
+          "Match the connector on your own box - the 3-pin program lead on a BBS02 is not the plug a display harness uses - and check the software runs on the computer you have.",
+        search: "bafang bbs02 bbshd controller programming cable",
+        estCostUsd: [8, 25],
+      },
+    },
+    {
+      category: "drivetrain",
+      part: {
+        name: "Chain whip and cassette lockring tool",
+        why: "Gearing is the cheapest speed on the list, and at home it is a cog change before it is a wheel build.",
+        beforeBuying:
+          "Find out whether the rear is a freewheel or a cassette first - the removal tool is different, and the wrong one rounds off the notches.",
+        search: "bike chain whip cassette lockring tool kit",
+        estCostUsd: [14, 45],
       },
     },
   ],

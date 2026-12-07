@@ -145,9 +145,9 @@ function serviceMeta(): PageMeta {
  * titles that used to live on /tuning and /speed are the 301s in `public/_redirects`.
  */
 const LABS: PageMeta = {
-  title: "E-bike labs - current limits, hypothetical speed, pack numbers and a build builder",
+  title: "E-bike labs: current limits, hypothetical speed, pack numbers, builds and tuning",
   description:
-    "Four interactive models: what a kit, a pack and your legs add up to in miles and dollars, what the two current limits and a cutoff actually do, and what your parts would give if nothing held them back.",
+    "Interactive models: what a kit, a pack and your legs add up to in miles and dollars, what the two current limits and a cutoff actually do, what your parts would give if nothing held them back, and what each tuning change buys and costs.",
   path: "/labs",
   type: "website",
   image: absolute("/og.png"),
