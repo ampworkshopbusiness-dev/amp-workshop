@@ -100,7 +100,7 @@ export const copy = {
     /** Bullet 2: the figures and the drop-off town all come from `site.service`. */
     visitRateMiddle: "/hr +",
     visitRateFee:
-      "visit fee, or the cost of the drive when that works out higher - and no visit fee at all for a",
+      "visit fee, or the cost of the trip when that works out higher - and no visit fee at all for a",
     visitRateAfter: "drop-off. Paid by",
     visitRateEnd: ".",
     /** Bullet 3: availability and the reply promise are settings, not prose. */
@@ -122,7 +122,7 @@ export const copy = {
       clients: "clients served",
       models: "models worked on",
       radius: "radius I travel",
-      perVisit: "visit fee, or the drive",
+      perVisit: "visit fee, or the trip",
       problems: "problems written up",
       checks: "checks to run",
       kinds: "other kinds I take on",
@@ -1049,6 +1049,7 @@ export const copy = {
     ledeAfter:
       ". One rate, agreed before I start, and if a repair isn't worth doing I'll say so.",
     brandsKicker: "Brands I work on",
+    moreBrands: "+10 others",
     stats: {
       clients: "clients served",
       models: "models worked on",
@@ -1060,16 +1061,16 @@ export const copy = {
     rateUnit: "/hr",
     /** The drop-off town is interpolated between these two by the page. */
     calloutBefore: "+",
-    calloutDrop: "visit fee, or the cost of the drive - whichever of the two is higher. A",
+    calloutDrop: "visit fee, or the cost of the trip - whichever of the two is higher. A",
     calloutAfter: "drop-off pays no visit fee at all.",
     costsBody:
-      "The visit fee covers the drive, so it applies in every town on the map - the drop-off town included - and it is charged once, however long I stay. Bring the bike to the drop-off point and there is no drive to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
+      "The visit fee covers my trip to you, so it applies in every town on the map - the drop-off town included - and it is charged once, however long I stay. Bring the bike to the drop-off point and there is no trip to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
     memberDiscount: "Members take 10% off labour on any repair - 12% on the yearly plan.",
     memberDiscountCta: "See the membership",
     /** The person behind the invoices - the missing half of the trust story. */
     whoTitle: "Who you're booking",
     whoBody:
-      "Amp Workshop is one person with a van, a meter and a bench. No call centre, no script: you get a plain answer about whether the repair is worth doing, and the same person does the work.",
+      "Amp Workshop is one person, a backpack of tools and a motorcycle to get to you. No call centre, no script: you get a plain answer about whether the repair is worth doing, and the same person does the work.",
     /** The image comes from the owner's own Marketplace listing - never invented. */
     whoPhotoAlt: "Amp Workshop's mobile bench, from the Marketplace listing",
     marketplaceCta: "See the Marketplace listing",
@@ -1079,7 +1080,7 @@ export const copy = {
     exampleDropoff: "Same job as a drop-off",
     exampleTail: "plus parts at cost",
     pastRadiusBefore: "Just past the",
-    pastRadiusAfter: "miles? Send your ZIP anyway - I weigh a longer drive against the job before I say no. The",
+    pastRadiusAfter: "miles? Send your ZIP anyway - I weigh a longer trip against the job before I say no. The",
     pastRadiusMap: "coverage map",
     pastRadiusEnd: "shows where the line falls.",
     /**
@@ -1218,7 +1219,7 @@ export const copy = {
     backTopLabel: "Back to top of guide",
     /** The hand-off at the top of a guide for riders who don't want the bench job. */
     helpCta: "Rather I did it?",
-    helpBody: "Tell me the bike and the symptom and I'll say whether it's worth the drive.",
+    helpBody: "Tell me the bike and the symptom and I'll say whether it's worth the trip.",
     helpCtaLink: "Ask the bench",
     rankedTitle: "Ranked causes",
     fixTitle: "The fix, in order",
@@ -1407,7 +1408,7 @@ export const copy = {
     /** The `$` belongs to the figure, and the figure comes from `site.service`. */
     bodyMiddle: "/hr plus a $",
     bodyAfter:
-      " visit fee, or the cost of the drive when that works out higher - and no fee for a",
+      " visit fee, or the cost of the trip when that works out higher - and no fee for a",
     bodyDrop: "drop-off. Paid by",
     sentTitle: "Inquiry sent.",
     /** Follows `site.service.replyPromise`. */
@@ -1471,10 +1472,10 @@ export const copy = {
     driveBodyBefore: "Worked at $1 per",
     driveBodyMiddle: "miles driven, with the straight line on the map stretched",
     driveBodyAfter: "x to allow for the road.",
-    driveFlatBefore: "The drive works out to $",
+    driveFlatBefore: "The trip works out to $",
     driveFlatMiddle: ", which is under the flat visit fee - so the fee stays $",
-    driveFlatAfter: ". The drive is covered by that fee, not added to it.",
-    drivePastBefore: "The drive works out to $",
+    driveFlatAfter: ". The trip is covered by that fee, not added to it.",
+    drivePastBefore: "The trip works out to $",
     drivePastMiddle: ", which is over the flat $",
     drivePastTail: " visit fee - so the visit fee becomes $",
     drivePastAfter: ". It replaces the flat rate rather than adding to it.",
@@ -1494,10 +1495,10 @@ export const copy = {
     dropoffWhyNearBefore: "You're within ",
     dropoffWhyNearMiddle: " miles of the curb, and a visit to you still carries the $",
     dropoffWhyNearAfter:
-      " callout - that fee pays for the drive I make, not for the town you're in. Drop it at the curb and there is no drive, so there is no callout.",
+      " callout - that fee pays for the trip I make, not for the town you're in. Drop it at the curb and there is no trip, so there is no callout.",
     dropoffWhyPastBefore: "You're ",
     dropoffWhyPastMiddle:
-      " miles outside the line I drive from, but the curb still takes the bike: about ",
+      " miles outside the line I ride from, but the curb still takes the bike: about ",
     dropoffWhyPastAfter: " miles of driving for you, and no callout to pay.",
     dropoffPushBody:
       "The bike can stay overnight or longer with no storage charge - only the hours on it bill, and you get an hours estimate before I start.",
@@ -1527,7 +1528,7 @@ export const copy = {
       "Yes - I can come to you. Send the bike model, what's wrong and your ZIP, and you'll get a",
     edgeBefore: "About",
     edgeAfter:
-      "miles past the line. Still worth asking - I weigh a longer drive against the job instead of saying no on reflex.",
+      "miles past the line. Still worth asking - I weigh a longer trip against the job instead of saying no on reflex.",
     outsideBefore: "Too far for a house call. The",
     outsideLink: "symptom library",
     outsideAfter:
@@ -1593,10 +1594,10 @@ export const copy = {
           h: "Booking a repair",
           p: [
             "Send the model, the problem and your ZIP. I say what it is and what confirming it costs, then we choose the handoff: I come to you, or you drop it at the curb.",
-            "Time starts on the bike, not on the drive or the nights it sits. I send an hours estimate before I start and stop if I go past it.",
+            "Time starts on the bike, not on the trip or the nights it sits. I send an hours estimate before I start and stop if I go past it.",
           ],
           list: [
-            "The rate is $40 an hour, plus a $10 visit fee, or the drive when it costs more than that.",
+            "The rate is $40 an hour, plus a $10 visit fee, or the trip when it costs more than that.",
             "A curbside drop-off close to home carries no visit fee.",
             "Payment is Zelle or cash.",
             "Work runs seven days a week around a class schedule, and I aim to reply the same day.",
@@ -1607,7 +1608,7 @@ export const copy = {
           p: [
             "The membership renews automatically - monthly or yearly - and keeps renewing until you cancel. Charging happens through Stripe; this site never sees a card number.",
             "Cancel from your account page and the plan stops at the end of the period you already paid for. You keep access until then, and nothing else is charged.",
-            "The labor discount applies to labor on a repair while a membership is running, not to parts and not to the drive fee.",
+            "The labor discount applies to labor on a repair while a membership is running, not to parts and not to the trip fee.",
           ],
         },
         {

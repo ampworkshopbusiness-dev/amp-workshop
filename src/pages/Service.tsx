@@ -13,6 +13,10 @@ import { pageMeta } from "../config/pages";
 /** The owner's own listing - the source of the bench photo and the lead flow. */
 const MARKETPLACE_URL = "https://www.facebook.com/marketplace/item/2758751707890862";
 
+/** Only the brands shown on the service page; the rest collapse into "+10 others".
+ *  The full list stays in the data for the footer, photos and structured data. */
+const FEATURED_BRANDS = new Set(["surron", "talaria", "eride-pro", "bonnell", "mototec", "tuttio"]);
+
 /**
  * What a visit covers, described by the work rather than by an invented flat
  * price. Billing is hourly (`site.service`), so the honest number is the rate
@@ -97,11 +101,16 @@ export function Service() {
           <span className="muted" style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
             {copy.service.brandsKicker}
           </span>
-          {site.brands.map((b) => (
-            <span key={b.id} className="chip" style={{ fontSize: 12.5, textTransform: "none", letterSpacing: "0.01em", padding: "5px 10px" }}>
-              {b.name}
-            </span>
-          ))}
+          {site.brands
+            .filter((b) => FEATURED_BRANDS.has(b.id))
+            .map((b) => (
+              <span key={b.id} className="chip" style={{ fontSize: 12.5, textTransform: "none", letterSpacing: "0.01em", padding: "5px 10px" }}>
+                {b.name}
+              </span>
+            ))}
+          <span className="chip muted" style={{ fontSize: 12.5, padding: "5px 10px" }}>
+            {copy.service.moreBrands}
+          </span>
         </div>
         {site.otherVehicles.length > 0 && (
           <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", marginTop: 10 }}>

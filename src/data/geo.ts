@@ -90,7 +90,7 @@ export const HOTSPOTS = PLACES.slice(1);
  * town while every sentence names another is the exact drift this file exists to
  * prevent. Falls back to the base if the name stops matching anything here - which,
  * since the base is Cupertino and the curb is a Cupertino address, means the curb stays
- * where the van starts from rather than drifting to a different town.
+ * where the motorcycle starts from rather than drifting to a different town.
  *
  * Only the drawn towns are resolvable. `PLACES` is the map's set, not the prose's, so a
  * town named in `hotspots` but not drawn - Los Gatos as of 2026-12-06 - cannot be set as
@@ -117,7 +117,7 @@ export type DropoffMode = "near" | "past" | "mention";
  * a coordinate: name a different town in `/dev` and the two reasons part again.
  *
  * The callout itself is deliberately absent from this decision. It pays for the drive
- * the van makes, so it applies in every town including the one with the curb, and the
+ * the motorcycle makes, so it applies in every town including the one with the curb, and the
  * page says so rather than letting a place name read as a discount.
  */
 export function dropoffMode(
@@ -183,12 +183,12 @@ export function coverage(miles: number, radius: number): "inside" | "edge" | "ou
 
 /**
  * What the drive costs, at the shop's own rule of thumb: one dollar for every three
- * miles the van actually moves.
+ * miles the motorcycle actually moves.
  *
  * Two fudges are baked in and both are shown in the UI rather than hidden here.
  * `ROAD_FACTOR` exists because a straight line drawn on the map is not a route - the
  * bay has water, hills and one or two freeways between most pairs of towns. The round
- * trip is counted because the van comes back either way, whether or not the job does.
+ * trip is counted because the motorcycle comes back either way, whether or not the job does.
  */
 export const TRAVEL_MILES_PER_USD = 3;
 export const ROAD_FACTOR = 1.2;

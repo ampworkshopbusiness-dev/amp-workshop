@@ -130,7 +130,7 @@ function TravelCard({ oneWayMiles, calloutUsd }: { oneWayMiles: number; calloutU
  * two get the volt treatment; the third stays a flat sentence so the panel is not
  * shouting at someone the rule does not apply to.
  *
- * The fact every state keeps straight: the callout pays for the drive the van makes, so
+ * The fact every state keeps straight: the callout pays for the drive the motorcycle makes, so
  * a visit to the curb town is not free - only the handoff at the curb is. The address
  * stays off the page; it goes in the reply once the job is booked.
  */

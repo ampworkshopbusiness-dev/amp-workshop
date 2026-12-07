@@ -283,7 +283,7 @@ export interface SiteMeta {
      */
     calloutUsd: number;
     /**
-     * The town with a drop-off door. The fee is for the drive the van makes, so a visit
+     * The town with a drop-off door. The fee is for the drive the motorcycle makes, so a visit
      * to this town still pays `calloutUsd` like any other - what the curb cancels is the
      * drive, and with it the fee. Labor still bills at `hourlyRateUsd`, and the bike can
      * stay as many nights as the job needs because nights are never billed.
@@ -293,7 +293,7 @@ export interface SiteMeta {
      * a page that search engines crawl.
      *
      * As of 2026-12-06 this is the same town as `from`, because the curb is the address
-     * the van already leaves from. Nothing here assumes it: set a different town and the
+     * the motorcycle already leaves from. Nothing here assumes it: set a different town and the
      * map draws the curb somewhere else, with its own ring.
      */
     dropoffTown: string;
