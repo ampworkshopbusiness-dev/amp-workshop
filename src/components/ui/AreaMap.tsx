@@ -172,7 +172,7 @@ export function AreaMap({
   const dr = +(dropoffMiles * UNITS_PER_MILE).toFixed(2);
   /**
    * The curb and the base are the same town as of 2026-12-06 - the drop-off door is the
-   * address the van already leaves from. Everything below that would draw two things at
+   * address the motorcycle already leaves from. Everything below that would draw two things at
    * one pixel checks this instead of assuming the two are apart.
    */
   const curbIsBase = dropoff.name === base.name;
@@ -488,7 +488,7 @@ export function AreaMap({
 
         {/*
          * The curb. In another town it gets its own filled diamond, a size smaller than
-         * the base: bikes arrive there, the van leaves from here. At the base itself a
+         * the base: bikes arrive there, the motorcycle leaves from here. At the base itself a
          * second diamond would only cover the first, so the curb becomes a dot - the same
          * shape a town is drawn with, a size bigger - sitting on the base marker rather
          * than competing with it. The amber ring is what says "drop it here instead".
