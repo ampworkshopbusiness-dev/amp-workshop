@@ -66,6 +66,10 @@ export const copy = {
 
   home: {
     badge: "A single person shop",
+    /** Derived from the owner's Facebook table: (17 x 5 + 1 x 4) / 18 = 4.9. */
+    ratingStar: "★",
+    ratingValue: "4.9",
+    reviewCount: "18 reviews",
     h1: "Mobile e-bike shop, with diagnosis you can do yourself!",
     /** Split around the radius and the town, both of which come from `site.service`. */
     ledeBefore: "I go where the bike already lives: driveway, apartment, or garage - within",

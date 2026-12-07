@@ -74,12 +74,22 @@ export function Home() {
       <section data-reveal className="page stack stack-3 amp-hero" style={{ paddingTop: 36 }}>
         <div className="amp-hero-top">
           <div className="stack stack-3">
-            <span
-              className="chip"
-              style={{ color: "var(--volt)", borderColor: "color-mix(in oklab, var(--volt) 35%, transparent)" }}
-            >
-              {copy.home.badge}
-            </span>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <span
+                className="chip"
+                style={{ color: "var(--volt)", borderColor: "color-mix(in oklab, var(--volt) 35%, transparent)" }}
+              >
+                {copy.home.badge}
+              </span>
+              <Link
+                to="/service"
+                className="chip"
+                style={{ color: "var(--volt)", textDecoration: "none", borderColor: "color-mix(in oklab, var(--volt) 35%, transparent)" }}
+                aria-label={`${copy.home.ratingValue} from ${copy.home.reviewCount}`}
+              >
+                <span aria-hidden>{copy.home.ratingStar}</span> {copy.home.ratingValue} · {copy.home.reviewCount}
+              </Link>
+            </div>
             <h1 className="t-page">{copy.home.h1}</h1>
             <p className="t-lead">
               {copy.home.ledeBefore} {s.radiusMiles} {copy.home.ledeMiddle} {s.from}

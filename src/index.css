@@ -964,25 +964,31 @@ a.card-plain:focus-visible {
  * ------------------------------------------------------------------ */
 .ambient-review {
   position: fixed;
-  top: 38vh;
   z-index: 55;
   width: clamp(190px, 17vw, 250px);
   pointer-events: none;
   opacity: 0;
   transform: translateY(12px);
   transition:
-    opacity 0.5s ease,
-    transform 0.5s ease;
+    opacity 0.28s ease,
+    transform 0.28s ease;
 }
 .ambient-review.is-shown {
   opacity: 1;
   transform: none;
 }
-.ambient-left {
+/* Three distinct gutter slots, so three cards can be on screen without overlap. */
+.ambient-slot-0 {
   left: clamp(12px, 2vw, 42px);
+  top: 27vh;
 }
-.ambient-right {
+.ambient-slot-1 {
   right: clamp(12px, 2vw, 42px);
+  top: 42vh;
+}
+.ambient-slot-2 {
+  left: clamp(12px, 2vw, 42px);
+  top: 63vh;
 }
 .ambient-card {
   padding: 13px 15px;

@@ -18,43 +18,51 @@ function parts(line: string): { stars: string; note: string } {
 
 export function AmbientReviews() {
   const items = copy.reviews.items;
-  const [index, setIndex] = useState(0);
-  const [show, setShow] = useState(false);
+  /** Up to three visible at once, each in its own gutter slot. */
+  const [visible, setVisible] = useState<number[]>([]);
 
   useEffect(() => {
     if (!items.length) return;
-    let reveal = 0;
-    let hide = 0;
-    let next = 0;
+    let showTimer = 0;
+    let gapTimer = 0;
+    let at = 0;
 
-    const cycle = (n: number) => {
-      setIndex(n);
-      setShow(true);
-      reveal = window.setTimeout(() => {
-        setShow(false);
-        next = window.setTimeout(() => cycle((n + 1) % items.length), 6000);
-      }, 6000);
+    const cycle = () => {
+      setVisible([at % items.length, (at + 1) % items.length, (at + 2) % items.length].slice(0, 3));
+      at = (at + 3) % items.length;
+      showTimer = window.setTimeout(() => {
+        setVisible([]);
+        gapTimer = window.setTimeout(cycle, 2200);
+      }, 3400);
     };
 
-    /* A quiet wait before the first one - nobody wants a greeting on page load. */
-    next = window.setTimeout(() => cycle(0), 9000);
+    /* A short wait before the first batch - nobody wants a greeting on page load. */
+    gapTimer = window.setTimeout(cycle, 4500);
     return () => {
-      window.clearTimeout(reveal);
-      window.clearTimeout(hide);
-      window.clearTimeout(next);
+      window.clearTimeout(showTimer);
+      window.clearTimeout(gapTimer);
     };
   }, [items.length]);
 
   if (!items.length) return null;
-  const { stars, note } = parts(items[index] ?? "");
-  const side = index % 2 === 0 ? "ambient-left" : "ambient-right";
 
   return (
-    <aside className={`ambient-review ${side}${show ? " is-shown" : ""}`} aria-hidden="true">
-      <div className="ambient-card">
-        <span className="ambient-stars">{stars}</span>
-        <p>{note}</p>
-      </div>
-    </aside>
+    <>
+      {visible.map((i, slot) => {
+        const { stars, note } = parts(items[i] ?? "");
+        return (
+          <aside
+            key={`${i}-${slot}`}
+            className={`ambient-review ambient-slot-${slot} is-shown`}
+            aria-hidden="true"
+          >
+            <div className="ambient-card">
+              <span className="ambient-stars">{stars}</span>
+              <p>{note}</p>
+            </div>
+          </aside>
+        );
+      })}
+    </>
   );
 }
