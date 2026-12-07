@@ -10,6 +10,7 @@ const STEEL = "var(--art-3)";
 const VOLT = "var(--volt)";
 const CYAN = "var(--cyan)";
 const INFO = "var(--info)";
+const DANGER = "var(--danger)";
 
 /**
  * Pack tint by nominal volts, so the color carries the one fact a builder must not miss:
@@ -60,6 +61,8 @@ interface Geo {
   rearShock: boolean;
   /** Shunt modding: controller heat glow intensity. */
   shunt: number;
+  /** Motor watts for battery discharge rate calculation. */
+  motorWatts?: number;
 }
 
 /** A tube. Round caps and joins, because every one of these is a piece of metal. */
@@ -67,74 +70,108 @@ const tube = (d: string, w: number, c = FRAME) => (
   <path d={d} stroke={c} strokeWidth={w} fill="none" strokeLinecap="round" strokeLinejoin="round" />
 );
 
-/** The battery box, wherever the body puts it. One size rule for all five shapes. */
-const pack = (g: Geo, x: number, y: number) => (
-  <g>
-    <rect
-      x={x}
-      y={y}
-      width={g.packW}
-      height={g.packH}
-      rx="4"
-      fill={`color-mix(in oklab, ${g.packTone} 30%, var(--well-deep))`}
-      stroke={g.packTone}
-      strokeWidth="1.8"
-    />
-    <path
-      d={`M${x + 4} ${y + g.packH / 2} h${Math.max(6, g.packW - 9)}`}
-      stroke={g.packTone}
-      strokeWidth="2"
-      opacity="0.45"
-      strokeLinecap="round"
-      fill="none"
-    />
-  </g>
-);
+/**
+ * The battery box, wherever the body puts it. One size rule for all five shapes.
+ * Color shifts toward red when discharge rate is high (motor watts / pack capacity).
+ */
+const pack = (g: Geo, x: number, y: number, motorWatts?: number) => {
+  const dischargeRate = motorWatts ? Math.min(1, motorWatts / Math.max(100, g.packW * 25)) : 0;
+  const packColor = dischargeRate > 0.3
+    ? `color-mix(in oklab, ${DANGER} ${dischargeRate * 40}%, ${g.packTone})`
+    : g.packTone;
+  return (
+    <g>
+      <rect
+        x={x}
+        y={y}
+        width={g.packW}
+        height={g.packH}
+        rx="4"
+        fill={`color-mix(in oklab, ${packColor} 30%, var(--well-deep))`}
+        stroke={packColor}
+        strokeWidth="1.8"
+      />
+      <path
+        d={`M${x + 4} ${y + g.packH / 2} h${Math.max(6, g.packW - 9)}`}
+        stroke={packColor}
+        strokeWidth="2"
+        opacity="0.45"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* Heat glow when discharge rate is high */}
+      {dischargeRate > 0.4 && (
+        <rect
+          x={x - 1}
+          y={y - 1}
+          width={g.packW + 2}
+          height={g.packH + 2}
+          rx="5"
+          fill={DANGER}
+          opacity={dischargeRate * 0.25}
+          filter="url(#hub-glow)"
+        />
+      )}
+    </g>
+  );
+};
 
 /**
  * The controller box, wherever the body puts it - usually under the seat, which
  * is where these frames actually carry it. Width from the board's battery-side
  * amp rating, so a 300A fardriver reads bigger than a 20A townie board.
+ * Color shifts from rose to red when shunt modding pushes more current.
  */
-const controller = (g: Geo, x: number, y: number) => (
-  <g>
-    <rect
-      x={x}
-      y={y}
-      width={g.ctrlW}
-      height={11}
-      rx="2.5"
-      fill="color-mix(in oklab, var(--rose) 16%, var(--well-deep))"
-      stroke="var(--rose)"
-      strokeWidth="1.6"
-    />
-    {/* Heat glow when shunt modding pushes more current through the MOSFETs. */}
-    {g.shunt > 0 && (
+const controller = (g: Geo, x: number, y: number) => {
+  const heatIntensity = g.shunt / 100;
+  const baseColor = "var(--rose)";
+  const hotColor = DANGER;
+  const fillColor = heatIntensity > 0.1
+    ? `color-mix(in oklab, ${hotColor} ${heatIntensity * 60}%, color-mix(in oklab, ${baseColor} 16%, var(--well-deep)))`
+    : "color-mix(in oklab, var(--rose) 16%, var(--well-deep))";
+  const strokeColor = heatIntensity > 0.1
+    ? `color-mix(in oklab, ${hotColor} ${heatIntensity * 80}%, ${baseColor})`
+    : baseColor;
+  return (
+    <g>
       <rect
-        x={x - 2}
-        y={y - 2}
-        width={g.ctrlW + 4}
-        height={15}
-        rx="4"
-        fill="var(--warn)"
-        opacity={g.shunt / 200}
-        filter="url(#hub-glow)"
+        x={x}
+        y={y}
+        width={g.ctrlW}
+        height={11}
+        rx="2.5"
+        fill={fillColor}
+        stroke={strokeColor}
+        strokeWidth="1.6"
       />
-    )}
-    {/* the row of phase wires leaving the box - the detail that says "controller" */}
-    {[0, 1, 2].map((i) => (
-      <path
-        key={i}
-        d={`M${x + 3 + i * 4} ${y + 11} v3.5`}
-        stroke="var(--rose)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        opacity="0.75"
-        fill="none"
-      />
-    ))}
-  </g>
-);
+      {/* Heat glow when shunt modding pushes more current through the MOSFETs. */}
+      {g.shunt > 0 && (
+        <rect
+          x={x - 2}
+          y={y - 2}
+          width={g.ctrlW + 4}
+          height={15}
+          rx="4"
+          fill={hotColor}
+          opacity={heatIntensity * 0.5}
+          filter="url(#hub-glow)"
+        />
+      )}
+      {/* the row of phase wires leaving the box - the detail that says "controller" */}
+      {[0, 1, 2].map((i) => (
+        <path
+          key={i}
+          d={`M${x + 3 + i * 4} ${y + 11} v3.5`}
+          stroke={strokeColor}
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          opacity="0.75"
+          fill="none"
+        />
+      ))}
+    </g>
+  );
+};
 
 /**
  * A crank and one pedal, for the frames that arrive with pedals.
@@ -238,7 +275,7 @@ function tracedMask(g: Geo, t: FrameTrace, id: string): ReactNode {
 const fatTireSprung = (g: Geo) => (
   <>
     {tracedSprung(TRACES["fat-tire"], "arch-cut-fat-tire")}
-    {pack(g, 130 - g.packW / 2, 54)}
+    {pack(g, 130 - g.packW / 2, 54, g.motorWatts)}
     {/* the controller under the saddle, beside the tank case that holds the pack */}
     {controller(g, 78, 58)}
     {crank({ x: 150, y: g.ground - 15 })}
@@ -267,7 +304,7 @@ const minibikeSprung = (g: Geo) => (
   <>
     {tracedSprung(TRACES.minibike, "arch-cut-minibike")}
     {/* under the bench: the pack and the controller, where a mini-bike carries them */}
-    {pack(g, 128 - g.packW / 2, 88)}
+    {pack(g, 128 - g.packW / 2, 88, g.motorWatts)}
     {controller(g, 150, 86)}
   </>
 );
@@ -299,7 +336,7 @@ const motoSprung = (g: Geo) => {
       {tracedSprung(TRACES.moto, "arch-cut-moto")}
       {tube(`M${pivot.x + 24} ${pivot.y - 22} L${pivot.x - 4} ${pivot.y + 2}`, 5, CYAN)}
       <circle cx={pivot.x} cy={pivot.y} r="3.4" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
-      {pack(g, 173 - g.packW / 2, 76)}
+      {pack(g, 173 - g.packW / 2, 76, g.motorWatts)}
       {/* the controller under the seat, behind the shroud the pack lives in */}
       {controller(g, 100, 78)}
     </>
@@ -397,6 +434,7 @@ export function BuildRig({ label, rig }: SceneProps) {
     rearDrop,
     rearShock: r?.rearShock ?? false,
     shunt,
+    motorWatts: r?.motorWatts,
   };
   const body = BODIES[r ? r.body : "fat-tire"];
 
@@ -457,13 +495,24 @@ export function BuildRig({ label, rig }: SceneProps) {
       {body.unsprung(g)}
 
       {/* the drive hub: a glow whose size and heat both come from the motor's rating */}
-      <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR + 9} fill={VOLT} opacity={hubGlow * 0.28} filter="url(#hub-glow)" />
-      <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR} fill="var(--well-deep)" stroke={VOLT} strokeWidth="2.6" opacity={0.5 + hubGlow * 0.5}>
-        {hubGlow > 0.55 && (
-          <animate attributeName="stroke-width" values="2.6;4.5;2.6" dur="1.7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1; 0.4 0 0.6 1" />
-        )}
-      </circle>
-      <circle cx={rearAxle.x} cy={rearAxle.y} r="3.2" fill={VOLT} />
+      {/* Thermal: motor gets redder when watts are high or field weakening is active */}
+      {(() => {
+        const motorHeat = r ? Math.min(1, (r.motorWatts + (field ?? 0) * 50) / 9000) : 0;
+        const hubColor = motorHeat > 0.3
+          ? `color-mix(in oklab, ${DANGER} ${motorHeat * 60}%, ${VOLT})`
+          : VOLT;
+        return (
+          <>
+            <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR + 9} fill={hubColor} opacity={hubGlow * 0.28 + motorHeat * 0.15} filter="url(#hub-glow)" />
+            <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR} fill="var(--well-deep)" stroke={hubColor} strokeWidth="2.6" opacity={0.5 + hubGlow * 0.5}>
+              {hubGlow > 0.55 && (
+                <animate attributeName="stroke-width" values="2.6;4.5;2.6" dur="1.7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1; 0.4 0 0.6 1" />
+              )}
+            </circle>
+            <circle cx={rearAxle.x} cy={rearAxle.y} r="3.2" fill={hubColor} />
+          </>
+        );
+      })()}
       <circle cx={frontAxle.x} cy={frontAxle.y} r="3.2" fill={STEEL} />
 
       {/* Cooling fins on the motor casing - more surface area sheds more heat. */}

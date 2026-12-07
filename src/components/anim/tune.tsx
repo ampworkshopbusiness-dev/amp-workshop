@@ -59,7 +59,7 @@ const SPOKES = [0, 72, 144, 216, 288];
  */
 const SPROCKET_GROWTH_PER_TENTH = 3;
 
-export function TuneGears({ label, motorKind, sprocketRatio, tireTexture }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number; tireTexture?: string }) {
+export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, batteryAmps, phaseAmps, weightLb }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number; tireTexture?: string; batteryAmps?: number; phaseAmps?: number; weightLb?: number }) {
   const isMid = motorKind === "mid";
   const ratio = sprocketRatio ?? 1;
   const sprocketGrowth = Math.max(0, (ratio - 1) * 10) * SPROCKET_GROWTH_PER_TENTH;
@@ -74,6 +74,13 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture }: Scen
    */
   const tireStrokeDash = tireTexture === "knobby" ? "8 6" : tireTexture === "dual" ? "5 4" : tireTexture === "supermoto" ? "3 3" : "none";
 
+  /** Thermal visualization: phase amps heat up the sprocket/motor. */
+  const phaseHeat = phaseAmps ? Math.min(1, phaseAmps / 300) : 0;
+  /** Chain thickness scales with battery amps - more current = thicker chain. */
+  const chainWidth = batteryAmps ? Math.max(2.5, Math.min(5, 2.5 + batteryAmps / 60)) : 3.2;
+  /** Weight compresses the suspension - the whole bike sits lower. */
+  const weightDrop = weightLb ? Math.min(8, (weightLb - 120) / 40) : 0;
+
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
       <title>{label}</title>
@@ -82,7 +89,7 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture }: Scen
       </defs>
 
       {/* the wheel, and nothing on this page changes its rate - the speed being held */}
-      <g>
+      <g transform={`translate(0, ${weightDrop})`}>
         <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={DUR} calcMode="linear" repeatCount="indefinite" />
         <circle cx="240" cy="130" r={WHEEL + hubWheelGrowth} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" strokeDasharray={tireStrokeDash} />
         {SPOKES.map((deg) => (
@@ -107,8 +114,9 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture }: Scen
       {/*
        * The chain: two runs, each drawn the way the links travel, so one dash offset drives both.
        * The top run pulls toward the cog, the bottom returns, and neither of them changes speed.
+       * Chain thickness scales with battery amps - more current = thicker chain.
        */}
-      <g stroke={VOLT} strokeWidth="3.2" strokeLinecap="round" strokeDasharray="12 12" filter="url(#chain-glow)" opacity="0.9">
+      <g stroke={VOLT} strokeWidth={chainWidth} strokeLinecap="round" strokeDasharray="12 12" filter="url(#chain-glow)" opacity="0.9">
         <line x1="94" y1="120" x2="240" y2={130 - COG}>
           <animate attributeName="y1" values={ringRadius.map((r) => 138 - r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
           <animate attributeName="stroke-dashoffset" values={CHAIN} dur={DUR} calcMode="linear" repeatCount="indefinite" />
@@ -121,6 +129,11 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture }: Scen
 
       <circle cx="240" cy="130" r={COG} fill="none" stroke={STEEL} strokeWidth="4" strokeDasharray="3 3" />
       <circle cx="240" cy="130" r="2.6" fill={FRAME} />
+
+      {/* Heat glow on the sprocket from phase amps - more current = redder glow */}
+      {phaseHeat > 0.1 && (
+        <circle cx="94" cy="138" r={27 + sprocketGrowth + 8} fill="var(--danger)" opacity={phaseHeat * 0.3} filter="url(#chain-glow)" />
+      )}
 
       {/* the size being climbed to, faded out as the chain arrives on it */}
       <circle cx="94" cy="138" r={27 + sprocketGrowth} fill="none" stroke={INFO} strokeWidth="1.6" strokeDasharray="4 5" opacity="0.5">

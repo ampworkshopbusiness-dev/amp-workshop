@@ -77,6 +77,9 @@ export function Scene({
   motorKind,
   sprocketRatio,
   tireTexture,
+  batteryAmps,
+  phaseAmps,
+  weightLb,
 }: {
   animation: AnimationKey;
   fault?: string;
@@ -118,6 +121,12 @@ export function Scene({
   sprocketRatio?: number;
   /** Tire texture for the tuning lab animation - changes the wheel's visual tread pattern. */
   tireTexture?: string;
+  /** Battery amps for thermal visualization - higher amps = more heat glow. */
+  batteryAmps?: number;
+  /** Phase amps for thermal visualization - higher amps = more heat on motor/sprocket. */
+  phaseAmps?: number;
+  /** Weight for suspension compression visualization. */
+  weightLb?: number;
 }) {
   const box = useRef<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -195,7 +204,7 @@ export function Scene({
         style={{ background: "var(--well-deep)", maxWidth }}
       >
         {/* remounting on a new fault resets the controls to the authored state */}
-        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} motorKind={motorKind} sprocketRatio={sprocketRatio} tireTexture={tireTexture} />
+        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} motorKind={motorKind} sprocketRatio={sprocketRatio} tireTexture={tireTexture} batteryAmps={batteryAmps} phaseAmps={phaseAmps} weightLb={weightLb} />
       </figure>
     </BareScene.Provider>
   );

@@ -342,18 +342,10 @@ export function TuningLab() {
         </button>
       </header>
 
-      <Scene
-        animation="tune-gears"
-        bare
-        maxWidth={260}
-        label={copy.labs.tuning.sceneLabel}
-        motorKind={chosenMotor.kind}
-        sprocketRatio={cfg.ratioMult}
-        tireTexture={cfg.textureId}
-      />
-
-      <Group title={p.objectiveTitle} note={p.objectiveNote}>
-        <div style={{ display: "grid", gap: 7, gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))" }}>
+      <div style={{ display: "grid", gap: 18, gridTemplateColumns: "1fr", alignItems: "start" }}>
+        <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
+          <Group title={p.objectiveTitle} note={p.objectiveNote}>
+            <div style={{ display: "grid", gap: 7, gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))" }}>
           {OBJECTIVES.map((id) => {
             const item = p.objectives[id];
             const on = id === objective;
@@ -517,6 +509,34 @@ export function TuningLab() {
         </div>
 
         <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
+          <div style={{ position: "sticky", top: 80, zIndex: 20, display: "grid", gap: 10 }}>
+            <Scene
+              animation="tune-gears"
+              bare
+              label={copy.labs.tuning.sceneLabel}
+              motorKind={chosenMotor.kind}
+              sprocketRatio={cfg.ratioMult}
+              tireTexture={cfg.textureId}
+              batteryAmps={cfg.batteryAmps}
+              phaseAmps={cfg.phaseAmps}
+              weightLb={cfg.weightLb}
+            />
+            <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))" }}>
+              {[
+                { label: p.tiles.top, value: plan.now.mph.toFixed(1), unit: p.units.speed, note: p.tiles.topNote },
+                { label: p.tiles.ceiling, value: plan.now.freeMph.toFixed(1), unit: p.units.speed, note: p.tiles.ceilingNote },
+                { label: p.tiles.launch, value: plan.now.launchNm.toFixed(1), unit: p.units.torque, note: p.tiles.launchNote },
+                { label: p.tiles.range, value: rangeText(plan.now.rangeMiles, plan.now.rangeHeld), unit: p.units.range, note: plan.now.rangeHeld ? `${p.headline.rangeBefore} ${Math.round(plan.now.rangeMph)} ${p.headline.rangeAfter}` : p.headline.notHeld },
+              ].map((tile) => (
+                <div key={tile.label} className="panel-flat" style={{ padding: "9px 10px" }}>
+                  <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{tile.label}</div>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 18, marginTop: 3 }}><Roll value={tile.value} /><span style={{ fontSize: 11.5, color: "var(--muted)" }}> {tile.unit}</span></div>
+                  <div className="muted" style={{ fontSize: 11.5, marginTop: 3, lineHeight: 1.4 }}>{tile.note}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <section className="panel-flat" style={{ padding: 13, display: "grid", gap: 10 }}>
             <div style={{ display: "grid", gap: 3 }}>
               <h3 className="t-kicker" style={{ margin: 0, color: WARN }}>{p.hints.title}</h3>
@@ -563,21 +583,6 @@ export function TuningLab() {
               );
             })}
           </section>
-
-          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))" }}>
-            {[
-              { label: p.tiles.top, value: plan.now.mph.toFixed(1), unit: p.units.speed, note: p.tiles.topNote },
-              { label: p.tiles.ceiling, value: plan.now.freeMph.toFixed(1), unit: p.units.speed, note: p.tiles.ceilingNote },
-              { label: p.tiles.launch, value: plan.now.launchNm.toFixed(1), unit: p.units.torque, note: p.tiles.launchNote },
-              { label: p.tiles.range, value: rangeText(plan.now.rangeMiles, plan.now.rangeHeld), unit: p.units.range, note: plan.now.rangeHeld ? `${p.headline.rangeBefore} ${Math.round(plan.now.rangeMph)} ${p.headline.rangeAfter}` : p.headline.notHeld },
-            ].map((tile) => (
-              <div key={tile.label} className="panel-flat" style={{ padding: "9px 10px" }}>
-                <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{tile.label}</div>
-                <div style={{ fontFamily: "var(--font-mono)", fontSize: 18, marginTop: 3 }}><Roll value={tile.value} /><span style={{ fontSize: 11.5, color: "var(--muted)" }}> {tile.unit}</span></div>
-                <div className="muted" style={{ fontSize: 11.5, marginTop: 3, lineHeight: 1.4 }}>{tile.note}</div>
-              </div>
-            ))}
-          </div>
 
           {plan.issues.map((issue) => {
             const text = issueText(issue);
@@ -660,6 +665,8 @@ export function TuningLab() {
               </button>
             )}
           </section>
+        </div>
+      </div>
         </div>
       </div>
 

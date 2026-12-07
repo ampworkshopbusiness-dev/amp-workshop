@@ -45,4 +45,10 @@ export interface SceneProps {
   sprocketRatio?: number;
   /** Tire texture for the tuning lab - changes the wheel's visual tread pattern. */
   tireTexture?: string;
+  /** Battery amps for thermal visualization - higher amps = more heat glow. */
+  batteryAmps?: number;
+  /** Phase amps for thermal visualization - higher amps = more heat on motor/sprocket. */
+  phaseAmps?: number;
+  /** Weight for suspension compression visualization. */
+  weightLb?: number;
 }
