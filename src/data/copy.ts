@@ -1200,6 +1200,11 @@ export const copy = {
     checksTitle: "The checks, in order",
     checksNote:
       "Order matters. Each check either points at a suspect or rules a whole group of them out.",
+    /** One-time affordance hint for newcomers, shown on the first guide visit. */
+    glossHint:
+      "New to e-bikes? Words with a dotted line under them explain themselves - tap or hover one.",
+    glossHintClose: "Got it",
+    backTopLabel: "Back to top of guide",
     rankedTitle: "Ranked causes",
     fixTitle: "The fix, in order",
     carefulLead: "Careful:",
