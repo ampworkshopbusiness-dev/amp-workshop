@@ -506,7 +506,7 @@ export const electricalSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If the damage reaches the pack's own terminals or its internal bus bar, it is inside the battery case. That fix belongs on a bench, with someone who works on lithium packs.",
+          "If the damage reaches the pack's own terminals or its internal bus bar, it is inside the battery case. The pack is replaced, not opened and repaired.",
         relatedSymptoms: ["range-collapse"],
       },
       {

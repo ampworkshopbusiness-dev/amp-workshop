@@ -200,9 +200,8 @@ export const batterySymptoms: Symptom[] = [
             id: "recovers-high",
             label: "Rides fine, but one cell-group lead reads much lower than the others",
             safety:
-              "Only check group voltages if the pack allows it and you are comfortable opening a high-current lithium pack. A mistake here can start a fire.",
+              "Checking group voltages through the balance leads does not require opening the pack. If your pack does not expose balance leads, do not open it - a pack with a weak group is replaced, not repaired.",
             evidence: [{ cause: "weak-cell-group", weight: 5 }],
-            recommendService: true,
           },
           {
             id: "no-meter",
@@ -257,7 +256,7 @@ export const batterySymptoms: Symptom[] = [
         prior: 3,
         severity: "moderate",
         diyLevel: "pro-only",
-        timeEst: "Diagnosis 30 min · rebuild or replace 1–2 weeks",
+        timeEst: "Diagnosis 30 min · replacement 1–2 weeks",
         costEstUsd: [180, 600],
         animation: "voltage-sag",
         explanation:
@@ -273,19 +272,11 @@ export const batterySymptoms: Symptom[] = [
               body: "Check that the charger reaches full voltage, that the pack is warm (above 15°C) for the test, and that tire pressure and brake drag are right. Those three cause a surprising share of 'my battery died' calls.",
             },
             {
-              title: "Decide: rebuild or replace",
-              body: "A spot-welded rebuild with good cells is often cheaper than an OEM pack and can beat it - but only from a builder who shows you the matched-group test and the cell brand. A proprietary pack with a locked BMS is usually worth replacing instead.",
+              title: "Replace the pack",
+              body: "A pack with high internal resistance has cells that are past their useful life. The pack is replaced with a new one, or recycled if the cells are no longer safe to use. Packs are not opened and rebuilt - the energy stored inside is too dangerous to work on without specialized equipment and training.",
             },
           ],
           parts: [
-            {
-              name: "Replacement 18650/21700 cells (matched set)",
-              why: "Rebuilding means replacing all groups, not patching one. Mixed ages fail again within months.",
-              beforeBuying:
-                "Check the cell format, holder spacing, nickel thickness, and whether your BMS balancer leads reach the new layout.",
-              search: "21700 cells matched set nickel strips ebike pack rebuild",
-              estCostUsd: [120, 320],
-            },
             {
               name: "Kit battery (drop-in replacement)",
               why: "Faster, and often better value than an OEM pack, if your frame takes a standard kit.",
@@ -297,7 +288,7 @@ export const batterySymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "Opening a sealed pack means handling energy that can dump hundreds of amps into a short. Without a spot welder, a charger that can cycle a group, and a fire-safe charging area, send it out.",
+          "A pack with high internal resistance needs replacement, not repair. Opening a sealed pack means handling energy that can dump hundreds of amps into a short. Send it to a recycler or replace it with a new pack.",
         relatedSymptoms: ["wont-charge"],
       },
       {
@@ -308,7 +299,7 @@ export const batterySymptoms: Symptom[] = [
         prior: 2,
         severity: "serious",
         diyLevel: "pro-only",
-        timeEst: "Diagnosis 1 hr · repair 1–2 weeks",
+        timeEst: "Diagnosis 1 hr · replacement 1–2 weeks",
         costEstUsd: [150, 500],
         animation: "battery-pack",
         explanation:
@@ -324,31 +315,24 @@ export const batterySymptoms: Symptom[] = [
               body: "Discharge at a steady 10 A and watch which group falls fastest. The one that sags hardest while the pack still looks healthy is the culprit - 'needs new cells', not 'needs balancing'.",
             },
             {
-              title: "Replace the group, or the pack",
-              body: "Replacing one group only makes sense if the other cells are young and the builder matches them properly. Otherwise the new group overworks the old ones and fails again.",
+              title: "Replace the pack",
+              body: "A pack with a weak cell group is replaced with a new one. Individual cell groups are not swapped inside a sealed pack - the energy stored inside is too dangerous, and mixing cell ages in a series string causes the new group to overwork and fail quickly.",
               caution:
                 "Never mix cell ages, brands, or capacities in one series string. It is the most common reason a repair comes back broken.",
             },
           ],
           parts: [
             {
-              name: "Matching cells for the weak group",
-              why: "The new cells must match the surviving groups in brand, capacity, and internal resistance class.",
-              beforeBuying: "Match the manufacturer and date code range, not just the size.",
-              search: "21700 cells same brand matched pairs ebike repair",
-              estCostUsd: [40, 120],
-            },
-            {
-              name: "Battery spot welder",
-              why: "Soldering onto cell terminals damages the seals and vent. Tab welding is the right method.",
-              beforeBuying: "Only buy if you intend to keep doing pack work.",
-              search: "portable spot welder 18650 21700 nickel strips",
-              estCostUsd: [90, 300],
+              name: "Replacement pack (matched cells from factory)",
+              why: "A new pack has matched cells from the same production batch, not a mix of old and new.",
+              beforeBuying: "Match voltage, connector, physical fit, and BMS continuous and peak amps to your controller's draw.",
+              search: "ebike replacement battery same voltage connector high discharge",
+              estCostUsd: [250, 600],
             },
           ],
         },
         escalate:
-          "Group-level diagnosis is where a hobbyist should stop. A pack rebuilt without proper insulation and torque discipline fails by fire, not by annoyance.",
+          "A pack with a weak cell group needs replacement, not repair. Opening a sealed pack to swap cells is dangerous without specialized equipment and training. Send it to a recycler.",
         relatedSymptoms: ["wont-charge"],
       },
       {
@@ -359,7 +343,7 @@ export const batterySymptoms: Symptom[] = [
         prior: 2,
         severity: "moderate",
         diyLevel: "intermediate",
-        timeEst: "Diagnosis 1–2 hr · repair varies",
+        timeEst: "Diagnosis 1–2 hr · fix varies",
         costEstUsd: [60, 220],
         animation: "thermal",
         explanation:
@@ -379,31 +363,30 @@ export const batterySymptoms: Symptom[] = [
               body: "Take off any sleeve trapped against the case and keep the vent path clear. Never charge straight after a hard ride - let the pack cool first.",
             },
             {
-              title: "Replace the board only with matching ratings",
-              body: "A BMS with a lower current rating than your controller's draw will trip forever. Match continuous amps, peak amps, cell count, and balancer type.",
+              title: "Fix the overdraw, not the BMS",
+              body: "If the controller is pulling more than the pack is rated for, the fix is a lower-current controller tune, a different motor, or fixing a chafed phase wire. The BMS is doing its job by tripping. A pack whose BMS has failed internally is replaced, not opened.",
               caution:
                 "A bigger BMS that stops the trips without fixing the overdraw just removes the safety net.",
             },
           ],
           parts: [
             {
-              name: "Replacement BMS board",
-              why: "Fixes a board whose MOSFETs are worn or whose limits have drifted. Far cheaper than a pack.",
-              beforeBuying:
-                "Match series count, connector pinout, and charge and discharge rating. Cheap boards understate their ratings by a lot.",
-              search: "ebike BMS board 13S 20A continuous with balancing",
-              estCostUsd: [25, 90],
-            },
-            {
               name: "DC clamp meter",
               why: "Answers 'is my controller really pulling too much' without cutting anything.",
               search: "DC clamp meter 400A trms",
               estCostUsd: [45, 130],
             },
+            {
+              name: "Replacement pack if BMS has failed",
+              why: "A BMS that has failed internally means the pack is replaced, not opened.",
+              beforeBuying: "Match voltage, connector, physical fit, and BMS continuous and peak amps to your controller's draw.",
+              search: "ebike replacement battery same voltage connector high discharge",
+              estCostUsd: [250, 600],
+            },
           ],
         },
         escalate:
-          "If the pack trips and will not reset, or the case is warm while the bike is off, stop using it and get it checked. A board that shut down for good was asked to survive something it should not have.",
+          "If the pack trips and will not reset, or the case is warm while the bike is off, stop using it and get it checked. A board that shut down for good was asked to survive something it should not have. The pack is replaced, not repaired internally.",
       },
       {
         id: "capacity-fade",
@@ -431,7 +414,7 @@ export const batterySymptoms: Symptom[] = [
           ],
           parts: [
             {
-              name: "Replacement pack or cell rebuild",
+              name: "Replacement pack",
               why: "The only way to get back the amp-hours the pack has lost. No charger or controller can put them back.",
               beforeBuying:
                 "Check your frame's mounting and connector first. Also see whether a second, smaller pack charged at work is cheaper than one big one.",
@@ -902,28 +885,22 @@ export const batterySymptoms: Symptom[] = [
               body: "Some packs have a reset button on the BMS, or wake up after you cycle the main switch. Read the documentation instead of guessing.",
             },
             {
-              title: "Group voltages, then decide",
-              body: "If all groups sit in a healthy range but the board won't close, the BMS is the part to replace. If they don't, the pack is the problem.",
+              title: "Replace the pack if it will not reset",
+              body: "If all groups sit in a healthy range but the board won't close, the BMS has failed and the pack is replaced. A pack that refuses to charge and has a suspect group voltage should not be charged again and again - send it to a recycler.",
             },
           ],
           parts: [
             {
-              name: "BMS thermistor",
-              why: "Costs pennies, and often the culprit on packs that have been dropped or re-shelled.",
-              search: "BMS NTC thermistor 103AT pack temperature sensor",
-              estCostUsd: [3, 12],
-            },
-            {
-              name: "Replacement BMS board",
-              why: "When the MOSFETs or the logic have failed outright.",
-              beforeBuying: "Series count, current ratings, balancer type, and physical mounting must all match.",
-              search: "ebike BMS 13S 25A with balancer leads",
-              estCostUsd: [25, 90],
+              name: "Replacement pack",
+              why: "A BMS that has failed internally means the pack is replaced, not opened.",
+              beforeBuying: "Match voltage, connector, physical fit, and BMS continuous and peak amps to your controller's draw.",
+              search: "ebike replacement battery same voltage connector high discharge",
+              estCostUsd: [250, 600],
             },
           ],
         },
         escalate:
-          "A pack that refuses to charge and has a suspect group voltage should not be charged again and again by someone untrained. Get it diagnosed with group monitoring, or recycle it.",
+          "A pack that refuses to charge and has a suspect group voltage should not be charged again and again by someone untrained. Replace it or send it to a recycler.",
       },
       {
         id: "port-fault",
@@ -944,19 +921,19 @@ export const batterySymptoms: Symptom[] = [
               body: "Contact cleaner and a soft brush, then compressed air. If water got in, let it dry completely before charging.",
             },
             {
-              title: "Inspect the internal joint",
-              body: "If the design allows, check the solder or crimp behind the inlet for cracks and redo it. Add heat-shrink and strain relief so the lead never takes the pull again.",
+              title: "Replace the port if damaged",
+              body: "A charge port that is cracked, melted, or has broken solder joints means the pack is replaced. The port is soldered to the pack's internal bus, and repairing it requires opening the sealed pack - which is not safe without specialized equipment.",
               caution:
-                "Only do this on a pack you are qualified to open, with the discharge path disconnected. A slipped tool across the bus is a very high-current short.",
+                "Do not attempt to open a sealed pack to repair a charge port. The energy stored inside can cause a fire or explosion if shorted.",
             },
           ],
           parts: [
             {
-              name: "Replacement charge inlet (DC jack / charging port)",
-              why: "Cheap, and the real fix once you match the thread, pin count, and polarity.",
-              beforeBuying: "Photograph the old port and count pins before ordering; these vary more than people expect.",
-              search: "ebike charging port DC inlet connector replacement",
-              estCostUsd: [6, 25],
+              name: "Replacement pack if port is damaged",
+              why: "A damaged charge port means the pack is replaced, not opened.",
+              beforeBuying: "Match voltage, connector, physical fit, and BMS continuous and peak amps to your controller's draw.",
+              search: "ebike replacement battery same voltage connector high discharge",
+              estCostUsd: [250, 600],
             },
             {
               name: "Contact cleaner + dielectric brush",

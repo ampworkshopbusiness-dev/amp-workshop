@@ -52,7 +52,7 @@ export const copy = {
     safeTitle: "Use it safely",
     safeBody: [
       "The rankings are a best guess based on your answers, not a certified diagnosis.",
-      "If you're not confident about anything inside the battery, the brakes or the steering, take it to us or a local shop.",
+      "If you're not confident about the brakes or the steering, take it to us or a local shop. Batteries are tested externally and replaced, never opened.",
       "ALWAYS check bolt tightness and tire clearance before riding.",
     ],
     affiliateTitle: "Affiliate links",
@@ -156,7 +156,7 @@ export const copy = {
     wontOneAfter: "says which part I check.",
     wontTwoTitle: "Call a battery good without testing it.",
     wontTwoAfter:
-      "If it needs opening, I'll send you to someone who does it safely.",
+      "Batteries are tested from the outside. A pack that needs internal work is replaced or recycled.",
     wontThreeTitle: "Hide who pays us.",
     wontThreeAfter: "Parts links are affiliate links, and every list says so.",
     sceneConnection: "Where a connection fails",
@@ -598,7 +598,7 @@ export const copy = {
       sceneLabel: "A pack taken down too far",
       disclaimer: [
         "Nothing on this page is a build plan.",
-        "If a pack needs cells, a board or a connector replaced, that's work for a bench with the right tools and the maker's ratings in front of it.",
+        "If a pack has failed cells or a faulty board, it is replaced or recycled - not opened and repaired.",
       ],
       panel: {
         h2: "Reading the numbers on a pack label",
@@ -1344,13 +1344,13 @@ export const copy = {
       },
       {
         id: "battery",
-        name: "Battery work",
-        note: "Checked first. Nothing opens without your say-so.",
+        name: "Battery testing and replacement",
+        note: "Tested from the outside. Never opened - a faulty pack is replaced or recycled.",
         items: [
-          "Cell-group voltage and resistance testing",
-          "New board or sensor when the cells are good",
-          "Matched-cell rebuild quotes, or a recycler",
-          "Never: unidentified cells, or a confirmed short",
+          "External voltage, resistance and connector testing",
+          "Charger and BMS behavior checks without opening the pack",
+          "Replacement pack sourcing and fitting",
+          "Safe recycling when the pack is beyond use",
         ],
       },
     ],
@@ -1384,7 +1384,7 @@ export const copy = {
       },
       {
         q: "Can you fix a battery that won't charge?",
-        a: "Sometimes, if the cells are good and it's the board or a sensor. A pack that has sat dead for months gets a written report and a recycler, not a revival.",
+        a: "I test it from the outside - charger, port, connector, and BMS behavior. I do not open packs. A pack that has sat dead for months, or whose cells have failed, gets replaced or recycled. Lithium packs store enough energy to be dangerous when opened without the right equipment and training.",
       },
       {
         q: "Is it worth repairing my bike at all?",
@@ -1804,7 +1804,7 @@ export const copy = {
         {
           h: "Safety comes before anything here",
           p: [
-            "You are responsible for the bike that leaves your hands. Check bolt tightness and tire clearance before riding, and if you are not confident about anything inside the battery, the brakes or the steering, take it to a shop.",
+            "You are responsible for the bike that leaves your hands. Check bolt tightness and tire clearance before riding, and if you are not confident about the brakes or the steering, take it to a shop. Batteries are tested externally and replaced when faulty - never opened or repaired internally.",
             "Nothing on this site authorizes a modification. Whether you may ride at a given speed is a question for your local rules, and a bike changed past its limits stops being an ordinary bicycle in most places.",
           ],
         },
