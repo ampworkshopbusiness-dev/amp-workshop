@@ -3,7 +3,6 @@ import {
   buildEstimates,
   controllers,
   effortChoices,
-  frames,
   motorKits,
   wheelChoices,
 } from "../../data/builds";
@@ -140,8 +139,6 @@ function valueText(id: string, value: number | string): string {
       return partLabel(controllers.find((c) => c.id === value) ?? controllers[0]);
     case "wheel":
       return wheelChoices.find((w) => w.id === value)?.label ?? String(value);
-    case "frame":
-      return frames.find((f) => f.id === value)?.label ?? String(value);
     case "effort":
       return effortChoices.find((e) => e.id === value)?.label ?? String(value);
     case "posture":
@@ -231,7 +228,6 @@ export function TuningLab() {
   const [motor, setMotor] = useLabField("tuning", "motor", TUNE_DEFAULTS.motorId);
   const [controller, setController] = useLabField("tuning", "controller", TUNE_DEFAULTS.controllerId);
   const [wheel, setWheel] = useLabField("tuning", "wheel", TUNE_DEFAULTS.wheelId);
-  const [frame, setFrame] = useLabField("tuning", "frame", TUNE_DEFAULTS.frameId);
   const [effort, setEffort] = useLabField("tuning", "effort", TUNE_DEFAULTS.effortId);
   const [posture, setPosture] = useLabField("tuning", "posture", TUNE_DEFAULTS.postureId);
   const [series, setSeries] = useLabField("tuning", "series", TUNE_DEFAULTS.series);
@@ -255,7 +251,7 @@ export function TuningLab() {
       motorId: motorKits.some((m) => m.id === motor) ? motor : TUNE_DEFAULTS.motorId,
       controllerId: controllers.some((c) => c.id === controller) ? controller : TUNE_DEFAULTS.controllerId,
       wheelId: wheelChoices.some((w) => w.id === wheel) ? wheel : TUNE_DEFAULTS.wheelId,
-      frameId: frames.some((f) => f.id === frame) ? frame : TUNE_DEFAULTS.frameId,
+      frameId: "dirt",
       effortId: effortChoices.some((e) => e.id === effort) ? effort : TUNE_DEFAULTS.effortId,
       postureId: TUNE_POSTURES.some((item) => item.id === posture) ? posture : TUNE_DEFAULTS.postureId,
       series: TUNE_SERIES.includes(series) ? series : TUNE_DEFAULTS.series,
@@ -271,7 +267,7 @@ export function TuningLab() {
       suspId: TUNE_DEFAULTS.suspId,
       budgetUsd: TUNE_DEFAULTS.budgetUsd,
     }),
-    [motor, controller, wheel, frame, effort, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph],
+    [motor, controller, wheel, effort, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph],
   );
 
   const rawTarget = objective === "speed" ? speedTarget : objective === "torque" ? torqueTarget : objective === "power" ? powerTarget : rangeTarget;
@@ -283,7 +279,6 @@ export function TuningLab() {
     setMotor(next.motorId);
     setController(next.controllerId);
     setWheel(next.wheelId);
-    setFrame(next.frameId);
     setEffort(next.effortId);
     setPosture(next.postureId);
     setSeries(next.series);
@@ -308,7 +303,6 @@ export function TuningLab() {
   const chosenMotor = motorKits.find((m) => m.id === cfg.motorId) ?? motorKits[0];
   const chosenController = controllers.find((c) => c.id === cfg.controllerId) ?? controllers[0];
   const chosenWheel = wheelChoices.find((w) => w.id === cfg.wheelId) ?? wheelChoices[4];
-  const chosenFrame = frames.find((f) => f.id === cfg.frameId) ?? frames[0];
   const chosenEffort = effortChoices.find((e) => e.id === cfg.effortId) ?? effortChoices[0];
   const seriesIndex = Math.max(0, TUNE_SERIES.indexOf(cfg.series));
   const currentValue = plan.now[TUNE_OBJECTIVES[objective].figure];
@@ -487,9 +481,6 @@ export function TuningLab() {
             <Field hot={hot.has("texture")}>
               <Pick label={TUNE_CONTROLS.rolling.texture.label} value={cfg.textureId} onPick={(value) => setControl("texture", value)} items={TUNE_TEXTURES.map((t) => ({ id: t.id, label: t.label }))} note={TUNE_TEXTURES.find((t) => t.id === cfg.textureId)?.note} />
             </Field>
-            <Field hot={hot.has("frame")}>
-              <Pick label={TUNE_CONTROLS.rolling.frame.label} value={cfg.frameId} onPick={(value) => setControl("frame", value)} items={frames.map((f) => ({ id: f.id, label: `${f.label} · ${f.maxTireIn}"` }))} note={chosenFrame.note} />
-            </Field>
           </Group>
 
           <Group title={p.groups.rider.title} note={p.groups.rider.note}>
@@ -509,31 +500,34 @@ export function TuningLab() {
         </div>
 
         <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
-          <div style={{ position: "sticky", top: 80, zIndex: 20, display: "grid", gap: 10 }}>
-            <Scene
-              animation="tune-gears"
-              bare
-              label={copy.labs.tuning.sceneLabel}
-              motorKind={chosenMotor.kind}
-              sprocketRatio={cfg.ratioMult}
-              tireTexture={cfg.textureId}
-              batteryAmps={cfg.batteryAmps}
-              phaseAmps={cfg.phaseAmps}
-              weightLb={cfg.weightLb}
-            />
-            <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))" }}>
-              {[
-                { label: p.tiles.top, value: plan.now.mph.toFixed(1), unit: p.units.speed, note: p.tiles.topNote },
-                { label: p.tiles.ceiling, value: plan.now.freeMph.toFixed(1), unit: p.units.speed, note: p.tiles.ceilingNote },
-                { label: p.tiles.launch, value: plan.now.launchNm.toFixed(1), unit: p.units.torque, note: p.tiles.launchNote },
-                { label: p.tiles.range, value: rangeText(plan.now.rangeMiles, plan.now.rangeHeld), unit: p.units.range, note: plan.now.rangeHeld ? `${p.headline.rangeBefore} ${Math.round(plan.now.rangeMph)} ${p.headline.rangeAfter}` : p.headline.notHeld },
-              ].map((tile) => (
-                <div key={tile.label} className="panel-flat" style={{ padding: "9px 10px" }}>
-                  <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{tile.label}</div>
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 18, marginTop: 3 }}><Roll value={tile.value} /><span style={{ fontSize: 11.5, color: "var(--muted)" }}> {tile.unit}</span></div>
-                  <div className="muted" style={{ fontSize: 11.5, marginTop: 3, lineHeight: 1.4 }}>{tile.note}</div>
-                </div>
-              ))}
+          <div style={{ position: "sticky", top: 80, zIndex: 20 }}>
+            <div style={{ position: "relative", border: "1px solid var(--line)", borderRadius: 12, overflow: "hidden", background: "var(--well-deep)" }}>
+              <Scene
+                animation="tune-gears"
+                bare
+                label={copy.labs.tuning.sceneLabel}
+                motorKind={chosenMotor.kind}
+                sprocketRatio={cfg.ratioMult}
+                tireTexture={cfg.textureId}
+                tireDiameterIn={chosenWheel.tireDiameterIn}
+                batteryAmps={cfg.batteryAmps}
+                phaseAmps={cfg.phaseAmps}
+                weightLb={cfg.weightLb}
+              />
+              {/* Stats overlay inside the animation box */}
+              <div style={{ position: "absolute", bottom: 8, left: 8, right: 8, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, pointerEvents: "none" }}>
+                {[
+                  { label: p.tiles.top, value: plan.now.mph.toFixed(1), unit: p.units.speed, tone: VOLT },
+                  { label: p.tiles.ceiling, value: plan.now.freeMph.toFixed(1), unit: p.units.speed, tone: BLUE },
+                  { label: p.tiles.launch, value: plan.now.launchNm.toFixed(1), unit: p.units.torque, tone: "var(--rose)" },
+                  { label: p.tiles.range, value: rangeText(plan.now.rangeMiles, plan.now.rangeHeld), unit: p.units.range, tone: "var(--info)" },
+                ].map((tile) => (
+                  <div key={tile.label} style={{ background: "rgba(10, 14, 18, 0.85)", backdropFilter: "blur(4px)", borderRadius: 6, padding: "5px 7px", border: "1px solid var(--line-soft)" }}>
+                    <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{tile.label}</div>
+                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 14, color: tile.tone }}><Roll value={tile.value} /><span style={{ fontSize: 9, color: "var(--muted)" }}> {tile.unit}</span></div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 

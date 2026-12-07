@@ -29,6 +29,8 @@ export interface BuildRigSpec {
   field?: number;
   batteryCooling?: number;
   drivetrain?: number;
+  /** Weight reduction: visually strips parts from the bike. */
+  weight?: number;
 }
 
 export interface SceneProps {
@@ -45,6 +47,8 @@ export interface SceneProps {
   sprocketRatio?: number;
   /** Tire texture for the tuning lab - changes the wheel's visual tread pattern. */
   tireTexture?: string;
+  /** Tire diameter in inches for the tuning lab - scales the wheel size. */
+  tireDiameterIn?: number;
   /** Battery amps for thermal visualization - higher amps = more heat glow. */
   batteryAmps?: number;
   /** Phase amps for thermal visualization - higher amps = more heat on motor/sprocket. */

@@ -3,7 +3,6 @@ import {
   buildSeries,
   controllers,
   effortChoices,
-  frames,
   motorKits,
   suspensions,
   wheelChoices,
@@ -390,7 +389,6 @@ export function BuildLab() {
   const [motorId, setMotorId] = useLabField("build", "motorId", BUILD_DEFAULTS.motorId);
   const [controllerId, setControllerId] = useLabField("build", "controllerId", BUILD_DEFAULTS.controllerId);
   const [wheelId, setWheelId] = useLabField("build", "wheelId", BUILD_DEFAULTS.wheelId);
-  const [frameId, setFrameId] = useLabField("build", "frameId", BUILD_DEFAULTS.frameId);
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [effortId, setEffortId] = useLabField("build", "effortId", BUILD_DEFAULTS.effortId);
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
@@ -398,6 +396,9 @@ export function BuildLab() {
   const [cruiseMph, setCruiseMph] = useLabField("build", "cruiseMph", BUILD_DEFAULTS.cruiseMph);
   const [weightLb, setWeightLb] = useLabField("build", "weightLb", BUILD_DEFAULTS.weightLb);
   const [budgetUsd, setBudgetUsd] = useLabField("build", "budgetUsd", BUILD_DEFAULTS.budgetUsd);
+
+  // Fixed to dirt/emoto frame - no frame picker
+  const frameId = "dirt";
 
   const plan = useMemo(
     () =>
@@ -414,7 +415,7 @@ export function BuildLab() {
         weightLb,
         budgetUsd,
       }),
-    [motorId, controllerId, wheelId, frameId, suspId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [motorId, controllerId, wheelId, suspId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const rows = useMemo(
     () => effortRanges(plan.setup, plan.cruise.mph, plan.pack.usableWh),
@@ -436,7 +437,6 @@ export function BuildLab() {
     setMotorId(BUILD_DEFAULTS.motorId);
     setControllerId(BUILD_DEFAULTS.controllerId);
     setWheelId(BUILD_DEFAULTS.wheelId);
-    setFrameId(BUILD_DEFAULTS.frameId);
     setSuspId(BUILD_DEFAULTS.suspId);
     setEffortId(BUILD_DEFAULTS.effortId);
     setSeries(BUILD_DEFAULTS.series);
@@ -572,16 +572,6 @@ export function BuildLab() {
               spec={`${p.tireDiaBefore}${plan.wheel.tireDiameterIn}" · ${plan.wheel.widthIn}" ${p.tireWide}${p.tireCrrBefore}${plan.wheel.crr}`}
               note={plan.wheel.note}
               hint={p.wheelHint}
-            />
-            <Pick
-              label={p.pickers.frame}
-              items={frames.map((f) => ({ id: f.id, label: f.label, priceUsd: f.priceUsd }))}
-              value={frameId}
-              onPick={setFrameId}
-              accent={FRAME}
-              spec={`${p.frameClearBefore}${plan.frame.maxTireIn}"${p.frameClearTail} · ${plan.frame.addedWeightLb} lb${plan.frame.rearShock ? ` · ${p.frameRear}` : ` · ${p.frameRigid}`}`}
-              note={plan.frame.note}
-              hint={p.frameHint}
             />
             <Pick
               label={p.pickers.suspension}
