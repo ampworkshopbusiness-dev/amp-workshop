@@ -7,6 +7,7 @@ const STEEL = "var(--art-3)";
 const ACCENT = "var(--accent)";
 const INFO = "var(--info)";
 const VOLT = "var(--volt)";
+const CYAN = "var(--cyan)";
 
 /**
  * The tuning lab's drawing: a chain climbing onto a bigger ring while the bike holds its speed.
@@ -87,6 +88,13 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
   /** Weight compresses the suspension - the whole bike sits lower. */
   const weightDrop = weightLb ? Math.min(8, (weightLb - 120) / 40) : 0;
 
+  /** Dyno speedometer: base speed 40mph, varies with battery amps (more current = faster) */
+  const dynoMph = 40 + (batteryAmps ? Math.min(10, batteryAmps / 10) : 0);
+  /** Wheel spin duration: faster when dyno shows higher speed */
+  const wheelSpinDur = 4 / (dynoMph / 40);
+  /** Wind streak length: longer when going faster */
+  const windStreakLength = 20 + (dynoMph - 40) * 3;
+
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
       <title>{label}</title>
@@ -94,9 +102,69 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
         <GlowFilter id="chain-glow" stdDeviation={2} />
       </defs>
 
+      {/* Dyno speedometer in background - massive screen showing 40-45mph */}
+      <g opacity="0.15">
+        <rect x="10" y="10" width="100" height="60" rx="4" fill="none" stroke={CYAN} strokeWidth="1.5" />
+        <text x="60" y="30" textAnchor="middle" fill={CYAN} fontSize="8" fontFamily="var(--font-mono)">MPH</text>
+        <text x="60" y="50" textAnchor="middle" fill={CYAN} fontSize="16" fontFamily="var(--font-mono)" fontWeight="bold">
+          {dynoMph.toFixed(0)}
+          <animate attributeName="opacity" values="1;0.7;1" dur="2s" repeatCount="indefinite" />
+        </text>
+        {/* Chart line showing constant speed */}
+        <path d="M15 55 Q30 52 45 53 T75 52 T95 53" fill="none" stroke={CYAN} strokeWidth="1" opacity="0.6" />
+      </g>
+
+      {/* Wind streaks - vertical, going bottom to top, length varies with speed */}
+      <g opacity="0.3">
+        {[30, 50, 70, 90, 110].map((x, i) => (
+          <line
+            key={i}
+            x1={x}
+            y1="180"
+            x2={x}
+            y2={180 - windStreakLength}
+            stroke={CYAN}
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            opacity="0.5"
+          >
+            <animate
+              attributeName="y1"
+              values="180;20;180"
+              dur={`${2 + i * 0.3}s`}
+              repeatCount="indefinite"
+            />
+            <animate
+              attributeName="y2"
+              values={`${180 - windStreakLength};${20 - windStreakLength};${180 - windStreakLength}`}
+              dur={`${2 + i * 0.3}s`}
+              repeatCount="indefinite"
+            />
+          </line>
+        ))}
+      </g>
+
+      {/* Hand on throttle - moves back and forth based on speed */}
+      <g transform="translate(280, 80)">
+        <g>
+          <animateTransform
+            attributeName="transform"
+            type="rotate"
+            values={`0 0 0;${-10 - (dynoMph - 40)} 0 0;0 0 0`}
+            dur="3s"
+            repeatCount="indefinite"
+          />
+          {/* Throttle grip */}
+          <rect x="-3" y="-15" width="6" height="30" rx="3" fill={STRUCT} stroke={FRAME} strokeWidth="1.5" />
+          {/* Hand */}
+          <ellipse cx="0" cy="-5" rx="8" ry="12" fill={STEEL} opacity="0.6" />
+          <path d="M-6 -10 Q0 -15 6 -10" fill="none" stroke={FRAME} strokeWidth="1.5" />
+        </g>
+      </g>
+
       {/* the wheel, and nothing on this page changes its rate - the speed being held */}
       <g transform={`translate(0, ${weightDrop})`}>
-        <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={DUR} calcMode="linear" repeatCount="indefinite" />
+        <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={`${wheelSpinDur}s`} calcMode="linear" repeatCount="indefinite" />
         <circle cx="240" cy="130" r={wheelRadius + hubWheelGrowth} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" strokeDasharray={tireStrokeDash} />
         {SPOKES.map((deg) => (
           <line
