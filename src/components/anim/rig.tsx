@@ -185,54 +185,56 @@ const diamondUnsprung = (g: Geo) =>
   stanchion(g, { x: g.frontAxle.x - 3, y: g.frontAxle.y - g.wheelR * 0.66 }, g.frontAxle);
 
 /**
- * The fat tire e-bike, traced from an Eskute-style utility bike.
+ * The fat tire e-bike, traced from the owner's studio reference: a fat-tire utility
+ * machine whose battery case runs the length of the *top tube* in a long tank shroud,
+ * with high swept-back bars, a big saddle over the rear wheel and a drum headlight.
  *
- * It is not a wide diamond: the battery is a box bolted to the *outside* of a deep down
- * tube, the bars and the seat sit high over small fat wheels, and a drum headlight is
- * mounted on the front of the head tube. The pack keeps the size and volts tint it has on
- * every other body, because the box on the frame is the pack you picked.
+ * The pack keeps the size and volts tint it has on every other body - it rides inside
+ * the tank shroud, so the box you sized by watt-hours is the box on the bike.
  */
 const fatTireSprung = (g: Geo) => {
   const { rearAxle: ra, frontAxle: fa, wheelR: R, ground } = g;
   const crownY = fa.y - R - 12;
-  const crown = steerAxis(g, crownY, 0.36);
-  const htTop = steerAxis(g, crownY - 28, 0.36);
-  const bb = { x: 152, y: ground - 16 };
-  const seatY = Math.min(crown.y + 4, ra.y - R - 6);
-  const seatTubeTop = { x: 132, y: seatY + 16 };
-  const tilt = (Math.atan2(crown.y - bb.y, crown.x + 4 - bb.x) * 180) / Math.PI;
+  const crown = steerAxis(g, crownY, 0.38);
+  const htTop = steerAxis(g, crownY - 26, 0.38);
+  const bb = { x: 150, y: ground - 15 };
+  /* The top-tube line: high enough that the tank clears the rear tire, low enough that
+     a small-wheel pick does not leave it floating over the frame. */
+  const tubeTop = Math.min(htTop.y + 8, ra.y - R - 2);
+  const tankBack = ra.x + 34;
+  const tankFront = htTop.x + 4;
+  const seatY = tubeTop + 10;
   return (
     <>
-      {/* the deep down tube, and the pack bolted to the flat of it, tilted to match */}
+      {/* the deep down tube, head tube to bottom bracket */}
       {tube(`M${crown.x + 4} ${crown.y + 2} L${bb.x + 4} ${bb.y}`, 8)}
-      <g transform={`rotate(${tilt.toFixed(1)} ${bb.x} ${bb.y})`}>{pack(g, bb.x + 18, bb.y - 11)}</g>
       {tube(`M${htTop.x} ${htTop.y} L${crown.x} ${crown.y}`, 7, STRUCT)}
-      {tube(`M${htTop.x + 2} ${htTop.y + 14} L${seatTubeTop.x - 4} ${seatTubeTop.y - 2}`, 5)}
-      {tube(`M${seatTubeTop.x} ${seatTubeTop.y} L${bb.x} ${bb.y}`, 5)}
-      {crank(bb)}
-      {/* the bench: long, flat, ribbed, on a plain post, running back over the rear wheel */}
-      {tube(`M${seatTubeTop.x} ${seatTubeTop.y - 14} v14`, 4, STRUCT)}
-      {tube(`M${ra.x - 26} ${seatY} L${seatTubeTop.x + 20} ${seatY - 3}`, 10, STRUCT)}
-      {[0, 1, 2, 3, 4].map((i) => (
-        <path
-          key={i}
-          d={`M${ra.x - 20 + i * 14} ${seatY - 5} v10`}
-          stroke={FRAME}
-          strokeWidth="1.2"
-          opacity="0.5"
-          fill="none"
-        />
-      ))}
-      {tube(`M${ra.x - 26} ${seatY - 4} q-9 4 -8 13`, 3)}
-      {/* the headlight, on the front of the head tube where the picture puts it */}
-      <circle cx={crown.x + 12} cy={crown.y - 20} r="8" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="2.6" />
-      {tube(`M${crown.x + 2} ${crown.y - 20} h10`, 2.6, STRUCT)}
-      {/* the bars on a stem, swept slightly up */}
-      {tube(`M${htTop.x + 2} ${htTop.y + 2} v-12`, 4, STRUCT)}
-      {tube(`M${htTop.x - 14} ${htTop.y - 12} q16 -7 34 -1`, 4.5, STRUCT)}
-      {/* the rear end is rigid, which is the point of this frame: nothing here moves */}
-      {tube(`M${ra.x} ${ra.y} L${seatTubeTop.x - 2} ${seatTubeTop.y - 6}`, 3.4)}
+      {/* the tank case along the top tube: the silhouette's biggest statement */}
+      <path
+        d={`M${tankBack} ${tubeTop} H${tankFront} l6 3 v10 l-6 3 H${tankBack} z`}
+        fill="var(--well-deep)"
+        stroke={FRAME}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      {/* the pack rides inside the case - width from watt-hours, tint from volts */}
+      {pack(g, tankBack + Math.max(6, (tankFront - tankBack - g.packW) / 2), tubeTop - 2)}
+      {/* seat tube to the bottom bracket, and the big sprung saddle over the rear wheel */}
+      {tube(`M${bb.x} ${bb.y} L${ra.x - 2} ${seatY + 6}`, 5)}
+      {tube(`M${ra.x - 24} ${seatY} L${ra.x + 30} ${seatY - 3}`, 9, STRUCT)}
+      {tube(`M${ra.x - 24} ${seatY + 3} q-9 5 -7 14`, 3, STRUCT)}
+      {tube(`M${ra.x - 10} ${seatY + 5} v8`, 2.4, STRUCT)}
+      {/* stays to a rigid rear end: nothing here moves, which is the point of the frame */}
+      {tube(`M${ra.x} ${ra.y} L${ra.x - 12} ${seatY + 8}`, 3.4)}
       {tube(`M${ra.x} ${ra.y} L${bb.x - 4} ${bb.y + 2}`, 4.5)}
+      {/* the headlight, on the front of the head tube where the reference puts it */}
+      <circle cx={crown.x + 13} cy={crown.y - 16} r="7.5" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="2.4" />
+      {tube(`M${crown.x + 4} ${crown.y - 16} h9`, 2.4, STRUCT)}
+      {/* mini-ape bars: a stem rising, then one long sweep up and back to the grip */}
+      {tube(`M${htTop.x + 2} ${htTop.y} v-16`, 4, STRUCT)}
+      {tube(`M${htTop.x + 2} ${htTop.y - 16} q-20 -10 -40 -4`, 5, STRUCT)}
+      {tube(`M${htTop.x - 38} ${htTop.y - 21} q-5 2 -4 7`, 4.5, STRUCT)}
+      {crank(bb)}
     </>
   );
 };
@@ -299,54 +301,55 @@ const fullSusUnsprung = (g: Geo) =>
 /* -------------------------------------------------------------------- moped */
 
 /**
- * The moped-style frame, traced from a fat tire mini-moto: a flat deck you put your feet
- * on, a long raked steering column carrying wide swept-back bars, and a bench seat on two
- * struts with a rack over the rear wheel.
+ * The moped-style frame, traced from the owner's studio reference: a low deck rail
+ * running between the wheels with the battery riding on it, a tall raked column
+ * carrying mini-ape bars that sweep back above the frame, and a long bench seat
+ * propped on twin thin rails.
  *
- * There is no leg shield and no cowl, because there is no scooter body on this machine - it
- * is a welded tube frame with a seat bolted to the back of it. The deck is the low part, so
- * it is clamped against the rear hub rather than the tire crown: a big tire lifts it off the
- * ground line instead of pushing it up over the wheel.
+ * There is no leg shield and no cowl, because there is no scooter body on this machine -
+ * it is a welded tube frame with a seat bolted to the back of it. The deck is the low
+ * part, so it is clamped against the rear hub rather than the tire crown: a big tire
+ * lifts it off the ground line instead of pushing it up over the wheel.
  */
 const mopedFront = (g: Geo) => {
-  const deck = Math.min(g.ground - 26, g.rearAxle.y + 4);
-  const topY = Math.min(deck - 76, g.frontAxle.y - g.wheelR - 2);
+  const deck = Math.min(g.ground - 30, g.rearAxle.y + 6);
+  const topY = Math.min(deck - 78, g.frontAxle.y - g.wheelR - 2);
   return {
     deck,
-    top: steerAxis(g, topY, 0.55),
-    crown: steerAxis(g, topY + 30, 0.55),
-    railJoin: steerAxis(g, topY + 48, 0.55),
+    top: steerAxis(g, topY, 0.5),
+    crown: steerAxis(g, topY + 28, 0.5),
+    railJoin: steerAxis(g, topY + 46, 0.5),
   };
 };
 
 const mopedSprung = (g: Geo) => {
-  const { rearAxle: ra, frontAxle: fa, wheelR: R } = g;
+  const { rearAxle: ra, frontAxle: fa } = g;
   const { deck, top, crown, railJoin } = mopedFront(g);
-  const seatY = Math.min(deck - 40, ra.y - R - 10);
-  const boardBack = ra.x + 30;
-  const boardFront = fa.x - 56;
-  const pivot = { x: ra.x + 52, y: deck - 4 };
+  const seatY = deck - 54;
+  const boardBack = ra.x + 34;
+  const boardFront = fa.x - 54;
+  const pivot = { x: ra.x + 54, y: deck - 4 };
+  const railMid = (boardBack + boardFront) / 2;
   return (
     <>
-      {/* the deck, level, with the two rails that close the triangle up to the column */}
+      {/* the deck rail, level, closed up to the column - and the pack riding on it,
+          which is where this frame actually carries its battery */}
       {tube(`M${boardBack} ${deck} H${boardFront}`, 7)}
       {tube(`M${boardFront} ${deck} L${railJoin.x} ${railJoin.y}`, 6)}
       {tube(`M${boardBack - 6} ${deck - 3} L${crown.x} ${crown.y + 6}`, 4)}
-      {/* the column, the stem, and the wide bars with both grips swept back */}
+      {pack(g, railMid - g.packW / 2, deck - 24)}
+      {/* the tall column, and the mini-ape bars sweeping back and up to the grip */}
       {tube(`M${top.x} ${top.y} L${crown.x} ${crown.y}`, 8, STRUCT)}
-      {tube(`M${top.x} ${top.y} v-10`, 4, STRUCT)}
-      {tube(`M${top.x - 22} ${top.y - 10} h40`, 5, STRUCT)}
-      {tube(`M${top.x + 18} ${top.y - 10} q10 4 11 13`, 4.5, STRUCT)}
-      {tube(`M${top.x - 22} ${top.y - 10} q-10 4 -11 13`, 4.5, STRUCT)}
-      {/* the bench on two struts, with the rack that runs off its back end */}
-      {tube(`M${ra.x - 18} ${seatY} L${fa.x - 96} ${seatY + 2}`, 10, STRUCT)}
-      {tube(`M${ra.x - 10} ${seatY + 5} v${(deck - seatY - 5).toFixed(1)}`, 3.4, STRUCT)}
-      {tube(`M${fa.x - 100} ${seatY + 7} l-10 ${(deck - seatY - 7).toFixed(1)}`, 3.4, STRUCT)}
-      {tube(`M${ra.x - 18} ${seatY + 6} L${ra.x - 44} ${seatY + 12}`, 3.4, STRUCT)}
-      {/* the pack under the seat, where this frame actually carries it, and a foot peg
-          instead of a crank - there are no pedals on a machine like this */}
-      {pack(g, ra.x + 34, seatY + 12)}
-      {tube(`M${fa.x - 104} ${deck + 4} h16`, 4.5, STRUCT)}
+      {tube(`M${top.x} ${top.y} v-8`, 4, STRUCT)}
+      {tube(`M${top.x - 4} ${top.y - 8} q-24 -16 -48 -6`, 5, STRUCT)}
+      {tube(`M${top.x - 52} ${top.y - 17} q-5 2 -4 7`, 4.5, STRUCT)}
+      {/* the long bench, propped at the front by twin thin rails down to the deck */}
+      {tube(`M${ra.x - 14} ${seatY} L${fa.x - 96} ${seatY + 2}`, 10, STRUCT)}
+      {tube(`M${fa.x - 94} ${seatY + 4} L${fa.x - 86} ${deck - 6}`, 3.2, STRUCT)}
+      {tube(`M${fa.x - 76} ${seatY + 6} L${fa.x - 68} ${deck - 6}`, 3.2, STRUCT)}
+      {tube(`M${ra.x - 12} ${seatY + 6} L${ra.x - 4} ${deck - 8}`, 3.2, STRUCT)}
+      {/* a foot peg instead of a crank - there are no pedals on a machine like this */}
+      {tube(`M${fa.x - 100} ${deck + 4} h16`, 4.5, STRUCT)}
       {rearEnd(
         g,
         <>
@@ -367,7 +370,9 @@ const mopedUnsprung = (g: Geo) => {
   const b = pol(fa, rr, -34);
   return (
     <>
-      {stanchion(g, { x: crown.x + 2, y: crown.y + 4 }, fa, 6)}
+      {/* twin sliders converging on the axle, the way the reference's fork reads */}
+      {stanchion(g, { x: crown.x - 4, y: crown.y + 4 }, { x: fa.x - 2, y: fa.y }, 5)}
+      {stanchion(g, { x: crown.x + 8, y: crown.y + 4 }, { x: fa.x + 3, y: fa.y }, 5)}
       {tube(
         `M${a.x.toFixed(1)} ${a.y.toFixed(1)} A${rr} ${rr} 0 0 1 ${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
         3.4,
@@ -380,51 +385,58 @@ const mopedUnsprung = (g: Geo) => {
 /* ---------------------------------------------------------------- e-moto */
 
 /**
- * The dirt bike / e-moto, traced from a Cemoto-shaped machine: one faceted shroud where an
- * engine would be, a flat seat behind it running into a long tail plate that overhangs the
- * rear wheel, high wide bars with a dash between them, and a long low beak on the forks.
+ * The dirt bike / e-moto, traced from the owner's studio reference: a compact faceted
+ * shroud between the bars and a flat seat that overhangs the rear axle, twin frame spars
+ * visible under the bodywork, high wide swept bars, and twin fork stanchions with a
+ * short beak over the front tire.
  *
  * No pedals and no crank, because that is what the frame's own note says - a foot peg is
  * drawn in their place.
  */
 const motoAxis = (g: Geo) => {
-  const seatY = g.frontAxle.y - g.wheelR - 8;
-  const clampY = seatY - 30;
+  const seatY = g.frontAxle.y - g.wheelR - 4;
+  const clampY = seatY - 36;
+  /* The bars may not ride off the top of the canvas on a big-wheel pick, so the
+     column tops out at a floor rather than at a pure fraction of the seat height. */
+  const topY = Math.max(42, clampY - 18);
   return {
     seatY,
-    top: steerAxis(g, clampY - 12, 0.51),
-    clamp: steerAxis(g, clampY, 0.51),
-    mid: steerAxis(g, g.frontAxle.y - g.wheelR * 0.75, 0.51),
+    top: steerAxis(g, topY, 0.5),
+    clamp: steerAxis(g, clampY, 0.5),
+    mid: steerAxis(g, g.frontAxle.y - g.wheelR * 0.7, 0.5),
   };
 };
 
 const motoSprung = (g: Geo) => {
   const { rearAxle: ra } = g;
   const { seatY, top, clamp, mid } = motoAxis(g);
-  /* The mass is a five-sided wedge: a nose that hangs down off the head tube, a belly that
+  /* The mass is a faceted wedge: a nose hanging off the steering column, a belly that
      dips lowest over the motor, and a rear that rises back to the swingarm pivot. A
-     rectangle here reads as a cargo crate, and a triangle reads as a slash - both were
-     rendered before this shape was. */
-  const noseTop = { x: clamp.x + 4, y: clamp.y + 12 };
-  const noseLow = { x: clamp.x - 8, y: seatY + 44 };
-  const belly = { x: ra.x + 78, y: seatY + 52 };
-  const rearLow = { x: ra.x + 26, y: seatY + 40 };
-  const tank = { x: ra.x + 40, y: seatY + 10 };
+     rectangle here reads as a cargo crate, and a triangle reads as a slash. */
+  const noseTop = { x: clamp.x + 2, y: clamp.y + 14 };
+  const noseLow = { x: clamp.x - 14, y: seatY + 42 };
+  const belly = { x: ra.x + 60, y: seatY + 46 };
+  const rearLow = { x: ra.x + 18, y: seatY + 36 };
+  const tank = { x: ra.x + 34, y: seatY + 6 };
   const shroud = [noseTop, noseLow, belly, rearLow, tank];
-  const cage = { x: ra.x + 44, y: seatY + 14 };
-  const pivot = { x: ra.x + 34, y: seatY + 28 };
+  const cage = { x: ra.x + 40, y: seatY + 12 };
+  const pivot = { x: ra.x + 34, y: seatY + 26 };
   return (
     <>
-      {/* the column and the fork uppers down to the lower clamp, then the bars above it */}
-      {tube(`M${top.x} ${top.y} L${mid.x} ${mid.y}`, 6, STRUCT)}
-      {tube(`M${mid.x - 11} ${mid.y - 5} h22`, 4, STRUCT)}
-      {tube(`M${clamp.x - 10} ${clamp.y + 5} h20`, 4, STRUCT)}
-      {tube(`M${top.x - 20} ${top.y - 2} h40`, 4.5, STRUCT)}
+      {/* the column and the fork uppers down to the lower clamp */}
+      {tube(`M${top.x} ${top.y} L${mid.x} ${mid.y}`, 6.5, STRUCT)}
+      {tube(`M${mid.x - 12} ${mid.y - 5} h24`, 4, STRUCT)}
+      {tube(`M${clamp.x - 11} ${clamp.y + 5} h22`, 4, STRUCT)}
+      {/* wide swept bars rising off a short stem, with a riser cap at each end */}
+      {tube(`M${top.x} ${top.y} v-10`, 4.5, STRUCT)}
+      {tube(`M${top.x - 28} ${top.y - 14} q28 -13 54 -2`, 5, STRUCT)}
+      {tube(`M${top.x - 28} ${top.y - 15} q-5 1 -6 7`, 4.5, STRUCT)}
+      {tube(`M${top.x + 26} ${top.y - 17} q6 2 5 9`, 4.5, STRUCT)}
       <rect
-        x={top.x + 6}
-        y={top.y - 14}
-        width="17"
-        height="10"
+        x={top.x + 8}
+        y={top.y - 16}
+        width="14"
+        height="9"
         rx="3"
         fill="var(--well-deep)"
         stroke={STRUCT}
@@ -444,14 +456,17 @@ const motoSprung = (g: Geo) => {
         strokeWidth="2.6"
         strokeLinejoin="round"
       />
+      {/* twin frame spars under the bodywork, running back to the swingarm pivot */}
+      {tube(`M${clamp.x - 10} ${seatY + 30} L${pivot.x + 2} ${pivot.y - 4}`, 3.4)}
+      {tube(`M${clamp.x - 4} ${seatY + 40} L${pivot.x + 8} ${pivot.y + 4}`, 3.4)}
       {/* two facet seams so the mass is a body panel and not a void, and the pack it hides */}
-      {tube(`M${noseTop.x - 12} ${noseTop.y + 16} L${noseLow.x + 8} ${noseLow.y - 4}`, 2.2, STRUCT)}
-      {tube(`M${rearLow.x + 6} ${rearLow.y - 10} L${tank.x + 2} ${tank.y + 12}`, 2.2, STRUCT)}
+      {tube(`M${noseTop.x - 12} ${noseTop.y + 14} L${noseLow.x + 8} ${noseLow.y - 6}`, 2.2, STRUCT)}
+      {tube(`M${rearLow.x + 6} ${rearLow.y - 10} L${tank.x + 2} ${tank.y + 10}`, 2.2, STRUCT)}
       {pack(g, cage.x, cage.y)}
-      {/* the seat behind the tank, and the long tail plate that hangs out over the wheel */}
-      {tube(`M${ra.x + 74} ${seatY - 1} L${ra.x + 4} ${seatY - 1}`, 8, STRUCT)}
+      {/* the flat seat, overhanging the rear axle and stopping where the shroud starts */}
+      {tube(`M${ra.x - 18} ${seatY - 1} L${ra.x + 42} ${seatY - 1}`, 7, STRUCT)}
       <path
-        d={`M${ra.x + 8} ${seatY - 5} L${ra.x - 52} ${seatY - 15} L${ra.x - 50} ${seatY - 4} L${ra.x + 6} ${seatY + 4} Z`}
+        d={`M${ra.x - 2} ${seatY - 5} L${ra.x - 48} ${seatY - 14} L${ra.x - 46} ${seatY - 3} L${ra.x + 2} ${seatY + 4} Z`}
         fill="var(--well-deep)"
         stroke={FRAME}
         strokeWidth="2.2"
@@ -487,7 +502,9 @@ const motoUnsprung = (g: Geo) => {
   const n = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
   return (
     <>
-      {tube(`M${mid.x} ${mid.y} L${fa.x} ${fa.y}`, 7, CYAN)}
+      {/* twin stanchions converging on the axle, the way an inverted fork reads */}
+      {stanchion(g, { x: mid.x - 5, y: mid.y }, { x: fa.x - 2, y: fa.y }, 6)}
+      {stanchion(g, { x: mid.x + 8, y: mid.y }, { x: fa.x + 3, y: fa.y }, 6)}
       <path
         d={`M${n(o1)} A${rr} ${rr} 0 0 1 ${n(o2)} L${n(i2)} A${ri} ${ri} 0 0 0 ${n(i1)} Z`}
         fill="var(--well-deep)"
