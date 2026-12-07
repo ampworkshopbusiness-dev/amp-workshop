@@ -68,7 +68,10 @@ function doGet(e) {
     return ContentService.createTextOutput("ok").setMimeType(ContentService.MimeType.TEXT);
   }
   try {
-    return RELAY().send(p.secret, p.to, p.subject, decodeURIComponent(p.html || ""));
+    /* No decode here on purpose: Apps Script hands parameters over already decoded,
+       and decoding again throws "URI malformed" the first time an email body contains
+       a percent sign - which both of this site's emails do ("10% off labour"). */
+    return RELAY().send(p.secret, p.to, p.subject, p.html || "");
   } catch (err) {
     return RELAY().reply({ ok: false, error: String(err) });
   }
