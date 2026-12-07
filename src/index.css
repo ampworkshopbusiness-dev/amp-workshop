@@ -957,53 +957,64 @@ a.card-plain:focus-visible {
 }
 
 /* ------------------------------------------------------------------ *
- * Review banner: real customer words, one looping strip. The duplicate
- * set makes the -50% loop seamless; hovering or focusing stops it so a
- * quote can be read, and the motion settings turn it into a plain strip.
+ * Ambient review cards: real quotes in the empty side gutters on wide
+ * screens. Never pointer-interactive, never on a narrow screen, and gone
+ * entirely when motion is turned down - decoration that cannot get in
+ * the way of the page.
  * ------------------------------------------------------------------ */
-.review-window {
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+.ambient-review {
+  position: fixed;
+  top: 38vh;
+  z-index: 55;
+  width: clamp(190px, 17vw, 250px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s ease;
 }
-.review-track {
-  display: flex;
-  width: max-content;
-  animation: review-scroll 38s linear infinite;
+.ambient-review.is-shown {
+  opacity: 1;
+  transform: none;
 }
-.review-window:hover .review-track,
-.review-track:focus-within {
-  animation-play-state: paused;
+.ambient-left {
+  left: clamp(12px, 2vw, 42px);
 }
-.review-set {
-  display: flex;
-  gap: 16px;
-  padding-right: 16px;
+.ambient-right {
+  right: clamp(12px, 2vw, 42px);
 }
-.review-item {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  padding: 7px 14px;
-  font-size: 13.6;
-  line-height: 1.5;
+.ambient-card {
+  padding: 13px 15px;
+  border: 1px solid color-mix(in oklab, var(--volt) 28%, var(--line));
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--panel) 94%, var(--volt));
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.8);
+}
+.ambient-stars {
+  color: var(--volt);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+}
+.ambient-card p {
+  margin: 6px 0 0;
+  font-size: 12.8;
+  line-height: 1.55;
   color: var(--text-2);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 999px;
 }
-@keyframes review-scroll {
-  to {
-    transform: translateX(-50%);
+@media (max-width: 1180px) {
+  .ambient-review {
+    display: none;
   }
 }
-[data-motion="off"] .review-track,
-[data-motion="calm"] .review-track {
-  animation: none;
+@media (prefers-reduced-motion: reduce) {
+  .ambient-review {
+    display: none;
+  }
 }
-[data-motion="off"] .review-window,
-[data-motion="calm"] .review-window {
-  overflow-x: auto;
+[data-motion="off"] .ambient-review,
+[data-motion="calm"] .ambient-review {
+  display: none;
 }
 
 /* ------------------------------------------------------------------ *

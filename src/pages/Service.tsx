@@ -3,7 +3,6 @@ import { site } from "../data";
 import { copy } from "../data/copy";
 import { visitFee } from "../data/geo";
 import { LeadForm } from "../components/money/LeadForm";
-import { ReviewStrip } from "../components/money/ReviewStrip";
 import { Scene } from "../components/anim/Scene";
 import { rich } from "../components/ui/Rich";
 import { VehicleChips } from "../components/ui/AlsoVehicles";
@@ -113,8 +112,6 @@ export function Service() {
           </div>
         )}
       </header>
-
-      <ReviewStrip />
 
       <div style={{ marginBottom: 14 }}>
         <Scene animation="signal-trace" bare thumb label={copy.service.stripSignal} />

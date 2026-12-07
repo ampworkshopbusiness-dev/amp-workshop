@@ -3,7 +3,6 @@ import type { CSSProperties } from "react";
 import { categories, coverage, site, symptoms } from "../data";
 import type { Category, Symptom } from "../data/types";
 import { copy } from "../data/copy";
-import { ReviewStrip } from "../components/money/ReviewStrip";
 import { Scene } from "../components/anim/Scene";
 import { CoveragePanel } from "../components/ui/CoveragePanel";
 import { AlsoVehicles, AlsoVehiclesLine, AlsoVehiclesNote } from "../components/ui/AlsoVehicles";
@@ -167,9 +166,7 @@ export function Home() {
         ) : null}
       </section>
 
-      <ReviewStrip />
-
-  <section data-reveal className="page" id="service-area" style={{ marginTop: 46 }}>
+      <section data-reveal className="page" id="service-area" style={{ marginTop: 46 }}>
         <h2 className="t-kicker" style={{ "--tone": "var(--volt)", marginBottom: 14 } as CSSProperties}>
           {copy.home.areasKicker}
         </h2>
