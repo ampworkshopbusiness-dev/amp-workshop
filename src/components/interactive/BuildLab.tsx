@@ -505,7 +505,7 @@ export function BuildLab() {
 
       <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(288px, 1fr))", alignItems: "start" }}>
         <div style={{ display: "grid", gap: 18, minWidth: 0 }}>
-          <div className="panel-flat" style={{ padding: 12, display: "grid", gap: 9 }}>
+          <div className="panel-flat" style={{ padding: 12, display: "grid", gap: 9, position: "sticky", top: 80, zIndex: 20 }}>
             <div style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)" }}>{p.rigTitle}</div>
             <Scene
               animation="build-rig"

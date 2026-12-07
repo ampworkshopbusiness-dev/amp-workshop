@@ -76,7 +76,9 @@ export function ModsLab() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+      <div style={{ display: "grid", gap: 18, gridTemplateColumns: "1fr 320px", alignItems: "start" }}>
+        <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         <div className="panel-flat" style={{ padding: 13 }}>
           <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{p.tiles.top}</div>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 22, marginTop: 4, color: VOLT }}>
@@ -204,31 +206,33 @@ export function ModsLab() {
           </ul>
         </div>
       )}
+        </div>
 
-      <div style={{ display: "grid", gap: 10, maxWidth: 320 }}>
-        <Scene
-          animation="build-rig"
-          bare
-          label={p.sceneLabel}
-          rig={{
-            body: "moto",
-            tireDiameterIn: 26,
-            wattHours: 600,
-            volts: 48,
-            motorWatts: 750,
-            travelMm: 80,
-            rearTravelMm: 60,
-            rearShock: true,
-            controllerAmps: 25,
-            shunt,
-            cooling,
-            aero,
-            field,
-            batteryCooling: battery,
-            drivetrain,
-          }}
-        />
-        <p className="muted" style={{ margin: 0, fontSize: 12, lineHeight: 1.5 }}>{p.sceneNote}</p>
+        <div style={{ position: "sticky", top: 80, zIndex: 20, display: "grid", gap: 10 }}>
+          <Scene
+            animation="build-rig"
+            bare
+            label={p.sceneLabel}
+            rig={{
+              body: "moto",
+              tireDiameterIn: 26,
+              wattHours: 600,
+              volts: 48,
+              motorWatts: 750,
+              travelMm: 80,
+              rearTravelMm: 60,
+              rearShock: true,
+              controllerAmps: 25,
+              shunt,
+              cooling,
+              aero,
+              field,
+              batteryCooling: battery,
+              drivetrain,
+            }}
+          />
+          <p className="muted" style={{ margin: 0, fontSize: 12, lineHeight: 1.5 }}>{p.sceneNote}</p>
+        </div>
       </div>
     </div>
   );
