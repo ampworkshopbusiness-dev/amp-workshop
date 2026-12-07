@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 import { copy } from "../../data/copy";
 
 /**
- * Reviews that surface in the empty gutters beside the page, now and then.
- *
- * Desktop only: a narrow screen has no empty sides, so the cards simply do not
- * render below 1180px. They never take pointer events - the page underneath stays
+ * Reviews that surface in the empty gutters beside the page on wide screens,
+ * and as a quiet three-card strip under the hero when the screen is too narrow
+ * for gutters. They never take pointer events - the page underneath stays
  * fully usable - and they stand down entirely when motion is turned down.
  *
  * The stars come from the owner's real ratings; the note is the customer's own
@@ -56,7 +55,7 @@ export function AmbientReviews() {
   if (!items.length) return null;
 
   return (
-    <>
+    <div className="ambient-strip">
       {visible.map((i, slot) => {
         const { stars, note } = parts(items[i] ?? "");
         return (
@@ -72,6 +71,6 @@ export function AmbientReviews() {
           </aside>
         );
       })}
-    </>
+    </div>
   );
 }

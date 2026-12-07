@@ -974,7 +974,14 @@ a.card-plain:focus-visible {
  * is `.page`'s 1080px centred by 20px padding, so the clear space each side
  * is (100vw - 1080px) / 2. The card's near edge stops 32px short of that,
  * which keeps it outside the column even before the padding is counted.
+ *
+ * Below that width there is no gutter to use, so the wrapper becomes a three
+ * card strip in normal flow under the hero: still visible, never on top of
+ * the text, and with no floating animation to compete with reading.
  * ------------------------------------------------------------------ */
+.ambient-strip {
+  display: contents;
+}
 .ambient-review {
   position: fixed;
   z-index: 55;
@@ -1054,10 +1061,29 @@ a.card-plain:focus-visible {
   color: var(--text-2);
 }
 /* Below this width the gutter cannot hold a readable card: (100vw - 1080px) / 2
-   would have to be at least 200px for a 168px card with breathing room. */
+   would have to be at least 200px for a 168px card with breathing room. The
+   cards come out of the gutter and sit in a quiet row under the hero instead. */
 @media (max-width: 1479px) {
+  .ambient-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
   .ambient-review {
-    display: none;
+    position: static;
+    width: auto;
+    opacity: 1;
+  }
+  .ambient-review.is-shown,
+  .ambient-review.is-leaving {
+    animation: none;
+    opacity: 1;
+  }
+  .ambient-card p {
+    font-size: 12.2px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

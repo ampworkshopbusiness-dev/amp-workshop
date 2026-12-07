@@ -73,7 +73,6 @@ export function Home() {
   return (
     <>
       <section data-reveal className="page stack stack-3 amp-hero" style={{ paddingTop: 36 }}>
-        <AmbientReviews />
         <div className="amp-hero-top">
           <div className="stack stack-3">
             <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -178,6 +177,12 @@ export function Home() {
           </p>
         ) : null}
       </section>
+
+      {/* Wide screens: the cards float in the side gutters (the wrapper is
+          display:contents, so this position does not matter). Narrow screens:
+          the wrapper becomes a static three-card strip right here, below the
+          hero and above the service area - never over the text. */}
+      <AmbientReviews />
 
       <section data-reveal className="page" id="service-area" style={{ marginTop: 46 }}>
         <h2 className="t-kicker" style={{ "--tone": "var(--volt)", marginBottom: 14 } as CSSProperties}>
