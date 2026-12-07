@@ -521,12 +521,12 @@ export const frames: FrameChoice[] = [
   },
   {
     id: "fat-hardtail",
-    label: "Fat hardtail",
+    label: "Fat tire e-bike",
     priceUsd: 560,
     addedWeightLb: 38,
     maxTireIn: 27.0,
     rearShock: false,
-    body: "fat-diamond",
+    body: "fat-tire",
     note: "Wide rear spacing for a four-inch tire, which is the whole reason to buy it.",
   },
   {
