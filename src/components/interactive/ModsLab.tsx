@@ -63,12 +63,18 @@ export function ModsLab() {
     return typeof val === "number" && val > 0;
   });
 
-  // Calculate total cost of active mods
-  const totalCost = activeMods.reduce((sum, mod) => {
-    const val = cfg[mod.id as keyof typeof cfg] as number;
-    const level = mod.levels.find((l) => l.value === val);
-    return sum + (level?.cost ?? 0);
-  }, 0);
+  // Calculate total cost range of active mods
+  const totalCostRange = activeMods.reduce(
+    (acc, mod) => {
+      const val = cfg[mod.id as keyof typeof cfg] as number;
+      const level = mod.levels.find((l) => l.value === val);
+      return {
+        min: acc.min + (level?.costRange?.min ?? 0),
+        max: acc.max + (level?.costRange?.max ?? 0),
+      };
+    },
+    { min: 0, max: 0 },
+  );
 
   const reset = () => {
     setShunt(0);
@@ -131,11 +137,11 @@ export function ModsLab() {
             {p.tiles.launchNote} <b style={{ color: "var(--rose)" }}>{result.baseLaunchSec.toFixed(1)}</b>
           </div>
         </div>
-        {totalCost > 0 && (
+        {totalCostRange.max > 0 && (
           <div className="panel-flat" style={{ padding: 13, gridColumn: "1 / -1" }}>
-            <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>Estimated mod cost</div>
+            <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>Estimated mod cost (used/aftermarket)</div>
             <div style={{ fontFamily: "var(--font-mono)", fontSize: 22, marginTop: 4, color: VOLT }}>
-              ${totalCost}
+              ${totalCostRange.min}–{totalCostRange.max}
             </div>
             <div style={{ fontSize: 11.5, marginTop: 4, color: "var(--muted)" }}>
               Total for {activeMods.length} active mod{activeMods.length !== 1 ? "s" : ""}
@@ -232,8 +238,10 @@ export function ModsLab() {
                   }}
                 >
                   <span><b style={{ color: mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)" }}>Included:</b> {currentLevel.includes}</span>
-                  {currentLevel.cost !== undefined && currentLevel.cost > 0 && (
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: VOLT }}>${currentLevel.cost}</span>
+                  {currentLevel.costRange && currentLevel.costRange.max > 0 && (
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: VOLT }}>
+                      ${currentLevel.costRange.min}–{currentLevel.costRange.max}
+                    </span>
                   )}
                 </div>
               )}
