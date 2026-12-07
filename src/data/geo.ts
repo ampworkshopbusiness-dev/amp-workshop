@@ -61,18 +61,19 @@ export function milesBetween(a: LatLng, b: LatLng): number {
 }
 
 /**
- * Radius centre and the hotspots the listing already names. Kept here rather than
- * in `site.service` because that object is prose the site quotes; these are numbers
- * the map and the distance maths consume.
+ * Radius centre and the towns the map marks. Kept here rather than in `site.service`
+ * because that object is prose the site quotes; these are numbers the map and the
+ * distance maths consume.
  *
  * The base is Cupertino, the owner's own town, as of 2026-12-06. Los Gatos was the
- * address the first Marketplace listing named and is now one of the towns the van
- * drives out to, so it stays on the map as a hotspot rather than disappearing - a
- * reader who lives there still needs to see themselves on the page.
+ * address the first Marketplace listing named, so it is the base no longer - and it
+ * gets no marker either. It stays in `site.service.hotspots`, which is what puts it in
+ * the service-area sentence and the JSON-LD, so the town is still named on the page;
+ * it is just not drawn. The two lists are deliberately different sizes, so do not
+ * "harmonise" them - this one is the set of things painted on a map.
  */
 export const PLACES = [
   { id: "cupertino", name: "Cupertino", zip: "95014", kind: "base" as const, lat: 37.318, lon: -122.0449 },
-  { id: "los-gatos", name: "Los Gatos", zip: "95030", kind: "hotspot" as const, lat: 37.2296, lon: -121.9834 },
   { id: "redwood-city", name: "Redwood City", zip: "94063", kind: "hotspot" as const, lat: 37.4815, lon: -122.2091 },
   { id: "santa-cruz", name: "Santa Cruz", zip: "95060", kind: "hotspot" as const, lat: 37.0313, lon: -122.1198 },
 ];
@@ -90,6 +91,11 @@ export const HOTSPOTS = PLACES.slice(1);
  * prevent. Falls back to the base if the name stops matching anything here - which,
  * since the base is Cupertino and the curb is a Cupertino address, means the curb stays
  * where the van starts from rather than drifting to a different town.
+ *
+ * Only the drawn towns are resolvable. `PLACES` is the map's set, not the prose's, so a
+ * town named in `hotspots` but not drawn - Los Gatos as of 2026-12-06 - cannot be set as
+ * the curb from `/dev`; it would read as Cupertino on the map while the copy said
+ * otherwise. Add the place here first if that is ever wanted.
  */
 export function dropoffPlace(town: string): Place {
   const wanted = town.trim().toLowerCase();
