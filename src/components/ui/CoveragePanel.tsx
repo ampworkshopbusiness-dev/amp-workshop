@@ -407,45 +407,52 @@ export function CoveragePanel() {
         {band && band !== "outside" && miles !== null ? (
           <TravelCard oneWayMiles={miles} calloutUsd={s.calloutUsd} />
         ) : null}
-
-        {band && miles !== null && curbMiles !== null ? (
-          <DropoffNote
-            town={curb.name}
-            mode={mode}
-            curbMiles={curbMiles}
-            curbRadiusMiles={s.dropoffMiles}
-            pastMiles={Math.max(0, miles - s.radiusMiles)}
-            fee={visitFee(miles, s.calloutUsd)}
-          />
-        ) : null}
       </aside>
 
+      {/*
+       * The drop-off note travels with the booking box rather than staying at the bottom of
+       * the rail, because it is the reason the box is being offered: at desktop width the rail
+       * spans two rows, so the sentence that says "drop it at the curb" was ending up under a
+       * tall column while the form it argues for sat on the other side, under the map.
+       */}
       {band ? (
-        <div className="panel coverage-book" style={{ padding: 18 }}>
-          <h3
-            className="t-h3"
-            style={{
-              marginBottom: 10,
-              // Amber only where the heading is naming the curb, so the color means the
-              // same thing here as it does on the map above it.
-              color:
-                band === "outside"
-                  ? "var(--warn)"
-                  : band === "inside"
-                    ? "var(--volt)"
-                    : "var(--text)",
-            }}
-          >
-            {/* Past the line the only thing on offer is the curb, so the heading says so. */}
-            {band === "inside" ? c.bookTitle : band === "outside" ? c.dropoffBookTitle : c.askTitle}
-          </h3>
-          <LeadForm
-            compact
-            initialZip={probe?.zip ?? zip}
-            context={`Service-area check: ${probe?.label ?? ""}, ${miles?.toFixed(0) ?? "?"} miles from ${BASE.name}${
-              curbIsBase ? "" : ` and ${curbMiles?.toFixed(0) ?? "?"} from the ${curb.name} curb`
-            } (straight-line, ${s.radiusMiles} mile radius).`}
-          />
+        <div className="coverage-book">
+          {miles !== null && curbMiles !== null ? (
+            <DropoffNote
+              town={curb.name}
+              mode={mode}
+              curbMiles={curbMiles}
+              curbRadiusMiles={s.dropoffMiles}
+              pastMiles={Math.max(0, miles - s.radiusMiles)}
+              fee={visitFee(miles, s.calloutUsd)}
+            />
+          ) : null}
+          <div className="panel" style={{ padding: 18 }}>
+            <h3
+              className="t-h3"
+              style={{
+                marginBottom: 10,
+                // Amber only where the heading is naming the curb, so the color means the
+                // same thing here as it does on the map above it.
+                color:
+                  band === "outside"
+                    ? "var(--warn)"
+                    : band === "inside"
+                      ? "var(--volt)"
+                      : "var(--text)",
+              }}
+            >
+              {/* Past the line the only thing on offer is the curb, so the heading says so. */}
+              {band === "inside" ? c.bookTitle : band === "outside" ? c.dropoffBookTitle : c.askTitle}
+            </h3>
+            <LeadForm
+              compact
+              initialZip={probe?.zip ?? zip}
+              context={`Service-area check: ${probe?.label ?? ""}, ${miles?.toFixed(0) ?? "?"} miles from ${BASE.name}${
+                curbIsBase ? "" : ` and ${curbMiles?.toFixed(0) ?? "?"} from the ${curb.name} curb`
+              } (straight-line, ${s.radiusMiles} mile radius).`}
+            />
+          </div>
         </div>
       ) : null}
     </div>
