@@ -48,7 +48,7 @@ const SCENE_MAX = 360;
 function ClassCard({ f }: { f: FaultClass }) {
   const guides = f.relatedSymptoms.map((id) => symptomById.get(id)).filter(Boolean);
   return (
-    <article className="card-tint" style={{ "--tint": f.tone } as React.CSSProperties}>
+    <article data-reveal className="card-tint" style={{ "--tint": f.tone } as React.CSSProperties}>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
         <span className="chip" style={{ color: f.tone, borderColor: f.tone }}>
           {f.severity === "dangerous" ? copy.codes.severityDangerous : f.severity}
@@ -267,7 +267,7 @@ export function ErrorCodes() {
 
         <div className="stack stack-5">
           {groups.map((g) => (
-            <article key={g.id} className="card-plain">
+            <article data-reveal key={g.id} className="card-plain">
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "baseline" }}>
                 <h3 className="t-h3">{g.brand}</h3>
                 <span className="t-meta">{g.format}</span>

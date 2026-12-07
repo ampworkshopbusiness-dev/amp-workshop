@@ -71,7 +71,7 @@ export function Home() {
 
   return (
     <>
-      <section className="page stack stack-3 amp-hero" style={{ paddingTop: 36 }}>
+      <section data-reveal className="page stack stack-3 amp-hero" style={{ paddingTop: 36 }}>
         <div className="amp-hero-top">
           <div className="stack stack-3">
             <span
@@ -166,14 +166,14 @@ export function Home() {
         ) : null}
       </section>
 
-      <section className="page" id="service-area" style={{ marginTop: 46 }}>
+      <section data-reveal className="page" id="service-area" style={{ marginTop: 46 }}>
         <h2 className="t-kicker" style={{ "--tone": "var(--volt)", marginBottom: 14 } as CSSProperties}>
           {copy.home.areasKicker}
         </h2>
         <CoveragePanel />
       </section>
 
-      <section className="page" style={{ marginTop: 46 }}>
+      <section data-reveal className="page" style={{ marginTop: 46 }}>
         <h2 className="t-kicker" style={{ "--tone": "var(--info)", marginBottom: 14 } as CSSProperties}>
           {copy.home.problemsKicker}
         </h2>
@@ -208,7 +208,7 @@ export function Home() {
         <AlsoVehiclesNote />
       </section>
 
-      <section className="page" style={{ marginTop: 52 }}>
+      <section data-reveal className="page" style={{ marginTop: 52 }}>
         <h2 className="t-kicker" style={{ "--tone": "var(--violet)", marginBottom: 14 } as CSSProperties}>
           {copy.home.labsKicker}
         </h2>
@@ -229,7 +229,7 @@ export function Home() {
         </div>
       </section>
 
-      <section className="page" style={{ marginTop: 52 }}>
+      <section data-reveal className="page" style={{ marginTop: 52 }}>
         <div
           className="card-plain"
           style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", alignItems: "start" }}
@@ -258,7 +258,7 @@ export function Home() {
         </div>
       </section>
 
-      <section className="page" style={{ marginTop: 52, marginBottom: 20 }}>
+      <section data-reveal className="page" style={{ marginTop: 52, marginBottom: 20 }}>
         <div
           style={{
             display: "grid",

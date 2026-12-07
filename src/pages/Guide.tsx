@@ -112,7 +112,7 @@ export function Guide() {
 
       <Scene animation={symptom.animation} label={symptom.title} className="no-print" />
 
-      <section className="prose-volt" style={{ marginTop: 36 }}>
+      <section data-reveal className="prose-volt" style={{ marginTop: 36 }}>
         <h2>{copy.guide.checksTitle}</h2>
         <p className="muted" style={{ fontSize: 14.5 }}>
           {copy.guide.checksNote}
@@ -183,7 +183,7 @@ export function Guide() {
         ))}
       </section>
 
-      <section className="prose-volt" style={{ marginTop: 40 }}>
+      <section data-reveal className="prose-volt" style={{ marginTop: 40 }}>
         <h2>{copy.guide.rankedTitle}</h2>
         {ordered.map((c, i) => (
           <div
@@ -289,13 +289,13 @@ export function Guide() {
         ))}
       </section>
 
-      <section style={{ marginTop: 20 }}>
+      <section data-reveal style={{ marginTop: 20 }}>
         <LeadForm
           context={`Reading guide: ${symptom.title}`}
         />
       </section>
 
-      <section style={{ marginTop: 40 }}>
+      <section data-reveal style={{ marginTop: 40 }}>
         <h2 className="t-kicker" style={{ "--tone": cat?.accent, marginBottom: 13 } as CSSProperties}>
           {copy.guide.otherBefore} {cat?.name.toLowerCase()} {copy.guide.otherAfter}
         </h2>
