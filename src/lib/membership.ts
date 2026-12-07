@@ -206,7 +206,14 @@ function beacon(body: Record<string, string>) {
 
 export function trackView(path: string) {
   if (!firstToday(`view:${path}`)) return;
-  beacon({ kind: "view", path });
+  /* ?utm_source=facebook & friends: one source name per visitor per day, counted only. */
+  let source = "";
+  try {
+    source = new URLSearchParams(window.location.search).get("utm_source") ?? "";
+  } catch {
+    /* A malformed address bar is not a reason to lose the view. */
+  }
+  beacon({ kind: "view", path, ...(source ? { source } : {}) });
 }
 
 export function trackPartsClick(name: string) {

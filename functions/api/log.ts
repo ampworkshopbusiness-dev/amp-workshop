@@ -28,6 +28,7 @@ interface Day {
   v?: Record<string, number>;
   p?: Record<string, number>;
   s?: Record<string, number>;
+  u?: Record<string, number>;
 }
 
 interface Checkout {
@@ -123,10 +124,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const pages: Record<string, number> = {};
   const parts: Record<string, number> = {};
   const starts: Record<string, number> = {};
+  const sources: Record<string, number> = {};
   for (const row of dayRows) {
     for (const [path, n] of Object.entries(row.v ?? {})) pages[path] = (pages[path] ?? 0) + n;
     for (const [name, n] of Object.entries(row.p ?? {})) parts[name] = (parts[name] ?? 0) + n;
     for (const [path, n] of Object.entries(row.s ?? {})) starts[path] = (starts[path] ?? 0) + n;
+    for (const [name, n] of Object.entries(row.u ?? {})) sources[name] = (sources[name] ?? 0) + n;
   }
 
   /* Newest 30 days, with the quiet ones kept as zeroes so the chart has a shape. */
@@ -163,6 +166,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         pages: draw(pages).slice(0, 40),
         parts: draw(parts).slice(0, 40),
         starts: draw(starts).slice(0, 40),
+        sources: draw(sources).slice(0, 20),
         totals: {
           views: sum(last30.map((d) => d.views)),
           parts: sum(last30.map((d) => d.parts)),

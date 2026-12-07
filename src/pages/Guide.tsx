@@ -89,6 +89,27 @@ export function Guide() {
 
       <GlossHint />
       <ReadingProgress />
+      <p
+        className="panel aw-rise"
+        style={{
+          padding: "12px 15px",
+          marginBottom: 16,
+          display: "flex",
+          gap: 10,
+          alignItems: "center",
+          flexWrap: "wrap",
+          borderColor: "color-mix(in oklab, var(--cyan) 30%, var(--line))",
+          background: "linear-gradient(180deg, color-mix(in oklab, var(--cyan) 8%, var(--panel)), var(--panel))",
+        }}
+      >
+        <strong style={{ fontSize: 14 }}>{copy.guide.helpCta}</strong>
+        <span className="muted" style={{ fontSize: 13.2, lineHeight: 1.5 }}>
+          {copy.guide.helpBody}
+        </span>
+        <Link to="/service" className="btn btn-ghost" style={{ padding: "6px 11px", fontSize: 12.5, marginLeft: "auto" }}>
+          {copy.guide.helpCtaLink}
+        </Link>
+      </p>
 
       <header>
         <h1 className="t-h1">{symptom.guideTitle}</h1>
