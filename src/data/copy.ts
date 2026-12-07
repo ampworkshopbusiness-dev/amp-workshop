@@ -864,7 +864,7 @@ export const copy = {
       "The Stripe keys have not been added, so no card can be charged. Nothing is lost: the free diagnosis is unchanged, and the paid guides open as soon as billing is configured.",
     successTitle: "Welcome aboard — your membership is active.",
     successBody:
-      "Every paid guide on this browser just unlocked. Thank you for backing the bench — manage or cancel any time from your account.",
+      "Every paid guide on this browser just unlocked. **Thank you for backing the bench** — *manage or cancel any time* from your account.",
     cancelledTitle: "Checkout cancelled.",
     cancelledBody: "Nothing was charged. You can start again whenever you want.",
     confirming: "Confirming the payment with Stripe…",
@@ -874,7 +874,7 @@ export const copy = {
       "Stripe did not confirm a payment, so nothing has been charged. Try again, or email me and I'll look at it.",
     memberTitle: "Thank you — you're a member.",
     memberBody:
-      "Every paid procedure on the site is open to you. Your support keeps the bench running and the new guides coming.",
+      "Every paid procedure on the site is open to you. **Your support keeps the bench running** and the new guides coming.",
     manageCta: "Manage membership",
     tiers: [
       {
@@ -945,7 +945,7 @@ export const copy = {
     lead: "This page reads the membership attached to the browser that completed the checkout.",
     signedOutTitle: "No membership on this browser.",
     signedOutBody:
-      "If you paid on another device, open the receipt from Stripe on that device, or write to me and I'll sort it out.",
+      "If you paid on another device, open the receipt from Stripe on that device, or *write to me* and I'll sort it out.",
     joinCta: "Show me more",
     notConfiguredTitle: "Billing is not set up yet.",
     notConfiguredBody:
@@ -986,7 +986,7 @@ export const copy = {
     /* ------------------------------------------------- sign in from anywhere */
     googleCta: "Sign in with Google",
     googleNote:
-      "Paid on another device? Sign in with the Google account you paid with and this browser becomes a member browser. Nothing is stored here about your Google account - the site only asks Stripe whether that email has a running membership.",
+      "Paid on another device? Sign in with the Google account you paid with and this browser becomes a **member browser**. Nothing is stored here about your Google account - the site only asks Stripe whether that email has a running membership.",
     googleUnconfigured: "Sign-in with Google is not wired up on this deployment yet.",
     googleSignedInNote: "Signed in. This browser now has your membership.",
     googleNoMember:
@@ -1008,8 +1008,10 @@ export const copy = {
     /* ------------------------------------------------------------- welcome */
     welcomeTitle: "Welcome to the bench.",
     welcomeBody:
-      "You're in. Here is the ten-second version of what changed: every paid teardown on the site is open, repairs are 10% off labour while you're a member (12% on yearly), and you can write to me about your own diagnosis and get an answer.",
+      "You're in. Here is the *ten-second* version of what changed: **every paid teardown on the site is open**, repairs are **10% off labour** while you're a member (**12% on yearly**), and you can write to me about your own diagnosis and get an answer.",
     welcomeTourCta: "Show me around",
+    sceneMember: "The ride you're keeping on the road",
+    sceneGuest: "Every pack starts with a free diagnosis",
     threadTitle: "Your saved bike and messages",
     threadRestored: "Found it - your saved bike and message thread are on this device now.",
     threadMissing: "No saved bike is linked to your email yet.",
