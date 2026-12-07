@@ -257,6 +257,8 @@ export const copy = {
     whyTitle: "Why it happens",
     checksTitle: "Check these, in this order",
     fixTitle: "The fix",
+    /** Above the parts rows on a fault mechanism; absent classes show nothing. */
+    partsTitle: "Parts this fault usually needs",
     stopTitle: "When to stop",
     groupWhereTitle: "Where the real list is:",
     groupQuickTitle: "Read it without the table",
@@ -290,6 +292,8 @@ export const copy = {
       "Rough teaching models: the relationships are the point, the figures are not, and none of them replaces your maker's ratings.",
     chooseTitle: "Which one do you want?",
     openCta: "Open the lab",
+    /** Above the shop strip a lab shows when it argues about real parts. */
+    shopTitle: "Bench tools for what you just modeled",
     /** The summary of the list every lab opens, so a reader inside one can jump to another. */
     listCta: "All four experiments",
     chooseNote:
@@ -1328,6 +1332,8 @@ export const copy = {
     emptyNote: "No parts for this one - it's an adjustment or a riding habit.",
     beforeOrderLead: "Before you order:",
     searchCta: "Search parts",
+    /** The hover preview's last line: exactly what the link runs. */
+    popSearch: "Opens an Amazon search for:",
   },
 
   gate: {

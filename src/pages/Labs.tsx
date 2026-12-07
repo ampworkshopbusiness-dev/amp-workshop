@@ -3,7 +3,8 @@ import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { LABS, LabTabs, labCopy, labId } from "../components/interactive/LabTabs";
 import type { LabId } from "../components/interactive/LabTabs";
 import { copy } from "../data/copy";
-import type { AnimationKey } from "../data/types";
+import type { AnimationKey, PartRef } from "../data/types";
+import { PartLinkRow } from "../components/money/Parts";
 import { LimitLab } from "../components/interactive/LimitLab";
 import { SpeedLab } from "../components/interactive/SpeedLab";
 import { PackLab } from "../components/interactive/PackLab";
@@ -286,8 +287,88 @@ export function Labs() {
               the same sentence is not on the page twice. */}
           <LabList current={active} />
           <Panel key={active} />
+          {/*
+           * The bench tools and parts the lab just told you about. Hover previews carry
+           * the why and the before-you-order check; the searches stay generic so the
+           * listings can churn without the links rotting.
+           */}
+          {LAB_SHOP[active] && (
+            <section className="stack stack-2">
+              <span className="t-kicker" style={{ "--tone": "var(--rose)" } as CSSProperties}>
+                {copy.labs.shopTitle}
+              </span>
+              <div style={{ display: "grid", gap: 7 }}>
+                {LAB_SHOP[active].map((row) => (
+                  <PartLinkRow key={row.part.name} part={row.part} categoryId={row.category} />
+                ))}
+              </div>
+              <p className="t-meta">{copy.parts.disclosure}</p>
+            </section>
+          )}
         </>
       )}
     </div>
   );
 }
+
+/** One or two honest placements per lab, tied to what the lab just reasoned about. */
+const LAB_SHOP: Record<LabId, { category: string; part: PartRef }[]> = {
+  limits: [
+    {
+      category: "electrical",
+      part: {
+        name: "Multimeter with DC range",
+        why: "The lab argues in volts and amps; the meter is how those numbers meet your bike.",
+        beforeBuying: "Auto-ranging, DC volts past 100V, and test leads that reach inside a deck.",
+        search: "digital multimeter auto ranging DC voltage backlight",
+        estCostUsd: [12, 45],
+      },
+    },
+  ],
+  speed: [],
+  packs: [
+    {
+      category: "electrical",
+      part: {
+        name: "Multimeter with DC range",
+        why: "Pack math turns into a pack verdict only when the cells are measured.",
+        beforeBuying: "Auto-ranging with DC volts past 100V; a resistance range helps find the dud group.",
+        search: "digital multimeter auto ranging DC voltage backlight",
+        estCostUsd: [12, 45],
+      },
+    },
+    {
+      category: "battery",
+      part: {
+        name: "Charger matched to the pack's chemistry and voltage",
+        why: "Most 'dead' packs are a charger with the wrong voltage curve or a plug that no longer seats.",
+        beforeBuying:
+          "Match chemistry (li-ion/lifepo4), nominal voltage, and the charge port - and check the pack's own label rather than the bike's marketing.",
+        search: "ebike lithium battery charger 54.6V 13S",
+        estCostUsd: [25, 70],
+      },
+    },
+  ],
+  build: [
+    {
+      category: "motor",
+      part: {
+        name: "Hub motor kit, matched to the dropouts",
+        why: "The builder's number one lesson is that the motor has to fit the frame before it fits the dream.",
+        beforeBuying: "Rear dropout width (135 mm is the common rear), rim and spoke count, and whether your controller can feed it.",
+        search: "ebike rear hub motor kit 1000W with controller",
+        estCostUsd: [120, 400],
+      },
+    },
+    {
+      category: "controller",
+      part: {
+        name: "Controller matched to the motor's current draw",
+        why: "The builder pairs them for a reason: an under-fed motor derates, an over-fed one cooks.",
+        beforeBuying: "Voltage, phase-current rating, and the connector family on your harness.",
+        search: "ebike brushless motor controller 48V replacement waterproof",
+        estCostUsd: [35, 160],
+      },
+    },
+  ],
+};

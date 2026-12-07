@@ -411,14 +411,14 @@ export const motorSymptoms: Symptom[] = [
               why: "The whole repair, and typically under half the price of a replacement hub.",
               beforeBuying:
                 "Find the hub model and stage count first. Single-stage and two-stage sets are not interchangeable, tooth counts differ between brands with shells that look identical, and the kit must have the right number of planets and thrust washers. Match the ring gear too if yours is scored.",
-              search: "ebike hub motor planetary gear set nylon replacement",
+              search: "ebike hub motor nylon planetary gear set with bearings",
               estCostUsd: [15, 60],
             },
             {
               name: "PTFE or lithium EP2 gear grease",
               why: "Most of these failures are as much starvation as wear. A proper fill is what makes the repair last.",
               beforeBuying: "Do not use thin chain oil, or heavy chassis grease that will not wet a plastic gear.",
-              search: "PTFE gear grease white lithium EP2 ebike hub",
+              search: "PTFE synthetic grease multipurpose tube",
               estCostUsd: [6, 18],
             },
             {
@@ -426,7 +426,7 @@ export const motorSymptoms: Symptom[] = [
               why: "Only needed if the steel is scored or the ring has moved in the shell. Price it before you start, so the repair does not leave you with a dead bike.",
               beforeBuying:
                 "Check shell diameter (100 mm is the common geared rear size), axle length, dropout spacing, rotor mount, and freewheel or cassette body before you order.",
-              search: "geared hub motor ring gear replacement 100mm",
+              search: "hub motor ring gear clutch assembly replacement",
               estCostUsd: [25, 140],
             },
           ],
