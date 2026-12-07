@@ -394,15 +394,16 @@ const mopedUnsprung = (g: Geo) => {
  * drawn in their place.
  */
 const motoAxis = (g: Geo) => {
-  const seatY = g.frontAxle.y - g.wheelR - 4;
-  const clampY = seatY - 36;
-  /* The bars may not ride off the top of the canvas on a big-wheel pick, so the
-     column tops out at a floor rather than at a pure fraction of the seat height. */
-  const topY = Math.max(42, clampY - 18);
+  /* A dirt bike stands tall: the seat line sits about half a wheel *above the wheel
+     tops*, not just clear of them, and the bars only a hand's worth higher again.
+     Drawing the seat at the wheel-top line puts it inside the tire on an overhang,
+     which is what the first trace of this shape did. */
+  const seatY = Math.max(g.frontAxle.y - 2 * g.wheelR + 4, 44);
+  const stemY = Math.max(seatY - 14, 22);
   return {
     seatY,
-    top: steerAxis(g, topY, 0.5),
-    clamp: steerAxis(g, clampY, 0.5),
+    top: steerAxis(g, stemY, 0.5),
+    clamp: steerAxis(g, seatY + 8, 0.5),
     mid: steerAxis(g, g.frontAxle.y - g.wheelR * 0.7, 0.5),
   };
 };
@@ -411,30 +412,32 @@ const motoSprung = (g: Geo) => {
   const { rearAxle: ra } = g;
   const { seatY, top, clamp, mid } = motoAxis(g);
   /* The mass is a faceted wedge: a nose hanging off the steering column, a belly that
-     dips lowest over the motor, and a rear that rises back to the swingarm pivot. A
-     rectangle here reads as a cargo crate, and a triangle reads as a slash. */
-  const noseTop = { x: clamp.x + 2, y: clamp.y + 14 };
-  const noseLow = { x: clamp.x - 14, y: seatY + 42 };
-  const belly = { x: ra.x + 60, y: seatY + 46 };
-  const rearLow = { x: ra.x + 18, y: seatY + 36 };
-  const tank = { x: ra.x + 34, y: seatY + 6 };
+     dips lowest over the motor, and a rear that rises back to the swingarm pivot. */
+  const noseTop = { x: clamp.x + 2, y: clamp.y + 4 };
+  /* Guarded against the wheel-top line so a small-wheel pick cannot sag the
+     bodywork into the tire: the mass rides above the rubber, always. */
+  const wheelTop = ra.y - g.wheelR;
+  const noseLow = { x: clamp.x - 18, y: Math.min(seatY + 36, wheelTop + 8) };
+  const belly = { x: ra.x + 62, y: Math.min(seatY + 42, wheelTop + 10) };
+  const rearLow = { x: ra.x + 18, y: Math.min(seatY + 26, wheelTop + 4) };
+  const tank = { x: ra.x + 38, y: seatY + 8 };
   const shroud = [noseTop, noseLow, belly, rearLow, tank];
-  const cage = { x: ra.x + 40, y: seatY + 12 };
-  const pivot = { x: ra.x + 34, y: seatY + 26 };
+  const cage = { x: ra.x + 42, y: seatY + 14 };
+  const pivot = { x: ra.x + 34, y: seatY + 32 };
   return (
     <>
       {/* the column and the fork uppers down to the lower clamp */}
       {tube(`M${top.x} ${top.y} L${mid.x} ${mid.y}`, 6.5, STRUCT)}
       {tube(`M${mid.x - 12} ${mid.y - 5} h24`, 4, STRUCT)}
       {tube(`M${clamp.x - 11} ${clamp.y + 5} h22`, 4, STRUCT)}
-      {/* wide swept bars rising off a short stem, with a riser cap at each end */}
-      {tube(`M${top.x} ${top.y} v-10`, 4.5, STRUCT)}
-      {tube(`M${top.x - 28} ${top.y - 14} q28 -13 54 -2`, 5, STRUCT)}
-      {tube(`M${top.x - 28} ${top.y - 15} q-5 1 -6 7`, 4.5, STRUCT)}
-      {tube(`M${top.x + 26} ${top.y - 17} q6 2 5 9`, 4.5, STRUCT)}
+      {/* wide swept bars, a short riser under them, and a cap at each end */}
+      {tube(`M${top.x} ${top.y} v-8`, 4.5, STRUCT)}
+      {tube(`M${top.x - 28} ${top.y - 10} q28 -12 54 -2`, 5, STRUCT)}
+      {tube(`M${top.x - 28} ${top.y - 11} q-5 1 -6 7`, 4.5, STRUCT)}
+      {tube(`M${top.x + 26} ${top.y - 13} q6 2 5 9`, 4.5, STRUCT)}
       <rect
         x={top.x + 8}
-        y={top.y - 16}
+        y={top.y - 14}
         width="14"
         height="9"
         rx="3"
@@ -444,7 +447,7 @@ const motoSprung = (g: Geo) => {
       />
       {/* the front number plate, slung under the bars on the column */}
       <path
-        d={`M${clamp.x - 4} ${clamp.y + 6} q20 6 22 22 q-20 4 -30 -8 z`}
+        d={`M${clamp.x - 4} ${clamp.y + 4} q20 6 22 22 q-20 4 -30 -8 z`}
         fill="var(--well-deep)"
         stroke={STRUCT}
         strokeWidth="2.2"
@@ -457,14 +460,15 @@ const motoSprung = (g: Geo) => {
         strokeLinejoin="round"
       />
       {/* twin frame spars under the bodywork, running back to the swingarm pivot */}
-      {tube(`M${clamp.x - 10} ${seatY + 30} L${pivot.x + 2} ${pivot.y - 4}`, 3.4)}
-      {tube(`M${clamp.x - 4} ${seatY + 40} L${pivot.x + 8} ${pivot.y + 4}`, 3.4)}
+      {tube(`M${clamp.x - 12} ${seatY + 24} L${pivot.x + 2} ${pivot.y - 4}`, 3.4)}
+      {tube(`M${clamp.x - 6} ${seatY + 34} L${pivot.x + 8} ${pivot.y + 4}`, 3.4)}
       {/* two facet seams so the mass is a body panel and not a void, and the pack it hides */}
-      {tube(`M${noseTop.x - 12} ${noseTop.y + 14} L${noseLow.x + 8} ${noseLow.y - 6}`, 2.2, STRUCT)}
-      {tube(`M${rearLow.x + 6} ${rearLow.y - 10} L${tank.x + 2} ${tank.y + 10}`, 2.2, STRUCT)}
+      {tube(`M${noseTop.x - 12} ${noseTop.y + 12} L${noseLow.x + 8} ${noseLow.y - 6}`, 2.2, STRUCT)}
+      {tube(`M${rearLow.x + 6} ${rearLow.y - 10} L${tank.x + 2} ${tank.y + 8}`, 2.2, STRUCT)}
       {pack(g, cage.x, cage.y)}
-      {/* the flat seat, overhanging the rear axle and stopping where the shroud starts */}
-      {tube(`M${ra.x - 18} ${seatY - 1} L${ra.x + 42} ${seatY - 1}`, 7, STRUCT)}
+      {/* the flat seat, high over the wheels, overhanging the rear axle and flowing
+          into the tank where the shroud starts */}
+      {tube(`M${ra.x - 18} ${seatY - 1} L${ra.x + 48} ${seatY - 1}`, 7, STRUCT)}
       <path
         d={`M${ra.x - 2} ${seatY - 5} L${ra.x - 48} ${seatY - 14} L${ra.x - 46} ${seatY - 3} L${ra.x + 2} ${seatY + 4} Z`}
         fill="var(--well-deep)"
@@ -482,7 +486,7 @@ const motoSprung = (g: Geo) => {
         </>,
       )}
       {/* a foot peg under the shroud, where a pedal would be */}
-      {tube(`M${pivot.x + 6} ${seatY + 44} h18`, 4, STRUCT)}
+      {tube(`M${pivot.x + 8} ${seatY + 44} h18`, 4, STRUCT)}
     </>
   );
 };
