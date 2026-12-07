@@ -9,6 +9,7 @@ const STRUCT = "var(--art-2)";
 const STEEL = "var(--art-3)";
 const VOLT = "var(--volt)";
 const CYAN = "var(--cyan)";
+const INFO = "var(--info)";
 
 /**
  * Pack tint by nominal volts, so the color carries the one fact a builder must not miss:
@@ -57,6 +58,8 @@ interface Geo {
   drop: number;
   rearDrop: number;
   rearShock: boolean;
+  /** Shunt modding: controller heat glow intensity. */
+  shunt: number;
 }
 
 /** A tube. Round caps and joins, because every one of these is a piece of metal. */
@@ -105,6 +108,19 @@ const controller = (g: Geo, x: number, y: number) => (
       stroke="var(--rose)"
       strokeWidth="1.6"
     />
+    {/* Heat glow when shunt modding pushes more current through the MOSFETs. */}
+    {g.shunt > 0 && (
+      <rect
+        x={x - 2}
+        y={y - 2}
+        width={g.ctrlW + 4}
+        height={15}
+        rx="4"
+        fill="var(--warn)"
+        opacity={g.shunt / 200}
+        filter="url(#hub-glow)"
+      />
+    )}
     {/* the row of phase wires leaving the box - the detail that says "controller" */}
     {[0, 1, 2].map((i) => (
       <path
@@ -358,6 +374,15 @@ export function BuildRig({ label, rig }: SceneProps) {
   /* The hub: opacity and radius both from the rating, because a bigger motor is a hotter one. */
   const hubGlow = r ? Math.max(0.22, Math.min(0.95, r.motorWatts / 9000)) : 0.3;
   const hubR = r ? Math.max(9, Math.min(17, 8 + r.motorWatts / 900)) : 11;
+  /* Mod values: visual changes for hypothetical mods. */
+  const shunt = r?.shunt ?? 0;
+  const cooling = r?.cooling ?? 0;
+  const aero = r?.aero ?? 0;
+  const field = r?.field ?? 0;
+  const batteryCooling = r?.batteryCooling ?? 0;
+  const drivetrain = r?.drivetrain ?? 0;
+  /* Field weakening spins the wheel faster - the motor is pushing past its voltage limit. */
+  const wheelSpinDur = field > 0 ? Math.max(0.4, 1 - field / 100) : 1;
 
   const g: Geo = {
     rearAxle,
@@ -371,6 +396,7 @@ export function BuildRig({ label, rig }: SceneProps) {
     drop,
     rearDrop,
     rearShock: r?.rearShock ?? false,
+    shunt,
   };
   const body = BODIES[r ? r.body : "fat-tire"];
 
@@ -385,7 +411,7 @@ export function BuildRig({ label, rig }: SceneProps) {
 
       {/* wheels: the picked tire's diameter, knobby in proportion to how wide it looks */}
       {[rearAxle, frontAxle].map((a, i) => (
-        <g key={i} className="vw-spin" style={{ animationDuration: `${1 + i * 0.28}s` }}>
+        <g key={i} className="vw-spin" style={{ animationDuration: `${(1 + i * 0.28) * wheelSpinDur}s` }}>
           <circle cx={a.x} cy={a.y} r={wheelR} fill="none" stroke={STEEL} strokeWidth={i === 0 ? 8 : 7} />
           <circle cx={a.x} cy={a.y} r={wheelR} fill="none" stroke={STRUCT} strokeWidth={i === 0 ? 8 : 7} strokeDasharray={`${wheelR * 0.42} ${wheelR * 0.42}`} />
           <circle cx={a.x} cy={a.y} r={wheelR - 7} fill="none" stroke={STRUCT} strokeWidth="1.6" />
@@ -439,6 +465,50 @@ export function BuildRig({ label, rig }: SceneProps) {
       </circle>
       <circle cx={rearAxle.x} cy={rearAxle.y} r="3.2" fill={VOLT} />
       <circle cx={frontAxle.x} cy={frontAxle.y} r="3.2" fill={STEEL} />
+
+      {/* Cooling fins on the motor casing - more surface area sheds more heat. */}
+      {cooling > 0 && (
+        <g stroke={CYAN} strokeWidth="1.4" opacity={0.4 + cooling / 200} strokeLinecap="round">
+          {[-12, -6, 0, 6, 12].map((offset) => (
+            <line key={offset} x1={rearAxle.x + offset} y1={rearAxle.y - hubR - 2} x2={rearAxle.x + offset} y2={rearAxle.y - hubR - 6 - cooling / 20} />
+          ))}
+        </g>
+      )}
+
+      {/* Fairing/windshield for aero - a curved shield in front of the bars. */}
+      {aero > 0 && (
+        <path
+          d={`M${frontAxle.x - 8} ${frontAxle.y - 50} Q${frontAxle.x + 5} ${frontAxle.y - 55} ${frontAxle.x + 12} ${frontAxle.y - 45}`}
+          fill={`color-mix(in oklab, ${CYAN} 20%, transparent)`}
+          stroke={CYAN}
+          strokeWidth="1.6"
+          opacity={0.3 + aero / 100}
+          strokeLinecap="round"
+        />
+      )}
+
+      {/* Pack cooling elements - fins or vents on the battery case. */}
+      {batteryCooling > 0 && (
+        <g stroke={INFO} strokeWidth="1.2" opacity={0.5 + batteryCooling / 50} strokeLinecap="round">
+          {[0, 8, 16, 24].map((offset) => (
+            <line key={offset} x1={130 - g.packW / 2 + offset} y1={54 + g.packH + 2} x2={130 - g.packW / 2 + offset} y2={54 + g.packH + 5 + batteryCooling / 10} />
+          ))}
+        </g>
+      )}
+
+      {/* Drivetrain efficiency - the chain/belt glows brighter when well-maintained. */}
+      {drivetrain > 0 && (
+        <line
+          x1={rearAxle.x + 15}
+          y1={rearAxle.y - 5}
+          x2={frontAxle.x - 15}
+          y2={frontAxle.y - 5}
+          stroke={VOLT}
+          strokeWidth="2"
+          opacity={0.3 + drivetrain / 30}
+          strokeLinecap="round"
+        />
+      )}
     </svg>
   );
 }
