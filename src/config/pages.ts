@@ -124,14 +124,14 @@ function serviceMeta(): PageMeta {
     title: `Mobile e-bike repair near ${s.from} - ${site.brand}`,
     // Grows with the hotspot list, so it goes through the same trim as the guides.
     // Kept under the trim budget with the rate rule inside it: a description that
-    // says "$10 visit fee" without the drive clause is the contradiction again, only
+    // says "$10 visit fee" without the trip clause is the contradiction again, only
     // in the search result. The drop-off clause earns its characters because the fee is
     // what a reader comparing towns is searching on - at 183, there is no room for both
-    // unless the drive clause is allowed to say "when higher". It says "curbside" and
+    // unless the trip clause is allowed to say "when higher". It says "curbside" and
     // not the town because the base and the curb are the same town now, and naming
     // Cupertino twice in one line reads like a Cupertino job is free.
     description: summarize(
-      `Mobile e-bike repair within ${s.radiusMiles} miles of ${s.from} - ${s.hotspots.join(", ")}. $${s.hourlyRateUsd}/hr plus a $${s.calloutUsd} visit fee, or the drive when higher. A curbside drop-off pays no visit fee.`,
+      `Mobile e-bike repair within ${s.radiusMiles} miles of ${s.from} - ${s.hotspots.join(", ")}. $${s.hourlyRateUsd}/hr plus a $${s.calloutUsd} visit fee, or the trip when higher. A curbside drop-off pays no visit fee.`,
     ),
     path: "/service",
     type: "website",
