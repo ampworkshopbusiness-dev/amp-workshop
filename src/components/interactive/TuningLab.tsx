@@ -14,6 +14,7 @@ import {
   TUNE_OBJECTIVES,
   TUNE_POSTURES,
   TUNE_SERIES,
+  TUNE_TEXTURES,
   type TuneObjectiveId,
 } from "../../data/tunes";
 import { useLabField } from "../../lib/customer";
@@ -238,6 +239,7 @@ export function TuningLab() {
   const [phaseAmps, setPhaseAmps] = useLabField("tuning", "phaseAmps", TUNE_DEFAULTS.phaseAmps);
   const [limiter, setLimiter] = useLabField("tuning", "limiter", TUNE_DEFAULTS.limiterMph);
   const [pressure, setPressure] = useLabField("tuning", "pressure", TUNE_DEFAULTS.pressurePsi);
+  const [texture, setTexture] = useLabField("tuning", "texture", TUNE_DEFAULTS.textureId);
   const [weight, setWeight] = useLabField("tuning", "weight", TUNE_DEFAULTS.weightLb);
   const [gear, setGear] = useLabField("tuning", "gear", TUNE_DEFAULTS.ratioMult);
   const [cruiseMph, setCruiseMph] = useLabField("tuning", "cruiseMph", TUNE_DEFAULTS.cruiseMph);
@@ -261,13 +263,14 @@ export function TuningLab() {
       phaseAmps,
       limiterMph: limiter,
       pressurePsi: pressure,
+      textureId: TUNE_TEXTURES.some((t) => t.id === texture) ? texture : TUNE_DEFAULTS.textureId,
       weightLb: weight,
       ratioMult: gear,
       cruiseMph,
       suspId: TUNE_DEFAULTS.suspId,
       budgetUsd: TUNE_DEFAULTS.budgetUsd,
     }),
-    [motor, controller, wheel, frame, effort, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, weight, gear, cruiseMph],
+    [motor, controller, wheel, frame, effort, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph],
   );
 
   const rawTarget = objective === "speed" ? speedTarget : objective === "torque" ? torqueTarget : objective === "power" ? powerTarget : rangeTarget;
@@ -288,6 +291,7 @@ export function TuningLab() {
     setPhaseAmps(next.phaseAmps);
     setLimiter(next.limiterMph);
     setPressure(next.pressurePsi);
+    setTexture(next.textureId);
     setWeight(next.weightLb);
     setGear(next.ratioMult);
     setCruiseMph(next.cruiseMph);
@@ -484,6 +488,9 @@ export function TuningLab() {
             </Field>
             <Field hot={hot.has("pressure")}>
               <Slider label={TUNE_CONTROLS.rolling.pressure.label} value={cfg.pressurePsi} min={TUNE_LIMITS.pressureMinPsi} max={TUNE_LIMITS.pressureMaxPsi} unit={p.units.pressure} accent={VOLT} onChange={(value) => setControl("pressure", value)} />
+            </Field>
+            <Field hot={hot.has("texture")}>
+              <Pick label={TUNE_CONTROLS.rolling.texture.label} value={cfg.textureId} onPick={(value) => setControl("texture", value)} items={TUNE_TEXTURES.map((t) => ({ id: t.id, label: t.label }))} note={TUNE_TEXTURES.find((t) => t.id === cfg.textureId)?.note} />
             </Field>
             <Field hot={hot.has("frame")}>
               <Pick label={TUNE_CONTROLS.rolling.frame.label} value={cfg.frameId} onPick={(value) => setControl("frame", value)} items={frames.map((f) => ({ id: f.id, label: `${f.label} · ${f.maxTireIn}"` }))} note={chosenFrame.note} />

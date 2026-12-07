@@ -26,6 +26,7 @@ export const TUNE_STOCK = {
   pressurePsi: 30,
   postureId: "upright",
   ratioMult: 1,
+  textureId: "slick",
 };
 
 /** The envelopes and measured ceilings every other file shares. */
@@ -203,6 +204,16 @@ export const TUNE_CONTROLS = {
         "Rolling resistance is real and measured, and it is a range tune masquerading as a speed tune. What you give up is the contact patch, which is the only grip the bike has. Stay inside the tire and rim maker's pressure rating.",
       source: "Schwalbe Marathon Plus bench measurement: CRR 0.0110 at 30 psi against 0.0071 at 75 psi.",
     },
+    texture: {
+      id: "texture",
+      tier: "part",
+      kind: "pick",
+      label: "Tire tread",
+      does: "Swap the tread pattern. Knobbies grip dirt and drink range; slicks roll free and slide on wet paint.",
+      verdict:
+        "The tread is the part of the tire that touches the road, and every block you add is energy the motor has to replace. The wheel table's rolling-resistance number is measured on a smooth casing; the texture multiplier is what the tread adds on top.",
+      source: "Published rolling-resistance comparisons across the four common e-bike tread patterns.",
+    },
     frame: {
       id: "frame",
       tier: "part",
@@ -264,6 +275,22 @@ export const TUNE_POSTURES = [
   { id: "lean", label: "Leaning in", cda: 0.46 },
   { id: "tuck", label: "Tucked / bar ends", cda: 0.34 },
 ];
+
+/**
+ * Tire textures and their rolling resistance multipliers.
+ *
+ * The wheel table's `crr` is measured on a smooth street casing. Knobbies, dual-sport and
+ * super-motor treads all scrub more energy into the road, so the model multiplies the base
+ * figure by the texture factor. Slicks are the reference (1.0); everything else costs range.
+ */
+export const TUNE_TEXTURES = [
+  { id: "knobby", label: "Knobbies", factor: 1.45, note: "Tall blocks for dirt and loose ground. The grip is real, and so is the drag." },
+  { id: "dual", label: "Dual sport", factor: 1.25, note: "Small knobs with a continuous center ridge. A compromise that leans toward pavement." },
+  { id: "supermoto", label: "Super motor", factor: 1.12, note: "Low profile tread, mostly street. The name comes from the motorcycle class, not a marketing claim." },
+  { id: "slick", label: "Slicks", factor: 1.0, note: "No tread at all. The least rolling resistance a tire can have, and the least wet-weather grip." },
+];
+
+export type TireTextureId = (typeof TUNE_TEXTURES)[number]["id"];
 
 /** Every control, in screen order. The model and the sheet both read this list. */
 export const TUNE_CONTROL_LIST: TuneControl[] = Object.values(TUNE_CONTROLS).flatMap((group) => Object.values(group));

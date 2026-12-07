@@ -285,6 +285,7 @@ const {
   TUNE_POSTURES,
   TUNE_SERIES,
   TUNE_STOCK,
+  TUNE_TEXTURES,
 } = mods.tunes;
 const { planTune, TUNE_DEFAULTS, controlValue, withControl, applyTuneChanges } = mods.tuneModel;
 const { simulate, cruiseDraw, SETUP_LIMITS } = mods.speed;
@@ -305,7 +306,7 @@ const TUNE_FIGURE_KEYS = {
 
 const EXPECTED_CONTROLS = [
   "series", "ampHours", "batteryAmps", "motor", "controller", "phaseAmps", "gear", "limiter",
-  "wheel", "pressure", "frame", "posture", "weight", "effort", "cruiseMph",
+  "wheel", "pressure", "texture", "frame", "posture", "weight", "effort", "cruiseMph",
 ];
 const controlIds = TUNE_CONTROL_LIST.map((control) => control.id);
 if (TUNE_CONTROL_LIST.length !== EXPECTED_CONTROLS.length) fail(`tuning: expected ${EXPECTED_CONTROLS.length} controls, got ${TUNE_CONTROL_LIST.length}`);
@@ -457,6 +458,7 @@ const extremes = {
   limiter: [0, 60],
   wheel: wheelChoices.map((item) => item.id),
   pressure: [TUNE_LIMITS.pressureMinPsi, TUNE_LIMITS.pressureMaxPsi],
+  texture: TUNE_TEXTURES.map((item) => item.id),
   frame: frames.map((item) => item.id),
   posture: TUNE_POSTURES.map((item) => item.id),
   weight: [SETUP_LIMITS.weightLb[0], SETUP_LIMITS.weightLb[1]],

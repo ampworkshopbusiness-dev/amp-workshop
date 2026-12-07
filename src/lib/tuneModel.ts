@@ -26,6 +26,7 @@ import {
   TUNE_POSTURES,
   TUNE_SERIES,
   TUNE_STOCK,
+  TUNE_TEXTURES,
   type TuneControl,
   type TuneObjectiveId,
   type TuneTier,
@@ -46,6 +47,7 @@ export type TuneConfig = BuildChoices & {
   ratioMult: number;
   pressurePsi: number;
   postureId: string;
+  textureId: string;
 };
 
 const stockController = controllers.find((c) => c.id === TUNE_STOCK.controllerId) ?? controllers[0];
@@ -167,6 +169,11 @@ function pressureFactor(psi: number): number {
   return 1 - t * (1 - TUNE_LIMITS.pressureBestFactor);
 }
 
+/** The tread pattern's multiplier on the wheel's base rolling resistance. */
+function textureFactor(textureId: string): number {
+  return TUNE_TEXTURES.find((t) => t.id === textureId)?.factor ?? 1;
+}
+
 /** The parts and setup the sheet describes. `planBuild` owns the pack and resistance arithmetic. */
 function bike(cfg: TuneConfig) {
   const plan = planBuild(cfg);
@@ -176,7 +183,7 @@ function bike(cfg: TuneConfig) {
     phaseAmps: cfg.phaseAmps,
     limiterMph: cfg.limiterMph,
     ratio: plan.kit.ratio * cfg.ratioMult,
-    crr: plan.wheel.crr * pressureFactor(cfg.pressurePsi),
+    crr: plan.wheel.crr * pressureFactor(cfg.pressurePsi) * textureFactor(cfg.textureId),
     cda: postureOf(cfg.postureId).cda,
   };
   return { ...plan, setup, posture: postureOf(cfg.postureId) };
@@ -245,6 +252,7 @@ const CONTROL_KEY: Record<string, keyof TuneConfig> = {
   posture: "postureId",
   gear: "ratioMult",
   pressure: "pressurePsi",
+  texture: "textureId",
   weight: "weightLb",
   limiter: "limiterMph",
   series: "series",
@@ -332,6 +340,9 @@ export function withControl(cfg: TuneConfig, id: string, value: number | string)
     case "pressure":
       next.pressurePsi = Number(value);
       break;
+    case "texture":
+      next.textureId = String(value);
+      break;
     case "weight":
       next.weightLb = Number(value);
       break;
@@ -397,6 +408,8 @@ function extremeValues(cfg: TuneConfig, id: string, objective: TuneObjectiveId):
       return cfg.limiterMph > 0 ? [0] : [];
     case "pressure":
       return cfg.pressurePsi < TUNE_LIMITS.pressureMaxPsi ? [TUNE_LIMITS.pressureMaxPsi] : [];
+    case "texture":
+      return objective === "torque" ? [] : pickValues(cfg.textureId, TUNE_TEXTURES.map((t) => t.id));
     case "weight":
       return cfg.weightLb > SETUP_LIMITS.weightLb[0] ? [SETUP_LIMITS.weightLb[0]] : [];
     case "gear": {
