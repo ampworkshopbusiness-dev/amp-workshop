@@ -18,6 +18,7 @@ import {
   type TuneObjectiveId,
 } from "../../data/tunes";
 import { useLabField } from "../../lib/customer";
+import { affiliateUrl } from "../money/Parts";
 import {
   TUNE_DEFAULTS,
   applyTuneChanges,
@@ -524,6 +525,14 @@ export function TuningLab() {
               const control = tuneOf(hint.controlId);
               if (!control) return null;
               const coupled = hint.coupled.map((change) => ({ ...change, control: tuneOf(change.controlId) }));
+              const isMotor = hint.controlId === "motor";
+              const isController = hint.controlId === "controller";
+              const partName = isMotor
+                ? motorKits.find((m) => m.id === hint.to)?.model
+                : isController
+                  ? controllers.find((c) => c.id === hint.to)?.model
+                  : null;
+              const amazonSearch = partName ? `${partName} e-bike ${isMotor ? "motor" : "controller"}` : null;
               return (
                 <div key={`${hint.controlId}-${hint.to}`} style={{ border: `1px solid color-mix(in oklab, ${WARN} 52%, transparent)`, background: `color-mix(in oklab, ${WARN} 9%, transparent)`, borderRadius: 10, padding: "10px 11px", display: "grid", gap: 7 }}>
                   <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
@@ -541,6 +550,12 @@ export function TuningLab() {
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     <span className="chip" style={{ fontSize: 11, textTransform: "none", letterSpacing: 0 }}>{hint.controlId === "limiter" || hint.controlId === "pressure" || hint.controlId === "posture" || hint.controlId === "effort" || hint.controlId === "cruiseMph" ? p.hints.settingTag : p.hints.partTag}</span>
                     <button type="button" className="btn" onClick={() => applyCfg(hint.next)} style={{ padding: "8px 12px", minHeight: 40, fontSize: 12.8, borderColor: `color-mix(in oklab, ${WARN} 55%, transparent)`, color: "var(--warn-soft)" }}>{p.hints.tryCta}</button>
+                    {amazonSearch && (
+                      <a href={affiliateUrl(amazonSearch)} target="_blank" rel="noopener noreferrer sponsored" className="btn" style={{ padding: "8px 12px", minHeight: 40, fontSize: 12.8, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, borderColor: `color-mix(in oklab, var(--volt) 55%, transparent)`, color: "var(--volt-soft)" }}>
+                        Amazon
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                      </a>
+                    )}
                   </div>
                 </div>
               );
