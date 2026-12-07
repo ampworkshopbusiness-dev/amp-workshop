@@ -15,7 +15,7 @@ export const TUNE_STOCK = {
   motorId: "bafang-bbs02",
   controllerId: "bbs02-stock",
   wheelId: "w26",
-  frameId: "fat-hardtail",
+  frameId: "fat-tire",
   suspId: "f80",
   effortId: "throttle",
   series: 13,

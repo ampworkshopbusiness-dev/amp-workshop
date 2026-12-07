@@ -264,7 +264,7 @@ const fullSusUnsprung = (g: Geo) => (
   </>
 );
 
-/* -------------------------------------------------------------------- moped */
+/* ------------------------------------------------------------------ minibike */
 
 /**
  * The mini-bike frame, traced from the owner's studio reference: tall swept
@@ -275,18 +275,18 @@ const fullSusUnsprung = (g: Geo) => (
  * bay anyway. The pack rides under the bench and the controller under the
  * seat, where a frame like this carries them. No crank: pegs, not pedals.
  */
-const mopedSprung = (g: Geo) => (
+const minibikeSprung = (g: Geo) => (
   <>
-    {tracedSprung(TRACES.moped, "arch-cut-moped")}
+    {tracedSprung(TRACES.minibike, "arch-cut-minibike")}
     {/* under the bench: the pack and the controller, where a mini-bike carries them */}
     {pack(g, 128 - g.packW / 2, 88)}
     {controller(g, 150, 86)}
   </>
 );
 
-const mopedUnsprung = (g: Geo) => (
+const minibikeUnsprung = (g: Geo) => (
   <>
-    {tracedMask(g, TRACES.moped, "arch-cut-moped")}
+    {tracedMask(g, TRACES.minibike, "arch-cut-minibike")}
     {/* twin sliders converging on the axle, the way the reference's fork reads */}
     {stanchion(g, steerAxis(g, g.frontAxle.y - 66, 0.14), { x: g.frontAxle.x - 2, y: g.frontAxle.y }, 5)}
     {stanchion(g, steerAxis(g, g.frontAxle.y - 66, 0.1), { x: g.frontAxle.x + 3, y: g.frontAxle.y }, 5)}
@@ -346,7 +346,7 @@ const motoUnsprung = (g: Geo) => {
 const BODIES: Record<FrameBody, { sprung: (g: Geo) => ReactNode; unsprung: (g: Geo) => ReactNode }> = {
   "fat-tire": { sprung: fatTireSprung, unsprung: fatTireUnsprung },
   "full-sus": { sprung: fullSusSprung, unsprung: fullSusUnsprung },
-  moped: { sprung: mopedSprung, unsprung: mopedUnsprung },
+  minibike: { sprung: minibikeSprung, unsprung: minibikeUnsprung },
   moto: { sprung: motoSprung, unsprung: motoUnsprung },
 };
 
