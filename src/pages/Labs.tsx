@@ -10,6 +10,7 @@ import { SpeedLab } from "../components/interactive/SpeedLab";
 import { PackLab } from "../components/interactive/PackLab";
 import { BuildLab } from "../components/interactive/BuildLab";
 import { TuningLab } from "../components/interactive/TuningLab";
+import { ModsLab } from "../components/interactive/ModsLab";
 import { Scene } from "../components/anim/Scene";
 import { Prose } from "../components/ui/Prose";
 import { rich } from "../components/ui/Rich";
@@ -231,12 +232,37 @@ function TuningTab() {
   );
 }
 
+function ModsTab() {
+  return (
+    <>
+      <LabBox id="mods" animation="build-rig" label={copy.labs.mods.sceneLabel} />
+      <ModsLab />
+      <After>
+        <div>
+          <h2 className="t-h2">{copy.labs.mods.h2}</h2>
+          <p className="t-body">{rich(copy.labs.mods.body)}</p>
+          <div style={{ display: "flex", gap: 10, marginTop: 15, flexWrap: "wrap" }}>
+            <Link to="/diagnose?s=controller-config" className="btn btn-primary" style={{ padding: "11px 17px", fontSize: 14 }}>
+              {copy.labs.mods.ctaPrimary}
+            </Link>
+            <Link to="/labs?lab=limits" className="btn btn-ghost" style={{ padding: "11px 17px", fontSize: 14 }}>
+              {copy.labs.mods.ctaGhost}
+            </Link>
+          </div>
+        </div>
+        <Prose text={copy.labs.mods.disclaimer} className="t-meta" />
+      </After>
+    </>
+  );
+}
+
 const PANELS: Record<string, () => ReactElement> = {
   limits: LimitsTab,
   speed: SpeedTab,
   packs: PacksTab,
   build: BuildTab,
   tuning: TuningTab,
+  mods: ModsTab,
 };
 
 /**
@@ -253,6 +279,7 @@ const PREVIEWS: Record<string, { animation: AnimationKey; fault?: string; label:
   packs: { animation: "battery-pack", fault: "deep-discharge", label: copy.labs.packs.sceneLabel },
   build: { animation: "axle-socket", label: copy.labs.build.workLabel },
   tuning: { animation: "tune-gears", label: copy.labs.tuning.sceneLabel },
+  mods: { animation: "build-rig", label: copy.labs.mods.sceneLabel },
 };
 
 export function Labs() {
@@ -419,6 +446,18 @@ const LAB_SHOP: Record<LabId, { category: string; part: PartRef }[]> = {
           "Find out whether the rear is a freewheel or a cassette first - the removal tool is different, and the wrong one rounds off the notches.",
         search: "bike chain whip cassette lockring tool kit",
         estCostUsd: [14, 45],
+      },
+    },
+  ],
+  mods: [
+    {
+      category: "electrical",
+      part: {
+        name: "Infrared thermometer",
+        why: "The mods lab argues in temperature rise; the thermometer is how you check whether the motor is actually running hotter.",
+        beforeBuying: "Emissivity adjustable, -50 to 380 C range, and a laser pointer that shows where you are aiming.",
+        search: "infrared thermometer gun non contact adjustable emissivity",
+        estCostUsd: [15, 40],
       },
     },
   ],

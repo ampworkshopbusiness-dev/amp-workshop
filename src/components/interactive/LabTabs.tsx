@@ -26,6 +26,7 @@ export const LABS = [
   { id: "packs", tone: "var(--info)" },
   { id: "build", tone: "var(--cyan)" },
   { id: "tuning", tone: "var(--rose)" },
+  { id: "mods", tone: "var(--danger)" },
 ] as const;
 
 export type LabId = (typeof LABS)[number]["id"];

@@ -335,6 +335,12 @@ export const copy = {
         blurb:
           "Top speed, wheel torque, horsepower or distance - the bike as set against its potential, with the next useful change marked in yellow.",
       },
+      mods: {
+        label: "Mods and safety",
+        name: "What you can change without replacing a part",
+        blurb:
+          "Shunt modding, aero, cooling, weight reduction and more - with the safety warning each one carries.",
+      },
     },
     limits: {
       h2: "Turn a knob into a symptom",
@@ -1026,6 +1032,41 @@ export const copy = {
           wallHpTail: "hp just to push air and tires",
         },
       },
+    },
+    mods: {
+      h2: "What you can change without replacing a part",
+      body:
+          "Shunt modding, aero, cooling, weight reduction and more - each one is a hypothetical change to the bike you already have, with the safety warning it carries.",
+        ctaPrimary: "Diagnose a controller fault",
+        ctaGhost: "See how the limits are set",
+        sceneLabel: "A bike with a fairing and cooling fins, showing where mods go",
+        disclaimer: [
+          "Every figure is a teaching model of a hypothetical bike, run through the same physics as the other labs.",
+          "Nothing here is advice to defeat a speed setting, void a warranty, or ride faster than the rules where you are allowed.",
+          "The safety warnings are real. A mod that sounds small on paper can be dangerous in practice.",
+        ],
+        title: "Hypothetical mods",
+        lede:
+          "Each mod below is a change you can make to the bike you already have, without replacing a major part. The numbers are teaching models, not promises: a shunt mod that doubles the controller's current limit also doubles its heat, and the thermal model is what says when that becomes a fire rather than a faster bike.",
+        hypothetical: "Hypothetical only",
+        reset: "Reset all mods",
+        modsTitle: "Available mods",
+        cautionPrefix: "Caution:",
+        dangerPrefix: "Danger:",
+        tiles: {
+          top: "Top speed",
+          topNote: "with mods applied, baseline",
+          sustained: "Sustained power",
+          sustainedNote: "before thermal cutoff, baseline",
+          range: "Range",
+          rangeNote: "at cruise speed, baseline",
+          launch: "0-20 mph",
+          launchNote: "estimated launch time, baseline",
+        },
+        safetyTitle: "Active safety warnings",
+        safetyBody:
+          "Every mod you've enabled carries a risk. The warnings below are not exhaustive - read your maker's ratings and the rules where you ride before changing anything.",
+        sceneNote: "The drawing shows the base bike. Mods change the numbers, not the silhouette.",
     },
   },
 
