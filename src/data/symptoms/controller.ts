@@ -490,6 +490,14 @@ export const controllerSymptoms: Symptom[] = [
               search: "heavy gauge silicone wire high current connector ebike upgrade",
               estCostUsd: [12, 55],
             },
+            {
+              name: "Torque arm pair for the motor axle",
+              why: "More current through a hub motor is more torque trying to spin the axle in the dropout. An arm transfers that into the frame instead - the upgrade that protects every other part you just paid for.",
+              beforeBuying:
+                "Match the axle diameter (10 or 12 mm, sometimes M14/M16 on high-power motors) and the dropout style. Arms are sold as pairs for a reason: one arm and one clamped washer is half the help.",
+              search: "ebike torque arm pair hub motor axle",
+              estCostUsd: [10, 30],
+            },
           ],
         },
         escalate:
