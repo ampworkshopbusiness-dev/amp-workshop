@@ -77,10 +77,10 @@ export function PartLinkRow({ part, categoryId }: { part: PartRef; categoryId?: 
       </AffiliateLink>
       <div className="part-pop" role="tooltip">
         <strong style={{ fontSize: 13.5 }}>{part.name}</strong>
-        <p style={{ margin: "6px 0 0", fontSize: 12.8, lineHeight: 1.55 }}>{part.why}</p>
+        <p style={{ margin: "6px 0 0", fontSize: 12.8, lineHeight: 1.55 }}>{rich(part.why)}</p>
         {part.beforeBuying && (
           <p style={{ margin: "8px 0 0", fontSize: 12.2, lineHeight: 1.5, color: "var(--warn)" }}>
-            <b>{copy.parts.beforeOrderLead}</b> {part.beforeBuying}
+            <b>{copy.parts.beforeOrderLead}</b> {rich(part.beforeBuying)}
           </p>
         )}
         <p className="muted" style={{ margin: "9px 0 0", fontSize: 11.6, lineHeight: 1.5 }}>
@@ -118,7 +118,7 @@ export function PartsList({ parts }: { parts: PartRef[] }) {
             </span>
           </div>
           <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.68, margin: "6px 0 0" }}>
-            {p.why}
+            {rich(p.why)}
           </p>
           {p.beforeBuying && (
             <p
