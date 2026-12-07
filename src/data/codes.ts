@@ -107,10 +107,9 @@ export const faultClasses: FaultClass[] = [
       "Charge to full, then read pack voltage at rest with the charger off. A 13S pack is 54.6V full and about 48V at half.",
       "Read it again while holding a climb or a hard throttle. Note the lowest number you see before it cuts.",
       "Compare the two. More than about 3V of extra sag at 20A means resistance in the discharge path, not a flat pack.",
-      "Measure each cell group if you have a meter and the pack opens without force. One group 0.3V below the others is the answer, and it will only get worse.",
       "Check the cutoff threshold in the tuning app if the controller has one - a number above about 41.5V on 13S makes the bike quit early and steals real range.",
     ],
-    fix: "Tighten and clean the discharge path first: the connector, the BMS board leads, any inline switch or fuse holder. That is free and it is the most common cause on a bike that has been rained on. Then either raise the pack's health (a balanced charge cycle, or a rebuild if one group is down) or set the cutoff back to a sane floor. 13S should not cut above 41.5V.",
+    fix: "Tighten and clean the discharge path first: the connector, the BMS board leads, any inline switch or fuse holder. That is free and it is the most common cause on a bike that has been rained on. Then either raise the pack's health (a balanced charge cycle) or set the cutoff back to a sane floor. 13S should not cut above 41.5V. A pack with a weak group is replaced, not opened and rebuilt.",
     parts: [
       {
         name: "A multimeter that reads DC volts",

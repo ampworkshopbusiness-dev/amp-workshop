@@ -1265,7 +1265,7 @@ export const motorSymptoms: Symptom[] = [
             },
             {
               title: "Reduce the current the bike is asking for",
-              body: "Correct the tire pressure and remove brake drag. Use a lower assist level with more pedaling on long climbs, and let the pack warm up before a hard ride in cold weather. Then choose between a supervised rebuild with matched cells and a replacement pack whose continuous discharge rating really beats the controller's draw.",
+              body: "Correct the tire pressure and remove brake drag. Use a lower assist level with more pedaling on long climbs, and let the pack warm up before a hard ride in cold weather. Then replace the pack with one whose continuous discharge rating really beats the controller's draw. Packs are not opened and rebuilt - the energy stored inside is too dangerous.",
               caution:
                 "Never chase this by fitting a pack with a lower amperage rating, or by defeating the controller's low-voltage cut-off. Both turn a nuisance fault into a damaged or dangerous battery.",
             },
@@ -1290,7 +1290,7 @@ export const motorSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "Finding which parallel group has dropped out means opening a lithium pack. A pack driven into repeated deep sag also needs a professional eye for swelling or heat damage before anyone charges it again.",
+          "A pack driven into repeated deep sag needs replacement, not repair. Opening a lithium pack to find which group has dropped out is dangerous without specialized equipment. A pack that has been deeply discharged also needs a professional eye for swelling or heat damage before anyone charges it again.",
         relatedSymptoms: ["range-collapse", "power-cuts"],
       },
       {
