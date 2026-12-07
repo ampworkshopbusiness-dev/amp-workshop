@@ -1154,7 +1154,7 @@ export const copy = {
       "Send the model, the problem and your ZIP.",
       "I say what it is, and what confirming costs.",
       "Choose the handoff: I come to you, or you drop it at the curb.",
-      "Time starts on the bike, not on the drive or the nights it sits.",
+      "Time starts on the bike, not on the trip or the nights it sits.",
       "Repair, or an honest no. You keep the notes.",
     ],
     /** The cropped strips, each naming what the drawing actually shows. */
@@ -1183,7 +1183,7 @@ export const copy = {
       },
       {
         q: "Can I drop the bike off instead of having you come out?",
-        a: "Yes. There's a curbside drop-off point, and the exact spot goes in the reply once we book a time. Drop it off and no visit fee applies, because nobody is driving to you - the fee pays for that drive, so a visit to that same town still carries it. The bike can stay overnight or longer with no storage charge: you're billed for the hours I spend on it and nothing else. You get an hours estimate before I start, and I stop and tell you if I go past it.",
+        a: "Yes. There's a curbside drop-off point, and the exact spot goes in the reply once we book a time. Drop it off and no visit fee applies, because I'm not riding out to you - the fee pays for that trip, so a visit to that same town still carries it. The bike can stay overnight or longer with no storage charge: you're billed for the hours I spend on it and nothing else. You get an hours estimate before I start, and I stop and tell you if I go past it.",
       },
     ],
     notNearBefore: "Not near me? The",
@@ -1485,7 +1485,7 @@ export const copy = {
      */
     dropoffTitle: "Or drop it in",
     dropoffBody:
-      "No visit fee applies, since nobody is driving to you, and the bike can stay overnight or longer with no storage charge. Only the hours on the bike bill.",
+      "No visit fee applies, since I'm not riding out to you, and the bike can stay overnight or longer with no storage charge. Only the hours on the bike bill.",
     /**
      * The push, for the two cases where the curb genuinely beats a visit. Split around
      * each figure the panel computes, so a radius or fee change cannot leave a stale
