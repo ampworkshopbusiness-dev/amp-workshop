@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { FrameBody } from "../../data/types";
 import type { SceneProps } from "./types";
 import { TRACES, type FrameTrace } from "./traces";
+import { GlowFilter } from "./lighting";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -376,8 +377,11 @@ export function BuildRig({ label, rig }: SceneProps) {
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
       <title>{label}</title>
+      <defs>
+        <GlowFilter id="hub-glow" stdDeviation={4} />
+      </defs>
       <path d={`M0 ${ground} H320`} stroke={FRAME} strokeWidth="1.6" />
-      <ellipse cx={(rearAxle.x + frontAxle.x) / 2} cy={ground + 4} rx={wheelR * 3.1} ry="5" fill="rgb(0 0 0 / 0.35)" />
+      <ellipse cx={(rearAxle.x + frontAxle.x) / 2} cy={ground + 4} rx={wheelR * 3.1} ry="5" fill="rgb(0 0 0 / 0.45)" />
 
       {/* wheels: the picked tire's diameter, knobby in proportion to how wide it looks */}
       {[rearAxle, frontAxle].map((a, i) => (
@@ -427,10 +431,10 @@ export function BuildRig({ label, rig }: SceneProps) {
       {body.unsprung(g)}
 
       {/* the drive hub: a glow whose size and heat both come from the motor's rating */}
-      <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR + 7} fill={VOLT} opacity={hubGlow * 0.22} />
+      <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR + 9} fill={VOLT} opacity={hubGlow * 0.28} filter="url(#hub-glow)" />
       <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR} fill="var(--well-deep)" stroke={VOLT} strokeWidth="2.6" opacity={0.5 + hubGlow * 0.5}>
         {hubGlow > 0.55 && (
-          <animate attributeName="stroke-width" values="2.6;4.2;2.6" dur="1.7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1; 0.4 0 0.6 1" />
+          <animate attributeName="stroke-width" values="2.6;4.5;2.6" dur="1.7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1; 0.4 0 0.6 1" />
         )}
       </circle>
       <circle cx={rearAxle.x} cy={rearAxle.y} r="3.2" fill={VOLT} />

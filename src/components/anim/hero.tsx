@@ -1,4 +1,5 @@
 import type { SceneProps } from "./types";
+import { GlowFilter } from "./lighting";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -148,6 +149,7 @@ export function Wheelie({ label }: SceneProps) {
       <title>{label}</title>
 
       <defs>
+        <GlowFilter id="wheel-glow" stdDeviation={2.5} />
         {/*
          * White ink means "paint here", so the theme colour is what arrives and the artist's own
          * gaps stay empty. Cut back out: the picture's baked drop shadow, which would otherwise
@@ -163,19 +165,19 @@ export function Wheelie({ label }: SceneProps) {
 
       {/* ground: a plain line plus a dash field that scrolls exactly ten periods per loop */}
       <path d="M0 175 H320" stroke={FRAME} strokeWidth="1.6" />
-      <path d="M0 175 H320" stroke={VOLT} strokeWidth="2.2" strokeDasharray="14 10" opacity="0.45">
+      <path d="M0 175 H320" stroke={VOLT} strokeWidth="2.2" strokeDasharray="14 10" opacity="0.55">
         <animate attributeName="stroke-dashoffset" values="0;240" dur="2.4s" repeatCount="indefinite" />
       </path>
-      <ellipse cx="162" cy="175" rx="82" ry="3.5" fill="rgb(0 0 0 / 0.42)">
-        <animate attributeName="rx" values="82;70;72;85;82" keyTimes={KEYS} dur={CYCLE} repeatCount="indefinite" />
-        <animate attributeName="opacity" values="0.5;0.32;0.34;0.5;0.5" keyTimes={KEYS} dur={CYCLE} repeatCount="indefinite" />
+      <ellipse cx="162" cy="175" rx="82" ry="3.5" fill="rgb(0 0 0 / 0.5)">
+        <animate attributeName="rx" values="82;68;70;86;82" keyTimes={KEYS} dur={CYCLE} repeatCount="indefinite" calcMode="spline" keySplines={SPLINES} />
+        <animate attributeName="opacity" values="0.55;0.3;0.32;0.55;0.55" keyTimes={KEYS} dur={CYCLE} repeatCount="indefinite" calcMode="spline" keySplines={SPLINES} />
       </ellipse>
 
       {/* the world going past, brightest while the wheel is up */}
       <g>
-        <animate attributeName="opacity" values="0.14;0.8;0.7;0.35;0.14" keyTimes={KEYS} dur={CYCLE} repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0.18;0.9;0.8;0.4;0.18" keyTimes={KEYS} dur={CYCLE} repeatCount="indefinite" calcMode="spline" keySplines={SPLINES} />
         {streaks.map((s) => (
-          <line key={s.y} x1="20" y1={s.y} x2="300" y2={s.y} stroke={INFO} strokeWidth={s.w} strokeDasharray="34 26">
+          <line key={s.y} x1="20" y1={s.y} x2="300" y2={s.y} stroke={INFO} strokeWidth={s.w} strokeDasharray="34 26" opacity="0.85">
             <animate attributeName="stroke-dashoffset" values="0;300" dur={s.dur} repeatCount="indefinite" />
           </line>
         ))}
@@ -206,7 +208,7 @@ export function Wheelie({ label }: SceneProps) {
           <rect x={ART.x} y={ART.y} width={ART.size} height={ART.size} fill={BODY} mask="url(#amp-hero-bike)" />
 
           {/* the wheels, as they have always been drawn, so they can spin */}
-          <g className="vw-spin" style={{ animationDuration: "1.15s" }}>
+          <g className="vw-spin" style={{ animationDuration: "1.15s" }} filter="url(#wheel-glow)">
             <Knobby cx={88} cy={147} r={27} />
             <circle cx="88" cy="147" r="22" fill="none" stroke={STRUCT} strokeWidth="1.6" />
             <Spokes cx={88} cy={147} inner={8} outer={21} />
@@ -214,7 +216,7 @@ export function Wheelie({ label }: SceneProps) {
             <Sprocket cx={88} cy={147} r={9} />
           </g>
           <circle cx="88" cy="147" r="3.4" fill={STEEL} />
-          <g className="vw-spin" style={{ animationDuration: "0.72s" }}>
+          <g className="vw-spin" style={{ animationDuration: "0.72s" }} filter="url(#wheel-glow)">
             <Knobby cx={222} cy={147} r={27} />
             <circle cx="222" cy="147" r="22" fill="none" stroke={STRUCT} strokeWidth="1.6" />
             <Spokes cx={222} cy={147} inner={8} outer={21} />
