@@ -446,7 +446,7 @@ export const brakeSymptoms: Symptom[] = [
               why: "The right adapters and tubing make a one-person job possible. Makeshift tubing lets air back in.",
               beforeBuying:
                 "Work out mineral oil versus DOT first. A DOT kit used on a mineral-oil lever damages the seals the moment you use it. Then check the bleed nipple size and adapter shape for your exact lever model. 'Universal' kits miss the awkward ones.",
-              search: "hydraulic disc brake bleed kit mineral oil OR dot specific lever model",
+              search: "hydraulic disc brake bleed kit mineral oil",
               estCostUsd: [25, 70],
             },
             {
@@ -461,7 +461,7 @@ export const brakeSymptoms: Symptom[] = [
               name: "Pad spacer / bleed block",
               why: "Keeps the pistons seated while you work and protects the new pads from fluid.",
               beforeBuying: "They are caliper-specific in shape. Buy for the caliper model, not the bike brand.",
-              search: "disc brake pad spacer bleed block caliper model",
+              search: "disc brake bleed block spacer pair",
               estCostUsd: [8, 20],
             },
           ],
@@ -507,7 +507,7 @@ export const brakeSymptoms: Symptom[] = [
               why: "Fit by caliper, not by bike brand - the same lever model appears under dozens of frames.",
               beforeBuying:
                 "Choose the compound on purpose. Resin/organic: quiet, bites hard cold, wears quickly on a heavy bike. Sintered/metallic: lasts longer and stays consistent hot, squeals until warm, and glazes if it never gets hot enough. Cargo riders and heavier riders usually want the harder compound. Gentle commuters often find metal pads never come alive.",
-              search: "disc brake pads caliper model number sintered organic ebike",
+              search: "sintered disc brake pads ebike pair",
               estCostUsd: [15, 45],
             },
             {
@@ -574,7 +574,7 @@ export const brakeSymptoms: Symptom[] = [
               why: "For a disc that was hot and soaked, or that won't come clean.",
               beforeBuying:
                 "Match the diameter and the mounting (6-bolt versus centerlock). Going larger needs an adapter; going smaller leaves an unmachined lip on the frame.",
-              search: "ebike brake rotor 6 bolt OR centerlock diameter",
+              search: "ebike disc brake rotor 180mm 6 bolt",
               estCostUsd: [25, 90],
             },
           ],

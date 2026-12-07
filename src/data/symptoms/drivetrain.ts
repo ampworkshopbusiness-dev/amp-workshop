@@ -478,7 +478,7 @@ export const drivetrainSymptoms: Symptom[] = [
               why: "If the carrier is cracked or several magnets have gone, the pair is cheap and it settles the gap question for good.",
               beforeBuying:
                 "Match the magnet count and the sensor type. Your controller may be set for a certain number of pulses per revolution. Change the ring without changing that setting and the assist arrives at the wrong time, or not at all. Check reed versus Hall too.",
-              search: "ebike pas sensor magnet ring cadence replacement count",
+              search: "ebike cadence PAS sensor magnet ring replacement",
               estCostUsd: [12, 40],
             },
             {
