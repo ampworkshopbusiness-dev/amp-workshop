@@ -956,6 +956,14 @@ a.card-plain:focus-visible {
   transition: none;
 }
 
+.brand-row {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.brand-row::-webkit-scrollbar {
+  display: none;
+}
+
 /* ------------------------------------------------------------------ *
  * Ambient review cards: real quotes in the empty side gutters on wide
  * screens. Never pointer-interactive, never on a narrow screen, and gone

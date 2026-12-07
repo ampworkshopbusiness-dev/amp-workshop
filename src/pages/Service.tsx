@@ -97,10 +97,12 @@ export function Service() {
             </a>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", marginTop: 14 }}>
-          <span className="muted" style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
-            {copy.service.brandsKicker}
-          </span>
+        {/* One flush line, no leading label - the names say what they are. Narrow
+            screens scroll the row sideways instead of wrapping it into two lines. */}
+        <div
+          className="brand-row"
+          style={{ display: "flex", gap: 7, flexWrap: "nowrap", alignItems: "center", marginTop: 14, overflowX: "auto" }}
+        >
           {site.brands
             .filter((b) => FEATURED_BRANDS.has(b.id))
             .map((b) => (
