@@ -191,8 +191,23 @@ Stripe sends the card receipt and every renewal invoice separately, so each paym
   };
 }
 
-/** The one-time hello: what a new member should click first. */
-export function welcomeEmail(origin: string): { html: string; text: string } {
+/** The one-time hello. `member` says which promise is honest: a buyer has unlocked
+ *  everything, a signer-upper has an account and a free diagnosis, nothing more. */
+export function welcomeEmail(origin: string, member = true): { html: string; text: string } {
+  const steps = member
+    ? [
+        { lead: "Diagnose your bike", rest: "as always - the paid steps inside every guide are open to you now." },
+        { lead: "Your account page", rest: "runs the membership: plan, renewal date, cancel or switch. On a new computer, sign in with Google and it follows you." },
+        { lead: "Hit a wall mid-repair?", rest: "Reply to this email with what you measured and I&rsquo;ll answer." },
+      ]
+    : [
+        { lead: "Diagnose your bike", rest: "the free half walks any symptom, question by question - it always has." },
+        { lead: "The membership", rest: "is there when a job needs the teardown: every paid guide, 10% off labour repairs (12% on yearly), and replies from this bench. $12 a month or $99 a year, cancel any time." },
+        { lead: "This email is your key", rest: "sign in with it on any device and the account page knows you." },
+      ];
+  const cta = member ? "Show me around" : "See the membership";
+  const ctaHref = member ? `${origin}/account` : `${origin}/passes`;
+
   const step = (n: number, lead: string, rest: string) =>
     `<tr>
 <td style="width:34px;vertical-align:top;padding:10px 12px 10px 0;">
@@ -211,12 +226,10 @@ Thanks for joining. <em>Three things worth a minute:</em>
 </p>
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-${step(1, "Diagnose your bike", "as always - the paid steps inside every guide are open to you now.")}
-${step(2, "Your account page", "runs the membership: plan, renewal date, cancel or switch. On a new computer, sign in with Google and it follows you.")}
-${step(3, "Hit a wall mid-repair?", "Reply to this email with what you measured and I&rsquo;ll answer.")}
+${steps.map((s, i) => step(i + 1, s.lead, s.rest)).join("\n")}
 </table>
 
-${emailButton(`${origin}/account`, "Show me around")}
+${emailButton(ctaHref, cta)}
 
 <p style="margin:16px 0 16px;font-size:13px;line-height:1.7;color:${COLORS.muted};">
 <em>One person runs this site.</em> Emails are answered in the evening, Pacific time.
@@ -227,13 +240,15 @@ ${emailButton(`${origin}/account`, "Show me around")}
     text: [
       `Welcome to the bench.`,
       ``,
-      `Thanks for joining. Three things worth a minute:`,
+      member
+        ? `Thanks for joining. Three things worth a minute:`
+        : `Thanks for signing up. Three things worth a minute:`,
       ``,
-      `1. Diagnose your bike as always - the paid steps inside every guide are open to you now.`,
-      `2. Your account page runs the membership: plan, renewal date, cancel or switch. On a new computer, sign in with Google and it follows you.`,
-      `3. Hit a wall mid-repair? Reply to this email with what you measured and I'll answer.`,
+      ...steps.map(
+        (s, i) => `${i + 1}. ${s.lead.replace(/\?$/, "")} ${s.rest.replace(/&rsquo;/g, "'")}`,
+      ),
       ``,
-      `Show me around: ${origin}/account`,
+      `${cta}: ${ctaHref}`,
       ``,
       `One person runs this site. Emails are answered in the evening, Pacific time.`,
     ].join("\n"),

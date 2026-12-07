@@ -206,10 +206,15 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           html: confirmation.html,
         };
         if (!(await sendMail(env, confirmationMail))) await sendMail(env, confirmationMail);
-        const welcomedKey = `pay:welcomed:${subId || sessionId}`;
+        /*
+         * The welcome goes once per email - the same key the Google sign-up path
+         * writes - so a member who was welcomed at sign-up is not welcomed again when
+         * the payment lands, and a direct buyer still gets it here.
+         */
+        const welcomedKey = `pay:welcomed:email:${email}`;
         if (!(await env.AMP_DEV.get(welcomedKey, "text"))) {
           await env.AMP_DEV.put(welcomedKey, "1", { expirationTtl: PAY_TTL_S });
-          const welcome = welcomeEmail(origin);
+          const welcome = welcomeEmail(origin, true);
           const welcomeMail: ShopEmail = {
             to: email,
             subject: "Welcome to the bench",
