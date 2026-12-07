@@ -318,7 +318,7 @@ export const copy = {
       },
       packs: {
         label: "Pack numbers",
-        name: "What 13S4P, 48V and 14Ah are telling you",
+        name: "What 13S4P, 48V and 12Ah are telling you",
         blurb:
           "Series and parallel, the volts and watt-hours they add up to, and what each one is for.",
       },
@@ -600,7 +600,7 @@ export const copy = {
             "Li-ion stores the most energy for the weight, and its protection board is what decides where the top and bottom actually are.",
           lifepo4:
             "LiFePO4 is heavier for the same watt-hours and holds a flatter voltage line, which is why its state-of-charge estimate is so often wrong.",
-          sla: "Lead-acid wants charging after every ride. Left discharged, the plates sulphate and the capacity does not come back.",
+          sla: "Lead-acid wants charging after every ride. Left discharged, the plates sulfate and the capacity does not come back.",
         },
         seriesLabel: "Units in series",
         seriesHintBefore: "Each ",
@@ -833,7 +833,7 @@ export const copy = {
           roughLead: "Past this the model stops being a good guess. ",
           roughBody:
             "Everything here assumes an upright commuter: seated, a modest frontal area, tires meant for roads. A machine that genuinely holds 30 mph and above is ridden differently, on different tires, with the air doing most of the work. Read the numbers as the shape of the trade-off, not a prediction of your speedometer.",
-          roughFig: "modelled as a commuter to about",
+          roughFig: "modeled as a commuter to about",
           starvedLead: "The current limit says no. ",
           starvedBody:
             "Holding that speed asks for more out of the pack than the controller is set to give. In real life the bike reaches it slowly or not at all, and the last stretch of every hill is where you find out.",
@@ -850,7 +850,7 @@ export const copy = {
           effortFig: "your legs would supply",
           footnoteLead: "What is left out, on purpose:",
           footnote: [
-            "Wind, hills, stop-start traffic, tire pressure, a cold pack giving up capacity, and the last tenth of a charge the board will not let you have.",
+            "Wind, hills, stop-start traffic, tire pressure, a cold pack giving up capacity, and the last 15% of a charge the board will not let you have.",
             "Prices are rounded street prices from the date on the chip and move with sales and shipping.",
             "The share of the work your legs do is a single number standing in for a whole ride.",
             "Treat every figure as a range of possibilities rather than a prediction, and never as a reason to size a fuse or a cable from a slider.",
@@ -865,7 +865,7 @@ export const copy = {
     lead: "Finding out what's wrong stays free. The membership is for the jobs where knowing the fault isn't the same as being able to do it: the teardown, the readings, the tightening order, and someone to ask when yours doesn't match.",
     noticeLead: "Cancel anytime.",
     noticeBody:
-      "Billed by Stripe. 10% off labour on any repair while a membership runs - 12% on the yearly plan - and email replies on your own diagnosis.",
+      "Billed by Stripe. 10% off labor on any repair while a membership runs - 12% on the yearly plan - and email replies on your own diagnosis.",
     /** Shown only when the deployment has no Stripe keys, so no button is dead. */
     notReadyLead: "Checkout is not open on this deployment yet.",
     notReadyBody:
@@ -873,8 +873,8 @@ export const copy = {
     successTitle: "Welcome aboard — your membership is active.",
     successBody:
       "Every paid guide on this browser just unlocked. **Thank you for backing the bench** — *manage or cancel any time* from your account.",
-    cancelledTitle: "Checkout cancelled.",
-    cancelledBody: "Nothing was charged. You can start again whenever you want.",
+    canceledTitle: "Checkout canceled.",
+    canceledBody: "Nothing was charged. You can start again whenever you want.",
     confirming: "Confirming the payment with Stripe…",
     opening: "Opening checkout…",
     failedTitle: "That did not complete.",
@@ -911,7 +911,7 @@ export const copy = {
         includes: [
           "Every paid teardown, now and later",
           "Test readings and connector pinouts",
-          "10% off labour on any repair",
+          "10% off labor on any repair",
           "Email replies on your own diagnosis",
         ],
         exclude: [],
@@ -921,11 +921,11 @@ export const copy = {
         name: "Yearly",
         price: "$99 / year",
         tone: "var(--violet)",
-        line: "Two months cheaper than paying monthly.",
+        line: "Saves $45 a year over paying monthly.",
         includes: [
           "Everything in the monthly plan",
-          "Two months free over the year",
-          "12% off labour on any repair",
+          "3.75 months free over the year",
+          "12% off labor on any repair",
           "Email replies on your own diagnosis",
         ],
         exclude: [],
@@ -1016,7 +1016,7 @@ export const copy = {
     /* ------------------------------------------------------------- welcome */
     welcomeTitle: "Welcome to the bench.",
     welcomeBody:
-      "You're in. Here is the *ten-second* version of what changed: **every paid teardown on the site is open**, repairs are **10% off labour** while you're a member (**12% on yearly**), and you can write to me about your own diagnosis and get an answer.",
+      "You're in. Here is the *ten-second* version of what changed: **every paid teardown on the site is open**, repairs are **10% off labor** while you're a member (**12% on yearly**), and you can write to me about your own diagnosis and get an answer.",
     welcomeTourCta: "Show me around",
     sceneMember: "The ride you're keeping on the road",
     sceneGuest: "Every pack starts with a free diagnosis",
@@ -1037,7 +1037,7 @@ export const copy = {
     step2Title: "This page runs the membership",
     step2Body: "Plan, renewal date, cancel at the end of a paid period, or switch monthly and yearly. It reads live from Stripe, so a change made anywhere shows up here.",
     step3Title: "You can write back",
-    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. Repairs are 10% off labour while you're a member - 12% on yearly.",
+    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. Repairs are 10% off labor while you're a member - 12% on yearly.",
     nextCta: "Next",
     doneCta: "Done",
     dismiss: "Skip the tour",
@@ -1065,7 +1065,7 @@ export const copy = {
     calloutAfter: "drop-off pays no visit fee at all.",
     costsBody:
       "The visit fee covers my trip to you, so it applies in every town on the map - the drop-off town included - and it is charged once, however long I stay. Bring the bike to the drop-off point and there is no trip to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
-    memberDiscount: "Members take 10% off labour on any repair - 12% on the yearly plan.",
+    memberDiscount: "Members take 10% off labor on any repair - 12% on the yearly plan.",
     memberDiscountCta: "See the membership",
     /** The person behind the invoices - the missing half of the trust story. */
     whoTitle: "Who you're booking",
@@ -1090,7 +1090,7 @@ export const copy = {
     bands: [
       {
         id: "finding",
-        name: "Fault finding",
+        name: "Bench diagnosis",
         note: "Billed as diagnosis time, part of the repair.",
         items: [
           "Full electrical check: voltages, connectors, cut-offs",
@@ -1362,7 +1362,7 @@ export const copy = {
   reviews: {
     kicker: "From the people I've worked on bikes for",
     /** Counted from the owner's Facebook page - the ratings-only rows count too. */
-    summary: "18 reviews · 17 five-star, 1 four-star",
+    summary: "18 reviews · 17 five-star, 1 four-star · 9 with written quotes",
     /** Falls back to the listing's own claim until real quotes are pasted in. */
     fallback: "Positive customer reviews - see the Marketplace listing for the full set",
     /** Verbatim quotes from the owner's Facebook page. Names as given, spelling untouched. */
@@ -1387,7 +1387,7 @@ export const copy = {
     titleAfter: "full procedure",
     openCta: "Open the membership",
     memberNote:
-      "The monthly plan includes every paid procedure, 10% off labour, and email replies on your own diagnosis.",
+      "The monthly plan includes every paid procedure, 10% off labor, and email replies on your own diagnosis.",
     checkingNote: "Checking the membership on this browser…",
     /**
      * Kept for an older published overlay. The access-code path is gone: charging
@@ -1577,7 +1577,7 @@ export const copy = {
     termsLink: "Terms",
     privacyLink: "Privacy",
     refundLink: "Refunds",
-    openLead: "This page in one line:",
+    openLead: "Questions about this page? Email",
     backToShop: "Back to the repair service",
     backToPasses: "See the membership",
     terms: {

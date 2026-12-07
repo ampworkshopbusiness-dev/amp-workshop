@@ -40,12 +40,14 @@ const server = await createServer({
 let renderRoute;
 let routes;
 let pageMeta;
+let notFound;
 try {
   const ssr = await server.ssrLoadModule("/src/ssr/render.tsx");
   const pages = await server.ssrLoadModule("/src/config/pages.ts");
   renderRoute = ssr.renderRoute;
   routes = pages.ROUTES;
   pageMeta = pages.pageMeta;
+  notFound = pages.notFoundMeta;
 } finally {
   await server.close();
 }
@@ -116,6 +118,32 @@ for (const path of routes) {
   writeFileSync(target, page);
   written += 1;
 }
+
+/*
+ * The 404 file. Cloudflare Pages serves dist/404.html - with a real 404 status -
+ * for any address that matches no file, which is what lets public/_redirects drop
+ * its SPA catch-all: a mistyped URL now answers 404 instead of the home page
+ * wearing a 200. Only the two client-only routes keep their shell rewrites.
+ */
+const missing = renderRoute("/definitely-not-a-real-page");
+if (!missing.includes("Nothing at that address")) {
+  console.error("[prerender] the not-found route did not render - check src/routes.tsx.");
+  process.exit(1);
+}
+let missingPage = applyHead(shell, notFound()).replace(
+  /<div id="root"><\/div>/,
+  () => `<div id="root">${missing}</div>`,
+);
+if (origin) {
+  // A 404 has no address of its own, so the canonical and og:url that every real
+  // page gets would here point at a URL that does not exist. Strip both.
+  missingPage = missingPage
+    .replace(/\s*<link rel="canonical"[^>]*>/, "")
+    .replace(/\s*<meta property="og:url"[^>]*>/, "");
+}
+missingPage = missingPage.replace("</head>", `    <meta name="robots" content="noindex" />\n  </head>`);
+writeFileSync(resolve(root, "dist/404.html"), missingPage);
+written += 1;
 
 const leftovers = routes.filter((path) => {
   const file = path === "/" ? shellPath : resolve(root, "dist", path.slice(1), "index.html");

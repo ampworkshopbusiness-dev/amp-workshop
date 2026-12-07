@@ -95,14 +95,20 @@ export function Slider({
   shown?: string;
 }) {
   const dec = digits ?? (step < 1 ? 1 : 0);
-  const shownText = shown ?? value.toFixed(dec);
+  /* Thousands separators, because a money slider that prints "14000 $" reads like a
+     part number; currency goes before the figure, every other unit trails it. */
+  const shownText =
+    shown ??
+    value.toLocaleString("en-US", { maximumFractionDigits: dec, minimumFractionDigits: dec });
+  const money = unit.startsWith("$");
   return (
     <label style={{ display: "grid", gap: 5 }}>
       <span style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
         <span style={{ fontSize: 13, fontWeight: 650, letterSpacing: "0.02em" }}>{label}</span>
         <span style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: accent }}>
+          {money && <span style={{ fontSize: 11.5, color: "var(--muted)" }}>{unit}</span>}
           <Roll value={shownText} />
-          <span style={{ fontSize: 11.5, color: "var(--muted)" }}> {unit}</span>
+          {!money && <span style={{ fontSize: 11.5, color: "var(--muted)" }}> {unit}</span>}
         </span>
       </span>
       <input
@@ -113,7 +119,7 @@ export function Slider({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         style={{ width: "100%", accentColor: accent, cursor: "pointer" }}
-        aria-label={`${label}, ${shownText} ${unit}`}
+        aria-label={`${label}, ${money ? `${unit}${shownText}` : `${shownText} ${unit}`}`}
       />
       {hint && (
         <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>
@@ -180,7 +186,7 @@ function Chart({
   const vy = (v: number) => yBot - ((v - vMin) / (vMax - vMin || 1)) * (yBot - yTop);
 
   /**
-   * The two ceilings share one amp scale that grows with the setup being modelled, so
+   * The two ceilings share one amp scale that grows with the setup being modeled, so
    * a 40A commuter and a 300A drive both fill the bars. The scale is printed under them
    * - without it a half-full bar would mean two different things on two different days.
    */

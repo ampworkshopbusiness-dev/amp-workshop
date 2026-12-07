@@ -382,7 +382,7 @@ export function SensorRing({ fault, label, compact }: SceneProps) {
             mode === "missing-magnet"
               ? "one magnet gone: assist cuts once per turn"
               : dead
-                ? "cut wire: the controller never sees pedalling"
+                ? "cut wire: the controller never sees pedaling"
                 : wide
                   ? "too far away: the pulses shrink, then stop"
                   : "the ring turns, the sensor counts magnets"

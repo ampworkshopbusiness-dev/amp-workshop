@@ -181,7 +181,7 @@ export const electricalSymptoms: Symptom[] = [
         id: "q-recovery-signature",
         prompt:
           "When it comes back, what brought it back? How long was the bike dead?",
-        why: "How it recovers is the best free clue in the diagnosis. A connection that has opened only closes when vibration moves it, so it comes back by itself in under a second, or when you nudge something. A controller that shut down on a bad sensor reading or a current spike stays off until the key cycles. A pack whose protection board has opened needs a pause, sometimes a switch-off. A heat cut-out needs minutes to cool. Riders describe all this accurately, tools or not, and telling them apart can save several hundred pounds in parts.",
+        why: "How it recovers is the best free clue in the diagnosis. A connection that has opened only closes when vibration moves it, so it comes back by itself in under a second, or when you nudge something. A controller that shut down on a bad sensor reading or a current spike stays off until the key cycles. A pack whose protection board has opened needs a pause, sometimes a switch-off. A heat cut-out needs minutes to cool. Riders describe all this accurately, tools or not, and telling them apart can save several hundred dollars in parts.",
         kind: "feel",
         animation: "signal-trace",
         steps: [
@@ -691,7 +691,7 @@ export const electricalSymptoms: Symptom[] = [
         costEstUsd: [5, 45],
         animation: "connector-corrosion",
         explanation:
-          "A factory harness is routed with clearance and clipped at intervals. An accessory changes that. A rack stay, mudguard bridge, bottle-cage bolt, seatpost clamp or battery bracket catches a few strands of loom and clamps them against a metal edge, and vibration saws at it for a season. Thin signal wires go first, which shows as cut-outs that come and go. A battery or motor lead goes later, and shows as heat. The two spots people miss most are the headset and stem, where the loom flexes every time you steer, and, on full-suspension bikes, a harness with no slack, which moves with the shock and is pulled tight at full compression. There is a dangerous version too: a lead worn through to the frame can make the frame live and leak enough current to trip an RCD. Riders then say 'the charger is faulty'.",
+          "A factory harness is routed with clearance and clipped at intervals. An accessory changes that. A rack stay, mudguard bridge, bottle-cage bolt, seatpost clamp or battery bracket catches a few strands of loom and clamps them against a metal edge, and vibration saws at it for a season. Thin signal wires go first, which shows as cut-outs that come and go. A battery or motor lead goes later, and shows as heat. The two spots people miss most are the headset and stem, where the loom flexes every time you steer, and, on full-suspension bikes, a harness with no slack, which moves with the shock and is pulled tight at full compression. There is a dangerous version too: a lead worn through to the frame can make the frame live and leak enough current to trip a GFCI. Riders then say 'the charger is faulty'.",
         fix: {
           steps: [
             {
@@ -763,7 +763,7 @@ export const electricalSymptoms: Symptom[] = [
               title: "Protect the contacts, then change how you wash",
               body: "Once dry, clean the contacts, apply a light dielectric protectant, and re-grease the seals where the design allows. Then wash the bike with a bucket, a brush and a low-pressure hose, keeping the stream away from the display, the connectors, the motor cable exit and the hubs. Never charge or switch on until everything is dry.",
               caution:
-                "If an RCD trips when you plug in the charger, there is water in the port or the charger. Resetting it again and again to force a charge is how people burn a port. Dry both, and retire a charger that has been jet-washed.",
+                "If a GFCI trips when you plug in the charger, there is water in the port or the charger. Resetting it again and again to force a charge is how people burn a port. Dry both, and retire a charger that has been jet-washed.",
             },
           ],
           parts: [

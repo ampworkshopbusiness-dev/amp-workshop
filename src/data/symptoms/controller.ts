@@ -1399,7 +1399,7 @@ export const controllerSymptoms: Symptom[] = [
           wide: true,
         },
         explanation:
-          "A controller is a logic section, a low-voltage supply and a power stage, and they fail differently. Logic dying means nothing boots - no display, no click - while the pack measures fine at the connector. The cause is a burnt track, a dead regulator, or water in the loom. A shorted output device is distinctive. The transistor fails switched on, so that phase is stuck to a rail, and pedalling turns the hub into a generator with one winding shorted through it. Push the bike with the power off and it drags or notches like a brake is on. Riders call that a seized motor, but the wheel is fine. Repeated overheating walks a board here: each cook wears the devices until one stops switching.",
+          "A controller is a logic section, a low-voltage supply and a power stage, and they fail differently. Logic dying means nothing boots - no display, no click - while the pack measures fine at the connector. The cause is a burnt track, a dead regulator, or water in the loom. A shorted output device is distinctive. The transistor fails switched on, so that phase is stuck to a rail, and pedaling turns the hub into a generator with one winding shorted through it. Push the bike with the power off and it drags or notches like a brake is on. Riders call that a seized motor, but the wheel is fine. Repeated overheating walks a board here: each cook wears the devices until one stops switching.",
         fix: {
           steps: [
             {

@@ -629,7 +629,7 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [20, 260],
         animation: "thermal",
         explanation:
-          "The phase wires are the only cables on the bike carrying tens of amps of switched current. They leave the hub through a small hole or grommet and run past every sharp edge a frame has. Where they rub, silicone insulation glazes, darkens, lifts, and finally lets two conductors touch. A partial short between two phases takes turns out of one winding and unbalances the drive. The signs: a groan or buzz that only comes with current, cut-outs under hard load as the short heats and moves, a hub shell far hotter than it should be, and heat at the cable exit. A leak to the frame will not shock you through your shoes at 36–52 V, but it is the last warning before a dead short, with molten copper on a plastic cable guide, and it will trip an RCD. If a hub has been shorting for a while, assume the controller's output stage is hurt too. This fault loves a freshly fitted rack or mudguard, because someone clamped the loom to a bolt without looking under it.",
+          "The phase wires are the only cables on the bike carrying tens of amps of switched current. They leave the hub through a small hole or grommet and run past every sharp edge a frame has. Where they rub, silicone insulation glazes, darkens, lifts, and finally lets two conductors touch. A partial short between two phases takes turns out of one winding and unbalances the drive. The signs: a groan or buzz that only comes with current, cut-outs under hard load as the short heats and moves, a hub shell far hotter than it should be, and heat at the cable exit. A leak to the frame will not shock you through your shoes at 36–52 V, but it is the last warning before a dead short, with molten copper on a plastic cable guide, and it will trip a GFCI. If a hub has been shorting for a while, assume the controller's output stage is hurt too. This fault loves a freshly fitted rack or mudguard, because someone clamped the loom to a bolt without looking under it.",
         fix: {
           steps: [
             {
@@ -1208,7 +1208,7 @@ export const motorSymptoms: Symptom[] = [
               title: "Re-terminate properly, not provisionally",
               body: "Fit new pins with a real crimp tool sized to the terminal, or solder stranded silicone wire into a connector made for solder. Always use adhesive-lined heat-shrink, starting 30–50 mm back from the joint, so the cable flexes in the wire and not in the crimp. Replace the housing if its plastic is discolored, and route the loom with a service loop so the joint never carries tension.",
               caution:
-                "Do not tape a high-current splice and tuck it behind the seat. A 30 A twist joint is a fire and a roadside failure. The correct connector costs a few pounds.",
+                "Do not tape a high-current splice and tuck it behind the seat. A 30 A twist joint is a fire and a roadside failure. The correct connector costs a few dollars.",
             },
           ],
           parts: [
