@@ -231,7 +231,6 @@ export function ModsLab() {
               drivetrain,
             }}
           />
-          <p className="muted" style={{ margin: 0, fontSize: 12, lineHeight: 1.5 }}>{p.sceneNote}</p>
         </div>
       </div>
     </div>
