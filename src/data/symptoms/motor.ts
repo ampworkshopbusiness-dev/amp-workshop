@@ -1421,6 +1421,15 @@ export const motorSymptoms: Symptom[] = [
               title: "Swap to a matching unit",
               body: "Match system voltage, continuous and peak current rating, display and communication protocol, assist-sensor type, and the connector set. On branded systems the display and controller speak their own language, so a cheap universal unit may run the motor while leaving the original display dead. Either keep the display and use the maker's controller, or plan to replace both.",
             },
+            {
+              title: "Dry-fit the new board before you bolt it in",
+              body: "Put the old and new units side by side and compare labels, connectors and mounting points before unplugging anything. Photograph the phase and hall plugs in place: the order is the one thing a photo protects and a memory does not. Check that the new case fits with the connectors seated and that nothing has to be bent to close it.",
+            },
+            {
+              title: "Power up in the right order",
+              body: "Connect halls, phase leads and display first; connect the battery last. With the wheel off the ground, switch on and read the display before touching the throttle - an error on the screen is a wiring problem to fix now, not a ride to attempt. A wheel that turns backward wants two phase leads swapped, or the controller's own learn procedure if it has one. Stop if anything gets warm with the bike switched off.",
+              caution: "If the new board shows no display at all, do not keep powering it up to see whether it wakes. Recheck the supply and the plug order first.",
+            },
           ],
           parts: [
             {

@@ -640,6 +640,15 @@ export const electricalSymptoms: Symptom[] = [
               title: "Decide about the board",
               body: "If the fault points at the board - it comes back with heat, or the case shows discolored lacquer or leaking capacitors - check whether yours can be opened or is potted. If the potting is solid, or the crack is under the silicone, replace the controller. If a joint is truly reachable, reflow it with real heat and flux, clean the flux off, and support the part so the joint stops flexing.",
             },
+            {
+              title: "Map the plug block before you unpin anything",
+              body: "Photograph both sides of the controller's plug block and write the wire order on masking tape. The phase and hall plugs are near-twins and only the keying tells them apart; a plug that fits but lands on the wrong pins turns a cable repair into a dead board. Note which way the locking tabs face so the new housings go back the same way round.",
+              caution: "Disconnect the battery before releasing a pin. A probe that bridges two live pins in a plug can take out the controller with one touch.",
+            },
+            {
+              title: "Prove the repair while the harness is being flexed",
+              body: "With the wheel off the ground and a helper on the throttle, bend the harness the way the frame bends it: at the bar turn, at the seat stay, where it enters the case. A display that blanks or a motor that cuts during that movement means the joint is still wrong. Only cable-tie the loom once it survives the flex test.",
+            },
           ],
           parts: [
             {
