@@ -210,22 +210,20 @@ function BuildTab() {
 function TuningTab() {
   return (
     <>
+      <LabBox id="tuning" animation="tune-gears" label={copy.labs.tuning.sceneLabel} />
       <TuningLab />
       <After>
-        <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", alignItems: "start" }}>
-          <div>
-            <h2 className="t-h2">{copy.labs.tuning.h2}</h2>
-            <p className="t-body">{rich(copy.labs.tuning.body)}</p>
-            <div style={{ display: "flex", gap: 10, marginTop: 15, flexWrap: "wrap" }}>
-              <Link to="/diagnose?s=controller-config" className="btn btn-primary" style={{ padding: "11px 17px", fontSize: 14 }}>
-                {copy.labs.tuning.ctaPrimary}
-              </Link>
-              <Link to="/labs?lab=limits" className="btn btn-ghost" style={{ padding: "11px 17px", fontSize: 14 }}>
-                {copy.labs.tuning.ctaGhost}
-              </Link>
-            </div>
+        <div>
+          <h2 className="t-h2">{copy.labs.tuning.h2}</h2>
+          <p className="t-body">{rich(copy.labs.tuning.body)}</p>
+          <div style={{ display: "flex", gap: 10, marginTop: 15, flexWrap: "wrap" }}>
+            <Link to="/diagnose?s=controller-config" className="btn btn-primary" style={{ padding: "11px 17px", fontSize: 14 }}>
+              {copy.labs.tuning.ctaPrimary}
+            </Link>
+            <Link to="/labs?lab=limits" className="btn btn-ghost" style={{ padding: "11px 17px", fontSize: 14 }}>
+              {copy.labs.tuning.ctaGhost}
+            </Link>
           </div>
-          <LabBox id="tuning" animation="tune-gears" label={copy.labs.tuning.sceneLabel} />
         </div>
         <Prose text={copy.labs.tuning.disclaimer} className="t-meta" />
       </After>

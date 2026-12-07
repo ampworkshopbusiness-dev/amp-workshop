@@ -2,7 +2,7 @@ import { categories, site, symptoms } from "./index";
 import { GLOSSARY } from "./glossary";
 import { codeGroups, faultClasses } from "./codes";
 import { packSizes } from "./packs";
-import { TUNES, TUNE_LIMITS } from "./tunes";
+import { TUNE_CONTROLS, TUNE_LIMITS, TUNE_OBJECTIVES, TUNE_POSTURES } from "./tunes";
 import { buildEstimates, controllers, effortChoices, frames, motorKits, suspensions, wheelChoices } from "./builds";
 import { copy } from "./copy";
 
@@ -40,7 +40,12 @@ export interface ContentGraph {
    * id edited from a phone would silently fall back to a different motor while every sentence
    * on the page kept describing the one it replaced.
    */
-  tunes: { list: typeof TUNES; limits: typeof TUNE_LIMITS };
+  tunes: {
+    controls: typeof TUNE_CONTROLS;
+    objectives: typeof TUNE_OBJECTIVES;
+    postures: typeof TUNE_POSTURES;
+    limits: typeof TUNE_LIMITS;
+  };
   /**
    * The build lab's parts list: typical street prices and typical specs. These are
    * estimates by admission, which is exactly why they belong here - a wrong price is
@@ -69,7 +74,7 @@ export const content: ContentGraph = {
   glossary: GLOSSARY,
   codes: { faultClasses, codeGroups },
   packSizes,
-  tunes: { list: TUNES, limits: TUNE_LIMITS },
+  tunes: { controls: TUNE_CONTROLS, objectives: TUNE_OBJECTIVES, postures: TUNE_POSTURES, limits: TUNE_LIMITS },
   builds: {
     estimates: buildEstimates,
     motors: motorKits,
@@ -107,6 +112,8 @@ export const STRUCTURAL_KEYS = new Set([
   "tone",
   "severity",
   "fault",
+  "tier",
+  "figure",
   "relatedSymptoms",
   "test",
 ]);
