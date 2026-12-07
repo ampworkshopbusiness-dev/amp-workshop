@@ -212,32 +212,6 @@ function tracedMask(g: Geo, t: FrameTrace, id: string): ReactNode {
 /* --------------------------------------------------------------------- bicycle */
 
 /**
- * The diamond: seat tube, top tube, down tube, and the two stays that meet at the drive
- * axle. This is the shape a hub kit was designed to be bolted into.
- */
-const diamondSprung = (g: Geo) => {
-  const { rearAxle: ra, frontAxle: fa, wheelR: R } = g;
-  const seatTop = { x: 138, y: ra.y - 52 };
-  const headTop = { x: fa.x - 30, y: fa.y - 62 };
-  return (
-    <>
-      {tube(`M${ra.x} ${ra.y} L${seatTop.x - 6} ${seatTop.y} L${headTop.x + 4} ${headTop.y + 4}`, 4.5)}
-      {tube(`M${seatTop.x - 6} ${seatTop.y} L${ra.x + 30} ${ra.y - 4} L${ra.x} ${ra.y}`, 3.6)}
-      {tube(`M${seatTop.x - 2} ${seatTop.y + 2} L${ra.x + 44} ${ra.y + 12}`, 4)}
-      {tube(`M${headTop.x + 4} ${headTop.y + 4} L${fa.x - 2} ${fa.y - R * 0.42}`, 6, STRUCT)}
-      {tube(`M${headTop.x - 12} ${headTop.y - 4} q16 -8 30 -1`, 4, STRUCT)}
-      <path d={`M${seatTop.x - 12} ${seatTop.y - 2} q10 -7 20 -2 q6 3 -2 6 l-14 1 z`} fill={STRUCT} stroke={FRAME} strokeWidth="1.2" />
-      {pack(g, ra.x + 42, ra.y - 26)}
-      {/* the controller under the saddle, on the seat tube - the usual spot on a hardtail */}
-      {controller(g, ra.x + 50, ra.y - 40)}
-    </>
-  );
-};
-
-const diamondUnsprung = (g: Geo) =>
-  stanchion(g, { x: g.frontAxle.x - 3, y: g.frontAxle.y - g.wheelR * 0.66 }, g.frontAxle);
-
-/**
  * The fat tire e-bike, traced from the owner's studio reference: the battery
  * case runs the length of the top tube in a long tank shroud, with high swept
  * bars and a big saddle over the rear wheel. The silhouette is the photo's own
@@ -370,7 +344,6 @@ const motoUnsprung = (g: Geo) => {
  * silhouettes are ordinary bicycles and the hand is quicker than the camera.
  */
 const BODIES: Record<FrameBody, { sprung: (g: Geo) => ReactNode; unsprung: (g: Geo) => ReactNode }> = {
-  diamond: { sprung: diamondSprung, unsprung: diamondUnsprung },
   "fat-tire": { sprung: fatTireSprung, unsprung: fatTireUnsprung },
   "full-sus": { sprung: fullSusSprung, unsprung: fullSusUnsprung },
   moped: { sprung: mopedSprung, unsprung: mopedUnsprung },
@@ -430,7 +403,7 @@ export function BuildRig({ label, rig }: SceneProps) {
     rearDrop,
     rearShock: r?.rearShock ?? false,
   };
-  const body = BODIES[r ? r.body : "diamond"];
+  const body = BODIES[r ? r.body : "fat-tire"];
 
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
