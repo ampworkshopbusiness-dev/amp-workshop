@@ -18,6 +18,43 @@ export interface GlossEntry {
 }
 
 export const GLOSSARY: Record<string, GlossEntry> = {
+  ohm: {
+    means: "the unit for how much a wire or connection resists current - the higher the ohms, the more voltage is lost as heat",
+  },
+  ohms: {
+    means: "the unit for how much a wire or connection resists current - the higher the ohms, the more voltage is lost as heat",
+  },
+  Ah: {
+    means: "amp-hours: a battery's capacity, so a 13Ah pack can deliver about 13 amps for an hour when new",
+  },
+  "amp-hour": {
+    means: "a unit of battery capacity - one amp-hour is roughly an hour of one amp of current",
+  },
+  "cell group": {
+    means: "a set of cells wired side by side inside the pack that the management board watches as one unit",
+  },
+  sprag: {
+    means: "a tiny wedge-shaped roller inside a one-way clutch that locks in one direction and slips in the other",
+  },
+  pawl: {
+    means: "a small hinged tooth that catches in one direction and skips in the other, letting a gear clutch freewheel",
+  },
+  bushing: {
+    means: "a plain sleeve bearing - no rolling balls, just a hard surface that a shaft turns against",
+  },
+  bushings: {
+    means: "plain sleeve bearings - no rolling balls, just hard surfaces that a shaft turns against",
+  },
+  grommet: {
+    means: "a soft rubber ring that a wire passes through so the frame's sharp edge cannot cut its insulation",
+  },
+  preload: {
+    means: "the squeeze already built into a spring or bearing before the bike's weight arrives",
+    requires: /(fork|shock|spring|suspension|bearing)/i,
+  },
+  "heat shrink": {
+    means: "a tube that shrinks tight when warmed, used to insulate and hold a soldered joint",
+  },
   BMS: {
     means: "the small board inside a battery that watches its cells and cuts power to protect them",
   },
