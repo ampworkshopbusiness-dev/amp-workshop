@@ -77,6 +77,7 @@ export function Scene({
   motorKind,
   sprocketRatio,
   tireTexture,
+  tireDiameterIn,
   batteryAmps,
   phaseAmps,
   weightLb,
@@ -121,6 +122,8 @@ export function Scene({
   sprocketRatio?: number;
   /** Tire texture for the tuning lab animation - changes the wheel's visual tread pattern. */
   tireTexture?: string;
+  /** Tire diameter in inches for the tuning lab animation - scales the wheel size. */
+  tireDiameterIn?: number;
   /** Battery amps for thermal visualization - higher amps = more heat glow. */
   batteryAmps?: number;
   /** Phase amps for thermal visualization - higher amps = more heat on motor/sprocket. */
@@ -204,7 +207,7 @@ export function Scene({
         style={{ background: "var(--well-deep)", maxWidth }}
       >
         {/* remounting on a new fault resets the controls to the authored state */}
-        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} motorKind={motorKind} sprocketRatio={sprocketRatio} tireTexture={tireTexture} batteryAmps={batteryAmps} phaseAmps={phaseAmps} weightLb={weightLb} />
+        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} motorKind={motorKind} sprocketRatio={sprocketRatio} tireTexture={tireTexture} tireDiameterIn={tireDiameterIn} batteryAmps={batteryAmps} phaseAmps={phaseAmps} weightLb={weightLb} />
       </figure>
     </BareScene.Provider>
   );

@@ -59,13 +59,19 @@ const SPOKES = [0, 72, 144, 216, 288];
  */
 const SPROCKET_GROWTH_PER_TENTH = 3;
 
-export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, batteryAmps, phaseAmps, weightLb }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number; tireTexture?: string; batteryAmps?: number; phaseAmps?: number; weightLb?: number }) {
+export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDiameterIn, batteryAmps, phaseAmps, weightLb }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number; tireTexture?: string; tireDiameterIn?: number; batteryAmps?: number; phaseAmps?: number; weightLb?: number }) {
   const isMid = motorKind === "mid";
   const ratio = sprocketRatio ?? 1;
   const sprocketGrowth = Math.max(0, (ratio - 1) * 10) * SPROCKET_GROWTH_PER_TENTH;
   const ringRadius = RING.map((r) => r + sprocketGrowth);
   /** Hub motors grow the rear wheel instead of the sprocket - the motor is the wheel. */
   const hubWheelGrowth = isMid ? 0 : sprocketGrowth;
+
+  /**
+   * Tire diameter scales the wheel. Base is 26" (WHEEL=46), so scale factor is tireDiameterIn/26.
+   */
+  const tireScale = tireDiameterIn ? tireDiameterIn / 26 : 1;
+  const wheelRadius = WHEEL * tireScale;
 
   /**
    * Tire texture changes the wheel's visual tread pattern.
@@ -91,14 +97,14 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, batter
       {/* the wheel, and nothing on this page changes its rate - the speed being held */}
       <g transform={`translate(0, ${weightDrop})`}>
         <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={DUR} calcMode="linear" repeatCount="indefinite" />
-        <circle cx="240" cy="130" r={WHEEL + hubWheelGrowth} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" strokeDasharray={tireStrokeDash} />
+        <circle cx="240" cy="130" r={wheelRadius + hubWheelGrowth} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" strokeDasharray={tireStrokeDash} />
         {SPOKES.map((deg) => (
           <line
             key={deg}
             x1="240"
             y1="130"
-            x2={240 + (WHEEL + hubWheelGrowth - 5) * Math.cos((deg * Math.PI) / 180)}
-            y2={130 + (WHEEL + hubWheelGrowth - 5) * Math.sin((deg * Math.PI) / 180)}
+            x2={240 + (wheelRadius + hubWheelGrowth - 5) * Math.cos((deg * Math.PI) / 180)}
+            y2={130 + (wheelRadius + hubWheelGrowth - 5) * Math.sin((deg * Math.PI) / 180)}
             stroke={STRUCT}
             strokeWidth="2"
             opacity="0.6"

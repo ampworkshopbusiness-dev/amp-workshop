@@ -63,6 +63,12 @@ interface Geo {
   shunt: number;
   /** Motor watts for battery discharge rate calculation. */
   motorWatts?: number;
+  /** Weight reduction: how much to visually strip (0-30 lb). */
+  weight?: number;
+  /** Cooling level for water cooling visuals. */
+  coolingLevel?: number;
+  /** Aero level for wind arrow visuals. */
+  aeroLevel?: number;
 }
 
 /** A tube. Round caps and joins, because every one of these is a piece of metal. */
@@ -418,6 +424,7 @@ export function BuildRig({ label, rig }: SceneProps) {
   const field = r?.field ?? 0;
   const batteryCooling = r?.batteryCooling ?? 0;
   const drivetrain = r?.drivetrain ?? 0;
+  const weight = r?.weight ?? 0;
   /* Field weakening spins the wheel faster - the motor is pushing past its voltage limit. */
   const wheelSpinDur = field > 0 ? Math.max(0.4, 1 - field / 100) : 1;
 
@@ -435,6 +442,9 @@ export function BuildRig({ label, rig }: SceneProps) {
     rearShock: r?.rearShock ?? false,
     shunt,
     motorWatts: r?.motorWatts,
+    weight: r?.weight,
+    coolingLevel: cooling,
+    aeroLevel: aero,
   };
   const body = BODIES[r ? r.body : "fat-tire"];
 
@@ -516,11 +526,35 @@ export function BuildRig({ label, rig }: SceneProps) {
       <circle cx={frontAxle.x} cy={frontAxle.y} r="3.2" fill={STEEL} />
 
       {/* Cooling fins on the motor casing - more surface area sheds more heat. */}
-      {cooling > 0 && (
+      {cooling > 0 && cooling < 60 && (
         <g stroke={CYAN} strokeWidth="1.4" opacity={0.4 + cooling / 200} strokeLinecap="round">
           {[-12, -6, 0, 6, 12].map((offset) => (
             <line key={offset} x1={rearAxle.x + offset} y1={rearAxle.y - hubR - 2} x2={rearAxle.x + offset} y2={rearAxle.y - hubR - 6 - cooling / 20} />
           ))}
+        </g>
+      )}
+
+      {/* Water cooling: tubs of water inside the motor for high cooling levels */}
+      {cooling >= 60 && (
+        <g>
+          {/* Water reservoirs visible inside the motor hub */}
+          <circle cx={rearAxle.x - 8} cy={rearAxle.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
+          <circle cx={rearAxle.x + 8} cy={rearAxle.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
+          {/* Tubing connecting the reservoirs */}
+          <path d={`M${rearAxle.x - 3} ${rearAxle.y} Q${rearAxle.x} ${rearAxle.y - 8} ${rearAxle.x + 3} ${rearAxle.y}`} fill="none" stroke={INFO} strokeWidth="1.4" opacity="0.5" />
+          {/* Active cooling: small bubbles animation */}
+          {cooling >= 80 && (
+            <>
+              <circle cx={rearAxle.x - 8} cy={rearAxle.y - 2} r="1.2" fill={INFO} opacity="0.7">
+                <animate attributeName="cy" values={`${rearAxle.y - 2};${rearAxle.y - 6};${rearAxle.y - 2}`} dur="1.5s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.7;0.2;0.7" dur="1.5s" repeatCount="indefinite" />
+              </circle>
+              <circle cx={rearAxle.x + 8} cy={rearAxle.y + 2} r="1" fill={INFO} opacity="0.6">
+                <animate attributeName="cy" values={`${rearAxle.y + 2};${rearAxle.y - 4};${rearAxle.y + 2}`} dur="1.8s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.6;0.1;0.6" dur="1.8s" repeatCount="indefinite" />
+              </circle>
+            </>
+          )}
         </g>
       )}
 
@@ -534,6 +568,40 @@ export function BuildRig({ label, rig }: SceneProps) {
           opacity={0.3 + aero / 100}
           strokeLinecap="round"
         />
+      )}
+
+      {/* Aero wind arrows: show airflow smoothness before and after mods */}
+      {aero > 0 && (
+        <g opacity={0.4 + aero / 80}>
+          {/* Wind flow lines - smooth curves showing reduced drag */}
+          <path
+            d={`M${frontAxle.x + 20} ${frontAxle.y - 60} Q${frontAxle.x + 40} ${frontAxle.y - 55} ${frontAxle.x + 60} ${frontAxle.y - 50}`}
+            fill="none"
+            stroke={CYAN}
+            strokeWidth="1.2"
+            strokeDasharray="4 3"
+            strokeLinecap="round"
+          >
+            <animate attributeName="stroke-dashoffset" values="0;-14" dur="1.2s" repeatCount="indefinite" />
+          </path>
+          <path
+            d={`M${frontAxle.x + 15} ${frontAxle.y - 40} Q${frontAxle.x + 35} ${frontAxle.y - 38} ${frontAxle.x + 55} ${frontAxle.y - 35}`}
+            fill="none"
+            stroke={CYAN}
+            strokeWidth="1"
+            strokeDasharray="3 4"
+            strokeLinecap="round"
+          >
+            <animate attributeName="stroke-dashoffset" values="0;-14" dur="1.5s" repeatCount="indefinite" />
+          </path>
+          {/* Arrow heads showing flow direction */}
+          {aero >= 25 && (
+            <>
+              <path d={`M${frontAxle.x + 58} ${frontAxle.y - 52} l4 2 l-4 2`} fill="none" stroke={CYAN} strokeWidth="1.2" strokeLinecap="round" />
+              <path d={`M${frontAxle.x + 53} ${frontAxle.y - 37} l4 2 l-4 2`} fill="none" stroke={CYAN} strokeWidth="1" strokeLinecap="round" />
+            </>
+          )}
+        </g>
       )}
 
       {/* Pack cooling elements - fins or vents on the battery case. */}
@@ -557,6 +625,59 @@ export function BuildRig({ label, rig }: SceneProps) {
           opacity={0.3 + drivetrain / 30}
           strokeLinecap="round"
         />
+      )}
+
+      {/* Weight reduction: visual stripping of parts - fenders, mirrors, etc. */}
+      {weight > 0 && (
+        <g>
+          {/* At light weight (10 lb): remove mirrors and small accessories - shown as dashed outlines where they were */}
+          {weight >= 10 && (
+            <>
+              {/* Ghost outlines where removed parts were - shows they're gone */}
+              <circle cx={frontAxle.x - 2} cy={frontAxle.y - 75} r="3" fill="none" stroke={STRUCT} strokeWidth="1" strokeDasharray="2 2" opacity="0.3" />
+              <circle cx={frontAxle.x + 5} cy={frontAxle.y - 75} r="3" fill="none" stroke={STRUCT} strokeWidth="1" strokeDasharray="2 2" opacity="0.3" />
+            </>
+          )}
+          {/* At medium weight (20 lb): fenders removed - show dashed fender outlines */}
+          {weight >= 20 && (
+            <>
+              {/* Front fender ghost */}
+              <path
+                d={`M${frontAxle.x - 15} ${frontAxle.y - 20} Q${frontAxle.x} ${frontAxle.y - 30} ${frontAxle.x + 15} ${frontAxle.y - 20}`}
+                fill="none"
+                stroke={STRUCT}
+                strokeWidth="1.2"
+                strokeDasharray="3 3"
+                opacity="0.25"
+              />
+              {/* Rear fender ghost */}
+              <path
+                d={`M${rearAxle.x - 12} ${rearAxle.y - 18} Q${rearAxle.x} ${rearAxle.y - 28} ${rearAxle.x + 12} ${rearAxle.y - 18}`}
+                fill="none"
+                stroke={STRUCT}
+                strokeWidth="1.2"
+                strokeDasharray="3 3"
+                opacity="0.25"
+              />
+            </>
+          )}
+          {/* At extreme weight (30 lb): seat narrowed, more stripped look */}
+          {weight >= 30 && (
+            <>
+              {/* Narrowed seat ghost - original wider seat shown as dashed */}
+              <path
+                d={`M100 85 Q140 80 180 85`}
+                fill="none"
+                stroke={STRUCT}
+                strokeWidth="1.5"
+                strokeDasharray="4 3"
+                opacity="0.2"
+              />
+              {/* Kickstand ghost */}
+              <line x1={150} y1={ground - 5} x2={145} y2={ground + 3} stroke={STRUCT} strokeWidth="1.2" strokeDasharray="2 2" opacity="0.2" />
+            </>
+          )}
+        </g>
       )}
     </svg>
   );
