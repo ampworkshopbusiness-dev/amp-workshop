@@ -201,7 +201,7 @@ function Pick({
 /**
  * What each color in the drawing stands for.
  *
- * Five chips, because a color-coded diagram without a legend is a decoration. The pack
+ * Six chips, because a color-coded diagram without a legend is a decoration. The pack
  * chip reads its own color from the same function the drawing uses, so the two cannot
  * drift apart.
  */
@@ -212,6 +212,7 @@ function RigLegend({ volts }: { volts: number }) {
     { c: VOLT, t: l.motor },
     { c: packTint(volts), t: l.pack },
     { c: CYAN, t: l.suspension },
+    { c: "var(--rose)", t: l.controller },
     { c: "var(--art-3)", t: l.tire },
   ];
   return (
@@ -520,6 +521,7 @@ export function BuildLab() {
                 travelMm: plan.susp.travelMm,
                 rearTravelMm: plan.susp.rearMm,
                 rearShock: plan.frame.rearShock && plan.susp.rearMm > 0,
+                controllerAmps: ctrl.batteryAmps,
               }}
             />
             <RigLegend volts={plan.pack.volts} />

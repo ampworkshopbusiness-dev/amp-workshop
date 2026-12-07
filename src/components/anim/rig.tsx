@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { FrameBody } from "../../data/types";
 import type { SceneProps } from "./types";
+import { TRACES, type FrameTrace } from "./traces";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -49,6 +50,8 @@ interface Geo {
   packW: number;
   packH: number;
   packTone: string;
+  /** The controller box: width from the picked board's battery-side amps. */
+  ctrlW: number;
   /** How far the sprung mass drops onto the wheels, and how far the rear end lifts. */
   drop: number;
   rearDrop: number;
@@ -85,9 +88,41 @@ const pack = (g: Geo, x: number, y: number) => (
 );
 
 /**
+ * The controller box, wherever the body puts it - usually under the seat, which
+ * is where these frames actually carry it. Width from the board's battery-side
+ * amp rating, so a 300A fardriver reads bigger than a 20A townie board.
+ */
+const controller = (g: Geo, x: number, y: number) => (
+  <g>
+    <rect
+      x={x}
+      y={y}
+      width={g.ctrlW}
+      height={11}
+      rx="2.5"
+      fill="color-mix(in oklab, var(--rose) 16%, var(--well-deep))"
+      stroke="var(--rose)"
+      strokeWidth="1.6"
+    />
+    {/* the row of phase wires leaving the box - the detail that says "controller" */}
+    {[0, 1, 2].map((i) => (
+      <path
+        key={i}
+        d={`M${x + 3 + i * 4} ${y + 11} v3.5`}
+        stroke="var(--rose)"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        opacity="0.75"
+        fill="none"
+      />
+    ))}
+  </g>
+);
+
+/**
  * A crank and one pedal, for the frames that arrive with pedals.
  *
- * The moped and the e-moto are drawn without it: they have a foot peg instead, which is the
+ * The mini-bike and the e-moto are drawn without it: they have a foot peg instead, which is the
  * distinction the lab warns you about, not decoration.
  */
 const crank = (c: Point) => (
@@ -97,12 +132,6 @@ const crank = (c: Point) => (
     {tube(`M${c.x - 12} ${c.y + 9} h10`, 4, FRAME)}
   </>
 );
-
-/** A point on a circle around an axle, in degrees, for fenders and panels that hug a tire. */
-const pol = (c: Point, r: number, deg: number): Point => ({
-  x: c.x + r * Math.cos((deg * Math.PI) / 180),
-  y: c.y + r * Math.sin((deg * Math.PI) / 180),
-});
 
 /**
  * A point on a steering axis that always passes through the front axle.
@@ -115,28 +144,6 @@ const steerAxis = (g: Geo, y: number, rake: number): Point => ({
   x: +(g.frontAxle.x - (g.frontAxle.y - y) * rake).toFixed(1),
   y: +y.toFixed(1),
 });
-
-/**
- * The rear end of a frame that has travel. It moves against the sprung mass, so it carries
- * its own copy of the same clock rather than a new one - two clocks would drift.
- */
-const rearEnd = (g: Geo, children: ReactNode) => (
-  <g>
-    {g.rearShock && g.rearDrop > 0 && (
-      <animateTransform
-        attributeName="transform"
-        type="translate"
-        values={`0 ${(-g.rearDrop).toFixed(1)}; 0 0; ${(-g.rearDrop * 0.5).toFixed(1)} 0; 0 0; 0 ${(-g.rearDrop).toFixed(1)}`}
-        keyTimes={KEYS}
-        calcMode="spline"
-        keySplines={SPLINES}
-        dur={BOUNCE}
-        repeatCount="indefinite"
-      />
-    )}
-    {children}
-  </g>
-);
 
 /** A stanchion that stays with the wheel while the body drops onto it. Cyan = suspension. */
 const stanchion = (g: Geo, top: Point, axle: Point, w = 6): ReactNode => (
@@ -158,6 +165,50 @@ const stanchion = (g: Geo, top: Point, axle: Point, w = 6): ReactNode => (
   </>
 );
 
+/**
+ * A traced silhouette's sprung half: the photo's outline, mapped from its pixel
+ * space onto the rig's axles and ground, with the wheel regions punched out by
+ * the mask the matching unsprung half defines. The mask lives on the unsprung
+ * side on purpose - it has to stay glued to the axles while the body drops onto
+ * the wheels, so the arches read as wheel arches and not as paint moving with
+ * the frame. `non-scaling-stroke` keeps the outline weight even under the map.
+ */
+function tracedSprung(t: FrameTrace, id: string): ReactNode {
+  return (
+    <g mask={`url(#${id})`}>
+      <path
+        d={t.d}
+        transform={`matrix(${t.sx} 0 0 ${t.sy} ${t.tx} ${t.ty})`}
+        fill="var(--well-deep)"
+        fillRule="evenodd"
+        stroke={FRAME}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </g>
+  );
+}
+
+/**
+ * The unsprung half's mask definition: white shows, the two wheel circles hide.
+ * Each radius is the larger of the picked wheel and the photo's own wheel, so a
+ * small-tire pick cannot leave a ring of traced tire peeking around the rim.
+ */
+function tracedMask(g: Geo, t: FrameTrace, id: string): ReactNode {
+  const rearR = Math.max(g.wheelR + 1, t.rearR + 1);
+  const frontR = Math.max(g.wheelR + 1, t.frontR + 1);
+  return (
+    <defs>
+      <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="200">
+        <rect x="0" y="0" width="320" height="200" fill="white" />
+        <circle cx={g.rearAxle.x} cy={g.rearAxle.y} r={rearR} fill="black" />
+        <circle cx={g.frontAxle.x} cy={g.frontAxle.y} r={frontR} fill="black" />
+      </mask>
+    </defs>
+  );
+}
+
 /* --------------------------------------------------------------------- bicycle */
 
 /**
@@ -177,6 +228,8 @@ const diamondSprung = (g: Geo) => {
       {tube(`M${headTop.x - 12} ${headTop.y - 4} q16 -8 30 -1`, 4, STRUCT)}
       <path d={`M${seatTop.x - 12} ${seatTop.y - 2} q10 -7 20 -2 q6 3 -2 6 l-14 1 z`} fill={STRUCT} stroke={FRAME} strokeWidth="1.2" />
       {pack(g, ra.x + 42, ra.y - 26)}
+      {/* the controller under the saddle, on the seat tube - the usual spot on a hardtail */}
+      {controller(g, ra.x + 50, ra.y - 40)}
     </>
   );
 };
@@ -185,316 +238,120 @@ const diamondUnsprung = (g: Geo) =>
   stanchion(g, { x: g.frontAxle.x - 3, y: g.frontAxle.y - g.wheelR * 0.66 }, g.frontAxle);
 
 /**
- * The fat tire e-bike, traced from an Eskute-style utility bike.
- *
- * It is not a wide diamond: the battery is a box bolted to the *outside* of a deep down
- * tube, the bars and the seat sit high over small fat wheels, and a drum headlight is
- * mounted on the front of the head tube. The pack keeps the size and volts tint it has on
- * every other body, because the box on the frame is the pack you picked.
+ * The fat tire e-bike, traced from the owner's studio reference: the battery
+ * case runs the length of the top tube in a long tank shroud, with high swept
+ * bars and a big saddle over the rear wheel. The silhouette is the photo's own
+ * outline; the pack keeps the size and volts tint it has on every other body,
+ * riding inside the tank case, and the crank marks it as a pedal machine.
  */
-const fatTireSprung = (g: Geo) => {
-  const { rearAxle: ra, frontAxle: fa, wheelR: R, ground } = g;
-  const crownY = fa.y - R - 12;
-  const crown = steerAxis(g, crownY, 0.36);
-  const htTop = steerAxis(g, crownY - 28, 0.36);
-  const bb = { x: 152, y: ground - 16 };
-  const seatY = Math.min(crown.y + 4, ra.y - R - 6);
-  const seatTubeTop = { x: 132, y: seatY + 16 };
-  const tilt = (Math.atan2(crown.y - bb.y, crown.x + 4 - bb.x) * 180) / Math.PI;
-  return (
-    <>
-      {/* the deep down tube, and the pack bolted to the flat of it, tilted to match */}
-      {tube(`M${crown.x + 4} ${crown.y + 2} L${bb.x + 4} ${bb.y}`, 8)}
-      <g transform={`rotate(${tilt.toFixed(1)} ${bb.x} ${bb.y})`}>{pack(g, bb.x + 18, bb.y - 11)}</g>
-      {tube(`M${htTop.x} ${htTop.y} L${crown.x} ${crown.y}`, 7, STRUCT)}
-      {tube(`M${htTop.x + 2} ${htTop.y + 14} L${seatTubeTop.x - 4} ${seatTubeTop.y - 2}`, 5)}
-      {tube(`M${seatTubeTop.x} ${seatTubeTop.y} L${bb.x} ${bb.y}`, 5)}
-      {crank(bb)}
-      {/* the bench: long, flat, ribbed, on a plain post, running back over the rear wheel */}
-      {tube(`M${seatTubeTop.x} ${seatTubeTop.y - 14} v14`, 4, STRUCT)}
-      {tube(`M${ra.x - 26} ${seatY} L${seatTubeTop.x + 20} ${seatY - 3}`, 10, STRUCT)}
-      {[0, 1, 2, 3, 4].map((i) => (
-        <path
-          key={i}
-          d={`M${ra.x - 20 + i * 14} ${seatY - 5} v10`}
-          stroke={FRAME}
-          strokeWidth="1.2"
-          opacity="0.5"
-          fill="none"
-        />
-      ))}
-      {tube(`M${ra.x - 26} ${seatY - 4} q-9 4 -8 13`, 3)}
-      {/* the headlight, on the front of the head tube where the picture puts it */}
-      <circle cx={crown.x + 12} cy={crown.y - 20} r="8" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="2.6" />
-      {tube(`M${crown.x + 2} ${crown.y - 20} h10`, 2.6, STRUCT)}
-      {/* the bars on a stem, swept slightly up */}
-      {tube(`M${htTop.x + 2} ${htTop.y + 2} v-12`, 4, STRUCT)}
-      {tube(`M${htTop.x - 14} ${htTop.y - 12} q16 -7 34 -1`, 4.5, STRUCT)}
-      {/* the rear end is rigid, which is the point of this frame: nothing here moves */}
-      {tube(`M${ra.x} ${ra.y} L${seatTubeTop.x - 2} ${seatTubeTop.y - 6}`, 3.4)}
-      {tube(`M${ra.x} ${ra.y} L${bb.x - 4} ${bb.y + 2}`, 4.5)}
-    </>
-  );
-};
+const fatTireSprung = (g: Geo) => (
+  <>
+    {tracedSprung(TRACES["fat-tire"], "arch-cut-fat-tire")}
+    {pack(g, 130 - g.packW / 2, 54)}
+    {/* the controller under the saddle, beside the tank case that holds the pack */}
+    {controller(g, 78, 58)}
+    {crank({ x: 150, y: g.ground - 15 })}
+  </>
+);
 
-const fatTireUnsprung = (g: Geo) => {
-  const { rearAxle: ra, frontAxle: fa, wheelR: R } = g;
-  const crown = steerAxis(g, fa.y - R - 12, 0.36);
-  const rr = R + 8;
-  const fender = (c: Point, from: number, to: number) =>
-    tube(
-      `M${pol(c, rr, from).x.toFixed(1)} ${pol(c, rr, from).y.toFixed(1)} A${rr} ${rr} 0 0 1 ${pol(c, rr, to).x.toFixed(1)} ${pol(c, rr, to).y.toFixed(1)}`,
-      3.4,
-      STRUCT,
-    );
-  return (
-    <>
-      {stanchion(g, { x: crown.x + 2, y: crown.y + 4 }, fa, 7)}
-      {/* both tires get a full fender: a fat bike is a wet-weather utility machine */}
-      {fender(fa, -172, -30)}
-      {fender(ra, -168, -52)}
-    </>
-  );
-};
+const fatTireUnsprung = (g: Geo) => (
+  <>
+    {tracedMask(g, TRACES["fat-tire"], "arch-cut-fat-tire")}
+    {stanchion(g, steerAxis(g, g.frontAxle.y - 60, 0.6), g.frontAxle, 7)}
+  </>
+);
 
 /* ---------------------------------------------------------------- full susp */
 
 /**
- * The full-suspension frame: a slacker front end with the battery in the down tube, and a
- * rear triangle that hangs off a rocker rather than the seat tube. The linkages are the
- * maintenance, so they are drawn as pivots you can count.
+ * The full-suspension frame, traced from the owner's studio reference: the
+ * photo's own outline - bars over the front triangle, a saddle behind them,
+ * and a rear linkage whose gaps the evenodd holes keep open. Its front tire
+ * is white-on-white like the rest of this studio set, so the front axle
+ * comes from the config's manual anchor and the runtime arch cut opens the
+ * wheel bay. The pack rides in the down tube, the controller under the
+ * saddle, and the cyan shock overlays the traced linkage for the legend.
  */
-const fullSusSprung = (g: Geo) => {
-  const { rearAxle: ra, frontAxle: fa, wheelR: R } = g;
-  const seatTop = { x: 140, y: ra.y - 54 };
-  const headTop = { x: fa.x - 24, y: fa.y - 58 };
-  const pivot = { x: ra.x + 46, y: ra.y + 6 };
-  return (
-    <>
-      {tube(`M${pivot.x} ${pivot.y} L${seatTop.x - 4} ${seatTop.y} L${headTop.x + 4} ${headTop.y + 4}`, 5)}
-      {tube(`M${seatTop.x} ${seatTop.y + 4} L${pivot.x} ${pivot.y}`, 4.5)}
-      {tube(`M${headTop.x + 6} ${headTop.y + 6} L${fa.x - 2} ${fa.y - R * 0.4}`, 6, STRUCT)}
-      {tube(`M${headTop.x - 12} ${headTop.y - 6} q16 -8 30 -1`, 4, STRUCT)}
-      {/* a dropper post is two stages, which is how you can tell it from a seat post */}
-      {tube(`M${seatTop.x - 4} ${seatTop.y - 4} L${seatTop.x - 4} ${seatTop.y + 20}`, 5, STRUCT)}
-      {tube(`M${seatTop.x - 4} ${seatTop.y + 12} L${seatTop.x - 4} ${seatTop.y + 22}`, 2.6, FRAME)}
-      <path d={`M${seatTop.x - 16} ${seatTop.y - 8} q12 -6 24 -1 q6 3 -3 6 l-17 1 z`} fill={STRUCT} stroke={FRAME} strokeWidth="1.2" />
-      {pack(g, ra.x + 40, ra.y - 30)}
-      {rearEnd(
-        g,
-        <>
-          {tube(`M${ra.x} ${ra.y} L${seatTop.x - 10} ${seatTop.y + 6}`, 3.2)}
-          {tube(`M${ra.x} ${ra.y} L${pivot.x} ${pivot.y}`, 4)}
-          {tube(`M${seatTop.x - 14} ${seatTop.y + 16} L${pivot.x - 6} ${pivot.y - 8}`, 5, CYAN)}
-          <circle cx={pivot.x} cy={pivot.y} r="3.6" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
-        </>,
-      )}
-    </>
-  );
-};
+const fullSusSprung = (g: Geo) => (
+  <>
+    {tracedSprung(TRACES["full-sus"], "arch-cut-full-sus")}
+    {pack(g, 130 - g.packW / 2, 86)}
+    {controller(g, 132, 68)}
+    {/* the rear shock, drawn along the traced linkage: cyan is the legend's suspension */}
+    {tube(`M${g.rearAxle.x + 52} ${g.rearAxle.y + 4} L${g.rearAxle.x + 30} ${g.rearAxle.y - g.wheelR * 0.55}`, 5, CYAN)}
+    <circle cx={g.rearAxle.x + 56} cy={g.rearAxle.y + 6} r="3.6" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
+  </>
+);
 
-const fullSusUnsprung = (g: Geo) =>
-  stanchion(g, { x: g.frontAxle.x - 3, y: g.frontAxle.y - g.wheelR * 0.56 }, g.frontAxle);
+const fullSusUnsprung = (g: Geo) => (
+  <>
+    {tracedMask(g, TRACES["full-sus"], "arch-cut-full-sus")}
+    {stanchion(g, steerAxis(g, g.frontAxle.y - 70, 0.36), g.frontAxle, 6)}
+  </>
+);
 
 /* -------------------------------------------------------------------- moped */
 
 /**
- * The moped-style frame, traced from a fat tire mini-moto: a flat deck you put your feet
- * on, a long raked steering column carrying wide swept-back bars, and a bench seat on two
- * struts with a rack over the rear wheel.
- *
- * There is no leg shield and no cowl, because there is no scooter body on this machine - it
- * is a welded tube frame with a seat bolted to the back of it. The deck is the low part, so
- * it is clamped against the rear hub rather than the tire crown: a big tire lifts it off the
- * ground line instead of pushing it up over the wheel.
+ * The mini-bike frame, traced from the owner's studio reference: tall swept
+ * bars, twin rails, a long bench seat and small wheels. The silhouette is the
+ * photo's own outline (white-studio shot, dark subject). Its front tire is
+ * white-on-white and the photo is cropped past it, so the front axle comes
+ * from the config's manual anchor and the runtime arch cut opens the wheel
+ * bay anyway. The pack rides under the bench and the controller under the
+ * seat, where a frame like this carries them. No crank: pegs, not pedals.
  */
-const mopedFront = (g: Geo) => {
-  const deck = Math.min(g.ground - 26, g.rearAxle.y + 4);
-  const topY = Math.min(deck - 76, g.frontAxle.y - g.wheelR - 2);
-  return {
-    deck,
-    top: steerAxis(g, topY, 0.55),
-    crown: steerAxis(g, topY + 30, 0.55),
-    railJoin: steerAxis(g, topY + 48, 0.55),
-  };
-};
+const mopedSprung = (g: Geo) => (
+  <>
+    {tracedSprung(TRACES.moped, "arch-cut-moped")}
+    {/* under the bench: the pack and the controller, where a mini-bike carries them */}
+    {pack(g, 128 - g.packW / 2, 88)}
+    {controller(g, 150, 86)}
+  </>
+);
 
-const mopedSprung = (g: Geo) => {
-  const { rearAxle: ra, frontAxle: fa, wheelR: R } = g;
-  const { deck, top, crown, railJoin } = mopedFront(g);
-  const seatY = Math.min(deck - 40, ra.y - R - 10);
-  const boardBack = ra.x + 30;
-  const boardFront = fa.x - 56;
-  const pivot = { x: ra.x + 52, y: deck - 4 };
-  return (
-    <>
-      {/* the deck, level, with the two rails that close the triangle up to the column */}
-      {tube(`M${boardBack} ${deck} H${boardFront}`, 7)}
-      {tube(`M${boardFront} ${deck} L${railJoin.x} ${railJoin.y}`, 6)}
-      {tube(`M${boardBack - 6} ${deck - 3} L${crown.x} ${crown.y + 6}`, 4)}
-      {/* the column, the stem, and the wide bars with both grips swept back */}
-      {tube(`M${top.x} ${top.y} L${crown.x} ${crown.y}`, 8, STRUCT)}
-      {tube(`M${top.x} ${top.y} v-10`, 4, STRUCT)}
-      {tube(`M${top.x - 22} ${top.y - 10} h40`, 5, STRUCT)}
-      {tube(`M${top.x + 18} ${top.y - 10} q10 4 11 13`, 4.5, STRUCT)}
-      {tube(`M${top.x - 22} ${top.y - 10} q-10 4 -11 13`, 4.5, STRUCT)}
-      {/* the bench on two struts, with the rack that runs off its back end */}
-      {tube(`M${ra.x - 18} ${seatY} L${fa.x - 96} ${seatY + 2}`, 10, STRUCT)}
-      {tube(`M${ra.x - 10} ${seatY + 5} v${(deck - seatY - 5).toFixed(1)}`, 3.4, STRUCT)}
-      {tube(`M${fa.x - 100} ${seatY + 7} l-10 ${(deck - seatY - 7).toFixed(1)}`, 3.4, STRUCT)}
-      {tube(`M${ra.x - 18} ${seatY + 6} L${ra.x - 44} ${seatY + 12}`, 3.4, STRUCT)}
-      {/* the pack under the seat, where this frame actually carries it, and a foot peg
-          instead of a crank - there are no pedals on a machine like this */}
-      {pack(g, ra.x + 34, seatY + 12)}
-      {tube(`M${fa.x - 104} ${deck + 4} h16`, 4.5, STRUCT)}
-      {rearEnd(
-        g,
-        <>
-          {tube(`M${pivot.x} ${pivot.y} L${ra.x} ${ra.y}`, 5)}
-          {tube(`M${pivot.x + 4} ${pivot.y - 18} L${ra.x + 18} ${ra.y - 2}`, 3.4, CYAN)}
-          <circle cx={pivot.x} cy={pivot.y} r="3.2" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
-        </>,
-      )}
-    </>
-  );
-};
-
-const mopedUnsprung = (g: Geo) => {
-  const { frontAxle: fa, wheelR: R } = g;
-  const { crown } = mopedFront(g);
-  const rr = R + 8;
-  const a = pol(fa, rr, -176);
-  const b = pol(fa, rr, -34);
-  return (
-    <>
-      {stanchion(g, { x: crown.x + 2, y: crown.y + 4 }, fa, 6)}
-      {tube(
-        `M${a.x.toFixed(1)} ${a.y.toFixed(1)} A${rr} ${rr} 0 0 1 ${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
-        3.4,
-        STRUCT,
-      )}
-    </>
-  );
-};
+const mopedUnsprung = (g: Geo) => (
+  <>
+    {tracedMask(g, TRACES.moped, "arch-cut-moped")}
+    {/* twin sliders converging on the axle, the way the reference's fork reads */}
+    {stanchion(g, steerAxis(g, g.frontAxle.y - 66, 0.14), { x: g.frontAxle.x - 2, y: g.frontAxle.y }, 5)}
+    {stanchion(g, steerAxis(g, g.frontAxle.y - 66, 0.1), { x: g.frontAxle.x + 3, y: g.frontAxle.y }, 5)}
+  </>
+);
 
 /* ---------------------------------------------------------------- e-moto */
 
 /**
- * The dirt bike / e-moto, traced from a Cemoto-shaped machine: one faceted shroud where an
- * engine would be, a flat seat behind it running into a long tail plate that overhangs the
- * rear wheel, high wide bars with a dash between them, and a long low beak on the forks.
- *
- * No pedals and no crank, because that is what the frame's own note says - a foot peg is
- * drawn in their place.
+ * The dirt bike / e-moto, traced from the owner's studio reference: the photo's
+ * own outline - compact faceted shroud, flat seat overhanging the rear axle, high
+ * wide bars, twin fork stanchions. No pedals and no crank, because that is what
+ * the frame's own note says.
  */
-const motoAxis = (g: Geo) => {
-  const seatY = g.frontAxle.y - g.wheelR - 8;
-  const clampY = seatY - 30;
-  return {
-    seatY,
-    top: steerAxis(g, clampY - 12, 0.51),
-    clamp: steerAxis(g, clampY, 0.51),
-    mid: steerAxis(g, g.frontAxle.y - g.wheelR * 0.75, 0.51),
-  };
-};
-
 const motoSprung = (g: Geo) => {
-  const { rearAxle: ra } = g;
-  const { seatY, top, clamp, mid } = motoAxis(g);
-  /* The mass is a five-sided wedge: a nose that hangs down off the head tube, a belly that
-     dips lowest over the motor, and a rear that rises back to the swingarm pivot. A
-     rectangle here reads as a cargo crate, and a triangle reads as a slash - both were
-     rendered before this shape was. */
-  const noseTop = { x: clamp.x + 4, y: clamp.y + 12 };
-  const noseLow = { x: clamp.x - 8, y: seatY + 44 };
-  const belly = { x: ra.x + 78, y: seatY + 52 };
-  const rearLow = { x: ra.x + 26, y: seatY + 40 };
-  const tank = { x: ra.x + 40, y: seatY + 10 };
-  const shroud = [noseTop, noseLow, belly, rearLow, tank];
-  const cage = { x: ra.x + 44, y: seatY + 14 };
-  const pivot = { x: ra.x + 34, y: seatY + 28 };
+  /* The cyan shock leaning into the swingarm pivot is an overlay: the traced
+     silhouette already carries the frame, so this exists for the legend - cyan
+     is the suspension - and to give the bounce a visual anchor at the rear. */
+  const pivot = { x: g.rearAxle.x + 40, y: g.frontAxle.y - g.wheelR + 38 };
   return (
     <>
-      {/* the column and the fork uppers down to the lower clamp, then the bars above it */}
-      {tube(`M${top.x} ${top.y} L${mid.x} ${mid.y}`, 6, STRUCT)}
-      {tube(`M${mid.x - 11} ${mid.y - 5} h22`, 4, STRUCT)}
-      {tube(`M${clamp.x - 10} ${clamp.y + 5} h20`, 4, STRUCT)}
-      {tube(`M${top.x - 20} ${top.y - 2} h40`, 4.5, STRUCT)}
-      <rect
-        x={top.x + 6}
-        y={top.y - 14}
-        width="17"
-        height="10"
-        rx="3"
-        fill="var(--well-deep)"
-        stroke={STRUCT}
-        strokeWidth="2"
-      />
-      {/* the front number plate, slung under the bars on the column */}
-      <path
-        d={`M${clamp.x - 4} ${clamp.y + 6} q20 6 22 22 q-20 4 -30 -8 z`}
-        fill="var(--well-deep)"
-        stroke={STRUCT}
-        strokeWidth="2.2"
-      />
-      <path
-        d={`M${shroud.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" L ")} Z`}
-        fill="var(--well-deep)"
-        stroke={FRAME}
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      />
-      {/* two facet seams so the mass is a body panel and not a void, and the pack it hides */}
-      {tube(`M${noseTop.x - 12} ${noseTop.y + 16} L${noseLow.x + 8} ${noseLow.y - 4}`, 2.2, STRUCT)}
-      {tube(`M${rearLow.x + 6} ${rearLow.y - 10} L${tank.x + 2} ${tank.y + 12}`, 2.2, STRUCT)}
-      {pack(g, cage.x, cage.y)}
-      {/* the seat behind the tank, and the long tail plate that hangs out over the wheel */}
-      {tube(`M${ra.x + 74} ${seatY - 1} L${ra.x + 4} ${seatY - 1}`, 8, STRUCT)}
-      <path
-        d={`M${ra.x + 8} ${seatY - 5} L${ra.x - 52} ${seatY - 15} L${ra.x - 50} ${seatY - 4} L${ra.x + 6} ${seatY + 4} Z`}
-        fill="var(--well-deep)"
-        stroke={FRAME}
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      {rearEnd(
-        g,
-        <>
-          {tube(`M${pivot.x} ${pivot.y} L${ra.x} ${ra.y}`, 6)}
-          {tube(`M${pivot.x} ${pivot.y + 8} L${ra.x} ${ra.y + 6}`, 4)}
-          {tube(`M${pivot.x - 16} ${pivot.y - 24} L${pivot.x - 34} ${pivot.y - 4}`, 5, CYAN)}
-          <circle cx={pivot.x} cy={pivot.y} r="3.4" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
-        </>,
-      )}
-      {/* a foot peg under the shroud, where a pedal would be */}
-      {tube(`M${pivot.x + 6} ${seatY + 44} h18`, 4, STRUCT)}
+      {tracedSprung(TRACES.moto, "arch-cut-moto")}
+      {tube(`M${pivot.x + 24} ${pivot.y - 22} L${pivot.x - 4} ${pivot.y + 2}`, 5, CYAN)}
+      <circle cx={pivot.x} cy={pivot.y} r="3.4" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
+      {pack(g, 173 - g.packW / 2, 76)}
+      {/* the controller under the seat, behind the shroud the pack lives in */}
+      {controller(g, 100, 78)}
     </>
   );
 };
 
 const motoUnsprung = (g: Geo) => {
-  const { frontAxle: fa, wheelR: R } = g;
-  const { mid } = motoAxis(g);
-  /* The beak is a wedge that hugs the tire, not an arc across it: an outer edge just off the
-     knobs from just past vertical to low-forward, and an inner edge that pulls back to a
-     shorter arc so the whole thing tapers to a point over the front of the wheel. */
-  const rr = R + 7;
-  const ri = rr - 15;
-  const o1 = pol(fa, rr, -104);
-  const o2 = pol(fa, rr, -25);
-  const i2 = pol(fa, ri, -46);
-  const i1 = pol(fa, ri, -110);
-  const n = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+  const mid = steerAxis(g, g.frontAxle.y - 70, 0.55);
   return (
     <>
-      {tube(`M${mid.x} ${mid.y} L${fa.x} ${fa.y}`, 7, CYAN)}
-      <path
-        d={`M${n(o1)} A${rr} ${rr} 0 0 1 ${n(o2)} L${n(i2)} A${ri} ${ri} 0 0 0 ${n(i1)} Z`}
-        fill="var(--well-deep)"
-        stroke={STRUCT}
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
+      {tracedMask(g, TRACES.moto, "arch-cut-moto")}
+      {/* twin stanchions converging on the axle, the way an inverted fork reads */}
+      {stanchion(g, { x: mid.x - 5, y: mid.y }, { x: g.frontAxle.x - 2, y: g.frontAxle.y }, 6)}
+      {stanchion(g, { x: mid.x + 8, y: mid.y }, { x: g.frontAxle.x + 3, y: g.frontAxle.y }, 6)}
     </>
   );
 };
@@ -506,9 +363,11 @@ const motoUnsprung = (g: Geo) => {
  * body nobody has traced and `npm run typecheck` fails instead of drawing a bicycle and
  * looking plausible. The drawing is the only place a builder can see the frame they picked.
  *
- * The shapes are traced from the side of real machines - a fat tire utility e-bike, a fat
- * tire mini-moto, a Surron-shaped e-moto - not from memory, because the differences are the
- * information.
+ * The shapes are traced from the owner's studio reference photos by
+ * scripts/trace-frames.ps1 - threshold, components, boundary walk, simplify -
+ * so each silhouette is the photo's own outline, mapped onto the rig's axles.
+ * The diamond and full-suspension bodies are still drawn by hand; their
+ * silhouettes are ordinary bicycles and the hand is quicker than the camera.
  */
 const BODIES: Record<FrameBody, { sprung: (g: Geo) => ReactNode; unsprung: (g: Geo) => ReactNode }> = {
   diamond: { sprung: diamondSprung, unsprung: diamondUnsprung },
@@ -551,6 +410,9 @@ export function BuildRig({ label, rig }: SceneProps) {
   /* The box: width from watt-hours, so a 500Wh pack is visibly smaller than a 2.5 kWh one. */
   const packW = r ? Math.max(15, Math.min(52, 12 + Math.sqrt(Math.max(0, r.wattHours)) / 3.2)) : 24;
   const packTone = r ? packTint(r.volts) : CYAN;
+  /* The controller: width from the picked board's battery-side amps - a 300A
+     fardriver reads bigger than the 20A board on a townie bike. */
+  const ctrlW = r ? Math.max(14, Math.min(30, 12 + (r.controllerAmps ?? 30) / 8)) : 20;
   /* The hub: opacity and radius both from the rating, because a bigger motor is a hotter one. */
   const hubGlow = r ? Math.max(0.22, Math.min(0.95, r.motorWatts / 9000)) : 0.3;
   const hubR = r ? Math.max(9, Math.min(17, 8 + r.motorWatts / 900)) : 11;
@@ -563,6 +425,7 @@ export function BuildRig({ label, rig }: SceneProps) {
     packW,
     packH: 20,
     packTone,
+    ctrlW,
     drop,
     rearDrop,
     rearShock: r?.rearShock ?? false,

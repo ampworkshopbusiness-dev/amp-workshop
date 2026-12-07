@@ -19,6 +19,9 @@ export interface BuildRigSpec {
   rearTravelMm: number;
   /** Whether the frame has a rear triangle to put a shock in. */
   rearShock: boolean;
+  /** The picked controller's battery-side current rating, in amps. Only the
+   *  build-rig reads it: the controller box in the drawing grows with it. */
+  controllerAmps?: number;
 }
 
 export interface SceneProps {

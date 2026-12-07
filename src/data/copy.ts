@@ -691,13 +691,14 @@ export const copy = {
           "Pick a motor, a controller, a pack, a tire, a frame and a fork, then say how you ride. It works out how far one charge takes you at the speed you actually hold, how long that is in the saddle, how fast the build would go, and roughly what the parts cost.",
         rigTitle: "The bike those parts make",
         rigLabel:
-          "Side view of the build: the wheel is the tire you picked, the box is the pack, the glow is the motor, and the frame sits on the wheels by the travel you picked.",
+          "Side view of the build: the wheel is the tire you picked, the box is the pack, the glow is the motor, the rose box under the seat is the controller, and the frame sits on the wheels by the travel you picked.",
         /** What each color in that drawing stands for. The pack's is volts, not quality. */
         legend: {
           frame: "frame",
           motor: "motor",
           pack: "pack, by volts",
           suspension: "suspension",
+          controller: "controller",
           tire: "tire",
         },
         groups: {
