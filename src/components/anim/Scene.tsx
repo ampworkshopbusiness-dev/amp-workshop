@@ -74,6 +74,8 @@ export function Scene({
   bare,
   thumb,
   rig,
+  motorKind,
+  sprocketRatio,
 }: {
   animation: AnimationKey;
   fault?: string;
@@ -109,6 +111,10 @@ export function Scene({
   thumb?: boolean;
   /** The parts a live drawing is built from - only `build-rig` reads it. */
   rig?: BuildRigSpec;
+  /** Motor kind for the tuning lab animation: hub motors grow the wheel, mid-drives shift the sprocket. */
+  motorKind?: "hub-dd" | "hub-geared" | "mid";
+  /** Sprocket ratio for the tuning lab animation - scales the outer ring radius. */
+  sprocketRatio?: number;
 }) {
   const box = useRef<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -186,7 +192,7 @@ export function Scene({
         style={{ background: "var(--well-deep)", maxWidth }}
       >
         {/* remounting on a new fault resets the controls to the authored state */}
-        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} />
+        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} motorKind={motorKind} sprocketRatio={sprocketRatio} />
       </figure>
     </BareScene.Provider>
   );
