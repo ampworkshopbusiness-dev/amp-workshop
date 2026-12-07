@@ -12,6 +12,9 @@
 /tuning /labs?lab=limits 301
 /speed /labs?lab=speed 301
 
-# SPA deep links. Without this, a shared /guide/ebike-hub-motor-clicking URL
-# returns 404 on Cloudflare Pages and Netlify because no such file exists.
-/* /index.html 200
+# The two client-only routes have no file of their own: the shell answers them
+# and React picks the page. Everything else that matches no file falls through to
+# dist/404.html with a real 404 status - the guides are pre-rendered now, so the
+# blanket SPA catch-all would only turn mistyped URLs into soft-404 home pages.
+/account /index.html 200
+/dev /index.html 200

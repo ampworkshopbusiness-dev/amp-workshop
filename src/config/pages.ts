@@ -157,7 +157,7 @@ function passesMeta(): PageMeta {
   return {
     title: `Membership - ${site.brand}`,
     description:
-      "Finding out what's wrong stays free. The membership opens every paid teardown, takes 10% off labour on a repair, and gets email replies on your own diagnosis. $12/month or $99/year, cancel anytime.",
+      "Finding out what's wrong stays free. The membership opens every paid teardown, takes 10% off labor on a repair, and gets email replies on your own diagnosis. $12/month or $99/year, cancel anytime.",
     path: "/passes",
     type: "website",
     image: absolute("/og.png"),
@@ -190,6 +190,23 @@ function accountMeta(): PageMeta {
     title: `Your membership - ${site.brand}`,
     description: "See the membership on this browser, change the plan, or cancel at the end of the paid period.",
     path: "/account",
+    type: "website",
+    image: "",
+    noindex: true,
+  };
+}
+
+/**
+ * The catch-all's own head, used only for `dist/404.html`. A mistyped URL should
+ * answer 404 with a page that says so - not the home page's title wearing a 200 -
+ * and a 404 file must never carry a canonical or an OG URL, because neither of
+ * those addresses exists.
+ */
+export function notFoundMeta(): PageMeta {
+  return {
+    title: `Page not found - ${site.brand}`,
+    description: "That address does not exist. The troubleshooter, the guides and the repair service are all one click from the home page.",
+    path: "/404",
     type: "website",
     image: "",
     noindex: true,

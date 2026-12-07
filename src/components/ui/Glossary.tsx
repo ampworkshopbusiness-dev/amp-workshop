@@ -174,11 +174,15 @@ function Term({ word, entry }: { word: string; entry: { means: string } }) {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Spelled variants that underline the entry filed under another key. The corpus
+ *  hyphenates "cut-off" far more often than it writes "cutoff", and a reader who
+ *  taps the hyphenated spelling deserves the same definition. */
+const GLOSS_ALIASES: Record<string, string> = { "cut-off": "cutoff" };
 /** Longest key first, so "phase current" wins over a shorter overlapping key. */
-const GLOSS_KEYS = Object.keys(GLOSSARY).sort((a, b) => b.length - a.length);
+const GLOSS_KEYS = [...Object.keys(GLOSSARY), ...Object.keys(GLOSS_ALIASES)].sort((a, b) => b.length - a.length);
 const GLOSS_RE = new RegExp(`\\b(${GLOSS_KEYS.map(escapeRe).join("|")})\\b`, "gi");
 /** Matched text can be any case; the entry is filed under its authored spelling. */
-const GLOSS_BY_LOWER = new Map(GLOSS_KEYS.map((k) => [k.toLowerCase(), k]));
+const GLOSS_BY_LOWER = new Map(GLOSS_KEYS.map((k) => [k.toLowerCase(), GLOSS_ALIASES[k] ?? k]));
 
 /**
  * Underline the first appearance of each jargon word in one block of prose.

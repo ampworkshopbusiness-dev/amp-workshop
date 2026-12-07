@@ -570,7 +570,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [45, 260],
         animation: "fork-damping",
         explanation:
-          "Cheap coil-over shocks on commuter and kids' bikes often have very little damping at all from the factory - a spring and a sealed tube with oil enough to lubricate, not to control. When the seal weeps, even that goes. The tell is the rebound test: the spring returns whatever the oil is doing, so a shock that keeps oscillating or packs lower with each hit has lost control rather than support. Replacement is usually the honest answer on a budget shock; rebuilding one only makes sense if the unit is serviceable and worth the labour.",
+          "Cheap coil-over shocks on commuter and kids' bikes often have very little damping at all from the factory - a spring and a sealed tube with oil enough to lubricate, not to control. When the seal weeps, even that goes. The tell is the rebound test: the spring returns whatever the oil is doing, so a shock that keeps oscillating or packs lower with each hit has lost control rather than support. Replacement is usually the honest answer on a budget shock; rebuilding one only makes sense if the unit is serviceable and worth the labor.",
         fix: {
           steps: [
             {

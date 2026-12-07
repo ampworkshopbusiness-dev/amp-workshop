@@ -25,7 +25,7 @@ const CHEMS = [
     ahMax: 5.5,
     ahDefault: 3,
     sDefault: 13,
-    sMax: 33,
+    sMax: 32,
     tail: "Li-ion stores the most energy for the weight, and its protection board is what decides where the top and bottom actually are.",
   },
   {
@@ -54,7 +54,7 @@ const CHEMS = [
     ahDefault: 12,
     sDefault: 4,
     sMax: 10,
-    tail: "Lead-acid wants charging after every ride. Left discharged, the plates sulphate and the capacity does not come back.",
+    tail: "Lead-acid wants charging after every ride. Left discharged, the plates sulfate and the capacity does not come back.",
   },
 ] as const;
 

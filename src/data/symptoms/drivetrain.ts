@@ -414,7 +414,7 @@ export const drivetrainSymptoms: Symptom[] = [
         severity: "cosmetic",
         diyLevel: "zero-tools",
         timeEst: "Understanding, not repair",
-        costEstUsd: [0, 0],
+        costEstUsd: [0, 30],
         animation: "sensor-ring",
         explanation:
           "A cadence sensor puts out pulses. It can't tell how hard you're pushing, and at low crank speed they arrive slowly: a one-magnet ring at 40 revolutions per minute gives one pulse every 1.5 seconds. So the controller waits, checks which way you're turning, and estimates your cadence before feeding the motor. That costs two to six tenths of a second - longer from a dead stop, shorter once you're spinning. The wait is deliberate: without it the bike would launch the moment you leaned on a pedal at a light. More magnets and Hall sensors shorten it; torque sensors skip it by reading force directly. A consistent, smooth, repeatable beat means nothing is broken. Pedal half a turn early at lights and launch in an easier gear.",
@@ -1111,7 +1111,7 @@ export const drivetrainSymptoms: Symptom[] = [
             },
             {
               title: "Break the chain in properly, then measure again in a month",
-              body: "New chains wear fastest in the first few hundred miles, while the surfaces bed in. Clean and oil it properly: dry the chain after washing, oil the rollers, then wipe off the excess. An oily outside pulls in the grit that does the wearing. Re-check wear after a few weeks. If it has jumped to 0.5% in a fortnight, the cassette was already worn and is dragging the new chain down with it.",
+              body: "New chains wear fastest in the first few hundred miles, while the surfaces bed in. Clean and oil it properly: dry the chain after washing, oil the rollers, then wipe off the excess. An oily outside pulls in the grit that does the wearing. Re-check wear after a few weeks. If it has jumped to 0.5% in two weeks, the cassette was already worn and is dragging the new chain down with it.",
             },
           ],
           parts: [
@@ -1323,7 +1323,7 @@ export const drivetrainSymptoms: Symptom[] = [
             },
             {
               title: "Reset the limits and the indexing",
-              body: "Wind the barrel adjuster back to its middle. Set the high and low limit screws so the chain sits centered under the smallest and largest cogs, with no rub and no overshoot into the spokes. Then index one click at a time while pedalling lightly. If it only shifts correctly with the barrel almost fully out, the cable or housing needs replacing, not adjusting.",
+              body: "Wind the barrel adjuster back to its middle. Set the high and low limit screws so the chain sits centered under the smallest and largest cogs, with no rub and no overshoot into the spokes. Then index one click at a time while pedaling lightly. If it only shifts correctly with the barrel almost fully out, the cable or housing needs replacing, not adjusting.",
               caution:
                 "Never test the limit screws with the wheel in the bike and the chain running towards the spokes. Check the low limit by hand, with the cranks turned backwards and the chain off, or with the chain on the largest cog only.",
             },
@@ -1447,7 +1447,7 @@ export const drivetrainSymptoms: Symptom[] = [
             },
             {
               title: "Get it assessed before authorizing anything",
-              body: "Internal freewheels can often only be serviced by the drive unit's maker, or by a specialist with the right pawl and spring set. On some units, replacing the freewheel means opening a sealed motor. Ask for a written diagnosis of the drive unit before you approve a repair, and compare it with the cost of a replacement wheel. Sometimes the whole wheel costs less than the labour.",
+              body: "Internal freewheels can often only be serviced by the drive unit's maker, or by a specialist with the right pawl and spring set. On some units, replacing the freewheel means opening a sealed motor. Ask for a written diagnosis of the drive unit before you approve a repair, and compare it with the cost of a replacement wheel. Sometimes the whole wheel costs less than the labor.",
             },
           ],
           parts: [

@@ -507,7 +507,7 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               title: "Fit new pads and bed them in",
-              body: "Put a film of high-temperature paste on the pad backing ears only - never near the friction face. Refit the retaining pin and spring, center the caliper, then bed the pads in on a quiet road: ten or fifteen firm stops from around 15 mph, each down to walking pace, with a couple of minutes to cool between. This lays an even layer of pad material on the rotor. Skip it and new pads can squeal or feel weak for a fortnight.",
+              body: "Put a film of high-temperature paste on the pad backing ears only - never near the friction face. Refit the retaining pin and spring, center the caliper, then bed the pads in on a quiet road: ten or fifteen firm stops from around 15 mph, each down to walking pace, with a couple of minutes to cool between. This lays an even layer of pad material on the rotor. Skip it and new pads can squeal or feel weak for a few weeks.",
             },
           ],
           parts: [

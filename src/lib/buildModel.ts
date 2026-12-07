@@ -185,7 +185,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
     wattHours: wh,
     usableWh: wh * e.usableShare,
     priceUsd: Math.max(e.packFloorUsd, Math.round(wh * e.pricePerWh)),
-    maxVolts: Math.round(c.series * e.cellFullVolts),
+    maxVolts: Math.round(c.series * e.cellFullVolts * 10) / 10,
     weightLb: (wh / 100) * e.lbPer100Wh,
   };
 
@@ -253,7 +253,21 @@ export function planBuild(c: BuildChoices): BuildPlan {
       usd: susp.priceUsd,
       note: "changes weight and cost, not speed or range",
     },
-    { label: `${pack.volts}V ${pack.ampHours.toFixed(1)}Ah pack`, usd: pack.priceUsd, note: `about $${e.pricePerWh} per watt-hour, prebuilt` },
+    /*
+     * The label quotes the nominal volts the watt-hours are computed from, with the
+     * marketing bucket beside it: 46.8V x 12.8Ah closes against the 599Wh printed
+     * elsewhere, while "48V" next to the same figure reads like math that doesn't
+     * add up. The per-watt-hour note only states the rate when the rate actually
+     * sets the price - a small pack pays the floor, which is a different sentence.
+     */
+    {
+      label: `${nomV}V ${pack.ampHours.toFixed(1)}Ah pack (${pack.volts}V-class)`,
+      usd: pack.priceUsd,
+      note:
+        Math.round(wh * e.pricePerWh) < e.packFloorUsd
+          ? `the $${e.packFloorUsd} prebuilt floor - small packs pay more per watt-hour`
+          : `about $${e.pricePerWh} per watt-hour, prebuilt`,
+    },
     { label: "Wheel, tire and tube", usd: wheel.priceUsd, note: "leave it out if the kit arrives laced into a rim" },
     { label: "Display, throttle, sensors, cabling", usd: e.sundriesUsd, note: "the line every budget build forgets" },
   ];

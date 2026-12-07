@@ -149,7 +149,7 @@ export const faultClasses: FaultClass[] = [
   {
     id: "mosfet",
     name: "Controller MOSFET failure",
-    aka: ["motor drags when off", "burnt smell", "Err 30", "wheel hard to spin"],
+    aka: ["motor drags when off", "burnt smell", "wheel hard to spin"],
     tone: "var(--danger)",
     animation: "controller-board",
     fault: "mosfet",
@@ -180,7 +180,7 @@ export const faultClasses: FaultClass[] = [
   {
     id: "hall",
     name: "Hall sensor fault",
-    aka: ["motor hums but nothing turns", "jerks on takeoff", "Err 01", "Err 64"],
+    aka: ["motor hums but nothing turns", "jerks on takeoff"],
     tone: "var(--info)",
     animation: "sensor-ring",
     severity: "moderate",
@@ -217,7 +217,7 @@ export const faultClasses: FaultClass[] = [
   {
     id: "stall",
     name: "Stall / locked rotor",
-    aka: ["clicks then nothing", "no torque from a stop", "Err 02", "assist cuts at low speed"],
+    aka: ["clicks then nothing", "no torque from a stop", "assist cuts at low speed"],
     tone: "var(--cyan)",
     animation: "hub-motor",
     severity: "moderate",
@@ -232,7 +232,7 @@ export const faultClasses: FaultClass[] = [
       "Listen for a rattle from a geared hub while spinning backwards. Shed planetary teeth feel like a hard stop in one direction only.",
     ],
     fix: "Clear the mechanical bind, then clear the code. A stall that keeps coming back shortens motor life even when the protection saves it, so treat a repeat as a real fault rather than a nuisance.",
-    escalate: "A geared hub with broken planets, or a hub bearing that has play, is a wheel-off job. The planetary set is a cheap part; the labour and the wrong-parts risk are not.",
+    escalate: "A geared hub with broken planets, or a hub bearing that has play, is a wheel-off job. The planetary set is a cheap part; the labor and the wrong-parts risk are not.",
     relatedSymptoms: ["hub-noise", "motor-dead", "chain-skip", "brake-feel"],
   },
   {
@@ -269,7 +269,7 @@ export const faultClasses: FaultClass[] = [
   {
     id: "overspeed",
     name: "Overspeed limit",
-    aka: ["cuts out above 25 km/h", "power drops at top speed", "Err 61", "speed reads wildly wrong"],
+    aka: ["cuts out above 25 km/h", "power drops at top speed", "speed reads wildly wrong"],
     tone: "var(--violet)",
     animation: "display-mock",
     severity: "minor",

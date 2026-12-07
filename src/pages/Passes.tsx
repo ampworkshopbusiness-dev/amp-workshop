@@ -169,9 +169,9 @@ export function Passes() {
       )}
       {state === "cancelled" && (
         <div className="panel" style={{ padding: 15, marginBottom: 18 }}>
-          <strong style={{ fontSize: 15 }}>{copy.passes.cancelledTitle}</strong>
+          <strong style={{ fontSize: 15 }}>{copy.passes.canceledTitle}</strong>
           <p className="muted" style={{ margin: "5px 0 0", fontSize: 14, lineHeight: 1.65 }}>
-            {copy.passes.cancelledBody}
+            {copy.passes.canceledBody}
           </p>
         </div>
       )}

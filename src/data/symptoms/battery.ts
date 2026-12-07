@@ -131,7 +131,7 @@ export const batterySymptoms: Symptom[] = [
           "Read the date on the label, or guess when you first used it.",
           "Roughly count full charge cycles. A daily commuter uses about 250 a year.",
           "Feel the case after a ride: warm is normal, hot enough to avoid holding is not.",
-          "Check whether your charger stops at ~42.0V (full) or ~41.0V (long-life mode) for a 36V/10S pack. That is 46.8V for 48V/13S and 54.6V for 52V/14S.",
+          "Check whether your charger stops at ~42.0V (full) or ~41.0V (long-life mode) for a 36V/10S pack. That is 54.6V for 48V/13S and 58.8V for 52V/14S.",
         ],
         tools: ["Charger label or a multimeter across the charge port"],
         answers: [
@@ -593,7 +593,7 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [0, 35],
         animation: "circuit-flow",
         explanation:
-          "Displays, USB ports, alarms and trackers, lights on an always-live rail, even a half-pressed brake lever - they keep drawing milliamps to amps the whole time. A 100 mA standby drain sounds small until it has taken 2.4 Ah out of the pack over a work week, enough for the controller's undervoltage lockout to trip on Saturday's first hill. Cold also speeds up self-discharge in an old pack, which muddies the diagnosis.",
+          "Displays, USB ports, alarms and trackers, lights on an always-live rail, even a half-pressed brake lever - they keep drawing milliamps to amps the whole time. A 100 mA standby drain sounds small until you do the sum: 2.4 Ah a day, about 12 Ah over a work week parked, enough for the controller's undervoltage lockout to trip on Saturday's first hill. Cold also speeds up self-discharge in an old pack, which muddies the diagnosis.",
         fix: {
           steps: [
             {
