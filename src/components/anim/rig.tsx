@@ -454,6 +454,74 @@ export function BuildRig({ label, rig }: SceneProps) {
       <defs>
         <GlowFilter id="hub-glow" stdDeviation={4} />
       </defs>
+
+      {/* Background wall with tools */}
+      <g opacity="0.2">
+        {/* Wall line */}
+        <line x1="0" y1="40" x2="320" y2="40" stroke={STRUCT} strokeWidth="0.5" strokeDasharray="2 4" />
+        {/* Wrenches hanging */}
+        <g transform="translate(20, 25)">
+          <rect x="-1" y="0" width="2" height="12" rx="1" fill={STRUCT} />
+          <circle cx="0" cy="12" r="3" fill="none" stroke={STRUCT} strokeWidth="1.5" />
+        </g>
+        <g transform="translate(35, 28)">
+          <rect x="-1.5" y="0" width="3" height="10" rx="1" fill={STRUCT} />
+          <path d="M-2 10 L2 10 L1 14 L-1 14 Z" fill={STRUCT} />
+        </g>
+        {/* Screwdriver */}
+        <g transform="translate(50, 22)">
+          <rect x="-0.8" y="0" width="1.6" height="15" fill={STRUCT} />
+          <rect x="-2" y="15" width="4" height="6" rx="1" fill={STRUCT} />
+        </g>
+        {/* Pliers */}
+        <g transform="translate(280, 26)">
+          <path d="M-2 0 L-1 8 L1 8 L2 0" fill={STRUCT} />
+          <circle cx="0" cy="8" r="1.5" fill={STRUCT} />
+          <path d="M-1 8 L-2 14 M1 8 L2 14" stroke={STRUCT} strokeWidth="1.5" />
+        </g>
+      </g>
+
+      {/* Detailed battery pack with individual cells */}
+      <g transform="translate(130 - g.packW / 2, 54)">
+        {/* Pack outer case */}
+        <rect x="0" y="0" width={g.packW} height={g.packH} rx="4" fill={`color-mix(in oklab, ${g.packTone} 20%, var(--well-deep))`} stroke={g.packTone} strokeWidth="1.5" />
+        {/* Individual cells visible inside */}
+        {Array.from({ length: Math.floor(g.packW / 6) }).map((_, i) => (
+          <g key={i}>
+            <rect x={2 + i * 6} y="3" width="5" height={g.packH - 6} rx="1" fill={`color-mix(in oklab, ${g.packTone} 40%, var(--well-deep))`} stroke={g.packTone} strokeWidth="0.8" opacity="0.7" />
+            {/* Cell voltage indicator - varies randomly */}
+            <rect x={3 + i * 6} y={g.packH - 5} width="3" height="2" fill={g.packTone} opacity="0.8">
+              <animate attributeName="opacity" values="0.8;0.4;0.9;0.6;0.8" dur={`${2 + i * 0.3}s`} repeatCount="indefinite" />
+            </rect>
+          </g>
+        ))}
+      </g>
+
+      {/* Voltmeter probing a random cell */}
+      <g transform="translate(130 - g.packW / 2 + 15, 50)">
+        {/* Voltmeter body */}
+        <rect x="-8" y="-12" width="16" height="10" rx="2" fill="var(--well-deep)" stroke={VOLT} strokeWidth="1.2" />
+        {/* Display */}
+        <rect x="-6" y="-10" width="12" height="6" rx="1" fill={VOLT} opacity="0.3" />
+        <text x="0" y="-6" textAnchor="middle" fill={VOLT} fontSize="5" fontFamily="var(--font-mono)">
+          <animate attributeName="opacity" values="1;0.6;1" dur="1.5s" repeatCount="indefinite" />
+          V
+        </text>
+        {/* Probe wires */}
+        <path d="M-4 -2 Q-6 5 -3 8" fill="none" stroke={DANGER} strokeWidth="1" />
+        <path d="M4 -2 Q6 5 3 8" fill="none" stroke={FRAME} strokeWidth="1" />
+        {/* Probe tips touching cells */}
+        <circle cx="-3" cy="8" r="1" fill={DANGER} />
+        <circle cx="3" cy="8" r="1" fill={FRAME} />
+      </g>
+
+      {/* Phase wires from controller to motor wheel */}
+      <g opacity="0.5">
+        <path d={`M${100 + g.ctrlW} 85 Q${rearAxle.x - 20} ${rearAxle.y - 10} ${rearAxle.x - hubR} ${rearAxle.y}`} fill="none" stroke={DANGER} strokeWidth="2" strokeLinecap="round" />
+        <path d={`M${100 + g.ctrlW + 3} 85 Q${rearAxle.x - 18} ${rearAxle.y - 8} ${rearAxle.x - hubR + 2} ${rearAxle.y + 2}`} fill="none" stroke={VOLT} strokeWidth="2" strokeLinecap="round" />
+        <path d={`M${100 + g.ctrlW + 6} 85 Q${rearAxle.x - 16} ${rearAxle.y - 6} ${rearAxle.x - hubR + 4} ${rearAxle.y + 4}`} fill="none" stroke={CYAN} strokeWidth="2" strokeLinecap="round" />
+      </g>
+
       <path d={`M0 ${ground} H320`} stroke={FRAME} strokeWidth="1.6" />
       <ellipse cx={(rearAxle.x + frontAxle.x) / 2} cy={ground + 4} rx={wheelR * 3.1} ry="5" fill="rgb(0 0 0 / 0.45)" />
 
@@ -677,6 +745,44 @@ export function BuildRig({ label, rig }: SceneProps) {
               <line x1={150} y1={ground - 5} x2={145} y2={ground + 3} stroke={STRUCT} strokeWidth="1.2" strokeDasharray="2 2" opacity="0.2" />
             </>
           )}
+        </g>
+      )}
+
+      {/* Mods lab: stickman mechanic and treadmill/dyno */}
+      {(weight > 0 || cooling > 0 || aero > 0 || shunt > 0) && (
+        <g>
+          {/* Treadmill/dyno platform under the wheels */}
+          <rect x={rearAxle.x - 20} y={ground - 2} width={frontAxle.x - rearAxle.x + 40} height="8" rx="2" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.5" />
+          {/* Treadmill rollers */}
+          <circle cx={rearAxle.x - 10} cy={ground + 2} r="3" fill={STRUCT} />
+          <circle cx={frontAxle.x + 10} cy={ground + 2} r="3" fill={STRUCT} />
+          {/* Strap-down points */}
+          <line x1={rearAxle.x - 15} y1={ground - 2} x2={rearAxle.x - 5} y2={rearAxle.y + 10} stroke={DANGER} strokeWidth="1.5" strokeDasharray="3 2" opacity="0.6" />
+          <line x1={frontAxle.x + 15} y1={ground - 2} x2={frontAxle.x + 5} y2={frontAxle.y + 10} stroke={DANGER} strokeWidth="1.5" strokeDasharray="3 2" opacity="0.6" />
+
+          {/* Stickman mechanic sitting behind the bike */}
+          <g transform="translate(160, 100)">
+            {/* Head */}
+            <circle cx="0" cy="0" r="6" fill="none" stroke={STRUCT} strokeWidth="1.8" />
+            {/* Body */}
+            <line x1="0" y1="6" x2="0" y2="25" stroke={STRUCT} strokeWidth="2" />
+            {/* Legs sitting */}
+            <path d="M0 25 L-8 35 L-10 45" fill="none" stroke={STRUCT} strokeWidth="2" strokeLinecap="round" />
+            <path d="M0 25 L8 35 L10 45" fill="none" stroke={STRUCT} strokeWidth="2" strokeLinecap="round" />
+            {/* Arms holding tools - animated to move back and forth */}
+            <g>
+              <animateTransform attributeName="transform" type="rotate" values="0 0 15;-15 0 15;0 0 15" dur="2s" repeatCount="indefinite" />
+              {/* Left arm */}
+              <path d="M0 12 L-12 20 L-18 18" fill="none" stroke={STRUCT} strokeWidth="2" strokeLinecap="round" />
+              {/* Right arm holding wrench */}
+              <path d="M0 12 L12 18 L20 15" fill="none" stroke={STRUCT} strokeWidth="2" strokeLinecap="round" />
+              {/* Wrench in hand */}
+              <g transform="translate(20, 15)">
+                <rect x="-1" y="-8" width="2" height="12" rx="1" fill={VOLT} />
+                <circle cx="0" cy="-8" r="3" fill="none" stroke={VOLT} strokeWidth="1.5" />
+              </g>
+            </g>
+          </g>
         </g>
       )}
     </svg>
