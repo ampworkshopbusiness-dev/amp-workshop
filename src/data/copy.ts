@@ -1066,6 +1066,9 @@ export const copy = {
     whoTitle: "Who you're booking",
     whoBody:
       "Amp Workshop is one person with a van, a meter and a bench. No call centre, no script: you get a plain answer about whether the repair is worth doing, and the same person does the work.",
+    /** The image comes from the owner's own Marketplace listing - never invented. */
+    whoPhotoAlt: "Amp Workshop's mobile bench, from the Marketplace listing",
+    marketplaceCta: "See the Marketplace listing",
     /** The worked examples are a table now, not two sentences around a sum. */
     exampleNear: "90-minute wiring repair near the base",
     exampleFar: "Same job at the edge of the radius",

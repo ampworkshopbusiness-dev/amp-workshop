@@ -10,6 +10,9 @@ import type { AnimationKey } from "../data/types";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 
+/** The owner's own listing - the source of the bench photo and the lead flow. */
+const MARKETPLACE_URL = "https://www.facebook.com/marketplace/item/2758751707890862";
+
 /**
  * What a visit covers, described by the work rather than by an invented flat
  * price. Billing is hourly (`site.service`), so the honest number is the rate
@@ -67,13 +70,28 @@ export function Service() {
             background: "linear-gradient(180deg, color-mix(in oklab, var(--cyan) 8%, var(--panel)), var(--panel))",
           }}
         >
+          <img
+            src="/img/bench-listing.jpg"
+            alt={copy.service.whoPhotoAlt}
+            style={{ width: "100%", maxHeight: 210, objectFit: "cover", borderRadius: 10, border: "1px solid var(--line)" }}
+          />
           <strong style={{ fontSize: 14.5 }}>{copy.service.whoTitle}</strong>
           <p className="muted" style={{ margin: 0, fontSize: 13.8, lineHeight: 1.65 }}>
             {copy.service.whoBody}
           </p>
-          <a href={`mailto:${site.contactEmail}`} style={{ color: "var(--volt)", fontSize: 13.4, justifySelf: "start" }}>
-            {site.contactEmail}
-          </a>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <a href={`mailto:${site.contactEmail}`} style={{ color: "var(--volt)", fontSize: 13.4 }}>
+              {site.contactEmail}
+            </a>
+            <a
+              href={MARKETPLACE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "var(--info)", fontSize: 13.4 }}
+            >
+              {copy.service.marketplaceCta}
+            </a>
+          </div>
         </div>
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap", alignItems: "center", marginTop: 14 }}>
           <span className="muted" style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>
