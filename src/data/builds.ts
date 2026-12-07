@@ -21,6 +21,8 @@
  * a root), so a corrected price becomes a published leaf rather than a rebuild.
  */
 
+import type { FrameBody } from "./types";
+
 export type KitKind = "hub-dd" | "hub-geared" | "mid";
 
 export interface MotorKit {
@@ -497,6 +499,12 @@ export interface FrameChoice {
   addedWeightLb: number;
   maxTireIn: number;
   rearShock: boolean;
+  /**
+   * Which silhouette the build lab draws for this frame. Structural, not prose: the
+   * registry in `src/components/anim/rig.tsx` is typed against it, so a new frame that
+   * does not name a traced body fails the build rather than showing a bicycle.
+   */
+  body: FrameBody;
   note: string;
 }
 
@@ -508,6 +516,7 @@ export const frames: FrameChoice[] = [
     addedWeightLb: 33,
     maxTireIn: 26.6,
     rearShock: false,
+    body: "diamond",
     note: "The ordinary mountain-bike frame a hub kit gets bolted into. Nothing to flex, nothing to service.",
   },
   {
@@ -517,6 +526,7 @@ export const frames: FrameChoice[] = [
     addedWeightLb: 38,
     maxTireIn: 27.0,
     rearShock: false,
+    body: "fat-diamond",
     note: "Wide rear spacing for a four-inch tire, which is the whole reason to buy it.",
   },
   {
@@ -526,6 +536,7 @@ export const frames: FrameChoice[] = [
     addedWeightLb: 46,
     maxTireIn: 20.8,
     rearShock: true,
+    body: "moped",
     note: "Small wheels, a long body and a seat that carries two. Heavy, and it steers like it.",
   },
   {
@@ -535,6 +546,7 @@ export const frames: FrameChoice[] = [
     addedWeightLb: 43,
     maxTireIn: 29.2,
     rearShock: true,
+    body: "full-sus",
     note: "Rear travel soaks up what a hardtail sends to your hands. The linkages are the maintenance.",
   },
   {
@@ -544,6 +556,7 @@ export const frames: FrameChoice[] = [
     addedWeightLb: 58,
     maxTireIn: 26.2,
     rearShock: true,
+    body: "moto",
     note: "Motorcycle geometry with a hub where an engine goes. No pedals to speak of, so no assist laws to hide behind.",
   },
 ];

@@ -512,6 +512,7 @@ export function BuildLab() {
               maxWidth={430}
               label={p.rigLabel}
               rig={{
+                body: plan.frame.body,
                 tireDiameterIn: plan.wheel.tireDiameterIn,
                 wattHours: plan.pack.wattHours,
                 volts: plan.pack.volts,

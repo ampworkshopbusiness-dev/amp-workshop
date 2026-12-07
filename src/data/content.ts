@@ -82,6 +82,7 @@ export const STRUCTURAL_KEYS = new Set([
   "categoryId",
   "kind",
   "animation",
+  "body",
   "requires",
   "weight",
   "evidence",
