@@ -348,6 +348,7 @@ export function TuningLab() {
         label={copy.labs.tuning.sceneLabel}
         motorKind={chosenMotor.kind}
         sprocketRatio={cfg.ratioMult}
+        tireTexture={cfg.textureId}
       />
 
       <Group title={p.objectiveTitle} note={p.objectiveNote}>

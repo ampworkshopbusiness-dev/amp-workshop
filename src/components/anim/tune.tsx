@@ -58,13 +58,20 @@ const SPOKES = [0, 72, 144, 216, 288];
  */
 const SPROCKET_GROWTH_PER_TENTH = 3;
 
-export function TuneGears({ label, motorKind, sprocketRatio }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number }) {
+export function TuneGears({ label, motorKind, sprocketRatio, tireTexture }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number; tireTexture?: string }) {
   const isMid = motorKind === "mid";
   const ratio = sprocketRatio ?? 1;
   const sprocketGrowth = Math.max(0, (ratio - 1) * 10) * SPROCKET_GROWTH_PER_TENTH;
   const ringRadius = RING.map((r) => r + sprocketGrowth);
   /** Hub motors grow the rear wheel instead of the sprocket - the motor is the wheel. */
   const hubWheelGrowth = isMid ? 0 : sprocketGrowth;
+
+  /**
+   * Tire texture changes the wheel's visual tread pattern.
+   * Knobbies get a dashed stroke, dual sport gets a lighter dash, super motor gets a subtle dash,
+   * and slicks get a solid stroke.
+   */
+  const tireStrokeDash = tireTexture === "knobby" ? "8 6" : tireTexture === "dual" ? "5 4" : tireTexture === "supermoto" ? "3 3" : "none";
 
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
@@ -73,7 +80,7 @@ export function TuneGears({ label, motorKind, sprocketRatio }: SceneProps & { mo
       {/* the wheel, and nothing on this page changes its rate - the speed being held */}
       <g>
         <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={DUR} calcMode="linear" repeatCount="indefinite" />
-        <circle cx="240" cy="130" r={WHEEL + hubWheelGrowth} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" />
+        <circle cx="240" cy="130" r={WHEEL + hubWheelGrowth} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" strokeDasharray={tireStrokeDash} />
         {SPOKES.map((deg) => (
           <line
             key={deg}

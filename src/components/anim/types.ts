@@ -36,4 +36,6 @@ export interface SceneProps {
   motorKind?: "hub-dd" | "hub-geared" | "mid";
   /** Sprocket ratio for the tuning lab - scales the outer ring radius. Only mid-drives use this. */
   sprocketRatio?: number;
+  /** Tire texture for the tuning lab - changes the wheel's visual tread pattern. */
+  tireTexture?: string;
 }
