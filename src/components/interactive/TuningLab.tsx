@@ -1,11 +1,32 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { controllers } from "../../data/builds";
-import { TUNE_STOCK } from "../../data/tunes";
+import {
+  buildEstimates,
+  controllers,
+  effortChoices,
+  frames,
+  motorKits,
+  wheelChoices,
+} from "../../data/builds";
 import { copy } from "../../data/copy";
-import { TUNE_LIMITS } from "../../data/tunes";
-import { planTune, tuneList, tuneOf, type TuneIssue } from "../../lib/tuneModel";
-import { PULL_REF_MPH } from "../../lib/speedModel";
+import {
+  TUNE_CONTROLS,
+  TUNE_LIMITS,
+  TUNE_OBJECTIVES,
+  TUNE_POSTURES,
+  TUNE_SERIES,
+  type TuneObjectiveId,
+} from "../../data/tunes";
 import { useLabField } from "../../lib/customer";
+import {
+  TUNE_DEFAULTS,
+  applyTuneChanges,
+  controlValue,
+  planTune,
+  tuneOf,
+  withControl,
+  type TuneConfig,
+  type TuneIssue,
+} from "../../lib/tuneModel";
 import { Slider } from "./LimitLab";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
@@ -15,68 +36,179 @@ const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
 const DANGER = "var(--danger)";
 const BLUE = "var(--info)";
-const CYAN = "var(--cyan)";
 
 const p = copy.labs.tuning.panel;
+const OBJECTIVES = Object.keys(TUNE_OBJECTIVES) as TuneObjectiveId[];
+const HARD = new Set(["overvolt", "wound", "clearance"]);
 
-/**
- * The tuning lab: a speed nobody promised you, and the parts that get near it.
- *
- * It is a queue, not a form. The reader taps changes in the order they would do them at the
- * bench, and each tap re-runs the whole model rather than adding up a table of expected gains -
- * which is the only way the page can honestly show that a chainring bought before the limiter is
- * switched off buys nothing at the speed you asked for. No chip carries a previewed number: a
- * tune's effect is a property of the bike in front of it, so the figure only exists once the
- * order is fixed. The badge on a chip is the *kind* of claim it makes, never the size of it.
- *
- * There is no price here. The parts are the build lab's, but this bike is hypothetical, and a
- * dollar figure on a hypothetical build is the one number a reader will actually repeat to
- * someone else. Cost is paid in wheel torque, range and the warnings underneath.
- */
-
-/** The chip badge's color, so the four claims are distinguishable without reading them. */
-const BUYS_TONE: Record<keyof typeof p.buys, string> = {
-  ceiling: VOLT,
-  pull: WARN,
-  unlock: BLUE,
-  feel: CYAN,
-  both: "var(--violet)",
-};
-
-/** Cards that mean "this will hurt something", as opposed to "this will cost you something". */
-const HARD: string[] = ["overvolt", "wound", "clearance", "rating"];
-
-function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+function Group({ title, note, children }: { title: string; note: string; children: ReactNode }) {
   return (
-    <div style={{ display: "grid", gap: 10 }}>
-      <div style={{ display: "grid", gap: 5 }}>
-        <span
-          style={{
-            fontSize: 11.5,
-            fontWeight: 700,
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-            color: "var(--muted)",
-            borderBottom: "1px solid var(--line-soft)",
-            paddingBottom: 5,
-          }}
-        >
+    <section className="panel-flat" style={{ padding: 14, display: "grid", gap: 13 }}>
+      <div style={{ display: "grid", gap: 4 }}>
+        <h3 className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
           {title}
-        </span>
-        {note && (
-          <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>
-            {rich(note)}
-          </span>
-        )}
+        </h3>
+        <p className="muted" style={{ margin: 0, fontSize: 12.8, lineHeight: 1.5 }}>
+          {rich(note)}
+        </p>
       </div>
+      {children}
+    </section>
+  );
+}
+
+function Field({ hot, children }: { hot: boolean; children: ReactNode }) {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gap: 7,
+        padding: hot ? "9px 10px" : 0,
+        margin: hot ? "-9px -10px" : 0,
+        border: `1px solid ${hot ? `color-mix(in oklab, ${WARN} 58%, transparent)` : "transparent"}`,
+        borderRadius: 10,
+        background: hot ? `color-mix(in oklab, ${WARN} 8%, transparent)` : "transparent",
+      }}
+    >
       {children}
     </div>
   );
 }
 
-/** A signed change, in the mono face the other labs use for figures. */
+function Pick({
+  label,
+  items,
+  value,
+  onPick,
+  note,
+  accent = VOLT,
+}: {
+  label: string;
+  items: { id: string; label: string }[];
+  value: string;
+  onPick: (id: string) => void;
+  note?: string;
+  accent?: string;
+}) {
+  return (
+    <div style={{ display: "grid", gap: 6 }}>
+      <label className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
+        {label}
+      </label>
+      <select
+        value={value}
+        onChange={(event) => onPick(event.target.value)}
+        aria-label={label}
+        style={{
+          width: "100%",
+          minHeight: 44,
+          padding: "10px 12px",
+          fontSize: 14,
+          borderRadius: 10,
+          background: "var(--panel)",
+          color: "var(--text)",
+          border: `1px solid color-mix(in oklab, ${accent} 38%, var(--line))`,
+        }}
+      >
+        {items.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+      {note && (
+        <span className="muted" style={{ fontSize: 12.4, lineHeight: 1.5 }}>
+          {rich(note)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function partLabel(part: { brand: string; model: string }) {
+  return `${part.brand} ${part.model}`;
+}
+
+function valueText(id: string, value: number | string): string {
+  switch (id) {
+    case "motor":
+      return partLabel(motorKits.find((m) => m.id === value) ?? motorKits[0]);
+    case "controller":
+      return partLabel(controllers.find((c) => c.id === value) ?? controllers[0]);
+    case "wheel":
+      return wheelChoices.find((w) => w.id === value)?.label ?? String(value);
+    case "frame":
+      return frames.find((f) => f.id === value)?.label ?? String(value);
+    case "effort":
+      return effortChoices.find((e) => e.id === value)?.label ?? String(value);
+    case "posture":
+      return TUNE_POSTURES.find((posture) => posture.id === value)?.label ?? String(value);
+    case "series":
+      return `${value}${p.units.series}`;
+    case "ampHours":
+      return `${Number(value).toLocaleString("en-US")} ${p.units.ampHours}`;
+    case "batteryAmps":
+    case "phaseAmps":
+      return `${value} ${p.units.amps}`;
+    case "pressure":
+      return `${value} ${p.units.pressure}`;
+    case "weight":
+      return `${value} ${p.units.weight}`;
+    case "gear":
+      return `${Number(value).toFixed(2)}${p.units.gear}`;
+    case "limiter":
+      return Number(value) === 0 ? p.off : `${value} ${p.units.speed}`;
+    case "cruiseMph":
+      return `${value} ${p.units.speed}`;
+    default:
+      return String(value);
+  }
+}
+
+function issueText(issue: TuneIssue): { lead: string; body: string; figures: string } {
+  const s = p.issues;
+  const n = issue.numbers;
+  switch (issue.kind) {
+    case "overvolt":
+      return { lead: s.overvoltLead, body: s.overvoltBody, figures: `${s.overvoltFig} ${n[0]}${p.units.volts} · ${s.overvoltFig2} ${n[1]}${p.units.volts}` };
+    case "wound":
+      return { lead: s.woundLead, body: s.woundBody, figures: `${s.woundFig} ${n[0]}${p.units.series} · ${s.woundFig2} ${n[1]}${p.units.series}–${n[2]}${p.units.series}` };
+    case "clearance":
+      return { lead: s.clearanceLead, body: s.clearanceBody, figures: `${s.clearanceFig} ${n[0].toFixed(1)}${p.units.inch} · ${s.clearanceFig2} ${n[1].toFixed(1)}${p.units.inch}` };
+    case "harsh":
+      return { lead: s.harshLead, body: s.harshBody, figures: `${s.harshFig} ${n[0]} · ${s.harshFig2} ${n[1]}` };
+    case "rating":
+      return { lead: s.ratingLead, body: s.ratingBody, figures: `${s.ratingFig} ${Math.round(n[0])} ${p.units.speed} · ${s.ratingFig2} ${Math.round(n[1])} ${p.units.speed}` };
+    case "class":
+      return { lead: s.classLead, body: s.classBody, figures: `${s.classFig} ${Math.round(n[0])} ${p.units.speed} · ${s.classFig2} ${Math.round(n[1])} ${p.units.speed}` };
+    case "speedo":
+      return {
+        lead: s.speedoLead,
+        body: s.speedoBody,
+        figures: `${s.speedoFig} ${n[0]}% · ${s.speedoFig2} ${n[1]} ${p.units.speed} / ${n[2]} ${p.units.speed}`,
+      };
+    case "nochange":
+      return {
+        lead: s.nochangeLead,
+        body: s.nochangeBody,
+        figures: `${s.nochangeFig} ${n[0]} ${p.units.speed} · ${s.nochangeFig2} ${n[1]} ${p.units.speed}`,
+      };
+    case "cruise":
+      return {
+        lead: s.cruiseLead,
+        body: s.cruiseBody,
+        figures: `${s.cruiseFig} ${n[0]} ${p.units.speed} · ${s.cruiseFig2} ${n[1]} ${p.units.speed}`,
+      };
+    case "wall":
+      return {
+        lead: s.wallLead,
+        body: s.wallBody,
+        figures: `${s.wallFig} ${n[0]} · ${s.wallFig2} ${n[1]} · ${s.wallFig3} ${n[2]}${n[3] ? ` · ${s.wallFig4} ${n[3]} ${s.wallHpTail}` : ""}`,
+      };
+  }
+}
+
 function Delta({ label, value, unit, digits = 1 }: { label: string; value: number; unit: string; digits?: number }) {
-  /* Anything that rounds to nothing prints as nothing: "-0.0" is a rounding artefact, not a loss. */
   const dead = Number(value.toFixed(digits)) === 0;
   const tone = dead ? "var(--muted)" : value > 0 ? VOLT : DANGER;
   const text = dead ? (0).toFixed(digits) : `${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
@@ -87,401 +219,414 @@ function Delta({ label, value, unit, digits = 1 }: { label: string; value: numbe
   );
 }
 
-/** The four answers, on screen while the chips move. */
-function Headline({ mph, free, launch, range }: { mph: number; free: number; launch: number; range: number }) {
-  const tiles = [
-    { l: p.tiles.top, v: mph.toFixed(1), unit: p.mphUnit, note: p.tiles.topNote, tone: VOLT },
-    { l: p.tiles.ceiling, v: free.toFixed(1), unit: p.mphUnit, note: p.tiles.ceilingNote, tone: "var(--text)" },
-    { l: p.tiles.launch, v: launch.toFixed(1), unit: p.nmUnit, note: p.tiles.launchNote, tone: WARN },
-    { l: p.tiles.range, v: Math.round(range).toString(), unit: p.miUnit, note: p.tiles.rangeNote, tone: BLUE },
-  ];
-  return (
-    <div
-      style={{
-        position: "sticky",
-        top: 66,
-        zIndex: 30,
-        display: "grid",
-        gap: 8,
-        gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-        background: "var(--well-deep)",
-        border: "1px solid var(--line)",
-        borderRadius: 12,
-        padding: 8,
-        boxShadow: "0 10px 26px var(--shade)",
-      }}
-    >
-      {tiles.map((t) => (
-        <div key={t.l} className="panel-flat" style={{ padding: "9px 11px" }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--muted)" }}>
-            {t.l}
-          </div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 21, marginTop: 3, color: t.tone }}>
-            <Roll value={t.v} />
-            <span style={{ fontSize: 12.5, color: "var(--muted)" }}> {t.unit}</span>
-          </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
-            {t.note}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * One card, one consequence.
- *
- * Same contract as the build lab: the maths reports a kind and its numbers, every word here comes
- * from content, and the figures print outside the sentence so a reworded warning cannot drop the
- * measurement that justifies it.
- */
-function issueText(issue: TuneIssue): { lead: string; body: string; figures: string } {
-  const s = p.issues;
-  const n = issue.numbers;
-  switch (issue.kind) {
-    case "overvolt":
-      return { lead: s.overvoltLead, body: s.overvoltBody, figures: `${s.overvoltFig} ${n[0]}V · ${s.overvoltFig2} ${n[1]}V` };
-    case "wound":
-      return { lead: s.woundLead, body: s.woundBody, figures: `${s.woundFig} ${n[0]}S · ${s.woundFig2} ${n[1]}–${n[2]}S` };
-    case "clearance":
-      return { lead: s.clearanceLead, body: s.clearanceBody, figures: `${s.clearanceFig} ${n[0].toFixed(1)}" · ${s.clearanceFig2} ${n[1].toFixed(1)}"` };
-    case "harsh":
-      return { lead: s.harshLead, body: s.harshBody, figures: `${s.harshFig} ${n[0]} · ${s.harshFig2} ${n[1]}` };
-    case "rating":
-      return { lead: s.ratingLead, body: s.ratingBody, figures: `${s.ratingFig} ${Math.round(n[0])} mph · ${s.ratingFig2} ${Math.round(n[1])} mph` };
-    case "class":
-      return { lead: s.classLead, body: s.classBody, figures: `${s.classFig} ${Math.round(n[0])} mph · ${s.classFig2} ${Math.round(n[1])} mph` };
-    case "speedo":
-      return {
-        lead: s.speedoLead,
-        body: s.speedoBody,
-        figures: `${s.speedoFig} ${n[0]}% · ${s.speedoFig2} ${n[1]} ${p.mphUnit} / ${n[2]} ${p.mphUnit}`,
-      };
-    case "nochange":
-      return {
-        lead: s.nochangeLead,
-        body: s.nochangeBody,
-        figures: `${s.nochangeFig} ${n[0]} ${p.mphUnit} · ${s.nochangeFig2} ${n[1]} ${p.mphUnit}`,
-      };
-  }
-}
-
 export function TuningLab() {
-  const limiterMph = controllers.find((c) => c.id === TUNE_STOCK.controllerId)?.limiterMph ?? TUNE_LIMITS.classTopMph;
-  const [target, setTarget] = useLabField("tuning", "target", limiterMph);
-  /*
-   * The queue is component state, not a stored field: the customer endpoint keeps primitives and
-   * truncates strings at 60 characters, and nine ids joined with commas is 74. A tune list is a
-   * thing you build while you look at it, so losing it on a reload costs a few taps and no maths.
-   */
-  const [ids, setIds] = useState<string[]>([]);
+  const [storedObjective, setObjective] = useLabField<TuneObjectiveId>("tuning", "objective", "speed");
+  const objective: TuneObjectiveId = OBJECTIVES.includes(storedObjective) ? storedObjective : "speed";
+  const spec = TUNE_OBJECTIVES[objective];
+  const unit = p.units[objective];
 
-  const plan = useMemo(() => planTune(ids, target), [ids, target]);
+  const [motor, setMotor] = useLabField("tuning", "motor", TUNE_DEFAULTS.motorId);
+  const [controller, setController] = useLabField("tuning", "controller", TUNE_DEFAULTS.controllerId);
+  const [wheel, setWheel] = useLabField("tuning", "wheel", TUNE_DEFAULTS.wheelId);
+  const [frame, setFrame] = useLabField("tuning", "frame", TUNE_DEFAULTS.frameId);
+  const [effort, setEffort] = useLabField("tuning", "effort", TUNE_DEFAULTS.effortId);
+  const [posture, setPosture] = useLabField("tuning", "posture", TUNE_DEFAULTS.postureId);
+  const [series, setSeries] = useLabField("tuning", "series", TUNE_DEFAULTS.series);
+  const [ampHours, setAmpHours] = useLabField("tuning", "ampHours", TUNE_DEFAULTS.ampHours);
+  const [batteryAmps, setBatteryAmps] = useLabField("tuning", "batteryAmps", TUNE_DEFAULTS.batteryAmps);
+  const [phaseAmps, setPhaseAmps] = useLabField("tuning", "phaseAmps", TUNE_DEFAULTS.phaseAmps);
+  const [limiter, setLimiter] = useLabField("tuning", "limiter", TUNE_DEFAULTS.limiterMph);
+  const [pressure, setPressure] = useLabField("tuning", "pressure", TUNE_DEFAULTS.pressurePsi);
+  const [weight, setWeight] = useLabField("tuning", "weight", TUNE_DEFAULTS.weightLb);
+  const [gear, setGear] = useLabField("tuning", "gear", TUNE_DEFAULTS.ratioMult);
+  const [cruiseMph, setCruiseMph] = useLabField("tuning", "cruiseMph", TUNE_DEFAULTS.cruiseMph);
+  const [speedTarget, setSpeedTarget] = useLabField("tuning", "targetSpeed", TUNE_OBJECTIVES.speed.start);
+  const [torqueTarget, setTorqueTarget] = useLabField("tuning", "targetTorque", TUNE_OBJECTIVES.torque.start);
+  const [powerTarget, setPowerTarget] = useLabField("tuning", "targetPower", TUNE_OBJECTIVES.power.start);
+  const [rangeTarget, setRangeTarget] = useLabField("tuning", "targetRange", TUNE_OBJECTIVES.range.start);
+  const [showAll, setShowAll] = useState(false);
 
-  const toggle = (id: string) => setIds((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
-
-  const presets = [
-    { id: "limiter", mph: limiterMph },
-    { id: "class", mph: TUNE_LIMITS.classTopMph },
-    { id: "rating", mph: TUNE_LIMITS.tireRatingMph },
-    { id: "far", mph: 45 },
-  ];
-
-  const verdict = (
-    <>
-      <b>{p.verdictLead}</b>
-      {p.cols.mph} {p.verdictF1}
-      <b>{plan.now.mph.toFixed(1)}</b>
-      {p.verdictF2}
-      <b>{target}</b> {p.verdictF3}
-      <b>{plan.now.launchNm.toFixed(1)}</b> {p.verdictF4}
-      <b>{Math.round(plan.now.rangeMiles)}</b> {p.verdictF5}
-      {rich(plan.reached ? p.reachedTail : p.shortTail)}
-    </>
+  const cfg = useMemo<TuneConfig>(
+    () => ({
+      motorId: motorKits.some((m) => m.id === motor) ? motor : TUNE_DEFAULTS.motorId,
+      controllerId: controllers.some((c) => c.id === controller) ? controller : TUNE_DEFAULTS.controllerId,
+      wheelId: wheelChoices.some((w) => w.id === wheel) ? wheel : TUNE_DEFAULTS.wheelId,
+      frameId: frames.some((f) => f.id === frame) ? frame : TUNE_DEFAULTS.frameId,
+      effortId: effortChoices.some((e) => e.id === effort) ? effort : TUNE_DEFAULTS.effortId,
+      postureId: TUNE_POSTURES.some((item) => item.id === posture) ? posture : TUNE_DEFAULTS.postureId,
+      series: TUNE_SERIES.includes(series) ? series : TUNE_DEFAULTS.series,
+      ampHours,
+      batteryAmps,
+      phaseAmps,
+      limiterMph: limiter,
+      pressurePsi: pressure,
+      weightLb: weight,
+      ratioMult: gear,
+      cruiseMph,
+      suspId: TUNE_DEFAULTS.suspId,
+      budgetUsd: TUNE_DEFAULTS.budgetUsd,
+    }),
+    [motor, controller, wheel, frame, effort, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, weight, gear, cruiseMph],
   );
+
+  const rawTarget = objective === "speed" ? speedTarget : objective === "torque" ? torqueTarget : objective === "power" ? powerTarget : rangeTarget;
+  const target = Math.min(spec.max, Math.max(spec.min, rawTarget));
+  const setTarget = objective === "speed" ? setSpeedTarget : objective === "torque" ? setTorqueTarget : objective === "power" ? setPowerTarget : setRangeTarget;
+  const plan = useMemo(() => planTune(cfg, objective, target), [cfg, objective, target]);
+
+  const applyCfg = (next: TuneConfig) => {
+    setMotor(next.motorId);
+    setController(next.controllerId);
+    setWheel(next.wheelId);
+    setFrame(next.frameId);
+    setEffort(next.effortId);
+    setPosture(next.postureId);
+    setSeries(next.series);
+    setAmpHours(next.ampHours);
+    setBatteryAmps(next.batteryAmps);
+    setPhaseAmps(next.phaseAmps);
+    setLimiter(next.limiterMph);
+    setPressure(next.pressurePsi);
+    setWeight(next.weightLb);
+    setGear(next.ratioMult);
+    setCruiseMph(next.cruiseMph);
+  };
+
+  const setControl = (id: string, value: number | string) => applyCfg(withControl(cfg, id, value));
+  const hintMoves = plan.hints.map((hint) => ({
+    ...hint,
+    next: applyTuneChanges(cfg, [{ controlId: hint.controlId, to: hint.to }, ...hint.coupled]),
+  }));
+  const hot = new Set(hintMoves.flatMap((hint) => [hint.controlId, ...hint.coupled.map((change) => change.controlId)]));
+
+  const chosenMotor = motorKits.find((m) => m.id === cfg.motorId) ?? motorKits[0];
+  const chosenController = controllers.find((c) => c.id === cfg.controllerId) ?? controllers[0];
+  const chosenWheel = wheelChoices.find((w) => w.id === cfg.wheelId) ?? wheelChoices[4];
+  const chosenFrame = frames.find((f) => f.id === cfg.frameId) ?? frames[0];
+  const chosenEffort = effortChoices.find((e) => e.id === cfg.effortId) ?? effortChoices[0];
+  const seriesIndex = Math.max(0, TUNE_SERIES.indexOf(cfg.series));
+  const currentValue = plan.now[TUNE_OBJECTIVES[objective].figure];
+  const benchValue = plan.bench.now[TUNE_OBJECTIVES[objective].figure];
+  const potentialValue = plan.potential ? plan.potential[TUNE_OBJECTIVES[objective].figure] : null;
+  const figureText = (value: number | null) => value === null ? "—" : value.toLocaleString("en-US", { maximumFractionDigits: objective === "torque" || objective === "range" ? 0 : 1 });
+  const rangeText = (value: number, held: boolean) => held ? Math.round(value).toLocaleString("en-US") : "—";
+
+  const gearHint = chosenMotor.ratio <= 1
+    ? p.gearLocked
+    : chosenMotor.id === "bafang-bbs02"
+      ? `${p.gearTeethBefore}${Math.round(44 * cfg.ratioMult)}T${p.gearTeethAfter}`
+      : `${p.gearRatioBefore}${cfg.ratioMult.toFixed(2)}${p.gearRatioAfter}. ${p.gearUnsourced}`;
+
+  const tiles = [
+    { label: p.headline.current, note: p.headline.currentNote, value: figureText(currentValue), tone: VOLT },
+    { label: p.headline.bench, note: p.headline.benchNote, value: plan.potential ? figureText(benchValue) : "—", tone: BLUE },
+    { label: p.headline.potential, note: plan.potential ? p.headline.potentialNote : p.headline.invalid, value: figureText(potentialValue), tone: WARN },
+  ];
 
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">{p.h2}</h2>
-          <span className="chip" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>
-            {p.chip}
-          </span>
+          <span className="chip" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>{p.chip}</span>
         </div>
-        <p className="muted" style={{ margin: 0, fontSize: 14.6, lineHeight: 1.7, maxWidth: 700 }}>
-          {rich(p.body)}
-        </p>
+        <p className="muted" style={{ margin: 0, fontSize: 14.6, lineHeight: 1.7, maxWidth: 760 }}>{rich(p.body)}</p>
+        <button type="button" className="btn btn-ghost" onClick={() => applyCfg(TUNE_DEFAULTS)} style={{ padding: "9px 13px", fontSize: 13, justifySelf: "start" }}>
+          {p.resetCta}
+        </button>
       </header>
 
-      <Headline mph={plan.now.mph} free={plan.now.freeMph} launch={plan.now.launchNm} range={plan.now.rangeMiles} />
+      <Group title={p.objectiveTitle} note={p.objectiveNote}>
+        <div style={{ display: "grid", gap: 7, gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))" }}>
+          {OBJECTIVES.map((id) => {
+            const item = p.objectives[id];
+            const on = id === objective;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setObjective(id)}
+                className="btn"
+                style={{
+                  display: "grid",
+                  gap: 4,
+                  padding: "10px 12px",
+                  minHeight: 44,
+                  textAlign: "left",
+                  lineHeight: 1.35,
+                  background: on ? "var(--raise)" : "var(--panel)",
+                  borderColor: on ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
+                  color: "var(--text)",
+                }}
+              >
+                <span style={{ fontSize: 13.5, fontWeight: 680 }}>{item.label}</span>
+                <span className="muted" style={{ fontSize: 11.8 }}>{item.blurb}</span>
+              </button>
+            );
+          })}
+        </div>
+        <Slider
+          label={p.objectives[objective].target}
+          value={target}
+          min={spec.min}
+          max={spec.max}
+          step={spec.step}
+          digits={objective === "power" ? 1 : 0}
+          unit={unit}
+          accent={VOLT}
+          onChange={setTarget}
+          hint={p.targetHint}
+        />
+      </Group>
 
-      <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(288px, 1fr))", alignItems: "start" }}>
-        <div style={{ display: "grid", gap: 18, minWidth: 0 }}>
-          <Group title={p.targetTitle} note={p.targetHint}>
-            <Slider
-              label={p.targetLabel}
-              value={target}
-              min={5}
-              max={60}
-              unit={p.mphUnit}
-              accent={VOLT}
-              onChange={setTarget}
-            />
-            <div style={{ display: "grid", gap: 6 }}>
-              <span className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
-                {p.presetTitle}
-              </span>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {presets.map((pr) => {
-                  const on = target === pr.mph;
-                  return (
-                    <button
-                      key={pr.id}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setTarget(pr.mph)}
-                      className="btn"
-                      style={{
-                        padding: "9px 12px",
-                        minHeight: 44,
-                        fontSize: 13,
-                        textAlign: "left",
-                        lineHeight: 1.35,
-                        background: on ? "var(--raise)" : "var(--panel)",
-                        borderColor: on ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
-                        color: "var(--text)",
-                      }}
-                    >
-                      {p.presets[pr.id as keyof typeof p.presets]}
-                      <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-                        {" "}
-                        {pr.mph}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))" }}>
+        {tiles.map((tile) => (
+          <div key={tile.label} className="panel-flat" style={{ padding: "10px 12px" }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--muted)" }}>{tile.label}</div>
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 22, marginTop: 3, color: tile.tone }}>
+              <Roll value={tile.value} />
+              <span style={{ fontSize: 12.5, color: "var(--muted)" }}> {unit}</span>
             </div>
+            <div className="muted" style={{ fontSize: 11.8, marginTop: 3, lineHeight: 1.45 }}>{tile.note}</div>
+          </div>
+        ))}
+      </div>
+
+      <div
+        style={{
+          border: `1px solid color-mix(in oklab, ${WARN} 40%, transparent)`,
+          background: `color-mix(in oklab, ${WARN} 7%, transparent)`,
+          borderRadius: 12,
+          padding: "11px 13px",
+          fontSize: 13.2,
+          lineHeight: 1.6,
+          color: "var(--warn-soft)",
+        }}
+      >
+        {p.headline.wallBefore}
+        <b style={{ fontFamily: "var(--font-mono)" }}>{plan.wall.toLocaleString("en-US")} {unit}</b>
+        {p.headline.wallAfter}{TUNE_LIMITS.wallAsOf}{p.headline.wallEnd}
+      </div>
+
+      <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", alignItems: "start" }}>
+        <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+          <Group title={p.groups.pack.title} note={p.groups.pack.note}>
+            <Field hot={hot.has("series")}>
+              <Slider
+                label={TUNE_CONTROLS.pack.series.label}
+                value={seriesIndex}
+                min={0}
+                max={TUNE_SERIES.length - 1}
+                shown={`${cfg.series}${p.units.series}`}
+                unit={`${(cfg.series * buildEstimates.cellNomVolts).toFixed(0)}${p.units.volts}`}
+                accent={VOLT}
+                onChange={(index) => setControl("series", TUNE_SERIES[index])}
+              />
+            </Field>
+            <Field hot={hot.has("ampHours")}>
+              <Slider label={TUNE_CONTROLS.pack.ampHours.label} value={cfg.ampHours} min={4} max={60} step={0.4} digits={1} unit={p.units.ampHours} accent={VOLT} onChange={(value) => setControl("ampHours", value)} />
+            </Field>
+            <Field hot={hot.has("batteryAmps")}>
+              <Slider label={TUNE_CONTROLS.pack.batteryAmps.label} value={cfg.batteryAmps} min={5} max={200} unit={p.units.amps} accent={VOLT} onChange={(value) => setControl("batteryAmps", value)} />
+            </Field>
           </Group>
 
-          <Group title={p.chipTitle} note={p.chipNote}>
-            <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
-              {tuneList.map((tune) => {
-                const at = ids.indexOf(tune.id);
-                const on = at >= 0;
-                const tone = BUYS_TONE[tune.buys];
-                return (
-                  <button
-                    key={tune.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggle(tune.id)}
-                    className="btn"
-                    style={{
-                      display: "grid",
-                      gap: 3,
-                      padding: "10px 12px",
-                      minHeight: 56,
-                      textAlign: "left",
-                      lineHeight: 1.3,
-                      background: on ? "var(--raise)" : "var(--panel)",
-                      borderColor: on ? `color-mix(in oklab, ${tone} 60%, transparent)` : "var(--line)",
-                      color: "var(--text)",
-                    }}
-                  >
-                    <span style={{ fontSize: 13.4, fontWeight: 650 }}>
-                      {on && (
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: tone, marginRight: 6 }}>
-                          {at + 1}
-                        </span>
-                      )}
-                      {tune.label}
-                    </span>
-                    <span style={{ fontSize: 11.5, color: tone }}>{p.buys[tune.buys]}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => setIds([])}
-              disabled={!ids.length}
-              style={{ padding: "10px 15px", fontSize: 13.5, justifySelf: "start", opacity: ids.length ? 1 : 0.5 }}
-            >
-              {p.resetCta}
-            </button>
+          <Group title={p.groups.drive.title} note={p.groups.drive.note}>
+            <Field hot={hot.has("motor")}>
+              <Pick
+                label={TUNE_CONTROLS.drive.motor.label}
+                value={cfg.motorId}
+                onPick={(value) => setControl("motor", value)}
+                items={motorKits.map((m) => ({ id: m.id, label: `${partLabel(m)} · ${m.watts}W` }))}
+                note={chosenMotor.note}
+              />
+            </Field>
+            <Field hot={hot.has("controller")}>
+              <Pick
+                label={TUNE_CONTROLS.drive.controller.label}
+                value={cfg.controllerId}
+                onPick={(value) => setControl("controller", value)}
+                items={controllers.map((c) => ({ id: c.id, label: `${partLabel(c)} · ${c.batteryAmps}A · ${c.voltMax}V` }))}
+                note={chosenController.note}
+              />
+            </Field>
+            <Field hot={hot.has("phaseAmps")}>
+              <Slider label={TUNE_CONTROLS.drive.phaseAmps.label} value={cfg.phaseAmps} min={5} max={300} step={5} unit={p.units.amps} accent="var(--rose)" onChange={(value) => setControl("phaseAmps", value)} />
+            </Field>
+            <Field hot={hot.has("gear")}>
+              {chosenMotor.ratio <= 1 ? (
+                <div style={{ display: "grid", gap: 5 }}>
+                  <span style={{ fontSize: 13, fontWeight: 650 }}>{TUNE_CONTROLS.drive.gear.label}</span>
+                  <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>{gearHint}</span>
+                </div>
+              ) : (
+                <Slider label={TUNE_CONTROLS.drive.gear.label} value={cfg.ratioMult} min={TUNE_LIMITS.gearMinMult} max={TUNE_LIMITS.gearMaxMult} step={0.01} digits={2} unit={p.units.gear} accent={VOLT} onChange={(value) => setControl("gear", value)} hint={gearHint} />
+              )}
+            </Field>
+            <Field hot={hot.has("limiter")}>
+              <Slider label={TUNE_CONTROLS.drive.limiter.label} value={cfg.limiterMph} min={0} max={60} unit={p.units.speed} accent={WARN} onChange={(value) => setControl("limiter", value)} hint={TUNE_CONTROLS.drive.limiter.does} />
+            </Field>
+          </Group>
+
+          <Group title={p.groups.rolling.title} note={p.groups.rolling.note}>
+            <Field hot={hot.has("wheel")}>
+              <Pick label={TUNE_CONTROLS.rolling.wheel.label} value={cfg.wheelId} onPick={(value) => setControl("wheel", value)} items={wheelChoices.map((w) => ({ id: w.id, label: `${w.label} · ${w.tireDiameterIn}"` }))} note={chosenWheel.note} />
+            </Field>
+            <Field hot={hot.has("pressure")}>
+              <Slider label={TUNE_CONTROLS.rolling.pressure.label} value={cfg.pressurePsi} min={TUNE_LIMITS.pressureMinPsi} max={TUNE_LIMITS.pressureMaxPsi} unit={p.units.pressure} accent={VOLT} onChange={(value) => setControl("pressure", value)} />
+            </Field>
+            <Field hot={hot.has("frame")}>
+              <Pick label={TUNE_CONTROLS.rolling.frame.label} value={cfg.frameId} onPick={(value) => setControl("frame", value)} items={frames.map((f) => ({ id: f.id, label: `${f.label} · ${f.maxTireIn}"` }))} note={chosenFrame.note} />
+            </Field>
+          </Group>
+
+          <Group title={p.groups.rider.title} note={p.groups.rider.note}>
+            <Field hot={hot.has("posture")}>
+              <Pick label={TUNE_CONTROLS.rider.posture.label} value={cfg.postureId} onPick={(value) => setControl("posture", value)} items={TUNE_POSTURES.map((item) => ({ id: item.id, label: item.label }))} />
+            </Field>
+            <Field hot={hot.has("weight")}>
+              <Slider label={TUNE_CONTROLS.rider.weight.label} value={cfg.weightLb} min={120} max={400} step={5} unit={p.units.weight} accent={VOLT} onChange={(value) => setControl("weight", value)} />
+            </Field>
+            <Field hot={hot.has("effort")}>
+              <Pick label={TUNE_CONTROLS.rider.effort.label} value={cfg.effortId} onPick={(value) => setControl("effort", value)} items={effortChoices.map((e) => ({ id: e.id, label: e.label }))} note={chosenEffort.note} />
+            </Field>
+            <Field hot={hot.has("cruiseMph")}>
+              <Slider label={TUNE_CONTROLS.rider.cruiseMph.label} value={cfg.cruiseMph} min={8} max={55} unit={p.units.speed} accent={BLUE} onChange={(value) => setControl("cruiseMph", value)} hint={TUNE_CONTROLS.rider.cruiseMph.verdict} />
+            </Field>
           </Group>
         </div>
 
         <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
-          <div
-            style={{
-              border: `1px solid color-mix(in oklab, ${VOLT} 38%, transparent)`,
-              background: `color-mix(in oklab, ${VOLT} 8%, transparent)`,
-              borderRadius: 12,
-              padding: "12px 14px",
-              fontSize: 13.6,
-              lineHeight: 1.6,
-              color: "var(--volt-soft)",
-            }}
-          >
-            {verdict}
+          <section className="panel-flat" style={{ padding: 13, display: "grid", gap: 10 }}>
+            <div style={{ display: "grid", gap: 3 }}>
+              <h3 className="t-kicker" style={{ margin: 0, color: WARN }}>{p.hints.title}</h3>
+              <p className="muted" style={{ margin: 0, fontSize: 12.8, lineHeight: 1.5 }}>{rich(p.hints.note)}</p>
+            </div>
+            {!hintMoves.length && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{p.hints.empty}</p>}
+            {hintMoves.map((hint) => {
+              const control = tuneOf(hint.controlId);
+              if (!control) return null;
+              const coupled = hint.coupled.map((change) => ({ ...change, control: tuneOf(change.controlId) }));
+              return (
+                <div key={`${hint.controlId}-${hint.to}`} style={{ border: `1px solid color-mix(in oklab, ${WARN} 52%, transparent)`, background: `color-mix(in oklab, ${WARN} 9%, transparent)`, borderRadius: 10, padding: "10px 11px", display: "grid", gap: 7 }}>
+                  <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
+                    <b style={{ fontSize: 13.4 }}>{control.label}</b>
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, color: WARN }}>+{hint.gain.toLocaleString("en-US", { maximumFractionDigits: 1 })} {unit} {p.hints.gain}</span>
+                  </div>
+                  <div style={{ fontSize: 13, lineHeight: 1.5 }}>
+                    {valueText(hint.controlId, controlValue(cfg, hint.controlId))} → <b>{valueText(hint.controlId, hint.to)}</b>
+                  </div>
+                  {coupled.length > 0 && (
+                    <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                      {p.coupledLead}: {coupled.map((item) => `${item.control?.label}: ${valueText(item.controlId, item.from)} → ${valueText(item.controlId, item.to)}`).join(" · ")}
+                    </div>
+                  )}
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <span className="chip" style={{ fontSize: 11, textTransform: "none", letterSpacing: 0 }}>{hint.controlId === "limiter" || hint.controlId === "pressure" || hint.controlId === "posture" || hint.controlId === "effort" || hint.controlId === "cruiseMph" ? p.hints.settingTag : p.hints.partTag}</span>
+                    <button type="button" className="btn" onClick={() => applyCfg(hint.next)} style={{ padding: "8px 12px", minHeight: 40, fontSize: 12.8, borderColor: `color-mix(in oklab, ${WARN} 55%, transparent)`, color: "var(--warn-soft)" }}>{p.hints.tryCta}</button>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+
+          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))" }}>
+            {[
+              { label: p.tiles.top, value: plan.now.mph.toFixed(1), unit: p.units.speed, note: p.tiles.topNote },
+              { label: p.tiles.ceiling, value: plan.now.freeMph.toFixed(1), unit: p.units.speed, note: p.tiles.ceilingNote },
+              { label: p.tiles.launch, value: plan.now.launchNm.toFixed(1), unit: p.units.torque, note: p.tiles.launchNote },
+              { label: p.tiles.range, value: rangeText(plan.now.rangeMiles, plan.now.rangeHeld), unit: p.units.range, note: plan.now.rangeHeld ? `${p.headline.rangeBefore} ${Math.round(plan.now.rangeMph)} ${p.headline.rangeAfter}` : p.headline.notHeld },
+            ].map((tile) => (
+              <div key={tile.label} className="panel-flat" style={{ padding: "9px 10px" }}>
+                <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{tile.label}</div>
+                <div style={{ fontFamily: "var(--font-mono)", fontSize: 18, marginTop: 3 }}><Roll value={tile.value} /><span style={{ fontSize: 11.5, color: "var(--muted)" }}> {tile.unit}</span></div>
+                <div className="muted" style={{ fontSize: 11.5, marginTop: 3, lineHeight: 1.4 }}>{tile.note}</div>
+              </div>
+            ))}
           </div>
 
           {plan.issues.map((issue) => {
-            const t = issueText(issue);
-            const bad = HARD.includes(issue.kind);
-            const tone = bad ? DANGER : WARN;
+            const text = issueText(issue);
+            const tone = HARD.has(issue.kind) ? DANGER : WARN;
             return (
-              <div
-                key={issue.kind}
-                style={{
-                  border: `1px solid color-mix(in oklab, ${tone} 38%, transparent)`,
-                  background: `color-mix(in oklab, ${tone} 8%, transparent)`,
-                  borderRadius: 12,
-                  padding: "11px 13px",
-                  display: "grid",
-                  gap: 6,
-                  fontSize: 13.4,
-                  lineHeight: 1.6,
-                  color: bad ? "var(--danger-soft)" : "var(--warn-soft)",
-                }}
-              >
-                <span>
-                  <b>{t.lead}</b>
-                  {rich(t.body)}
-                </span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, opacity: 0.85 }}>{t.figures}</span>
+              <div key={issue.kind} style={{ border: `1px solid color-mix(in oklab, ${tone} 38%, transparent)`, background: `color-mix(in oklab, ${tone} 8%, transparent)`, borderRadius: 11, padding: "11px 12px", display: "grid", gap: 6, fontSize: 13.2, lineHeight: 1.6, color: HARD.has(issue.kind) ? "var(--danger-soft)" : "var(--warn-soft)" }}>
+                <span><b>{text.lead}</b>{rich(text.body)}</span>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.8, opacity: 0.86 }}>{text.figures}</span>
               </div>
             );
           })}
 
-          <div className="panel-flat" style={{ padding: "12px 14px", display: "grid", gap: 9 }}>
+          <section className="panel-flat" style={{ padding: 12, display: "grid", gap: 9 }}>
             <div style={{ display: "grid", gap: 3 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)" }}>{p.ledgerTitle}</span>
-              <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>
-                {rich(p.ledgerNote)}
-              </span>
+              <h3 className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>{p.ledgerTitle}</h3>
+              <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.5 }}>{rich(p.ledgerNote)}</p>
             </div>
-
-            <div style={{ display: "grid", gap: 8 }}>
-              <div style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}>
-                <div style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "baseline" }}>
-                  <span style={{ fontSize: 13, fontWeight: 650 }}>{p.stockRow}</span>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: VOLT }}>
-                    {plan.base.mph.toFixed(1)} {p.mphUnit}
-                  </span>
-                </div>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
-                  <span style={{ fontSize: 12.2, color: "var(--muted-2)" }}>
-                    {p.cols.free}{" "}
-                    <span style={{ fontFamily: "var(--font-mono)" }}>
-                      {plan.base.freeMph.toFixed(1)} {p.mphUnit}
-                    </span>
-                  </span>
-                  <span style={{ fontSize: 12.2, color: "var(--muted-2)" }}>
-                    {p.cols.launch}{" "}
-                    <span style={{ fontFamily: "var(--font-mono)" }}>
-                      {plan.base.launchNm.toFixed(1)} {p.nmUnit}
-                    </span>
-                  </span>
-                  <span style={{ fontSize: 12.2, color: "var(--muted-2)" }}>
-                    {p.cols.pull}{" "}
-                    <span style={{ fontFamily: "var(--font-mono)" }}>
-                      {plan.base.pullN.toFixed(0)} {p.nUnit}
-                    </span>
-                  </span>
-                  <span style={{ fontSize: 12.2, color: "var(--muted-2)" }}>
-                    {p.cols.range}{" "}
-                    <span style={{ fontFamily: "var(--font-mono)" }}>
-                      {Math.round(plan.base.rangeMiles)} {p.miUnit}
-                    </span>
-                  </span>
-                </div>
+            <div style={{ borderTop: "1px solid var(--line)", paddingTop: 8, display: "grid", gap: 4 }}>
+              <b style={{ fontSize: 13 }}>{p.stockRow}</b>
+              <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
+                <Delta label={p.cols.mph} value={plan.now.mph} unit={p.units.speed} />
+                <Delta label={p.cols.launch} value={plan.now.launchNm} unit={p.units.torque} />
+                <Delta label={p.cols.power} value={plan.now.peakHp} unit={p.units.power} />
+                <Delta label={p.cols.range} value={plan.now.rangeMiles} unit={p.units.range} digits={0} />
               </div>
-
-              {!plan.steps.length && (
-                <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
-                  {p.emptyRows}
-                </p>
-              )}
-
-              {plan.steps.map((step, i) => {
-                const tune = tuneOf(step.id);
-                if (!tune) return null;
-                return (
-                  <div key={`${step.id}-${i}`} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 8 }}>
-                    <div style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "baseline" }}>
-                      <span style={{ fontSize: 13, fontWeight: 650 }}>
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: BUYS_TONE[tune.buys], marginRight: 6 }}>
-                          {i + 1}
-                        </span>
-                        {tune.label}
-                      </span>
-                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: VOLT }}>
-                        {step.mph.toFixed(1)} {p.mphUnit}
-                      </span>
-                    </div>
-                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
-                      <Delta label={p.cols.mph} value={step.dMph} unit={p.mphUnit} />
-                      <Delta label={p.cols.free} value={step.dFree} unit={p.mphUnit} />
-                      <Delta label={p.cols.launch} value={step.dLaunch} unit={p.nmUnit} />
-                      <Delta label={p.cols.pull} value={step.dPull} unit={p.nUnit} digits={0} />
-                      <Delta label={p.cols.range} value={step.dRange} unit={p.miUnit} />
-                    </div>
-                  </div>
-                );
-              })}
             </div>
-
-            <p className="muted" style={{ margin: 0, fontSize: 12.2, lineHeight: 1.5 }}>
-              {p.pullNoteBefore}
-              {PULL_REF_MPH}
-              {p.pullNoteTail}
-            </p>
-          </div>
-
-          <div className="panel-flat" style={{ padding: "12px 14px", display: "grid", gap: 10 }}>
-            <div style={{ display: "grid", gap: 3 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)" }}>{p.recipeTitle}</span>
-              <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>
-                {rich(p.recipeNote)}
-              </span>
-            </div>
-            {!plan.steps.length && (
-              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                {p.recipeEmpty}
-              </p>
-            )}
-            {plan.steps.map((step, i) => {
-              const tune = tuneOf(step.id);
-              if (!tune) return null;
+            {!plan.changes.length && <p className="muted" style={{ margin: 0, fontSize: 12.8 }}>{p.emptyRows}</p>}
+            {plan.changes.map((change) => {
+              const control = tuneOf(change.controlId);
               return (
-                <div key={`recipe-${step.id}-${i}`} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 9, display: "grid", gap: 4 }}>
-                  <div style={{ display: "flex", gap: 10, justifyContent: "space-between", alignItems: "baseline" }}>
-                    <span style={{ fontSize: 13.4, fontWeight: 700 }}>
-                      {i + 1}. {tune.label}
-                    </span>
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 12.4, color: "var(--muted)" }}>
-                      {p.recipeResult}
-                      {step.mph.toFixed(1)}
-                      {p.recipeResultTail}
-                    </span>
+                <div key={change.controlId} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 8, display: "grid", gap: 4 }}>
+                  <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
+                    <b style={{ fontSize: 12.8 }}>{control?.label}</b>
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.8, color: "var(--muted)" }}>{valueText(change.controlId, change.from)} → {valueText(change.controlId, change.to)}</span>
                   </div>
-                  <p style={{ margin: 0, fontSize: 13.2, lineHeight: 1.6 }}>{rich(tune.does)}</p>
-                  <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>
-                    {rich(tune.verdict)}
-                  </p>
-                  <p className="muted" style={{ margin: 0, fontSize: 12.2, lineHeight: 1.5 }}>
-                    <b>{p.recipeSource}</b> {rich(tune.source)}
-                  </p>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <Delta label={p.cols.mph} value={change.delta.mph} unit={p.units.speed} />
+                    <Delta label={p.cols.launch} value={change.delta.launchNm} unit={p.units.torque} />
+                    <Delta label={p.cols.power} value={change.delta.peakHp} unit={p.units.power} />
+                    <Delta label={p.cols.range} value={change.delta.rangeMiles} unit={p.units.range} digits={0} />
+                  </div>
                 </div>
               );
             })}
-          </div>
+          </section>
+
+          <section className="panel-flat" style={{ padding: 12, display: "grid", gap: 10 }}>
+            <div style={{ display: "grid", gap: 3 }}>
+              <h3 className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>{p.recipeTitle}</h3>
+              <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.5 }}>{rich(p.recipeNote)}</p>
+            </div>
+            {!plan.parts.steps.length && <p className="muted" style={{ margin: 0, fontSize: 12.8 }}>{p.recipeEmpty}</p>}
+            {(showAll ? plan.parts.steps : plan.parts.steps.slice(0, 4)).map((step, index) => {
+              const control = tuneOf(step.controlId);
+              if (!control) return null;
+              return (
+                <div key={`${step.controlId}-${index}`} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 9, display: "grid", gap: 4 }}>
+                  <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
+                    <b style={{ fontSize: 13.2 }}>{index + 1}. {control.label}</b>
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.8, color: VOLT }}>{figureText(step.now[TUNE_OBJECTIVES[objective].figure])} {unit}</span>
+                  </div>
+                  <div style={{ fontSize: 12.8, lineHeight: 1.5 }}>{valueText(step.controlId, step.from)} → <b>{valueText(step.controlId, step.to)}</b></div>
+                  {step.coupled.map((change) => {
+                    const coupledControl = tuneOf(change.controlId);
+                    return (
+                      <div key={change.controlId} className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                        {p.coupledLead}: {coupledControl?.label} · {valueText(change.controlId, change.from)} → {valueText(change.controlId, change.to)}
+                      </div>
+                    );
+                  })}
+                  <p style={{ margin: 0, fontSize: 12.8, lineHeight: 1.55 }}>{rich(control.does)}</p>
+                  <p className="muted" style={{ margin: 0, fontSize: 12.2, lineHeight: 1.55 }}>{rich(control.verdict)}</p>
+                  <p className="muted" style={{ margin: 0, fontSize: 11.8, lineHeight: 1.5 }}><b>{p.recipeSource}:</b> {rich(control.source)}</p>
+                </div>
+              );
+            })}
+            {plan.parts.steps.length > 4 && (
+              <button type="button" className="btn btn-ghost" onClick={() => setShowAll((value) => !value)} style={{ justifySelf: "start", padding: "8px 11px", fontSize: 12.5 }}>
+                {showAll ? p.showLess : `${p.showMore} (+${plan.parts.steps.length - 4})`}
+              </button>
+            )}
+          </section>
         </div>
       </div>
 

@@ -1,38 +1,16 @@
 /**
- * The tuning lab's tune list: things a person physically changes to make a bike faster.
+ * The tuning bench's vocabulary: the bike it opens with, what the visitor is chasing, and
+ * the controls that move it.
  *
- * Nothing here is a speed figure. Each tune carries the *input* it moves on the same
- * `SpeedSetup` the speed lab and the build lab already read, and the model works out what
- * that does to the bike. That is deliberate: a table of "+3 mph" claims is exactly what
- * every tuning forum post on the internet is, and this site does not print numbers it
- * cannot derive. If a tune's real effect is small, the lab says so and the number is small.
+ * The controls carry no physics. Each one names an input the existing model already reads,
+ * so the tuning lab cannot quietly become a second opinion about the same bike. The wording
+ * lives beside the control, in ordinary leaves the shop can reword from a phone.
  *
- * Three tiers, and the file says which one each tune is in:
- *
- *   - arithmetic the model can prove (a 52T ring over a 16T cog is 44/52 of the reduction),
- *   - a published measurement (`crr` from a rolling-resistance test bench),
- *   - a part number copied from `builds.ts` (the volt ceiling, the winding range, the tire
- *     outer diameter), which is why the stock bike is a build-lab bike and not a new machine.
- *
- * `verdict` is what a technician would actually tell you about the tune, and `source` is
- * where the figure came from, so a reader can check it. All four string fields are ordinary
- * leaves in the content graph (`src/data/content.ts`), so the shop can reword them from a
- * phone without a rebuild.
- *
- * Left out on purpose, because a number would have to be invented for it: traction as a
- * top-speed limiter (grip caps launch, corners and braking - not a steady 30 mph), thermal
- * derating, field weakening, and any price. `speedModel.ts` already excludes the middle two
- * and says why; the third is the honest answer to "what about tire grip".
+ * The two wall figures in `TUNE_LIMITS` are measurements, not promises. `scripts/check-builds.mjs`
+ * re-runs the sweep that produced them and fails if the table and the model have drifted apart.
  */
+import { buildSeries } from "./builds";
 
-/**
- * The bike being tuned, as a build-lab parts list rather than a new set of specs.
- *
- * A BBS02B on its own box, on the wheel the site calls the default, at the pack size the
- * listing ships: the configuration a customer is most likely to roll in with. `limiterMph`
- * comes from the controller's own entry (25), so the lab opens with the fact that most of
- * these are held back by a setting rather than by the machine.
- */
 export const TUNE_STOCK = {
   motorId: "bafang-bbs02",
   controllerId: "bbs02-stock",
@@ -45,152 +23,250 @@ export const TUNE_STOCK = {
   cruiseMph: 20,
   weightLb: 205,
   budgetUsd: 1800,
+  pressurePsi: 30,
+  postureId: "upright",
+  ratioMult: 1,
 };
 
-/**
- * What a tune has to clear before the lab calls it a cost, and what a reader is aiming at.
- *
- * `tireRatingMph` and `classTopMph` are the two ceilings a tuning forum does not argue with:
- * the tire's own speed marking, and the assist cutoff the bike was sold to obey. `deadMph` is
- * this site's editorial choice rather than anyone's specification, and the gate in
- * `scripts/check-builds.mjs` re-derives the cards from these numbers rather than from the model.
- */
+/** The envelopes and measured ceilings every other file shares. */
 export const TUNE_LIMITS = {
   /** 50 km/h, the ECE-R75 marking Schwalbe prints on its speed-rated e-bike casings. */
   tireRatingMph: 31,
   /** US Class 3 assist cutoff, the highest of the three classes. */
   classTopMph: 28,
-  /**
-   * Less than this many mph is nothing a rider can feel, never mind measure.
-   *
-   * It decides when the "this bought you nothing" card appears, which is why it sits with the
-   * part numbers rather than in the component: a tenth of a mph is a real figure on a phone
-   * screen at a workbench, and the owner may decide it should be two tenths.
-   */
+  /** Below this many mph is nothing a rider can feel, never mind measure. */
   deadMph: 0.15,
+  /** The pressure band the drag covers, and the bench reading the wheel table is treated as. */
+  pressureMinPsi: 20,
+  pressureMaxPsi: 75,
+  pressureRefPsi: 30,
+  /** Schwalbe Marathon Plus bench figures: 0.0110 at 30 psi, 0.0071 at 75 psi. */
+  pressureBestFactor: 0.0071 / 0.011,
+  /** Total-reduction band. Wider than a shop ring collection; the teeth readout is arithmetic, not a sale listing. */
+  gearMinMult: 0.62,
+  gearMaxMult: 1.8,
+  /**
+   * The best rating-clean combination in the parts table, measured 2026-12-07 through the
+   * model itself: limiter off, best posture, best pressure, lightest rider, biggest listed pack.
+   * The gate re-derives them. A dial may ask past them; that is what the wall card is for.
+   */
+  wallMph: 72.9,
+  wallNm: 608,
+  wallHp: 15.9,
+  wallMiles: 1352,
+  wallAsOf: "2026-12-07",
 };
 
-/**
- * What a tune is for, in the currencies the lab keeps ledgers of.
- *
- * `ceiling` claims the top speed moves, `pull` claims the launch torque moves, `unlock`
- * claims only that a setting stops applying, and `feel` claims neither of the first two but
- * says the bike responds better - which is where weight and battery current actually land on
- * a mid-drive that is already against its voltage ceiling. The gate proves each claim by
- * applying the tune alone, which is how a chip that says "top speed" and quietly buys nothing
- * gets caught, and how `feel` earns its place instead of hiding inside "pull".
- */
-export type TuneBuys = "ceiling" | "pull" | "unlock" | "feel" | "both";
+/** The four questions a visitor can bring to the bench. */
+export type TuneObjectiveId = "speed" | "torque" | "power" | "range";
 
-export interface Tune {
-  /** Stable key: the reader's selection is stored under it, so it is never renamed from a browser. */
-  id: string;
-  /** The chip. A part name, not a promise. */
-  label: string;
-  /** The physical action, in the words you would use at the bench. */
-  does: string;
-  /** The caveat a technician repeats, including the ones that make the tune a bad idea. */
-  verdict: string;
-  /** Where the figure came from, so a reader can look it up. */
-  source: string;
-  buys: TuneBuys;
-  /** Multiplied onto the stock value. Use for anything that scales with a part dimension. */
-  mult?: Partial<Record<"ratio" | "kv" | "crr" | "cda" | "weightLb", number>>;
-  /** Replaces the stock value. Use for a listed part, a listed pack size, or a setting. */
-  set?: Partial<
-    Record<"batteryAmps" | "phaseAmps" | "limiterMph" | "cellsSeries" | "tireDiameterIn" | "crr" | "cda" | "weightLb", number>
-  >;
+export interface TuneObjective {
+  figure: "mph" | "launchNm" | "peakHp" | "rangeMiles";
+  min: number;
+  max: number;
+  start: number;
+  step: number;
+  wall: number;
 }
 
-export const TUNES: Tune[] = [
-  {
-    id: "limiter",
-    label: "Limiter off",
-    does: "Reprogram the controller's speed cut with the cable and the laptop, or have a shop do it in ten minutes.",
-    verdict:
-      "This changes a setting, not a machine. The bike was already able to do the number on the right - the map was refusing to ask for it.",
-    source: "The controller's own entry in the parts table ships a 25 mph cut.",
-    buys: "unlock",
-    set: { limiterMph: 0 },
+export const TUNE_OBJECTIVES: Record<TuneObjectiveId, TuneObjective> = {
+  speed: { figure: "mph", min: 10, max: 150, start: 45, step: 1, wall: TUNE_LIMITS.wallMph },
+  torque: { figure: "launchNm", min: 20, max: 800, start: 200, step: 10, wall: TUNE_LIMITS.wallNm },
+  power: { figure: "peakHp", min: 1, max: 25, start: 5, step: 0.5, wall: TUNE_LIMITS.wallHp },
+  range: { figure: "rangeMiles", min: 10, max: 1500, start: 100, step: 10, wall: TUNE_LIMITS.wallMiles },
+};
+
+export type TuneTier = "setting" | "part";
+export type TuneControlKind = "pick" | "drag";
+
+export interface TuneControl {
+  /** Stable key: paths in the overlay are addressed through it. */
+  id: string;
+  /** `setting` is free and comes first in the recipe; `part` is something on the parts list. */
+  tier: TuneTier;
+  kind: TuneControlKind;
+  label: string;
+  does: string;
+  verdict: string;
+  source: string;
+}
+
+/**
+ * The parameter sheet, in the order a FarDriver-style screen presents it.
+ *
+ * Groups are objects, not arrays: the overlay addresses `tunes.controls.pack.series.label`,
+ * so reordering the controls on screen never silently repoints an edit onto another row.
+ */
+export const TUNE_CONTROLS = {
+  pack: {
+    series: {
+      id: "series",
+      tier: "part",
+      kind: "drag",
+      label: "Pack voltage",
+      does: "Move to the next size in the shop's pack ladder, rather than inventing a cell count nobody sells.",
+      verdict:
+        "Volts set the motor's rpm ceiling. They are also what kills a controller: a full 14S pack sits at 58.8V, and a box rated to 55V never sees the 52V printed on the label.",
+      source: "The pack ladder in packs.ts; 4.2V per cell at full charge against the controller's own rating.",
+    },
+    ampHours: {
+      id: "ampHours",
+      tier: "part",
+      kind: "drag",
+      label: "Pack capacity",
+      does: "Add ampere-hours: more cells in parallel, more distance, and less voltage lost inside the pack under load.",
+      verdict:
+        "Capacity is the range lever. It is not a top-speed lever once the pack's internal resistance has bottomed out, which is why a huge battery makes a bike go farther rather than faster.",
+      source: "The build lab's capacity drag, 4-60Ah. Internal resistance comes from the same packResistance() the build lab uses.",
+    },
+    batteryAmps: {
+      id: "batteryAmps",
+      tier: "part",
+      kind: "drag",
+      label: "Battery current limit",
+      does: "Ask the pack for more current, either by programming a box that allows it or by fitting one that can.",
+      verdict:
+        "This caps power, not rpm. If the bike was already against its voltage ceiling, the extra amps buy acceleration and heat and very few mph. The pack, its board and the connectors all have to agree.",
+      source: "The listed controllers run from 20A to 140A from the pack; the drag reaches the limits lab's 200A envelope.",
+    },
   },
-  {
-    id: "chainring",
-    label: "52T chainring",
-    does: "Swap the 44T ring at the crank for a 52T, keeping the 16T cog. Taller gear, same motor.",
-    verdict:
-      "The classic trade and the one worth understanding first: the wheel turns more per motor rev, so the rpm ceiling lands at a higher road speed and every newton-metre at the wheel gets cheaper. Hills and a loaded rack are where you find out what you sold.",
-    source: "Ratio is arithmetic: 44/52 of the old reduction. Forum practice on BBS02/BBSHD drivetrains.",
-    buys: "ceiling",
-    mult: { ratio: 44 / 52 },
+  drive: {
+    motor: {
+      id: "motor",
+      tier: "part",
+      kind: "pick",
+      label: "Motor",
+      does: "Choose from every motor in the build lab, from a 500W geared hub to an 8kW direct-drive wheel. The current box and pack stay if they can run the kit; otherwise its stock box and the nearest valid pack follow.",
+      verdict:
+        "The wattage on a motor box is a rating, not an input. The model uses the winding's rpm-per-volt, its resistance and the reduction behind it, which is why two motors with the same printed watts need not behave alike.",
+      source: "The dated public-listing estimates in builds.ts. No new motor or performance figure has been invented for this lab.",
+    },
+    controller: {
+      id: "controller",
+      tier: "part",
+      kind: "pick",
+      label: "Controller",
+      does: "Choose a stock box or one of the app-programmable units, and the model follows its current and voltage ratings.",
+      verdict:
+        "A bigger controller cannot exceed its own voltage rating, and it cannot give the windings more current than the pack can feed. Every candidate the hint engine suggests keeps both ratings intact.",
+      source: "The controllers table: nine listed boxes, from the stock 30A unit to the ND96260.",
+    },
+    phaseAmps: {
+      id: "phaseAmps",
+      tier: "part",
+      kind: "drag",
+      label: "Phase current limit",
+      does: "Raise the current the windings carry, within the envelope the limits lab already teaches.",
+      verdict:
+        "This is launch torque and peak power, and it is the figure that makes a bike feel different at a traffic light. The motor's heat is the bill, and no current limit here sizes a fuse or a cable.",
+      source: "The limits lab's 10-300A phase envelope; torque per amp comes from the motor's own kv, unchanged.",
+    },
+    gear: {
+      id: "gear",
+      tier: "part",
+      kind: "drag",
+      label: "Sprockets",
+      does: "Move the total reduction. Where the kit's stock ring and cog are published, the readout names the tooth swap beside that same ratio.",
+      verdict:
+        "A bigger ring makes the wheel turn further per motor turn, so the rpm ceiling lands at a higher road speed and every newton-metre at the wheel gets more expensive. At the ends of this drag, a teeth readout is arithmetic rather than a part anyone sells.",
+      source: "The BBS02's 44T ring and 16T cog, the pairing already printed on this site. Other kits show the ratio directly rather than guess their tooth counts.",
+    },
+    limiter: {
+      id: "limiter",
+      tier: "setting",
+      kind: "drag",
+      label: "Speed limiter",
+      does: "Reprogram the controller's speed cut with the cable and the laptop, or have a shop do it.",
+      verdict:
+        "This changes a setting, not a machine. The bike may already be able to do the number on the right; the map was refusing to ask for it. The legal cutoff belongs to where you ride, not to this model.",
+      source: "The controller's own entry in the parts table ships a 25 mph cut.",
+    },
   },
-  {
-    id: "wheel",
-    label: "27.5-inch wheel",
-    does: "Rebuild onto a bigger wheel, or fit the larger tire the frame clears. Reset the diameter in the display afterwards.",
-    verdict:
-      "Wheel size is gearing you can roll. It also moves the speedometer, and it is the one tune here that can fail physically rather than mathematically: check the frame and the fender before ordering a rim.",
-    source: "Outer diameter and clearance come from the parts table (27.4in inflated, frame clears 26.6in).",
-    buys: "ceiling",
-    set: { tireDiameterIn: 27.4 },
+  rolling: {
+    wheel: {
+      id: "wheel",
+      tier: "part",
+      kind: "pick",
+      label: "Wheel and tire",
+      does: "Choose from all eight wheels and tires in the build lab, with their outer diameter and rolling resistance.",
+      verdict:
+        "Wheel size is gearing you can roll. It also moves the speedometer, and it is the one control here that can fail physically rather than mathematically: check the frame and the fender before ordering a rim.",
+      source: "The wheel table: inflated outer diameter and rolling-resistance coefficient, not the wheel's marketing size.",
+    },
+    pressure: {
+      id: "pressure",
+      tier: "setting",
+      kind: "drag",
+      label: "Tire pressure",
+      does: "Change the casing's rolling resistance across the measured pressure band, keeping the same wheel and tread.",
+      verdict:
+        "Rolling resistance is real and measured, and it is a range tune masquerading as a speed tune. What you give up is the contact patch, which is the only grip the bike has. Stay inside the tire and rim maker's pressure rating.",
+      source: "Schwalbe Marathon Plus bench measurement: CRR 0.0110 at 30 psi against 0.0071 at 75 psi.",
+    },
+    frame: {
+      id: "frame",
+      tier: "part",
+      kind: "pick",
+      label: "Frame clearance",
+      does: "Pick the frame whose rear triangle and fork have to clear the tire you chose.",
+      verdict:
+        "Clearance belongs to the frame, not the wheel. The second figure is the largest tire that goes round without rubbing; the arithmetic cannot split the difference.",
+      source: "The frame table's maxTireIn. A hint engine that suggests a tire the frame cannot clear is describing a bike that does not exist.",
+    },
   },
-  {
-    id: "pack",
-    label: "13S to 14S",
-    does: "A 52V pack instead of a 48V one, or a builder's pack wound one cell group taller.",
-    verdict:
-      "Volts are the rpm ceiling, so this is the tune that actually moves the top speed. It is also the one that kills controllers: the box, the board and every light on the bike now see 58.8V at a full charge.",
-    source: "4.2V per cell at full charge against the controller's 55V rating; 14S is a listed size in the pack ladder.",
-    buys: "ceiling",
-    set: { cellsSeries: 14 },
+  rider: {
+    posture: {
+      id: "posture",
+      tier: "setting",
+      kind: "pick",
+      label: "Riding position",
+      does: "Move the rider, not the bike: drop the torso and the arms out of the wind.",
+      verdict:
+        "Air is the only force that grows faster than the speed it resists, so at the top of the range this is the cheapest mph on the sheet. It is also the least durable one, because it stops working the moment you sit up.",
+      source: "Drag area from the speed lab's own posture choices: 0.55m² upright, 0.46 leaning in, 0.34 tucked.",
+    },
+    weight: {
+      id: "weight",
+      tier: "part",
+      kind: "drag",
+      label: "Total weight",
+      does: "Change rider and machine together, inside the build lab's 120-400 lb envelope.",
+      verdict:
+        "Weight barely moves flat-ground top speed, because at speed the bike is fighting air rather than gravity. Where it pays is hills, launch and stopping distance.",
+      source: "The same total-weight envelope the build lab uses. It is not a promise that a bike and rider can weigh less than their parts.",
+    },
+    effort: {
+      id: "effort",
+      tier: "setting",
+      kind: "pick",
+      label: "Pedal assist",
+      does: "Choose how much of the steady work your legs supply, the same four ways the build lab prints.",
+      verdict:
+        "A rider supplying the rest is not free energy. The leftover appears as watts a body has to make, and the range figure is only comparable when the speed being asked about stays the same.",
+      source: "The build lab's effort table: throttle only through low assist.",
+    },
+    cruiseMph: {
+      id: "cruiseMph",
+      tier: "setting",
+      kind: "drag",
+      label: "Range speed",
+      does: "Set the speed every distance figure is measured at. It is your ask, not an output of the model.",
+      verdict:
+        "Range is only comparable at the same speed. This one never moves by itself: if the bike cannot hold it, the distance figure is empty and the card says why rather than quietly measuring an easier ride.",
+      source: "The build lab's 8-55 mph cruise-speed envelope.",
+    },
   },
-  {
-    id: "battery-amps",
-    label: "45A from the pack",
-    does: "A controller that asks the battery for more, and a pack whose cells and board can give it.",
-    verdict:
-      "Current is the ceiling on power, not on rpm. If the bike was already at its voltage limit, this buys acceleration and heat and very few mph - which is the single most common thing a tuned bike's owner is wrong about.",
-    source: "30A to 45A is the step between two controllers already listed in the parts table.",
-    buys: "feel",
-    set: { batteryAmps: 45 },
-  },
-  {
-    id: "phase-amps",
-    label: "80A at the phases",
-    does: "Raise the winding current limit, or fit a box with more copper behind it.",
-    verdict:
-      "This is launch torque, and it is the one figure that makes a bike feel different at a traffic light without changing what it can do on a straight road. The motor's own heat is the bill.",
-    source: "45A to 80A, the spread between the listed boxes. Torque per amp is unchanged - a winding does not get stronger, it gets more current.",
-    buys: "pull",
-    set: { phaseAmps: 80 },
-  },
-  {
-    id: "pressure",
-    label: "Air up to 75 psi",
-    does: "The same casing, much harder, on a smooth-surface tire rather than a knobby one.",
-    verdict:
-      "Rolling resistance is real and measured, and it is a range tune masquerading as a speed tune: most of what you gain comes back as distance, not as top speed. What you give up is the contact patch, which is the only grip the bike has.",
-    source: "Bench measurement on a Schwalbe Marathon Plus: CRR 0.0110 at 30 psi against 0.0071 at 75 psi.",
-    buys: "ceiling",
-    set: { crr: 0.0071 },
-  },
-  {
-    id: "tuck",
-    label: "Bar ends, tucked",
-    does: "Move the rider, not the bike: drop the torso and the arms out of the wind.",
-    verdict:
-      "Air is the only force that grows faster than the speed it resists, so at the top of the range this is the cheapest mph on the list. It is also the least useful one, because it stops working the moment you sit up.",
-    source: "Drag area from the speed lab's own posture choices: 0.55m² upright, 0.46m² leaning in.",
-    buys: "ceiling",
-    set: { cda: 0.46 },
-  },
-  {
-    id: "lighter",
-    label: "Strip 25 pounds",
-    does: "Rack, cage, mudguard, phone mount, a lighter pack case. The stuff that is on the bike because it was in the box.",
-    verdict:
-      "Weight is the tune everybody asks about and the one that barely moves the speedometer, because on flat ground at speed the bike is fighting air, not gravity. Where it pays is hills and stopping distance.",
-    source: "205lb to 180lb total, rider and machine, inside the model's own weight range.",
-    buys: "feel",
-    set: { weightLb: 180 },
-  },
+} as const satisfies Record<string, Record<string, TuneControl>>;
+
+/** The three drag-area numbers the speed lab already runs on, owned here so the tuning sheet has a picker. */
+export const TUNE_POSTURES = [
+  { id: "upright", label: "Upright", cda: 0.55 },
+  { id: "lean", label: "Leaning in", cda: 0.46 },
+  { id: "tuck", label: "Tucked / bar ends", cda: 0.34 },
 ];
+
+/** Every control, in screen order. The model and the sheet both read this list. */
+export const TUNE_CONTROL_LIST: TuneControl[] = Object.values(TUNE_CONTROLS).flatMap((group) => Object.values(group));
+
+/** The pack sizes this bike is allowed to be built with, matching the build lab exactly. */
+export const TUNE_SERIES: number[] = [...buildSeries];

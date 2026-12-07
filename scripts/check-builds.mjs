@@ -1,18 +1,17 @@
 /**
  * Lab arithmetic gate: `npm run builds:check`
  *
- * The build lab cross multiplies six part lists and the tuning lab walks every subset of
- * its tune list, which means both can be handed a combination nobody has looked at. This
- * fails on the two things that would actually embarrass a page:
+ * The build lab cross multiplies six part lists and the tuning lab searches a parameter
+ * sheet, which means both can be handed a combination nobody has looked at. This fails
+ * on the things that would actually embarrass a page:
  *
  *   1. a non-finite number anywhere in the result - a NaN range tile is invisible
  *      in a screenshot and obvious to a reader, and
  *   2. a warning that did not fire when its condition was true (or fired when it
  *      was not), which is how a mismatched build would sit there looking fine.
  *
- * Two passes, because the pickers and the sliders are different axes: one walks the
- * part lists, the other walks speed, effort and weight at fixed parts. Then the tuning
- * sweep, which is the same idea over a different axis: subsets instead of parts.
+ * Two build passes walk the part lists and the slider axes. The tuning pass walks the
+ * control extremes, replays every recipe, and independently re-measures the four walls.
  *
  * The checks re-derive each condition from the raw data rather than trusting
  * `planBuild` to agree with itself: if the model and the gate compute the same
@@ -276,296 +275,277 @@ for (const kit of motorKits) {
   if (!packOf(series).size.volts) fail(`builds: series ${series}S has no pack name`);
 }
 
-/* ---- the tuning lab: every subset of the tune list ---- */
+/* ---- the tuning lab: controls, searches, warnings and measured walls ---- */
 
-const { TUNES, TUNE_STOCK, TUNE_LIMITS } = mods.tunes;
-const { planTune } = mods.tuneModel;
-const { SETUP_LIMITS } = mods.speed;
+const {
+  TUNE_CONTROLS,
+  TUNE_CONTROL_LIST,
+  TUNE_LIMITS,
+  TUNE_OBJECTIVES,
+  TUNE_POSTURES,
+  TUNE_SERIES,
+  TUNE_STOCK,
+} = mods.tunes;
+const { planTune, TUNE_DEFAULTS, controlValue, withControl, applyTuneChanges } = mods.tuneModel;
+const { simulate, cruiseDraw, SETUP_LIMITS } = mods.speed;
 const tuneIssueCopy = mods.copy.copy.labs.tuning.panel.issues;
 
-/**
- * Same contract as `FIGURE_KEYS` above, for the tuning lab's own warnings: a kind the
- * gate does not know about is a warning whose wording nobody can edit from a phone, so
- * this fails on purpose until the entry and the copy leaves are both there.
- *
- * There is deliberately no "you lost torque" kind. That story is the ledger's torque column,
- * and giving it a card as well would be two voices saying one thing - which is how the build
- * lab once carried a `starved` card no combination could reach.
- */
 const TUNE_FIGURE_KEYS = {
   overvolt: ["overvoltLead", "overvoltBody", "overvoltFig", "overvoltFig2"],
   wound: ["woundLead", "woundBody", "woundFig", "woundFig2"],
   clearance: ["clearanceLead", "clearanceBody", "clearanceFig", "clearanceFig2"],
   harsh: ["harshLead", "harshBody", "harshFig", "harshFig2"],
-  nochange: ["nochangeLead", "nochangeBody", "nochangeFig", "nochangeFig2"],
   rating: ["ratingLead", "ratingBody", "ratingFig", "ratingFig2"],
   class: ["classLead", "classBody", "classFig", "classFig2"],
   speedo: ["speedoLead", "speedoBody", "speedoFig", "speedoFig2"],
+  nochange: ["nochangeLead", "nochangeBody", "nochangeFig", "nochangeFig2"],
+  cruise: ["cruiseLead", "cruiseBody", "cruiseFig", "cruiseFig2"],
+  wall: ["wallLead", "wallBody", "wallFig", "wallFig2", "wallFig3", "wallFig4", "wallHpTail"],
 };
 
-/** The axes a tune may move, and the slider envelope the model refuses to leave. */
-const TUNE_AXES = [
-  "batteryAmps",
-  "phaseAmps",
-  "limiterMph",
-  "kv",
-  "ratio",
-  "cellsSeries",
-  "tireDiameterIn",
-  "crr",
-  "cda",
-  "weightLb",
+const EXPECTED_CONTROLS = [
+  "series", "ampHours", "batteryAmps", "motor", "controller", "phaseAmps", "gear", "limiter",
+  "wheel", "pressure", "frame", "posture", "weight", "effort", "cruiseMph",
 ];
-
-/**
- * The setup the data says a subset produces, computed here rather than read back from
- * the model. It starts from `planBuild`, because the tuning bike has to be the same bike
- * the build lab describes - two bases is how two labs end up disagreeing about one
- * machine. If `applyTune` and the tune table ever disagree about what "52T chainring"
- * means, the card the reader copies off the screen is wrong about a physical part.
- */
-function expectSetup(ids) {
-  const setup = { ...planBuild(TUNE_STOCK).setup };
-  for (const id of ids) {
-    const tune = TUNES.find((t) => t.id === id);
-    if (!tune) {
-      fail(`tune id "${id}" is not in the tune list`);
-      continue;
-    }
-    for (const [axis, by] of Object.entries(tune.mult ?? {})) setup[axis] *= by;
-    for (const [axis, to] of Object.entries(tune.set ?? {})) setup[axis] = to;
-  }
-  return setup;
+const controlIds = TUNE_CONTROL_LIST.map((control) => control.id);
+if (TUNE_CONTROL_LIST.length !== EXPECTED_CONTROLS.length) fail(`tuning: expected ${EXPECTED_CONTROLS.length} controls, got ${TUNE_CONTROL_LIST.length}`);
+if (new Set(controlIds).size !== controlIds.length) fail("tuning: duplicate control id");
+for (const id of EXPECTED_CONTROLS) {
+  if (!controlIds.includes(id)) fail(`tuning: missing control "${id}"`);
 }
-
-/** Every condition the tuning lab claims to detect, re-derived from the raw tables. */
-function expectIssues(ids, targetMph, setup) {
-  const kit = motorKits.find((k) => k.id === TUNE_STOCK.motorId);
-  const ctrl = controllers.find((c) => c.id === TUNE_STOCK.controllerId);
-  const frame = frames.find((f) => f.id === TUNE_STOCK.frameId);
-  const stock = expectSetup([]);
-  const full = setup.cellsSeries * buildEstimates.cellFullVolts;
-  const geared = Math.abs(setup.ratio / stock.ratio - 1) > 0.001;
-  return {
-    overvolt: full > ctrl.voltMax,
-    wound: setup.cellsSeries < kit.sMin || setup.cellsSeries > kit.sMax,
-    clearance: setup.tireDiameterIn > frame.maxTireIn + 0.01,
-    /* A faster casing is the same rubber with less of it giving, which is the honest half of "grip". */
-    harsh: setup.crr < stock.crr - 0.0001,
-    rating: targetMph > TUNE_LIMITS.tireRatingMph,
-    class: targetMph > TUNE_LIMITS.classTopMph,
-    speedo: setup.tireDiameterIn > stock.tireDiameterIn + 0.01 || geared,
-  };
-}
-
-let tuneSubsets = 0;
-const tuneCounts = {};
-const ids = TUNES.map((t) => t.id);
-
-/* ---- the tune table itself, before any arithmetic ---- */
-
-if (!ids.length) fail("tuning: the tune list is empty");
-if (new Set(ids).size !== ids.length) fail("tuning: duplicate tune id");
-if (ids.length > 12) fail(`tuning: ${ids.length} tunes is more than one screen of chips`);
-
-for (const tune of TUNES) {
+for (const control of TUNE_CONTROL_LIST) {
   for (const field of ["label", "does", "verdict", "source"]) {
-    if (!tune[field] || typeof tune[field] !== "string") fail(`tunes/${tune.id}: no ${field} for the recipe card`);
+    if (!control[field] || typeof control[field] !== "string") fail(`tunes.controls/${control.id}: no ${field}`);
   }
-  if (!["ceiling", "pull", "unlock", "feel", "both"].includes(tune.buys)) fail(`tunes/${tune.id}: buys "${tune.buys}" is not one of ceiling/pull/unlock/feel/both`);
-  const moved = [...Object.keys(tune.mult ?? {}), ...Object.keys(tune.set ?? {})];
-  if (!moved.length) fail(`tunes/${tune.id}: changes no input, so it is a dead control`);
-  for (const axis of moved) {
-    if (!TUNE_AXES.includes(axis)) fail(`tunes/${tune.id}: "${axis}" is not an input the model reads`);
+  if (!["setting", "part"].includes(control.tier)) fail(`tunes.controls/${control.id}: tier "${control.tier}" is invalid`);
+  if (!["pick", "drag"].includes(control.kind)) fail(`tunes.controls/${control.id}: kind "${control.kind}" is invalid`);
+}
+if (TUNE_OBJECTIVES.speed.max !== 150) fail(`tuning: speed dial max is ${TUNE_OBJECTIVES.speed.max}, not 150`);
+for (const [id, objective] of Object.entries(TUNE_OBJECTIVES)) {
+  if (!(objective.min < objective.start && objective.start < objective.max)) fail(`tuning: ${id} target start is outside its dial`);
+  if (!(objective.step > 0)) fail(`tuning: ${id} target step is not positive`);
+  if (!(objective.wall > 0)) fail(`tuning: ${id} has no measured wall`);
+}
+
+const CONTROL_KEY = {
+  motor: "motorId", controller: "controllerId", wheel: "wheelId", frame: "frameId", effort: "effortId",
+  posture: "postureId", gear: "ratioMult", pressure: "pressurePsi", weight: "weightLb", limiter: "limiterMph",
+  series: "series", ampHours: "ampHours", batteryAmps: "batteryAmps", phaseAmps: "phaseAmps", cruiseMph: "cruiseMph",
+};
+
+function cleanCfg(cfg) {
+  const kit = motorKits.find((item) => item.id === cfg.motorId);
+  const ctrl = controllers.find((item) => item.id === cfg.controllerId);
+  const wheel = wheelChoices.find((item) => item.id === cfg.wheelId);
+  const frame = frames.find((item) => item.id === cfg.frameId);
+  return cfg.series >= kit.sMin && cfg.series <= kit.sMax &&
+    cfg.series * buildEstimates.cellFullVolts <= ctrl.voltMax + 1e-9 &&
+    wheel.tireDiameterIn <= frame.maxTireIn + 0.01;
+}
+
+function currentClean(cfg) {
+  const ctrl = controllers.find((item) => item.id === cfg.controllerId);
+  return cfg.batteryAmps <= ctrl.batteryAmps + 1e-9 && cfg.phaseAmps <= ctrl.phaseAmps + 1e-9;
+}
+
+function sameConfig(a, b) {
+  return Object.values(CONTROL_KEY).every((key) => a[key] === b[key]);
+}
+
+let tunePlans = 0;
+const tuneCounts = {};
+
+function checkTunePlan(cfg, objective, target, tag) {
+  tunePlans += 1;
+  const plan = planTune(cfg, objective, target);
+  const bad = [
+    ...nonFinite(plan.now, "now"),
+    ...nonFinite(plan.bench.now, "bench"),
+    ...nonFinite(plan.parts.now, "parts"),
+    ...nonFinite(plan.potential ?? {}, "potential"),
+    ...nonFinite(plan.hints, "hints"),
+    ...nonFinite(plan.changes, "changes"),
+    ...nonFinite(plan.parts.steps, "steps"),
+  ];
+  if (bad.length) {
+    fail(`${tag}: non-finite ${bad.join(", ")}`);
+    return plan;
   }
-  const probe = expectSetup([tune.id]);
-  for (const axis of TUNE_AXES) {
-    /* `crr` and `cda` are physical choices with no slider envelope to stay inside. */
-    const range = SETUP_LIMITS[axis];
-    if (!range) continue;
-    if (probe[axis] < range[0] || probe[axis] > range[1]) {
-      fail(`tunes/${tune.id}: ${axis}=${probe[axis]} is outside the slider range ${range[0]}-${range[1]}`);
+
+  if (plan.now.rangeMph !== Math.max(5, cfg.cruiseMph)) fail(`${tag}: range speed moved away from the reader's cruise`);
+  if (!plan.now.rangeHeld && plan.now.rangeMiles !== 0) fail(`${tag}: an unavailable cruise still has a range figure`);
+  if (plan.now.mph > plan.now.freeMph + 0.01) fail(`${tag}: the limiter-on speed exceeds the limiter-off ceiling`);
+
+  if (cleanCfg(cfg) && !plan.potential) fail(`${tag}: a physically clean sheet has no potential`);
+  if (!cleanCfg(cfg) && plan.potential) fail(`${tag}: an invalid sheet promised a potential`);
+  if (!cleanCfg(cfg) && plan.hints.length) fail(`${tag}: an invalid sheet still offers hints`);
+
+  if (plan.potential) {
+    if (!cleanCfg(plan.parts.cfg)) fail(`${tag}: potential ends outside winding, controller or frame ratings`);
+    if (!currentClean(plan.parts.cfg)) fail(`${tag}: potential asks more current than its controller listing`);
+    let replay = { ...cfg };
+    let partSeen = false;
+    for (const [index, step] of plan.parts.steps.entries()) {
+      if (step.tier === "part") partSeen = true;
+      if (step.tier === "setting" && partSeen) fail(`${tag}: a setting appears after the parts search started`);
+      replay = applyTuneChanges(replay, [{ controlId: step.controlId, to: step.to }, ...step.coupled]);
+      if (!cleanCfg(replay)) fail(`${tag}: recipe step ${index + 1} is not physically clean`);
+      if (!currentClean(replay)) fail(`${tag}: recipe step ${index + 1} exceeds a controller current listing`);
     }
+    if (!sameConfig(replay, plan.parts.cfg)) fail(`${tag}: the recipe does not replay to the potential it claims`);
   }
-  if (Math.abs(probe.ratio - expectSetup([]).ratio) < 0.0005 && Math.abs(probe.kv - expectSetup([]).kv) < 0.0005) {
-    const only = moved.every((a) => a === "ratio" || a === "kv");
-    if (only) fail(`tunes/${tune.id}: moves only ${moved.join(", ")} and by nothing`);
+
+  for (const [index, hint] of plan.hints.entries()) {
+    const next = applyTuneChanges(cfg, [{ controlId: hint.controlId, to: hint.to }, ...hint.coupled]);
+    if (!cleanCfg(next)) fail(`${tag}: hint ${index + 1} is not physically clean`);
+    if (!currentClean(next)) fail(`${tag}: hint ${index + 1} exceeds a controller current listing`);
+    if (index && plan.hints[index - 1].gain < hint.gain) fail(`${tag}: hints are not ranked by gain`);
   }
-}
 
-/**
- * Pass four: the subsets a reader can reach, in the order they can reach them. Every tune is
- * applied alone as well, because a subset can hide a tune that does nothing behind another
- * tune that does.
- */
-/*
- * The quiet baseline is asked for 24, not for the controller's own 25: the model eases assist out
- * over the last mile per hour rather than cutting it dead, so a bike limiter-set to 25 settles at
- * about 24.6. Asking the stock bike for the speed it cannot quite hold would make `reached` false
- * for a reason that has nothing to do with the lab, and this gate exists to catch the lab.
- */
-const BASE = planTune([], 24);
-if (BASE.steps.length) fail("tuning: no tunes applied but the ledger has steps");
-if (BASE.issues.length) fail(`tuning: the stock bike raises ${BASE.issues.map((i) => i.kind).join(", ")} at its own limit`);
-if (Math.abs(BASE.now.mph - BASE.base.mph) > 0.001) fail("tuning: the baseline moved itself");
-if (!BASE.reached) fail(`tuning: the stock bike cannot reach a speed under its own limiter (${BASE.now.mph})`);
-if (BASE.now.freeMph <= BASE.now.mph + 0.5) fail("tuning: the stock bike has no headroom under its own limiter, so the lab opens with nothing to chase");
-
-/* The target cards must exist without a single tune applied - they are about the ask, not the bike. */
-const loud = planTune([], 45);
-for (const kind of loud.issues.map((i) => i.kind)) {
-  if (kind !== "rating" && kind !== "class") fail(`tuning: an empty tune list raised "${kind}"`);
-}
-for (const kind of ["rating", "class"]) {
-  if (!loud.issues.some((i) => i.kind === kind)) fail(`tuning: a 45 mph target did not raise the ${kind} card`);
-}
-
-const subsets = [];
-for (let mask = 0; mask < 1 << ids.length; mask++) {
-  const picked = ids.filter((_, i) => mask & (1 << i));
-  if (picked.length <= 1 || picked.length >= ids.length - 1 || picked.length === 3) subsets.push(picked);
-}
-
-for (const picked of subsets) {
-  for (const targetMph of picked.length <= 1 ? [20, 28, 45] : [35]) {
-    tuneSubsets += 1;
-    const plan = planTune(picked, targetMph);
-    const tag = `${picked.join("+") || "stock"} @${targetMph}`;
-    const setup = plan.setup;
-
-    const bad = [
-      ...nonFinite(setup, "setup"),
-      ...nonFinite(plan.now, "now"),
-      ...nonFinite(plan.base, "base"),
-      ...plan.steps.flatMap((s) => nonFinite(s, s.id)),
-    ];
-    if (bad.length) {
-      fail(`${tag}: non-finite ${bad.join(", ")}`);
+  const kinds = new Set(plan.issues.map((issue) => issue.kind));
+  for (const kind of kinds) {
+    tuneCounts[kind] = (tuneCounts[kind] ?? 0) + 1;
+    const keys = TUNE_FIGURE_KEYS[kind];
+    if (!keys) {
+      fail(`${tag}: tuning issue "${kind}" has no entry in this gate`);
       continue;
     }
+    const missing = keys.filter((key) => !tuneIssueCopy[key]);
+    if (missing.length) fail(`${tag}: tuning issue "${kind}" has no copy for ${missing.join(", ")}`);
+  }
+  return plan;
+}
 
-    const wanted = expectSetup(picked);
-    for (const axis of TUNE_AXES) {
-      if (Math.abs(setup[axis] - wanted[axis]) > 0.0005) {
-        fail(`${tag}: ${axis} is ${setup[axis]}, the tune table says ${wanted[axis]}`);
-      }
-    }
+const stock24 = checkTunePlan(TUNE_DEFAULTS, "speed", 24, "stock @24");
+if (stock24.issues.length) fail(`tuning: the stock bike raises ${stock24.issues.map((issue) => issue.kind).join(", ")} at 24 mph`);
+if (!stock24.reached) fail(`tuning: the stock bike cannot reach 24 mph (${stock24.now.mph})`);
+if (!(stock24.now.freeMph > stock24.now.mph + 0.5)) fail("tuning: the stock bike opens with no limiter headroom");
 
-    /* The ledger has to add up: per-step deltas are the only story the reader is told. */
-    if (plan.steps.length !== picked.length) fail(`${tag}: ${plan.steps.length} steps for ${picked.length} tunes`);
-    const sum = plan.steps.reduce((n, s) => n + s.dMph, 0);
-    if (Math.abs(sum - (plan.now.mph - plan.base.mph)) > 0.02) fail(`${tag}: mph deltas sum to ${sum}, the move was ${plan.now.mph - plan.base.mph}`);
-    for (const [field, axis] of [
-      ["dLaunch", "launchNm"],
-      ["dFree", "freeMph"],
-      ["dPull", "pullN"],
-      ["dRange", "rangeMiles"],
-    ]) {
-      const acc = plan.steps.reduce((n, s) => n + s[field], 0);
-      if (Math.abs(acc - (plan.now[axis] - plan.base[axis])) > 0.02) fail(`${tag}: ${axis} deltas do not telescope (${acc})`);
-    }
-    if (!(plan.now.launchNm > 0)) fail(`${tag}: no wheel torque at all`);
-    if (!(plan.now.mph > 0)) fail(`${tag}: no top speed at all`);
-    if (!(plan.now.pullN > 0)) fail(`${tag}: nothing left to push at the mid-range figure`);
-    if (!(plan.now.rangeMiles > 0)) fail(`${tag}: no range at the speed it can hold`);
-    if (plan.now.mph > plan.now.freeMph + 0.01) fail(`${tag}: limiter on but riding past the limiter-off ceiling`);
-    if (plan.reached !== plan.now.mph >= targetMph - 0.05) fail(`${tag}: target verdict disagrees with the number`);
+const loud = checkTunePlan(TUNE_DEFAULTS, "speed", 45, "stock @45");
+for (const kind of ["rating", "class", "nochange"]) {
+  if (!loud.issues.some((issue) => issue.kind === kind)) fail(`tuning: a 45 mph ask did not raise the ${kind} card`);
+}
 
-    const kinds = new Set(plan.issues.map((i) => i.kind));
-    for (const kind of kinds) {
-      tuneCounts[kind] = (tuneCounts[kind] ?? 0) + 1;
-      const keys = TUNE_FIGURE_KEYS[kind];
-      if (!keys) {
-        fail(`${tag}: tuning issue "${kind}" has no entry in this gate - add it`);
-        continue;
-      }
-      const missing = keys.filter((k) => !tuneIssueCopy[k]);
-      if (missing.length) fail(`${tag}: tuning issue "${kind}" has no copy for ${missing.join(", ")}`);
-    }
-    for (const [kind, expected] of Object.entries(expectIssues(picked, targetMph, setup))) {
-      if (expected && !kinds.has(kind)) fail(`${tag}: ${kind} card missing`);
-      if (!expected && kinds.has(kind)) fail(`${tag}: ${kind} card fired wrongly`);
-    }
+const invalid = checkTunePlan({ ...TUNE_DEFAULTS, series: 20 }, "speed", 45, "BBS02 @20S");
+for (const kind of ["overvolt", "wound"]) {
+  if (!invalid.issues.some((issue) => issue.kind === kind)) fail(`tuning: the invalid 20S BBS02 did not raise ${kind}`);
+}
 
-    /*
-     * The "this bought you nothing" card, re-derived from the plan's own figures so a threshold in
-     * `tunes.ts` and a sentence in copy cannot drift apart. It is the only card whose condition is
-     * a comparison the raw tables cannot answer: it needs the last step's gain, the target, and the
-     * headroom the limiter still holds.
-     */
-    const last = plan.steps[plan.steps.length - 1];
-    const headroom = plan.now.freeMph - plan.now.mph;
-    const wantDead =
-      !!last && last.dMph < TUNE_LIMITS.deadMph && targetMph - plan.now.mph > 0.05 && headroom > TUNE_LIMITS.deadMph;
-    for (const [kind, expected] of [["nochange", wantDead]]) {
-      if (expected && !kinds.has(kind)) fail(`${tag}: ${kind} card missing`);
-      if (!expected && kinds.has(kind)) fail(`${tag}: ${kind} card fired wrongly`);
-    }
+const noCruise = checkTunePlan({ ...TUNE_DEFAULTS, cruiseMph: 55 }, "range", 100, "range @55mph");
+if (!noCruise.issues.some((issue) => issue.kind === "cruise")) fail("tuning: an unavailable range cruise has no card");
+if (noCruise.now.rangeMiles !== 0) fail("tuning: an unavailable range cruise is not empty");
 
-    /* Turning a setting off is not a mechanical change, so it cannot move the ceiling. */
-    for (const step of plan.steps) {
-      const tune = TUNES.find((t) => t.id === step.id);
-      if (tune.buys === "unlock" && Math.abs(step.dFree) > 0.01) {
-        fail(`${tag}: "${tune.label}" is a setting, but it moved the ceiling ${step.dFree} mph`);
+const wallAsk = checkTunePlan(TUNE_DEFAULTS, "speed", 150, "speed @150");
+if (!wallAsk.issues.some((issue) => issue.kind === "wall")) fail("tuning: a 150 mph ask did not raise the wall card");
+const wallIssue = wallAsk.issues.find((issue) => issue.kind === "wall");
+if (!wallIssue || !(wallIssue.numbers[3] >= 80 && wallIssue.numbers[3] <= 90)) fail("tuning: the 150 mph wall card does not report the measured wheel-power demand");
+
+checkTunePlan({ ...TUNE_DEFAULTS, pressurePsi: TUNE_LIMITS.pressureMaxPsi }, "range", 100, "pressure @75psi");
+checkTunePlan({ ...TUNE_DEFAULTS, ratioMult: 1.2 }, "speed", 45, "gear @1.20");
+checkTunePlan({ ...TUNE_DEFAULTS, wheelId: "w29", frameId: "hardtail" }, "speed", 45, "clearance mismatch");
+checkTunePlan({ ...TUNE_DEFAULTS, batteryAmps: 200, phaseAmps: 300 }, "power", 5, "manual over-current");
+
+const extremes = {
+  series: TUNE_SERIES,
+  ampHours: [4, 60],
+  batteryAmps: [5, 200],
+  motor: motorKits.map((item) => item.id),
+  controller: controllers.map((item) => item.id),
+  phaseAmps: [5, 300],
+  gear: [TUNE_LIMITS.gearMinMult, TUNE_LIMITS.gearMaxMult],
+  limiter: [0, 60],
+  wheel: wheelChoices.map((item) => item.id),
+  pressure: [TUNE_LIMITS.pressureMinPsi, TUNE_LIMITS.pressureMaxPsi],
+  frame: frames.map((item) => item.id),
+  posture: TUNE_POSTURES.map((item) => item.id),
+  weight: [SETUP_LIMITS.weightLb[0], SETUP_LIMITS.weightLb[1]],
+  effort: effortChoices.map((item) => item.id),
+  cruiseMph: [8, 55],
+};
+const objectiveIds = Object.keys(TUNE_OBJECTIVES);
+let extremeIndex = 0;
+for (const control of TUNE_CONTROL_LIST) {
+  for (const value of extremes[control.id]) {
+    const objective = objectiveIds[extremeIndex++ % objectiveIds.length];
+    const cfg = withControl(TUNE_DEFAULTS, control.id, value);
+    checkTunePlan(cfg, objective, TUNE_OBJECTIVES[objective].start, `control ${control.id}=${value}`);
+  }
+}
+
+/* Re-derive the four walls independently through speedModel, not through planTune. */
+const packOhmOf = (ah) => Math.min(0.14, Math.max(0.015, 0.6 / Math.max(1, ah)));
+const bestWall = { mph: 0, nm: 0, hp: 0, range: 0 };
+let wallConfigs = 0;
+for (const motor of motorKits) {
+  for (const ctrl of controllers) {
+    for (const series of buildSeries) {
+      if (series < motor.sMin || series > motor.sMax) continue;
+      if (series * buildEstimates.cellFullVolts > ctrl.voltMax + 1e-9) continue;
+      for (const wheel of wheelChoices) {
+        for (const frame of frames) {
+          if (wheel.tireDiameterIn > frame.maxTireIn + 0.01) continue;
+          for (const gear of motor.kind === "mid" ? [TUNE_LIMITS.gearMinMult, TUNE_LIMITS.gearMaxMult] : [1]) {
+            wallConfigs += 1;
+            const setup = {
+              batteryAmps: ctrl.batteryAmps,
+              phaseAmps: ctrl.phaseAmps,
+              limiterMph: 0,
+              kv: motor.kv,
+              ratio: motor.ratio * gear,
+              windingOhm: motor.windingOhm,
+              cellsSeries: series,
+              cellVolts: buildEstimates.cellRideVolts,
+              packOhm: packOhmOf(60),
+              tireDiameterIn: wheel.tireDiameterIn,
+              crr: wheel.crr * TUNE_LIMITS.pressureBestFactor,
+              weightLb: SETUP_LIMITS.weightLb[0],
+              cda: Math.min(...TUNE_POSTURES.map((item) => item.cda)),
+              grade: 0,
+            };
+            const top = simulate(setup);
+            const cruise = 20;
+            const draw = cruiseDraw(setup, cruise, Math.min(...effortChoices.map((item) => item.share)));
+            const wh = series * buildEstimates.cellNomVolts * 60 * buildEstimates.usableShare;
+            const range = top.topMph >= cruise && draw.holds && !draw.starved && draw.packW > 0
+              ? wh / (draw.packW / cruise)
+              : 0;
+            bestWall.mph = Math.max(bestWall.mph, top.topMph);
+            bestWall.nm = Math.max(bestWall.nm, top.launchTorqueNm);
+            bestWall.hp = Math.max(bestWall.hp, top.peakPowerW / 745.7);
+            bestWall.range = Math.max(bestWall.range, range);
+          }
+        }
       }
     }
   }
 }
+const measured = {
+  mph: Math.round(bestWall.mph * 10) / 10,
+  nm: Math.round(bestWall.nm),
+  hp: Math.round(bestWall.hp * 10) / 10,
+  range: Math.round(bestWall.range),
+};
+const listed = { mph: TUNE_LIMITS.wallMph, nm: TUNE_LIMITS.wallNm, hp: TUNE_LIMITS.wallHp, range: TUNE_LIMITS.wallMiles };
+for (const key of Object.keys(measured)) {
+  if (measured[key] !== listed[key]) fail(`tuning: measured ${key} wall ${measured[key]} does not match listed ${listed[key]}`);
+}
 
-/*
- * A card no combination can reach is worse than no card: it is a sentence in the copy the owner
- * can edit forever and a reader will never see, which is how the build lab once carried a
- * `starved` warning nothing could trigger. Every kind this gate knows about has to fire somewhere
- * in the sweep above.
- */
+const potentialChecks = [
+  ["speed", "mph", 0.2],
+  ["torque", "launchNm", 0.5],
+  ["power", "peakHp", 0.1],
+  ["range", "rangeMiles", 2],
+];
+for (const [objective, figure, tolerance] of potentialChecks) {
+  const plan = checkTunePlan(TUNE_DEFAULTS, objective, TUNE_OBJECTIVES[objective].start, `potential ${objective}`);
+  if (!plan.potential) continue;
+  const wall = TUNE_OBJECTIVES[objective].wall;
+  if (wall - plan.potential[figure] > tolerance) fail(`tuning: ${objective} potential ${plan.potential[figure]} does not approach wall ${wall}`);
+  if (plan.bench.now[figure] > plan.potential[figure] + 0.001) fail(`tuning: ${objective} settings-only result exceeds parts potential`);
+}
+
 for (const kind of Object.keys(TUNE_FIGURE_KEYS)) {
-  if (!tuneCounts[kind]) fail(`tuning: the "${kind}" card is unreachable in ${tuneSubsets} subsets`);
-}
-
-/*
- * Single-tune isolation: each one alone against the stock bike. This is where a tune's
- * `buys` label earns its keep - a chip that says "top speed" and moves only the pull is a
- * chip the reader will pay for and not notice.
- */
-for (const tune of TUNES) {
-  const solo = planTune([tune.id], 35);
-  const alone = solo.steps[0];
-  if (!alone) {
-    fail(`tunes/${tune.id}: applying it alone produced no step`);
-    continue;
-  }
-  if (tune.buys === "ceiling" && !(alone.dFree > 0.01)) {
-    fail(`tunes/${tune.id}: labelled "ceiling" but moved it ${alone.dFree} mph`);
-  }
-  if (tune.buys === "pull" && !(alone.dLaunch > 0.01)) {
-    fail(`tunes/${tune.id}: labelled "pull" but moved launch torque ${alone.dLaunch}`);
-  }
-  if (tune.buys === "unlock" && !(alone.dMph > 0.01 && Math.abs(alone.dFree) < 0.01)) {
-    fail(`tunes/${tune.id}: labelled "unlock" - mph ${alone.dMph}, ceiling ${alone.dFree}`);
-  }
-  /*
-   * "Feel" is the honest label for the two tunes that change neither the ceiling nor the
-   * launch: more battery current only lifts the mid-range pull the stock limit was clipping,
-   * and 25 lb only buys range. Both are real and both are the lesson, but a chip must not
-   * claim a speed a rider would never measure - so the ceiling stays put and something the
-   * rider does notice has to move.
-   */
-  if (tune.buys === "feel") {
-    const noticed = solo.now.pullN > solo.base.pullN + 0.5 || alone.dRange > 0.05;
-    if (!noticed) fail(`tunes/${tune.id}: labelled "feel" but nothing a rider notices changed`);
-    if (Math.abs(alone.dFree) > 0.2) fail(`tunes/${tune.id}: labelled "feel" but moved the ceiling ${alone.dFree} mph`);
-    if (alone.dLaunch > 0.05) fail(`tunes/${tune.id}: labelled "feel" but moved launch torque ${alone.dLaunch}`);
-  }
-  if (tune.buys === "both" && !(alone.dFree > 0.01 || alone.dLaunch > 0.01)) {
-    fail(`tunes/${tune.id}: labelled "both" and moved neither figure`);
-  }
-  /* The lab's central lesson, asserted on the one tune that is supposed to teach it. */
-  if (tune.mult?.ratio < 1 && !(alone.dLaunch < 0)) {
-    fail(`tunes/${tune.id}: taller gearing did not cost wheel torque, so the tradeoff is missing`);
-  }
-  if (Math.abs(alone.dFree) < 0.001 && Math.abs(alone.dLaunch) < 0.001 && Math.abs(alone.dMph) < 0.001) {
-    fail(`tunes/${tune.id}: does nothing at all`);
-  }
+  if (!tuneCounts[kind]) fail(`tuning: the "${kind}" card is unreachable in ${tunePlans} plans`);
 }
 
 /*
@@ -588,7 +568,7 @@ if (fourWords.length) fail(`labs copy still counts the old tabs: ${fourWords.joi
 
 console.log("");
 console.log(
-  `  ${combos.toLocaleString("en-US")} build combinations · ${TUNES.length} tunes · ${tuneSubsets.toLocaleString("en-US")} tune subsets`,
+  `  ${combos.toLocaleString("en-US")} build combinations · ${TUNE_CONTROL_LIST.length} tuning controls · ${tunePlans.toLocaleString("en-US")} tune plans · ${wallConfigs.toLocaleString("en-US")} wall configurations`,
 );
 console.log("");
 const order = Object.keys(FIGURE_KEYS);

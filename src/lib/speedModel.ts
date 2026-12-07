@@ -116,6 +116,17 @@ export interface SpeedResult {
   pullN: number;
   /** Mechanical power being spent at the top-speed point. */
   mechWattsAtTop: number;
+  /**
+   * The most drive this setup can deliver at *any* speed, in watts, and the speed it appears at.
+   *
+   * `mechWattsAtTop` is what the bike happens to be spending where it settles, which for a
+   * commuter build is a few hundred watts and tells a tuner nothing about the machine. This is
+   * the ceiling the three current limits allow, taken at the speed where their product peaks, and
+   * it is deliberately measured before the limiter's taper: a setting that refuses 40 mph does
+   * not shrink the horsepower of the box behind it, and a tuner needs to know the difference.
+   */
+  peakPowerW: number;
+  peakPowerMph: number;
   packSagAtTopV: number;
   packVolts: number;
   /** No-load speed: where back-EMF exactly equals the pack voltage. */
@@ -178,6 +189,8 @@ interface Run {
   speedAt5s: number;
   t30: number | null;
   peakA: number;
+  peakPowerW: number;
+  peakPowerV: number;
   settled: boolean;
   stalled: boolean;
   last: At;
@@ -191,6 +204,8 @@ function run(s: SpeedSetup, mass: number, radius: number, packVolts: number): Ru
   let got5 = false;
   let t30: number | null = null;
   let peakA = 0;
+  let peakPowerW = 0;
+  let peakPowerV = 0;
   let settled = false;
   let stalled = false;
   let nextSample = 0;
@@ -200,6 +215,15 @@ function run(s: SpeedSetup, mass: number, radius: number, packVolts: number): Ru
     last = at(s, v, mass, radius, packVolts);
     const a = (last.drive - last.resist) / mass;
     if (a > peakA) peakA = a;
+    /*
+     * The untapered ceilings, because a limiter is a decision rather than a machine. Whichever of
+     * the three binds, force times speed is what the drive could put down at this speed.
+     */
+    const availW = Math.min(last.phase, last.power, last.voltage) * v;
+    if (availW > peakPowerW) {
+      peakPowerW = availW;
+      peakPowerV = v;
+    }
     if (t >= nextSample) {
       curve.push({ t, mph: v / MPH });
       nextSample += 0.25;
@@ -224,7 +248,7 @@ function run(s: SpeedSetup, mass: number, radius: number, packVolts: number): Ru
 
   curve.push({ t, mph: v / MPH });
   if (!got5) speedAt5s = v / MPH;
-  return { v, t, curve, speedAt5s, t30, peakA, settled, stalled, last };
+  return { v, t, curve, speedAt5s, t30, peakA, peakPowerW, peakPowerV, settled, stalled, last };
 }
 
 /**
@@ -315,6 +339,8 @@ export function simulate(s: SpeedSetup): SpeedResult {
     launchTorqueNm: launch.drive * radius,
     pullN: at(s, PULL_REF_MPH * MPH, mass, radius, packVolts).drive,
     mechWattsAtTop: main.last.drive * main.v,
+    peakPowerW: main.peakPowerW,
+    peakPowerMph: main.peakPowerV / MPH,
     packSagAtTopV: main.last.iBatt * s.packOhm,
     packVolts,
     unladenMph,
