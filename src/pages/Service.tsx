@@ -83,6 +83,15 @@ export function Service() {
           <p className="muted" style={{ margin: 0, fontSize: 13.8, lineHeight: 1.65 }}>
             {copy.service.whoBody}
           </p>
+          {/*
+           * The home badge says "18 reviews" and the floating cards show nine
+           * quotes, so the arithmetic has to be said out loud somewhere: nine of
+           * the eighteen left words, and the rest were ratings only. It sits next
+           * to the Marketplace link, where the whole set actually lives.
+           */}
+          <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
+            {copy.reviews.summary} - the written ones are the quotes floating beside the home page.
+          </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <a href={`mailto:${site.contactEmail}`} style={{ color: "var(--volt)", fontSize: 13.4 }}>
               {site.contactEmail}

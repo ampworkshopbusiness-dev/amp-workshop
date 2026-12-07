@@ -12,9 +12,7 @@
 /tuning /labs?lab=limits 301
 /speed /labs?lab=speed 301
 
-# The two client-only routes have no file of their own: the shell answers them
-# and React picks the page. Everything else that matches no file falls through to
-# dist/404.html with a real 404 status - the guides are pre-rendered now, so the
-# blanket SPA catch-all would only turn mistyped URLs into soft-404 home pages.
-/account /index.html 200
-/dev /index.html 200
+# The account and dev panels are prerendered files of their own now, and every
+# other address that matches no file falls through to dist/404.html with a real
+# 404 status - the guides are prerendered too, so a blanket SPA catch-all would
+# only turn mistyped URLs into soft-404 home pages.
