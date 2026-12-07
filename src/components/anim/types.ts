@@ -1,3 +1,5 @@
+import type { FrameBody } from "../../data/types";
+
 /**
  * The numbers the build lab's drawing is made from.
  *
@@ -6,6 +8,8 @@
  * `planBuild`, which means the drawing cannot disagree with the arithmetic.
  */
 export interface BuildRigSpec {
+  /** Which silhouette to draw, taken from the frame that was picked. */
+  body: FrameBody;
   /** Inflated tire diameter, inches - sets both the wheel size and where the ground is. */
   tireDiameterIn: number;
   wattHours: number;

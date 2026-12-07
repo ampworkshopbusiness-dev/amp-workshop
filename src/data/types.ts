@@ -53,6 +53,18 @@ export const ANIMATION_KEYS = [
 
 export type AnimationKey = (typeof ANIMATION_KEYS)[number];
 
+/**
+ * The silhouettes the build lab knows how to draw.
+ *
+ * A value, not just a union, for the same reason as `ANIMATION_KEYS`: `rig.tsx` types
+ * its registry as `Record<FrameBody, …>`, so a frame that names a body nobody has
+ * traced fails `npm run typecheck` instead of quietly drawing a bicycle and looking
+ * correct. The drawing is the only place a builder can see the frame they picked.
+ */
+export const FRAME_BODIES = ["diamond", "fat-diamond", "full-sus", "moped", "moto"] as const;
+
+export type FrameBody = (typeof FRAME_BODIES)[number];
+
 export type Severity = "cosmetic" | "minor" | "moderate" | "serious" | "dangerous";
 
 /** How much wrenching the fix realistically takes. */
