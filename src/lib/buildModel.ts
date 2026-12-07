@@ -53,7 +53,7 @@ export const BUILD_DEFAULTS: BuildChoices = {
   motorId: "qiwang-500",
   controllerId: "generic-48-30",
   wheelId: "w26",
-  frameId: "fat-hardtail",
+  frameId: "fat-tire",
   suspId: "f80",
   effortId: "mid",
   series: 13,

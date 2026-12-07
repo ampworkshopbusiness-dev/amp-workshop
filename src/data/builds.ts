@@ -549,7 +549,7 @@ export interface FrameChoice {
 
 export const frames: FrameChoice[] = [
   {
-    id: "fat-hardtail",
+    id: "fat-tire",
     label: "Fat tire e-bike",
     priceUsd: 560,
     addedWeightLb: 38,
@@ -559,13 +559,13 @@ export const frames: FrameChoice[] = [
     note: "Wide rear spacing for a four-inch tire, which is the whole reason to buy it.",
   },
   {
-    id: "moped",
+    id: "minibike",
     label: "Mini-bike",
     priceUsd: 980,
     addedWeightLb: 46,
     maxTireIn: 20.8,
     rearShock: true,
-    body: "moped",
+    body: "minibike",
     note: "Small wheels, a long body and a bench seat. Heavy, and it steers like it.",
   },
   {
