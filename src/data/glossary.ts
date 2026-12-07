@@ -57,8 +57,27 @@ export const GLOSSARY: Record<string, GlossEntry> = {
   "strain relief": {
     means: "the clamp or loop that takes the pulling force off a wire so the joint isn't the thing holding it",
   },
-  crimp: {
-    means: "a connection made by squeezing a metal sleeve onto a wire, not by soldering it",
+  phase: {
+    means: "one of the three heavy wires that feed the motor; the controller energises them in turn to make it spin",
+    requires: /(lead|wire|current|pair|connector|motor|controller)/i,
+  },
+  stator: {
+    means: "the fixed half of the motor, with the copper coils, that the spinning half turns around",
+  },
+  windings: {
+    means: "the coils of copper wire inside a motor that the controller energises to make it pull",
+  },
+  planetary: {
+    means: "a gear-inside-a-gear arrangement that trades the motor's spin for pulling force inside the hub",
+    requires: /(gear|set|stage)/i,
+  },
+  "sine wave": {
+    means: "the smooth shape of motor power delivered gently, rather than in rough steps",
+  },
+  "mid-drive": {
+    means: "a motor mounted at the pedals that drives the chain instead of the wheel, so it gets to use the bike's gears",
+  },
+  crimp: {    means: "a connection made by squeezing a metal sleeve onto a wire, not by soldering it",
   },
   "cold solder joint": {
     means: "a solder connection that looks finished but never truly bonded, so it comes and goes with vibration",

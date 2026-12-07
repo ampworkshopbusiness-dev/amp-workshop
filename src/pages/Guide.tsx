@@ -8,6 +8,7 @@ import { Disclosure, PartsList, rangeText } from "../components/money/Parts";
 import { DiyChip, SeverityChip } from "../components/ui/Badge";
 import { plain, rich, splitParagraphs } from "../components/ui/Rich";
 import { PremiumGate } from "../components/money/PremiumGate";
+import { GlossHint, ReadingProgress } from "../components/ui/ReadingAids";
 import { LeadForm } from "../components/money/LeadForm";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
@@ -85,6 +86,9 @@ export function Guide() {
           {cat?.name}
         </Link>
       </nav>
+
+      <GlossHint />
+      <ReadingProgress />
 
       <header>
         <h1 className="t-h1">{symptom.guideTitle}</h1>
