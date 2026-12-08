@@ -11,7 +11,6 @@ const VOLT = "var(--volt)";
 const CYAN = "var(--cyan)";
 const INFO = "var(--info)";
 const DANGER = "var(--danger)";
-const WARN = "var(--warn)";
 
 /**
  * Pack tint by nominal volts, so the color carries the one fact a builder must not miss:
@@ -456,42 +455,45 @@ export function BuildRig({ label, rig }: SceneProps) {
       <title>{label}</title>
       <defs>
         <GlowFilter id="hub-glow" stdDeviation={4} />
+        <linearGradient id="sky-gradient" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="var(--info)" stopOpacity="0.15" />
+          <stop offset="100%" stopColor="var(--cyan)" stopOpacity="0.05" />
+        </linearGradient>
       </defs>
 
-      {/* Workbench with tools in background */}
-      <g opacity="0.5">
-        {/* Workbench surface */}
-        <rect x="10" y="25" width="120" height="8" rx="2" fill={STRUCT} opacity="0.6" />
-        {/* Workbench legs */}
-        <rect x="15" y="33" width="4" height="15" fill={STRUCT} opacity="0.4" />
-        <rect x="121" y="33" width="4" height="15" fill={STRUCT} opacity="0.4" />
-
-        {/* Tools on workbench */}
-        {/* Wrench */}
-        <g transform="translate(25, 20)">
-          <rect x="-1" y="0" width="2" height="10" rx="0.5" fill={VOLT} opacity="0.8" />
-          <circle cx="0" cy="10" r="2.5" fill="none" stroke={VOLT} strokeWidth="1.5" opacity="0.8" />
+      {/* Outdoor scene background */}
+      <rect x="0" y="0" width="320" height="200" fill="url(#sky-gradient)" />
+      
+      {/* Moving scenery - trees and bushes scrolling past */}
+      <g opacity="0.4">
+        {/* Far background trees - slow movement */}
+        <g>
+          <animateTransform attributeName="transform" type="translate" values="0 0;-320 0" dur="12s" repeatCount="indefinite" />
+          {[0, 80, 160, 240, 320, 400, 480].map((x, i) => (
+            <g key={`far-${i}`} transform={`translate(${x}, 40)`}>
+              <path d={`M0 0 L-8 20 L8 20 Z`} fill="var(--art-2)" opacity="0.3" />
+              <rect x="-1" y="20" width="2" height="8" fill="var(--art-3)" opacity="0.3" />
+            </g>
+          ))}
         </g>
-        {/* Screwdriver */}
-        <g transform="translate(45, 18)">
-          <rect x="-0.8" y="0" width="1.6" height="12" fill={CYAN} opacity="0.8" />
-          <rect x="-2" y="12" width="4" height="5" rx="1" fill={CYAN} opacity="0.8" />
+        
+        {/* Mid-ground trees - medium speed */}
+        <g>
+          <animateTransform attributeName="transform" type="translate" values="0 0;-320 0" dur="8s" repeatCount="indefinite" />
+          {[0, 100, 200, 300, 400, 500].map((x, i) => (
+            <g key={`mid-${i}`} transform={`translate(${x}, 50)`}>
+              <ellipse cx="0" cy="0" rx="12" ry="18" fill="var(--art-2)" opacity="0.4" />
+              <rect x="-2" y="18" width="4" height="12" fill="var(--art-3)" opacity="0.4" />
+            </g>
+          ))}
         </g>
-        {/* Multimeter */}
-        <g transform="translate(70, 15)">
-          <rect x="-6" y="0" width="12" height="15" rx="1.5" fill={INFO} opacity="0.7" />
-          <rect x="-4" y="2" width="8" height="6" rx="0.5" fill={INFO} opacity="0.9" />
-          <circle cx="0" cy="12" r="1.5" fill={FRAME} opacity="0.8" />
-        </g>
-        {/* Allen keys */}
-        <g transform="translate(95, 22)">
-          <path d="M0 0 L0 6 L4 6" fill="none" stroke={DANGER} strokeWidth="1.5" opacity="0.7" />
-          <path d="M2 0 L2 5 L5 5" fill="none" stroke={DANGER} strokeWidth="1.2" opacity="0.6" />
-        </g>
-        {/* Torque wrench */}
-        <g transform="translate(115, 19)">
-          <rect x="-1.5" y="0" width="3" height="14" rx="1" fill={WARN} opacity="0.7" />
-          <rect x="-3" y="14" width="6" height="3" rx="0.5" fill={WARN} opacity="0.7" />
+        
+        {/* Foreground bushes - fast movement */}
+        <g>
+          <animateTransform attributeName="transform" type="translate" values="0 0;-320 0" dur="5s" repeatCount="indefinite" />
+          {[0, 60, 120, 180, 240, 300, 360, 420].map((x, i) => (
+            <ellipse key={`bush-${i}`} cx={x} cy="170" rx="8" ry="6" fill="var(--art-2)" opacity="0.5" />
+          ))}
         </g>
       </g>
 
