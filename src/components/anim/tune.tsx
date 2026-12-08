@@ -60,7 +60,7 @@ const SPOKES = [0, 72, 144, 216, 288];
  */
 const SPROCKET_GROWTH_PER_TENTH = 3;
 
-export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDiameterIn, batteryAmps, phaseAmps, weightLb }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number; tireTexture?: string; tireDiameterIn?: number; batteryAmps?: number; phaseAmps?: number; weightLb?: number }) {
+export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDiameterIn, batteryAmps, phaseAmps, weightLb, speedMph }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number; tireTexture?: string; tireDiameterIn?: number; batteryAmps?: number; phaseAmps?: number; weightLb?: number; speedMph?: number }) {
   const isMid = motorKind === "mid";
   const ratio = sprocketRatio ?? 1;
   const sprocketGrowth = Math.max(0, (ratio - 1) * 10) * SPROCKET_GROWTH_PER_TENTH;
@@ -98,11 +98,11 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
         <GlowFilter id="chain-glow" stdDeviation={2} />
       </defs>
 
-      {/* Dyno speedometer in background - static 50 mph display */}
+      {/* Dyno speedometer in background - shows actual speed from settings or 50 mph default */}
       <g opacity="0.35">
         <rect x="10" y="10" width="100" height="60" rx="4" fill="none" stroke={CYAN} strokeWidth="1.5" />
         <text x="60" y="30" textAnchor="middle" fill={CYAN} fontSize="8" fontFamily="var(--font-mono)">MPH</text>
-        <text x="60" y="50" textAnchor="middle" fill={CYAN} fontSize="16" fontFamily="var(--font-mono)" fontWeight="bold">50</text>
+        <text x="60" y="50" textAnchor="middle" fill={CYAN} fontSize="16" fontFamily="var(--font-mono)" fontWeight="bold">{speedMph !== undefined ? speedMph.toFixed(1) : "50"}</text>
         {/* Chart line showing speed variation */}
         <path d="M15 55 Q25 52 35 54 T55 51 T75 53 T95 52" fill="none" stroke={CYAN} strokeWidth="1" opacity="0.6">
           <animate attributeName="d" values="M15 55 Q25 52 35 54 T55 51 T75 53 T95 52;M15 54 Q25 53 35 52 T55 54 T75 51 T95 53;M15 55 Q25 52 35 54 T55 51 T75 53 T95 52" dur="4s" repeatCount="indefinite" />

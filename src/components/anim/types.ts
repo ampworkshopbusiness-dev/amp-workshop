@@ -55,4 +55,6 @@ export interface SceneProps {
   phaseAmps?: number;
   /** Weight for suspension compression visualization. */
   weightLb?: number;
+  /** Speed in mph for the tune lab speedometer display. */
+  speedMph?: number;
 }
