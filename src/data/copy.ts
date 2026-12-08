@@ -834,11 +834,6 @@ export const copy = {
             "A controller's voltage rating is tested against a full charge, not the name printed on the pack. Past that ceiling the parts inside are outside anything anyone rated them for, which is how a controller dies rather than how it gets tuned.",
           overvoltageFig: "controller rated to",
           overvoltageFig2: "full charge reaches",
-          clearanceLead: "That tire will not fit that frame. ",
-          clearanceBody:
-            "Clearance belongs to the frame, not the wheel, and the second number is the largest tire that goes round without rubbing. Either the tire comes down or the frame goes up - the maths cannot split the difference.",
-          clearanceFig: "tire measures",
-          clearanceFig2: "frame clears",
           lightLead: "That weight is the machine, not the machine and the rider. ",
           lightBody:
             "The figure is used exactly as typed, so the range and the ride time below are optimistic. A bike has to move itself and you, and this was fed less than the parts alone weigh.",
@@ -987,11 +982,6 @@ export const copy = {
             "A mid-drive is wound for a voltage range, and the speed figures above assume a motor that can turn at the volts you handed it. Outside that range the page is describing a different bike than the one you would order.",
           woundFig: "you set",
           woundFig2: "this kit is wound for",
-          clearanceLead: "That tire will not fit that frame. ",
-          clearanceBody:
-            "Clearance belongs to the frame, not to the wheel, and the second figure is the largest tire that goes round without rubbing. Either the tire comes down or the frame goes up - the arithmetic cannot split the difference.",
-          clearanceFig: "the tire measures",
-          clearanceFig2: "the frame clears",
           harshLead: "Less rolling resistance is paid for with a harder ride. ",
           harshBody:
             "A fast casing is the same tire with less giving in it. That is what moves the range figure and barely twitches the speed one - and it is also the only grip the bike has, on the one surface where grip decides whether you stop.",

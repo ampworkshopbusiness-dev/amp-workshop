@@ -112,7 +112,6 @@ export interface BuildIssue {
   kind:
     | "voltage"
     | "overvoltage"
-    | "clearance"
     | "light"
     | "rough"
     | "starved"
@@ -286,9 +285,6 @@ export function planBuild(c: BuildChoices): BuildPlan {
   }
   if (pack.maxVolts > ctrl.voltMax) {
     issues.push({ kind: "overvoltage", numbers: [ctrl.voltMax, pack.maxVolts] });
-  }
-  if (wheel.tireDiameterIn > frame.maxTireIn) {
-    issues.push({ kind: "clearance", numbers: [wheel.tireDiameterIn, frame.maxTireIn] });
   }
   if (c.weightLb < partsWeightLb) {
     issues.push({ kind: "light", numbers: [Math.round(partsWeightLb), Math.round(c.weightLb)] });

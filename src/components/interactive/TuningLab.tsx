@@ -187,8 +187,6 @@ function issueText(issue: TuneIssue): { lead: string; body: string; figures: str
       return { lead: s.overvoltLead, body: s.overvoltBody, figures: `${s.overvoltFig} ${n[0]}${p.units.volts} · ${s.overvoltFig2} ${n[1]}${p.units.volts}` };
     case "wound":
       return { lead: s.woundLead, body: s.woundBody, figures: `${s.woundFig} ${n[0]}${p.units.series} · ${s.woundFig2} ${n[1]}${p.units.series}–${n[2]}${p.units.series}` };
-    case "clearance":
-      return { lead: s.clearanceLead, body: s.clearanceBody, figures: `${s.clearanceFig} ${n[0].toFixed(1)}${p.units.inch} · ${s.clearanceFig2} ${n[1].toFixed(1)}${p.units.inch}` };
     case "harsh":
       return { lead: s.harshLead, body: s.harshBody, figures: `${s.harshFig} ${n[0]} · ${s.harshFig2} ${n[1]}` };
     case "rating":

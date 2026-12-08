@@ -367,12 +367,6 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
         body: s.overvoltageBody,
         figures: `${s.overvoltageFig} ${n[0]}V · ${s.overvoltageFig2} ${n[1]}V`,
       };
-    case "clearance":
-      return {
-        lead: s.clearanceLead,
-        body: s.clearanceBody,
-        figures: `${s.clearanceFig} ${n[0].toFixed(1)}" · ${s.clearanceFig2} ${n[1].toFixed(1)}"`,
-      };
     case "light":
       return {
         lead: s.lightLead,
@@ -679,7 +673,7 @@ export function BuildLab() {
 
           {plan.issues.map((issue) => {
             const t = issueText(issue);
-            const bad = issue.kind === "voltage" || issue.kind === "overvoltage" || issue.kind === "starved" || issue.kind === "clearance";
+            const bad = issue.kind === "voltage" || issue.kind === "overvoltage" || issue.kind === "starved";
             const tone = bad ? DANGER : WARN;
             return (
               <div
