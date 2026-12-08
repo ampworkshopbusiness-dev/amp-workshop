@@ -113,11 +113,23 @@ export function ThrottleTwist({ label }: SceneProps) {
             barrel with the fingers only suggested by creases, the way the rider on the home
             page is one flat shape. Carving the fingers out as real notches made four separate
             prongs hanging in front of the bar, which is the thing that kept reading wrong. */}
-        <rect x="177" y="74" width="37" height="34" rx="14" fill={ACCENT} />
-        {[189, 197, 205].map((x) => (
-          <path key={x} d={`M${x} 104 Q${x + 1} 96 ${x + 3} 92`} stroke={FRAME} strokeWidth="1.4" opacity="0.32" fill="none" />
-        ))}
-        <path d="M180 88 Q172 92 171 100" stroke={ACCENT} strokeWidth="5.5" strokeLinecap="round" fill="none" opacity="0.85" />
+        <g>
+          <animateTransform
+            attributeName="transform"
+            type="translate"
+            values="0 0;0 -8;0 -8;0 0"
+            keyTimes={KEYS}
+            calcMode="spline"
+            keySplines={SPLINES}
+            dur={DUR}
+            repeatCount="indefinite"
+          />
+          <rect x="177" y="74" width="37" height="34" rx="14" fill={ACCENT} />
+          {[189, 197, 205].map((x) => (
+            <path key={x} d={`M${x} 104 Q${x + 1} 96 ${x + 3} 92`} stroke={FRAME} strokeWidth="1.4" opacity="0.32" fill="none" />
+          ))}
+          <path d="M180 88 Q172 92 171 100" stroke={ACCENT} strokeWidth="5.5" strokeLinecap="round" fill="none" opacity="0.85" />
+        </g>
       </g>
 
       {/* the fx: at full twist a rush of dashes leaves the front of the grip. They fade to
