@@ -276,8 +276,8 @@ export function LimitLab() {
   const [battLimit, setBattLimit] = useLabField("limits", "battLimit", 15);
   const [phaseLimit, setPhaseLimit] = useLabField("limits", "phaseLimit", 28);
   const [cutoffPerCell, setCutoffPerCell] = useLabField("limits", "cutoffPerCell", 3.1);
-  const [loadId, setLoadId] = useLabField<(typeof LOADS)[number]["id"]>("limits", "loadId", "hill");
-  const [packId, setPackId] = useLabField<(typeof PACKS)[number]["id"]>("limits", "packId", "healthy");
+  const [loadId, setLoadId] = useLabField<(typeof LOADS)[number]["id"]>("limits", "loadId", "grade");
+  const [packId, setPackId] = useLabField<(typeof PACKS)[number]["id"]>("limits", "packId", "worn");
 
   /** A saved bike can outlive a rename, so a stale id falls back rather than crashing the lab. */
   const load = LOADS.find((l) => l.id === loadId) ?? LOADS[1];
@@ -322,8 +322,8 @@ export function LimitLab() {
       battLimit !== 15 ||
       phaseLimit !== 28 ||
       cutoffPerCell !== 3.1 ||
-      loadId !== "hill" ||
-      packId !== "healthy"
+      loadId !== "grade" ||
+      packId !== "worn"
     );
   }, [series, battLimit, phaseLimit, cutoffPerCell, loadId, packId]);
 
