@@ -424,6 +424,16 @@ export const copy = {
         verdictTripped: "Your bike would cut out at about {percent}% charge on this hill.",
         verdictOk: "Your bike would run down to about {percent}% charge before the cutoff stops it.",
         verdictStarved: "The pack can't supply enough power for this load.",
+        /** Bike presets: quick-start configurations for common bikes. */
+        presetsLabel: "Start from a real bike",
+        presetsNote: "Pick one to load its typical settings, then adjust.",
+        presets: {
+          surron: "Sur-Ron Light Bee",
+          talaria: "Talaria Sting",
+          commuter48: "48V commuter",
+          commuter52: "52V commuter",
+          custom72: "72V custom build",
+        },
         usableLocked: "locked out, not empty",
         tripsLead: "This is the fault people buy a battery for. ",
         tripsF1: "W off a ",

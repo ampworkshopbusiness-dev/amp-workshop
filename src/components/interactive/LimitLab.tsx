@@ -65,6 +65,20 @@ function currentFor(watts: number, vFull: number, r: number) {
   return { amps: (vFull - Math.sqrt(disc)) / (2 * r), starved: false };
 }
 
+/**
+ * Bike presets: typical configurations for common bikes. Each preset sets the
+ * series count, battery limit, phase limit, cutoff, load and pack health to
+ * values that match what that bike typically ships with or what riders commonly
+ * set. The rider can adjust any value after picking a preset.
+ */
+const PRESETS = [
+  { id: "surron", series: 13, battLimit: 25, phaseLimit: 80, cutoff: 3.0, loadId: "hill" as const, packId: "healthy" as const },
+  { id: "talaria", series: 14, battLimit: 30, phaseLimit: 100, cutoff: 3.0, loadId: "hill" as const, packId: "healthy" as const },
+  { id: "commuter48", series: 13, battLimit: 15, phaseLimit: 30, cutoff: 3.1, loadId: "flat" as const, packId: "healthy" as const },
+  { id: "commuter52", series: 14, battLimit: 18, phaseLimit: 35, cutoff: 3.1, loadId: "flat" as const, packId: "healthy" as const },
+  { id: "custom72", series: 20, battLimit: 40, phaseLimit: 120, cutoff: 3.0, loadId: "grade" as const, packId: "worn" as const },
+] as const;
+
 export function Slider({
   label,
   value,
@@ -279,6 +293,20 @@ export function LimitLab() {
   const [cutoffPerCell, setCutoffPerCell] = useLabField("limits", "cutoffPerCell", 3.1);
   const [loadId, setLoadId] = useLabField<(typeof LOADS)[number]["id"]>("limits", "loadId", "grade");
   const [packId, setPackId] = useLabField<(typeof PACKS)[number]["id"]>("limits", "packId", "worn");
+  const [presetId, setPresetId] = useLabField<string | null>("limits", "presetId", null);
+
+  /** Apply a preset: set all the parameters at once. */
+  const applyPreset = (id: string) => {
+    const preset = PRESETS.find((p) => p.id === id);
+    if (!preset) return;
+    setSeries(preset.series);
+    setBattLimit(preset.battLimit);
+    setPhaseLimit(preset.phaseLimit);
+    setCutoffPerCell(preset.cutoff);
+    setLoadId(preset.loadId);
+    setPackId(preset.packId);
+    setPresetId(id);
+  };
 
   /** A saved bike can outlive a rename, so a stale id falls back rather than crashing the lab. */
   const load = LOADS.find((l) => l.id === loadId) ?? LOADS[1];
@@ -365,6 +393,33 @@ export function LimitLab() {
           {rich(panel.body)}
         </p>
       </header>
+
+      {/* Bike presets: quick-start from a common configuration */}
+      <div style={{ display: "grid", gap: 8 }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>{panel.presetsLabel}:</span>
+          <span className="muted" style={{ fontSize: 12.5 }}>{panel.presetsNote}</span>
+        </div>
+        <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+          {PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => applyPreset(p.id)}
+              className="btn"
+              style={{
+                padding: "8px 12px",
+                fontSize: 13,
+                background: presetId === p.id ? "var(--raise)" : "var(--panel)",
+                borderColor: presetId === p.id ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
+                color: "var(--text)",
+              }}
+            >
+              {panel.presets[p.id as keyof typeof panel.presets]}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* One-line verdict: what the bike will do under these settings */}
       <div
