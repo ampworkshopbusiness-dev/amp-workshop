@@ -100,16 +100,27 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
         <GlowFilter id="chain-glow" stdDeviation={2} />
       </defs>
 
-      {/* Dyno speedometer in background - massive screen showing 40-45mph */}
+      {/* Dyno speedometer in background - massive screen showing fluctuating speed */}
       <g opacity="0.15">
         <rect x="10" y="10" width="100" height="60" rx="4" fill="none" stroke={CYAN} strokeWidth="1.5" />
         <text x="60" y="30" textAnchor="middle" fill={CYAN} fontSize="8" fontFamily="var(--font-mono)">MPH</text>
+        {/* Fluctuating speed display - multiple values with staggered opacity */}
         <text x="60" y="50" textAnchor="middle" fill={CYAN} fontSize="16" fontFamily="var(--font-mono)" fontWeight="bold">
           {dynoMph.toFixed(0)}
-          <animate attributeName="opacity" values="1;0.7;1" dur="2s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="1;0.3;1;0.5;1" dur="1.5s" repeatCount="indefinite" />
         </text>
-        {/* Chart line showing constant speed */}
-        <path d="M15 55 Q30 52 45 53 T75 52 T95 53" fill="none" stroke={CYAN} strokeWidth="1" opacity="0.6" />
+        <text x="60" y="50" textAnchor="middle" fill={CYAN} fontSize="16" fontFamily="var(--font-mono)" fontWeight="bold" opacity="0">
+          {(dynoMph + 1).toFixed(0)}
+          <animate attributeName="opacity" values="0;0.7;0;0.4;0" dur="1.5s" repeatCount="indefinite" />
+        </text>
+        <text x="60" y="50" textAnchor="middle" fill={CYAN} fontSize="16" fontFamily="var(--font-mono)" fontWeight="bold" opacity="0">
+          {(dynoMph - 1).toFixed(0)}
+          <animate attributeName="opacity" values="0;0.4;0;0.6;0" dur="1.5s" repeatCount="indefinite" />
+        </text>
+        {/* Chart line showing speed variation */}
+        <path d="M15 55 Q25 52 35 54 T55 51 T75 53 T95 52" fill="none" stroke={CYAN} strokeWidth="1" opacity="0.6">
+          <animate attributeName="d" values="M15 55 Q25 52 35 54 T55 51 T75 53 T95 52;M15 54 Q25 53 35 52 T55 54 T75 51 T95 53;M15 55 Q25 52 35 54 T55 51 T75 53 T95 52" dur="2s" repeatCount="indefinite" />
+        </path>
       </g>
 
       {/* Hand on throttle - moves back and forth based on speed */}

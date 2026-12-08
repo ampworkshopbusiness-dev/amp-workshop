@@ -33,10 +33,10 @@ const INK = "var(--art-3)";
  */
 function powerColor(watts: number, maxWatts: number = 10000): string {
   const intensity = Math.min(1, watts / maxWatts);
-  // Interpolate from white (low) to red (high)
+  // Interpolate from white (low) to soft red (high) - not pure red, more like rose
   const r = 255;
-  const g = Math.round(255 * (1 - intensity));
-  const b = Math.round(255 * (1 - intensity));
+  const g = Math.round(255 - intensity * 140); // Stop at 115 instead of 0
+  const b = Math.round(255 - intensity * 140); // Stop at 115 instead of 0
   return `rgb(${r}, ${g}, ${b})`;
 }
 
