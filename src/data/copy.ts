@@ -1057,8 +1057,18 @@ export const copy = {
         safetyBody:
           "Every mod you've enabled carries a risk. The warnings below are not exhaustive - read your maker's ratings and the rules where you ride before changing anything.",
     },
+    /** The contextual booking CTA at the bottom of each lab. */
+    bookingCta: {
+      title: "Now you know what you need",
+      body: "You've explored the {lab} simulation and seen what your setup can do. Ready to make it real? Book a repair and we'll get your bike dialed in.",
+      bookBtn: "Book a repair",
+      moreLabsBtn: "See more simulations",
+    },
+    /** The shareable result card that appears inside a lab after interaction. */
+    resultCard: {
+      screenshotHint: "Screenshot to share",
+    },
   },
-
   passes: {
     h1: "Membership",
     lead: "Finding out what's wrong stays free. The membership is for the jobs where knowing the fault isn't the same as being able to do it: the teardown, the readings, the tightening order, and someone to ask when yours doesn't match.",

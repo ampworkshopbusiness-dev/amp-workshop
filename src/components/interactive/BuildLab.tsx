@@ -18,6 +18,7 @@ import { packTint } from "../anim/rig";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
+import { LabResultCard } from "./LabConversion";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -490,8 +491,33 @@ export function BuildLab() {
     </>
   );
 
+  const touched = useMemo(() => {
+    return (
+      motorId !== BUILD_DEFAULTS.motorId ||
+      controllerId !== BUILD_DEFAULTS.controllerId ||
+      wheelId !== BUILD_DEFAULTS.wheelId ||
+      suspId !== BUILD_DEFAULTS.suspId ||
+      effortId !== BUILD_DEFAULTS.effortId ||
+      series !== BUILD_DEFAULTS.series ||
+      ampHours !== BUILD_DEFAULTS.ampHours ||
+      cruiseMph !== BUILD_DEFAULTS.cruiseMph ||
+      weightLb !== BUILD_DEFAULTS.weightLb ||
+      budgetUsd !== BUILD_DEFAULTS.budgetUsd
+    );
+  }, [motorId, controllerId, wheelId, suspId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
+
+  const resultCardData = useMemo(() => {
+    return [
+      { label: "Top speed", value: plan.top.topMph.toFixed(1), unit: "mph" },
+      { label: "Range", value: Math.round(cr.rangeMiles).toString(), unit: "mi" },
+      { label: "Cruise", value: cr.mph.toFixed(0), unit: "mph" },
+      { label: "Total cost", value: `$${Math.round(plan.cost.totalUsd)}` },
+    ];
+  }, [plan, cr]);
+
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
+      <LabResultCard id="build" results={resultCardData} visible={touched} />
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">{p.h2}</h2>

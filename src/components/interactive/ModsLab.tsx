@@ -4,6 +4,7 @@ import { MOD_LIST, MODS_STOCK, type ModId } from "../../data/mods";
 import { useLabField } from "../../lib/customer";
 import { planMods, type ModsConfig } from "../../lib/modsModel";
 import { Scene } from "../anim/Scene";
+import { LabResultCard } from "./LabConversion";
 
 const p = copy.labs.mods;
 
@@ -86,8 +87,30 @@ export function ModsLab() {
     setDrivetrain(0);
   };
 
+  const touched = useMemo(() => {
+    return (
+      shunt !== MODS_STOCK.shunt ||
+      weight !== MODS_STOCK.weight ||
+      cooling !== MODS_STOCK.cooling ||
+      aero !== MODS_STOCK.aero ||
+      field !== MODS_STOCK.field ||
+      battery !== MODS_STOCK.battery ||
+      drivetrain !== MODS_STOCK.drivetrain
+    );
+  }, [shunt, weight, cooling, aero, field, battery, drivetrain]);
+
+  const resultCardData = useMemo(() => {
+    return [
+      { label: "Top speed", value: result.topMph.toFixed(1), unit: "mph" },
+      { label: "Range", value: Math.round(result.rangeMiles).toString(), unit: "mi" },
+      { label: "Active mods", value: activeMods.length.toString() },
+      { label: "Mod cost", value: `$${totalCostRange.min}-$${totalCostRange.max}` },
+    ];
+  }, [result, activeMods, totalCostRange]);
+
   return (
     <div style={{ display: "grid", gap: 20 }}>
+      <LabResultCard id="mods" results={resultCardData} visible={touched} />
       <div style={{ display: "grid", gap: 10 }}>
         <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: "0.02em" }}>{p.title}</h3>
         <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}>{p.lede}</p>
