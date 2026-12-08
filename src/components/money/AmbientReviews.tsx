@@ -67,6 +67,7 @@ export function AmbientReviews() {
             <div className="ambient-card">
               <span className="ambient-stars">{stars}</span>
               <p>{note}</p>
+              <p style={{ fontSize: 11, opacity: 0.6, marginTop: 4 }}>Facebook Marketplace review</p>
             </div>
           </aside>
         );

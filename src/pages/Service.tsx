@@ -90,7 +90,7 @@ export function Service() {
            * to the Marketplace link, where the whole set actually lives.
            */}
           <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
-            {copy.reviews.summary} - the written ones are the quotes floating beside the home page.
+            {copy.reviews.summary} - the written ones appear on the home page.
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <a href={`mailto:${site.contactEmail}`} style={{ color: "var(--volt)", fontSize: 13.4 }}>

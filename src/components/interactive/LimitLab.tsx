@@ -276,8 +276,8 @@ export function LimitLab() {
   const [battLimit, setBattLimit] = useLabField("limits", "battLimit", 15);
   const [phaseLimit, setPhaseLimit] = useLabField("limits", "phaseLimit", 28);
   const [cutoffPerCell, setCutoffPerCell] = useLabField("limits", "cutoffPerCell", 3.1);
-  const [loadId, setLoadId] = useLabField<(typeof LOADS)[number]["id"]>("limits", "loadId", "hill");
-  const [packId, setPackId] = useLabField<(typeof PACKS)[number]["id"]>("limits", "packId", "healthy");
+  const [loadId, setLoadId] = useLabField<(typeof LOADS)[number]["id"]>("limits", "loadId", "grade");
+  const [packId, setPackId] = useLabField<(typeof PACKS)[number]["id"]>("limits", "packId", "worn");
 
   /** A saved bike can outlive a rename, so a stale id falls back rather than crashing the lab. */
   const load = LOADS.find((l) => l.id === loadId) ?? LOADS[1];
@@ -322,8 +322,8 @@ export function LimitLab() {
       battLimit !== 15 ||
       phaseLimit !== 28 ||
       cutoffPerCell !== 3.1 ||
-      loadId !== "hill" ||
-      packId !== "healthy"
+      loadId !== "grade" ||
+      packId !== "worn"
     );
   }, [series, battLimit, phaseLimit, cutoffPerCell, loadId, packId]);
 
@@ -335,6 +335,20 @@ export function LimitLab() {
       { label: "Power loss", value: Math.round(m.packWatts).toString(), unit: "W" },
     ];
   }, [m]);
+
+  /** One-line verdict: what charge level the bike reaches before the cutoff trips. */
+  const verdict = useMemo(() => {
+    if (m.starved) return panel.verdictStarved;
+    const vFull = m.vFull;
+    const cutoff = m.cutoff;
+    // Approximate charge level where sag reaches cutoff
+    // As battery drains, voltage drops, sag increases, eventually trips cutoff
+    const percentAtCutoff = Math.max(0, Math.min(100, Math.round((cutoff / vFull) * 100)));
+    if (m.trips) {
+      return panel.verdictTripped.replace("{percent}", String(percentAtCutoff));
+    }
+    return panel.verdictOk.replace("{percent}", String(percentAtCutoff));
+  }, [m, panel]);
 
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
@@ -350,6 +364,21 @@ export function LimitLab() {
           {rich(panel.body)}
         </p>
       </header>
+
+      {/* One-line verdict: what the bike will do under these settings */}
+      <div
+        className="panel-flat"
+        style={{
+          padding: "12px 16px",
+          background: m.trips ? "color-mix(in oklab, var(--danger) 12%, var(--panel))" : "color-mix(in oklab, var(--volt) 8%, var(--panel))",
+          borderLeft: `3px solid ${m.trips ? DANGER : VOLT}`,
+          fontSize: 14.5,
+          fontWeight: 600,
+          lineHeight: 1.5,
+        }}
+      >
+        {verdict}
+      </div>
 
       <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(268px, 1fr))", alignItems: "start" }}>
         <div style={{ display: "grid", gap: 14 }}>

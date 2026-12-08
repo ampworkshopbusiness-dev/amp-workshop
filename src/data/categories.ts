@@ -76,7 +76,7 @@ export const site: SiteMeta = {
     dropoffMiles: 10,
     payment: "Zelle or cash",
     availability: "7 days a week, around a class schedule",
-    replyPromise: "Same-day reply",
+    replyPromise: "Reply within a few hours during the day",
     clientsServed: 50,
     modelsWorkedOn: 15,
   },
