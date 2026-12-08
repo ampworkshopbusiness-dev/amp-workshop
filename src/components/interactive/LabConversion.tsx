@@ -22,6 +22,16 @@ export function LabBookingCTA({ id }: { id: LabId }) {
         marginTop: 24,
         border: "1px solid color-mix(in oklab, var(--tone) 30%, var(--line))",
         background: "linear-gradient(135deg, color-mix(in oklab, var(--tone) 6%, var(--panel)), color-mix(in oklab, var(--tone) 3%, var(--panel-2)))",
+        animation: "fx-in 0.6s cubic-bezier(0.22, 0.7, 0.2, 1) both",
+        transition: "border-color 0.2s ease",
+      }}
+      role="complementary"
+      aria-label="Book a repair"
+      onMouseEnter={(e) => {
+        e.currentTarget.style.borderColor = "color-mix(in oklab, var(--tone) 50%, var(--line))";
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.borderColor = "color-mix(in oklab, var(--tone) 30%, var(--line))";
       }}
     >
       <h3 className="t-h3" style={{ margin: 0, color: "var(--tone)" }}>
@@ -73,6 +83,18 @@ export function LabResultCard({
         border: "1px solid color-mix(in oklab, var(--tone) 40%, var(--line))",
         background: "linear-gradient(135deg, color-mix(in oklab, var(--tone) 8%, var(--panel)), color-mix(in oklab, var(--tone) 4%, var(--panel-2)))",
         boxShadow: "0 8px 24px -12px color-mix(in oklab, var(--tone) 20%, transparent)",
+        animation: "fx-in 0.5s cubic-bezier(0.22, 0.7, 0.2, 1) both",
+        transition: "transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease",
+      }}
+      role="region"
+      aria-label={`${labLabel} simulation results`}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = "translateY(-2px)";
+        e.currentTarget.style.boxShadow = "0 12px 32px -12px color-mix(in oklab, var(--tone) 30%, transparent)";
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = "translateY(0)";
+        e.currentTarget.style.boxShadow = "0 8px 24px -12px color-mix(in oklab, var(--tone) 20%, transparent)";
       }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>

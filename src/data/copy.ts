@@ -1394,6 +1394,22 @@ export const copy = {
         q: "Can I drop the bike off instead of having you come out?",
         a: "Yes. There's a curbside drop-off point, and the exact spot goes in the reply once we book a time. Drop it off and no visit fee applies, because I'm not riding out to you - the fee pays for that trip, so a visit to that same town still carries it. The bike can stay overnight or longer with no storage charge: you're billed for the hours I spend on it and nothing else. You get an hours estimate before I start, and I stop and tell you if I go past it.",
       },
+      {
+        q: "How much does a repair cost?",
+        a: "$40/hour labor plus the greater of $10 or the actual drive cost to reach you. Parts are at cost with no markup. You get an hours estimate before I start, and I stop and tell you if I go past it. The visit fee covers the first 30 minutes on site.",
+      },
+      {
+        q: "What's your service area?",
+        a: "Cupertino and the surrounding 10 miles - Los Gatos, Mountain View, Sunnyvale, Saratoga. Further out by arrangement. The visit fee covers fuel and time, so it scales with distance.",
+      },
+      {
+        q: "Do you offer a warranty on repairs?",
+        a: "30 days on the work itself. If the same fault comes back within a month, I'll fix it at no charge. Parts carry their own manufacturer warranty. I don't warranty other shops' work or DIY builds, but I'll give you an honest assessment of what's wrong.",
+      },
+      {
+        q: "How soon can you come out?",
+        a: "Usually within 2-3 days, sometimes same day if the schedule allows. Weekends are possible but not guaranteed. Email is the fastest way to reach me - I reply within a few hours during the day.",
+      },
     ],
     notNearBefore: "Not near me? The",
     notNearLibrary: "symptom library",
