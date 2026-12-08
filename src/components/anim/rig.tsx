@@ -628,47 +628,58 @@ export function BuildRig({ label, rig }: SceneProps) {
         </g>
       )}
 
-      {/* Fairing/windshield for aero - a curved shield in front of the bars. */}
+      {/* Fairing/windshield for aero - a curved shield in front of the bars, more prominent */}
       {aero > 0 && (
         <path
-          d={`M${frontAxle.x - 8} ${frontAxle.y - 50} Q${frontAxle.x + 5} ${frontAxle.y - 55} ${frontAxle.x + 12} ${frontAxle.y - 45}`}
-          fill={`color-mix(in oklab, ${CYAN} 20%, transparent)`}
+          d={`M${frontAxle.x - 15} ${frontAxle.y - 60} Q${frontAxle.x + 10} ${frontAxle.y - 70} ${frontAxle.x + 20} ${frontAxle.y - 50}`}
+          fill={`color-mix(in oklab, ${CYAN} 30%, transparent)`}
           stroke={CYAN}
-          strokeWidth="1.6"
-          opacity={0.3 + aero / 100}
+          strokeWidth="2.5"
+          opacity={0.5 + aero / 100}
           strokeLinecap="round"
         />
       )}
 
-      {/* Aero wind arrows: show airflow smoothness before and after mods */}
+      {/* Aero wind arrows: show airflow smoothness - more visible */}
       {aero > 0 && (
-        <g opacity={0.4 + aero / 80}>
+        <g opacity={0.6 + aero / 100}>
           {/* Wind flow lines - smooth curves showing reduced drag */}
           <path
-            d={`M${frontAxle.x + 20} ${frontAxle.y - 60} Q${frontAxle.x + 40} ${frontAxle.y - 55} ${frontAxle.x + 60} ${frontAxle.y - 50}`}
+            d={`M${frontAxle.x + 25} ${frontAxle.y - 70} Q${frontAxle.x + 50} ${frontAxle.y - 65} ${frontAxle.x + 75} ${frontAxle.y - 60}`}
             fill="none"
             stroke={CYAN}
-            strokeWidth="1.2"
-            strokeDasharray="4 3"
+            strokeWidth="2"
+            strokeDasharray="6 4"
             strokeLinecap="round"
           >
-            <animate attributeName="stroke-dashoffset" values="0;-14" dur="1.2s" repeatCount="indefinite" />
+            <animate attributeName="stroke-dashoffset" values="0;-20" dur="1s" repeatCount="indefinite" />
           </path>
           <path
-            d={`M${frontAxle.x + 15} ${frontAxle.y - 40} Q${frontAxle.x + 35} ${frontAxle.y - 38} ${frontAxle.x + 55} ${frontAxle.y - 35}`}
+            d={`M${frontAxle.x + 20} ${frontAxle.y - 50} Q${frontAxle.x + 45} ${frontAxle.y - 48} ${frontAxle.x + 70} ${frontAxle.y - 45}`}
             fill="none"
             stroke={CYAN}
-            strokeWidth="1"
-            strokeDasharray="3 4"
+            strokeWidth="1.8"
+            strokeDasharray="5 5"
             strokeLinecap="round"
           >
-            <animate attributeName="stroke-dashoffset" values="0;-14" dur="1.5s" repeatCount="indefinite" />
+            <animate attributeName="stroke-dashoffset" values="0;-20" dur="1.2s" repeatCount="indefinite" />
+          </path>
+          <path
+            d={`M${frontAxle.x + 15} ${frontAxle.y - 30} Q${frontAxle.x + 40} ${frontAxle.y - 28} ${frontAxle.x + 65} ${frontAxle.y - 25}`}
+            fill="none"
+            stroke={CYAN}
+            strokeWidth="1.5"
+            strokeDasharray="4 6"
+            strokeLinecap="round"
+          >
+            <animate attributeName="stroke-dashoffset" values="0;-20" dur="1.4s" repeatCount="indefinite" />
           </path>
           {/* Arrow heads showing flow direction */}
           {aero >= 25 && (
             <>
-              <path d={`M${frontAxle.x + 58} ${frontAxle.y - 52} l4 2 l-4 2`} fill="none" stroke={CYAN} strokeWidth="1.2" strokeLinecap="round" />
-              <path d={`M${frontAxle.x + 53} ${frontAxle.y - 37} l4 2 l-4 2`} fill="none" stroke={CYAN} strokeWidth="1" strokeLinecap="round" />
+              <path d={`M${frontAxle.x + 73} ${frontAxle.y - 62} l6 3 l-6 3`} fill="none" stroke={CYAN} strokeWidth="2" strokeLinecap="round" />
+              <path d={`M${frontAxle.x + 68} ${frontAxle.y - 47} l6 3 l-6 3`} fill="none" stroke={CYAN} strokeWidth="1.8" strokeLinecap="round" />
+              <path d={`M${frontAxle.x + 63} ${frontAxle.y - 27} l6 3 l-6 3`} fill="none" stroke={CYAN} strokeWidth="1.5" strokeLinecap="round" />
             </>
           )}
         </g>
@@ -697,38 +708,44 @@ export function BuildRig({ label, rig }: SceneProps) {
         />
       )}
 
-      {/* Weight reduction: visual stripping of parts - fenders, mirrors, etc. */}
+      {/* Weight reduction: visual stripping of parts - more visible ghost outlines */}
       {weight > 0 && (
         <g>
-          {/* At light weight (10 lb): remove mirrors and small accessories - shown as dashed outlines where they were */}
+          {/* At light weight (10 lb): remove mirrors and small accessories */}
           {weight >= 10 && (
             <>
               {/* Ghost outlines where removed parts were - shows they're gone */}
-              <circle cx={frontAxle.x - 2} cy={frontAxle.y - 75} r="3" fill="none" stroke={STRUCT} strokeWidth="1" strokeDasharray="2 2" opacity="0.3" />
-              <circle cx={frontAxle.x + 5} cy={frontAxle.y - 75} r="3" fill="none" stroke={STRUCT} strokeWidth="1" strokeDasharray="2 2" opacity="0.3" />
+              <circle cx={frontAxle.x - 2} cy={frontAxle.y - 75} r="4" fill="none" stroke={STRUCT} strokeWidth="1.5" strokeDasharray="3 2" opacity="0.5" />
+              <circle cx={frontAxle.x + 5} cy={frontAxle.y - 75} r="4" fill="none" stroke={STRUCT} strokeWidth="1.5" strokeDasharray="3 2" opacity="0.5" />
+              {/* Small "X" marks showing removal */}
+              <path d={`M${frontAxle.x - 4} ${frontAxle.y - 77} L${frontAxle.x} ${frontAxle.y - 73}`} stroke={DANGER} strokeWidth="1" opacity="0.6" />
+              <path d={`M${frontAxle.x} ${frontAxle.y - 77} L${frontAxle.x - 4} ${frontAxle.y - 73}`} stroke={DANGER} strokeWidth="1" opacity="0.6" />
             </>
           )}
-          {/* At medium weight (20 lb): fenders removed - show dashed fender outlines */}
+          {/* At medium weight (20 lb): fenders removed */}
           {weight >= 20 && (
             <>
-              {/* Front fender ghost */}
+              {/* Front fender ghost - more visible */}
               <path
-                d={`M${frontAxle.x - 15} ${frontAxle.y - 20} Q${frontAxle.x} ${frontAxle.y - 30} ${frontAxle.x + 15} ${frontAxle.y - 20}`}
+                d={`M${frontAxle.x - 20} ${frontAxle.y - 25} Q${frontAxle.x} ${frontAxle.y - 38} ${frontAxle.x + 20} ${frontAxle.y - 25}`}
                 fill="none"
                 stroke={STRUCT}
-                strokeWidth="1.2"
-                strokeDasharray="3 3"
-                opacity="0.25"
+                strokeWidth="2"
+                strokeDasharray="4 3"
+                opacity="0.45"
               />
               {/* Rear fender ghost */}
               <path
-                d={`M${rearAxle.x - 12} ${rearAxle.y - 18} Q${rearAxle.x} ${rearAxle.y - 28} ${rearAxle.x + 12} ${rearAxle.y - 18}`}
+                d={`M${rearAxle.x - 16} ${rearAxle.y - 22} Q${rearAxle.x} ${rearAxle.y - 35} ${rearAxle.x + 16} ${rearAxle.y - 22}`}
                 fill="none"
                 stroke={STRUCT}
-                strokeWidth="1.2"
-                strokeDasharray="3 3"
-                opacity="0.25"
+                strokeWidth="2"
+                strokeDasharray="4 3"
+                opacity="0.45"
               />
+              {/* Removal marks */}
+              <path d={`M${frontAxle.x - 2} ${frontAxle.y - 32} L${frontAxle.x + 2} ${frontAxle.y - 28}`} stroke={DANGER} strokeWidth="1.2" opacity="0.5" />
+              <path d={`M${frontAxle.x + 2} ${frontAxle.y - 32} L${frontAxle.x - 2} ${frontAxle.y - 28}`} stroke={DANGER} strokeWidth="1.2" opacity="0.5" />
             </>
           )}
           {/* At extreme weight (30 lb): seat narrowed, more stripped look */}
@@ -736,55 +753,19 @@ export function BuildRig({ label, rig }: SceneProps) {
             <>
               {/* Narrowed seat ghost - original wider seat shown as dashed */}
               <path
-                d={`M100 85 Q140 80 180 85`}
+                d={`M95 85 Q140 78 185 85`}
                 fill="none"
                 stroke={STRUCT}
-                strokeWidth="1.5"
-                strokeDasharray="4 3"
-                opacity="0.2"
+                strokeWidth="2.2"
+                strokeDasharray="5 4"
+                opacity="0.4"
               />
               {/* Kickstand ghost */}
-              <line x1={150} y1={ground - 5} x2={145} y2={ground + 3} stroke={STRUCT} strokeWidth="1.2" strokeDasharray="2 2" opacity="0.2" />
+              <line x1={150} y1={ground - 5} x2={145} y2={ground + 3} stroke={STRUCT} strokeWidth="1.8" strokeDasharray="3 2" opacity="0.4" />
+              {/* Weight reduction indicator - lighter color overlay on frame */}
+              <rect x="100" y="70" width="80" height="30" rx="4" fill={VOLT} opacity="0.08" />
             </>
           )}
-        </g>
-      )}
-
-      {/* Mods lab: stickman mechanic and treadmill/dyno */}
-      {(weight > 0 || cooling > 0 || aero > 0 || shunt > 0) && (
-        <g>
-          {/* Treadmill/dyno platform under the wheels */}
-          <rect x={rearAxle.x - 20} y={ground - 2} width={frontAxle.x - rearAxle.x + 40} height="8" rx="2" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.5" />
-          {/* Treadmill rollers */}
-          <circle cx={rearAxle.x - 10} cy={ground + 2} r="3" fill={STRUCT} />
-          <circle cx={frontAxle.x + 10} cy={ground + 2} r="3" fill={STRUCT} />
-          {/* Strap-down points */}
-          <line x1={rearAxle.x - 15} y1={ground - 2} x2={rearAxle.x - 5} y2={rearAxle.y + 10} stroke={DANGER} strokeWidth="1.5" strokeDasharray="3 2" opacity="0.6" />
-          <line x1={frontAxle.x + 15} y1={ground - 2} x2={frontAxle.x + 5} y2={frontAxle.y + 10} stroke={DANGER} strokeWidth="1.5" strokeDasharray="3 2" opacity="0.6" />
-
-          {/* Stickman mechanic sitting behind the bike */}
-          <g transform="translate(160, 100)">
-            {/* Head */}
-            <circle cx="0" cy="0" r="6" fill="none" stroke={STRUCT} strokeWidth="1.8" />
-            {/* Body */}
-            <line x1="0" y1="6" x2="0" y2="25" stroke={STRUCT} strokeWidth="2" />
-            {/* Legs sitting */}
-            <path d="M0 25 L-8 35 L-10 45" fill="none" stroke={STRUCT} strokeWidth="2" strokeLinecap="round" />
-            <path d="M0 25 L8 35 L10 45" fill="none" stroke={STRUCT} strokeWidth="2" strokeLinecap="round" />
-            {/* Arms holding tools - animated to move back and forth */}
-            <g>
-              <animateTransform attributeName="transform" type="rotate" values="0 0 15;-15 0 15;0 0 15" dur="2s" repeatCount="indefinite" />
-              {/* Left arm */}
-              <path d="M0 12 L-12 20 L-18 18" fill="none" stroke={STRUCT} strokeWidth="2" strokeLinecap="round" />
-              {/* Right arm holding wrench */}
-              <path d="M0 12 L12 18 L20 15" fill="none" stroke={STRUCT} strokeWidth="2" strokeLinecap="round" />
-              {/* Wrench in hand */}
-              <g transform="translate(20, 15)">
-                <rect x="-1" y="-8" width="2" height="12" rx="1" fill={VOLT} />
-                <circle cx="0" cy="-8" r="3" fill="none" stroke={VOLT} strokeWidth="1.5" />
-              </g>
-            </g>
-          </g>
         </g>
       )}
     </svg>
