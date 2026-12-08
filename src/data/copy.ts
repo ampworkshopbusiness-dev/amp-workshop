@@ -32,7 +32,7 @@ export const copy = {
     items: [
       { to: "/library", label: "Symptoms", tone: "var(--cyan)" },
       { to: "/codes", label: "Error codes", tone: "var(--warn)" },
-      { to: "/labs", label: "Labs", tone: "var(--violet)" },
+      { to: "/labs", label: "Simulation", tone: "var(--violet)" },
       { to: "/service", label: "Repair service", tone: "var(--volt)" },
       { to: "/passes", label: "Membership", tone: "var(--rose)" },
     ],
@@ -144,7 +144,7 @@ export const copy = {
     labsKicker: "Try it before you read about it",
     /** Split around the two inline links. */
     labsNoteBefore: "That's one setting out of many.",
-    labsNoteLabs: "The labs",
+    labsNoteLabs: "The simulation",
     labsNoteMiddle: "go deeper;",
     labsNoteWizard: "the troubleshooter",
     labsNoteAfter:
@@ -290,7 +290,7 @@ export const copy = {
   },
 
   labs: {
-    h1: "Labs",
+    h1: "Simulation",
     lead:
       "Every model here is one you can push around. Change the numbers and each one shows the fault, the range or the bill that follows.",
     meta:
