@@ -380,6 +380,14 @@ export function LimitLab() {
         {verdict}
       </div>
 
+      {/* Trust signal: what the model leaves out */}
+      <details style={{ fontSize: 13, lineHeight: 1.65 }}>
+        <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--muted)", marginBottom: 8 }}>
+          {panel.footnoteLead}
+        </summary>
+        <Prose text={panel.footnote} style={{ fontSize: 13, lineHeight: 1.65, marginTop: 8 }} />
+      </details>
+
       <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(268px, 1fr))", alignItems: "start" }}>
         <div style={{ display: "grid", gap: 14 }}>
           <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
@@ -533,11 +541,6 @@ export function LimitLab() {
                 : `${panel.okF1}${m.sag.toFixed(1)}${panel.okF2}${m.cutoff.toFixed(1)}${panel.okF3}${m.needA.toFixed(0)}${panel.okF4}`}
           </div>
         </div>
-      </div>
-
-      <div className="muted" style={{ margin: 0 }}>
-        <p style={{ fontSize: 13, lineHeight: 1.65, margin: "0 0 5px" }}>{rich(panel.footnoteLead)}</p>
-        <Prose text={panel.footnote} style={{ fontSize: 13, lineHeight: 1.65 }} />
       </div>
     </div>
   );
