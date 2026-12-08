@@ -92,8 +92,6 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
   const dynoMph = 40 + (batteryAmps ? Math.min(10, batteryAmps / 10) : 0);
   /** Wheel spin duration: faster when dyno shows higher speed */
   const wheelSpinDur = 4 / (dynoMph / 40);
-  /** Wind streak length: longer when going faster */
-  const windStreakLength = 20 + (dynoMph - 40) * 3;
 
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
@@ -112,36 +110,6 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
         </text>
         {/* Chart line showing constant speed */}
         <path d="M15 55 Q30 52 45 53 T75 52 T95 53" fill="none" stroke={CYAN} strokeWidth="1" opacity="0.6" />
-      </g>
-
-      {/* Wind streaks - vertical, going bottom to top, length varies with speed */}
-      <g opacity="0.3">
-        {[30, 50, 70, 90, 110].map((x, i) => (
-          <line
-            key={i}
-            x1={x}
-            y1="180"
-            x2={x}
-            y2={180 - windStreakLength}
-            stroke={CYAN}
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            opacity="0.5"
-          >
-            <animate
-              attributeName="y1"
-              values="180;20;180"
-              dur={`${2 + i * 0.3}s`}
-              repeatCount="indefinite"
-            />
-            <animate
-              attributeName="y2"
-              values={`${180 - windStreakLength};${20 - windStreakLength};${180 - windStreakLength}`}
-              dur={`${2 + i * 0.3}s`}
-              repeatCount="indefinite"
-            />
-          </line>
-        ))}
       </g>
 
       {/* Hand on throttle - moves back and forth based on speed */}

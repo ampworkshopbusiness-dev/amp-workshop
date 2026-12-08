@@ -458,28 +458,28 @@ export function BuildRig({ label, rig }: SceneProps) {
       </defs>
 
       {/* Background wall with tools */}
-      <g opacity="0.2">
+      <g opacity="0.4">
         {/* Wall line */}
-        <line x1="0" y1="40" x2="320" y2="40" stroke={STRUCT} strokeWidth="0.5" strokeDasharray="2 4" />
+        <line x1="0" y1="40" x2="320" y2="40" stroke={STRUCT} strokeWidth="0.8" strokeDasharray="2 4" />
         {/* Wrenches hanging */}
         <g transform="translate(20, 25)">
-          <rect x="-1" y="0" width="2" height="12" rx="1" fill={STRUCT} />
-          <circle cx="0" cy="12" r="3" fill="none" stroke={STRUCT} strokeWidth="1.5" />
+          <rect x="-1.5" y="0" width="3" height="14" rx="1" fill={STRUCT} />
+          <circle cx="0" cy="14" r="4" fill="none" stroke={STRUCT} strokeWidth="2" />
         </g>
-        <g transform="translate(35, 28)">
-          <rect x="-1.5" y="0" width="3" height="10" rx="1" fill={STRUCT} />
-          <path d="M-2 10 L2 10 L1 14 L-1 14 Z" fill={STRUCT} />
+        <g transform="translate(38, 22)">
+          <rect x="-2" y="0" width="4" height="12" rx="1" fill={STRUCT} />
+          <path d="M-3 12 L3 12 L2 18 L-2 18 Z" fill={STRUCT} />
         </g>
         {/* Screwdriver */}
-        <g transform="translate(50, 22)">
-          <rect x="-0.8" y="0" width="1.6" height="15" fill={STRUCT} />
-          <rect x="-2" y="15" width="4" height="6" rx="1" fill={STRUCT} />
+        <g transform="translate(55, 20)">
+          <rect x="-1" y="0" width="2" height="18" fill={STRUCT} />
+          <rect x="-2.5" y="18" width="5" height="8" rx="1.5" fill={STRUCT} />
         </g>
         {/* Pliers */}
-        <g transform="translate(280, 26)">
-          <path d="M-2 0 L-1 8 L1 8 L2 0" fill={STRUCT} />
-          <circle cx="0" cy="8" r="1.5" fill={STRUCT} />
-          <path d="M-1 8 L-2 14 M1 8 L2 14" stroke={STRUCT} strokeWidth="1.5" />
+        <g transform="translate(280, 24)">
+          <path d="M-3 0 L-1.5 10 L1.5 10 L3 0" fill={STRUCT} />
+          <circle cx="0" cy="10" r="2" fill={STRUCT} />
+          <path d="M-1.5 10 L-3 18 M1.5 10 L3 18" stroke={STRUCT} strokeWidth="2" />
         </g>
       </g>
 
