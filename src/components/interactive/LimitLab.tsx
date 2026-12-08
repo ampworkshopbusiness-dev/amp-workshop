@@ -336,6 +336,20 @@ export function LimitLab() {
     ];
   }, [m]);
 
+  /** One-line verdict: what charge level the bike reaches before the cutoff trips. */
+  const verdict = useMemo(() => {
+    if (m.starved) return panel.verdictStarved;
+    const vFull = m.vFull;
+    const cutoff = m.cutoff;
+    // Approximate charge level where sag reaches cutoff
+    // As battery drains, voltage drops, sag increases, eventually trips cutoff
+    const percentAtCutoff = Math.max(0, Math.min(100, Math.round((cutoff / vFull) * 100)));
+    if (m.trips) {
+      return panel.verdictTripped.replace("{percent}", String(percentAtCutoff));
+    }
+    return panel.verdictOk.replace("{percent}", String(percentAtCutoff));
+  }, [m, panel]);
+
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
       <LabResultCard id="limits" results={resultCardData} visible={touched} />
@@ -350,6 +364,21 @@ export function LimitLab() {
           {rich(panel.body)}
         </p>
       </header>
+
+      {/* One-line verdict: what the bike will do under these settings */}
+      <div
+        className="panel-flat"
+        style={{
+          padding: "12px 16px",
+          background: m.trips ? "color-mix(in oklab, var(--danger) 12%, var(--panel))" : "color-mix(in oklab, var(--volt) 8%, var(--panel))",
+          borderLeft: `3px solid ${m.trips ? DANGER : VOLT}`,
+          fontSize: 14.5,
+          fontWeight: 600,
+          lineHeight: 1.5,
+        }}
+      >
+        {verdict}
+      </div>
 
       <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(268px, 1fr))", alignItems: "start" }}>
         <div style={{ display: "grid", gap: 14 }}>

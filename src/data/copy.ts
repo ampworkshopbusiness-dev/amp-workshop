@@ -420,6 +420,10 @@ export const copy = {
         pullNote: "set by the phase limit",
         usableWord: "usable energy",
         usableNote: "usable before the cutoff",
+        /** One-line verdict shown at the top of the outputs. */
+        verdictTripped: "Your bike would cut out at about {percent}% charge on this hill.",
+        verdictOk: "Your bike would run down to about {percent}% charge before the cutoff stops it.",
+        verdictStarved: "The pack can't supply enough power for this load.",
         usableLocked: "locked out, not empty",
         tripsLead: "This is the fault people buy a battery for. ",
         tripsF1: "W off a ",
