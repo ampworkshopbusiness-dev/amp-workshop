@@ -525,6 +525,7 @@ export function TuningLab() {
                 batteryAmps={cfg.batteryAmps}
                 phaseAmps={cfg.phaseAmps}
                 weightLb={cfg.weightLb}
+                speedMph={plan.now.mph}
               />
               {/* Stats overlay inside the animation box */}
               <div style={{ position: "absolute", bottom: 8, left: 8, right: 8, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, pointerEvents: "none" }}>
