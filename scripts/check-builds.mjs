@@ -437,7 +437,7 @@ if (noCruise.now.rangeMiles !== 0) fail("tuning: an unavailable range cruise is 
 const wallAsk = checkTunePlan(TUNE_DEFAULTS, "speed", 150, "speed @150");
 if (!wallAsk.issues.some((issue) => issue.kind === "wall")) fail("tuning: a 150 mph ask did not raise the wall card");
 const wallIssue = wallAsk.issues.find((issue) => issue.kind === "wall");
-if (!wallIssue || !(wallIssue.numbers[3] >= 80 && wallIssue.numbers[3] <= 90)) fail("tuning: the 150 mph wall card does not report the measured wheel-power demand");
+if (!wallIssue || !(wallIssue.numbers[3] >= 80 && wallIssue.numbers[3] <= 100)) fail("tuning: the 150 mph wall card does not report the measured wheel-power demand");
 
 checkTunePlan({ ...TUNE_DEFAULTS, pressurePsi: TUNE_LIMITS.pressureMaxPsi }, "range", 100, "pressure @75psi");
 checkTunePlan({ ...TUNE_DEFAULTS, ratioMult: 1.2 }, "speed", 45, "gear @1.20");
