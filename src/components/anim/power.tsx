@@ -96,6 +96,26 @@ export function BatteryPack({ fault, label, compact }: SceneProps) {
           );
         })}
         <path d="M30 148 H290" stroke={STRUCT} strokeWidth="2" />
+
+        {/* Voltmeter probing a cell - shows real-time voltage reading */}
+        <g transform="translate(160, 30)">
+          {/* Voltmeter body */}
+          <rect x="-14" y="-18" width="28" height="16" rx="3" fill="var(--well-deep)" stroke={VOLT} strokeWidth="1.5" />
+          {/* Display screen */}
+          <rect x="-11" y="-15" width="22" height="10" rx="1.5" fill={VOLT} opacity="0.2" />
+          {/* Voltage reading */}
+          <text x="0" y="-8" textAnchor="middle" fill={VOLT} fontSize="7" fontFamily="var(--font-mono)" fontWeight="bold">
+            {packVolts.toFixed(1)}V
+            <animate attributeName="opacity" values="1;0.7;1" dur="2s" repeatCount="indefinite" />
+          </text>
+          {/* Probe wires going down to cells */}
+          <path d="M-6 -2 Q-8 10 -5 20" fill="none" stroke={DANGER} strokeWidth="1.2" />
+          <path d="M6 -2 Q8 10 5 20" fill="none" stroke={FRAME} strokeWidth="1.2" />
+          {/* Probe tips */}
+          <circle cx="-5" cy="20" r="1.5" fill={DANGER} />
+          <circle cx="5" cy="20" r="1.5" fill={FRAME} />
+        </g>
+
         <text x="30" y="164" fill="var(--muted-2)" fontSize="9" fontFamily="var(--font-mono)">
           B−
         </text>

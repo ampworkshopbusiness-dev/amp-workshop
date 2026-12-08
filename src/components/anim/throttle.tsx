@@ -41,12 +41,12 @@ const SURFACE = [0, 34, 34, 0];
 /** The ticks shoot forward while they fade, so only that leg needs easing. */
 const SURGE_SPLINES = "0 0 1 1; 0 0 1 1; 0.1 0.7 0.4 1; 0 0 1 1";
 
-/** Streaks behind the bar: the ground going past, brightest while the grip is wide open. */
+/** Vertical streaks: the ground dropping away below the bike, brightest while the grip is open. */
 const streaks = [
-  { y: 54, w: 2.5, dur: "0.8s" },
-  { y: 70, w: 2, dur: "1.6s" },
-  { y: 138, w: 2.5, dur: "0.64s" },
-  { y: 158, w: 2, dur: "0.8s" },
+  { x: 80, h: 2.5, dur: "0.8s" },
+  { x: 120, h: 2, dur: "1.6s" },
+  { x: 200, h: 2.5, dur: "0.64s" },
+  { x: 240, h: 2, dur: "0.8s" },
 ];
 
 /** A dash period is 30 + 24, so a 216 shift lands the pattern exactly where it began. */
@@ -64,11 +64,11 @@ export function ThrottleTwist({ label }: SceneProps) {
         <rect x="138" y="87" width="78" height="26" rx="13" />
       </clipPath>
 
-      {/* the world going past, behind everything so the machine always reads first */}
+      {/* the world dropping away below - vertical streaks showing the ground falling */}
       <g>
         <animate attributeName="opacity" values="0.14;0.85;0.8;0.14;0.14" keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
         {streaks.map((s) => (
-          <line key={s.y} x1="16" y1={s.y} x2="304" y2={s.y} stroke={INFO} strokeWidth={s.w} strokeDasharray="30 24">
+          <line key={s.x} x1={s.x} y1="20" x2={s.x} y2="180" stroke={INFO} strokeWidth={s.h} strokeDasharray="30 24">
             <animate attributeName="stroke-dashoffset" values={SCROLL} dur={s.dur} repeatCount="indefinite" />
           </line>
         ))}
