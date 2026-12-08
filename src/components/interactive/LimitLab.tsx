@@ -272,6 +272,7 @@ function Chart({
 export function LimitLab() {
   const panel = copy.labs.limits.panel;
   const labName = copy.labs.items.limits.name;
+  const [mode, setMode] = useLabField<"beginner" | "advanced">("limits", "mode", "beginner");
   const [series, setSeries] = useLabField("limits", "series", 13);
   const [battLimit, setBattLimit] = useLabField("limits", "battLimit", 15);
   const [phaseLimit, setPhaseLimit] = useLabField("limits", "phaseLimit", 28);
@@ -388,6 +389,39 @@ export function LimitLab() {
         <Prose text={panel.footnote} style={{ fontSize: 13, lineHeight: 1.65, marginTop: 8 }} />
       </details>
 
+      {/* Mode toggle: beginner vs advanced */}
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>Mode:</span>
+        <button
+          type="button"
+          onClick={() => setMode("beginner")}
+          className="btn"
+          style={{
+            padding: "6px 12px",
+            fontSize: 12.5,
+            background: mode === "beginner" ? "var(--raise)" : "var(--panel)",
+            borderColor: mode === "beginner" ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
+            color: "var(--text)",
+          }}
+        >
+          Beginner
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("advanced")}
+          className="btn"
+          style={{
+            padding: "6px 12px",
+            fontSize: 12.5,
+            background: mode === "advanced" ? "var(--raise)" : "var(--panel)",
+            borderColor: mode === "advanced" ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
+            color: "var(--text)",
+          }}
+        >
+          Advanced
+        </button>
+      </div>
+
       <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(268px, 1fr))", alignItems: "start" }}>
         <div style={{ display: "grid", gap: 14 }}>
           <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
@@ -412,39 +446,43 @@ export function LimitLab() {
               </button>
             ))}
           </div>
-          <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-            {PACKS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setPackId(p.id)}
-                className="btn"
-                style={{
-                  padding: "8px 12px",
-                  fontSize: 13,
-                  background: p.id === packId ? "var(--raise)" : "var(--panel)",
-                  borderColor: p.id === packId ? `color-mix(in oklab, ${WARN} 55%, transparent)` : "var(--line)",
-                  color: "var(--text)",
-                }}
-              >
-                {panel.packs[p.id as keyof typeof panel.packs]}
-                <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, marginLeft: 6 }}>
-                  {(p.r * 1000).toFixed(0)} mΩ
-                </span>
-              </button>
-            ))}
-          </div>
+          {mode === "advanced" && (
+            <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+              {PACKS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPackId(p.id)}
+                  className="btn"
+                  style={{
+                    padding: "8px 12px",
+                    fontSize: 13,
+                    background: p.id === packId ? "var(--raise)" : "var(--panel)",
+                    borderColor: p.id === packId ? `color-mix(in oklab, ${WARN} 55%, transparent)` : "var(--line)",
+                    color: "var(--text)",
+                  }}
+                >
+                  {panel.packs[p.id as keyof typeof panel.packs]}
+                  <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, marginLeft: 6 }}>
+                    {(p.r * 1000).toFixed(0)} mΩ
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
 
-          <Slider
-            label={panel.sizeLabel}
-            value={size.index}
-            min={0}
-            max={packSizes.length - 1}
-            shown={`${size.size.series}S`}
-            unit={`· ${size.size.volts}V`}
-            onChange={(i) => setSeries(packSizes[i].series)}
-            hint={panel.sizeHint}
-          />
+          {mode === "advanced" && (
+            <Slider
+              label={panel.sizeLabel}
+              value={size.index}
+              min={0}
+              max={packSizes.length - 1}
+              shown={`${size.size.series}S`}
+              unit={`· ${size.size.volts}V`}
+              onChange={(i) => setSeries(packSizes[i].series)}
+              hint={panel.sizeHint}
+            />
+          )}
           <Slider
             label={panel.battLabel}
             value={battLimit}
@@ -455,28 +493,32 @@ export function LimitLab() {
             onChange={setBattLimit}
             hint={panel.battHint}
           />
-          <Slider
-            label={panel.phaseLabel}
-            value={phaseLimit}
-            min={5}
-            max={300}
-            step={5}
-            unit="A"
-            accent="var(--rose)"
-            onChange={setPhaseLimit}
-            hint={panel.phaseHint}
-          />
-          <Slider
-            label={panel.cutoffLabel}
-            value={cutoffPerCell}
-            min={2.6}
-            max={3.6}
-            step={0.05}
-            unit={`V · ${m.cutoff.toFixed(1)}${panel.cutoffUnitTail}`}
-            accent={DANGER}
-            onChange={setCutoffPerCell}
-            hint={panel.cutoffHint}
-          />
+          {mode === "advanced" && (
+            <Slider
+              label={panel.phaseLabel}
+              value={phaseLimit}
+              min={5}
+              max={300}
+              step={5}
+              unit="A"
+              accent="var(--rose)"
+              onChange={setPhaseLimit}
+              hint={panel.phaseHint}
+            />
+          )}
+          {mode === "advanced" && (
+            <Slider
+              label={panel.cutoffLabel}
+              value={cutoffPerCell}
+              min={2.6}
+              max={3.6}
+              step={0.05}
+              unit={`V · ${m.cutoff.toFixed(1)}${panel.cutoffUnitTail}`}
+              accent={DANGER}
+              onChange={setCutoffPerCell}
+              hint={panel.cutoffHint}
+            />
+          )}
         </div>
 
         <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
