@@ -464,6 +464,24 @@ export function BuildRig({ label, rig }: SceneProps) {
       {/* Outdoor scene background */}
       <rect x="0" y="0" width="320" height="200" fill="url(#sky-gradient)" />
       
+      {/* Sun */}
+      <circle cx="280" cy="35" r="18" fill="var(--volt)" opacity="0.6" />
+      <circle cx="280" cy="35" r="12" fill="var(--volt)" opacity="0.8" />
+      
+      {/* Moving clouds */}
+      <g opacity="0.5">
+        <g>
+          <animateTransform attributeName="transform" type="translate" values="0 0;-400 0" dur="20s" repeatCount="indefinite" />
+          {[0, 200, 400, 600].map((x, i) => (
+            <g key={`cloud-${i}`} transform={`translate(${x}, ${25 + (i % 2) * 10})`}>
+              <ellipse cx="0" cy="0" rx="15" ry="8" fill="var(--line-soft)" opacity="0.7" />
+              <ellipse cx="12" cy="0" rx="12" ry="7" fill="var(--line-soft)" opacity="0.7" />
+              <ellipse cx="-10" cy="2" rx="10" ry="6" fill="var(--line-soft)" opacity="0.7" />
+            </g>
+          ))}
+        </g>
+      </g>
+      
       {/* Moving scenery - trees and bushes scrolling past */}
       <g opacity="0.4">
         {/* Far background trees - slow movement */}
