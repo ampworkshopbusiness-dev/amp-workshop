@@ -50,7 +50,7 @@ export function LabTabs({ current }: { current: LabId | null }) {
   const { pathname } = useLocation();
   const onLabs = pathname === "/labs";
   return (
-    <nav aria-label="Labs" className="tabbox">
+    <nav aria-label="Simulation" className="tabbox">
       {LABS.map((l) => (
         <Link
           key={l.id}
