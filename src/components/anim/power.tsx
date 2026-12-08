@@ -457,12 +457,12 @@ export function ConnectorCorrosion({ fault, label, compact }: SceneProps) {
         {bad && (
           <path d="M144 83 L152 79 L150 85 L158 81" stroke={WARN} strokeWidth="1.4" fill="none" className="vw-pulse" />
         )}
-        /*
+        {/*
          * Sized for the longest equation the two knobs can produce, not for the default:
          * at 40 A and 300 mO the line is 227 units wide, so a 200-unit box let it hang off
          * both ends. It also sits clear of the caption, which grows upward from y=188 and
          * starts a second line right where this box used to end.
-         */
+         */}
         <rect x="28" y="140" width="264" height="25" rx="7" fill="var(--well)" stroke={FRAME} />
         <text x="160" y="156" textAnchor="middle" fill={bad ? DANGER : VOLT} fontSize="10.5" fontFamily="var(--font-mono)">
           {bad

@@ -76,6 +76,8 @@ export const copy = {
     ledeMiddle: "miles of",
     ledeAfter:
       ". This website's troubleshooter has the same checklist, for riders who'd rather have an answer first.",
+    heroCtaDiagnose: "Diagnose my bike",
+    heroCtaBook: "Book a visit",
     visitTitle: "The visit",
     /**
      * The wider bench. The vehicles themselves are `site.otherVehicles`, so adding a
@@ -100,7 +102,7 @@ export const copy = {
     /** Bullet 2: the figures and the drop-off town all come from `site.service`. */
     visitRateMiddle: "/hr +",
     visitRateFee:
-      "visit fee, or the cost of the trip when that works out higher - and no visit fee at all for a",
+      "visit fee (the greater of $10 or the trip cost) - and no visit fee at all for a",
     visitRateAfter: "drop-off. Paid by",
     visitRateEnd: ".",
     /** Bullet 3: availability and the reply promise are settings, not prose. */
@@ -145,7 +147,7 @@ export const copy = {
     /** Split around the two inline links. */
     labsNoteBefore: "That's one setting out of many.",
     labsNoteLabs: "The simulation",
-    labsNoteMiddle: "go deeper;",
+    labsNoteMiddle: "goes deeper;",
     labsNoteWizard: "the troubleshooter",
     labsNoteAfter:
       "ranks the causes against what your bike actually does.",
@@ -1108,7 +1110,6 @@ export const copy = {
         exclude: [
           "Connector pinouts and test points",
           "Teardown order and bolt sequence",
-          "Battery worksheets with pass/fail numbers",
         ],
         cta: "Diagnose for free",
       },
@@ -1254,7 +1255,7 @@ export const copy = {
 
   service: {
     h1: "I come to you",
-    ledeBefore: "Anywhere around",
+    ledeBefore: "Within 30 miles of",
     ledeAfter:
       ". One rate, agreed before I start, and if a repair isn't worth doing I'll say so.",
     brandsKicker: "Brands I work on",
@@ -1270,7 +1271,7 @@ export const copy = {
     rateUnit: "/hr",
     /** The drop-off town is interpolated between these two by the page. */
     calloutBefore: "+",
-    calloutDrop: "visit fee, or the cost of the trip - whichever of the two is higher. A",
+    calloutDrop: "visit fee (the greater of $10 or the trip cost). A",
     calloutAfter: "drop-off pays no visit fee at all.",
     costsBody:
       "The visit fee covers my trip to you, so it applies in every town on the map - the drop-off town included - and it is charged once, however long I stay. Bring the bike to the drop-off point and there is no trip to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
@@ -1400,7 +1401,7 @@ export const copy = {
       },
       {
         q: "What's your service area?",
-        a: "Cupertino and the surrounding 10 miles - Los Gatos, Mountain View, Sunnyvale, Saratoga. Further out by arrangement. The visit fee covers fuel and time, so it scales with distance.",
+        a: "Cupertino and the surrounding 30 miles - Los Gatos, Mountain View, Sunnyvale, Saratoga, Redwood City, Santa Cruz. Further out by arrangement. The visit fee covers fuel and time, so it scales with distance.",
       },
       {
         q: "Do you offer a warranty on repairs?",
@@ -1408,7 +1409,7 @@ export const copy = {
       },
       {
         q: "How soon can you come out?",
-        a: "Usually within 2-3 days, sometimes same day if the schedule allows. Weekends are possible but not guaranteed. Email is the fastest way to reach me - I reply within a few hours during the day.",
+        a: "Usually within a few hours during the day, sometimes same day if the schedule allows. Weekends are possible but not guaranteed. Email is the fastest way to reach me.",
       },
     ],
     notNearBefore: "Not near me? The",
@@ -1633,7 +1634,7 @@ export const copy = {
     /** The `$` belongs to the figure, and the figure comes from `site.service`. */
     bodyMiddle: "/hr plus a $",
     bodyAfter:
-      " visit fee, or the cost of the trip when that works out higher - and no fee for a",
+      " visit fee (the greater of $10 or the trip cost) - and no fee for a",
     bodyDrop: "drop-off. Paid by",
     sentTitle: "Inquiry sent.",
     /** Follows `site.service.replyPromise`. */
@@ -1643,7 +1644,7 @@ export const copy = {
     contactPlaceholder: "Email or phone",
     zipPlaceholder: "Zip code",
     zipAria: "Zip code, to check you're within the service radius",
-    messagePlaceholder: "What's it doing? Say what happens and roughly when it started.",
+    messagePlaceholder: "What's it doing? Say what happens and roughly when it started. Photos welcome - you can attach them in your reply.",
     /**
      * Visible, persistent labels. Placeholders vanish the moment a field has
      * content, and not every screen reader announces them, so the label is the
@@ -1831,10 +1832,10 @@ export const copy = {
             "Time starts on the bike, not on the trip or the nights it sits. I send an hours estimate before I start and stop if I go past it.",
           ],
           list: [
-            "The rate is $40 an hour, plus a $10 visit fee, or the trip when it costs more than that.",
+            "The rate is $40 an hour, plus a visit fee (the greater of $10 or the trip cost).",
             "A curbside drop-off close to home carries no visit fee.",
             "Payment is Zelle or cash.",
-            "Work runs seven days a week around a class schedule, and I aim to reply the same day.",
+            "Work runs seven days a week around a class schedule. Email is the fastest way to reach me - I usually reply within a few hours during the day.",
           ],
         },
         {

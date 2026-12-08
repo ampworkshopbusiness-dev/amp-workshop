@@ -97,6 +97,14 @@ export function Home() {
               {copy.home.ledeBefore} {s.radiusMiles} {copy.home.ledeMiddle} {s.from}
               {copy.home.ledeAfter}
             </p>
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 8 }}>
+              <Link to="/diagnose" className="tab" style={{ "--tone": "var(--cyan)" } as CSSProperties}>
+                {copy.home.heroCtaDiagnose}
+              </Link>
+              <Link to="/service" className="tab" style={{ "--tone": "var(--volt)" } as CSSProperties}>
+                {copy.home.heroCtaBook}
+              </Link>
+            </div>
             {/* The wider bench belongs in the first screen a reader sees, not in a
                 paragraph at the bottom: most of the people it is for arrive with a
                 petrol bike and leave if the page only ever says "e-bike". */}
@@ -227,9 +235,9 @@ export function Home() {
       </section>
 
       <section data-reveal className="page" style={{ marginTop: 52 }}>
-        <h2 className="t-kicker" style={{ "--tone": "var(--violet)", marginBottom: 14 } as CSSProperties}>
+        <p className="t-kicker" style={{ "--tone": "var(--violet)", marginBottom: 14, fontSize: 13, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" } as CSSProperties}>
           {copy.home.labsKicker}
-        </h2>
+        </p>
         {/* The note belongs beside the thing it describes, not under it. */}
         <div className="wizard-grid">
           <LimitLab />
@@ -272,7 +280,12 @@ export function Home() {
               </li>
             </ul>
           </div>
-          <Scene animation="circuit-flow" fault="connector" label={copy.home.sceneConnection} />
+          <div>
+            <h3 className="t-h3" style={{ marginBottom: 8, color: "var(--volt)" }}>
+              {copy.home.sceneConnection}
+            </h3>
+            <Scene animation="circuit-flow" fault="connector" label={copy.home.sceneConnection} />
+          </div>
         </div>
       </section>
 

@@ -150,6 +150,18 @@ export function Scene({
     }
   }, [thumb, animation, fault]);
 
+  // Hide decorative SVG text from screen readers - the aria-label on the SVG is the accessible name
+  useEffect(() => {
+    if (!box.current) return;
+    for (const svg of Array.from(box.current.querySelectorAll<SVGSVGElement>("svg"))) {
+      svg.setAttribute("focusable", "false");
+      // Hide all text elements inside from screen readers
+      for (const text of Array.from(svg.querySelectorAll("text"))) {
+        text.setAttribute("aria-hidden", "true");
+      }
+    }
+  }, [animation, fault]);
+
   useEffect(() => {
     if (!bare || typeof IntersectionObserver === "undefined") return;
     const host = box.current;
