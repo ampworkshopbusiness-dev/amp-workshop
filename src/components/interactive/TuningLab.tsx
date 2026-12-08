@@ -33,6 +33,7 @@ import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
 import { Scene } from "../anim/Scene";
+import { LabResultCard } from "./LabConversion";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -335,8 +336,42 @@ export function TuningLab() {
     { label: p.headline.potential, note: plan.potential ? p.headline.potentialNote : p.headline.invalid, value: figureText(potentialValue), tone: WARN },
   ];
 
+  const touched = useMemo(() => {
+    return (
+      motor !== TUNE_DEFAULTS.motorId ||
+      controller !== TUNE_DEFAULTS.controllerId ||
+      wheel !== TUNE_DEFAULTS.wheelId ||
+      effort !== TUNE_DEFAULTS.effortId ||
+      posture !== TUNE_DEFAULTS.postureId ||
+      series !== TUNE_DEFAULTS.series ||
+      ampHours !== TUNE_DEFAULTS.ampHours ||
+      batteryAmps !== TUNE_DEFAULTS.batteryAmps ||
+      phaseAmps !== TUNE_DEFAULTS.phaseAmps ||
+      limiter !== TUNE_DEFAULTS.limiterMph ||
+      pressure !== TUNE_DEFAULTS.pressurePsi ||
+      texture !== TUNE_DEFAULTS.textureId ||
+      weight !== TUNE_DEFAULTS.weightLb ||
+      gear !== TUNE_DEFAULTS.ratioMult ||
+      cruiseMph !== TUNE_DEFAULTS.cruiseMph
+    );
+  }, [motor, controller, wheel, effort, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph]);
+
+  const resultCardData = useMemo(() => {
+    const nowMph = plan.now.mph;
+    const nowTorque = plan.now.launchNm;
+    const nowPower = plan.now.peakHp;
+    const nowRange = plan.now.rangeMiles;
+    return [
+      { label: "Top speed", value: nowMph.toFixed(1), unit: "mph" },
+      { label: "Launch torque", value: nowTorque.toFixed(1), unit: "Nm" },
+      { label: "Peak power", value: nowPower.toFixed(2), unit: "hp" },
+      { label: "Range", value: nowRange > 0 ? Math.round(nowRange).toString() : "—", unit: nowRange > 0 ? "mi" : undefined },
+    ];
+  }, [plan]);
+
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
+      <LabResultCard id="tuning" results={resultCardData} visible={touched} />
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">{p.h2}</h2>

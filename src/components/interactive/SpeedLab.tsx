@@ -3,6 +3,7 @@ import { useLabField } from "../../lib/customer";
 import { simulate, SETUP_LIMITS, type SpeedResult, type SpeedSetup } from "../../lib/speedModel";
 import { rich } from "../ui/Rich";
 import { Roll } from "../ui/Roll";
+import { LabResultCard } from "./LabConversion";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -485,8 +486,37 @@ export function SpeedLab() {
     setGrade(DEFAULTS.grade);
   };
 
+  const touched = useMemo(() => {
+    return (
+      batteryAmps !== DEFAULTS.batteryAmps ||
+      phaseAmps !== DEFAULTS.phaseAmps ||
+      limiterMph !== DEFAULTS.limiterMph ||
+      kv !== DEFAULTS.kv ||
+      ratio !== DEFAULTS.ratio ||
+      windingOhm !== DEFAULTS.windingOhm ||
+      cellsSeries !== DEFAULTS.cellsSeries ||
+      cellVolts !== DEFAULTS.cellVolts ||
+      packOhm !== DEFAULTS.packOhm ||
+      tireDiameterIn !== DEFAULTS.tireDiameterIn ||
+      crr !== DEFAULTS.crr ||
+      weightLb !== DEFAULTS.weightLb ||
+      cda !== DEFAULTS.cda ||
+      grade !== DEFAULTS.grade
+    );
+  }, [batteryAmps, phaseAmps, limiterMph, kv, ratio, windingOhm, cellsSeries, cellVolts, packOhm, tireDiameterIn, crr, weightLb, cda, grade]);
+
+  const resultCardData = useMemo(() => {
+    return [
+      { label: "Top speed", value: r.topMph.toFixed(1), unit: "mph" },
+      { label: "0-30 mph", value: r.zeroTo30s ? r.zeroTo30s.toFixed(1) : "—", unit: r.zeroTo30s ? "s" : undefined },
+      { label: "Peak power", value: (r.peakPowerW / 1000).toFixed(2), unit: "kW" },
+      { label: "Launch torque", value: r.launchTorqueNm.toFixed(1), unit: "Nm" },
+    ];
+  }, [r]);
+
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
+      <LabResultCard id="speed" results={resultCardData} visible={touched} />
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">

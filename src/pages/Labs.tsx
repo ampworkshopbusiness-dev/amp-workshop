@@ -16,6 +16,7 @@ import { Prose } from "../components/ui/Prose";
 import { rich } from "../components/ui/Rich";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
+import { LabBookingCTA } from "../components/interactive/LabConversion";
 
 /**
  * The labs, one page, one tab strip.
@@ -115,6 +116,7 @@ function LimitsTab() {
           <LabBox id="limits" animation="current-limits" fault="both" label={copy.labs.limits.sceneLabel} />
         </div>
         <Prose text={copy.labs.limits.disclaimer} className="t-meta" />
+        <LabBookingCTA id="limits" />
       </After>
     </>
   );
@@ -151,6 +153,7 @@ function SpeedTab() {
           </div>
         </div>
         <Prose text={copy.labs.speed.disclaimer} className="t-meta" />
+        <LabBookingCTA id="speed" />
       </After>
     </>
   );
@@ -177,6 +180,7 @@ function PacksTab() {
           <LabBox id="packs" animation="battery-pack" fault="deep-discharge" label={copy.labs.packs.sceneLabel} />
         </div>
         <Prose text={copy.labs.packs.disclaimer} className="t-meta" />
+        <LabBookingCTA id="packs" />
       </After>
     </>
   );
@@ -203,6 +207,7 @@ function BuildTab() {
           <LabBox id="build" animation="voltage-sag" fault="battery-capped" label={copy.labs.build.sceneLabel} />
         </div>
         <Prose text={copy.labs.build.disclaimer} className="t-meta" />
+        <LabBookingCTA id="build" />
       </After>
     </>
   );
@@ -226,6 +231,7 @@ function TuningTab() {
           </div>
         </div>
         <Prose text={copy.labs.tuning.disclaimer} className="t-meta" />
+        <LabBookingCTA id="tuning" />
       </After>
     </>
   );
@@ -249,6 +255,7 @@ function ModsTab() {
           </div>
         </div>
         <Prose text={copy.labs.mods.disclaimer} className="t-meta" />
+        <LabBookingCTA id="mods" />
       </After>
     </>
   );

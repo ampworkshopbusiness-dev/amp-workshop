@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useLabField } from "../../lib/customer";
 import { Slider, Tiles } from "./LimitLab";
+import { LabResultCard } from "./LabConversion";
 
 const STRUCT = "var(--art-2)";
 const VOLT = "var(--volt)";
@@ -98,8 +99,29 @@ export function PackLab() {
   const dotR = Math.min(5.8, (cols > 1 ? 252 / (cols - 1) : 20) / 2 - 0.8);
   const scale = (v: number) => 20 + (v / (m.full || 1)) * 270;
 
+  const touched = useMemo(() => {
+    return (
+      chemId !== "liion" ||
+      series !== 13 ||
+      parallel !== 4 ||
+      cellAh !== 3 ||
+      draw !== 350 ||
+      charger !== 4
+    );
+  }, [chemId, series, parallel, cellAh, draw, charger]);
+
+  const resultCardData = useMemo(() => {
+    return [
+      { label: "Nominal voltage", value: m.nom.toFixed(1), unit: "V" },
+      { label: "Capacity", value: m.ah.toFixed(1), unit: "Ah" },
+      { label: "Energy", value: Math.round(m.wh).toString(), unit: "Wh" },
+      { label: "Runtime", value: m.hours.toFixed(1), unit: "hr" },
+    ];
+  }, [m]);
+
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
+      <LabResultCard id="packs" results={resultCardData} visible={touched} />
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">

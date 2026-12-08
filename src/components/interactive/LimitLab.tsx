@@ -5,6 +5,7 @@ import { packOf, packSizes } from "../../data/packs";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
+import { LabResultCard } from "./LabConversion";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -315,8 +316,29 @@ export function LimitLab() {
     };
   }, [series, battLimit, phaseLimit, cutoffPerCell, load, pack]);
 
+  const touched = useMemo(() => {
+    return (
+      series !== 13 ||
+      battLimit !== 15 ||
+      phaseLimit !== 28 ||
+      cutoffPerCell !== 3.1 ||
+      loadId !== "hill" ||
+      packId !== "healthy"
+    );
+  }, [series, battLimit, phaseLimit, cutoffPerCell, loadId, packId]);
+
+  const resultCardData = useMemo(() => {
+    return [
+      { label: "Pack voltage", value: m.vFull.toFixed(1), unit: "V" },
+      { label: "Current draw", value: m.drawn.toFixed(1), unit: "A" },
+      { label: "Voltage sag", value: (m.vFull - m.sag).toFixed(1), unit: "V" },
+      { label: "Power loss", value: Math.round(m.packWatts).toString(), unit: "W" },
+    ];
+  }, [m]);
+
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
+      <LabResultCard id="limits" results={resultCardData} visible={touched} />
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">{labName}</h2>
