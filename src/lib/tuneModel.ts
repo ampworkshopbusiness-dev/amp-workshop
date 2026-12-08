@@ -62,7 +62,6 @@ export const TUNE_DEFAULTS: TuneConfig = {
 export type TuneIssueKind =
   | "overvolt"
   | "wound"
-  | "clearance"
   | "harsh"
   | "rating"
   | "class"
@@ -589,9 +588,6 @@ function issuesFor(cfg: TuneConfig, now: TuneFigures, objective: TuneObjectiveId
   }
   if (cfg.series < b.kit.sMin || cfg.series > b.kit.sMax) {
     issues.push({ kind: "wound", numbers: [cfg.series, b.kit.sMin, b.kit.sMax] });
-  }
-  if (b.wheel.tireDiameterIn > b.frame.maxTireIn + 0.01) {
-    issues.push({ kind: "clearance", numbers: [round(b.wheel.tireDiameterIn, 1), b.frame.maxTireIn] });
   }
   if (b.setup.crr < stockWheel.crr - 0.0001) {
     issues.push({ kind: "harsh", numbers: [round(b.setup.crr, 4), round(stockWheel.crr, 4)] });

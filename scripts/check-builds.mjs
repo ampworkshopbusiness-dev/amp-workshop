@@ -93,7 +93,6 @@ for (const kit of motorKits) {
 const FIGURE_KEYS = {
   voltage: ["voltageLead", "voltageBody", "voltageFig", "voltageFig2"],
   overvoltage: ["overvoltageLead", "overvoltageBody", "overvoltageFig", "overvoltageFig2"],
-  clearance: ["clearanceLead", "clearanceBody", "clearanceFig", "clearanceFig2"],
   light: ["lightLead", "lightBody", "lightFig", "lightFig2"],
   starved: ["starvedLead", "starvedBody", "starvedFig", "starvedFig2"],
   clamped: ["clampedLead", "clampedBody", "clampedFig", "clampedFig2"],
@@ -162,7 +161,6 @@ function check(choices) {
   const expect = {
     voltage: choices.series < kit.sMin || choices.series > kit.sMax,
     overvoltage: maxVolts > ctrl.voltMax,
-    clearance: wheel.tireDiameterIn > frame.maxTireIn,
     light: choices.weightLb < plan.partsWeightLb,
     rough: plan.cruise.mph >= buildEstimates.roughMph,
   };
@@ -294,7 +292,6 @@ const tuneIssueCopy = mods.copy.copy.labs.tuning.panel.issues;
 const TUNE_FIGURE_KEYS = {
   overvolt: ["overvoltLead", "overvoltBody", "overvoltFig", "overvoltFig2"],
   wound: ["woundLead", "woundBody", "woundFig", "woundFig2"],
-  clearance: ["clearanceLead", "clearanceBody", "clearanceFig", "clearanceFig2"],
   harsh: ["harshLead", "harshBody", "harshFig", "harshFig2"],
   rating: ["ratingLead", "ratingBody", "ratingFig", "ratingFig2"],
   class: ["classLead", "classBody", "classFig", "classFig2"],
@@ -444,7 +441,6 @@ if (!wallIssue || !(wallIssue.numbers[3] >= 80 && wallIssue.numbers[3] <= 90)) f
 
 checkTunePlan({ ...TUNE_DEFAULTS, pressurePsi: TUNE_LIMITS.pressureMaxPsi }, "range", 100, "pressure @75psi");
 checkTunePlan({ ...TUNE_DEFAULTS, ratioMult: 1.2 }, "speed", 45, "gear @1.20");
-checkTunePlan({ ...TUNE_DEFAULTS, wheelId: "w29", frameId: "hardtail" }, "speed", 45, "clearance mismatch");
 checkTunePlan({ ...TUNE_DEFAULTS, batteryAmps: 200, phaseAmps: 300 }, "power", 5, "manual over-current");
 
 const extremes = {
