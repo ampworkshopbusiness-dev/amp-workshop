@@ -232,64 +232,138 @@ export function CurrentLimits({ fault, label, compact }: SceneProps) {
   return (
     <>
       <svg viewBox="0 0 320 200" role="img" aria-label={label}>
-        {bars.map((b) => {
-          const h = hOf(b.now);
-          const capped = demand > b.cap;
-          return (
-            <g key={b.label}>
-              <rect x={b.x} y={40} width={80} height={110} rx={8} fill="var(--well)" stroke={FRAME} />
-              {/* live current climbing against a ceiling, then falling back */}
-              <rect x={b.x + 8} y={142} width={64} height={0} fill={b.color} opacity={0.25}>
-                <animate
-                  attributeName="height"
-                  values={`0;${h.toFixed(1)};${h.toFixed(1)};0`}
-                  keyTimes="0;0.35;0.8;1"
-                  dur="3.4s"
-                  repeatCount="indefinite"
-                />
-                <animate
-                  attributeName="y"
-                  values={`142;${(142 - h).toFixed(1)};${(142 - h).toFixed(1)};142`}
-                  keyTimes="0;0.35;0.8;1"
-                  dur="3.4s"
-                  repeatCount="indefinite"
-                />
-              </rect>
-              {/* the cap */}
-              <line
-                x1={b.x + 4}
-                y1={142 - hOf(b.cap)}
-                x2={b.x + 76}
-                y2={142 - hOf(b.cap)}
-                stroke={capped ? DANGER : STRUCT}
-                strokeWidth={capped ? 2.5 : 1.5}
-                strokeDasharray={capped ? undefined : "4 4"}
-              />
-              {capped && (
-                <text
-                  x={b.x + 40}
-                  y={142 - hOf(b.cap) - 6}
-                  textAnchor="middle"
-                  fill={DANGER}
-                  fontSize="8.5"
-                  fontFamily="var(--font-mono)"
-                  className="vw-pulse"
-                >
-                                    {`limited at ${b.cap} A`}
-                </text>
-              )}
-              <text x={b.x + 40} y={30} textAnchor="middle" fill={b.color} fontSize="9.5" fontFamily="var(--font-mono)" style={{ textTransform: "uppercase" }}>
-                {b.label}
-              </text>
-              <text x={b.x + 40} y={166} textAnchor="middle" fill="var(--art-3)" fontSize="7.5" fontFamily="var(--font-mono)">
-                {b.note}
-              </text>
-            </g>
-          );
-        })}
+        {/* Battery pack with cells */}
+        <g>
+          <rect x="20" y="40" width="100" height="110" rx="8" fill="var(--well)" stroke={FRAME} />
+          <text x="70" y="30" textAnchor="middle" fill={VOLT} fontSize="9.5" fontFamily="var(--font-mono)" style={{ textTransform: "uppercase" }}>
+            battery
+          </text>
+          {/* Cell groups */}
+          {Array.from({ length: 6 }).map((_, i) => {
+            const cellX = 28 + i * 15;
+            const cellH = hOf(bars[0].now) * 0.9;
+            return (
+              <g key={i}>
+                <rect x={cellX} y="50" width="12" height="90" rx="2" fill="var(--panel-2)" stroke={FRAME} strokeWidth="0.8" />
+                <rect x={cellX + 1} y={140 - cellH} width="10" height={cellH} rx="1.5" fill={VOLT} opacity={0.7}>
+                  <animate
+                    attributeName="height"
+                    values={`0;${cellH.toFixed(1)};${cellH.toFixed(1)};0`}
+                    keyTimes="0;0.35;0.8;1"
+                    dur="3.4s"
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="y"
+                    values={`140;${(140 - cellH).toFixed(1)};${(140 - cellH).toFixed(1)};140`}
+                    keyTimes="0;0.35;0.8;1"
+                    dur="3.4s"
+                    repeatCount="indefinite"
+                  />
+                </rect>
+              </g>
+            );
+          })}
+          {/* Battery cap line */}
+          <line
+            x1="24"
+            y1={140 - hOf(bars[0].cap)}
+            x2="116"
+            y2={140 - hOf(bars[0].cap)}
+            stroke={batteryCapped ? DANGER : STRUCT}
+            strokeWidth={batteryCapped ? 2.5 : 1.5}
+            strokeDasharray={batteryCapped ? undefined : "4 4"}
+          />
+          {batteryCapped && (
+            <text
+              x="70"
+              y={140 - hOf(bars[0].cap) - 6}
+              textAnchor="middle"
+              fill={DANGER}
+              fontSize="8.5"
+              fontFamily="var(--font-mono)"
+              className="vw-pulse"
+            >
+              {`limited at ${bars[0].cap} A`}
+            </text>
+          )}
+          <text x="70" y="166" textAnchor="middle" fill="var(--art-3)" fontSize="7.5" fontFamily="var(--font-mono)">
+            {bars[0].note}
+          </text>
+        </g>
 
-        <path d="M132 95 H172" stroke={FRAME} strokeWidth="1.5" strokeDasharray="3 4" />
-        <text x="152" y="88" textAnchor="middle" fill="var(--art-3)" fontSize="8" fontFamily="var(--font-mono)">
+        {/* Phase output with 3 wires and motor wheel */}
+        <g>
+          <text x="230" y="30" textAnchor="middle" fill={PINK} fontSize="9.5" fontFamily="var(--font-mono)" style={{ textTransform: "uppercase" }}>
+            phase
+          </text>
+          {/* Motor wheel */}
+          <circle cx="230" cy="95" r="35" fill="var(--well)" stroke={STRUCT} strokeWidth="2" />
+          <circle cx="230" cy="95" r="15" fill="var(--panel-2)" stroke={FRAME} strokeWidth="1.5" />
+          {/* 3 phase wires */}
+          {[0, 1, 2].map((p) => {
+            const wireY = 75 + p * 20;
+            const wireColor = [VOLT, WARN, BLUE][p];
+            return (
+              <g key={p}>
+                <path
+                  d={`M140 ${wireY} H195`}
+                  stroke={wireColor}
+                  strokeWidth="2.5"
+                  className="vw-dash"
+                />
+                {/* Current flow animation */}
+                <circle r="2" fill={wireColor}>
+                  <animate
+                    attributeName="cx"
+                    values="140;195"
+                    dur="0.8s"
+                    begin={`${p * 0.27}s`}
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="cy"
+                    values={`${wireY};${wireY}`}
+                    dur="0.8s"
+                    begin={`${p * 0.27}s`}
+                    repeatCount="indefinite"
+                  />
+                </circle>
+              </g>
+            );
+          })}
+          {/* Phase cap indicator */}
+          <line
+            x1="195"
+            y1={140 - hOf(bars[1].cap) * 0.7}
+            x2="265"
+            y2={140 - hOf(bars[1].cap) * 0.7}
+            stroke={phaseCapped ? DANGER : STRUCT}
+            strokeWidth={phaseCapped ? 2.5 : 1.5}
+            strokeDasharray={phaseCapped ? undefined : "4 4"}
+          />
+          {phaseCapped && (
+            <text
+              x="230"
+              y={140 - hOf(bars[1].cap) * 0.7 - 6}
+              textAnchor="middle"
+              fill={DANGER}
+              fontSize="8.5"
+              fontFamily="var(--font-mono)"
+              className="vw-pulse"
+            >
+              {`limited at ${bars[1].cap} A`}
+            </text>
+          )}
+          {/* Motor heat glow based on phase current */}
+          <circle cx="230" cy="95" r="35" fill={PINK} opacity={clamp((bars[1].now / 100) * 0.3, 0, 0.3)} />
+          <text x="230" y="166" textAnchor="middle" fill="var(--art-3)" fontSize="7.5" fontFamily="var(--font-mono)">
+            {bars[1].note}
+          </text>
+        </g>
+
+        <path d="M125 95 H155" stroke={FRAME} strokeWidth="1.5" strokeDasharray="3 4" />
+        <text x="140" y="88" textAnchor="middle" fill="var(--art-3)" fontSize="8" fontFamily="var(--font-mono)">
           ≠
         </text>
 
