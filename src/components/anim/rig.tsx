@@ -11,6 +11,7 @@ const VOLT = "var(--volt)";
 const CYAN = "var(--cyan)";
 const INFO = "var(--info)";
 const DANGER = "var(--danger)";
+const WARN = "var(--warn)";
 
 /**
  * Pack tint by nominal volts, so the color carries the one fact a builder must not miss:
@@ -457,29 +458,40 @@ export function BuildRig({ label, rig }: SceneProps) {
         <GlowFilter id="hub-glow" stdDeviation={4} />
       </defs>
 
-      {/* Background wall with tools */}
-      <g opacity="0.4">
-        {/* Wall line */}
-        <line x1="0" y1="40" x2="320" y2="40" stroke={STRUCT} strokeWidth="0.8" strokeDasharray="2 4" />
-        {/* Wrenches hanging */}
-        <g transform="translate(20, 25)">
-          <rect x="-1.5" y="0" width="3" height="14" rx="1" fill={STRUCT} />
-          <circle cx="0" cy="14" r="4" fill="none" stroke={STRUCT} strokeWidth="2" />
-        </g>
-        <g transform="translate(38, 22)">
-          <rect x="-2" y="0" width="4" height="12" rx="1" fill={STRUCT} />
-          <path d="M-3 12 L3 12 L2 18 L-2 18 Z" fill={STRUCT} />
+      {/* Workbench with tools in background */}
+      <g opacity="0.5">
+        {/* Workbench surface */}
+        <rect x="10" y="25" width="120" height="8" rx="2" fill={STRUCT} opacity="0.6" />
+        {/* Workbench legs */}
+        <rect x="15" y="33" width="4" height="15" fill={STRUCT} opacity="0.4" />
+        <rect x="121" y="33" width="4" height="15" fill={STRUCT} opacity="0.4" />
+
+        {/* Tools on workbench */}
+        {/* Wrench */}
+        <g transform="translate(25, 20)">
+          <rect x="-1" y="0" width="2" height="10" rx="0.5" fill={VOLT} opacity="0.8" />
+          <circle cx="0" cy="10" r="2.5" fill="none" stroke={VOLT} strokeWidth="1.5" opacity="0.8" />
         </g>
         {/* Screwdriver */}
-        <g transform="translate(55, 20)">
-          <rect x="-1" y="0" width="2" height="18" fill={STRUCT} />
-          <rect x="-2.5" y="18" width="5" height="8" rx="1.5" fill={STRUCT} />
+        <g transform="translate(45, 18)">
+          <rect x="-0.8" y="0" width="1.6" height="12" fill={CYAN} opacity="0.8" />
+          <rect x="-2" y="12" width="4" height="5" rx="1" fill={CYAN} opacity="0.8" />
         </g>
-        {/* Pliers */}
-        <g transform="translate(280, 24)">
-          <path d="M-3 0 L-1.5 10 L1.5 10 L3 0" fill={STRUCT} />
-          <circle cx="0" cy="10" r="2" fill={STRUCT} />
-          <path d="M-1.5 10 L-3 18 M1.5 10 L3 18" stroke={STRUCT} strokeWidth="2" />
+        {/* Multimeter */}
+        <g transform="translate(70, 15)">
+          <rect x="-6" y="0" width="12" height="15" rx="1.5" fill={INFO} opacity="0.7" />
+          <rect x="-4" y="2" width="8" height="6" rx="0.5" fill={INFO} opacity="0.9" />
+          <circle cx="0" cy="12" r="1.5" fill={FRAME} opacity="0.8" />
+        </g>
+        {/* Allen keys */}
+        <g transform="translate(95, 22)">
+          <path d="M0 0 L0 6 L4 6" fill="none" stroke={DANGER} strokeWidth="1.5" opacity="0.7" />
+          <path d="M2 0 L2 5 L5 5" fill="none" stroke={DANGER} strokeWidth="1.2" opacity="0.6" />
+        </g>
+        {/* Torque wrench */}
+        <g transform="translate(115, 19)">
+          <rect x="-1.5" y="0" width="3" height="14" rx="1" fill={WARN} opacity="0.7" />
+          <rect x="-3" y="14" width="6" height="3" rx="0.5" fill={WARN} opacity="0.7" />
         </g>
       </g>
 
