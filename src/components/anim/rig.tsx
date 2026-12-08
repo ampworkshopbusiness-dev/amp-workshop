@@ -341,7 +341,7 @@ const motoSprung = (g: Geo) => {
   return (
     <>
       {tracedSprung(TRACES.moto, "arch-cut-moto")}
-      {tube(`M${pivot.x + 24} ${pivot.y - 22} L${pivot.x - 4} ${pivot.y + 2}`, 5, CYAN)}
+      {tube(`M${pivot.x + 4} ${pivot.y - 38} L${pivot.x} ${pivot.y + 2}`, 5, CYAN)}
       <circle cx={pivot.x} cy={pivot.y} r="3.4" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
       {pack(g, 173 - g.packW / 2, 76, g.motorWatts)}
       {/* the controller under the seat, behind the shroud the pack lives in */}
