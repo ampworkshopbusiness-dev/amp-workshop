@@ -101,7 +101,7 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
       </defs>
 
       {/* Dyno speedometer in background - massive screen showing fluctuating speed */}
-      <g opacity="0.15">
+      <g opacity="0.35">
         <rect x="10" y="10" width="100" height="60" rx="4" fill="none" stroke={CYAN} strokeWidth="1.5" />
         <text x="60" y="30" textAnchor="middle" fill={CYAN} fontSize="8" fontFamily="var(--font-mono)">MPH</text>
         {/* Fluctuating speed display - slower animation so numbers are readable */}
