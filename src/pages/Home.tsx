@@ -135,9 +135,6 @@ export function Home() {
                 {copy.home.visitReplyMiddle} {s.replyPromise.toLowerCase()}{" "}
                 {copy.home.visitReplyAfter}
               </li>
-              <li>
-                <AlsoVehiclesLine />
-              </li>
             </ul>
             <Link to="/service" className="tab" style={{ "--tone": "var(--volt)", marginTop: 14 } as CSSProperties}>
               {copy.home.visitCta}
