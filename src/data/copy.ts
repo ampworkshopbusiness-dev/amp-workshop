@@ -156,9 +156,9 @@ export const copy = {
     wontOneBefore: "A code points at an area. The",
     wontOneLink: "code page",
     wontOneAfter: "says which part I check.",
-    wontTwoTitle: "Open a battery pack.",
+    wontTwoTitle: "Build or open battery packs.",
     wontTwoAfter:
-      "Lithium packs store enough energy to be dangerous. A faulty pack is replaced or upgraded, not repaired.",
+      "I don't cut through silicone or work on cells inside a pack. For internal battery issues, take it to a shop. I can check external wiring and do Bluetooth BMS tuning, and I'm happy to answer questions.",
     wontThreeTitle: "Hide who pays us.",
     wontThreeAfter: "Parts links are affiliate links, and every list says so.",
     sceneConnection: "Where a connection fails",
@@ -1359,13 +1359,13 @@ export const copy = {
       },
       {
         id: "battery",
-        name: "Battery replacement and upgrades",
-        note: "I don't repair packs - they're replaced or upgraded. I can help you pick the right one and fit it.",
+        name: "Battery questions and BMS tuning",
+        note: "I don't build or open packs, but I can help with Bluetooth BMS tuning and check charging wires outside the cells. For internal pack issues, take it to a battery shop.",
         items: [
+          "Bluetooth BMS configuration and tuning",
+          "Charging wire and connector inspection (outside the pack)",
           "Replacement pack sourcing and fitting",
-          "Upgrade to higher capacity or better cells",
-          "Connector and wiring checks",
-          "Charger compatibility verification",
+          "Upgrade recommendations",
         ],
       },
     ],
@@ -1398,8 +1398,8 @@ export const copy = {
         a: "An hour to a day for faults that come and go, because the only way to catch one is to catch it in the act. Tell me up front if it needs a certain road, temperature or battery level to appear.",
       },
       {
-        q: "My battery won't charge - can you fix it?",
-        a: "I don't repair batteries - the energy stored inside is too dangerous to work on without specialized equipment. A pack that won't charge is replaced with a new one, or upgraded to higher capacity. I can help you pick the right replacement and fit it.",
+        q: "My battery won't charge - can you help?",
+        a: "I can check charging wires and connectors outside the pack, and I do Bluetooth BMS tuning. But I don't build batteries or cut through silicone to work on cells. For internal pack issues, take it to a battery shop. Feel free to message me with questions - I can usually point you in the right direction.",
       },
       {
         q: "Is it worth repairing my bike at all?",
