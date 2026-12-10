@@ -456,6 +456,13 @@ export function BuildLab() {
    * The lab's own scene and the floating grip draw from this one object, so a picked tire or a
    * mid-drive cannot show up in the big picture and be missing from the small one.
    */
+  /*
+   * The grip in the floating sticker writes this same field, and the drawing below is what it
+   * drives: the wheels and the scrolling road roll on the twist, so the demo lives on the bike the
+   * reader actually built instead of on a second picture beside it.
+   */
+  const [throttle] = useLabField("build", "throttle", 0);
+
   const rigSpec: BuildRigSpec = {
     body: plan.frame.body,
     tireDiameterIn: plan.wheel.tireDiameterIn,
@@ -468,14 +475,13 @@ export function BuildLab() {
     rearTravelMm: plan.susp.rearMm,
     rearShock: plan.frame.rearShock && plan.susp.rearMm > 0,
     controllerAmps: ctrl.batteryAmps,
-    chainringTeeth: stockSprocket.front,
-    sprocketTeeth: plan.sprocket?.teeth ?? stockSprocket.rear,
+    spin: Number(throttle) || 0,
   };
 
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
       <LabResultCard id="build" results={resultCardData} visible={touched} />
-      <ThrottleSticker lab="build" topMph={plan.top.topMph} rig={rigSpec} />
+      <ThrottleSticker lab="build" topMph={plan.top.topMph} />
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">{p.h2}</h2>

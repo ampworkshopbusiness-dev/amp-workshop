@@ -140,13 +140,20 @@ export function ModsLab() {
     ];
   }, [result, activeMods, totalCostRange]);
 
-  /* The stock bike with this lab's mods bolted on, shared by the scene and the grip sticker. */
-  const rigSpec = { ...STOCK_RIG, motorKind: "mid" as const, shunt, cooling, aero, field, batteryCooling: battery, drivetrain, weight };
+  /*
+   * The grip in the floating sticker writes this field, and the bike below is what it drives. The
+   * rate comes from the grip rather than from the figure-mod slider because the speed the grip
+   * quotes already has field weakening in it, so the wheels would be paid for twice.
+   */
+  const [throttle] = useLabField("mods", "throttle", 0);
+
+  /* The stock bike with this lab's mods bolted on, drawn by the scene the grip rolls. */
+  const rigSpec = { ...STOCK_RIG, motorKind: "mid" as const, shunt, cooling, aero, field, batteryCooling: battery, drivetrain, weight, spin: Number(throttle) || 0 };
 
   return (
     <div style={{ display: "grid", gap: 20 }}>
       <LabResultCard id="mods" results={resultCardData} visible={touched} />
-      <ThrottleSticker lab="mods" topMph={result.topMph} rig={rigSpec} />
+      <ThrottleSticker lab="mods" topMph={result.topMph} />
       <div style={{ display: "grid", gap: 10 }}>
         <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: "0.02em" }}>{p.title}</h3>
         <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}>{p.lede}</p>

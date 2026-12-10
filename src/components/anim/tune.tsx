@@ -13,15 +13,17 @@ const CYAN = "var(--cyan)";
  * The tuning lab's drawing: a chain climbing onto a bigger ring while the bike holds its speed.
  *
  * The whole gear trade in one mechanism, and the physics of it is the part a drawing can say
- * honestly. The wheel turns at a steady four revolutions a loop, so the chain travels at a steady
- * speed - the cog did not change, and chain speed is the cog's circumference times wheel rpm. The
+ * honestly. The wheel turns at a steady rate, so the chain travels at a steady speed - the cog did
+ * not change, and chain speed is the cog's circumference times wheel rpm. The
  * front is what changes: a ring half again as wide has to pull that same chain with a crank turning
  * slower, and a slower crank at the same road speed is exactly what a taller gear is. Nobody is
  * pedalling harder here; the pedals just get further between.
  *
- * Three clocks that agree because 4s is built out of all of them: the master loop (the ring grows
- * and shrinks back, so the gesture has no seam), the wheel at a linear 1440 degrees, and the chain
- * over thirteen dash periods. The crank carries the argument, so its rate is not eased - it is
+ * Two families of clocks. The rolling pair - the wheel at a linear 1440 degrees and the chain over
+ * thirteen dash periods - share one duration, because a wheel and a chain timed apart visibly slip;
+ * that duration is what the throttle grip in the lab panel shortens. The ring gesture runs on the
+ * master 4s loop so the gearing change keeps its own readable pace. The crank carries the argument,
+ * so its rate is not eased - it is
  * encoded in the angle per leg, 240 degrees a second while the ring is small and 160 while it is
  * big, which is 12:18 against 12:27, and lands on exactly two turns by the end of the loop. Only
  * the radius legs get the rest-to-rest easing the home page wheelie established.
@@ -60,7 +62,7 @@ const SPOKES = [0, 72, 144, 216, 288];
  */
 const SPROCKET_GROWTH_PER_TENTH = 3;
 
-export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDiameterIn, batteryAmps, phaseAmps, weightLb, speedMph }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number; tireTexture?: string; tireDiameterIn?: number; batteryAmps?: number; phaseAmps?: number; weightLb?: number; speedMph?: number }) {
+export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDiameterIn, batteryAmps, phaseAmps, weightLb, speedMph, throttleSpin }: SceneProps & { motorKind?: "hub-dd" | "hub-geared" | "mid"; sprocketRatio?: number; tireTexture?: string; tireDiameterIn?: number; batteryAmps?: number; phaseAmps?: number; weightLb?: number; speedMph?: number }) {
   const isMid = motorKind === "mid";
   const ratio = sprocketRatio ?? 1;
   const sprocketGrowth = Math.max(0, (ratio - 1) * 10) * SPROCKET_GROWTH_PER_TENTH;
@@ -88,8 +90,14 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
   /** Weight compresses the suspension - the whole bike sits lower. */
   const weightDrop = weightLb ? Math.min(8, (weightLb - 120) / 40) : 0;
 
-  /** Wheel spin duration: constant 4s for steady visual rhythm */
-  const wheelSpinDur = 4;
+  /**
+   * How fast the roller turns, and the one thing the floating throttle grip changes about it: more
+   * twist, faster wheel. The chain's travel is timed off the same figure because chain speed is the
+   * cog's circumference times wheel rpm - let the two drift apart and the chain visibly slips.
+   * It never parks, because the dyno is holding the speed the dial reads; a still wheel under a live
+   * number would be the drawing contradicting the figure.
+   */
+  const rollDur = 4 - Math.min(3, (throttleSpin ?? 0) / 34);
 
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
@@ -109,29 +117,27 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
         </path>
       </g>
 
-      {/* Hand on throttle - steady position */}
+      {/*
+        Hand on the grip. A twist grip turns about the bar's own axis, so nothing here tips over -
+        what moves is the tread line under the hand, which is how that rotation reads from this
+        side. Its travel is two whole dash periods, so the loop has no seam.
+      */}
       <g transform="translate(280, 80)">
-        <g>
-          <animateTransform
-            attributeName="transform"
-            type="rotate"
-            values="0 0 0;-15 0 0;0 0 0"
-            dur="3s"
-            repeatCount="indefinite"
-          />
-          {/* Throttle grip */}
-          <rect x="-3" y="-15" width="6" height="30" rx="3" fill={STRUCT} stroke={FRAME} strokeWidth="1.5" />
-          {/* Hand */}
-          <ellipse cx="0" cy="-5" rx="8" ry="12" fill={STEEL} opacity="0.6" />
-          <path d="M-6 -10 Q0 -15 6 -10" fill="none" stroke={FRAME} strokeWidth="1.5" />
-        </g>
+        {/* Throttle grip */}
+        <rect x="-3" y="-15" width="6" height="30" rx="3" fill={STRUCT} stroke={FRAME} strokeWidth="1.5" />
+        <path d="M0 -13 V13" stroke={FRAME} strokeWidth="1.2" opacity="0.7" strokeDasharray="3 3">
+          <animate attributeName="stroke-dashoffset" values="0;-12" dur={`${rollDur}s`} calcMode="linear" repeatCount="indefinite" />
+        </path>
+        {/* Hand */}
+        <ellipse cx="0" cy="-5" rx="8" ry="12" fill={STEEL} opacity="0.6" />
+        <path d="M-6 -10 Q0 -15 6 -10" fill="none" stroke={FRAME} strokeWidth="1.5" />
       </g>
 
-      {/* the wheel, and nothing on this page changes its rate - the speed being held */}
+      {/* the wheel, rolling on the grip in the floating sticker - the chain's travel shares its clock */}
       <g transform={`translate(0, ${weightDrop})`}>
         {/* additive="sum" because a plain animateTransform replaces the transform attribute:
             without it the spin works and the ride height the group was positioned at does not. */}
-        <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={`${wheelSpinDur}s`} calcMode="linear" repeatCount="indefinite" additive="sum" />
+        <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={`${rollDur}s`} calcMode="linear" repeatCount="indefinite" additive="sum" />
         <circle cx="240" cy="130" r={wheelRadius + hubWheelGrowth} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" strokeDasharray={tireStrokeDash} />
         {SPOKES.map((deg) => (
           <line
@@ -160,11 +166,11 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
       <g stroke={VOLT} strokeWidth={chainWidth} strokeLinecap="round" strokeDasharray="12 12" filter="url(#chain-glow)" opacity="0.9">
         <line x1="94" y1="120" x2="240" y2={130 - COG}>
           <animate attributeName="y1" values={ringRadius.map((r) => 138 - r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
-          <animate attributeName="stroke-dashoffset" values={CHAIN} dur={DUR} calcMode="linear" repeatCount="indefinite" />
+          <animate attributeName="stroke-dashoffset" values={CHAIN} dur={`${rollDur}s`} calcMode="linear" repeatCount="indefinite" />
         </line>
         <line x1="240" y1={130 + COG} x2="94" y2="156">
           <animate attributeName="y2" values={ringRadius.map((r) => 138 + r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
-          <animate attributeName="stroke-dashoffset" values={CHAIN} dur={DUR} calcMode="linear" repeatCount="indefinite" />
+          <animate attributeName="stroke-dashoffset" values={CHAIN} dur={`${rollDur}s`} calcMode="linear" repeatCount="indefinite" />
         </line>
       </g>
 

@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { copy } from "../../data/copy";
-import { BuildRig, STOCK_RIG } from "../anim/rig";
-import type { BuildRigSpec } from "../anim/types";
 import { useLabField } from "../../lib/customer";
 import type { LabId } from "./LabTabs";
 
@@ -16,23 +14,22 @@ const VOLT = "var(--volt)";
 const INFO = "var(--info)";
 
 /*
- * The same grip the speed lab's scene draws, at the same angles, because two drawings of one handle
- * that disagree about how far it turns is worse than a second handle. A full twist is 13 degrees of
- * grip, 150 degrees of end-cap dot, 34 units of travelling tread and 8 units of hand lift - the
- * numbers throttle.tsx derives from the barrel's own circumference. Only the grip fits inside a
- * 200px sticker, so the forearm and the riser stay in the scene.
+ * The same grip the speed lab's scene draws, at the same place on the bar, because two drawings of
+ * one handle that disagree about where the barrel sits is worse than a second handle.
+ *
+ * A twist grip turns about the handlebar's own axis, so it does not tip up or down: what moves is
+ * the tread across the barrel and the dot on the end cap, both of which `throttle.tsx` derives from
+ * the barrel's own circumference. Only the grip fits inside a 200px sticker, so the forearm and the
+ * riser stay in the scene.
  */
-const TWIST_DEG = 13;
 const CAP_DEG = 150;
 const TREAD_UNITS = 34;
-const HAND_LIFT = 8;
-const GRIP = "178 100";
 const CAP = "215 100";
 
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
 /**
- * The twist grip and the bike it drives, floating over every lab.
+ * The twist grip, floating over every lab.
  *
  * A vertical bar the reader drags, and a grip that turns under their finger while they do it. The
  * sticker follows the page so the drawing stays on screen while the controls scroll past; the X
@@ -43,12 +40,11 @@ const clamp = (v: number) => Math.max(0, Math.min(100, v));
  * what the bike can do. The lab's own tiles keep describing the ceiling, so a demo handle cannot
  * quietly redefine the build.
  *
- * The bike underneath is the payoff for the drag, and it is `BuildRig` itself - the drawing the
- * labs already show, cropped to the machine and rolling on the number the bar sets. So one card
- * holds cause and effect instead of two floating panels competing for a phone, and one bike serves
- * the whole site instead of a second drawing that could disagree with the first.
+ * There is deliberately no bike in this card. The lab's own scene is what the grip drives - it
+ * reads the same saved `throttle` field and rolls its wheels on it - so one machine serves the
+ * whole lab instead of a second drawing beside the first that could disagree with it.
  */
-export function ThrottleSticker({ lab, topMph, rig }: { lab: LabId; topMph: number; rig?: BuildRigSpec }) {
+export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number }) {
   const [open, setOpen] = useLabField(lab, "throttle", 0);
   const [docked, setDocked] = useLabField(lab, "throttleDocked", 0);
   const track = useRef<HTMLDivElement>(null);
@@ -59,8 +55,6 @@ export function ThrottleSticker({ lab, topMph, rig }: { lab: LabId; topMph: numb
   const pct = Math.round(clamp(Number(open) || 0));
   const f = pct / 100;
   const mph = topMph * f;
-  /* The drawing is the lab's own bike when the lab has one, and the stock moped otherwise. */
-  const bikeNote = rig ? t.bikeNotePicked : t.bikeNote;
 
   /** One path for pointer and touch: the bar is vertical, so only the Y matters. */
   const seek = (clientY: number) => {
@@ -209,28 +203,25 @@ export function ThrottleSticker({ lab, topMph, rig }: { lab: LabId; topMph: numb
 
           <path d="M118 100 H142" stroke={STEEL} strokeWidth="9" strokeLinecap="round" fill="none" />
 
-          <g transform={`rotate(${-TWIST_DEG * f} ${GRIP})`}>
-            <path d="M140 100 H214" stroke={STEEL} strokeWidth="28" strokeLinecap="round" fill="none" />
-            <path d="M140 100 H214" stroke={STRUCT} strokeWidth="24" strokeLinecap="round" fill="none" />
-            <g clipPath="url(#sticker-barrel)">
-              <g transform={`translate(${TREAD_UNITS * f} 0)`}>
-                {[112, 134, 156, 178, 200, 222].map((x) => (
-                  <path key={x} d={`M${x} 86 L${x - 15} 114`} stroke={STEEL} strokeWidth="3" opacity="0.85" />
-                ))}
-              </g>
-            </g>
-            <circle cx="215" cy="100" r="9" fill="var(--well-deep)" stroke={STEEL} strokeWidth="2" />
-            <g transform={`rotate(${CAP_DEG * f} ${CAP})`}>
-              <circle cx="215" cy="92" r="2.6" fill={VOLT} />
-            </g>
-            {/* one flat mass for the hand, the way the scene draws it - never separate fingers */}
-            <g transform={`translate(0 ${-HAND_LIFT * f})`}>
-              <rect x="177" y="74" width="37" height="34" rx="14" fill={ACCENT} />
-              {[189, 197, 205].map((x) => (
-                <path key={x} d={`M${x} 104 Q${x + 1} 96 ${x + 3} 92`} stroke={FRAME} strokeWidth="1.4" opacity="0.32" fill="none" />
+          {/* The barrel stays level: a twist grip turns about the bar, it does not tip the bar. */}
+          <path d="M140 100 H214" stroke={STEEL} strokeWidth="28" strokeLinecap="round" fill="none" />
+          <path d="M140 100 H214" stroke={STRUCT} strokeWidth="24" strokeLinecap="round" fill="none" />
+          <g clipPath="url(#sticker-barrel)">
+            <g transform={`translate(${TREAD_UNITS * f} 0)`}>
+              {[112, 134, 156, 178, 200, 222].map((x) => (
+                <path key={x} d={`M${x} 86 L${x - 15} 114`} stroke={STEEL} strokeWidth="3" opacity="0.85" />
               ))}
             </g>
           </g>
+          <circle cx="215" cy="100" r="9" fill="var(--well-deep)" stroke={STEEL} strokeWidth="2" />
+          <g transform={`rotate(${CAP_DEG * f} ${CAP})`}>
+            <circle cx="215" cy="92" r="2.6" fill={VOLT} />
+          </g>
+          {/* one flat mass for the hand, the way the scene draws it - never separate fingers */}
+          <rect x="177" y="74" width="37" height="34" rx="14" fill={ACCENT} />
+          {[189, 197, 205].map((x) => (
+            <path key={x} d={`M${x} 104 Q${x + 1} 96 ${x + 3} 92`} stroke={FRAME} strokeWidth="1.4" opacity="0.32" fill="none" />
+          ))}
 
           <g opacity={f < 0.15 ? 0 : (f - 0.15) / 0.85} transform={`translate(${f * 10} 0)`}>
             {[
@@ -244,12 +235,7 @@ export function ThrottleSticker({ lab, topMph, rig }: { lab: LabId; topMph: numb
         </svg>
       </div>
 
-      <BuildRig label={bikeNote} noScenery rig={{ ...(rig ?? STOCK_RIG), spin: pct }} />
-      <div style={{ fontSize: 10, color: "var(--muted)", whiteSpace: "nowrap", marginTop: 2 }}>
-        {bikeNote}
-      </div>
-
-      <div style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 5, whiteSpace: "nowrap" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 6, whiteSpace: "nowrap" }}>
         <span className="t-num" style={{ fontFamily: "var(--font-mono)", fontSize: 19, color: VOLT, lineHeight: 1.1 }}>
           {mph.toFixed(1)}
         </span>
