@@ -82,6 +82,7 @@ export function Scene({
   phaseAmps,
   weightLb,
   speedMph,
+  throttleSpin,
 }: {
   animation: AnimationKey;
   fault?: string;
@@ -133,6 +134,8 @@ export function Scene({
   weightLb?: number;
   /** Speed in mph for the tune lab speedometer display. */
   speedMph?: number;
+  /** How far the floating throttle grip is open, 0-100 - only `tune-gears` reads it. */
+  throttleSpin?: number;
 }) {
   const box = useRef<HTMLElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -222,7 +225,7 @@ export function Scene({
         style={{ background: "var(--well-deep)", maxWidth }}
       >
         {/* remounting on a new fault resets the controls to the authored state */}
-        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} motorKind={motorKind} sprocketRatio={sprocketRatio} tireTexture={tireTexture} tireDiameterIn={tireDiameterIn} batteryAmps={batteryAmps} phaseAmps={phaseAmps} weightLb={weightLb} speedMph={speedMph} />
+        <Comp key={fault ?? "neutral"} fault={fault} label={label ?? animation} compact={compact} rig={rig} motorKind={motorKind} sprocketRatio={sprocketRatio} tireTexture={tireTexture} tireDiameterIn={tireDiameterIn} batteryAmps={batteryAmps} phaseAmps={phaseAmps} weightLb={weightLb} speedMph={speedMph} throttleSpin={throttleSpin} />
       </figure>
     </BareScene.Provider>
   );

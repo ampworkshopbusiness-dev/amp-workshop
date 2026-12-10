@@ -37,24 +37,17 @@ export interface BuildRigSpec {
   aero?: number;
   field?: number;
   /**
-   * How hard the wheels are turning, 0-100, for the throttle sticker only.
+   * How hard the wheels are turning, 0-100, set by the throttle grip in the lab panels.
    *
-   * Left unset everywhere else, because the labs' bike is a picture of a build rather than a
+   * Left unset everywhere else, because a saved build is a picture of a machine rather than a
    * thing being ridden: its wheels always roll, and field weakening merely speeds them up. The
-   * sticker is driven by a grip the reader is holding, so zero has to mean parked.
+   * grip is held by the reader, so zero has to mean parked.
    */
   spin?: number;
   batteryCooling?: number;
   drivetrain?: number;
   /** Weight reduction: visually strips parts from the bike. */
   weight?: number;
-  /**
-   * Final-drive tooth counts. Both cogs are drawn at the same millimetres per tooth, so
-   * the picture shows the ratio rather than a generic chain: a 44T rear with a 14T front
-   * is a little wheel dragging a big one.
-   */
-  sprocketTeeth?: number;
-  chainringTeeth?: number;
 }
 
 export interface SceneProps {
@@ -66,13 +59,11 @@ export interface SceneProps {
   /** Only `build-rig` reads this; every other scene ignores it. */
   rig?: BuildRigSpec;
   /**
-   * Only `build-rig` reads this: drop the sun, the clouds and the scrolling trees, and crop the
-   * frame to the bike. The sticker draws at 182px wide, where a row of trees is mush and the
-   * machine is the whole point.
-   *
-   * Named apart from `Scene`'s own `bare`, which means "no panel chrome" and is not the same ask.
+   * How far the throttle grip in the lab panel is open, 0-100. Only `tune-gears` reads it here:
+   * `build-rig` takes the same figure inside `rig`, because every other input it draws from is a
+   * picked part. Unset leaves the scene on its own steady rhythm.
    */
-  noScenery?: boolean;
+  throttleSpin?: number;
   /** Motor kind for the tuning lab: hub motors grow the wheel, mid-drives shift the sprocket. */
   motorKind?: "hub-dd" | "hub-geared" | "mid";
   /** Sprocket ratio for the tuning lab - scales the outer ring radius. Only mid-drives use this. */

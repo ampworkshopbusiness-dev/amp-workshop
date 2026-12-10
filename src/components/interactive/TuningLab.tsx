@@ -249,6 +249,8 @@ export function TuningLab() {
   const [posture, setPosture] = useLabField("tuning", "posture", TUNE_DEFAULTS.postureId);
   const [series, setSeries] = useLabField("tuning", "series", TUNE_DEFAULTS.series);
   const [ampHours, setAmpHours] = useLabField("tuning", "ampHours", TUNE_DEFAULTS.ampHours);
+  /* Written by the grip in the floating sticker; it is what turns the wheel in the scene below. */
+  const [throttle] = useLabField("tuning", "throttle", 0);
   const [battery, setBattery] = useLabField("tuning", "batteryId", TUNE_DEFAULTS.batteryId ?? "");
   const [batteryAmps, setBatteryAmps] = useLabField("tuning", "batteryAmps", TUNE_DEFAULTS.batteryAmps);
   const [phaseAmps, setPhaseAmps] = useLabField("tuning", "phaseAmps", TUNE_DEFAULTS.phaseAmps);
@@ -610,6 +612,7 @@ export function TuningLab() {
                 phaseAmps={cfg.phaseAmps}
                 weightLb={cfg.weightLb}
                 speedMph={plan.now.mph}
+                throttleSpin={Number(throttle) || 0}
               />
               {/* Stats overlay inside the animation box */}
               <div style={{ position: "absolute", bottom: 8, left: 8, right: 8, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, pointerEvents: "none" }}>
