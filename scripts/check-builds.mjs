@@ -44,6 +44,7 @@ try {
 }
 
 const {
+  batteryPacks,
   buildEstimates,
   controllers,
   frames,
@@ -87,6 +88,32 @@ for (const [name, list] of [
     ids.add(item.id);
     if (!(item.priceUsd >= 0)) fail(`${name}/${item.id}: priceUsd is ${item.priceUsd}`);
     if (!item.note && name !== "suspensions") fail(`${name}/${item.id}: no note for the picker to show`);
+  }
+}
+
+/*
+ * The named packs, checked as a transcription rather than as physics. Every row came off a
+ * listing, and the two numbers a reader cannot check from the bench are the cell count and the
+ * volts printed on the case - so the row has to agree with itself. A "72V" pack filed as 26S
+ * would otherwise price and rate a bike for a pack nobody sells.
+ */
+{
+  const ids = new Set();
+  for (const b of batteryPacks) {
+    if (ids.has(b.id)) fail(`duplicate id "${b.id}" in batteries`);
+    ids.add(b.id);
+    if (!(b.priceUsd === null || b.priceUsd > 0)) fail(`batteries/${b.id}: priceUsd is ${b.priceUsd}, which is neither a listing nor quote-only`);
+    if (!b.note) fail(`batteries/${b.id}: no note for the picker to show`);
+    if (!(b.ampHours > 0 && b.ampHours <= 100)) fail(`batteries/${b.id}: ${b.ampHours}Ah is not a pack anybody sells`);
+    if (!buildSeries.includes(b.series)) fail(`batteries/${b.id}: ${b.series}S is not on the ladder the pickers step through`);
+    const printed = Number(/(\d+(?:\.\d+)?)/.exec(b.voltsLabel)?.[1] ?? "");
+    const nominal = b.series * buildEstimates.cellNomVolts;
+    if (!printed || Math.abs(printed - nominal) / nominal > 0.1) {
+      fail(`batteries/${b.id}: "${b.voltsLabel}" does not match its ${b.series}S (${nominal.toFixed(1)}V nominal)`);
+    }
+    if (!motorKits.some((k) => b.series >= k.sMin && b.series <= k.sMax)) {
+      fail(`batteries/${b.id}: no motor in the lab is rated for ${b.series}S, so the picker can never be honest about this pack`);
+    }
   }
 }
 
@@ -267,12 +294,12 @@ for (const kit of motorKits) {
       frameId: heaviest(frames).id,
       suspId: heaviest(suspensions).id,
       series: Math.max(...buildSeries),
-      ampHours: 60,
+      ampHours: buildEstimates.packAhMax,
       weightLb: 120,
       cruiseMph: 55,
     });
     check({ ...BUILD_DEFAULTS, motorId: kit.id, controllerId: ctrl.id, ampHours: 4, weightLb: 120, series: 10 });
-    check({ ...BUILD_DEFAULTS, motorId: kit.id, controllerId: ctrl.id, ampHours: 60, series: buildSeries[buildSeries.length - 1] });
+    check({ ...BUILD_DEFAULTS, motorId: kit.id, controllerId: ctrl.id, ampHours: buildEstimates.packAhMax, series: buildSeries[buildSeries.length - 1] });
   }
 }
 
@@ -353,6 +380,43 @@ for (const hubKit of motorKits.filter((k) => k.kind === "hub-dd")) {
   if (plan.sprocket) fail(`sprocket: a ${hubKit.model} was given a sprocket line anyway`);
 }
 
+/*
+ * Pass six: naming a pack off the shelf. The picker writes the pack's own numbers into the
+ * config, so the bill has exactly one honest thing to do - use the listing while the numbers
+ * still describe that pack, and fall back to the per-watt-hour estimate the moment the reader
+ * resizes it. Both halves get checked because the two failures are opposites: a pin that never
+ * grips prints an estimate for a pack with a published price, and a pin that never lets go
+ * prints a listing price for a pack nobody sells any more.
+ */
+let pinned = 0;
+for (const b of batteryPacks) {
+  const chargeVolts = b.series * buildEstimates.cellFullVolts;
+  const kit = motorKits.find((k) => b.series >= k.sMin && b.series <= k.sMax);
+  const ctrl = controllers.find((c) => c.voltMax + 1e-9 >= chargeVolts);
+  if (!kit || !ctrl) continue;
+  const base = { ...BUILD_DEFAULTS, motorId: kit.id, controllerId: ctrl.id, batteryId: b.id, series: b.series, ampHours: b.ampHours };
+  const plan = planBuild(base);
+  /* Both pack labels carry the volt bucket, so it is the only stable way to find the line. */
+  const packLine = plan.cost.lines.find((l) => l.label.includes("V-class"))?.label ?? "";
+  pinned += 1;
+  if (plan.pack.name !== `${b.brand} ${b.model}`) fail(`battery/${b.id}: a named pick lost its name (got "${plan.pack.name}")`);
+  if (!packLine.includes(b.brand)) fail(`battery/${b.id}: the bill never shows the maker, only "${packLine}"`);
+  if (b.priceUsd === null) {
+    if (!plan.pack.priceEstimated) fail(`battery/${b.id}: a quote-only pack priced itself off a listing`);
+  } else if (plan.pack.priceUsd !== b.priceUsd || plan.pack.priceEstimated) {
+    fail(`battery/${b.id}: the listing says $${b.priceUsd}, the bill says $${plan.pack.priceUsd} (estimated: ${plan.pack.priceEstimated})`);
+  }
+  if (Math.abs(plan.pack.wattHours - b.series * buildEstimates.cellNomVolts * b.ampHours) > 0.51) {
+    fail(`battery/${b.id}: ${plan.pack.wattHours}Wh does not multiply out of ${b.series}S ${b.ampHours}Ah`);
+  }
+  const resized = planBuild({ ...base, ampHours: Math.round((b.ampHours + 4) * 10) / 10 });
+  if (resized.pack.name !== null) fail(`battery/${b.id}: kept the name after the capacity moved to ${resized.pack.ampHours}Ah`);
+  if (!resized.pack.priceEstimated) fail(`battery/${b.id}: still quoting $${resized.pack.priceUsd} for a pack that is ${resized.pack.ampHours}Ah now`);
+  const fewer = planBuild({ ...base, series: b.series - 1 });
+  if (fewer.pack.name !== null) fail(`battery/${b.id}: kept the name after the cell count dropped to ${fewer.pack.series}S`);
+}
+if (!pinned) fail("battery: no named pack was gated at all");
+
 /* Every pack name the picker shows must exist in the ladder the labs snap to. */for (const series of buildSeries) {
   if (!packOf(series).size.volts) fail(`builds: series ${series}S has no pack name`);
 }
@@ -386,7 +450,7 @@ const TUNE_FIGURE_KEYS = {
 };
 
 const EXPECTED_CONTROLS = [
-  "series", "ampHours", "batteryAmps", "motor", "controller", "phaseAmps", "gear", "limiter",
+  "series", "battery", "ampHours", "batteryAmps", "motor", "controller", "phaseAmps", "gear", "limiter",
   "wheel", "pressure", "texture", "frame", "posture", "weight", "cruiseMph",
 ];
 const controlIds = TUNE_CONTROL_LIST.map((control) => control.id);
@@ -412,7 +476,7 @@ for (const [id, objective] of Object.entries(TUNE_OBJECTIVES)) {
 const CONTROL_KEY = {
   motor: "motorId", controller: "controllerId", wheel: "wheelId", frame: "frameId",
   posture: "postureId", gear: "ratioMult", pressure: "pressurePsi", weight: "weightLb", limiter: "limiterMph",
-  series: "series", ampHours: "ampHours", batteryAmps: "batteryAmps", phaseAmps: "phaseAmps", cruiseMph: "cruiseMph",
+  series: "series", ampHours: "ampHours", battery: "batteryId", batteryAmps: "batteryAmps", phaseAmps: "phaseAmps", cruiseMph: "cruiseMph",
 };
 
 function cleanCfg(cfg) {
@@ -421,6 +485,9 @@ function cleanCfg(cfg) {
   const wheel = wheelChoices.find((item) => item.id === cfg.wheelId);
   const frame = frames.find((item) => item.id === cfg.frameId);
   if (!kit || !ctrl || !wheel || !frame) return false;
+  /* A stale pin is not itself unclean - the model drops the name on its own - but a dangling
+     id names a pack that left the table, which no page can render. */
+  if (cfg.batteryId && !batteryPacks.some((item) => item.id === cfg.batteryId)) return false;
   return cfg.series >= kit.sMin && cfg.series <= kit.sMax &&
     cfg.series * buildEstimates.cellFullVolts <= ctrl.voltMax + 1e-9 &&
     wheel.tireDiameterIn <= frame.maxTireIn + 0.01;
@@ -529,7 +596,20 @@ checkTunePlan({ ...TUNE_DEFAULTS, batteryAmps: 200, phaseAmps: 300 }, "power", 5
 
 const extremes = {
   series: TUNE_SERIES,
-  ampHours: [4, 60],
+  ampHours: [4, 84],
+  /* The biggest case on each rung, plus the smallest overall - a 44-row sweep of this one control
+     costs more wall time than every other control put together and proves nothing extra. */
+  battery: [
+    ...new Set([
+      ...Object.values(
+        batteryPacks.reduce((acc, b) => {
+          if (!acc[b.series] || b.ampHours > acc[b.series].ampHours) acc[b.series] = b;
+          return acc;
+        }, {}),
+      ).map((b) => b.id),
+      batteryPacks.reduce((a, b) => (b.ampHours < a.ampHours ? b : a)).id,
+    ]),
+  ],
   batteryAmps: [5, 200],
   motor: motorKits.map((item) => item.id),
   controller: controllers.map((item) => item.id),
@@ -556,6 +636,13 @@ for (const control of TUNE_CONTROL_LIST) {
 
 /* Re-derive the four walls independently through speedModel, not through planTune. */
 const packOhmOf = (ah) => Math.min(0.14, Math.max(0.015, 0.6 / Math.max(1, ah)));
+/*
+ * The wall is measured at the top of every drag the labs offer, which is what the card claims:
+ * "the whole list has reached". Capacity comes from `buildEstimates.packAhMax`, the same number
+ * the sliders stop at, so the page can never advertise a figure it cannot be driven to. The
+ * biggest pack on the shelf is 80Ah, inside that ceiling.
+ */
+const wallAh = buildEstimates.packAhMax;
 const bestWall = { mph: 0, nm: 0, hp: 0, range: 0 };
 let wallConfigs = 0;
 for (const motor of motorKits) {
@@ -577,7 +664,7 @@ for (const motor of motorKits) {
               windingOhm: motor.windingOhm,
               cellsSeries: series,
               cellVolts: buildEstimates.cellRideVolts,
-              packOhm: packOhmOf(60),
+              packOhm: packOhmOf(wallAh),
               tireDiameterIn: wheel.tireDiameterIn,
               crr: wheel.crr * TUNE_LIMITS.pressureBestFactor,
               weightLb: SETUP_LIMITS.weightLb[0],
@@ -587,7 +674,7 @@ for (const motor of motorKits) {
             const top = simulate(setup);
             const cruise = 20;
             const draw = cruiseDraw(setup, cruise);
-            const wh = series * buildEstimates.cellNomVolts * 60 * buildEstimates.usableShare;
+            const wh = series * buildEstimates.cellNomVolts * wallAh * buildEstimates.usableShare;
             const range = top.topMph >= cruise && draw.holds && !draw.starved && draw.packW > 0
               ? wh / (draw.packW / cruise)
               : 0;
@@ -613,16 +700,29 @@ for (const key of Object.keys(measured)) {
 }
 
 const potentialChecks = [
-  ["speed", "mph", 0.2],
-  ["torque", "launchNm", 0.5],
-  ["power", "peakHp", 0.1],
-  ["range", "rangeMiles", 2],
+  ["speed", "mph", { within: 0.2 }],
+  ["torque", "launchNm", { within: 0.5 }],
+  /*
+   * Speed and torque the climb reaches exactly: one control at a time gets a bike to the top of the
+   * list. Power and range it does not, because the largest case in the pack table sits on a rung no
+   * single part swap can afford on its own - a 30S bike wants the motor and the box moved together,
+   * and a greedy search refuses the neutral step that gets there. That gap is on the page rather than
+   * hidden from it: the wall card prints "this sheet can reach" beside "the whole list has reached".
+   * So these two are floored, not equalled. Under four fifths of the wall means the climb broke,
+   * rather than merely being short by one coupled step.
+   */
+  ["power", "peakHp", { floor: 0.8 }],
+  ["range", "rangeMiles", { floor: 0.8 }],
 ];
-for (const [objective, figure, tolerance] of potentialChecks) {
+const reach = [];
+for (const [objective, figure, rule] of potentialChecks) {
   const plan = checkTunePlan(TUNE_DEFAULTS, objective, TUNE_OBJECTIVES[objective].start, `potential ${objective}`);
   if (!plan.potential) continue;
   const wall = TUNE_OBJECTIVES[objective].wall;
-  if (wall - plan.potential[figure] > tolerance) fail(`tuning: ${objective} potential ${plan.potential[figure]} does not approach wall ${wall}`);
+  const got = plan.potential[figure];
+  if (rule.within !== undefined && wall - got > rule.within) fail(`tuning: ${objective} potential ${got} does not approach wall ${wall}`);
+  if (rule.floor !== undefined && got < wall * rule.floor) fail(`tuning: ${objective} potential ${got} falls under ${Math.round(rule.floor * 100)}% of the ${wall} wall`);
+  reach.push(`${objective} ${Math.round((got / wall) * 100)}%`);
   if (plan.bench.now[figure] > plan.potential[figure] + 0.001) fail(`tuning: ${objective} settings-only result exceeds parts potential`);
 }
 
@@ -650,13 +750,15 @@ if (fourWords.length) fail(`labs copy still counts the old tabs: ${fourWords.joi
 
 console.log("");
 console.log(
-  `  ${combos.toLocaleString("en-US")} build combinations · ${TUNE_CONTROL_LIST.length} tuning controls · ${tunePlans.toLocaleString("en-US")} tune plans · ${wallConfigs.toLocaleString("en-US")} wall configurations`,
+  `  ${combos.toLocaleString("en-US")} build combinations · ${pinned}/${batteryPacks.length} named packs gated · ${TUNE_CONTROL_LIST.length} tuning controls · ${tunePlans.toLocaleString("en-US")} tune plans · ${wallConfigs.toLocaleString("en-US")} wall configurations`,
 );
 console.log("");
 const order = Object.keys(FIGURE_KEYS);
 for (const kind of order) {
   console.log(`   ${(issueCounts[kind] ?? 0).toString().padStart(6)}  ${kind}`);
 }
+console.log("");
+console.log(`  wall reach from the default sheet: ${reach.join(" · ")}`);
 console.log("   ------");
 for (const kind of Object.keys(TUNE_FIGURE_KEYS)) {
   console.log(`   ${(tuneCounts[kind] ?? 0).toString().padStart(6)}  tuning:${kind}`);

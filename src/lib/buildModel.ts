@@ -17,6 +17,7 @@
  * treats as available. Every figure this returns is an estimate to reason with.
  */
 import {
+  batteryPacks,
   buildEstimates,
   controllers,
   frames,
@@ -26,6 +27,7 @@ import {
   stockSprocketId,
   suspensions,
   wheelChoices,
+  type BatteryPack,
   type Controller,
   type FrameChoice,
   type MotorKit,
@@ -45,6 +47,14 @@ export interface BuildChoices {
   suspId: string;
   /** The rear sprocket, or null to leave the kit's own gearing alone. */
   sprocketId: string | null;
+  /**
+   * A pack a shop actually sells, or null to size one from the ladder.
+   *
+   * It does not carry the numbers - `series` and `ampHours` do - because the pack has to
+   * stay draggable. Picking one fills both in; moving either off it takes the name and the
+   * listing price back off, which is what the `matches` test below is for.
+   */
+  batteryId: string | null;
   series: number;
   ampHours: number;
   cruiseMph: number;
@@ -60,6 +70,7 @@ export const BUILD_DEFAULTS: BuildChoices = {
   frontWheelId: null,
   frameId: "fat-tire",
   sprocketId: null,
+  batteryId: null,
   suspId: "f80",
   series: 13,
   ampHours: 12.8,
@@ -76,6 +87,10 @@ export interface PackSpec {
   wattHours: number;
   usableWh: number;
   priceUsd: number;
+  /** The maker's own pack name when one was picked off the shelf, or null when it came from the ladder. */
+  name: string | null;
+  /** Whether `priceUsd` is the dated per-watt-hour estimate rather than a figure off a listing. */
+  priceEstimated: boolean;
   /** Full-charge volts, which is what a controller's voltage rating is actually tested against. */
   maxVolts: number;
   weightLb: number;
@@ -147,6 +162,15 @@ const suspOf = (id: string): SuspensionChoice => suspensions.find((s) => s.id ==
 const sprocketOf = (id: string): SprocketChoice =>
   sprocketChoices.find((s) => s.id === id) ?? sprocketChoices.find((s) => s.id === stockSprocketId)!;
 
+/*
+ * The one lookup here with no fallback entry. A stored id for a pack that has since left the
+ * table should build the way the ladder says, not the way some other pack does: a wrong pack
+ * name is a mistake the reader can see and correct, a silently substituted pack is an
+ * invented spec.
+ */
+const batteryOf = (id: string | null): BatteryPack | null =>
+  id ? batteryPacks.find((b) => b.id === id) ?? null : null;
+
 /**
  * Bigger packs have more rows of cells in parallel, and parallel rows are what makes a
  * pack's internal resistance small. So it is derived from amp-hours rather than set per
@@ -177,13 +201,25 @@ export function planBuild(c: BuildChoices): BuildPlan {
 
   const nomV = c.series * e.cellNomVolts;
   const wh = nomV * c.ampHours;
+  /*
+   * A pack off the shelf only prices as one while the numbers still match it. Drag the
+   * capacity slider off a 45Ah Pulsar and what is left is a bigger pack with a Pulsar's name
+   * on it, so the bill falls back to the per-watt-hour estimate rather than quoting a listing
+   * for something nobody sells.
+   */
+  const choice = batteryOf(c.batteryId);
+  const matches = choice !== null && choice.series === c.series && Math.abs(choice.ampHours - c.ampHours) < 0.05;
+  const listedUsd = matches && choice ? choice.priceUsd : null;
+  const estimatedUsd = Math.max(e.packFloorUsd, Math.round(wh * e.pricePerWh));
   const pack: PackSpec = {
     series: c.series,
     volts: size.volts,
     ampHours: c.ampHours,
     wattHours: wh,
     usableWh: wh * e.usableShare,
-    priceUsd: Math.max(e.packFloorUsd, Math.round(wh * e.pricePerWh)),
+    priceUsd: listedUsd ?? estimatedUsd,
+    name: matches && choice ? `${choice.brand} ${choice.model}` : null,
+    priceEstimated: listedUsd === null,
     maxVolts: Math.round(c.series * e.cellFullVolts * 10) / 10,
     weightLb: (wh / 100) * e.lbPer100Wh,
   };
@@ -244,6 +280,20 @@ export function planBuild(c: BuildChoices): BuildPlan {
     pack.weightLb +
     e.sundriesLb;
 
+  /*
+   * Three sentences, because there are three honest things the pack line can be. A named pack
+   * with a published price is that price. A named pack without one is still an estimate, and
+   * saying which builder quotes it is the difference between a figure and a promise. An
+   * un-named pack is the per-watt-hour rate, unless it is small enough to hit the floor.
+   */
+  const packNote = !pack.priceEstimated
+    ? "the price off the listing, not the per-watt-hour estimate"
+    : pack.name
+      ? `about $${e.pricePerWh} per watt-hour - ${pack.name} is quoted by the builder, not listed`
+      : Math.round(wh * e.pricePerWh) < e.packFloorUsd
+        ? `the $${e.packFloorUsd} prebuilt floor - small packs pay more per watt-hour`
+        : `about $${e.pricePerWh} per watt-hour, prebuilt`;
+
   const cost: CostLine[] = [
     { label: `${kit.kind === "mid" ? "Mid drive" : "Hub"} motor · ${kit.watts}W`, usd: kit.priceUsd, note: `${kit.watts.toLocaleString("en-US")}W motor, bare` },
     ...(sprocket
@@ -273,12 +323,11 @@ export function planBuild(c: BuildChoices): BuildPlan {
      * sets the price - a small pack pays the floor, which is a different sentence.
      */
     {
-      label: `${nomV}V ${pack.ampHours.toFixed(1)}Ah pack (${pack.volts}V-class)`,
+      label: pack.name
+        ? `${pack.name} · ${pack.ampHours.toFixed(1)}Ah (${pack.volts}V-class)`
+        : `${nomV}V ${pack.ampHours.toFixed(1)}Ah pack (${pack.volts}V-class)`,
       usd: pack.priceUsd,
-      note:
-        Math.round(wh * e.pricePerWh) < e.packFloorUsd
-          ? `the $${e.packFloorUsd} prebuilt floor - small packs pay more per watt-hour`
-          : `about $${e.pricePerWh} per watt-hour, prebuilt`,
+      note: packNote,
     },
     {
       label: frontWheel ? "Rear wheel, tire and tube" : "Wheel, tire and tube",

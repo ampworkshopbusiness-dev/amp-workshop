@@ -12,6 +12,7 @@
  * smaller search: they name the next useful move rather than the final fantasy.
  */
 import {
+  batteryPacks,
   buildEstimates,
   controllers,
   frames,
@@ -254,6 +255,7 @@ const CONTROL_KEY: Record<string, keyof TuneConfig> = {
   limiter: "limiterMph",
   series: "series",
   ampHours: "ampHours",
+  battery: "batteryId",
   batteryAmps: "batteryAmps",
   phaseAmps: "phaseAmps",
   cruiseMph: "cruiseMph",
@@ -325,6 +327,20 @@ export function withControl(cfg: TuneConfig, id: string, value: number | string)
     case "ampHours":
       next.ampHours = Number(value);
       break;
+    case "battery": {
+      /*
+       * Naming a pack means buying its numbers too, so both drags move with it. Picking
+       * "none" leaves them where they are: the reader was already running a ladder pack, and
+       * un-pinning it should not silently rewrite the bike they set up.
+       */
+      const pack = batteryPacks.find((b) => b.id === String(value)) ?? null;
+      next.batteryId = pack ? pack.id : null;
+      if (pack) {
+        next.series = pack.series;
+        next.ampHours = pack.ampHours;
+      }
+      break;
+    }
     case "batteryAmps":
       next.batteryAmps = Number(value);
       break;
@@ -393,7 +409,7 @@ function extremeValues(cfg: TuneConfig, id: string, objective: TuneObjectiveId):
       return max > cfg.series ? [max] : [];
     }
     case "ampHours":
-      return cfg.ampHours < 60 ? [60] : [];
+      return cfg.ampHours < buildEstimates.packAhMax ? [buildEstimates.packAhMax] : [];
     case "batteryAmps":
       return cfg.batteryAmps < ctrlOf(cfg.controllerId).batteryAmps ? [ctrlOf(cfg.controllerId).batteryAmps] : [];
     case "phaseAmps":
@@ -418,6 +434,13 @@ function extremeValues(cfg: TuneConfig, id: string, objective: TuneObjectiveId):
       return pickValues(cfg.motorId, motorKits.map((m) => m.id));
     case "controller":
       return pickValues(cfg.controllerId, controllers.map((c) => c.id));
+    /*
+     * Only packs the windings and the board are rated for. A hint that reaches past the
+     * controller's voltage ceiling would be the lab recommending a blown box, so the ceiling
+     * is applied here rather than left for the red warning to catch.
+     */
+    case "battery":
+      return pickValues(cfg.batteryId ?? "", batteryPacks.filter((b) => b.series <= maxSeries(cfg)).map((b) => b.id));
     case "wheel":
       return pickValues(cfg.wheelId, wheelChoices.map((w) => w.id));
     default:

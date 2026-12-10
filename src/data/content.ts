@@ -3,7 +3,7 @@ import { GLOSSARY } from "./glossary";
 import { codeGroups, faultClasses } from "./codes";
 import { packSizes } from "./packs";
 import { TUNE_CONTROLS, TUNE_LIMITS, TUNE_OBJECTIVES, TUNE_POSTURES } from "./tunes";
-import { buildEstimates, controllers, frames, motorKits, sprocketChoices, suspensions, wheelChoices } from "./builds";
+import { batteryPacks, buildEstimates, controllers, frames, motorKits, sprocketChoices, suspensions, wheelChoices } from "./builds";
 import { copy } from "./copy";
 
 /**
@@ -51,13 +51,18 @@ export interface ContentGraph {
    * estimates by admission, which is exactly why they belong here - a wrong price is
    * corrected from the editing panel the same day, not at the next deploy.
    *
-   * Seven lists, and the panel edits an entry rather than adding an eighth controller:
+   * Eight lists, and the panel edits an entry rather than adding a ninth controller:
    * a new part needs a scene and a warning to go with it, which is a code change.
+   *
+   * `batteryPacks` carries `priceUsd: null` on purpose. Most makers quote instead of listing,
+   * and an empty price is the true answer - the lab then estimates per watt-hour and says so
+   * on the bill line rather than printing a number nobody published.
    */
   builds: {
     estimates: typeof buildEstimates;
     motors: typeof motorKits;
     controllers: typeof controllers;
+    batteries: typeof batteryPacks;
     wheels: typeof wheelChoices;
     sprockets: typeof sprocketChoices;
     frames: typeof frames;
@@ -79,6 +84,7 @@ export const content: ContentGraph = {
     estimates: buildEstimates,
     motors: motorKits,
     controllers,
+    batteries: batteryPacks,
     wheels: wheelChoices,
     sprockets: sprocketChoices,
     frames,

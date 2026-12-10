@@ -29,7 +29,8 @@ npm run typecheck && npm run content:check && npm run builds:check && npm run bu
 ```
 
 All four must pass. There is no test runner — those gates and a running browser are the whole
-verification story. `builds:check` takes ~4s and is the only thing that catches a NaN in the build lab.
+verification story. `builds:check` takes ~45s (it re-runs the physics sweep and every named part, so it
+grows with the tables) and is the only thing that catches a NaN in the build lab.
 
 - Data or copy change: `npm run content:check` is the fast focused gate.
 - Build lab or physics: `npm run builds:check`.
