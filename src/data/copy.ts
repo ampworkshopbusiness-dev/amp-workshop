@@ -362,10 +362,12 @@ export const copy = {
       gripWord: "grip",
       atFull: "at full twist",
       /**
-       * Under the little bike. It says stock because the speed lab and the mods lab never pick a
-       * frame, and the drawing must not imply one has been.
+       * Under the bike. The speed lab and the tuning lab never pick a frame, so theirs is the shop's
+       * stock moped and the line has to say so rather than imply a build has been chosen.
        */
       bikeNote: "Stock bike at this twist",
+      /** The build lab and the mods lab pass their own parts to the drawing, so it is not the stock one. */
+      bikeNotePicked: "This build, at this twist",
       /** The X does not delete the sticker, it stops it following the page, so it must not read as "close". */
       dockTip: "Leave it in the page",
       pinTip: "Let it follow the page",

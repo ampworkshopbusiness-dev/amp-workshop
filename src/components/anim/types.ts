@@ -36,6 +36,14 @@ export interface BuildRigSpec {
   cooling?: number;
   aero?: number;
   field?: number;
+  /**
+   * How hard the wheels are turning, 0-100, for the throttle sticker only.
+   *
+   * Left unset everywhere else, because the labs' bike is a picture of a build rather than a
+   * thing being ridden: its wheels always roll, and field weakening merely speeds them up. The
+   * sticker is driven by a grip the reader is holding, so zero has to mean parked.
+   */
+  spin?: number;
   batteryCooling?: number;
   drivetrain?: number;
   /** Weight reduction: visually strips parts from the bike. */
@@ -57,6 +65,14 @@ export interface SceneProps {
   compact?: boolean;
   /** Only `build-rig` reads this; every other scene ignores it. */
   rig?: BuildRigSpec;
+  /**
+   * Only `build-rig` reads this: drop the sun, the clouds and the scrolling trees, and crop the
+   * frame to the bike. The sticker draws at 182px wide, where a row of trees is mush and the
+   * machine is the whole point.
+   *
+   * Named apart from `Scene`'s own `bare`, which means "no panel chrome" and is not the same ask.
+   */
+  noScenery?: boolean;
   /** Motor kind for the tuning lab: hub motors grow the wheel, mid-drives shift the sprocket. */
   motorKind?: "hub-dd" | "hub-geared" | "mid";
   /** Sprocket ratio for the tuning lab - scales the outer ring radius. Only mid-drives use this. */
