@@ -388,9 +388,9 @@ const motoUnsprung = (g: Geo) => {
   return (
     <>
       {tracedMask(g, TRACES.moto, "arch-cut-moto")}
-      {/* twin stanchions converging on the axle, the way an inverted fork reads */}
-      {stanchion(g, { x: mid.x - 5, y: mid.y }, { x: g.frontAxle.x - 2, y: g.frontAxle.y }, 6)}
-      {stanchion(g, { x: mid.x + 8, y: mid.y }, { x: g.frontAxle.x + 3, y: g.frontAxle.y }, 6)}
+      {/* twin stanchions, parallel and thinner - same offset from center at top and bottom */}
+      {stanchion(g, { x: mid.x - 4, y: mid.y }, { x: g.frontAxle.x - 4, y: g.frontAxle.y }, 4)}
+      {stanchion(g, { x: mid.x + 4, y: mid.y }, { x: g.frontAxle.x + 4, y: g.frontAxle.y }, 4)}
     </>
   );
 };
