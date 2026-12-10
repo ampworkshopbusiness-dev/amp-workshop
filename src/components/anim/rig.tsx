@@ -788,6 +788,17 @@ const BODIES: Record<FrameBody, { sprung: (g: Geo) => ReactNode; unsprung: (g: G
 };
 
 /**
+ * A scrolling band that survives its own loop.
+ *
+ * The scenery repeats every `step`, so the travel has to be a whole number of steps and the
+ * strip has to be drawn one travel longer than the 320-wide picture. Miss either and the band
+ * does not loop: the right hand side empties out as it scrolls, then every tree pops back to
+ * where it started when the animation restarts.
+ */
+const band = (step: number, travel: number) =>
+  Array.from({ length: Math.ceil((320 + travel) / step) + 1 }, (_, i) => i * step);
+
+/**
  * What the build lab draws, from the parts on the list.
  *
  * Every dimension here is a picked number, which is the point: the wheel is the tire you
@@ -998,7 +1009,7 @@ export function BuildRig({ label, rig }: SceneProps) {
       <g opacity="0.5">
         <g>
           <animateTransform attributeName="transform" type="translate" values="0 0;-400 0" dur="20s" repeatCount="indefinite" />
-          {[0, 200, 400, 600].map((x, i) => (
+          {band(200, 400).map((x, i) => (
             <g key={`cloud-${i}`} transform={`translate(${x}, ${25 + (i % 2) * 10})`}>
               <ellipse cx="0" cy="0" rx="15" ry="8" fill="var(--line-soft)" opacity="0.7" />
               <ellipse cx="12" cy="0" rx="12" ry="7" fill="var(--line-soft)" opacity="0.7" />
@@ -1013,7 +1024,7 @@ export function BuildRig({ label, rig }: SceneProps) {
         {/* Far background trees - slow movement */}
         <g>
           <animateTransform attributeName="transform" type="translate" values="0 0;-320 0" dur="12s" repeatCount="indefinite" />
-          {[0, 80, 160, 240, 320, 400, 480].map((x, i) => (
+          {band(80, 320).map((x, i) => (
             <g key={`far-${i}`} transform={`translate(${x}, 40)`}>
               <path d={`M0 0 L-8 20 L8 20 Z`} fill="var(--art-2)" opacity="0.3" />
               <rect x="-1" y="20" width="2" height="8" fill="var(--art-3)" opacity="0.3" />
@@ -1021,10 +1032,10 @@ export function BuildRig({ label, rig }: SceneProps) {
           ))}
         </g>
         
-        {/* Mid-ground trees - medium speed */}
+        {/* Mid-ground trees - medium speed, one row per 100 units, so 300 of travel is exactly three */}
         <g>
-          <animateTransform attributeName="transform" type="translate" values="0 0;-320 0" dur="8s" repeatCount="indefinite" />
-          {[0, 100, 200, 300, 400, 500].map((x, i) => (
+          <animateTransform attributeName="transform" type="translate" values="0 0;-300 0" dur="8s" repeatCount="indefinite" />
+          {band(100, 300).map((x, i) => (
             <g key={`mid-${i}`} transform={`translate(${x}, 50)`}>
               <ellipse cx="0" cy="0" rx="12" ry="18" fill="var(--art-2)" opacity="0.4" />
               <rect x="-2" y="18" width="4" height="12" fill="var(--art-3)" opacity="0.4" />
@@ -1034,8 +1045,8 @@ export function BuildRig({ label, rig }: SceneProps) {
         
         {/* Foreground bushes - fast movement */}
         <g>
-          <animateTransform attributeName="transform" type="translate" values="0 0;-320 0" dur="5s" repeatCount="indefinite" />
-          {[0, 60, 120, 180, 240, 300, 360, 420].map((x, i) => (
+          <animateTransform attributeName="transform" type="translate" values="0 0;-300 0" dur="5s" repeatCount="indefinite" />
+          {band(60, 300).map((x, i) => (
             <ellipse key={`bush-${i}`} cx={x} cy="170" rx="8" ry="6" fill="var(--art-2)" opacity="0.5" />
           ))}
         </g>

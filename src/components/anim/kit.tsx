@@ -287,6 +287,26 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/**
+ * Hides the leg that carries a flow dot back to the start of its wire.
+ *
+ * A dot that runs from one terminal to the other has to return, and a return at full
+ * opacity reads as the bead jumping. Fading both ends of the loop turns it into pulses
+ * leaving the terminal, which is what the wire is meant to show anyway.
+ */
+export function Fade({ dur, begin, peak = 1 }: { dur: string; begin?: string; peak?: number }) {
+  return (
+    <animate
+      attributeName="opacity"
+      values={`0;${peak};${peak};0`}
+      keyTimes="0;0.22;0.78;1"
+      dur={dur}
+      begin={begin}
+      repeatCount="indefinite"
+    />
+  );
+}
+
 /** Characters that fit inside the 320-wide scene box at caption size. */
 const CAP_MAX = 46;
 

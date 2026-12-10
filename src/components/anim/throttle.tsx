@@ -34,9 +34,15 @@ const SPLINES = "0.4 0 0.6 1; 0 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1";
 
 const GRIP = "178 100";
 const CAP = "215 100";
-const TWIST = [0, -13, -13, 0];
-const DEGREES = [0, 150, 150, 0];
-const SURFACE = [0, 34, 34, 0];
+/**
+ * Five stops for the five keyTimes, the last one a rest. A shorter array is not a
+ * slower motion: SMIL treats a values/keyTimes mismatch as an error and drops the
+ * whole animation, so the grip sat still while the code plainly asked it to twist.
+ */
+const TWIST = [0, -13, -13, 0, 0];
+const DEGREES = [0, 150, 150, 0, 0];
+const SURFACE = [0, 34, 34, 0, 0];
+const BOB = [0, -8, -8, 0, 0];
 
 /** The ticks shoot forward while they fade, so only that leg needs easing. */
 const SURGE_SPLINES = "0 0 1 1; 0 0 1 1; 0.1 0.7 0.4 1; 0 0 1 1";
@@ -88,7 +94,7 @@ export function ThrottleTwist({ label }: SceneProps) {
         <animateTransform
           attributeName="transform"
           type="translate"
-          values="0 0;0 -8;0 -8;0 0"
+          values={BOB.map(slide).join(";")}
           keyTimes={KEYS}
           calcMode="spline"
           keySplines={SPLINES}
@@ -129,7 +135,7 @@ export function ThrottleTwist({ label }: SceneProps) {
           <animateTransform
             attributeName="transform"
             type="translate"
-            values="0 0;0 -8;0 -8;0 0"
+            values={BOB.map(slide).join(";")}
             keyTimes={KEYS}
             calcMode="spline"
             keySplines={SPLINES}

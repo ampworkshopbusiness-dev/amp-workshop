@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { SceneProps } from "./types";
-import { Caption, Controls, Knob, Picks, Readout, clamp, ramp, useDemo } from "./kit";
+import { Caption, Controls, Fade, Knob, Picks, Readout, clamp, ramp, useDemo } from "./kit";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -349,6 +349,7 @@ export function CircuitFlow({ fault, label, compact }: SceneProps) {
                   <circle r="3" fill={VOLT}>
                     <animate attributeName="cx" values={`${s.x1};${s.x2}`} dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" />
                     <animate attributeName="cy" values="95;95" dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" />
+                    <Fade dur={`${dur.toFixed(2)}s`} />
                   </circle>
                   <circle r="3" fill={VOLT} opacity="0.5">
                     <animate
@@ -359,6 +360,7 @@ export function CircuitFlow({ fault, label, compact }: SceneProps) {
                       repeatCount="indefinite"
                     />
                     <animate attributeName="cy" values="95;95" dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" />
+                    <Fade dur={`${dur.toFixed(2)}s`} begin={`${(dur / 2).toFixed(2)}s`} peak={0.5} />
                   </circle>
                 </>
               )}
@@ -452,6 +454,7 @@ export function ConnectorCorrosion({ fault, label, compact }: SceneProps) {
           <circle r="2.6" fill={bad ? WARN : VOLT}>
             <animate attributeName="cx" values={bad ? "120;158" : "120;200"} dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" />
             <animate attributeName="cy" values="83;83" dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" />
+            <Fade dur={`${dur.toFixed(2)}s`} />
           </circle>
         )}
         {bad && (

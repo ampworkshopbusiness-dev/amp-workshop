@@ -453,23 +453,6 @@ svg text {
     transform: translateX(1.5px);
   }
 }
-@keyframes vw-flow {
-  0% {
-    offset-distance: 0%;
-    opacity: 0;
-  }
-  10% {
-    opacity: 1;
-  }
-  90% {
-    opacity: 1;
-  }
-  100% {
-    offset-distance: 100%;
-    opacity: 0;
-  }
-}
-
 .vw-rise {
   animation: vw-rise 0.34s ease-out both;
 }
@@ -751,8 +734,8 @@ svg text {
  * `animation: none` rather than pausing on purpose: paused freezes a drawn-on trace
  * at its undrawn frame, which reads as a broken picture rather than a still one.
  */
-.amp-bare[data-run="off"] :is(.vw-spin, .vw-pulse, .vw-dash, .vw-shake, .vw-draw),
-[data-motion="off"] :is(.vw-spin, .vw-pulse, .vw-dash, .vw-shake, .vw-draw) {
+.amp-bare[data-run="off"] :is(.vw-spin, .vw-pulse, .vw-dash, .vw-shake, .vw-draw, .vw-rise),
+[data-motion="off"] :is(.vw-spin, .vw-pulse, .vw-dash, .vw-shake, .vw-draw, .vw-rise) {
   animation: none;
 }
 
