@@ -332,15 +332,49 @@ const minibikeUnsprung = (g: Geo) => (
  * wide bars, twin fork stanchions. No pedals and no crank, because that is what
  * the frame's own note says.
  */
+/**
+ * A coil spring shock: a swirl of loops that reads as suspension at a glance.
+ * Shorter than the original straight tube, with the spring coils doing the visual work.
+ */
+const coilShock = (top: Point, bottom: Point, w = 4) => {
+  const dx = bottom.x - top.x;
+  const dy = bottom.y - top.y;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  const coils = 5;
+  const coilW = 6;
+  return (
+    <g>
+      {/* The spring coils: a zigzag that reads as a helix from the side */}
+      <path
+        d={Array.from({ length: coils * 2 }, (_, i) => {
+          const t = i / (coils * 2);
+          const x = top.x + dx * t + (i % 2 === 0 ? -coilW : coilW) * (dy / len);
+          const y = top.y + dy * t - (i % 2 === 0 ? -coilW : coilW) * (dx / len);
+          return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+        }).join(" ")}
+        stroke={CYAN}
+        strokeWidth={w}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* The shock body: a thicker line through the center */}
+      {tube(`M${top.x} ${top.y} L${bottom.x} ${bottom.y}`, w + 1, STRUCT)}
+    </g>
+  );
+};
+
 const motoSprung = (g: Geo) => {
-  /* The cyan shock leaning into the swingarm pivot is an overlay: the traced
+  /* The cyan coil shock leaning into the swingarm pivot is an overlay: the traced
      silhouette already carries the frame, so this exists for the legend - cyan
      is the suspension - and to give the bounce a visual anchor at the rear. */
-  const pivot = { x: g.rearAxle.x + 40, y: g.frontAxle.y - g.wheelR + 38 };
+  const pivot = { x: g.rearAxle.x + 35, y: g.frontAxle.y - g.wheelR + 35 };
+  const shockTop = { x: pivot.x + 3, y: pivot.y - 28 };
+  const shockBottom = { x: pivot.x, y: pivot.y + 2 };
   return (
     <>
       {tracedSprung(TRACES.moto, "arch-cut-moto")}
-      {tube(`M${pivot.x + 4} ${pivot.y - 38} L${pivot.x} ${pivot.y + 2}`, 5, CYAN)}
+      {coilShock(shockTop, shockBottom, 3.5)}
       <circle cx={pivot.x} cy={pivot.y} r="3.4" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
       {pack(g, 173 - g.packW / 2, 76, g.motorWatts)}
       {/* the controller under the seat, behind the shroud the pack lives in */}
