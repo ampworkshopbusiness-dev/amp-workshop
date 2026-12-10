@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { FrameBody } from "../../data/types";
 import type { SceneProps } from "./types";
-import { TRACES, type FrameTrace } from "./traces";
 import { GlowFilter } from "./lighting";
 
 const FRAME = "var(--line-strong)";
@@ -51,12 +50,13 @@ interface Geo {
   /** Front wheel radius, for e-motos with different front/rear sizes. */
   frontWheelR: number;
   ground: number;
-  /** Frame tilt in degrees, for e-motos with ≥2" wheel size difference. */
-  frameTilt: number;
   /** The pack: width from watt-hours, tint from volts. The body decides where it sits. */
   packW: number;
   packH: number;
   packTone: string;
+  /** Where this body carries the pack and the board, so the trim and the wires follow them. */
+  packAt: Point;
+  ctrlAt: Point;
   /** The controller box: width from the picked board's battery-side amps. */
   ctrlW: number;
   /** How far the sprung mass drops onto the wheels, and how far the rear end lifts. */
@@ -77,6 +77,13 @@ interface Geo {
   coolingLevel?: number;
   /** Aero level for wind arrow visuals. */
   aeroLevel?: number;
+  /** Battery cooling level for the vents drawn under the pack. */
+  batteryCooling?: number;
+  /** Drivetrain upkeep level: how bright the chain reads. */
+  drivetrain?: number;
+  /** Sprocket and chainring teeth, so the gearing is drawn to scale rather than asserted. */
+  sprocket?: number;
+  chainring?: number;
 }
 
 /** A tube. Round caps and joins, because every one of these is a piece of metal. */
@@ -85,7 +92,7 @@ const tube = (d: string, w: number, c = FRAME) => (
 );
 
 /**
- * The battery box, wherever the body puts it. One size rule for all five shapes.
+ * The battery box, wherever the body puts it. One size rule for all three shapes.
  * Color shifts toward red when discharge rate is high (motor watts / pack capacity).
  */
 const pack = (g: Geo, x: number, y: number, motorWatts?: number) => {
@@ -93,6 +100,9 @@ const pack = (g: Geo, x: number, y: number, motorWatts?: number) => {
   const packColor = dischargeRate > 0.3
     ? `color-mix(in oklab, ${DANGER} ${dischargeRate * 40}%, ${g.packTone})`
     : g.packTone;
+  /* Cells across the case, so a big pack reads as many of them rather than one big box. */
+  const cells = Math.max(2, Math.floor(g.packW / 7));
+  const cellW = (g.packW - 6) / cells;
   return (
     <g>
       <rect
@@ -105,14 +115,27 @@ const pack = (g: Geo, x: number, y: number, motorWatts?: number) => {
         stroke={packColor}
         strokeWidth="1.8"
       />
-      <path
-        d={`M${x + 4} ${y + g.packH / 2} h${Math.max(6, g.packW - 9)}`}
-        stroke={packColor}
-        strokeWidth="2"
-        opacity="0.45"
-        strokeLinecap="round"
-        fill="none"
-      />
+      {/* They blink out of step because that is what a pack under load does - the sag
+          is not synchronised across the series groups. */}
+      {Array.from({ length: cells }).map((_, i) => (
+        <rect
+          key={i}
+          x={x + 3 + i * cellW}
+          y={y + 4}
+          width={Math.max(2, cellW - 2)}
+          height={Math.max(4, g.packH - 8)}
+          rx="1"
+          fill={packColor}
+          opacity="0.22"
+        >
+          <animate
+            attributeName="opacity"
+            values="0.34;0.14;0.3;0.18;0.34"
+            dur={`${(2.4 + i * 0.3).toFixed(1)}s`}
+            repeatCount="indefinite"
+          />
+        </rect>
+      ))}
       {/* Heat glow when discharge rate is high */}
       {dischargeRate > 0.4 && (
         <rect
@@ -209,15 +232,28 @@ const crank = (c: Point) => (
  * so it is drawn as a glowing circle on the axle; a mid-drive is a box in the middle
  * of the frame that drags the same wheel round with a chain, so the axle keeps a plain
  * steel sprocket and the glow moves to where the motor actually sits. The casing is
- * sized by its rating exactly as the hub is. The sprockets are drawn in proportion to
- * the casing and are not a gearing claim - `tune.tsx` is where a ratio is drawn to scale.
+ * sized by its rating exactly as the hub is.
+ *
+ * Both cogs are drawn at the same millimetres-per-tooth, which is what a chain actually
+ * is: tooth pitch is fixed, so radius grows in direct proportion to tooth count. The
+ * units come out of the reference tire (a 26-inch wheel is 660 mm across and draws
+ * `REF_R` wide), so a 44T rear sprocket is the same size relative to the wheel that it
+ * is on the bike in the shop. That is why the front looks absurdly small: a motor spins
+ * thousands of times a minute and a wheel does not, and the gearing is what takes up the
+ * difference. `TUNE_TEETH` is the fallback when no gearing has been picked.
  */
+const TEETH_PER_UNIT = 1 / 0.2606;
+const TUNE_TEETH = { chainring: 14, sprocket: 44 };
+
 const midDrive = (g: Geo, watts: number, tone: string, glow: number) => {
   const c = g.drive;
   const casingR = Math.max(9, Math.min(17, 8 + watts / 900));
-  /* A real chainring is wider than the motor is, which is what makes the two read apart. */
-  const ringR = casingR * 1.25;
-  const cogR = Math.max(3.5, ringR * 0.4);
+  const teeth = {
+    chainring: g.chainring ?? TUNE_TEETH.chainring,
+    sprocket: g.sprocket ?? TUNE_TEETH.sprocket,
+  };
+  const ringR = Math.max(3, teeth.chainring / TEETH_PER_UNIT);
+  const cogR = Math.max(4, teeth.sprocket / TEETH_PER_UNIT);
   const dx = g.rearAxle.x - c.x;
   const dy = g.rearAxle.y - c.y;
   const len = Math.hypot(dx, dy) || 1;
@@ -227,6 +263,8 @@ const midDrive = (g: Geo, watts: number, tone: string, glow: number) => {
     `M${(c.x + nx * ringR * sign).toFixed(1)} ${(c.y + ny * ringR * sign).toFixed(1)} L${(
       g.rearAxle.x + nx * cogR * sign
     ).toFixed(1)} ${(g.rearAxle.y + ny * cogR * sign).toFixed(1)}`;
+  /* A fresh chain catches the light; a neglected one does not. */
+  const upkeep = 0.55 + Math.min(0.45, (g.drivetrain ?? 0) / 90);
   return (
     <g>
       {/* the two chain runs, travelling toward the rear wheel */}
@@ -239,33 +277,232 @@ const midDrive = (g: Geo, watts: number, tone: string, glow: number) => {
           strokeDasharray="2.4 1.6"
           fill="none"
           strokeLinecap="round"
+          opacity={upkeep}
         >
           <animate attributeName="stroke-dashoffset" values="0;4" dur="0.45s" repeatCount="indefinite" />
         </path>
       ))}
       {/* the rear sprocket: plain steel, because nothing electrical lives on the axle */}
       <circle cx={g.rearAxle.x} cy={g.rearAxle.y} r={cogR} fill="var(--well-deep)" stroke={STEEL} strokeWidth="1.6" />
-      {/* the chainring, toothed, behind the casing so the motor reads as its hub */}
+      {/* the chainring, toothed, on top of the casing so a small front sprocket still reads */}
       <circle cx={c.x} cy={c.y} r={ringR} fill="none" stroke={STEEL} strokeWidth="2.2" strokeDasharray="1.7 1.3" />
       {/* the motor casing, sized and heated by its rating exactly as the hub is */}
       <circle cx={c.x} cy={c.y} r={casingR + 9} fill={tone} opacity={glow * 0.28} filter="url(#hub-glow)" />
       <circle cx={c.x} cy={c.y} r={casingR} fill="var(--well-deep)" stroke={tone} strokeWidth="2.6" opacity={0.5 + glow * 0.5} />
       <circle cx={c.x} cy={c.y} r="3.2" fill={tone} />
+      <circle cx={c.x} cy={c.y} r={ringR} fill="none" stroke={STEEL} strokeWidth="2" strokeDasharray="1.7 1.3" opacity="0.9" />
     </g>
   );
 };
 
 /**
- * A point on a steering axis that always passes through the front axle.
+ * A point on a steering axis that always passes through the axle handed to it.
  *
  * `rake` is how far back the bars sit per unit of height, so the head tube, the yoke and the
  * fork lowers of one body all come off the same line. Computing them separately is how a
  * fork ends up kinked in half the moment somebody picks a bigger tire.
  */
-const steerAxis = (g: Geo, y: number, rake: number): Point => ({
-  x: +(g.frontAxle.x - (g.frontAxle.y - y) * rake).toFixed(1),
+const steerAt = (axle: Point, y: number, rake: number): Point => ({
+  x: +(axle.x - (axle.y - y) * rake).toFixed(1),
   y: +y.toFixed(1),
 });
+
+/** A point `d` units forward of the rear axle and `n` units above it. */
+const at = (g: Geo, d: number, n: number): Point => ({
+  x: +(g.rearAxle.x + d).toFixed(1),
+  y: +(g.rearAxle.y - n).toFixed(1),
+});
+
+/**
+ * The steering line of a *level* bike, which is what the body art is drawn against.
+ *
+ * The whole frame group is then rotated about the rear axle by the angle the picked front
+ * wheel demands, and that rotation carries the head tube back onto the real axle. Points
+ * taken off the real axle and then rotated would count the drop twice and kink the fork.
+ */
+const axis = (g: Geo, n: number, rake: number): Point =>
+  steerAt({ x: g.frontAxle.x, y: g.rearAxle.y }, g.rearAxle.y - n, rake);
+
+/**
+ * How each body steers: trail per unit of head-tube height, and how high the crown and the
+ * bars sit above the axle line.
+ *
+ * One table because the windscreen, the fenders and the frame tubes all hang off the same
+ * steering head. When the bars were a magic number in the body art and a different one in
+ * the aero overlay, the shield floated in empty air in front of the bike.
+ */
+const STEER: Record<FrameBody, { rake: number; crown: number; bars: number }> = {
+  "fat-tire": { rake: 0.6, crown: 50, bars: 70 },
+  minibike: { rake: 0.14, crown: 44, bars: 62 },
+  moto: { rake: 0.55, crown: 56, bars: 78 },
+};
+
+const crownOf = (g: Geo, id: FrameBody): Point => axis(g, STEER[id].crown, STEER[id].rake);
+const barsOf = (g: Geo, id: FrameBody): Point => axis(g, STEER[id].bars, STEER[id].rake);
+
+/**
+ * Three streamlines, each one a run of air that arrives ahead of the bike, bends around the
+ * screen, and leaves behind it. Offsets are from the steering head.
+ */
+const WIND = [
+  { in: 74, y: -36, cx: 8, cy: -46, out: -46, oy: -30, w: 2, dash: "6 4", dur: "1s" },
+  { in: 78, y: -8, cx: 30, cy: -30, out: -40, oy: -16, w: 1.8, dash: "5 5", dur: "1.2s" },
+  { in: 62, y: 12, cx: 18, cy: 2, out: -50, oy: 8, w: 1.5, dash: "4 6", dur: "1.4s" },
+];
+
+/**
+ * True while the part the weight mod strips at `level` is still bolted on.
+ * `src/data/mods.ts` owns those four levels; the drawing only asks which ones it is under.
+ */
+const on = (g: Geo, level: number): boolean => (g.weight ?? 0) < level;
+
+/**
+ * Plastic bodywork, drawn over the metal with the scene's own dark as its fill.
+ *
+ * Opaque is the point: a fairing hides what it covers, and when the weight mod strips it
+ * there is nothing left behind, because the fender and the shroud only ever lived here.
+ */
+const panel = (d: string, tone = STRUCT) => (
+  <path d={d} fill="var(--well-deep)" stroke={tone} strokeWidth="1.8" strokeLinejoin="round" />
+);
+
+/** A moulded cover rather than a drawing board: the same plastic, with rounded corners. */
+const box = (x: number, y: number, w: number, h: number, r = 6) => (
+  <rect
+    x={x}
+    y={y}
+    width={w}
+    height={h}
+    rx={r}
+    fill="var(--well-deep)"
+    stroke={STRUCT}
+    strokeWidth="1.8"
+    strokeLinejoin="round"
+  />
+);
+
+/**
+ * A moulding seam.
+ *
+ * A fairing is a big flat shape filled with the scene's own dark, which on its own reads as
+ * a hole cut in the picture. One lighter line across it and it reads as plastic again.
+ */
+const seam = (d: string) => (
+  <path d={d} fill="none" stroke={STRUCT} strokeWidth="1.1" strokeLinecap="round" opacity="0.55" />
+);
+
+/** The front axle of a level bike, which is the only axle the body art may draw against. */
+const nominalFront = (g: Geo): Point => ({ x: g.frontAxle.x, y: g.rearAxle.y });
+
+/**
+ * A mudblade over a wheel: an arc at `lift` above the tire, spanning two bearings.
+ *
+ * Radii come from the picked tire rather than from the drawing, so a 29er gets a long
+ * sweeping fender and an 8.5" mini wheel gets a short stub, which is what the shop
+ * actually sells. Angles are degrees with 90 straight up.
+ */
+const blade = (c: Point, r: number, lift: number, from: number, to: number): string => {
+  const p = (deg: number, rr: number) => {
+    const a = (deg * Math.PI) / 180;
+    return `${(c.x + Math.cos(a) * rr).toFixed(1)} ${(c.y - Math.sin(a) * rr).toFixed(1)}`;
+  };
+  return `M${p(from, r + lift)} A${r + lift} ${r + lift} 0 0 1 ${p(to, r + lift)} L${p(
+    to,
+    r + lift - 4.5
+  )} A${r + lift - 4.5} ${r + lift - 4.5} 0 0 0 ${p(from, r + lift - 4.5)} Z`;
+};
+
+/**
+ * The plastic layer, per body, in the order the weight mod takes it off.
+ *
+ * The three levels are the ones `src/data/mods.ts` prints in the mod's own description -
+ * 10 lb is the kickstand and rack, 20 is the fenders and the seat, 30 is everything
+ * non-essential. The drawing strips exactly those and nothing else, so the bike you see
+ * coming apart is the bike the maths priced.
+ */
+const fairings: Record<FrameBody, (g: Geo, crown: Point, headTop: Point) => ReactNode> = {
+  "fat-tire": (g, crown, headTop) => (
+    <>
+      {on(g, 10) && (
+        <>
+          {tube(`M${g.rearAxle.x - 14} ${g.rearAxle.y - g.wheelR - 10} H${g.rearAxle.x + 26}`, 2.8, STRUCT)}
+          {tube(`M${g.rearAxle.x + 22} ${g.rearAxle.y - g.wheelR - 10} V${g.rearAxle.y - 4}`, 2, STRUCT)}
+          {tube(`M${g.rearAxle.x + 46} ${g.rearAxle.y + 4} L${g.rearAxle.x + 40} ${g.ground}`, 2.6, STRUCT)}
+        </>
+      )}
+      {on(g, 20) && (
+        <>
+          {panel(blade(nominalFront(g), g.frontWheelR, 5, 25, 105))}
+          {panel(blade(g.rearAxle, g.wheelR, 5, 62, 152))}
+          {panel(`M${headTop.x - 10} ${headTop.y - 4} h13 v-11 h-13 z`)}
+          {panel(`M${crown.x - 12} ${crown.y + 4} q10 -4 20 0 l-3 18 q-7 -3 -14 0 z`)}
+        </>
+      )}
+      {on(g, 30) && (
+        <>
+          {/* the battery shell: trim over the case the pack rides in */}
+          {box(g.packAt.x - g.packW / 2 - 3, g.packAt.y - 4, g.packW + 6, g.packH + 8)}
+          {seam(`M${g.packAt.x - g.packW / 2} ${g.packAt.y + 5} h${g.packW}`)}
+        </>
+      )}
+    </>
+  ),
+
+  minibike: (g, crown, headTop) => (
+    <>
+      {on(g, 10) && (
+        <>
+          {tube(`M${g.rearAxle.x - 16} ${g.rearAxle.y - g.wheelR - 8} H${g.rearAxle.x + 20}`, 2.8, STRUCT)}
+          {tube(`M${g.rearAxle.x + 44} ${g.rearAxle.y + 2} L${g.rearAxle.x + 38} ${g.ground}`, 2.6, STRUCT)}
+        </>
+      )}
+      {on(g, 20) && (
+        <>
+          {panel(blade(nominalFront(g), g.frontWheelR, 4, 20, 100))}
+          {panel(blade(g.rearAxle, g.wheelR, 4, 70, 150))}
+          {panel(`M${headTop.x - 12} ${headTop.y - 2} h14 v-10 h-14 z`)}
+        </>
+      )}
+      {on(g, 30) && (
+        <>
+          {/* the side covers over the deck, and the shroud under the head tube */}
+          {panel(`M${crown.x - 74} ${g.rearAxle.y - 34} L${crown.x - 6} ${crown.y + 6} l-2 20 L${crown.x - 78} ${g.rearAxle.y - 8} z`)}
+          {seam(`M${crown.x - 70} ${g.rearAxle.y - 30} L${crown.x - 14} ${crown.y + 16}`)}
+          {box(g.packAt.x - g.packW / 2 - 4, g.packAt.y - 4, g.packW + 8, g.packH + 8)}
+        </>
+      )}
+    </>
+  ),
+
+  moto: (g, crown, headTop) => (
+    <>
+      {on(g, 10) && (
+        <>{tube(`M${g.rearAxle.x + 62} ${g.rearAxle.y + 6} L${g.rearAxle.x + 56} ${g.ground}`, 2.6, STRUCT)}</>
+      )}
+      {on(g, 20) && (
+        <>
+          {/* the beak: mounted high, pointing forward, and the first plastic to come off */}
+          {panel(blade(nominalFront(g), g.frontWheelR, 7, 12, 74))}
+          {panel(blade(g.rearAxle, g.wheelR, 7, 84, 146))}
+        </>
+      )}
+      {on(g, 30) && (
+        <>
+          {/* the faceted side shroud the pack lives inside, and the number plate behind the bars */}
+          {panel(
+            `M${g.packAt.x - g.packW / 2 - 7} ${g.packAt.y - 6} L${crown.x - 6} ${crown.y - 12} L${crown.x - 12} ${
+              crown.y + 26
+            } L${g.packAt.x + g.packW / 2 - 14} ${g.packAt.y + g.packH + 8} z`
+          )}
+          {seam(`M${g.packAt.x - g.packW / 2 - 2} ${g.packAt.y + 5} L${crown.x - 10} ${crown.y + 3}`)}
+          {seam(`M${g.packAt.x - g.packW / 2 + 5} ${g.packAt.y + g.packH - 1} L${crown.x - 16} ${crown.y + 22}`)}
+          {panel(`M${headTop.x - 4} ${headTop.y + 2} l16 6 l-4 22 l-14 -10 z`)}
+          {panel(`M${headTop.x - 12} ${headTop.y - 2} h18 v-12 h-18 z`)}
+        </>
+      )}
+    </>
+  ),
+};
 
 /** A stanchion that stays with the wheel while the body drops onto it. Cyan = suspension. */
 const stanchion = (g: Geo, top: Point, axle: Point, w = 6): ReactNode => (
@@ -288,112 +525,116 @@ const stanchion = (g: Geo, top: Point, axle: Point, w = 6): ReactNode => (
 );
 
 /**
- * A traced silhouette's sprung half: the photo's outline, mapped from its pixel
- * space onto the rig's axles and ground, with the wheel regions punched out by
- * the mask the matching unsprung half defines. The mask lives on the unsprung
- * side on purpose - it has to stay glued to the axles while the body drops onto
- * the wheels, so the arches read as wheel arches and not as paint moving with
- * the frame. `non-scaling-stroke` keeps the outline weight even under the map.
+ * The three frames the build lab draws, as hand-written line art.
+ *
+ * These used to be outlines auto-traced from the owner's studio reference photos, and the
+ * tracing stopped being honest the day the wheels became the picked tire. The tracer scaled
+ * a photo whose wheels are roughly 34 drawing units; the rig draws the 44-unit 26-inch tire
+ * every entry in the tire list is measured against, so the mask that opens the wheel bays
+ * was 45 units wide over a 34-unit photo wheel. It deleted the frame and left the tread and
+ * the background noise - which is exactly what the lab then showed.
+ *
+ * Two rules keep these drawings from drifting the same way:
+ *
+ * - Every point hangs off the rear axle or off `axis`, the steering line of a level bike.
+ *   Nothing is a magic number in canvas space, so a bigger tire lifts the frame and a
+ *   different front wheel leans the whole bike, and neither one can kink a fork.
+ * - The plastic is a separate layer. Fenders, shrouds, the seat cowl, the rack and the
+ *   kickstand are only ever drawn there. Strip them and they are gone, not revealed,
+ *   because they were never part of the metal.
  */
-function tracedSprung(t: FrameTrace, id: string): ReactNode {
-  return (
-    <g mask={`url(#${id})`}>
-      <path
-        d={t.d}
-        transform={`matrix(${t.sx} 0 0 ${t.sy} ${t.tx} ${t.ty})`}
-        fill="var(--well-deep)"
-        fillRule="evenodd"
-        stroke={FRAME}
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </g>
-  );
-}
-
-/**
- * The unsprung half's mask definition: white shows, the two wheel circles hide.
- * Each radius is the larger of the picked wheel and the photo's own wheel, so a
- * small-tire pick cannot leave a ring of traced tire peeking around the rim.
- */
-function tracedMask(g: Geo, t: FrameTrace, id: string): ReactNode {
-  const rearR = Math.max(g.wheelR + 1, t.rearR + 1);
-  const frontR = Math.max(g.wheelR + 1, t.frontR + 1);
-  return (
-    <defs>
-      <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="200">
-        <rect x="0" y="0" width="320" height="200" fill="white" />
-        <circle cx={g.rearAxle.x} cy={g.rearAxle.y} r={rearR} fill="black" />
-        <circle cx={g.frontAxle.x} cy={g.frontAxle.y} r={frontR} fill="black" />
-      </mask>
-    </defs>
-  );
-}
 
 /* --------------------------------------------------------------------- bicycle */
 
 /**
- * The fat tire e-bike, traced from the owner's studio reference: the battery
- * case runs the length of the top tube in a long tank shroud, with high swept
- * bars and a big saddle over the rear wheel. The silhouette is the photo's own
- * outline; the pack keeps the size and volts tint it has on every other body,
- * riding inside the tank case, and the crank marks it as a pedal machine.
+ * The fat tire e-bike: a hardtail. The battery rides along the down tube, the saddle sits
+ * high over the rear axle, and the bars come back up at the rider - which is the posture
+ * the range lab warns about. It has pedals, so it gets a crank.
  */
-const fatTireSprung = (g: Geo) => (
-  <>
-    {tracedSprung(TRACES["fat-tire"], "arch-cut-fat-tire")}
-    {pack(g, 130 - g.packW / 2, 54, g.motorWatts)}
-    {/* the controller under the saddle, beside the tank case that holds the pack */}
-    {controller(g, 78, 58)}
-    {crank({ x: 150, y: g.ground - 15 })}
-  </>
-);
+const fatTireSprung = (g: Geo) => {
+  const bb = at(g, 64, -5);
+  const crown = crownOf(g, "fat-tire");
+  const headTop = barsOf(g, "fat-tire");
+  const cluster = at(g, 62, 50);
+  const seatPost = at(g, 60, 70);
+  return (
+    <>
+      {tube(`M${headTop.x + 3} ${headTop.y + 4} L${cluster.x} ${cluster.y - 2}`, 5)}
+      {tube(`M${crown.x} ${crown.y} L${bb.x} ${bb.y}`, 5)}
+      {tube(`M${cluster.x} ${cluster.y - 2} L${bb.x} ${bb.y}`, 5)}
+      {tube(`M${cluster.x} ${cluster.y} L${g.rearAxle.x} ${g.rearAxle.y}`, 3.4)}
+      {tube(`M${bb.x} ${bb.y} L${g.rearAxle.x} ${g.rearAxle.y}`, 4.2)}
+      {tube(`M${crown.x} ${crown.y} L${headTop.x} ${headTop.y}`, 6)}
+      {tube(`M${cluster.x - 2} ${cluster.y - 2} L${seatPost.x} ${seatPost.y}`, 3)}
+      {tube(`M${seatPost.x - 16} ${seatPost.y - 2} H${seatPost.x + 10}`, 6, STRUCT)}
+      {tube(`M${headTop.x} ${headTop.y} L${headTop.x - 6} ${headTop.y - 12}`, 3.4)}
+      {tube(
+        `M${headTop.x - 6} ${headTop.y - 12} Q${headTop.x - 20} ${headTop.y - 17} ${headTop.x - 30} ${headTop.y - 8}`,
+        3.4
+      )}
+      {crank(bb)}
+      {pack(g, g.packAt.x - g.packW / 2, g.packAt.y, g.motorWatts)}
+      {controller(g, g.ctrlAt.x, g.ctrlAt.y)}
+      {fairings["fat-tire"](g, crown, headTop)}
+    </>
+  );
+};
 
-const fatTireUnsprung = (g: Geo) => (
-  <>
-    {tracedMask(g, TRACES["fat-tire"], "arch-cut-fat-tire")}
-    {stanchion(g, steerAxis(g, g.frontAxle.y - 60, 0.6), g.frontAxle, 7)}
-  </>
-);
+const fatTireUnsprung = (g: Geo) => {
+  const crown = crownOf(g, "fat-tire");
+  return <>{stanchion(g, crown, nominalFront(g), 7)}</>;
+};
 
 /* ------------------------------------------------------------------ minibike */
 
 /**
- * The mini-bike frame, traced from the owner's studio reference: tall swept
- * bars, twin rails, a long bench seat and small wheels. The silhouette is the
- * photo's own outline (white-studio shot, dark subject). Its front tire is
- * white-on-white and the photo is cropped past it, so the front axle comes
- * from the config's manual anchor and the runtime arch cut opens the wheel
- * bay anyway. The pack rides under the bench and the controller under the
- * seat, where a frame like this carries them. No crank: pegs, not pedals.
+ * The mini-bike: small wheels, a long low deck, tall swept bars and a bench seat over the
+ * rear wheel. It has a foot peg instead of a crank, which is the distinction the lab warns
+ * you about rather than decoration.
  */
-const minibikeSprung = (g: Geo) => (
-  <>
-    {tracedSprung(TRACES.minibike, "arch-cut-minibike")}
-    {/* under the bench: the pack and the controller, where a mini-bike carries them */}
-    {pack(g, 128 - g.packW / 2, 88, g.motorWatts)}
-    {controller(g, 150, 86)}
-  </>
-);
+const minibikeSprung = (g: Geo) => {
+  const crown = crownOf(g, "minibike");
+  const headTop = barsOf(g, "minibike");
+  const deck = at(g, 64, 26);
+  const pivot = at(g, 48, 12);
+  return (
+    <>
+      {tube(`M${crown.x} ${crown.y} L${headTop.x} ${headTop.y}`, 6)}
+      {/* the twin rails that make this deck read as long */}
+      {tube(`M${crown.x} ${crown.y} L${deck.x} ${deck.y} L${pivot.x - 4} ${pivot.y - 8}`, 5)}
+      {tube(`M${crown.x - 3} ${crown.y + 11} L${deck.x - 4} ${deck.y + 13} L${pivot.x - 2} ${pivot.y + 2}`, 4)}
+      {tube(`M${g.rearAxle.x} ${g.rearAxle.y} L${pivot.x} ${pivot.y}`, 4.6)}
+      {coilShock(at(g, 32, 14), at(g, 44, 40), 3.5)}
+      <circle cx={pivot.x} cy={pivot.y} r="3.2" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.6" />
+      {/* the bench, flat and long over the rear wheel */}
+      {tube(`M${g.rearAxle.x - 6} ${g.rearAxle.y - 42} H${g.rearAxle.x + 36}`, 7, STRUCT)}
+      {tube(`M${headTop.x} ${headTop.y} L${headTop.x - 4} ${headTop.y - 20}`, 3.4)}
+      {tube(
+        `M${headTop.x - 4} ${headTop.y - 20} Q${headTop.x - 18} ${headTop.y - 26} ${headTop.x - 32} ${headTop.y - 18}`,
+        3.4
+      )}
+      {tube(`M${deck.x - 2} ${deck.y + 18} h-11`, 4, FRAME)}
+      {pack(g, g.packAt.x - g.packW / 2, g.packAt.y, g.motorWatts)}
+      {controller(g, g.ctrlAt.x, g.ctrlAt.y)}
+      {fairings.minibike(g, crown, headTop)}
+    </>
+  );
+};
 
-const minibikeUnsprung = (g: Geo) => (
-  <>
-    {tracedMask(g, TRACES.minibike, "arch-cut-minibike")}
-    {/* twin sliders converging on the axle, the way the reference's fork reads */}
-    {stanchion(g, steerAxis(g, g.frontAxle.y - 66, 0.14), { x: g.frontAxle.x - 2, y: g.frontAxle.y }, 5)}
-    {stanchion(g, steerAxis(g, g.frontAxle.y - 66, 0.1), { x: g.frontAxle.x + 3, y: g.frontAxle.y }, 5)}
-  </>
-);
+const minibikeUnsprung = (g: Geo) => {
+  const crown = crownOf(g, "minibike");
+  const f = nominalFront(g);
+  return (
+    <>
+      {/* twin sliders converging on the axle, the way the reference's fork reads */}
+      {stanchion(g, { x: crown.x - 3, y: crown.y }, { x: f.x - 3, y: f.y }, 5)}
+      {stanchion(g, { x: crown.x + 3, y: crown.y }, { x: f.x + 3, y: f.y }, 5)}
+    </>
+  );
+};
 
-/* ---------------------------------------------------------------- e-moto */
+/* ------------------------------------------------------------------- e-moto */
 
-/**
- * The dirt bike / e-moto, traced from the owner's studio reference: the photo's
- * own outline - compact faceted shroud, flat seat overhanging the rear axle, high
- * wide bars, twin fork stanchions. No pedals and no crank, because that is what
- * the frame's own note says.
- */
 /**
  * A coil spring shock: a swirl of loops that reads as suspension at a glance.
  * Shorter than the original straight tube, with the spring coils doing the visual work.
@@ -426,47 +667,58 @@ const coilShock = (top: Point, bottom: Point, w = 4) => {
   );
 };
 
+/**
+ * The dirt bike / e-moto: motorcycle geometry, so a swingarm hinged at a pivot rather than
+ * a rear triangle, a shock leaning into that pivot, a flat seat overhanging the rear axle
+ * and high wide bars. No crank, because the frame's own note says there are no pedals.
+ */
 const motoSprung = (g: Geo) => {
-  /* The cyan coil shock leaning into the swingarm pivot is an overlay: the traced
-     silhouette already carries the frame, so this exists for the legend - cyan
-     is the suspension - and to give the bounce a visual anchor at the rear. */
-  const pivot = { x: g.rearAxle.x + 35, y: g.frontAxle.y - g.wheelR + 35 };
-  const shockTop = { x: pivot.x + 3, y: pivot.y - 28 };
-  const shockBottom = { x: pivot.x, y: pivot.y + 2 };
+  const crown = crownOf(g, "moto");
+  const headTop = barsOf(g, "moto");
+  const pivot = at(g, 54, 14);
+  const peg = at(g, 66, -2);
   return (
     <>
-      {tracedSprung(TRACES.moto, "arch-cut-moto")}
-      {coilShock(shockTop, shockBottom, 3.5)}
+      {tube(`M${crown.x} ${crown.y} L${headTop.x} ${headTop.y}`, 6)}
+      {/* the upper spar, from the head tube back to the pivot the shock and swingarm share */}
+      {tube(`M${headTop.x + 4} ${headTop.y + 10} L${pivot.x + 16} ${pivot.y - 40} L${pivot.x} ${pivot.y - 2}`, 5)}
+      {/* the skid plate line under the pack, which is where a frame like this carries its weight */}
+      {tube(`M${crown.x - 2} ${crown.y + 10} L${peg.x + 30} ${peg.y - 26} L${peg.x} ${peg.y}`, 5)}
+      {tube(`M${peg.x} ${peg.y} L${pivot.x} ${pivot.y - 2}`, 4)}
+      {tube(`M${g.rearAxle.x} ${g.rearAxle.y} L${pivot.x} ${pivot.y}`, 5.2)}
+      {coilShock(at(g, 36, 16), at(g, 54, 46), 3.5)}
       <circle cx={pivot.x} cy={pivot.y} r="3.4" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
-      {pack(g, 173 - g.packW / 2, 76, g.motorWatts)}
-      {/* the controller under the seat, behind the shroud the pack lives in */}
-      {controller(g, 100, 78)}
+      {/* the tail: a rail out over the rear axle with a flat seat on it */}
+      {tube(`M${pivot.x + 14} ${pivot.y - 42} L${g.rearAxle.x + 10} ${g.rearAxle.y - 48}`, 3.4)}
+      {tube(`M${pivot.x - 10} ${pivot.y - 48} L${g.rearAxle.x + 6} ${g.rearAxle.y - 42}`, 6, STRUCT)}
+      {tube(`M${headTop.x} ${headTop.y} L${headTop.x - 5} ${headTop.y - 16}`, 3.4)}
+      {tube(`M${headTop.x - 5} ${headTop.y - 16} H${headTop.x - 36}`, 3.4)}
+      {tube(`M${peg.x} ${peg.y} h-11`, 4, FRAME)}
+      {pack(g, g.packAt.x - g.packW / 2, g.packAt.y, g.motorWatts)}
+      {controller(g, g.ctrlAt.x, g.ctrlAt.y)}
+      {fairings.moto(g, crown, headTop)}
     </>
   );
 };
 
 const motoUnsprung = (g: Geo) => {
-  const mid = steerAxis(g, g.frontAxle.y - 70, 0.55);
+  const crown = crownOf(g, "moto");
+  const f = nominalFront(g);
   return (
     <>
-      {tracedMask(g, TRACES.moto, "arch-cut-moto")}
       {/* twin stanchions, parallel and thinner - same offset from center at top and bottom */}
-      {stanchion(g, { x: mid.x - 4, y: mid.y }, { x: g.frontAxle.x - 4, y: g.frontAxle.y }, 4)}
-      {stanchion(g, { x: mid.x + 4, y: mid.y }, { x: g.frontAxle.x + 4, y: g.frontAxle.y }, 4)}
+      {stanchion(g, { x: crown.x - 4, y: crown.y }, { x: f.x - 4, y: f.y }, 4)}
+      {stanchion(g, { x: crown.x + 4, y: crown.y }, { x: f.x + 4, y: f.y }, 4)}
     </>
   );
 };
 
 /**
- * One silhouette per frame shape, keyed by the `body` a frame names in `src/data/builds.ts`.
+ * One drawing per frame shape, keyed by the `body` a frame names in `src/data/builds.ts`.
  *
  * Typed as a `Record` over the whole union, which is the point: add a frame that names a
- * body nobody has traced and `npm run typecheck` fails instead of drawing a bicycle and
+ * body nobody has drawn and `npm run typecheck` fails instead of drawing a bicycle and
  * looking plausible. The drawing is the only place a builder can see the frame they picked.
- *
- * The shapes are traced from the owner's studio reference photos by
- * scripts/trace-frames.ps1 - threshold, components, boundary walk, simplify -
- * so each silhouette is the photo's own outline, mapped onto the rig's axles.
  */
 const BODIES: Record<FrameBody, { sprung: (g: Geo) => ReactNode; unsprung: (g: Geo) => ReactNode }> = {
   "fat-tire": { sprung: fatTireSprung, unsprung: fatTireUnsprung },
@@ -503,9 +755,19 @@ export function BuildRig({ label, rig }: SceneProps) {
   const ground = 182;
   const rearAxle = { x: 86, y: ground - wheelR };
   const frontAxle = { x: 244, y: ground - frontWheelR };
-  // Frame tilt when wheel size difference is ≥2" (about 13 drawing units)
-  const wheelDiff = r?.frontTireDiameterIn ? r.tireDiameterIn - r.frontTireDiameterIn : 0;
-  const frameTilt = Math.abs(wheelDiff) >= 2 ? (wheelDiff > 0 ? -3 : 3) : 0;
+  /*
+   * How far the bike leans when the two wheels are different sizes.
+   *
+   * This is not a stylistic nudge: a frame is a rigid body, so if the front axle drops
+   * relative to the rear, the whole bike rotates about the rear axle by the angle that
+   * difference subtends over the wheelbase. A 29er out back and an 8.5" wheel up front
+   * is 32 units of drop across 158 of wheelbase, which is 11.7 degrees - enough to put
+   * the head tube through the ground, which is exactly what it does on the real bike.
+   */
+  const wheelbase = frontAxle.x - rearAxle.x;
+  const tiltDeg = r?.frontTireDiameterIn
+    ? (Math.asin(Math.max(-1, Math.min(1, (wheelR - frontWheelR) / wheelbase))) * 180) / Math.PI
+    : 0;
   /* Travel in mm, in drawing units: 200 mm of fork takes the frame about 13 units down. */
   const drop = r ? Math.min(13, (r.travelMm / 200) * 13) : 0;
   const rearDrop = r ? Math.min(11, (r.rearTravelMm / 200) * 11) : 0;
@@ -534,15 +796,18 @@ export function BuildRig({ label, rig }: SceneProps) {
   const bodyId = r ? r.body : "fat-tire";
   const motorKind = r?.motorKind ?? "hub";
   /*
-   * Where a mid-drive sits. On the fat tire it is the crank the frame already draws.
-   * On the e-moto and the mini-bike it goes just ahead of the rear tire at about axle
-   * height - which is where a swingarm-pivot motor actually hangs, and which keeps a
-   * big casing from being drawn on top of the wheel it is meant to be driving.
+   * Where each body puts its hardware, in the same axle-relative space the art is drawn
+   * against. The mid-drive hangs off the swingarm pivot or the bottom bracket - never on
+   * top of the wheel it is meant to be driving - and the pack and the board ride where a
+   * frame like that actually carries them.
    */
-  const drive: Point =
-    bodyId === "fat-tire"
-      ? { x: 150, y: ground - 15 }
-      : { x: rearAxle.x + wheelR + 17, y: rearAxle.y - 8 };
+  const ANCHORS: Record<FrameBody, { drive: Point; pack: Point; ctrl: Point }> = {
+    "fat-tire": { drive: { x: 150, y: rearAxle.y + 5 }, pack: { x: 182, y: rearAxle.y - 36 }, ctrl: { x: 130, y: rearAxle.y - 44 } },
+    minibike: { drive: { x: 134, y: rearAxle.y - 12 }, pack: { x: 118, y: rearAxle.y - 38 }, ctrl: { x: 150, y: rearAxle.y - 30 } },
+    moto: { drive: { x: 140, y: rearAxle.y - 14 }, pack: { x: 176, y: rearAxle.y - 52 }, ctrl: { x: 108, y: rearAxle.y - 42 } },
+  };
+  const anchor = ANCHORS[bodyId];
+  const drive: Point = anchor.drive;
   /* The cooling hardware follows the motor, whichever end of the bike it is on. */
   const motorAt = motorKind === "mid" ? drive : rearAxle;
   const motorR = motorKind === "mid" ? Math.max(9, Math.min(17, 8 + (r?.motorWatts ?? 750) / 900)) : hubR;
@@ -552,11 +817,12 @@ export function BuildRig({ label, rig }: SceneProps) {
     frontAxle,
     wheelR,
     frontWheelR,
-    frameTilt,
     ground,
     packW,
     packH,
     packTone,
+    packAt: anchor.pack,
+    ctrlAt: anchor.ctrl,
     ctrlW,
     drop,
     rearDrop,
@@ -565,11 +831,89 @@ export function BuildRig({ label, rig }: SceneProps) {
     motorWatts: r?.motorWatts,
     drive,
     motorKind,
-    weight: r?.weight,
+    weight,
     coolingLevel: cooling,
     aeroLevel: aero,
+    batteryCooling,
+    drivetrain,
+    sprocket: r?.sprocketTeeth,
+    chainring: r?.chainringTeeth,
   };
   const body = BODIES[bodyId];
+
+  /*
+   * The motor and its heat, drawn once and then hung on whichever end of the bike it
+   * belongs to. A hub is the wheel, so it stays outside the bounce; a mid-drive is bolted
+   * to the frame, so it travels with it. Thermal: the tone gets redder as the watts climb
+   * or when field weakening is active, because both of those are the motor being asked for
+   * more than it wants to give.
+   */
+  const motorHeat = r ? Math.min(1, (r.motorWatts + (field ?? 0) * 50) / 9000) : 0;
+  const motorTone = motorHeat > 0.3
+    ? `color-mix(in oklab, ${DANGER} ${motorHeat * 60}%, ${VOLT})`
+    : VOLT;
+  const motorArt =
+    motorKind === "mid" ? (
+      midDrive(g, r?.motorWatts ?? 750, motorTone, hubGlow)
+    ) : (
+      <>
+        <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR + 9} fill={motorTone} opacity={hubGlow * 0.28 + motorHeat * 0.15} filter="url(#hub-glow)" />
+        <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR} fill="var(--well-deep)" stroke={motorTone} strokeWidth="2.6" opacity={0.5 + hubGlow * 0.5}>
+          {hubGlow > 0.55 && (
+            <animate attributeName="stroke-width" values="2.6;4.5;2.6" dur="1.7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1; 0.4 0 0.6 1" />
+          )}
+        </circle>
+        <circle cx={rearAxle.x} cy={rearAxle.y} r="3.2" fill={motorTone} />
+      </>
+    );
+  /* Cooling hardware, wherever the motor ended up. */
+  const coolingArt = (
+    <>
+      {cooling > 0 && cooling < 60 && (
+        <g stroke={CYAN} strokeWidth="1.4" opacity={0.4 + cooling / 200} strokeLinecap="round">
+          {[-12, -6, 0, 6, 12].map((offset) => (
+            <line key={offset} x1={motorAt.x + offset} y1={motorAt.y - motorR - 2} x2={motorAt.x + offset} y2={motorAt.y - motorR - 6 - cooling / 20} />
+          ))}
+        </g>
+      )}
+      {cooling >= 60 && (
+        <g>
+          <circle cx={motorAt.x - 8} cy={motorAt.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
+          <circle cx={motorAt.x + 8} cy={motorAt.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
+          <path d={`M${motorAt.x - 3} ${motorAt.y} Q${motorAt.x} ${motorAt.y - 8} ${motorAt.x + 3} ${motorAt.y}`} fill="none" stroke={INFO} strokeWidth="1.4" opacity="0.5" />
+          {cooling >= 80 && (
+            <>
+              <circle cx={motorAt.x - 8} cy={motorAt.y - 2} r="1.2" fill={INFO} opacity="0.7">
+                <animate attributeName="cy" values={`${motorAt.y - 2};${motorAt.y - 6};${motorAt.y - 2}`} dur="1.5s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.7;0.2;0.7" dur="1.5s" repeatCount="indefinite" />
+              </circle>
+              <circle cx={motorAt.x + 8} cy={motorAt.y + 2} r="1" fill={INFO} opacity="0.6">
+                <animate attributeName="cy" values={`${motorAt.y + 2};${motorAt.y - 4};${motorAt.y + 2}`} dur="1.8s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.6;0.1;0.6" dur="1.8s" repeatCount="indefinite" />
+              </circle>
+            </>
+          )}
+        </g>
+      )}
+    </>
+  );
+  /* Vents under the pack, drawn where this body actually carries the pack. */
+  const packVents = batteryCooling > 0 && (
+    <g stroke={INFO} strokeWidth="1.2" opacity={0.5 + batteryCooling / 50} strokeLinecap="round">
+      {[0, 8, 16, 24].map((offset) => (
+        <line
+          key={offset}
+          x1={g.packAt.x - g.packW / 2 + 4 + offset * ((g.packW - 8) / 32)}
+          y1={g.packAt.y + g.packH + 1}
+          x2={g.packAt.x - g.packW / 2 + 4 + offset * ((g.packW - 8) / 32)}
+          y2={g.packAt.y + g.packH + 4 + batteryCooling / 12}
+        />
+      ))}
+    </g>
+  );
+  /* The wind hardware belongs to the bars, so it is placed from the steering head rather
+     than from the axle — the head tube leans back from the wheel by the frame's rake. */
+  const bars = barsOf(g, bodyId);
 
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
@@ -636,47 +980,6 @@ export function BuildRig({ label, rig }: SceneProps) {
         </g>
       </g>
 
-      {/* Detailed battery pack with individual cells */}
-      <g transform="translate(130 - g.packW / 2, 54)">
-        {/* Pack outer case */}
-        <rect x="0" y="0" width={g.packW} height={g.packH} rx="4" fill={`color-mix(in oklab, ${g.packTone} 20%, var(--well-deep))`} stroke={g.packTone} strokeWidth="1.5" />
-        {/* Individual cells visible inside */}
-        {Array.from({ length: Math.floor(g.packW / 6) }).map((_, i) => (
-          <g key={i}>
-            <rect x={2 + i * 6} y="3" width="5" height={g.packH - 6} rx="1" fill={`color-mix(in oklab, ${g.packTone} 40%, var(--well-deep))`} stroke={g.packTone} strokeWidth="0.8" opacity="0.7" />
-            {/* Cell voltage indicator - varies randomly */}
-            <rect x={3 + i * 6} y={g.packH - 5} width="3" height="2" fill={g.packTone} opacity="0.8">
-              <animate attributeName="opacity" values="0.8;0.4;0.9;0.6;0.8" dur={`${2 + i * 0.3}s`} repeatCount="indefinite" />
-            </rect>
-          </g>
-        ))}
-      </g>
-
-      {/* Voltmeter probing a random cell */}
-      <g transform="translate(130 - g.packW / 2 + 15, 50)">
-        {/* Voltmeter body */}
-        <rect x="-8" y="-12" width="16" height="10" rx="2" fill="var(--well-deep)" stroke={VOLT} strokeWidth="1.2" />
-        {/* Display */}
-        <rect x="-6" y="-10" width="12" height="6" rx="1" fill={VOLT} opacity="0.3" />
-        <text x="0" y="-6" textAnchor="middle" fill={VOLT} fontSize="5" fontFamily="var(--font-mono)">
-          <animate attributeName="opacity" values="1;0.6;1" dur="1.5s" repeatCount="indefinite" />
-          V
-        </text>
-        {/* Probe wires */}
-        <path d="M-4 -2 Q-6 5 -3 8" fill="none" stroke={DANGER} strokeWidth="1" />
-        <path d="M4 -2 Q6 5 3 8" fill="none" stroke={FRAME} strokeWidth="1" />
-        {/* Probe tips touching cells */}
-        <circle cx="-3" cy="8" r="1" fill={DANGER} />
-        <circle cx="3" cy="8" r="1" fill={FRAME} />
-      </g>
-
-      {/* Phase wires from the controller to wherever the motor actually is */}
-      <g opacity="0.5">
-        <path d={`M${100 + g.ctrlW} 85 Q${motorAt.x - 20} ${motorAt.y - 10} ${motorAt.x - motorR} ${motorAt.y}`} fill="none" stroke={DANGER} strokeWidth="2" strokeLinecap="round" />
-        <path d={`M${100 + g.ctrlW + 3} 85 Q${motorAt.x - 18} ${motorAt.y - 8} ${motorAt.x - motorR + 2} ${motorAt.y + 2}`} fill="none" stroke={VOLT} strokeWidth="2" strokeLinecap="round" />
-        <path d={`M${100 + g.ctrlW + 6} 85 Q${motorAt.x - 16} ${motorAt.y - 6} ${motorAt.x - motorR + 4} ${motorAt.y + 4}`} fill="none" stroke={CYAN} strokeWidth="2" strokeLinecap="round" />
-      </g>
-
       <path d={`M0 ${ground} H320`} stroke={FRAME} strokeWidth="1.6" />
       <ellipse cx={(rearAxle.x + frontAxle.x) / 2} cy={ground + 4} rx={wheelR * 3.1} ry="5" fill="rgb(0 0 0 / 0.45)" />
 
@@ -708,227 +1011,106 @@ export function BuildRig({ label, rig }: SceneProps) {
       })}
 
       {/*
-        The sprung mass: frame, battery, bars and the fork's uppers. It drops onto the
-        wheels by the travel that was picked, which is why the whole group carries the
-        animation instead of each part bouncing on its own clock.
+        The bike, pitched about the rear axle by whatever the two wheels differ by.
+
+        The rotation gets a group of its own because `animateTransform` *replaces* the
+        transform on the node it is attached to rather than adding to it. The day the
+        bounce went onto the same node as the tilt, every bike with suspension travel
+        stopped leaning: the animation won on frame one and the frame snapped back level.
+        Inside it the sprung mass rides the bounce and the fork lowers do not, which is
+        what makes picked travel read as the body settling rather than the whole bike
+        hopping.
       */}
-      <g transform={frameTilt ? `rotate(${frameTilt} 165 140)` : undefined}>
-        {bounce && (
-          <animateTransform
-            attributeName="transform"
-            type="translate"
-            values={`0 0; 0 ${drop.toFixed(1)}; 0 ${(drop * 0.35).toFixed(1)}; 0 ${drop.toFixed(1)}; 0 0`}
-            keyTimes={KEYS}
-            calcMode="spline"
-            keySplines={SPLINES}
-            dur={BOUNCE}
-            repeatCount="indefinite"
-          />
+      <g transform={tiltDeg ? `rotate(${tiltDeg.toFixed(2)} ${rearAxle.x} ${rearAxle.y})` : undefined}>
+        {/* Phase wires from the controller to wherever the motor actually is. They leave
+            the box it is drawn in, so a body that carries the board somewhere else cannot
+            print wires that start in mid-air. */}
+        <g opacity="0.5">
+          {[0, 1, 2].map((i) => (
+            <path
+              key={i}
+              d={`M${g.ctrlAt.x + 3 + i * 4} ${g.ctrlAt.y + 14.5} Q${(g.ctrlAt.x + motorAt.x) / 2} ${
+                motorAt.y - 14 + i * 3
+              } ${motorAt.x - motorR + i * 2} ${motorAt.y + i * 2}`}
+              fill="none"
+              stroke={[DANGER, VOLT, CYAN][i]}
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          ))}
+        </g>
+
+        <g>
+          {bounce && (
+            <animateTransform
+              attributeName="transform"
+              type="translate"
+              values={`0 0; 0 ${drop.toFixed(1)}; 0 ${(drop * 0.35).toFixed(1)}; 0 ${drop.toFixed(1)}; 0 0`}
+              keyTimes={KEYS}
+              calcMode="spline"
+              keySplines={SPLINES}
+              dur={BOUNCE}
+              repeatCount="indefinite"
+            />
+          )}
+          {body.sprung(g)}
+          {motorKind === "mid" && motorArt}
+          {motorKind === "mid" && coolingArt}
+          {packVents}
+        </g>
+
+        {body.unsprung(g)}
+        {motorKind === "hub" && motorArt}
+        {motorKind === "hub" && coolingArt}
+
+        {/*
+          Aero: a shield bolted to the steering head, and the air coming off it. Everything
+          here is measured from `bars` because that is where a screen actually mounts - off
+          the axle it drifts forward into empty air, and off the head tube it leans with the
+          rake. The streamlines run front-to-back because that is which way the air moves
+          relative to a bike going forward; an arrow the other way tells the reader a lie.
+        */}
+        {aero > 0 && (
+          <>
+            <path
+              d={`M${bars.x - 8} ${bars.y + 4} Q${bars.x + 8} ${bars.y - 18 - aero / 4} ${bars.x + 28} ${bars.y - 14}`}
+              fill={`color-mix(in oklab, ${CYAN} 30%, transparent)`}
+              stroke={CYAN}
+              strokeWidth="2.5"
+              opacity={0.5 + aero / 100}
+              strokeLinecap="round"
+            />
+            <g opacity={0.6 + aero / 100}>
+              {WIND.map((s, i) => (
+                <path
+                  key={i}
+                  d={`M${bars.x + s.in} ${bars.y + s.y} Q${bars.x + s.cx} ${bars.y + s.cy} ${bars.x + s.out} ${bars.y + s.oy}`}
+                  fill="none"
+                  stroke={CYAN}
+                  strokeWidth={s.w}
+                  strokeDasharray={s.dash}
+                  strokeLinecap="round"
+                >
+                  <animate attributeName="stroke-dashoffset" values="0;-20" dur={s.dur} repeatCount="indefinite" />
+                </path>
+              ))}
+              {aero >= 25 &&
+                WIND.map((s, i) => (
+                  <path
+                    key={i}
+                    d={`M${bars.x + s.out + 7} ${bars.y + s.oy - 3.5} L${bars.x + s.out} ${bars.y + s.oy} L${bars.x + s.out + 7} ${bars.y + s.oy + 3.5}`}
+                    fill="none"
+                    stroke={CYAN}
+                    strokeWidth={2 - i * 0.25}
+                    strokeLinecap="round"
+                  />
+                ))}
+            </g>
+          </>
         )}
-        {body.sprung(g)}
       </g>
 
-      {body.unsprung(g)}
-
-      {/*
-        The motor: a glow whose size and heat both come from the rating. A hub motor
-        is the wheel itself; a mid-drive is a box in the frame that drags the same
-        wheel round with a chain. Thermal: it gets redder as the watts climb or when
-        field weakening is active.
-      */}
-      {(() => {
-        const motorHeat = r ? Math.min(1, (r.motorWatts + (field ?? 0) * 50) / 9000) : 0;
-        const motorTone = motorHeat > 0.3
-          ? `color-mix(in oklab, ${DANGER} ${motorHeat * 60}%, ${VOLT})`
-          : VOLT;
-        if (motorKind === "mid") return midDrive(g, r?.motorWatts ?? 750, motorTone, hubGlow);
-        return (
-          <>
-            <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR + 9} fill={motorTone} opacity={hubGlow * 0.28 + motorHeat * 0.15} filter="url(#hub-glow)" />
-            <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR} fill="var(--well-deep)" stroke={motorTone} strokeWidth="2.6" opacity={0.5 + hubGlow * 0.5}>
-              {hubGlow > 0.55 && (
-                <animate attributeName="stroke-width" values="2.6;4.5;2.6" dur="1.7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1; 0.4 0 0.6 1" />
-              )}
-            </circle>
-            <circle cx={rearAxle.x} cy={rearAxle.y} r="3.2" fill={motorTone} />
-          </>
-        );
-      })()}
       <circle cx={frontAxle.x} cy={frontAxle.y} r="3.2" fill={STEEL} />
-
-      {/* Cooling fins on the motor casing - more surface area sheds more heat. */}
-      {cooling > 0 && cooling < 60 && (
-        <g stroke={CYAN} strokeWidth="1.4" opacity={0.4 + cooling / 200} strokeLinecap="round">
-          {[-12, -6, 0, 6, 12].map((offset) => (
-            <line key={offset} x1={motorAt.x + offset} y1={motorAt.y - motorR - 2} x2={motorAt.x + offset} y2={motorAt.y - motorR - 6 - cooling / 20} />
-          ))}
-        </g>
-      )}
-
-      {/* Water cooling: tubs of water inside the motor for high cooling levels */}
-      {cooling >= 60 && (
-        <g>
-          {/* Water reservoirs visible inside the motor casing */}
-          <circle cx={motorAt.x - 8} cy={motorAt.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
-          <circle cx={motorAt.x + 8} cy={motorAt.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
-          {/* Tubing connecting the reservoirs */}
-          <path d={`M${motorAt.x - 3} ${motorAt.y} Q${motorAt.x} ${motorAt.y - 8} ${motorAt.x + 3} ${motorAt.y}`} fill="none" stroke={INFO} strokeWidth="1.4" opacity="0.5" />
-          {/* Active cooling: small bubbles animation */}
-          {cooling >= 80 && (
-            <>
-              <circle cx={motorAt.x - 8} cy={motorAt.y - 2} r="1.2" fill={INFO} opacity="0.7">
-                <animate attributeName="cy" values={`${motorAt.y - 2};${motorAt.y - 6};${motorAt.y - 2}`} dur="1.5s" repeatCount="indefinite" />
-                <animate attributeName="opacity" values="0.7;0.2;0.7" dur="1.5s" repeatCount="indefinite" />
-              </circle>
-              <circle cx={motorAt.x + 8} cy={motorAt.y + 2} r="1" fill={INFO} opacity="0.6">
-                <animate attributeName="cy" values={`${motorAt.y + 2};${motorAt.y - 4};${motorAt.y + 2}`} dur="1.8s" repeatCount="indefinite" />
-                <animate attributeName="opacity" values="0.6;0.1;0.6" dur="1.8s" repeatCount="indefinite" />
-              </circle>
-            </>
-          )}
-        </g>
-      )}
-
-      {/* Fairing/windshield for aero - a curved shield in front of the bars, more prominent */}
-      {aero > 0 && (
-        <path
-          d={`M${frontAxle.x - 15} ${frontAxle.y - 60} Q${frontAxle.x + 10} ${frontAxle.y - 70} ${frontAxle.x + 20} ${frontAxle.y - 50}`}
-          fill={`color-mix(in oklab, ${CYAN} 30%, transparent)`}
-          stroke={CYAN}
-          strokeWidth="2.5"
-          opacity={0.5 + aero / 100}
-          strokeLinecap="round"
-        />
-      )}
-
-      {/* Aero wind arrows: show airflow smoothness - more visible */}
-      {aero > 0 && (
-        <g opacity={0.6 + aero / 100}>
-          {/* Wind flow lines - smooth curves showing reduced drag */}
-          <path
-            d={`M${frontAxle.x + 25} ${frontAxle.y - 70} Q${frontAxle.x + 50} ${frontAxle.y - 65} ${frontAxle.x + 75} ${frontAxle.y - 60}`}
-            fill="none"
-            stroke={CYAN}
-            strokeWidth="2"
-            strokeDasharray="6 4"
-            strokeLinecap="round"
-          >
-            <animate attributeName="stroke-dashoffset" values="0;-20" dur="1s" repeatCount="indefinite" />
-          </path>
-          <path
-            d={`M${frontAxle.x + 20} ${frontAxle.y - 50} Q${frontAxle.x + 45} ${frontAxle.y - 48} ${frontAxle.x + 70} ${frontAxle.y - 45}`}
-            fill="none"
-            stroke={CYAN}
-            strokeWidth="1.8"
-            strokeDasharray="5 5"
-            strokeLinecap="round"
-          >
-            <animate attributeName="stroke-dashoffset" values="0;-20" dur="1.2s" repeatCount="indefinite" />
-          </path>
-          <path
-            d={`M${frontAxle.x + 15} ${frontAxle.y - 30} Q${frontAxle.x + 40} ${frontAxle.y - 28} ${frontAxle.x + 65} ${frontAxle.y - 25}`}
-            fill="none"
-            stroke={CYAN}
-            strokeWidth="1.5"
-            strokeDasharray="4 6"
-            strokeLinecap="round"
-          >
-            <animate attributeName="stroke-dashoffset" values="0;-20" dur="1.4s" repeatCount="indefinite" />
-          </path>
-          {/* Arrow heads showing flow direction */}
-          {aero >= 25 && (
-            <>
-              <path d={`M${frontAxle.x + 73} ${frontAxle.y - 62} l6 3 l-6 3`} fill="none" stroke={CYAN} strokeWidth="2" strokeLinecap="round" />
-              <path d={`M${frontAxle.x + 68} ${frontAxle.y - 47} l6 3 l-6 3`} fill="none" stroke={CYAN} strokeWidth="1.8" strokeLinecap="round" />
-              <path d={`M${frontAxle.x + 63} ${frontAxle.y - 27} l6 3 l-6 3`} fill="none" stroke={CYAN} strokeWidth="1.5" strokeLinecap="round" />
-            </>
-          )}
-        </g>
-      )}
-
-      {/* Pack cooling elements - fins or vents on the battery case. */}
-      {batteryCooling > 0 && (
-        <g stroke={INFO} strokeWidth="1.2" opacity={0.5 + batteryCooling / 50} strokeLinecap="round">
-          {[0, 8, 16, 24].map((offset) => (
-            <line key={offset} x1={130 - g.packW / 2 + offset} y1={54 + g.packH + 2} x2={130 - g.packW / 2 + offset} y2={54 + g.packH + 5 + batteryCooling / 10} />
-          ))}
-        </g>
-      )}
-
-      {/* Drivetrain efficiency - the chain/belt glows brighter when well-maintained. */}
-      {drivetrain > 0 && (
-        <line
-          x1={rearAxle.x + 15}
-          y1={rearAxle.y - 5}
-          x2={frontAxle.x - 15}
-          y2={frontAxle.y - 5}
-          stroke={VOLT}
-          strokeWidth="2"
-          opacity={0.3 + drivetrain / 30}
-          strokeLinecap="round"
-        />
-      )}
-
-      {/* Weight reduction: visual stripping of parts - more visible ghost outlines */}
-      {weight > 0 && (
-        <g>
-          {/* At light weight (10 lb): remove mirrors and small accessories */}
-          {weight >= 10 && (
-            <>
-              {/* Ghost outlines where removed parts were - shows they're gone */}
-              <circle cx={frontAxle.x - 2} cy={frontAxle.y - 75} r="4" fill="none" stroke={STRUCT} strokeWidth="1.5" strokeDasharray="3 2" opacity="0.5" />
-              <circle cx={frontAxle.x + 5} cy={frontAxle.y - 75} r="4" fill="none" stroke={STRUCT} strokeWidth="1.5" strokeDasharray="3 2" opacity="0.5" />
-              {/* Small "X" marks showing removal */}
-              <path d={`M${frontAxle.x - 4} ${frontAxle.y - 77} L${frontAxle.x} ${frontAxle.y - 73}`} stroke={DANGER} strokeWidth="1" opacity="0.6" />
-              <path d={`M${frontAxle.x} ${frontAxle.y - 77} L${frontAxle.x - 4} ${frontAxle.y - 73}`} stroke={DANGER} strokeWidth="1" opacity="0.6" />
-            </>
-          )}
-          {/* At medium weight (20 lb): fenders removed */}
-          {weight >= 20 && (
-            <>
-              {/* Front fender ghost - more visible */}
-              <path
-                d={`M${frontAxle.x - 20} ${frontAxle.y - 25} Q${frontAxle.x} ${frontAxle.y - 38} ${frontAxle.x + 20} ${frontAxle.y - 25}`}
-                fill="none"
-                stroke={STRUCT}
-                strokeWidth="2"
-                strokeDasharray="4 3"
-                opacity="0.45"
-              />
-              {/* Rear fender ghost */}
-              <path
-                d={`M${rearAxle.x - 16} ${rearAxle.y - 22} Q${rearAxle.x} ${rearAxle.y - 35} ${rearAxle.x + 16} ${rearAxle.y - 22}`}
-                fill="none"
-                stroke={STRUCT}
-                strokeWidth="2"
-                strokeDasharray="4 3"
-                opacity="0.45"
-              />
-              {/* Removal marks */}
-              <path d={`M${frontAxle.x - 2} ${frontAxle.y - 32} L${frontAxle.x + 2} ${frontAxle.y - 28}`} stroke={DANGER} strokeWidth="1.2" opacity="0.5" />
-              <path d={`M${frontAxle.x + 2} ${frontAxle.y - 32} L${frontAxle.x - 2} ${frontAxle.y - 28}`} stroke={DANGER} strokeWidth="1.2" opacity="0.5" />
-            </>
-          )}
-          {/* At extreme weight (30 lb): seat narrowed, more stripped look */}
-          {weight >= 30 && (
-            <>
-              {/* Narrowed seat ghost - original wider seat shown as dashed */}
-              <path
-                d={`M95 85 Q140 78 185 85`}
-                fill="none"
-                stroke={STRUCT}
-                strokeWidth="2.2"
-                strokeDasharray="5 4"
-                opacity="0.4"
-              />
-              {/* Kickstand ghost */}
-              <line x1={150} y1={ground - 5} x2={145} y2={ground + 3} stroke={STRUCT} strokeWidth="1.8" strokeDasharray="3 2" opacity="0.4" />
-              {/* Weight reduction indicator - lighter color overlay on frame */}
-              <rect x="100" y="70" width="80" height="30" rx="4" fill={VOLT} opacity="0.08" />
-            </>
-          )}
-        </g>
-      )}
     </svg>
   );
 }

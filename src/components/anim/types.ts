@@ -40,6 +40,13 @@ export interface BuildRigSpec {
   drivetrain?: number;
   /** Weight reduction: visually strips parts from the bike. */
   weight?: number;
+  /**
+   * Final-drive tooth counts. Both cogs are drawn at the same millimetres per tooth, so
+   * the picture shows the ratio rather than a generic chain: a 44T rear with a 14T front
+   * is a little wheel dragging a big one.
+   */
+  sprocketTeeth?: number;
+  chainringTeeth?: number;
 }
 
 export interface SceneProps {
