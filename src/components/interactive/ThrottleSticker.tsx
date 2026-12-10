@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { copy } from "../../data/copy";
+import { BuildRig, STOCK_RIG } from "../anim/rig";
+import type { BuildRigSpec } from "../anim/types";
 import { useLabField } from "../../lib/customer";
 import type { LabId } from "./LabTabs";
 
@@ -30,99 +32,6 @@ const CAP = "215 100";
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
 /**
- * The bike the grip is bolted to, drawn small enough to live in the card.
- *
- * Same conventions as `rig.tsx`, because two drawings of one bike that disagree about how it
- * steers is the mistake the throttle already avoids: the wheels are the only parts that turn, they
- * turn on the scene's own `vw-spin` class so the motion settings reach them, and the whole
- * steering line runs from the bars through the crown to the axle, so a fork cannot kink.
- *
- * It is the stock bike in every lab. The speed lab and the mods lab do not pick a frame, and a
- * sticker that implied one had been chosen would be inventing a build.
- */
-function BikeStrip({ f }: { f: number }) {
-  const rear = { x: 36, y: 46 };
-  const front = { x: 148, y: 46 };
-  const r = 18;
-  /* One steering axis through the front axle: rake 0.6, the fat-tire body's own figure. */
-  const rake = 0.6;
-  const axisX = (y: number) => front.x - (front.y - y) * rake;
-  const bars = { x: axisX(10), y: 10 };
-  const dur = Math.max(0.34, 1.5 - f * 1.16);
-
-  return (
-    <svg viewBox="0 0 182 76" aria-hidden="true" style={{ display: "block", width: "100%", height: "auto", marginTop: 7 }}>
-      {/* the air coming off the front, which only exists once the grip is open */}
-      <g opacity={f * 0.8}>
-        {[22, 34, 50].map((y, i) => (
-          <line
-            key={y}
-            x1={2 + i * 2}
-            y1={y}
-            x2={18 + i * 5}
-            y2={y}
-            stroke={INFO}
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeDasharray="9 7"
-            strokeDashoffset={-f * 16}
-          />
-        ))}
-      </g>
-
-      <path d="M6 64 H176" stroke={FRAME} strokeWidth="1.4" opacity="0.65" />
-      <ellipse cx={(rear.x + front.x) / 2} cy="66" rx="58" ry="3.4" fill="rgb(0 0 0 / 0.4)" />
-
-      {[rear, front].map((a, i) => (
-        <g
-          key={a.x}
-          className={f > 0 ? "vw-spin" : undefined}
-          style={f > 0 ? { animationDuration: `${(dur * (1 + i * 0.12)).toFixed(2)}s` } : undefined}
-        >
-          <circle cx={a.x} cy={a.y} r={r} fill="none" stroke={STEEL} strokeWidth="5" />
-          <circle cx={a.x} cy={a.y} r={r} fill="none" stroke={STRUCT} strokeWidth="5" strokeDasharray={`${r * 0.42} ${r * 0.42}`} />
-          <circle cx={a.x} cy={a.y} r={r - 4.5} fill="none" stroke={STRUCT} strokeWidth="1.2" />
-          {[0, 60, 120].map((deg) => {
-            const rad = (deg * Math.PI) / 180;
-            return (
-              <line
-                key={deg}
-                x1={a.x - Math.cos(rad) * (r - 5.5)}
-                y1={a.y - Math.sin(rad) * (r - 5.5)}
-                x2={a.x + Math.cos(rad) * (r - 5.5)}
-                y2={a.y + Math.sin(rad) * (r - 5.5)}
-                stroke={STRUCT}
-                strokeWidth="1.2"
-                opacity="0.8"
-              />
-            );
-          })}
-        </g>
-      ))}
-
-      {/* the metal: swingarm, seat tube, the spine to the head, and the fork down the same axis */}
-      <path d={`M${rear.x} ${rear.y} L80 39`} stroke={STEEL} strokeWidth="4" strokeLinecap="round" fill="none" />
-      <path d="M80 39 L68 15" stroke={STEEL} strokeWidth="4" strokeLinecap="round" fill="none" />
-      <path d={`M69 20 L${axisX(19)} 19`} stroke={STEEL} strokeWidth="3.4" strokeLinecap="round" fill="none" />
-      <path d={`M80 39 L${axisX(27)} 27`} stroke={STEEL} strokeWidth="4" strokeLinecap="round" fill="none" />
-      <path d={`M${axisX(27)} 27 L${bars.x} ${bars.y}`} stroke={STRUCT} strokeWidth="5" strokeLinecap="round" fill="none" />
-      <path d={`M${axisX(27)} 27 L${front.x} ${front.y}`} stroke={STEEL} strokeWidth="4" strokeLinecap="round" fill="none" />
-      <path d={`M${bars.x} ${bars.y} L${bars.x - 9} ${bars.y - 2}`} stroke={STEEL} strokeWidth="4" strokeLinecap="round" fill="none" />
-      <rect x="55" y="11" width="26" height="5.5" rx="2.6" fill={STRUCT} />
-
-      {/* the pack, riding the down tube where this bike's battery actually sits - a box floating
-          in the frame triangle reads as a loose part rather than the thing powering the motor */}
-      <path d="M86 37 L126 27" stroke="var(--well-deep)" strokeWidth="12" strokeLinecap="round" fill="none" />
-      <path d="M86 37 L126 27" stroke={VOLT} strokeWidth="1.5" strokeLinecap="round" opacity={0.45 + f * 0.55} />
-
-      {/* the motor that drinks from it */}
-      <circle cx={rear.x} cy={rear.y} r="6.4" fill="var(--well-deep)" stroke={f > 0 ? VOLT : STRUCT} strokeWidth="1.8" />
-      {f > 0 && <circle cx={rear.x} cy={rear.y} r="9.5" fill="none" stroke={VOLT} strokeWidth="1.4" opacity={f * 0.5} />}
-    </svg>
-  );
-}
-
-/**
  * The twist grip and the bike it drives, floating over every lab.
  *
  * A vertical bar the reader drags, and a grip that turns under their finger while they do it. The
@@ -134,10 +43,12 @@ function BikeStrip({ f }: { f: number }) {
  * what the bike can do. The lab's own tiles keep describing the ceiling, so a demo handle cannot
  * quietly redefine the build.
  *
- * The bike underneath is the payoff for the drag: it rolls on the same number the bar sets, so one
- * card holds the cause and the effect rather than two floating panels competing for a phone.
+ * The bike underneath is the payoff for the drag, and it is `BuildRig` itself - the drawing the
+ * labs already show, cropped to the machine and rolling on the number the bar sets. So one card
+ * holds cause and effect instead of two floating panels competing for a phone, and one bike serves
+ * the whole site instead of a second drawing that could disagree with the first.
  */
-export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number }) {
+export function ThrottleSticker({ lab, topMph, rig }: { lab: LabId; topMph: number; rig?: BuildRigSpec }) {
   const [open, setOpen] = useLabField(lab, "throttle", 0);
   const [docked, setDocked] = useLabField(lab, "throttleDocked", 0);
   const track = useRef<HTMLDivElement>(null);
@@ -148,6 +59,8 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
   const pct = Math.round(clamp(Number(open) || 0));
   const f = pct / 100;
   const mph = topMph * f;
+  /* The drawing is the lab's own bike when the lab has one, and the stock moped otherwise. */
+  const bikeNote = rig ? t.bikeNotePicked : t.bikeNote;
 
   /** One path for pointer and touch: the bar is vertical, so only the Y matters. */
   const seek = (clientY: number) => {
@@ -331,9 +244,9 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
         </svg>
       </div>
 
-      <BikeStrip f={f} />
+      <BuildRig label={bikeNote} noScenery rig={{ ...(rig ?? STOCK_RIG), spin: pct }} />
       <div style={{ fontSize: 10, color: "var(--muted)", whiteSpace: "nowrap", marginTop: 2 }}>
-        {t.bikeNote}
+        {bikeNote}
       </div>
 
       <div style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 5, whiteSpace: "nowrap" }}>

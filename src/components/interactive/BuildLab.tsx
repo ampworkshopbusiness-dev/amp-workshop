@@ -18,6 +18,7 @@ import { planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue } from ".
 import { Slider, Tiles } from "./LimitLab";
 import { Scene } from "../anim/Scene";
 import { packTint } from "../anim/rig";
+import type { BuildRigSpec } from "../anim/types";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
@@ -451,10 +452,30 @@ export function BuildLab() {
     ];
   }, [plan, cr]);
 
+  /*
+   * The lab's own scene and the floating grip draw from this one object, so a picked tire or a
+   * mid-drive cannot show up in the big picture and be missing from the small one.
+   */
+  const rigSpec: BuildRigSpec = {
+    body: plan.frame.body,
+    tireDiameterIn: plan.wheel.tireDiameterIn,
+    frontTireDiameterIn: plan.frontWheel?.tireDiameterIn,
+    wattHours: plan.pack.wattHours,
+    volts: plan.pack.volts,
+    motorWatts: kit.watts,
+    motorKind: kit.kind === "mid" ? "mid" : "hub",
+    travelMm: plan.susp.travelMm,
+    rearTravelMm: plan.susp.rearMm,
+    rearShock: plan.frame.rearShock && plan.susp.rearMm > 0,
+    controllerAmps: ctrl.batteryAmps,
+    chainringTeeth: stockSprocket.front,
+    sprocketTeeth: plan.sprocket?.teeth ?? stockSprocket.rear,
+  };
+
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
       <LabResultCard id="build" results={resultCardData} visible={touched} />
-      <ThrottleSticker lab="build" topMph={plan.top.topMph} />
+      <ThrottleSticker lab="build" topMph={plan.top.topMph} rig={rigSpec} />
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">{p.h2}</h2>
@@ -482,21 +503,7 @@ export function BuildLab() {
               bare
               maxWidth={430}
               label={p.rigLabel}
-              rig={{
-                body: plan.frame.body,
-                tireDiameterIn: plan.wheel.tireDiameterIn,
-                frontTireDiameterIn: plan.frontWheel?.tireDiameterIn,
-                wattHours: plan.pack.wattHours,
-                volts: plan.pack.volts,
-                motorWatts: kit.watts,
-                motorKind: kit.kind === "mid" ? "mid" : "hub",
-                travelMm: plan.susp.travelMm,
-                rearTravelMm: plan.susp.rearMm,
-                rearShock: plan.frame.rearShock && plan.susp.rearMm > 0,
-                controllerAmps: ctrl.batteryAmps,
-                chainringTeeth: stockSprocket.front,
-                sprocketTeeth: plan.sprocket?.teeth ?? stockSprocket.rear,
-              }}
+              rig={rigSpec}
             />
             <RigLegend volts={plan.pack.volts} />
           </div>

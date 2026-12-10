@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { FrameBody } from "../../data/types";
-import type { SceneProps } from "./types";
+import type { BuildRigSpec, SceneProps } from "./types";
 import { GlowFilter } from "./lighting";
 
 const FRAME = "var(--line-strong)";
@@ -25,6 +25,24 @@ export function packTint(volts: number): string {
 /** The 26-inch wheel that every entry in the tire list is measured against. */
 const REF_R = 44;
 const REF_D = 26.2;
+
+/**
+ * The bike this site draws when nothing has been picked: the shop's own stock moped.
+ *
+ * One constant because the labs page preview, the mods lab and the throttle sticker all need it,
+ * and three copies of six numbers is how a drawing starts disagreeing with the arithmetic beside it.
+ */
+export const STOCK_RIG: BuildRigSpec = {
+  body: "moto",
+  tireDiameterIn: 26,
+  wattHours: 600,
+  volts: 48,
+  motorWatts: 750,
+  travelMm: 80,
+  rearTravelMm: 60,
+  rearShock: true,
+  controllerAmps: 25,
+};
 
 /** One bounce of the suspension. Travel in millimetres becomes drop in drawing units. */
 const BOUNCE = "2.6s";
@@ -818,7 +836,7 @@ const band = (step: number, travel: number) =>
  * The bounce is one 2.6s cycle: the frame drops onto the wheels by the picked travel,
  * recovers partway, drops again, and returns to exactly the frame it started from.
  */
-export function BuildRig({ label, rig }: SceneProps) {
+export function BuildRig({ label, rig, noScenery }: SceneProps) {
   const r = rig;
   const wheelR = r ? Math.max(30, Math.min(52, (r.tireDiameterIn / REF_D) * REF_R)) : REF_R;
   const frontWheelR = r?.frontTireDiameterIn
@@ -861,8 +879,11 @@ export function BuildRig({ label, rig }: SceneProps) {
   const batteryCooling = r?.batteryCooling ?? 0;
   const drivetrain = r?.drivetrain ?? 0;
   const weight = r?.weight ?? 0;
-  /* Field weakening spins the wheel faster - the motor is pushing past its voltage limit. */
-  const wheelSpinDur = field > 0 ? Math.max(0.4, 1 - field / 100) : 1;
+  /* Field weakening spins the wheel faster - the motor is pushing past its voltage limit.
+     The throttle sticker asks for a rate outright instead, where zero means parked. */
+  const spinPct = r?.spin;
+  const spinning = spinPct === undefined || spinPct > 0;
+  const wheelSpinDur = (spinPct ?? field) > 0 ? Math.max(0.4, 1 - (spinPct ?? field) / 100) : 1;
   /* Battery height scales with watt-hours: base 20, max 30 (1.5x), extending downwards */
   const packH = r ? Math.min(30, 20 + (Math.sqrt(Math.max(0, r.wattHours)) - 22) / 2.5) : 20;
   const bodyId = r ? r.body : "fat-tire";
@@ -988,7 +1009,7 @@ export function BuildRig({ label, rig }: SceneProps) {
   const bars = barsOf(g, bodyId);
 
   return (
-    <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+    <svg viewBox={noScenery ? "24 40 276 152" : "0 0 320 200"} role="img" aria-label={label}>
       <title>{label}</title>
       <defs>
         <GlowFilter id="hub-glow" stdDeviation={4} />
@@ -998,7 +1019,10 @@ export function BuildRig({ label, rig }: SceneProps) {
         </linearGradient>
       </defs>
 
-      {/* Outdoor scene background */}
+      {/* Outdoor scene background, which the sticker drops: at 182px wide a sun and three rows
+          of trees are mush, and the crop above already excludes the sky they live in. */}
+      {!noScenery && (
+        <>
       <rect x="0" y="0" width="320" height="200" fill="url(#sky-gradient)" />
       
       {/* Sun */}
@@ -1051,6 +1075,8 @@ export function BuildRig({ label, rig }: SceneProps) {
           ))}
         </g>
       </g>
+        </>
+      )}
 
       <path d={`M0 ${ground} H320`} stroke={FRAME} strokeWidth="1.6" />
       <ellipse cx={(rearAxle.x + frontAxle.x) / 2} cy={ground + 4} rx={wheelR * 3.1} ry="5" fill="rgb(0 0 0 / 0.45)" />
@@ -1059,7 +1085,7 @@ export function BuildRig({ label, rig }: SceneProps) {
       {[rearAxle, frontAxle].map((a, i) => {
         const r = i === 0 ? wheelR : frontWheelR;
         return (
-          <g key={i} className="vw-spin" style={{ animationDuration: `${(1 + i * 0.28) * wheelSpinDur}s` }}>
+          <g key={i} className={spinning ? "vw-spin" : undefined} style={{ animationDuration: `${(1 + i * 0.28) * wheelSpinDur}s` }}>
             <circle cx={a.x} cy={a.y} r={r} fill="none" stroke={STEEL} strokeWidth={i === 0 ? 8 : 7} />
             <circle cx={a.x} cy={a.y} r={r} fill="none" stroke={STRUCT} strokeWidth={i === 0 ? 8 : 7} strokeDasharray={`${r * 0.42} ${r * 0.42}`} />
             <circle cx={a.x} cy={a.y} r={r - 7} fill="none" stroke={STRUCT} strokeWidth="1.6" />

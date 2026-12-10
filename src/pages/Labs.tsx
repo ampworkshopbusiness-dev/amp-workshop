@@ -11,6 +11,7 @@ import { PackLab } from "../components/interactive/PackLab";
 import { BuildLab } from "../components/interactive/BuildLab";
 import { TuningLab } from "../components/interactive/TuningLab";
 import { ModsLab } from "../components/interactive/ModsLab";
+import { STOCK_RIG } from "../components/anim/rig";
 import { Scene } from "../components/anim/Scene";
 import { Prose } from "../components/ui/Prose";
 import { rich } from "../components/ui/Rich";
@@ -287,17 +288,7 @@ const PREVIEWS: Record<string, { animation: AnimationKey; fault?: string; label:
   mods: {
     animation: "build-rig",
     label: copy.labs.mods.sceneLabel,
-    rig: {
-      body: "moto",
-      tireDiameterIn: 26,
-      wattHours: 600,
-      volts: 48,
-      motorWatts: 750,
-      travelMm: 80,
-      rearTravelMm: 60,
-      rearShock: true,
-      controllerAmps: 25,
-    },
+    rig: STOCK_RIG,
   },
 };
 

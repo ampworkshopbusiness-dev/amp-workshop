@@ -5,6 +5,7 @@ import { batteryPacks } from "../../data/builds";
 import { useLabField } from "../../lib/customer";
 import { planMods, type ModsConfig } from "../../lib/modsModel";
 import { Scene } from "../anim/Scene";
+import { STOCK_RIG } from "../anim/rig";
 import { LabResultCard } from "./LabConversion";
 import { ThrottleSticker } from "./ThrottleSticker";
 import { PartSelect, brandCount, packOption } from "./PartSelect";
@@ -139,10 +140,13 @@ export function ModsLab() {
     ];
   }, [result, activeMods, totalCostRange]);
 
+  /* The stock bike with this lab's mods bolted on, shared by the scene and the grip sticker. */
+  const rigSpec = { ...STOCK_RIG, motorKind: "mid" as const, shunt, cooling, aero, field, batteryCooling: battery, drivetrain, weight };
+
   return (
     <div style={{ display: "grid", gap: 20 }}>
       <LabResultCard id="mods" results={resultCardData} visible={touched} />
-      <ThrottleSticker lab="mods" topMph={result.topMph} />
+      <ThrottleSticker lab="mods" topMph={result.topMph} rig={rigSpec} />
       <div style={{ display: "grid", gap: 10 }}>
         <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: "0.02em" }}>{p.title}</h3>
         <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}>{p.lede}</p>
@@ -382,25 +386,7 @@ export function ModsLab() {
             animation="build-rig"
             bare
             label={p.sceneLabel}
-            rig={{
-              body: "moto",
-              tireDiameterIn: 26,
-              wattHours: 600,
-              volts: 48,
-              motorWatts: 750,
-              motorKind: "mid",
-              travelMm: 80,
-              rearTravelMm: 60,
-              rearShock: true,
-              controllerAmps: 25,
-              shunt,
-              cooling,
-              aero,
-              field,
-              batteryCooling: battery,
-              drivetrain,
-              weight,
-            }}
+            rig={rigSpec}
           />
         </div>
       </div>
