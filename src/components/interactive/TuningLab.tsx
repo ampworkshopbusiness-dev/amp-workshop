@@ -34,6 +34,7 @@ import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
 import { Scene } from "../anim/Scene";
 import { LabResultCard } from "./LabConversion";
+import { packOption } from "./PartSelect";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -487,7 +488,7 @@ export function TuningLab() {
                   { id: "", label: bp.batteryNone },
                   ...batteryPacks
                     .filter((b) => !batteryBrandFilter || b.brand === batteryBrandFilter)
-                    .map((b) => ({ id: b.id, label: `${b.brand} ${b.model} · ${b.voltsLabel} ${b.ampHours}Ah` })),
+                    .map((b) => ({ id: b.id, label: packOption(b) }))
                 ]}
                 note={chosenBattery ? chosenBattery.note : TUNE_CONTROLS.pack.battery.does}
               />

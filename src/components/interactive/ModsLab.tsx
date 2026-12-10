@@ -1,10 +1,14 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { copy } from "../../data/copy";
 import { MOD_LIST, MODS_STOCK, type ModId } from "../../data/mods";
+import { batteryPacks } from "../../data/builds";
 import { useLabField } from "../../lib/customer";
 import { planMods, type ModsConfig } from "../../lib/modsModel";
 import { Scene } from "../anim/Scene";
 import { LabResultCard } from "./LabConversion";
+import { PartSelect, brandCount, packOption } from "./PartSelect";
+
+const bp = copy.labs.brandPick;
 
 const p = copy.labs.mods;
 
@@ -21,6 +25,27 @@ export function ModsLab() {
   const [field, setField] = useLabField("mods", "field", MODS_STOCK.field);
   const [battery, setBattery] = useLabField("mods", "battery", MODS_STOCK.battery);
   const [drivetrain, setDrivetrain] = useLabField("mods", "drivetrain", MODS_STOCK.drivetrain);
+
+  /*
+   * The pack the mods sit on. `battery` above is a mod level - a number of watts of cooling
+   * asked of the pack - so the named part is held under its own local name and written into the
+   * base config's `batteryId`, which is the key the build and tuning labs use for the same thing.
+   *
+   * Only the capacity is written. Every pack in the shop's table is 16S or more, and this lab's
+   * bike is a stock 13S BBS02 whose box tops out at 55V, so a pack's volts do not belong on this
+   * base no matter which one is picked. Sizing a controller to a bigger pack is the build lab's
+   * question, and asking it here would either clamp every pick or warn on all of them.
+   */
+  const [packId, setPackId] = useLabField("mods", "batteryId", "");
+  const [packAh, setPackAh] = useLabField("mods", "ampHours", MODS_STOCK.ampHours);
+  const [batteryBrandFilter, setBatteryBrandFilter] = useState("");
+  const namedPack = batteryPacks.find((b) => b.id === packId) ?? null;
+  const pickPack = (id: string) => {
+    const pack = batteryPacks.find((b) => b.id === id) ?? null;
+    setPackId(id);
+    if (!pack) return;
+    setPackAh(pack.ampHours);
+  };
 
   const setters: Record<ModId, (v: number) => void> = {
     shunt: setShunt,
@@ -40,11 +65,11 @@ export function ModsLab() {
         wheelId: MODS_STOCK.wheelId,
         frontWheelId: null,
         sprocketId: null,
-        batteryId: null,
+        batteryId: namedPack ? packId : null,
         frameId: MODS_STOCK.frameId,
         suspId: MODS_STOCK.suspId,
         series: MODS_STOCK.series,
-        ampHours: MODS_STOCK.ampHours,
+        ampHours: packAh,
         cruiseMph: MODS_STOCK.cruiseMph,
         weightLb: MODS_STOCK.weightLb,
         budgetUsd: 1800,
@@ -57,7 +82,7 @@ export function ModsLab() {
       battery,
       drivetrain,
     }),
-    [shunt, weight, cooling, aero, field, battery, drivetrain],
+    [shunt, weight, cooling, aero, field, battery, drivetrain, packId, packAh],
   );
 
   const result = planMods(cfg);
@@ -87,6 +112,8 @@ export function ModsLab() {
     setField(0);
     setBattery(0);
     setDrivetrain(0);
+    setPackId("");
+    setPackAh(MODS_STOCK.ampHours);
   };
 
   const touched = useMemo(() => {
@@ -97,9 +124,10 @@ export function ModsLab() {
       aero !== MODS_STOCK.aero ||
       field !== MODS_STOCK.field ||
       battery !== MODS_STOCK.battery ||
-      drivetrain !== MODS_STOCK.drivetrain
+      drivetrain !== MODS_STOCK.drivetrain ||
+      packId !== ""
     );
-  }, [shunt, weight, cooling, aero, field, battery, drivetrain]);
+  }, [shunt, weight, cooling, aero, field, battery, drivetrain, packId]);
 
   const resultCardData = useMemo(() => {
     return [
@@ -123,7 +151,7 @@ export function ModsLab() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gap: 18, gridTemplateColumns: "1fr 320px", alignItems: "start" }}>
+      <div className="lab-side">
         <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         <div className="panel-flat" style={{ padding: 13 }}>
@@ -173,6 +201,36 @@ export function ModsLab() {
             </div>
           </div>
         )}
+      </div>
+
+      <div style={{ display: "grid", gap: 12 }}>
+        <PartSelect
+          label={bp.batteryLabel}
+          value={batteryBrandFilter}
+          onChange={setBatteryBrandFilter}
+          items={[
+            { id: "", label: bp.all },
+            ...Array.from(new Set(batteryPacks.map((b) => b.brand))).map((x) => ({ id: x, label: x })),
+          ]}
+          note={brandCount(batteryBrandFilter, batteryPacks.filter((b) => b.brand === batteryBrandFilter).length, batteryPacks.length, bp.batteries)}
+        />
+        <PartSelect
+          label={bp.packLabel}
+          value={packId}
+          onChange={pickPack}
+          items={[
+            { id: "", label: bp.batteryNone },
+            ...batteryPacks
+              .filter((b) => !batteryBrandFilter || b.brand === batteryBrandFilter)
+              .map((b) => ({ id: b.id, label: packOption(b) }))
+          ]}
+          /*
+           * Not `namedPack.note`: those lines describe the pack as sold, including the voltage and
+           * the controller that wants it, and this lab keeps the stock box. A 96V sentence under a
+           * 48V rule reads like a contradiction.
+           */
+          note={bp.modsNote}
+        />
       </div>
 
       <div style={{ display: "grid", gap: 12 }}>

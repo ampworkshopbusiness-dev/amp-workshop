@@ -437,6 +437,22 @@ const { planTune, TUNE_DEFAULTS, controlValue, withControl, applyTuneChanges } =
 const { simulate, cruiseDraw, SETUP_LIMITS } = mods.speed;
 const tuneIssueCopy = mods.copy.copy.labs.tuning.panel.issues;
 
+/*
+ * The speed lab names packs as well, and it has its own envelopes rather than the build lab's.
+ * A cell count outside the series slider, or a resistance outside the ohm slider, would be
+ * clamped on the way in - the picker would look broken for a pack that is perfectly sound in the
+ * build lab, and the pin that shows the name would never settle.
+ */
+for (const pack of batteryPacks) {
+  const ohm = mods.model.packResistance(pack.ampHours);
+  if (pack.series < SETUP_LIMITS.cellsSeries[0] || pack.series > SETUP_LIMITS.cellsSeries[1]) {
+    fail(`batteryPacks/${pack.id}: ${pack.series}S is outside the speed lab's ${SETUP_LIMITS.cellsSeries.join("-")}S dial`);
+  }
+  if (ohm < SETUP_LIMITS.packOhm[0] || ohm > SETUP_LIMITS.packOhm[1]) {
+    fail(`batteryPacks/${pack.id}: ${pack.ampHours}Ah measures ${ohm}Ω, outside the speed lab's ${SETUP_LIMITS.packOhm.join("-")}Ω dial`);
+  }
+}
+
 const TUNE_FIGURE_KEYS = {
   overvolt: ["overvoltLead", "overvoltBody", "overvoltFig", "overvoltFig2"],
   wound: ["woundLead", "woundBody", "woundFig", "woundFig2"],

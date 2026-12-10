@@ -1914,6 +1914,24 @@ body.amp-picking main {
   letter-spacing: -0.02em;
 }
 
+/*
+ * A lab's controls in one column and its drawing in the other, once there is room for both.
+ * Written as a class rather than inline because an inline `1fr 320px` cannot collapse: on a
+ * 390px phone the fixed side rail eats the track and leaves the controls 12px wide.
+ */
+.lab-side {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .lab-side {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
 /* A bulleted list that is part of the page rather than inside an article.
    `list-style` is stated, not inherited: the preflight reset sets every list to `none`, so
    without this line a list is indented text with no marker, and the reader cannot see that the

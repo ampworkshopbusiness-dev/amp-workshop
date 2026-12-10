@@ -330,6 +330,22 @@ export const copy = {
        * un-pin a pick the same way. Kept out of one lab's panel so the two cannot drift.
        */
       batteryNone: "Size it myself (the ladder)",
+      /**
+       * The part row's own label, for the two labs without a panel copy of their own. The build
+       * lab and the tuning lab keep theirs beside their other controls, so this is the shared
+       * home only for the speed lab and the mods lab.
+       */
+      packLabel: "Battery pack",
+      speedNote:
+        "Naming a pack moves the cell count and the internal resistance to its numbers. The charge state below stays yours, because how full the pack gets is the question this lab asks.",
+      /**
+       * Says what the picker does and does not change, because in this lab it changes less than the
+       * name implies: every pack on the shelf is 16S or more and this bike's box is a stock 13S
+       * BBS02 rated to 55V, so the pack's volts cannot land on it. Better to admit that in one
+       * sentence than to warn on all 44 rows or quietly raise a voltage nobody asked for.
+       */
+      modsNote:
+        "The pack these mods sit on. Naming one sets the capacity the model runs on, so a bigger pack and a lighter frame are the same conversation. This lab keeps the stock 48V box, so the volts a pack was sold at stay the build lab's question.",
     },
     /** Keyed by lab id, which is why these are objects rather than an array. */
     items: {

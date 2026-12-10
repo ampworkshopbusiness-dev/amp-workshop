@@ -22,6 +22,7 @@ import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
 import { LabResultCard } from "./LabConversion";
+import { packOption } from "./PartSelect";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -556,7 +557,7 @@ export function BuildLab() {
                   .filter((b) => !batteryBrandFilter || b.brand === batteryBrandFilter)
                   .map((b) => ({
                     id: b.id,
-                    label: `${b.brand} ${b.model} · ${b.voltsLabel} ${b.ampHours}Ah`,
+                    label: packOption(b),
                     priceUsd: b.priceUsd ?? undefined,
                     itemColor: powerColor(b.series * buildEstimates.cellFullVolts * b.ampHours, 3000),
                   })),
