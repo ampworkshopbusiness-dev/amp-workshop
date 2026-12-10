@@ -504,6 +504,68 @@ const fairings: Record<FrameBody, (g: Geo, crown: Point, headTop: Point) => Reac
   ),
 };
 
+/**
+ * A saddle traced between its own nose and tail, forward end first.
+ *
+ * One helper over three anchor pairs rather than three freehand blobs, because the anchors
+ * come off the axle: pick a bigger tire and the saddle rides up with the frame instead of
+ * staying at the height it happened to be drawn at. `pad` is the cushion's thickness and
+ * `tailLift` is how far the back stands proud of the nose, which is what separates a flat
+ * dirt bike seat from a raked moped bench.
+ */
+const saddle = (nose: Point, tail: Point, pad: number, tailLift = 0): string => {
+  const n = (v: number) => v.toFixed(1);
+  const ty = tail.y - tailLift;
+  const mid = (nose.x + tail.x) / 2;
+  const crown = Math.min(nose.y, ty) - 1.5;
+  return [
+    `M${n(nose.x)} ${n(nose.y)}`,
+    `Q${n(mid)} ${n(crown)} ${n(tail.x)} ${n(ty)}`,
+    `L${n(tail.x - 1.5)} ${n(ty + pad)}`,
+    `Q${n(mid)} ${n(crown + pad + 1.5)} ${n(nose.x - pad * 0.8)} ${n(nose.y + pad * 0.6)}`,
+    "Z",
+  ].join(" ");
+};
+
+/**
+ * The saddle layer, per body - the same trick the plastic uses, and for the same reason.
+ *
+ * A seat used to be a six-unit bar laid into the metal, so the weight mod that takes it off
+ * could not reach it: strip the bike to 30 lb and the drawing still showed a saddle, because
+ * the saddle *was* the frame. It is its own layer now, opaque over the post it sits on, so the
+ * metal under it is hidden while it is bolted on and there is nothing left to reveal once the
+ * mod takes it. The post and the tail rail stay, because those are the parts you still have.
+ *
+ * Level 20 is the tier `src/data/mods.ts` prices as "fenders, heavy seat swapped", so the
+ * picture and the invoice come apart at the same number.
+ */
+const seats: Record<FrameBody, (g: Geo) => ReactNode> = {
+  /* A bicycle saddle: narrow at the nose, a wide flat back, level on its post. */
+  "fat-tire": (g) => {
+    const s = at(g, 60, 70);
+    return (
+      <>
+        {panel(saddle(at(g, 77, 67), at(g, 43, 69), 6, 2))}
+        {seam(`M${s.x - 14} ${s.y - 2} q10 -3 24 -3`)}
+      </>
+    );
+  },
+  /* A moped bench: long, flat, the back end swept up over the rear wheel. */
+  minibike: (g) => (
+    <>
+      {panel(saddle(at(g, 38, 48), at(g, -8, 45), 8, 3))}
+      {seam(`M${g.rearAxle.x - 4} ${g.rearAxle.y - 45} h34`)}
+    </>
+  ),
+  /* An e-moto seat: one flat run from the tank junction out over the tire, tail proud. */
+  moto: (g) => (
+    <>
+      {panel(saddle(at(g, 46, 58), at(g, 4, 62), 7, 3))}
+      {seam(`M${g.rearAxle.x + 8} ${g.rearAxle.y - 62} l30 2`)}
+    </>
+  ),
+};
+
 /** A stanchion that stays with the wheel while the body drops onto it. Cyan = suspension. */
 const stanchion = (g: Geo, top: Point, axle: Point, w = 6): ReactNode => (
   <>
@@ -539,8 +601,8 @@ const stanchion = (g: Geo, top: Point, axle: Point, w = 6): ReactNode => (
  * - Every point hangs off the rear axle or off `axis`, the steering line of a level bike.
  *   Nothing is a magic number in canvas space, so a bigger tire lifts the frame and a
  *   different front wheel leans the whole bike, and neither one can kink a fork.
- * - The plastic is a separate layer. Fenders, shrouds, the seat cowl, the rack and the
- *   kickstand are only ever drawn there. Strip them and they are gone, not revealed,
+ * - The removable trim is a separate layer. Fenders, shrouds, the seat cowl, the rack and
+ *   the kickstand are only ever drawn there. Strip them and they are gone, not revealed,
  *   because they were never part of the metal.
  */
 
@@ -565,8 +627,7 @@ const fatTireSprung = (g: Geo) => {
       {tube(`M${cluster.x} ${cluster.y} L${g.rearAxle.x} ${g.rearAxle.y}`, 3.4)}
       {tube(`M${bb.x} ${bb.y} L${g.rearAxle.x} ${g.rearAxle.y}`, 4.2)}
       {tube(`M${crown.x} ${crown.y} L${headTop.x} ${headTop.y}`, 6)}
-      {tube(`M${cluster.x - 2} ${cluster.y - 2} L${seatPost.x} ${seatPost.y}`, 3)}
-      {tube(`M${seatPost.x - 16} ${seatPost.y - 2} H${seatPost.x + 10}`, 6, STRUCT)}
+      {tube(`M${cluster.x - 2} ${cluster.y - 2} L${seatPost.x} ${seatPost.y + 4}`, 3)}
       {tube(`M${headTop.x} ${headTop.y} L${headTop.x - 6} ${headTop.y - 12}`, 3.4)}
       {tube(
         `M${headTop.x - 6} ${headTop.y - 12} Q${headTop.x - 20} ${headTop.y - 17} ${headTop.x - 30} ${headTop.y - 8}`,
@@ -576,6 +637,7 @@ const fatTireSprung = (g: Geo) => {
       {pack(g, g.packAt.x - g.packW / 2, g.packAt.y, g.motorWatts)}
       {controller(g, g.ctrlAt.x, g.ctrlAt.y)}
       {fairings["fat-tire"](g, crown, headTop)}
+      {on(g, 20) && seats["fat-tire"](g)}
     </>
   );
 };
@@ -606,8 +668,6 @@ const minibikeSprung = (g: Geo) => {
       {tube(`M${g.rearAxle.x} ${g.rearAxle.y} L${pivot.x} ${pivot.y}`, 4.6)}
       {coilShock(at(g, 32, 14), at(g, 44, 40), 3.5)}
       <circle cx={pivot.x} cy={pivot.y} r="3.2" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.6" />
-      {/* the bench, flat and long over the rear wheel */}
-      {tube(`M${g.rearAxle.x - 6} ${g.rearAxle.y - 42} H${g.rearAxle.x + 36}`, 7, STRUCT)}
       {tube(`M${headTop.x} ${headTop.y} L${headTop.x - 4} ${headTop.y - 20}`, 3.4)}
       {tube(
         `M${headTop.x - 4} ${headTop.y - 20} Q${headTop.x - 18} ${headTop.y - 26} ${headTop.x - 32} ${headTop.y - 18}`,
@@ -617,6 +677,7 @@ const minibikeSprung = (g: Geo) => {
       {pack(g, g.packAt.x - g.packW / 2, g.packAt.y, g.motorWatts)}
       {controller(g, g.ctrlAt.x, g.ctrlAt.y)}
       {fairings.minibike(g, crown, headTop)}
+      {on(g, 20) && seats.minibike(g)}
     </>
   );
 };
@@ -688,15 +749,15 @@ const motoSprung = (g: Geo) => {
       {tube(`M${g.rearAxle.x} ${g.rearAxle.y} L${pivot.x} ${pivot.y}`, 5.2)}
       {coilShock(at(g, 36, 16), at(g, 54, 46), 3.5)}
       <circle cx={pivot.x} cy={pivot.y} r="3.4" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
-      {/* the tail: a rail out over the rear axle with a flat seat on it */}
+      {/* the tail rail out over the rear axle - the saddle that rides on it is its own layer */}
       {tube(`M${pivot.x + 14} ${pivot.y - 42} L${g.rearAxle.x + 10} ${g.rearAxle.y - 48}`, 3.4)}
-      {tube(`M${pivot.x - 10} ${pivot.y - 48} L${g.rearAxle.x + 6} ${g.rearAxle.y - 42}`, 6, STRUCT)}
       {tube(`M${headTop.x} ${headTop.y} L${headTop.x - 5} ${headTop.y - 16}`, 3.4)}
       {tube(`M${headTop.x - 5} ${headTop.y - 16} H${headTop.x - 36}`, 3.4)}
       {tube(`M${peg.x} ${peg.y} h-11`, 4, FRAME)}
       {pack(g, g.packAt.x - g.packW / 2, g.packAt.y, g.motorWatts)}
       {controller(g, g.ctrlAt.x, g.ctrlAt.y)}
       {fairings.moto(g, crown, headTop)}
+      {on(g, 20) && seats.moto(g)}
     </>
   );
 };
