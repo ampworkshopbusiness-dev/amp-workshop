@@ -38,6 +38,7 @@ export interface BuildChoices {
   motorId: string;
   controllerId: string;
   wheelId: string;
+  frontWheelId: string | null;
   frameId: string;
   suspId: string;
   effortId: string;
@@ -53,6 +54,7 @@ export const BUILD_DEFAULTS: BuildChoices = {
   motorId: "qiwang-500",
   controllerId: "generic-48-30",
   wheelId: "w26",
+  frontWheelId: null,
   frameId: "fat-tire",
   suspId: "f80",
   effortId: "mid",
@@ -125,6 +127,7 @@ export interface BuildPlan {
   kit: MotorKit;
   ctrl: Controller;
   wheel: WheelChoice;
+  frontWheel: WheelChoice | null;
   frame: FrameChoice;
   susp: SuspensionChoice;
   effort: EffortChoice;
@@ -140,7 +143,7 @@ export interface BuildPlan {
 
 const kitOf = (id: string): MotorKit => motorKits.find((k) => k.id === id) ?? motorKits[0];
 const ctrlOf = (id: string): Controller => controllers.find((c) => c.id === id) ?? controllers[0];
-const wheelOf = (id: string): WheelChoice => wheelChoices.find((w) => w.id === id) ?? wheelChoices[4];
+const wheelOf = (id: string): WheelChoice => wheelChoices.find((w) => w.id === id) ?? wheelChoices[10];
 const frameOf = (id: string): FrameChoice => frames.find((f) => f.id === id) ?? frames[0];
 const suspOf = (id: string): SuspensionChoice => suspensions.find((s) => s.id === id) ?? suspensions[0];
 
@@ -169,6 +172,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
   const kit = kitOf(c.motorId);
   const ctrl = ctrlOf(c.controllerId);
   const wheel = wheelOf(c.wheelId);
+  const frontWheel = c.frontWheelId ? wheelOf(c.frontWheelId) : null;
   const frame = frameOf(c.frameId);
   const susp = suspOf(c.suspId);
   const effort = effortChoices.find((e) => e.id === c.effortId) ?? effortChoices[2];
@@ -207,7 +211,8 @@ export function planBuild(c: BuildChoices): BuildPlan {
 
   const top = simulate(setup);
   const wanted = Math.max(5, c.cruiseMph);
-  const mph = Math.min(wanted, Math.max(5, top.topMph * 0.99));
+  /* Cruise never exceeds what the bike can actually reach - at 36V a 15 kW motor tops out under 4 mph. */
+  const mph = Math.min(wanted, Math.max(1, top.topMph * 0.99));
   const d = cruiseDraw(setup, mph, effort.share);
   /** The same figure measured at the speed that was *asked for*, which is what a refusal is about. */
   const wish = cruiseDraw(setup, wanted, effort.share);
@@ -239,6 +244,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
     kit.addedWeightLb +
     ctrl.addedWeightLb +
     wheel.addedWeightLb +
+    (frontWheel ? frontWheel.addedWeightLb : 0) +
     susp.addedWeightLb +
     pack.weightLb +
     e.sundriesLb;
@@ -267,7 +273,14 @@ export function planBuild(c: BuildChoices): BuildPlan {
           ? `the $${e.packFloorUsd} prebuilt floor - small packs pay more per watt-hour`
           : `about $${e.pricePerWh} per watt-hour, prebuilt`,
     },
-    { label: "Wheel, tire and tube", usd: wheel.priceUsd, note: "leave it out if the kit arrives laced into a rim" },
+    {
+      label: frontWheel ? "Rear wheel, tire and tube" : "Wheel, tire and tube",
+      usd: wheel.priceUsd,
+      note: "leave it out if the kit arrives laced into a rim",
+    },
+    ...(frontWheel
+      ? [{ label: "Front wheel, tire and tube", usd: frontWheel.priceUsd, note: "the steering end - usually smaller on e-motos" }]
+      : []),
     { label: "Display, throttle, sensors, cabling", usd: e.sundriesUsd, note: "the line every budget build forgets" },
   ];
   const totalUsd = cost.reduce((n, l) => n + l.usd, 0);
@@ -307,6 +320,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
     kit,
     ctrl,
     wheel,
+    frontWheel,
     frame,
     susp,
     effort,

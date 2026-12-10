@@ -27,6 +27,7 @@ export const MODS_DEFAULTS: ModsConfig = {
     motorId: MODS_STOCK.motorId,
     controllerId: MODS_STOCK.controllerId,
     wheelId: MODS_STOCK.wheelId,
+    frontWheelId: null,
     frameId: MODS_STOCK.frameId,
     suspId: MODS_STOCK.suspId,
     effortId: MODS_STOCK.effortId,
