@@ -16,6 +16,7 @@ export const TUNE_STOCK = {
   controllerId: "bbs02-stock",
   wheelId: "w26",
   frontWheelId: null,
+  sprocketId: null,
   frameId: "fat-tire",
   suspId: "f80",
   effortId: "throttle",

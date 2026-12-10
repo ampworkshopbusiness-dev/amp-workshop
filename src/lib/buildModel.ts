@@ -22,12 +22,16 @@ import {
   effortChoices,
   frames,
   motorKits,
+  sprocketChoices,
+  stockSprocket,
+  stockSprocketId,
   suspensions,
   wheelChoices,
   type Controller,
   type EffortChoice,
   type FrameChoice,
   type MotorKit,
+  type SprocketChoice,
   type SuspensionChoice,
   type WheelChoice,
 } from "../data/builds";
@@ -41,6 +45,8 @@ export interface BuildChoices {
   frontWheelId: string | null;
   frameId: string;
   suspId: string;
+  /** The rear sprocket, or null to leave the kit's own gearing alone. */
+  sprocketId: string | null;
   effortId: string;
   series: number;
   ampHours: number;
@@ -56,6 +62,7 @@ export const BUILD_DEFAULTS: BuildChoices = {
   wheelId: "w26",
   frontWheelId: null,
   frameId: "fat-tire",
+  sprocketId: null,
   suspId: "f80",
   effortId: "mid",
   series: 13,
@@ -130,6 +137,10 @@ export interface BuildPlan {
   frontWheel: WheelChoice | null;
   frame: FrameChoice;
   susp: SuspensionChoice;
+  /** The rear sprocket, or null when the drive has no chain to re-size. */
+  sprocket: SprocketChoice | null;
+  /** How far the picked sprocket moves the kit's own reduction. 1 is stock. */
+  gearMult: number;
   effort: EffortChoice;
   pack: PackSpec;
   cruise: CruiseSpec;
@@ -146,6 +157,8 @@ const ctrlOf = (id: string): Controller => controllers.find((c) => c.id === id) 
 const wheelOf = (id: string): WheelChoice => wheelChoices.find((w) => w.id === id) ?? wheelChoices[10];
 const frameOf = (id: string): FrameChoice => frames.find((f) => f.id === id) ?? frames[0];
 const suspOf = (id: string): SuspensionChoice => suspensions.find((s) => s.id === id) ?? suspensions[0];
+const sprocketOf = (id: string): SprocketChoice =>
+  sprocketChoices.find((s) => s.id === id) ?? sprocketChoices.find((s) => s.id === stockSprocketId)!;
 
 /**
  * The same bike ridden four ways, so the biggest lever in a range figure is visible at
@@ -175,6 +188,14 @@ export function planBuild(c: BuildChoices): BuildPlan {
   const frontWheel = c.frontWheelId ? wheelOf(c.frontWheelId) : null;
   const frame = frameOf(c.frameId);
   const susp = suspOf(c.suspId);
+  /*
+   * A chain only exists behind a mid drive. A direct-drive hub turns the wheel with the
+   * motor, so there is nothing to re-size and the lab says so rather than quietly doing
+   * nothing. The multiplier is measured against the stock pairing, so a kit's advertised
+   * top speed stays exactly where the maker put it until the reader moves off it.
+   */
+  const sprocket = kit.kind === "mid" && c.sprocketId ? sprocketOf(c.sprocketId) : null;
+  const gearMult = sprocket ? sprocket.teeth / stockSprocket.rear : 1;
   const effort = effortChoices.find((e) => e.id === c.effortId) ?? effortChoices[2];
   const { size } = packOf(c.series);
   const e = buildEstimates;
@@ -197,7 +218,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
     phaseAmps: ctrl.phaseAmps,
     limiterMph: ctrl.limiterMph,
     kv: kit.kv,
-    ratio: kit.ratio,
+    ratio: kit.ratio * gearMult,
     windingOhm: kit.windingOhm,
     cellsSeries: c.series,
     cellVolts: e.cellRideVolts,
@@ -251,6 +272,18 @@ export function planBuild(c: BuildChoices): BuildPlan {
 
   const cost: CostLine[] = [
     { label: `${kit.kind === "mid" ? "Mid drive" : "Hub"} motor · ${kit.watts}W`, usd: kit.priceUsd, note: `${kit.watts.toLocaleString("en-US")}W motor, bare` },
+    ...(sprocket
+      ? [
+          {
+            label: `${sprocket.label} sprocket`,
+            usd: sprocket.priceUsd,
+            note:
+              sprocket.teeth === stockSprocket.rear
+                ? `the stock ${stockSprocket.rear}T on a ${stockSprocket.front}T countershaft`
+                : `${stockSprocket.front}T front, so this is ${gearMult > 1 ? "a lower" : "a taller"} gear than stock`,
+          },
+        ]
+      : []),
     { label: `${ctrl.brand} ${ctrl.model}`, usd: ctrl.priceUsd, note: `${ctrl.batteryAmps}A from the pack, ${ctrl.phaseAmps}A at the windings` },
     { label: `${frame.label} frame`, usd: frame.priceUsd, note: `clears up to ${frame.maxTireIn}" of tire` },
     {
@@ -323,6 +356,8 @@ export function planBuild(c: BuildChoices): BuildPlan {
     frontWheel,
     frame,
     susp,
+    sprocket,
+    gearMult,
     effort,
     pack,
     cruise,

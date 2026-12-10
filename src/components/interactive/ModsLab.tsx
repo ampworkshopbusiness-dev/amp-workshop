@@ -39,6 +39,7 @@ export function ModsLab() {
         controllerId: MODS_STOCK.controllerId,
         wheelId: MODS_STOCK.wheelId,
         frontWheelId: null,
+        sprocketId: null,
         frameId: MODS_STOCK.frameId,
         suspId: MODS_STOCK.suspId,
         effortId: MODS_STOCK.effortId,

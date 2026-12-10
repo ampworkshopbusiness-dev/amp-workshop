@@ -43,8 +43,19 @@ try {
   await server.close();
 }
 
-const { buildEstimates, controllers, effortChoices, frames, motorKits, suspensions, wheelChoices, buildSeries } =
-  mods.builds;
+const {
+  buildEstimates,
+  controllers,
+  effortChoices,
+  frames,
+  motorKits,
+  sprocketChoices,
+  stockSprocket,
+  stockSprocketId,
+  suspensions,
+  wheelChoices,
+  buildSeries,
+} = mods.builds;
 const { planBuild, BUILD_DEFAULTS, stockControllerOf } = mods.model;
 const { packOf } = mods.packs;
 const issueCopy = mods.copy.copy.labs.build.panel.issues;
@@ -132,8 +143,10 @@ function check(choices) {
     fail(`${tag}: cruise ${plan.cruise.mph} exceeds top ${plan.top.topMph}`);
   }
   if (plan.cost.totalUsd !== plan.cost.lines.reduce((n, l) => n + l.usd, 0)) fail(`${tag}: bill does not add up`);
-  /* Seven lines, plus one when a separate front wheel was picked. */
-  const wantLines = 7 + (choices.frontWheelId ? 1 : 0);
+  /* Seven lines, plus one for a separate front wheel and one for a chosen sprocket.
+     The sprocket line only exists behind a chain, so a hub build must not grow it. */
+  const chained = motorKits.find((k) => k.id === choices.motorId)?.kind === "mid";
+  const wantLines = 7 + (choices.frontWheelId ? 1 : 0) + (choices.sprocketId && chained ? 1 : 0);
   if (plan.cost.lines.length !== wantLines) fail(`${tag}: expected ${wantLines} cost lines, got ${plan.cost.lines.length}`);
 
   const kinds = new Set(plan.issues.map((i) => i.kind));
@@ -191,6 +204,7 @@ function check(choices) {
   if (plan.cruise.clamped && !kinds.has("clamped") && !kinds.has("starved")) {
     fail(`${tag}: speed was clamped with no card to say so`);
   }
+  return plan;
 }
 
 /*
@@ -291,6 +305,61 @@ for (const kit of motorKits) {
       check({ ...BUILD_DEFAULTS, motorId: kit.id, frameId: frame.id, wheelId: rearId, frontWheelId: frontId, series: kit.sMin });
     }
   }
+}
+
+/*
+ * Pass five: the rear sprocket. A chain is the one part in this lab that trades speed for
+ * pull without touching volts, amps or watts, so two things have to hold and neither is
+ * obvious from the code: the top speed must fall as the teeth go up, and a hub build must
+ * ignore the picker completely rather than half-applying it.
+ */
+const gearedKit = motorKits.find((k) => k.kind === "mid");
+if (!gearedKit) fail("sprocket: no mid-drive kit exists, so this pass gated nothing");
+let lastTop = Infinity;
+let firstTop = 0;
+let geared = 0;
+for (const s of sprocketChoices) {
+  const plan = check({ ...BUILD_DEFAULTS, motorId: gearedKit.id, sprocketId: s.id, series: gearedKit.sMin });
+  if (!plan) continue;
+  geared += 1;
+  if (geared === 1) firstTop = plan.top.topMph;
+  if (plan.top.topMph > lastTop + 0.01) fail(`sprocket: ${s.teeth}T tops out above the smaller sprocket before it`);
+  lastTop = plan.top.topMph;
+  if (plan.setup.ratio !== gearedKit.ratio * (s.teeth / stockSprocket.rear)) {
+    fail(`sprocket: ${s.teeth}T did not reach the maths (ratio ${plan.setup.ratio})`);
+  }
+}
+if (geared !== sprocketChoices.length) fail(`sprocket: only ${geared} of ${sprocketChoices.length} sizes were gated`);
+/*
+ * Monotonic is not enough: a picker whose whole range lands on the same number is a picker
+ * that does nothing. The two ends have to be visibly different bikes, or the teeth are
+ * decoration.
+ */
+if (firstTop - lastTop < 3) fail(`sprocket: 40T to 58T only moved the top speed ${(firstTop - lastTop).toFixed(1)} mph`);
+/*
+ * The picker's default and the model's fallback both name the stock row by id, so that id
+ * has to resolve. A dangling one silently lands a build on the wrong gearing.
+ */
+const stockRow = sprocketChoices.find((s) => s.id === stockSprocketId);
+if (!stockRow) fail(`sprocket: stockSprocketId "${stockSprocketId}" is not in the table`);
+else if (stockRow.teeth !== stockSprocket.rear) fail(`sprocket: stockSprocketId points at ${stockRow.teeth}T, not the stock ${stockSprocket.rear}T`);
+/*
+ * Only the stock row is free, because only that one is already bolted on. A $0 non-stock row
+ * would be a price nobody listed, and a priced stock row would charge a reader $35 to return
+ * to the gearing they started with.
+ */
+if (stockRow && stockRow.priceUsd) {
+  fail(`sprocket: the stock ${stockRow.teeth}T row costs $${stockRow.priceUsd}, so going back to stock is not free`);
+}
+for (const s of sprocketChoices) {
+  if (s.id === stockSprocketId) continue;
+  if (!s.priceUsd) fail(`sprocket: ${s.label} is priced $0 but is not the size the kit ships with`);
+}
+for (const hubKit of motorKits.filter((k) => k.kind === "hub-dd")) {
+  const plan = check({ ...BUILD_DEFAULTS, motorId: hubKit.id, sprocketId: sprocketChoices[0].id, series: hubKit.sMin });
+  if (!plan) continue;
+  if (plan.setup.ratio !== hubKit.ratio) fail(`sprocket: a ${hubKit.model} has no chain, but the picker moved its ratio`);
+  if (plan.sprocket) fail(`sprocket: a ${hubKit.model} was given a sprocket line anyway`);
 }
 
 /* Every pack name the picker shows must exist in the ladder the labs snap to. */for (const series of buildSeries) {

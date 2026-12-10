@@ -4,6 +4,9 @@ import {
   controllers,
   effortChoices,
   motorKits,
+  sprocketChoices,
+  stockSprocket,
+  stockSprocketId,
   suspensions,
   wheelChoices,
   buildEstimates,
@@ -402,6 +405,7 @@ export function BuildLab() {
   const [wheelId, setWheelId] = useLabField("build", "wheelId", BUILD_DEFAULTS.wheelId);
   const [frontWheelId, setFrontWheelId] = useLabField("build", "frontWheelId", BUILD_DEFAULTS.frontWheelId ?? "");
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
+  const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
   const [effortId, setEffortId] = useLabField("build", "effortId", BUILD_DEFAULTS.effortId);
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
   const [ampHours, setAmpHours] = useLabField("build", "ampHours", BUILD_DEFAULTS.ampHours);
@@ -423,6 +427,7 @@ export function BuildLab() {
         frontWheelId: frontWheelId || null,
         frameId,
         suspId,
+        sprocketId: sprocketId || null,
         effortId,
         series,
         ampHours,
@@ -430,7 +435,7 @@ export function BuildLab() {
         weightLb,
         budgetUsd,
       }),
-    [motorId, controllerId, wheelId, frontWheelId, suspId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const rows = useMemo(
     () => effortRanges(plan.setup, plan.cruise.mph, plan.pack.usableWh),
@@ -454,6 +459,7 @@ export function BuildLab() {
     setWheelId(BUILD_DEFAULTS.wheelId);
     setFrontWheelId(BUILD_DEFAULTS.frontWheelId ?? "");
     setSuspId(BUILD_DEFAULTS.suspId);
+    setSprocketId(BUILD_DEFAULTS.sprocketId ?? "");
     setEffortId(BUILD_DEFAULTS.effortId);
     setSeries(BUILD_DEFAULTS.series);
     setAmpHours(BUILD_DEFAULTS.ampHours);
@@ -506,6 +512,7 @@ export function BuildLab() {
       wheelId !== BUILD_DEFAULTS.wheelId ||
       frontWheelId !== (BUILD_DEFAULTS.frontWheelId ?? "") ||
       suspId !== BUILD_DEFAULTS.suspId ||
+      sprocketId !== (BUILD_DEFAULTS.sprocketId ?? "") ||
       effortId !== BUILD_DEFAULTS.effortId ||
       series !== BUILD_DEFAULTS.series ||
       ampHours !== BUILD_DEFAULTS.ampHours ||
@@ -513,7 +520,7 @@ export function BuildLab() {
       weightLb !== BUILD_DEFAULTS.weightLb ||
       budgetUsd !== BUILD_DEFAULTS.budgetUsd
     );
-  }, [motorId, controllerId, wheelId, frontWheelId, suspId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
+  }, [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
 
   const resultCardData = useMemo(() => {
     return [
@@ -566,6 +573,8 @@ export function BuildLab() {
                 rearTravelMm: plan.susp.rearMm,
                 rearShock: plan.frame.rearShock && plan.susp.rearMm > 0,
                 controllerAmps: ctrl.batteryAmps,
+                chainringTeeth: stockSprocket.front,
+                sprocketTeeth: plan.sprocket?.teeth ?? stockSprocket.rear,
               }}
             />
             <RigLegend volts={plan.pack.volts} />
@@ -658,6 +667,20 @@ export function BuildLab() {
               note={plan.susp.note}
               hint={p.suspHint}
             />
+            {kit.kind === "mid" ? (
+              <Pick
+                label={p.pickers.sprocket}
+                items={sprocketChoices.map((s) => ({ id: s.id, label: s.label, priceUsd: s.priceUsd }))}
+                value={sprocketId || stockSprocketId}
+                onPick={setSprocketId}
+                accent={VOLT}
+                spec={`${stockSprocket.front}T front / ${plan.sprocket?.teeth ?? stockSprocket.rear}T rear · ${p.gearRatioBefore}${plan.setup.ratio.toFixed(2)}:1`}
+                note={plan.sprocket?.note ?? p.sprocketStockNote}
+                hint={p.sprocketHint}
+              />
+            ) : (
+              <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>{p.sprocketNoChain}</p>
+            )}
           </Group>
 
           <Group title={p.groups.battery}>

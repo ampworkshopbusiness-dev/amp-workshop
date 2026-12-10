@@ -1161,6 +1161,54 @@ export const wheelChoices: WheelChoice[] = [
   { id: "w29", label: '29×2.35"', tireDiameterIn: 28.9, widthIn: 2.35, crr: 0.009, priceUsd: 155, addedWeightLb: 7.2, note: "Fastest per motor rpm, and the most likely to rub a fork." },
 ];
 
+export interface SprocketChoice {
+  id: string;
+  label: string;
+  /** Rear sprocket teeth. The countershaft sprocket stays where the maker put it. */
+  teeth: number;
+  priceUsd: number;
+  note: string;
+}
+
+/**
+ * What a mid-drive e-moto ships with: 14 teeth on the countershaft, 44 on the rear.
+ *
+ * Sur-Ron sells the 14T as the Light Bee's secondary drive sprocket and lists 44T as the
+ * stock rear, and the aftermarket makes rears from 40 to 64 on the same chain, so the
+ * picker spans that range instead of inventing one.
+ */
+export const stockSprocket = { front: 14, rear: 44 };
+
+/**
+ * The rear sprocket, which is the end people actually change: it is the cheaper part, it
+ * is the one that can rub the tire, and a tooth off the front is worth roughly three off
+ * the back.
+ *
+ * The price does not move with the tooth count because the listings do not either - Warp 9
+ * sells 40 to 64 teeth from $35, one casting in ten sizes, as of December 2025. What moves
+ * is the gearing, and the speed maths is what says so. The stock size is free because it is
+ * already bolted on: picking it has to land the build back where it started, not cost $35.
+ */
+export const sprocketChoices: SprocketChoice[] = [
+  { id: "t40", label: "40T rear", teeth: 40, priceUsd: 35, note: "Tallest gear here. More of the motor's revs go into speed, none into pull." },
+  { id: "t42", label: "42T rear", teeth: 42, priceUsd: 35, note: "A small step up the range, for a bike that only ever runs flat road." },
+  { id: "t44", label: "44T rear - stock", teeth: 44, priceUsd: 0, note: "The pairing the maker advertises the top speed against, already on the bike - so nothing to buy and nothing changes." },
+  { id: "t46", label: "46T rear", teeth: 46, priceUsd: 35, note: "The first size that starts to buy back acceleration." },
+  { id: "t48", label: "48T rear", teeth: 48, priceUsd: 35, note: "Where the Light Bee X and most 72V builds land." },
+  { id: "t50", label: "50T rear", teeth: 50, priceUsd: 35, note: "Hill country. The speedometer reads lower and the motor reads cooler." },
+  { id: "t52", label: "52T rear", teeth: 52, priceUsd: 35, note: "Heavy rider, steep grade, or a bike that was geared too tall at the factory." },
+  { id: "t54", label: "54T rear", teeth: 54, priceUsd: 35, note: "Top speed gives up a lot here to buy a little pull." },
+  { id: "t56", label: "56T rear", teeth: 56, priceUsd: 35, note: "Trailing gear. Check the tire clears the sprocket before you buy it." },
+  { id: "t58", label: "58T rear", teeth: 58, priceUsd: 35, note: "The biggest the aftermarket makes. A long chain and a low top speed." },
+];
+
+/**
+ * The entry that means "leave the kit's gearing alone". Found from the table rather than
+ * written out, so a picker default and the stock row cannot drift apart.
+ */
+export const stockSprocketId =
+  sprocketChoices.find((s) => s.teeth === stockSprocket.rear)?.id ?? sprocketChoices[0].id;
+
 export interface EffortChoice {
   id: string;
   label: string;
