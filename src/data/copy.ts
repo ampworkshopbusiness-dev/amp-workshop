@@ -347,6 +347,27 @@ export const copy = {
       modsNote:
         "The pack these mods sit on. Naming one sets the capacity the model runs on, so a bigger pack and a lighter frame are the same conversation. This lab keeps the stock 48V box, so the volts a pack was sold at stay the build lab's question.",
     },
+    /**
+     * The floating twist-grip every lab shows. One set of words serves all four because the
+     * control is identical in each; only the speed it quotes changes.
+     */
+    throttle: {
+      title: "Throttle",
+      /**
+       * Says which number is which, because the sticker's figure and the lab's figure are not the
+       * same claim: the lab describes the bike, the sticker describes where the grip is right now.
+       * Kept to one short line - the card is 200px wide and the hint wraps in front of the reader.
+       */
+      hint: "Drag up for more twist. The grip turns with your finger.",
+      gripWord: "grip",
+      atFull: "at full twist",
+      /** The X does not delete the sticker, it stops it following the page, so it must not read as "close". */
+      dockTip: "Leave it in the page",
+      pinTip: "Let it follow the page",
+      /** Screen-reader label, with the percent appended by the control. */
+      sliderBefore: "Throttle twist, ",
+      sliderAfter: " percent",
+    },
     /** Keyed by lab id, which is why these are objects rather than an array. */
     items: {
       limits: {

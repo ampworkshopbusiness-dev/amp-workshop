@@ -22,6 +22,7 @@ import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
 import { LabResultCard } from "./LabConversion";
+import { ThrottleSticker } from "./ThrottleSticker";
 import { packOption } from "./PartSelect";
 
 const VOLT = "var(--volt)";
@@ -453,6 +454,7 @@ export function BuildLab() {
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
       <LabResultCard id="build" results={resultCardData} visible={touched} />
+      <ThrottleSticker lab="build" topMph={plan.top.topMph} />
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">{p.h2}</h2>
