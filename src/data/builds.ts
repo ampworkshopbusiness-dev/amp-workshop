@@ -1209,25 +1209,13 @@ export const sprocketChoices: SprocketChoice[] = [
 export const stockSprocketId =
   sprocketChoices.find((s) => s.teeth === stockSprocket.rear)?.id ?? sprocketChoices[0].id;
 
-export interface EffortChoice {
-  id: string;
-  label: string;
-  /** The share of the power at the wheel that comes from the battery rather than your legs. */
-  share: number;
-  note: string;
-}
-
-/**
- * The single biggest swing factor in a range figure, and the one nobody puts on a
- * spec sheet. A rider supplying half the watts doubles the miles; a throttle-only
- * rider gets the number printed on nothing at all.
+/*
+ * There used to be an `effortChoices` table here with four rows, and every lab let you
+ * pick one. It is gone: the labs are throttle-only now, so `cruiseDraw()` in
+ * `speedModel.ts` takes no assist argument at all. Keeping a list whose only legal value
+ * was "throttle" would have left a picker that could only be wrong, and a range figure that
+ * flattered every build by crediting legs the shop's bikes do not use.
  */
-export const effortChoices: EffortChoice[] = [
-  { id: "throttle", label: "Throttle only", share: 1, note: "Legs resting. This is the worst-case range, and the one a maker's claim usually hides." },
-  { id: "high", label: "High assist", share: 0.78, note: "Pedaling lightly, letting the motor do most of it." },
-  { id: "mid", label: "Middle assist", share: 0.55, note: "A fair share each way. Closest to how most people actually commute." },
-  { id: "low", label: "Low assist", share: 0.34, note: "You are exercising; the battery is a hill-and-headwind helper." },
-];
 
 /**
  * Frames, by what they physically accept.

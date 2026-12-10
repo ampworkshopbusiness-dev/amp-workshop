@@ -31,7 +31,6 @@ export const MODS_DEFAULTS: ModsConfig = {
     sprocketId: null,
     frameId: MODS_STOCK.frameId,
     suspId: MODS_STOCK.suspId,
-    effortId: MODS_STOCK.effortId,
     series: MODS_STOCK.series,
     ampHours: MODS_STOCK.ampHours,
     cruiseMph: MODS_STOCK.cruiseMph,
@@ -174,7 +173,7 @@ function motorTempRise(base: BuildChoices, mods: Omit<ModsConfig, "base">): numb
 function packTempRise(base: BuildChoices, mods: Omit<ModsConfig, "base">): number {
   const plan = planBuild(base);
   const setup = plan.setup;
-  const cruise = cruiseDraw(setup, base.cruiseMph, 0); // throttle only
+  const cruise = cruiseDraw(setup, base.cruiseMph);
 
   // Base temp rise: 40°F at typical cruise
   let rise = 40 * (cruise.packW / 500); // scale with power
@@ -217,8 +216,8 @@ export function planMods(config: ModsConfig): ModsResult {
   const baseTop = simulate(baseSetup);
   const modTop = simulate(modSetup);
 
-  const baseCruise = cruiseDraw(baseSetup, config.base.cruiseMph, 0);
-  const modCruise = cruiseDraw(modSetup, config.base.cruiseMph, 0);
+  const baseCruise = cruiseDraw(baseSetup, config.base.cruiseMph);
+  const modCruise = cruiseDraw(modSetup, config.base.cruiseMph);
 
   const baseWhPerMile = baseCruise.packW / Math.max(1, config.base.cruiseMph);
   const modWhPerMile = modCruise.packW / Math.max(1, config.base.cruiseMph);

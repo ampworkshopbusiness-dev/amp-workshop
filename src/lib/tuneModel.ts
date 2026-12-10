@@ -14,7 +14,6 @@
 import {
   buildEstimates,
   controllers,
-  effortChoices,
   frames,
   motorKits,
   wheelChoices,
@@ -197,7 +196,7 @@ function figures(cfg: TuneConfig): TuneFigures {
   const b = bike(cfg);
   const top = simulate(b.setup);
   const rangeMph = Math.max(5, cfg.cruiseMph);
-  const d = cruiseDraw(b.setup, rangeMph, b.effort.share);
+  const d = cruiseDraw(b.setup, rangeMph);
   const whPerMile = d.packW / Math.max(1, rangeMph);
   const rangeHeld = top.topMph >= rangeMph - 0.05 && d.holds && !d.starved;
   return {
@@ -247,7 +246,6 @@ const CONTROL_KEY: Record<string, keyof TuneConfig> = {
   controller: "controllerId",
   wheel: "wheelId",
   frame: "frameId",
-  effort: "effortId",
   posture: "postureId",
   gear: "ratioMult",
   pressure: "pressurePsi",
@@ -348,9 +346,6 @@ export function withControl(cfg: TuneConfig, id: string, value: number | string)
     case "gear":
       next.ratioMult = Number(value);
       break;
-    case "effort":
-      next.effortId = String(value);
-      break;
     case "cruiseMph":
       next.cruiseMph = Number(value);
       break;
@@ -419,8 +414,6 @@ function extremeValues(cfg: TuneConfig, id: string, objective: TuneObjectiveId):
     }
     case "posture":
       return pickValues(cfg.postureId, TUNE_POSTURES.map((p) => p.id));
-    case "effort":
-      return objective === "range" ? pickValues(cfg.effortId, effortChoices.map((e) => e.id)) : [];
     case "motor":
       return pickValues(cfg.motorId, motorKits.map((m) => m.id));
     case "controller":

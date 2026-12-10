@@ -2,7 +2,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import {
   buildEstimates,
   controllers,
-  effortChoices,
   motorKits,
   wheelChoices,
 } from "../../data/builds";
@@ -159,8 +158,6 @@ function valueText(id: string, value: number | string): string {
       return partLabel(controllers.find((c) => c.id === value) ?? controllers[0]);
     case "wheel":
       return wheelChoices.find((w) => w.id === value)?.label ?? String(value);
-    case "effort":
-      return effortChoices.find((e) => e.id === value)?.label ?? String(value);
     case "posture":
       return TUNE_POSTURES.find((posture) => posture.id === value)?.label ?? String(value);
     case "series":
@@ -246,7 +243,6 @@ export function TuningLab() {
   const [motor, setMotor] = useLabField("tuning", "motor", TUNE_DEFAULTS.motorId);
   const [controller, setController] = useLabField("tuning", "controller", TUNE_DEFAULTS.controllerId);
   const [wheel, setWheel] = useLabField("tuning", "wheel", TUNE_DEFAULTS.wheelId);
-  const [effort, setEffort] = useLabField("tuning", "effort", TUNE_DEFAULTS.effortId);
   const [posture, setPosture] = useLabField("tuning", "posture", TUNE_DEFAULTS.postureId);
   const [series, setSeries] = useLabField("tuning", "series", TUNE_DEFAULTS.series);
   const [ampHours, setAmpHours] = useLabField("tuning", "ampHours", TUNE_DEFAULTS.ampHours);
@@ -274,7 +270,6 @@ export function TuningLab() {
       frontWheelId: null,
       sprocketId: null,
       frameId: "dirt",
-      effortId: effortChoices.some((e) => e.id === effort) ? effort : TUNE_DEFAULTS.effortId,
       postureId: TUNE_POSTURES.some((item) => item.id === posture) ? posture : TUNE_DEFAULTS.postureId,
       series: TUNE_SERIES.includes(series) ? series : TUNE_DEFAULTS.series,
       ampHours,
@@ -289,7 +284,7 @@ export function TuningLab() {
       suspId: TUNE_DEFAULTS.suspId,
       budgetUsd: TUNE_DEFAULTS.budgetUsd,
     }),
-    [motor, controller, wheel, effort, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph],
+    [motor, controller, wheel, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph],
   );
 
   const rawTarget = objective === "speed" ? speedTarget : objective === "torque" ? torqueTarget : objective === "power" ? powerTarget : rangeTarget;
@@ -301,7 +296,6 @@ export function TuningLab() {
     setMotor(next.motorId);
     setController(next.controllerId);
     setWheel(next.wheelId);
-    setEffort(next.effortId);
     setPosture(next.postureId);
     setSeries(next.series);
     setAmpHours(next.ampHours);
@@ -325,7 +319,6 @@ export function TuningLab() {
   const chosenMotor = motorKits.find((m) => m.id === cfg.motorId) ?? motorKits[0];
   const chosenController = controllers.find((c) => c.id === cfg.controllerId) ?? controllers[0];
   const chosenWheel = wheelChoices.find((w) => w.id === cfg.wheelId) ?? wheelChoices[4];
-  const chosenEffort = effortChoices.find((e) => e.id === cfg.effortId) ?? effortChoices[0];
   const seriesIndex = Math.max(0, TUNE_SERIES.indexOf(cfg.series));
   const currentValue = plan.now[TUNE_OBJECTIVES[objective].figure];
   const benchValue = plan.bench.now[TUNE_OBJECTIVES[objective].figure];
@@ -350,7 +343,6 @@ export function TuningLab() {
       motor !== TUNE_DEFAULTS.motorId ||
       controller !== TUNE_DEFAULTS.controllerId ||
       wheel !== TUNE_DEFAULTS.wheelId ||
-      effort !== TUNE_DEFAULTS.effortId ||
       posture !== TUNE_DEFAULTS.postureId ||
       series !== TUNE_DEFAULTS.series ||
       ampHours !== TUNE_DEFAULTS.ampHours ||
@@ -363,7 +355,7 @@ export function TuningLab() {
       gear !== TUNE_DEFAULTS.ratioMult ||
       cruiseMph !== TUNE_DEFAULTS.cruiseMph
     );
-  }, [motor, controller, wheel, effort, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph]);
+  }, [motor, controller, wheel, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph]);
 
   const resultCardData = useMemo(() => {
     const nowMph = plan.now.mph;
@@ -564,9 +556,6 @@ export function TuningLab() {
             <Field hot={hot.has("weight")}>
               <Slider label={TUNE_CONTROLS.rider.weight.label} value={cfg.weightLb} min={120} max={400} step={5} unit={p.units.weight} accent={VOLT} onChange={(value) => setControl("weight", value)} />
             </Field>
-            <Field hot={hot.has("effort")}>
-              <Pick label={TUNE_CONTROLS.rider.effort.label} value={cfg.effortId} onPick={(value) => setControl("effort", value)} items={effortChoices.map((e) => ({ id: e.id, label: e.label }))} note={chosenEffort.note} />
-            </Field>
             <Field hot={hot.has("cruiseMph")}>
               <Slider label={TUNE_CONTROLS.rider.cruiseMph.label} value={cfg.cruiseMph} min={8} max={55} unit={p.units.speed} accent={BLUE} onChange={(value) => setControl("cruiseMph", value)} hint={TUNE_CONTROLS.rider.cruiseMph.verdict} />
             </Field>
@@ -639,7 +628,7 @@ export function TuningLab() {
                     </div>
                   )}
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <span className="chip" style={{ fontSize: 11, textTransform: "none", letterSpacing: 0 }}>{hint.controlId === "limiter" || hint.controlId === "pressure" || hint.controlId === "posture" || hint.controlId === "effort" || hint.controlId === "cruiseMph" ? p.hints.settingTag : p.hints.partTag}</span>
+                    <span className="chip" style={{ fontSize: 11, textTransform: "none", letterSpacing: 0 }}>{hint.controlId === "limiter" || hint.controlId === "pressure" || hint.controlId === "posture" || hint.controlId === "cruiseMph" ? p.hints.settingTag : p.hints.partTag}</span>
                     <button type="button" className="btn" onClick={() => applyCfg(hint.next)} style={{ padding: "8px 12px", minHeight: 40, fontSize: 12.8, borderColor: `color-mix(in oklab, ${WARN} 55%, transparent)`, color: "var(--warn-soft)" }}>{p.hints.tryCta}</button>
                     {amazonSearch && (
                       <a href={affiliateUrl(amazonSearch)} target="_blank" rel="noopener noreferrer sponsored" className="btn" style={{ padding: "8px 12px", minHeight: 40, fontSize: 12.8, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, borderColor: `color-mix(in oklab, var(--volt) 55%, transparent)`, color: "var(--volt-soft)" }}>

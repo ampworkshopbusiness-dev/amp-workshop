@@ -46,7 +46,6 @@ try {
 const {
   buildEstimates,
   controllers,
-  effortChoices,
   frames,
   motorKits,
   sprocketChoices,
@@ -107,7 +106,6 @@ const FIGURE_KEYS = {
   light: ["lightLead", "lightBody", "lightFig", "lightFig2"],
   starved: ["starvedLead", "starvedBody", "starvedFig", "starvedFig2"],
   clamped: ["clampedLead", "clampedBody", "clampedFig", "clampedFig2"],
-  effort: ["effortLead", "effortBody", "effortFig"],
   rough: ["roughLead", "roughBody", "roughFig"],
 };
 
@@ -165,7 +163,6 @@ function check(choices) {
   const ctrl = controllers.find((c) => c.id === choices.controllerId);
   const wheel = wheelChoices.find((w) => w.id === choices.wheelId);
   const frame = frames.find((f) => f.id === choices.frameId);
-  const effort = effortChoices.find((e) => e.id === choices.effortId);
   /*
    * One decimal, matching `planBuild`. Rounding to a whole volt here hid a real mismatch: a 22S
    * pack charges to 92.4 against a controller rated to 92, which is the case the card exists for
@@ -191,8 +188,6 @@ function check(choices) {
 
   /* clamped and starved are the model's own conclusions, so they are checked for coherence. */
   if (kinds.has("starved") && kinds.has("clamped")) fail(`${tag}: starved and clamped both fired`);
-  if (kinds.has("effort") && effort.share >= 1) fail(`${tag}: effort warning on full assist`);
-  if (kinds.has("effort") && plan.cruise.riderW <= 260) fail(`${tag}: effort warning under 260W`);
   for (const kind of ["starved", "clamped"]) {
     if (kinds.has(kind) && plan.cruise.mph > choices.cruiseMph) fail(`${tag}: ${kind} fired without a clamp`);
   }
@@ -240,17 +235,14 @@ for (const kit of motorKits) {
 for (const kit of motorKits) {
   for (const ctrl of controllers) {
     for (const series of buildSeries) {
-      for (const el of effortChoices) {
-        for (const cruiseMph of [10, 20, 28, 40, 55]) {
-          check({
-            ...BUILD_DEFAULTS,
-            motorId: kit.id,
-            controllerId: ctrl.id,
-            effortId: el.id,
-            cruiseMph,
-            series,
-          });
-        }
+      for (const cruiseMph of [10, 20, 28, 40, 55]) {
+        check({
+          ...BUILD_DEFAULTS,
+          motorId: kit.id,
+          controllerId: ctrl.id,
+          cruiseMph,
+          series,
+        });
       }
       /* The slider's floor, because a heavy build over the lightest figure is the case the warning exists for. */
       check({ ...BUILD_DEFAULTS, motorId: kit.id, controllerId: ctrl.id, series, weightLb: 120 });
@@ -278,7 +270,6 @@ for (const kit of motorKits) {
       ampHours: 60,
       weightLb: 120,
       cruiseMph: 55,
-      effortId: effortChoices[0].id,
     });
     check({ ...BUILD_DEFAULTS, motorId: kit.id, controllerId: ctrl.id, ampHours: 4, weightLb: 120, series: 10 });
     check({ ...BUILD_DEFAULTS, motorId: kit.id, controllerId: ctrl.id, ampHours: 60, series: buildSeries[buildSeries.length - 1] });
@@ -396,7 +387,7 @@ const TUNE_FIGURE_KEYS = {
 
 const EXPECTED_CONTROLS = [
   "series", "ampHours", "batteryAmps", "motor", "controller", "phaseAmps", "gear", "limiter",
-  "wheel", "pressure", "texture", "frame", "posture", "weight", "effort", "cruiseMph",
+  "wheel", "pressure", "texture", "frame", "posture", "weight", "cruiseMph",
 ];
 const controlIds = TUNE_CONTROL_LIST.map((control) => control.id);
 if (TUNE_CONTROL_LIST.length !== EXPECTED_CONTROLS.length) fail(`tuning: expected ${EXPECTED_CONTROLS.length} controls, got ${TUNE_CONTROL_LIST.length}`);
@@ -419,7 +410,7 @@ for (const [id, objective] of Object.entries(TUNE_OBJECTIVES)) {
 }
 
 const CONTROL_KEY = {
-  motor: "motorId", controller: "controllerId", wheel: "wheelId", frame: "frameId", effort: "effortId",
+  motor: "motorId", controller: "controllerId", wheel: "wheelId", frame: "frameId",
   posture: "postureId", gear: "ratioMult", pressure: "pressurePsi", weight: "weightLb", limiter: "limiterMph",
   series: "series", ampHours: "ampHours", batteryAmps: "batteryAmps", phaseAmps: "phaseAmps", cruiseMph: "cruiseMph",
 };
@@ -551,7 +542,6 @@ const extremes = {
   frame: frames.map((item) => item.id),
   posture: TUNE_POSTURES.map((item) => item.id),
   weight: [SETUP_LIMITS.weightLb[0], SETUP_LIMITS.weightLb[1]],
-  effort: effortChoices.map((item) => item.id),
   cruiseMph: [8, 55],
 };
 const objectiveIds = Object.keys(TUNE_OBJECTIVES);
@@ -596,7 +586,7 @@ for (const motor of motorKits) {
             };
             const top = simulate(setup);
             const cruise = 20;
-            const draw = cruiseDraw(setup, cruise, Math.min(...effortChoices.map((item) => item.share)));
+            const draw = cruiseDraw(setup, cruise);
             const wh = series * buildEstimates.cellNomVolts * 60 * buildEstimates.usableShare;
             const range = top.topMph >= cruise && draw.holds && !draw.starved && draw.packW > 0
               ? wh / (draw.packW / cruise)

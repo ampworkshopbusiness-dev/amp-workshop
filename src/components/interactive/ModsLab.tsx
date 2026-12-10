@@ -42,7 +42,6 @@ export function ModsLab() {
         sprocketId: null,
         frameId: MODS_STOCK.frameId,
         suspId: MODS_STOCK.suspId,
-        effortId: MODS_STOCK.effortId,
         series: MODS_STOCK.series,
         ampHours: MODS_STOCK.ampHours,
         cruiseMph: MODS_STOCK.cruiseMph,

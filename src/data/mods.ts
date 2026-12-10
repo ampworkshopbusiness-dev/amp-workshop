@@ -143,7 +143,6 @@ export const MODS_STOCK = {
   wheelId: "w26",
   frameId: "fat-tire",
   suspId: "f80",
-  effortId: "throttle",
   series: 13,
   ampHours: 12.8,
   cruiseMph: 20,

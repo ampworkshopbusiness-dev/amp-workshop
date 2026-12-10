@@ -260,11 +260,13 @@ function run(s: SpeedSetup, mass: number, radius: number, packVolts: number): Ru
  * resistance is energy spent and never delivered - which is why a worn pack gets you
  * home from the same charge a healthy one leaves two bars showing.
  *
- * `motorShare` is the fraction of the work at the wheel the motor does. A rider supplying
- * the rest is not free energy, so the leftover appears as `riderW` and the model says
- * what it costs in watts a body has to actually make.
+ * Every lab on this site is throttle-only, so the motor carries the whole demand. That is
+ * a deliberate scope decision rather than an assumption about the reader: the owner's bikes
+ * are tuned and ridden without pedal assist, and a range figure that quietly credited the
+ * rider's legs would flatter every build on the page. There is no assist parameter to pass,
+ * so no lab can drift back to one.
  */
-export function cruiseDraw(s: SpeedSetup, mph: number, motorShare: number) {
+export function cruiseDraw(s: SpeedSetup, mph: number) {
   const mass = s.weightLb * LB;
   const radius = (s.tireDiameterIn * INCH) / 2;
   const packVolts = s.cellsSeries * s.cellVolts;
@@ -272,7 +274,7 @@ export function cruiseDraw(s: SpeedSetup, mph: number, motorShare: number) {
   const f = at(s, v, mass, radius, packVolts);
 
   const mechNeededW = f.resist * v;
-  const atController = (mechNeededW * motorShare) / DRIVE_EFF;
+  const atController = mechNeededW / DRIVE_EFF;
   /** I·V = W with V falling as I rises: the same quadratic as the limits lab, one layer down. */
   const disc = packVolts * packVolts - 4 * s.packOhm * atController;
   const amps = disc <= 0 ? packVolts / (2 * s.packOhm) : (packVolts - Math.sqrt(disc)) / (2 * s.packOhm);
@@ -289,9 +291,7 @@ export function cruiseDraw(s: SpeedSetup, mph: number, motorShare: number) {
     amps,
     sagV,
     packVolts,
-    /** Watts your legs supply. Only meaningful when `motorShare` is below 1. */
-    riderW: mechNeededW * (1 - motorShare),
-    /** The motor at full assist still cannot hold this speed. */
+    /** The motor on its own cannot hold this speed, so the range figure is empty. */
     holds: f.drive >= f.resist - 0.5,
     /** More current than the battery limit allows, so this cruise is not really available. */
     starved: disc <= 0 || amps > s.batteryAmps,

@@ -3,7 +3,7 @@ import { GLOSSARY } from "./glossary";
 import { codeGroups, faultClasses } from "./codes";
 import { packSizes } from "./packs";
 import { TUNE_CONTROLS, TUNE_LIMITS, TUNE_OBJECTIVES, TUNE_POSTURES } from "./tunes";
-import { buildEstimates, controllers, effortChoices, frames, motorKits, sprocketChoices, suspensions, wheelChoices } from "./builds";
+import { buildEstimates, controllers, frames, motorKits, sprocketChoices, suspensions, wheelChoices } from "./builds";
 import { copy } from "./copy";
 
 /**
@@ -62,7 +62,6 @@ export interface ContentGraph {
     sprockets: typeof sprocketChoices;
     frames: typeof frames;
     suspensions: typeof suspensions;
-    efforts: typeof effortChoices;
   };
   /** Page wording - nav, titles, cards, buttons - which used to live in JSX. */
   copy: typeof copy;
@@ -84,7 +83,6 @@ export const content: ContentGraph = {
     sprockets: sprocketChoices,
     frames,
     suspensions,
-    efforts: effortChoices,
   },
   copy,
 };

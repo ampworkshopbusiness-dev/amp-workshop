@@ -707,7 +707,7 @@ export const copy = {
     build: {
       h2: "Where the miles come from",
       body:
-        "The pack lab stops at watt-hours on purpose. This is where they become distance: the same 500Wh is 15 miles of throttle-only riding above 25 mph, or 45 miles of pedaling with a little help. Cost is here too, because a build that gets you 12 miles and one that gets you 40 are not the same purchase.",
+        "The pack lab stops at watt-hours on purpose. This is where they become distance, on the throttle and with your legs resting: the same 500Wh is about 15 miles above 25 mph. Cost is here too, because a build that gets you 12 miles and one that gets you 40 are not the same purchase.",
       ctaPrimary: "Diagnose a range collapse",
       ctaGhost: "See what the parts would do",
       sceneLabel: "A pack emptying itself along a ride",
@@ -807,9 +807,6 @@ export const copy = {
         cruiseLabel: "Cruising speed",
         cruiseHint:
           "The speed you hold on your route, not the top the bike can reach. Above about 20 mph most extra watts go into pushing air, and the range falls off a cliff.",
-        effortLabel: "How hard you pedal",
-        effortHint:
-          "The biggest swing factor in any range figure, and the one a spec sheet leaves out. A maker's claim is usually this page with a light rider, flat ground, no wind and a lot of pedaling.",
         weightLabel: "Rider + bike + gear",
         weightHint: "Everything the motor has to move. Matters most on hills and stop-start streets.",
         budgetLabel: "Your budget",
@@ -819,6 +816,12 @@ export const copy = {
         tiles: {
           range: "range",
           rangeNote: "one charge, at your cruise",
+          /**
+           * The range figure used to be one of four, chosen by how hard you pedaled. It is a
+           * single worst-case number now, so the tile carries a short tag rather than a
+           * paragraph, and the full sentence lives in the assumptions list below.
+           */
+          throttleOnlyNote: "throttle only, legs resting",
           top: "top speed",
           topNote: "flat ground, mid-ride volts",
           time: "ride time",
@@ -833,17 +836,10 @@ export const copy = {
         dollarsUnit: "$",
         whMiUnit: "Wh/mi",
         wattsWord: "cruise watts",
-        wattsLegs: "W from your legs",
         wattsAll: "all from the pack",
         ampsWord: "current at cruise",
         ampsSag: "V sag",
         energyWord: "pack energy",
-        compareTitle: "Same bike, four ways of riding it",
-        compareNote: "Range on one charge, at your cruising speed, from throttle-only to pedaling most of it.",
-        compareAriaBefore: "Range in miles for each way of riding, from ",
-        compareAriaTail: " miles throttle-only to ",
-        compareAriaTail2: " miles mostly pedaling",
-        effortBar: { throttle: "throttle", high: "high", mid: "middle", low: "low" },
         costTitle: "The parts list",
         costTotal: "total",
         costBudgetBefore: "budget ",
@@ -894,15 +890,11 @@ export const copy = {
             "The figures are plotted at the speed it can actually hold. Cruising at top speed is also the most expensive way to spend a charge - the wind takes almost everything above 20 mph.",
           clampedFig: "asked for",
           clampedFig2: "plotted at",
-          effortLead: "That is a hard ride, not a commute. ",
-          effortBody:
-            "The assist you chose leaves your legs doing more than most people can hold for half an hour. More assist or a slower cruise brings the number down; if the watts suit you, the range figure is honest.",
-          effortFig: "your legs would supply",
           footnoteLead: "What is left out, on purpose:",
           footnote: [
             "Wind, hills, stop-start traffic, tire pressure, a cold pack giving up capacity, and the last 15% of a charge the board will not let you have.",
             "Prices are rounded street prices from the date on the chip and move with sales and shipping.",
-            "The share of the work your legs do is a single number standing in for a whole ride.",
+            "Every range figure here is throttle-only with your legs resting, which is the worst case a maker's claim usually leaves out. Add assist and the real number is higher.",
             "Treat every figure as a range of possibilities rather than a prediction, and never as a reason to size a fuse or a cable from a slider.",
           ],
         },
@@ -944,7 +936,7 @@ export const copy = {
           pack: { title: "Pack", note: "Voltage sets rpm. Capacity sets distance. Current sets how much power the box may ask for." },
           drive: { title: "Motor and controller", note: "The winding, the box and the reduction between them - the part a programmable-controller screen is really about." },
           rolling: { title: "Wheels and frame", note: "What touches the road. Diameter is gearing; pressure and tread are losses; clearance is physical." },
-          rider: { title: "Rider", note: "The part of the system that is not a part. Position, total weight and pedal assist are real inputs." },
+          rider: { title: "Rider", note: "The part of the system that is not a part. Position and total weight are real inputs. Pedaling is not one of them: every lab here is throttle-only." },
         },
         gearTeethBefore: "at this ratio: about ",
         gearTeethAfter: " over the stock cog",
