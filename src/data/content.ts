@@ -3,7 +3,7 @@ import { GLOSSARY } from "./glossary";
 import { codeGroups, faultClasses } from "./codes";
 import { packSizes } from "./packs";
 import { TUNE_CONTROLS, TUNE_LIMITS, TUNE_OBJECTIVES, TUNE_POSTURES } from "./tunes";
-import { buildEstimates, controllers, effortChoices, frames, motorKits, suspensions, wheelChoices } from "./builds";
+import { buildEstimates, controllers, effortChoices, frames, motorKits, sprocketChoices, suspensions, wheelChoices } from "./builds";
 import { copy } from "./copy";
 
 /**
@@ -51,7 +51,7 @@ export interface ContentGraph {
    * estimates by admission, which is exactly why they belong here - a wrong price is
    * corrected from the editing panel the same day, not at the next deploy.
    *
-   * Six lists, and the panel edits an entry rather than adding a seventh controller:
+   * Seven lists, and the panel edits an entry rather than adding an eighth controller:
    * a new part needs a scene and a warning to go with it, which is a code change.
    */
   builds: {
@@ -59,6 +59,7 @@ export interface ContentGraph {
     motors: typeof motorKits;
     controllers: typeof controllers;
     wheels: typeof wheelChoices;
+    sprockets: typeof sprocketChoices;
     frames: typeof frames;
     suspensions: typeof suspensions;
     efforts: typeof effortChoices;
@@ -80,6 +81,7 @@ export const content: ContentGraph = {
     motors: motorKits,
     controllers,
     wheels: wheelChoices,
+    sprockets: sprocketChoices,
     frames,
     suspensions,
     efforts: effortChoices,

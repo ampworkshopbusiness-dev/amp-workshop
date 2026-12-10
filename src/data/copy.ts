@@ -736,7 +736,15 @@ export const copy = {
           tire: "Wheel and tire",
           frame: "Frame",
           suspension: "Suspension",
+          sprocket: "Rear sprocket",
         },
+        gearRatioBefore: "total reduction ",
+        sprocketStockNote:
+          "The pairing the maker advertises the top speed against. Nothing here is changed until you move off it.",
+        sprocketHint:
+          "A bigger rear sprocket is a lower gear: the same motor revs buy more pull at the wheel and less speed, and the range figure moves because the bike is holding a different cruise. A smaller one does the opposite. It changes no power, no current and no volts - only where the motor sits in its own rev band.",
+        sprocketNoChain:
+          "A hub motor turns the wheel with the motor itself, so there is no rear sprocket here to re-size. Even a geared hub keeps its reduction sealed inside the shell, where it is not a part you choose. This picker appears on mid-drives, which are the builds with a chain you can actually change.",
         motorWoundBefore: "wound for ",
         motorWoundTail: "V",
         ctrlBattBefore: "controller ",

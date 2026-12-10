@@ -267,6 +267,7 @@ export function TuningLab() {
       controllerId: controllers.some((c) => c.id === controller) ? controller : TUNE_DEFAULTS.controllerId,
       wheelId: wheelChoices.some((w) => w.id === wheel) ? wheel : TUNE_DEFAULTS.wheelId,
       frontWheelId: null,
+      sprocketId: null,
       frameId: "dirt",
       effortId: effortChoices.some((e) => e.id === effort) ? effort : TUNE_DEFAULTS.effortId,
       postureId: TUNE_POSTURES.some((item) => item.id === posture) ? posture : TUNE_DEFAULTS.postureId,
