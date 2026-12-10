@@ -1,9 +1,15 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useLabField } from "../../lib/customer";
 import { simulate, SETUP_LIMITS, type SpeedResult, type SpeedSetup } from "../../lib/speedModel";
+import { packResistance } from "../../lib/buildModel";
+import { batteryPacks } from "../../data/builds";
+import { copy } from "../../data/copy";
 import { rich } from "../ui/Rich";
 import { Roll } from "../ui/Roll";
 import { LabResultCard } from "./LabConversion";
+import { PartSelect, brandCount, packOption } from "./PartSelect";
+
+const bp = copy.labs.brandPick;
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -427,6 +433,26 @@ export function SpeedLab() {
   const [cda, setCda] = useLabField("speed", "cda", DEFAULTS.cda);
   const [grade, setGrade] = useLabField("speed", "grade", DEFAULTS.grade);
 
+  /*
+   * A named pack writes this lab's own two inputs - the cell count, and the resistance that
+   * capacity buys - and the name is kept beside them. The name only shows while both figures
+   * still match the listing, so moving either slider turns a shelf pack back into a hand-sized one.
+   */
+  const [batteryId, setBatteryId] = useLabField("speed", "batteryId", "");
+  const [batteryBrandFilter, setBatteryBrandFilter] = useState("");
+  const namedPack = batteryPacks.find((b) => b.id === batteryId) ?? null;
+  const pinnedPack =
+    namedPack && namedPack.series === cellsSeries && Math.abs(packResistance(namedPack.ampHours) - packOhm) < 0.005
+      ? namedPack
+      : null;
+  const pickPack = (id: string) => {
+    const pack = batteryPacks.find((b) => b.id === id) ?? null;
+    setBatteryId(id);
+    if (!pack) return;
+    setCellsSeries(pack.series);
+    setPackOhm(Number(packResistance(pack.ampHours).toFixed(3)));
+  };
+
   const setup: SpeedSetup = useMemo(
     () => ({
       batteryAmps,
@@ -484,6 +510,7 @@ export function SpeedLab() {
     setWeightLb(DEFAULTS.weightLb);
     setCda(DEFAULTS.cda);
     setGrade(DEFAULTS.grade);
+    setBatteryId("");
   };
 
   const touched = useMemo(() => {
@@ -501,9 +528,10 @@ export function SpeedLab() {
       crr !== DEFAULTS.crr ||
       weightLb !== DEFAULTS.weightLb ||
       cda !== DEFAULTS.cda ||
-      grade !== DEFAULTS.grade
+      grade !== DEFAULTS.grade ||
+      batteryId !== ""
     );
-  }, [batteryAmps, phaseAmps, limiterMph, kv, ratio, windingOhm, cellsSeries, cellVolts, packOhm, tireDiameterIn, crr, weightLb, cda, grade]);
+  }, [batteryAmps, phaseAmps, limiterMph, kv, ratio, windingOhm, cellsSeries, cellVolts, packOhm, tireDiameterIn, crr, weightLb, cda, grade, batteryId]);
 
   const resultCardData = useMemo(() => {
     return [
@@ -609,6 +637,28 @@ export function SpeedLab() {
           </Group>
 
           <Group title="Battery">
+            <PartSelect
+              label={bp.batteryLabel}
+              value={batteryBrandFilter}
+              onChange={setBatteryBrandFilter}
+              items={[
+                { id: "", label: bp.all },
+                ...Array.from(new Set(batteryPacks.map((b) => b.brand))).map((x) => ({ id: x, label: x })),
+              ]}
+              note={brandCount(batteryBrandFilter, batteryPacks.filter((b) => b.brand === batteryBrandFilter).length, batteryPacks.length, bp.batteries)}
+            />
+            <PartSelect
+              label={bp.packLabel}
+              value={pinnedPack ? batteryId : ""}
+              onChange={pickPack}
+              items={[
+                { id: "", label: bp.batteryNone },
+                ...batteryPacks
+                  .filter((b) => !batteryBrandFilter || b.brand === batteryBrandFilter)
+                  .map((b) => ({ id: b.id, label: packOption(b) }))
+              ]}
+              note={pinnedPack ? pinnedPack.note : bp.speedNote}
+            />
             <Slider
               label="Cells in series"
               value={cellsSeries}

@@ -176,8 +176,11 @@ const batteryOf = (id: string | null): BatteryPack | null =>
  * pack's internal resistance small. So it is derived from amp-hours rather than set per
  * kit: a 6Ah pouch sags at 30A where a 24Ah ladder barely notices it, which is the
  * difference between "the bike slows down on the hill" and "the bike is fine".
+ *
+ * Exported because the speed lab names packs too, and a pack that costs one figure in the build
+ * lab and a different one there would be two bikes, not one shop.
  */
-function packResistance(ampHours: number): number {
+export function packResistance(ampHours: number): number {
   return Math.min(0.14, Math.max(0.015, 0.6 / Math.max(1, ampHours)));
 }
 
