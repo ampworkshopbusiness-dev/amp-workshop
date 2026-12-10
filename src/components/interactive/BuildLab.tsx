@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   buildSeries,
   controllers,
@@ -160,7 +160,7 @@ function Pick({
   accent = VOLT,
 }: {
   label: string;
-  items: { id: string; label: string; priceUsd: number; itemColor?: string }[];
+  items: { id: string; label: string; priceUsd?: number; itemColor?: string }[];
   value: string;
   onPick: (id: string) => void;
   spec: string;
@@ -175,9 +175,11 @@ function Pick({
         <label className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
           {label}
         </label>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: accent, whiteSpace: "nowrap" }}>
-          ${chosen ? chosen.priceUsd.toLocaleString("en-US") : 0}
-        </span>
+        {chosen?.priceUsd !== undefined && (
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: accent, whiteSpace: "nowrap" }}>
+            ${chosen.priceUsd.toLocaleString("en-US")}
+          </span>
+        )}
       </div>
       <select
         value={value}
@@ -196,7 +198,8 @@ function Pick({
       >
         {items.map((i) => (
           <option key={i.id} value={i.id} style={{ color: i.itemColor || "var(--text)" }}>
-            {i.label} - ${i.priceUsd.toLocaleString("en-US")}
+            {i.label}
+            {i.priceUsd !== undefined ? ` - $${i.priceUsd.toLocaleString("en-US")}` : ""}
           </option>
         ))}
       </select>
@@ -397,6 +400,7 @@ export function BuildLab() {
   const [motorId, setMotorId] = useLabField("build", "motorId", BUILD_DEFAULTS.motorId);
   const [controllerId, setControllerId] = useLabField("build", "controllerId", BUILD_DEFAULTS.controllerId);
   const [wheelId, setWheelId] = useLabField("build", "wheelId", BUILD_DEFAULTS.wheelId);
+  const [frontWheelId, setFrontWheelId] = useLabField("build", "frontWheelId", BUILD_DEFAULTS.frontWheelId ?? "");
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [effortId, setEffortId] = useLabField("build", "effortId", BUILD_DEFAULTS.effortId);
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
@@ -404,6 +408,8 @@ export function BuildLab() {
   const [cruiseMph, setCruiseMph] = useLabField("build", "cruiseMph", BUILD_DEFAULTS.cruiseMph);
   const [weightLb, setWeightLb] = useLabField("build", "weightLb", BUILD_DEFAULTS.weightLb);
   const [budgetUsd, setBudgetUsd] = useLabField("build", "budgetUsd", BUILD_DEFAULTS.budgetUsd);
+  const [motorBrandFilter, setMotorBrandFilter] = useState("");
+  const [controllerBrandFilter, setControllerBrandFilter] = useState("");
 
   // Fixed to dirt/emoto frame - no frame picker
   const frameId = "dirt";
@@ -414,6 +420,7 @@ export function BuildLab() {
         motorId,
         controllerId,
         wheelId,
+        frontWheelId: frontWheelId || null,
         frameId,
         suspId,
         effortId,
@@ -423,7 +430,7 @@ export function BuildLab() {
         weightLb,
         budgetUsd,
       }),
-    [motorId, controllerId, wheelId, suspId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [motorId, controllerId, wheelId, frontWheelId, suspId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const rows = useMemo(
     () => effortRanges(plan.setup, plan.cruise.mph, plan.pack.usableWh),
@@ -445,6 +452,7 @@ export function BuildLab() {
     setMotorId(BUILD_DEFAULTS.motorId);
     setControllerId(BUILD_DEFAULTS.controllerId);
     setWheelId(BUILD_DEFAULTS.wheelId);
+    setFrontWheelId(BUILD_DEFAULTS.frontWheelId ?? "");
     setSuspId(BUILD_DEFAULTS.suspId);
     setEffortId(BUILD_DEFAULTS.effortId);
     setSeries(BUILD_DEFAULTS.series);
@@ -496,6 +504,7 @@ export function BuildLab() {
       motorId !== BUILD_DEFAULTS.motorId ||
       controllerId !== BUILD_DEFAULTS.controllerId ||
       wheelId !== BUILD_DEFAULTS.wheelId ||
+      frontWheelId !== (BUILD_DEFAULTS.frontWheelId ?? "") ||
       suspId !== BUILD_DEFAULTS.suspId ||
       effortId !== BUILD_DEFAULTS.effortId ||
       series !== BUILD_DEFAULTS.series ||
@@ -504,7 +513,7 @@ export function BuildLab() {
       weightLb !== BUILD_DEFAULTS.weightLb ||
       budgetUsd !== BUILD_DEFAULTS.budgetUsd
     );
-  }, [motorId, controllerId, wheelId, suspId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
+  }, [motorId, controllerId, wheelId, frontWheelId, suspId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
 
   const resultCardData = useMemo(() => {
     return [
@@ -548,9 +557,11 @@ export function BuildLab() {
               rig={{
                 body: plan.frame.body,
                 tireDiameterIn: plan.wheel.tireDiameterIn,
+                frontTireDiameterIn: plan.frontWheel?.tireDiameterIn,
                 wattHours: plan.pack.wattHours,
                 volts: plan.pack.volts,
                 motorWatts: kit.watts,
+                motorKind: kit.kind === "mid" ? "mid" : "hub",
                 travelMm: plan.susp.travelMm,
                 rearTravelMm: plan.susp.rearMm,
                 rearShock: plan.frame.rearShock && plan.susp.rearMm > 0,
@@ -561,18 +572,38 @@ export function BuildLab() {
           </div>
 
           <Group title={p.groups.parts}>
+            {/* Motor brand picker */}
+            <Pick
+              label="Motor brand"
+              items={[{ id: "", label: "All brands" }, ...Array.from(new Set(motorKits.map((k) => k.brand))).map((b) => ({ id: b, label: b }))]}
+              value={motorBrandFilter}
+              onPick={setMotorBrandFilter}
+              accent={VOLT}
+              spec={motorBrandFilter ? `Showing ${motorKits.filter((k) => k.brand === motorBrandFilter).length} motors` : `All ${motorKits.length} motors`}
+              hint="Filter motors by manufacturer"
+            />
             <Pick
               label={p.pickers.motor}
-              items={motorKits.map((k) => ({ id: k.id, label: `${k.brand} ${k.model}`, priceUsd: k.priceUsd, itemColor: powerColor(k.watts) }))}
+              items={motorKits.filter((k) => !motorBrandFilter || k.brand === motorBrandFilter).map((k) => ({ id: k.id, label: `${k.kind === "mid" ? "Mid drive" : "Hub"} · ${k.watts}W`, priceUsd: k.priceUsd, itemColor: powerColor(k.watts) }))}
               value={motorId}
               onPick={pickMotor}
               spec={`${kit.watts.toLocaleString("en-US")}W · ${kit.kv} kv · ${kit.addedWeightLb} lb · ${p.motorWoundBefore}${packOf(kit.sMin).size.volts}–${packOf(kit.sMax).size.volts}${p.motorWoundTail}`}
               note={kit.note}
               hint={p.kitHint}
             />
+            {/* Controller brand picker */}
+            <Pick
+              label="Controller brand"
+              items={[{ id: "", label: "All brands" }, ...Array.from(new Set(controllers.map((c) => c.brand))).map((b) => ({ id: b, label: b }))]}
+              value={controllerBrandFilter}
+              onPick={setControllerBrandFilter}
+              accent={BLUE}
+              spec={controllerBrandFilter ? `Showing ${controllers.filter((c) => c.brand === controllerBrandFilter).length} controllers` : `All ${controllers.length} controllers`}
+              hint="Filter controllers by manufacturer"
+            />
             <Pick
               label={p.pickers.controller}
-              items={controllers.map((c) => ({ id: c.id, label: `${c.brand} ${c.model}`, priceUsd: c.priceUsd, itemColor: powerColor(c.phaseAmps * c.voltMax, 15000) }))}
+              items={controllers.filter((c) => !controllerBrandFilter || c.brand === controllerBrandFilter).map((c) => ({ id: c.id, label: `${c.brand} ${c.model}`, priceUsd: c.priceUsd, itemColor: powerColor(c.phaseAmps * c.voltMax, 15000) }))}
               value={controllerId}
               onPick={setControllerId}
               accent={BLUE}
@@ -606,6 +637,16 @@ export function BuildLab() {
               spec={`${p.tireDiaBefore}${plan.wheel.tireDiameterIn}" · ${plan.wheel.widthIn}" ${p.tireWide}${p.tireCrrBefore}${plan.wheel.crr}`}
               note={plan.wheel.note}
               hint={p.wheelHint}
+            />
+            <Pick
+              label="Front wheel"
+              items={[{ id: "", label: "Same as rear" }, ...wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))]}
+              value={frontWheelId}
+              onPick={setFrontWheelId}
+              accent={CYAN}
+              spec={plan.frontWheel ? `${plan.frontWheel.tireDiameterIn}" · ${plan.frontWheel.widthIn}" wide` : "Matches rear wheel"}
+              note={plan.frontWheel?.note ?? "One wheel size front and rear - the common setup"}
+              hint="E-motos often run a smaller front wheel for quicker steering"
             />
             <Pick
               label={p.pickers.suspension}

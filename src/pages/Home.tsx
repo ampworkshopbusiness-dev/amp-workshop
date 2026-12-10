@@ -6,7 +6,7 @@ import { copy } from "../data/copy";
 import { AmbientReviews } from "../components/money/AmbientReviews";
 import { Scene } from "../components/anim/Scene";
 import { CoveragePanel } from "../components/ui/CoveragePanel";
-import { AlsoVehicles, AlsoVehiclesLine, AlsoVehiclesNote } from "../components/ui/AlsoVehicles";
+import { AlsoVehicles, AlsoVehiclesNote } from "../components/ui/AlsoVehicles";
 import { LimitLab } from "../components/interactive/LimitLab";
 import { Roll } from "../components/ui/Roll";
 import { SuggestForm } from "../components/ui/SuggestForm";
@@ -134,9 +134,6 @@ export function Home() {
                 {s.availability}
                 {copy.home.visitReplyMiddle} {s.replyPromise.toLowerCase()}{" "}
                 {copy.home.visitReplyAfter}
-              </li>
-              <li>
-                <AlsoVehiclesLine />
               </li>
             </ul>
             <Link to="/service" className="tab" style={{ "--tone": "var(--volt)", marginTop: 14 } as CSSProperties}>

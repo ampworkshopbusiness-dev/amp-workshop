@@ -48,7 +48,11 @@ interface Geo {
   frontAxle: Point;
   /** The picked tire's radius, in drawing units. */
   wheelR: number;
+  /** Front wheel radius, for e-motos with different front/rear sizes. */
+  frontWheelR: number;
   ground: number;
+  /** Frame tilt in degrees, for e-motos with ≥2" wheel size difference. */
+  frameTilt: number;
   /** The pack: width from watt-hours, tint from volts. The body decides where it sits. */
   packW: number;
   packH: number;
@@ -63,6 +67,10 @@ interface Geo {
   shunt: number;
   /** Motor watts for battery discharge rate calculation. */
   motorWatts?: number;
+  /** Where a mid-drive sits: the bottom bracket on a pedal frame, the swingarm pivot on an e-moto. */
+  drive: Point;
+  /** Which motor the drawing shows, so the glow and the cooling go where the motor is. */
+  motorKind: "hub" | "mid";
   /** Weight reduction: how much to visually strip (0-30 lb). */
   weight?: number;
   /** Cooling level for water cooling visuals. */
@@ -192,6 +200,60 @@ const crank = (c: Point) => (
     {tube(`M${c.x - 12} ${c.y + 9} h10`, 4, FRAME)}
   </>
 );
+
+/**
+ * A mid-drive: the motor at the bottom bracket or swingarm pivot, a chainring on its
+ * output shaft, a sprocket on the rear axle, and a chain between the two.
+ *
+ * This is the whole difference the drawing exists to show. A hub motor *is* the wheel,
+ * so it is drawn as a glowing circle on the axle; a mid-drive is a box in the middle
+ * of the frame that drags the same wheel round with a chain, so the axle keeps a plain
+ * steel sprocket and the glow moves to where the motor actually sits. The casing is
+ * sized by its rating exactly as the hub is. The sprockets are drawn in proportion to
+ * the casing and are not a gearing claim - `tune.tsx` is where a ratio is drawn to scale.
+ */
+const midDrive = (g: Geo, watts: number, tone: string, glow: number) => {
+  const c = g.drive;
+  const casingR = Math.max(9, Math.min(17, 8 + watts / 900));
+  /* A real chainring is wider than the motor is, which is what makes the two read apart. */
+  const ringR = casingR * 1.25;
+  const cogR = Math.max(3.5, ringR * 0.4);
+  const dx = g.rearAxle.x - c.x;
+  const dy = g.rearAxle.y - c.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const run = (sign: number) =>
+    `M${(c.x + nx * ringR * sign).toFixed(1)} ${(c.y + ny * ringR * sign).toFixed(1)} L${(
+      g.rearAxle.x + nx * cogR * sign
+    ).toFixed(1)} ${(g.rearAxle.y + ny * cogR * sign).toFixed(1)}`;
+  return (
+    <g>
+      {/* the two chain runs, travelling toward the rear wheel */}
+      {[1, -1].map((sign) => (
+        <path
+          key={sign}
+          d={run(sign)}
+          stroke={STEEL}
+          strokeWidth="1.7"
+          strokeDasharray="2.4 1.6"
+          fill="none"
+          strokeLinecap="round"
+        >
+          <animate attributeName="stroke-dashoffset" values="0;4" dur="0.45s" repeatCount="indefinite" />
+        </path>
+      ))}
+      {/* the rear sprocket: plain steel, because nothing electrical lives on the axle */}
+      <circle cx={g.rearAxle.x} cy={g.rearAxle.y} r={cogR} fill="var(--well-deep)" stroke={STEEL} strokeWidth="1.6" />
+      {/* the chainring, toothed, behind the casing so the motor reads as its hub */}
+      <circle cx={c.x} cy={c.y} r={ringR} fill="none" stroke={STEEL} strokeWidth="2.2" strokeDasharray="1.7 1.3" />
+      {/* the motor casing, sized and heated by its rating exactly as the hub is */}
+      <circle cx={c.x} cy={c.y} r={casingR + 9} fill={tone} opacity={glow * 0.28} filter="url(#hub-glow)" />
+      <circle cx={c.x} cy={c.y} r={casingR} fill="var(--well-deep)" stroke={tone} strokeWidth="2.6" opacity={0.5 + glow * 0.5} />
+      <circle cx={c.x} cy={c.y} r="3.2" fill={tone} />
+    </g>
+  );
+};
 
 /**
  * A point on a steering axis that always passes through the front axle.
@@ -332,15 +394,49 @@ const minibikeUnsprung = (g: Geo) => (
  * wide bars, twin fork stanchions. No pedals and no crank, because that is what
  * the frame's own note says.
  */
+/**
+ * A coil spring shock: a swirl of loops that reads as suspension at a glance.
+ * Shorter than the original straight tube, with the spring coils doing the visual work.
+ */
+const coilShock = (top: Point, bottom: Point, w = 4) => {
+  const dx = bottom.x - top.x;
+  const dy = bottom.y - top.y;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  const coils = 5;
+  const coilW = 6;
+  return (
+    <g>
+      {/* The spring coils: a zigzag that reads as a helix from the side */}
+      <path
+        d={Array.from({ length: coils * 2 }, (_, i) => {
+          const t = i / (coils * 2);
+          const x = top.x + dx * t + (i % 2 === 0 ? -coilW : coilW) * (dy / len);
+          const y = top.y + dy * t - (i % 2 === 0 ? -coilW : coilW) * (dx / len);
+          return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+        }).join(" ")}
+        stroke={CYAN}
+        strokeWidth={w}
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* The shock body: a thicker line through the center */}
+      {tube(`M${top.x} ${top.y} L${bottom.x} ${bottom.y}`, w + 1, STRUCT)}
+    </g>
+  );
+};
+
 const motoSprung = (g: Geo) => {
-  /* The cyan shock leaning into the swingarm pivot is an overlay: the traced
+  /* The cyan coil shock leaning into the swingarm pivot is an overlay: the traced
      silhouette already carries the frame, so this exists for the legend - cyan
      is the suspension - and to give the bounce a visual anchor at the rear. */
-  const pivot = { x: g.rearAxle.x + 40, y: g.frontAxle.y - g.wheelR + 38 };
+  const pivot = { x: g.rearAxle.x + 35, y: g.frontAxle.y - g.wheelR + 35 };
+  const shockTop = { x: pivot.x + 3, y: pivot.y - 28 };
+  const shockBottom = { x: pivot.x, y: pivot.y + 2 };
   return (
     <>
       {tracedSprung(TRACES.moto, "arch-cut-moto")}
-      {tube(`M${pivot.x + 4} ${pivot.y - 38} L${pivot.x} ${pivot.y + 2}`, 5, CYAN)}
+      {coilShock(shockTop, shockBottom, 3.5)}
       <circle cx={pivot.x} cy={pivot.y} r="3.4" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
       {pack(g, 173 - g.packW / 2, 76, g.motorWatts)}
       {/* the controller under the seat, behind the shroud the pack lives in */}
@@ -354,9 +450,9 @@ const motoUnsprung = (g: Geo) => {
   return (
     <>
       {tracedMask(g, TRACES.moto, "arch-cut-moto")}
-      {/* twin stanchions converging on the axle, the way an inverted fork reads */}
-      {stanchion(g, { x: mid.x - 5, y: mid.y }, { x: g.frontAxle.x - 2, y: g.frontAxle.y }, 6)}
-      {stanchion(g, { x: mid.x + 8, y: mid.y }, { x: g.frontAxle.x + 3, y: g.frontAxle.y }, 6)}
+      {/* twin stanchions, parallel and thinner - same offset from center at top and bottom */}
+      {stanchion(g, { x: mid.x - 4, y: mid.y }, { x: g.frontAxle.x - 4, y: g.frontAxle.y }, 4)}
+      {stanchion(g, { x: mid.x + 4, y: mid.y }, { x: g.frontAxle.x + 4, y: g.frontAxle.y }, 4)}
     </>
   );
 };
@@ -401,9 +497,15 @@ const BODIES: Record<FrameBody, { sprung: (g: Geo) => ReactNode; unsprung: (g: G
 export function BuildRig({ label, rig }: SceneProps) {
   const r = rig;
   const wheelR = r ? Math.max(30, Math.min(52, (r.tireDiameterIn / REF_D) * REF_R)) : REF_R;
+  const frontWheelR = r?.frontTireDiameterIn
+    ? Math.max(20, Math.min(52, (r.frontTireDiameterIn / REF_D) * REF_R))
+    : wheelR;
   const ground = 182;
   const rearAxle = { x: 86, y: ground - wheelR };
-  const frontAxle = { x: 244, y: ground - wheelR };
+  const frontAxle = { x: 244, y: ground - frontWheelR };
+  // Frame tilt when wheel size difference is ≥2" (about 13 drawing units)
+  const wheelDiff = r?.frontTireDiameterIn ? r.tireDiameterIn - r.frontTireDiameterIn : 0;
+  const frameTilt = Math.abs(wheelDiff) >= 2 ? (wheelDiff > 0 ? -3 : 3) : 0;
   /* Travel in mm, in drawing units: 200 mm of fork takes the frame about 13 units down. */
   const drop = r ? Math.min(13, (r.travelMm / 200) * 13) : 0;
   const rearDrop = r ? Math.min(11, (r.rearTravelMm / 200) * 11) : 0;
@@ -429,11 +531,28 @@ export function BuildRig({ label, rig }: SceneProps) {
   const wheelSpinDur = field > 0 ? Math.max(0.4, 1 - field / 100) : 1;
   /* Battery height scales with watt-hours: base 20, max 30 (1.5x), extending downwards */
   const packH = r ? Math.min(30, 20 + (Math.sqrt(Math.max(0, r.wattHours)) - 22) / 2.5) : 20;
+  const bodyId = r ? r.body : "fat-tire";
+  const motorKind = r?.motorKind ?? "hub";
+  /*
+   * Where a mid-drive sits. On the fat tire it is the crank the frame already draws.
+   * On the e-moto and the mini-bike it goes just ahead of the rear tire at about axle
+   * height - which is where a swingarm-pivot motor actually hangs, and which keeps a
+   * big casing from being drawn on top of the wheel it is meant to be driving.
+   */
+  const drive: Point =
+    bodyId === "fat-tire"
+      ? { x: 150, y: ground - 15 }
+      : { x: rearAxle.x + wheelR + 17, y: rearAxle.y - 8 };
+  /* The cooling hardware follows the motor, whichever end of the bike it is on. */
+  const motorAt = motorKind === "mid" ? drive : rearAxle;
+  const motorR = motorKind === "mid" ? Math.max(9, Math.min(17, 8 + (r?.motorWatts ?? 750) / 900)) : hubR;
 
   const g: Geo = {
     rearAxle,
     frontAxle,
     wheelR,
+    frontWheelR,
+    frameTilt,
     ground,
     packW,
     packH,
@@ -444,11 +563,13 @@ export function BuildRig({ label, rig }: SceneProps) {
     rearShock: r?.rearShock ?? false,
     shunt,
     motorWatts: r?.motorWatts,
+    drive,
+    motorKind,
     weight: r?.weight,
     coolingLevel: cooling,
     aeroLevel: aero,
   };
-  const body = BODIES[r ? r.body : "fat-tire"];
+  const body = BODIES[bodyId];
 
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={label}>
@@ -549,46 +670,49 @@ export function BuildRig({ label, rig }: SceneProps) {
         <circle cx="3" cy="8" r="1" fill={FRAME} />
       </g>
 
-      {/* Phase wires from controller to motor wheel */}
+      {/* Phase wires from the controller to wherever the motor actually is */}
       <g opacity="0.5">
-        <path d={`M${100 + g.ctrlW} 85 Q${rearAxle.x - 20} ${rearAxle.y - 10} ${rearAxle.x - hubR} ${rearAxle.y}`} fill="none" stroke={DANGER} strokeWidth="2" strokeLinecap="round" />
-        <path d={`M${100 + g.ctrlW + 3} 85 Q${rearAxle.x - 18} ${rearAxle.y - 8} ${rearAxle.x - hubR + 2} ${rearAxle.y + 2}`} fill="none" stroke={VOLT} strokeWidth="2" strokeLinecap="round" />
-        <path d={`M${100 + g.ctrlW + 6} 85 Q${rearAxle.x - 16} ${rearAxle.y - 6} ${rearAxle.x - hubR + 4} ${rearAxle.y + 4}`} fill="none" stroke={CYAN} strokeWidth="2" strokeLinecap="round" />
+        <path d={`M${100 + g.ctrlW} 85 Q${motorAt.x - 20} ${motorAt.y - 10} ${motorAt.x - motorR} ${motorAt.y}`} fill="none" stroke={DANGER} strokeWidth="2" strokeLinecap="round" />
+        <path d={`M${100 + g.ctrlW + 3} 85 Q${motorAt.x - 18} ${motorAt.y - 8} ${motorAt.x - motorR + 2} ${motorAt.y + 2}`} fill="none" stroke={VOLT} strokeWidth="2" strokeLinecap="round" />
+        <path d={`M${100 + g.ctrlW + 6} 85 Q${motorAt.x - 16} ${motorAt.y - 6} ${motorAt.x - motorR + 4} ${motorAt.y + 4}`} fill="none" stroke={CYAN} strokeWidth="2" strokeLinecap="round" />
       </g>
 
       <path d={`M0 ${ground} H320`} stroke={FRAME} strokeWidth="1.6" />
       <ellipse cx={(rearAxle.x + frontAxle.x) / 2} cy={ground + 4} rx={wheelR * 3.1} ry="5" fill="rgb(0 0 0 / 0.45)" />
 
       {/* wheels: the picked tire's diameter, knobby in proportion to how wide it looks */}
-      {[rearAxle, frontAxle].map((a, i) => (
-        <g key={i} className="vw-spin" style={{ animationDuration: `${(1 + i * 0.28) * wheelSpinDur}s` }}>
-          <circle cx={a.x} cy={a.y} r={wheelR} fill="none" stroke={STEEL} strokeWidth={i === 0 ? 8 : 7} />
-          <circle cx={a.x} cy={a.y} r={wheelR} fill="none" stroke={STRUCT} strokeWidth={i === 0 ? 8 : 7} strokeDasharray={`${wheelR * 0.42} ${wheelR * 0.42}`} />
-          <circle cx={a.x} cy={a.y} r={wheelR - 7} fill="none" stroke={STRUCT} strokeWidth="1.6" />
-          {[0, 60, 120].map((deg) => {
-            const rad = (deg * Math.PI) / 180;
-            return (
-              <line
-                key={deg}
-                x1={a.x - Math.cos(rad) * (wheelR - 9)}
-                y1={a.y - Math.sin(rad) * (wheelR - 9)}
-                x2={a.x + Math.cos(rad) * (wheelR - 9)}
-                y2={a.y + Math.sin(rad) * (wheelR - 9)}
-                stroke={STRUCT}
-                strokeWidth="1.4"
-                opacity="0.8"
-              />
-            );
-          })}
-        </g>
-      ))}
+      {[rearAxle, frontAxle].map((a, i) => {
+        const r = i === 0 ? wheelR : frontWheelR;
+        return (
+          <g key={i} className="vw-spin" style={{ animationDuration: `${(1 + i * 0.28) * wheelSpinDur}s` }}>
+            <circle cx={a.x} cy={a.y} r={r} fill="none" stroke={STEEL} strokeWidth={i === 0 ? 8 : 7} />
+            <circle cx={a.x} cy={a.y} r={r} fill="none" stroke={STRUCT} strokeWidth={i === 0 ? 8 : 7} strokeDasharray={`${r * 0.42} ${r * 0.42}`} />
+            <circle cx={a.x} cy={a.y} r={r - 7} fill="none" stroke={STRUCT} strokeWidth="1.6" />
+            {[0, 60, 120].map((deg) => {
+              const rad = (deg * Math.PI) / 180;
+              return (
+                <line
+                  key={deg}
+                  x1={a.x - Math.cos(rad) * (r - 9)}
+                  y1={a.y - Math.sin(rad) * (r - 9)}
+                  x2={a.x + Math.cos(rad) * (r - 9)}
+                  y2={a.y + Math.sin(rad) * (r - 9)}
+                  stroke={STRUCT}
+                  strokeWidth="1.4"
+                  opacity="0.8"
+                />
+              );
+            })}
+          </g>
+        );
+      })}
 
       {/*
         The sprung mass: frame, battery, bars and the fork's uppers. It drops onto the
         wheels by the travel that was picked, which is why the whole group carries the
         animation instead of each part bouncing on its own clock.
       */}
-      <g>
+      <g transform={frameTilt ? `rotate(${frameTilt} 165 140)` : undefined}>
         {bounce && (
           <animateTransform
             attributeName="transform"
@@ -606,22 +730,27 @@ export function BuildRig({ label, rig }: SceneProps) {
 
       {body.unsprung(g)}
 
-      {/* the drive hub: a glow whose size and heat both come from the motor's rating */}
-      {/* Thermal: motor gets redder when watts are high or field weakening is active */}
+      {/*
+        The motor: a glow whose size and heat both come from the rating. A hub motor
+        is the wheel itself; a mid-drive is a box in the frame that drags the same
+        wheel round with a chain. Thermal: it gets redder as the watts climb or when
+        field weakening is active.
+      */}
       {(() => {
         const motorHeat = r ? Math.min(1, (r.motorWatts + (field ?? 0) * 50) / 9000) : 0;
-        const hubColor = motorHeat > 0.3
+        const motorTone = motorHeat > 0.3
           ? `color-mix(in oklab, ${DANGER} ${motorHeat * 60}%, ${VOLT})`
           : VOLT;
+        if (motorKind === "mid") return midDrive(g, r?.motorWatts ?? 750, motorTone, hubGlow);
         return (
           <>
-            <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR + 9} fill={hubColor} opacity={hubGlow * 0.28 + motorHeat * 0.15} filter="url(#hub-glow)" />
-            <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR} fill="var(--well-deep)" stroke={hubColor} strokeWidth="2.6" opacity={0.5 + hubGlow * 0.5}>
+            <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR + 9} fill={motorTone} opacity={hubGlow * 0.28 + motorHeat * 0.15} filter="url(#hub-glow)" />
+            <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR} fill="var(--well-deep)" stroke={motorTone} strokeWidth="2.6" opacity={0.5 + hubGlow * 0.5}>
               {hubGlow > 0.55 && (
                 <animate attributeName="stroke-width" values="2.6;4.5;2.6" dur="1.7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1; 0.4 0 0.6 1" />
               )}
             </circle>
-            <circle cx={rearAxle.x} cy={rearAxle.y} r="3.2" fill={hubColor} />
+            <circle cx={rearAxle.x} cy={rearAxle.y} r="3.2" fill={motorTone} />
           </>
         );
       })()}
@@ -631,7 +760,7 @@ export function BuildRig({ label, rig }: SceneProps) {
       {cooling > 0 && cooling < 60 && (
         <g stroke={CYAN} strokeWidth="1.4" opacity={0.4 + cooling / 200} strokeLinecap="round">
           {[-12, -6, 0, 6, 12].map((offset) => (
-            <line key={offset} x1={rearAxle.x + offset} y1={rearAxle.y - hubR - 2} x2={rearAxle.x + offset} y2={rearAxle.y - hubR - 6 - cooling / 20} />
+            <line key={offset} x1={motorAt.x + offset} y1={motorAt.y - motorR - 2} x2={motorAt.x + offset} y2={motorAt.y - motorR - 6 - cooling / 20} />
           ))}
         </g>
       )}
@@ -639,20 +768,20 @@ export function BuildRig({ label, rig }: SceneProps) {
       {/* Water cooling: tubs of water inside the motor for high cooling levels */}
       {cooling >= 60 && (
         <g>
-          {/* Water reservoirs visible inside the motor hub */}
-          <circle cx={rearAxle.x - 8} cy={rearAxle.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
-          <circle cx={rearAxle.x + 8} cy={rearAxle.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
+          {/* Water reservoirs visible inside the motor casing */}
+          <circle cx={motorAt.x - 8} cy={motorAt.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
+          <circle cx={motorAt.x + 8} cy={motorAt.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
           {/* Tubing connecting the reservoirs */}
-          <path d={`M${rearAxle.x - 3} ${rearAxle.y} Q${rearAxle.x} ${rearAxle.y - 8} ${rearAxle.x + 3} ${rearAxle.y}`} fill="none" stroke={INFO} strokeWidth="1.4" opacity="0.5" />
+          <path d={`M${motorAt.x - 3} ${motorAt.y} Q${motorAt.x} ${motorAt.y - 8} ${motorAt.x + 3} ${motorAt.y}`} fill="none" stroke={INFO} strokeWidth="1.4" opacity="0.5" />
           {/* Active cooling: small bubbles animation */}
           {cooling >= 80 && (
             <>
-              <circle cx={rearAxle.x - 8} cy={rearAxle.y - 2} r="1.2" fill={INFO} opacity="0.7">
-                <animate attributeName="cy" values={`${rearAxle.y - 2};${rearAxle.y - 6};${rearAxle.y - 2}`} dur="1.5s" repeatCount="indefinite" />
+              <circle cx={motorAt.x - 8} cy={motorAt.y - 2} r="1.2" fill={INFO} opacity="0.7">
+                <animate attributeName="cy" values={`${motorAt.y - 2};${motorAt.y - 6};${motorAt.y - 2}`} dur="1.5s" repeatCount="indefinite" />
                 <animate attributeName="opacity" values="0.7;0.2;0.7" dur="1.5s" repeatCount="indefinite" />
               </circle>
-              <circle cx={rearAxle.x + 8} cy={rearAxle.y + 2} r="1" fill={INFO} opacity="0.6">
-                <animate attributeName="cy" values={`${rearAxle.y + 2};${rearAxle.y - 4};${rearAxle.y + 2}`} dur="1.8s" repeatCount="indefinite" />
+              <circle cx={motorAt.x + 8} cy={motorAt.y + 2} r="1" fill={INFO} opacity="0.6">
+                <animate attributeName="cy" values={`${motorAt.y + 2};${motorAt.y - 4};${motorAt.y + 2}`} dur="1.8s" repeatCount="indefinite" />
                 <animate attributeName="opacity" values="0.6;0.1;0.6" dur="1.8s" repeatCount="indefinite" />
               </circle>
             </>

@@ -132,7 +132,9 @@ function check(choices) {
     fail(`${tag}: cruise ${plan.cruise.mph} exceeds top ${plan.top.topMph}`);
   }
   if (plan.cost.totalUsd !== plan.cost.lines.reduce((n, l) => n + l.usd, 0)) fail(`${tag}: bill does not add up`);
-  if (plan.cost.lines.length !== 7) fail(`${tag}: expected 7 cost lines, got ${plan.cost.lines.length}`);
+  /* Seven lines, plus one when a separate front wheel was picked. */
+  const wantLines = 7 + (choices.frontWheelId ? 1 : 0);
+  if (plan.cost.lines.length !== wantLines) fail(`${tag}: expected ${wantLines} cost lines, got ${plan.cost.lines.length}`);
 
   const kinds = new Set(plan.issues.map((i) => i.kind));
   for (const kind of kinds) {
@@ -266,6 +268,28 @@ for (const kit of motorKits) {
     });
     check({ ...BUILD_DEFAULTS, motorId: kit.id, controllerId: ctrl.id, ampHours: 4, weightLb: 120, series: 10 });
     check({ ...BUILD_DEFAULTS, motorId: kit.id, controllerId: ctrl.id, ampHours: 60, series: buildSeries[buildSeries.length - 1] });
+  }
+}
+
+/*
+ * Pass four: a separate front wheel. The first three passes all leave `frontWheelId`
+ * unset, which is exactly the combination that never pays for the extra line - so a
+ * front wheel that broke the bill or the parts weight would have sat there ungated.
+ * Pairs are the two ends of the size list plus a matched pair, because the frame only
+ * tilts at 2" or more of difference and both sides of that line need covering.
+ */
+const smallest = wheelChoices.reduce((a, b) => (b.tireDiameterIn < a.tireDiameterIn ? b : a));
+const largest = wheelChoices.reduce((a, b) => (b.tireDiameterIn > a.tireDiameterIn ? b : a));
+const frontPairs = [
+  [largest.id, smallest.id],
+  [smallest.id, largest.id],
+  [largest.id, largest.id],
+];
+for (const kit of motorKits) {
+  for (const frame of frames) {
+    for (const [rearId, frontId] of frontPairs) {
+      check({ ...BUILD_DEFAULTS, motorId: kit.id, frameId: frame.id, wheelId: rearId, frontWheelId: frontId, series: kit.sMin });
+    }
   }
 }
 

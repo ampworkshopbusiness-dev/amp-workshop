@@ -15,6 +15,7 @@ export const TUNE_STOCK = {
   motorId: "bafang-bbs02",
   controllerId: "bbs02-stock",
   wheelId: "w26",
+  frontWheelId: null,
   frameId: "fat-tire",
   suspId: "f80",
   effortId: "throttle",
@@ -51,9 +52,9 @@ export const TUNE_LIMITS = {
    * model itself: limiter off, best posture, best pressure, lightest rider, biggest listed pack.
    * The gate re-derives them. A dial may ask past them; that is what the wall card is for.
    */
-  wallMph: 91.2,
-  wallNm: 1239,
-  wallHp: 22.5,
+  wallMph: 104.2,
+  wallNm: 3444,
+  wallHp: 48.8,
   wallMiles: 1329,
   wallAsOf: "2026-12-07",
 };

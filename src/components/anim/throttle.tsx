@@ -81,11 +81,23 @@ export function ThrottleTwist({ label }: SceneProps) {
       {/* the brake lever, hanging under the bar so the hand has something to miss */}
       <path d="M120 108 Q104 128 78 140" stroke={STEEL} strokeWidth="5" strokeLinecap="round" fill="none" />
 
-      {/* the wrist and forearm, deliberately outside the turning group: a hand rolls its
-          wrist around the grip, but the arm does not swing 13 degrees along with it. The
-          palm is drawn over the end of the arm, so the join is hidden where they differ. */}
-      <path d="M184 84 L138 4" stroke={ACCENT} strokeWidth="11" strokeLinecap="round" fill="none" />
-      <path d="M167 71 L177 65" stroke={FRAME} strokeWidth="1.6" opacity="0.35" />
+      {/* the wrist and forearm, animated to follow the hand: the arm moves up and down
+          with the grip, and the palm is drawn over the end of the arm so the join is
+          hidden where they differ. */}
+      <g>
+        <animateTransform
+          attributeName="transform"
+          type="translate"
+          values="0 0;0 -8;0 -8;0 0"
+          keyTimes={KEYS}
+          calcMode="spline"
+          keySplines={SPLINES}
+          dur={DUR}
+          repeatCount="indefinite"
+        />
+        <path d="M184 84 L138 4" stroke={ACCENT} strokeWidth="11" strokeLinecap="round" fill="none" />
+        <path d="M167 71 L177 65" stroke={FRAME} strokeWidth="1.6" opacity="0.35" />
+      </g>
 
       <g>
         <animateTransform attributeName="transform" type="rotate" values={TWIST.map((d) => orbit(d, GRIP)).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
@@ -146,9 +158,6 @@ export function ThrottleTwist({ label }: SceneProps) {
           <path key={y} d={`M${x} ${y} h${len}`} stroke={VOLT} strokeWidth="2.8" strokeLinecap="round" opacity={op} />
         ))}
       </g>
-
-      {/* the bench line, so the drawing sits in the same room as the other lab scenes */}
-      <path d="M0 175 H320" stroke={FRAME} strokeWidth="1.6" />
     </svg>
   );
 }

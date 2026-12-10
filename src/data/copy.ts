@@ -156,9 +156,9 @@ export const copy = {
     wontOneBefore: "A code points at an area. The",
     wontOneLink: "code page",
     wontOneAfter: "says which part I check.",
-    wontTwoTitle: "Call a battery good without testing it.",
+    wontTwoTitle: "Build or open battery packs.",
     wontTwoAfter:
-      "Batteries are tested from the outside. A pack that needs internal work is replaced or recycled.",
+      "I don't cut through silicone or work on cells inside a pack. For internal battery issues, take it to a shop. I can check external wiring and do Bluetooth BMS tuning, and I'm happy to answer questions.",
     wontThreeTitle: "Hide who pays us.",
     wontThreeAfter: "Parts links are affiliate links, and every list says so.",
     sceneConnection: "Where a connection fails",
@@ -424,6 +424,16 @@ export const copy = {
         verdictTripped: "Your bike would cut out at about {percent}% charge on this hill.",
         verdictOk: "Your bike would run down to about {percent}% charge before the cutoff stops it.",
         verdictStarved: "The pack can't supply enough power for this load.",
+        /** Bike presets: quick-start configurations for common bikes. */
+        presetsLabel: "Start from a real bike",
+        presetsNote: "Pick one to load its typical settings, then adjust.",
+        presets: {
+          surron: "Sur-Ron Light Bee",
+          talaria: "Talaria Sting",
+          commuter48: "48V commuter",
+          commuter52: "52V commuter",
+          custom72: "72V custom build",
+        },
         usableLocked: "locked out, not empty",
         tripsLead: "This is the fault people buy a battery for. ",
         tripsF1: "W off a ",
@@ -1349,13 +1359,13 @@ export const copy = {
       },
       {
         id: "battery",
-        name: "Battery testing and replacement",
-        note: "Tested from the outside. Never opened - a faulty pack is replaced or recycled.",
+        name: "Battery questions and BMS tuning",
+        note: "I don't build or open packs, but I can help with Bluetooth BMS tuning and check charging wires outside the cells. For internal pack issues, take it to a battery shop.",
         items: [
-          "External voltage, resistance and connector testing",
-          "Charger and BMS behavior checks without opening the pack",
+          "Bluetooth BMS configuration and tuning",
+          "Charging wire and connector inspection (outside the pack)",
           "Replacement pack sourcing and fitting",
-          "Safe recycling when the pack is beyond use",
+          "Upgrade recommendations",
         ],
       },
     ],
@@ -1375,7 +1385,7 @@ export const copy = {
     stripSignal: "A signal trace down a cable",
     stripElectrical: "A corroded connector, measured through",
     stripBrake: "A hydraulic brake: lever, line, caliper",
-    stripBattery: "A pack, drawn as its cell groups",
+    stripBattery: "A replacement pack, ready to fit",
     stripAxle: "Both hands on a socket on the axle nut",
     faqTitle: "Common questions",
     faq: [
@@ -1388,8 +1398,8 @@ export const copy = {
         a: "An hour to a day for faults that come and go, because the only way to catch one is to catch it in the act. Tell me up front if it needs a certain road, temperature or battery level to appear.",
       },
       {
-        q: "Can you fix a battery that won't charge?",
-        a: "I test it from the outside - charger, port, connector, and BMS behavior. I do not open packs. A pack that has sat dead for months, or whose cells have failed, gets replaced or recycled. Lithium packs store enough energy to be dangerous when opened without the right equipment and training.",
+        q: "My battery won't charge - can you help?",
+        a: "I can check charging wires and connectors outside the pack, and I do Bluetooth BMS tuning. But I don't build batteries or cut through silicone to work on cells. For internal pack issues, take it to a battery shop. Feel free to message me with questions - I can usually point you in the right direction.",
       },
       {
         q: "Is it worth repairing my bike at all?",

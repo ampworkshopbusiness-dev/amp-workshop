@@ -55,9 +55,9 @@ export function LabBookingCTA({ id }: { id: LabId }) {
 /**
  * The shareable result card that appears inside a lab after interaction.
  *
- * Shows the key results from the visitor's session in a screenshot-friendly format.
- * High contrast, clean layout, optimized for phone screenshots. Appears after the
- * first interaction, can be dismissed, reappears on next interaction.
+ * Compact sticker-style card showing key results. Appears after the first interaction,
+ * can be dismissed, reappears on next interaction. Designed to be screenshot-friendly
+ * without taking up too much screen space.
  */
 export function LabResultCard({
   id,
@@ -76,67 +76,61 @@ export function LabResultCard({
     <div
       className="panel-flat"
       style={{
-        padding: 16,
-        display: "grid",
-        gap: 10,
-        marginBottom: 16,
+        padding: "8px 12px",
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 12,
+        marginBottom: 12,
         border: "1px solid color-mix(in oklab, var(--tone) 40%, var(--line))",
         background: "linear-gradient(135deg, color-mix(in oklab, var(--tone) 8%, var(--panel)), color-mix(in oklab, var(--tone) 4%, var(--panel-2)))",
-        boxShadow: "0 8px 24px -12px color-mix(in oklab, var(--tone) 20%, transparent)",
-        animation: "fx-in 0.5s cubic-bezier(0.22, 0.7, 0.2, 1) both",
-        transition: "transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease",
+        boxShadow: "0 4px 12px -6px color-mix(in oklab, var(--tone) 20%, transparent)",
+        animation: "fx-in 0.4s cubic-bezier(0.22, 0.7, 0.2, 1) both",
+        transition: "transform 0.2s ease, box-shadow 0.2s ease",
+        borderRadius: 8,
+        maxWidth: "100%",
+        flexWrap: "wrap",
       }}
       role="region"
       aria-label={`${labLabel} simulation results`}
       onMouseEnter={(e) => {
-        e.currentTarget.style.transform = "translateY(-2px)";
-        e.currentTarget.style.boxShadow = "0 12px 32px -12px color-mix(in oklab, var(--tone) 30%, transparent)";
+        e.currentTarget.style.transform = "translateY(-1px)";
+        e.currentTarget.style.boxShadow = "0 6px 16px -6px color-mix(in oklab, var(--tone) 30%, transparent)";
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.transform = "translateY(0)";
-        e.currentTarget.style.boxShadow = "0 8px 24px -12px color-mix(in oklab, var(--tone) 20%, transparent)";
+        e.currentTarget.style.boxShadow = "0 4px 12px -6px color-mix(in oklab, var(--tone) 20%, transparent)";
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: "999px",
-              background: "var(--tone)",
-              boxShadow: "0 0 8px color-mix(in oklab, var(--tone) 50%, transparent)",
-            }}
-          />
-          <span className="t-kicker" style={{ margin: 0, fontSize: 11 }}>
-            {labLabel}
-          </span>
-        </div>
-        <span className="t-meta" style={{ fontSize: 10, opacity: 0.7 }}>
-          {copy.labs.resultCard.screenshotHint}
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <div
+          style={{
+            width: 5,
+            height: 5,
+            borderRadius: "999px",
+            background: "var(--tone)",
+            boxShadow: "0 0 6px color-mix(in oklab, var(--tone) 50%, transparent)",
+          }}
+        />
+        <span className="t-kicker" style={{ margin: 0, fontSize: 10, color: "var(--tone)" }}>
+          {labLabel}
         </span>
       </div>
-      <div style={{ display: "grid", gap: 6 }}>
-        {results.map((r) => (
-          <div key={r.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-            <span className="t-sm" style={{ color: "var(--muted)", margin: 0 }}>
-              {r.label}
-            </span>
-            <span className="t-num" style={{ fontFamily: "var(--font-mono)", fontSize: 15, fontWeight: 700, color: "var(--text)" }}>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        {results.map((r, i) => (
+          <div key={r.label} style={{ display: "flex", alignItems: "baseline", gap: 3 }}>
+            <span className="t-num" style={{ fontFamily: "var(--font-mono)", fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
               {r.value}
-              {r.unit && <span style={{ fontSize: 11, color: "var(--muted)", marginLeft: 3 }}>{r.unit}</span>}
+              {r.unit && <span style={{ fontSize: 10, color: "var(--muted)", marginLeft: 2 }}>{r.unit}</span>}
             </span>
+            {i < results.length - 1 && (
+              <span style={{ fontSize: 10, color: "var(--muted)", opacity: 0.5 }}>·</span>
+            )}
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, paddingTop: 8, borderTop: "1px solid var(--line-soft)" }}>
-        <span className="t-meta" style={{ fontSize: 10, margin: 0 }}>
-          Amp Workshop
-        </span>
-        <span className="t-meta" style={{ fontSize: 10, margin: 0, opacity: 0.6 }}>
-          ampworkshop.pages.dev
-        </span>
-      </div>
+      <span className="t-meta" style={{ fontSize: 9, opacity: 0.6, marginLeft: "auto" }}>
+        ampworkshop.pages.dev
+      </span>
     </div>
   );
 }

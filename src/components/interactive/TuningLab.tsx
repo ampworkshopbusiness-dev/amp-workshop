@@ -258,12 +258,15 @@ export function TuningLab() {
   const [powerTarget, setPowerTarget] = useLabField("tuning", "targetPower", TUNE_OBJECTIVES.power.start);
   const [rangeTarget, setRangeTarget] = useLabField("tuning", "targetRange", TUNE_OBJECTIVES.range.start);
   const [showAll, setShowAll] = useState(false);
+  const [motorBrandFilter, setMotorBrandFilter] = useState("");
+  const [controllerBrandFilter, setControllerBrandFilter] = useState("");
 
   const cfg = useMemo<TuneConfig>(
     () => ({
       motorId: motorKits.some((m) => m.id === motor) ? motor : TUNE_DEFAULTS.motorId,
       controllerId: controllers.some((c) => c.id === controller) ? controller : TUNE_DEFAULTS.controllerId,
       wheelId: wheelChoices.some((w) => w.id === wheel) ? wheel : TUNE_DEFAULTS.wheelId,
+      frontWheelId: null,
       frameId: "dirt",
       effortId: effortChoices.some((e) => e.id === effort) ? effort : TUNE_DEFAULTS.effortId,
       postureId: TUNE_POSTURES.some((item) => item.id === posture) ? posture : TUNE_DEFAULTS.postureId,
@@ -482,13 +485,31 @@ export function TuningLab() {
           </Group>
 
           <Group title={p.groups.drive.title} note={p.groups.drive.note}>
+            <Field hot={false}>
+              <Pick
+                label="Motor brand"
+                value={motorBrandFilter}
+                onPick={setMotorBrandFilter}
+                items={[{ id: "", label: "All brands" }, ...Array.from(new Set(motorKits.map((m) => m.brand))).map((b) => ({ id: b, label: b }))]}
+                note={motorBrandFilter ? `Showing ${motorKits.filter((m) => m.brand === motorBrandFilter).length} motors` : `All ${motorKits.length} motors`}
+              />
+            </Field>
             <Field hot={hot.has("motor")}>
               <Pick
                 label={TUNE_CONTROLS.drive.motor.label}
                 value={cfg.motorId}
                 onPick={(value) => setControl("motor", value)}
-                items={motorKits.map((m) => ({ id: m.id, label: `${partLabel(m)} · ${m.watts}W`, itemColor: powerColor(m.watts) }))}
+                items={motorKits.filter((m) => !motorBrandFilter || m.brand === motorBrandFilter).map((m) => ({ id: m.id, label: `${m.kind === "mid" ? "Mid drive" : "Hub"} · ${m.watts}W`, itemColor: powerColor(m.watts) }))}
                 note={chosenMotor.note}
+              />
+            </Field>
+            <Field hot={false}>
+              <Pick
+                label="Controller brand"
+                value={controllerBrandFilter}
+                onPick={setControllerBrandFilter}
+                items={[{ id: "", label: "All brands" }, ...Array.from(new Set(controllers.map((c) => c.brand))).map((b) => ({ id: b, label: b }))]}
+                note={controllerBrandFilter ? `Showing ${controllers.filter((c) => c.brand === controllerBrandFilter).length} controllers` : `All ${controllers.length} controllers`}
               />
             </Field>
             <Field hot={hot.has("controller")}>
@@ -496,7 +517,7 @@ export function TuningLab() {
                 label={TUNE_CONTROLS.drive.controller.label}
                 value={cfg.controllerId}
                 onPick={(value) => setControl("controller", value)}
-                items={controllers.map((c) => ({ id: c.id, label: `${partLabel(c)} · ${c.batteryAmps}A · ${c.voltMax}V`, itemColor: powerColor(c.phaseAmps * c.voltMax, 15000) }))}
+                items={controllers.filter((c) => !controllerBrandFilter || c.brand === controllerBrandFilter).map((c) => ({ id: c.id, label: `${partLabel(c)} · ${c.batteryAmps}A · ${c.voltMax}V`, itemColor: powerColor(c.phaseAmps * c.voltMax, 15000) }))}
                 note={chosenController.note}
               />
             </Field>
