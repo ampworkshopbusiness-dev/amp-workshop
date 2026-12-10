@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { SceneProps } from "./types";
-import { Caption, Controls, Knob, Picks, Readout, clamp } from "./kit";
+import { Caption, Controls, Fade, Knob, Picks, Readout, clamp } from "./kit";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -328,6 +328,7 @@ export function CurrentLimits({ fault, label, compact }: SceneProps) {
                     begin={`${p * 0.27}s`}
                     repeatCount="indefinite"
                   />
+                  <Fade dur="0.8s" begin={`${p * 0.27}s`} />
                 </circle>
               </g>
             );
@@ -631,6 +632,7 @@ export function BluetoothLink({ fault, label, compact }: SceneProps) {
           <circle r="2.6" fill={VOLT}>
             <animate attributeName="cx" values="166;238" dur="0.9s" repeatCount="indefinite" />
             <animate attributeName="cy" values="95;95" dur="0.9s" repeatCount="indefinite" />
+            <Fade dur="0.9s" />
           </circle>
         )}
 

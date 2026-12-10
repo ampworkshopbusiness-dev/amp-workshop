@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { SceneProps } from "./types";
-import { Caption, Controls, Knob, Picks, Readout, clamp, ramp, useDemo } from "./kit";
+import { Caption, Controls, Fade, Knob, Picks, Readout, clamp, ramp, useDemo } from "./kit";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -436,9 +436,9 @@ export function DisplayMock({ fault, label, compact }: SceneProps) {
           strokeDasharray={blank ? "3 3" : undefined}
         />
         {!blank && (
-          <circle r="2.6" fill={VOLT}>
-            <animate attributeName="cx" values="160;160" dur="0.8s" repeatCount="indefinite" />
+          <circle cx="160" r="2.6" fill={VOLT}>
             <animate attributeName="cy" values="150;170" dur="0.8s" repeatCount="indefinite" />
+            <Fade dur="0.8s" />
           </circle>
         )}
         <text x="176" y="164" fill={blank ? DANGER : "var(--muted-2)"} fontSize="8.5" fontFamily="var(--font-mono)">

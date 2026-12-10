@@ -129,7 +129,9 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
 
       {/* the wheel, and nothing on this page changes its rate - the speed being held */}
       <g transform={`translate(0, ${weightDrop})`}>
-        <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={`${wheelSpinDur}s`} calcMode="linear" repeatCount="indefinite" />
+        {/* additive="sum" because a plain animateTransform replaces the transform attribute:
+            without it the spin works and the ride height the group was positioned at does not. */}
+        <animateTransform attributeName="transform" type="rotate" values={angles(TURN, HUB)} dur={`${wheelSpinDur}s`} calcMode="linear" repeatCount="indefinite" additive="sum" />
         <circle cx="240" cy="130" r={wheelRadius + hubWheelGrowth} fill="none" stroke={STEEL} strokeWidth="9" opacity="0.45" strokeDasharray={tireStrokeDash} />
         {SPOKES.map((deg) => (
           <line
