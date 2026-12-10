@@ -34,6 +34,7 @@ import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
 import { Scene } from "../anim/Scene";
 import { LabResultCard } from "./LabConversion";
+import { ThrottleSticker } from "./ThrottleSticker";
 import { packOption } from "./PartSelect";
 
 const VOLT = "var(--volt)";
@@ -381,6 +382,7 @@ export function TuningLab() {
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
       <LabResultCard id="tuning" results={resultCardData} visible={touched} />
+      <ThrottleSticker lab="tuning" topMph={plan.now.mph} />
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">{p.h2}</h2>

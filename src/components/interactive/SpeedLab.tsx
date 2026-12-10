@@ -7,6 +7,7 @@ import { copy } from "../../data/copy";
 import { rich } from "../ui/Rich";
 import { Roll } from "../ui/Roll";
 import { LabResultCard } from "./LabConversion";
+import { ThrottleSticker } from "./ThrottleSticker";
 import { PartSelect, brandCount, packOption } from "./PartSelect";
 
 const bp = copy.labs.brandPick;
@@ -545,6 +546,7 @@ export function SpeedLab() {
   return (
     <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
       <LabResultCard id="speed" results={resultCardData} visible={touched} />
+      <ThrottleSticker lab="speed" topMph={r.topMph} />
       <header style={{ display: "grid", gap: 6 }}>
         <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
           <h2 className="t-h3">

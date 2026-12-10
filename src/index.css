@@ -1932,6 +1932,23 @@ body.amp-picking main {
   }
 }
 
+/*
+ * The floating twist grip. Its entrance reuses the fade the result stickers already use, and it
+ * is written as a class rather than inline because an inline `animation` is unreachable from the
+ * `[data-motion]` escapes, which is the whole reason this site has three motion settings.
+ */
+.throttle-sticker {
+  animation: fx-in 0.4s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+.throttle-track:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+[data-motion="off"] .throttle-sticker,
+[data-motion="calm"] .throttle-sticker {
+  animation: none;
+}
+
 /* A bulleted list that is part of the page rather than inside an article.
    `list-style` is stated, not inherited: the preflight reset sets every list to `none`, so
    without this line a list is indented text with no marker, and the reader cannot see that the

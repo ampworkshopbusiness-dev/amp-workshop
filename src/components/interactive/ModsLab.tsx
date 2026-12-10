@@ -6,6 +6,7 @@ import { useLabField } from "../../lib/customer";
 import { planMods, type ModsConfig } from "../../lib/modsModel";
 import { Scene } from "../anim/Scene";
 import { LabResultCard } from "./LabConversion";
+import { ThrottleSticker } from "./ThrottleSticker";
 import { PartSelect, brandCount, packOption } from "./PartSelect";
 
 const bp = copy.labs.brandPick;
@@ -141,6 +142,7 @@ export function ModsLab() {
   return (
     <div style={{ display: "grid", gap: 20 }}>
       <LabResultCard id="mods" results={resultCardData} visible={touched} />
+      <ThrottleSticker lab="mods" topMph={result.topMph} />
       <div style={{ display: "grid", gap: 10 }}>
         <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: "0.02em" }}>{p.title}</h3>
         <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}>{p.lede}</p>
