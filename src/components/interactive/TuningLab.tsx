@@ -54,6 +54,11 @@ function powerColor(watts: number, maxWatts: number = 10000): string {
 }
 
 const p = copy.labs.tuning.panel;
+const bp = copy.labs.brandPick;
+
+/** "Showing 9 motors" when a brand is picked, "All 35 motors" when it is not. */
+const brandCount = (filter: string, shown: number, total: number, noun: string) =>
+  `${filter ? bp.showingBefore : bp.allBefore}${filter ? shown : total} ${noun}`;
 const OBJECTIVES = Object.keys(TUNE_OBJECTIVES) as TuneObjectiveId[];
 const HARD = new Set(["overvolt", "wound", "clearance"]);
 
@@ -488,11 +493,11 @@ export function TuningLab() {
           <Group title={p.groups.drive.title} note={p.groups.drive.note}>
             <Field hot={false}>
               <Pick
-                label="Motor brand"
+                label={bp.motorLabel}
                 value={motorBrandFilter}
                 onPick={setMotorBrandFilter}
-                items={[{ id: "", label: "All brands" }, ...Array.from(new Set(motorKits.map((m) => m.brand))).map((b) => ({ id: b, label: b }))]}
-                note={motorBrandFilter ? `Showing ${motorKits.filter((m) => m.brand === motorBrandFilter).length} motors` : `All ${motorKits.length} motors`}
+                items={[{ id: "", label: bp.all }, ...Array.from(new Set(motorKits.map((m) => m.brand))).map((x) => ({ id: x, label: x }))]}
+                note={brandCount(motorBrandFilter, motorKits.filter((m) => m.brand === motorBrandFilter).length, motorKits.length, bp.motors)}
               />
             </Field>
             <Field hot={hot.has("motor")}>
@@ -506,11 +511,11 @@ export function TuningLab() {
             </Field>
             <Field hot={false}>
               <Pick
-                label="Controller brand"
+                label={bp.controllerLabel}
                 value={controllerBrandFilter}
                 onPick={setControllerBrandFilter}
-                items={[{ id: "", label: "All brands" }, ...Array.from(new Set(controllers.map((c) => c.brand))).map((b) => ({ id: b, label: b }))]}
-                note={controllerBrandFilter ? `Showing ${controllers.filter((c) => c.brand === controllerBrandFilter).length} controllers` : `All ${controllers.length} controllers`}
+                items={[{ id: "", label: bp.all }, ...Array.from(new Set(controllers.map((c) => c.brand))).map((x) => ({ id: x, label: x }))]}
+                note={brandCount(controllerBrandFilter, controllers.filter((c) => c.brand === controllerBrandFilter).length, controllers.length, bp.controllers)}
               />
             </Field>
             <Field hot={hot.has("controller")}>

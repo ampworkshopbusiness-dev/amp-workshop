@@ -45,6 +45,13 @@ function powerColor(watts: number, maxWatts: number = 10000): string {
 }
 
 const p = copy.labs.build.panel;
+const bp = copy.labs.brandPick;
+
+/** "Showing 9 motors" when a brand is picked, "All 35 motors" when it is not. */
+const brandCount = (filter: string, shown: number, total: number, noun: string) =>
+  `${filter ? bp.showingBefore : bp.allBefore}${filter ? shown : total} ${noun}`;
+
+const brandHint = (noun: string) => `${bp.hintBefore}${noun}${bp.hintAfter}`;
 
 /**
  * The build lab: a parts list in, a range and a bill out.
@@ -583,13 +590,13 @@ export function BuildLab() {
           <Group title={p.groups.parts}>
             {/* Motor brand picker */}
             <Pick
-              label="Motor brand"
-              items={[{ id: "", label: "All brands" }, ...Array.from(new Set(motorKits.map((k) => k.brand))).map((b) => ({ id: b, label: b }))]}
+              label={bp.motorLabel}
+              items={[{ id: "", label: bp.all }, ...Array.from(new Set(motorKits.map((k) => k.brand))).map((x) => ({ id: x, label: x }))]}
               value={motorBrandFilter}
               onPick={setMotorBrandFilter}
               accent={VOLT}
-              spec={motorBrandFilter ? `Showing ${motorKits.filter((k) => k.brand === motorBrandFilter).length} motors` : `All ${motorKits.length} motors`}
-              hint="Filter motors by manufacturer"
+              spec={brandCount(motorBrandFilter, motorKits.filter((k) => k.brand === motorBrandFilter).length, motorKits.length, bp.motors)}
+              hint={brandHint(bp.motors)}
             />
             <Pick
               label={p.pickers.motor}
@@ -602,13 +609,13 @@ export function BuildLab() {
             />
             {/* Controller brand picker */}
             <Pick
-              label="Controller brand"
-              items={[{ id: "", label: "All brands" }, ...Array.from(new Set(controllers.map((c) => c.brand))).map((b) => ({ id: b, label: b }))]}
+              label={bp.controllerLabel}
+              items={[{ id: "", label: bp.all }, ...Array.from(new Set(controllers.map((c) => c.brand))).map((x) => ({ id: x, label: x }))]}
               value={controllerBrandFilter}
               onPick={setControllerBrandFilter}
               accent={BLUE}
-              spec={controllerBrandFilter ? `Showing ${controllers.filter((c) => c.brand === controllerBrandFilter).length} controllers` : `All ${controllers.length} controllers`}
-              hint="Filter controllers by manufacturer"
+              spec={brandCount(controllerBrandFilter, controllers.filter((c) => c.brand === controllerBrandFilter).length, controllers.length, bp.controllers)}
+              hint={brandHint(bp.controllers)}
             />
             <Pick
               label={p.pickers.controller}

@@ -307,6 +307,23 @@ export const copy = {
       "Each preview is the same drawing the lab uses, running only while it is on your screen and holding still if you have motion switched off. Nothing is calculated until you open one, and each lab keeps its own numbers on this device afterwards.",
     /** Screen-reader prefix for a chooser preview; the rest of the label is the lab's own. */
     thumbBefore: "Preview: ",
+    /**
+     * The brand filter every lab that argues about real parts puts above its part picker.
+     * Shared rather than copied per lab: the same control should read the same four times,
+     * and one leaf means the owner corrects the wording once.
+     */
+    brandPick: {
+      motorLabel: "Motor brand",
+      controllerLabel: "Controller brand",
+      all: "All brands",
+      /** The part word is appended by the caller, so one leaf serves every lab. */
+      showingBefore: "Showing ",
+      allBefore: "All ",
+      hintBefore: "Filter ",
+      hintAfter: " by manufacturer",
+      motors: "motors",
+      controllers: "controllers",
+    },
     /** Keyed by lab id, which is why these are objects rather than an array. */
     items: {
       limits: {
