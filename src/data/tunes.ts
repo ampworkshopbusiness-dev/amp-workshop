@@ -17,6 +17,7 @@ export const TUNE_STOCK = {
   wheelId: "w26",
   frontWheelId: null,
   sprocketId: null,
+  batteryId: null,
   frameId: "fat-tire",
   suspId: "f80",
   series: 13,
@@ -54,14 +55,20 @@ export const TUNE_LIMITS = {
    *
    * The miles were re-measured 2026-12-09 when the labs stopped offering pedal assist. The
    * old figure credited legs the shop's tuned bikes do not use, so it was roughly three times
-   * what throttle alone can reach. Speed, torque and power did not move: assist never entered
-   * those three.
+   * what throttle alone can reach. Speed and torque did not move: assist never entered those.
+   *
+   * Power and the miles moved again on 2026-12-10, when the labs started naming the packs shops
+   * actually sell. That put 22S, 29S and 30S on the ladder - the 81V, 108V and 112V cases - and two
+   * controllers in the table survive a 30S charge voltage, so the best rating-clean bike is bigger
+   * than the one the old ladder could describe. The capacity ceiling moved with it, because the
+   * biggest shelf case is 80Ah. Nothing here was chosen: the gate sweeps the parts table at the top
+   * of every drag and prints what the model measures.
    */
   wallMph: 104.2,
   wallNm: 3444,
-  wallHp: 48.8,
-  wallMiles: 452,
-  wallAsOf: "2026-12-09",
+  wallHp: 56.7,
+  wallMiles: 730,
+  wallAsOf: "2026-12-10",
 };
 
 /** The four questions a visitor can bring to the bench. */
@@ -76,11 +83,18 @@ export interface TuneObjective {
   wall: number;
 }
 
+/**
+ * The dials, in the order the four questions are asked.
+ *
+ * `max` has to sit above `wall`, or the wall card is dead: the dial would stop short of the
+ * ceiling and nobody could ask past it to be told what the parts list can actually do. The bands
+ * were raised in step with the 2026-12-10 re-measure for the two figures that overtook them.
+ */
 export const TUNE_OBJECTIVES: Record<TuneObjectiveId, TuneObjective> = {
   speed: { figure: "mph", min: 10, max: 150, start: 45, step: 1, wall: TUNE_LIMITS.wallMph },
-  torque: { figure: "launchNm", min: 20, max: 800, start: 200, step: 10, wall: TUNE_LIMITS.wallNm },
-  power: { figure: "peakHp", min: 1, max: 25, start: 5, step: 0.5, wall: TUNE_LIMITS.wallHp },
-  range: { figure: "rangeMiles", min: 10, max: 500, start: 100, step: 10, wall: TUNE_LIMITS.wallMiles },
+  torque: { figure: "launchNm", min: 20, max: 4000, start: 200, step: 10, wall: TUNE_LIMITS.wallNm },
+  power: { figure: "peakHp", min: 1, max: 60, start: 5, step: 0.5, wall: TUNE_LIMITS.wallHp },
+  range: { figure: "rangeMiles", min: 10, max: 800, start: 100, step: 10, wall: TUNE_LIMITS.wallMiles },
 };
 
 export type TuneTier = "setting" | "part";
@@ -106,6 +120,16 @@ export interface TuneControl {
  */
 export const TUNE_CONTROLS = {
   pack: {
+    battery: {
+      id: "battery",
+      tier: "part",
+      kind: "pick",
+      label: "Battery pack",
+      does: "Name a pack a shop sells. The voltage and capacity drags move to its numbers, and the bill uses its price where one is published.",
+      verdict:
+        "A brand does not make a bike faster. What changes is the cell count and the amp-hours, plus a case that bolts in and a price you can check. Picking none leaves the pack on the ladder.",
+      source: "The batteryPacks table, transcribed from the shop's own listing sheet. Series counts are the rung whose charge voltage matches the number on the case.",
+    },
     series: {
       id: "series",
       tier: "part",

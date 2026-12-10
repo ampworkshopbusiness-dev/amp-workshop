@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
+  batteryPacks,
   buildSeries,
   controllers,
   motorKits,
@@ -303,11 +304,37 @@ export function BuildLab() {
   const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
   const [ampHours, setAmpHours] = useLabField("build", "ampHours", BUILD_DEFAULTS.ampHours);
+  const [batteryId, setBatteryId] = useLabField("build", "batteryId", BUILD_DEFAULTS.batteryId ?? "");
   const [cruiseMph, setCruiseMph] = useLabField("build", "cruiseMph", BUILD_DEFAULTS.cruiseMph);
   const [weightLb, setWeightLb] = useLabField("build", "weightLb", BUILD_DEFAULTS.weightLb);
   const [budgetUsd, setBudgetUsd] = useLabField("build", "budgetUsd", BUILD_DEFAULTS.budgetUsd);
   const [motorBrandFilter, setMotorBrandFilter] = useState("");
   const [controllerBrandFilter, setControllerBrandFilter] = useState("");
+  const [batteryBrandFilter, setBatteryBrandFilter] = useState("");
+
+  /*
+   * A named pack and a hand-sized pack are the same decision, so only one of them can be
+   * standing at a time. Dragging either pack control drops the pin, which is what takes the
+   * listing price off the bill - the price on a shelf belongs to the pack as sold.
+   */
+  const setSeriesCustom = (n: number) => {
+    setBatteryId("");
+    setSeries(n);
+  };
+  const setAmpHoursCustom = (n: number) => {
+    setBatteryId("");
+    setAmpHours(n);
+  };
+  const pickBattery = (id: string) => {
+    const pack = batteryPacks.find((b) => b.id === id);
+    if (!pack) {
+      setBatteryId("");
+      return;
+    }
+    setBatteryId(pack.id);
+    setSeries(pack.series);
+    setAmpHours(pack.ampHours);
+  };
 
   // Fixed to dirt/emoto frame - no frame picker
   const frameId = "dirt";
@@ -322,13 +349,14 @@ export function BuildLab() {
         frameId,
         suspId,
         sprocketId: sprocketId || null,
+        batteryId: batteryId || null,
         series,
         ampHours,
         cruiseMph,
         weightLb,
         budgetUsd,
       }),
-    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
 
   const kit = plan.kit;
@@ -336,6 +364,7 @@ export function BuildLab() {
   const cr = plan.cruise;
   const over = plan.cost.overUsd;
   const e = buildEstimates;
+  const chosenBattery = batteryPacks.find((b) => b.id === batteryId) ?? null;
   /* The series slider works in index terms: the ladder is the pack names, not every cell count. */
   const seriesIndex = Math.max(
     0,
@@ -351,6 +380,7 @@ export function BuildLab() {
     setSprocketId(BUILD_DEFAULTS.sprocketId ?? "");
     setSeries(BUILD_DEFAULTS.series);
     setAmpHours(BUILD_DEFAULTS.ampHours);
+    setBatteryId(BUILD_DEFAULTS.batteryId ?? "");
     setCruiseMph(BUILD_DEFAULTS.cruiseMph);
     setWeightLb(BUILD_DEFAULTS.weightLb);
     setBudgetUsd(BUILD_DEFAULTS.budgetUsd);
@@ -403,11 +433,12 @@ export function BuildLab() {
       sprocketId !== (BUILD_DEFAULTS.sprocketId ?? "") ||
       series !== BUILD_DEFAULTS.series ||
       ampHours !== BUILD_DEFAULTS.ampHours ||
+      batteryId !== (BUILD_DEFAULTS.batteryId ?? "") ||
       cruiseMph !== BUILD_DEFAULTS.cruiseMph ||
       weightLb !== BUILD_DEFAULTS.weightLb ||
       budgetUsd !== BUILD_DEFAULTS.budgetUsd
     );
-  }, [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
+  }, [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
 
   const resultCardData = useMemo(() => {
     return [
@@ -507,6 +538,36 @@ export function BuildLab() {
               note={ctrl.note}
               hint={p.ctrlHint}
             />
+            {/* Battery brand picker, then the pack itself - the ladder below sizes one by hand */}
+            <Pick
+              label={bp.batteryLabel}
+              items={[{ id: "", label: bp.all }, ...Array.from(new Set(batteryPacks.map((b) => b.brand))).map((x) => ({ id: x, label: x }))]}
+              value={batteryBrandFilter}
+              onPick={setBatteryBrandFilter}
+              accent={packTint(plan.pack.volts)}
+              spec={brandCount(batteryBrandFilter, batteryPacks.filter((b) => b.brand === batteryBrandFilter).length, batteryPacks.length, bp.batteries)}
+              hint={brandHint(bp.batteries)}
+            />
+            <Pick
+              label={p.pickers.battery}
+              items={[
+                { id: "", label: bp.batteryNone },
+                ...batteryPacks
+                  .filter((b) => !batteryBrandFilter || b.brand === batteryBrandFilter)
+                  .map((b) => ({
+                    id: b.id,
+                    label: `${b.brand} ${b.model} · ${b.voltsLabel} ${b.ampHours}Ah`,
+                    priceUsd: b.priceUsd ?? undefined,
+                    itemColor: powerColor(b.series * buildEstimates.cellFullVolts * b.ampHours, 3000),
+                  })),
+              ]}
+              value={batteryId}
+              onPick={pickBattery}
+              accent={packTint(plan.pack.volts)}
+              spec={`${chosenBattery ? `${chosenBattery.voltsLabel} · ${chosenBattery.ampHours}Ah · ` : `${(series * e.cellNomVolts).toFixed(1)}V · ${ampHours.toFixed(1)}Ah · `}${Math.round(plan.pack.wattHours)}Wh · ${plan.pack.weightLb.toFixed(1)} lb${chosenBattery ? (plan.pack.priceEstimated ? p.batteryQuoteTail : p.batteryListedTail) : ""}`}
+              note={chosenBattery?.note}
+              hint={p.batteryHint}
+            />
             <Pick
               label={p.pickers.pack}
               items={buildSeries.map((s) => ({
@@ -518,7 +579,7 @@ export function BuildLab() {
               value={String(buildSeries[seriesIndex])}
               onPick={(id) => {
                 const n = Number(id);
-                if (!Number.isNaN(n)) setSeries(n);
+                if (!Number.isNaN(n)) setSeriesCustom(n);
               }}
               accent={packTint(plan.pack.volts)}
               spec={`${Math.round(plan.pack.wattHours)}Wh · ${p.packUsableBefore}${Math.round(plan.pack.usableWh)}${p.packUsableTail} · ${plan.pack.weightLb.toFixed(1)} lb`}
@@ -575,11 +636,11 @@ export function BuildLab() {
               label={p.ahLabel}
               value={ampHours}
               min={4}
-              max={60}
+              max={e.packAhMax}
               step={0.4}
               digits={1}
               unit={p.ahUnit}
-              onChange={setAmpHours}
+              onChange={setAmpHoursCustom}
               hint={p.ahHint}
               shown={`${ampHours.toFixed(1)} · ${Math.round(plan.pack.wattHours)}Wh (${p.whWord} ${Math.round(plan.pack.usableWh)}Wh)`}
             />

@@ -1125,6 +1125,484 @@ export const controllers: Controller[] = [
   },
 ];
 
+export interface BatteryPack {
+  /** Stable key: the lab stores the reader's pick under it, so it is never renamed from a browser. */
+  id: string;
+  brand: string;
+  model: string;
+  /** Cell count. Every figure the physics cares about is read from this, not from the label. */
+  series: number;
+  /**
+   * The volt number the maker prints on the case, kept as words because it is a name.
+   *
+   * It is not always what `packs.ts` calls the same cell count: an "81V" pack is 22 cells in
+   * series, and the shop's own name for 22S is 84V. Keeping both means picking a real pack
+   * shows the rider the label they are holding rather than the ladder's nearest rung.
+   */
+  voltsLabel: string;
+  ampHours: number;
+  /**
+   * A price only where a maker or a retailer publishes one. `null` means quote-only, and the
+   * lab falls back to the dated per-watt-hour estimate and says that is what it did.
+   */
+  priceUsd: number | null;
+  note: string;
+}
+
+/**
+ * The packs a rider actually buys for an e-moto, as the shop lists them.
+ *
+ * Where one model comes in a capacity range the largest is listed, which is the figure the
+ * owner asked for: the range buys distance, not speed, so the top of it is the interesting
+ * number. The voltage tier is what moves the speed model, and every row here keeps its own.
+ *
+ * Almost none of this has a published price, which is the honest state of the market rather
+ * than a gap in the table. An unpriced row still costs something in the bill, and the bill
+ * says it is an estimate; only the two rows carrying a figure were read off a listing.
+ */
+export const batteryPacks: BatteryPack[] = [
+  {
+    id: "chi-x60-60",
+    brand: "ChiBatterySystems",
+    model: "Gladiator X60 60V",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 51,
+    priceUsd: null,
+    note: "The entry tier of the Gladiator 60V series. ChiBatterySystems prices by tier, so there is no listing to quote.",
+  },
+  {
+    id: "chi-max-60",
+    brand: "ChiBatterySystems",
+    model: "Gladiator Max 60V",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 60,
+    priceUsd: null,
+    note: "Middle of the three 60V Gladiator tiers. Same case, more cells in parallel.",
+  },
+  {
+    id: "chi-odyssey-60",
+    brand: "ChiBatterySystems",
+    model: "Gladiator Odyssey 60V",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 70,
+    priceUsd: 1525,
+    note: "Verified $1,525 new at ChiBatterySystems (December 2026). The largest 60V Gladiator.",
+  },
+  {
+    id: "chi-pulsar-72",
+    brand: "ChiBatterySystems",
+    model: "Gladiator 72 Pulsar Standard",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 45,
+    priceUsd: 1250,
+    note: "Verified $1,250.00 new at ChiBatterySystems (December 2026). The only 72 Pulsar price published.",
+  },
+  {
+    id: "chi-pulsar-pro-72",
+    brand: "ChiBatterySystems",
+    model: "Gladiator 72 Pulsar Pro",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 40.5,
+    priceUsd: null,
+    note: "Smaller than the Standard despite the name: 40.5Ah against 45Ah. No price published.",
+  },
+  {
+    id: "chi-max-72",
+    brand: "ChiBatterySystems",
+    model: "Gladiator 72 Max",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 51,
+    priceUsd: null,
+    note: "The biggest of the 72V Gladiators. Priced by tier, so the lab estimates it per watt-hour.",
+  },
+  {
+    id: "chi-apex-81",
+    brand: "ChiBatterySystems",
+    model: "81 Apex (Ultra Bee)",
+    series: 22,
+    voltsLabel: "81V",
+    ampHours: 80,
+    priceUsd: 2199,
+    note: "Verified $2,199 at ChiBatterySystems (December 2026). The 81V tier runs 40Ah to 80Ah; this is the largest. 22 cells in series is the rung the ladder calls 81V.",
+  },
+  {
+    id: "chi-titan-72-compact",
+    brand: "ChiBatterySystems",
+    model: "Titan 72 Compact",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 50,
+    priceUsd: 1375,
+    note: "Verified $1,375 at ChiBatterySystems (December 2026). Listed for the Talaria and E Ride Pro.",
+  },
+  {
+    id: "chi-titan-72-touring",
+    brand: "ChiBatterySystems",
+    model: "Titan 72 Touring",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 60,
+    priceUsd: 1650,
+    note: "Verified $1,650 at ChiBatterySystems (December 2026).",
+  },
+  {
+    id: "chi-titan-60-touring",
+    brand: "ChiBatterySystems",
+    model: "Titan 60 Touring",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 70,
+    priceUsd: 1575,
+    note: "Verified $1,575 at ChiBatterySystems (December 2026). The Titan line's largest 60V pack.",
+  },
+  {
+    id: "chi-titan-81",
+    brand: "ChiBatterySystems",
+    model: "Titan 81V",
+    series: 22,
+    voltsLabel: "81V",
+    ampHours: 50,
+    priceUsd: 1499,
+    note: "Verified $1,499 to $2,425 at ChiBatterySystems (December 2026), depending on cells. The figure used is the low end.",
+  },
+  {
+    id: "ewatt-lb-60",
+    brand: "EWatt",
+    model: "Light Bee 60V",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 65,
+    priceUsd: null,
+    note: "EWatt's 60V range runs 53Ah to 65Ah; the largest is used here.",
+  },
+  {
+    id: "ewatt-lb-72",
+    brand: "EWatt",
+    model: "Light Bee 72V",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 63,
+    priceUsd: null,
+    note: "A 72V pack in a Light Bee frame: the case fits, the controller has to be rated for the higher charge volts.",
+  },
+  {
+    id: "ewatt-segway-81",
+    brand: "EWatt",
+    model: "Segway 81.4V",
+    series: 22,
+    voltsLabel: "81.4V",
+    ampHours: 45,
+    priceUsd: null,
+    note: "EWatt's own label is 81.4V, which is 22 cells at 3.7V each.",
+  },
+  {
+    id: "ewatt-ub-72",
+    brand: "EWatt",
+    model: "Ultra Bee 72V 76Ah",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 76,
+    priceUsd: 3800,
+    note: "Verified $3,800 to $4,060 new at ECR Parts (December 2026). The figure used is the low end of that spread.",
+  },
+  {
+    id: "ewatt-hv-108",
+    brand: "EWatt",
+    model: "High-Voltage 108V",
+    series: 29,
+    voltsLabel: "108V",
+    ampHours: 60,
+    priceUsd: null,
+    note: "EWatt builds this tier at 55Ah to 60Ah; the largest is used here. Nothing at this voltage is a drop-in.",
+  },
+  {
+    id: "ewatt-ub-112",
+    brand: "EWatt",
+    model: "Ultra Bee 112V",
+    series: 30,
+    voltsLabel: "112V",
+    ampHours: 58,
+    priceUsd: null,
+    note: "The highest Ultra Bee-tier pack here. Only a controller rated above 120V charge can take it.",
+  },
+  {
+    id: "nexbat-lb-60",
+    brand: "Nexbat",
+    model: "Light Bee 60V 60Ah",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 60,
+    priceUsd: null,
+    note: "Nexbat quotes by cell choice - Samsung 50S or Molicel P50B - so the same pack moves in price and weight.",
+  },
+  {
+    id: "nexbat-ub-72",
+    brand: "Nexbat",
+    model: "Ultra Bee 72V",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 70,
+    priceUsd: null,
+    note: "Built from 50Ah to 70Ah at 72V; the largest is used here.",
+  },
+  {
+    id: "nexbat-hv-88",
+    brand: "Nexbat",
+    model: "High-Voltage 88V",
+    series: 24,
+    voltsLabel: "88V",
+    ampHours: 60,
+    priceUsd: null,
+    note: "The 80V to 88V tier at its top, 45Ah to 60Ah. Cell choice is quoted, not listed.",
+  },
+  {
+    id: "ebmx-60",
+    brand: "EBMX",
+    model: "Surron 60V",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 65,
+    priceUsd: null,
+    note: "EBMX lists 53Ah to 65Ah in the 60V tier; the largest is used here. Dealer-priced.",
+  },
+  {
+    id: "ebmx-72",
+    brand: "EBMX",
+    model: "Surron 72V",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 57,
+    priceUsd: null,
+    note: "42Ah to 57Ah at 72V; the largest is used here. Dealer-priced.",
+  },
+  {
+    id: "nab-mx-72",
+    brand: "NAB",
+    model: "MX 72V",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 40.5,
+    priceUsd: null,
+    note: "The small end of NAB's 72V range, built for weight rather than distance.",
+  },
+  {
+    id: "nab-expedition-72",
+    brand: "NAB",
+    model: "Expedition 72V",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 57,
+    priceUsd: null,
+    note: "NAB's distance tier at 72V. Configured to order, so no price is published.",
+  },
+  {
+    id: "nab-nova-76",
+    brand: "NAB",
+    model: "Nova 76V",
+    series: 21,
+    voltsLabel: "76V",
+    ampHours: 57,
+    priceUsd: null,
+    note: "21 cells in series, which is the rung between a 72V and an 84V system.",
+  },
+  {
+    id: "dhs-72",
+    brand: "DHS",
+    model: "DHSXE 72V",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 50,
+    priceUsd: null,
+    note: "Offered at 40, 45 and 50Ah at 72V; the largest is used here.",
+  },
+  {
+    id: "dhs-88",
+    brand: "DHS",
+    model: "DHSXE 88V",
+    series: 24,
+    voltsLabel: "88V",
+    ampHours: 40,
+    priceUsd: null,
+    note: "The 88V tier, and the only DHS pack here that outruns a 72V-rated controller.",
+  },
+  {
+    id: "surron-lbx-60",
+    brand: "Sur-Ron",
+    model: "Light Bee X (stock)",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 40,
+    priceUsd: null,
+    note: "The pack that arrives in the carton, listed 38Ah to 40Ah. OEM replacement, so it is dealer-quoted.",
+  },
+  {
+    id: "surron-ub-72",
+    brand: "Sur-Ron",
+    model: "Ultra Bee (stock)",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 55,
+    priceUsd: null,
+    note: "The Ultra Bee's own pack. This is the baseline every 72V upgrade here is measured against.",
+  },
+  {
+    id: "ebmx-ub-81",
+    brand: "EBMX",
+    model: "Ultra Bee 22S V4",
+    series: 22,
+    voltsLabel: "81V",
+    ampHours: 76,
+    priceUsd: null,
+    note: "EBMX's own Ultra Bee pack, sold as a special order. Its published prices are in Australian dollars, so no US figure is stored here.",
+  },
+  {
+    id: "fabi-60",
+    brand: "FabiRide",
+    model: "Light Bee 60V V3",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 79,
+    priceUsd: null,
+    note: "Listed 70Ah and 79Ah, the largest used here. From EUR 1,996.50 at fabiride.com (December 2026) - a euro listing, so no US price is stored.",
+  },
+  {
+    id: "fabi-72",
+    brand: "FabiRide",
+    model: "Light Bee 72V V3",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 55,
+    priceUsd: null,
+    note: "Built 45Ah to 55Ah. From EUR 2,034.01, and EUR 2,935.46 for the 55Ah Molicel build (December 2026).",
+  },
+  {
+    id: "fabi-80",
+    brand: "FabiRide",
+    model: "Light Bee 80V V3",
+    series: 22,
+    voltsLabel: "80V",
+    ampHours: 50,
+    priceUsd: null,
+    note: "From EUR 2,151.38 (December 2026). FabiRide tops out at 80V and 79Ah - the 96V and 100Ah in the grouped line are Amorge and Electron Cycles.",
+  },
+  {
+    id: "amorge-16s-60",
+    brand: "Amorge",
+    model: "16S10P 60V",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 40,
+    priceUsd: null,
+    note: "300A continuous, sold for the Sur-Ron. Amorge publishes specs and sells by inquiry, so there is no price to quote.",
+  },
+  {
+    id: "amorge-20s-72",
+    brand: "Amorge",
+    model: "20S10P 72V",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 50,
+    priceUsd: null,
+    note: "340A continuous. No price published.",
+  },
+  {
+    id: "amorge-22s-81",
+    brand: "Amorge",
+    model: "22S12P 81V (Ultra Bee)",
+    series: 22,
+    voltsLabel: "81V",
+    ampHours: 54,
+    priceUsd: null,
+    note: "340A continuous. The maker names the series count on the model, which is why it reads 22S here.",
+  },
+  {
+    id: "amorge-30s-108",
+    brand: "Amorge",
+    model: "30S10P 108V (Ultra Bee)",
+    series: 30,
+    voltsLabel: "108V",
+    ampHours: 50,
+    priceUsd: null,
+    note: "400A continuous, and the highest-voltage pack on this list. Nothing here rated under 130V charge can run it.",
+  },
+  {
+    id: "electron-60",
+    brand: "Electron Cycles",
+    model: "Endurance Extreme 60V",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 75,
+    priceUsd: null,
+    note: "1,899 pounds at electroncycles.com (December 2026). A UK listing, so no US price is stored.",
+  },
+  {
+    id: "electron-72",
+    brand: "Electron Cycles",
+    model: "ATOM V2 72V",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 62,
+    priceUsd: null,
+    note: "2,099 pounds (December 2026), against 1,599 for their base 72V 50Ah Gladiator V2.",
+  },
+  {
+    id: "electron-81",
+    brand: "Electron Cycles",
+    model: "THOR EVO 81.4V",
+    series: 22,
+    voltsLabel: "81.4V",
+    ampHours: 55,
+    priceUsd: null,
+    note: "2,648 pounds (December 2026). The maker's own label is 81.4V, which is 22 cells at 3.7V.",
+  },
+  {
+    id: "electron-96",
+    brand: "Electron Cycles",
+    model: "Lightening V2 96V",
+    series: 26,
+    voltsLabel: "96V",
+    ampHours: 45,
+    priceUsd: null,
+    note: "2,599 pounds (December 2026), sold as a combo with the EBMX X-9000 V3 - which is the only controller here that wants this voltage.",
+  },
+  {
+    id: "miink-72",
+    brand: "Miink",
+    model: "Talaria / Light Bee X pack",
+    series: 20,
+    voltsLabel: "72V",
+    ampHours: 42,
+    priceUsd: 1699,
+    note: "Verified $1,699 new at KO Moto (December 2026).",
+  },
+  {
+    id: "stomp-ebox-60",
+    brand: "Stomp",
+    model: "E-Box 60V",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 18.2,
+    priceUsd: null,
+    note: "410 pounds at stompparts.com (December 2026). A pit-bike swap box rather than an e-moto pack: 18Ah is well under a Light Bee's own battery.",
+  },
+  {
+    id: "yozma-in10-60",
+    brand: "Yozma",
+    model: "IN 10 Pro (fitted pack)",
+    series: 16,
+    voltsLabel: "60V",
+    ampHours: 27,
+    priceUsd: null,
+    note: "The spare-pack listing prices a battery at $649 but states no voltage or capacity; 60V 27Ah is read off the bike page. Treat that pairing as approximate.",
+  },
+];
+
 export interface WheelChoice {
   id: string;
   label: string;
@@ -1324,6 +1802,15 @@ export const buildEstimates = {
   pricePerWh: 0.55,
   /** Small packs cost a floor price: a case, a board and a charger are not per-watt. */
   packFloorUsd: 110,
+  /**
+   * The top of every capacity drag in the labs, in amp-hours.
+   *
+   * It lives here rather than in the two sliders because the tuning wall is measured at it: a
+   * ceiling the page cannot reach and a ceiling the gate cannot re-derive are both lies, just in
+   * opposite directions. The biggest named pack in `batteryPacks` is 80Ah, so every case a reader
+   * can pick off a shelf stays inside the drag.
+   */
+  packAhMax: 84,
   /** Display, throttle, pedal sensor, cabling, connectors, fuse and mounting hardware. */
   sundriesUsd: 115,
   /** The same line, in pounds, for the parts-weight sum. */
@@ -1344,5 +1831,11 @@ export const buildEstimates = {
   roughMph: 28,
 };
 
-/** The pack sizes a build is chosen from, as series counts. */
-export const buildSeries = [10, 13, 14, 16, 18, 20, 21, 23, 24, 25, 26] as const;
+/**
+ * The pack sizes a build is chosen from, as series counts.
+ *
+ * 22S, 29S and 30S joined when `batteryPacks` did: those are the 81V, 108V and 112V tiers
+ * shops sell, and a reader who picks one needs the ladder to land on the same rung rather
+ * than the nearest one below it.
+ */
+export const buildSeries = [10, 13, 14, 16, 18, 20, 21, 22, 23, 24, 25, 26, 29, 30] as const;

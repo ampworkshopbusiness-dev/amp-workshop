@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
+  batteryPacks,
   buildEstimates,
   controllers,
   motorKits,
@@ -246,6 +247,7 @@ export function TuningLab() {
   const [posture, setPosture] = useLabField("tuning", "posture", TUNE_DEFAULTS.postureId);
   const [series, setSeries] = useLabField("tuning", "series", TUNE_DEFAULTS.series);
   const [ampHours, setAmpHours] = useLabField("tuning", "ampHours", TUNE_DEFAULTS.ampHours);
+  const [battery, setBattery] = useLabField("tuning", "batteryId", TUNE_DEFAULTS.batteryId ?? "");
   const [batteryAmps, setBatteryAmps] = useLabField("tuning", "batteryAmps", TUNE_DEFAULTS.batteryAmps);
   const [phaseAmps, setPhaseAmps] = useLabField("tuning", "phaseAmps", TUNE_DEFAULTS.phaseAmps);
   const [limiter, setLimiter] = useLabField("tuning", "limiter", TUNE_DEFAULTS.limiterMph);
@@ -261,6 +263,7 @@ export function TuningLab() {
   const [showAll, setShowAll] = useState(false);
   const [motorBrandFilter, setMotorBrandFilter] = useState("");
   const [controllerBrandFilter, setControllerBrandFilter] = useState("");
+  const [batteryBrandFilter, setBatteryBrandFilter] = useState("");
 
   const cfg = useMemo<TuneConfig>(
     () => ({
@@ -269,6 +272,7 @@ export function TuningLab() {
       wheelId: wheelChoices.some((w) => w.id === wheel) ? wheel : TUNE_DEFAULTS.wheelId,
       frontWheelId: null,
       sprocketId: null,
+      batteryId: batteryPacks.some((b) => b.id === battery) ? battery : null,
       frameId: "dirt",
       postureId: TUNE_POSTURES.some((item) => item.id === posture) ? posture : TUNE_DEFAULTS.postureId,
       series: TUNE_SERIES.includes(series) ? series : TUNE_DEFAULTS.series,
@@ -284,7 +288,7 @@ export function TuningLab() {
       suspId: TUNE_DEFAULTS.suspId,
       budgetUsd: TUNE_DEFAULTS.budgetUsd,
     }),
-    [motor, controller, wheel, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph],
+    [motor, controller, battery, wheel, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph],
   );
 
   const rawTarget = objective === "speed" ? speedTarget : objective === "torque" ? torqueTarget : objective === "power" ? powerTarget : rangeTarget;
@@ -299,6 +303,7 @@ export function TuningLab() {
     setPosture(next.postureId);
     setSeries(next.series);
     setAmpHours(next.ampHours);
+    setBattery(next.batteryId ?? "");
     setBatteryAmps(next.batteryAmps);
     setPhaseAmps(next.phaseAmps);
     setLimiter(next.limiterMph);
@@ -318,6 +323,7 @@ export function TuningLab() {
 
   const chosenMotor = motorKits.find((m) => m.id === cfg.motorId) ?? motorKits[0];
   const chosenController = controllers.find((c) => c.id === cfg.controllerId) ?? controllers[0];
+  const chosenBattery = batteryPacks.find((b) => b.id === cfg.batteryId) ?? null;
   const chosenWheel = wheelChoices.find((w) => w.id === cfg.wheelId) ?? wheelChoices[4];
   const seriesIndex = Math.max(0, TUNE_SERIES.indexOf(cfg.series));
   const currentValue = plan.now[TUNE_OBJECTIVES[objective].figure];
@@ -346,6 +352,7 @@ export function TuningLab() {
       posture !== TUNE_DEFAULTS.postureId ||
       series !== TUNE_DEFAULTS.series ||
       ampHours !== TUNE_DEFAULTS.ampHours ||
+      battery !== (TUNE_DEFAULTS.batteryId ?? "") ||
       batteryAmps !== TUNE_DEFAULTS.batteryAmps ||
       phaseAmps !== TUNE_DEFAULTS.phaseAmps ||
       limiter !== TUNE_DEFAULTS.limiterMph ||
@@ -355,7 +362,7 @@ export function TuningLab() {
       gear !== TUNE_DEFAULTS.ratioMult ||
       cruiseMph !== TUNE_DEFAULTS.cruiseMph
     );
-  }, [motor, controller, wheel, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph]);
+  }, [motor, controller, battery, wheel, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph]);
 
   const resultCardData = useMemo(() => {
     const nowMph = plan.now.mph;
@@ -462,6 +469,29 @@ export function TuningLab() {
       <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", alignItems: "start" }}>
         <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
           <Group title={p.groups.pack.title} note={p.groups.pack.note}>
+            <Field hot={false}>
+              <Pick
+                label={bp.batteryLabel}
+                value={batteryBrandFilter}
+                onPick={setBatteryBrandFilter}
+                items={[{ id: "", label: bp.all }, ...Array.from(new Set(batteryPacks.map((b) => b.brand))).map((x) => ({ id: x, label: x }))]}
+                note={brandCount(batteryBrandFilter, batteryPacks.filter((b) => b.brand === batteryBrandFilter).length, batteryPacks.length, bp.batteries)}
+              />
+            </Field>
+            <Field hot={hot.has("battery")}>
+              <Pick
+                label={TUNE_CONTROLS.pack.battery.label}
+                value={cfg.batteryId ?? ""}
+                onPick={(value) => setControl("battery", value)}
+                items={[
+                  { id: "", label: bp.batteryNone },
+                  ...batteryPacks
+                    .filter((b) => !batteryBrandFilter || b.brand === batteryBrandFilter)
+                    .map((b) => ({ id: b.id, label: `${b.brand} ${b.model} · ${b.voltsLabel} ${b.ampHours}Ah` })),
+                ]}
+                note={chosenBattery ? chosenBattery.note : TUNE_CONTROLS.pack.battery.does}
+              />
+            </Field>
             <Field hot={hot.has("series")}>
               <Slider
                 label={TUNE_CONTROLS.pack.series.label}
@@ -475,7 +505,7 @@ export function TuningLab() {
               />
             </Field>
             <Field hot={hot.has("ampHours")}>
-              <Slider label={TUNE_CONTROLS.pack.ampHours.label} value={cfg.ampHours} min={4} max={60} step={0.4} digits={1} unit={p.units.ampHours} accent={VOLT} onChange={(value) => setControl("ampHours", value)} />
+              <Slider label={TUNE_CONTROLS.pack.ampHours.label} value={cfg.ampHours} min={4} max={buildEstimates.packAhMax} step={0.4} digits={1} unit={p.units.ampHours} accent={VOLT} onChange={(value) => setControl("ampHours", value)} />
             </Field>
             <Field hot={hot.has("batteryAmps")}>
               <Slider label={TUNE_CONTROLS.pack.batteryAmps.label} value={cfg.batteryAmps} min={5} max={200} unit={p.units.amps} accent={VOLT} onChange={(value) => setControl("batteryAmps", value)} />

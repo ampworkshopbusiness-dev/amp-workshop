@@ -315,6 +315,7 @@ export const copy = {
     brandPick: {
       motorLabel: "Motor brand",
       controllerLabel: "Controller brand",
+      batteryLabel: "Battery brand",
       all: "All brands",
       /** The part word is appended by the caller, so one leaf serves every lab. */
       showingBefore: "Showing ",
@@ -323,6 +324,12 @@ export const copy = {
       hintAfter: " by manufacturer",
       motors: "motors",
       controllers: "controllers",
+      batteries: "batteries",
+      /**
+       * The "do not name a part" option, shared because the build lab and the tuning lab both
+       * un-pin a pick the same way. Kept out of one lab's panel so the two cannot drift.
+       */
+      batteryNone: "Size it myself (the ladder)",
     },
     /** Keyed by lab id, which is why these are objects rather than an array. */
     items: {
@@ -750,6 +757,7 @@ export const copy = {
           motor: "Motor",
           controller: "Controller",
           pack: "Pack voltage",
+          battery: "Battery pack",
           tire: "Wheel and tire",
           frame: "Frame",
           suspension: "Suspension",
@@ -798,6 +806,10 @@ export const copy = {
           "The wheel's name, not the tire's measured diameter. A taller tire covers more ground per motor turn, which is why the same motor is faster on 29-inch wheels than on a fat 20.",
         seriesHint:
           "Nominal volts, the same 3.6V cells the pack lab counts. A motor wound for 48V does not become a 96V build because the picker moved - the warning says so when that happens.",
+        batteryListedTail: " - the price off the listing",
+        batteryQuoteTail: " - quoted by the builder, so this is the per-watt-hour estimate",
+        batteryHint:
+          "The packs shops actually sell for these frames. Naming one sets the cell count and the capacity to what is printed on the case. Move either drag afterwards and it becomes a ladder pack again, because a price off a listing is only honest for the pack as sold.",
 
         ahLabel: "Pack capacity",
         ahUnit: "Ah",
