@@ -487,7 +487,7 @@ export function TuningLab() {
                 label={TUNE_CONTROLS.drive.motor.label}
                 value={cfg.motorId}
                 onPick={(value) => setControl("motor", value)}
-                items={motorKits.map((m) => ({ id: m.id, label: `${partLabel(m)} · ${m.watts}W`, itemColor: powerColor(m.watts) }))}
+                items={motorKits.map((m) => ({ id: m.id, label: `${m.kind === "mid" ? "Mid drive" : "Hub"} · ${m.watts}W`, itemColor: powerColor(m.watts) }))}
                 note={chosenMotor.note}
               />
             </Field>

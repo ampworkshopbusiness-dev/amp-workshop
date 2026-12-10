@@ -244,7 +244,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
     e.sundriesLb;
 
   const cost: CostLine[] = [
-    { label: `${kit.brand} ${kit.model}`, usd: kit.priceUsd, note: `${kit.watts.toLocaleString("en-US")}W motor, bare` },
+    { label: `${kit.kind === "mid" ? "Mid drive" : "Hub"} motor · ${kit.watts}W`, usd: kit.priceUsd, note: `${kit.watts.toLocaleString("en-US")}W motor, bare` },
     { label: `${ctrl.brand} ${ctrl.model}`, usd: ctrl.priceUsd, note: `${ctrl.batteryAmps}A from the pack, ${ctrl.phaseAmps}A at the windings` },
     { label: `${frame.label} frame`, usd: frame.priceUsd, note: `clears up to ${frame.maxTireIn}" of tire` },
     {

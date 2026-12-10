@@ -563,7 +563,7 @@ export function BuildLab() {
           <Group title={p.groups.parts}>
             <Pick
               label={p.pickers.motor}
-              items={motorKits.map((k) => ({ id: k.id, label: `${k.brand} ${k.model}`, priceUsd: k.priceUsd, itemColor: powerColor(k.watts) }))}
+              items={motorKits.map((k) => ({ id: k.id, label: `${k.kind === "mid" ? "Mid drive" : "Hub"} · ${k.watts}W`, priceUsd: k.priceUsd, itemColor: powerColor(k.watts) }))}
               value={motorId}
               onPick={pickMotor}
               spec={`${kit.watts.toLocaleString("en-US")}W · ${kit.kv} kv · ${kit.addedWeightLb} lb · ${p.motorWoundBefore}${packOf(kit.sMin).size.volts}–${packOf(kit.sMax).size.volts}${p.motorWoundTail}`}
