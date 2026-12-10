@@ -471,6 +471,7 @@ for (const [id, objective] of Object.entries(TUNE_OBJECTIVES)) {
   if (!(objective.min < objective.start && objective.start < objective.max)) fail(`tuning: ${id} target start is outside its dial`);
   if (!(objective.step > 0)) fail(`tuning: ${id} target step is not positive`);
   if (!(objective.wall > 0)) fail(`tuning: ${id} has no measured wall`);
+  if (objective.max <= objective.wall) fail(`tuning: ${id} dial stops at ${objective.max}, at or below its ${objective.wall} wall, so the wall card can never fire`);
 }
 
 const CONTROL_KEY = {

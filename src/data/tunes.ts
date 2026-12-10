@@ -83,11 +83,18 @@ export interface TuneObjective {
   wall: number;
 }
 
+/**
+ * The dials, in the order the four questions are asked.
+ *
+ * `max` has to sit above `wall`, or the wall card is dead: the dial would stop short of the
+ * ceiling and nobody could ask past it to be told what the parts list can actually do. The bands
+ * were raised in step with the 2026-12-10 re-measure for the two figures that overtook them.
+ */
 export const TUNE_OBJECTIVES: Record<TuneObjectiveId, TuneObjective> = {
   speed: { figure: "mph", min: 10, max: 150, start: 45, step: 1, wall: TUNE_LIMITS.wallMph },
-  torque: { figure: "launchNm", min: 20, max: 800, start: 200, step: 10, wall: TUNE_LIMITS.wallNm },
-  power: { figure: "peakHp", min: 1, max: 25, start: 5, step: 0.5, wall: TUNE_LIMITS.wallHp },
-  range: { figure: "rangeMiles", min: 10, max: 500, start: 100, step: 10, wall: TUNE_LIMITS.wallMiles },
+  torque: { figure: "launchNm", min: 20, max: 4000, start: 200, step: 10, wall: TUNE_LIMITS.wallNm },
+  power: { figure: "peakHp", min: 1, max: 60, start: 5, step: 0.5, wall: TUNE_LIMITS.wallHp },
+  range: { figure: "rangeMiles", min: 10, max: 800, start: 100, step: 10, wall: TUNE_LIMITS.wallMiles },
 };
 
 export type TuneTier = "setting" | "part";
