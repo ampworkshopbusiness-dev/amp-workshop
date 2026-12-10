@@ -361,6 +361,11 @@ export const copy = {
       hint: "Drag up for more twist. The grip turns with your finger.",
       gripWord: "grip",
       atFull: "at full twist",
+      /**
+       * Under the little bike. It says stock because the speed lab and the mods lab never pick a
+       * frame, and the drawing must not imply one has been.
+       */
+      bikeNote: "Stock bike at this twist",
       /** The X does not delete the sticker, it stops it following the page, so it must not read as "close". */
       dockTip: "Leave it in the page",
       pinTip: "Let it follow the page",
