@@ -12,9 +12,18 @@ export interface BuildRigSpec {
   body: FrameBody;
   /** Inflated tire diameter, inches - sets both the wheel size and where the ground is. */
   tireDiameterIn: number;
+  /** Front tire diameter, inches - for e-motos with different front/rear wheel sizes. */
+  frontTireDiameterIn?: number;
   wattHours: number;
   volts: number;
   motorWatts: number;
+  /**
+   * Which motor the drawing shows. A hub motor is the wheel - it is drawn as the
+   * glowing circle on the rear axle. A mid-drive is a motor at the bottom bracket or
+   * swingarm pivot driving the rear wheel through a chain, so the axle keeps a plain
+   * sprocket and the glow moves to where the motor actually sits.
+   */
+  motorKind?: "hub" | "mid";
   travelMm: number;
   rearTravelMm: number;
   /** Whether the frame has a rear triangle to put a shock in. */

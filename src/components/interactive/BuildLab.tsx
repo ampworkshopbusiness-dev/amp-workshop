@@ -561,6 +561,7 @@ export function BuildLab() {
                 wattHours: plan.pack.wattHours,
                 volts: plan.pack.volts,
                 motorWatts: kit.watts,
+                motorKind: kit.kind === "mid" ? "mid" : "hub",
                 travelMm: plan.susp.travelMm,
                 rearTravelMm: plan.susp.rearMm,
                 rearShock: plan.frame.rearShock && plan.susp.rearMm > 0,
