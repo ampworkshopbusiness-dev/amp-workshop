@@ -2,7 +2,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import {
   buildSeries,
   controllers,
-  effortChoices,
   motorKits,
   sprocketChoices,
   stockSprocket,
@@ -14,7 +13,7 @@ import {
 import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
 import { packOf } from "../../data/packs";
-import { effortRanges, planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue } from "../../lib/buildModel";
+import { planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue } from "../../lib/buildModel";
 import { Slider, Tiles } from "./LimitLab";
 import { Scene } from "../anim/Scene";
 import { packTint } from "../anim/rig";
@@ -29,7 +28,6 @@ const DANGER = "var(--danger)";
 const BLUE = "var(--info)";
 const CYAN = "var(--cyan)";
 const FRAME = "var(--line-strong)";
-const INK = "var(--art-3)";
 
 /**
  * Power-based color coding: gradient from white (low power) to intense red (high power).
@@ -79,70 +77,6 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
         {title}
       </div>
       {children}
-    </div>
-  );
-}
-
-/**
- * A row of buttons, still the right control for a short list.
- *
- * Only the parts pickers went to dropdowns, and only because they now run to fourteen
- * entries. Four ways of pedaling, visible at once and tappable in one press, beat a
- * control you have to open, read and close.
- */
-function Chips({
-  items,
-  value,
-  onPick,
-  label,
-  hint,
-  accent = VOLT,
-}: {
-  items: { id: string; label: string }[];
-  value: string;
-  onPick: (id: string) => void;
-  label?: string;
-  hint?: string;
-  accent?: string;
-}) {
-  return (
-    <div style={{ display: "grid", gap: 6 }}>
-      {label && (
-        <span className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
-          {label}
-        </span>
-      )}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {items.map((item) => {
-          const on = item.id === value;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onPick(item.id)}
-              className="btn"
-              style={{
-                padding: "9px 12px",
-                minHeight: 44,
-                fontSize: 13,
-                textAlign: "left",
-                lineHeight: 1.35,
-                background: on ? "var(--raise)" : "var(--panel)",
-                borderColor: on ? `color-mix(in oklab, ${accent} 55%, transparent)` : "var(--line)",
-                color: "var(--text)",
-              }}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-      {hint && (
-        <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>
-          {hint}
-        </span>
-      )}
     </div>
   );
 }
@@ -272,7 +206,7 @@ function Headline({
   cruiseMph: number;
 }) {
   const tiles = [
-    { l: p.tiles.range, v: Math.round(range).toString(), unit: p.milesUnit, note: p.tiles.rangeNote, tone: range < 8 ? DANGER : range < 20 ? WARN : VOLT },
+    { l: p.tiles.range, v: Math.round(range).toString(), unit: p.milesUnit, note: `${p.tiles.rangeNote} · ${p.tiles.throttleOnlyNote}`, tone: range < 8 ? DANGER : range < 20 ? WARN : VOLT },
     { l: p.tiles.top, v: top.toFixed(1), unit: p.speedUnit, note: p.tiles.topNote, tone: "var(--text)" },
     { l: p.tiles.time, v: hours.toFixed(1), unit: p.hoursUnit, note: `${p.tiles.timeNoteBefore}${Math.round(cruiseMph)}${p.tiles.timeNoteAfter}`, tone: BLUE },
     { l: p.tiles.cost, v: `$${cost.toLocaleString("en-US")}`, unit: "", note: p.tiles.costNote, tone: CYAN },
@@ -308,50 +242,6 @@ function Headline({
         </div>
       ))}
     </div>
-  );
-}
-
-/**
- * The lever the whole lab exists to show: the same bike, ridden four ways.
- *
- * A slider the reader has to move to discover this is a lesson nobody learns, because
- * they have to suspect the slider first. Here the spread is simply drawn, in the order
- * of effort, and the chosen one is lit.
- */
-function EffortBars({ rows, chosen }: { rows: { id: string; miles: number }[]; chosen: string }) {
-  const max = Math.max(6, ...rows.map((r) => r.miles));
-  const w = 300;
-  const left = 58;
-  const barH = 17;
-  const gap = 8;
-  const top = 16;
-  return (
-    <svg
-      viewBox={`0 0 320 ${top + rows.length * (barH + gap) + 26}`}
-      role="img"
-      aria-label={`${p.compareAriaBefore}${Math.round(rows[0].miles)}${p.compareAriaTail}${Math.round(rows[rows.length - 1].miles)}${p.compareAriaTail2}`}
-    >
-      {rows.map((r, i) => {
-        const y = top + i * (barH + gap);
-        const len = Math.max(2, (r.miles / max) * (w - left));
-        const on = r.id === chosen;
-        return (
-          <g key={r.id}>
-            <text x={left - 6} y={y + barH * 0.72} textAnchor="end" fill={on ? "var(--text)" : "var(--muted)"} fontSize="9" fontWeight={on ? 700 : 400}>
-              {p.effortBar[r.id as keyof typeof p.effortBar]}
-            </text>
-            <rect x={left} y={y} width={w - left} height={barH} rx="4" fill="var(--well)" stroke={FRAME} strokeWidth="0.7" />
-            <rect x={left} y={y} width={len} height={barH} rx="4" fill={on ? VOLT : "color-mix(in oklab, var(--volt) 34%, transparent)"} />
-            <text x={left + len + 5} y={y + barH * 0.72} fill={on ? VOLT : INK} fontSize="9" fontFamily="var(--font-mono)">
-              {Math.round(r.miles)}
-            </text>
-          </g>
-        );
-      })}
-      <text x={left} y={top + rows.length * (barH + gap) + 14} fill={INK} fontSize="8" fontFamily="var(--font-mono)">
-        {p.compareNote}
-      </text>
-    </svg>
   );
 }
 
@@ -399,8 +289,6 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
         body: s.clampedBody,
         figures: `${s.clampedFig} ${Math.round(n[0])} mph · ${s.clampedFig2} ${n[1].toFixed(1)} mph`,
       };
-    case "effort":
-      return { lead: s.effortLead, body: s.effortBody, figures: `${s.effortFig} ${Math.round(n[0])}W` };
     case "rough":
       return { lead: s.roughLead, body: s.roughBody, figures: `${s.roughFig} ${n[1]} mph` };
   }
@@ -413,7 +301,6 @@ export function BuildLab() {
   const [frontWheelId, setFrontWheelId] = useLabField("build", "frontWheelId", BUILD_DEFAULTS.frontWheelId ?? "");
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
-  const [effortId, setEffortId] = useLabField("build", "effortId", BUILD_DEFAULTS.effortId);
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
   const [ampHours, setAmpHours] = useLabField("build", "ampHours", BUILD_DEFAULTS.ampHours);
   const [cruiseMph, setCruiseMph] = useLabField("build", "cruiseMph", BUILD_DEFAULTS.cruiseMph);
@@ -435,18 +322,13 @@ export function BuildLab() {
         frameId,
         suspId,
         sprocketId: sprocketId || null,
-        effortId,
         series,
         ampHours,
         cruiseMph,
         weightLb,
         budgetUsd,
       }),
-    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd],
-  );
-  const rows = useMemo(
-    () => effortRanges(plan.setup, plan.cruise.mph, plan.pack.usableWh),
-    [plan.setup, plan.cruise.mph, plan.pack.usableWh],
+    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
 
   const kit = plan.kit;
@@ -467,7 +349,6 @@ export function BuildLab() {
     setFrontWheelId(BUILD_DEFAULTS.frontWheelId ?? "");
     setSuspId(BUILD_DEFAULTS.suspId);
     setSprocketId(BUILD_DEFAULTS.sprocketId ?? "");
-    setEffortId(BUILD_DEFAULTS.effortId);
     setSeries(BUILD_DEFAULTS.series);
     setAmpHours(BUILD_DEFAULTS.ampHours);
     setCruiseMph(BUILD_DEFAULTS.cruiseMph);
@@ -520,14 +401,13 @@ export function BuildLab() {
       frontWheelId !== (BUILD_DEFAULTS.frontWheelId ?? "") ||
       suspId !== BUILD_DEFAULTS.suspId ||
       sprocketId !== (BUILD_DEFAULTS.sprocketId ?? "") ||
-      effortId !== BUILD_DEFAULTS.effortId ||
       series !== BUILD_DEFAULTS.series ||
       ampHours !== BUILD_DEFAULTS.ampHours ||
       cruiseMph !== BUILD_DEFAULTS.cruiseMph ||
       weightLb !== BUILD_DEFAULTS.weightLb ||
       budgetUsd !== BUILD_DEFAULTS.budgetUsd
     );
-  }, [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, effortId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
+  }, [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
 
   const resultCardData = useMemo(() => {
     return [
@@ -706,13 +586,6 @@ export function BuildLab() {
           </Group>
 
           <Group title={p.groups.ride}>
-            <Chips
-              items={effortChoices.map((el) => ({ id: el.id, label: el.label }))}
-              value={effortId}
-              onPick={setEffortId}
-              label={p.effortLabel}
-              hint={p.effortHint}
-            />
             <Slider
               label={p.cruiseLabel}
               value={cruiseMph}
@@ -796,11 +669,6 @@ export function BuildLab() {
             );
           })}
 
-          <div className="panel-flat" style={{ padding: 10 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)", marginBottom: 6 }}>{p.compareTitle}</div>
-            <EffortBars rows={rows} chosen={effortId} />
-          </div>
-
           <div className="panel-flat" style={{ padding: "12px 14px", display: "grid", gap: 8 }}>
             <div style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)" }}>{p.costTitle}</div>
             <dl style={{ margin: 0, display: "grid", gap: 7 }}>
@@ -836,7 +704,7 @@ export function BuildLab() {
           <Tiles
             items={[
               { l: p.tiles.range, v: `${Math.round(cr.rangeMiles)} ${p.milesUnit}`, note: `${cr.whPerMile.toFixed(1)} ${p.whMiUnit}`, tone: VOLT },
-              { l: p.wattsWord, v: `${Math.round(cr.packW)} W`, note: cr.riderW > 1 ? `${Math.round(cr.riderW)} ${p.wattsLegs}` : p.wattsAll },
+              { l: p.wattsWord, v: `${Math.round(cr.packW)} W`, note: p.wattsAll },
               { l: p.ampsWord, v: `${cr.amps.toFixed(0)} A`, note: `${cr.sagV.toFixed(1)} ${p.ampsSag}`, tone: cr.amps > ctrl.batteryAmps * 0.85 ? WARN : "var(--text)" },
               { l: p.energyWord, v: `${Math.round(plan.pack.wattHours)} Wh`, note: `${Math.round(plan.pack.usableWh)} ${p.whWord}`, tone: BLUE },
             ]}

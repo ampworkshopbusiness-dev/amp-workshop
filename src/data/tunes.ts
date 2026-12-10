@@ -19,7 +19,6 @@ export const TUNE_STOCK = {
   sprocketId: null,
   frameId: "fat-tire",
   suspId: "f80",
-  effortId: "throttle",
   series: 13,
   ampHours: 12.8,
   cruiseMph: 20,
@@ -49,15 +48,20 @@ export const TUNE_LIMITS = {
   gearMinMult: 0.62,
   gearMaxMult: 1.8,
   /**
-   * The best rating-clean combination in the parts table, measured 2026-12-07 through the
-   * model itself: limiter off, best posture, best pressure, lightest rider, biggest listed pack.
+   * The best rating-clean combination in the parts table, measured through the model itself:
+   * limiter off, best posture, best pressure, lightest rider, biggest listed pack.
    * The gate re-derives them. A dial may ask past them; that is what the wall card is for.
+   *
+   * The miles were re-measured 2026-12-09 when the labs stopped offering pedal assist. The
+   * old figure credited legs the shop's tuned bikes do not use, so it was roughly three times
+   * what throttle alone can reach. Speed, torque and power did not move: assist never entered
+   * those three.
    */
   wallMph: 104.2,
   wallNm: 3444,
   wallHp: 48.8,
-  wallMiles: 1329,
-  wallAsOf: "2026-12-07",
+  wallMiles: 452,
+  wallAsOf: "2026-12-09",
 };
 
 /** The four questions a visitor can bring to the bench. */
@@ -76,7 +80,7 @@ export const TUNE_OBJECTIVES: Record<TuneObjectiveId, TuneObjective> = {
   speed: { figure: "mph", min: 10, max: 150, start: 45, step: 1, wall: TUNE_LIMITS.wallMph },
   torque: { figure: "launchNm", min: 20, max: 800, start: 200, step: 10, wall: TUNE_LIMITS.wallNm },
   power: { figure: "peakHp", min: 1, max: 25, start: 5, step: 0.5, wall: TUNE_LIMITS.wallHp },
-  range: { figure: "rangeMiles", min: 10, max: 1500, start: 100, step: 10, wall: TUNE_LIMITS.wallMiles },
+  range: { figure: "rangeMiles", min: 10, max: 500, start: 100, step: 10, wall: TUNE_LIMITS.wallMiles },
 };
 
 export type TuneTier = "setting" | "part";
@@ -247,16 +251,6 @@ export const TUNE_CONTROLS = {
       verdict:
         "Weight barely moves flat-ground top speed, because at speed the bike is fighting air rather than gravity. Where it pays is hills, launch and stopping distance.",
       source: "The same total-weight envelope the build lab uses. It is not a promise that a bike and rider can weigh less than their parts.",
-    },
-    effort: {
-      id: "effort",
-      tier: "setting",
-      kind: "pick",
-      label: "Pedal assist",
-      does: "Choose how much of the steady work your legs supply, the same four ways the build lab prints.",
-      verdict:
-        "A rider supplying the rest is not free energy. The leftover appears as watts a body has to make, and the range figure is only comparable when the speed being asked about stays the same.",
-      source: "The build lab's effort table: throttle only through low assist.",
     },
     cruiseMph: {
       id: "cruiseMph",

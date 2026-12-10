@@ -19,7 +19,6 @@
 import {
   buildEstimates,
   controllers,
-  effortChoices,
   frames,
   motorKits,
   sprocketChoices,
@@ -28,7 +27,6 @@ import {
   suspensions,
   wheelChoices,
   type Controller,
-  type EffortChoice,
   type FrameChoice,
   type MotorKit,
   type SprocketChoice,
@@ -47,7 +45,6 @@ export interface BuildChoices {
   suspId: string;
   /** The rear sprocket, or null to leave the kit's own gearing alone. */
   sprocketId: string | null;
-  effortId: string;
   series: number;
   ampHours: number;
   cruiseMph: number;
@@ -64,7 +61,6 @@ export const BUILD_DEFAULTS: BuildChoices = {
   frameId: "fat-tire",
   sprocketId: null,
   suspId: "f80",
-  effortId: "mid",
   series: 13,
   ampHours: 12.8,
   cruiseMph: 20,
@@ -95,7 +91,6 @@ export interface CruiseSpec {
   packW: number;
   amps: number;
   sagV: number;
-  riderW: number;
   /**
    * The speed was refused specifically by the controller's current limit, rather than by
    * running out of volts. Worth separating: one refusal means a bigger battery, the other
@@ -118,14 +113,7 @@ export interface CostLine {
  * buried in prose.
  */
 export interface BuildIssue {
-  kind:
-    | "voltage"
-    | "overvoltage"
-    | "light"
-    | "rough"
-    | "starved"
-    | "clamped"
-    | "effort";
+  kind: "voltage" | "overvoltage" | "light" | "rough" | "starved" | "clamped";
   numbers: number[];
 }
 
@@ -141,7 +129,6 @@ export interface BuildPlan {
   sprocket: SprocketChoice | null;
   /** How far the picked sprocket moves the kit's own reduction. 1 is stock. */
   gearMult: number;
-  effort: EffortChoice;
   pack: PackSpec;
   cruise: CruiseSpec;
   top: SpeedResult;
@@ -159,17 +146,6 @@ const frameOf = (id: string): FrameChoice => frames.find((f) => f.id === id) ?? 
 const suspOf = (id: string): SuspensionChoice => suspensions.find((s) => s.id === id) ?? suspensions[0];
 const sprocketOf = (id: string): SprocketChoice =>
   sprocketChoices.find((s) => s.id === id) ?? sprocketChoices.find((s) => s.id === stockSprocketId)!;
-
-/**
- * The same bike ridden four ways, so the biggest lever in a range figure is visible at
- * once instead of buried in a dropdown. Same pack, same speed, same physics.
- */
-export function effortRanges(setup: SpeedSetup, mph: number, usableWh: number) {
-  return effortChoices.map((e) => {
-    const d = cruiseDraw(setup, mph, e.share);
-    return { id: e.id, miles: d.packW > 0 ? usableWh / (d.packW / Math.max(1, mph)) : 0 };
-  });
-}
 
 /**
  * Bigger packs have more rows of cells in parallel, and parallel rows are what makes a
@@ -196,7 +172,6 @@ export function planBuild(c: BuildChoices): BuildPlan {
    */
   const sprocket = kit.kind === "mid" && c.sprocketId ? sprocketOf(c.sprocketId) : null;
   const gearMult = sprocket ? sprocket.teeth / stockSprocket.rear : 1;
-  const effort = effortChoices.find((e) => e.id === c.effortId) ?? effortChoices[2];
   const { size } = packOf(c.series);
   const e = buildEstimates;
 
@@ -234,9 +209,9 @@ export function planBuild(c: BuildChoices): BuildPlan {
   const wanted = Math.max(5, c.cruiseMph);
   /* Cruise never exceeds what the bike can actually reach - at 36V a 15 kW motor tops out under 4 mph. */
   const mph = Math.min(wanted, Math.max(1, top.topMph * 0.99));
-  const d = cruiseDraw(setup, mph, effort.share);
+  const d = cruiseDraw(setup, mph);
   /** The same figure measured at the speed that was *asked for*, which is what a refusal is about. */
-  const wish = cruiseDraw(setup, wanted, effort.share);
+  const wish = cruiseDraw(setup, wanted);
   const clamped = wanted > mph + 0.4;
   /*
    * A refused cruise has a cause, and the two cards disagree about it. Past the volts there
@@ -256,7 +231,6 @@ export function planBuild(c: BuildChoices): BuildPlan {
     packW: d.packW,
     amps: d.amps,
     sagV: d.sagV,
-    riderW: d.riderW,
     starved,
   };
 
@@ -341,9 +315,6 @@ export function planBuild(c: BuildChoices): BuildPlan {
   if (cruise.clamped && !cruise.starved) {
     issues.push({ kind: "clamped", numbers: [wanted, mph] });
   }
-  if (effort.share < 1 && cruise.riderW > 260) {
-    issues.push({ kind: "effort", numbers: [cruise.riderW] });
-  }
   if (mph >= e.roughMph) {
     issues.push({ kind: "rough", numbers: [mph, e.roughMph] });
   }
@@ -358,7 +329,6 @@ export function planBuild(c: BuildChoices): BuildPlan {
     susp,
     sprocket,
     gearMult,
-    effort,
     pack,
     cruise,
     top,
