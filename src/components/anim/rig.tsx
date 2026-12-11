@@ -351,32 +351,34 @@ function tracedMask(g: Geo, t: FrameTrace, id: string): ReactNode {
 /**
  * The e-moto's bodywork is the owner's picture, painted through a mask, the way the home hero
  * paints it. The numbers are `hero.tsx`'s: the same PNG in the same 320x200 space, with the two
- * tyre centres it was checked against there.
+ * tire centres it was checked against there.
  *
  * This replaces a traced outline of the same picture for the moto body, and the outline is the
  * reason the lab's bike stopped reading as a dirt bike: on this art the detail *is* the gaps -
  * engine, plastics, fork legs - so contouring it keeps the silhouette and throws the machine away.
  */
-const PIC = { x: 42.6, y: 13.4, size: 226.8, rear: 88, front: 222, cy: 147, tyreR: 33.8, ground: 175.8 };
+const PIC = { x: 42.6, y: 13.4, size: 226.8, rear: 88, front: 222, cy: 147, tireR: 33.8, ground: 175.8 };
 
 /**
- * Where the picture has to land: its own tyre centres on the rig's axles.
+ * Where the picture lands: one uniform scale that puts its own two hubs on the rig's two axles, and
+ * its rear hub at the rear axle's height.
  *
- * Two scales, not one, because the picked front and rear tires are allowed to differ. The stretch
- * is what keeps the fork attached to the front wheel and the swingarm to the rear one at any
- * pairing, which is the same job `traces.ts`'s matrix does for the traced bodies.
+ * Uniform rather than one scale per axis, because that is what the traced bodies do and what
+ * `hero.tsx` does with this same art. The rig's wheelbase is fixed and the picked tire is not, so a
+ * picture stretched to meet both would be squashed or pulled by however far the reader moves the
+ * wheel size - and a squashed drawing stops being the drawing. When the picked tire is bigger than
+ * the art's own, the arch cut below grows to cover the difference instead of the art changing shape.
  */
 const picMap = (g: Geo) => {
-  const sx = (g.frontAxle.x - g.rearAxle.x) / (PIC.front - PIC.rear);
-  const sy = g.wheelR / PIC.tyreR;
-  return { sx, sy, tx: g.rearAxle.x - PIC.rear * sx, ty: g.rearAxle.y - PIC.cy * sy };
+  const s = (g.frontAxle.x - g.rearAxle.x) / (PIC.front - PIC.rear);
+  return { s, tx: g.rearAxle.x - PIC.rear * s, ty: g.rearAxle.y - PIC.cy * s };
 };
 
 /** The sprung half, painted. See `pictureMask` for what the paint is allowed to cover. */
 function pictureSprung(g: Geo, id: string): ReactNode {
   const m = picMap(g);
   return (
-    <g transform={`matrix(${m.sx} 0 0 ${m.sy} ${m.tx} ${m.ty})`}>
+    <g transform={`matrix(${m.s} 0 0 ${m.s} ${m.tx} ${m.ty})`}>
       <rect x={PIC.x} y={PIC.y} width={PIC.size} height={PIC.size} fill={STRUCT} mask={`url(#${id})`} />
     </g>
   );
@@ -385,24 +387,27 @@ function pictureSprung(g: Geo, id: string): ReactNode {
 /**
  * White ink paints and black cuts, so the picture's own gaps arrive as gaps.
  *
- * Both tyres are cut out because the wheels are drawn, and a drawn wheel has to be able to turn.
- * The cut is an ellipse rather than a circle because the group it lives in is stretched by two
- * different scales - an ellipse of `r/sx` by `r/sy` lands on screen as the exact circle the wheel
- * is drawn at. Everything under the picture's own ground line goes too: that drop shadow is baked
- * into the art and would otherwise sit wherever the rig's ground happens to be.
+ * Both tires are cut out because the wheels are drawn, and a drawn wheel has to be able to turn. The
+ * cut is the larger of the art's own tire and the wheel the reader picked, which is the same floor
+ * `tracedMask` uses: a fat tire must not leave a ring of the picture's tire peeking around the rim,
+ * and a small one must not widen the arch into the swingarm.
  *
- * The mask runs in the referencing group's space, so these are the picture's native numbers even
- * though the group carrying it is stretched.
+ * Everything under the picture's own ground line goes too - that drop shadow is baked into the art
+ * and would otherwise land wherever the rig's ground happens to be.
+ *
+ * The mask runs in the referencing group's space, so these radii are divided back out to the
+ * picture's own numbers.
  */
 function pictureMask(g: Geo, id: string): ReactNode {
   const m = picMap(g);
+  const arch = (r: number) => (Math.max(r + 1, PIC.tireR * m.s) / m.s).toFixed(2);
   return (
     <defs>
       <mask id={id}>
         <image href="/img/hero-bike.png" x={PIC.x} y={PIC.y} width={PIC.size} height={PIC.size} />
         <rect x="0" y={PIC.ground} width="320" height="60" fill="black" />
-        <ellipse cx={PIC.rear} cy={PIC.cy} rx={g.wheelR / m.sx} ry={g.wheelR / m.sy} fill="black" />
-        <ellipse cx={PIC.front} cy={PIC.cy} rx={g.frontWheelR / m.sx} ry={g.frontWheelR / m.sy} fill="black" />
+        <circle cx={PIC.rear} cy={PIC.cy} r={arch(g.wheelR)} fill="black" />
+        <circle cx={PIC.front} cy={PIC.cy} r={arch(g.frontWheelR)} fill="black" />
       </mask>
     </defs>
   );
