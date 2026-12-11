@@ -348,6 +348,66 @@ function tracedMask(g: Geo, t: FrameTrace, id: string): ReactNode {
   );
 }
 
+/**
+ * The e-moto's bodywork is the owner's picture, painted through a mask, the way the home hero
+ * paints it. The numbers are `hero.tsx`'s: the same PNG in the same 320x200 space, with the two
+ * tyre centres it was checked against there.
+ *
+ * This replaces a traced outline of the same picture for the moto body, and the outline is the
+ * reason the lab's bike stopped reading as a dirt bike: on this art the detail *is* the gaps -
+ * engine, plastics, fork legs - so contouring it keeps the silhouette and throws the machine away.
+ */
+const PIC = { x: 42.6, y: 13.4, size: 226.8, rear: 88, front: 222, cy: 147, tyreR: 33.8, ground: 175.8 };
+
+/**
+ * Where the picture has to land: its own tyre centres on the rig's axles.
+ *
+ * Two scales, not one, because the picked front and rear tires are allowed to differ. The stretch
+ * is what keeps the fork attached to the front wheel and the swingarm to the rear one at any
+ * pairing, which is the same job `traces.ts`'s matrix does for the traced bodies.
+ */
+const picMap = (g: Geo) => {
+  const sx = (g.frontAxle.x - g.rearAxle.x) / (PIC.front - PIC.rear);
+  const sy = g.wheelR / PIC.tyreR;
+  return { sx, sy, tx: g.rearAxle.x - PIC.rear * sx, ty: g.rearAxle.y - PIC.cy * sy };
+};
+
+/** The sprung half, painted. See `pictureMask` for what the paint is allowed to cover. */
+function pictureSprung(g: Geo, id: string): ReactNode {
+  const m = picMap(g);
+  return (
+    <g transform={`matrix(${m.sx} 0 0 ${m.sy} ${m.tx} ${m.ty})`}>
+      <rect x={PIC.x} y={PIC.y} width={PIC.size} height={PIC.size} fill={STRUCT} mask={`url(#${id})`} />
+    </g>
+  );
+}
+
+/**
+ * White ink paints and black cuts, so the picture's own gaps arrive as gaps.
+ *
+ * Both tyres are cut out because the wheels are drawn, and a drawn wheel has to be able to turn.
+ * The cut is an ellipse rather than a circle because the group it lives in is stretched by two
+ * different scales - an ellipse of `r/sx` by `r/sy` lands on screen as the exact circle the wheel
+ * is drawn at. Everything under the picture's own ground line goes too: that drop shadow is baked
+ * into the art and would otherwise sit wherever the rig's ground happens to be.
+ *
+ * The mask runs in the referencing group's space, so these are the picture's native numbers even
+ * though the group carrying it is stretched.
+ */
+function pictureMask(g: Geo, id: string): ReactNode {
+  const m = picMap(g);
+  return (
+    <defs>
+      <mask id={id}>
+        <image href="/img/hero-bike.png" x={PIC.x} y={PIC.y} width={PIC.size} height={PIC.size} />
+        <rect x="0" y={PIC.ground} width="320" height="60" fill="black" />
+        <ellipse cx={PIC.rear} cy={PIC.cy} rx={g.wheelR / m.sx} ry={g.wheelR / m.sy} fill="black" />
+        <ellipse cx={PIC.front} cy={PIC.cy} rx={g.frontWheelR / m.sx} ry={g.frontWheelR / m.sy} fill="black" />
+      </mask>
+    </defs>
+  );
+}
+
 /* --------------------------------------------------------------------- bicycle */
 
 /**
@@ -444,15 +504,15 @@ const coilShock = (top: Point, bottom: Point, w = 4) => {
 };
 
 const motoSprung = (g: Geo) => {
-  /* The cyan coil shock leaning into the swingarm pivot is an overlay: the traced
-     silhouette already carries the frame, so this exists for the legend - cyan
-     is the suspension - and to give the bounce a visual anchor at the rear. */
+  /* The cyan coil shock leaning into the swingarm pivot is an overlay: the picture already shows
+     the shock, so this exists for the legend - cyan is the suspension - and to give the bounce a
+     visual anchor at the rear. */
   const pivot = { x: g.rearAxle.x + 35, y: g.frontAxle.y - g.wheelR + 35 };
   const shockTop = { x: pivot.x + 3, y: pivot.y - 28 };
   const shockBottom = { x: pivot.x, y: pivot.y + 2 };
   return (
     <>
-      {tracedSprung(TRACES.moto, "arch-cut-moto")}
+      {pictureSprung(g, "rig-bike-pic")}
       {coilShock(shockTop, shockBottom, 3.5)}
       <circle cx={pivot.x} cy={pivot.y} r="3.4" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.8" />
       {pack(g, 173 - g.packW / 2, 76, g.motorWatts)}
@@ -463,15 +523,12 @@ const motoSprung = (g: Geo) => {
 };
 
 const motoUnsprung = (g: Geo) => {
-  const mid = steerAxis(g, g.frontAxle.y - 70, 0.55);
-  return (
-    <>
-      {tracedMask(g, TRACES.moto, "arch-cut-moto")}
-      {/* twin stanchions, parallel and thinner - same offset from center at top and bottom */}
-      {stanchion(g, { x: mid.x - 4, y: mid.y }, { x: g.frontAxle.x - 4, y: g.frontAxle.y }, 4)}
-      {stanchion(g, { x: mid.x + 4, y: mid.y }, { x: g.frontAxle.x + 4, y: g.frontAxle.y }, 4)}
-    </>
-  );
+  /*
+   * No drawn stanchions here, unlike the traced version: the picture carries its own fork, and two
+   * forks one inside the other is the mess the owner pointed at. The travel still reads because the
+   * whole body drops onto the axles while the wheels stay put.
+   */
+  return pictureMask(g, "rig-bike-pic");
 };
 
 /**
@@ -481,10 +538,14 @@ const motoUnsprung = (g: Geo) => {
  * body nobody has traced and `npm run typecheck` fails instead of drawing a bicycle and
  * looking plausible. The drawing is the only place a builder can see the frame they picked.
  *
- * The shapes are the owner's studio reference photos, traced into outlines and mapped onto the
- * rig's own axles, so each silhouette is the photo's outline rather than a generic bike. The
- * outlines live in `traces.ts`; the script that produced them was retired with the fairing pass,
- * so a re-trace starts from git history, not from a command in this repo.
+ * The two pedal frames are the owner's studio reference photos, traced into outlines and mapped
+ * onto the rig's own axles, so each silhouette is the photo's outline rather than a generic bike.
+ * The outlines live in `traces.ts`; the script that produced them was retired with the fairing
+ * pass, so a re-trace starts from git history, not from a command in this repo.
+ *
+ * The e-moto is not traced. It is the hero's picture painted through a mask, because a dirt bike
+ * is mostly gaps - engine, plastics, fork legs - and an outline of it keeps the contour and loses
+ * the machine.
  */
 const BODIES: Record<FrameBody, { sprung: (g: Geo) => ReactNode; unsprung: (g: Geo) => ReactNode }> = {
   "fat-tire": { sprung: fatTireSprung, unsprung: fatTireUnsprung },
