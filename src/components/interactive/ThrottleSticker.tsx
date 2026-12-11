@@ -36,6 +36,11 @@ const clamp = (v: number) => Math.max(0, Math.min(100, v));
  * drops it back into the page's own flow rather than deleting it, because the reader asked for the
  * grip to stop travelling with them, not to disappear.
  *
+ * Nothing on it blurs what is behind it or animates a transform. A phone browser can leave a fixed
+ * element behind the scroll when it does either, and a card that has scrolled away is no use at a
+ * workbench. It is opaque for the same reason: with the blur gone, a translucent card only shows
+ * the page's own text ghosting through its title.
+ *
  * It quotes a speed, and that speed is `topMph` at the twist shown - where the bike is going, not
  * what the bike can do. The lab's own tiles keep describing the ceiling, so a demo handle cannot
  * quietly redefine the build.
@@ -105,9 +110,7 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
         width: docked ? "100%" : 200,
         maxWidth: 200,
         border: `1px solid color-mix(in oklab, ${VOLT} ${pct > 0 ? 46 : 24}%, var(--line))`,
-        background: "linear-gradient(150deg, color-mix(in oklab, var(--panel) 94%, transparent), color-mix(in oklab, var(--well) 96%, transparent))",
-        backdropFilter: "blur(6px)",
-        WebkitBackdropFilter: "blur(6px)",
+        background: "linear-gradient(150deg, var(--panel), var(--well))",
         borderRadius: 12,
         boxShadow: `0 8px 22px -12px color-mix(in oklab, ${VOLT} ${30 + f * 40}%, transparent)`,
         padding: "7px 9px 8px",

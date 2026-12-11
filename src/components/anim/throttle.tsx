@@ -11,12 +11,16 @@ const VOLT = "var(--volt)";
  * The hypothetical-speed lab's drawing: a hand rolling a twist grip open, holding it,
  * and letting it come back.
  *
- * Three channels show one rotation, and they agree because they all come from the same
- * angle. The grip tilts, the dot on its end cap orbits, and the stripes on the barrel
- * travel. A stripe on a turning cylinder appears to slide along it, and the distance it
- * slides is that fraction of the barrel's circumference - 150 degrees of a 13 unit radius
- * is 34 units of surface - so the barrel never looks like it is slipping inside the twist.
- * The end cap is the honest tell: it is the one part that visibly goes around.
+ * Two channels show one rotation, and they agree because they both come from the same
+ * angle. The dot on the end cap orbits, and the stripes on the barrel travel. A stripe
+ * on a turning cylinder appears to slide along it, and the distance it slides is that
+ * fraction of the barrel's circumference - 150 degrees of a 13 unit radius is 34 units
+ * of surface - so the barrel never looks like it is slipping inside the twist. The end
+ * cap is the honest tell: it is the one part that visibly goes around.
+ *
+ * The barrel stays level. A twist grip turns about the handlebar's own axis, so it does
+ * not tip up or down, and the sticker draws the same grip the same way. Tilting the
+ * whole assembly is what made this read as a bar being wrenched rather than rolled.
  *
  * The gesture returns to where it started, so the loop has no seam and nothing has to wrap.
  * Everything on the master clock shares `KEYS` and `SPLINES`, and every leg is eased from
@@ -32,17 +36,14 @@ const KEYS = "0;0.3;0.55;0.85;1";
 /** Roll on, hold, release, rest. The hold leg does not move, so its easing cannot matter. */
 const SPLINES = "0.4 0 0.6 1; 0 0 1 1; 0.4 0 0.6 1; 0.4 0 0.6 1";
 
-const GRIP = "178 100";
 const CAP = "215 100";
 /**
  * Five stops for the five keyTimes, the last one a rest. A shorter array is not a
  * slower motion: SMIL treats a values/keyTimes mismatch as an error and drops the
  * whole animation, so the grip sat still while the code plainly asked it to twist.
  */
-const TWIST = [0, -13, -13, 0, 0];
 const DEGREES = [0, 150, 150, 0, 0];
 const SURFACE = [0, 34, 34, 0, 0];
-const BOB = [0, -8, -8, 0, 0];
 
 /** The ticks shoot forward while they fade, so only that leg needs easing. */
 const SURGE_SPLINES = "0 0 1 1; 0 0 1 1; 0.1 0.7 0.4 1; 0 0 1 1";
@@ -87,27 +88,14 @@ export function ThrottleTwist({ label }: SceneProps) {
       {/* the brake lever, hanging under the bar so the hand has something to miss */}
       <path d="M120 108 Q104 128 78 140" stroke={STEEL} strokeWidth="5" strokeLinecap="round" fill="none" />
 
-      {/* the wrist and forearm, animated to follow the hand: the arm moves up and down
-          with the grip, and the palm is drawn over the end of the arm so the join is
-          hidden where they differ. */}
+      {/* the wrist and forearm, reaching in from above: the palm is drawn over the end of the
+          arm so the join is hidden where they differ. */}
       <g>
-        <animateTransform
-          attributeName="transform"
-          type="translate"
-          values={BOB.map(slide).join(";")}
-          keyTimes={KEYS}
-          calcMode="spline"
-          keySplines={SPLINES}
-          dur={DUR}
-          repeatCount="indefinite"
-        />
         <path d="M184 84 L138 4" stroke={ACCENT} strokeWidth="11" strokeLinecap="round" fill="none" />
         <path d="M167 71 L177 65" stroke={FRAME} strokeWidth="1.6" opacity="0.35" />
       </g>
 
       <g>
-        <animateTransform attributeName="transform" type="rotate" values={TWIST.map((d) => orbit(d, GRIP)).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
-
         {/* the grip: an outlined capsule, with the stripes riding on top of it */}
         <path d="M140 100 H214" stroke={STEEL} strokeWidth="28" strokeLinecap="round" fill="none" />
         <path d="M140 100 H214" stroke={STRUCT} strokeWidth="24" strokeLinecap="round" fill="none" />
@@ -132,16 +120,6 @@ export function ThrottleTwist({ label }: SceneProps) {
             page is one flat shape. Carving the fingers out as real notches made four separate
             prongs hanging in front of the bar, which is the thing that kept reading wrong. */}
         <g>
-          <animateTransform
-            attributeName="transform"
-            type="translate"
-            values={BOB.map(slide).join(";")}
-            keyTimes={KEYS}
-            calcMode="spline"
-            keySplines={SPLINES}
-            dur={DUR}
-            repeatCount="indefinite"
-          />
           <rect x="177" y="74" width="37" height="34" rx="14" fill={ACCENT} />
           {[189, 197, 205].map((x) => (
             <path key={x} d={`M${x} 104 Q${x + 1} 96 ${x + 3} 92`} stroke={FRAME} strokeWidth="1.4" opacity="0.32" fill="none" />
