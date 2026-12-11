@@ -55,6 +55,14 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
   const pct = Math.round(clamp(Number(open) || 0));
   const f = pct / 100;
   const mph = topMph * f;
+  /*
+   * The build rig's own rule, copied rather than reinvented: nothing on the machine moves without
+   * twist on it, and the more twist the shorter the period. Both figures are seconds, so a held
+   * reading is a steady speed rather than a paused one.
+   */
+  const rolling = pct > 0;
+  const windDur = Math.max(0.34, 1.5 - f * 1.2);
+  const streakDur = Math.max(0.42, 1.35 - f * 0.95);
 
   /** One path for pointer and touch: the bar is vertical, so only the Y matters. */
   const seek = (clientY: number) => {
@@ -196,8 +204,19 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
 
           {/* the world going past, brightest once the grip is genuinely open */}
           <g opacity={0.12 + f * 0.7}>
-            {[128, 150].map((x) => (
-              <line key={x} x1={x} y1="62" x2={x} y2="124" stroke={INFO} strokeWidth="2.2" strokeDasharray="22 20" strokeDashoffset={-f * 42} />
+            {[128, 150].map((x, i) => (
+              <line
+                key={x}
+                className={rolling ? "vw-wind" : undefined}
+                style={{ animationDuration: `${(windDur * (i ? 0.72 : 1)).toFixed(2)}s` }}
+                x1={x}
+                y1="62"
+                x2={x}
+                y2="124"
+                stroke={INFO}
+                strokeWidth="2.2"
+                strokeDasharray="22 20"
+              />
             ))}
           </g>
 
@@ -228,8 +247,21 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
               [232, 88, 14],
               [230, 100, 20],
               [232, 112, 14],
-            ].map(([x, y, len]) => (
-              <path key={y} d={`M${x} ${y} h${len}`} stroke={VOLT} strokeWidth="2.6" strokeLinecap="round" />
+            ].map(([x, y, len], i) => (
+              /*
+               * Negative delays, so the three are already spread across their loop when the class
+               * first lands. A positive one leaves a tick sitting at its start position until its
+               * delay runs out, which is a pop on every drag past zero.
+               */
+              <path
+                key={y}
+                d={`M${x} ${y} h${len}`}
+                stroke={VOLT}
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                className={rolling ? "vw-streak" : undefined}
+                style={rolling ? { animationDuration: `${streakDur.toFixed(2)}s`, animationDelay: `${(-((i * streakDur) / 3)).toFixed(2)}s` } : undefined}
+              />
             ))}
           </g>
         </svg>
