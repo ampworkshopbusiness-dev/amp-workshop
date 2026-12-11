@@ -636,6 +636,14 @@ svg text {
     transform: none;
   }
 }
+@keyframes fx-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 
 .fx-roll {
   display: inline-block;
@@ -1969,12 +1977,13 @@ body.amp-picking main {
 }
 
 /*
- * The floating twist grip. Its entrance reuses the fade the result stickers already use, and it
- * is written as a class rather than inline because an inline `animation` is unreachable from the
- * `[data-motion]` escapes, which is the whole reason this site has three motion settings.
+ * The floating twist grip. Its entrance is a class rather than an inline `animation` because an
+ * inline one is unreachable from the `[data-motion]` escapes, which is the whole reason this site
+ * has three motion settings. It fades without moving: this card is `position: fixed`, and a phone
+ * browser can leave a fixed element behind the scroll once it has carried a transform.
  */
 .throttle-sticker {
-  animation: fx-in 0.4s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  animation: fx-fade 0.4s cubic-bezier(0.22, 0.7, 0.2, 1) both;
 }
 .throttle-track:focus-visible {
   outline: 2px solid var(--volt);
