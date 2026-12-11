@@ -388,9 +388,9 @@ export const copy = {
       },
       build: {
         label: "Build a bike",
-        name: "What a kit, a pack and your legs add up to",
+        name: "What a kit and a pack add up to",
         blurb:
-          "Range in miles, hours in the saddle, top speed and a rough parts bill - from a kit list and how you actually ride.",
+          "Range in miles, ride time, top speed and a rough parts bill - from a kit list and how you actually ride.",
       },
       tuning: {
         label: "Tune for speed",
@@ -771,7 +771,7 @@ export const copy = {
         /** Printed as `prices as of <date>`, with the date from `src/data/builds.ts`. */
         asOfBefore: "prices as of ",
         body:
-          "Pick a motor, a controller, a pack, a tire, a frame and a fork, then say how you ride. It works out how far one charge takes you at the speed you actually hold, how long that is in the saddle, how fast the build would go, and roughly what the parts cost.",
+          "Pick a motor, a controller, a pack, a tire, a sprocket and a fork, then say how you ride. It works out how far one charge takes you at the speed you actually hold, how long that ride takes, how fast the build would go, and roughly what the parts cost.",
         rigTitle: "The bike those parts make",
         rigLabel:
           "Side view of the build: the wheel is the tire you picked, the box is the pack, the glow is the motor, the rose box under the seat is the controller, and the frame sits on the wheels by the travel you picked.",
@@ -902,7 +902,7 @@ export const copy = {
         verdictF4: "Wh you can reach on one charge is roughly ",
         verdictF5: "miles - about ",
         verdictF6:
-          "hours in the saddle. Top speed on the flat comes out near ",
+          "hours of riding. Top speed on the flat comes out near ",
         verdictTail: " mph.",
         reasonLimiterBefore: " The controller's own ",
         reasonLimiterTail: " mph limit is what stops it there.",

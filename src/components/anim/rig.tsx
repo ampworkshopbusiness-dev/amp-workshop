@@ -743,7 +743,7 @@ export function BuildRig({ label, rig }: SceneProps) {
       </g>
 
       {/* Detailed battery pack with individual cells */}
-      <g transform="translate(130 - g.packW / 2, 54)">
+      <g transform={`translate(${130 - g.packW / 2}, 54)`}>
         {/* Pack outer case */}
         <rect x="0" y="0" width={g.packW} height={g.packH} rx="4" fill={`color-mix(in oklab, ${g.packTone} 20%, var(--well-deep))`} stroke={g.packTone} strokeWidth="1.5" />
         {/* Individual cells visible inside */}
@@ -759,7 +759,7 @@ export function BuildRig({ label, rig }: SceneProps) {
       </g>
 
       {/* Voltmeter probing a random cell */}
-      <g transform="translate(130 - g.packW / 2 + 15, 50)">
+      <g transform={`translate(${130 - g.packW / 2 + 15}, 50)`}>
         {/* Voltmeter body */}
         <rect x="-8" y="-12" width="16" height="10" rx="2" fill="var(--well-deep)" stroke={VOLT} strokeWidth="1.2" />
         {/* Display */}

@@ -50,6 +50,8 @@ of merged `main`, never from a feature branch.
   hostname the deploy prints, and confirm both show the change.
 - Then fetch one `/assets/index-*.js` and check `content_type` is `application/javascript`. A `text/html`
   answer means the alias is serving a module as a page — the site looks fine and never hydrates.
+- Open `/labs` in a browser and read the console. A malformed SVG attribute returns 200, renders, and
+  passes every gate; the pack and the voltmeter sat in the corner of the drawing for days that way.
 - Nothing to publish for a docs-only merge. Say "no deploy needed" instead of churning a build.
 - `npm run deploy:watch` is for a machine somebody is sitting at. Leave it to the owner.
 
