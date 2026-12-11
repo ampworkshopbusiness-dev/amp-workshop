@@ -153,15 +153,12 @@ function DropoffNote({
   const c = copy.coverage;
   const pushed = mode !== "mention";
   return (
+    // The border is what carries the recommendation, so its color belongs to CSS rather
+    // than this component: `.coverage-note-quiet` breathes green, `.coverage-note-push`
+    // goes thick yellow and bulges. Both are `--volt` / `--warn`, the map's own colors.
     <div
-      className="panel"
-      style={{
-        padding: 16,
-        // Amber, matching the curb on the map above it: one place, one color, even
-        // though the site's own accent is green.
-        borderColor: pushed ? "var(--warn)" : undefined,
-        background: pushed ? "color-mix(in oklab, var(--warn) 7%, transparent)" : undefined,
-      }}
+      className={`panel coverage-note ${pushed ? "coverage-note-push" : "coverage-note-quiet"}`}
+      style={{ padding: 16 }}
     >
       <p style={{ fontSize: 14.5, fontWeight: 700, margin: 0 }}>
         {c.dropoffTitle} {town}

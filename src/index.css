@@ -2250,6 +2250,109 @@ ol.mk {
   }
 }
 
+/*
+ * The drop-off note's border, and the only place its color is decided.
+ *
+ * Two states that never share a color. Quiet - the curb is close but a visit is the
+ * easier option - is a green border that breathes, saying "worth knowing about".
+ * Pushed - within the curb ring, or past the service radius with no visit to book -
+ * is a thick yellow border with two yellow lines bulging out of it one after the
+ * other, saying "take this one". Green is `--volt` and yellow is `--warn`, the same
+ * tokens the map uses for the base and the curb, so the light theme recolors this box
+ * without needing a rule of its own.
+ *
+ * Every keyframe rests at both 0% and 100%, because the global reduced-motion guard
+ * freezes an animation on its final frame rather than stopping it: a loop that ended
+ * mid-bulge would leave that reader with a permanently fat border.
+ */
+.coverage-note {
+  position: relative;
+}
+
+@keyframes note-breathe {
+  0%,
+  100% {
+    border-color: color-mix(in oklab, var(--volt) 34%, var(--line));
+  }
+  50% {
+    border-color: var(--volt);
+  }
+}
+.coverage-note-quiet {
+  border: 1px solid color-mix(in oklab, var(--volt) 34%, var(--line));
+  animation: note-breathe 3.4s ease-in-out infinite;
+}
+
+/*
+ * The two bulging lines are pseudo-elements, not box-shadows: a shadow spread cannot
+ * leave a gap between two rings, because a transparent shadow paints nothing rather
+ * than erasing the shadow under it, so stacked spreads read as one band. These are
+ * boxes with their own border, and they start 3px off the panel and reach 6px - the
+ * cell gap is 14px, so a line can never touch the booking box below it.
+ */
+.coverage-note-push {
+  border: 2px solid var(--warn);
+  background: color-mix(in oklab, var(--warn) 7%, transparent);
+}
+.coverage-note-push::before,
+.coverage-note-push::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  bottom: -3px;
+  left: -3px;
+  border: 2px solid var(--warn);
+  border-radius: 19px;
+  pointer-events: none;
+  animation: note-bulge 2.8s ease-in-out infinite;
+}
+/* Half a cycle apart, so the lines leave one after the other instead of the whole box
+   glowing. A negative delay starts it mid-cycle rather than making it wait. */
+.coverage-note-push::after {
+  animation-delay: -1.4s;
+}
+@keyframes note-bulge {
+  0%,
+  100% {
+    top: -3px;
+    right: -3px;
+    bottom: -3px;
+    left: -3px;
+    border-radius: 19px;
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.85;
+  }
+  50% {
+    top: -6px;
+    right: -6px;
+    bottom: -6px;
+    left: -6px;
+    border-radius: 22px;
+    opacity: 0;
+  }
+}
+
+/*
+ * The site's own motion switch, which sits beside the OS one. Calming the page drops
+ * the movement and keeps the colors, because the colors are the meaning: a quiet note
+ * stays green (at the dim end of its breath) and a pushed note stays a thick yellow
+ * border. The rings go entirely rather than freezing at their start position, or a
+ * reader who asked for less would get a permanent second outline they cannot explain.
+ */
+[data-motion="off"] .coverage-note-quiet,
+[data-motion="calm"] .coverage-note-quiet {
+  animation: none;
+}
+[data-motion="off"] .coverage-note-push::before,
+[data-motion="off"] .coverage-note-push::after,
+[data-motion="calm"] .coverage-note-push::before,
+[data-motion="calm"] .coverage-note-push::after {
+  content: none;
+}
+
 /* Standing honesty notice: something about how the site works that a reader would
    otherwise assume. Amber, quiet, never a modal. */
 .warn-box {
