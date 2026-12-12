@@ -66,6 +66,7 @@ function localBusinessJsonLd() {
     name: site.brand,
     description: `Mobile e-bike diagnosis and repair within ${s.radiusMiles} miles of ${s.from}.`,
     email: site.contactEmail,
+    ...(site.contactPhone ? { telephone: site.contactPhone } : {}),
     url: absolute("/") || undefined,
     ...(site.instagram ? { sameAs: [`https://instagram.com/${site.instagram}`] } : {}),
     priceRange: `$${s.hourlyRateUsd}/hr + $${s.calloutUsd} minimum visit fee`,
@@ -272,6 +273,14 @@ export function Layout({ children }: { children: ReactNode }) {
             >
               {site.contactEmail}
             </a>
+            {site.contactPhone && (
+              <a
+                href={`tel:${site.contactPhone.replace(/\D/g, "")}`}
+                style={{ color: "var(--volt)", fontSize: 13.6, display: "inline-block", marginTop: 8, marginLeft: 14 }}
+              >
+                {site.contactPhone}
+              </a>
+            )}
             {site.instagram && (
               <a
                 href={`https://instagram.com/${site.instagram}`}

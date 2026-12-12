@@ -28,6 +28,7 @@ export const site: SiteMeta = {
   brand: "Amp Workshop",
   tagline: "Fix your e-bike without guessing",
   contactEmail: "ampworkshop.business@gmail.com",
+  contactPhone: "(669) 237-3734",
   instagram: "amp.workshops",
   serviceArea: "",
   /**
