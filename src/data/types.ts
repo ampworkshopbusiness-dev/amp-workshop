@@ -234,6 +234,12 @@ export interface SiteMeta {
   tagline: string;
   /** Repair-service lead-gen target. Wire to a real inbox/CRM before launch. */
   contactEmail: string;
+  /**
+   * A forwarding number (Google Voice or similar) for tap-to-call. Empty means no
+   * phone link renders - the site stays email-only by choice, not by omission.
+   * This is never a personal number; it is a business line the owner controls.
+   */
+  contactPhone: string;
   /** Instagram handle without the @ - the profile link is built from it. */
   instagram: string;
   serviceArea: string;

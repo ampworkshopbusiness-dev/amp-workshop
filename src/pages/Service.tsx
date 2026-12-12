@@ -96,6 +96,11 @@ export function Service() {
             <a href={`mailto:${site.contactEmail}`} style={{ color: "var(--volt)", fontSize: 13.4 }}>
               {site.contactEmail}
             </a>
+            {site.contactPhone && (
+              <a href={`tel:${site.contactPhone.replace(/\D/g, "")}`} style={{ color: "var(--volt)", fontSize: 13.4 }}>
+                {site.contactPhone}
+              </a>
+            )}
             <a
               href={MARKETPLACE_URL}
               target="_blank"
