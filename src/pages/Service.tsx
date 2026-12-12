@@ -138,10 +138,6 @@ export function Service() {
         )}
       </header>
 
-      <div style={{ marginBottom: 14 }}>
-        <Scene animation="signal-trace" bare thumb label={copy.service.stripSignal} />
-      </div>
-
       <div
         style={{
           display: "grid",
