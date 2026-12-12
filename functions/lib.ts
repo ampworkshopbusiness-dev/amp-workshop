@@ -89,6 +89,15 @@ export function mailConfigured(env: Env): boolean {
 export const SESSION_COOKIE = "ampdev";
 /** One working session. A stolen cookie therefore has hours, not years. */
 export const SESSION_TTL_S = 60 * 60 * 12;
+/**
+ * Logout writes the token's own string here before clearing the cookie. Sessions are
+ * stateless HMAC values, so clearing the cookie in one browser proves nothing to a
+ * stolen copy held elsewhere - without this list, logout only hides the credential.
+ * Each entry expires with the session it kills, so the list never grows past the
+ * sessions that are still alive.
+ */
+export const SESSION_DENY_PREFIX = "sess:deny:";
+export const MEMBER_DENY_PREFIX = "member:deny:";
 
 function b64url(bytes: ArrayBuffer | Uint8Array): string {
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -123,7 +132,53 @@ export async function validSession(req: Request, env: Env): Promise<boolean> {
   if (!exp || !sig || !/^\d+$/.test(exp)) return false;
   if (Number(exp) * 1000 < Date.now()) return false;
   const expect = await hmac(env.DEV_TOKEN, exp);
-  return timingSafeEqual(expect, sig);
+  if (!timingSafeEqual(expect, sig)) return false;
+  return !(await revoked(env, SESSION_DENY_PREFIX + hit));
+}
+
+/**
+ * Whether a logout has already killed this token. A KV outage must not lock the owner
+ * out of their own panel, so a read error counts as "not revoked" - the exposure window
+ * is the outage, not the life of the session.
+ */
+async function revoked(env: Env, key: string): Promise<boolean> {
+  try {
+    return Boolean(await env.AMP_DEV.get(key, "text"));
+  } catch {
+    return false;
+  }
+}
+
+/** Logs a session out server-side: the token stops working everywhere, not just here. */
+export async function revokeDevSession(req: Request, env: Env): Promise<void> {
+  const token = cookieValue(req, SESSION_COOKIE);
+  if (!token) return;
+  const exp = Number(token.split(".")[0]);
+  if (!Number.isFinite(exp) || exp <= 0) return;
+  await deny(env, SESSION_DENY_PREFIX + token, exp);
+}
+
+export async function revokeMemberCookie(req: Request, env: Env): Promise<void> {
+  const token = cookieValue(req, MEMBER_COOKIE);
+  if (!token) return;
+  const dot = token.lastIndexOf(".");
+  if (dot < 1) return;
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(b64urlDecode(token.slice(0, dot)))) as Member;
+    if (typeof parsed.exp === "number" && parsed.exp > 0) await deny(env, MEMBER_DENY_PREFIX + token, parsed.exp);
+  } catch {
+    /* An unparseable cookie has nothing worth revoking; it expires on its own. */
+  }
+}
+
+async function deny(env: Env, key: string, expSeconds: number): Promise<void> {
+  const left = expSeconds - Math.floor(Date.now() / 1000);
+  if (left <= 0) return;
+  try {
+    await env.AMP_DEV.put(key, "1", { expirationTtl: left });
+  } catch {
+    /* A failed revocation degrades to today's behaviour: the cookie dies at expiry. */
+  }
 }
 
 export function sessionCookie(value: string): string {
@@ -328,6 +383,14 @@ export function newCode(): string {
  */
 export const MEMBER_COOKIE = "ampmember";
 /**
+ * Set by `/api/checkout` on the browser that opened a Stripe session, and required by
+ * `/api/entitlement` before it will mint a member cookie from a `session_id`. The id in
+ * the success URL is a bearer value; pairing it with this cookie means a leaked link is
+ * useless without the browser that started the purchase.
+ */
+export const CHECKOUT_COOKIE = "ampco";
+export const CHECKOUT_COOKIE_TTL_S = 60 * 60 * 48;
+/**
  * 90 days, refreshed on every account visit and every guide that asks for entitlement.
  * Long enough that a member does not hit a paywall while paying, short enough that a
  * forgotten browser is not a permanent credential.
@@ -449,6 +512,7 @@ export async function readMember(req: Request, env: Env): Promise<Member | null>
   const body = hit.slice(0, dot);
   const expect = await hmac("member:" + env.MEMBER_TOKEN, body);
   if (!timingSafeEqual(expect, hit.slice(dot + 1))) return null;
+  if (await revoked(env, MEMBER_DENY_PREFIX + hit)) return null;
   try {
     const parsed = JSON.parse(new TextDecoder().decode(b64urlDecode(body))) as Member;
     if (!parsed || typeof parsed.exp !== "number" || parsed.exp * 1000 < Date.now()) return null;
@@ -462,9 +526,13 @@ export function memberCookie(value: string, secure: boolean): string {
   return `${MEMBER_COOKIE}=${value}; Path=/api; HttpOnly;${secure ? " Secure;" : ""} SameSite=Lax; Max-Age=${MEMBER_TTL_S}`;
 }
 
+export function checkoutCookie(value: string, secure: boolean): string {
+  return `${CHECKOUT_COOKIE}=${value}; Path=/api; HttpOnly;${secure ? " Secure;" : ""} SameSite=Lax; Max-Age=${CHECKOUT_COOKIE_TTL_S}`;
+}
+
 export const CLEAR_MEMBER_COOKIE = `${MEMBER_COOKIE}=; Path=/api; HttpOnly; SameSite=Lax; Max-Age=0`;
 
-function cookieValue(req: Request, name: string): string | undefined {
+export function cookieValue(req: Request, name: string): string | undefined {
   return (req.headers.get("cookie") ?? "")
     .split(/;\s*/)
     .find((c) => c.startsWith(`${name}=`))

@@ -293,7 +293,12 @@ export async function deleteEverything(): Promise<void> {
   const { code } = state;
   if (code) {
     try {
-      await call(`/api/customer?code=${code}`, { method: "DELETE" });
+      /* The code is the only credential here, so the server asks for the bot check. */
+      const token = await solve("delete-bike");
+      await call(`/api/customer?code=${code}`, {
+        method: "DELETE",
+        body: JSON.stringify({ turnstile: token || undefined }),
+      });
     } catch {
       /* Even if the delete call fails, their copy goes, and the record expires on its own. */
     }

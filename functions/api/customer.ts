@@ -74,7 +74,7 @@ const WRITE_GAP_MS = 8_000;
 const CREATE_LIMIT = 20;
 const CREATE_WINDOW_S = 60 * 60;
 /** Deletes need no proof of life beyond the code, so cap the guessing rate per address. */
-const DELETE_LIMIT = 30;
+const DELETE_LIMIT = 10;
 /** Misses on a lookup, which is the only signal that someone is trying codes at random. */
 const MISS_LIMIT = 20;
 const MISS_WINDOW_S = 10 * 60;
@@ -240,6 +240,19 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
   const code = normalizeCode(new URL(request.url).searchParams.get("code"));
   if (!CODE_RE.test(code)) return bad("That code is not the shape we hand out.");
+  /*
+   * The bot check joins the delete now: the code is the only credential here, so a
+   * guessed code is a stranger erasing somebody's bike notes.
+   */
+  let body: { turnstile?: unknown } = {};
+  try {
+    body = await readJson<typeof body>(request);
+  } catch {
+    /* A delete with no body still has to clear the checks below. */
+  }
+  if (captchaConfigured(env) && !(await captchaOk(request, env, body.turnstile))) {
+    return captchaDenied();
+  }
   // The code is the credential, so the rate limit is what stands between a stranger and
   // a sweep of the eight-hundred-million possibilities. KV throttling is eventually
   // consistent, which is enough to make that arithmetic unpleasant rather than impossible.

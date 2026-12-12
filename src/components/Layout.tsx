@@ -144,7 +144,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {seoLive && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd()) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd()).replace(/</g, "\\u003c") }}
         />
       )}
       <header
