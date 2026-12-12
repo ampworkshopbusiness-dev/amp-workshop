@@ -23,8 +23,10 @@ import {
   mintSession,
   noToken,
   readJson,
+  revokeDevSession,
   sessionCookie,
   throttle,
+  timingSafeEqual,
 } from "../lib";
 
 /** There is no built-in passcode. `DEV_PASSCODE` unset means the panel cannot be entered. */
@@ -57,6 +59,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const headers = { "cache-control": "no-store" };
 
   if (body.action === "logout") {
+    /* Kill the token server-side too, or a copied cookie outlives the logout. */
+    await revokeDevSession(request, env);
     return json({ ok: true }, 200, { ...headers, "set-cookie": clearSessionCookie });
   }
 
@@ -88,7 +92,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   const want = env.DEV_PASSCODE;
-  if (String(body.passcode ?? "").trim() !== want) {
+  if (!timingSafeEqual(String(body.passcode ?? "").trim(), want)) {
     return json({ error: "That passcode doesn't match." }, 401, headers);
   }
 

@@ -1,13 +1,16 @@
 import {
+  CHECKOUT_COOKIE,
   CLEAR_GUSER_COOKIE,
   CLEAR_MEMBER_COOKIE,
   MEMBER_SESSION_RE,
   MEMBER_TTL_S,
+  cookieValue,
   json,
   memberCookie,
   membershipConfigured,
   mintMember,
   readMember,
+  revokeMemberCookie,
   type Env,
 } from "../lib";
 import { getSubscription, subscriptionPlan } from "../stripe";
@@ -59,6 +62,22 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     }
     if (!env.STRIPE_SECRET_KEY) return notConfigured();
     if (!membershipConfigured(env)) return notConfigured();
+
+    /*
+     * The session id in the success URL is a bearer value. `/api/checkout` stamps the
+     * browser that opened the session with an httpOnly cookie carrying the same id, so a
+     * forwarded or photographed link is refused here unless it arrives on that browser.
+     */
+    if (cookieValue(request, CHECKOUT_COOKIE) !== sessionId) {
+      return json(
+        {
+          error: "That checkout did not start on this browser. Sign in with Google to pick the membership up.",
+          active: false,
+        },
+        403,
+        { "cache-control": "no-store" },
+      );
+    }
 
     let res: Response;
     try {
@@ -147,7 +166,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   );
 };
 
-export const onRequestDelete: PagesFunction<Env> = async () => {
+export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
+  /* Kill the cookie server-side as well: clearing it here would not stop a copied one. */
+  await revokeMemberCookie(request, env);
   /* Two identities can live on this browser - the member and the Google sign-in - and
      "sign out" has to mean both, or the page would still greet them by name. Built as
      a raw Response because two Set-Cookie lines need `append`, not a plain object. */

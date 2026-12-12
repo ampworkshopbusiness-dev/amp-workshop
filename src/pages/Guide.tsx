@@ -73,7 +73,7 @@ export function Guide() {
     <article className="page-narrow">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(symptom)) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(symptom)).replace(/</g, "\\u003c") }}
       />
       <nav style={{ marginBottom: 18 }}>
         <Link to="/library" className="muted" style={{ fontSize: 13, textDecoration: "none" }}>

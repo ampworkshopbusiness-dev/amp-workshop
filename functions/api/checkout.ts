@@ -5,6 +5,7 @@ import {
   captchaDenied,
   captchaOk,
   checkoutConfigured,
+  checkoutCookie,
   clientKey,
   gated,
   json,
@@ -176,5 +177,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     { expirationTtl: PAY_TTL_S },
   );
 
-  return json({ url: out.url }, 200, { "cache-control": "no-store" });
+  return json({ url: out.url }, 200, {
+    "cache-control": "no-store",
+    /* Binds this session to this browser, so the success URL alone is not enough. */
+    "set-cookie": checkoutCookie(out.id, new URL(request.url).protocol === "https:"),
+  });
 };
