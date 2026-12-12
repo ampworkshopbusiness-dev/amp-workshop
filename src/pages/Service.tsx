@@ -267,7 +267,7 @@ export function Service() {
             ))}
           </ol>
           <div style={{ marginTop: 16 }}>
-            <Scene animation="axle-socket" bare thumb label={copy.service.stripAxle} />
+            <Scene animation="battery-pack" bare label={copy.service.stripBattery} />
           </div>
         </div>
         <div style={{ display: "grid", gap: 18 }}>
