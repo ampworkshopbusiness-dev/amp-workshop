@@ -213,6 +213,10 @@ export function Account() {
         <p className="t-lead" style={{ marginTop: 10 }}>
           {copy.account.lead}
         </p>
+        <Link to="/stamps" className="btn btn-primary stamp-jump" style={{ marginTop: 14 }}>
+          <span>{copy.account.stampJump}</span>
+          <span aria-hidden="true">→</span>
+        </Link>
       </header>
 
       {gNotice && (

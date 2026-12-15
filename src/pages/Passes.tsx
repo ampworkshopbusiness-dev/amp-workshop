@@ -11,6 +11,7 @@ import type { PlanId, RenewalConsent } from "../config/membership";
 import { confirmCheckout, probeCheckout, startCheckout } from "../lib/membership";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
+import { StampCardExplainer } from "../components/money/StampCard";
 import { rich } from "../components/ui/Rich";
 
 const premiumCauses = symptoms.flatMap((s) =>
@@ -194,6 +195,8 @@ export function Passes() {
       <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.65, margin: "14px 0 0", maxWidth: "72ch" }}>
         {copy.passes.smallPrint}
       </p>
+
+      <StampCardExplainer />
 
       <section style={{ marginTop: 42 }}>
         <h2 className="t-kicker" style={{ "--tone": "var(--warn)", marginBottom: 14 } as CSSProperties}>

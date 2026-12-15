@@ -2414,3 +2414,706 @@ html {
   animation: none;
   background: var(--panel-2);
 }
+
+/* ------------------------------------------------------------------ *
+ * Stamp cards - a collectible pit-lane pass, not a generic points table.
+ * ------------------------------------------------------------------ */
+.stamp-section {
+  margin-top: 42px;
+  scroll-margin-top: 24px;
+  display: grid;
+  gap: 16px;
+}
+.stamp-section-head,
+.stamp-preview-copy {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.stamp-section-head > div,
+.stamp-preview-copy {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.stamp-section-head h2,
+.stamp-preview-copy h2 {
+  margin: 5px 0 0;
+  font-size: clamp(23px, 5vw, 31px);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+.stamp-section-head p,
+.stamp-preview-copy p {
+  margin: 8px 0 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 14.2px;
+  line-height: 1.68;
+}
+.stamp-kicker,
+.stamp-micro {
+  display: block;
+  color: var(--stamp-tone, var(--volt));
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.stamp-dashboard {
+  display: grid;
+  gap: 22px;
+}
+.stamp-card-face,
+.stamp-preview-card {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 780px;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--stamp-tone) 48%, var(--line));
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 88% 8%, color-mix(in oklab, var(--stamp-tone) 24%, transparent), transparent 34%),
+    radial-gradient(circle at 4% 96%, color-mix(in oklab, var(--stamp-tone) 13%, transparent), transparent 38%),
+    linear-gradient(145deg, var(--panel-2), var(--well-deep));
+  box-shadow:
+    0 24px 60px -30px color-mix(in oklab, var(--stamp-tone) 48%, transparent),
+    inset 0 1px 0 color-mix(in oklab, var(--stamp-tone) 20%, transparent);
+}
+.stamp-card-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.32;
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--stamp-tone) 18%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--stamp-tone) 18%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(115deg, black, transparent 46%, black);
+}
+.stamp-card-sheen {
+  position: absolute;
+  inset: -40% -20%;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 42%, color-mix(in oklab, var(--stamp-tone) 12%, transparent) 50%, transparent 58%);
+  transform: translateX(-38%);
+  animation: stamp-sheen 7s ease-in-out infinite;
+  pointer-events: none;
+}
+.stamp-card-content,
+.stamp-preview-card-inner {
+  position: relative;
+  padding: clamp(16px, 4vw, 24px);
+  display: grid;
+  gap: 16px;
+}
+.stamp-card-top {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.stamp-card-top h3 {
+  margin: 3px 0 0;
+  color: var(--text);
+  font-size: clamp(20px, 4.5vw, 27px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+.stamp-card-badges {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.stamp-card-number {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.stamp-status-chip {
+  color: var(--stamp-tone);
+  border-color: color-mix(in oklab, var(--stamp-tone) 38%, var(--line));
+  background: color-mix(in oklab, var(--stamp-tone) 9%, var(--well-deep));
+}
+.stamp-status-chip.is-frozen,
+.stamp-status-chip.is-expired {
+  color: var(--warn);
+  border-color: color-mix(in oklab, var(--warn) 38%, var(--line));
+  background: var(--warn-dim);
+}
+.stamp-slots {
+  display: grid;
+  grid-template-columns: repeat(var(--slot-count, 5), minmax(0, 1fr));
+  gap: clamp(5px, 1.4vw, 10px);
+}
+.stamp-slot {
+  position: relative;
+  min-width: 0;
+  min-height: 112px;
+  padding: 9px 5px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 15px;
+  color: var(--muted-2);
+  background: color-mix(in oklab, var(--well-deep) 82%, transparent);
+  box-shadow: inset 0 0 18px color-mix(in oklab, var(--stamp-tone) 3%, transparent);
+}
+.stamp-slot.is-milestone {
+  border-color: color-mix(in oklab, var(--stamp-tone) 46%, var(--line));
+  box-shadow:
+    inset 0 0 20px color-mix(in oklab, var(--stamp-tone) 7%, transparent),
+    0 0 0 3px color-mix(in oklab, var(--stamp-tone) 5%, transparent);
+}
+.stamp-slot.is-filled {
+  color: var(--stamp-tone);
+  border-color: color-mix(in oklab, var(--stamp-tone) 78%, var(--line));
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in oklab, var(--stamp-tone) 24%, transparent), transparent 58%),
+    color-mix(in oklab, var(--stamp-tone) 9%, var(--well-deep));
+  animation: stamp-pop 0.42s cubic-bezier(0.22, 1.4, 0.36, 1) both;
+}
+.stamp-slot.is-boost {
+  border-style: dashed;
+}
+.stamp-slot-number {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  opacity: 0.72;
+}
+.stamp-bolt {
+  width: clamp(21px, 5vw, 29px);
+  height: clamp(21px, 5vw, 29px);
+  flex: 0 0 auto;
+  filter: drop-shadow(0 0 8px color-mix(in oklab, currentColor 35%, transparent));
+}
+.stamp-slot-label {
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.stamp-slot-reward {
+  max-width: 11ch;
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: var(--text-2);
+}
+.stamp-progress-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+}
+.stamp-progress {
+  height: 7px;
+  margin-top: -9px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--well-deep);
+}
+.stamp-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--stamp-tone) 62%, var(--panel)), var(--stamp-tone));
+  box-shadow: 0 0 14px color-mix(in oklab, var(--stamp-tone) 45%, transparent);
+  transition: width 0.45s cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+.stamp-status {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: color-mix(in oklab, var(--panel) 78%, transparent);
+}
+.stamp-status p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.stamp-status strong {
+  color: var(--stamp-tone);
+  font-size: 12.5px;
+}
+.stamp-status.is-frozen,
+.stamp-status.is-expired {
+  border-color: color-mix(in oklab, var(--warn) 30%, var(--line));
+  background: var(--warn-dim);
+}
+.stamp-card-meta {
+  display: flex;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.stamp-card-meta strong {
+  color: var(--text-2);
+  font-weight: 650;
+}
+.stamp-boost-note {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin: -4px 0 0;
+  color: var(--violet);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.stamp-boost-note svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+.stamp-code {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+.stamp-code > div {
+  display: grid;
+  gap: 2px;
+  margin-right: auto;
+}
+.stamp-code strong {
+  font-family: var(--font-mono);
+  font-size: 21px;
+  letter-spacing: 0.16em;
+}
+.stamp-copy {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.stamp-copy-error {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: 11.5px;
+}
+.stamp-block {
+  display: grid;
+  gap: 11px;
+}
+.stamp-block-head h3 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.stamp-block-head p {
+  margin: 5px 0 0;
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.62;
+}
+.stamp-wallet {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+}
+.stamp-reward {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+}
+.stamp-reward.is-available {
+  border-color: color-mix(in oklab, var(--volt) 38%, var(--line));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--volt) 8%, var(--panel-2)), var(--panel));
+}
+.stamp-reward.is-used,
+.stamp-reward.is-expired {
+  opacity: 0.68;
+}
+.stamp-reward-top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.stamp-reward-milestone {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.stamp-reward > strong {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.stamp-reward > span,
+.stamp-reward > small {
+  font-size: 11px;
+  line-height: 1.45;
+}
+.stamp-empty-inline,
+.stamp-loading,
+.stamp-error {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.stamp-error {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--danger);
+}
+.stamp-error p {
+  margin: 0;
+}
+.stamp-empty {
+  padding: 20px;
+  display: grid;
+  gap: 9px;
+}
+.stamp-empty h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.stamp-empty p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.8px;
+  line-height: 1.65;
+}
+.stamp-actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+.stamp-jump {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: min(320px, 100%);
+  padding: 13px 22px;
+  border: 1px solid color-mix(in oklab, var(--volt) 62%, var(--line));
+  background:
+    radial-gradient(circle at 18% 18%, color-mix(in oklab, var(--volt-hi) 38%, transparent), transparent 34%),
+    linear-gradient(135deg, var(--volt-hi), var(--volt) 48%, var(--volt-lo));
+  color: var(--on-volt);
+  font-size: 14.8px;
+  font-weight: 760;
+  letter-spacing: -0.012em;
+  box-shadow:
+    0 12px 30px -14px color-mix(in oklab, var(--volt) 58%, transparent),
+    inset 0 1px 0 color-mix(in oklab, white 22%, transparent);
+  animation: stamp-jump-callout 2.6s ease-in-out infinite;
+}
+.stamp-jump:hover {
+  border-color: var(--volt-hi);
+  box-shadow:
+    0 16px 34px -14px color-mix(in oklab, var(--volt) 68%, transparent),
+    inset 0 1px 0 color-mix(in oklab, white 26%, transparent);
+}
+.stamp-jump:focus-visible {
+  outline: 2px solid var(--volt-hi);
+  outline-offset: 3px;
+}
+.stamp-jump span:last-child {
+  font-size: 17px;
+  line-height: 1;
+  transform: translateY(-1px);
+}
+@keyframes stamp-jump-callout {
+  0%,
+  100% {
+    box-shadow:
+      0 12px 30px -14px color-mix(in oklab, var(--volt) 58%, transparent),
+      0 0 0 0 color-mix(in oklab, var(--volt) 34%, transparent),
+      inset 0 1px 0 color-mix(in oklab, white 22%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 12px 30px -14px color-mix(in oklab, var(--volt) 58%, transparent),
+      0 0 0 6px color-mix(in oklab, var(--volt) 14%, transparent),
+      inset 0 1px 0 color-mix(in oklab, white 22%, transparent);
+  }
+}
+[data-motion="off"] .stamp-jump,
+[data-motion="calm"] .stamp-jump {
+  animation: none;
+  box-shadow:
+    0 12px 30px -14px color-mix(in oklab, var(--volt) 58%, transparent),
+    0 0 0 3px color-mix(in oklab, var(--volt) 10%, transparent),
+    inset 0 1px 0 color-mix(in oklab, white 22%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp-jump {
+    animation: none;
+    box-shadow:
+      0 12px 30px -14px color-mix(in oklab, var(--volt) 58%, transparent),
+      0 0 0 3px color-mix(in oklab, var(--volt) 10%, transparent),
+      inset 0 1px 0 color-mix(in oklab, white 22%, transparent);
+  }
+}
+.stamp-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 14px;
+}
+.stamp-page .stamp-section {
+  margin-top: 0;
+}
+.stamp-ladder {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+.stamp-ladder-item {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+}
+.stamp-ladder-number {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in oklab, var(--volt) 42%, var(--line));
+  border-radius: 50%;
+  color: var(--volt);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+}
+.stamp-ladder-item > div {
+  display: grid;
+  gap: 3px;
+}
+.stamp-ladder-item small {
+  color: var(--muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.stamp-ladder-item strong {
+  font-size: 12.8px;
+  line-height: 1.35;
+}
+.stamp-rules {
+  margin: 0;
+  padding-left: 19px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.stamp-rules li + li {
+  margin-top: 4px;
+}
+.stamp-history {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.stamp-history summary {
+  padding: 13px 15px;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 680;
+}
+.stamp-history ol {
+  margin: 0;
+  padding: 0 15px 10px;
+  list-style: none;
+}
+.stamp-history li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.stamp-history time,
+.stamp-history small {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.stamp-history p {
+  margin: 0;
+  padding: 0 15px 14px;
+  font-size: 12.5px;
+}
+.stamp-preview {
+  margin: 42px 0;
+  padding: clamp(16px, 3vw, 26px);
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 0 0, color-mix(in oklab, var(--cyan) 9%, transparent), transparent 42%),
+    var(--panel);
+}
+.stamp-preview-copy {
+  display: grid;
+  justify-items: start;
+  gap: 0;
+}
+.stamp-preview-copy p {
+  margin-bottom: 16px;
+}
+.stamp-preview-copy small {
+  margin-top: 11px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.stamp-preview-card {
+  max-width: none;
+  transform: rotate(1.2deg);
+}
+.stamp-preview-card-inner {
+  gap: 13px;
+}
+.stamp-preview-card .stamp-slot {
+  min-height: 92px;
+}
+.stamp-preview-ladder {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.stamp-preview-ladder > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-2);
+  background: var(--well-deep);
+  font-size: 10.5px;
+}
+.stamp-preview-ladder b {
+  color: var(--stamp-tone);
+  font-family: var(--font-mono);
+}
+@keyframes stamp-sheen {
+  0%, 18% { transform: translateX(-38%); }
+  55%, 100% { transform: translateX(38%); }
+}
+@keyframes stamp-pop {
+  0% { transform: scale(0.82) rotate(-4deg); opacity: 0.25; }
+  70% { transform: scale(1.06) rotate(1deg); opacity: 1; }
+  100% { transform: none; }
+}
+[data-motion="off"] .stamp-card-sheen,
+[data-motion="calm"] .stamp-card-sheen,
+[data-motion="off"] .stamp-slot.is-filled,
+[data-motion="calm"] .stamp-slot.is-filled {
+  animation: none;
+}
+[data-motion="off"] .stamp-progress > span,
+[data-motion="calm"] .stamp-progress > span {
+  transition: none;
+}
+@media (max-width: 560px) {
+  .stamp-section-head > .btn {
+    width: 100%;
+  }
+  .stamp-card-content,
+  .stamp-preview-card-inner {
+    padding: 14px;
+    gap: 13px;
+  }
+  .stamp-card-top {
+    gap: 9px;
+  }
+  .stamp-card-badges {
+    max-width: 46%;
+  }
+  .stamp-slot {
+    min-height: 101px;
+    padding-inline: 3px;
+    border-radius: 12px;
+  }
+  .stamp-slot-reward {
+    font-size: 8.6px;
+  }
+  .stamp-slot-label {
+    font-size: 8.5px;
+  }
+  .stamp-card-meta {
+    display: grid;
+    gap: 4px;
+  }
+  .stamp-code {
+    align-items: flex-end;
+  }
+  .stamp-copy {
+    min-height: 44px;
+  }
+  .stamp-history li {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+  .stamp-history small {
+    grid-column: 2;
+  }
+  .stamp-preview {
+    margin: 32px 0;
+  }
+  .stamp-preview-card {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stamp-card-sheen,
+  .stamp-slot.is-filled {
+    animation: none;
+  }
+  .stamp-progress > span {
+    transition: none;
+  }
+}

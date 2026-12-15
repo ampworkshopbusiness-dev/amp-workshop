@@ -187,9 +187,24 @@ function devMeta(): PageMeta {
  */
 function accountMeta(): PageMeta {
   return {
-    title: `Your membership - ${site.brand}`,
-    description: "See the membership on this browser, change the plan, or cancel at the end of the paid period.",
+    title: `Your account - ${site.brand}`,
+    description: "See your membership, renewal date, saved bike and message thread on this browser.",
     path: "/account",
+    type: "website",
+    image: "",
+    noindex: true,
+  };
+}
+
+/**
+ * The customer-facing stamp card. Its card state comes from a saved-bike code or an
+ * account cookie, so it stays hidden from pre-rendering like `/account`.
+ */
+function stampsMeta(): PageMeta {
+  return {
+    title: `Your stamp card - ${site.brand}`,
+    description: "Track repair stamps, available bench rewards, card status and expiry history on your digital stamp card.",
+    path: "/stamps",
     type: "website",
     image: "",
     noindex: true,
@@ -274,6 +289,7 @@ const STATIC: Record<string, () => PageMeta> = {
   "/privacy": () => LEGAL_META["/privacy"],
   "/refund": () => LEGAL_META["/refund"],
   "/account": accountMeta,
+  "/stamps": stampsMeta,
   "/dev": devMeta,
 };
 

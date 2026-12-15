@@ -311,6 +311,8 @@ const COPY_PAGES: Record<string, string> = {
   codes: "/codes",
   labs: "/labs",
   passes: "/passes",
+  account: "/account",
+  stamps: "/stamps, /dev, /passes",
   service: "/service",
   coverage: "the service-area map",
   guide: "/guide/:slug",
