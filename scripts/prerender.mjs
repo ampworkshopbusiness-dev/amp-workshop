@@ -39,6 +39,7 @@ const server = await createServer({
 
 let renderRoute;
 let routes;
+let hiddenRoutes;
 let pageMeta;
 let notFound;
 try {
@@ -46,6 +47,7 @@ try {
   const pages = await server.ssrLoadModule("/src/config/pages.ts");
   renderRoute = ssr.renderRoute;
   routes = pages.ROUTES;
+  hiddenRoutes = pages.NO_INDEX;
   pageMeta = pages.pageMeta;
   notFound = pages.notFoundMeta;
 } finally {
@@ -131,7 +133,7 @@ for (const path of routes) {
  * the file answers 200 with the signed-out shell, and React takes over from
  * there exactly as it did under the SPA catch-all.
  */
-for (const path of ["/account", "/dev"]) {
+for (const path of hiddenRoutes) {
   const markup = renderRoute(path);
   if (!markup.includes("<main") || markup.includes("Nothing at that address")) {
     console.error(`[prerender] ${path} did not render its own page - check src/routes.tsx.`);
