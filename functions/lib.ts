@@ -299,6 +299,12 @@ export const SUGGEST_KEY = "dev:suggestions";
 export const CUST_PREFIX = "cust:";
 /** A repair enquiry goes stale. Two seasons of riding is long enough to keep it. */
 export const CUST_TTL_S = 60 * 60 * 24 * 90;
+/** Stamp cards outlive customer records: a card is a business loyalty record, not a bike note. */
+export const LOYAL_PREFIX = "loyal:";
+export const LOYAL_SUB_PREFIX = "loyal:s:";
+export const LOYAL_EMAIL_PREFIX = "loyal:e:";
+export const LOYAL_OP_PREFIX = "loyal:op:";
+export const LOYAL_TTL_S = 60 * 60 * 24 * 3650;
 export const MEDIA_PREFIX = "media:";
 export const MAX_REVISIONS = 30;
 

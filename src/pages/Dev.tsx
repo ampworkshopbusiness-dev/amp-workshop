@@ -14,7 +14,9 @@ import {
 } from "../data/content";
 import type { InboxSummary, InboxThread, DevLog } from "../dev/store";
 import { HandoffTab } from "../dev/HandoffTab";
+import { StampCardsTab } from "../dev/StampCardsTab";
 import { captchaConfigured, solve } from "../lib/captcha";
+import { copy as siteCopy } from "../data/copy";
 import { symptoms, validateContent } from "../data";
 import {
   bundledValue,
@@ -67,12 +69,13 @@ import {
 
 const KEEP_REVISIONS = 30;
 
-type Tab = "content" | "photos" | "inbox" | "log" | "suggestions" | "tasks" | "handoff" | "history" | "sync";
+type Tab = "content" | "photos" | "inbox" | "stamps" | "log" | "suggestions" | "tasks" | "handoff" | "history" | "sync";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "content", label: "Content" },
   { id: "photos", label: "Photos" },
   { id: "inbox", label: "Customers" },
+  { id: "stamps", label: siteCopy.stamps.ownerTab },
   { id: "log", label: "Log" },
   { id: "suggestions", label: "Suggestions" },
   { id: "tasks", label: "Ask Qoder" },
@@ -482,6 +485,7 @@ function Studio({ onLock }: { onLock: () => void }) {
         />
       ) : null}
       {tab === "inbox" ? <InboxTab /> : null}
+      {tab === "stamps" ? <StampCardsTab /> : null}
       {tab === "log" ? <LogTab /> : null}
       {tab === "suggestions" ? <SuggestionsTab /> : null}
       {tab === "tasks" ? <TasksTab /> : null}

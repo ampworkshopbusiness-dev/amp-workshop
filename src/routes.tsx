@@ -19,6 +19,7 @@ export type PageName =
   | "notFound"
   | "passes"
   | "account"
+  | "stamps"
   | "service"
   | "labs"
   | "legal"
@@ -54,6 +55,7 @@ export const ROUTE_DEFS: RouteDef[] = [
   { path: "/privacy", page: "legal" },
   { path: "/refund", page: "legal" },
   { path: "/account", page: "account", hidden: true },
+  { path: "/stamps", page: "stamps", hidden: true },
   { path: "/dev", page: "dev", hidden: true },
   { path: "*", page: "notFound" },
 ];
