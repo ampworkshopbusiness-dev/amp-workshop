@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { categoryById, site, symptomById, symptoms } from "../data";
+import { categoryById, site, symptomById, symptomBySlug, symptoms } from "../data";
 import { copy } from "../data/copy";
 import type { Cause, Question, Symptom } from "../data/types";
 import { choose, initState, nextQuestion, replay, rank, trail } from "../engine/diagnose";
 import type { EngineState, Ranked } from "../engine/diagnose";
 import { fx, spark } from "../lib/fx";
 import { readSentence, urgentIn } from "../engine/nlMatch";
+import { aiGuess } from "../lib/aiGuess";
 import { Scene, sceneFault } from "./anim/Scene";
 import { CategoryIcon } from "./ui/CategoryIcon";
 import { ConfidenceBar, Chip, DiyChip, KindBadge, SeverityChip, severityOf } from "./ui/Badge";
@@ -18,7 +19,7 @@ import { Photo } from "./ui/Photo";
 import { Disclosure, PartsList, rangeText } from "./money/Parts";
 import { LeadForm } from "./money/LeadForm";
 import { PremiumGate } from "./money/PremiumGate";
-import { QuickGuess } from "./diagnose/QuickGuess";
+import { GuessKicker, QuickGuess } from "./diagnose/QuickGuess";
 
 /* ------------------------------------------------------------------ pickers */
 
@@ -36,9 +37,107 @@ import { QuickGuess } from "./diagnose/QuickGuess";
  */
 const MIN_SENTENCE_WORDS = 2;
 
+/**
+ * How long a dead end has to hold before the fallback asks anything.
+ *
+ * The reading costs ~3ms and so can run on every keystroke; a request cannot. Riders type
+ * through the middle of a sentence, and one fetch per half-typed thought would spend the
+ * budget on "my talaria makes a str". This is a settle delay on the fallback only - the
+ * matcher above it is never held up by it.
+ */
+const GUESS_SETTLE_MS = 600;
+
+/** How long an outstanding request has to run before it earns a line on the page. */
+const GUESS_HINT_MS = 300;
+
 function asSentence(query: string): string | null {
   const words = query.toLowerCase().match(/[a-z][a-z0-9'-]+/g)?.filter((w) => w.length > 2) ?? [];
   return words.length >= MIN_SENTENCE_WORDS || urgentIn(query) ? query.trim() : null;
+}
+
+/**
+ * The picker's card grid, which every list of guides on this page shares.
+ *
+ * The literal filter, the reading's other paths and the model's shortlist are three different
+ * claims about the same corpus, so they get one rendering: the only honest difference between
+ * them is the line printed above.
+ */
+function PickGroups({ list, onPick }: { list: Symptom[]; onPick: (s: Symptom) => void }) {
+  const grouped = useMemo(() => {
+    const map = new Map<string, Symptom[]>();
+    for (const s of list) {
+      const rows = map.get(s.categoryId) ?? [];
+      rows.push(s);
+      map.set(s.categoryId, rows);
+    }
+    return [...map.entries()];
+  }, [list]);
+
+  return (
+    <div style={{ display: "grid", gap: 22 }}>
+      {grouped.map(([catId, rows], gi) => {
+        const cat = categoryById.get(catId as Symptom["categoryId"]);
+        return (
+          <section key={catId} className="aw-rise" style={{ "--i": gi } as CSSProperties}>
+            <h3
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+                textTransform: "uppercase",
+                margin: "0 0 11px",
+                color: cat?.accent,
+                display: "flex",
+                gap: 8,
+                alignItems: "center",
+              }}
+            >
+              <CategoryIcon id={catId as Symptom["categoryId"]} size={17} />
+              {cat?.name}
+            </h3>
+            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill, minmax(288px, 1fr))" }}>
+              {rows.map((s, li) => (
+                <button
+                  key={s.id}
+                  onClick={() => onPick(s)}
+                  className="panel pick-card aw-rise"
+                  style={{
+                    "--i": gi * 3 + li,
+                    "--tone": cat?.accent,
+                    textAlign: "left",
+                    padding: 15,
+                    cursor: "pointer",
+                    color: "var(--text)",
+                    font: "inherit",
+                    display: "grid",
+                    gap: 8,
+                  } as CSSProperties}
+                >
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <span style={{ color: cat?.accent, display: "inline-flex" }}>
+                      <CategoryIcon id={catId as Symptom["categoryId"]} size={19} />
+                    </span>
+                    <strong style={{ fontSize: 15.5, lineHeight: 1.35, fontWeight: 660 }}>{s.title}</strong>
+                  </div>
+                  <p className="muted" style={{ fontSize: 14, lineHeight: 1.6, margin: 0 }}>
+                    {rich(s.blurb)}
+                  </p>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {s.common && <Chip color={cat?.accent}>{copy.diagnose.chipCommon}</Chip>}
+                    {s.urgent && <Chip color="var(--danger)">{copy.diagnose.chipUrgent}</Chip>}
+                    <span className="muted" style={{ fontSize: 12, fontFamily: "var(--font-mono)" }}>
+                      {s.questions.length} {copy.diagnose.checksWord} · {s.causes.length}{" "}
+                      {copy.diagnose.suspectsWord}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
 }
 
 function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
@@ -72,15 +171,59 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
   const listed = matches.length ? matches : (read?.paths.slice(1).map((p) => p.symptom) ?? []);
   const fromReading = !matches.length && listed.length > 0 && !!read?.best;
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, Symptom[]>();
-    for (const s of listed) {
-      const list = map.get(s.categoryId) ?? [];
-      list.push(s);
-      map.set(s.categoryId, list);
-    }
-    return [...map.entries()];
-  }, [listed]);
+  /*
+   * The one place a model is allowed to speak: the bench's own words found nothing to say.
+   * It answers in slugs and every line rendered from them comes out of `src/data`, so a bad
+   * shortlist can only point at a guide that exists - it cannot write advice to fill a gap.
+   */
+  const [model, setModel] = useState<Symptom[] | null>(null);
+  const [asking, setAsking] = useState(false);
+  /* A sentence already asked is not asked twice, so editing a word and typing it back costs
+     nothing. Lives with the picker only - the rider's words are kept nowhere durable. */
+  const asked = useRef(new Set<string>());
+
+  useEffect(() => {
+    setModel(null);
+    setAsking(false);
+    if (!sentence || !read || read.paths.length > 0 || asked.current.has(sentence)) return;
+    let live = true;
+    let hint = 0;
+    const timer = window.setTimeout(() => {
+      if (!live) return;
+      /* Marked when the request starts, not when it is armed: StrictMode tears this effect
+         down and runs it again immediately, and a sentence claimed at arming time would
+         never be asked at all. */
+      asked.current.add(sentence);
+      /* The line waits a beat behind the request. Where no challenge is configured the call
+         answers at once, and a sentence that appears and vanishes reads as a fault rather
+         than as an answer on its way. */
+      hint = window.setTimeout(() => {
+        if (live) setAsking(true);
+      }, GUESS_HINT_MS);
+      /* `aiGuess` resolves to null rather than rejecting on every failure, including its own
+         timeout, so the only handling that matters is the one that leaves the page alone. */
+      void aiGuess(sentence).then((picked) => {
+        window.clearTimeout(hint);
+        if (!live) return;
+        setAsking(false);
+        if (!picked) return;
+        const guides = picked
+          .map((m) => symptomBySlug.get(m.slug))
+          .filter((s): s is Symptom => !!s);
+        if (guides.length) setModel(guides);
+      });
+    }, GUESS_SETTLE_MS);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+      window.clearTimeout(hint);
+    };
+  }, [sentence, read]);
+
+  /* A literal substring hit and a model's shortlist can name the same guide, and the block has
+     nothing to offer when that is all it contains. Filtered on render rather than in the effect,
+     where depending on `listed` would re-arm the settle timer on every keystroke. */
+  const extra = model ? model.filter((s) => !listed.includes(s)) : null;
 
   return (
     <div>
@@ -103,7 +246,7 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
         </div>
       )}
 
-      {!listed.length && !read?.best && (
+      {!listed.length && !read?.best && !extra?.length && (
         <p className="muted" style={{ fontSize: 14 }}>
           {copy.diagnose.noResults}
         </p>
@@ -115,69 +258,24 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
         </p>
       )}
 
-      <div style={{ display: "grid", gap: 22 }}>
-        {grouped.map(([catId, list], gi) => {
-          const cat = categoryById.get(catId as Symptom["categoryId"]);
-          return (
-            <section key={catId} className="aw-rise" style={{ "--i": gi } as CSSProperties}>
-              <h3
-                style={{
-                  fontSize: 13,
-                  fontWeight: 700,
-                  letterSpacing: "0.08em",
-                  textTransform: "uppercase",
-                  margin: "0 0 11px",
-                  color: cat?.accent,
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                }}
-              >
-                <CategoryIcon id={catId as Symptom["categoryId"]} size={17} />
-                {cat?.name}
-              </h3>
-              <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill, minmax(288px, 1fr))" }}>
-                {list.map((s, li) => (
-                  <button
-                    key={s.id}
-                    onClick={() => onPick(s)}
-                    className="panel pick-card aw-rise"
-                    style={{
-                      "--i": gi * 3 + li,
-                      "--tone": cat?.accent,
-                      textAlign: "left",
-                      padding: 15,
-                      cursor: "pointer",
-                      color: "var(--text)",
-                      font: "inherit",
-                      display: "grid",
-                      gap: 8,
-                    } as CSSProperties}
-                  >
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      <span style={{ color: cat?.accent, display: "inline-flex" }}>
-                        <CategoryIcon id={catId as Symptom["categoryId"]} size={19} />
-                      </span>
-                      <strong style={{ fontSize: 15.5, lineHeight: 1.35, fontWeight: 660 }}>{s.title}</strong>
-                    </div>
-                    <p className="muted" style={{ fontSize: 14, lineHeight: 1.6, margin: 0 }}>
-                      {rich(s.blurb)}
-                    </p>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      {s.common && <Chip color={cat?.accent}>{copy.diagnose.chipCommon}</Chip>}
-                      {s.urgent && <Chip color="var(--danger)">{copy.diagnose.chipUrgent}</Chip>}
-                      <span className="muted" style={{ fontSize: 12, fontFamily: "var(--font-mono)" }}>
-                        {s.questions.length} {copy.diagnose.checksWord} · {s.causes.length}{" "}
-                        {copy.diagnose.suspectsWord}
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+      <PickGroups list={listed} onPick={onPick} />
+
+      {/* A line, not a veil: the reading above it stayed reachable and correct while this ran. */}
+      {asking && (
+        <p className="muted" role="status" style={{ fontSize: 13.4, lineHeight: 1.6, margin: "20px 0 0" }}>
+          {copy.diagnose.guess.modelWaiting}
+        </p>
+      )}
+
+      {extra && extra.length > 0 && (
+        <div style={{ marginTop: 24 }}>
+          <GuessKicker text={copy.diagnose.guess.modelLabel} tone="var(--muted)" />
+          <p className="muted" style={{ fontSize: 13.6, lineHeight: 1.6, margin: "9px 0 14px", maxWidth: "66ch" }}>
+            {copy.diagnose.guess.modelNote}
+          </p>
+          <PickGroups list={extra} onPick={onPick} />
+        </div>
+      )}
     </div>
   );
 }

@@ -56,6 +56,17 @@ const sectionTitle = {
   margin: "0 0 8px",
 } as const;
 
+/**
+ * The opener of a guess, exported because the picker's AI fallback needs the same one.
+ *
+ * Two answers of different provenance have to be told apart at a glance, which means the same
+ * type and the same shape with different words - a second visual language of its own would be
+ * the thing a rider learns to ignore.
+ */
+export function GuessKicker({ text, tone = "var(--muted)" }: { text: string; tone?: string }) {
+  return <span className="t-kicker" style={{ "--tone": tone } as CSSProperties}>{text}</span>;
+}
+
 export function QuickGuess({
   sentence,
   read,
@@ -128,9 +139,7 @@ export function QuickGuess({
         }}
         aria-label={g.kicker}
       >
-        <span className="t-kicker" style={{ "--tone": accent } as CSSProperties}>
-          {g.kicker}
-        </span>
+        <GuessKicker text={g.kicker} tone={accent} />
 
         <p className="muted" style={{ margin: "9px 0 0", fontSize: 13.4, lineHeight: 1.6 }}>
           {g.youBefore} <span style={{ color: "var(--text-2)" }}>&ldquo;{sentence}&rdquo;</span>

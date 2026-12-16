@@ -49,8 +49,10 @@ export const copy = {
     /** Follows `site.tagline`, which is why it starts mid-sentence. */
     note: "Written from real repairs, added to one problem at a time.",
     safeTitle: "Use it safely",
+    /* Both sources of a ranking are named: a typed sentence can now be placed by a model,
+       so "your answers" alone would no longer cover what the page put on screen. */
     safeBody: [
-      "The rankings are a best guess based on your answers, not a certified diagnosis.",
+      "The rankings are a best guess based on your answers and the words you type, not a certified diagnosis.",
       "If you're not confident about the brakes or the steering, take it to us or a local shop. Batteries are tested externally and replaced, never opened.",
       "ALWAYS check bolt tightness and tire clearance before riding.",
     ],
@@ -1934,6 +1936,11 @@ export const copy = {
      * Turning `chanceNote` or `advice` into a verdict is the one edit that makes a
      * 3-millisecond word count a promise about somebody's bike, which is exactly what the
      * guided checks one click away exist to replace.
+     *
+     * When the score finds nothing, this card may now ask a model to choose the guide from
+     * the same authored corpus instead. That changes who did the matching, not what the card
+     * owes the rider: a model's pick still says where to start, never what is wrong - and it
+     * has to look different while it does, which is what `modelLabel` and `modelNote` carry.
      */
     guess: {
       kicker: "Reading your words",
@@ -1947,6 +1954,16 @@ export const copy = {
        * A number here would imply a measurement; this is the honest version of the same bar.
        */
       weakLabel: "possible",
+      /** The rider has to be able to tell a model's pick from the site's own word score. */
+      modelLabel: "picked by a model",
+      /**
+       * Said once, plainly: the model chose the pages, the checks decide the fault.
+       * Number-neutral on purpose - the endpoint may return one guide or three.
+       */
+      modelNote:
+        "Your words didn't land on a guide, so these came from a model choosing among the pages I wrote - the checks are what settle it.",
+      /** Only ever shown for ~4 seconds, while a request a rider cannot see is outstanding. */
+      modelWaiting: "Nothing the bench wrote matches that. Asking which guide you meant…",
       /** Split around the guide the sentence landed on, which is the path the reading put first. */
       pathBefore: "Closest guide:",
       /** Split around the authored question count. The wizard is how a guess becomes a ranking. */
@@ -2393,7 +2410,7 @@ export const copy = {
           h: "What this site is for",
           p: [
             "It is a teaching tool and a shop front. The troubleshooter walks you through checks and ranks the likely causes, and the labs show what your parts would add up to.",
-            "The rankings are a best guess based on your answers, not a certified diagnosis. Every figure on the site is an estimate - the prices are typical street prices, not quotes, and the labs are rough models rather than predictions for your bike.",
+            "The rankings are a best guess based on your answers and the words you type, not a certified diagnosis. Every figure on the site is an estimate - the prices are typical street prices, not quotes, and the labs are rough models rather than predictions for your bike.",
           ],
         },
         {
@@ -2499,6 +2516,7 @@ export const copy = {
             "Google: the web fonts, the optional sign-in for your account page, and the mail relay that sends the shop's own emails. Your browser tells Google its address when it loads a font, which is true of most websites.",
             "The ZIP lookup: when you type a ZIP on the coverage page, your browser asks zippopotam.us for that town. It is the five digits you typed and nothing about who typed them.",
             "Amazon: only if you click a parts link. Your browser goes to amazon.com carrying the part you searched for.",
+            "The free diagnosis: when a sentence you type lands on nothing in this site's own word-matching, that one sentence goes to Cloudflare's Workers AI, which answers with the name of a guide page. Nothing the model writes is ever shown, and the request carries no id, no cookie and no page address. Cloudflare states it does not train on that content and keeps no copy of it once the answer is delivered.",
           ],
         },
         {
