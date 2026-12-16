@@ -30,6 +30,13 @@ export interface Lead {
   message: string;
   /** The page the form was on, so the owner can see where the enquiry started. */
   page: string;
+  /**
+   * What the page had already worked out, in words - the sentence the rider typed, the
+   * symptom and leading suspect, the safety stop, the measured distance. Ids name that
+   * state but nobody reads an id at a bench, so the mailto path has always carried this
+   * text and the stored lead must carry it too.
+   */
+  context?: string;
 }
 
 export function LeadForm({
@@ -111,6 +118,7 @@ export function LeadForm({
       zip,
       message,
       page: typeof window !== "undefined" ? window.location.pathname : "",
+      context,
     };
 
     if (!ENDPOINT) {

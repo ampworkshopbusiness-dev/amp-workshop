@@ -157,7 +157,7 @@ function passesMeta(): PageMeta {
   return {
     title: `Membership - ${site.brand}`,
     description:
-      "Finding out what's wrong stays free. The membership opens every paid teardown, takes 10% off labor on a repair, and gets email replies on your own diagnosis. $12/month or $99/year, cancel anytime.",
+      "Finding out what's wrong stays free. The membership opens every paid teardown, cuts 10% off the visit fee (15% on yearly), and gets email replies on your own diagnosis. $12/month or $99/year, cancel anytime.",
     path: "/passes",
     type: "website",
     image: absolute("/og.png"),

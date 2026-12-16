@@ -1211,6 +1211,18 @@ function LogTab() {
                     {new Date(lead.at).toLocaleString()}
                   </span>
                 </div>
+                {lead.context && (
+                  <div style={{ display: "grid", gap: 2 }}>
+                    {lead.context
+                      .split("\n")
+                      .filter((line) => line.trim())
+                      .map((line, i) => (
+                        <span key={i} className="muted" style={{ fontSize: 12.4, lineHeight: 1.5 }}>
+                          {line}
+                        </span>
+                      ))}
+                  </div>
+                )}
                 {lead.page && (
                   <span className="muted" style={{ fontSize: 11.2, fontFamily: "var(--font-mono)" }}>{lead.page}</span>
                 )}

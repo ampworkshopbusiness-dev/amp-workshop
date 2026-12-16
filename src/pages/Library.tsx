@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { CSSProperties } from "react";
 import { categories, coverage, symptomsOf } from "../data";
+import { codeGroups } from "../data/codes";
 import { copy } from "../data/copy";
 import { Scene } from "../components/anim/Scene";
 import { rich } from "../components/ui/Rich";
@@ -34,13 +35,67 @@ export function Library() {
             <span className="tab-count">{symptomsOf(c.id).length}</span>
           </a>
         ))}
-        <Link to="/codes" className="tab" style={{ "--tone": "var(--warn)" } as CSSProperties}>
-          <span className="tab-dot" aria-hidden />
-          {copy.library.codesTab}
-        </Link>
       </nav>
 
       <div style={{ display: "grid", gap: 30 }}>
+        {/*
+          The jump strip above is anchors to groups on this page, so the code library does
+          not belong in it: a link off the page wearing the same box would read as another
+          category of symptom. It gets a block of its own, first in the reading order, for
+          the reason `copy.library.codesBanner` states. Both figures come from the data -
+          `coverage.codes` is what `/codes` lists and `codeGroups.length` is the same count
+          that page's "code formats" chip prints - so neither can drift from the reference
+          it is advertising. The whole banner is one `<Link>` rather than a clickable div,
+          so it takes a single tab stop and the sheet's own focus ring.
+        */}
+        <Link
+          to="/codes"
+          className="panel"
+          style={{
+            display: "grid",
+            gap: 13,
+            padding: "18px 20px",
+            color: "var(--text)",
+            textDecoration: "none",
+            background: "color-mix(in oklab, var(--warn) 7%, var(--panel))",
+            /* A flat bar down the leading edge, in the colour `/codes` wears everywhere:
+               weight without a shadow or a glow. */
+            boxShadow: "inset 3px 0 0 var(--warn)",
+          }}
+        >
+          <span className="t-kicker" style={{ "--tone": "var(--warn)" } as CSSProperties}>
+            {copy.library.codesBanner.kicker}
+          </span>
+          <strong className="t-h2" style={{ color: "var(--warn)" }}>
+            {copy.library.codesBanner.h}
+          </strong>
+          <p className="t-sm" style={{ margin: 0 }}>
+            {copy.library.codesBanner.blurb}
+          </p>
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 10,
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+              <span className="chip t-num" style={{ color: "var(--warn)" }}>
+                {coverage.codes} {copy.library.codesBanner.codesCount}
+              </span>
+              <span className="chip t-num">
+                {codeGroups.length} {copy.library.codesBanner.brandsCount}
+              </span>
+            </div>
+            <span className="btn btn-primary" style={{ padding: "9px 15px", fontSize: 14 }}>
+              {copy.library.codesBanner.cta}
+              <span aria-hidden>→</span>
+            </span>
+          </div>
+        </Link>
+
         {built.map((cat) => (
           <section key={cat.id} id={cat.id} style={{ scrollMarginTop: 90 }}>
             <div

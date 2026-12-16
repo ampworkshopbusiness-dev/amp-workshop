@@ -30,8 +30,13 @@ rider who hits "stop before you ride" is the highest-intent visitor the site wil
 ## 3. Membership (Stripe Checkout, live once the keys are set)
 
 `/passes` sells one thing in two billing periods: **$12/month or $99/year**. Both include every paid
-procedure, 10% off labour on any repair (12% on the yearly plan), and email replies on your own
-diagnosis. `/account` shows the
+procedure, 10% off the visit fee on any repair (15% on the yearly plan), and email replies on your own
+diagnosis. The discount is computed in `src/config/benefits.ts`, which is the only place the percentage
+lives, so the `/service` examples and the coverage panel cannot quote a member price the rule does not
+produce. It reduces the visit fee only. A stamp reward cancels labour minutes instead - the two sit on
+different bill lines, so one job can use both, and neither program discounts labour or parts. Because
+the owner bills a job by hand, the page price is
+an offer, not an invoice: the reply is where the discount is applied. `/account` shows the
 member their plan, status, renewal date and days left, and lets them cancel at period end, resume, or
 switch plan. Cancelling never cuts access mid-period; a plan change is prorated on the next invoice.
 
@@ -60,7 +65,7 @@ data is imported by the app. Anything the browser has already downloaded can be 
 the membership as DRM. The next real step is moving premium payloads (pinouts, test values, teardown
 order) out of the client bundle into an authenticated endpoint, or a database/CMS, before the paid
 corpus is what people are actually buying. What the membership can honestly sell today is the work,
-the support and the labour discount.
+the support and the visit-fee discount.
 
 Keep the free tier exactly as valuable as it is now. The free diagnosis is the marketing - weaken it
 and the funnel stops working.

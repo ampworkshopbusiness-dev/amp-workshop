@@ -135,8 +135,11 @@ export function PlanCards({
                 ))}
                 {t.exclude.map((item) => (
                   <li key={item} className="muted">
-                    <span aria-hidden>{copy.passes.notWord} </span>
-                    {item}
+                    {/* Not aria-hidden: `notWord` is the literal word "Not:", the only thing
+                        marking this line as excluded. Hidden from a screen reader, the free
+                        plan reads as listing the paid plan's benefits - on the page where
+                        someone decides whether to pay. */}
+                    {copy.passes.notWord} {item}
                   </li>
                 ))}
               </ul>

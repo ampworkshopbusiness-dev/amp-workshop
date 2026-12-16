@@ -65,6 +65,8 @@ interface Lead {
   zip: string;
   message: string;
   page: string;
+  /** Written by `/api/lead`; a lead stored before it existed simply has none. */
+  context?: string;
 }
 
 async function scan<T>(env: Env, prefix: string): Promise<T[]> {

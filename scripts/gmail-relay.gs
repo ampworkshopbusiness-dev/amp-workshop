@@ -85,7 +85,7 @@ function doGet(e) {
   try {
     /* No decode here on purpose: Apps Script hands parameters over already decoded,
        and decoding again throws "URI malformed" the first time an email body contains
-       a percent sign - which both of this site's emails do ("10% off labour"). */
+       a percent sign - which both of this site's emails do ("15% off the visit fee"). */
     /* The plain-text twin rides along too: spam filters penalize HTML-only mail. */
     return RELAY().sendText(p.secret, p.to, p.subject, p.html || "", p.text || "");
   } catch (err) {

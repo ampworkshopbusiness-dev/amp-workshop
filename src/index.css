@@ -1292,8 +1292,11 @@ input[type="range"]:focus-visible {
 }
 
 @media print {
-  header,
-  footer,
+  /* This meant the site masthead. Every page opens with its own `<header>` inside
+     `<main>` - the leading cause and its confidence, the guide title, the code page h1 -
+     and a rider who printed the checklist got the steps with no headline at all. */
+  header:not(main header),
+  footer:not(main footer),
   .no-print {
     display: none !important;
   }
@@ -2181,28 +2184,29 @@ ol.mk {
   margin-left: 10px;
 }
 
-/* Phones: the header nav becomes one line that scrolls sideways, not a stack of
-   full-width pills that pushes the page down and competes with the content. The
-   account badge grows a little so a thumb lands on it instead of the brand next
-   door. The page-level "pick one" tab strips keep their wrapping behaviour. */
+/* Phones: the nav wraps onto a second short line of compact pills rather than one
+   sideways scroller. Hiding the scrollbar made the overflow undiscoverable, and at
+   390px roughly two thirds of the tabs sat past the edge of the box - a destination
+   that does not exist as far as a rider can tell. Wrapping costs the header a line of
+   height, but the pills keep their natural width, so this is not the stack of
+   full-width bars the original rule was avoiding. The page-level "pick one" tab strips
+   keep their own wrapping. */
 @media (max-width: 560px) {
   .tabbox.is-nav {
-    flex-wrap: nowrap;
-    overflow-x: auto;
     margin-left: 0;
     padding-bottom: 2px;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-  .tabbox.is-nav::-webkit-scrollbar {
-    display: none;
+    row-gap: 8px;
   }
   .tabbox.is-nav .tab {
     flex: 0 0 auto;
+    /* The 44px floor elsewhere in this breakpoint covers `button` and `a.btn`, and a
+       nav tab is neither: it is a plain `a.tab`, which measured ~30px tall. */
+    min-height: 44px;
   }
+  /* Square, because the floor above would otherwise stretch a 40px circle into an oval. */
   .tabbox.is-nav .tab-account {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -2356,6 +2360,13 @@ html {
   /* Larger touch targets for sliders */
   input[type="range"] {
     height: 28px;
+  }
+
+  /* iOS Safari zooms the viewport when a focused field renders below 16px, and stays
+     zoomed after blur - on the intake form that is a rider typing into a page that has
+     slid sideways under their thumb. Desktop keeps the tighter base size. */
+  .field {
+    font-size: 16px;
   }
 }
 

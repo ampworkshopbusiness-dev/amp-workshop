@@ -201,6 +201,15 @@ export function Account() {
   }
 
   const periodEnd = data ? dateLabel(data.periodEnd) : "";
+  /*
+   * Days left is counted from the paid period's end, never from the server's
+   * `expiresInDays`. On the Google sign-in fallback that field is the remaining life of the
+   * member cookie, so a member would read "14 days left" beside a renewal date that says
+   * something else - two figures on one panel, only one of them about their subscription.
+   */
+  const daysLeft = data?.periodEnd
+    ? Math.max(0, Math.ceil((data.periodEnd - Date.now()) / 86_400_000))
+    : 0;
   const otherPlan: PlanId | null = data?.plan === "monthly" ? "yearly" : data?.plan === "yearly" ? "monthly" : null;
   const gNotice = googleNotice(googleOutcome, data?.active ?? false);
   /* The plan's own tier color drives the panel's tint, so monthly and yearly glow differently. */
@@ -339,9 +348,9 @@ export function Account() {
             >
               {statusLabel(data.status, data.active)}
             </span>
-            {data.expiresInDays > 0 && (
+            {daysLeft > 0 && (
               <span className="muted" style={{ fontSize: 12.5 }}>
-                {data.expiresInDays} {copy.account.daysLeft}
+                {daysLeft} {daysLeft === 1 ? copy.account.daysLeftOne : copy.account.daysLeftMany}
               </span>
             )}
           </div>
@@ -369,7 +378,7 @@ export function Account() {
 
           {data.cancelAtPeriodEnd && (
             <p className="muted" style={{ margin: 0, fontSize: 13.4, lineHeight: 1.65 }}>
-              <b>{copy.account.cancelsOn} {periodEnd}.</b> {copy.account.cancelsBody}
+              <b>{copy.account.endsOn} {periodEnd}.</b> {copy.account.cancelsBody}
             </p>
           )}
           {data.status === "past_due" && (
