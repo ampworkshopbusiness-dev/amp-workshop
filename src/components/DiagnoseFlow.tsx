@@ -7,6 +7,7 @@ import type { Cause, Question, Symptom } from "../data/types";
 import { choose, initState, nextQuestion, replay, rank, trail } from "../engine/diagnose";
 import type { EngineState, Ranked } from "../engine/diagnose";
 import { fx, spark } from "../lib/fx";
+import { readSentence } from "../engine/nlMatch";
 import { Scene, sceneFault } from "./anim/Scene";
 import { CategoryIcon } from "./ui/CategoryIcon";
 import { ConfidenceBar, Chip, DiyChip, KindBadge, SeverityChip, severityOf } from "./ui/Badge";
@@ -17,8 +18,24 @@ import { Photo } from "./ui/Photo";
 import { Disclosure, PartsList, rangeText } from "./money/Parts";
 import { LeadForm } from "./money/LeadForm";
 import { PremiumGate } from "./money/PremiumGate";
+import { QuickGuess } from "./diagnose/QuickGuess";
 
 /* ------------------------------------------------------------------ pickers */
+
+/**
+ * How much of a query counts as a sentence.
+ *
+ * One or two words are what the literal filter underneath already handles - typing
+ * "chain" finds the chain guide - and a guess raised off a single word is the coin flip the
+ * engine's own `MIN_SIGNAL` refuses to dress up as an answer. Three letters, so the "my"
+ * and "is" of a sentence don't reach the count.
+ */
+const MIN_SENTENCE_WORDS = 2;
+
+function asSentence(query: string): string | null {
+  const words = query.toLowerCase().match(/[a-z][a-z0-9'-]+/g)?.filter((w) => w.length > 2) ?? [];
+  return words.length >= MIN_SENTENCE_WORDS ? query.trim() : null;
+}
 
 function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
   const [query, setQuery] = useState("");
@@ -33,15 +50,33 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
       )
     : symptoms;
 
+  /*
+   * Read the sentence, don't filter it. Roughly 3ms across the whole corpus, so it runs on
+   * every keystroke rather than behind a submit nobody is going to press: the reading has
+   * to arrive while the rider is still typing, or they conclude the box ignores them.
+   */
+  const sentence = asSentence(query);
+  const read = useMemo(() => (sentence ? readSentence(sentence, site.brands) : null), [sentence]);
+
+  /*
+   * A sentence defeats the literal filter - no guide is titled "my talaria makes a strange
+   * noise" - so the reading's other paths stand in as the result list, minus the one the
+   * card is already showing. Without that, the picker answers a good sentence with the
+   * "nothing written for that" note one screen below a card that just named two guides, and
+   * switching paths means deleting what they typed.
+   */
+  const listed = matches.length ? matches : (read?.paths.slice(1).map((p) => p.symptom) ?? []);
+  const fromReading = !matches.length && listed.length > 0 && !!read?.best;
+
   const grouped = useMemo(() => {
     const map = new Map<string, Symptom[]>();
-    for (const s of matches) {
+    for (const s of listed) {
       const list = map.get(s.categoryId) ?? [];
       list.push(s);
       map.set(s.categoryId, list);
     }
     return [...map.entries()];
-  }, [matches]);
+  }, [listed]);
 
   return (
     <div>
@@ -58,9 +93,21 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
         </p>
       </div>
 
-      {!matches.length && (
+      {sentence && read?.best && (
+        <div style={{ marginBottom: 26 }}>
+          <QuickGuess sentence={sentence} read={read} onPick={onPick} />
+        </div>
+      )}
+
+      {!listed.length && !read?.best && (
         <p className="muted" style={{ fontSize: 14 }}>
           {copy.diagnose.noResults}
+        </p>
+      )}
+
+      {fromReading && (
+        <p className="muted" style={{ fontSize: 13.6, lineHeight: 1.6, margin: "0 0 14px" }}>
+          {copy.diagnose.guess.alternatesHeading}
         </p>
       )}
 

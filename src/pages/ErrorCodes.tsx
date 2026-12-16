@@ -195,6 +195,18 @@ export function ErrorCodes() {
             {codeGroups.length} {copy.codes.formatsChip}
           </span>
         </div>
+        {/*
+          The reverse of the banner on `/library`, and up here rather than only in the last
+          section, because someone with a symptom and no number has to scroll the entire
+          reference to reach that one. Cyan is the colour the header tab wears for the
+          symptom library, so the two ends of the trip look like the same door.
+        */}
+        <p className="t-sm" style={{ margin: 0 }}>
+          {copy.codes.noCodeLead}{" "}
+          <Link to="/library" style={{ color: "var(--cyan)" }}>
+            {copy.codes.noCodeCta}
+          </Link>
+        </p>
       </header>
 
       <section className="card-plain stack stack-3" style={{ marginBottom: 22 }}>

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SceneProps } from "./types";
-import { Caption, Controls, Fade, Knob, Picks, Readout, clamp, ramp, useDemo } from "./kit";
+import { Caption, Controls, Fade, Knob, Picks, Readout, clamp, ramp, useDemo, useReplay } from "./kit";
+import { Hatch } from "./lighting";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -12,6 +13,13 @@ const DANGER = "var(--danger)";
  * 10S pack as parallel cell groups. The load and the state of charge are yours
  * to move: a weak group looks fine at rest and collapses the moment amps flow,
  * which is the whole reason a series string is only as good as its worst group.
+ *
+ * The sag is drawn, not cycled. Each bar sits at the height the loaded voltage
+ * computes to, and the at-rest level is a dashed line above it with the space
+ * between hatched - so the difference is a distance you can measure with a thumbnail
+ * instead of a thing that only exists while you are watching a loop. Moving the load
+ * knob is the motion here, and it moves the real geometry rather than an overlay that
+ * would contradict the numbers printed underneath.
  */
 export function BatteryPack({ fault, label, compact }: SceneProps) {
   const initial = {
@@ -46,50 +54,66 @@ export function BatteryPack({ fault, label, compact }: SceneProps) {
   const weakest = voltsAt(weakAt > 0 ? weakAt - 1 : 0, load);
   const weakDead = weakAt > 0 && weakest < 3.0;
 
+  /*
+   * Meter face. The scale spans what the drawing can actually compute (10 groups at
+   * the 2.5 V floor up through a full 4.2 V) and the red sector starts where this
+   * scene already starts calling the pack dead - 3.0 V a group - so the needle is
+   * reading the same argument the text is making, not a decorative sweep.
+   */
+  const METER_LO = 25;
+  const METER_HI = 42;
+  const needle = clamp(((packVolts - METER_LO) / (METER_HI - METER_LO)) * 110 - 55, -55, 55);
+  const arm = (a: number, r: number) => `${(r * Math.sin((a * Math.PI) / 180)).toFixed(1)} ${(12 - r * Math.cos((a * Math.PI) / 180)).toFixed(1)}`;
+
   return (
     <>
       <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+        <defs>
+          <Hatch id="sag-band" color={WARN} gap={3.5} width={0.8} />
+        </defs>
         <rect x="26" y="46" width="268" height="96" rx="12" fill="var(--well)" stroke={FRAME} />
         {Array.from({ length: groups }).map((_, i) => {
           const x = 38 + i * 25.6;
           const weak = isWeak(i);
-          const rest = heightAt(i, load * 0.3);
-          const peak = heightAt(i, load);
-          const hot = weak && load * WEAK_MOHM > 1000;
+          const atRest = heightAt(i, load * 0.3);
+          const sagged = heightAt(i, load);
+          const loss = atRest - sagged;
           return (
             <g key={i}>
               <rect x={x} y="64" width="18" height="62" rx="4" fill="var(--panel-2)" stroke={FRAME} />
               <rect
                 x={x + 2}
-                y={126 - rest}
+                y={126 - sagged}
                 width="14"
-                height={rest}
+                height={sagged}
                 rx="3"
                 fill={weak ? DANGER : VOLT}
                 opacity={weak ? 0.95 : 0.75}
-              >
-                <animate
-                  attributeName="height"
-                  values={`${rest.toFixed(1)};${peak.toFixed(1)};${rest.toFixed(1)}`}
-                  dur="2.6s"
-                  repeatCount="indefinite"
-                />
-                <animate
-                  attributeName="y"
-                  values={`${(126 - rest).toFixed(1)};${(126 - peak).toFixed(1)};${(126 - rest).toFixed(1)}`}
-                  dur="2.6s"
-                  repeatCount="indefinite"
-                />
-              </rect>
+              />
+              {/* the volts the load is taking off: a hatched gap, not a wobble */}
+              {loss > 0.7 && (
+                <>
+                  <rect x={x + 2} y={126 - atRest} width="14" height={loss} fill="url(#sag-band)" />
+                  <path
+                    d={`M${x + 2} ${(126 - atRest).toFixed(1)} H${x + 16}`}
+                    stroke={WARN}
+                    strokeWidth="0.9"
+                    strokeDasharray="2 2"
+                  />
+                </>
+              )}
+              {/*
+               * A dead group gets a bracket and a caret, because the mark that reads
+               * as "broken" here has to survive being printed in one colour. A pulse
+               * on a dead cell also says the wrong thing: it is dead, that is why it
+               * is not moving.
+               */}
               {weak && (
-                <circle
-                  cx={x + 9}
-                  cy="70"
-                  r={hot ? 14 : 11}
-                  fill="none"
+                <path
+                  d={`M${x + 1} 62 H${x + 17} M${x + 9} 62 V57`}
                   stroke={DANGER}
-                  strokeWidth="1"
-                  className="vw-pulse"
+                  strokeWidth="1.1"
+                  fill="none"
                 />
               )}
             </g>
@@ -97,23 +121,43 @@ export function BatteryPack({ fault, label, compact }: SceneProps) {
         })}
         <path d="M30 148 H290" stroke={STRUCT} strokeWidth="2" />
 
-        {/* Voltmeter probing a cell - shows real-time voltage reading */}
-        <g transform="translate(160, 30)">
-          {/* Voltmeter body */}
-          <rect x="-14" y="-18" width="28" height="16" rx="3" fill="var(--well-deep)" stroke={VOLT} strokeWidth="1.5" />
-          {/* Display screen */}
-          <rect x="-11" y="-15" width="22" height="10" rx="1.5" fill={VOLT} opacity="0.2" />
-          {/* Voltage reading */}
-          <text x="0" y="-8" textAnchor="middle" fill={VOLT} fontSize="7" fontFamily="var(--font-mono)" fontWeight="bold">
-            {packVolts.toFixed(1)}V
-            <animate attributeName="opacity" values="1;0.7;1" dur="2s" repeatCount="indefinite" />
+        {/*
+         * A meter movement instead of an LCD box: a scale, a red sector, a needle at
+         * the number the readout prints. It rests where the pack actually sits, so a
+         * still frame tells the whole story, and it swings when the reader moves the
+         * load because the angle is computed, not animated.
+         */}
+        <g transform="translate(160, 24)">
+          <path d={`M${arm(-55, 26)} A26 26 0 0 1 ${arm(55, 26)}`} fill="none" stroke={STRUCT} strokeWidth="1" />
+          <path
+            d={`M${arm(-55, 26)} A26 26 0 0 1 ${arm(((30 - METER_LO) / (METER_HI - METER_LO)) * 110 - 55, 26)}`}
+            fill="none"
+            stroke={DANGER}
+            strokeWidth="2.5"
+            opacity="0.8"
+          />
+          {[-55, -41, -27.5, -14, 0, 14, 27.5, 41, 55].map((a) => (
+            <path
+              key={a}
+              d={`M${arm(a, 26)} L${arm(a, a % 27.5 === 0 ? 21 : 23.5)}`}
+              stroke="var(--muted-2)"
+              strokeWidth={a % 27.5 === 0 ? 1.1 : 0.7}
+            />
+          ))}
+          <path d={`M0 12 L${arm(needle, 23)}`} stroke={weakDead ? DANGER : VOLT} strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="0" cy="12" r="2" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1" />
+          <text x="-27" y="22" textAnchor="middle" fill="var(--muted-3)" fontSize="6.5" fontFamily="var(--font-mono)">
+            25
           </text>
-          {/* Probe wires going down to cells */}
+          <text x="27" y="22" textAnchor="middle" fill="var(--muted-3)" fontSize="6.5" fontFamily="var(--font-mono)">
+            42
+          </text>
+          <text x="0" y="22" textAnchor="middle" fill={weakDead ? DANGER : VOLT} fontSize="8" fontFamily="var(--font-mono)">
+            {packVolts.toFixed(1)}V
+          </text>
+          {/* leads down to the pack - red to the weak end, black along the rail */}
           <path d="M-6 -2 Q-8 10 -5 20" fill="none" stroke={DANGER} strokeWidth="1.2" />
           <path d="M6 -2 Q8 10 5 20" fill="none" stroke={FRAME} strokeWidth="1.2" />
-          {/* Probe tips */}
-          <circle cx="-5" cy="20" r="1.5" fill={DANGER} />
-          <circle cx="5" cy="20" r="1.5" fill={FRAME} />
         </g>
 
         <text x="30" y="164" fill="var(--muted-2)" fontSize="9" fontFamily="var(--font-mono)">
@@ -129,8 +173,8 @@ export function BatteryPack({ fault, label, compact }: SceneProps) {
           text={
             weakDead
               ? "the weak group drains first, and the pack follows it down"
-                : level < 20
-                ? "cells are below the safe level"
+              : load > 0
+                ? "solid bar is what you get under load · dashed line is what it was at rest"
                 : "cells in a row · the weakest one sets the limit"
           }
         />
@@ -223,6 +267,13 @@ export function VoltageSag({ fault, label, compact }: SceneProps) {
         <path d="M20 160 H300" stroke={FRAME} />
         <path d="M20 34 V160" stroke={FRAME} />
         {/* trace */}
+        {/*
+         * Draws once and stays. `vw-draw` looped the same line for the whole time the
+         * reader was trying to compare it to the cutoff, and it faded the finished
+         * trace out at the end of every pass, so the answer kept erasing itself. The
+         * base dash offset is the drawn state: paused, frozen, or unsupported, you see
+         * the complete curve.
+         */}
         <path
           d={path}
           fill="none"
@@ -232,12 +283,34 @@ export function VoltageSag({ fault, label, compact }: SceneProps) {
           strokeLinejoin="round"
           pathLength={100}
           strokeDasharray="100"
-          className="vw-draw"
-        />
+          strokeDashoffset="0"
+        >
+          <animate
+            attributeName="stroke-dashoffset"
+            values="100;0"
+            keyTimes="0;1"
+            dur="1.5s"
+            calcMode="spline"
+            keySplines="0.25 0 0.2 1"
+            repeatCount="1"
+            fill="freeze"
+          />
+        </path>
+        {/* the bottom of the dip, measured against the axis the way you would on paper */}
+        <path d={`M124 ${yLoad.toFixed(1)} V160`} stroke={tripped ? DANGER : STRUCT} strokeWidth="0.9" strokeDasharray="2 3" />
+        <circle cx="124" cy={yLoad.toFixed(1)} r="3" fill="var(--well-deep)" stroke={tripped ? DANGER : VOLT} strokeWidth="1.8" />
+        <text x="130" y={(yLoad + 4).toFixed(1)} fill={tripped ? DANGER : "var(--muted-2)"} fontSize="8.5" fontFamily="var(--font-mono)">
+          {`${(rest - sag).toFixed(1)} V`}
+        </text>
         {tripped && (
-          <g className="vw-pulse">
-            <circle cx={tripX.toFixed(1)} cy={cutoffY.toFixed(1)} r="5" fill={DANGER} opacity="0.55" />
-            <text x={tripX + 8} y={cutoffY + 12} fill={DANGER} fontSize="8.5" fontFamily="var(--font-mono)">
+          <g>
+            <path
+              d={`M${(tripX - 6).toFixed(1)} ${(cutoffY - 6).toFixed(1)} L${(tripX + 6).toFixed(1)} ${(cutoffY + 6).toFixed(1)} M${(tripX + 6).toFixed(1)} ${(cutoffY - 6).toFixed(1)} L${(tripX - 6).toFixed(1)} ${(cutoffY + 6).toFixed(1)}`}
+              stroke={DANGER}
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            <text x={tripX + 11} y={cutoffY + 4} fill={DANGER} fontSize="8.5" fontFamily="var(--font-mono)">
               trips here
             </text>
           </g>
@@ -287,7 +360,15 @@ export function VoltageSag({ fault, label, compact }: SceneProps) {
   );
 }
 
-/** Current path battery → controller → motor. Pick where the break is, then watch what still flows. */
+/**
+ * Current path battery → controller → motor. Pick where the break is, then look at
+ * what still arrives.
+ *
+ * One bead per wire, travelling once and parking where the current gets to. It used to be
+ * two beads per wire running on a loop with the return leg faded out, which is the trick
+ * that makes any diagram look like it is doing something; here it actively lied, because
+ * the wire downstream of a dead break was still shipping beads around it.
+ */
 export function CircuitFlow({ fault, label, compact }: SceneProps) {
   const initialBreak =
     fault === "battery" || fault === "connector"
@@ -299,6 +380,7 @@ export function CircuitFlow({ fault, label, compact }: SceneProps) {
           : "none";
   const [brk, setBrk] = useState(initialBreak);
   const [amps, setAmps] = useState(20);
+  const { host, replay } = useReplay();
 
   const boxes = [
     { x: 24, name: "PACK" },
@@ -312,9 +394,18 @@ export function CircuitFlow({ fault, label, compact }: SceneProps) {
   const dur = clamp(1.6 - amps * 0.02, 0.3, 1.6);
   const live = brk !== "pack";
 
+  /*
+   * A new break is a new fault to watch get found, so run the pass again. Not on the
+   * current knob: restarting a travel every slider tick is stutter, not animation, and
+   * the knob already changes the wire's thickness and the bead's speed on the next pass.
+   */
+  useEffect(() => {
+    replay();
+  }, [brk, replay]);
+
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
         <path d="M30 150 H290" stroke={FRAME} strokeWidth="1" />
         {boxes.map((b, i) => (
           <g key={b.name}>
@@ -336,6 +427,9 @@ export function CircuitFlow({ fault, label, compact }: SceneProps) {
         {segs.map((s) => {
           const broken = brk === s.id;
           const flows = !broken && live && amps > 0;
+          /* a bead that stops short of the gap is the break; one that arrives is the path */
+          const stop = broken ? (s.x1 + s.x2) / 2 - 9 : s.x2;
+          const mid = (s.x1 + s.x2) / 2;
           return (
             <g key={s.id}>
               <path
@@ -345,35 +439,33 @@ export function CircuitFlow({ fault, label, compact }: SceneProps) {
                 strokeDasharray={broken ? "3 4" : undefined}
               />
               {flows && (
-                <>
-                  <circle r="3" fill={VOLT}>
-                    <animate attributeName="cx" values={`${s.x1};${s.x2}`} dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" />
-                    <animate attributeName="cy" values="95;95" dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" />
-                    <Fade dur={`${dur.toFixed(2)}s`} />
-                  </circle>
-                  <circle r="3" fill={VOLT} opacity="0.5">
-                    <animate
-                      attributeName="cx"
-                      values={`${s.x1};${s.x2}`}
-                      dur={`${dur.toFixed(2)}s`}
-                      begin={`${(dur / 2).toFixed(2)}s`}
-                      repeatCount="indefinite"
-                    />
-                    <animate attributeName="cy" values="95;95" dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" />
-                    <Fade dur={`${dur.toFixed(2)}s`} begin={`${(dur / 2).toFixed(2)}s`} peak={0.5} />
-                  </circle>
-                </>
+                <path d={`M${mid - 3} 91 L${mid + 2} 95 L${mid - 3} 99`} fill="none" stroke={VOLT} strokeWidth="1.4" />
+              )}
+              {live && amps > 0 && (
+                <circle cx={stop} cy="95" r="3.2" fill={broken ? WARN : VOLT} opacity="0.95">
+                  <animate
+                    attributeName="cx"
+                    values={`${s.x1};${stop}`}
+                    dur={`${dur.toFixed(2)}s`}
+                    begin="indefinite"
+                    calcMode="spline"
+                    keyTimes="0;1"
+                    keySplines="0.35 0 0.65 1"
+                    fill="freeze"
+                  />
+                  <Fade dur={`${dur.toFixed(2)}s`} begin="indefinite" />
+                </circle>
               )}
               {broken && (
-                <g transform={`translate(${(s.x1 + s.x2) / 2} 95)`} className="vw-pulse">
+                <g transform={`translate(${mid} 95)`}>
                   <path d="M-5 -7 L5 7 M5 -7 L-5 7" stroke={DANGER} strokeWidth="2" strokeLinecap="round" />
                 </g>
               )}
             </g>
           );
         })}
-        {/* signal rail */}
-        <path d="M145 72 V52 H239 V72" stroke={WARN} strokeWidth="1.4" fill="none" strokeDasharray="4 4" className="vw-dash" />
+        {/* signal rail - dashed for "logic, not amps", which the dash pattern already says */}
+        <path d="M145 72 V52 H239 V72" stroke={WARN} strokeWidth="1.4" fill="none" strokeDasharray="4 4" />
         <text x="192" y="47" textAnchor="middle" fill={WARN} fontSize="8.5" fontFamily="var(--font-mono)">
           throttle / pedal sensor / brake cut-off
         </text>
@@ -413,21 +505,46 @@ export function CircuitFlow({ fault, label, compact }: SceneProps) {
   );
 }
 
-/** Two mating pins. Current and contact resistance are yours: V = I × R, and heat = I² × R. */
+/** Where the deposit sits in the gap, and how thick it gets with resistance. */
+const CRUST: [number, number, number][] = [
+  [-11, -2, 2.4],
+  [-6.5, 3, 1.8],
+  [-2, -3.5, 2.6],
+  [2.5, 2.5, 2.1],
+  [8, -1.5, 2.7],
+  [12, 3, 1.6],
+];
+
+/**
+ * Two mating pins. Current and contact resistance are yours: V = I × R, and heat = I² × R.
+ *
+ * The fault here is a *substance*, so it is drawn as one: a mottled deposit bridging the
+ * gap that grows to its authored thickness once and stays, with the heat conducted along
+ * the brass of the pin rather than hung in the air as a pulsing red circle. A halo that
+ * throbs says "look here"; crust that stays says "this connector is the reason".
+ */
 export function ConnectorCorrosion({ fault, label, compact }: SceneProps) {
   const initial = { amps: fault === "clean" ? 15 : 22, mohm: fault === "clean" ? 5 : 60 };
   const [amps, setAmps] = useState(initial.amps);
   const [mohm, setMohm] = useState(initial.mohm);
+  const { host, replay } = useReplay();
 
   const bad = mohm > 15;
   const drop = (amps * mohm) / 1000;
   const heat = (amps * amps * mohm) / 1000;
-  const glow = clamp(5 + Math.sqrt(heat) * 1.3, 5, 22);
+  /* how far the joint has cooked along the pin it was made on, straight from I²R */
+  const burn = clamp(4 + Math.sqrt(heat) * 1.1, 4, 26);
+  const crust = clamp((mohm - 15) / 285, 0, 1);
   const dur = clamp(1.5 - amps * 0.02, 0.35, 1.5);
+  const stallsAt = bad ? 148 : 200;
+
+  useEffect(() => {
+    replay();
+  }, [bad, replay]);
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
         <rect x="18" y="60" width="120" height="76" rx="10" fill="var(--well)" stroke={FRAME} />
         <rect x="182" y="60" width="120" height="76" rx="10" fill="var(--well)" stroke={FRAME} />
         <text x="78" y="52" textAnchor="middle" fill="var(--muted-2)" fontSize="9" fontFamily="var(--font-mono)">
@@ -444,21 +561,53 @@ export function ConnectorCorrosion({ fault, label, compact }: SceneProps) {
         ))}
         {bad && (
           <g>
-            <circle cx="168" cy="83" r={glow} fill={DANGER} opacity="0.18" className="vw-pulse" />
-            <path d="M160 76 q6 4 2 9 q-5 4 0 9" stroke="var(--volt-lo)" strokeWidth="2" fill="none" opacity="0.85" />
-            <path d="M170 74 q5 5 1 9" stroke="var(--volt-lo)" strokeWidth="1.6" fill="none" opacity="0.7" />
+            <rect x={(144 - burn).toFixed(1)} y="78" width={burn.toFixed(1)} height="10" fill={DANGER} opacity="0.22" />
+            <rect x="176" y="78" width={burn.toFixed(1)} height="10" fill={DANGER} opacity="0.42" />
+            <g transform="translate(160 83)">
+              <animateTransform
+                attributeName="transform"
+                type="scale"
+                values="0.25;1"
+                keyTimes="0;1"
+                calcMode="spline"
+                keySplines="0.2 0 0.3 1"
+                dur="1.6s"
+                begin="indefinite"
+                additive="sum"
+                fill="freeze"
+              />
+              {CRUST.map(([dx, dy, r], i) => (
+                <circle
+                  key={i}
+                  cx={dx}
+                  cy={dy}
+                  r={(r * (0.45 + crust * 0.8)).toFixed(2)}
+                  fill={i % 3 === 0 ? "var(--volt-lo)" : "var(--art-2)"}
+                  opacity="0.9"
+                />
+              ))}
+            </g>
+            <path d="M144 83 L152 79 L150 85 L158 81" stroke={WARN} strokeWidth="1.4" fill="none" />
+            <text x="160" y="70" textAnchor="middle" fill="var(--muted-2)" fontSize="8" fontFamily="var(--font-mono)">
+              {`${mohm} mΩ of film`}
+            </text>
           </g>
         )}
-        {/* the current itself: crosses cleanly, or stalls at the gap and arcs */}
+        {/* the current itself: crosses once, or stalls at the film and arcs */}
         {amps > 0 && (
-          <circle r="2.6" fill={bad ? WARN : VOLT}>
-            <animate attributeName="cx" values={bad ? "120;158" : "120;200"} dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" />
-            <animate attributeName="cy" values="83;83" dur={`${dur.toFixed(2)}s`} repeatCount="indefinite" />
-            <Fade dur={`${dur.toFixed(2)}s`} />
+          <circle cx={stallsAt} cy="83" r="2.8" fill={bad ? WARN : VOLT}>
+            <animate
+              attributeName="cx"
+              values={`120;${stallsAt}`}
+              dur={`${dur.toFixed(2)}s`}
+              begin="indefinite"
+              calcMode="spline"
+              keyTimes="0;1"
+              keySplines="0.3 0 0.6 1"
+              fill="freeze"
+            />
+            <Fade dur={`${dur.toFixed(2)}s`} begin="indefinite" />
           </circle>
-        )}
-        {bad && (
-          <path d="M144 83 L152 79 L150 85 L158 81" stroke={WARN} strokeWidth="1.4" fill="none" className="vw-pulse" />
         )}
         {/*
          * Sized for the longest equation the two knobs can produce, not for the default:
@@ -509,11 +658,21 @@ export function ConnectorCorrosion({ fault, label, compact }: SceneProps) {
   );
 }
 
-/** Thermal derating: the current limit as a function of cell temperature, with your demand drawn against it. */
+/**
+ * Thermal derating: the current limit as a function of cell temperature, with your
+ * demand drawn against it.
+ *
+ * The demand line used to breathe up and down four amps on a two-second loop, "the way a
+ * hill does", which is a nice thing to write and a bad thing to draw: the reader could not
+ * say what amp value the line was on, and the hatched band between your demand and the
+ * limit says the same thing without moving. The one motion left is the cut-back itself -
+ * the operating point dropping off your demand onto the ceiling and staying there.
+ */
 export function Thermal({ fault, label, compact }: SceneProps) {
   const initial = { temp: fault === "hot" ? 68 : 28, demand: fault === "hot" ? 42 : 24 };
   const [temp, setTemp] = useState(initial.temp);
   const [demand, setDemand] = useState(initial.demand);
+  const { host, replay } = useReplay();
 
   const limitAt = (t: number) => (t <= 45 ? 50 : Math.max(6, 50 - (t - 45) * 1.7));
   const xT = (t: number) => 26 + (t / 80) * 268;
@@ -528,32 +687,66 @@ export function Thermal({ fault, label, compact }: SceneProps) {
   const limit = limitAt(temp);
   const over = demand > limit;
   const derateX = xT(45);
+  const xOp = xT(temp);
+  const yDemand = yA(demand);
+  const yLimit = yA(limit);
+  /** where the drive actually runs: you get the smaller of asking and being allowed */
+  const yOp = yA(Math.min(demand, limit));
+
+  useEffect(() => {
+    replay();
+  }, [over, replay]);
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+        <defs>
+          <Hatch id="cut-band" color={DANGER} gap={4.5} width={0.9} />
+        </defs>
         <rect x="26" y="30" width="268" height="120" rx="8" fill="var(--well)" stroke={FRAME} />
         <path d="M26 150 H294" stroke={FRAME} />
         <path d="M26 30 V150" stroke={FRAME} />
         <path d={curve} fill="none" stroke={STRUCT} strokeWidth="2" />
         <path d={`${curve} L294 150 L26 150 Z`} fill={VOLT} opacity="0.09" />
-        {/* your demand, breathing the way a hill does */}
-        <path d={`M26 ${yA(demand).toFixed(1)} H294`} stroke={over ? DANGER : VOLT} strokeWidth="1.2" strokeDasharray="4 4">
-          <animate
-            attributeName="d"
-            values={`M26 ${yA(demand).toFixed(1)} H294;M26 ${(yA(demand) - 4).toFixed(1)} H294;M26 ${yA(demand).toFixed(1)} H294`}
-            dur="2.2s"
-            repeatCount="indefinite"
-          />
-        </path>
-        <text x="34" y={yA(demand) - 4} fill={over ? DANGER : VOLT} fontSize="8.5" fontFamily="var(--font-mono)">
+        <path d={`M26 ${yDemand.toFixed(1)} H294`} stroke={over ? DANGER : VOLT} strokeWidth="1.2" strokeDasharray="4 4" />
+        <text x="34" y={yDemand - 4} fill={over ? DANGER : VOLT} fontSize="8.5" fontFamily="var(--font-mono)">
                     {`demand ${demand} A`}
         </text>
+        {over && (
+          <>
+            {/* the amps being asked for above the ceiling: there is no wire that carries these */}
+            <rect
+              x={xOp.toFixed(1)}
+              y={yDemand.toFixed(1)}
+              width={(294 - xOp).toFixed(1)}
+              height={(yLimit - yDemand).toFixed(1)}
+              fill="url(#cut-band)"
+            />
+            <text x={(xOp + 6).toFixed(1)} y={((yDemand + yLimit) / 2 + 3).toFixed(1)} fill={DANGER} fontSize="8" fontFamily="var(--font-mono)">
+              {(demand - limit).toFixed(0)} A not available
+            </text>
+          </>
+        )}
         {/* operating point */}
-        <g transform={`translate(${xT(temp).toFixed(1)} ${yA(Math.min(demand, 60)).toFixed(1)})`}>
-          <circle r="5" fill={over ? DANGER : VOLT} className="vw-pulse" />
-          <circle r="11" fill="none" stroke={over ? DANGER : VOLT} strokeWidth="1" opacity="0.4" />
+        <g transform={`translate(${xOp.toFixed(1)} ${yOp.toFixed(1)})`}>
+          {over && (
+            <animateTransform
+              attributeName="transform"
+              type="translate"
+              additive="sum"
+              values={`0 ${(yDemand - yLimit).toFixed(1)};0 0`}
+              keyTimes="0;1"
+              calcMode="spline"
+              keySplines="0.3 0 0.35 1"
+              dur="1.1s"
+              begin="indefinite"
+              fill="freeze"
+            />
+          )}
+          <circle r="4.5" fill={over ? DANGER : VOLT} />
+          <path d="M0 0 V-9" stroke={over ? DANGER : STRUCT} strokeWidth="1" opacity="0.7" />
         </g>
+        <path d={`M${xOp.toFixed(1)} 150 V${yOp.toFixed(1)}`} stroke={STRUCT} strokeWidth="0.9" strokeDasharray="2 3" />
         <text x="40" y="42" fill="var(--muted-2)" fontSize="8.5" fontFamily="var(--font-mono)">
           max A
         </text>

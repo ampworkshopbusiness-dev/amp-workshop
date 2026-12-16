@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { copy } from "../data/copy";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
+import { visitFeeDiscount } from "../config/benefits";
 import type { PlanId, RenewalConsent } from "../config/membership";
 import { fetchMembership, forgetMember, memberAction, startCheckout, type MembershipStatus } from "../lib/membership";
 import { linkEmail, restoreByEmail, useBike } from "../lib/customer";
@@ -21,15 +22,24 @@ import { rich } from "../components/ui/Rich";
  * Stripe for the live subscription, so a cancellation done in the Stripe dashboard
  * appears here without a cache to clear.
  *
- * A member arriving on a new computer signs in with Google: the callback proves the
- * email to Stripe's satisfaction, finds the running subscription, and mints the same
- * cookie checkout would have. The saved bike and message thread follow the email too,
- * through `/api/customer/lookup`.
+ * Four settled views, one question each:
  *
- * `cancel` means *at period end*: the member keeps what they paid for until the renewal
- * date and can undo it with one tap. A plan change is prorated on the next invoice
- * rather than charged immediately, which is the least surprising option for a one-person
- * shop. Nothing here can move money on its own.
+ *   member      - is it open, and when does it close. Then the three things you can do
+ *                 about it, then your bike, your stamp card, your messages.
+ *   signed in   - who you are, what you still have, where to start a membership.
+ *   signed out  - an invitation, not an error: see the plans, or pick up the one you paid
+ *                 for on another device.
+ *   broken      - the read failed. Nothing changed on the account; one way to retry.
+ *
+ * `useEntitlement()` in `PremiumGate.tsx` paints from a local hint so a guide never flashes
+ * a paywall. This page cannot do that: it shows dates and a plan name, and a hint only
+ * carries yes/no. So the whole page waits on one request and says it is waiting, rather than
+ * painting a guess a second later correcting.
+ *
+ * `cancel` means *at period end*: the member keeps what they paid for until the renewal date
+ * and can undo it with one tap, which is why it is the only action here that asks first. A
+ * plan change is prorated on the next invoice rather than charged immediately, which is the
+ * least surprising option for a one-person shop. Nothing here can move money on its own.
  */
 
 const statusLabel = (status?: string, active?: boolean): string => {
@@ -55,6 +65,12 @@ const statusLabel = (status?: string, active?: boolean): string => {
   }
 };
 
+/**
+ * Anything the server could not match to a price - including the literal `"unknown"`
+ * `/api/membership` answers with for a subscription that did not start at the checkout
+ * button - is called a membership, never a plan, so the page cannot promise a monthly or
+ * yearly price it is not reading.
+ */
 const planLabel = (plan?: string): string =>
   plan === "monthly"
     ? copy.account.planMonthly
@@ -64,6 +80,20 @@ const planLabel = (plan?: string): string =>
 
 const dateLabel = (ms: number): string =>
   ms > 0 ? new Date(ms).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) : "";
+
+/**
+ * Whole days left in the paid period, rounded up, counted from the same instant the renewal
+ * date is printed from.
+ *
+ * Rounding down would put "0 days left" beside an open membership on its last day, which
+ * reads as "I lost it today"; clamping at zero covers the other edge, where a `past_due`
+ * period has already run out and a negative number is a date nobody can pay back. The
+ * server's own `expiresInDays` is deliberately not used: on the fallback paths it counts the
+ * sign-in cookie's life rather than the subscription's, and two clocks on one panel is how a
+ * renewal date and a day count start disagreeing with each other.
+ */
+const daysLeft = (periodEnd: number): number =>
+  periodEnd > 0 ? Math.max(0, Math.ceil((periodEnd - Date.now()) / 86_400_000)) : 0;
 
 /** What `?google=` said on the way back from the consent screen. */
 const googleNotice = (outcome: string | null, active: boolean): string => {
@@ -81,9 +111,88 @@ const googleNotice = (outcome: string | null, active: boolean): string => {
     default:
       return "";
   }
+};
+
+/**
+ * Sizes this page repeats, held once. `index.css` owns the visual layer and is not growing a
+ * member-page class for one page's layout, so bespoke spacing lives here - and eleven copies
+ * of the same object is what drifts when one of them is tweaked on a phone.
+ */
+const bodyText: CSSProperties = { margin: 0, fontSize: 14.4, lineHeight: 1.68 };
+const noteText: CSSProperties = { margin: 0, fontSize: 12.8, lineHeight: 1.6 };
+const btnRow: CSSProperties = { display: "flex", gap: 9, flexWrap: "wrap", alignItems: "center" };
+const stack: CSSProperties = { display: "grid", gap: 6 };
+const divider: CSSProperties = { ...stack, borderTop: "1px solid var(--line-soft)", paddingTop: 12 };
+
+/** One panel of the page: an optional colour hook, a label, a heading, then its content. */
+function Block({
+  kicker,
+  title,
+  tone,
+  index = 0,
+  children,
+}: {
+  kicker?: string;
+  title: string;
+  tone?: string;
+  index?: number;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      className="panel aw-rise"
+      style={
+        {
+          "--i": index,
+          padding: 18,
+          display: "grid",
+          gap: 10,
+          marginTop: index > 0 ? 14 : 0,
+          ...(tone
+            ? {
+                borderColor: `color-mix(in oklab, ${tone} 32%, var(--line))`,
+                background: `linear-gradient(180deg, color-mix(in oklab, ${tone} 9%, var(--panel)), var(--panel))`,
+              }
+            : {}),
+        } as CSSProperties
+      }
+    >
+      {kicker ? (
+        <span className="t-kicker" style={{ "--tone": tone ?? "var(--muted)" } as CSSProperties}>{kicker}</span>
+      ) : null}
+      <h2 className="t-h3" style={{ fontSize: 17.5 }}>{title}</h2>
+      {children}
+    </section>
+  );
 }
 
-type ThreadState = "idle" | "checking" | "restored" | "missing" | "linked" | "error";
+/** A labelled line inside a panel: the thing, what is true about it, and one control. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div style={divider}>
+      <strong style={{ fontSize: 14 }}>{label}</strong>
+      {children}
+    </div>
+  );
+}
+
+/** An address has to be able to break mid-string or a 390px screen gets a horizontal drag. */
+function Address({ email }: { email: string }) {
+  return <strong style={{ overflowWrap: "anywhere" }}>{email}</strong>;
+}
+
+/**
+ * The bike-search states. Two failures are kept apart because they need different repairs: a
+ * lookup that never answered is retried, a link that was refused can be tapped again.
+ */
+type ThreadState =
+  | "idle"
+  | "checking"
+  | "restored"
+  | "missing"
+  | "linked"
+  | "link-error"
+  | "lookup-error";
 
 export function Account() {
   useSeo(pageMeta("/account"));
@@ -92,11 +201,19 @@ export function Account() {
 
   const [data, setData] = useState<MembershipStatus | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
+  /*
+   * A failed *read* and a failed *change* are different problems. The read failure takes the
+   * page down to a retry; an action failure stays beside the buttons that caused it, so a
+   * refused POST never hides the renewal date the member came here to read.
+   */
+  const [readError, setReadError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState("");
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [thread, setThread] = useState<ThreadState>("idle");
+  const [linking, setLinking] = useState(false);
   const [planBusy, setPlanBusy] = useState<PlanId | null>(null);
   const [planError, setPlanError] = useState("");
   const bike = useBike();
@@ -105,11 +222,11 @@ export function Account() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError("");
+    setReadError("");
     try {
       setData(await fetchMembership());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not read the membership.");
+      setReadError(err instanceof Error ? err.message : "");
     } finally {
       setLoading(false);
     }
@@ -125,26 +242,30 @@ export function Account() {
   }, [data?.active, showTour]);
 
   /*
-   * After a sign-in (or a purchase on another device), the saved bike and thread are
-   * found by email. One attempt, not a loop: a slow lookup must not block the page.
+   * After a sign-in (or a purchase on another device), the saved bike and thread are found by
+   * email. One attempt, not a loop: a slow lookup must not block the page.
    */
+  const sameEmail =
+    !!memberEmail && (bike.contact.email ?? "").toLowerCase() === memberEmail.toLowerCase();
+
   useEffect(() => {
     if (!data?.active || !memberEmail || threadChecked.current) return;
     threadChecked.current = true;
-    if (bike.code && (bike.contact.email ?? "").toLowerCase() === memberEmail.toLowerCase()) {
-      setThread("restored");
-      return;
-    }
     if (bike.code) {
-      setThread("idle");
+      setThread(sameEmail ? "restored" : "idle");
       return;
     }
     setThread("checking");
     void restoreByEmail().then((res) => {
-      setThread(res.code ? "restored" : "missing");
-      if (res.error) setNotice("");
+      if (res.error) setThread("lookup-error");
+      else setThread(res.code ? "restored" : "missing");
     });
-  }, [data?.active, memberEmail, bike.code, bike.contact.email]);
+  }, [data?.active, memberEmail, bike.code, sameEmail]);
+
+  /* A new status means a new answer, so an open cancel prompt must not survive it. */
+  useEffect(() => {
+    setConfirmCancel(false);
+  }, [data?.status, data?.cancelAtPeriodEnd, data?.periodEnd]);
 
   /* The outcome banner clears itself with the query string. */
   useEffect(() => {
@@ -152,22 +273,35 @@ export function Account() {
     if (googleOutcome === "signedin") {
       void load();
       window.history.replaceState({}, "", "/account");
-      setSearch({}, { replace: true });
-    } else {
-      setSearch({}, { replace: true });
     }
+    setSearch({}, { replace: true });
   }, [googleOutcome, load, setSearch]);
 
   async function act(action: "cancel" | "resume" | "change", plan?: PlanId) {
     setBusy(action + (plan ?? ""));
-    setError("");
+    setActionError("");
     setNotice("");
+    setConfirmCancel(false);
     try {
       const next = await memberAction(action, plan);
-      setData(next);
+      /*
+       * The POST builds its view from Stripe alone, so it answers with an empty `signedInAs`
+       * and `google: false`: replacing the whole object would drop the identity line and the
+       * switch-account control the moment anyone cancelled. Carry them from the GET.
+       */
+      setData((prev) =>
+        prev
+          ? {
+              ...next,
+              google: next.google || prev.google,
+              signedInAs: next.signedInAs || prev.signedInAs,
+              signedInName: next.signedInName || prev.signedInName,
+            }
+          : next,
+      );
       setNotice(copy.account.savedNote);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "That did not work.");
+      setActionError(err instanceof Error ? err.message : copy.account.errorLead);
     } finally {
       setBusy("");
     }
@@ -175,6 +309,7 @@ export function Account() {
 
   async function signOut() {
     await forgetMember();
+    threadChecked.current = false;
     setThread("idle");
     await load();
   }
@@ -189,342 +324,423 @@ export function Account() {
       const token = captchaConfigured() ? await solve("checkout") : "";
       window.location.assign(await startCheckout(plan, token, consent));
     } catch (err) {
-      setPlanError(err instanceof Error ? err.message : "Checkout could not be opened.");
+      setPlanError(err instanceof Error ? err.message : copy.account.errorLead);
       setPlanBusy(null);
     }
   }
 
   async function link() {
     if (!memberEmail) return;
+    setLinking(true);
     const err = await linkEmail(memberEmail);
-    setThread(err ? "error" : "linked");
+    setThread(err ? "link-error" : "linked");
+    setLinking(false);
   }
 
-  const periodEnd = data ? dateLabel(data.periodEnd) : "";
-  const otherPlan: PlanId | null = data?.plan === "monthly" ? "yearly" : data?.plan === "yearly" ? "monthly" : null;
-  const gNotice = googleNotice(googleOutcome, data?.active ?? false);
-  /* The plan's own tier color drives the panel's tint, so monthly and yearly glow differently. */
-  const planTone = data?.plan === "yearly" ? copy.passes.tiers[2].tone : copy.passes.tiers[1].tone;
+  const periodEnd = data?.periodEnd ?? 0;
+  const plan = data?.plan ?? "";
+  const active = data?.active === true;
+  const days = active ? daysLeft(periodEnd) : 0;
+  const otherPlan: PlanId | null = plan === "monthly" ? "yearly" : plan === "yearly" ? "monthly" : null;
+  /* `canChange` says both prices exist on the deployment; it says nothing about this plan. */
+  const canSwitch = data?.canChange === true;
+  /**
+   * One button when the plan is known - the other one. Two when it is not, because picking a
+   * price the site recognises is also what repairs an unrecognised subscription.
+   */
+  const switchOptions: PlanId[] = otherPlan ? [otherPlan] : ["monthly", "yearly"];
+  const gNotice = googleNotice(googleOutcome, active);
+
+  /*
+   * Which visit-fee sentence is true is decided by the same function the price pages use, so
+   * an unrecognised plan cannot be promised a discount `discountVisitFee` will not apply.
+   */
+  const discount = active ? visitFeeDiscount(plan) : 0;
+
+  /** The same two tokens `copy.passes.tiers` gives monthly and yearly, looked up by plan and
+   *  not by array index - the membership page's tier order is the owner's to change. */
+  const planTone = plan === "yearly" ? "var(--violet)" : "var(--volt)";
+  const ended = data?.status === "canceled";
+  /* Cancel is the only action here that is worth a second tap - it is undone by `resume`. */
+  const confirming = confirmCancel && data?.cancelAtPeriodEnd !== true;
 
   return (
     <div className="page-narrow">
       <header style={{ marginBottom: 20 }}>
-        <h1 className="t-page">{copy.account.h1}</h1>
-        <p className="t-lead" style={{ marginTop: 10 }}>
-          {copy.account.lead}
-        </p>
-        <Link to="/stamps" className="btn btn-primary stamp-jump" style={{ marginTop: 14 }}>
-          <span>{copy.account.stampJump}</span>
-          <span aria-hidden="true">→</span>
-        </Link>
+        <span className="t-kicker" style={{ "--tone": "var(--volt)" } as CSSProperties}>
+          {copy.account.kicker}
+        </span>
+        <h1 className="t-h1" style={{ marginTop: 9 }}>{copy.account.h1}</h1>
+        <p className="muted" style={{ ...bodyText, marginTop: 8 }}>{copy.account.lead}</p>
       </header>
 
       {gNotice && (
-        <p className="panel" style={{ padding: 14, fontSize: 13.8, lineHeight: 1.6, marginBottom: 14 }}>
+        <p className="panel-flat" role="status" style={{ ...bodyText, padding: 14, marginBottom: 14 }}>
           {gNotice}
         </p>
       )}
-      {error && (
-        <p style={{ color: "var(--danger)", fontSize: 13.6, lineHeight: 1.6, marginBottom: 14 }} role="alert">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p style={{ color: "var(--volt)", fontSize: 13.6, lineHeight: 1.6, marginBottom: 14 }} role="status">
-          {notice}
-        </p>
-      )}
-
-      {loading && !data ? (
-        <p className="muted" style={{ fontSize: 14 }}>
-          {copy.account.checking}
-        </p>
-      ) : null}
-
-      {data && data.configured === false ? (
-        <div className="panel" style={{ padding: 18, display: "grid", gap: 8 }}>
-          <strong style={{ fontSize: 15.5 }}>{copy.account.notConfiguredTitle}</strong>
-          <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
-            {copy.account.notConfiguredBody}
-          </p>
-          <Link to="/passes" className="btn btn-ghost" style={{ justifySelf: "start", marginTop: 4 }}>
-            {copy.account.joinCta}
-          </Link>
-        </div>
-      ) : null}
-
-      {data && data.configured && !data.active ? (
-        <div className="panel" style={{ padding: 18, display: "grid", gap: 10 }}>
-          <strong style={{ fontSize: 15.5 }}>
-            {data.status === "canceled" ? copy.account.endedTitle : copy.account.signedOutTitle}
-          </strong>
-
-          {data.signedInAs ? (
-            <>
-              <p style={{ margin: 0, fontSize: 14.4, lineHeight: 1.6 }}>
-                <span className="muted">{copy.account.signedInAsLead} </span>
-                <strong>{data.signedInAs}</strong>
-                <button type="button" className="btn btn-ghost" style={{ padding: "4px 10px", fontSize: 12, marginLeft: 10 }} onClick={() => void signOut()}>
-                  {copy.account.signOutCta}
-                </button>
-              </p>
-              <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.65 }}>
-                {rich(data.status === "canceled" ? copy.account.endedBody : copy.account.googleNoMember)}
-              </p>
-            </>
-          ) : data.google ? (
-            <>
-              <a href="/api/auth/google" className="btn btn-primary" style={{ justifySelf: "start" }}>
-                {copy.account.googleCta}
-              </a>
-              <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.65 }}>
-                {data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody}
-              </p>
-              <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
-                {rich(copy.account.googleNote)}
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.68 }}>
-                {rich(data.status === "canceled" ? copy.account.endedBody : copy.account.signedOutBody)}
-              </p>
-              <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
-                {copy.account.googleUnconfigured}
-              </p>
-            </>
-          )}
-
-          {/* The same boxes as the membership page, right where the question lands:
-              signed in, no plan, buy here. Once a plan runs, this whole block is gone. */}
-          <div style={{ display: "grid", gap: 10 }}>
-            <span className="muted" style={{ fontSize: 12.5 }}>{copy.account.plansLead}</span>
-            <PlanCards compact configured={data.configured} unlocked={false} busyPlan={planBusy} onBuy={(plan, consent) => void buy(plan, consent)} />
-            {planError && (
-              <span style={{ color: "var(--danger)", fontSize: 13 }} role="alert">{planError}</span>
-            )}
-            <span className="muted" style={{ fontSize: 12.2, lineHeight: 1.6 }}>{copy.account.plansNote}</span>
+      {readError && !data && (
+        <Block title={copy.account.brokenTitle} tone="var(--danger)">
+          <p className="muted" style={bodyText}>{copy.account.brokenBody}</p>
+          <p style={{ ...noteText, color: "var(--danger)", overflowWrap: "anywhere" }}>{readError}</p>
+          <div>
+            <button type="button" className="btn btn-primary" style={{ justifySelf: "start" }} onClick={() => void load()}>
+              {copy.account.retryCta}
+            </button>
           </div>
+        </Block>
+      )}
 
+      {/* A failed *refresh* must not hide the answer that is already on screen: it says the
+          numbers below are the previous ones, and offers the same retry. */}
+      {readError && data && (
+        <div
+          className="panel-flat"
+          role="alert"
+          style={{ padding: 12, marginBottom: 14, display: "flex", gap: 10, ...btnRow }}
+        >
+          <span style={{ ...noteText, color: "var(--warn)", flex: "1 1 220px" }}>{readError}</span>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            style={{ padding: "8px 14px", fontSize: 13 }}
+            disabled={loading}
+            onClick={() => void load()}
+          >
+            {copy.account.retryCta}
+          </button>
+        </div>
+      )}
+
+      {!data && loading && (
+        <Block kicker={copy.account.statusKicker} title={copy.account.loadingTitle}>
+          <p className="muted" style={bodyText}>{copy.account.loadingBody}</p>
+        </Block>
+      )}
+
+      {data && !data.configured && (
+        <Block kicker={copy.account.statusKicker} title={copy.account.notConfiguredTitle} tone="var(--warn)">
+          <p className="muted" style={bodyText}>{copy.account.notConfiguredBody}</p>
           <Link to="/passes" className="btn btn-ghost" style={{ justifySelf: "start" }}>
             {copy.account.joinCta}
           </Link>
+        </Block>
+      )}
 
-          {/*
-           * And the guest gets the battery the site already draws for packs - the free
-           * half of the site is where every member started.
-           */}
-          <div className="aw-rise" style={{ "--i": 3, display: "grid", justifyItems: "center" } as CSSProperties}>
-            <Scene animation="battery-pack" label={copy.account.sceneGuest} compact maxWidth={360} />
-          </div>
-        </div>
-      ) : null}
-
-      {data && data.active ? (
-        <div
-          className="panel aw-rise"
-          style={{
-            padding: 18,
-            display: "grid",
-            gap: 14,
-            borderColor: `color-mix(in oklab, ${planTone} 35%, var(--line))`,
-            background: `linear-gradient(180deg, color-mix(in oklab, ${planTone} 10%, var(--panel)), var(--panel))`,
-          }}
-        >
-          <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-            <strong style={{ fontSize: 17, color: planTone }}>{planLabel(data.plan)}</strong>
+      {/* ------------------------------------------------------------- a member */}
+      {data && active && (
+        <Block kicker={copy.account.statusKicker} title={statusLabel(data.status, data.active)} tone={planTone}>
+          <div style={btnRow}>
             <span
-              className="chip aw-glow"
-              style={{ color: data.status === "past_due" ? "var(--warn)" : "var(--volt)" }}
+              className="chip"
+              style={{ color: planTone, borderColor: `color-mix(in oklab, ${planTone} 45%, var(--line))` }}
             >
-              {statusLabel(data.status, data.active)}
+              {planLabel(data.plan)}
             </span>
-            {data.expiresInDays > 0 && (
-              <span className="muted" style={{ fontSize: 12.5 }}>
-                {data.expiresInDays} {copy.account.daysLeft}
+            {days > 0 && (
+              <span className="muted" style={{ fontSize: 13 }}>
+                {days} {days === 1 ? copy.account.daysLeftOne : copy.account.daysLeftMany}
               </span>
             )}
           </div>
 
-          <div style={{ display: "grid", gap: 5, fontSize: 14.2, lineHeight: 1.65 }}>
-            {(data.signedInAs || data.email) && (
-              <span>
-                <span className="muted">{copy.account.signedInAsLead} </span>
-                <strong>{data.signedInAs || data.email}</strong>
+          {periodEnd > 0 ? (
+            <p style={bodyText}>
+              <span className="muted">
+                {data.cancelAtPeriodEnd ? copy.account.endsOn : copy.account.renewsOn}{" "}
               </span>
-            )}
-            {periodEnd && (
-              <span>
-                <span className="muted">{data.cancelAtPeriodEnd ? copy.account.endsOn : copy.account.renewsOn} </span>
-                {periodEnd}
-              </span>
-            )}
-            {data.email && (
-              <span>
-                <span className="muted">{copy.account.emailLead} </span>
-                {data.email}
-              </span>
-            )}
-          </div>
-
-          {data.cancelAtPeriodEnd && (
-            <p className="muted" style={{ margin: 0, fontSize: 13.4, lineHeight: 1.65 }}>
-              <b>{copy.account.cancelsOn} {periodEnd}.</b> {copy.account.cancelsBody}
+              <strong>{dateLabel(periodEnd)}</strong>
             </p>
+          ) : (
+            <p className="muted" style={bodyText}>{copy.account.renewsUnknown}</p>
+          )}
+
+          {data.email && (
+            <p style={noteText}>
+              <span className="muted">{copy.account.emailLead} </span>
+              <Address email={data.email} />
+            </p>
+          )}
+          {/* The two addresses are usually the same one, and repeating it reads as two accounts. */}
+          {data.signedInAs && data.signedInAs.toLowerCase() !== memberEmail.toLowerCase() && (
+            <p style={noteText}>
+              <span className="muted">{copy.account.signedInAsLead} </span>
+              <Address email={data.signedInAs} />
+            </p>
+          )}
+
+          {data.status === "unverified" && (
+            <p style={{ ...noteText, color: "var(--info)" }}>{copy.account.unverifiedNote}</p>
           )}
           {data.status === "past_due" && (
-            <p style={{ margin: 0, fontSize: 13.4, lineHeight: 1.65, color: "var(--warn)" }}>
-              {copy.account.pastDueNote}
-            </p>
+            <p style={{ ...noteText, color: "var(--warn)" }}>{copy.account.pastDueNote}</p>
           )}
+          {actionError && (
+            <p role="alert" style={{ ...noteText, color: "var(--danger)" }}>{actionError}</p>
+          )}
+          {notice && <p role="status" style={{ ...noteText, color: "var(--volt)" }}>{notice}</p>}
 
-          <div style={{ display: "flex", gap: 9, flexWrap: "wrap", marginTop: 2 }}>
-            {data.cancelAtPeriodEnd ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={!!busy}
-                onClick={() => void act("resume")}
-              >
-                {busy === "resume" ? copy.account.busy : copy.account.resumeCta}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={!!busy}
-                onClick={() => void act("cancel")}
-              >
-                {busy === "cancel" ? copy.account.busy : copy.account.cancelCta}
-              </button>
+          {/*
+           * One row for the three things a member can do, with the consequence of the tap
+           * already on screen under it. Cancel is the only one that asks first, and the ask
+           * sits above the buttons so it is read before the confirming tap, not after.
+           */}
+          <div style={divider}>
+            {confirming && (
+              <p style={{ ...bodyText, color: "var(--warn)" }}>{copy.account.cancelAsk}</p>
             )}
-
-            {data.canChange && otherPlan && (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={!!busy}
-                onClick={() => void act("change", otherPlan)}
-              >
-                {busy === "change" + otherPlan
-                  ? copy.account.busy
-                  : otherPlan === "monthly"
-                    ? copy.account.changeToMonthly
-                    : copy.account.changeToYearly}
+            <div style={btnRow}>
+              {data.cancelAtPeriodEnd ? (
+                <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => void act("resume")}>
+                  {busy === "resume" ? copy.account.busy : copy.account.resumeCta}
+                </button>
+              ) : confirming ? (
+                <>
+                  <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => void act("cancel")}>
+                    {busy === "cancel" ? copy.account.busy : copy.account.cancelConfirmCta}
+                  </button>
+                  <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => setConfirmCancel(false)}>
+                    {copy.account.cancelKeepCta}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => setConfirmCancel(true)}>
+                  {copy.account.cancelCta}
+                </button>
+              )}
+              <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => void load()}>
+                {copy.account.refreshCta}
               </button>
-            )}
-
-            <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => void load()}>
-              {copy.account.refreshCta}
-            </button>
-
-            {data.google && (
-              <a href="/api/auth/google" className="btn btn-ghost" style={{ textDecoration: "none" }}>
-                {copy.account.switchAccountCta}
-              </a>
-            )}
-            <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={() => void signOut()}>
-              {copy.account.signOutCta}
-            </button>
+            </div>
+            <p className="muted" style={noteText}>
+              {data.cancelAtPeriodEnd ? copy.account.resumeNote : copy.account.cancelsBody}
+            </p>
           </div>
 
-          <p className="muted" style={{ margin: 0, fontSize: 12.4, lineHeight: 1.6 }}>
-            {copy.account.signOutNote}
-          </p>
+          {canSwitch && (
+            <div style={divider}>
+              <div style={btnRow}>
+                {switchOptions.map((to) => (
+                  <button
+                    key={to}
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={!!busy}
+                    onClick={() => void act("change", to)}
+                  >
+                    {busy === "change" + to
+                      ? copy.account.busy
+                      : to === "monthly"
+                        ? copy.account.changeToMonthly
+                        : copy.account.changeToYearly}
+                  </button>
+                ))}
+              </div>
+              <p className="muted" style={noteText}>
+                {otherPlan ? copy.account.changeNote : copy.account.switchUnknownNote}
+              </p>
+            </div>
+          )}
 
-          {data.canChange && otherPlan && (
-            <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
-              {copy.account.changeNote}
+          <div style={divider}>
+            <span className="t-kicker" style={{ "--tone": "var(--muted)" } as CSSProperties}>
+              {copy.account.browserKicker}
+            </span>
+            <div style={btnRow}>
+              {data.google && (
+                <a href="/api/auth/google" className="btn btn-ghost" style={{ textDecoration: "none" }}>
+                  {copy.account.switchAccountCta}
+                </a>
+              )}
+              <button type="button" className="btn btn-ghost" onClick={() => void signOut()}>
+                {copy.account.signOutCta}
+              </button>
+            </div>
+            <p className="muted" style={noteText}>{copy.account.signOutNote}</p>
+          </div>
+        </Block>
+      )}
+
+      {/* ------------------------------------------------- signed in, no plan */}
+      {data && data.configured && !active && (
+        <Block
+          kicker={copy.account.statusKicker}
+          title={ended ? copy.account.endedTitle : data.signedInAs ? copy.account.signedInTitle : copy.account.signedOutTitle}
+          tone="var(--info)"
+        >
+          {data.signedInAs && (
+            <p style={noteText}>
+              <span className="muted">{copy.account.signedInAsLead} </span>
+              <Address email={data.signedInAs} />
             </p>
           )}
-        </div>
-      ) : null}
+          <p className="muted" style={bodyText}>
+            {rich(ended ? copy.account.endedBody : data.signedInAs ? copy.account.signedInBody : copy.account.signedOutBody)}
+          </p>
 
-      {data && data.active ? (
-        <>
-          <div
-            className="panel aw-rise"
-            style={{
-              padding: 18,
-              display: "grid",
-              gap: 10,
-              marginTop: 14,
-              "--i": 1,
-              borderColor: "color-mix(in oklab, var(--violet) 30%, var(--line))",
-              background: "linear-gradient(180deg, color-mix(in oklab, var(--violet) 8%, var(--panel)), var(--panel))",
-            } as CSSProperties}
-          >
-            <strong style={{ fontSize: 15.5 }}>{copy.account.welcomeTitle}</strong>
-            <p className="muted" style={{ margin: 0, fontSize: 14.6, lineHeight: 1.7 }}>
-              {rich(copy.account.welcomeBody)}
-            </p>
+          <div style={btnRow}>
+            <Link to="/passes" className="btn btn-primary">
+              {copy.account.joinCta}
+            </Link>
+            {data.google && (
+              <a href="/api/auth/google" className="btn btn-ghost" style={{ textDecoration: "none" }}>
+                {copy.account.googleCta}
+              </a>
+            )}
+            {data.signedInAs && (
+              <button type="button" className="btn btn-ghost" onClick={() => void signOut()}>
+                {copy.account.signOutCta}
+              </button>
+            )}
+          </div>
+
+          {data.google ? (
+            <p className="muted" style={noteText}>{rich(copy.account.googleNote)}</p>
+          ) : (
+            <p className="muted" style={noteText}>{copy.account.googleUnconfigured}</p>
+          )}
+
+          {data.signedInAs && (
+            /*
+             * The same boxes as the membership page, right where the question lands: someone
+             * already identified on this browser can start here instead of hunting for it.
+             * Once a plan runs, this whole block is gone.
+             */
+            <div style={{ ...divider, gap: 10 }}>
+              <span className="muted" style={{ fontSize: 12.8 }}>{copy.account.plansLead}</span>
+              <PlanCards
+                compact
+                configured={data.configured}
+                unlocked={false}
+                busyPlan={planBusy}
+                onBuy={(p, consent) => void buy(p, consent)}
+              />
+              {planError && (
+                <span role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>{planError}</span>
+              )}
+              <span className="muted" style={noteText}>{copy.account.plansNote}</span>
+            </div>
+          )}
+        </Block>
+      )}
+
+      {/* ------------------------------------------------------- what it buys */}
+      {data && active && (
+        <Block title={copy.account.welcomeTitle} index={1}>
+          <p className="muted" style={bodyText}>{rich(copy.account.welcomeBody)}</p>
+          <p style={{ ...bodyText, color: discount > 0 ? "var(--volt)" : "var(--warn)" }}>
+            {discount > 0
+              ? plan === "yearly"
+                ? copy.account.discountYearly
+                : copy.account.discountMonthly
+              : copy.account.discountUnknown}
+          </p>
+          <div>
             <button type="button" className="btn btn-ghost" style={{ justifySelf: "start" }} onClick={() => setShowTour(true)}>
               {copy.account.welcomeTourCta}
             </button>
           </div>
+        </Block>
+      )}
 
-          <div
-            className="panel aw-rise"
-            style={{
-              padding: 18,
-              display: "grid",
-              gap: 9,
-              marginTop: 14,
-              "--i": 2,
-              borderColor: "color-mix(in oklab, var(--cyan) 30%, var(--line))",
-              background: "linear-gradient(180deg, color-mix(in oklab, var(--cyan) 8%, var(--panel)), var(--panel))",
-            } as CSSProperties}
-          >
-            <strong style={{ fontSize: 15.5 }}>{copy.account.threadTitle}</strong>
-            {thread === "checking" && (
-              <p className="muted" style={{ margin: 0, fontSize: 13.6 }}>{copy.account.checking}</p>
+      {/* ------------------------------------------------------ your own things */}
+      {data && (
+        <Block title={copy.account.threadTitle} index={2}>
+          <Row label={copy.account.rowBike}>
+            <p className="muted" style={bodyText}>
+              {bike.code ? copy.account.bikeOn : copy.account.bikeOff}
+            </p>
+            <Link to="/labs" className="btn btn-ghost" style={{ alignSelf: "start" }}>
+              {copy.account.bikeCta}
+            </Link>
+          </Row>
+
+          {/* One control, and the card stays where it is drawn: `/stamps` owns it. */}
+          <Row label={copy.account.rowCard}>
+            <p className="muted" style={bodyText}>{copy.account.stampNote}</p>
+            <Link to="/stamps" className="btn btn-ghost" style={{ alignSelf: "start" }}>
+              {copy.account.stampJump}
+            </Link>
+          </Row>
+
+          <Row label={copy.account.rowThread}>
+            <p className="muted" style={bodyText}>{copy.account.threadDockNote}</p>
+            {bike.unseen > 0 && (
+              <span className="chip" style={{ color: "var(--info)", alignSelf: "start" }}>
+                {bike.unseen} {bike.unseen === 1 ? copy.account.replyNounOne : copy.account.replyNounMany}
+              </span>
             )}
-            {thread === "restored" && (
-              <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.6 }}>
-                {copy.account.threadRestored}
-              </p>
-            )}
-            {thread === "missing" && (
+            {/* Only a member's address can be searched: `/api/customer/lookup` needs the cookie. */}
+            {active && (
               <>
-                <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.6 }}>
-                  {copy.account.threadMissing}
-                </p>
-                <Link to="/labs" className="btn btn-ghost" style={{ justifySelf: "start" }}>
-                  {copy.account.threadStart}
-                </Link>
+                {thread === "checking" && (
+                  <p className="muted" style={noteText}>{copy.account.threadChecking}</p>
+                )}
+                {thread === "restored" && (
+                  <p className="muted" style={noteText}>{copy.account.threadRestored}</p>
+                )}
+                {thread === "missing" && (
+                  <>
+                    <p className="muted" style={noteText}>{copy.account.threadMissing}</p>
+                    <Link to="/labs" className="btn btn-ghost" style={{ alignSelf: "start" }}>
+                      {copy.account.threadStart}
+                    </Link>
+                  </>
+                )}
+                {thread === "lookup-error" && (
+                  <p style={{ ...noteText, color: "var(--danger)" }}>{copy.account.threadLookupError}</p>
+                )}
+                {thread === "linked" && (
+                  <p className="muted" style={noteText}>{copy.account.threadLinked}</p>
+                )}
+                {/*
+                 * `idle` means this device holds a bike the member's email does not, which is
+                 * the one case the link button fixes; a refused link offers it again.
+                 */}
+                {(thread === "idle" || thread === "link-error") && bike.code && memberEmail && (
+                  <>
+                    {thread === "link-error" ? (
+                      <p style={{ ...noteText, color: "var(--danger)" }}>{copy.account.threadLinkError}</p>
+                    ) : (
+                      <p className="muted" style={noteText}>{copy.account.threadNote}</p>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ alignSelf: "start" }}
+                      disabled={linking}
+                      onClick={() => void link()}
+                    >
+                      {linking ? copy.account.busy : copy.account.threadLinkCta}
+                    </button>
+                  </>
+                )}
               </>
             )}
-            {(thread === "idle" || thread === "error") && bike.code ? (
-              <>
-                <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.6 }}>
-                  {thread === "error" ? copy.account.errorLead + " " : ""}
-                  {copy.account.threadNote}
-                </p>
-                <button type="button" className="btn btn-ghost" style={{ justifySelf: "start" }} onClick={() => void link()}>
-                  {copy.account.threadLinkCta}
-                </button>
-              </>
-            ) : null}
-            {thread === "linked" && (
-              <p className="muted" style={{ margin: 0, fontSize: 13.6, lineHeight: 1.6 }}>
-                {copy.account.threadLinked}
-              </p>
-            )}
-          </div>
+          </Row>
+        </Block>
+      )}
 
-          {/*
-           * The celebration gets a bike to prove it: the wheelie the rest of the site
-           * already knows how to draw, mounted the same way /passes mounts its hub motor.
-           */}
-          <div className="aw-rise" style={{ "--i": 3, marginTop: 16, display: "grid", justifyItems: "center" } as CSSProperties}>
-            <Scene animation="wheelie" label={copy.account.sceneMember} compact maxWidth={360} />
-          </div>
-        </>
-      ) : null}
+      {/*
+       * The one picture on the page, always last: a member gets the bike they are keeping on
+       * the road, anyone else gets the free diagnosis that starts them. Everything a person
+       * came to read sits above it, so scrolling past is always safe.
+       */}
+      {data && (
+        <div
+          className="aw-rise"
+          style={{ "--i": 3, marginTop: 18, display: "grid", justifyItems: "center" } as CSSProperties}
+        >
+          <Scene
+            animation={active ? "wheelie" : "battery-pack"}
+            label={active ? copy.account.sceneMember : copy.account.sceneGuest}
+            compact
+            maxWidth={360}
+          />
+        </div>
+      )}
 
-      <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.65, marginTop: 16 }}>
-        {copy.account.stripeNote}
-      </p>
+      <p className="muted" style={{ ...noteText, marginTop: 16 }}>{copy.account.stripeNote}</p>
 
       {showTour ? <Tour onClose={() => setShowTour(false)} /> : null}
     </div>

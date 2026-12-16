@@ -34,6 +34,14 @@ interface Lead {
   page: string;
   symptomId: string;
   suspectId: string;
+  /**
+   * What the page already knew, in words: the sentence the rider typed, the symptom
+   * they picked, the safety stop they hit, the distance the coverage check measured.
+   * `symptomId` and `suspectId` name that state but a person reading an inbox cannot
+   * resolve an id, so without this line the pre-triage is lost the moment the enquiry
+   * stops going through `mailto:`.
+   */
+  context: string;
   status: "new";
 }
 
@@ -49,6 +57,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     page?: unknown;
     symptomId?: unknown;
     suspectId?: unknown;
+    context?: unknown;
     turnstile?: unknown;
   } = {};
   try {
@@ -79,6 +88,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     page: clean(body.page, 160),
     symptomId: clean(body.symptomId, 80),
     suspectId: clean(body.suspectId, 80),
+    context: clean(body.context, 600),
     status: "new",
   };
 

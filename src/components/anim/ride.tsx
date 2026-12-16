@@ -1,6 +1,7 @@
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import type { SceneProps } from "./types";
-import { BareScene, Controls, Knob, Picks, Readout, clamp } from "./kit";
+import { BareScene, Controls, Knob, Picks, Readout, clamp, useReplay } from "./kit";
+import { Hatch } from "./lighting";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -49,6 +50,11 @@ const OIL = [
  * spring decides how far the fork sinks, the oil decides whether it stops there or
  * keeps going. Preload moves the *starting* position, which is the thing riders most
  * often expect it to change and does not.
+ *
+ * One bump, not a pogo stick. The rebound used to run forever on the same clock, so the
+ * drawing could not be read as a fork at rest and the number of bounces it takes to settle
+ * - which is the entire diagnosis - was impossible to count. The sequence still carries the
+ * decay the oil produces, but it ends, and `reset` drops the wheel in again.
  */
 export function ForkDamping({ fault, label, compact }: SceneProps) {
   const initial = {
@@ -61,6 +67,7 @@ export function ForkDamping({ fault, label, compact }: SceneProps) {
   const [bump, setBump] = useState(initial.bump);
   const [oil, setOil] = useState<string>(initial.oil);
   const [wear, setWear] = useState(initial.wear);
+  const { host, replay } = useReplay();
 
   // Travel is 100 units of scene space. Sag eats the bottom of the usable band,
   // preload pushes the ride height back up it.
@@ -80,9 +87,14 @@ export function ForkDamping({ fault, label, compact }: SceneProps) {
   const play = (wear / 100) * 7;
   const travelUsed = Math.round(Math.min(used, 1.32) * 100);
 
+  /* Changing the oil is a different fork; drop the wheel in again so it can be felt. */
+  useEffect(() => {
+    replay();
+  }, [oil, replay]);
+
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
         {/* travel scale on the left, so "bottomed" is a measured thing not a vibe */}
         <rect x="26" y="30" width="10" height="100" rx="3" fill="var(--well-deep)" stroke={FRAME} />
         <rect
@@ -136,14 +148,15 @@ export function ForkDamping({ fault, label, compact }: SceneProps) {
             fill={oil === "fresh" ? FRAME : WARN}
             opacity={oil === "fresh" ? 0.9 : 0.55}
           />
-          {/* rebound oscillation after the hit */}
+          {/* rebound after the hit: the decay is the damping, and it stops */}
           <animateTransform
             attributeName="transform"
             type="translate"
             additive="sum"
             values={values}
             dur={`${clamp(0.5 + cycles * 0.16, 0.6, 2.2).toFixed(2)}s`}
-            repeatCount="indefinite"
+            begin="indefinite"
+            fill="freeze"
           />
         </g>
 
@@ -154,19 +167,31 @@ export function ForkDamping({ fault, label, compact }: SceneProps) {
         </text>
 
         {bottomed && (
-          <>
-            <circle cx="164" cy="150" r="34" fill="none" stroke={DANGER} strokeWidth="2" strokeDasharray="5 4">
-              <animate attributeName="r" values="30;38;30" dur="1.6s" repeatCount="indefinite" />
-              <animate attributeName="opacity" values="0.9;0.15;0.9" dur="1.6s" repeatCount="indefinite" />
-            </circle>
-          </>
+          <g>
+            <circle cx="164" cy="150" r="34" fill="none" stroke={DANGER} strokeWidth="2" strokeDasharray="5 4" />
+            <path d="M164 116 v-10 M158 112 l6 -6 l6 6" stroke={DANGER} strokeWidth="1.6" fill="none" />
+          </g>
         )}
         <text x="60" y="182" fontSize="11" fill={bottomed ? DANGER : "var(--muted)"}>
           {bottomed ? "hit the stop" : "travel left"}
         </text>
       </svg>
 
-      <Controls compact={compact}>
+      <Controls
+        compact={compact}
+        /*
+         * "reset" doubles as "drop it again". The other scenes get away with restoring
+         * the knobs; here the demonstration is a single event, and a reader who wants a
+         * second look at it needs a button, which is what the strip already has.
+         */
+        onReset={() => {
+          setPreload(initial.preload);
+          setBump(initial.bump);
+          setOil(initial.oil);
+          setWear(initial.wear);
+          replay();
+        }}
+      >
         <Knob label="preload" value={preload} min={0} max={100} unit="%" accent={VOLT} onChange={setPreload} />
         <Knob label="bump" value={bump} min={5} max={100} unit="%" accent={WARN} onChange={setBump} />
         <Picks label="fork oil" items={OIL} value={oil} onPick={setOil} accent={oil === "fresh" ? VOLT : WARN} />
@@ -206,6 +231,19 @@ const PRELOAD = [
   { id: "tight", label: "over-tight" },
 ] as const;
 
+/**
+ * Where the wheel ends up when the fork is rocked `deg` degrees about the head tube.
+ * Same pivot and same centre as the group's own `rotate`, so the leader line drawn with it
+ * actually reaches the wheel - which is the sort of thing that silently goes wrong when one
+ * of the two numbers is edited and the other is not.
+ */
+function wheelPos(deg: number): { x: number; y: number } {
+  const r = (deg * Math.PI) / 180;
+  const dx = 156 - 153;
+  const dy = 186 - 100;
+  return { x: 153 + dx * Math.cos(r) - dy * Math.sin(r), y: 100 + dx * Math.sin(r) + dy * Math.cos(r) };
+}
+
 const RACE = [
   { id: "smooth", label: "smooth races" },
   { id: "dented", label: "dented (brinelled)" },
@@ -216,11 +254,17 @@ const RACE = [
  * Steering loads through the headset, so this shows the play where it actually is:
  * between the bearing races, at the head tube. Braking is what reveals it, which is
  * why every rider notices it on the lever and not in the bearing.
+ *
+ * Grabbing the brake moves the drawing - that is the whole scene - so the fork does not
+ * also need to shimmer. The play arrows used to fade in and out on a 1.2s loop, which is
+ * how you show a thing that is happening continuously in a UI and not how a clunk happens:
+ * it is one knock, and it is over.
  */
 export function SteeringLoad({ fault, label, compact }: SceneProps) {
   const [preload, setPreload] = useState<string>(fault === "port-dead" || fault === "loose" ? "loose" : "set");
   const [race, setRace] = useState<string>(fault === "worn" ? "dented" : "smooth");
   const [brake, setBrake] = useState(fault === "loose" ? 70 : 45);
+  const { host, replay } = useReplay();
 
   const play = preload === "loose" ? 1 : preload === "tight" ? 0 : 0;
   const notch = race === "dented" ? 1 : race === "pitted" ? 0.6 : 0;
@@ -228,9 +272,13 @@ export function SteeringLoad({ fault, label, compact }: SceneProps) {
   const angle = Math.round(swing + notch * 1.5 * Math.sin(brake / 9));
   const bind = preload === "tight" ? "notchy at straight ahead" : notch > 0.5 ? "a notch you can feel" : "free";
 
+  useEffect(() => {
+    replay();
+  }, [preload, race, replay]);
+
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
         {/* head tube, fixed to the frame */}
         <rect x="130" y="44" width="46" height="96" rx="6" fill={STRUCT} stroke={FRAME} />
         {/* the two bearing races, top and bottom of the head tube */}
@@ -267,8 +315,37 @@ export function SteeringLoad({ fault, label, compact }: SceneProps) {
           lower race
         </text>
 
+        {/*
+         * Where the wheel sits with nothing on the brake. The solid one is where it is now
+         * with load on it, so the daylight between them is the play, drawn as a distance
+         * instead of suggested by a flashing icon.
+         */}
+        {Math.abs(angle) >= 1.5 && (
+          <g>
+            <circle cx="156" cy="186" r="14" fill="none" stroke={FRAME} strokeWidth="1" strokeDasharray="3 3" />
+            <path
+              d={`M156 186 L${wheelPos(angle).x.toFixed(1)} ${wheelPos(angle).y.toFixed(1)}`}
+              stroke={play ? DANGER : WARN}
+              strokeWidth="1.2"
+            />
+          </g>
+        )}
         {/* steer tube + bars + fork, rocking by the play amount */}
         <g transform={`rotate(${angle} 153 100)`}>
+          {play > 0 && brake > 20 && (
+            <animateTransform
+              attributeName="transform"
+              type="rotate"
+              additive="sum"
+              values={`0 153 100;${(play * 3.2).toFixed(1)} 153 100;0 153 100`}
+              keyTimes="0;0.35;1"
+              calcMode="spline"
+              keySplines="0.2 0 0.4 1;0.4 0 0.6 1"
+              dur="0.6s"
+              begin="indefinite"
+              fill="freeze"
+            />
+          )}
           <rect x="147" y="24" width="12" height="130" rx="4" fill={STEEL} />
           <rect x="132" y="16" width="44" height="14" rx="4" fill={FRAME} />
           <path d="M132 24 L96 30 M176 24 L212 30" stroke={STRUCT} strokeWidth="7" strokeLinecap="round" />
@@ -287,9 +364,12 @@ export function SteeringLoad({ fault, label, compact }: SceneProps) {
         </text>
 
         {play > 0 && (
-          <path d="M104 100 h18 M104 100 l6 -5 M104 100 l6 5 M184 100 h18 M184 100 l-6 -5 M184 100 l-6 5" stroke={DANGER} strokeWidth="2" fill="none">
-            <animate attributeName="opacity" values="1;0.25;1" dur="1.2s" repeatCount="indefinite" />
-          </path>
+          <path
+            d="M104 100 h18 M104 100 l6 -5 M104 100 l6 5 M184 100 h18 M184 100 l-6 -5 M184 100 l-6 5"
+            stroke={DANGER}
+            strokeWidth="2"
+            fill="none"
+          />
         )}
       </svg>
 
@@ -323,22 +403,39 @@ export function SteeringLoad({ fault, label, compact }: SceneProps) {
 /**
  * Bearing play, shown as the cross-section rather than the assembly: a shaft inside
  * a race, with the clearance you can measure by hand.
+ *
+ * Being a cutaway, it gets the cutaway convention - the races are drawn with section
+ * hatching, which is how a manual says "solid steel, sliced here" without a gradient.
+ * The movement at the bottom used to pulse on its own clock forever, which turned a
+ * measured clearance into a bit of theatre. It is one knock now, and it is driven by
+ * the load instead of by the loop.
  */
 export function BearingPlay({ fault, label, compact }: SceneProps) {
   const [play, setPlay] = useState(fault === "bushed" || fault === "worn" ? 62 : 12);
   const [load, setLoad] = useState(60);
   const [grease, setGrease] = useState<string>(fault === "corrosion" ? "watered" : "good");
+  const { host, replay } = useReplay();
 
   const gap = (play / 100) * 9;
   const shift = (load / 100) * gap * (grease === "watered" ? 1.15 : 1);
   const rough = grease === "watered" || play > 70;
 
+  /* The clunk happens when something is put onto the bearing, not when the slider is read. */
+  useEffect(() => {
+    replay();
+  }, [load, grease, replay]);
+
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+        <defs>
+          <Hatch id="race-section" color={STEEL} gap={6} width={1} />
+        </defs>
         {/* outer race, fixed */}
         <rect x="60" y="34" width="200" height="18" rx="5" fill={STRUCT} stroke={FRAME} />
+        <rect x="60" y="34" width="200" height="18" rx="5" fill="url(#race-section)" />
         <rect x="60" y="148" width="200" height="18" rx="5" fill={STRUCT} stroke={FRAME} />
+        <rect x="60" y="148" width="200" height="18" rx="5" fill="url(#race-section)" />
         <text x="60" y="28" fontSize="10" fill="var(--muted)">
           outer race, pressed into the housing
         </text>
@@ -377,15 +474,35 @@ export function BearingPlay({ fault, label, compact }: SceneProps) {
           </>
         )}
 
+        {/*
+          The slop taken up. This used to pulse on a 1.1s loop, which turned a measured
+          clearance into a bit of theatre; now the shaft is knocked from one side of the race
+          to the other once, by `gap` - the same number the dimension line above declares -
+          when the load or the grease changes. The dashed datum is where a healthy bearing
+          would sit, so the movement has something to be measured against.
+        */}
+        <path d="M118 176 h84" stroke={FRAME} strokeWidth="1" strokeDasharray="2 4" opacity="0.6" />
         <g transform={`translate(0 ${shift.toFixed(1)})`}>
-          <path
-            d={`M150 176 q${gap.toFixed(1)} -8 ${(gap * 2).toFixed(1)} 0`}
-            stroke={gap > 3 ? DANGER : VOLT}
-            strokeWidth="2.5"
-            fill="none"
-          >
-            <animate attributeName="opacity" values="1;0.35;1" dur="1.1s" repeatCount="indefinite" />
-          </path>
+          <g>
+            <animateTransform
+              attributeName="transform"
+              type="translate"
+              additive="sum"
+              begin="indefinite"
+              fill="freeze"
+              dur="0.6s"
+              calcMode="spline"
+              keyTimes="0;0.22;0.5;0.74;1"
+              keySplines="0.2 0.8 0.3 1;0.4 0 0.6 1;0.2 0.8 0.3 1;0.4 0 0.6 1"
+              values={`0 0;${gap.toFixed(1)} 0;0 0;${(-gap).toFixed(1)} 0;0 0`}
+            />
+            <path
+              d={`M150 176 q${gap.toFixed(1)} -8 ${(gap * 2).toFixed(1)} 0`}
+              stroke={gap > 3 ? DANGER : VOLT}
+              strokeWidth="2.5"
+              fill="none"
+            />
+          </g>
         </g>
         <text x="150" y="194" textAnchor="middle" fontSize="10" fill="var(--muted)">
           movement you can feel with your hand
@@ -448,26 +565,50 @@ export function ErrorCode({ fault, label, compact }: SceneProps) {
   const [code, setCode] = useState<string>(fault === "comms" ? "ErL0" : "E18");
   const [state, setState] = useState<string>(fault === "latched" ? "latched" : "now");
   const [confirmed, setConfirmed] = useState(false);
+  const { host, replay } = useReplay();
 
   const blink = code.includes("blink");
   const real = state === "now";
   const tone = real ? DANGER : state === "latched" ? WARN : INFO;
 
+  /* Picking the blink code should show the count being made, not only its answer. */
+  useEffect(() => {
+    if (blink) replay();
+  }, [blink, replay]);
+
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
         {/* the display */}
         <rect x="72" y="34" width="176" height="94" rx="12" fill="var(--well-deep)" stroke={FRAME} strokeWidth="2" />
         <rect x="84" y="46" width="152" height="70" rx="8" fill="#04080a" stroke={tone} strokeWidth="1.5" opacity="0.9" />
         {blink ? (
           <g>
-            {Array.from({ length: 6 }, (_, i) => (
-              <circle key={i} cx={110 + i * 21} cy="81" r="7" fill={DANGER} opacity="0.25">
-                <animate attributeName="opacity" values="0.2;1;0.2" dur="1.4s" begin={`${i * 0.12}s`} repeatCount="indefinite" />
-              </circle>
-            ))}
+            {/*
+              Six lamps that light one after another and STAY lit, rather than a chase that
+              loops forever. What you actually do with a blink code is count it, so the animation
+              is the count: the eye is led along six positions and the finished frame is the tally
+              it leaves behind. A loop would erase the answer as fast as it produced it, and a
+              stilled drawing would freeze on an arbitrary lamp.
+            */}
+            {Array.from({ length: 6 }, (_, i) => {
+              const a = i / 6;
+              const b = a + 0.03;
+              return (
+                <circle key={i} cx={110 + i * 21} cy="81" r="7" fill={DANGER} opacity="1">
+                  <animate
+                    attributeName="opacity"
+                    values="0.14;0.14;1;1"
+                    keyTimes={`0;${a.toFixed(3)};${b.toFixed(3)};1`}
+                    dur="1.9s"
+                    begin="indefinite"
+                    fill="freeze"
+                  />
+                </circle>
+              );
+            })}
             <text x="160" y="110" textAnchor="middle" fontSize="10.5" fill="var(--muted)">
-            red, 6 times
+              red, 6 times - the number is the code
             </text>
           </g>
         ) : (

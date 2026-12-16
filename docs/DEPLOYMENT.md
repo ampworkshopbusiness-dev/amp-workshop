@@ -84,14 +84,19 @@ breaking any deep link that hasn't been pre-rendered - worth doing only once the
   own content plus its own `<title>`, description, `og:title`, `og:description`, canonical and
   `og:url`, and resolves the `%VITE_SITE_URL%` placeholder that `index.html` uses for `og:image`.
 - **`scripts/generate-seo.mjs`** writes `dist/sitemap.xml` and `dist/robots.txt` from the same
-  `ROUTES` list - 20 URLs today: the 8 static pages plus the 12 guides. It skips cleanly
+  `ROUTES` list - 25 URLs today: the 10 static pages plus the 15 guides. It skips cleanly
   when `VITE_SITE_URL` is unset, so a preview build can't publish a localhost sitemap.
 - **Hidden routes stay out.** `src/routes.tsx` flags a route `hidden`, which drops it from
-  `STATIC_PATHS` (so no file is pre-rendered, no sitemap entry, no nav listing) and into `NO_INDEX`,
-  which becomes `Disallow:` lines in `robots.txt` - `/dev` and `/account` today. `/dev` also carries
+  `STATIC_PATHS` (so no file is pre-rendered and no sitemap entry) and into `NO_INDEX`,
+  which becomes `Disallow:` lines in `robots.txt` - `/dev`, `/account` and `/stamps` today.
+  The header's tabs are a separate list in `copy.nav.items`, so whether a page has a tab is a
+  copy edit rather than a route flag: `/codes` is indexed but no longer offered as a tab, and
+  `/stamps` is neither.
+  `/dev` also carries
   `meta robots noindex,nofollow` client-side, so the one link that does exist - the nav item shown after
   the passcode - can't drag it into the index. `/account` is left out because its whole body depends on
-  a cookie: pre-rendering it would only publish the signed-out state.
+  a cookie: pre-rendering it would only publish the signed-out state. `/stamps` is hidden for the same
+  reason in a different form - without the customer's code in local storage there is no card to show.
 
 Both read the origin through `scripts/site-url.mjs`, and both the pages and the pre-render step read
 their head values through `pageMeta()`, so the HTML a crawler receives and the tags the app sets later

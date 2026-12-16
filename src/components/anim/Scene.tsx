@@ -64,6 +64,33 @@ export function sceneFault(causeId: string): string | undefined {
   return SCENE_FAULT[causeId];
 }
 
+/**
+ * Where a stilled drawing is parked.
+ *
+ * Scenes animate in one direction only now: a fluid front travels once and lodges,
+ * a fork packs down and settles, a pen rides a trace and stops at the low point.
+ * Every one of those finishes inside this many seconds, so a paused clock is set past
+ * the end of them instead of to zero - which is the difference between a rider who
+ * asked for no motion getting the finished diagram and getting a trace that never
+ * drew and an empty hydraulic line.
+ *
+ * The rule that makes this safe: a one-shot animation must also carry its *finished*
+ * geometry in the base attribute, and `fill="freeze"`. Then the seek is a nicety and
+ * not a dependency - a browser that ignores SMIL entirely still renders the end
+ * state. A one-shot longer than this belongs on the caption, not in the drawing.
+ */
+const STILL_AT = 9;
+
+/** `setCurrentTime` is not everywhere (jsdom, an SVG without a document); the base
+ *  attributes already describe the finished scene, so a missing clock is survivable. */
+function seek(svg: SVGSVGElement, t: number) {
+  try {
+    svg.setCurrentTime(t);
+  } catch {
+    /* nothing to park - the static drawing is the story */
+  }
+}
+
 export function Scene({
   animation,
   fault,
@@ -104,6 +131,9 @@ export function Scene({
    * The pausing has to go through `pauseAnimations()`. These scenes animate with
    * SMIL, not CSS, so `prefers-reduced-motion` and `animation-play-state` have no
    * effect on them - a still frame here is a call, not a stylesheet rule.
+   *
+   * An opened scene gets the same still verdict without the visibility half: the
+   * reader stopped motion, they did not stop reading.
    */
   bare?: boolean;
   /**
@@ -165,8 +195,19 @@ export function Scene({
     }
   }, [animation, fault]);
 
+  /*
+   * Motion, and the deliberate absence of it.
+   *
+   * Two clocks run these drawings. The shared CSS keyframes behind the `vw-*` classes
+   * are stilled in `index.css`, under both `prefers-reduced-motion` and the reading
+   * aids' motion switch. SMIL is invisible to both of those rules - `animation-play-state`
+   * does not reach it - so the same verdict has to be issued here as a call.
+   *
+   * It goes to every scene, not only the previews. Stopping used to be wired to the
+   * preview's visibility observer, which meant a drawing opened in an article kept
+   * looping for a reader who had asked for none of that.
+   */
   useEffect(() => {
-    if (!bare || typeof IntersectionObserver === "undefined") return;
     const host = box.current;
     if (!host) return;
 
@@ -175,39 +216,60 @@ export function Scene({
       (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ||
       getPrefs().motion === "off";
     const art = () => Array.from(host.querySelectorAll<SVGSVGElement>("svg"));
+
+    let onScreen = !bare;
     const set = (run: boolean) => {
-      setVisible(run);
+      onScreen = run;
+      if (bare) setVisible(run);
+      const play = run && !still();
       for (const svg of art()) {
-        if (run && !still()) svg.unpauseAnimations();
-        else svg.pauseAnimations();
+        if (play) {
+          svg.unpauseAnimations();
+        } else {
+          svg.pauseAnimations();
+          seek(svg, STILL_AT);
+        }
       }
     };
 
-    /* Paused first, and off screen until the observer says otherwise. */
-    set(false);
-    let onScreen = false;
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          onScreen = entry.isIntersecting;
-          set(onScreen);
-        }
-      },
-      { threshold: 0.2 },
-    );
-    io.observe(host);
+    let io: IntersectionObserver | null = null;
+    let off: (() => void) | null = null;
+    if (bare && typeof IntersectionObserver !== "undefined") {
+      /* Paused first, and off screen until the observer says otherwise. */
+      set(false);
+      io = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) set(entry.isIntersecting);
+        },
+        { threshold: 0.2 },
+      );
+      io.observe(host);
+      /*
+       * Re-apply the last verdict rather than always pausing: switching motion off
+       * stops what is on screen, and switching it back restarts it without making the
+       * reader scroll to nudge the observer.
+       */
+      off = subscribe(() => set(onScreen));
+    } else {
+      set(!bare);
+    }
+
     /*
-     * Re-apply the last verdict rather than always pausing: switching motion off
-     * stops what is on screen, and switching it back restarts it without making the
-     * reader scroll to nudge the observer.
+     * The OS setting is a live input, not a startup read. Nothing else here notices a
+     * reader flipping it mid-page, and a scene that only respects it on arrival is a
+     * scene that ignores it for the rest of the visit.
      */
-    const off = subscribe(() => set(onScreen));
+    const mq =
+      typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+    const onMq = () => set(onScreen);
+    if (mq && typeof mq.addEventListener === "function") mq.addEventListener("change", onMq);
 
     return () => {
-      io.disconnect();
-      off();
+      if (io) io.disconnect();
+      if (off) off();
+      if (mq && typeof mq.removeEventListener === "function") mq.removeEventListener("change", onMq);
     };
-  }, [bare]);
+  }, [bare, animation, fault]);
 
   if (!Comp) return null;
   return (

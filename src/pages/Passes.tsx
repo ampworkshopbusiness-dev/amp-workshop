@@ -9,6 +9,7 @@ import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 import type { PlanId, RenewalConsent } from "../config/membership";
 import { confirmCheckout, probeCheckout, startCheckout } from "../lib/membership";
+import { useBike } from "../lib/customer";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
 import { StampCardExplainer } from "../components/money/StampCard";
@@ -22,6 +23,7 @@ type CheckoutState = "idle" | "confirming" | "success" | "cancelled" | "failed";
 
 export function Passes() {
   const { unlocked, member, refresh } = useEntitlement();
+  const bike = useBike();
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [state, setState] = useState<CheckoutState>("idle");
   const [busyPlan, setBusyPlan] = useState<PlanId | null>(null);
@@ -83,6 +85,15 @@ export function Passes() {
   const memberPlan = member.plan === "monthly" ? copy.passes.tiers[1].name : member.plan === "yearly" ? copy.passes.tiers[2].name : "";
   const memberTone =
     member.plan === "monthly" ? copy.passes.tiers[1].tone : member.plan === "yearly" ? copy.passes.tiers[2].tone : "var(--volt)";
+
+  /*
+   * Whether this browser can already open a card. Two things make it so, and neither is a
+   * lookup: `useBike().code` is the six characters under `amp.bike.code`, and `member.active`
+   * is seeded from the `amp.member` hint before the entitlement reply lands - so the stamp
+   * button's wording cannot change under a finger that is already tapping it. The card page
+   * does its own identity check, which is why a wrong guess here only costs a sentence.
+   */
+  const hasCard = Boolean(bike.code || member.email || member.active);
 
   return (
     <div className="page">
@@ -196,7 +207,7 @@ export function Passes() {
         {copy.passes.smallPrint}
       </p>
 
-      <StampCardExplainer />
+      <StampCardExplainer hasCard={hasCard} />
 
       <section style={{ marginTop: 42 }}>
         <h2 className="t-kicker" style={{ "--tone": "var(--warn)", marginBottom: 14 } as CSSProperties}>

@@ -1,0 +1,281 @@
+import { Link } from "react-router-dom";
+import type { CSSProperties } from "react";
+/* From `categories` rather than the `data` barrel, the same way `Parts.tsx` does it:
+   this card only needs the site's own figures and the category accents, and the barrel
+   drags the whole symptom corpus along with it. */
+import { categoryById, site } from "../../data/categories";
+import { copy } from "../../data/copy";
+import type { Symptom } from "../../data/types";
+import { advise } from "../../engine/nlMatch";
+import type { Advice, NlRead } from "../../engine/nlMatch";
+import { Chip, ConfidenceBar, DiyChip, SeverityChip, severityOf } from "../ui/Badge";
+import { CategoryIcon } from "../ui/CategoryIcon";
+import { Disclosure, PartLinkRow, rangeText } from "../money/Parts";
+import { LeadForm } from "../money/LeadForm";
+import { rich } from "../ui/Rich";
+
+/**
+ * What a typed sentence bought.
+ *
+ * The picker underneath filters titles for a substring, so "my talaria makes a strange
+ * noise" used to answer with an empty list. This is the other half of that sentence: the
+ * closest guide, the suspect the words point at, what it would cost either way, and the
+ * one button that turns the guess into a ranking.
+ *
+ * Everything on it is a reading rather than a diagnosis, and it is labelled that way on
+ * purpose - `nlMatch` scores words the rider chose, not tests they performed, so the
+ * percentages here are the floor the guided checks start from. If a number on this card
+ * ever reads as a verdict, the fix is the wording in `copy.diagnose.guess`, not a bolder
+ * claim: a rider who acts on a wrong guess comes back with a worse bike.
+ */
+
+/** Three rows is what a phone shows before the booking route scrolls off. The guide has the rest. */
+const MAX_PART_LINKS = 3;
+/** Enough alternatives to show the sentence was ambiguous without turning into the full list. */
+const MAX_OTHER_SUSPECTS = 3;
+
+/**
+ * The advice tints, and nowhere else.
+ *
+ * `advise()` returns a fact about the job; the color is how the card should feel about it,
+ * which is presentation and belongs here. A mistyped token renders as nothing at all, so
+ * the three of them stay next to the strings that name them in `copy.diagnose.guess.advice`.
+ */
+const ADVICE_TONE: Record<Advice, string> = {
+  diy: "var(--volt)",
+  "try-then-shop": "var(--warn)",
+  shop: "var(--danger)",
+};
+
+/** The small caps label each section of the card opens with, same shape as the wizard's. */
+const sectionTitle = {
+  fontSize: 11.5,
+  fontWeight: 700,
+  letterSpacing: "0.08em",
+  textTransform: "uppercase",
+  margin: "0 0 8px",
+} as const;
+
+export function QuickGuess({
+  sentence,
+  read,
+  onPick,
+}: {
+  sentence: string;
+  read: NlRead;
+  onPick: (s: Symptom) => void;
+}) {
+  const path = read.best;
+  if (!path) return null;
+
+  /* The engine orders a path by authored prior, which is right for the wizard. The number
+     printed here is the chance, so the card runs by that instead - bars that go up and down
+     for a reason the rider cannot see read as a bug rather than as a score. */
+  const ranked = [...path.causes].sort((a, b) => b.chance - a.chance);
+  const top = ranked[0];
+  if (!top) return null;
+
+  const { symptom } = path;
+  const g = copy.diagnose.guess;
+  const cat = categoryById.get(symptom.categoryId);
+  const accent = cat?.accent ?? "var(--volt)";
+  const tone = severityOf(top.cause);
+  const advice = advise(top.cause);
+  const adviceTone = ADVICE_TONE[advice];
+  /* The booking route is the answer when the honest advice is a bench job, and whenever
+     the sentence used one of the stop-riding words, whichever suspect it landed on. */
+  const booking = advice === "shop" || read.urgent;
+
+  const others = ranked.filter((c) => c.cause.id !== top.cause.id).slice(0, MAX_OTHER_SUSPECTS);
+
+  const parts = top.cause.fix?.parts ?? [];
+  const hiddenParts = Math.max(0, parts.length - MAX_PART_LINKS);
+  /* `rangeText` says "No parts needed" on a 0-0 estimate, which needs no price suffix. */
+  const [costLo, costHi] = top.cause.costEstUsd;
+  const s = site.service;
+
+  const brands = read.brands
+    .map((name) => site.brands.find((b) => b.name === name))
+    .filter((b): b is (typeof site.brands)[number] => !!b);
+
+  const context = [
+    `${g.ctxYou} ${sentence}`,
+    `${g.ctxPath} ${symptom.title}`,
+    `${g.ctxSuspect} ${top.cause.name} (${top.cause.id})`,
+  ].join("\n");
+
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      {read.urgent && (
+        <div
+          className="panel"
+          style={{
+            padding: "14px 16px",
+            borderColor: "color-mix(in oklab, var(--danger) 45%, transparent)",
+            background: "linear-gradient(180deg, color-mix(in oklab, var(--danger) 11%, var(--panel)), var(--panel))",
+          }}
+        >
+          <span style={{ ...sectionTitle, color: "var(--danger)", display: "block" }}>{g.urgentTitle}</span>
+          <p style={{ margin: 0, fontSize: 14.8, lineHeight: 1.68, color: "var(--danger-soft)" }}>{g.urgentBody}</p>
+        </div>
+      )}
+
+      <section
+        className="panel"
+        style={{
+          padding: 18,
+          borderColor: `color-mix(in oklab, ${tone} 30%, var(--line))`,
+        }}
+        aria-label={g.kicker}
+      >
+        <span className="t-kicker" style={{ "--tone": accent } as CSSProperties}>
+          {g.kicker}
+        </span>
+
+        <p className="muted" style={{ margin: "9px 0 0", fontSize: 13.4, lineHeight: 1.6 }}>
+          {g.youBefore} <span style={{ color: "var(--text-2)" }}>&ldquo;{sentence}&rdquo;</span>
+        </p>
+
+        <p style={{ margin: "14px 0 0", display: "flex", gap: 7, alignItems: "center", fontSize: 13.5, color: "var(--muted)" }}>
+          <span style={{ color: accent, display: "inline-flex", flex: "none" }}>
+            <CategoryIcon id={symptom.categoryId} size={16} />
+          </span>
+          <span>
+            {g.pathBefore} <Link to={`/guide/${symptom.slug}`} style={{ color: accent, fontWeight: 640, textDecoration: "none" }}>{symptom.title}</Link>
+          </span>
+        </p>
+
+        <h2 style={{ margin: "8px 0 0", fontSize: 20, fontWeight: 720, lineHeight: 1.3, letterSpacing: "-0.015em" }}>
+          {top.cause.name}
+        </h2>
+        <p style={{ margin: "6px 0 0", fontSize: 15, lineHeight: 1.6, color: "var(--text-2)", fontWeight: 550 }}>
+          {rich(top.cause.summary)}
+        </p>
+
+        <div style={{ marginTop: 12 }}>
+          <ConfidenceBar value={top.chance} accent={tone} />
+        </div>
+        <p className="muted" style={{ margin: "8px 0 0", fontSize: 13.2, lineHeight: 1.62, maxWidth: "64ch" }}>
+          {g.chanceNote}
+        </p>
+
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 15 }}>
+          <button type="button" className="btn btn-primary" onClick={() => onPick(symptom)}>
+            {g.checksBefore} {symptom.questions.length} {g.checksAfter}
+          </button>
+          <Link to={`/guide/${symptom.slug}`} className="btn btn-ghost">
+            {g.guideCta}
+          </Link>
+        </div>
+
+        {/*
+          The verdict on who holds the wrench is suppressed under an urgent reading, not
+          appended to it. `advise()` only knows the fault, so a sentence about smoke would
+          otherwise print "Yours, start with the cheapest check" three lines under "park the
+          bike" - and the rider leaves with whichever instruction they liked better. The
+          severity and tools chips below still say what kind of job it is.
+        */}
+        {!read.urgent && (
+          <div
+            style={{
+              marginTop: 16,
+              border: `1px solid color-mix(in oklab, ${adviceTone} 38%, transparent)`,
+              background: `color-mix(in oklab, ${adviceTone} 9%, transparent)`,
+              borderRadius: 12,
+              padding: "12px 14px",
+            }}
+          >
+            <span style={{ ...sectionTitle, color: adviceTone, display: "block" }}>{g.adviceTitle}</span>
+            <p style={{ margin: 0, fontSize: 14.6, lineHeight: 1.65, color: "var(--text-2)" }}>{g.advice[advice]}</p>
+          </div>
+        )}
+
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 15 }}>
+          <SeverityChip severity={top.cause.severity} />
+          <DiyChip level={top.cause.diyLevel} />
+          <Chip>{top.cause.timeEst}</Chip>
+          <Chip color={accent}>
+            {rangeText(top.cause.costEstUsd)}
+            {costLo !== 0 || costHi !== 0 ? ` ${copy.diagnose.inParts}` : ""}
+          </Chip>
+        </div>
+
+        <p className="muted" style={{ margin: "10px 0 0", fontSize: 13.4, lineHeight: 1.62, maxWidth: "66ch" }}>
+          {g.benchBefore}
+          {s.hourlyRateUsd}
+          {g.benchRate}
+          {s.calloutUsd} {g.benchFee} {s.dropoffTown} {g.benchDrop}
+        </p>
+        <p className="muted" style={{ margin: "6px 0 0", fontSize: 13.4, lineHeight: 1.62, maxWidth: "66ch" }}>
+          {g.benchHours}
+        </p>
+
+        {parts.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <h4 style={{ ...sectionTitle, color: "var(--muted)" }}>{g.partsTitle}</h4>
+            <Disclosure />
+            <div style={{ display: "grid", gap: 8 }}>
+              {parts.slice(0, MAX_PART_LINKS).map((p) => (
+                <PartLinkRow key={p.name} part={p} categoryId={symptom.categoryId} />
+              ))}
+            </div>
+            {hiddenParts > 0 && (
+              <p className="muted" style={{ margin: "9px 0 0", fontSize: 12.8, lineHeight: 1.6 }}>
+                {g.partsMoreBefore} {hiddenParts} {g.partsMoreAfter}{" "}
+                <Link to={`/guide/${symptom.slug}`} style={{ color: "var(--volt)", textDecoration: "none" }}>
+                  {symptom.guideTitle}
+                </Link>
+              </p>
+            )}
+          </div>
+        )}
+
+        {others.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <h4 style={{ ...sectionTitle, color: "var(--muted)" }}>{g.othersTitle}</h4>
+            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+              {others.map((o) => (
+                <li key={o.cause.id}>
+                  <div style={{ fontSize: 14.4, fontWeight: 610, lineHeight: 1.4, marginBottom: 5 }}>{o.cause.name}</div>
+                  <ConfidenceBar value={o.chance} accent={severityOf(o.cause)} />
+                </li>
+              ))}
+            </ul>
+            <p className="muted" style={{ margin: "10px 0 0", fontSize: 12.8, lineHeight: 1.6 }}>
+              {g.othersNote}
+            </p>
+          </div>
+        )}
+
+        {brands.length > 0 && (
+          <div style={{ marginTop: 16, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+            <h4 style={{ ...sectionTitle, color: "var(--muted)" }}>{g.brandKicker}</h4>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {brands.map((b) => (
+                <Chip key={b.id} color={accent}>
+                  {b.name} - {b.kind}
+                </Chip>
+              ))}
+            </div>
+            <p className="muted" style={{ margin: "9px 0 0", fontSize: 13.2, lineHeight: 1.62 }}>
+              {g.brandNote}{" "}
+              <Link to="/service" style={{ color: "var(--volt)", textDecoration: "none" }}>
+                {g.brandAskCta}
+              </Link>
+            </p>
+          </div>
+        )}
+      </section>
+
+      {booking && (
+        <div>
+          <h4 style={{ ...sectionTitle, color: "var(--muted)", margin: "0 0 4px" }}>{g.bookTitle}</h4>
+          <p className="muted" style={{ margin: "0 0 10px", fontSize: 13.4, lineHeight: 1.62 }}>
+            {g.bookNote}
+          </p>
+          <LeadForm symptomId={symptom.id} suspectId={top.cause.id} context={context} compact />
+        </div>
+      )}
+    </div>
+  );
+}

@@ -10,7 +10,7 @@ import { copy } from "../../data/copy";
  * The stars come from the owner's real ratings; the note is the customer's own
  * words, verbatim. Neither is generated here.
  */
-function parts(line: string): { stars: string; note: string } {
+export function parts(line: string): { stars: string; note: string } {
   const found = /^(★+)\s*(.*)$/.exec(line);
   return found ? { stars: found[1], note: found[2] } : { stars: "★★★★★", note: line };
 }

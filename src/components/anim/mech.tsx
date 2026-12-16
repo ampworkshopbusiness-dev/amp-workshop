@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SceneProps } from "./types";
-import { Caption, Controls, Fade, Knob, Picks, Readout, clamp, ramp, useDemo } from "./kit";
+import { Caption, Controls, Fade, Knob, Picks, Readout, clamp, ramp, useDemo, useReplay } from "./kit";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -24,6 +24,13 @@ const PAD_FACE = [
  * Closed hydraulic loop: lever, master cylinder, line, caliper, pads, rotor.
  * Pull the lever and watch what the fluid does with it - with air in the line
  * the same pull spends itself compressing gas instead of moving the pads.
+ *
+ * One pull, one delivery. The fluid dot used to run the length of the hose forever and
+ * the bubbles breathed on a 1.4s cycle, which turned a closed loop into a lava lamp. Now
+ * the dot leaves the master cylinder once and parks in the caliper, the static bubbles
+ * are sized by how hard the lever is being pulled - squeezed, which is exactly where your
+ * travel went - and one pocket of air travels with the fluid and lodges behind the pads,
+ * which is where air actually ends up.
  */
 export function BrakeHydraulic({ fault, label, compact }: SceneProps) {
   const initial = {
@@ -36,6 +43,7 @@ export function BrakeHydraulic({ fault, label, compact }: SceneProps) {
   const [face, setFace] = useState(initial.face);
   const [pull, setPull] = useState(initial.pull);
   const [wear, setWear] = useState(initial.wear);
+  const { host, replay } = useReplay();
 
   const airFrac = air === "none" ? 0 : air === "some" ? 0.35 : 0.7;
   const bubbles = air === "none" ? 0 : air === "some" ? 3 : 6;
@@ -47,10 +55,25 @@ export function BrakeHydraulic({ fault, label, compact }: SceneProps) {
   const dirty = face === "oily";
   const hot = fault === "overheat";
   const flowDur = clamp(1.6 - pull * 0.012, 0.5, 1.6);
+  /** gas is compressible and fluid is not: the pull is what squeezes them */
+  const squeeze = 1 - 0.45 * (pull / 100);
+
+  /** a point on the hose's cubic, so the air sits in the line rather than near it */
+  const onLine = (t: number) => {
+    const m = 1 - t;
+    return {
+      x: m ** 3 * 140 + 3 * m ** 2 * t * 172 + 3 * m * t ** 2 * 168 + t ** 3 * 196,
+      y: m ** 3 * 76 + 3 * m ** 2 * t * 76 + 3 * m * t ** 2 * 118 + t ** 3 * 118,
+    };
+  };
+
+  useEffect(() => {
+    replay();
+  }, [air, replay]);
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
         {/* lever + master */}
         <path
           d="M28 60 L74 74"
@@ -68,25 +91,53 @@ export function BrakeHydraulic({ fault, label, compact }: SceneProps) {
 
         {/* line */}
         <path d="M140 76 C172 76 168 118 196 118" stroke={STRUCT} strokeWidth="4" fill="none" strokeLinecap="round" />
-        {/* fluid flow */}
+        {/* fluid, sent once: parked at the caliper when the run is over */}
         {air === "none" && (
-          <circle r="2.6" fill={VOLT}>
-            <animateMotion dur={`${flowDur.toFixed(2)}s`} repeatCount="indefinite" path="M140 76 C172 76 168 118 196 118" />
-          </circle>
+          <g transform="translate(196 118)">
+            <circle r="2.6" fill={VOLT}>
+              <animateMotion
+                dur={`${flowDur.toFixed(2)}s`}
+                begin="indefinite"
+                calcMode="spline"
+                keyTimes="0;1"
+                keySplines="0.35 0 0.55 1"
+                fill="freeze"
+                path="M-56 -42 C-24 -42 -28 0 0 0"
+              />
+            </circle>
+          </g>
         )}
-        {Array.from({ length: bubbles }).map((_, i) => (
-          <circle
-            key={i}
-            cx={150 + i * 8}
-            cy={78 + i * 7}
-            r={3 + (i % 3) * 0.7}
-            fill={WARN}
-            opacity="0.75"
-            className="vw-pulse"
-          >
-            <animate attributeName="r" values={`${2.6 + (i % 3)};${5 + (i % 3)};${2.6 + (i % 3)}`} dur="1.4s" repeatCount="indefinite" />
-          </circle>
-        ))}
+        {Array.from({ length: bubbles }).map((_, i) => {
+          const p = onLine(0.12 + (i / Math.max(bubbles - 1, 1)) * 0.76);
+          return (
+            <circle
+              key={i}
+              cx={p.x.toFixed(1)}
+              cy={p.y.toFixed(1)}
+              r={(2.6 + (i % 3) * 0.7) * squeeze}
+              fill="none"
+              stroke={WARN}
+              strokeWidth="1.2"
+              opacity="0.9"
+            />
+          );
+        })}
+        {/* the pocket that makes it down to the caliper and stays there */}
+        {bubbles > 0 && (
+          <g transform="translate(196 118)">
+            <circle r="4" fill={WARN} opacity="0.55">
+              <animateMotion
+                dur="2.4s"
+                begin="indefinite"
+                calcMode="linear"
+                keyTimes="0;1"
+                keyPoints="0;1"
+                fill="freeze"
+                path="M-56 -42 C-24 -42 -28 0 0 0"
+              />
+            </circle>
+          </g>
+        )}
 
         {/* caliper */}
         <rect x="196" y="96" width="46" height="44" rx="8" fill="var(--well)" stroke={STRUCT} />
@@ -99,8 +150,9 @@ export function BrakeHydraulic({ fault, label, compact }: SceneProps) {
         {/* rotor */}
         <rect x="250" y="94" width="7" height="52" rx="3" fill={hot ? DANGER : "var(--muted-3)"} />
         <path d="M253 88 V152" stroke={FRAME} strokeWidth="1" strokeDasharray="3 3" />
+        {/* how hard the pads are actually on the disc - a standing line, not a throb */}
         {clampForce > 60 && (
-          <path d="M250 96 V144" stroke={WARN} strokeWidth="2" className="vw-pulse" opacity="0.6" />
+          <path d="M250 96 V144" stroke={WARN} strokeWidth="2" opacity={(0.2 + clampForce / 160).toFixed(2)} />
         )}
 
         {/* piston arrows */}
@@ -169,6 +221,13 @@ const LOOSE = [
  * Rotor truth and pad clearance, viewed from behind the disc. Spin it and add
  * runout: the shake is tied to the rotation, so you can see the one-tick-per-
  * revolution rub that a warped disc makes.
+ *
+ * The disc got two motions and needed one. `vw-shake` slid the whole rotor left and right
+ * on the same clock as the spin, which is not what runout looks like from behind and reads
+ * as a screen glitch; it is gone. What stays is the tick at the pad, phase-locked to the
+ * spin because both run on `dur` - the flash and the high spot arrive at the pad on the same
+ * frame, and that coincidence *is* the diagnosis. A loose hub or caliper is now drawn as a
+ * position it ends up in rather than a pulse hung over it.
  */
 export function RotorRub({ fault, label, compact }: SceneProps) {
   const initial = {
@@ -179,49 +238,100 @@ export function RotorRub({ fault, label, compact }: SceneProps) {
   const [runout, setRunout] = useState(initial.runout);
   const [rpm, setRpm] = useState(initial.rpm);
   const [loose, setLoose] = useState(initial.loose);
+  const { host, replay } = useReplay();
 
   const spin = rpm >= 1;
   const dur = clamp(180 / Math.max(rpm, 1), 0.35, 30);
   const bent = runout > 0.15;
   const gap = Math.max(0, 0.3 - runout);
+  /** runout drawn as the distance it is, in the only direction the pad can feel it */
+  const wander = runout * 14;
+
+  useEffect(() => {
+    replay();
+  }, [loose, replay]);
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
-        {/* rotor face */}
-        <circle
-          cx="150"
-          cy="94"
-          r="62"
-          fill="var(--well-deep)"
-          stroke={bent ? WARN : STRUCT}
-          strokeWidth="2.5"
-          className={bent && spin ? "vw-shake" : undefined}
-          style={bent && spin ? { animationDuration: `${dur.toFixed(2)}s` } : undefined}
-        />
-        <circle cx="150" cy="94" r="20" fill="var(--well)" stroke={FRAME} strokeWidth="2" />
-        <g className={spin ? "vw-spin" : undefined} style={spin ? { animationDuration: `${dur.toFixed(2)}s` } : undefined}>
-          {/* 6-bolt */}
-          {Array.from({ length: 6 }).map((_, i) => {
-            const a = (i / 6) * Math.PI * 2;
-            return <circle key={i} cx={150 + Math.cos(a) * 13} cy={94 + Math.sin(a) * 13} r="2.6" fill={STRUCT} />;
-          })}
-          {/* vents */}
-          {Array.from({ length: 12 }).map((_, i) => {
-            const a = (i / 12) * Math.PI * 2;
-            return (
-              <rect
-                key={i}
-                x={150 + Math.cos(a) * 46 - 2}
-                y={94 + Math.sin(a) * 46 - 5}
-                width="4"
-                height="10"
-                rx="2"
-                fill="var(--panel-2)"
-                transform={`rotate(${(a * 180) / Math.PI} ${150 + Math.cos(a) * 46} ${94 + Math.sin(a) * 46})`}
-              />
-            );
-          })}
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+        {/*
+         * What runout means seen from behind: the disc sweeps a circle bigger than itself,
+         * and the moment that envelope reaches past the pad you have a rub. Ghosted because
+         * it is a path, not a part.
+         */}
+        {bent && (
+          <circle
+            cx="150"
+            cy="94"
+            r={(62 + wander).toFixed(1)}
+            fill="none"
+            stroke={FRAME}
+            strokeWidth="1"
+            strokeDasharray="3 4"
+            opacity="0.85"
+          />
+        )}
+        <g transform={loose === "axle" ? `translate(${wander.toFixed(1)} 0)` : undefined}>
+          {loose === "axle" && (
+            <animateTransform
+              attributeName="transform"
+              type="translate"
+              values={`0 0;${(wander + 1.5).toFixed(1)} 0;${wander.toFixed(1)} 0`}
+              keyTimes="0;0.7;1"
+              dur="0.9s"
+              begin="indefinite"
+              fill="freeze"
+            />
+          )}
+          {/* rotor face */}
+          <circle cx="150" cy="94" r="62" fill="var(--well-deep)" stroke={bent ? WARN : STRUCT} strokeWidth="2.5" />
+          <circle cx="150" cy="94" r="20" fill="var(--well)" stroke={FRAME} strokeWidth="2" />
+          <g className={spin ? "vw-spin" : undefined} style={spin ? { animationDuration: `${dur.toFixed(2)}s` } : undefined}>
+            {/* 6-bolt */}
+            {Array.from({ length: 6 }).map((_, i) => {
+              const a = (i / 6) * Math.PI * 2;
+              return <circle key={i} cx={150 + Math.cos(a) * 13} cy={94 + Math.sin(a) * 13} r="2.6" fill={STRUCT} />;
+            })}
+            {/* vents */}
+            {Array.from({ length: 12 }).map((_, i) => {
+              const a = (i / 12) * Math.PI * 2;
+              return (
+                <rect
+                  key={i}
+                  x={150 + Math.cos(a) * 46 - 2}
+                  y={94 + Math.sin(a) * 46 - 5}
+                  width="4"
+                  height="10"
+                  rx="2"
+                  fill="var(--panel-2)"
+                  transform={`rotate(${(a * 180) / Math.PI} ${150 + Math.cos(a) * 46} ${94 + Math.sin(a) * 46})`}
+                />
+              );
+            })}
+          </g>
+          {/*
+           * The high spot, carried round with the disc, in its own spinning group: `.vw-spin`
+           * turns about the content's bounding box, so a mark parked on the rim would move
+           * that box and set the whole disc orbiting off-centre. Same `dur`, mounted in the
+           * same commit, so the two stay in phase - and the spot meets the pad on the frame
+           * the tick fires. Break that agreement and the one-per-turn story stops being true.
+           */}
+          {bent && (
+            <g
+              className={spin ? "vw-spin" : undefined}
+              style={
+                spin
+                  ? {
+                      transformBox: "view-box",
+                      transformOrigin: "150px 94px",
+                      animationDuration: `${dur.toFixed(2)}s`,
+                    }
+                  : undefined
+              }
+            >
+              <path d="M212 88 l5 6 l-5 6" stroke={WARN} strokeWidth="1.6" fill="none" />
+            </g>
+          )}
         </g>
 
         {/* pads either side with the running gap called out */}
@@ -231,7 +341,20 @@ export function RotorRub({ fault, label, compact }: SceneProps) {
         <text x="228" y="96" fill={bent ? DANGER : VOLT} fontSize="9" fontFamily="var(--font-mono)">
           {bent ? "contact" : `${gap.toFixed(2)} mm`}
         </text>
-        <rect x="224" y="76" width="16" height="38" rx="4" fill="var(--well)" stroke={STRUCT} />
+        <g transform={loose === "caliper" ? `translate(${wander.toFixed(1)} 0)` : undefined}>
+          {loose === "caliper" && (
+            <animateTransform
+              attributeName="transform"
+              type="translate"
+              values={`0 0;${(wander + 1.5).toFixed(1)} 0;${wander.toFixed(1)} 0`}
+              keyTimes="0;0.7;1"
+              dur="0.9s"
+              begin="indefinite"
+              fill="freeze"
+            />
+          )}
+          <rect x="224" y="76" width="16" height="38" rx="4" fill="var(--well)" stroke={STRUCT} />
+        </g>
 
         {/* the tick: once per revolution, at the moment the high spot passes the pad */}
         {bent && spin && (
@@ -246,12 +369,18 @@ export function RotorRub({ fault, label, compact }: SceneProps) {
           </circle>
         )}
 
-        {/* wobble indicator */}
+        {/* how much the disc is off by, called out the way you would write it on the bike */}
         {runout > 0.05 && (
-          <g className="vw-pulse">
-            <path d="M208 62 q10 8 0 16" stroke={DANGER} strokeWidth="1.6" fill="none" />
-            <text x="196" y="56" fill={DANGER} fontSize="8.5" fontFamily="var(--font-mono)">
-                            {`wobble ${runout.toFixed(2)} mm`}
+          <g>
+            <path
+              d={`M${(150 + 62 + wander).toFixed(1)} 66 V48 h32`}
+              stroke={DANGER}
+              strokeWidth="0.9"
+              fill="none"
+              strokeDasharray="2 3"
+            />
+            <text x="196" y="44" fill={DANGER} fontSize="8.5" fontFamily="var(--font-mono)">
+              {`wobble ${runout.toFixed(2)} mm`}
             </text>
           </g>
         )}
@@ -259,7 +388,7 @@ export function RotorRub({ fault, label, compact }: SceneProps) {
         {/* axle */}
         <path d="M40 94 H110" stroke={STRUCT} strokeWidth="4" strokeLinecap="round" />
         {loose === "axle" && (
-          <g className="vw-pulse">
+          <g>
             <path d="M96 76 l-10 -10 M96 112 l-10 10" stroke={DANGER} strokeWidth="2.4" strokeLinecap="round" />
             <text x="46" y="140" fill={DANGER} fontSize="9" fontFamily="var(--font-mono)">
               hub sliding in the frame
@@ -267,7 +396,7 @@ export function RotorRub({ fault, label, compact }: SceneProps) {
           </g>
         )}
         {loose === "caliper" && (
-          <g className="vw-pulse">
+          <g>
             <path d="M232 70 l-8 -8 M232 118 l-8 8" stroke={DANGER} strokeWidth="2.4" strokeLinecap="round" />
             <text x="196" y="134" fill={DANGER} fontSize="9" fontFamily="var(--font-mono)">
               caliper shifting when you brake
@@ -324,7 +453,17 @@ const SCREEN = [
   { id: "code", label: "error code" },
 ] as const;
 
-/** Head unit mock. Set the pack, the speed and the assist level, then break the link and see what changes. */
+/**
+ * Head unit mock. Set the pack, the speed and the assist level, then break the link and
+ * see what changes.
+ *
+ * The pack bar used to drain to 55% and refill on a six-second loop, which is not a
+ * symptom of anything - a display does not recharge your battery by being looked at. It now
+ * reads the pack it is wired to. What does repeat is the fault the reader picked: a
+ * flickering screen is defined by coming back, so the dropout runs on a long, uneven clock
+ * (lit, lit, out, lit) instead of the shared 1.5s pulse that made every warning on the site
+ * throb at the same rate.
+ */
 export function DisplayMock({ fault, label, compact }: SceneProps) {
   const initial = {
     mode:
@@ -345,10 +484,15 @@ export function DisplayMock({ fault, label, compact }: SceneProps) {
   const [battery, setBattery] = useState(initial.battery);
   const [speed, setSpeed] = useState(initial.speed);
   const [assist, setAssist] = useState(initial.assist);
+  const { host, replay } = useReplay();
 
   const blank = mode === "blank";
   const flicker = mode === "flicker" || mode === "brownout";
   const code = mode === "code";
+
+  useEffect(() => {
+    replay();
+  }, [mode, replay]);
 
   /**
    * What the screen shows. Opened, that is whatever the knobs are set to; as a
@@ -372,10 +516,28 @@ export function DisplayMock({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
         <rect x="88" y="40" width="144" height="90" rx="14" fill="var(--well)" stroke={STRUCT} strokeWidth="2" />
         <rect x="100" y="52" width="120" height="66" rx="8" fill="var(--bg)" stroke={FRAME} />
-        <g className={flicker ? "vw-pulse" : undefined}>
+        <g opacity="1">
+          {mode === "flicker" && (
+            <animate
+              attributeName="opacity"
+              values="1;1;0.35;1;1"
+              keyTimes="0;0.58;0.64;0.72;1"
+              dur="3.6s"
+              repeatCount="indefinite"
+            />
+          )}
+          {mode === "brownout" && (
+            <animate
+              attributeName="opacity"
+              values="1;1;0.4;0.4;1"
+              keyTimes="0;0.26;0.44;0.62;1"
+              dur="6.4s"
+              repeatCount="indefinite"
+            />
+          )}
           {code ? (
             <>
               <text x="160" y="82" textAnchor="middle" fill={DANGER} fontSize="22" fontFamily="var(--font-mono)" fontWeight="600">
@@ -400,14 +562,7 @@ export function DisplayMock({ fault, label, compact }: SceneProps) {
               {/* pack */}
               <rect x="186" y="66" width="24" height="12" rx="3" fill="none" stroke={STRUCT} strokeWidth="1.2" />
               <rect x="210" y="70" width="2.5" height="4" fill={STRUCT} />
-              <rect x="188" y="68" width={packWidth} height="8" rx="1.5" fill={pack < 20 ? DANGER : VOLT}>
-                <animate
-                  attributeName="width"
-                  values={`${packWidth.toFixed(1)};${(packWidth * 0.55).toFixed(1)};${packWidth.toFixed(1)}`}
-                  dur="6s"
-                  repeatCount="indefinite"
-                />
-              </rect>
+              <rect x="188" y="68" width={packWidth} height="8" rx="1.5" fill={pack < 20 ? DANGER : VOLT} />
               {/* assist bars */}
               <text x="112" y="94" fill="var(--muted-3)" fontSize="8" fontFamily="var(--font-mono)">
                                 {`assist ${level}`}
@@ -436,9 +591,9 @@ export function DisplayMock({ fault, label, compact }: SceneProps) {
           strokeDasharray={blank ? "3 3" : undefined}
         />
         {!blank && (
-          <circle cx="160" r="2.6" fill={VOLT}>
-            <animate attributeName="cy" values="150;170" dur="0.8s" repeatCount="indefinite" />
-            <Fade dur="0.8s" />
+          <circle cx="160" cy="170" r="2.6" fill={VOLT}>
+            <animate attributeName="cy" values="150;170" dur="0.8s" begin="indefinite" fill="freeze" />
+            <Fade dur="0.8s" begin="indefinite" />
           </circle>
         )}
         <text x="176" y="164" fill={blank ? DANGER : "var(--muted-2)"} fontSize="8.5" fontFamily="var(--font-mono)">
