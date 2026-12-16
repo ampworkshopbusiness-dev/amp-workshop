@@ -9,6 +9,8 @@ import { VehicleChips } from "../components/ui/AlsoVehicles";
 import type { AnimationKey } from "../data/types";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
+import { discountVisitFee, visitFeeDiscount } from "../config/benefits";
+import { useEntitlement } from "../components/money/PremiumGate";
 
 /** The owner's own listing - the source of the bench photo and the lead flow. */
 const MARKETPLACE_URL = "https://www.facebook.com/marketplace/item/2758751707890862";
@@ -43,9 +45,19 @@ const BAND_STRIP: Record<string, { animation: AnimationKey; fault?: string; labe
 
 export function Service() {
   const s = site.service;
+  const { member } = useEntitlement();
+  const memberPlan = member.active ? member.plan : null;
+  /* An entitlement can carry a plan string the discount table does not know - "unknown"
+     is what the webhook stores for a subscription that did not start at /api/checkout -
+     and those numbers are billed at the standard fee. The note below has to be gated on
+     a discount actually existing, not on a plan label being present, or it promises a
+     saving on top of prices that have none. */
+  const memberDiscount = visitFeeDiscount(memberPlan) > 0;
   // The second worked example needs the fee at the edge of the radius, so it goes
   // through the same helper the coverage card uses rather than a typed-out figure.
-  const farFee = visitFee(s.radiusMiles, s.calloutUsd);
+  const standardFarFee = visitFee(s.radiusMiles, s.calloutUsd);
+  const farFee = discountVisitFee(standardFarFee, memberPlan);
+  const nearFee = discountVisitFee(s.calloutUsd, memberPlan);
   /**
    * A drop-off has no fee term, so the sum drops it instead of writing `+ $0`.
    * The absent number is the point of that row.
@@ -193,7 +205,7 @@ export function Service() {
         */}
         <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
           {[
-            { l: copy.service.exampleNear, fee: s.calloutUsd },
+            { l: copy.service.exampleNear, fee: nearFee },
             { l: copy.service.exampleFar, fee: farFee },
             { l: copy.service.exampleDropoff, fee: 0 },
           ].map((row) => (
@@ -217,6 +229,11 @@ export function Service() {
           ))}
         </div>
         <p className="muted" style={{ fontSize: 13.5, margin: "8px 0 0" }}>{copy.service.exampleTail}</p>
+        {memberDiscount && (
+          <p style={{ color: "var(--volt)", fontSize: 13.5, margin: "8px 0 0" }}>
+            {copy.service.memberPricesShown}
+          </p>
+        )}
 
         <p className="muted" style={{ fontSize: 14.5, lineHeight: 1.7, margin: "14px 0 0", maxWidth: "66ch" }}>
           {copy.service.pastRadiusBefore} {s.radiusMiles} {copy.service.pastRadiusAfter}{" "}

@@ -30,12 +30,10 @@ export const copy = {
     /** The header's primary action, rendered as a button rather than a tab. */
     cta: "Start diagnosis",
     items: [
-      { to: "/library", label: "Symptoms", tone: "var(--cyan)" },
-      { to: "/codes", label: "Error codes", tone: "var(--warn)" },
+      { to: "/library", label: "Symptoms library", tone: "var(--cyan)" },
       { to: "/labs", label: "Simulation", tone: "var(--violet)" },
       { to: "/service", label: "Repair service", tone: "var(--volt)" },
       { to: "/passes", label: "Membership", tone: "var(--rose)" },
-      { to: "/stamps", label: "Stamp card", tone: "var(--cyan)" },
     ],
     /*
      * The member's page, kept out of `items` on purpose: it renders as its own icon
@@ -197,13 +195,36 @@ export const copy = {
   },
 
   library: {
-    h1: "Symptom library",
+    h1: "Symptoms library",
     /** The three counts are derived from the corpus, so the sentence is split around them. */
     ledeAfterFirst: "problems,",
     ledeAfterSecond: "checks,",
     ledeAfter:
       "causes. Each one is a step-by-step check.",
-    codesTab: "Error codes",
+    /**
+     * The `/codes` pathway, as a block of its own above the first category group.
+     *
+     * The banner's whole job is the distinction, so the copy states it: the library
+     * underneath takes descriptions, the code reference takes what the dash printed and
+     * sorts it by brand. Both figures are read from `coverage.codes` and `codeGroups`
+     * rather than typed, and each label sits after its number instead of inside one
+     * sentence - a reword cannot strand a count, and a typed count here would go on
+     * advertising a number the reference stopped holding. The second figure is the same
+     * `codeGroups.length` that `/codes` prints beside `codes.formatsChip`, so the two
+     * labels have to keep describing one thing.
+     *
+     * `blurb` rather than `body`: `body` is in `STRUCTURAL_KEYS`, so the editing panel
+     * would show this sentence and refuse to let the owner change it.
+     */
+    codesBanner: {
+      kicker: "Error code library",
+      h: "Got a code, not a symptom?",
+      blurb:
+        "Everything below is something the bike does, which is why you describe it and I walk you through it. A code is the controller's own words for the same fault, and it is listed by brand instead. If you have a number, or a count of blinks, that page is the quicker way in.",
+      codesCount: "codes written up",
+      brandsCount: "brand formats",
+      cta: "Open the code library",
+    },
     chipCommon: "Common",
     chipUrgent: "Don't ignore",
     checksCount: "checks",
@@ -221,6 +242,15 @@ export const copy = {
   codes: {
     h1: "E-bike error codes",
     lead: "What the screen is reporting, and the test that tells you whether it is real.",
+    /**
+     * The way out for someone who came looking for a code they do not actually have. The
+     * only other link back to the symptom library is a ghost button under the last section,
+     * past every mechanism and every brand table on the page - a rider would have to read
+     * the whole reference to find the door. Kept as two leaves so the question and the
+     * action can be reworded apart.
+     */
+    noCodeLead: "Nothing on the screen to type in?",
+    noCodeCta: "Go by symptom instead",
     /** Chips: the counts come from `codes.ts`, the words are here. */
     mechanismsChip: "fault mechanisms explained",
     sourcedMiddle: "of",
@@ -1157,7 +1187,7 @@ export const copy = {
     lead: "Finding out what's wrong stays free. The membership is for the jobs where knowing the fault isn't the same as being able to do it: the teardown, the readings, the tightening order, and someone to ask when yours doesn't match.",
     noticeLead: "Cancel anytime.",
     noticeBody:
-      "Billed by Stripe. 10% off labor on any repair while a membership runs - 12% on the yearly plan - and email replies on your own diagnosis.",
+      "Billed by Stripe. 10% off the visit fee on a monthly plan and 15% on a yearly plan, plus email replies on your own diagnosis.",
     /** Shown only when the deployment has no Stripe keys, so no button is dead. */
     notReadyLead: "Checkout is not open on this deployment yet.",
     notReadyBody:
@@ -1199,11 +1229,11 @@ export const copy = {
         name: "Monthly",
         price: "$12 / month",
         tone: "var(--volt)",
-        line: "The guides, the discount, and a person to ask.",
+        line: "The guides, the visit-fee discount, and a person to ask.",
         includes: [
           "Every paid teardown, now and later",
           "Test readings and connector pinouts",
-          "10% off labor on any repair",
+          "10% off the visit fee on any mobile repair",
           "Fresh five-stamp card every six months",
           "Email replies on your own diagnosis",
         ],
@@ -1218,7 +1248,7 @@ export const copy = {
         includes: [
           "Everything in the monthly plan",
           "3.75 months free over the year",
-          "12% off labor on any repair",
+          "15% off the visit fee on any mobile repair",
           "Two six-month cards; card 2 starts with a free stamp",
           "Email replies on your own diagnosis",
         ],
@@ -1252,7 +1282,34 @@ export const copy = {
     previewCta: "Open my stamp card",
     previewNote: "No app, no QR scanner and no Apple Wallet. Your code works on the website.",
     accountCta: "Back to account",
-    membershipCta: "Membership plans",
+    /** /stamps is a detour off both pages that link it, so the pair both read as a way back. */
+    membershipCta: "Back to membership",
+    /*
+     * The membership page's copy of the card. `cardNotes` restate, in buying terms, the card
+     * counts `passes.tiers[].includes` already lists beside each price: change a plan's card
+     * length there and these lines go stale on the page that explains what the card pays out.
+     */
+    previewLadderTitle: "Which card each plan gets",
+    previewLadderLead: "Same three unlocks, different amounts. The plan picks the ladder, not the card.",
+    /** Nothing to open yet, so the button promises a start rather than a card. Both go to /stamps. */
+    previewCtaNew: "Get a stamp card",
+    previewSavedNote: "This browser has a code, or a sign-in that carries one, so the card opens straight away.",
+    previewNewNote: "No code here yet. The card page opens with the ways to get one.",
+    cardNotes: {
+      free: "One five-stamp trial card.",
+      monthly: "A fresh five-stamp card every six months.",
+      yearly: "Two six-month cards; card 2 starts with a free stamp.",
+    },
+    /*
+     * /stamps is reached from the membership page and from the account page, and now from
+     * nowhere else - the nav tab is gone. These two lines say which of the two the reader is
+     * standing on, and that the page they came from is one tap behind them.
+     */
+    fromPassesBody:
+      "You came from the membership page. Your plan sets this card's ladder — the card itself is open to everyone, free plan included.",
+    arrivedBody: "The card lives on this page and your code opens it. Back out to your account or to the membership plans.",
+    /** The card block's own heading: the page h1 is already `title`, and repeating it read as a bug. */
+    currentCardTitle: "The card the bench stamps",
     tiers: {
       free: "Free card",
       monthly: "Monthly card",
@@ -1299,7 +1356,7 @@ export const copy = {
     rulesTitle: "Good to know",
     rules: [
       "Parts are extra on free-labor rewards.",
-      "A stamp reward replaces the membership discount for that job; the two do not stack.",
+      "A stamp reward cancels labour. The membership discount lowers the visit fee. A job can use both.",
       "The shop adds stamps and confirms rewards from its private panel.",
     ],
     historyTitle: "Card history",
@@ -1316,9 +1373,28 @@ export const copy = {
     loading: "Loading your stamp card…",
     retry: "Try again",
     emptyTitle: "Open a stamp card",
-    emptyBody: "Save a bike or sign in with Google. Your card follows that account on this website.",
+    emptyBody:
+      "A card starts when you save a bike or sign in with Google. Either way you end up with a six-character code, and that code is what the bench stamps.",
     saveBikeCta: "Save a bike",
     signInCta: "Sign in with Google",
+    /*
+     * Someone can arrive here with a code written on a job slip and no saved bike on this
+     * phone. The box hands that code to the same lookup the message dock uses, so there is
+     * one way in rather than a second half-remembered one.
+     */
+    useCodeTitle: "Already have a code?",
+    useCodeBody: "Type the six characters from the bench and this page loads that card.",
+    useCodeCta: "Open that card",
+    useCodeBusy: "Opening…",
+    /** Kept beside the free card's own ladder so the page cannot imply a plan is needed. */
+    emptyFreeNote: "No membership needed for a card. A plan changes the ladder, not whether you have one.",
+    /*
+     * Two programs on two different bill lines, which is the thing a reader cannot infer from
+     * either page alone: the ladder cancels labour and the membership lowers the visit fee, so
+     * neither one cancels the other. This sentence has to keep agreeing with the second entry of
+     * `rules` above, because `/passes` is where someone decides what the card is worth.
+     */
+    previewStackNote: "Stamp rewards cancel labour and the membership discount lowers the visit fee, so one job can use both.",
     rewards: {
       free: {
         two: "5% off labor",
@@ -1367,37 +1443,58 @@ export const copy = {
   },
 
   account: {
+    kicker: "Member area",
     h1: "Your account",
-    lead: "Your membership and saved bike live here. Your stamp card has its own page.",
+    lead:
+      "Your membership, your saved bike and your stamp card. The status below is read live from Stripe each time you open this page.",
     stampJump: "Open my stamp card",
-    signedOutTitle: "No membership on this browser.",
-    signedOutBody:
-      "If you paid on another device, open the receipt from Stripe on that device, or *write to me* and I'll sort it out.",
-    joinCta: "Show me more",
-    notConfiguredTitle: "Billing is not set up yet.",
-    notConfiguredBody:
-      "The Stripe keys have not been added to this deployment, so there is nothing to manage here.",
+
+    /* ------------------------------------------------------------ the state */
+    statusKicker: "Membership",
     planMonthly: "Monthly",
     planYearly: "Yearly",
+    /** What we can honestly call a subscription whose price is not one of ours. */
     planUnknown: "Membership",
     statusActive: "Active",
     statusTrialing: "Trialing",
     statusPastDue: "Payment needs attention",
-    statusCanceled: "Cancelled",
+    statusCanceled: "Canceled",
     statusUnpaid: "Unpaid",
-    statusIncomplete: "Incomplete",
+    statusIncomplete: "Not finished",
     statusNone: "No membership",
-    statusUnverified: "Active, not re-checked",
+    statusUnverified: "Active, last checked earlier",
     renewsOn: "Renews on",
     endsOn: "Access ends on",
-    daysLeft: "days left in this period",
-    cancelsOn: "Cancels on",
+    /**
+     * Two leaves instead of one so "1 day left" is still English. The number beside them is
+     * counted from the subscription's own period end, never from these strings.
+     */
+    daysLeftOne: "day left in this period",
+    daysLeftMany: "days left in this period",
+    renewsUnknown:
+      "Stripe has not sent a renewal date for this subscription. Nothing changed on your account - press Check again in a moment.",
+    unverifiedNote:
+      "Stripe could not be reached for this read, so what you see is what the site last confirmed. Your access stands, and the next check re-reads it.",
     cancelsBody: "You keep access until then. Nothing else is charged.",
+    notConfiguredTitle: "Billing is not set up yet.",
+    notConfiguredBody:
+      "The Stripe keys have not been added to this deployment, so there is nothing to manage here.",
+
+    /* ---------------------------------------------------------- running it */
     cancelCta: "Cancel at period end",
-    resumeCta: "Keep membership",
+    /** Sits between the tap and the call, so the consequence is read before it happens. */
+    cancelAsk:
+      "This only stops the next payment. You keep everything above until it runs out, and one tap here puts it back.",
+    cancelConfirmCta: "Yes, stop renewals",
+    cancelKeepCta: "Never mind",
+    resumeCta: "Restart renewals",
+    resumeNote: "Renewals start again from the date above. This does not charge you today.",
     changeToMonthly: "Switch to monthly",
     changeToYearly: "Switch to yearly",
-    changeNote: "A plan change is prorated on the next invoice.",
+    changeNote: "A plan change is prorated on the next invoice rather than charged today.",
+    /** The recovery for a subscription the site cannot price-match - see `visitFeeDiscount`. */
+    switchUnknownNote:
+      "This subscription did not start at the join button, so the site cannot tell monthly from yearly. Picking one sets it to a known price; the change is prorated on the next invoice.",
     busy: "Working…",
     errorLead: "That did not work.",
     emailLead: "Receipts go to",
@@ -1407,13 +1504,37 @@ export const copy = {
     savedNote: "Saved. Stripe has the change.",
     pastDueNote:
       "Stripe will retry the card. If it keeps failing, update the card from the receipt email or write to me.",
+
+    /* -------------------------------------------------------- what it buys */
+    welcomeTitle: "Welcome to the bench.",
+    welcomeBody:
+      "Every paid teardown, connector pinout and test reading on the site is open on this browser, and you can write to me about your own diagnosis and get an answer.",
+    /**
+     * These restate the two rates in `VISIT_FEE_DISCOUNT` (`src/config/benefits.ts`) in
+     * words. Which line is shown is still decided by `visitFeeDiscount(plan)`, so a stale
+     * number here misreports the size of the discount but cannot promise one the code
+     * would not honour.
+     */
+    discountMonthly: "The visit fee is 10% lower on the monthly plan.",
+    discountYearly: "The visit fee is 15% lower on the yearly plan.",
+    discountUnknown:
+      "No visit-fee discount is applied yet, because the site cannot match this subscription to one of its two plan prices. The paid guides are open either way.",
+
+    /* ---------------------------------------------------- not a member here */
+    signedOutTitle: "This browser is not a member browser yet.",
+    signedOutBody:
+      "The free half of the site works either way - the diagnosis, the labs, the stamp card. Paid on your phone or another computer? Sign in below and this page picks the membership back up.",
+    signedInTitle: "Signed in, nothing running.",
+    signedInBody:
+      "Nothing is being billed and nothing is owed. Your saved bike, your stamp card and the free diagnosis are all still here.",
     endedTitle: "This membership has ended.",
     endedBody: "The paid guides are closed on this browser. The free diagnosis is unchanged.",
+    joinCta: "See the membership",
 
     /* ------------------------------------------------- sign in from anywhere */
     googleCta: "Sign in with Google",
     googleNote:
-      "Paid on another device? Sign in with the Google account you paid with and this browser becomes a **member browser**. Nothing is stored here about your Google account - the site only asks Stripe whether that email has a running membership.",
+      "Nothing about your Google account is stored here - the site only asks Stripe whether that email has a running membership.",
     googleUnconfigured: "Sign-in with Google is not wired up on this deployment yet.",
     googleSignedInNote: "Signed in. This browser now has your membership.",
     googleNoMember:
@@ -1425,27 +1546,52 @@ export const copy = {
     signedInAsLead: "Signed in as",
     /** The buy-now block for a signed-in visitor without a running plan. */
     plansLead: "Start a membership on this browser:",
-    plansNote: "Stripe handles the card. The membership appears here the moment the payment clears.",
+    plansNote:
+      "Stripe opens in this tab and returns you to the membership page. Come back here to manage it after that.",
     signOutCta: "Sign out on this device",
     signOutNote:
       "Signing out only clears this browser. The membership itself lives with Stripe and can be signed back in from any device.",
     /** Opens Google's account picker: pick another account and the site re-checks Stripe for it. */
     switchAccountCta: "Switch account",
+    browserKicker: "This browser",
 
-    /* ------------------------------------------------------------- welcome */
-    welcomeTitle: "Welcome to the bench.",
-    welcomeBody:
-      "You're in. Here is the *ten-second* version of what changed: **every paid teardown on the site is open**, repairs are **10% off labor** while you're a member (**12% on yearly**), and you can write to me about your own diagnosis and get an answer.",
+    /* --------------------------------------------------------- your things */
+    threadTitle: "Your bike, your card, your messages",
+    rowBike: "Saved bike",
+    bikeOn: "Saved on this device. The code is inside the messages button, and typing it on another computer brings the bike back.",
+    bikeOff: "Nothing saved on this device yet. The labs keep your settings until you save them.",
+    bikeCta: "Open the labs",
+    rowCard: "Stamp card",
+    stampNote: "The card has its own page and opens with the same code, on any device.",
+    rowThread: "Messages with me",
+    threadDockNote: "The thread is the button at the bottom of every page.",
+    /** Only the noun lives here; the count comes from what this device actually holds. */
+    replyNounOne: "unread reply",
+    replyNounMany: "unread replies",
+    threadChecking: "Looking for the saved bike that belongs to your email…",
+    threadRestored: "Found it - your saved bike and the thread are on this device now.",
+    threadMissing: "No saved bike is linked to your email yet. Save one in the labs and it follows your sign-in.",
+    threadStart: "Start a saved bike",
+    threadLinkCta: "Link this device's saved bike to my email",
+    threadLinked: "Linked. Your saved bike now follows your sign-in.",
+    threadLinkError: "That link did not save. Your bike is still on this device - try once more.",
+    /** A lookup that never answered is not the same as a bike that was never linked. */
+    threadLookupError:
+      "That search did not finish. Nothing is wrong with your saved bike - press Check again to look once more.",
+    threadNote:
+      "A saved bike belongs to a six-character code, not to a login. Linking it to your email is what lets a new device find it.",
+    /* ------------------------------------------------------- loading, broken */
+    loadingTitle: "Checking this browser.",
+    loadingBody: "Asking Stripe what this browser is entitled to, and reading what is saved here.",
+    brokenTitle: "This page could not read your membership.",
+    brokenBody:
+      "That is my server or Stripe being unreachable, not anything you did. Nothing on your account changed. The receipt email from Stripe has the same dates if you need them now.",
+    retryCta: "Try again",
+
+    /* ---------------------------------------------------- the two hand-drawn */
     welcomeTourCta: "Show me around",
     sceneMember: "The ride you're keeping on the road",
     sceneGuest: "Every pack starts with a free diagnosis",
-    threadTitle: "Your saved bike and messages",
-    threadRestored: "Found it - your saved bike and message thread are on this device now.",
-    threadMissing: "No saved bike is linked to your email yet.",
-    threadLinkCta: "Link this device's saved bike to my email",
-    threadLinked: "Linked. Your saved bike now follows your sign-in.",
-    threadStart: "Start a saved bike",
-    threadNote: "The labs and the message thread save against a code this browser used to hold. With a sign-in, they follow the email instead.",
   },
 
   /** The one-time walk-around after a purchase or a first sign-in. */
@@ -1456,7 +1602,7 @@ export const copy = {
     step2Title: "This page runs the membership",
     step2Body: "Plan, renewal date, cancel at the end of a paid period, or switch monthly and yearly. It reads live from Stripe, so a change made anywhere shows up here.",
     step3Title: "You can write back",
-    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. Repairs are 10% off labor while you're a member - 12% on yearly.",
+    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. The visit fee is 10% lower on the monthly plan - 15% on yearly.",
     nextCta: "Next",
     doneCta: "Done",
     dismiss: "Skip the tour",
@@ -1484,8 +1630,9 @@ export const copy = {
     calloutAfter: "drop-off pays no visit fee at all.",
     costsBody:
       "The visit fee covers my trip to you, so it applies in every town on the map - the drop-off town included - and it is charged once, however long I stay. Bring the bike to the drop-off point and there is no trip to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
-    memberDiscount: "Members take 10% off labor on any repair - 12% on the yearly plan.",
+    memberDiscount: "Members save 10% on the visit fee - 15% on the yearly plan.",
     memberDiscountCta: "See the membership",
+    memberPricesShown: "The visit-fee amounts above already include your active membership discount.",
     /** The person behind the invoices - the missing half of the trust story. */
     whoTitle: "Who you're booking",
     whoBody:
@@ -1665,6 +1812,54 @@ export const copy = {
     /** Split around the category name. */
     otherBefore: "Other",
     otherAfter: "faults",
+
+    /*
+     * The quick-reference block at the top of every guide, and the labels the suspect
+     * table and the check cards are built from. Nothing here carries a figure: the
+     * counts, prices and times on that block are read off the symptom at render time,
+     * so a rewording here cannot desync the page from the corpus.
+     */
+    /** The `urgent` flag the author sets on a symptom, shown as a warning flag. */
+    flagUrgent: "Don't ignore this one",
+    startTitle: "Start here",
+    topSuspectLead: "Most likely:",
+    firstCheckLead: "Check this first:",
+    /** The disclaimer the ranking earns: the order comes from `prior`, not from a test. */
+    startNote:
+      "Ordered by how often each fault shows up at my bench, before a single test on your bike. A best guess, not a diagnosis.",
+    /**
+     * The `prior` buckets, from the content schema: 3 = common, 2 = plausible,
+     * 1 = long shot. There is no count of jobs anywhere in the corpus, so the table
+     * gets words and never a percentage.
+     */
+    priorCommon: "Common",
+    priorPlausible: "Possible",
+    priorLongShot: "Long shot",
+    suspectsTitle: "Suspects, likely to unlikely",
+    /** `timeEst` is authored prose, so the label says where the money stops. */
+    timeLabel: "Time",
+    partsLabel: "Parts",
+    suspectsNote:
+      "Money is parts only, no labour. This order is where the troubleshooter starts, not where it ends.",
+    /** Split around the check count, which the resolved flow decides. */
+    handoffTitle: "Have the troubleshooter ask",
+    handoffBefore: "This page holds the write-up. The troubleshooter asks the",
+    handoffMid: "checks one at a time, then re-ranks this list from what you saw.",
+    /** Rendered only for symptoms whose answers actually carry a safety stop. */
+    handoffStops: "It also holds the stop-riding answers for this fault, which a page can't enforce.",
+    handoffCta: "Start the checks",
+    /** `Question.tools` and `Cause.fix.steps` are authored lists, printed as written. */
+    toolsLead: "Tools:",
+    whyLead: "Why we ask",
+    stepsLead: "Steps",
+    /** Split around a repair's step count, from `fix.steps`. */
+    stepWord: "steps",
+    /** `FixStep.torque` - one string in the corpus today, and it carries its own units. */
+    torqueLead: "Torque:",
+    partsTitle: "Parts for this repair",
+    /** `Cause.relatedSymptoms` - the rider may simply be on the wrong page. */
+    relatedLead: "Also reads like:",
+    libraryCta: "Every fault guide",
   },
 
   /** `/diagnose`, including the wizard chrome around each question. */
@@ -1731,6 +1926,77 @@ export const copy = {
       "Each answer shifts the ranking, so the flow you're on fits what you've already seen.",
       "It also stops when the evidence says stop, instead of making you read about brake pads to fix a battery.",
     ],
+
+    /**
+     * The live reading of a typed sentence, shown above the picker's own results.
+     *
+     * The engine behind it scores words, not tests the rider has done, so every string
+     * below has to hold that line: a match says where to start, never what is wrong.
+     * Turning `chanceNote` or `advice` into a verdict is the one edit that makes a
+     * 3-millisecond word count a promise about somebody's bike, which is exactly what the
+     * guided checks one click away exist to replace.
+     */
+    guess: {
+      kicker: "Reading your words",
+      /** Split around the sentence the rider typed, echoed back so they can see what was used. */
+      youBefore: "You wrote:",
+      /** Under the headline bar. The number is sentence fit x authored prior, never a tested probability. */
+      chanceNote:
+        "The number is how much of your sentence lands on this fault, before anything has been tested. The checks are what turn it into a ranking worth trusting.",
+      /** Split around the guide the sentence landed on, which is the path the reading put first. */
+      pathBefore: "Closest guide:",
+      /** Split around the authored question count. The wizard is how a guess becomes a ranking. */
+      checksBefore: "Run the",
+      checksAfter: "checks on this",
+      guideCta: "Read the written guide",
+      /** Stands in for the search results when a sentence defeats the literal filter. */
+      alternatesHeading: "Also in your words, scored the same way. Pick one to run its checks.",
+      /** Who holds the wrench, per `advise()` in the engine. The tints stay in the component. */
+      adviceTitle: "Your call or mine?",
+      advice: {
+        diy: "Yours. Start with the cheapest check in this guide - it either proves this fault or clears it, and it needs no parts.",
+        "try-then-shop":
+          "Try the first check today. If what you find doesn't match this fault, come back: the reading re-sorts, and that is the useful half.",
+        shop: "Mine. Don't ride it until this is checked - proving it wants a meter and a stand, and guessing here is how a small fault becomes an expensive one.",
+      },
+      othersTitle: "Same sentence, lower scores",
+      othersNote: "A sentence can't rule anything out. The checks separate these.",
+      partsTitle: "Parts for the top one",
+      /** Split around how many part rows the guide carries that aren't printed here. */
+      partsMoreBefore: "Plus",
+      partsMoreAfter: "more, in the guide:",
+      /**
+       * The billing rule, split around three live figures: the hourly rate, the visit fee
+       * and the drop-off town, all read from `site.service`. The authored time estimate is
+       * quoted as prose and never multiplied by the rate, so no line here states a labour
+       * total the corpus cannot back.
+       */
+      benchBefore: "At the bench that's $",
+      benchRate: "/hr labor plus a $",
+      benchFee: "visit fee. A",
+      benchDrop: "drop-off pays no visit fee at all, and parts go at cost.",
+      benchHours:
+        "The time on the chip is what the job usually takes, not a quote: I send an hours estimate before I start and stop if I go past it.",
+      /**
+       * The engine's urgent flag: the sentence used a stop-riding word, whatever it matched.
+       * Which words is `URGENT` in `src/engine/nlMatch.ts`, so none of them are named here -
+       * the block answers the flag, and the list can grow without this going stale.
+       */
+      urgentTitle: "First, the safe read",
+      urgentBody:
+        "What you typed touches the signs I never guess at over text. Park the bike and send it in - being wrong about this one costs more than the trip.",
+      bookTitle: "Book a look",
+      bookNote: "Send the bike and your ZIP and I'll say whether the trip is worth it.",
+      /** The brand chips print `name` and `kind` from `site.brands`; this is what they don't mean. */
+      brandKicker: "You named",
+      brandNote:
+        "The bench works on those, but nothing above is brand-specific: the library is written by fault, not by model.",
+      brandAskCta: "Ask about your bike",
+      /** Inbox labels, so the note reads as the rider's own words rather than as a form. */
+      ctxYou: "You wrote:",
+      ctxPath: "Closest guide:",
+      ctxSuspect: "Top suspect:",
+    },
   },
 
   /**
@@ -1822,7 +2088,7 @@ export const copy = {
     titleAfter: "full procedure",
     openCta: "Open the membership",
     memberNote:
-      "The monthly plan includes every paid procedure, 10% off labor, and email replies on your own diagnosis.",
+      "The monthly plan includes every paid procedure, a 10% visit-fee discount, and email replies on your own diagnosis.",
     checkingNote: "Checking the membership on this browser…",
     /**
      * Kept for an older published overlay. The access-code path is gone: charging
@@ -1835,41 +2101,134 @@ export const copy = {
     offlineNote: "Checkout is handled by Stripe. This browser opens the paid guides once it has a membership.",
   },
 
+  /**
+   * The booking form - where every diagnosis on this site is meant to end.
+   *
+   * Four boxes only: the bike, the ZIP, a way to reply, and a line of the rider's own
+   * words. The fault itself rides along with the check the rider already did (`context`
+   * in `LeadForm`), so it is never typed twice, and the raw symptom/cause ids stay out of
+   * the prose because the owner reads titles, not table keys.
+   *
+   * The money lines are the shop's own rule with every figure split out: `calloutUsd` and
+   * `radiusMiles` from `site.service`, `TRAVEL_MILES_PER_USD` and the drop-off place from
+   * `geo.ts`. No string here may name a job total - the hours are not knowable until the
+   * bike is on the stand, and a total the bench has to walk back is worse than no total.
+   * The radius is never written into a sentence either, which is the only reason changing
+   * `site.service.radiusMiles` cannot leave a stale figure in the form.
+   */
   lead: {
     title: "Not your thing? Send it to Amp!",
-    /** Follows `site.serviceArea`; the figures and town after it come from `site.service`. */
-    bodyBefore:
-      ". To get a real quote, send the bike model, what's wrong and your ZIP. Rates are $",
-    /** The `$` belongs to the figure, and the figure comes from `site.service`. */
+    /** Follows `site.serviceArea`, which supplies the town, the radius and the named areas. */
+    bodyBefore: ". A few boxes and I can tell you yes or no. I ride out ",
+    /** Wraps `site.service.availability`. */
+    bodyAfter: ", so say which days suit you in the note.",
+    /** Wraps `site.service.hourlyRateUsd` and the visit fee in the intake sentence. */
     bodyMiddle: "/hr plus a $",
-    bodyAfter:
-      " visit fee (the greater of $10 or the trip cost) - and no fee for a",
+    /** Wraps `site.service.dropoffTown` and the payment method. */
     bodyDrop: "drop-off. Paid by",
+    contactPlaceholder: "Email or phone",
+    /** Wraps `site.contactEmail` in the failed-send line. */
+    errorBefore: "That didn't send. Check the contact field, or email",
+    errorAfter: "directly.",
     sentTitle: "Inquiry sent.",
     /** Follows `site.service.replyPromise`. */
     sentBody:
-      ". If it's urgent, put the date in the first line - that's what I sort by.",
-    bikePlaceholder: "Bike make / motor / battery voltage",
-    contactPlaceholder: "Email or phone",
-    zipPlaceholder: "Zip code",
-    zipAria: "Zip code, to check you're within the service radius",
-    messagePlaceholder: "What's it doing? Say what happens and roughly when it started. Photos welcome - you can attach them in your reply.",
-    /**
-     * Visible, persistent labels. Placeholders vanish the moment a field has
-     * content, and not every screen reader announces them, so the label is the
-     * accessible name and the placeholder is only an example.
-     */
+      ". If a detail comes back afterwards, answer my reply rather than sending the form twice.",
+    /** What was actually filed, so the rider can see the form didn't invent anything. */
+    sentBike: "Filed as:",
+    notGiven: "not given",
+    /* Labels stay visible: a placeholder vanishes the moment a field has content, and not
+       every screen reader announces one, so the label is the accessible name and the
+       placeholder is only an example. */
     bikeLabel: "Your bike",
-    contactLabel: "How to reach you",
+    bikePlaceholder: "Make and model, e.g. Sur-Ron Light Bee X",
+    bikeHint: "The badge on the frame or the battery says it. Rough is fine.",
     zipLabel: "ZIP code",
+    zipPlaceholder: "95032",
+    zipAria: "ZIP code, to check the service radius and price the drive",
+    zipChecking: "Working out the drive…",
+    zipError: "Five numbers, like 95032 - the ZIP is what prices the drive.",
+    zipUnknown:
+      "I couldn't look that ZIP up from here. Send it anyway and I'll work the distance out myself.",
+    emailLabel: "Email",
+    emailPlaceholder: "name@email.com",
+    phoneLabel: "Mobile (optional)",
+    phonePlaceholder: "(669) 555-0123",
+    phoneHint: "Only if you'd rather text - a photo of the fault tells me more than a sentence.",
+    /** Either one satisfies the reply field, so the complaint sits on the pair. */
+    replyError: "An email or a number - I need one of them to answer you.",
+    emailError: "That email's a piece short. Check the @ and how it ends.",
+    phoneError: "That number is short of digits.",
+    contactLabel: "How to reach you",
     messageLabel: "What's it doing?",
-    /** Split around the contact address. */
-    errorBefore: "That didn't send. Check the contact field, or email",
-    errorAfter: "directly.",
+    /** After a check the fault is already carried, so this asks only for what it missed. */
+    messageLabelCheck: "Anything my check missed?",
+    messagePlaceholder:
+      "What happens, roughly when it started, anything you've already tried. Photos can go in my reply.",
+    messagePlaceholderCheck:
+      "Sounds, dates, what you've already tried. If you need the bike back by a certain day, say it here.",
+    notesError: "One line on what the bike does and I can work with it.",
+    /* The check the rider already did, shown on the card and carried into the message. */
+    checkTitle: "From your check",
+    checkNote: "This comes with the message, so you don't type it again.",
+    checkLabel: "What the check found:",
+    /** When the rider typed nothing because the check carried the fault. */
+    noNotes: "(Nothing added - the check below is the whole story.)",
+    notesCut: "(Description cut short by the length limit - the check below still arrived.)",
+    textBefore: "Best by text: ",
+    measuredBefore: "What the page measured: ",
+    /** The inbox version of the fee: a fact for the owner, not a sentence for the rider. */
+    msgFeeBefore: ", visit fee $",
+    msgFeeAfter: ".",
+    /* Price fragments. `rateLine()` is the rule, which holds whatever the rider types; the
+       rest of them are that rule measured against one ZIP. A figure typed into a string
+       here is a figure `/service` can contradict, so none of them carry one. */
+    rateBefore: "Work bills by the hour at $",
+    rateMiddle: "/hr. The visit fee is the greater of the flat $",
+    rateDrive: " or the drive, at $1 per ",
+    rateTail: " road miles counted round trip, so it covers the trip instead of adding to it.",
+    /** Only until the ZIP resolves; after that the measured fee takes the sentence. */
+    rateAsk: " Type your ZIP and I'll price the drive for it.",
+    verdictInside: "In the area",
+    verdictEdge: "Just past the line",
+    verdictOutside: "Too far to ride to",
+    feeNearBefore: "About ",
+    feeFrom: " miles from ",
+    feeVisitBefore: ", visit fee $",
+    feeVisitAfter: " at that distance.",
+    /** Wraps the percentage from `VISIT_FEE_DISCOUNT`, after the fee it was applied to. */
+    feeMemberBefore: "Your ",
+    feeMemberAfter: "% member discount is already off that fee - it never touches the hours.",
+    edgeBefore: " That's roughly ",
+    edgeMiddle: " miles past the ",
+    edgeTail: "-mile line, which I weigh against the job instead of refusing on sight.",
+    farBefore: "That's about ",
+    farMiddle: " miles from ",
+    farAfter: ", further than I ride for a house call. Drop the bike in ",
+    farDrop:
+      " instead - no trip means no visit fee, and nothing to pay while it sits here. Send it anyway if you want a straight answer about whether I'd take it.",
+    /** Only shown where `dropoffMode()` says the curb genuinely beats the ride. */
+    curbBefore: " You're close enough to bring it to ",
+    curbAfter: " yourself - no trip, so no visit fee.",
+    /* Send failures, one per way the endpoint can refuse, plus the fallback address. */
+    failThrottleBefore: "This address has sent a few already, so the form is resting for about ",
+    failThrottleAfter: " minutes.",
+    failBot: "The bot check didn't clear. Send it once more, and tap the box if one appears.",
+    failFields:
+      "I couldn't file that. The email or number above is the usual reason - check it and send again.",
+    failServer: "That didn't reach the shop, and it isn't something you did. Try once more.",
+    failOff: "Nothing got through - the form couldn't reach my server. Try again, or write to me below.",
+    failMailBefore: "Or email me at ",
+    failMailAfter: " - it lands in the same place.",
     submitCta: "Request a quote",
     submitCtaCompact: "Ask the bench",
+    /** Past the line the only honest ask is the drop-off, so the button says so. */
+    submitCtaFar: "Ask about a drop-off",
     sending: "Sending…",
     privacyNote: "No newsletter or spam, I promise.",
+    /** Wraps `site.service.payment`. */
+    payBefore: "Paid by ",
+    payAfter: " when the job's done.",
   },
 
   suggest: {
@@ -1911,17 +2270,20 @@ export const copy = {
    */
   coverage: {
     driveTitle: "What the visit costs",
+    memberDriveTitle: "What your member visit fee costs",
+    memberStandardBefore: "Standard fee $",
+    memberSaves: " · member saves $",
     driveMilesBefore: "for",
     driveMilesAfter: "round-trip road miles",
     driveBodyBefore: "Worked at $1 per",
     driveBodyMiddle: "miles driven, with the straight line on the map stretched",
     driveBodyAfter: "x to allow for the road.",
     driveFlatBefore: "The trip works out to $",
-    driveFlatMiddle: ", which is under the flat visit fee - so the fee stays $",
+    driveFlatMiddle: ", which is under the flat visit fee - so the usual fee stays $",
     driveFlatAfter: ". The trip is covered by that fee, not added to it.",
     drivePastBefore: "The trip works out to $",
     drivePastMiddle: ", which is over the flat $",
-    drivePastTail: " visit fee - so the visit fee becomes $",
+    drivePastTail: " visit fee - so the usual visit fee becomes $",
     drivePastAfter: ". It replaces the flat rate rather than adding to it.",
     /**
      * The alternative to the whole calculation, so it sits under it. The town is the
@@ -2052,7 +2414,7 @@ export const copy = {
           p: [
             "The membership renews automatically - monthly or yearly - and keeps renewing until you cancel. Charging happens through Stripe; this site never sees a card number.",
             "Cancel from your account page and the plan stops at the end of the period you already paid for. You keep access until then, and nothing else is charged.",
-            "The labor discount applies to labor on a repair while a membership is running, not to parts and not to the trip fee.",
+            "The visit-fee discount applies while a membership is running: 10% on monthly and 15% on yearly. It reduces the visit fee only - never labour, never parts. Stamp-card rewards cancel labour minutes instead, which is why one job can use both.",
           ],
         },
         {

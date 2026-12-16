@@ -151,14 +151,14 @@ export function confirmationEmail(
     (amount || 0) / 100,
   );
   const planName = plan === "yearly" ? "Yearly" : "Monthly";
-  const labour = plan === "yearly" ? "12% off labour" : "10% off labour";
+  const visitDiscount = plan === "yearly" ? "15% off the visit fee" : "10% off the visit fee";
 
   const body = `
 <p style="margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:${COLORS.volt};">Payment received</p>
 <h1 style="margin:0 0 14px;font-size:26px;line-height:1.25;color:${COLORS.text};font-weight:800;letter-spacing:-0.02em;">Your membership is active</h1>
 <p style="margin:0 0 18px;font-size:15px;line-height:1.7;color:${COLORS.text};">
 <strong style="color:${COLORS.volt};font-size:16px;">${money}</strong> for the <strong>${planName}</strong> plan.
-Every paid teardown on the site is open to you now, plus <strong>${labour}</strong> on any repair and <em>email replies</em> on your own diagnosis.
+Every paid teardown on the site is open to you now, plus <strong>${visitDiscount}</strong> on a mobile repair and <em>email replies</em> on your own diagnosis.
 </p>
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px;border:1px solid ${COLORS.edge};border-radius:10px;padding:6px 14px;">
@@ -182,7 +182,7 @@ Stripe sends the card receipt and every renewal invoice separately, so each paym
     text: [
       `Your membership is active.`,
       ``,
-      `${money} for the ${planName} plan. Every paid teardown on the site is open to you now, plus ${labour} on any repair and email replies on your own diagnosis.`,
+      `${money} for the ${planName} plan. Every paid teardown on the site is open to you now, plus ${visitDiscount} on a mobile repair and email replies on your own diagnosis.`,
       ``,
       `Open your account: ${origin}/account`,
       ``,
@@ -202,7 +202,7 @@ export function welcomeEmail(origin: string, member = true): { html: string; tex
       ]
     : [
         { lead: "Diagnose your bike", rest: "the free half walks any symptom, question by question - it always has." },
-        { lead: "The membership", rest: "is there when a job needs the teardown: every paid guide, 10% off labour repairs (12% on yearly), and replies from this bench. $12 a month or $99 a year, cancel any time." },
+        { lead: "The membership", rest: "is there when a job needs the teardown: every paid guide, 10% off the visit fee (15% on yearly), and replies from this bench. $12 a month or $99 a year, cancel any time." },
         { lead: "This email is your key", rest: "sign in with it on any device and the account page knows you." },
       ];
   const cta = member ? "Show me around" : "See the membership";

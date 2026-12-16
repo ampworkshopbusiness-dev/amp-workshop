@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { AreaMap } from "./AreaMap";
 import { Roll } from "./Roll";
 import { LeadForm } from "../money/LeadForm";
+import { useEntitlement } from "../money/PremiumGate";
+import { discountVisitFee } from "../../config/benefits";
 import { site } from "../../data";
 import { copy } from "../../data/copy";
 import {
@@ -60,7 +62,7 @@ const VERDICT = {
  * to road distance, so a 4-mile job and a 45-mile job are the same fee until the
  * drive outgrows it. That crossover is the only reason the number is on the page.
  */
-function TravelCard({ oneWayMiles, calloutUsd }: { oneWayMiles: number; calloutUsd: number }) {
+function TravelCard({ oneWayMiles, calloutUsd, memberPlan }: { oneWayMiles: number; calloutUsd: number; memberPlan?: string | null }) {
   const t = travelEstimate(oneWayMiles);
   // Two numbers, and the page has to say which one it is showing: `drive` is what the
   // trip costs to run, `fee` is what the visit is billed - the bigger of the drive and
@@ -68,12 +70,14 @@ function TravelCard({ oneWayMiles, calloutUsd }: { oneWayMiles: number; calloutU
   // fee, because that is the number being paid; the drive figure only belongs in the
   // sentence that explains it.
   const drive = Math.round(t.usd);
-  const fee = visitFee(oneWayMiles, calloutUsd);
+  const standardFee = visitFee(oneWayMiles, calloutUsd);
+  const fee = discountVisitFee(standardFee, memberPlan);
+  const memberPrice = fee < standardFee;
   const past = drive > calloutUsd;
   const c = copy.coverage;
   return (
     <div className="panel" style={{ padding: 16 }}>
-      <p style={{ fontSize: 14.5, fontWeight: 700, margin: 0 }}>{c.driveTitle}</p>
+      <p style={{ fontSize: 14.5, fontWeight: 700, margin: 0 }}>{memberPrice ? c.memberDriveTitle : c.driveTitle}</p>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
         <span
           style={{
@@ -90,6 +94,14 @@ function TravelCard({ oneWayMiles, calloutUsd }: { oneWayMiles: number; calloutU
           {c.driveMilesBefore} {t.roadRoundTrip.toFixed(0)} {c.driveMilesAfter}
         </span>
       </div>
+      {memberPrice && (
+        <p style={{ color: "var(--volt)", fontSize: 13.5, margin: "8px 0 0" }}>
+          {c.memberStandardBefore}
+          {standardFee}
+          {c.memberSaves}
+          {standardFee - fee}
+        </p>
+      )}
       <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.68, margin: "8px 0 0" }}>
         {c.driveBodyBefore} {TRAVEL_MILES_PER_USD} {c.driveBodyMiddle} {ROAD_FACTOR}
         {c.driveBodyAfter}
@@ -102,7 +114,7 @@ function TravelCard({ oneWayMiles, calloutUsd }: { oneWayMiles: number; calloutU
             {c.drivePastMiddle}
             {calloutUsd}
             {c.drivePastTail}
-            {fee}
+            {standardFee}
             {c.drivePastAfter}
           </>
         ) : (
@@ -206,6 +218,7 @@ function DropoffNote({
 export function CoveragePanel() {
   const s = site.service;
   const c = copy.coverage;
+  const { member } = useEntitlement();
   const [probe, setProbe] = useState<Probe | null>(null);
   const [user, setUser] = useState<LatLng | null>(null);
   const [zip, setZip] = useState("");
@@ -405,7 +418,7 @@ export function CoveragePanel() {
         )}
 
         {band && band !== "outside" && miles !== null ? (
-          <TravelCard oneWayMiles={miles} calloutUsd={s.calloutUsd} />
+          <TravelCard oneWayMiles={miles} calloutUsd={s.calloutUsd} memberPlan={member.active ? member.plan : null} />
         ) : null}
       </aside>
 
@@ -424,7 +437,7 @@ export function CoveragePanel() {
               curbMiles={curbMiles}
               curbRadiusMiles={s.dropoffMiles}
               pastMiles={Math.max(0, miles - s.radiusMiles)}
-              fee={visitFee(miles, s.calloutUsd)}
+              fee={discountVisitFee(visitFee(miles, s.calloutUsd), member.active ? member.plan : null)}
             />
           ) : null}
           <div className="panel" style={{ padding: 18 }}>

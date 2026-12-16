@@ -253,6 +253,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       break;
     }
 
+    /*
+     * `created` belongs with `updated` rather than with the unhandled default: it is
+     * the first event that carries the real price id, and the checkout record above can
+     * only name a plan from session metadata. Without it, a subscription that did not
+     * start at `/api/checkout` stays `"unknown"` - and an unknown plan is priced at the
+     * standard visit fee on the member's own pages.
+     */
+    case "customer.subscription.created":
     case "customer.subscription.updated":
     case "customer.subscription.deleted": {
       const subId = str(object.id);

@@ -533,6 +533,12 @@ export interface LogLead {
   zip: string;
   message: string;
   page: string;
+  /**
+   * The rider's own words and whatever the page had already worked out - optional
+   * because enquiries stored before this field shipped have none, and the Log must
+   * still read them.
+   */
+  context?: string;
 }
 
 export interface DevLog {
