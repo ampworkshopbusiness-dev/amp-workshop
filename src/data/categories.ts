@@ -78,6 +78,7 @@ export const site: SiteMeta = {
     payment: "Zelle or cash",
     availability: "7 days a week, around a class schedule",
     replyPromise: "Reply within a few hours during the day",
+    marketplaceUrl: "https://www.facebook.com/marketplace/item/2758751707890862",
     clientsServed: 50,
     modelsWorkedOn: 15,
   },

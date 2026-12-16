@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SceneProps } from "./types";
-import { Caption, Controls, Knob, Picks, Readout, clamp } from "./kit";
+import { Caption, Controls, Knob, Picks, Readout, clamp, useReplay } from "./kit";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -31,6 +31,13 @@ const HUB_FAULT: Record<string, string> = {
  * Geared hub motor cutaway. Turn the wheel speed and the phase current up and
  * down, and pick which part is failing - the can, the planets and the windings
  * all respond to the numbers rather than to a canned picture.
+ *
+ * What turns is only what the reader says is turning: the shell and the planetary
+ * stage are gated on the speed knob and stop when it reads zero, which is also what
+ * the scene is diagnosing. Everything else is a mark on the drawing, not a throb - a
+ * dead hall sensor that pulses is contradicting itself, and "loose axle" is now drawn
+ * as the thing a loose axle does: the whole wheel walks along the shaft and stays there,
+ * with the rim's nominal position ghosted behind it so you can see how far.
  */
 export function HubMotor({ fault, label, compact }: SceneProps) {
   const initial = {
@@ -41,59 +48,97 @@ export function HubMotor({ fault, label, compact }: SceneProps) {
   const [mode, setMode] = useState(initial.mode);
   const [speed, setSpeed] = useState(initial.speed);
   const [amps, setAmps] = useState(initial.amps);
+  const { host, replay } = useReplay();
 
   const spin = speed >= 0.5;
   const canDur = clamp(22 / (speed + 4), 0.45, 12);
   const gearDur = clamp(canDur / 2.8, 0.2, 6);
   const worn = mode === "gear-wear" || mode === "freewheel";
   const heat = clamp((amps - 40) / 80, 0, 1);
+  const loose = mode === "loose-axle";
+  /** how far a loose wheel walks down the shaft before it jams - a drawing amount, not a spec */
+  const WALK = 7;
+
+  useEffect(() => {
+    replay();
+  }, [mode, replay]);
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
-        {/* tire / rim */}
-        <circle cx="160" cy="96" r="74" fill="none" stroke={FRAME} strokeWidth="10" />
-        <circle cx="160" cy="96" r="60" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.5" />
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+        {/* where the rim used to sit, so the walk has something to be measured against */}
+        {loose && <circle cx="160" cy="96" r="74" fill="none" stroke={FRAME} strokeWidth="1" strokeDasharray="3 4" opacity="0.7" />}
+        <g transform={loose ? `translate(${WALK} 0)` : undefined}>
+          {loose && (
+            <animateTransform
+              attributeName="transform"
+              type="translate"
+              values={`0 0;${WALK + 2} 0;${WALK} 0`}
+              keyTimes="0;0.65;1"
+              calcMode="spline"
+              keySplines="0.3 0 0.5 1;0.4 0 0.6 1"
+              dur="1.1s"
+              begin="indefinite"
+              fill="freeze"
+            />
+          )}
+          {/* tire / rim */}
+          <circle cx="160" cy="96" r="74" fill="none" stroke={FRAME} strokeWidth="10" />
+          <circle cx="160" cy="96" r="60" fill="var(--well-deep)" stroke={STRUCT} strokeWidth="1.5" />
 
-        {/* rotating outer can with bonded magnets */}
-        <g className={spin ? "vw-spin" : undefined} style={spin ? { animationDuration: `${canDur.toFixed(2)}s` } : undefined}>
-          <circle cx="160" cy="96" r="46" fill="none" stroke="var(--art-1)" strokeWidth="8" />
-          {Array.from({ length: 8 }).map((_, i) => {
-            const a = (i / 8) * Math.PI * 2;
-            return (
-              <rect
-                key={i}
-                x={160 + Math.cos(a) * 46 - 5}
-                y={96 + Math.sin(a) * 46 - 4}
-                width="10"
-                height="8"
-                rx="1.5"
-                fill={i % 2 ? "var(--art-2)" : "var(--art-3)"}
-                transform={`rotate(${(a * 180) / Math.PI + 90} ${160 + Math.cos(a) * 46} ${96 + Math.sin(a) * 46})`}
-              />
-            );
-          })}
-        </g>
+          {/* rotating outer can with bonded magnets */}
+          <g className={spin ? "vw-spin" : undefined} style={spin ? { animationDuration: `${canDur.toFixed(2)}s` } : undefined}>
+            <circle cx="160" cy="96" r="46" fill="none" stroke="var(--art-1)" strokeWidth="8" />
+            {Array.from({ length: 8 }).map((_, i) => {
+              const a = (i / 8) * Math.PI * 2;
+              return (
+                <rect
+                  key={i}
+                  x={160 + Math.cos(a) * 46 - 5}
+                  y={96 + Math.sin(a) * 46 - 4}
+                  width="10"
+                  height="8"
+                  rx="1.5"
+                  fill={i % 2 ? "var(--art-2)" : "var(--art-3)"}
+                  transform={`rotate(${(a * 180) / Math.PI + 90} ${160 + Math.cos(a) * 46} ${96 + Math.sin(a) * 46})`}
+                />
+              );
+            })}
+          </g>
 
-        {/* stator teeth + windings */}
-        <g>
-          {Array.from({ length: 6 }).map((_, i) => {
-            const a = (i / 6) * Math.PI * 2;
-            const x = 160 + Math.cos(a) * 26;
-            const y = 96 + Math.sin(a) * 26;
-            const isHall = mode === "hall" && i === 1;
-            const isPhase = mode === "phase-short" && i === 3;
-            return (
-              <g key={i}>
-                <rect x={x - 6} y={y - 6} width="12" height="12" rx="2" fill="var(--raise)" stroke={STRUCT} />
-                <rect x={x - 4} y={y - 4} width="8" height="8" rx="1.5" fill={COPPER} opacity="0.9" />
-                <rect x={x - 4} y={y - 4} width="8" height="8" rx="1.5" fill={DANGER} opacity={isPhase ? 0.95 : heat} />
-                {isHall && <circle cx={x} cy={y - 11} r="3.4" fill={DANGER} className="vw-pulse" />}
-                {isPhase && <circle cx={x} cy={y} r="12" fill="none" stroke={DANGER} strokeWidth="1" className="vw-pulse" />}
-              </g>
-            );
-          })}
-          <circle cx="160" cy="96" r="17" fill="var(--well)" stroke={STRUCT} />
+          {/* stator teeth + windings */}
+          <g>
+            {Array.from({ length: 6 }).map((_, i) => {
+              const a = (i / 6) * Math.PI * 2;
+              const x = 160 + Math.cos(a) * 26;
+              const y = 96 + Math.sin(a) * 26;
+              const isHall = mode === "hall" && i === 1;
+              const isPhase = mode === "phase-short" && i === 3;
+              return (
+                <g key={i}>
+                  <rect x={x - 6} y={y - 6} width="12" height="12" rx="2" fill="var(--raise)" stroke={STRUCT} />
+                  <rect x={x - 4} y={y - 4} width="8" height="8" rx="1.5" fill={COPPER} opacity="0.9" />
+                  <rect x={x - 4} y={y - 4} width="8" height="8" rx="1.5" fill={DANGER} opacity={isPhase ? 0.95 : heat} />
+                  {isHall && (
+                    <g transform={`translate(${x} ${y - 11})`}>
+                      <circle r="3.6" fill="var(--well-deep)" stroke={DANGER} strokeWidth="1.4" />
+                      <path d="M-2.4 -2.4 L2.4 2.4 M2.4 -2.4 L-2.4 2.4" stroke={DANGER} strokeWidth="1.2" />
+                    </g>
+                  )}
+                  {isPhase && (
+                    <g>
+                      <circle cx={x} cy={y} r="12" fill="none" stroke={DANGER} strokeWidth="1.2" strokeDasharray="2 2" />
+                      <path d={`M${x + 12} ${y} H${x + 24}`} stroke={DANGER} strokeWidth="1" />
+                      <text x={x + 27} y={y + 3} fill={DANGER} fontSize="8" fontFamily="var(--font-mono)">
+                        shorted turn
+                      </text>
+                    </g>
+                  )}
+                </g>
+              );
+            })}
+            <circle cx="160" cy="96" r="17" fill="var(--well)" stroke={STRUCT} />
+          </g>
         </g>
 
         {/* planetary stage */}
@@ -127,10 +172,17 @@ export function HubMotor({ fault, label, compact }: SceneProps) {
 
         {/* axle + torque washers */}
         <path d="M60 96 H260" stroke={STRUCT} strokeWidth="3" opacity="0.5" />
-        {mode === "loose-axle" && (
-          <g className="vw-pulse">
-            <path d="M104 96 l-9 -11 M104 96 l-9 11" stroke={DANGER} strokeWidth="2" strokeLinecap="round" />
-            <path d="M216 96 l9 -11 M216 96 l9 11" stroke={DANGER} strokeWidth="2" strokeLinecap="round" />
+        {loose && (
+          <g>
+            <path
+              d={`M86 112 H${86 + WALK} M${86 + WALK} 112 l-4 -2.5 M${86 + WALK} 112 l-4 2.5`}
+              stroke={DANGER}
+              strokeWidth="1.4"
+              fill="none"
+            />
+            <text x={96 + WALK} y="115" fill={DANGER} fontSize="8" fontFamily="var(--font-mono)">
+              wheel walks, magnets rub
+            </text>
           </g>
         )}
 
@@ -203,6 +255,11 @@ const RING_FAULT: Record<string, string> = {
  * Crank speed and air gap are live, and the trace at the bottom is the signal the
  * controller actually receives - one edge pair per magnet that passes, so a wide
  * gap shrinks every pulse and a lost magnet removes exactly one per revolution.
+ *
+ * The ring turning is the only loop here, because that is the input the reader is
+ * setting; the pulse it produces is sent down the lead once and parked at the
+ * controller, and the missing slot gets a caret. A bead circling forever would have
+ * been the one thing in this drawing that a working sensor does not do.
  */
 const MAGNETS = 12;
 const MISSING = 5;
@@ -248,6 +305,13 @@ export function SensorRing({ fault, label, compact }: SceneProps) {
   const puckL = faceX + gapPx;
   const puckR = puckL + PUCK_W;
   const wire = `M${puckR.toFixed(1)} ${CY} H176 V30 H192`;
+  /*
+   * The same lead, measured from the controller's terminal instead of from the page, so
+   * the pulse bead's *resting* position - no clock, paused clock, animation over - is
+   * where the pulse ends up: at the controller. animateMotion adds a translation, so a
+   * path that ends at 0,0 leaves the bead on its own coordinates.
+   */
+  const wireRel = `M${(puckR - 192).toFixed(1)} ${CY - 30} H-16 V0 H0`;
 
   const pulses = Array.from({ length: MAGNETS }, (_, i) => i).reduce((d, i) => {
     if (dead || amp < 1 || (mode === "missing-magnet" && i === MISSING)) return `${d} h${SLOT}`;
@@ -352,11 +416,34 @@ export function SensorRing({ fault, label, compact }: SceneProps) {
 
         {/* lead to the controller */}
         <path d={wire} stroke={signal} strokeWidth="2" fill="none" />
-        {dead && <path d="M166 76 l6 8 l-6 8" stroke={DANGER} strokeWidth="1.6" fill="none" className="vw-pulse" />}
+        {dead && (
+          <g>
+            <path d="M166 76 l6 8 l-6 8" stroke={DANGER} strokeWidth="1.6" fill="none" />
+            <text x="150" y="60" textAnchor="end" fill={DANGER} fontSize="8" fontFamily="var(--font-mono)">
+              broken here
+            </text>
+          </g>
+        )}
+        {/*
+         * One edge, sent once. The bead used to run the lead on a 1.1s loop forever,
+         * which is the thing that makes a schematic look busy without saying anything -
+         * a sensor sends one pulse per magnet, so this sends one and parks it at the
+         * controller, where the controller reads it.
+         */}
         {!dead && amp >= 1 && (
-          <circle r="2.8" fill={signal} opacity={0.3 + strength * 0.7}>
-            <animateMotion dur="1.1s" repeatCount="indefinite" path={wire} />
-          </circle>
+          <g transform="translate(192 30)">
+            <circle r="2.8" fill={signal} opacity={0.3 + strength * 0.7}>
+              <animateMotion
+                dur="1.1s"
+                begin="indefinite"
+                calcMode="spline"
+                keyTimes="0;1"
+                keySplines="0.4 0 0.5 1"
+                fill="freeze"
+                path={wireRel}
+              />
+            </circle>
+          </g>
         )}
         <rect x="192" y="16" width="104" height="30" rx="6" fill="var(--well)" stroke={FRAME} />
         <text x="244" y="29" textAnchor="middle" fill="var(--text-2)" fontSize="8.5" fontFamily="var(--font-mono)">
@@ -369,10 +456,13 @@ export function SensorRing({ fault, label, compact }: SceneProps) {
         {/* the pulse train, one slot per magnet */}
         <path d={`M${TRACE_X - 8} ${TRACE_Y} H${TRACE_X + MAGNETS * SLOT + 8}`} stroke={FRAME} strokeWidth="1" opacity="0.7" />
         <path d={pulses} stroke={signal} strokeWidth="1.6" fill="none" opacity="0.9" />
-        {spin && (
-          <circle r="3" fill="var(--text)">
-            <animateMotion dur={`${clamp(spinDur * 2, 0.9, 6).toFixed(2)}s`} repeatCount="indefinite" path={pulses} />
-          </circle>
+        {mode === "missing-magnet" && (
+          <g transform={`translate(${TRACE_X + (MISSING + 0.5) * SLOT} ${TRACE_Y - amp - 7})`}>
+            <path d="M0 0 l-4 -7 h8 z" fill={WARN} />
+            <text x="7" y="-3" fill={WARN} fontSize="8" fontFamily="var(--font-mono)">
+              no edge here
+            </text>
+          </g>
         )}
         <text x={TRACE_X} y="155" fill="var(--muted-3)" fontSize="7.8" fontFamily="var(--font-mono)">
           signal out
@@ -449,6 +539,12 @@ const TRACE_MODES = [
  * Signal waveform for throttle and display lines. Pick the failure, then drag
  * the supply rail down and watch the same fault get worse - a brownout is a
  * supply problem no matter which trace you started with.
+ *
+ * This is a scope, and a scope sweeps once. `vw-draw` looped the trace so it redrew
+ * itself every few seconds and faded to nothing in between, which meant the shape you
+ * were meant to be reading was absent for part of every cycle. Now it traces in when the
+ * mode changes - that is the moment worth animating - and stays on the screen. The replay
+ * speed knob still has a job: it sets how long the one sweep takes.
  */
 export function SignalTrace({ fault, label, compact }: SceneProps) {
   const initial = {
@@ -459,13 +555,20 @@ export function SignalTrace({ fault, label, compact }: SceneProps) {
   const [mode, setMode] = useState(initial.mode);
   const [supply, setSupply] = useState(initial.supply);
   const [sweep, setSweep] = useState(initial.sweep);
+  const { host, replay } = useReplay();
 
   const color = mode === "clean" ? VOLT : mode === "stuck" ? WARN : DANGER;
   const scale = supply / 5;
+  /** where the trace touches the floor, per waveform - a reading, not a decoration */
+  const mark = mode === "dropout" ? 152 : mode === "brownout" ? 104 : mode === "noise" ? 112 : null;
+
+  useEffect(() => {
+    replay();
+  }, [mode, sweep, replay]);
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
         <rect x="24" y="34" width="272" height="110" rx="8" fill="var(--well)" stroke={FRAME} />
         {[58, 84, 110].map((y) => (
           <path key={y} d={`M24 ${y} H296`} stroke={FRAME} strokeWidth="1" opacity="0.6" />
@@ -486,13 +589,26 @@ export function SignalTrace({ fault, label, compact }: SceneProps) {
             strokeLinecap="round"
             pathLength={100}
             strokeDasharray="100"
-            className="vw-draw"
-            style={{ animationDuration: `${(4.6 / sweep).toFixed(2)}s` }}
-          />
+            strokeDashoffset="0"
+          >
+            <animate
+              attributeName="stroke-dashoffset"
+              values="100;0"
+              keyTimes="0;1"
+              calcMode="linear"
+              dur={`${(4.6 / sweep).toFixed(2)}s`}
+              begin="indefinite"
+              fill="freeze"
+            />
+          </path>
         </g>
-        {(mode === "dropout" || mode === "brownout") && (
-          <g className="vw-pulse">
-            <circle cx="164" cy="126" r="5" fill={color} opacity="0.55" />
+        {mark !== null && (
+          <g transform={`translate(${mark} 128)`}>
+            <path d="M0 -3 V12" stroke={color} strokeWidth="0.9" strokeDasharray="2 2" />
+            <circle r="3" fill="var(--well-deep)" stroke={color} strokeWidth="1.6" />
+            <text x="7" y="17" fill={color} fontSize="8" fontFamily="var(--font-mono)">
+              reaches 0 V
+            </text>
           </g>
         )}
         <text x="26" y="28" fill="var(--muted-2)" fontSize="9" fontFamily="var(--font-mono)">
