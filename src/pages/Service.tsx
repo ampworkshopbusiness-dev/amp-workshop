@@ -13,7 +13,7 @@ import { discountVisitFee, visitFeeDiscount } from "../config/benefits";
 import { useEntitlement } from "../components/money/PremiumGate";
 
 /** The owner's own listing - the source of the bench photo and the lead flow. */
-const MARKETPLACE_URL = "https://www.facebook.com/marketplace/item/2758751707890862";
+const MARKETPLACE_URL = site.service.marketplaceUrl;
 
 /** Only the brands shown on the service page; the rest collapse into "+10 others".
  *  The full list stays in the data for the footer, photos and structured data. */

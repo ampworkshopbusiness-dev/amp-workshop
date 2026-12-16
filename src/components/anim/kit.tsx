@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Roll } from "../ui/Roll";
 import { getPrefs } from "../../lib/prefs";
 
@@ -57,6 +57,47 @@ export function useDemo(): number | null {
   }, [bare, visible]);
 
   return bare && visible ? phase : null;
+}
+
+/**
+ * Restarts a drawing's own one-shots, on demand.
+ *
+ * Every scene here demonstrates an event and then sits in its finished state, which is
+ * the right thing to look at and the wrong thing for a clock: an animation declared
+ * `begin="0s"` only plays if the page is younger than the animation is, so a diagram
+ * opened four minutes into an article would render already over. Those animations
+ * therefore declare `begin="indefinite"` and are fired from here - the markup holds the
+ * completed drawing until the scene is genuinely being looked at, and a reader moving a
+ * knob can run the event again, which is the entire point of a demonstration.
+ *
+ * Deliberately not `setCurrentTime(0)`: inline SVG in an HTML document may share the
+ * page's timeline, so rewinding one drawing would redraw every other drawing on it.
+ * `beginElement` moves one animation and nothing else.
+ */
+export function useReplay() {
+  const host = useRef<SVGSVGElement | null>(null);
+  const { bare, visible } = useContext(BareScene);
+
+  const replay = useCallback(() => {
+    const root = host.current;
+    if (!root) return;
+    for (const el of Array.from(
+      root.querySelectorAll<SVGAnimationElement>("animate, animateTransform, animateMotion"),
+    )) {
+      try {
+        el.beginElement();
+      } catch {
+        /* no SMIL here - the finished markup is already the scene */
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (bare && !visible) return;
+    replay();
+  }, [bare, visible, replay]);
+
+  return { host, replay };
 }
 
 /** Piecewise linear over a demo phase, for a scripted sequence rather than a sine. */
@@ -288,21 +329,39 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * Hides the leg that carries a flow dot back to the start of its wire.
+ * The opacity half of a travelling dot.
  *
- * A dot that runs from one terminal to the other has to return, and a return at full
- * opacity reads as the bead jumping. Fading both ends of the loop turns it into pulses
- * leaving the terminal, which is what the wire is meant to show anyway.
+ * A dot that runs a wire twice as often as you can read it is atmosphere; a dot that
+ * runs it once and arrives is a sentence. So the default here is a single pass that
+ * fades in and *stays*: the bead ends up parked at the terminal it was sent to, which
+ * is the thing the reader needed to see. Pass `count: "indefinite"` only for a flow
+ * that is genuinely continuous because a knob the reader is holding says so.
+ *
+ * The dot itself must carry its resting opacity as a base attribute, because
+ * `Scene` parks a stilled drawing past the end of this animation rather than at zero,
+ * and a browser that ignores SMIL has to render the arrived bead too.
  */
-export function Fade({ dur, begin, peak = 1 }: { dur: string; begin?: string; peak?: number }) {
+export function Fade({
+  dur,
+  begin,
+  peak = 1,
+  count = 1,
+}: {
+  dur: string;
+  begin?: string;
+  peak?: number;
+  count?: number | "indefinite";
+}) {
+  const once = count !== "indefinite" && count === 1;
   return (
     <animate
       attributeName="opacity"
-      values={`0;${peak};${peak};0`}
-      keyTimes="0;0.22;0.78;1"
+      values={once ? `0;${peak}` : `0;${peak};${peak};0`}
+      keyTimes={once ? "0;0.3" : "0;0.22;0.78;1"}
       dur={dur}
       begin={begin}
-      repeatCount="indefinite"
+      repeatCount={count}
+      fill="freeze"
     />
   );
 }

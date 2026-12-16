@@ -9,8 +9,14 @@
 import type { JSX } from "react";
 
 /**
- * A soft glow filter for active elements: hubs, chains, warning indicators.
- * The blur radius is tuned so the glow reads as light, not as a fuzzy edge.
+ * A soft glow filter, for heat and nothing else.
+ *
+ * It used to be the general-purpose "this matters" treatment, applied to chains and
+ * wheel rims and anywhere else a flat line looked unfinished. That is how a screen
+ * convinces you there is depth in a picture that has none, and on a shop drawing a
+ * glowing part is a lie: parts do not emit light, hot parts do. So the filter stays
+ * for the two or three places where a number behind it is a temperature (the hub
+ * under load, a pack discharging), and every other use has come out.
  */
 export function GlowFilter({ id = "glow", stdDeviation = 3 }: { id?: string; stdDeviation?: number }): JSX.Element {
   return (
@@ -72,5 +78,35 @@ export function LinearFade({
       <stop offset="0%" stopColor={from} />
       <stop offset="100%" stopColor={to} />
     </linearGradient>
+  );
+}
+
+/**
+ * 45-degree section hatching - the thing a printed manual draws when it means
+ * "this is where the metal is cut" or "this much is not available to you".
+ *
+ * It replaces the reflex of shading a region with a soft glow, which is how a
+ * screen looks and not how a shop drawing does. A hatched band also survives
+ * being read as a small thumbnail, where a translucent glow turns into a smudge,
+ * and it prints in one colour, which the glow does not.
+ *
+ * Give every scene using it its own `id`: two patterns with the same name in one
+ * document means the second one silently never renders.
+ */
+export function Hatch({
+  id,
+  color = "var(--muted-2)",
+  gap = 5,
+  width = 1,
+}: {
+  id: string;
+  color?: string;
+  gap?: number;
+  width?: number;
+}): JSX.Element {
+  return (
+    <pattern id={id} patternUnits="userSpaceOnUse" width={gap} height={gap} patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2={gap} stroke={color} strokeWidth={width} strokeOpacity="0.75" />
+    </pattern>
   );
 }

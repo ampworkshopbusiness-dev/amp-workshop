@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { CSSProperties } from "react";
 import { categories, coverage, site, symptoms } from "../data";
 import type { Category, Symptom } from "../data/types";
 import { copy } from "../data/copy";
-import { AmbientReviews } from "../components/money/AmbientReviews";
+import { AmbientReviews, parts } from "../components/money/AmbientReviews";
 import { Scene } from "../components/anim/Scene";
 import { CoveragePanel } from "../components/ui/CoveragePanel";
 import { AlsoVehicles, AlsoVehiclesNote } from "../components/ui/AlsoVehicles";
@@ -58,6 +59,11 @@ export function Home() {
 
   const s = site.service;
 
+  /* The rating badge opens the quotes rather than leaving the page. A rider checking
+     whether to trust a stranger with a bike wants the words on the spot; sending that
+     click to the booking page made them choose before they had read anything. */
+  const [reviewsOpen, setReviewsOpen] = useState(false);
+
   const listed = categories.map((c) => ({ c, list: symptoms.filter((x) => x.categoryId === c.id) }));
 
   const facts: [string | number, string][] = [
@@ -82,15 +88,17 @@ export function Home() {
               >
                 {copy.home.badge}
               </span>
-              <Link
-                to="/service"
+              <button
+                type="button"
                 className="chip"
-                style={{ color: "var(--volt)", textDecoration: "none", borderColor: "color-mix(in oklab, var(--volt) 35%, transparent)" }}
-                aria-label={`${copy.home.ratingValue} from ${copy.home.reviewCount}`}
+                aria-expanded={reviewsOpen}
+                aria-controls="home-reviews"
+                onClick={() => setReviewsOpen((open) => !open)}
+                style={{ color: "var(--volt)", cursor: "pointer", borderColor: "color-mix(in oklab, var(--volt) 35%, transparent)" }}
                 title={copy.reviews.summary}
               >
                 <span aria-hidden>{copy.home.ratingStar}</span> {copy.home.ratingValue} · {copy.home.reviewCount}
-              </Link>
+              </button>
             </div>
             <h1 className="t-page">{copy.home.h1}</h1>
             <p className="t-lead">
@@ -105,6 +113,63 @@ export function Home() {
                 {copy.home.heroCtaBook}
               </Link>
             </div>
+            {reviewsOpen && (
+              <div id="home-reviews" className="panel" style={{ padding: "16px 18px", maxWidth: 660 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 14 }}>
+                  <h2 className="t-kicker" style={{ margin: 0, color: "var(--volt)" }}>
+                    {copy.reviews.panelTitle}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setReviewsOpen(false)}
+                    style={{ background: "none", border: 0, padding: 0, color: "var(--muted)", cursor: "pointer", fontSize: 13 }}
+                  >
+                    {copy.reviews.panelClose}
+                  </button>
+                </div>
+                <p className="muted" style={{ fontSize: 13.4, margin: "8px 0 0", lineHeight: 1.6 }}>
+                  {copy.reviews.summary}
+                </p>
+                <p className="muted" style={{ fontSize: 13.4, margin: "4px 0 0", lineHeight: 1.6 }}>
+                  {copy.reviews.panelLead}
+                </p>
+                {/* Verbatim quotes, one per row, star string first. Nothing here is
+                    composed - `copy.reviews.items` is pasted from the listing. */}
+                <ul style={{ listStyle: "none", margin: "14px 0 0", padding: 0, display: "grid", gap: 9 }}>
+                  {copy.reviews.items.map((line) => {
+                    const { stars, note } = parts(line);
+                    return (
+                      <li key={line} style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
+                        <span
+                          className="t-num"
+                          aria-hidden
+                          style={{ color: "var(--volt)", letterSpacing: "0.05em", whiteSpace: "nowrap" }}
+                        >
+                          {stars}
+                        </span>
+                        <span style={{ fontSize: 14.2, lineHeight: 1.6 }}>{note}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="muted" style={{ fontSize: 12.6, margin: "14px 0 0" }}>
+                  {copy.reviews.items.length} {copy.reviews.panelCount}
+                </p>
+                <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 10 }}>
+                  <a
+                    href={s.marketplaceUrl}
+                    target="_blank"
+                    rel="nofollow noopener noreferrer"
+                    style={{ color: "var(--volt)", fontSize: 13.6 }}
+                  >
+                    {copy.reviews.panelMarketplace}
+                  </a>
+                  <Link to="/service" style={{ color: "var(--text-2)", fontSize: 13.6 }}>
+                    {copy.reviews.panelService}
+                  </Link>
+                </div>
+              </div>
+            )}
             {/* The wider bench belongs in the first screen a reader sees, not in a
                 paragraph at the bottom: most of the people it is for arrive with a
                 petrol bike and leave if the page only ever says "e-bike". */}

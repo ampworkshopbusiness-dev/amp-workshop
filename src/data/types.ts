@@ -314,6 +314,12 @@ export interface SiteMeta {
     payment: string;
     availability: string;
     replyPromise: string;
+    /**
+     * The owner's own Marketplace listing. It is where the full review set lives - the site
+     * quotes only the ones with words - and where the bench photo came from, so the two
+     * surfaces that point at it read it from here rather than each keeping a copy.
+     */
+    marketplaceUrl: string;
     /** Proof, not adjectives. Only what's true today. */
     clientsServed: number;
     modelsWorkedOn: number;

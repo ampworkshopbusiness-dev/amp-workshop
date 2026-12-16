@@ -1500,7 +1500,6 @@ export const copy = {
     emailLead: "Receipts go to",
     stripeNote: "Card details and receipts are handled by Stripe. This page never sees a card number.",
     refreshCta: "Check again",
-    checking: "Checking this browser…",
     savedNote: "Saved. Stripe has the change.",
     pastDueNote:
       "Stripe will retry the card. If it keeps failing, update the card from the receipt email or write to me.",
@@ -2064,6 +2063,17 @@ export const copy = {
     kicker: "From the people I've worked on bikes for",
     /** Counted from the owner's Facebook page - the ratings-only rows count too. */
     summary: "18 reviews · 17 five-star, 1 four-star · 9 with written quotes",
+    /**
+     * The hero's rating chip opens this instead of leaving the page. `countLead`/`countTail`
+     * wrap the number of quotes actually stored below, so the panel cannot claim a total it
+     * does not show - the eighteen is a rating count, and nine of them have words.
+     */
+    panelTitle: "Every review with words",
+    panelLead: "Nine of the eighteen left a sentence. The other nine were a star rating with nothing written.",
+    panelCount: "quotes shown",
+    panelMarketplace: "See the whole set on the listing",
+    panelService: "What the visit is like",
+    panelClose: "Close",
     /** Falls back to the listing's own claim until real quotes are pasted in. */
     fallback: "Positive customer reviews - see the Marketplace listing for the full set",
     /** Verbatim quotes from the owner's Facebook page. Names as given, spelling untouched. */
@@ -2122,14 +2132,6 @@ export const copy = {
     bodyBefore: ". A few boxes and I can tell you yes or no. I ride out ",
     /** Wraps `site.service.availability`. */
     bodyAfter: ", so say which days suit you in the note.",
-    /** Wraps `site.service.hourlyRateUsd` and the visit fee in the intake sentence. */
-    bodyMiddle: "/hr plus a $",
-    /** Wraps `site.service.dropoffTown` and the payment method. */
-    bodyDrop: "drop-off. Paid by",
-    contactPlaceholder: "Email or phone",
-    /** Wraps `site.contactEmail` in the failed-send line. */
-    errorBefore: "That didn't send. Check the contact field, or email",
-    errorAfter: "directly.",
     sentTitle: "Inquiry sent.",
     /** Follows `site.service.replyPromise`. */
     sentBody:

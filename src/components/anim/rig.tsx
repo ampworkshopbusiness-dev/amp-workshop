@@ -44,9 +44,13 @@ export const STOCK_RIG: BuildRigSpec = {
   controllerAmps: 25,
 };
 
-/** One bounce of the suspension. Travel in millimetres becomes drop in drawing units. */
-const BOUNCE = "2.6s";
-const KEYS = "0;0.22;0.42;0.62;1";
+/**
+ * The frame dropping onto its suspension, and settling. One hit, one settle, then it holds:
+ * a bike drawn permanently mid-bounce cannot be read as a bike at rest, and the rest position
+ * is where every other number in this drawing is measured from.
+ */
+const BOUNCE = "1.7s";
+const KEYS = "0;0.26;0.52;0.76;1";
 const SPLINES = "0.3 0 0.6 1; 0.4 0 0.5 1; 0.4 0 0.6 1; 0 0 1 1";
 
 interface Point {
@@ -79,6 +83,12 @@ interface Geo {
   /** How far the sprung mass drops onto the wheels, and how far the rear end lifts. */
   drop: number;
   rearDrop: number;
+  /**
+   * Where the frame actually rests: a third of the picked travel. The settle animation ends here
+   * and the drawing's own transform starts here, so a stilled rig shows the bike at rest rather
+   * than caught mid-air at full extension.
+   */
+  sag: number;
   rearShock: boolean;
   /** Shunt modding: controller heat glow intensity. */
   shunt: number;
@@ -284,22 +294,28 @@ const steerAxis = (g: Geo, y: number, rake: number): Point => ({
   y: +y.toFixed(1),
 });
 
-/** A stanchion that stays with the wheel while the body drops onto it. Cyan = suspension. */
+/**
+ * A stanchion that stays with the wheel while the body drops onto it. Cyan = suspension.
+ *
+ * The wiper ring used to ride a 2.6s loop up and down the tube. It is a *seal*, so it lives at
+ * the top of the lowers and stays there; the only travel worth drawing is the stanchion sliding
+ * through it, which the sprung half does by moving itself.
+ */
 const stanchion = (g: Geo, top: Point, axle: Point, w = 6): ReactNode => (
   <>
     {tube(`M${top.x} ${top.y} L${axle.x} ${axle.y}`, w, CYAN)}
     {g.drop > 0 && (
-      <circle cx={top.x + 1} cy={top.y} r="3.4" fill="none" stroke={CYAN} strokeWidth="1.6" opacity="0.7">
-        <animate
-          attributeName="cy"
-          values={`${(top.y - g.drop).toFixed(1)};${top.y.toFixed(1)};${(top.y - g.drop * 0.6).toFixed(1)};${top.y.toFixed(1)};${(top.y - g.drop).toFixed(1)}`}
-          keyTimes={KEYS}
-          calcMode="spline"
-          keySplines={SPLINES}
-          dur={BOUNCE}
-          repeatCount="indefinite"
+      <g>
+        {/* the seal line, and above it the length of stanchion the picked travel exposes */}
+        <path
+          d={`M${top.x - 5.5} ${top.y + 1} h11`}
+          stroke={CYAN}
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          opacity="0.85"
         />
-      </circle>
+        <circle cx={top.x + 1} cy={top.y - g.sag} r="3.4" fill="none" stroke={CYAN} strokeWidth="1.6" opacity="0.7" />
+      </g>
     )}
   </>
 );
@@ -611,6 +627,10 @@ export function BuildRig({ label, rig }: SceneProps) {
   /* Travel in mm, in drawing units: 200 mm of fork takes the frame about 13 units down. */
   const drop = r ? Math.min(13, (r.travelMm / 200) * 13) : 0;
   const rearDrop = r ? Math.min(11, (r.rearTravelMm / 200) * 11) : 0;
+  /* Where the fork actually sits under a rider: a third of that travel. The bounce cycle
+     bottoms out at `drop` and passes through this on its way, so a stilled rig shows the
+     bike at rest rather than hanging at full extension. */
+  const sag = drop / 3;
   const bounce = spinning && (drop > 0 || rearDrop > 0);
   /* The box: width from watt-hours, so a 500Wh pack is visibly smaller than a 2.5 kWh one. */
   const packW = r ? Math.max(15, Math.min(52, 12 + Math.sqrt(Math.max(0, r.wattHours)) / 3.2)) : 24;
@@ -666,6 +686,7 @@ export function BuildRig({ label, rig }: SceneProps) {
     ctrlW,
     drop,
     rearDrop,
+    sag,
     rearShock: r?.rearShock ?? false,
     shunt,
     motorWatts: r?.motorWatts,
