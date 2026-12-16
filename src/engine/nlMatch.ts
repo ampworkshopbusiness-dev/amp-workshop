@@ -28,14 +28,29 @@ import type { Cause, CategoryId, Symptom } from "../data/types";
 
 /* ------------------------------------------------------------ word handling */
 
-/** Filler a rider types that says nothing about the machine. */
+/**
+ * Filler a rider types that says nothing about the machine.
+ *
+ * `and`, `are`, `all` and `so` belong here as much as `the` does: they were missing, and
+ * one path hit on a title was enough to clear `MIN_SIGNAL`, so "so and" used to render a
+ * full power-cuts card off the word "and". Two-letter fillers (`no`, `go`, `it`) never
+ * reach this set - `tokens` already drops anything two characters or shorter.
+ *
+ * The negators and the words that trail them (`dont`, `anymore`, `still`) are here too.
+ * `negated` reads the raw sentence and needs them, but once a word has done its reversing
+ * it is not evidence about the bike, and leaving it in gave "my brakes dont squeak" a
+ * scoring term called `dont`.
+ */
 const STOP = new Set(
-  `about after again against also any because been before being between both but came come
-   could does doing done down each even every few find first from get got had has have he her
-   here him his how into its just like little made make many may might more most much must my
-   near none not now off often once only onto other our out over really same seem she some such
-   than that the their them then there these they thing think this those though through too up
-   upon us very was way well were what when where which while will with within would you your`
+  `about after again against all also and any are because been before being between both but
+   came come could does doing done down each even every few find first from get got had has
+   have he her here him his how into its just like little made make many may might more most
+   much must my near none not now off often once only onto other our out over really same
+   seem she some such than that the their them then there these they thing think this those
+   though through too up upon us very was way well were what when where which while will with
+   within would you your
+   aint anymore cant did dont does doesnt had have isnt longer never none still wasnt were
+   without wont yet`
     .split(/\s+/)
     .filter(Boolean),
 );
@@ -43,11 +58,20 @@ const STOP = new Set(
 /**
  * Singular-ish form used for both sides of every comparison, so the word lists below
  * can be authored the way they read ("noise", "brake") rather than as stems.
+ *
+ * The `-ing` and `-ed` strips are what make an urgent word urgent. This function used to
+ * remove only a trailing `s` or `e`, so "smoking" never became "smoke", "burning" never
+ * became "burn" and "melted" never became "melt" - a rider describing a burning smell was
+ * not flagged stop-riding. Both strips demand a stem of at least four letters, which is
+ * what keeps `spring` from collapsing to `spr` and prefix-matching `sprocket`, and `speed`
+ * from collapsing to `spee`.
  */
 function canon(raw: string): string {
   let w = raw.toLowerCase().replace(/[^a-z]/g, "");
   if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss")) w = w.slice(0, -1);
   if (w.length > 4 && w.endsWith("e")) w = w.slice(0, -1);
+  if (w.length > 5 && w.endsWith("ing") && w.length - 3 >= 4) w = w.slice(0, -3);
+  else if (w.length > 4 && w.endsWith("ed") && w.length - 2 >= 4) w = w.slice(0, -2);
   return w;
 }
 
@@ -149,6 +173,11 @@ const BRIDGE: Record<string, string[]> = {
   percent: ["charg", "battery"],
   kick: ["surge", "assist", "engag"],
   turn: ["assist", "power", "start"],
+  /* Added after reading real failures: "surron stalling issue" and "cutting out on the
+     hills" both scored nothing, because no key reached the words the corpus uses. */
+  stall: ["power", "cut", "start"],
+  cut: ["power", "assist"],
+  clunk: ["knock", "rattle", "bearing"],
 };
 
 /** A part the rider can name without naming a fault - routes to a category, never a cause. */
@@ -193,28 +222,91 @@ const PART_TO_CATEGORY: Record<string, CategoryId[]> = {
   stem: ["suspension"],
 };
 
-/** Anything that says "do not ride this", whatever path it lands on. */
-const URGENT = ["smoke", "burn", "spark", "fire", "melt", "shock", "zapp", "splice"];
+/**
+ * Anything that says "do not ride this", whatever path it lands on.
+ *
+ * `shock` is deliberately absent. It is also the name of a suspension part, so "my shock is
+ * leaking oil" used to raise the stop-riding banner and force the booking form while the
+ * fault described was an ordinary service job. It counts as urgent only beside an
+ * electrical word - see `CONTEXT_URGENT`.
+ */
+const URGENT = ["smoke", "burn", "spark", "fire", "melt", "zapp", "splice"];
+
+/** A word that is only dangerous in an electrical setting, plus that setting. */
+const CONTEXT_URGENT: Record<string, string[]> = {
+  shock: ["battery", "wire", "charger", "plug", "connector", "controller", "fuse", "pack", "current", "cable"],
+};
+
+/**
+ * Words that reverse whatever comes next. Checked before `STOP`, which drops most of them.
+ *
+ * Deliberately narrow. "cant", "wont" and "couldnt" are NOT here, because "the bike won't
+ * turn on" is not the absence of turning on - it is the single clearest statement of a
+ * no-start fault there is, and deleting `turn` from that sentence sent it to the vague
+ * "behaves wrong but no part is obviously at fault" path. Only plain negation removes
+ * evidence; inability keeps it.
+ */
+const NEGATORS = new Set([
+  "not", "no", "none", "never", "without", "neither", "nor", "hardly", "barely",
+  "dont", "doesnt", "didnt", "isnt", "wasnt", "aint",
+]);
 
 const bridgeMap = new Map(Object.entries(BRIDGE).map(([k, v]) => [canon(k), v.map(canon)]));
 const partMap = new Map(Object.entries(PART_TO_CATEGORY).map(([k, v]) => [canon(k), v]));
 const urgentSet = new Set(URGENT.map(canon));
+const contextUrgent = new Map(
+  Object.entries(CONTEXT_URGENT).map(([k, v]) => [canon(k), new Set(v.map(canon))]),
+);
+
+/**
+ * The words sitting directly after a negator: "does not squeak", "no power", "won't start".
+ *
+ * Nothing here used to understand negation at all, so "my brakes dont squeak anymore" came
+ * back as a confident brake-noise reading of a fault the rider no longer has. Only the one
+ * word immediately after the negator is reversed, because "no power but the brakes are
+ * fine" still has to find the brakes.
+ */
+function negated(text: string): Set<string> {
+  const words = text.toLowerCase().replace(/['’]/g, "").match(/[a-z][a-z0-9]+/g) ?? [];
+  const out = new Set<string>();
+  for (let i = 0; i < words.length - 1; i++) {
+    if (NEGATORS.has(words[i])) out.add(canon(words[i + 1]));
+  }
+  return out;
+}
 
 /**
  * The sentence as weighted terms: a word the rider actually wrote is worth 1, a word
  * reached through `BRIDGE` is worth a little over half, so a sentence that says
  * "clicking" outranks one that says "weird sound" without the first one being useless.
+ *
+ * A word the rider negated is not a term at all, and neither is anything only `BRIDGE`
+ * would have reached from it.
  */
-function queryTerms(text: string): Map<string, number> {
+function queryTerms(text: string, neg: Set<string> = new Set()): Map<string, number> {
   const terms = new Map<string, number>();
-  for (const raw of tokens(text)) terms.set(raw, Math.max(terms.get(raw) ?? 0, 1));
+  for (const raw of tokens(text)) {
+    if (neg.has(raw)) continue;
+    terms.set(raw, Math.max(terms.get(raw) ?? 0, 1));
+  }
   for (const [raw, w] of [...terms]) {
     for (const b of bridgeMap.get(raw) ?? []) {
-      if (b === raw) continue;
+      if (b === raw || neg.has(b)) continue;
       terms.set(b, Math.max(terms.get(b) ?? 0, w * 0.55));
     }
   }
   return terms;
+}
+
+/** Whether the surviving words say stop riding, including words reached only through `BRIDGE`. */
+function isUrgent(terms: Iterable<string>): boolean {
+  const seen = new Set(terms);
+  for (const t of seen) {
+    if (urgentSet.has(t)) return true;
+    const ctx = contextUrgent.get(t);
+    if (ctx && [...seen].some((other) => ctx.has(other))) return true;
+  }
+  return false;
 }
 
 /* ------------------------------------------------------------- path scoring */
@@ -282,6 +374,12 @@ export interface NlPath {
   causes: NlCause[];
   /** Terms from the sentence that pulled this path up. */
   words: string[];
+  /**
+   * True when the path cleared the bar on one thin hit rather than on agreement between
+   * words. The card prints a word - "possible" - instead of a percentage, because a number
+   * this soft reads as evidence when it is only a shared syllable.
+   */
+  weak: boolean;
 }
 
 export interface NlRead {
@@ -299,18 +397,23 @@ export interface NlRead {
 const MIN_SIGNAL = 2.4;
 /** A path has to be within this fraction of the leader to be shown at all. */
 const PATH_MARGIN = 0.34;
+/**
+ * Above `MIN_SIGNAL` but below this is still only one word agreeing with one title. The
+ * path is shown, but as a word rather than a percentage.
+ */
+const WEAK_LEADER = 3.6;
 
 export function readSentence(
   text: string,
   brands: { id: string; name: string }[] = [],
 ): NlRead {
-  const heard = tokens(text);
-  const terms = queryTerms(text);
+  const neg = negated(text);
+  const heard = tokens(text).filter((w) => !neg.has(w));
+  const terms = queryTerms(text, neg);
   const clean = text.toLowerCase().replace(/[^a-z0-9]/g, "");
   const brandHits = brands.filter((b) => clean.includes(b.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
 
   if (!terms.size) return { paths: [], best: null, brands: brandHits.map((b) => b.name), urgent: false, heard };
-
   const scored = symptoms
     .map((s) => {
       const fs = fields(s);
@@ -360,11 +463,32 @@ export function readSentence(
         words: r.words,
       }))
       .sort((a, b) => b.cause.prior - a.cause.prior || b.share - a.share);
-    return { symptom, fit: score / leader, causes, words: touched };
+    return {
+      symptom,
+      fit: score / leader,
+      causes,
+      words: touched,
+      /* One surviving word after filler and negation is a topic, not a description. The path
+         is still the right place to start, but the card says "possible" rather than a number. */
+      weak: score < WEAK_LEADER || heard.length < 2,
+    };
   });
 
-  const urgent = heard.some((w) => urgentSet.has(w));
+  /* Urgency comes from the surviving terms, bridged ones included, so "smell" reaching
+     `burn` counts even though the rider never typed a word on the urgent list. */
+  const urgent = isUrgent(terms.keys());
   return { paths, best: paths[0] ?? null, brands: brandHits.map((b) => b.name), urgent, heard };
+}
+
+/**
+ * Whether a rider's words say stop riding, without needing a whole sentence first.
+ *
+ * `asSentence` in `DiagnoseFlow` sends one-word queries to the literal filter instead of the
+ * matcher, which is right for "chain" and wrong for "smoke": the banner that tells someone to
+ * stop riding should not depend on them typing a second word.
+ */
+export function urgentIn(text: string): boolean {
+  return isUrgent(queryTerms(text, negated(text)).keys());
 }
 
 /* ------------------------------------------------ what to do about it, honestly */

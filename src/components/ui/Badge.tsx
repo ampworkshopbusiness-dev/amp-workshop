@@ -83,7 +83,20 @@ export function KindBadge({ kind }: { kind: CheckKind }) {
   );
 }
 
-export function ConfidenceBar({ value, accent }: { value: number; accent: string }) {
+/**
+ * A fit bar. `soft` replaces the percentage with a word, for a reading that cleared the
+ * bar on one thin hit: the bar still shows how the suspects compare, but it stops
+ * pretending a shared syllable was measured.
+ */
+export function ConfidenceBar({
+  value,
+  accent,
+  soft,
+}: {
+  value: number;
+  accent: string;
+  soft?: string;
+}) {
   const pct = Math.round(value * 100);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
@@ -112,11 +125,11 @@ export function ConfidenceBar({ value, accent }: { value: number; accent: string
           fontFamily: "var(--font-mono)",
           fontSize: 11.5,
           color: "var(--muted)",
-          minWidth: 30,
+          minWidth: soft ? 62 : 30,
           textAlign: "right",
         }}
       >
-        {pct}%
+        {soft ?? `${pct}%`}
       </span>
     </div>
   );

@@ -90,7 +90,7 @@ const NOTES_MAX = 1400;
 const zipPoints = new Map<string, LatLng>();
 
 async function lookupZip(zip: string, signal: AbortSignal): Promise<LatLng> {
-  const res = await fetch(`https://zippopotam.us/US/${zip}`, { signal });
+  const res = await fetch(`https://api.zippopotam.us/US/${zip}`, { signal });
   if (!res.ok) throw new Error("the zip service refused");
   const data = (await res.json()) as { places?: { latitude?: string; longitude?: string }[] };
   const first = data.places?.[0];

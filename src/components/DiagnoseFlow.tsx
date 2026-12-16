@@ -7,7 +7,7 @@ import type { Cause, Question, Symptom } from "../data/types";
 import { choose, initState, nextQuestion, replay, rank, trail } from "../engine/diagnose";
 import type { EngineState, Ranked } from "../engine/diagnose";
 import { fx, spark } from "../lib/fx";
-import { readSentence } from "../engine/nlMatch";
+import { readSentence, urgentIn } from "../engine/nlMatch";
 import { Scene, sceneFault } from "./anim/Scene";
 import { CategoryIcon } from "./ui/CategoryIcon";
 import { ConfidenceBar, Chip, DiyChip, KindBadge, SeverityChip, severityOf } from "./ui/Badge";
@@ -29,12 +29,16 @@ import { QuickGuess } from "./diagnose/QuickGuess";
  * "chain" finds the chain guide - and a guess raised off a single word is the coin flip the
  * engine's own `MIN_SIGNAL` refuses to dress up as an answer. Three letters, so the "my"
  * and "is" of a sentence don't reach the count.
+ *
+ * A single word that says stop riding is the exception: "smoke" has to reach the engine,
+ * because the banner telling a rider to get off the bike cannot depend on them typing
+ * another word.
  */
 const MIN_SENTENCE_WORDS = 2;
 
 function asSentence(query: string): string | null {
   const words = query.toLowerCase().match(/[a-z][a-z0-9'-]+/g)?.filter((w) => w.length > 2) ?? [];
-  return words.length >= MIN_SENTENCE_WORDS ? query.trim() : null;
+  return words.length >= MIN_SENTENCE_WORDS || urgentIn(query) ? query.trim() : null;
 }
 
 function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
