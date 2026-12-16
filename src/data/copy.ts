@@ -1942,6 +1942,11 @@ export const copy = {
       /** Under the headline bar. The number is sentence fit x authored prior, never a tested probability. */
       chanceNote:
         "The number is how much of your sentence lands on this fault, before anything has been tested. The checks are what turn it into a ranking worth trusting.",
+      /**
+       * Stands in for the percentage when one thin hit is all the sentence gave the engine.
+       * A number here would imply a measurement; this is the honest version of the same bar.
+       */
+      weakLabel: "possible",
       /** Split around the guide the sentence landed on, which is the path the reading put first. */
       pathBefore: "Closest guide:",
       /** Split around the authored question count. The wizard is how a guess becomes a ranking. */

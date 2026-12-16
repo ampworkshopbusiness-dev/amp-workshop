@@ -153,7 +153,7 @@ export function QuickGuess({
         </p>
 
         <div style={{ marginTop: 12 }}>
-          <ConfidenceBar value={top.chance} accent={tone} />
+          <ConfidenceBar value={top.chance} accent={tone} soft={path.weak ? g.weakLabel : undefined} />
         </div>
         <p className="muted" style={{ margin: "8px 0 0", fontSize: 13.2, lineHeight: 1.62, maxWidth: "64ch" }}>
           {g.chanceNote}
@@ -237,7 +237,7 @@ export function QuickGuess({
               {others.map((o) => (
                 <li key={o.cause.id}>
                   <div style={{ fontSize: 14.4, fontWeight: 610, lineHeight: 1.4, marginBottom: 5 }}>{o.cause.name}</div>
-                  <ConfidenceBar value={o.chance} accent={severityOf(o.cause)} />
+                  <ConfidenceBar value={o.chance} accent={severityOf(o.cause)} soft={path.weak ? g.weakLabel : undefined} />
                 </li>
               ))}
             </ul>
