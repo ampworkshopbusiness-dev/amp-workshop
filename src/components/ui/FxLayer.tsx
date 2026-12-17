@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { fx, soundFor, spark, unlock, type SoundName } from "../../lib/fx";
 import { getPrefs, subscribe, type Prefs } from "../../lib/prefs";
+import { Aurora } from "./Aurora";
 
 /** How long a revealed panel waits for its neighbour, capped so a long list lands at once. */
 const STAGGER = 55;
@@ -179,7 +180,11 @@ export function FxLayer() {
       // so panels are never marked hidden in the first place.
       if (getPrefs().motion !== "full") return;
       const fold = window.innerHeight * 0.94;
-      const found = Array.from(document.querySelectorAll<HTMLElement>(".panel:not([data-fx-in])"));
+      const found = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          ".panel:not([data-fx-in]):not([data-reveal]), .card-plain:not([data-fx-in]):not([data-reveal]), .card-tint:not([data-fx-in]):not([data-reveal]), .guide-card:not([data-fx-in]):not([data-reveal]), .lab-card:not([data-fx-in]):not([data-reveal]), .rd-fact:not([data-fx-in]):not([data-reveal])",
+        ),
+      );
       if (!found.length) return;
 
       /*
@@ -236,7 +241,12 @@ export function FxLayer() {
   /* Turning motion down mid-visit releases whatever entrances were queued. */
   useEffect(() => subscribe(release), []);
 
-  return <div ref={layer} className="fx-layer no-print" aria-hidden="true" data-fx-ignore="1" />;
+  return (
+    <>
+      <Aurora />
+      <div ref={layer} className="fx-layer no-print" aria-hidden="true" data-fx-ignore="1" />
+    </>
+  );
 }
 
 function release(p: Prefs) {

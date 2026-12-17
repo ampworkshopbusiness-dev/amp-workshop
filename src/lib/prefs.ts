@@ -44,16 +44,16 @@ export const DEFAULTS: Prefs = {
   theme: "system",
   accent: "volt",
   lang: "en",
-  sound: true,
+  sound: false,
   volume: 0.6,
   haptics: true,
   motion: "full",
 };
 
 /**
- * Sound answers the first tap rather than waiting to be switched on, because a control
- * nobody opens means the feedback nobody hears. The cost is that it has to be cheap to
- * silence, which is why the mute lives outside this panel as its own button.
+ * Sound starts off, as the owner's brief asks: nothing plays until the reader turns it
+ * on with the speaker button or the Sound on choice here. The mute stays outside this
+ * panel as its own button so it is one tap away on every page.
  */
 export const MOTIONS: { id: MotionLevel; label: string; note: string }[] = [
   { id: "full", label: "Full", note: "Sparks on tap, panels rise as you scroll, numbers roll over when they change." },

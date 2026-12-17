@@ -1,0 +1,392 @@
+import { useCallback, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
+import { fx, spark } from "../../lib/fx";
+import { getPrefs } from "../../lib/prefs";
+import "../../styles/aurora.css";
+
+/**
+ * The site's ambient layer: the things that make a page feel alive without touching
+ * the content. Everything here is decoration and every piece has an off switch:
+ *
+ *   - the aurora field and grain sit behind/over the page (CSS only, no layout cost)
+ *   - the cursor spotlight, card tilt and magnetic buttons only run on a fine pointer
+ *     at desktop width, with motion set to full and no reduced-motion request
+ *   - the scroll progress bar is a single transform on scroll, no transition
+ *   - the counters animate a number once, when it first scrolls into view
+ *   - the skip link is inserted first in the shell so keyboard readers can jump the
+ *     header; the header itself is owned by Layout.tsx and is not edited here
+ *   - three small easter eggs: the Konami code, typing "volt", and five clicks on the
+ *     footer bolt. They only ever add a class, a toast and a sound.
+ *
+ * All listeners are attached once and removed on unmount. The component renders
+ * static markup, so the pre-render pass and the browser produce the same tree.
+ */
+
+/** Cards that get a small 3D tilt under the pointer. Kept to real cards, not sections. */
+const TILT_SELECTOR = ".card-tint, .card-plain, .guide-card, .lab-card, .rd-fact, .rd-price, .rd-who, .hmp-card, .amp-card";
+/** Primary actions that lean toward the pointer by a few pixels. */
+const MAGNET_SELECTOR = ".btn-primary, .awsh-cta";
+/** A card taller than this is a section, not a card, and does not tilt. */
+const TILT_MAX_H = 520;
+
+const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+
+function reduced(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function motionFull(): boolean {
+  return getPrefs().motion === "full" && !reduced();
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || !el.tagName) return false;
+  const tag = el.tagName.toLowerCase();
+  return tag === "input" || tag === "textarea" || tag === "select" || el.isContentEditable;
+}
+
+export function Aurora() {
+  const { pathname } = useLocation();
+  const spot = useRef<HTMLDivElement | null>(null);
+  const bar = useRef<HTMLElement | null>(null);
+  const topRef = useRef<HTMLButtonElement | null>(null);
+  const toastRef = useRef<HTMLDivElement | null>(null);
+  const toastTimer = useRef(0);
+
+  const showToast = useCallback((message: string) => {
+    const el = toastRef.current;
+    if (!el) return;
+    el.textContent = message;
+    el.classList.add("is-on");
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => el.classList.remove("is-on"), 3600);
+  }, []);
+
+  /* Skip link + main landmark id. `<main>` is keyed by pathname in Layout, so the id is
+     re-applied on every route change. */
+  useEffect(() => {
+    const main = document.querySelector("main");
+    if (main && !main.id) {
+      main.id = "main";
+      main.setAttribute("tabindex", "-1");
+    }
+    const shell = document.querySelector(".awsh-shell");
+    if (shell && !shell.querySelector(".aw-skip")) {
+      const a = document.createElement("a");
+      a.className = "aw-skip";
+      a.href = "#main";
+      a.textContent = "Skip to content";
+      shell.insertBefore(a, shell.firstChild);
+    }
+  }, [pathname]);
+
+  /* Scroll progress: one transform, updated on the next frame at most. */
+  useEffect(() => {
+    const fill = bar.current;
+    if (!fill) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      fill.style.transform = `scaleX(${p.toFixed(4)})`;
+      /* The ambient layer reads this for its warm lower wash (a colour shift on scroll). */
+      doc.style.setProperty("--scroll-p", p.toFixed(3));
+      topRef.current?.classList.toggle("is-on", window.scrollY > 900);
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [pathname]);
+
+  /* Pointer effects: spotlight, card tilt, magnetic buttons. Fine pointers only. */
+  useEffect(() => {
+    if (typeof matchMedia !== "function" || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const spotEl = spot.current;
+    let tx = 0;
+    let ty = 0;
+    let cx = 0;
+    let cy = 0;
+    let raf = 0;
+    let lit = false;
+    let tilted: HTMLElement | null = null;
+    let magnet: HTMLElement | null = null;
+
+    const resetTilt = (el: HTMLElement) => {
+      el.classList.remove("is-tilting");
+      el.style.removeProperty("--tilt-x");
+      el.style.removeProperty("--tilt-y");
+    };
+    const resetMagnet = (el: HTMLElement) => {
+      el.classList.remove("is-magnetic");
+      el.style.removeProperty("--mag-x");
+      el.style.removeProperty("--mag-y");
+    };
+    const tick = () => {
+      raf = 0;
+      cx += (tx - cx) * 0.16;
+      cy += (ty - cy) * 0.16;
+      if (spotEl) spotEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
+      if (Math.abs(tx - cx) > 0.5 || Math.abs(ty - cy) > 0.5) raf = requestAnimationFrame(tick);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      const on = motionFull();
+      if (spotEl) {
+        if (on) {
+          if (!lit) {
+            lit = true;
+            cx = e.clientX;
+            cy = e.clientY;
+            spotEl.classList.add("is-on");
+          }
+          tx = e.clientX;
+          ty = e.clientY;
+          if (!raf) raf = requestAnimationFrame(tick);
+        } else if (lit) {
+          lit = false;
+          spotEl.classList.remove("is-on");
+        }
+      }
+
+      const wide = window.innerWidth >= 900;
+      const target = e.target as Element | null;
+
+      /* Tilt */
+      const next = on && wide ? (target?.closest?.(TILT_SELECTOR) as HTMLElement | null) : null;
+      if (next !== tilted) {
+        if (tilted) resetTilt(tilted);
+        tilted = null;
+        if (next) {
+          const r = next.getBoundingClientRect();
+          if (r.height <= TILT_MAX_H && r.width >= 200) {
+            tilted = next;
+            tilted.classList.add("is-tilting");
+          }
+        }
+      }
+      if (tilted) {
+        const r = tilted.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width - 0.5;
+        const py = (e.clientY - r.top) / r.height - 0.5;
+        tilted.style.setProperty("--tilt-y", `${(px * 6).toFixed(2)}deg`);
+        tilted.style.setProperty("--tilt-x", `${(-py * 5).toFixed(2)}deg`);
+      }
+
+      /* Magnetic */
+      const mag = on && wide ? (target?.closest?.(MAGNET_SELECTOR) as HTMLElement | null) : null;
+      if (mag !== magnet) {
+        if (magnet) resetMagnet(magnet);
+        magnet = mag;
+        if (magnet) magnet.classList.add("is-magnetic");
+      }
+      if (magnet) {
+        const r = magnet.getBoundingClientRect();
+        const dx = Math.max(-3, Math.min(3, (e.clientX - (r.left + r.width / 2)) * 0.12));
+        const dy = Math.max(-3, Math.min(3, (e.clientY - (r.top + r.height / 2)) * 0.18));
+        magnet.style.setProperty("--mag-x", `${dx.toFixed(2)}px`);
+        magnet.style.setProperty("--mag-y", `${dy.toFixed(2)}px`);
+      }
+    };
+    const onDown = () => {
+      if (magnet) {
+        resetMagnet(magnet);
+        magnet = null;
+      }
+    };
+    const onLeave = () => {
+      if (lit) {
+        lit = false;
+        spotEl?.classList.remove("is-on");
+      }
+      if (tilted) {
+        resetTilt(tilted);
+        tilted = null;
+      }
+      if (magnet) {
+        resetMagnet(magnet);
+        magnet = null;
+      }
+    };
+    document.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("pointerdown", onDown, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onLeave);
+    window.addEventListener("blur", onLeave);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerdown", onDown);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
+      window.removeEventListener("blur", onLeave);
+      if (tilted) resetTilt(tilted);
+      if (magnet) resetMagnet(magnet);
+      spotEl?.classList.remove("is-on");
+    };
+  }, []);
+
+  /* Counters: the four facts on /service count up once when they scroll into view.
+     Pages are lazy-loaded, so the effect cannot query once on mount: a MutationObserver
+     picks up the nodes when the route chunk commits. */
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const jobs = new Map<HTMLElement, number>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const el = entry.target as HTMLElement;
+          io.unobserve(el);
+          if (!motionFull()) continue;
+          const raw = el.dataset.count ?? el.textContent ?? "";
+          const m = /^(\D*?)(\d+(?:\.\d+)?)(.*)$/.exec(raw.trim());
+          if (!m) continue;
+          const [, pre, num, post] = m;
+          const target = Number(num);
+          const decimals = (num.split(".")[1] ?? "").length;
+          if (!Number.isFinite(target) || target < 2) continue;
+          const start = performance.now();
+          const dur = 900;
+          const step = (now: number) => {
+            const t = Math.min(1, (now - start) / dur);
+            const eased = 1 - Math.pow(1 - t, 3);
+            el.textContent = `${pre}${(target * eased).toFixed(decimals)}${post}`;
+            if (t < 1) {
+              jobs.set(el, requestAnimationFrame(step));
+            } else {
+              el.textContent = raw;
+              jobs.delete(el);
+            }
+          };
+          jobs.set(el, requestAnimationFrame(step));
+        }
+      },
+      { threshold: 0.4 },
+    );
+    const seen = new WeakSet<HTMLElement>();
+    const scan = () => {
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>(".rd-fact-n, [data-count]"))) {
+        if (seen.has(el)) continue;
+        seen.add(el);
+        io.observe(el);
+      }
+    };
+    scan();
+    const mo = new MutationObserver(scan);
+    mo.observe(document.getElementById("root") ?? document.body, { childList: true, subtree: true });
+    return () => {
+      mo.disconnect();
+      io.disconnect();
+      for (const raf of jobs.values()) cancelAnimationFrame(raf);
+      jobs.clear();
+    };
+  }, [pathname]);
+
+  /* Easter eggs. */
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("amp.egg.night") === "1") document.documentElement.dataset.egg = "night";
+    } catch {
+      /* Private mode: the egg simply lasts for this page view. */
+    }
+    let seq: string[] = [];
+    let typed = "";
+    const clicks: number[] = [];
+
+    const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      seq = [...seq, k].slice(-KONAMI.length);
+      if (seq.join("|") === KONAMI.join("|")) {
+        seq = [];
+        const on = document.documentElement.dataset.egg !== "night";
+        if (on) document.documentElement.dataset.egg = "night";
+        else delete document.documentElement.dataset.egg;
+        try {
+          sessionStorage.setItem("amp.egg.night", on ? "1" : "0");
+        } catch {
+          /* ignore */
+        }
+        fx("good");
+        spark(document.querySelector(".awsh-brand"));
+        showToast(on ? "Night ride unlocked. The bench lights are on." : "Night ride off. Back to daylight.");
+      }
+      if (/^[a-z]$/.test(k)) {
+        typed = (typed + k).slice(-4);
+        if (typed === "volt") {
+          typed = "";
+          fx("good");
+          spark(document.querySelector(".awsh-brand"));
+          showToast("Volt check: 54.6V full, 48V at half.");
+        }
+      }
+    };
+
+    const onClick = (e: MouseEvent) => {
+      const bolt = (e.target as Element | null)?.closest?.(".awsh-foot-name svg");
+      if (!bolt) return;
+      const now = Date.now();
+      clicks.push(now);
+      while (clicks.length && now - clicks[0] > 2600) clicks.shift();
+      if (clicks.length < 5) return;
+      clicks.length = 0;
+      bolt.classList.remove("egg-spin");
+      void (bolt as SVGElement).getBoundingClientRect();
+      bolt.classList.add("egg-spin");
+      window.setTimeout(() => bolt.classList.remove("egg-spin"), 900);
+      fx("good");
+      spark(bolt);
+      showToast("Bench tested. Ride safe.");
+    };
+
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("click", onClick);
+    try {
+      console.log("%c⚡ Amp Workshop", "font: 700 20px system-ui; color: #34d399;");
+      console.log("%cBuilt by hand in Cupertino. Psst: try the old Konami code, or type volt.", "color: #8fa5a9; font: 12px monospace;");
+    } catch {
+      /* console unavailable */
+    }
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("click", onClick);
+    };
+  }, [showToast]);
+
+  return (
+    <>
+      <div className="aurora-bg" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
+      <div className="aurora-grain" aria-hidden="true" />
+      <div className="aurora-spot" ref={spot} aria-hidden="true" />
+      <div className="aurora-progress" aria-hidden="true">
+        <i ref={bar} />
+      </div>
+      <button
+        ref={topRef}
+        type="button"
+        className="aurora-top"
+        aria-label="Back to top"
+        title="Back to top"
+        onClick={() => window.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" })}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+        </svg>
+      </button>
+      <div className="aurora-toast" ref={toastRef} role="status" aria-live="polite" />
+    </>
+  );
+}
