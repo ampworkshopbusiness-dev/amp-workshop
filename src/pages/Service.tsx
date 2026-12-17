@@ -4,7 +4,7 @@ import { copy } from "../data/copy";
 import { visitFee } from "../data/geo";
 import { LeadForm } from "../components/money/LeadForm";
 import { Scene } from "../components/anim/Scene";
-import { Prose } from "../components/ui/Prose";
+import { PinnedStory } from "../components/fx/PinnedStory";
 import { rich } from "../components/ui/Rich";
 import { VehicleChips } from "../components/ui/AlsoVehicles";
 import type { AnimationKey } from "../data/types";
@@ -46,6 +46,20 @@ const BAND_STRIP: Record<string, { animation: AnimationKey; fault?: string; labe
   mechanical: { animation: "brake-hydraulic", label: copy.service.stripBrake },
   battery: { animation: "battery-pack", label: copy.service.stripBattery },
 };
+
+/**
+ * The five beats of "How a job runs", each paired with the strip that already illustrates
+ * that part of the work. The words are `copy.service.howSteps` verbatim and the labels are
+ * the existing `strip*` strings, so the drawing cannot drift from the copy panel. The
+ * panel edits a step by position, so the list keeps its length and index pairing.
+ */
+const HOW_SCENES: { animation: AnimationKey; fault?: string; label: string }[] = [
+  { animation: "signal-trace", label: copy.service.stripSignal },
+  { animation: "connector-corrosion", fault: "corroded", label: copy.service.stripElectrical },
+  { animation: "axle-socket", label: copy.service.stripAxle },
+  { animation: "brake-hydraulic", label: copy.service.stripBrake },
+  { animation: "battery-pack", label: copy.service.stripBattery },
+];
 
 /**
  * The warranty question, found by its subject rather than by its position.
@@ -271,15 +285,30 @@ export function Service() {
         ))}
       </div>
 
+      {/* Full-width pinned story: the five steps hold one stage and advance with the scroll on
+          a desktop with motion on; everywhere else the same list renders stacked and static. */}
+      <PinnedStory
+        className="rd-pinned"
+        label={copy.service.howTitle}
+        steps={copy.service.howSteps.map((title, i) => ({
+          title,
+          scene: HOW_SCENES[i] ? (
+            <Scene
+              animation={HOW_SCENES[i].animation}
+              fault={HOW_SCENES[i].fault}
+              bare
+              thumb
+              label={HOW_SCENES[i].label}
+            />
+          ) : undefined,
+        }))}
+      />
+
       <section className="rd-flow">
         <div className="rd-flow-col">
-          <h2 className="t-h2">{copy.service.howTitle}</h2>
-          {/* Authored as a sequence, so it is numbered as one - see `Prose`. */}
-          <Prose text={copy.service.howSteps} ordered />
-          <Scene animation="battery-pack" bare label={copy.service.stripBattery} />
+          <LeadForm context="Service page inquiry." />
         </div>
         <div className="rd-flow-col">
-          <LeadForm context="Service page inquiry." />
           <div className="panel rd-faq">
             <h3 className="t-kicker rd-faq-title">{copy.service.faqTitle}</h3>
             {copy.service.faq.map((f) => (

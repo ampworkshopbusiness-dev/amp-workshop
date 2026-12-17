@@ -369,6 +369,17 @@ html body .btn-primary[aria-disabled="true"]::after {
   }
 }
 
+/* The night header is always a night surface: its brand and pills are white. In light
+   theme the transparent bar blurred the pale page ground behind its top row, washing the
+   bar to pale blue and dropping white text to about 2:1. Give it the same solid sky as
+   its scrolled state. */
+html[data-theme="light"] body:has(.nc-stage) .awsh-header {
+  background: #052a5f;
+  border-bottom-color: rgba(255, 176, 0, 0.22);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Nav pills pick up their own tone as a glow. */
 @media (hover: hover) {
   html body .awsh-nav .tab:hover {
