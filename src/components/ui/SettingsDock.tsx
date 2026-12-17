@@ -230,7 +230,7 @@ export function SettingsDock() {
           onClick={toggleSound}
         >
           <Speaker on={prefs.sound} />
-          {prefs.sound ? "Sound" : "Muted"}
+          <span className="awsh-dock-text">{prefs.sound ? "Sound" : "Muted"}</span>
         </button>
 
         <button
@@ -239,10 +239,12 @@ export function SettingsDock() {
           className="btn awsh-dock-btn"
           aria-expanded={open}
           aria-controls={open ? "awsh-dock-panel" : undefined}
+          aria-label="Settings"
+          title="Settings"
           onClick={() => setOpen((v) => !v)}
         >
           <Gear />
-          Settings
+          <span className="awsh-dock-text">Settings</span>
         </button>
       </div>
     </div>
