@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { site } from "../../data";
 import { copy } from "../../data/copy";
 import { readSentence, suggestFaults } from "../../engine/nlMatch";
-import { Kinetic } from "../fx/Kinetic";
 
 /**
  * The opening sentence in the window's sign board.
@@ -106,10 +105,7 @@ export function NightHero() {
       <CircuitTrace />
 
       <div className="nc-inner">
-        {/* Mask mode only. Word mode is unsafe here: a wrapped line would put words in the
-            air that the browser had already broken, and the heading is the one string on the
-            page a crawler and a reader both have to get in full. */}
-        <Kinetic as="h1" className="nc-h1" text={copy.home.h1} mode="mask" />
+        <h1 className="nc-h1">{copy.home.h1}</h1>
 
         <div className="nc-window">
           <div className="nc-frame">
