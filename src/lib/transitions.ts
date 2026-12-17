@@ -63,6 +63,13 @@ export const MORPH_MS = 240;
 /** Long past any plausible animation-end event; the point at which we stop waiting. */
 const WATCHDOG_MS = 700;
 
+/**
+ * How long the outgoing page may be held while the incoming chunk renders. Warm routes answer in
+ * tens of milliseconds; this only binds on a cold one, and past it a slow page is shown arriving
+ * rather than being waited for.
+ */
+const HOLD_MS = 260;
+
 /** ------------------------------------------------------------------ *
  * Policy
  * ------------------------------------------------------------------ */
@@ -152,20 +159,31 @@ const RASTER = "canvas";
 
 /**
  * `cloneNode` copies a field's value *attribute*, never the `value` property a reader has typed
- * into, so a half-filled booking form snaps blank for the length of the give-way. An untouched
- * form clones honestly; an answered one is not worth ghosting, and a navigation away from a
- * partially-completed lead is exactly when the page should not be doing tricks.
+ * into, so a half-filled booking form snaps blank for the length of the give-way. The honest test
+ * is therefore not "does this field contain anything" but "does it contain something the clone
+ * cannot carry": a value that differs from its own default. Home's sign board is pre-filled by
+ * design — the sentence is a real `value` attribute, so it clones exactly and the hand-off is
+ * allowed. A partially-completed lead is not, and a navigation away from one is exactly when the
+ * page should not be doing tricks.
  */
 function answered(live: HTMLElement): boolean {
   for (const el of live.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
     "input:not([type=hidden]), textarea, select",
   )) {
-    const filled = el.tagName === "INPUT" && (el as HTMLInputElement).type !== "hidden"
-      ? (el as HTMLInputElement).type === "checkbox" || (el as HTMLInputElement).type === "radio"
-        ? (el as HTMLInputElement).checked
-        : el.value !== ""
-      : el.value !== "";
-    if (filled) return true;
+    if (el instanceof HTMLSelectElement) {
+      if (el.multiple) {
+        for (const o of el.options) if (o.selected !== o.defaultSelected) return true;
+      } else {
+        const dflt = (Array.from(el.options).find((o) => o.defaultSelected) ?? el.options[0])?.value ?? "";
+        if (el.value !== dflt) return true;
+      }
+      continue;
+    }
+    if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
+      if (el.checked !== el.defaultChecked) return true;
+      continue;
+    }
+    if (el.value !== el.defaultValue) return true;
   }
   return false;
 }
@@ -243,7 +261,7 @@ export function handoff({ stage, live, onRest }: HandoffInput): void {
    * still answers for the live tree if anything asks during the fade.
    */
   ghost.className = "fx-stage";
-  ghost.dataset.fxState = "leaving";
+  ghost.dataset.fxState = "held";
   Object.assign(ghost.style, {
     position: "absolute",
     top: "0",
@@ -251,7 +269,7 @@ export function handoff({ stage, live, onRest }: HandoffInput): void {
     right: "0",
     margin: "0",
     zIndex: "1",
-    pointerEvents: "none",
+    pointerEvents: "auto",
   });
   stage.appendChild(ghost);
 
@@ -260,10 +278,39 @@ export function handoff({ stage, live, onRest }: HandoffInput): void {
    * `animationend` and its backstop timer, and a second pass would restart the incoming fade
    * from opacity zero — law two says restart, but not into a visible double dip. */
   let handed = false;
-  let enterTimer = 0;
+  let given = false;
+  let giveTimer = 0;
+  let holdTimer = 0;
   let idleTimer = 0;
   let watchTimer = 0;
   let onVisibility: (() => void) | null = null;
+  let observer: MutationObserver | null = null;
+
+  /*
+   * Every route is a lazy chunk, so for a few hundred milliseconds after the commit the incoming
+   * `.fx-route` is in the tree with nothing in it. Starting the hand-off then dissolves the page
+   * the reader was on into an empty box and the new one arrives afterwards — motion that shows
+   * the reader nothing. So the outgoing frame is held, opaque, until the destination has content.
+   * `HOLD_MS` is the cap: a route that never renders still finishes, and a reader who clicks
+   * twice is answered by the newer navigation, not by this wait.
+   */
+  const hasIncoming = () => {
+    const next = stage.querySelector<HTMLElement>(".fx-route");
+    return !!next && next !== live && !!next.firstChild;
+  };
+
+  const begin = () => {
+    if (done || given) return;
+    given = true;
+    observer?.disconnect();
+    observer = null;
+    window.clearTimeout(holdTimer);
+    /* From here the clone is on its way out, and a click must reach the page underneath rather
+       than die inside a picture that is no longer the screen. */
+    ghost.style.pointerEvents = "none";
+    ghost.dataset.fxState = "leaving";
+    giveTimer = window.setTimeout(settle, LEAVE_MS);
+  };
 
   const settle = () => {
     if (done || handed) return;
@@ -277,9 +324,12 @@ export function handoff({ stage, live, onRest }: HandoffInput): void {
   function finish() {
     if (done) return;
     done = true;
-    window.clearTimeout(enterTimer);
+    window.clearTimeout(giveTimer);
+    window.clearTimeout(holdTimer);
     window.clearTimeout(idleTimer);
     window.clearTimeout(watchTimer);
+    observer?.disconnect();
+    observer = null;
     if (onVisibility) document.removeEventListener("visibilitychange", onVisibility);
     stage.removeEventListener("animationend", onAnimEnd);
     ghost.remove();
@@ -313,8 +363,13 @@ export function handoff({ stage, live, onRest }: HandoffInput): void {
   };
   document.addEventListener("visibilitychange", onVisibility);
 
-  enterTimer = window.setTimeout(settle, LEAVE_MS + 120);
-  watchTimer = window.setTimeout(finish, LEAVE_MS + SETTLE_MS + WATCHDOG_MS);
+  observer = new MutationObserver(() => {
+    if (hasIncoming()) begin();
+  });
+  observer.observe(stage, { childList: true, subtree: true });
+  if (hasIncoming()) begin();
+  holdTimer = window.setTimeout(begin, HOLD_MS);
+  watchTimer = window.setTimeout(finish, HOLD_MS + LEAVE_MS + SETTLE_MS + WATCHDOG_MS);
 
   const cancel = () => finish();
   releaseHandoff = cancel;

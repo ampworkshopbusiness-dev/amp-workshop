@@ -154,6 +154,15 @@ html.fx-ready [data-reveal="deep"].fx-in {
   position: relative;
 }
 
+/*
+ * Held: the incoming route is a lazy chunk that has not rendered yet, so the outgoing frame stays
+ * exactly where it was rather than fading into an empty box. Not an animation — a wait, capped in
+ * `transitions.ts`, and the reason the hand-off never shows a reader a blank page.
+ */
+.fx-stage[data-fx-state="held"] {
+  opacity: 1;
+}
+
 .fx-stage[data-fx-state="leaving"] {
   animation: fx-give-way calc(var(--fx-fast) * 0.85) var(--fx-out) both;
 }
