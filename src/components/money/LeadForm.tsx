@@ -209,6 +209,12 @@ export function LeadForm({
     }
   }, [status]);
 
+  /* The coverage panel can run a second ZIP check after this form has mounted. Following
+     `initialZip` keeps the box, the quote and the payload on the same ZIP the map shows. */
+  useEffect(() => {
+    if (initialZip) setZip(initialZip);
+  }, [initialZip]);
+
   /* The ZIP is worth a network call: it is the difference between "come on over" and a
      drive nobody priced. Debounced so a rider fixing a digit does not pay for two
      lookups, and abandoned rather than failed when they stop typing mid-flight. */

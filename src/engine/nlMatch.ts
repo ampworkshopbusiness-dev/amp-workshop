@@ -42,15 +42,15 @@ import type { Cause, CategoryId, Symptom } from "../data/types";
  * scoring term called `dont`.
  */
 const STOP = new Set(
-  `about after again against all also and any are because been before being between both but
-   came come could does doing done down each even every few find first from get got had has
+  `about after again against all also and any are because been before being between bike bikes both but
+   came come could does doing done down each even every feel feels few find first from get got had has
    have he her here him his how into its just like little made make many may might more most
    much must my near none not now off often once only onto other our out over really same
    seem she some such than that the their them then there these they thing think this those
    though through too up upon us very was way well were what when where which while will with
    within would you your
-   aint anymore cant did dont does doesnt had have isnt longer never none still wasnt were
-   without wont yet`
+   aint anymore did dont does doesnt had have isnt longer never none still wasnt were
+   without yet`
     .split(/\s+/)
     .filter(Boolean),
 );
@@ -110,7 +110,7 @@ const BRIDGE: Record<string, string[]> = {
   dying: ["power"],
   dead: ["power", "start"],
   start: ["power", "ignition"],
-  power: ["assist", "motor", "start"],
+  power: ["assist", "motor"],
   noise: ["click", "grind", "whine", "squeal", "squeak", "rub", "tick", "creak", "knock", "rattle"],
   sound: ["click", "grind", "whine", "squeal", "rattle"],
   weird: ["noise", "behav", "odd"],
@@ -148,7 +148,7 @@ const BRIDGE: Record<string, string[]> = {
   surge: ["lag", "jerk", "engag"],
   lurch: ["surge", "lag", "assist"],
   stutter: ["lag", "cut", "jerk"],
-  shak: ["wobbl", "vibrat"],
+  shak: ["wobbl", "vibrat", "steer"],
   shake: ["wobbl", "vibrat"],
   wobble: ["shak", "steer", "vibrat"],
   vibrat: ["shak", "wobbl"],
@@ -183,6 +183,13 @@ const BRIDGE: Record<string, string[]> = {
   stall: ["power", "cut", "start"],
   cut: ["power", "assist"],
   clunk: ["knock", "rattle", "bearing"],
+  /* Negative contractions are kept as terms on purpose (see `NEGATORS`): "wont go" and "cant
+     start" are fault statements, and bridging them reaches the power/start vocabulary the
+     guides use. `WONT`/`CANT` are out of `STOP` so these entries can fire. */
+  wont: ["power", "start", "assist", "cut"],
+  cant: ["power", "start", "cut"],
+  sluggish: ["slow", "power", "assist", "help"],
+  fire: ["burn", "heat", "short", "melt"],
 };
 
 /** A part the rider can name without naming a fault - routes to a category, never a cause. */
@@ -271,11 +278,28 @@ const contextUrgent = new Map(
  * word immediately after the negator is reversed, because "no power but the brakes are
  * fine" still has to find the brakes.
  */
+/**
+ * Things a rider means are missing when they put a negator in front of them.
+ *
+ * "No power" and "no assist" are the commonest way to describe a dead bike, so treating
+ * the word after "no" as negated deleted the one word the question was about and the
+ * search answered with nothing. A symptom word after a negator ("doesn't squeak", "no
+ * noise") is still dropped exactly as before; only the absence of a thing the bike needs
+ * counts as a fault in its own right.
+ *
+ * Stored in `canon` form, because `negated` and `queryTerms` compare canonical tokens.
+ */
+const LACKED = new Set(
+  ["power", "assist", "help", "charge", "charging", "throttle", "brake", "brakes", "start"].map(canon),
+);
+
 function negated(text: string): Set<string> {
   const words = text.toLowerCase().replace(/['’]/g, "").match(/[a-z][a-z0-9]+/g) ?? [];
   const out = new Set<string>();
   for (let i = 0; i < words.length - 1; i++) {
-    if (NEGATORS.has(words[i])) out.add(canon(words[i + 1]));
+    if (!NEGATORS.has(words[i])) continue;
+    const next = canon(words[i + 1]);
+    if (!LACKED.has(next)) out.add(next);
   }
   return out;
 }
@@ -501,6 +525,33 @@ export function readSentence(
   });
 
   return { paths, best: paths[0] ?? null, brands: brandHits.map((b) => b.name), urgent, heard };
+}
+
+export interface NlSuggestion extends NlCause {
+  /** True when this fault's path cleared the bar on one thin hit rather than agreement. */
+  weak: boolean;
+}
+
+/**
+ * The faults a sentence points at, best first.
+ *
+ * A reading returns up to three paths, each with its own ranked suspects. A rider asked
+ * what is wrong with the bike, not which guide to open, so the search flattens every path
+ * into one list and keeps the three highest chances. `chance` is already fit x share, so
+ * figures from different paths compare directly. Each row keeps its own path's `weak`
+ * flag, so a thin match from one guide never borrows a percentage from another.
+ */
+export function suggestFaults(read: NlRead, limit = 3): NlSuggestion[] {
+  const seen = new Set<string>();
+  const out: NlSuggestion[] = [];
+  for (const path of read.paths) {
+    for (const c of path.causes) {
+      if (seen.has(c.cause.id)) continue;
+      seen.add(c.cause.id);
+      out.push({ ...c, weak: path.weak });
+    }
+  }
+  return out.sort((a, b) => b.chance - a.chance).slice(0, limit);
 }
 
 /**
