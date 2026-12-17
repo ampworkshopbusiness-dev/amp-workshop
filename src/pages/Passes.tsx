@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { CSSProperties } from "react";
-import { symptoms } from "../data";
 import { copy } from "../data/copy";
 import { Scene } from "../components/anim/Scene";
 import { useEntitlement } from "../components/money/PremiumGate";
@@ -15,10 +13,6 @@ import { PlanCards } from "../components/money/PlanCards";
 import { ContactHelp } from "../components/money/ContactHelp";
 import { StampCardExplainer } from "../components/money/StampCard";
 import { rich } from "../components/ui/Rich";
-
-const premiumCauses = symptoms.flatMap((s) =>
-  s.causes.filter((c) => c.premium).map((c) => ({ symptom: s, cause: c })),
-);
 
 type CheckoutState = "idle" | "confirming" | "success" | "cancelled" | "failed";
 
@@ -209,32 +203,6 @@ export function Passes() {
       </p>
 
       <StampCardExplainer hasCard={hasCard} />
-
-      <section style={{ marginTop: 42 }}>
-        <h2 className="t-kicker" style={{ "--tone": "var(--warn)", marginBottom: 14 } as CSSProperties}>
-          {copy.passes.premiumTitle}
-        </h2>
-        {!premiumCauses.length ? (
-          <p className="t-sm">{copy.passes.premiumEmpty}</p>
-        ) : (
-          <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}>
-            {premiumCauses.map(({ symptom, cause }) => (
-              <Link
-                key={cause.id}
-                to={`/guide/${symptom.slug}`}
-                className="card-plain"
-                style={{ textDecoration: "none", color: "var(--text)", display: "grid", gap: 7 }}
-              >
-                <span className="t-meta t-num">{symptom.title}</span>
-                <strong className="t-h3">{cause.name}</strong>
-                <span className="t-sm" style={{ color: "var(--muted)", margin: 0 }}>
-                  {cause.summary}
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
 
       <section
         style={{
