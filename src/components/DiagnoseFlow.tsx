@@ -19,7 +19,7 @@ import { Photo } from "./ui/Photo";
 import { Disclosure, PartsList, rangeText } from "./money/Parts";
 import { LeadForm } from "./money/LeadForm";
 import { PremiumGate } from "./money/PremiumGate";
-import { GuessKicker, QuickGuess } from "./diagnose/QuickGuess";
+import { GuessKicker, QuickGuess, UrgentBanner } from "./diagnose/QuickGuess";
 
 /* ------------------------------------------------------------------ pickers */
 
@@ -58,7 +58,7 @@ function asSentence(query: string): string | null {
 /**
  * The picker's card grid, which every list of guides on this page shares.
  *
- * The literal filter, the reading's other paths and the model's shortlist are three different
+ * The symptom library under the five faults and the model's shortlist are two different
  * claims about the same corpus, so they get one rendering: the only honest difference between
  * them is the line printed above.
  */
@@ -120,34 +120,20 @@ function PickGroups({ list, onPick }: { list: Symptom[]; onPick: (s: Symptom) =>
 
 function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
   const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
-
-  const matches = q
-    ? symptoms.filter((s) =>
-        [s.title, s.blurb, s.guideTitle, ...s.causes.map((c) => c.name)]
-          .join(" ")
-          .toLowerCase()
-          .includes(q),
-      )
-    : symptoms;
+  const q = query.trim();
 
   /*
-   * Read the sentence, don't filter it. Roughly 3ms across the whole corpus, so it runs on
+   * Read the words, don't filter a list. Roughly 3ms across the whole corpus, so it runs on
    * every keystroke rather than behind a submit nobody is going to press: the reading has
    * to arrive while the rider is still typing, or they conclude the box ignores them.
+   *
+   * Every query goes through the same reading, single words included. The old literal
+   * filter lived underneath the guess card and dumped the whole guide grid on the page
+   * before anything was typed; now the answer is five faults, whatever the length of the
+   * query, with the matching guides listed under them.
    */
+  const read = useMemo(() => (q ? readSentence(q, site.brands) : null), [q]);
   const sentence = asSentence(query);
-  const read = useMemo(() => (sentence ? readSentence(sentence, site.brands) : null), [sentence]);
-
-  /*
-   * A sentence defeats the literal filter - no guide is titled "my talaria makes a strange
-   * noise" - so the reading's other paths stand in as the result list, minus the one the
-   * card is already showing. Without that, the picker answers a good sentence with the
-   * "nothing written for that" note one screen below a card that just named two guides, and
-   * switching paths means deleting what they typed.
-   */
-  const listed = matches.length ? matches : (read?.paths.slice(1).map((p) => p.symptom) ?? []);
-  const fromReading = !matches.length && listed.length > 0 && !!read?.best;
 
   /*
    * The one place a model is allowed to speak: the bench's own words found nothing to say.
@@ -198,10 +184,10 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
     };
   }, [sentence, read]);
 
-  /* A literal substring hit and a model's shortlist can name the same guide, and the block has
-     nothing to offer when that is all it contains. Filtered on render rather than in the effect,
-     where depending on `listed` would re-arm the settle timer on every keystroke. */
-  const extra = model ? model.filter((s) => !listed.includes(s)) : null;
+  /* The model's shortlist can name a guide the reading already showed, and the block has
+     nothing to offer when that is all it contains. Filtered on render rather than in the
+     effect, where depending on the reading would re-arm the settle timer on every keystroke. */
+  const extra = model ? model.filter((s) => !read?.paths.some((p) => p.symptom.id === s.id)) : null;
 
   return (
     <div>
@@ -225,19 +211,53 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
         </p>
       </div>
 
-      {sentence && read?.best && (
-        <div className="dx-guess">
-          <QuickGuess sentence={sentence} read={read} onPick={onPick} />
+      {!q && (
+        <div className="dx-start">
+          <p className="dx-start-lead">{copy.diagnose.startLead}</p>
+          <div className="dx-examples">
+            <h2 className="fl-label">{copy.diagnose.examplesLead}</h2>
+            <div className="dx-example-row">
+              {copy.diagnose.examples.map((ex) => (
+                <button key={ex} type="button" className="dx-example" onClick={() => setQuery(ex)}>
+                  “{ex}”
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="muted dx-browse">
+            {copy.diagnose.browseLead} <Link to="/library">{copy.diagnose.browseCta}</Link>
+          </p>
         </div>
       )}
 
-      {!listed.length && !read?.best && !extra?.length && (
-        <p className="muted dx-empty">{copy.diagnose.noResults}</p>
+      {q && read?.best && (
+        <div className="dx-guess">
+          <QuickGuess sentence={q} read={read} onPick={onPick} />
+        </div>
       )}
 
-      {fromReading && <p className="muted dx-line">{copy.diagnose.guess.alternatesHeading}</p>}
+      {q && read && read.paths.length > 0 && (
+        <section className="dx-lib" aria-label={copy.diagnose.libTitle}>
+          <div className="dx-lib-head">
+            <h2 className="t-h2">{copy.diagnose.libTitle}</h2>
+            <p className="muted dx-line">{copy.diagnose.libNote}</p>
+          </div>
+          <PickGroups list={read.paths.map((p) => p.symptom)} onPick={onPick} />
+          <p className="muted dx-browse dx-lib-browse">
+            <Link to="/library">{copy.diagnose.browseCta}</Link>
+          </p>
+        </section>
+      )}
 
-      <PickGroups list={listed} onPick={onPick} />
+      {q && read?.urgent && !read.best && (
+        <div className="dx-guess">
+          <UrgentBanner />
+        </div>
+      )}
+
+      {q && !!read?.heard.length && !read.best && !read.urgent && !asking && !extra?.length && (
+        <p className="muted dx-empty">{copy.diagnose.noResults}</p>
+      )}
 
       {/* A line, not a veil: the reading above it stayed reachable and correct while this ran. */}
       {asking && (
