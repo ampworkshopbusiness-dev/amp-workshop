@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { DiagnoseFlow } from "../components/DiagnoseFlow";
 import { BatteryPack3D } from "../components/ui/BatteryPack3D";
 import { symptoms, validateContent } from "../data";
@@ -7,44 +7,21 @@ import { usePrefs } from "../lib/usePrefs";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 
-/** 13S4P pack: 13 series groups of 4 cells. */
-const GROUPS = 13;
-const CELLS_PER_GROUP = 4;
-
-function groupCells(group: number): number[] {
-  const start = group * CELLS_PER_GROUP;
-  return Array.from({ length: CELLS_PER_GROUP }, (_, i) => start + i);
-}
-
 /**
- * View-only pack beside the flow. Cells light up group by group while the diagnosis
- * runs; reduced motion and Motion: Off hold one static group instead of cycling.
+ * The pack beside the flow, for rotation and inspection only: drag or use the arrow
+ * keys to turn it. It does not run a test or cycle a highlight - the guided checks in
+ * the flow are what narrow the fault.
  */
 function DiagnosePack() {
   const prefs = usePrefs();
-  const [group, setGroup] = useState(0);
-
-  useEffect(() => {
-    const still =
-      typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const motion = document.documentElement.dataset.motion;
-    if (still || motion === "off" || motion === "calm") {
-      setGroup(3);
-      return;
-    }
-    const id = window.setInterval(() => setGroup((g) => (g + 1) % GROUPS), 900);
-    return () => window.clearInterval(id);
-  }, []);
 
   return (
-    <aside className="dx-pack" aria-label="Battery pack check">
+    <aside className="dx-pack" aria-label="Battery pack inspection">
       <div className="dx-pack-head">
         <span className="t-kicker">Pack check</span>
-        <span className="dx-pack-group">
-          Group {group + 1} / {GROUPS}
-        </span>
+        <span className="dx-pack-group">Drag to inspect</span>
       </div>
-      <BatteryPack3D mode="view" highlight={groupCells(group)} quality={prefs.quality} />
+      <BatteryPack3D mode="inspect" quality={prefs.quality} label="Battery pack, drag or use arrow keys to rotate" />
     </aside>
   );
 }

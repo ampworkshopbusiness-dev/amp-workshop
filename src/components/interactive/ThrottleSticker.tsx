@@ -43,7 +43,16 @@ const clamp = (v: number) => Math.max(0, Math.min(100, v));
  * reads the same saved `throttle` field and rolls its wheels on it - so one machine serves the
  * whole lab instead of a second drawing beside the first that could disagree with it.
  */
-export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number }) {
+export function ThrottleSticker({
+  lab,
+  topMph,
+  compact = false,
+}: {
+  lab: LabId;
+  topMph: number;
+  /** Smaller card for a side rail: drops the hint paragraph so it stays compact. */
+  compact?: boolean;
+}) {
   const [open, setOpen] = useLabField(lab, "throttle", 0);
   const track = useRef<HTMLDivElement>(null);
 
@@ -87,7 +96,7 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
 
   const sticker = (
     <div
-      className="throttle-sticker throttle-card"
+      className={`throttle-sticker throttle-card${compact ? " is-compact" : ""}`}
       style={{
         position: "relative",
         width: "100%",
@@ -213,7 +222,7 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
       <div className="throttle-full">
         {topMph.toFixed(1)} {t.atFull}
       </div>
-      <p className="muted throttle-hint">{t.hint}</p>
+      {compact ? null : <p className="muted throttle-hint">{t.hint}</p>}
     </div>
   );
 

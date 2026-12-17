@@ -81,9 +81,48 @@ function numberSpans(text: string, keyBase: string): ReactNode {
   return out;
 }
 
+/**
+ * Meaningful words in prose: "battery"/"batteries" get the accent colour, and
+ * symptom words share one solid underline. Only the -ing forms are underlined, so
+ * an instruction like "click the button" is never marked as a symptom.
+ */
+const WORD = /\b(batter(?:y|ies)|clicking|grinding|whining|squealing|squeaking|rubbing|ticking|rattling|knocking|creaking|buzzing)\b/gi;
+
+function wordSpans(text: string, keyBase: string): ReactNode {
+  if (!/[a-z]/i.test(text)) return text;
+  const out: ReactNode[] = [];
+  let cursor = 0;
+  let n = 0;
+  for (const m of text.matchAll(WORD)) {
+    const at = m.index ?? 0;
+    if (at > cursor) out.push(text.slice(cursor, at));
+    const word = m[0];
+    out.push(
+      <span key={`${keyBase}-w${n++}`} className={/^batter/i.test(word) ? "rd-key" : "rd-sym"}>
+        {word}
+      </span>,
+    );
+    cursor = at + word.length;
+  }
+  if (!out.length) return text;
+  if (cursor < text.length) out.push(text.slice(cursor));
+  return out;
+}
+
+/** Applies the word pass to the string leaves the number pass left behind. */
+function withWords(node: ReactNode, keyBase: string): ReactNode {
+  if (typeof node === "string") return wordSpans(node, keyBase);
+  if (Array.isArray(node)) {
+    return node.map((child, i) => (
+      <Fragment key={`${keyBase}-y${i}`}>{withWords(child, `${keyBase}-y${i}`)}</Fragment>
+    ));
+  }
+  return node;
+}
+
 /** Applies the measurement pass to the string leaves annotate() left behind. */
 function withNumbers(node: ReactNode, keyBase: string): ReactNode {
-  if (typeof node === "string") return numberSpans(node, keyBase);
+  if (typeof node === "string") return withWords(numberSpans(node, keyBase), keyBase);
   if (Array.isArray(node)) {
     return node.map((child, i) => <Fragment key={`${keyBase}-w${i}`}>{withNumbers(child, `${keyBase}-w${i}`)}</Fragment>);
   }

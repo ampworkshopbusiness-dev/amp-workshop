@@ -1,0 +1,225 @@
+/*
+ * emoto.css — the shared 3D e-moto and motor scenes used inside the labs.
+ *
+ * Surfaces are neutral; only the highlighted part uses the active accent family, so
+ * the same component works under all seven accent presets and the high-contrast one.
+ */
+
+.emoto3d {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.emoto3d-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 190px;
+  border-radius: calc(var(--radius, 16px) - 4px);
+  background:
+    radial-gradient(70% 60% at 50% 78%, color-mix(in oklab, var(--accent, #60a5fa) 12%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in oklab, var(--well-deep, #06080c) 82%, transparent), var(--well-deep, #06080c));
+  overflow: hidden;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+}
+.emoto3d-stage:active {
+  cursor: grabbing;
+}
+.emoto3d-stage:focus-visible {
+  outline: 2px solid var(--accent-hi, var(--ds-cyan-hi, #93c5fd));
+  outline-offset: 2px;
+}
+.emoto3d--compact .emoto3d-stage {
+  aspect-ratio: 16 / 9;
+  min-height: 140px;
+}
+
+.emoto3d-canvas,
+.emoto3d-fallback {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.emoto3d-fallback {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+}
+.emoto3d-fallback svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+}
+
+.emoto3d-status {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--well-deep, #06080c) 82%, transparent);
+  color: var(--muted, #a5b3c6);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+.emoto3d-status b {
+  color: var(--accent-hi, var(--ds-cyan-hi, #93c5fd));
+  font-weight: 700;
+}
+
+/* Wind streaks: the throttle's wind effect survives the move to the 3D bike. */
+.emoto3d-wind {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 160ms linear;
+}
+.emoto3d-wind.is-on {
+  opacity: 1;
+}
+.emoto3d-wind i {
+  position: absolute;
+  left: -20%;
+  height: 2px;
+  width: 34%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent, #60a5fa), transparent);
+  opacity: 0.55;
+  animation: emoto-wind-move var(--wdur, 0.8s) linear infinite;
+}
+.emoto3d-wind i:nth-child(1) {
+  top: 26%;
+  --wdur: 0.85s;
+}
+.emoto3d-wind i:nth-child(2) {
+  top: 44%;
+  width: 26%;
+  --wdur: 0.62s;
+}
+.emoto3d-wind i:nth-child(3) {
+  top: 63%;
+  width: 30%;
+  --wdur: 0.74s;
+}
+.emoto3d-wind i:nth-child(4) {
+  top: 52%;
+  width: 18%;
+  --wdur: 0.54s;
+}
+@keyframes emoto-wind-move {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(420%);
+  }
+}
+
+/* 2D fallback silhouette: the same shape in flat strokes, no WebGL needed. */
+.emoto2d {
+  width: 100%;
+  height: 100%;
+}
+.emoto2d .part {
+  fill: none;
+  stroke: var(--muted-2, #9aa7b8);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.emoto2d .part-fill {
+  fill: color-mix(in oklab, var(--muted-2, #9aa7b8) 26%, transparent);
+  stroke: var(--muted-2, #9aa7b8);
+  stroke-width: 1.8;
+}
+.emoto2d .tire {
+  fill: none;
+  stroke: var(--art-1, #1b2330);
+  stroke-width: 7;
+}
+.emoto2d .rim {
+  fill: none;
+  stroke: var(--accent, #60a5fa);
+  stroke-width: 2.4;
+}
+.emoto2d .part.is-hl {
+  stroke: var(--accent-hi, var(--ds-cyan-hi, #93c5fd));
+  filter: drop-shadow(0 0 5px color-mix(in oklab, var(--accent, #60a5fa) 70%, transparent));
+}
+.emoto2d .part-fill.is-hl {
+  fill: color-mix(in oklab, var(--accent, #60a5fa) 44%, transparent);
+  stroke: var(--accent-hi, var(--ds-cyan-hi, #93c5fd));
+  filter: drop-shadow(0 0 5px color-mix(in oklab, var(--accent, #60a5fa) 70%, transparent));
+}
+
+.emoto3d-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted, #a5b3c6);
+}
+
+/* ---- compact 3D motor (Tune for Speed) ---------------------------------- */
+
+.motor3d {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.motor3d-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 150px;
+  border-radius: calc(var(--radius, 16px) - 4px);
+  background:
+    radial-gradient(60% 62% at 50% 58%, color-mix(in oklab, var(--accent, #60a5fa) 12%, transparent), transparent 74%),
+    linear-gradient(180deg, color-mix(in oklab, var(--well-deep, #06080c) 80%, transparent), var(--well-deep, #06080c));
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.motor3d-stage:active {
+  cursor: grabbing;
+}
+.motor3d-stage:focus-visible {
+  outline: 2px solid var(--accent-hi, var(--ds-cyan-hi, #93c5fd));
+  outline-offset: 2px;
+}
+.motor3d .motor3d-canvas,
+.motor3d .emoto3d-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Reduced motion: the fallback still and wind streaks hold still. */
+@media (prefers-reduced-motion: reduce) {
+  .emoto3d-wind i {
+    animation: none;
+    opacity: 0;
+  }
+}
+html[data-motion="off"] .emoto3d-wind,
+html[data-motion="calm"] .emoto3d-wind {
+  display: none;
+}

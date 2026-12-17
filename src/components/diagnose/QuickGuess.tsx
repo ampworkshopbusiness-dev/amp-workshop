@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { copy } from "../../data/copy";
+import { site } from "../../data";
 import type { Symptom } from "../../data/types";
 import { suggestFaults } from "../../engine/nlMatch";
 import type { NlRead } from "../../engine/nlMatch";
@@ -22,16 +23,16 @@ import { ConfidenceBar, severityOf } from "../ui/Badge";
 /** Five faults is the whole answer: a long enough list to cover the plausible ones, short enough to read on a phone. */
 const MAX_SUGGESTIONS = 5;
 
-/**
- * The classes, and why the type sizes left the markup.
- *
- * `qg-quote` and `qg-note` carry the sizes, and the list geometry lives in
- * `src/styles/discover.css` beside the rest of this card's rules. The card renders inside
- * another agent's page, so it owns its own floor instead of borrowing the `.disc` scope;
- * that is also where the 44px target for each row's button is set.
- */
+/** The plain-language note printed beside every result list. */
+export const POSSIBLE_NOTE =
+  "These are possible causes based on what you entered, not a confirmed diagnosis.";
 
-/** The small caps label the urgent banner opens with, same shape as the wizard's. */
+/** Digits only, for the tel: and sms: links. */
+const phoneDigits = (site.contactPhone ?? "").replace(/\D/g, "");
+
+/**
+ * The small caps label the urgent banner opens with, same shape as the wizard's.
+ */
 const sectionTitle = {
   /* 12px is the floor this site set for text, and it is the floor's own token: the label
      used to be cut at 11.5, and a bare `12` here is the same number nobody recorded. */
@@ -78,6 +79,31 @@ export function UrgentBanner() {
   );
 }
 
+/**
+ * The direct line, shown under every result list: if the guesses are wrong, the rider can
+ * call, text or email instead of guessing again. Uses the shop's real number and address.
+ */
+export function AskDirectly() {
+  return (
+    <div className="qg-contact">
+      <span className="qg-contact-lead">Not it? Ask directly:</span>
+      {phoneDigits ? (
+        <>
+          <a className="qg-contact-link" href={`tel:${phoneDigits}`}>
+            Call
+          </a>
+          <a className="qg-contact-link" href={`sms:${phoneDigits}`}>
+            Text
+          </a>
+        </>
+      ) : null}
+      <a className="qg-contact-link" href={`mailto:${site.contactEmail}`}>
+        Email
+      </a>
+    </div>
+  );
+}
+
 export function QuickGuess({
   sentence,
   read,
@@ -91,6 +117,15 @@ export function QuickGuess({
   if (!suggestions.length) return null;
   const g = copy.diagnose.guess;
 
+  /*
+   * One useful follow-up when the words point at a pack that sags under load: the
+   * sentence cannot tell sag from a weak cell group on its own, so the battery checks
+   * open with the question that separates them.
+   */
+  const sag =
+    suggestions.find((s) => s.symptom.id === "range-collapse") ??
+    suggestions.find((s) => s.cause.id === "pack-sag");
+
   return (
     <div className="qg-root" style={{ gap: 14 }}>
       {read.urgent && <UrgentBanner />}
@@ -103,9 +138,10 @@ export function QuickGuess({
         </p>
 
         <h2 className="qg-title">{g.resultsTitle}</h2>
+        <p className="qg-possible">{POSSIBLE_NOTE}</p>
 
-        {/* Every row prints the percentage, never the "possible" word: the rider asked for a
-            chance per fault, and the note under the list says what that number is. */}
+        {/* A weak match prints the word "possible" instead of a percentage: a number
+            this soft reads as evidence when it is only a shared word. */}
         <ol className="qg-list">
           {suggestions.map((s, i) => (
             <li key={s.cause.id} className="qg-row">
@@ -113,7 +149,11 @@ export function QuickGuess({
                 <span className="qg-rank">{i + 1}</span>
                 {s.cause.name}
               </h3>
-              <ConfidenceBar value={s.chance} accent={severityOf(s.cause)} />
+              <ConfidenceBar
+                value={s.chance}
+                accent={severityOf(s.cause)}
+                soft={s.weak ? g.weakLabel : undefined}
+              />
               <div className="qg-row-actions">
                 <button
                   type="button"
@@ -127,7 +167,19 @@ export function QuickGuess({
           ))}
         </ol>
 
+        {sag ? (
+          <div className="qg-followup">
+            <p className="qg-followup-q">
+              Does the power drop mainly when you accelerate or climb?
+            </p>
+            <button type="button" className="btn btn-ghost qg-followup-btn" onClick={() => onPick(sag.symptom)}>
+              Run the battery checks
+            </button>
+          </div>
+        ) : null}
+
         <p className="muted qg-note qg-foot-note">{g.chanceNote}</p>
+        <AskDirectly />
       </section>
     </div>
   );

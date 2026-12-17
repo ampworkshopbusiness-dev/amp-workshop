@@ -12,9 +12,7 @@ import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
 import { ContactHelp } from "../components/money/ContactHelp";
 import { Tour, tourSeen } from "../components/money/Tour";
-import { BatteryPack3D } from "../components/ui/BatteryPack3D";
 import { rich } from "../components/ui/Rich";
-import { usePrefs } from "../lib/usePrefs";
 
 /**
  * The member-facing side of the subscription.
@@ -198,7 +196,6 @@ type ThreadState =
 
 export function Account() {
   useSeo(pageMeta("/account"));
-  const prefs = usePrefs();
   const [search, setSearch] = useSearchParams();
   const googleOutcome = search.get("google");
 
@@ -730,16 +727,7 @@ export function Account() {
         </Block>
       )}
 
-      {/*
-       * The one picture on the page, always last: a member gets the bike they are keeping on
-       * the road, anyone else gets the free diagnosis that starts them. Everything a person
-       * came to read sits above it, so scrolling past is always safe.
-       */}
-      <div className="aw-rise" style={{ "--i": 3, marginTop: 18 } as CSSProperties}>
-        <BatteryPack3D mode="interactive" quality={prefs.quality} />
-      </div>
-
-      <p className="muted" style={{ ...noteText, marginTop: 16 }}>{copy.account.stripeNote}</p>
+      <p className="muted" style={{ ...noteText, marginTop: 18 }}>{copy.account.stripeNote}</p>
 
       {showTour ? <Tour onClose={() => setShowTour(false)} /> : null}
     </div>

@@ -8,6 +8,7 @@ import {
   type StampTier,
 } from "../../lib/stamps";
 import "../../styles/stamp3d.css";
+import "../../styles/passes.css";
 
 /**
  * The stamp card preview on /passes, as a collectible you can hold rather than a
@@ -52,17 +53,34 @@ function motionAllowed(): boolean {
   return getPrefs().motion === "full";
 }
 
+/** The flip between tier designs needs motion only; on touch it still flips. */
+function flipAllowed(): boolean {
+  if (typeof matchMedia === "undefined") return false;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  return getPrefs().motion === "full";
+}
+
 export function StampPreview3D() {
   const [tier, setTier] = useState<StampTier>("free");
   const [stamped, setStamped] = useState(START_STAMPED);
   const [pulse, setPulse] = useState(0);
   const [justReset, setJustReset] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "out" | "in">("idle");
+  const pendingRef = useRef<StampTier | null>(null);
+  const timersRef = useRef<number[]>([]);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+
+  const clearTimers = () => {
+    for (const id of timersRef.current) window.clearTimeout(id);
+    timersRef.current = [];
+  };
+  useEffect(() => clearTimers, []);
 
   const nextMilestone = MILESTONES.find((m) => m > stamped) ?? null;
 
   const stampNext = () => {
+    if (phase !== "idle") return;
     if (stamped >= SLOTS) {
       setStamped(0);
       setJustReset(true);
@@ -73,9 +91,36 @@ export function StampPreview3D() {
     setPulse((p) => p + 1);
   };
 
+  /**
+   * Switching the plan preview flips the card: the current face turns edge-on, the
+   * selected design replaces it at the midpoint, and the new face turns back in.
+   * This is preview state only - it never buys, changes or resets anything. Reduced
+   * motion (and Calm/Off) swap the design directly.
+   */
   const pickTier = (next: StampTier) => {
-    setTier(next);
+    if (next === tier && phase === "idle") return;
     setJustReset(false);
+    clearTimers();
+    if (!flipAllowed()) {
+      pendingRef.current = null;
+      setPhase("idle");
+      setTier(next);
+      return;
+    }
+    pendingRef.current = next;
+    setPhase("out");
+    timersRef.current.push(
+      window.setTimeout(() => {
+        if (pendingRef.current) setTier(pendingRef.current);
+        setPhase("in");
+        timersRef.current.push(
+          window.setTimeout(() => {
+            pendingRef.current = null;
+            setPhase("idle");
+          }, 230),
+        );
+      }, 180),
+    );
   };
 
   /* Tilt and glare follow a fine pointer. One rAF runs only while the pointer is on
@@ -177,14 +222,14 @@ export function StampPreview3D() {
         ))}
       </div>
 
-      <p className="stamp3d-tiernote">
+      <p className="stamp3d-tiernote" aria-live="polite">
         <strong>{stampTierLabel(tier)}</strong> {copy.stamps.cardNotes[tier]}
       </p>
 
       <div className="stamp3d-stage" ref={stageRef}>
         <div className="stamp3d-float">
           <div
-            className="stamp3d-card"
+            className={`stamp3d-card${phase !== "idle" ? ` is-flip-${phase}` : ""}`}
             ref={cardRef}
             data-tier={tier}
             onClick={stampNext}

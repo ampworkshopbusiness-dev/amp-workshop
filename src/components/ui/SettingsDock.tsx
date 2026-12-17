@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
+  ACCENTS,
   DEFAULTS,
   LANGS,
   MOTIONS,
@@ -99,8 +100,30 @@ export function SettingsDock() {
           aria-label="Display and language settings"
         >
           <Group
+            title="Accent"
+            note="Pick the highlight colour for buttons, links, focus rings and borders. Backgrounds and panels stay neutral so it stands out. High contrast also makes text, borders and panels stronger."
+          >
+            <div className="awsh-choices awsh-accents" role="group" aria-label="Accent colour">
+              {ACCENTS.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className="awsh-pick awsh-accent"
+                  aria-pressed={prefs.accent === a.id}
+                  title={a.note}
+                  onClick={() => setPrefs({ accent: a.id })}
+                  style={{ "--sw": a.swatch } as CSSProperties}
+                >
+                  <span className="awsh-accent-dot" aria-hidden="true" />
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </Group>
+
+          <Group
             title="Quality"
-            note="One theme only: deep navy and electric cyan. Low quality uses lighter 3D and fewer effects."
+            note="Low quality uses lighter 3D and fewer effects. High quality keeps the full 3D city, bike and battery detail."
           >
             <Choices label="Quality">
               {QUALITIES.map((q) => (

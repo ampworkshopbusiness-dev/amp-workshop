@@ -4,6 +4,7 @@ import { site } from "../../data";
 import { copy } from "../../data/copy";
 import { readSentence, suggestFaults } from "../../engine/nlMatch";
 import { Wheel } from "../fx/Wheel";
+import { VerifiedModels } from "../ui/VerifiedModels";
 
 /**
  * The opening sentence in the window's sign board.
@@ -152,10 +153,14 @@ export function NightHero() {
   const leader = suspects[0];
 
   const s = site.service;
-  const facts: [string, string][] = [
-    [`${s.clientsServed}+`, copy.home.facts.clients],
-    [`${s.modelsWorkedOn}+`, copy.home.facts.models],
-    [`$${s.hourlyRateUsd}/hr`, `+ $${s.calloutUsd} visit`],
+  const facts: { v: string; l: string; models?: boolean; note?: string }[] = [
+    { v: `${s.clientsServed}+`, l: copy.home.facts.clients },
+    { v: `${s.modelsWorkedOn}+`, l: copy.home.facts.models, models: true },
+    {
+      v: `$${s.hourlyRateUsd}/hr`,
+      l: `+ $${s.calloutUsd} visit`,
+      note: `$${s.hourlyRateUsd}/hour labor plus the greater of $${s.calloutUsd} or the trip cost.`,
+    },
   ];
 
   return (
@@ -174,16 +179,20 @@ export function NightHero() {
         <span className="nc-streak nc-streak--cool" />
       </div>
       <CircuitTrace />
-      {mayAskForWheel ? (
-        <div className="nc-wheel" data-fx-ignore="1" aria-hidden="true">
-          <Wheel className="nc-wheel-canvas" spin={1} dprCap={2} />
-        </div>
-      ) : null}
 
       <div className="nc-inner">
         <h1 className="nc-h1">{copy.home.h1}</h1>
 
         <div className="nc-window">
+          {/* Softer, translucent detail sitting behind the symptom window. It is decoration:
+              pointer-transparent, aria-hidden, and never painted over the frame, input text or
+              the controls below it. Only asked for on a wide, fine-pointer, motion-allowed
+              screen. */}
+          {mayAskForWheel ? (
+            <div className="nc-wheel" data-fx-ignore="1" aria-hidden="true">
+              <Wheel className="nc-wheel-canvas" spin={1} dprCap={2} />
+            </div>
+          ) : null}
           <div className="nc-frame">
             <form
               className="nc-sign"
@@ -201,7 +210,7 @@ export function NightHero() {
                 value={sentence}
                 spellCheck={false}
                 autoComplete="off"
-                placeholder="Type what your bike does…"
+                placeholder="What’s the issue…"
                 onChange={(e) => setSentence(e.target.value)}
               />
             </form>
@@ -255,16 +264,31 @@ export function NightHero() {
             </li>
           ))}
         </ol>
+        {suspects.length > 0 ? (
+          <p className="nc-note">
+            Possible causes from your words, not a confirmed diagnosis.
+          </p>
+        ) : null}
 
         <div className="nc-kiosk">
           <span className="nc-lamp-glow" aria-hidden="true" />
           <span className="nc-lamp" aria-hidden="true" />
           <dl className="nc-facts">
-            {facts.map(([v, l]) => (
-              <div key={l} className="nc-fact">
-                <dt className="nc-fact-l">{l}</dt>
-                <dd className="nc-fact-v">
-                  <CountUp value={v} />
+            {facts.map((f) => (
+              <div key={f.l} className="nc-fact">
+                <dt className="nc-fact-l">
+                  {f.models ? (
+                    <VerifiedModels className="vm--nc" align="end" label="Brands worked on" triggerLabel={`${f.v} ${f.l}. Show the brands.`}>
+                      {f.l}
+                    </VerifiedModels>
+                  ) : f.note ? (
+                    <span title={f.note}>{f.l}</span>
+                  ) : (
+                    f.l
+                  )}
+                </dt>
+                <dd className="nc-fact-v" title={f.note}>
+                  <CountUp value={f.v} />
                 </dd>
               </div>
             ))}

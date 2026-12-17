@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type * as ThreeNS from "three";
 import "../../styles/city3d.css";
+import { hasWebGL } from "../../lib/webgl";
 
 /**
  * City3D — the site-wide night city, rendered with three.js.
@@ -140,6 +141,7 @@ function init(
   cycle: boolean,
 ): () => void {
   const high = quality === "high";
+  if (!hasWebGL()) return () => {};
 
   let renderer: ThreeNS.WebGLRenderer;
   try {
