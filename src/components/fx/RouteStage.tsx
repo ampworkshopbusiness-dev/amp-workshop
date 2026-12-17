@@ -95,6 +95,15 @@ export function RouteStage({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const stage = stageRef.current;
     const owned = pathKey; // the address this effect belongs to
+    /*
+     * The node this route committed, captured while it is still the one on screen. The inner
+     * `div` is keyed by `pathKey`, so a navigation deletes it during the mutation phase — before
+     * this cleanup runs — and by then `liveRef.current` is the *incoming* node, empty. Reading the
+     * ref in the cleanup is why the crossfade never fired: there was nothing to clone, so every
+     * route change took the cut branch. The detached node is still a complete picture of the page
+     * being left, and the ghost is re-attached to the stage, so it lays out again.
+     */
+    const mine = liveRef.current;
     if (!stage) return;
 
     notePath(owned);
@@ -126,7 +135,7 @@ export function RouteStage({ children }: { children: ReactNode }) {
         settleNow();
         return;
       }
-      const live = liveRef.current;
+      const live = mine;
       if (!live || !live.firstChild || incoming.current.pop || !mayHandoff()) {
         /* Back/forward, a weak phone, motion off: a cut. A morph aimed at that navigation is
          * just as disorienting, so it goes too. */
