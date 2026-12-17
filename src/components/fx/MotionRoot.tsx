@@ -17,6 +17,24 @@ import { watchMotion } from "../../lib/motion";
 import "../../styles/fx.css";
 
 /**
+ * Only an added block that can be revealed is worth a sweep for.
+ *
+ * Typing in the hero's symptom box re-renders the suspect cards underneath it, and every one
+ * of those nodes arrives as a mutation. Without this filter a keystroke schedules a full
+ * document scan, which is the one cost the debounce was written to avoid rather than cause.
+ */
+function bringsRevealable(records: MutationRecord[]): boolean {
+  for (const record of records) {
+    for (const node of record.addedNodes) {
+      if (node.nodeType !== 1) continue;
+      const el = node as Element;
+      if (el.matches("[data-reveal]") || el.querySelector("[data-reveal]")) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * How long a burst of DOM additions is collected before the sweep runs.
  *
  * A route change mounts a whole page, the editing panel re-renders text node by node, and a
@@ -46,7 +64,8 @@ export function MotionRoot() {
     /* Route change: the page node is keyed on pathname, so everything is new here. */
     sweep();
 
-    const mo = new MutationObserver(() => {
+    const mo = new MutationObserver((records) => {
+      if (!bringsRevealable(records)) return;
       if (timer.current !== null) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => {
         timer.current = null;
