@@ -688,7 +688,14 @@ html body .awsh-top {
     box-shadow: 0 10px 28px -14px color-mix(in oklab, var(--volt) 60%, transparent);
   }
 }
-@media (max-width: 720px) {
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html body .awsh-top {
+    background: var(--panel);
+  }
+}
+/* The docks are only a static bar below 560px (shell.css); above that the Messages
+   trigger still floats bottom-right, so the back-to-top keeps its 64px lift. */
+@media (max-width: 560px) {
   html body .awsh-top {
     bottom: max(16px, env(safe-area-inset-bottom));
   }
@@ -718,7 +725,6 @@ html body .awsh-main :is(
     textarea,
     select
   ):focus-visible {
-  border-color: color-mix(in oklab, var(--volt) 70%, var(--line-strong));
   box-shadow:
     0 0 0 3px color-mix(in oklab, var(--volt) 16%, transparent),
     0 0 22px -6px color-mix(in oklab, var(--volt) 55%, transparent);
@@ -738,9 +744,6 @@ html body .awsh-main :is(
   .aurora-spot {
     display: none;
   }
-  .aurora-top {
-    bottom: max(16px, env(safe-area-inset-bottom));
-  }
   .aurora-grain {
     opacity: 0.05;
   }
@@ -753,6 +756,12 @@ html body .awsh-main :is(
   }
 }
 
+@media (max-width: 560px) {
+  .aurora-top {
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html body .aurora-bg i:nth-child(n),
   .aurora-bg::before {
@@ -762,7 +771,8 @@ html body .awsh-main :is(
   html body .awsh-main .t-h1 {
     animation: none;
   }
-  .aurora-top {
+  .aurora-top,
+  html body .awsh-top {
     transition: none;
   }
   .aurora-spot {
@@ -809,7 +819,9 @@ html[data-motion="calm"] body .awsh-main .t-h1 {
   display: none;
 }
 [data-motion="off"] .aurora-toast,
-[data-motion="calm"] .aurora-toast {
+[data-motion="calm"] .aurora-toast,
+html[data-motion="off"] body .awsh-top,
+html[data-motion="calm"] body .awsh-top {
   transition: none;
 }
 
