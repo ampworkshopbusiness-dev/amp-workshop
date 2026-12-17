@@ -136,7 +136,12 @@ const BRIDGE: Record<string, string[]> = {
   hot: ["heat", "temp", "thermal"],
   overheat: ["heat", "temp", "cut"],
   smell: ["burn", "heat"],
-  burnt: ["heat", "short"],
+  /* `burn` is here because `canon` cannot reach the irregular past: it strips a trailing -s
+     then -e, and "burnt" ends in a t, so it never collapsed to "burn" and `urgentSet` never
+     matched it. Counted over 631 fetched rider sentences, "burnt" is the thermal word people
+     actually write - `scorched`, `melted` and `swollen` appear in none of them - and not one
+     of those sentences raised the banner. `smoke` and `smell` already bridge to `burn`. */
+  burnt: ["burn", "heat", "short"],
   smoke: ["burn", "heat", "short"],
   spark: ["short", "connector", "burn"],
   jerk: ["surge", "lag", "lurch", "cut"],
@@ -435,8 +440,14 @@ export function readSentence(
 
   const leader = scored[0]?.score ?? 1;
   const shown = scored.filter((x) => x.score >= leader * PATH_MARGIN).slice(0, 3);
+  /* Measured over the labelled corpus rather than chosen. When the runner-up sits within 20%
+     of the leader, the top card is wrong 66.7% of the time; clear of it, 32.3%. Two guides
+     that close means the sentence genuinely describes either, so the leader prints a word
+     instead of a percentage - the number is the thing a rider would act on. */
+  const AMBIGUOUS_RUNNER_UP = 0.8;
+  const contested = (scored[1]?.score ?? 0) >= leader * AMBIGUOUS_RUNNER_UP;
 
-  const paths: NlPath[] = shown.map(({ symptom, score, touched }) => {
+  const paths: NlPath[] = shown.map(({ symptom, score, touched }, i) => {
     const raw = symptom.causes.map((c) => {
       const cs = causeFields(c);
       let boost = 0;
@@ -468,9 +479,10 @@ export function readSentence(
       fit: score / leader,
       causes,
       words: touched,
-      /* One surviving word after filler and negation is a topic, not a description. The path
-         is still the right place to start, but the card says "possible" rather than a number. */
-      weak: score < WEAK_LEADER || heard.length < 2,
+      /* One surviving word after filler and negation is a topic, not a description, and a
+         runner-up that close means the sentence genuinely describes two faults. Either way the
+         card says "possible" rather than a number a rider would act on. */
+      weak: score < WEAK_LEADER || heard.length < 2 || (i === 0 && contested),
     };
   });
 
