@@ -540,11 +540,15 @@ export function morphNode(id: string): HTMLElement | null {
  *
  * One slot, last click wins. A morph that is interrupted by another navigation is replaced
  * rather than queued, because a queued flight would land on a page the reader left behind.
+ *
+ * `source` is the element that was actually clicked. Pass it wherever an id can repeat on one page
+ * (`/codes` lists the same guide under six different codes) — resolving by id alone would fly from
+ * whichever duplicate the index happened to keep, not from the card in front of the reader.
  */
-export function morphFrom(id: string): MorphRect | null {
+export function morphFrom(id: string, source?: HTMLElement | null): MorphRect | null {
   if (typeof document === "undefined" || !id) return null;
   if (!mayMorph()) return null;
-  const el = morphNode(id);
+  const el = source && source.isConnected ? source : morphNode(id);
   if (!el) return null;
 
   const r = el.getBoundingClientRect();

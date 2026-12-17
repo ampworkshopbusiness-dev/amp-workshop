@@ -8,6 +8,7 @@ import { site } from "../data/categories";
 import { copy } from "../data/copy";
 import { Scene } from "../components/anim/Scene";
 import { rich } from "../components/ui/Rich";
+import { morphSource } from "../components/fx/RouteStage";
 import { SeverityChip } from "../components/ui/Badge";
 import { PartLinkRow } from "../components/money/Parts";
 import { useSeo } from "../lib/useSeo";
@@ -157,7 +158,13 @@ function ClassCard({ f }: { f: FaultClass }) {
         {guides.length > 0 && (
           <div className="disc-flex tab-row">
             {guides.map((g) => (
-              <Link key={g!.id} to={`/guide/${g!.slug}`} className="tab" style={{ "--tone": "var(--info)" } as CSSProperties}>
+              <Link
+                key={g!.id}
+                to={`/guide/${g!.slug}`}
+                className="tab"
+                style={{ "--tone": "var(--info)" } as CSSProperties}
+                {...morphSource(g!.slug)}
+              >
                 {g!.title}
               </Link>
             ))}

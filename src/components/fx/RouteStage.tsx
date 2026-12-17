@@ -376,7 +376,13 @@ function MorphLayer({
 /**
  * The spreadable form of the source tag, for a card list where writing the handler inline twice
  * is noise: `{...morphSource(x.slug)}` on the `Link`.
+ *
+ * It hands `morphFrom` the node that was clicked rather than letting the id resolve on its own,
+ * because the same guide can be linked from several places on one page.
  */
 export function morphSource(id: string) {
-  return { "data-morph": id, onClick: () => morphFrom(id) };
+  return {
+    "data-morph": id,
+    onClick: (e: { currentTarget: EventTarget | null }) => morphFrom(id, e.currentTarget as HTMLElement | null),
+  };
 }
