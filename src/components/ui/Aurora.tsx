@@ -25,7 +25,7 @@ import "../../styles/aurora.css";
 /** Cards that get a small 3D tilt under the pointer. Kept to real cards, not sections. */
 const TILT_SELECTOR = ".card-tint, .card-plain, .guide-card, .lab-card, .rd-fact, .rd-price, .rd-who, .hmp-card, .amp-card";
 /** Primary actions that lean toward the pointer by a few pixels. */
-const MAGNET_SELECTOR = ".btn-primary, .awsh-cta";
+const MAGNET_SELECTOR = ".btn-primary:not(:disabled):not([aria-disabled='true']), .awsh-cta:not(:disabled):not([aria-disabled='true'])";
 /** A card taller than this is a section, not a card, and does not tilt. */
 const TILT_MAX_H = 520;
 
