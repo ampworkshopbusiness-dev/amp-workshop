@@ -456,7 +456,14 @@ const registry = new Map<string, HTMLElement>();
  */
 let liveRoot: ParentNode | null = null;
 
-/** How long a snapshotted source stays believable. */
+/**
+ * How long a snapshotted source stays believable.
+ *
+ * Tested at 2800 ms, to let a throttled phone's slow render still earn its flight: it bought
+ * nothing worth the cost. The clone then mounted 1.5 s after the heading was already on screen,
+ * which connects the tap to nothing — a glitch, not a hand-off. A page that cannot answer inside
+ * 1.5 s shows its heading with the rest of the page, which is the designed fallback.
+ */
 const PENDING_TTL = 1500;
 
 let pending: PendingMorph | null = null;
