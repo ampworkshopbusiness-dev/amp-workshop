@@ -157,6 +157,10 @@
 .awsh-nav .tab-account svg {
   flex: none;
 }
+/* The badge stays icon-only; the night hero bar shows the label it already carries. */
+.awsh-nav .tab-account .tab-account-label {
+  display: none;
+}
 
 /* ---------------------------------------------------------------- footer
  *

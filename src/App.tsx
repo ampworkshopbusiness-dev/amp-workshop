@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import type { ComponentType } from "react";
 import { BrowserRouter } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { MotionRoot } from "./components/fx/MotionRoot";
+import { RouteStage } from "./components/fx/RouteStage";
 import { LabSkeleton } from "./components/ui/LabSkeleton";
 import { RouteTable, pageForPath } from "./routes";
 import type { PageName } from "./routes";
@@ -77,16 +79,19 @@ export default function App({ eager }: { eager?: Partial<Record<PageName, Compon
 
   return (
     <BrowserRouter>
+      <MotionRoot />
       <Layout>
-        <Suspense
-          fallback={
-            <div className="page">
-              <LabSkeleton />
-            </div>
-          }
-        >
-          <RouteTable pages={pages} />
-        </Suspense>
+        <RouteStage>
+          <Suspense
+            fallback={
+              <div className="page">
+                <LabSkeleton />
+              </div>
+            }
+          >
+            <RouteTable pages={pages} />
+          </Suspense>
+        </RouteStage>
       </Layout>
     </BrowserRouter>
   );
