@@ -1883,7 +1883,7 @@ export const copy = {
     /** Accessible name for the search field; the placeholder is too long to be one. */
     searchLabel: "Describe the symptom",
     searchPlaceholder:
-      "Describe it in your own words - “dies over bumps”, “clicking in the rear”…",
+      "Describe your bike problem…",
     /**
      * The empty picker. The page used to open with the whole symptom grid; now it opens
      * with a box, one sentence on what the answer looks like, and real queries to try.

@@ -191,7 +191,7 @@ export function Passes() {
         </div>
       )}
       {error && (
-        <p style={{ color: "var(--danger)", fontSize: 13.6, marginBottom: 16 }} role="alert">
+        <p style={{ color: "var(--ds-cyan-soft)", fontSize: 13.6, marginBottom: 16 }} role="alert">
           {error} <ContactHelp />
         </p>
       )}

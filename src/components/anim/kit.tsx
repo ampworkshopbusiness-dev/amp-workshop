@@ -7,7 +7,8 @@ const LINE = "var(--line)";
 const LABEL = "var(--muted)";
 const DIM = "var(--muted-3)";
 
-const TONE = { ok: ACCENT, warn: "var(--warn)", bad: "var(--danger)" } as const;
+/* Scene callouts stay in the one cyan family; weight rises by brightness, not hue. */
+const TONE = { ok: ACCENT, warn: "var(--volt-hi)", bad: "var(--volt-soft)" } as const;
 
 /**
  * How the scene around these controls is being shown.

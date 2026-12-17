@@ -272,6 +272,19 @@ textarea,
 details.panel-flat {
   border-radius: var(--ds-r-sm);
 }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  text-overflow: ellipsis;
+}
+/* Notices stay in the one cyan family (membership billing notes). */
+.warn-box {
+  border-color: var(--ds-line);
+  border-left-color: var(--ds-cyan);
+  background: color-mix(in oklab, var(--ds-cyan) 6%, var(--panel));
+  color: var(--ds-ink-2);
+}
+.warn-box b {
+  color: var(--ds-cyan-hi);
+}
 .btn,
 .btn-primary,
 .btn-ghost,
@@ -495,7 +508,7 @@ summary.lab-summary {
   backdrop-filter: none !important;
 }
 .awsh-header[data-scrolled="1"] {
-  background: linear-gradient(180deg, rgba(2, 6, 15, 0.97) 0%, rgba(2, 6, 15, 0.9) 58%, rgba(2, 6, 15, 0.55) 82%, rgba(2, 6, 15, 0) 100%) !important;
+  background: linear-gradient(180deg, rgba(2, 6, 15, 0.98) 0%, rgba(2, 6, 15, 0.95) 58%, rgba(2, 6, 15, 0.72) 82%, rgba(2, 6, 15, 0) 100%) !important;
   box-shadow: none !important;
 }
 .awsh-header[data-scrolled="1"] .awsh-brand {
@@ -544,7 +557,7 @@ summary.lab-summary {
 
 /* Home carries a full-bleed night header: same transparent sky, same pill nav. */
 body:has(.nc-stage) .awsh-header[data-scrolled="1"] {
-  background: linear-gradient(180deg, rgba(2, 6, 15, 0.97) 0%, rgba(2, 6, 15, 0.9) 58%, rgba(2, 6, 15, 0.55) 82%, rgba(2, 6, 15, 0) 100%) !important;
+  background: linear-gradient(180deg, rgba(2, 6, 15, 0.98) 0%, rgba(2, 6, 15, 0.95) 58%, rgba(2, 6, 15, 0.72) 82%, rgba(2, 6, 15, 0) 100%) !important;
   border-bottom-color: transparent !important;
 }
 body:has(.nc-stage) .awsh-bar {
@@ -869,9 +882,13 @@ body:has(.nc-stage) .awsh-cta {
   html body .awsh-bar .tabbox.is-nav .tab {
     flex: 0 0 auto;
   }
+  /* On a phone the scrolled header is fully opaque: page text must not ghost through it. */
   .awsh-header[data-scrolled="1"],
-  body:has(.nc-stage) .awsh-header[data-scrolled="1"] {
-    background: linear-gradient(180deg, rgba(2, 6, 15, 0.98) 0%, rgba(2, 6, 15, 0.95) 72%, rgba(2, 6, 15, 0.72) 90%, rgba(2, 6, 15, 0) 100%) !important;
+  body:has(.nc-stage) .awsh-header[data-scrolled="1"],
+  html body .awsh-header[data-scrolled="1"],
+  html body:has(.nc-stage) .awsh-header[data-scrolled="1"] {
+    background: #02060f !important;
+    box-shadow: 0 1px 0 rgba(103, 232, 249, 0.14) !important;
   }
 }
 

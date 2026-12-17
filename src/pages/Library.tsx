@@ -225,7 +225,7 @@ export function Library() {
                 the guess card rather than written fresh. */}
             <span
               className="t-kicker disc-facet-lead"
-              style={{ "--tone": "var(--danger)" } as CSSProperties}
+              style={{ "--tone": "var(--ds-cyan-soft)" } as CSSProperties}
             >
               {copy.library.chipUrgent}
             </span>
@@ -238,9 +238,9 @@ export function Library() {
                   {
                     "--tone":
                       s === "dangerous"
-                        ? "var(--danger)"
+                        ? "var(--ds-cyan-soft)"
                         : s === "serious" || s === "moderate"
-                          ? "var(--warn)"
+                          ? "var(--ds-cyan-hi)"
                           : "var(--muted)",
                   } as CSSProperties
                 }
@@ -266,7 +266,7 @@ export function Library() {
                 key={d}
                 type="button"
                 className="disc-facet"
-                style={{ "--tone": d === "pro-only" ? "var(--warn)" : "var(--volt)" } as CSSProperties}
+                style={{ "--tone": d === "pro-only" ? "var(--volt-hi)" : "var(--volt)" } as CSSProperties}
                 aria-pressed={diy === d}
                 onClick={() => setDiy((cur) => (cur === d ? null : d))}
               >
@@ -326,16 +326,16 @@ export function Library() {
             padding: "18px 20px",
             color: "var(--text)",
             textDecoration: "none",
-            background: "color-mix(in oklab, var(--warn) 7%, var(--panel))",
-            /* A flat bar down the leading edge, in the colour `/codes` wears everywhere:
+            background: "color-mix(in oklab, var(--ds-cyan) 7%, var(--panel))",
+            /* A flat bar down the leading edge in the page's cyan accent:
                weight without a shadow or a glow. */
-            boxShadow: "inset 3px 0 0 var(--warn)",
+            boxShadow: "inset 3px 0 0 var(--ds-cyan)",
           }}
         >
-          <span className="t-kicker" style={{ "--tone": "var(--warn)" } as CSSProperties}>
+          <span className="t-kicker" style={{ "--tone": "var(--ds-cyan)" } as CSSProperties}>
             {copy.library.codesBanner.kicker}
           </span>
-          <strong className="t-h2" style={{ color: "var(--warn)" }}>
+          <strong className="t-h2" style={{ color: "var(--ds-cyan-hi)" }}>
             {copy.library.codesBanner.h}
           </strong>
           <p className="t-sm" style={{ margin: 0 }}>
@@ -352,7 +352,7 @@ export function Library() {
             }}
           >
             <div className="disc-flex chip-row">
-              <span className="chip t-num" style={{ color: "var(--warn)" }}>
+              <span className="chip t-num" style={{ color: "var(--ds-cyan-hi)" }}>
                 {coverage.codes} {copy.library.codesBanner.codesCount}
               </span>
               <span className="chip t-num">
@@ -411,7 +411,7 @@ export function Library() {
                       <div className="guide-card-head">
                         {worst && <SeverityChip severity={worst.severity} />}
                         {s.common && <span className="chip" style={{ color: cat.accent }}>{copy.library.chipCommon}</span>}
-                        {s.urgent && <span className="chip" style={{ color: "var(--danger)" }}>{copy.library.chipUrgent}</span>}
+                        {s.urgent && <span className="chip" style={{ color: "var(--ds-cyan-soft)" }}>{copy.library.chipUrgent}</span>}
                         <span className="muted t-num" style={{ fontSize: 12 }}>
                           {s.questions.length} {copy.library.checksCount}
                         </span>
