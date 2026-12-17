@@ -680,6 +680,9 @@ export function Thermal({ fault, label, compact }: SceneProps) {
   const [temp, setTemp] = useState(initial.temp);
   const [demand, setDemand] = useState(initial.demand);
   const { host, replay } = useReplay();
+  /* A guide can show the thermal scene for two causes at once; a fixed hatch id would be
+     duplicated on the page. Same per-instance pattern as `sagId` above. */
+  const hatchId = `cut-band-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   const limitAt = (t: number) => (t <= 45 ? 50 : Math.max(6, 50 - (t - 45) * 1.7));
   const xT = (t: number) => 26 + (t / 80) * 268;
@@ -708,7 +711,7 @@ export function Thermal({ fault, label, compact }: SceneProps) {
     <>
       <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         <defs>
-          <Hatch id="cut-band" color={DANGER} gap={4.5} width={0.9} />
+          <Hatch id={hatchId} color={DANGER} gap={4.5} width={0.9} />
         </defs>
         <rect x="26" y="30" width="268" height="120" rx="4" fill="var(--well)" stroke={FRAME} />
         <path d="M26 150 H294" stroke={FRAME} />
@@ -727,7 +730,7 @@ export function Thermal({ fault, label, compact }: SceneProps) {
               y={yDemand.toFixed(1)}
               width={(294 - xOp).toFixed(1)}
               height={(yLimit - yDemand).toFixed(1)}
-              fill="url(#cut-band)"
+              fill={`url(#${hatchId})`}
             />
             <text x={(xOp + 6).toFixed(1)} y={((yDemand + yLimit) / 2 + 3).toFixed(1)} fill={DANGER} fontSize="8" fontFamily="var(--font-mono)">
               {(demand - limit).toFixed(0)} A not available
