@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { damp, mayMove, onFrame, onScroll, type ScrollState } from "../../lib/motion";
 import { subscribe } from "../../lib/prefs";
-import "../styles/pinned.css";
+import "../../styles/pinned.css";
 
 /**
  * PinnedStory — a section that holds still while a sequence advances with the scroll.

@@ -25,7 +25,7 @@ import "../../styles/aurora.css";
 /** Cards that get a small 3D tilt under the pointer. Kept to real cards, not sections. */
 const TILT_SELECTOR = ".card-tint, .card-plain, .guide-card, .lab-card, .rd-fact, .rd-price, .rd-who, .hmp-card, .amp-card";
 /** Primary actions that lean toward the pointer by a few pixels. */
-const MAGNET_SELECTOR = ".btn-primary, .awsh-cta";
+const MAGNET_SELECTOR = ".btn-primary:not(:disabled):not([aria-disabled='true']), .awsh-cta:not(:disabled):not([aria-disabled='true'])";
 /** A card taller than this is a section, not a card, and does not tilt. */
 const TILT_MAX_H = 520;
 
@@ -141,7 +141,10 @@ export function Aurora() {
     };
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
-      const on = motionFull();
+      const target = e.target as Element | null;
+      /* The night street is Qoder's scene and stays clean: no spotlight or tilt inside it. */
+      const inHero = !!target?.closest?.(".nc-stage");
+      const on = motionFull() && !inHero;
       if (spotEl) {
         if (on) {
           if (!lit) {
@@ -160,7 +163,6 @@ export function Aurora() {
       }
 
       const wide = window.innerWidth >= 900;
-      const target = e.target as Element | null;
 
       /* Tilt */
       const next = on && wide ? (target?.closest?.(TILT_SELECTOR) as HTMLElement | null) : null;
@@ -247,6 +249,9 @@ export function Aurora() {
           const el = entry.target as HTMLElement;
           io.unobserve(el);
           if (!motionFull()) continue;
+          /* Leaf text only: a container that happens to carry a number-shaped attribute must
+             never have its children replaced by a count-up string. */
+          if (el.children.length > 0) continue;
           const raw = el.dataset.count ?? el.textContent ?? "";
           const m = /^(\D*?)(\d+(?:\.\d+)?)(.*)$/.exec(raw.trim());
           if (!m) continue;
@@ -274,7 +279,7 @@ export function Aurora() {
     );
     const seen = new WeakSet<HTMLElement>();
     const scan = () => {
-      for (const el of Array.from(document.querySelectorAll<HTMLElement>(".rd-fact-n, [data-count]"))) {
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>(".rd-fact-n"))) {
         if (seen.has(el)) continue;
         seen.add(el);
         io.observe(el);

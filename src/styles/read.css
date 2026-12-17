@@ -47,12 +47,14 @@
  * The guide is the widest thing on the site and the narrowest to read: the shell
  * takes the room, the column inside it never exceeds 68ch. `min-width: 0` on
  * every track is what stops one long part code from blowing the page sideways.
+ * The width is capped at 1024px: at 1160px the left column ran under the floating
+ * settings dock on a 1280 laptop, and the right rail ran under the Messages button.
+ * 1024 keeps the 292px tool rail and a 68ch column with clear gutter on both sides.
  */
 .rd-guide {
-  max-width: 1160px;
+  max-width: 1024px;
   margin: 0 auto;
-  /* `--sp-7` up top so the guide starts at the same line as a `.page` does; the
-     extra width over `--shell-w` is the rail, not a wider column of text. */
+  /* `--sp-7` up top so the guide starts at the same line as a `.page` does. */
   padding: var(--sp-7) var(--sp-4) var(--sp-6);
   min-width: 0;
 }
