@@ -1865,6 +1865,9 @@ export const copy = {
 
   /** `/diagnose`, including the wizard chrome around each question. */
   diagnose: {
+    h1: "Diagnose my e-bike",
+    /** Accessible name for the search field; the placeholder is too long to be one. */
+    searchLabel: "Describe the symptom",
     searchPlaceholder:
       "Describe it in your own words - “dies over bumps”, “clicking in the rear”…",
     /** Split around the contact address, which comes from `site`. */

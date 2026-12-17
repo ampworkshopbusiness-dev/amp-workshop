@@ -8,6 +8,19 @@ const STAGGER = 55;
 const STAGGER_MAX = 5;
 /** Particles per burst. Enough to read as a spark, few enough to cost nothing. */
 const SPARKS = 7;
+/**
+ * In-flight decorations, all sources together. A held-down Enter key fires a
+ * pointerdown-rate of bursts, and each burst used to append unconditionally: twenty
+ * keystrokes was 140 `<i>` nodes, each with its own animation, each removed by its own
+ * timer. Past the cap a tap is simply a tap — the feedback that matters is the sound and
+ * the press state, both of which stay.
+ */
+const MAX_LIVE = 28;
+
+/** The OS setting, read only from an effect or a handler — never during a render. */
+function reduced(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 /**
  * The one place the site's tactile layer lives: it listens on `document` instead of
@@ -28,13 +41,11 @@ export function FxLayer() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    const reduced = () =>
-      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-
+    let live = 0;
     const spawn = (x: number, y: number, kind: "ripple" | "spark") => {
       const host = layer.current;
-      if (!host) return;
-      const n = kind === "ripple" ? 1 : SPARKS;
+      if (!host || live >= MAX_LIVE) return;
+      const n = kind === "ripple" ? 1 : Math.min(SPARKS, MAX_LIVE - live);
       for (let i = 0; i < n; i++) {
         const el = document.createElement("i");
         el.className = kind === "ripple" ? "fx-ripple" : "fx-spark";
@@ -47,8 +58,22 @@ export function FxLayer() {
           el.style.setProperty("--dy", `${Math.sin(a) * d - 6}px`);
           el.style.animationDelay = `${i * 12}ms`;
         }
-        const kill = () => el.remove();
+        /*
+         * `left`/`top` are written once, at creation, and never animated - the keyframes
+         * stay inside `transform` and `opacity`. Removal is on the animation itself rather
+         * than a shared timer, so a burst that is throttled away cannot leave an orphan,
+         * and the counter is what makes the cap honest instead of approximate.
+         */
+        let done = false;
+        const kill = () => {
+          if (done) return;
+          done = true;
+          live = Math.max(0, live - 1);
+          el.remove();
+        };
+        live++;
         el.addEventListener("animationend", kill, { once: true });
+        el.addEventListener("animationcancel", kill, { once: true });
         window.setTimeout(kill, 1400);
         host.appendChild(el);
       }
@@ -119,7 +144,7 @@ export function FxLayer() {
   /* Scroll entrances, re-scanned whenever a route or a lazily loaded section arrives. */
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
-    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (reduced()) return;
 
     const watched = new Set<HTMLElement>();
     const io = new IntersectionObserver(
@@ -130,6 +155,16 @@ export function FxLayer() {
           const el = entry.target as HTMLElement;
           io.unobserve(el);
           watched.delete(el);
+          /*
+           * The verdict is re-checked at the moment of arrival, not at the moment of the
+           * scan: a reader who turns motion down while a panel is still waiting below the
+           * fold must not have that panel animate in when they reach it, which is what
+           * trusting the old `data-fx-in="wait"` alone would have done.
+           */
+          if (reduced() || getPrefs().motion !== "full") {
+            el.dataset.fxIn = "seen";
+            continue;
+          }
           el.dataset.fxIn = "done";
           el.style.setProperty("--fx-delay", `${Math.min(rank, STAGGER_MAX) * STAGGER}ms`);
           el.classList.add("fx-enter");
@@ -144,15 +179,26 @@ export function FxLayer() {
       // so panels are never marked hidden in the first place.
       if (getPrefs().motion !== "full") return;
       const fold = window.innerHeight * 0.94;
-      for (const el of Array.from(document.querySelectorAll<HTMLElement>(".panel:not([data-fx-in])"))) {
-        el.dataset.fxIn = "wait";
-        if (el.getBoundingClientRect().top > fold) {
+      const found = Array.from(document.querySelectorAll<HTMLElement>(".panel:not([data-fx-in])"));
+      if (!found.length) return;
+
+      /*
+       * Reads, then writes. The loop used to set `data-fx-in` and then measure the same
+       * element, which dirties layout between every pair: on a page with forty panels that
+       * is forty forced layouts inside one observer callback, on the frames where an
+       * article is also committing its lazily loaded sections. Measuring first collapses it
+       * to one, and nothing about which panel is above the fold changes.
+       */
+      const tops = found.map((el) => el.getBoundingClientRect().top);
+      found.forEach((el, i) => {
+        if (tops[i] > fold) {
+          el.dataset.fxIn = "wait";
           watched.add(el);
           io.observe(el);
         } else {
           el.dataset.fxIn = "seen";
         }
-      }
+      });
     };
 
     let timer = 0;

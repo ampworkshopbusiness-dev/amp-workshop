@@ -65,7 +65,7 @@ export function HubMotor({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         {/* where the rim used to sit, so the walk has something to be measured against */}
         {loose && <circle cx="160" cy="96" r="74" fill="none" stroke={FRAME} strokeWidth="1" strokeDasharray="3 4" opacity="0.7" />}
         <g transform={loose ? `translate(${WALK} 0)` : undefined}>
@@ -143,7 +143,7 @@ export function HubMotor({ fault, label, compact }: SceneProps) {
 
         {/* planetary stage */}
         <g transform="translate(216 40)">
-          <rect x="-4" y="-4" width="86" height="56" rx="9" fill="var(--well)" stroke={FRAME} />
+          <rect x="-4" y="-4" width="86" height="56" rx="4" fill="var(--well)" stroke={FRAME} />
           <text x="39" y="10" textAnchor="middle" fill="var(--muted-2)" fontSize="8.5" fontFamily="var(--font-mono)">
             planetary stage
           </text>
@@ -324,7 +324,7 @@ export function SensorRing({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         {/* everything bolted to the spindle turns together, about the bottom bracket */}
         <g
           className={spin ? "vw-spin" : undefined}
@@ -390,7 +390,7 @@ export function SensorRing({ fault, label, compact }: SceneProps) {
         </text>
 
         {/* sensor: clamped to the frame, never turning, one face toward the magnets */}
-        <rect x={puckL.toFixed(1)} y={CY - PUCK_H / 2} width={PUCK_W} height={PUCK_H} rx="5" fill="var(--well)" stroke={wide ? WARN : STRUCT} strokeWidth={wide ? 1.6 : 1} />
+        <rect x={puckL.toFixed(1)} y={CY - PUCK_H / 2} width={PUCK_W} height={PUCK_H} rx="4" fill="var(--well)" stroke={wide ? WARN : STRUCT} strokeWidth={wide ? 1.6 : 1} />
         <rect x={puckL.toFixed(1)} y={CY - 3} width="3" height="6" fill={signal} opacity={dead || amp < 1 ? 0.12 : 0.35 + strength * 0.65} />
         <circle cx={(puckL + PUCK_W - 7).toFixed(1)} cy={CY} r="2.4" fill="none" stroke={STRUCT} />
         <text x={(puckL + PUCK_W / 2).toFixed(1)} y={CY + PUCK_H / 2 + 11} textAnchor="middle" fill="var(--text-2)" fontSize="8.5" fontFamily="var(--font-mono)">
@@ -445,7 +445,7 @@ export function SensorRing({ fault, label, compact }: SceneProps) {
             </circle>
           </g>
         )}
-        <rect x="192" y="16" width="104" height="30" rx="6" fill="var(--well)" stroke={FRAME} />
+        <rect x="192" y="16" width="104" height="30" rx="4" fill="var(--well)" stroke={FRAME} />
         <text x="244" y="29" textAnchor="middle" fill="var(--text-2)" fontSize="8.5" fontFamily="var(--font-mono)">
           controller
         </text>
@@ -568,8 +568,8 @@ export function SignalTrace({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
-        <rect x="24" y="34" width="272" height="110" rx="8" fill="var(--well)" stroke={FRAME} />
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
+        <rect x="24" y="34" width="272" height="110" rx="4" fill="var(--well)" stroke={FRAME} />
         {[58, 84, 110].map((y) => (
           <path key={y} d={`M24 ${y} H296`} stroke={FRAME} strokeWidth="1" opacity="0.6" />
         ))}

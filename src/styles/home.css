@@ -1,0 +1,936 @@
+/* ---------------------------------------------------------------------------
+ * Home surface — front page, hero slip, review sheet, coverage panel.
+ *
+ * Everything here belongs to `src/pages/Home.tsx`, `src/components/anim/hero.tsx`,
+ * `src/components/money/AmbientReviews.tsx` and `src/components/ui/CoveragePanel.tsx`.
+ * It exists so those files stop carrying `style={{}}` payloads: an inline size is the
+ * reason the page ended up with eleven body sizes, and none of them can be reached by
+ * the `[data-motion]` and print escapes in `index.css`.
+ *
+ * Rules this sheet follows:
+ *
+ *   - No new hue. Surfaces and inks come from the token roles in `index.css`; the only
+ *     colours used for text are `--text`, `--text-2`, `--muted`, `--volt` and the tone
+ *     a piece of data already carries. Nothing here reuses the eight symptom hues as
+ *     ornament — they mean a category or they are not drawn.
+ *   - No sideways overflow. Every grid track in here is `minmax(0, …)`; the two that were
+ *     ported from inline `auto-fit, minmax(280px, 1fr)` are rewritten as one track that
+ *     splits when it has room, which is what those were trying to be.
+ *   - Sizes come off `--fs-*` and `--sp-*`. Where the inline value was off-scale
+ *     (13.4, 14.2, 760, radius 10) the nearest token won and the drift is gone.
+ *   - Import this AFTER `src/index.css` so the equal-specificity overrides land.
+ * ------------------------------------------------------------------------- */
+
+/* ------------------------------------------------------------------ hero */
+
+/*
+ * The front page used to open with a headline, a sentence and two buttons centred in a
+ * glow, and a clip-art bike beside it. The glow is already gone; this pass takes the
+ * bike out of the first screen too and puts the thing the shop actually leads with in
+ * its place: a fault being named on a slip.
+ */
+.hmp-hero {
+  padding-top: var(--sp-6);
+}
+.hmp-top {
+  display: grid;
+  gap: var(--sp-4);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1000px) {
+  .hmp-top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 356px);
+    gap: 34px;
+  }
+}
+.hmp-lede {
+  display: grid;
+  gap: var(--sp-3);
+  align-content: start;
+  min-width: 0;
+}
+
+/* The badge and the rating live on one line; a grid was stretching the chip to full
+   width, which turned a label into a bar. */
+.hmp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  align-items: center;
+}
+.hmp-chip {
+  color: var(--volt);
+  border-color: color-mix(in oklab, var(--volt) 35%, transparent);
+}
+/* Both the badge and the rating have to be a thumb's worth of target once the rating is a
+   route to the quotes rather than a label. */
+a.hmp-chip,
+button.hmp-chip {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 6px;
+  padding-inline: 10px;
+  font-size: var(--fs-kicker);
+}
+a.hmp-chip {
+  text-decoration: none;
+}
+a.hmp-chip:hover {
+  border-color: var(--volt);
+}
+.hmp-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+.hmp-cta .tab,
+.hmp-card-cta {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+/*
+ * The tone vocabulary, as classes rather than as an inline `--tint` per card.
+ *
+ * `src/data/categories.ts` hands a page one CSS variable per category and
+ * `copy.ts` names the section tones, so the page maps that value onto a rule instead of
+ * authoring a colour in markup. Two custom properties, because the sheet reads the edge of
+ * a card from `--tint` and its text, marker and chapter mark from `--tone`.
+ *
+ * This is the whole of it, and it is only ever applied where a row of the fault table is
+ * being named. Nothing in this file uses a hue because the hue looked good.
+ */
+.hmp-tone--volt,
+.hmp-tone--green,
+.hmp-tone--cyan,
+.hmp-tone--info,
+.hmp-tone--warn,
+.hmp-tone--rose,
+.hmp-tone--violet,
+.hmp-tone--danger,
+.hmp-tone--fluid {
+  --tint: var(--tone);
+}
+.hmp-tone--volt {
+  --tone: var(--volt);
+}
+.hmp-tone--green {
+  --tone: var(--green);
+}
+.hmp-tone--cyan {
+  --tone: var(--cyan);
+}
+.hmp-tone--info {
+  --tone: var(--info);
+}
+.hmp-tone--warn {
+  --tone: var(--warn);
+}
+.hmp-tone--rose {
+  --tone: var(--rose);
+}
+.hmp-tone--violet {
+  --tone: var(--violet);
+}
+.hmp-tone--danger {
+  --tone: var(--danger);
+}
+.hmp-tone--fluid {
+  --tone: var(--fluid);
+}
+/* Measured against the near-black surfaces: every hue above clears 4.5:1 as ink except
+   `--fluid` (#2f6f7a = 3.2:1 on `--panel`). Fluid is therefore an edge colour only —
+   it is not used on any text in these files, and no row in `src/data` carries it as an
+   accent. If a future category does, give it a hue that reads, do not raise the weight. */
+/* A tone that has to survive as ink, not as an edge: a heading, a link. */
+.hmp-ink {
+  color: var(--tone, var(--text));
+}
+.hmp-link {
+  color: var(--tone, var(--volt));
+}
+
+/* --------------------------------------------------------- the bench slip */
+
+.hmp-rail {
+  min-width: 0;
+  /* The slip is the last beat of the hero's one entrance, so it arrives as a unit rather
+     than row by row: five staged lines and then the sheet they belong to. */
+  animation: hmp-enter 0.34s cubic-bezier(0.22, 0.7, 0.2, 1) 0.22s both;
+}
+
+/*
+ * One sheet of the work order, drawn with the devices the sheet already owns: a 3px
+ * corner, a solid offset block instead of a shadow, a ruler edge instead of a gradient,
+ * a hairline between rows. Square, flat, and the only green on it is the trace.
+ */
+.hmp-slip {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+  padding: var(--sp-3);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 4px 4px 0 0 var(--well-deep);
+}
+.hmp-slip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.hmp-slip-id,
+.hmp-k {
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+.hmp-slip-id {
+  color: var(--text);
+}
+.hmp-slip-town {
+  font-family: var(--font-mono);
+  font-size: var(--fs-kicker);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  /* A town name the owner can change is still a town name in a narrow rail. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+/* The chapter mark, same graduated tick strip `.t-kicker::before` draws. */
+.hmp-rule {
+  height: 5px;
+  border-bottom: 2px solid var(--line-strong);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--line-strong) 0 1px,
+    transparent 1px 5px
+  );
+}
+.hmp-rows {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+.hmp-row {
+  display: grid;
+  gap: 2px 12px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.hmp-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+@media (min-width: 460px) {
+  .hmp-row {
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: baseline;
+  }
+  .hmp-row--block {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.hmp-k {
+  color: var(--muted-2);
+}
+.hmp-v {
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.hmp-v--code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.hmp-v--read {
+  color: var(--text-2);
+}
+/* The check that separates the two causes, verbatim from the fault table. */
+.hmp-read-text {
+  font-size: var(--fs-sm);
+  line-height: 1.62;
+  color: var(--text-2);
+}
+.hmp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding-top: 10px;
+  border-top: 2px solid var(--line-strong);
+}
+.hmp-foot-link {
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--volt);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--volt) 45%, transparent);
+  text-underline-offset: 3px;
+  /* The row is 44px tall wherever it is tappable. */
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.hmp-foot-link:hover {
+  text-decoration-color: var(--volt);
+}
+.hmp-foot-note {
+  font-family: var(--font-mono);
+  font-size: var(--fs-kicker);
+  letter-spacing: 0.04em;
+  color: var(--muted-2);
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------ the trace */
+
+.hmp-read {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+/* Reserved box: the drawing is 200x64 and cannot reflow the rows under it. */
+.hmp-trace {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 200 / 64;
+  background: var(--well-deep);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+/*
+ * The wheelie's two hubs, off the inline `animationDuration` they used to carry. The rear
+ * turns slower than the front because it carries the sprocket; the class states that and a
+ * stylesheet can reach it, which an inline declaration never was.
+ */
+.hmp-wheel--rear {
+  animation-duration: 1.15s;
+}
+.hmp-wheel--front {
+  animation-duration: 0.72s;
+}
+
+.hmp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+.hmp-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.hmp-swatch {
+  width: 16px;
+  height: 0;
+  flex: none;
+  border-top: 2px solid var(--volt);
+}
+.hmp-swatch--dash {
+  border-top-style: dashed;
+  border-top-color: var(--muted-2);
+}
+
+/* ------------------------------------------------------- the two cards */
+
+.hmp-card {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.hmp-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hmp-card-title {
+  color: var(--tone, var(--text));
+}
+.hmp-card-count {
+  white-space: nowrap;
+  flex: none;
+}
+.hmp-card-body {
+  margin: 0;
+  color: var(--muted);
+  max-width: none;
+}
+.hmp-card-list {
+  margin: 0;
+  max-width: none;
+}
+.hmp-card-list--spaced {
+  margin-top: 10px;
+}
+.hmp-card-list li {
+  margin-bottom: 3px;
+}
+.hmp-card-list li:last-child {
+  margin-bottom: 0;
+}
+.hmp-card-cta {
+  margin-top: var(--sp-1);
+  justify-self: start;
+}
+
+/* ------------------------------------------------------- the fact ledger */
+
+/*
+ * Six stated figures. As three green tiles with a caption each they are the template
+ * answer; as a ruled ledger they are what a shop document uses for this — label in the
+ * narrow face, figure in the mono face, a hairline per row, and a heavier edge that says
+ * "table begins here". No tile, no colour, nothing to count up.
+ */
+.hmp-facts {
+  display: grid;
+  gap: 0 var(--sp-5);
+  grid-template-columns: minmax(0, 1fr);
+  margin: var(--sp-2) 0 var(--sp-3);
+  padding-top: 2px;
+  border-top: 2px solid var(--line-strong);
+}
+@media (min-width: 760px) {
+  .hmp-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1040px) {
+  .hmp-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.hmp-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.hmp-fact-k {
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.45;
+  color: var(--muted);
+  margin: 0;
+}
+.hmp-fact-v {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.2;
+  color: var(--text);
+  white-space: nowrap;
+}
+.hmp-trust {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+.hmp-trust b {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------ sections */
+
+.hmp-sec {
+  margin-top: var(--sp-3);
+}
+.hmp-sec--lead {
+  margin-top: var(--sp-5);
+}
+.hmp-sec--end {
+  margin-top: var(--sp-5);
+  margin-bottom: var(--sp-4);
+}
+.hmp-kicker {
+  margin-bottom: var(--sp-3);
+}
+/* The labs note sits beside the lab it describes, in the second row of one column. */
+.hmp-labs-note {
+  margin: 0;
+}
+
+/* ---------------------------------------------------- split blocks */
+
+/*
+ * Both of these were inline `repeat(auto-fit, minmax(280px|300px, 1fr))`. `auto-fit`
+ * with a px floor cannot collapse: on a 360px phone the column is 320px and a 300px
+ * minimum track leaves a card with no room for its own padding. One track that splits
+ * when there is space is what was meant.
+ */
+.hmp-split {
+  display: grid;
+  gap: var(--sp-4);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+@media (min-width: 820px) {
+  .hmp-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.hmp-split-pad {
+  padding: var(--sp-4);
+}
+.hmp-split-title {
+  margin-bottom: 10px;
+}
+.hmp-split-h3 {
+  margin-bottom: var(--sp-2);
+}
+/* A column of a split block has to be allowed to shrink below its content width, which is
+   the whole reason these tracks are `minmax(0, 1fr)` and not `1fr`. */
+.hmp-col {
+  min-width: 0;
+}
+.hmp-corrections {
+  margin-top: 10px;
+}
+.hmp-corrections li {
+  margin-bottom: 4px;
+}
+.hmp-corrections li:last-child {
+  margin-bottom: 0;
+}
+
+/* ------------------------------------------------------- the quotes */
+
+/*
+ * What this replaced: three cards pinned in the page gutters, cycling every few seconds
+ * with `aria-hidden`, so the shop's only social proof could not be read, selected, or
+ * heard. This is the same nine quotes in one static ruled sheet — all of them at once,
+ * in reading order, with the reviewer's name attached as data rather than as decoration.
+ */
+.hmp-quotes {
+  display: grid;
+  gap: var(--sp-3);
+  margin-top: var(--sp-5);
+}
+.hmp-quotes-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.hmp-quotes-kicker {
+  margin: 0;
+}
+.hmp-quotes-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+.hmp-quotes-count,
+.hmp-quotes-src {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.02em;
+  color: var(--muted-2);
+  margin: 0;
+}
+.hmp-quotes-src {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+@media (max-width: 560px) {
+  .hmp-quotes-src {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+.hmp-quote-list {
+  display: grid;
+  gap: 0 var(--sp-5);
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 700px) {
+  .hmp-quote-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1100px) {
+  .hmp-quote-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.hmp-quote {
+  display: grid;
+  gap: 5px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 2px solid var(--volt);
+  padding-left: 12px;
+  min-width: 0;
+  background: none;
+}
+.hmp-quote p {
+  margin: 0;
+}
+.hmp-q-stars {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.12em;
+  color: var(--volt);
+}
+.hmp-q-text {
+  font-size: var(--fs-sm);
+  line-height: 1.62;
+  color: var(--text-2);
+}
+.hmp-q-who {
+  font-family: var(--font-head);
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.hmp-quotes-note {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 0;
+  max-width: var(--measure);
+}
+/* The accessible rendition of a star string, for a reader who cannot see the glyphs. */
+.hmp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------ coverage panel */
+
+.hmp-cv-map {
+  min-width: 0;
+}
+.hmp-cv-credit {
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+  margin: 10px 0 0;
+}
+.hmp-cv-lead {
+  margin: 0;
+  max-width: none;
+}
+.hmp-cv-box {
+  padding: var(--sp-3);
+}
+.hmp-cv-title {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1.45;
+  margin: 0;
+}
+.hmp-cv-body {
+  font-size: var(--fs-sm);
+  line-height: 1.68;
+  margin: var(--sp-1) 0 0;
+}
+.hmp-cv-body--ink {
+  color: var(--text-2);
+}
+.hmp-cv-figure-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
+  margin-top: var(--sp-1);
+}
+.hmp-cv-figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  /* Mono digits are already even; the negative tracking only jams them together. */
+  letter-spacing: 0;
+  line-height: 1.1;
+  color: var(--text);
+}
+.hmp-cv-unit {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.hmp-cv-member {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--volt);
+  margin: var(--sp-1) 0 0;
+}
+.hmp-cv-label {
+  display: block;
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.hmp-cv-ziprow {
+  display: flex;
+  gap: var(--sp-1);
+  margin-top: 9px;
+  min-width: 0;
+}
+/*
+ * The ZIP field is the one input on this page that a rider types into, and it carried an
+ * inline `fontSize: 15`, which beat `.field { font-size: 16px }` and made iOS zoom the
+ * viewport on focus and leave it zoomed. 16px, a 44px box, and the token radius.
+ */
+.hmp-cv-zip {
+  flex: 1;
+  min-width: 0;
+  background: var(--well);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-body);
+  letter-spacing: 0.06em;
+  padding: 11px 12px;
+  min-height: 44px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.hmp-cv-zip:focus {
+  outline: none;
+  border-color: var(--volt);
+  box-shadow: inset 0 0 0 1px var(--volt);
+}
+.hmp-cv-zip:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.hmp-cv-submit {
+  padding: 10px 14px;
+  min-height: 44px;
+  min-width: 88px;
+}
+.hmp-cv-gps {
+  margin-top: 10px;
+  width: 100%;
+  min-height: 44px;
+  font-size: var(--fs-sm);
+}
+.hmp-cv-error {
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  margin: 9px 0 0;
+  color: var(--danger);
+}
+.hmp-cv-error--warn {
+  color: var(--warn);
+}
+.hmp-cv-hint {
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+  margin: 9px 0 0;
+}
+
+/*
+ * The verdict. `--verdict` is set once per band on the box, so the figure, the verdict
+ * word and the left edge are the same colour by construction rather than by three
+ * separate ternaries agreeing with each other.
+ */
+.hmp-cv-verdict {
+  border-left: 3px solid var(--verdict, var(--line-strong));
+  padding-left: 14px;
+}
+.hmp-band--inside {
+  --verdict: var(--volt);
+}
+.hmp-band--edge {
+  --verdict: var(--warn);
+}
+.hmp-band--outside {
+  --verdict: var(--muted);
+}
+.hmp-cv-miles {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.05;
+  color: var(--verdict, var(--text));
+}
+.hmp-cv-call {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 6px 0 0;
+  color: var(--verdict, var(--text));
+}
+.hmp-cv-action {
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  margin: 10px 0 0;
+  color: var(--text-2);
+}
+.hmp-cv-drop {
+  padding: var(--sp-3);
+}
+.hmp-cv-drop--push {
+  border-color: var(--warn);
+  background: color-mix(in oklab, var(--warn) 7%, transparent);
+}
+.hmp-cv-book {
+  padding: 18px;
+}
+.hmp-cv-book-title {
+  margin-bottom: 10px;
+  color: var(--text);
+}
+.hmp-cv-book-title--inside {
+  color: var(--volt);
+}
+.hmp-cv-book-title--outside {
+  color: var(--warn);
+}
+
+/* ------------------------------------------------------- entrance pass */
+
+/*
+ * One entrance sequence, on the hero only, and it runs from load rather than from an
+ * intersection: the six `data-reveal` nodes this page used to carry meant a section was
+ * blank until the observer found it, and the observer only exists when scripting runs.
+ * Everything below the hero is present immediately.
+ *
+ * The stagger comes from `:nth-child` rather than an inline `--i`, so the delay is
+ * reachable from the motion switches below — an inline animation is not.
+ */
+@keyframes hmp-enter {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hmp-seq > * {
+  animation: hmp-enter 0.34s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+}
+.hmp-seq > :nth-child(1) { animation-delay: 0ms; }
+.hmp-seq > :nth-child(2) { animation-delay: 40ms; }
+.hmp-seq > :nth-child(3) { animation-delay: 80ms; }
+.hmp-seq > :nth-child(4) { animation-delay: 120ms; }
+.hmp-seq > :nth-child(5) { animation-delay: 160ms; }
+/* The slip is the last thing in, and only the slip's own rows stagger inside it. */
+.hmp-seq > :nth-child(n + 6) { animation-delay: 180ms; }
+
+@keyframes hmp-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes hmp-mark {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* Base geometry is the finished state, so `animation: none` shows a drawn line. */
+.hmp-trace-line {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  animation: hmp-draw 0.9s cubic-bezier(0.33, 0.66, 0.4, 1) 0.25s both;
+}
+.hmp-trace-cut {
+  animation: hmp-mark 0.18s linear 1.05s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hmp-seq > *,
+  .hmp-trace-line,
+  .hmp-trace-cut {
+    animation: none;
+  }
+}
+/* Written out rather than through `:is()` so the child combinator cannot be dropped by
+   an engine that refuses complex selectors inside the function. */
+[data-motion="off"] .hmp-seq > *,
+[data-motion="off"] .hmp-trace-line,
+[data-motion="off"] .hmp-trace-cut,
+[data-motion="calm"] .hmp-seq > *,
+[data-motion="calm"] .hmp-trace-line,
+[data-motion="calm"] .hmp-trace-cut {
+  animation: none;
+}
+
+/* --------------------------------------------------------------- print */
+
+/* The quote sheet is marketing; the diagnosis checklist is the thing that gets printed. */
+@media print {
+  .hmp-quotes,
+  .hmp-slip,
+  .hmp-trace {
+    display: none !important;
+  }
+  .hmp-fact,
+  .hmp-row {
+    border-color: #999 !important;
+  }
+  .hmp-facts,
+  .hmp-slip-head,
+  .hmp-rule {
+    border-color: #999 !important;
+  }
+  .hmp-quote {
+    border-color: #999 !important;
+  }
+}

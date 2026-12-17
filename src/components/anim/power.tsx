@@ -67,11 +67,11 @@ export function BatteryPack({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         <defs>
           <Hatch id="sag-band" color={WARN} gap={3.5} width={0.8} />
         </defs>
-        <rect x="26" y="46" width="268" height="96" rx="12" fill="var(--well)" stroke={FRAME} />
+        <rect x="26" y="46" width="268" height="96" rx="4" fill="var(--well)" stroke={FRAME} />
         {Array.from({ length: groups }).map((_, i) => {
           const x = 38 + i * 25.6;
           const weak = isWeak(i);
@@ -251,8 +251,8 @@ export function VoltageSag({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
-        <rect x="20" y="34" width="280" height="126" rx="8" fill="var(--well)" stroke={FRAME} />
+      <svg viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
+        <rect x="20" y="34" width="280" height="126" rx="4" fill="var(--well)" stroke={FRAME} />
         {/* load band */}
         <rect x="112" y="34" width="130" height="126" fill={WARN} opacity="0.06" />
         <text x="177" y="48" textAnchor="middle" fill={WARN} fontSize="8.5" fontFamily="var(--font-mono)">
@@ -405,8 +405,11 @@ export function CircuitFlow({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
-        <path d="M30 150 H290" stroke={FRAME} strokeWidth="1" />
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
+        {/* The rail the boxes hang on. `data-hairline` is the scene hook in `motion.css`:
+            one user unit is 0.6 of a device pixel in a thumbnail and vanishes; a
+            non-scaling stroke keeps the rule that organises the drawing legible. */}
+        <path d="M30 150 H290" stroke={FRAME} strokeWidth="1" data-hairline="1" />
         {boxes.map((b, i) => (
           <g key={b.name}>
             <rect
@@ -544,9 +547,9 @@ export function ConnectorCorrosion({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
-        <rect x="18" y="60" width="120" height="76" rx="10" fill="var(--well)" stroke={FRAME} />
-        <rect x="182" y="60" width="120" height="76" rx="10" fill="var(--well)" stroke={FRAME} />
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
+        <rect x="18" y="60" width="120" height="76" rx="4" fill="var(--well)" stroke={FRAME} />
+        <rect x="182" y="60" width="120" height="76" rx="4" fill="var(--well)" stroke={FRAME} />
         <text x="78" y="52" textAnchor="middle" fill="var(--muted-2)" fontSize="9" fontFamily="var(--font-mono)">
           pack side
         </text>
@@ -615,7 +618,7 @@ export function ConnectorCorrosion({ fault, label, compact }: SceneProps) {
          * both ends. It also sits clear of the caption, which grows upward from y=188 and
          * starts a second line right where this box used to end.
          */}
-        <rect x="28" y="140" width="264" height="25" rx="7" fill="var(--well)" stroke={FRAME} />
+        <rect x="28" y="140" width="264" height="25" rx="4" fill="var(--well)" stroke={FRAME} />
         <text x="160" y="156" textAnchor="middle" fill={bad ? DANGER : VOLT} fontSize="10.5" fontFamily="var(--font-mono)">
           {bad
             ? `${amps} A × ${mohm} mΩ = ${drop.toFixed(2)} V lost → ${heat.toFixed(0)} W`
@@ -699,11 +702,11 @@ export function Thermal({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         <defs>
           <Hatch id="cut-band" color={DANGER} gap={4.5} width={0.9} />
         </defs>
-        <rect x="26" y="30" width="268" height="120" rx="8" fill="var(--well)" stroke={FRAME} />
+        <rect x="26" y="30" width="268" height="120" rx="4" fill="var(--well)" stroke={FRAME} />
         <path d="M26 150 H294" stroke={FRAME} />
         <path d="M26 30 V150" stroke={FRAME} />
         <path d={curve} fill="none" stroke={STRUCT} strokeWidth="2" />

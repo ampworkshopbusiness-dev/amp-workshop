@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { useLabField } from "../../lib/customer";
 import { Slider, Tiles } from "./LimitLab";
 import { LabResultCard } from "./LabConversion";
@@ -120,10 +120,10 @@ export function PackLab() {
   }, [m]);
 
   return (
-    <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
+    <div className="panel lab-plate">
       <LabResultCard id="packs" results={resultCardData} visible={touched} />
-      <header style={{ display: "grid", gap: 6 }}>
-        <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
+      <header className="lab-head">
+        <div className="lab-head-row">
           <h2 className="t-h3">
             Reading the numbers on a pack label
           </h2>
@@ -131,16 +131,16 @@ export function PackLab() {
             label arithmetic
           </span>
         </div>
-        <p className="muted" style={{ margin: 0, fontSize: 14.6, lineHeight: 1.7, maxWidth: 660 }}>
+        <p className="muted lab-intro">
           13S4P means 13 cells in series and 4 in parallel. Series stacks volts, parallel stacks
           capacity. Build the pack the label describes and the numbers come out of the drawing, not
           out of a guess.
         </p>
       </header>
 
-      <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(268px, 1fr))", alignItems: "start" }}>
-        <div style={{ display: "grid", gap: 14 }}>
-          <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+      <div className="lab-grid">
+        <div className="lab-col">
+          <div className="lab-chipset" role="group" aria-label="Chemistry">
             {CHEMS.map((c) => (
               <button
                 key={c.id}
@@ -151,14 +151,8 @@ export function PackLab() {
                   setCellAh(c.ahDefault);
                   setParallel(c.id === "sla" ? 2 : 4);
                 }}
-                className="btn"
-                style={{
-                  padding: "8px 12px",
-                  fontSize: 13,
-                  background: c.id === chemId ? "var(--raise)" : "var(--panel)",
-                  borderColor: c.id === chemId ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
-                  color: "var(--text)",
-                }}
+                className={c.id === chemId ? "btn lab-chip is-on" : "btn lab-chip"}
+                aria-pressed={c.id === chemId}
               >
                 {c.label}
               </button>
@@ -218,8 +212,8 @@ export function PackLab() {
           />
         </div>
 
-        <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
-          <div className="panel-flat" style={{ padding: 10 }}>
+        <div className="lab-col lab-col-results">
+          <div className="panel-flat lab-well">
             <svg viewBox="0 0 320 200" role="img" aria-label={`A ${series} by ${parallel} grid of ${chem.unit}s at ${m.nom.toFixed(0)} volts and ${m.ah.toFixed(1)} amp hours`}>
               <rect x="12" y="14" width="296" height="130" rx="8" fill="var(--well)" stroke={STRUCT} strokeWidth="1" />
               {Array.from({ length: cols * rows }, (_, n) => {
@@ -277,17 +271,7 @@ export function PackLab() {
             ]}
           />
 
-          <div
-            style={{
-              border: `1px solid color-mix(in oklab, ${VOLT} 38%, transparent)`,
-              background: `color-mix(in oklab, ${VOLT} 8%, transparent)`,
-              borderRadius: 12,
-              padding: "12px 14px",
-              fontSize: 13.6,
-              lineHeight: 1.6,
-              color: "var(--volt-soft)",
-            }}
-          >
+          <div className="lab-reading" style={{ "--lab-status": VOLT, "--lab-ink": "var(--volt-soft)" } as CSSProperties}>
             <b>Reading it back. </b>
             {series} {chem.unit}s in series is {m.nom.toFixed(1)}V nominal, and {parallel} row
             {parallel > 1 ? "s" : ""} of {cellAh.toFixed(1)}Ah is {m.ah.toFixed(1)}Ah, so the pack is{" "}
@@ -299,7 +283,7 @@ export function PackLab() {
         </div>
       </div>
 
-      <p className="muted" style={{ fontSize: 13, lineHeight: 1.65, margin: 0 }}>
+      <p className="muted lab-note">
         What this cannot tell you, on purpose: whether a pack is safe to build, charge or keep
         riding. Cell matching, the protection board's current limit, fuse and wire sizes, connector
         ratings and balance leads are a builder's job and the maker's numbers, not arithmetic. Range

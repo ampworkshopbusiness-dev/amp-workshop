@@ -51,17 +51,31 @@
 
   /* Edges. `--line-soft` is a hairline between rows, `--line` is a box, and
      `--line-strong` is the boundary of anything a reader can act on: fields,
-     buttons, panels, chips. */
+     buttons, panels, chips.
+
+     `--line-strong` carries a WCAG 1.4.11 obligation the other two do not: the box
+     around a control is the only thing that says the control is there, so it needs
+     3:1 against the surface behind it. The previous values measured 1.67:1 against
+     `--panel` and 1.82:1 against `--bg` (dark), 1.89:1 and 1.74:1 (light) - a field
+     you could only find by clicking around for it. These clear 3:1 against every
+     surface a bordered box can sit on, `--raise` being the hardest neighbour:
+     3.21:1 dark, 3.18:1 light. `--line` and `--line-soft` stay quiet on purpose;
+     they mark rows, not affordances. */
   --line-soft: #17242a;
   --line: #1e2b31;
-  --line-strong: #2c3f47;
+  --line-strong: #5a747f;
 
   /* The metal the scenes are drawn with, dark to light. */
   --art-1: #24363d;
   --art-2: #3c565f;
   --art-3: #55707a;
 
-  /* Text, brightest to dimmest. `--muted-3` only ever carries diagram labels. */
+  /* Text, brightest to dimmest.
+
+     `--muted-3` is NOT an ink. It measures 3.59:1 on `--panel` and 3.37:1 on `--panel-2`
+     here, 3.10:1 on `--raise` - fine for a diagram label or a dimension line, illegal for
+     a sentence. It is kept for the scene art only; anything that carries words a rider has
+     to read is `--muted-2` (5.84:1 on `--panel`) or `--muted`. */
   --text: #e6f1f0;
   --text-2: #c9dadb;
   --muted: #8fa5a9;
@@ -73,7 +87,13 @@
   --volt-hi: color-mix(in oklab, var(--accent) 72%, white);
   --volt-lo: color-mix(in oklab, var(--accent) 74%, black);
   --volt-soft: color-mix(in oklab, var(--accent) 42%, var(--text));
-  --on-volt: color-mix(in oklab, var(--accent) 52%, black);
+  /* The label ink for a button filled with the accent at full strength. 52% of the
+     accent measured 3.95:1 on the violet choice, 4.00:1 on rose and 4.08:1 on blue -
+     a button whose own label you cannot read, on the three settings the owner offers.
+     Pushed to 44% the same six choices measure 4.89 / 4.99 / 5.11 / 5.89 / 6.08 / 6.36,
+     and the `:hover` face (`--volt-hi`, 24% lighter) stays above 6.6:1 on all of them.
+     The mix ratio moved; the hue did not. */
+  --on-volt: color-mix(in oklab, var(--accent) 44%, black);
   /* Text on a box filled with an arbitrary `--tone`. Dark-theme fills are bright, so
      the ink on them is dark; `--on-volt` cannot do this job because it tracks the
      accent and a rose or amber tab would get green-black text. */
@@ -124,14 +144,25 @@
   --map-land: #ffffff;
   --raise: #dde8ea;
 
+  /* See the dark block: `--line-strong` is the only edge that has to clear 3:1, because
+     it is the only edge that says "this is a control". Against paper it needs to be a
+     good deal darker than it looks like it should - 3.18:1 against `--raise`, which is
+     the lightest surface a bordered control lands on here. */
   --line-soft: #e4edee;
   --line: #cfdbde;
-  --line-strong: #acc0c5;
+  --line-strong: #6f838a;
 
   --art-1: #c9d7db;
   --art-2: #a1b6bc;
   --art-3: #6d868d;
 
+  /* Same ramp, inverted for paper. Note where the floor actually is: `--muted-2` is
+     4.69:1 on `--panel` but only 4.15:1 on `--well`, 4.31:1 on `--bg` and 3.96:1 on
+     `--well-deep`, and `--muted-3` is 3.19 / 2.94 / 2.69 on those three. So on paper the
+     rule is stricter than on the bench: secondary text that sits on an inset surface
+     takes `--muted`, which clears 4.5:1 on all six (worst 4.75 on `--raise`), and
+     `--muted-2` is for text on a card. `--muted-3` stays in the drawings, where it is a
+     dimension line and not a sentence. */
   --text: #0b1618;
   --text-2: #23373c;
   --muted: #4f686e;
@@ -180,6 +211,99 @@
 }
 [data-accent="blue"] {
   --accent: #60a5fa;
+}
+
+/*
+ * ---------------------------------------------------------------------------
+ * Additive tokens (2026-12): depth, edge gradients, motion, focus.
+ * ---------------------------------------------------------------------------
+ *
+ * Nothing here changes a locked value; these are new names for things the sheet was
+ * writing out by hand, once per rule, slightly differently every time. They are declared
+ * here rather than beside the surfaces because the surfaces are the owner's chosen palette
+ * and this block is plumbing.
+ *
+ * DEPTH. The site has no blur and gets no blur. Separation comes from three things a
+ * printed sheet actually has: the value step between two papers, a rule, and a hard
+ * offset of ink behind a raised object. `--lift-*` are those offsets - zero spread, zero
+ * blur - so they cost nothing to composite and cannot halo on an OLED panel.
+ *
+ * GRADIENTS. Every one of these runs surface-to-surface or ink-to-ink. None of them fades
+ * to `transparent`, which is the form of gradient this sheet already rejected twice: a rule
+ * that dissolves into the page reads as an edge that was erased, not as an edge. The
+ * tone-reactive marks (`--tone` on a section or a tab) deliberately stay written inline at
+ * their point of use - a custom property is resolved on the element that declares it, so a
+ * `--grad-tone` token on `:root` would bake in the fallback and ignore every per-element
+ * `--tone`. That is the reason those four rules do not use a token, not an oversight.
+ *
+ * MOTION. Two curves and three clocks, so "quick", "normal" and "slow" mean the same thing
+ * on every surface. `--ease-out-soft` is the one this sheet has been using since the FX layer
+ * was written (`cubic-bezier(0.22, 0.7, 0.2, 1)`) - it leaves fast and lands without a bounce,
+ * which is how a thing that weighs something moves. Nothing here springs or overshoots.
+ */
+:root {
+  /* The column every page, header and footer is set to, and the height the sticky shell
+     reserves for itself. Two numbers the TSX currently repeats as literals ~40 times
+     (`maxWidth: 1080`, `top: 84`); they belong here so a header that grows one step does
+     not need seven files edited. */
+  --shell-w: 1080px;
+  --shell-w-narrow: 780px;
+  --head-h: 64px;
+  /* Where a sticky side rail stops under the shell. The TSX hardcodes 80 and 84 here in
+     five different files; this is the one number that should change if the header grows. */
+  --rail-top: calc(var(--head-h) + var(--sp-3));
+  /* Card internals. One inset for a sheet, one for an inset box, one for a row. */
+  --pad-card: var(--sp-4);
+  --pad-inset: var(--sp-3);
+  --pad-row: 9px var(--sp-3);
+
+  /* Rules, in the three weights the sheet uses. */
+  --hair: 1px solid var(--line-soft);
+  --rule-box: 1px solid var(--line);
+  --edge: 1px solid var(--line-strong);
+
+  /* Raised paper: a hard offset of ink behind an object, no blur, zero spread. Three
+     heights - a chip, a card, the pass - instead of the 3px/4px/5px/6px the sheet was
+     writing per rule. `--lift-paper-*` are the same idea printed in a second sheet
+     (`--well-deep`) rather than in ink, which is what the ambient card and the stamp face
+     use so the offset reads as card stock, not as a shadow. */
+  --lift-1: 2px 2px 0 0 var(--shade);
+  --lift-2: 4px 4px 0 0 var(--shade);
+  --lift-3: 6px 6px 0 0 var(--shade);
+  --lift-paper: 3px 3px 0 0 var(--well-deep);
+  --lift-paper-lg: 6px 6px 0 0 var(--well-deep);
+  /* What the header earns for covering content while you scroll past it. */
+  --shell-lift: 0 3px 0 0 var(--shade);
+  /* Inset treatments: a well that is sunk in on all four sides, and the 3px tone bar
+     the notices and held rows already use. */
+  --inset-well: inset 0 0 0 1px var(--line);
+  --inset-mark: inset 3px 0 0 0 var(--volt);
+
+  /* Gradients, built only from the locked ramp. */
+  --grad-paper: linear-gradient(180deg, var(--panel-2), var(--panel));
+  --grad-inset: linear-gradient(180deg, var(--well-deep), var(--well));
+  --grad-well: linear-gradient(180deg, var(--well), var(--panel));
+  /* Section separator: the ink wash a chapter break is printed with, closed by a hairline. */
+  --grad-ink-wash: linear-gradient(180deg, var(--well-deep) 0%, var(--panel) 100%);
+  --grad-sep: linear-gradient(90deg, var(--line-strong) 0 62%, var(--line) 62% 100%);
+  /* A tone used as a signal, not as decoration: strong at the leading edge, spent by the
+     trailing one, and the trailing end is `--panel`, not nothing. */
+  --grad-volt-wash: linear-gradient(180deg, color-mix(in oklab, var(--volt) 12%, var(--panel)), var(--panel) 72%);
+  --grad-volt-rule: linear-gradient(90deg, var(--volt), color-mix(in oklab, var(--volt) 22%, var(--panel)));
+
+  /* Clocks and curves. */
+  --ease-out-soft: cubic-bezier(0.22, 0.7, 0.2, 1);
+  --ease-in-out-soft: cubic-bezier(0.4, 0.05, 0.2, 1);
+  --dur-fast: 130ms;
+  --dur-base: 190ms;
+  --dur-slow: 340ms;
+  /* One stagger step for lists; `.aw-rise` had a bare 26ms literal. */
+  --dur-stagger: 26ms;
+
+  /* Focus and selection, so a surface agent never re-draws the ring by hand. */
+  --focus-ring: 2px solid var(--volt);
+  --focus-offset: 2px;
+  --selection-bg: color-mix(in oklab, var(--volt) 30%, transparent);
 }
 
 
@@ -257,6 +381,21 @@
 
 html {
   scroll-behavior: smooth;
+  /* Measured sticky-header heights, not guesses: the bar stacks a second deck row
+     below 900px and a third below 560px, so a single value strands in-page anchors. */
+  scroll-padding-top: 80px;
+}
+
+@media (max-width: 900px) {
+  html {
+    scroll-padding-top: 130px;
+  }
+}
+
+@media (max-width: 560px) {
+  html {
+    scroll-padding-top: 182px;
+  }
 }
 
 body {
@@ -275,32 +414,41 @@ body {
 }
 
 @layer components {
+  /* A panel is a sheet on the bench: its own paper, a rule you can act on, and one
+     standard inset so blocks inside it stop being authored per-element. Most callers pass
+     their own padding inline (they will switch to `--pad-*`); this is the floor for the ones
+     that do not, and the reason content no longer touches a border at random. */
   .panel {
     background: var(--panel);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius);
+    padding: var(--sp-4);
     transition:
-      border-color 0.18s ease,
-      background 0.18s ease;
+      border-color var(--dur-base) var(--ease-out-soft),
+      background var(--dur-base) var(--ease-out-soft);
   }
   .panel-flat {
     background: var(--panel-2);
     border: 1px solid var(--line);
     border-radius: var(--radius);
+    padding: var(--sp-3);
     transition:
-      border-color 0.18s ease,
-      background 0.18s ease;
+      border-color var(--dur-base) var(--ease-out-soft),
+      background var(--dur-base) var(--ease-out-soft);
   }
   /* A parts-bin label, not a badge: square, hairlined, letterspaced, and the same
-     height wherever it appears, so a row of them reads as a set of fields. */
+     height wherever it appears, so a row of them reads as a set of fields. 11.5px was
+     under this sheet's own 12px floor; 12px with the tracking kept reads the same and
+     is legible at a bench in daylight. */
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--sp-1);
+    min-height: 26px;
     padding: 3px 8px;
     border-radius: var(--radius);
     font-family: var(--font-head);
-    font-size: 11.5px;
+    font-size: var(--fs-label);
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -315,18 +463,21 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: var(--sp-2);
     border-radius: var(--radius);
-    padding: 11px 18px;
+    padding: var(--sp-2) var(--sp-4);
     font-family: var(--font-head);
     font-weight: 600;
-    font-size: 15px;
+    font-size: var(--fs-btn);
     letter-spacing: 0.01em;
     cursor: pointer;
+    /* Edge and face only. The 1px press offset below is the whole movement; nothing here
+       animates layout, which is what made the old button resize as it moved. */
     transition:
-      background 0.16s ease,
-      border-color 0.16s ease,
-      color 0.16s ease;
+      background var(--dur-fast) var(--ease-out-soft),
+      border-color var(--dur-fast) var(--ease-out-soft),
+      color var(--dur-fast) var(--ease-out-soft),
+      transform var(--dur-fast) var(--ease-out-soft);
     border: 1px solid var(--line-strong);
     position: relative;
     overflow: hidden;
@@ -351,20 +502,26 @@ body {
   }
   .btn-ghost:hover {
     background: var(--raise);
-    border-color: var(--muted-3);
+    /* `--muted-3` was a 2.82:1 change against the hover fill in the light theme - a
+       button that appeared to do nothing. The hover edge steps up to the dimmest ink
+       that still clears 3:1 on every surface it can land on. */
+    border-color: var(--muted-2);
   }
   .field {
     width: 100%;
     background: var(--panel-2);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius);
-    padding: 11px 13px;
+    padding: var(--sp-2) var(--sp-3);
     color: var(--text);
-    font-size: 15px;
+    /* 16px everywhere, not just under 560px. iOS Safari zooms the viewport when a focused
+       field renders smaller than that and *stays* zoomed after blur, and a rider filling in
+       the intake form on an iPhone mid-breakdown does not get the page back. */
+    font-size: 16px;
     font-family: inherit;
     transition:
-      border-color 0.16s ease,
-      box-shadow 0.16s ease;
+      border-color var(--dur-fast) var(--ease-out-soft),
+      box-shadow var(--dur-fast) var(--ease-out-soft);
   }
   .field:focus {
     outline: none;
@@ -380,11 +537,13 @@ body {
   }
   .prose-volt h2 {
     font-family: var(--font-head);
-    font-size: 24px;
+    font-size: var(--fs-h2);
     font-weight: 700;
-    letter-spacing: -0.005em;
-    line-height: 1.22;
-    margin: 46px 0 14px;
+    /* Barlow Semi Condensed is already narrow. The negative tracking that tightens a wide
+       grotesque at heading sizes only closes a condensed face into a bar code. */
+    letter-spacing: 0;
+    line-height: var(--lh-h2);
+    margin: var(--sp-7) 0 var(--sp-3);
     text-wrap: balance;
   }
   /* The chapter mark: a ruler edge. Same graduated tick strip the header wears, so a
@@ -395,25 +554,25 @@ body {
     display: block;
     width: 46px;
     height: 5px;
-    margin-bottom: 12px;
+    margin-bottom: var(--sp-2);
     background: repeating-linear-gradient(90deg, var(--volt) 0 1px, transparent 1px 6px);
     border-bottom: 1px solid var(--volt);
     opacity: 0.85;
   }
   .prose-volt h3 {
     font-family: var(--font-head);
-    font-size: 18px;
+    font-size: var(--fs-h3);
     font-weight: 600;
-    margin: 26px 0 9px;
+    margin: var(--sp-5) 0 var(--sp-2);
     letter-spacing: 0;
-    line-height: 1.3;
+    line-height: var(--lh-h3);
     text-wrap: balance;
   }
   .prose-volt p {
     color: var(--text-2);
-    font-size: 16px;
-    line-height: 1.78;
-    margin: 0 0 16px;
+    font-size: var(--fs-body);
+    line-height: var(--lh-prose);
+    margin: 0 0 var(--sp-4);
     max-width: var(--measure);
     text-wrap: pretty;
   }
@@ -423,10 +582,10 @@ body {
   .prose-volt ul,
   .prose-volt ol {
     color: var(--text-2);
-    font-size: 16px;
-    line-height: 1.78;
+    font-size: var(--fs-body);
+    line-height: var(--lh-prose);
     padding-left: 24px;
-    margin: 0 0 18px;
+    margin: 0 0 var(--sp-4);
     max-width: var(--measure);
     list-style-type: disc;
   }
@@ -434,7 +593,7 @@ body {
     list-style-type: decimal;
   }
   .prose-volt li {
-    margin-bottom: 10px;
+    margin-bottom: var(--sp-2);
     padding-left: 2px;
   }
   .prose-volt li::marker {
@@ -447,22 +606,24 @@ body {
   }
   .prose-volt code {
     font-family: var(--font-mono);
-    font-size: 13.5px;
+    font-size: var(--fs-sm);
     background: var(--well-deep);
     border: 1px solid var(--line);
     padding: 1px 5px;
     border-radius: var(--radius);
   }
-  /* The opening paragraph of a page: bigger, brighter, and given room to breathe. */
+  /* The opening paragraph of a page: bigger, brighter, and given room to breathe.
+     One measure for the whole sheet, so a lead and a body paragraph end at the same
+     column instead of each carrying its own opinion about line length. */
   .lead {
-    font-size: 17.5px;
-    line-height: 1.72;
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
     color: var(--text-2);
-    max-width: 66ch;
+    max-width: var(--measure);
     text-wrap: pretty;
   }
   .lead + .lead {
-    margin-top: 14px;
+    margin-top: var(--sp-3);
   }
   /* Measurements and money, lifted out of the prose by the renderer. A figure keeps
      its own size in a sentence (0.94em) but never its own colour: it is already
@@ -547,7 +708,7 @@ svg text {
   }
 }
 .vw-rise {
-  animation: vw-rise 0.34s ease-out both;
+  animation: vw-rise var(--dur-slow) var(--ease-out-soft) both;
 }
 .vw-spin {
   animation: vw-spin 3.2s linear infinite;
@@ -676,7 +837,7 @@ svg text {
      bleeds light into the pixels around it, which is what made a tap look like a
      screensaver. */
   border: 1.5px solid var(--volt);
-  animation: fx-ripple 0.42s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  animation: fx-ripple var(--dur-slow) var(--ease-out-soft) both;
 }
 @keyframes fx-ripple {
   from {
@@ -696,7 +857,7 @@ svg text {
   margin: -2px 0 0 -2px;
   /* Square flecks of the accent, like swarf off a bolt - deliberately not orbs. */
   background: var(--volt);
-  animation: fx-spark 0.45s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+  animation: fx-spark calc(var(--dur-slow) + var(--dur-fast)) var(--ease-out-soft) both;
 }
 @keyframes fx-spark {
   from {
@@ -715,7 +876,7 @@ svg text {
   transform: translateY(10px);
 }
 .fx-enter {
-  animation: fx-in 0.42s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  animation: fx-in var(--dur-slow) var(--ease-out-soft) both;
   animation-delay: var(--fx-delay, 0ms);
 }
 /*
@@ -744,7 +905,7 @@ svg text {
 
 .fx-roll {
   display: inline-block;
-  animation: fx-roll 0.16s linear both;
+  animation: fx-roll var(--dur-fast) linear both;
 }
 /*
  * Short and shallow on purpose: a dragged slider re-mounts this span several times a
@@ -762,7 +923,7 @@ svg text {
 }
 
 .fx-page {
-  animation: fx-page 0.28s ease-out both;
+  animation: fx-page var(--dur-slow) var(--ease-out-soft) both;
 }
 @keyframes fx-page {
   from {
@@ -804,13 +965,23 @@ svg text {
  * signals on :focus-visible, so the keyboard path shows the identical state.
  */
 @media (hover: hover) {
+  /*
+   * The hover edge is `--muted-2`, not `--muted-3`. With `--line-strong` lifted to clear
+   * 3:1, the old dimmer hover colour became the *weaker* of the two in the light theme:
+   * the button lost its edge the moment you pointed at it. `--muted-2` is one step past
+   * `--line-strong` in both themes, which is the whole job of a hover.
+   *
+   * It is also why nothing else may be added to this unlayered `.btn:hover` block: an
+   * unlayered rule beats everything inside `@layer components` at equal specificity, so a
+   * `background` here would silently override `.btn-primary:hover` and `.btn-ghost:hover`.
+   */
   .btn:hover {
-    border-color: var(--muted-3);
+    border-color: var(--muted-2);
   }
   .panel-flat {
     transition:
-      border-color 0.16s ease,
-      background 0.16s ease;
+      border-color var(--dur-base) var(--ease-out-soft),
+      background var(--dur-base) var(--ease-out-soft);
   }
   .panel-flat:hover {
     border-color: var(--line-strong);
@@ -824,8 +995,8 @@ svg text {
   a.card-tint,
   a.card-plain {
     transition:
-      border-color 0.16s ease,
-      background 0.16s ease;
+      border-color var(--dur-base) var(--ease-out-soft),
+      background var(--dur-base) var(--ease-out-soft);
   }
   a.card-tint:hover,
   a.card-plain:hover {
@@ -889,16 +1060,34 @@ svg text {
 /*
  * The shell: header, main, footer.
  *
- * The header used to be `color-mix(--bg 82%, transparent)` over a 14px blur, which is
- * the frosted-glass tell and, worse, the one element on every page that cost GPU time
- * while the reader scrolled past it. It is now a solid panel that content slides under,
- * and it carries the site's one deliberate ornament: a ruler edge along its bottom, the
- * graduated tick strip a work order is printed with. That same mark reappears above
- * every section heading (`.t-kicker::before`, `.prose-volt h2::before`) and nowhere
- * else - one device, repeated, rather than eleven decorations.
+ * READ THIS BEFORE TRUSTING IT. Nothing in this block is applied by the live pages yet:
+ * `src/components/Layout.tsx` renders the shell with inline style objects, and the header
+ * at Layout.tsx:156 still carries `backdropFilter: "blur(14px)"` over
+ * `color-mix(--bg 82%, transparent)`. So the frosted-glass tell the old comment here claimed
+ * was removed was never removed - it just moved into a `style={{}}` this file cannot reach.
+ * These classes are the *adoption target*, written as the shell agent should ship them:
+ * delete the inline styles on `<div className="amp-shell">`, `<header className="amp-header">`,
+ * `<div className="amp-header-inner">`, `<Link className="amp-brand">`,
+ * `<nav className="amp-nav">`, `<main className="amp-main">` and the footer's three blocks.
+ *
+ * What the header does instead of blurring: an opaque `--well` face, a `--line` rule at its
+ * foot, and a hard 3px band of `--shade` under that (see `--shell-lift`). Content sliding
+ * underneath reads as passing under a physical rail, because the separation is drawn at a
+ * fixed offset instead of sampling the pixels behind it. Zero GPU cost while scrolling, no
+ * blur, and it survives a browser that disables backdrop-filter.
+ *
+ * The ruler edge along the bottom stays: it is the site's one deliberate ornament, and the
+ * same mark reappears above every section heading (`.t-kicker::before`,
+ * `.prose-volt h2::before`) and nowhere else - one device, repeated, not eleven decorations.
  */
 .amp-shell {
+  /* 100vh on a phone is the *large* viewport: it counts the browser chrome that scrolls
+     away, so the flex column ran ~85px taller than the visible page and the footer sat
+     below the fold on the exact device this site is read on. `svh` is the small, always
+     visible box; the plain `vh` line above it is the fallback for a browser too old to
+     know the unit, which is why the order matters and must not be collapsed. */
   min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
 }
@@ -906,8 +1095,10 @@ svg text {
   position: sticky;
   top: 0;
   z-index: 40;
+  /* Opaque. A translucent bar is the difference between a rail and a window. */
   background: var(--well);
-  border-bottom: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
+  box-shadow: var(--shell-lift);
 }
 .amp-header::after {
   content: "";
@@ -921,12 +1112,12 @@ svg text {
   opacity: 0.55;
 }
 .amp-header-inner {
-  max-width: 1080px;
+  max-width: var(--shell-w);
   margin: 0 auto;
-  padding: 11px 20px;
+  padding: var(--sp-2) var(--sp-4);
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: var(--sp-4);
   flex-wrap: wrap;
 }
 .amp-brand {
@@ -936,7 +1127,7 @@ svg text {
   text-decoration: none;
   color: var(--text);
   font-family: var(--font-head);
-  font-size: 17px;
+  font-size: var(--fs-lead);
   font-weight: 700;
   /* Caps and wide tracking: the brand sits where a form has its title block, and a
      condensed face needs the letterspace that a wide grotesque did not. */
@@ -951,9 +1142,9 @@ svg text {
   align-items: center;
 }
 .amp-nav .btn {
-  padding: 7px 13px;
+  padding: var(--sp-1) var(--sp-3);
   margin-right: 4px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .amp-main {
   flex: 1;
@@ -961,37 +1152,43 @@ svg text {
 .amp-footer {
   border-top: 1px solid var(--line-strong);
   background: var(--well-deep);
-  margin-top: 64px;
+  /* 80px, the widest step on the scale: the footer is the end of the document, not another
+     section of it, and it should stop like a form does - with a clear margin before the
+     rules start. */
+  margin-top: var(--sp-8);
 }
 .amp-footer-grid {
-  max-width: 1080px;
+  max-width: var(--shell-w);
   margin: 0 auto;
-  padding: 28px 20px calc(82px + env(safe-area-inset-bottom));
+  padding: var(--sp-5) var(--sp-4) calc(82px + env(safe-area-inset-bottom));
   display: grid;
-  gap: 20px;
+  gap: var(--sp-4);
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 /* Column heads set like form field labels rather than as headings: they are not the
-   document outline, and `strong` is the right element for one. */
+   document outline, and `strong` is the right element for one. 11.5px was under the
+   sheet's own 12px floor. */
 .amp-footer-grid strong {
   display: block;
   font-family: var(--font-head);
-  font-size: 11.5px;
+  font-size: var(--fs-label);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text);
 }
 .amp-footer-grid p {
-  font-size: 13.4px;
+  font-size: var(--fs-meta);
   line-height: 1.65;
-  margin: 7px 0 0;
+  margin: var(--sp-1) 0 0;
 }
 .amp-footer-link {
-  display: inline-block;
-  margin: 9px 14px 0 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin: var(--sp-2) 14px 0 0;
   color: var(--volt);
-  font-size: 13.4px;
+  font-size: var(--fs-meta);
   font-family: var(--font-mono);
   text-decoration: underline;
   text-decoration-color: color-mix(in oklab, var(--volt) 45%, transparent);
@@ -1002,22 +1199,25 @@ svg text {
   text-decoration-color: var(--volt);
 }
 .amp-legal-row {
-  max-width: 1080px;
+  max-width: var(--shell-w);
   margin: 0 auto;
-  padding: 14px 20px 26px;
+  padding: var(--sp-3) var(--sp-4) var(--sp-6);
   display: flex;
-  gap: 14px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
   align-items: center;
   border-top: 1px solid var(--line);
 }
 .amp-legal-lead {
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
 }
 .amp-legal-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
   color: var(--volt);
   font-family: var(--font-head);
-  font-size: 12.5px;
+  font-size: var(--fs-meta);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1052,7 +1252,7 @@ svg text {
 /* The drawing beside the title, until there is only room for one of them. */
 .amp-hero-top {
   display: grid;
-  gap: 18px;
+  gap: var(--sp-4);
   align-items: center;
 }
 /* A grid stretches its items, which turned the badge chip into a full-width bar. */
@@ -1062,7 +1262,7 @@ svg text {
 @media (min-width: 900px) {
   .amp-hero-top {
     grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 30px;
+    gap: var(--sp-5);
   }
 }
 
@@ -1075,9 +1275,9 @@ svg text {
  */
 .amp-hero-cards {
   display: grid;
-  gap: 14px;
+  gap: var(--sp-3);
   grid-template-columns: minmax(0, 1fr);
-  margin-top: 8px;
+  margin-top: var(--sp-1);
 }
 @media (min-width: 640px) {
   .amp-hero-cards {
@@ -1095,7 +1295,7 @@ svg text {
  */
 .amp-problems {
   display: grid;
-  gap: 12px;
+  gap: var(--sp-3);
   grid-template-columns: minmax(0, 1fr);
 }
 @media (min-width: 620px) {
@@ -1117,7 +1317,7 @@ svg text {
 /* The six labs, three across, so the grid is 3x2 instead of 2x3. */
 .amp-labs-grid {
   display: grid;
-  gap: 14px;
+  gap: var(--sp-4);
   grid-template-columns: minmax(0, 1fr);
 }
 @media (min-width: 640px) {
@@ -1207,9 +1407,9 @@ input[type="range"]:focus-visible {
   }
 }
 .aw-rise {
-  animation: aw-rise 0.34s ease-out both;
+  animation: aw-rise var(--dur-slow) var(--ease-out-soft) both;
   /* Capped so a long list cannot make the last card wait half a second. */
-  animation-delay: calc(min(var(--i, 0), 12) * 26ms);
+  animation-delay: calc(min(var(--i, 0), 12) * var(--dur-stagger));
 }
 .aw-glow {
   animation: none;
@@ -1217,8 +1417,8 @@ input[type="range"]:focus-visible {
 
 .pick-card {
   transition:
-    border-color 0.16s ease,
-    background 0.16s ease;
+    border-color var(--dur-base) var(--ease-out-soft),
+    background var(--dur-base) var(--ease-out-soft);
 }
 .pick-card:hover {
   border-color: var(--tone, var(--volt));
@@ -1234,7 +1434,7 @@ input[type="range"]:focus-visible {
    the section's real position rather than holding it invisible. No class, no motion,
    and no chance of a blank page when scripting is unavailable. */
 [data-reveal].is-visible {
-  animation: aw-rise 0.34s ease-out both;
+  animation: aw-rise var(--dur-slow) var(--ease-out-soft) both;
 }
 
 [data-motion="calm"] [data-reveal].is-visible {
@@ -1296,10 +1496,10 @@ input[type="range"]:focus-visible {
   opacity: 0;
 }
 .ambient-review.is-shown {
-  animation: ambient-in 0.18s ease-out both;
+  animation: ambient-in var(--dur-base) var(--ease-out-soft) both;
 }
 .ambient-review.is-leaving {
-  animation: ambient-out 0.16s ease-in both;
+  animation: ambient-out var(--dur-fast) var(--ease-in-out-soft) both;
 }
 /* A quote changing is an edit, not a performance: fade, no travel. */
 @keyframes ambient-in {
@@ -1327,23 +1527,23 @@ input[type="range"]:focus-visible {
   /* The depth cue this sheet uses instead of a shadow: an offset solid block of the
      darker ink behind the panel, so the card sits on the page the way a label sits on
      a bin. Zero blur, so it costs nothing to composite and never haloes on OLED. */
-  box-shadow: 3px 3px 0 0 var(--well-deep);
+  box-shadow: var(--lift-paper);
 }
 .ambient-stars {
   color: var(--volt);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   /* Monospaced stars so a 4-star review is the same width as a 5-star one and the
      quote block below does not shift by a character. */
   letter-spacing: 0.12em;
 }
 .ambient-card p {
-  margin: 6px 0 0;
+  margin: var(--sp-1) 0 0;
   /* Unitless `font-size` is invalid, so the whole declaration used to be thrown away
      and the size fell back to whatever was inherited - differently in each of the two
-     layouts. Both now say what they meant. */
-  font-size: 13.2px;
-  line-height: 1.6;
+     layouts. Both now say what they meant, on the scale. */
+  font-size: var(--fs-sm);
+  line-height: var(--lh-lead);
   color: var(--text-2);
 }
 @media (min-width: 1480px) {
@@ -1406,12 +1606,12 @@ input[type="range"]:focus-visible {
   background: var(--panel);
   color: var(--text);
   text-decoration: none;
-  font-size: 13.6px;
+  font-size: var(--fs-sm);
   font-family: var(--font-head);
   font-weight: 600;
   transition:
-    border-color 0.16s ease,
-    background 0.16s ease;
+    border-color var(--dur-base) var(--ease-out-soft),
+    background var(--dur-base) var(--ease-out-soft);
 }
 /* The heavy left edge is the affordance: it goes accent-coloured when the row is the
    one you are on, which is also true on :focus-visible, so the keyboard path lights the
@@ -1438,13 +1638,13 @@ input[type="range"]:focus-visible {
   /* The popover is the darkest ink on the page with a hard edge, so it separates from
      the row beneath it by value, not by a blur. */
   background: var(--well-deep);
-  box-shadow: 4px 4px 0 0 var(--shade);
+  box-shadow: var(--lift-2);
   opacity: 0;
   transform: translateY(4px);
   pointer-events: none;
   transition:
-    opacity 0.12s ease,
-    transform 0.12s ease;
+    opacity var(--dur-fast) var(--ease-out-soft),
+    transform var(--dur-fast) var(--ease-out-soft);
 }
 .part-row:hover .part-pop,
 .part-row-link:focus-visible + .part-pop,
@@ -1466,25 +1666,30 @@ input[type="range"]:focus-visible {
 
 .wizard-grid {
   display: grid;
-  gap: 20px;
+  gap: var(--sp-4);
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 @media (min-width: 940px) {
   .wizard-grid {
     grid-template-columns: minmax(0, 1.4fr) minmax(270px, 0.6fr);
+    gap: var(--sp-5);
   }
 }
 
+/* The page frame. `--shell-w` is the same measure the header and footer are set to, so a
+   panel edge lines up with the brand mark instead of drifting a few pixels. The top step is
+   `--sp-7`: the header is a rail, and a title that starts 34px under it reads as though it
+   belongs to the navigation. Phones take `--sp-5` in the 560 block below. */
 .page {
-  max-width: 1080px;
+  max-width: var(--shell-w);
   margin: 0 auto;
-  padding: 34px 20px 0;
+  padding: var(--sp-7) var(--sp-4) 0;
 }
 .page-narrow {
-  max-width: 780px;
+  max-width: var(--shell-w-narrow);
   margin: 0 auto;
-  padding: 34px 20px 0;
+  padding: var(--sp-7) var(--sp-4) 0;
 }
 
 /*
@@ -1544,6 +1749,21 @@ input[type="range"]:focus-visible {
   }
 }
 
+/*
+ * The one motion guard. Everything else in this sheet hangs off it or off the reader's own
+ * `data-motion` setting, and it is extended rather than repeated because a second block with
+ * the same `!important` sweep somewhere lower down is how a file ends up with two answers to
+ * the same question.
+ *
+ * Collapsing the three clocks here as well as the durations is deliberate: `*` cannot reach a
+ * value a component reads directly (`animation-delay: calc(var(--i) * var(--dur-stagger))`),
+ * so a staggered list would still hold its last card waiting.
+ *
+ * The `[data-fx-in="wait"]` line is the load-bearing one. That state is a plain `opacity: 0`
+ * rule, not an animation, so the duration sweep above cannot save a reader whose reveal
+ * observer never runs - the section would simply be invisible. Content is never gated on
+ * motion: reduced motion means no travel, never no words.
+ */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1551,6 +1771,16 @@ input[type="range"]:focus-visible {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+  :root {
+    --dur-fast: 0.001ms;
+    --dur-base: 0.001ms;
+    --dur-slow: 0.001ms;
+    --dur-stagger: 0ms;
+  }
+  [data-fx-in="wait"] {
+    opacity: 1;
+    transform: none;
   }
   html {
     scroll-behavior: auto;
@@ -1609,12 +1839,12 @@ input[type="range"]:focus-visible {
 
 /* Section kickers and the home page's about block. */
 .section-kicker {
-  font-size: 13px;
+  font-size: var(--fs-kicker);
   font-weight: 700;
-  letter-spacing: 0.09em;
+  letter-spacing: var(--tr-caps);
   text-transform: uppercase;
   color: var(--muted);
-  margin: 0 0 14px;
+  margin: 0 0 var(--sp-3);
 }
 .about-grid {
   display: grid;
@@ -1658,7 +1888,7 @@ input[type="range"]:focus-visible {
   border-left: 1px solid var(--line-soft);
 }
 .about-fact {
-  padding: 9px 12px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border-right: 1px solid var(--line-soft);
   /* The rule down the left of the label, not under the number: it keeps the value and
      its unit in one visual block, which a bottom rule splits in half. */
@@ -1678,9 +1908,9 @@ input[type="range"]:focus-visible {
 .about-fact dd {
   margin: 3px 0 0;
   font-family: var(--font-head);
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: var(--tr-caps);
   text-transform: uppercase;
   line-height: 1.4;
   color: var(--muted);
@@ -1701,15 +1931,15 @@ input[type="range"]:focus-visible {
 .map-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: var(--sp-1) var(--sp-3);
   align-items: center;
-  margin-top: 11px;
+  margin-top: var(--sp-2);
 }
 .map-legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
+  gap: var(--sp-1);
+  font-size: var(--fs-label);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1739,7 +1969,7 @@ input[type="range"]:focus-visible {
      fixed bar is the one property that reliably drops a frame per scroll on a mid-range
      Android, and frosted glass is the second-biggest tell after the glow. */
   background: var(--panel-2);
-  box-shadow: 4px 4px 0 0 var(--shade);
+  box-shadow: var(--lift-2);
   font-size: 13px;
 }
 @media (min-width: 900px) {
@@ -1789,13 +2019,13 @@ input[type="range"]:focus-visible {
   /* Above the comments dock, which is a full-screen sheet on a phone. */
   z-index: 64;
   display: grid;
-  gap: 9px;
-  padding: 13px;
+  gap: var(--sp-2);
+  padding: var(--pad-inset);
   border: 1px solid var(--line-strong);
   border-top: 3px solid var(--volt);
   border-radius: var(--radius);
   background: var(--panel-2);
-  box-shadow: 5px 5px 0 0 var(--shade);
+  box-shadow: var(--lift-2);
 }
 .amp-card-head {
   display: grid;
@@ -1809,7 +2039,7 @@ input[type="range"]:focus-visible {
 .amp-card-head .muted,
 .amp-card-choice .muted {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-label);
   overflow-wrap: anywhere;
 }
 .amp-card-text {
@@ -1832,7 +2062,7 @@ input[type="range"]:focus-visible {
 .amp-card-hint {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-label);
   line-height: 1.5;
 }
 .amp-card-actions {
@@ -1890,20 +2120,22 @@ input[type="range"]:focus-visible {
 }
 .amp-note-num {
   position: absolute;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--sp-1);
   text-align: center;
   user-select: none;
   border: 1px solid var(--volt);
   /* A square, like every other mark on an editing layer, and it reads as a line number
-     in the margin of a printout rather than as an avatar. */
+     in the margin of a printout rather than as an avatar. The box grew from 17px to 20px
+     when the numeral moved to the sheet's 12px floor; a 10.5px digit is not a thing an
+     owner can read at arm's length on a phone. */
   border-radius: var(--radius);
   background: var(--panel-2);
   color: var(--volt);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 10.5px;
+  font-size: var(--fs-label);
   line-height: 1.5;
   cursor: pointer;
   pointer-events: auto;
@@ -1957,13 +2189,13 @@ body.amp-picking main {
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + 76px);
   max-width: min(520px, 92vw);
   margin: 0;
-  padding: 9px 13px;
+  padding: var(--pad-row);
   border-radius: var(--radius);
   background: var(--panel-2);
   border: 1px solid var(--line-strong);
-  box-shadow: 4px 4px 0 0 var(--shade);
+  box-shadow: var(--lift-2);
   color: var(--text-2);
-  font-size: 12.6px;
+  font-size: var(--fs-meta);
   line-height: 1.5;
 }
 @media (min-width: 900px) {
@@ -1983,15 +2215,15 @@ body.amp-picking main {
   bottom: 8px;
   top: 62px;
   display: grid;
-  gap: 11px;
+  gap: var(--sp-2);
   align-content: start;
-  padding: 13px;
+  padding: var(--pad-inset);
   overflow-y: auto;
   border: 1px solid var(--volt-lo);
   border-top: 3px solid var(--volt);
   border-radius: var(--radius);
   background: var(--panel-2);
-  box-shadow: 6px 6px 0 0 var(--shade);
+  box-shadow: var(--lift-3);
 }
 @media (min-width: 900px) {
   .amp-dock {
@@ -2119,44 +2351,105 @@ body.amp-picking main {
  * that are actually loaded. The old scale asked for 750, 770 and 780, which on a
  * static face round to whatever the browser has and make the difference between a
  * title and a heading a matter of luck rather than of design.
+ *
+ * THE SCALE ITSELF. The previous set was 50 / 30 / 22 / 17 / 17.5 / 16 - five
+ * levels that were each about 13% apart, which is below the point where a reader
+ * can tell a heading from a heading, and the top of it was capped at 50px, so the
+ * page title lost to its own cards on a 1280px screen. These steps separate on
+ * purpose: the display now runs to 68px on a desktop and the ratio to the next
+ * level is 1.8:1, and every step down is at least 1.14:1 from the one below it.
+ * It starts wide at the top and closes at the bottom, which is what a document
+ * does - one loud thing, then progressively quieter facts. Display-to-meta is now
+ * 5.4:1 where it was 4:1.
+ *
+ * Line-height goes the other way: the bigger the type, the tighter the leading,
+ * because a display line has few characters and needs to sit close to its
+ * neighbour to read as one block. Prose opens up for the same reason in reverse.
+ * None of these are negative-tracked. Barlow Semi Condensed is already a narrow
+ * face; tightening it only jams the stems together (see `.t-page`).
  */
 :root {
-  /* The page title has to be the loudest thing on the screen it opens. At 40px it
-     lost to its own section cards, which is most of why the top of the site read as
-     a paragraph rather than a heading. A condensed face is wider set than the sans
-     it replaced, so the clamp starts and ends a little lower for the same width. */
-  --fs-display: clamp(31px, 5vw, 50px);
-  --fs-h1: clamp(23px, 3.2vw, 30px);
-  --fs-h2: clamp(18px, 2.2vw, 22px);
-  --fs-h3: 17px;
-  --fs-lead: 17.5px;
+  --fs-display: clamp(33px, 6vw, 68px);
+  --fs-h1: clamp(26px, 3.4vw, 38px);
+  --fs-h2: clamp(20px, 2.4vw, 27px);
+  --fs-h3: 20px;
+  --fs-lead: 18px;
   --fs-body: 16px;
   --fs-sm: 14px;
-  --fs-meta: 12.6px;
+  /* A control's label is its own step: 14px inside a bordered box reads as body copy that
+     happens to be clickable, 16px makes every button on the page a primary action. This is
+     the number `.btn` and the jump button carry, and the phone block drops it to `--fs-sm`
+     where the box is tighter. */
+  --fs-btn: 15px;
+  --fs-meta: 12.5px;
+  /* Caps and the floor. `--fs-kicker` is the section opener; `--fs-label` is the
+     smallest thing that is allowed to carry a word a rider has to read, which is what
+     the sub-12px sizes in the stamp card and the chips were moved onto. Nothing in this
+     sheet renders text below it. */
   --fs-kicker: 12px;
+  --fs-label: 12px;
 
-  --lh-head: 1.2;
+  --lh-display: 1.04;
+  --lh-head: 1.12;
+  --lh-h2: 1.18;
+  --lh-h3: 1.28;
+  --lh-lead: 1.62;
   --lh-body: 1.7;
+  /* Guides are read at a bench, in daylight, often one-handed. Prose keeps the looser
+     leading the long-form pages had; `--lh-body` is for UI text. */
+  --lh-prose: 1.78;
 
+  /* Tracking, so the caps stop being twelve different hand-typed numbers.
+     `--tr-caps` is the default for a label, `--tr-caps-wide` for a section opener,
+     `--tr-mono` for a code or a measurement. There is no negative tracking token on
+     purpose: none on this sheet should have one. */
+  --tr-caps: 0.1em;
+  --tr-caps-wide: 0.14em;
+  --tr-mono: 0.06em;
+  --tr-brand: 0.04em;
+
+  /* One spacing scale for the whole sheet. A geometric ramp at about 1.4, which is the
+     flattest ramp where two neighbouring steps still read as different amounts of space.
+     `--sp-1..6` were here already; 7 and 8 are the two steps the pages were writing by
+     hand (42, 46, 64, 80). Use these for every section gap, block gap and card inset:
+     if a number is not on this scale, it is an opinion nobody recorded. */
   --sp-1: 6px;
   --sp-2: 10px;
   --sp-3: 14px;
   --sp-4: 20px;
   --sp-5: 28px;
   --sp-6: 40px;
+  --sp-7: 56px;
+  --sp-8: 80px;
+  /* The gap between two chapters of a page. One name for it, so "section" means the
+     same distance everywhere. */
+  --sp-section: var(--sp-7);
 
-  --measure: 66ch;
+  /* 68 characters is where an eye stops losing the return path. It was 66 in one place
+     and 68 in another and 62 and 46 in four more; now it is one number with two
+     deliberate exceptions. */
+  --measure: 68ch;
+  --measure-narrow: 45ch;
+  --measure-wide: 80ch;
 }
 
 .stack {
   display: grid;
   align-content: start;
+  /* A stack with no stated step is still a stack of blocks, and blocks need one step of
+     air. Only one caller in the repo used a bare `.stack`; it was rendering flush. */
+  gap: var(--sp-3);
 }
 .stack-1 { gap: var(--sp-1); }
 .stack-2 { gap: var(--sp-2); }
 .stack-3 { gap: var(--sp-3); }
 .stack-4 { gap: var(--sp-4); }
 .stack-5 { gap: var(--sp-5); }
+/* The two the pages were typing as literals (40 and 64) - a form's major blocks and a
+   page's chapters. Additive: no existing class changed meaning. */
+.stack-6 { gap: var(--sp-6); }
+.stack-7 { gap: var(--sp-7); }
+.stack-8 { gap: var(--sp-8); }
 
 /* Headings, kickers, tabs, buttons and table headers are all the narrow face. Prose
    stays on the system face from `body` and never names one, so a paragraph is set in
@@ -2172,10 +2465,11 @@ body.amp-picking main {
 .t-page {
   font-size: var(--fs-display);
   font-weight: 700;
-  line-height: 1.08;
+  line-height: var(--lh-display);
   /* Semi-condensed is already narrow; the negative tracking that made a wide grotesque
-     look tight at display sizes only closes a condensed face up into a bar code. */
-  letter-spacing: -0.005em;
+     look tight at display sizes only closes a condensed face up into a bar code. The
+     size does the work instead: this is now 68px on a desktop, where it was 50px. */
+  letter-spacing: 0;
   margin: 0;
   max-width: 24ch;
   text-wrap: balance;
@@ -2184,14 +2478,14 @@ body.amp-picking main {
   font-size: var(--fs-h1);
   font-weight: 700;
   line-height: var(--lh-head);
-  letter-spacing: -0.004em;
+  letter-spacing: 0;
   margin: 0;
   text-wrap: balance;
 }
 .t-h2 {
   font-size: var(--fs-h2);
   font-weight: 700;
-  line-height: var(--lh-head);
+  line-height: var(--lh-h2);
   letter-spacing: 0;
   margin: 0;
   text-wrap: balance;
@@ -2199,7 +2493,7 @@ body.amp-picking main {
 .t-h3 {
   font-size: var(--fs-h3);
   font-weight: 600;
-  line-height: 1.32;
+  line-height: var(--lh-h3);
   letter-spacing: 0;
   margin: 0;
   text-wrap: balance;
@@ -2210,10 +2504,10 @@ body.amp-picking main {
 .t-kicker {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--sp-2);
   font-size: var(--fs-kicker);
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: var(--tr-caps-wide);
   text-transform: uppercase;
   color: var(--tone, var(--muted));
   margin: 0;
@@ -2232,7 +2526,7 @@ body.amp-picking main {
 }
 .t-lead {
   font-size: var(--fs-lead);
-  line-height: 1.66;
+  line-height: var(--lh-lead);
   color: var(--text-2);
   margin: 0;
   max-width: var(--measure);
@@ -2258,6 +2552,7 @@ body.amp-picking main {
   line-height: 1.6;
   color: var(--muted);
   margin: 0;
+  max-width: var(--measure);
 }
 /* Figures get the whole instrument treatment in one place: the mono face, tabular
    widths so a changing number does not shove its neighbours sideways, and no negative
@@ -2276,7 +2571,7 @@ body.amp-picking main {
  */
 .lab-side {
   display: grid;
-  gap: 18px;
+  gap: var(--sp-4);
   align-items: start;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
@@ -2294,7 +2589,7 @@ body.amp-picking main {
  * browser can leave a fixed element behind the scroll once it has carried a transform.
  */
 .throttle-sticker {
-  animation: fx-fade 0.4s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  animation: fx-fade var(--dur-slow) var(--ease-out-soft) both;
 }
 .throttle-track:focus-visible {
   outline: 2px solid var(--volt);
@@ -2355,10 +2650,10 @@ ol.mk {
   border: 1px solid var(--line);
   border-left: 3px solid var(--tint, var(--line-strong));
   border-radius: var(--radius);
-  padding: 18px;
+  padding: var(--pad-card);
   transition:
-    border-color 0.16s ease,
-    background 0.16s ease;
+    border-color var(--dur-base) var(--ease-out-soft),
+    background var(--dur-base) var(--ease-out-soft);
 }
 .card-tint:hover {
   border-color: var(--line-strong);
@@ -2368,8 +2663,8 @@ ol.mk {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 18px;
-  transition: border-color 0.16s ease;
+  padding: var(--pad-card);
+  transition: border-color var(--dur-base) var(--ease-out-soft);
 }
 .card-plain:hover {
   border-color: var(--line-strong);
@@ -2386,8 +2681,8 @@ ol.mk {
 .tabbox {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 9px;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--well);
@@ -2395,8 +2690,8 @@ ol.mk {
 .tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 14px;
+  gap: var(--sp-1);
+  padding: var(--pad-row);
   border-radius: var(--radius);
   border: 1px solid color-mix(in oklab, var(--tone, var(--volt)) 40%, var(--line));
   background: var(--panel);
@@ -2409,9 +2704,9 @@ ol.mk {
   text-decoration: none;
   cursor: pointer;
   transition:
-    background 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
+    background var(--dur-fast) var(--ease-out-soft),
+    border-color var(--dur-fast) var(--ease-out-soft),
+    color var(--dur-fast) var(--ease-out-soft);
 }
 .tab:hover {
   background: var(--panel-2);
@@ -2438,7 +2733,7 @@ ol.mk {
 .tab-count {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 11.5px;
+  font-size: var(--fs-label);
   opacity: 0.8;
 }
 
@@ -2447,25 +2742,27 @@ ol.mk {
  *
  * A fading rule that dissolves into the background is a gradient doing nothing a
  * straight line could: it reads as an edge that has been erased rather than as an edge.
- * This is 1px of `--line-strong` for the first two thirds and nothing after, which is
- * what the fade was trying to be.
+ * So the wash has two hard stops and no fade at all - `--line-strong` for the first two
+ * thirds, the resting hairline `--line` after - which is what the fade was trying to be.
+ * The gradient is only here because a single `border-color` cannot carry two weights; the
+ * step itself stays a decision, not a blur.
  */
 .rule {
-  height: 0;
+  height: 1px;
   border: 0;
-  border-top: 1px solid var(--line-strong);
-  margin: var(--sp-6) 0 0;
+  background: var(--grad-sep);
+  margin: var(--sp-section) 0 0;
 }
 
 @media (max-width: 560px) {
   .tabbox {
-    padding: 7px;
-    gap: 7px;
+    padding: var(--sp-1);
+    gap: var(--sp-1);
   }
   .tab {
     flex: 1 1 auto;
     justify-content: center;
-    padding: 10px 12px;
+    padding: var(--sp-2) var(--sp-3);
   }
 }
 
@@ -2477,13 +2774,13 @@ ol.mk {
   background: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-1);
 }
 .tabbox.is-nav .tab {
   font-size: var(--fs-meta);
-  padding: 6px 11px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--radius);
-  gap: 6px;
+  gap: var(--sp-1);
 }
 .tabbox.is-nav .tab-dot {
   width: 6px;
@@ -2555,15 +2852,15 @@ ol.mk {
   font-family: var(--font-head);
   font-size: var(--fs-kicker);
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--tr-caps);
   text-transform: uppercase;
   color: var(--muted);
-  padding: 0 12px 8px 0;
+  padding: 0 var(--sp-3) var(--sp-1) 0;
   border-bottom: 2px solid var(--line-strong);
   white-space: nowrap;
 }
 .code-table td {
-  padding: 11px 12px 11px 0;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) 0;
   border-bottom: 1px solid var(--line-soft);
   vertical-align: top;
   line-height: 1.6;
@@ -2602,7 +2899,7 @@ ol.mk {
    argument for the form, so it sits directly above it at every width. */
 .coverage-book {
   display: grid;
-  gap: 14px;
+  gap: var(--sp-3);
   align-content: start;
   min-width: 0;
 }
@@ -2648,9 +2945,9 @@ ol.mk {
   border-left: 3px solid var(--warn);
   background: var(--panel);
   border-radius: var(--radius);
-  padding: 14px 16px;
+  padding: var(--pad-inset) var(--sp-4);
   font-size: var(--fs-sm);
-  line-height: 1.68;
+  line-height: var(--lh-lead);
   color: var(--warn-soft);
   max-width: var(--measure);
   margin: 0;
@@ -2664,17 +2961,17 @@ ol.mk {
  */
 @media (max-width: 390px) {
   .panel {
-    padding: 16px;
+    padding: var(--sp-3);
   }
   .panel-flat {
-    padding: 12px;
+    padding: var(--sp-2);
   }
   .t-lead {
-    font-size: 16px;
+    font-size: var(--fs-body);
   }
   .btn {
-    padding: 10px 14px;
-    font-size: 14px;
+    padding: var(--sp-2) var(--sp-3);
+    font-size: var(--fs-sm);
   }
   /* A 26px ruler edge on a 350px column is decoration; at this width it is noise. */
   .t-kicker::before {
@@ -2683,15 +2980,31 @@ ol.mk {
 }
 
 @media (max-width: 560px) {
-  /* 44px is the touch-target floor, not a style choice. */
+  /* 44px is the touch-target floor, not a style choice. The list used to be
+     `button, a.btn` plus the two input types, which is why the floor never reached the two
+     things a rider actually aims at in the chrome: a nav tab (`a.tab`, 38-40px tall) and a
+     footer link (`a`, 16-20px). Neither is a button and neither carries `.btn`. */
   button,
   a.btn,
+  .field,
   input[type="button"],
   input[type="submit"] {
     min-height: 44px;
   }
+  a.tab,
+  .footer a,
+  footer a {
+    /* `min-height` is inert on a non-replaced inline box, so the anchor has to become a
+       box first - otherwise the rule reads as fixed and measures exactly as tall as it did.
+       Inline-flex rather than block: these links still sit side by side in a wrapped row. */
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
   input[type="range"] {
-    height: 28px;
+    /* The native track stays thin; this is the hit box around it. 28px was still under the
+       floor for a thumb you have to land on with one finger. */
+    height: 44px;
   }
 
   /* iOS Safari zooms the viewport when a focused field renders below 16px, and stays
@@ -2721,7 +3034,7 @@ ol.mk {
 }
 .skeleton-line {
   background: var(--panel-2);
-  animation: skeleton-fade 1.4s ease-in-out infinite;
+  animation: skeleton-fade 1.4s var(--ease-in-out-soft) infinite;
   border-radius: var(--radius);
 }
 [data-motion="off"] .skeleton-line,
@@ -2761,26 +3074,26 @@ ol.mk {
 }
 .stamp-section-head p,
 .stamp-preview-copy p {
-  margin: 8px 0 0;
-  max-width: 62ch;
+  margin: var(--sp-1) 0 0;
+  max-width: var(--measure);
   color: var(--muted);
-  font-size: 14.2px;
-  line-height: 1.68;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-lead);
 }
 .stamp-kicker,
 .stamp-micro {
   display: block;
   color: var(--stamp-tone, var(--volt));
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-label);
   font-weight: 700;
-  letter-spacing: 0.11em;
+  letter-spacing: var(--tr-caps);
   line-height: 1.5;
   text-transform: uppercase;
 }
 .stamp-dashboard {
   display: grid;
-  gap: 22px;
+  gap: var(--sp-5);
 }
 /*
  * The pass itself.
@@ -2853,7 +3166,7 @@ ol.mk {
 .stamp-card-number {
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2871,7 +3184,7 @@ ol.mk {
 .stamp-slots {
   display: grid;
   grid-template-columns: repeat(var(--slot-count, 5), minmax(0, 1fr));
-  gap: clamp(5px, 1.4vw, 10px);
+  gap: clamp(var(--sp-1), 1.4vw, var(--sp-2));
 }
 /*
  * An empty slot is a die-cut recess: dashed edge, no fill, nothing in it but a number
@@ -2883,13 +3196,13 @@ ol.mk {
 .stamp-slot {
   position: relative;
   min-width: 0;
-  min-height: 112px;
-  padding: 9px 5px 8px;
+  min-height: 124px;
+  padding: var(--sp-2) var(--sp-1);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: var(--sp-1);
   text-align: center;
   border: 1px dashed var(--line-strong);
   border-radius: var(--radius);
@@ -2906,7 +3219,7 @@ ol.mk {
   border: 1px solid color-mix(in oklab, var(--stamp-tone) 70%, var(--line-strong));
   background: var(--stamp-tone);
   transform: rotate(-1.4deg);
-  animation: stamp-pop 0.24s ease-out both;
+  animation: stamp-pop var(--dur-base) var(--ease-out-soft) both;
 }
 /* `--stamp-tone` is the tier colour, which is mid-luminance by design, so the reward
    line inside a struck slot needs the same inverse ink as the rest of it. */
@@ -2918,12 +3231,13 @@ ol.mk {
 }
 .stamp-slot-number {
   position: absolute;
-  top: 6px;
-  left: 8px;
+  top: var(--sp-1);
+  left: var(--sp-2);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 9px;
-  letter-spacing: 0.04em;
+  font-size: var(--fs-label);
+  letter-spacing: var(--tr-mono);
+  line-height: 1;
   opacity: 0.85;
 }
 .stamp-bolt {
@@ -2932,7 +3246,7 @@ ol.mk {
   flex: 0 0 auto;
 }
 .stamp-slot-label {
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   font-weight: 700;
   letter-spacing: 0.06em;
   line-height: 1.2;
@@ -2940,17 +3254,17 @@ ol.mk {
 }
 .stamp-slot-reward {
   max-width: 11ch;
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   line-height: 1.25;
   color: var(--text-2);
 }
 .stamp-progress-row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
   color: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-label);
   letter-spacing: 0.03em;
 }
 /*
@@ -2969,7 +3283,7 @@ ol.mk {
   display: block;
   height: 100%;
   background: var(--stamp-tone);
-  transition: width 0.3s ease-out;
+  transition: width var(--dur-slow) var(--ease-out-soft);
 }
 .stamp-status {
   display: grid;
@@ -2998,10 +3312,10 @@ ol.mk {
 }
 .stamp-card-meta {
   display: flex;
-  gap: 8px 20px;
+  gap: var(--sp-2) var(--sp-4);
   flex-wrap: wrap;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--fs-label);
 }
 .stamp-card-meta strong {
   color: var(--text-2);
@@ -3009,11 +3323,11 @@ ol.mk {
 }
 .stamp-boost-note {
   display: flex;
-  gap: 7px;
+  gap: var(--sp-1);
   align-items: center;
   margin: -4px 0 0;
   color: var(--violet);
-  font-size: 12px;
+  font-size: var(--fs-meta);
   line-height: 1.5;
 }
 .stamp-boost-note svg {
@@ -3023,10 +3337,10 @@ ol.mk {
 }
 .stamp-code {
   display: flex;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: center;
   flex-wrap: wrap;
-  padding-top: 13px;
+  padding-top: var(--sp-3);
   border-top: 1px solid var(--line);
 }
 .stamp-code > div {
@@ -3036,44 +3350,49 @@ ol.mk {
 }
 .stamp-code strong {
   font-family: var(--font-mono);
-  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-h3);
   letter-spacing: 0.16em;
 }
 .stamp-copy {
-  padding: 8px 12px;
-  font-size: 12px;
+  padding: var(--sp-1) var(--sp-3);
+  font-size: var(--fs-sm);
 }
 .stamp-copy-error {
   flex-basis: 100%;
   color: var(--danger);
-  font-size: 11.5px;
+  font-size: var(--fs-meta);
 }
 .stamp-block {
   display: grid;
-  gap: 11px;
+  gap: var(--sp-3);
 }
 .stamp-block-head h3 {
   margin: 0;
-  font-size: 16px;
-  letter-spacing: -0.02em;
+  font-size: var(--fs-h3);
+  /* Barlow Semi Condensed is already a condensed face; the -0.02em here was borrowed from
+     the grotesk habits in the body font and only made the heading tighter than the
+     paragraph under it. Headings get tracking 0 across the sheet. */
+  letter-spacing: 0;
+  line-height: var(--lh-h3);
 }
 .stamp-block-head p {
-  margin: 5px 0 0;
-  max-width: 68ch;
+  margin: var(--sp-1) 0 0;
+  max-width: var(--measure);
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.62;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-lead);
 }
 .stamp-wallet {
   display: grid;
-  gap: 9px;
+  gap: var(--sp-2);
   grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
 }
 .stamp-reward {
   display: grid;
-  gap: 6px;
+  gap: var(--sp-1);
   align-content: start;
-  padding: 13px;
+  padding: var(--pad-inset);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
@@ -3083,12 +3402,17 @@ ol.mk {
   border-left-width: 3px;
   background: var(--panel-2);
 }
-/* 68% opacity took the reward name and its note below 4.5:1 on both themes. Spent and
-   expired are stated in the card's own text, so the visual difference is a duller edge
-   and a struck title, both of which keep the words readable. */
+/* Dulling the milestone code with `--muted-3` here was a WCAG 1.4.3 failure, not a fix:
+   that colour measures 3.62:1 (dark) and 2.82:1 (light) on the `--well` fill these cards
+   get below, and the sentence above this rule claimed the opposite - it said 68% opacity
+   had taken the name "below 4.5:1 on both themes", then shipped an ink that is illegal on
+   one of them. Spent and expired stay stated in the card's own words, with a duller edge
+   and a struck title. This line is the caption under that title, so it is text: `--muted`
+   clears 7.20:1 dark and 5.25:1 light on `--well`, and `--muted-3` goes back to being a
+   dimension line in the drawings, which is the only place it is used now. */
 .stamp-reward.is-used .stamp-reward-milestone,
 .stamp-reward.is-expired .stamp-reward-milestone {
-  color: var(--muted-3);
+  color: var(--muted);
 }
 .stamp-reward.is-used > strong,
 .stamp-reward.is-expired > strong {
@@ -3103,7 +3427,7 @@ ol.mk {
 }
 .stamp-reward-top {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -3112,35 +3436,35 @@ ol.mk {
   color: var(--muted);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 10px;
-  letter-spacing: 0.05em;
+  font-size: var(--fs-label);
+  letter-spacing: var(--tr-mono);
   text-transform: uppercase;
 }
 .stamp-reward > strong {
   font-family: var(--font-head);
-  font-size: 14px;
+  font-size: var(--fs-sm);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: var(--lh-h3);
 }
 .stamp-reward > span,
 .stamp-reward > small {
-  font-size: 11px;
-  line-height: 1.45;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
 }
 .stamp-empty-inline,
 .stamp-loading,
 .stamp-error {
-  padding: 14px;
+  padding: var(--pad-inset);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-lead);
 }
 .stamp-error {
   display: flex;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -3150,25 +3474,27 @@ ol.mk {
   margin: 0;
 }
 .stamp-empty {
-  padding: 20px;
+  padding: var(--sp-4);
   display: grid;
-  gap: 9px;
+  gap: var(--sp-2);
 }
 .stamp-empty h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: var(--fs-h3);
+  letter-spacing: 0;
+  line-height: var(--lh-h3);
 }
 .stamp-empty p {
   margin: 0;
   color: var(--muted);
-  font-size: 13.8px;
-  line-height: 1.65;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-lead);
 }
 .stamp-actions {
   display: flex;
-  gap: 9px;
+  gap: var(--sp-2);
   flex-wrap: wrap;
-  margin-top: 5px;
+  margin-top: var(--sp-1);
 }
 .stamp-jump {
   display: flex;
@@ -3390,28 +3716,29 @@ ol.mk {
   }
   .stamp-card-content,
   .stamp-preview-card-inner {
-    padding: 14px;
-    gap: 13px;
+    padding: var(--pad-inset);
+    gap: var(--sp-3);
   }
   .stamp-card-top {
-    gap: 9px;
+    gap: var(--sp-2);
   }
   .stamp-card-badges {
     max-width: 46%;
   }
+  /* The type floor, not a shrift: this block used to set the slot lettering to 8.5 and
+     8.6px, which is not something a rider can read on a phone in daylight, and the card
+     was compressed around it (101px of slot, 3px of side padding). Both now take
+     `--fs-label` like every other label on the site, and the slot simply gets taller.
+     With 5 slots across a 390px card each column is about 62px wide, which is where the
+     words "STAMP" and "REWARD" break at 12px - two lines of them, inside a box that has
+     room for three. Nothing here is clipped: the card has no fixed height. */
   .stamp-slot {
-    min-height: 101px;
-    padding-inline: 3px;
-  }
-  .stamp-slot-reward {
-    font-size: 8.6px;
-  }
-  .stamp-slot-label {
-    font-size: 8.5px;
+    min-height: 104px;
+    padding-inline: 4px;
   }
   .stamp-card-meta {
     display: grid;
-    gap: 4px;
+    gap: var(--sp-1);
   }
   .stamp-code {
     align-items: flex-end;

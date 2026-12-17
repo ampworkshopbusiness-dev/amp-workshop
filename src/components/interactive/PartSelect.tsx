@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { copy } from "../../data/copy";
 import type { BatteryPack } from "../../data/builds";
 
@@ -24,37 +25,20 @@ export function PartSelect({
   items: { id: string; label: string }[];
   note?: string;
 }) {
+  const selectId = useId();
   return (
-    <div style={{ display: "grid", gap: 6 }}>
-      <label className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
+    <div className="lab-fieldgroup">
+      <label htmlFor={selectId} className="t-kicker lab-fieldgroup-label">
         {label}
       </label>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-label={label}
-        style={{
-          width: "100%",
-          minHeight: 44,
-          padding: "10px 12px",
-          fontSize: 14,
-          borderRadius: 10,
-          background: "var(--panel)",
-          color: "var(--text)",
-          border: "1px solid color-mix(in oklab, var(--volt) 38%, var(--line))",
-        }}
-      >
+      <select id={selectId} value={value} onChange={(event) => onChange(event.target.value)} className="lab-select">
         {items.map((item) => (
           <option key={item.id} value={item.id}>
             {item.label}
           </option>
         ))}
       </select>
-      {note && (
-        <p className="muted" style={{ margin: 0, fontSize: 12.2, lineHeight: 1.5 }}>
-          {note}
-        </p>
-      )}
+      {note && <p className="muted lab-setnote">{note}</p>}
     </div>
   );
 }

@@ -71,35 +71,16 @@ export function MessageDock() {
   };
 
   return (
-    <div
-      ref={wrap}
-      style={{
-        position: "fixed",
-        right: "max(12px, env(safe-area-inset-right))",
-        bottom: "max(12px, env(safe-area-inset-bottom))",
-        zIndex: 40,
-        display: "grid",
-        justifyItems: "end",
-        gap: 8,
-      }}
-    >
+    <div ref={wrap} className="md-dock">
       {open && (
         <section
-          className="panel"
+          className="panel fl-plate md-plate"
+          id="md-plate"
           aria-label="Your bike and messages"
-          style={{
-            width: "min(360px, calc(100vw - 28px))",
-            maxHeight: "min(74vh, 560px)",
-            overflowY: "auto",
-            padding: 14,
-            display: "grid",
-            gap: 12,
-            boxShadow: "0 18px 44px var(--scrim)",
-          }}
         >
-          <header style={{ display: "grid", gap: 3 }}>
-            <b style={{ fontSize: 15 }}>Your bike</b>
-            <p className="muted" style={{ margin: 0, fontSize: 12.8, lineHeight: 1.55 }}>
+          <header className="md-head">
+            <b className="md-title">Your bike</b>
+            <p className="muted md-note">
               {bike.code
                 ? "Signed in with your code. The lab sliders save to it."
                 : "Not signed in. Anything you change in the labs stays on this device."}
@@ -108,23 +89,10 @@ export function MessageDock() {
 
           {bike.code ? (
             <>
-              <div
-                style={{
-                  border: "1px solid color-mix(in oklab, var(--volt) 35%, transparent)",
-                  background: "color-mix(in oklab, var(--volt) 8%, var(--well))",
-                  borderRadius: 12,
-                  padding: "10px 12px",
-                  display: "grid",
-                  gap: 4,
-                }}
-              >
-                <span className="muted" style={{ fontSize: 11.6, letterSpacing: "0.06em", textTransform: "uppercase" }}>
-                  Your code
-                </span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: 22, fontWeight: 600, letterSpacing: "0.12em" }}>
-                  {bike.code}
-                </span>
-                <span className="muted" style={{ fontSize: 12.2, lineHeight: 1.5 }}>
+              <div className="md-code">
+                <span className="md-label">Your code</span>
+                <span className="md-code-value">{bike.code}</span>
+                <span className="md-hint">
                   Type it on any device to get these settings back. It is the only proof the record is yours -
                   there is no password reset, and after about three months the record clears itself.
                 </span>
@@ -132,25 +100,33 @@ export function MessageDock() {
 
               <Thread thread={bike.thread} />
 
-              <label style={{ display: "grid", gap: 5 }}>
-                <span className="muted" style={{ fontSize: 12.4 }}>Reply to me at (optional)</span>
+              <label className="md-field-label">
+                <span className="md-label">Reply to me at (optional)</span>
                 <input
-                  className="field"
+                  className="field md-input"
+                  id="md-email"
+                  name="email"
                   type="email"
+                  inputMode="email"
+                  autoComplete="email"
                   value={bike.contact.email}
                   placeholder="you@example.com"
                   onChange={(e) => setContact({ email: e.target.value })}
                 />
               </label>
 
-              <textarea
-                className="field"
-                rows={3}
-                value={draft}
-                placeholder="What is the bike doing?"
-                onChange={(e) => setDraft(e.target.value)}
-                style={{ resize: "vertical" }}
-              />
+              <label className="md-field-label">
+                <span className="md-label">Message</span>
+                <textarea
+                  className="field md-textarea"
+                  id="md-message"
+                  name="message"
+                  rows={3}
+                  value={draft}
+                  placeholder="What is the bike doing?"
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+              </label>
               <button
                 type="button"
                 className="btn btn-primary"
@@ -165,15 +141,15 @@ export function MessageDock() {
               >
                 {busy ? "Sending…" : "Send message"}
               </button>
-              <p className="muted" style={{ margin: 0, fontSize: 12.2, lineHeight: 1.55 }}>
+              <p className="muted md-hint">
                 This reaches me the same way a text or an Instagram message does - it is not a faster
                 queue. For a flat battery on the side of the road, the{" "}
-                <Link to="/service" style={{ color: "var(--volt)" }}>
+                <Link to="/service" className="md-link">
                   repair service page
                 </Link>{" "}
                 has what to do without calling.
               </p>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div className="md-actions">
                 <Small
                   onClick={() => {
                     signOut();
@@ -198,7 +174,7 @@ export function MessageDock() {
             </>
           ) : (
             <>
-              <p className="muted" style={{ margin: 0, fontSize: 13.4, lineHeight: 1.62 }}>
+              <p className="muted md-note">
                 You have {fieldCount(bike.labs)} lab setting{fieldCount(bike.labs) === 1 ? "" : "s"} on this device.
                 Saving sends them to my server and gives you a code, so the same bike is waiting for you on your
                 phone tomorrow.
@@ -212,61 +188,61 @@ export function MessageDock() {
                 {busy ? "Saving…" : fieldCount(bike.labs) ? "Save my bike" : "Save an empty bike"}
               </button>
 
-              <div style={{ display: "grid", gap: 7, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
-                <span className="muted" style={{ fontSize: 12.8 }}>Already have a code?</span>
-                <div style={{ display: "flex", gap: 8 }}>
+              <div className="md-signin">
+                <label className="md-field-label" htmlFor="md-code">
+                  <span className="md-label">Already have a code?</span>
+                  {/*
+                    The code is six uppercase characters typed off a screen, so the keyboard
+                    has to offer letters, autocorrect must not "fix" them, autofill must not
+                    guess at them, and the field has to say what it is out loud.
+                  */}
                   <input
-                    className="field"
+                    className="field md-input md-code-input"
+                    id="md-code"
+                    name="code"
                     value={codeInput}
                     onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
                     placeholder="6 characters"
                     maxLength={6}
-                    style={{ fontFamily: "var(--font-mono)", letterSpacing: "0.1em", textTransform: "uppercase" }}
+                    autoComplete="username"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    inputMode="text"
                   />
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    disabled={busy || codeInput.trim().length < 6}
-                    onClick={() =>
-                      void ask(async () => {
-                        const error = await signIn(codeInput);
-                        if (!error) setCodeInput("");
-                        return error;
-                      })
-                    }
-                  >
-                    Open
-                  </button>
-                </div>
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={busy || codeInput.trim().length < 6}
+                  onClick={() =>
+                    void ask(async () => {
+                      const error = await signIn(codeInput);
+                      if (!error) setCodeInput("");
+                      return error;
+                    })
+                  }
+                >
+                  Open
+                </button>
               </div>
             </>
           )}
 
           {(bike.error || note) && (
-            <p
-              style={{
-                margin: 0,
-                fontSize: 13,
-                lineHeight: 1.55,
-                color: "var(--danger-soft)",
-                border: "1px solid color-mix(in oklab, var(--danger) 35%, transparent)",
-                background: "color-mix(in oklab, var(--danger) 8%, var(--well))",
-                borderRadius: 10,
-                padding: "9px 11px",
-              }}
-            >
+            <p className="md-error" role="status">
               {note || bike.error}
             </p>
           )}
-          {bike.syncing && <p className="muted" style={{ margin: 0, fontSize: 12.4 }}>Saving…</p>}
+          {bike.syncing && <p className="muted md-label">Saving…</p>}
         </section>
       )}
 
       <button
         ref={btn}
         type="button"
-        className="btn"
+        className="btn md-trigger"
         aria-expanded={open}
+        aria-controls={open ? "md-plate" : undefined}
         onClick={() => {
           setOpen((v) => {
             const next = !v;
@@ -275,39 +251,11 @@ export function MessageDock() {
           });
           btn.current?.blur();
         }}
-        style={{
-          gap: 8,
-          padding: "11px 15px",
-          fontSize: 13.5,
-          position: "relative",
-          background: "var(--panel)",
-          borderColor: open ? "color-mix(in oklab, var(--volt) 55%, transparent)" : "var(--line)",
-          color: "var(--text)",
-          boxShadow: "0 10px 26px var(--scrim)",
-        }}
       >
         <Bubble />
         {bike.unseen > 0 ? "Reply" : "Messages"}
         {bike.unseen > 0 && (
-          <span
-            aria-label={`${bike.unseen} new`}
-            style={{
-              position: "absolute",
-              top: -6,
-              right: -6,
-              minWidth: 19,
-              height: 19,
-              borderRadius: 999,
-              background: "var(--danger)",
-              color: "var(--text)",
-              fontFamily: "var(--font-mono)",
-              fontSize: 11.5,
-              fontWeight: 700,
-              display: "grid",
-              placeItems: "center",
-              padding: "0 4px",
-            }}
-          >
+          <span className="md-badge" aria-label={`${bike.unseen} new`}>
             {bike.unseen}
           </span>
         )}
@@ -324,7 +272,7 @@ function fieldCount(labs: Record<string, Record<string, string | number | boolea
 function Thread({ thread }: { thread: { id: string; at: number; from: "them" | "shop"; text: string }[] }) {
   if (!thread.length) {
     return (
-      <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>
+      <p className="muted md-note">
         No messages yet. Describe the symptom and what you have already tried. The model, the
         battery, and what it does when you twist the throttle are the three things that decide where
         I start.
@@ -332,25 +280,10 @@ function Thread({ thread }: { thread: { id: string; at: number; from: "them" | "
     );
   }
   return (
-    <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+    <ul className="md-thread">
       {thread.map((m) => (
-        <li
-          key={m.id}
-          style={{
-            alignSelf: m.from === "shop" ? "start" : "end",
-            maxWidth: "88%",
-            borderRadius: 12,
-            padding: "9px 11px",
-            fontSize: 13.4,
-            lineHeight: 1.6,
-            background: m.from === "shop" ? "color-mix(in oklab, var(--volt) 12%, var(--well))" : "var(--well)",
-            border: `1px solid color-mix(in oklab, ${m.from === "shop" ? "var(--volt)" : "var(--line)"} 40%, transparent)`,
-          }}
-        >
-          <span
-            className="muted"
-            style={{ display: "block", fontSize: 11, letterSpacing: "0.05em", textTransform: "uppercase", marginBottom: 3 }}
-          >
+        <li key={m.id} className={`md-msg${m.from === "shop" ? " md-msg--shop" : ""}`}>
+          <span className="md-msg-meta">
             {m.from === "shop" ? "Amp Workshop" : "You"} · {new Date(m.at).toLocaleDateString()}
           </span>
           {m.text}
@@ -373,15 +306,7 @@ function Small({
     <button
       type="button"
       onClick={onClick}
-      style={{
-        background: "none",
-        border: "none",
-        cursor: "pointer",
-        padding: 0,
-        fontSize: 12.6,
-        textDecoration: "underline",
-        color: danger ? "var(--danger)" : "var(--muted)",
-      }}
+      className={`md-small${danger ? " md-small--danger" : ""}`}
     >
       {children}
     </button>
@@ -390,7 +315,7 @@ function Small({
 
 function Bubble() {
   return (
-    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <svg className="md-bubble" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path
         d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H10l-4.4 3.4a.6.6 0 0 1-1-.5V16h-.1A2.5 2.5 0 0 1 4 13.5Z"
         fill="none"

@@ -57,7 +57,7 @@ const angles = (a: number, b: number, pivot: string) =>
 
 export function AxleSocket({ label }: SceneProps) {
   return (
-    <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+    <svg viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
       <title>{label}</title>
 
       <path d="M0 175 H320" stroke={FRAME} strokeWidth="1.6" />

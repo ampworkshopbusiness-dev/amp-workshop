@@ -17,10 +17,28 @@ import type { JSX } from "react";
  * glowing part is a lie: parts do not emit light, hot parts do. So the filter stays
  * for the two or three places where a number behind it is a temperature (the hub
  * under load, a pack discharging), and every other use has come out.
+ *
+ * Two rules for the next use, both learned the expensive way:
+ *
+ * - It must not wrap a shape that animates. A filter region is re-evaluated whole
+ *   when its contents change, so `filter` over a marching dash or a spinning group
+ *   is a Gaussian blur per frame on the main thread. Heat glows sit on static
+ *   geometry; motion is drawn some other way.
+ * - `color-interpolation-filters` is pinned to `sRGB`. The SVG default is `linearRGB`,
+ *   which un-premultiples the colour before the blur and puts it back after: on the
+ *   dark bench that washes a `--volt` halo towards grey-green, and it is two extra
+ *   colour-space conversions per pixel on the cheapest thing in the drawing.
  */
 export function GlowFilter({ id = "glow", stdDeviation = 3 }: { id?: string; stdDeviation?: number }): JSX.Element {
   return (
-    <filter id={id} x="-50%" y="-50%" width="200%" height="200%">
+    <filter
+      id={id}
+      x="-50%"
+      y="-50%"
+      width="200%"
+      height="200%"
+      colorInterpolationFilters="sRGB"
+    >
       <feGaussianBlur in="SourceGraphic" stdDeviation={stdDeviation} result="blur" />
       <feMerge>
         <feMergeNode in="blur" />

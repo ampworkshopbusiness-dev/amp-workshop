@@ -10,6 +10,7 @@ import { Prose } from "./ui/Prose";
 import { AlsoVehiclesLine } from "./ui/AlsoVehicles";
 import { absolute, seoLive } from "../config/seo";
 import { trackView } from "../lib/membership";
+import { pageForPath } from "../routes";
 
 /**
  * Key written by `src/dev/store.ts` when the editing panel is opened with the passcode.
@@ -54,8 +55,9 @@ const devUnlocked = () => {
  * premises, and inventing an address to chase the local pack is how listings get
  * suspended. `areaServed` plus the radius is the truthful equivalent.
  *
- * Telephone is omitted for the same reason - inquiries arrive by email and
- * Messenger until there's a real number to publish.
+ * Telephone is published because `categories.ts` carries the shop's real number, and the
+ * header offers the same number as a tap-to-call action: on a phone, a rider with a dead
+ * motor three miles out is better served by a call than by a form.
  */
 function localBusinessJsonLd() {
   const s = site.service;
@@ -90,15 +92,97 @@ function localBusinessJsonLd() {
   };
 }
 
+/**
+ * The handset mark for the two places a reader can start a call.
+ *
+ * Drawn here rather than from an icon set: it is one path, it inherits `currentColor` so
+ * it follows the accent the reader picked, and it never has to load.
+ */
+function PhoneMark() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M6.6 3.6h2.7l1.4 3.9-2 1.4a11.6 11.6 0 0 0 5.4 5.4l1.4-2 3.9 1.4v2.7a2.1 2.1 0 0 1-2.3 2.1A16.6 16.6 0 0 1 4.5 5.9 2.1 2.1 0 0 1 6.6 3.6Z" />
+    </svg>
+  );
+}
+
+/** An addressed letter, for the one contact route that is not a call. */
+function MailMark() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="3.2" y="5.4" width="17.6" height="13.2" rx="1.4" />
+      <path d="M3.8 6.6 12 13l8.2-6.4" />
+    </svg>
+  );
+}
+
+/** The frame-and-lens mark, so `@amp.workshops` reads as Instagram at a glance. */
+function GramMark() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="3.6" y="3.6" width="16.8" height="16.8" rx="4.6" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="16.9" cy="7.1" r="1.05" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const [editing, setEditing] = useState(devUnlocked);
+  const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     /* The owner's own screens are not traffic, and neither is the member's private page. */
     if (pathname !== "/dev" && pathname !== "/account") trackView(pathname);
   }, [pathname]);
+
+  /*
+   * Whether the page has moved under the sticky bar - the only thing here that needs a
+   * scroll listener, and the only shell state that is not in the pre-rendered HTML. It is
+   * read inside an effect, so first paint is the unscrolled bar on the server and on the
+   * client alike, and writing the same boolean back costs React nothing.
+   */
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   /*
    * Scroll reveals, installed once per page. Content is never hidden by CSS - a
@@ -140,61 +224,44 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const items = editing ? [...copy.nav.items, copy.nav.dev] : copy.nav.items;
 
+  /*
+   * One filled button in the header, and it never advertises where the reader already is.
+   * On the troubleshooter and inside a guide, diagnosis is the page under their thumb, so
+   * the action points at the bench; anywhere else it points at the troubleshooter. Both
+   * destinations are ones this header already linked to - only which one is filled moves.
+   * The booking wording is the owner's own `copy.home.heroCtaBook`, not new copy.
+   */
+  const here = pageForPath(pathname);
+  const cta =
+    here === "diagnose" || here === "guide"
+      ? { to: "/service", label: copy.home.heroCtaBook }
+      : { to: "/diagnose", label: copy.nav.cta };
+
+  const telHref = site.contactPhone ? `tel:${site.contactPhone.replace(/\D/g, "")}` : "";
+
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+    <div className="awsh-shell">
       {seoLive && (
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd()).replace(/</g, "\\u003c") }}
         />
       )}
-      <header
-        style={{
-          position: "sticky",
-          top: 0,
-          zIndex: 40,
-          backdropFilter: "blur(14px)",
-          background: "color-mix(in oklab, var(--bg) 82%, transparent)",
-          borderBottom: "1px solid var(--line)",
-        }}
-      >
-        <div
-          style={{
-            maxWidth: 1080,
-            margin: "0 auto",
-            padding: "12px 20px",
-            display: "flex",
-            alignItems: "center",
-            gap: 18,
-            flexWrap: "wrap",
-          }}
-        >
-          <Link
-            to="/"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 9,
-              textDecoration: "none",
-              color: "var(--text)",
-              fontWeight: 750,
-              letterSpacing: "-0.02em",
-              fontSize: 16,
-            }}
-          >
-            <svg width="21" height="21" viewBox="0 0 64 64" aria-hidden>
+      {/*
+        Opaque surface, a `--line-strong` rule, and a hard `--shade` offset once the page
+        has moved under it. The 14px blur is gone: it was the frosted-glass tell, it cost
+        GPU time on every scroll of every page, and it gave the reader nothing. See
+        `.awsh-header` in `src/styles/shell.css`.
+      */}
+      <header className="amp-header awsh-header" data-scrolled={scrolled ? "1" : undefined}>
+        <div className="amp-header-inner awsh-bar">
+          <Link to="/" className="amp-brand awsh-brand">
+            <svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
               <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
             </svg>
             {site.brand}
           </Link>
-          <nav className="tabbox is-nav" style={{ marginLeft: "auto", alignItems: "center" }}>
-            <Link
-              to="/diagnose"
-              className="btn btn-primary"
-              style={{ padding: "8px 14px", marginRight: 4, fontSize: 13.5 }}
-            >
-              {copy.nav.cta}
-            </Link>
+          <nav className="tabbox is-nav amp-nav awsh-nav">
             {items.map((n) => (
               <NavLink
                 key={n.to}
@@ -234,105 +301,115 @@ export function Layout({ children }: { children: ReactNode }) {
               </svg>
             </NavLink>
           </nav>
+          {/*
+            Tap to call, in the bar that follows the reader down the page. The number used
+            to sit only in the footer, under three columns of disclaimer, which is the wrong
+            end of a phone screen. An outlined chip, deliberately not a second filled
+            button: the CTA stays the only thing in the header wearing the accent.
+          */}
+          {site.contactPhone && (
+            <a
+              className="awsh-call"
+              href={telHref}
+              aria-label={`Call ${site.brand}: ${site.contactPhone}`}
+              title={`Call ${site.brand} - ${site.contactPhone}`}
+            >
+              <PhoneMark />
+              <span className="awsh-call-num">{site.contactPhone}</span>
+            </a>
+          )}
+          <Link to={cta.to} className="btn btn-primary awsh-cta">
+            {cta.label}
+          </Link>
         </div>
       </header>
 
-      <main key={pathname} className="fx-page" style={{ flex: 1 }}>
+      <main key={pathname} className="fx-page amp-main awsh-main">
         {children}
       </main>
 
-      <footer style={{ borderTop: "1px solid var(--line)", background: "var(--well-deep)", marginTop: 80 }}>
-        <div
-          style={{
-            maxWidth: 1080,
-            margin: "0 auto",
-            padding: "28px 20px calc(82px + env(safe-area-inset-bottom))",
-            display: "grid",
-            gap: 18,
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          }}
-        >
-          <div>
-            <strong style={{ fontSize: 14 }}>{site.brand}</strong>
-            <p className="muted" style={{ fontSize: 13.6, lineHeight: 1.68, margin: "7px 0 0" }}>
+      {/*
+        The sign-off block. It used to be four columns of 13.2-13.6px grey type with the
+        shop's own contact details buried in the third one, which read as texture rather
+        than as the last thing the shop says. Identity and the three ways to reach the bench
+        on the left, the standing notices as ruled rows on the right, policy on its own
+        ledger line below. Same copy, same destinations.
+      */}
+      <footer className="amp-footer awsh-foot">
+        <div className="awsh-foot-inner">
+          <div className="awsh-foot-id">
+            <p className="awsh-foot-name">
+              <svg width="18" height="18" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+                <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
+              </svg>
+              {site.brand}
+            </p>
+            <p className="awsh-foot-identity">
               {site.tagline}. {copy.footer.note} <AlsoVehiclesLine />
             </p>
+            <ul className="awsh-contact">
+              {site.contactPhone && (
+                <li>
+                  <a className="awsh-contact-link" href={telHref}>
+                    <PhoneMark />
+                    {site.contactPhone}
+                  </a>
+                </li>
+              )}
+              <li>
+                <a className="awsh-contact-link" href={`mailto:${site.contactEmail}`}>
+                  <MailMark />
+                  {site.contactEmail}
+                </a>
+              </li>
+              {site.instagram && (
+                <li>
+                  <a
+                    className="awsh-contact-link"
+                    href={`https://instagram.com/${site.instagram}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <GramMark />@{site.instagram}
+                  </a>
+                </li>
+              )}
+            </ul>
           </div>
-          <div>
-            <strong style={{ fontSize: 13 }}>{copy.footer.safeTitle}</strong>
-            <Prose text={copy.footer.safeBody} className="muted" style={{ fontSize: 13.2, lineHeight: 1.65, margin: "7px 0 0" }} />
-          </div>
-          <div>
-            <strong style={{ fontSize: 13 }}>{copy.footer.affiliateTitle}</strong>
-            <p className="muted" style={{ fontSize: 13.2, lineHeight: 1.65, margin: "7px 0 0" }}>
-              {copy.footer.affiliateBody}
-            </p>
-            <a
-              href={`mailto:${site.contactEmail}`}
-              style={{ color: "var(--volt)", fontSize: 13.6, display: "inline-block", marginTop: 8 }}
-            >
-              {site.contactEmail}
-            </a>
-            {site.contactPhone && (
-              <a
-                href={`tel:${site.contactPhone.replace(/\D/g, "")}`}
-                style={{ color: "var(--volt)", fontSize: 13.6, display: "inline-block", marginTop: 8, marginLeft: 14 }}
-              >
-                {site.contactPhone}
+          <div className="awsh-foot-notes">
+            <div className="awsh-foot-note">
+              <strong className="awsh-foot-note-title">{copy.footer.safeTitle}</strong>
+              <Prose text={copy.footer.safeBody} className="awsh-foot-note-body" />
+            </div>
+            <div className="awsh-foot-note">
+              <strong className="awsh-foot-note-title">{copy.footer.affiliateTitle}</strong>
+              <p className="awsh-foot-note-body">{copy.footer.affiliateBody}</p>
+            </div>
+            <div className="awsh-foot-note">
+              <strong className="awsh-foot-note-title">{copy.footer.reportTitle}</strong>
+              <p className="awsh-foot-note-body">{copy.footer.reportBody}</p>
+              <a className="awsh-foot-suggest" href="/#suggest">
+                {copy.footer.suggestCta}
               </a>
-            )}
-            {site.instagram && (
-              <a
-                href={`https://instagram.com/${site.instagram}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: "var(--volt)", fontSize: 13.6, display: "inline-block", marginTop: 8, marginLeft: 14 }}
-              >
-                @{site.instagram}
-              </a>
-            )}
-          </div>
-          <div>
-            <strong style={{ fontSize: 13 }}>{copy.footer.reportTitle}</strong>
-            <p className="muted" style={{ fontSize: 13.2, lineHeight: 1.65, margin: "7px 0 0" }}>
-              {copy.footer.reportBody}
-            </p>
-            <a
-              href="/#suggest"
-              style={{ color: "var(--volt)", fontSize: 13.6, display: "inline-block", marginTop: 8 }}
-            >
-              {copy.footer.suggestCta}
-            </a>
+            </div>
           </div>
         </div>
         {/* The policies a customer looks for before paying, on every page rather than
             only next to the buy button - CalOPPA wants the privacy page reachable, not
             merely existing. */}
-        <div
-          style={{
-            maxWidth: 1080,
-            margin: "0 auto",
-            padding: "0 20px 26px",
-            display: "flex",
-            gap: 14,
-            flexWrap: "wrap",
-            alignItems: "center",
-            borderTop: "1px solid var(--line)",
-            paddingTop: 14,
-          }}
-        >
-          <span className="muted" style={{ fontSize: 12.5 }}>
-            {copy.legal.footerLead}
-          </span>
-          <Link to="/terms" style={{ color: "var(--volt)", fontSize: 13 }}>
-            {copy.legal.termsLink}
-          </Link>
-          <Link to="/privacy" style={{ color: "var(--volt)", fontSize: 13 }}>
-            {copy.legal.privacyLink}
-          </Link>
-          <Link to="/refund" style={{ color: "var(--volt)", fontSize: 13 }}>
-            {copy.legal.refundLink}
-          </Link>
+        <div className="awsh-foot-legal">
+          <div className="awsh-foot-legal-inner">
+            <span className="awsh-legal-lead">{copy.legal.footerLead}</span>
+            <Link to="/terms" className="awsh-legal-link">
+              {copy.legal.termsLink}
+            </Link>
+            <Link to="/privacy" className="awsh-legal-link">
+              {copy.legal.privacyLink}
+            </Link>
+            <Link to="/refund" className="awsh-legal-link">
+              {copy.legal.refundLink}
+            </Link>
+          </div>
         </div>
       </footer>
 

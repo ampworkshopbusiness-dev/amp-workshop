@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { annotate } from "./Glossary";
 
 /**
- * Inline markup for prose: `**bold**`, `*emphasis*`, measurements, plus the glossary.
+ * Inline markup for prose: `**bold**`, `*emphasis*`, measurements, part codes, plus
+ * the glossary.
  *
  * Authors write emphasis naturally, and a literal asterisk in a safety warning
  * reads like a typo. Splitting on paired asterisks and returning elements keeps
@@ -43,19 +44,33 @@ const MEASURE = new RegExp(
   "g",
 );
 
+/**
+ * Part and model codes: "XT60", "WD-40", "RJ45", "XUB-80", "TSDZ2".
+ *
+ * The corpus writes a connector by its part number, and a rider photographs the
+ * number off their own plug to compare it. Those tokens get the same face as a
+ * measurement (see `.rd-code` in `src/styles/read.css`) so they can be matched
+ * character by character. Two letters plus two digits, or three letters plus one:
+ * wide enough for every code in the data, narrow enough that "M6", "V3" and the
+ * axis labels in the labs are left alone.
+ */
+const CODE = "\\b(?:[A-Z]{2,4}-?\\d{2,4}[A-Z]?|[A-Z]{3,6}-?\\d[A-Z]?)\\b";
+/** One scan, figures first: a code that contains a number is a code, not a measurement. */
+const TOKEN = new RegExp(`${MEASURE.source}|${CODE}`, "g");
+
 function numberSpans(text: string, keyBase: string): ReactNode {
   if (!/\d/.test(text)) return text;
   const out: ReactNode[] = [];
   let cursor = 0;
   let n = 0;
-  for (const m of text.matchAll(MEASURE)) {
+  for (const m of text.matchAll(TOKEN)) {
     const at = m.index ?? 0;
     // "x5 mm" and "v1.5 mm" are part of a token, not a measurement.
     const before = at > 0 ? text[at - 1] : "";
     if (/[A-Za-z0-9.]/.test(before)) continue;
     if (at > cursor) out.push(text.slice(cursor, at));
     out.push(
-      <span key={`${keyBase}-m${n++}`} className="num">
+      <span key={`${keyBase}-m${n++}`} className={m[1] ? "num" : "num rd-code"}>
         {m[0]}
       </span>,
     );
@@ -107,8 +122,11 @@ export function rich(text: string, opts: RichOptions = {}): ReactNode {
     }
     const isEmphasis = part.length > 2 && part.startsWith("*") && part.endsWith("*");
     if (isEmphasis) {
+      /* Class, not inline: this used to lighten the ink by mixing towards white,
+         which is invisible on paper and under the contrast floor in the light
+         theme. Emphasis is carried by the face, and `.rd-em` says so once. */
       return (
-        <em key={i} style={{ fontStyle: "italic", color: "color-mix(in oklab, currentColor 86%, white)" }}>
+        <em key={i} className="rd-em">
           {withNumbers(annotate(part.slice(1, -1), `e${i}`, seen), `e${i}`)}
         </em>
       );

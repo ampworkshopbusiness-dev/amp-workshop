@@ -18,7 +18,7 @@ import { GLOSSARY } from "../../data/glossary";
  */
 function Term({ word, entry }: { word: string; entry: { means: string } }) {
   const [open, setOpen] = useState(false);
-  const [box, setBox] = useState<{ left: number; top: number; below: boolean } | null>(null);
+  const [box, setBox] = useState<{ left: number; top: number; below: boolean; width: number } | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   const wrap = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
@@ -29,12 +29,16 @@ function Term({ word, entry }: { word: string; entry: { means: string } }) {
     const el = anchor.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
+    /* The width is measured here rather than written as `calc(100vw - 28px)`: a
+       `100vw` box is viewport-wide including the scrollbar, so a bubble pinned near
+       the right edge of a desktop window hung half off the page. */
     const w = Math.min(310, window.innerWidth - 28);
     const below = r.top < 190;
     setBox({
       left: Math.min(Math.max(r.left + r.width / 2, w / 2 + 14), window.innerWidth - w / 2 - 14),
       top: below ? r.bottom + 9 : r.top - 9,
       below,
+      width: w,
     });
     setOpen(true);
   }, []);
@@ -91,33 +95,28 @@ function Term({ word, entry }: { word: string; entry: { means: string } }) {
   return (
     <span
       ref={wrap}
-      style={{ position: "relative", display: "inline" }}
+      className="rd-gl"
       onMouseEnter={place}
       onMouseLeave={scheduleClose}
     >
       <button
         ref={anchor}
         type="button"
+        className="rd-gl-term"
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
         onFocus={place}
         onBlur={() => setOpen(false)}
         onClick={() => (open ? setOpen(false) : place())}
-        style={{
-          font: "inherit",
-          color: "inherit",
-          background: "none",
-          padding: 0,
-          margin: 0,
-          border: 0,
-          cursor: "help",
-          lineHeight: "inherit",
-          textDecoration: "underline",
-          textDecorationStyle: "dotted",
-          textDecorationThickness: "1px",
-          textUnderlineOffset: "3px",
-          textDecorationColor: "color-mix(in oklab, var(--volt) 70%, transparent)",
-          borderBottom: "0",
+        /* Escape closes the definition and leaves the caret on the word it came from:
+           focus never moved to the bubble, so there is nothing to return it from —
+           the reader is one tab away from the next term either way. */
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) {
+            e.stopPropagation();
+            setOpen(false);
+            anchor.current?.focus();
+          }
         }}
       >
         {word}
@@ -130,40 +129,19 @@ function Term({ word, entry }: { word: string; entry: { means: string } }) {
             ref={tip}
             role="tooltip"
             id={id}
+            className="rd-gl-bubble"
             onMouseEnter={cancelLinger}
             onMouseLeave={scheduleClose}
+            /* Measured geometry only. Everything that is presentation — the paper,
+               the rule, the ink, the flat offset — is `.rd-gl-bubble`. */
             style={{
-              position: "fixed",
               left: box.left,
               top: box.top,
+              width: box.width,
               transform: `translate(-50%, ${box.below ? "0" : "-100%"})`,
-              display: "block",
-              width: `min(310px, calc(100vw - 28px))`,
-              zIndex: 80,
-              padding: "11px 13px",
-              borderRadius: 12,
-              background: "var(--panel-2)",
-              border: "1px solid color-mix(in oklab, var(--volt) 32%, var(--line))",
-              boxShadow: "0 14px 34px var(--scrim)",
-              fontSize: 13.2,
-              lineHeight: 1.55,
-              color: "var(--text-2)",
-              textAlign: "left",
             }}
           >
-            <span
-              style={{
-                display: "block",
-                fontSize: 10.5,
-                fontWeight: 700,
-                letterSpacing: "0.07em",
-                textTransform: "uppercase",
-                color: "var(--volt)",
-                marginBottom: 5,
-              }}
-            >
-              {word}
-            </span>
+            <span className="rd-gl-word">{word}</span>
             {entry.means}
           </span>,
           document.body,

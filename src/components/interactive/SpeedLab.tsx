@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useLabField } from "../../lib/customer";
 import { simulate, SETUP_LIMITS, type SpeedResult, type SpeedSetup } from "../../lib/speedModel";
 import { packResistance } from "../../lib/buildModel";
@@ -97,49 +97,37 @@ function Slider({
   accent?: string;
 }) {
   return (
-    <label style={{ display: "grid", gap: 5 }}>
-      <span style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
-        <span style={{ fontSize: 13, fontWeight: 650, letterSpacing: "0.02em" }}>{label}</span>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: accent }}>
+    <label className="lab-slider" style={{ "--lab-accent": accent } as CSSProperties}>
+      <span className="lab-slider-top">
+        <span className="lab-slider-name">{label}</span>
+        <span className="lab-slider-read">
           <Roll value={value.toFixed(step < 1 ? 1 : 0)} />
-          <span style={{ fontSize: 11.5, color: "var(--muted)" }}> {unit}</span>
+          <span className="lab-slider-unit"> {unit}</span>
         </span>
       </span>
       <input
         type="range"
+        className="lab-range"
         min={min}
         max={max}
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        style={{ width: "100%", accentColor: accent, cursor: "pointer" }}
         aria-label={`${label}, ${value} ${unit}`}
       />
-      {hint && (
-        <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>
-          {hint}
-        </span>
-      )}
+      <span className="lab-range-ends" aria-hidden>
+        <span>{min}</span>
+        <span>{max}</span>
+      </span>
+      {hint && <span className="lab-slider-hint">{hint}</span>}
     </label>
   );
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div style={{ display: "grid", gap: 12 }}>
-      <div
-        style={{
-          fontSize: 11.5,
-          fontWeight: 700,
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
-          color: "var(--muted)",
-          borderBottom: "1px solid var(--line-soft)",
-          paddingBottom: 5,
-        }}
-      >
-        {title}
-      </div>
+    <div className="lab-group">
+      <div className="lab-group-title">{title}</div>
       {children}
     </div>
   );
@@ -157,31 +145,21 @@ function Choices<T extends { id: string | number; label: string }>({
   hint?: string;
 }) {
   return (
-    <div style={{ display: "grid", gap: 6 }}>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+    <div className="lab-fieldgroup">
+      <div className="lab-chipset">
         {items.map((item) => (
           <button
             key={String(item.id)}
             type="button"
             onClick={() => onPick(item)}
-            className="btn"
-            style={{
-              padding: "7px 11px",
-              fontSize: 13,
-              background: String(item.id) === value ? "var(--raise)" : "var(--panel)",
-              borderColor: String(item.id) === value ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
-              color: "var(--text)",
-            }}
+            aria-pressed={String(item.id) === value}
+            className={`btn lab-chip${String(item.id) === value ? " is-on" : ""}`}
           >
             {item.label}
           </button>
         ))}
       </div>
-      {hint && (
-        <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>
-          {hint}
-        </span>
-      )}
+      {hint && <span className="lab-slider-hint">{hint}</span>}
     </div>
   );
 }
@@ -215,41 +193,15 @@ function Headline({ r }: { r: SpeedResult }) {
   ];
 
   return (
-    <div
-      style={{
-        position: "sticky",
-        top: 66,
-        zIndex: 30,
-        display: "grid",
-        gap: 8,
-        gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-        background: "var(--well-deep)",
-        border: "1px solid var(--line)",
-        borderRadius: 12,
-        padding: 8,
-        boxShadow: "0 10px 26px var(--shade)",
-      }}
-    >
+    <div className="lab-headplate">
       {tiles.map((t) => (
-        <div key={t.l} className="panel-flat" style={{ padding: "9px 11px" }}>
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: "0.07em",
-              textTransform: "uppercase",
-              color: "var(--muted)",
-            }}
-          >
-            {t.l}
-          </div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 21, marginTop: 3, color: t.tone }}>
+        <div key={t.l} className="panel-flat lab-tile" style={{ "--lab-tone": t.tone } as CSSProperties}>
+          <div className="lab-tile-label">{t.l}</div>
+          <div className="lab-tile-value is-lead">
             <Roll value={t.v} />
-            {t.unit && <span style={{ fontSize: 12.5, color: "var(--muted)" }}> {t.unit}</span>}
+            {t.unit && <span className="lab-tile-unit"> {t.unit}</span>}
           </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
-            {t.note}
-          </div>
+          <div className="muted lab-tile-note">{t.note}</div>
         </div>
       ))}
     </div>
@@ -335,7 +287,7 @@ function ForceChart({ r }: { r: SpeedResult }) {
     pts.map((p, i) => `${i ? "L" : "M"}${tx(p.mph).toFixed(1)} ${ty(get(p)).toFixed(1)}`).join(" ");
 
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div className="lab-fieldgroup">
       <svg viewBox="0 0 320 182" role="img" aria-label={`Push available against push required, by speed. Top speed ${r.topMph.toFixed(1)} mph.`}>
         <rect x={x0 - 12} y={yTop - 10} width={x1 - x0 + 24} height={yBot - yTop + 26} rx={8} fill="var(--well)" stroke={FRAME} />
         <line x1={x0 - 8} y1={ty(yMax * 0.5)} x2={x1 + 8} y2={ty(yMax * 0.5)} stroke={FRAME} strokeWidth="1" />
@@ -364,15 +316,15 @@ function ForceChart({ r }: { r: SpeedResult }) {
                     {`${xMax.toFixed(0)} mph`}
         </text>
       </svg>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 12.5, color: "var(--muted)" }}>
+      <div className="lab-slider-hint lab-legend">
         {[
           { c: PINK, l: "phase limit" },
           { c: BLUE, l: "battery limit" },
           { c: VOLT, l: "voltage headroom" },
           { c: "var(--text)", l: "what the road asks for" },
         ].map((k) => (
-          <span key={k.l} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-            <span style={{ width: 14, height: 3, borderRadius: 2, background: k.c, display: "inline-block" }} />
+          <span key={k.l} className="lab-legend-key">
+            <span aria-hidden className="lab-legend-rule" style={{ background: k.c }} />
             {k.l}
           </span>
         ))}
@@ -544,19 +496,19 @@ export function SpeedLab() {
   }, [r]);
 
   return (
-    <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
+    <div className="panel lab-plate">
       <LabResultCard id="speed" results={resultCardData} visible={touched} />
       <ThrottleSticker lab="speed" topMph={r.topMph} />
-      <header style={{ display: "grid", gap: 6 }}>
-        <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
+      <header className="lab-head">
+        <div className="lab-head-row">
           <h2 className="t-h3">
             What this setup would do
           </h2>
-          <span className="chip" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>
+          <span className="chip lab-tag" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>
             hypothetical model
           </span>
         </div>
-        <p className="muted" style={{ margin: 0, fontSize: 14.6, lineHeight: 1.7, maxWidth: 680 }}>
+        <p className="muted lab-intro">
           {rich(
             "Enter the parts and it works out the top speed, the speed after five seconds, and the time to 30 mph - then shows which limit you hit. It shows why one change helps and another does nothing.",
           )}
@@ -565,8 +517,8 @@ export function SpeedLab() {
 
       <Headline r={r} />
 
-      <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", alignItems: "start" }}>
-        <div style={{ display: "grid", gap: 18 }}>
+      <div className="lab-grid">
+        <div className="lab-col">
           <Group title="Controller">
             <Slider
               label="Battery current limit"
@@ -727,22 +679,18 @@ export function SpeedLab() {
             />
           </Group>
 
-          <button type="button" className="btn btn-ghost" onClick={reset} style={{ padding: "10px 15px", fontSize: 13.5, justifySelf: "start" }}>
+          <button type="button" className="btn btn-ghost lab-reset" onClick={reset}>
             Reset to a 48V hub build
           </button>
         </div>
 
-        <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
+        <div className="lab-col lab-col-results">
           <div
+            className="lab-reading"
             style={{
-              border: `1px solid color-mix(in oklab, ${r.stalled ? DANGER : r.zeroTo30s === null ? WARN : VOLT} 38%, transparent)`,
-              background: `color-mix(in oklab, ${r.stalled ? DANGER : r.zeroTo30s === null ? WARN : VOLT} 8%, transparent)`,
-              borderRadius: 12,
-              padding: "12px 14px",
-              fontSize: 13.6,
-              lineHeight: 1.6,
-              color: r.stalled ? "var(--danger-soft)" : r.zeroTo30s === null ? "var(--warn-soft)" : "var(--volt-soft)",
-            }}
+              "--lab-status": r.stalled ? DANGER : r.zeroTo30s === null ? WARN : VOLT,
+              "--lab-ink": r.stalled ? "var(--danger-soft)" : r.zeroTo30s === null ? "var(--warn-soft)" : "var(--volt-soft)",
+            } as CSSProperties}
           >
             <b>{say.lead}</b>
             {rich(say.body)}
@@ -760,44 +708,36 @@ export function SpeedLab() {
             )}
           </div>
 
-          <div className="panel-flat" style={{ padding: 10 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)", marginBottom: 6 }}>
-              Speed against time
-            </div>
+          <div className="panel-flat lab-well">
+            <div className="lab-well-title">Speed against time</div>
             <TimeChart r={r} />
           </div>
 
-          <div className="panel-flat" style={{ padding: 10 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)", marginBottom: 6 }}>
-              Push available against push required
-            </div>
+          <div className="panel-flat lab-well">
+            <div className="lab-well-title">Push available against push required</div>
             <ForceChart r={r} />
           </div>
 
-          <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(128px, 1fr))" }}>
+          <div className="lab-readouts">
             {[
               { l: "peak launch", v: `${r.peakAccelG.toFixed(2)} g`, note: "ignores wheel and motor spin-up" },
               { l: "power at top speed", v: `${Math.round(r.mechWattsAtTop)} W`, note: "mechanical, at the wheel" },
               { l: "pack sag at top speed", v: `${r.packSagAtTopV.toFixed(1)} V`, note: `of ${r.packVolts.toFixed(1)} V at rest` },
               { l: "no-load speed", v: `${r.unladenMph.toFixed(1)} mph`, note: "what KV and voltage give with no load" },
             ].map((t) => (
-              <div key={t.l} className="panel-flat" style={{ padding: "10px 12px" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--muted)" }}>
-                  {t.l}
-                </div>
-                <div style={{ fontFamily: "var(--font-mono)", fontSize: 17, marginTop: 3 }}>
+              <div key={t.l} className="panel-flat lab-tile">
+                <div className="lab-tile-label">{t.l}</div>
+                <div className="lab-tile-value">
                   <Roll value={t.v} />
                 </div>
-                <div className="muted" style={{ fontSize: 12, marginTop: 3, lineHeight: 1.45 }}>
-                  {t.note}
-                </div>
+                <div className="muted lab-tile-note">{t.note}</div>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <p className="muted" style={{ fontSize: 13, lineHeight: 1.65, margin: 0 }}>
+      <p className="muted lab-note">
         What's left out, on purpose: full throttle from a stop with no pedaling, one overall 85%
         efficiency, no wheel or motor spin-up, no wind, no temperature, no field weakening (the extra
         push some controllers add at speed), no heat-based power cut, and a controller that fades the

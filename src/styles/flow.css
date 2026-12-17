@@ -1,0 +1,1813 @@
+/*
+ * ---------------------------------------------------------------------------
+ * Amp Workshop — the flow sheet (`src/styles/flow.css`)
+ * ---------------------------------------------------------------------------
+ *
+ * Surfaces covered: the diagnosis wizard and its result card (`DiagnoseFlow`),
+ * the rider-side dialogs and plates (`Tour`, `PremiumGate`, `Parts`,
+ * `MessageDock`), the suggestion box (`SuggestForm`) and the owner-side editing
+ * chrome that floats over a page (`NotesLayer`, `InlineEditor`).
+ *
+ * This file exists because those surfaces were styling themselves inline, ~200
+ * times over: eleven body sizes, `borderRadius: 12` against a token sheet whose
+ * radius is 3px, hover states written as `onMouseEnter` handlers, and a tinted
+ * box for every warning. Everything below replaces one of those. Nothing here
+ * invents a colour, a size or a shadow: each rule reads a token from
+ * `src/index.css`, and the two data-driven properties a component may set —
+ * `--tone` and `--sev` — work exactly the way `.card-tint` already takes
+ * `--tint`. A component sets a hue; the sheet decides what to do with it.
+ *
+ * Four rules for anyone adding to this file:
+ *
+ * 1. No new hex, no new radius, no new duration. If a value is not in the token
+ *    sheet, it does not go here; ask the system agent for a token instead.
+ * 2. Depth is a flat offset in `--shade`. No `backdrop-filter`, no blur, no
+ *    coloured bloom — a floating plate separates from the page by being darker
+ *    ink with a hard edge, which is also what survives a printer.
+ * 3. A coloured left edge encodes a *state code* (`--warn`, `--danger`, a
+ *    category accent). It is information, not decoration, so it never carries a
+ *    second signal at the same time — no gradient behind it, no glow on it.
+ * 4. Every grid track is `minmax(0, …)` or `minmax(min(Npx, 100%), …)`. That is
+ *    the difference between "no sideways scroll at 360px" and a page you can
+ *    push sideways to find the rest of a sentence.
+ *
+ * Load order: import this AFTER `src/index.css`. The rules are unlayered, so an
+ * `@layer components` rule in the token sheet never outranks one here, and the
+ * handful of deliberate `.amp-*` refinements at the bottom win on order alone.
+ */
+
+/* ============================================================ shared plate
+ *
+ * One box, one edge, one label. A dialog, a notice, a gate and a message panel
+ * are the same object at different sizes; before this they were four different
+ * border radii and four different shadows.
+ */
+.fl-plate {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  box-shadow: var(--lift-2);
+}
+
+/* The small caps section label. 12px is the floor, not a preference: below it a
+   rider at a bench with greasy hands cannot read the word that names the box. */
+.fl-label {
+  display: block;
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--tone, var(--muted));
+  margin: 0;
+}
+
+/* A notice. The tone is the edge and the lead word, never the whole body: a
+   paragraph painted amber is a colour doing the work the sentence already does,
+   and it fails contrast on the light theme's pale washes. */
+.fl-note {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--tone, var(--line-strong));
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--text-2);
+  max-width: var(--measure);
+  min-width: 0;
+}
+.fl-note--danger {
+  --tone: var(--danger);
+}
+.fl-note--warn {
+  --tone: var(--warn);
+}
+.fl-note--volt {
+  --tone: var(--volt);
+}
+.fl-note-lead {
+  color: var(--tone, var(--text));
+  font-weight: 700;
+}
+
+/* The quiet text button: skip, back, change, sign out. It is a link-shaped
+   affordance on a printed sheet, so it is underlined on the two paths that need
+   proof it is pressable, and it is never smaller than 44px on a touch screen. */
+.fl-btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  padding: 10px 2px;
+  min-height: 44px;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-align: left;
+  transition: color var(--dur-base) var(--ease-out-soft);
+}
+.fl-btn-quiet:hover,
+.fl-btn-quiet:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.fl-btn-quiet:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.fl-btn-quiet[disabled] {
+  color: var(--muted-2);
+  cursor: default;
+  text-decoration: none;
+}
+
+/* ================================================================ wizard
+ *
+ * The worksheet. "check 3 / 7" plus a bar was a progress-bar cliché bolted to a
+ * form; this is the same information as the row of boxes a technician ticks down
+ * the side of a job card, and the box states are the real states the engine
+ * keeps: answered, skipped, next, still to come.
+ */
+.dx-shell {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.dx-progress {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+}
+/* The ink line under the boxes. The boxes carry the truth (which check, which
+   state); this only carries momentum, so it is 3px of the same tone rather than
+   a bar with its own label. */
+.dx-progress-line {
+  display: block;
+  height: 3px;
+  border-radius: var(--radius-round);
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.dx-progress-line > span {
+  display: block;
+  height: 100%;
+  width: var(--pct, 0%);
+  background: var(--tone, var(--volt));
+  transition: width var(--dur-slow) var(--ease-out-soft);
+}
+.dx-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-kicker);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.dx-count b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Explicit tracks, and a tick that shrinks to nothing before it overflows: a
+   12-check flow at 360px is the case that breaks a naive flex row. */
+.dx-ticks {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr));
+  gap: 3px;
+}
+.dx-tick {
+  height: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 1px;
+  background: var(--well-deep);
+  min-width: 0;
+}
+/* Filled with the ink of the category, the way a box is ticked in pen. */
+.dx-tick.is-done {
+  background: var(--tone, var(--volt));
+  border-color: var(--tone, var(--volt));
+}
+/* Skipped checks stay visible as skipped. The old bar silently rounded them
+   away, which is how a rider ends up with a "complete" sheet they never filled. */
+.dx-tick.is-skipped {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--line-strong) 0 2px,
+    transparent 2px 4px
+  );
+  border-color: var(--line);
+}
+.dx-tick.is-now {
+  border: 2px solid var(--text-2);
+  box-shadow: 0 0 0 1px var(--well-deep);
+}
+
+.dx-qcard {
+  display: grid;
+  gap: var(--sp-3);
+  align-content: start;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: var(--sp-4);
+  min-width: 0;
+}
+.dx-qhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin: 0;
+}
+.dx-qtitle {
+  margin: 0;
+  max-width: 34ch;
+}
+.dx-qmedia {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: minmax(0, 1fr);
+  margin: var(--sp-3) 0 0;
+  min-width: 0;
+}
+.dx-qmedia--pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+}
+
+.dx-why {
+  margin: var(--sp-4) 0 0;
+  max-width: var(--measure);
+}
+.dx-why-label {
+  display: block;
+  margin: 0 0 var(--sp-1);
+  color: var(--tone, var(--muted));
+}
+.dx-why-body {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+/* The how-to disclosure is a form control, so it is a label rather than a
+   sentence pretending to be one. */
+.dx-step-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font: inherit;
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  transition: color var(--dur-base) var(--ease-out-soft);
+}
+.dx-step-toggle:hover,
+.dx-step-toggle:focus-visible {
+  color: var(--text);
+}
+.dx-step-toggle:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.dx-step-mark {
+  color: var(--tone, var(--volt));
+  font-family: var(--font-mono);
+}
+.dx-step-list {
+  margin: var(--sp-2) 0 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-body);
+  line-height: 1.7;
+  color: var(--text-2);
+  max-width: var(--measure);
+}
+.dx-step-list li {
+  margin-bottom: var(--sp-1);
+}
+.dx-step-list li:last-child {
+  margin-bottom: 0;
+}
+.dx-step-tools {
+  list-style: none;
+  margin: var(--sp-2) 0 0;
+  padding-left: 0;
+}
+
+/* The answer list is the part of the worksheet you write on: ruled rows, square
+   ink, one edge that lights on both the pointer and the keyboard path. */
+.dx-answers {
+  display: grid;
+  gap: 0;
+  margin: var(--sp-4) 0 0;
+  border-top: 1px solid var(--line);
+}
+.dx-ans {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 52px;
+  padding: 13px var(--sp-2);
+  text-align: left;
+  font: inherit;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--panel);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-left: 3px solid transparent;
+  cursor: pointer;
+  transition:
+    background var(--dur-base) var(--ease-out-soft),
+    border-left-color var(--dur-base) var(--ease-out-soft);
+}
+.dx-ans::before {
+  content: "";
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 1px;
+  background: var(--well-deep);
+}
+.dx-ans:hover,
+.dx-ans:focus-visible {
+  background: var(--panel-2);
+  border-left-color: var(--tone, var(--volt));
+}
+.dx-ans:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: -2px;
+}
+.dx-ans[aria-disabled="true"] {
+  opacity: 0.6;
+}
+
+/* The part of the card below the question that is reference, not answer: the
+   caution and the how-to. It is inset and quieter than the answer list so the
+   eye reaches the buttons first. */
+.dx-qbody {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.dx-skip {
+  justify-self: start;
+}
+
+/* Stacked notices between the sheet and the question. */
+.dx-notes {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.dx-order {
+  padding: var(--sp-2) var(--sp-3);
+}
+.dx-order summary {
+  cursor: pointer;
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.dx-order-body {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+}
+
+/* ---------------------------------------------------------- wizard header */
+.dx-header {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.dx-back {
+  margin: 0 0 var(--sp-2);
+  justify-self: start;
+}
+.dx-blurb {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-lead);
+  line-height: 1.68;
+  color: var(--text-2);
+  max-width: var(--measure);
+}
+
+/* The safety stop. This is the loudest thing the flow can say, so it is the one
+   place a tone washes the surface as well as edging it. */
+.dx-stop {
+  border: 1px solid color-mix(in oklab, var(--danger) 45%, var(--line));
+  border-left: 5px solid var(--danger);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--danger) 8%, var(--panel));
+  padding: var(--sp-4);
+  min-width: 0;
+}
+.dx-stop-chip {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.dx-stop-title {
+  margin: var(--sp-3) 0 var(--sp-2);
+}
+.dx-stop-body {
+  margin: 0;
+  font-size: var(--fs-lead);
+  line-height: 1.7;
+  color: var(--text-2);
+  max-width: 64ch;
+}
+.dx-stop-cta {
+  justify-self: start;
+}
+
+/* A column of the worksheet: sheet, notices, question, notes — stacked by the
+   shell's own gap rather than by a margin on each child. */
+.dx-col {
+  display: grid;
+  gap: var(--sp-3);
+  align-content: start;
+  min-width: 0;
+}
+
+/* ================================================================ picker
+ *
+ * The guide cards are one object reused by three claims (literal filter, the
+ * sentence reading, the model's shortlist), so they have exactly one style here
+ * and the only difference between them is the line printed above.
+ */
+.dx-pick {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0 0 var(--sp-5);
+  max-width: 460px;
+}
+/* The reading's card is a different claim from the list underneath it, so it keeps
+   its own band of air rather than a second border style. */
+.dx-guess {
+  margin: 0 0 var(--sp-5);
+}
+.dx-extra {
+  margin: var(--sp-5) 0 0;
+}
+.dx-search {
+  font-size: var(--fs-body);
+}
+.dx-search-hint {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.dx-pick-list {
+  display: grid;
+  gap: var(--sp-4);
+}
+.dx-pick-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+  margin: 0 0 var(--sp-2);
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--tone, var(--muted));
+}
+.dx-pick-grid {
+  display: grid;
+  gap: var(--sp-2);
+  grid-template-columns: repeat(auto-fill, minmax(min(288px, 100%), 1fr));
+  min-width: 0;
+}
+.dx-pick-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--tone, var(--volt));
+}
+.dx-pick-card {
+  display: grid;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-3);
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+  min-width: 0;
+}
+.dx-pick-card:hover,
+.dx-pick-card:focus-visible {
+  border-color: var(--tone, var(--volt));
+  background: var(--panel-2);
+}
+.dx-pick-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+}
+.dx-pick-title {
+  font-family: var(--font-head);
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  line-height: 1.32;
+}
+.dx-pick-blurb {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.dx-pick-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex-wrap: wrap;
+}
+.dx-pick-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-kicker);
+  color: var(--muted);
+}
+.dx-line {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.dx-line--waiting {
+  margin: var(--sp-5) 0 0;
+}
+.dx-empty {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+/* ============================================================== the result
+ *
+ * Three tiers, and the tier is carried by size, edge and ink — not by a new
+ * colour and not by a box around everything.
+ *
+ *   .dx-lead   the one headline suspect: heaviest type, a severity edge, the
+ *              figures, and the next action in the same block
+ *   .dx-rank   the rest of the ranking, visibly subordinate and ruled apart
+ *   .dx-detail the opened procedure, which is a document rather than a row
+ */
+.dx-result {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.dx-lead {
+  border: 1px solid var(--line-strong);
+  border-left: 5px solid var(--sev, var(--tone, var(--volt)));
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: var(--sp-4);
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.dx-lead-kicker {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-kicker);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 0;
+}
+/* The headline of the whole flow. Nothing else on the screen is set this heavy
+   at this size, which is what makes "most likely" the first thing read. */
+.dx-lead-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: 1.14;
+  color: var(--text);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.dx-chips {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* A cost, a time and a torque are figures: inside this wrapper the chip keeps its
+   shape and loses the letterspaced caps, which no instrument is printed in. The
+   chip itself belongs to the badge sheet, so the rule is scoped from here. */
+.dx-chip-num .chip {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The next action, in the headline block. It is a line of the form, so it gets
+   a rule above it rather than another card. */
+.dx-action {
+  border-top: 1px solid var(--line);
+  margin: var(--sp-1) 0 0;
+  padding: var(--sp-2) 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--muted);
+  max-width: var(--measure);
+}
+.dx-action b {
+  color: var(--text-2);
+}
+
+/* --------------------------------------------------- subordinate ranking
+ *
+ * Rows on a rule, indented under the lead, set smaller and quieter. The lead row
+ * keeps the severity edge so the ranking and the headline agree with each other.
+ */
+.dx-rankbox {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+}
+.dx-rank {
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+.dx-rank-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin: var(--sp-3) 0 var(--sp-1);
+}
+.dx-row {
+  display: grid;
+  gap: var(--sp-1);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--sp-2) var(--sp-2);
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 3px solid transparent;
+  cursor: pointer;
+  min-width: 0;
+  transition:
+    background var(--dur-base) var(--ease-out-soft),
+    border-left-color var(--dur-base) var(--ease-out-soft);
+}
+.dx-row:hover,
+.dx-row:focus-visible {
+  background: var(--panel-2);
+  border-left-color: var(--sev, var(--line-strong));
+}
+.dx-row:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: -2px;
+}
+.dx-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.dx-row-name {
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+/* Tier two: smaller, dimmer, and hung under the lead by an indent. */
+.dx-row--sub {
+  padding-left: var(--sp-4);
+}
+.dx-row--sub .dx-row-name {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--muted);
+}
+.dx-row--sub:hover .dx-row-name,
+.dx-row--sub:focus-visible .dx-row-name {
+  color: var(--text-2);
+}
+/* Tier one: the same row, promoted by weight, size and ink. */
+.dx-row--lead {
+  border-bottom-color: var(--line);
+  padding-bottom: var(--sp-2);
+}
+.dx-row--lead .dx-row-name {
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: var(--text);
+}
+.dx-row[aria-expanded="true"] {
+  background: var(--panel-2);
+  border-left-color: var(--sev, var(--volt));
+}
+.dx-row[aria-expanded="true"] .dx-row-name {
+  color: var(--text);
+}
+
+/* ---------------------------------------------------- the opened cause */
+.dx-detail {
+  border: 1px solid var(--line-strong);
+  border-left: 5px solid var(--sev, var(--tone, var(--volt)));
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: var(--sp-4);
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.dx-detail-head {
+  display: grid;
+  gap: var(--sp-2);
+}
+.dx-cause-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: var(--lh-head);
+  letter-spacing: -0.004em;
+  color: var(--text);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.dx-cause-sub {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.65;
+  color: var(--text-2);
+  font-weight: 500;
+  max-width: var(--measure);
+}
+.dx-detail-media {
+  display: grid;
+  gap: var(--sp-3);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.dx-detail-media--pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+}
+.dx-section {
+  margin: 0;
+  display: grid;
+  gap: var(--sp-2);
+}
+.dx-fix {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+.dx-fix-step {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.dx-fix-top {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  min-width: 0;
+}
+/* A step number is a line number on a worksheet: mono, small, quiet, and never a
+   decorated "01". */
+.dx-fix-no {
+  flex: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  color: var(--volt);
+  min-width: 1.5em;
+}
+.dx-fix-title {
+  font-family: var(--font-head);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.dx-fix-body {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--text-2);
+}
+.dx-fix-media {
+  margin: var(--sp-1) 0 0;
+}
+/* A torque figure is a measurement, and "don't" is a warning: the first is mono
+   and amber because it is read off a tool, the second is rose ink on an edge. */
+.dx-torque {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+  color: var(--warn);
+}
+.dx-caution {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.dx-caution .fl-note-lead {
+  --tone: var(--danger);
+  color: var(--danger);
+}
+
+/* Your trail — the evidence behind the ranking, printed as a list of findings. */
+/* The paid tier sits inside the opened cause, separated by a rule rather than by a
+   box inside a box: the rider is still reading the same diagnosis. */
+.dx-lock {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: var(--sp-3) 0 0;
+  padding-top: var(--sp-3);
+  border-top: 1px dashed var(--line-strong);
+}
+
+.dx-trail {
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-2);
+}
+.dx-trail-list {
+  margin: 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--text-2);
+}
+.dx-trail-list li {
+  margin-bottom: var(--sp-1);
+}
+.dx-trail-list li:last-child {
+  margin-bottom: 0;
+}
+.dx-trail-answer {
+  color: var(--muted);
+}
+.dx-actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0 0;
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------------------------ suspect rail */
+.dx-rail {
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+@media (min-width: 940px) {
+  .dx-rail {
+    position: sticky;
+    top: 84px;
+  }
+}
+.dx-rail-note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.dx-rail-list {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.dx-rail-row {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+  border-left: 3px solid transparent;
+  padding-left: var(--sp-2);
+}
+.dx-rail-head {
+  margin: 0;
+}
+.dx-rail-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.dx-rail-name {
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dx-rail-row--lead {
+  border-left-color: var(--sev, var(--line-strong));
+}
+.dx-rail-row--lead .dx-rail-name {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--text);
+}
+/* Evidence is an integer the rider earned by answering: signed, monospaced, and
+   never coloured with anything but the state codes. */
+.dx-rail-fig {
+  flex: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-kicker);
+  white-space: nowrap;
+}
+.dx-rail-fig--up {
+  color: var(--volt);
+}
+.dx-rail-fig--down {
+  color: var(--danger);
+}
+.dx-related {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: var(--fs-sm);
+}
+.dx-related-lead {
+  color: var(--muted);
+}
+.dx-related-link {
+  font-size: var(--fs-sm);
+  color: var(--volt);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in oklab, var(--volt) 45%, transparent);
+}
+.dx-related-link:hover,
+.dx-related-link:focus-visible {
+  border-bottom-color: var(--volt);
+}
+.dx-related-link:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+/* ================================================================ dialogs
+ *
+ * The tour is the only true modal on these surfaces, so it is the only thing
+ * here that dims the page — and it dims with ink, not with a blur. The scroll
+ * lock is a class on `<html>` (see `Tour.tsx`), not an inline style.
+ */
+.fl-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: max(var(--sp-3), env(safe-area-inset-top)) var(--sp-3)
+    max(var(--sp-3), env(safe-area-inset-bottom));
+  background: color-mix(in oklab, var(--bg) 82%, transparent);
+}
+.fl-modal-card {
+  width: min(420px, 100%);
+  max-height: min(86svh, 620px);
+  overflow-y: auto;
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  min-width: 0;
+}
+.fl-modal-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.fl-modal-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-kicker);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.fl-modal-dots {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+}
+.fl-modal-block {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.fl-modal-card:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.fl-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-round);
+  border: 1px solid var(--line-strong);
+  background: transparent;
+}
+.fl-dot.is-on {
+  background: var(--volt);
+  border-color: var(--volt);
+}
+.fl-modal-x {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 6px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font: inherit;
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  transition: color var(--dur-base) var(--ease-out-soft);
+}
+.fl-modal-x:hover,
+.fl-modal-x:focus-visible {
+  color: var(--text);
+}
+.fl-modal-x:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.fl-modal-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: var(--lh-head);
+  color: var(--text);
+  text-wrap: balance;
+}
+.fl-modal-body {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--text-2);
+}
+.fl-modal-actions {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.fl-modal-actions .btn {
+  min-height: 44px;
+}
+
+/* ================================================================== gate
+ *
+ * Honest about being closed: the sealed tab, the plain statement of what the
+ * free part already gave, and no invented price, countdown or discount.
+ */
+.fl-gate {
+  border: 1px solid var(--line-strong);
+  border-left: 5px solid var(--volt);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.fl-gate-head {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.fl-gate-id {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  min-width: 0;
+}
+/* The hatched tab. It says "sealed" the way a taped-over section of a work order
+   does, which is why it is drawn from the ink ramp rather than an icon font. */
+.fl-gate-mark {
+  flex: none;
+  width: 20px;
+  height: 12px;
+  border: 1px solid var(--volt-lo);
+  border-radius: 1px;
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--volt) 55%, var(--panel)) 0 2px,
+    transparent 2px 4px
+  );
+}
+.fl-gate-title {
+  font-family: var(--font-head);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.fl-gate-price {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--volt);
+}
+.fl-gate-body {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--text-2);
+  max-width: var(--measure);
+}
+.fl-gate-actions {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.fl-gate-actions .btn {
+  min-height: 44px;
+}
+.fl-gate-status {
+  margin: 0;
+  font-size: var(--fs-kicker);
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: var(--measure);
+}
+/* Loading is a line of text with a rule under it, not a spinner: the check is a
+   single request and the sentence already says what is happening. */
+.fl-gate-checking {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-kicker);
+  color: var(--muted);
+  border-bottom: 1px solid var(--line-strong);
+  padding-bottom: 2px;
+}
+
+/* ================================================================= parts */
+.fl-parts {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.fl-part {
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.fl-part-top {
+  display: flex;
+  gap: var(--sp-2);
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.fl-part-name {
+  font-family: var(--font-head);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fl-part-cost {
+  flex: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.fl-part-why {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.68;
+  color: var(--text-2);
+}
+.fl-part-warn {
+  display: grid;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: var(--sp-1) 0 0 var(--sp-2);
+  border-left: 3px solid var(--warn);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.fl-part-warn b {
+  color: var(--warn);
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.fl-part-cta {
+  margin: var(--sp-1) 0 0;
+  justify-content: flex-start;
+  min-height: 44px;
+}
+.fl-disclosure {
+  margin: 0;
+  font-size: var(--fs-kicker);
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  max-width: var(--measure);
+}
+.fl-parts-empty {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+/* The popover on the one-line affiliate row. The token sheet positions it; this
+   only sets the type inside it, and keeps it off the viewport unit that ignores
+   a mobile browser's chrome. */
+.fl-pop {
+  display: grid;
+  gap: var(--sp-1);
+  width: min(340px, calc(100svw - 48px));
+  padding: var(--sp-3);
+  min-width: 0;
+}
+.fl-pop-name {
+  font-family: var(--font-head);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.35;
+  display: block;
+}
+.fl-pop-why {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.fl-pop-warn {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-2);
+  border-left: 3px solid var(--warn);
+  padding-left: var(--sp-2);
+}
+.fl-pop-warn b {
+  color: var(--warn);
+}
+.fl-pop-search {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-kicker);
+  line-height: 1.55;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.fl-pop-query {
+  font-family: var(--font-mono);
+  color: var(--text-2);
+}
+.fl-row-cost {
+  flex: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-kicker);
+  white-space: nowrap;
+}
+
+/* ============================================================ messages
+ *
+ * The reader's plate: same ink, same edge, same label vocabulary as every other
+ * panel, and it clears the safe-area on a phone instead of sitting under the
+ * home indicator.
+ */
+.md-dock {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 40;
+  display: grid;
+  justify-items: end;
+  gap: var(--sp-1);
+}
+.md-plate {
+  width: min(360px, calc(100svw - 28px));
+  max-height: min(74svh, 560px);
+  overflow-y: auto;
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.md-head {
+  display: grid;
+  gap: var(--sp-1);
+}
+.md-title {
+  font-family: var(--font-head);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--text);
+}
+.md-note {
+  margin: 0;
+  font-size: var(--fs-meta);
+  line-height: 1.55;
+}
+/* The code plate: the record's own identity, so it is set as an instrument
+   reading — mono, wide-tracked, and the only large figure in the panel. */
+.md-code {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--volt);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  padding: var(--sp-2);
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.md-code-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text);
+}
+.md-label {
+  display: block;
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.md-field-label {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.md-hint {
+  margin: 0;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.md-input {
+  min-height: 44px;
+  font-size: var(--fs-body);
+}
+/* Only the code is an instrument reading. The email field keeps the reader's own
+   case, because forcing uppercase into an address field breaks the value it holds. */
+.md-code-input {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.md-link {
+  color: var(--volt);
+}
+.md-link:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+.md-textarea {
+  resize: vertical;
+  font-family: inherit;
+  font-size: var(--fs-body);
+}
+/* Sign-in is one field and one button: the code takes the column, the button
+   lines up with the bottom of the input rather than with its caption. */
+.md-signin {
+  display: grid;
+  gap: var(--sp-2);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  border-top: 1px solid var(--line);
+  padding-top: var(--sp-3);
+  min-width: 0;
+}
+.md-signin .btn {
+  min-height: 44px;
+}
+.md-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.md-msg {
+  max-width: 88%;
+  border-radius: var(--radius);
+  padding: var(--sp-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-2);
+  background: var(--well);
+  border: 1px solid var(--line);
+  justify-self: end;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.md-msg--shop {
+  justify-self: start;
+  background: var(--panel-2);
+  border-left: 3px solid var(--volt);
+}
+.md-msg-meta {
+  display: block;
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: var(--sp-1);
+}
+.md-error {
+  margin: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.md-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.md-small {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--muted);
+}
+.md-small:hover,
+.md-small:focus-visible {
+  color: var(--text);
+}
+.md-small:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.md-small--danger {
+  color: var(--danger);
+}
+.md-trigger {
+  gap: var(--sp-1);
+  padding: 11px 15px;
+  font-size: var(--fs-sm);
+  position: relative;
+  background: var(--panel-2);
+  min-height: 44px;
+  box-shadow: var(--lift-2);
+}
+.md-trigger[aria-expanded="true"] {
+  border-color: var(--volt);
+}
+/* The count badge. 11.5px of `--text` on `--danger` measured 2.1:1, which is a
+   number nobody can read: 12px on the ink the token sheet pairs with a tone. */
+.md-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: var(--radius-round);
+  border: 1px solid var(--panel);
+  background: var(--danger);
+  color: var(--on-tone);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  padding: 0 4px;
+}
+.md-bubble {
+  flex: none;
+  display: inline-flex;
+}
+
+/* ========================================================== suggest box */
+.fl-suggest {
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.fl-suggest-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.32;
+}
+.fl-suggest-input {
+  resize: vertical;
+  font-family: inherit;
+  min-height: 44px;
+}
+.fl-suggest-text {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.66;
+  max-width: 56ch;
+}
+.fl-suggest-privacy {
+  font-size: var(--fs-kicker);
+  line-height: 1.5;
+}
+.fl-suggest-error {
+  margin: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--danger);
+  background: var(--panel-2);
+}
+.fl-suggest-actions {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: var(--sp-2);
+}
+.fl-suggest-legend {
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0;
+}
+.fl-suggest-set {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+/* The radio group is already styled in the token sheet; this only keeps the
+   chips on the 44px floor, since a rider picks one with a thumb at a bench. */
+.suggest-kind .btn,
+.suggest-kind span {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.suggest-kind span {
+  font-size: var(--fs-sm);
+}
+
+/* ==================================================== owner-side chrome
+ *
+ * `NotesLayer` and `InlineEditor` are owner tools, and the token sheet owns
+ * their selectors. These are refinements, not replacements: nothing here changes
+ * what a selector means, and each block fixes a measured number rather than a
+ * feeling. They sit after `index.css` on purpose, so keep this section last.
+ */
+
+/* 1. Text under 12px. The margin marker, the route, the badge and the leaf are
+      all content a note is identified by, at 10.5–11px. */
+.amp-note-num {
+  min-width: 20px;
+  height: 20px;
+  font-size: var(--fs-kicker);
+}
+.amp-note-meta,
+.amp-note-badge,
+.amp-note-moved,
+.amp-note-leaf,
+.amp-card-head .muted,
+.amp-card-choice .muted {
+  font-size: var(--fs-kicker);
+}
+
+/* 2. Tap targets. The marker is a pointer shortcut, so it keeps its printed
+      size and gets a 48px hit area from a pseudo-element instead. The dock and
+      the editing bar carry real buttons a thumb has to find on a glass sheet. */
+.amp-note-num {
+  position: absolute;
+}
+.amp-note-num::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+}
+.amp-note-selpill {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 11px var(--sp-4);
+  font-size: var(--fs-sm);
+}
+.amp-note-hint {
+  font-size: var(--fs-sm);
+  max-width: min(520px, 92svw);
+  text-align: center;
+}
+.amp-note-toast {
+  font-size: var(--fs-sm);
+}
+.amp-editbar .btn,
+.amp-card-actions .btn,
+.amp-note-actions .btn,
+.amp-dock-head .btn,
+.amp-dock-foot .btn {
+  min-height: 44px;
+}
+.amp-note-actions .btn {
+  font-size: var(--fs-sm);
+}
+/* The whole row is the switch, not the 13px glyph in it. */
+.amp-dock-toggle {
+  min-height: 44px;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.amp-dock-toggle input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--volt);
+}
+.amp-dock-head,
+.amp-editbar-note,
+.amp-editbar-msg,
+.amp-note-quote,
+.amp-card-hint {
+  font-size: var(--fs-sm);
+}
+.amp-card-title {
+  font-size: var(--fs-body);
+}
+/* Staged edits are neither good nor bad news — they are a count of work waiting, so
+   the warning code carries the count and nothing else does. */
+.amp-chip-staged {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.amp-dock-empty {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+/* The composer's own box: a fixed writing surface, so the card does not jump while
+   the first line is typed. */
+.amp-card-compose {
+  min-height: 96px;
+  resize: vertical;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+/* 3. Inputs compute to 16px on a phone — iOS zooms below that and stays zoomed,
+      which is how a comment box ends up typed into sideways. */
+@media (max-width: 560px) {
+  .amp-card-text,
+  .amp-note-comment,
+  .field,
+  textarea.field {
+    font-size: var(--fs-body);
+  }
+}
+
+/* The composer is the one dialog in this chrome that takes the whole screen on a
+   phone; the keyboard has to reach it. */
+.amp-card {
+  max-height: min(70svh, 560px);
+  overflow-y: auto;
+}
+
+/* Printing the checklist must not print the owner's tools. `index.css` already
+   hides the layer; this keeps the editor's cards out of the same sheet. */
+@media print {
+  .amp-card,
+  .amp-dock-toggle {
+    display: none;
+  }
+  /* The token sheet flattens the plates for paper; an offset shadow would print as
+     a grey smear under the card it belongs to. */
+  .fl-plate {
+    box-shadow: none;
+  }
+}
+
+/* ---------------------------------------------------------------- motion
+ * Reduced motion is handled globally by the token sheet; this is the site's own
+ * "motion off" switch, which has to reach the transitions added here too.
+ */
+[data-motion="off"] .dx-row,
+[data-motion="off"] .dx-ans,
+[data-motion="off"] .dx-progress-line > span,
+[data-motion="off"] .fl-btn-quiet,
+[data-motion="off"] .fl-modal-x,
+[data-motion="off"] .dx-step-toggle,
+[data-motion="off"] .md-small,
+[data-motion="calm"] .dx-row,
+[data-motion="calm"] .dx-ans,
+[data-motion="calm"] .dx-progress-line > span,
+[data-motion="calm"] .fl-modal-x,
+[data-motion="calm"] .dx-step-toggle,
+[data-motion="calm"] .dx-ans,
+[data-motion="calm"] .md-small {
+  transition: none;
+}
+
+/* /diagnose had no h1 at all, so the wizard opened on a bare search field. */
+.dx-head {
+  max-width: 680px;
+  margin-bottom: var(--sp-4);
+}

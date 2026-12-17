@@ -57,43 +57,33 @@ export function PremiumGate({
 
   if (unlocked) return null;
 
+  /*
+   * The locked state says three things and nothing else: what is behind the line, what it
+   * costs, and how it opens. The pass price is the plan's real price from the caller, and
+   * there is no timer, no "offer ends", no blurred preview of the text - a rider who can't
+   * afford it should leave knowing exactly what they missed.
+   */
   return (
-    <div
-      className="panel"
-      style={{
-        padding: 18,
-        borderColor: "color-mix(in oklab, var(--volt) 30%, var(--line))",
-        background:
-          "linear-gradient(180deg, color-mix(in oklab, var(--volt) 7%, var(--panel)), var(--panel))",
-      }}
-    >
-      <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", gap: 9, alignItems: "center" }}>
-          <span aria-hidden style={{ fontSize: 15 }}>
-            ⌁
-          </span>
-          <strong style={{ fontSize: 14.5 }}>{title}</strong>
+    <div className="panel fl-gate">
+      <div className="fl-gate-head">
+        <div className="fl-gate-id">
+          <span className="fl-gate-mark" aria-hidden />
+          <strong className="fl-gate-title">{title}</strong>
         </div>
-        <span className="chip" style={{ borderColor: "var(--line)", color: "var(--volt)" }}>
+        <span className="chip fl-gate-price">
           {copy.gate.passChipBefore}
           {priceUsd}
           {copy.gate.passChipAfter}
         </span>
       </div>
-      <p className="muted" style={{ fontSize: 14.4, lineHeight: 1.7, margin: "9px 0 12px" }}>
-        {rich(blurb)}
-      </p>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <p className="fl-gate-body">{rich(blurb)}</p>
+      <div className="fl-gate-actions">
         <Link to="/passes" className="btn btn-primary">
           {copy.gate.openCta}
         </Link>
-        {loading ? (
-          <span className="muted" style={{ fontSize: 12.5 }}>
-            {copy.gate.checkingNote}
-          </span>
-        ) : null}
+        {loading ? <span className="fl-gate-checking">{copy.gate.checkingNote}</span> : null}
       </div>
-      <p className="muted" style={{ fontSize: 12.5, margin: "12px 0 0", lineHeight: 1.6 }}>
+      <p className="fl-gate-status">
         {copy.gate.memberNote} {copy.gate.offlineNote}
       </p>
     </div>

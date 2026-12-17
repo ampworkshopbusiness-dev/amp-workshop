@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import type { AnimationKey } from "../../data/types";
 import type { BuildRigSpec, SceneProps } from "./types";
-import { BareScene } from "./kit";
-import { getPrefs, subscribe } from "../../lib/prefs";
+import { BareScene, motionStill } from "./kit";
+import { subscribe } from "../../lib/prefs";
 import { BatteryPack, CircuitFlow, ConnectorCorrosion, Thermal, VoltageSag } from "./power";
 import { HubMotor, SensorRing, SignalTrace } from "./drive";
 import { BrakeHydraulic, DisplayMock, RotorRub } from "./mech";
@@ -173,27 +173,32 @@ export function Scene({
   const mode = useMemo(() => ({ bare: !!bare, visible }), [bare, visible]);
 
   /*
-   * Cropping is an attribute, not a stylesheet rule, so the strip sets it here rather
-   * than in the nineteen scene files that would otherwise each need a `thumb` prop.
+   * The scene contract, applied to every drawing in the box in one walk.
+   *
+   * `focusable` stops Edge/IE from putting each SVG in the tab order. `data-scene` is
+   * what `src/styles/motion.css` hangs its shared drawing rules on, so those reach the
+   * scenes and nothing else. And the `<text>` nodes go `aria-hidden` because the SVG's
+   * own `aria-label` is the accessible name: a reader that walked the diagram would hear
+   * "3 high switches" read out twice, once as the label and once as content.
+   *
+   * It has to stay an effect - the scenes render their own text, and `thumb` changes an
+   * attribute no stylesheet can reach - but it was two passes over the same nodes doing
+   * the same query, now one.
    */
-  useEffect(() => {
-    if (!thumb || !box.current) return;
-    for (const svg of Array.from(box.current.querySelectorAll<SVGSVGElement>("svg"))) {
-      svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
-    }
-  }, [thumb, animation, fault]);
-
-  // Hide decorative SVG text from screen readers - the aria-label on the SVG is the accessible name
   useEffect(() => {
     if (!box.current) return;
     for (const svg of Array.from(box.current.querySelectorAll<SVGSVGElement>("svg"))) {
       svg.setAttribute("focusable", "false");
-      // Hide all text elements inside from screen readers
+      svg.setAttribute("data-scene", "1");
+      /* Cropping is an attribute, not a stylesheet rule. Cleared on the way out as well
+         as set on the way in, so a figure reused for both roles gets the right one. */
+      if (thumb) svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
+      else svg.removeAttribute("preserveAspectRatio");
       for (const text of Array.from(svg.querySelectorAll("text"))) {
         text.setAttribute("aria-hidden", "true");
       }
     }
-  }, [animation, fault]);
+  }, [thumb, animation, fault]);
 
   /*
    * Motion, and the deliberate absence of it.
@@ -212,9 +217,7 @@ export function Scene({
     if (!host) return;
 
     /** A frame with nothing moving in it is the honest preview of a still scene. */
-    const still = () =>
-      (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ||
-      getPrefs().motion === "off";
+    const still = motionStill;
     const art = () => Array.from(host.querySelectorAll<SVGSVGElement>("svg"));
 
     let onScreen = !bare;

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { copy } from "../../data/copy";
 import { MOD_LIST, MODS_STOCK, type ModId } from "../../data/mods";
 import { batteryPacks } from "../../data/builds";
@@ -151,72 +151,72 @@ export function ModsLab() {
   const rigSpec = { ...STOCK_RIG, motorKind: "mid" as const, shunt, cooling, aero, field, batteryCooling: battery, drivetrain, weight, spin: Number(throttle) || 0 };
 
   return (
-    <div style={{ display: "grid", gap: 20 }}>
+    <div className="lab-stack">
       <LabResultCard id="mods" results={resultCardData} visible={touched} />
       <ThrottleSticker lab="mods" topMph={result.topMph} />
-      <div style={{ display: "grid", gap: 10 }}>
-        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, letterSpacing: "0.02em" }}>{p.title}</h3>
-        <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}>{p.lede}</p>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <span className="chip" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", background: `color-mix(in oklab, ${WARN} 15%, transparent)`, color: WARN }}>
+      <header className="lab-head">
+        <h3 className="lab-title">{p.title}</h3>
+        <p className="muted lab-intro">{p.lede}</p>
+        <div className="lab-sethead">
+          <span className="chip lab-tag" style={{ background: `color-mix(in oklab, ${WARN} 15%, transparent)`, color: WARN }}>
             {p.hypothetical}
           </span>
         </div>
-      </div>
+      </header>
 
       <div className="lab-side">
-        <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-        <div className="panel-flat" style={{ padding: 13 }}>
-          <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{p.tiles.top}</div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 22, marginTop: 4, color: VOLT }}>
-            {result.topMph.toFixed(1)} <span style={{ fontSize: 12, color: "var(--muted)" }}>mph</span>
+        <div className="lab-col">
+          <div className="lab-modgrid">
+        <div className="panel-flat lab-tile" style={{ "--lab-tone": VOLT } as CSSProperties}>
+          <div className="lab-tile-label">{p.tiles.top}</div>
+          <div className="lab-tile-value is-lead">
+            {result.topMph.toFixed(1)} <span className="lab-tile-unit">mph</span>
           </div>
-          <div style={{ fontSize: 11.5, marginTop: 4, color: "var(--muted)" }}>
-            {p.tiles.topNote} <b style={{ color: VOLT }}>{result.baseTopMph.toFixed(1)}</b>
-          </div>
-        </div>
-        <div className="panel-flat" style={{ padding: 13 }}>
-          <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{p.tiles.sustained}</div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 22, marginTop: 4, color: CYAN }}>
-            {Math.round(result.sustainedW)} <span style={{ fontSize: 12, color: "var(--muted)" }}>W</span>
-          </div>
-          <div style={{ fontSize: 11.5, marginTop: 4, color: "var(--muted)" }}>
-            {p.tiles.sustainedNote} <b style={{ color: CYAN }}>{Math.round(result.baseSustainedW)}</b>
+          <div className="lab-tile-note">
+            {p.tiles.topNote} <b>{result.baseTopMph.toFixed(1)}</b>
           </div>
         </div>
-        <div className="panel-flat" style={{ padding: 13 }}>
-          <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{p.tiles.range}</div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 22, marginTop: 4, color: "var(--info)" }}>
-            {Math.round(result.rangeMiles)} <span style={{ fontSize: 12, color: "var(--muted)" }}>mi</span>
+        <div className="panel-flat lab-tile" style={{ "--lab-tone": CYAN } as CSSProperties}>
+          <div className="lab-tile-label">{p.tiles.sustained}</div>
+          <div className="lab-tile-value is-lead">
+            {Math.round(result.sustainedW)} <span className="lab-tile-unit">W</span>
           </div>
-          <div style={{ fontSize: 11.5, marginTop: 4, color: "var(--muted)" }}>
-            {p.tiles.rangeNote} <b style={{ color: "var(--info)" }}>{Math.round(result.baseRangeMiles)}</b>
+          <div className="lab-tile-note">
+            {p.tiles.sustainedNote} <b>{Math.round(result.baseSustainedW)}</b>
           </div>
         </div>
-        <div className="panel-flat" style={{ padding: 13 }}>
-          <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{p.tiles.launch}</div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 22, marginTop: 4, color: "var(--rose)" }}>
-            {result.launchSec.toFixed(1)} <span style={{ fontSize: 12, color: "var(--muted)" }}>s</span>
+        <div className="panel-flat lab-tile" style={{ "--lab-tone": "var(--info)" } as CSSProperties}>
+          <div className="lab-tile-label">{p.tiles.range}</div>
+          <div className="lab-tile-value is-lead">
+            {Math.round(result.rangeMiles)} <span className="lab-tile-unit">mi</span>
           </div>
-          <div style={{ fontSize: 11.5, marginTop: 4, color: "var(--muted)" }}>
-            {p.tiles.launchNote} <b style={{ color: "var(--rose)" }}>{result.baseLaunchSec.toFixed(1)}</b>
+          <div className="lab-tile-note">
+            {p.tiles.rangeNote} <b>{Math.round(result.baseRangeMiles)}</b>
+          </div>
+        </div>
+        <div className="panel-flat lab-tile" style={{ "--lab-tone": "var(--rose)" } as CSSProperties}>
+          <div className="lab-tile-label">{p.tiles.launch}</div>
+          <div className="lab-tile-value is-lead">
+            {result.launchSec.toFixed(1)} <span className="lab-tile-unit">s</span>
+          </div>
+          <div className="lab-tile-note">
+            {p.tiles.launchNote} <b>{result.baseLaunchSec.toFixed(1)}</b>
           </div>
         </div>
         {totalCostRange.max > 0 && (
-          <div className="panel-flat" style={{ padding: 13, gridColumn: "1 / -1" }}>
-            <div style={{ fontSize: 10.8, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>Estimated mod cost (used/aftermarket)</div>
-            <div style={{ fontFamily: "var(--font-mono)", fontSize: 22, marginTop: 4, color: VOLT }}>
+          <div className="panel-flat lab-tile lab-tile-wide" style={{ "--lab-tone": VOLT } as CSSProperties}>
+            <div className="lab-tile-label">Estimated mod cost (used/aftermarket)</div>
+            <div className="lab-tile-value is-lead">
               ${totalCostRange.min}–{totalCostRange.max}
             </div>
-            <div style={{ fontSize: 11.5, marginTop: 4, color: "var(--muted)" }}>
+            <div className="lab-tile-note">
               Total for {activeMods.length} active mod{activeMods.length !== 1 ? "s" : ""}
             </div>
           </div>
         )}
       </div>
 
-      <div style={{ display: "grid", gap: 12 }}>
+      <div className="lab-group">
         <PartSelect
           label={bp.batteryLabel}
           value={batteryBrandFilter}
@@ -246,10 +246,10 @@ export function ModsLab() {
         />
       </div>
 
-      <div style={{ display: "grid", gap: 12 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, letterSpacing: "0.02em" }}>{p.modsTitle}</h3>
-          <button type="button" className="btn btn-ghost" onClick={reset} style={{ padding: "6px 10px", fontSize: 12 }}>
+      <div className="lab-group">
+        <div className="lab-sethead">
+          <h3 className="lab-subtitle">{p.modsTitle}</h3>
+          <button type="button" className="btn btn-ghost lab-miniact" onClick={reset}>
             {p.reset}
           </button>
         </div>
@@ -267,17 +267,11 @@ export function ModsLab() {
           return (
             <div
               key={mod.id}
-              style={{
-                border: `1px solid color-mix(in oklab, ${active ? (mod.severity === "danger" ? DANGER : WARN) : "var(--line-soft)"} 40%, transparent)`,
-                background: `color-mix(in oklab, ${active ? (mod.severity === "danger" ? DANGER : WARN) : "var(--well)"} 6%, transparent)`,
-                borderRadius: 10,
-                padding: "11px 12px",
-                display: "grid",
-                gap: 8,
-              }}
+              className="lab-mod"
+              style={{ "--lab-status": active ? (mod.severity === "danger" ? DANGER : WARN) : "var(--line-strong)", "--lab-ink": mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)" } as CSSProperties}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13.4, fontWeight: 600 }}>
+              <div className="lab-mod-head">
+                <label className="lab-mod-toggle">
                   <input
                     type="checkbox"
                     checked={active}
@@ -288,7 +282,6 @@ export function ModsLab() {
                         setter(offLevel.value);
                       }
                     }}
-                    style={{ accentColor: mod.severity === "danger" ? "var(--danger)" : "var(--warn)", width: 16, height: 16, cursor: "pointer" }}
                   />
                   {mod.label}
                 </label>
@@ -299,16 +292,8 @@ export function ModsLab() {
                       const level = levels.find((l) => l.id === e.target.value);
                       if (level) setter(level.value);
                     }}
-                    style={{
-                      background: "var(--well-deep)",
-                      color: mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)",
-                      border: `1px solid color-mix(in oklab, ${mod.severity === "danger" ? DANGER : WARN} 40%, transparent)`,
-                      borderRadius: 6,
-                      padding: "4px 8px",
-                      fontSize: 12,
-                      fontFamily: "var(--font-mono)",
-                      cursor: "pointer",
-                    }}
+                    aria-label={`${mod.label} level`}
+                    className="lab-mod-level"
                   >
                     {activeLevels.map((l) => (
                       <option key={l.id} value={l.id}>
@@ -318,41 +303,19 @@ export function ModsLab() {
                   </select>
                 )}
               </div>
-              <p className="muted" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5 }}>{mod.does}</p>
+              <p className="muted lab-setnote">{mod.does}</p>
               {active && currentLevel && (
-                <div
-                  style={{
-                    fontSize: 12,
-                    lineHeight: 1.5,
-                    color: "var(--muted)",
-                    padding: "4px 8px",
-                    background: `color-mix(in oklab, ${mod.severity === "danger" ? DANGER : WARN} 6%, transparent)`,
-                    borderRadius: 6,
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                  }}
-                >
-                  <span><b style={{ color: mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)" }}>Included:</b> {currentLevel.includes}</span>
+                <div className="lab-mod-levelrow">
+                  <span><b>Included:</b> {currentLevel.includes}</span>
                   {currentLevel.costRange && currentLevel.costRange.max > 0 && (
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: VOLT }}>
+                    <span className="lab-mod-cost">
                       ${currentLevel.costRange.min}–{currentLevel.costRange.max}
                     </span>
                   )}
                 </div>
               )}
               {active && (
-                <div
-                  style={{
-                    border: `1px solid color-mix(in oklab, ${mod.severity === "danger" ? DANGER : WARN} 50%, transparent)`,
-                    background: `color-mix(in oklab, ${mod.severity === "danger" ? DANGER : WARN} 10%, transparent)`,
-                    borderRadius: 8,
-                    padding: "8px 10px",
-                    fontSize: 12,
-                    lineHeight: 1.5,
-                    color: mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)",
-                  }}
-                >
+                <div className="lab-reading">
                   <b>{mod.severity === "danger" ? p.dangerPrefix : p.cautionPrefix}</b> {mod.warning}
                 </div>
               )}
@@ -363,21 +326,12 @@ export function ModsLab() {
 
       {activeMods.length > 0 && (
         <div
-          style={{
-            border: `1px solid color-mix(in oklab, ${DANGER} 40%, transparent)`,
-            background: `color-mix(in oklab, ${DANGER} 8%, transparent)`,
-            borderRadius: 11,
-            padding: "12px 13px",
-            display: "grid",
-            gap: 8,
-            fontSize: 13,
-            lineHeight: 1.6,
-            color: "var(--danger-soft)",
-          }}
+          className="lab-reading"
+          style={{ "--lab-status": DANGER, "--lab-ink": "var(--danger-soft)" } as CSSProperties}
         >
-          <b style={{ fontSize: 13.4 }}>{p.safetyTitle}</b>
-          <p style={{ margin: 0 }}>{p.safetyBody}</p>
-          <ul style={{ margin: "8px 0 0", paddingLeft: 20, fontSize: 12.5, lineHeight: 1.5 }}>
+          <b>{p.safetyTitle}</b>
+          <p>{p.safetyBody}</p>
+          <ul>
             {activeMods.map((mod) => (
               <li key={mod.id}>
                 <b>{mod.label}:</b> {mod.warning}
@@ -388,7 +342,7 @@ export function ModsLab() {
       )}
         </div>
 
-        <div style={{ position: "sticky", top: 80, zIndex: 20, display: "grid", gap: 10 }}>
+        <div className="lab-scenerail">
           <Scene
             animation="build-rig"
             bare

@@ -27,7 +27,7 @@ import { LabBookingCTA } from "../components/interactive/LabConversion";
  * with it. A tab that loses its disclaimer is a tab that starts making claims.
  */
 function After({ children }: { children: ReactNode }) {
-  return <section style={{ display: "grid", gap: 14 }}>{children}</section>;
+  return <section className="lab-after">{children}</section>;
 }
 
 const toneOf = (id: LabId) => LABS.find((l) => l.id === id)?.tone;
@@ -46,17 +46,11 @@ const toneOf = (id: LabId) => LABS.find((l) => l.id === id)?.tone;
 function LabBox({ id, animation, fault, label, rig, maxWidth }: { id: LabId; animation: AnimationKey; fault?: string; label: string; rig?: import("../components/anim/types").BuildRigSpec; maxWidth?: number }) {
   const c = labCopy(id);
   return (
-    <div className="panel-flat" style={{ padding: 14, display: "grid", gap: 10, alignItems: "start" }}>
-      <p className="t-kicker" style={{ margin: 0, color: toneOf(id) }}>
-        {c.label}
-      </p>
+    <div className="panel-flat lab-figure" style={{ "--tone": toneOf(id) } as CSSProperties}>
+      <p className="t-kicker lab-figure-kicker">{c.label}</p>
       <Scene animation={animation} fault={fault} label={label} rig={rig} maxWidth={maxWidth} />
-      <h3 className="t-h3" style={{ margin: 0 }}>
-        {c.name}
-      </h3>
-      <p className="t-sm" style={{ margin: 0, maxWidth: "none" }}>
-        {c.blurb}
-      </p>
+      <h3 className="t-h3">{c.name}</h3>
+      <p className="t-sm">{c.blurb}</p>
     </div>
   );
 }
@@ -71,22 +65,22 @@ function LabBox({ id, animation, fault, label, rig, maxWidth }: { id: LabId; ani
  */
 function LabList({ current }: { current: LabId }) {
   return (
-    <details className="panel-flat" style={{ padding: "11px 15px" }}>
-      <summary style={{ cursor: "pointer", fontSize: 14.5, fontWeight: 640, lineHeight: 1.45 }}>{copy.labs.listCta}</summary>
-      <ul className="list" style={{ margin: "11px 0 0", maxWidth: "none" }}>
+    <details className="panel-flat lab-list">
+      <summary className="lab-list-summary">{copy.labs.listCta}</summary>
+      <ul className="list">
         {LABS.map((l) => (
           <li key={l.id}>
             {l.id === current ? (
               /* The lab you are standing in is named, not linked - a link to here from here
                   is a reload that looks like nothing happened. */
-              <span style={{ color: l.tone, fontWeight: 640 }}>{labCopy(l.id).label}</span>
+              <span className="lab-current-name" style={{ color: l.tone }}>{labCopy(l.id).label}</span>
             ) : (
-              <Link to={`/labs?lab=${l.id}`} style={{ color: l.tone, fontWeight: 640 }}>
+              <Link to={`/labs?lab=${l.id}`} className="lab-current-name" style={{ color: l.tone }}>
                 {labCopy(l.id).label}
               </Link>
             )}
             <span className="muted"> - {labCopy(l.id).name}</span>
-            <p className="t-sm" style={{ margin: "3px 0 0", maxWidth: "none" }}>
+            <p className="t-sm lab-list-item">
               {labCopy(l.id).blurb}
             </p>
           </li>
@@ -101,15 +95,15 @@ function LimitsTab() {
     <>
       <LimitLab />
       <After>
-        <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", alignItems: "start" }}>
+        <div className="lab-grid">
           <div>
             <h2 className="t-h2">{copy.labs.limits.h2}</h2>
             <p className="t-body">{rich(copy.labs.limits.body)}</p>
-            <div style={{ display: "flex", gap: 10, marginTop: 15, flexWrap: "wrap" }}>
-              <Link to="/diagnose?s=controller-config" className="btn btn-primary" style={{ padding: "11px 17px", fontSize: 14 }}>
+            <div className="lab-cta-row">
+              <Link to="/diagnose?s=controller-config" className="btn btn-primary">
                 {copy.labs.limits.ctaPrimary}
               </Link>
-              <Link to="/diagnose?s=vooc-no-connect" className="btn btn-ghost" style={{ padding: "11px 17px", fontSize: 14 }}>
+              <Link to="/diagnose?s=vooc-no-connect" className="btn btn-ghost">
                 {copy.labs.limits.ctaGhost}
               </Link>
             </div>
@@ -128,24 +122,24 @@ function SpeedTab() {
     <>
       <SpeedLab />
       <After>
-        <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", alignItems: "start" }}>
+        <div className="lab-grid">
           <div>
             <h2 className="t-h2">{copy.labs.speed.h2}</h2>
             <p className="t-body">{rich(copy.labs.speed.body)}</p>
-            <div style={{ display: "flex", gap: 10, marginTop: 15, flexWrap: "wrap" }}>
-              <Link to="/diagnose?s=controller-config" className="btn btn-primary" style={{ padding: "11px 17px", fontSize: 14 }}>
+            <div className="lab-cta-row">
+              <Link to="/diagnose?s=controller-config" className="btn btn-primary">
                 {copy.labs.speed.ctaPrimary}
               </Link>
-              <Link to="/diagnose?s=range-collapse" className="btn btn-ghost" style={{ padding: "11px 17px", fontSize: 14 }}>
+              <Link to="/diagnose?s=range-collapse" className="btn btn-ghost">
                 {copy.labs.speed.ctaGhost}
               </Link>
             </div>
           </div>
-          <div style={{ display: "grid", gap: 12 }}>
+          <div className="lab-col">
             <LabBox id="speed" animation="throttle-twist" label={copy.labs.speed.sceneLabel} />
-            <div className="panel-flat" style={{ padding: 16, display: "grid", gap: 9 }}>
+            <div className="panel-flat lab-figure">
               <h3 className="t-kicker">{copy.labs.speed.factorsTitle}</h3>
-              <ul className="list" style={{ margin: 0, maxWidth: "none" }}>
+              <ul className="list">
                 {copy.labs.speed.factors.map((f) => (
                   <li key={f}>{rich(f)}</li>
                 ))}
@@ -165,15 +159,15 @@ function PacksTab() {
     <>
       <PackLab />
       <After>
-        <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", alignItems: "start" }}>
+        <div className="lab-grid">
           <div>
             <h2 className="t-h2">{copy.labs.packs.h2}</h2>
             <p className="t-body">{rich(copy.labs.packs.body)}</p>
-            <div style={{ display: "flex", gap: 10, marginTop: 15, flexWrap: "wrap" }}>
-              <Link to="/diagnose?s=range-collapse" className="btn btn-primary" style={{ padding: "11px 17px", fontSize: 14 }}>
+            <div className="lab-cta-row">
+              <Link to="/diagnose?s=range-collapse" className="btn btn-primary">
                 {copy.labs.packs.ctaPrimary}
               </Link>
-              <Link to="/diagnose?s=wont-charge" className="btn btn-ghost" style={{ padding: "11px 17px", fontSize: 14 }}>
+              <Link to="/diagnose?s=wont-charge" className="btn btn-ghost">
                 {copy.labs.packs.ctaGhost}
               </Link>
             </div>
@@ -192,15 +186,15 @@ function BuildTab() {
     <>
       <BuildLab />
       <After>
-        <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(270px, 1fr))", alignItems: "start" }}>
+        <div className="lab-grid">
           <div>
             <h2 className="t-h2">{copy.labs.build.h2}</h2>
             <p className="t-body">{rich(copy.labs.build.body)}</p>
-            <div style={{ display: "flex", gap: 10, marginTop: 15, flexWrap: "wrap" }}>
-              <Link to="/diagnose?s=range-collapse" className="btn btn-primary" style={{ padding: "11px 17px", fontSize: 14 }}>
+            <div className="lab-cta-row">
+              <Link to="/diagnose?s=range-collapse" className="btn btn-primary">
                 {copy.labs.build.ctaPrimary}
               </Link>
-              <Link to="/labs?lab=speed" className="btn btn-ghost" style={{ padding: "11px 17px", fontSize: 14 }}>
+              <Link to="/labs?lab=speed" className="btn btn-ghost">
                 {copy.labs.build.ctaGhost}
               </Link>
             </div>
@@ -222,11 +216,11 @@ function TuningTab() {
         <div>
           <h2 className="t-h2">{copy.labs.tuning.h2}</h2>
           <p className="t-body">{rich(copy.labs.tuning.body)}</p>
-          <div style={{ display: "flex", gap: 10, marginTop: 15, flexWrap: "wrap" }}>
-            <Link to="/diagnose?s=controller-config" className="btn btn-primary" style={{ padding: "11px 17px", fontSize: 14 }}>
+          <div className="lab-cta-row">
+            <Link to="/diagnose?s=controller-config" className="btn btn-primary">
               {copy.labs.tuning.ctaPrimary}
             </Link>
-            <Link to="/labs?lab=limits" className="btn btn-ghost" style={{ padding: "11px 17px", fontSize: 14 }}>
+            <Link to="/labs?lab=limits" className="btn btn-ghost">
               {copy.labs.tuning.ctaGhost}
             </Link>
           </div>
@@ -246,11 +240,11 @@ function ModsTab() {
         <div>
           <h2 className="t-h2">{copy.labs.mods.h2}</h2>
           <p className="t-body">{rich(copy.labs.mods.body)}</p>
-          <div style={{ display: "flex", gap: 10, marginTop: 15, flexWrap: "wrap" }}>
-            <Link to="/diagnose?s=controller-config" className="btn btn-primary" style={{ padding: "11px 17px", fontSize: 14 }}>
+          <div className="lab-cta-row">
+            <Link to="/diagnose?s=controller-config" className="btn btn-primary">
               {copy.labs.mods.ctaPrimary}
             </Link>
-            <Link to="/labs?lab=limits" className="btn btn-ghost" style={{ padding: "11px 17px", fontSize: 14 }}>
+            <Link to="/labs?lab=limits" className="btn btn-ghost">
               {copy.labs.mods.ctaGhost}
             </Link>
           </div>
@@ -299,7 +293,7 @@ export function Labs() {
   const Panel = active ? PANELS[active] : null;
 
   return (
-    <div className="page stack stack-4" style={{ paddingTop: 34 }}>
+    <div className="page stack stack-4 lab-page">
       <header className="stack stack-2">
         <h1 className="t-page">{copy.labs.h1}</h1>
         <p className="t-lead">{rich(copy.labs.lead)}</p>
@@ -310,15 +304,15 @@ export function Labs() {
 
       {!active && (
         <section className="stack stack-3">
-          <h2 className="t-h2" style={{ color: "var(--muted)" }}>
+          <h2 className="t-h2 lab-choose-title">
             {copy.labs.chooseTitle}
           </h2>
           {/* Two across, not four: a strip of four previews makes every card unreadable
               on a phone and shrinks the art to a stamp on a laptop. */}
           <div className="amp-labs-grid">
             {LABS.map((l) => (
-              <article key={l.id} className="card-tint stack stack-2">
-                <p className="t-kicker" style={{ margin: 0, color: l.tone }}>
+              <article key={l.id} className="card-tint stack stack-2 lab-card" style={{ "--tone": l.tone } as CSSProperties}>
+                <p className="t-kicker">
                   {labCopy(l.id).label}
                 </p>
                 <Scene
@@ -328,14 +322,14 @@ export function Labs() {
                   bare
                   label={`${copy.labs.thumbBefore}${PREVIEWS[l.id].label}`}
                 />
-                <h3 className="t-h3" style={{ color: l.tone }}>
+                <h3 className="t-h3">
                   {labCopy(l.id).name}
                 </h3>
-                <p className="t-sm" style={{ maxWidth: "none" }}>
+                <p className="t-sm lab-blurb">
                   {labCopy(l.id).blurb}
                 </p>
                 <div>
-                  <Link to={`/labs?lab=${l.id}`} className="tab" style={{ "--tone": l.tone } as CSSProperties}>
+                  <Link to={`/labs?lab=${l.id}`} className="tab">
                     {copy.labs.openCta}
                   </Link>
                 </div>
@@ -359,10 +353,10 @@ export function Labs() {
            */}
           {LAB_SHOP[active] && (
             <section className="stack stack-2">
-              <span className="t-kicker" style={{ "--tone": "var(--rose)" } as CSSProperties}>
+              <span className="t-kicker lab-rose-kicker">
                 {copy.labs.shopTitle}
               </span>
-              <div style={{ display: "grid", gap: 7 }}>
+              <div className="lab-fieldgroup">
                 {LAB_SHOP[active].map((row) => (
                   <PartLinkRow key={row.part.name} part={row.part} categoryId={row.category} />
                 ))}

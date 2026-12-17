@@ -47,9 +47,28 @@ const ADVICE_TONE: Record<Advice, string> = {
   shop: "var(--danger)",
 };
 
+/**
+ * The classes, and why the type sizes left the markup.
+ *
+ * `qg-quote`, `qg-path` and `qg-note` carry the sizes; the inline styles on those lines now
+ * hold only the spacing and the colour that are this card's own business. Six supporting
+ * lines were hand-set between 12.8px and 13.5px, under the 14px body floor the December spec
+ * sets, and a magic number in a `style` prop is the one size no one can raise in one place.
+ * The rules live in `src/styles/discover.css` beside the rest of the card's geometry, which
+ * is also where the 44px targets for the two actions and the parts rows are set - this card
+ * renders inside another agent's page, so it owns its own floor instead of borrowing the
+ * `.disc` scope. Nothing here changed a word, a hue, or what the card claims.
+ *
+ * The four section labels went `h4` to `h3` for the same reason they keep their inline
+ * shape: the card's own ladder is a cause (`h2`) and its parts (`h3`), and a skipped level is
+ * the one heading mistake a screen-reader user navigating by headings cannot work around.
+ */
+
 /** The small caps label each section of the card opens with, same shape as the wizard's. */
 const sectionTitle = {
-  fontSize: 11.5,
+  /* 12px is the floor this site set for text, and it is the floor's own token: the label
+     used to be cut at 11.5, and a bare `12` here is the same number nobody recorded. */
+  fontSize: "var(--fs-label)",
   fontWeight: 700,
   letterSpacing: "0.08em",
   textTransform: "uppercase",
@@ -121,14 +140,17 @@ export function QuickGuess({
   ].join("\n");
 
   return (
-    <div style={{ display: "grid", gap: 14 }}>
+    <div className="qg-root" style={{ gap: 14 }}>
       {read.urgent && (
         <div
           className="panel"
           style={{
             padding: "14px 16px",
             borderColor: "color-mix(in oklab, var(--danger) 45%, transparent)",
-            background: "linear-gradient(180deg, color-mix(in oklab, var(--danger) 11%, var(--panel)), var(--panel))",
+            /* A flat bar and a dimmed field, not a wash: the same decision `index.css`
+               made for `.card-tint`, and an alert has to survive a printer. */
+            background: "var(--danger-dim)",
+            boxShadow: "inset 3px 0 0 var(--danger)",
           }}
         >
           <span style={{ ...sectionTitle, color: "var(--danger)", display: "block" }}>{g.urgentTitle}</span>
@@ -146,34 +168,34 @@ export function QuickGuess({
       >
         <GuessKicker text={g.kicker} tone={accent} />
 
-        <p className="muted" style={{ margin: "9px 0 0", fontSize: 13.4, lineHeight: 1.6 }}>
+        <p className="muted qg-quote" style={{ margin: "9px 0 0", lineHeight: 1.6 }}>
           {g.youBefore} <span style={{ color: "var(--text-2)" }}>&ldquo;{sentence}&rdquo;</span>
         </p>
 
-        <p style={{ margin: "14px 0 0", display: "flex", gap: 7, alignItems: "center", fontSize: 13.5, color: "var(--muted)" }}>
+        <p className="qg-path" style={{ margin: "14px 0 0", display: "flex", gap: 7, alignItems: "center", color: "var(--muted)" }}>
           <span style={{ color: accent, display: "inline-flex", flex: "none" }}>
             <CategoryIcon id={symptom.categoryId} size={16} />
           </span>
           <span>
-            {g.pathBefore} <Link to={`/guide/${symptom.slug}`} style={{ color: accent, fontWeight: 640, textDecoration: "none" }}>{symptom.title}</Link>
+            {g.pathBefore} <Link to={`/guide/${symptom.slug}`} style={{ color: accent, fontWeight: 600, textDecoration: "none" }}>{symptom.title}</Link>
           </span>
         </p>
 
-        <h2 style={{ margin: "8px 0 0", fontSize: 20, fontWeight: 720, lineHeight: 1.3, letterSpacing: "-0.015em" }}>
+        <h2 style={{ margin: "8px 0 0", fontSize: 20, fontWeight: 700, lineHeight: 1.3, letterSpacing: "-0.015em" }}>
           {top.cause.name}
         </h2>
-        <p style={{ margin: "6px 0 0", fontSize: 15, lineHeight: 1.6, color: "var(--text-2)", fontWeight: 550 }}>
+        <p style={{ margin: "6px 0 0", fontSize: 15, lineHeight: 1.6, color: "var(--text-2)", fontWeight: 600 }}>
           {rich(top.cause.summary)}
         </p>
 
         <div style={{ marginTop: 12 }}>
           <ConfidenceBar value={top.chance} accent={tone} soft={path.weak ? g.weakLabel : undefined} />
         </div>
-        <p className="muted" style={{ margin: "8px 0 0", fontSize: 13.2, lineHeight: 1.62, maxWidth: "64ch" }}>
+        <p className="muted qg-note" style={{ margin: "8px 0 0", lineHeight: 1.62, maxWidth: "64ch" }}>
           {g.chanceNote}
         </p>
 
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 15 }}>
+        <div className="qg-actions" style={{ marginTop: 15 }}>
           <button type="button" className="btn btn-primary" onClick={() => onPick(symptom)}>
             {g.checksBefore} {symptom.questions.length} {g.checksAfter}
           </button>
@@ -191,20 +213,15 @@ export function QuickGuess({
         */}
         {!read.urgent && (
           <div
-            style={{
-              marginTop: 16,
-              border: `1px solid color-mix(in oklab, ${adviceTone} 38%, transparent)`,
-              background: `color-mix(in oklab, ${adviceTone} 9%, transparent)`,
-              borderRadius: 12,
-              padding: "12px 14px",
-            }}
+            className="qg-advice"
+            style={{ marginTop: 16, "--tone": adviceTone } as CSSProperties}
           >
             <span style={{ ...sectionTitle, color: adviceTone, display: "block" }}>{g.adviceTitle}</span>
             <p style={{ margin: 0, fontSize: 14.6, lineHeight: 1.65, color: "var(--text-2)" }}>{adviceText}</p>
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 15 }}>
+        <div className="qg-chips" style={{ marginTop: 15 }}>
           <SeverityChip severity={top.cause.severity} />
           <DiyChip level={top.cause.diyLevel} />
           <Chip>{top.cause.timeEst}</Chip>
@@ -214,27 +231,27 @@ export function QuickGuess({
           </Chip>
         </div>
 
-        <p className="muted" style={{ margin: "10px 0 0", fontSize: 13.4, lineHeight: 1.62, maxWidth: "66ch" }}>
+        <p className="muted qg-note" style={{ margin: "10px 0 0", lineHeight: 1.62, maxWidth: "66ch" }}>
           {g.benchBefore}
           {s.hourlyRateUsd}
           {g.benchRate}
           {s.calloutUsd} {g.benchFee} {s.dropoffTown} {g.benchDrop}
         </p>
-        <p className="muted" style={{ margin: "6px 0 0", fontSize: 13.4, lineHeight: 1.62, maxWidth: "66ch" }}>
+        <p className="muted qg-note" style={{ margin: "6px 0 0", lineHeight: 1.62, maxWidth: "66ch" }}>
           {g.benchHours}
         </p>
 
         {parts.length > 0 && (
           <div style={{ marginTop: 16 }}>
-            <h4 style={{ ...sectionTitle, color: "var(--muted)" }}>{g.partsTitle}</h4>
+            <h3 style={{ ...sectionTitle, color: "var(--muted)" }}>{g.partsTitle}</h3>
             <Disclosure />
-            <div style={{ display: "grid", gap: 8 }}>
+            <div className="qg-parts" style={{ gap: 8 }}>
               {parts.slice(0, MAX_PART_LINKS).map((p) => (
                 <PartLinkRow key={p.name} part={p} categoryId={symptom.categoryId} />
               ))}
             </div>
             {hiddenParts > 0 && (
-              <p className="muted" style={{ margin: "9px 0 0", fontSize: 12.8, lineHeight: 1.6 }}>
+              <p className="muted qg-note" style={{ margin: "9px 0 0", lineHeight: 1.6 }}>
                 {g.partsMoreBefore} {hiddenParts} {g.partsMoreAfter}{" "}
                 <Link to={`/guide/${symptom.slug}`} style={{ color: "var(--volt)", textDecoration: "none" }}>
                   {symptom.guideTitle}
@@ -246,16 +263,16 @@ export function QuickGuess({
 
         {others.length > 0 && (
           <div style={{ marginTop: 16 }}>
-            <h4 style={{ ...sectionTitle, color: "var(--muted)" }}>{g.othersTitle}</h4>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+            <h3 style={{ ...sectionTitle, color: "var(--muted)" }}>{g.othersTitle}</h3>
+            <ul className="qg-alt">
               {others.map((o) => (
                 <li key={o.cause.id}>
-                  <div style={{ fontSize: 14.4, fontWeight: 610, lineHeight: 1.4, marginBottom: 5 }}>{o.cause.name}</div>
+                  <div style={{ fontSize: 14.4, fontWeight: 600, lineHeight: 1.4, marginBottom: 5 }}>{o.cause.name}</div>
                   <ConfidenceBar value={o.chance} accent={severityOf(o.cause)} soft={path.weak ? g.weakLabel : undefined} />
                 </li>
               ))}
             </ul>
-            <p className="muted" style={{ margin: "10px 0 0", fontSize: 12.8, lineHeight: 1.6 }}>
+            <p className="muted qg-note" style={{ margin: "10px 0 0", lineHeight: 1.6 }}>
               {g.othersNote}
             </p>
           </div>
@@ -263,15 +280,15 @@ export function QuickGuess({
 
         {brands.length > 0 && (
           <div style={{ marginTop: 16, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
-            <h4 style={{ ...sectionTitle, color: "var(--muted)" }}>{g.brandKicker}</h4>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <h3 style={{ ...sectionTitle, color: "var(--muted)" }}>{g.brandKicker}</h3>
+            <div className="qg-chips">
               {brands.map((b) => (
                 <Chip key={b.id} color={accent}>
                   {b.name} - {b.kind}
                 </Chip>
               ))}
             </div>
-            <p className="muted" style={{ margin: "9px 0 0", fontSize: 13.2, lineHeight: 1.62 }}>
+            <p className="muted qg-note" style={{ margin: "9px 0 0", lineHeight: 1.62 }}>
               {g.brandNote}{" "}
               <Link to="/service" style={{ color: "var(--volt)", textDecoration: "none" }}>
                 {g.brandAskCta}
@@ -283,8 +300,8 @@ export function QuickGuess({
 
       {booking && (
         <div>
-          <h4 style={{ ...sectionTitle, color: "var(--muted)", margin: "0 0 4px" }}>{g.bookTitle}</h4>
-          <p className="muted" style={{ margin: "0 0 10px", fontSize: 13.4, lineHeight: 1.62 }}>
+          <h3 style={{ ...sectionTitle, color: "var(--muted)", margin: "0 0 4px" }}>{g.bookTitle}</h3>
+          <p className="muted qg-note" style={{ margin: "0 0 10px", lineHeight: 1.62 }}>
             {g.bookNote}
           </p>
           <LeadForm symptomId={symptom.id} suspectId={top.cause.id} context={context} compact />

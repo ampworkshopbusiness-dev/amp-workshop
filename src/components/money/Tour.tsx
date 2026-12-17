@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { copy } from "../../data/copy";
 
@@ -44,8 +44,26 @@ export function tourSeen(): boolean {
   }
 }
 
+/*
+ * What the dialog owes anybody who isn't using the mouse.
+ *
+ * It has been `aria-modal="true"` from the first commit while behaving like a plain
+ * block of markup: Escape did nothing, Tab walked out into the account page behind the
+ * scrim, and closing left the caret nowhere. A screen reader that believes the promise
+ * gets a keyboard user with no way out except the dismiss button, which is the one
+ * control that used to sit at 12.5px. Same three fixes every other dialog on the site
+ * already makes (Photo, Glossary, SettingsDock) - Escape, a trap, and handing focus
+ * back to whatever opened it.
+ */
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
 export function Tour({ auto = false, onClose }: { auto?: boolean; onClose: () => void }) {
   const [step, setStep] = useState(0);
+  const card = useRef<HTMLDivElement>(null);
+  /* The close handler changes identity on every parent render; the trap must not. */
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     try {
@@ -55,65 +73,90 @@ export function Tour({ auto = false, onClose }: { auto?: boolean; onClose: () =>
     }
   }, []);
 
+  useEffect(() => {
+    const opened = document.activeElement as HTMLElement | null;
+    const node = card.current;
+    /*
+     * `auto` splits one thing only: a tour the rider asked for takes the caret, a tour that
+     * opened itself on a page load does not. Either way Escape and Tab are owned from here,
+     * because an unsolicited dialog still has to be escapable.
+     */
+    if (!auto) node?.focus();
+
+    function items(): HTMLElement[] {
+      return Array.from(node?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const list = items();
+      if (!list.length) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === node || !node?.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !node?.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      /* Back to the control that opened the tour, or to the page if it is gone. */
+      if (opened && opened.isConnected) opened.focus();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto]);
+
   const all = steps();
   const last = step >= all.length - 1;
   const current = all[Math.min(step, all.length - 1)];
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={current.title}
-      onClick={onClose}
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 90,
-        display: "grid",
-        placeItems: "center",
-        padding: 20,
-        background: "color-mix(in oklab, var(--bg) 72%, transparent)",
-        backdropFilter: "blur(4px)",
-      }}
-    >
+    <div className="fl-modal" onClick={() => closeRef.current()}>
       <div
-        className="panel"
+        className="panel fl-plate fl-modal-card"
+        ref={card}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tour-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 420, width: "100%", padding: 22, display: "grid", gap: 14 }}
       >
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          {all.map((_, i) => (
-            <span
-              key={i}
-              aria-hidden
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: 999,
-                background: i <= step ? "var(--volt)" : "var(--line-strong)",
-              }}
-            />
-          ))}
-          <button
-            type="button"
-            className="muted"
-            onClick={onClose}
-            style={{ marginLeft: "auto", background: "none", border: 0, cursor: "pointer", fontSize: 12.5 }}
-          >
+        <div className="fl-modal-head">
+          {/* The step count used to print only when the tour opened itself. It is the
+              answer to "how many of these are there", so it prints on every path. */}
+          <span className="fl-modal-count">
+            Step {step + 1} of {all.length}
+          </span>
+          <span className="fl-modal-dots" aria-hidden>
+            {all.map((_, i) => (
+              <span key={i} className={`fl-dot${i <= step ? " is-on" : ""}`} />
+            ))}
+          </span>
+          <button type="button" className="fl-modal-x" onClick={() => closeRef.current()}>
             {copy.tour.dismiss}
           </button>
         </div>
 
-        <div style={{ display: "grid", gap: 8 }}>
-          <strong style={{ fontSize: 17.5, lineHeight: 1.3 }}>{current.title}</strong>
-          <p className="muted" style={{ margin: 0, fontSize: 14.4, lineHeight: 1.65 }}>
-            {current.body}
-          </p>
+        <div className="fl-modal-block">
+          <h2 className="fl-modal-title" id="tour-title">
+            {current.title}
+          </h2>
+          <p className="fl-modal-body">{current.body}</p>
         </div>
 
-        <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
+        <div className="fl-modal-actions">
           {last ? (
-            <Link to={current.to} className="btn btn-primary" onClick={onClose}>
+            <Link to={current.to} className="btn btn-primary" onClick={() => closeRef.current()}>
               {copy.tour.doneCta}
             </Link>
           ) : (
@@ -121,16 +164,11 @@ export function Tour({ auto = false, onClose }: { auto?: boolean; onClose: () =>
               <button type="button" className="btn btn-primary" onClick={() => setStep(step + 1)}>
                 {copy.tour.nextCta}
               </button>
-              <Link to={current.to} className="btn btn-ghost" onClick={onClose}>
+              <Link to={current.to} className="btn btn-ghost" onClick={() => closeRef.current()}>
                 {current.cta}
               </Link>
             </>
           )}
-          {auto ? (
-            <span className="muted" style={{ fontSize: 11.5, marginLeft: "auto" }}>
-              Step {step + 1} of {all.length}
-            </span>
-          ) : null}
         </div>
       </div>
     </div>

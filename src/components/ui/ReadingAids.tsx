@@ -35,30 +35,12 @@ export function GlossHint() {
   };
 
   return (
-    <p
-      className="panel aw-rise"
-      style={{
-        padding: "10px 14px",
-        marginBottom: 16,
-        fontSize: 13.4,
-        lineHeight: 1.6,
-        display: "flex",
-        gap: 10,
-        alignItems: "center",
-        flexWrap: "wrap",
-        borderColor: "color-mix(in oklab, var(--volt) 28%, var(--line))",
-      }}
-    >
-      <span aria-hidden style={{ color: "var(--volt)", flex: "none" }}>
+    <p className="panel aw-rise awsh-hint">
+      <span aria-hidden className="awsh-hint-mark">
         ⌁
       </span>
-      <span style={{ flex: 1, minWidth: "200px" }}>{copy.guide.glossHint}</span>
-      <button
-        type="button"
-        className="btn btn-ghost"
-        style={{ padding: "4px 10px", fontSize: 12 }}
-        onClick={close}
-      >
+      <span className="awsh-hint-text">{copy.guide.glossHint}</span>
+      <button type="button" className="btn btn-ghost awsh-hint-close" onClick={close}>
         {copy.guide.glossHintClose}
       </button>
     </p>
@@ -92,39 +74,23 @@ export function ReadingProgress() {
 
   return (
     <>
+      {/*
+        `scaleX` rather than the old `width: ${pct}%`. A width animation is a layout
+        animation: on a long guide the browser recalculated the whole document on every
+        scroll event to move a 2px bar. The transform is composited, and the bar is pinned
+        to the left edge by `transform-origin` in `src/styles/shell.css`.
+      */}
       <div
         aria-hidden
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          height: 2,
-          width: `${pct}%`,
-          background: "linear-gradient(90deg, color-mix(in oklab, var(--volt) 60%, transparent), var(--volt))",
-          zIndex: 70,
-          transition: "width 0.08s linear",
-          pointerEvents: "none",
-        }}
+        className="awsh-progress"
+        style={{ transform: `scaleX(${pct / 100})` }}
       />
       {showTop && (
         <button
           type="button"
-          className="btn btn-ghost aw-rise"
+          className="btn btn-ghost aw-rise awsh-top"
           aria-label={copy.guide.backTopLabel}
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          style={{
-            position: "fixed",
-            right: 18,
-            /* Clears the floating dock launcher at the bottom-right corner on
-               every page, so the two controls never sit on top of each other. */
-            bottom: "calc(env(safe-area-inset-bottom) + 78px)",
-            zIndex: 70,
-            padding: "9px 13px",
-            fontSize: 14,
-            borderRadius: 999,
-            borderColor: "color-mix(in oklab, var(--volt) 35%, var(--line))",
-            boxShadow: "0 10px 26px -14px rgb(0 0 0 / 0.8)",
-          }}
         >
           ↑
         </button>

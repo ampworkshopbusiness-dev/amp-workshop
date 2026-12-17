@@ -10,25 +10,42 @@ import { rich } from "./Rich";
  * stays a paragraph - so the list is a property of the writing, not of the component, and the
  * dev panel still edits each bullet as its own leaf.
  *
- * The two shapes cannot nest: a `<ul>` inside a `<p>` is invalid, so this picks the element
- * rather than wrapping whatever comes back.
+ * The three shapes cannot nest: a `<ul>` inside a `<p>` is invalid, so this picks the element
+ * rather than wrapping whatever comes back. `ordered` picks the numbered one, which is only
+ * ever passed by a caller whose copy is a procedure - the numerals come from the list, never
+ * from a decoration added on top of it (see `.rd-steps` in `src/styles/read.css`).
+ *
+ * All presentation lives in classes so a caller can still pass `style` for the one-off nudge
+ * its own surface needs, and `rich` keeps carrying the figures, part codes and glossary terms.
  */
 export function Prose({
   text,
   className = "",
   style,
   lead,
+  ordered = false,
 }: {
   text: string | string[];
   className?: string;
   style?: CSSProperties;
   /** Bold a short opening sentence of each item, for step-like lists. */
   lead?: boolean;
+  /** The copy is an ordered procedure: decimal markers in the mono gutter. */
+  ordered?: boolean;
 }): ReactNode {
   const body = (t: string) => rich(t, { lead });
   if (Array.isArray(text)) {
+    if (ordered) {
+      return (
+        <ol className={`rd-steps${className ? ` ${className}` : ""}`} style={style}>
+          {text.map((t, i) => (
+            <li key={i}>{body(t)}</li>
+          ))}
+        </ol>
+      );
+    }
     return (
-      <ul className={`list${className ? ` ${className}` : ""}`} style={style}>
+      <ul className={`list rd-prose-list${className ? ` ${className}` : ""}`} style={style}>
         {text.map((t, i) => (
           <li key={i}>{body(t)}</li>
         ))}

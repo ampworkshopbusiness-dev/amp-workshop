@@ -17,12 +17,7 @@ export function affiliateUrl(search: string): string {
 
 export function Disclosure() {
   return (
-    <p
-      className="muted"
-      style={{ fontSize: 12.5, lineHeight: 1.65, margin: "0 0 12px", letterSpacing: "0.01em" }}
-    >
-      {copy.parts.disclosure}
-    </p>
+    <p className="muted fl-disclosure">{copy.parts.disclosure}</p>
   );
 }
 
@@ -71,20 +66,18 @@ export function PartLinkRow({ part, categoryId }: { part: PartRef; categoryId?: 
           </span>
         ) : null}
         <span>{part.name}</span>
-        <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: 12, whiteSpace: "nowrap" }}>
-          {rangeText(part.estCostUsd)}
-        </span>
+        <span className="muted fl-row-cost">{rangeText(part.estCostUsd)}</span>
       </AffiliateLink>
-      <div className="part-pop" role="tooltip">
-        <strong style={{ fontSize: 13.5 }}>{part.name}</strong>
-        <p style={{ margin: "6px 0 0", fontSize: 12.8, lineHeight: 1.55 }}>{rich(part.why)}</p>
+      <div className="part-pop fl-pop" role="tooltip">
+        <strong className="fl-pop-name">{part.name}</strong>
+        <p className="fl-pop-why">{rich(part.why)}</p>
         {part.beforeBuying && (
-          <p style={{ margin: "8px 0 0", fontSize: 12.2, lineHeight: 1.5, color: "var(--warn)" }}>
+          <p className="fl-pop-warn">
             <b>{copy.parts.beforeOrderLead}</b> {rich(part.beforeBuying)}
           </p>
         )}
-        <p className="muted" style={{ margin: "9px 0 0", fontSize: 11.6, lineHeight: 1.5 }}>
-          {copy.parts.popSearch} <span style={{ fontFamily: "var(--font-mono)" }}>&ldquo;{part.search}&rdquo;</span>
+        <p className="muted fl-pop-search">
+          {copy.parts.popSearch} <span className="fl-pop-query">&ldquo;{part.search}&rdquo;</span>
         </p>
       </div>
     </div>
@@ -102,48 +95,28 @@ export function rangeText([lo, hi]: [number, number]) {
 export function PartsList({ parts }: { parts: PartRef[] }) {
   if (!parts.length) {
     return (
-      <p className="muted" style={{ fontSize: 13.5 }}>
-        {copy.parts.emptyNote}
-      </p>
+      <p className="muted fl-parts-empty">{copy.parts.emptyNote}</p>
     );
   }
   return (
-    <div style={{ display: "grid", gap: 10 }}>
+    <div className="fl-parts">
       {parts.map((p) => (
-        <div key={p.name} className="panel-flat" style={{ padding: "13px 15px" }}>
-          <div style={{ display: "flex", gap: 12, justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
-            <strong style={{ fontSize: 14, fontWeight: 650 }}>{p.name}</strong>
-            <span className="muted" style={{ fontSize: 13, fontFamily: "var(--font-mono)", whiteSpace: "nowrap" }}>
-              {rangeText(p.estCostUsd)}
-            </span>
+        <div key={p.name} className="panel-flat fl-part">
+          <div className="fl-part-top">
+            <strong className="fl-part-name">{p.name}</strong>
+            <span className="muted fl-part-cost">{rangeText(p.estCostUsd)}</span>
           </div>
-          <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.68, margin: "6px 0 0" }}>
-            {rich(p.why)}
-          </p>
+          <p className="fl-part-why">{rich(p.why)}</p>
           {p.beforeBuying && (
-            <p
-              style={{
-                fontSize: 13,
-                lineHeight: 1.55,
-                margin: "8px 0 0",
-                color: "var(--warn)",
-                display: "flex",
-                gap: 7,
-              }}
-            >
-              <span aria-hidden style={{ fontFamily: "var(--font-mono)" }}>
-                !
-              </span>
+            <p className="fl-part-warn">
               <span>
-                <b style={{ fontWeight: 650 }}>{copy.parts.beforeOrderLead}</b> {rich(p.beforeBuying)}
+                <b>{copy.parts.beforeOrderLead}</b> {rich(p.beforeBuying)}
               </span>
             </p>
           )}
-          <div style={{ marginTop: 11 }}>
-            <AffiliateLink search={p.search} className="btn btn-ghost">
-              <span aria-hidden>⌕</span> {copy.parts.searchCta}
-            </AffiliateLink>
-          </div>
+          <AffiliateLink search={p.search} className="btn btn-ghost fl-part-cta">
+            {copy.parts.searchCta}
+          </AffiliateLink>
         </div>
       ))}
     </div>

@@ -1,0 +1,839 @@
+/* ------------------------------------------------------------------ *
+ * shell.css - the site chrome: sticky header, the phone action, the
+ * section strip, the footer sign-off, the settings dock, the reading aids.
+ *
+ * Owned by `Layout.tsx`, `ui/SettingsDock.tsx`, `ui/ReadingAids.tsx` and
+ * `ui/Badge.tsx`. Nothing here restates a token; every colour is a locked role
+ * (`--panel`, `--line-strong`, `--shade`, …) and every size comes off the
+ * `--fs-*` / `--sp-*` ramp in `src/index.css`, which is what lets the light theme
+ * follow without a single override in this file.
+ *
+ * Rules are unlayered, so they beat the `.btn` / `.chip` primitives inside
+ * `@layer components`, and every selector is scoped to an `awsh-` class that only
+ * these four components render - that is how this sheet can sit next to the system
+ * sheet while it is being rewritten under us.
+ * ------------------------------------------------------------------ */
+
+/* The shell root. `svh` second so a mobile URL bar does not cut the footer off. */
+.awsh-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.awsh-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- header
+ *
+ * Measured at 390px, the sticky bar was `color-mix(--bg 82%, transparent)` under a
+ * 14px blur: the frosted-glass tell, and the one element on every page burning GPU
+ * while the reader scrolled. Separation now comes from the three things a printed
+ * form uses - an opaque surface, a full-strength rule, and a hard ink offset once the
+ * page has actually moved under it. No `backdrop-filter`, no blur, no bloom.
+ */
+.awsh-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--well);
+  border-bottom: 1px solid var(--line-strong);
+  box-shadow: none;
+}
+/* The scroll edge is a flat offset in --shade, not a shadow: the bar sits *on* the page
+   rather than floating above it, which is the same depth language as a sheet of paper on
+   a bench. Only the scrolled state transitions, because the bar starts every page load
+   unscrolled at the top of the document: a transition on the base state fades the shadow
+   in over the first frames of the visit, which is motion that says nothing. */
+.awsh-header[data-scrolled="1"] {
+  box-shadow: 0 4px 0 var(--shade);
+  transition: box-shadow 0.18s ease;
+}
+.awsh-bar {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 11px 20px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: var(--sp-2);
+  row-gap: var(--sp-1);
+}
+.awsh-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  min-width: 0;
+  margin-right: auto;
+  text-decoration: none;
+  color: var(--text);
+  font-family: var(--font-head);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.awsh-brand svg {
+  flex: none;
+}
+.awsh-brand:hover {
+  color: var(--volt);
+}
+
+/*
+ * The phone. A one-mechanic bench is booked by phone as often as by form, and until
+ * now the number existed only in the footer, below everything. It is a `--line-strong`
+ * outline chip - the header keeps exactly one filled button, and that is the CTA.
+ */
+.awsh-call {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.awsh-call svg {
+  flex: none;
+  color: var(--volt);
+}
+.awsh-call:hover {
+  border-color: var(--volt);
+  background: var(--panel-2);
+}
+.awsh-call:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+.awsh-cta {
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  flex: 0 1 auto;
+}
+
+.awsh-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 6px;
+  min-width: 0;
+}
+/* The bar owns the right-alignment through one auto margin on the brand; two of them in
+   the same flex line split the leftover space and leave the cluster off the edge. Two
+   classes so this beats `.amp-nav { margin-left: auto }` whatever order the sheets load
+   in while the system pass is still moving. */
+.awsh-bar .awsh-nav {
+  margin-left: 0;
+}
+.awsh-nav .tab {
+  min-height: 40px;
+}
+/* The account badge is round in the system sheet (the one permitted circle besides the
+   progress bar) and icon-only; the copy.ts label is its accessible name. */
+.awsh-nav .tab-account {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  border-radius: var(--radius-round);
+}
+.awsh-nav .tab-account svg {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- footer
+ *
+ * Was four columns of 13.2–13.6px grey type with the contact details lost in one of
+ * them. Now a sign-off block: the shop's identity and its three contact routes on the
+ * left, the standing notices as ruled rows on the right, and the policy links on their
+ * own ledger line. Body copy is `--text-2` at 14px, which is the difference between a
+ * disclaimer you read and texture you skip.
+ */
+.awsh-foot {
+  border-top: 2px solid var(--line-strong);
+  background: var(--well-deep);
+  margin-top: var(--sp-6);
+}
+.awsh-foot-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--sp-5) 20px calc(var(--sp-4) + env(safe-area-inset-bottom));
+  display: grid;
+  gap: var(--sp-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+.awsh-foot-id {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.awsh-foot-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-head);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.awsh-foot-name svg {
+  flex: none;
+}
+.awsh-foot-identity {
+  margin: 0;
+  max-width: 46ch;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.awsh-contact {
+  list-style: none;
+  margin: var(--sp-1) 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.awsh-contact-link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 44px;
+  padding: 0 var(--sp-1);
+  margin-left: calc(var(--sp-1) * -1);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.awsh-contact-link svg {
+  flex: none;
+  color: var(--volt);
+}
+.awsh-contact-link:hover {
+  color: var(--volt);
+  background: var(--well);
+}
+.awsh-contact-link:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.awsh-foot-notes {
+  display: grid;
+  gap: 0;
+  align-content: start;
+  min-width: 0;
+  border-top: 1px solid var(--line-soft);
+}
+.awsh-foot-note {
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.awsh-foot-note-title {
+  display: block;
+  color: var(--text);
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.awsh-foot-note-body {
+  margin: 6px 0 0;
+  max-width: 62ch;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  line-height: 1.62;
+}
+.awsh-foot-suggest {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 2px;
+  color: var(--volt);
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--volt) 45%, transparent);
+  text-underline-offset: 3px;
+}
+.awsh-foot-suggest:hover {
+  text-decoration-color: var(--volt);
+}
+
+.awsh-foot-legal {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 20px calc(var(--sp-4) + env(safe-area-inset-bottom));
+}
+.awsh-foot-legal-inner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px var(--sp-3);
+  border-top: 1px solid var(--line);
+  padding-top: var(--sp-3);
+}
+.awsh-legal-lead {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.01em;
+}
+.awsh-legal-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--volt);
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--volt) 45%, transparent);
+  text-underline-offset: 3px;
+}
+.awsh-legal-link:hover {
+  text-decoration-color: var(--volt);
+}
+.awsh-legal-link:focus-visible,
+.awsh-foot-suggest:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+@media (min-width: 900px) {
+  .awsh-foot-inner {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
+    gap: var(--sp-6);
+    padding-top: var(--sp-6);
+  }
+}
+
+/* ---------------------------------------------------------------- dock
+ *
+ * The reader's own controls, bottom-left, one tap from any page. The panel is a
+ * disclosure, not a modal, so it gets a `--line-strong` edge and a flat ink offset
+ * rather than the soft 44px blur it used to wear - nothing on a work order has a
+ * blurred edge, and the blur was the same tell the header had.
+ */
+.awsh-dock {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 40;
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-1);
+}
+.awsh-dock-panel {
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(70vh, 520px);
+  /* `dvh` second: on a phone the URL bar is part of the viewport, and a panel measured
+     against `vh` puts its last group behind the browser chrome. */
+  max-height: min(70dvh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-3);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 6px 6px 0 var(--shade);
+}
+.awsh-dock-stack {
+  display: grid;
+  gap: var(--sp-1);
+}
+.awsh-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.awsh-dock-btn:hover {
+  border-color: var(--muted-3);
+  background: var(--panel-2);
+}
+.awsh-dock-btn[aria-pressed="true"],
+.awsh-dock-btn[aria-expanded="true"] {
+  border-color: var(--volt);
+}
+.awsh-dock-btn[aria-pressed="false"] {
+  color: var(--muted);
+}
+.awsh-dock-btn:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.awsh-dock-btn[data-hint="1"] {
+  border-color: var(--volt);
+}
+
+.awsh-group {
+  display: grid;
+  gap: var(--sp-2);
+  align-content: start;
+}
+/* A choice that stands outside its row - the haptics toggle - must not be stretched to
+   the panel's full width by the grid. */
+.awsh-group > .awsh-pick {
+  justify-self: start;
+}
+.awsh-group-title {
+  display: block;
+  color: var(--text);
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.awsh-group-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  line-height: 1.55;
+}
+.awsh-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  align-items: center;
+}
+/* A single choice from a named set, so the state is "1 of 3, selected" rather than the
+   ambiguous "pressed" a toggle button reports. */
+.awsh-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--well);
+  color: var(--muted);
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+/* State by shape as well as by colour: the chosen one grows a tick, so "which is on"
+   survives a colour-blind reader, a washed-out accent and the light theme alike. */
+.awsh-pick[aria-checked="true"]::before,
+.awsh-pick[aria-pressed="true"]::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 4px;
+  border-left: 2px solid var(--volt);
+  border-bottom: 2px solid var(--volt);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+.awsh-pick:hover {
+  color: var(--text);
+  border-color: var(--muted-3);
+}
+.awsh-pick[aria-checked="true"],
+.awsh-pick[aria-pressed="true"] {
+  background: var(--raise);
+  border-color: var(--volt);
+  color: var(--text);
+}
+.awsh-pick:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+/* The paint chart. Square, because `--radius-round` is reserved for the person badge
+   and the progress bar, and because these are chips off a colour card, not avatars.
+   The hit area is 44px; the chip itself is 26px with the ink tick for the chosen one.
+   The literal colour belongs here and nowhere else - it has to show the hue on offer,
+   not the hue currently applied, so it arrives as `--sw` from `src/lib/prefs.ts`. */
+.awsh-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.awsh-swatch::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius);
+  background: var(--sw);
+  border: 1px solid var(--line-strong);
+}
+.awsh-swatch:hover::before {
+  border-color: var(--text);
+}
+.awsh-swatch[aria-pressed="true"]::before {
+  border: 2px solid var(--text);
+}
+/* State by shape as well as colour: a tick nobody with a colour vision deficiency can
+   miss, drawn in ink dark enough to read on all six chips. */
+.awsh-swatch[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 11px;
+  height: 6px;
+  border-left: 2px solid color-mix(in oklab, var(--sw) 12%, black);
+  border-bottom: 2px solid color-mix(in oklab, var(--sw) 12%, black);
+  transform: rotate(-45deg) translateY(-1px);
+}
+.awsh-swatch:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+.awsh-range-row {
+  display: grid;
+  gap: 4px;
+}
+.awsh-range-label {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+.awsh-range {
+  width: 100%;
+  accent-color: var(--volt);
+  cursor: pointer;
+}
+.awsh-sample {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.awsh-reset {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+}
+.awsh-reset[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/*
+ * The translation warning. A tinted box with a 12px radius was the one soft corner in
+ * the panel; it is a hazard bar instead - same amber edge the notices use elsewhere,
+ * square, so "read this carefully" is carried by the edge and not by a rounded bubble.
+ */
+.awsh-translate {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warn);
+  background: var(--warn-dim);
+  border-radius: var(--radius);
+  padding: var(--sp-2);
+  color: var(--warn-soft);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.awsh-translate b {
+  font-weight: 700;
+}
+.awsh-translate-note {
+  margin: var(--sp-1) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  line-height: 1.55;
+}
+
+/* ---------------------------------------------------------------- reading aids
+ *
+ * The progress bar fills with `scaleX`, not `width`: animating a layout property on
+ * every scroll event is how a guide becomes a slide show on a phone. `transform-origin`
+ * pins it to the left edge, and the bar is one of the two things allowed a round radius.
+ */
+.awsh-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  width: 100%;
+  height: 2px;
+  transform-origin: 0 50%;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--volt) 60%, transparent),
+    var(--volt)
+  );
+  border-radius: var(--radius-round);
+  pointer-events: none;
+  transition: transform 0.08s linear;
+}
+.awsh-top {
+  position: fixed;
+  right: 18px;
+  /* Clears the floating dock launcher so the two controls never stack on each other. */
+  bottom: calc(env(safe-area-inset-bottom) + 84px);
+  z-index: 70;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  /* Square: `--radius-round` is reserved for the person badge and the progress bar. */
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-head);
+  font-size: var(--fs-body);
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 var(--shade);
+}
+.awsh-top:hover {
+  border-color: var(--volt);
+  color: var(--volt);
+}
+.awsh-top:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+.awsh-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+  padding: var(--sp-2);
+  border: 1px solid color-mix(in oklab, var(--volt) 28%, var(--line));
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.awsh-hint-mark {
+  flex: none;
+  color: var(--volt);
+}
+.awsh-hint-text {
+  flex: 1;
+  min-width: 0;
+}
+.awsh-hint-close {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  font-size: var(--fs-sm);
+}
+
+/* ---------------------------------------------------------------- badges
+ *
+ * Tint and value stay inline in `Badge.tsx` because they come from data; the scale and
+ * the rhythm come from here. Both used sizes were below the 12px floor.
+ */
+.awsh-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--volt);
+  font-family: var(--font-mono);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.awsh-kind-glyph {
+  font-size: var(--fs-kicker);
+  line-height: 1;
+}
+.awsh-conf {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.awsh-conf-track {
+  flex: 1;
+  min-width: 54px;
+  height: 5px;
+  overflow: hidden;
+  border-radius: var(--radius-round);
+  background: var(--raise);
+}
+.awsh-conf-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-round);
+  transform-origin: 0 50%;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.awsh-conf-val {
+  flex: none;
+  min-width: 30px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  text-align: right;
+}
+/* A word instead of a percentage needs the wider column, or the numbers in the list stop
+   lining up - which is the whole reason the figure is monospaced. */
+.awsh-conf-val.is-word {
+  min-width: 62px;
+}
+
+/* ---------------------------------------------------------------- phones
+ *
+ * 44px is the touch floor, not a style choice, and the system sheet's version of this
+ * block only reaches `button, a.btn` - a nav tab and a footer link are neither, and the
+ * header brand is an `a` too. Duplicated here deliberately so the shell keeps its tap
+ * targets even if that block moves.
+ */
+@media (max-width: 560px) {
+  .awsh-bar {
+    padding: 8px 14px 10px;
+    column-gap: var(--sp-1);
+  }
+  .awsh-brand {
+    font-size: 15px;
+    letter-spacing: 0.03em;
+  }
+  /* The number is on the row below the brand otherwise; the icon carries the accessible
+     name and the tooltip, so the action stays one tap and the bar stays one line. */
+  .awsh-call-num {
+    display: none;
+  }
+  .awsh-call {
+    padding: 0 10px;
+  }
+  /* The nav is DOM-second so a keyboard reaches the sections before the phone, which means
+     it needs this `order` to sit under the bar instead of beside it. Identity, call and the
+     one filled action stay on the first line, which is the line a thumb is already at. */
+  .awsh-nav {
+    order: 3;
+    flex: 1 1 100%;
+    margin-left: 0;
+    padding-top: var(--sp-1);
+    border-top: 1px solid var(--line-soft);
+    row-gap: 6px;
+  }
+  .awsh-nav .tab {
+    flex: 0 1 auto;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: var(--fs-kicker);
+  }
+  .awsh-nav .tab-account {
+    width: 44px;
+    height: 44px;
+    margin-left: 0;
+  }
+  .awsh-cta {
+    padding: 0 var(--sp-2);
+    font-size: var(--fs-meta);
+  }
+  .awsh-foot-inner,
+  .awsh-foot-legal {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .awsh-foot-inner {
+    gap: var(--sp-4);
+    padding-bottom: var(--sp-4);
+  }
+  .awsh-foot-legal {
+    padding-bottom: calc(var(--sp-6) + env(safe-area-inset-bottom));
+  }
+  .awsh-foot-legal-inner {
+    gap: 0 var(--sp-2);
+  }
+  .awsh-legal-lead {
+    flex: 1 1 100%;
+  }
+}
+
+/* 360px: nothing may hang past the edge. The grid tracks are all minmax(0, 1fr) and the
+   brand is allowed to give way rather than push the page sideways. */
+@media (max-width: 400px) {
+  .awsh-brand {
+    font-size: 14px;
+  }
+  .awsh-nav .tab {
+    padding: 0 var(--sp-1);
+  }
+  .awsh-nav .tab-dot {
+    display: none;
+  }
+  .awsh-cta {
+    padding: 0 var(--sp-1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .awsh-header,
+  .awsh-progress,
+  .awsh-conf-fill {
+    transition: none;
+  }
+}
+/* The reader's own switch, which the site applies as an attribute on <html>. */
+[data-motion="off"] .awsh-progress,
+[data-motion="off"] .awsh-conf-fill,
+[data-motion="off"] .awsh-header,
+[data-motion="calm"] .awsh-progress {
+  transition: none;
+}
+
+/* Controls that are chrome, not content, stay out of a printed work order. */
+@media print {
+  .awsh-dock,
+  .awsh-top,
+  .awsh-progress,
+  .awsh-hint {
+    display: none;
+  }
+}

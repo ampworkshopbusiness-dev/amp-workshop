@@ -55,11 +55,11 @@ export function ControllerBoard({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         <defs>
           <Hatch id="board-scar" color={DANGER} gap={4} width={1} />
         </defs>
-        <rect x="24" y="34" width="180" height="120" rx="10" fill="var(--well)" stroke={FRAME} strokeWidth="1.5" />
+        <rect x="24" y="34" width="180" height="120" rx="4" fill="var(--well)" stroke={FRAME} strokeWidth="1.5" />
         {Mono(34, 30, "controller", "var(--muted-2)")}
         {Mono(230, 30, "motor", "var(--muted-2)")}
 
@@ -263,13 +263,13 @@ export function CurrentLimits({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         <defs>
           <Hatch id="limits-shortfall" color={DANGER} gap={5} width={1.2} />
         </defs>
         {/* Battery pack with cells */}
         <g>
-          <rect x="20" y="40" width="100" height="110" rx="8" fill="var(--well)" stroke={FRAME} />
+          <rect x="20" y="40" width="100" height="110" rx="4" fill="var(--well)" stroke={FRAME} />
           <text x="70" y="30" textAnchor="middle" fill={VOLT} fontSize="9.5" fontFamily="var(--font-mono)" style={{ textTransform: "uppercase" }}>
             battery
           </text>
@@ -495,11 +495,11 @@ export function ConfigParams({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         <defs>
           <Hatch id="cutoff-dead" color={DANGER} gap={5} width={1} />
         </defs>
-        <rect x="34" y="30" width="252" height="122" rx="8" fill="var(--well)" stroke={FRAME} />
+        <rect x="34" y="30" width="252" height="122" rx="4" fill="var(--well)" stroke={FRAME} />
         {Mono(38, 26, "battery voltage", "var(--art-3)")}
         {Mono(250, 168, "distance →", "var(--art-3)")}
 
@@ -664,17 +664,17 @@ export function BluetoothLink({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         {/* phone */}
-        <rect x="26" y="66" width="34" height="60" rx="6" fill="var(--well)" stroke={BLUE} strokeWidth="1.5" />
+        <rect x="26" y="66" width="34" height="60" rx="4" fill="var(--well)" stroke={BLUE} strokeWidth="1.5" />
         <rect x="31" y="74" width="24" height="40" rx="2" fill={broken === 1 ? "var(--danger-dim)" : "var(--raise)"} stroke={FRAME} />
 
         {/* adapter dongle */}
-        <rect x="136" y="80" width="30" height="30" rx="5" fill="var(--well)" stroke={broken === 3 ? DANGER : PINK} strokeWidth="1.5" />
+        <rect x="136" y="80" width="30" height="30" rx="4" fill="var(--well)" stroke={broken === 3 ? DANGER : PINK} strokeWidth="1.5" />
         <path d="M140 110 v10 M162 110 v10" stroke={STRUCT} strokeWidth="2" />
 
         {/* controller */}
-        <rect x="238" y="66" width="46" height="58" rx="6" fill="var(--well)" stroke={broken === 3 ? DANGER : VOLT} strokeWidth="1.5" />
+        <rect x="238" y="66" width="46" height="58" rx="4" fill="var(--well)" stroke={broken === 3 ? DANGER : VOLT} strokeWidth="1.5" />
         {Array.from({ length: 4 }).map((_, i) => (
           <line key={i} x1={246 + i * 9} y1="74" x2={246 + i * 9} y2="86" stroke={FRAME} strokeWidth="2" />
         ))}
