@@ -133,7 +133,7 @@ export function SettingsDock() {
 
           <Group
             title="Sound & feel"
-            note="Nothing plays before you touch the page - the browser would refuse it anyway. Muting from the speaker button works from anywhere on the site."
+            note="Sound starts off. Turn it on here or with the speaker button; nothing plays until you do, and the speaker button mutes it from anywhere on the site."
           >
             <Choices label="Sound">
               <Pick on={prefs.sound} label="Sound on" onClick={() => setPrefs({ sound: true })} />
