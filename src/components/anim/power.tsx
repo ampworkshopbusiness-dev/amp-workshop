@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { SceneProps } from "./types";
 import { Caption, Controls, Fade, Knob, Picks, Readout, clamp, ramp, useDemo, useReplay } from "./kit";
 import { Hatch } from "./lighting";
@@ -30,6 +30,10 @@ export function BatteryPack({ fault, label, compact }: SceneProps) {
   const [charge, setCharge] = useState(initial.charge);
   const [load, setLoad] = useState(initial.load);
   const [weakAt, setWeakAt] = useState(initial.weak);
+  /* The pack can appear twice on one page (the service band and the how-it-runs scene).
+     A fixed pattern id would be duplicated in the DOM and both fills would point at the
+     first definition; useId keeps each instance's hatch its own. */
+  const sagId = `sag-band-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   const groups = 10;
 
@@ -69,7 +73,7 @@ export function BatteryPack({ fault, label, compact }: SceneProps) {
     <>
       <svg viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         <defs>
-          <Hatch id="sag-band" color={WARN} gap={3.5} width={0.8} />
+          <Hatch id={sagId} color={WARN} gap={3.5} width={0.8} />
         </defs>
         <rect x="26" y="46" width="268" height="96" rx="4" fill="var(--well)" stroke={FRAME} />
         {Array.from({ length: groups }).map((_, i) => {
@@ -93,7 +97,7 @@ export function BatteryPack({ fault, label, compact }: SceneProps) {
               {/* the volts the load is taking off: a hatched gap, not a wobble */}
               {loss > 0.7 && (
                 <>
-                  <rect x={x + 2} y={126 - atRest} width="14" height={loss} fill="url(#sag-band)" />
+                  <rect x={x + 2} y={126 - atRest} width="14" height={loss} fill={`url(#${sagId})`} />
                   <path
                     d={`M${x + 2} ${(126 - atRest).toFixed(1)} H${x + 16}`}
                     stroke={WARN}
