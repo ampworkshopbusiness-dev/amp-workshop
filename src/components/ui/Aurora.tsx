@@ -249,6 +249,9 @@ export function Aurora() {
           const el = entry.target as HTMLElement;
           io.unobserve(el);
           if (!motionFull()) continue;
+          /* Leaf text only: a container that happens to carry a number-shaped attribute must
+             never have its children replaced by a count-up string. */
+          if (el.children.length > 0) continue;
           const raw = el.dataset.count ?? el.textContent ?? "";
           const m = /^(\D*?)(\d+(?:\.\d+)?)(.*)$/.exec(raw.trim());
           if (!m) continue;
@@ -276,7 +279,7 @@ export function Aurora() {
     );
     const seen = new WeakSet<HTMLElement>();
     const scan = () => {
-      for (const el of Array.from(document.querySelectorAll<HTMLElement>(".rd-fact-n, [data-count]"))) {
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>(".rd-fact-n"))) {
         if (seen.has(el)) continue;
         seen.add(el);
         io.observe(el);
