@@ -9,6 +9,7 @@ import { Scene } from "../components/anim/Scene";
 import { rich } from "../components/ui/Rich";
 import { SeverityChip, severityOf } from "../components/ui/Badge";
 import { useSeo } from "../lib/useSeo";
+import { morphFrom } from "../lib/transitions";
 import { pageMeta } from "../config/pages";
 
 /**
@@ -390,7 +391,9 @@ export function Library() {
                           {s.questions.length} {copy.library.checksCount}
                         </span>
                       </div>
-                      <h3 className="t-h3">{s.title}</h3>
+                      {/* The title is the shared element, so the id lives here and the click
+                          handler lives on the link: the button's box says nothing about the h1. */}
+                      <h3 className="t-h3" data-morph={s.slug}>{s.title}</h3>
                       <p className="t-sm" style={{ margin: "8px 0 13px" }}>
                         {rich(s.blurb)}
                       </p>
@@ -406,6 +409,7 @@ export function Library() {
                           to={`/guide/${s.slug}`}
                           className={lead ? "btn btn-ghost" : "linkish t-sm"}
                           style={lead ? { padding: "9px 15px", fontSize: 14 } : undefined}
+                          onClick={() => morphFrom(s.slug)}
                         >
                           {copy.library.readCta}
                         </Link>

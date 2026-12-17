@@ -407,7 +407,7 @@ export function Guide() {
       <ReadingProgress />
 
       <header className="rd-head">
-        <h1 className="t-h1 rd-h1">{symptom.guideTitle}</h1>
+        <h1 className="t-h1 rd-h1" data-morph={symptom.slug}>{symptom.guideTitle}</h1>
         <div className="rd-head-lede">
           {splitParagraphs(symptom.guideIntro, 62).map((chunk, i) => (
             <p key={i} className="rd-lede">
