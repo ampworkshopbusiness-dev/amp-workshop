@@ -263,12 +263,12 @@ export function Home() {
           a capped list cannot read as the whole thing. */}
       <AmbientReviews teaser />
 
-      <section className="page hmp-sec" id="service-area">
+      <section className="page hmp-sec" id="service-area" data-reveal="rise">
         <h2 className="t-kicker hmp-kicker hmp-tone--volt">{copy.home.areasKicker}</h2>
         <CoveragePanel />
       </section>
 
-      <section className="page hmp-sec">
+      <section className="page hmp-sec" data-reveal="wipe">
         <h2 className="t-kicker hmp-kicker hmp-tone--info">{copy.home.problemsKicker}</h2>
         <div className="amp-problems">
           {listed.map(({ c, list }) => (
@@ -293,7 +293,7 @@ export function Home() {
         <AlsoVehiclesNote />
       </section>
 
-      <section className="page hmp-sec hmp-sec--lead">
+      <section className="page hmp-sec hmp-sec--lead" data-reveal="deep">
         <p className="t-kicker hmp-kicker hmp-tone--violet">{copy.home.labsKicker}</p>
         {/* The note belongs beside the thing it describes, not under it. */}
         <div className="wizard-grid">
@@ -312,7 +312,7 @@ export function Home() {
         </div>
       </section>
 
-      <section className="page hmp-sec hmp-sec--lead">
+      <section className="page hmp-sec hmp-sec--lead" data-reveal="turn">
         <div className="card-plain hmp-split hmp-split-pad">
           <div className="hmp-col">
             <h2 className="t-h2 hmp-split-title">{copy.home.wontTitle}</h2>
@@ -339,7 +339,7 @@ export function Home() {
         </div>
       </section>
 
-      <section className="page hmp-sec hmp-sec--end">
+      <section className="page hmp-sec hmp-sec--end" data-reveal="rise">
         <div className="hmp-split">
           <div className="hmp-col">
             <h2 className="t-h2 hmp-split-title">{copy.home.correctionsTitle}</h2>
