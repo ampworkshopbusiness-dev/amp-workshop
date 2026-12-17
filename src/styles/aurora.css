@@ -879,6 +879,28 @@ html[data-motion="calm"] body .awsh-top {
   }
 }
 
+/* Tablet width (561-900px): the content column runs nearly edge to edge, so the
+   full-text docks sat on top of card corners and buttons. Trim them to 44px icon
+   buttons there; the accessible names stay on the buttons. */
+@media (min-width: 561px) and (max-width: 900px) {
+  html body .awsh-dock-stack {
+    gap: 6px;
+  }
+  html body .awsh-dock .awsh-dock-btn,
+  html body .md-dock .md-trigger {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  html body .awsh-dock .awsh-dock-btn .awsh-dock-text,
+  html body .md-dock .md-trigger .md-trigger-text {
+    display: none;
+  }
+}
+
 @media (prefers-contrast: more) {
   html body .aurora-bg i:nth-child(n),
   .aurora-spot {
