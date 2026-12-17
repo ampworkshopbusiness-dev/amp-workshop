@@ -1,0 +1,412 @@
+/*
+ * ---------------------------------------------------------------------------
+ * Amp Workshop — the pinned story sheet (lane: agent PINNED).
+ * ---------------------------------------------------------------------------
+ *
+ * Presentation for `src/components/fx/PinnedStory.tsx`. The script writes three things
+ * and stops: `data-ps-mode` on the section, the `is-active`/`is-past` classes on the
+ * steps, and two numeric custom properties — `--fx-p`, the damped 0..1 progress through
+ * the whole section, and `--fx-q`, progress inside the current step. Everything this file
+ * turns those into — pin geometry, cross-fades, drift, the meter — is decided here, so
+ * retuning the choreography is a CSS edit and never a diff in a component.
+ *
+ * Imported by the component itself (Vite dedupes; if the manager later hoists it into
+ * `main.tsx`, nothing changes but provenance). Loaded after `fx.css` in the bundle —
+ * it borrows `--fx-base`/`--fx-out`/`--fx-fast` from there and repeats them as fallbacks
+ * so the lane renders alone.
+ *
+ * The three laws, read at this sheet's scale:
+ *
+ * 1. COMPOSITOR ONLY. `transform` and `opacity` move. The rail fill is a `scaleX` of a
+ *    painted bar, never an animated `width`. No filter, no shadow, no top/left.
+ * 2. INTERRUPTIBLE. Step changes are class transitions, which retarget mid-flight — a
+ *    reader who flicks forward three steps and backs one never queues three fades.
+ * 3. STILL = COMPLETE. The default rendering — no `--fx-p`, no classes, no attributes — is
+ *    the ordinary stacked, numbered list. That is also the pre-rendered HTML. `pinned.css`
+ *    adds the *pin* on top of it and takes the whole thing back twice: once in JS (the
+ *    component never engages the pin against `mayMove()`) and once here, under both
+ *    `prefers-reduced-motion` and `html[data-motion="off"]`, as a stale-proof floor.
+ *
+ * The mobile gate is duplicated here on purpose: the JS refuses to set `pinned` below the
+ * breakpoint or on a coarse pointer, and this file makes the attribute inert anyway. An
+ * iOS toolbar resizing mid-scroll changes the sticky travel; a phone gets the list, so it
+ * cannot strand one.
+ */
+
+/* ================================================================== *
+ * 1. The stack — default, pre-rendered, and the still mode.
+ * ================================================================== */
+
+.ps {
+  /* Scroll travel the script's gate is measured against; also set in JS, and this is the
+     number the geometry actually uses. */
+  --ps-travel: 62vh;
+  /* The stage's own height. `svh` (small viewport) so an iOS toolbar sliding back in
+     cannot make the sticky box taller than what is visible; `vh` as the floor. */
+  --ps-stage: 100vh;
+  --ps-hold: var(--fx-base, 190ms);
+  --ps-out: var(--fx-out, cubic-bezier(0.22, 0.7, 0.2, 1));
+  --ps-tick: var(--fx-fast, 130ms);
+  /* How far the active scene leans across one step of `--fx-q`. Pure CSS taste. */
+  --ps-drift: 16px;
+
+  position: relative;
+  /* A pin needs room for the meter and the label; give them the section's rhythm. */
+  margin-block: var(--sp-5, 28px);
+}
+
+@supports (height: 100svh) {
+  .ps {
+    --ps-travel: 62svh;
+    --ps-stage: 100svh;
+  }
+}
+
+.ps-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4, 20px);
+}
+
+.ps-label {
+  margin: 0;
+}
+
+/* The meter is the part that must be legible with zero animation: numbers, then a rail,
+   then a dot per step. Hidden in the stack — there, the ordered list *is* the progress. */
+.ps-meter {
+  display: none;
+  margin: 0;
+  align-items: center;
+  gap: var(--sp-3, 14px);
+  /* The meter belongs to the pin; the stack shows the list instead. */
+}
+
+.ps-count {
+  flex: none;
+  font-size: var(--fs-meta, 0.8rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: var(--text-2);
+}
+
+.ps-count-now {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* A 2px rail, filled by `scaleX(--fx-p)` — transform only, never width. */
+.ps-track {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 2px;
+  background: var(--line, rgba(125, 139, 143, 0.35));
+  border-radius: var(--radius, 3px);
+  overflow: clip;
+}
+
+.ps-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--volt, #34d399);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--fx-p, 0));
+  will-change: transform;
+}
+
+.ps-dots {
+  flex: none;
+  display: inline-flex;
+  gap: 5px;
+}
+
+.ps-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-strong, rgba(125, 139, 143, 0.6));
+  transition:
+    transform var(--ps-tick) var(--ps-out),
+    opacity var(--ps-tick) var(--ps-out);
+  opacity: 0.6;
+}
+
+.ps-dot.is-on {
+  background: var(--volt, #34d399);
+  transform: scale(1.5);
+  opacity: 1;
+}
+
+/* A real ordered list, styled as one: markers come from `.ps-index`, not the UA. */
+.ps-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4, 20px);
+}
+
+.ps-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--sp-3, 14px);
+  row-gap: var(--sp-2, 10px);
+  align-items: start;
+  min-width: 0; /* a long unbreakable word must not widen the page */
+}
+
+.ps-index {
+  grid-column: 1;
+  grid-row: 1;
+  font-size: var(--fs-label, 0.72rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+  color: var(--volt, #34d399);
+  padding-top: 0.35em;
+}
+
+.ps-text {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ps-title {
+  margin: 0;
+  font-size: var(--fs-h3, 1.15rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.ps-body {
+  margin: 0;
+  font-size: var(--fs-body, 1rem);
+  line-height: 1.55;
+  color: var(--text-2);
+  max-width: 62ch;
+}
+
+/* Scenes size themselves; this only seats the strip under the words it illustrates. */
+.ps-scene {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  margin: 0;
+}
+
+/* ================================================================== *
+ * 2. The pin — desktop, fine pointer, motion allowed.
+ * ================================================================== */
+
+/* Mirrors the JS gate verbatim; a stale attribute can never pin a phone. */
+@media (min-width: 820px) and (pointer: fine) {
+  /*
+   * Reserve the entire scroll object before anything animates: one stage of pinned
+   * height, plus `--ps-count − 1` bands of travel. `calc` over an integer var — the
+   * count is structural data the stylesheet cannot know, the same exception `--tone`
+   * gets on the reading pages. Nothing below changes a box after first paint.
+   */
+  .ps[data-ps-mode="pinned"] {
+    min-height: calc(var(--ps-stage) + (var(--ps-count, 1) - 1) * var(--ps-travel));
+  }
+
+  .ps[data-ps-mode="pinned"] .ps-stage {
+    /*
+     * `position: sticky` is the whole mechanism — no scroll-jacking, no preventDefault,
+     * no library. The section is the tall scrollable object; the stage rides its top.
+     * Reverse scrolling, fast flicks that skip bands, and anchor teleports all fall out
+     * of the geometry because progress is re-derived from the rect every frame.
+     */
+    position: sticky;
+    top: 0;
+    height: var(--ps-stage);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    gap: var(--sp-4, 20px);
+    padding-block: var(--sp-4, 20px);
+    box-sizing: border-box;
+    overflow: clip; /* clips the drift band, never a scrollbar */
+  }
+
+  .ps[data-ps-mode="pinned"] .ps-label {
+    grid-row: 1;
+    /* One column for label, steps, meter — the story reads as a single object, so the
+       heading cannot hang off a different edge than the beats it introduces. */
+    justify-self: center;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .ps[data-ps-mode="pinned"] .ps-meter {
+    display: flex;
+    grid-row: 3;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  /*
+   * One grid cell for all steps: the stage height is set by the tallest beat once and
+   * never re-measures as the story advances. `visibility` gates tab order so a keyboard
+   * reader never lands on a faded-out scene's controls — and never leaves the section,
+   * because the pin is normal scroll: arrows scroll, Tab escapes.
+   */
+  .ps[data-ps-mode="pinned"] .ps-steps {
+    display: grid;
+    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 560px;
+    gap: 0;
+    justify-self: center;
+  }
+
+  .ps[data-ps-mode="pinned"] .ps-step {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: translate3d(0, var(--ps-rise, 18px), 0);
+    visibility: hidden;
+    pointer-events: none;
+    will-change: transform, opacity;
+    /*
+     * The outgoing beat is `is-past`: it leaves upward at half the distance, so forward
+     * and back read differently. `visibility` carries a delay on the way out (stay
+     * focusable until the fade finishes) and zero on the way in.
+     */
+    transition:
+      opacity var(--ps-hold) var(--ps-out),
+      transform var(--ps-hold) var(--ps-out),
+      visibility 0s linear var(--ps-hold);
+  }
+
+  .ps[data-ps-mode="pinned"] .ps-step.is-past {
+    --ps-rise: -10px;
+  }
+
+  .ps[data-ps-mode="pinned"] .ps-step.is-active {
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+
+  /*
+   * `--fx-q` scrubbing, the one place progress shows continuously instead of by state:
+   * the active scene leans a few px across its band while the words hold still. Reading
+   * text that translates per-frame is what makes pinned sections feel seasick; art can
+   * travel, prose cannot.
+   */
+  .ps[data-ps-mode="pinned"] .ps-step.is-active .ps-scene {
+    transform: translate3d(0, calc((var(--fx-q, 0) - 0.5) * var(--ps-drift)), 0);
+    will-change: transform;
+  }
+}
+
+/* ================================================================== *
+ * 3. Stillness — the undo, twice (the site's two ways of asking for none).
+ * ================================================================== */
+
+/*
+ * If the mode attribute is ever left stale — mid-transition, an odd embed, a bug in the
+ * gate — these blocks put every word back in the flow. Same undo, both paths, kept in
+ * step with `fx.css` §4. With motion gone the section degrades to the plain list, so it
+ * must also shed the reserved height: a tall sticky region with nothing pinned inside it
+ * is the exact failure that turns a story into a dead zone.
+ */
+
+@media (prefers-reduced-motion: reduce) {
+  .ps[data-ps-mode="pinned"] {
+    min-height: 0;
+  }
+  .ps[data-ps-mode="pinned"] .ps-stage {
+    position: static;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    padding-block: 0;
+  }
+  .ps[data-ps-mode="pinned"] .ps-meter {
+    display: none;
+  }
+  .ps[data-ps-mode="pinned"] .ps-steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4, 20px);
+    max-width: none;
+  }
+  .ps[data-ps-mode="pinned"] .ps-step,
+  .ps[data-ps-mode="pinned"] .ps-step.is-past,
+  .ps[data-ps-mode="pinned"] .ps-step.is-active {
+    grid-area: auto;
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+    pointer-events: auto;
+    will-change: auto;
+    transition: none;
+  }
+  .ps[data-ps-mode="pinned"] .ps-step.is-active .ps-scene,
+  .ps-fill {
+    transform: none;
+    will-change: auto;
+  }
+}
+
+html[data-motion="off"] .ps[data-ps-mode="pinned"] {
+  min-height: 0;
+}
+html[data-motion="off"] .ps[data-ps-mode="pinned"] .ps-stage {
+  position: static;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  padding-block: 0;
+}
+html[data-motion="off"] .ps[data-ps-mode="pinned"] .ps-meter {
+  display: none;
+}
+html[data-motion="off"] .ps[data-ps-mode="pinned"] .ps-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4, 20px);
+  max-width: none;
+}
+html[data-motion="off"] .ps[data-ps-mode="pinned"] .ps-step,
+html[data-motion="off"] .ps[data-ps-mode="pinned"] .ps-step.is-past,
+html[data-motion="off"] .ps[data-ps-mode="pinned"] .ps-step.is-active {
+  grid-area: auto;
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  will-change: auto;
+  transition: none;
+}
+html[data-motion="off"] .ps[data-ps-mode="pinned"] .ps-step.is-active .ps-scene,
+html[data-motion="off"] .ps-fill {
+  transform: none;
+  will-change: auto;
+}
+
+/*
+ * A focus-visible safety net with the pin: an active step's scene controls must not
+ * ride a per-frame translate while being operated. Cheap, and the same promise `fx.css`
+ * makes for tilts.
+ */
+@media (min-width: 820px) and (pointer: fine) {
+  .ps-step:focus-within .ps-scene {
+    transform: none;
+  }
+}

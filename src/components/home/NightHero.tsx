@@ -1,0 +1,200 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { site } from "../../data";
+import { copy } from "../../data/copy";
+import { readSentence, suggestFaults } from "../../engine/nlMatch";
+
+/**
+ * The opening sentence in the window's sign board.
+ *
+ * It is a real value in a real input, not a picture of one: the four signs below are the
+ * engine's answer to these exact words, so the first screen shows a diagnosis that already
+ * happened rather than an empty form waiting for credit. Clearing the field clears the block.
+ */
+const OPEN_SENTENCE = "motor cuts out under load";
+
+/**
+ * A cause summary, shortened to what the card actually has room for.
+ *
+ * The summaries are written for the diagnose page and average 119 characters against roughly
+ * 60 lines of room here. `-webkit-line-clamp` alone cuts mid-word — "under moto…" — which
+ * reads as a rendering bug on a sentence that is supposed to be the proof the tool works. So
+ * the sentence is shortened here, at the last whole word that fits, and the clamp stays as
+ * the backstop for a summary with no space in the budget.
+ */
+const CARD_FIT = 64;
+function clip(text: string): string {
+  if (text.length <= CARD_FIT) return text;
+  const head = text.slice(0, CARD_FIT + 1);
+  const at = Math.max(head.lastIndexOf(" "), head.lastIndexOf(","), head.lastIndexOf(";"));
+  /* A summary that runs 64 characters without a single space is not being clipped politely. */
+  const cut = at > CARD_FIT * 0.5 ? at : CARD_FIT;
+  return `${head.slice(0, cut).replace(/[,;:.]$/, "").trimEnd()}…`;
+}
+
+/** The amber run from the wordmark down to the window, and the broken segment short of it. */
+function CircuitTrace() {
+  return (
+    <svg className="nc-circuit" viewBox="0 0 470 440" aria-hidden="true" focusable="false">
+      <path className="nc-circuit-run" d="M20 4 V36 H120 V146 H350 V330" />
+      <path className="nc-circuit-flow" d="M20 4 V36 H120 V146 H350 V330" />
+      <path className="nc-circuit-break" d="M350 330 H462" />
+      <path className="nc-circuit-break" d="M120 366 H300" />
+      <path className="nc-circuit-break" d="M350 330 V424" />
+      {/* Laid over the last broken leg and faded in only when the diagnosis is complete, so
+          the circuit visibly closes instead of the page claiming an answer it did not get. */}
+      <path className="nc-circuit-close" d="M350 330 V424" />
+      <circle className="nc-node" cx="120" cy="36" r="7" />
+      <circle className="nc-node" cx="120" cy="146" r="7" />
+      <circle className="nc-node" cx="350" cy="146" r="7" />
+      <circle className="nc-node" cx="350" cy="330" r="7" />
+      <circle className="nc-node" cx="350" cy="424" r="7" />
+    </svg>
+  );
+}
+
+/** The workbench inside the lit window: bench, controller box, a bike, all line work. */
+function Bench() {
+  return (
+    <svg className="nc-bench" viewBox="0 0 260 120" aria-hidden="true" focusable="false">
+      <g className="nc-bench-line">
+        <path d="M18 78 H150 M30 78 V104 M138 78 V104 M18 62 H150 V78" />
+        <rect x="58" y="40" width="46" height="22" rx="4" />
+        <path d="M64 46 H98 M64 52 H86" />
+        <circle cx="196" cy="82" r="20" />
+        <circle cx="248" cy="82" r="20" />
+        <path d="M196 82 L216 56 H238 L248 82 M210 56 H226" />
+      </g>
+    </svg>
+  );
+}
+
+export function NightHero() {
+  const [sentence, setSentence] = useState(OPEN_SENTENCE);
+
+  /* The same offline matcher `/diagnose` runs: no model, no request, no money surface. */
+  const read = useMemo(
+    () => (sentence.trim() ? readSentence(sentence, site.brands) : null),
+    [sentence],
+  );
+  const suspects = useMemo(() => (read ? suggestFaults(read, 4) : []), [read]);
+  const leader = suspects[0];
+
+  const s = site.service;
+  const facts: [string, string][] = [
+    [`${s.clientsServed}+`, copy.home.facts.clients],
+    [`${s.modelsWorkedOn}+`, copy.home.facts.models],
+    [`$${s.hourlyRateUsd}/hr`, `+ $${s.calloutUsd} ${copy.home.facts.perVisit}`],
+  ];
+
+  return (
+    <section
+      className="nc-stage"
+      data-live={suspects.length ? "1" : undefined}
+      data-count={String(suspects.length)}
+    >
+      <div className="nc-sky" aria-hidden="true" />
+      <div className="nc-rain" aria-hidden="true" />
+      <div className="nc-skyline nc-skyline--left" aria-hidden="true" />
+      <div className="nc-skyline nc-skyline--right" aria-hidden="true" />
+      <div className="nc-road" aria-hidden="true">
+        <span className="nc-streak nc-streak--warm" />
+        <span className="nc-streak nc-streak--warm" />
+        <span className="nc-streak nc-streak--cool" />
+      </div>
+      <CircuitTrace />
+
+      <div className="nc-inner">
+        <h1 className="nc-h1">{copy.home.h1}</h1>
+
+        <div className="nc-window">
+          <div className="nc-frame">
+            <form
+              className="nc-sign"
+              onSubmit={(e) => e.preventDefault()}
+              data-urgent={read?.urgent ? "1" : undefined}
+            >
+              <label className="nc-sign-kicker" htmlFor="nc-symptom">
+                <span className="nc-tri" aria-hidden="true" />
+                {copy.home.signLabel}
+              </label>
+              <input
+                id="nc-symptom"
+                className="nc-input"
+                type="text"
+                value={sentence}
+                spellCheck={false}
+                autoComplete="off"
+                placeholder="motor cuts out under load"
+                onChange={(e) => setSentence(e.target.value)}
+              />
+            </form>
+            <Bench />
+            <div className="nc-floor" aria-hidden="true" />
+          </div>
+        </div>
+
+        <div className="nc-cta">
+          <Link to={leader ? `/diagnose?s=${leader.symptom.id}` : "/diagnose"} className="nc-btn nc-btn--go">
+            {copy.home.heroCtaDiagnose}
+          </Link>
+          <Link to="/service" className="nc-btn nc-btn--book">
+            {copy.home.heroCtaBook}
+          </Link>
+        </div>
+
+        {read?.urgent ? <p className="nc-urgent">{copy.diagnose.guess.urgentTitle}</p> : null}
+
+        <ol className="nc-signs" aria-label={copy.home.troubleshootTitle}>
+          {suspects.map((hit, i) => (
+            <li key={hit.cause.id}>
+              <Link
+                to={`/diagnose?s=${hit.symptom.id}`}
+                className={`nc-sign-card${i === 0 ? " is-live" : ""}`}
+              >
+                <span className="nc-rank" aria-hidden="true" />
+                <span className="nc-glyph" data-part={hit.cause.id} aria-hidden="true" />
+                <span className="nc-sign-head">
+                  <strong className="nc-sign-name">{hit.cause.name}</strong>
+                  <span className="nc-sign-odds">
+                    {hit.weak ? copy.diagnose.guess.weakLabel : `${Math.round(hit.chance * 100)}%`}
+                  </span>
+                </span>
+                <span className="nc-sign-line">{clip(hit.cause.summary)}</span>
+              </Link>
+            </li>
+          ))}
+          {suspects.length === 0 ? (
+            <li className="nc-sign-card nc-sign-card--empty">
+              <span className="nc-sign-name">{copy.home.emptySuspects}</span>
+              <span className="nc-sign-line">{copy.home.emptySuspectsNote}</span>
+            </li>
+          ) : null}
+        </ol>
+
+        <div className="nc-kiosk">
+          <span className="nc-lamp" aria-hidden="true" />
+          <dl className="nc-facts">
+            {facts.map(([v, l]) => (
+              <div key={l} className="nc-fact">
+                <dt className="nc-fact-l">{l}</dt>
+                <dd className="nc-fact-v">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        {/* The block signs itself the way the shop's own paperwork does: name, town. Both
+            values are the ones the rest of the site prints. */}
+        <div className="nc-signoff">
+          <span className="nc-signoff-rule" aria-hidden="true" />
+          <p className="nc-signoff-line">
+            <span className="nc-signoff-brand">{site.brand}</span>
+            <span className="nc-signoff-dot" aria-hidden="true" />
+            <span>{`${s.from}, CA`}</span>
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}

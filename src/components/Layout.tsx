@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { SettingsDock } from "./ui/SettingsDock";
 import { MessageDock } from "./ui/MessageDock";
 import { FxLayer } from "./ui/FxLayer";
+import { EasterEggs } from "./fx/EasterEggs";
 import type { CSSProperties, ReactNode } from "react";
 import { site } from "../data/categories";
 import { copy } from "../data/copy";
@@ -299,6 +300,9 @@ export function Layout({ children }: { children: ReactNode }) {
                 <circle cx="12" cy="7.8" r="3.6" />
                 <path d="M4.6 20.4c1.7-3.8 4.3-5.6 7.4-5.6s5.7 1.8 7.4 5.6" />
               </svg>
+              {/* Hidden everywhere but the night hero, where the bar's fifth control is a
+                  labelled pill. Same string as the accessible name, so nothing is invented. */}
+              <span className="tab-account-label">{copy.nav.account.label}</span>
             </NavLink>
           </nav>
           {/*
@@ -324,7 +328,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main key={pathname} className="fx-page amp-main awsh-main">
+      <main className="fx-page amp-main awsh-main">
         {children}
       </main>
 
@@ -418,6 +422,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <MessageDock />
       </div>
       <FxLayer />
+      <EasterEggs />
       {editing ? (
         <Suspense fallback={null}>
           <InlineEditor />

@@ -1,0 +1,282 @@
+/*
+ * ---------------------------------------------------------------------------
+ * Amp Workshop — the depth and arrival sheet.
+ * ---------------------------------------------------------------------------
+ *
+ * Everything the motion kernel drives: scroll reveals, the route hand-off, and the
+ * transforms that give a flat page a sense of layers. It is a separate file from
+ * `motion.css` on purpose — that sheet is the site's existing vocabulary for things that
+ * animate themselves once (a card appearing, a dash marching), and this one is for things
+ * that move because the reader moved. Different trigger, different owner, same three laws,
+ * which it inherits by reference rather than restating:
+ *
+ * 1. COMPOSITOR ONLY. `transform` and `opacity` and nothing else. No animated `box-shadow`,
+ *    no animated `filter` — a blurred shadow re-rasterises on every frame, which is the
+ *    fastest way to make a promising page feel like a bad one on a two-year-old phone.
+ *    Where a glow is wanted it is painted once and moved.
+ * 2. INTERRUPTIBLE, NEVER QUEUED. Arrivals are `fill-mode: both` animations on a class the
+ *    element gains once; the resting style is the finished state.
+ * 3. STILL = COMPLETE. `.fx-ready` is set by client code, so pre-rendered HTML — the crawler,
+ *    the first paint, a dead script — shows every element in its final position. Under
+ *    `prefers-reduced-motion` and `html[data-motion="off"]` this sheet contributes nothing
+ *    except a hairline of extra fade.
+ *
+ * Durations read the site's own `--amp-*` tokens from `motion.css` and fall back to the same
+ * numbers, so the sheet works if loaded before it, after it, or on its own.
+ */
+
+:root {
+  --fx-fast: var(--amp-fast, 130ms);
+  --fx-base: var(--amp-base, 190ms);
+  --fx-slow: var(--amp-slow, 340ms);
+  /* Arrivals get a longer, softer curve than interactions: entering is a statement, hover is not. */
+  --fx-out: var(--ease-out-soft, cubic-bezier(0.22, 0.7, 0.2, 1));
+  --fx-dist: 18px;
+}
+
+/* ================================================================== *
+ * 1. Scroll reveals.
+ * ================================================================== */
+
+/*
+ * The pre-state only exists while the observer is known to be alive. Read it as:
+ * "the code that could un-hide this element has already run".
+ */
+html.fx-ready [data-reveal] {
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+html.fx-ready [data-reveal="rise"],
+html.fx-ready [data-reveal] {
+  transform: translate3d(0, var(--fx-dist), 0);
+}
+
+html.fx-ready [data-reveal="fade"] {
+  transform: none;
+}
+
+html.fx-ready [data-reveal="wipe"] {
+  transform: translate3d(0, 10px, 0) scale(0.985);
+}
+
+/* A card that turns in is a page being read, not a curtain: 7deg, not 45. */
+html.fx-ready [data-reveal="turn"] {
+  transform: perspective(900px) rotateX(7deg) translate3d(0, 14px, 0);
+  transform-origin: 50% 100%;
+}
+
+html.fx-ready [data-reveal="deep"] {
+  transform: perspective(1100px) translate3d(0, 22px, -90px);
+}
+
+html.fx-ready [data-reveal].fx-in {
+  animation: fx-arrive var(--fx-slow) var(--fx-out) both;
+  animation-delay: var(--fx-delay, 0ms);
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes fx-arrive {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--fx-dist), 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/*
+ * Each kind takes its own departure distance, but every one of them ends at `transform:
+ * none`, so nothing here depends on an element's own transform being left alone.
+ */
+html.fx-ready [data-reveal="wipe"].fx-in {
+  animation-name: fx-wipe;
+}
+html.fx-ready [data-reveal="turn"].fx-in {
+  animation-name: fx-turn;
+}
+html.fx-ready [data-reveal="deep"].fx-in {
+  animation-name: fx-deep;
+}
+
+@keyframes fx-wipe {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fx-turn {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(7deg) translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fx-deep {
+  from {
+    opacity: 0;
+    transform: perspective(1100px) translate3d(0, 22px, -90px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A group needs a shared perspective for its children to turn in as one object. */
+[data-reveal-group] {
+  transform-style: preserve-3d;
+}
+
+/* ================================================================== *
+ * 2. The route hand-off.
+ * ================================================================== */
+
+/*
+ * React swaps the page node outright, so a route change is a cut: the header stays and the
+ * content below it teleports, which is the single clearest sign of a site built from
+ * templates. `.fx-stage` is the wrapper that makes it a hand-off instead — the outgoing
+ * document gives way and the incoming one settles into place.
+ */
+.fx-stage {
+  position: relative;
+}
+
+.fx-stage[data-fx-state="leaving"] {
+  animation: fx-give-way calc(var(--fx-fast) * 0.85) var(--fx-out) both;
+}
+
+.fx-stage[data-fx-state="entering"] {
+  animation: fx-settle var(--fx-base) var(--fx-out) both;
+}
+
+@keyframes fx-give-way {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.995);
+  }
+}
+
+@keyframes fx-settle {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(1.004);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The outgoing frame is held for ~120ms; it must not swallow clicks while it fades. */
+.fx-stage[data-fx-state="leaving"] {
+  pointer-events: none;
+}
+
+/*
+ * The shared element: a suspect card on `/diagnose` becomes the header of the guide it
+ * opens. The pair is joined by a transform on a cloned ghost, so the real card and the real
+ * heading never have to agree on anything except their boxes.
+ */
+.fx-morph {
+  position: fixed;
+  z-index: 90;
+  margin: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform-origin: 0 0;
+}
+
+/* ================================================================== *
+ * 3. Depth.
+ * ================================================================== */
+
+/*
+ * Parallax layers set `--fx-px`, `--fx-py` and `--fx-lift`; the sheet, not the script, owns
+ * the multiplier, so tuning the whole site's depth is one edit and not a search for magic
+ * numbers in components.
+ */
+.fx-depth {
+  transform: translate3d(
+    calc(var(--fx-px, 0) * var(--fx-kx, 1px)),
+    calc(var(--fx-py, 0) * var(--fx-ky, 1px)),
+    0
+  );
+  will-change: transform;
+}
+
+.fx-tilt {
+  transform: perspective(700px) rotateX(calc(var(--fx-py, 0) * -3deg))
+    rotateY(calc(var(--fx-px, 0) * 3deg)) translate3d(0, 0, 0);
+  transform-style: preserve-3d;
+}
+
+/* A child lifted out of a tilted parent, so the card and its badge are not coplanar. */
+.fx-lift {
+  transform: translate3d(0, 0, calc(var(--fx-lift, 0) * 1px));
+}
+
+/* ================================================================== *
+ * 4. Stillness.
+ * ================================================================== */
+
+/*
+ * One rule for both ways of asking for no motion. Pre-state suppression goes further than
+ * cancelling the animation: an element waiting below the fold is shown *now*, because "no
+ * motion" cannot mean "some of the page is missing until you scroll".
+ */
+@media (prefers-reduced-motion: reduce) {
+  html.fx-ready [data-reveal] {
+    opacity: 1;
+    transform: none;
+    will-change: auto;
+    animation: none;
+  }
+  .fx-stage,
+  .fx-morph {
+    animation: none !important;
+  }
+  .fx-depth,
+  .fx-tilt {
+    transform: none !important;
+  }
+}
+
+html[data-motion="off"] [data-reveal] {
+  opacity: 1 !important;
+  transform: none !important;
+  will-change: auto;
+  animation: none !important;
+}
+
+html[data-motion="off"] .fx-stage,
+html[data-motion="off"] .fx-morph {
+  animation: none !important;
+}
+
+html[data-motion="off"] .fx-depth,
+html[data-motion="off"] .fx-tilt {
+  transform: none !important;
+}
+
+/* A keyboard user should never be chasing a card that moved away from the pointer. */
+.fx-tilt:focus-within,
+.fx-depth:focus-within {
+  transform: none;
+}

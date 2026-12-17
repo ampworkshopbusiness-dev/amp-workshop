@@ -1,0 +1,384 @@
+/*
+ * ---------------------------------------------------------------------------
+ * Amp Workshop — the easter-egg sheet.
+ * ---------------------------------------------------------------------------
+ *
+ * Pairs with `src/components/fx/EasterEggs.tsx`, which draws these nodes into one fixed,
+ * inert layer at the app root. Nothing here is a layout concern: every node is
+ * `pointer-events: none`, positioned once by script, and removed by its own animation end.
+ *
+ * The same three laws as the rest of the motion work, inherited rather than restated:
+ *
+ * 1. Transform and opacity only. No animated blur, no animated shadow, no `background-position`
+ *    on anything in this sheet — the rain is nine moved lines, not a repainted gradient.
+ * 2. One node per trigger, self-removing. Re-triggering is capped by the script's live count,
+ *    so nothing stacks into a queue.
+ * 3. Still means complete. With reduced motion or `html[data-motion="off"]`, the drawing
+ *    appears in place, holds, and leaves. The joke survives; only the travel goes.
+ *
+ * Colour: nothing in here hardcodes an ink. Each node inherits the page's `--text-2` and the
+ * script overwrites it with the *host element's own computed colour*, so a drawing on the
+ * night scene wears the scene's silver and a drawing in a guide wears the guide's ink. Both
+ * themes are legible because each is drawn in the colour already sitting under it.
+ *
+ * Durations read `--amp-*` from `motion.css` and fall back to the same numbers, so this sheet
+ * works before that file, after it, or alone.
+ */
+
+.egg-layer {
+  position: fixed;
+  inset: 0;
+  /* Under the dock (70), dialogs and the spark layer (80–90); over page content. */
+  z-index: 55;
+  pointer-events: none;
+  color: var(--text-2, currentColor);
+}
+
+.egg-node {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  color: inherit;
+  will-change: transform, opacity;
+}
+
+.egg-node svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* =========================================================== *
+ * 1. The torque figure. One quarter-turn of a beam wrench and
+ *    the click marks: stop when it clicks, do not add the last
+ *    tenth because it felt loose. That is the whole job.
+ * =========================================================== */
+
+.egg-torque {
+  animation: egg-fade 900ms var(--amp-io, ease-in-out) both;
+}
+.egg-torque svg {
+  transform-origin: 68% 90%;
+  animation: egg-click 620ms var(--amp-out, ease-out) 60ms both;
+}
+.egg-ticks {
+  opacity: 0;
+  animation: egg-tick 420ms var(--amp-out, ease-out) 400ms both;
+}
+
+@keyframes egg-click {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  46% {
+    transform: translate3d(0, 0, 0) rotate(15deg);
+  }
+  62% {
+    transform: translate3d(0, -1px, 0) rotate(-2deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+@keyframes egg-tick {
+  0%,
+  30% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+}
+.egg-ticks {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* =========================================================== *
+ * 2. Pressure at the top of the band. The tube leaves the
+ *    tyre and flops off up-right; 75 psi is a bench figure for
+ *    a road casing, not for what is bolted to that hub.
+ * =========================================================== */
+
+.egg-tube {
+  animation: egg-tube 1100ms var(--amp-out, cubic-bezier(0.22, 0.7, 0.2, 1)) both;
+}
+@keyframes egg-tube {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) rotate(-8deg) scale(0.86);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(5px, -8px, 0) rotate(4deg) scale(1);
+  }
+  56% {
+    opacity: 1;
+    transform: translate3d(17px, -32px, 0) rotate(24deg) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(34px, -72px, 0) rotate(52deg) scale(0.94);
+  }
+}
+
+/* =========================================================== *
+ * 3. Water in the symptom box. The street answers.
+ * =========================================================== */
+
+.egg-water {
+  /* A life span, not a fade: the streaks own their own opacity. */
+  opacity: 1;
+  animation: egg-keep 1000ms linear both;
+}
+.egg-rain {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.egg-rain i {
+  position: absolute;
+  top: 0;
+  left: var(--sx, 12%);
+  width: 1.4px;
+  height: var(--sh, 42px);
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0;
+  animation: egg-fall 620ms linear var(--sd, 0ms) both;
+}
+@keyframes egg-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -60%, 0);
+  }
+  24% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-11px, 420%, 0);
+  }
+}
+@keyframes egg-keep {
+  from,
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* A single droplet, for a page with no night scene, or a reader who already knows. */
+.egg-drop {
+  animation: egg-fade 1000ms var(--amp-io, ease-in-out) both;
+}
+.egg-drop svg {
+  animation: egg-run 900ms var(--amp-out, ease-out) both;
+}
+@keyframes egg-run {
+  0% {
+    transform: translate3d(0, -14px, 0) scale(0.8);
+  }
+  40% {
+    transform: translate3d(0, 4px, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(0, 16px, 0) scale(0.94);
+  }
+}
+
+/* =========================================================== *
+ * 4. The rag. Wipes across the corner of the field and goes:
+ *    the first check on nearly every visit is a clean connector.
+ * =========================================================== */
+
+.egg-rag {
+  animation: egg-rag 980ms var(--amp-io, ease-in-out) both;
+}
+@keyframes egg-rag {
+  0% {
+    opacity: 0;
+    transform: translate3d(26px, 6px, 0) rotate(7deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translate3d(6px, 0, 0) rotate(2deg);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(-34px, -2px, 0) rotate(-7deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-70px, 3px, 0) rotate(-2deg);
+  }
+}
+
+/* =========================================================== *
+ * 5. The nameplate. One bike, one pack, one stool: the whole
+ *    workshop, and there is exactly one of each.
+ * =========================================================== */
+
+.egg-bike {
+  animation: egg-arrive 1500ms var(--amp-out, cubic-bezier(0.22, 0.7, 0.2, 1)) both;
+}
+@keyframes egg-arrive {
+  0% {
+    opacity: 0;
+    transform: translate3d(-74px, 0, 0) rotate(-2deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(-46px, -2px, 0) rotate(2deg);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(2px, 0, 0) rotate(-1deg);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+
+.egg-pack,
+.egg-stool {
+  animation: egg-set 1200ms var(--amp-out, ease-out) both;
+}
+.egg-pack {
+  animation-delay: 300ms;
+}
+.egg-stool {
+  animation-delay: 620ms;
+}
+@keyframes egg-set {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -28px, 0) rotate(-5deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) rotate(2deg);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) rotate(0deg);
+  }
+  84% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* The shared in-and-out for anything that only needs to be seen, not travelled. */
+@keyframes egg-fade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 3px, 0);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+/* ================================================================== *
+ * Stillness. Same drawings, no travel, same self-removal — an egg that
+ * only exists when things are allowed to move is an egg nobody finds.
+ * `is-still` is what the script sets from `mayMove()`; the two static
+ * selectors below are the same verdict read straight off the document,
+ * for a node that was created a frame before the switch flipped.
+ * ================================================================== */
+
+.egg-node.is-still,
+html[data-motion="off"] .egg-node {
+  animation: egg-hold 900ms linear both !important;
+  animation-delay: 0ms !important;
+  will-change: opacity;
+}
+.egg-node.is-still.egg-water,
+html[data-motion="off"] .egg-node.egg-water {
+  animation: egg-keep 900ms linear both !important;
+}
+.egg-node.is-still svg,
+html[data-motion="off"] .egg-node svg {
+  animation: none !important;
+  transform: none !important;
+}
+.egg-node.is-still .egg-ticks,
+html[data-motion="off"] .egg-node .egg-ticks {
+  animation: none !important;
+  opacity: 0.9;
+  transform: none !important;
+}
+.egg-node.is-still .egg-rain i,
+html[data-motion="off"] .egg-node .egg-rain i {
+  animation: none !important;
+  opacity: 0.42;
+  transform: none !important;
+}
+@keyframes egg-hold {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  84% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .egg-node {
+    animation: egg-hold 900ms linear both !important;
+    animation-delay: 0ms !important;
+    will-change: opacity;
+  }
+  .egg-node.egg-water {
+    animation: egg-keep 900ms linear both !important;
+  }
+  .egg-node svg {
+    animation: none !important;
+    transform: none !important;
+  }
+  .egg-node .egg-ticks {
+    animation: none !important;
+    opacity: 0.9;
+    transform: none !important;
+  }
+  .egg-node .egg-rain i {
+    animation: none !important;
+    opacity: 0.42;
+    transform: none !important;
+  }
+}
+
+/* Nobody should get a workshop in a printed estimate. */
+@media print {
+  .egg-layer {
+    display: none !important;
+  }
+}

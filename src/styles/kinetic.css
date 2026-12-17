@@ -1,0 +1,236 @@
+/*
+ * ---------------------------------------------------------------------------
+ * Amp Workshop — the kinetic type sheet.
+ * ---------------------------------------------------------------------------
+ *
+ * Owned by agent KINETIC, and deliberately narrow: this file describes *structure* for the
+ * units `src/components/fx/Kinetic.tsx` splits a string into, and nothing else. It sets no
+ * font, no size, no tracking, no colour, no margin, no padding, and no `display` on the host
+ * element — the heading's typography belongs to `night-city.css` and the page sheets, and a
+ * motion file that edits type is how a redesign ends up with two opinions about the same h1.
+ * If a rule here could change a box, it is wrong.
+ *
+ * The three laws from `motion.css` / `fx.css`, as they apply to text:
+ *
+ * 1. COMPOSITOR ONLY. Only `transform` and `opacity` move, and only on the unit inside its
+ *    container. The container `.k-line` is the mask and never translates; the host never
+ *    translates either, so a heading's position is a fact about the document, not a frame.
+ * 2. INTERRUPTIBLE, NEVER QUEUED. There is exactly one clock per instance (`onFrame` in
+ *    `src/lib/motion.ts`), and re-arming retargets it. No `animation-name` stacking, no
+ *    `setTimeout` chain that assumes the last run finished.
+ * 3. STILL = COMPLETE. Nothing in this sheet has a pre-state. The resting style of every unit
+ *    IS the finished state, and the hidden start position exists only as an inline style that
+ *    client code writes for itself, after the motion policy has already said yes. Dead script,
+ *    `prefers-reduced-motion`, `html[data-motion="off"]`, `html[data-motion="calm"]` and the
+ *    crawler's first paint therefore all show the whole string, in place, styled normally.
+ *    The `!important` blocks in section 5 are a belt for the case where the reader flips the
+ *    switch mid-flight and a stale inline transform is left behind — a stylesheet `!important`
+ *    does beat an inline style, which is the only reason that works.
+ *
+ * WHAT IS NOT HERE, AND WHY.
+ *
+ * Per-character stagger ("wave in") is not implemented. It is the default flourish of every
+ * generated site: a heading dissolving into 34 letters that each bob on their own timing reads
+ * as decoration bolted onto text, and it is unreadable while it happens. This lane animates a
+ * line, or a word, as one object. The brief's "letter text animation" is answered instead by
+ * `.kx-rule-line` — a hairline that draws itself left to right, which is what a person with a
+ * straightedge and a pencil actually does — and by the mask's hard edge, which reveals glyphs
+ * progressively along a line without treating them as confetti.
+ *
+ * A literal "scribe" — characters revealed by a moving clip edge — was declined on the laws.
+ * A moving edge over glyphs needs either an animated `clip-path`/`mask-position` (paint per
+ * frame, explicitly outside the compositor budget) or an opaque cover slid across the text
+ * (which requires the background to be one flat colour, and the hero's background is a painted
+ * gradient sky with rain over it). `scaleX()` on a mask container does not move the edge, and
+ * `scaleX()` on the glyphs themselves stretches the letterforms. Doing it honestly costs the
+ * first law, so the effect is not shipped. The rule is the honest version of the same gesture.
+ */
+
+/* ================================================================== *
+ * 1. Line mask.
+ * ================================================================== */
+
+/*
+ * One block per visual line. `display: block` is the only layout-affecting declaration in this
+ * file, and it is safe precisely because the component puts a break here only when it has
+ * measured that the browser already broke the line there — or when the author asked for the
+ * break and it shipped in the prerendered HTML too.
+ */
+.kx .k-line {
+  display: block;
+}
+
+/*
+ * The mask needs to breathe past the line box, or a condensed display face at `line-height:
+ * 1.04` gets its caps and descenders sliced off *at rest*, which is a rendering bug wearing a
+ * motion costume. `clip-margin` extends the clip rectangle without touching the box, so the
+ * heading's height is untouched. `overflow: clip` (not `hidden`) matters: `hidden` makes the
+ * line a scroll container, which is focusable by keyboard and can be scrolled by a stray
+ * trackpad gesture.
+ *
+ * The whole block is gated on `clip-margin` support because Firefox ships `overflow: clip`
+ * without it. Without headroom, a mask clips ink; so where it is unsupported there is no mask,
+ * and the component switches to a short rise with a fade (`SOFT_TRAVEL`) instead. Nothing
+ * about the resting position changes either way.
+ *
+ * Headroom defaults to `0.22em`. The arithmetic: a condensed grotesque's own vertical metrics
+ * are typically ~1.25–1.30em of ascent+descent against this hero's 1.04em line box, so roughly
+ * 0.13em of ink hangs outside the box before punctuation is considered; 0.22em covers it. That
+ * number is an estimate from the metric ranges a self-hosted variable face usually ships, NOT
+ * something read off `sofia-extra-cond.woff2` — the one value here that needs a real browser
+ * look, which is exactly why it is a variable. Raise `--k-clip` (or the `clip` prop) if caps or
+ * commas clip, lower it if a travelling line bleeds onto its neighbour.
+ *
+ * The same two numbers are why the component's default travel is 122% of a unit's own box rather
+ * than 100%: a masked line has to start clear of its box *and* clear of the mask that overshoots
+ * it by `--k-clip` (0.22 / 1.04 ≈ 21%). Change one, change the other — `clip` and `distance`.
+ */
+@supports (clip-margin: 0.2em) {
+  .kx-mask .k-line {
+    overflow: hidden;
+    overflow: clip;
+    clip-margin: var(--k-clip, 0.22em) 0;
+  }
+}
+
+/* The unit is what moves. A plain block, no padding, no border, no overflow: an inline-block or
+   a padded box here would change the baseline the owner's type sits on. */
+.kx .k-unit {
+  display: block;
+}
+
+/* ================================================================== *
+ * 2. Words.
+ * ================================================================== */
+
+/*
+ * Words are inline-blocks with real space text nodes *between* them — never inside them, never
+ * `&nbsp;`. A space inside an inline-block is counted in its shrink-to-fit width and survives at
+ * the end of a wrapped line, which moves wrap points; outside, it collapses, breaks, and flushes
+ * the way the unsplit text did.
+ *
+ * `vertical-align: baseline` is stated rather than trusted, and there is deliberately no
+ * padding, border, or overflow here: any of those would re-anchor the box's baseline to its
+ * bottom margin edge and the line would ride up. The component refuses to use this mode when the
+ * parent adds break points inside words (`overflow-wrap: anywhere`, `word-break`, `hyphens`),
+ * because then a box would be an unbreakable unit.
+ */
+.kx .k-word {
+  display: inline-block;
+  vertical-align: baseline;
+}
+
+/* ================================================================== *
+ * 3. During a run only.
+ * ================================================================== */
+
+/*
+ * Layer promotion is scoped to the window the motion is actually in, and dropped the moment it
+ * settles — `will-change` left on 40 spans is a memory tax the phone pays for the whole visit.
+ */
+.kx.is-run .k-unit,
+.kx.is-run .kx-rule-line {
+  will-change: transform;
+}
+
+/*
+ * The scribe mark. Absolutely positioned so it takes no space in the heading and cannot shift a
+ * line; `aria-hidden` in the markup, because it is a stroke, not a word. It paints in
+ * `currentColor`, so it is the heading's own ink in either theme — no hardcoded colour, nothing
+ * that only survives on the dark page.
+ *
+ * The host gains `position: relative` only on instances that ask for a rule, since taking a
+ * heading out of static positioning is the one layout-adjacent thing this sheet can do.
+ */
+.kx-rule {
+  position: relative;
+}
+.kx-rule-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.18em;
+  height: 1px;
+  transform-origin: 0 50%;
+  background: currentColor;
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+/* ================================================================== *
+ * 4. Numeric readouts.
+ * ================================================================== */
+
+/*
+ * The final value is the in-flow text; the rolling value is an overlay on top of it. Width is
+ * therefore reserved by the answer before the first frame, and nothing a digit does can move
+ * the row. `tabular-nums` plus the site's mono fallback keeps every glyph pair the same width,
+ * so the two layers sit exactly on each other.
+ *
+ * `visibility: hidden` (not `display: none`) during a roll: the box has to stay in flow or the
+ * reservation is lost and the whole point of the component goes with it.
+ */
+.kx-count {
+  position: relative;
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  white-space: nowrap;
+}
+.kx-count.is-rolling .kx-count-final {
+  visibility: hidden;
+}
+.kx-count-live {
+  position: absolute;
+  inset: 0;
+  text-align: inherit;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  pointer-events: none;
+}
+
+/* ================================================================== *
+ * 5. Stillness.
+ * ================================================================== */
+
+/*
+ * Both ways of asking for no motion, plus `calm`, which the settings panel describes as
+ * "keeps the press and the number roll, drops the entrances". So the entrances are killed here
+ * and the counter is not: a figure that has to arrive at a value is information, a headline that
+ * bounces is not.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .kx .k-unit {
+    transform: none !important;
+    opacity: 1 !important;
+    will-change: auto;
+  }
+  .kx-rule-line {
+    transform: none !important;
+  }
+  .kx-count-live {
+    display: none !important;
+  }
+}
+
+html[data-motion="off"] .kx .k-unit {
+  transform: none !important;
+  opacity: 1 !important;
+  will-change: auto;
+}
+html[data-motion="off"] .kx-rule-line {
+  transform: none !important;
+}
+html[data-motion="off"] .kx-count-live {
+  display: none !important;
+}
+
+html[data-motion="calm"] .kx .k-unit {
+  transform: none !important;
+  opacity: 1 !important;
+  will-change: auto;
+}
+html[data-motion="calm"] .kx-rule-line {
+  transform: none !important;
+}
