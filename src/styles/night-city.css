@@ -242,13 +242,13 @@
  * the engine actually returns lights the next one, and when all four land, the broken leg to
  * the road closes as a conductor. Opacity only, so the whole effect is a compositor job.
  */
-.nc-stage[data-count="0"] .nc-node {
+.nc-stage[data-suspects="0"] .nc-node {
   animation: none;
   opacity: 0.16;
 }
-.nc-stage[data-count="1"] .nc-node:nth-of-type(n + 2),
-.nc-stage[data-count="2"] .nc-node:nth-of-type(n + 3),
-.nc-stage[data-count="3"] .nc-node:nth-of-type(n + 4) {
+.nc-stage[data-suspects="1"] .nc-node:nth-of-type(n + 2),
+.nc-stage[data-suspects="2"] .nc-node:nth-of-type(n + 3),
+.nc-stage[data-suspects="3"] .nc-node:nth-of-type(n + 4) {
   animation: none;
   opacity: 0.16;
 }
@@ -263,10 +263,10 @@
   opacity: 0;
   transition: opacity 420ms var(--amp-out, ease-out);
 }
-.nc-stage[data-count="4"] .nc-circuit-close {
+.nc-stage[data-suspects="4"] .nc-circuit-close {
   opacity: 1;
 }
-.nc-stage[data-count="4"] .nc-circuit-break {
+.nc-stage[data-suspects="4"] .nc-circuit-break {
   animation-play-state: paused;
 }
 /* Answered: the run carries full current, so the travelling brighten stops searching. */

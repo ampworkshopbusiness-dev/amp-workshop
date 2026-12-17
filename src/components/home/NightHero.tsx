@@ -91,7 +91,7 @@ export function NightHero() {
     <section
       className="nc-stage"
       data-live={suspects.length ? "1" : undefined}
-      data-count={String(suspects.length)}
+      data-suspects={String(suspects.length)}
     >
       <div className="nc-sky" aria-hidden="true" />
       <div className="nc-rain" aria-hidden="true" />
