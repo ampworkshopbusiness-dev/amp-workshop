@@ -203,6 +203,7 @@ export function NightHero() {
         </ol>
 
         <div className="nc-kiosk">
+          <span className="nc-lamp-glow" aria-hidden="true" />
           <span className="nc-lamp" aria-hidden="true" />
           <dl className="nc-facts">
             {facts.map(([v, l]) => (

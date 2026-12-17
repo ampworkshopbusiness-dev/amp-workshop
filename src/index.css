@@ -3490,6 +3490,25 @@ ol.mk {
   font-size: var(--fs-sm);
   line-height: var(--lh-lead);
 }
+/*
+ * Hold the card's space while the account loads. Measured on the built site at 2841afa: the card
+ * section is 502px tall at 390 and 425px at 1280, and the one-line notice it replaces is 53px, so
+ * the swap moved the footer by ~450px and scored CLS 0.2029 on a 4x-throttled phone — twice the
+ * "Good" threshold, on the page that sells the membership. The reserve is those measurements, not a
+ * guess; a 40px error costs about 0.01, so being slightly wrong is cheap and being absent is not.
+ */
+.stamp-loading {
+  min-height: 425px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .stamp-loading {
+    min-height: 502px;
+  }
+}
 .stamp-error {
   display: flex;
   gap: var(--sp-3);

@@ -20,6 +20,7 @@ import { Disclosure, PartsList, rangeText } from "./money/Parts";
 import { LeadForm } from "./money/LeadForm";
 import { PremiumGate } from "./money/PremiumGate";
 import { GuessKicker, QuickGuess, UrgentBanner } from "./diagnose/QuickGuess";
+import { morphSource } from "./fx/RouteStage";
 
 /* ------------------------------------------------------------------ pickers */
 
@@ -526,7 +527,12 @@ function CauseDetail({ cause, confidence }: { cause: Cause; confidence: number }
             .map((id) => symptomById.get(id))
             .filter((x): x is Symptom => !!x)
             .map((x) => (
-              <Link key={x.id} to={`/guide/${x.slug}`} className="dx-related-link">
+              <Link
+                key={x.id}
+                to={`/guide/${x.slug}`}
+                className="dx-related-link"
+                {...morphSource(x.slug)}
+              >
                 {x.title}
               </Link>
             ))}

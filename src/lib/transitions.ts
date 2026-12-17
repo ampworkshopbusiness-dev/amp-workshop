@@ -90,6 +90,24 @@ export function mayHandoff(): boolean {
   return tier() === "full";
 }
 
+/**
+ * Whether a heading may fly between two pages, which is a wider gate than the hand-off's.
+ *
+ * The crossfade is held back on a lean device because it duplicates the whole outgoing page and
+ * then waits up to `HOLD_MS` on a chunk — on two cores that reads as lag, and a cut is better.
+ * The morph is neither of those: one cloned heading, `transform` and `opacity` only, ~`MORPH_MS`
+ * of it, and it never delays the navigation it decorates. Phones are most of this site's traffic,
+ * so the one effect that costs them nothing is the one worth letting through.
+ *
+ * `tier()` is still the only place stillness is decided: it returns "still" for reduced motion and
+ * for the reader's own motion switch, and that veto is absolute here too.
+ */
+export function mayMorph(): boolean {
+  if (typeof document === "undefined" || typeof navigator === "undefined") return false;
+  if (document.hidden) return false;
+  return tier() !== "still";
+}
+
 /** ------------------------------------------------------------------ *
  * Location identity
  * ------------------------------------------------------------------ */
@@ -438,7 +456,14 @@ const registry = new Map<string, HTMLElement>();
  */
 let liveRoot: ParentNode | null = null;
 
-/** How long a snapshotted source stays believable. */
+/**
+ * How long a snapshotted source stays believable.
+ *
+ * Tested at 2800 ms, to let a throttled phone's slow render still earn its flight: it bought
+ * nothing worth the cost. The clone then mounted 1.5 s after the heading was already on screen,
+ * which connects the tap to nothing — a glitch, not a hand-off. A page that cannot answer inside
+ * 1.5 s shows its heading with the rest of the page, which is the designed fallback.
+ */
 const PENDING_TTL = 1500;
 
 let pending: PendingMorph | null = null;
@@ -507,6 +532,21 @@ export function morphNode(id: string): HTMLElement | null {
 }
 
 /**
+ * The destination node, read from the DOM and written to no cache.
+ *
+ * A flight's target must be resolved here rather than through `morphNode`: that one is keyed by id
+ * and answers from a cache first, and the card the reader just tapped carries the same id as the
+ * heading it is flying to. Registering the source under the destination id hands the clone to the
+ * wrong node — which is the same defect the click handler fixes by passing the clicked element.
+ * Nothing observed here may persist, so nothing here persists.
+ */
+export function liveMorphNode(id: string): HTMLElement | null {
+  if (!liveRoot || typeof liveRoot.querySelector !== "function") return null;
+  const found = liveRoot.querySelector<HTMLElement>(selectorFor(id));
+  return found && found.isConnected ? found : null;
+}
+
+/**
  * Snapshots a source card, on the click that leaves the page.
  *
  * Returns the rect it recorded, or null when there is nothing to morph — a card that is
@@ -515,11 +555,15 @@ export function morphNode(id: string): HTMLElement | null {
  *
  * One slot, last click wins. A morph that is interrupted by another navigation is replaced
  * rather than queued, because a queued flight would land on a page the reader left behind.
+ *
+ * `source` is the element that was actually clicked. Pass it wherever an id can repeat on one page
+ * (`/codes` lists the same guide under six different codes) — resolving by id alone would fly from
+ * whichever duplicate the index happened to keep, not from the card in front of the reader.
  */
-export function morphFrom(id: string): MorphRect | null {
+export function morphFrom(id: string, source?: HTMLElement | null): MorphRect | null {
   if (typeof document === "undefined" || !id) return null;
-  if (!mayHandoff()) return null;
-  const el = morphNode(id);
+  if (!mayMorph()) return null;
+  const el = source && source.isConnected ? source : morphNode(id);
   if (!el) return null;
 
   const r = el.getBoundingClientRect();
@@ -571,7 +615,7 @@ export function clearPendingMorph(): void {
  * fallback and the reason a morph is allowed to be optional in the first place.
  */
 export function findMorphTarget(id: string, ms: number, onFound: (el: HTMLElement) => void): () => void {
-  const now = morphNode(id);
+  const now = liveMorphNode(id);
   if (now) {
     onFound(now);
     return () => {};
@@ -586,7 +630,7 @@ export function findMorphTarget(id: string, ms: number, onFound: (el: HTMLElemen
     window.clearTimeout(timer);
   };
   const observer = new MutationObserver(() => {
-    const el = morphNode(id);
+    const el = liveMorphNode(id);
     if (!el) return;
     stop();
     onFound(el);

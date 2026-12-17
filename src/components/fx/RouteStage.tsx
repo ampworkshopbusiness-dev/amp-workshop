@@ -35,20 +35,27 @@
  * One id, written twice. Miss either end, or arrive on a phone that should not be animating,
  * and the destination renders as an ordinary heading: there is no half-state to clean up,
  * because the only state is a snapshot that expires.
+ *
+ * Ids are an address on the destination page only. A source page may carry the same id more than
+ * once — `/codes` lists one guide under six codes — so both ends of the flight resolve the way
+ * this file does: the source from the node that was clicked, the destination from the live tree,
+ * never from a cache keyed by a name that is not unique.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { pageForPath } from "../../routes";
 import {
   clearPendingMorph,
   findMorphTarget,
   flightTransform,
   fly,
   handoff,
+  liveMorphNode,
   mayHandoff,
+  mayMorph,
   MORPH_MS,
   morphFrom,
-  morphNode,
   notePath,
   peekPendingMorph,
   scanMorphEls,
@@ -71,6 +78,9 @@ let settledPath: string | null = null;
 
 /** Set by a cleanup that started a hand-off, so the matching mount does not animate twice. */
 let handoffed = false;
+
+/** Addresses this tab has already asked the router about, so intent does not re-fire per pixel. */
+const warmed = new Set<string>();
 
 export function RouteStage({ children }: { children: ReactNode }) {
   const { pathKey, pop, hash } = useRouteIdentity();
@@ -136,10 +146,16 @@ export function RouteStage({ children }: { children: ReactNode }) {
         return;
       }
       const live = mine;
-      if (!live || !live.firstChild || incoming.current.pop || !mayHandoff()) {
-        /* Back/forward, a weak phone, motion off: a cut. A morph aimed at that navigation is
-         * just as disorienting, so it goes too. */
+      if (!live || !live.firstChild || incoming.current.pop || !mayMorph()) {
+        /* Back/forward, an outgoing node with nothing in it, or a reader who asked for no
+         * motion: a cut. A morph aimed at that navigation is just as disorienting, so it goes too. */
         clearPendingMorph();
+        return;
+      }
+      if (!mayHandoff()) {
+        /* A lean device — which is every phone, because `tier()` calls anything under 700px
+         * "lean" — cuts instead of crossfading but keeps the heading flight. Dropping only the
+         * give-way leaves `atRest` untouched, so the morph's own effect still runs on schedule. */
         return;
       }
 
@@ -163,6 +179,39 @@ export function RouteStage({ children }: { children: ReactNode }) {
       handoff({ stage, live, onRest: () => setAtRest(true) });
     };
   }, [pathKey]);
+
+  /*
+   * Warm the destination chunk while the pointer is still on the link.
+   *
+   * Every page is a lazy chunk, so a first visit spends its fetch inside the hand-off: the stage
+   * holds the outgoing frame for as long as it is allowed and then cuts, and a morph aimed at that
+   * page has no heading to land on. Hover and keyboard focus are honest intent, `pageForPath`
+   * answers `notFound` for anything the router would not render (so stray links and files are
+   * never downloaded), and a dynamic import resolves from the module map once it is there, so the
+   * second hover on the same link costs a Set lookup. Imported inside the handler rather than at
+   * the top of the file so that App → RouteStage → App never becomes a module cycle.
+   */
+  useEffect(() => {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+    const want = (event: Event) => {
+      const link = (event.target as Element | null)?.closest("a[href]");
+      if (!link) return;
+      const href = link.getAttribute("href");
+      if (!href || !href.startsWith("/") || warmed.has(href)) return;
+      warmed.add(href);
+      if (pageForPath(href) === "notFound") return;
+      void import("../../App")
+        .then((m) => m.loadPage(href))
+        .catch(() => null);
+    };
+    document.addEventListener("pointerover", want, { passive: true });
+    document.addEventListener("focusin", want);
+    return () => {
+      document.removeEventListener("pointerover", want);
+      document.removeEventListener("focusin", want);
+    };
+  }, []);
 
   return (
     <div className="fx-stage" ref={stageRef}>
@@ -229,8 +278,8 @@ function MorphLayer({
     if (!stage || stage.dataset.fxState) return;
     const pending = peekPendingMorph(pathKey);
     if (!pending) return;
-    if (!mayHandoff() || hash) {
-      clearPendingMorph(); // motion off, weak phone, hidden tab, or an anchored target
+    if (!mayMorph() || hash) {
+      clearPendingMorph(); // motion off, hidden tab, or an anchored target
       return;
     }
 
@@ -256,7 +305,7 @@ function MorphLayer({
       return;
     }
     const host = hostRef.current;
-    const node = morphNode(flight.id);
+    const node = liveMorphNode(flight.id);
     if (!host || !node) {
       setFlight(null);
       return;
@@ -332,7 +381,13 @@ function MorphLayer({
 /**
  * The spreadable form of the source tag, for a card list where writing the handler inline twice
  * is noise: `{...morphSource(x.slug)}` on the `Link`.
+ *
+ * It hands `morphFrom` the node that was clicked rather than letting the id resolve on its own,
+ * because the same guide can be linked from several places on one page.
  */
 export function morphSource(id: string) {
-  return { "data-morph": id, onClick: () => morphFrom(id) };
+  return {
+    "data-morph": id,
+    onClick: (e: { currentTarget: EventTarget | null }) => morphFrom(id, e.currentTarget as HTMLElement | null),
+  };
 }

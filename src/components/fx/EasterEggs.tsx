@@ -37,6 +37,8 @@ import "../../styles/eggs.css";
  * many times. Read and written inside effects/handlers only. Nothing is sent anywhere.
  */
 const STORE_KEY = "amp.eggs.v1";
+/** Per-visit latch for the street weather, separate from the lifetime record above. */
+const WATER_KEY = "amp.egg.water";
 
 /** In-flight drawings, all eggs together. Past the cap, a poke is just a poke. */
 const MAX_LIVE = 5;
@@ -45,7 +47,16 @@ const MAX_LIVE = 5;
 const SPEC_SELECTOR = ".rd-spec, .dx-torque";
 /** The "Amp Workshop · Cupertino, CA" block on the front page. Not a link. */
 const PLATE_SELECTOR = ".nc-signoff";
-const TEXT_SELECTOR = 'input[type="text"], input[type="search"], textarea';
+/**
+ * The three boxes where someone describes a fault: the street's symptom field, the diagnosis
+ * search, and the two part/fault filters. Named rather than widened, because rule 1 says no egg
+ * sits on the booking form — and every `<textarea>` on this site is a message surface (LeadForm,
+ * ReviewForm, SuggestForm, MessageDock, NotesLayer), so including `textarea` here meant the rag
+ * popped over the box you were typing your problem into. `input[type="text"]` is a different set
+ * from an untyped `<input>`: an attribute selector reads the attribute, and the diagnosis field
+ * has none, which is how the one box this egg is about never triggered it.
+ */
+const TEXT_SELECTOR = '#nc-symptom, .dx-search, input[type="search"]';
 
 /**
  * Two lists of things people really type into a symptom box. Water is a diagnosis — it is
@@ -173,6 +184,29 @@ function addCount(key: keyof Counts): number {
   return n;
 }
 
+/**
+ * Whether the street has already rained this visit. Deliberately session-scoped: the lifetime
+ * store above records that a reader *found* the egg, and using that same record to decide whether
+ * it plays again meant the weather fired once per browser forever and every visit after it got the
+ * 20px droplet. Rule 2 says nothing here is permanent; this is the one place it was not true.
+ */
+function alreadyRained(): boolean {
+  if (typeof sessionStorage === "undefined") return false;
+  try {
+    return sessionStorage.getItem(WATER_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markRained(): void {
+  try {
+    sessionStorage.setItem(WATER_KEY, "1");
+  } catch {
+    /* Private mode: the weather still plays, it just does not remember within the visit. */
+  }
+}
+
 /** The ink the host is already using, so one drawing suits both themes. */
 function inkOf(el: Element): string {
   try {
@@ -266,8 +300,7 @@ export function EasterEggs() {
 
     const water = (el: Element) => {
       const stage = el.closest(".nc-stage");
-      const seen = readCounts().water ?? 0;
-      if (stage && seen === 0) {
+      if (stage && !alreadyRained()) {
         const r = stage.getBoundingClientRect();
         if (!shown(r)) return;
         spawn(
@@ -276,10 +309,11 @@ export function EasterEggs() {
           { x: r.left, y: r.top, w: r.width, h: Math.min(r.height * 0.5, 260) },
           inkOf(stage),
         );
+        markRained();
         addCount("water");
         return;
       }
-      /* No night scene on this page, or you already know about it: one droplet is enough. */
+      /* No night scene on this page, or the weather already played this visit: one droplet. */
       const box = el.getBoundingClientRect();
       if (!shown(box)) return;
       spawn("egg-drop", DROP, { x: box.right - 30, y: box.top - 20, w: 20, h: 26 }, inkOf(el));

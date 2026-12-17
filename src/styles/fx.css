@@ -212,6 +212,39 @@ html.fx-ready [data-reveal="deep"].fx-in {
   transform-origin: 0 0;
 }
 
+/*
+ * The clone is portalled to `body`, so it is NOT inside `.awsh-main` — and that is the selector
+ * `aurora.css:231` paints the heading gradient under. Left alone, a morph into a page title flies
+ * a flat-coloured heading that snaps to a gradient on landing. Token-for-token mirror of those two
+ * declarations (same `--text` / `--volt`, so it cannot drift in colour, only in the stops); inside
+ * the same `@supports` guard as the original, because `color: transparent` without a working
+ * `background-clip` is invisible text. `animation: none` keeps the destination's own entrance
+ * (`title-in`, which also keys off `.awsh-main`) from re-fading something already mid-flight.
+ */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .fx-morph :is(.t-h1, .t-page) {
+    background-image: linear-gradient(
+      100deg,
+      var(--text) 0%,
+      color-mix(in oklab, var(--volt) 62%, var(--text)) 50%,
+      var(--text) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+    animation: none;
+  }
+  html[data-theme="light"] .fx-morph :is(.t-h1, .t-page) {
+    background-image: linear-gradient(
+      100deg,
+      var(--text) 0%,
+      color-mix(in oklab, var(--volt) 85%, var(--text)) 50%,
+      var(--text) 100%
+    );
+  }
+}
+
 /* ================================================================== *
  * 3. Depth.
  * ================================================================== */

@@ -66,6 +66,21 @@ const TOLERANCE = 1.5;
 /** Past this many units, timing stops reading as choreography anyway. */
 const MAX_UNITS = 40;
 
+/**
+ * How long past the end of its own cascade an arrival is allowed to take before the text is
+ * simply shown.
+ *
+ * The clock this runs on is shared (`onFrame` in `src/lib/motion.ts`) and it stops on its own:
+ * the tab goes hidden, the policy says still, or another subscriber throws. A stylesheet belt
+ * covers the second (`kinetic.css` section 5 forces `opacity: 1` under reduced motion and the
+ * motion switch), the kernel now contains the third, and a hidden tab normally resumes on
+ * `visibilitychange` — but only while `MotionRoot` is attached to pump it. None of those covers
+ * the general case, and the pre-state this component writes is only removable by a frame. A
+ * bound makes the promise in the header true on its own terms rather than contingent on the loop
+ * surviving: the string arrives, worst case late, never absent.
+ */
+const FALLBACK_MS = 1200;
+
 /* ------------------------------------------------------------------ *
  * Public shapes.
  * ------------------------------------------------------------------ */
@@ -144,17 +159,19 @@ function mayEnter(): boolean {
 }
 
 /**
- * Is a real clipped mask available here?
+ * Is a clipped mask usable here?
  *
- * `clip-margin` is what lets a mask breathe past its own line box without moving a pixel of
- * layout. Firefox has `overflow: clip` but not `clip-margin`, and an un-breathing mask on a
- * `line-height: 1.04` condensed headline slices the caps at rest — which is a bug, not a
- * style. Where the pair is missing the mask simply is not applied and units fade as they rise.
+ * `overflow: clip` is the mask; the headroom that stops a condensed face at `line-height: 1.04`
+ * from having its caps sliced at rest is drawn two ways in `kinetic.css` — `clip-margin` where the
+ * engine has it, and padding with an equal negative margin where it does not. The second route is
+ * what makes the mask reachable in Firefox, and in the Chromium builds that reject `clip-margin`
+ * outright, without the mask ever cutting ink. Where even `overflow: clip` is missing there is no
+ * mask, and units fade as they rise.
  */
 function canMask(): boolean {
   if (typeof CSS === "undefined" || typeof CSS.supports !== "function") return false;
   try {
-    return CSS.supports("overflow", "clip") && CSS.supports("clip-margin", "0.2em");
+    return CSS.supports("overflow", "clip");
   } catch {
     return false;
   }
@@ -372,6 +389,7 @@ export function Kinetic(props: KineticTextProps) {
     let offFrame: (() => void) | null = null;
     let offPrefs: (() => void) | null = null;
     let io: IntersectionObserver | null = null;
+    let timer = 0;
 
     const paint = (i: number) => {
       const v = value[i];
@@ -389,6 +407,8 @@ export function Kinetic(props: KineticTextProps) {
     const finish = () => {
       offFrame?.();
       offFrame = null;
+      if (timer) window.clearTimeout(timer);
+      timer = 0;
       for (let i = 0; i < units.length; i++) {
         value[i] = 1;
         paint(i);
@@ -433,6 +453,8 @@ export function Kinetic(props: KineticTextProps) {
       for (let i = 0; i < units.length; i++) paint(i);
       setPhase("run");
       offFrame = onFrame(step);
+      /* Timed from the cascade's own span, so the bound never arrives before the last unit would. */
+      timer = window.setTimeout(finish, starts[starts.length - 1] + FALLBACK_MS);
       /* Mid-flight the reader can still change their mind: the kernel loop stops when the
          policy says still, which would freeze a half-risen headline. Settle it instead. */
       offPrefs = subscribe(() => {
@@ -461,8 +483,10 @@ export function Kinetic(props: KineticTextProps) {
       io?.disconnect();
       offFrame?.();
       offPrefs?.();
+      if (timer) window.clearTimeout(timer);
       offFrame = null;
       offPrefs = null;
+      timer = 0;
       for (const unit of units) {
         unit.style.removeProperty("transform");
         unit.style.removeProperty("opacity");

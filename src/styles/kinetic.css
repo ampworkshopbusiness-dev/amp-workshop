@@ -68,18 +68,26 @@
  * line a scroll container, which is focusable by keyboard and can be scrolled by a stray
  * trackpad gesture.
  *
- * The whole block is gated on `clip-margin` support because Firefox ships `overflow: clip`
- * without it. Without headroom, a mask clips ink; so where it is unsupported there is no mask,
- * and the component switches to a short rise with a fade (`SOFT_TRAVEL`) instead. Nothing
- * about the resting position changes either way.
+ * There are two ways to get that headroom, and the gate is on the pair rather than on one property.
+ * `clip-margin` is the clean route. Where it is missing — Firefox, and the Chromium builds that
+ * reject it at the CSSOM level — the same window is drawn with padding plus an equal negative
+ * margin, which leaves the line's margin box, the heading's height and every unit's position exactly
+ * where they were. Only where even `overflow: clip` is absent is there no mask at all, and the
+ * component switches to a short rise with a fade (`SOFT_TRAVEL`). Nothing about the resting position
+ * changes either way.
  *
- * Headroom defaults to `0.22em`. The arithmetic: a condensed grotesque's own vertical metrics
- * are typically ~1.25–1.30em of ascent+descent against this hero's 1.04em line box, so roughly
- * 0.13em of ink hangs outside the box before punctuation is considered; 0.22em covers it. That
- * number is an estimate from the metric ranges a self-hosted variable face usually ships, NOT
- * something read off `sofia-extra-cond.woff2` — the one value here that needs a real browser
- * look, which is exactly why it is a variable. Raise `--k-clip` (or the `clip` prop) if caps or
- * commas clip, lower it if a travelling line bleeds onto its neighbour.
+ * Headroom defaults to `0.22em`, measured rather than guessed. The worst case over every heading on the
+ * front page, `/service` and `/library` — real computed size, line-height and face off the live page,
+ * ink extents from canvas metrics on the heading's own string plus a worst case of caps, descenders,
+ * comma, apostrophe and a ligature — is **0.08em** of overhang, on the 78px `h1` at `line-height: 1.04`.
+ * The hero's own face (Sofia Sans Extra Condensed at 1.04) needs **0.00em**: its em box is 1.20em against
+ * 0.92em of ink, so the glyphs sit inside the line box with room to spare. Nothing here clips at rest,
+ * which was checked in the browser and not assumed.
+ *
+ * So `0.22em` is not the minimum, it is deliberate margin — about 2.75x the measured worst, paid for so a
+ * heavier weight or a face with a taller descendant cannot slice inside the mask, and it is the number the
+ * component's travel is derived from. Lower it only with a fresh measurement; raise `--k-clip` (or the
+ * `clip` prop) if a travelling line ever bleeds onto its neighbour.
  *
  * The same two numbers are why the component's default travel is 122% of a unit's own box rather
  * than 100%: a masked line has to start clear of its box *and* clear of the mask that overshoots
@@ -90,6 +98,23 @@
     overflow: hidden;
     overflow: clip;
     clip-margin: var(--k-clip, 0.22em) 0;
+  }
+}
+
+/*
+ * Headroom without `clip-margin`. `overflow` clips at the padding edge, so padding grows the visible
+ * window past the line box and the matching negative margin hands the space straight back: the box
+ * occupies the same outer area and the glyphs stay on the same baseline.
+ */
+@supports (overflow: clip) {
+  @supports not (clip-margin: 0.2em) {
+    .kx-mask .k-line {
+      overflow: clip;
+      padding-top: var(--k-clip, 0.22em);
+      padding-bottom: var(--k-clip, 0.22em);
+      margin-top: calc(var(--k-clip, 0.22em) * -1);
+      margin-bottom: calc(var(--k-clip, 0.22em) * -1);
+    }
   }
 }
 
