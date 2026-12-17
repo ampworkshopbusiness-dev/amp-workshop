@@ -67,14 +67,43 @@
     linear-gradient(180deg, #06285c 0%, var(--nc-sky) 46%, var(--nc-deep) 100%);
 }
 
-/* 45-degree dashes, drifting. A repeating gradient, not a particle system: home is
-   prerendered, so nothing here may touch the DOM at render scope. */
+/*
+ * Slanted dashes, drifting. A repeating gradient, not a particle system: home is prerendered,
+ * so nothing here may touch the DOM at render scope.
+ *
+ * The band is a child layer moved with `transform` rather than the element's own
+ * `background-position`. The first form broke the sheet's own first law — at the desktop size
+ * the band is 1265 x 512px, so interpolating its background repainted that area every 1.1s
+ * frame. Measured on the shipped page at 4x CPU throttle: 13.2ms median frame, 12.5ms with
+ * this loop stopped. The bleed above and beside the band (one tile tall, 46px wide) is what
+ * buys the travel: the layer never has to expose an edge for the loop to be seamless.
+ *
+ * Two things keep the dashes as bright as they were, both settled by measurement on crops of
+ * the same region (mean luminance over the sky, shipped form = 66.9): a continuous transform
+ * lands the 1px dashes on part-pixels and the rasteriser spreads them, which measured 63.7;
+ * `steps(240, end)` moves the layer a whole pixel at a time — 218 steps a second, far finer
+ * than a frame — and measured 65.1. The remaining gap is the opacity below, raised from the
+ * 0.74 the shipped band used to the 0.76 that scores the same. At 1.1s per cycle the step is
+ * not visible; at a slower loop it would judder, so do not lengthen this duration without
+ * re-shooting it.
+ */
 .nc-rain {
   position: absolute;
   inset: 0 0 auto 0;
   height: 52%;
   z-index: -1;
-  opacity: 0.74;
+  opacity: 0.76;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
+}
+.nc-rain::before {
+  content: "";
+  position: absolute;
+  left: -46px;
+  right: -46px;
+  top: -240px;
+  height: calc(100% + 240px);
   background-image: repeating-linear-gradient(
     104deg,
     transparent 0 13px,
@@ -82,13 +111,12 @@
     transparent 14px 30px
   );
   background-size: 100% 240px;
-  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
-  animation: nc-rain 1.1s linear infinite;
+  will-change: transform;
+  animation: nc-rain 1.1s steps(240, end) infinite;
 }
 @keyframes nc-rain {
   to {
-    background-position: -46px 240px;
+    transform: translate3d(-46px, 240px, 0);
   }
 }
 
@@ -736,12 +764,45 @@
   transform: translateX(-50%);
   clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
   background: linear-gradient(180deg, #ffd873, var(--nc-amber));
-  box-shadow: 0 0 30px 8px rgba(255, 176, 0, 0.45), inset 0 -2px 0 rgba(140, 90, 0, 0.4);
+  box-shadow: 0 0 26px 6px rgba(255, 176, 0, 0.38), inset 0 -2px 0 rgba(140, 90, 0, 0.4);
+}
+/*
+ * The breathing, as its own element. Interpolating `box-shadow` re-renders the shadow and
+ * repaints the region it covers on every frame of the 7s loop. Measured on the shipped home
+ * page at 4x CPU throttle, 1280x800: 13.2ms median frame as it was, 11.3ms with only this loop
+ * stopped — the larger half of the street's cost, the rain band being the other 0.8ms. A
+ * gradient painted once whose opacity then moves costs the compositor nothing. It is a sibling
+ * rather than a child because `clip-path` on the fixture would cut the glow off at the
+ * fixture's own outline.
+ */
+.nc-lamp-glow {
+  position: absolute;
+  top: -38px;
+  left: 50%;
+  width: 280px;
+  height: 96px;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    50% 44% at 50% 42%,
+    rgba(255, 176, 0, 0.44),
+    rgba(255, 176, 0, 0.2) 36%,
+    rgba(255, 176, 0, 0.07) 62%,
+    transparent 84%
+  );
+  will-change: opacity;
+  /* The middle of the loop, so a reader who never sees it move sees the lamp at its normal
+     brightness rather than permanently at its brightest. */
+  opacity: 0.75;
   animation: nc-lamp 7s ease-in-out infinite;
 }
 @keyframes nc-lamp {
-  0%, 100% { box-shadow: 0 0 26px 6px rgba(255, 176, 0, 0.38), inset 0 -2px 0 rgba(140, 90, 0, 0.4); }
-  50% { box-shadow: 0 0 38px 12px rgba(255, 176, 0, 0.55), inset 0 -2px 0 rgba(140, 90, 0, 0.4); }
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 .nc-facts {
   display: flex;
@@ -1030,13 +1091,13 @@ body:has(.nc-stage) .awsh-call {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nc-rain,
+  .nc-rain::before,
   .nc-circuit-flow,
   .nc-circuit-break,
   .nc-node,
   .nc-streak,
   .nc-floor,
-  .nc-lamp {
+  .nc-lamp-glow {
     animation: none;
   }
   .nc-btn,
@@ -1053,17 +1114,17 @@ body:has(.nc-stage) .awsh-call {
  * "Calm" follows the house rule at `motion.css:294`: the decoration stops, the mechanism keeps
  * running, because the circuit is the diagnosis rendered rather than ambience.
  */
-[data-motion="off"] .nc-rain,
+[data-motion="off"] .nc-rain::before,
 [data-motion="off"] .nc-circuit-flow,
 [data-motion="off"] .nc-circuit-break,
 [data-motion="off"] .nc-node,
 [data-motion="off"] .nc-streak,
 [data-motion="off"] .nc-floor,
-[data-motion="off"] .nc-lamp,
-[data-motion="calm"] .nc-rain,
+[data-motion="off"] .nc-lamp-glow,
+[data-motion="calm"] .nc-rain::before,
 [data-motion="calm"] .nc-streak,
 [data-motion="calm"] .nc-floor,
-[data-motion="calm"] .nc-lamp {
+[data-motion="calm"] .nc-lamp-glow {
   animation: none;
 }
 
