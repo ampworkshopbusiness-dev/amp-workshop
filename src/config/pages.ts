@@ -1,4 +1,5 @@
 import { site, symptomBySlug, symptoms } from "../data";
+import { copy } from "../data/copy";
 import { HIDDEN_PATHS, STATIC_PATHS } from "../routes";
 import { plain } from "../components/ui/Rich";
 import { absolute } from "./seo";
@@ -165,6 +166,24 @@ function passesMeta(): PageMeta {
 }
 
 /**
+ * The reviews page. The count is read off the same array the page renders, so a
+ * snippet cannot advertise quotes the page no longer holds - the same reason the
+ * library derives its own numbers instead of storing them.
+ */
+function reviewsMeta(): PageMeta {
+  const quotes = copy.reviews.items.length;
+  return {
+    title: `Reviews - ${site.brand}`,
+    description: summarize(
+      `What customers said after a mobile e-bike repair, quoted word for word: ${quotes} written reviews, and the form to leave one of your own.`,
+    ),
+    path: "/reviews",
+    type: "website",
+    image: absolute("/og.png"),
+  };
+}
+
+/**
  * The editing panel. Listed here so its head tags come from the same registry as
  * every other page, but kept out of `ROUTES` by the route's `hidden` flag - a
  * published `/dev/index.html` would advertise the panel in every crawler's index.
@@ -285,6 +304,7 @@ const STATIC: Record<string, () => PageMeta> = {
   "/service": serviceMeta,
   "/labs": () => LABS,
   "/passes": passesMeta,
+  "/reviews": reviewsMeta,
   "/terms": () => LEGAL_META["/terms"],
   "/privacy": () => LEGAL_META["/privacy"],
   "/refund": () => LEGAL_META["/refund"],
@@ -335,6 +355,10 @@ const WEIGHTS: Record<string, { priority: string; freq: "weekly" | "monthly" }> 
   "/labs": { priority: "0.85", freq: "weekly" },
   "/service": { priority: "0.7", freq: "monthly" },
   "/passes": { priority: "0.6", freq: "monthly" },
+  /* Below the service pages: nine short quotes are a reason to trust the shop, not a
+     reason to crawl it often. Left off the fallback above, which would file it with
+     the primary pages. */
+  "/reviews": { priority: "0.5", freq: "monthly" },
 };
 
 export function sitemapWeight(path: string) {

@@ -413,8 +413,10 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </footer>
 
-      <SettingsDock />
-      <MessageDock />
+      <div className="awsh-docks">
+        <SettingsDock />
+        <MessageDock />
+      </div>
       <FxLayer />
       {editing ? (
         <Suspense fallback={null}>

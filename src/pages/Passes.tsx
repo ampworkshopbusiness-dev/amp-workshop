@@ -12,6 +12,7 @@ import { confirmCheckout, probeCheckout, startCheckout } from "../lib/membership
 import { useBike } from "../lib/customer";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
+import { ContactHelp } from "../components/money/ContactHelp";
 import { StampCardExplainer } from "../components/money/StampCard";
 import { rich } from "../components/ui/Rich";
 
@@ -96,7 +97,7 @@ export function Passes() {
   const hasCard = Boolean(bike.code || member.email || member.active);
 
   return (
-    <div className="page">
+    <div className="page passes-page">
       <header className="stack stack-2" style={{ maxWidth: 680, marginBottom: 24 }}>
         <h1 className="t-page">{copy.passes.h1}</h1>
         <p className="t-lead">{rich(copy.passes.lead)}</p>
@@ -197,7 +198,7 @@ export function Passes() {
       )}
       {error && (
         <p style={{ color: "var(--danger)", fontSize: 13.6, marginBottom: 16 }} role="alert">
-          {error}
+          {error} <ContactHelp />
         </p>
       )}
 

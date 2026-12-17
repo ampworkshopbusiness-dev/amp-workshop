@@ -11,6 +11,7 @@ import { Library, NotFound } from "../pages/Library";
 import { ErrorCodes } from "../pages/ErrorCodes";
 import { Passes } from "../pages/Passes";
 import { Service } from "../pages/Service";
+import { Reviews } from "../pages/Reviews";
 import { Labs } from "../pages/Labs";
 import { Dev } from "../pages/Dev";
 import { Account } from "../pages/Account";
@@ -44,6 +45,7 @@ const PAGES: Record<PageName, ComponentType> = {
   account: Account,
   stamps: Stamps,
   service: Service,
+  reviews: Reviews,
   legal: Legal,
   labs: Labs,
   // Satisfies the exhaustive record; never actually pre-rendered, because

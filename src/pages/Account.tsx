@@ -10,6 +10,7 @@ import { fetchMembership, forgetMember, memberAction, startCheckout, type Member
 import { linkEmail, restoreByEmail, useBike } from "../lib/customer";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
+import { ContactHelp } from "../components/money/ContactHelp";
 import { Tour, tourSeen } from "../components/money/Tour";
 import { Scene } from "../components/anim/Scene";
 import { rich } from "../components/ui/Rich";
@@ -616,7 +617,9 @@ export function Account() {
                 onBuy={(p, consent) => void buy(p, consent)}
               />
               {planError && (
-                <span role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>{planError}</span>
+                <span role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>
+                  {planError} <ContactHelp />
+                </span>
               )}
               <span className="muted" style={noteText}>{copy.account.plansNote}</span>
             </div>

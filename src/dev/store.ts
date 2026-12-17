@@ -432,6 +432,41 @@ export function deleteSuggestion(id: string): Promise<Suggestion[]> {
 }
 
 /* ------------------------------------------------------------------ *
+ * Reviews left by customers (functions/api/reviews.ts)
+ *
+ * Held for approval. Nothing submitted here is on the site until the owner
+ * decides to publish it, so this panel is the only place these words can be
+ * read - there is no public list to fall back on.
+ * ------------------------------------------------------------------ */
+export interface Review {
+  id: string;
+  at: number;
+  name: string;
+  /** 1 to 5, validated server-side. */
+  rating: number;
+  text: string;
+  /** The bike or job, when the reviewer volunteered it. */
+  subject: string;
+  email: string;
+  status: "new" | "kept" | "done";
+}
+
+export function listReviews(): Promise<Review[]> {
+  return call<Review[]>("/api/reviews");
+}
+
+export function updateReview(id: string, status: Review["status"]): Promise<Review[]> {
+  return call<Review[]>("/api/reviews", {
+    method: "PATCH",
+    body: JSON.stringify({ id, status }),
+  });
+}
+
+export function deleteReview(id: string): Promise<Review[]> {
+  return call<Review[]>(`/api/reviews?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/* ------------------------------------------------------------------ *
  * Customer inbox - the shop side of the reader's saved bike (functions/api/inbox.ts)
  * ------------------------------------------------------------------ */
 export interface InboxMessage {

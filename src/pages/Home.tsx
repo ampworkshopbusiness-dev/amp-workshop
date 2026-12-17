@@ -158,12 +158,14 @@ export function Home() {
           <div className="hmp-lede hmp-seq">
             <div className="hmp-chips">
               <span className="chip hmp-chip">{copy.home.badge}</span>
-              {/* The rating is a route to the quotes, which are now on the page to be read
-                  rather than a drawer that has to be opened. */}
-              <a href="#home-reviews" className="chip hmp-chip" title={copy.reviews.summary}>
+              {/* The rating is a route to the reviews page. It used to jump to a strip
+                  further down this page, which left the shop's social proof with no
+                  address of its own - nothing to link to, nothing to share, and a
+                  customer who wanted the whole set had no way to ask for it. */}
+              <Link to="/reviews" className="chip hmp-chip" title={copy.reviews.summary}>
                 <span aria-hidden>{copy.home.ratingStar}</span> {copy.home.ratingValue} ·{" "}
                 {copy.home.reviewCount}
-              </a>
+              </Link>
             </div>
             <h1 className="t-page">{copy.home.h1}</h1>
             <p className="t-lead">
@@ -254,9 +256,10 @@ export function Home() {
         ) : null}
       </section>
 
-      {/* The owner's reviews, as a readable sheet rather than three cards cycling in the
-          gutters with `aria-hidden`. */}
-      <AmbientReviews />
+      {/* A teaser, not the set. The full list and the form that feeds it live on /reviews;
+          the count printed under this heading is the number of rows actually on screen, so
+          a capped list cannot read as the whole thing. */}
+      <AmbientReviews teaser />
 
       <section className="page hmp-sec" id="service-area">
         <h2 className="t-kicker hmp-kicker hmp-tone--volt">{copy.home.areasKicker}</h2>

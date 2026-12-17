@@ -290,7 +290,12 @@
 .awsh-foot-legal {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 0 20px calc(var(--sp-4) + env(safe-area-inset-bottom));
+  /*
+   * Room below the policy line to scroll clear of the fixed docks. The settings stack
+   * is 94px tall and sits 12px off the bottom edge; 96px on top of the old padding
+   * leaves a 10px pause above it.
+   */
+  padding: 0 20px calc(var(--sp-4) + env(safe-area-inset-bottom) + 96px);
 }
 .awsh-foot-legal-inner {
   display: flex;
@@ -343,6 +348,11 @@
  * rather than the soft 44px blur it used to wear - nothing on a work order has a
  * blurred edge, and the blur was the same tell the header had.
  */
+/* The wrapper exists only so a phone can turn the two fixed docks into one bar in the
+   page flow; on a wide screen it generates no box and the docks stay fixed. */
+.awsh-docks {
+  display: contents;
+}
 .awsh-dock {
   position: fixed;
   left: max(12px, env(safe-area-inset-left));
@@ -785,8 +795,42 @@
     gap: var(--sp-4);
     padding-bottom: var(--sp-4);
   }
+  /* The two-button settings stack collapses to one Settings button on a phone (Sound
+     lives inside its panel). The dock itself stops floating: it becomes a bar after the
+     footer, so no page content can sit under it. The panels still open as fixed sheets
+     above the bar. */
+  .awsh-dock-stack > .awsh-dock-btn[aria-pressed] {
+    display: none;
+  }
+  .awsh-docks {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: var(--well-deep);
+    border-top: 1px solid var(--line);
+  }
+  /* `flow.css` loads after this sheet, so the phone overrides for the Messages dock
+     carry the `.awsh-docks` prefix to outrank the base `.md-dock` / `.md-plate` rules. */
+  .awsh-docks .awsh-dock,
+  .awsh-docks .md-dock {
+    position: static;
+  }
+  .awsh-docks .awsh-dock-panel,
+  .awsh-docks .md-plate {
+    position: fixed;
+    bottom: calc(66px + env(safe-area-inset-bottom));
+    z-index: 50;
+  }
+  .awsh-docks .awsh-dock-panel {
+    left: max(12px, env(safe-area-inset-left));
+  }
+  .awsh-docks .md-plate {
+    right: max(12px, env(safe-area-inset-right));
+  }
   .awsh-foot-legal {
-    padding-bottom: calc(var(--sp-6) + env(safe-area-inset-bottom));
+    padding-bottom: var(--sp-4);
   }
   .awsh-foot-legal-inner {
     gap: 0 var(--sp-2);

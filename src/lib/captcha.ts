@@ -50,7 +50,7 @@ function loadApi(): Promise<TurnstileApi | null> {
     el.src = SRC;
     el.async = true;
     el.defer = true;
-    const timer = setTimeout(() => resolve(window.turnstile ?? null), 12_000);
+    const timer = setTimeout(() => resolve(window.turnstile ?? null), 6_000);
     el.onload = () => {
       clearTimeout(timer);
       resolve(window.turnstile ?? null);
@@ -68,24 +68,24 @@ function loadApi(): Promise<TurnstileApi | null> {
  * Runs the challenge and resolves with a verification token, or "" if there is no widget,
  * the script was blocked, or the visitor did not clear it in time.
  *
- * `interaction-only` means the box stays invisible unless Cloudflare decides the request
- * deserves a real tap, so a normal save costs nothing the visitor can see.
+ * `appearance: "always"` keeps the checkbox visible. The old `interaction-only` setting
+ * hid the box while the error copy told the visitor to tap it, which is a dead end - a
+ * visible box makes the instruction true and gives the check a real chance.
  */
-export async function solve(action: string, timeoutMs = 20_000): Promise<string> {
+export async function solve(action: string, timeoutMs = 12_000): Promise<string> {
   if (!captchaConfigured()) return "";
   const api = await loadApi();
   if (!api) return "";
 
   const host = document.createElement("div");
   /*
-   * Kept on-screen rather than parked at -9999px: `interaction-only` hides the widget
-   * itself while the challenge passes silently, and reveals it when a real tap is needed.
-   * An offscreen host would hide that prompt from the visitor and the request would just
-   * time out. Above the settings dock, so the one thing that can block a save is not
-   * behind the one thing that is always on screen.
+   * Kept on-screen rather than parked at -9999px: the box is always rendered, so an
+   * offscreen host would hide the very prompt the visitor is asked to tick. Above the
+   * settings dock (plus the safe-area inset), so the one thing that can block a save is
+   * not behind the one thing that is always on screen.
    */
   host.style.cssText =
-    "position:fixed;left:50%;transform:translateX(-50%);bottom:96px;z-index:80;width:300px";
+    "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:80;width:300px";
   document.body.appendChild(host);
 
   return new Promise<string>((resolve) => {
@@ -102,7 +102,7 @@ export async function solve(action: string, timeoutMs = 20_000): Promise<string>
       api.execute(host, {
         sitekey: captchaSiteKey,
         action,
-        appearance: "interaction-only",
+        appearance: "always",
         callback: (token) => finish(token),
         "error-callback": () => finish(""),
         "expired-callback": () => finish(""),

@@ -7,7 +7,7 @@ export interface AiMatch {
 }
 
 const ENDPOINT = "/api/guess";
-/* Shorter than a form's 20s wait: an unanswered challenge here means the page says
+/* Shorter than a form's 12s wait: an unanswered challenge here means the page says
    nothing, which is the state it is already in - not a submission the rider lost. */
 const SOLVE_MS = 8_000;
 /* The guess is a bonus, so a slow model must never leave a rider holding a spinner. */
