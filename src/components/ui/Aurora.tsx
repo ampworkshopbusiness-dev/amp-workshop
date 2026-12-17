@@ -64,20 +64,30 @@ export function Aurora() {
     }
     const mq = matchMedia("(min-width: 900px)");
     let timer = 0;
+    let alive = true;
     const sync = () => {
       const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
       if (!mq.matches || conn?.saveData) {
         setMay3D(false);
         return;
       }
-      const go = () => setMay3D(true);
-      const ric = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
-      if (ric) ric(go);
-      else timer = window.setTimeout(go, 350);
+      const go = () => {
+        if (alive) setMay3D(true);
+      };
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number }).requestIdleCallback;
+      /* The timeout guarantees the mount even when a lab's animation loop keeps the
+         thread busy (requestIdleCallback alone can be starved there). */
+      if (ric) {
+        ric(go, { timeout: 1200 });
+        timer = window.setTimeout(go, 1800);
+      } else {
+        timer = window.setTimeout(go, 350);
+      }
     };
     sync();
     mq.addEventListener("change", sync);
     return () => {
+      alive = false;
       mq.removeEventListener("change", sync);
       if (timer) window.clearTimeout(timer);
     };

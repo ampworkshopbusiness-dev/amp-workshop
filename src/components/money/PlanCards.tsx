@@ -64,7 +64,7 @@ export function PlanCards({
             padding: 14,
             display: "grid",
             gap: 7,
-            borderColor: "color-mix(in oklab, var(--warn) 34%, var(--line))",
+            borderColor: "color-mix(in oklab, var(--ds-cyan) 34%, var(--line))",
           }}
         >
           <strong style={{ fontSize: 13.5, letterSpacing: "0.02em" }}>{copy.consent.heading}</strong>
@@ -89,7 +89,7 @@ export function PlanCards({
           {!agreed && (
             <p
               id="plan-consent-hint"
-              style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: "var(--warn)" }}
+              style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: "var(--ds-cyan-hi)" }}
             >
               {copy.consent.error}
             </p>

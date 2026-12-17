@@ -21,7 +21,7 @@
   --city-far: #0a1a36;
   --city-mid: #06112a;
   --city-near: #020710;
-  --city-win-warm: #ffc66d;
+  --city-win-warm: #67e8f9;
   --city-win-cool: #9fdcff;
   --city-win-pink: #38bdf8;
   --city-win-volt: #22d3ee;
@@ -323,7 +323,7 @@ html[data-theme="light"] .city-bg {
   --city-far: #b9cedd;
   --city-mid: #93afc3;
   --city-near: #6a889f;
-  --city-win-warm: #f5a623;
+  --city-win-warm: #0ea5e9;
   --city-win-cool: #2e9ed4;
   --city-win-pink: #38bdf8;
   --city-win-volt: #22d3ee;
