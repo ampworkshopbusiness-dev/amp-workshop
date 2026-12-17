@@ -953,6 +953,29 @@ body:has(.nc-stage) .awsh-call {
   body:has(.nc-stage) .awsh-nav {
     gap: 8px;
   }
+  /*
+   * Five pills at 44px wrap to four rows and the lit window falls off the phone. On this block
+   * the row runs sideways instead: every destination keeps its place in the tab order, and the
+   * first screen keeps the sign, the CTA and the ranked causes. The fade is the affordance —
+   * a cut pill reads as "more" where a hidden one reads as "gone".
+   */
+  body:has(.nc-stage) .awsh-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+  }
+  body:has(.nc-stage) .awsh-nav::-webkit-scrollbar {
+    display: none;
+  }
+  body:has(.nc-stage) .awsh-nav .tab,
+  body:has(.nc-stage) .awsh-nav .tab-account {
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
   body:has(.nc-stage) .awsh-nav .tab,
   body:has(.nc-stage) .awsh-nav .tab-account {
     height: 44px;
