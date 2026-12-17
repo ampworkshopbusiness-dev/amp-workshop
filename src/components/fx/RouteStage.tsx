@@ -39,6 +39,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { pageForPath } from "../../routes";
 import {
   clearPendingMorph,
   findMorphTarget,
@@ -71,6 +72,9 @@ let settledPath: string | null = null;
 
 /** Set by a cleanup that started a hand-off, so the matching mount does not animate twice. */
 let handoffed = false;
+
+/** Addresses this tab has already asked the router about, so intent does not re-fire per pixel. */
+const warmed = new Set<string>();
 
 export function RouteStage({ children }: { children: ReactNode }) {
   const { pathKey, pop, hash } = useRouteIdentity();
@@ -163,6 +167,39 @@ export function RouteStage({ children }: { children: ReactNode }) {
       handoff({ stage, live, onRest: () => setAtRest(true) });
     };
   }, [pathKey]);
+
+  /*
+   * Warm the destination chunk while the pointer is still on the link.
+   *
+   * Every page is a lazy chunk, so a first visit spends its fetch inside the hand-off: the stage
+   * holds the outgoing frame for as long as it is allowed and then cuts, and a morph aimed at that
+   * page has no heading to land on. Hover and keyboard focus are honest intent, `pageForPath`
+   * answers `notFound` for anything the router would not render (so stray links and files are
+   * never downloaded), and a dynamic import resolves from the module map once it is there, so the
+   * second hover on the same link costs a Set lookup. Imported inside the handler rather than at
+   * the top of the file so that App → RouteStage → App never becomes a module cycle.
+   */
+  useEffect(() => {
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+    const want = (event: Event) => {
+      const link = (event.target as Element | null)?.closest("a[href]");
+      if (!link) return;
+      const href = link.getAttribute("href");
+      if (!href || !href.startsWith("/") || warmed.has(href)) return;
+      warmed.add(href);
+      if (pageForPath(href) === "notFound") return;
+      void import("../../App")
+        .then((m) => m.loadPage(href))
+        .catch(() => null);
+    };
+    document.addEventListener("pointerover", want, { passive: true });
+    document.addEventListener("focusin", want);
+    return () => {
+      document.removeEventListener("pointerover", want);
+      document.removeEventListener("focusin", want);
+    };
+  }, []);
 
   return (
     <div className="fx-stage" ref={stageRef}>
