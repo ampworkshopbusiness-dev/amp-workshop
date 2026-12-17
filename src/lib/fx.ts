@@ -7,11 +7,12 @@
  * and a two-note chime costs about forty lines of code and no bytes at all. It also
  * means a voice can follow the accent color's pitch instead of a fixed recording.
  *
- * Nothing here runs before a gesture. Browsers refuse to start an `AudioContext` from
- * a script - `main.tsx` mounting on page load is not a gesture - so `unlock()` waits
- * for the first pointer or key event and the engine is silent until then. Trying to
- * play before that returns quietly instead of throwing, which is what a reader who
- * never taps anything should get: no console noise, no half-started context.
+ * Nothing here runs before a gesture, and nothing plays until the reader turns sound
+ * on: the default is off (`DEFAULTS.sound` in prefs.ts). Browsers also refuse to start
+ * an `AudioContext` from a script - `main.tsx` mounting on page load is not a gesture -
+ * so `unlock()` waits for the first pointer or key event and the engine is silent until
+ * then. Trying to play before that returns quietly instead of throwing, which is what a
+ * reader who never taps anything should get: no console noise, no half-started context.
  */
 import { DEFAULTS, getPrefs, subscribe, type Prefs } from "./prefs";
 
