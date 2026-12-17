@@ -290,6 +290,13 @@ export const TASKS_KEY = "dev:tasks";
 /** Reader suggestions about the site, collected by the public form on the home page. */
 export const SUGGEST_KEY = "dev:suggestions";
 /**
+ * Reviews left by customers, held for approval.
+ *
+ * Nothing here is ever rendered on the site. The published quotes live in the
+ * copy file, chosen by the owner; this queue is only where submissions wait.
+ */
+export const REVIEW_KEY = "dev:reviews";
+/**
  * Customer records: one key per reader who saved a bike or sent a message.
  *
  * The record key doubles as the sign-in credential, so codes are generated here and
@@ -322,7 +329,7 @@ export const noToken = () =>
   json({ error: "DEV_TOKEN is not configured on this Pages project, so nothing can be written." }, 503);
 
 export const captchaDenied = () =>
-  json({ error: "The bot check didn't pass. Solve it and try again." }, 401);
+  json({ error: "The bot check didn't pass. Tick the box and try again." }, 401);
 
 export const gated = (retryAfterS = 900) =>
   json({ error: "Too many attempts from this address. Wait before trying again." }, 429, {

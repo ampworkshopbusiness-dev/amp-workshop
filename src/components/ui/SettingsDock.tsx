@@ -216,8 +216,9 @@ export function SettingsDock() {
       <div className="awsh-dock-stack">
         {/*
           Outside the panel on purpose. A sound you cannot silence without opening a menu
-          is a sound people resent, so the mute is one tap from any page and never hidden.
-          On top because it is the one a thumb goes for first.
+          is a sound people resent, so the mute is one tap from any page on a wide screen.
+          A phone hides this button and keeps the single Settings button; the same mute is
+          then one group inside the panel. On top because it is the one a thumb goes for first.
         */}
         <button
           type="button"

@@ -18,6 +18,7 @@ import { fx, spark } from "../../lib/fx";
 import { trackLeadStart } from "../../lib/membership";
 import { Chip } from "../ui/Badge";
 import { useEntitlement } from "./PremiumGate";
+import { ContactHelp } from "./ContactHelp";
 
 /**
  * Lead capture for the repair service.
@@ -640,11 +641,7 @@ export function LeadForm({
 
       {fail && (
         <div role="alert" style={{ ...hintStyle, color: "var(--danger)", lineHeight: 1.6, fontSize: 13.6 }}>
-          {fail} {copy.lead.failMailBefore}
-          <a href={`mailto:${site.contactEmail}`} style={{ color: "var(--danger)" }}>
-            {site.contactEmail}
-          </a>
-          {copy.lead.failMailAfter}
+          {fail} <ContactHelp />
         </div>
       )}
 

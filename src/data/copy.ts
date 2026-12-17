@@ -2106,6 +2106,53 @@ export const copy = {
     panelMarketplace: "See the whole set on the listing",
     panelService: "What the visit is like",
     panelClose: "Close",
+
+    /**
+     * The `/reviews` page. Its own heading and lede, because the page is a destination
+     * and not a strip inside the home page - the lede has to say what the page is and,
+     * just as importantly, what it is not.
+     */
+    pageH1: "Reviews",
+    pageLede:
+      "These are the reviews that have words attached. Star ratings without a sentence are counted in the total above but not printed here, because a rating on its own is not something I can quote.",
+    /** The home teaser's link out. Wraps the number of quotes the page actually holds. */
+    seeAllBefore: "See all ",
+    seeAllAfter: " reviews",
+    /** Said under the capped home list, so the teaser cannot read as the whole set. */
+    teaserNoteBefore: "Showing ",
+    teaserNoteMiddle: " of the ",
+    teaserNoteAfter: " reviews that have words.",
+
+    /** The leave-a-review form. Held for approval - nothing here publishes itself. */
+    formTitle: "Leave a review",
+    formBody:
+      "If I worked on your bike, tell me how it went. It goes to me privately and I read every one. Nothing appears on this page until I choose to publish it, so say what actually happened - good or bad.",
+    namePlaceholder: "Your name or initials",
+    nameAria: "Your name or initials",
+    nameMissing: "Add a name or initials - a review with nobody on it can't be published.",
+    ratingLegend: "How many stars?",
+    ratingMissing: "Pick how many stars - between 1 and 5.",
+    /** `{n} star` / `{n} stars` - the accessible name for each button. */
+    starOne: "1 star",
+    starMany: "stars",
+    textPlaceholder: "What did I do, and how was it?",
+    textAria: "Your review",
+    subjectPlaceholder: "The bike or the job - optional",
+    subjectAria: "The bike or job, optional",
+    emailPlaceholder: "Email - only if you want a reply",
+    emailAria: "Your email address, optional",
+    tooShort: "Say a bit more - a sentence is plenty.",
+    failed: "That didn't send.",
+    /** Split around the contact address. */
+    errorBefore: "You can also email",
+    errorAfter: "directly.",
+    submitCta: "Send the review",
+    sending: "Sending…",
+    privacyNote: "Kept privately so I can decide whether to publish it.",
+    sentTitle: "Thanks - it's with me.",
+    sentBody:
+      "I read every review that comes in. If I publish it, it joins the list above with your name on it. If you left an email I'll write back either way.",
+    againCta: "Write another",
     /** Falls back to the listing's own claim until real quotes are pasted in. */
     fallback: "Positive customer reviews - see the Marketplace listing for the full set",
     /** Verbatim quotes from the owner's Facebook page. Names as given, spelling untouched. */
@@ -2247,7 +2294,7 @@ export const copy = {
     /* Send failures, one per way the endpoint can refuse, plus the fallback address. */
     failThrottleBefore: "This address has sent a few already, so the form is resting for about ",
     failThrottleAfter: " minutes.",
-    failBot: "The bot check didn't clear. Send it once more, and tap the box if one appears.",
+    failBot: "The bot check didn't clear. Tick the box and send it once more.",
     failFields:
       "I couldn't file that. The email or number above is the usual reason - check it and send again.",
     failServer: "That didn't reach the shop, and it isn't something you did. Try once more.",
@@ -2545,6 +2592,7 @@ export const copy = {
             "A repair enquiry: 180 days. Two seasons of riding is long enough.",
             "A saved bike and its notes: 90 days of not being opened.",
             "A suggestion: 180 days at most, and only the newest 300 are kept at any moment.",
+            "A review you leave: 180 days at most, and only the newest 300 are kept. Nothing you write is shown to anyone unless I choose to publish it.",
             "Payment records: 400 days, alongside what Stripe keeps on its side.",
             "Daily view counts: 400 days, as totals.",
           ],
@@ -2552,7 +2600,7 @@ export const copy = {
         {
           h: "Your choices",
           p: [
-            "A saved bike on this browser can be deleted by you, from the account page, without asking me. Anything else - an enquiry, a suggestion, a wrong detail - send me the email or the page and I will remove it.",
+            "A saved bike on this browser can be deleted by you, from the account page, without asking me. Anything else - an enquiry, a suggestion, a review you left, a wrong detail - send me the email or the page and I will remove it.",
             "You can refuse the ZIP, refuse the location, and clear your own browser storage at any time. None of it locks the free diagnosis away.",
           ],
         },
@@ -2628,6 +2676,13 @@ export const copy = {
     cancelLine: "Cancel from your account at any time before the renewal date, and nothing further is charged.",
     docsBefore: "Reading it first: ",
     error: "Tick the renewal box to open checkout.",
+  },
+
+  /** Shown after a failed form or checkout: the two direct ways to reach the shop. */
+  contactFallback: {
+    mailBefore: "Or email me at ",
+    orCall: " or call ",
+    after: ".",
   },
 
 }

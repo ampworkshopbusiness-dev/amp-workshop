@@ -1,0 +1,149 @@
+/* ============================================================ reviews page
+ *
+ * The `/reviews` page and the leave-a-review form. Its own sheet because the page is
+ * a new surface: `read.css` owns the prose shell it sits in, `home.css` owns the quote
+ * list it reuses, and neither should grow a rule that only one page wants.
+ *
+ * No new colours here. Everything is a token from the locked palette - the stars wear
+ * `--volt` because the quote list above them already does, and an unselected star wears
+ * `--muted-2` so the empty row is visible without shouting.
+ */
+
+.rv-page {
+  display: grid;
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-5);
+}
+/* The quote sheet carries a home-page top margin. Here it follows a hero that already
+   has one, so the two would stack into a gap with nothing in it. */
+.rv-page .hmp-quotes {
+  margin-top: 0;
+}
+
+.rv-listing {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.rv-listing a {
+  color: var(--text-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rv-ask {
+  margin-top: var(--sp-2);
+}
+
+/* ---------------------------------------------------------------- form panel
+   Mirrors `.fl-suggest` in flow.css rather than borrowing it, so a change to the
+   suggestion box cannot silently move this one. Same spacing, same error edge. */
+.rv-form {
+  padding: var(--sp-3);
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.rv-form-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.32;
+}
+.rv-form-text {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.66;
+  max-width: 56ch;
+}
+.rv-field {
+  min-height: 44px;
+  font-family: inherit;
+}
+textarea.rv-field {
+  resize: vertical;
+}
+.rv-form-error {
+  margin: 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--danger);
+  background: var(--panel-2);
+}
+.rv-form-actions {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: var(--sp-2);
+}
+.rv-form-privacy {
+  font-size: var(--fs-kicker);
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------- star rating
+   Radios, not buttons: a rating is a choice from a closed set, so the arrows move
+   between the stars and a screen reader announces "3 of 5, radio button, checked".
+   Five buttons would announce five separate presses for one decision. */
+.rv-rating-set {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.rv-rating-legend {
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0;
+}
+.rv-stars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-top: 4px;
+}
+.rv-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 44px floor. A star picked with a thumb at a bench has to be reachable. */
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.rv-star-glyph {
+  font-size: var(--fs-h2);
+  line-height: 1;
+  color: var(--muted-2);
+}
+/* The input is clipped to nothing but stays focusable, so the ring has to be drawn on
+   the glyph beside it or the keyboard route shows no state at all. */
+.rv-star-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.rv-star-input:focus-visible + .rv-star-glyph {
+  outline: 2px solid var(--volt);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------ the home page's link out */
+.hmp-quotes-more {
+  margin: 0;
+}

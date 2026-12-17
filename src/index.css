@@ -486,6 +486,27 @@ body {
   .btn:active {
     transform: translateY(1px);
   }
+  /*
+   * A disabled button has to look disabled, not just refuse the tap. Without this rule
+   * the pay buttons on /passes looked identical to live ones while the renewal box was
+   * unticked. The muted face uses only the locked roles, and the press offset is dropped
+   * so a dead button does not move under a finger.
+   */
+  .btn:disabled {
+    cursor: not-allowed;
+    background: var(--well);
+    border-color: var(--line);
+    color: var(--muted);
+    box-shadow: none;
+  }
+  .btn:disabled:hover {
+    background: var(--well);
+    border-color: var(--line);
+    color: var(--muted);
+  }
+  .btn:disabled:active {
+    transform: none;
+  }
   .btn-primary {
     background: var(--volt);
     border-color: var(--volt);
@@ -1680,7 +1701,7 @@ input[type="range"]:focus-visible {
 /* The page frame. `--shell-w` is the same measure the header and footer are set to, so a
    panel edge lines up with the brand mark instead of drifting a few pixels. The top step is
    `--sp-7`: the header is a rail, and a title that starts 34px under it reads as though it
-   belongs to the navigation. Phones take `--sp-5` in the 560 block below. */
+   belongs to the navigation. */
 .page {
   max-width: var(--shell-w);
   margin: 0 auto;
@@ -1690,6 +1711,13 @@ input[type="range"]:focus-visible {
   max-width: var(--shell-w-narrow);
   margin: 0 auto;
   padding: var(--sp-7) var(--sp-4) 0;
+}
+/* The membership page carries the renewal panel at the top, so on a phone it takes the
+   smaller step to keep the whole panel on screen without scrolling. */
+@media (max-width: 560px) {
+  .passes-page {
+    padding-top: var(--sp-5);
+  }
 }
 
 /*

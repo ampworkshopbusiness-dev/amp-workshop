@@ -86,6 +86,14 @@ export function PlanCards({
             />
             <span>{copy.consent.box}</span>
           </label>
+          {!agreed && (
+            <p
+              id="plan-consent-hint"
+              style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: "var(--warn)" }}
+            >
+              {copy.consent.error}
+            </p>
+          )}
           <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.62 }}>
             {copy.consent.chargedBefore}
             {prices}
@@ -160,6 +168,7 @@ export function PlanCards({
                 /* No consent tick, no checkout. The server asks for the same record, so a
                    browser that skips this cannot be talked into a subscription either. */
                 disabled={configured !== true || busyPlan !== null || !plan || !agreed}
+                aria-describedby={!agreed ? "plan-consent-hint" : undefined}
                 onClick={() => plan && onBuy(plan, consent())}
               >
                 {plan && busyPlan === plan ? copy.passes.opening : t.cta}

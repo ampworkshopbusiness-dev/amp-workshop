@@ -21,6 +21,7 @@ import { symptoms, validateContent } from "../data";
 import {
   bundledValue,
   clearLegacyKeys,
+  deleteReview,
   deleteSuggestion,
   deleteTask,
   dropDraft,
@@ -35,6 +36,7 @@ import {
   panelSignOut,
   readInbox,
   replyInbox,
+  listReviews,
   listSuggestions,
   listTasks,
   publish,
@@ -47,11 +49,13 @@ import {
   undoDepth,
   undoEdit,
   unlock,
+  updateReview,
   updateSuggestion,
   updateTask,
   uploadDataUrl,
   type LiveDoc,
   type Revision,
+  type Review,
   type SessionStatus,
   type Suggestion,
   type Task,
@@ -69,7 +73,18 @@ import {
 
 const KEEP_REVISIONS = 30;
 
-type Tab = "content" | "photos" | "inbox" | "stamps" | "log" | "suggestions" | "tasks" | "handoff" | "history" | "sync";
+type Tab =
+  | "content"
+  | "photos"
+  | "inbox"
+  | "stamps"
+  | "log"
+  | "suggestions"
+  | "reviews"
+  | "tasks"
+  | "handoff"
+  | "history"
+  | "sync";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "content", label: "Content" },
@@ -78,6 +93,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "stamps", label: siteCopy.stamps.ownerTab },
   { id: "log", label: "Log" },
   { id: "suggestions", label: "Suggestions" },
+  { id: "reviews", label: "Reviews" },
   { id: "tasks", label: "Ask Qoder" },
   { id: "handoff", label: "Handoff" },
   { id: "history", label: "History" },
@@ -297,7 +313,7 @@ function Gate({ onOpen, note }: { onOpen: () => void; note: string }) {
           The passcode is checked on the server, not here. A right answer opens a 12-hour session that works on
           the editing endpoints.
           {captchaConfigured()
-            ? " A bot check runs before it is accepted; it usually passes without showing you anything."
+            ? " A bot check runs before it is accepted; tick the box that appears on screen."
             : " No bot check is configured on this build, so a wrong passcode is only stopped by the per-address rate limit."}
         </p>
         {offline ? (
@@ -488,6 +504,7 @@ function Studio({ onLock }: { onLock: () => void }) {
       {tab === "stamps" ? <StampCardsTab /> : null}
       {tab === "log" ? <LogTab /> : null}
       {tab === "suggestions" ? <SuggestionsTab /> : null}
+      {tab === "reviews" ? <ReviewsTab /> : null}
       {tab === "tasks" ? <TasksTab /> : null}
       {tab === "handoff" ? <HandoffTab live={live} draft={draft} /> : null}
       {tab === "history" ? (
@@ -1501,6 +1518,169 @@ function SuggestionsTab() {
             {s.email ? (
               <p className="muted" style={{ fontSize: 12.2, margin: "4px 0 0" }}>
                 Reply to: {s.email}
+              </p>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ reviews */
+
+/**
+ * Reviews customers left, waiting on a decision.
+ *
+ * The public form on `/reviews` writes here and nowhere else. A review is a claim
+ * about the owner, printed on his own site, so publishing it is a deliberate act
+ * rather than a consequence of somebody filling a field.
+ *
+ * "Copy as a line" formats the review exactly the way `copy.reviews.items` stores
+ * one, so publishing is a paste and not a retype. Marking one Done without pasting
+ * it leaves the site unchanged - the safe direction to fail in.
+ */
+function ReviewsTab() {
+  const [list, setList] = useState<Review[]>([]);
+  const [msg, setMsg] = useState<{ tone: "ok" | "bad" | "muted"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const refresh = () =>
+    listReviews()
+      .then(setList)
+      .catch((e: unknown) =>
+        setMsg({ tone: "bad", text: e instanceof Error ? e.message : "Could not read the reviews." }),
+      );
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  async function setStatus(r: Review, status: Review["status"]) {
+    setBusy(true);
+    try {
+      await updateReview(r.id, status);
+      await refresh();
+    } catch (err) {
+      setMsg({ tone: "bad", text: err instanceof Error ? err.message : "Could not update." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(r: Review) {
+    setBusy(true);
+    try {
+      await deleteReview(r.id);
+      await refresh();
+      setMsg({ tone: "muted", text: "Deleted." });
+    } catch (err) {
+      setMsg({ tone: "bad", text: err instanceof Error ? err.message : "Could not delete." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** The glyph run, the quote and the attribution, in the order the data holds them. */
+  function asLine(r: Review): string {
+    return `${"★".repeat(r.rating)} “${r.text}” — ${r.name}`;
+  }
+
+  async function copyLine(r: Review) {
+    const line = asLine(r);
+    try {
+      await navigator.clipboard.writeText(line);
+      setMsg({ tone: "ok", text: "Copied. Paste it into copy.reviews.items to publish it." });
+    } catch {
+      // A clipboard the browser refuses is still readable text, so show it rather
+      // than leaving the owner with a failure and no way forward.
+      setMsg({ tone: "bad", text: `Clipboard blocked. The line is: ${line}` });
+    }
+  }
+
+  const fresh = list.filter((r) => r.status === "new");
+
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <div className="panel" style={{ padding: 16 }}>
+        <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: 0 }}>Reviews from customers</h2>
+        <p className="muted" style={{ fontSize: 13, lineHeight: 1.62, margin: "7px 0 0" }}>
+          Anyone can leave one on the reviews page. Nothing here is on the site until it is copied
+          into the copy file and published. {fresh.length ? <b style={{ color: "var(--volt)" }}>{fresh.length} unread.</b> : null}
+        </p>
+        <Notice msg={msg} />
+      </div>
+
+      <div className="panel" style={{ padding: 16 }}>
+        {!list.length ? <p className="muted" style={{ fontSize: 13, margin: 0 }}>Nothing yet.</p> : null}
+        {list.map((r) => (
+          <div key={r.id} style={{ borderTop: "1px solid var(--line-soft)", padding: "11px 0" }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
+              <strong style={{ fontSize: 13.8, fontWeight: 660 }}>{r.name}</strong>
+              <span style={{ fontSize: 12.5, letterSpacing: "0.1em", color: "var(--volt)" }}>
+                {"★".repeat(r.rating)}
+                <span className="muted" style={{ fontSize: 11.5, fontFamily: "var(--font-mono)", letterSpacing: 0 }}>
+                  {" "}{r.rating}/5
+                </span>
+              </span>
+              <span className="muted" style={{ fontSize: 11.5, fontFamily: "var(--font-mono)" }}>
+                {new Date(r.at).toLocaleDateString()}
+              </span>
+              {r.status !== "new" ? (
+                <span className="chip" style={{ fontSize: 10 }}>
+                  {r.status}
+                </span>
+              ) : null}
+              <span style={{ marginLeft: "auto", display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  disabled={busy}
+                  onClick={() => copyLine(r)}
+                >
+                  Copy as a line
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  disabled={busy}
+                  onClick={() => setStatus(r, r.status === "kept" ? "new" : "kept")}
+                >
+                  {r.status === "kept" ? "Unkeep" : "Keep"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  disabled={busy}
+                  onClick={() => setStatus(r, r.status === "done" ? "new" : "done")}
+                >
+                  {r.status === "done" ? "Reopen" : "Published"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  disabled={busy}
+                  onClick={() => remove(r)}
+                >
+                  Delete
+                </button>
+              </span>
+            </div>
+            <p className="muted" style={{ fontSize: 12.9, lineHeight: 1.62, margin: "6px 0 0" }}>
+              {r.text}
+            </p>
+            {r.subject ? (
+              <p className="muted" style={{ fontSize: 12.2, margin: "4px 0 0" }}>
+                About: {r.subject}
+              </p>
+            ) : null}
+            {r.email ? (
+              <p className="muted" style={{ fontSize: 12.2, margin: "4px 0 0" }}>
+                Reply to: {r.email}
               </p>
             ) : null}
           </div>

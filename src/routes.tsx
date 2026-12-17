@@ -21,6 +21,7 @@ export type PageName =
   | "account"
   | "stamps"
   | "service"
+  | "reviews"
   | "labs"
   | "legal"
   | "dev";
@@ -45,6 +46,11 @@ export const ROUTE_DEFS: RouteDef[] = [
   { path: "/guide/:slug", page: "guide" },
   { path: "/service", page: "service" },
   { path: "/labs", page: "labs" },
+  /*
+   * Listed, not hidden: the reviews are the shop's social proof and a customer sent a
+   * link to them should land on a real page with a real title, not on the catch-all.
+   */
+  { path: "/reviews", page: "reviews" },
   { path: "/passes", page: "passes" },
   /*
    * The three policy documents share one page component and pick their content from the
