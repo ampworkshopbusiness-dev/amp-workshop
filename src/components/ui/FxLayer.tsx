@@ -184,7 +184,9 @@ export function FxLayer() {
         document.querySelectorAll<HTMLElement>(
           ".panel:not([data-fx-in]):not([data-reveal]), .card-plain:not([data-fx-in]):not([data-reveal]), .card-tint:not([data-fx-in]):not([data-reveal]), .guide-card:not([data-fx-in]):not([data-reveal]), .lab-card:not([data-fx-in]):not([data-reveal]), .rd-fact:not([data-fx-in]):not([data-reveal])",
         ),
-      );
+      ).filter((el) => !el.closest("[data-reveal]"));
+      /* Cards inside a section owned by the reveal engine (Qoder's Home sections) are left
+         to that observer: one element, one arrival. */
       if (!found.length) return;
 
       /*
