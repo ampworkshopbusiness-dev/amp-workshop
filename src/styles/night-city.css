@@ -804,6 +804,25 @@
     opacity: 1;
   }
 }
+/*
+ * The Konami toast says "the bench lights are on". Until now the street ignored that switch
+ * entirely — every `data-egg="night"` rule in the site is an aurora rule — so the promise was
+ * made in one scene and kept in none. These two answer it, and they snap rather than fade
+ * because a light switch does. Nothing else moves: the wizard, the signs and the facts are the
+ * money path and stay byte-identical with the egg on or off.
+ *
+ * `animation: none` on the halo is not decoration: the breathing `nc-lamp` keyframes animate the
+ * same property, and animation values outrank ordinary declarations, so a plain `opacity: 1` here
+ * loses and reads 0.5 for half of every 7-second cycle. Switching the lamp off its cycle is also
+ * what the toast describes — the light stays on instead of pulsing.
+ */
+html[data-egg="night"] .nc-bench-line {
+  stroke: rgba(255, 214, 130, 0.95);
+}
+html[data-egg="night"] .nc-lamp-glow {
+  animation: none;
+  opacity: 1;
+}
 .nc-facts {
   display: flex;
   flex-wrap: nowrap;
