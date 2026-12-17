@@ -462,6 +462,12 @@ html[data-egg="night"] .awsh-header {
   transform-origin: 50% 50%;
 }
 
+/* The night street (home hero, Qoder's scene) stays clean: the ambient layers live
+   behind the opaque stage and the grain drops to a whisper on the home page. */
+body:has(.nc-stage) .aurora-grain {
+  opacity: 0.035;
+}
+
 /* ------------------------------------------------------------------ 8. second pass */
 
 /* Dust: a few slow specks drifting through the wash. One tiled layer, one transform. */
@@ -640,6 +646,82 @@ html body .awsh-nav .tab-dot {
 /* Reviews: the hero already carries its own bottom margin; the grid gap is enough. */
 html body .awsh-main .rv-page .rd-hero {
   margin-bottom: 0;
+}
+
+/* The page entrance animation ends at `transform: none`, but `fill-mode: both` keeps an
+   identity matrix on `<main>` after it finishes, and any transform on an ancestor turns
+   `position: fixed` descendants into absolute ones. That silently pinned the guide's
+   reading-progress bar and back-to-top button to the top of the 25,000px article instead
+   of the viewport. `backwards` holds the entry frame and then releases the animation. */
+html body .fx-page {
+  animation-fill-mode: backwards;
+}
+
+/* Guide pages already own a reading-progress bar (`.awsh-progress`) and a back-to-top
+   button (`.awsh-top`) from ReadingAids. Keep those single controls and give them the
+   same finish as the global layer, instead of stacking two bars and two buttons. */
+html body:has(.rd-guide) .aurora-progress,
+html body:has(.rd-guide) .aurora-top {
+  display: none;
+}
+html body .awsh-progress {
+  background: linear-gradient(90deg, var(--volt), var(--cyan) 55%, var(--violet));
+  box-shadow: 0 0 10px color-mix(in oklab, var(--volt) 60%, transparent);
+}
+html body .awsh-top {
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+  z-index: 45;
+  border-color: var(--line-strong);
+  background: color-mix(in oklab, var(--panel) 80%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: none;
+  transition:
+    border-color var(--dur-fast) var(--ease-out-soft),
+    box-shadow var(--dur-fast) var(--ease-out-soft);
+}
+@media (hover: hover) {
+  html body .awsh-top:hover {
+    border-color: var(--volt);
+    color: var(--text);
+    box-shadow: 0 10px 28px -14px color-mix(in oklab, var(--volt) 60%, transparent);
+  }
+}
+@media (max-width: 720px) {
+  html body .awsh-top {
+    bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
+/* ------------------------------------------------------------------ 9. typography */
+
+/* Balanced headlines, prettier prose, steady numerals: no new fonts, no new colours. */
+html body .awsh-main :is(h1, h2) {
+  text-wrap: balance;
+}
+html body .awsh-main :is(.t-lead, .rd-lede, .rd-p, .disc-lede) {
+  text-wrap: pretty;
+}
+html body .awsh-main .rd-fact-n,
+html body .awsh-main .rd-price-num,
+html body .awsh-main .hmp-stat b {
+  font-variant-numeric: tabular-nums;
+}
+html {
+  scrollbar-color: color-mix(in oklab, var(--muted) 55%, var(--bg)) var(--bg);
+}
+
+/* Keyboard focus on fields gets a soft volt halo in addition to the outline ring. */
+html body .awsh-main :is(
+    input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+    textarea,
+    select
+  ):focus-visible {
+  border-color: color-mix(in oklab, var(--volt) 70%, var(--line-strong));
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--volt) 16%, transparent),
+    0 0 22px -6px color-mix(in oklab, var(--volt) 55%, transparent);
 }
 
 /* ------------------------------------------------------------------ guards */
