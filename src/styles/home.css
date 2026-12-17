@@ -429,11 +429,16 @@ a.hmp-chip:hover {
 }
 .hmp-fact {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--sp-3);
+  gap: 2px var(--sp-3);
   padding: 8px 0;
   border-bottom: 1px solid var(--line-soft);
+}
+.hmp-fact-more {
+  flex: 1 1 100%;
+  margin: 0;
 }
 .hmp-fact-k {
   font-family: var(--font-head);
@@ -910,6 +915,511 @@ a.hmp-chip:hover {
 [data-motion="calm"] .hmp-trace-line,
 [data-motion="calm"] .hmp-trace-cut {
   animation: none;
+}
+
+/* =====================================================================
+ * Round 5: homepage and shell polish
+ *
+ * Header accents, the reversible top fade, translucent neutral reading panels, the
+ * verified-models popover, compact fact details and the review carousel. Everything
+ * reads from the shared tokens so the seven accent presets carry through; the High
+ * Contrast preset gets solid panels and no text shadows.
+ * ===================================================================== */
+
+/* ------------------------------------------------------- account icon */
+
+/* The account badge gets its own warm tint so it reads as "your corner" rather than a
+   fifth section. The value is mixed at 70% with the accent soft token so it sits beside
+   any preset without clashing; High Contrast swaps it for plain white below. */
+html body .awsh-header .awsh-account .tab-account {
+  color: color-mix(in oklab, #ffd7a1 78%, var(--accent-soft, #bfdbfe)) !important;
+  border-color: color-mix(in oklab, #ffd7a1 52%, transparent) !important;
+  background: color-mix(in oklab, #ffd7a1 13%, transparent) !important;
+}
+html body .awsh-header .awsh-account .tab-account:hover,
+html body .awsh-header .awsh-account .tab-account:focus-visible,
+html body .awsh-header .awsh-account:focus-within .tab-account {
+  color: #fff8ee !important;
+  border-color: #ffd7a1 !important;
+  box-shadow: 0 0 0 1px color-mix(in oklab, #ffd7a1 40%, transparent), 0 0 22px -8px #ffd7a1 !important;
+}
+html body .awsh-header .awsh-account .tab-account:focus-visible {
+  outline: 2px solid #ffd7a1 !important;
+  outline-offset: 3px;
+}
+html[data-accent="contrast"] body .awsh-header .awsh-account .tab-account {
+  color: #ffffff !important;
+  border-color: #ffffff !important;
+  background: #000000 !important;
+  box-shadow: none !important;
+}
+
+/* ------------------------------------------------------ wordmark gradient */
+
+.awsh-brand .awsh-brand-word {
+  display: inline-block;
+  color: inherit;
+}
+html body .awsh-header .awsh-brand:focus-visible {
+  outline: 2px solid var(--accent-hi, var(--volt-hi, #93c5fd));
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  html body .awsh-header .awsh-brand:hover .awsh-brand-word,
+  html body .awsh-header .awsh-brand:focus-visible .awsh-brand-word {
+    background-image: linear-gradient(
+      94deg,
+      var(--accent-hi, var(--volt-hi, #93c5fd)) 0%,
+      var(--accent, var(--volt, #60a5fa)) 48%,
+      var(--accent-soft, var(--volt-soft, #bfdbfe)) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+  }
+}
+html[data-accent="contrast"] body .awsh-header .awsh-brand:hover .awsh-brand-word,
+html[data-accent="contrast"] body .awsh-header .awsh-brand:focus-visible .awsh-brand-word {
+  background-image: none !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* ------------------------------------------------------ occasional CTA pulse */
+
+/* A soft halo once every 6.5 seconds. Only box-shadow animates, so the button never
+   changes size and never shifts the bar. The long rest keeps it from nagging. */
+@keyframes awsh-cta-pulse {
+  0%, 84%, 100% {
+    box-shadow: var(--ds-glow-soft, 0 0 24px -10px rgba(96, 165, 250, 0.45)), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  88% {
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent, #60a5fa) 34%, transparent),
+      0 0 30px -2px color-mix(in oklab, var(--accent, #60a5fa) 72%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+  94% {
+    box-shadow: var(--ds-glow-soft, 0 0 24px -10px rgba(96, 165, 250, 0.45)), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+}
+html body .awsh-header .awsh-cta {
+  animation: awsh-cta-pulse 6.5s ease-in-out 1.8s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .awsh-header .awsh-cta { animation: none !important; }
+}
+html[data-motion="off"] body .awsh-header .awsh-cta,
+html[data-motion="calm"] body .awsh-header .awsh-cta {
+  animation: none !important;
+}
+
+/* ------------------------------------------------------ reversible top fade */
+
+/* Written by useScrollFade.ts once a block is fully above the top edge. Transform and
+   opacity only: no layout shift, and nothing fades while any of it is still on screen. */
+.fx-route .awsh-topfade {
+  opacity: calc(1 - 0.6 * var(--topfade, 0));
+  transform: translate3d(0, calc(var(--topfade, 0) * -10px), 0) scale(calc(1 - 0.035 * var(--topfade, 0)));
+  transform-origin: 50% 0;
+  transition: opacity 0.16s linear, transform 0.16s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-route .awsh-topfade {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+html[data-motion="off"] .fx-route .awsh-topfade,
+html[data-motion="calm"] .fx-route .awsh-topfade {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+/* -------------------------------------------- translucent neutral reading panels */
+
+/* Subdued graphite sheets behind the text-heavy blocks, so the animated backdrop never
+   competes with body copy. Neutral gray, not accent-tinted. */
+.hmp-top,
+.hmp-area,
+.hmp-quotes,
+.hmp-facts {
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.13));
+  border-radius: var(--ds-r-card, 16px);
+  background: color-mix(in oklab, var(--panel, #12151b) 74%, transparent);
+  box-shadow: 0 22px 46px -34px rgba(0, 0, 0, 0.85);
+}
+.hmp-top {
+  padding: clamp(16px, 2.2vw, 28px);
+}
+.hmp-area {
+  padding: clamp(16px, 2.2vw, 26px);
+}
+.hmp-area .hmp-kicker {
+  margin-bottom: var(--sp-2);
+}
+.hmp-facts {
+  padding: 4px clamp(14px, 2vw, 22px) 10px;
+  border-top: 2px solid var(--line-strong, rgba(255, 255, 255, 0.35));
+}
+.hmp-quotes {
+  padding: clamp(16px, 2.2vw, 26px);
+}
+.hmp-sec > .hmp-split:not(.card-plain) {
+  padding: var(--sp-4);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.13));
+  border-radius: var(--ds-r-card, 16px);
+  background: color-mix(in oklab, var(--panel, #12151b) 70%, transparent);
+}
+html[data-accent="contrast"] :is(.hmp-top, .hmp-area, .hmp-quotes, .hmp-facts, .hmp-sec > .hmp-split:not(.card-plain)) {
+  background: var(--panel, #0a0a0a) !important;
+  border-color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+/* ------------------------------------------------- visit turnaround note */
+
+.hmp-visit-note {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--line-strong, rgba(255, 255, 255, 0.35));
+  font-size: var(--fs-meta);
+  line-height: 1.55;
+  color: var(--muted, #a6b1c0);
+}
+
+/* ------------------------------------------------------ fact detail disclosure */
+
+.hmp-details {
+  margin-top: 2px;
+}
+.hmp-details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-hi, var(--volt-hi, #93c5fd));
+}
+.hmp-details summary::-webkit-details-marker {
+  display: none;
+}
+.hmp-details summary::before {
+  content: "+";
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+}
+.hmp-details[open] summary::before {
+  content: "−";
+}
+.hmp-details summary:hover {
+  color: var(--text, #f4f6f9);
+}
+.hmp-details summary:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent-hi, #93c5fd));
+  outline-offset: 2px;
+}
+.hmp-details-list {
+  margin: 6px 0 4px;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-meta);
+  line-height: 1.55;
+  color: var(--text-2, #d3dae3);
+}
+@media (max-width: 560px) {
+  .hmp-details summary {
+    min-height: 44px;
+  }
+}
+
+/* ------------------------------------------------------ verified models popover */
+
+.vm {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+}
+.vm-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in oklab, currentColor 55%, transparent);
+}
+.vm-trigger:hover {
+  color: var(--accent-hi, var(--volt-hi, #93c5fd));
+  text-decoration-color: currentColor;
+}
+.vm-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent-hi, #93c5fd));
+  outline-offset: 2px;
+}
+.vm-caret {
+  flex: none;
+  opacity: 0.8;
+  transition: transform 0.2s ease;
+}
+.vm-trigger[aria-expanded="true"] .vm-caret {
+  transform: rotate(180deg);
+}
+.vm-pop {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 90;
+  display: grid;
+  gap: 8px;
+  width: min(340px, calc(100vw - 28px));
+  max-height: min(70vh, 440px);
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.35));
+  border-radius: var(--ds-r-card, 16px);
+  background: var(--panel, #12151b);
+  box-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.9);
+  color: var(--text, #f4f6f9);
+  text-align: left;
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--font-sans);
+}
+.vm-pop--end {
+  left: auto;
+  right: 0;
+}
+.vm-kicker {
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-hi, var(--volt-hi, #93c5fd));
+}
+.vm-lead {
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--text-2, #d3dae3);
+}
+.vm-list {
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--line, rgba(255, 255, 255, 0.13));
+}
+.vm-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft, rgba(255, 255, 255, 0.07));
+  font-size: var(--fs-sm);
+}
+.vm-name {
+  font-weight: 600;
+  color: var(--text, #f4f6f9);
+}
+.vm-kind {
+  font-size: var(--fs-meta);
+  color: var(--muted, #a6b1c0);
+  text-align: right;
+}
+.vm-foot {
+  display: grid;
+  gap: 6px;
+}
+.vm-other {
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--text-2, #d3dae3);
+}
+.vm-other b {
+  color: var(--text, #f4f6f9);
+}
+.vm-ask {
+  justify-self: start;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--accent-hi, var(--volt-hi, #93c5fd));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.vm-ask:hover {
+  color: var(--text, #f4f6f9);
+}
+
+/* In the fact ledger the label is small uppercase; keep the button on that baseline. */
+.vm--fact .vm-trigger {
+  min-height: 32px;
+  white-space: nowrap;
+  gap: 4px;
+}
+@media (max-width: 560px) {
+  .vm-trigger {
+    min-height: 44px;
+  }
+}
+/* On a phone the popover stays anchored to its trigger but narrows to the screen so it
+   never runs off the edge. It is not made `position: fixed`: a transformed ancestor (the
+   scroll-fade wrapper or a route transition) would become its containing block. */
+@media (max-width: 560px) {
+  .vm-pop {
+    width: min(330px, calc(100vw - 32px));
+    max-height: 58vh;
+  }
+}
+/* Inside the night hero kiosk the trigger sits in a tiny uppercase label. */
+.vm--nc .vm-trigger {
+  padding: 0;
+  margin: 0;
+  gap: 4px;
+  min-height: 24px;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  font: inherit;
+}
+.vm--nc .vm-caret {
+  width: 10px;
+  height: 10px;
+}
+
+/* ------------------------------------------------------ review carousel */
+
+.hmp-q-carousel {
+  display: grid;
+  gap: var(--sp-2);
+}
+/* Every slide shares one grid cell: the row is always as tall as the tallest page, so
+   swapping groups never changes the section height. */
+.hmp-q-stage {
+  display: grid;
+  overflow: hidden;
+}
+.hmp-q-slide {
+  grid-area: 1 / 1;
+  min-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px) scale(0.97);
+  pointer-events: none;
+  transition:
+    opacity 0.28s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.28s;
+}
+.hmp-q-slide[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+  z-index: 1;
+  transition:
+    opacity 0.28s ease,
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+.hmp-q-slide .hmp-quote-list {
+  height: 100%;
+}
+.hmp-q-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.hmp-q-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hmp-q-ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.13));
+  border-radius: var(--radius-round, 999px);
+  background: var(--panel-2, #181c24);
+  color: var(--text, #f4f6f9);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  cursor: pointer;
+}
+.hmp-q-ctl:hover:not(:disabled) {
+  border-color: var(--line-strong, rgba(255, 255, 255, 0.35));
+  color: var(--accent-hi, var(--volt-hi, #93c5fd));
+}
+.hmp-q-ctl:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent-hi, #93c5fd));
+  outline-offset: 2px;
+}
+.hmp-q-ctl:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.hmp-q-page {
+  min-width: 92px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.02em;
+  color: var(--muted, #a6b1c0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hmp-q-slide,
+  .hmp-q-slide[data-active="true"] {
+    transition: none;
+  }
+  .hmp-q-slide {
+    transform: none;
+  }
+}
+html[data-motion="off"] .hmp-q-slide,
+html[data-motion="calm"] .hmp-q-slide,
+html[data-motion="off"] .hmp-q-slide[data-active="true"],
+html[data-motion="calm"] .hmp-q-slide[data-active="true"] {
+  transition: none;
+  transform: none;
 }
 
 /* --------------------------------------------------------------- print */

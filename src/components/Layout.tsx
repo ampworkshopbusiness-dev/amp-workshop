@@ -12,6 +12,7 @@ import { AlsoVehiclesLine } from "./ui/AlsoVehicles";
 import { absolute, seoLive } from "../config/seo";
 import { trackView } from "../lib/membership";
 import { pageForPath } from "../routes";
+import { useScrollFade } from "./home/useScrollFade";
 
 /**
  * Key written by `src/dev/store.ts` when the editing panel is opened with the passcode.
@@ -165,6 +166,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const [editing, setEditing] = useState(devUnlocked);
   const [scrolled, setScrolled] = useState(false);
+  /* Fades and shrinks a block slightly once it has left the top of the screen; restores it
+     on the way back up. Off with reduced motion. */
+  useScrollFade(pathname);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
@@ -260,7 +264,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
               <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
             </svg>
-            {site.brand}
+            <span className="awsh-brand-word">{site.brand}</span>
           </Link>
           <nav className="tabbox is-nav amp-nav awsh-nav">
             {items.map((n) => (
@@ -282,8 +286,8 @@ export function Layout({ children }: { children: ReactNode }) {
             <div className="awsh-account">
               <NavLink
                 to={copy.nav.account.to}
-                aria-label={copy.nav.account.label}
-                title={copy.nav.account.label}
+                aria-label={`${copy.nav.account.label}: repairs, stamp card, membership`}
+                title={`${copy.nav.account.label}: repairs, stamp card, membership`}
                 className="tab tab-account"
                 style={{ "--tone": copy.nav.account.tone } as CSSProperties}
               >

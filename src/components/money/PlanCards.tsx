@@ -1,8 +1,8 @@
-import { useState } from "react";
-import type { CSSProperties } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { copy } from "../../data/copy";
 import type { PlanId, RenewalConsent } from "../../config/membership";
+import "../../styles/passes.css";
 
 /**
  * The membership tier cards, drawn from `copy.passes.tiers`.
@@ -17,11 +17,32 @@ import type { PlanId, RenewalConsent } from "../../config/membership";
  * on *every* surface that can take money, and `/account` is a second buy button that
  * shows fewer words than `/passes` does. Putting the box inside the shared component is
  * what stops the two pages from drifting apart again.
+ *
+ * Scanning pass: the card copy is untouched. Each tier is split into a header (name,
+ * kicker, price), the tagline, then an "Included" list and (for Free) a separate "Not
+ * included" list, with numbers and the money terms emphasized. Buy/consent behaviour is
+ * exactly as before.
  */
 
 /** Which card is which plan is a rendering decision: index 0 is the free tier. */
 const FREE_TIER = 0;
 const PAID_PLANS: (PlanId | null)[] = [null, "monthly", "yearly"];
+const KICKERS = ["Free forever", "Most flexible", "Best value"];
+
+/** Emphasizes money, percentages and quantities in the existing wording. No copy changes. */
+function Emph({ text }: { text: string }) {
+  const parts: ReactNode[] = [];
+  const re = /(\$[\d.,]+|\d+(?:\.\d+)?\s?(?:%|months?|minutes?|hours?|days?|stamps?)\b|five-stamp|six-month)/gi;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    parts.push(<strong key={`${m.index}-${m[0]}`}>{m[0]}</strong>);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
+}
 
 export function PlanCards({
   configured,
@@ -54,60 +75,37 @@ export function PlanCards({
   const consent = (): RenewalConsent => ({ at: Date.now(), version: copy.consent.version });
 
   return (
-    <div style={{ display: "grid", gap: compact ? 10 : 13, gridTemplateColumns: compact ? "repeat(3, minmax(0, 1fr))" : "repeat(auto-fill, minmax(272px, 1fr))" }}>
+    <div className={`pc-grid${compact ? " pc-grid--compact" : ""}`}>
       {selling && (
-        <div
-          className="panel"
-          style={{
-            gridRow: 1,
-            gridColumn: "1 / -1",
-            padding: 14,
-            display: "grid",
-            gap: 7,
-            borderColor: "color-mix(in oklab, var(--ds-cyan) 34%, var(--line))",
-          }}
-        >
-          <strong style={{ fontSize: 13.5, letterSpacing: "0.02em" }}>{copy.consent.heading}</strong>
-          <label
-            style={{
-              display: "flex",
-              gap: 9,
-              alignItems: "flex-start",
-              fontSize: 14.2,
-              lineHeight: 1.6,
-              cursor: "pointer",
-            }}
-          >
+        <div className="pc-consent" role="group" aria-label={copy.consent.heading}>
+          <strong className="pc-consent-head">{copy.consent.heading}</strong>
+          <label className="pc-consent-box">
             <input
               type="checkbox"
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}
-              style={{ marginTop: 3, width: 17, height: 17, accentColor: "var(--volt)", flex: "0 0 auto" }}
             />
             <span>{copy.consent.box}</span>
           </label>
           {!agreed && (
-            <p
-              id="plan-consent-hint"
-              style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: "var(--ds-cyan-hi)" }}
-            >
+            <p id="plan-consent-hint" className="pc-consent-hint">
               {copy.consent.error}
             </p>
           )}
-          <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.62 }}>
+          <p className="pc-consent-fine">
             {copy.consent.chargedBefore}
             {prices}
             {copy.consent.chargedAfter}
           </p>
-          <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.62 }}>
+          <p className="pc-consent-fine">
             {copy.consent.cancelLine}{" "}
             <span>
               {copy.consent.docsBefore}
-              <Link to="/terms" style={{ color: "var(--volt)" }}>{copy.legal.termsLink}</Link>
+              <Link to="/terms">{copy.legal.termsLink}</Link>
               {", "}
-              <Link to="/privacy" style={{ color: "var(--volt)" }}>{copy.legal.privacyLink}</Link>
+              <Link to="/privacy">{copy.legal.privacyLink}</Link>
               {", "}
-              <Link to="/refund" style={{ color: "var(--volt)" }}>{copy.legal.refundLink}</Link>.
+              <Link to="/refund">{copy.legal.refundLink}</Link>.
             </span>
           </p>
         </div>
@@ -116,65 +114,81 @@ export function PlanCards({
       {copy.passes.tiers.map((t, i) => {
         const forever = i === FREE_TIER;
         const plan = PAID_PLANS[i] ?? null;
+        const tierKey = plan ?? "free";
         return (
-          <div
+          <article
             key={t.name}
-            className="card-tint"
-            style={{ "--tint": t.tone, display: "grid", gap: compact ? 8 : 12 } as CSSProperties}
+            className={`pc-card pc-card--${tierKey}${compact ? " pc-card--compact" : ""}`}
+            aria-label={`${t.name} plan, ${t.price}`}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-              <h2 className="t-h3" style={{ color: t.tone, fontSize: compact ? 14.5 : undefined }}>
-                {t.name}
-              </h2>
-              <span
-                className="t-num"
-                style={{ fontSize: compact ? 12.5 : 14.5, color: forever ? "var(--muted)" : t.tone }}
-              >
-                {t.price}
-              </span>
+            <div className="pc-head">
+              <div className="pc-name">
+                {!compact && <span className="pc-kicker">{KICKERS[i] ?? ""}</span>}
+                <h2>{t.name}</h2>
+              </div>
+              <span className="pc-price tnum">{t.price}</span>
             </div>
-            <p className="t-sm" style={{ margin: 0, maxWidth: "none", fontSize: compact ? 12.8 : undefined }}>
-              {t.line}
+
+            <p className="pc-tagline">
+              <Emph text={t.line} />
             </p>
+
             {!compact && (
-              <ul className="list" style={{ "--tone": t.tone, margin: 0, maxWidth: "none" } as CSSProperties}>
-                {t.includes.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-                {t.exclude.map((item) => (
-                  <li key={item} className="muted">
-                    {/* Not aria-hidden: `notWord` is the literal word "Not:", the only thing
-                        marking this line as excluded. Hidden from a screen reader, the free
-                        plan reads as listing the paid plan's benefits - on the page where
-                        someone decides whether to pay. */}
-                    {copy.passes.notWord} {item}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <hr className="pc-divider" />
+                <div>
+                  <p className="pc-list-label">Included</p>
+                  <ul className="pc-includes">
+                    {t.includes.map((item) => (
+                      <li key={item}>
+                        <Emph text={item} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {t.exclude.length > 0 && (
+                  <div>
+                    <p className="pc-list-label">Not included</p>
+                    <ul className="pc-excludes">
+                      {t.exclude.map((item) => (
+                        /* Not aria-hidden: `notWord` is the literal word "Not:", the only thing
+                           marking this line as excluded. Hidden from a screen reader, the free
+                           plan reads as listing the paid plan's benefits - on the page where
+                           someone decides whether to pay. */
+                        <li key={item}>
+                          {copy.passes.notWord} {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
             )}
-            {forever ? (
-              <Link to="/diagnose" className="btn btn-ghost" style={{ marginTop: "auto", padding: compact ? "6px 10px" : undefined, fontSize: compact ? 12.5 : undefined }}>
-                {t.cta}
-              </Link>
-            ) : unlocked ? (
-              <Link to="/account" className="btn btn-ghost" style={{ marginTop: "auto", padding: compact ? "6px 10px" : undefined, fontSize: compact ? 12.5 : undefined }}>
-                {copy.passes.manageCta}
-              </Link>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ marginTop: "auto", padding: compact ? "6px 10px" : undefined, fontSize: compact ? 12.5 : undefined }}
-                /* No consent tick, no checkout. The server asks for the same record, so a
-                   browser that skips this cannot be talked into a subscription either. */
-                disabled={configured !== true || busyPlan !== null || !plan || !agreed}
-                aria-describedby={!agreed ? "plan-consent-hint" : undefined}
-                onClick={() => plan && onBuy(plan, consent())}
-              >
-                {plan && busyPlan === plan ? copy.passes.opening : t.cta}
-              </button>
-            )}
-          </div>
+
+            <div className="pc-cta">
+              {forever ? (
+                <Link to="/diagnose" className="btn btn-ghost">
+                  {t.cta}
+                </Link>
+              ) : unlocked ? (
+                <Link to="/account" className="btn btn-ghost">
+                  {copy.passes.manageCta}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  /* No consent tick, no checkout. The server asks for the same record, so a
+                     browser that skips this cannot be talked into a subscription either. */
+                  disabled={configured !== true || busyPlan !== null || !plan || !agreed}
+                  aria-describedby={!agreed ? "plan-consent-hint" : undefined}
+                  onClick={() => plan && onBuy(plan, consent())}
+                >
+                  {plan && busyPlan === plan ? copy.passes.opening : t.cta}
+                </button>
+              )}
+            </div>
+          </article>
         );
       })}
     </div>

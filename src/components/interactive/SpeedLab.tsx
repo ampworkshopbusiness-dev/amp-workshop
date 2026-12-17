@@ -8,6 +8,8 @@ import { rich } from "../ui/Rich";
 import { Roll } from "../ui/Roll";
 import { LabResultCard } from "./LabConversion";
 import { ThrottleSticker } from "./ThrottleSticker";
+import { EMoto3D } from "../labs/EMoto3D";
+import { usePrefs } from "../../lib/usePrefs";
 import { PartSelect, brandCount, packOption } from "./PartSelect";
 
 const bp = copy.labs.brandPick;
@@ -371,6 +373,8 @@ function verdict(r: SpeedResult): { lead: string; body: string } {
 }
 
 export function SpeedLab() {
+  const prefs = usePrefs();
+  const [throttle] = useLabField("speed", "throttle", 0);
   const [batteryAmps, setBatteryAmps] = useLabField("speed", "batteryAmps", DEFAULTS.batteryAmps);
   const [phaseAmps, setPhaseAmps] = useLabField("speed", "phaseAmps", DEFAULTS.phaseAmps);
   const [limiterMph, setLimiterMph] = useLabField("speed", "limiterMph", DEFAULTS.limiterMph);
@@ -498,7 +502,6 @@ export function SpeedLab() {
   return (
     <div className="panel lab-plate">
       <LabResultCard id="speed" results={resultCardData} visible={touched} />
-      <ThrottleSticker lab="speed" topMph={r.topMph} />
       <header className="lab-head">
         <div className="lab-head-row">
           <h2 className="t-h3">
@@ -685,6 +688,25 @@ export function SpeedLab() {
         </div>
 
         <div className="lab-col lab-col-results">
+          <div className="speed-pair">
+            <ThrottleSticker lab="speed" topMph={r.topMph} compact />
+            <div className="panel-flat lab-well speed-emoto">
+              <div className="lab-well-title">Bike at {Math.round(Number(throttle) || 0)}% twist</div>
+              <EMoto3D
+                compact
+                highlight="motor"
+                spin={Number(throttle) || 0}
+                quality={prefs.quality}
+                label="3D e-moto that rolls with the throttle grip"
+              />
+              <p className="muted lab-setnote">
+                {Number(throttle) > 0
+                  ? `${(((Number(throttle) || 0) * r.topMph) / 100).toFixed(1)} mph at this twist of ${r.topMph.toFixed(1)} mph at full grip.`
+                  : "Twist the grip to roll the bike."}
+              </p>
+            </div>
+          </div>
+
           <div
             className="lab-reading"
             style={{

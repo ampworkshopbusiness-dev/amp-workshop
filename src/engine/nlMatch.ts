@@ -47,8 +47,8 @@ const STOP = new Set(
    have he her here him his how into its just like little made make many may might more most
    much must my near none not now off often once only onto other our out over really same
    seem she some such than that the their them then there these they thing think this those
-   though through too up upon us very was way well were what when where which while will with
-   within would you your
+   though    through too up upon us very was way well were what when where which while will with
+   within would you your enough
    aint anymore did dont does doesnt had have isnt longer never none still wasnt were
    without yet`
     .split(/\s+/)
@@ -189,6 +189,7 @@ const BRIDGE: Record<string, string[]> = {
   wont: ["power", "start", "assist", "cut"],
   cant: ["power", "start", "cut"],
   sluggish: ["slow", "power", "assist", "help"],
+  pas: ["assist", "pedal", "sensor"],
   fire: ["burn", "heat", "short", "melt"],
 };
 
@@ -209,6 +210,12 @@ const PART_TO_CATEGORY: Record<string, CategoryId[]> = {
   fluid: ["brakes"],
   motor: ["motor"],
   hub: ["motor"],
+  pas: ["motor", "drivetrain"],
+  phase: ["motor", "controller"],
+  sensor: ["motor", "controller"],
+  throttle: ["controller", "motor"],
+  bms: ["battery"],
+  cell: ["battery"],
   tire: ["drivetrain", "suspension"],
   tube: ["drivetrain"],
   chain: ["drivetrain"],
@@ -304,10 +311,104 @@ function negated(text: string): Set<string> {
   return out;
 }
 
+/** Parts a rider can name, in `canon` form. Naming the part is a stronger signal than the
+ *  incidentals a sentence also carries ("giving", "anymore"), so these earn extra weight. */
+const COMPONENT_TERMS = new Set(Object.keys(PART_TO_CATEGORY).map(canon));
+
 /**
- * The sentence as weighted terms: a word the rider actually wrote is worth 1, a word
+ * Whole phrases worth more than the words inside them. A rider who writes "not giving
+ * enough power" is describing voltage sag under load, not the word "power" - so the
+ * phrase injects the words the guides actually use for that fault (`load`, `collaps`,
+ * `voltag`) on top of the raw terms. Keys are spelled in `canon` form so they compare
+ * directly with `lex()` on the corpus.
+ *
+ * Only phrases that map to a real fault family live here, and a wrong family cannot be
+ * created by a phrase: each one adds vocabulary the corpus already contains.
+ */
+const PHRASES: { re: RegExp; terms: [string, number][] }[] = [
+  /* Losing power / not enough power. The battery-side vocabulary is only added when the
+     sentence itself names the pack, a cell, a charger or the range - a weak motor alone
+     must not be pulled toward battery guides. */
+  {
+    re: /\b(?:not (?:giving|getting|putting out|makeing|making|having|deliver(?:ing)?)|isnt giving|is not giving|no longer (?:gives|giving|has)|weak|low|less|little|poor|lacking)\b.{0,24}\b(?:power|pull|torque|assist)\b|\b(?:losing|loses|lost|lose)\s+(?:power|range)\b|\bpower\s+(?:drops?|falls?|fades?|is down|down|weak|low|gone)\b|\bnot enough power\b/,
+    terms: [
+      ["power", 1.3],
+      ["weak", 1.1],
+      ["assist", 0.9],
+      ["cut", 0.5],
+    ],
+  },
+  {
+    re: /\b(?:voltage|volt)\s*(?:sag|drop|dip|falls?|drops?)|\bsag(?:s|ging)?\b/,
+    terms: [
+      ["voltag", 1.6],
+      ["collaps", 2.0],
+      ["load", 1.6],
+      ["sag", 1.4],
+      ["battery", 1.2],
+      ["cell", 0.8],
+    ],
+  },
+  {
+    re: /\b(?:dies|dying|dead|drops?|cuts?|fades?|collapses?)\b.{0,24}\b(?:under load|on (?:a )?(?:hill|climb)|hills|climbing|uphill|accelerat\w*|pulling hard|full throttle)\b/,
+    terms: [
+      ["load", 1.8],
+      ["hill", 1.0],
+      ["collaps", 1.6],
+      ["voltag", 1.2],
+      ["power", 0.8],
+      ["sag", 1.2],
+    ],
+  },
+  /* Heat: a hot motor or controller points at the thermal cut-out and derating causes. */
+  {
+    re: /\b(?:overheat\w*|heating|runs? hot|too hot|getting hot|gets? hot|hot (?:motor|controller|pack|battery)|heat(?:s|ing)? up|thermal)\b/,
+    terms: [
+      ["heat", 1.2],
+      ["thermal", 1.4],
+      ["temperatur", 1.0],
+      ["cut", 0.6],
+    ],
+  },
+];
+
+/** Phrase vocabularies, including the battery words that only fire on a pack sentence. */
+const PACK_WORDS = /\b(?:battery|batteries|pack|cell|charger|charge|range|volt|volts|ah)\b/;
+const SAG_TERMS: [string, number][] = [
+  ["battery", 1.2],
+  ["voltag", 1.6],
+  ["collaps", 2.0],
+  ["load", 1.6],
+  ["sag", 1.4],
+  ["cell", 0.8],
+  ["resistanc", 0.8],
+];
+
+function phraseTerms(text: string): Map<string, number> {
+  const flat = ` ${text.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim()} `;
+  const out = new Map<string, number>();
+  const add = (list: [string, number][]) => {
+    for (const [raw, w] of list) {
+      const key = canon(raw);
+      out.set(key, Math.max(out.get(key) ?? 0, w));
+    }
+  };
+  for (const p of PHRASES) {
+    if (!p.re.test(flat)) continue;
+    add(p.terms);
+  }
+  const pack = PACK_WORDS.test(flat);
+  const powerLoss = /\b(?:not (?:giving|getting|putting out|making|having|deliver(?:ing)?)|isnt giving|is not giving|no longer (?:gives|has)|weak|low|less|little|poor|lacking)\b.{0,24}\b(?:power|pull|torque)\b|\b(?:losing|loses|lost|lose)\s+power\b|\bpower\s+(?:drops?|falls?|fades?|is down|down|weak|low|gone)\b|\bnot enough power\b/.test(flat);
+  if (powerLoss && pack) add(SAG_TERMS);
+  return out;
+}
+
+/**
+ * The sentence as weighted terms: a word the rider actually wrote is worth 1, a part
+ * word the rider named ("battery", "motor", "controller") is worth 1.7, and a word
  * reached through `BRIDGE` is worth a little over half, so a sentence that says
  * "clicking" outranks one that says "weird sound" without the first one being useless.
+ * Whole phrases add their own vocabulary on top (see `PHRASES`).
  *
  * A word the rider negated is not a term at all, and neither is anything only `BRIDGE`
  * would have reached from it.
@@ -316,13 +417,18 @@ function queryTerms(text: string, neg: Set<string> = new Set()): Map<string, num
   const terms = new Map<string, number>();
   for (const raw of tokens(text)) {
     if (neg.has(raw)) continue;
-    terms.set(raw, Math.max(terms.get(raw) ?? 0, 1));
+    const w = COMPONENT_TERMS.has(raw) ? 1.7 : 1;
+    terms.set(raw, Math.max(terms.get(raw) ?? 0, w));
   }
   for (const [raw, w] of [...terms]) {
     for (const b of bridgeMap.get(raw) ?? []) {
       if (b === raw || neg.has(b)) continue;
       terms.set(b, Math.max(terms.get(b) ?? 0, w * 0.55));
     }
+  }
+  for (const [term, w] of phraseTerms(text)) {
+    if (neg.has(term)) continue;
+    terms.set(term, (terms.get(term) ?? 0) + w);
   }
   return terms;
 }
@@ -455,7 +561,9 @@ export function readSentence(
           score += got;
           if (w >= 1) touched.push(term);
         }
-        if (partMap.get(term)?.includes(s.categoryId)) score += 1.4;
+        /* Naming a part is a direct statement about which guide fits, so it pays more than
+           an incidental verb that happens to appear in one title. */
+        if (partMap.get(term)?.includes(s.categoryId)) score += 3.2;
       }
       return { symptom: s, score, touched };
     })

@@ -1,34 +1,52 @@
 /*
- * design-system.css — Amp Workshop v2 design system.
+ * design-system.css — Amp Workshop design system v3 (neutral base, accent presets).
  *
  * Imported LAST in src/main.tsx so it overrides the legacy token sheet and the
- * per-section hue layers. One theme only: deep navy -> electric cyan. See
- * DESIGN_SYSTEM.md for the token table and motion rules.
+ * per-section hue layers. One dark base theme: neutral charcoal surfaces, neutral
+ * ink, and ONE accent family chosen by the reader (html[data-accent]).
+ * Blue is the default preset; High Contrast also lifts text/border contrast and
+ * makes panels solid. See DESIGN_SYSTEM.md for the token table and motion rules.
  */
 
 :root {
-  /* ---- palette ---------------------------------------------------------- */
-  --ds-navy-950: #02060f;
-  --ds-navy-900: #040c1c;
-  --ds-navy-800: #07162e;
-  --ds-navy-700: #0b2144;
-  --ds-navy-600: #12305c;
-  --ds-cyan: #22d3ee;
-  --ds-cyan-hi: #67e8f9;
-  --ds-cyan-lo: #0891b2;
-  --ds-cyan-soft: #a5f3fc;
-  --ds-ink: #eaf6ff;
-  --ds-ink-2: #c6dcee;
-  --ds-muted: #8fb0c9;
+  /* ---- neutral surfaces (charcoal/graphite, no blue tint) ---------------- */
+  --ds-navy-950: #08090c;
+  --ds-navy-900: #0c0e12;
+  --ds-navy-800: #12151b;
+  --ds-navy-700: #181c24;
+  --ds-navy-600: #252b36;
+
+  /* ---- accent family: default preset = Blue (overridden per data-accent) -- */
+  --accent: #60a5fa;
+  --accent-hi: #93c5fd;
+  --accent-lo: #3b82f6;
+  --accent-soft: #bfdbfe;
+  --on-accent: #08090c;
+
+  /* Legacy accent names, kept so every component follows the active preset. */
+  --ds-cyan: var(--accent);
+  --ds-cyan-hi: var(--accent-hi);
+  --ds-cyan-lo: var(--accent-lo);
+  --ds-cyan-soft: var(--accent-soft);
+
+  /* ---- ink ---------------------------------------------------------------- */
+  --ds-ink: #f4f6f9;
+  --ds-ink-2: #d3dae3;
+  --ds-muted: #a6b1c0;
   --ds-warn: #fbbf24;
   --ds-danger: #fb7185;
-  --ds-line: rgba(103, 232, 249, 0.16);
-  --ds-line-strong: rgba(103, 232, 249, 0.42);
-  --ds-grad-page: linear-gradient(180deg, #02060f 0%, #040c1c 30%, #07162e 62%, #0b2144 100%);
-  --ds-grad-cta: linear-gradient(180deg, #67e8f9 0%, #22d3ee 55%, #0891b2 100%);
-  --ds-grad-panel: linear-gradient(180deg, rgba(11, 33, 68, 0.92), rgba(7, 22, 46, 0.92));
-  --ds-glow: 0 0 0 1px rgba(34, 211, 238, 0.28), 0 0 28px -8px rgba(34, 211, 238, 0.55);
-  --ds-glow-soft: 0 0 24px -10px rgba(34, 211, 238, 0.45);
+
+  /* ---- lines: neutral hairlines, accent-tinted strong control edges ------ */
+  --ds-line: rgba(255, 255, 255, 0.13);
+  --ds-line-strong: color-mix(in oklab, var(--accent) 72%, var(--panel));
+  --ds-focus: var(--accent-hi);
+
+  /* ---- gradients, glow, focus -------------------------------------------- */
+  --ds-grad-page: linear-gradient(180deg, #08090c 0%, #0c0e12 30%, #10131a 62%, #161b24 100%);
+  --ds-grad-cta: linear-gradient(180deg, var(--accent-hi) 0%, var(--accent) 55%, var(--accent-lo) 100%);
+  --ds-grad-panel: linear-gradient(180deg, rgba(24, 28, 36, 0.94), rgba(18, 21, 27, 0.94));
+  --ds-glow: 0 0 0 1px color-mix(in oklab, var(--accent) 32%, transparent), 0 0 28px -8px color-mix(in oklab, var(--accent) 55%, transparent);
+  --ds-glow-soft: 0 0 24px -10px color-mix(in oklab, var(--accent) 45%, transparent);
   --ds-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 
   /* ---- shape ------------------------------------------------------------ */
@@ -57,40 +75,45 @@
 
   /* ---- remap legacy roles ---------------------------------------------- */
   color-scheme: dark;
-  --accent: #22d3ee;
-  --bg: #02060f;
-  --well-deep: #030916;
-  --well: #040c1c;
-  --panel: #07162e;
-  --panel-2: #0b2144;
-  --raise: #0d2548;
-  --map-land: #0a1d3a;
-  --line-soft: rgba(103, 232, 249, 0.1);
-  --line: rgba(103, 232, 249, 0.18);
-  --line-strong: rgba(103, 232, 249, 0.46);
-  --art-1: #12305c;
-  --art-2: #1e4a7a;
-  --art-3: #2f6fa0;
-  --text: #eaf6ff;
-  --text-2: #c6dcee;
-  --muted: #8fb0c9;
-  --muted-2: #7fa3bf;
-  --muted-3: #5f84a3;
-  --volt: #22d3ee;
-  --volt-hi: #67e8f9;
-  --volt-lo: #0891b2;
-  --volt-soft: #a5f3fc;
-  --on-volt: #03131c;
-  --on-tone: #03131c;
+  --bg: var(--ds-navy-950);
+  --well-deep: var(--ds-navy-900);
+  --well: #0d1015;
+  --panel: var(--ds-navy-800);
+  --panel-2: var(--ds-navy-700);
+  --raise: #1e232d;
+  --map-land: #14181f;
+  --line-soft: rgba(255, 255, 255, 0.07);
+  --line: rgba(255, 255, 255, 0.13);
+  --line-strong: var(--ds-line-strong);
+  --art-1: #232a35;
+  --art-2: #3a4453;
+  --art-3: #5a677a;
+  --text: var(--ds-ink);
+  --text-2: var(--ds-ink-2);
+  --muted: var(--ds-muted);
+  --muted-2: #97a3b3;
+  --muted-3: #7f8b9d;
+  --volt: var(--accent);
+  --volt-hi: var(--accent-hi);
+  --volt-lo: var(--accent-lo);
+  --volt-soft: var(--accent-soft);
+  --on-volt: var(--on-accent);
+  --on-tone: var(--on-accent);
   --warn: #fbbf24;
   --danger: #fb7185;
-  /* One accent family: no green / pink / violet sections. */
-  --green: #22d3ee;
-  --info: #38bdf8;
-  --rose: #7dd3fc;
-  --cyan: #22d3ee;
-  --violet: #38bdf8;
-  --fluid: #0e7490;
+  --warn-soft: color-mix(in oklab, var(--warn) 55%, var(--ds-ink));
+  --warn-dim: color-mix(in oklab, var(--warn) 16%, var(--panel));
+  --on-warn: #1a1203;
+  --danger-soft: color-mix(in oklab, var(--danger) 55%, var(--ds-ink));
+  --danger-dim: color-mix(in oklab, var(--danger) 16%, var(--panel));
+  --green: var(--accent);
+  --info: var(--accent-hi);
+  --rose: var(--accent-soft);
+  --cyan: var(--accent);
+  --violet: var(--accent-hi);
+  --fluid: var(--accent-lo);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shade: rgba(0, 0, 0, 0.5);
   --radius: 16px;
   --radius-round: 999px;
   --font-head: "Barlow Semi Condensed", "Arial Narrow", "Liberation Sans Narrow", system-ui, sans-serif;
@@ -98,42 +121,95 @@
   --font-mono: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-/* One theme only: a stored light preference or the old accent picker cannot repaint. */
+/* One dark base theme: a stored light preference cannot repaint. */
 html[data-theme="light"] {
   color-scheme: dark;
-  --bg: #02060f;
-  --well-deep: #030916;
-  --well: #040c1c;
-  --panel: #07162e;
-  --panel-2: #0b2144;
-  --raise: #0d2548;
-  --map-land: #0a1d3a;
-  --line-soft: rgba(103, 232, 249, 0.1);
-  --line: rgba(103, 232, 249, 0.18);
-  --line-strong: rgba(103, 232, 249, 0.46);
-  --art-1: #12305c;
-  --art-2: #1e4a7a;
-  --art-3: #2f6fa0;
-  --text: #eaf6ff;
-  --text-2: #c6dcee;
-  --muted: #8fb0c9;
-  --muted-2: #7fa3bf;
-  --muted-3: #5f84a3;
-  --volt: #22d3ee;
-  --volt-hi: #67e8f9;
-  --volt-lo: #0891b2;
-  --volt-soft: #a5f3fc;
-  --on-volt: #03131c;
-  --on-tone: #03131c;
-  --green: #22d3ee;
-  --info: #38bdf8;
-  --rose: #7dd3fc;
-  --cyan: #22d3ee;
-  --violet: #38bdf8;
-  --fluid: #0e7490;
 }
-html[data-accent] {
+
+/* ---- accent presets ------------------------------------------------------ */
+html[data-accent="blue"] {
+  --accent: #60a5fa;
+  --accent-hi: #93c5fd;
+  --accent-lo: #3b82f6;
+  --accent-soft: #bfdbfe;
+}
+html[data-accent="cyan"] {
   --accent: #22d3ee;
+  --accent-hi: #67e8f9;
+  --accent-lo: #0891b2;
+  --accent-soft: #a5f3fc;
+}
+html[data-accent="violet"] {
+  --accent: #a78bfa;
+  --accent-hi: #c4b5fd;
+  --accent-lo: #9273f7;
+  --accent-soft: #ddd6fe;
+}
+html[data-accent="amber"] {
+  --accent: #fbbf24;
+  --accent-hi: #fde68a;
+  --accent-lo: #f59e0b;
+  --accent-soft: #fef3c7;
+}
+html[data-accent="rose"] {
+  --accent: #fb7185;
+  --accent-hi: #fda4af;
+  --accent-lo: #f25f78;
+  --accent-soft: #fecdd3;
+}
+html[data-accent="emerald"] {
+  --accent: #34d399;
+  --accent-hi: #6ee7b7;
+  --accent-lo: #10b981;
+  --accent-soft: #a7f3d0;
+}
+
+/*
+ * High contrast: white ink on black, solid panels, thick borders, 3px focus ring.
+ * Also called "High contrast" in Settings. It is a full surface + accent preset,
+ * not a tint on top of the default.
+ */
+html[data-accent="contrast"] {
+  --accent: #ffe600;
+  --accent-hi: #fff75c;
+  --accent-lo: #ffd000;
+  --accent-soft: #fff9b0;
+  --on-accent: #000000;
+  --ds-navy-950: #000000;
+  --ds-navy-900: #000000;
+  --ds-navy-800: #0a0a0a;
+  --ds-navy-700: #141414;
+  --ds-navy-600: #2a2a2a;
+  --ds-ink: #ffffff;
+  --ds-ink-2: #f2f2f2;
+  --ds-muted: #e2e2e2;
+  --ds-line: rgba(255, 255, 255, 0.6);
+  --ds-line-strong: #ffffff;
+  --ds-focus: #ffffff;
+  --ds-grad-page: linear-gradient(180deg, #000000 0%, #000000 55%, #0a0a0a 100%);
+  --ds-grad-panel: linear-gradient(180deg, #0a0a0a, #0a0a0a);
+  --ds-shadow: 0 0 0 1px #ffffff;
+  --ds-glow: 0 0 0 2px #ffffff;
+  --ds-glow-soft: 0 0 0 1px #ffffff;
+  --bg: #000000;
+  --well-deep: #000000;
+  --well: #000000;
+  --panel: #0a0a0a;
+  --panel-2: #141414;
+  --raise: #1c1c1c;
+  --map-land: #101010;
+  --line-soft: rgba(255, 255, 255, 0.35);
+  --line: rgba(255, 255, 255, 0.55);
+  --line-strong: #ffffff;
+  --art-1: #333333;
+  --art-2: #666666;
+  --art-3: #999999;
+  --text: #ffffff;
+  --text-2: #f2f2f2;
+  --muted: #e2e2e2;
+  --muted-2: #d4d4d4;
+  --muted-3: #c8c8c8;
+  --scrim: #000000;
 }
 
 /* The 3D city canvas paints its own sky; keep the container clear so the 2D city
@@ -143,12 +219,12 @@ html[data-accent] {
   background: transparent !important;
 }
 .city3d canvas {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 .city3d::after {
   background:
-    linear-gradient(180deg, rgba(2, 6, 15, 0.92) 0%, rgba(2, 6, 15, 0.56) 30%, rgba(2, 6, 15, 0.7) 100%),
-    radial-gradient(120% 90% at 50% 40%, transparent 35%, rgba(2, 6, 15, 0.62) 100%) !important;
+    linear-gradient(180deg, rgba(8, 9, 12, 0.94) 0%, rgba(8, 9, 12, 0.64) 30%, rgba(8, 9, 12, 0.74) 100%),
+    radial-gradient(120% 90% at 50% 40%, transparent 35%, rgba(8, 9, 12, 0.62) 100%) !important;
 }
 
 /* ---- base ---------------------------------------------------------------- */
@@ -168,7 +244,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 ::selection {
-  background: rgba(34, 211, 238, 0.32);
+  background: color-mix(in oklab, var(--accent) 32%, transparent);
   color: #fff;
 }
 
@@ -465,11 +541,11 @@ summary.lab-summary {
   transition: background-color var(--ds-dur-2) var(--ds-ease-out), color var(--ds-dur-2) var(--ds-ease-out);
 }
 .rd-faq-q:hover {
-  background: rgba(34, 211, 238, 0.08);
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
   color: #fff;
 }
 .rd-faq-q:active {
-  background: rgba(34, 211, 238, 0.14);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
 }
 .amp-press {
   border-radius: 10px;
@@ -508,17 +584,17 @@ summary.lab-summary {
   backdrop-filter: none !important;
 }
 .awsh-header[data-scrolled="1"] {
-  background: linear-gradient(180deg, rgba(2, 6, 15, 0.98) 0%, rgba(2, 6, 15, 0.95) 58%, rgba(2, 6, 15, 0.72) 82%, rgba(2, 6, 15, 0) 100%) !important;
+  background: linear-gradient(180deg, rgba(8, 9, 12, 0.98) 0%, rgba(8, 9, 12, 0.95) 58%, rgba(8, 9, 12, 0.72) 82%, rgba(8, 9, 12, 0) 100%) !important;
   box-shadow: none !important;
 }
 .awsh-header[data-scrolled="1"] .awsh-brand {
-  text-shadow: 0 1px 10px rgba(2, 6, 15, 0.95);
+  text-shadow: 0 1px 10px rgba(8, 9, 12, 0.95);
 }
 .awsh-nav {
   padding: 4px 6px;
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-r-pill);
-  background: linear-gradient(180deg, rgba(7, 22, 46, 0.92) 0%, rgba(4, 12, 28, 0.78) 100%);
+  background: linear-gradient(180deg, rgba(18, 21, 27, 0.92) 0%, rgba(12, 14, 18, 0.78) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px -16px rgba(0, 0, 0, 0.9);
 }
 .awsh-nav .tab {
@@ -528,11 +604,11 @@ summary.lab-summary {
 }
 .awsh-nav .tab:hover {
   color: #fff;
-  background: rgba(34, 211, 238, 0.12);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
 }
 .awsh-nav .tab.active,
 .awsh-nav .tab[aria-current="page"] {
-  color: #03131c;
+  color: var(--on-accent);
   background: var(--ds-grad-cta);
   border-color: transparent;
 }
@@ -541,13 +617,13 @@ summary.lab-summary {
 }
 .awsh-brand {
   color: #fff;
-  text-shadow: 0 1px 12px rgba(2, 6, 15, 0.8);
+  text-shadow: 0 1px 12px rgba(8, 9, 12, 0.8);
 }
 .awsh-brand:hover {
   color: var(--ds-cyan-hi);
 }
 .awsh-call {
-  background: rgba(7, 22, 46, 0.55);
+  background: rgba(18, 21, 27, 0.55);
   border-color: var(--ds-line-strong);
   color: var(--ds-ink);
 }
@@ -557,7 +633,7 @@ summary.lab-summary {
 
 /* Home carries a full-bleed night header: same transparent sky, same pill nav. */
 body:has(.nc-stage) .awsh-header[data-scrolled="1"] {
-  background: linear-gradient(180deg, rgba(2, 6, 15, 0.98) 0%, rgba(2, 6, 15, 0.95) 58%, rgba(2, 6, 15, 0.72) 82%, rgba(2, 6, 15, 0) 100%) !important;
+  background: linear-gradient(180deg, rgba(8, 9, 12, 0.98) 0%, rgba(8, 9, 12, 0.95) 58%, rgba(8, 9, 12, 0.72) 82%, rgba(8, 9, 12, 0) 100%) !important;
   border-bottom-color: transparent !important;
 }
 body:has(.nc-stage) .awsh-bar {
@@ -570,7 +646,7 @@ body:has(.nc-stage) .awsh-nav {
   padding: 4px 6px;
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-r-pill);
-  background: linear-gradient(180deg, rgba(7, 22, 46, 0.92) 0%, rgba(4, 12, 28, 0.78) 100%);
+  background: linear-gradient(180deg, rgba(18, 21, 27, 0.92) 0%, rgba(12, 14, 18, 0.78) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px -16px rgba(0, 0, 0, 0.9);
 }
 body:has(.nc-stage) .awsh-nav .tab {
@@ -586,7 +662,7 @@ body:has(.nc-stage) .awsh-nav .tab {
   letter-spacing: 0;
 }
 body:has(.nc-stage) .awsh-nav .tab:hover {
-  background: rgba(34, 211, 238, 0.12);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
   border-color: transparent;
   color: #fff;
 }
@@ -620,7 +696,7 @@ body:has(.nc-stage) .awsh-cta {
 .awsh-account .tab-account {
   border-radius: var(--ds-r-pill);
   border: 1px solid var(--ds-line);
-  background: rgba(7, 22, 46, 0.55);
+  background: rgba(18, 21, 27, 0.55);
   color: var(--ds-ink);
 }
 .awsh-account .tab-account:hover,
@@ -640,7 +716,7 @@ body:has(.nc-stage) .awsh-cta {
   display: grid;
   gap: 2px;
   border: 1px solid var(--ds-line-strong);
-  background: linear-gradient(180deg, rgba(11, 33, 68, 0.98), rgba(4, 12, 28, 0.98));
+  background: linear-gradient(180deg, rgba(24, 28, 36, 0.98), rgba(12, 14, 18, 0.98));
   box-shadow: 0 24px 48px -20px rgba(0, 0, 0, 0.9), var(--ds-glow-soft);
   opacity: 0;
   visibility: hidden;
@@ -678,7 +754,7 @@ body:has(.nc-stage) .awsh-cta {
 .awsh-account-menu a:hover,
 .awsh-account-menu a:focus-visible {
   color: #fff;
-  background: rgba(34, 211, 238, 0.14);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
 }
 .awsh-account-menu a svg {
   flex: none;
@@ -696,8 +772,8 @@ body:has(.nc-stage) .awsh-cta {
 /* ---- night hero: one palette, diagonal CTAs, no stray glow -------------- */
 
 .nc-stage {
-  --nc-amber: #22d3ee;
-  --nc-volt: #22d3ee;
+  --nc-amber: var(--accent);
+  --nc-volt: var(--accent);
   --nc-window: #d9f7ff;
   /* The 3D city behind the page is the hero backdrop too. */
   background: transparent !important;
@@ -709,25 +785,25 @@ body:has(.nc-stage) .awsh-cta {
   display: none !important;
 }
 .nc-circuit-run {
-  stroke: rgba(103, 232, 249, 0.55);
+  stroke: color-mix(in oklab, var(--accent-hi) 55%, transparent);
 }
 .nc-circuit-flow {
   stroke: var(--ds-cyan);
-  filter: drop-shadow(0 0 6px rgba(34, 211, 238, 0.75));
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--accent) 75%, transparent));
 }
 .nc-circuit-break {
-  stroke: rgba(103, 232, 249, 0.5);
+  stroke: color-mix(in oklab, var(--accent-hi) 50%, transparent);
 }
 .nc-node {
   fill: var(--ds-cyan);
-  filter: drop-shadow(0 0 7px rgba(34, 211, 238, 0.8));
+  filter: drop-shadow(0 0 7px color-mix(in oklab, var(--accent) 80%, transparent));
 }
 .nc-hint {
   margin: 0 0 14px;
   padding: 10px 16px;
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-r-pill);
-  background: rgba(4, 12, 28, 0.6);
+  background: rgba(12, 14, 18, 0.6);
   color: var(--ds-ink-2);
   font-size: 13px;
   text-align: center;
@@ -735,26 +811,26 @@ body:has(.nc-stage) .awsh-cta {
 .nc-h1 {
   font-family: var(--font-head);
   color: #f4fbff;
-  text-shadow: 0 0 28px rgba(34, 211, 238, 0.35), 0 2px 0 rgba(0, 0, 0, 0.55);
+  text-shadow: 0 0 28px color-mix(in oklab, var(--accent) 35%, transparent), 0 2px 0 rgba(0, 0, 0, 0.55);
 }
 .nc-frame {
-  border-color: rgba(34, 211, 238, 0.4);
+  border-color: color-mix(in oklab, var(--accent) 40%, transparent);
   box-shadow:
-    0 0 0 1px rgba(34, 211, 238, 0.12),
-    0 34px 70px -30px rgba(34, 211, 238, 0.45),
+    0 0 0 1px color-mix(in oklab, var(--accent) 12%, transparent),
+    0 34px 70px -30px color-mix(in oklab, var(--accent) 45%, transparent),
     0 18px 40px -20px #000,
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 -30px 50px -30px rgba(34, 211, 238, 0.3);
+    inset 0 -30px 50px -30px color-mix(in oklab, var(--accent) 30%, transparent);
 }
 .nc-frame::before {
-  box-shadow: inset 0 0 22px rgba(34, 211, 238, 0.32);
+  box-shadow: inset 0 0 22px color-mix(in oklab, var(--accent) 32%, transparent);
 }
 .nc-sign {
   background: linear-gradient(180deg, #eafcff 0%, var(--nc-window) 100%);
-  box-shadow: 0 0 24px rgba(34, 211, 238, 0.4), inset 0 -2px 0 rgba(8, 60, 80, 0.35);
+  box-shadow: 0 0 24px color-mix(in oklab, var(--accent) 40%, transparent), inset 0 -2px 0 rgba(8, 60, 80, 0.35);
 }
 .nc-sign:focus-within {
-  box-shadow: 0 0 0 2px var(--ds-cyan-hi), 0 0 30px rgba(34, 211, 238, 0.5);
+  box-shadow: 0 0 0 2px var(--ds-cyan-hi), 0 0 30px color-mix(in oklab, var(--accent) 50%, transparent);
 }
 .nc-input {
   color: #041520;
@@ -763,16 +839,16 @@ body:has(.nc-stage) .awsh-cta {
   color: rgba(4, 21, 32, 0.45);
 }
 .nc-bench-line {
-  stroke: rgba(103, 232, 249, 0.55);
+  stroke: color-mix(in oklab, var(--accent-hi) 55%, transparent);
 }
 .nc-floor {
   background:
-    radial-gradient(60% 100% at 50% 0%, rgba(34, 211, 238, 0.42), rgba(34, 211, 238, 0) 76%),
-    repeating-linear-gradient(90deg, rgba(34, 211, 238, 0.12) 0 12px, transparent 12px 24px);
+    radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--accent) 42%, transparent), color-mix(in oklab, var(--accent) 0%, transparent) 76%),
+    repeating-linear-gradient(90deg, color-mix(in oklab, var(--accent) 12%, transparent) 0 12px, transparent 12px 24px);
 }
 .nc-lamp {
-  background: linear-gradient(180deg, #a5f3fc, var(--ds-cyan));
-  box-shadow: 0 0 26px 6px rgba(34, 211, 238, 0.4), inset 0 -2px 0 rgba(8, 60, 80, 0.4);
+  background: linear-gradient(180deg, var(--accent-soft), var(--ds-cyan));
+  box-shadow: 0 0 26px 6px color-mix(in oklab, var(--accent) 40%, transparent), inset 0 -2px 0 rgba(8, 60, 80, 0.4);
 }
 /* The stray glow above "50 clients served" is removed. */
 .nc-lamp-glow {
@@ -780,31 +856,31 @@ body:has(.nc-stage) .awsh-cta {
 }
 .nc-fact + .nc-fact::after {
   background: var(--ds-cyan);
-  box-shadow: 0 0 6px rgba(34, 211, 238, 0.6);
+  box-shadow: 0 0 6px color-mix(in oklab, var(--accent) 60%, transparent);
 }
 .nc-fact-v {
   font-variant-numeric: tabular-nums;
 }
 .nc-btn--go {
-  color: #03131c;
+  color: var(--on-accent);
   background: var(--ds-grad-cta);
-  box-shadow: 0 12px 28px -12px rgba(34, 211, 238, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 12px 28px -12px color-mix(in oklab, var(--accent) 85%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 .nc-btn--go:hover {
-  box-shadow: 0 18px 34px -12px rgba(34, 211, 238, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow: 0 18px 34px -12px color-mix(in oklab, var(--accent) 95%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 .nc-btn--book {
-  border-color: rgba(103, 232, 249, 0.45);
+  border-color: color-mix(in oklab, var(--accent-hi) 45%, transparent);
   color: var(--ds-ink);
-  background: rgba(7, 22, 46, 0.55);
+  background: rgba(18, 21, 27, 0.55);
 }
 .nc-btn--book:hover {
   border-color: var(--ds-cyan-hi);
   color: #fff;
-  box-shadow: 0 0 24px -6px rgba(34, 211, 238, 0.6);
+  box-shadow: 0 0 24px -6px color-mix(in oklab, var(--accent) 60%, transparent);
 }
 .nc-sign-card.is-live {
-  border-color: rgba(34, 211, 238, 0.55);
+  border-color: color-mix(in oklab, var(--accent) 55%, transparent);
 }
 .nc-sign-odds {
   color: var(--ds-cyan-hi);
@@ -822,7 +898,7 @@ body:has(.nc-stage) .awsh-cta {
   max-width: min(100%, 460px);
   padding: 10px 14px;
   border-radius: var(--ds-r-pill);
-  background: rgba(4, 12, 28, 0.55);
+  background: rgba(12, 14, 18, 0.55);
   border: 1px solid var(--ds-line);
   box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.9);
 }
@@ -872,7 +948,7 @@ body:has(.nc-stage) .awsh-cta {
     justify-content: center;
     overflow: visible;
     border-radius: 16px;
-    background: rgba(4, 12, 28, 0.96);
+    background: rgba(12, 14, 18, 0.96);
     mask-image: none;
     -webkit-mask-image: none;
     row-gap: 4px;
@@ -887,8 +963,8 @@ body:has(.nc-stage) .awsh-cta {
   body:has(.nc-stage) .awsh-header[data-scrolled="1"],
   html body .awsh-header[data-scrolled="1"],
   html body:has(.nc-stage) .awsh-header[data-scrolled="1"] {
-    background: #02060f !important;
-    box-shadow: 0 1px 0 rgba(103, 232, 249, 0.14) !important;
+    background: var(--ds-navy-950) !important;
+    box-shadow: 0 1px 0 color-mix(in oklab, var(--accent-hi) 14%, transparent) !important;
   }
 }
 
@@ -903,7 +979,7 @@ body:has(.nc-stage) .awsh-cta {
   height: var(--ring-size);
   flex: none;
   border-radius: 50%;
-  background: conic-gradient(var(--ds-cyan) calc(var(--p) * 1%), rgba(103, 232, 249, 0.14) 0);
+  background: conic-gradient(var(--ds-cyan) calc(var(--p) * 1%), color-mix(in oklab, var(--accent-hi) 14%, transparent) 0);
   transition: background var(--ds-dur-4) var(--ds-ease-out);
 }
 .ds-ring::before {
@@ -927,7 +1003,7 @@ body:has(.nc-stage) .awsh-cta {
   gap: 6px;
 }
 .nc-sign-odds .ds-ring::before {
-  background: #061226;
+  background: var(--panel);
 }
 
 /* ---- labs: compact single-row chips ------------------------------------- */
@@ -985,9 +1061,9 @@ body:has(.nc-stage) .awsh-cta {
   background: linear-gradient(
     115deg,
     transparent 32%,
-    rgba(103, 232, 249, 0.22) 44%,
+    color-mix(in oklab, var(--accent-hi) 22%, transparent) 44%,
     rgba(255, 255, 255, 0.34) 50%,
-    rgba(56, 189, 248, 0.22) 56%,
+    color-mix(in oklab, var(--accent-hi) 22%, transparent) 56%,
     transparent 68%
   );
   transform: translateX(-70%) rotate(6deg);
@@ -1007,12 +1083,12 @@ body:has(.nc-stage) .awsh-cta {
 .stamp3d-bar {
   height: 10px;
   border-radius: var(--ds-r-pill);
-  background: rgba(103, 232, 249, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(103, 232, 249, 0.2);
+  background: color-mix(in oklab, var(--accent-hi) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-hi) 20%, transparent);
 }
 .stamp3d-bar > i {
   background: linear-gradient(90deg, var(--ds-cyan-lo), var(--ds-cyan-hi));
-  box-shadow: 0 0 14px rgba(34, 211, 238, 0.7);
+  box-shadow: 0 0 14px color-mix(in oklab, var(--accent) 70%, transparent);
 }
 
 /* ---- progressive disclosure (slide-out) --------------------------------- */
@@ -1078,7 +1154,7 @@ body:has(.nc-stage) .awsh-cta {
   padding: 0 12px;
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-r-pill);
-  background: rgba(7, 22, 46, 0.6);
+  background: rgba(18, 21, 27, 0.6);
   color: var(--ds-ink-2);
   font-size: 13px;
   font-weight: 600;
@@ -1103,7 +1179,7 @@ body:has(.nc-stage) .awsh-cta {
   padding: 0 18px;
   border: 1px solid var(--ds-line-strong);
   border-radius: var(--ds-r-pill);
-  background: rgba(7, 22, 46, 0.6);
+  background: rgba(18, 21, 27, 0.6);
   color: var(--ds-ink);
   font-size: 14px;
   font-weight: 700;
@@ -1130,7 +1206,7 @@ body:has(.nc-stage) .awsh-cta {
   padding: 8px 10px;
   border: 1px solid var(--ds-line-strong);
   border-radius: 10px;
-  background: rgba(4, 12, 28, 0.96);
+  background: rgba(12, 14, 18, 0.96);
   color: var(--ds-ink);
   font-size: 12px;
   line-height: 1.4;
@@ -1177,7 +1253,7 @@ body:has(.nc-stage) .awsh-cta {
   padding: 12px;
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-r-sm);
-  background: rgba(4, 12, 28, 0.6);
+  background: rgba(12, 14, 18, 0.6);
   animation: ds-slide-out var(--ds-dur-3) var(--ds-ease-slide) both;
 }
 .lib-likely {
@@ -1206,8 +1282,8 @@ body:has(.nc-stage) .awsh-cta {
   place-items: center;
   padding: 24px;
   background:
-    radial-gradient(60% 50% at 50% 40%, rgba(34, 211, 238, 0.22), transparent 70%),
-    linear-gradient(180deg, #02060f 0%, #040c1c 45%, #0b2144 100%);
+    radial-gradient(60% 50% at 50% 40%, color-mix(in oklab, var(--accent) 22%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--ds-navy-950) 0%, var(--ds-navy-900) 45%, var(--ds-navy-700) 100%);
   animation: sv-intro-in var(--ds-dur-3) var(--ds-ease-out) both;
 }
 @keyframes sv-intro-in {
@@ -1227,7 +1303,7 @@ body:has(.nc-stage) .awsh-cta {
   padding: 8px 18px;
   border-radius: var(--ds-r-pill);
   border: 2px solid var(--ds-cyan);
-  background: rgba(7, 22, 46, 0.86);
+  background: rgba(18, 21, 27, 0.86);
   color: var(--ds-ink);
   font-family: var(--font-head);
   font-weight: 700;
@@ -1271,7 +1347,7 @@ body:has(.nc-stage) .awsh-cta {
   padding: 28px 32px;
   border-radius: 24px;
   border: 1px solid var(--ds-line-strong);
-  background: rgba(4, 12, 28, 0.82);
+  background: rgba(12, 14, 18, 0.82);
   box-shadow: var(--ds-glow);
 }
 .sv-intro-copy .t-h1 {
@@ -1352,7 +1428,7 @@ body:has(.nc-stage) .awsh-cta {
   height: 42px;
   border-radius: 12px;
   border: 1px solid var(--ds-line-strong);
-  background: rgba(34, 211, 238, 0.1);
+  background: color-mix(in oklab, var(--accent) 10%, transparent);
   color: var(--ds-cyan);
 }
 .sv-band-copy {
@@ -1483,6 +1559,253 @@ html[data-motion="calm"] .stamp3d-card::after,
 html[data-motion="off"] .lib-expand,
 html[data-motion="calm"] .lib-expand {
   animation: none !important;
+}
+
+
+
+/* ---- v3: placeholder contrast (body copy colour, not a washed-out grey) -- */
+input::placeholder,
+textarea::placeholder {
+  color: var(--ds-muted);
+  opacity: 1;
+}
+.nc-input::placeholder {
+  color: rgba(4, 21, 32, 0.72);
+}
+
+/* ---- v3: typography hierarchy ------------------------------------------- */
+
+body {
+  color: var(--ds-ink);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.t-page,
+.t-h1 {
+  font-weight: 700;
+  font-size: clamp(44px, 5.6vw, 74px);
+  line-height: 0.95;
+  letter-spacing: -0.005em;
+  color: var(--ds-ink);
+}
+.t-h2 {
+  font-weight: 700;
+  font-size: clamp(30px, 3.4vw, 46px);
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--ds-ink);
+}
+.t-h3 {
+  font-weight: 700;
+  font-size: clamp(21px, 1.5vw, 25px);
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  color: var(--ds-ink);
+}
+.t-lead {
+  font-size: clamp(19px, 1.35vw, 22px);
+  line-height: 1.45;
+  color: var(--ds-ink-2);
+}
+.t-body {
+  font-size: 16px;
+  line-height: 1.62;
+  color: var(--ds-ink-2);
+}
+.t-meta {
+  color: var(--ds-muted);
+}
+.t-kicker {
+  color: var(--ds-cyan);
+  letter-spacing: 0.16em;
+}
+.t-h1 em,
+.t-page em,
+.t-h2 em {
+  color: var(--accent-hi);
+  text-decoration-color: var(--accent);
+}
+
+/* ---- v3: meaningful words in prose -------------------------------------- */
+/* "battery" and its plural get the accent colour + weight, never a glow. */
+.rd-key {
+  color: var(--accent-hi);
+  font-weight: 700;
+}
+/* Symptom words ("clicking", "grinding", "whining"...) share ONE underline style,
+   solid and 1.5px, so they read as a family and never as ordinary emphasis. */
+.rd-sym {
+  text-decoration: underline;
+  text-decoration-style: solid;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in oklab, var(--accent) 78%, transparent);
+  text-underline-offset: 3px;
+}
+/* Glossary terms stay a separate family: dotted underline, help cursor, and the
+   focus ring on the term itself. Ordinary emphasis is italic (the rd-em class). */
+.rd-gl-term {
+  border-bottom: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--accent-hi);
+  text-underline-offset: 4px;
+}
+.rd-gl-term:hover,
+.rd-gl-term[aria-expanded="true"] {
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent);
+}
+.rd-gl-word {
+  color: var(--accent-hi);
+}
+.rd-gl-bubble {
+  border-left: 3px solid var(--accent);
+  background: var(--panel-2);
+  color: var(--ds-ink-2);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.55), var(--ds-glow-soft);
+}
+
+/* ---- v3: state is never colour alone ------------------------------------ */
+/* A warning box carries a small warning glyph before its first word. */
+.warn-box {
+  position: relative;
+  border-left-width: 4px;
+}
+.warn-box::before {
+  content: "!";
+  display: inline-grid;
+  place-items: center;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: var(--ds-warn);
+  color: #1a1203;
+  font-size: 0.8em;
+  font-weight: 800;
+  line-height: 1;
+  vertical-align: 0.08em;
+}
+/* Selected states get a distinct shape (tick) in addition to the accent edge. */
+.lab-chip.is-on::before,
+.stamp3d-tab[aria-pressed="true"]::before,
+.stamp3d-tab[aria-selected="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 4px;
+  margin-right: 6px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg) translateY(-1px);
+  vertical-align: 0.12em;
+}
+/* Status text keeps a text label ("Good", "Weak", "Stop") beside its ring; rings
+   already print the percentage as text inside the circle. */
+
+/* ---- v3: focus + high contrast ------------------------------------------ */
+:where(a, button, summary, [role="button"], [tabindex]):focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.rd-gl-term:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 3px;
+}
+
+html[data-accent="contrast"] .city-bg {
+  opacity: 0.1 !important;
+  filter: grayscale(1) !important;
+}
+html[data-accent="contrast"] .city3d canvas {
+  opacity: 0.12 !important;
+}
+html[data-accent="contrast"] .city3d::after {
+  background: #000000 !important;
+  opacity: 1 !important;
+}
+html[data-accent="contrast"] :where(
+  .panel,
+  .panel-flat,
+  .card-plain,
+  .card-tint,
+  .hmp-card,
+  .guide-card,
+  .lab-card,
+  .lab-plate,
+  .lab-figure,
+  .stamp-preview,
+  .stamp3d-card,
+  .rd-price,
+  .rd-who,
+  .rd-guarantee,
+  .awsh-dock-panel,
+  .awsh-dock-btn,
+  .awsh-account-menu,
+  .awsh-nav,
+  .nc-cta,
+  .nc-hint,
+  .nc-sign-card,
+  .nc-btn--book,
+  .awsh-call,
+  .awsh-account .tab-account,
+  .awsh-foot,
+  .lib-expand,
+  .warn-box
+) {
+  background-color: var(--panel) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5) !important;
+}
+html[data-accent="contrast"] .awsh-header[data-scrolled="1"],
+html[data-accent="contrast"] body:has(.nc-stage) .awsh-header[data-scrolled="1"] {
+  background: #000000 !important;
+  border-bottom: 1px solid #ffffff !important;
+  box-shadow: none !important;
+}
+html[data-accent="contrast"] .awsh-header {
+  background: #000000 !important;
+}
+html[data-accent="contrast"] .nc-h1 {
+  color: #ffffff;
+  text-shadow: none;
+}
+html[data-accent="contrast"] .awsh-brand,
+html[data-accent="contrast"] .awsh-brand:hover {
+  color: #ffffff;
+  text-shadow: none;
+}
+html[data-accent="contrast"] :where(a, button, summary, [role="button"], [tabindex], input, select, textarea):focus-visible {
+  outline: 3px solid #ffffff !important;
+  outline-offset: 3px;
+}
+html[data-accent="contrast"] .rd-gl-term,
+html[data-accent="contrast"] .rd-sym {
+  text-decoration-color: #ffffff;
+}
+html[data-accent="contrast"] .rd-key {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+html[data-accent="contrast"] :where(button, a, .tab, .chip, .lab-chip, .awsh-pick, .btn) {
+  border-width: 2px;
+}
+
+@media (max-width: 760px) {
+  html[data-accent="contrast"] .awsh-nav,
+  html[data-accent="contrast"] body:has(.nc-stage) .awsh-nav {
+    background: #000000 !important;
+    border-color: #ffffff !important;
+  }
 }
 
 /* ---- print --------------------------------------------------------------- */

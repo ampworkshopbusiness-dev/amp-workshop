@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type * as THREE from "three";
 import "../../styles/bikelab.css";
+import { hasWebGL } from "../../lib/webgl";
 
 /**
  * BikeLab3D — a rotatable 3D e-bike with an eased acceleration model.
@@ -650,6 +651,10 @@ export function BikeLab3D({ quality = "high", className }: BikeLab3DProps) {
       try {
         const T = await import("three");
         if (disposed) return;
+        if (!hasWebGL()) {
+          setFailed(true);
+          return;
+        }
         cleanup = mount(T, host, canvas, quality, paramsRef, stillRef, apiRef, needleRef, speedRef);
         if (!disposed) setReady(true);
       } catch {

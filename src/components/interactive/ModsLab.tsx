@@ -4,8 +4,8 @@ import { MOD_LIST, MODS_STOCK, type ModId } from "../../data/mods";
 import { batteryPacks } from "../../data/builds";
 import { useLabField } from "../../lib/customer";
 import { planMods, type ModsConfig } from "../../lib/modsModel";
-import { Scene } from "../anim/Scene";
-import { STOCK_RIG } from "../anim/rig";
+import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
+import { usePrefs } from "../../lib/usePrefs";
 import { LabResultCard } from "./LabConversion";
 import { ThrottleSticker } from "./ThrottleSticker";
 import { PartSelect, brandCount, packOption } from "./PartSelect";
@@ -19,7 +19,20 @@ const WARN = "var(--warn)";
 const DANGER = "var(--danger)";
 const CYAN = "var(--cyan)";
 
+/** Which part of the e-moto each mod acts on, so the bike lights up the thing being changed. */
+const MOD_HIGHLIGHT: Record<ModId, EMotoHighlight> = {
+  shunt: "controller",
+  weight: "frame",
+  cooling: "motor",
+  aero: "frame",
+  field: "motor",
+  battery: "battery",
+  drivetrain: "wheels",
+};
+
 export function ModsLab() {
+  const prefs = usePrefs();
+  const [focusMod, setFocusMod] = useState<ModId | null>(null);
   const [shunt, setShunt] = useLabField("mods", "shunt", MODS_STOCK.shunt);
   const [weight, setWeight] = useLabField("mods", "weight", MODS_STOCK.weight);
   const [cooling, setCooling] = useLabField("mods", "cooling", MODS_STOCK.cooling);
@@ -147,9 +160,6 @@ export function ModsLab() {
    */
   const [throttle] = useLabField("mods", "throttle", 0);
 
-  /* The stock bike with this lab's mods bolted on, drawn by the scene the grip rolls. */
-  const rigSpec = { ...STOCK_RIG, motorKind: "mid" as const, shunt, cooling, aero, field, batteryCooling: battery, drivetrain, weight, spin: Number(throttle) || 0 };
-
   return (
     <div className="lab-stack">
       <LabResultCard id="mods" results={resultCardData} visible={touched} />
@@ -268,6 +278,8 @@ export function ModsLab() {
             <div
               key={mod.id}
               className="lab-mod"
+              onPointerEnter={() => setFocusMod(mod.id)}
+              onFocus={() => setFocusMod(mod.id)}
               style={{ "--lab-status": active ? (mod.severity === "danger" ? DANGER : WARN) : "var(--line-strong)", "--lab-ink": mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)" } as CSSProperties}
             >
               <div className="lab-mod-head">
@@ -276,6 +288,7 @@ export function ModsLab() {
                     type="checkbox"
                     checked={active}
                     onChange={(e) => {
+                      setFocusMod(mod.id);
                       if (e.target.checked) {
                         setter(activeLevels[0].value);
                       } else {
@@ -289,6 +302,7 @@ export function ModsLab() {
                   <select
                     value={selectedLevelId}
                     onChange={(e) => {
+                      setFocusMod(mod.id);
                       const level = levels.find((l) => l.id === e.target.value);
                       if (level) setter(level.value);
                     }}
@@ -343,12 +357,15 @@ export function ModsLab() {
         </div>
 
         <div className="lab-scenerail">
-          <Scene
-            animation="build-rig"
-            bare
-            label={p.sceneLabel}
-            rig={rigSpec}
-          />
+          <div className="panel-flat mods-emoto">
+            <EMoto3D
+              highlight={focusMod ? MOD_HIGHLIGHT[focusMod] : null}
+              spin={Number(throttle) || 0}
+              quality={prefs.quality}
+              label={p.sceneLabel}
+            />
+            <p className="muted lab-setnote">The bike lights up the part each mod changes.</p>
+          </div>
         </div>
       </div>
     </div>

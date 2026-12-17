@@ -1,0 +1,815 @@
+/*
+ * passes.css - Membership page: plan card scanning, the three collectible stamp-card
+ * designs, the flip between them and the inspectable 3D guide motor.
+ *
+ * Imported by PlanCards.tsx and StampPreview3D.tsx (after stamp3d.css). All colours use
+ * the shared tokens so the seven accent presets carry through; the collectible cards keep
+ * their own dark materials so their ink stays readable on every preset.
+ */
+
+/* ============================================================ plan cards */
+
+.pc-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(272px, 1fr));
+  align-items: stretch;
+}
+.pc-grid--compact {
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pc-consent {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  padding: 15px 16px;
+  border-radius: var(--ds-r-card);
+  border: 1px solid color-mix(in oklab, var(--accent) 34%, var(--line));
+  background: var(--panel);
+  box-shadow: var(--ds-shadow);
+}
+.pc-consent-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+.pc-consent-head::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--accent);
+  flex: 0 0 auto;
+}
+.pc-consent-box {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14.2px;
+  line-height: 1.6;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 4px 0;
+}
+.pc-consent-box input {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: var(--accent);
+  flex: 0 0 auto;
+}
+.pc-consent-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--accent-hi);
+}
+.pc-consent-fine {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.62;
+  color: var(--muted);
+}
+.pc-consent-fine a {
+  color: var(--accent-hi);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 18px 16px;
+  border-radius: var(--ds-r-card);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--ds-shadow);
+  position: relative;
+  overflow: hidden;
+}
+.pc-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent-hi), var(--accent) 45%, transparent);
+  opacity: 0.9;
+}
+.pc-card--monthly::before {
+  background: linear-gradient(90deg, var(--accent-hi), var(--accent) 35%, #a78bfa 70%, transparent);
+}
+.pc-card--yearly::before {
+  background: linear-gradient(90deg, var(--accent-hi), var(--accent) 35%, #f5d28a 70%, transparent);
+}
+.pc-card--free::before {
+  background: linear-gradient(90deg, var(--line-strong), transparent);
+}
+
+.pc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.pc-name {
+  margin: 0;
+  display: grid;
+  gap: 3px;
+}
+.pc-name h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.05;
+  color: var(--text);
+  letter-spacing: 0.01em;
+}
+.pc-name .pc-kicker {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pc-price {
+  font-family: var(--font-head);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--accent-hi);
+  white-space: nowrap;
+  text-align: right;
+}
+.pc-card--free .pc-price {
+  color: var(--muted);
+}
+.pc-tagline {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+  max-width: none;
+}
+.pc-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 0;
+  border: 0;
+}
+.pc-list-label {
+  margin: 0 0 2px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.pc-includes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.pc-includes li {
+  position: relative;
+  padding-left: 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.pc-includes li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.38em;
+  width: 10px;
+  height: 6px;
+  border-left: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
+  transform: rotate(-45deg);
+}
+.pc-includes li strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.pc-excludes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.pc-excludes li {
+  position: relative;
+  padding-left: 22px;
+  font-size: 13.2px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.pc-excludes li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0.72em;
+  width: 10px;
+  height: 2px;
+  background: var(--muted-3, var(--muted));
+}
+.pc-cta {
+  margin-top: auto;
+  padding-top: 4px;
+}
+.pc-cta .btn {
+  width: 100%;
+  min-height: 44px;
+}
+.pc-card--compact {
+  padding: 12px;
+  gap: 7px;
+}
+.pc-card--compact .pc-name h2 {
+  font-size: 15px;
+}
+.pc-card--compact .pc-price {
+  font-size: 14px;
+}
+.pc-card--compact .pc-tagline {
+  font-size: 12.6px;
+}
+
+/* ==================================================== plan breakdown strip */
+
+.passes-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 34px 0 12px;
+}
+.passes-section-head h2 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: clamp(22px, 2.1vw, 28px);
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+.passes-section-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.4px;
+  line-height: 1.5;
+  max-width: 56ch;
+}
+.passes-section-head--tight {
+  margin-top: 0;
+}
+
+/* ===================================================== collectible card designs */
+
+/* The shared motion layer and the flip. Tier designs below override materials only. */
+
+.stamp3d-card {
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: box-shadow 0.25s ease, background 0.25s ease;
+  will-change: transform;
+}
+.stamp3d-card.is-flip-out {
+  animation: pc-flip-out 170ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+.stamp3d-card.is-flip-in {
+  animation: pc-flip-in 210ms cubic-bezier(0.18, 0.9, 0.3, 1.12) both;
+}
+@keyframes pc-flip-out {
+  0% { transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); opacity: 1; }
+  100% { transform: rotateX(0deg) rotateY(88deg) scale(0.965); opacity: 0.55; }
+}
+@keyframes pc-flip-in {
+  0% { transform: rotateX(0deg) rotateY(-88deg) scale(0.965); opacity: 0.55; }
+  100% { transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); opacity: 1; }
+}
+.stamp3d-card:focus-visible {
+  outline: 3px solid var(--accent-hi, var(--volt-hi));
+  outline-offset: 4px;
+}
+
+/* Free - clean graphite. No foil, no sparkles, a hairline frame. */
+.stamp3d-card[data-tier="free"] {
+  background: linear-gradient(160deg, #3a4048 0%, #1c2127 48%, #2c323a 100%);
+  box-shadow:
+    0 24px 48px -26px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.stamp3d-card[data-tier="free"] .stamp3d-inner {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 38%),
+    #0e1116;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+.stamp3d-card[data-tier="free"] .stamp3d-sheen {
+  opacity: 0.28;
+  mix-blend-mode: normal;
+  background: radial-gradient(46% 64% at var(--gx) var(--gy), rgba(255, 255, 255, 0.16), transparent 70%);
+}
+.stamp3d-card[data-tier="free"] .stamp3d-sparkles {
+  display: none;
+}
+.stamp3d-card[data-tier="free"] .stamp3d-brand {
+  color: #f4f6f8;
+  letter-spacing: 0.07em;
+}
+.stamp3d-card[data-tier="free"] .stamp3d-brand-bolt {
+  color: #d7dde4;
+}
+.stamp3d-card[data-tier="free"] .stamp3d-chip {
+  background: transparent;
+  color: #e6ebf0;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow: none;
+}
+.stamp3d-card[data-tier="free"] .stamp3d-slot {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.04);
+}
+.stamp3d-card[data-tier="free"] .stamp3d-slot.is-on {
+  border-color: #eef2f5;
+  background: #eef2f5;
+  color: #0e1116;
+  box-shadow: none;
+}
+.stamp3d-card[data-tier="free"] .stamp3d-slot.is-on .stamp3d-slot-bolt,
+.stamp3d-card[data-tier="free"] .stamp3d-slot.is-milestone .stamp3d-slot-mark {
+  color: #0e1116;
+}
+.stamp3d-card[data-tier="free"] .stamp3d-reward.is-on {
+  border-color: rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.07);
+}
+.stamp3d-card[data-tier="free"] .stamp3d-chip,
+.stamp3d-card[data-tier="free"] .stamp3d-reward-k,
+.stamp3d-card[data-tier="free"] .stamp3d-reward-state {
+  color: #e6ebf0;
+}
+.stamp3d-card[data-tier="free"] .stamp3d-inner,
+.stamp3d-card[data-tier="free"] .stamp3d-reward strong,
+.stamp3d-card[data-tier="free"] .stamp3d-status,
+.stamp3d-card[data-tier="free"] .stamp3d-status span {
+  color: #f2f5f8;
+}
+
+/* Monthly - mythic-item: prismatic foil frame, ornate inner rule, diamond seal, drifting sheen. */
+.stamp3d-card[data-tier="monthly"] {
+  padding: 3px;
+  border-radius: 27px;
+  background: linear-gradient(
+    125deg,
+    #8b5cf6 0%,
+    #22d3ee 22%,
+    #f0abfc 42%,
+    #f8c26a 58%,
+    #38bdf8 76%,
+    #8b5cf6 100%
+  );
+  background-size: 260% 260%;
+  animation: pc-mythic-drift 7s ease-in-out infinite alternate;
+  box-shadow:
+    0 30px 60px -24px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(255, 255, 255, 0.28),
+    0 0 46px -12px rgba(167, 139, 250, 0.8),
+    0 0 26px -10px rgba(34, 211, 238, 0.7);
+}
+@keyframes pc-mythic-drift {
+  from { background-position: 0% 20%; }
+  to { background-position: 100% 80%; }
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-inner {
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 90% at 88% 0%, rgba(139, 92, 246, 0.38), transparent 56%),
+    radial-gradient(95% 75% at 0% 100%, rgba(34, 211, 238, 0.22), transparent 62%),
+    linear-gradient(158deg, #160f33 0%, #0b0a1c 52%, #060512 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(240, 171, 252, 0.42),
+    inset 0 0 0 5px rgba(5, 4, 14, 0.72),
+    inset 0 0 0 6px rgba(240, 171, 252, 0.34);
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-inner::before,
+.stamp3d-card[data-tier="monthly"] .stamp3d-inner::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  border: 2px solid rgba(248, 194, 106, 0.85);
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-inner::before {
+  top: 8px;
+  left: 8px;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 10px;
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-inner::after {
+  bottom: 8px;
+  right: 8px;
+  border-left: 0;
+  border-top: 0;
+  border-bottom-right-radius: 10px;
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-sheen {
+  opacity: 1;
+  background:
+    radial-gradient(46% 64% at var(--gx) var(--gy), rgba(255, 255, 255, 0.28), transparent 70%),
+    linear-gradient(114deg, transparent 28%, rgba(240, 171, 252, 0.3) 42%, rgba(255, 255, 255, 0.18) 49%, rgba(34, 211, 238, 0.24) 55%, transparent 68%);
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-sparkles {
+  opacity: 0.6;
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-brand {
+  color: #fdf8ff;
+  text-shadow: 0 0 14px rgba(240, 171, 252, 0.45);
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-brand-bolt {
+  color: #f8c26a;
+  filter: drop-shadow(0 0 6px rgba(248, 194, 106, 0.75));
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-chip {
+  background: linear-gradient(180deg, #fde7ff 0%, #e879f9 46%, #22d3ee 100%);
+  color: #150b2e;
+  box-shadow: 0 0 20px -4px rgba(240, 171, 252, 0.9);
+  border-radius: 8px;
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-slot {
+  border-color: rgba(240, 171, 252, 0.42);
+  background: rgba(139, 92, 246, 0.12);
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-slot.is-on {
+  border-color: #f8c26a;
+  color: #f8c26a;
+  background: radial-gradient(circle at 32% 26%, rgba(240, 171, 252, 0.42), rgba(88, 28, 135, 0.55) 70%);
+  box-shadow: 0 0 18px -5px rgba(240, 171, 252, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-reward.is-on {
+  border-color: rgba(240, 171, 252, 0.6);
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.28), rgba(34, 211, 238, 0.1));
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-reward-k {
+  color: #f8c26a;
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-bar i {
+  background: linear-gradient(90deg, #22d3ee, #e879f9 55%, #f8c26a);
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-status strong {
+  color: #f8c26a;
+}
+
+/* Yearly - obsidian and champagne metal: a single cold-foil frame, hairline rules, a seal. */
+.stamp3d-card[data-tier="yearly"] {
+  padding: 3px;
+  border-radius: 27px;
+  background: linear-gradient(150deg, #6c5a3a 0%, #f3e2b8 24%, #8a6f3e 46%, #1a1c21 60%, #c9a968 82%, #4f4127 100%);
+  box-shadow:
+    0 34px 64px -24px rgba(0, 0, 0, 0.94),
+    0 0 0 1px rgba(243, 226, 184, 0.28),
+    0 0 38px -16px rgba(201, 169, 104, 0.48);
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-inner {
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(243, 226, 184, 0.06), transparent 24%),
+    radial-gradient(120% 80% at 12% 0%, rgba(201, 169, 104, 0.18), transparent 52%),
+    #07080b;
+  box-shadow:
+    inset 0 0 0 1px rgba(243, 226, 184, 0.34),
+    inset 0 0 0 4px #07080b,
+    inset 0 0 0 5px rgba(243, 226, 184, 0.22);
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(135deg, rgba(243, 226, 184, 0.07) 0 1px, transparent 1px 11px);
+  -webkit-mask-image: linear-gradient(180deg, transparent 56%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 56%, #000 100%);
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-sheen {
+  opacity: 0.75;
+  background:
+    radial-gradient(46% 64% at var(--gx) var(--gy), rgba(255, 244, 214, 0.2), transparent 70%),
+    linear-gradient(112deg, transparent 32%, rgba(243, 226, 184, 0.22) 45%, rgba(255, 255, 255, 0.16) 49%, transparent 62%);
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-sparkles {
+  opacity: 0.28;
+  background-image:
+    radial-gradient(circle, rgba(255, 240, 200, 0.9) 0 1px, transparent 1.7px),
+    radial-gradient(circle, rgba(243, 226, 184, 0.6) 0 1px, transparent 1.7px);
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-brand {
+  color: #fbf5e6;
+  letter-spacing: 0.09em;
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-brand-bolt {
+  color: #e9cf96;
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-chip {
+  background: #e9cf96;
+  color: #141007;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  font-family: var(--font-head);
+  font-size: 12.5px;
+  letter-spacing: 0.14em;
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-slot {
+  border-color: rgba(233, 207, 150, 0.32);
+  background: rgba(233, 207, 150, 0.05);
+  border-radius: 4px;
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-slot.is-on {
+  border-color: #f3e2b8;
+  color: #141007;
+  background: linear-gradient(160deg, #fbf0cf 0%, #d9bc7d 55%, #a8864a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 14px -6px rgba(233, 207, 150, 0.6);
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-slot.is-on .stamp3d-slot-bolt,
+.stamp3d-card[data-tier="yearly"] .stamp3d-slot.is-milestone .stamp3d-slot-mark {
+  color: #141007;
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-reward.is-on {
+  border-color: rgba(233, 207, 150, 0.5);
+  background: linear-gradient(180deg, rgba(233, 207, 150, 0.16), rgba(233, 207, 150, 0.04));
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-reward-k {
+  color: #e9cf96;
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-bar i {
+  background: linear-gradient(90deg, #8a6f3e, #f3e2b8 55%, #d9bc7d);
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-status strong {
+  color: #f3e2b8;
+}
+.stamp3d-card[data-tier="yearly"] .stamp3d-reward-state {
+  color: #e9cf96;
+}
+
+/* Under reduced motion / Motion Off or Calm: no flip, no drifting foil. */
+@media (prefers-reduced-motion: reduce) {
+  .stamp3d-card[data-tier="monthly"] {
+    animation: none;
+  }
+  .stamp3d-card.is-flip-out,
+  .stamp3d-card.is-flip-in {
+    animation: none;
+  }
+}
+html[data-motion="off"] .stamp3d-card[data-tier="monthly"],
+html[data-motion="calm"] .stamp3d-card[data-tier="monthly"] {
+  animation: none;
+}
+html[data-motion="off"] .stamp3d-card.is-flip-out,
+html[data-motion="off"] .stamp3d-card.is-flip-in,
+html[data-motion="calm"] .stamp3d-card.is-flip-out,
+html[data-motion="calm"] .stamp3d-card.is-flip-in {
+  animation: none;
+}
+
+/* ===================================================== guide motor (3D) */
+
+.gm3d {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: var(--ds-r-card);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--ds-shadow);
+}
+.gm3d-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gm3d-head strong {
+  font-family: var(--font-head);
+  font-size: 19px;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+.gm3d-head span {
+  font-size: 12.4px;
+  color: var(--muted);
+}
+.gm3d-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 220px;
+  max-height: 340px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  background:
+    radial-gradient(80% 90% at 50% 34%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 70%),
+    #06080c;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.gm3d-stage:active {
+  cursor: grabbing;
+}
+.gm3d-stage:focus-visible {
+  outline: 2px solid var(--accent-hi);
+  outline-offset: 2px;
+}
+.gm3d-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gm3d-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12.8px;
+  color: var(--muted);
+  padding: 16px;
+  text-align: center;
+}
+.gm3d-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+}
+.gm3d-fallback svg {
+  width: 100%;
+  height: 100%;
+  max-height: 300px;
+}
+.gm3d-fb-part {
+  transition: opacity 0.18s ease;
+}
+.gm3d-fallback[data-part]:not([data-part="all"]) .gm3d-fb-part:not(.is-on) {
+  opacity: 0.28;
+}
+.gm3d-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(4, 6, 10, 0.72);
+  border: 1px solid var(--line-soft);
+  color: var(--text-2);
+  font-size: 11.4px;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+.gm3d-wires {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gm3d-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.gm3d-part-btn {
+  appearance: none;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--well-deep);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+.gm3d-part-btn:hover,
+.gm3d-part-btn:focus-visible {
+  border-color: var(--accent-hi);
+  color: var(--text);
+}
+.gm3d-part-btn:focus-visible {
+  outline: 2px solid var(--accent-hi);
+  outline-offset: 2px;
+}
+.gm3d-part-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 18%, var(--well-deep));
+  color: var(--text);
+}
+.gm3d-part-btn[aria-pressed="true"]::before {
+  content: "● ";
+  color: var(--accent-hi);
+  font-size: 9px;
+}
+.gm3d-spin {
+  display: flex;
+  gap: 6px;
+}
+.gm3d-spin button {
+  appearance: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--well-deep);
+  color: var(--text-2);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.gm3d-spin button:hover,
+.gm3d-spin button:focus-visible {
+  border-color: var(--accent-hi);
+  color: var(--text);
+}
+.gm3d-spin button:focus-visible {
+  outline: 2px solid var(--accent-hi);
+  outline-offset: 2px;
+}
+.gm3d-readout {
+  margin: 0;
+  font-size: 13.6px;
+  line-height: 1.55;
+  color: var(--text-2);
+  min-height: 2.4em;
+}
+.gm3d-readout strong {
+  color: var(--accent-hi);
+  font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .gm3d {
+    padding: 12px;
+  }
+  .gm3d-stage {
+    min-height: 190px;
+    aspect-ratio: 4 / 3;
+  }
+  .gm3d-part-btn {
+    min-height: 44px;
+    padding: 0 11px;
+    font-size: 10.5px;
+  }
+  .gm3d-spin button {
+    width: 44px;
+    height: 44px;
+  }
+  .gm3d-hint {
+    display: none;
+  }
+}
+
+/* ======================================================== why guides cost */
+
+.passes-why {
+  margin: 40px 0 20px;
+  display: grid;
+  gap: 22px;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  align-items: center;
+}
+.passes-why-copy {
+  display: grid;
+  gap: 10px;
+  align-content: center;
+}
+.passes-why-copy h2 {
+  margin: 0;
+}
+.passes-why-copy p {
+  margin: 0;
+  max-width: 54ch;
+}

@@ -885,3 +885,23 @@
     display: none;
   }
 }
+
+/* ---- v3: accent preset picks in the settings dock ------------------------ */
+.awsh-accents {
+  gap: 6px;
+}
+.awsh-accent {
+  padding-left: 8px;
+}
+.awsh-accent-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--sw, var(--accent));
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
+}
+html[data-accent="contrast"] .awsh-accent-dot {
+  border-width: 2px;
+}

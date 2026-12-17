@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { copy } from "../data/copy";
-import { Scene } from "../components/anim/Scene";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
@@ -12,6 +11,7 @@ import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
 import { ContactHelp } from "../components/money/ContactHelp";
 import { StampCardExplainer } from "../components/money/StampCard";
+import { GuideMotor3D } from "../components/money/GuideMotor3D";
 import { rich } from "../components/ui/Rich";
 
 type CheckoutState = "idle" | "confirming" | "success" | "cancelled" | "failed";
@@ -196,29 +196,29 @@ export function Passes() {
         </p>
       )}
 
+      <div className="passes-section-head">
+        <h2>Pick a plan</h2>
+        <p>Compare what each plan includes. The free half stays free.</p>
+      </div>
+
       <PlanCards configured={configured} unlocked={unlocked} busyPlan={busyPlan} onBuy={(plan, consent) => void buy(plan, consent)} />
 
       <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.65, margin: "14px 0 0", maxWidth: "72ch" }}>
         {copy.passes.smallPrint}
       </p>
 
+      <div className="passes-section-head">
+        <h2>Stamp card</h2>
+        <p>Preview each plan’s card. Switching the preview never starts or changes a plan.</p>
+      </div>
       <StampCardExplainer hasCard={hasCard} />
 
-      <section
-        style={{
-          marginTop: 40,
-          marginBottom: 20,
-          display: "grid",
-          gap: 20,
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-          alignItems: "center",
-        }}
-      >
-        <div className="stack stack-2">
-          <h2 className="t-h2">{copy.passes.whyTitle}</h2>
+      <section className="passes-why" aria-labelledby="passes-why-title">
+        <div className="passes-why-copy">
+          <h2 id="passes-why-title" className="t-h2">{copy.passes.whyTitle}</h2>
           <p className="t-body">{copy.passes.whyBody}</p>
         </div>
-        <Scene animation="hub-motor" fault="gear-wear" label={copy.passes.sceneLabel} />
+        <GuideMotor3D />
       </section>
     </div>
   );

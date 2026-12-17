@@ -11,7 +11,7 @@
  * the two must agree on the storage key and the attribute names.
  */
 export type ThemeMode = "dark" | "light" | "system";
-export type AccentId = "volt" | "cyan" | "amber" | "violet" | "rose" | "blue";
+export type AccentId = "blue" | "cyan" | "violet" | "amber" | "rose" | "emerald" | "contrast";
 /**
  * How much of the site is allowed to move. `calm` keeps the feedback that answers a
  * touch and drops the decorations; `off` is the same thing the reduced-motion setting
@@ -44,9 +44,9 @@ export const STORAGE_KEY = "amp.prefs.v1";
  * the same thing it is actually delivering.
  */
 export const DEFAULTS: Prefs = {
-  /* One theme only (design system v2): the stored value is kept for compatibility. */
+  /* One dark base theme; the accent preset is the reader's own choice. Blue is the default. */
   theme: "dark",
-  accent: "cyan",
+  accent: "blue",
   quality: "high",
   lang: "en",
   sound: false,
@@ -72,18 +72,25 @@ export const QUALITIES: { id: QualityLevel; label: string; note: string }[] = [
 ];
 
 export const THEMES: { id: ThemeMode; label: string; note: string }[] = [
-  { id: "dark", label: "Dark", note: "The site as built - near-black with a green glow." },
-  { id: "light", label: "Light", note: "Paper backgrounds, inked text, accents darkened to stay readable." },
-  { id: "system", label: "Match my device", note: "Follows whatever your phone or browser is set to, including automatic switching." },
+  { id: "dark", label: "Dark", note: "The site as built - neutral charcoal surfaces with one accent." },
+  { id: "light", label: "Light", note: "Kept for stored preferences; the site shows the dark base." },
+  { id: "system", label: "Match my device", note: "Kept for stored preferences; the site shows the dark base." },
 ];
 
-export const ACCENTS: { id: AccentId; label: string; swatch: string }[] = [
-  { id: "volt", label: "Volt green", swatch: "#34d399" },
-  { id: "cyan", label: "Cyan", swatch: "#22d3ee" },
-  { id: "amber", label: "Amber", swatch: "#fbbf24" },
-  { id: "violet", label: "Violet", swatch: "#a78bfa" },
-  { id: "rose", label: "Rose", swatch: "#f472b6" },
-  { id: "blue", label: "Blue", swatch: "#60a5fa" },
+/**
+ * Accent presets. Blue is the default. Every preset changes the accent family
+ * (buttons, links, focus, highlights); backgrounds and panels stay neutral so the
+ * accent has room to stand out. `contrast` is the accessibility preset: it also
+ * lifts text and border contrast and makes panels solid.
+ */
+export const ACCENTS: { id: AccentId; label: string; swatch: string; note: string }[] = [
+  { id: "blue", label: "Blue", swatch: "#60a5fa", note: "The default highlight - readable links and buttons on charcoal." },
+  { id: "cyan", label: "Cyan", swatch: "#22d3ee", note: "Bright cyan highlight." },
+  { id: "violet", label: "Violet", swatch: "#a78bfa", note: "Soft violet highlight." },
+  { id: "amber", label: "Amber", swatch: "#fbbf24", note: "Warm amber highlight; warnings still use their own amber tone." },
+  { id: "rose", label: "Rose", swatch: "#fb7185", note: "Rose highlight; errors still use their own rose tone." },
+  { id: "emerald", label: "Emerald", swatch: "#34d399", note: "Green highlight." },
+  { id: "contrast", label: "High contrast", swatch: "#ffe600", note: "White text on black, solid panels, thick borders and a 3px focus ring." },
 ];
 
 /**
@@ -107,7 +114,7 @@ const readJSON = (raw: string | null): Prefs => {
     const vol = typeof p.volume === "number" && Number.isFinite(p.volume) ? p.volume : DEFAULTS.volume;
     return {
       theme: "dark",
-      accent: "cyan",
+      accent: ACCENTS.some((a) => a.id === p.accent) ? (p.accent as AccentId) : DEFAULTS.accent,
       quality: p.quality === "low" ? "low" : "high",
       lang: LANGS.some((l) => l.id === p.lang) ? (p.lang as string) : DEFAULTS.lang,
       sound: typeof p.sound === "boolean" ? p.sound : DEFAULTS.sound,
@@ -145,11 +152,11 @@ export function paint(p: Prefs): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.dataset.theme = "dark";
-  root.dataset.accent = "cyan";
+  root.dataset.accent = p.accent;
   root.dataset.motion = p.motion;
   root.dataset.quality = p.quality;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", "#02060f");
+  if (meta) meta.setAttribute("content", "#08090c");
 }
 
 /* ------------------------------------------------------------------ *

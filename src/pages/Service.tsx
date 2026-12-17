@@ -13,6 +13,8 @@ import { pageMeta } from "../config/pages";
 import { discountVisitFee, visitFeeDiscount } from "../config/benefits";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { ServiceIntro } from "../components/service/ServiceIntro";
+import { JobRunsScene } from "../components/service/JobRunsVisual";
+import { VerifiedModels } from "../components/ui/VerifiedModels";
 
 /** The owner's own listing - the source of the bench photo and the lead flow. */
 const MARKETPLACE_URL = site.service.marketplaceUrl;
@@ -49,18 +51,11 @@ const BAND_STRIP: Record<string, { animation: AnimationKey; fault?: string; labe
 };
 
 /**
- * The five beats of "How a job runs", each paired with the strip that already illustrates
- * that part of the work. The words are `copy.service.howSteps` verbatim and the labels are
- * the existing `strip*` strings, so the drawing cannot drift from the copy panel. The
- * panel edits a step by position, so the list keeps its length and index pairing.
+ * The five beats of "How a job runs" each carry their own drawing (JobRunsScene):
+ * the message, the reply and its cost, the handoff choice, the clock that starts on the
+ * bike, and the notes that stay with the rider. `howSteps` stays verbatim and indexed by
+ * position, so the ordered list below keeps its length and pairing.
  */
-const HOW_SCENES: { animation: AnimationKey; fault?: string; label: string }[] = [
-  { animation: "signal-trace", label: copy.service.stripSignal },
-  { animation: "connector-corrosion", fault: "corroded", label: copy.service.stripElectrical },
-  { animation: "axle-socket", label: copy.service.stripAxle },
-  { animation: "brake-hydraulic", label: copy.service.stripBrake },
-  { animation: "battery-pack", label: copy.service.stripBattery },
-];
 
 /**
  * The warranty question, found by its subject rather than by its position.
@@ -170,7 +165,14 @@ export function Service() {
                 {b.name}
               </span>
             ))}
-          <span className="chip muted rd-brand">{copy.service.moreBrands}</span>
+          <VerifiedModels
+            className="rd-brand-vm vm--svc"
+            label="Brands worked on"
+            triggerLabel="Show the other brands worked on"
+            align="start"
+          >
+            <span className="chip muted rd-brand">{copy.service.moreBrands}</span>
+          </VerifiedModels>
         </div>
 
         {site.otherVehicles.length > 0 && (
@@ -304,15 +306,6 @@ export function Service() {
                       : "Pack health checks and BMS tuning.";
           return (
             <div key={b.id} className="panel rd-band sv-band">
-              <span className="sv-band-icon" aria-hidden="true">
-                {b.id === "electrical" ? (
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" /></svg>
-                ) : b.id === "mechanical" ? (
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="17" r="3.4" /><circle cx="18" cy="17" r="3.4" /><path d="M6 17 10 9h5l3 8M10 9l2-3h3" /></svg>
-                ) : (
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="7" width="16" height="10" rx="2.5" /><path d="M21 10v4M7 10v4M11 10v4" /></svg>
-                )}
-              </span>
               <div className="sv-band-copy">
                 <h2 className="t-h3 rd-band-title">{b.name}</h2>
                 <p className="sv-band-line">{line}</p>
@@ -333,25 +326,24 @@ export function Service() {
       </div>
 
       {/* Full-width pinned story: the five steps hold one stage and advance with the scroll on
-          a desktop with motion on; everywhere else the same list renders stacked and static. */}
+          a desktop with motion on; everywhere else the same list renders stacked and static.
+          The skip link jumps straight to the booking form for anyone who does not want the
+          scroll sequence. */}
+      <p className="rd-skip-row">
+        <a className="btn btn-ghost rd-skip-link" href="#service-book">
+          Skip the animation
+        </a>
+      </p>
       <PinnedStory
         className="rd-pinned"
         label={copy.service.howTitle}
         steps={copy.service.howSteps.map((title, i) => ({
           title,
-          scene: HOW_SCENES[i] ? (
-            <Scene
-              animation={HOW_SCENES[i].animation}
-              fault={HOW_SCENES[i].fault}
-              bare
-              thumb
-              label={HOW_SCENES[i].label}
-            />
-          ) : undefined,
+          scene: <JobRunsScene step={i} />,
         }))}
       />
 
-      <section className="rd-flow">
+      <section className="rd-flow" id="service-book">
         <div className="rd-flow-col">
           <LeadForm context="Service page inquiry." />
         </div>

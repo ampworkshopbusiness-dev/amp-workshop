@@ -326,16 +326,16 @@ export function Library() {
             padding: "18px 20px",
             color: "var(--text)",
             textDecoration: "none",
-            background: "color-mix(in oklab, var(--ds-cyan) 7%, var(--panel))",
-            /* A flat bar down the leading edge in the page's cyan accent:
-               weight without a shadow or a glow. */
-            boxShadow: "inset 3px 0 0 var(--ds-cyan)",
+            background: "var(--panel)",
+            /* A flat bar down the leading edge in the active accent: weight without a
+               shadow, a glow or a blue wash over the whole card. */
+            boxShadow: "inset 3px 0 0 var(--accent)",
           }}
         >
-          <span className="t-kicker" style={{ "--tone": "var(--ds-cyan)" } as CSSProperties}>
+          <span className="t-kicker" style={{ "--tone": "var(--accent)" } as CSSProperties}>
             {copy.library.codesBanner.kicker}
           </span>
-          <strong className="t-h2" style={{ color: "var(--ds-cyan-hi)" }}>
+          <strong className="t-h2" style={{ color: "var(--text)" }}>
             {copy.library.codesBanner.h}
           </strong>
           <p className="t-sm" style={{ margin: 0 }}>
@@ -352,7 +352,7 @@ export function Library() {
             }}
           >
             <div className="disc-flex chip-row">
-              <span className="chip t-num" style={{ color: "var(--ds-cyan-hi)" }}>
+              <span className="chip t-num" style={{ color: "var(--text-2)" }}>
                 {coverage.codes} {copy.library.codesBanner.codesCount}
               </span>
               <span className="chip t-num">
@@ -373,7 +373,10 @@ export function Library() {
                 {/* Same order as the home page's category cards: the name and what it
                     covers first, the picture underneath it. */}
                 <div className="disc-grid">
-                  <h2 className="t-h3" style={{ color: cat.accent }}>{cat.name}</h2>
+                  <h2 className="t-h3 lib-cat-name">
+                    <span className="lib-cat-dot" aria-hidden="true" />
+                    {cat.name}
+                  </h2>
                   <p className="t-sm" style={{ margin: "7px 0 0", color: "var(--muted)" }}>
                     {cat.tagline}
                   </p>

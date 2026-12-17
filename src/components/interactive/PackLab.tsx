@@ -1,9 +1,10 @@
 import { useMemo, type CSSProperties } from "react";
 import { useLabField } from "../../lib/customer";
+import { usePrefs } from "../../lib/usePrefs";
+import { BatteryPack3D } from "../ui/BatteryPack3D";
 import { Slider, Tiles } from "./LimitLab";
 import { LabResultCard } from "./LabConversion";
 
-const STRUCT = "var(--art-2)";
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
 const DANGER = "var(--danger)";
@@ -62,6 +63,7 @@ const CHEMS = [
 type Chem = (typeof CHEMS)[number];
 
 export function PackLab() {
+  const prefs = usePrefs();
   const [chemId, setChemId] = useLabField<(typeof CHEMS)[number]["id"]>("packs", "chemId", "liion");
   const chem = CHEMS.find((c) => c.id === chemId)! as Chem;
   const [seriesStored, setSeries] = useLabField("packs", "series", 13);
@@ -92,12 +94,6 @@ export function PackLab() {
       chargeHigh: (ah / charger) * 1.4,
     };
   }, [series, parallel, cellAh, draw, charger, chem]);
-
-  const cols = series;
-  const rows = Math.min(parallel, 8);
-  /** A 33-cell chain has to fit the same box as a 13-cell one, so the dots shrink to keep their gaps. */
-  const dotR = Math.min(5.8, (cols > 1 ? 252 / (cols - 1) : 20) / 2 - 0.8);
-  const scale = (v: number) => 20 + (v / (m.full || 1)) * 270;
 
   const touched = useMemo(() => {
     return (
@@ -213,52 +209,19 @@ export function PackLab() {
         </div>
 
         <div className="lab-col lab-col-results">
-          <div className="panel-flat lab-well">
-            <svg viewBox="0 0 320 200" role="img" aria-label={`A ${series} by ${parallel} grid of ${chem.unit}s at ${m.nom.toFixed(0)} volts and ${m.ah.toFixed(1)} amp hours`}>
-              <rect x="12" y="14" width="296" height="130" rx="8" fill="var(--well)" stroke={STRUCT} strokeWidth="1" />
-              {Array.from({ length: cols * rows }, (_, n) => {
-                const i = n % cols;
-                const j = Math.floor(n / cols);
-                const x = cols > 1 ? 34 + i * (252 / (cols - 1)) : 160;
-                const y = rows > 1 ? 44 + j * Math.min(88 / (rows - 1), 13) : 92;
-                return (
-                  <circle
-                    key={n}
-                    cx={x.toFixed(1)}
-                    cy={y.toFixed(1)}
-                    r={dotR.toFixed(2)}
-                    fill={VOLT}
-                    opacity={((rows - j) / rows) * 0.72 + 0.24}
-                    stroke={STRUCT}
-                    strokeWidth="0.8"
-                  />
-                );
-              })}
-              <text x="18" y="29" fill="var(--muted-2)" fontSize="8.5" fontFamily="var(--font-mono)">
-                                {`series → ${series} ${chem.unit}s = ${m.nom.toFixed(1)}V`}
-              </text>
-              <text x="18" y="157" fill="var(--muted-2)" fontSize="8.5" fontFamily="var(--font-mono)">
-                ↓ parallel: {parallel} row{parallel > 1 ? "s" : ""} share {m.amps.toFixed(0)}A - {m.perString.toFixed(1)}A each
-              </text>
-
-              <path d="M20 170 H290" stroke={STRUCT} strokeWidth="1" />
-              {[
-                { v: m.cutoff, c: DANGER, t: "cutoff" },
-                { v: m.nom, c: "var(--muted-2)", t: "nominal" },
-                { v: m.full, c: VOLT, t: "full" },
-              ].map((k) => (
-                <g key={k.t}>
-                  <path d={`M${scale(k.v).toFixed(1)} 166 V178`} stroke={k.c} strokeWidth="2" />
-                  <text x={scale(k.v).toFixed(1)} y="187" textAnchor="middle" fill={k.c} fontSize="7.8" fontFamily="var(--font-mono)">
-                    {k.v.toFixed(1)}V
-                  </text>
-                  <text x={scale(k.v).toFixed(1)} y="196" textAnchor="middle" fill="var(--muted-3)" fontSize="7.4" fontFamily="var(--font-mono)">
-                    {k.t}
-                  </text>
-                </g>
-              ))}
-            </svg>
-          </div>
+          <BatteryPack3D
+            mode="interactive"
+            series={series}
+            parallel={parallel}
+            cellVolts={chem.nom}
+            quality={prefs.quality}
+            label={`Interactive 3D pack: ${series} ${chem.unit}s in series, ${parallel} in parallel, ${m.nom.toFixed(1)} volts, ${m.ah.toFixed(1)} amp hours`}
+            hint="Drag to rotate · scroll to zoom · click a cell"
+            legend={`${series}S${parallel}P · ${m.nom.toFixed(1)} V · ${m.ah.toFixed(1)} Ah`}
+          />
+          <p className="muted lab-setnote pack3d-scale">
+            Cutoff {m.cutoff.toFixed(1)} V · Nominal {m.nom.toFixed(1)} V · Full {m.full.toFixed(1)} V · {m.amps.toFixed(1)} A total, {m.perString.toFixed(1)} A per row at your draw
+          </p>
 
           <Tiles
             items={[

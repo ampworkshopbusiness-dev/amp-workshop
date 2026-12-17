@@ -1,4 +1,4 @@
-import { useMemo, useState, useId, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, useId, type CSSProperties, type ReactNode } from "react";
 import {
   batteryPacks,
   buildSeries,
@@ -14,16 +14,17 @@ import {
 import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
 import { packOf } from "../../data/packs";
-import { planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue } from "../../lib/buildModel";
+import { planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue, type BuildChoices } from "../../lib/buildModel";
 import { Slider, Tiles } from "./LimitLab";
-import { Scene } from "../anim/Scene";
 import { packTint } from "../anim/rig";
-import type { BuildRigSpec } from "../anim/types";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
 import { LabResultCard } from "./LabConversion";
 import { ThrottleSticker } from "./ThrottleSticker";
+import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
+import { FEATURES } from "../../config/features";
+import { usePrefs } from "../../lib/usePrefs";
 import { packOption } from "./PartSelect";
 
 const VOLT = "var(--volt)";
@@ -43,6 +44,8 @@ function powerColor(watts: number, maxWatts: number = 10000): string {
   const intensity = Math.min(1, watts / maxWatts);
   return `color-mix(in oklab, var(--danger) ${Math.round(intensity * 68)}%, var(--text-2))`;
 }
+
+const RideYourSetup = lazy(() => import("../../ride/RideYourSetup"));
 
 const p = copy.labs.build.panel;
 const bp = copy.labs.brandPick;
@@ -138,30 +141,47 @@ function Pick({
 }
 
 /**
- * What each color in the drawing stands for.
- *
- * Six chips, because a color-coded diagram without a legend is a decoration. The pack
- * chip reads its own color from the same function the drawing uses, so the two cannot
- * drift apart.
+ * Interactive part legend. The same chips name the colours on the 3D bike and act
+ * as a highlight switch: pressing one lights that part up on the e-moto, pressing
+ * it again clears the highlight. Buttons with aria-pressed so it is usable from
+ * the keyboard and never relies on colour alone.
  */
-function RigLegend({ volts }: { volts: number }) {
+function RigLegend({
+  volts,
+  active,
+  onPick,
+}: {
+  volts: number;
+  active: EMotoHighlight;
+  onPick: (next: EMotoHighlight) => void;
+}) {
   const l = p.legend;
-  const chips = [
-    { c: FRAME, t: l.frame },
-    { c: VOLT, t: l.motor },
-    { c: packTint(volts), t: l.pack },
-    { c: CYAN, t: l.suspension },
-    { c: "var(--rose)", t: l.controller },
-    { c: "var(--art-3)", t: l.tire },
+  const chips: { id: Exclude<EMotoHighlight, null>; c: string; t: string }[] = [
+    { id: "frame", c: FRAME, t: l.frame },
+    { id: "motor", c: VOLT, t: l.motor },
+    { id: "battery", c: packTint(volts), t: l.pack },
+    { id: "suspension", c: CYAN, t: l.suspension },
+    { id: "controller", c: "var(--rose)", t: l.controller },
+    { id: "wheels", c: "var(--art-3)", t: l.tire },
   ];
   return (
-    <div className="lab-legend">
-      {chips.map((chip) => (
-        <span key={chip.t} className="chip lab-legend-chip">
-          <span aria-hidden className="lab-legend-swatch" style={{ "--lab-swatch": chip.c } as CSSProperties} />
-          {chip.t}
-        </span>
-      ))}
+    <div className="lab-legend" role="group" aria-label="Light up a part on the 3D bike">
+      {chips.map((chip) => {
+        const on = active === chip.id;
+        return (
+          <button
+            key={chip.t}
+            type="button"
+            className={`chip lab-legend-chip${on ? " is-on" : ""}`}
+            aria-pressed={on}
+            title={on ? "Show every part" : `Light up the ${chip.t.toLowerCase()}`}
+            onClick={() => onPick(on ? null : chip.id)}
+          >
+            <span aria-hidden className="lab-legend-swatch" style={{ "--lab-swatch": chip.c } as CSSProperties} />
+            {chip.t}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -252,6 +272,9 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
 }
 
 export function BuildLab() {
+  const prefs = usePrefs();
+  const [rigHighlight, setRigHighlight] = useState<EMotoHighlight>(null);
+  const [riding, setRiding] = useState(false);
   const [motorId, setMotorId] = useLabField("build", "motorId", BUILD_DEFAULTS.motorId);
   const [controllerId, setControllerId] = useLabField("build", "controllerId", BUILD_DEFAULTS.controllerId);
   const [wheelId, setWheelId] = useLabField("build", "wheelId", BUILD_DEFAULTS.wheelId);
@@ -276,13 +299,16 @@ export function BuildLab() {
   const setSeriesCustom = (n: number) => {
     setBatteryId("");
     setSeries(n);
+    setRigHighlight("battery");
   };
   const setAmpHoursCustom = (n: number) => {
     setBatteryId("");
     setAmpHours(n);
+    setRigHighlight("battery");
   };
   const pickBattery = (id: string) => {
     const pack = batteryPacks.find((b) => b.id === id);
+    setRigHighlight("battery");
     if (!pack) {
       setBatteryId("");
       return;
@@ -295,25 +321,26 @@ export function BuildLab() {
   // Fixed to dirt/emoto frame - no frame picker
   const frameId = "dirt";
 
-  const plan = useMemo(
-    () =>
-      planBuild({
-        motorId,
-        controllerId,
-        wheelId,
-        frontWheelId: frontWheelId || null,
-        frameId,
-        suspId,
-        sprocketId: sprocketId || null,
-        batteryId: batteryId || null,
-        series,
-        ampHours,
-        cruiseMph,
-        weightLb,
-        budgetUsd,
-      }),
-    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, series, ampHours, cruiseMph, weightLb, budgetUsd],
+  /* One exact BuildChoices object feeds the plan and the optional Ride Your Setup ride. */
+  const choices = useMemo<BuildChoices>(
+    () => ({
+      motorId,
+      controllerId,
+      wheelId,
+      frontWheelId: frontWheelId || null,
+      frameId,
+      suspId,
+      sprocketId: sprocketId || null,
+      batteryId: batteryId || null,
+      series,
+      ampHours,
+      cruiseMph,
+      weightLb,
+      budgetUsd,
+    }),
+    [motorId, controllerId, wheelId, frontWheelId, frameId, suspId, sprocketId, batteryId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
+  const plan = useMemo(() => planBuild(choices), [choices]);
 
   const kit = plan.kit;
   const ctrl = plan.ctrl;
@@ -351,6 +378,7 @@ export function BuildLab() {
    */
   const pickMotor = (id: string) => {
     setMotorId(id);
+    setRigHighlight("motor");
     const stock = stockControllerOf(id);
     if (stock) setControllerId(stock);
   };
@@ -416,25 +444,10 @@ export function BuildLab() {
    */
   const [throttle] = useLabField("build", "throttle", 0);
 
-  const rigSpec: BuildRigSpec = {
-    body: plan.frame.body,
-    tireDiameterIn: plan.wheel.tireDiameterIn,
-    frontTireDiameterIn: plan.frontWheel?.tireDiameterIn,
-    wattHours: plan.pack.wattHours,
-    volts: plan.pack.volts,
-    motorWatts: kit.watts,
-    motorKind: kit.kind === "mid" ? "mid" : "hub",
-    travelMm: plan.susp.travelMm,
-    rearTravelMm: plan.susp.rearMm,
-    rearShock: plan.frame.rearShock && plan.susp.rearMm > 0,
-    controllerAmps: ctrl.batteryAmps,
-    spin: Number(throttle) || 0,
-  };
-
   return (
-    <div className="panel lab-plate">
+    <>
+    <div className="panel lab-plate build-plate">
       <LabResultCard id="build" results={resultCardData} visible={touched} />
-      <ThrottleSticker lab="build" topMph={plan.top.topMph} />
       <header className="lab-head">
         <div className="lab-head-row">
           <h2 className="t-h3">{p.h2}</h2>
@@ -451,18 +464,31 @@ export function BuildLab() {
 
       <Headline range={cr.rangeMiles} top={plan.top.topMph} hours={cr.hours} cost={plan.cost.totalUsd} cruiseMph={cr.mph} />
 
+      <div className="build-layout">
+        <aside className="build-rail" aria-label="Throttle and ride">
+          <ThrottleSticker lab="build" topMph={plan.top.topMph} compact />
+          {FEATURES.rideYourSetup ? (
+            <div className="build-ride">
+              <button type="button" className="btn btn-primary build-ride-btn" onClick={() => setRiding(true)}>
+                Ride your setup
+              </button>
+              <p className="muted build-ride-note">Simulation prototype - not real riding guidance.</p>
+            </div>
+          ) : null}
+        </aside>
+
+        <div className="build-main">
       <div className="lab-grid lab-grid-wide">
         <div className="lab-col">
           <div className="panel-flat lab-rigbox">
             <div className="lab-well-title">{p.rigTitle}</div>
-            <Scene
-              animation="build-rig"
-              bare
-              maxWidth={430}
+            <EMoto3D
+              highlight={rigHighlight}
+              spin={Number(throttle) || 0}
+              quality={prefs.quality}
               label={p.rigLabel}
-              rig={rigSpec}
             />
-            <RigLegend volts={plan.pack.volts} />
+            <RigLegend volts={plan.pack.volts} active={rigHighlight} onPick={setRigHighlight} />
           </div>
 
           <Group title={p.groups.parts}>
@@ -499,7 +525,10 @@ export function BuildLab() {
               label={p.pickers.controller}
               items={controllers.filter((c) => !controllerBrandFilter || c.brand === controllerBrandFilter).map((c) => ({ id: c.id, label: `${c.brand} ${c.model}`, priceUsd: c.priceUsd, itemColor: powerColor(c.phaseAmps * c.voltMax, 15000) }))}
               value={controllerId}
-              onPick={setControllerId}
+              onPick={(id) => {
+                setControllerId(id);
+                setRigHighlight("controller");
+              }}
               accent={BLUE}
               spec={`${p.ctrlBattBefore}${ctrl.batteryAmps}${p.ctrlBattMiddle}${ctrl.phaseAmps}${p.ctrlBattTail} · ${p.ctrlVoltBefore}${ctrl.voltMax}${p.ctrlVoltTail}${ctrl.limiterMph > 0 ? ` · ${p.kitLimiterBefore}${ctrl.limiterMph}${p.kitLimiterTail}` : ` · ${p.kitNoLimiter}`}${ctrl.app ? ` · ${p.ctrlApp}` : ""}`}
               note={ctrl.note}
@@ -556,7 +585,10 @@ export function BuildLab() {
               label={p.pickers.tire}
               items={wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))}
               value={wheelId}
-              onPick={setWheelId}
+              onPick={(id) => {
+                setWheelId(id);
+                setRigHighlight("wheels");
+              }}
               accent={CYAN}
               spec={`${p.tireDiaBefore}${plan.wheel.tireDiameterIn}" · ${plan.wheel.widthIn}" ${p.tireWide}${p.tireCrrBefore}${plan.wheel.crr}`}
               note={plan.wheel.note}
@@ -566,7 +598,10 @@ export function BuildLab() {
               label="Front wheel"
               items={[{ id: "", label: "Same as rear" }, ...wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))]}
               value={frontWheelId}
-              onPick={setFrontWheelId}
+              onPick={(id) => {
+                setFrontWheelId(id);
+                setRigHighlight("wheels");
+              }}
               accent={CYAN}
               spec={plan.frontWheel ? `${plan.frontWheel.tireDiameterIn}" · ${plan.frontWheel.widthIn}" wide` : "Matches rear wheel"}
               note={plan.frontWheel?.note ?? "One wheel size front and rear - the common setup"}
@@ -576,7 +611,10 @@ export function BuildLab() {
               label={p.pickers.suspension}
               items={suspensions.map((s) => ({ id: s.id, label: s.label, priceUsd: s.priceUsd }))}
               value={suspId}
-              onPick={setSuspId}
+              onPick={(id) => {
+                setSuspId(id);
+                setRigHighlight("suspension");
+              }}
               accent={CYAN}
               spec={`${p.suspTravelBefore}${plan.susp.travelMm}${p.suspTravelTail}${plan.susp.rearMm ? ` + ${plan.susp.rearMm} mm` : ""} · ${plan.susp.addedWeightLb} lb`}
               note={plan.susp.note}
@@ -587,7 +625,10 @@ export function BuildLab() {
                 label={p.pickers.sprocket}
                 items={sprocketChoices.map((s) => ({ id: s.id, label: s.label, priceUsd: s.priceUsd }))}
                 value={sprocketId || stockSprocketId}
-                onPick={setSprocketId}
+                onPick={(id) => {
+                  setSprocketId(id);
+                  setRigHighlight("wheels");
+                }}
                 accent={VOLT}
                 spec={`${stockSprocket.front}T front / ${plan.sprocket?.teeth ?? stockSprocket.rear}T rear · ${p.gearRatioBefore}${plan.setup.ratio.toFixed(2)}:1`}
                 note={plan.sprocket?.note ?? p.sprocketStockNote}
@@ -631,7 +672,10 @@ export function BuildLab() {
               step={5}
               unit="lb"
               accent={WARN}
-              onChange={setWeightLb}
+              onChange={(v) => {
+                setWeightLb(v);
+                setRigHighlight("frame");
+              }}
               hint={`${p.weightHint} ${p.partsWeighBefore}${Math.round(plan.partsWeightLb)}${p.partsWeighTail}`}
             />
           </Group>
@@ -718,6 +762,8 @@ export function BuildLab() {
           />
         </div>
       </div>
+        </div>
+      </div>
 
       <details className="muted lab-note">
         <summary className="lab-summary">
@@ -726,5 +772,11 @@ export function BuildLab() {
         <Prose text={p.issues.footnote} />
       </details>
     </div>
+    {riding ? (
+      <Suspense fallback={<div className="ride-loading" role="status">Loading the ride…</div>}>
+        <RideYourSetup choices={choices} onExit={() => setRiding(false)} />
+      </Suspense>
+    ) : null}
+    </>
   );
 }
