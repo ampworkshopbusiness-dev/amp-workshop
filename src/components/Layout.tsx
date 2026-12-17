@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { SettingsDock } from "./ui/SettingsDock";
 import { MessageDock } from "./ui/MessageDock";
 import { FxLayer } from "./ui/FxLayer";
+import { EasterEggs } from "./fx/EasterEggs";
 import type { CSSProperties, ReactNode } from "react";
 import { site } from "../data/categories";
 import { copy } from "../data/copy";
@@ -327,7 +328,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main key={pathname} className="fx-page amp-main awsh-main">
+      <main className="fx-page amp-main awsh-main">
         {children}
       </main>
 
@@ -421,6 +422,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <MessageDock />
       </div>
       <FxLayer />
+      <EasterEggs />
       {editing ? (
         <Suspense fallback={null}>
           <InlineEditor />
