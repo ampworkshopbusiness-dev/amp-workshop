@@ -852,6 +852,33 @@ html[data-motion="calm"] body .awsh-top {
   transition: none;
 }
 
+/* Phone nav: one sideways row on every inner page, the same pattern the night header uses.
+   The shell's wrapped rows made the header 167px tall on a 390px phone and pushed the first
+   sentence of every page down; nowrap with 44px targets keeps the same links, order and tap
+   size. The fade is the affordance that says the row continues. */
+@media (max-width: 560px) {
+  /* `.tabbox.is-nav` in the base sheet sets flex-wrap: wrap with two classes, so these
+     selectors carry the bar and both classes to outrank it. Same values as the night
+     header: one row, 44px targets, a 30px fade that says the row continues. */
+  html body .awsh-bar .tabbox.is-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent);
+  }
+  html body .awsh-bar .tabbox.is-nav::-webkit-scrollbar {
+    display: none;
+  }
+  html body .awsh-bar .tabbox.is-nav .tab,
+  html body .awsh-bar .tabbox.is-nav .tab-account {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
 @media (prefers-contrast: more) {
   html body .aurora-bg i:nth-child(n),
   .aurora-spot {
