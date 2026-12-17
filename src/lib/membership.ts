@@ -112,8 +112,14 @@ export async function fetchMember(force = false): Promise<MemberStatus> {
   if (!force && memberCache && Date.now() - memberCache.at < 60_000) return memberCache.value;
   let value: MemberStatus = { active: false };
   try {
-    value = await jsonCall<MemberStatus>("/api/entitlement");
-    setMemberHint(value.active);
+    const next = await jsonCall<MemberStatus | null>("/api/entitlement");
+    /* A 200 that is not the JSON we expect (a host that answers unknown paths with the
+       HTML shell, a proxy error page) must read as signed out, not as a null member:
+       every caller reads `member.active` and a null there takes the page down. */
+    if (next && typeof next.active === "boolean") {
+      value = next;
+      setMemberHint(value.active);
+    }
   } catch {
     /* Signed out is the safe answer when the endpoint cannot be reached. */
   }
@@ -127,9 +133,10 @@ export function invalidateMember() {
 
 /** Confirms a return trip from Stripe and mints the member cookie server-side. */
 export async function confirmCheckout(sessionId: string): Promise<MemberStatus> {
-  const value = await jsonCall<MemberStatus>(
+  const next = await jsonCall<MemberStatus | null>(
     `/api/entitlement?session_id=${encodeURIComponent(sessionId)}`,
   );
+  const value: MemberStatus = next && typeof next.active === "boolean" ? next : { active: false };
   memberCache = { at: Date.now(), value };
   setMemberHint(value.active);
   return value;

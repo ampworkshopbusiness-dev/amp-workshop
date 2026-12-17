@@ -50,6 +50,7 @@ export function Aurora() {
   const { pathname } = useLocation();
   const spot = useRef<HTMLDivElement | null>(null);
   const bar = useRef<HTMLElement | null>(null);
+  const topRef = useRef<HTMLButtonElement | null>(null);
   const toastRef = useRef<HTMLDivElement | null>(null);
   const toastTimer = useRef(0);
 
@@ -91,6 +92,9 @@ export function Aurora() {
       const max = doc.scrollHeight - window.innerHeight;
       const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
       fill.style.transform = `scaleX(${p.toFixed(4)})`;
+      /* The ambient layer reads this for its warm lower wash (a colour shift on scroll). */
+      doc.style.setProperty("--scroll-p", p.toFixed(3));
+      topRef.current?.classList.toggle("is-on", window.scrollY > 900);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
@@ -370,6 +374,18 @@ export function Aurora() {
       <div className="aurora-progress" aria-hidden="true">
         <i ref={bar} />
       </div>
+      <button
+        ref={topRef}
+        type="button"
+        className="aurora-top"
+        aria-label="Back to top"
+        title="Back to top"
+        onClick={() => window.scrollTo({ top: 0, behavior: reduced() ? "auto" : "smooth" })}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+          <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+        </svg>
+      </button>
       <div className="aurora-toast" ref={toastRef} role="status" aria-live="polite" />
     </>
   );

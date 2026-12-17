@@ -233,8 +233,8 @@ html body .md-dock .md-plate {
     background-image: linear-gradient(
       100deg,
       var(--text) 0%,
-      var(--text) 52%,
-      color-mix(in oklab, var(--volt) 72%, var(--text)) 100%
+      color-mix(in oklab, var(--volt) 62%, var(--text)) 50%,
+      var(--text) 100%
     );
     -webkit-background-clip: text;
     background-clip: text;
@@ -246,8 +246,8 @@ html body .md-dock .md-plate {
     background-image: linear-gradient(
       100deg,
       var(--text) 0%,
-      var(--text) 48%,
-      color-mix(in oklab, var(--volt) 80%, var(--text)) 100%
+      color-mix(in oklab, var(--volt) 85%, var(--text)) 50%,
+      var(--text) 100%
     );
   }
 }
@@ -462,6 +462,186 @@ html[data-egg="night"] .awsh-header {
   transform-origin: 50% 50%;
 }
 
+/* ------------------------------------------------------------------ 8. second pass */
+
+/* Dust: a few slow specks drifting through the wash. One tiled layer, one transform. */
+.aurora-bg::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, color-mix(in oklab, var(--volt) 60%, transparent) 0 1px, transparent 1.7px),
+    radial-gradient(circle, color-mix(in oklab, var(--cyan) 50%, transparent) 0 1px, transparent 1.7px),
+    radial-gradient(circle, color-mix(in oklab, var(--text) 35%, transparent) 0 1px, transparent 1.7px);
+  background-size: 340px 340px, 460px 460px, 560px 560px;
+  background-position: 40px 60px, 180px 220px, 300px 120px;
+  opacity: 0.42;
+  animation: aurora-dust 70s linear infinite;
+}
+@keyframes aurora-dust {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-60px, -120px, 0);
+  }
+}
+[data-theme="light"] .aurora-bg::before {
+  opacity: 0.3;
+}
+
+/* Colour shift on scroll: a warm lower wash that fades in as the page moves. */
+.aurora-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 55% at 85% 100%, color-mix(in oklab, var(--rose) 16%, transparent), transparent 65%),
+    radial-gradient(60% 50% at 10% 92%, color-mix(in oklab, var(--warn) 10%, transparent), transparent 65%);
+  opacity: var(--scroll-p, 0);
+  transition: opacity 200ms linear;
+}
+[data-theme="light"] .aurora-bg::after {
+  opacity: calc(var(--scroll-p, 0) * 0.45);
+}
+
+/* Gradient border on the cards a rider is most likely to open. */
+html body .awsh-main .guide-card,
+html body .awsh-main .rd-price,
+html body .awsh-main .lab-card,
+html body .awsh-main .rd-who {
+  position: relative;
+}
+html body .awsh-main .guide-card::after,
+html body .awsh-main .rd-price::after,
+html body .awsh-main .lab-card::after,
+html body .awsh-main .rd-who::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(135deg, var(--volt), var(--cyan) 48%, var(--violet));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 280ms var(--ease-out-soft);
+}
+@media (hover: hover) {
+  html body .awsh-main .guide-card:hover::after,
+  html body .awsh-main .rd-price:hover::after,
+  html body .awsh-main .lab-card:hover::after,
+  html body .awsh-main .rd-who:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Bigger display titles with a slow gradient drift and a short entrance. */
+html body .awsh-main .t-page {
+  font-size: clamp(36px, 6.4vw, 78px);
+  letter-spacing: -0.005em;
+}
+@keyframes title-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  html body .awsh-main .t-page,
+  html body .awsh-main .t-h1 {
+    animation: title-in 520ms var(--ease-out-soft) both;
+  }
+}
+
+/* Icon and dot micro-interactions. */
+html body .awsh-brand svg,
+html body .awsh-main .btn svg,
+html body .awsh-call svg,
+html body .awsh-contact-link svg,
+html body .awsh-foot-suggest svg,
+html body .awsh-nav .tab-dot {
+  transition: transform 240ms var(--ease-out-soft), box-shadow 240ms var(--ease-out-soft);
+}
+@media (hover: hover) {
+  html body .awsh-brand:hover svg {
+    transform: rotate(-10deg) scale(1.12);
+  }
+  html body .awsh-main .btn:hover svg,
+  html body .awsh-call:hover svg,
+  html body .awsh-contact-link:hover svg,
+  html body .awsh-foot-suggest:hover svg {
+    transform: translateX(2px) scale(1.06);
+  }
+  html body .awsh-nav .tab:hover .tab-dot {
+    transform: scale(1.4);
+    box-shadow: 0 0 8px currentColor;
+  }
+  html body .awsh-main a.chip:hover {
+    border-color: var(--volt);
+    color: var(--text);
+  }
+}
+
+/* Back to top: appears after the first screen, glass like the docks. */
+.aurora-top {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--panel) 80%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  color: var(--text);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity 220ms var(--ease-out-soft),
+    transform 220ms var(--ease-out-soft),
+    border-color var(--dur-fast) var(--ease-out-soft),
+    box-shadow var(--dur-fast) var(--ease-out-soft);
+}
+.aurora-top.is-on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.aurora-top:hover {
+  border-color: var(--volt);
+  box-shadow: 0 10px 28px -14px color-mix(in oklab, var(--volt) 60%, transparent);
+}
+.aurora-top:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+/* Reviews: the hero already carries its own bottom margin; the grid gap is enough. */
+html body .awsh-main .rv-page .rd-hero {
+  margin-bottom: 0;
+}
+
 /* ------------------------------------------------------------------ guards */
 
 @media (max-width: 720px) {
@@ -469,8 +649,15 @@ html[data-egg="night"] .awsh-header {
     animation: none;
     opacity: 0.55;
   }
+  .aurora-bg::before {
+    animation: none;
+    opacity: 0.3;
+  }
   .aurora-spot {
     display: none;
+  }
+  .aurora-top {
+    bottom: max(16px, env(safe-area-inset-bottom));
   }
   .aurora-grain {
     opacity: 0.05;
@@ -485,8 +672,16 @@ html[data-egg="night"] .awsh-header {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html body .aurora-bg i:nth-child(n) {
+  html body .aurora-bg i:nth-child(n),
+  .aurora-bg::before {
     animation: none;
+  }
+  html body .awsh-main .t-page,
+  html body .awsh-main .t-h1 {
+    animation: none;
+  }
+  .aurora-top {
+    transition: none;
   }
   .aurora-spot {
     display: none;
@@ -516,7 +711,15 @@ html[data-egg="night"] .awsh-header {
 }
 
 html[data-motion="off"] body .aurora-bg i:nth-child(n),
-html[data-motion="calm"] body .aurora-bg i:nth-child(n) {
+html[data-motion="calm"] body .aurora-bg i:nth-child(n),
+html[data-motion="off"] body .aurora-bg::before,
+html[data-motion="calm"] body .aurora-bg::before {
+  animation: none;
+}
+html[data-motion="off"] body .awsh-main .t-page,
+html[data-motion="off"] body .awsh-main .t-h1,
+html[data-motion="calm"] body .awsh-main .t-page,
+html[data-motion="calm"] body .awsh-main .t-h1 {
   animation: none;
 }
 [data-motion="off"] .aurora-spot,
@@ -544,6 +747,7 @@ html[data-motion="calm"] body .aurora-bg i:nth-child(n) {
   .aurora-spot,
   .aurora-progress,
   .aurora-toast,
+  .aurora-top,
   .aw-skip {
     display: none !important;
   }
