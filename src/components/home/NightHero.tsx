@@ -13,6 +13,25 @@ import { readSentence, suggestFaults } from "../../engine/nlMatch";
  */
 const OPEN_SENTENCE = "motor cuts out under load";
 
+/**
+ * A cause summary, shortened to what the card actually has room for.
+ *
+ * The summaries are written for the diagnose page and average 119 characters against roughly
+ * 60 lines of room here. `-webkit-line-clamp` alone cuts mid-word — "under moto…" — which
+ * reads as a rendering bug on a sentence that is supposed to be the proof the tool works. So
+ * the sentence is shortened here, at the last whole word that fits, and the clamp stays as
+ * the backstop for a summary with no space in the budget.
+ */
+const CARD_FIT = 64;
+function clip(text: string): string {
+  if (text.length <= CARD_FIT) return text;
+  const head = text.slice(0, CARD_FIT + 1);
+  const at = Math.max(head.lastIndexOf(" "), head.lastIndexOf(","), head.lastIndexOf(";"));
+  /* A summary that runs 64 characters without a single space is not being clipped politely. */
+  const cut = at > CARD_FIT * 0.5 ? at : CARD_FIT;
+  return `${head.slice(0, cut).replace(/[,;:.]$/, "").trimEnd()}…`;
+}
+
 /** The amber run from the wordmark down to the window, and the broken segment short of it. */
 function CircuitTrace() {
   return (
@@ -22,6 +41,9 @@ function CircuitTrace() {
       <path className="nc-circuit-break" d="M350 330 H462" />
       <path className="nc-circuit-break" d="M120 366 H300" />
       <path className="nc-circuit-break" d="M350 330 V424" />
+      {/* Laid over the last broken leg and faded in only when the diagnosis is complete, so
+          the circuit visibly closes instead of the page claiming an answer it did not get. */}
+      <path className="nc-circuit-close" d="M350 330 V424" />
       <circle className="nc-node" cx="120" cy="36" r="7" />
       <circle className="nc-node" cx="120" cy="146" r="7" />
       <circle className="nc-node" cx="350" cy="146" r="7" />
@@ -66,7 +88,11 @@ export function NightHero() {
   ];
 
   return (
-    <section className="nc-stage" data-live={suspects.length ? "1" : undefined}>
+    <section
+      className="nc-stage"
+      data-live={suspects.length ? "1" : undefined}
+      data-count={String(suspects.length)}
+    >
       <div className="nc-sky" aria-hidden="true" />
       <div className="nc-rain" aria-hidden="true" />
       <div className="nc-skyline nc-skyline--left" aria-hidden="true" />
@@ -134,7 +160,7 @@ export function NightHero() {
                     {hit.weak ? copy.diagnose.guess.weakLabel : `${Math.round(hit.chance * 100)}%`}
                   </span>
                 </span>
-                <span className="nc-sign-line">{hit.cause.summary}</span>
+                <span className="nc-sign-line">{clip(hit.cause.summary)}</span>
               </Link>
             </li>
           ))}

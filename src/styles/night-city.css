@@ -237,7 +237,39 @@
   0%, 100% { opacity: 0.55; }
   50% { opacity: 1; }
 }
-/* Answered: the run closes, the break stops flickering, the whole line goes volt. */
+/*
+ * The trace is the diagnosis, drawn. Before an answer exists the nodes sit dark; each fault
+ * the engine actually returns lights the next one, and when all four land, the broken leg to
+ * the road closes as a conductor. Opacity only, so the whole effect is a compositor job.
+ */
+.nc-stage[data-count="0"] .nc-node {
+  animation: none;
+  opacity: 0.16;
+}
+.nc-stage[data-count="1"] .nc-node:nth-of-type(n + 2),
+.nc-stage[data-count="2"] .nc-node:nth-of-type(n + 3),
+.nc-stage[data-count="3"] .nc-node:nth-of-type(n + 4) {
+  animation: none;
+  opacity: 0.16;
+}
+.nc-node {
+  transition: opacity var(--amp-slow, 340ms) var(--amp-out, ease-out);
+}
+.nc-circuit-close {
+  fill: none;
+  stroke: var(--nc-volt);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 420ms var(--amp-out, ease-out);
+}
+.nc-stage[data-count="4"] .nc-circuit-close {
+  opacity: 1;
+}
+.nc-stage[data-count="4"] .nc-circuit-break {
+  animation-play-state: paused;
+}
+/* Answered: the run carries full current, so the travelling brighten stops searching. */
 .nc-stage[data-live="1"] .nc-circuit-run { stroke: rgba(255, 176, 0, 0.78); }
 
 /* ---------------------------------------------------------------- the window */
