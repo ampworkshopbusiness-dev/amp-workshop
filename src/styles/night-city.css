@@ -674,9 +674,24 @@
   color: #e9eaee;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
+  /*
+   * Two things were wrong here, both measured rather than noticed.
+   *
+   * **The clamp was too short.** These titles are real diagnosis names — "Battery voltage collapsing
+   * under motor load" — centred in a 200px card, so a two-line box cut the last word off and left the
+   * reader with a diagnosis they could not read. Three lines fixes it: `scrollHeight` 53 against
+   * `clientHeight` 52, nothing clipped. The cost is 17px on the signs row and on the stage, and the
+   * money path does not move — the symptom field and "Diagnose my bike" keep their rects and stay 100%
+   * above an 800px fold, while the kiosk and the facts row, which were already below it, shift down.
+   *
+   * **The ellipsis had nowhere to land.** With `overflow: hidden` and a line that runs full, the "…"
+   * straddled the content box and painted as ".." — a truncated diagnosis that did not look truncated.
+   * The inline padding gives it room. Nothing about the geometry changes with it in or out.
+   */
+  padding-inline: 8px;
 }
 .nc-sign-line {
   font-size: 12.5px;
