@@ -33,9 +33,10 @@
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(120% 80% at 50% -10%, color-mix(in oklab, var(--volt) 9%, transparent), transparent 62%),
-    var(--bg);
+  /* Base is transparent on purpose: the fixed city backdrop (`city-backdrop.css`)
+     paints the sky and silhouettes behind this layer, and these washes sit on top of
+     it as haze. Putting `var(--bg)` back here would hide the city completely. */
+  background: radial-gradient(120% 80% at 50% -10%, color-mix(in oklab, var(--volt) 9%, transparent), transparent 62%);
 }
 
 .aurora-bg i {
@@ -95,9 +96,8 @@
 }
 
 [data-theme="light"] .aurora-bg {
-  background:
-    radial-gradient(120% 80% at 50% -10%, color-mix(in oklab, var(--volt) 7%, transparent), transparent 62%),
-    var(--bg);
+  /* No `var(--bg)` here either: the dawn city backdrop is the base in light theme. */
+  background: radial-gradient(120% 80% at 50% -10%, color-mix(in oklab, var(--volt) 7%, transparent), transparent 62%);
 }
 [data-theme="light"] .aurora-bg i {
   opacity: 0.5;

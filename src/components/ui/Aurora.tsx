@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { fx, spark } from "../../lib/fx";
 import { getPrefs } from "../../lib/prefs";
+import { CityBackdrop } from "./CityBackdrop";
 import "../../styles/aurora.css";
 
 /**
@@ -429,6 +430,7 @@ export function Aurora() {
 
   return (
     <>
+      <CityBackdrop />
       <div className="aurora-bg" ref={wash} aria-hidden="true">
         <i />
         <i />

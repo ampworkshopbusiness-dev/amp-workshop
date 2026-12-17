@@ -1301,6 +1301,14 @@ export const copy = {
     previewLadderLead: "Same three unlocks, different amounts. The plan picks the ladder, not the card.",
     /** Nothing to open yet, so the button promises a start rather than a card. Both go to /stamps. */
     previewCtaNew: "Get a stamp card",
+    /** The interactive preview card on /passes. */
+    previewTabsLabel: "Preview each plan's card",
+    previewStampHint: "Tap the card to stamp it",
+    previewStampBtn: "Add a stamp",
+    previewCardDone: "Card complete. Every reward unlocked.",
+    previewCardReset: "Fresh card. Tap to stamp again.",
+    previewLocked: "Locked",
+    previewUnlocked: "Unlocked",
     previewSavedNote: "This browser has a code, or a sign-in that carries one, so the card opens straight away.",
     previewNewNote: "No code here yet. The card page opens with the ways to get one.",
     cardNotes: {

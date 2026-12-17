@@ -17,10 +17,9 @@ import {
   type StampReward,
   type StampTier,
 } from "../../lib/stamps";
+import { StampPreview3D } from "./StampPreview3D";
 
 const MILESTONES: StampMilestone[] = [2, 4, 5];
-/** The order a reader compares them in, which is the order /passes sells them in. */
-const TIERS: StampTier[] = ["free", "monthly", "yearly"];
 const TONES: Record<StampTier, string> = {
   free: "var(--cyan)",
   monthly: "var(--volt)",
@@ -412,61 +411,12 @@ export function StampCardSection({ code, identity }: { code: string; identity: s
 }
 
 /**
- * One tier's ladder, in the amount of space the membership page can spare for it: the
- * card that tier buys, then the three fixed unlocks. Every string comes from
- * `copy.stamps.rewards` and `copy.stamps.cardNotes`, so the page cannot promise a payout
- * the card itself does not have - and the card page reads the same two leaves.
- */
-function TierLadder({ tier }: { tier: StampTier }) {
-  return (
-    <div
-      style={{
-        display: "grid",
-        gap: 9,
-        padding: 12,
-        minWidth: 0,
-        border: "1px solid var(--line)",
-        borderLeft: `3px solid color-mix(in oklab, ${TONES[tier]} 62%, var(--line))`,
-        borderRadius: 13,
-        background: "var(--panel)",
-      }}
-    >
-      <div style={{ display: "flex", gap: 9, alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap" }}>
-        <strong style={{ color: TONES[tier], fontSize: 14.5 }}>{stampTierLabel(tier)}</strong>
-        <span className="muted" style={{ fontSize: 11.8, lineHeight: 1.5, maxWidth: "28ch" }}>
-          {copy.stamps.cardNotes[tier]}
-        </span>
-      </div>
-      <ul role="list" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
-        {MILESTONES.map((milestone) => (
-          <li key={milestone} style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", gap: 10, alignItems: "baseline" }}>
-            <span
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 10.5,
-                fontWeight: 700,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                color: TONES[tier],
-              }}
-            >
-              {copy.stamps.reward} {milestone}
-            </span>
-            <span style={{ fontSize: 13.2, lineHeight: 1.45 }}>{stampRewardLabel(tier, milestone)}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/**
  * The stamp card as a benefit of the bench, on the page that sells the plans.
  *
- * It used to be a footnote under the tier cards showing the free ladder alone, which is the
- * one thing a stamp card is not: the plan decides the ladder and the card's length, so all
- * three are drawn side by side here. `hasCard` only picks which sentence the button carries -
- * both of them go to `/stamps`, where the real card, the wallet and the history live.
+ * The right side is the interactive 3D card (`StampPreview3D`): a plan switch and one
+ * collectible card whose rewards, stamps and motion all read from the same copy leaves the
+ * real card does. `hasCard` only picks which sentence the button carries - both of them go
+ * to `/stamps`, where the real card, the wallet and the history live.
  */
 export function StampCardExplainer({ hasCard }: { hasCard: boolean }) {
   return (
@@ -481,25 +431,7 @@ export function StampCardExplainer({ hasCard }: { hasCard: boolean }) {
         <small>{hasCard ? copy.stamps.previewSavedNote : copy.stamps.previewNewNote}</small>
       </div>
 
-      <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
-        <h3 className="t-h3" style={{ margin: 0, fontSize: 15 }}>
-          {copy.stamps.previewLadderTitle}
-        </h3>
-        <p className="muted" style={{ margin: 0, fontSize: 12.8, lineHeight: 1.6 }}>
-          {copy.stamps.previewLadderLead}
-        </p>
-        {TIERS.map((tier) => (
-          <TierLadder key={tier} tier={tier} />
-        ))}
-        <div style={{ display: "grid", gap: 5, marginTop: 2 }}>
-          <small className="muted" style={{ fontSize: 11.5, lineHeight: 1.55 }}>
-            {copy.stamps.previewStackNote}
-          </small>
-          <small className="muted" style={{ fontSize: 11.5, lineHeight: 1.55 }}>
-            {copy.stamps.previewNote}
-          </small>
-        </div>
-      </div>
+      <StampPreview3D />
     </section>
   );
 }
