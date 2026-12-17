@@ -1044,3 +1044,30 @@ body:has(.nc-stage) .awsh-call {
     transition: none;
   }
 }
+
+/*
+ * The reader's own switch, mirroring the media query above. `prefers-reduced-motion` is the
+ * operating system asking; `[data-motion]` is the Settings panel asking, and a page can honour
+ * one and ignore the other — which this sheet did until the street's loops (rain, streaks,
+ * floor sheen, lamp flicker) kept turning for a reader who had just switched motion off.
+ * "Calm" follows the house rule at `motion.css:294`: the decoration stops, the mechanism keeps
+ * running, because the circuit is the diagnosis rendered rather than ambience.
+ */
+[data-motion="off"] .nc-rain,
+[data-motion="off"] .nc-circuit-flow,
+[data-motion="off"] .nc-circuit-break,
+[data-motion="off"] .nc-node,
+[data-motion="off"] .nc-streak,
+[data-motion="off"] .nc-floor,
+[data-motion="off"] .nc-lamp,
+[data-motion="calm"] .nc-rain,
+[data-motion="calm"] .nc-streak,
+[data-motion="calm"] .nc-floor,
+[data-motion="calm"] .nc-lamp {
+  animation: none;
+}
+
+[data-motion="off"] .nc-btn,
+[data-motion="off"] .nc-sign-card {
+  transition: none;
+}
