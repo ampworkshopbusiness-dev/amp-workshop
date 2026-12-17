@@ -50,15 +50,22 @@ function loadApi(): Promise<TurnstileApi | null> {
     el.src = SRC;
     el.async = true;
     el.defer = true;
-    const timer = setTimeout(() => resolve(window.turnstile ?? null), 6_000);
-    el.onload = () => {
+    /* A failed or timed-out load drops the cached promise and the dead tag, so the next
+       submission tries again instead of returning an empty token for the rest of the tab. */
+    const fail = () => {
       clearTimeout(timer);
-      resolve(window.turnstile ?? null);
-    };
-    el.onerror = () => {
-      clearTimeout(timer);
+      loader = null;
+      el.remove();
       resolve(null);
     };
+    const timer = setTimeout(fail, 6_000);
+    el.onload = () => {
+      clearTimeout(timer);
+      const api = window.turnstile ?? null;
+      if (!api) loader = null;
+      resolve(api);
+    };
+    el.onerror = fail;
     document.head.appendChild(el);
   });
   return loader;

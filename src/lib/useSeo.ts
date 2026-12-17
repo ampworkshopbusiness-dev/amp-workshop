@@ -56,6 +56,9 @@ export function useSeo({
     upsertMeta("property", "og:type", type);
     if (image) upsertMeta("property", "og:image", image);
     if (noindex) upsertMeta("name", "robots", "noindex,nofollow");
+    /* Clearing it matters: after visiting a noindex route the SPA keeps the same <head>,
+       and a robots tag left behind would mark every later public page noindex too. */
+    else document.head.querySelector('meta[name="robots"]')?.remove();
 
     const canonical = absolute(path);
     if (seoLive && canonical) {

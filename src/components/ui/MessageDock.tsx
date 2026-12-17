@@ -179,13 +179,18 @@ export function MessageDock() {
                 Saving sends them to my server and gives you a code, so the same bike is waiting for you on your
                 phone tomorrow.
               </p>
+              {fieldCount(bike.labs) === 0 && (
+                <p className="muted md-note">
+                  Nothing to save yet. Move a slider in any lab, then come back.
+                </p>
+              )}
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={busy}
+                disabled={busy || fieldCount(bike.labs) === 0}
                 onClick={() => void ask(async () => (await saveBike()).error ?? "")}
               >
-                {busy ? "Saving…" : fieldCount(bike.labs) ? "Save my bike" : "Save an empty bike"}
+                {busy ? "Saving…" : "Save my bike"}
               </button>
 
               <div className="md-signin">
