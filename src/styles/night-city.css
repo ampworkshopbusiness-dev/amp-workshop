@@ -1138,6 +1138,14 @@ body:has(.nc-stage) .awsh-call {
   .nc-sign-card {
     transition: none;
   }
+  /*
+   * Parked means finished, not paused. The loop's own endpoint is full light, so a reader who
+   * asked for no motion should see the lamp lit; `animation: none` on its own would leave the
+   * element at its declared 0.75, which is the flicker caught mid-breath.
+   */
+  .nc-lamp-glow {
+    opacity: 1;
+  }
 }
 
 /*
@@ -1160,6 +1168,11 @@ body:has(.nc-stage) .awsh-call {
 [data-motion="calm"] .nc-floor,
 [data-motion="calm"] .nc-lamp-glow {
   animation: none;
+}
+
+[data-motion="off"] .nc-lamp-glow,
+[data-motion="calm"] .nc-lamp-glow {
+  opacity: 1;
 }
 
 [data-motion="off"] .nc-btn,
