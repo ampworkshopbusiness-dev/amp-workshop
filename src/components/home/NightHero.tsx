@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { site } from "../../data";
 import { copy } from "../../data/copy";
 import { readSentence, suggestFaults } from "../../engine/nlMatch";
+import { Wheel } from "../fx/Wheel";
 
 /**
  * The opening sentence in the window's sign board.
@@ -19,17 +20,24 @@ const OPEN_SENTENCE = "motor cuts out under load";
  * The summaries are written for the diagnose page and average 119 characters against roughly
  * 60 lines of room here. `-webkit-line-clamp` alone cuts mid-word — "under moto…" — which
  * reads as a rendering bug on a sentence that is supposed to be the proof the tool works. So
- * the sentence is shortened here, at the last whole word that fits, and the clamp stays as
- * the backstop for a summary with no space in the budget.
+ * the sentence is shortened here, at the last clause break that fits, and the clamp stays as
+ * the backstop for a summary with no comfortable place to stop.
  */
 const CARD_FIT = 64;
+/** A fragment must not end on a word that needs the next one to mean anything. */
+const DANGLING = /\b(and|so|but|or|nor|its|it|the|a|an|to|of|in|for|that|this|with|from|on)$/;
 function clip(text: string): string {
   if (text.length <= CARD_FIT) return text;
   const head = text.slice(0, CARD_FIT + 1);
-  const at = Math.max(head.lastIndexOf(" "), head.lastIndexOf(","), head.lastIndexOf(";"));
+  /* A clause break is worth more than a word break: "…deliver the amps, so its…" reads as a
+     bug, "…deliver the amps…" reads as a summary. Only take the space if no comma is near. */
+  const punct = Math.max(head.lastIndexOf(","), head.lastIndexOf(";"));
+  const at = punct > CARD_FIT * 0.45 ? punct : head.lastIndexOf(" ");
   /* A summary that runs 64 characters without a single space is not being clipped politely. */
   const cut = at > CARD_FIT * 0.5 ? at : CARD_FIT;
-  return `${head.slice(0, cut).replace(/[,;:.]$/, "").trimEnd()}…`;
+  let out = head.slice(0, cut).replace(/[,;:.]$/, "").trimEnd();
+  if (DANGLING.test(out)) out = out.replace(DANGLING, "").trimEnd();
+  return `${out}…`;
 }
 
 /** The amber run from the wordmark down to the window, and the broken segment short of it. */
@@ -72,6 +80,23 @@ function Bench() {
 export function NightHero() {
   const [sentence, setSentence] = useState(OPEN_SENTENCE);
 
+  /*
+   * The 3D wheel is the one part of this page that costs a download, so the decision to ask for
+   * it is made before the component exists: a wide viewport, a real pointer, and motion allowed.
+   * On a phone, in reduced motion, or on a touch laptop the flat street is the whole scene and
+   * `three` is never fetched. The check is a media query inside an effect because home is
+   * prerendered and `matchMedia` does not exist in Node; an absolutely positioned host is what
+   * makes arriving a frame late harmless.
+   */
+  const [mayAskForWheel, setMayAskForWheel] = useState(false);
+  useEffect(() => {
+    const mq = matchMedia("(min-width: 900px) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const sync = () => setMayAskForWheel(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   /* The same offline matcher `/diagnose` runs: no model, no request, no money surface. */
   const read = useMemo(
     () => (sentence.trim() ? readSentence(sentence, site.brands) : null),
@@ -91,7 +116,7 @@ export function NightHero() {
     <section
       className="nc-stage"
       data-live={suspects.length ? "1" : undefined}
-      data-count={String(suspects.length)}
+      data-suspects={String(suspects.length)}
     >
       <div className="nc-sky" aria-hidden="true" />
       <div className="nc-rain" aria-hidden="true" />
@@ -103,6 +128,11 @@ export function NightHero() {
         <span className="nc-streak nc-streak--cool" />
       </div>
       <CircuitTrace />
+      {mayAskForWheel ? (
+        <div className="nc-wheel" data-fx-ignore="1" aria-hidden="true">
+          <Wheel className="nc-wheel-canvas" spin={1} dprCap={2} />
+        </div>
+      ) : null}
 
       <div className="nc-inner">
         <h1 className="nc-h1">{copy.home.h1}</h1>
