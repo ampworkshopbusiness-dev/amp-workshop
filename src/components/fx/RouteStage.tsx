@@ -47,6 +47,7 @@ import {
   fly,
   handoff,
   mayHandoff,
+  mayMorph,
   MORPH_MS,
   morphFrom,
   morphNode,
@@ -140,10 +141,16 @@ export function RouteStage({ children }: { children: ReactNode }) {
         return;
       }
       const live = mine;
-      if (!live || !live.firstChild || incoming.current.pop || !mayHandoff()) {
-        /* Back/forward, a weak phone, motion off: a cut. A morph aimed at that navigation is
-         * just as disorienting, so it goes too. */
+      if (!live || !live.firstChild || incoming.current.pop || !mayMorph()) {
+        /* Back/forward, an outgoing node with nothing in it, or a reader who asked for no
+         * motion: a cut. A morph aimed at that navigation is just as disorienting, so it goes too. */
         clearPendingMorph();
+        return;
+      }
+      if (!mayHandoff()) {
+        /* A lean device — which is every phone, because `tier()` calls anything under 700px
+         * "lean" — cuts instead of crossfading but keeps the heading flight. Dropping only the
+         * give-way leaves `atRest` untouched, so the morph's own effect still runs on schedule. */
         return;
       }
 
@@ -266,8 +273,8 @@ function MorphLayer({
     if (!stage || stage.dataset.fxState) return;
     const pending = peekPendingMorph(pathKey);
     if (!pending) return;
-    if (!mayHandoff() || hash) {
-      clearPendingMorph(); // motion off, weak phone, hidden tab, or an anchored target
+    if (!mayMorph() || hash) {
+      clearPendingMorph(); // motion off, hidden tab, or an anchored target
       return;
     }
 

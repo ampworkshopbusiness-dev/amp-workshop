@@ -90,6 +90,24 @@ export function mayHandoff(): boolean {
   return tier() === "full";
 }
 
+/**
+ * Whether a heading may fly between two pages, which is a wider gate than the hand-off's.
+ *
+ * The crossfade is held back on a lean device because it duplicates the whole outgoing page and
+ * then waits up to `HOLD_MS` on a chunk — on two cores that reads as lag, and a cut is better.
+ * The morph is neither of those: one cloned heading, `transform` and `opacity` only, ~`MORPH_MS`
+ * of it, and it never delays the navigation it decorates. Phones are most of this site's traffic,
+ * so the one effect that costs them nothing is the one worth letting through.
+ *
+ * `tier()` is still the only place stillness is decided: it returns "still" for reduced motion and
+ * for the reader's own motion switch, and that veto is absolute here too.
+ */
+export function mayMorph(): boolean {
+  if (typeof document === "undefined" || typeof navigator === "undefined") return false;
+  if (document.hidden) return false;
+  return tier() !== "still";
+}
+
 /** ------------------------------------------------------------------ *
  * Location identity
  * ------------------------------------------------------------------ */
@@ -518,7 +536,7 @@ export function morphNode(id: string): HTMLElement | null {
  */
 export function morphFrom(id: string): MorphRect | null {
   if (typeof document === "undefined" || !id) return null;
-  if (!mayHandoff()) return null;
+  if (!mayMorph()) return null;
   const el = morphNode(id);
   if (!el) return null;
 
