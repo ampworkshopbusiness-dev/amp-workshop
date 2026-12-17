@@ -243,14 +243,39 @@ export function Wheel({ className, style, fallback = null, spin = 1, dprCap = 2 
       if (animate) sync();
     };
 
-    boot().catch(() => {
+    const fail = () => {
       /* A failed chunk load or a driver that throws on context creation is a capability
          failure like any other: keep the fallback, stop asking. */
       if (!cancelled) downgrade();
-    });
+    };
+
+    /*
+     * Boot after the page has painted, not on mount. three's parse plus the first WebGL frame
+     * is one long task; run before the hero headline paints it pushed LCP from ~0.8s to
+     * ~3.4s at 1280 in our measurement. A fixed wait after mount (not `load` or readyState:
+     * the async mount can commit after load has already fired) plus a short idle keeps the
+     * first screen at its flat-vector speed and lets the wheel arrive behind it.
+     */
+    let bootTimer = 0;
+    let bootIdle = 0;
+    const startBoot = () => {
+      if (cancelled) return;
+      if (typeof requestIdleCallback === "function") {
+        bootIdle = requestIdleCallback(() => {
+          if (!cancelled) void boot().catch(fail);
+        }, { timeout: 1200 });
+      } else {
+        bootTimer = window.setTimeout(() => {
+          if (!cancelled) void boot().catch(fail);
+        }, 400);
+      }
+    };
+    bootTimer = window.setTimeout(startBoot, 1500);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(bootTimer);
+      if (bootIdle && typeof cancelIdleCallback === "function") cancelIdleCallback(bootIdle);
       detach();
       for (const off of permanent) off();
       permanent.length = 0;
