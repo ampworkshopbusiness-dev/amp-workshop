@@ -11,6 +11,7 @@ import "./styles/discover.css";
 import "./styles/labs.css";
 import "./styles/flow.css";
 import "./styles/reviews.css";
+import "./styles/design-system.css";
 
 /**
  * The build writes a full static page into `#root` (scripts/prerender.mjs) for

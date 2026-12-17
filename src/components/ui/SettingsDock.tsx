@@ -1,14 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ACCENTS,
   DEFAULTS,
   LANGS,
   MOTIONS,
-  THEMES,
+  QUALITIES,
   setPrefs,
-  type AccentId,
   type MotionLevel,
-  type ThemeMode,
+  type QualityLevel,
 } from "../../lib/prefs";
 import { usePrefs } from "../../lib/usePrefs";
 import { fx, unlock } from "../../lib/fx";
@@ -98,34 +96,20 @@ export function SettingsDock() {
           /* A scrollable region has to be reachable by keyboard to be scrollable by
              keyboard; the panel's own label is what gets announced on entry. */
           tabIndex={0}
-          aria-label="Theme and language settings"
+          aria-label="Display and language settings"
         >
-          <Group title="Theme" note="Applies to this browser only - nothing about your visit is stored on a server here.">
-            <Choices label="Theme">
-              {THEMES.map((t) => (
-                <Pick
-                  key={t.id}
-                  on={prefs.theme === t.id}
-                  label={t.label}
-                  title={t.note}
-                  onClick={() => setPrefs({ theme: t.id as ThemeMode })}
-                />
-              ))}
-            </Choices>
-          </Group>
-
           <Group
-            title="Colour"
-            note="Changes the accent: buttons, links, the highlight in the animations. Amber and rose keep their meaning so a warning still looks like a warning."
+            title="Quality"
+            note="One theme only: deep navy and electric cyan. Low quality uses lighter 3D and fewer effects."
           >
-            <Choices label="Colour">
-              {ACCENTS.map((a) => (
-                <Swatch
-                  key={a.id}
-                  swatch={a.swatch}
-                  label={a.label}
-                  on={prefs.accent === a.id}
-                  onClick={() => setPrefs({ accent: a.id as AccentId })}
+            <Choices label="Quality">
+              {QUALITIES.map((q) => (
+                <Pick
+                  key={q.id}
+                  on={prefs.quality === q.id}
+                  label={q.label}
+                  title={q.note}
+                  onClick={() => setPrefs({ quality: q.id as QualityLevel })}
                 />
               ))}
             </Choices>
@@ -297,37 +281,6 @@ function Pick({
     <button type="button" onClick={onClick} aria-pressed={on} title={title} className="awsh-pick">
       {label}
     </button>
-  );
-}
-
-/**
- * The swatch is the one place a literal color belongs: it has to show the hue being
- * offered, not the hue currently applied. It arrives as `--sw` and the sheet draws the
- * chip, the ring and the tick from it, so the selected state is no longer a colour change
- * alone - and the focus outline is no longer an inline `outline: none` that beat the
- * system's `:focus-visible` rule and made this control invisible to a keyboard.
- */
-function Swatch({
-  swatch,
-  label,
-  on,
-  onClick,
-}: {
-  swatch: string;
-  label: string;
-  on: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={on}
-      aria-label={label}
-      title={label}
-      className="awsh-swatch"
-      style={{ "--sw": swatch } as CSSProperties}
-    />
   );
 }
 

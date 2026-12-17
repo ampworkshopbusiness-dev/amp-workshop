@@ -114,7 +114,7 @@
 .stamp3d-float {
   width: 100%;
   max-width: 520px;
-  transform-style: preserve-3d;
+  /* No preserve-3d here: it breaks hit-testing on the card in Chromium. */
   animation: stamp3d-float 7s ease-in-out infinite alternate;
   will-change: transform;
 }
@@ -142,7 +142,6 @@
     0 0 52px -14px color-mix(in oklab, var(--stamp-tone) 60%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.24);
   transform: rotateX(var(--rx)) rotateY(var(--ry));
-  transform-style: preserve-3d;
 }
 .stamp3d-card:focus-visible {
   outline: 2px solid var(--stamp-tone);

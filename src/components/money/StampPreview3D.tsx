@@ -253,8 +253,8 @@ export function StampPreview3D() {
                 </div>
                 <div className="stamp3d-status" aria-live="polite">
                   <strong>
-                    {stamped} / {SLOTS}
-                  </strong>
+                    {stamped} / {SLOTS} XP
+                  </strong>{" "}
                   <span>{status}</span>
                 </div>
               </div>

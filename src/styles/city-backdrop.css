@@ -23,8 +23,8 @@
   --city-near: #020710;
   --city-win-warm: #ffc66d;
   --city-win-cool: #9fdcff;
-  --city-win-pink: #ff6b97;
-  --city-win-volt: #45e6ad;
+  --city-win-pink: #38bdf8;
+  --city-win-volt: #22d3ee;
   --cx: 0;
   --cy: 0;
   --cys: 0;
@@ -209,7 +209,7 @@
   fill: #59e6ff;
 }
 .city-neon--2 {
-  fill: #ff5d8f;
+  fill: #38bdf8;
 }
 .city-beacon {
   animation: city-beacon 2.8s ease-in-out infinite;
@@ -325,8 +325,8 @@ html[data-theme="light"] .city-bg {
   --city-near: #6a889f;
   --city-win-warm: #f5a623;
   --city-win-cool: #2e9ed4;
-  --city-win-pink: #dd5b8c;
-  --city-win-volt: #1aa87a;
+  --city-win-pink: #38bdf8;
+  --city-win-volt: #22d3ee;
   background: #f2f6f7;
 }
 html[data-theme="light"] .city-sky {

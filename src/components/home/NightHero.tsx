@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { site } from "../../data";
 import { copy } from "../../data/copy";
@@ -12,7 +12,53 @@ import { Wheel } from "../fx/Wheel";
  * engine's answer to these exact words, so the first screen shows a diagnosis that already
  * happened rather than an empty form waiting for credit. Clearing the field clears the block.
  */
-const OPEN_SENTENCE = "motor cuts out under load";
+/** The sign starts empty: the reader types their own symptom (owner brief: no prefilled text). */
+const OPEN_SENTENCE = "";
+
+/**
+ * Counts the numeric part of a stat up from zero once, on mount. Reduced motion and
+ * Motion: Off show the final value at once. Keeps any prefix/suffix ("+", "$", "/hr").
+ */
+function CountUp({ value }: { value: string }) {
+  const m = value.match(/^(\D*)(\d[\d,]*)(.*)$/);
+  const target = m ? Number(m[2].replace(/,/g, "")) : 0;
+  const [n, setN] = useState(m ? 0 : target);
+  const ref = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    if (!m) return;
+    const still =
+      typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motion = document.documentElement.dataset.motion;
+    if (still || motion === "off" || motion === "calm") {
+      setN(target);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const dur = 900;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setN(Math.round(target * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    /* If a heavy 3D init stalls rAF, the final value still lands. */
+    const fallback = window.setTimeout(() => setN(target), 1500);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(fallback);
+    };
+  }, [target]);
+  if (!m) return <span ref={ref}>{value}</span>;
+  return (
+    <span ref={ref}>
+      {m[1]}
+      {n.toLocaleString("en-US")}
+      {m[3]}
+    </span>
+  );
+}
 
 /**
  * A cause summary, shortened to what the card actually has room for.
@@ -109,7 +155,7 @@ export function NightHero() {
   const facts: [string, string][] = [
     [`${s.clientsServed}+`, copy.home.facts.clients],
     [`${s.modelsWorkedOn}+`, copy.home.facts.models],
-    [`$${s.hourlyRateUsd}/hr`, `+ $${s.calloutUsd} ${copy.home.facts.perVisit}`],
+    [`$${s.hourlyRateUsd}/hr`, `+ $${s.calloutUsd} visit`],
   ];
 
   return (
@@ -155,7 +201,7 @@ export function NightHero() {
                 value={sentence}
                 spellCheck={false}
                 autoComplete="off"
-                placeholder="motor cuts out under load"
+                placeholder="Type what your bike does…"
                 onChange={(e) => setSentence(e.target.value)}
               />
             </form>
@@ -175,7 +221,10 @@ export function NightHero() {
 
         {read?.urgent ? <p className="nc-urgent">{copy.diagnose.guess.urgentTitle}</p> : null}
 
-        <ol className="nc-signs" aria-label={copy.home.troubleshootTitle}>
+        {suspects.length === 0 ? (
+          <p className="nc-hint">{copy.home.emptySuspects}</p>
+        ) : null}
+        <ol className="nc-signs" aria-label={copy.home.troubleshootTitle} hidden={suspects.length === 0}>
           {suspects.map((hit, i) => (
             <li key={hit.cause.id}>
               <Link
@@ -187,19 +236,24 @@ export function NightHero() {
                 <span className="nc-sign-head">
                   <strong className="nc-sign-name">{hit.cause.name}</strong>
                   <span className="nc-sign-odds">
-                    {hit.weak ? copy.diagnose.guess.weakLabel : `${Math.round(hit.chance * 100)}%`}
+                    {hit.weak ? (
+                      copy.diagnose.guess.weakLabel
+                    ) : (
+                      <span
+                        className="ds-ring"
+                        style={{ "--p": Math.round(hit.chance * 100), "--ring-size": "38px" } as CSSProperties}
+                        role="img"
+                        aria-label={`${Math.round(hit.chance * 100)} percent confidence`}
+                      >
+                        <span>{Math.round(hit.chance * 100)}%</span>
+                      </span>
+                    )}
                   </span>
                 </span>
                 <span className="nc-sign-line">{clip(hit.cause.summary)}</span>
               </Link>
             </li>
           ))}
-          {suspects.length === 0 ? (
-            <li className="nc-sign-card nc-sign-card--empty">
-              <span className="nc-sign-name">{copy.home.emptySuspects}</span>
-              <span className="nc-sign-line">{copy.home.emptySuspectsNote}</span>
-            </li>
-          ) : null}
         </ol>
 
         <div className="nc-kiosk">
@@ -209,7 +263,9 @@ export function NightHero() {
             {facts.map(([v, l]) => (
               <div key={l} className="nc-fact">
                 <dt className="nc-fact-l">{l}</dt>
-                <dd className="nc-fact-v">{v}</dd>
+                <dd className="nc-fact-v">
+                  <CountUp value={v} />
+                </dd>
               </div>
             ))}
           </dl>

@@ -1,0 +1,51 @@
+/*
+ * city3d.css — the Three.js night city behind every page.
+ *
+ * Same slot as the old `.city-bg` (fixed, z-index -2). The gradient here is the
+ * fallback shown before the canvas mounts, on low-power devices, or if WebGL is
+ * unavailable. Palette: deep navy -> electric cyan only.
+ */
+
+.city3d {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 40% at 78% 8%, rgba(34, 211, 238, 0.14), transparent 70%),
+    linear-gradient(
+      180deg,
+      var(--ds-navy-950, #02060f) 0%,
+      var(--ds-navy-900, #040c1c) 34%,
+      var(--ds-navy-800, #07162e) 68%,
+      var(--ds-navy-700, #0b2144) 100%
+    );
+  contain: strict;
+}
+
+.city3d-host {
+  position: absolute;
+  inset: 0;
+}
+
+.city3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Soft vignette so page text keeps contrast over the skyline. */
+.city3d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(2, 6, 15, 0.55) 100%);
+}
+
+@media print {
+  .city3d {
+    display: none;
+  }
+}
