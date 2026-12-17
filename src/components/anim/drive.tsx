@@ -212,7 +212,14 @@ export function HubMotor({ fault, label, compact }: SceneProps) {
           setAmps(initial.amps);
         }}
       >
-        <Picks label="what's failing" items={HUB_MODES} value={mode} onPick={setMode} accent={DANGER} />
+        <details className="ds-disclosure drive-fail">
+          <summary>
+            What's failing: {HUB_MODES.find((m) => m.id === mode)?.label ?? "nothing"}
+          </summary>
+          <div className="ds-disclosure-body">
+            <Picks label="what's failing" items={HUB_MODES} value={mode} onPick={setMode} accent={DANGER} />
+          </div>
+        </details>
         <Knob label="wheel speed" value={speed} min={0} max={35} unit="mph" onChange={setSpeed} />
         <Knob
           label="phase current"

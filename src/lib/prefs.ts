@@ -18,10 +18,13 @@ export type AccentId = "volt" | "cyan" | "amber" | "violet" | "rose" | "blue";
  * does, exposed for readers whose device is fine but who just want it to sit still.
  */
 export type MotionLevel = "full" | "calm" | "off";
+/** 3D and effects quality. Low halves pixel ratio and particle counts. */
+export type QualityLevel = "high" | "low";
 
 export interface Prefs {
   theme: ThemeMode;
   accent: AccentId;
+  quality: QualityLevel;
   /** BCP-47 target for machine translation. "en" means leave it as written. */
   lang: string;
   /** UI voices, off until the reader turns them on. See `src/lib/fx.ts`. */
@@ -41,8 +44,10 @@ export const STORAGE_KEY = "amp.prefs.v1";
  * the same thing it is actually delivering.
  */
 export const DEFAULTS: Prefs = {
-  theme: "system",
-  accent: "volt",
+  /* One theme only (design system v2): the stored value is kept for compatibility. */
+  theme: "dark",
+  accent: "cyan",
+  quality: "high",
   lang: "en",
   sound: false,
   volume: 0.6,
@@ -59,6 +64,11 @@ export const MOTIONS: { id: MotionLevel; label: string; note: string }[] = [
   { id: "full", label: "Full", note: "Sparks on tap, panels rise as you scroll, numbers roll over when they change." },
   { id: "calm", label: "Calm", note: "Keeps the press and the number roll, drops the sparks and the entrances." },
   { id: "off", label: "Off", note: "Nothing moves. Your device's own reduced-motion setting does this too, whatever is picked here." },
+];
+
+export const QUALITIES: { id: QualityLevel; label: string; note: string }[] = [
+  { id: "high", label: "High", note: "Full 3D city, bike and battery detail. Best on a laptop." },
+  { id: "low", label: "Low", note: "Lighter 3D and fewer effects. Best on older phones and slow links." },
 ];
 
 export const THEMES: { id: ThemeMode; label: string; note: string }[] = [
@@ -96,8 +106,9 @@ const readJSON = (raw: string | null): Prefs => {
     const p = JSON.parse(raw) as Partial<Prefs>;
     const vol = typeof p.volume === "number" && Number.isFinite(p.volume) ? p.volume : DEFAULTS.volume;
     return {
-      theme: THEMES.some((t) => t.id === p.theme) ? (p.theme as ThemeMode) : DEFAULTS.theme,
-      accent: ACCENTS.some((a) => a.id === p.accent) ? (p.accent as AccentId) : DEFAULTS.accent,
+      theme: "dark",
+      accent: "cyan",
+      quality: p.quality === "low" ? "low" : "high",
       lang: LANGS.some((l) => l.id === p.lang) ? (p.lang as string) : DEFAULTS.lang,
       sound: typeof p.sound === "boolean" ? p.sound : DEFAULTS.sound,
       volume: Math.min(1, Math.max(0, vol)),
@@ -116,9 +127,9 @@ export function getPrefs(): Prefs {
 }
 
 /** Resolved only where a DOM exists; the build-time renderer has no preference to read. */
-export function isLight(mode: ThemeMode): boolean {
-  if (mode !== "system") return mode === "light";
-  return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: light)").matches;
+export function isLight(_mode: ThemeMode): boolean {
+  /* One theme only: the site is always the deep-navy night palette. */
+  return false;
 }
 
 export function setPrefs(next: Partial<Prefs>): Prefs {
@@ -133,11 +144,12 @@ export function setPrefs(next: Partial<Prefs>): Prefs {
 export function paint(p: Prefs): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.dataset.theme = isLight(p.theme) ? "light" : "dark";
-  root.dataset.accent = p.accent;
+  root.dataset.theme = "dark";
+  root.dataset.accent = "cyan";
   root.dataset.motion = p.motion;
+  root.dataset.quality = p.quality;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", root.dataset.theme === "light" ? "#f2f6f7" : "#05090b");
+  if (meta) meta.setAttribute("content", "#02060f");
 }
 
 /* ------------------------------------------------------------------ *

@@ -1,0 +1,349 @@
+/* bikelab.css — 3D e-bike simulator on /labs. Tokens come from design-system.css. */
+
+.bikelab {
+  margin: 0 0 28px;
+  padding: 18px;
+  border: 1px solid var(--ds-line, rgba(103, 232, 249, 0.16));
+  border-radius: var(--ds-r-card, 16px);
+  background: linear-gradient(180deg, rgba(11, 33, 68, 0.92), rgba(7, 22, 46, 0.92));
+  box-shadow: var(--ds-shadow, 0 18px 40px -24px rgba(0, 0, 0, 0.9));
+}
+
+.bikelab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.bikelab-kicker {
+  margin: 0 0 4px;
+  color: var(--ds-cyan, #22d3ee);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.bikelab-title {
+  margin: 0;
+  font-family: var(--font-head, "Barlow Semi Condensed", sans-serif);
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1;
+  color: var(--ds-ink, #eaf6ff);
+}
+.bikelab-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bikelab-preset {
+  min-height: 40px;
+}
+.bikelab-reset {
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+.bikelab-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.bikelab-canvas-wrap {
+  position: relative;
+  min-height: 380px;
+  height: 100%;
+  border: 1px solid var(--ds-line, rgba(103, 232, 249, 0.16));
+  border-radius: var(--ds-r-card, 16px);
+  overflow: hidden;
+  background:
+    radial-gradient(80% 70% at 50% 20%, rgba(34, 211, 238, 0.12), transparent 70%),
+    linear-gradient(180deg, #040c1c 0%, #07162e 60%, #0b2144 100%);
+}
+.bikelab-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 380px;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.bikelab-canvas:active {
+  cursor: grabbing;
+}
+.bikelab-canvas:focus-visible {
+  outline: 2px solid var(--ds-cyan-hi, #67e8f9);
+  outline-offset: -4px;
+  border-radius: var(--ds-r-card, 16px);
+}
+
+.bikelab-loading,
+.bikelab-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  color: var(--ds-muted, #8fb0c9);
+  font-size: 14px;
+  background: rgba(4, 12, 28, 0.72);
+}
+.bikelab-loading::before {
+  content: "";
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin-top: -44px;
+  border: 3px solid rgba(103, 232, 249, 0.2);
+  border-top-color: var(--ds-cyan, #22d3ee);
+  border-radius: 50%;
+  animation: bikelab-spin 0.9s linear infinite;
+}
+@keyframes bikelab-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Speed gauge */
+.bikelab-gauge {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: 128px;
+  height: 128px;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 55%, rgba(4, 12, 28, 0.88), rgba(4, 12, 28, 0.55) 70%, transparent 72%);
+  border: 1px solid var(--ds-line, rgba(103, 232, 249, 0.16));
+  box-shadow: var(--ds-glow-soft, 0 0 24px -10px rgba(34, 211, 238, 0.45));
+}
+.bikelab-gauge svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.bikelab-gauge-track {
+  fill: none;
+  stroke: rgba(103, 232, 249, 0.16);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.bikelab-gauge-fill {
+  fill: none;
+  stroke: var(--ds-cyan, #22d3ee);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 184;
+  stroke-dashoffset: 92;
+  opacity: 0.55;
+}
+.bikelab-gauge-tick {
+  stroke: rgba(234, 246, 255, 0.55);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.bikelab-needle {
+  transform-origin: 60px 64px;
+  transition: transform 90ms linear;
+}
+.bikelab-needle line {
+  stroke: var(--ds-cyan-hi, #67e8f9);
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.8));
+}
+.bikelab-needle circle {
+  fill: var(--ds-cyan-hi, #67e8f9);
+}
+.bikelab-speed {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  color: var(--ds-ink, #eaf6ff);
+  font-variant-numeric: tabular-nums;
+}
+.bikelab-speed span {
+  font-family: var(--font-head, "Barlow Semi Condensed", sans-serif);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+}
+.bikelab-speed small {
+  color: var(--ds-muted, #8fb0c9);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bikelab-warn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  padding: 8px 12px;
+  border: 1px solid rgba(251, 191, 36, 0.6);
+  border-radius: var(--ds-r-pill, 999px);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  animation: bikelab-warn 1.4s ease-in-out infinite;
+}
+@keyframes bikelab-warn {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(251, 191, 36, 0);
+  }
+}
+.bikelab-hint {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: var(--ds-r-pill, 999px);
+  background: rgba(4, 12, 28, 0.6);
+  color: var(--ds-muted, #8fb0c9);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+/* Controls */
+.bikelab-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ds-line, rgba(103, 232, 249, 0.16));
+  border-radius: var(--ds-r-card, 16px);
+  background: rgba(4, 12, 28, 0.55);
+}
+.bikelab-slider {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ds-ink-2, #c6dcee);
+}
+.bikelab-slider-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+.bikelab-slider output {
+  color: var(--ds-cyan-hi, #67e8f9);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.bikelab-slider input[type="range"] {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--ds-cyan, #22d3ee);
+  cursor: pointer;
+}
+.bikelab-slider input[type="range"]:focus-visible {
+  outline: 2px solid var(--ds-cyan-hi, #67e8f9);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.bikelab-readouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px 0 0;
+}
+.bikelab-readouts > div {
+  padding: 8px 10px;
+  border: 1px solid var(--ds-line, rgba(103, 232, 249, 0.16));
+  border-radius: 12px;
+  background: rgba(7, 22, 46, 0.7);
+}
+.bikelab-readouts dt {
+  color: var(--ds-muted, #8fb0c9);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.bikelab-readouts dd {
+  margin: 2px 0 0;
+  color: var(--ds-ink, #eaf6ff);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .bikelab-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bikelab-canvas-wrap,
+  .bikelab-canvas {
+    min-height: 320px;
+  }
+}
+@media (max-width: 520px) {
+  .bikelab {
+    padding: 12px;
+  }
+  .bikelab-canvas-wrap,
+  .bikelab-canvas {
+    min-height: 260px;
+  }
+  .bikelab-gauge {
+    width: 104px;
+    height: 104px;
+    left: 10px;
+    bottom: 10px;
+  }
+  .bikelab-speed span {
+    font-size: 21px;
+  }
+  .bikelab-speed {
+    bottom: 16px;
+  }
+  .bikelab-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bikelab-warn,
+  .bikelab-loading::before {
+    animation: none;
+  }
+  .bikelab-needle {
+    transition: none;
+  }
+}
+html[data-motion="off"] .bikelab-warn,
+html[data-motion="calm"] .bikelab-warn,
+html[data-motion="off"] .bikelab-loading::before,
+html[data-motion="calm"] .bikelab-loading::before {
+  animation: none;
+}
+html[data-motion="off"] .bikelab-needle,
+html[data-motion="calm"] .bikelab-needle {
+  transition: none;
+}

@@ -12,8 +12,9 @@ import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
 import { ContactHelp } from "../components/money/ContactHelp";
 import { Tour, tourSeen } from "../components/money/Tour";
-import { Scene } from "../components/anim/Scene";
+import { BatteryPack3D } from "../components/ui/BatteryPack3D";
 import { rich } from "../components/ui/Rich";
+import { usePrefs } from "../lib/usePrefs";
 
 /**
  * The member-facing side of the subscription.
@@ -197,6 +198,7 @@ type ThreadState =
 
 export function Account() {
   useSeo(pageMeta("/account"));
+  const prefs = usePrefs();
   const [search, setSearch] = useSearchParams();
   const googleOutcome = search.get("google");
 
@@ -733,19 +735,9 @@ export function Account() {
        * the road, anyone else gets the free diagnosis that starts them. Everything a person
        * came to read sits above it, so scrolling past is always safe.
        */}
-      {data && (
-        <div
-          className="aw-rise"
-          style={{ "--i": 3, marginTop: 18, display: "grid", justifyItems: "center" } as CSSProperties}
-        >
-          <Scene
-            animation={active ? "wheelie" : "battery-pack"}
-            label={active ? copy.account.sceneMember : copy.account.sceneGuest}
-            compact
-            maxWidth={360}
-          />
-        </div>
-      )}
+      <div className="aw-rise" style={{ "--i": 3, marginTop: 18 } as CSSProperties}>
+        <BatteryPack3D mode="interactive" quality={prefs.quality} />
+      </div>
 
       <p className="muted" style={{ ...noteText, marginTop: 16 }}>{copy.account.stripeNote}</p>
 

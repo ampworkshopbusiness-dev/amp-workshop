@@ -279,31 +279,57 @@ export function Layout({ children }: { children: ReactNode }) {
              * it, so the account reads as "who am I here" rather than one more section.
              * The label stays in copy.ts - it is the accessible name and the tooltip.
              */}
-            <NavLink
-              to={copy.nav.account.to}
-              aria-label={copy.nav.account.label}
-              title={copy.nav.account.label}
-              className="tab tab-account"
-              style={{ "--tone": copy.nav.account.tone } as CSSProperties}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.1"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
+            <div className="awsh-account">
+              <NavLink
+                to={copy.nav.account.to}
+                aria-label={copy.nav.account.label}
+                title={copy.nav.account.label}
+                className="tab tab-account"
+                style={{ "--tone": copy.nav.account.tone } as CSSProperties}
               >
-                <circle cx="12" cy="7.8" r="3.6" />
-                <path d="M4.6 20.4c1.7-3.8 4.3-5.6 7.4-5.6s5.7 1.8 7.4 5.6" />
-              </svg>
-              {/* Hidden everywhere but the night hero, where the bar's fifth control is a
-                  labelled pill. Same string as the accessible name, so nothing is invented. */}
-              <span className="tab-account-label">{copy.nav.account.label}</span>
-            </NavLink>
+                {/* Profile mark: a circle head over a body shape. */}
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <circle cx="12" cy="7.8" r="3.6" />
+                  <path d="M4.6 20.4c1.7-3.8 4.3-5.6 7.4-5.6s5.7 1.8 7.4 5.6" />
+                </svg>
+                {/* Hidden everywhere but the night hero, where the bar's fifth control is a
+                    labelled pill. Same string as the accessible name, so nothing is invented. */}
+                <span className="tab-account-label">{copy.nav.account.label}</span>
+              </NavLink>
+              <div className="awsh-account-menu" role="menu" aria-label="Account menu">
+                <span className="awsh-account-menu-kicker">Your corner</span>
+                <Link to="/account" role="menuitem">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                    <circle cx="12" cy="7.8" r="3.6" />
+                    <path d="M4.6 20.4c1.7-3.8 4.3-5.6 7.4-5.6s5.7 1.8 7.4 5.6" />
+                  </svg>
+                  Account
+                </Link>
+                <Link to="/stamps" role="menuitem">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                    <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" transform="scale(.75)" />
+                  </svg>
+                  Stamp card
+                </Link>
+                <Link to="/passes" role="menuitem">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                    <rect x="3" y="6" width="18" height="12" rx="3" />
+                    <path d="M3 10h18" />
+                  </svg>
+                  Membership
+                </Link>
+              </div>
+            </div>
           </nav>
           {/*
             Tap to call, in the bar that follows the reader down the page. The number used

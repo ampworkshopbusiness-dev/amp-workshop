@@ -12,6 +12,7 @@ import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 import { discountVisitFee, visitFeeDiscount } from "../config/benefits";
 import { useEntitlement } from "../components/money/PremiumGate";
+import { ServiceIntro } from "../components/service/ServiceIntro";
 
 /** The owner's own listing - the source of the bench photo and the lead flow. */
 const MARKETPLACE_URL = site.service.marketplaceUrl;
@@ -105,6 +106,7 @@ export function Service() {
   useSeo(pageMeta("/service"));
   return (
     <div className="page rd-prose">
+      <ServiceIntro />
       <header className="rd-hero">
         <h1 className="t-h1">{copy.service.h1}</h1>
         <p className="rd-p rd-lede-row">
@@ -272,17 +274,62 @@ export function Service() {
         )}
       </div>
 
-      <div className="rd-bands">
-        {copy.service.bands.map((b) => (
-          <div key={b.id} className="panel rd-band">
-            <h2 className="t-h3 rd-band-title">{b.name}</h2>
-            <p className="muted rd-band-note">{rich(b.note)}</p>
-            <ul className="rd-band-list">{b.items.map((i) => <li key={i}>{rich(i)}</li>)}</ul>
-            {BAND_STRIP[b.id] && (
-              <Scene animation={BAND_STRIP[b.id].animation} fault={BAND_STRIP[b.id].fault} bare thumb label={BAND_STRIP[b.id].label} />
-            )}
-          </div>
+      <ol className="sv-steps" aria-label="How a job runs">
+        {[
+          ["Book", "Pick a time"],
+          ["Drop off", "Leave the bike"],
+          ["Fixed", "Ride away"],
+        ].map(([title, note], i) => (
+          <li key={title} className="sv-step">
+            <span className="sv-step-n" aria-hidden="true">{i + 1}</span>
+            <strong>{title}</strong>
+            <span className="sv-step-note">{note}</span>
+          </li>
         ))}
+      </ol>
+
+      <div className="rd-bands">
+        {copy.service.bands.map((b) => {
+          const line =
+            b.id === "finding"
+              ? "Find the fault before paying for parts."
+              : b.id === "electrical"
+                ? "Wiring, connectors and controllers."
+                : b.id === "mechanical"
+                  ? "Brakes, wheels and drivetrain."
+                  : b.id === "cosmetic"
+                    ? "Scuffs, mounts and small fixes."
+                    : b.id === "maintenance"
+                      ? "Tune-ups and safety checks."
+                      : "Pack health checks and BMS tuning.";
+          return (
+            <div key={b.id} className="panel rd-band sv-band">
+              <span className="sv-band-icon" aria-hidden="true">
+                {b.id === "electrical" ? (
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" /></svg>
+                ) : b.id === "mechanical" ? (
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="17" r="3.4" /><circle cx="18" cy="17" r="3.4" /><path d="M6 17 10 9h5l3 8M10 9l2-3h3" /></svg>
+                ) : (
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="7" width="16" height="10" rx="2.5" /><path d="M21 10v4M7 10v4M11 10v4" /></svg>
+                )}
+              </span>
+              <div className="sv-band-copy">
+                <h2 className="t-h3 rd-band-title">{b.name}</h2>
+                <p className="sv-band-line">{line}</p>
+              </div>
+              <details className="ds-disclosure sv-band-more">
+                <summary>What is covered</summary>
+                <div className="ds-disclosure-body">
+                  <p className="muted rd-band-note">{rich(b.note)}</p>
+                  <ul className="rd-band-list">{b.items.map((i) => <li key={i}>{rich(i)}</li>)}</ul>
+                </div>
+              </details>
+              {BAND_STRIP[b.id] && (
+                <Scene animation={BAND_STRIP[b.id].animation} fault={BAND_STRIP[b.id].fault} bare thumb label={BAND_STRIP[b.id].label} />
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {/* Full-width pinned story: the five steps hold one stage and advance with the scroll on

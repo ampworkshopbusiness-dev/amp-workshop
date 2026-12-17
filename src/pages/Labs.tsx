@@ -18,6 +18,8 @@ import { rich } from "../components/ui/Rich";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 import { LabBookingCTA } from "../components/interactive/LabConversion";
+import { BikeLab3D } from "../components/labs/BikeLab3D";
+import { usePrefs } from "../lib/usePrefs";
 
 /**
  * The labs, one page, one tab strip.
@@ -288,6 +290,7 @@ const PREVIEWS: Record<string, { animation: AnimationKey; fault?: string; label:
 
 export function Labs() {
   useSeo(pageMeta("/labs"));
+  const prefs = usePrefs();
   const [params] = useSearchParams();
   const active = labId(params.get("lab"));
   const Panel = active ? PANELS[active] : null;
@@ -299,6 +302,10 @@ export function Labs() {
         <p className="t-lead">{rich(copy.labs.lead)}</p>
         <p className="t-meta">{rich(copy.labs.meta)}</p>
       </header>
+
+      <section className="stack stack-2" aria-label="3D e-bike simulator">
+        <BikeLab3D quality={prefs.quality} />
+      </section>
 
       <LabTabs current={active} />
 
