@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { site } from "../../data";
 import { copy } from "../../data/copy";
 import { readSentence, suggestFaults } from "../../engine/nlMatch";
+import { Wheel } from "../fx/Wheel";
 
 /**
  * The opening sentence in the window's sign board.
@@ -79,6 +80,23 @@ function Bench() {
 export function NightHero() {
   const [sentence, setSentence] = useState(OPEN_SENTENCE);
 
+  /*
+   * The 3D wheel is the one part of this page that costs a download, so the decision to ask for
+   * it is made before the component exists: a wide viewport, a real pointer, and motion allowed.
+   * On a phone, in reduced motion, or on a touch laptop the flat street is the whole scene and
+   * `three` is never fetched. The check is a media query inside an effect because home is
+   * prerendered and `matchMedia` does not exist in Node; an absolutely positioned host is what
+   * makes arriving a frame late harmless.
+   */
+  const [mayAskForWheel, setMayAskForWheel] = useState(false);
+  useEffect(() => {
+    const mq = matchMedia("(min-width: 900px) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const sync = () => setMayAskForWheel(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   /* The same offline matcher `/diagnose` runs: no model, no request, no money surface. */
   const read = useMemo(
     () => (sentence.trim() ? readSentence(sentence, site.brands) : null),
@@ -110,6 +128,11 @@ export function NightHero() {
         <span className="nc-streak nc-streak--cool" />
       </div>
       <CircuitTrace />
+      {mayAskForWheel ? (
+        <div className="nc-wheel" data-fx-ignore="1" aria-hidden="true">
+          <Wheel className="nc-wheel-canvas" spin={1} dprCap={2} />
+        </div>
+      ) : null}
 
       <div className="nc-inner">
         <h1 className="nc-h1">{copy.home.h1}</h1>

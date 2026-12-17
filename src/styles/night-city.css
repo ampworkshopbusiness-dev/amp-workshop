@@ -272,6 +272,37 @@
 /* Answered: the run carries full current, so the travelling brighten stops searching. */
 .nc-stage[data-live="1"] .nc-circuit-run { stroke: rgba(255, 176, 0, 0.78); }
 
+/* ---------------------------------------------------------------- the wheel */
+
+/*
+ * Parked at the kerb, half out of frame the way a bike actually is. It is decoration, so it is
+ * aria-hidden and pointer-transparent, and it sits under `.nc-inner` (z-index 1) — never over
+ * the sign, the CTA or the ranked causes. NightHero only asks for it on a wide, fine-pointer,
+ * motion-allowed viewport, so these are the size rules for a thing already known to be wanted,
+ * not a responsive trick: no mobile mount means no mobile breakpoint.
+ */
+.nc-wheel {
+  position: absolute;
+  z-index: 0;
+  right: clamp(-72px, -4.5vw, -28px);
+  /* Anchored to the top of the road band, not the bottom of the stage: the street is 44% of
+     the stage high, so this is where a wheel parked at the kerb actually sits — and it keeps
+     the object inside the first screen instead of under the fold. */
+  top: 55%;
+  width: clamp(300px, 30vw, 470px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  /* The rim is a hard circle; the wet street is not. Fading the host, not the canvas, keeps
+     the WebGL scene untouched and costs one composited mask. */
+  -webkit-mask-image: radial-gradient(72% 72% at 50% 45%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(72% 72% at 50% 45%, #000 62%, transparent 100%);
+  opacity: 0.94;
+}
+.nc-wheel-canvas {
+  position: absolute;
+  inset: 0;
+}
+
 /* ---------------------------------------------------------------- the window */
 
 .nc-inner {
