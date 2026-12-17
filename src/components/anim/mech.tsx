@@ -73,7 +73,7 @@ export function BrakeHydraulic({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         {/* lever + master */}
         <path
           d="M28 60 L74 74"
@@ -83,7 +83,7 @@ export function BrakeHydraulic({ fault, label, compact }: SceneProps) {
           transform={`rotate(${(-pull * 0.22).toFixed(1)} 80 76)`}
         />
         <circle cx="80" cy="76" r="7" fill="var(--well)" stroke={STRUCT} />
-        <rect x="88" y="66" width="52" height="20" rx="6" fill="var(--well)" stroke={FRAME} />
+        <rect x="88" y="66" width="52" height="20" rx="4" fill="var(--well)" stroke={FRAME} />
         <rect x="92" y="70" width={44 - 22 * (pull / 100)} height="12" rx="3" fill={FLUID} opacity="0.75" />
         <text x="114" y="60" textAnchor="middle" fill="var(--muted-2)" fontSize="8.5" fontFamily="var(--font-mono)">
           master cylinder
@@ -140,7 +140,7 @@ export function BrakeHydraulic({ fault, label, compact }: SceneProps) {
         )}
 
         {/* caliper */}
-        <rect x="196" y="96" width="46" height="44" rx="8" fill="var(--well)" stroke={STRUCT} />
+        <rect x="196" y="96" width="46" height="44" rx="4" fill="var(--well)" stroke={STRUCT} />
         <text x="219" y="90" textAnchor="middle" fill="var(--muted-2)" fontSize="8.5" fontFamily="var(--font-mono)">
           caliper
         </text>
@@ -253,7 +253,7 @@ export function RotorRub({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         {/*
          * What runout means seen from behind: the disc sweeps a circle bigger than itself,
          * and the moment that envelope reaches past the pad you have a rub. Ghosted because
@@ -516,8 +516,8 @@ export function DisplayMock({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
-        <rect x="88" y="40" width="144" height="90" rx="14" fill="var(--well)" stroke={STRUCT} strokeWidth="2" />
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
+        <rect x="88" y="40" width="144" height="90" rx="4" fill="var(--well)" stroke={STRUCT} strokeWidth="2" />
         <rect x="100" y="52" width="120" height="66" rx="8" fill="var(--bg)" stroke={FRAME} />
         <g opacity="1">
           {mode === "flicker" && (

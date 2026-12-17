@@ -60,22 +60,17 @@ export function DiyChip({ level }: { level: DiyLevel }) {
   return <Chip>{copy.labels.diy[level]}</Chip>;
 }
 
+/**
+ * The kind of check a step asks for: look, listen, feel, measure.
+ *
+ * Sizes live in `src/styles/shell.css` because this used to ask for 11px, which is under
+ * the 12px floor the spec sets for any text at all - and it is the label on a step the
+ * reader has to follow at a bench, in daylight, on a phone.
+ */
 export function KindBadge({ kind }: { kind: CheckKind }) {
   return (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        fontSize: 11,
-        fontWeight: 700,
-        letterSpacing: "0.06em",
-        textTransform: "uppercase",
-        color: "var(--volt)",
-        fontFamily: "var(--font-mono)",
-      }}
-    >
-      <span aria-hidden style={{ fontSize: 12 }}>
+    <span className="awsh-kind">
+      <span aria-hidden className="awsh-kind-glyph">
         {KIND_ICON[kind]}
       </span>
       {copy.labels.kind[kind]}
@@ -87,6 +82,11 @@ export function KindBadge({ kind }: { kind: CheckKind }) {
  * A fit bar. `soft` replaces the percentage with a word, for a reading that cleared the
  * bar on one thin hit: the bar still shows how the suspects compare, but it stops
  * pretending a shared syllable was measured.
+ *
+ * The fill moves with `scaleX`, not `width`, so a list of them that re-grades as the
+ * reader types is a compositor job rather than a layout one. The accent itself stays
+ * inline: it is a symptom hue off `src/data/categories.ts`, not a choice this component
+ * gets to make.
  */
 export function ConfidenceBar({
   value,
@@ -99,36 +99,14 @@ export function ConfidenceBar({
 }) {
   const pct = Math.round(value * 100);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-      <div
-        style={{
-          flex: 1,
-          height: 5,
-          borderRadius: 99,
-          background: "var(--raise)",
-          overflow: "hidden",
-          minWidth: 54,
-        }}
-      >
+    <div className="awsh-conf">
+      <div className="awsh-conf-track">
         <div
-          style={{
-            width: `${Math.max(3, pct)}%`,
-            height: "100%",
-            background: accent,
-            borderRadius: 99,
-            transition: "width .42s cubic-bezier(.22,1,.36,1)",
-          }}
+          className="awsh-conf-fill"
+          style={{ background: accent, transform: `scaleX(${Math.max(0.03, value)})` }}
         />
       </div>
-      <span
-        style={{
-          fontFamily: "var(--font-mono)",
-          fontSize: 11.5,
-          color: "var(--muted)",
-          minWidth: soft ? 62 : 30,
-          textAlign: "right",
-        }}
-      >
+      <span className={soft ? "awsh-conf-val is-word" : "awsh-conf-val"}>
         {soft ?? `${pct}%`}
       </span>
     </div>

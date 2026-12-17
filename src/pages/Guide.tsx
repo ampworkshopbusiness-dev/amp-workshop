@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import type { CSSProperties } from "react";
 import { categoryById, symptomById, symptomBySlug, symptoms } from "../data";
-import type { Cause, Question, Symptom } from "../data/types";
+import type { Cause, ImageRef, Question, Symptom } from "../data/types";
 import { copy } from "../data/copy";
 import { Scene, sceneFault } from "../components/anim/Scene";
 import { Photo } from "../components/ui/Photo";
@@ -32,47 +32,29 @@ import { absolute } from "../config/seo";
  * labour total), money comes from `costEstUsd` and `estCostUsd` through `rangeText`,
  * and the check count comes from the resolved flow. Nothing on this page adds up,
  * averages or extrapolates a number the corpus does not carry.
+ *
+ * The reading system lives in `src/styles/read.css`. Prose gets one measure (68ch),
+ * figures get the mono face, an ordered procedure gets real numbering, and the
+ * cost/time/can-I-do-it stub is a rail that stops competing with the text the moment
+ * there is room beside it. Nothing here sets a colour, a size or a gap inline; the
+ * only inline value is `--tone`, which is a category hue read from the data and has to
+ * reach CSS as a variable because it is not known at build time.
  */
 
 /* -------------------------------------------------------------- shared shape */
 
 /**
- * Numerals - step indexes, money ranges, quoted times - get the mono face with
- * tabular figures, so a column of "$15–$70" lines up instead of jittering on width.
- * Deliberately no color here; see the printing note below.
+ * A labelled figure - "TIME  35–60 min". The label is `.muted` so the print pass
+ * picks the row up, and the value is monospaced by `.rd-field-num`.
  */
-const fig = {
-  fontFamily: "var(--font-mono)",
-  fontVariantNumeric: "tabular-nums",
-} as const;
-
-/** The small all-caps field label, the same treatment the wizard's cards use. */
-const label = {
-  fontSize: 10.8,
-  fontWeight: 700,
-  letterSpacing: "0.09em",
-  textTransform: "uppercase",
-} as const;
-
-/**
- * Why almost nothing on this page sets its own color.
- *
- * Guides get printed - the wizard's trail has a print button and riders take the
- * sheet to the bike. The print pass in `index.css` re-inks `body`, `.muted` and the
- * prose inside `.prose-volt`, and nothing else, so an inline dark-theme grey lands on
- * white paper as a smudge. Body text therefore inherits, secondary text carries
- * `className="muted"`, and inline color is spent only on a rank numeral or a
- * lead-in word that is repeated in plain text nearby.
- */
-const cautionBox = {
-  margin: "11px 0 0",
-  padding: "9px 12px",
-  borderRadius: 10,
-  fontSize: 14.2,
-  lineHeight: 1.62,
-  border: "1px solid color-mix(in oklab, var(--warn) 40%, transparent)",
-  background: "color-mix(in oklab, var(--warn) 9%, transparent)",
-} as const;
+function Field({ name, value, nowrap = false }: { name: string; value: string; nowrap?: boolean }) {
+  return (
+    <span className="muted rd-field">
+      <span className="rd-label">{name}</span>
+      <span className={nowrap ? "rd-num rd-field-num rd-field-num--nowrap" : "rd-num rd-field-num"}>{value}</span>
+    </span>
+  );
+}
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -103,14 +85,21 @@ function priorWord(prior: number): string {
   return copy.guide.priorLongShot;
 }
 
-/** A labelled figure. The label is `.muted` so the print pass picks the row up. */
-function Field({ name, value, nowrap = false }: { name: string; value: string; nowrap?: boolean }) {
-  return (
-    <span className="muted" style={{ display: "inline-flex", gap: 6, alignItems: "baseline", fontSize: 12.6 }}>
-      <span style={label}>{name}</span>
-      <span style={{ ...fig, fontWeight: 600, ...(nowrap ? { whiteSpace: "nowrap" } : null) }}>{value}</span>
-    </span>
-  );
+/**
+ * Every photograph the guide carries, in the order a rider meets them: the checks,
+ * then each suspect's own shot, then the shots inside its steps. Handed to `Photo`
+ * so the lightbox can step between them. This changes nothing about what renders -
+ * the same images in the same places - it only tells the plate what its neighbours
+ * are.
+ */
+function galleryOf(checks: Question[], ordered: Cause[]): ImageRef[] {
+  return [
+    ...checks.flatMap((q) => (q.image ? [q.image] : [])),
+    ...ordered.flatMap((c) => [
+      ...(c.image ? [c.image] : []),
+      ...(c.fix?.steps ?? []).flatMap((s) => (s.image ? [s.image] : [])),
+    ]),
+  ];
 }
 
 /* ------------------------------------------------------------------- checks */
@@ -125,44 +114,45 @@ function Field({ name, value, nowrap = false }: { name: string; value: string; n
  * before the wrench does. The `why` follows the work, because the rider holding a
  * meter wants the action first and the reasoning second.
  */
-function CheckCard({ q, index, accent }: { q: Question; index: number; accent: string }) {
+function CheckCard({
+  q,
+  index,
+  gallery,
+}: {
+  q: Question;
+  index: number;
+  gallery: ImageRef[];
+}) {
   const steps = q.steps ?? [];
   const tools = q.tools ?? [];
 
   return (
-    <div
-      id={`check-${q.id}`}
-      className="panel-flat"
-      style={{ padding: "15px 16px", margin: "0 0 12px", scrollMarginTop: 88 }}
-    >
-      <div style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
-        <span style={{ ...fig, flex: "none", width: 16, textAlign: "right", fontSize: 13, fontWeight: 700, color: accent }}>
-          {index + 1}
-        </span>
-        <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, lineHeight: 1.38, minWidth: 0 }}>{q.prompt}</h3>
+    <div id={`check-${q.id}`} className="panel-flat rd-check">
+      <div className="rd-check-head">
+        <span className="rd-rank">{index + 1}</span>
+        <h3 className="rd-check-title">{q.prompt}</h3>
       </div>
 
-      {/* `26px` is the index column plus its gap, so the body lines up under the words. */}
-      <div style={{ marginLeft: 26, minWidth: 0 }}>
-        <div style={{ display: "flex", gap: 12, rowGap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+      <div className="rd-check-body">
+        <div className="rd-check-meta">
           <KindBadge kind={q.kind} />
           {tools.length > 0 && (
-            <span className="muted" style={{ fontSize: 12.8, minWidth: 0 }}>
+            <span className="muted rd-tools">
               <b>{copy.guide.toolsLead}</b> {tools.join(" · ")}
             </span>
           )}
         </div>
 
         {q.safety && (
-          <p style={cautionBox}>
-            <b style={{ color: "var(--warn)" }}>{copy.guide.carefulLead}</b> {rich(q.safety)}
+          <p className="rd-note">
+            <b className="rd-note-lead">{copy.guide.carefulLead}</b> {rich(q.safety)}
           </p>
         )}
 
         {steps.length > 0 && (
           <>
-            <p className="muted" style={{ ...label, margin: "14px 0 6px" }}>{copy.guide.stepsLead}</p>
-            <ol className="mk" style={{ margin: 0, paddingLeft: 21, fontSize: 14.8, lineHeight: 1.7 }}>
+            <p className="muted rd-label rd-section-label">{copy.guide.stepsLead}</p>
+            <ol className="rd-steps">
               {steps.map((s, i) => (
                 <li key={i}>{rich(s, { lead: true })}</li>
               ))}
@@ -171,16 +161,16 @@ function CheckCard({ q, index, accent }: { q: Question; index: number; accent: s
         )}
 
         {q.image && (
-          <div style={{ marginTop: 13 }}>
+          <div className="rd-figure">
             {/* `Photo` prints the image's own `kind`, credit and licence line, so an
                 illustrative drawing stays labelled as an illustration. */}
-            <Photo image={q.image} />
+            <Photo image={q.image} gallery={gallery} />
           </div>
         )}
 
-        <p className="muted" style={{ ...label, margin: "15px 0 6px" }}>{copy.guide.whyLead}</p>
+        <p className="muted rd-label rd-section-label">{copy.guide.whyLead}</p>
         {splitParagraphs(q.why).map((chunk, j) => (
-          <p key={j} style={j === 0 ? { margin: 0 } : undefined}>
+          <p key={j} className="rd-p">
             {rich(chunk)}
           </p>
         ))}
@@ -201,13 +191,13 @@ function CheckCard({ q, index, accent }: { q: Question; index: number; accent: s
 function CauseArticle({
   cause,
   index,
-  accent,
   symptomId,
+  gallery,
 }: {
   cause: Cause;
   index: number;
-  accent: string;
   symptomId: string;
+  gallery: ImageRef[];
 }) {
   const steps = cause.fix?.steps ?? [];
   const parts = cause.fix?.parts ?? [];
@@ -218,158 +208,110 @@ function CauseArticle({
     .filter((s): s is Symptom => !!s && s.id !== symptomId);
 
   return (
-    <article
-      id={`cause-${cause.id}`}
-      style={{
-        padding: index === 0 ? "0 0 6px" : "28px 0 6px",
-        borderTop: index === 0 ? "none" : "1px solid var(--line-soft)",
-        scrollMarginTop: 88,
-      }}
-    >
-      <div style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
-        <span style={{ ...fig, flex: "none", fontSize: 12.5, fontWeight: 700, color: accent }}>
-          {String(index + 1).padStart(2, "0")}
-        </span>
-        <h3 className="t-h3" style={{ margin: 0, minWidth: 0 }}>{cause.name}</h3>
+    <article id={`cause-${cause.id}`} className="rd-cause">
+      <div className="rd-cause-head">
+        <span className="rd-rank">{index + 1}</span>
+        <h3 className="t-h3 rd-cause-title">{cause.name}</h3>
       </div>
 
       {/* The spec line. Chips carry the judgement words, mono fields carry the quoted
           time and the parts range, so a rider can read the cost of a suspect without
           opening it. */}
-      <div style={{ display: "flex", gap: 10, rowGap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10, marginLeft: 26 }}>
+      <div className="rd-specs rd-cause-specs">
         <SeverityChip severity={cause.severity} />
         <DiyChip level={cause.diyLevel} />
         <Field name={copy.guide.timeLabel} value={cause.timeEst} />
         <Field name={copy.guide.partsLabel} value={rangeText(cause.costEstUsd)} nowrap />
       </div>
 
-      <p style={{ marginTop: 13, fontWeight: 600 }}>{rich(cause.summary)}</p>
-      {splitParagraphs(cause.explanation).map((chunk, j) => (
-        <p key={j}>{rich(chunk)}</p>
-      ))}
-
-      {(cause.animation || cause.image) && (
-        <div
-          className="no-print"
-          style={{
-            display: "grid",
-            gap: 12,
-            gridTemplateColumns: cause.animation && cause.image ? "repeat(auto-fit, minmax(250px, 1fr))" : "minmax(0, 1fr)",
-            margin: "12px 0",
-          }}
-        >
-          {cause.animation && <Scene animation={cause.animation} fault={sceneFault(cause.id)} label={cause.name} compact />}
-          {cause.image && <Photo image={cause.image} />}
-        </div>
-      )}
-
-      {steps.length > 0 && (
-        <section style={{ marginTop: 20 }}>
-          <p className="muted" style={{ ...label, margin: "0 0 9px" }}>
-            {copy.guide.fixTitle}{" "}
-            <span style={{ ...fig, letterSpacing: 0, textTransform: "none", fontWeight: 600 }}>
-              {steps.length} {copy.guide.stepWord}
-            </span>
+      <div className="rd-cause-body">
+        <p className="rd-standfirst">{rich(cause.summary)}</p>
+        {splitParagraphs(cause.explanation).map((chunk, j) => (
+          <p key={j} className="rd-p">
+            {rich(chunk)}
           </p>
-          <ol className="mk" style={{ margin: 0, paddingLeft: 22 }}>
-            {steps.map((s, i) => (
-              <li key={i}>
-                <b>{s.title}.</b> {rich(s.body)}
-                {s.torque && (
-                  <span
-                    style={{
-                      ...fig,
-                      display: "flex",
-                      gap: 8,
-                      alignItems: "baseline",
-                      flexWrap: "wrap",
-                      marginTop: 8,
-                      padding: "7px 10px",
-                      borderRadius: 9,
-                      fontSize: 13.2,
-                      lineHeight: 1.55,
-                      border: "1px solid color-mix(in oklab, var(--info) 45%, transparent)",
-                      background: "color-mix(in oklab, var(--info) 9%, transparent)",
-                    }}
-                  >
-                    <b style={{ ...label, color: "var(--info)", flex: "none" }}>{copy.guide.torqueLead}</b>
-                    <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{s.torque}</span>
-                  </span>
-                )}
-                {s.caution && (
-                  <span
-                    style={{
-                      display: "block",
-                      marginTop: 8,
-                      marginLeft: -1,
-                      paddingLeft: 11,
-                      borderLeft: "2px solid color-mix(in oklab, var(--warn) 60%, transparent)",
-                      fontSize: 14.2,
-                      lineHeight: 1.6,
-                    }}
-                  >
-                    <b style={{ color: "var(--warn)" }}>{copy.guide.carefulLead}</b> {rich(s.caution)}
-                  </span>
-                )}
-                {s.image && (
-                  <div style={{ marginTop: 10, maxWidth: 360 }}>
-                    <Photo image={s.image} compact />
-                  </div>
-                )}
-              </li>
+        ))}
+
+        {(cause.animation || cause.image) && (
+          <div className={cause.animation && cause.image ? "rd-media rd-media--pair no-print" : "rd-media no-print"}>
+            {cause.animation && <Scene animation={cause.animation} fault={sceneFault(cause.id)} label={cause.name} compact />}
+            {cause.image && <Photo image={cause.image} gallery={gallery} />}
+          </div>
+        )}
+
+        {steps.length > 0 && (
+          <section>
+            <p className="muted rd-label rd-section-label">
+              {copy.guide.fixTitle}{" "}
+              <span className="rd-step-count">
+                {steps.length} {copy.guide.stepWord}
+              </span>
+            </p>
+            <ol className="rd-steps">
+              {steps.map((s, i) => (
+                <li key={i}>
+                  <b>{s.title}.</b> {rich(s.body)}
+                  {s.torque && (
+                    <span className="rd-spec">
+                      <b className="rd-spec-label">{copy.guide.torqueLead}</b>
+                      <span className="rd-spec-val">{s.torque}</span>
+                    </span>
+                  )}
+                  {s.caution && (
+                    <span className="rd-note rd-note--step">
+                      <b className="rd-note-lead">{copy.guide.carefulLead}</b> {rich(s.caution)}
+                    </span>
+                  )}
+                  {s.image && (
+                    <div className="rd-figure rd-figure--thumb">
+                      <Photo image={s.image} compact gallery={gallery} />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {parts.length > 0 && (
+          <section>
+            <p className="muted rd-label rd-section-label">{copy.guide.partsTitle}</p>
+            {/* Disclosure above the list, above every list: it is the sentence that says
+                the links below earn a commission, and it is worthless underneath them. */}
+            <Disclosure />
+            <PartsList parts={parts} />
+          </section>
+        )}
+
+        {cause.escalate && (
+          <p className="rd-note rd-note--escalate">
+            <b className="rd-note-lead">{copy.guide.escalateLead} </b>
+            {rich(cause.escalate)}
+          </p>
+        )}
+
+        {/*
+         * The paid procedure stays gated exactly as it was. `PremiumGate` renders only
+         * for `cause.premium`, and it is the component that asks `/api/entitlement`;
+         * what it hides, prices and promises is its own business, not this page's.
+         */}
+        {cause.premium && (
+          <div className="rd-gate">
+            <PremiumGate title={`${cause.name} - ${copy.gate.titleAfter}`} blurb={copy.guide.gateBlurb} />
+          </div>
+        )}
+
+        {related.length > 0 && (
+          <div className="rd-related">
+            <span className="muted rd-label">{copy.guide.relatedLead}</span>
+            {related.map((s) => (
+              <Link key={s.id} to={`/guide/${s.slug}`} className="chip rd-related-link">
+                {s.title}
+              </Link>
             ))}
-          </ol>
-        </section>
-      )}
-
-      {parts.length > 0 && (
-        <section style={{ marginTop: 20 }}>
-          <p className="muted" style={{ ...label, margin: "0 0 9px" }}>{copy.guide.partsTitle}</p>
-          {/* Disclosure above the list, above every list: it is the sentence that says
-              the links below earn a commission, and it is worthless underneath them. */}
-          <Disclosure />
-          <PartsList parts={parts} />
-        </section>
-      )}
-
-      {cause.escalate && (
-        <p style={{ ...cautionBox, marginTop: 18, fontSize: 14.5, lineHeight: 1.65, maxWidth: "68ch" }}>
-          <b style={{ color: "var(--warn)" }}>{copy.guide.escalateLead} </b>
-          {rich(cause.escalate)}
-        </p>
-      )}
-
-      {/*
-       * The paid procedure stays gated exactly as it was. `PremiumGate` renders only
-       * for `cause.premium`, and it is the component that asks `/api/entitlement`;
-       * what it hides, prices and promises is its own business, not this page's.
-       */}
-      {cause.premium && (
-        <div style={{ marginTop: 16 }}>
-          <PremiumGate title={`${cause.name} - ${copy.gate.titleAfter}`} blurb={copy.guide.gateBlurb} />
-        </div>
-      )}
-
-      {related.length > 0 && (
-        <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", marginTop: 15 }}>
-          <span className="muted" style={{ fontSize: 12.5 }}>{copy.guide.relatedLead}</span>
-          {related.map((s) => (
-            <Link
-              key={s.id}
-              to={`/guide/${s.slug}`}
-              className="chip"
-              style={{
-                padding: "7px 11px",
-                textDecoration: "none",
-                maxWidth: "100%",
-                borderColor: `color-mix(in oklab, ${accent} 45%, transparent)`,
-              }}
-            >
-              {s.title}
-            </Link>
-          ))}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </article>
   );
 }
@@ -412,12 +354,10 @@ export function Guide() {
 
   if (!symptom) {
     return (
-      <div className="page-narrow" style={{ paddingTop: 70, textAlign: "center" }}>
+      <div className="page-narrow rd-missing">
         <h1 className="t-h1">{copy.guide.notTitle}</h1>
-        <p className="muted" style={{ fontSize: 14.5 }}>
-          {copy.guide.notBody}
-        </p>
-        <Link to="/diagnose" className="btn btn-primary" style={{ marginTop: 16 }}>
+        <p className="muted rd-p">{copy.guide.notBody}</p>
+        <Link to="/diagnose" className="btn btn-primary">
           {copy.guide.notCta}
         </Link>
       </div>
@@ -425,12 +365,15 @@ export function Guide() {
   }
 
   const cat = categoryById.get(symptom.categoryId);
-  const accent = cat?.accent ?? "var(--volt)";
+  /* An entitlement-free category hue: one inline hand-off for the whole article, so
+     the rail, the numerals, the edges and the markers all read `--tone`. */
+  const tone = { "--tone": cat?.accent ?? "var(--volt)" } as CSSProperties;
   /* The engine's unanswered ranking is `prior` alone, so a stable sort on it here is
      the same list the wizard opens with. Sort by anything else and the guide and the
      flow disagree about what is likely before the rider has answered a thing. */
   const ordered = [...symptom.causes].sort((a, b) => b.prior - a.prior);
   const checks = flowOf(symptom);
+  const gallery = galleryOf(checks, ordered);
   const top = ordered[0];
   const firstCheck = checks[0];
   /* Only say the flow holds the stop-riding answers when the authored answers actually
@@ -439,250 +382,224 @@ export function Guide() {
   const hasStop = symptom.questions.some((q) => q.answers.some((a) => a.stop));
 
   return (
-    <article className="page-narrow">
+    <article className="rd-guide rd-prose" style={tone}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(symptom)).replace(/</g, "\\u003c") }}
       />
 
-      <nav style={{ marginBottom: 18, display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
-        <Link to="/library" className="muted" style={{ fontSize: 13, textDecoration: "none" }}>
+      <nav className="rd-crumb">
+        <Link to="/library" className="rd-crumb-link">
           {copy.guide.backLibrary}
         </Link>
-        <span className="muted" style={{ fontSize: 13 }}>
+        <span aria-hidden className="rd-crumb-sep">
           /
         </span>
-        <Link to="/library" style={{ fontSize: 13, textDecoration: "none", color: cat?.accent }}>
+        <Link to="/library" className="rd-crumb-link rd-crumb-cat">
           {cat?.name}
         </Link>
         {symptom.urgent && (
-          <span
-            className="chip"
-            style={{
-              marginLeft: 4,
-              color: "var(--danger)",
-              borderColor: "color-mix(in oklab, var(--danger) 40%, transparent)",
-            }}
-          >
-            {copy.guide.flagUrgent}
-          </span>
+          <span className="chip rd-flag">{copy.guide.flagUrgent}</span>
         )}
       </nav>
 
       <GlossHint />
       <ReadingProgress />
 
-      <header>
-        <h1 className="t-h1">{symptom.guideTitle}</h1>
-        <div style={{ marginTop: 16 }}>
+      <header className="rd-head">
+        <h1 className="t-h1 rd-h1">{symptom.guideTitle}</h1>
+        <div className="rd-head-lede">
           {splitParagraphs(symptom.guideIntro, 62).map((chunk, i) => (
-            <p key={i} className="lead" style={{ margin: i === 0 ? 0 : "14px 0 0" }}>
+            <p key={i} className="rd-lede">
               {rich(chunk)}
             </p>
           ))}
         </div>
       </header>
 
-      {/* -------------------------------------------------------- start here */}
-      {top && (
-        <section
-          className="panel"
-          style={{
-            padding: "15px 16px",
-            marginTop: 24,
-            borderColor: `color-mix(in oklab, ${accent} 34%, var(--line))`,
-            background: `linear-gradient(180deg, color-mix(in oklab, ${accent} 7%, var(--panel)), var(--panel))`,
-          }}
-        >
-          <p className="t-kicker" style={{ "--tone": accent } as CSSProperties}>{copy.guide.startTitle}</p>
+      <div className="rd-shell">
+        {/* -------------------------------------------------------- start here */}
+        {top && (
+          <div className="rd-part-a">
+            <section className="panel rd-tone-panel rd-tone-panel--tight">
+              <p className="t-kicker">{copy.guide.startTitle}</p>
 
-          <p className="muted" style={{ ...label, margin: "14px 0 5px" }}>{copy.guide.topSuspectLead}</p>
-          <a
-            href={`#cause-${top.id}`}
-            style={{ display: "block", fontSize: 18, fontWeight: 720, lineHeight: 1.32, letterSpacing: "-0.012em", textDecoration: "none" }}
-          >
-            {top.name}
-          </a>
-          <p style={{ margin: "8px 0 0", fontSize: 15, lineHeight: 1.62, fontWeight: 560, maxWidth: "62ch" }}>
-            {rich(top.summary)}
-          </p>
-          <div style={{ display: "flex", gap: 15, rowGap: 6, flexWrap: "wrap", marginTop: 11 }}>
-            <Field name={copy.guide.timeLabel} value={top.timeEst} />
-            <Field name={copy.guide.partsLabel} value={rangeText(top.costEstUsd)} nowrap />
-          </div>
-
-          {firstCheck && (
-            <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line-soft)" }}>
-              <p className="muted" style={{ ...label, margin: "0 0 6px" }}>{copy.guide.firstCheckLead}</p>
-              <a
-                href={`#check-${firstCheck.id}`}
-                style={{ display: "flex", gap: 9, alignItems: "baseline", textDecoration: "none", fontSize: 15.2, lineHeight: 1.52, fontWeight: 620 }}
-              >
-                <span style={{ ...fig, flex: "none", fontSize: 12.5, color: accent }}>1</span>
-                <span style={{ minWidth: 0 }}>{firstCheck.prompt}</span>
+              <p className="muted rd-label rd-section-label">{copy.guide.topSuspectLead}</p>
+              <a href={`#cause-${top.id}`} className="rd-suspect-link">
+                {top.name}
               </a>
-            </div>
-          )}
+              <p className="rd-suspect-sum">{rich(top.summary)}</p>
+              <div className="rd-specs">
+                <Field name={copy.guide.timeLabel} value={top.timeEst} />
+                <Field name={copy.guide.partsLabel} value={rangeText(top.costEstUsd)} nowrap />
+              </div>
 
-          <div style={{ display: "flex", gap: 12, marginTop: 17, flexWrap: "wrap", alignItems: "center" }}>
+              {firstCheck && (
+                <div className="rd-first-check">
+                  <p className="muted rd-label">{copy.guide.firstCheckLead}</p>
+                  <a href={`#check-${firstCheck.id}`} className="rd-first-check-link">
+                    <span className="rd-num rd-first-check-num">1</span>
+                    <span className="rd-first-check-text">{firstCheck.prompt}</span>
+                  </a>
+                </div>
+              )}
+
+              <div className="rd-inline-cta">
+                <Link to={`/diagnose?s=${symptom.id}`} className="btn btn-primary">
+                  {copy.guide.runChecksBefore} {checks.length}
+                  {copy.guide.runChecksAfter}
+                </Link>
+                <span className="muted rd-cta-note">{copy.guide.runChecksNote}</span>
+              </div>
+
+              <p className="muted rd-start-note">{copy.guide.startNote}</p>
+            </section>
+          </div>
+        )}
+
+        {/* ------------------------------------------------------------- rail */}
+        {/*
+          The rider's three questions, answered in one place that travels with the
+          article: what it costs, how long it takes, whether they can do it themselves.
+          Judgement words and figures only, all read off `top` - nothing here adds up
+          or extrapolates. Hidden on paper, where "Start here" carries it.
+        */}
+        <aside className="rd-rail no-print" aria-label={copy.guide.startTitle}>
+          {/* Below the rail breakpoint the summary would simply repeat the panel above
+              it, so only the jump list survives - see `.rd-rail-top` in read.css. */}
+          <div className="rd-rail-top">
+            <p className="t-kicker">{copy.guide.startTitle}</p>
+            {top ? (
+              <>
+                <p className="muted rd-label">{copy.guide.topSuspectLead}</p>
+                <a href={`#cause-${top.id}`} className="rd-rail-suspect">
+                  {top.name}
+                </a>
+                <div className="rd-rail-chips">
+                  <SeverityChip severity={top.severity} />
+                  <DiyChip level={top.diyLevel} />
+                </div>
+                <div className="rd-rail-figs">
+                  <Field name={copy.guide.timeLabel} value={top.timeEst} />
+                  <Field name={copy.guide.partsLabel} value={rangeText(top.costEstUsd)} nowrap />
+                </div>
+              </>
+            ) : null}
+          </div>
+          {/* Not a `nav`: the region already has a name, and there is no authored
+              string to name a second landmark with. Links need no wrapper role. */}
+          <div className="rd-rail-index">
+            <a href="#suspects" className="rd-rail-link">
+              {copy.guide.suspectsTitle}
+            </a>
+            <a href="#checks" className="rd-rail-link">
+              {copy.guide.checksTitle}
+            </a>
+            <a href="#ranked" className="rd-rail-link">
+              {copy.guide.rankedTitle}
+            </a>
+          </div>
+        </aside>
+
+        <div className="rd-part-b">
+          {/* ------------------------------------------------------- suspect table */}
+          <section id="suspects" data-reveal className="prose-volt rd-section">
+            <h2 className="rd-h2">{copy.guide.suspectsTitle}</h2>
+            <p className="muted rd-suspects-note">{copy.guide.suspectsNote}</p>
+            <div className="rd-suspects">
+              {ordered.map((c, i) => (
+                <a key={c.id} href={`#cause-${c.id}`} className="panel-flat rd-suspect-row">
+                  <span className="rd-rank">{i + 1}</span>
+                  <span className="rd-suspect-cell">
+                    <span className="rd-suspect-name">{c.name}</span>
+                    <span className="rd-suspect-meta">
+                      <span className="muted rd-label">{priorWord(c.prior)}</span>
+                      <Field name={copy.guide.timeLabel} value={c.timeEst} />
+                      <Field name={copy.guide.partsLabel} value={rangeText(c.costEstUsd)} nowrap />
+                    </span>
+                  </span>
+                  <span aria-hidden className="muted rd-arrow">
+                    →
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+
+          <Scene animation={symptom.animation} label={symptom.title} className="no-print" />
+
+          {/* ------------------------------------------------------------- checks */}
+          <section id="checks" data-reveal className="prose-volt rd-section">
+            <h2 className="rd-h2">{copy.guide.checksTitle}</h2>
+            <p className="muted rd-checks-note">{copy.guide.checksNote}</p>
+            {checks.map((q, i) => (
+              <CheckCard key={q.id} q={q} index={i} gallery={gallery} />
+            ))}
+          </section>
+
+          {/* ----------------------------------------------------- the two exits */}
+          <section className="panel rd-tone-panel rd-handoff">
+            <p className="t-kicker">{copy.guide.handoffTitle}</p>
+            <p className="rd-handoff-body">
+              {copy.guide.handoffBefore} {checks.length} {copy.guide.handoffMid}
+            </p>
+            {hasStop && (
+              <p className="muted rd-handoff-stops">{copy.guide.handoffStops}</p>
+            )}
+            <Link to={`/diagnose?s=${symptom.id}`} className="btn btn-primary rd-handoff-cta">
+              {copy.guide.handoffCta}
+            </Link>
+          </section>
+
+          <p className="panel rd-help">
+            <strong className="rd-help-title">{copy.guide.helpCta}</strong>
+            <span className="muted rd-help-body">{copy.guide.helpBody}</span>
+            <Link to="/service" className="btn btn-ghost rd-help-cta">
+              {copy.guide.helpCtaLink}
+            </Link>
+          </p>
+
+          {/* ------------------------------------------------------------ causes */}
+          <section id="ranked" data-reveal className="prose-volt rd-section">
+            <h2 className="rd-h2">{copy.guide.rankedTitle}</h2>
+            {ordered.map((c, i) => (
+              <CauseArticle key={c.id} cause={c} index={i} symptomId={symptom.id} gallery={gallery} />
+            ))}
+          </section>
+
+          <div className="rd-inline-cta rd-cta-end">
             <Link to={`/diagnose?s=${symptom.id}`} className="btn btn-primary">
               {copy.guide.runChecksBefore} {checks.length}
               {copy.guide.runChecksAfter}
             </Link>
-            <span className="muted" style={{ fontSize: 13.2, maxWidth: 300, lineHeight: 1.5 }}>
-              {copy.guide.runChecksNote}
-            </span>
+            <span className="muted rd-cta-note">{copy.guide.runChecksNote}</span>
           </div>
 
-          <p className="muted" style={{ margin: "13px 0 0", fontSize: 12.6, lineHeight: 1.6, maxWidth: "62ch" }}>
-            {copy.guide.startNote}
-          </p>
-        </section>
-      )}
+          <section data-reveal className="rd-form">
+            <LeadForm
+              symptomId={symptom.id}
+              suspectId={top?.id}
+              context={`Reading guide: ${symptom.title}`}
+            />
+          </section>
 
-      {/* ------------------------------------------------------- suspect table */}
-      <section id="suspects" data-reveal className="prose-volt" style={{ marginTop: 38 }}>
-        <h2 style={{ marginTop: 0 }}>{copy.guide.suspectsTitle}</h2>
-        <p className="muted" style={{ fontSize: 13.6 }}>{copy.guide.suspectsNote}</p>
-        <div style={{ display: "grid", gap: 8 }}>
-          {ordered.map((c, i) => (
-            <a
-              key={c.id}
-              href={`#cause-${c.id}`}
-              className="panel-flat"
-              style={{
-                display: "grid",
-                gridTemplateColumns: "22px minmax(0, 1fr) auto",
-                gap: 12,
-                alignItems: "start",
-                padding: "11px 13px",
-                textDecoration: "none",
-                scrollMarginTop: 88,
-              }}
-            >
-              <span style={{ ...fig, fontSize: 12.5, fontWeight: 700, textAlign: "right", color: accent }}>{i + 1}</span>
-              <span style={{ minWidth: 0 }}>
-                <span style={{ display: "block", fontSize: 15, fontWeight: 660, lineHeight: 1.4 }}>{c.name}</span>
-                <span style={{ display: "flex", gap: 13, rowGap: 5, flexWrap: "wrap", alignItems: "baseline", marginTop: 7 }}>
-                  <span className="muted" style={label}>{priorWord(c.prior)}</span>
-                  <Field name={copy.guide.timeLabel} value={c.timeEst} />
-                  <Field name={copy.guide.partsLabel} value={rangeText(c.costEstUsd)} nowrap />
-                </span>
-              </span>
-              <span aria-hidden className="muted" style={{ ...fig, fontSize: 14, lineHeight: 1.4 }}>
-                →
-              </span>
-            </a>
-          ))}
+          <section data-reveal className="rd-section">
+            <h2 className="t-kicker rd-more-kicker">{copy.guide.otherBefore} {cat?.name.toLowerCase()} {copy.guide.otherAfter}</h2>
+            <div className="rd-more">
+              {symptoms
+                .filter((s) => s.categoryId === symptom.categoryId && s.id !== symptom.id)
+                .map((s) => (
+                  <Link key={s.id} to={`/guide/${s.slug}`} className="panel-flat rd-more-link">
+                    {s.title}
+                  </Link>
+                ))}
+            </div>
+            <Link to="/library" className="btn btn-ghost rd-library-cta">
+              {copy.guide.libraryCta}
+            </Link>
+          </section>
         </div>
-      </section>
-
-      <Scene animation={symptom.animation} label={symptom.title} className="no-print" />
-
-      {/* ------------------------------------------------------------- checks */}
-      <section id="checks" data-reveal className="prose-volt" style={{ marginTop: 38 }}>
-        <h2 style={{ marginTop: 0 }}>{copy.guide.checksTitle}</h2>
-        <p className="muted" style={{ fontSize: 14 }}>
-          {copy.guide.checksNote}
-        </p>
-        {checks.map((q, i) => (
-          <CheckCard key={q.id} q={q} index={i} accent={accent} />
-        ))}
-      </section>
-
-      {/* ----------------------------------------------------- the two exits */}
-      <section
-        className="panel"
-        style={{
-          padding: "16px 17px",
-          marginTop: 26,
-          borderColor: `color-mix(in oklab, var(--volt) 30%, var(--line))`,
-        }}
-      >
-        <p className="t-kicker" style={{ "--tone": "var(--volt)" } as CSSProperties}>{copy.guide.handoffTitle}</p>
-        <p style={{ margin: "11px 0 0", fontSize: 14.6, lineHeight: 1.65, maxWidth: "66ch" }}>
-          {copy.guide.handoffBefore} {checks.length} {copy.guide.handoffMid}
-        </p>
-        {hasStop && (
-          <p className="muted" style={{ margin: "8px 0 0", fontSize: 13.4, lineHeight: 1.6, maxWidth: "66ch" }}>
-            {copy.guide.handoffStops}
-          </p>
-        )}
-        <Link to={`/diagnose?s=${symptom.id}`} className="btn btn-primary" style={{ marginTop: 14 }}>
-          {copy.guide.handoffCta}
-        </Link>
-      </section>
-
-      <p
-        className="panel"
-        style={{
-          padding: "12px 15px",
-          marginTop: 14,
-          display: "flex",
-          gap: 10,
-          alignItems: "center",
-          flexWrap: "wrap",
-          borderColor: "color-mix(in oklab, var(--cyan) 30%, var(--line))",
-          background: "linear-gradient(180deg, color-mix(in oklab, var(--cyan) 8%, var(--panel)), var(--panel))",
-        }}
-      >
-        <strong style={{ fontSize: 14 }}>{copy.guide.helpCta}</strong>
-        <span className="muted" style={{ fontSize: 13.2, lineHeight: 1.5 }}>
-          {copy.guide.helpBody}
-        </span>
-        <Link to="/service" className="btn btn-ghost" style={{ padding: "6px 11px", fontSize: 12.5, marginLeft: "auto" }}>
-          {copy.guide.helpCtaLink}
-        </Link>
-      </p>
-
-      {/* ------------------------------------------------------------ causes */}
-      <section data-reveal className="prose-volt" style={{ marginTop: 44 }}>
-        <h2 style={{ marginTop: 0 }}>{copy.guide.rankedTitle}</h2>
-        {ordered.map((c, i) => (
-          <CauseArticle key={c.id} cause={c} index={i} accent={accent} symptomId={symptom.id} />
-        ))}
-      </section>
-
-      <div style={{ display: "flex", gap: 12, marginTop: 30, flexWrap: "wrap", alignItems: "center" }}>
-        <Link to={`/diagnose?s=${symptom.id}`} className="btn btn-primary">
-          {copy.guide.runChecksBefore} {checks.length}
-          {copy.guide.runChecksAfter}
-        </Link>
-        <span className="muted" style={{ fontSize: 13, maxWidth: 300, lineHeight: 1.5 }}>
-          {copy.guide.runChecksNote}
-        </span>
       </div>
-
-      <section data-reveal style={{ marginTop: 34 }}>
-        <LeadForm
-          symptomId={symptom.id}
-          suspectId={top?.id}
-          context={`Reading guide: ${symptom.title}`}
-        />
-      </section>
-
-      <section data-reveal style={{ marginTop: 40 }}>
-        <h2 className="t-kicker" style={{ "--tone": cat?.accent, marginBottom: 13 } as CSSProperties}>
-          {copy.guide.otherBefore} {cat?.name.toLowerCase()} {copy.guide.otherAfter}
-        </h2>
-        <div style={{ display: "grid", gap: 9, gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
-          {symptoms
-            .filter((s) => s.categoryId === symptom.categoryId && s.id !== symptom.id)
-            .map((s) => (
-              <Link
-                key={s.id}
-                to={`/guide/${s.slug}`}
-                className="panel-flat"
-                style={{ padding: "12px 14px", textDecoration: "none", fontSize: 13.8, lineHeight: 1.5 }}
-              >
-                {s.title}
-              </Link>
-            ))}
-        </div>
-        <Link to="/library" className="btn btn-ghost" style={{ marginTop: 14, fontSize: 13.5 }}>
-          {copy.guide.libraryCta}
-        </Link>
-      </section>
     </article>
   );
 }

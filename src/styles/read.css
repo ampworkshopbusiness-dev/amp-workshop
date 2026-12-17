@@ -1,0 +1,1723 @@
+/*
+ * ---------------------------------------------------------------------------
+ * read.css — the reading surfaces.
+ * ---------------------------------------------------------------------------
+ *
+ * Owns the long-form chrome: `/guide/:slug` (`Guide.tsx`, `Prose`, `Rich`,
+ * `Photo`, `Glossary`) and the editorial parts of `/service` (`Service.tsx`).
+ * Everything here is additive: no selector in `src/index.css` is redefined, and
+ * every value comes from the token sheet. The handful of new `--rd-*` tokens are
+ * the measure of the rail and the gutter, which the locked scale does not carry.
+ *
+ * The system, in four moves:
+ *
+ *   1. ONE MEASURE. Prose is capped at `--measure` (68ch on these surfaces) and
+ *      nothing else sets a width. A figure, a note or a table that is wider than
+ *      the column is a layout bug, so they all read the same variable.
+ *   2. THREE VOICES. `--font-head` for structure, `--font-sans` for prose (never
+ *      named, so the reader's device wins), `--font-mono` + tabular figures for
+ *      every number, unit, torque value and part code. A rider scanning for "4–5
+ *      N·m" should find it by shape before they find it by reading.
+ *   3. ONE RULE SYSTEM. `--line-soft` between rows, `--line-strong` around a box
+ *      a reader can act on, a 3px `--tone` edge on the left of anything that
+ *      belongs to a category. No washes, no gradient panels, no fourth box style.
+ *   4. THE RAIL. The cost/time/can-I-do-it summary is a work-order stub pinned
+ *      beside the column at ≥1080px and the first block on the sheet below that.
+ *      It carries figures and jump links only, so it can never argue with the text.
+ *
+ * Print keeps the article honest: guides are taken to the bike, so the rail and
+ * every lightbox control are `.no-print` and body text inherits from `main`
+ * rather than picking a colour that would print as a smudge.
+ */
+
+:root {
+  /* Additive: the rail's width, the gutter between column and rail, and the
+     hero measure. Named here so no page has to write 292px twice. */
+  --rd-rail-w: 292px;
+  --rd-gutter: clamp(24px, 4vw, 46px);
+  --rd-hero-w: 780px;
+  /* Clears `.amp-header` (sticky, ~62px with its ruler edge) plus a breath. */
+  --rd-sticky-top: 84px;
+  --rd-steps-gutter: 30px;
+}
+
+/* ------------------------------------------------------------------- shell */
+
+/*
+ * The guide is the widest thing on the site and the narrowest to read: the shell
+ * takes the room, the column inside it never exceeds 68ch. `min-width: 0` on
+ * every track is what stops one long part code from blowing the page sideways.
+ */
+.rd-guide {
+  max-width: 1160px;
+  margin: 0 auto;
+  /* `--sp-7` up top so the guide starts at the same line as a `.page` does; the
+     extra width over `--shell-w` is the rail, not a wider column of text. */
+  padding: var(--sp-7) var(--sp-4) var(--sp-6);
+  min-width: 0;
+}
+
+.rd-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+@media (min-width: 1080px) {
+  .rd-shell {
+    grid-template-columns: minmax(0, 1fr) var(--rd-rail-w);
+    grid-template-rows: auto auto;
+    column-gap: var(--rd-gutter);
+    row-gap: 0;
+    align-items: start;
+  }
+  .rd-part-a {
+    grid-column: 1;
+    grid-row: 1;
+    padding-bottom: var(--sp-5);
+    min-width: 0;
+  }
+  .rd-part-b {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+  }
+  /* The rail spans both rows so it can travel the whole article, and sticks
+     inside that span instead of scrolling away with the first screen. */
+  .rd-rail {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    position: sticky;
+    top: var(--rd-sticky-top);
+    align-self: start;
+  }
+}
+
+/* ------------------------------------------------------------------ prose */
+
+/*
+ * The reading measure. `--measure` is the token the type scale already uses; this
+ * narrows it to 68ch for the surfaces where a rider is actually reading, and every
+ * prose child inherits it instead of declaring its own width.
+ */
+.rd-prose {
+  --measure: 68ch;
+  min-width: 0;
+}
+
+.rd-h1 {
+  margin: 0;
+}
+
+.rd-lede {
+  font-size: var(--fs-lead);
+  line-height: 1.66;
+  color: var(--text-2);
+  max-width: var(--measure);
+  margin: 0;
+  text-wrap: pretty;
+}
+.rd-lede + .rd-lede {
+  margin-top: var(--sp-3);
+}
+
+/* Body prose: inherits the face from `body`, never names one. */
+.rd-p {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+  max-width: var(--measure);
+  margin: 0 0 var(--sp-3);
+  text-wrap: pretty;
+}
+.rd-p:last-child {
+  margin-bottom: 0;
+}
+
+/* The opening sentence of a cause write-up is a standfirst, not a paragraph. */
+.rd-standfirst {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.6;
+  max-width: var(--measure);
+  margin: 0 0 var(--sp-2);
+}
+
+/* A field label: the small caps rule the wizard's cards already follow, at the
+   scale's kicker size instead of the old 10.5/10.8 (under the 12px floor). */
+.rd-label {
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  margin: 0;
+}
+
+/* Figures: one place decides that a number is monospaced and tabular. */
+.rd-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
+  letter-spacing: 0;
+}
+
+/* A labelled figure — "TIME  35–60 min". The label is `.muted` so the print
+   sweep picks the row up. */
+.rd-field {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  min-width: 0;
+}
+.rd-field-num {
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.rd-field-num--nowrap {
+  white-space: nowrap;
+}
+
+/* A link inside prose: underlined rather than tinted. The accent fails contrast
+   in the light theme at small sizes, and a rule survives both papers. */
+.rd-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--tone, var(--volt)) 70%, transparent);
+  transition: text-decoration-color 0.16s ease, color 0.16s ease;
+}
+.rd-link:hover {
+  color: var(--text);
+  text-decoration-color: var(--tone, var(--volt));
+}
+
+/* Ordered procedure. The numbering is the content's, not decoration: the steps
+   run in the order the bench does them. Mono numerals hang in the gutter so the
+   text keeps one left edge. */
+ol.rd-steps {
+  list-style: none;
+  counter-reset: rd-step;
+  margin: 0 0 var(--sp-3);
+  padding-left: var(--rd-steps-gutter);
+  max-width: var(--measure);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+}
+ol.rd-steps > li {
+  counter-increment: rd-step;
+  position: relative;
+  margin-bottom: var(--sp-3);
+}
+ol.rd-steps > li:last-child {
+  margin-bottom: 0;
+}
+ol.rd-steps > li::before {
+  content: counter(rd-step);
+  position: absolute;
+  left: calc(var(--rd-steps-gutter) * -1);
+  width: calc(var(--rd-steps-gutter) - 10px);
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--tone, var(--volt));
+}
+
+ol.rd-steps > li::marker {
+  color: var(--tone, var(--volt));
+}
+
+/* ------------------------------------------------------------------ notes */
+
+/*
+ * Caution, escalation and torque all used to be rounded 10px boxes with a wash
+ * behind them. They are rules now: a 3px edge in the signal colour on the paper
+ * of the card, which is how the shop's own stickers read and which prints.
+ */
+.rd-note {
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  max-width: var(--measure);
+  font-size: var(--fs-body);
+  line-height: 1.62;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius);
+}
+.rd-note-lead {
+  color: var(--warn);
+  font-weight: 700;
+}
+.rd-note--escalate {
+  margin-top: var(--sp-4);
+  border-left-color: var(--danger);
+}
+.rd-note--escalate .rd-note-lead {
+  color: var(--danger);
+}
+
+/* A quoted specification — torque, thread, voltage. Label + value in mono, on a
+   ruled line, the way a factory sheet prints it. */
+.rd-spec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
+  margin-top: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--info);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text);
+}
+.rd-spec-label {
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--info);
+  flex: none;
+}
+.rd-spec-val {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------------- rail card */
+
+.rd-rail {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--tone, var(--volt));
+  border-radius: var(--radius);
+}
+.rd-rail-suspect {
+  display: block;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.rd-rail-suspect:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rd-rail-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  align-items: center;
+  min-width: 0;
+}
+/* The summary half of the rail. Below the rail breakpoint the "Start here" panel is
+   the block immediately above, so repeating the suspect, the chips and the figures is
+   noise; the jump list is the part that earns its place on a phone. */
+.rd-rail-top {
+  display: none;
+}
+.rd-rail-figs {
+  display: grid;
+  gap: var(--sp-1);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.rd-rail-index {
+  display: grid;
+  min-width: 0;
+}
+@media (min-width: 1080px) {
+  .rd-rail-top {
+    display: grid;
+    gap: var(--sp-2);
+    min-width: 0;
+  }
+  .rd-rail-index {
+    border-top: 1px solid var(--line-soft);
+    margin-top: var(--sp-1);
+  }
+}
+.rd-rail-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: var(--sp-2);
+  padding: 0 0 0 var(--sp-1);
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-2);
+  text-decoration: none;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+.rd-rail-link:last-child {
+  border-bottom: 0;
+}
+.rd-rail-link:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+
+/* ------------------------------------------------------------- start here */
+
+/* A panel that belongs to a category: the tone is an edge, not a background. */
+.rd-tone-panel {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--tone, var(--line-strong));
+  border-radius: var(--radius);
+  padding: var(--sp-4);
+}
+.rd-tone-panel--tight {
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.rd-suspect-link {
+  display: block;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.32;
+  color: var(--text);
+  text-decoration: none;
+  margin-top: var(--sp-2);
+  overflow-wrap: anywhere;
+}
+.rd-suspect-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--tone, var(--volt));
+}
+.rd-suspect-sum {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-body);
+  line-height: 1.62;
+  color: var(--text-2);
+  max-width: var(--measure);
+}
+.rd-figure {
+  margin-top: var(--sp-3);
+  max-width: var(--measure);
+  min-width: 0;
+}
+.rd-figure--thumb {
+  max-width: 360px;
+}
+.rd-media {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0;
+  min-width: 0;
+}
+@media (min-width: 700px) {
+  .rd-media--pair {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* --------------------------------------------------------- suspect index */
+
+.rd-suspects {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.rd-suspect-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 16px;
+  gap: 0 var(--sp-3);
+  align-items: start;
+  padding: var(--sp-2) var(--sp-3);
+  scroll-margin-top: var(--rd-sticky-top);
+  text-decoration: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.rd-suspect-row:hover,
+.rd-suspect-row:focus-visible {
+  border-color: var(--tone, var(--line-strong));
+  background: var(--panel-2);
+}
+.rd-rank {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  text-align: right;
+  line-height: 1.6;
+  color: var(--tone, var(--volt));
+}
+.rd-suspect-name {
+  display: block;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.rd-suspect-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+  margin-top: 6px;
+  min-width: 0;
+}
+.rd-arrow {
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------- checks */
+
+.rd-check {
+  padding: var(--sp-3) var(--sp-4);
+  margin-bottom: var(--sp-3);
+  scroll-margin-top: var(--rd-sticky-top);
+  min-width: 0;
+}
+.rd-check:last-child {
+  margin-bottom: 0;
+}
+.rd-check-head {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 0 var(--sp-3);
+  align-items: baseline;
+}
+/* Two classes: the shared prose heading must not re-indent a card title. */
+.rd-check-head .rd-check-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: var(--fs-h2);
+  font-weight: 600;
+  line-height: 1.3;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The step body lines up under the words, not under the numeral. */
+.rd-check-body {
+  padding-left: calc(24px + var(--sp-3));
+  min-width: 0;
+}
+.rd-check-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  margin-top: var(--sp-2);
+  min-width: 0;
+}
+.rd-tools {
+  font-size: var(--fs-sm);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------- cause article */
+
+.rd-cause {
+  padding: var(--sp-5) 0 var(--sp-1);
+  border-top: 1px solid var(--line-soft);
+  scroll-margin-top: var(--rd-sticky-top);
+  min-width: 0;
+}
+.rd-cause:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.rd-cause-head {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 0 var(--sp-3);
+  align-items: baseline;
+}
+.rd-cause-head .rd-cause-title {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rd-specs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  margin-top: var(--sp-2);
+  min-width: 0;
+}
+.rd-cause-specs {
+  margin-left: calc(24px + var(--sp-3));
+}
+.rd-cause-body {
+  margin-top: var(--sp-3);
+  margin-left: calc(24px + var(--sp-3));
+  min-width: 0;
+}
+@media (max-width: 460px) {
+  /* The indent exists to hang the rank numeral; under 460px it eats the measure. */
+  .rd-cause-specs,
+  .rd-cause-body,
+  .rd-check-body {
+    margin-left: 0;
+    padding-left: 0;
+  }
+}
+.rd-section-label {
+  margin: var(--sp-4) 0 var(--sp-2);
+}
+.rd-step-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------------- hand-off */
+
+.rd-inline-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  min-width: 0;
+}
+.rd-cta-note {
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  min-width: 0;
+}
+.rd-help {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  margin-top: var(--sp-3);
+  min-width: 0;
+  border-left: 3px solid var(--cyan);
+}
+@media (min-width: 700px) {
+  .rd-help {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: var(--sp-3);
+  }
+}
+.rd-help-title {
+  font-family: var(--font-head);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  margin: 0;
+}
+.rd-help-body {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  margin: 0;
+  min-width: 0;
+}
+.rd-crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin-bottom: var(--sp-3);
+  min-width: 0;
+}
+.rd-crumb-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  text-decoration: none;
+}
+.rd-crumb-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rd-crumb-sep {
+  font-family: var(--font-mono);
+  /* `--muted` rather than `--muted-2`: the pale grey is 4.3:1 on the light paper,
+     which is under the floor for a character the reader has to see. */
+  color: var(--muted);
+}
+.rd-flag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--danger);
+  border-color: color-mix(in oklab, var(--danger) 46%, transparent);
+}
+.rd-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-2);
+  min-width: 0;
+}
+@media (min-width: 620px) {
+  .rd-more {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  }
+}
+.rd-more-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--text-2);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.rd-more-link:hover {
+  color: var(--text);
+  border-color: var(--tone, var(--line-strong));
+  background: var(--panel-2);
+}
+.rd-related {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin-top: var(--sp-3);
+  min-width: 0;
+}
+.rd-related-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: var(--sp-1) var(--sp-2);
+  max-width: 100%;
+  text-decoration: none;
+  border-color: color-mix(in oklab, var(--tone, var(--volt)) 46%, transparent);
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------- guide chrome */
+
+/* Section rhythm: one gap token between chapters, and the heading classes carry
+   their own top margin out of the shared prose sheet. */
+.rd-section {
+  /* The recorded chapter gap, not a number chosen here. */
+  margin-top: var(--sp-section);
+  scroll-margin-top: var(--rd-sticky-top);
+  min-width: 0;
+}
+.rd-prose .rd-h2 {
+  margin-top: 0;
+}
+.rd-head {
+  max-width: var(--rd-hero-w);
+  min-width: 0;
+}
+.rd-head-lede {
+  margin-top: var(--sp-3);
+}
+.rd-suspects-note,
+.rd-checks-note {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  margin: 0 0 var(--sp-3);
+  max-width: var(--measure);
+}
+.rd-suspect-cell {
+  min-width: 0;
+}
+.rd-crumb-cat {
+  color: var(--tone, var(--volt));
+}
+
+/* "Check this first" inside the start-here panel: the numeral is the same mono
+   treatment the checks use, so the two agree about what step 1 is. */
+.rd-first-check {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.rd-first-check-link {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  gap: 0 var(--sp-2);
+  align-items: baseline;
+  min-height: 44px;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text);
+  text-decoration: none;
+}
+.rd-first-check-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--tone, var(--volt));
+}
+.rd-first-check-num {
+  font-size: var(--fs-meta);
+  font-weight: 700;
+  color: var(--tone, var(--volt));
+}
+.rd-first-check-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rd-start-note {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+  max-width: var(--measure);
+}
+/* The hand-off and the "or just ask me" strip are about the shop, not about the
+   symptom, so they hold the default volt/cyan rather than inheriting the chapter's
+   hue from the article. */
+.rd-handoff {
+  --tone: var(--volt);
+  margin-top: var(--sp-5);
+}
+.rd-handoff-body {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-body);
+  line-height: 1.65;
+  max-width: var(--measure);
+}
+.rd-handoff-stops {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  max-width: var(--measure);
+}
+.rd-handoff-cta {
+  margin-top: var(--sp-3);
+}
+.rd-help-cta {
+  justify-self: start;
+  min-height: 44px;
+}
+.rd-cta-end {
+  margin-top: var(--sp-5);
+}
+.rd-form {
+  margin-top: var(--sp-5);
+  min-width: 0;
+}
+.rd-more-kicker {
+  margin: 0 0 var(--sp-3);
+}
+.rd-library-cta {
+  margin-top: var(--sp-3);
+  min-height: 44px;
+}
+.rd-gate {
+  margin-top: var(--sp-4);
+  min-width: 0;
+}
+/* A caution that lives inside a step: same signal, tighter, and it has to stay a
+   block so the list item does not fold it into the sentence above it. */
+.rd-note--step {
+  display: block;
+  margin-top: var(--sp-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+/* ------------------------------------------------------------ not-found */
+
+.rd-missing {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--sp-3);
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+}
+/* Two classes so this beats the plain `.rd-p` it sits on, whatever order the sheets
+   end up in: the not-found sentence is a note about an absence, not body copy. */
+.rd-missing .rd-p {
+  color: var(--muted);
+  max-width: 46ch;
+}
+
+/* ------------------------------------------------------------ service: hero */
+
+.rd-hero {
+  display: grid;
+  gap: var(--sp-3);
+  max-width: var(--rd-hero-w);
+  margin-bottom: var(--sp-5);
+  min-width: 0;
+}
+/* The hero sentence sits on the page background, where `--text-2` reads heavy next
+   to the display size. It carries its own colour so the shared `.muted` class is not
+   needed - unlayered rules here would beat a layered one anyway. */
+.rd-lede-row {
+  margin: 0;
+  color: var(--muted);
+}
+
+/*
+ * The Marketplace card: the photograph and the person, in two columns once there
+ * is room for both. The image box is reserved by aspect-ratio at every width, so
+ * the card never jumps when the file lands.
+ */
+.rd-who {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--cyan);
+  border-radius: var(--radius);
+}
+@media (min-width: 700px) {
+  .rd-who {
+    grid-template-columns: minmax(0, 232px) minmax(0, 1fr);
+    gap: var(--sp-4);
+  }
+}
+/*
+ * The photograph is 600×800 (`.rd-who-img` reserves that box from the file's own
+ * intrinsic ratio, so nothing shifts when it lands). On a phone it is a short
+ * landscape band above the text; once there are two columns it is the portrait it
+ * actually is.
+ */
+.rd-who-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+@media (min-width: 700px) {
+  .rd-who-img {
+    aspect-ratio: 4 / 5;
+  }
+}
+.rd-who-body {
+  display: grid;
+  gap: var(--sp-2);
+  align-content: start;
+  min-width: 0;
+}
+.rd-who-title {
+  font-family: var(--font-head);
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  margin: 0;
+}
+.rd-who-text {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+  margin: 0;
+  max-width: var(--measure);
+}
+.rd-who-note {
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+  margin: 0;
+  max-width: var(--measure);
+}
+.rd-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+  margin-top: var(--sp-1);
+  min-width: 0;
+}
+.rd-contact {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  overflow-wrap: anywhere;
+}
+.rd-contact:hover {
+  color: var(--text);
+  border-bottom-color: var(--tone, var(--volt));
+}
+/* The Marketplace link is the one contact route that leaves the site, so it is
+   ruled in the listing colour rather than being another identical link. */
+.rd-contact--alt {
+  color: var(--cyan);
+  border-bottom-color: color-mix(in oklab, var(--cyan) 42%, transparent);
+}
+
+/* "And what I work on besides" — the kicker and the vehicle chips, stacked so the
+   chip row can wrap instead of pushing the page sideways. */
+.rd-also {
+  display: grid;
+  gap: var(--sp-1);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+  min-width: 0;
+}
+
+/* Brands: a wrapped row of labels. It never scrolls sideways, so nothing on the
+   page can be dragged out of the viewport by a row of chips. */
+.rd-brands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1);
+  margin-top: var(--sp-2);
+  min-width: 0;
+}
+.rd-brand-kicker {
+  width: 100%;
+  margin: 0 0 2px;
+}
+.rd-brand {
+  font-size: var(--fs-meta);
+  text-transform: none;
+  letter-spacing: 0.01em;
+  padding: var(--sp-1) var(--sp-2);
+  min-height: 32px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* The four bench facts: one ruled strip, not four tiles. */
+.rd-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  overflow: hidden;
+  margin-bottom: var(--sp-5);
+}
+@media (min-width: 700px) {
+  .rd-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.rd-fact {
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--line-soft);
+  border-left: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.rd-fact:nth-child(-n + 2) {
+  border-top: 0;
+}
+.rd-fact:nth-child(2n + 1) {
+  border-left: 0;
+}
+@media (min-width: 700px) {
+  .rd-fact:nth-child(-n + 4) {
+    border-top: 0;
+  }
+  .rd-fact {
+    border-left: 1px solid var(--line-soft);
+  }
+  .rd-fact:first-child {
+    border-left: 0;
+  }
+}
+.rd-fact-n {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.rd-fact-l {
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  margin-top: 4px;
+}
+
+/* ---------------------------------------------------- service: price sheet */
+
+/*
+ * The price panel is the top of a work order: a rule under the header, the rate
+ * as a figure, and the two worked examples as arithmetic in aligned columns. The
+ * guarantee sits beside it, so nobody has to reach the FAQ to find out what
+ * happens if the fault comes back.
+ */
+.rd-price-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-5);
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .rd-price-grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.rd-price {
+  padding: var(--sp-4);
+  min-width: 0;
+}
+.rd-price-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-3);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--line-strong);
+  min-width: 0;
+}
+.rd-rate {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0;
+}
+.rd-rate-unit {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-weight: 500;
+}
+.rd-callout {
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 0;
+  min-width: 0;
+}
+.rd-costs-body {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+  margin: var(--sp-3) 0 0;
+  max-width: var(--measure);
+}
+.rd-costs-note {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--muted);
+  margin: var(--sp-2) 0 0;
+  max-width: var(--measure);
+}
+
+/* The sheet itself. No header row of invented column names: the job label is the
+   owner's sentence, and the arithmetic is self-evident once the operators, the
+   numbers and the total sit in their own aligned tracks. `display: contents` lets
+   the three terms join the row's grid so the plus signs and the totals line up down
+   the page, and collapses to a single left-aligned line under 620px. */
+.rd-wo {
+  list-style: none;
+  display: grid;
+  gap: 0;
+  margin: var(--sp-4) 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.rd-wo-row {
+  display: grid;
+  /* minmax(0, …) even on the content tracks: a wide mono total must be able to give
+     ground to the viewport instead of widening the page. */
+  grid-template-columns: repeat(4, minmax(0, max-content));
+  justify-content: start;
+  gap: 2px var(--sp-2);
+  align-items: baseline;
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.rd-wo-label {
+  grid-column: 1 / -1;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--text-2);
+  min-width: 0;
+  max-width: var(--measure);
+}
+.rd-wo-math {
+  display: contents;
+}
+.rd-wo-hours,
+.rd-wo-fee {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.rd-wo-op,
+.rd-wo-eq {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.rd-wo-total {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0;
+}
+@media (min-width: 620px) {
+  .rd-wo-row {
+    grid-template-columns: minmax(0, 1fr) max-content max-content max-content max-content;
+    justify-content: stretch;
+    gap: 0 var(--sp-3);
+  }
+  .rd-wo-label {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .rd-wo-total {
+    text-align: right;
+  }
+}
+.rd-wo-tail {
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  margin: var(--sp-2) 0 0;
+}
+.rd-member-flag {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text-2);
+  margin: var(--sp-3) 0 0;
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--volt);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+
+/* The guarantee, moved up from the FAQ so it is read before the form. The words
+   are the owner's, verbatim out of `copy.service.faq`. */
+.rd-guarantee {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--green);
+  border-radius: var(--radius);
+}
+.rd-guarantee-q {
+  margin: 0;
+  line-height: 1.35;
+  max-width: var(--measure);
+}
+.rd-guarantee-body {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+  margin: 0;
+  max-width: var(--measure);
+}
+
+/* ------------------------------------------------------- service: coverage */
+
+.rd-bands {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-3);
+  min-width: 0;
+}
+@media (min-width: 620px) {
+  .rd-bands {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  }
+}
+.rd-band {
+  display: grid;
+  gap: var(--sp-3);
+  align-content: start;
+  padding: var(--sp-4);
+  min-width: 0;
+}
+.rd-band-title {
+  line-height: 1.3;
+  margin: 0;
+}
+.rd-band-note {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 0;
+}
+.rd-band-list {
+  list-style: disc;
+  margin: 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-body);
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.rd-band-list li {
+  margin-bottom: var(--sp-1);
+}
+.rd-band-list li:last-child {
+  margin-bottom: 0;
+}
+.rd-band-list li::marker {
+  color: var(--tone, var(--volt));
+}
+
+.rd-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-5);
+  align-items: start;
+  margin-top: var(--sp-6);
+  min-width: 0;
+}
+@media (min-width: 940px) {
+  .rd-flow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  }
+}
+.rd-flow-col {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.rd-faq {
+  padding: var(--sp-4);
+  min-width: 0;
+}
+/* The kicker heading that opens the FAQ panel. `.t-kicker` is 12px letterspaced;
+   it is a label, so it sits tighter to the first question than a section title. */
+.rd-faq-title {
+  margin: 0 0 var(--sp-2);
+  color: var(--muted);
+}
+.rd-faq-item {
+  border-bottom: 1px solid var(--line-soft);
+}
+.rd-faq-item:last-of-type {
+  border-bottom: 0;
+}
+.rd-faq-q {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: var(--sp-2) 0;
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-head);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.rd-faq-q::-webkit-details-marker {
+  display: none;
+}
+.rd-faq-q::after {
+  content: "+";
+  margin-left: auto;
+  font-family: var(--font-mono);
+  color: var(--muted);
+  font-size: var(--fs-body);
+  line-height: 1;
+}
+.rd-faq-item[open] .rd-faq-q::after {
+  content: "−";
+}
+.rd-faq-a {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--text-2);
+  margin: 0 0 var(--sp-3);
+  max-width: var(--measure);
+}
+.rd-outro {
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  margin: 0;
+  max-width: var(--measure);
+}
+
+/* ------------------------------------------------------- photo + lightbox */
+
+.rd-ph {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  min-width: 0;
+}
+.rd-ph--wide {
+  grid-column: 1 / -1;
+}
+.rd-ph-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.rd-ph-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* Reserved box: without this, lazy images land after the text has already been
+     scrolled past and the page jumps under the reader. */
+  aspect-ratio: 4 / 3;
+  max-height: 420px;
+  object-fit: cover;
+  background: var(--well);
+}
+.rd-ph-img--compact {
+  aspect-ratio: 16 / 10;
+  max-height: 210px;
+  object-fit: contain;
+}
+.rd-ph-slot {
+  display: grid;
+  gap: var(--sp-1);
+  justify-items: center;
+  margin: var(--sp-2);
+  padding: var(--sp-5) var(--sp-3);
+  text-align: center;
+  border: 1px dashed color-mix(in oklab, var(--volt) 40%, transparent);
+  border-radius: var(--radius);
+  background: var(--well-deep);
+}
+.rd-ph-slot-title {
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--volt);
+}
+.rd-ph-slot-alt {
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  margin: 0;
+  max-width: 42ch;
+}
+.rd-ph-slot-src {
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rd-ph-cap {
+  display: grid;
+  gap: 4px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  border-top: 1px solid var(--line-soft);
+}
+.rd-ph-kind {
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tone, var(--muted));
+}
+.rd-ph-text {
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+/* A thumbnail keeps two lines of caption; the full figure keeps all of it. */
+.rd-ph-text--clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rd-ph-credit {
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+}
+
+/*
+ * The lightbox. No blur, no glass: the page behind is dimmed with an ink wash and
+ * the plate carries a flat offset, the same depth the rest of the sheet uses.
+ * Height is `svh` so a phone's collapsing browser chrome cannot crop the photo.
+ */
+.rd-lb {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  align-content: center;
+  gap: var(--sp-2);
+  padding: calc(var(--sp-4) + env(safe-area-inset-top)) var(--sp-4)
+    calc(var(--sp-4) + env(safe-area-inset-bottom));
+  background: color-mix(in oklab, var(--bg) 94%, transparent);
+  cursor: zoom-out;
+}
+.rd-lb-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  width: min(100%, 900px);
+}
+.rd-lb-stage {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  max-width: 100%;
+  cursor: default;
+}
+.rd-lb-img {
+  display: block;
+  max-width: 100%;
+  max-height: 66svh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 10px 10px 0 var(--shade);
+}
+.rd-lb-cap {
+  margin: 0;
+  max-width: 68ch;
+  text-align: center;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+.rd-lb-count {
+  margin-right: auto;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  /* The counter is optional; the bar keeps its shape without it. */
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.rd-lb-nav {
+  display: flex;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-1);
+}
+.rd-lb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-1);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--sp-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-h3);
+  line-height: 1;
+  color: var(--text);
+  background: var(--well);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.rd-lb-btn:hover {
+  background: var(--raise);
+  border-color: var(--muted-3);
+}
+.rd-lb-meta {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  width: 100%;
+}
+.rd-lb-kind {
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tone, var(--muted));
+}
+.rd-lb-credit {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------- glossary */
+
+.rd-gl {
+  position: relative;
+  display: inline;
+  min-width: 0;
+}
+.rd-gl-term {
+  font: inherit;
+  color: inherit;
+  background: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 0;
+  cursor: help;
+  line-height: inherit;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--volt) 70%, transparent);
+}
+.rd-gl-term:hover {
+  text-decoration-color: var(--volt);
+}
+/* Portalled to `<body>`, so `left`/`top`/`width` stay inline (measured geometry)
+   and every fixed value lives here. */
+.rd-gl-bubble {
+  position: fixed;
+  z-index: 80;
+  display: block;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--volt);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  box-shadow: 6px 6px 0 var(--shade);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text-2);
+  text-align: left;
+}
+.rd-gl-word {
+  display: block;
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--volt);
+  margin-bottom: var(--sp-1);
+}
+
+/* ----------------------------------------------------------- inline markup */
+
+/*
+ * Emphasis and part codes, both authored in the corpus, both handled by `Rich`.
+ * The old italic span lightened the ink by mixing towards white, which fails
+ * contrast on paper; emphasis is carried by the face alone.
+ */
+.rd-em {
+  font-style: italic;
+}
+.rd-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92em;
+  letter-spacing: 0;
+  color: var(--text);
+  white-space: nowrap;
+}
+.rd-prose-list {
+  margin: 0;
+}
+
+/* --------------------------------------------------------------- motion */
+
+/*
+ * Everything above transitions colour or opacity only. The one entrance the
+ * reading surfaces add is the lightbox plate, and it is off unless the reader has
+ * asked for motion and the OS has not asked for calm.
+ */
+@keyframes rd-plate {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rd-lb-stage {
+    animation: rd-plate 0.22s cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  }
+}
+[data-motion="off"] .rd-lb-stage,
+[data-motion="calm"] .rd-lb-stage {
+  animation: none;
+}
+
+/* Keyboard affordances on the controls this sheet introduces. The base
+   `:focus-visible` ring in `index.css` already covers links and buttons; these
+   keep the ring visible where the control is edge-to-edge. */
+.rd-faq-q:focus-visible,
+.rd-lb-btn:focus-visible,
+.rd-ph-btn:focus-visible,
+.rd-gl-term:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.rd-ph-btn:focus-visible {
+  outline-offset: -2px;
+}
+
+@media print {
+  .rd-rail,
+  .rd-lb,
+  .rd-gl-bubble {
+    display: none !important;
+  }
+  .rd-guide {
+    max-width: none;
+    padding: 0;
+  }
+  .rd-steps,
+  .rd-p,
+  .rd-lede,
+  .rd-wo-label {
+    max-width: none;
+  }
+}

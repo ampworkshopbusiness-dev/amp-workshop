@@ -41,10 +41,17 @@ export function Clamp({
       {shown.map((chunk, i) => (
         <p
           key={i}
-          className={className}
+          /*
+           * The paragraphs this button reveals arrive through the shared state-change
+           * primitive rather than with a local animation of their own: opacity only, one
+           * pass, `--amp-base` long, and the resting style is the visible one — so a reader
+           * who toggles three times in a second gets three short fades instead of a queue,
+           * and with motion off the text is simply there. Only the chunks that were hidden
+           * get it; the first paragraph is already on screen and would re-trigger.
+           */
+          className={`${className}${open && i > 0 ? " amp-swap" : ""}`}
           style={{
             margin: 0,
-            ...style,
             ...(i > 0 ? { marginTop: 10 } : null),
             ...(long && !open && i === 0
               ? {
@@ -54,6 +61,9 @@ export function Clamp({
                   overflow: "hidden",
                 }
               : null),
+            /* One spread, last. It was applied twice - before and after the clamp
+               block - so a caller passing `marginTop` silently cancelled the gutter
+               between paragraphs and the order of the two decided who won. */
             ...style,
           }}
         >
@@ -64,7 +74,8 @@ export function Clamp({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="muted"
+          aria-expanded={open}
+          className="muted amp-press"
           style={{
             background: "none",
             border: 0,

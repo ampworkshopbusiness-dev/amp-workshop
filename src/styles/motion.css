@@ -1,0 +1,328 @@
+/*
+ * ---------------------------------------------------------------------------
+ * Amp Workshop — the motion sheet.
+ * ---------------------------------------------------------------------------
+ *
+ * One vocabulary for everything that moves, so a card, a readout and a drawn
+ * mechanism are all running on the same clock and the same curve. Before this
+ * file the durations lived inline across thirteen scene files (`0.16s`, `0.34s`,
+ * `0.42s`, `0.45s`, `0.6s`, `0.9s`, `1.15s`…) and nothing shared an exit.
+ *
+ * Three rules this sheet exists to enforce:
+ *
+ * 1. COMPOSITOR ONLY. Every keyframe here animates `transform` or `opacity`,
+ *    plus `stroke-dashoffset` in the two `.amp-march` cases where the dash *is*
+ *    the mechanism (a chain, a current). Nothing here animates `width`, `height`,
+ *    `top`, `left`, `box-shadow`, `filter` or any property that can trigger
+ *    layout or a re-blur. Depth on this site is a flat offset in `--shade`; if a
+ *    transition changes a shadow, it is in the wrong file.
+ *
+ * 2. INTERRUPTIBLE, NEVER QUEUED. Every entrance here is a `fill-mode: both`
+ *    animation on a node that is *created or re-classed* for the event, and its
+ *    resting style is the finished state. Re-triggering mid-flight restarts one
+ *    animation; it cannot stack five. `Roll` does the same thing through the
+ *    Web Animations API with a single held handle for the same reason.
+ *
+ * 3. MOTION OFF STILL SHOWS EVERYTHING. Each primitive declares its *visible*
+ *    state as the base rule and the keyframe as the arrival, so removing the
+ *    animation — reduced motion, the reading-aid switch, a missing stylesheet, a
+ *    dead script — leaves the content exactly where it belongs. Content is never
+ *    hidden by default and revealed by motion; it is shown, then optionally
+ *    animated in.
+ *
+ * Token contract with the system agent (`src/index.css`): durations and easings
+ * read `--dur-fast/-base/-slow` and `--ease-out-soft`, `--ease-in-out-soft` when
+ * those exist, and fall back to the values below when they do not. The tokens have
+ * landed — `index.css:297` ships 130/190/340ms — so the fallbacks below are those
+ * same numbers, which keeps one set of durations whether this sheet is loaded after
+ * `index.css`, before it, or on its own. The whole vocabulary re-tunes from
+ * `index.css` if the tokens move.
+ */
+
+:root {
+  --amp-fast: var(--dur-fast, 130ms);
+  --amp-base: var(--dur-base, 190ms);
+  --amp-slow: var(--dur-slow, 340ms);
+
+  /* One out-curve for arrivals, one in-out for anything that goes and comes back.
+     Both are rest-to-rest: no overshoot, because nothing on a workbench bounces. */
+  --amp-out: var(--ease-out-soft, cubic-bezier(0.22, 0.7, 0.2, 1));
+  --amp-io: var(--ease-in-out-soft, cubic-bezier(0.4, 0.05, 0.2, 1));
+
+  /* A press moves the surface 1.6% and nothing else. Not a lift: a card that
+     translates on hover promises a destination, and on a phone there is no
+     pointer to read the elevation from anyway. */
+  --amp-press: scale(0.984);
+}
+
+/* ------------------------------------------------------------------ *
+ * 1. Entrance — fade and a small rise.
+ *
+ * `both` holds the first frame during a stagger delay and releases the element
+ * back to its own (visible) style at the end, so the end state is the base rule
+ * rather than a state an animation is responsible for maintaining.
+ * ------------------------------------------------------------------ */
+@keyframes amp-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.amp-enter {
+  animation: amp-enter var(--amp-slow) var(--amp-out) both;
+  animation-delay: var(--amp-delay, 0ms);
+}
+
+/* ------------------------------------------------------------------ *
+ * 2. State change — one surface becoming another. Opacity only, and short:
+ * a control that takes longer than this to answer is being doubted, not admired.
+ * ------------------------------------------------------------------ */
+@keyframes amp-swap {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.amp-swap {
+  animation: amp-swap var(--amp-base) var(--amp-out) both;
+}
+
+/* ------------------------------------------------------------------ *
+ * 3. Value tick — a figure that just moved.
+ *
+ * Shallower and faster than the entrance: a dragged slider fires this several
+ * times a second, and a tick that travels a third of its own height reads as a
+ * slot machine. `Roll` runs exactly these two values through the Web Animations
+ * API instead of this class, because a tick that is re-triggered mid-drag has to
+ * be cancelled rather than restarted, and only the script holds that handle. The
+ * travel is a fifth of an `em` — inside the line box, so nothing needs clipping
+ * and no neighbour shifts while it runs.
+ * ------------------------------------------------------------------ */
+@keyframes amp-tick {
+  from {
+    opacity: 0.35;
+    transform: translate3d(0, 0.22em, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.amp-tick {
+  display: inline-block;
+  animation: amp-tick var(--amp-fast) linear both;
+}
+
+/* ------------------------------------------------------------------ *
+ * 4. Press / hover response.
+ *
+ * Applied to real controls only. `:active` is a transform; the edge and the
+ * surface respond in `index.css`, which already transitions `border-color` and
+ * `background` at the same rate as `--amp-fast` falls back to.
+ * ------------------------------------------------------------------ */
+.amp-press {
+  /* The scene controls sat at 22px tall, under even the 24px WCAG AA floor. */
+  min-height: 44px;
+  transition: transform var(--amp-fast) var(--amp-out);
+}
+.amp-press:active {
+  transform: var(--amp-press);
+}
+
+/* ------------------------------------------------------------------ *
+ * 5. A value that just moved, and a fault that is live.
+ *
+ * These two replace the site's old habit of pulsing anything that exists.
+ * `amp-arrive` is a single pass — something changed, say so once, stop.
+ * `amp-alarm` is the only loop kept, and only for a condition that is actually
+ * asserted right now: it runs on a slow 2.2s beat so it reads as an indicator
+ * rather than as a screensaver, and it never animates a blur or a glow.
+ * ------------------------------------------------------------------ */
+@keyframes amp-arrive {
+  0% {
+    opacity: 0.2;
+    transform: translate3d(0, -2px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.amp-arrive {
+  animation: amp-arrive var(--amp-base) var(--amp-out) 1 both;
+}
+
+@keyframes amp-alarm {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.3;
+  }
+}
+.amp-alarm {
+  animation: amp-alarm 2.2s var(--amp-io) infinite;
+}
+
+/* ------------------------------------------------------------------ *
+ * 6. Scene motion that used to be SMIL.
+ *
+ * SMIL ignores `prefers-reduced-motion`, ignores the reading-aid switch and
+ * ignores `animation-play-state`; it only stops when something calls
+ * `pauseAnimations()`. Moving a repeating mechanism onto a CSS class means the
+ * guards below reach it the same way they reach everything else, and the
+ * translation runs as a composited transform instead of a per-frame attribute
+ * write on the main thread.
+ *
+ * Distances are user-space units: a scene is authored in a 320x200 viewBox, and
+ * a CSS `px` inside an SVG is one of those units.
+ * ------------------------------------------------------------------ */
+@keyframes amp-drift {
+  to {
+    transform: translate3d(var(--amp-drift-x, -320px), 0, 0);
+  }
+}
+.amp-drift {
+  animation: amp-drift var(--amp-drift-dur, 12s) linear infinite;
+}
+
+/* A chain, a current, a flow: the dash pattern is the motion, so this one
+   property is allowed to animate, and it animates alone. */
+@keyframes amp-march {
+  to {
+    stroke-dashoffset: var(--amp-march-to, -20);
+  }
+}
+.amp-march {
+  animation: amp-march var(--amp-march-dur, 1.1s) linear infinite;
+}
+
+/* Heat leaving a motor, air leaving a line: rises, so it is a translate, not a
+   `cy` write. */
+@keyframes amp-rise-off {
+  0% {
+    opacity: 0.7;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -5px, 0);
+  }
+}
+.amp-vent {
+  transform-box: fill-box;
+  animation: amp-rise-off var(--amp-vent-dur, 1.6s) var(--amp-io) infinite;
+}
+
+/* Under load. One pass when the number crosses the threshold, then it holds at
+   the heavier weight — the old version throbbed forever on a value that was not
+   changing. */
+@keyframes amp-load {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 0.55;
+    transform: none;
+  }
+}
+.amp-load {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: amp-load var(--amp-slow) var(--amp-out) 1 both;
+}
+
+/* ------------------------------------------------------------------ *
+ * 7. Scene craft that belongs to the drawing rather than to one scene.
+ *
+ * A scene scales from a 200px card to a full-width panel, so a hairline authored
+ * at one user unit is sub-pixel at one end and a bar at the other. These rules
+ * apply to the roots the scene components now mark `data-scene`, which is why
+ * they cannot leak into anything another agent owns.
+ * ------------------------------------------------------------------ */
+svg[data-scene] {
+  display: block;
+  overflow: visible;
+}
+/* Dashed guide rules are annotation, not metal: they should survive the shrink
+   to a thumbnail, and a non-scaling hairline is the only way they do. */
+svg[data-scene] [data-hairline] {
+  vector-effect: non-scaling-stroke;
+}
+
+/* ------------------------------------------------------------------ *
+ * 8. The escapes.
+ *
+ * Three of them, and all three must work: the OS setting, the site's own
+ * reading-aid levels, and `Scene`'s per-figure verdict for an off-screen
+ * preview. `animation: none` rather than a pause — a paused draw-on freezes
+ * mid-stroke, which reads as a broken picture. The base rules above already
+ * describe the finished state, so killing the animation costs nothing.
+ * ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  .amp-enter,
+  .amp-swap,
+  .amp-tick,
+  .amp-arrive,
+  .amp-alarm,
+  .amp-drift,
+  .amp-march,
+  .amp-vent,
+  .amp-load,
+  .amp-press {
+    animation: none !important;
+    transition: none !important;
+  }
+  .amp-press:active {
+    transform: none;
+  }
+}
+
+[data-motion="off"] :is(.amp-enter, .amp-swap, .amp-tick, .amp-arrive, .amp-alarm, .amp-drift, .amp-march, .amp-vent, .amp-load),
+.amp-bare[data-run="off"] :is(.amp-drift, .amp-march, .amp-vent, .amp-alarm, .amp-load) {
+  animation: none;
+}
+
+/*
+ * "Calm" and "off" are the system agent's levels, not mine, and the definitions live at
+ * `index.css:1033` and `1418`: calm drops entrances, arrivals and ambient particles while
+ * it leaves the mechanisms turning (`.vw-spin`, `.vw-dash`, `.vw-wind` all survive it), and
+ * off drops everything. Matching that here rather than inventing a stricter reading is the
+ * difference between one vocabulary and two: a reader on calm who opens the rig lab should
+ * see the same wheels turning as on the home page.
+ *
+ * So calm drops: the entrance, the arrival on a threshold, the alarm. Calm keeps the
+ * response to a touch and the tick on a number that moved, because both are feedback, not
+ * decoration — the same reason it keeps `.amp-press`.
+ */
+[data-motion="calm"] :is(.amp-arrive, .amp-alarm, .amp-load) {
+  animation: none;
+}
+[data-motion="calm"] .amp-enter {
+  animation: none;
+}
+[data-motion="off"] .amp-press {
+  transition: none;
+}
+[data-motion="off"] .amp-press:active {
+  transform: none;
+}
+
+/* ------------------------------------------------------------------ *
+ * 9. The last net.
+ *
+ * A reveal that depends on a class staying applied is a reveal that can strand
+ * content. Every primitive above is written the other way round — the base rule
+ * is the finished state — so there is nothing to rescue here, and this block is
+ * a comment on the convention rather than a rule. The one exception is
+ * `[data-fx-in="wait"]`, which `index.css` sets to `opacity: 0` and `FxLayer`
+ * owns the release of; it is outside this file and flagged to the orchestrator.
+ * ------------------------------------------------------------------ */

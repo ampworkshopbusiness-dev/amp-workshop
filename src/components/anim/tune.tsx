@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { SceneProps } from "./types";
 import { GlowFilter } from "./lighting";
 
@@ -49,7 +50,7 @@ const WHEEL = 46;
 
 const TURN = [0, 1440];
 /** A dash period is 12 + 12, and 13 of them is 312 units - one full loop of chain, no jump. */
-const CHAIN = "0;-312";
+const CHAIN_TRAVEL = { "--amp-march-to": "-312" } as CSSProperties;
 
 const orbit = (deg: number, pivot: string) => `${deg} ${pivot}`;
 const angles = (list: number[], pivot: string) => list.map((d) => orbit(d, pivot)).join(";");
@@ -100,34 +101,56 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
   const rollDur = 4 - Math.min(3, (throttleSpin ?? 0) / 34);
 
   return (
-    <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+    <svg
+      viewBox="0 0 320 200"
+      role="img"
+      aria-label={label}
+      data-scene="1"
+      focusable="false"
+    >
       <title>{label}</title>
       <defs>
         <GlowFilter id="chain-glow" stdDeviation={2} />
       </defs>
 
-      {/* Dyno speedometer in background - shows actual speed from settings or 50 mph default */}
+      {/*
+        Dyno speed readout, from the reader's own settings. The trace under it used to
+        morph on a 4s loop - a live-data squiggle drawn beside a number that is not
+        moving, which is the worst kind of decoration on a page whose whole argument is
+        that its figures are measured. The line now says what it is: the shape of a
+        pull, drawn once, at the speed the dial reads.
+      */}
       <g opacity="0.35">
-        <rect x="10" y="10" width="100" height="60" rx="4" fill="none" stroke={CYAN} strokeWidth="1.5" />
+        <rect x="10" y="10" width="100" height="60" rx="3" fill="none" stroke={CYAN} strokeWidth="1.5" />
         <text x="60" y="30" textAnchor="middle" fill={CYAN} fontSize="8" fontFamily="var(--font-mono)">MPH</text>
         <text x="60" y="50" textAnchor="middle" fill={CYAN} fontSize="16" fontFamily="var(--font-mono)" fontWeight="bold">{speedMph !== undefined ? speedMph.toFixed(1) : "50"}</text>
-        {/* Chart line showing speed variation */}
-        <path d="M15 55 Q25 52 35 54 T55 51 T75 53 T95 52" fill="none" stroke={CYAN} strokeWidth="1" opacity="0.6">
-          <animate attributeName="d" values="M15 55 Q25 52 35 54 T55 51 T75 53 T95 52;M15 54 Q25 53 35 52 T55 54 T75 51 T95 53;M15 55 Q25 52 35 54 T55 51 T75 53 T95 52" dur="4s" repeatCount="indefinite" />
-        </path>
+        <path d="M15 55 Q25 52 35 54 T55 51 T75 53 T95 52" fill="none" stroke={CYAN} strokeWidth="1" opacity="0.6" />
       </g>
 
       {/*
         Hand on the grip. A twist grip turns about the bar's own axis, so nothing here tips over -
         what moves is the tread line under the hand, which is how that rotation reads from this
         side. Its travel is two whole dash periods, so the loop has no seam.
+
+        The three travelling dashes in this drawing (grip tread, both chain runs) are a CSS class
+        rather than `<animate attributeName="stroke-dashoffset">`. A dash period is paint-only work
+        either way, but the SMIL form writes an attribute on the element every frame, and the class
+        form is the one the motion switches in `motion.css` can reach without a JS call. The
+        radius legs below stay SMIL: they are one demonstration on one 4s master clock, and moving
+        a single leg to another engine would desynchronise the gear change it is describing.
       */}
       <g transform="translate(280, 80)">
         {/* Throttle grip */}
         <rect x="-3" y="-15" width="6" height="30" rx="3" fill={STRUCT} stroke={FRAME} strokeWidth="1.5" />
-        <path d="M0 -13 V13" stroke={FRAME} strokeWidth="1.2" opacity="0.7" strokeDasharray="3 3">
-          <animate attributeName="stroke-dashoffset" values="0;-12" dur={`${rollDur}s`} calcMode="linear" repeatCount="indefinite" />
-        </path>
+        <path
+          d="M0 -13 V13"
+          stroke={FRAME}
+          strokeWidth="1.2"
+          opacity="0.7"
+          strokeDasharray="3 3"
+          className="amp-march"
+          style={{ "--amp-march-to": "-12", "--amp-march-dur": `${rollDur}s` } as CSSProperties}
+        />
         {/* Hand */}
         <ellipse cx="0" cy="-5" rx="8" ry="12" fill={STEEL} opacity="0.6" />
         <path d="M-6 -10 Q0 -15 6 -10" fill="none" stroke={FRAME} strokeWidth="1.5" />
@@ -159,18 +182,39 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
       ))}
 
       {/*
-       * The chain: two runs, each drawn the way the links travel, so one dash offset drives both.
-       * The top run pulls toward the cog, the bottom returns, and neither of them changes speed.
-       * Chain thickness scales with battery amps - more current = thicker chain.
+       * The chain: two runs, each drawn the way the links travel, so one dash offset drives
+       * both. The top run pulls toward the cog, the bottom returns, and neither of them
+       * changes speed. Chain thickness scales with battery amps - more current = thicker
+       * chain.
+       *
+       * This group lost its `filter="url(#chain-glow)"`. A Gaussian blur over a shape whose
+       * dash offset changes every frame re-runs the filter over the whole 300-unit bounding
+       * box on every frame, which is the single most expensive thing any scene here did, and
+       * it was doing it for a part that is not hot: `lighting.tsx` reserves the glow for the
+       * places where the number behind it is a temperature. The dashes read as links without
+       * help. The filter stays for the sprocket heat below, which is a temperature and is
+       * static.
        */}
-      <g stroke={VOLT} strokeWidth={chainWidth} strokeLinecap="round" strokeDasharray="12 12" filter="url(#chain-glow)" opacity="0.9">
-        <line x1="94" y1="120" x2="240" y2={130 - COG}>
+      <g stroke={VOLT} strokeWidth={chainWidth} strokeLinecap="round" strokeDasharray="12 12" opacity="0.9">
+        <line
+          x1="94"
+          y1="120"
+          x2="240"
+          y2={130 - COG}
+          className="amp-march"
+          style={{ ...CHAIN_TRAVEL, "--amp-march-dur": `${rollDur}s` } as CSSProperties}
+        >
           <animate attributeName="y1" values={ringRadius.map((r) => 138 - r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
-          <animate attributeName="stroke-dashoffset" values={CHAIN} dur={`${rollDur}s`} calcMode="linear" repeatCount="indefinite" />
         </line>
-        <line x1="240" y1={130 + COG} x2="94" y2="156">
+        <line
+          x1="240"
+          y1={130 + COG}
+          x2="94"
+          y2="156"
+          className="amp-march"
+          style={{ ...CHAIN_TRAVEL, "--amp-march-dur": `${rollDur}s` } as CSSProperties}
+        >
           <animate attributeName="y2" values={ringRadius.map((r) => 138 + r).join(";")} keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
-          <animate attributeName="stroke-dashoffset" values={CHAIN} dur={`${rollDur}s`} calcMode="linear" repeatCount="indefinite" />
         </line>
       </g>
 
@@ -195,7 +239,7 @@ export function TuneGears({ label, motorKind, sprocketRatio, tireTexture, tireDi
       <circle cx="94" cy="138" r="3.2" fill={FRAME} />
 
       {/* the bench line, so this sits in the same room as the other lab drawings */}
-      <path d="M0 176 H320" stroke={FRAME} strokeWidth="1.6" />
+      <path d="M0 176 H320" stroke={FRAME} strokeWidth="1.5" data-hairline="1" />
     </svg>
   );
 }

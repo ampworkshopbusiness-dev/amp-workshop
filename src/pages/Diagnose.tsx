@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { DiagnoseFlow } from "../components/DiagnoseFlow";
 import { symptoms, validateContent } from "../data";
+import { copy } from "../data/copy";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 
@@ -22,6 +23,9 @@ export function Diagnose() {
 
   return (
     <div className="page">
+      <header className="dx-head stack stack-2">
+        <h1 className="t-page">{copy.diagnose.h1}</h1>
+      </header>
       <DiagnoseFlow />
     </div>
   );

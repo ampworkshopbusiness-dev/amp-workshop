@@ -1,0 +1,1272 @@
+/* ---------------------------------------------------------------------------
+ * src/styles/labs.css — the lab surfaces, styled as bench instruments.
+ *
+ * Every lab is one plate with four parts, in this order: a named scale of
+ * inputs (the sliders and chip switches), a measured readout in the mono face,
+ * a drawing of why, and the consequence in plain words. Nothing here floats,
+ * glows, or frosts: depth is the `--well` → `--panel` → `--panel-2` → `--raise`
+ * ramp and hard `--shade` offsets, edges are `--line` rules and the 3px left
+ * edge that already means "state" elsewhere on the site (`.warn-box`,
+ * `.card-tint`). The eight tone hues stay where `categories.ts` put them; the
+ * only colours spent on a lab are `--volt` for the reading and `--warn` /
+ * `--danger` when the model itself says the setup is at or past a limit.
+ *
+ * Sizes come from the token sheet's ramp (`--fs-sm`, `--fs-meta`) plus two
+ * instrument steps declared here — a slider and a tile both print a measured
+ * value, and 13px of mono reads like a caption instead of a figure. No text
+ * in this file computes under 12px, and every input that iOS would zoom into
+ * is 16px. The slider is the site's worst offender (index.css clamps the
+ * native control to 28px under 560px), so it is fully redrawn here at a 44px
+ * hit area; the selector `input[type="range"].lab-range` beats that rule on
+ * specificity, so `src/index.css` stays untouched.
+ *
+ * Motion: only the computed results move — bar widths, needle-free. Entrance
+ * is the sheet's own `fx-in`. Everything is killed by `prefers-reduced-motion`
+ * and by the site's own `[data-motion="off"|"calm"]` switches.
+ * ------------------------------------------------------------------------- */
+
+:root {
+  /* The two instrument steps: a printed value, and the headline value. */
+  --lab-fs-value: 18px;
+  --lab-fs-headline: clamp(19px, 2.3vw, 22px);
+  --lab-fs-micro: 12px; /* floor for tile labels and unit tails — never below */
+  --lab-ease: cubic-bezier(0.22, 0.7, 0.2, 1);
+  --lab-dur: 0.3s;
+}
+
+/* ---------------------------------------------------------------- plate -- */
+
+.lab-plate {
+  padding: clamp(14px, 2.4vw, 20px);
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+  max-width: 100%;
+}
+.lab-head {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.lab-head-row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* The lab's own intro sentence: same size everywhere, on the ink ramp. */
+.lab-intro {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--muted);
+  max-width: var(--measure);
+}
+.lab-note {
+  margin: 0;
+  font-size: var(--fs-meta);
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: var(--measure);
+}
+/* The trust footnote: a details disclosure whose summary is itself a 44px row. */
+details.lab-note {
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+}
+.lab-summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 8px 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+/* One control column, one result column; the second never eats the first. */
+.lab-grid {
+  display: grid;
+  gap: var(--sp-4);
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  min-width: 0;
+}
+.lab-grid-wide {
+  grid-template-columns: repeat(auto-fit, minmax(min(288px, 100%), 1fr));
+}
+.lab-col {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.lab-col-results {
+  gap: var(--sp-3);
+}
+/* A plain vertical stack at plate pitch (the mods lab, which is not one panel). */
+.lab-stack {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+  max-width: 100%;
+}
+/* The mods lab's sticky drawing rail — sticky like the rig box, but bare. */
+.lab-scenerail {
+  position: sticky;
+  top: 80px;
+  z-index: 20;
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------- slider -- */
+
+/* The whole control is a <label>; nothing here is skinnier than the row it
+   sits in, which is what keeps 360px columns from bursting. */
+.lab-slider {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.lab-slider-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.lab-slider-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+}
+.lab-slider-read {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
+  font-size: var(--lab-fs-value);
+  line-height: 1.15;
+  color: var(--lab-accent, var(--volt));
+  white-space: nowrap;
+}
+.lab-slider-unit {
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+}
+.lab-slider-hint {
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--muted);
+  max-width: var(--measure);
+}
+
+/*
+ * The redrawn slider. Height 44px is the tap floor and it holds at every
+ * width, because the thumb is now drawn here rather than by the UA. Track is
+ * a gauge well, thumb is a flat wiper with a hard shade edge, and the whole
+ * thing sits on `--lab-accent` — a volt default, overridden per control only
+ * where the model encodes something by colour (the phase ceiling, the cutoff).
+ */
+input[type="range"].lab-range {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+@media (max-width: 560px) {
+  input[type="range"].lab-range {
+    height: 44px; /* beats index.css's `input[type=range] { height: 28px }` */
+  }
+}
+input[type="range"].lab-range:focus-visible {
+  outline: 2px solid var(--line-strong);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+input[type="range"].lab-range::-webkit-slider-runnable-track {
+  height: 10px;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+  background: var(--well-deep);
+  border: 1px solid var(--line);
+}
+input[type="range"].lab-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 28px;
+  margin-top: -10px; /* (track 12px box − thumb 28px) / 2, borders included */
+  border-radius: var(--radius);
+  background: var(--lab-accent, var(--volt));
+  border: 1px solid var(--line-strong);
+  box-shadow: 2px 2px 0 var(--shade);
+}
+input[type="range"].lab-range::-moz-range-track {
+  height: 10px;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+  background: var(--well-deep);
+  border: 1px solid var(--line);
+}
+input[type="range"].lab-range::-moz-range-thumb {
+  width: 16px;
+  height: 26px;
+  border-radius: var(--radius);
+  background: var(--lab-accent, var(--volt));
+  border: 1px solid var(--line-strong);
+  box-shadow: 2px 2px 0 var(--shade);
+}
+/* The ends of the scale, so a bar halfway means something. */
+.lab-range-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-micro);
+  line-height: 1.3;
+  color: var(--muted-2);
+}
+
+/* ----------------------------------------------------------------- chips */
+
+.lab-chipset {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.lab-chip {
+  padding: 8px 12px;
+  min-height: 44px; /* index.css's 44px floor only covers buttons under 560px; a bench slider is dragged at any width */
+  font-size: var(--fs-sm);
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+}
+.lab-chip.is-on {
+  background: var(--raise);
+  border-color: color-mix(in oklab, var(--lab-accent, var(--volt)) 55%, transparent);
+}
+.lab-chip-meter {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+  margin-left: 6px;
+}
+.lab-chip-label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+/* Two-line mode switches (the tuning objectives): a label and its blurb. */
+.lab-toggleset {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  min-width: 0;
+}
+.lab-toggle {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  min-height: 44px;
+  text-align: left;
+  line-height: 1.35;
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text);
+}
+.lab-toggle.is-on {
+  background: var(--raise);
+  border-color: color-mix(in oklab, var(--volt) 55%, transparent);
+}
+/* The tiny heading above a chip row ("Mode:", presets). */
+.lab-sethead {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.lab-setnote {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------- readouts */
+
+.lab-readouts {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr));
+  min-width: 0;
+}
+.lab-tile {
+  padding: 10px 12px;
+  min-width: 0;
+}
+.lab-tile-label {
+  font-family: var(--font-head);
+  font-size: var(--lab-fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lab-tile-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
+  font-size: var(--lab-fs-value);
+  line-height: 1.2;
+  margin-top: 3px;
+  color: var(--lab-tone, var(--text));
+  overflow-wrap: anywhere;
+}
+.lab-tile-value.is-lead {
+  font-size: var(--lab-fs-headline);
+}
+.lab-tile-unit {
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+}
+.lab-tile-note {
+  font-size: var(--lab-fs-micro);
+  line-height: 1.45;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.lab-tile-note b {
+  color: var(--lab-tone, var(--text));
+}
+/* A readout that spans the whole tile grid (the mods-lab bill). */
+.lab-tile-wide {
+  grid-column: 1 / -1;
+}
+
+/* The sticky answer strip both big labs keep on screen while sliders move. */
+.lab-headplate {
+  position: sticky;
+  top: 66px;
+  z-index: 30;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  background: var(--well-deep);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px;
+  box-shadow: 0 4px 0 var(--shade); /* a hard lip, not a bloom */
+}
+
+/* ------------------------------------------------ the consequence boxes -- */
+
+/*
+ * One language for "what the model concluded": a flat panel with a 3px state
+ * edge. `--lab-status` carries the code (volt = within, warn = at the edge,
+ * danger = past it), exactly as the existing coloured left borders do; the
+ * LimitLab verdict is this component, so its border stays a severity code.
+ */
+.lab-reading {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--lab-status, var(--volt));
+  background: var(--panel-2);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--lab-ink, var(--text-2));
+  min-width: 0;
+  max-width: 100%;
+}
+.lab-reading b {
+  color: var(--lab-status, var(--volt));
+}
+.lab-reading b.is-fig {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.lab-reading .lab-reading-figures {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lab-reading p {
+  margin: 0;
+}
+.lab-reading ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+}
+
+/* --------------------------------------------------------------- selects */
+
+.lab-fieldgroup {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.lab-fieldgroup-label {
+  margin: 0;
+  color: var(--muted);
+}
+select.lab-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 16px; /* iOS stops zooming the viewport at 16px */
+  font-family: inherit;
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid color-mix(in oklab, var(--lab-accent, var(--volt)) 38%, var(--line));
+}
+select.lab-select:focus-visible {
+  outline: 2px solid var(--line-strong);
+  outline-offset: 1px;
+}
+.lab-spec {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-micro);
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lab-itemnote {
+  font-size: var(--fs-meta);
+  line-height: 1.55;
+  color: var(--muted-2);
+}
+
+/* ---------------------------------------------------------------- groups */
+
+.lab-group {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.lab-group-title {
+  font-family: var(--font-head);
+  font-size: var(--lab-fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line-soft);
+  padding-bottom: 5px;
+}
+.lab-group-plate {
+  padding: 14px;
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------ charts and wells */
+
+.lab-well {
+  padding: 10px;
+  min-width: 0;
+}
+.lab-well svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lab-well-title {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+/* BuildLab's sticky rig: the drawing stays in view while the pickers scroll. */
+.lab-rigbox {
+  padding: 12px;
+  display: grid;
+  gap: 9px;
+  position: sticky;
+  top: 80px;
+  z-index: 20;
+  min-width: 0;
+}
+/* The box the animated scene sits in, and its static figure strip. */
+.lab-scenebox {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--well-deep);
+  min-width: 0;
+}
+.lab-scene-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(84px, 100%), 1fr));
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--line-soft);
+  background: var(--well-deep);
+}
+.lab-strip-cell {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  padding: 5px 7px;
+  min-width: 0;
+}
+.lab-strip-label {
+  font-family: var(--font-head);
+  font-size: var(--lab-fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lab-strip-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  color: var(--lab-tone, var(--text));
+  white-space: nowrap;
+}
+.lab-strip-unit {
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+}
+@media (min-width: 640px) {
+  /* On a bench screen the strip floats inside the drawing's lower edge; the
+     cells are opaque panels, never a blurred scrim over the artwork. */
+  .lab-scene-strip {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    border-top: 0;
+    background: transparent;
+    padding: 0;
+    pointer-events: none;
+  }
+  .lab-strip-cell {
+    background: var(--well-deep);
+  }
+}
+
+/* Legend chips for the rig drawing. */
+.lab-legend {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.lab-legend-chip {
+  font-size: var(--lab-fs-micro);
+  text-transform: none;
+  letter-spacing: 0.01em;
+  padding: 4px 9px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.lab-legend-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius);
+  background: var(--lab-swatch, var(--muted));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--lab-swatch, var(--muted)) 60%, transparent);
+  flex: none;
+}
+/* A line-key for the force chart: the colour is the trace, the key is plain text. */
+.lab-legend-rule {
+  width: 14px;
+  height: 3px;
+  border-radius: var(--radius);
+  display: inline-block;
+  flex: none;
+}
+.lab-legend-key {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* ---------------------------------------------------------- cost sheet -- */
+
+.lab-costsheet {
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.lab-cost-title {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--muted);
+}
+.lab-cost-list {
+  margin: 0;
+  display: grid;
+  gap: 7px;
+}
+.lab-cost-row {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+}
+.lab-cost-name {
+  font-size: var(--fs-sm);
+  max-width: 210px;
+  min-width: 0;
+}
+.lab-cost-sub {
+  display: block;
+  font-size: var(--lab-fs-micro);
+  line-height: 1.4;
+  color: var(--muted);
+}
+.lab-cost-fig {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.lab-cost-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.lab-cost-total-name {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+.lab-cost-total-fig {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-value);
+  color: var(--lab-tone, var(--volt));
+}
+
+/* -------------------------------------------------- the tuning ledger -- */
+
+.lab-ledger {
+  padding: 12px;
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.lab-row {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 8px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.lab-row.is-major {
+  border-top-color: var(--line);
+}
+.lab-row-head {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.lab-row-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.lab-row-flow {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.lab-deltas {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.lab-delta {
+  font-size: var(--fs-meta);
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+.lab-delta-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.lab-hints {
+  padding: 13px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.lab-hints .lab-group-title {
+  color: var(--warn);
+  border-bottom-color: color-mix(in oklab, var(--warn) 35%, var(--line-soft));
+}
+.lab-hint {
+  border: 1px solid color-mix(in oklab, var(--warn) 52%, transparent);
+  border-left: 3px solid var(--warn);
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 10px 11px;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.lab-hint-head {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.lab-hint-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.lab-hint-gain {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta);
+  color: var(--warn);
+}
+.lab-hint-move {
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.lab-hint-coupled {
+  font-size: var(--lab-fs-micro);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.lab-hint-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.lab-tag {
+  font-size: var(--lab-fs-micro);
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+.lab-miniact {
+  padding: 8px 12px;
+  min-height: 44px;
+  font-size: var(--fs-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.lab-miniact.is-try {
+  border-color: color-mix(in oklab, var(--warn) 55%, transparent);
+  color: var(--warn-soft);
+}
+.lab-miniact.is-shop {
+  border-color: color-mix(in oklab, var(--volt) 55%, transparent);
+  color: var(--volt-soft);
+}
+.lab-recipe-step {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 9px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.lab-recipe-fig {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-micro);
+  color: var(--volt);
+}
+.lab-recipe-move {
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+}
+.lab-recipe-does {
+  margin: 0;
+  font-size: var(--fs-meta);
+  line-height: 1.55;
+}
+.lab-recipe-source {
+  margin: 0;
+  font-size: var(--lab-fs-micro);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.lab-field {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.lab-field.is-hot {
+  padding: 9px 10px;
+  margin: -9px -10px;
+  border: 1px solid color-mix(in oklab, var(--warn) 58%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--warn) 8%, transparent);
+}
+
+/* --------------------------------------------------- mods-lab switches -- */
+
+.lab-modgrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 480px) {
+  .lab-modgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.lab-mod {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--lab-status, var(--line-strong));
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 11px 12px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.lab-mod-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.lab-mod-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px; /* the whole row is the tap target, not the 16px box */
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.lab-mod-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--lab-status, var(--warn));
+  flex: none;
+}
+select.lab-mod-level {
+  background: var(--well-deep);
+  color: var(--lab-ink, var(--text-2));
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  min-height: 44px;
+  font-size: 16px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+.lab-mod-levelrow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--muted);
+  padding: 6px 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+}
+.lab-mod-levelrow b {
+  color: var(--lab-ink, var(--text-2));
+}
+.lab-mod-cost {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-micro);
+  color: var(--volt);
+  white-space: nowrap;
+}
+.lab-title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  line-height: 1.32;
+}
+.lab-subtitle {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.lab-figure {
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  align-items: start;
+  min-width: 0;
+}
+/* A figure box is a captioned drawing: its kicker carries the lab's own tone. */
+.lab-figure-kicker {
+  margin: 0;
+  color: var(--tone, var(--muted));
+}
+.lab-figure .t-h3,
+.lab-figure .t-sm {
+  margin: 0;
+  max-width: none;
+}
+.lab-figure ul.list {
+  margin: 0;
+  max-width: none;
+}
+.lab-after {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.lab-cta-row {
+  display: flex;
+  gap: 10px;
+  margin-top: var(--sp-3);
+  flex-wrap: wrap;
+}
+.lab-reset {
+  padding: 10px 15px;
+  font-size: var(--fs-sm);
+  justify-self: start;
+}
+.lab-list-summary {
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.lab-list {
+  padding: 11px 15px;
+}
+.lab-list ul.list {
+  margin: 11px 0 0;
+  max-width: none;
+}
+.lab-blurb {
+  max-width: none;
+  margin: 0;
+}
+.lab-choose-title {
+  color: var(--muted);
+}
+/* The labs index page and its chooser cards: tone is set once on the card. */
+.lab-page {
+  padding-top: 34px;
+}
+.lab-card .t-kicker {
+  margin: 0;
+  color: var(--tone, var(--muted));
+}
+.lab-card .t-h3 {
+  color: var(--tone, var(--text));
+}
+.lab-rose-kicker {
+  color: var(--rose);
+}
+.lab-list-item {
+  margin: 3px 0 0;
+  max-width: none;
+}
+.lab-current-name {
+  font-weight: 600;
+}
+
+/* ------------------------------------------------ conversion surfaces -- */
+
+/* Entrance via the sheet's own keyframes, so [data-motion] can reach it —
+   an inline `animation:` cannot be escaped from, which is why this exists. */
+.lab-in {
+  animation: fx-in 0.4s var(--lab-ease) both;
+}
+.lab-cta-plate {
+  padding: 20px;
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-5);
+  border: 1px solid color-mix(in oklab, var(--tone, var(--volt)) 30%, var(--line));
+  border-left: 3px solid var(--tone, var(--volt));
+  background: var(--panel-2);
+  border-radius: var(--radius);
+}
+.lab-cta-title {
+  margin: 0;
+  color: var(--tone, var(--volt));
+}
+.lab-cta-plate p {
+  margin: 0;
+}
+.lab-sticker {
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-bottom: var(--sp-2);
+  border: 1px solid color-mix(in oklab, var(--tone, var(--volt)) 40%, var(--line));
+  border-left: 3px solid var(--tone, var(--volt));
+  background: var(--panel-2);
+  border-radius: var(--radius);
+  box-shadow: 3px 3px 0 var(--shade);
+  transition: border-color 0.16s ease;
+}
+.lab-sticker:hover {
+  border-color: var(--tone, var(--volt));
+}
+.lab-sticker-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lab-sticker-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-round);
+  background: var(--tone, var(--volt));
+  flex: none;
+}
+.lab-sticker-kicker {
+  margin: 0;
+  font-size: var(--lab-fs-micro);
+  color: var(--tone, var(--volt));
+}
+.lab-sticker-figs {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.lab-sticker-fig {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-micro);
+  font-weight: 700;
+  color: var(--text);
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.lab-sticker-unit {
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+  margin-left: 2px;
+}
+.lab-sticker-sep {
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+}
+.lab-sticker-mark {
+  margin-left: auto;
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------- throttle sticker -- */
+
+.throttle-card {
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: 7px 9px 8px;
+  touch-action: none;
+  box-shadow: 3px 3px 0 var(--shade);
+  min-width: 0;
+}
+.throttle-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.throttle-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-round);
+  background: var(--muted);
+  flex: none;
+}
+.throttle-dot.is-open {
+  background: var(--volt);
+}
+.throttle-title {
+  margin: 0;
+  font-size: var(--lab-fs-micro);
+  white-space: nowrap;
+}
+.throttle-dock {
+  margin-left: auto;
+  margin-right: -9px; /* bleed the 44px box into the card's own padding, not past its edge */
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  background: var(--well-deep);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.throttle-body {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 6px;
+  min-width: 0;
+}
+.throttle-body svg {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+}
+.throttle-track {
+  position: relative;
+  width: 44px; /* the drag bar meets the tap floor on its own */
+  min-height: 92px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in oklab, var(--volt) 30%, var(--line));
+  cursor: ns-resize;
+  flex-shrink: 0;
+}
+.throttle-thumb {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 12px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  border: 1px solid var(--line-strong);
+}
+.throttle-figures {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.throttle-figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-value);
+  color: var(--volt);
+  line-height: 1.1;
+}
+.throttle-unit,
+.throttle-pct,
+.throttle-full,
+.throttle-hint {
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+}
+.throttle-pct {
+  margin-left: auto;
+}
+.throttle-hint {
+  margin: 5px 0 0;
+  line-height: 1.4;
+}
+
+/* --------------------------------------------------------------- motion -- */
+
+/* A computed bar settling to its value explains the model; it is the one
+   thing here that moves. Geometry-only, interruptible, never hides a number:
+   where CSS geometry is unsupported the bar simply jumps, which is the
+   reduced-motion behaviour anyway. */
+.lab-bar {
+  transition:
+    width var(--lab-dur) var(--lab-ease),
+    x var(--lab-dur) var(--lab-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab-bar {
+    transition: none;
+  }
+  .lab-in {
+    animation: none;
+  }
+  .lab-sticker {
+    transition: none;
+  }
+}
+[data-motion="off"] .lab-bar,
+[data-motion="calm"] .lab-bar,
+[data-motion="off"] .lab-in,
+[data-motion="calm"] .lab-in,
+[data-motion="off"] .lab-sticker,
+[data-motion="calm"] .lab-sticker {
+  transition: none;
+  animation: none;
+}
+
+/* --------------------------------------------------- lab tab strip ergonomics */
+
+/* index.css gives `.tab` 44px only inside `.tabbox.is-nav` under 560px; the
+   lab strip is a plain `.tabbox`, so its tabs measure ~40px. Same floor here. */
+@media (max-width: 560px) {
+  .tabbox .tab {
+    min-height: 44px;
+  }
+}
+
+/* ------------------------------------------------------------ skeleton -- */
+
+.lab-skeleton {
+  padding: clamp(14px, 2.4vw, 20px);
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.lab-skeleton-head {
+  display: grid;
+  gap: 12px;
+}
+.lab-skeleton-slider {
+  display: grid;
+  gap: 6px;
+}
+.lab-skeleton-sliders {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.lab-skeleton-track {
+  height: 44px; /* the shape it stands in for: a slider at its tap size */
+}

@@ -490,8 +490,9 @@ export function NotesLayer() {
             {draft.base.leaf ? <span className="muted">{draft.base.leaf}</span> : null}
           </div>
           <textarea
-            className="amp-card-text"
-            style={{ minHeight: 96 }}
+            className="amp-card-text amp-card-compose"
+            name="note-comment"
+            aria-label="What is wrong here, or what should it become"
             value={draft.comment}
             autoFocus
             rows={4}
@@ -538,7 +539,7 @@ export function NotesLayer() {
           </label>
 
           {!docked.length ? (
-            <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>
+            <p className="muted amp-dock-empty">
               Nothing marked yet. Select words on the page and tap <b>Comment</b>, or use{" "}
               <b>Mark a box</b> to point at an image, a button or a card.
             </p>
@@ -556,6 +557,8 @@ export function NotesLayer() {
                 <p className="amp-note-quote">{n.quote}</p>
                 <textarea
                   className="amp-card-text amp-note-comment"
+                  name={`note-${n.id}`}
+                  aria-label={`Comment on note ${box?.num ? `#${box.num}` : n.kind} on ${n.route}`}
                   value={n.comment}
                   rows={3}
                   onChange={(e) => updateNote(n.id, { comment: e.target.value })}

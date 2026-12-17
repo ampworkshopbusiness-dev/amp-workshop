@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { SceneProps } from "./types";
 
 const FRAME = "var(--line-strong)";
@@ -57,27 +58,42 @@ const streaks = [
 ];
 
 /** A dash period is 30 + 24, so a 216 shift lands the pattern exactly where it began. */
-const SCROLL = "0;216";
+const SCROLL_TO = "216";
 
 const orbit = (deg: number, pivot: string) => `${deg} ${pivot}`;
 const slide = (x: number) => `${x} 0`;
 
 export function ThrottleTwist({ label }: SceneProps) {
   return (
-    <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+    <svg viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
       <title>{label}</title>
 
       <clipPath id="throttle-barrel">
         <rect x="138" y="87" width="78" height="26" rx="13" />
       </clipPath>
 
-      {/* the world dropping away below - vertical streaks showing the ground falling */}
+      {/*
+        The world dropping away below - vertical streaks showing the ground falling.
+        Their travel is the one thing in this drawing that is not on the master clock, so it is
+        the one thing written as a CSS dash march instead of SMIL: 216 units is four whole
+        periods of a 30/24 dash, which is why the loop has no seam, and each period divides the
+        3.2s master so the frame still repeats exactly. As a class it stops with the reading aids.
+      */}
       <g>
         <animate attributeName="opacity" values="0.14;0.85;0.8;0.14;0.14" keyTimes={KEYS} calcMode="spline" keySplines={SPLINES} dur={DUR} repeatCount="indefinite" />
         {streaks.map((s) => (
-          <line key={s.x} x1={s.x} y1="20" x2={s.x} y2="180" stroke={INFO} strokeWidth={s.h} strokeDasharray="30 24">
-            <animate attributeName="stroke-dashoffset" values={SCROLL} dur={s.dur} repeatCount="indefinite" />
-          </line>
+          <line
+            key={s.x}
+            x1={s.x}
+            y1="20"
+            x2={s.x}
+            y2="180"
+            stroke={INFO}
+            strokeWidth={s.h}
+            strokeDasharray="30 24"
+            className="amp-march"
+            style={{ "--amp-march-to": SCROLL_TO, "--amp-march-dur": s.dur } as CSSProperties}
+          />
         ))}
       </g>
 

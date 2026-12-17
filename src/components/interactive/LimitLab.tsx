@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { useLabField } from "../../lib/customer";
 import { copy } from "../../data/copy";
 import { packOf, packSizes } from "../../data/packs";
@@ -116,51 +116,47 @@ export function Slider({
     shown ??
     value.toLocaleString("en-US", { maximumFractionDigits: dec, minimumFractionDigits: dec });
   const money = unit.startsWith("$");
+  const end = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: dec, minimumFractionDigits: dec });
   return (
-    <label style={{ display: "grid", gap: 5 }}>
-      <span style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
-        <span style={{ fontSize: 13, fontWeight: 650, letterSpacing: "0.02em" }}>{label}</span>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: accent }}>
-          {money && <span style={{ fontSize: 11.5, color: "var(--muted)" }}>{unit}</span>}
+    <label className="lab-slider" style={{ "--lab-accent": accent } as CSSProperties}>
+      <span className="lab-slider-top">
+        <span className="lab-slider-name">{label}</span>
+        <span className="lab-slider-read">
+          {money && <span className="lab-slider-unit">{unit}</span>}
           <Roll value={shownText} />
-          {!money && <span style={{ fontSize: 11.5, color: "var(--muted)" }}> {unit}</span>}
+          {!money && <span className="lab-slider-unit"> {unit}</span>}
         </span>
       </span>
       <input
         type="range"
+        className="lab-range"
         min={min}
         max={max}
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        style={{ width: "100%", accentColor: accent, cursor: "pointer" }}
         aria-label={`${label}, ${money ? `${unit}${shownText}` : `${shownText} ${unit}`}`}
       />
-      {hint && (
-        <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>
-          {hint}
-        </span>
-      )}
+      {/* The ends of the scale, so the thumb's position means something without a guess. */}
+      <span className="lab-range-ends" aria-hidden>
+        <span>{end(min)}</span>
+        <span>{end(max)}</span>
+      </span>
+      {hint && <span className="lab-slider-hint">{hint}</span>}
     </label>
   );
 }
 
 export function Tiles({ items }: { items: { l: string; v: string; tone?: string; note?: string }[] }) {
   return (
-    <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(128px, 1fr))" }}>
+    <div className="lab-readouts">
       {items.map((t) => (
-        <div key={t.l} className="panel-flat" style={{ padding: "10px 12px" }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--muted)" }}>
-            {t.l}
-          </div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 18, marginTop: 3, color: t.tone ?? "var(--text)" }}>
+        <div key={t.l} className="panel-flat lab-tile" style={{ "--lab-tone": t.tone } as CSSProperties}>
+          <div className="lab-tile-label">{t.l}</div>
+          <div className="lab-tile-value">
             <Roll value={t.v} />
           </div>
-          {t.note && (
-            <div className="muted" style={{ fontSize: 12, marginTop: 3, lineHeight: 1.45 }}>
-              {t.note}
-            </div>
-          )}
+          {t.note && <div className="lab-tile-note">{t.note}</div>}
         </div>
       ))}
     </div>
@@ -256,12 +252,13 @@ function Chart({
       )}
 
       {/* the two ceilings, on their own scale, so they can't be confused with volts */}
+      {/* the two ceilings share one scale; the fill settles to the computed width */}
       <g transform="translate(0 160)">
         <text x={x0 - 12} y="10" fill="var(--art-3)" fontSize="7.5" fontFamily="var(--font-mono)">
           {panel.chartBattery}
         </text>
         <rect x={x0 + 56} y="3" width={120} height="9" rx="4" fill="var(--panel-2)" />
-        <rect x={x0 + 56} y="3" width={aw(demand)} height="9" rx="4" fill={battLimit < demand ? DANGER : VOLT} />
+        <rect className="lab-bar" x={x0 + 56} y="3" width={aw(demand)} height="9" rx="4" fill={battLimit < demand ? DANGER : VOLT} />
         <rect x={x0 + 56 + aw(battLimit)} y="0" width="2" height="15" fill={battLimit < demand ? DANGER : STRUCT} />
         <text x={x0 + 182} y="11" fill="var(--art-3)" fontSize="7" fontFamily="var(--font-mono)">
                     {`${battLimit}${panel.chartCapMiddle}${demand.toFixed(0)}${panel.chartCapTail}`}
@@ -271,7 +268,7 @@ function Chart({
           {panel.chartPhase}
         </text>
         <rect x={x0 + 56} y="19" width={120} height="9" rx="4" fill="var(--panel-2)" />
-        <rect x={x0 + 56} y="19" width={aw(phaseLimit)} height="9" rx="4" fill="var(--rose)" opacity="0.85" />
+        <rect className="lab-bar" x={x0 + 56} y="19" width={aw(phaseLimit)} height="9" rx="4" fill="var(--rose)" opacity="0.85" />
         <text x={x0 + 182} y="27" fill="var(--art-3)" fontSize="7" fontFamily="var(--font-mono)">
           {`${phaseLimit}${panel.chartTorqueTail}`}
         </text>
@@ -380,40 +377,32 @@ export function LimitLab() {
   }, [m, panel]);
 
   return (
-    <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
+    <div className="panel lab-plate">
       <LabResultCard id="limits" results={resultCardData} visible={touched} />
-      <header style={{ display: "grid", gap: 6 }}>
-        <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
+      <header className="lab-head">
+        <div className="lab-head-row">
           <h2 className="t-h3">{labName}</h2>
-          <span className="chip" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>
+          <span className="chip lab-tag" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>
             {panel.chip}
           </span>
         </div>
-        <p className="muted" style={{ margin: 0, fontSize: 14.6, lineHeight: 1.7, maxWidth: 660 }}>
-          {rich(panel.body)}
-        </p>
+        <p className="muted lab-intro">{rich(panel.body)}</p>
       </header>
 
       {/* Bike presets: quick-start from a common configuration */}
-      <div style={{ display: "grid", gap: 8 }}>
-        <div style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>{panel.presetsLabel}:</span>
-          <span className="muted" style={{ fontSize: 12.5 }}>{panel.presetsNote}</span>
+      <div className="lab-fieldgroup">
+        <div className="lab-sethead">
+          <span className="lab-chip-label">{panel.presetsLabel}:</span>
+          <span className="muted lab-setnote">{panel.presetsNote}</span>
         </div>
-        <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+        <div className="lab-chipset" role="group" aria-label={panel.presetsLabel}>
           {PRESETS.map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => applyPreset(p.id)}
-              className="btn"
-              style={{
-                padding: "8px 12px",
-                fontSize: 13,
-                background: presetId === p.id ? "var(--raise)" : "var(--panel)",
-                borderColor: presetId === p.id ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
-                color: "var(--text)",
-              }}
+              aria-pressed={presetId === p.id}
+              className={`btn lab-chip${presetId === p.id ? " is-on" : ""}`}
             >
               {panel.presets[p.id as keyof typeof panel.presets]}
             </button>
@@ -421,106 +410,70 @@ export function LimitLab() {
         </div>
       </div>
 
-      {/* One-line verdict: what the bike will do under these settings */}
+      {/* One-line verdict: what the bike will do under these settings. The left edge is a
+          state code (stops / runs), the same language as `.warn-box` — it stays on purpose. */}
       <div
-        className="panel-flat"
-        style={{
-          padding: "12px 16px",
-          background: m.trips ? "color-mix(in oklab, var(--danger) 12%, var(--panel))" : "color-mix(in oklab, var(--volt) 8%, var(--panel))",
-          borderLeft: `3px solid ${m.trips ? DANGER : VOLT}`,
-          fontSize: 14.5,
-          fontWeight: 600,
-          lineHeight: 1.5,
-        }}
+        className="lab-reading"
+        style={{ "--lab-status": m.trips ? DANGER : VOLT } as CSSProperties}
       >
         {verdict}
       </div>
 
       {/* Trust signal: what the model leaves out */}
-      <details style={{ fontSize: 13, lineHeight: 1.65 }}>
-        <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--muted)", marginBottom: 8 }}>
-          {panel.footnoteLead}
-        </summary>
-        <Prose text={panel.footnote} style={{ fontSize: 13, lineHeight: 1.65, marginTop: 8 }} />
+      <details className="lab-note">
+        <summary className="lab-summary">{panel.footnoteLead}</summary>
+        <Prose text={panel.footnote} className="lab-note" />
       </details>
 
       {/* Mode toggle: beginner vs advanced */}
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)" }}>Mode:</span>
+      <div className="lab-chipset lab-sethead" role="group" aria-label="Controls shown">
+        <span className="lab-chip-label">Mode:</span>
         <button
           type="button"
           onClick={() => setMode("beginner")}
-          className="btn"
-          style={{
-            padding: "6px 12px",
-            fontSize: 12.5,
-            background: mode === "beginner" ? "var(--raise)" : "var(--panel)",
-            borderColor: mode === "beginner" ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
-            color: "var(--text)",
-          }}
+          aria-pressed={mode === "beginner"}
+          className={`btn lab-chip${mode === "beginner" ? " is-on" : ""}`}
         >
           Beginner
         </button>
         <button
           type="button"
           onClick={() => setMode("advanced")}
-          className="btn"
-          style={{
-            padding: "6px 12px",
-            fontSize: 12.5,
-            background: mode === "advanced" ? "var(--raise)" : "var(--panel)",
-            borderColor: mode === "advanced" ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
-            color: "var(--text)",
-          }}
+          aria-pressed={mode === "advanced"}
+          className={`btn lab-chip${mode === "advanced" ? " is-on" : ""}`}
         >
           Advanced
         </button>
       </div>
 
-      <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(268px, 1fr))", alignItems: "start" }}>
-        <div style={{ display: "grid", gap: 14 }}>
-          <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+      <div className="lab-grid lab-grid-wide">
+        <div className="lab-col">
+          <div className="lab-chipset" role="group" aria-label="Load">
             {LOADS.map((l) => (
               <button
                 key={l.id}
                 type="button"
                 onClick={() => setLoadId(l.id)}
-                className="btn"
-                style={{
-                  padding: "8px 12px",
-                  fontSize: 13,
-                  background: l.id === loadId ? "var(--raise)" : "var(--panel)",
-                  borderColor: l.id === loadId ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
-                  color: "var(--text)",
-                }}
+                aria-pressed={l.id === loadId}
+                className={`btn lab-chip${l.id === loadId ? " is-on" : ""}`}
               >
                 {panel.loads[l.id as keyof typeof panel.loads]}
-                <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, marginLeft: 6 }}>
-                  {l.watts}W
-                </span>
+                <span className="lab-chip-meter">{l.watts}W</span>
               </button>
             ))}
           </div>
           {mode === "advanced" && (
-            <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+            <div className="lab-chipset" role="group" aria-label="Pack health" style={{ "--lab-accent": WARN } as CSSProperties}>
               {PACKS.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => setPackId(p.id)}
-                  className="btn"
-                  style={{
-                    padding: "8px 12px",
-                    fontSize: 13,
-                    background: p.id === packId ? "var(--raise)" : "var(--panel)",
-                    borderColor: p.id === packId ? `color-mix(in oklab, ${WARN} 55%, transparent)` : "var(--line)",
-                    color: "var(--text)",
-                  }}
+                  aria-pressed={p.id === packId}
+                  className={`btn lab-chip${p.id === packId ? " is-on" : ""}`}
                 >
                   {panel.packs[p.id as keyof typeof panel.packs]}
-                  <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: 11.5, marginLeft: 6 }}>
-                    {(p.r * 1000).toFixed(0)} mΩ
-                  </span>
+                  <span className="lab-chip-meter">{(p.r * 1000).toFixed(0)} mΩ</span>
                 </button>
               ))}
             </div>
@@ -576,8 +529,8 @@ export function LimitLab() {
           )}
         </div>
 
-        <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
-          <div className="panel-flat" style={{ padding: 10 }}>
+        <div className="lab-col lab-col-results">
+          <div className="panel-flat lab-well">
             <Chart
               vFull={m.vFull}
               sag={m.sag}
@@ -616,15 +569,11 @@ export function LimitLab() {
           />
 
           <div
+            className="lab-reading"
             style={{
-              border: `1px solid color-mix(in oklab, ${m.trips ? DANGER : m.capped ? WARN : VOLT} 38%, transparent)`,
-              background: `color-mix(in oklab, ${m.trips ? DANGER : m.capped ? WARN : VOLT} 8%, transparent)`,
-              borderRadius: 12,
-              padding: "12px 14px",
-              fontSize: 13.6,
-              lineHeight: 1.6,
-              color: m.trips ? "var(--danger-soft)" : m.capped ? "var(--warn-soft)" : "var(--volt-soft)",
-            }}
+              "--lab-status": m.trips ? DANGER : m.capped ? WARN : VOLT,
+              "--lab-ink": m.trips ? "var(--danger-soft)" : m.capped ? "var(--warn-soft)" : "var(--volt-soft)",
+            } as CSSProperties}
           >
             <b>{m.trips ? panel.tripsLead : m.capped ? panel.cappedLead : panel.okLead}</b>
             {m.trips

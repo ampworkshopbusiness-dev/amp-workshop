@@ -311,7 +311,7 @@ export function AreaMap({
         x: p[0],
         y: p[1],
         r: 7,
-        size: 11,
+        size: 12,
         priority: 1,
         tone: "probe",
       });
@@ -326,7 +326,7 @@ export function AreaMap({
         x: t.px[0],
         y: t.px[1],
         r: 3.4,
-        size: 11,
+        size: 12,
         priority: 2,
         tone: "town",
       });
@@ -371,7 +371,7 @@ export function AreaMap({
   ]);
 
   return (
-    <div style={{ position: "relative" }}>
+    <div className="map-frame">
       <svg
         ref={svgRef}
         viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
@@ -386,7 +386,7 @@ export function AreaMap({
           margin: "0 auto",
           aspectRatio: `${view.w} / ${view.h}`,
           background: "linear-gradient(168deg, var(--well-deep), var(--bg) 62%)",
-          borderRadius: 14,
+          borderRadius: "var(--radius)",
           border: "1px solid var(--line)",
           cursor: "crosshair",
           touchAction: "manipulation",
@@ -561,7 +561,7 @@ export function AreaMap({
           <line x1={0} y1={0} x2={barUnits} y2={0} stroke="var(--muted)" strokeWidth={u(1.4)} />
           <line x1={0} y1={u(-4)} x2={0} y2={u(4)} stroke="var(--muted)" strokeWidth={u(1.4)} />
           <line x1={barUnits} y1={u(-4)} x2={barUnits} y2={u(4)} stroke="var(--muted)" strokeWidth={u(1.4)} />
-          <text x={barUnits / 2} y={u(-6)} fill="var(--muted)" fontSize={u(11)} textAnchor="middle">
+          <text x={barUnits / 2} y={u(-6)} fill="var(--muted)" fontSize={u(12)} textAnchor="middle">
             {`${barMiles} mi`}
           </text>
         </g>
@@ -617,30 +617,22 @@ export function AreaMap({
         in a straight line. {copy.coverage.mapCurbNote}
       </p>
 
+      {/*
+        Two controls a thumb has to hit on a moving vehicle: both are 44px tall, and the
+        zoom toggle says which frame it will take you to rather than which one you are in,
+        with `aria-pressed` carrying the state for anyone reading the button out.
+      */}
       <button
         type="button"
-        className={zoomed ? "btn btn-primary" : "btn btn-ghost"}
-        style={{ position: "absolute", top: 10, right: 10, fontSize: 12.5, padding: "7px 12px" }}
+        className={zoomed ? "map-zoom btn btn-primary" : "map-zoom btn btn-ghost"}
+        aria-pressed={zoomed}
         onClick={() => setZoomed((z) => !z)}
       >
         {zoomed ? "Whole state" : "Bay Area"}
       </button>
 
       {!probe ? (
-        <p
-          className="muted"
-          style={{
-            position: "absolute",
-            left: 12,
-            top: 12,
-            margin: 0,
-            fontSize: 12,
-            background: "color-mix(in oklab, var(--bg) 76%, transparent)",
-            padding: "5px 9px",
-            borderRadius: 8,
-            pointerEvents: "none",
-          }}
-        >
+        <p className="map-hint muted" aria-hidden>
           Tap the map to measure any point
         </p>
       ) : null}

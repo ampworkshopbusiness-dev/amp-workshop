@@ -46,12 +46,12 @@ async function lookupZip(zip: string): Promise<{ label: string; lat: number; lon
   };
 }
 
-/** Tints only; the verdict words live in `copy.coverage.verdict`. */
-const VERDICT = {
-  inside: "var(--volt)",
-  edge: "var(--warn)",
-  outside: "var(--muted)",
-} as const;
+/*
+ * The band no longer picks a colour here. `hmp-band--inside|edge|outside` on the verdict box
+ * sets one `--verdict`, and the figure, the verdict word and the box's leading edge all read
+ * it, so the three of them cannot disagree the way three separate inline values could. The
+ * verdict words themselves stay in `copy.coverage.verdict`.
+ */
 
 /**
  * The drive, priced the way the shop actually charges it: the flat visit fee, or
@@ -76,37 +76,27 @@ function TravelCard({ oneWayMiles, calloutUsd, memberPlan }: { oneWayMiles: numb
   const past = drive > calloutUsd;
   const c = copy.coverage;
   return (
-    <div className="panel" style={{ padding: 16 }}>
-      <p style={{ fontSize: 14.5, fontWeight: 700, margin: 0 }}>{memberPrice ? c.memberDriveTitle : c.driveTitle}</p>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 8 }}>
-        <span
-          style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: 25,
-            fontWeight: 760,
-            letterSpacing: "-0.025em",
-            color: "var(--text)",
-          }}
-        >
+    <div className="panel hmp-cv-box">
+      <p className="hmp-cv-title">{memberPrice ? c.memberDriveTitle : c.driveTitle}</p>
+      <div className="hmp-cv-figure-row">
+        <span className="hmp-cv-figure">
           <Roll value={`$${fee}`} />
         </span>
-        <span className="muted" style={{ fontSize: 14 }}>
+        <span className="hmp-cv-unit">
           {c.driveMilesBefore} {t.roadRoundTrip.toFixed(0)} {c.driveMilesAfter}
         </span>
       </div>
-      {memberPrice && (
-        <p style={{ color: "var(--volt)", fontSize: 13.5, margin: "8px 0 0" }}>
+      {memberPrice && <p className="hmp-cv-member">
           {c.memberStandardBefore}
           {standardFee}
           {c.memberSaves}
           {standardFee - fee}
-        </p>
-      )}
-      <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.68, margin: "8px 0 0" }}>
+        </p>}
+      <p className="muted hmp-cv-body">
         {c.driveBodyBefore} {TRAVEL_MILES_PER_USD} {c.driveBodyMiddle} {ROAD_FACTOR}
         {c.driveBodyAfter}
       </p>
-      <p style={{ fontSize: 14.2, lineHeight: 1.68, margin: "9px 0 0" }}>
+      <p className="hmp-cv-body hmp-cv-body--ink">
         {past ? (
           <>
             {c.drivePastBefore}
@@ -165,20 +155,11 @@ function DropoffNote({
   const c = copy.coverage;
   const pushed = mode !== "mention";
   return (
-    <div
-      className="panel"
-      style={{
-        padding: 16,
-        // Amber, matching the curb on the map above it: one place, one color, even
-        // though the site's own accent is green.
-        borderColor: pushed ? "var(--warn)" : undefined,
-        background: pushed ? "color-mix(in oklab, var(--warn) 7%, transparent)" : undefined,
-      }}
-    >
-      <p style={{ fontSize: 14.5, fontWeight: 700, margin: 0 }}>
-        {c.dropoffTitle} {town}
-      </p>
-      <p className={pushed ? undefined : "muted"} style={{ fontSize: 14.2, lineHeight: 1.68, margin: "8px 0 0" }}>
+    <div className={`panel hmp-cv-drop${pushed ? " hmp-cv-drop--push" : ""}`}>
+      {/* Amber, matching the curb on the map above it: one place, one color, even
+          though the site's own accent is green. */}
+      <p className="hmp-cv-title">{c.dropoffTitle} {town}</p>
+      <p className={pushed ? "hmp-cv-body hmp-cv-body--ink" : "muted hmp-cv-body"}>
         {mode === "near" ? (
           <>
             {c.dropoffWhyNearBefore}
@@ -298,7 +279,7 @@ export function CoveragePanel() {
 
   return (
     <div className="wizard-grid coverage-grid">
-      <div className="coverage-map" style={{ minWidth: 0 }}>
+      <div className="coverage-map hmp-cv-map">
         <AreaMap
           base={BASE}
           dropoff={curb}
@@ -309,7 +290,7 @@ export function CoveragePanel() {
           onProbe={fromMap}
           user={user}
         />
-        <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.6, margin: "10px 0 0" }}>
+        <p className="muted hmp-cv-credit">
           {c.mapCreditBefore} {BASE.name}
           {c.mapCreditAfter}
         </p>
@@ -317,78 +298,53 @@ export function CoveragePanel() {
       </div>
 
       <aside className="coverage-side">
-        <p className="t-sm" style={{ margin: 0, maxWidth: "none" }}>
+        <p className="t-sm hmp-cv-lead">
           {s.radiusMiles} {c.milesLead} {BASE.name}
           {c.sideNoteTail}
         </p>
 
-        <form onSubmit={checkZip} className="panel" style={{ padding: 16 }}>
-          <label htmlFor="zip-check" style={{ fontSize: 14, fontWeight: 700, display: "block" }}>
+        <form onSubmit={checkZip} className="panel hmp-cv-box">
+          <label htmlFor="zip-check" className="hmp-cv-label">
             {c.zipLabel}
           </label>
-          <div style={{ display: "flex", gap: 8, marginTop: 9 }}>
+          <div className="hmp-cv-ziprow">
             <input
               id="zip-check"
+              className="hmp-cv-zip"
               value={zip}
               onChange={(e) => setZip(e.target.value.replace(/[^\d]/g, "").slice(0, 5))}
               inputMode="numeric"
               autoComplete="postal-code"
               placeholder="95032"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                background: "var(--well)",
-                border: "1px solid var(--line)",
-                borderRadius: 10,
-                color: "var(--text)",
-                fontFamily: "var(--font-mono)",
-                fontSize: 15,
-                padding: "10px 12px",
-              }}
             />
-            <button type="submit" className="btn btn-primary" disabled={zipBusy} style={{ padding: "10px 14px" }}>
+            <button type="submit" className="btn btn-primary hmp-cv-submit" disabled={zipBusy}>
               {zipBusy ? c.checking : c.checkCta}
             </button>
           </div>
-          {zipError ? (
-            <p style={{ color: "var(--danger)", fontSize: 13.5, margin: "9px 0 0" }}>{zipError}</p>
-          ) : null}
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={useMyLocation}
-            style={{ marginTop: 10, width: "100%", fontSize: 14 }}
-          >
+          {zipError ? <p className="hmp-cv-error">{zipError}</p> : null}
+          <button type="button" className="btn btn-ghost hmp-cv-gps" onClick={useMyLocation}>
             {c.gpsCta}
           </button>
-          {gpsError ? (
-            <p style={{ color: "var(--warn)", fontSize: 13.5, margin: "9px 0 0" }}>{gpsError}</p>
-          ) : null}
-          <p className="muted" style={{ fontSize: 12.6, lineHeight: 1.6, margin: "9px 0 0" }}>
-            {c.gpsNote}
-          </p>
+          {gpsError ? <p className="hmp-cv-error hmp-cv-error--warn">{gpsError}</p> : null}
+          <p className="muted hmp-cv-hint">{c.gpsNote}</p>
         </form>
 
         {band && miles !== null ? (
-          <div className="panel" key={`${probe?.source}${miles.toFixed(0)}`}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-              <span style={{ fontSize: 30, fontWeight: 780, color: VERDICT[band], letterSpacing: "-0.03em" }}>
-                {miles.toFixed(0)}
-              </span>
-              <span className="muted" style={{ fontSize: 14 }}>
+          <div className={`panel hmp-cv-box hmp-cv-verdict hmp-band--${band}`} key={`${probe?.source}${miles.toFixed(0)}`}>
+            <div className="hmp-cv-figure-row">
+              <span className="hmp-cv-miles">{miles.toFixed(0)}</span>
+              <span className="muted hmp-cv-unit">
                 {c.milesLead} {BASE.name}
               </span>
             </div>
-            <p style={{ fontSize: 15, fontWeight: 700, margin: "6px 0 0", color: VERDICT[band] }}>
-              {c.verdict[band]}
-            </p>
-            <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.68, margin: "7px 0 0" }}>
+            <p className="hmp-cv-call">{c.verdict[band]}</p>
+            <p className="muted hmp-cv-hint">
               {probe?.label} · {s.radiusMiles} {c.limitWord}
               {nearest && nearest.miles > 8
                 ? ` · ${c.nearestLead} ${nearest.name}, ${nearest.miles.toFixed(0)} ${c.milesShort}`
                 : ""}
             </p>
-            <p style={{ fontSize: 14.6, lineHeight: 1.7, margin: "10px 0 0" }}>
+            <p className="hmp-cv-action">
               {band === "inside" ? (
                 <>
                   {c.insideBefore} {s.replyPromise.toLowerCase()}.
@@ -400,7 +356,7 @@ export function CoveragePanel() {
               ) : (
                 <>
                   {c.outsideBefore}{" "}
-                  <Link to="/library" style={{ color: "var(--volt)" }}>
+                  <Link to="/library" className="hmp-link hmp-tone--volt">
                     {c.outsideLink}
                   </Link>{" "}
                   {c.outsideAfter}
@@ -409,11 +365,9 @@ export function CoveragePanel() {
             </p>
           </div>
         ) : (
-          <div className="panel">
-            <p style={{ fontSize: 14.6, fontWeight: 700, margin: 0 }}>{c.pickTitle}</p>
-            <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.68, margin: "7px 0 0" }}>
-              {c.pickBody}
-            </p>
+          <div className="panel hmp-cv-box">
+            <p className="hmp-cv-title">{c.pickTitle}</p>
+            <p className="muted hmp-cv-hint">{c.pickBody}</p>
           </div>
         )}
 
@@ -440,22 +394,19 @@ export function CoveragePanel() {
               fee={discountVisitFee(visitFee(miles, s.calloutUsd), member.active ? member.plan : null)}
             />
           ) : null}
-          <div className="panel" style={{ padding: 18 }}>
+          <div className="panel hmp-cv-book">
             <h3
-              className="t-h3"
-              style={{
-                marginBottom: 10,
-                // Amber only where the heading is naming the curb, so the color means the
-                // same thing here as it does on the map above it.
-                color:
-                  band === "outside"
-                    ? "var(--warn)"
-                    : band === "inside"
-                      ? "var(--volt)"
-                      : "var(--text)",
-              }}
+              className={`t-h3 hmp-cv-book-title${
+                band === "outside"
+                  ? " hmp-cv-book-title--outside"
+                  : band === "inside"
+                    ? " hmp-cv-book-title--inside"
+                    : ""
+              }`}
             >
-              {/* Past the line the only thing on offer is the curb, so the heading says so. */}
+              {/* Amber only where the heading is naming the curb, so the color means the
+                  same thing here as it does on the map above it. Past the line the only
+                  thing on offer is the curb, so the heading says so. */}
               {band === "inside" ? c.bookTitle : band === "outside" ? c.dropoffBookTitle : c.askTitle}
             </h3>
             <LeadForm

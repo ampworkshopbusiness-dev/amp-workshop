@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { SceneProps } from "./types";
 import { GlowFilter } from "./lighting";
 
@@ -207,8 +208,12 @@ export function Wheelie({ label }: SceneProps) {
            */}
           <rect x={ART.x} y={ART.y} width={ART.size} height={ART.size} fill={BODY} mask="url(#amp-hero-bike)" />
 
-          {/* the wheels, as they have always been drawn, so they can spin */}
-          <g className="vw-spin" style={{ animationDuration: "1.15s" }} filter="url(#wheel-glow)">
+          {/* the wheels, as they have always been drawn, so they can spin. The two
+              speeds moved to `src/styles/home.css` rather than staying an inline
+              `animationDuration`: an inline animation is unreachable from the
+              `[data-motion]` escapes, and the rear hub should already be the slower
+              thing because it carries the sprocket. */}
+          <g className="vw-spin hmp-wheel--rear" filter="url(#wheel-glow)">
             <Knobby cx={88} cy={147} r={27} />
             <circle cx="88" cy="147" r="22" fill="none" stroke={STRUCT} strokeWidth="1.6" />
             <Spokes cx={88} cy={147} inner={8} outer={21} />
@@ -216,7 +221,7 @@ export function Wheelie({ label }: SceneProps) {
             <Sprocket cx={88} cy={147} r={9} />
           </g>
           <circle cx="88" cy="147" r="3.4" fill={STEEL} />
-          <g className="vw-spin" style={{ animationDuration: "0.72s" }} filter="url(#wheel-glow)">
+          <g className="vw-spin hmp-wheel--front" filter="url(#wheel-glow)">
             <Knobby cx={222} cy={147} r={27} />
             <circle cx="222" cy="147" r="22" fill="none" stroke={STRUCT} strokeWidth="1.6" />
             <Spokes cx={222} cy={147} inner={8} outer={21} />
@@ -227,5 +232,139 @@ export function Wheelie({ label }: SceneProps) {
         </g>
       </g>
     </svg>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * The front page, opened the way the bench works.
+ *
+ * What was here instead: a bike doing a wheelie on a loop, drawn from a 21 kB PNG
+ * painted through a mask. It is a good loop and it belongs on the member page, where it
+ * marks an active plan - but on the front page it said "generated hero with a clip-art
+ * subject", and it said nothing about what happens when a rider calls. A mobile bench
+ * opens with a fault being named and a number being read, so that is what the top right
+ * cell draws now.
+ *
+ * No PNG, no SMIL. The trace is one CSS draw-on of a line that already exists in the
+ * base geometry, so `prefers-reduced-motion` and the motion switch can stop it without
+ * leaving an undrawn box (`home.css` carries both escapes and the keyframes).
+ * ------------------------------------------------------------------------- */
+
+/** The slips own ink: the metal ramp for structure, volt only where a reading is. */
+const RAIL = "var(--art-1)";
+const GRID = "var(--line-soft)";
+const FLOOR = "var(--muted-2)";
+
+/**
+ * Pack volts under load, sagging through the cutoff floor and recovering once the
+ * controller has opened the output. Shape only, no drawn numerals: an SVG that scales to
+ * its column cannot guarantee a 12px floor for text, and a figure that small is the one
+ * thing this drawing must not be. The numbers belong in the rows around it, which are
+ * real text and stay selectable.
+ */
+export function VoltSag({ label }: { label: string }) {
+  return (
+    <svg
+      className="hmp-trace"
+      viewBox="0 0 200 64"
+      role="img"
+      aria-label={label}
+      focusable="false"
+    >
+      <title>{label}</title>
+      {/* the field: three hairlines and a ruler of ticks along the rail */}
+      {[16, 30, 44].map((y) => (
+        <path key={y} d={`M6 ${y} H194`} stroke={GRID} strokeWidth="1" />
+      ))}
+      {Array.from({ length: 25 }, (_, i) => 8 + i * 8).map((x) => (
+        <path key={x} d={`M${x} 58 v4`} stroke={GRID} strokeWidth="1" />
+      ))}
+      <path d="M6 62 H194" stroke={RAIL} strokeWidth="1" />
+      {/* the cutoff floor: the number the controller is protecting itself against */}
+      <path d="M6 46 H194" stroke={FLOOR} strokeWidth="1.4" strokeDasharray="4 4" />
+      {/* volts: rests high, sags under the throttle, crosses the floor, recovers at rest */}
+      <path
+        className="hmp-trace-line"
+        d="M6 20 H26 C44 20 54 25 66 32 C78 39 86 45 96 50 L104 53 H126 L132 36 C136 25 143 20 152 19 H194"
+        pathLength={100}
+        fill="none"
+        stroke={VOLT}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* the cut itself, marked where the trace goes flat below the floor */}
+      <g className="hmp-trace-cut">
+        <path d="M104 46 V58" stroke={VOLT} strokeWidth="1" opacity="0.55" />
+        <rect x="100.5" y="42.5" width="7" height="7" fill={VOLT} />
+      </g>
+    </svg>
+  );
+}
+
+export interface SlipRow {
+  /** The field name, printed in the narrow face. */
+  k: string;
+  /** The value, verbatim from a data file - never composed here. */
+  v: string;
+  /** A code or a reading keeps the mono face; prose does not. */
+  mono?: boolean;
+}
+
+/**
+ * One intake slip: the shop and its town as the letterhead, the fields a call actually
+ * collects, the read, and whatever the page wants to hang off the bottom.
+ *
+ * It takes strings rather than reaching into `src/data` itself, because the page that owns
+ * the figures is the page that has to say where they came from.
+ */
+export function IntakeSlip({
+  shop,
+  town,
+  rows,
+  read,
+  legend,
+  foot,
+}: {
+  shop: string;
+  town: string;
+  rows: SlipRow[];
+  read: { label: string; body: string; trace: string; line: string; floor: string };
+  legend?: string;
+  foot?: ReactNode;
+}) {
+  return (
+    <div className="hmp-slip">
+      <div className="hmp-slip-head">
+        <span className="hmp-slip-id">{shop}</span>
+        <span className="hmp-slip-town">{town}</span>
+      </div>
+      <div className="hmp-rule" aria-hidden="true" />
+      <dl className="hmp-rows">
+        {rows.map((r) => (
+          <div className="hmp-row" key={r.k}>
+            <dt className="hmp-k">{r.k}</dt>
+            <dd className={r.mono ? "hmp-v hmp-v--code" : "hmp-v"}>{r.v}</dd>
+          </div>
+        ))}
+        <div className="hmp-row hmp-row--block">
+          <dt className="hmp-k">{read.label}</dt>
+          <dd className="hmp-v hmp-v--read hmp-read">
+            <VoltSag label={read.trace} />
+            <span className="hmp-legend" aria-hidden="true">
+              <span className="hmp-legend-item">
+                <span className="hmp-swatch" /> {read.line}
+              </span>
+              <span className="hmp-legend-item">
+                <span className="hmp-swatch hmp-swatch--dash" /> {read.floor}
+              </span>
+            </span>
+            <span className="hmp-read-text">{read.body}</span>
+            {legend ? <span className="hmp-foot-note">{legend}</span> : null}
+          </dd>
+        </div>
+      </dl>
+      {foot ? <div className="hmp-foot">{foot}</div> : null}
+    </div>
   );
 }

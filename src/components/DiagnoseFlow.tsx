@@ -74,58 +74,36 @@ function PickGroups({ list, onPick }: { list: Symptom[]; onPick: (s: Symptom) =>
   }, [list]);
 
   return (
-    <div style={{ display: "grid", gap: 22 }}>
+    <div className="dx-pick-list">
       {grouped.map(([catId, rows], gi) => {
         const cat = categoryById.get(catId as Symptom["categoryId"]);
         return (
           <section key={catId} className="aw-rise" style={{ "--i": gi } as CSSProperties}>
-            <h3
-              style={{
-                fontSize: 13,
-                fontWeight: 700,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                margin: "0 0 11px",
-                color: cat?.accent,
-                display: "flex",
-                gap: 8,
-                alignItems: "center",
-              }}
-            >
+            <h3 className="dx-pick-head" style={{ "--tone": cat?.accent } as CSSProperties}>
               <CategoryIcon id={catId as Symptom["categoryId"]} size={17} />
               {cat?.name}
             </h3>
-            <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill, minmax(288px, 1fr))" }}>
+            <div className="dx-pick-grid">
               {rows.map((s, li) => (
                 <button
                   key={s.id}
+                  type="button"
                   onClick={() => onPick(s)}
-                  className="panel pick-card aw-rise"
-                  style={{
-                    "--i": gi * 3 + li,
-                    "--tone": cat?.accent,
-                    textAlign: "left",
-                    padding: 15,
-                    cursor: "pointer",
-                    color: "var(--text)",
-                    font: "inherit",
-                    display: "grid",
-                    gap: 8,
-                  } as CSSProperties}
+                  className="panel pick-card dx-pick-card aw-rise"
+                  style={{ "--i": gi * 3 + li, "--tone": cat?.accent } as CSSProperties}
                 >
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <span style={{ color: cat?.accent, display: "inline-flex" }}>
+                  <div className="dx-pick-title-row">
+                    <span className="dx-pick-icon">
                       <CategoryIcon id={catId as Symptom["categoryId"]} size={19} />
                     </span>
-                    <strong style={{ fontSize: 15.5, lineHeight: 1.35, fontWeight: 660 }}>{s.title}</strong>
+                    <strong className="dx-pick-title">{s.title}</strong>
                   </div>
-                  <p className="muted" style={{ fontSize: 14, lineHeight: 1.6, margin: 0 }}>
-                    {rich(s.blurb)}
-                  </p>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <p className="muted dx-pick-blurb">{rich(s.blurb)}</p>
+                  <div className="dx-pick-meta">
                     {s.common && <Chip color={cat?.accent}>{copy.diagnose.chipCommon}</Chip>}
                     {s.urgent && <Chip color="var(--danger)">{copy.diagnose.chipUrgent}</Chip>}
-                    <span className="muted" style={{ fontSize: 12, fontFamily: "var(--font-mono)" }}>
+                    {/* The counts are data, so they get the instrument face. */}
+                    <span className="muted dx-pick-count">
                       {s.questions.length} {copy.diagnose.checksWord} · {s.causes.length}{" "}
                       {copy.diagnose.suspectsWord}
                     </span>
@@ -227,52 +205,51 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
 
   return (
     <div>
-      <div style={{ maxWidth: 460, marginBottom: 22 }}>
+      <div className="dx-pick">
+        {/*
+          The caret-grabbing `autoFocus` belongs to the approved logic pass (see the note in the
+          branch handoff), so it stays. The name does not: an unlabelled field fails 4.1.2 on its
+          own, and a placeholder is not a label — it disappears on input and is read late, if at all.
+        */}
         <input
-          className="field"
+          className="field dx-search"
+          name="symptom-search"
+          aria-label={copy.diagnose.searchLabel}
           placeholder={copy.diagnose.searchPlaceholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           autoFocus
         />
-        <p className="muted" style={{ fontSize: 13.4, marginTop: 8, lineHeight: 1.6 }}>
+        <p className="muted dx-search-hint">
           {copy.diagnose.noMatchBefore} {site.contactEmail} {copy.diagnose.noMatchAfter}
         </p>
       </div>
 
       {sentence && read?.best && (
-        <div style={{ marginBottom: 26 }}>
+        <div className="dx-guess">
           <QuickGuess sentence={sentence} read={read} onPick={onPick} />
         </div>
       )}
 
       {!listed.length && !read?.best && !extra?.length && (
-        <p className="muted" style={{ fontSize: 14 }}>
-          {copy.diagnose.noResults}
-        </p>
+        <p className="muted dx-empty">{copy.diagnose.noResults}</p>
       )}
 
-      {fromReading && (
-        <p className="muted" style={{ fontSize: 13.6, lineHeight: 1.6, margin: "0 0 14px" }}>
-          {copy.diagnose.guess.alternatesHeading}
-        </p>
-      )}
+      {fromReading && <p className="muted dx-line">{copy.diagnose.guess.alternatesHeading}</p>}
 
       <PickGroups list={listed} onPick={onPick} />
 
       {/* A line, not a veil: the reading above it stayed reachable and correct while this ran. */}
       {asking && (
-        <p className="muted" role="status" style={{ fontSize: 13.4, lineHeight: 1.6, margin: "20px 0 0" }}>
+        <p className="muted dx-line dx-line--waiting" role="status">
           {copy.diagnose.guess.modelWaiting}
         </p>
       )}
 
       {extra && extra.length > 0 && (
-        <div style={{ marginTop: 24 }}>
+        <div className="dx-extra">
           <GuessKicker text={copy.diagnose.guess.modelLabel} tone="var(--muted)" />
-          <p className="muted" style={{ fontSize: 13.6, lineHeight: 1.6, margin: "9px 0 14px", maxWidth: "66ch" }}>
-            {copy.diagnose.guess.modelNote}
-          </p>
+          <p className="muted dx-line">{copy.diagnose.guess.modelNote}</p>
           <PickGroups list={extra} onPick={onPick} />
         </div>
       )}
@@ -301,51 +278,34 @@ function QuestionCard({
   const accent = categoryById.get(symptom.categoryId)?.accent ?? "var(--volt)";
 
   return (
-    <div className="panel vw-rise" style={{ padding: 20 }} key={`${question.id}-${index}`}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 14 }}>
-        <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-          check {index + 1} / {total}
+    <div className="panel vw-rise dx-qcard" key={`${question.id}-${index}`}>
+      <div className="dx-qhead">
+        <span className="dx-count">
+          check <b>{index + 1}</b> / {total}
         </span>
         <KindBadge kind={question.kind} />
       </div>
 
-      <h2 className="t-h2">{question.prompt}</h2>
+      <h2 className="t-h2 dx-qtitle">{question.prompt}</h2>
 
-      <div
-        style={{
-          display: "grid",
-          gap: 12,
-          gridTemplateColumns: question.image && question.animation ? "repeat(auto-fit, minmax(250px, 1fr))" : "minmax(0, 1fr)",
-          marginTop: 14,
-        }}
-      >
+      <div className={`dx-qmedia${question.image && question.animation ? " dx-qmedia--pair" : ""}`}>
         {question.animation && <Scene animation={question.animation} label={question.prompt} compact />}
         {question.image && <Photo image={question.image} />}
       </div>
 
-      <div style={{ marginTop: 16 }}>
-        <span style={{ color: accent, fontWeight: 650, fontSize: 11.5, letterSpacing: "0.07em", textTransform: "uppercase", display: "block", marginBottom: 6 }}>
+      <div className="dx-why">
+        <span className="fl-label dx-why-label" style={{ "--tone": accent } as CSSProperties}>
           {copy.diagnose.whyTitle}
         </span>
-        <Clamp text={question.why} lines={2} label={copy.diagnose.moreLabel} style={{ fontSize: 15.2, lineHeight: 1.72, color: "var(--text-2)" }} />
+        <Clamp text={question.why} lines={2} label={copy.diagnose.moreLabel} className="dx-why-body" />
       </div>
 
-      <div style={{ display: "grid", gap: 16 }}>
+      <div className="dx-qbody">
         {question.safety && (
-          <div
-            style={{
-              border: "1px solid color-mix(in oklab, var(--danger) 40%, transparent)",
-              background: "color-mix(in oklab, var(--danger) 9%, transparent)",
-              borderRadius: 12,
-              padding: "12px 14px",
-              fontSize: 14.2,
-              lineHeight: 1.62,
-              color: "var(--danger-soft)",
-            }}
-          >
-            <b style={{ color: "var(--danger)" }}>{copy.diagnose.carefulLead} </b>
+          <p className="fl-note fl-note--danger">
+            <b className="fl-note-lead">{copy.diagnose.carefulLead} </b>
             {rich(question.safety)}
-          </div>
+          </p>
         )}
 
         {question.steps && (
@@ -353,37 +313,22 @@ function QuestionCard({
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
-              className="muted"
-              style={{
-                background: "none",
-                border: 0,
-                padding: 0,
-                cursor: "pointer",
-                font: "inherit",
-                fontSize: 12.5,
-                fontWeight: 650,
-                letterSpacing: "0.05em",
-                textTransform: "uppercase",
-                display: "flex",
-                alignItems: "center",
-                gap: 7,
-              }}
+              className="dx-step-toggle"
+              aria-expanded={open}
+              style={{ "--tone": accent } as CSSProperties}
             >
-              <span style={{ color: accent }}>{open ? "▾" : "▸"}</span>
+              <span className="dx-step-mark" aria-hidden>
+                {open ? "▾" : "▸"}
+              </span>
               {copy.diagnose.howToBefore} ({question.steps.length} {copy.diagnose.howToSteps})
             </button>
             {open && (
-              <ol
-                className="vw-rise mk"
-                style={{ margin: "12px 0 0", paddingLeft: 22, fontSize: 15, lineHeight: 1.72, color: "var(--text-2)" }}
-              >
+              <ol className="vw-rise mk dx-step-list">
                 {question.steps.map((step, i) => (
-                  <li key={i} style={{ marginBottom: 9 }}>
-                    {rich(step, { lead: true })}
-                  </li>
+                  <li key={i}>{rich(step, { lead: true })}</li>
                 ))}
                 {question.tools && (
-                  <li style={{ listStyle: "none", marginLeft: -20, marginTop: 10 }}>
+                  <li className="dx-step-tools">
                     <Chip>{copy.diagnose.toolsLead} {question.tools.join(" · ")}</Chip>
                   </li>
                 )}
@@ -393,42 +338,17 @@ function QuestionCard({
         )}
       </div>
 
-      <div style={{ display: "grid", gap: 8, marginTop: 18 }}>
+      {/* Ruled rows on the sheet. The hover and focus edges used to be two inline mouse
+          handlers, which meant the keyboard path changed nothing on screen. */}
+      <div className="dx-answers" style={{ "--tone": accent } as CSSProperties}>
         {question.answers.map((a) => (
-          <button
-            key={a.id}
-            onClick={() => onAnswer(a.id)}
-            className="panel-flat"
-            style={{
-              textAlign: "left",
-              padding: "13px 15px",
-              cursor: "pointer",
-              color: "var(--text)",
-              font: "inherit",
-              fontSize: 15,
-              lineHeight: 1.5,
-              transition: "border-color .15s, background .15s, transform .1s",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = `color-mix(in oklab, ${accent} 55%, transparent)`;
-              e.currentTarget.style.background = "var(--panel-2)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = "var(--line)";
-              e.currentTarget.style.background = "var(--panel)";
-            }}
-          >
+          <button key={a.id} type="button" onClick={() => onAnswer(a.id)} className="dx-ans">
             {a.label}
           </button>
         ))}
       </div>
 
-      <button
-        type="button"
-        onClick={onSkip}
-        className="muted"
-        style={{ background: "none", border: 0, cursor: "pointer", font: "inherit", fontSize: 12.5, padding: "10px 0 0" }}
-      >
+      <button type="button" onClick={onSkip} className="fl-btn-quiet dx-skip">
         {copy.diagnose.skipCta}
       </button>
     </div>
@@ -445,24 +365,12 @@ function SafetyNotes({ symptom, answers }: { symptom: Symptom; answers: Record<s
   if (!notes.length) return null;
 
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div className="dx-notes">
       {notes.map((n) => (
-        <div
-          key={n.id}
-          className="vw-rise"
-          style={{
-            border: "1px solid color-mix(in oklab, var(--warn) 40%, transparent)",
-            background: "color-mix(in oklab, var(--warn) 9%, transparent)",
-            borderRadius: 12,
-            padding: "12px 14px",
-            fontSize: 14.2,
-            lineHeight: 1.62,
-            color: "var(--warn-soft)",
-          }}
-        >
-          <b style={{ color: "var(--warn)" }}>{copy.diagnose.beforeLead} </b>
+        <p key={n.id} className="vw-rise fl-note fl-note--warn">
+          <b className="fl-note-lead">{copy.diagnose.beforeLead} </b>
           {rich(n.text)}
-        </div>
+        </p>
       ))}
     </div>
   );
@@ -484,24 +392,12 @@ function AnswerNotes({ symptom, answers }: { symptom: Symptom; answers: Record<s
   if (!notes.length) return null;
 
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div className="dx-notes">
       {notes.map((n) => (
-        <div
-          key={n.id}
-          className="vw-rise"
-          style={{
-            border: "1px solid color-mix(in oklab, var(--volt) 26%, transparent)",
-            background: "color-mix(in oklab, var(--volt) 7%, transparent)",
-            borderRadius: 12,
-            padding: "12px 14px",
-            fontSize: 14.2,
-            lineHeight: 1.62,
-            color: "var(--volt-soft)",
-          }}
-        >
-          <b style={{ color: "var(--volt)" }}>{copy.diagnose.tellsLead} </b>
+        <p key={n.id} className="vw-rise fl-note fl-note--volt">
+          <b className="fl-note-lead">{copy.diagnose.tellsLead} </b>
           {rich(n.text)}
-        </div>
+        </p>
       ))}
     </div>
   );
@@ -514,31 +410,21 @@ function CauseDetail({ cause, confidence }: { cause: Cause; confidence: number }
   const locked = !!cause.premium;
 
   return (
-    <article className="panel" style={{ padding: 20, borderColor: `color-mix(in oklab, ${accent} 28%, var(--line))` }}>
-      <header style={{ display: "grid", gap: 10, marginBottom: 16 }}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+    <article className="dx-detail" style={{ "--sev": accent } as CSSProperties}>
+      <header className="dx-detail-head">
+        <div className="dx-chips">
           <SeverityChip severity={cause.severity} />
           <DiyChip level={cause.diyLevel} />
           <Chip>{cause.timeEst}</Chip>
           <Chip color={accent}>{rangeText(cause.costEstUsd)} {copy.diagnose.inParts}</Chip>
         </div>
-        <h3 style={{ margin: 0, fontSize: 21, fontWeight: 730, lineHeight: 1.28, letterSpacing: "-0.015em" }}>
-          {cause.name}
-        </h3>
-        <p style={{ margin: 0, fontSize: 16, lineHeight: 1.62, color: "var(--text-2)", fontWeight: 550 }}>
-          {rich(cause.summary)}
-        </p>
+        <h3 className="dx-cause-title">{cause.name}</h3>
+        <p className="dx-cause-sub">{rich(cause.summary)}</p>
         <ConfidenceBar value={confidence} accent={accent} />
       </header>
 
       {cause.animation && (
-        <div
-          style={{
-            display: "grid",
-            gap: 12,
-            gridTemplateColumns: cause.image ? "repeat(auto-fit, minmax(250px, 1fr))" : "minmax(0, 1fr)",
-          }}
-        >
+        <div className={`dx-detail-media${cause.image ? " dx-detail-media--pair" : ""}`}>
           <Scene
             animation={cause.animation}
             fault={sceneFault(cause.id)}
@@ -548,39 +434,36 @@ function CauseDetail({ cause, confidence }: { cause: Cause; confidence: number }
         </div>
       )}
 
-      <section className="prose-volt" style={{ marginTop: 18 }}>
-        <h3 style={{ color: "var(--volt)" }}>{copy.diagnose.happeningTitle}</h3>
-        <Clamp text={cause.explanation} lines={4} label={copy.labels.readMore} />
+      <section className="prose-volt dx-section">
+        <h3 className="fl-label">{copy.diagnose.happeningTitle}</h3>
+        <Clamp text={cause.explanation} lines={4} label={copy.labels.readMore} className="dx-fix-body" />
       </section>
 
       {cause.fix && (
-        <section style={{ marginTop: 18 }}>
-          <h4 style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", margin: "0 0 11px", color: "var(--muted)" }}>
-            {copy.diagnose.fixTitle}
-          </h4>
-          <div style={{ display: "grid", gap: 10 }}>
+        <section className="dx-section">
+          <h4 className="fl-label">{copy.diagnose.fixTitle}</h4>
+          <div className="dx-fix">
             {cause.fix.steps.map((s, i) => (
-              <div key={i} className="panel-flat" style={{ padding: "13px 15px" }}>
-                <div style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, fontWeight: 600, color: "var(--volt)" }}>
-                    {i + 1}
-                  </span>
-                  <strong style={{ fontSize: 15.5, fontWeight: 680, lineHeight: 1.4 }}>{rich(s.title)}</strong>
+              <div key={i} className="dx-fix-step">
+                <div className="dx-fix-top">
+                  {/* A line number off the worksheet, in the instrument face. */}
+                  <span className="dx-fix-no">{i + 1}</span>
+                  <strong className="dx-fix-title">{rich(s.title)}</strong>
                 </div>
-                <Clamp text={s.body} lines={3} label={copy.diagnose.fullStepLabel} style={{ fontSize: 14.8, lineHeight: 1.7, margin: "7px 0 0", color: "var(--text-2)" }} />
+                <Clamp text={s.body} lines={3} label={copy.diagnose.fullStepLabel} className="dx-fix-body" />
                 {s.image && (
-                  <div style={{ marginTop: 10 }}>
+                  <div className="dx-fix-media">
                     <Photo image={s.image} compact />
                   </div>
                 )}
                 {s.torque && (
-                  <p style={{ fontSize: 13, margin: "9px 0 0", fontFamily: "var(--font-mono)", color: "var(--warn)" }}>
+                  <p className="dx-torque">
                     {copy.diagnose.torqueLead} {s.torque}
                   </p>
                 )}
                 {s.caution && (
-                  <p style={{ fontSize: 14.4, margin: "9px 0 0", color: "var(--danger-soft)", lineHeight: 1.65 }}>
-                    <b style={{ color: "var(--danger)" }}>{copy.diagnose.dontLead} </b>
+                  <p className="dx-caution">
+                    <b className="fl-note-lead">{copy.diagnose.dontLead} </b>
                     {rich(s.caution)}
                   </p>
                 )}
@@ -589,37 +472,24 @@ function CauseDetail({ cause, confidence }: { cause: Cause; confidence: number }
           </div>
 
           {cause.fix.parts.length > 0 && (
-            <>
-              <h4 style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", margin: "20px 0 8px", color: "var(--muted)" }}>
-                {copy.diagnose.partsTitle}
-              </h4>
+            <div className="dx-section">
+              <h4 className="fl-label">{copy.diagnose.partsTitle}</h4>
               <Disclosure />
               <PartsList parts={cause.fix.parts} />
-            </>
+            </div>
           )}
         </section>
       )}
 
       {cause.escalate && (
-        <div
-          style={{
-            marginTop: 18,
-            padding: "13px 15px",
-            borderRadius: 12,
-            border: "1px solid color-mix(in oklab, var(--warn) 35%, transparent)",
-            background: "color-mix(in oklab, var(--warn) 8%, transparent)",
-            fontSize: 14.5,
-            lineHeight: 1.65,
-            color: "var(--warn-soft)",
-          }}
-        >
-          <b>{copy.diagnose.escalateLead} </b>
+        <p className="fl-note fl-note--warn">
+          <b className="fl-note-lead">{copy.diagnose.escalateLead} </b>
           {rich(cause.escalate)}
-        </div>
+        </p>
       )}
 
       {locked && (
-        <div style={{ marginTop: 16 }}>
+        <div className="dx-lock">
           <PremiumGate
             title={`${cause.name} - ${copy.gate.titleAfter}`}
             blurb={`${copy.diagnose.gateBlurbBefore} ${
@@ -630,19 +500,13 @@ function CauseDetail({ cause, confidence }: { cause: Cause; confidence: number }
       )}
 
       {cause.relatedSymptoms?.length ? (
-        <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", marginTop: 14 }}>
-          <span className="muted" style={{ fontSize: 12.5 }}>
-            {copy.diagnose.relatedLead}
-          </span>
+        <div className="dx-related">
+          <span className="dx-related-lead">{copy.diagnose.relatedLead}</span>
           {cause.relatedSymptoms
             .map((id) => symptomById.get(id))
             .filter((x): x is Symptom => !!x)
             .map((x) => (
-              <Link
-                key={x.id}
-                to={`/guide/${x.slug}`}
-                style={{ fontSize: 13.4, color: "var(--volt)", textDecoration: "none" }}
-              >
+              <Link key={x.id} to={`/guide/${x.slug}`} className="dx-related-link">
                 {x.title}
               </Link>
             ))}
@@ -666,41 +530,79 @@ function ResultPanel({
   const [expanded, setExpanded] = useState<string | null>(table[0]?.cause.id ?? null);
   const steps = trail(symptom, { symptomId: symptom.id, answers, queue: [], servicePrompt: false });
   const top = table[0];
+  const rest = table.slice(1);
+  const sev = top ? severityOf(top.cause) : "var(--volt)";
 
   return (
-    <div style={{ display: "grid", gap: 18 }}>
-      <div className="panel vw-rise" style={{ padding: 20 }}>
-        <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
+    <div className="dx-result">
+      {/*
+        Tier one: the one suspect the whole flow was trying to name. It is the only
+        headline-sized text on the surface, it carries the severity edge, and it ends with
+        the action rather than with a number.
+      */}
+      <div className="panel fl-plate vw-rise dx-lead" style={{ "--sev": sev } as CSSProperties}>
+        <p className="dx-lead-kicker">
           {copy.diagnose.rankedBefore} {steps.length}{" "}
           {steps.length === 1 ? copy.diagnose.rankedOne : copy.diagnose.rankedMany}
-        </span>
-        <h2 className="t-h1" style={{ margin: "8px 0 6px" }}>
-          {copy.diagnose.mostLikelyBefore} {top?.cause.name}
-        </h2>
-        <p className="muted" style={{ fontSize: 14.5, margin: "0 0 18px", lineHeight: 1.65, maxWidth: "62ch" }}>
-          {copy.diagnose.bestGuess}
         </p>
+        <h2 className="dx-lead-title">{copy.diagnose.mostLikelyBefore} {top?.cause.name}</h2>
+        <div className="dx-chips">
+          {top && <SeverityChip severity={top.cause.severity} />}
+          {top && <DiyChip level={top.cause.diyLevel} />}
+          {/* The two figures the rider acts on — how long, how much — are read off an
+              instrument, not written in a sentence. */}
+          {top && (
+            <span className="dx-chip-num">
+              <Chip>{top.cause.timeEst}</Chip>
+            </span>
+          )}
+          {top && (
+            <span className="dx-chip-num">
+              <Chip color={sev}>{rangeText(top.cause.costEstUsd)} {copy.diagnose.inParts}</Chip>
+            </span>
+          )}
+        </div>
+        <p className="dx-action">{copy.diagnose.bestGuess}</p>
+      </div>
 
-        <div style={{ display: "grid", gap: 8 }}>
-          {table.map((r) => (
+      {/*
+        Tier two: everything else the evidence left in play. Same control, deliberately
+        smaller, dimmer and hung under the headline by an indent — the ranking is one list,
+        not eight equally loud cards.
+      */}
+      <div className="panel fl-plate dx-rankbox">
+        <div className="dx-rank-head">
+          <span className="fl-label">{copy.diagnose.suspectsTitle}</span>
+          <span className="dx-count">{table.length} {copy.diagnose.suspectsWord}</span>
+        </div>
+        <p className="dx-rail-note muted">{copy.diagnose.suspectsNote}</p>
+        <div className="dx-rank">
+          {top && (
+            <button
+              type="button"
+              onClick={() => setExpanded(expanded === top.cause.id ? null : top.cause.id)}
+              className="dx-row dx-row--lead"
+              aria-expanded={expanded === top.cause.id}
+              style={{ "--sev": sev } as CSSProperties}
+            >
+              <div className="dx-row-top">
+                <span className="dx-row-name">{top.cause.name}</span>
+                <SeverityChip severity={top.cause.severity} />
+              </div>
+              <ConfidenceBar value={top.confidence} accent={sev} />
+            </button>
+          )}
+          {rest.map((r) => (
             <button
               key={r.cause.id}
+              type="button"
               onClick={() => setExpanded(expanded === r.cause.id ? null : r.cause.id)}
-              style={{
-                background: expanded === r.cause.id ? "var(--panel-2)" : "transparent",
-                border: "1px solid var(--line)",
-                borderRadius: 12,
-                padding: "12px 14px",
-                cursor: "pointer",
-                textAlign: "left",
-                color: "var(--text)",
-                font: "inherit",
-                display: "grid",
-                gap: 8,
-              }}
+              className="dx-row dx-row--sub"
+              aria-expanded={expanded === r.cause.id}
+              style={{ "--sev": severityOf(r.cause) } as CSSProperties}
             >
-              <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ fontSize: 15.5, fontWeight: 630, lineHeight: 1.4 }}>{r.cause.name}</span>
+              <div className="dx-row-top">
+                <span className="dx-row-name">{r.cause.name}</span>
                 <SeverityChip severity={r.cause.severity} />
               </div>
               <ConfidenceBar value={r.confidence} accent={severityOf(r.cause)} />
@@ -716,19 +618,17 @@ function ResultPanel({
         />
       )}
 
-      <div className="panel" style={{ padding: 18 }}>
-        <h4 style={{ margin: "0 0 10px", fontSize: 12, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--muted)" }}>
-          {copy.diagnose.trailTitle}
-        </h4>
-        <ul className="mk" style={{ margin: 0, paddingLeft: 20, fontSize: 14.5, lineHeight: 1.75, color: "var(--text-2)" }}>
+      <div className="panel fl-plate dx-trail">
+        <h4 className="fl-label">{copy.diagnose.trailTitle}</h4>
+        <ul className="mk dx-trail-list">
           {steps.map(({ question, answer }) => (
-            <li key={question.id} style={{ marginBottom: 6 }}>
+            <li key={question.id}>
               {question.prompt}
-              <span className="muted"> - {answer.label}</span>
+              <span className="dx-trail-answer"> - {answer.label}</span>
             </li>
           ))}
         </ul>
-        <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
+        <div className="dx-actions">
           <button className="btn btn-ghost" onClick={() => window.print()} type="button">
             {copy.diagnose.printCta}
           </button>
@@ -751,27 +651,29 @@ function ResultPanel({
 
 function SuspectRail({ symptom, table }: { symptom: Symptom; table: Ranked[] }) {
   const accent = categoryById.get(symptom.categoryId)?.accent ?? "var(--volt)";
+  /*
+   * The rail is the running tally, not a second ranking. The leader gets the same
+   * state code as the sheet it belongs to; everything below it drops a size and a
+   * weight, so "in play but less likely" is a thing you see before you read it.
+   */
   return (
-    <aside className="panel" style={{ padding: 16, position: "sticky", top: 84 }}>
-      <h4 style={{ margin: "0 0 4px", fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: accent }}>
+    <aside className="panel dx-rail" aria-label={copy.diagnose.suspectsTitle}>
+      <h4 className="fl-label dx-rail-head" style={{ "--tone": accent } as CSSProperties}>
         {copy.diagnose.suspectsTitle}
       </h4>
-      <p className="muted" style={{ fontSize: 13.8, margin: "0 0 14px", lineHeight: 1.65 }}>
-        {copy.diagnose.suspectsNote}
-      </p>
-      <div style={{ display: "grid", gap: 11 }}>
-        {table.map((r) => (
-          <div key={r.cause.id}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 5 }}>
-              <span style={{ fontSize: 14.4, fontWeight: 600, lineHeight: 1.4 }}>{r.cause.name}</span>
+      <p className="muted dx-rail-note">{copy.diagnose.suspectsNote}</p>
+      <div className="dx-rail-list">
+        {table.map((r, i) => (
+          <div
+            key={r.cause.id}
+            className={`dx-rail-row${i === 0 ? " dx-rail-row--lead" : ""}`}
+            style={{ "--sev": severityOf(r.cause) } as CSSProperties}
+          >
+            <div className="dx-rail-top">
+              <span className="dx-rail-name">{r.cause.name}</span>
               {r.evidence !== 0 && (
                 <span
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 11,
-                    color: r.evidence > 0 ? "var(--volt)" : "var(--danger)",
-                    whiteSpace: "nowrap",
-                  }}
+                  className={`dx-rail-fig${r.evidence > 0 ? " dx-rail-fig--up" : " dx-rail-fig--down"}`}
                 >
                   {r.evidence > 0 ? "+" : ""}
                   {r.evidence}
@@ -890,107 +792,99 @@ export function DiagnoseFlow() {
   const askedCount = Object.keys(state.answers).length;
 
   const back = (
-    <button
-      onClick={() => {
-        setParams(new URLSearchParams());
-        setState(null);
-      }}
-      className="muted"
-      type="button"
-      style={{
-        background: "none",
-        border: 0,
-        cursor: "pointer",
-        font: "inherit",
-        fontSize: 13,
-        padding: 0,
-        marginBottom: 14,
-        display: "inline-flex",
-        gap: 7,
-        alignItems: "center",
-      }}
-    >
+    <button onClick={() => {
+      setParams(new URLSearchParams());
+      setState(null);
+    }} className="fl-btn-quiet dx-back" type="button">
       {copy.diagnose.backCta}
     </button>
   );
 
   const header = (
-    <div style={{ marginBottom: 18 }}>
+    <div className="dx-header">
       {back}
       <h1 className="t-h1">{symptom.title}</h1>
-      <p className="muted" style={{ fontSize: 15.5, margin: "10px 0 0", lineHeight: 1.68, maxWidth: 640 }}>
-        {rich(symptom.blurb)}
-      </p>
+      <p className="muted dx-blurb">{rich(symptom.blurb)}</p>
     </div>
   );
 
   if (state.safetyStop) {
     return (
-      <div>
+      <div className="dx-shell">
         {header}
-        <div
-          className="panel vw-rise"
-          style={{
-            padding: 22,
-            borderColor: "color-mix(in oklab, var(--danger) 45%, transparent)",
-            background: "linear-gradient(180deg, color-mix(in oklab, var(--danger) 11%, var(--panel)), var(--panel))",
-          }}
-        >
-          <span className="chip" style={{ color: "var(--danger)", borderColor: "var(--danger)" }}>
-            {copy.diagnose.stopChip}
-          </span>
-          <h2 className="t-h2" style={{ margin: "13px 0 10px" }}>
-            {copy.diagnose.stopTitle}
-          </h2>
-          <p style={{ fontSize: 16.5, lineHeight: 1.72, margin: 0, color: "var(--danger-soft)", maxWidth: "64ch" }}>
-            {rich(state.safetyStop.message)}
-          </p>
+        <div className="panel vw-rise dx-stop">
+          <span className="chip dx-stop-chip">{copy.diagnose.stopChip}</span>
+          <h2 className="t-h2 dx-stop-title">{copy.diagnose.stopTitle}</h2>
+          <p className="dx-stop-body">{rich(state.safetyStop.message)}</p>
         </div>
-        <div style={{ marginTop: 18 }}>
-          <LeadForm
-            symptomId={symptom.id}
-            suspectId={table[0]?.cause.id}
-            compact
-            context={`Symptom: ${symptom.title}\nFlagged as a safety stop.`}
-          />
-        </div>
-        <div style={{ marginTop: 14 }}>
-          <button className="btn btn-ghost" onClick={restart} type="button">
-            {copy.diagnose.stopCta}
-          </button>
-        </div>
+        <LeadForm
+          symptomId={symptom.id}
+          suspectId={table[0]?.cause.id}
+          compact
+          context={`Symptom: ${symptom.title}\nFlagged as a safety stop.`}
+        />
+        <button className="btn btn-ghost dx-stop-cta" onClick={restart} type="button">
+          {copy.diagnose.stopCta}
+        </button>
       </div>
     );
   }
 
   if (!question) {
     return (
-      <div style={{ display: "grid", gap: 22, gridTemplateColumns: "minmax(0, 1fr)" }}>
-        <div>
-          {header}
-          <SafetyNotes symptom={symptom} answers={state.answers} />
-          <div style={{ marginTop: 16 }}>
-            <ResultPanel symptom={symptom} table={table} answers={state.answers} onRestart={restart} />
-          </div>
-        </div>
+      <div className="dx-shell">
+        {header}
+        <SafetyNotes symptom={symptom} answers={state.answers} />
+        <ResultPanel symptom={symptom} table={table} answers={state.answers} onRestart={restart} />
       </div>
     );
   }
 
+  /*
+   * The worksheet. Every tick is one check on this symptom's flow, and its state comes from
+   * the engine's own bookkeeping: answered, not reached yet, the one on screen, or skipped.
+   * A skip leaves a mark instead of silently shortening the bar, so a rider can see what the
+   * ranking was built without.
+   */
+  const flowIds = symptom.flow ?? symptom.questions.map((q) => q.id);
+  const total = flowIds.length;
+  const ticks = flowIds.map((id) => {
+    if (state.answers[id]) return { id, cls: "is-done" };
+    if (id === question.id) return { id, cls: "is-now" };
+    if (!state.queue.includes(id)) return { id, cls: "is-skipped" };
+    return { id, cls: "" };
+  });
+
   return (
-    <div>
+    <div className="dx-shell">
       {header}
-      <div className="wizard-grid" style={{ gap: 20 }}>
-        <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
-          <div style={{ height: 3, background: "var(--panel-2)", borderRadius: 99, overflow: "hidden" }}>
+      <div className="wizard-grid">
+        <div className="dx-col">
+          <div className="dx-progress" style={{ "--tone": accent } as CSSProperties}>
+            <span className="dx-count">
+              check <b>{askedCount + 1}</b> / {total}
+            </span>
             <div
-              style={{
-                height: "100%",
-                width: `${Math.min(100, (askedCount / (symptom.flow?.length ?? symptom.questions.length)) * 100)}%`,
-                background: accent,
-                transition: "width .4s cubic-bezier(.22,1,.36,1)",
-              }}
-            />
+              className="dx-ticks"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={total}
+              aria-valuenow={askedCount}
+              aria-valuetext={`check ${askedCount + 1} / ${total}`}
+              style={{ "--n": total } as CSSProperties}
+            >
+              {ticks.map((t, i) => (
+                <span key={t.id} className={`dx-tick ${t.cls}`} style={{ "--i": i } as CSSProperties} />
+              ))}
+            </div>
+            <span className="dx-progress-line" aria-hidden>
+              <span
+                style={{
+                  "--pct": `${Math.min(100, (askedCount / total) * 100)}%`,
+                  "--tone": accent,
+                } as CSSProperties}
+              />
+            </span>
           </div>
           <SafetyNotes symptom={symptom} answers={state.answers} />
           <AnswerNotes symptom={symptom} answers={state.answers} />
@@ -1010,25 +904,25 @@ export function DiagnoseFlow() {
               persist(next);
             }}
           />
-          <details className="panel-flat" style={{ padding: "12px 14px" }}>
-            <summary style={{ cursor: "pointer", fontSize: 13.8, fontWeight: 620 }}>
-              {copy.diagnose.orderTitle}
+          <details className="panel-flat dx-order">
+            <summary>
+              <span className="fl-label">{copy.diagnose.orderTitle}</span>
             </summary>
-            <Prose text={copy.diagnose.orderBody} className="muted" style={{ fontSize: 14.2, lineHeight: 1.7, margin: "10px 0 0" }} />
+            <div className="dx-order-body">
+              <Prose text={copy.diagnose.orderBody} className="muted" />
+            </div>
           </details>
         </div>
 
-        <div style={{ minWidth: 0 }}>
+        <div className="dx-col">
           <SuspectRail symptom={symptom} table={table} />
           {state.servicePrompt && (
-            <div style={{ marginTop: 16 }}>
-              <LeadForm
-                symptomId={symptom.id}
-                suspectId={table[0]?.cause.id}
-                compact
-                context={`Symptom: ${symptom.title}`}
-              />
-            </div>
+            <LeadForm
+              symptomId={symptom.id}
+              suspectId={table[0]?.cause.id}
+              compact
+              context={`Symptom: ${symptom.title}`}
+            />
           )}
         </div>
       </div>

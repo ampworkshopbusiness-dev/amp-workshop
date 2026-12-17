@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import type { FrameBody } from "../../data/types";
 import type { BuildRigSpec, SceneProps } from "./types";
 import { TRACES, type FrameTrace } from "./traces";
 import { GlowFilter } from "./lighting";
+import { useReplay } from "./kit";
 
 const FRAME = "var(--line-strong)";
 const STRUCT = "var(--art-2)";
@@ -239,7 +240,7 @@ const crank = (c: Point) => (
  * sized by its rating exactly as the hub is. The sprockets are drawn in proportion to
  * the casing and are not a gearing claim - `tune.tsx` is where a ratio is drawn to scale.
  */
-const midDrive = (g: Geo, watts: number, tone: string, glow: number) => {
+const midDrive = (g: Geo, watts: number, tone: string, glow: number, rolling: boolean) => {
   const c = g.drive;
   const casingR = Math.max(9, Math.min(17, 8 + watts / 900));
   /* A real chainring is wider than the motor is, which is what makes the two read apart. */
@@ -262,13 +263,19 @@ const midDrive = (g: Geo, watts: number, tone: string, glow: number) => {
           key={sign}
           d={run(sign)}
           stroke={STEEL}
-          strokeWidth="1.7"
+          strokeWidth="1.5"
           strokeDasharray="2.4 1.6"
           fill="none"
           strokeLinecap="round"
-        >
-          <animate attributeName="stroke-dashoffset" values="0;4" dur="0.45s" repeatCount="indefinite" />
-        </path>
+          /*
+           * Chain links are a dash pattern, so the only honest motion available is the
+           * pattern travelling - and it travels exactly one period (2.4 + 1.6) per cycle,
+           * which is why the loop has no step in it. Gated on the wheels actually turning:
+           * a parked bike with a creeping chain is the drawing disagreeing with the throttle.
+           */
+          className={rolling ? "amp-march" : undefined}
+          style={{ "--amp-march-to": "4", "--amp-march-dur": "0.45s" } as CSSProperties}
+        />
       ))}
       {/* the rear sprocket: plain steel, because nothing electrical lives on the axle */}
       <circle cx={g.rearAxle.x} cy={g.rearAxle.y} r={cogR} fill="var(--well-deep)" stroke={STEEL} strokeWidth="1.6" />
@@ -276,7 +283,15 @@ const midDrive = (g: Geo, watts: number, tone: string, glow: number) => {
       <circle cx={c.x} cy={c.y} r={ringR} fill="none" stroke={STEEL} strokeWidth="2.2" strokeDasharray="1.7 1.3" />
       {/* the motor casing, sized and heated by its rating exactly as the hub is */}
       <circle cx={c.x} cy={c.y} r={casingR + 9} fill={tone} opacity={glow * 0.28} filter="url(#hub-glow)" />
-      <circle cx={c.x} cy={c.y} r={casingR} fill="var(--well-deep)" stroke={tone} strokeWidth="2.6" opacity={0.5 + glow * 0.5} />
+      <circle
+        cx={c.x}
+        cy={c.y}
+        r={casingR}
+        fill="var(--well-deep)"
+        stroke={tone}
+        strokeWidth={(2.2 + glow * 1.6).toFixed(2)}
+        opacity={0.5 + glow * 0.5}
+      />
       <circle cx={c.x} cy={c.y} r="3.2" fill={tone} />
     </g>
   );
@@ -602,11 +617,15 @@ const band = (step: number, travel: number) =>
  * what each one stands for, and the pack's tint is its *volts*, not its quality - a
  * 96V pack is not a better pack, it is a more dangerous one.
  *
- * The bounce is one 2.6s cycle: the frame drops onto the wheels by the picked travel,
- * recovers partway, drops again, and returns to exactly the frame it started from.
+ * The bounce is one 1.7s settle, fired when the rig is actually on screen: the frame drops
+ * onto the wheels by the picked travel, recovers partway, drops smaller, and comes to rest on
+ * the pose every measurement in the drawing is taken from. Fired from `useReplay` rather than
+ * looping, so a reader who changes the travel slider sees the new travel instead of waiting to
+ * catch the right phase of a permanent bounce.
  */
 export function BuildRig({ label, rig }: SceneProps) {
   const r = rig;
+  const { host, replay } = useReplay();
   const wheelR = r ? Math.max(30, Math.min(52, (r.tireDiameterIn / REF_D) * REF_R)) : REF_R;
   const frontWheelR = r?.frontTireDiameterIn
     ? Math.max(20, Math.min(52, (r.frontTireDiameterIn / REF_D) * REF_R))
@@ -632,6 +651,15 @@ export function BuildRig({ label, rig }: SceneProps) {
      bike at rest rather than hanging at full extension. */
   const sag = drop / 3;
   const bounce = spinning && (drop > 0 || rearDrop > 0);
+
+  /*
+   * The settle re-fires when the travel that produced it changes, which is the only moment a
+   * reader has reason to watch for it again. Without this, moving the fork slider from 80 mm to
+   * 160 mm quietly redraws a bigger drop with nothing ever demonstrating it.
+   */
+  useEffect(() => {
+    if (bounce) replay();
+  }, [drop, rearDrop, bounce, replay]);
   /* The box: width from watt-hours, so a 500Wh pack is visibly smaller than a 2.5 kWh one. */
   const packW = r ? Math.max(15, Math.min(52, 12 + Math.sqrt(Math.max(0, r.wattHours)) / 3.2)) : 24;
   const packTone = r ? packTint(r.volts) : CYAN;
@@ -699,7 +727,16 @@ export function BuildRig({ label, rig }: SceneProps) {
   const body = BODIES[bodyId];
 
   return (
-    <svg viewBox="0 0 320 200" role="img" aria-label={label}>
+    <svg
+      ref={host}
+      viewBox="0 0 320 200"
+      role="img"
+      aria-label={label}
+      /* The scene hooks `motion.css` keys off, declared rather than added after paint so the
+         prerendered page and the hydrated one draw the same picture. */
+      data-scene="1"
+      focusable="false"
+    >
       <title>{label}</title>
       <defs>
         <GlowFilter id="hub-glow" stdDeviation={4} />
@@ -716,10 +753,20 @@ export function BuildRig({ label, rig }: SceneProps) {
       <circle cx="280" cy="35" r="18" fill="var(--volt)" opacity="0.6" />
       <circle cx="280" cy="35" r="12" fill="var(--volt)" opacity="0.8" />
       
-      {/* Moving clouds */}
+      {/*
+        Moving scenery. This is depth, not a screensaver: the bands only travel while
+        `spinning` says the wheels are, and their speeds are the actual parallax order.
+        They run as CSS transforms rather than SMIL for two reasons. `animateTransform`
+        writes a transform attribute on the main thread every frame for a group holding
+        eleven drawn shapes, and it is invisible to `prefers-reduced-motion` and to the
+        reading-aid switch, which `motion.css` reaches. `--amp-drift-x` is the band's own
+        seamless wrap distance, so a loop has no seam where the pattern restarts.
+      */}
       <g opacity="0.5">
-        <g>
-          {spinning && <animateTransform attributeName="transform" type="translate" values="0 0;-400 0" dur="20s" repeatCount="indefinite" />}
+        <g
+          className={spinning ? "amp-drift" : undefined}
+          style={{ "--amp-drift-x": "-400px", "--amp-drift-dur": "20s" } as CSSProperties}
+        >
           {band(200, 400).map((x, i) => (
             <g key={`cloud-${i}`} transform={`translate(${x}, ${25 + (i % 2) * 10})`}>
               <ellipse cx="0" cy="0" rx="15" ry="8" fill="var(--line-soft)" opacity="0.7" />
@@ -729,12 +776,13 @@ export function BuildRig({ label, rig }: SceneProps) {
           ))}
         </g>
       </g>
-      
-      {/* Moving scenery - trees and bushes scrolling past */}
+
+      {/* Far background trees - slow movement */}
       <g opacity="0.4">
-        {/* Far background trees - slow movement */}
-        <g>
-          {spinning && <animateTransform attributeName="transform" type="translate" values="0 0;-320 0" dur="12s" repeatCount="indefinite" />}
+        <g
+          className={spinning ? "amp-drift" : undefined}
+          style={{ "--amp-drift-x": "-320px", "--amp-drift-dur": "12s" } as CSSProperties}
+        >
           {band(80, 320).map((x, i) => (
             <g key={`far-${i}`} transform={`translate(${x}, 40)`}>
               <path d={`M0 0 L-8 20 L8 20 Z`} fill="var(--art-2)" opacity="0.3" />
@@ -742,10 +790,12 @@ export function BuildRig({ label, rig }: SceneProps) {
             </g>
           ))}
         </g>
-        
+
         {/* Mid-ground trees - medium speed, one row per 100 units, so 300 of travel is exactly three */}
-        <g>
-          {spinning && <animateTransform attributeName="transform" type="translate" values="0 0;-300 0" dur="8s" repeatCount="indefinite" />}
+        <g
+          className={spinning ? "amp-drift" : undefined}
+          style={{ "--amp-drift-x": "-300px", "--amp-drift-dur": "8s" } as CSSProperties}
+        >
           {band(100, 300).map((x, i) => (
             <g key={`mid-${i}`} transform={`translate(${x}, 50)`}>
               <ellipse cx="0" cy="0" rx="12" ry="18" fill="var(--art-2)" opacity="0.4" />
@@ -753,10 +803,12 @@ export function BuildRig({ label, rig }: SceneProps) {
             </g>
           ))}
         </g>
-        
+
         {/* Foreground bushes - fast movement */}
-        <g>
-          {spinning && <animateTransform attributeName="transform" type="translate" values="0 0;-300 0" dur="5s" repeatCount="indefinite" />}
+        <g
+          className={spinning ? "amp-drift" : undefined}
+          style={{ "--amp-drift-x": "-300px", "--amp-drift-dur": "5s" } as CSSProperties}
+        >
           {band(60, 300).map((x, i) => (
             <ellipse key={`bush-${i}`} cx={x} cy="170" rx="8" ry="6" fill="var(--art-2)" opacity="0.5" />
           ))}
@@ -770,11 +822,16 @@ export function BuildRig({ label, rig }: SceneProps) {
         {/* Individual cells visible inside */}
         {Array.from({ length: Math.floor(g.packW / 6) }).map((_, i) => (
           <g key={i}>
-            <rect x={2 + i * 6} y="3" width="5" height={g.packH - 6} rx="1" fill={`color-mix(in oklab, ${g.packTone} 40%, var(--well-deep))`} stroke={g.packTone} strokeWidth="0.8" opacity="0.7" />
-            {/* Cell voltage indicator - varies randomly */}
-            <rect x={3 + i * 6} y={g.packH - 5} width="3" height="2" fill={g.packTone} opacity="0.8">
-              <animate attributeName="opacity" values="0.8;0.4;0.9;0.6;0.8" dur={`${2 + i * 0.3}s`} repeatCount="indefinite" />
-            </rect>
+            <rect x={2 + i * 6} y="3" width="5" height={g.packH - 6} rx="1" fill={`color-mix(in oklab, ${g.packTone} 40%, var(--well-deep))`} stroke={g.packTone} strokeWidth="1" opacity="0.7" />
+            {/*
+              Cell state of charge, held. These used to cycle 0.8 → 0.4 → 0.9 → 0.6 on a
+              per-cell random period, which is the site's own banned tell: an indicator that
+              pulses forever to look live, attached to a number nothing here measures. A
+              still bar at the pack's own tone is what this drawing is able to say honestly -
+              the pack's voltage tint and physical size are the data, and both are in the
+              geometry rather than in a flicker.
+            */}
+            <rect x={3 + i * 6} y={g.packH - 5} width="3" height="2" fill={g.packTone} opacity="0.8" />
           </g>
         ))}
       </g>
@@ -785,8 +842,12 @@ export function BuildRig({ label, rig }: SceneProps) {
         <rect x="-8" y="-12" width="16" height="10" rx="2" fill="var(--well-deep)" stroke={VOLT} strokeWidth="1.2" />
         {/* Display */}
         <rect x="-6" y="-10" width="12" height="6" rx="1" fill={VOLT} opacity="0.3" />
+        {/*
+          The unit, not the reading. A "V" that faded in and out on a 1.5s loop was a
+          live indicator on a drawing that is measuring nothing; the meter's own
+          illuminated panel above it is the claim, and it holds.
+        */}
         <text x="0" y="-6" textAnchor="middle" fill={VOLT} fontSize="5" fontFamily="var(--font-mono)">
-          <animate attributeName="opacity" values="1;0.6;1" dur="1.5s" repeatCount="indefinite" />
           V
         </text>
         {/* Probe wires */}
@@ -804,7 +865,7 @@ export function BuildRig({ label, rig }: SceneProps) {
         <path d={`M${100 + g.ctrlW + 6} 85 Q${motorAt.x - 16} ${motorAt.y - 6} ${motorAt.x - motorR + 4} ${motorAt.y + 4}`} fill="none" stroke={CYAN} strokeWidth="2" strokeLinecap="round" />
       </g>
 
-      <path d={`M0 ${ground} H320`} stroke={FRAME} strokeWidth="1.6" />
+      <path d={`M0 ${ground} H320`} stroke={FRAME} strokeWidth="1.5" data-hairline="1" />
       <ellipse cx={(rearAxle.x + frontAxle.x) / 2} cy={ground + 4} rx={wheelR * 3.1} ry="5" fill="rgb(0 0 0 / 0.45)" />
 
       {/* wheels: the picked tire's diameter, knobby in proportion to how wide it looks */}
@@ -841,15 +902,30 @@ export function BuildRig({ label, rig }: SceneProps) {
       */}
       <g transform={frameTilt ? `rotate(${frameTilt} 165 140)` : undefined}>
         {bounce && (
+          /*
+           * One hit, one settle, then rest - which is what the note above this group has
+           * always claimed the drawing shows. As `repeatCount="indefinite"` it was instead
+           * re-translating the entire sprung mass (frame, bars, pack, controller) on the
+           * main thread for as long as the scene was on screen, so the bike never stopped
+           * being at rest long enough to be read, and every measurement drawn from its
+           * geometry was measured against a moving baseline. `fill="freeze"` ends on the
+           * rest value, and the base `transform` already describes that pose, so a browser
+           * that never runs this draws the same bike. `additive="sum"` is load-bearing: the
+           * parent's own `transform` carries the geometry tilt, and a replacing transform
+           * animation would straighten the frame for the length of the settle.
+           */
           <animateTransform
             attributeName="transform"
             type="translate"
+            additive="sum"
             values={`0 0; 0 ${drop.toFixed(1)}; 0 ${(drop * 0.35).toFixed(1)}; 0 ${drop.toFixed(1)}; 0 0`}
             keyTimes={KEYS}
             calcMode="spline"
             keySplines={SPLINES}
             dur={BOUNCE}
-            repeatCount="indefinite"
+            begin="indefinite"
+            repeatCount="1"
+            fill="freeze"
           />
         )}
         {body.sprung(g)}
@@ -868,15 +944,39 @@ export function BuildRig({ label, rig }: SceneProps) {
         const motorTone = motorHeat > 0.3
           ? `color-mix(in oklab, ${DANGER} ${motorHeat * 60}%, ${VOLT})`
           : VOLT;
-        if (motorKind === "mid") return midDrive(g, r?.motorWatts ?? 750, motorTone, hubGlow);
+        if (motorKind === "mid") return midDrive(g, r?.motorWatts ?? 750, motorTone, hubGlow, spinning);
         return (
           <>
             <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR + 9} fill={motorTone} opacity={hubGlow * 0.28 + motorHeat * 0.15} filter="url(#hub-glow)" />
-            <circle cx={rearAxle.x} cy={rearAxle.y} r={hubR} fill="var(--well-deep)" stroke={motorTone} strokeWidth="2.6" opacity={0.5 + hubGlow * 0.5}>
-              {hubGlow > 0.55 && (
-                <animate attributeName="stroke-width" values="2.6;4.5;2.6" dur="1.7s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1; 0.4 0 0.6 1" />
-              )}
-            </circle>
+            {/*
+              Hub shell. Its stroke used to throb 2.6 → 4.5 → 2.6 on a 1.7s loop whenever
+              the rating crossed a threshold - a forever-animation on a value the reader set
+              and then stopped changing, and an animated `stroke-width` re-tessellates the
+              outline every frame rather than just re-tinting it. Thickness now carries the
+              rating, which is the fact the pulse was imitating, and the arrival is a single
+              pass of `amp-load` on a ring behind it: the hub says once that it is energised,
+              then holds.
+            */}
+            {hubGlow > 0.55 && (
+              <circle
+                className="amp-load"
+                cx={rearAxle.x}
+                cy={rearAxle.y}
+                r={hubR + 3.5}
+                fill="none"
+                stroke={motorTone}
+                strokeWidth="1.5"
+              />
+            )}
+            <circle
+              cx={rearAxle.x}
+              cy={rearAxle.y}
+              r={hubR}
+              fill="var(--well-deep)"
+              stroke={motorTone}
+              strokeWidth={(2.2 + hubGlow * 1.6).toFixed(2)}
+              opacity={0.5 + hubGlow * 0.5}
+            />
             <circle cx={rearAxle.x} cy={rearAxle.y} r="3.2" fill={motorTone} />
           </>
         );
@@ -900,17 +1000,24 @@ export function BuildRig({ label, rig }: SceneProps) {
           <circle cx={motorAt.x + 8} cy={motorAt.y} r="5" fill={`color-mix(in oklab, ${INFO} 40%, transparent)`} stroke={INFO} strokeWidth="1.2" opacity={0.6 + cooling / 200} />
           {/* Tubing connecting the reservoirs */}
           <path d={`M${motorAt.x - 3} ${motorAt.y} Q${motorAt.x} ${motorAt.y - 8} ${motorAt.x + 3} ${motorAt.y}`} fill="none" stroke={INFO} strokeWidth="1.4" opacity="0.5" />
-          {/* Active cooling: small bubbles animation */}
+          {/*
+            Active coolant loop, and only while the mod is high enough to have a pump. Drawn
+            as a CSS `transform` rather than an animated `cy`: moving a circle's centre
+            attribute re-lays out the shape on the main thread every frame for the life of
+            the scene, and it is untouchable by the motion switches. Two bubbles, one rising
+            while the other falls, because a loop has a near side and a far side.
+          */}
           {cooling >= 80 && (
             <>
-              <circle cx={motorAt.x - 8} cy={motorAt.y - 2} r="1.2" fill={INFO} opacity="0.7">
-                <animate attributeName="cy" values={`${motorAt.y - 2};${motorAt.y - 6};${motorAt.y - 2}`} dur="1.5s" repeatCount="indefinite" />
-                <animate attributeName="opacity" values="0.7;0.2;0.7" dur="1.5s" repeatCount="indefinite" />
-              </circle>
-              <circle cx={motorAt.x + 8} cy={motorAt.y + 2} r="1" fill={INFO} opacity="0.6">
-                <animate attributeName="cy" values={`${motorAt.y + 2};${motorAt.y - 4};${motorAt.y + 2}`} dur="1.8s" repeatCount="indefinite" />
-                <animate attributeName="opacity" values="0.6;0.1;0.6" dur="1.8s" repeatCount="indefinite" />
-              </circle>
+              <circle className="amp-vent" cx={motorAt.x - 8} cy={motorAt.y} r="1.2" fill={INFO} />
+              <circle
+                className="amp-vent"
+                style={{ "--amp-vent-dur": "2.1s" } as CSSProperties}
+                cx={motorAt.x + 8}
+                cy={motorAt.y + 2}
+                r="1"
+                fill={INFO}
+              />
             </>
           )}
         </g>
@@ -928,7 +1035,12 @@ export function BuildRig({ label, rig }: SceneProps) {
         />
       )}
 
-      {/* Aero wind arrows: show airflow smoothness - more visible */}
+      {/*
+        Aero wind arrows: the airflow the fairing is bought for. Marched in CSS, not SMIL -
+        each travel is exactly two dash periods, so the loop has no seam, and as a class the
+        motion switch can stop it. `aero > 0` is the state that earns the motion; a shield
+        nobody fitted draws still air.
+      */}
       {aero > 0 && (
         <g opacity={0.6 + aero / 100}>
           {/* Wind flow lines - smooth curves showing reduced drag */}
@@ -939,9 +1051,9 @@ export function BuildRig({ label, rig }: SceneProps) {
             strokeWidth="2"
             strokeDasharray="6 4"
             strokeLinecap="round"
-          >
-            <animate attributeName="stroke-dashoffset" values="0;-20" dur="1s" repeatCount="indefinite" />
-          </path>
+            className="amp-march"
+            style={{ "--amp-march-dur": "1s" } as CSSProperties}
+          />
           <path
             d={`M${frontAxle.x + 20} ${frontAxle.y - 50} Q${frontAxle.x + 45} ${frontAxle.y - 48} ${frontAxle.x + 70} ${frontAxle.y - 45}`}
             fill="none"
@@ -949,9 +1061,9 @@ export function BuildRig({ label, rig }: SceneProps) {
             strokeWidth="1.8"
             strokeDasharray="5 5"
             strokeLinecap="round"
-          >
-            <animate attributeName="stroke-dashoffset" values="0;-20" dur="1.2s" repeatCount="indefinite" />
-          </path>
+            className="amp-march"
+            style={{ "--amp-march-dur": "1.2s" } as CSSProperties}
+          />
           <path
             d={`M${frontAxle.x + 15} ${frontAxle.y - 30} Q${frontAxle.x + 40} ${frontAxle.y - 28} ${frontAxle.x + 65} ${frontAxle.y - 25}`}
             fill="none"
@@ -959,9 +1071,9 @@ export function BuildRig({ label, rig }: SceneProps) {
             strokeWidth="1.5"
             strokeDasharray="4 6"
             strokeLinecap="round"
-          >
-            <animate attributeName="stroke-dashoffset" values="0;-20" dur="1.4s" repeatCount="indefinite" />
-          </path>
+            className="amp-march"
+            style={{ "--amp-march-dur": "1.4s" } as CSSProperties}
+          />
           {/* Arrow heads showing flow direction */}
           {aero >= 25 && (
             <>

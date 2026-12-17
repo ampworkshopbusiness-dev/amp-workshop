@@ -2,6 +2,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App, { loadPage } from "./App";
 import "./index.css";
+import "./styles/motion.css";
+import "./styles/shell.css";
+import "./styles/home.css";
+import "./styles/read.css";
+import "./styles/discover.css";
+import "./styles/labs.css";
+import "./styles/flow.css";
 
 /**
  * The build writes a full static page into `#root` (scripts/prerender.mjs) for

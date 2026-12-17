@@ -94,7 +94,7 @@ export function ForkDamping({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         {/* travel scale on the left, so "bottomed" is a measured thing not a vibe */}
         <rect x="26" y="30" width="10" height="100" rx="3" fill="var(--well-deep)" stroke={FRAME} />
         <rect
@@ -278,7 +278,7 @@ export function SteeringLoad({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         {/* head tube, fixed to the frame */}
         <rect x="130" y="44" width="46" height="96" rx="6" fill={STRUCT} stroke={FRAME} />
         {/* the two bearing races, top and bottom of the head tube */}
@@ -427,7 +427,7 @@ export function BearingPlay({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         <defs>
           <Hatch id="race-section" color={STEEL} gap={6} width={1} />
         </defs>
@@ -578,7 +578,7 @@ export function ErrorCode({ fault, label, compact }: SceneProps) {
 
   return (
     <>
-      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label}>
+      <svg ref={host} viewBox="0 0 320 200" role="img" aria-label={label} data-scene="1" focusable="false">
         {/* the display */}
         <rect x="72" y="34" width="176" height="94" rx="12" fill="var(--well-deep)" stroke={FRAME} strokeWidth="2" />
         <rect x="84" y="46" width="152" height="70" rx="8" fill="#04080a" stroke={tone} strokeWidth="1.5" opacity="0.9" />

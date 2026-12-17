@@ -1,0 +1,852 @@
+/*
+ * ---------------------------------------------------------------------------
+ * Amp Workshop — the discovery sheet (`src/styles/discover.css`).
+ * ---------------------------------------------------------------------------
+ *
+ * Owns the surfaces a stranger uses to find their fault: `/codes`, `/library`,
+ * the three legal documents, the guess card, the coverage map and the "also"
+ * vehicles strip. It is additive by design — nothing here renames or removes a
+ * selector in `src/index.css`, and every rule is scoped to a class this sheet's
+ * markup introduces (`.disc`, `.disc-*`) so no other agent's page can catch it.
+ *
+ * WHY THIS FILE EXISTS AT ALL — the `/codes` sideways scroll.
+ *
+ * `src/index.css` declares
+ *
+ *     .stack {
+ *       display: grid;
+ *       align-content: start;
+ *     }
+ *
+ * with no `grid-template-columns` anywhere. An implicit track is `auto`, and an
+ * `auto` track takes its base size from the *largest min-content contribution*
+ * of its items. When free space is negative it is never shrunk back down, so one
+ * descendant with a hard floor — here the brand code table, whose `<th>` labels
+ * are `white-space: nowrap` and whose code column is `white-space: nowrap` too —
+ * sets the width of every `.stack` above it: section, then the page. The
+ * `overflowX: "auto"` wrapper around the table cannot save it either, because
+ * that only clips the table's own *paint*; the wrapper is still a grid item whose
+ * min-content contribution feeds the same `auto` track. Result at 390px: the
+ * "Codes by brand" `h2.t-h2` is laid out at ~449px inside a 350px `section`, and
+ * the document scrolls sideways by the difference.
+ *
+ * The fix is the one the rest of the sheet already uses for itself
+ * (`wizard-grid`, `lab-side`, `.coverage-book`): state the tracks explicitly and
+ * give the items permission to shrink.
+ *
+ *     .disc .stack   { grid-template-columns: minmax(0, 1fr); }
+ *     .disc .stack > * { min-width: 0; }
+ *
+ * `minmax(0, 1fr)` pins the track's base size at zero instead of at its content's
+ * floor, and `min-width: 0` clears the automatic minimum the items carry — without
+ * the second half the item just overflows its own track and the page moves anyway.
+ * Every descendant with a min-content floor in this tree was walked after the
+ * change: the headings, the search row and its chip, the `.tab` strips, the parts
+ * rows and the table (which now scrolls inside its own region instead of moving
+ * the document).
+ *
+ * Everything else in this sheet is state and affordance: a search that looks as
+ * unforgiving as it is, a severity code that reads at browse time, a legal page
+ * that reads like a document, and controls a thumb can hit.
+ */
+
+/* ------------------------------------------------------------ 1 · the fix */
+
+/*
+ * Applied to the root of every page this sheet serves (`<div className="page disc">`)
+ * and to the two components that live inside other agents' pages. Higher specificity
+ * than the bare `.stack`, and inline `gridTemplateColumns` on a component still wins,
+ * so an intentional multi-column stack is never flattened.
+ */
+.disc .stack,
+.disc-stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.disc .stack > *,
+.disc-stack > *,
+.disc-flex > * {
+  min-width: 0;
+}
+
+/* The grids this pass authors. Named instead of inline so the tracks are greppable. */
+.disc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/*
+ * iOS zooms the whole page when a text control computes below 16px and does not
+ * zoom back out. `.field` is 15px in `index.css`; this raises only the controls on
+ * these surfaces rather than editing a sheet another agent is holding.
+ */
+.disc input,
+.disc textarea,
+.disc select {
+  font-size: 16px;
+}
+
+/*
+ * A scene is an `<svg>` with a `viewBox` and no width or height, which means it has an
+ * intrinsic size and that size becomes the min-content floor of whatever card holds it —
+ * the exact failure `index.css` documents at `.amp-thumb`. Thumbnails are already taken
+ * out of the flow there, so they are left alone and only the in-flow drawings are pinned
+ * to their column.
+ */
+.disc figure:not(.amp-thumb) > svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+/* A hairline, one style, everywhere: the many box edges were the second tell. */
+.disc-rule {
+  height: 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* --------------------------------------------------- 2 · /codes search row */
+
+/*
+ * The lookup box is the front door of this page and it was short of the floor in two
+ * quiet ways. `.field` is `padding: var(--sp-2) var(--sp-3)` around a `line-height:
+ * normal` box — 41px — and the 44px rule in `index.css` lives inside
+ * `@media (max-width: 560px)`, so the field only met the floor on a phone.
+ */
+.disc input.field,
+.disc textarea.field {
+  min-height: 44px;
+}
+
+/*
+ * Safari draws a magnifier and its own cancel "x" inside `type="search"`, and both take
+ * horizontal room out of a field that is already 350px wide on an iPhone. The page ships
+ * its own clear control (`.disc-clear`, 44px, tabbable), so the per-engine decorations
+ * are switched off here rather than left to overlap it.
+ */
+.disc input[type="search"] {
+  -webkit-appearance: textfield;
+  appearance: textfield;
+}
+.disc input[type="search"]::-webkit-search-decoration,
+.disc input[type="search"]::-webkit-search-cancel-button,
+.disc input[type="search"]::-webkit-search-results-button,
+.disc input[type="search"]::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/*
+ * The reference is a lookup, so the control is built like one: label, field, and a
+ * live line that says what the field currently costs you. `.disc-search` keeps the
+ * term and its escape hatch on one row that wraps rather than scrolls.
+ */
+.disc-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-2, 10px);
+  min-width: 0;
+}
+
+.disc-term {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1, 6px) var(--sp-2, 10px);
+  min-width: 0;
+}
+
+/* The active term, echoed back so a no-result screen names what was typed. */
+.disc-term-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--tone, var(--volt));
+  border-radius: var(--radius);
+  background: var(--well-deep);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.disc-term-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/*
+ * The clear-all control. The native `::-webkit-search-cancel-button` only exists
+ * once a field has text, only in some engines, and only for that field — it is not
+ * a control this page can rely on, and it is far under a 44px target.
+ */
+.disc-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--well);
+  color: var(--text);
+  font-family: var(--font-head);
+  font-size: var(--fs-meta, 12.6px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease;
+}
+.disc-clear:hover {
+  background: var(--raise);
+  border-color: var(--muted-3);
+}
+.disc-clear:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.disc-clear .disc-clear-x {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* ------------------------------------------------------------ 3 · the table */
+
+/*
+ * A lookup region a rider scrolls inside, not a table that moves the page.
+ * Focusable because a scroll region nobody can reach with a keyboard is a
+ * region half of its readers do not have.
+ */
+.code-scroll {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: var(--radius);
+}
+.code-scroll:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+/* Service-manual density: tighter rows, one hairline, a lid on the header.
+   `overflow-wrap` goes with the cell because one unbreakable token in a meaning — a
+   connector name, a pasted part number — used to widen the table past its own scroll box
+   and, before this sheet existed, past the document. Inside `.code-scroll` it now costs a
+   row height instead of a page. */
+.disc .code-table {
+  min-width: 26rem;
+}
+.disc .code-table th {
+  padding: 0 10px 7px 0;
+  border-bottom: 2px solid var(--line-strong);
+  /* The header row is the only nowrap thing left, and it sits inside the scroller. */
+  font-size: var(--fs-kicker, 12px);
+}
+.disc .code-table td {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+}
+.disc .code-table tbody tr:hover td {
+  background: var(--panel-2);
+}
+/* The code column is the handle you scan the table by: mono, tabular, held apart
+   from the prose so a `P01` never sits under an `SC705`. */
+.disc .code-table td.t-num,
+.disc .code-table th:first-child {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+  padding-right: 16px;
+}
+
+/*
+ * Severity, printed. `codes[].test` names the mechanism a brand number resolves to, and
+ * the mechanism carries a tone the owner chose in `src/data/codes.ts`; a row that has one
+ * wears it on the code itself, so the column you scan first answers "how bad is this one"
+ * before you read a word. Rows with no confirmed mechanism stay in plain ink — an unmapped
+ * code has no severity to claim. The colour goes on the element from the data (this page
+ * paints every tone inline, and it has to work before this sheet is wired in); what the
+ * sheet adds is the weight, which is the half of the signal that survives a reader who
+ * cannot separate the ambers from the roses. The severity is also in words on the matching
+ * mechanism card above, so colour is never the only carrier.
+ *
+ * No left bar here on purpose: `tr.is-open` in the token sheet already owns the inset edge
+ * as the "this row is expanded" mark, and a second meaning for the same bar would make
+ * both of them unreadable.
+ */
+.disc .code-table td.t-num[data-sev] {
+  font-weight: 700;
+}
+
+/*
+ * The craft floor is 12px; `.chip` and `.tab-count` in the token sheet are 11.5px.
+ * Raised on these surfaces only, so the system agent's global value can change
+ * without colliding with this file.
+ */
+.disc .chip,
+.disc .tab-count {
+  font-size: 12px;
+}
+
+/* Tab strips: a long guide title is a link, not a min-content floor. */
+.disc .tab,
+.disc .chip {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------- 4 · library facets + cards */
+
+.lib-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-2, 10px);
+  max-width: 560px;
+  min-width: 0;
+}
+@media (min-width: 700px) {
+  .lib-search {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+}
+
+/*
+ * Facet rows. These are toggles, so they announce as toggles: `aria-pressed`
+ * carries the state and the fill is the same outlined-or-filled vocabulary the
+ * `.tab` strip already uses. 44px tall, because a facet is a decision, not a label.
+ */
+.disc-facets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-2, 10px) var(--sp-4, 20px);
+}
+.disc-facet-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1, 6px);
+  min-width: 0;
+}
+.disc-facet-lead {
+  /* Geometry only: `.t-kicker` owns the face, the tracking and the tone, and this
+     sheet must not restate them or the row label stops matching every other kicker. */
+  flex: 0 1 auto;
+  min-width: 108px;
+  margin: 0 4px 0 0;
+}
+.disc-facet {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in oklab, var(--tone, var(--line-strong)) 40%, var(--line));
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--tone, var(--text));
+  font-family: var(--font-head);
+  font-size: var(--fs-sm, 14px);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.disc-facet:hover {
+  background: var(--panel-2);
+  border-color: var(--tone, var(--line-strong));
+}
+.disc-facet[aria-pressed="true"] {
+  background: var(--tone, var(--volt));
+  border-color: var(--tone, var(--volt));
+  color: var(--on-tone);
+  font-weight: 700;
+}
+.disc-facet:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.disc-facet-n {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/*
+ * The severity code. A coloured left edge is legitimate here and nowhere else on
+ * this site: the tone is not decoration, it is the same value `SeverityChip`
+ * prints in words, and it is the only thing a rider sees before they open a guide.
+ * Sorting puts the dangerous ones first, so the edge reads as a stack, not as paint.
+ */
+.guide-card {
+  border-left: 3px solid var(--sev, var(--line));
+}
+/*
+ * `is-worst` is the one step above "this has a severity": the data says ride it home, not
+ * tow it. It widens the edge the card already has instead of adding a second one, so a
+ * `/codes` mechanism keeps the tone its own `f.tone` declares and only gains weight.
+ */
+.guide-card.is-worst,
+.card-tint.is-worst {
+  border-left-width: 4px;
+}
+.guide-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.guide-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+/* Two actions per card, and only one of them may be filled per group. */
+.guide-card-actions .btn {
+  padding: 9px 15px;
+  font-size: var(--fs-sm, 14px);
+  min-height: 44px;
+}
+.guide-card-actions .linkish {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+@media (max-width: 420px) {
+  .guide-card-actions .btn {
+    flex: 1 1 190px;
+  }
+}
+
+/* One column always: `minmax(280px, 1fr)` at 350px was a sideways scroll waiting
+   to happen, and the rail is a picture, not a control. The two grids on `/codes`
+   used the same trick (`minmax(268px, …)` for a mechanism's "why"/"check", 
+   `minmax(230px, …)` for the three situations), which is a 268px floor under a
+   page whose column is 350px minus card padding. */
+.lib-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4, 20px);
+  align-items: start;
+  min-width: 0;
+}
+.lib-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+.mech-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4, 20px);
+  margin-top: 16px;
+  min-width: 0;
+}
+.situation-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+@media (min-width: 760px) {
+  .mech-grid,
+  .situation-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1040px) {
+  .lib-group {
+    grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  }
+  .situation-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Anchored sections sit under the sticky header without hiding their own heading. */
+.disc-anchor,
+.legal-sec {
+  scroll-margin-top: 90px;
+}
+
+/* ------------------------------------------------------------- 5 · legal docs */
+
+/*
+ * Three policies, one document treatment: a measured column, a real heading
+ * ladder, mono for the dates and the clause numbers, and an index, so a rider
+ * looking for one clause can find it without reading four screens of somebody
+ * else's liability.
+ */
+.legal-doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-5, 28px);
+  max-width: 720px;
+  min-width: 0;
+}
+.legal-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  max-width: 720px;
+  padding-bottom: var(--sp-4, 20px);
+  border-bottom: 2px solid var(--line-strong);
+}
+.legal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.legal-date {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.legal-index {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--well);
+}
+@media (min-width: 700px) {
+  .legal-index {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 22px;
+  }
+}
+.legal-index-lead {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 7px;
+  font-family: var(--font-head);
+  font-size: var(--fs-kicker, 12px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.legal-index a {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  min-height: 44px;
+  padding: 3px 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm, 14px);
+  line-height: 1.45;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.legal-index a:hover {
+  color: var(--volt);
+}
+.legal-index a:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.legal-sec {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  padding-top: var(--sp-3, 14px);
+  border-top: 1px solid var(--line-soft);
+}
+.legal-sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+/* A clause marker, not a `01 / 02` ornament: it is the address the index links to,
+   and legal documents have always numbered their clauses. */
+.legal-num {
+  flex: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-meta, 12.6px);
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.legal-sec p,
+.legal-sec li {
+  max-width: var(--measure, 66ch);
+  overflow-wrap: anywhere;
+}
+.legal-contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.legal-contact .linkish {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm, 14px);
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------ 6 · map + strips */
+
+/*
+ * The map is content: land has to read as land, and the frame has to hold still
+ * at 360px instead of nudging the page sideways. The `aspect-ratio` the component
+ * sets is what reserves the box; the rules here only stop the box from winning.
+ */
+.map-frame {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+}
+.map-frame > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.map-frame svg {
+  display: block;
+  max-width: 100%;
+}
+.map-zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 9px 13px;
+  font-size: var(--fs-meta, 12.6px);
+}
+.map-hint {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  color: var(--muted);
+  pointer-events: none;
+}
+.disc .map-legend {
+  min-width: 0;
+}
+@media (max-width: 400px) {
+  /* Two nowrap legend items plus the zoom button was the sideways case. */
+  .disc .map-legend-item {
+    white-space: normal;
+    flex: 1 1 46%;
+  }
+}
+
+.also-block,
+.qg-root,
+.qg-parts,
+.qg-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.qg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.qg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* The guess card sits inside another agent's page, so it cannot rely on the `.disc`
+   scope above for its own 12px floor. */
+.qg-chips .chip {
+  font-size: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.qg-advice {
+  border: 1px solid color-mix(in oklab, var(--tone, var(--warn)) 38%, transparent);
+  border-left: 3px solid var(--tone, var(--warn));
+  background: color-mix(in oklab, var(--tone, var(--warn)) 9%, transparent);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+.qg-alt {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+}
+.also-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.also-chips .chip {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Rows of things that wrap: chips, guide tabs. The container is allowed to shrink,
+   the items are allowed to break, so no long guide title sets a page-wide floor. */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+.tab-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.part-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+/* --------------------------------------------------------- 7 · the guess card */
+
+/*
+ * The reading card is the only thing in this sheet that renders inside another agent's
+ * page (`DiagnoseFlow`, under `/diagnose`), so it cannot borrow the `.disc` scope for its
+ * own floor. Everything below is a size, a target or a lid — no wording, no colour, and
+ * no rule that reaches past a `qg-` class or the parts rows this card draws.
+ */
+
+/*
+ * Six of the card's supporting lines were hand-set between 12.8px and 13.5px, under the
+ * 14px body floor. One step up each, and the sizes come off the scale instead of out of
+ * the markup; the lines that were already at or above 14px are left exactly where they
+ * were, so the card's own hierarchy survives.
+ */
+.qg-quote,
+.qg-path,
+.qg-note {
+  font-size: var(--fs-sm);
+}
+
+/*
+ * The sentence is free text a rider typed on a phone, and it is echoed back inside this
+ * card. Without a break rule one long token sets the min-content floor of the panel and
+ * the wizard scrolls sideways — the same failure the top of this file kills on `/codes`.
+ */
+.qg-quote,
+.qg-path,
+.qg-note,
+.qg-alt li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * `.btn` is 40px tall on a keyboard: the 44px pass in the token sheet is inside
+ * `@media (max-width: 560px)`, so above a phone the two routes out of this card — run the
+ * guided checks, open the guide — were both short of the floor.
+ */
+.qg-actions .btn {
+  min-height: 44px;
+}
+@media (max-width: 420px) {
+  .qg-actions .btn {
+    flex: 1 1 190px;
+  }
+}
+
+/*
+ * A parts row is an outbound link a rider aims at with a thumb in a workshop, and it is
+ * 13.6px / 34px in the token sheet. Both surfaces that list parts raise it here rather
+ * than in `index.css`, which another agent is holding.
+ */
+.qg-parts .part-row-link,
+.part-rows .part-row-link {
+  min-height: 44px;
+  font-size: var(--fs-sm);
+}
+/* The row is a flex line: glyph, name, then the cost pinned by `flow.css` (`.fl-row-cost`,
+   already `flex: none` and nowrap there, so it is left alone). The name needs permission to
+   give way or a long part number spills out of the box and into the document's scroll width;
+   the glyph is `flex: none` so the shrink lands on the words, not on the picture. */
+.qg-parts .part-row-link > span,
+.part-rows .part-row-link > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.qg-parts .part-row-link .part-row-icon,
+.part-rows .part-row-link .part-row-icon {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- 8 · motion */
+
+/*
+ * Every transition in this sheet is a colour or a border, and `index.css` already
+ * flattens durations globally. Stated again locally so the sheet is honest on its
+ * own: nothing here moves content, and nothing here hides content until it arrives.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .disc *,
+  .disc-clear,
+  .disc-facet {
+    transition-duration: 0.001ms !important;
+  }
+  .code-scroll {
+    scroll-behavior: auto;
+  }
+}
+
+/* Was three inline overrides on a span standing in for a button inside a Link. */
+.lib-codes-cta {
+  padding: 9px 15px;
+  font-size: var(--fs-sm);
+}

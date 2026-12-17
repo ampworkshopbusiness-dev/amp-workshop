@@ -97,7 +97,7 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
 
   const sticker = (
     <div
-      className="throttle-sticker"
+      className="throttle-sticker throttle-card"
       style={{
         position: docked ? "relative" : "fixed",
         ...(docked
@@ -110,50 +110,23 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
         width: docked ? "100%" : 200,
         maxWidth: 200,
         border: `1px solid color-mix(in oklab, ${VOLT} ${pct > 0 ? 46 : 24}%, var(--line))`,
-        background: "linear-gradient(150deg, var(--panel), var(--well))",
-        borderRadius: 12,
-        boxShadow: `0 8px 22px -12px color-mix(in oklab, ${VOLT} ${30 + f * 40}%, transparent)`,
-        padding: "7px 9px 8px",
-        touchAction: "none",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <span
-          style={{
-            width: 5,
-            height: 5,
-            borderRadius: "999px",
-            background: pct > 0 ? VOLT : "var(--muted)",
-            boxShadow: pct > 0 ? `0 0 6px color-mix(in oklab, ${VOLT} 60%, transparent)` : "none",
-            flexShrink: 0,
-          }}
-        />
-        <span className="t-kicker" style={{ margin: 0, fontSize: 9.8, whiteSpace: "nowrap" }}>
-          {t.title}
-        </span>
+      <div className="throttle-head">
+        <span className={pct > 0 ? "throttle-dot is-open" : "throttle-dot"} aria-hidden />
+        <span className="t-kicker throttle-title">{t.title}</span>
         <button
           type="button"
           onClick={() => setDocked(docked ? 0 : 1)}
           aria-label={docked ? t.pinTip : t.dockTip}
           title={docked ? t.pinTip : t.dockTip}
-          style={{
-            marginLeft: "auto",
-            width: 24,
-            height: 24,
-            borderRadius: 7,
-            border: `1px solid color-mix(in oklab, ${FRAME} 60%, transparent)`,
-            background: "color-mix(in oklab, var(--well-deep) 70%, transparent)",
-            color: "var(--muted)",
-            fontSize: 13,
-            lineHeight: 1,
-            cursor: "pointer",
-          }}
+          className="throttle-dock"
         >
           {docked ? "+" : "×"}
         </button>
       </div>
 
-      <div style={{ display: "flex", alignItems: "stretch", gap: 8, marginTop: 6 }}>
+      <div className="throttle-body">
         <div
           ref={track}
           className="throttle-track"
@@ -173,34 +146,20 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
           }}
           onKeyDown={onKey}
           style={{
-            position: "relative",
-            width: 30,
-            minHeight: 92,
-            borderRadius: 8,
-            border: `1px solid color-mix(in oklab, ${VOLT} 30%, var(--line))`,
-            background: `linear-gradient(to top, color-mix(in oklab, ${VOLT} 44%, transparent) ${pct}%, color-mix(in oklab, var(--well-deep) 82%, transparent) ${pct}%)`,
-            cursor: "ns-resize",
-            flexShrink: 0,
+            background: `linear-gradient(to top, color-mix(in oklab, ${VOLT} 44%, transparent) ${pct}%, var(--well-deep) ${pct}%)`,
           }}
         >
           <div
+            className="throttle-thumb"
             style={{
-              position: "absolute",
-              left: 2,
-              right: 2,
               /* Centred on the fill line, but kept inside the track: at 0 or 100 the unclamped
                  offset pushed half the thumb into the figure row below it. */
               bottom: `clamp(0px, calc(${pct}% - 6px), calc(100% - 12px))`,
-              height: 12,
-              borderRadius: 5,
-              background: ACCENT,
-              border: `1px solid ${FRAME}`,
-              boxShadow: `0 0 10px -2px color-mix(in oklab, ${VOLT} 70%, transparent)`,
             }}
           />
         </div>
 
-        <svg viewBox="118 58 142 70" aria-hidden="true" style={{ width: "100%", minWidth: 0, height: "auto" }}>
+        <svg viewBox="118 58 142 70" aria-hidden="true">
           <clipPath id="sticker-barrel">
             <rect x="138" y="87" width="78" height="26" rx="13" />
           </clipPath>
@@ -270,21 +229,17 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
         </svg>
       </div>
 
-      <div style={{ display: "flex", alignItems: "baseline", gap: 5, marginTop: 6, whiteSpace: "nowrap" }}>
-        <span className="t-num" style={{ fontFamily: "var(--font-mono)", fontSize: 19, color: VOLT, lineHeight: 1.1 }}>
-          {mph.toFixed(1)}
-        </span>
-        <span style={{ fontSize: 11, color: "var(--muted)" }}>mph</span>
-        <span style={{ fontSize: 10.5, color: "var(--muted)", marginLeft: "auto" }}>
+      <div className="throttle-figures">
+        <span className="t-num throttle-figure">{mph.toFixed(1)}</span>
+        <span className="throttle-unit">mph</span>
+        <span className="throttle-pct">
           {pct}% {t.gripWord}
         </span>
       </div>
-      <div style={{ fontSize: 10.5, color: "var(--muted)", whiteSpace: "nowrap" }}>
+      <div className="throttle-full">
         {topMph.toFixed(1)} {t.atFull}
       </div>
-      <p className="muted" style={{ margin: "5px 0 0", fontSize: 10.8, lineHeight: 1.4 }}>
-        {t.hint}
-      </p>
+      <p className="muted throttle-hint">{t.hint}</p>
     </div>
   );
 

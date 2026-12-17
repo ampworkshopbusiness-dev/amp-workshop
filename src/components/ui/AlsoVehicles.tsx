@@ -28,7 +28,7 @@ function andList(items: string[]): string {
 export function VehicleChips({ tone }: { tone?: string }) {
   if (!site.otherVehicles.length) return null;
   return (
-    <span style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+    <span className="also-chips">
       {site.otherVehicles.map((v) => (
         <span
           key={v}
@@ -54,7 +54,7 @@ export function VehicleChips({ tone }: { tone?: string }) {
 export function AlsoVehicles({ tone = "var(--volt)" }: { tone?: string }) {
   if (!site.otherVehicles.length) return null;
   return (
-    <div className="stack" style={{ gap: 9 }}>
+    <div className="stack also-block" style={{ gap: 9 }}>
       <div>
         <span className="t-kicker" style={{ "--tone": tone } as CSSProperties}>
           {copy.home.alsoKicker}
@@ -75,7 +75,7 @@ export function AlsoVehicles({ tone = "var(--volt)" }: { tone?: string }) {
 export function AlsoVehiclesNote({ tone = "var(--info)" }: { tone?: string }) {
   if (!site.otherVehicles.length) return null;
   return (
-    <div style={{ display: "grid", gap: 9, marginTop: 16 }}>
+    <div className="also-block" style={{ gap: 9, marginTop: 16 }}>
       <VehicleChips tone={tone} />
       <p className="t-sm" style={{ margin: 0 }}>
         {copy.home.alsoNote}{" "}

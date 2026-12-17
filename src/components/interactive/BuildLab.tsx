@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useId, type CSSProperties, type ReactNode } from "react";
 import {
   batteryPacks,
   buildSeries,
@@ -34,16 +34,14 @@ const CYAN = "var(--cyan)";
 const FRAME = "var(--line-strong)";
 
 /**
- * Power-based color coding: gradient from white (low power) to intense red (high power).
- * Used for motors, controllers, and batteries to show relative power at a glance.
+ * Power-based colour coding: a ramp from the page's own ink (low power) to the signal red
+ * (high power), mixed from tokens so it follows the light theme the way a hardcoded
+ * `rgb(255, x, x)` never can. Used for motors, controllers, and batteries to show relative
+ * power at a glance.
  */
 function powerColor(watts: number, maxWatts: number = 10000): string {
   const intensity = Math.min(1, watts / maxWatts);
-  // Interpolate from white (low) to soft red (high) - not pure red, more like rose
-  const r = 255;
-  const g = Math.round(255 - intensity * 140); // Stop at 115 instead of 0
-  const b = Math.round(255 - intensity * 140); // Stop at 115 instead of 0
-  return `rgb(${r}, ${g}, ${b})`;
+  return `color-mix(in oklab, var(--danger) ${Math.round(intensity * 68)}%, var(--text-2))`;
 }
 
 const p = copy.labs.build.panel;
@@ -66,20 +64,8 @@ const brandHint = (noun: string) => `${bp.hintBefore}${noun}${bp.hintAfter}`;
  */
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div style={{ display: "grid", gap: 12 }}>
-      <div
-        style={{
-          fontSize: 11.5,
-          fontWeight: 700,
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
-          color: "var(--muted)",
-          borderBottom: "1px solid var(--line-soft)",
-          paddingBottom: 5,
-        }}
-      >
-        {title}
-      </div>
+    <div className="lab-group">
+      <div className="lab-group-title">{title}</div>
       {children}
     </div>
   );
@@ -117,32 +103,25 @@ function Pick({
   accent?: string;
 }) {
   const chosen = items.find((i) => i.id === value);
+  const selectId = useId();
   return (
-    <div style={{ display: "grid", gap: 7 }}>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
-        <label className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
+    <div className="lab-fieldgroup">
+      <div className="lab-slider-top">
+        <label htmlFor={selectId} className="t-kicker lab-fieldgroup-label">
           {label}
         </label>
         {chosen?.priceUsd !== undefined && (
-          <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: accent, whiteSpace: "nowrap" }}>
+          <span className="lab-slider-unit" style={{ color: accent }}>
             ${chosen.priceUsd.toLocaleString("en-US")}
           </span>
         )}
       </div>
       <select
+        id={selectId}
         value={value}
         onChange={(ev) => onPick(ev.target.value)}
-        aria-label={label}
-        style={{
-          width: "100%",
-          minHeight: 44,
-          padding: "10px 12px",
-          fontSize: 14,
-          borderRadius: 10,
-          background: "var(--panel)",
-          color: chosen?.itemColor || "var(--text)",
-          border: `1px solid color-mix(in oklab, ${accent} 40%, var(--line))`,
-        }}
+        className="lab-select"
+        style={{ "--lab-accent": accent, color: chosen?.itemColor || undefined } as CSSProperties}
       >
         {items.map((i) => (
           <option key={i.id} value={i.id} style={{ color: i.itemColor || "var(--text)" }}>
@@ -151,13 +130,9 @@ function Pick({
           </option>
         ))}
       </select>
-      <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>{spec}</span>
-      {note && <span style={{ fontSize: 13, lineHeight: 1.55, color: "var(--muted-2)" }}>{rich(note)}</span>}
-      {hint && (
-        <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>
-          {hint}
-        </span>
-      )}
+      <span className="lab-spec">{spec}</span>
+      {note && <span className="lab-itemnote">{rich(note)}</span>}
+      {hint && <span className="lab-slider-hint">{hint}</span>}
     </div>
   );
 }
@@ -180,14 +155,10 @@ function RigLegend({ volts }: { volts: number }) {
     { c: "var(--art-3)", t: l.tire },
   ];
   return (
-    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+    <div className="lab-legend">
       {chips.map((chip) => (
-        <span
-          key={chip.t}
-          className="chip"
-          style={{ fontSize: 11.8, textTransform: "none", letterSpacing: "0.01em", padding: "4px 9px", display: "inline-flex", gap: 6, alignItems: "center" }}
-        >
-          <span aria-hidden style={{ width: 9, height: 9, borderRadius: 3, background: chip.c, boxShadow: `0 0 0 1px color-mix(in oklab, ${chip.c} 60%, transparent)` }} />
+        <span key={chip.t} className="chip lab-legend-chip">
+          <span aria-hidden className="lab-legend-swatch" style={{ "--lab-swatch": chip.c } as CSSProperties} />
           {chip.t}
         </span>
       ))}
@@ -216,33 +187,15 @@ function Headline({
     { l: p.tiles.cost, v: `$${cost.toLocaleString("en-US")}`, unit: "", note: p.tiles.costNote, tone: CYAN },
   ];
   return (
-    <div
-      style={{
-        position: "sticky",
-        top: 66,
-        zIndex: 30,
-        display: "grid",
-        gap: 8,
-        gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-        background: "var(--well-deep)",
-        border: "1px solid var(--line)",
-        borderRadius: 12,
-        padding: 8,
-        boxShadow: "0 10px 26px var(--shade)",
-      }}
-    >
+    <div className="lab-headplate">
       {tiles.map((t) => (
-        <div key={t.l} className="panel-flat" style={{ padding: "9px 11px" }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--muted)" }}>
-            {t.l}
-          </div>
-          <div style={{ fontFamily: "var(--font-mono)", fontSize: 21, marginTop: 3, color: t.tone }}>
+        <div key={t.l} className="panel-flat lab-tile" style={{ "--lab-tone": t.tone } as CSSProperties}>
+          <div className="lab-tile-label">{t.l}</div>
+          <div className="lab-tile-value is-lead">
             <Roll value={t.v} />
-            {t.unit && <span style={{ fontSize: 12.5, color: "var(--muted)" }}> {t.unit}</span>}
+            {t.unit && <span className="lab-tile-unit"> {t.unit}</span>}
           </div>
-          <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>
-            {t.note}
-          </div>
+          <div className="lab-tile-note">{t.note}</div>
         </div>
       ))}
     </div>
@@ -479,11 +432,11 @@ export function BuildLab() {
   };
 
   return (
-    <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
+    <div className="panel lab-plate">
       <LabResultCard id="build" results={resultCardData} visible={touched} />
       <ThrottleSticker lab="build" topMph={plan.top.topMph} />
-      <header style={{ display: "grid", gap: 6 }}>
-        <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
+      <header className="lab-head">
+        <div className="lab-head-row">
           <h2 className="t-h3">{p.h2}</h2>
           <span className="chip" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>
             {p.chip}
@@ -493,17 +446,15 @@ export function BuildLab() {
             {buildEstimates.asOf}
           </span>
         </div>
-        <p className="muted" style={{ margin: 0, fontSize: 14.6, lineHeight: 1.7, maxWidth: 700 }}>
-          {rich(p.body)}
-        </p>
+        <p className="muted lab-intro">{rich(p.body)}</p>
       </header>
 
       <Headline range={cr.rangeMiles} top={plan.top.topMph} hours={cr.hours} cost={plan.cost.totalUsd} cruiseMph={cr.mph} />
 
-      <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(288px, 1fr))", alignItems: "start" }}>
-        <div style={{ display: "grid", gap: 18, minWidth: 0 }}>
-          <div className="panel-flat" style={{ padding: 12, display: "grid", gap: 9, position: "sticky", top: 80, zIndex: 20 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)" }}>{p.rigTitle}</div>
+      <div className="lab-grid lab-grid-wide">
+        <div className="lab-col">
+          <div className="panel-flat lab-rigbox">
+            <div className="lab-well-title">{p.rigTitle}</div>
             <Scene
               animation="build-rig"
               bare
@@ -643,7 +594,7 @@ export function BuildLab() {
                 hint={p.sprocketHint}
               />
             ) : (
-              <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>{p.sprocketNoChain}</p>
+              <p className="lab-setnote">{p.sprocketNoChain}</p>
             )}
           </Group>
 
@@ -697,24 +648,14 @@ export function BuildLab() {
               onChange={setBudgetUsd}
               hint={p.budgetHint}
             />
-            <button type="button" className="btn btn-ghost" onClick={reset} style={{ padding: "10px 15px", fontSize: 13.5, justifySelf: "start" }}>
+            <button type="button" className="btn btn-ghost lab-reset" onClick={reset}>
               {p.resetCta}
             </button>
           </Group>
         </div>
 
-        <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
-          <div
-            style={{
-              border: `1px solid color-mix(in oklab, ${VOLT} 38%, transparent)`,
-              background: `color-mix(in oklab, ${VOLT} 8%, transparent)`,
-              borderRadius: 12,
-              padding: "12px 14px",
-              fontSize: 13.6,
-              lineHeight: 1.6,
-              color: "var(--volt-soft)",
-            }}
-          >
+        <div className="lab-col lab-col-results">
+          <div className="lab-reading" style={{ "--lab-status": VOLT, "--lab-ink": "var(--volt-soft)" } as CSSProperties}>
             {verdict}
           </div>
 
@@ -725,52 +666,41 @@ export function BuildLab() {
             return (
               <div
                 key={issue.kind}
-                style={{
-                  border: `1px solid color-mix(in oklab, ${tone} 38%, transparent)`,
-                  background: `color-mix(in oklab, ${tone} 8%, transparent)`,
-                  borderRadius: 12,
-                  padding: "11px 13px",
-                  display: "grid",
-                  gap: 6,
-                  fontSize: 13.4,
-                  lineHeight: 1.6,
-                  color: bad ? "var(--danger-soft)" : "var(--warn-soft)",
-                }}
+                className="lab-reading"
+                style={{ "--lab-status": tone, "--lab-ink": bad ? "var(--danger-soft)" : "var(--warn-soft)" } as CSSProperties}
               >
                 <span>
                   <b>{t.lead}</b>
                   {rich(t.body)}
                 </span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, opacity: 0.85 }}>{t.figures}</span>
+                <span className="lab-reading-figures">{t.figures}</span>
               </div>
             );
           })}
 
-          <div className="panel-flat" style={{ padding: "12px 14px", display: "grid", gap: 8 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 650, color: "var(--muted)" }}>{p.costTitle}</div>
-            <dl style={{ margin: 0, display: "grid", gap: 7 }}>
+          <div className="panel-flat lab-costsheet">
+            <div className="lab-cost-title">{p.costTitle}</div>
+            <dl className="lab-cost-list">
               {plan.cost.lines.map((line) => (
-                <div key={line.label} style={{ display: "flex", gap: 10, alignItems: "baseline", justifyContent: "space-between" }}>
-                  <dt style={{ fontSize: 13.4, maxWidth: 210 }}>
+                <div key={line.label} className="lab-cost-row">
+                  <dt className="lab-cost-name">
                     {line.label}
-                    <span className="muted" style={{ display: "block", fontSize: 11.8, lineHeight: 1.4 }}>
-                      {line.note}
-                    </span>
+                    <span className="lab-cost-sub">{line.note}</span>
                   </dt>
-                  <dd className="t-num" style={{ margin: 0, fontFamily: "var(--font-mono)", fontSize: 14 }}>
+                  <dd className="t-num lab-cost-fig">
                     {p.dollarsUnit}
                     {line.usd.toLocaleString("en-US")}
                   </dd>
                 </div>
               ))}
             </dl>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 700 }}>{p.costTotal}</span>
-              <span className="t-num" style={{ fontFamily: "var(--font-mono)", fontSize: 16, color: over > 0 ? WARN : VOLT }}>
+            <div className="lab-cost-total">
+              <span className="lab-cost-total-name">{p.costTotal}</span>
+              <span className="t-num lab-cost-total-fig" style={{ "--lab-tone": over > 0 ? WARN : VOLT } as CSSProperties}>
                 <Roll value={`${p.dollarsUnit}${plan.cost.totalUsd.toLocaleString("en-US")}`} />
               </span>
             </div>
-            <p className="muted" style={{ margin: 0, fontSize: 12.8, lineHeight: 1.55 }}>
+            <p className="muted lab-setnote">
               {p.costBudgetBefore}
               {p.dollarsUnit}
               {plan.cost.budgetUsd.toLocaleString("en-US")} ·{" "}
@@ -789,10 +719,12 @@ export function BuildLab() {
         </div>
       </div>
 
-      <div className="muted" style={{ margin: 0 }}>
-        <p style={{ fontSize: 13, lineHeight: 1.65, margin: "0 0 5px" }}><b>{p.issues.footnoteLead}</b></p>
-        <Prose text={p.issues.footnote} style={{ fontSize: 13, lineHeight: 1.65 }} />
-      </div>
+      <details className="muted lab-note">
+        <summary className="lab-summary">
+          <b>{p.issues.footnoteLead}</b>
+        </summary>
+        <Prose text={p.issues.footnote} />
+      </details>
     </div>
   );
 }

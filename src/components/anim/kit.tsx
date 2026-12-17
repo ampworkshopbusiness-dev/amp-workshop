@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Roll } from "../ui/Roll";
-import { getPrefs } from "../../lib/prefs";
+import { getPrefs, subscribe } from "../../lib/prefs";
 
 const ACCENT = "var(--volt)";
 const LINE = "var(--line)";
@@ -29,6 +29,33 @@ const DEMO_MS = 7000;
 const DEMO_TICK = 90;
 
 /**
+ * The drawing's stroke ramp, in viewBox user units.
+ *
+ * Scenes were authored with thirty distinct `strokeWidth` literals between 0.8 and 9,
+ * which is not a ramp but noise: two lines that are meant to be the same weight come out
+ * a pixel apart, and the difference is visible exactly where a scene is smallest - a card
+ * thumbnail, a print, a 360px phone. Five steps, named by what the line *is*:
+ *
+ *   HAIR  annotation, ghost geometry, a leader line   (dashes, guides, hatching)
+ *   RULE  an edge a part is bounded by                (casings, boards, panels)
+ *   PART  metal drawn as metal                        (brackets, spokes, arms)
+ *   BODY  a load-bearing tube, a bar                  (axles, fork uppers, chain runs)
+ *   MASS  the thing the drawing is about              (tyres, a torso, a grip)
+ *
+ * Existing geometry that reads better at its own weight has been left alone rather than
+ * rounded to the ramp for tidiness; these are the values to reach for from now on.
+ */
+export const STROKE = { hair: 1, rule: 1.5, part: 2.5, body: 4, mass: 7 } as const;
+
+/** Whether this scene should hold still, checked at run time only. */
+export function motionStill(): boolean {
+  if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return true;
+  }
+  return getPrefs().motion === "off";
+}
+
+/**
  * The clock a preview uses to move itself, or `null` when it should not.
  *
  * Some things cannot be animated with SMIL at all - a speed readout is a React
@@ -36,6 +63,13 @@ const DEMO_TICK = 90;
  * steps a second, enough for digits to roll without a repaint every frame) and it is
  * deliberately off unless this is a preview that is actually on screen: nine home
  * cards each holding a timer is exactly the phone drain we are trying to avoid.
+ *
+ * A hidden tab is the same problem in a different costume. The interval keeps firing
+ * behind a phone's app switcher, and each tick re-renders a whole SVG subtree for a
+ * picture nobody is looking at, so the clock stops and resumes on the phase it left off
+ * at rather than restarting the seven-second run. The reading aids stop it the same way,
+ * live: a reader who turns motion off mid-scroll should not have to navigate away to
+ * make these scenes believe them.
  */
 export function useDemo(): number | null {
   const { bare, visible } = useContext(BareScene);
@@ -43,17 +77,47 @@ export function useDemo(): number | null {
 
   useEffect(() => {
     if (!bare || !visible) return;
-    if (
-      (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) ||
-      getPrefs().motion === "off"
-    ) {
-      return;
+    if (motionStill()) return;
+
+    /* Elapsed fraction, 0-1, kept outside state so a resume can pick up where it stopped. */
+    let frac = 0;
+    let t0 = performance.now();
+    let id = 0;
+
+    const stop = () => {
+      if (id) window.clearInterval(id);
+      id = 0;
+    };
+    const start = () => {
+      if (id || motionStill() || (typeof document !== "undefined" && document.hidden)) return;
+      /* Resuming offsets the epoch by the phase already shown, so the run does not rewind. */
+      t0 = performance.now() - frac * DEMO_MS;
+      id = window.setInterval(() => {
+        frac = ((performance.now() - t0) % DEMO_MS) / DEMO_MS;
+        setPhase(frac);
+      }, DEMO_TICK);
+    };
+
+    /*
+     * One verdict, three inputs: on screen, tab visible, motion allowed. Both the tab
+     * switch and the reading-aid switch route through here, because a clock that only
+     * checks the preference when the card mounts keeps rendering a picture nobody asked
+     * for until the reader scrolls away - and this is the one place in these scenes where
+     * a number, and with it an SVG subtree, re-renders on a timer.
+     */
+    const pump = () => (motionStill() || document.hidden ? stop() : start());
+
+    start();
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", pump);
+      const offPrefs = subscribe(pump);
+      return () => {
+        stop();
+        document.removeEventListener("visibilitychange", pump);
+        offPrefs();
+      };
     }
-    const t0 = performance.now();
-    const id = window.setInterval(() => {
-      setPhase((((performance.now() - t0) % DEMO_MS) / DEMO_MS + 1) % 1);
-    }, DEMO_TICK);
-    return () => window.clearInterval(id);
+    return stop;
   }, [bare, visible]);
 
   return bare && visible ? phase : null;
@@ -141,10 +205,10 @@ export function Knob({
   return (
     <label style={{ display: "grid", gap: 2 }}>
       <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600, color: LABEL }}>{label}</span>
+        <span style={{ fontSize: "var(--fs-meta)", fontWeight: 600, color: LABEL }}>{label}</span>
         <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: accent }}>
           <Roll value={shown} />
-          {unit && <span style={{ color: DIM, fontSize: 11 }}> {unit}</span>}
+          {unit && <span style={{ color: DIM, fontSize: "var(--fs-label)" }}> {unit}</span>}
         </span>
       </span>
       <input
@@ -155,7 +219,7 @@ export function Knob({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         aria-label={`${label}: ${shown}${unit ? ` ${unit}` : ""}`}
-        style={{ width: "100%", accentColor: accent, cursor: "pointer", margin: 0, height: 20 }}
+        style={{ width: "100%", accentColor: accent, cursor: "pointer", margin: 0, height: 44 }}
       />
     </label>
   );
@@ -182,7 +246,7 @@ export function Picks({
 }) {
   return (
     <div style={{ display: "grid", gap: 4 }}>
-      <span style={{ fontSize: 12.5, fontWeight: 600, color: LABEL }}>{label}</span>
+      <span style={{ fontSize: "var(--fs-meta)", fontWeight: 600, color: LABEL }}>{label}</span>
       <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
         {items.map((item) => {
           const on = item.id === value;
@@ -192,16 +256,20 @@ export function Picks({
               type="button"
               aria-pressed={on}
               onClick={() => onPick(item.id)}
+              className="amp-press"
               style={{
                 fontFamily: "var(--font-mono)",
                 fontSize: 12,
                 lineHeight: 1.25,
                 padding: "6px 9px",
-                borderRadius: 8,
+                borderRadius: "var(--radius)",
                 cursor: "pointer",
                 background: on ? "var(--raise)" : "transparent",
                 color: on ? accent : LABEL,
-                border: `1px solid ${on ? accent : "var(--art-1)"}`,
+                /* Unselected chips are still a control: `--line-strong` is the sheet's
+                   rule for anything a reader can act on, and `--art-1` on `--well` is
+                   about 1.3:1 - a chip you cannot see the edge of. */
+                border: `1px solid ${on ? accent : "var(--line-strong)"}`,
               }}
             >
               {item.label}
@@ -225,13 +293,13 @@ export function Readout({ items }: { items: readonly ReadoutItem[] }) {
     <div style={{ display: "flex", gap: 16, flexWrap: "wrap", gridColumn: "1 / -1" }}>
       {items.map((item) => (
         <span key={item.label} style={{ display: "grid", gap: 1 }}>
-          <span style={{ fontSize: 11, letterSpacing: "0.06em", textTransform: "uppercase", color: DIM }}>
+          <span style={{ fontSize: "var(--fs-label)", letterSpacing: "0.06em", textTransform: "uppercase", color: DIM }}>
             {item.label}
           </span>
           <span
             style={{
               fontFamily: "var(--font-mono)",
-              fontSize: 13.5,
+              fontSize: "var(--fs-sm)",
               color: item.tone ? TONE[item.tone] : "var(--text-2)",
             }}
           >
@@ -274,6 +342,7 @@ export function Controls({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
+          className="amp-press"
           style={{
             background: "none",
             border: 0,
@@ -292,14 +361,15 @@ export function Controls({
           <button
             type="button"
             onClick={onReset}
+            className="amp-press"
             style={{
               background: "none",
               border: `1px solid ${LINE}`,
-              borderRadius: 7,
+              borderRadius: "var(--radius)",
               padding: "2px 8px",
               cursor: "pointer",
               fontFamily: "var(--font-mono)",
-              fontSize: 11.5,
+              fontSize: "var(--fs-label)",
               color: LABEL,
             }}
           >
@@ -309,6 +379,15 @@ export function Controls({
       </div>
       {open && (
         <div
+          /*
+           * The strip is mounted and unmounted rather than height-animated - a control
+           * you cannot see must not hold a tab stop, and no height transition reaches it
+           * either way. The entrance is therefore opacity and a 8px rise on the grid
+           * itself: nothing that costs layout, and because the node is created for the
+           * event it cannot queue. Mash the toggle ten times and you get ten independent
+           * fades, each ending fully visible, never a strip stuck half-open.
+           */
+          className="amp-enter"
           style={{
             display: "grid",
             gap: "9px 16px",
@@ -367,7 +446,7 @@ export function Fade({
 }
 
 /** Characters that fit inside the 320-wide scene box at caption size. */
-const CAP_MAX = 46;
+const CAP_MAX = 40;
 
 /**
  * The explanatory strip under a scene, kept inside the viewBox.
@@ -393,14 +472,14 @@ export function Caption({ text }: { text: string }) {
   return (
     <text
       x="160"
-      y={188 - (lines.length - 1) * 11}
+      y={188 - (lines.length - 1) * 14}
       textAnchor="middle"
       fill="var(--muted-2)"
-      fontSize="9.5"
+      fontSize="12"
       fontFamily="var(--font-mono)"
     >
       {lines.map((l, i) => (
-        <tspan key={i} x="160" dy={i === 0 ? 0 : 11}>
+        <tspan key={i} x="160" dy={i === 0 ? 0 : 14}>
           {l}
         </tspan>
       ))}

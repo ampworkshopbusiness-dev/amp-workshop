@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useId, type CSSProperties, type ReactNode } from "react";
 import {
   batteryPacks,
   buildEstimates,
@@ -43,16 +43,14 @@ const DANGER = "var(--danger)";
 const BLUE = "var(--info)";
 
 /**
- * Power-based color coding: gradient from white (low power) to intense red (high power).
- * Used for motors, controllers, and batteries to show relative power at a glance.
+ * Power-based colour coding: a ramp from the page's own ink (low power) to the signal red
+ * (high power), mixed from tokens so it follows the light theme the way a hardcoded
+ * `rgb(255, x, x)` never can. Used for motors, controllers, and batteries to show relative
+ * power at a glance.
  */
 function powerColor(watts: number, maxWatts: number = 10000): string {
   const intensity = Math.min(1, watts / maxWatts);
-  // Interpolate from white (low) to soft red (high) - not pure red, more like rose
-  const r = 255;
-  const g = Math.round(255 - intensity * 140); // Stop at 115 instead of 0
-  const b = Math.round(255 - intensity * 140); // Stop at 115 instead of 0
-  return `rgb(${r}, ${g}, ${b})`;
+  return `color-mix(in oklab, var(--danger) ${Math.round(intensity * 68)}%, var(--text-2))`;
 }
 
 const p = copy.labs.tuning.panel;
@@ -66,14 +64,10 @@ const HARD = new Set(["overvolt", "wound", "clearance"]);
 
 function Group({ title, note, children }: { title: string; note: string; children: ReactNode }) {
   return (
-    <section className="panel-flat" style={{ padding: 14, display: "grid", gap: 13 }}>
-      <div style={{ display: "grid", gap: 4 }}>
-        <h3 className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
-          {title}
-        </h3>
-        <p className="muted" style={{ margin: 0, fontSize: 12.8, lineHeight: 1.5 }}>
-          {rich(note)}
-        </p>
+    <section className="panel-flat lab-group-plate">
+      <div className="lab-fieldgroup">
+        <h3 className="t-kicker lab-group-title">{title}</h3>
+        <p className="muted lab-setnote">{rich(note)}</p>
       </div>
       {children}
     </section>
@@ -81,21 +75,7 @@ function Group({ title, note, children }: { title: string; note: string; childre
 }
 
 function Field({ hot, children }: { hot: boolean; children: ReactNode }) {
-  return (
-    <div
-      style={{
-        display: "grid",
-        gap: 7,
-        padding: hot ? "9px 10px" : 0,
-        margin: hot ? "-9px -10px" : 0,
-        border: `1px solid ${hot ? `color-mix(in oklab, ${WARN} 58%, transparent)` : "transparent"}`,
-        borderRadius: 10,
-        background: hot ? `color-mix(in oklab, ${WARN} 8%, transparent)` : "transparent",
-      }}
-    >
-      {children}
-    </div>
-  );
+  return <div className={hot ? "lab-field is-hot" : "lab-field"}>{children}</div>;
 }
 
 function Pick({
@@ -114,25 +94,18 @@ function Pick({
   accent?: string;
 }) {
   const chosen = items.find((i) => i.id === value);
+  const selectId = useId();
   return (
-    <div style={{ display: "grid", gap: 6 }}>
-      <label className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>
+    <div className="lab-fieldgroup">
+      <label htmlFor={selectId} className="t-kicker lab-fieldgroup-label">
         {label}
       </label>
       <select
+        id={selectId}
         value={value}
         onChange={(event) => onPick(event.target.value)}
-        aria-label={label}
-        style={{
-          width: "100%",
-          minHeight: 44,
-          padding: "10px 12px",
-          fontSize: 14,
-          borderRadius: 10,
-          background: "var(--panel)",
-          color: chosen?.itemColor || "var(--text)",
-          border: `1px solid color-mix(in oklab, ${accent} 38%, var(--line))`,
-        }}
+        className="lab-select"
+        style={{ "--lab-accent": accent, color: chosen?.itemColor || undefined } as CSSProperties}
       >
         {items.map((item) => (
           <option key={item.id} value={item.id} style={{ color: item.itemColor || "var(--text)" }}>
@@ -140,11 +113,7 @@ function Pick({
           </option>
         ))}
       </select>
-      {note && (
-        <span className="muted" style={{ fontSize: 12.4, lineHeight: 1.5 }}>
-          {rich(note)}
-        </span>
-      )}
+      {note && <span className="lab-itemnote">{rich(note)}</span>}
     </div>
   );
 }
@@ -231,8 +200,8 @@ function Delta({ label, value, unit, digits = 1 }: { label: string; value: numbe
   const tone = dead ? "var(--muted)" : value > 0 ? VOLT : DANGER;
   const text = dead ? (0).toFixed(digits) : `${value > 0 ? "+" : ""}${value.toFixed(digits)}`;
   return (
-    <span style={{ fontSize: 12.2, color: "var(--muted-2)", whiteSpace: "nowrap" }}>
-      {label} <span style={{ fontFamily: "var(--font-mono)", color: tone }}>{text}</span> {unit}
+    <span className="lab-delta">
+      {label} <span className="lab-delta-value" style={{ color: tone }}>{text}</span> {unit}
     </span>
   );
 }
@@ -382,24 +351,23 @@ export function TuningLab() {
   }, [plan]);
 
   return (
-    <div className="panel" style={{ padding: 20, display: "grid", gap: 18 }}>
+    <div className="panel lab-plate">
       <LabResultCard id="tuning" results={resultCardData} visible={touched} />
       <ThrottleSticker lab="tuning" topMph={plan.now.mph} />
-      <header style={{ display: "grid", gap: 6 }}>
-        <div style={{ display: "flex", gap: 9, alignItems: "center", flexWrap: "wrap" }}>
+      <header className="lab-head">
+        <div className="lab-head-row">
           <h2 className="t-h3">{p.h2}</h2>
           <span className="chip" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>{p.chip}</span>
         </div>
-        <p className="muted" style={{ margin: 0, fontSize: 14.6, lineHeight: 1.7, maxWidth: 760 }}>{rich(p.body)}</p>
-        <button type="button" className="btn btn-ghost" onClick={() => applyCfg(TUNE_DEFAULTS)} style={{ padding: "9px 13px", fontSize: 13, justifySelf: "start" }}>
+        <p className="muted lab-intro">{rich(p.body)}</p>
+        <button type="button" className="btn btn-ghost lab-reset" onClick={() => applyCfg(TUNE_DEFAULTS)}>
           {p.resetCta}
         </button>
       </header>
 
-      <div style={{ display: "grid", gap: 18, gridTemplateColumns: "1fr", alignItems: "start" }}>
-        <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
-          <Group title={p.objectiveTitle} note={p.objectiveNote}>
-            <div style={{ display: "grid", gap: 7, gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))" }}>
+      <div className="lab-col">
+        <Group title={p.objectiveTitle} note={p.objectiveNote}>
+          <div className="lab-toggleset">
           {OBJECTIVES.map((id) => {
             const item = p.objectives[id];
             const on = id === objective;
@@ -409,21 +377,10 @@ export function TuningLab() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setObjective(id)}
-                className="btn"
-                style={{
-                  display: "grid",
-                  gap: 4,
-                  padding: "10px 12px",
-                  minHeight: 44,
-                  textAlign: "left",
-                  lineHeight: 1.35,
-                  background: on ? "var(--raise)" : "var(--panel)",
-                  borderColor: on ? `color-mix(in oklab, ${VOLT} 55%, transparent)` : "var(--line)",
-                  color: "var(--text)",
-                }}
+                className={on ? "btn lab-toggle is-on" : "btn lab-toggle"}
               >
-                <span style={{ fontSize: 13.5, fontWeight: 680 }}>{item.label}</span>
-                <span className="muted" style={{ fontSize: 11.8 }}>{item.blurb}</span>
+                <span className="lab-chip-label">{item.label}</span>
+                <span className="muted lab-setnote">{item.blurb}</span>
               </button>
             );
           })}
@@ -442,37 +399,27 @@ export function TuningLab() {
         />
       </Group>
 
-      <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))" }}>
+      <div className="lab-readouts">
         {tiles.map((tile) => (
-          <div key={tile.label} className="panel-flat" style={{ padding: "10px 12px" }}>
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--muted)" }}>{tile.label}</div>
-            <div style={{ fontFamily: "var(--font-mono)", fontSize: 22, marginTop: 3, color: tile.tone }}>
+          <div key={tile.label} className="panel-flat lab-tile" style={{ "--lab-tone": tile.tone } as CSSProperties}>
+            <div className="lab-tile-label">{tile.label}</div>
+            <div className="lab-tile-value is-lead">
               <Roll value={tile.value} />
-              <span style={{ fontSize: 12.5, color: "var(--muted)" }}> {unit}</span>
+              <span className="lab-tile-unit"> {unit}</span>
             </div>
-            <div className="muted" style={{ fontSize: 11.8, marginTop: 3, lineHeight: 1.45 }}>{tile.note}</div>
+            <div className="lab-tile-note">{tile.note}</div>
           </div>
         ))}
       </div>
 
-      <div
-        style={{
-          border: `1px solid color-mix(in oklab, ${WARN} 40%, transparent)`,
-          background: `color-mix(in oklab, ${WARN} 7%, transparent)`,
-          borderRadius: 12,
-          padding: "11px 13px",
-          fontSize: 13.2,
-          lineHeight: 1.6,
-          color: "var(--warn-soft)",
-        }}
-      >
+      <div className="lab-reading" style={{ "--lab-status": WARN, "--lab-ink": "var(--warn-soft)" } as CSSProperties}>
         {p.headline.wallBefore}
-        <b style={{ fontFamily: "var(--font-mono)" }}>{plan.wall.toLocaleString("en-US")} {unit}</b>
+        <b className="is-fig">{plan.wall.toLocaleString("en-US")} {unit}</b>
         {p.headline.wallAfter}{TUNE_LIMITS.wallAsOf}{p.headline.wallEnd}
       </div>
 
-      <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", alignItems: "start" }}>
-        <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+      <div className="lab-grid">
+        <div className="lab-col">
           <Group title={p.groups.pack.title} note={p.groups.pack.note}>
             <Field hot={false}>
               <Pick
@@ -559,9 +506,9 @@ export function TuningLab() {
             </Field>
             <Field hot={hot.has("gear")}>
               {chosenMotor.kind !== "mid" ? (
-                <div style={{ display: "grid", gap: 5 }}>
-                  <span style={{ fontSize: 13, fontWeight: 650 }}>{TUNE_CONTROLS.drive.gear.label}</span>
-                  <span className="muted" style={{ fontSize: 12.8, lineHeight: 1.5 }}>{p.gearHubOnly}</span>
+                <div className="lab-fieldgroup">
+                  <span className="lab-row-name">{TUNE_CONTROLS.drive.gear.label}</span>
+                  <span className="muted lab-setnote">{p.gearHubOnly}</span>
                 </div>
               ) : (
                 <Slider label={TUNE_CONTROLS.drive.gear.label} value={cfg.ratioMult} min={TUNE_LIMITS.gearMinMult} max={TUNE_LIMITS.gearMaxMult} step={0.01} digits={2} unit={p.units.gear} accent={VOLT} onChange={(value) => setControl("gear", value)} hint={gearHint} />
@@ -597,9 +544,9 @@ export function TuningLab() {
           </Group>
         </div>
 
-        <div style={{ display: "grid", gap: 14, minWidth: 0 }}>
-          <div style={{ position: "sticky", top: 80, zIndex: 20 }}>
-            <div style={{ position: "relative", border: "1px solid var(--line)", borderRadius: 12, overflow: "hidden", background: "var(--well-deep)" }}>
+        <div className="lab-col lab-col-results">
+          <div className="lab-rigbox">
+            <div className="lab-scenebox">
               <Scene
                 animation="tune-gears"
                 bare
@@ -614,29 +561,29 @@ export function TuningLab() {
                 speedMph={plan.now.mph}
                 throttleSpin={Number(throttle) || 0}
               />
-              {/* Stats overlay inside the animation box */}
-              <div style={{ position: "absolute", bottom: 8, left: 8, right: 8, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, pointerEvents: "none" }}>
+              {/* Measured figures, printed under the drawing on phones, along its lower edge above 640px. */}
+              <div className="lab-scene-strip">
                 {[
                   { label: p.tiles.top, value: plan.now.mph.toFixed(1), unit: p.units.speed, tone: VOLT },
                   { label: p.tiles.ceiling, value: plan.now.freeMph.toFixed(1), unit: p.units.speed, tone: BLUE },
                   { label: p.tiles.launch, value: plan.now.launchNm.toFixed(1), unit: p.units.torque, tone: "var(--rose)" },
-                  { label: p.tiles.range, value: rangeText(plan.now.rangeMiles, plan.now.rangeHeld), unit: p.units.range, tone: "var(--info)" },
+                  { label: p.tiles.range, value: rangeText(plan.now.rangeMiles, plan.now.rangeHeld), unit: p.units.range, tone: BLUE },
                 ].map((tile) => (
-                  <div key={tile.label} style={{ background: "rgba(10, 14, 18, 0.85)", backdropFilter: "blur(4px)", borderRadius: 6, padding: "5px 7px", border: "1px solid var(--line-soft)" }}>
-                    <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)" }}>{tile.label}</div>
-                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 14, color: tile.tone }}><Roll value={tile.value} /><span style={{ fontSize: 9, color: "var(--muted)" }}> {tile.unit}</span></div>
+                  <div key={tile.label} className="lab-strip-cell" style={{ "--lab-tone": tile.tone } as CSSProperties}>
+                    <div className="lab-strip-label">{tile.label}</div>
+                    <div className="lab-strip-value"><Roll value={tile.value} /><span className="lab-strip-unit"> {tile.unit}</span></div>
                   </div>
                 ))}
               </div>
             </div>
           </div>
 
-          <section className="panel-flat" style={{ padding: 13, display: "grid", gap: 10 }}>
-            <div style={{ display: "grid", gap: 3 }}>
-              <h3 className="t-kicker" style={{ margin: 0, color: WARN }}>{p.hints.title}</h3>
-              <p className="muted" style={{ margin: 0, fontSize: 12.8, lineHeight: 1.5 }}>{rich(p.hints.note)}</p>
+          <section className="panel-flat lab-hints">
+            <div className="lab-fieldgroup">
+              <h3 className="t-kicker lab-group-title">{p.hints.title}</h3>
+              <p className="muted lab-setnote">{rich(p.hints.note)}</p>
             </div>
-            {!hintMoves.length && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{p.hints.empty}</p>}
+            {!hintMoves.length && <p className="muted lab-setnote">{p.hints.empty}</p>}
             {hintMoves.map((hint) => {
               const control = tuneOf(hint.controlId);
               if (!control) return null;
@@ -650,26 +597,26 @@ export function TuningLab() {
                   : null;
               const amazonSearch = partName ? `${partName} e-bike ${isMotor ? "motor" : "controller"}` : null;
               return (
-                <div key={`${hint.controlId}-${hint.to}`} style={{ border: `1px solid color-mix(in oklab, ${WARN} 52%, transparent)`, background: `color-mix(in oklab, ${WARN} 9%, transparent)`, borderRadius: 10, padding: "10px 11px", display: "grid", gap: 7 }}>
-                  <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
-                    <b style={{ fontSize: 13.4 }}>{control.label}</b>
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, color: WARN }}>+{hint.gain.toLocaleString("en-US", { maximumFractionDigits: 1 })} {unit} {p.hints.gain}</span>
+                <div key={`${hint.controlId}-${hint.to}`} className="lab-hint">
+                  <div className="lab-hint-head">
+                    <b className="lab-hint-name">{control.label}</b>
+                    <span className="lab-hint-gain">+{hint.gain.toLocaleString("en-US", { maximumFractionDigits: 1 })} {unit} {p.hints.gain}</span>
                   </div>
-                  <div style={{ fontSize: 13, lineHeight: 1.5 }}>
+                  <div className="lab-hint-move">
                     {valueText(hint.controlId, controlValue(cfg, hint.controlId))} → <b>{valueText(hint.controlId, hint.to)}</b>
                   </div>
                   {coupled.length > 0 && (
-                    <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                    <div className="lab-hint-coupled">
                       {p.coupledLead}: {coupled.map((item) => `${item.control?.label}: ${valueText(item.controlId, item.from)} → ${valueText(item.controlId, item.to)}`).join(" · ")}
                     </div>
                   )}
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <span className="chip" style={{ fontSize: 11, textTransform: "none", letterSpacing: 0 }}>{hint.controlId === "limiter" || hint.controlId === "pressure" || hint.controlId === "posture" || hint.controlId === "cruiseMph" ? p.hints.settingTag : p.hints.partTag}</span>
-                    <button type="button" className="btn" onClick={() => applyCfg(hint.next)} style={{ padding: "8px 12px", minHeight: 40, fontSize: 12.8, borderColor: `color-mix(in oklab, ${WARN} 55%, transparent)`, color: "var(--warn-soft)" }}>{p.hints.tryCta}</button>
+                  <div className="lab-hint-actions">
+                    <span className="chip lab-tag">{hint.controlId === "limiter" || hint.controlId === "pressure" || hint.controlId === "posture" || hint.controlId === "cruiseMph" ? p.hints.settingTag : p.hints.partTag}</span>
+                    <button type="button" className="btn lab-miniact is-try" onClick={() => applyCfg(hint.next)}>{p.hints.tryCta}</button>
                     {amazonSearch && (
-                      <a href={affiliateUrl(amazonSearch)} target="_blank" rel="noopener noreferrer sponsored" className="btn" style={{ padding: "8px 12px", minHeight: 40, fontSize: 12.8, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, borderColor: `color-mix(in oklab, var(--volt) 55%, transparent)`, color: "var(--volt-soft)" }}>
+                      <a href={affiliateUrl(amazonSearch)} target="_blank" rel="noopener noreferrer sponsored" className="btn lab-miniact is-shop">
                         Amazon
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                       </a>
                     )}
                   </div>
@@ -682,37 +629,41 @@ export function TuningLab() {
             const text = issueText(issue);
             const tone = HARD.has(issue.kind) ? DANGER : WARN;
             return (
-              <div key={issue.kind} style={{ border: `1px solid color-mix(in oklab, ${tone} 38%, transparent)`, background: `color-mix(in oklab, ${tone} 8%, transparent)`, borderRadius: 11, padding: "11px 12px", display: "grid", gap: 6, fontSize: 13.2, lineHeight: 1.6, color: HARD.has(issue.kind) ? "var(--danger-soft)" : "var(--warn-soft)" }}>
+              <div
+                key={issue.kind}
+                className="lab-reading"
+                style={{ "--lab-status": tone, "--lab-ink": HARD.has(issue.kind) ? "var(--danger-soft)" : "var(--warn-soft)" } as CSSProperties}
+              >
                 <span><b>{text.lead}</b>{rich(text.body)}</span>
-                <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.8, opacity: 0.86 }}>{text.figures}</span>
+                <span className="lab-reading-figures">{text.figures}</span>
               </div>
             );
           })}
 
-          <section className="panel-flat" style={{ padding: 12, display: "grid", gap: 9 }}>
-            <div style={{ display: "grid", gap: 3 }}>
-              <h3 className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>{p.ledgerTitle}</h3>
-              <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.5 }}>{rich(p.ledgerNote)}</p>
+          <section className="panel-flat lab-ledger">
+            <div className="lab-fieldgroup">
+              <h3 className="t-kicker lab-group-title">{p.ledgerTitle}</h3>
+              <p className="muted lab-setnote">{rich(p.ledgerNote)}</p>
             </div>
-            <div style={{ borderTop: "1px solid var(--line)", paddingTop: 8, display: "grid", gap: 4 }}>
-              <b style={{ fontSize: 13 }}>{p.stockRow}</b>
-              <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
+            <div className="lab-row is-major">
+              <b className="lab-row-name">{p.stockRow}</b>
+              <div className="lab-deltas">
                 <Delta label={p.cols.mph} value={plan.now.mph} unit={p.units.speed} />
                 <Delta label={p.cols.launch} value={plan.now.launchNm} unit={p.units.torque} />
                 <Delta label={p.cols.power} value={plan.now.peakHp} unit={p.units.power} />
                 <Delta label={p.cols.range} value={plan.now.rangeMiles} unit={p.units.range} digits={0} />
               </div>
             </div>
-            {!plan.changes.length && <p className="muted" style={{ margin: 0, fontSize: 12.8 }}>{p.emptyRows}</p>}
+            {!plan.changes.length && <p className="muted lab-setnote">{p.emptyRows}</p>}
             {plan.changes.map((change) => {
               const control = tuneOf(change.controlId);
               return (
-                <div key={change.controlId} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 8, display: "grid", gap: 4 }}>
-                  <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
-                    <b style={{ fontSize: 12.8 }}>{control?.label}</b>
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.8, color: "var(--muted)" }}>{valueText(change.controlId, change.from)} → {valueText(change.controlId, change.to)}</span>
+                <div key={change.controlId} className="lab-row">
+                  <div className="lab-row-head">
+                    <b className="lab-row-name">{control?.label}</b>
+                    <span className="lab-row-flow">{valueText(change.controlId, change.from)} → {valueText(change.controlId, change.to)}</span>
                   </div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <div className="lab-deltas">
                     <Delta label={p.cols.mph} value={change.delta.mph} unit={p.units.speed} />
                     <Delta label={p.cols.launch} value={change.delta.launchNm} unit={p.units.torque} />
                     <Delta label={p.cols.power} value={change.delta.peakHp} unit={p.units.power} />
@@ -723,49 +674,48 @@ export function TuningLab() {
             })}
           </section>
 
-          <section className="panel-flat" style={{ padding: 12, display: "grid", gap: 10 }}>
-            <div style={{ display: "grid", gap: 3 }}>
-              <h3 className="t-kicker" style={{ margin: 0, color: "var(--muted)" }}>{p.recipeTitle}</h3>
-              <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.5 }}>{rich(p.recipeNote)}</p>
+          <section className="panel-flat lab-ledger">
+            <div className="lab-fieldgroup">
+              <h3 className="t-kicker lab-group-title">{p.recipeTitle}</h3>
+              <p className="muted lab-setnote">{rich(p.recipeNote)}</p>
             </div>
-            {!plan.parts.steps.length && <p className="muted" style={{ margin: 0, fontSize: 12.8 }}>{p.recipeEmpty}</p>}
+            {!plan.parts.steps.length && <p className="muted lab-setnote">{p.recipeEmpty}</p>}
             {(showAll ? plan.parts.steps : plan.parts.steps.slice(0, 4)).map((step, index) => {
               const control = tuneOf(step.controlId);
               if (!control) return null;
               return (
-                <div key={`${step.controlId}-${index}`} style={{ borderTop: "1px solid var(--line-soft)", paddingTop: 9, display: "grid", gap: 4 }}>
-                  <div style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap" }}>
-                    <b style={{ fontSize: 13.2 }}>{index + 1}. {control.label}</b>
-                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 11.8, color: VOLT }}>{figureText(step.now[TUNE_OBJECTIVES[objective].figure])} {unit}</span>
+                <div key={`${step.controlId}-${index}`} className="lab-recipe-step">
+                  <div className="lab-row-head">
+                    <b className="lab-row-name">{index + 1}. {control.label}</b>
+                    <span className="lab-recipe-fig">{figureText(step.now[TUNE_OBJECTIVES[objective].figure])} {unit}</span>
                   </div>
-                  <div style={{ fontSize: 12.8, lineHeight: 1.5 }}>{valueText(step.controlId, step.from)} → <b>{valueText(step.controlId, step.to)}</b></div>
+                  <div className="lab-recipe-move">{valueText(step.controlId, step.from)} → <b>{valueText(step.controlId, step.to)}</b></div>
                   {step.coupled.map((change) => {
                     const coupledControl = tuneOf(change.controlId);
                     return (
-                      <div key={change.controlId} className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+                      <div key={change.controlId} className="lab-hint-coupled">
                         {p.coupledLead}: {coupledControl?.label} · {valueText(change.controlId, change.from)} → {valueText(change.controlId, change.to)}
                       </div>
                     );
                   })}
-                  <p style={{ margin: 0, fontSize: 12.8, lineHeight: 1.55 }}>{rich(control.does)}</p>
-                  <p className="muted" style={{ margin: 0, fontSize: 12.2, lineHeight: 1.55 }}>{rich(control.verdict)}</p>
-                  <p className="muted" style={{ margin: 0, fontSize: 11.8, lineHeight: 1.5 }}><b>{p.recipeSource}:</b> {rich(control.source)}</p>
+                  <p className="lab-recipe-does">{rich(control.does)}</p>
+                  <p className="muted lab-recipe-does">{rich(control.verdict)}</p>
+                  <p className="lab-recipe-source"><b>{p.recipeSource}:</b> {rich(control.source)}</p>
                 </div>
               );
             })}
             {plan.parts.steps.length > 4 && (
-              <button type="button" className="btn btn-ghost" onClick={() => setShowAll((value) => !value)} style={{ justifySelf: "start", padding: "8px 11px", fontSize: 12.5 }}>
+              <button type="button" className="btn btn-ghost lab-reset" onClick={() => setShowAll((value) => !value)}>
                 {showAll ? p.showLess : `${p.showMore} (+${plan.parts.steps.length - 4})`}
               </button>
             )}
           </section>
         </div>
       </div>
-        </div>
       </div>
 
-      <div className="muted" style={{ margin: 0 }}>
-        <Prose text={p.footnote} style={{ fontSize: 13, lineHeight: 1.65 }} />
+      <div className="muted lab-note">
+        <Prose text={p.footnote} />
       </div>
     </div>
   );

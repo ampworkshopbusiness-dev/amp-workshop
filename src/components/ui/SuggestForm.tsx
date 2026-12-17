@@ -86,17 +86,10 @@ export function SuggestForm() {
 
   if (status === "sent") {
     return (
-      <div className="panel" style={{ padding: 18 }}>
-        <strong style={{ fontSize: 15.5 }}>{copy.suggest.sentTitle}</strong>
-        <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.68, margin: "7px 0 0", maxWidth: "56ch" }}>
-          {copy.suggest.sentBody}
-        </p>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          style={{ marginTop: 12 }}
-          onClick={() => setStatus("idle")}
-        >
+      <div className="panel fl-suggest">
+        <strong className="fl-suggest-title">{copy.suggest.sentTitle}</strong>
+        <p className="muted fl-suggest-text">{copy.suggest.sentBody}</p>
+        <button type="button" className="btn btn-ghost" onClick={() => setStatus("idle")}>
           {copy.suggest.againCta}
         </button>
       </div>
@@ -104,18 +97,14 @@ export function SuggestForm() {
   }
 
   return (
-    <form ref={form} onSubmit={submit} className="panel" style={{ padding: 18, display: "grid", gap: 12 }}>
+    <form ref={form} onSubmit={submit} className="panel fl-suggest">
       <div>
-        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 720 }}>{copy.suggest.title}</h3>
-        <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.66, margin: "6px 0 0", maxWidth: "56ch" }}>
-          {copy.suggest.body}
-        </p>
+        <h3 className="fl-suggest-title">{copy.suggest.title}</h3>
+        <p className="muted fl-suggest-text">{copy.suggest.body}</p>
       </div>
 
-      <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
-        <legend style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted)", padding: 0 }}>
-          {copy.suggest.legend}
-        </legend>
+      <fieldset className="fl-suggest-set">
+        <legend className="fl-suggest-legend">{copy.suggest.legend}</legend>
         <div className="suggest-kinds">
           {copy.suggest.kinds.map((k) => (
             <label key={k.id} className="suggest-kind">
@@ -133,18 +122,22 @@ export function SuggestForm() {
       </fieldset>
 
       <textarea
-        className="field"
+        className="field fl-suggest-input"
         rows={4}
+        name="suggest-text"
         placeholder={copy.suggest.textPlaceholder}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        style={{ resize: "vertical", fontFamily: "inherit" }}
         aria-label={copy.suggest.textAria}
       />
 
+      {/* An optional address still has to bring the right keyboard up, or the one
+          field that gets an answer back is the one people mistype in. */}
       <input
-        className="field"
+        className="field fl-suggest-input"
         type="email"
+        name="suggest-email"
+        inputMode="email"
         placeholder={copy.suggest.emailPlaceholder}
         value={email}
         onChange={(e) => setEmail(e.target.value)}
@@ -165,18 +158,16 @@ export function SuggestForm() {
       />
 
       {status === "error" ? (
-        <p style={{ color: "var(--danger)", fontSize: 13.6, margin: 0 }} role="status">
+        <p className="fl-suggest-error" role="status">
           {error} {copy.suggest.errorBefore} {site.contactEmail} {copy.suggest.errorAfter}
         </p>
       ) : null}
 
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <div className="fl-suggest-actions">
         <button type="submit" className="btn btn-primary" disabled={status === "sending"}>
           {status === "sending" ? copy.suggest.sending : copy.suggest.submitCta}
         </button>
-        <span className="muted" style={{ fontSize: 11.8 }}>
-          {copy.suggest.privacyNote}
-        </span>
+        <span className="muted fl-suggest-privacy">{copy.suggest.privacyNote}</span>
       </div>
     </form>
   );

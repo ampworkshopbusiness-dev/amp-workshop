@@ -1,11 +1,13 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { CSSProperties } from "react";
 import { categories, coverage, site, symptoms } from "../data";
 import type { Category, Symptom } from "../data/types";
+import { codeGroups, faultClasses } from "../data/codes";
 import { copy } from "../data/copy";
-import { AmbientReviews, parts } from "../components/money/AmbientReviews";
+import { AmbientReviews } from "../components/money/AmbientReviews";
+import { rangeText } from "../components/money/Parts";
 import { Scene } from "../components/anim/Scene";
+import { IntakeSlip } from "../components/anim/hero";
+import type { SlipRow } from "../components/anim/hero";
 import { CoveragePanel } from "../components/ui/CoveragePanel";
 import { AlsoVehicles, AlsoVehiclesNote } from "../components/ui/AlsoVehicles";
 import { LimitLab } from "../components/interactive/LimitLab";
@@ -14,34 +16,105 @@ import { SuggestForm } from "../components/ui/SuggestForm";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 
+/**
+ * `src/data/categories.ts` carries a tone per category so a symptom bin is the same colour
+ * everywhere it appears. The page maps that value onto a rule in `src/styles/home.css`
+ * rather than writing a colour into markup, which is what kept the inline styles alive.
+ * A hue this sheet has never seen falls back to the accent instead of going invisible.
+ */
+const TONE: Record<string, string> = {
+  "var(--green)": "hmp-tone--green",
+  "var(--info)": "hmp-tone--info",
+  "var(--warn)": "hmp-tone--warn",
+  "var(--rose)": "hmp-tone--rose",
+  "var(--violet)": "hmp-tone--violet",
+  "var(--danger)": "hmp-tone--danger",
+  "var(--cyan)": "hmp-tone--cyan",
+  "var(--fluid)": "hmp-tone--fluid",
+  "var(--volt)": "hmp-tone--volt",
+};
+
+const toneOf = (accent: string): string => TONE[accent] ?? "hmp-tone--volt";
+
 /** One category card in the "where the problems live" grid. */
 function CategoryCard({ c, list }: { c: Category; list: Symptom[] }) {
   return (
     <Link
       to={list[0] ? `/diagnose?s=${list[0].id}` : "/library"}
-      className="card-tint"
-      style={{ "--tint": c.accent, textDecoration: "none", color: "var(--text)", display: "grid", gap: 9 } as CSSProperties}
+      className={`card-tint hmp-card ${toneOf(c.accent)}`}
     >
       {/* Text first, art last: the picture is decoration on a name the reader has
           already read, not the thing they have to decode to find the card. */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-        <strong className="t-h3" style={{ color: c.accent }}>{c.name}</strong>
-        <span className="t-meta t-num" style={{ whiteSpace: "nowrap" }}>
+      <div className="hmp-card-head">
+        <strong className="t-h3 hmp-card-title">{c.name}</strong>
+        <span className="t-meta t-num hmp-card-count">
           {list.length} {list.length === 1 ? copy.home.pathsSingular : copy.home.pathsPlural}
         </span>
       </div>
-      <p className="t-sm" style={{ margin: 0, color: "var(--muted)", maxWidth: "none" }}>
-        {c.tagline}
-      </p>
-      <ul className="list" style={{ "--tone": c.accent, margin: 0, maxWidth: "none" } as CSSProperties}>
+      <p className="t-sm hmp-card-body">{c.tagline}</p>
+      <ul className="list hmp-card-list">
         {list.slice(0, 3).map((s) => (
-          <li key={s.id} style={{ marginBottom: 3 }}>
-            {s.title}
-          </li>
+          <li key={s.id}>{s.title}</li>
         ))}
       </ul>
       <Scene animation={c.animation} bare thumb label={copy.home.artLabel[c.id]} />
     </Link>
+  );
+}
+
+/**
+ * The hero's second column: an intake slip, drawn from the shop's own fault table.
+ *
+ * The front page used to open with a headline, a sentence, two buttons and a clip-art bike
+ * doing wheelies. A one-person mobile bench does not lead with a bike doing a wheelie; it
+ * leads with the fault and the reading that names it. Every value on this slip is verbatim
+ * from `src/data/codes.ts` — the brand family, the fault class, the words riders use, the
+ * LED pattern, the first check, the severity the code page already prints — so the drawing
+ * cannot drift from the reference it is an excerpt of, and nothing here is a claim the data
+ * does not already make. Only the six field names are the page's own.
+ */
+function HeroSlip() {
+  const intake = faultClasses.find((f) => f.id === "undervoltage") ?? faultClasses[0];
+  const unit = codeGroups.find((g) => g.id === "surron-talaria") ?? codeGroups[0];
+  /* `ErrorCode.test` is the fault class id a code points at, so the blink shown here is the
+     one the code table already links to this fault - not the nearest blink-shaped string. */
+  const led =
+    unit.codes.find((c) => c.test === intake.id) ??
+    unit.codes.find((c) => c.code.includes("blink")) ??
+    unit.codes[0];
+
+  const rows: SlipRow[] = [
+    { k: "Unit", v: unit.brand },
+    { k: "Fault", v: intake.name },
+    /* The alias list ends on the phrases people use out loud; the head is firmware. */
+    { k: "Riders say", v: intake.aka.slice(-2).join(" · ") },
+    { k: "On the LED", v: led.code, mono: true },
+    /* The shared money formatter, so the figure reads exactly as it does on `/codes`. */
+    { k: copy.codes.typicalCost, v: `${rangeText(intake.costEstUsd)} ${copy.diagnose.inParts}`, mono: true },
+  ];
+
+  return (
+    <IntakeSlip
+      shop={site.brand}
+      town={site.service.from}
+      rows={rows}
+      read={{
+        label: "First read",
+        body: intake.checks[0],
+        trace:
+          "A line plot: pack voltage runs level at rest, sags below the dashed cutoff floor under load, then recovers once the controller has cut output.",
+        line: "Loaded volts",
+        floor: "Cutoff floor",
+      }}
+      foot={
+        <>
+          <Link to="/codes" className="hmp-foot-link">
+            {copy.home.codesCard.title}
+          </Link>
+          <span className="hmp-foot-note">{copy.labels.severity[intake.severity]}</span>
+        </>
+      }
+    />
   );
 }
 
@@ -53,19 +126,21 @@ function CategoryCard({ c, list }: { c: Category; list: Symptom[] }) {
  * coverage panel is the only place on this page that asks for an address, and it is
  * the only place that says what a drive costs; `/service` keeps the full booking form
  * and the rate breakdown.
+ *
+ * Motion: one entrance sequence, in the hero, running from load. The six `data-reveal`
+ * nodes this page used to carry meant most of it was blank until an observer noticed it,
+ * and the observer only exists when scripting runs — a rider who arrived mid-scroll got an
+ * empty page and a reason to leave. Everything below the first screen is present now.
  */
 export function Home() {
   useSeo(pageMeta("/"));
 
   const s = site.service;
 
-  /* The rating badge opens the quotes rather than leaving the page. A rider checking
-     whether to trust a stranger with a bike wants the words on the spot; sending that
-     click to the booking page made them choose before they had read anything. */
-  const [reviewsOpen, setReviewsOpen] = useState(false);
-
   const listed = categories.map((c) => ({ c, list: symptoms.filter((x) => x.categoryId === c.id) }));
 
+  /* Stated figures, in reading order. The owner confirmed the counts, so they are shown as
+     what they are: a line in a ledger, label and mono value, not three green tiles. */
   const facts: [string | number, string][] = [
     [`${s.clientsServed}+`, copy.home.facts.clients],
     [`${s.modelsWorkedOn}+`, copy.home.facts.models],
@@ -78,113 +153,45 @@ export function Home() {
 
   return (
     <>
-      <section data-reveal className="page stack stack-3 amp-hero" style={{ paddingTop: 36 }}>
-        <div className="amp-hero-top">
-          <div className="stack stack-3">
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <span
-                className="chip"
-                style={{ color: "var(--volt)", borderColor: "color-mix(in oklab, var(--volt) 35%, transparent)" }}
-              >
-                {copy.home.badge}
-              </span>
-              <button
-                type="button"
-                className="chip"
-                aria-expanded={reviewsOpen}
-                aria-controls="home-reviews"
-                onClick={() => setReviewsOpen((open) => !open)}
-                style={{ color: "var(--volt)", cursor: "pointer", borderColor: "color-mix(in oklab, var(--volt) 35%, transparent)" }}
-                title={copy.reviews.summary}
-              >
-                <span aria-hidden>{copy.home.ratingStar}</span> {copy.home.ratingValue} · {copy.home.reviewCount}
-              </button>
+      <section className="page stack stack-3 amp-hero hmp-hero">
+        <div className="hmp-top">
+          <div className="hmp-lede hmp-seq">
+            <div className="hmp-chips">
+              <span className="chip hmp-chip">{copy.home.badge}</span>
+              {/* The rating is a route to the quotes, which are now on the page to be read
+                  rather than a drawer that has to be opened. */}
+              <a href="#home-reviews" className="chip hmp-chip" title={copy.reviews.summary}>
+                <span aria-hidden>{copy.home.ratingStar}</span> {copy.home.ratingValue} ·{" "}
+                {copy.home.reviewCount}
+              </a>
             </div>
             <h1 className="t-page">{copy.home.h1}</h1>
             <p className="t-lead">
               {copy.home.ledeBefore} {s.radiusMiles} {copy.home.ledeMiddle} {s.from}
               {copy.home.ledeAfter}
             </p>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 8 }}>
-              <Link to="/diagnose" className="tab" style={{ "--tone": "var(--cyan)" } as CSSProperties}>
+            <div className="hmp-cta">
+              <Link to="/diagnose" className="tab hmp-tone--cyan">
                 {copy.home.heroCtaDiagnose}
               </Link>
-              <Link to="/service" className="tab" style={{ "--tone": "var(--volt)" } as CSSProperties}>
+              <Link to="/service" className="tab hmp-tone--volt">
                 {copy.home.heroCtaBook}
               </Link>
             </div>
-            {reviewsOpen && (
-              <div id="home-reviews" className="panel" style={{ padding: "16px 18px", maxWidth: 660 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 14 }}>
-                  <h2 className="t-kicker" style={{ margin: 0, color: "var(--volt)" }}>
-                    {copy.reviews.panelTitle}
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setReviewsOpen(false)}
-                    style={{ background: "none", border: 0, padding: 0, color: "var(--muted)", cursor: "pointer", fontSize: 13 }}
-                  >
-                    {copy.reviews.panelClose}
-                  </button>
-                </div>
-                <p className="muted" style={{ fontSize: 13.4, margin: "8px 0 0", lineHeight: 1.6 }}>
-                  {copy.reviews.summary}
-                </p>
-                <p className="muted" style={{ fontSize: 13.4, margin: "4px 0 0", lineHeight: 1.6 }}>
-                  {copy.reviews.panelLead}
-                </p>
-                {/* Verbatim quotes, one per row, star string first. Nothing here is
-                    composed - `copy.reviews.items` is pasted from the listing. */}
-                <ul style={{ listStyle: "none", margin: "14px 0 0", padding: 0, display: "grid", gap: 9 }}>
-                  {copy.reviews.items.map((line) => {
-                    const { stars, note } = parts(line);
-                    return (
-                      <li key={line} style={{ display: "flex", gap: 10, alignItems: "baseline" }}>
-                        <span
-                          className="t-num"
-                          aria-hidden
-                          style={{ color: "var(--volt)", letterSpacing: "0.05em", whiteSpace: "nowrap" }}
-                        >
-                          {stars}
-                        </span>
-                        <span style={{ fontSize: 14.2, lineHeight: 1.6 }}>{note}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <p className="muted" style={{ fontSize: 12.6, margin: "14px 0 0" }}>
-                  {copy.reviews.items.length} {copy.reviews.panelCount}
-                </p>
-                <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 10 }}>
-                  <a
-                    href={s.marketplaceUrl}
-                    target="_blank"
-                    rel="nofollow noopener noreferrer"
-                    style={{ color: "var(--volt)", fontSize: 13.6 }}
-                  >
-                    {copy.reviews.panelMarketplace}
-                  </a>
-                  <Link to="/service" style={{ color: "var(--text-2)", fontSize: 13.6 }}>
-                    {copy.reviews.panelService}
-                  </Link>
-                </div>
-              </div>
-            )}
             {/* The wider bench belongs in the first screen a reader sees, not in a
                 paragraph at the bottom: most of the people it is for arrive with a
                 petrol bike and leave if the page only ever says "e-bike". */}
             <AlsoVehicles />
           </div>
-          {/* The only scene on the page that runs whole: a title needs a subject. */}
-          <Scene animation="wheelie" bare maxWidth={320} label={copy.home.artHero} />
+          <div className="hmp-rail">
+            <HeroSlip />
+          </div>
         </div>
 
         <div className="amp-hero-cards">
-          <div className="card-tint" style={{ "--tint": "var(--volt)" } as CSSProperties}>
-            <h2 className="t-kicker" style={{ "--tone": "var(--volt)" } as CSSProperties}>
-              {copy.home.visitTitle}
-            </h2>
-            <ul className="list" style={{ "--tone": "var(--volt)", marginTop: 10 } as CSSProperties}>
+          <div className="card-tint hmp-card hmp-tone--volt">
+            <h2 className="t-kicker hmp-card-title">{copy.home.visitTitle}</h2>
+            <ul className="list hmp-card-list hmp-card-list--spaced">
               <li>
                 {copy.home.visitSinceBefore} {site.founded}
                 {copy.home.visitSinceAfter}
@@ -201,91 +208,76 @@ export function Home() {
                 {copy.home.visitReplyAfter}
               </li>
             </ul>
-            <Link to="/service" className="tab" style={{ "--tone": "var(--volt)", marginTop: 14 } as CSSProperties}>
+            <Link to="/service" className="tab hmp-card-cta">
               {copy.home.visitCta}
             </Link>
           </div>
 
-          <div className="card-tint" style={{ "--tint": "var(--cyan)" } as CSSProperties}>
-            <h2 className="t-kicker" style={{ "--tone": "var(--cyan)" } as CSSProperties}>
-              {copy.home.troubleshootTitle}
-            </h2>
-            <ul className="list" style={{ "--tone": "var(--cyan)", marginTop: 10 } as CSSProperties}>
+          <div className="card-tint hmp-card hmp-tone--cyan">
+            <h2 className="t-kicker hmp-card-title">{copy.home.troubleshootTitle}</h2>
+            <ul className="list hmp-card-list hmp-card-list--spaced">
               {copy.home.troubleshootPoints.map((p) => (
                 <li key={p}>{p}</li>
               ))}
               <li>
                 {copy.home.troubleshootPassBefore}{" "}
-                <Link to="/passes" style={{ color: "var(--cyan)" }}>
+                {/* `/membership` has no route on this site; the pass lives at `/passes`. */}
+                <Link to="/passes" className="hmp-link hmp-tone--cyan">
                   {copy.home.troubleshootPassLink}
                 </Link>
                 {copy.home.troubleshootPassAfter}
               </li>
             </ul>
-            <Link to="/diagnose" className="btn btn-primary" style={{ marginTop: 14 }}>
+            <Link to="/diagnose" className="btn btn-primary hmp-card-cta">
               {copy.home.troubleshootCta}
             </Link>
           </div>
         </div>
 
-        <dl className="about-facts">
+        <dl className="hmp-facts">
           {facts.map(([n, l]) => (
-            <div key={String(l)} className="about-fact">
+            <div key={String(l)} className="hmp-fact">
               {/* Arrives rather than counts: these are stated figures, so there is no
                   honest sequence to animate between. */}
-              <dt>
+              <dt className="hmp-fact-k">{l}</dt>
+              <dd className="hmp-fact-v">
                 <Roll value={String(n)} />
-              </dt>
-              <dd>{l}</dd>
+              </dd>
             </div>
           ))}
         </dl>
 
         {site.certifications ? (
-          <p className="t-meta">
-            <b style={{ color: "var(--text-2)" }}>{copy.home.trainingLabel}</b> {site.certifications}
+          <p className="t-meta hmp-trust">
+            <b>{copy.home.trainingLabel}</b> {site.certifications}
           </p>
         ) : null}
       </section>
 
-      {/* Wide screens: the cards float in the side gutters (the wrapper is
-          display:contents, so this position does not matter). Narrow screens:
-          the wrapper becomes a static three-card strip right here, below the
-          hero and above the service area - never over the text. */}
+      {/* The owner's reviews, as a readable sheet rather than three cards cycling in the
+          gutters with `aria-hidden`. */}
       <AmbientReviews />
 
-      <section data-reveal className="page" id="service-area" style={{ marginTop: 46 }}>
-        <h2 className="t-kicker" style={{ "--tone": "var(--volt)", marginBottom: 14 } as CSSProperties}>
-          {copy.home.areasKicker}
-        </h2>
+      <section className="page hmp-sec" id="service-area">
+        <h2 className="t-kicker hmp-kicker hmp-tone--volt">{copy.home.areasKicker}</h2>
         <CoveragePanel />
       </section>
 
-      <section data-reveal className="page" style={{ marginTop: 46 }}>
-        <h2 className="t-kicker" style={{ "--tone": "var(--info)", marginBottom: 14 } as CSSProperties}>
-          {copy.home.problemsKicker}
-        </h2>
+      <section className="page hmp-sec">
+        <h2 className="t-kicker hmp-kicker hmp-tone--info">{copy.home.problemsKicker}</h2>
         <div className="amp-problems">
           {listed.map(({ c, list }) => (
             <CategoryCard key={c.id} c={c} list={list} />
           ))}
-          <Link
-            to="/codes"
-            className="card-tint"
-            style={{ "--tint": "var(--warn)", textDecoration: "none", color: "var(--text)", display: "grid", gap: 9 } as CSSProperties}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
-              <strong className="t-h3" style={{ color: "var(--warn)" }}>
-                {copy.home.codesCard.title}
-              </strong>
-              <span className="t-meta t-num" style={{ whiteSpace: "nowrap" }}>
+          <Link to="/codes" className="card-tint hmp-card hmp-tone--warn">
+            <div className="hmp-card-head">
+              <strong className="t-h3 hmp-card-title">{copy.home.codesCard.title}</strong>
+              <span className="t-meta t-num hmp-card-count">
                 {coverage.codes} {copy.home.codesCard.listed}
               </span>
             </div>
-            <p className="t-sm" style={{ margin: 0, color: "var(--muted)", maxWidth: "none" }}>
-              {copy.home.codesCard.body}
-            </p>
-            <ul className="list" style={{ "--tone": "var(--warn)", margin: 0, maxWidth: "none" } as CSSProperties}>
+            <p className="t-sm hmp-card-body">{copy.home.codesCard.body}</p>
+            <ul className="list hmp-card-list">
               {copy.home.codesCard.points.map((p) => (
                 <li key={p}>{p}</li>
               ))}
@@ -296,20 +288,18 @@ export function Home() {
         <AlsoVehiclesNote />
       </section>
 
-      <section data-reveal className="page" style={{ marginTop: 52 }}>
-        <p className="t-kicker" style={{ "--tone": "var(--violet)", marginBottom: 14, fontSize: 13, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" } as CSSProperties}>
-          {copy.home.labsKicker}
-        </p>
+      <section className="page hmp-sec hmp-sec--lead">
+        <p className="t-kicker hmp-kicker hmp-tone--violet">{copy.home.labsKicker}</p>
         {/* The note belongs beside the thing it describes, not under it. */}
         <div className="wizard-grid">
           <LimitLab />
-          <p className="t-sm" style={{ marginTop: 0 }}>
+          <p className="t-sm hmp-labs-note">
             {copy.home.labsNoteBefore}{" "}
-            <Link to="/labs?lab=limits" style={{ color: "var(--volt)" }}>
+            <Link to="/labs?lab=limits" className="hmp-link hmp-tone--volt">
               {copy.home.labsNoteLabs}
             </Link>{" "}
             {copy.home.labsNoteMiddle}{" "}
-            <Link to="/diagnose" style={{ color: "var(--volt)" }}>
+            <Link to="/diagnose" className="hmp-link hmp-tone--volt">
               {copy.home.labsNoteWizard}
             </Link>{" "}
             {copy.home.labsNoteAfter}
@@ -317,19 +307,14 @@ export function Home() {
         </div>
       </section>
 
-      <section data-reveal className="page" style={{ marginTop: 52 }}>
-        <div
-          className="card-plain"
-          style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", alignItems: "start" }}
-        >
-          <div>
-            <h2 className="t-h2" style={{ marginBottom: 12 }}>
-              {copy.home.wontTitle}
-            </h2>
+      <section className="page hmp-sec hmp-sec--lead">
+        <div className="card-plain hmp-split hmp-split-pad">
+          <div className="hmp-col">
+            <h2 className="t-h2 hmp-split-title">{copy.home.wontTitle}</h2>
             <ul className="list">
               <li>
                 <b>{copy.home.wontOneTitle}</b> {copy.home.wontOneBefore}{" "}
-                <Link to="/codes" style={{ color: "var(--volt)" }}>
+                <Link to="/codes" className="hmp-link hmp-tone--volt">
                   {copy.home.wontOneLink}
                 </Link>{" "}
                 {copy.home.wontOneAfter}
@@ -342,38 +327,25 @@ export function Home() {
               </li>
             </ul>
           </div>
-          <div>
-            <h3 className="t-h3" style={{ marginBottom: 8, color: "var(--volt)" }}>
-              {copy.home.sceneConnection}
-            </h3>
+          <div className="hmp-col">
+            <h3 className="t-h3 hmp-split-h3 hmp-ink hmp-tone--volt">{copy.home.sceneConnection}</h3>
             <Scene animation="circuit-flow" fault="connector" label={copy.home.sceneConnection} />
           </div>
         </div>
       </section>
 
-      <section data-reveal className="page" style={{ marginTop: 52, marginBottom: 20 }}>
-        <div
-          style={{
-            display: "grid",
-            gap: 20,
-            gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
-            alignItems: "start",
-          }}
-        >
-          <div>
-            <h2 className="t-h2" style={{ marginBottom: 10 }}>
-              {copy.home.correctionsTitle}
-            </h2>
+      <section className="page hmp-sec hmp-sec--end">
+        <div className="hmp-split">
+          <div className="hmp-col">
+            <h2 className="t-h2 hmp-split-title">{copy.home.correctionsTitle}</h2>
             <p className="t-body">{copy.home.correctionsBody}</p>
-            <ul className="list t-sm" style={{ marginTop: 12 }}>
+            <ul className="list t-sm hmp-corrections">
               {copy.home.correctionsItems.map((i) => (
-                <li key={i} style={{ marginBottom: 4 }}>
-                  {i}
-                </li>
+                <li key={i}>{i}</li>
               ))}
             </ul>
           </div>
-          <div id="suggest">
+          <div id="suggest" className="hmp-col">
             <SuggestForm />
           </div>
         </div>

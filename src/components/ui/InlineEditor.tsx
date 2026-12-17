@@ -343,7 +343,7 @@ export function InlineEditor() {
         >
           {on ? "Stop editing" : "Edit this page"}
         </button>
-        {staged ? <span className="chip" style={{ color: "var(--warn)" }}>{staged} staged</span> : null}
+        {staged ? <span className="chip amp-chip-staged">{staged} staged</span> : null}
         <button type="button" className="btn btn-ghost" onClick={undo} disabled={!staged}>
           Undo
         </button>
@@ -405,6 +405,8 @@ export function InlineEditor() {
           </div>
           <textarea
             className="amp-card-text"
+            name="leaf-text"
+            aria-label="Replacement text for this field"
             value={card.next}
             autoFocus
             rows={8}

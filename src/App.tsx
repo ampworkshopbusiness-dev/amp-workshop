@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import type { ComponentType } from "react";
 import { BrowserRouter } from "react-router-dom";
 import { Layout } from "./components/Layout";
+import { LabSkeleton } from "./components/ui/LabSkeleton";
 import { RouteTable, pageForPath } from "./routes";
 import type { PageName } from "./routes";
 
@@ -77,15 +78,8 @@ export default function App({ eager }: { eager?: Partial<Record<PageName, Compon
       <Layout>
         <Suspense
           fallback={
-            <div className="page" style={{ paddingTop: 60 }}>
-              <div
-                className="panel-flat"
-                style={{ height: 210, borderRadius: 14, display: "grid", placeItems: "center" }}
-              >
-                <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: 12.5 }}>
-                  loading…
-                </span>
-              </div>
+            <div className="page">
+              <LabSkeleton />
             </div>
           }
         >
