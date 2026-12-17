@@ -532,6 +532,21 @@ export function morphNode(id: string): HTMLElement | null {
 }
 
 /**
+ * The destination node, read from the DOM and written to no cache.
+ *
+ * A flight's target must be resolved here rather than through `morphNode`: that one is keyed by id
+ * and answers from a cache first, and the card the reader just tapped carries the same id as the
+ * heading it is flying to. Registering the source under the destination id hands the clone to the
+ * wrong node — which is the same defect the click handler fixes by passing the clicked element.
+ * Nothing observed here may persist, so nothing here persists.
+ */
+export function liveMorphNode(id: string): HTMLElement | null {
+  if (!liveRoot || typeof liveRoot.querySelector !== "function") return null;
+  const found = liveRoot.querySelector<HTMLElement>(selectorFor(id));
+  return found && found.isConnected ? found : null;
+}
+
+/**
  * Snapshots a source card, on the click that leaves the page.
  *
  * Returns the rect it recorded, or null when there is nothing to morph — a card that is
@@ -600,7 +615,7 @@ export function clearPendingMorph(): void {
  * fallback and the reason a morph is allowed to be optional in the first place.
  */
 export function findMorphTarget(id: string, ms: number, onFound: (el: HTMLElement) => void): () => void {
-  const now = morphNode(id);
+  const now = liveMorphNode(id);
   if (now) {
     onFound(now);
     return () => {};
@@ -615,7 +630,7 @@ export function findMorphTarget(id: string, ms: number, onFound: (el: HTMLElemen
     window.clearTimeout(timer);
   };
   const observer = new MutationObserver(() => {
-    const el = morphNode(id);
+    const el = liveMorphNode(id);
     if (!el) return;
     stop();
     onFound(el);

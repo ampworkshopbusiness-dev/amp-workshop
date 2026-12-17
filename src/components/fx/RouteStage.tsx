@@ -35,6 +35,11 @@
  * One id, written twice. Miss either end, or arrive on a phone that should not be animating,
  * and the destination renders as an ordinary heading: there is no half-state to clean up,
  * because the only state is a snapshot that expires.
+ *
+ * Ids are an address on the destination page only. A source page may carry the same id more than
+ * once — `/codes` lists one guide under six codes — so both ends of the flight resolve the way
+ * this file does: the source from the node that was clicked, the destination from the live tree,
+ * never from a cache keyed by a name that is not unique.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -46,11 +51,11 @@ import {
   flightTransform,
   fly,
   handoff,
+  liveMorphNode,
   mayHandoff,
   mayMorph,
   MORPH_MS,
   morphFrom,
-  morphNode,
   notePath,
   peekPendingMorph,
   scanMorphEls,
@@ -300,7 +305,7 @@ function MorphLayer({
       return;
     }
     const host = hostRef.current;
-    const node = morphNode(flight.id);
+    const node = liveMorphNode(flight.id);
     if (!host || !node) {
       setFlight(null);
       return;
