@@ -248,6 +248,8 @@ export function MessageDock() {
         className="btn md-trigger"
         aria-expanded={open}
         aria-controls={open ? "md-plate" : undefined}
+        aria-label={bike.unseen > 0 ? `Messages, ${bike.unseen} new` : "Messages"}
+        title="Messages"
         onClick={() => {
           setOpen((v) => {
             const next = !v;
@@ -258,7 +260,7 @@ export function MessageDock() {
         }}
       >
         <Bubble />
-        {bike.unseen > 0 ? "Reply" : "Messages"}
+        <span className="md-trigger-text">{bike.unseen > 0 ? "Reply" : "Messages"}</span>
         {bike.unseen > 0 && (
           <span className="md-badge" aria-label={`${bike.unseen} new`}>
             {bike.unseen}
