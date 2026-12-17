@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { damp, mayMove, onFrame, onScroll, type ScrollState } from "../../lib/motion";
 import { subscribe } from "../../lib/prefs";
+import { Kinetic } from "./Kinetic";
 import "../../styles/pinned.css";
 
 /**
@@ -21,7 +22,9 @@ import "../../styles/pinned.css";
  *   `--fx-p` (damped 0..1 through the section) and `--fx-q` (progress inside the current
  *   step) on the container, and nothing else that a stylesheet could re-decide. Per-step
  *   state is one integer (`active`), which React renders as `is-active`/`is-past` classes.
- *   No transform or opacity is computed in JS — tuning the choreography is a CSS edit.
+ *   No transform or opacity is computed in JS — tuning the choreography is a CSS edit. The one
+ *   exception is the section title, set by `Kinetic` on the kernel's clock, which moves nothing
+ *   inside the pinned sequence.
  * - **One loop, the kernel's.** Scroll arrives through `onScroll`, frames through `onFrame`;
  *   both ride the single rAF in `lib/motion.ts`, and that loop only runs while `mayMove()`
  *   (the OS reduced-motion flag folded with the site's own motion switch), so the policy
@@ -244,7 +247,16 @@ export function PinnedStory({ steps, label, id, className = "" }: PinnedStoryPro
     >
       <div className="ps-stage">
         {label ? (
-          <h2 className="ps-label t-h2">{label}</h2>
+          /*
+           * The one heading in this lane with no other arrival: the section title sits above a
+           * pinned stage whose beats cross-fade, and nothing else touches it. It is set through
+           * the mask on the way in, then it is simply a heading again — no `rule`, because a
+           * drawn hairline would be a permanent mark on typography this lane does not own.
+           *
+           * Deliberately not the page `h1`s: the front page's and the guides' are the strings a
+           * reader and a crawler must both get in full, and they arrive with their sections.
+           */
+          <Kinetic as="h2" className="ps-label t-h2" text={label} />
         ) : null}
 
         {/* Legibility without animation, at every width: where the reader is, in numbers.

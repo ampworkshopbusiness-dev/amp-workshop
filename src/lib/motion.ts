@@ -38,6 +38,8 @@ export function mayMove(): boolean {
 export type FrameFn = (elapsed: number, delta: number) => void;
 
 const subs = new Set<FrameFn>();
+/** Subscribers already reported, so a throwing effect costs one log line and not one per frame. */
+const broken = new WeakSet<FrameFn>();
 let handle = 0;
 let epoch = 0;
 let last = 0;
@@ -52,7 +54,24 @@ function step(now: number) {
   const dt = Math.min(now - last, 34);
   last = now;
   epoch += dt;
-  for (const fn of subs) fn(epoch, dt);
+  for (const fn of subs) {
+    /*
+     * One loop means one shared fate: an uncaught throw from any subscriber escapes this function
+     * before the reschedule at its foot, so `handle` is never reassigned and every other
+     * subscriber silently loses its clock. Most of them degrade to "already visible" when that
+     * happens. A component that wrote its own hidden pre-state does not, so the throw is
+     * contained, reported once per subscriber (a broken effect must not spend the frame budget on
+     * console spam), and the rest of the page keeps its frames.
+     */
+    try {
+      fn(epoch, dt);
+    } catch (err) {
+      if (!broken.has(fn)) {
+        broken.add(fn);
+        console.error("[motion] frame subscriber threw and is being skipped", err);
+      }
+    }
+  }
   handle = subs.size && !document.hidden && mayMove() ? requestAnimationFrame(step) : 0;
 }
 
