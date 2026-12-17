@@ -19,17 +19,24 @@ const OPEN_SENTENCE = "motor cuts out under load";
  * The summaries are written for the diagnose page and average 119 characters against roughly
  * 60 lines of room here. `-webkit-line-clamp` alone cuts mid-word — "under moto…" — which
  * reads as a rendering bug on a sentence that is supposed to be the proof the tool works. So
- * the sentence is shortened here, at the last whole word that fits, and the clamp stays as
- * the backstop for a summary with no space in the budget.
+ * the sentence is shortened here, at the last clause break that fits, and the clamp stays as
+ * the backstop for a summary with no comfortable place to stop.
  */
 const CARD_FIT = 64;
+/** A fragment must not end on a word that needs the next one to mean anything. */
+const DANGLING = /\b(and|so|but|or|nor|its|it|the|a|an|to|of|in|for|that|this|with|from|on)$/;
 function clip(text: string): string {
   if (text.length <= CARD_FIT) return text;
   const head = text.slice(0, CARD_FIT + 1);
-  const at = Math.max(head.lastIndexOf(" "), head.lastIndexOf(","), head.lastIndexOf(";"));
+  /* A clause break is worth more than a word break: "…deliver the amps, so its…" reads as a
+     bug, "…deliver the amps…" reads as a summary. Only take the space if no comma is near. */
+  const punct = Math.max(head.lastIndexOf(","), head.lastIndexOf(";"));
+  const at = punct > CARD_FIT * 0.45 ? punct : head.lastIndexOf(" ");
   /* A summary that runs 64 characters without a single space is not being clipped politely. */
   const cut = at > CARD_FIT * 0.5 ? at : CARD_FIT;
-  return `${head.slice(0, cut).replace(/[,;:.]$/, "").trimEnd()}…`;
+  let out = head.slice(0, cut).replace(/[,;:.]$/, "").trimEnd();
+  if (DANGLING.test(out)) out = out.replace(DANGLING, "").trimEnd();
+  return `${out}…`;
 }
 
 /** The amber run from the wordmark down to the window, and the broken segment short of it. */
