@@ -9,6 +9,7 @@ import { Scene } from "../components/anim/Scene";
 import { IntakeSlip } from "../components/anim/hero";
 import type { SlipRow } from "../components/anim/hero";
 import { CoveragePanel } from "../components/ui/CoveragePanel";
+import { NightHero } from "../components/home/NightHero";
 import { AlsoVehicles, AlsoVehiclesNote } from "../components/ui/AlsoVehicles";
 import { LimitLab } from "../components/interactive/LimitLab";
 import { Roll } from "../components/ui/Roll";
@@ -153,6 +154,8 @@ export function Home() {
 
   return (
     <>
+      <NightHero />
+
       <section className="page stack stack-3 amp-hero hmp-hero">
         <div className="hmp-top">
           <div className="hmp-lede hmp-seq">
@@ -167,7 +170,6 @@ export function Home() {
                 {copy.home.reviewCount}
               </Link>
             </div>
-            <h1 className="t-page">{copy.home.h1}</h1>
             <p className="t-lead">
               {copy.home.ledeBefore} {s.radiusMiles} {copy.home.ledeMiddle} {s.from}
               {copy.home.ledeAfter}

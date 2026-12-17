@@ -119,6 +119,12 @@ export const copy = {
     troubleshootPassLink: "pass",
     troubleshootPassAfter: ".",
     troubleshootCta: "Diagnose my bike",
+    /** The hero's window: the field is the rider's own words, so the label says so. */
+    signLabel: "What the bike does",
+    signCta: "Run this path",
+    emptySuspects: "Nothing in the library matches those words yet",
+    emptySuspectsNote:
+      "Say what it does the way you'd say it out loud - the words riders use are the ones this knows.",
     /** Shown only when `site.certifications` is filled in. */
     trainingLabel: "Training:",
     facts: {

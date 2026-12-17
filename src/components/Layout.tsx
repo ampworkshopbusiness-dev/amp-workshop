@@ -299,6 +299,9 @@ export function Layout({ children }: { children: ReactNode }) {
                 <circle cx="12" cy="7.8" r="3.6" />
                 <path d="M4.6 20.4c1.7-3.8 4.3-5.6 7.4-5.6s5.7 1.8 7.4 5.6" />
               </svg>
+              {/* Hidden everywhere but the night hero, where the bar's fifth control is a
+                  labelled pill. Same string as the accessible name, so nothing is invented. */}
+              <span className="tab-account-label">{copy.nav.account.label}</span>
             </NavLink>
           </nav>
           {/*
