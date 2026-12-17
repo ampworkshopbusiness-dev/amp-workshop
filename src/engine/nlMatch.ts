@@ -447,12 +447,26 @@ export function readSentence(
   const AMBIGUOUS_RUNNER_UP = 0.8;
   const contested = (scored[1]?.score ?? 0) >= leader * AMBIGUOUS_RUNNER_UP;
 
+  /* Urgency comes from the surviving terms, bridged ones included, so "smell" reaching
+     `burn` counts even though the rider never typed a word on the urgent list. Read here
+     because the cause loop below consults it. */
+  const urgent = isUrgent(terms.keys());
   const paths: NlPath[] = shown.map(({ symptom, score, touched }, i) => {
+    /* `PART_TO_CATEGORY` exists because naming a part is not naming a fault, and the path
+       scorer honours it - a part word adds 1.4 to a category and never picks a cause. The cause
+       scorer did not: it ran every term against the cause names, so "motor" promoted "Motor
+       phase leads chafing against the frame" and "wire" promoted "Blown, bent or chafed motor
+       phase wire" purely because the rider named the part. A suspect now has to be earned by a
+       word that says something about the behaviour - unless the sentence already says something
+       frightening, because "charger" and "connector" are what tell a damaged charge lead from a
+       dead charger, and a rider who watched it spark is not naming a part idly. Skipping the
+       part words even when urgent cost five of the 22 hazard rows their severe headline. */
     const raw = symptom.causes.map((c) => {
       const cs = causeFields(c);
       let boost = 0;
       const words: string[] = [];
       for (const [term, w] of terms) {
+        if (partMap.has(term) && !urgent) continue;
         let got = 0;
         for (const f of cs) got += hit(f, term, w);
         if (got > 0) {
@@ -486,9 +500,6 @@ export function readSentence(
     };
   });
 
-  /* Urgency comes from the surviving terms, bridged ones included, so "smell" reaching
-     `burn` counts even though the rider never typed a word on the urgent list. */
-  const urgent = isUrgent(terms.keys());
   return { paths, best: paths[0] ?? null, brands: brandHits.map((b) => b.name), urgent, heard };
 }
 

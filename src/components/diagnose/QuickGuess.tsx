@@ -96,6 +96,11 @@ export function QuickGuess({
   /* The booking route is the answer when the honest advice is a bench job, and whenever
      the sentence used one of the stop-riding words, whichever suspect it landed on. */
   const booking = advice === "shop" || read.urgent;
+  /* A weak reading already prints "possible" where the percentage goes. The bench verdict has
+     to carry the same grade or the card hedges in one line and commands the next; measured over
+     the corpus that pair shows up on 109 of 3,575 readings. Urgency outranks it - "don't ride
+     it" is correct whether the match was thin or not, and the route stays either way. */
+  const adviceText = advice === "shop" && path.weak && !read.urgent ? g.adviceShopWeak : g.advice[advice];
 
   const others = ranked.filter((c) => c.cause.id !== top.cause.id).slice(0, MAX_OTHER_SUSPECTS);
 
@@ -195,7 +200,7 @@ export function QuickGuess({
             }}
           >
             <span style={{ ...sectionTitle, color: adviceTone, display: "block" }}>{g.adviceTitle}</span>
-            <p style={{ margin: 0, fontSize: 14.6, lineHeight: 1.65, color: "var(--text-2)" }}>{g.advice[advice]}</p>
+            <p style={{ margin: 0, fontSize: 14.6, lineHeight: 1.65, color: "var(--text-2)" }}>{adviceText}</p>
           </div>
         )}
 

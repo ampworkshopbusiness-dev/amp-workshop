@@ -1980,6 +1980,13 @@ export const copy = {
           "Try the first check today. If what you find doesn't match this fault, come back: the reading re-sorts, and that is the useful half.",
         shop: "Mine. Don't ride it until this is checked - proving it wants a meter and a stand, and guessing here is how a small fault becomes an expensive one.",
       },
+      /**
+       * The shop verdict for a reading the bar already labels "possible". Without it the card
+       * hedges in one line and issues a command in the next, and the rider keeps whichever of
+       * the two they liked. Same route, same reason to book, one honest grade of certainty.
+       */
+      adviceShopWeak:
+        "Mine, on a thin match - so run the checks before you park the bike. If they land here, proving it wants a meter and a stand, and guessing is how a small fault becomes an expensive one.",
       othersTitle: "Same sentence, lower scores",
       othersNote: "A sentence can't rule anything out. The checks separate these.",
       partsTitle: "Parts for the top one",
