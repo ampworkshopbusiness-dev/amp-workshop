@@ -313,7 +313,8 @@ export function tier(): "full" | "lean" | "still" {
   const cores = nav.hardwareConcurrency ?? 4;
   const mem = (nav as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
   const small = typeof matchMedia === "function" && !matchMedia("(min-width: 700px)").matches;
-  if (cores <= 2 || mem <= 2) return small ? "lean" : "lean";
-  if (small) return "lean";
+  /* Weak hardware is "lean" at any window size — the budget is about what a device can composite,
+     not how much of it is visible. One condition, so the rule reads as what it is. */
+  if (small || cores <= 2 || mem <= 2) return "lean";
   return "full";
 }
