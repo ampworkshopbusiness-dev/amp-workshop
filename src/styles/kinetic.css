@@ -68,10 +68,13 @@
  * line a scroll container, which is focusable by keyboard and can be scrolled by a stray
  * trackpad gesture.
  *
- * The whole block is gated on `clip-margin` support because Firefox ships `overflow: clip`
- * without it. Without headroom, a mask clips ink; so where it is unsupported there is no mask,
- * and the component switches to a short rise with a fade (`SOFT_TRAVEL`) instead. Nothing
- * about the resting position changes either way.
+ * There are two ways to get that headroom, and the gate is on the pair rather than on one property.
+ * `clip-margin` is the clean route. Where it is missing — Firefox, and the Chromium builds that
+ * reject it at the CSSOM level — the same window is drawn with padding plus an equal negative
+ * margin, which leaves the line's margin box, the heading's height and every unit's position exactly
+ * where they were. Only where even `overflow: clip` is absent is there no mask at all, and the
+ * component switches to a short rise with a fade (`SOFT_TRAVEL`). Nothing about the resting position
+ * changes either way.
  *
  * Headroom defaults to `0.22em`. The arithmetic: a condensed grotesque's own vertical metrics
  * are typically ~1.25–1.30em of ascent+descent against this hero's 1.04em line box, so roughly
@@ -90,6 +93,23 @@
     overflow: hidden;
     overflow: clip;
     clip-margin: var(--k-clip, 0.22em) 0;
+  }
+}
+
+/*
+ * Headroom without `clip-margin`. `overflow` clips at the padding edge, so padding grows the visible
+ * window past the line box and the matching negative margin hands the space straight back: the box
+ * occupies the same outer area and the glyphs stay on the same baseline.
+ */
+@supports (overflow: clip) {
+  @supports not (clip-margin: 0.2em) {
+    .kx-mask .k-line {
+      overflow: clip;
+      padding-top: var(--k-clip, 0.22em);
+      padding-bottom: var(--k-clip, 0.22em);
+      margin-top: calc(var(--k-clip, 0.22em) * -1);
+      margin-bottom: calc(var(--k-clip, 0.22em) * -1);
+    }
   }
 }
 

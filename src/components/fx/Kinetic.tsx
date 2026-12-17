@@ -159,17 +159,19 @@ function mayEnter(): boolean {
 }
 
 /**
- * Is a real clipped mask available here?
+ * Is a clipped mask usable here?
  *
- * `clip-margin` is what lets a mask breathe past its own line box without moving a pixel of
- * layout. Firefox has `overflow: clip` but not `clip-margin`, and an un-breathing mask on a
- * `line-height: 1.04` condensed headline slices the caps at rest — which is a bug, not a
- * style. Where the pair is missing the mask simply is not applied and units fade as they rise.
+ * `overflow: clip` is the mask; the headroom that stops a condensed face at `line-height: 1.04`
+ * from having its caps sliced at rest is drawn two ways in `kinetic.css` — `clip-margin` where the
+ * engine has it, and padding with an equal negative margin where it does not. The second route is
+ * what makes the mask reachable in Firefox, and in the Chromium builds that reject `clip-margin`
+ * outright, without the mask ever cutting ink. Where even `overflow: clip` is missing there is no
+ * mask, and units fade as they rise.
  */
 function canMask(): boolean {
   if (typeof CSS === "undefined" || typeof CSS.supports !== "function") return false;
   try {
-    return CSS.supports("overflow", "clip") && CSS.supports("clip-margin", "0.2em");
+    return CSS.supports("overflow", "clip");
   } catch {
     return false;
   }
