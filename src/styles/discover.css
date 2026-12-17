@@ -714,14 +714,67 @@
   border-radius: var(--radius);
   padding: 12px 14px;
 }
-.qg-alt {
+/*
+ * The five-fault list. The search answers with suspects, not a guide: each row is a rank,
+ * the fault's name, its bar and its percentage, and the button that starts that guide's
+ * checks. Each row is a ruled item so the list reads as a ranking, not as five cards.
+ */
+.qg-panel {
+  padding: 18px;
+}
+.qg-title {
+  margin: 14px 0 0;
+  font-size: var(--fs-h3);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.qg-list {
   list-style: none;
-  margin: 0;
+  margin: 12px 0 0;
   padding: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
+}
+.qg-row {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+.qg-row-name {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  line-height: 1.35;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.qg-rank {
+  display: inline-block;
+  min-width: 1.5em;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.qg-row-actions .btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: var(--fs-sm);
+}
+.qg-foot-note {
+  margin: 12px 0 0;
+  line-height: 1.62;
+  max-width: 64ch;
+}
+@media (max-width: 560px) {
+  .qg-panel {
+    padding: var(--sp-3);
+  }
 }
 .also-chips {
   display: flex;
@@ -783,8 +836,7 @@
  */
 .qg-quote,
 .qg-path,
-.qg-note,
-.qg-alt li {
+.qg-note {
   min-width: 0;
   overflow-wrap: anywhere;
 }

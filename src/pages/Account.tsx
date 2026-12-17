@@ -217,6 +217,9 @@ export function Account() {
   const [linking, setLinking] = useState(false);
   const [planBusy, setPlanBusy] = useState<PlanId | null>(null);
   const [planError, setPlanError] = useState("");
+  /* The effect below clears `?google=` from the address, so the banner keeps its own copy
+     of the outcome; without it the notice vanished on the very next render. */
+  const [googleKept, setGoogleKept] = useState<string | null>(null);
   const bike = useBike();
   const memberEmail = data?.email ?? "";
   const threadChecked = useRef(false);
@@ -271,6 +274,7 @@ export function Account() {
   /* The outcome banner clears itself with the query string. */
   useEffect(() => {
     if (!googleOutcome) return;
+    setGoogleKept(googleOutcome);
     if (googleOutcome === "signedin") {
       void load();
       window.history.replaceState({}, "", "/account");
@@ -350,7 +354,7 @@ export function Account() {
    * price the site recognises is also what repairs an unrecognised subscription.
    */
   const switchOptions: PlanId[] = otherPlan ? [otherPlan] : ["monthly", "yearly"];
-  const gNotice = googleNotice(googleOutcome, active);
+  const gNotice = googleNotice(googleOutcome ?? googleKept, active);
 
   /*
    * Which visit-fee sentence is true is decided by the same function the price pages use, so

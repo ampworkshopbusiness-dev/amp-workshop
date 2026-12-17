@@ -482,6 +482,88 @@
   font-size: var(--fs-sm);
   line-height: 1.6;
 }
+/* The empty picker. No guide grid opens on the page: the box is the door, the example
+   chips are the handle, and the library is one quiet link away if a rider would rather
+   browse. Every example is a real query the reading answers with five faults. */
+.dx-start {
+  display: grid;
+  gap: var(--sp-3);
+  max-width: 600px;
+  margin: 0 0 var(--sp-5);
+  min-width: 0;
+}
+.dx-start-lead {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.65;
+  color: var(--text-2);
+  max-width: 58ch;
+}
+.dx-examples {
+  display: grid;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.dx-example-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+.dx-example {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transition:
+    background var(--dur-base) var(--ease-out-soft),
+    border-color var(--dur-base) var(--ease-out-soft),
+    color var(--dur-base) var(--ease-out-soft);
+}
+.dx-example:hover,
+.dx-example:focus-visible {
+  background: var(--panel-2);
+  border-color: var(--volt);
+  color: var(--text);
+}
+.dx-example:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+.dx-browse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.dx-browse a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--volt);
+  font-weight: 600;
+  text-decoration: none;
+}
+.dx-browse a:hover,
+.dx-browse a:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
 .dx-pick-list {
   display: grid;
   gap: var(--sp-4);
@@ -569,6 +651,23 @@
   margin: 0;
   font-size: var(--fs-sm);
   line-height: 1.6;
+}
+/* The matching guides wait under the five faults, never in front of them. */
+.dx-lib {
+  display: grid;
+  gap: var(--sp-3);
+  margin: var(--sp-5) 0 0;
+  min-width: 0;
+}
+.dx-lib-head {
+  display: grid;
+  gap: var(--sp-1);
+}
+.dx-lib-head h2 {
+  margin: 0;
+}
+.dx-lib-browse {
+  margin: 0;
 }
 
 /* ============================================================== the result

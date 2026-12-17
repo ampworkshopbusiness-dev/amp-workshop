@@ -1870,6 +1870,28 @@ export const copy = {
     searchLabel: "Describe the symptom",
     searchPlaceholder:
       "Describe it in your own words - “dies over bumps”, “clicking in the rear”…",
+    /**
+     * The empty picker. The page used to open with the whole symptom grid; now it opens
+     * with a box, one sentence on what the answer looks like, and real queries to try.
+     */
+    startLead:
+      "Type what your bike is doing - what you hear, feel or see. You will get five likely faults, with the chance of each, and a few checks to find which one it is.",
+    examplesLead: "Try one of these",
+    examples: [
+      "power cuts out over bumps",
+      "brakes squeak",
+      "motor grinding",
+      "charger stays red",
+      "battery dies really fast",
+      "chain keeps skipping",
+      "handlebars wobble",
+      "display is blank",
+    ],
+    browseLead: "Want to look instead?",
+    browseCta: "Browse every fault guide",
+    /** The matching guide cards sit under the five faults, never in front of them. */
+    libTitle: "Symptom library",
+    libNote: "The guides your words landed on. Run the checks on one to narrow it down.",
     /** Split around the contact address, which comes from `site`. */
     noMatchBefore: "No match? Search doesn't catch everything -",
     noMatchAfter: "answers the odd ones.",
@@ -1973,8 +1995,9 @@ export const copy = {
       checksBefore: "Run the",
       checksAfter: "checks on this",
       guideCta: "Read the written guide",
-      /** Stands in for the search results when a sentence defeats the literal filter. */
-      alternatesHeading: "Also in your words, scored the same way. Pick one to run its checks.",
+      /** Split around the authored question count on each fault row. */
+      altChecksBefore: "Run the",
+      altChecksAfter: "checks",
       /** Who holds the wrench, per `advise()` in the engine. The tints stay in the component. */
       adviceTitle: "Your call or mine?",
       advice: {
@@ -1990,8 +2013,7 @@ export const copy = {
        */
       adviceShopWeak:
         "Mine, on a thin match - so run the checks before you park the bike. If they land here, proving it wants a meter and a stand, and guessing is how a small fault becomes an expensive one.",
-      othersTitle: "Same sentence, lower scores",
-      othersNote: "A sentence can't rule anything out. The checks separate these.",
+      resultsTitle: "Faults that fit your words",
       partsTitle: "Parts for the top one",
       /** Split around how many part rows the guide carries that aren't printed here. */
       partsMoreBefore: "Plus",
