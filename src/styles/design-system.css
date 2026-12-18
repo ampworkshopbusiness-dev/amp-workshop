@@ -642,7 +642,11 @@ body:has(.nc-stage) .awsh-bar {
   padding-bottom: 10px;
 }
 body:has(.nc-stage) .awsh-nav {
-  gap: 4px;
+  /* The plate is off here (index.css kills it), so the pills carry their own space:
+     12px each side plus this 2px gap is 26px between labels, the same air the flat
+     header nav gets from its 24px column gap. At 4px with zero padding the words
+     touched and the hover pill was a band painted tight around the glyphs. */
+  gap: 2px;
   padding: 4px 6px;
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-r-pill);
@@ -653,6 +657,7 @@ body:has(.nc-stage) .awsh-nav .tab {
   margin-top: 0;
   height: 36px;
   min-height: 36px;
+  padding: 0 12px;
   border-radius: var(--ds-r-pill);
   border-color: transparent;
   background: transparent;
@@ -674,6 +679,9 @@ body:has(.nc-stage) .awsh-nav .tab[aria-current="page"] {
 body:has(.nc-stage) .awsh-nav .tab-account {
   width: 36px;
   padding: 0;
+  /* The badge is not another section of the site, so it keeps more air than the tabs
+     now that the tabs carry their own. */
+  margin-left: 8px;
 }
 body:has(.nc-stage) .awsh-nav .tab-account svg {
   display: block;
