@@ -32,7 +32,14 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="%VITE_SITE_URL%/og.png" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- `?v=` is a cache-buster, not a version the site reads: Chrome keeps a favicon in its own
+         database keyed by URL and revalidates it far less often than the `must-revalidate` header
+         asks, so the blue mark shipped on 2026-12-18 could sit behind a green one in an open tab
+         for weeks. A new URL is the only thing that reliably forces the refetch. -->
+    <link rel="icon" href="/favicon.svg?v=2026-12-18" type="image/svg+xml" />
+    <!-- Browsers that ignore the SVG link ask for /favicon.ico, which used to answer with the
+         64 KB HTML 404 page. The file is the same Chrome paint as the rest of the brand set. -->
+    <link rel="alternate icon" href="/favicon.ico?v=2026-12-18" sizes="16x16 32x32 48x48" />
     <!-- The same mark for an iPhone home screen, at the size iOS asks for. Without it Safari
          screenshots the page instead, so the shop's icon on a rider's phone was a slice of the
          hero. `public/brand/avatar-180.png` is the exported hex-nut tile, already committed. -->

@@ -1,8 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <!-- Favicon cut: the hex nut with the bolt knocked out, no shear. The sheared master in
        brand/mark.svg loses the bolt below ~28px, which is most of the places a favicon shows up.
-       Fill is the site's default accent (`design-system.css:20 --accent`) because the owner picked
-       blue over volt green on 2026-12-18; `--volt` now resolves to that same blue. -->
+       Fill is the site's default accent (design-system.css line 20) because the owner picked blue
+       over volt green on 2026-12-18.
+       No double hyphens in this comment, ever: a .svg loaded as an image is parsed as XML, where a
+       double hyphen is illegal, and the whole file then fails to render - which is how the tab icon
+       went blank on 2026-12-18 after a comment naming a CSS custom property was added here. -->
   <rect width="64" height="64" rx="14" fill="#061014"/>
   <g transform="translate(32 32) scale(0.92) translate(-32 -32)">
     <path fill="#60a5fa" fill-rule="evenodd"
