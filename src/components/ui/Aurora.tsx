@@ -461,7 +461,11 @@ export function Aurora() {
     document.addEventListener("keydown", onKey);
     document.addEventListener("click", onClick);
     try {
-      console.log("%c⚡ Amp Workshop", "font: 700 20px system-ui; color: #34d399;");
+      /* Follows the live accent rather than a literal: `--volt` is an alias of `--accent`, and the
+         owner picked blue as the default on 2026-12-18, so a hardcoded green banner disagrees with
+         the page that printed it. */
+      const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+      console.log("%c⚡ Amp Workshop", `font: 700 20px system-ui; color: ${accent || "#60a5fa"};`);
       console.log("%cBuilt by hand in Cupertino. Psst: try the old Konami code, or type volt.", "color: #8fa5a9; font: 12px monospace;");
     } catch {
       /* console unavailable */
