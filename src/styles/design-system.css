@@ -1298,6 +1298,18 @@ body:has(.nc-stage) .awsh-cta {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+/* Auto-dismiss: a one-second fade. Skip stays clickable and immediate during it. */
+.sv-intro.is-closing {
+  animation: sv-intro-out 1s var(--ds-ease-out) both;
+  pointer-events: none;
+}
+.sv-intro.is-closing .sv-intro-skip {
+  pointer-events: auto;
+}
+@keyframes sv-intro-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 .sv-intro-stickers {
   position: absolute;
   inset: 0;

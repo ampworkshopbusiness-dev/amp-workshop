@@ -16,6 +16,7 @@
  * the front end steers about Y through `frontSteer`.
  */
 import type * as THREE from "three";
+import { startUltraBeeUpgrade } from "./ultraBee";
 import { BUILD_DEFAULTS, planBuild, type BuildChoices, type BuildPlan } from "../../lib/buildModel";
 import {
   bikeColors,
@@ -29,6 +30,36 @@ import {
 } from "../../data/builds";
 
 export type BikePart = "battery" | "motor" | "controller" | "frame" | "suspension" | "wheels";
+
+/** Finish colours derived from a build, shared by the procedural and real assemblies. */
+export interface BikePalette {
+  frame: number;
+  trim: number;
+  battery: number;
+  motor: number;
+  controller: number;
+  fork: number;
+}
+
+const paletteOf = (plan: BuildPlan, color: BikeColorChoice): BikePalette => ({
+  frame: color.frame,
+  trim: color.trim,
+  battery: batteryColor(plan),
+  motor: motorColor(plan.kit.brand, plan.kit.kind),
+  controller: ctrlColor(plan.ctrl.brand),
+  fork: 0x8d97a6,
+});
+
+/** Brand finish for a motor kit (reused by the Tune for Speed motor drawing). */
+export const motorFinish = (brand: string, kind: string): number => motorColor(brand, kind);
+/** Brand finish for a controller (reused by the Tune for Speed motor drawing). */
+export const controllerFinish = (brand: string): number => ctrlColor(brand);
+
+/** Colours for a build's parts, including brands for battery, motor and controller. */
+export function bikePalette(choicesIn?: BuildChoices): BikePalette {
+  const { plan, color } = resolveBikeParts(choicesIn);
+  return paletteOf(plan, color);
+}
 
 export interface BikeMatFactory {
   solid(part: BikePart, hex: number, opts?: Record<string, unknown>): THREE.Material;
@@ -229,6 +260,9 @@ export function buildBikeModel(
 
   const root = new T.Group();
   root.userData.part = "frame";
+  /* Dirt-frame builds swap to the real Ultra Bee assembly when the GLB loads; the labs
+     read this flag synchronously to place add-on kits on the real dimensions. */
+  root.userData.realDirt = frame.id === "dirt";
 
   /* ---------------------------------------------------------------- primitives */
   const up = new T.Vector3(0, 1, 0);
@@ -921,10 +955,37 @@ export function buildBikeModel(
     5,
   );
 
+  let disposed = false;
   const dispose = () => {
+    disposed = true;
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
   };
+
+  /* The dirt / e-moto frame swaps to the real Ultra Bee modular assembly (see
+     ultraBee.ts) once its GLB arrives. The other frames stay distinct builds. */
+  if (frame.id === "dirt") {
+    void startUltraBeeUpgrade({
+      root,
+      frontSteer,
+      frontWheel,
+      rearWheel,
+      fairLight,
+      fairMedium,
+      fairHeavy,
+      shuntMat,
+      keep: new Set<THREE.Object3D>([frontSteer, rearWheel, fairLight, fairMedium, fairHeavy]),
+      palette: paletteOf(plan, color),
+      choices,
+      plan,
+      quality: high ? "high" : "low",
+      isDisposed: () => disposed,
+      trackGeometry: (g) => geometries.push(g),
+      mats,
+    }).catch(() => {
+      /* keep the procedural bike if the real asset cannot be attached */
+    });
+  }
 
   return {
     root,

@@ -383,6 +383,17 @@ export function Labs() {
             choices={savedBuild.hasBuild ? savedBuild.choices : undefined}
             rideEntry={<RideEntry saved={savedBuild} slots={savedSlots} onLaunch={setRidingChoices} />}
           />
+          <p className="t-meta lab-model-credit">
+            Bike model:{" "}
+            <a href="https://skfb.ly/pNRnI" target="_blank" rel="noopener noreferrer">
+              &ldquo;Electric off-road dirt bike&rdquo; by Macai140
+            </a>
+            , licensed under{" "}
+            <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">
+              CC BY 4.0
+            </a>
+            . Changes: split into parts, decimated, re-coloured by build.
+          </p>
         </section>
       )}
 
