@@ -1723,3 +1723,185 @@ ol.rd-steps > li::marker {
     max-width: none;
   }
 }
+
+/* =========================================================== job-runs visuals
+ * Five distinct drawings for "How a job runs", one per authored step. Motion is
+ * transform/opacity only and stops under reduced motion and Calm/Off, leaving a
+ * complete static drawing. `JobRunsScene` in src/components/service/JobRunsVisual.tsx.
+ */
+.rd-skip-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 8px;
+}
+.rd-skip-link {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 12.6px;
+}
+.rd-brand-vm {
+  display: inline-flex;
+}
+.rd-brand-vm .vm-trigger,
+.vm--svc .vm-trigger {
+  padding: 0;
+  min-height: 32px;
+  border: 0;
+  background: none;
+  gap: 3px;
+  white-space: nowrap;
+}
+.vm--svc .vm-trigger .chip {
+  margin: 0;
+}
+.vm--svc .vm-trigger:hover .chip,
+.vm--svc .vm-trigger:focus-visible .chip,
+.vm--svc .vm-trigger[aria-expanded="true"] .chip {
+  border-color: var(--accent-hi);
+  color: var(--text);
+}
+
+.jr {
+  width: 100%;
+  max-width: 270px;
+  margin: 0 auto;
+  color: var(--text-2);
+}
+.jr-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.jr-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.jr-panel {
+  fill: color-mix(in oklab, var(--panel) 72%, transparent);
+}
+.jr-soft {
+  opacity: 0.55;
+}
+.jr-dim {
+  opacity: 0.36;
+}
+.jr-accent {
+  stroke: var(--accent, var(--volt));
+}
+.jr-dot {
+  fill: var(--accent, var(--volt));
+}
+.jr-txt {
+  fill: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.jr-txt--accent {
+  fill: var(--accent-hi, var(--volt-hi));
+}
+.jr-strong {
+  font-size: 10px;
+  fill: var(--text);
+}
+.jr-dash {
+  stroke-dasharray: 5 6;
+  animation: jr-dash 1.8s linear infinite;
+}
+.jr-pin {
+  transform-origin: 166px 74px;
+  animation: jr-bob 2.4s ease-in-out infinite alternate;
+}
+.jr-pulse {
+  animation: jr-pulse 1.8s ease-in-out infinite;
+}
+.jr-pulse2 {
+  animation: jr-pulse 1.8s ease-in-out 0.5s infinite;
+}
+.jr-travel {
+  transform: translate(122px, 94px);
+  animation: jr-travel 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+.jr-hand {
+  transform-origin: 176px 100px;
+  animation: jr-sweep 2.6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite alternate;
+}
+.jr-hand2 {
+  transform-origin: 162px 54px;
+  animation: jr-sweep 2.6s cubic-bezier(0.3, 0.7, 0.3, 1) infinite alternate;
+}
+.jr-ride {
+  animation: jr-nudge 2.4s ease-in-out infinite alternate;
+}
+.jr-curb {
+  transform-origin: 166px 84px;
+  animation: jr-bob 2.6s ease-in-out infinite alternate;
+}
+.jr-route-a {
+  transform: translate(22px, 112px);
+  animation: jr-route-a 2.6s ease-in-out infinite alternate;
+}
+.jr-bike {
+  transform-origin: 100px 98px;
+  animation: jr-bike 2.2s ease-in-out infinite alternate;
+}
+.jr-wrench {
+  transform-origin: 160px 50px;
+  animation: jr-wrench 2.4s ease-in-out infinite alternate;
+}
+@keyframes jr-dash {
+  to { stroke-dashoffset: -22; }
+}
+@keyframes jr-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(5px); }
+}
+@keyframes jr-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+@keyframes jr-travel {
+  from { transform: translate(122px, 94px); opacity: 0.4; }
+  to { transform: translate(150px, 122px); opacity: 1; }
+}
+@keyframes jr-sweep {
+  from { transform: rotate(-22deg); }
+  to { transform: rotate(18deg); }
+}
+@keyframes jr-nudge {
+  from { transform: translateX(-5px); }
+  to { transform: translateX(6px); }
+}
+@keyframes jr-route-a {
+  from { transform: translate(22px, 112px); }
+  to { transform: translate(84px, 112px); }
+}
+@keyframes jr-bike {
+  from { transform: translateY(0); }
+  to { transform: translateY(-3px); }
+}
+@keyframes jr-wrench {
+  from { transform: rotate(-10deg) translate(0, 0); }
+  to { transform: rotate(8deg) translate(4px, 6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jr-dash, .jr-pin, .jr-pulse, .jr-pulse2, .jr-travel, .jr-hand, .jr-hand2,
+  .jr-ride, .jr-curb, .jr-route-a, .jr-bike, .jr-wrench {
+    animation: none;
+  }
+}
+html[data-motion="off"] .jr-dash, html[data-motion="off"] .jr-pin, html[data-motion="off"] .jr-pulse,
+html[data-motion="off"] .jr-pulse2, html[data-motion="off"] .jr-travel, html[data-motion="off"] .jr-hand,
+html[data-motion="off"] .jr-hand2, html[data-motion="off"] .jr-ride, html[data-motion="off"] .jr-curb,
+html[data-motion="off"] .jr-route-a, html[data-motion="off"] .jr-bike, html[data-motion="off"] .jr-wrench,
+html[data-motion="calm"] .jr-dash, html[data-motion="calm"] .jr-pin, html[data-motion="calm"] .jr-pulse,
+html[data-motion="calm"] .jr-pulse2, html[data-motion="calm"] .jr-travel, html[data-motion="calm"] .jr-hand,
+html[data-motion="calm"] .jr-hand2, html[data-motion="calm"] .jr-ride, html[data-motion="calm"] .jr-curb,
+html[data-motion="calm"] .jr-route-a, html[data-motion="calm"] .jr-bike, html[data-motion="calm"] .jr-wrench {
+  animation: none;
+}

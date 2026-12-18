@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { fx, spark } from "../../lib/fx";
 import { getPrefs } from "../../lib/prefs";
+import { usePrefs } from "../../lib/usePrefs";
+import { CityBackdrop } from "./CityBackdrop";
+import { City3D } from "./City3D";
 import "../../styles/aurora.css";
 
 /**
@@ -47,6 +50,48 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 export function Aurora() {
+  const prefs = usePrefs();
+  /*
+   * The 3D city is the desktop, high-quality backdrop. Phones, tablets, Low quality and
+   * Save-Data keep the lightweight 2D city, so the 725 KB three chunk never loads there.
+   * On desktop it mounts after the first idle slot, so first paint is not blocked.
+   */
+  const [may3D, setMay3D] = useState(false);
+  useEffect(() => {
+    if (prefs.quality !== "high") {
+      setMay3D(false);
+      return;
+    }
+    const mq = matchMedia("(min-width: 900px)");
+    let timer = 0;
+    let alive = true;
+    const sync = () => {
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+      if (!mq.matches || conn?.saveData) {
+        setMay3D(false);
+        return;
+      }
+      const go = () => {
+        if (alive) setMay3D(true);
+      };
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number }).requestIdleCallback;
+      /* The timeout guarantees the mount even when a lab's animation loop keeps the
+         thread busy (requestIdleCallback alone can be starved there). */
+      if (ric) {
+        ric(go, { timeout: 1200 });
+        timer = window.setTimeout(go, 1800);
+      } else {
+        timer = window.setTimeout(go, 350);
+      }
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => {
+      alive = false;
+      mq.removeEventListener("change", sync);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [prefs.quality]);
   const { pathname } = useLocation();
   const spot = useRef<HTMLDivElement | null>(null);
   const bar = useRef<HTMLElement | null>(null);
@@ -429,6 +474,7 @@ export function Aurora() {
 
   return (
     <>
+      {may3D ? <City3D quality={prefs.quality} /> : <CityBackdrop />}
       <div className="aurora-bg" ref={wash} aria-hidden="true">
         <i />
         <i />

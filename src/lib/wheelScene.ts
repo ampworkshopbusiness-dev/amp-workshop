@@ -25,6 +25,7 @@
  * hundred triangles instead of a second render pass.
  */
 import { damp } from "./motion";
+import { hasWebGL } from "./webgl";
 
 /** Type-only: `three` never appears in this file's runtime imports. See `loadThree()`. */
 type Three = typeof import("three");
@@ -420,6 +421,7 @@ function buildSpokes(
 export async function createWheelScene(opts: WheelSceneOptions): Promise<WheelHandle> {
   const T = await loadThree();
   const host = opts.host;
+  if (!hasWebGL()) throw new Error("WebGL unavailable");
 
   const renderer = new T.WebGLRenderer({
     canvas: opts.canvas,

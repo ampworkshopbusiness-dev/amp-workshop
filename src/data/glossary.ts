@@ -176,7 +176,22 @@ export const GLOSSARY: Record<string, GlossEntry> = {
     means: "the sensor that counts how fast you are pedaling, so the motor knows when to help",
   },
   PAS: {
-    means: "pedal assist sensor - the part that detects you pedaling and tells the controller to help",
+    means: "Pedal assist: the motor helps while you pedal.",
+  },
+  "hub motor": {
+    means: "a motor built into the middle of the wheel, so it turns the wheel directly with no chain",
+  },
+  controller: {
+    means: "the box that decides how much power the battery sends to the motor, based on what you ask the throttle or pedals for",
+  },
+  torque: {
+    means: "pulling force - how hard the motor can twist the wheel, which matters most from a stop and up a hill",
+  },
+  "watt-hour": {
+    means: "a unit of battery energy - one watt-hour is one watt used for one hour, so a 500Wh pack can run a 500W load for about an hour",
+  },
+  Wh: {
+    means: "watt-hours: a unit of battery energy - 500Wh can run a 500W load for about an hour",
   },
   "torque arm": {
     means: "a bracket that stops a powerful hub motor from twisting itself out of the frame dropouts",

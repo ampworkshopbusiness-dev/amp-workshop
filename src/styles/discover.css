@@ -902,3 +902,132 @@
   padding: 9px 15px;
   font-size: var(--fs-sm);
 }
+
+/* =====================================================================
+ * Round 5: diagnosis and library polish
+ *
+ * The library keeps its minimal layout and 2D art, but the cards sit on neutral
+ * surfaces with restrained accents so the page reads as a calm index rather than a
+ * wall of blue. The diagnosis note, follow-up and contact row live beside the guess.
+ * ===================================================================== */
+
+/* ---- library: neutral cards, restrained accent ---- */
+html body .awsh-main .lib-group > .panel,
+html body .awsh-main .lib-cards .guide-card {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: none;
+}
+html body .awsh-main .lib-cards .guide-card:hover {
+  border-color: var(--line-strong);
+  background: var(--panel-2);
+}
+html body .awsh-main .lib-cards .guide-card::after,
+html body .awsh-main .lib-cards .guide-card::before {
+  display: none;
+}
+.lib-cat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text);
+}
+.lib-cat-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+  flex: none;
+}
+html body .awsh-main .lib-search .disc-search {
+  background: var(--panel);
+  border-color: var(--line);
+}
+html body .awsh-main .disc-facet {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--text-2);
+}
+html body .awsh-main .disc-facet:hover {
+  background: var(--panel-2);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+html body .awsh-main .disc-facet[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--accent) 20%, var(--panel));
+  border-color: var(--accent);
+  color: var(--text);
+}
+html body .awsh-main .lib-likely {
+  background: var(--well);
+  border-color: var(--line);
+}
+html body .awsh-main .lib-codes-cta {
+  box-shadow: none;
+}
+
+/* ---- diagnosis guess: note, follow-up, contact row ---- */
+.qg-possible {
+  margin: 6px 0 12px;
+  padding: 8px 11px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--well);
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.qg-followup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 4px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--well);
+}
+.qg-followup-q {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.qg-followup-btn {
+  min-height: 44px;
+  padding: 9px 14px;
+  font-size: 14px;
+}
+.qg-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13.5px;
+}
+.qg-contact-lead {
+  color: var(--muted);
+}
+.qg-contact-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.qg-contact-link:hover,
+.qg-contact-link:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent-hi);
+}

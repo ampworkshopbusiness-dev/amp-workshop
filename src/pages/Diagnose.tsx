@@ -1,9 +1,30 @@
 import { useEffect } from "react";
 import { DiagnoseFlow } from "../components/DiagnoseFlow";
+import { BatteryPack3D } from "../components/ui/BatteryPack3D";
 import { symptoms, validateContent } from "../data";
 import { copy } from "../data/copy";
+import { usePrefs } from "../lib/usePrefs";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
+
+/**
+ * The pack beside the flow, for rotation and inspection only: drag or use the arrow
+ * keys to turn it. It does not run a test or cycle a highlight - the guided checks in
+ * the flow are what narrow the fault.
+ */
+function DiagnosePack() {
+  const prefs = usePrefs();
+
+  return (
+    <aside className="dx-pack" aria-label="Battery pack inspection">
+      <div className="dx-pack-head">
+        <span className="t-kicker">Pack check</span>
+        <span className="dx-pack-group">Drag to inspect</span>
+      </div>
+      <BatteryPack3D mode="inspect" quality={prefs.quality} label="Battery pack, drag or use arrow keys to rotate" />
+    </aside>
+  );
+}
 
 export function Diagnose() {
   useSeo(pageMeta("/diagnose"));
@@ -26,7 +47,12 @@ export function Diagnose() {
       <header className="dx-head stack stack-2">
         <h1 className="t-page">{copy.diagnose.h1}</h1>
       </header>
-      <DiagnoseFlow />
+      <div className="dx-layout">
+        <div className="dx-flow">
+          <DiagnoseFlow />
+        </div>
+        <DiagnosePack />
+      </div>
     </div>
   );
 }

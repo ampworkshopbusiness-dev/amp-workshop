@@ -1,0 +1,438 @@
+/*
+ * city-backdrop.css - the site-wide night city behind every page.
+ *
+ * Layers, back to front:
+ *   0  sky gradient        fixed CSS gradient, dark navy to a warm horizon
+ *   1  stars + moon + beams canvas stars (JS), CSS moon glow, two slow searchlights
+ *   2  3D skyline stack     far / mid / near SVG layers in a shallow perspective,
+ *                          nudged by --cx / --cy (pointer) and --cys (scroll)
+ *   3  street glow          warm floor light and dark base so the footer meets the page
+ *   4  surge                one-shot flash when the reader clicks empty background
+ *   5  vignette             edge and centre darkening for text contrast
+ *
+ * The pointer/scroll variables are written on .city-bg only (element scoped), so a
+ * parallax frame never invalidates the document. Everything animated here is opacity
+ * or transform. Light theme gets a dawn version of the same city (pale sky, muted
+ * silhouettes) so dark body text on paper keeps its contrast; the dark theme keeps
+ * the full night palette. Stillness paths switch every loop off at the bottom.
+ */
+
+.city-bg {
+  --city-far: #0a1a36;
+  --city-mid: #06112a;
+  --city-near: #020710;
+  --city-win-warm: #67e8f9;
+  --city-win-cool: #9fdcff;
+  --city-win-pink: #38bdf8;
+  --city-win-volt: #22d3ee;
+  --cx: 0;
+  --cy: 0;
+  --cys: 0;
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  background: #040914;
+  contain: strict;
+}
+
+/* ------------------------------------------------------------------ 0. sky */
+
+.city-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(58% 38% at 78% 10%, rgba(112, 170, 255, 0.2), transparent 70%),
+    radial-gradient(90% 55% at 50% 90%, rgba(255, 176, 0, 0.22), transparent 70%),
+    radial-gradient(60% 34% at 22% 78%, rgba(52, 211, 153, 0.1), transparent 72%),
+    linear-gradient(180deg, #02050e 0%, #04122c 26%, #08224b 48%, #0d2f5e 62%, #0a1c3a 78%, #050b16 100%);
+}
+
+/* ------------------------------------------------------------------ 1. stars, moon, beams */
+
+.city-stars {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0.96;
+}
+
+.city-moon {
+  position: absolute;
+  top: 7vh;
+  right: 9vw;
+  z-index: 1;
+  width: clamp(62px, 7vw, 108px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #f8fcff 0%, #d3e6ff 54%, #9fbbdd 100%);
+  box-shadow:
+    0 0 46px 12px rgba(166, 208, 255, 0.3),
+    0 0 130px 40px rgba(84, 146, 255, 0.14);
+  opacity: 0.92;
+}
+.city-moon::after {
+  content: "";
+  position: absolute;
+  inset: -85%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(176, 214, 255, 0.24), transparent 64%);
+  animation: city-halo 9s ease-in-out infinite alternate;
+}
+
+.city-beam {
+  position: absolute;
+  bottom: 13vh;
+  left: 22%;
+  z-index: 1;
+  width: 26vw;
+  height: 86vh;
+  transform-origin: 50% 100%;
+  clip-path: polygon(46% 100%, 54% 100%, 96% 0, 4% 0);
+  background: linear-gradient(to top, rgba(150, 205, 255, 0.2), rgba(150, 205, 255, 0.06) 50%, transparent 78%);
+  opacity: 0.45;
+  animation: city-sweep 19s ease-in-out infinite alternate;
+  transition: opacity 0.4s ease;
+  will-change: transform;
+}
+.city-beam--b {
+  left: auto;
+  right: 16%;
+  bottom: 15vh;
+  width: 22vw;
+  height: 76vh;
+  background: linear-gradient(to top, rgba(255, 196, 120, 0.17), rgba(255, 196, 120, 0.05) 48%, transparent 76%);
+  opacity: 0.38;
+  animation: city-sweep-b 26s ease-in-out infinite alternate;
+}
+
+@keyframes city-sweep {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
+}
+@keyframes city-sweep-b {
+  from {
+    transform: rotate(18deg);
+  }
+  to {
+    transform: rotate(-16deg);
+  }
+}
+@keyframes city-halo {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ 2. the 3D skyline stack */
+
+.city-world {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  perspective: 1200px;
+}
+.city-tilt {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--cx) * 2.4deg)) rotateX(calc(var(--cy) * -1.5deg));
+  will-change: transform;
+}
+.city-svg {
+  position: absolute;
+  left: -3%;
+  width: 106%;
+  display: block;
+  overflow: visible;
+}
+.city-svg--far {
+  bottom: 12vh;
+  height: clamp(140px, 26vh, 300px);
+  transform: translate3d(calc(var(--cx) * -6px), calc(var(--cy) * -3px + var(--cys) * 16px), -150px) scale(1.05);
+  opacity: 0.92;
+}
+.city-svg--mid {
+  bottom: 4vh;
+  height: clamp(180px, 38vh, 440px);
+  transform: translate3d(calc(var(--cx) * -14px), calc(var(--cy) * -6px + var(--cys) * 34px), -30px) scale(1.06);
+}
+.city-svg--near {
+  bottom: -3vh;
+  height: clamp(130px, 24vh, 280px);
+  transform: translate3d(calc(var(--cx) * -24px), calc(var(--cy) * -9px + var(--cys) * 58px), 90px) scale(1.08);
+}
+
+/* Windows: four colours, three behaviours (steady, twinkle, flicker). */
+.cw {
+  fill: var(--city-win-warm);
+}
+.cw--t0 {
+  fill: var(--city-win-warm);
+}
+.cw--t1 {
+  fill: var(--city-win-cool);
+}
+.cw--t2 {
+  fill: var(--city-win-pink);
+}
+.cw--t3 {
+  fill: var(--city-win-volt);
+}
+.cw--tw {
+  opacity: var(--wo, 0.8);
+  animation: city-tw var(--wd, 4s) ease-in-out infinite;
+  animation-delay: var(--dl, 0s);
+}
+.cw--flick {
+  opacity: var(--wo, 0.85);
+  animation: city-flick var(--wd, 4s) steps(1, end) infinite;
+  animation-delay: var(--dl, 0s);
+}
+.city-neon {
+  opacity: 0.92;
+  animation: city-neon 5.6s steps(1, end) infinite;
+}
+.city-neon--1 {
+  fill: #59e6ff;
+}
+.city-neon--2 {
+  fill: #38bdf8;
+}
+.city-beacon {
+  animation: city-beacon 2.8s ease-in-out infinite;
+}
+
+@keyframes city-tw {
+  0%,
+  100% {
+    opacity: var(--wo, 0.8);
+  }
+  50% {
+    opacity: calc(var(--wo, 0.8) * 0.16);
+  }
+}
+@keyframes city-flick {
+  0%,
+  36%,
+  43%,
+  64%,
+  70%,
+  100% {
+    opacity: var(--wo, 0.85);
+  }
+  39% {
+    opacity: 0.08;
+  }
+  67% {
+    opacity: 0.14;
+  }
+}
+@keyframes city-neon {
+  0%,
+  40%,
+  43%,
+  100% {
+    opacity: 0.92;
+  }
+  41% {
+    opacity: 0.16;
+  }
+  72% {
+    opacity: 0.9;
+  }
+  74% {
+    opacity: 0.22;
+  }
+  76% {
+    opacity: 0.9;
+  }
+}
+@keyframes city-beacon {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+  42% {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ 3/4/5. floor, surge, vignette */
+
+.city-floor {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 3;
+  height: 34vh;
+  background:
+    radial-gradient(58% 100% at 50% 100%, rgba(255, 176, 0, 0.2), transparent 72%),
+    radial-gradient(80% 100% at 50% 100%, rgba(90, 160, 255, 0.12), transparent 75%),
+    linear-gradient(to top, rgba(2, 5, 12, 0.94) 0%, rgba(2, 5, 12, 0.34) 42%, transparent 100%);
+}
+
+.city-surge {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  opacity: 0;
+  background: radial-gradient(72% 48% at 50% 94%, rgba(160, 215, 255, 0.38), rgba(255, 176, 0, 0.14) 48%, transparent 76%);
+}
+.city-bg.is-pulse .city-surge {
+  animation: city-surge 1.3s ease-out;
+}
+.city-bg.is-pulse .city-beam {
+  opacity: 0.85;
+}
+@keyframes city-surge {
+  0% {
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.city-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background:
+    linear-gradient(180deg, rgba(2, 6, 14, 0.5) 0%, rgba(2, 6, 14, 0) 16%, rgba(2, 6, 14, 0) 68%, rgba(2, 5, 10, 0.62) 100%),
+    radial-gradient(120% 88% at 50% 44%, transparent 50%, rgba(1, 4, 10, 0.52) 100%);
+}
+
+/* ------------------------------------------------------------------ light theme: dawn */
+
+html[data-theme="light"] .city-bg {
+  --city-far: #b9cedd;
+  --city-mid: #93afc3;
+  --city-near: #6a889f;
+  --city-win-warm: #0ea5e9;
+  --city-win-cool: #2e9ed4;
+  --city-win-pink: #38bdf8;
+  --city-win-volt: #22d3ee;
+  background: #f2f6f7;
+}
+html[data-theme="light"] .city-sky {
+  background:
+    radial-gradient(58% 38% at 78% 10%, rgba(255, 244, 214, 0.6), transparent 70%),
+    radial-gradient(90% 55% at 50% 90%, rgba(255, 196, 128, 0.32), transparent 72%),
+    linear-gradient(180deg, #e6f1f9 0%, #d3e6f4 30%, #bcd8ec 54%, #ead9c4 70%, #f2f6f7 100%);
+}
+html[data-theme="light"] .city-stars {
+  display: none;
+}
+html[data-theme="light"] .city-moon {
+  background: radial-gradient(circle at 38% 34%, #fffdf4 0%, #ffe8b6 58%, #f4cc86 100%);
+  box-shadow:
+    0 0 46px 12px rgba(255, 214, 150, 0.42),
+    0 0 120px 36px rgba(255, 192, 120, 0.18);
+  opacity: 0.88;
+}
+html[data-theme="light"] .city-moon::after {
+  display: none;
+}
+html[data-theme="light"] .city-beam {
+  opacity: 0.2;
+}
+html[data-theme="light"] .city-bg.is-pulse .city-beam {
+  opacity: 0.42;
+}
+html[data-theme="light"] .city-floor {
+  background:
+    radial-gradient(58% 100% at 50% 100%, rgba(255, 196, 120, 0.3), transparent 72%),
+    linear-gradient(to top, rgba(242, 246, 247, 0.88) 0%, rgba(242, 246, 247, 0) 72%);
+}
+html[data-theme="light"] .city-vignette {
+  background:
+    linear-gradient(180deg, rgba(242, 246, 247, 0.3) 0%, rgba(242, 246, 247, 0) 16%, rgba(242, 246, 247, 0) 68%, rgba(242, 246, 247, 0.6) 100%),
+    radial-gradient(120% 88% at 50% 44%, transparent 55%, rgba(190, 214, 230, 0.3) 100%);
+}
+html[data-theme="light"] .city-surge {
+  background: radial-gradient(72% 48% at 50% 94%, rgba(255, 214, 150, 0.4), rgba(255, 176, 0, 0.14) 48%, transparent 76%);
+}
+
+/* ------------------------------------------------------------------ small screens */
+
+@media (max-width: 700px) {
+  .city-beam {
+    display: none;
+  }
+  .city-svg--far {
+    bottom: 10vh;
+    height: clamp(110px, 20vh, 200px);
+  }
+  .city-svg--mid {
+    bottom: 3vh;
+    height: clamp(160px, 32vh, 300px);
+  }
+  .city-svg--near {
+    height: clamp(110px, 18vh, 190px);
+  }
+  .city-svg--far .cw--tw,
+  .city-svg--far .cw--flick {
+    animation: none;
+  }
+  .city-moon {
+    top: 5vh;
+    right: 10vw;
+    width: 54px;
+  }
+  .city-floor {
+    height: 26vh;
+  }
+}
+
+/* ------------------------------------------------------------------ stillness */
+
+@media (prefers-reduced-motion: reduce) {
+  .city-bg *,
+  .city-bg *::before,
+  .city-bg *::after {
+    animation: none !important;
+  }
+  .city-tilt,
+  .city-svg,
+  .city-beam {
+    transition: none;
+  }
+}
+[data-motion="off"] .city-bg *,
+[data-motion="off"] .city-bg *::before,
+[data-motion="off"] .city-bg *::after {
+  animation: none !important;
+}
+[data-motion="calm"] .city-beam,
+[data-motion="calm"] .city-beacon,
+[data-motion="calm"] .city-neon,
+[data-motion="calm"] .cw--flick,
+[data-motion="calm"] .city-moon::after,
+[data-motion="calm"] .city-bg .city-surge {
+  animation: none;
+}
+[data-motion="off"] .city-tilt,
+[data-motion="calm"] .city-tilt {
+  transform: none;
+}
+
+@media print {
+  .city-bg {
+    display: none;
+  }
+}

@@ -14,6 +14,8 @@ import { AlsoVehicles, AlsoVehiclesNote } from "../components/ui/AlsoVehicles";
 import { LimitLab } from "../components/interactive/LimitLab";
 import { Roll } from "../components/ui/Roll";
 import { SuggestForm } from "../components/ui/SuggestForm";
+import { VerifiedModels } from "../components/ui/VerifiedModels";
+import { ROAD_FACTOR, TRAVEL_MILES_PER_USD } from "../data/geo";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 
@@ -141,16 +143,49 @@ export function Home() {
   const listed = categories.map((c) => ({ c, list: symptoms.filter((x) => x.categoryId === c.id) }));
 
   /* Stated figures, in reading order. The owner confirmed the counts, so they are shown as
-     what they are: a line in a ledger, label and mono value, not three green tiles. */
-  const facts: [string | number, string][] = [
-    [`${s.clientsServed}+`, copy.home.facts.clients],
-    [`${s.modelsWorkedOn}+`, copy.home.facts.models],
-    [`${s.radiusMiles} mi`, copy.home.facts.radius],
-    [`$${s.hourlyRateUsd}/hr`, `+ $${s.calloutUsd} ${copy.home.facts.perVisit}`],
-    [coverage.symptoms, copy.home.facts.problems],
-    [coverage.questions, copy.home.facts.checks],
+     what they are: a line in a ledger, label and mono value, not three green tiles.
+     The pricing and travel facts open a compact note built only from the numbers the site
+     already charges by: the hourly rate, the flat visit fee, the trip-cost rule in geo.ts,
+     and the owner's own FAQ wording. */
+  type Fact = {
+    n: string;
+    l: string;
+    id?: "models" | "radius" | "price";
+    details?: { summary: string; items: string[] };
+  };
+  const facts: Fact[] = [
+    { n: `${s.clientsServed}+`, l: copy.home.facts.clients },
+    { n: `${s.modelsWorkedOn}+`, l: copy.home.facts.models, id: "models" },
+    {
+      n: `${s.radiusMiles} mi`,
+      l: copy.home.facts.radius,
+      id: "radius",
+      details: {
+        summary: "Travel and the trip fee",
+        items: [
+          `I travel ${s.radiusMiles} miles from ${s.from}. Further out by arrangement.`,
+          `The visit fee pays for the trip: the greater of $${s.calloutUsd} or the trip cost, worked at $1 per ${TRAVEL_MILES_PER_USD} road miles, round trip, with the straight line on the map stretched ${ROAD_FACTOR}x to allow for the road.`,
+          `There is no separate travel charge on top. Drop-off at the ${s.dropoffTown} curb pays no visit fee.`,
+        ],
+      },
+    },
+    {
+      n: `$${s.hourlyRateUsd}/hr`,
+      l: `+ $${s.calloutUsd} ${copy.home.facts.perVisit}`,
+      id: "price",
+      details: {
+        summary: "Rates and fees",
+        items: [
+          `$${s.hourlyRateUsd} per hour of labor. I send an hours estimate before I start and stop if I go past it.`,
+          `Visit fee: $${s.calloutUsd} minimum, or the trip cost when that is more. It covers the first 30 minutes on site.`,
+          `Parts are at cost with no markup. Paid by ${s.payment.toLowerCase()}.`,
+        ],
+      },
+    },
+    { n: String(coverage.symptoms), l: copy.home.facts.problems },
+    { n: String(coverage.questions), l: copy.home.facts.checks },
   ];
-  if (site.otherVehicles.length) facts.push([site.otherVehicles.length, copy.home.facts.kinds]);
+  if (site.otherVehicles.length) facts.push({ n: String(site.otherVehicles.length), l: copy.home.facts.kinds });
 
   return (
     <>
@@ -160,15 +195,14 @@ export function Home() {
         <div className="hmp-top">
           <div className="hmp-lede hmp-seq">
             <div className="hmp-chips">
-              <span className="chip hmp-chip">{copy.home.badge}</span>
-              {/* The rating is a route to the reviews page. It used to jump to a strip
-                  further down this page, which left the shop's social proof with no
-                  address of its own - nothing to link to, nothing to share, and a
-                  customer who wanted the whole set had no way to ask for it. */}
-              <Link to="/reviews" className="chip hmp-chip" title={copy.reviews.summary}>
+              {/* The rating is a route to the reviews page. It leads the row so the reader
+                  sees the score before the "single person shop" label; the two are one line
+                  and both stay visible. */}
+              <Link to="/reviews" className="chip hmp-chip hmp-chip--rating" title={copy.reviews.summary}>
                 <span aria-hidden>{copy.home.ratingStar}</span> {copy.home.ratingValue} ·{" "}
                 {copy.home.reviewCount}
               </Link>
+              <span className="chip hmp-chip">{copy.home.badge}</span>
             </div>
             <p className="t-lead">
               {copy.home.ledeBefore} {s.radiusMiles} {copy.home.ledeMiddle} {s.from}
@@ -192,6 +226,16 @@ export function Home() {
           </div>
         </div>
 
+        {/* The whole "Where I come to you" block, map included, now sits above the two
+            action cards so the first decision a rider makes is whether the bench reaches
+            them. Map behaviour is untouched (no scroll-to-zoom). */}
+        <section className="hmp-area" id="service-area" aria-labelledby="hmp-area-title">
+          <h2 id="hmp-area-title" className="t-kicker hmp-kicker hmp-tone--volt">
+            {copy.home.areasKicker}
+          </h2>
+          <CoveragePanel />
+        </section>
+
         <div className="amp-hero-cards">
           <div className="card-tint hmp-card hmp-tone--volt">
             <h2 className="t-kicker hmp-card-title">{copy.home.visitTitle}</h2>
@@ -212,6 +256,9 @@ export function Home() {
                 {copy.home.visitReplyAfter}
               </li>
             </ul>
+            <p className="hmp-visit-note">
+              No fixed turnaround: I send an hours estimate before I start and stop if I go past it.
+            </p>
             <Link to="/service" className="tab hmp-card-cta">
               {copy.home.visitCta}
             </Link>
@@ -239,14 +286,38 @@ export function Home() {
         </div>
 
         <dl className="hmp-facts">
-          {facts.map(([n, l]) => (
-            <div key={String(l)} className="hmp-fact">
+          {facts.map((f) => (
+            <div key={f.l} className="hmp-fact">
               {/* Arrives rather than counts: these are stated figures, so there is no
                   honest sequence to animate between. */}
-              <dt className="hmp-fact-k">{l}</dt>
+              <dt className="hmp-fact-k">
+                {f.id === "models" ? (
+                  <VerifiedModels
+                    className="vm--fact"
+                    label="Brands worked on"
+                    triggerLabel={`${f.n} ${f.l}. Show the brands.`}
+                  >
+                    {f.l}
+                  </VerifiedModels>
+                ) : (
+                  f.l
+                )}
+              </dt>
               <dd className="hmp-fact-v">
-                <Roll value={String(n)} />
+                <Roll value={f.n} />
               </dd>
+              {f.details ? (
+                <dd className="hmp-fact-more">
+                  <details className="hmp-details">
+                    <summary>{f.details.summary}</summary>
+                    <ul className="hmp-details-list">
+                      {f.details.items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </details>
+                </dd>
+              ) : null}
             </div>
           ))}
         </dl>
@@ -262,11 +333,6 @@ export function Home() {
           the count printed under this heading is the number of rows actually on screen, so
           a capped list cannot read as the whole thing. */}
       <AmbientReviews teaser />
-
-      <section className="page hmp-sec" id="service-area" data-reveal="rise">
-        <h2 className="t-kicker hmp-kicker hmp-tone--volt">{copy.home.areasKicker}</h2>
-        <CoveragePanel />
-      </section>
 
       <section className="page hmp-sec" data-reveal="wipe">
         <h2 className="t-kicker hmp-kicker hmp-tone--info">{copy.home.problemsKicker}</h2>

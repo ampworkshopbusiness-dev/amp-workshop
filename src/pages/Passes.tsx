@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { CSSProperties } from "react";
-import { symptoms } from "../data";
 import { copy } from "../data/copy";
-import { Scene } from "../components/anim/Scene";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
@@ -15,11 +12,8 @@ import { PlanCards } from "../components/money/PlanCards";
 import { BrandMark } from "../components/ui/BrandMark";
 import { ContactHelp } from "../components/money/ContactHelp";
 import { StampCardExplainer } from "../components/money/StampCard";
+import { GuideMotor3D } from "../components/money/GuideMotor3D";
 import { rich } from "../components/ui/Rich";
-
-const premiumCauses = symptoms.flatMap((s) =>
-  s.causes.filter((c) => c.premium).map((c) => ({ symptom: s, cause: c })),
-);
 
 type CheckoutState = "idle" | "confirming" | "success" | "cancelled" | "failed";
 
@@ -194,10 +188,15 @@ export function Passes() {
         </div>
       )}
       {error && (
-        <p style={{ color: "var(--danger)", fontSize: 13.6, marginBottom: 16 }} role="alert">
+        <p style={{ color: "var(--ds-cyan-soft)", fontSize: 13.6, marginBottom: 16 }} role="alert">
           {error} <ContactHelp />
         </p>
       )}
+
+      <div className="passes-section-head">
+        <h2>Pick a plan</h2>
+        <p>Compare what each plan includes. The free half stays free.</p>
+      </div>
 
       <PlanCards configured={configured} unlocked={unlocked} busyPlan={busyPlan} onBuy={(plan, consent) => void buy(plan, consent)} />
 
@@ -205,49 +204,18 @@ export function Passes() {
         {copy.passes.smallPrint}
       </p>
 
+      <div className="passes-section-head">
+        <h2>Stamp card</h2>
+        <p>Preview each plan’s card. Switching the preview never starts or changes a plan.</p>
+      </div>
       <StampCardExplainer hasCard={hasCard} />
 
-      <section style={{ marginTop: 42 }}>
-        <h2 className="t-kicker" style={{ "--tone": "var(--warn)", marginBottom: 14 } as CSSProperties}>
-          {copy.passes.premiumTitle}
-        </h2>
-        {!premiumCauses.length ? (
-          <p className="t-sm">{copy.passes.premiumEmpty}</p>
-        ) : (
-          <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}>
-            {premiumCauses.map(({ symptom, cause }) => (
-              <Link
-                key={cause.id}
-                to={`/guide/${symptom.slug}`}
-                className="card-plain"
-                style={{ textDecoration: "none", color: "var(--text)", display: "grid", gap: 7 }}
-              >
-                <span className="t-meta t-num">{symptom.title}</span>
-                <strong className="t-h3">{cause.name}</strong>
-                <span className="t-sm" style={{ color: "var(--muted)", margin: 0 }}>
-                  {cause.summary}
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section
-        style={{
-          marginTop: 40,
-          marginBottom: 20,
-          display: "grid",
-          gap: 20,
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-          alignItems: "center",
-        }}
-      >
-        <div className="stack stack-2">
-          <h2 className="t-h2">{copy.passes.whyTitle}</h2>
+      <section className="passes-why" aria-labelledby="passes-why-title">
+        <div className="passes-why-copy">
+          <h2 id="passes-why-title" className="t-h2">{copy.passes.whyTitle}</h2>
           <p className="t-body">{copy.passes.whyBody}</p>
         </div>
-        <Scene animation="hub-motor" fault="gear-wear" label={copy.passes.sceneLabel} />
+        <GuideMotor3D />
       </section>
     </div>
   );

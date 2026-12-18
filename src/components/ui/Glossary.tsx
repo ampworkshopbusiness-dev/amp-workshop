@@ -23,6 +23,9 @@ function Term({ word, entry }: { word: string; entry: { means: string } }) {
   const wrap = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
   const linger = useRef<number | null>(null);
+  /* Set when focus is what opened the bubble. A tap on a phone fires focus and then
+     click; without this the click read as "already open" and closed it at once. */
+  const viaFocus = useRef(false);
   const id = useId();
 
   const place = useCallback(() => {
@@ -105,9 +108,22 @@ function Term({ word, entry }: { word: string; entry: { means: string } }) {
         className="rd-gl-term"
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
-        onFocus={place}
-        onBlur={() => setOpen(false)}
-        onClick={() => (open ? setOpen(false) : place())}
+        onFocus={() => {
+          viaFocus.current = true;
+          place();
+        }}
+        onBlur={() => {
+          viaFocus.current = false;
+          setOpen(false);
+        }}
+        onClick={() => {
+          if (viaFocus.current) {
+            viaFocus.current = false;
+            return;
+          }
+          if (open) setOpen(false);
+          else place();
+        }}
         /* Escape closes the definition and leaves the caret on the word it came from:
            focus never moved to the bubble, so there is nothing to return it from —
            the reader is one tab away from the next term either way. */

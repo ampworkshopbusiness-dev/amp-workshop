@@ -12,7 +12,6 @@ import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
 import { ContactHelp } from "../components/money/ContactHelp";
 import { Tour, tourSeen } from "../components/money/Tour";
-import { Scene } from "../components/anim/Scene";
 import { rich } from "../components/ui/Rich";
 
 /**
@@ -728,26 +727,7 @@ export function Account() {
         </Block>
       )}
 
-      {/*
-       * The one picture on the page, always last: a member gets the bike they are keeping on
-       * the road, anyone else gets the free diagnosis that starts them. Everything a person
-       * came to read sits above it, so scrolling past is always safe.
-       */}
-      {data && (
-        <div
-          className="aw-rise"
-          style={{ "--i": 3, marginTop: 18, display: "grid", justifyItems: "center" } as CSSProperties}
-        >
-          <Scene
-            animation={active ? "wheelie" : "battery-pack"}
-            label={active ? copy.account.sceneMember : copy.account.sceneGuest}
-            compact
-            maxWidth={360}
-          />
-        </div>
-      )}
-
-      <p className="muted" style={{ ...noteText, marginTop: 16 }}>{copy.account.stripeNote}</p>
+      <p className="muted" style={{ ...noteText, marginTop: 18 }}>{copy.account.stripeNote}</p>
 
       {showTour ? <Tour onClose={() => setShowTour(false)} /> : null}
     </div>

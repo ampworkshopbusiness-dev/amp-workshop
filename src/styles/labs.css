@@ -1270,3 +1270,151 @@ select.lab-mod-level {
 .lab-skeleton-track {
   height: 44px; /* the shape it stands in for: a slider at its tap size */
 }
+
+/* =====================================================================
+ * Round 5: shared e-moto, 3D motor, Build a Bike throttle rail, Speed pair
+ * ===================================================================== */
+
+/* Legend chips double as highlight switches for the 3D bike. */
+.lab-legend-chip {
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--lab-fs-micro);
+  color: var(--text-2, var(--text));
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-round, 999px);
+  min-height: 32px;
+}
+.lab-legend-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.lab-legend-chip.is-on {
+  border-color: var(--accent-hi, var(--ds-cyan-hi));
+  color: var(--accent-hi, var(--ds-cyan-hi));
+  background: color-mix(in oklab, var(--accent, var(--ds-cyan)) 14%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent, var(--ds-cyan)) 40%, transparent);
+}
+.lab-legend-chip:focus-visible {
+  outline: 2px solid var(--accent-hi, var(--ds-cyan-hi));
+  outline-offset: 2px;
+}
+
+/* Build a Bike: main panel + narrow sticky side rail (throttle + ride). */
+.build-layout {
+  display: grid;
+  gap: var(--sp-4);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.build-main {
+  min-width: 0;
+}
+.build-rail {
+  display: grid;
+  gap: var(--sp-3);
+  align-content: start;
+  min-width: 0;
+  max-width: 220px;
+}
+.build-rail .throttle-sticker {
+  max-width: 100%;
+}
+.build-ride {
+  display: grid;
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--panel) 88%, transparent);
+}
+.build-ride-btn {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  white-space: nowrap;
+}
+.build-ride-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.ride-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: var(--bg, #06080c);
+  color: var(--text, #eef2f7);
+  font-weight: 600;
+}
+@media (min-width: 1180px) {
+  .build-layout {
+    grid-template-columns: minmax(0, 1fr) 204px;
+  }
+  .build-rail {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 84px;
+    z-index: 20;
+    max-width: none;
+  }
+  .build-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+.throttle-card.is-compact {
+  padding: 6px 8px 7px;
+}
+.throttle-card.is-compact .throttle-track {
+  min-height: 78px;
+}
+.throttle-card.is-compact .throttle-figures {
+  margin-top: 4px;
+}
+
+/* Hypothetical Speed: grip and compact e-moto side by side beside the controls. */
+.speed-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.speed-pair > .throttle-sticker {
+  flex: 0 1 196px;
+  min-width: 170px;
+}
+.speed-emoto {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.speed-emoto .lab-well-title {
+  margin-bottom: 0;
+}
+.speed-emoto .lab-setnote {
+  margin: 0;
+}
+
+/* Mods and Safety: the shared e-moto in the sticky scene rail. */
+.mods-emoto {
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.mods-emoto .lab-setnote {
+  margin: 0;
+}
+
+/* Pack Numbers: the voltage line under the 3D pack. */
+.pack3d-scale {
+  margin: 0;
+}

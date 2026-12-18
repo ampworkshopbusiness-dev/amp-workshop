@@ -11,17 +11,20 @@
  * the two must agree on the storage key and the attribute names.
  */
 export type ThemeMode = "dark" | "light" | "system";
-export type AccentId = "volt" | "cyan" | "amber" | "violet" | "rose" | "blue";
+export type AccentId = "blue" | "cyan" | "violet" | "amber" | "rose" | "emerald" | "contrast";
 /**
  * How much of the site is allowed to move. `calm` keeps the feedback that answers a
  * touch and drops the decorations; `off` is the same thing the reduced-motion setting
  * does, exposed for readers whose device is fine but who just want it to sit still.
  */
 export type MotionLevel = "full" | "calm" | "off";
+/** 3D and effects quality. Low halves pixel ratio and particle counts. */
+export type QualityLevel = "high" | "low";
 
 export interface Prefs {
   theme: ThemeMode;
   accent: AccentId;
+  quality: QualityLevel;
   /** BCP-47 target for machine translation. "en" means leave it as written. */
   lang: string;
   /** UI voices, off until the reader turns them on. See `src/lib/fx.ts`. */
@@ -41,8 +44,10 @@ export const STORAGE_KEY = "amp.prefs.v1";
  * the same thing it is actually delivering.
  */
 export const DEFAULTS: Prefs = {
-  theme: "system",
-  accent: "volt",
+  /* One dark base theme; the accent preset is the reader's own choice. Blue is the default. */
+  theme: "dark",
+  accent: "blue",
+  quality: "high",
   lang: "en",
   sound: false,
   volume: 0.6,
@@ -61,19 +66,31 @@ export const MOTIONS: { id: MotionLevel; label: string; note: string }[] = [
   { id: "off", label: "Off", note: "Nothing moves. Your device's own reduced-motion setting does this too, whatever is picked here." },
 ];
 
-export const THEMES: { id: ThemeMode; label: string; note: string }[] = [
-  { id: "dark", label: "Dark", note: "The site as built - near-black with a green glow." },
-  { id: "light", label: "Light", note: "Paper backgrounds, inked text, accents darkened to stay readable." },
-  { id: "system", label: "Match my device", note: "Follows whatever your phone or browser is set to, including automatic switching." },
+export const QUALITIES: { id: QualityLevel; label: string; note: string }[] = [
+  { id: "high", label: "High", note: "Full 3D city, bike and battery detail. Best on a laptop." },
+  { id: "low", label: "Low", note: "Lighter 3D and fewer effects. Best on older phones and slow links." },
 ];
 
-export const ACCENTS: { id: AccentId; label: string; swatch: string }[] = [
-  { id: "volt", label: "Volt green", swatch: "#34d399" },
-  { id: "cyan", label: "Cyan", swatch: "#22d3ee" },
-  { id: "amber", label: "Amber", swatch: "#fbbf24" },
-  { id: "violet", label: "Violet", swatch: "#a78bfa" },
-  { id: "rose", label: "Rose", swatch: "#f472b6" },
-  { id: "blue", label: "Blue", swatch: "#60a5fa" },
+export const THEMES: { id: ThemeMode; label: string; note: string }[] = [
+  { id: "dark", label: "Dark", note: "The site as built - neutral charcoal surfaces with one accent." },
+  { id: "light", label: "Light", note: "Kept for stored preferences; the site shows the dark base." },
+  { id: "system", label: "Match my device", note: "Kept for stored preferences; the site shows the dark base." },
+];
+
+/**
+ * Accent presets. Blue is the default. Every preset changes the accent family
+ * (buttons, links, focus, highlights); backgrounds and panels stay neutral so the
+ * accent has room to stand out. `contrast` is the accessibility preset: it also
+ * lifts text and border contrast and makes panels solid.
+ */
+export const ACCENTS: { id: AccentId; label: string; swatch: string; note: string }[] = [
+  { id: "blue", label: "Blue", swatch: "#60a5fa", note: "The default highlight - readable links and buttons on charcoal." },
+  { id: "cyan", label: "Cyan", swatch: "#22d3ee", note: "Bright cyan highlight." },
+  { id: "violet", label: "Violet", swatch: "#a78bfa", note: "Soft violet highlight." },
+  { id: "amber", label: "Amber", swatch: "#fbbf24", note: "Warm amber highlight; warnings still use their own amber tone." },
+  { id: "rose", label: "Rose", swatch: "#fb7185", note: "Rose highlight; errors still use their own rose tone." },
+  { id: "emerald", label: "Emerald", swatch: "#34d399", note: "Green highlight." },
+  { id: "contrast", label: "High contrast", swatch: "#ffe600", note: "White text on black, solid panels, thick borders and a 3px focus ring." },
 ];
 
 /**
@@ -96,8 +113,9 @@ const readJSON = (raw: string | null): Prefs => {
     const p = JSON.parse(raw) as Partial<Prefs>;
     const vol = typeof p.volume === "number" && Number.isFinite(p.volume) ? p.volume : DEFAULTS.volume;
     return {
-      theme: THEMES.some((t) => t.id === p.theme) ? (p.theme as ThemeMode) : DEFAULTS.theme,
+      theme: "dark",
       accent: ACCENTS.some((a) => a.id === p.accent) ? (p.accent as AccentId) : DEFAULTS.accent,
+      quality: p.quality === "low" ? "low" : "high",
       lang: LANGS.some((l) => l.id === p.lang) ? (p.lang as string) : DEFAULTS.lang,
       sound: typeof p.sound === "boolean" ? p.sound : DEFAULTS.sound,
       volume: Math.min(1, Math.max(0, vol)),
@@ -116,9 +134,9 @@ export function getPrefs(): Prefs {
 }
 
 /** Resolved only where a DOM exists; the build-time renderer has no preference to read. */
-export function isLight(mode: ThemeMode): boolean {
-  if (mode !== "system") return mode === "light";
-  return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: light)").matches;
+export function isLight(_mode: ThemeMode): boolean {
+  /* One theme only: the site is always the deep-navy night palette. */
+  return false;
 }
 
 export function setPrefs(next: Partial<Prefs>): Prefs {
@@ -133,11 +151,12 @@ export function setPrefs(next: Partial<Prefs>): Prefs {
 export function paint(p: Prefs): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.dataset.theme = isLight(p.theme) ? "light" : "dark";
+  root.dataset.theme = "dark";
   root.dataset.accent = p.accent;
   root.dataset.motion = p.motion;
+  root.dataset.quality = p.quality;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", root.dataset.theme === "light" ? "#f2f6f7" : "#05090b");
+  if (meta) meta.setAttribute("content", "#08090c");
 }
 
 /* ------------------------------------------------------------------ *

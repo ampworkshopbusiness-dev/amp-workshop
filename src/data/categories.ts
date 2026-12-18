@@ -116,7 +116,7 @@ export const categories: Category[] = [
     name: "Electrical & Power",
     tagline: "Cuts out randomly, corroded plugs, bad wiring",
     animation: "circuit-flow",
-    accent: "var(--warn)",
+    accent: "var(--volt-hi)",
   },
   {
     id: "controller",
@@ -137,14 +137,14 @@ export const categories: Category[] = [
     name: "Suspension & steering",
     tagline: "Diverging in ruts, a fork that packs down, clicking over bumps",
     animation: "fork-damping",
-    accent: "var(--warn)",
+    accent: "var(--info)",
   },
   {
     id: "brakes",
     name: "Brakes",
     tagline: "Soft lever, squealing, a disc that rubs",
     animation: "brake-hydraulic",
-    accent: "var(--danger)",
+    accent: "var(--volt-soft)",
   },
   {
     id: "drivetrain",

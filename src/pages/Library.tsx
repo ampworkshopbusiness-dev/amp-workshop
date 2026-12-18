@@ -43,6 +43,25 @@ const DIY_ORDER: DiyLevel[] = ["zero-tools", "basic", "intermediate", "pro-only"
 
 const sevRank = (s: Severity) => SEVERITY_ORDER.indexOf(s);
 
+/** Short card labels (3-5 words). The full symptom title stays in the tooltip and blurb. */
+const SHORT: Record<string, string> = {
+  "ebike-dies-under-load": "Dies on hills",
+  "ebike-battery-wont-charge": "Battery won't charge",
+  "ebike-brake-lever-spongy-weak": "Spongy brake lever",
+  "ebike-brakes-squealing-rubbing-ticking": "Brakes squeal or rub",
+  "ebike-controller-settings-wrong": "Bike behaves wrong",
+  "fardriver-vooc-wont-connect": "App won't connect",
+  "ebike-display-blank-flickering-error-code": "Blank or flickering screen",
+  "ebike-pedal-assist-delayed-lagging": "Assist kicks in late",
+  "ebike-chain-skipping-under-load": "Chain skips under load",
+  "ebike-power-cuts-out-over-bumps": "Power cuts over bumps",
+  "ebike-hub-motor-noise-clicking-grinding": "Hub motor noise",
+  "ebike-motor-no-assist-cuts-out": "Motor cuts out",
+  "ebike-front-fork-dives-under-braking": "Front end dives",
+  "ebike-rear-suspension-bottoming-out": "Rear bottoms out",
+  "ebike-handlebars-wobble-or-click-when-braking": "Handlebars wobble",
+};
+
 /**
  * The worst cause in a guide, which is the severity the guide has to be filed under.
  *
@@ -70,6 +89,8 @@ export function Library() {
   const [term, setTerm] = useState("");
   const [sev, setSev] = useState<Severity | null>(null);
   const [diy, setDiy] = useState<DiyLevel | null>(null);
+  /* One card expands inline at a time: likely cause + starting confidence. */
+  const [openId, setOpenId] = useState<string | null>(null);
   const boxRef = useRef<HTMLInputElement | null>(null);
 
   const needle = term.trim().toLowerCase();
@@ -204,7 +225,7 @@ export function Library() {
                 the guess card rather than written fresh. */}
             <span
               className="t-kicker disc-facet-lead"
-              style={{ "--tone": "var(--danger)" } as CSSProperties}
+              style={{ "--tone": "var(--ds-cyan-soft)" } as CSSProperties}
             >
               {copy.library.chipUrgent}
             </span>
@@ -217,9 +238,9 @@ export function Library() {
                   {
                     "--tone":
                       s === "dangerous"
-                        ? "var(--danger)"
+                        ? "var(--ds-cyan-soft)"
                         : s === "serious" || s === "moderate"
-                          ? "var(--warn)"
+                          ? "var(--ds-cyan-hi)"
                           : "var(--muted)",
                   } as CSSProperties
                 }
@@ -245,7 +266,7 @@ export function Library() {
                 key={d}
                 type="button"
                 className="disc-facet"
-                style={{ "--tone": d === "pro-only" ? "var(--warn)" : "var(--volt)" } as CSSProperties}
+                style={{ "--tone": d === "pro-only" ? "var(--volt-hi)" : "var(--volt)" } as CSSProperties}
                 aria-pressed={diy === d}
                 onClick={() => setDiy((cur) => (cur === d ? null : d))}
               >
@@ -305,16 +326,16 @@ export function Library() {
             padding: "18px 20px",
             color: "var(--text)",
             textDecoration: "none",
-            background: "color-mix(in oklab, var(--warn) 7%, var(--panel))",
-            /* A flat bar down the leading edge, in the colour `/codes` wears everywhere:
-               weight without a shadow or a glow. */
-            boxShadow: "inset 3px 0 0 var(--warn)",
+            background: "var(--panel)",
+            /* A flat bar down the leading edge in the active accent: weight without a
+               shadow, a glow or a blue wash over the whole card. */
+            boxShadow: "inset 3px 0 0 var(--accent)",
           }}
         >
-          <span className="t-kicker" style={{ "--tone": "var(--warn)" } as CSSProperties}>
+          <span className="t-kicker" style={{ "--tone": "var(--accent)" } as CSSProperties}>
             {copy.library.codesBanner.kicker}
           </span>
-          <strong className="t-h2" style={{ color: "var(--warn)" }}>
+          <strong className="t-h2" style={{ color: "var(--text)" }}>
             {copy.library.codesBanner.h}
           </strong>
           <p className="t-sm" style={{ margin: 0 }}>
@@ -331,7 +352,7 @@ export function Library() {
             }}
           >
             <div className="disc-flex chip-row">
-              <span className="chip t-num" style={{ color: "var(--warn)" }}>
+              <span className="chip t-num" style={{ color: "var(--text-2)" }}>
                 {coverage.codes} {copy.library.codesBanner.codesCount}
               </span>
               <span className="chip t-num">
@@ -352,7 +373,10 @@ export function Library() {
                 {/* Same order as the home page's category cards: the name and what it
                     covers first, the picture underneath it. */}
                 <div className="disc-grid">
-                  <h2 className="t-h3" style={{ color: cat.accent }}>{cat.name}</h2>
+                  <h2 className="t-h3 lib-cat-name">
+                    <span className="lib-cat-dot" aria-hidden="true" />
+                    {cat.name}
+                  </h2>
                   <p className="t-sm" style={{ margin: "7px 0 0", color: "var(--muted)" }}>
                     {cat.tagline}
                   </p>
@@ -372,6 +396,10 @@ export function Library() {
                    */
                   const lead = i === 0;
                   const critical = worst?.severity === "dangerous";
+                  const top = [...s.causes].sort((a, b) => b.prior - a.prior)[0];
+                  /* Starting confidence from the cause's own prior rank (3 common / 2 plausible / 1 long shot). */
+                  const conf = top ? Math.round((top.prior / 3) * 62) : 0;
+                  const open = openId === s.id;
                   return (
                     <div
                       key={s.id}
@@ -386,34 +414,66 @@ export function Library() {
                       <div className="guide-card-head">
                         {worst && <SeverityChip severity={worst.severity} />}
                         {s.common && <span className="chip" style={{ color: cat.accent }}>{copy.library.chipCommon}</span>}
-                        {s.urgent && <span className="chip" style={{ color: "var(--danger)" }}>{copy.library.chipUrgent}</span>}
+                        {s.urgent && <span className="chip" style={{ color: "var(--ds-cyan-soft)" }}>{copy.library.chipUrgent}</span>}
                         <span className="muted t-num" style={{ fontSize: 12 }}>
                           {s.questions.length} {copy.library.checksCount}
                         </span>
                       </div>
                       {/* The title is the shared element, so the id lives here and the click
                           handler lives on the link: the button's box says nothing about the h1. */}
-                      <h3 className="t-h3" data-morph={s.slug}>{s.title}</h3>
+                      <button
+                        type="button"
+                        className="lib-card-toggle"
+                        aria-expanded={open}
+                        aria-controls={open ? `lib-x-${s.id}` : undefined}
+                        onClick={() => setOpenId(open ? null : s.id)}
+                      >
+                        <h3 className="t-h3" data-morph={s.slug} title={s.title}>
+                          {SHORT[s.slug] ?? s.title}
+                        </h3>
+                        <span className="lib-card-chev" aria-hidden="true" />
+                      </button>
                       <p className="t-sm" style={{ margin: "8px 0 13px" }}>
                         {rich(s.blurb)}
                       </p>
-                      <div className="guide-card-actions">
-                        <Link
-                          to={`/diagnose?s=${s.id}`}
-                          className={lead ? "btn btn-primary" : "btn btn-ghost"}
-                          style={{ padding: "9px 15px", fontSize: 14 }}
-                        >
-                          {copy.library.walkCta}
-                        </Link>
-                        <Link
-                          to={`/guide/${s.slug}`}
-                          className={lead ? "btn btn-ghost" : "linkish t-sm"}
-                          style={lead ? { padding: "9px 15px", fontSize: 14 } : undefined}
-                          onClick={() => morphFrom(s.slug)}
-                        >
-                          {copy.library.readCta}
-                        </Link>
-                      </div>
+                      {open && (
+                        <div className="lib-expand" id={`lib-x-${s.id}`}>
+                          {top && (
+                            <div className="lib-likely">
+                              <span
+                                className="ds-ring"
+                                style={{ "--p": conf, "--ring-size": "48px" } as CSSProperties}
+                                role="img"
+                                aria-label={`${conf} percent starting confidence`}
+                              >
+                                <span>{conf}%</span>
+                              </span>
+                              <div>
+                                <span className="t-kicker">Likely cause</span>
+                                <strong className="lib-likely-name">{top.name}</strong>
+                                <p className="t-sm">{top.summary}</p>
+                              </div>
+                            </div>
+                          )}
+                          <div className="guide-card-actions">
+                            <Link
+                              to={`/diagnose?s=${s.id}`}
+                              className={lead ? "btn btn-primary" : "btn btn-ghost"}
+                              style={{ padding: "9px 15px", fontSize: 14 }}
+                            >
+                              {copy.library.walkCta}
+                            </Link>
+                            <Link
+                              to={`/guide/${s.slug}`}
+                              className={lead ? "btn btn-ghost" : "linkish t-sm"}
+                              style={lead ? { padding: "9px 15px", fontSize: 14 } : undefined}
+                              onClick={() => morphFrom(s.slug)}
+                            >
+                              {copy.library.readCta}
+                            </Link>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

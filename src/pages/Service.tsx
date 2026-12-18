@@ -12,6 +12,9 @@ import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 import { discountVisitFee, visitFeeDiscount } from "../config/benefits";
 import { useEntitlement } from "../components/money/PremiumGate";
+import { ServiceIntro } from "../components/service/ServiceIntro";
+import { JobRunsScene } from "../components/service/JobRunsVisual";
+import { VerifiedModels } from "../components/ui/VerifiedModels";
 
 /** The owner's own listing - the source of the bench photo and the lead flow. */
 const MARKETPLACE_URL = site.service.marketplaceUrl;
@@ -48,18 +51,11 @@ const BAND_STRIP: Record<string, { animation: AnimationKey; fault?: string; labe
 };
 
 /**
- * The five beats of "How a job runs", each paired with the strip that already illustrates
- * that part of the work. The words are `copy.service.howSteps` verbatim and the labels are
- * the existing `strip*` strings, so the drawing cannot drift from the copy panel. The
- * panel edits a step by position, so the list keeps its length and index pairing.
+ * The five beats of "How a job runs" each carry their own drawing (JobRunsScene):
+ * the message, the reply and its cost, the handoff choice, the clock that starts on the
+ * bike, and the notes that stay with the rider. `howSteps` stays verbatim and indexed by
+ * position, so the ordered list below keeps its length and pairing.
  */
-const HOW_SCENES: { animation: AnimationKey; fault?: string; label: string }[] = [
-  { animation: "signal-trace", label: copy.service.stripSignal },
-  { animation: "connector-corrosion", fault: "corroded", label: copy.service.stripElectrical },
-  { animation: "axle-socket", label: copy.service.stripAxle },
-  { animation: "brake-hydraulic", label: copy.service.stripBrake },
-  { animation: "battery-pack", label: copy.service.stripBattery },
-];
 
 /**
  * The warranty question, found by its subject rather than by its position.
@@ -105,6 +101,7 @@ export function Service() {
   useSeo(pageMeta("/service"));
   return (
     <div className="page rd-prose">
+      <ServiceIntro />
       <header className="rd-hero">
         <h1 className="t-h1">{copy.service.h1}</h1>
         <p className="rd-p rd-lede-row">
@@ -168,7 +165,14 @@ export function Service() {
                 {b.name}
               </span>
             ))}
-          <span className="chip muted rd-brand">{copy.service.moreBrands}</span>
+          <VerifiedModels
+            className="rd-brand-vm vm--svc"
+            label="Brands worked on"
+            triggerLabel="Show the other brands worked on"
+            align="start"
+          >
+            <span className="chip muted rd-brand">{copy.service.moreBrands}</span>
+          </VerifiedModels>
         </div>
 
         {site.otherVehicles.length > 0 && (
@@ -272,39 +276,74 @@ export function Service() {
         )}
       </div>
 
-      <div className="rd-bands">
-        {copy.service.bands.map((b) => (
-          <div key={b.id} className="panel rd-band">
-            <h2 className="t-h3 rd-band-title">{b.name}</h2>
-            <p className="muted rd-band-note">{rich(b.note)}</p>
-            <ul className="rd-band-list">{b.items.map((i) => <li key={i}>{rich(i)}</li>)}</ul>
-            {BAND_STRIP[b.id] && (
-              <Scene animation={BAND_STRIP[b.id].animation} fault={BAND_STRIP[b.id].fault} bare thumb label={BAND_STRIP[b.id].label} />
-            )}
-          </div>
+      <ol className="sv-steps" aria-label="How a job runs">
+        {[
+          ["Book", "Pick a time"],
+          ["Drop off", "Leave the bike"],
+          ["Fixed", "Ride away"],
+        ].map(([title, note], i) => (
+          <li key={title} className="sv-step">
+            <span className="sv-step-n" aria-hidden="true">{i + 1}</span>
+            <strong>{title}</strong>
+            <span className="sv-step-note">{note}</span>
+          </li>
         ))}
+      </ol>
+
+      <div className="rd-bands">
+        {copy.service.bands.map((b) => {
+          const line =
+            b.id === "finding"
+              ? "Find the fault before paying for parts."
+              : b.id === "electrical"
+                ? "Wiring, connectors and controllers."
+                : b.id === "mechanical"
+                  ? "Brakes, wheels and drivetrain."
+                  : b.id === "cosmetic"
+                    ? "Scuffs, mounts and small fixes."
+                    : b.id === "maintenance"
+                      ? "Tune-ups and safety checks."
+                      : "Pack health checks and BMS tuning.";
+          return (
+            <div key={b.id} className="panel rd-band sv-band">
+              <div className="sv-band-copy">
+                <h2 className="t-h3 rd-band-title">{b.name}</h2>
+                <p className="sv-band-line">{line}</p>
+              </div>
+              <details className="ds-disclosure sv-band-more">
+                <summary>What is covered</summary>
+                <div className="ds-disclosure-body">
+                  <p className="muted rd-band-note">{rich(b.note)}</p>
+                  <ul className="rd-band-list">{b.items.map((i) => <li key={i}>{rich(i)}</li>)}</ul>
+                </div>
+              </details>
+              {BAND_STRIP[b.id] && (
+                <Scene animation={BAND_STRIP[b.id].animation} fault={BAND_STRIP[b.id].fault} bare thumb label={BAND_STRIP[b.id].label} />
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {/* Full-width pinned story: the five steps hold one stage and advance with the scroll on
-          a desktop with motion on; everywhere else the same list renders stacked and static. */}
+          a desktop with motion on; everywhere else the same list renders stacked and static.
+          The skip link jumps straight to the booking form for anyone who does not want the
+          scroll sequence. */}
+      <p className="rd-skip-row">
+        <a className="btn btn-ghost rd-skip-link" href="#service-book">
+          Skip the animation
+        </a>
+      </p>
       <PinnedStory
         className="rd-pinned"
         label={copy.service.howTitle}
         steps={copy.service.howSteps.map((title, i) => ({
           title,
-          scene: HOW_SCENES[i] ? (
-            <Scene
-              animation={HOW_SCENES[i].animation}
-              fault={HOW_SCENES[i].fault}
-              bare
-              thumb
-              label={HOW_SCENES[i].label}
-            />
-          ) : undefined,
+          scene: <JobRunsScene step={i} />,
         }))}
       />
 
-      <section className="rd-flow">
+      <section className="rd-flow" id="service-book">
         <div className="rd-flow-col">
           <LeadForm context="Service page inquiry." />
         </div>

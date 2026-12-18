@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useRef } from "react";
 import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
 import type { LabId } from "./LabTabs";
@@ -29,17 +28,12 @@ const CAP = "215 100";
 const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
 /**
- * The twist grip, floating over every lab.
+ * The twist grip, sitting in the page flow at the top of its lab.
  *
- * A vertical bar the reader drags, and a grip that turns under their finger while they do it. The
- * sticker follows the page so the drawing stays on screen while the controls scroll past; the X
- * drops it back into the page's own flow rather than deleting it, because the reader asked for the
- * grip to stop travelling with them, not to disappear.
+ * A vertical bar the reader drags, and a grip that turns under their finger while they do it. It
+ * stays in flow (no fixed copy, no portal) so it never covers the lab controls at any width.
  *
- * Nothing on it blurs what is behind it or animates a transform. A phone browser can leave a fixed
- * element behind the scroll when it does either, and a card that has scrolled away is no use at a
- * workbench. It is opaque for the same reason: with the blur gone, a translucent card only shows
- * the page's own text ghosting through its title.
+ * It is opaque: a translucent card would show the page's own text ghosting through its title.
  *
  * It quotes a speed, and that speed is `topMph` at the twist shown - where the bike is going, not
  * what the bike can do. The lab's own tiles keep describing the ceiling, so a demo handle cannot
@@ -49,13 +43,18 @@ const clamp = (v: number) => Math.max(0, Math.min(100, v));
  * reads the same saved `throttle` field and rolls its wheels on it - so one machine serves the
  * whole lab instead of a second drawing beside the first that could disagree with it.
  */
-export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number }) {
+export function ThrottleSticker({
+  lab,
+  topMph,
+  compact = false,
+}: {
+  lab: LabId;
+  topMph: number;
+  /** Smaller card for a side rail: drops the hint paragraph so it stays compact. */
+  compact?: boolean;
+}) {
   const [open, setOpen] = useLabField(lab, "throttle", 0);
-  const [docked, setDocked] = useLabField(lab, "throttleDocked", 0);
   const track = useRef<HTMLDivElement>(null);
-  /* The portal target does not exist while the page is being pre-rendered in Node. */
-  const [inBrowser, setInBrowser] = useState(false);
-  useEffect(() => setInBrowser(true), []);
 
   const pct = Math.round(clamp(Number(open) || 0));
   const f = pct / 100;
@@ -97,17 +96,10 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
 
   const sticker = (
     <div
-      className="throttle-sticker throttle-card"
+      className={`throttle-sticker throttle-card${compact ? " is-compact" : ""}`}
       style={{
-        position: docked ? "relative" : "fixed",
-        ...(docked
-          ? {}
-          : {
-              right: "max(12px, env(safe-area-inset-right))",
-              bottom: "max(78px, calc(env(safe-area-inset-bottom) + 66px))",
-              zIndex: 41,
-            }),
-        width: docked ? "100%" : 200,
+        position: "relative",
+        width: "100%",
         maxWidth: 200,
         border: `1px solid color-mix(in oklab, ${VOLT} ${pct > 0 ? 46 : 24}%, var(--line))`,
       }}
@@ -115,15 +107,6 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
       <div className="throttle-head">
         <span className={pct > 0 ? "throttle-dot is-open" : "throttle-dot"} aria-hidden />
         <span className="t-kicker throttle-title">{t.title}</span>
-        <button
-          type="button"
-          onClick={() => setDocked(docked ? 0 : 1)}
-          aria-label={docked ? t.pinTip : t.dockTip}
-          title={docked ? t.pinTip : t.dockTip}
-          className="throttle-dock"
-        >
-          {docked ? "+" : "×"}
-        </button>
       </div>
 
       <div className="throttle-body">
@@ -239,15 +222,9 @@ export function ThrottleSticker({ lab, topMph }: { lab: LabId; topMph: number })
       <div className="throttle-full">
         {topMph.toFixed(1)} {t.atFull}
       </div>
-      <p className="muted throttle-hint">{t.hint}</p>
+      {compact ? null : <p className="muted throttle-hint">{t.hint}</p>}
     </div>
   );
 
-  /*
-   * Pinned, the sticker is moved to `document.body` rather than left in the lab. `position: fixed`
-   * is only fixed relative to the nearest transformed ancestor, and the lab panels animate
-   * themselves with a transform, so in place it parked at the bottom of the page - measured at
-   * y=6083 - instead of following the reader.
-   */
-  return !docked && inBrowser ? createPortal(sticker, document.body) : sticker;
+  return sticker;
 }

@@ -32,7 +32,8 @@ import { Slider } from "./LimitLab";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
-import { Scene } from "../anim/Scene";
+import { Motor3D } from "../labs/Motor3D";
+import { usePrefs } from "../../lib/usePrefs";
 import { LabResultCard } from "./LabConversion";
 import { ThrottleSticker } from "./ThrottleSticker";
 import { packOption } from "./PartSelect";
@@ -207,6 +208,7 @@ function Delta({ label, value, unit, digits = 1 }: { label: string; value: numbe
 }
 
 export function TuningLab() {
+  const prefs = usePrefs();
   const [storedObjective, setObjective] = useLabField<TuneObjectiveId>("tuning", "objective", "speed");
   const objective: TuneObjectiveId = OBJECTIVES.includes(storedObjective) ? storedObjective : "speed";
   const spec = TUNE_OBJECTIVES[objective];
@@ -547,19 +549,10 @@ export function TuningLab() {
         <div className="lab-col lab-col-results">
           <div className="lab-rigbox">
             <div className="lab-scenebox">
-              <Scene
-                animation="tune-gears"
-                bare
+              <Motor3D
+                spin={Number(throttle) || 0}
+                quality={prefs.quality}
                 label={copy.labs.tuning.sceneLabel}
-                motorKind={chosenMotor.kind}
-                sprocketRatio={cfg.ratioMult}
-                tireTexture={cfg.textureId}
-                tireDiameterIn={chosenWheel.tireDiameterIn}
-                batteryAmps={cfg.batteryAmps}
-                phaseAmps={cfg.phaseAmps}
-                weightLb={cfg.weightLb}
-                speedMph={plan.now.mph}
-                throttleSpin={Number(throttle) || 0}
               />
               {/* Measured figures, printed under the drawing on phones, along its lower edge above 640px. */}
               <div className="lab-scene-strip">

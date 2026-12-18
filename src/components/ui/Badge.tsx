@@ -7,12 +7,13 @@ import { copy } from "../../data/copy";
  * published change shows up without a rebuild. A color stays here because a
  * mistyped one renders as nothing rather than as wrong text.
  */
+/* One accent family: severity rises by brightness inside cyan/blue, not by hue shift. */
 const SEVERITY_TONE: Record<Severity, string> = {
   cosmetic: "var(--muted-2)",
-  minor: "var(--green)",
-  moderate: "var(--warn)",
-  serious: "var(--warn)",
-  dangerous: "var(--danger)",
+  minor: "var(--info)",
+  moderate: "var(--volt)",
+  serious: "var(--volt-hi)",
+  dangerous: "var(--volt-soft)",
 };
 
 const KIND_ICON: Record<CheckKind, string> = {

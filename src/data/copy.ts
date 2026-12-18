@@ -411,35 +411,35 @@ export const copy = {
     items: {
       limits: {
         label: "Current limits",
-        name: "Why your bike quits with charge left",
+        name: "Why the bike quits early",
         blurb: "Two current ceilings and a cutoff, and which symptom each one causes.",
       },
       speed: {
         label: "Hypothetical speed",
-        name: "What your parts would do if nothing were holding them back",
+        name: "Top speed your parts allow",
         blurb: "Top speed, the speed after five seconds, and the limit you actually hit.",
       },
       packs: {
         label: "Pack numbers",
-        name: "What 13S4P, 48V and 12Ah are telling you",
+        name: "What 13S4P and 48V mean",
         blurb:
           "Series and parallel, the volts and watt-hours they add up to, and what each one is for.",
       },
       build: {
         label: "Build a bike",
-        name: "What a kit, a pack and your legs add up to",
+        name: "Kit, pack and legs",
         blurb:
           "Range in miles, hours in the saddle, top speed and a rough parts bill - from a kit list and how you actually ride.",
       },
       tuning: {
         label: "Tune for speed",
-        name: "Pick an objective, then work the sheet",
+        name: "Pick a goal, tune it",
         blurb:
           "Top speed, wheel torque, horsepower or distance - the bike as set against its potential, with the next useful change marked in yellow.",
       },
       mods: {
         label: "Mods and safety",
-        name: "What you can change without replacing a part",
+        name: "Mods that need no parts",
         blurb:
           "Shunt modding, aero, cooling, weight reduction and more - with the safety warning each one carries.",
       },
@@ -1145,7 +1145,7 @@ export const copy = {
       },
     },
     mods: {
-      h2: "What you can change without replacing a part",
+      h2: "Mods that need no parts",
       body:
           "Shunt modding, aero, cooling, weight reduction and more - each one is a hypothetical change to the bike you already have, with the safety warning it carries.",
         ctaPrimary: "Diagnose a controller fault",
@@ -1301,6 +1301,14 @@ export const copy = {
     previewLadderLead: "Same three unlocks, different amounts. The plan picks the ladder, not the card.",
     /** Nothing to open yet, so the button promises a start rather than a card. Both go to /stamps. */
     previewCtaNew: "Get a stamp card",
+    /** The interactive preview card on /passes. */
+    previewTabsLabel: "Preview each plan's card",
+    previewStampHint: "Tap the card to stamp it",
+    previewStampBtn: "Add a stamp",
+    previewCardDone: "Card complete. Every reward unlocked.",
+    previewCardReset: "Fresh card. Tap to stamp again.",
+    previewLocked: "Locked",
+    previewUnlocked: "Unlocked",
     previewSavedNote: "This browser has a code, or a sign-in that carries one, so the card opens straight away.",
     previewNewNote: "No code here yet. The card page opens with the ways to get one.",
     cardNotes: {
@@ -1875,7 +1883,7 @@ export const copy = {
     /** Accessible name for the search field; the placeholder is too long to be one. */
     searchLabel: "Describe the symptom",
     searchPlaceholder:
-      "Describe it in your own words - “dies over bumps”, “clicking in the rear”…",
+      "Describe your bike problem…",
     /**
      * The empty picker. The page used to open with the whole symptom grid; now it opens
      * with a box, one sentence on what the answer looks like, and real queries to try.
