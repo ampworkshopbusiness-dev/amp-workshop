@@ -3,11 +3,9 @@ import { site } from "../data";
 import { copy } from "../data/copy";
 import { visitFee } from "../data/geo";
 import { LeadForm } from "../components/money/LeadForm";
-import { Scene } from "../components/anim/Scene";
 import { PinnedStory } from "../components/fx/PinnedStory";
 import { rich } from "../components/ui/Rich";
 import { VehicleChips } from "../components/ui/AlsoVehicles";
-import type { AnimationKey } from "../data/types";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
 import { discountVisitFee, visitFeeDiscount } from "../config/benefits";
@@ -39,16 +37,6 @@ const FEATURED_BRANDS = new Set(["surron", "talaria", "eride-pro", "bonnell", "m
  */
 const EXAMPLE_HOURS = 1.5;
 
-/**
- * The strip each band earns, keyed by the band's `id` rather than its `name` -
- * `name` is prose the owner rewords from a phone, and a renamed band would
- * silently lose its drawing.
- */
-const BAND_STRIP: Record<string, { animation: AnimationKey; fault?: string; label: string }> = {
-  electrical: { animation: "connector-corrosion", fault: "corroded", label: copy.service.stripElectrical },
-  mechanical: { animation: "brake-hydraulic", label: copy.service.stripBrake },
-  battery: { animation: "battery-pack", label: copy.service.stripBattery },
-};
 
 /**
  * The five beats of "How a job runs" each carry their own drawing (JobRunsScene):
@@ -126,7 +114,18 @@ export function Service() {
           />
           <div className="rd-who-body">
             <strong className="rd-who-title">{copy.service.whoTitle}</strong>
-            <p className="rd-who-text">{copy.service.whoBody}</p>
+            <p className="rd-who-text">
+              {(() => {
+                const cut = copy.service.whoBody.indexOf(" No call centre");
+                if (cut === -1) return copy.service.whoBody;
+                return (
+                  <>
+                    <strong className="rd-who-lead">{copy.service.whoBody.slice(0, cut)}</strong>{" "}
+                    {copy.service.whoBody.slice(cut + 1)}
+                  </>
+                );
+              })()}
+            </p>
             {/*
              * The home badge says "18 reviews" and the floating cards show nine
              * quotes, so the arithmetic has to be said out loud somewhere: nine of
@@ -213,10 +212,40 @@ export function Service() {
             </p>
           </div>
 
-          <p className="rd-costs-body">
-            {copy.service.costsBody} {s.payment}.
-          </p>
+          {/*
+            Same fee facts as `costsBody`, split into labeled rows so the trip fee,
+            drop-off rule and estimate rule are scanned rather than read as one block.
+            The sentence text is taken verbatim from the copy string; if the owner
+            rewords it into a different shape the block falls back to the paragraph.
+          */}
+          {(() => {
+            const body = copy.service.costsBody;
+            const m = body.match(/^(.*?)(Bring the bike to the drop-off point.*?)(I send an hours estimate.*)$/);
+            if (!m) {
+              return (
+                <p className="rd-costs-body">
+                  {body} {s.payment}.
+                </p>
+              );
+            }
+            const rows = [
+              { label: "Visit fee", text: m[1].trim() },
+              { label: "Drop-off", text: m[2].trim() },
+              { label: "Before I start", text: m[3].trim() },
+            ];
+            return (
+              <dl className="rd-fee-rows">
+                {rows.map((r) => (
+                  <div key={r.label} className="rd-fee-row">
+                    <dt>{r.label}</dt>
+                    <dd>{r.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            );
+          })()}
           <p className="muted rd-costs-note">
+            Paid by {s.payment.toLowerCase()}.
             {copy.service.memberDiscount}{" "}
             <Link to="/passes" className="rd-link">
               {copy.service.memberDiscountCta}
@@ -276,7 +305,7 @@ export function Service() {
         )}
       </div>
 
-      <ol className="sv-steps" aria-label="How a job runs">
+      <ol className="sv-steps" aria-label="Three steps">
         {[
           ["Book", "Pick a time"],
           ["Drop off", "Leave the bike"],
@@ -309,17 +338,29 @@ export function Service() {
               <div className="sv-band-copy">
                 <h2 className="t-h3 rd-band-title">{b.name}</h2>
                 <p className="sv-band-line">{line}</p>
+                <p className="rd-band-note">
+                  {(() => {
+                    if (b.id !== "battery") return b.note;
+                    const cut = b.note.lastIndexOf(" For internal pack issues");
+                    return cut === -1 ? b.note : b.note.slice(0, cut);
+                  })()}
+                </p>
               </div>
               <details className="ds-disclosure sv-band-more">
                 <summary>What is covered</summary>
                 <div className="ds-disclosure-body">
-                  <p className="muted rd-band-note">{rich(b.note)}</p>
+                  {(() => {
+                    /* The battery card carries a two-sentence caveat: keep the first sentence
+                       on the card (what is and is not done), move the hand-off line into the
+                       disclosure so the card stays short without hiding the limit. */
+                    if (b.id !== "battery") return null;
+                    const cut = b.note.lastIndexOf(" For internal pack issues");
+                    if (cut === -1) return null;
+                    return <p className="rd-band-caveat">{b.note.slice(cut + 1)}</p>;
+                  })()}
                   <ul className="rd-band-list">{b.items.map((i) => <li key={i}>{rich(i)}</li>)}</ul>
                 </div>
               </details>
-              {BAND_STRIP[b.id] && (
-                <Scene animation={BAND_STRIP[b.id].animation} fault={BAND_STRIP[b.id].fault} bare thumb label={BAND_STRIP[b.id].label} />
-              )}
             </div>
           );
         })}

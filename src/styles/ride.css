@@ -559,3 +559,53 @@
     font-size: 16px;
   }
 }
+
+
+/* City life line, minimap and camera bindings. */
+.ride-city {
+  margin-top: 2px;
+  color: #a9b8c9;
+  font-size: 11.5px;
+}
+
+.ride-minimap {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: 104px;
+  z-index: 3;
+  width: 156px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  background: rgba(8, 11, 16, 0.78);
+  pointer-events: none;
+}
+
+.ride-minimap canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 10px;
+}
+
+.ride-minimap-label {
+  display: block;
+  margin-top: 4px;
+  color: #9fb0c4;
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .ride-minimap {
+    width: 112px;
+    bottom: 168px;
+    right: 12px;
+    padding: 4px;
+  }
+  .ride-minimap-label {
+    display: none;
+  }
+}

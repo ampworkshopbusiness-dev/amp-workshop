@@ -48,17 +48,16 @@ function Scene0() {
 function Scene1() {
   return (
     <svg viewBox="0 0 220 150" role="img" aria-label={LABELS[1]} className="jr-svg">
-      <rect x="16" y="20" width="122" height="62" rx="12" className="jr-line jr-panel" />
-      <path d="M34 30l-10 84h-18" className="jr-line jr-soft" opacity=".4" />
-      <path d="M30 40h78M30 54h58" className="jr-line" />
-      <path d="M30 68h40" className="jr-line jr-accent" />
-      <rect x="106" y="72" width="96" height="54" rx="11" className="jr-line jr-accent jr-panel" />
-      <text x="120" y="92" className="jr-txt jr-txt--accent">CONFIRM</text>
-      <path d="M120 102h44" className="jr-line" />
-      <text x="120" y="118" className="jr-txt jr-strong">$ 10 + $40/hr</text>
-      <circle cx="176" cy="100" r="18" className="jr-line jr-soft" />
-      <path d="M176 90v10l7 4" className="jr-line jr-hand" />
-      <path d="M140 48l14-14 14 14M154 34v30" className="jr-line jr-soft" />
+      {/* The reply: three lines, then a clear arrow into the cost-to-confirm ticket. */}
+      <rect x="16" y="20" width="116" height="64" rx="12" className="jr-line jr-panel" />
+      <path d="M30 38h76M30 52h56" className="jr-line" />
+      <path d="M30 66h42" className="jr-line jr-accent" />
+      <path d="M136 54l20 28" className="jr-line jr-soft" />
+      <path d="M147 77l9 5-2-10" className="jr-line jr-soft" />
+      <rect x="116" y="84" width="94" height="50" rx="11" className="jr-line jr-accent jr-panel" />
+      <text x="128" y="100" className="jr-txt jr-txt--accent">CONFIRM</text>
+      <path d="M128 108h56" className="jr-line" />
+      <text x="128" y="123" className="jr-txt jr-strong">$ 10 + $40/hr</text>
     </svg>
   );
 }
@@ -67,18 +66,18 @@ function Scene2() {
   return (
     <svg viewBox="0 0 220 150" role="img" aria-label={LABELS[2]} className="jr-svg">
       <rect x="10" y="18" width="94" height="114" rx="12" className="jr-line jr-panel" />
-      <text x="20" y="34" className="jr-txt jr-txt--accent">I COME TO YOU</text>
-      <path d="M22 96h68" className="jr-line jr-soft" />
+      <text x="18" y="34" className="jr-txt jr-txt--accent jr-txt--sm">I COME TO YOU</text>
+      <path d="M22 92h68" className="jr-line jr-soft" />
       <g className="jr-ride">
         <rect x="28" y="56" width="46" height="28" rx="6" className="jr-line jr-accent" />
-        <path d="M34 84a6 6 0 1 0 12 0 6 6 0 1 0-12 0ZM56 84a6 6 0 1 0 12 0 6 6 0 1 0-12 0Z" className="jr-line" />
+        <path d="M34 86a6 6 0 1 0 12 0 6 6 0 1 0-12 0ZM56 86a6 6 0 1 0 12 0 6 6 0 1 0-12 0Z" className="jr-line" />
         <path d="M38 56l6-12h14l6 12" className="jr-line" />
       </g>
-      <path d="M22 112h64" className="jr-line jr-dash" />
+      <path d="M22 112h62" className="jr-line jr-dash" />
       <circle r="3.4" className="jr-dot jr-route-a" />
 
       <rect x="116" y="18" width="94" height="114" rx="12" className="jr-line jr-panel" />
-      <text x="124" y="34" className="jr-txt jr-txt--accent">DROP AT CURB</text>
+      <text x="124" y="34" className="jr-txt jr-txt--accent jr-txt--sm">DROP AT CURB</text>
       <path d="M128 96h70M128 112h70" className="jr-line jr-soft" />
       <g className="jr-curb">
         <circle cx="146" cy="74" r="14" className="jr-line jr-accent" />
@@ -105,7 +104,7 @@ function Scene3() {
       <path d="M162 54V34" className="jr-line jr-accent jr-hand" />
       <path d="M162 54l14 10" className="jr-line jr-hand2" />
       <circle cx="162" cy="54" r="3.4" className="jr-dot" />
-      <path d="M150 20l6-8h9l-5 8" className="jr-line" />
+      <rect x="155" y="8" width="14" height="7" rx="2" className="jr-line" />
       <path d="M128 118c14-8 26-8 38 0" className="jr-line jr-soft" />
 
       <g className="jr-bike">
@@ -116,7 +115,6 @@ function Scene3() {
       </g>
       <path d="M66 122h68" className="jr-line jr-soft" />
       <path d="M74 122v10M126 122v10" className="jr-line jr-soft" />
-      <rect x="70" y="44" width="22" height="14" rx="4" className="jr-line jr-soft jr-dim" />
       <text x="72" y="142" className="jr-txt jr-dim">overnight paused</text>
     </svg>
   );

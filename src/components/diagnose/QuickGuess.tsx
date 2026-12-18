@@ -24,8 +24,7 @@ import { ConfidenceBar, severityOf } from "../ui/Badge";
 const MAX_SUGGESTIONS = 5;
 
 /** The plain-language note printed beside every result list. */
-export const POSSIBLE_NOTE =
-  "These are possible causes based on what you entered, not a confirmed diagnosis.";
+export const POSSIBLE_NOTE = copy.diagnose.possibleNote;
 
 /** Digits only, for the tel: and sms: links. */
 const phoneDigits = (site.contactPhone ?? "").replace(/\D/g, "");
@@ -108,10 +107,13 @@ export function QuickGuess({
   sentence,
   read,
   onPick,
+  onQuery,
 }: {
   sentence: string;
   read: NlRead;
   onPick: (s: Symptom) => void;
+  /** Replaces the typed sentence with a more specific example when the first one was vague. */
+  onQuery?: (q: string) => void;
 }) {
   const suggestions = suggestFaults(read, MAX_SUGGESTIONS);
   if (!suggestions.length) return null;
@@ -125,6 +127,11 @@ export function QuickGuess({
   const sag =
     suggestions.find((s) => s.symptom.id === "range-collapse") ??
     suggestions.find((s) => s.cause.id === "pack-sag");
+
+  /* A vague sentence earns a question, not a confident top card: offer concrete examples
+     the rider can tap to narrow it down. */
+  const vagueLead = !!suggestions[0]?.weak && !sag;
+  const followUps = copy.diagnose.examples.slice(0, 4);
 
   return (
     <div className="qg-root" style={{ gap: 14 }}>
@@ -178,7 +185,32 @@ export function QuickGuess({
           </div>
         ) : null}
 
-        <p className="muted qg-note qg-foot-note">{g.chanceNote}</p>
+        {vagueLead ? (
+          <div className="qg-followup">
+            <p className="qg-followup-q">
+              Those words could point several ways. Tell us where or when it happens:
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {followUps.map((ex) => (
+                <button
+                  key={ex}
+                  type="button"
+                  className="btn btn-ghost qg-followup-btn"
+                  onClick={() => (onQuery ? onQuery(ex) : undefined)}
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <details className="ds-disclosure qg-foot-note">
+          <summary>How this score works</summary>
+          <p className="muted" style={{ margin: 0, padding: "0 16px 14px", lineHeight: 1.6 }}>
+            {g.chanceNote}
+          </p>
+        </details>
         <AskDirectly />
       </section>
     </div>

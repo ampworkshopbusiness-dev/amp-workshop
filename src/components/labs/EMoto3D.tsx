@@ -570,9 +570,15 @@ function mount(
     paint();
   };
 
-  const radius = compact ? 3.05 : 2.65;
+  /* Camera rig: base distance fits the whole bike; the wheel can pull back far enough to
+     see the complete silhouette and push in without entering the model. */
+  const baseRadius = compact ? 3.05 : 2.65;
+  let zoom = 1;
+  const ZOOM_MIN = 0.62;
+  const ZOOM_MAX = 1.95;
   const target = new T.Vector3(0.0, 0.57, 0);
   const applyCamera = () => {
+    const radius = baseRadius * zoom;
     const cp = Math.cos(pitch);
     camera.position.set(
       target.x + radius * Math.sin(yaw) * cp,
@@ -714,9 +720,21 @@ function mount(
     else if (e.key === "ArrowRight") yaw = clamp(yaw - 0.12, 0.1, 1.35);
     else if (e.key === "ArrowUp") pitch = clamp(pitch + 0.06, 0.04, 0.62);
     else if (e.key === "ArrowDown") pitch = clamp(pitch - 0.06, 0.04, 0.62);
+    else if (e.key === "+" || e.key === "=") zoom = clamp(zoom - 0.1, ZOOM_MIN, ZOOM_MAX);
+    else if (e.key === "-" || e.key === "_") zoom = clamp(zoom + 0.1, ZOOM_MIN, ZOOM_MAX);
     else used = false;
     if (!used) return;
     e.preventDefault();
+    paint();
+  };
+  /* Scroll wheel zooms only while the pointer is over this viewer. The listener is on the
+     stage (not the page) and calls preventDefault, so normal page scrolling is untouched
+     everywhere else. */
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const dir = e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0;
+    if (!dir) return;
+    zoom = clamp(zoom * (1 + dir * 0.09), ZOOM_MIN, ZOOM_MAX);
     paint();
   };
 
@@ -726,6 +744,7 @@ function mount(
   canvas.addEventListener("pointercancel", onPointerUp);
   canvas.addEventListener("pointerleave", onPointerLeave);
   stage.addEventListener("keydown", onKey);
+  stage.addEventListener("wheel", onWheel, { passive: false });
 
   const io =
     typeof IntersectionObserver !== "undefined"
@@ -815,6 +834,7 @@ function mount(
     canvas.removeEventListener("pointercancel", onPointerUp);
     canvas.removeEventListener("pointerleave", onPointerLeave);
     stage.removeEventListener("keydown", onKey);
+    stage.removeEventListener("wheel", onWheel);
     stage.classList.remove("is-hot");
     hoverRef.current(null);
     handleRef.current = null;
@@ -983,7 +1003,7 @@ export function EMoto3D({
         className="emoto3d-stage"
         role="img"
         tabIndex={0}
-        aria-label={`${label}. Use the arrow keys to rotate.${lit ? ` Highlighted: ${EMOTO_PART_LABELS[lit]}.` : ""}`}
+        aria-label={`${label}. Drag or use the arrow keys to rotate, scroll or use plus and minus to zoom.${lit ? ` Highlighted: ${EMOTO_PART_LABELS[lit]}.` : ""}`}
       >
         {fallback ? (
           <div className="emoto3d-fallback">
@@ -1004,7 +1024,7 @@ export function EMoto3D({
                   Lit: <b>{EMOTO_PART_LABELS[lit]}</b>
                 </>
               ) : (
-                "Drag to rotate"
+                "Drag to rotate · Scroll to zoom"
               )}
             </span>
           </>

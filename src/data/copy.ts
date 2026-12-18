@@ -227,7 +227,7 @@ export const copy = {
       kicker: "Error code library",
       h: "Got a code, not a symptom?",
       blurb:
-        "Everything below is something the bike does, which is why you describe it and I walk you through it. A code is the controller's own words for the same fault, and it is listed by brand instead. If you have a number, or a count of blinks, that page is the quicker way in.",
+        "A code is the controller's own words for the fault. If you have a number or a blink count, this is the quicker way in.",
       codesCount: "codes written up",
       brandsCount: "brand formats",
       cta: "Open the code library",
@@ -1739,9 +1739,6 @@ export const copy = {
     ],
     /** The cropped strips, each naming what the drawing actually shows. */
     stripSignal: "A signal trace down a cable",
-    stripElectrical: "A corroded connector, measured through",
-    stripBrake: "A hydraulic brake: lever, line, caliper",
-    stripBattery: "A replacement pack, ready to fit",
     stripAxle: "Both hands on a socket on the axle nut",
     faqTitle: "Common questions",
     faq: [
@@ -1888,7 +1885,10 @@ export const copy = {
      * with a box, one sentence on what the answer looks like, and real queries to try.
      */
     startLead:
-      "Type what your bike is doing - what you hear, feel or see. You will get five likely faults, with the chance of each, and a few checks to find which one it is.",
+      "Type what your bike is doing. You get five likely faults and a few checks to narrow it down.",
+    /** Plain-language limit shown next to the search box and on results. */
+    possibleNote:
+      "Describe what your bike is doing. We'll suggest possible causes, not a confirmed diagnosis.",
     examplesLead: "Try one of these",
     examples: [
       "power cuts out over bumps",

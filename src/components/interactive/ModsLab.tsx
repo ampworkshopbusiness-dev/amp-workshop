@@ -246,6 +246,7 @@ export function ModsLab() {
             ...Array.from(new Set(batteryPacks.map((b) => b.brand))).map((x) => ({ id: x, label: x })),
           ]}
           note={brandCount(batteryBrandFilter, batteryPacks.filter((b) => b.brand === batteryBrandFilter).length, batteryPacks.length, bp.batteries)}
+          inlineNote
         />
         <PartSelect
           label={bp.packLabel}

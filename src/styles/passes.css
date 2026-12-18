@@ -7,6 +7,51 @@
  * their own dark materials so their ink stays readable on every preset.
  */
 
+/* ============================================================ header + notice */
+
+.passes-head {
+  max-width: 700px;
+  margin-bottom: 20px;
+}
+.passes-lead-rest {
+  margin: 0;
+  font-size: 14.4px;
+  line-height: 1.62;
+  max-width: 62ch;
+}
+.passes-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border-radius: var(--ds-r-card);
+  border: 1px solid var(--ds-line);
+  background: var(--panel);
+  font-size: 13.4px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.passes-notice b {
+  color: var(--text);
+  font-size: 14px;
+}
+.passes-notice span {
+  position: relative;
+  padding-left: 11px;
+}
+.passes-notice span::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 /* ============================================================ plan cards */
 
 .pc-grid {
@@ -23,8 +68,8 @@
 .pc-consent {
   grid-column: 1 / -1;
   display: grid;
-  gap: 8px;
-  padding: 15px 16px;
+  gap: 6px;
+  padding: 11px 14px;
   border-radius: var(--ds-r-card);
   border: 1px solid color-mix(in oklab, var(--accent) 34%, var(--line));
   background: var(--panel);
@@ -227,6 +272,10 @@
 .pc-cta {
   margin-top: auto;
   padding-top: 4px;
+}
+.pc-includes .pc-include-lead {
+  color: var(--text);
+  font-weight: 650;
 }
 .pc-cta .btn {
   width: 100%;

@@ -303,7 +303,8 @@ function RideEntry({
   slots: SavedBuildSlot[];
   onLaunch: (choices: BuildChoices) => void;
 }) {
-  if (!saved.hasBuild && slots.length === 0) {
+  const playable = saved.hasBuild ? saved.choices : (slots[0]?.build.choices ?? null);
+  if (!playable) {
     return (
       <div className="bikelab-ride-inner">
         <div className="bikelab-ride-copy">
@@ -328,7 +329,11 @@ function RideEntry({
           <p className="bikelab-ride-note">
             Current build: <b>{saved.summary}</b>
           </p>
-        ) : null}
+        ) : (
+          <p className="bikelab-ride-note">
+            Saved build: <b>{slots[0].build.summary}</b>
+          </p>
+        )}
         {slots.length ? (
           <ul className="bikelab-ride-slots" aria-label="Saved builds">
             {slots.map((s) => (
@@ -345,11 +350,9 @@ function RideEntry({
           </ul>
         ) : null}
       </div>
-      {saved.hasBuild ? (
-        <button type="button" className="btn btn-primary bikelab-ride-btn" onClick={() => onLaunch(saved.choices)}>
-          <span aria-hidden="true">&#9654;</span> Play Ride Your Setup
-        </button>
-      ) : null}
+      <button type="button" className="btn btn-primary bikelab-ride-btn" onClick={() => onLaunch(playable)}>
+        <span aria-hidden="true">&#9654;</span> Play Ride Your Setup
+      </button>
     </div>
   );
 }
@@ -368,16 +371,20 @@ export function Labs() {
     <div className="page stack stack-4 lab-page">
       <header className="stack stack-2">
         <h1 className="t-page">{copy.labs.h1}</h1>
-        <p className="t-lead">{rich(copy.labs.lead)}</p>
-        <p className="t-meta">{rich(copy.labs.meta)}</p>
+        {!active && <p className="t-lead">{rich(copy.labs.lead)}</p>}
+        {!active && <p className="t-meta">{rich(copy.labs.meta)}</p>}
       </header>
 
-      <section className="stack stack-2" aria-label="3D e-bike simulator">
-        <BikeLab3D
-          quality={prefs.quality}
-          rideEntry={<RideEntry saved={savedBuild} slots={savedSlots} onLaunch={setRidingChoices} />}
-        />
-      </section>
+      {/* Simulations landing banner only: individual lab pages keep their space for the lab. */}
+      {!active && (
+        <section className="stack stack-2" aria-label="3D e-bike simulator">
+          <BikeLab3D
+            quality={prefs.quality}
+            choices={savedBuild.hasBuild ? savedBuild.choices : undefined}
+            rideEntry={<RideEntry saved={savedBuild} slots={savedSlots} onLaunch={setRidingChoices} />}
+          />
+        </section>
+      )}
 
       <LabTabs current={active} />
 
