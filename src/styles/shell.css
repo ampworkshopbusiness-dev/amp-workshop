@@ -600,6 +600,12 @@
   font-size: var(--fs-meta);
   line-height: 1.55;
 }
+/* The "translation is on" state: same box, accent edge instead of the warning edge. */
+.awsh-translate--live {
+  border-left-color: var(--volt);
+  background: transparent;
+  color: var(--text);
+}
 
 /* ---------------------------------------------------------------- reading aids
  *

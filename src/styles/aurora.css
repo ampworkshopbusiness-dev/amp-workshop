@@ -827,6 +827,13 @@ html body .awsh-main :is(
   .awsh-foot-name svg.egg-spin {
     animation: none;
   }
+  html body .is-tilting,
+  html body .is-magnetic {
+    transform: none !important;
+  }
+  .aurora-bg::after {
+    transition: none;
+  }
 }
 
 html[data-motion="off"] body .aurora-bg i:nth-child(n),
@@ -844,6 +851,18 @@ html[data-motion="calm"] body .awsh-main .t-h1 {
 [data-motion="off"] .aurora-spot,
 [data-motion="calm"] .aurora-spot {
   display: none;
+}
+/* A tilt or magnet already applied when the motion switch changes (keyboard, or a
+   pointer resting on a card) would otherwise stay leaned until the next mouse move. */
+html[data-motion="off"] body .is-tilting,
+html[data-motion="calm"] body .is-tilting,
+html[data-motion="off"] body .is-magnetic,
+html[data-motion="calm"] body .is-magnetic {
+  transform: none !important;
+}
+html[data-motion="off"] .aurora-bg::after,
+html[data-motion="calm"] .aurora-bg::after {
+  transition: none;
 }
 [data-motion="off"] .aurora-toast,
 [data-motion="calm"] .aurora-toast,

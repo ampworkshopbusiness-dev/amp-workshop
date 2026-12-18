@@ -64,7 +64,9 @@
 
 .city-moon {
   position: absolute;
-  top: 7vh;
+  /* Clears the sticky header even on the transparent home header; 7vh alone put the
+     disc behind the last nav item at 720px and 768px tall viewports. */
+  top: max(7vh, 78px);
   right: 9vw;
   z-index: 1;
   width: clamp(62px, 7vw, 108px);
@@ -389,13 +391,17 @@ html[data-theme="light"] .city-surge {
   .city-svg--far .cw--flick {
     animation: none;
   }
-  .city-moon {
-    top: 5vh;
-    right: 10vw;
-    width: 54px;
-  }
   .city-floor {
     height: 26vh;
+  }
+}
+
+/* The header wraps to two rows below about 1060px (and is transparent on the home
+   page), so the moon would sit behind nav labels and wash them out. It is decoration:
+   drop it there instead of fighting the bar for space. */
+@media (max-width: 1060px) {
+  .city-moon {
+    display: none;
   }
 }
 

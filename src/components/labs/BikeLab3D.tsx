@@ -332,6 +332,8 @@ function mount(
   let lastActive = 0;
   let speedMps = 0;
   let wheelAngle = 0;
+  let lastNeedleAngle = NaN;
+  let lastSpeedText = "";
   let raf = 0;
   let running = false;
   let onScreen = true;
@@ -400,10 +402,19 @@ function mount(
     pitch += (pitchTarget - pitch) * (1 - Math.exp(-dt * 8));
     placeCamera();
 
-    /* Gauge needle + numeric readout, written straight to the DOM. */
-    const angle = -120 + clamp(speedMph / GAUGE_MAX, 0, 1) * 240;
-    if (needleRef.current) needleRef.current.style.transform = `rotate(${angle}deg)`;
-    if (speedRef.current) speedRef.current.textContent = String(Math.round(speedMph));
+    /* Gauge needle + numeric readout, written straight to the DOM. Only write when the value
+       actually moves: the needle has a CSS transition, and re-setting the same (or a
+       sub-0.1-degree) angle every frame restarted that transition forever. */
+    const angle = Math.round((-120 + clamp(speedMph / GAUGE_MAX, 0, 1) * 240) * 10) / 10;
+    if (needleRef.current && angle !== lastNeedleAngle) {
+      lastNeedleAngle = angle;
+      needleRef.current.style.transform = `rotate(${angle}deg)`;
+    }
+    const speedText = String(Math.round(speedMph));
+    if (speedRef.current && speedText !== lastSpeedText) {
+      lastSpeedText = speedText;
+      speedRef.current.textContent = speedText;
+    }
   };
 
   const render = () => renderer.render(scene, camera);

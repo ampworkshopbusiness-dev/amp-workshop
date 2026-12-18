@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type FocusEvent as ReactFocusEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type FocusEvent as ReactFocusEvent, type ReactNode } from "react";
 // `categories` rather than the data barrel: this component is mounted on Home and Service,
 // and the barrel would pull the whole symptom corpus in with it.
 import { site } from "../../data/categories";
@@ -46,9 +46,11 @@ export function VerifiedModels({
   const id = useId();
   const wrap = useRef<HTMLSpanElement | null>(null);
   const btn = useRef<HTMLButtonElement | null>(null);
+  const pop = useRef<HTMLSpanElement | null>(null);
   const timer = useRef<number | null>(null);
   const [pinned, setPinned] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [place, setPlace] = useState<{ up: boolean; maxH: number; dx: number } | null>(null);
   const open = pinned || hovered;
 
   const clearTimer = () => {
@@ -64,6 +66,43 @@ export function VerifiedModels({
     setHovered(false);
     if (refocus) btn.current?.focus();
   };
+
+  /* Place the popover before paint: open upward when the trigger sits low on the screen
+     (the hero kiosk is near the bottom of the first screen, where a downward popover was
+     clipped by the stage), cap its height to the space that is left, and shift it sideways
+     so it stays inside the viewport on a phone. */
+  useLayoutEffect(() => {
+    if (!open) {
+      setPlace(null);
+      return;
+    }
+    const measure = () => {
+      const t = btn.current?.getBoundingClientRect();
+      const p = pop.current;
+      if (!t || !p) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const gap = 10;
+      const margin = 8;
+      const below = vh - t.bottom - gap - margin;
+      const above = t.top - gap - margin;
+      const wanted = Math.min(p.scrollHeight + 2, 440);
+      const up = below < wanted && above > below;
+      const maxH = Math.max(150, Math.min(440, up ? above : below));
+      const r = p.getBoundingClientRect();
+      let dx = 0;
+      if (r.left < margin) dx = margin - r.left;
+      else if (r.right > vw - margin) dx = vw - margin - r.right;
+      setPlace((prev) =>
+        prev && prev.up === up && Math.abs(prev.maxH - maxH) < 1 && Math.abs(prev.dx - dx) < 1
+          ? prev
+          : { up, maxH, dx },
+      );
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -142,7 +181,21 @@ export function VerifiedModels({
         </svg>
       </button>
       {open ? (
-        <span className={`vm-pop vm-pop--${align}`} id={id} role="dialog" aria-label={label}>
+        <span
+          ref={pop}
+          className={`vm-pop vm-pop--${align}${place?.up ? " is-up" : ""}`}
+          id={id}
+          role="dialog"
+          aria-label={label}
+          style={
+            place
+              ? ({
+                  maxHeight: place.maxH,
+                  transform: place.dx ? `translateX(${Math.round(place.dx)}px)` : undefined,
+                } as CSSProperties)
+              : undefined
+          }
+        >
           <span className="vm-kicker" aria-hidden="true">
             {label}
           </span>

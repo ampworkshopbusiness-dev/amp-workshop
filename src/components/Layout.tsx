@@ -14,6 +14,7 @@ import { absolute, seoLive } from "../config/seo";
 import { trackView } from "../lib/membership";
 import { pageForPath } from "../routes";
 import { useScrollFade } from "./home/useScrollFade";
+import { useSiteTranslation } from "../lib/useSiteTranslation";
 
 /**
  * Key written by `src/dev/store.ts` when the editing panel is opened with the passcode.
@@ -170,6 +171,8 @@ export function Layout({ children }: { children: ReactNode }) {
   /* Fades and shrinks a block slightly once it has left the top of the screen; restores it
      on the way back up. Off with reduced motion. */
   useScrollFade(pathname);
+  /* Applies the language picked in Settings through the browser's own translator. */
+  useSiteTranslation();
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });

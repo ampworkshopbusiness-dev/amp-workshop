@@ -11,6 +11,8 @@ import {
 } from "../../lib/prefs";
 import { usePrefs } from "../../lib/usePrefs";
 import { fx, unlock } from "../../lib/fx";
+import { useSyncExternalStore } from "react";
+import { getTranslationState, subscribeTranslation, type TranslationState } from "../../lib/translate";
 
 /**
  * The reader's own controls: theme, accent color, language.
@@ -30,6 +32,7 @@ import { fx, unlock } from "../../lib/fx";
  */
 export function SettingsDock() {
   const prefs = usePrefs();
+  const translateState = useSyncExternalStore(subscribeTranslation, getTranslationState, () => IDLE_STATE);
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement | null>(null);
   const btn = useRef<HTMLButtonElement | null>(null);
@@ -89,7 +92,7 @@ export function SettingsDock() {
   };
 
   return (
-    <div className="awsh-dock" ref={wrap}>
+    <div className="awsh-dock" ref={wrap} data-no-translate="1">
       {open && (
         <section
           className="panel awsh-dock-panel"
@@ -193,14 +196,14 @@ export function SettingsDock() {
 
           <Group
             title="Language"
-            note="Nothing here is translated by a person yet. Pick one, and the note below tells you how to get your browser to translate the page."
+            note="Pick one and this browser translates the page for you. Machine translation, not a person; nothing is sent to me. The settings panel stays in English so you can always switch back."
           >
             <Choices label="Language">
               {LANGS.map((l) => (
                 <Pick key={l.id} on={prefs.lang === l.id} label={l.label} onClick={() => setPrefs({ lang: l.id })} />
               ))}
             </Choices>
-            {prefs.lang !== "en" && <TranslateHow lang={prefs.lang} />}
+            {prefs.lang !== "en" && <TranslateNote lang={prefs.lang} state={translateState} />}
           </Group>
 
           <button
@@ -311,6 +314,64 @@ const LABELS: Record<string, string> = Object.fromEntries(LANGS.map((l) => [l.id
 
 /** The language name as it should read inside a sentence. */
 const shortName = (id: string) => (LABELS[id] ?? id).split(" -")[0].replace(/\s*\(.*\)/, "");
+
+const IDLE_STATE: TranslationState = { state: "idle" };
+
+/**
+ * What the language picker reports while the browser's translator works. When the
+ * browser cannot translate (no built-in translator, or no model for the language) it
+ * falls back to the manual browser-menu steps.
+ */
+function TranslateNote({ lang, state }: { lang: string; state: TranslationState }) {
+  const name = shortName(lang);
+  if (state.state === "preparing") {
+    return (
+      <div className="awsh-translate" role="status">
+        <b>Preparing {name}… </b>
+        {state.progress != null
+          ? `Downloading this browser's translation model (${state.progress}%).`
+          : "Starting this browser's translator."}
+        <p className="awsh-translate-note">
+          This can take a moment the first time. The page stays usable while it loads.
+        </p>
+      </div>
+    );
+  }
+  if (state.state === "translating") {
+    return (
+      <div className="awsh-translate" role="status">
+        <b>Translating into {name}… </b>
+        {state.total > 0
+          ? `${Math.min(state.done, state.total)} of ${state.total} lines done.`
+          : "Reading the page."}
+      </div>
+    );
+  }
+  if (state.state === "active") {
+    return (
+      <div className="awsh-translate awsh-translate--live" role="status">
+        <b>Machine translation is on. </b>
+        This browser translated the page into {name}. Numbers, prices and the ride game stay as written.
+        <p className="awsh-translate-note">
+          Machine translation mishandles technical words - it has turned a torque figure into a fabric
+          measurement before. Trust the English wording for anything you are about to tighten.
+        </p>
+      </div>
+    );
+  }
+  if (state.state === "unsupported") {
+    return (
+      <>
+        <div className="awsh-translate" role="status">
+          <b>This browser could not translate the page by itself. </b>
+          {state.reason} You can still use your browser&apos;s own translate menu.
+        </div>
+        <TranslateHow lang={lang} />
+      </>
+    );
+  }
+  return null;
+}
 
 /**
  * Says which menu to use, because "your browser can translate this" is not an

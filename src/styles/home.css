@@ -1268,6 +1268,29 @@ html[data-accent="contrast"] :is(.hmp-top, .hmp-area, .hmp-quotes, .hmp-facts, .
   left: auto;
   right: 0;
 }
+/* Flipped above the trigger when there is more room there (the hero kiosk sits near the
+   bottom of the first screen). The max-height comes from the measured space left. */
+.vm-pop.is-up {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+/* Rate and visit-fee popover: a plain list of terms. */
+.ip-items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 0 16px;
+  list-style: disc;
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+  color: var(--text-2, #d3dae3);
+}
+.ip-items li::marker {
+  color: var(--accent-hi, var(--volt-hi, #93c5fd));
+}
+.ip-items li {
+  padding-left: 2px;
+}
 .vm-kicker {
   font-family: var(--font-head);
   font-size: var(--fs-kicker);
