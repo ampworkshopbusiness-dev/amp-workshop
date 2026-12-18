@@ -36,6 +36,30 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+/* Preview and compact throttle sticker: side by side when there is room, stacked below on
+   narrow screens. The sticker is in flow, so it never covers the model or the controls. */
+.mods-preview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  min-width: 0;
+}
+.mods-throttle-rail {
+  min-width: 0;
+}
+.mods-throttle-rail .throttle-sticker {
+  max-width: 100%;
+}
+@media (min-width: 560px) {
+  .mods-preview-grid {
+    grid-template-columns: minmax(0, 1fr) 148px;
+  }
+  .mods-throttle-rail {
+    position: sticky;
+    top: 84px;
+  }
+}
 .mods-emoto .emoto3d--mods .emoto3d-stage {
   aspect-ratio: 4 / 3;
   min-height: 300px;

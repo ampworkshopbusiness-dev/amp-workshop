@@ -38,6 +38,8 @@ export interface RideAudio {
   resume(): void;
   update(f: RideAudioFrame): void;
   landing(strength: number): void;
+  /** One-shot crash impact, separate from the jump-landing thud. */
+  crash(strength: number): void;
   setMuted(m: boolean): void;
   dispose(): void;
   readonly muted: boolean;
@@ -355,6 +357,85 @@ export function createRideAudio(): RideAudio {
     };
   }
 
+  function crash(strength: number): void {
+    if (disposed || !ctx || !master || !noiseBuffer) return;
+    if (!started || paused || muted) return;
+    const amt = clamp(strength, 0.25, 1.4);
+    const c = ctx;
+    const t = c.currentTime;
+
+    /* Low chassis boom. */
+    const boom = c.createOscillator();
+    const bg = c.createGain();
+    boom.type = "sine";
+    boom.frequency.setValueAtTime(96, t);
+    boom.frequency.exponentialRampToValueAtTime(30, t + 0.36);
+    bg.gain.setValueAtTime(0.0001, t);
+    bg.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.62 * amt), t + 0.01);
+    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.52);
+    boom.connect(bg);
+    bg.connect(master);
+    boom.start(t);
+    boom.stop(t + 0.55);
+    boom.onended = () => {
+      try {
+        boom.disconnect();
+        bg.disconnect();
+      } catch {
+        /* cleaned up */
+      }
+    };
+
+    /* Crunching grit burst (bike and ground). */
+    const src = c.createBufferSource();
+    src.buffer = noiseBuffer;
+    const bp = c.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(1400, t);
+    bp.frequency.exponentialRampToValueAtTime(320, t + 0.34);
+    bp.Q.value = 0.7;
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.42 * amt), t + 0.008);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(master);
+    src.start(t);
+    src.stop(t + 0.45);
+    src.onended = () => {
+      try {
+        src.disconnect();
+        bp.disconnect();
+        ng.disconnect();
+      } catch {
+        /* cleaned up */
+      }
+    };
+
+    /* Short metallic clank. */
+    const clank = c.createOscillator();
+    const cg = c.createGain();
+    clank.type = "triangle";
+    clank.frequency.setValueAtTime(430 + amt * 120, t);
+    clank.frequency.exponentialRampToValueAtTime(160, t + 0.14);
+    cg.gain.setValueAtTime(0.0001, t);
+    cg.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.16 * amt), t + 0.005);
+    cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    clank.connect(cg);
+    cg.connect(master);
+    clank.start(t);
+    clank.stop(t + 0.22);
+    clank.onended = () => {
+      try {
+        clank.disconnect();
+        cg.disconnect();
+      } catch {
+        /* cleaned up */
+      }
+    };
+  }
+
   function update(f: RideAudioFrame): void {
     if (disposed) return;
     const wantPaused = !!f.paused;
@@ -444,6 +525,7 @@ export function createRideAudio(): RideAudio {
     resume,
     update,
     landing,
+    crash,
     setMuted,
     dispose,
     get muted() {

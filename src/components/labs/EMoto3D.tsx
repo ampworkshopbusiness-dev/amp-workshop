@@ -588,10 +588,29 @@ function mount(
     camera.lookAt(target);
   };
 
+  /* Wind streaks must travel opposite the bike's forward axis on screen, not in a fixed
+     screen direction: when the orbit camera swings round, the streaks flip with it. The
+     bike's forward is model +X; project it onto the camera's screen-right vector. */
+  const windFwd = new T.Vector3(1, 0, 0);
+  const windRight = new T.Vector3();
+  let windDir = -1;
+  const applyWindDir = () => {
+    windRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    const dot = windFwd.x * windRight.x + windFwd.z * windRight.z;
+    const next = dot >= 0 ? -1 : 1;
+    if (next !== windDir) {
+      windDir = next;
+      stage.style.setProperty("--wind-dir", String(next));
+    }
+  };
+  stage.style.setProperty("--wind-dir", String(windDir));
+
   const paint = () => {
     wheelR.rotation.z = wheelAngle;
     wheelF.rotation.z = wheelAngle;
     applyCamera();
+    camera.updateMatrixWorld();
+    applyWindDir();
     renderer.render(scene, camera);
   };
 

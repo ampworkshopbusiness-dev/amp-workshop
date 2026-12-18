@@ -100,7 +100,8 @@
 }
 .emoto3d-wind i {
   position: absolute;
-  left: -20%;
+  /* Start just off the right edge so a leftward streak (--wind-dir: -1) enters cleanly. */
+  right: -20%;
   height: 2px;
   width: 34%;
   border-radius: 2px;
@@ -131,12 +132,14 @@
   width: 18%;
   --wdur: 0.54s;
 }
+/* Direction follows the bike's forward axis projected on screen (set by EMoto3D as
+   --wind-dir). With the bike facing screen-right, streaks travel screen-left. */
 @keyframes emoto-wind-move {
   from {
     transform: translateX(0);
   }
   to {
-    transform: translateX(420%);
+    transform: translateX(calc(var(--wind-dir, -1) * 420%));
   }
 }
 

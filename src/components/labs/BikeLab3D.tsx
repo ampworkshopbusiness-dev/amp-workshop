@@ -215,7 +215,8 @@ function mount(
     scene.add(curb);
   }
 
-  const paintMat = new T.MeshBasicMaterial({ color: 0xd8dee6 });
+  /* White crosswalk and stop-bar marks are kept out of the rolling banner layer: on a
+     bike-relative layer they read as two stray lines glued behind the rotating bike. */
   const dashMat = new T.MeshBasicMaterial({ color: 0xe8c14a });
   const dashes: THREE.Mesh[] = [];
   const DASH_SPAN = 36;
@@ -223,14 +224,6 @@ function mount(
     const dash = box(1.4, 0.012, 0.14, dashMat, -DASH_SPAN / 2 + i * (DASH_SPAN / 16), 0.016, 0, scene);
     dashes.push(dash);
   }
-  /* One crosswalk on each side of the hero bike, like the free-roam junctions. */
-  for (const cx of [-5.4, 5.4]) {
-    for (let k = -3; k <= 3; k++) {
-      box(0.56, 0.012, 0.52, paintMat, cx, 0.018, k * 0.74, scene);
-    }
-    box(0.22, 0.012, 2.3, paintMat, cx + Math.sign(cx) * 0.72, 0.018, Math.sign(cx) * 1.35, scene);
-  }
-
   /* Low-poly buildings with lit window grids, a streetlamp and a tree on each lot. */
   let seed = 20261217;
   const rnd = () => {
