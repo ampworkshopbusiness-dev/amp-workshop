@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Amp Workshop">
   <!-- Profile picture master: the mark at 62% of the tile, which is inside the safe area of
-       every circular crop (Google, Instagram, Facebook) and every rounded one (X, LinkedIn). -->
+       every circular crop (Google, Instagram, Facebook) and every rounded one (X, LinkedIn).
+       Fill is the site's default accent blue; the volt-green colourway is kept in brand/volt/. -->
   <defs>
     <clipPath id="av-fault-upper"><rect y="0" width="64" height="30.3"/></clipPath>
     <clipPath id="av-fault-lower"><rect y="33.7" width="64" height="30.3"/></clipPath>
@@ -14,6 +15,6 @@
   </defs>
   <rect width="64" height="64" fill="#061014"/>
   <g transform="translate(12.16 12.16) scale(0.62)">
-    <path d="M4 32 18 8h28l14 24-14 24H18z" fill="#34d399" mask="url(#av-fault)"/>
+    <path d="M4 32 18 8h28l14 24-14 24H18z" fill="#60a5fa" mask="url(#av-fault)"/>
   </g>
 </svg>

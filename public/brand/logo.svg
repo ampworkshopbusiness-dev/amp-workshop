@@ -2,7 +2,8 @@
   <!--
     Horizontal lockup. The wordmark is set in the same condensed face the site's header uses;
     anywhere that font cannot be guaranteed (email signatures, print, a marketplace listing),
-    use the PNG cut of this file instead of the SVG.
+    use the PNG cut of this file instead of the SVG. Mark fill is the default accent blue
+    (owner's call, 2026-12-18); the volt-green colourway is kept in brand/volt/.
   -->
   <defs>
     <clipPath id="lg-fault-upper"><rect y="0" width="64" height="30.3"/></clipPath>
@@ -16,7 +17,7 @@
     </mask>
   </defs>
   <g transform="translate(0 22) scale(1.1875)">
-    <path d="M4 32 18 8h28l14 24-14 24H18z" fill="#34d399" mask="url(#lg-fault)"/>
+    <path d="M4 32 18 8h28l14 24-14 24H18z" fill="#60a5fa" mask="url(#lg-fault)"/>
   </g>
   <text x="104" y="70" fill="#eef0f3" font-family="'Sofia Sans Extra Condensed','Barlow Semi Condensed',sans-serif"
     font-weight="700" font-size="60" letter-spacing="0.6">AMP WORKSHOP</text>

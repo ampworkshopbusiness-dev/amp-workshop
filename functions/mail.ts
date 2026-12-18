@@ -67,8 +67,11 @@ const COLORS = {
   edge: "#1e2b31",
   text: "#e6f1f0",
   muted: "#8fa5a9",
-  volt: "#34d399",
-  onVolt: "#06251a",
+  /* `volt` is the accent, not the green: the site aliases `--volt: var(--accent)` and the owner set
+     the default accent to blue on 2026-12-18, so the lead email has to follow the same value or the
+     confirmation a rider gets disagrees with the page that sent it. `onVolt` is `--on-accent`. */
+  volt: "#60a5fa",
+  onVolt: "#08090c",
 };
 
 /* The brand mark, small-size cut. Painted as two solid paths rather than a knockout:
