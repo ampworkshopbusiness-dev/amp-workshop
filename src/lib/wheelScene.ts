@@ -157,7 +157,7 @@ interface Palette {
 function samplePalette(T: Three, host: HTMLElement, light: boolean): Palette {
   const muted = cssColor(T, host, "--muted", "#8fa5a9");
   const ink = cssColor(T, host, "--text", "#e6f1f0");
-  const volt = cssColor(T, host, "--volt", "#34d399");
+  const volt = cssColor(T, host, "--volt", "#60a5fa");
   const black = new T.Color("#000000");
   /* On the bench the metal is lifted toward the page's own ink; on paper both of those are
      dark, so the lift goes toward white instead — chrome on paper is pale with dark streaks,

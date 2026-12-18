@@ -2794,25 +2794,65 @@ ol.mk {
   }
 }
 
-/* The header strip keeps the tab colors and drops the surrounding tray, since the
-   sticky bar already gives it an edge. */
+/*
+ * The header strip is a row of links, not a row of doors. Owner's call on the revamp:
+ * "more modern with just buttons" — the header keeps exactly one button (the CTA) and
+ * everything else is plain type. Boxed pills were also what pushed the bar onto two
+ * lines over the home hero: the same five labels measured 727px boxed and ~470px flat.
+ *
+ * The section colours survive as the underline on the page you are on, so the tone
+ * coding is still there — it just stops drawing a border around itself.
+ */
 .tabbox.is-nav {
   padding: 0;
   border: 0;
   background: none;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-1);
+  align-items: center;
+  gap: 2px 24px;
 }
 .tabbox.is-nav .tab {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  gap: 0;
+  color: var(--muted);
   font-size: var(--fs-meta);
-  padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--radius);
-  gap: var(--sp-1);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+.tabbox.is-nav .tab:hover {
+  border: 0;
+  background: none;
+  color: var(--text);
+  /* Kills the per-tone pill glow from aurora.css, which reads as a smudge with no box
+     to contain it. Same selector depth wins, so the override lives here rather than there. */
+  box-shadow: none;
+}
+.tabbox.is-nav .tab[aria-current="page"],
+.tabbox.is-nav .tab.is-on {
+  background: none;
+  border: 0;
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: none;
+  text-decoration: underline;
+  text-decoration-color: var(--tone, var(--volt));
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+.tabbox.is-nav .tab:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 5px;
+  border-radius: 3px;
 }
 .tabbox.is-nav .tab-dot {
-  width: 6px;
-  height: 6px;
+  display: none;
 }
 
 /*
@@ -2827,10 +2867,21 @@ ol.mk {
   flex: 0 0 auto;
   width: 34px;
   height: 34px;
+  min-height: 34px;
   padding: 0;
   justify-content: center;
   border-radius: var(--radius-round);
   margin-left: 10px;
+  /* The plain-text pass above takes the box off every nav link; the account stays a
+     round, hairlined badge, because it is a door to a place rather than a section. */
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--muted);
+}
+.tabbox.is-nav .tab-account:hover {
+  border-color: var(--volt);
+  background: var(--panel-2);
+  color: var(--text);
 }
 
 /* Phones: the nav wraps onto a second short line of compact pills rather than one
@@ -2857,6 +2908,25 @@ ol.mk {
     width: 44px;
     height: 44px;
   }
+}
+
+/*
+ * No plate under the nav, on any page. `design-system.css:593` and `:644` draw the strip as a
+ * pill - 1px border, gradient fill, inset highlight, drop shadow, 4px 6px padding. Where the
+ * shell nav is plain, this sheet's `.tabbox.is-nav` reset outranks it and the plate is already
+ * gone (measured on /service: border 0px, background transparent). On the home hero it is not:
+ * `body:has(.nc-stage) .awsh-nav` is (0,3,1) against this rule's (0,2,0), so the one page the
+ * owner looks at first still had a box behind the links - the "banners look a bit off ... more
+ * modern with just buttons" call, 2026-12-17. One more class on the right-hand side settles it
+ * without touching her file or reaching for `!important`.
+ */
+html body .awsh-bar .tabbox.is-nav.awsh-nav,
+html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
 }
 
 /*

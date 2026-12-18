@@ -1,7 +1,7 @@
 /*
  * Pass 3, the blackout block. Approved comp: .impeccable/mocks/comp-c.png
  *
- * Every material here is drawn by the page: the sky band, the rain, the two block masses,
+ * Every material here is drawn by the page: the sky band, the two block masses,
  * the lit window, the circuit run, the wet road and its reflections. There is no raster in
  * this world, which is what "animated and does not look like ai" asked for - a picture
  * cannot drift, and a flat vector street that moves reads as built rather than generated.
@@ -68,57 +68,21 @@
 }
 
 /*
- * Slanted dashes, drifting. A repeating gradient, not a particle system: home is prerendered,
- * so nothing here may touch the DOM at render scope.
+ * The rain is gone by the owner's call (2026-12-17): "i dont like the rain, remove".
  *
- * The band is a child layer moved with `transform` rather than the element's own
- * `background-position`. The first form broke the sheet's own first law — at the desktop size
- * the band is 1265 x 512px, so interpolating its background repainted that area every 1.1s
- * frame. Measured on the shipped page at 4x CPU throttle: 13.2ms median frame, 12.5ms with
- * this loop stopped. The bleed above and beside the band (one tile tall, 46px wide) is what
- * buys the travel: the layer never has to expose an edge for the loop to be seamless.
+ * What used to live here was a repeating-gradient band drifting on `transform` — 1265 x 512px of
+ * painted sky on a 1.1s loop. The two forms it took are both measured, and the measurements are the
+ * reason to keep them if it returns: painted on the element's own `background-position` it cost
+ * 13.2ms median frame at 4x CPU throttle, 12.5ms once the loop was stopped, because interpolating a
+ * background repaints that whole region every frame. As a child layer moved with `transform` it is
+ * compositor-only, and `steps(240, end)` keeps the 1px dashes from landing on part-pixels — mean sky
+ * luminance 66.9 in the shipped form, 63.7 with a continuous transform, 65.1 with the step plus the
+ * opacity raised to 0.76. Do not lengthen the loop without re-shooting the step; at 1.1s the 218
+ * steps a second are invisible, at a slower loop they judder.
  *
- * Two things keep the dashes as bright as they were, both settled by measurement on crops of
- * the same region (mean luminance over the sky, shipped form = 66.9): a continuous transform
- * lands the 1px dashes on part-pixels and the rasteriser spreads them, which measured 63.7;
- * `steps(240, end)` moves the layer a whole pixel at a time — 218 steps a second, far finer
- * than a frame — and measured 65.1. The remaining gap is the opacity below, raised from the
- * 0.74 the shipped band used to the 0.76 that scores the same. At 1.1s per cycle the step is
- * not visible; at a slower loop it would judder, so do not lengthen this duration without
- * re-shooting it.
+ * Bringing it back needs four places, not just the element: this block, the `prefers-reduced-motion`
+ * and two `[data-motion]` selector lists, and the phone height override.
  */
-.nc-rain {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 52%;
-  z-index: -1;
-  opacity: 0.76;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
-}
-.nc-rain::before {
-  content: "";
-  position: absolute;
-  left: -46px;
-  right: -46px;
-  top: -240px;
-  height: calc(100% + 240px);
-  background-image: repeating-linear-gradient(
-    104deg,
-    transparent 0 13px,
-    rgba(198, 218, 255, 0.52) 13px 14px,
-    transparent 14px 30px
-  );
-  background-size: 100% 240px;
-  will-change: transform;
-  animation: nc-rain 1.1s steps(240, end) infinite;
-}
-@keyframes nc-rain {
-  to {
-    transform: translate3d(-46px, 240px, 0);
-  }
-}
 
 .nc-skyline {
   position: absolute;
@@ -809,7 +773,8 @@ html[data-accent="contrast"] body .nc-stage .nc-h1 {
  * The breathing, as its own element. Interpolating `box-shadow` re-renders the shadow and
  * repaints the region it covers on every frame of the 7s loop. Measured on the shipped home
  * page at 4x CPU throttle, 1280x800: 13.2ms median frame as it was, 11.3ms with only this loop
- * stopped — the larger half of the street's cost, the rain band being the other 0.8ms. A
+ * stopped — the larger half of the street's two loops, the rain band now removed being the other
+ * 0.8ms. A
  * gradient painted once whose opacity then moves costs the compositor nothing. It is a sibling
  * rather than a child because `clip-path` on the fixture would cut the glow off at the
  * fixture's own outline.
@@ -935,6 +900,168 @@ html[data-egg="night"] .nc-lamp-glow {
   background: var(--nc-amber);
 }
 
+/* ---------------------------------------------------------------- the two boards */
+
+/*
+ * The owner's note on this block was "the homepage is too empty", and the measurement says
+ * why: `.nc-inner` is a 968px column inside a 1265px stage, so ~360px of sky sat unused on
+ * each side. Rather than decorate it, the space carries the terms of the job — every value
+ * comes from `site.service` or the rating the site already prints.
+ *
+ * Both are objects in the street, not cards: the kerb board leans, the blade is cut to a
+ * point with clip-path the way a directional sign is. They are placed against the stage,
+ * not the column, so they only exist when there is genuinely room for them.
+ */
+.nc-kerb,
+.nc-blade {
+  position: absolute;
+  z-index: 1;
+  display: none;
+}
+
+@media (min-width: 1120px) {
+  .nc-kerb,
+  .nc-blade {
+    display: block;
+  }
+}
+
+.nc-kerb {
+  left: clamp(20px, 3.2vw, 56px);
+  /* Measured from the top of the stage, because the board has to land on the road band and
+     stay above a 860px fold — anchored to the bottom it sat at y695, mostly under the fold. */
+  top: clamp(470px, 56vh, 560px);
+  width: 268px;
+  padding: 15px 17px 17px;
+  /* A board leans. Two degrees is enough to read as propped rather than as a mistake. */
+  transform: rotate(-1.4deg);
+  border-radius: 4px 4px 10px 10px;
+  background: linear-gradient(180deg, #101a1c, #0a1113);
+  border: 1px solid rgba(221, 221, 224, 0.18);
+  box-shadow: 0 22px 34px -22px #000;
+}
+/* The leg, so it is an A-frame on the pavement and not a floating rectangle. */
+.nc-kerb-leg {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  bottom: -13px;
+  height: 13px;
+  background: linear-gradient(180deg, #0a1113, transparent);
+  clip-path: polygon(0 0, 100% 0, 78% 100%, 22% 100%);
+  opacity: 0.8;
+}
+.nc-kerb-rating {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0 0 11px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(221, 221, 224, 0.14);
+}
+.nc-kerb-star {
+  color: var(--nc-amber);
+  font-size: 15px;
+  /* The star is decoration beside a number that is already read out. */
+  filter: drop-shadow(0 0 7px rgba(255, 176, 0, 0.45));
+}
+.nc-kerb-score {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #f1f2f4;
+}
+.nc-kerb-count {
+  font-size: 12.5px;
+  color: #9aa4ab;
+}
+.nc-kerb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.nc-kerb-list li {
+  position: relative;
+  padding-left: 15px;
+  font-size: 13.2px;
+  line-height: 1.42;
+  color: #dfe0e4;
+}
+.nc-kerb-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  background: var(--nc-volt);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.nc-blade {
+  right: clamp(20px, 3.4vw, 60px);
+  top: clamp(190px, 30vh, 300px);
+  width: 276px;
+  padding: 14px 30px 14px 17px;
+  /* Cut to a point on the reading end, the way a blade sign points down the road. */
+  clip-path: polygon(0 0, calc(100% - 17px) 0, 100% 50%, calc(100% - 17px) 100%, 0 100%);
+  background: linear-gradient(100deg, #0c2c22, #0a1f19 62%);
+  box-shadow: 0 20px 34px -22px #000;
+}
+.nc-blade-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 11px;
+  font-size: 12.6px;
+  letter-spacing: 0.02em;
+  color: #b9cfc7;
+}
+.nc-blade-num {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--nc-volt);
+}
+.nc-blade-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.nc-blade-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: "Sofia Sans Extra Condensed", "Barlow Semi Condensed", sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #eef3f1;
+}
+/* The chevron, drawn rather than typed, so it scales with the sign and never wraps. */
+.nc-blade-arrow {
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid rgba(52, 211, 153, 0.75);
+  border-right: 2px solid rgba(52, 211, 153, 0.75);
+  transform: rotate(45deg);
+  flex: none;
+}
+.nc-blade-note {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(221, 221, 224, 0.14);
+  font-size: 12.2px;
+  line-height: 1.45;
+  color: #a8bdb4;
+}
+
 /* ---------------------------------------------------------------- the header, at night */
 
 /*
@@ -987,7 +1114,7 @@ body:has(.nc-stage) .awsh-brand {
 }
 body:has(.nc-stage) .awsh-brand svg {
   width: 24px;
-  height: 31px;
+  height: 24px;
 }
 body:has(.nc-stage) .awsh-bar .awsh-nav {
   margin-left: auto;
@@ -1001,46 +1128,19 @@ body:has(.nc-stage) .awsh-call,
 body:has(.nc-stage) .awsh-cta {
   order: -1;
 }
+/* The header strip is plain text everywhere now, including here. On this block it sits on
+   a lit sky, so it gets a brighter rest colour than the `--muted` token; the box, the
+   border and the pill glow are gone with the shared nav rules in index.css. */
 body:has(.nc-stage) .awsh-nav .tab {
-  min-height: 33px;
-  height: 33px;
-  margin-top: 8px;
-  padding: 0 12px;
-  gap: 0;
-  border-radius: 4px;
-  background: rgba(2, 16, 38, 0.28);
-  border: 1px solid rgba(226, 228, 232, 0.66);
-  color: #f2f4f7;
-  font-family: "Inter", system-ui, sans-serif;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.25px;
-  text-transform: none;
+  color: rgba(238, 240, 243, 0.72);
+  font-size: 15.5px;
 }
-body:has(.nc-stage) .awsh-nav .tab:hover {
-  border-color: var(--nc-amber);
+body:has(.nc-stage) .awsh-nav .tab:hover,
+body:has(.nc-stage) .awsh-nav .tab[aria-current="page"] {
   color: #fff;
-  background: rgba(2, 16, 38, 0.6);
 }
-body:has(.nc-stage) .awsh-nav .tab-dot {
-  display: none;
-}
-/* The account badge keeps its icon and gains the label it already carries as its
-   accessible name, so the comp's fifth pill is a word rather than a glyph. */
-body:has(.nc-stage) .awsh-nav .tab-account {
-  width: auto;
-  height: 33px;
-  padding: 0 12px;
-  gap: 0;
-  justify-content: center;
-  border-radius: 4px;
-}
-/* The comp's fifth pill is the word alone; the person mark stays on every other page. */
-body:has(.nc-stage) .awsh-nav .tab-account svg {
-  display: none;
-}
-body:has(.nc-stage) .awsh-nav .tab-account .tab-account-label {
-  display: inline;
+body:has(.nc-stage) .awsh-nav .tab[aria-current="page"] {
+  text-decoration-color: var(--nc-amber);
 }
 body:has(.nc-stage) .awsh-call,
 body:has(.nc-stage) .awsh-cta {
@@ -1066,9 +1166,6 @@ body:has(.nc-stage) .awsh-call {
   }
   .nc-circuit {
     display: none;
-  }
-  .nc-rain {
-    height: 34%;
   }
   /* Three nowrap facts in a nowrap row are wider than any phone. They stack instead, so the
      block never pushes the page into horizontal scroll. */
@@ -1149,7 +1246,6 @@ body:has(.nc-stage) .awsh-call {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nc-rain::before,
   .nc-circuit-flow,
   .nc-circuit-break,
   .nc-node,
@@ -1175,19 +1271,17 @@ body:has(.nc-stage) .awsh-call {
 /*
  * The reader's own switch, mirroring the media query above. `prefers-reduced-motion` is the
  * operating system asking; `[data-motion]` is the Settings panel asking, and a page can honour
- * one and ignore the other — which this sheet did until the street's loops (rain, streaks,
+ * one and ignore the other — which this sheet did until the street's loops (streaks,
  * floor sheen, lamp flicker) kept turning for a reader who had just switched motion off.
  * "Calm" follows the house rule at `motion.css:294`: the decoration stops, the mechanism keeps
  * running, because the circuit is the diagnosis rendered rather than ambience.
  */
-[data-motion="off"] .nc-rain::before,
 [data-motion="off"] .nc-circuit-flow,
 [data-motion="off"] .nc-circuit-break,
 [data-motion="off"] .nc-node,
 [data-motion="off"] .nc-streak,
 [data-motion="off"] .nc-floor,
 [data-motion="off"] .nc-lamp-glow,
-[data-motion="calm"] .nc-rain::before,
 [data-motion="calm"] .nc-streak,
 [data-motion="calm"] .nc-floor,
 [data-motion="calm"] .nc-lamp-glow {

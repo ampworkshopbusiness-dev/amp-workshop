@@ -67,13 +67,21 @@ const COLORS = {
   edge: "#1e2b31",
   text: "#e6f1f0",
   muted: "#8fa5a9",
-  volt: "#34d399",
-  onVolt: "#06251a",
+  /* `volt` is the accent, not the green: the site aliases `--volt: var(--accent)` and the owner set
+     the default accent to blue on 2026-12-18, so the lead email has to follow the same value or the
+     confirmation a rider gets disagrees with the page that sent it. `onVolt` is `--on-accent`. */
+  volt: "#60a5fa",
+  onVolt: "#08090c",
 };
 
+/* The brand mark, small-size cut. Painted as two solid paths rather than a knockout:
+   email clients are the one place an even-odd hole cannot be trusted to show the right colour. */
 const BOLT =
-  '<svg width="18" height="18" viewBox="0 0 64 64" style="vertical-align:-3px"><path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="' +
+  '<svg width="18" height="18" viewBox="0 0 64 64" style="vertical-align:-3px">' +
+  '<path d="M4 32 18 8h28l14 24-14 24H18z" fill="' +
   COLORS.volt +
+  '"/><path d="M34.16 10.4 19.04 36.32 28.76 36.32 25.52 53.6 44.96 25.52 34.16 25.52 38.48 10.4Z" fill="' +
+  COLORS.panel +
   '"/></svg>';
 
 /**

@@ -163,6 +163,17 @@ export function NightHero() {
     },
   ];
 
+  /* Every line below is a value the rest of the site already prints — `site.service`,
+     `copy.home.badge` and the rating derived from the owner's own review table. The hero
+     had ~360px of empty sky either side of the sign, and the owner asked for shop content
+     there rather than decoration, so it gets filled with the terms of the job. */
+  const kerb: string[] = [
+    copy.home.badge,
+    s.payment,
+    s.availability,
+  ];
+  const blade = s.hotspots;
+
   return (
     <section
       className="nc-stage"
@@ -170,7 +181,6 @@ export function NightHero() {
       data-suspects={String(suspects.length)}
     >
       <div className="nc-sky" aria-hidden="true" />
-      <div className="nc-rain" aria-hidden="true" />
       <div className="nc-skyline nc-skyline--left" aria-hidden="true" />
       <div className="nc-skyline nc-skyline--right" aria-hidden="true" />
       <div className="nc-road" aria-hidden="true">
@@ -231,7 +241,13 @@ export function NightHero() {
         {read?.urgent ? <p className="nc-urgent">{copy.diagnose.guess.urgentTitle}</p> : null}
 
         {suspects.length === 0 ? (
-          <p className="nc-hint">{copy.home.emptySuspects}</p>
+          /* The field starts empty by the owner's brief, so an empty result is the normal first
+             screen — and "nothing matches those words" on a page with no words in it reads as a
+             broken tool rather than an invitation. Both strings already exist in `copy.ts`; the
+             note was written for this state and never wired up. */
+          <p className="nc-hint">
+            {sentence.trim() ? copy.home.emptySuspects : copy.home.emptySuspectsNote}
+          </p>
         ) : null}
         <ol className="nc-signs" aria-label={copy.home.troubleshootTitle} hidden={suspects.length === 0}>
           {suspects.map((hit, i) => (
@@ -306,6 +322,40 @@ export function NightHero() {
           </p>
         </div>
       </div>
+
+      {/* The kerb board: the terms of the job, leaning against the pavement. */}
+      <aside className="nc-kerb" aria-label={copy.home.visitTitle}>
+        <p className="nc-kerb-rating">
+          <span className="nc-kerb-star" aria-hidden="true">
+            {copy.home.ratingStar}
+          </span>
+          <span className="nc-kerb-score t-num">{copy.home.ratingValue}</span>
+          <span className="nc-kerb-count">{copy.home.reviewCount}</span>
+        </p>
+        <ul className="nc-kerb-list">
+          {kerb.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <span className="nc-kerb-leg" aria-hidden="true" />
+      </aside>
+
+      {/* The blade: where the van actually goes, cut like a directional sign. */}
+      <aside className="nc-blade" aria-label={copy.home.areasKicker}>
+        <p className="nc-blade-head">
+          <span className="nc-blade-num t-num">{s.radiusMiles}</span>
+          {` mi from ${s.from}`}
+        </p>
+        <ul className="nc-blade-list">
+          {blade.map((town) => (
+            <li key={town}>
+              <span className="nc-blade-town">{town}</span>
+              <span className="nc-blade-arrow" aria-hidden="true" />
+            </li>
+          ))}
+        </ul>
+        <p className="nc-blade-note">{s.replyPromise}</p>
+      </aside>
     </section>
   );
 }
