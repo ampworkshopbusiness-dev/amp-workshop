@@ -2911,6 +2911,25 @@ ol.mk {
 }
 
 /*
+ * No plate under the nav, on any page. `design-system.css:593` and `:644` draw the strip as a
+ * pill - 1px border, gradient fill, inset highlight, drop shadow, 4px 6px padding. Where the
+ * shell nav is plain, this sheet's `.tabbox.is-nav` reset outranks it and the plate is already
+ * gone (measured on /service: border 0px, background transparent). On the home hero it is not:
+ * `body:has(.nc-stage) .awsh-nav` is (0,3,1) against this rule's (0,2,0), so the one page the
+ * owner looks at first still had a box behind the links - the "banners look a bit off ... more
+ * modern with just buttons" call, 2026-12-17. One more class on the right-hand side settles it
+ * without touching her file or reaching for `!important`.
+ */
+html body .awsh-bar .tabbox.is-nav.awsh-nav,
+html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+/*
  * The brand code tables. A real table, because the content is a lookup: three columns,
  * a code you can scan with your eyes, and a status that has to be legible at a glance.
  * Horizontally scrollable on a phone rather than squashed.

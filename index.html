@@ -33,6 +33,10 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="%VITE_SITE_URL%/og.png" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- The same mark for an iPhone home screen, at the size iOS asks for. Without it Safari
+         screenshots the page instead, so the shop's icon on a rider's phone was a slice of the
+         hero. `public/brand/avatar-180.png` is the exported hex-nut tile, already committed. -->
+    <link rel="apple-touch-icon" href="/brand/avatar-180.png" />
     <!-- Inter and JetBrains Mono are served from /fonts (see src/styles/night-city.css),
          so the page makes no third-party font request at all. -->
     <!-- The three faces that set above-the-fold type start downloading with the CSS instead
