@@ -8,6 +8,7 @@ import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
 import { usePrefs } from "../../lib/usePrefs";
 import { LabResultCard } from "./LabConversion";
 import { PartSelect, brandCount, packOption } from "./PartSelect";
+import { ThrottleSticker } from "./ThrottleSticker";
 import "../../styles/mods.css";
 
 const bp = copy.labs.brandPick;
@@ -41,6 +42,8 @@ function levelName(mod: ModId, value: number): string | null {
 export function ModsLab() {
   const prefs = usePrefs();
   const [focusMod, setFocusMod] = useState<ModId | null>(null);
+  /* The side sticker writes this field; the 3D preview below reads it for wheel spin and wind. */
+  const [throttle] = useLabField("mods", "throttle", 0);
   const [shunt, setShunt] = useLabField("mods", "shunt", MODS_STOCK.shunt);
   const [weight, setWeight] = useLabField("mods", "weight", MODS_STOCK.weight);
   const [cooling, setCooling] = useLabField("mods", "cooling", MODS_STOCK.cooling);
@@ -375,13 +378,19 @@ export function ModsLab() {
                 </button>
               ) : null}
             </div>
-            <EMoto3D
-              highlight={focusMod ? MOD_HIGHLIGHT[focusMod] : null}
-              mods={modState}
-              quality={prefs.quality}
-              label={p.sceneLabel}
-              className="emoto3d--mods"
-            />
+            <div className="mods-preview-grid">
+              <EMoto3D
+                highlight={focusMod ? MOD_HIGHLIGHT[focusMod] : null}
+                spin={Number(throttle) || 0}
+                mods={modState}
+                quality={prefs.quality}
+                label={p.sceneLabel}
+                className="emoto3d--mods"
+              />
+              <div className="mods-throttle-rail">
+                <ThrottleSticker lab="mods" topMph={result.topMph} compact />
+              </div>
+            </div>
             <div className="mods-states" aria-live="polite">
               <span className="t-kicker mods-states-title">Shown on the bike</span>
               {activeStates.length === 0 ? (
@@ -403,7 +412,8 @@ export function ModsLab() {
               </p>
             ) : null}
             <p className="muted lab-setnote">
-              Hover a part on the bike, or switch a mod, to light up the part it changes.
+              Drag the throttle grip to run the preview's wind and wheels. Hover a part on the bike, or switch a mod,
+              to light up the part it changes.
             </p>
           </div>
         </div>

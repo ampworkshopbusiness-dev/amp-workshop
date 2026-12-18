@@ -12,16 +12,20 @@
  * acceleration, and it shows the same bike model the builder preview uses: the
  * saved frame, tires, battery, motor, controller and colours all load here.
  *
- * The world is a free-roam city generated in deterministic 64 m chunks (see
- * freeRoam.ts): go left, right or straight at any junction, ride into new chunks
- * that stream in ahead of you, and come back to the same streets.
+ * The world is a finite free-roam city (see freeRoam.ts): a fixed street grid with a
+ * canal crossed by bridges, a sunken tunnel, a dirt practice lot and a hard city limit.
+ * Traffic moves continuously on routes; nothing respawns in view.
+ *
+ * Wheelie: double-tap throttle at low speed and hold it. Torque from the saved build
+ * decides whether the front lifts; throttle holds or raises it, brake brings it down,
+ * and over-rotation loops the bike out.
  *
  * There is no rider avatar: both camera modes show the bike itself. Third person
  * is the default and shows the whole bike; first person looks over the bars.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import type { Material, Mesh, WebGLRenderer } from "three";
+import type { BufferAttribute, Material, Mesh, WebGLRenderer } from "three";
 import type { BuildChoices } from "../lib/buildModel";
 import {
   createRideState,
@@ -40,8 +44,14 @@ import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBui
 import "../styles/ride.css";
 
 type Three = typeof import("three");
+type CrashKind = "impact" | "boundary" | "water" | "loopout" | "lowside";
+const MAP_RADIUS = 95;
 
-const WHEELIE_MAX = 0.42;
+/** Cheap deterministic hash for streak scatter (0..1). */
+const hash11 = (a: number, b: number) => {
+  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
 
 /* ------------------------------------------------------------------ input */
 
@@ -50,7 +60,6 @@ interface Keys {
   down: boolean;
   left: boolean;
   right: boolean;
-  wheelie: boolean;
 }
 interface Touch {
   throttle: boolean;
@@ -117,8 +126,7 @@ const COIN_GOAL = 15;
 
 /* ------------------------------------------------------------------ minimap */
 
-const MAP_RADIUS = 95;
-
+/** Draws the whole finite city to scale, with the player arrow at its true position. */
 function drawMinimap(
   c: CanvasRenderingContext2D,
   data: MinimapData,
@@ -128,67 +136,78 @@ function drawMinimap(
   roadHalf: number,
   size: number,
 ) {
-  const s = size / (MAP_RADIUS * 2);
-  const mx = (x: number) => size / 2 + (x - px) * s;
-  const my = (z: number) => size / 2 + (z - pz) * s;
+  const pad = size * 0.06;
+  const span = data.bounds.x2 - data.bounds.x1;
+  const s = (size - pad * 2) / span;
+  const mx = (x: number) => pad + (x - data.bounds.x1) * s;
+  const my = (z: number) => pad + (z - data.bounds.z1) * s;
   c.clearRect(0, 0, size, size);
   c.save();
   c.beginPath();
   c.roundRect(0, 0, size, size, size * 0.12);
   c.clip();
-  c.fillStyle = "rgba(8, 12, 18, 0.86)";
+  c.fillStyle = "rgba(8, 12, 18, 0.88)";
   c.fillRect(0, 0, size, size);
+
+  /* Canal water. */
+  c.fillStyle = "rgba(34, 98, 128, 0.55)";
+  c.fillRect(mx(data.water.x1), my(data.water.z1), (data.water.x2 - data.water.x1) * s, (data.water.z2 - data.water.z1) * s);
 
   /* Dirt lots and mounds. */
   for (const lot of data.lots) {
-    c.fillStyle = "rgba(196, 160, 96, 0.34)";
+    c.fillStyle = "rgba(196, 160, 96, 0.4)";
     c.fillRect(mx(lot.x1), my(lot.z1), (lot.x2 - lot.x1) * s, (lot.z2 - lot.z1) * s);
   }
   for (const m of data.mounds) {
     c.beginPath();
-    c.arc(mx(m.x), my(m.z), Math.max(2, m.r * s), 0, Math.PI * 2);
-    c.fillStyle = "rgba(224, 190, 120, 0.55)";
+    c.arc(mx(m.x), my(m.z), Math.max(1.4, m.r * s), 0, Math.PI * 2);
+    c.fillStyle = "rgba(238, 204, 128, 0.75)";
     c.fill();
   }
 
   /* Roads: casing then fill. */
-  const drawRoads = (width: number, color: string) => {
+  const drawSeg = (x1: number, z1: number, x2: number, z2: number, width: number, color: string, dash?: number[]) => {
     c.strokeStyle = color;
+    c.lineWidth = width;
     c.lineCap = "round";
-    for (const r of data.roads) {
-      c.lineWidth = width;
-      c.beginPath();
-      c.moveTo(mx(r.x1), my(r.z1));
-      c.lineTo(mx(r.x2), my(r.z2));
-      c.stroke();
-    }
-    for (const cv of data.curves) {
-      c.lineWidth = width;
-      c.beginPath();
-      c.arc(mx(cv.cx), my(cv.cz), cv.r * s, cv.from, cv.to);
-      c.stroke();
-    }
+    c.setLineDash(dash ?? []);
+    c.beginPath();
+    c.moveTo(mx(x1), my(z1));
+    c.lineTo(mx(x2), my(z2));
+    c.stroke();
+    c.setLineDash([]);
   };
-  drawRoads(Math.max(4, roadHalf * 2 * s + 2), "rgba(120, 134, 152, 0.55)");
-  drawRoads(Math.max(2.5, roadHalf * 2 * s), "rgba(196, 208, 224, 0.82)");
+  const roadW = Math.max(1.6, roadHalf * 2 * s);
+  for (const r of data.roads) drawSeg(r.x1, r.z1, r.x2, r.z2, roadW + 1.4, "rgba(84, 98, 116, 0.8)");
+  for (const r of data.roads) drawSeg(r.x1, r.z1, r.x2, r.z2, roadW, "rgba(202, 214, 230, 0.9)");
+  /* Key crossings: bridges in amber, tunnel in dashed cyan. */
+  for (const b of data.bridges) drawSeg(b.x1, b.z1, b.x2, b.z2, roadW, "rgba(251, 191, 36, 0.95)");
+  for (const t of data.tunnels) drawSeg(t.x1, t.z1, t.x2, t.z2, Math.max(1.2, roadW * 0.7), "rgba(34, 211, 238, 0.95)", [3, 2]);
 
   /* Junctions. */
   for (const j of data.intersections) {
     c.beginPath();
-    c.arc(mx(j.x), my(j.z), Math.max(2.2, roadHalf * s * 0.9), 0, Math.PI * 2);
-    c.fillStyle = "rgba(226, 234, 246, 0.9)";
+    c.arc(mx(j.x), my(j.z), Math.max(1.1, roadW * 0.42), 0, Math.PI * 2);
+    c.fillStyle = "rgba(226, 234, 246, 0.85)";
     c.fill();
   }
 
-  /* Player arrow at the centre, rotated to heading. */
+  /* Reachable limit: dashed line around the city edge. */
+  c.strokeStyle = "rgba(248, 113, 113, 0.7)";
+  c.lineWidth = 1.2;
+  c.setLineDash([4, 3]);
+  c.strokeRect(mx(data.bounds.x1), my(data.bounds.z1), (data.bounds.x2 - data.bounds.x1) * s, (data.bounds.z2 - data.bounds.z1) * s);
+  c.setLineDash([]);
+
+  /* Player arrow at its real position, rotated to heading. */
   c.save();
-  c.translate(size / 2, size / 2);
+  c.translate(mx(px), my(pz));
   c.rotate(yaw);
   c.beginPath();
-  c.moveTo(0, -size * 0.055);
-  c.lineTo(size * 0.036, size * 0.042);
-  c.lineTo(0, size * 0.024);
-  c.lineTo(-size * 0.036, size * 0.042);
+  c.moveTo(0, -size * 0.05);
+  c.lineTo(size * 0.032, size * 0.038);
+  c.lineTo(0, size * 0.021);
+  c.lineTo(-size * 0.032, size * 0.038);
   c.closePath();
   c.fillStyle = "#7dd3fc";
   c.strokeStyle = "#04121c";
@@ -199,9 +218,9 @@ function drawMinimap(
 
   /* North marker. */
   c.fillStyle = "rgba(226, 234, 246, 0.8)";
-  c.font = `700 ${Math.round(size * 0.075)}px system-ui, sans-serif`;
+  c.font = `700 ${Math.round(size * 0.07)}px system-ui, sans-serif`;
   c.textAlign = "center";
-  c.fillText("N", size / 2, size * 0.11);
+  c.fillText("N", size / 2, size * 0.095);
   c.restore();
 }
 
@@ -257,14 +276,49 @@ export default function RideYourSetup({
     });
   }, []);
 
-  const keysRef = useRef<Keys>({ up: false, down: false, left: false, right: false, wheelie: false });
+  const [effects, setEffects] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("amp.ride.fx") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const effectsRef = useRef(effects);
+  effectsRef.current = effects;
+  const toggleEffects = useCallback(() => {
+    setEffects((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem("amp.ride.fx", next ? "1" : "0");
+      } catch {
+        /* private mode */
+      }
+      return next;
+    });
+  }, []);
+
+  /* Double-tap throttle: second press sets a launch request the physics loop consumes. */
+  const launchRef = useRef(0);
+  const lastThrottleTap = useRef(0);
+  const noteThrottleTap = useCallback(() => {
+    const now = performance.now();
+    if (now - lastThrottleTap.current < 360) launchRef.current = now;
+    lastThrottleTap.current = now;
+  }, []);
+
+  /* Balance meter: DOM refs so the 3D loop can update it every frame without a React render. */
+  const wheelieRef = useRef<HTMLDivElement | null>(null);
+  const wheelieFillRef = useRef<HTMLElement | null>(null);
+  const wheelieLabelRef = useRef<HTMLSpanElement | null>(null);
+
+  const keysRef = useRef<Keys>({ up: false, down: false, left: false, right: false });
   const touchRef = useRef<Touch>({ throttle: false, brake: false, left: false, right: false });
 
   const setPause = useCallback((v: boolean) => {
     pausedRef.current = v;
     setPaused(v);
     if (v) {
-      keysRef.current = { up: false, down: false, left: false, right: false, wheelie: false };
+      keysRef.current = { up: false, down: false, left: false, right: false };
       touchRef.current = { throttle: false, brake: false, left: false, right: false };
       audioRef.current?.update({
         dt: 0,
@@ -331,6 +385,7 @@ export default function RideYourSetup({
       const keys = keysRef.current;
       if (k === "w" || k === "W" || k === "ArrowUp") {
         e.preventDefault();
+        if (!e.repeat) noteThrottleTap();
         keys.up = true;
       } else if (k === "s" || k === "S" || k === "ArrowDown" || k === " ") {
         e.preventDefault();
@@ -341,9 +396,6 @@ export default function RideYourSetup({
       } else if (k === "d" || k === "D" || k === "ArrowRight") {
         e.preventDefault();
         keys.right = true;
-      } else if (k === "r" || k === "R") {
-        e.preventDefault();
-        keys.wheelie = true;
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -353,11 +405,11 @@ export default function RideYourSetup({
       else if (k === "s" || k === "S" || k === "ArrowDown" || k === " ") keys.down = false;
       else if (k === "a" || k === "A" || k === "ArrowLeft") keys.left = false;
       else if (k === "d" || k === "D" || k === "ArrowRight") keys.right = false;
-      else if (k === "r" || k === "R") keys.wheelie = false;
     };
     const onBlur = () => {
-      keysRef.current = { up: false, down: false, left: false, right: false, wheelie: false };
+      keysRef.current = { up: false, down: false, left: false, right: false };
       touchRef.current = { throttle: false, brake: false, left: false, right: false };
+      launchRef.current = 0;
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -367,7 +419,7 @@ export default function RideYourSetup({
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [togglePause, toggleMute]);
+  }, [togglePause, toggleMute, noteThrottleTap]);
 
   /* Three.js scene: created only when WebGL exists, torn down completely on exit. */
   useEffect(() => {
@@ -428,6 +480,26 @@ export default function RideYourSetup({
       audioRef.current = audio;
       audio.setMuted(mutedRef.current);
       audio.resume();
+
+      /* Speed streaks: depth-tested world lines around the bike, drifting backwards.
+         Only shown when the reader allows motion and effects. */
+      const STREAK_N = 42;
+      const streakPos = new Float32Array(STREAK_N * 6);
+      const streakGeo = new T.BufferGeometry();
+      streakGeo.setAttribute("position", new T.BufferAttribute(streakPos, 3));
+      const streakMat = new T.LineBasicMaterial({ color: 0xaee2ff, transparent: true, opacity: 0, depthWrite: false });
+      const streaks = new T.LineSegments(streakGeo, streakMat);
+      streaks.frustumCulled = false;
+      streaks.visible = false;
+      scene.add(streaks);
+      const streakSeeds: { f: number; lat: number; h: number }[] = [];
+      for (let i = 0; i < STREAK_N; i++) {
+        streakSeeds.push({
+          f: -4 + ((i * 7.37) % 32),
+          lat: (((i * 13.71) % 19) - 9) * 0.95,
+          h: 0.35 + ((i * 5.13) % 7) * 0.42,
+        });
+      }
 
       /* Third-person camera controls: wheel zoom and right-drag orbit, scoped to the stage. */
       let camZoom = 1;
@@ -539,9 +611,14 @@ export default function RideYourSetup({
       let elapsed = 0;
       let last = performance.now();
       let raf = 0;
-      let wheelie = 0;
+      let wheeliePitch = 0;
+      let wheelieRate = 0;
       let wheelieCur = 0;
       let wheelieBest = 0;
+      let wheelieWasUp = false;
+      /* Front-lift capability comes from the build's own simulated launch figures. */
+      const launchCap = Math.max(0, Math.min(1, (specRef.current.accelMps2 - 2.4) / 2.6));
+      let crashReason = "";
       let traveled = 0;
       let coins = 0;
       let invuln = 0;
@@ -588,9 +665,25 @@ export default function RideYourSetup({
         if (obj) showToast(`Objective complete: ${obj.title}`);
       };
 
-      const startCrash = (speed: number, steerDir: number) => {
+      const CRASH_COPY: Record<CrashKind, string> = {
+        impact: "Crashed into a building",
+        boundary: "Hit the city limit barrier",
+        water: "Crashed into the canal",
+        loopout: "Wheelie looped out backwards",
+        lowside: "Low-side tip-over",
+      };
+
+      const startCrash = (
+        speed: number,
+        steerDir: number,
+        kind: CrashKind = "impact",
+      ) => {
+        if (crashing) return;
         crashing = true;
         crashT = 0;
+        host.dataset.crash = kind;
+        if (wheelieRef.current) wheelieRef.current.hidden = true;
+        crashReason = CRASH_COPY[kind];
         const yaw = state.yaw;
         const fx = Math.sin(yaw);
         const fz = -Math.cos(yaw);
@@ -600,7 +693,7 @@ export default function RideYourSetup({
         /* Crash camera stays put behind the impact and watches the tumbling bike. */
         crashCamBase.set(
           bikeRoot.position.x - fx * 6.2 + crashRight.x * 1.8,
-          3.0,
+          3.0 + Math.max(0, crashGroundY),
           bikeRoot.position.z - fz * 6.2 + crashRight.z * 1.8,
         );
         const chance = Math.sin(elapsed * 13.7 + 3);
@@ -608,15 +701,37 @@ export default function RideYourSetup({
         bikeRoot.updateMatrixWorld(true);
         bikeBody.pos.copy(bikeRoot.position);
         bikeBody.quat.copy(bikeRoot.quaternion);
-        bikeBody.vel
-          .copy(crashFw)
-          .multiplyScalar(speed * 0.6 + 1.4)
-          .addScaledVector(crashRight, steerDir * 1.8)
-          .add(new T.Vector3(0, 3.0 + Math.min(2.6, speed * 0.24), 0));
-        bikeBody.ang.set(flip * (4 + Math.abs(chance) * 5), -steerDir * 3, flip * (5 + Math.abs(chance) * 4));
-        wheelie = 0;
+        if (kind === "loopout") {
+          /* Backwards loop-out: the bike pitches over its tail and slides back. */
+          bikeBody.vel
+            .copy(crashFw)
+            .multiplyScalar(Math.max(0.4, speed * 0.2))
+            .addScaledVector(crashRight, steerDir * 0.4)
+            .add(new T.Vector3(0, 1.4, 0));
+          bikeBody.ang.set(0, 0, -1 * (2.6 + Math.min(1.4, speed * 0.08)));
+        } else if (kind === "lowside") {
+          /* Low-side tip-over: slides along its side and rolls out. */
+          bikeBody.vel
+            .copy(crashFw)
+            .multiplyScalar(speed * 0.5 + 1.0)
+            .addScaledVector(crashRight, steerDir * 1.2)
+            .add(new T.Vector3(0, 0.4, 0));
+          bikeBody.ang.set(steerDir * 2.2, -steerDir * 1.6, -steerDir * (3.4 + Math.min(1.4, speed * 0.07)));
+        } else {
+          bikeBody.vel
+            .copy(crashFw)
+            .multiplyScalar(speed * 0.6 + 1.4)
+            .addScaledVector(crashRight, steerDir * 1.8)
+            .add(new T.Vector3(0, 3.0 + Math.min(2.6, speed * 0.24), 0));
+          bikeBody.ang.set(flip * (4 + Math.abs(chance) * 5), -steerDir * 3, flip * (5 + Math.abs(chance) * 4));
+        }
+        wheeliePitch = 0;
+        wheelieRate = 0;
+        wheelieWasUp = false;
         invuln = 0;
-        setCrash("Crashed into a building");
+        setCrash(crashReason);
+        /* One crash cue per impact, louder for faster hits. Separate from landing. */
+        audio.crash(0.35 + Math.min(1, speed / 18) * 0.75 + (kind === "loopout" || kind === "lowside" ? -0.1 : 0.1));
       };
 
       const stepBody = (b: typeof bikeBody, floor: number, dt: number) => {
@@ -638,6 +753,7 @@ export default function RideYourSetup({
 
       const respawn = () => {
         crashing = false;
+        host.dataset.crash = "";
         setCrash(null);
         invuln = 1.3;
         state.speedMps = 0;
@@ -653,6 +769,11 @@ export default function RideYourSetup({
         pitchNode.rotation.x = 0;
         tilt.rotation.z = 0;
         tilt.rotation.y = 0;
+        wheeliePitch = 0;
+        wheelieRate = 0;
+        wheelieWasUp = false;
+        camera.fov = cameraRef.current === "first" ? 70 : 62;
+        camera.updateProjectionMatrix();
         camInit = false;
         if (speedRef.current) speedRef.current.textContent = "0";
       };
@@ -709,6 +830,24 @@ export default function RideYourSetup({
           rearWheel.rotation.z = wheelSpin;
           frontWheel.rotation.z = wheelSpin;
 
+          streaks.visible = false;
+          if (cameraRef.current === "first") {
+            /* First person crash: hold a steady low view along the last heading; no swing. */
+            camera.position.set(
+              bikeBody.pos.x - crashFw.x * 1.2,
+              Math.max(crashGroundY, 0) + 1.3,
+              bikeBody.pos.z - crashFw.z * 1.2,
+            );
+            camera.up.set(0, 1, 0);
+            camera.lookAt(
+              camera.position.x + crashFw.x * 10,
+              camera.position.y - 0.25,
+              camera.position.z + crashFw.z * 10,
+            );
+            renderer.render(scene, camera);
+            if (crashT > 1.75) respawn();
+            return;
+          }
           crashLook.copy(bikeBody.pos);
           crashLook.y = Math.max(crashLook.y + 0.8, 0.8);
           if (!camInit) {
@@ -736,31 +875,135 @@ export default function RideYourSetup({
           steer: (keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0),
         };
         const next = stepRide(state, input, specRef.current, dt);
-
         const s = next.speedMps;
-        const wheelieWant = keys.wheelie && s > 0.8 ? 1 : 0;
-        wheelie += (wheelieWant - wheelie) * Math.min(1, dt * (wheelieWant ? 4.2 : 5.5));
-        const wheelieAngle = wheelie * WHEELIE_MAX * Math.min(1, Math.max(0.35, s / 4));
-        if (wheelie > 0.06 && s > 0.8) {
-          wheelieCur += dt;
-          if (wheelieCur > wheelieBest) wheelieBest = wheelieCur;
-        } else if (wheelieWant === 0 && wheelie < 0.06) {
-          wheelieCur = 0;
-        }
-
-        /* Building collision: crash and respawn at the last safe spot on the road. */
         const fx = Math.sin(next.yaw);
         const fz = -Math.cos(next.yaw);
-        if (invuln <= 0 && s > 1.2 && world.collides(next.x + fx * 0.55, next.z + fz * 0.55, 0.42)) {
-          startCrash(s, input.steer);
+
+        /* ---------------- wheelie: double-tap throttle at low speed, then balance */
+        if (launchRef.current > 0 && performance.now() - launchRef.current < 320) {
+          launchRef.current = 0;
+          if (wheeliePitch < 0.04 && s < 3.2 && vert.grounded) {
+            if (launchCap > 0.18) {
+              /* Enough simulated launch torque: kick the front wheel up. */
+              wheelieRate += 1.0 + launchCap * 0.8;
+              wheelieWasUp = true;
+              host.dataset.launch = "up";
+            } else {
+              /* Weak build: a small nose lift only, then normal acceleration. */
+              wheelieRate += 0.55;
+              wheelieWasUp = true;
+              host.dataset.launch = "weak";
+              showToast("This build has little launch torque - the front only lifts a little");
+            }
+          } else {
+            host.dataset.launch = "missed";
+          }
+        }
+        if (wheeliePitch > 0.001 || wheelieRate > 0.001) {
+          /* Throttle holds or raises the lift, gravity pulls it down, damping settles it
+             near the balance point, brake drops it fast. A very strong build's full
+             throttle still over-rotates past the balance zone into a loop-out. */
+          const lift = input.throttle * (1.05 + launchCap * 1.85);
+          wheelieRate += (lift - 1.25 - wheeliePitch * 1.35 - wheelieRate * 2.2) * dt;
+          if (input.brake > 0) {
+            wheelieRate -= input.brake * 5.5 * dt;
+            wheeliePitch -= input.brake * 1.6 * dt;
+          }
+          wheeliePitch += wheelieRate * dt;
+          if (wheeliePitch > 1.12) {
+            /* Over-rotated past the balance point: loop out backwards. */
+            startCrash(s, input.steer, "loopout");
+            renderer.render(scene, camera);
+            return;
+          }
+          /* Settle only once the lift has stopped rising, so a launch kick is never
+             cancelled on a short first frame. */
+          if (wheeliePitch <= 0.02 && wheelieRate <= 0.05) {
+            if (wheelieWasUp && input.throttle < 0.2) {
+              showToast("Front wheel down");
+            }
+            wheeliePitch = Math.max(0, wheeliePitch);
+            wheelieRate = 0;
+            wheelieWasUp = false;
+          }
+        }
+        if (wheeliePitch > 0.3) {
+          wheelieCur += dt;
+          if (wheelieCur > wheelieBest) wheelieBest = wheelieCur;
+        } else if (wheeliePitch <= 0.02) {
+          wheelieCur = 0;
+        }
+        const wheelieAngle = wheeliePitch;
+        if (wheelieRef.current) {
+          const wEl = wheelieRef.current;
+          const wOn = wheeliePitch > 0.05 || wheelieRate > 0.05;
+          wEl.hidden = !wOn;
+          if (wOn) {
+            const zone =
+              wheeliePitch > 0.98
+                ? "high"
+                : wheeliePitch >= 0.55
+                  ? "balanced"
+                  : wheelieRate > 0.05
+                    ? "rising"
+                    : "falling";
+            wEl.dataset.zone = zone;
+            if (wheelieFillRef.current) {
+              wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, wheeliePitch / 1.2)).toFixed(3)})`;
+            }
+            if (wheelieLabelRef.current) {
+              wheelieLabelRef.current.textContent =
+                zone === "high"
+                  ? "Too high - brake or ease off"
+                  : zone === "balanced"
+                    ? "Balanced - hold it here"
+                    : zone === "rising"
+                      ? "Coming up"
+                      : "Dropping - hold throttle";
+            }
+          }
+        }
+
+        /* Low-side tip-over: hard braking while already leaning deep at speed. */
+        if (
+          !crashing &&
+          invuln <= 0 &&
+          input.brake > 0.85 &&
+          Math.abs(next.leanRad) > 0.3 &&
+          s > 7 &&
+          wheeliePitch < 0.05
+        ) {
+          startCrash(s, input.steer, "lowside");
           renderer.render(scene, camera);
           return;
+        }
+
+        /* Collisions: city limit, canal, buildings - each with its own outcome/copy. */
+        const probeX = next.x + fx * 0.55;
+        const probeZ = next.z + fz * 0.55;
+        if (invuln <= 0 && s > 1.2) {
+          if (world.outOfBounds(probeX, probeZ)) {
+            startCrash(s, input.steer, "boundary");
+            renderer.render(scene, camera);
+            return;
+          }
+          if (world.inWater(probeX, probeZ)) {
+            startCrash(s, input.steer, "water");
+            renderer.render(scene, camera);
+            return;
+          }
+          if (world.collides(probeX, probeZ, 0.42)) {
+            startCrash(s, input.steer, "impact");
+            renderer.render(scene, camera);
+            return;
+          }
         }
 
         Object.assign(state, next);
         traveled += s * dt;
         safeClock += dt;
-        if (safeClock > 0.6 && s > 0.5) {
+        const nextSurface = world.surfaceAt(next.x, next.z);
+        if (safeClock > 0.6 && s > 0.5 && nextSurface === "road") {
           safeClock = 0;
           safe = { x: next.x, z: next.z, yaw: next.yaw };
         }
@@ -793,6 +1036,8 @@ export default function RideYourSetup({
         host.dataset.surface = surface;
         host.dataset.air = vert.grounded ? "0" : "1";
         host.dataset.traffic = `${world.trafficCounts.peds},${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
+        host.dataset.wheelie = wheeliePitch.toFixed(2);
+        host.dataset.wheelieCap = launchCap.toFixed(2);
 
         /* Audio follows throttle, load, surface and air state. */
         audio.update({
@@ -802,10 +1047,61 @@ export default function RideYourSetup({
           throttle: input.throttle,
           brake: input.brake,
           surface,
-          wheelie: wheelie > 0.1,
+          wheelie: wheeliePitch > 0.12,
           airborne: !vert.grounded,
           paused: false,
         });
+
+        /* Speed effects: streaks and a small dynamic FOV ease in with speed, and stop
+           under reduced motion or when the rider turns effects off. */
+        const mph = mphOf(s);
+        const fxOn = effectsRef.current && !prefersStill();
+        const streakLevel = fxOn
+          ? Math.min(1.25, Math.max(0, (mph - 18) / 14) * 0.4 + Math.max(0, (mph - 28) / 14) * 0.55 + Math.max(0, (mph - 40) / 18) * 0.5)
+          : 0;
+        if (fxOn && mph > 17) {
+          streaks.visible = true;
+          streakMat.opacity = Math.min(0.42, streakLevel * 0.3);
+          const rx = -fz;
+          const rz = fx;
+          const streakTravel = (s * 2.4 + 2.0) * dt;
+          const baseY = Math.max(0, groundY) + 0.35;
+          for (let i = 0; i < STREAK_N; i++) {
+            const sd = streakSeeds[i];
+            sd.f -= streakTravel;
+            if (sd.f < -6) {
+              sd.f += 32;
+              sd.lat = hash11(i, elapsed * 0.01) * 17 - 8.5;
+              sd.h = 0.35 + hash11(i + 7, elapsed * 0.013) * 2.6;
+            }
+            const y = baseY + sd.h;
+            const sx = next.x + fx * sd.f + rx * sd.lat;
+            const sz = next.z + fz * sd.f + rz * sd.lat;
+            const len = 0.7 + Math.min(3.4, s * 0.2);
+            const o = i * 6;
+            streakPos[o] = sx;
+            streakPos[o + 1] = y;
+            streakPos[o + 2] = sz;
+            streakPos[o + 3] = sx + fx * len;
+            streakPos[o + 4] = y;
+            streakPos[o + 5] = sz + fz * len;
+          }
+          (streakGeo.getAttribute("position") as BufferAttribute).needsUpdate = true;
+        } else if (streaks.visible) {
+          streaks.visible = false;
+          streakMat.opacity = 0;
+        }
+        const fovBoost = fxOn
+          ? Math.min(3, Math.max(0, (mph - 28) / 12) * 3) + Math.min(5, Math.max(0, (mph - 42) / 18) * 5)
+          : 0;
+        const fovTarget = (cameraRef.current === "first" ? 70 : 62) + fovBoost;
+        if (Math.abs(camera.fov - fovTarget) > 0.02) {
+          camera.fov += (fovTarget - camera.fov) * Math.min(1, dt * 3.2);
+          camera.updateProjectionMatrix();
+        }
+        host.dataset.fov = camera.fov.toFixed(1);
+        host.dataset.streaks = streaks.visible ? "1" : "0";
+        host.dataset.fx = fxOn ? "on" : "off";
 
         /* Camera: third person by default, optional first person (no rider avatar). */
         const speedFactor = Math.min(1, s / 10);
@@ -930,6 +1226,7 @@ export default function RideYourSetup({
         /* not fatal */
       }
       touchRef.current[key] = true;
+      if (key === "throttle") noteThrottleTap();
     },
     onPointerUp: () => {
       touchRef.current[key] = false;
@@ -1043,6 +1340,15 @@ export default function RideYourSetup({
               >
                 {muted ? "Sound off" : "Sound on"}
               </button>
+              <button
+                type="button"
+                className="ride-btn"
+                onClick={toggleEffects}
+                aria-pressed={effects}
+                aria-label={effects ? "Turn speed effects off" : "Turn speed effects on"}
+              >
+                {effects ? "Effects on" : "Effects off"}
+              </button>
               <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>
                 Exit ride
               </button>
@@ -1057,9 +1363,18 @@ export default function RideYourSetup({
             <span className="ride-speed-top">of {spec.topSpeedMph.toFixed(0)} mph lab top speed</span>
           </div>
 
-          <div className="ride-minimap" aria-label="Local map">
+          <div className="ride-wheelie" ref={wheelieRef} hidden aria-hidden="true">
+            <span className="ride-wheelie-label" ref={wheelieLabelRef}>
+              Coming up
+            </span>
+            <span className="ride-wheelie-track">
+              <i className="ride-wheelie-fill" ref={wheelieFillRef} />
+            </span>
+          </div>
+
+          <div className="ride-minimap" aria-label="City map">
             <canvas ref={minimapRef} width={300} height={300} aria-hidden="true" />
-            <span className="ride-minimap-label">Local streets · dirt lot in tan</span>
+            <span className="ride-minimap-label">City map · amber bridges · dashed tunnel · tan dirt lot</span>
           </div>
 
           {crash && (
@@ -1080,7 +1395,7 @@ export default function RideYourSetup({
             <span><kbd>W</kbd>/<kbd>↑</kbd> throttle</span>
             <span><kbd>S</kbd>/<kbd>↓</kbd>/<kbd>Space</kbd> brake</span>
             <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer</span>
-            <span><kbd>R</kbd> wheelie</span>
+            <span><kbd>W</kbd><kbd>W</kbd> quick double-tap at low speed, hold to balance, brake to lower</span>
             <span><kbd>P</kbd>/<kbd>Esc</kbd> pause</span>
             <span><kbd>C</kbd> camera</span>
             <span><kbd>M</kbd> mute</span>
