@@ -119,7 +119,6 @@ export function NightHero() {
       data-suspects={String(suspects.length)}
     >
       <div className="nc-sky" aria-hidden="true" />
-      <div className="nc-rain" aria-hidden="true" />
       <div className="nc-skyline nc-skyline--left" aria-hidden="true" />
       <div className="nc-skyline nc-skyline--right" aria-hidden="true" />
       <div className="nc-road" aria-hidden="true">
