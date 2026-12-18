@@ -21,7 +21,8 @@ import { pageMeta } from "../config/pages";
 import { LabBookingCTA } from "../components/interactive/LabConversion";
 import { BikeLab3D } from "../components/labs/BikeLab3D";
 import { usePrefs } from "../lib/usePrefs";
-import { useSavedBuild, type SavedBuild } from "../lib/savedBuild";
+import { slotLabel, useSavedBuild, useSavedBuildSlots, type SavedBuild, type SavedBuildSlot } from "../lib/savedBuild";
+import type { BuildChoices } from "../lib/buildModel";
 
 const RideYourSetup = lazy(() => import("../ride/RideYourSetup"));
 
@@ -293,8 +294,16 @@ const PREVIEWS: Record<string, { animation: AnimationKey; fault?: string; label:
 };
 
 /** The Ride Your Setup entry shown in the /labs overview card (BikeLab3D). */
-function RideEntry({ saved, onLaunch }: { saved: SavedBuild; onLaunch: () => void }) {
-  if (!saved.hasBuild) {
+function RideEntry({
+  saved,
+  slots,
+  onLaunch,
+}: {
+  saved: SavedBuild;
+  slots: SavedBuildSlot[];
+  onLaunch: (choices: BuildChoices) => void;
+}) {
+  if (!saved.hasBuild && slots.length === 0) {
     return (
       <div className="bikelab-ride-inner">
         <div className="bikelab-ride-copy">
@@ -315,13 +324,32 @@ function RideEntry({ saved, onLaunch }: { saved: SavedBuild; onLaunch: () => voi
       <div className="bikelab-ride-copy">
         <span className="bikelab-ride-kicker">Playable game</span>
         <strong className="bikelab-ride-title">Ride Your Setup</strong>
-        <p className="bikelab-ride-note">
-          Loads your saved build: <b>{saved.summary}</b>
-        </p>
+        {saved.hasBuild ? (
+          <p className="bikelab-ride-note">
+            Current build: <b>{saved.summary}</b>
+          </p>
+        ) : null}
+        {slots.length ? (
+          <ul className="bikelab-ride-slots" aria-label="Saved builds">
+            {slots.map((s) => (
+              <li key={s.slot}>
+                <button
+                  type="button"
+                  className="btn btn-ghost bikelab-ride-slot-btn"
+                  onClick={() => onLaunch(s.build.choices)}
+                >
+                  Ride {slotLabel(s.slot)}: {s.build.summary}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </div>
-      <button type="button" className="btn btn-primary bikelab-ride-btn" onClick={onLaunch}>
-        <span aria-hidden="true">&#9654;</span> Play Ride Your Setup
-      </button>
+      {saved.hasBuild ? (
+        <button type="button" className="btn btn-primary bikelab-ride-btn" onClick={() => onLaunch(saved.choices)}>
+          <span aria-hidden="true">&#9654;</span> Play Ride Your Setup
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -333,7 +361,8 @@ export function Labs() {
   const active = labId(params.get("lab"));
   const Panel = active ? PANELS[active] : null;
   const savedBuild = useSavedBuild();
-  const [riding, setRiding] = useState(false);
+  const savedSlots = useSavedBuildSlots();
+  const [ridingChoices, setRidingChoices] = useState<BuildChoices | null>(null);
 
   return (
     <div className="page stack stack-4 lab-page">
@@ -346,7 +375,7 @@ export function Labs() {
       <section className="stack stack-2" aria-label="3D e-bike simulator">
         <BikeLab3D
           quality={prefs.quality}
-          rideEntry={<RideEntry saved={savedBuild} onLaunch={() => setRiding(true)} />}
+          rideEntry={<RideEntry saved={savedBuild} slots={savedSlots} onLaunch={setRidingChoices} />}
         />
       </section>
 
@@ -417,9 +446,9 @@ export function Labs() {
         </>
       )}
 
-      {riding && savedBuild.hasBuild && (
+      {ridingChoices && (
         <Suspense fallback={<div className="ride-loading" role="status">Loading the ride…</div>}>
-          <RideYourSetup choices={savedBuild.choices} onExit={() => setRiding(false)} />
+          <RideYourSetup choices={ridingChoices} onExit={() => setRidingChoices(null)} />
         </Suspense>
       )}
     </div>

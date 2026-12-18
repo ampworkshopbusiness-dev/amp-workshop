@@ -407,3 +407,21 @@ html[data-motion="calm"] .bikelab-loading::before {
     text-align: center;
   }
 }
+
+/* Saved build launch list in the overview ride entry. */
+.bikelab-ride-slots {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bikelab-ride-slot-btn {
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: normal;
+}

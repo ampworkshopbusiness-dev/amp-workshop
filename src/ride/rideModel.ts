@@ -41,13 +41,16 @@ export interface RideInput {
 
 export interface RideState {
   speedMps: number;
-  /** Lateral offset from the road centre, metres. */
-  lateralM: number;
-  /** Heading relative to the road, radians. */
+  /** World position of the bike between its wheels, metres. */
+  x: number;
+  z: number;
+  /** World heading, radians. Forward is (sin yaw, 0, -cos yaw). */
+  yaw: number;
+  /** Steering-bar angle relative to the frame, radians. */
   headingRad: number;
   /** Visual lean, radians. */
   leanRad: number;
-  /** Distance ridden, metres. */
+  /** Distance ridden, metres (odometer). */
   distanceM: number;
 }
 
@@ -111,13 +114,17 @@ export function rideSpec(choices: BuildChoices): RideSpec {
   return rideSpecFromPlan(planBuild(choices), choices);
 }
 
-export function createRideState(): RideState {
-  return { speedMps: 0, lateralM: 0, headingRad: 0, leanRad: 0, distanceM: 0 };
+export function createRideState(x = 0, z = 0, yaw = 0): RideState {
+  return { speedMps: 0, x, z, yaw, headingRad: 0, leanRad: 0, distanceM: 0 };
 }
 
 /**
- * One physics step. Pure, so the same inputs always give the same ride and the
- * model can be checked without a browser.
+ * One physics step for free roam. Pure, so the same inputs always give the same ride and
+ * the model can be checked without a browser.
+ *
+ * Steering turns the heading at a speed-sensitive rate: no turning at a standstill and
+ * full authority above ~4 m/s. The forward direction is (sin yaw, 0, -cos yaw), matching
+ * three.js rotation.y = -yaw.
  */
 export function stepRide(state: RideState, input: RideInput, spec: RideSpec, dtRaw: number): RideState {
   const dt = clamp(dtRaw, 0, 0.05);
@@ -135,22 +142,23 @@ export function stepRide(state: RideState, input: RideInput, spec: RideSpec, dtR
   let speed = Math.max(0, v + accel * dt);
   if (speed > spec.topSpeedMps) speed = spec.topSpeedMps;
 
-  /* Steering is speed-sensitive: no turning at a standstill, full authority
-     above ~5 m/s. The heading eases back to straight when the bar is released. */
-  const authority = clamp(speed / 5, 0, 1);
-  const targetHeading = steer * 0.34 * authority;
-  const heading = state.headingRad + (targetHeading - state.headingRad) * Math.min(1, dt * 7);
-  const lateral = clamp(
-    state.lateralM + Math.sin(heading) * speed * dt,
-    -LANE_LIMIT_M,
-    LANE_LIMIT_M,
-  );
+  const authority = clamp(speed / 4, 0, 1);
+  /* Turn rate eases in with speed and tightens slightly at low speed, like a real bike. */
+  const turnRate = 2.1 / (1 + speed * 0.035);
+  const yaw = state.yaw + steer * turnRate * authority * dt;
+  const fx = Math.sin(yaw);
+  const fz = -Math.cos(yaw);
+  const x = state.x + fx * speed * dt;
+  const z = state.z + fz * speed * dt;
+  const heading = state.headingRad + (steer * 0.34 * authority - state.headingRad) * Math.min(1, dt * 7);
   const leanTarget = -steer * authority * 0.38;
   const lean = state.leanRad + (leanTarget - state.leanRad) * Math.min(1, dt * 8);
 
   return {
     speedMps: speed,
-    lateralM: lateral,
+    x,
+    z,
+    yaw,
     headingRad: heading,
     leanRad: lean,
     distanceM: state.distanceM + speed * dt,

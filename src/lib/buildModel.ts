@@ -55,6 +55,10 @@ export interface BuildChoices {
    * listing price back off, which is what the `matches` test below is for.
    */
   batteryId: string | null;
+  /** Tire tread style. Optional so older saved records stay valid; resolved to a default. */
+  treadId?: string;
+  /** Frame/body colour finish. Optional for the same reason. */
+  colorId?: string;
   series: number;
   ampHours: number;
   cruiseMph: number;
@@ -71,6 +75,8 @@ export const BUILD_DEFAULTS: BuildChoices = {
   frameId: "fat-tire",
   sprocketId: null,
   batteryId: null,
+  treadId: "moto",
+  colorId: "steel",
   suspId: "f80",
   series: 13,
   ampHours: 12.8,

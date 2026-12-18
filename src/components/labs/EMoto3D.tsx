@@ -36,6 +36,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import "../../styles/emoto.css";
+import type { BuildChoices } from "../../lib/buildModel";
+import { buildBikeModel, type BikeMatFactory } from "./emotoBuild";
 import {
   clamp,
   prefersStill,
@@ -86,6 +88,8 @@ export interface EMoto3DProps {
   mods?: Partial<EMotoMods>;
   /** Called when the pointer enters or leaves a 3D part (hover highlight). */
   onPartHover?: (part: EMotoPart | null) => void;
+  /** The build shown on the model: frame, tire tread, battery, motor, controller, colour. */
+  choices?: BuildChoices;
 }
 
 const PART_KEYS: EMotoPart[] = ["battery", "motor", "controller", "frame", "suspension", "wheels"];
@@ -162,7 +166,7 @@ function mount(
   canvas: HTMLCanvasElement,
   quality: LabQuality,
   compact: boolean,
-  initial: { highlight: EMotoHighlight; spin: number; mods: EMotoMods },
+  initial: { highlight: EMotoHighlight; spin: number; mods: EMotoMods; choices?: BuildChoices },
   handleRef: { current: Handle | null },
   hoverRef: { current: (part: EMotoPart | null) => void },
 ): () => void {
@@ -245,27 +249,6 @@ function mount(
     return m;
   };
 
-  const frameMat = mk(0x5b6a80, "frame", { metalness: 0.45, roughness: 0.45 });
-  const frameDark = mk(0x39455a, "frame", { metalness: 0.4, roughness: 0.5 });
-  const seatMat = mk(0x232b38, "frame", { roughness: 0.88, metalness: 0.08 });
-  const headMat = mkAccent("hi", "frame", { emissiveIntensity: 0.45 });
-  const tireMat = mk(0x151a22, "wheels", { roughness: 0.92, metalness: 0.06 });
-  const spokeMat = mk(0xaab6c8, "wheels", { metalness: 0.6, roughness: 0.34 });
-  const rimMat = mkAccent("accent", "wheels", { metalness: 0.5, roughness: 0.32, emissiveIntensity: 0.2 });
-  const chainMat = mk(0x2b3038, "wheels", { metalness: 0.55, roughness: 0.45 });
-  const batteryMat = mk(0x2a3648, "battery", { metalness: 0.4, roughness: 0.42 });
-  const batteryTrim = mkAccent("accent", "battery", { metalness: 0.3, roughness: 0.36, emissiveIntensity: 0.28 });
-  const motorMat = mk(0x66748a, "motor", { metalness: 0.5, roughness: 0.38 });
-  const motorTrim = mkAccent("accent", "motor", { metalness: 0.4, roughness: 0.34, emissiveIntensity: 0.28 });
-  const ctrlMat = mk(0x3c4a60, "controller", { metalness: 0.4, roughness: 0.46 });
-  const ctrlTrim = mkAccent("soft", "controller", { metalness: 0.35, roughness: 0.4, emissiveIntensity: 0.24 });
-  /* The shunt plates live on the controller only. Their colour and emissive are
-     owned by applyShuntLook() so the stock box is unchanged until a shunt level is on. */
-  const shuntMat = mk(0x3c4a60, "controller", { metalness: 0.4, roughness: 0.4 });
-  const forkMat = mk(0x7d8ca3, "suspension", { metalness: 0.55, roughness: 0.34 });
-  const forkLower = mk(0x3b4659, "suspension", { metalness: 0.4, roughness: 0.46 });
-  const shockMat = mk(0x8796ad, "suspension", { metalness: 0.55, roughness: 0.36 });
-  const springMat = mkAccent("accent", "suspension", { metalness: 0.4, roughness: 0.36, emissiveIntensity: 0.26 });
   /* Aero kit materials: a glossier, darker blue so the kit reads as added bodywork. */
   const aeroMat = mk(0x2f4d70, "frame", { metalness: 0.55, roughness: 0.28, emissiveIntensity: 0.06 });
   const aeroGlass = mk(0x9fc8e8, "frame", {
@@ -279,26 +262,7 @@ function mount(
   const fanBladeMat = mkAccent("accent", "motor", { metalness: 0.3, roughness: 0.42, emissiveIntensity: 0.3 });
 
   /* ---------------------------------------------------------------- helpers */
-  const up = new T.Vector3(0, 1, 0);
   const xAxis = new T.Vector3(1, 0, 0);
-  const tube = (
-    a: [number, number, number],
-    b: [number, number, number],
-    r: number,
-    m: THREE.Material,
-    parent: THREE.Object3D,
-    seg = 10,
-  ) => {
-    const va = new T.Vector3(...a);
-    const vb = new T.Vector3(...b);
-    const dir = new T.Vector3().subVectors(vb, va);
-    const len = dir.length();
-    const mesh = new T.Mesh(new T.CylinderGeometry(r, r, len, seg), m);
-    mesh.position.copy(va).addScaledVector(dir, 0.5);
-    mesh.quaternion.setFromUnitVectors(up, dir.normalize());
-    parent.add(mesh);
-    return mesh;
-  };
   const box = (
     w: number,
     h: number,
@@ -337,158 +301,24 @@ function mount(
   const bike = new T.Group();
   scene.add(bike);
 
-  /* ---------------------------------------------------------------- wheels */
-  const REAR = { x: -0.76, y: 0.34 };
-  const FRONT = { x: 0.78, y: 0.34 };
-  const tireGeo = new T.TorusGeometry(0.272, 0.062, high ? 10 : 7, high ? 28 : 18);
-  const rimGeo = new T.TorusGeometry(0.222, 0.016, 8, high ? 28 : 18);
-  const hubGeo = new T.CylinderGeometry(0.05, 0.05, 0.17, 12);
-  const knobGeo = new T.BoxGeometry(0.046, 0.054, 0.13);
-
-  const makeWheel = (front: boolean) => {
-    const g = new T.Group();
-    g.userData.part = "wheels";
-    const tire = new T.Mesh(tireGeo, tireMat);
-    g.add(tire);
-    const rim = new T.Mesh(rimGeo, rimMat);
-    g.add(rim);
-    const hub = new T.Mesh(hubGeo, spokeMat);
-    hub.rotation.x = Math.PI / 2;
-    g.add(hub);
-    const spokes = high ? 12 : 8;
-    for (let i = 0; i < spokes; i++) {
-      const a = (i / spokes) * Math.PI * 2;
-      tube([0, 0, 0], [Math.cos(a) * 0.214, Math.sin(a) * 0.214, 0], 0.006, spokeMat, g, 5);
-    }
-    const knobs = high ? 16 : 12;
-    for (let i = 0; i < knobs; i++) {
-      const a = (i / knobs) * Math.PI * 2;
-      const knob = new T.Mesh(knobGeo, tireMat);
-      knob.position.set(Math.cos(a) * 0.318, Math.sin(a) * 0.318, 0);
-      knob.rotation.z = a + Math.PI / 2;
-      g.add(knob);
-    }
-    if (front) {
-      const disc = new T.Mesh(new T.CylinderGeometry(0.105, 0.105, 0.012, 16), spokeMat);
-      disc.rotation.x = Math.PI / 2;
-      disc.position.z = 0.09;
-      g.add(disc);
-    } else {
-      /* Rear sprocket on the chain side. */
-      const sprocket = new T.Mesh(new T.CylinderGeometry(0.095, 0.095, 0.016, 18), chainMat);
-      sprocket.rotation.x = Math.PI / 2;
-      sprocket.position.z = 0.13;
-      g.add(sprocket);
-    }
-    return g;
+  /* ---------------------------------------------------------------- shared bike model */
+  /* Same builder and asset mapping as Ride Your Setup. Choosing a different frame, tire
+     tread, battery, motor, controller or colour rebuilds the model through the effect key. */
+  const matFactory: BikeMatFactory = {
+    solid: (part, hex, o) => mk(hex, part, o as THREE.MeshStandardMaterialParameters),
+    accent: (kind, part, o) => mkAccent(kind, part, o as THREE.MeshStandardMaterialParameters),
   };
-  const wheelR = makeWheel(false);
-  wheelR.position.set(REAR.x, REAR.y, 0);
-  const wheelF = makeWheel(true);
-  wheelF.position.set(FRONT.x, FRONT.y, 0);
-  bike.add(wheelR, wheelF);
-
-  /* ---------------------------------------------------------------- frame */
-  const frameG = new T.Group();
-  frameG.userData.part = "frame";
-  bike.add(frameG);
-
-  const HEAD_TOP: [number, number, number] = [0.47, 1.02, 0];
-  const HEAD_BOT: [number, number, number] = [0.51, 0.86, 0];
-  tube(HEAD_BOT, HEAD_TOP, 0.035, frameMat, frameG, 12); // head tube
-  for (const z of [-0.075, 0.075]) {
-    tube([0.49, 0.86, z], [0.13, 0.44, z], 0.027, frameMat, frameG); // down tube / main spar
-    tube([0.46, 0.95, z], [0.06, 0.88, z], 0.024, frameMat, frameG); // tank rail front
-    tube([0.06, 0.88, z], [-0.44, 0.9, z], 0.024, frameMat, frameG); // seat rail / subframe
-    tube([0.13, 0.44, z], [-0.22, 0.44, z], 0.028, frameMat, frameG); // cradle under the pack
-    tube([-0.22, 0.44, z], [-0.27, 0.53, z], 0.03, frameMat, frameG); // swingarm pivot plate
-    tube([-0.3, 0.88, z], [-0.25, 0.52, z], 0.02, frameMat, frameG); // subframe strut
-    tube([-0.44, 0.9, z], [-0.67, 0.94, z], 0.022, frameMat, frameG); // tail rail
-  }
-  tube([0.13, 0.44, -0.13], [0.13, 0.44, 0.13], 0.022, frameMat, frameG); // bottom cross tube
-  tube([-0.22, 0.44, -0.13], [-0.22, 0.44, 0.13], 0.022, frameMat, frameG);
-  tube([0.46, 0.98, 0], [0.45, 1.09, 0], 0.02, frameMat, frameG); // stem
-  tube([0.45, 1.09, -0.29], [0.45, 1.09, 0.29], 0.016, frameMat, frameG); // handlebar
-  tube([0.45, 1.09, -0.29], [0.45, 1.09, -0.17], 0.028, seatMat, frameG); // grips
-  tube([0.45, 1.09, 0.17], [0.45, 1.09, 0.29], 0.028, seatMat, frameG);
-  box(0.1, 0.062, 0.15, seatMat, 0.5, 1.14, 0, frameG); // display
-  box(0.012, 0.036, 0.11, headMat, 0.552, 1.14, 0, frameG);
-  /* Footpegs near the pivot. */
-  for (const z of [-0.2, 0.2]) {
-    box(0.16, 0.026, 0.04, frameDark, -0.2, 0.43, z, frameG);
-  }
-  /* Flat MX seat. */
-  const seat = box(0.56, 0.075, 0.21, seatMat, -0.13, 0.93, 0, frameG);
-  seat.rotation.z = -0.025;
-  box(0.3, 0.028, 0.22, frameDark, 0.03, 0.43, 0, frameG); // skid plate
-
-  /* Swingarm: twin tapered beams from the pivot to the rear axle. */
-  for (const z of [-0.085, 0.085]) {
-    beam([-0.25, 0.52, z], [-0.76, 0.34, z], 0.042, 0.078, frameMat, frameG);
-  }
-  tube([-0.36, 0.48, -0.085], [-0.36, 0.48, 0.085], 0.022, frameDark, frameG); // swingarm brace
-  tube([-0.62, 0.4, -0.075], [-0.62, 0.4, 0.075], 0.018, frameDark, frameG);
-
-  /* ---------------------------------------------------------------- battery */
-  const battery = new T.Group();
-  battery.userData.part = "battery";
-  bike.add(battery);
-  box(0.44, 0.34, 0.3, batteryMat, 0.0, 0.68, 0, battery);
-  box(0.46, 0.05, 0.32, frameDark, 0.0, 0.87, 0, battery); // tank top / latch
-  box(0.07, 0.028, 0.16, batteryTrim, -0.06, 0.9, 0, battery); // latch handle
-  for (const z of [-0.153, 0.153]) {
-    for (let i = 0; i < 3; i++) {
-      box(0.36, 0.032, 0.014, batteryTrim, 0.0, 0.58 + i * 0.09, z, battery);
-    }
-  }
-  box(0.09, 0.02, 0.31, batteryTrim, 0.0, 0.84, 0, battery);
-
-  /* ---------------------------------------------------------------- motor */
-  const motor = new T.Group();
-  motor.userData.part = "motor";
-  motor.position.set(-0.09, 0.46, 0);
-  bike.add(motor);
-  const can = new T.Mesh(new T.CylinderGeometry(0.15, 0.15, 0.26, 20), motorMat);
-  can.rotation.x = Math.PI / 2;
-  motor.add(can);
-  for (const z of [-0.08, 0, 0.08]) {
-    const fin = new T.Mesh(new T.CylinderGeometry(0.168, 0.168, 0.016, 20), motorMat);
-    fin.rotation.x = Math.PI / 2;
-    fin.position.z = z;
-    motor.add(fin);
-  }
-  const motorRing = new T.Mesh(new T.TorusGeometry(0.1, 0.014, 8, 22), motorTrim);
-  motorRing.position.z = 0.135;
-  motor.add(motorRing);
-  const sprocket = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.02, 16), motorTrim);
-  sprocket.rotation.x = Math.PI / 2;
-  sprocket.position.z = 0.145;
-  motor.add(sprocket);
-  box(0.1, 0.05, 0.3, frameDark, 0.0, 0.33, 0, motor); // lower motor guard
-
-  /* Simple chain runs between the motor sprocket and the rear sprocket. */
-  const chainG = new T.Group();
-  chainG.userData.part = "wheels";
-  bike.add(chainG);
-  beam([-0.09, 0.52, 0.145], [-0.76, 0.435, 0.13], 0.014, 0.022, chainMat, chainG);
-  beam([-0.09, 0.4, 0.145], [-0.76, 0.245, 0.13], 0.014, 0.022, chainMat, chainG);
-
-  /* ---------------------------------------------------------------- controller */
-  const controller = new T.Group();
-  controller.userData.part = "controller";
-  controller.position.set(0.06, 0.91, 0);
-  bike.add(controller);
-  box(0.28, 0.085, 0.22, ctrlMat, 0, 0, 0, controller);
-  for (const z of [-0.113, 0.113]) {
-    box(0.22, 0.018, 0.008, ctrlTrim, 0, -0.02, z, controller);
-    box(0.22, 0.018, 0.008, ctrlTrim, 0, 0.02, z, controller);
-  }
-  /* Shunt plates sit on both sides of the controller box: mild amber-red, medium
-     deep red, aggressive vivid red. Only these plates change with the shunt mod. */
-  for (const z of [-0.124, 0.124]) {
-    box(0.2, 0.05, 0.016, shuntMat, 0, 0, z, controller);
-  }
-  box(0.03, 0.07, 0.16, shuntMat, 0.148, 0, 0, controller);
+  const built = buildBikeModel(T, matFactory, initial.choices, { quality: high ? "high" : "low" });
+  bike.add(built.root);
+  const wheelR = built.rearWheel;
+  const wheelF = built.frontWheel;
+  const REAR = { x: built.rearAxleX, y: built.wheelRadius };
+  const FRONT = { x: built.frontAxleX, y: built.wheelRadius };
+  const fairLight = built.fairLight;
+  const fairMedium = built.fairMedium;
+  const fairHeavy = built.fairHeavy;
+  const shuntMat = built.shuntMat as THREE.MeshStandardMaterial;
+  const headMat = mkAccent("hi", "frame", { emissiveIntensity: 0.45 });
 
   /* ---------------------------------------------------------------- cooling fans */
   const fans = new T.Group();
@@ -549,66 +379,6 @@ function mount(
     fans.add(g);
   }
 
-  /* ---------------------------------------------------------------- suspension */
-  const susp = new T.Group();
-  susp.userData.part = "suspension";
-  bike.add(susp);
-  for (const z of [-0.078, 0.078]) {
-    tube([0.448, 1.0, z], [0.66, 0.56, z], 0.03, forkMat, susp); // upper fork (inverted)
-    tube([0.66, 0.56, z], [FRONT.x, FRONT.y, z], 0.025, forkLower, susp); // lower fork
-  }
-  box(0.11, 0.045, 0.25, forkMat, 0.452, 0.985, 0, susp); // top clamp
-  box(0.07, 0.036, 0.24, forkMat, 0.425, 0.9, 0, susp); // lower clamp
-  /* Rear shock: runs from the under-seat mount down to the swingarm linkage. */
-  const shockA = new T.Vector3(-0.02, 0.86, 0);
-  const shockB = new T.Vector3(-0.32, 0.48, 0);
-  tube([shockA.x, shockA.y, 0], [shockB.x, shockB.y, 0], 0.034, shockMat, susp);
-  const shockDir = new T.Vector3().subVectors(shockB, shockA).normalize();
-  const shockQ = new T.Quaternion().setFromUnitVectors(up, shockDir);
-  for (let i = 0; i < 7; i++) {
-    const t = 0.16 + i * 0.1;
-    const collar = new T.Mesh(new T.CylinderGeometry(0.058, 0.058, 0.026, 14), springMat);
-    collar.position.copy(shockA).lerp(shockB, t);
-    collar.quaternion.copy(shockQ);
-    susp.add(collar);
-  }
-  /* Linkage arm between shock and swingarm. */
-  tube([-0.32, 0.48, 0.1], [-0.36, 0.48, 0.1], 0.018, shockMat, susp);
-  tube([-0.32, 0.48, -0.1], [-0.36, 0.48, -0.1], 0.018, shockMat, susp);
-
-  /* ---------------------------------------------------------------- stock removable parts */
-  /* The baseline bike's plastics. Weight reduction removes these in stages while
-     the frame, battery, motor and wheels stay put. The aero kit is separate. */
-  const fairLight = new T.Group(); // kickstand + rear rack / tail extension
-  fairLight.userData.part = "frame";
-  bike.add(fairLight);
-  {
-    const stand = box(0.028, 0.38, 0.028, frameDark, -0.06, 0.21, 0.12, fairLight);
-    stand.rotation.z = 0.38;
-    box(0.26, 0.026, 0.16, frameDark, -0.7, 0.965, 0, fairLight).rotation.z = -0.14; // rear rack
-    box(0.05, 0.08, 0.03, frameDark, -0.58, 0.93, 0, fairLight); // rack post
-  }
-  const fairMedium = new T.Group(); // number plate shroud + side shrouds
-  fairMedium.userData.part = "frame";
-  bike.add(fairMedium);
-  {
-    box(0.05, 0.18, 0.2, frameMat, 0.57, 0.94, 0, fairMedium); // headlight / number plate
-    box(0.02, 0.085, 0.12, headMat, 0.598, 0.94, 0, fairMedium); // lens
-    for (const z of [-0.17, 0.17]) {
-      const shroud = box(0.2, 0.27, 0.028, frameMat, 0.27, 0.8, z, fairMedium);
-      shroud.rotation.z = 0.48;
-    }
-  }
-  const fairHeavy = new T.Group(); // fenders
-  fairHeavy.userData.part = "frame";
-  bike.add(fairHeavy);
-  {
-    const ff = box(0.38, 0.028, 0.17, frameMat, 0.72, 0.77, 0, fairHeavy);
-    ff.rotation.z = -0.32;
-    const rf = box(0.34, 0.028, 0.16, frameMat, -0.63, 0.86, 0, fairHeavy);
-    rf.rotation.z = 0.26;
-  }
-
   /* ---------------------------------------------------------------- aero kit */
   /* A separate added fairing set: stays visible when weight reduction is on too. */
   const aeroKit = new T.Group();
@@ -618,7 +388,6 @@ function mount(
   const aeroBase = new T.Group(); // fairing + windscreen (level 15+)
   aeroKit.add(aeroBase);
   {
-    /* Streamlined nose cone + upper fairing, flatter than a ball so it reads as bodywork. */
     const cowl = new T.Mesh(new T.SphereGeometry(0.13, 16, 12), aeroMat);
     cowl.scale.set(1.8, 0.76, 1.2);
     cowl.position.set(0.51, 0.97, 0);
@@ -631,10 +400,10 @@ function mount(
     fairBody.rotation.z = 0.25;
     const screen = box(0.025, 0.28, 0.3, aeroGlass, 0.55, 1.22, 0, aeroBase);
     screen.rotation.z = -0.4;
-    box(0.012, 0.03, 0.22, headMat, 0.655, 0.99, 0, aeroBase); // nose accent strip
-    beam([0.36, 0.52, 0], [0.08, 0.39, 0], 0.28, 0.04, aeroMat, aeroBase); // belly pan
+    box(0.012, 0.03, 0.22, headMat, 0.655, 0.99, 0, aeroBase);
+    beam([0.36, 0.52, 0], [0.08, 0.39, 0], 0.28, 0.04, aeroMat, aeroBase);
   }
-  const aeroSide = new T.Group(); // side aero panels (level 28+)
+  const aeroSide = new T.Group();
   aeroKit.add(aeroSide);
   {
     for (const z of [-0.185, 0.185]) {
@@ -643,7 +412,7 @@ function mount(
       box(0.34, 0.022, 0.012, headMat, -0.02, 0.78, z + (z > 0 ? 0.017 : -0.017), aeroSide);
     }
   }
-  const aeroFull = new T.Group(); // wheel covers + tail fairing (level 40)
+  const aeroFull = new T.Group();
   aeroKit.add(aeroFull);
   {
     for (const w of [REAR, FRONT]) {
@@ -1090,6 +859,7 @@ export function EMoto3D({
   className,
   mods,
   onPartHover,
+  choices,
 }: EMoto3DProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1098,6 +868,13 @@ export function EMoto3D({
   const spinRef = useRef(clamp(Number(spin) || 0, 0, 100));
   const modsRef = useRef<EMotoMods>({ ...NO_MODS, ...mods });
   const hoverCbRef = useRef(onPartHover);
+  const choicesRef = useRef<BuildChoices | undefined>(choices);
+  choicesRef.current = choices;
+  const c = choices;
+  const buildKey = [
+    c?.frameId, c?.wheelId, c?.frontWheelId, c?.treadId, c?.colorId, c?.batteryId,
+    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.suspId,
+  ].join("|");
   const [fallback, setFallback] = useState(false);
   const [hovered, setHovered] = useState<EMotoPart | null>(null);
 
@@ -1158,7 +935,7 @@ export function EMoto3D({
           canvas,
           quality,
           compact,
-          { highlight: highlightRef.current, spin: spinRef.current, mods: modsRef.current },
+          { highlight: highlightRef.current, spin: spinRef.current, mods: modsRef.current, choices: choicesRef.current },
           handleRef,
           hoverBridgeRef,
         );
@@ -1176,7 +953,9 @@ export function EMoto3D({
       cancelled = true;
       cleanup?.();
     };
-  }, [quality, compact]);
+    // The visual key rebuilds the shared model when a part choice changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quality, compact, buildKey]);
 
   useEffect(() => {
     handleRef.current?.setHighlight(highlight);
