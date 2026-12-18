@@ -918,7 +918,7 @@ body:has(.nc-stage) .awsh-brand {
 }
 body:has(.nc-stage) .awsh-brand svg {
   width: 24px;
-  height: 31px;
+  height: 24px;
 }
 body:has(.nc-stage) .awsh-bar .awsh-nav {
   margin-left: auto;
@@ -932,46 +932,19 @@ body:has(.nc-stage) .awsh-call,
 body:has(.nc-stage) .awsh-cta {
   order: -1;
 }
+/* The header strip is plain text everywhere now, including here. On this block it sits on
+   a lit sky, so it gets a brighter rest colour than the `--muted` token; the box, the
+   border and the pill glow are gone with the shared nav rules in index.css. */
 body:has(.nc-stage) .awsh-nav .tab {
-  min-height: 33px;
-  height: 33px;
-  margin-top: 8px;
-  padding: 0 12px;
-  gap: 0;
-  border-radius: 4px;
-  background: rgba(2, 16, 38, 0.28);
-  border: 1px solid rgba(226, 228, 232, 0.66);
-  color: #f2f4f7;
-  font-family: "Inter", system-ui, sans-serif;
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.25px;
-  text-transform: none;
+  color: rgba(238, 240, 243, 0.72);
+  font-size: 15.5px;
 }
-body:has(.nc-stage) .awsh-nav .tab:hover {
-  border-color: var(--nc-amber);
+body:has(.nc-stage) .awsh-nav .tab:hover,
+body:has(.nc-stage) .awsh-nav .tab[aria-current="page"] {
   color: #fff;
-  background: rgba(2, 16, 38, 0.6);
 }
-body:has(.nc-stage) .awsh-nav .tab-dot {
-  display: none;
-}
-/* The account badge keeps its icon and gains the label it already carries as its
-   accessible name, so the comp's fifth pill is a word rather than a glyph. */
-body:has(.nc-stage) .awsh-nav .tab-account {
-  width: auto;
-  height: 33px;
-  padding: 0 12px;
-  gap: 0;
-  justify-content: center;
-  border-radius: 4px;
-}
-/* The comp's fifth pill is the word alone; the person mark stays on every other page. */
-body:has(.nc-stage) .awsh-nav .tab-account svg {
-  display: none;
-}
-body:has(.nc-stage) .awsh-nav .tab-account .tab-account-label {
-  display: inline;
+body:has(.nc-stage) .awsh-nav .tab[aria-current="page"] {
+  text-decoration-color: var(--nc-amber);
 }
 body:has(.nc-stage) .awsh-call,
 body:has(.nc-stage) .awsh-cta {
