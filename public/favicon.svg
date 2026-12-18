@@ -1,18 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <!-- Favicon cut: the hex nut with the bolt knocked out, no shear. The sheared master in
-       brand/mark.svg loses the bolt below ~28px, which is most of the places a favicon shows up.
-       Fill is the site's default accent (design-system.css line 20) because the owner picked blue
-       over volt green on 2026-12-18.
-       No double hyphens in this comment, ever: a .svg loaded as an image is parsed as XML, where a
-       double hyphen is illegal, and the whole file then fails to render - which is how the tab icon
-       went blank on 2026-12-18 after a comment naming a CSS custom property was added here.
-       The tile is square, not rounded: a rounded rect leaves the four corners transparent, and a tab
-       bar paints whatever is behind them - measured at 16px over white, every corner came back 98%
-       white. The rounding belongs to the app-icon cuts (`brand/avatar.svg`), where the platform
-       supplies its own mask. -->
-  <rect width="64" height="64" fill="#061014"/>
-  <g transform="translate(32 32) scale(0.92) translate(-32 -32)">
-    <path fill="#60a5fa" fill-rule="evenodd"
-      d="M4 32 18 8h28l14 24-14 24H18z M34.16 10.4 19.04 36.32 28.76 36.32 25.52 53.6 44.96 25.52 34.16 25.52 38.48 10.4Z"/>
-  </g>
+  <!-- Favicon cut: the hex nut with the bolt knocked out, no shear, and no tile behind it -
+       the owner asked for the dark square gone on 2026-12-18, so the mark carries the icon and
+       the tab bar supplies the background. The bolt is a hole, not a painted shape: the path is
+       one even-odd fill of hex plus bolt, so it reads as a light bolt on a light bar and a dark
+       bolt on a dark bar. The sheared master in brand/mark.svg loses the bolt below ~28px, which
+       is most of the places a favicon shows up, so this cut stays unsheared.
+       Fill is the site's default accent (design-system.css line 20), blue over volt green per the
+       owner on 2026-12-18.
+       Two rules for this file. No double hyphens in the comment: a .svg loaded as an image is
+       parsed as XML, where they are illegal, and the whole file then fails to render. And the PNG
+       and ICO cuts made from it must be captured with a transparent backdrop, not painted on a
+       white page - that is how the exported icon came back with literal white corners. Both are
+       measured, not guessed; see .scratch/pixaudit.cjs and .scratch/tabmock.html. -->
+  <path fill="#60a5fa" fill-rule="evenodd" transform="translate(32 32) scale(0.92) translate(-32 -32)"
+    d="M4 32 18 8h28l14 24-14 24H18z M34.16 10.4 19.04 36.32 28.76 36.32 25.52 53.6 44.96 25.52 34.16 25.52 38.48 10.4Z"/>
 </svg>
