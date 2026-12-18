@@ -208,20 +208,27 @@ export function stepVertical(
   if (state.grounded) {
     const climbVy = (groundY - state.y) / dt;
     const drop = state.y - groundY;
-    /* A smooth mound has zero slope at its peak, so the frame-to-frame climb speed is
-       already small there. Just past the crest (a small drop after positive climb) a fast
-       bike leaves the ground: carry an upward kick proportional to speed, capped so the
-       hop stays gentle. Curb steps (large drop in one frame) never trigger this. */
-    if (drop > 0.0015 && drop <= 0.12 && state.vy > 0.02 && speedMps > 4) {
-      const vy = Math.max(state.vy, Math.min(3.6, speedMps * 0.32)) - GRAVITY * dt;
-      const y = state.y + vy * dt;
-      return { state: { y, vy, grounded: false }, landing: 0 };
+    /* Launch from a real upward slope or ramp lip: while climbing, the stored vertical
+       speed is the slope's own climb speed (height change per second). When the ground
+       then falls away faster than the arc, carry that speed into the air. No kick is
+       invented from speed alone, so flat ground and gentle mounds never launch. Small
+       curb steps fail the climb test and steep walls are clamped below. */
+    const slopeVy = clamp(climbVy, -12, 12);
+    if (
+      drop > 0.05 &&
+      drop > state.vy * dt * 2.5 &&
+      state.vy > 0.6 &&
+      state.vy <= 12 &&
+      speedMps > 2
+    ) {
+      const vy = Math.min(12, state.vy);
+      return { state: { y: state.y + vy * dt, vy, grounded: false }, landing: 0 };
     }
     /* Steep drops the bike cannot follow are clamped instead of launching sideways. */
     if (drop > 0.35) {
       return { state: { y: groundY, vy: 0, grounded: true }, landing: 0 };
     }
-    return { state: { y: groundY, vy: clamp(climbVy, -8, 8), grounded: true }, landing: 0 };
+    return { state: { y: groundY, vy: slopeVy, grounded: true }, landing: 0 };
   }
 
   const vy = state.vy - GRAVITY * dt;

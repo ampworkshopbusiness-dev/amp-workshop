@@ -9,6 +9,8 @@
 import { useEffect, useRef, useState } from "react";
 import "../../styles/emoto.css";
 import { clamp, prefersStill, readAccentColors, watchAccent, webglSupported, type AccentColors, type LabQuality } from "./webgl";
+import { controllerFinish, motorFinish } from "./emotoBuild";
+import { controllers, motorKits } from "../../data/builds";
 
 type Three = typeof import("three");
 import type * as THREE from "three";
@@ -19,7 +21,19 @@ export interface Motor3DProps {
   quality?: LabQuality;
   label?: string;
   className?: string;
+  /** Selected hardware: changes the motor shell and adds the matching controller box. */
+  motorId?: string;
+  controllerId?: string;
 }
+
+const hashStr = (s: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+};
 
 /** Flat 2D motor: shell, copper windings, shaft. Shown when WebGL is unavailable. */
 function Motor2D() {
@@ -73,6 +87,7 @@ function mount(
   quality: LabQuality,
   initialSpin: number,
   handleRef: { current: Handle | null },
+  hardware: { motorId?: string; controllerId?: string } = {},
 ): () => void {
   const high = quality === "high";
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 1.8 : 1));
@@ -131,6 +146,14 @@ function mount(
   const motorG = new T.Group();
   motorG.position.y = 0.44;
   scene.add(motorG);
+  /* Selected hardware: shell finish follows the motor brand and the shell size follows
+     the kit family (a mid-drive can vs a hub can), never the wattage rating alone. */
+  const selKit = motorKits.find((k) => k.id === hardware.motorId);
+  if (selKit) {
+    shellMat.color.setHex(motorFinish(selKit.brand, selKit.kind));
+    const sizeK = (selKit.kind === "mid" ? 0.95 : 0.87) + hashStr(selKit.id) * 0.13;
+    motorG.scale.setScalar(sizeK);
+  }
 
   /* Stator: core, windings, shaft, phase wires. */
   const core = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.24, 20), darkMat);
@@ -210,6 +233,32 @@ function mount(
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.025;
   scene.add(ring);
+
+  /* Controller module: shown when a controller is selected. Its case length and fin
+     count follow the controller's current class and brand. */
+  const extraMats: THREE.Material[] = [];
+  const selCtrl = controllers.find((c) => c.id === hardware.controllerId);
+  if (selCtrl) {
+    const cMat = new T.MeshStandardMaterial({ color: controllerFinish(selCtrl.brand), metalness: 0.5, roughness: 0.42 });
+    const finMat = new T.MeshStandardMaterial({ color: 0x9aa6b5, metalness: 0.7, roughness: 0.3 });
+    extraMats.push(cMat, finMat);
+    const lenK = clamp(0.84 + ((selCtrl.batteryAmps - 30) / 450) * 0.36, 0.84, 1.2);
+    const depK = clamp(0.9 + ((selCtrl.phaseAmps - 60) / 500) * 0.2, 0.9, 1.12);
+    const ctrlG = new T.Group();
+    ctrlG.position.set(-0.46, -0.16, 0.34);
+    const body = new T.Mesh(new T.BoxGeometry(0.5 * lenK, 0.2 * depK, 0.26), cMat);
+    ctrlG.add(body);
+    const cap = new T.Mesh(new T.BoxGeometry(0.04, 0.16 * depK, 0.22), darkMat);
+    cap.position.set(-0.27 * lenK, 0, 0);
+    ctrlG.add(cap);
+    const finCount = 4 + Math.floor(selCtrl.phaseAmps / 100);
+    for (let i = 0; i < finCount; i++) {
+      const fin = new T.Mesh(new T.BoxGeometry(0.028, 0.05, 0.2), finMat);
+      fin.position.set(-0.25 * lenK + (0.5 * lenK * (i + 0.5)) / finCount, 0.12 * depK, 0);
+      ctrlG.add(fin);
+    }
+    scene.add(ctrlG);
+  }
 
   /* ---------------------------------------------------------------- state */
   let spinTarget = clamp(initialSpin, 0, 100);
@@ -426,7 +475,7 @@ function mount(
       const mesh = obj as import("three").Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
     });
-    const mats = new Set<THREE.Material>([shellMat, shellInnerMat, steelMat, darkMat, copperMat, accentMat, hiMat, softMat, ringMat]);
+    const mats = new Set<THREE.Material>([shellMat, shellInnerMat, steelMat, darkMat, copperMat, accentMat, hiMat, softMat, ringMat, ...extraMats]);
     mats.forEach((m) => m.dispose());
     (ground.material as THREE.Material).dispose();
     ring.geometry.dispose();
@@ -435,7 +484,7 @@ function mount(
   };
 }
 
-export function Motor3D({ spin = 0, quality = "high", label = "3D electric motor", className }: Motor3DProps) {
+export function Motor3D({ spin = 0, quality = "high", label = "3D electric motor", className, motorId, controllerId }: Motor3DProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const handleRef = useRef<Handle | null>(null);
@@ -480,7 +529,7 @@ export function Motor3D({ spin = 0, quality = "high", label = "3D electric motor
         return;
       }
       try {
-        cleanup = mount(T, renderer, stage, canvas, quality, spinRef.current, handleRef);
+        cleanup = mount(T, renderer, stage, canvas, quality, spinRef.current, handleRef, { motorId, controllerId });
       } catch {
         try {
           renderer.dispose();
@@ -494,7 +543,9 @@ export function Motor3D({ spin = 0, quality = "high", label = "3D electric motor
       cancelled = true;
       cleanup?.();
     };
-  }, [quality]);
+    // Hardware ids rebuild the drawing; tuning values alone never do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quality, motorId, controllerId]);
 
   useEffect(() => {
     handleRef.current?.setSpin(clamp(Number(spin) || 0, 0, 100));

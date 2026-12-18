@@ -380,6 +380,8 @@ export function TuningLab() {
                 spin={Number(throttle) || 0}
                 quality={prefs.quality}
                 label={copy.labs.tuning.sceneLabel}
+                motorId={cfg.motorId}
+                controllerId={cfg.controllerId}
               />
               {/* Measured figures, printed under the drawing on phones, along its lower edge above 640px. */}
               <div className="lab-scene-strip">

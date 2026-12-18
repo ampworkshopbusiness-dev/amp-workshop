@@ -312,8 +312,13 @@ function mount(
   bike.add(built.root);
   const wheelR = built.rearWheel;
   const wheelF = built.frontWheel;
-  const REAR = { x: built.rearAxleX, y: built.wheelRadius };
-  const FRONT = { x: built.frontAxleX, y: built.wheelRadius };
+  /* The dirt frame swaps to the real Ultra Bee assembly (wheel centres sit at y=0.3175
+     with a 0.3175 m tyre radius); other frames keep the procedural dimensions. */
+  const realDirt = !!built.root.userData.realDirt;
+  const WHEEL_C = realDirt ? 0.3175 : built.wheelRadius;
+  const WHEEL_COVER_R = realDirt ? 0.33 : 0.205;
+  const REAR = { x: built.rearAxleX, y: WHEEL_C };
+  const FRONT = { x: built.frontAxleX, y: WHEEL_C };
   const fairLight = built.fairLight;
   const fairMedium = built.fairMedium;
   const fairHeavy = built.fairHeavy;
@@ -328,8 +333,8 @@ function mount(
   const fanBlades: THREE.Object3D[] = [];
   const FAN_R = 0.125;
   const fanPlaces: [number, number, number][] = [
-    [-0.09, 0.46, 0.17],
-    [-0.09, 0.46, -0.17],
+    [-0.09, realDirt ? 0.4 : 0.46, 0.17],
+    [-0.09, realDirt ? 0.4 : 0.46, -0.17],
   ];
   for (const [fx, fy, fz] of fanPlaces) {
     const g = new T.Group();
@@ -417,11 +422,11 @@ function mount(
   {
     for (const w of [REAR, FRONT]) {
       for (const z of [-0.1, 0.1]) {
-        const cover = new T.Mesh(new T.CylinderGeometry(0.205, 0.205, 0.014, 22), aeroMat);
+        const cover = new T.Mesh(new T.CylinderGeometry(WHEEL_COVER_R, WHEEL_COVER_R, 0.014, 22), aeroMat);
         cover.rotation.x = Math.PI / 2;
         cover.position.set(w.x, w.y, z);
         aeroFull.add(cover);
-        const ring = new T.Mesh(new T.TorusGeometry(0.205, 0.008, 6, 24), headMat);
+        const ring = new T.Mesh(new T.TorusGeometry(WHEEL_COVER_R, 0.008, 6, 24), headMat);
         ring.position.set(w.x, w.y, z + (z > 0 ? 0.012 : -0.012));
         aeroFull.add(ring);
       }
@@ -540,10 +545,12 @@ function mount(
   const applyMods = () => {
     /* Shunt: controller plates only. */
     applyShuntLook();
-    /* Weight reduction: stock removable parts disappear in stages. */
+    /* Weight reduction: stock removable parts disappear in stages. The aero kit
+       replaces the stock bodywork on the real bike, so the old panels step aside. */
+    const aeroSwap = realDirt && mods.aero >= 15;
     fairLight.visible = !(mods.weight >= 10);
-    fairMedium.visible = !(mods.weight >= 20);
-    fairHeavy.visible = !(mods.weight >= 30);
+    fairMedium.visible = !(mods.weight >= 20) && !aeroSwap;
+    fairHeavy.visible = !(mods.weight >= 30) && !aeroSwap;
     /* Cooling: fans appear at the motor / controller. */
     fans.visible = mods.cooling > 0;
     /* Aero: distinct fairing kit replaces the stock bodywork look. */
@@ -1049,7 +1056,17 @@ export function EMoto3D({
           </>
         )}
       </div>
-      {fallback ? <p className="emoto3d-hint">Still view - 3D is off on this device.</p> : null}
+      {fallback ? (
+        <p className="emoto3d-hint">Still view - 3D is off on this device.</p>
+      ) : (
+        <p className="emoto3d-hint emoto3d-credit">
+          Bike model:{" "}
+          <a href="https://skfb.ly/pNRnI" target="_blank" rel="noopener noreferrer">
+            &ldquo;Electric off-road dirt bike&rdquo; by Macai140
+          </a>
+          , CC BY 4.0. Split into parts, decimated and recoloured for this site.
+        </p>
+      )}
     </div>
   );
 }

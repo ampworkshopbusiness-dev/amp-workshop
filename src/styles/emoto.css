@@ -187,6 +187,18 @@
   color: var(--muted, #a5b3c6);
 }
 
+.emoto3d-credit {
+  margin-top: 6px;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+.emoto3d-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* ---- compact 3D motor (Tune for Speed) ---------------------------------- */
 
 .motor3d {

@@ -40,6 +40,8 @@ export interface RideAudio {
   landing(strength: number): void;
   /** One-shot crash impact, separate from the jump-landing thud. */
   crash(strength: number): void;
+  /** Tyre screech level 0..1 while hard braking on pavement; 0 fades it out. */
+  setSkid(level: number): void;
   setMuted(m: boolean): void;
   dispose(): void;
   readonly muted: boolean;
@@ -436,6 +438,39 @@ export function createRideAudio(): RideAudio {
     };
   }
 
+  /* Skid screech: one looped noise source through a band-pass, created on first use
+     and faded by gain only. Pause and mute already drop the master gain to zero. */
+  let skidSrc: AudioBufferSourceNode | null = null;
+  let skidGain: GainNode | null = null;
+  function setSkid(level: number): void {
+    if (disposed || !ctx || !master || !noiseBuffer) return;
+    if (!started || ctx.state !== "running") return;
+    if (!skidSrc) {
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        src.loop = true;
+        const bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = 1750;
+        bp.Q.value = 1.4;
+        const g = ctx.createGain();
+        g.gain.value = 0.0001;
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(master);
+        src.start();
+        skidSrc = src;
+        skidGain = g;
+      } catch {
+        return;
+      }
+    }
+    if (!skidGain) return;
+    const want = paused || muted ? 0 : clamp(level, 0, 1) * 0.22;
+    skidGain.gain.setTargetAtTime(Math.max(0.0001, want), ctx.currentTime, 0.04);
+  }
+
   function update(f: RideAudioFrame): void {
     if (disposed) return;
     const wantPaused = !!f.paused;
@@ -526,6 +561,7 @@ export function createRideAudio(): RideAudio {
     update,
     landing,
     crash,
+    setSkid,
     setMuted,
     dispose,
     get muted() {

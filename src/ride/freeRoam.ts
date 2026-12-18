@@ -1,294 +1,93 @@
 /**
  * Free-roam city world for Ride Your Setup.
  *
- * A finite, hand-laid city inspired by a downtown river district: seven north-south and
- * seven east-west streets form 49 learnable junctions and 36 blocks (downtown towers in
- * the middle, mid-rise around them, parks and a riverside canal to the south). Two
- * memorable crossings: an arched bridge on the central street over the canal, and a
- * sunken tunnel under a plaza on the east side. Every junction is a real four-way
- * choice, the city has a fixed edge (a low concrete barrier at the limit), and the road
- * network never changes: turn around and the same streets are there.
+ * A finite city of 30 x 30 tiles (64 m blocks; 1960 m x 1960 m inside the limit barrier),
+ * laid out by ./city/layout.ts: a downtown core with a landmark tower, a canal district
+ * with bridges on every north-south street (arched on the central street), a sunken
+ * tunnel, an elevated freeway with graded ramps and a playable street beneath it, sand
+ * ramps, parks, campus, stadium and outer neighbourhoods.
  *
- * Traffic is route based, not chunk based. A fixed, bounded set of cars (sedans, SUVs,
- * vans and a couple of police cars), cyclists and pedestrians moves continuously along
- * the network and around block sidewalks. Nothing respawns in view, nothing despawns
- * when the player turns around, and no vehicles are motorcycles.
- *
- * Surfaces: road, sidewalk, canal bridge decks and the tunnel floor all come from the
- * same pure height/surface functions the renderer and the ride physics share.
+ * Streaming: lights, sky and ground are static; the road network is a handful of shared
+ * instanced meshes (a few draw calls for the whole city); the heavy block content
+ * (buildings, windows, trees, lamps, tufts, landmarks) is built per 64 m chunk around the
+ * player (5 x 5 = 25 chunks at most) and disposed when the player leaves. The traffic
+ * module (./city/traffic.ts) keeps its fixed population alive across the whole city and
+ * recycles actors only when they are far outside the view.
  */
 import type * as THREE from "three";
+import {
+  BLOCKS,
+  CHUNK_SIZE,
+  CITY_BOUND,
+  CITY_LINES,
+  COIN_R,
+  DIRT_LOTS,
+  FREEWAY,
+  GRID_N,
+  LOT_TOP,
+  RAMPS,
+  ROAD_HALF,
+  ROAD_TOP,
+  STADIUM_SPOT,
+  TOWER_SPOT,
+  TUNNEL_FLAT1,
+  TUNNEL_FLAT2,
+  TUNNEL_X,
+  TUNNEL_Z1,
+  TUNNEL_Z2,
+  WALK_TOP,
+  WALK_W,
+  CANAL_Z1,
+  CANAL_Z2,
+  WATER_Y,
+  allObstacles,
+  blockIndex,
+  blockPlan,
+  bridgeHeight,
+  collidesAt,
+  coreJunctionLamps,
+  districtAt,
+  freewayColumnZs,
+  freewayY,
+  heightAtPoint,
+  minimapData,
+  obstaclesNear,
+  outOfBounds,
+  inWaterAt,
+  surfaceAtPoint,
+  type DirtMound,
+  type MinimapData,
+  type SandRamp,
+  type SurfaceKind,
+  type TrafficCounts,
+  type Obstacle,
+  type FreeWorld,
+} from "./city/layout";
+import { createTraffic } from "./city/traffic";
 
-export const CHUNK_SIZE = 64;
-const ROAD_HALF = 4.2;
-const WALK_W = 2.0;
-const SETBACK = 8.5;
-const WALK_TOP = 0.16;
-const LOT_TOP = 0.04;
-const ROAD_TOP = 0.03;
-const COIN_R = 1.25;
+export {
+  CHUNK_SIZE,
+  CITY_LINES,
+  CITY_BOUND,
+  DIRT_LOTS,
+  FREEWAY,
+  RAMPS,
+  type SurfaceKind,
+  type MinimapRoad,
+  type MinimapIntersection,
+  type MinimapData,
+  type TrafficCounts,
+  type FreeWorld,
+  type Obstacle,
+  type TrafficNear,
+  type SandRamp,
+} from "./city/layout";
 
-/** Street grid lines, metres. Seven lines on each axis, 64 m apart. */
-export const CITY_LINES = [-192, -128, -64, 0, 64, 128, 192];
-/** Reachable limits: the barrier sits at BOUND, a half block beyond the outer street. */
-export const CITY_BOUND = 212;
-/* Canal runs east-west between the last two street rows. */
-const CANAL_Z1 = 144;
-const CANAL_Z2 = 176;
-const WATER_Y = -1.5;
-/* Sunken tunnel on the east street, between two junctions, under a plaza deck. */
-const TUNNEL_X = 64;
-const TUNNEL_Z1 = 76;
-const TUNNEL_Z2 = 116;
-const TUNNEL_FLAT1 = 84;
-const TUNNEL_FLAT2 = 108;
-const TUNNEL_DEPTH = 3.2;
-const TUNNEL_RAMP = 8;
+type Scene3D = THREE.Scene;
+type Matrix4 = THREE.Matrix4;
 
-export type SurfaceKind = "road" | "dirt" | "walk" | "grass";
-
-export interface Collider {
-  x: number;
-  z: number;
-  hx: number;
-  hz: number;
-}
-
-export interface DirtMound {
-  x: number;
-  z: number;
-  r: number;
-  h: number;
-}
-
-export interface DirtLot {
-  id: string;
-  x1: number;
-  z1: number;
-  x2: number;
-  z2: number;
-  mounds: DirtMound[];
-}
-
-const DIRT_LOT: DirtLot = {
-  id: "dirt-core",
-  x1: 8.5,
-  z1: 8.5,
-  x2: 56,
-  z2: 56,
-  mounds: [
-    { x: 18, z: 16.5, r: 7.0, h: 1.8 },
-    { x: 36, z: 34, r: 6.0, h: 1.5 },
-    { x: 20, z: 42, r: 4.4, h: 1.05 },
-  ],
-};
-
-export const DIRT_LOTS: DirtLot[] = [DIRT_LOT];
-
-export interface MinimapRoad {
-  x1: number;
-  z1: number;
-  x2: number;
-  z2: number;
-}
-
-export interface MinimapIntersection {
-  x: number;
-  z: number;
-  arms: string[];
-}
-
-export interface MinimapData {
-  roads: MinimapRoad[];
-  /** Bridge decks and tunnel bores, drawn in their own colour. */
-  bridges: MinimapRoad[];
-  tunnels: MinimapRoad[];
-  intersections: MinimapIntersection[];
-  lots: { x1: number; z1: number; x2: number; z2: number }[];
-  mounds: DirtMound[];
-  water: { x1: number; z1: number; x2: number; z2: number };
-  bounds: { x1: number; z1: number; x2: number; z2: number };
-}
-
-export interface TrafficCounts {
-  peds: number;
-  cyclists: number;
-  cars: number;
-}
-
-export interface FreeWorld {
-  readonly spawn: { x: number; z: number; yaw: number };
-  readonly activeChunks: number;
-  readonly trafficCounts: TrafficCounts;
-  readonly roadHalf: number;
-  readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
-  update(px: number, pz: number, now: number): void;
-  collides(x: number, z: number, radius: number): boolean;
-  /** True when (x, z) is in the canal (not on a bridge). */
-  inWater(x: number, z: number): boolean;
-  /** True when (x, z) is outside the city barrier. */
-  outOfBounds(x: number, z: number): boolean;
-  collectCoins(x: number, z: number, radius: number): number;
-  spinCoins(t: number): void;
-  heightAt(x: number, z: number): number;
-  surfaceAt(x: number, z: number): SurfaceKind;
-  sampleMinimap(px: number, pz: number, radius: number): MinimapData;
-  dispose(): void;
-}
-
-const hash = (seed: number, a: number, b: number, salt: number): number => {
-  const x = Math.sin(seed * 0.001 + a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
-  return x - Math.floor(x);
-};
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const smooth = (t: number) => {
-  const c = clamp(t, 0, 1);
-  return c * c * (3 - 2 * c);
-};
-
-/* ------------------------------------------------------------------ layout queries */
-
-function nearestLine(v: number): { dist: number; line: number } {
-  let best = Infinity;
-  let line = 0;
-  for (const l of CITY_LINES) {
-    const d = Math.abs(v - l);
-    if (d < best) {
-      best = d;
-      line = l;
-    }
-  }
-  return { dist: best, line };
-}
-
-function moundLift(m: DirtMound, x: number, z: number): number {
-  const dx = x - m.x;
-  const dz = z - m.z;
-  const d2 = (dx * dx + dz * dz) / (m.r * m.r);
-  if (d2 >= 1) return 0;
-  const k = 1 - d2;
-  return m.h * k * k;
-}
-
-function lotAt(x: number, z: number): DirtLot | null {
-  for (const lot of DIRT_LOTS) {
-    if (x >= lot.x1 && x <= lot.x2 && z >= lot.z1 && z <= lot.z2) return lot;
-  }
-  return null;
-}
-
-function lotHeightAt(x: number, z: number): number | null {
-  const lot = lotAt(x, z);
-  if (!lot) return null;
-  let h = LOT_TOP;
-  for (const m of lot.mounds) {
-    const lift = moundLift(m, x, z);
-    if (LOT_TOP + lift > h) h = LOT_TOP + lift;
-  }
-  return h;
-}
-
-const inCanalZ = (z: number) => z > CANAL_Z1 && z < CANAL_Z2;
-
-/** Deck height of the canal bridges: an arch on the central street, gentle humps elsewhere. */
-function bridgeHeight(lineX: number, z: number): number {
-  const t = clamp((z - CANAL_Z1) / (CANAL_Z2 - CANAL_Z1), 0, 1);
-  if (lineX === 0) return ROAD_TOP + 2.2 * Math.pow(Math.sin(Math.PI * t), 1.15);
-  return ROAD_TOP + 0.55 * Math.sin(Math.PI * t);
-}
-
-function inTunnelCorridor(x: number, z: number): boolean {
-  return Math.abs(x - TUNNEL_X) <= ROAD_HALF && z >= TUNNEL_Z1 && z <= TUNNEL_Z2;
-}
-
-function tunnelDepthAt(z: number): number {
-  if (z <= TUNNEL_FLAT1) return TUNNEL_DEPTH * smooth((z - TUNNEL_Z1) / TUNNEL_RAMP);
-  if (z >= TUNNEL_FLAT2) return TUNNEL_DEPTH * smooth((TUNNEL_Z2 - z) / TUNNEL_RAMP);
-  return TUNNEL_DEPTH;
-}
-
-/** Surface classification shared by physics and the renderer. */
-function surfaceAtPoint(x: number, z: number): SurfaceKind {
-  if (lotAt(x, z)) return "dirt";
-  if (inTunnelCorridor(x, z)) return "road";
-  if (inCanalZ(z)) {
-    const nx = nearestLine(x);
-    if (nx.dist <= ROAD_HALF) return "road";
-    if (nx.dist <= ROAD_HALF + WALK_W) return "walk";
-    return "grass";
-  }
-  if (Math.abs(x) > CITY_BOUND || Math.abs(z) > CITY_BOUND) return "grass";
-  const nx = nearestLine(x);
-  const nz = nearestLine(z);
-  const insideX = Math.abs(x) <= CITY_LINES[CITY_LINES.length - 1] + ROAD_HALF + WALK_W;
-  const insideZ = Math.abs(z) <= CITY_LINES[CITY_LINES.length - 1] + ROAD_HALF + WALK_W;
-  if (nz.dist <= ROAD_HALF && insideX) return "road";
-  if (nx.dist <= ROAD_HALF && insideZ) return "road";
-  if (nz.dist > ROAD_HALF && nz.dist <= ROAD_HALF + WALK_W && insideX) return "walk";
-  if (nx.dist > ROAD_HALF && nx.dist <= ROAD_HALF + WALK_W && insideZ) return "walk";
-  return "grass";
-}
-
-function heightAtPoint(x: number, z: number): number {
-  const lot = lotHeightAt(x, z);
-  if (lot !== null) return lot;
-  if (inTunnelCorridor(x, z)) return ROAD_TOP - tunnelDepthAt(z);
-  if (inCanalZ(z)) {
-    const nx = nearestLine(x);
-    if (nx.dist <= ROAD_HALF) return bridgeHeight(nx.line, z) + ROAD_TOP;
-    if (nx.dist <= ROAD_HALF + WALK_W) return bridgeHeight(nx.line, z) + WALK_TOP;
-    return WATER_Y;
-  }
-  if (Math.abs(x) > CITY_BOUND || Math.abs(z) > CITY_BOUND) return 0;
-  return surfaceAtPoint(x, z) === "walk" ? WALK_TOP : 0;
-}
-
-/* ------------------------------------------------------------------ traffic */
-
-type CarVariant = "sedan" | "suv" | "van" | "police";
-
-interface Actor {
-  id: number;
-  kind: "car" | "cyclist" | "ped";
-  variant?: CarVariant;
-  group: THREE.Group;
-  wheels: THREE.Object3D[];
-  legs: THREE.Object3D[];
-  arms: THREE.Object3D[];
-  phase: number;
-  baseSpeed: number;
-  speed: number;
-  /* Vehicles: grid node, direction, progress 0..64 along the edge. */
-  ix: number;
-  iz: number;
-  dx: number;
-  dz: number;
-  prog: number;
-  lane: number;
-  turnSlow: number;
-  length: number;
-  spin: number;
-  /* Pedestrians: block loop and distance along its perimeter. */
-  bx: number;
-  bz: number;
-  perimT: number;
-  perim: number;
-  wx0: number;
-  wx1: number;
-  wz0: number;
-  wz1: number;
-  yaw: number;
-}
-
-const DIRS: { dx: number; dz: number }[] = [
-  { dx: 1, dz: 0 },
-  { dx: -1, dz: 0 },
-  { dx: 0, dz: 1 },
-  { dx: 0, dz: -1 },
-];
-
-const yawOfDir = (dx: number, dz: number) => Math.atan2(-dz, dx);
+/** Render radius in chunks around the player: 5 x 5 = 25 loaded chunks at most. */
+const CHUNK_RADIUS = 2;
 
 export function createFreeWorld(
   T: typeof import("three"),
@@ -321,6 +120,9 @@ export function createFreeWorld(
   const groundMat = lambert(0x121a16, { side: T.DoubleSide });
   const roadMat = lambert(0x262c35, { side: T.DoubleSide });
   const tunnelMat = lambert(0x1b2028, { side: T.DoubleSide });
+  const fwyMat = lambert(0x2b3340, { side: T.DoubleSide });
+  const fwyDark = lambert(0x1d232c);
+  const fwySign = lambert(0x1f6b45);
   const walkMat = lambert(0x3d444f, { side: T.DoubleSide });
   const curbMat = lambert(0x535c69);
   const barrierMat = lambert(0x8a8f98);
@@ -339,6 +141,9 @@ export function createFreeWorld(
   const sandMat = lambert(0xb59a6b, { side: T.DoubleSide, flatShading: true });
   const rockMat = lambert(0x7d7568, { flatShading: true });
   const tuftMat = lambert(0x2f5a3a, { flatShading: true });
+  const stadiumMat = lambert(0x8a94a2, { side: T.DoubleSide });
+  const fieldMat = lambert(0x1f4a35);
+  const towerCrown = basic(opts.accent);
   const trunkGeo = trackGeo(new T.CylinderGeometry(0.22, 0.32, 3.2, 6));
   const leafGeo = trackGeo(new T.ConeGeometry(1.7, 3.6, 7));
   const poleGeo = trackGeo(new T.CylinderGeometry(0.08, 0.11, 5.2, 6));
@@ -348,7 +153,6 @@ export function createFreeWorld(
   const rockGeo = trackGeo(new T.IcosahedronGeometry(0.34, 0));
   const dummy = new T.Object3D();
 
-  /* Spawn just west of the central junction, facing east into it. */
   const spawn = { x: -17, z: 0, yaw: Math.PI / 2 };
 
   const addBox = (
@@ -372,23 +176,43 @@ export function createFreeWorld(
     return m;
   };
 
-  const addTree = (parent: THREE.Object3D, x: number, z: number, y: number, scale: number, salt: number) => {
-    const g = new T.Group();
-    g.position.set(x, y, z);
-    g.scale.setScalar(scale);
-    const trunk = new T.Mesh(trunkGeo, trunkMat);
-    trunk.position.y = 1.6;
-    g.add(trunk);
-    const leaf = new T.Mesh(
-      leafGeo,
-      leafMats[Math.min(leafMats.length - 1, Math.abs(Math.floor(salt * leafMats.length)) % leafMats.length)],
-    );
-    leaf.position.y = 4.4;
-    g.add(leaf);
-    parent.add(g);
+  const pushMark = (
+    list: Matrix4[],
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    ry = 0,
+  ) => {
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, ry, 0);
+    dummy.scale.set(w, h, d);
+    dummy.updateMatrix();
+    list.push(dummy.matrix.clone());
+  };
+  const bakeMarks = (
+    parent: THREE.Object3D,
+    list: Matrix4[],
+    mat: THREE.Material,
+    geo: THREE.BufferGeometry = unitBox,
+    disposeList?: { dispose(): void }[],
+  ) => {
+    if (!list.length) return;
+    const inst = new T.InstancedMesh(geo, mat, list.length);
+    for (let i = 0; i < list.length; i++) inst.setMatrixAt(i, list[i]);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    parent.add(inst);
+    if (disposeList) disposeList.push(inst);
+    else ownedWorld.push(inst);
   };
 
-  /* ---------------------------------------------------------------- sky, horizon */
+  /* ---------------------------------------------------------------- sky (follows the player) */
+  const skyRoot = new T.Group();
+  worldRoot.add(skyRoot);
+  let applyDaylight: (day: boolean) => void = () => {};
   {
     const skyGeo = trackGeo(new T.SphereGeometry(380, 24, 12));
     const skyMat = new T.ShaderMaterial({
@@ -416,7 +240,7 @@ export function createFreeWorld(
     const skyDome = new T.Mesh(skyGeo, skyMat);
     skyDome.frustumCulled = false;
     skyDome.renderOrder = -10;
-    worldRoot.add(skyDome);
+    skyRoot.add(skyDome);
 
     const starCount = 220;
     const starPos = new Float32Array(starCount * 3);
@@ -443,7 +267,7 @@ export function createFreeWorld(
     const stars = new T.Points(starGeo, starMat);
     stars.frustumCulled = false;
     stars.renderOrder = -9;
-    worldRoot.add(stars);
+    skyRoot.add(stars);
 
     const moonGeo = trackGeo(new T.CircleGeometry(11, 24));
     const moonMat = basic(0xf3ead6, { fog: false, depthWrite: false });
@@ -451,14 +275,14 @@ export function createFreeWorld(
     moon.position.set(-120, 150, -250);
     moon.lookAt(0, 1, 0);
     moon.renderOrder = -8;
-    worldRoot.add(moon);
+    skyRoot.add(moon);
 
-    const farGeo = trackGeo(new T.CircleGeometry(440, 32));
+    const farGeo = trackGeo(new T.CircleGeometry(390, 32));
     farGeo.rotateX(-Math.PI / 2);
     const farMat = lambert(0x101713);
     const far = new T.Mesh(farGeo, farMat);
     far.position.y = -0.28;
-    worldRoot.add(far);
+    skyRoot.add(far);
 
     const hillGeos = [
       trackGeo(new T.ConeGeometry(46, 34, 5, 1)),
@@ -468,65 +292,40 @@ export function createFreeWorld(
     const hillMats = [lambert(0x1b2a33), lambert(0x20313a), lambert(0x16242d)];
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + hash(seed, i, 1, 91) * 0.28;
-      const r = 185 + hash(seed, i, 2, 92) * 62;
+      const r = 250 + hash(seed, i, 2, 92) * 90;
       const h = hillGeos[Math.floor(hash(seed, i, 4, 93) * hillGeos.length) % hillGeos.length];
       const hill = new T.Mesh(h, hillMats[i % hillMats.length]);
-      const scale = 0.8 + hash(seed, i, 5, 94) * 0.6;
+      const scale = 1.1 + hash(seed, i, 5, 94) * 0.8;
       hill.scale.set(scale, scale * (0.85 + hash(seed, i, 6, 95) * 0.5), scale);
       hill.position.set(Math.cos(a) * r, 5, Math.sin(a) * r);
       hill.rotation.y = hash(seed, i, 7, 96) * Math.PI;
-      worldRoot.add(hill);
+      skyRoot.add(hill);
     }
+    applyDaylight = (day: boolean) => {
+      skyMat.uniforms.topColor.value.setHex(day ? 0x2a67b0 : 0x060d1c);
+      skyMat.uniforms.midColor.value.setHex(day ? 0x6fa3d8 : 0x142238);
+      skyMat.uniforms.horizonColor.value.setHex(day ? 0xcfe0ee : 0x4a5568);
+      skyMat.uniforms.glowColor.value.setHex(day ? 0xfff3cf : 0xd9a066);
+      stars.visible = !day;
+      moon.visible = !day;
+      waterMat.emissiveIntensity = day ? 0.12 : 0.4;
+    };
   }
 
-  /* ---------------------------------------------------------------- shared instance marks */
-  const dashMats: THREE.Matrix4[] = [];
-  const paintMats: THREE.Matrix4[] = [];
-  const winLitMats: THREE.Matrix4[] = [];
-  const winDarkMats: THREE.Matrix4[] = [];
-  const tuftMats: THREE.Matrix4[] = [];
-  const pushMark = (
-    list: THREE.Matrix4[],
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-  ) => {
-    dummy.position.set(x, y, z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(w, h, d);
-    dummy.updateMatrix();
-    list.push(dummy.matrix.clone());
-  };
-  const bakeMarks = (list: THREE.Matrix4[], mat: THREE.Material, geo: THREE.BufferGeometry = unitBox) => {
-    if (!list.length) return;
-    const inst = new T.InstancedMesh(geo, mat, list.length);
-    for (let i = 0; i < list.length; i++) inst.setMatrixAt(i, list[i]);
-    inst.instanceMatrix.needsUpdate = true;
-    inst.frustumCulled = false;
-    worldRoot.add(inst);
-  };
-
-  const colliders: Collider[] = [];
-  const coins: { x: number; z: number; collected: boolean }[] = [];
-
-  /* ---------------------------------------------------------------- ground + water */
-  addBox(worldRoot, 520, 0.2, 520, groundMat, 0, -0.2, 0);
-  /* Canal water + quay walls. */
-  addBox(worldRoot, 470, 0.1, CANAL_Z2 - CANAL_Z1, waterMat, 0, WATER_Y, (CANAL_Z1 + CANAL_Z2) / 2);
+  /* ---------------------------------------------------------------- ground, water, barrier */
+  addBox(worldRoot, (CITY_BOUND + 60) * 2, 0.2, (CITY_BOUND + 60) * 2, groundMat, 0, -0.2, 0);
+  /* Canal water + quay walls across the whole city. */
+  addBox(worldRoot, CITY_BOUND * 2, 0.1, CANAL_Z2 - CANAL_Z1, waterMat, 0, WATER_Y, (CANAL_Z1 + CANAL_Z2) / 2);
   for (const zEdge of [CANAL_Z1, CANAL_Z2]) {
-    for (let s = 0; s < CITY_LINES.length + 1; s++) {
+    for (let s = 0; s < GRID_N + 1; s++) {
       const from = s === 0 ? -CITY_BOUND : CITY_LINES[s - 1] + ROAD_HALF + WALK_W + 0.2;
-      const to = s === CITY_LINES.length ? CITY_BOUND : CITY_LINES[s] - ROAD_HALF - WALK_W - 0.2;
+      const to = s === GRID_N ? CITY_BOUND : CITY_LINES[s] - ROAD_HALF - WALK_W - 0.2;
       if (to - from > 1) {
         addBox(worldRoot, to - from, 1.9, 0.5, quayMat, (from + to) / 2, 0.35, zEdge + (zEdge === CANAL_Z1 ? -0.25 : 0.25));
       }
     }
   }
-
-  /* City limit barrier: low concrete barrier and chain posts at the reachable edge. */
+  /* City limit barrier: low concrete barrier with a yellow top stripe on all four sides. */
   for (const side of [-1, 1]) {
     addBox(worldRoot, CITY_BOUND * 2 + 2, 0.85, 0.5, barrierMat, 0, 0.425, side * (CITY_BOUND + 0.25));
     addBox(worldRoot, 0.5, 0.85, CITY_BOUND * 2 + 2, barrierMat, side * (CITY_BOUND + 0.25), 0.425, 0);
@@ -534,12 +333,12 @@ export function createFreeWorld(
     addBox(worldRoot, 0.06, 0.06, CITY_BOUND * 2 + 2, yellowMat, side * (CITY_BOUND + 0.25), 0.92, 0);
   }
 
-  /* ---------------------------------------------------------------- road network */
   const surfaceStrip = (
     points: { x: number; z: number; y: number }[],
     halfW: number,
     mat: THREE.Material,
     axis: "x" | "z",
+    parent: THREE.Object3D = worldRoot,
   ) => {
     const geo = new T.BufferGeometry();
     const pos: number[] = [];
@@ -550,7 +349,6 @@ export function createFreeWorld(
         pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, ax, ay, az, cx, cy, cz, dx, dy, dz);
       };
       if (axis === "z") {
-        /* strip running along z; halfW is along x */
         quad(a.x - halfW, a.y, a.z, a.x + halfW, a.y, a.z, b.x + halfW, b.y, b.z, b.x - halfW, b.y, b.z);
       } else {
         quad(a.x, a.y, a.z - halfW, a.x, a.y, a.z + halfW, b.x, b.y, b.z + halfW, b.x, b.y, b.z - halfW);
@@ -560,116 +358,148 @@ export function createFreeWorld(
     geo.computeVertexNormals();
     ownedWorld.push(geo);
     const mesh = new T.Mesh(geo, mat);
-    worldRoot.add(mesh);
+    parent.add(mesh);
     return mesh;
   };
 
-  const drawIntersection = (x: number, z: number) => {
-    addBox(worldRoot, ROAD_HALF * 2, 0.06, ROAD_HALF * 2, roadMat, x, 0.0, z);
-    /* Crosswalk stripes on all four approaches + stop bars. */
-    for (const sx of [-1, 1]) {
-      for (let k = -3; k <= 3; k++) {
-        pushMark(paintMats, x + sx * (ROAD_HALF + 1.3), 0.038, z + k * 1.15, 0.55, 0.02, 0.58);
-        pushMark(paintMats, x + k * 1.15, 0.038, z + sx * (ROAD_HALF + 1.3), 0.58, 0.02, 0.55);
-      }
-    }
-  };
+  /* ---------------------------------------------------------------- road network (instanced) */
+  const roadMarks: Matrix4[] = [];
+  const walkMarks: Matrix4[] = [];
+  const curbMarks: Matrix4[] = [];
+  const dashMarks: Matrix4[] = [];
+  const paintMarks: Matrix4[] = [];
 
-  const drawHorizontalRoad = (z: number, x0: number, x1: number) => {
-    const len = x1 - x0;
-    const mid = (x0 + x1) / 2;
-    addBox(worldRoot, len, 0.06, ROAD_HALF * 2, roadMat, mid, 0.0, z);
-    for (const side of [-1, 1]) {
-      addBox(worldRoot, len, WALK_TOP, WALK_W, walkMat, mid, WALK_TOP / 2, z + side * (ROAD_HALF + WALK_W / 2));
-      addBox(worldRoot, len, 0.05, 0.22, curbMat, mid, WALK_TOP + 0.005, z + side * (ROAD_HALF + 0.11));
-    }
-    const dashCount = Math.floor(len / 8);
-    for (let i = 0; i < dashCount; i++) {
-      pushMark(dashMats, x0 + 5 + i * 8, 0.036, z, 2.6, 0.02, 0.12);
-    }
-  };
-
-  /** Vertical road segment at x from z0 to z1. `mode` handles tunnel ramps and canal bridges. */
-  const drawVerticalRoad = (x: number, z0: number, z1: number) => {
-    if (z1 <= z0) return;
-    if (x === TUNNEL_X && z0 >= 64 && z1 <= 128) {
-      /* Split around the sunken tunnel under the plaza. */
-      addBox(worldRoot, ROAD_HALF * 2, 0.06, TUNNEL_Z1 - z0, roadMat, x, 0.0, (z0 + TUNNEL_Z1) / 2);
+  /* Horizontal streets: plain grade segments on all 31 east-west lines. */
+  for (const z of CITY_LINES) {
+    for (let i = 0; i < BLOCKS; i++) {
+      const x0 = CITY_LINES[i] + ROAD_HALF;
+      const x1 = CITY_LINES[i + 1] - ROAD_HALF;
+      const len = x1 - x0;
+      const mid = (x0 + x1) / 2;
+      pushMark(roadMarks, mid, 0, z, len, 0.06, ROAD_HALF * 2);
       for (const side of [-1, 1]) {
-        addBox(worldRoot, WALK_W, WALK_TOP, TUNNEL_Z1 - z0, walkMat, x + side * (ROAD_HALF + WALK_W / 2), WALK_TOP / 2, (z0 + TUNNEL_Z1) / 2);
-      }
-      /* Tunnel floor following the exact height profile of heightAt. */
-      const pts: { x: number; z: number; y: number }[] = [];
-      const steps = 16;
-      for (let i = 0; i <= steps; i++) {
-        const z = TUNNEL_Z1 + ((TUNNEL_Z2 - TUNNEL_Z1) * i) / steps;
-        pts.push({ x, z, y: ROAD_TOP - tunnelDepthAt(z) });
-      }
-      surfaceStrip(pts, ROAD_HALF, tunnelMat, "z");
-      /* Tunnel walls, ceiling/plaza deck, portal frames. */
-      const wallLen = TUNNEL_Z2 - TUNNEL_Z1;
-      const wallMat = lambert(0x232a33);
-      for (const side of [-1, 1]) {
-        addBox(worldRoot, 0.55, 4.0, wallLen, wallMat, x + side * (ROAD_HALF + 0.28), -1.5, (TUNNEL_Z1 + TUNNEL_Z2) / 2);
-        addBox(worldRoot, 0.08, 0.32, wallLen, yellowMat, x + side * (ROAD_HALF - 0.02), ROAD_TOP - 0.35, (TUNNEL_Z1 + TUNNEL_Z2) / 2 - 6);
-      }
-      addBox(worldRoot, ROAD_HALF * 2 + 1.1, 0.5, TUNNEL_FLAT2 - TUNNEL_FLAT1 + 2, walkMat, x, 0.25, (TUNNEL_FLAT1 + TUNNEL_FLAT2) / 2);
-      /* Plaza floor on top of the tunnel. */
-      addBox(worldRoot, ROAD_HALF * 2 + 1.1, 0.1, TUNNEL_Z2 - TUNNEL_Z1, quayMat, x, 0.55, (TUNNEL_Z1 + TUNNEL_Z2) / 2);
-      for (const zf of [TUNNEL_Z1, TUNNEL_Z2]) {
-        addBox(worldRoot, ROAD_HALF * 2 + 1.3, 0.5, 0.5, walkMat, x, 0.56, zf + (zf === TUNNEL_Z1 ? -0.15 : 0.15));
-      }
-      /* Plaza trees on the deck. */
-      for (const [tx, tz, sc] of [
-        [x - 2.8, 90, 0.62],
-        [x + 2.9, 98, 0.7],
-        [x - 2.6, 104, 0.66],
-      ] as [number, number, number][]) {
-        addTree(worldRoot, tx, tz, 0.6, sc, tz);
-      }
-      /* Road resumes at grade on the far side. */
-      addBox(worldRoot, ROAD_HALF * 2, 0.06, z1 - TUNNEL_Z2, roadMat, x, 0.0, (TUNNEL_Z2 + z1) / 2);
-      for (const side of [-1, 1]) {
-        addBox(worldRoot, WALK_W, WALK_TOP, z1 - TUNNEL_Z2, walkMat, x + side * (ROAD_HALF + WALK_W / 2), WALK_TOP / 2, (TUNNEL_Z2 + z1) / 2);
-      }
-      for (let d = 0; d < 2; d++) {
-        pushMark(dashMats, x, 0.036, z0 + 4 + d * 6, 0.12, 0.02, 2.6);
-        pushMark(dashMats, x, 0.036, z1 - 4 - d * 6, 0.12, 0.02, 2.6);
-      }
-      return;
-    }
-    if (z1 <= CANAL_Z1 || z0 >= CANAL_Z2) {
-      const len = z1 - z0;
-      const mid = (z0 + z1) / 2;
-      addBox(worldRoot, ROAD_HALF * 2, 0.06, len, roadMat, x, 0.0, mid);
-      for (const side of [-1, 1]) {
-        addBox(worldRoot, WALK_W, WALK_TOP, len, walkMat, x + side * (ROAD_HALF + WALK_W / 2), WALK_TOP / 2, mid);
-        addBox(worldRoot, 0.22, 0.05, len, curbMat, x + side * (ROAD_HALF + 0.11), WALK_TOP + 0.005, mid);
+        pushMark(walkMarks, mid, WALK_TOP / 2, z + side * (ROAD_HALF + WALK_W / 2), len, WALK_TOP, WALK_W);
+        pushMark(curbMarks, mid, WALK_TOP + 0.005, z + side * (ROAD_HALF + 0.11), len, 0.05, 0.22);
       }
       const dashCount = Math.floor(len / 8);
-      for (let i = 0; i < dashCount; i++) {
-        pushMark(dashMats, x, 0.036, z0 + 5 + i * 8, 0.12, 0.02, 2.6);
-      }
-      return;
+      for (let k = 0; k < dashCount; k++) pushMark(dashMarks, x0 + 5 + k * 8, 0.036, z, 2.6, 0.02, 0.12);
     }
-    /* Segment crosses the canal: approach + bridge deck + continuation. */
-    const aEnd = Math.min(z1, CANAL_Z1);
-    const bStart = Math.max(z0, CANAL_Z2);
-    if (aEnd > z0) {
-      addBox(worldRoot, ROAD_HALF * 2, 0.06, aEnd - z0, roadMat, x, 0.0, (z0 + aEnd) / 2);
+  }
+
+  /* Junctions: paved box + crosswalk stripes on every approach. */
+  for (const x of CITY_LINES) {
+    for (const z of CITY_LINES) {
+      pushMark(roadMarks, x, 0, z, ROAD_HALF * 2, 0.06, ROAD_HALF * 2);
+      for (const sx of [-1, 1]) {
+        for (let k = -3; k <= 3; k++) {
+          pushMark(paintMarks, x + sx * (ROAD_HALF + 1.3), 0.038, z + k * 1.15, 0.55, 0.02, 0.58);
+          pushMark(paintMarks, x + k * 1.15, 0.038, z + sx * (ROAD_HALF + 1.3), 0.58, 0.02, 0.55);
+        }
+      }
+    }
+  }
+
+  /* Vertical streets: plain grade segments, except the tunnel block, the canal row (bridges)
+     and the freeway line under its viaduct (still plain grade below the deck). */
+  for (let li = 0; li < GRID_N; li++) {
+    const x = CITY_LINES[li];
+    for (let bz = 0; bz < BLOCKS; bz++) {
+      if (bz === 17) continue; /* canal row: bridges drawn below */
+      if (x === TUNNEL_X && bz === 16) continue; /* tunnel block */
+      const z0 = CITY_LINES[bz] + ROAD_HALF;
+      const z1 = CITY_LINES[bz + 1] - ROAD_HALF;
+      const len = z1 - z0;
+      const mid = (z0 + z1) / 2;
+      pushMark(roadMarks, x, 0, mid, ROAD_HALF * 2, 0.06, len);
       for (const side of [-1, 1]) {
-        addBox(worldRoot, WALK_W, WALK_TOP, aEnd - z0, walkMat, x + side * (ROAD_HALF + WALK_W / 2), WALK_TOP / 2, (z0 + aEnd) / 2);
+        pushMark(walkMarks, x + side * (ROAD_HALF + WALK_W / 2), WALK_TOP / 2, mid, WALK_W, WALK_TOP, len);
+        pushMark(curbMarks, x + side * (ROAD_HALF + 0.11), WALK_TOP + 0.005, mid, 0.22, 0.05, len);
       }
+      const dashCount = Math.floor(len / 8);
+      for (let k = 0; k < dashCount; k++) pushMark(dashMarks, x, 0.036, z0 + 5 + k * 8, 0.12, 0.02, 2.6);
     }
-    if (z1 > bStart) {
-      addBox(worldRoot, ROAD_HALF * 2, 0.06, z1 - bStart, roadMat, x, 0.0, (bStart + z1) / 2);
-      for (const side of [-1, 1]) {
-        addBox(worldRoot, WALK_W, WALK_TOP, z1 - bStart, walkMat, x + side * (ROAD_HALF + WALK_W / 2), WALK_TOP / 2, (bStart + z1) / 2);
-      }
+  }
+
+  /* ---------------------------------------------------------------- tunnel under the plaza */
+  {
+    const x = TUNNEL_X;
+    const z0 = CITY_LINES[16] + ROAD_HALF;
+    const z1 = CITY_LINES[17] - ROAD_HALF;
+    addBox(worldRoot, ROAD_HALF * 2, 0.06, TUNNEL_Z1 - z0, roadMat, x, 0.0, (z0 + TUNNEL_Z1) / 2);
+    for (const side of [-1, 1]) {
+      addBox(worldRoot, WALK_W, WALK_TOP, TUNNEL_Z1 - z0, walkMat, x + side * (ROAD_HALF + WALK_W / 2), WALK_TOP / 2, (z0 + TUNNEL_Z1) / 2);
     }
-    /* Bridge deck (strip follows bridgeHeight), plus raised sidewalks and railings. */
     const pts: { x: number; z: number; y: number }[] = [];
-    const steps = high ? 20 : 12;
+    const steps = 16;
+    for (let i = 0; i <= steps; i++) {
+      const z = TUNNEL_Z1 + ((TUNNEL_Z2 - TUNNEL_Z1) * i) / steps;
+      const depth =
+        z <= TUNNEL_FLAT1
+          ? 3.2 * smooth((z - TUNNEL_Z1) / 8)
+          : z >= TUNNEL_FLAT2
+            ? 3.2 * smooth((TUNNEL_Z2 - z) / 8)
+            : 3.2;
+      pts.push({ x, z, y: ROAD_TOP - depth });
+    }
+    surfaceStrip(pts, ROAD_HALF, tunnelMat, "z");
+    const wallLen = TUNNEL_Z2 - TUNNEL_Z1;
+    const wallMat = lambert(0x232a33);
+    for (const side of [-1, 1]) {
+      addBox(worldRoot, 0.55, 4.0, wallLen, wallMat, x + side * (ROAD_HALF + 0.28), -1.5, (TUNNEL_Z1 + TUNNEL_Z2) / 2);
+      addBox(worldRoot, 0.08, 0.32, wallLen, yellowMat, x + side * (ROAD_HALF - 0.02), ROAD_TOP - 0.35, (TUNNEL_Z1 + TUNNEL_Z2) / 2 - 6);
+    }
+    addBox(worldRoot, ROAD_HALF * 2 + 1.1, 0.5, TUNNEL_FLAT2 - TUNNEL_FLAT1 + 2, walkMat, x, 0.25, (TUNNEL_FLAT1 + TUNNEL_FLAT2) / 2);
+    addBox(worldRoot, ROAD_HALF * 2 + 1.1, 0.1, TUNNEL_Z2 - TUNNEL_Z1, quayMat, x, 0.55, (TUNNEL_Z1 + TUNNEL_Z2) / 2);
+    for (const zf of [TUNNEL_Z1, TUNNEL_Z2]) {
+      addBox(worldRoot, ROAD_HALF * 2 + 1.3, 0.5, 0.5, walkMat, x, 0.56, zf + (zf === TUNNEL_Z1 ? -0.15 : 0.15));
+    }
+    /* Plaza trees on the deck. */
+    for (const [tx, tz, sc] of [
+      [x - 2.8, 90, 0.62],
+      [x + 2.9, 98, 0.7],
+      [x - 2.6, 104, 0.66],
+    ] as [number, number, number][]) {
+      const g = new T.Group();
+      g.position.set(tx, 0.6, tz);
+      g.scale.setScalar(sc);
+      const trunk = new T.Mesh(trunkGeo, trunkMat);
+      trunk.position.y = 1.6;
+      g.add(trunk);
+      const leaf = new T.Mesh(leafGeo, leafMats[Math.min(leafMats.length - 1, Math.floor(tz) % leafMats.length)]);
+      leaf.position.y = 4.4;
+      g.add(leaf);
+      worldRoot.add(g);
+    }
+    addBox(worldRoot, ROAD_HALF * 2, 0.06, z1 - TUNNEL_Z2, roadMat, x, 0.0, (TUNNEL_Z2 + z1) / 2);
+    for (const side of [-1, 1]) {
+      addBox(worldRoot, WALK_W, WALK_TOP, z1 - TUNNEL_Z2, walkMat, x + side * (ROAD_HALF + WALK_W / 2), WALK_TOP / 2, (TUNNEL_Z2 + z1) / 2);
+    }
+    for (let d = 0; d < 2; d++) {
+      pushMark(dashMarks, x, 0.036, z0 + 4 + d * 6, 0.12, 0.02, 2.6);
+      pushMark(dashMarks, x, 0.036, z1 - 4 - d * 6, 0.12, 0.02, 2.6);
+    }
+  }
+
+  /* ---------------------------------------------------------------- canal bridges (all 31 streets) */
+  const drawBridge = (x: number) => {
+    const z0 = CITY_LINES[17] + ROAD_HALF;
+    const z1 = CITY_LINES[18] - ROAD_HALF;
+    /* Approach pieces between the junctions and the canal edges. */
+    if (CANAL_Z1 > z0) {
+      addBox(worldRoot, ROAD_HALF * 2, 0.06, CANAL_Z1 - z0, roadMat, x, 0.0, (z0 + CANAL_Z1) / 2);
+      for (const side of [-1, 1]) {
+        addBox(worldRoot, WALK_W, WALK_TOP, CANAL_Z1 - z0, walkMat, x + side * (ROAD_HALF + WALK_W / 2), WALK_TOP / 2, (z0 + CANAL_Z1) / 2);
+      }
+    }
+    if (z1 > CANAL_Z2) {
+      addBox(worldRoot, ROAD_HALF * 2, 0.06, z1 - CANAL_Z2, roadMat, x, 0.0, (CANAL_Z2 + z1) / 2);
+      for (const side of [-1, 1]) {
+        addBox(worldRoot, WALK_W, WALK_TOP, z1 - CANAL_Z2, walkMat, x + side * (ROAD_HALF + WALK_W / 2), WALK_TOP / 2, (CANAL_Z2 + z1) / 2);
+      }
+    }
+    /* Deck and raised sidewalks follow the same bridgeHeight profile as heightAt. */
+    const steps = high ? 16 : 10;
+    const pts: { x: number; z: number; y: number }[] = [];
     for (let i = 0; i <= steps; i++) {
       const z = CANAL_Z1 + ((CANAL_Z2 - CANAL_Z1) * i) / steps;
       pts.push({ x, z, y: bridgeHeight(x, z) });
@@ -678,257 +508,315 @@ export function createFreeWorld(
     for (const side of [-1, 1]) {
       const walkPts = pts.map((p) => ({ x: p.x + side * (ROAD_HALF + WALK_W / 2), z: p.z, y: p.y + WALK_TOP }));
       surfaceStrip(walkPts, WALK_W / 2, walkMat, "z");
-      /* Railings + posts along the bridge edge. */
-      for (let i = 0; i < pts.length - 1; i++) {
-        const a = pts[i];
-        const b = pts[i + 1];
-        const mx = x + side * (ROAD_HALF + WALK_W + 0.08);
-        const mz = (a.z + b.z) / 2;
-        const my = (a.y + b.y) / 2 + WALK_TOP + 0.85;
-        const len = Math.hypot(b.z - a.z, b.y - a.y);
-        addBox(worldRoot, 0.12, 0.14, len, poleMat, mx, my, mz, Math.atan2(b.y - a.y, b.z - a.z));
-      }
-      for (const zPost of [CANAL_Z1 + 1, CANAL_Z1 + 8, CANAL_Z1 + 16, CANAL_Z1 + 24, CANAL_Z2 - 1]) {
-        const y = bridgeHeight(x, zPost) + WALK_TOP;
-        addBox(worldRoot, 0.14, 1.0, 0.14, poleMat, x + side * (ROAD_HALF + WALK_W + 0.08), y + 0.5, zPost);
+      /* Rail strip along the outer edge plus five posts. */
+      const railPts = pts.map((p) => ({ x: p.x + side * (ROAD_HALF + WALK_W + 0.06), z: p.z, y: p.y + WALK_TOP + 0.85 }));
+      surfaceStrip(railPts, 0.07, poleMat, "z");
+      for (let k = 0; k <= 4; k++) {
+        const zp = CANAL_Z1 + 1 + (k * (CANAL_Z2 - CANAL_Z1 - 2)) / 4;
+        addBox(worldRoot, 0.14, 1.0, 0.14, poleMat, x + side * (ROAD_HALF + WALK_W + 0.08), bridgeHeight(x, zp) + WALK_TOP + 0.5, zp);
       }
     }
-    /* Arch bridge landmark: two lamp pylons on the central street. */
-    if (x === 0) {
-      for (const zp of [CANAL_Z1 + 4, CANAL_Z2 - 4]) {
-        for (const side of [-1, 1]) {
-          const y = bridgeHeight(x, zp) + WALK_TOP;
-          const pylon = new T.Group();
-          pylon.position.set(x + side * (ROAD_HALF + WALK_W + 0.3), y, zp);
-          const post = new T.Mesh(poleGeo, poleMat);
-          post.position.y = 3.2;
-          post.scale.set(1.4, 1.25, 1.4);
-          pylon.add(post);
-          addBox(pylon, 0.55, 0.16, 0.34, lampMat, 0, 6.2, 0);
-          worldRoot.add(pylon);
-        }
-      }
-    }
-    /* Yellow centre dashes across the deck. */
     for (let i = 0; i < 4; i++) {
-      const z = CANAL_Z1 + 3 + i * 7.5;
-      pushMark(dashMats, x, bridgeHeight(x, z) + 0.035, z, 0.12, 0.02, 2.6);
+      pushMark(dashMarks, x, bridgeHeight(x, CANAL_Z1 + 3 + i * 7.5) + 0.035, CANAL_Z1 + 3 + i * 7.5, 0.12, 0.02, 2.6);
     }
   };
+  for (let li = 0; li < GRID_N; li++) drawBridge(CITY_LINES[li]);
 
-  for (const z of CITY_LINES) {
-    for (let i = 0; i < CITY_LINES.length - 1; i++) {
-      drawHorizontalRoad(z, CITY_LINES[i] + ROAD_HALF, CITY_LINES[i + 1] - ROAD_HALF);
+  /* Arch-bridge landmark: lamp pylons on the central street's bridge (x = 0). */
+  for (const zp of [CANAL_Z1 + 3, CANAL_Z2 - 3]) {
+    for (const side of [-1, 1]) {
+      const y = bridgeHeight(0, zp) + WALK_TOP;
+      const pylon = new T.Group();
+      pylon.position.set(side * (ROAD_HALF + WALK_W + 0.3), y, zp);
+      const post = new T.Mesh(poleGeo, poleMat);
+      post.position.y = 3.2;
+      post.scale.set(1.4, 1.25, 1.4);
+      pylon.add(post);
+      addBox(pylon, 0.55, 0.16, 0.34, lampMat, 0, 6.2, 0);
+      worldRoot.add(pylon);
     }
   }
-  for (const x of CITY_LINES) {
-    for (let i = 0; i < CITY_LINES.length - 1; i++) {
-      const z0 = CITY_LINES[i];
-      const z1 = CITY_LINES[i + 1];
-      drawVerticalRoad(x, z0 + ROAD_HALF, z1 - ROAD_HALF);
-    }
-  }
-  for (const x of CITY_LINES) {
-    for (const z of CITY_LINES) drawIntersection(x, z);
-  }
 
-  /* Street lamps at the inner junctions (corners), scaled down outside the core. */
-  for (let ix = 0; ix < CITY_LINES.length; ix++) {
-    for (let iz = 0; iz < CITY_LINES.length; iz++) {
-      const x = CITY_LINES[ix];
-      const z = CITY_LINES[iz];
-      const core = ix >= 1 && ix <= 5 && iz >= 1 && iz <= 5;
-      if (!core) continue;
-      for (const sx of [-1, 1]) {
-        for (const sz of [-1, 1]) {
-          const lamp = new T.Group();
-          lamp.position.set(x + sx * (ROAD_HALF + WALK_W + 0.35), WALK_TOP, z + sz * (ROAD_HALF + WALK_W + 0.35));
-          const pole = new T.Mesh(poleGeo, poleMat);
-          pole.position.y = 2.6;
-          lamp.add(pole);
-          addBox(lamp, 1.2, 0.08, 0.08, poleMat, -sx * 0.6, 5.1, 0);
-          addBox(lamp, 0.55, 0.14, 0.28, lampMat, -sx * 1.15, 5.02, 0);
-          worldRoot.add(lamp);
-        }
+  /* ---------------------------------------------------------------- freeway viaduct */
+  {
+    const F = FREEWAY;
+    const pts: { x: number; z: number; y: number }[] = [];
+    for (let z = F.z0; z <= F.z1 + 0.01; z += 8) {
+      const zc = Math.min(F.z1, z);
+      pts.push({ x: F.x, z: zc, y: freewayY(zc)! });
+    }
+    surfaceStrip(pts, F.halfW, fwyMat, "z");
+    /* Deck edge fascia (girder) and guard rails. */
+    for (const side of [-1, 1]) {
+      const fascia = pts.map((p) => ({ x: p.x + side * (F.halfW + 0.2), z: p.z, y: p.y - 0.28 }));
+      surfaceStrip(fascia, 0.32, barrierMat, "z");
+      const rail = pts.map((p) => ({ x: p.x + side * (F.halfW - 0.12), z: p.z, y: p.y + 0.62 }));
+      surfaceStrip(rail, 0.13, barrierMat, "z");
+    }
+    /* Underside girder so the deck reads as a solid structure from below. */
+    const under = pts.map((p) => ({ x: p.x, z: p.z, y: p.y - 0.42 }));
+    surfaceStrip(under, F.halfW - 0.2, fwyDark, "z");
+    /* Yellow centre lines + white lane dashes. */
+    for (let z = F.z0 + 4; z < F.z1 - 4; z += 8) {
+      const y = freewayY(z + 1)!;
+      if (F.z0 + 6 < z && z < F.z1 - 6) {
+        pushMark(dashMarks, F.x - 0.16, y + 0.036, z, 0.12, 0.02, 2.6);
+        pushMark(dashMarks, F.x + 0.16, y + 0.036, z, 0.12, 0.02, 2.6);
+        pushMark(paintMarks, F.x - 3.8, y + 0.036, z, 0.13, 0.02, 2.4);
+        pushMark(paintMarks, F.x + 3.8, y + 0.036, z, 0.13, 0.02, 2.4);
       }
     }
-  }
-
-  /* ---------------------------------------------------------------- blocks + buildings */
-  const parkBlocks = new Set(["1,3", "2,2", "4,3"]);
-  const innerLo = SETBACK;
-  const innerHi = CHUNK_SIZE - SETBACK;
-
-  const addBuilding = (cx: number, cz: number, w: number, d: number, h: number, matIdx: number, bx: number, bz: number) => {
-    const mat = bldMats[Math.abs(matIdx) % bldMats.length];
-    addBox(worldRoot, w, h, d, mat, cx, h / 2, cz);
-    addBox(worldRoot, w + 0.5, 0.45, d + 0.5, bldMats[(Math.abs(matIdx) + 1) % bldMats.length], cx, h + 0.22, cz);
-    /* Rooftop plant box on taller blocks. */
-    if (h > 16) addBox(worldRoot, w * 0.32, 1.6, d * 0.32, bldMats[(Math.abs(matIdx) + 2) % bldMats.length], cx + w * 0.12, h + 1.2, cz - d * 0.1);
-    colliders.push({ x: cx, z: cz, hx: w / 2, hz: d / 2 });
-    /* Window grids on the four faces as shared instanced panes. */
-    const rows = Math.min(high ? 7 : 3, Math.max(1, Math.floor(h / 4.4)));
-    const colsX = Math.max(1, Math.min(7, Math.floor(w / 3.6)));
-    const colsZ = Math.max(1, Math.min(7, Math.floor(d / 3.6)));
-    for (let r = 0; r < rows; r++) {
-      const wy = 2.4 + r * 4.0;
-      if (wy > h - 1) break;
-      for (let c = 0; c < colsX; c++) {
-        const px = cx + (c - (colsX - 1) / 2) * (w / colsX);
-        for (const side of [-1, 1]) {
-          const lit = hash(seed, bx * 7 + Math.round(px), bz * 9 + r * 5 + c + side, 42) > 0.52;
-          pushMark(lit ? winLitMats : winDarkMats, px, wy, cz + side * (d / 2 + 0.035), 1.45, 0.95, 0.06);
-        }
-      }
-      for (let c = 0; c < colsZ; c++) {
-        const pz = cz + (c - (colsZ - 1) / 2) * (d / colsZ);
-        for (const side of [-1, 1]) {
-          const lit = hash(seed, bx * 13 + Math.round(pz), bz * 11 + r * 7 + c + side, 43) > 0.52;
-          pushMark(lit ? winLitMats : winDarkMats, cx + side * (w / 2 + 0.035), wy, pz, 0.06, 0.95, 1.45);
-        }
+    /* Support columns under the elevated part. */
+    for (const z of freewayColumnZs()) {
+      const h = (freewayY(z) ?? 8) - 0.5;
+      for (const side of [-1, 1]) {
+        addBox(worldRoot, 0.9, h, 0.9, barrierMat, F.x + side * (F.halfW - 1.2), h / 2, z);
       }
     }
+    /* Overhead sign gantry at the start of the full-height deck. */
+    const gz = F.flat0 - 10;
+    const gy = freewayY(gz)!;
+    for (const side of [-1, 1]) {
+      addBox(worldRoot, 0.18, 6.0, 0.18, poleMat, F.x + side * (F.halfW + 0.5), gy + 3.0, gz);
+    }
+    addBox(worldRoot, F.halfW * 2 + 1.4, 0.16, 0.16, poleMat, F.x, gy + 6.0, gz);
+    addBox(worldRoot, 3.6, 1.7, 0.08, fwySign, F.x, gy + 5.2, gz);
+    addBox(worldRoot, 3.0, 0.16, 0.05, paintMat, F.x, gy + 5.6, gz + 0.07);
+    addBox(worldRoot, 2.2, 0.12, 0.05, paintMat, F.x - 0.3, gy + 5.05, gz + 0.07);
+  }
+
+  /* Bake the static instanced layers. */
+  bakeMarks(worldRoot, roadMarks, roadMat);
+  bakeMarks(worldRoot, walkMarks, walkMat);
+  bakeMarks(worldRoot, curbMarks, curbMat);
+  bakeMarks(worldRoot, dashMarks, yellowMat);
+  bakeMarks(worldRoot, paintMarks, paintMat);
+  roadMarks.length = 0;
+  walkMarks.length = 0;
+  curbMarks.length = 0;
+  dashMarks.length = 0;
+  paintMarks.length = 0;
+
+  /* ---------------------------------------------------------------- sand ramp meshes */
+  const rampGeos = RAMPS.map((r) => trackGeo(buildRampGeometry(T, r)));
+  const rampBase = (r: SandRamp) =>
+    DIRT_LOTS.some((l) => r.x >= l.x1 && r.x <= l.x2 && r.z >= l.z1 && r.z <= l.z2) ? LOT_TOP : 0;
+
+  /* ---------------------------------------------------------------- chunk streamer */
+  interface Chunk {
+    root: THREE.Group;
+    key: number;
+    inst: { dispose(): void }[];
+    geos: { dispose(): void }[];
+  }
+  const chunks = new Map<number, Chunk>();
+  const chunksRoot = new T.Group();
+  worldRoot.add(chunksRoot);
+
+  const pushTreeMark = (list: Matrix4[], x: number, y: number, z: number, sc: number) => {
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(sc);
+    dummy.updateMatrix();
+    list.push(dummy.matrix.clone());
   };
 
-  for (let bx = 0; bx < CITY_LINES.length - 1; bx++) {
-    for (let bz = 0; bz < CITY_LINES.length - 1; bz++) {
-      const wx0 = CITY_LINES[bx];
-      const wz0 = CITY_LINES[bz];
-      const key = `${bx},${bz}`;
-      /* Riverside blocks (the row cut by the canal) stay parkland. */
-      if (bz === CITY_LINES.length - 2) {
-        for (let t = 0; t < 4; t++) {
-          const tx = wx0 + innerLo + hash(seed, bx, t, 301 + bz) * (innerHi - innerLo);
-          const tz1 = CANAL_Z1 - 10;
-          const tz = (t % 2 === 0 ? wz0 + innerLo : CANAL_Z2 + 2) + hash(seed, bx, t, 302) * 10;
-          const tzClamped = t % 2 === 0 ? Math.min(tz, tz1) : tz;
-          if (tzClamped > wz0 + 4 && tzClamped < wz0 + CHUNK_SIZE - 4) {
-            if (Math.abs(tx - TUNNEL_X) > 8) addTree(worldRoot, tx, tzClamped, 0, 0.85 + hash(seed, bx, t, 303) * 0.4, t);
+  const buildChunk = (bx: number, bz: number): Chunk => {
+    const key = bx * 100 + bz;
+    const root = new T.Group();
+    chunksRoot.add(root);
+    const inst: { dispose(): void }[] = [];
+    const geos: { dispose(): void }[] = [];
+    const plan = blockPlan(bx, bz);
+    const cx = CITY_LINES[bx] + CHUNK_SIZE / 2;
+    const cz = CITY_LINES[bz] + CHUNK_SIZE / 2;
+    const winLit: Matrix4[] = [];
+    const winDark: Matrix4[] = [];
+    const trunks: Matrix4[] = [];
+    const leaves: Matrix4[] = [];
+    const tufts: Matrix4[] = [];
+
+    const addBuilding = (px: number, pz: number, w: number, d: number, h: number, matIdx: number, maxRows: number) => {
+      const mat = bldMats[Math.abs(matIdx) % bldMats.length];
+      addBox(root, w, h, d, mat, px, h / 2, pz);
+      addBox(root, w + 0.5, 0.45, d + 0.5, bldMats[(Math.abs(matIdx) + 1) % bldMats.length], px, h + 0.22, pz);
+      if (h > 16) {
+        addBox(root, w * 0.32, 1.6, d * 0.32, bldMats[(Math.abs(matIdx) + 2) % bldMats.length], px + w * 0.12, h + 1.2, pz - d * 0.1);
+      }
+      const rows = Math.min(high ? maxRows : Math.max(1, Math.floor(maxRows / 2)), Math.max(1, Math.floor(h / 4.4)));
+      const colsX = Math.max(1, Math.min(7, Math.floor(w / 3.6)));
+      const colsZ = Math.max(1, Math.min(7, Math.floor(d / 3.6)));
+      for (let r = 0; r < rows; r++) {
+        const wy = 2.4 + r * 4.0;
+        if (wy > h - 1) break;
+        for (let c = 0; c < colsX; c++) {
+          const pxw = px + (c - (colsX - 1) / 2) * (w / colsX);
+          for (const side of [-1, 1]) {
+            const lit = hash(seed, bx * 7 + Math.round(pxw), bz * 9 + r * 5 + c + side, 42) > 0.52;
+            pushMark(lit ? winLit : winDark, pxw, wy, pz + side * (d / 2 + 0.035), 1.45, 0.95, 0.06);
           }
         }
-        continue;
-      }
-      /* Dirt lot block: sand base, mounds from the heightfield, boulders. */
-      if (wx0 === 0 && wz0 === 0) {
-        const lot = DIRT_LOT;
-        const lw = lot.x2 - lot.x1;
-        const ld = lot.z2 - lot.z1;
-        addBox(worldRoot, lw, LOT_TOP * 2, ld, sandMat, (lot.x1 + lot.x2) / 2, 0, (lot.z1 + lot.z2) / 2);
-        for (const m of lot.mounds) {
-          const geo = buildMoundGeometry(T, m, high);
-          ownedWorld.push(geo);
-          worldRoot.add(new T.Mesh(geo, sandMat));
+        for (let c = 0; c < colsZ; c++) {
+          const pzw = pz + (c - (colsZ - 1) / 2) * (d / colsZ);
+          for (const side of [-1, 1]) {
+            const lit = hash(seed, bx * 13 + Math.round(pzw), bz * 11 + r * 7 + c + side, 43) > 0.52;
+            pushMark(lit ? winLit : winDark, px + side * (w / 2 + 0.035), wy, pzw, 0.06, 0.95, 1.45);
+          }
         }
-        for (let i = 0; i < 2; i++) {
-          const rock = new T.Mesh(rockGeo, rockMat);
-          rock.position.set(lot.x1 + 1.6 + hash(seed, i, bx, 71) * (lw - 3.2), 0.32, lot.z1 + 1.2 + hash(seed, bx, i, 72) * (ld - 2.4));
-          rock.scale.setScalar(0.7 + hash(seed, bx, bz + i, 73) * 0.6);
-          worldRoot.add(rock);
-        }
-        continue;
       }
-      const cx = wx0 + CHUNK_SIZE / 2;
-      const cz = wz0 + CHUNK_SIZE / 2;
-      if (parkBlocks.has(key)) {
-        /* Park: trees, paths and benches, no buildings. */
-        const n = high ? 7 : 4;
-        for (let t = 0; t < n; t++) {
-          const tx = cx + (hash(seed, bx * 3 + t, bz, 311) - 0.5) * (CHUNK_SIZE - 2 * innerLo);
-          const tz = cz + (hash(seed, bx, bz * 5 + t, 312) - 0.5) * (CHUNK_SIZE - 2 * innerLo);
-          addTree(worldRoot, tx, tz, 0, 0.8 + hash(seed, bx + t, bz, 313) * 0.55, t);
-        }
-        addBox(worldRoot, 2.2, 0.05, 2.2, walkMat, cx, 0.03, cz);
-        addBox(worldRoot, 0.9, 0.08, 0.4, poleMat, cx + 3, 0.3, cz + 2);
-        continue;
+    };
+
+    if (plan.kind === "dirt") {
+      const lot = DIRT_LOTS[0];
+      const lw = lot.x2 - lot.x1;
+      const ld = lot.z2 - lot.z1;
+      addBox(root, lw, LOT_TOP * 2, ld, sandMat, (lot.x1 + lot.x2) / 2, 0, (lot.z1 + lot.z2) / 2);
+      for (const m of lot.mounds) {
+        const geo = buildMoundGeometry(T, m, high);
+        geos.push(geo);
+        root.add(new T.Mesh(geo, sandMat));
       }
-      const core = wx0 >= -64 && wx0 + CHUNK_SIZE <= 128 && wz0 >= -128 && wz0 + CHUNK_SIZE <= 64;
-      const mid = Math.abs(wx0) <= 128 && Math.abs(wz0) <= 128;
-      /* Split the block interior into 1, 2 or 4 buildings. */
-      const split = hash(seed, bx, bz, 321);
-      const parcels: { x: number; z: number; w: number; d: number }[] = [];
-      const ax0 = wx0 + innerLo;
-      const ax1 = wx0 + innerHi;
-      const az0 = wz0 + innerLo;
-      const az1 = wz0 + innerHi;
-      if (split < 0.3) {
-        parcels.push({ x: cx, z: cz, w: ax1 - ax0 - 1, d: az1 - az0 - 1 });
-      } else if (split < 0.72) {
-        const vertical = hash(seed, bx, bz, 322) > 0.5;
-        if (vertical) {
-          const gap = 2.4;
-          const w = (ax1 - ax0 - gap) / 2;
-          parcels.push({ x: ax0 + w / 2, z: cz, w: w - 1, d: az1 - az0 - 1 });
-          parcels.push({ x: ax1 - w / 2, z: cz, w: w - 1, d: az1 - az0 - 1 });
-        } else {
-          const gap = 2.4;
-          const d = (az1 - az0 - gap) / 2;
-          parcels.push({ x: cx, z: az0 + d / 2, w: ax1 - ax0 - 1, d: d - 1 });
-          parcels.push({ x: cx, z: az1 - d / 2, w: ax1 - ax0 - 1, d: d - 1 });
-        }
-      } else {
-        const gap = 2.0;
-        const w = (ax1 - ax0 - gap) / 2;
-        const d = (az1 - az0 - gap) / 2;
-        parcels.push({ x: ax0 + w / 2, z: az0 + d / 2, w: w - 1.5, d: d - 1.5 });
-        parcels.push({ x: ax1 - w / 2, z: az0 + d / 2, w: w - 1.5, d: d - 1.5 });
-        parcels.push({ x: ax0 + w / 2, z: az1 - d / 2, w: w - 1.5, d: d - 1.5 });
-        parcels.push({ x: ax1 - w / 2, z: az1 - d / 2, w: w - 1.5, d: d - 1.5 });
+      for (const rk of plan.rocks) {
+        const rock = new T.Mesh(rockGeo, rockMat);
+        rock.position.set(rk.x, 0.32, rk.z);
+        rock.scale.setScalar(rk.scale);
+        root.add(rock);
       }
-      parcels.forEach((par, pi) => {
-        const shrink = 0.7 + hash(seed, bx * 5 + pi, bz * 3, 331) * 0.25;
-        const w = par.w * shrink;
-        const d = par.d * (0.75 + hash(seed, bx + pi, bz * 7, 332) * 0.2);
-        let h: number;
-        if (core) h = 20 + hash(seed, bx * 9 + pi, bz * 11, 333) * 24;
-        else if (mid) h = 10 + hash(seed, bx * 9 + pi, bz * 11, 333) * 13;
-        else h = 6.5 + hash(seed, bx * 9 + pi, bz * 11, 333) * 8;
-        if (!high) h *= 0.8;
-        addBuilding(par.x, par.z, w, Math.min(d, par.d * 0.95), h, bx * 3 + bz + pi, bx, bz);
+      RAMPS.forEach((r, ri) => {
+        if (blockIndex(r.x) !== bx || blockIndex(r.z) !== bz) return;
+        const mesh = new T.Mesh(rampGeos[ri], sandMat);
+        mesh.position.set(r.x, rampBase(r), r.z);
+        mesh.rotation.y = -r.yaw;
+        root.add(mesh);
       });
-      /* A street tree or two on the block corners. */
-      for (let t = 0; t < 2; t++) {
-        const tx = t === 0 ? wx0 + ROAD_HALF + WALK_W + 1.0 : wx0 + CHUNK_SIZE - ROAD_HALF - WALK_W - 1.0;
-        const tz = t === 0 ? wz0 + CHUNK_SIZE - ROAD_HALF - WALK_W - 1.0 : wz0 + ROAD_HALF + WALK_W + 1.0;
-        if (hash(seed, bx * 7 + t, bz, 341) < 0.55) {
-          addTree(worldRoot, tx, tz, 0, 0.55 + hash(seed, bx, bz + t, 342) * 0.3, bx + t);
-        }
+    } else if (plan.kind === "park" || plan.kind === "ramp-park") {
+      addBox(root, 2.2, 0.05, 2.2, walkMat, cx, 0.03, cz);
+      addBox(root, 0.9, 0.08, 0.4, poleMat, cx + 3, 0.3, cz + 2);
+      if (plan.kind === "ramp-park") {
+        RAMPS.forEach((r, ri) => {
+          if (blockIndex(r.x) !== bx || blockIndex(r.z) !== bz) return;
+          addBox(root, r.length + 6, 0.03, r.width + 5, sandMat, r.x, 0.015, r.z, 0, -r.yaw);
+          const mesh = new T.Mesh(rampGeos[ri], sandMat);
+          mesh.position.set(r.x, 0, r.z);
+          mesh.rotation.y = -r.yaw;
+          root.add(mesh);
+        });
+      }
+    } else if (plan.kind === "tower") {
+      const tx = TOWER_SPOT.x;
+      const tz = TOWER_SPOT.z;
+      addBox(root, 22, 2.4, 22, bldMats[3], tx, 1.2, tz);
+      addBox(root, 16, 16, 16, bldMats[0], tx, 10.4, tz);
+      addBox(root, 12, 26, 12, bldMats[1], tx, 31.4, tz);
+      addBox(root, 8.5, 14, 8.5, bldMats[2], tx, 51.4, tz);
+      addBox(root, 9.5, 0.5, 9.5, towerCrown, tx, 58.6, tz);
+      addBox(root, 1.2, 12, 1.2, barrierMat, tx, 64.8, tz);
+      addBox(root, 0.5, 2.2, 0.5, lampMat, tx, 71.4, tz);
+      /* Vertical light fins down the shaft. */
+      for (const side of [-1, 1]) {
+        addBox(root, 0.35, 24, 0.5, towerCrown, tx + side * 6.15, 31.4, tz);
+        addBox(root, 0.5, 24, 0.35, towerCrown, tx, 31.4, tz + side * 6.15);
+      }
+    } else if (plan.kind === "stadium") {
+      const sx = STADIUM_SPOT.x;
+      const sz = STADIUM_SPOT.z;
+      const bowlGeo = new T.CylinderGeometry(24, 26.5, 12, 28, 1, true);
+      geos.push(bowlGeo);
+      const bowl = new T.Mesh(bowlGeo, stadiumMat);
+      bowl.position.set(sx, 6, sz);
+      root.add(bowl);
+      const roofGeo = new T.TorusGeometry(24.5, 1.5, 6, 28);
+      geos.push(roofGeo);
+      const roof = new T.Mesh(roofGeo, bldMats[1]);
+      roof.rotation.x = Math.PI / 2;
+      roof.position.set(sx, 12.4, sz);
+      root.add(roof);
+      const fieldGeo = new T.CircleGeometry(21.5, 28);
+      geos.push(fieldGeo);
+      const field = new T.Mesh(fieldGeo, fieldMat);
+      field.rotation.x = -Math.PI / 2;
+      field.position.set(sx, 0.09, sz);
+      root.add(field);
+      for (const [ox, oz] of [[-27, -27], [27, -27], [-27, 27], [27, 27]] as [number, number][]) {
+        addBox(root, 0.35, 20, 0.35, poleMat, sx + ox, 10, sz + oz);
+        addBox(root, 3.2, 1.6, 0.5, lampMat, sx + ox, 20.2, sz + oz);
+      }
+    } else if (plan.kind !== "canal") {
+      const maxRows = plan.kind === "core" ? 9 : plan.kind === "mid" ? 5 : plan.kind === "campus" ? 3 : plan.kind === "industrial" ? 2 : 1;
+      for (const par of plan.parcels) {
+        addBuilding(par.x, par.z, par.w, par.d, par.h, par.mat, maxRows);
       }
     }
-  }
 
-  /* Grass tufts along the verges. */
-  {
-    const n = high ? 90 : 40;
-    for (let i = 0; i < n; i++) {
-      const px = (hash(seed, i, 5, 53) - 0.5) * CITY_BOUND * 1.9;
-      const pz = (hash(seed, 7, i, 54) - 0.5) * CITY_BOUND * 1.9;
-      if (inCanalZ(pz) || lotAt(px, pz)) continue;
-      if (surfaceAtPoint(px, pz) !== "grass") continue;
+    for (const t of plan.trees) {
+      pushTreeMark(trunks, t.x, 1.6 * t.scale, t.z, t.scale);
+      pushTreeMark(leaves, t.x, 4.4 * t.scale, t.z, t.scale);
+    }
+    for (const l of coreJunctionLamps(bx, bz)) {
+      addBox(root, 0.16, 5.2, 0.16, poleMat, l.x, 2.6, l.z);
+      addBox(root, 1.2, 0.08, 0.08, poleMat, l.x - l.sx * 0.6, 5.1, l.z);
+      addBox(root, 0.55, 0.14, 0.28, lampMat, l.x - l.sx * 1.15, 5.02, l.z);
+    }
+    /* Grass tufts in the block's grass strips. */
+    const tuftN = high ? 10 : 5;
+    for (let i = 0; i < tuftN; i++) {
+      const tx = CITY_LINES[bx] + 1.2 + hash(seed, bx * 17 + i, bz, 53) * (CHUNK_SIZE - 2.4);
+      const tz = CITY_LINES[bz] + 1.2 + hash(seed, 7 + i, bz * 19, 54) * (CHUNK_SIZE - 2.4);
+      if (surfaceAtPoint(tx, tz) !== "grass") continue;
       const sc = 0.7 + hash(seed, i, 9, 56) * 0.8;
-      pushMark(tuftMats, px, 0.21 * sc, pz, sc, sc, sc);
+      pushTreeMark(tufts, tx, 0.21 * sc, tz, sc);
     }
-  }
 
-  bakeMarks(dashMats, yellowMat);
-  bakeMarks(paintMats, paintMat);
-  bakeMarks(winLitMats, winLitMat);
-  bakeMarks(winDarkMats, winMat);
-  bakeMarks(tuftMats, tuftMat, tuftGeo);
+    bakeMarks(root, winLit, winLitMat, unitBox, inst);
+    bakeMarks(root, winDark, winMat, unitBox, inst);
+    bakeMarks(root, trunks, trunkMat, trunkGeo, inst);
+    bakeMarks(root, leaves, leafMats[Math.abs(bx * 7 + bz + seed) % leafMats.length], leafGeo, inst);
+    bakeMarks(root, tufts, tuftMat, tuftGeo, inst);
+    return { root, key, inst, geos };
+  };
 
-  /* Coins: two per block along the central routes. */
-  const coinPositions: { x: number; z: number }[] = [];
-  for (let i = 0; i < CITY_LINES.length; i++) {
-    for (const along of [-32, 0, 32]) {
-      if (i % 2 === 0) {
-        coinPositions.push({ x: CITY_LINES[i], z: CITY_LINES[3] + along - 32 });
-        coinPositions.push({ x: CITY_LINES[3] + along + 32, z: CITY_LINES[i] });
+  const unloadChunk = (c: Chunk) => {
+    chunksRoot.remove(c.root);
+    c.root.clear();
+    for (const i of c.inst) i.dispose();
+    for (const g of c.geos) g.dispose();
+  };
+
+  let streamBx = -1;
+  let streamBz = -1;
+  const streamChunks = (px: number, pz: number, force = false) => {
+    const pbx = blockIndex(px);
+    const pbz = blockIndex(pz);
+    if (!force && pbx === streamBx && pbz === streamBz) return;
+    streamBx = pbx;
+    streamBz = pbz;
+    const want = new Set<number>();
+    for (let dbx = -CHUNK_RADIUS; dbx <= CHUNK_RADIUS; dbx++) {
+      for (let dbz = -CHUNK_RADIUS; dbz <= CHUNK_RADIUS; dbz++) {
+        const bx = pbx + dbx;
+        const bz = pbz + dbz;
+        if (bx < 0 || bx >= BLOCKS || bz < 0 || bz >= BLOCKS) continue;
+        const key = bx * 100 + bz;
+        want.add(key);
+        if (!chunks.has(key)) chunks.set(key, buildChunk(bx, bz));
       }
     }
-  }
-  for (const p of coinPositions) {
-    if (Math.abs(p.x) > CITY_LINES[6] || Math.abs(p.z) > CITY_LINES[6]) continue;
-    if (inCanalZ(p.z) || (Math.abs(p.x - TUNNEL_X) < 5 && p.z > TUNNEL_Z1 && p.z < TUNNEL_Z2)) continue;
-    coins.push({ x: p.x, z: p.z, collected: false });
+    for (const [key, c] of chunks) {
+      if (!want.has(key)) {
+        unloadChunk(c);
+        chunks.delete(key);
+      }
+    }
+  };
+  streamChunks(spawn.x, spawn.z, true);
+
+  /* ---------------------------------------------------------------- coins along the central streets */
+  const coins: { x: number; z: number; collected: boolean }[] = [];
+  {
+    for (let x = -288; x <= 288; x += 16) coins.push({ x, z: 0, collected: false });
+    for (let z = -288; z <= 288; z += 16) {
+      if (z !== 0) coins.push({ x: 0, z, collected: false });
+    }
   }
   const coinInst = new T.InstancedMesh(coinGeo, coinMat, Math.max(1, coins.length));
   coinInst.frustumCulled = false;
@@ -942,610 +830,41 @@ export function createFreeWorld(
   coinInst.count = coins.length;
   coinInst.instanceMatrix.needsUpdate = true;
   worldRoot.add(coinInst);
+  ownedWorld.push(coinInst);
 
-  /* ---------------------------------------------------------------- traffic builders */
-  const carMats = [0xb03a2e, 0x2e6da4, 0xaeb7c0, 0xc9a23a, 0x2f7d6b, 0x4a4f57, 0x6e5290].map((c) => lambert(c));
-  const policeWhite = lambert(0xf2f4f8);
-  const policeDark = lambert(0x1b2028);
-  const carGlassMat = lambert(0x0f1822);
-  const headLightMat = basic(0xfff4d0);
-  const tailLightMat = basic(0xe23b2e);
-  const blueLightMat = basic(0x3b82f6);
-  const redLightMat = basic(0xef4444);
-  const tireMat = lambert(0x12161c);
-  const chromeMat = lambert(0x9aa5b1);
-  const pedTopMats = [0x3d7ea6, 0xb04a3a, 0x4b8c5a, 0xb58b2e, 0x6e5aa0, 0x2f6f7a].map((c) => lambert(c));
-  const pedLegMats = [0x232a36, 0x333b48, 0x2b2f38].map((c) => lambert(c));
-  const skinMats = [0xd9a47a, 0xa8704e, 0xe0b18c, 0x8a5c3c].map((c) => lambert(c));
-  const hairMat = lambert(0x1b1d22);
-  const bikeFrameMats = [0x3dd6c8, 0xe8c14a, 0xd95f3a, 0x5aa9e6].map((c) => lambert(c));
-  const helmetMats = [0xf2f4f8, 0xe8c14a, 0xd95f3a].map((c) => lambert(c));
+  /* ---------------------------------------------------------------- traffic */
+  const traffic = createTraffic(
+    { T, worldRoot, unitBox, lambert, basic, trackGeo },
+    seed,
+  );
 
-  const carWheelGeo = trackGeo(new T.CylinderGeometry(0.33, 0.33, 0.24, 12));
-  carWheelGeo.rotateX(Math.PI / 2);
-  const bikeWheelGeo = trackGeo(new T.TorusGeometry(0.31, 0.045, 6, 16));
-  const pedLegGeo = trackGeo(new T.BoxGeometry(0.12, 0.72, 0.13));
-  pedLegGeo.translate(0, -0.36, 0);
-  const pedArmGeo = trackGeo(new T.BoxGeometry(0.085, 0.52, 0.09));
-  pedArmGeo.translate(0, -0.26, 0);
-  const pedTorsoGeo = trackGeo(new T.CylinderGeometry(0.16, 0.19, 0.62, 7));
-  const pedHeadGeo = trackGeo(new T.SphereGeometry(0.14, 8, 6));
-  const cylArmGeo = trackGeo(new T.BoxGeometry(0.09, 0.56, 0.1));
-  cylArmGeo.translate(0, -0.28, 0);
-  const cylLegGeo = trackGeo(new T.BoxGeometry(0.12, 0.6, 0.13));
-  cylLegGeo.translate(0, -0.3, 0);
-
-  const addLocalBox = (
-    parent: THREE.Object3D,
-    w: number,
-    h: number,
-    d: number,
-    mat: THREE.Material,
-    x: number,
-    y: number,
-    z: number,
-    rz = 0,
-  ) => {
-    const m = new T.Mesh(unitBox, mat);
-    m.scale.set(w, h, d);
-    m.position.set(x, y, z);
-    m.rotation.z = rz;
-    parent.add(m);
-    return m;
-  };
-
-  const makePed = (salt: number): Actor => {
-    const g = new T.Group();
-    const top = pedTopMats[Math.min(pedTopMats.length - 1, Math.floor(hash(seed, salt, 1, 401) * pedTopMats.length))];
-    const legsMat = pedLegMats[Math.min(pedLegMats.length - 1, Math.floor(hash(seed, salt, 2, 402) * pedLegMats.length))];
-    const skin = skinMats[Math.min(skinMats.length - 1, Math.floor(hash(seed, salt, 3, 403) * skinMats.length))];
-    const torso = new T.Mesh(pedTorsoGeo, top);
-    torso.position.y = 1.04;
-    g.add(torso);
-    const head = new T.Mesh(pedHeadGeo, skin);
-    head.position.y = 1.49;
-    g.add(head);
-    const cap = new T.Mesh(pedHeadGeo, hairMat);
-    cap.scale.set(1.04, 0.55, 1.04);
-    cap.position.y = 1.56;
-    g.add(cap);
-    const legs: THREE.Object3D[] = [];
-    for (const z of [-0.11, 0.11]) {
-      const leg = new T.Mesh(pedLegGeo, legsMat);
-      leg.position.set(0, 0.72, z);
-      g.add(leg);
-      legs.push(leg);
-    }
-    const arms: THREE.Object3D[] = [];
-    for (const z of [-0.25, 0.25]) {
-      const arm = new T.Mesh(pedArmGeo, top);
-      arm.position.set(0, 1.28, z);
-      g.add(arm);
-      arms.push(arm);
-    }
-    worldRoot.add(g);
-    return {
-      id: 0,
-      kind: "ped",
-      group: g,
-      wheels: [],
-      legs,
-      arms,
-      phase: 0,
-      baseSpeed: 1.05,
-      speed: 1.2,
-      ix: 0,
-      iz: 0,
-      dx: 1,
-      dz: 0,
-      prog: 0,
-      lane: 0,
-      turnSlow: 1,
-      length: 0.4,
-      spin: 0,
-      bx: 0,
-      bz: 0,
-      perimT: 0,
-      perim: 1,
-      wx0: 0,
-      wx1: 1,
-      wz0: 0,
-      wz1: 1,
-      yaw: 0,
-    };
-  };
-
-  const makeCyclist = (salt: number): Actor => {
-    const g = new T.Group();
-    const frameMat = bikeFrameMats[Math.min(bikeFrameMats.length - 1, Math.floor(hash(seed, salt, 1, 411) * bikeFrameMats.length))];
-    const jersey = pedTopMats[Math.min(pedTopMats.length - 1, Math.floor(hash(seed, salt, 2, 412) * pedTopMats.length))];
-    const skin = skinMats[Math.min(skinMats.length - 1, Math.floor(hash(seed, salt, 3, 413) * skinMats.length))];
-    const helmet = helmetMats[Math.min(helmetMats.length - 1, Math.floor(hash(seed, salt, 4, 414) * helmetMats.length))];
-    const wheels: THREE.Object3D[] = [];
-    for (const wx of [-0.52, 0.52]) {
-      const wheel = new T.Mesh(bikeWheelGeo, tireMat);
-      wheel.position.set(wx, 0.32, 0);
-      g.add(wheel);
-      wheels.push(wheel);
-      addLocalBox(g, 0.05, 0.32, 0.06, chromeMat, wx, 0.46, 0);
-    }
-    addLocalBox(g, 0.64, 0.05, 0.05, frameMat, 0.02, 0.82, 0, 0.12);
-    addLocalBox(g, 0.58, 0.05, 0.05, frameMat, 0.16, 0.6, 0, 0.72);
-    addLocalBox(g, 0.46, 0.05, 0.05, frameMat, -0.18, 0.6, 0, -0.32);
-    addLocalBox(g, 0.12, 0.05, 0.05, frameMat, -0.32, 0.86, 0);
-    addLocalBox(g, 0.06, 0.3, 0.06, chromeMat, 0.42, 0.9, 0, -0.28);
-    addLocalBox(g, 0.07, 0.06, 0.5, chromeMat, 0.44, 1.05, 0);
-    const torso = new T.Mesh(pedTorsoGeo, jersey);
-    torso.scale.set(0.92, 0.9, 0.92);
-    torso.rotation.z = -0.55;
-    torso.position.set(-0.02, 1.18, 0);
-    g.add(torso);
-    const head = new T.Mesh(pedHeadGeo, skin);
-    head.position.set(0.26, 1.52, 0);
-    g.add(head);
-    const helm = new T.Mesh(pedHeadGeo, helmet);
-    helm.scale.set(1.06, 0.72, 1.06);
-    helm.position.set(0.26, 1.6, 0);
-    g.add(helm);
-    const legs: THREE.Object3D[] = [];
-    for (const z of [-0.11, 0.11]) {
-      const leg = new T.Mesh(cylLegGeo, pedLegMats[0]);
-      leg.position.set(-0.12, 0.98, z);
-      leg.rotation.z = 0.5;
-      g.add(leg);
-      legs.push(leg);
-    }
-    const arms: THREE.Object3D[] = [];
-    for (const z of [-0.2, 0.2]) {
-      const arm = new T.Mesh(cylArmGeo, jersey);
-      arm.position.set(0.16, 1.28, z);
-      arm.rotation.z = -0.9;
-      g.add(arm);
-      arms.push(arm);
-    }
-    worldRoot.add(g);
-    return {
-      id: 0,
-      kind: "cyclist",
-      group: g,
-      wheels,
-      legs,
-      arms,
-      phase: 0,
-      baseSpeed: 4.4,
-      speed: 0,
-      ix: 0,
-      iz: 0,
-      dx: 1,
-      dz: 0,
-      prog: 0,
-      lane: 3.2,
-      turnSlow: 1,
-      length: 1.6,
-      spin: 0,
-      bx: 0,
-      bz: 0,
-      perimT: 0,
-      perim: 1,
-      wx0: 0,
-      wx1: 1,
-      wz0: 0,
-      wz1: 1,
-      yaw: 0,
-    };
-  };
-
-  const makeCar = (variant: CarVariant, salt: number): Actor => {
-    const g = new T.Group();
-    const paint =
-      variant === "police"
-        ? policeWhite
-        : carMats[Math.min(carMats.length - 1, Math.floor(hash(seed, salt, 1, 421) * carMats.length))];
-    let length = 3.9;
-    let width = 1.74;
-    if (variant === "suv") {
-      length = 4.35;
-      width = 1.86;
-      addLocalBox(g, length, 0.72, width, paint, 0, 0.72, 0);
-      addLocalBox(g, 2.9, 0.72, width - 0.1, paint, -0.2, 1.36, 0);
-      addLocalBox(g, 2.5, 0.4, width - 0.02, carGlassMat, -0.18, 1.42, 0);
-      addLocalBox(g, 0.07, 0.4, width - 0.3, carGlassMat, 1.2, 1.4, 0, -0.22);
-      addLocalBox(g, length * 0.94, 0.2, width - 0.2, tireMat, 0, 0.34, 0);
-    } else if (variant === "van") {
-      length = 5.0;
-      width = 1.95;
-      addLocalBox(g, length, 0.8, width, paint, 0, 0.74, 0);
-      addLocalBox(g, length - 1.05, 1.28, width, paint, -0.22, 1.68, 0);
-      addLocalBox(g, 0.08, 0.52, width - 0.28, carGlassMat, length / 2 - 0.98, 1.78, 0, -0.16);
-      addLocalBox(g, 1.2, 0.46, width + 0.02, carGlassMat, 1.1, 1.72, 0);
-      addLocalBox(g, length * 0.92, 0.2, width - 0.22, tireMat, 0, 0.34, 0);
-    } else if (variant === "police") {
-      length = 4.4;
-      width = 1.8;
-      addLocalBox(g, length, 0.62, width, policeWhite, 0, 0.68, 0);
-      addLocalBox(g, length * 0.44, 0.64, width + 0.01, policeDark, 0.62, 0.68, 0);
-      addLocalBox(g, 2.1, 0.58, width - 0.14, policeWhite, -0.1, 1.24, 0);
-      addLocalBox(g, 1.9, 0.36, width, carGlassMat, -0.08, 1.26, 0);
-      addLocalBox(g, 0.06, 0.34, width - 0.32, carGlassMat, 0.98, 1.25, 0, -0.28);
-      /* Roof light bar: red on the left, blue on the right (in model space). */
-      addLocalBox(g, 0.24, 0.12, 1.32, chromeMat, -0.1, 1.58, 0);
-      addLocalBox(g, 0.16, 0.1, 0.5, redLightMat, -0.1, 1.66, -0.34);
-      addLocalBox(g, 0.16, 0.1, 0.5, blueLightMat, -0.1, 1.66, 0.34);
-    } else {
-      addLocalBox(g, 3.7, 0.6, 1.7, paint, 0, 0.66, 0);
-      addLocalBox(g, 3.45, 0.26, 1.56, tireMat, 0, 0.36, 0);
-      addLocalBox(g, 1.95, 0.56, 1.52, paint, -0.12, 1.2, 0);
-      addLocalBox(g, 1.78, 0.36, 1.56, carGlassMat, -0.1, 1.24, 0);
-      addLocalBox(g, 0.06, 0.34, 1.3, carGlassMat, 0.86, 1.23, 0, -0.32);
-      addLocalBox(g, 0.06, 0.3, 1.24, carGlassMat, -1.08, 1.23, 0, 0.3);
-    }
-    const front = length / 2 + 0.02;
-    addLocalBox(g, 0.06, 0.14, 0.3, headLightMat, front, 0.74, 0.56);
-    addLocalBox(g, 0.06, 0.14, 0.3, headLightMat, front, 0.74, -0.56);
-    addLocalBox(g, 0.06, 0.12, 0.32, tailLightMat, -front, 0.74, 0.56);
-    addLocalBox(g, 0.06, 0.12, 0.32, tailLightMat, -front, 0.74, -0.56);
-    addLocalBox(g, 0.08, 0.1, width - 0.16, chromeMat, front + 0.02, 0.42, 0);
-    const wheels: THREE.Object3D[] = [];
-    const axles = length > 4.4 ? [-1.55, 1.5] : [-1.25, 1.25];
-    for (const wx of axles) {
-      for (const wz of [-(width / 2 - 0.06), width / 2 - 0.06]) {
-        const wheel = new T.Mesh(carWheelGeo, tireMat);
-        wheel.position.set(wx, 0.33, wz);
-        g.add(wheel);
-        wheels.push(wheel);
-      }
-    }
-    worldRoot.add(g);
-    return {
-      id: 0,
-      kind: "car",
-      variant,
-      group: g,
-      wheels,
-      legs: [],
-      arms: [],
-      phase: 0,
-      baseSpeed: 7.5,
-      speed: 0,
-      ix: 0,
-      iz: 0,
-      dx: 1,
-      dz: 0,
-      prog: 0,
-      lane: 1.95,
-      turnSlow: 1,
-      length,
-      spin: 0,
-      bx: 0,
-      bz: 0,
-      perimT: 0,
-      perim: 1,
-      wx0: 0,
-      wx1: 1,
-      wz0: 0,
-      wz1: 1,
-      yaw: 0,
-    };
-  };
-
-  /* ---------------------------------------------------------------- population (bounded) */
-  const actors: Actor[] = [];
-  let nextId = 1;
-  /* Cars: 14 spread across the map, all four variants present. */
-  const carPlan: { ix: number; iz: number; dir: number; variant: CarVariant; along: number }[] = [
-    { ix: 1, iz: 3, dir: 0, variant: "sedan", along: 24 },
-    { ix: 3, iz: 3, dir: 2, variant: "suv", along: 40 },
-    { ix: 4, iz: 2, dir: 1, variant: "van", along: 30 },
-    { ix: 2, iz: 4, dir: 0, variant: "police", along: 12 },
-    { ix: 0, iz: 5, dir: 3, variant: "sedan", along: 18 },
-    { ix: 5, iz: 4, dir: 2, variant: "suv", along: 50 },
-    { ix: 2, iz: 1, dir: 1, variant: "sedan", along: 34 },
-    { ix: 5, iz: 1, dir: 0, variant: "van", along: 8 },
-    { ix: 4, iz: 5, dir: 3, variant: "police", along: 44 },
-    { ix: 0, iz: 1, dir: 2, variant: "sedan", along: 54 },
-    { ix: 1, iz: 5, dir: 1, variant: "suv", along: 26 },
-    { ix: 5, iz: 5, dir: 0, variant: "sedan", along: 36 },
-    { ix: 2, iz: 6, dir: 1, variant: "van", along: 16 },
-    { ix: 6, iz: 2, dir: 3, variant: "suv", along: 22 },
-  ];
-  const carBase = [7.2, 7.8, 8.4, 6.8, 7.5];
-  carPlan.forEach((c, i) => {
-    const a = makeCar(c.variant, i + 1);
-    a.id = nextId++;
-    a.ix = c.ix;
-    a.iz = c.iz;
-    a.dx = DIRS[c.dir].dx;
-    a.dz = DIRS[c.dir].dz;
-    a.prog = c.along;
-    a.baseSpeed = carBase[i % carBase.length] + (c.variant === "van" ? -0.8 : 0);
-    a.speed = a.baseSpeed;
-    a.phase = i * 1.7;
-    actors.push(a);
-  });
-
-  /* Cyclists: 5 in the slower lane. */
-  const cycPlan: { ix: number; iz: number; dir: number; along: number }[] = [
-    { ix: 3, iz: 2, dir: 2, along: 32 },
-    { ix: 2, iz: 3, dir: 0, along: 8 },
-    { ix: 4, iz: 3, dir: 3, along: 46 },
-    { ix: 1, iz: 4, dir: 1, along: 20 },
-    { ix: 4, iz: 5, dir: 2, along: 12 },
-  ];
-  cycPlan.forEach((c, i) => {
-    const a = makeCyclist(500 + i);
-    a.id = nextId++;
-    a.ix = c.ix;
-    a.iz = c.iz;
-    a.dx = DIRS[c.dir].dx;
-    a.dz = DIRS[c.dir].dz;
-    a.prog = c.along;
-    a.baseSpeed = 4.4 + hash(seed, i, 2, 511) * 1.2;
-    a.speed = a.baseSpeed;
-    a.phase = i * 2.1;
-    actors.push(a);
-  });
-
-  /* Pedestrians: 16 walkers on block sidewalk loops around the core. */
-  const pedBlocks: [number, number][] = [
-    [1, 2], [2, 2], [2, 3], [3, 2], [4, 3], [3, 4], [4, 4], [1, 3],
-    [2, 4], [3, 5], [1, 4], [4, 2], [0, 3], [5, 3], [2, 5], [5, 4],
-  ];
-  pedBlocks.forEach(([bx, bz], i) => {
-    if (bz === CITY_LINES.length - 2) return;
-    const a = makePed(600 + i);
-    a.id = nextId++;
-    const inset = ROAD_HALF + WALK_W / 2;
-    a.bx = bx;
-    a.bz = bz;
-    a.wx0 = CITY_LINES[bx] + inset;
-    a.wx1 = CITY_LINES[bx + 1] - inset;
-    a.wz0 = CITY_LINES[bz] + inset;
-    a.wz1 = CITY_LINES[bz + 1] - inset;
-    a.perim = 2 * (a.wx1 - a.wx0 + (a.wz1 - a.wz0));
-    a.perimT = hash(seed, i, 3, 611) * a.perim;
-    a.baseSpeed = 1.05 + hash(seed, i, 4, 612) * 0.6;
-    a.speed = a.baseSpeed;
-    a.phase = hash(seed, i, 5, 613) * 6.28;
-    actors.push(a);
-  });
-
-  /* ---------------------------------------------------------------- actor placement */
-  const rightVec = (dx: number, dz: number) => ({ x: -dz, z: dx });
-
-  const placeActor = (a: Actor) => {
-    if (a.kind === "ped") {
-      const W = a.wx1 - a.wx0;
-      const H = a.wz1 - a.wz0;
-      let t = a.perimT;
-      let x: number;
-      let z: number;
-      let dx = 1;
-      let dz = 0;
-      if (t < W) {
-        x = a.wx0 + t;
-        z = a.wz0;
-        dx = 1;
-        dz = 0;
-      } else if (t < W + H) {
-        x = a.wx1;
-        z = a.wz0 + (t - W);
-        dx = 0;
-        dz = 1;
-      } else if (t < 2 * W + H) {
-        x = a.wx1 - (t - W - H);
-        z = a.wz1;
-        dx = -1;
-        dz = 0;
-      } else {
-        x = a.wx0;
-        z = a.wz1 - (t - 2 * W - H);
-        dx = 0;
-        dz = -1;
-      }
-      a.yaw = yawOfDir(dx, dz);
-      a.group.position.set(x, WALK_TOP, z);
-      a.group.rotation.y = a.yaw;
-      return;
-    }
-    const nx = CITY_LINES[a.ix];
-    const nz = CITY_LINES[a.iz];
-    const r = rightVec(a.dx, a.dz);
-    const x = nx + a.dx * a.prog + r.x * a.lane;
-    const z = nz + a.dz * a.prog + r.z * a.lane;
-    a.yaw = yawOfDir(a.dx, a.dz);
-    const y = heightAtPoint(x, z) + (a.kind === "cyclist" ? 0.02 : 0.01);
-    a.group.position.set(x, y, z);
-    a.group.rotation.y = a.yaw;
-  };
-
-  const pickNextDir = (a: Actor): { dx: number; dz: number } => {
-    const nIx = a.ix + a.dx;
-    const nIz = a.iz + a.dz;
-    const options: { dx: number; dz: number; w: number }[] = [];
-    for (const d of DIRS) {
-      if (d.dx === -a.dx && d.dz === -a.dz) continue;
-      if (a.kind === "cyclist" && (d.dx === -a.dx && d.dz === -a.dz)) continue;
-      const tIx = nIx + d.dx;
-      const tIz = nIz + d.dz;
-      if (tIx < 0 || tIx >= CITY_LINES.length || tIz < 0 || tIz >= CITY_LINES.length) continue;
-      const straight = d.dx === a.dx && d.dz === a.dz;
-      options.push({ dx: d.dx, dz: d.dz, w: straight ? 0.56 : 0.22 });
-    }
-    if (!options.length) return { dx: -a.dx, dz: -a.dz };
-    const roll = hash(seed, a.id, nIx * 7 + nIz, Math.floor(a.prog / 8) + 701);
-    let acc = 0;
-    const total = options.reduce((s, o) => s + o.w, 0);
-    for (const o of options) {
-      acc += o.w / total;
-      if (roll <= acc) return { dx: o.dx, dz: o.dz };
-    }
-    return options[options.length - 1];
-  };
-
-  let lastNow = Number.NaN;
-
-  const stepTraffic = (now: number) => {
-    const dt = Number.isNaN(lastNow) ? 0 : clamp(now - lastNow, 0, 0.05);
-    lastNow = now;
-
-    /* First compute world positions so vehicles can see each other. */
-    const vehiclePos = new Map<number, { x: number; z: number; dx: number; dz: number; kind: string }>();
-    for (const a of actors) {
-      if (a.kind === "ped") continue;
-      const nx = CITY_LINES[a.ix];
-      const nz = CITY_LINES[a.iz];
-      const r = rightVec(a.dx, a.dz);
-      vehiclePos.set(a.id, {
-        x: nx + a.dx * a.prog + r.x * a.lane,
-        z: nz + a.dz * a.prog + r.z * a.lane,
-        dx: a.dx,
-        dz: a.dz,
-        kind: a.kind,
-      });
-    }
-
-    for (const a of actors) {
-      if (a.kind === "ped") {
-        if (dt > 0) a.perimT = (a.perimT + a.baseSpeed * dt) % a.perim;
-        placeActor(a);
-        const t = now * a.baseSpeed * 2.6 + a.phase;
-        const swing = Math.sin(t) * 0.55;
-        if (a.legs[0]) a.legs[0].rotation.z = swing;
-        if (a.legs[1]) a.legs[1].rotation.z = -swing;
-        if (a.arms[0]) a.arms[0].rotation.z = -swing * 0.8;
-        if (a.arms[1]) a.arms[1].rotation.z = swing * 0.8;
-        continue;
-      }
-      if (dt === 0) {
-        placeActor(a);
-        continue;
-      }
-      const me = vehiclePos.get(a.id)!;
-      const r = rightVec(a.dx, a.dz);
-      let desired = a.baseSpeed * a.turnSlow;
-
-      /* Yield to a leader in the same lane. */
-      for (const o of actors) {
-        if (o.id === a.id || o.kind === "ped") continue;
-        const op = vehiclePos.get(o.id)!;
-        const ddx = op.x - me.x;
-        const ddz = op.z - me.z;
-        const ahead = ddx * a.dx + ddz * a.dz;
-        const lat = ddx * r.x + ddz * r.z;
-        if (ahead > 0 && ahead < 11 + a.length && Math.abs(lat) < 1.3) {
-          const gap = ahead - (a.length / 2 + o.length / 2);
-          const follow = clamp((gap - 1.6) * 2.2, 0, a.baseSpeed);
-          if (follow < desired) desired = follow;
-        }
-      }
-      /* Yield at the next junction: wait while a crossing vehicle is inside the box. */
-      const toNode = CHUNK_SIZE - a.prog;
-      if (toNode < 7 && a.kind === "car") {
-        const nodeX = CITY_LINES[a.ix + a.dx];
-        const nodeZ = CITY_LINES[a.iz + a.dz];
-        let blocked = false;
-        for (const o of actors) {
-          if (o.id === a.id || o.kind === "ped") continue;
-          const op = vehiclePos.get(o.id)!;
-          if (Math.hypot(op.x - nodeX, op.z - nodeZ) < 5.6) {
-            const sameAxis = (op.dx === a.dx && op.dz === a.dz) || (op.dx === -a.dx && op.dz === -a.dz);
-            if (!sameAxis || o.id < a.id) {
-              blocked = true;
-              break;
-            }
-          }
-        }
-        if (blocked && toNode > 0.6) desired = 0;
-      }
-
-      const accel = desired > a.speed ? 3.2 : 7.5;
-      if (a.speed < desired) a.speed = Math.min(desired, a.speed + accel * dt);
-      else a.speed = Math.max(desired, a.speed - accel * dt);
-
-      const step = a.speed * dt;
-      a.prog += step;
-      a.spin += step;
-      if (a.prog > 16) a.turnSlow = 1;
-
-      if (a.prog >= CHUNK_SIZE) {
-        const nIx = a.ix + a.dx;
-        const nIz = a.iz + a.dz;
-        const nd = pickNextDir(a);
-        const turned = nd.dx !== a.dx || nd.dz !== a.dz;
-        a.ix = nIx;
-        a.iz = nIz;
-        a.dx = nd.dx;
-        a.dz = nd.dz;
-        a.prog -= CHUNK_SIZE;
-        if (a.prog < 0) a.prog = 0;
-        if (turned) a.turnSlow = 0.52;
-      }
-
-      placeActor(a);
-      if (a.kind === "cyclist") {
-        for (const w of a.wheels) w.rotation.z = -a.spin / 0.31;
-        const pedal = Math.sin(a.spin * 1.2 + a.phase) * 0.28;
-        if (a.legs[0]) a.legs[0].rotation.z = 0.5 + pedal;
-        if (a.legs[1]) a.legs[1].rotation.z = 0.5 - pedal;
-      } else {
-        for (const w of a.wheels) w.rotation.z = -a.spin / 0.33;
-      }
-    }
-  };
-
-  for (const a of actors) placeActor(a);
-
-  /* ---------------------------------------------------------------- minimap data */
-  const minimapCache: MinimapData = (() => {
-    const roads: MinimapRoad[] = [];
-    const bridges: MinimapRoad[] = [];
-    const tunnels: MinimapRoad[] = [];
-    const intersections: MinimapIntersection[] = [];
-    for (const z of CITY_LINES) {
-      for (let i = 0; i < CITY_LINES.length - 1; i++) {
-        roads.push({ x1: CITY_LINES[i], z1: z, x2: CITY_LINES[i + 1], z2: z });
-      }
-    }
-    for (const x of CITY_LINES) {
-      for (let i = 0; i < CITY_LINES.length - 1; i++) {
-        roads.push({ x1: x, z1: CITY_LINES[i], x2: x, z2: CITY_LINES[i + 1] });
-      }
-      bridges.push({ x1: x, z1: CANAL_Z1, x2: x, z2: CANAL_Z2 });
-      if (x === TUNNEL_X) tunnels.push({ x1: x, z1: TUNNEL_Z1, x2: x, z2: TUNNEL_Z2 });
-    }
-    for (const x of CITY_LINES) {
-      for (const z of CITY_LINES) intersections.push({ x, z, arms: ["+x", "-x", "+z", "-z"] });
-    }
-    return {
-      roads,
-      bridges,
-      tunnels,
-      intersections,
-      lots: DIRT_LOTS.map((l) => ({ x1: l.x1, z1: l.z1, x2: l.x2, z2: l.z2 })),
-      mounds: DIRT_LOTS.flatMap((l) => l.mounds.map((m) => ({ ...m }))),
-      water: { x1: -230, z1: CANAL_Z1, x2: 230, z2: CANAL_Z2 },
-      bounds: { x1: -CITY_BOUND, z1: -CITY_BOUND, x2: CITY_BOUND, z2: CITY_BOUND },
-    };
-  })();
+  /* ---------------------------------------------------------------- minimap cache */
+  const minimapCache: MinimapData = minimapData();
 
   /* ---------------------------------------------------------------- runtime API */
-  const outOfBounds = (x: number, z: number) => Math.abs(x) > CITY_BOUND || Math.abs(z) > CITY_BOUND;
-  const inWater = (x: number, z: number) => {
-    if (!inCanalZ(z)) return false;
-    return nearestLine(x).dist > ROAD_HALF + 0.05;
-  };
+  const outOfBoundsFn = (x: number, z: number) => outOfBounds(x, z);
+  const inWaterFn = (x: number, z: number, hintY?: number) => inWaterAt(x, z, hintY);
+  const collidesFn = (x: number, z: number, radius: number, hintY?: number) => collidesAt(x, z, radius, hintY);
+  const heightAtFn = (x: number, z: number, hintY?: number) => heightAtPoint(x, z, hintY);
+  const surfaceAtFn = (x: number, z: number, hintY?: number): SurfaceKind => surfaceAtPoint(x, z, hintY);
 
-  const update = (_px: number, _pz: number, now: number) => {
-    stepTraffic(now);
-    spin(now);
-  };
-
-  const collides = (x: number, z: number, radius: number): boolean => {
-    if (outOfBounds(x, z) || inWater(x, z)) return true;
-    for (const b of colliders) {
-      if (Math.abs(x - b.x) < b.hx + radius && Math.abs(z - b.z) < b.hz + radius) return true;
+  let clock = 0;
+  const update = (px: number, pz: number, now: number) => {
+    skyRoot.position.set(px, 0, pz);
+    streamChunks(px, pz);
+    traffic.step(now, px, pz);
+    clock = now;
+    /* Coins spin and bob. */
+    for (let i = 0; i < coins.length; i++) {
+      const c = coins[i];
+      if (c.collected) continue;
+      dummy.position.set(c.x, 0.95 + Math.sin(now * 2 + i * 0.4) * 0.05, c.z);
+      dummy.rotation.set(0, now * 2.8 + i * 0.5, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      coinInst.setMatrixAt(i, dummy.matrix);
     }
-    return false;
+    coinInst.instanceMatrix.needsUpdate = true;
   };
 
   const collectCoins = (x: number, z: number, radius: number): number => {
@@ -1572,6 +891,7 @@ export function createFreeWorld(
   };
 
   const spin = (t: number) => {
+    clock = t;
     for (let i = 0; i < coins.length; i++) {
       const c = coins[i];
       if (c.collected) continue;
@@ -1584,45 +904,94 @@ export function createFreeWorld(
     coinInst.instanceMatrix.needsUpdate = true;
   };
 
-  const heightAt = (x: number, z: number): number => heightAtPoint(x, z);
-  const surfaceAt = (x: number, z: number): SurfaceKind => surfaceAtPoint(x, z);
   const sampleMinimap = (_px: number, _pz: number, _radius: number): MinimapData => minimapCache;
 
   const dispose = () => {
+    for (const c of chunks.values()) unloadChunk(c);
+    chunks.clear();
+    traffic.clear();
     scene.remove(worldRoot);
+    chunksRoot.clear();
     worldRoot.clear();
     for (const o of ownedWorld) o.dispose();
     ownedWorld.length = 0;
-    actors.length = 0;
+    void clock;
   };
 
   return {
     spawn,
     get activeChunks() {
-      return 1;
+      return chunks.size;
     },
+    totalChunks: BLOCKS * BLOCKS,
     get trafficCounts(): TrafficCounts {
-      const counts: TrafficCounts = { peds: 0, cyclists: 0, cars: 0 };
-      for (const a of actors) {
-        if (a.kind === "ped") counts.peds += 1;
-        else if (a.kind === "cyclist") counts.cyclists += 1;
-        else counts.cars += 1;
-      }
-      return counts;
+      return traffic.counts();
     },
     roadHalf: ROAD_HALF,
     bounds: { minX: -CITY_BOUND, maxX: CITY_BOUND, minZ: -CITY_BOUND, maxZ: CITY_BOUND },
+    ramps: RAMPS,
+    get obstacles(): Obstacle[] {
+      return allObstacles();
+    },
     update,
-    collides,
-    inWater,
-    outOfBounds,
+    collides: collidesFn,
+    inWater: inWaterFn,
+    outOfBounds: outOfBoundsFn,
     collectCoins,
     spinCoins: spin,
-    heightAt,
-    surfaceAt,
+    heightAt: heightAtFn,
+    surfaceAt: surfaceAtFn,
     sampleMinimap,
+    obstaclesNear,
+    trafficNear: (x, z, r) => traffic.near(x, z, r),
+    setTrafficDensity: (scale) => traffic.setDensity(scale),
+    setDaylight: (day: boolean) => applyDaylight(day),
+    districtAt,
     dispose,
   };
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const smooth = (t: number) => {
+  const c = clamp(t, 0, 1);
+  return c * c * (3 - 2 * c);
+};
+const hash = (seed: number, a: number, b: number, salt: number): number => {
+  const x = Math.sin(seed * 0.001 + a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/** Sand ramp wedge: top surface matches rampLift, with a vertical back face at the lip. */
+function buildRampGeometry(T: typeof import("three"), r: SandRamp): THREE.BufferGeometry {
+  const hw = r.width / 2;
+  const hl = r.length / 2;
+  const h = r.height;
+  const pos: number[] = [];
+  const tri = (a: [number, number, number], b: [number, number, number], c: [number, number, number]) => {
+    pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  };
+  const steps = 6;
+  /* Top surface: local +x is up the ramp (u), local z is across (v). */
+  for (let i = 0; i < steps; i++) {
+    const u0 = -hl + (r.length * i) / steps;
+    const u1 = -hl + (r.length * (i + 1)) / steps;
+    const y0 = (h * i) / steps;
+    const y1 = (h * (i + 1)) / steps;
+    tri([u0, y0, -hw], [u1, y1, -hw], [u1, y1, hw]);
+    tri([u0, y0, -hw], [u1, y1, hw], [u0, y0, hw]);
+  }
+  /* Vertical back face at the lip. */
+  tri([hl, h, -hw], [hl, 0, -hw], [hl, 0, hw]);
+  tri([hl, h, -hw], [hl, 0, hw], [hl, h, hw]);
+  /* Side walls. */
+  for (const s of [-1, 1]) {
+    const z = s * hw;
+    tri([-hl, 0, z], [hl, 0, z], [hl, h, z]);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /**
@@ -1663,5 +1032,3 @@ function buildMoundGeometry(T: typeof import("three"), m: DirtMound, high: boole
   geo.computeVertexNormals();
   return geo;
 }
-
-type Scene3D = THREE.Scene;
