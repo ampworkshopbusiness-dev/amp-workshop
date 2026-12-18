@@ -56,8 +56,12 @@ export const IN_TO_M = 0.0254;
 export const MPH_TO_MPS = 0.44704;
 /** Half the road width the bike may use, metres. */
 export const ROAD_HALF_WIDTH_M = 4.2;
-/** How far the bike may drift from the centre line, metres. */
-export const LANE_LIMIT_M = 3.1;
+/**
+ * How far the bike may drift from the centre line, metres. The paved road is
+ * 4.8 m either side and the sidewalk runs to 7 m; beyond that the wheel is on
+ * the verge and the buildings start at ~8.2 m, which is where a crash lives.
+ */
+export const LANE_LIMIT_M = 8.6;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 

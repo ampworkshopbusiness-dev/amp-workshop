@@ -1,4 +1,7 @@
 import { useMemo, type CSSProperties } from "react";
+import { usePrefs } from "../../lib/usePrefs";
+import { BatteryPack3D } from "../ui/BatteryPack3D";
+import { Motor3D } from "../labs/Motor3D";
 import { useLabField } from "../../lib/customer";
 import { copy } from "../../data/copy";
 import { packOf, packSizes } from "../../data/packs";
@@ -280,7 +283,48 @@ function Chart({
   );
 }
 
-export function LimitLab() {
+/**
+ * The two 3D models that stand for the two ceilings: the battery pack for the
+ * battery current limit, and the motor for the motor phase current limit.
+ * Shown near the top of the lab and again where the old flat drawing sat.
+ */
+export function LimitModels3D({ compact = false }: { compact?: boolean }) {
+  const prefs = usePrefs();
+  return (
+    <div className={compact ? "lab-3dpair lab-3dpair--top" : "lab-3dpair"} role="group" aria-label="Battery current and motor phase current as 3D models">
+      <figure className="panel-flat lab-3dfig">
+        <figcaption>
+          <span className="t-kicker lab-3dfig-kicker">Battery current</span>
+          <strong className="lab-3dfig-title">Battery pack model</strong>
+        </figcaption>
+        <BatteryPack3D
+          mode="view"
+          series={13}
+          parallel={4}
+          quality={prefs.quality}
+          label="3D battery pack that represents the battery current limit"
+          hint="Drag to rotate · represents battery current"
+          legend="Battery current · the current the battery may give"
+        />
+        <p className="t-sm lab-3dfig-note">
+          The battery pack represents <b>battery current</b>: how much current the battery may give before its limit.
+        </p>
+      </figure>
+      <figure className="panel-flat lab-3dfig">
+        <figcaption>
+          <span className="t-kicker lab-3dfig-kicker">Motor phase current</span>
+          <strong className="lab-3dfig-title">Motor model</strong>
+        </figcaption>
+        <Motor3D quality={prefs.quality} spin={0} label="3D motor that represents the motor phase current limit" />
+        <p className="t-sm lab-3dfig-note">
+          The motor represents <b>motor phase current</b>: how much current the windings see and how hard the motor pulls.
+        </p>
+      </figure>
+    </div>
+  );
+}
+
+export function LimitLab({ show3d = false }: { show3d?: boolean }) {
   const panel = copy.labs.limits.panel;
   const labName = copy.labs.items.limits.name;
   const [mode, setMode] = useLabField<"beginner" | "advanced">("limits", "mode", "beginner");
@@ -388,6 +432,8 @@ export function LimitLab() {
         </div>
         <p className="muted lab-intro">{rich(panel.body)}</p>
       </header>
+
+      {show3d ? <LimitModels3D compact /> : null}
 
       {/* Bike presets: quick-start from a common configuration */}
       <div className="lab-fieldgroup">

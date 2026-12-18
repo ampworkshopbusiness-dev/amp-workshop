@@ -152,12 +152,11 @@ export const copy = {
     },
     labsKicker: "Try it before you read about it",
     /** Split around the two inline links. */
-    labsNoteBefore: "That's one setting out of many.",
+    labsNoteBefore: "One setting of many.",
     labsNoteLabs: "The simulation",
     labsNoteMiddle: "goes deeper;",
     labsNoteWizard: "the troubleshooter",
-    labsNoteAfter:
-      "ranks the causes against what your bike actually does.",
+    labsNoteAfter: "ranks causes.",
     wontTitle: "Three things this site won't do",
     wontOneTitle: "Treat an error code as an answer.",
     wontOneBefore: "A code points at an area. The",

@@ -1,3 +1,4 @@
+import { lazy, Suspense, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { LABS, LabTabs, labCopy, labId } from "../components/interactive/LabTabs";
@@ -5,7 +6,7 @@ import type { LabId } from "../components/interactive/LabTabs";
 import { copy } from "../data/copy";
 import type { AnimationKey, PartRef } from "../data/types";
 import { PartLinkRow } from "../components/money/Parts";
-import { LimitLab } from "../components/interactive/LimitLab";
+import { LimitLab, LimitModels3D } from "../components/interactive/LimitLab";
 import { SpeedLab } from "../components/interactive/SpeedLab";
 import { PackLab } from "../components/interactive/PackLab";
 import { BuildLab } from "../components/interactive/BuildLab";
@@ -20,6 +21,9 @@ import { pageMeta } from "../config/pages";
 import { LabBookingCTA } from "../components/interactive/LabConversion";
 import { BikeLab3D } from "../components/labs/BikeLab3D";
 import { usePrefs } from "../lib/usePrefs";
+import { useSavedBuild, type SavedBuild } from "../lib/savedBuild";
+
+const RideYourSetup = lazy(() => import("../ride/RideYourSetup"));
 
 /**
  * The labs, one page, one tab strip.
@@ -95,8 +99,9 @@ function LabList({ current }: { current: LabId }) {
 function LimitsTab() {
   return (
     <>
-      <LimitLab />
+      <LimitLab show3d />
       <After>
+        <LimitModels3D />
         <div className="lab-grid">
           <div>
             <h2 className="t-h2">{copy.labs.limits.h2}</h2>
@@ -110,7 +115,6 @@ function LimitsTab() {
               </Link>
             </div>
           </div>
-          <LabBox id="limits" animation="current-limits" fault="both" label={copy.labs.limits.sceneLabel} />
         </div>
         <Prose text={copy.labs.limits.disclaimer} className="t-meta" />
         <LabBookingCTA id="limits" />
@@ -288,12 +292,48 @@ const PREVIEWS: Record<string, { animation: AnimationKey; fault?: string; label:
   },
 };
 
+/** The Ride Your Setup entry shown in the /labs overview card (BikeLab3D). */
+function RideEntry({ saved, onLaunch }: { saved: SavedBuild; onLaunch: () => void }) {
+  if (!saved.hasBuild) {
+    return (
+      <div className="bikelab-ride-inner">
+        <div className="bikelab-ride-copy">
+          <span className="bikelab-ride-kicker">Playable game</span>
+          <strong className="bikelab-ride-title">Ride Your Setup</strong>
+          <p className="bikelab-ride-note">
+            Build a bike first: set up a kit in Build a Bike, then come back and ride it here.
+          </p>
+        </div>
+        <Link to="/labs?lab=build" className="btn btn-primary bikelab-ride-btn">
+          Ride Your Setup - build a bike first
+        </Link>
+      </div>
+    );
+  }
+  return (
+    <div className="bikelab-ride-inner">
+      <div className="bikelab-ride-copy">
+        <span className="bikelab-ride-kicker">Playable game</span>
+        <strong className="bikelab-ride-title">Ride Your Setup</strong>
+        <p className="bikelab-ride-note">
+          Loads your saved build: <b>{saved.summary}</b>
+        </p>
+      </div>
+      <button type="button" className="btn btn-primary bikelab-ride-btn" onClick={onLaunch}>
+        <span aria-hidden="true">&#9654;</span> Play Ride Your Setup
+      </button>
+    </div>
+  );
+}
+
 export function Labs() {
   useSeo(pageMeta("/labs"));
   const prefs = usePrefs();
   const [params] = useSearchParams();
   const active = labId(params.get("lab"));
   const Panel = active ? PANELS[active] : null;
+  const savedBuild = useSavedBuild();
+  const [riding, setRiding] = useState(false);
 
   return (
     <div className="page stack stack-4 lab-page">
@@ -304,7 +344,10 @@ export function Labs() {
       </header>
 
       <section className="stack stack-2" aria-label="3D e-bike simulator">
-        <BikeLab3D quality={prefs.quality} />
+        <BikeLab3D
+          quality={prefs.quality}
+          rideEntry={<RideEntry saved={savedBuild} onLaunch={() => setRiding(true)} />}
+        />
       </section>
 
       <LabTabs current={active} />
@@ -372,6 +415,12 @@ export function Labs() {
             </section>
           )}
         </>
+      )}
+
+      {riding && savedBuild.hasBuild && (
+        <Suspense fallback={<div className="ride-loading" role="status">Loading the ride…</div>}>
+          <RideYourSetup choices={savedBuild.choices} onExit={() => setRiding(false)} />
+        </Suspense>
       )}
     </div>
   );

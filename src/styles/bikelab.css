@@ -347,3 +347,69 @@ html[data-motion="off"] .bikelab-needle,
 html[data-motion="calm"] .bikelab-needle {
   transition: none;
 }
+
+/* Ride Your Setup entry in the overview: a clear playable-game launch row. */
+.bikelab-ride {
+  margin: 0 0 14px;
+}
+.bikelab-ride-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent, var(--ds-cyan, #22d3ee));
+  border-radius: var(--ds-r-card, 14px);
+  background:
+    linear-gradient(120deg, color-mix(in oklab, var(--accent, #60a5fa) 16%, transparent), transparent 60%),
+    rgba(4, 12, 28, 0.72);
+}
+.bikelab-ride-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.bikelab-ride-kicker {
+  color: var(--accent-hi, var(--ds-cyan-hi, #67e8f9));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.bikelab-ride-title {
+  font-family: var(--font-head, "Barlow Semi Condensed", sans-serif);
+  font-size: 22px;
+  line-height: 1.1;
+  color: var(--ds-ink, #eaf6ff);
+}
+.bikelab-ride-note {
+  margin: 2px 0 0;
+  color: var(--ds-muted, #8fb0c9);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.bikelab-ride-note b {
+  color: var(--ds-ink, #eaf6ff);
+}
+.bikelab-ride-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .bikelab-ride-inner {
+    padding: 10px 12px;
+  }
+  .bikelab-ride-btn {
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
+    text-align: center;
+  }
+}

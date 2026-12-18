@@ -209,6 +209,7 @@ function Delta({ label, value, unit, digits = 1 }: { label: string; value: numbe
 
 export function TuningLab() {
   const prefs = usePrefs();
+  const objectiveSelectId = useId();
   const [storedObjective, setObjective] = useLabField<TuneObjectiveId>("tuning", "objective", "speed");
   const objective: TuneObjectiveId = OBJECTIVES.includes(storedObjective) ? storedObjective : "speed";
   const spec = TUNE_OBJECTIVES[objective];
@@ -355,7 +356,6 @@ export function TuningLab() {
   return (
     <div className="panel lab-plate">
       <LabResultCard id="tuning" results={resultCardData} visible={touched} />
-      <ThrottleSticker lab="tuning" topMph={plan.now.mph} />
       <header className="lab-head">
         <div className="lab-head-row">
           <h2 className="t-h3">{p.h2}</h2>
@@ -367,26 +367,53 @@ export function TuningLab() {
         </button>
       </header>
 
+      <div className="tune-top">
+        <div className="lab-rigbox tune-motor">
+            <div className="lab-scenebox">
+              <Motor3D
+                spin={Number(throttle) || 0}
+                quality={prefs.quality}
+                label={copy.labs.tuning.sceneLabel}
+              />
+              {/* Measured figures, printed under the drawing on phones, along its lower edge above 640px. */}
+              <div className="lab-scene-strip">
+                {[
+                  { label: p.tiles.top, value: plan.now.mph.toFixed(1), unit: p.units.speed, tone: VOLT },
+                  { label: p.tiles.ceiling, value: plan.now.freeMph.toFixed(1), unit: p.units.speed, tone: BLUE },
+                  { label: p.tiles.launch, value: plan.now.launchNm.toFixed(1), unit: p.units.torque, tone: "var(--rose)" },
+                  { label: p.tiles.range, value: rangeText(plan.now.rangeMiles, plan.now.rangeHeld), unit: p.units.range, tone: BLUE },
+                ].map((tile) => (
+                  <div key={tile.label} className="lab-strip-cell" style={{ "--lab-tone": tile.tone } as CSSProperties}>
+                    <div className="lab-strip-label">{tile.label}</div>
+                    <div className="lab-strip-value"><Roll value={tile.value} /><span className="lab-strip-unit"> {tile.unit}</span></div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        <aside className="tune-rail" aria-label="Throttle">
+          <ThrottleSticker lab="tuning" topMph={plan.now.mph} compact />
+        </aside>
+      </div>
+
       <div className="lab-col">
         <Group title={p.objectiveTitle} note={p.objectiveNote}>
-          <div className="lab-toggleset">
-          {OBJECTIVES.map((id) => {
-            const item = p.objectives[id];
-            const on = id === objective;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setObjective(id)}
-                className={on ? "btn lab-toggle is-on" : "btn lab-toggle"}
-              >
-                <span className="lab-chip-label">{item.label}</span>
-                <span className="muted lab-setnote">{item.blurb}</span>
-              </button>
-            );
-          })}
-        </div>
+          <div className="lab-fieldgroup">
+            <select
+              id={objectiveSelectId}
+              className="lab-select"
+              aria-label={p.objectiveTitle}
+              value={objective}
+              onChange={(event) => setObjective(event.target.value as TuneObjectiveId)}
+            >
+              {OBJECTIVES.map((id) => (
+                <option key={id} value={id}>
+                  {p.objectives[id].label}
+                </option>
+              ))}
+            </select>
+            <span className="muted lab-setnote">{p.objectives[objective].blurb}</span>
+          </div>
         <Slider
           label={p.objectives[objective].target}
           value={target}
@@ -547,30 +574,6 @@ export function TuningLab() {
         </div>
 
         <div className="lab-col lab-col-results">
-          <div className="lab-rigbox">
-            <div className="lab-scenebox">
-              <Motor3D
-                spin={Number(throttle) || 0}
-                quality={prefs.quality}
-                label={copy.labs.tuning.sceneLabel}
-              />
-              {/* Measured figures, printed under the drawing on phones, along its lower edge above 640px. */}
-              <div className="lab-scene-strip">
-                {[
-                  { label: p.tiles.top, value: plan.now.mph.toFixed(1), unit: p.units.speed, tone: VOLT },
-                  { label: p.tiles.ceiling, value: plan.now.freeMph.toFixed(1), unit: p.units.speed, tone: BLUE },
-                  { label: p.tiles.launch, value: plan.now.launchNm.toFixed(1), unit: p.units.torque, tone: "var(--rose)" },
-                  { label: p.tiles.range, value: rangeText(plan.now.rangeMiles, plan.now.rangeHeld), unit: p.units.range, tone: BLUE },
-                ].map((tile) => (
-                  <div key={tile.label} className="lab-strip-cell" style={{ "--lab-tone": tile.tone } as CSSProperties}>
-                    <div className="lab-strip-label">{tile.label}</div>
-                    <div className="lab-strip-value"><Roll value={tile.value} /><span className="lab-strip-unit"> {tile.unit}</span></div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
           <section className="panel-flat lab-hints">
             <div className="lab-fieldgroup">
               <h3 className="t-kicker lab-group-title">{p.hints.title}</h3>

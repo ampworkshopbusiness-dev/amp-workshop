@@ -491,6 +491,51 @@ a.hmp-chip:hover {
   margin: 0;
 }
 
+/* Home's "Try it before you read about it" box: a compact taster, scoped to this
+   section only so the shared lab plate and the labs page keep their own spacing. */
+.hmp-try {
+  margin-top: var(--sp-4);
+}
+.hmp-try .hmp-kicker {
+  margin-bottom: var(--sp-2);
+}
+.hmp-try .wizard-grid {
+  gap: var(--sp-3);
+}
+.hmp-try .lab-plate {
+  padding: 12px 14px;
+  gap: 10px;
+}
+.hmp-try .lab-plate .lab-head {
+  gap: 2px;
+}
+.hmp-try .lab-plate .lab-head-row {
+  gap: 6px;
+}
+.hmp-try .lab-intro {
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+}
+.hmp-try .lab-reading {
+  padding: 8px 12px;
+  line-height: 1.45;
+  font-size: var(--fs-meta);
+}
+.hmp-try .lab-grid,
+.hmp-try .lab-col {
+  gap: 10px;
+}
+.hmp-try .lab-plate .lab-summary {
+  min-height: 32px;
+  padding: 4px 0;
+}
+.hmp-try .lab-plate .lab-well svg {
+  max-height: 150px;
+}
+.hmp-try .lab-plate .lab-tile {
+  padding: 8px 10px;
+}
+
 /* ---------------------------------------------------- split blocks */
 
 /*

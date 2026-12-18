@@ -7,8 +7,8 @@ import { planMods, type ModsConfig } from "../../lib/modsModel";
 import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
 import { usePrefs } from "../../lib/usePrefs";
 import { LabResultCard } from "./LabConversion";
-import { ThrottleSticker } from "./ThrottleSticker";
 import { PartSelect, brandCount, packOption } from "./PartSelect";
+import "../../styles/mods.css";
 
 const bp = copy.labs.brandPick;
 
@@ -29,6 +29,14 @@ const MOD_HIGHLIGHT: Record<ModId, EMotoHighlight> = {
   battery: "battery",
   drivetrain: "wheels",
 };
+
+/** The visible level name for a mod's current numeric value, e.g. 50 -> "Medium". */
+function levelName(mod: ModId, value: number): string | null {
+  const item = MOD_LIST.find((m) => m.id === mod);
+  if (!item) return null;
+  const level = item.levels.find((l) => l.value === value);
+  return level ? level.label : null;
+}
 
 export function ModsLab() {
   const prefs = usePrefs();
@@ -153,17 +161,19 @@ export function ModsLab() {
     ];
   }, [result, activeMods, totalCostRange]);
 
-  /*
-   * The grip in the floating sticker writes this field, and the bike below is what it drives. The
-   * rate comes from the grip rather than from the figure-mod slider because the speed the grip
-   * quotes already has field weakening in it, so the wheels would be paid for twice.
-   */
-  const [throttle] = useLabField("mods", "throttle", 0);
+  const modState = { shunt, weight, cooling, aero };
+  const activeStates: { key: ModId; label: string; value: string }[] = MOD_LIST.filter(
+    (m) => modState[m.id as keyof typeof modState] > 0,
+  ).map((m) => ({
+    key: m.id,
+    label: m.label,
+    value: levelName(m.id, modState[m.id as keyof typeof modState]) ?? String(modState[m.id as keyof typeof modState]),
+  }));
+  const bothAeroWeight = weight > 0 && aero > 0;
 
   return (
-    <div className="lab-stack">
+    <div className="lab-stack mods-lab">
       <LabResultCard id="mods" results={resultCardData} visible={touched} />
-      <ThrottleSticker lab="mods" topMph={result.topMph} />
       <header className="lab-head">
         <h3 className="lab-title">{p.title}</h3>
         <p className="muted lab-intro">{p.lede}</p>
@@ -278,8 +288,6 @@ export function ModsLab() {
             <div
               key={mod.id}
               className="lab-mod"
-              onPointerEnter={() => setFocusMod(mod.id)}
-              onFocus={() => setFocusMod(mod.id)}
               style={{ "--lab-status": active ? (mod.severity === "danger" ? DANGER : WARN) : "var(--line-strong)", "--lab-ink": mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)" } as CSSProperties}
             >
               <div className="lab-mod-head">
@@ -358,13 +366,44 @@ export function ModsLab() {
 
         <div className="lab-scenerail">
           <div className="panel-flat mods-emoto">
+            <div className="mods-emoto-head">
+              <span className="t-kicker">Live bike preview</span>
+              {focusMod ? (
+                <button type="button" className="btn btn-ghost lab-miniact is-try" onClick={() => setFocusMod(null)}>
+                  Clear highlight
+                </button>
+              ) : null}
+            </div>
             <EMoto3D
               highlight={focusMod ? MOD_HIGHLIGHT[focusMod] : null}
-              spin={Number(throttle) || 0}
+              mods={modState}
               quality={prefs.quality}
               label={p.sceneLabel}
+              className="emoto3d--mods"
             />
-            <p className="muted lab-setnote">The bike lights up the part each mod changes.</p>
+            <div className="mods-states" aria-live="polite">
+              <span className="t-kicker mods-states-title">Shown on the bike</span>
+              {activeStates.length === 0 ? (
+                <span className="mods-state mods-state--off">Stock - no mods selected</span>
+              ) : (
+                <ul className="mods-state-list">
+                  {activeStates.map((st) => (
+                    <li key={st.key} className="mods-state">
+                      <b>{st.label}:</b> {st.value}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {bothAeroWeight ? (
+              <p className="muted lab-setnote mods-rule-note">
+                Weight reduction removes the stock removable parts. The aero fairing is a separate added kit, so it
+                stays on the stripped bike.
+              </p>
+            ) : null}
+            <p className="muted lab-setnote">
+              Hover a part on the bike, or switch a mod, to light up the part it changes.
+            </p>
           </div>
         </div>
       </div>

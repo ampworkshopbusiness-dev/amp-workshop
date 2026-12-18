@@ -359,7 +359,7 @@ export function Home() {
         <AlsoVehiclesNote />
       </section>
 
-      <section className="page hmp-sec hmp-sec--lead" data-reveal="deep">
+      <section className="page hmp-sec hmp-sec--lead hmp-try" data-reveal="deep">
         <p className="t-kicker hmp-kicker hmp-tone--violet">{copy.home.labsKicker}</p>
         {/* The note belongs beside the thing it describes, not under it. */}
         <div className="wizard-grid">

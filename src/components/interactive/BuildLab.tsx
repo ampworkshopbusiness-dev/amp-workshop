@@ -26,6 +26,7 @@ import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
 import { FEATURES } from "../../config/features";
 import { usePrefs } from "../../lib/usePrefs";
 import { packOption } from "./PartSelect";
+import { useSavedBuild } from "../../lib/savedBuild";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -273,6 +274,7 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
 
 export function BuildLab() {
   const prefs = usePrefs();
+  const savedBuild = useSavedBuild();
   const [rigHighlight, setRigHighlight] = useState<EMotoHighlight>(null);
   const [riding, setRiding] = useState(false);
   const [motorId, setMotorId] = useLabField("build", "motorId", BUILD_DEFAULTS.motorId);
@@ -446,7 +448,20 @@ export function BuildLab() {
 
   return (
     <>
-    <div className="panel lab-plate build-plate">
+    <div className="build-wrap">
+      <aside className="build-rail" aria-label="Throttle and ride">
+        <ThrottleSticker lab="build" topMph={plan.top.topMph} compact />
+        {FEATURES.rideYourSetup && (touched || savedBuild.hasBuild) ? (
+          <div className="build-ride">
+            <button type="button" className="btn btn-primary build-ride-btn" onClick={() => setRiding(true)}>
+              Try out your bike
+            </button>
+            <p className="muted build-ride-note">Simulation prototype - not real riding guidance.</p>
+          </div>
+        ) : null}
+      </aside>
+
+      <div className="panel lab-plate build-plate">
       <LabResultCard id="build" results={resultCardData} visible={touched} />
       <header className="lab-head">
         <div className="lab-head-row">
@@ -464,33 +479,19 @@ export function BuildLab() {
 
       <Headline range={cr.rangeMiles} top={plan.top.topMph} hours={cr.hours} cost={plan.cost.totalUsd} cruiseMph={cr.mph} />
 
-      <div className="build-layout">
-        <aside className="build-rail" aria-label="Throttle and ride">
-          <ThrottleSticker lab="build" topMph={plan.top.topMph} compact />
-          {FEATURES.rideYourSetup ? (
-            <div className="build-ride">
-              <button type="button" className="btn btn-primary build-ride-btn" onClick={() => setRiding(true)}>
-                Ride your setup
-              </button>
-              <p className="muted build-ride-note">Simulation prototype - not real riding guidance.</p>
-            </div>
-          ) : null}
-        </aside>
+      <div className="panel-flat lab-rigbox build-rigbox">
+        <div className="lab-well-title">{p.rigTitle}</div>
+        <EMoto3D
+          highlight={rigHighlight}
+          spin={Number(throttle) || 0}
+          quality={prefs.quality}
+          label={p.rigLabel}
+        />
+        <RigLegend volts={plan.pack.volts} active={rigHighlight} onPick={setRigHighlight} />
+      </div>
 
-        <div className="build-main">
       <div className="lab-grid lab-grid-wide">
         <div className="lab-col">
-          <div className="panel-flat lab-rigbox">
-            <div className="lab-well-title">{p.rigTitle}</div>
-            <EMoto3D
-              highlight={rigHighlight}
-              spin={Number(throttle) || 0}
-              quality={prefs.quality}
-              label={p.rigLabel}
-            />
-            <RigLegend volts={plan.pack.volts} active={rigHighlight} onPick={setRigHighlight} />
-          </div>
-
           <Group title={p.groups.parts}>
             {/* Motor brand picker */}
             <Pick
@@ -762,8 +763,6 @@ export function BuildLab() {
           />
         </div>
       </div>
-        </div>
-      </div>
 
       <details className="muted lab-note">
         <summary className="lab-summary">
@@ -771,6 +770,7 @@ export function BuildLab() {
         </summary>
         <Prose text={p.issues.footnote} />
       </details>
+      </div>
     </div>
     {riding ? (
       <Suspense fallback={<div className="ride-loading" role="status">Loading the ride…</div>}>

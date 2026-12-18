@@ -27,6 +27,9 @@
   cursor: grab;
   touch-action: none;
 }
+.emoto3d-stage.is-hot {
+  cursor: pointer;
+}
 .emoto3d-stage:active {
   cursor: grabbing;
 }
