@@ -207,8 +207,10 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
           onChange={(e) => setQuery(e.target.value)}
           autoFocus
         />
+        <p className="dx-search-hint dx-possible-note">{copy.diagnose.possibleNote}</p>
         <p className="muted dx-search-hint">
-          {copy.diagnose.noMatchBefore} {site.contactEmail} {copy.diagnose.noMatchAfter}
+          {copy.diagnose.noMatchBefore}{" "}
+          <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a> {copy.diagnose.noMatchAfter}
         </p>
       </div>
 
@@ -233,7 +235,7 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
 
       {q && read?.best && (
         <div className="dx-guess">
-          <QuickGuess sentence={q} read={read} onPick={onPick} />
+          <QuickGuess sentence={q} read={read} onPick={onPick} onQuery={setQuery} />
         </div>
       )}
 

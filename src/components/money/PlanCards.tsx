@@ -29,6 +29,34 @@ const FREE_TIER = 0;
 const PAID_PLANS: (PlanId | null)[] = [null, "monthly", "yearly"];
 const KICKERS = ["Free forever", "Most flexible", "Best value"];
 
+/**
+ * Which benefit leads each card. The copy strings are untouched; only their order
+ * changes so the hardest benefit (the visit-fee discount, the paid guides) comes first.
+ */
+const BENEFIT_ORDER: Record<string, RegExp[]> = {
+  free: [],
+  monthly: [/visit fee/i, /paid teardown/i, /Test readings/i, /Email replies/i, /stamp card/i],
+  yearly: [/15% off/i, /Everything in the monthly/i, /months free/i, /six-month cards/i, /Email replies/i],
+};
+
+function orderIncludes(key: string, items: string[]): string[] {
+  const order = BENEFIT_ORDER[key] ?? [];
+  if (!order.length) return items;
+  const used = new Set<number>();
+  const out: string[] = [];
+  for (const re of order) {
+    const i = items.findIndex((item, idx) => !used.has(idx) && re.test(item));
+    if (i !== -1) {
+      used.add(i);
+      out.push(items[i]);
+    }
+  }
+  items.forEach((item, idx) => {
+    if (!used.has(idx)) out.push(item);
+  });
+  return out;
+}
+
 /** Emphasizes money, percentages and quantities in the existing wording. No copy changes. */
 function Emph({ text }: { text: string }) {
   const parts: ReactNode[] = [];
@@ -139,8 +167,8 @@ export function PlanCards({
                 <div>
                   <p className="pc-list-label">Included</p>
                   <ul className="pc-includes">
-                    {t.includes.map((item) => (
-                      <li key={item}>
+                    {orderIncludes(tierKey, t.includes).map((item, idx) => (
+                      <li key={item} className={idx === 0 && tierKey !== "free" ? "pc-include-lead" : undefined}>
                         <Emph text={item} />
                       </li>
                     ))}

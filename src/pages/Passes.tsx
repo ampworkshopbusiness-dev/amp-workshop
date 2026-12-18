@@ -17,6 +17,11 @@ import { rich } from "../components/ui/Rich";
 
 type CheckoutState = "idle" | "confirming" | "success" | "cancelled" | "failed";
 
+/** Split existing copy into sentences so a long lead can show its first line first. */
+function sentences(text: string): string[] {
+  return text.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g)?.map((s) => s.trim()).filter(Boolean) ?? [text];
+}
+
 export function Passes() {
   const { unlocked, member, refresh } = useEntitlement();
   const bike = useBike();
@@ -93,9 +98,13 @@ export function Passes() {
 
   return (
     <div className="page passes-page">
-      <header className="stack stack-2" style={{ maxWidth: 680, marginBottom: 24 }}>
+      <header className="stack stack-2 passes-head">
         <h1 className="t-page">{copy.passes.h1}</h1>
-        <p className="t-lead">{rich(copy.passes.lead)}</p>
+        {/* Lead with the free promise; the longer reason sits one step down, same words. */}
+        <p className="t-lead">{rich(sentences(copy.passes.lead)[0])}</p>
+        {sentences(copy.passes.lead).length > 1 && (
+          <p className="muted passes-lead-rest">{rich(sentences(copy.passes.lead).slice(1).join(" "))}</p>
+        )}
       </header>
 
       {unlocked ? (
@@ -138,10 +147,12 @@ export function Passes() {
           {copy.passes.notReadyBody}
         </p>
       ) : configured === true ? (
-        <p className="warn-box" style={{ marginBottom: 20 }}>
-          <b>{copy.passes.noticeLead} </b>
-          {copy.passes.noticeBody}
-        </p>
+        <div className="passes-notice" role="note">
+          <b>{copy.passes.noticeLead}</b>
+          {sentences(copy.passes.noticeBody).map((line) => (
+            <span key={line}>{line}</span>
+          ))}
+        </div>
       ) : null}
 
       {state === "confirming" && (

@@ -1129,6 +1129,46 @@ ol.rd-steps > li::marker {
   margin: var(--sp-3) 0 0;
   max-width: var(--measure);
 }
+/* Fee facts as labeled rows: visit fee, drop-off, estimate rule. Same copy, scannable. */
+.rd-fee-rows {
+  display: grid;
+  gap: 0;
+  margin: var(--sp-3) 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.rd-fee-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: var(--sp-2) 0;
+  border-top: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.rd-fee-row dt {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.4;
+}
+.rd-fee-row dd {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.58;
+  color: var(--text-2);
+  max-width: var(--measure);
+}
+@media (min-width: 620px) {
+  .rd-fee-row {
+    grid-template-columns: 148px minmax(0, 1fr);
+    gap: var(--sp-3);
+    align-items: baseline;
+  }
+}
+.rd-who-lead {
+  color: var(--text);
+  font-weight: 600;
+}
 .rd-costs-note {
   font-size: var(--fs-sm);
   line-height: 1.6;
@@ -1282,6 +1322,13 @@ ol.rd-steps > li::marker {
   line-height: 1.6;
   color: var(--muted);
   margin: 0;
+}
+.rd-band-caveat {
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--text-2);
+  margin: 0 0 var(--sp-2);
+  max-width: var(--measure);
 }
 .rd-band-list {
   list-style: disc;
@@ -1804,6 +1851,10 @@ ol.rd-steps > li::marker {
 }
 .jr-txt--accent {
   fill: var(--accent-hi, var(--volt-hi));
+}
+.jr-txt--sm {
+  font-size: 8px;
+  letter-spacing: 0.04em;
 }
 .jr-strong {
   font-size: 10px;

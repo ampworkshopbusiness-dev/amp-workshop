@@ -36,7 +36,7 @@ import { Motor3D } from "../labs/Motor3D";
 import { usePrefs } from "../../lib/usePrefs";
 import { LabResultCard } from "./LabConversion";
 import { ThrottleSticker } from "./ThrottleSticker";
-import { packOption } from "./PartSelect";
+import { PartDetails, packOption } from "./PartSelect";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -68,7 +68,9 @@ function Group({ title, note, children }: { title: string; note: string; childre
     <section className="panel-flat lab-group-plate">
       <div className="lab-fieldgroup">
         <h3 className="t-kicker lab-group-title">{title}</h3>
-        <p className="muted lab-setnote">{rich(note)}</p>
+        <PartDetails>
+          <p className="lab-more-p">{rich(note)}</p>
+        </PartDetails>
       </div>
       {children}
     </section>
@@ -114,7 +116,11 @@ function Pick({
           </option>
         ))}
       </select>
-      {note && <span className="lab-itemnote">{rich(note)}</span>}
+      {note && (
+        <PartDetails>
+          <p className="lab-more-p">{rich(note)}</p>
+        </PartDetails>
+      )}
     </div>
   );
 }

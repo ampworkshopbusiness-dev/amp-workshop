@@ -1,16 +1,46 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { copy } from "../../data/copy";
 import type { BatteryPack } from "../../data/builds";
 
 const bp = copy.labs.brandPick;
 
 /**
+ * The one disclosure used under every part picker: "More details".
+ *
+ * A native `<details>` sibling after the select and its comparison rows, so opening it
+ * never changes the selection. Keyboard, touch and screen readers get the browser's own
+ * disclosure behavior; the visual open state is styled in labs.css.
+ */
+export function PartDetails({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <details className={`lab-more${className ? ` ${className}` : ""}`}>
+      <summary className="lab-more-summary">More details</summary>
+      <div className="lab-more-body">{children}</div>
+    </details>
+  );
+}
+
+/** Short labeled value chips under a part selector, so parts can be compared at a glance. */
+export function PartCompare({ rows }: { rows: { label: string; value: string }[] }) {
+  return (
+    <dl className="lab-cmp">
+      {rows.map((r) => (
+        <div key={r.label} className="lab-cmp-row">
+          <dt>{r.label}</dt>
+          <dd>{r.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
  * A part chosen by name: the manufacturer filter, then the part itself.
  *
- * The build lab and the tuning lab each grew a richer picker of their own (spec line, colour,
- * hot chip) because their rows carry more than a name. The speed lab and the mods lab do not, so
- * they share this plain form rather than copying the select a third and fourth time. Every word
- * comes from `copy.labs.brandPick`, which is where the shop can reword it from a phone.
+ * The speed lab and the mods lab share this plain form rather than copying the select a
+ * third and fourth time. Long notes stay available behind "More details" so the control
+ * stays a picker first. Every word comes from `copy.labs.brandPick`, which is where the
+ * shop can reword it from a phone.
  */
 export function PartSelect({
   label,
@@ -18,12 +48,15 @@ export function PartSelect({
   onChange,
   items,
   note,
+  inlineNote = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   items: { id: string; label: string }[];
   note?: string;
+  /** Short counts stay visible under the select; long notes fold into More details. */
+  inlineNote?: boolean;
 }) {
   const selectId = useId();
   return (
@@ -38,7 +71,14 @@ export function PartSelect({
           </option>
         ))}
       </select>
-      {note && <p className="muted lab-setnote">{note}</p>}
+      {note &&
+        (inlineNote ? (
+          <p className="muted lab-setnote lab-inline-note">{note}</p>
+        ) : (
+          <PartDetails>
+            <p className="lab-more-p">{note}</p>
+          </PartDetails>
+        ))}
     </div>
   );
 }

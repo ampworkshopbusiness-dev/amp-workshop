@@ -316,6 +316,41 @@ function negated(text: string): Set<string> {
 const COMPONENT_TERMS = new Set(Object.keys(PART_TO_CATEGORY).map(canon));
 
 /**
+ * Behaviour words that describe an actual observation, not a shrug.
+ *
+ * "Bike feels weird" and "sometimes it stops" used to produce a confident-looking top
+ * cause because generic words still reached the corpus through `BRIDGE`. A sentence
+ * with no part word and none of these concrete observations is vague: every path is
+ * marked weak so the card prints "possible" and asks a follow-up question instead of
+ * offering a percentage the words cannot support. `power` alone stays out on purpose -
+ * "loses power" does not say where or when, so it also earns a follow-up.
+ */
+const CONCRETE_BEHAVIOUR = new Set(
+  [
+    "grind", "grinding", "click", "clicking", "tick", "ticking", "squeal", "squealing",
+    "squeak", "squeaking", "rub", "rubbing", "rattle", "rattling", "knock", "knocking",
+    "creak", "creaking", "whine", "whining", "hum", "buzz", "heat", "heating", "hot",
+    "overheat", "overheating", "thermal", "smoke", "smoking", "fire", "burn", "burning",
+    "spark", "sparks", "sparking", "melt", "melting", "cut", "cuts", "cutting", "die",
+    "dies", "died", "dead", "stall", "stalls", "stalling", "start", "starts", "crank",
+    "charge", "charges", "charging", "charger", "range", "drain", "draining", "sag",
+    "volt", "voltage", "amp", "amps", "speed", "slow", "wobble", "wobbling", "shake",
+    "shaking", "shakes", "vibrate", "vibrating", "stick", "sticking", "stuck", "jam",
+    "jammed", "drag", "dragging", "slip", "slipping", "skip", "skipping", "leak",
+    "leaking", "soft", "spongy", "stiff", "misfire", "jerk", "jerking", "surge",
+    "surging", "stutter", "stuttering", "backfire", "error", "code", "blank", "flicker",
+    "flickering", "flash", "flashing", "pop", "popping", "clunk", "whistle", "lurch",
+  ].map(canon),
+);
+
+/** True when the words name a part or describe something observable about the bike. */
+function hasConcreteSignal(heard: string[]): boolean {
+  return heard.some(
+    (w) => COMPONENT_TERMS.has(w) || CONCRETE_BEHAVIOUR.has(w) || /[0-9]/.test(w),
+  );
+}
+
+/**
  * Whole phrases worth more than the words inside them. A rider who writes "not giving
  * enough power" is describing voltage sag under load, not the word "power" - so the
  * phrase injects the words the guides actually use for that fault (`load`, `collaps`,
@@ -583,6 +618,9 @@ export function readSentence(
      `burn` counts even though the rider never typed a word on the urgent list. Read here
      because the cause loop below consults it. */
   const urgent = isUrgent(terms.keys());
+  /* No part named and nothing observed: the words are a shrug, not a symptom. Every path
+     is weak so the card asks for one more detail instead of showing a firm percentage. */
+  const vague = heard.length > 0 && !hasConcreteSignal(heard);
   const paths: NlPath[] = shown.map(({ symptom, score, touched }, i) => {
     /* `PART_TO_CATEGORY` exists because naming a part is not naming a fault, and the path
        scorer honours it - a part word adds 1.4 to a category and never picks a cause. The cause
@@ -628,7 +666,7 @@ export function readSentence(
       /* One surviving word after filler and negation is a topic, not a description, and a
          runner-up that close means the sentence genuinely describes two faults. Either way the
          card says "possible" rather than a number a rider would act on. */
-      weak: score < WEAK_LEADER || heard.length < 2 || (i === 0 && contested),
+      weak: vague || score < WEAK_LEADER || heard.length < 2 || (i === 0 && contested),
     };
   });
 

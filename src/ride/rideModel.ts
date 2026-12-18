@@ -168,3 +168,70 @@ export function stepRide(state: RideState, input: RideInput, spec: RideSpec, dtR
 export function mphOf(speedMps: number): number {
   return speedMps / MPH_TO_MPS;
 }
+
+/* ------------------------------------------------------------------ vertical / terrain */
+
+/**
+ * Vertical state for riding over dirt mounds and sidewalks. The ride sets `y` from
+ * `world.heightAt(x, z)` and uses this step so the bike follows the visible mound
+ * surface, catches a little air over a crest at speed, and reports a landing impact for
+ * the audio/effects layer. Pure and frame-rate independent (dt capped at 50 ms).
+ */
+export interface VerticalState {
+  y: number;
+  /** Implied vertical speed while grounded, or true vertical speed while airborne. */
+  vy: number;
+  grounded: boolean;
+}
+
+export function createVerticalState(y = 0): VerticalState {
+  return { y, vy: 0, grounded: true };
+}
+
+const GRAVITY = 18;
+const LANDING_MIN_IMPACT = 1.2;
+
+/**
+ * One vertical step. `groundY` is the terrain height under the bike at its new x/z.
+ * Returns `landing`: 0 when there is no touchdown, otherwise the impact speed in m/s
+ * (above the small threshold so curb steps stay silent).
+ */
+export function stepVertical(
+  state: VerticalState,
+  groundY: number,
+  dtRaw: number,
+  speedMps = 0,
+): { state: VerticalState; landing: number } {
+  const dt = clamp(dtRaw, 0, 0.05);
+  if (dt === 0) return { state, landing: 0 };
+
+  if (state.grounded) {
+    const climbVy = (groundY - state.y) / dt;
+    const drop = state.y - groundY;
+    /* A smooth mound has zero slope at its peak, so the frame-to-frame climb speed is
+       already small there. Just past the crest (a small drop after positive climb) a fast
+       bike leaves the ground: carry an upward kick proportional to speed, capped so the
+       hop stays gentle. Curb steps (large drop in one frame) never trigger this. */
+    if (drop > 0.0015 && drop <= 0.12 && state.vy > 0.02 && speedMps > 4) {
+      const vy = Math.max(state.vy, Math.min(3.6, speedMps * 0.32)) - GRAVITY * dt;
+      const y = state.y + vy * dt;
+      return { state: { y, vy, grounded: false }, landing: 0 };
+    }
+    /* Steep drops the bike cannot follow are clamped instead of launching sideways. */
+    if (drop > 0.35) {
+      return { state: { y: groundY, vy: 0, grounded: true }, landing: 0 };
+    }
+    return { state: { y: groundY, vy: clamp(climbVy, -8, 8), grounded: true }, landing: 0 };
+  }
+
+  const vy = state.vy - GRAVITY * dt;
+  const y = state.y + vy * dt;
+  if (y <= groundY) {
+    const impact = Math.abs(vy);
+    return {
+      state: { y: groundY, vy: 0, grounded: true },
+      landing: impact > LANDING_MIN_IMPACT ? impact : 0,
+    };
+  }
+  return { state: { y, vy, grounded: false }, landing: 0 };
+}

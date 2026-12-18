@@ -1,0 +1,985 @@
+{
+  "generatedBy": "scripts/check-diagnosis.mjs",
+  "cases": [
+    {
+      "query": "Talaria motor heating",
+      "intent": "confident",
+      "expected": {
+        "top": "motor-dead/thermal-cutoff",
+        "include": [
+          "thermal-cutoff"
+        ]
+      },
+      "actual": {
+        "top": "motor-dead/thermal-cutoff",
+        "topName": "Controller or motor heat cut-out",
+        "chance": 0.383,
+        "weak": false,
+        "allWeak": false,
+        "urgent": false,
+        "paths": [
+          "motor-dead(1.00)",
+          "hub-noise(0.65)"
+        ],
+        "suggestions": [
+          {
+            "match": "motor-dead/thermal-cutoff",
+            "name": "Controller or motor heat cut-out",
+            "chance": 0.383,
+            "weak": false
+          },
+          {
+            "match": "motor-dead/brake-cutoff",
+            "name": "Brake cut-off switch stuck engaged",
+            "chance": 0.148,
+            "weak": false
+          },
+          {
+            "match": "motor-dead/phase-connector",
+            "name": "Blown, bent or chafed motor phase wire or connector",
+            "chance": 0.129,
+            "weak": false
+          },
+          {
+            "match": "hub-noise/planetary-gears",
+            "name": "Worn nylon planetary reduction gears",
+            "chance": 0.128,
+            "weak": false
+          },
+          {
+            "match": "hub-noise/hall-sensors",
+            "name": "Failing hall sensors or a broken hall signal wire",
+            "chance": 0.123,
+            "weak": false
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "Battery not giving enough power anymore",
+      "intent": "confident",
+      "expected": {
+        "top": [
+          "motor-dead/pack-sag",
+          "range-collapse/*"
+        ],
+        "include": [
+          "pack-sag"
+        ],
+        "notAbove": {
+          "cause": "input-conflict"
+        }
+      },
+      "actual": {
+        "top": "motor-dead/pack-sag",
+        "topName": "Battery voltage collapsing under motor load",
+        "chance": 0.434,
+        "weak": false,
+        "allWeak": false,
+        "urgent": false,
+        "paths": [
+          "range-collapse(1.00,weak)",
+          "motor-dead(0.98)",
+          "power-cuts(0.61)"
+        ],
+        "suggestions": [
+          {
+            "match": "motor-dead/pack-sag",
+            "name": "Battery voltage collapsing under motor load",
+            "chance": 0.434,
+            "weak": false
+          },
+          {
+            "match": "range-collapse/cell-internal-resistance",
+            "name": "Old cells with high internal resistance",
+            "chance": 0.225,
+            "weak": true
+          },
+          {
+            "match": "range-collapse/weak-cell-group",
+            "name": "One weak cell group dragging the whole pack down",
+            "chance": 0.201,
+            "weak": true
+          },
+          {
+            "match": "range-collapse/cold-derate",
+            "name": "Cold-weather capacity and voltage loss",
+            "chance": 0.173,
+            "weak": true
+          },
+          {
+            "match": "range-collapse/capacity-fade",
+            "name": "Real capacity fade",
+            "chance": 0.155,
+            "weak": true
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "bike feels weird",
+      "intent": "follow-up",
+      "expected": {
+        "allWeak": true
+      },
+      "actual": {
+        "top": "hub-noise/planetary-gears",
+        "topName": "Worn nylon planetary reduction gears",
+        "chance": 0.205,
+        "weak": true,
+        "allWeak": true,
+        "urgent": false,
+        "paths": [
+          "hub-noise(1.00,weak)"
+        ],
+        "suggestions": [
+          {
+            "match": "hub-noise/planetary-gears",
+            "name": "Worn nylon planetary reduction gears",
+            "chance": 0.205,
+            "weak": true
+          },
+          {
+            "match": "hub-noise/wheel-bearing",
+            "name": "Worn hub bearings",
+            "chance": 0.181,
+            "weak": true
+          },
+          {
+            "match": "hub-noise/freewheel-clutch",
+            "name": "Worn or sticky internal one-way clutch / freewheel",
+            "chance": 0.136,
+            "weak": true
+          },
+          {
+            "match": "hub-noise/sts-position-sensor",
+            "name": "Pedal-assist / torque (static-start) sensor fault",
+            "chance": 0.136,
+            "weak": true
+          },
+          {
+            "match": "hub-noise/hall-sensors",
+            "name": "Failing hall sensors or a broken hall signal wire",
+            "chance": 0.136,
+            "weak": true
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "it is broken",
+      "intent": "follow-up",
+      "expected": {
+        "allWeak": true
+      },
+      "actual": {
+        "top": "power-cuts/throttle-boot-break",
+        "topName": "Throttle wire broken inside the strain-relief boot",
+        "chance": 0.224,
+        "weak": true,
+        "allWeak": true,
+        "urgent": false,
+        "paths": [
+          "controller-config(1.00,weak)",
+          "power-cuts(0.74,weak)"
+        ],
+        "suggestions": [
+          {
+            "match": "power-cuts/throttle-boot-break",
+            "name": "Throttle wire broken inside the strain-relief boot",
+            "chance": 0.224,
+            "weak": true
+          },
+          {
+            "match": "controller-config/thermal-note",
+            "name": "Thermal derating that looks like a dying drive",
+            "chance": 0.176,
+            "weak": true
+          },
+          {
+            "match": "controller-config/cutoff-voltage",
+            "name": "Undervoltage cutoff set for the wrong pack",
+            "chance": 0.165,
+            "weak": true
+          },
+          {
+            "match": "controller-config/battery-current-low",
+            "name": "Battery-current limit set conservatively low",
+            "chance": 0.165,
+            "weak": true
+          },
+          {
+            "match": "controller-config/throttle-calibration",
+            "name": "Throttle range not recalibrated after a swap or a flash",
+            "chance": 0.165,
+            "weak": true
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "sometimes it stops",
+      "intent": "follow-up",
+      "expected": {
+        "allWeak": true
+      },
+      "actual": {
+        "top": "power-cuts/brake-cutoff-stick",
+        "topName": "Brake cut-off switch sticking or its wiring chafing",
+        "chance": 0.215,
+        "weak": true,
+        "allWeak": true,
+        "urgent": false,
+        "paths": [
+          "brake-feel(1.00,weak)",
+          "brake-noise(0.93,weak)",
+          "power-cuts(0.76,weak)"
+        ],
+        "suggestions": [
+          {
+            "match": "power-cuts/brake-cutoff-stick",
+            "name": "Brake cut-off switch sticking or its wiring chafing",
+            "chance": 0.215,
+            "weak": true
+          },
+          {
+            "match": "brake-feel/worn-pads",
+            "name": "Friction material worn out",
+            "chance": 0.212,
+            "weak": true
+          },
+          {
+            "match": "brake-feel/air-in-line",
+            "name": "Air or vapor in the hydraulic line",
+            "chance": 0.182,
+            "weak": true
+          },
+          {
+            "match": "brake-noise/alignment-rub",
+            "name": "Caliper off-center, wheel not seated, or a slightly bent rotor",
+            "chance": 0.181,
+            "weak": true
+          },
+          {
+            "match": "brake-feel/cable-stretch",
+            "name": "Stretched, frayed, or binding cable (mechanical brakes)",
+            "chance": 0.152,
+            "weak": true
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "my bike is making a noise",
+      "intent": "follow-up",
+      "expected": {
+        "allWeak": true
+      },
+      "actual": {
+        "top": "brake-noise/alignment-rub",
+        "topName": "Caliper off-center, wheel not seated, or a slightly bent rotor",
+        "chance": 0.221,
+        "weak": true,
+        "allWeak": true,
+        "urgent": false,
+        "paths": [
+          "brake-noise(1.00,weak)",
+          "hub-noise(0.85,weak)"
+        ],
+        "suggestions": [
+          {
+            "match": "brake-noise/alignment-rub",
+            "name": "Caliper off-center, wheel not seated, or a slightly bent rotor",
+            "chance": 0.221,
+            "weak": true
+          },
+          {
+            "match": "hub-noise/planetary-gears",
+            "name": "Worn nylon planetary reduction gears",
+            "chance": 0.189,
+            "weak": true
+          },
+          {
+            "match": "hub-noise/wheel-bearing",
+            "name": "Worn hub bearings",
+            "chance": 0.153,
+            "weak": true
+          },
+          {
+            "match": "brake-noise/loose-hardware",
+            "name": "Loose caliper, adapter, or rotor bolts",
+            "chance": 0.149,
+            "weak": true
+          },
+          {
+            "match": "brake-noise/contaminated-pads",
+            "name": "Contamination on the friction surface",
+            "chance": 0.147,
+            "weak": true
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "something is wrong",
+      "intent": "follow-up",
+      "expected": {
+        "allWeak": true
+      },
+      "actual": {
+        "top": "controller-config/cutoff-voltage",
+        "topName": "Undervoltage cutoff set for the wrong pack",
+        "chance": 0.235,
+        "weak": true,
+        "allWeak": true,
+        "urgent": false,
+        "paths": [
+          "controller-config(1.00,weak)",
+          "chain-skip(0.43,weak)",
+          "range-collapse(0.36,weak)"
+        ],
+        "suggestions": [
+          {
+            "match": "controller-config/cutoff-voltage",
+            "name": "Undervoltage cutoff set for the wrong pack",
+            "chance": 0.235,
+            "weak": true
+          },
+          {
+            "match": "controller-config/foc-mode",
+            "name": "Wrong control mode or rotor-feedback setting",
+            "chance": 0.191,
+            "weak": true
+          },
+          {
+            "match": "controller-config/throttle-calibration",
+            "name": "Throttle range not recalibrated after a swap or a flash",
+            "chance": 0.183,
+            "weak": true
+          },
+          {
+            "match": "chain-skip/wrong-chain-spec",
+            "name": "Wrong chain specification for the drivetrain",
+            "chance": 0.133,
+            "weak": true
+          },
+          {
+            "match": "controller-config/battery-current-low",
+            "name": "Battery-current limit set conservatively low",
+            "chance": 0.13,
+            "weak": true
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "loses power",
+      "intent": "follow-up",
+      "expected": {
+        "allWeak": true
+      },
+      "actual": {
+        "top": "motor-dead/input-conflict",
+        "topName": "Throttle and pedal-assist inputs fighting each other",
+        "chance": 0.241,
+        "weak": true,
+        "allWeak": true,
+        "urgent": false,
+        "paths": [
+          "motor-dead(1.00,weak)",
+          "power-cuts(0.71,weak)",
+          "hub-noise(0.62,weak)"
+        ],
+        "suggestions": [
+          {
+            "match": "motor-dead/input-conflict",
+            "name": "Throttle and pedal-assist inputs fighting each other",
+            "chance": 0.241,
+            "weak": true
+          },
+          {
+            "match": "hub-noise/sts-position-sensor",
+            "name": "Pedal-assist / torque (static-start) sensor fault",
+            "chance": 0.205,
+            "weak": true
+          },
+          {
+            "match": "motor-dead/pack-sag",
+            "name": "Battery voltage collapsing under motor load",
+            "chance": 0.197,
+            "weak": true
+          },
+          {
+            "match": "power-cuts/brake-cutoff-stick",
+            "name": "Brake cut-off switch sticking or its wiring chafing",
+            "chance": 0.189,
+            "weak": true
+          },
+          {
+            "match": "power-cuts/throttle-boot-break",
+            "name": "Throttle wire broken inside the strain-relief boot",
+            "chance": 0.171,
+            "weak": true
+          }
+        ]
+      },
+      "deferredRanking": "Power-loss paths (pack-sag, motor thermal, connection) should outrank input-conflict once the sentence names where/when."
+    },
+    {
+      "query": "brakes squeal when I brake",
+      "intent": "confident",
+      "expected": {
+        "top": [
+          "brake-noise/*"
+        ]
+      },
+      "actual": {
+        "top": "brake-noise/contaminated-pads",
+        "topName": "Contamination on the friction surface",
+        "chance": 0.226,
+        "weak": false,
+        "allWeak": false,
+        "urgent": false,
+        "paths": [
+          "brake-noise(1.00)",
+          "brake-feel(0.67)",
+          "steering-wobble(0.39)"
+        ],
+        "suggestions": [
+          {
+            "match": "brake-noise/contaminated-pads",
+            "name": "Contamination on the friction surface",
+            "chance": 0.226,
+            "weak": false
+          },
+          {
+            "match": "brake-noise/glazed-pads",
+            "name": "Glazed pads or rotor polishing itself",
+            "chance": 0.195,
+            "weak": false
+          },
+          {
+            "match": "brake-noise/alignment-rub",
+            "name": "Caliper off-center, wheel not seated, or a slightly bent rotor",
+            "chance": 0.183,
+            "weak": false
+          },
+          {
+            "match": "brake-noise/pad-resonance",
+            "name": "Pad vibration - the cheap fixes (toe-in, shims, bedding)",
+            "chance": 0.152,
+            "weak": false
+          },
+          {
+            "match": "brake-feel/air-in-line",
+            "name": "Air or vapor in the hydraulic line",
+            "chance": 0.135,
+            "weak": false
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "bike cuts out on bumps",
+      "intent": "confident",
+      "expected": {
+        "top": [
+          "power-cuts/*"
+        ]
+      },
+      "actual": {
+        "top": "power-cuts/brake-cutoff-stick",
+        "topName": "Brake cut-off switch sticking or its wiring chafing",
+        "chance": 0.313,
+        "weak": false,
+        "allWeak": false,
+        "urgent": false,
+        "paths": [
+          "power-cuts(1.00)",
+          "motor-dead(0.48)",
+          "assist-lag(0.36)"
+        ],
+        "suggestions": [
+          {
+            "match": "power-cuts/brake-cutoff-stick",
+            "name": "Brake cut-off switch sticking or its wiring chafing",
+            "chance": 0.313,
+            "weak": false
+          },
+          {
+            "match": "power-cuts/throttle-boot-break",
+            "name": "Throttle wire broken inside the strain-relief boot",
+            "chance": 0.178,
+            "weak": false
+          },
+          {
+            "match": "power-cuts/battery-seat",
+            "name": "Battery not fully seated, worn cradle, or a bent contact pin",
+            "chance": 0.143,
+            "weak": false
+          },
+          {
+            "match": "power-cuts/discharge-connector",
+            "name": "Corroded or arcing discharge connector",
+            "chance": 0.122,
+            "weak": false
+          },
+          {
+            "match": "motor-dead/brake-cutoff",
+            "name": "Brake cut-off switch stuck engaged",
+            "chance": 0.112,
+            "weak": false
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "throttle does nothing",
+      "intent": "confident",
+      "expected": {
+        "top": [
+          "motor-dead/*"
+        ]
+      },
+      "actual": {
+        "top": "motor-dead/brake-cutoff",
+        "topName": "Brake cut-off switch stuck engaged",
+        "chance": 0.233,
+        "weak": false,
+        "allWeak": false,
+        "urgent": false,
+        "paths": [
+          "motor-dead(1.00)",
+          "controller-config(0.73)",
+          "power-cuts(0.38)"
+        ],
+        "suggestions": [
+          {
+            "match": "motor-dead/brake-cutoff",
+            "name": "Brake cut-off switch stuck engaged",
+            "chance": 0.233,
+            "weak": false
+          },
+          {
+            "match": "motor-dead/thermal-cutoff",
+            "name": "Controller or motor heat cut-out",
+            "chance": 0.178,
+            "weak": false
+          },
+          {
+            "match": "motor-dead/phase-connector",
+            "name": "Blown, bent or chafed motor phase wire or connector",
+            "chance": 0.166,
+            "weak": false
+          },
+          {
+            "match": "motor-dead/input-conflict",
+            "name": "Throttle and pedal-assist inputs fighting each other",
+            "chance": 0.146,
+            "weak": false
+          },
+          {
+            "match": "controller-config/thermal-note",
+            "name": "Thermal derating that looks like a dying drive",
+            "chance": 0.125,
+            "weak": false
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "display shows error code",
+      "intent": "confident",
+      "expected": {
+        "top": [
+          "display-errors/*"
+        ]
+      },
+      "actual": {
+        "top": "display-errors/peripheral-code",
+        "topName": "The code is reporting a fault in another part of the bike",
+        "chance": 0.296,
+        "weak": false,
+        "allWeak": false,
+        "urgent": false,
+        "paths": [
+          "display-errors(1.00)"
+        ],
+        "suggestions": [
+          {
+            "match": "display-errors/peripheral-code",
+            "name": "The code is reporting a fault in another part of the bike",
+            "chance": 0.296,
+            "weak": false
+          },
+          {
+            "match": "display-errors/connector-pins",
+            "name": "Bent, backed-out, or unseated display connector pins",
+            "chance": 0.168,
+            "weak": false
+          },
+          {
+            "match": "display-errors/voltage-sag",
+            "name": "Battery sag under load rebooting the electronics",
+            "chance": 0.158,
+            "weak": false
+          },
+          {
+            "match": "display-errors/harness-fault",
+            "name": "Broken or chafed wire in the harness between controller and display",
+            "chance": 0.112,
+            "weak": false
+          },
+          {
+            "match": "display-errors/water-ingress",
+            "name": "Moisture inside the display or its connector",
+            "chance": 0.112,
+            "weak": false
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "grinding noise from rear wheel",
+      "intent": "confident",
+      "expected": {
+        "top": [
+          "hub-noise/*"
+        ]
+      },
+      "actual": {
+        "top": "hub-noise/loose-axle",
+        "topName": "Loose hub axle or missing torque arm",
+        "chance": 0.234,
+        "weak": false,
+        "allWeak": false,
+        "urgent": false,
+        "paths": [
+          "hub-noise(1.00)",
+          "brake-noise(0.61)",
+          "motor-dead(0.44)"
+        ],
+        "suggestions": [
+          {
+            "match": "hub-noise/loose-axle",
+            "name": "Loose hub axle or missing torque arm",
+            "chance": 0.234,
+            "weak": false
+          },
+          {
+            "match": "hub-noise/planetary-gears",
+            "name": "Worn nylon planetary reduction gears",
+            "chance": 0.214,
+            "weak": false
+          },
+          {
+            "match": "brake-noise/alignment-rub",
+            "name": "Caliper off-center, wheel not seated, or a slightly bent rotor",
+            "chance": 0.176,
+            "weak": false
+          },
+          {
+            "match": "hub-noise/freewheel-clutch",
+            "name": "Worn or sticky internal one-way clutch / freewheel",
+            "chance": 0.146,
+            "weak": false
+          },
+          {
+            "match": "hub-noise/wheel-bearing",
+            "name": "Worn hub bearings",
+            "chance": 0.146,
+            "weak": false
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "my talaria makes a strange noise when I brake",
+      "intent": "confident",
+      "expected": {
+        "top": [
+          "brake-noise/*"
+        ]
+      },
+      "actual": {
+        "top": "brake-noise/alignment-rub",
+        "topName": "Caliper off-center, wheel not seated, or a slightly bent rotor",
+        "chance": 0.21,
+        "weak": false,
+        "allWeak": false,
+        "urgent": false,
+        "paths": [
+          "brake-noise(1.00)",
+          "brake-feel(0.55)",
+          "steering-wobble(0.42)"
+        ],
+        "suggestions": [
+          {
+            "match": "brake-noise/alignment-rub",
+            "name": "Caliper off-center, wheel not seated, or a slightly bent rotor",
+            "chance": 0.21,
+            "weak": false
+          },
+          {
+            "match": "brake-noise/contaminated-pads",
+            "name": "Contamination on the friction surface",
+            "chance": 0.164,
+            "weak": false
+          },
+          {
+            "match": "brake-noise/glazed-pads",
+            "name": "Glazed pads or rotor polishing itself",
+            "chance": 0.151,
+            "weak": false
+          },
+          {
+            "match": "steering-wobble/clamp-torque-lost",
+            "name": "Stem, yoke or axle bolts loose",
+            "chance": 0.15,
+            "weak": false
+          },
+          {
+            "match": "brake-noise/loose-hardware",
+            "name": "Loose caliper, adapter, or rotor bolts",
+            "chance": 0.142,
+            "weak": false
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "battery dies under load",
+      "intent": "confident",
+      "expected": {
+        "top": [
+          "range-collapse/*",
+          "motor-dead/*"
+        ]
+      },
+      "actual": {
+        "top": "motor-dead/pack-sag",
+        "topName": "Battery voltage collapsing under motor load",
+        "chance": 0.285,
+        "weak": false,
+        "allWeak": false,
+        "urgent": false,
+        "paths": [
+          "range-collapse(1.00)",
+          "motor-dead(0.51)",
+          "wont-charge(0.44)"
+        ],
+        "suggestions": [
+          {
+            "match": "motor-dead/pack-sag",
+            "name": "Battery voltage collapsing under motor load",
+            "chance": 0.285,
+            "weak": false
+          },
+          {
+            "match": "range-collapse/capacity-fade",
+            "name": "Real capacity fade",
+            "chance": 0.255,
+            "weak": false
+          },
+          {
+            "match": "range-collapse/cell-internal-resistance",
+            "name": "Old cells with high internal resistance",
+            "chance": 0.17,
+            "weak": false
+          },
+          {
+            "match": "range-collapse/cold-derate",
+            "name": "Cold-weather capacity and voltage loss",
+            "chance": 0.16,
+            "weak": false
+          },
+          {
+            "match": "wont-charge/charger-failed",
+            "name": "Failed or wrong charger",
+            "chance": 0.125,
+            "weak": false
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "charger says full but range is low",
+      "intent": "confident",
+      "expected": {
+        "top": [
+          "wont-charge/*",
+          "range-collapse/*"
+        ]
+      },
+      "actual": {
+        "top": "range-collapse/genuinely-empty",
+        "topName": "The charger isn't actually finishing the charge",
+        "chance": 0.196,
+        "weak": false,
+        "allWeak": false,
+        "urgent": false,
+        "paths": [
+          "wont-charge(1.00)",
+          "range-collapse(0.79)"
+        ],
+        "suggestions": [
+          {
+            "match": "range-collapse/genuinely-empty",
+            "name": "The charger isn't actually finishing the charge",
+            "chance": 0.196,
+            "weak": false
+          },
+          {
+            "match": "wont-charge/cold-gate",
+            "name": "Low-temperature charge lockout",
+            "chance": 0.195,
+            "weak": false
+          },
+          {
+            "match": "wont-charge/bms-refusing",
+            "name": "BMS blocking the charge path",
+            "chance": 0.15,
+            "weak": false
+          },
+          {
+            "match": "wont-charge/charger-failed",
+            "name": "Failed or wrong charger",
+            "chance": 0.141,
+            "weak": false
+          },
+          {
+            "match": "wont-charge/charger-weak",
+            "name": "Charger undersized or aging",
+            "chance": 0.131,
+            "weak": false
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "pas not working",
+      "intent": "confident",
+      "expected": {
+        "top": [
+          "assist-lag/*",
+          "motor-dead/*",
+          "hub-noise/*"
+        ]
+      },
+      "actual": {
+        "top": "assist-lag/missing-magnet",
+        "topName": "Missing, shifted, or reversed magnet in the cadence ring",
+        "chance": 0.248,
+        "weak": true,
+        "allWeak": true,
+        "urgent": false,
+        "paths": [
+          "assist-lag(1.00,weak)",
+          "hub-noise(0.59,weak)",
+          "motor-dead(0.45,weak)"
+        ],
+        "suggestions": [
+          {
+            "match": "assist-lag/missing-magnet",
+            "name": "Missing, shifted, or reversed magnet in the cadence ring",
+            "chance": 0.248,
+            "weak": true
+          },
+          {
+            "match": "assist-lag/cadence-design-lag",
+            "name": "Cadence sensor response time - a design characteristic, not a fault",
+            "chance": 0.18,
+            "weak": true
+          },
+          {
+            "match": "hub-noise/sts-position-sensor",
+            "name": "Pedal-assist / torque (static-start) sensor fault",
+            "chance": 0.167,
+            "weak": true
+          },
+          {
+            "match": "assist-lag/assist-settings",
+            "name": "Controller ramp and start-speed settings",
+            "chance": 0.155,
+            "weak": true
+          },
+          {
+            "match": "assist-lag/torque-calibration",
+            "name": "Torque sensor behavior and calibration drift",
+            "chance": 0.148,
+            "weak": true
+          }
+        ]
+      },
+      "deferredRanking": null
+    },
+    {
+      "query": "smoke from battery",
+      "intent": "urgent",
+      "expected": {
+        "urgent": true
+      },
+      "actual": {
+        "top": "range-collapse/connector-fault",
+        "topName": "Poor battery connection or worn lock",
+        "chance": 0.232,
+        "weak": false,
+        "allWeak": false,
+        "urgent": true,
+        "paths": [
+          "wont-charge(1.00,weak)",
+          "range-collapse(0.91)",
+          "controller-config(0.70)"
+        ],
+        "suggestions": [
+          {
+            "match": "range-collapse/connector-fault",
+            "name": "Poor battery connection or worn lock",
+            "chance": 0.232,
+            "weak": false
+          },
+          {
+            "match": "controller-config/battery-current-low",
+            "name": "Battery-current limit set conservatively low",
+            "chance": 0.186,
+            "weak": false
+          },
+          {
+            "match": "wont-charge/charger-failed",
+            "name": "Failed or wrong charger",
+            "chance": 0.176,
+            "weak": true
+          },
+          {
+            "match": "wont-charge/charger-weak",
+            "name": "Charger undersized or aging",
+            "chance": 0.153,
+            "weak": true
+          },
+          {
+            "match": "range-collapse/phantom-draw",
+            "name": "Battery drain while parked",
+            "chance": 0.151,
+            "weak": false
+          }
+        ]
+      },
+      "deferredRanking": null
+    }
+  ]
+}

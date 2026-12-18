@@ -30,7 +30,7 @@ import { ThrottleSticker } from "./ThrottleSticker";
 import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
 import { FEATURES } from "../../config/features";
 import { usePrefs } from "../../lib/usePrefs";
-import { packOption } from "./PartSelect";
+import { PartCompare, PartDetails, packOption } from "./PartSelect";
 import { slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
 
 const VOLT = "var(--volt)";
@@ -55,6 +55,8 @@ const RideYourSetup = lazy(() => import("../../ride/RideYourSetup"));
 
 const p = copy.labs.build.panel;
 const bp = copy.labs.brandPick;
+/* The long current explanation from the limits lab: battery current vs phase current. */
+const limitPanel = copy.labs.limits.panel;
 
 /** "Showing 9 motors" when a brand is picked, "All 35 motors" when it is not. */
 const brandCount = (filter: string, shown: number, total: number, noun: string) =>
@@ -81,16 +83,13 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * A parts picker: one row, whatever the list length.
+ * A parts picker: pick first, read more only if needed.
  *
  * Native `<select>`, because a phone gives it a real picker sheet, working keyboard
- * behaviour and a screen-reader announcement for free, and because two of these lists
- * now run past a dozen entries - as chips that is three wrapped rows per list, which is
- * the reason the build lab stopped being readable on a narrow screen.
- *
- * The detail a chip used to carry goes underneath instead: price, the spec line that
- * matters for that part, and its note. A dropdown hides the list, so it must not also
- * hide what the chosen item actually is.
+ * behaviour and a screen-reader announcement for free. The visible rows under it carry
+ * only what a buyer compares (price, watts, amps, volts, weight); the long note and
+ * explanation live in a sibling "More details" disclosure so opening it never changes
+ * the selected part. Compatibility warnings stay outside this component, always shown.
  */
 function Pick({
   label,
@@ -98,32 +97,42 @@ function Pick({
   value,
   onPick,
   spec,
+  rows,
   note,
   hint,
+  details,
+  meta,
   accent = VOLT,
 }: {
   label: string;
   items: { id: string; label: string; priceUsd?: number; itemColor?: string }[];
   value: string;
   onPick: (id: string) => void;
-  spec: string;
+  spec?: string;
+  rows?: { label: string; value: string }[];
   note?: string;
   hint?: string;
+  details?: ReactNode;
+  /** Top-right figure for filters, e.g. "All 35 motors". */
+  meta?: string;
   accent?: string;
 }) {
   const chosen = items.find((i) => i.id === value);
   const selectId = useId();
+  const hasMore = !!(note || hint || details);
   return (
     <div className="lab-fieldgroup">
       <div className="lab-slider-top">
         <label htmlFor={selectId} className="t-kicker lab-fieldgroup-label">
           {label}
         </label>
-        {chosen?.priceUsd !== undefined && (
+        {meta ? (
+          <span className="lab-slider-unit lab-fieldgroup-meta">{meta}</span>
+        ) : chosen?.priceUsd !== undefined ? (
           <span className="lab-slider-unit" style={{ color: accent }}>
             ${chosen.priceUsd.toLocaleString("en-US")}
           </span>
-        )}
+        ) : null}
       </div>
       <select
         id={selectId}
@@ -139,9 +148,15 @@ function Pick({
           </option>
         ))}
       </select>
-      <span className="lab-spec">{spec}</span>
-      {note && <span className="lab-itemnote">{rich(note)}</span>}
-      {hint && <span className="lab-slider-hint">{hint}</span>}
+      {rows && rows.length > 0 ? <PartCompare rows={rows} /> : null}
+      {spec && <span className="lab-spec">{spec}</span>}
+      {hasMore && (
+        <PartDetails>
+          {note ? <span className="lab-itemnote">{rich(note)}</span> : null}
+          {hint ? <span className="lab-slider-hint">{hint}</span> : null}
+          {details}
+        </PartDetails>
+      )}
     </div>
   );
 }
@@ -544,34 +559,20 @@ export function BuildLab() {
             {buildEstimates.asOf}
           </span>
         </div>
-        <p className="muted lab-intro">{rich(p.body)}</p>
       </header>
-
-      <Headline range={cr.rangeMiles} top={plan.top.topMph} hours={cr.hours} cost={plan.cost.totalUsd} cruiseMph={cr.mph} />
-
-      <div className="panel-flat lab-rigbox build-rigbox">
-        <div className="lab-well-title">{p.rigTitle}</div>
-        <EMoto3D
-          highlight={rigHighlight}
-          spin={Number(throttle) || 0}
-          quality={prefs.quality}
-          label={p.rigLabel}
-          choices={choices}
-        />
-        <RigLegend volts={plan.pack.volts} active={rigHighlight} onPick={setRigHighlight} />
-      </div>
 
       <div className="lab-grid lab-grid-wide">
         <div className="lab-col">
           <Group title={p.groups.parts}>
-            {/* Motor brand picker */}
+            {/* Motor brand filter and motor share one row on a laptop so both stay above the fold. */}
+            <div className="lab-pick-pair">
             <Pick
               label={bp.motorLabel}
               items={[{ id: "", label: bp.all }, ...Array.from(new Set(motorKits.map((k) => k.brand))).map((x) => ({ id: x, label: x }))]}
               value={motorBrandFilter}
               onPick={setMotorBrandFilter}
               accent={VOLT}
-              spec={brandCount(motorBrandFilter, motorKits.filter((k) => k.brand === motorBrandFilter).length, motorKits.length, bp.motors)}
+              meta={brandCount(motorBrandFilter, motorKits.filter((k) => k.brand === motorBrandFilter).length, motorKits.length, bp.motors)}
               hint={brandHint(bp.motors)}
             />
             <Pick
@@ -579,18 +580,25 @@ export function BuildLab() {
               items={motorKits.filter((k) => !motorBrandFilter || k.brand === motorBrandFilter).map((k) => ({ id: k.id, label: `${k.kind === "mid" ? "Mid drive" : "Hub"} · ${k.watts}W`, priceUsd: k.priceUsd, itemColor: powerColor(k.watts) }))}
               value={motorId}
               onPick={pickMotor}
-              spec={`${kit.watts.toLocaleString("en-US")}W · ${kit.kv} kv · ${kit.addedWeightLb} lb · ${p.motorWoundBefore}${packOf(kit.sMin).size.volts}–${packOf(kit.sMax).size.volts}${p.motorWoundTail}`}
+              rows={[
+                { label: "Watts", value: `${kit.watts.toLocaleString("en-US")}W` },
+                { label: "KV", value: `${kit.kv} kv` },
+                { label: "Added weight", value: `${kit.addedWeightLb} lb` },
+                { label: "Wound for", value: `${packOf(kit.sMin).size.volts}–${packOf(kit.sMax).size.volts}${p.motorWoundTail}` },
+              ]}
               note={kit.note}
               hint={p.kitHint}
             />
-            {/* Controller brand picker */}
+            </div>
+            {/* Controller brand filter and box share one row; pack and phase current stay visible. */}
+            <div className="lab-pick-pair">
             <Pick
               label={bp.controllerLabel}
               items={[{ id: "", label: bp.all }, ...Array.from(new Set(controllers.map((c) => c.brand))).map((x) => ({ id: x, label: x }))]}
               value={controllerBrandFilter}
               onPick={setControllerBrandFilter}
               accent={BLUE}
-              spec={brandCount(controllerBrandFilter, controllers.filter((c) => c.brand === controllerBrandFilter).length, controllers.length, bp.controllers)}
+              meta={brandCount(controllerBrandFilter, controllers.filter((c) => c.brand === controllerBrandFilter).length, controllers.length, bp.controllers)}
               hint={brandHint(bp.controllers)}
             />
             <Pick
@@ -602,10 +610,30 @@ export function BuildLab() {
                 setRigHighlight("controller");
               }}
               accent={BLUE}
-              spec={`${p.ctrlBattBefore}${ctrl.batteryAmps}${p.ctrlBattMiddle}${ctrl.phaseAmps}${p.ctrlBattTail} · ${p.ctrlVoltBefore}${ctrl.voltMax}${p.ctrlVoltTail}${ctrl.limiterMph > 0 ? ` · ${p.kitLimiterBefore}${ctrl.limiterMph}${p.kitLimiterTail}` : ` · ${p.kitNoLimiter}`}${ctrl.app ? ` · ${p.ctrlApp}` : ""}`}
+              rows={[
+                { label: "From pack", value: `${ctrl.batteryAmps}A` },
+                { label: "At windings", value: `${ctrl.phaseAmps}A` },
+                { label: "Rated to", value: `${ctrl.voltMax}${p.ctrlVoltTail}` },
+                {
+                  label: "Limiter",
+                  value: ctrl.limiterMph > 0 ? `${ctrl.limiterMph}${p.kitLimiterTail}` : p.kitNoLimiter,
+                },
+                ...(ctrl.app ? [{ label: "App", value: p.ctrlApp }] : []),
+              ]}
               note={ctrl.note}
               hint={p.ctrlHint}
+              details={
+                <div className="lab-more-block">
+                  <p className="lab-more-p">
+                    <b>{limitPanel.battLabel}:</b> {limitPanel.battHint}
+                  </p>
+                  <p className="lab-more-p">
+                    <b>{limitPanel.phaseLabel}:</b> {limitPanel.phaseHint}
+                  </p>
+                </div>
+              }
             />
+            </div>
             {/* Battery brand picker, then the pack itself - the ladder below sizes one by hand */}
             <Pick
               label={bp.batteryLabel}
@@ -613,7 +641,7 @@ export function BuildLab() {
               value={batteryBrandFilter}
               onPick={setBatteryBrandFilter}
               accent={packTint(plan.pack.volts)}
-              spec={brandCount(batteryBrandFilter, batteryPacks.filter((b) => b.brand === batteryBrandFilter).length, batteryPacks.length, bp.batteries)}
+              meta={brandCount(batteryBrandFilter, batteryPacks.filter((b) => b.brand === batteryBrandFilter).length, batteryPacks.length, bp.batteries)}
               hint={brandHint(bp.batteries)}
             />
             <Pick
@@ -701,7 +729,8 @@ export function BuildLab() {
                 setRigHighlight("wheels");
               }}
               accent={CYAN}
-              spec={`Rolling drag x${(tireTreads.find((t) => t.id === treadId)?.factor ?? 1).toFixed(2)} · ${tireTreads.find((t) => t.id === treadId)?.note ?? ""}`}
+              spec={`Rolling drag x${(tireTreads.find((t) => t.id === treadId)?.factor ?? 1).toFixed(2)}`}
+              note={tireTreads.find((t) => t.id === treadId)?.note}
               hint="Tread changes the tire's look and grip style. Wheel size stays on the wheel picker."
             />
             <Pick
@@ -710,7 +739,6 @@ export function BuildLab() {
               value={colorId}
               onPick={setColorId}
               accent={FRAME}
-              spec={`Body paint: ${bikeColors.find((c) => c.id === colorId)?.label ?? "Steel blue"}`}
               hint="Illustrative finishes for the frame, forks and body parts."
             />
             <Pick
@@ -805,6 +833,17 @@ export function BuildLab() {
         </div>
 
         <div className="lab-col lab-col-results">
+          <div className="panel-flat lab-rigbox build-rigbox">
+            <div className="lab-well-title">{p.rigTitle}</div>
+            <EMoto3D
+              highlight={rigHighlight}
+              spin={Number(throttle) || 0}
+              quality={prefs.quality}
+              label={p.rigLabel}
+              choices={choices}
+            />
+            <RigLegend volts={plan.pack.volts} active={rigHighlight} onPick={setRigHighlight} />
+          </div>
           <div className="lab-reading" style={{ "--lab-status": VOLT, "--lab-ink": "var(--volt-soft)" } as CSSProperties}>
             {verdict}
           </div>
@@ -869,10 +908,13 @@ export function BuildLab() {
         </div>
       </div>
 
+      <Headline range={cr.rangeMiles} top={plan.top.topMph} hours={cr.hours} cost={plan.cost.totalUsd} cruiseMph={cr.mph} />
+
       <details className="muted lab-note">
         <summary className="lab-summary">
           <b>{p.issues.footnoteLead}</b>
         </summary>
+        <p className="lab-note-intro">{rich(p.body)}</p>
         <Prose text={p.issues.footnote} />
       </details>
       </div>

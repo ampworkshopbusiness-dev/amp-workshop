@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import type * as THREE from "three";
 import "../../styles/bikelab.css";
 import { hasWebGL } from "../../lib/webgl";
+import { buildBikeModel, type BikeMatFactory } from "./emotoBuild";
+import type { BuildChoices } from "../../lib/buildModel";
 
 /**
  * BikeLab3D — a rotatable 3D e-bike with an eased acceleration model.
@@ -23,6 +25,8 @@ export interface BikeLab3DProps {
   className?: string;
   /** Optional action slot under the header, used by /labs for the Ride Your Setup entry. */
   rideEntry?: ReactNode;
+  /** The saved build to show on the shared bike model. Falls back to stock defaults. */
+  choices?: BuildChoices;
 }
 
 interface Params {
@@ -46,7 +50,6 @@ const PRESETS = [
 
 type PresetId = (typeof PRESETS)[number]["id"];
 
-const WHEEL_R = 0.34;
 const WEIGHT_KG = 95;
 const GAUGE_MAX = 50;
 const MPS_TO_MPH = 2.23694;
@@ -79,6 +82,7 @@ function mount(
   apiRef: { current: Api | null },
   needleRef: { current: SVGGElement | null },
   speedRef: { current: HTMLSpanElement | null },
+  choices?: BuildChoices,
 ): () => void {
   const high = quality === "high";
   const renderer = new T.WebGLRenderer({ canvas, antialias: high, alpha: true, powerPreference: "high-performance" });
@@ -86,10 +90,38 @@ function mount(
   renderer.setClearColor(0x000000, 0);
 
   const scene = new T.Scene();
-  scene.fog = new T.Fog(0x040c1c, 9, 24);
+  /* Night-sky gradient: deep navy overhead, warmer city glow at the horizon. */
+  const skyCanvas = document.createElement("canvas");
+  skyCanvas.width = 16;
+  skyCanvas.height = 256;
+  const skyCtx = skyCanvas.getContext("2d");
+  if (skyCtx) {
+    const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, "#02061a");
+    grad.addColorStop(0.42, "#081532");
+    grad.addColorStop(0.7, "#12345a");
+    grad.addColorStop(1, "#2b5574");
+    skyCtx.fillStyle = grad;
+    skyCtx.fillRect(0, 0, 16, 256);
+    let seedStars = 7;
+    for (let i = 0; i < 70; i++) {
+      seedStars = (seedStars * 1664525 + 1013904223) >>> 0;
+      const sx = (seedStars / 4294967296) * 16;
+      seedStars = (seedStars * 1664525 + 1013904223) >>> 0;
+      const sy = (seedStars / 4294967296) * 150;
+      seedStars = (seedStars * 1664525 + 1013904223) >>> 0;
+      const a = 0.25 + (seedStars / 4294967296) * 0.65;
+      skyCtx.fillStyle = `rgba(220,235,255,${a.toFixed(2)})`;
+      skyCtx.fillRect(sx, sy, 0.16, 0.3);
+    }
+  }
+  const skyTex = new T.CanvasTexture(skyCanvas);
+  skyTex.colorSpace = T.SRGBColorSpace;
+  scene.background = skyTex;
+  scene.fog = new T.Fog(0x0c1d33, 13, 54);
 
-  const camera = new T.PerspectiveCamera(38, 1, 0.1, 80);
-  const target = new T.Vector3(0, 0.9, 0);
+  const camera = new T.PerspectiveCamera(38, 1, 0.1, 120);
+  const target = new T.Vector3(0, 0.7, 0);
 
   /* ---------------------------------------------------------------- lights */
   scene.add(new T.HemisphereLight(0x9fdcff, 0x02060f, 1.15));
@@ -103,35 +135,48 @@ function mount(
   /* ---------------------------------------------------------------- materials */
   const mat = (color: number, opts: THREE.MeshStandardMaterialParameters = {}) =>
     new T.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.3, ...opts });
-  const frameMat = mat(0x1e4a7a, { metalness: 0.7, roughness: 0.32 });
-  const frameAccent = mat(0x22d3ee, { metalness: 0.4, roughness: 0.3, emissive: 0x0891b2, emissiveIntensity: 0.5 });
-  const tireMat = mat(0x0a1220, { roughness: 0.95, metalness: 0.05 });
-  const rimMat = mat(0x67e8f9, { metalness: 0.8, roughness: 0.25, emissive: 0x0891b2, emissiveIntensity: 0.25 });
-  const spokeMat = mat(0x8fb0c9, { metalness: 0.9, roughness: 0.3 });
-  const steelMat = mat(0x5f84a3, { metalness: 0.85, roughness: 0.35 });
-  const darkMat = mat(0x07162e, { metalness: 0.4, roughness: 0.55 });
-  const batteryMat = mat(0x0b2144, { metalness: 0.5, roughness: 0.4 });
-  const glowMat = mat(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 1.4, roughness: 0.3 });
+
+  /* ---------------------------------------------------------------- shared bike model */
+  /* Same builder and asset mapping as Build a Bike and Ride Your Setup, so the banner
+     always shows the bike the reader is about to ride (saved build when there is one). */
+  const bikeMats = new Map<string, THREE.Material>();
+  const matFactory: BikeMatFactory = {
+    solid(_part, hex, opts) {
+      const key = `s:${hex}:${JSON.stringify(opts ?? {})}`;
+      let m = bikeMats.get(key);
+      if (!m) {
+        m = mat(hex, (opts as THREE.MeshStandardMaterialParameters) ?? {});
+        bikeMats.set(key, m);
+      }
+      return m;
+    },
+    accent(kind, _part, opts) {
+      const key = `a:${kind}:${JSON.stringify(opts ?? {})}`;
+      let m = bikeMats.get(key);
+      if (!m) {
+        const c = kind === "hi" ? 0xfff3d6 : 0x22d3ee;
+        m = mat(c, {
+          metalness: 0.4,
+          roughness: 0.32,
+          emissive: c,
+          emissiveIntensity: 0.24,
+          ...(opts as THREE.MeshStandardMaterialParameters),
+        });
+        bikeMats.set(key, m);
+      }
+      return m;
+    },
+  };
+  const built = buildBikeModel(T, matFactory, choices, { quality: high ? "high" : "low" });
+  const bike = new T.Group();
+  bike.add(built.root);
+  bike.position.y = 0.012;
+  scene.add(bike);
+  const rearWheel = built.rearWheel;
+  const frontWheel = built.frontWheel;
+  const wheelRadius = built.wheelRadius;
 
   /* ---------------------------------------------------------------- helpers */
-  const up = new T.Vector3(0, 1, 0);
-  const tube = (
-    a: [number, number, number],
-    b: [number, number, number],
-    r: number,
-    m: THREE.Material,
-    parent: THREE.Object3D,
-  ) => {
-    const va = new T.Vector3(...a);
-    const vb = new T.Vector3(...b);
-    const dir = new T.Vector3().subVectors(vb, va);
-    const len = dir.length();
-    const mesh = new T.Mesh(new T.CylinderGeometry(r, r, len, 8), m);
-    mesh.position.copy(va).addScaledVector(dir, 0.5);
-    mesh.quaternion.setFromUnitVectors(up, dir.normalize());
-    parent.add(mesh);
-    return mesh;
-  };
   const box = (
     w: number,
     h: number,
@@ -148,116 +193,45 @@ function mount(
     return mesh;
   };
 
-  /* ---------------------------------------------------------------- bike */
-  const bike = new T.Group();
-  scene.add(bike);
-
-  const makeWheel = (x: number) => {
-    const g = new T.Group();
-    g.position.set(x, WHEEL_R, 0);
-    g.add(new T.Mesh(new T.TorusGeometry(0.3, 0.045, 10, 28), tireMat));
-    g.add(new T.Mesh(new T.TorusGeometry(0.245, 0.016, 8, 28), rimMat));
-    for (let i = 0; i < 10; i++) {
-      const spoke = new T.Mesh(new T.CylinderGeometry(0.004, 0.004, 0.47, 5), spokeMat);
-      spoke.rotation.z = (i / 10) * Math.PI;
-      g.add(spoke);
-    }
-    const hub = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.11, 12), steelMat);
-    hub.rotation.x = Math.PI / 2;
-    g.add(hub);
-    bike.add(g);
-    return g;
-  };
-  const rearWheel = makeWheel(-0.72);
-  const frontWheel = makeWheel(0.72);
-
-  /* Hub motor in the rear wheel: the only motor on the bike. */
-  const motor = new T.Mesh(new T.CylinderGeometry(0.125, 0.125, 0.13, 20), steelMat);
-  motor.rotation.x = Math.PI / 2;
-  rearWheel.add(motor);
-  const motorRing = new T.Mesh(new T.TorusGeometry(0.128, 0.012, 8, 24), glowMat);
-  rearWheel.add(motorRing);
-
-  /* Frame geometry (bike faces +X). */
-  const BB: [number, number, number] = [-0.05, 0.42, 0];
-  const headBottom: [number, number, number] = [0.5, 0.82, 0];
-  const headTop: [number, number, number] = [0.44, 1.02, 0];
-  const seatTop: [number, number, number] = [-0.3, 1.02, 0];
-  const rearAxle: [number, number, number] = [-0.72, WHEEL_R, 0];
-  const frontAxle: [number, number, number] = [0.72, WHEEL_R, 0];
-
-  tube(BB, headBottom, 0.032, frameMat, bike); // down tube
-  tube(seatTop, headTop, 0.028, frameMat, bike); // top tube
-  tube(BB, seatTop, 0.03, frameMat, bike); // seat tube
-  tube(headBottom, headTop, 0.036, frameAccent, bike); // head tube
-  tube(BB, rearAxle, 0.022, frameMat, bike); // chain stay
-  tube(seatTop, rearAxle, 0.02, frameMat, bike); // seat stay
-  tube(headBottom, frontAxle, 0.026, frameMat, bike); // fork
-  tube([0.5, 0.82, 0.06], [0.72, WHEEL_R, 0.06], 0.016, frameMat, bike);
-  tube([0.5, 0.82, -0.06], [0.72, WHEEL_R, -0.06], 0.016, frameMat, bike);
-
-  /* Seat post + saddle. */
-  tube(seatTop, [-0.35, 1.12, 0], 0.02, steelMat, bike);
-  box(0.28, 0.055, 0.13, darkMat, -0.37, 1.15, 0, bike);
-
-  /* Stem, handlebar, display. */
-  tube(headTop, [0.46, 1.13, 0], 0.022, steelMat, bike);
-  const bar = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 0.58, 8), darkMat);
-  bar.rotation.x = Math.PI / 2;
-  bar.position.set(0.46, 1.13, 0);
-  bike.add(bar);
-  box(0.1, 0.065, 0.15, darkMat, 0.5, 1.18, 0, bike);
-  box(0.012, 0.04, 0.11, glowMat, 0.552, 1.18, 0, bike);
-
-  /* Battery pack on the down tube, with a cyan charge stripe. */
-  const downAngle = Math.atan2(headBottom[1] - BB[1], headBottom[0] - BB[0]);
-  const battery = box(0.5, 0.15, 0.13, batteryMat, 0.225, 0.64, 0, bike);
-  battery.rotation.z = downAngle;
-  const stripe = box(0.42, 0.022, 0.136, glowMat, 0.225, 0.64, 0, bike);
-  stripe.rotation.z = downAngle;
-  stripe.position.y += 0.062 * Math.cos(downAngle);
-  stripe.position.x -= 0.062 * Math.sin(downAngle);
-
-  /* Controller box near the bottom bracket. */
-  box(0.19, 0.1, 0.11, darkMat, -0.02, 0.56, 0, bike);
-  box(0.12, 0.012, 0.115, frameAccent, -0.02, 0.615, 0, bike);
-
-  /* Crank + pedals. */
-  const crank = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 0.22, 8), steelMat);
-  crank.rotation.x = Math.PI / 2;
-  crank.position.set(BB[0], BB[1], 0);
-  bike.add(crank);
-  box(0.16, 0.025, 0.02, steelMat, BB[0] + 0.06, BB[1] - 0.06, 0.12, bike);
-  box(0.16, 0.025, 0.02, steelMat, BB[0] - 0.06, BB[1] + 0.06, -0.12, bike);
-  box(0.1, 0.02, 0.07, darkMat, BB[0] + 0.13, BB[1] - 0.07, 0.16, bike);
-  box(0.1, 0.02, 0.07, darkMat, BB[0] - 0.13, BB[1] + 0.07, -0.16, bike);
-
-  /* ---------------------------------------------------------------- world */
-  const ground = new T.Mesh(new T.PlaneGeometry(80, 80), mat(0x040c1c, { roughness: 1, metalness: 0 }));
+  /* ---------------------------------------------------------------- city street */
+  /* Representative free-roam scenery, kept light: no world chunks, traffic or audio. */
+  const ground = new T.Mesh(new T.PlaneGeometry(120, 120), mat(0x0d1712, { roughness: 1, metalness: 0 }));
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
-  const road = new T.Mesh(new T.PlaneGeometry(80, 5.4), mat(0x07162e, { roughness: 0.9, metalness: 0.05 }));
+  const road = new T.Mesh(new T.PlaneGeometry(120, 5.6), mat(0x232a33, { roughness: 0.9, metalness: 0.05 }));
   road.rotation.x = -Math.PI / 2;
   road.position.y = 0.006;
   scene.add(road);
 
-  const walkMat = mat(0x0b2144, { roughness: 0.9, metalness: 0.05 });
-  for (const z of [-3.1, 3.1]) {
-    const walk = new T.Mesh(new T.BoxGeometry(80, 0.08, 0.8), walkMat);
-    walk.position.set(0, 0.04, z);
+  const walkMat = mat(0x3a414c, { roughness: 0.92, metalness: 0.03 });
+  const curbMat = mat(0x555e6b, { roughness: 0.8, metalness: 0.05 });
+  for (const z of [-3.3, 3.3]) {
+    const walk = new T.Mesh(new T.BoxGeometry(120, 0.14, 1.0), walkMat);
+    walk.position.set(0, 0.07, z);
     scene.add(walk);
+    const curb = new T.Mesh(new T.BoxGeometry(120, 0.04, 0.16), curbMat);
+    curb.position.set(0, 0.15, z - Math.sign(z) * 0.42);
+    scene.add(curb);
   }
 
-  const dashMat = mat(0x67e8f9, { emissive: 0x22d3ee, emissiveIntensity: 0.7, roughness: 0.4 });
+  const paintMat = new T.MeshBasicMaterial({ color: 0xd8dee6 });
+  const dashMat = new T.MeshBasicMaterial({ color: 0xe8c14a });
   const dashes: THREE.Mesh[] = [];
-  const DASH_SPAN = 28;
-  for (let i = 0; i < 14; i++) {
-    const dash = box(0.7, 0.012, 0.09, dashMat, -DASH_SPAN / 2 + i * (DASH_SPAN / 14), 0.014, 0, scene);
+  const DASH_SPAN = 36;
+  for (let i = 0; i < 16; i++) {
+    const dash = box(1.4, 0.012, 0.14, dashMat, -DASH_SPAN / 2 + i * (DASH_SPAN / 16), 0.016, 0, scene);
     dashes.push(dash);
   }
+  /* One crosswalk on each side of the hero bike, like the free-roam junctions. */
+  for (const cx of [-5.4, 5.4]) {
+    for (let k = -3; k <= 3; k++) {
+      box(0.56, 0.012, 0.52, paintMat, cx, 0.018, k * 0.74, scene);
+    }
+    box(0.22, 0.012, 2.3, paintMat, cx + Math.sign(cx) * 0.72, 0.018, Math.sign(cx) * 1.35, scene);
+  }
 
-  /* Buildings on both sides, with a few lit windows. */
+  /* Low-poly buildings with lit window grids, a streetlamp and a tree on each lot. */
   let seed = 20261217;
   const rnd = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -266,32 +240,87 @@ function mount(
   const city = new T.Group();
   scene.add(city);
   const buildings: THREE.Group[] = [];
-  const buildingCount = high ? 16 : 8;
-  const bColors = [0x0b2144, 0x0e2a52, 0x12305c, 0x0a1d3a];
+  const buildingCount = high ? 14 : 7;
+  const bColors = [0x1e2632, 0x252e3b, 0x1a222d, 0x2a3341, 0x242b38];
+  const winOffMat = mat(0x0a1424, { roughness: 0.3, metalness: 0.2 });
+  const winLitMat = mat(0x9ad8f5, { emissive: 0x67c8f0, emissiveIntensity: 1.2, roughness: 0.4 });
+  const winWarmMat = mat(0xffe2a8, { emissive: 0xffc46b, emissiveIntensity: 1.15, roughness: 0.4 });
+  const trunkMat = mat(0x3a2c20, { roughness: 0.95 });
+  const leafMats = [mat(0x214534), mat(0x2a5238), mat(0x1b3b2c)];
+  const poleMat = mat(0x2f3640, { metalness: 0.35, roughness: 0.5 });
+  const lampMat = mat(0xfff0cc, { emissive: 0xffe6b0, emissiveIntensity: 1.3 });
+  const treeGeo = new T.ConeGeometry(0.62, 1.7, 7);
+  const trunkGeo = new T.CylinderGeometry(0.08, 0.12, 1.0, 6);
   for (let i = 0; i < buildingCount; i++) {
     const side = i % 2 === 0 ? 1 : -1;
     const g = new T.Group();
-    const w = 1.1 + rnd() * 1.4;
-    const h = 1.6 + rnd() * 3.4;
-    const d = 1.4 + rnd() * 1.2;
-    const body = new T.Mesh(new T.BoxGeometry(w, h, d), mat(bColors[i % bColors.length], { roughness: 0.8, metalness: 0.15 }));
+    const w = 2.0 + rnd() * 2.0;
+    const h = 2.4 + rnd() * 4.6;
+    const d = 2.2 + rnd() * 1.8;
+    const body = new T.Mesh(new T.BoxGeometry(w, h, d), mat(bColors[i % bColors.length], { roughness: 0.85, metalness: 0.12 }));
     body.position.y = h / 2;
     g.add(body);
-    const winMat = mat(0x67e8f9, { emissive: 0x22d3ee, emissiveIntensity: 1.1, roughness: 0.4 });
-    const rows = high ? 3 : 2;
+    const parapet = new T.Mesh(new T.BoxGeometry(w + 0.12, 0.16, d + 0.12), mat(bColors[(i + 2) % bColors.length], { roughness: 0.8 }));
+    parapet.position.y = h + 0.08;
+    g.add(parapet);
+    const rows = Math.max(2, Math.floor(h / 0.85));
+    const cols = Math.max(2, Math.floor(w / 0.62));
     for (let r = 0; r < rows; r++) {
-      const win = new T.Mesh(new T.BoxGeometry(w * 0.5, 0.08, 0.02), winMat);
-      win.position.set((rnd() - 0.5) * w * 0.3, h * (0.3 + r * 0.22), -side * (d / 2 + 0.011));
-      g.add(win);
+      for (let c = 0; c < cols; c++) {
+        const lit = rnd();
+        const wm = lit > 0.72 ? (rnd() > 0.55 ? winWarmMat : winLitMat) : winOffMat;
+        const win = new T.Mesh(new T.BoxGeometry(0.28, 0.36, 0.03), wm);
+        win.position.set(-w / 2 + 0.42 + c * ((w - 0.84) / Math.max(1, cols - 1)), 0.55 + r * ((h - 0.9) / Math.max(1, rows - 1)), -side * (d / 2 + 0.016));
+        g.add(win);
+      }
     }
-    g.position.set(-16 + (i / buildingCount) * 32 + rnd() * 1.2, 0, side * (6.4 + rnd() * 2.6));
+    /* Steady scrolling keeps the street from ever running dry. */
+    g.position.set(-18 + (i / buildingCount) * 36 + rnd() * 1.2, 0, side * (6.4 + rnd() * 2.6));
+    /* Tree on the sidewalk in front of the lot. */
+    const tree = new T.Group();
+    const trunk = new T.Mesh(trunkGeo, trunkMat);
+    trunk.position.y = 0.5;
+    tree.add(trunk);
+    const leaf = new T.Mesh(treeGeo, leafMats[i % leafMats.length]);
+    leaf.position.y = 1.75;
+    tree.add(leaf);
+    tree.position.set((rnd() - 0.5) * 1.4, 0, -side * (5.15 + rnd() * 0.25));
+    tree.scale.setScalar(0.72 + rnd() * 0.22);
+    g.add(tree);
+    /* Streetlamp on the other edge of the lot. */
+    const lamp = new T.Group();
+    const pole = new T.Mesh(new T.CylinderGeometry(0.045, 0.065, 3.4, 6), poleMat);
+    pole.position.y = 1.7;
+    lamp.add(pole);
+    const arm = box(1.0, 0.06, 0.06, poleMat, -side * 0.5, 3.35, 0, lamp);
+    arm.rotation.y = 0.04;
+    box(0.42, 0.1, 0.2, lampMat, -side * 0.95, 3.29, 0, lamp);
+    lamp.position.set(-(rnd() - 0.5) * 1.6, 0, side * (5.05 + rnd() * 0.2));
+    g.add(lamp);
     city.add(g);
     buildings.push(g);
   }
 
+  /* Distant hills ring the scene and sit in the fog. */
+  const hillMats = [new T.MeshBasicMaterial({ color: 0x11263f }), new T.MeshBasicMaterial({ color: 0x162f4d }), new T.MeshBasicMaterial({ color: 0x0d1d33 })];
+  const hillGeo = new T.ConeGeometry(1, 1, 7);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + 0.2;
+    const rad = 26 + rnd() * 10;
+    const h = 4.5 + rnd() * 5.5;
+    const hill = new T.Mesh(hillGeo, hillMats[i % hillMats.length]);
+    hill.scale.set(6 + rnd() * 5, h, 6 + rnd() * 4);
+    hill.position.set(Math.sin(a) * rad, h / 2 - 0.2, Math.cos(a) * rad);
+    scene.add(hill);
+  }
+  /* Moon low over the skyline. */
+  const moon = new T.Mesh(new T.SphereGeometry(1.05, 18, 14), new T.MeshBasicMaterial({ color: 0xdbe8ff }));
+  moon.position.set(-11, 10.5, -24);
+  scene.add(moon);
+
   /* Drifting clouds. */
   const clouds: THREE.Mesh[] = [];
-  const cloudMat = new T.MeshBasicMaterial({ color: 0x1e4a7a, transparent: true, opacity: 0.45 });
+  const cloudMat = new T.MeshBasicMaterial({ color: 0x2b4f76, transparent: true, opacity: 0.34 });
   for (let i = 0; i < (high ? 4 : 2); i++) {
     const cloud = new T.Mesh(new T.SphereGeometry(1, 10, 8), cloudMat);
     cloud.scale.set(2.4, 0.32, 0.9);
@@ -323,7 +352,7 @@ function mount(
 
   /* ---------------------------------------------------------------- state */
   let yaw = 0.62;
-  let pitch = 0.2;
+  let pitch = 0.24;
   let yawTarget = yaw;
   let pitchTarget = pitch;
   let dragging = false;
@@ -340,7 +369,8 @@ function mount(
   let last = performance.now();
 
   const placeCamera = () => {
-    const r = 4.6;
+    /* Radius stays inside the 5 m sidewalk line so trees and lamps never block the bike. */
+    const r = 4.0;
     const cp = Math.cos(pitch);
     camera.position.set(target.x + r * cp * Math.sin(yaw), target.y + r * Math.sin(pitch), target.z + r * cp * Math.cos(yaw));
     camera.lookAt(target);
@@ -357,7 +387,7 @@ function mount(
     const speedMph = speedMps * MPS_TO_MPH;
 
     /* Wheels roll with road speed. */
-    wheelAngle += (speedMps / WHEEL_R) * dt;
+    wheelAngle += (speedMps / wheelRadius) * dt;
     rearWheel.rotation.z = -wheelAngle;
     frontWheel.rotation.z = -wheelAngle;
 
@@ -368,7 +398,7 @@ function mount(
     }
     for (const b of buildings) {
       b.position.x -= speedMps * dt * 0.35;
-      if (b.position.x < -16) b.position.x += 32;
+      if (b.position.x < -18) b.position.x += 36;
     }
     for (const c of clouds) {
       c.position.x -= dt * 0.25;
@@ -529,7 +559,7 @@ function mount(
     },
     resetView: () => {
       yawTarget = 0.62;
-      pitchTarget = 0.2;
+      pitchTarget = 0.24;
       lastActive = performance.now();
       if (stillRef.current) {
         yaw = yawTarget;
@@ -570,6 +600,8 @@ function mount(
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);
     canvas.removeEventListener("pointercancel", onPointerUp);
+    built.dispose();
+    skyTex.dispose();
     scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
@@ -577,11 +609,12 @@ function mount(
       if (Array.isArray(m)) m.forEach((x) => x.dispose());
       else m?.dispose();
     });
+    for (const m of bikeMats.values()) m.dispose();
     renderer.dispose();
   };
 }
 
-export function BikeLab3D({ quality = "high", className, rideEntry }: BikeLab3DProps) {
+export function BikeLab3D({ quality = "high", className, rideEntry, choices }: BikeLab3DProps) {
   const [throttle, setThrottle] = useState<number>(PRESETS[0].throttle);
   const [voltage, setVoltage] = useState<number>(PRESETS[0].voltage);
   const [ah, setAh] = useState<number>(PRESETS[0].ah);
@@ -597,6 +630,13 @@ export function BikeLab3D({ quality = "high", className, rideEntry }: BikeLab3DP
   const apiRef = useRef<Api | null>(null);
   const paramsRef = useRef<Params>({ throttle, voltage, ah });
   const stillRef = useRef(false);
+  const choicesRef = useRef<BuildChoices | undefined>(choices);
+  choicesRef.current = choices;
+  const c = choices;
+  const buildKey = [
+    c?.frameId, c?.wheelId, c?.frontWheelId, c?.treadId, c?.colorId, c?.batteryId,
+    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.suspId,
+  ].join("|");
 
   const stats = useMemo(() => physics({ throttle, voltage, ah }), [throttle, voltage, ah]);
 
@@ -641,7 +681,7 @@ export function BikeLab3D({ quality = "high", className, rideEntry }: BikeLab3DP
           setFailed(true);
           return;
         }
-        cleanup = mount(T, host, canvas, quality, paramsRef, stillRef, apiRef, needleRef, speedRef);
+        cleanup = mount(T, host, canvas, quality, paramsRef, stillRef, apiRef, needleRef, speedRef, choicesRef.current);
         if (!disposed) setReady(true);
       } catch {
         if (!disposed) setFailed(true);
@@ -652,7 +692,9 @@ export function BikeLab3D({ quality = "high", className, rideEntry }: BikeLab3DP
       cleanup?.();
       apiRef.current = null;
     };
-  }, [quality]);
+    // The shared bike model rebuilds when the saved build changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quality, buildKey]);
 
   const applyPreset = (id: PresetId) => {
     const p = PRESETS.find((x) => x.id === id);

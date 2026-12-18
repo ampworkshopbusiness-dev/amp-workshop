@@ -262,6 +262,8 @@ export function NightHero() {
           </div>
         </div>
 
+        <p className="nc-note nc-note--input">{copy.diagnose.possibleNote}</p>
+
         <div className="nc-cta">
           <Link to={leader ? `/diagnose?s=${leader.symptom.id}` : "/diagnose"} className="nc-btn nc-btn--go">
             {copy.home.heroCtaDiagnose}
@@ -313,12 +315,6 @@ export function NightHero() {
             </li>
           ))}
         </ol>
-        {suspects.length > 0 ? (
-          <p className="nc-note">
-            Possible causes from your words, not a confirmed diagnosis.
-          </p>
-        ) : null}
-
         <div className="nc-kiosk">
           <span className="nc-lamp-glow" aria-hidden="true" />
           <span className="nc-lamp" aria-hidden="true" />

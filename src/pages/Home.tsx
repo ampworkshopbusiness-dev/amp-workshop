@@ -208,14 +208,6 @@ export function Home() {
               {copy.home.ledeBefore} {s.radiusMiles} {copy.home.ledeMiddle} {s.from}
               {copy.home.ledeAfter}
             </p>
-            <div className="hmp-cta">
-              <Link to="/diagnose" className="tab hmp-tone--cyan">
-                {copy.home.heroCtaDiagnose}
-              </Link>
-              <Link to="/service" className="tab hmp-tone--volt">
-                {copy.home.heroCtaBook}
-              </Link>
-            </div>
             {/* The wider bench belongs in the first screen a reader sees, not in a
                 paragraph at the bottom: most of the people it is for arrive with a
                 petrol bike and leave if the page only ever says "e-bike". */}

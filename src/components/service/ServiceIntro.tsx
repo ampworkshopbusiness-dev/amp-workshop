@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
 /**
  * Full-screen sticker intro for the repair service page.
  *
- * Plays once per session (sessionStorage), has a visible Skip button and closes on
- * Escape. Reduced motion, Motion: Off and Calm skip it entirely: the page underneath
- * is already complete.
+ * Plays once per session (sessionStorage), has a visible Skip button, closes on
+ * Escape, and dismisses itself after 2.4 seconds so it never holds the page. Reduced
+ * motion, Motion: Off and Calm skip it entirely: the page underneath is already
+ * complete. The overlay unmounts on close, so no scroll lock or click-blocking layer
+ * is left behind.
  */
 const KEY = "amp.serviceIntro.v1";
+/** Auto-close delay: short enough to stay inside the 3-second budget with room for the fade. */
+const AUTO_CLOSE_MS = 1800;
 
 const STICKERS: { label: string; tone: string }[] = [
   { label: "Book", tone: "a" },
@@ -21,6 +25,15 @@ const STICKERS: { label: string; tone: string }[] = [
 export function ServiceIntro() {
   const [show, setShow] = useState(false);
   const skipRef = useRef<HTMLButtonElement | null>(null);
+
+  const close = useCallback(() => {
+    setShow(false);
+    try {
+      sessionStorage.setItem(KEY, "1");
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -42,24 +55,19 @@ export function ServiceIntro() {
     setShow(true);
   }, []);
 
-  const close = () => {
-    setShow(false);
-    try {
-      sessionStorage.setItem(KEY, "1");
-    } catch {
-      /* ignore */
-    }
-  };
-
   useEffect(() => {
     if (!show) return;
     skipRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
+    const timer = window.setTimeout(close, AUTO_CLOSE_MS);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [show]);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [show, close]);
 
   if (!show) return null;
 

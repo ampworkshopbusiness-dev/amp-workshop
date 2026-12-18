@@ -2,10 +2,14 @@
  * Diagnosis regression gate: `npm run diagnosis:check`
  *
  * Runs the real offline sentence matcher (`src/engine/nlMatch.ts`) against the real
- * content and checks the two cases from the live review plus a set of sanity queries
- * that already worked. Fails non-zero if a required ranking regresses.
+ * content. Every case records the expected suggestion and the actual top matches, so a
+ * future wording or ranking change can be compared against what riders actually type.
+ * The snapshot is written to `scripts/fixtures/diagnosis-regression.json` for diffing
+ * across updates; a required case fails non-zero if its expectation regresses.
  */
 import { createServer } from "vite";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 
 const server = await createServer({
   root: process.cwd(),
@@ -34,82 +38,194 @@ function run(q, limit = 5) {
   return { read, suggestions };
 }
 
-function report(q, { read, suggestions }) {
-  console.log(`\nQ: ${q}`);
-  console.log(`   paths: ${read.paths.map((p) => `${p.symptom.id}(${p.fit.toFixed(2)}${p.weak ? ",weak" : ""})`).join(" ") || "(none)"}`);
-  for (const s of suggestions) {
-    console.log(`   - ${s.symptom.id}/${s.cause.id}  ${s.cause.name}  chance ${s.chance.toFixed(3)}${s.weak ? " weak" : ""}`);
-  }
-}
-
-/* ---- required regression cases ---- */
-
-{
-  const q = "Talaria motor heating";
-  const res = run(q);
-  report(q, res);
-  const top = res.suggestions[0];
-  if (!top) fail(`"${q}": no suggestions`);
-  else if (top.cause.id !== "thermal-cutoff") {
-    fail(`"${q}": expected top cause thermal-cutoff (motor/controller heat cut-out), got ${top.symptom.id}/${top.cause.id}`);
-  }
-  if (!res.suggestions.some((s) => s.cause.id === "thermal-cutoff")) {
-    fail(`"${q}": thermal-cutoff missing from the suggestions`);
-  }
-}
-
-{
-  const q = "Battery not giving enough power anymore";
-  const res = run(q);
-  report(q, res);
-  const sagIdx = res.suggestions.findIndex(
-    (s) => s.cause.id === "pack-sag" || s.symptom.id === "range-collapse",
-  );
-  const conflictIdx = res.suggestions.findIndex((s) => s.cause.id === "input-conflict");
-  if (sagIdx === -1) fail(`"${q}": no battery sag / range-collapse suggestion`);
-  if (conflictIdx !== -1 && sagIdx !== -1 && conflictIdx < sagIdx) {
-    fail(`"${q}": throttle/PAS conflict (${conflictIdx}) ranked above battery sag (${sagIdx})`);
-  }
-  const top = res.suggestions[0];
-  if (top && !(top.cause.id === "pack-sag" || top.symptom.id === "range-collapse")) {
-    fail(`"${q}": expected battery sag or range-collapse first, got ${top.symptom.id}/${top.cause.id}`);
-  }
-  if (top && top.cause.id === "input-conflict") fail(`"${q}": throttle/PAS conflict is still the top cause`);
-}
-
-/* ---- sanity cases that already worked ---- */
-
-const sanity = [
-  ["brakes squeal when I brake", "brake-noise"],
-  ["bike cuts out on bumps", "power-cuts"],
-  ["throttle does nothing", "motor-dead"],
-  ["display shows error code", "display-errors"],
-  ["grinding noise from rear wheel", "hub-noise"],
-  ["my talaria makes a strange noise when I brake", "brake-noise"],
-  ["battery dies under load", "range-collapse", "motor-dead"],
-  ["charger says full but range is low", "wont-charge", "range-collapse"],
-  ["pas not working", "assist-lag", "motor-dead", "hub-noise"],
+/**
+ * Regression set. `intent` is what the answer should feel like to a rider:
+ * - "confident": a specific fault family should rank first (unless marked weakOK)
+ * - "follow-up": vague words, so every suggestion must be weak ("possible") and the
+ *   card must offer a follow-up instead of a confident percentage
+ * - "urgent": must raise the stop-riding flag
+ */
+const CASES = [
+  /* Real phrasing and previous misses. */
+  {
+    query: "Talaria motor heating",
+    intent: "confident",
+    expect: { top: "motor-dead/thermal-cutoff", include: ["thermal-cutoff"] },
+  },
+  {
+    query: "Battery not giving enough power anymore",
+    intent: "confident",
+    expect: {
+      top: ["motor-dead/pack-sag", "range-collapse/*"],
+      include: ["pack-sag"],
+      notAbove: { cause: "input-conflict" },
+    },
+  },
+  /* Vague inputs: these should ask one more question, not print a confident percentage. */
+  {
+    query: "bike feels weird",
+    intent: "follow-up",
+    expect: { allWeak: true },
+  },
+  {
+    query: "it is broken",
+    intent: "follow-up",
+    expect: { allWeak: true },
+  },
+  {
+    query: "sometimes it stops",
+    intent: "follow-up",
+    expect: { allWeak: true },
+  },
+  {
+    query: "my bike is making a noise",
+    intent: "follow-up",
+    expect: { allWeak: true },
+  },
+  {
+    query: "something is wrong",
+    intent: "follow-up",
+    expect: { allWeak: true },
+  },
+  {
+    /* Ranking deferred: top is still input-conflict (weak). The follow-up framing is the
+       honest answer today; a later pass can move power-loss causes above input-conflict. */
+    query: "loses power",
+    intent: "follow-up",
+    expect: { allWeak: true },
+    deferredRanking:
+      "Power-loss paths (pack-sag, motor thermal, connection) should outrank input-conflict once the sentence names where/when.",
+  },
+  /* Sanity cases that already worked and must not regress. */
+  {
+    query: "brakes squeal when I brake",
+    intent: "confident",
+    expect: { top: ["brake-noise/*"] },
+  },
+  {
+    query: "bike cuts out on bumps",
+    intent: "confident",
+    expect: { top: ["power-cuts/*"] },
+  },
+  {
+    query: "throttle does nothing",
+    intent: "confident",
+    expect: { top: ["motor-dead/*"] },
+  },
+  {
+    query: "display shows error code",
+    intent: "confident",
+    expect: { top: ["display-errors/*"] },
+  },
+  {
+    query: "grinding noise from rear wheel",
+    intent: "confident",
+    expect: { top: ["hub-noise/*"] },
+  },
+  {
+    query: "my talaria makes a strange noise when I brake",
+    intent: "confident",
+    expect: { top: ["brake-noise/*"] },
+  },
+  {
+    query: "battery dies under load",
+    intent: "confident",
+    expect: { top: ["range-collapse/*", "motor-dead/*"] },
+  },
+  {
+    query: "charger says full but range is low",
+    intent: "confident",
+    expect: { top: ["wont-charge/*", "range-collapse/*"] },
+  },
+  {
+    query: "pas not working",
+    intent: "confident",
+    expect: { top: ["assist-lag/*", "motor-dead/*", "hub-noise/*"] },
+  },
+  {
+    query: "smoke from battery",
+    intent: "urgent",
+    expect: { urgent: true },
+  },
 ];
 
-for (const [q, ...wanted] of sanity) {
-  const res = run(q);
-  report(q, res);
-  const top = res.suggestions[0];
-  if (!top) {
-    fail(`"${q}": no suggestions`);
+const matches = (pattern, suggestion) => {
+  if (!suggestion) return false;
+  const [sym, cause] = pattern.split("/");
+  if (sym !== "*" && suggestion.symptom.id !== sym) return false;
+  return cause === "*" || suggestion.cause.id === cause;
+};
+
+const snapshot = {
+  generatedBy: "scripts/check-diagnosis.mjs",
+  cases: [],
+};
+
+for (const c of CASES) {
+  const res = run(c.query);
+  const top = res.suggestions[0] ?? null;
+  const actual = {
+    top: top ? `${top.symptom.id}/${top.cause.id}` : null,
+    topName: top?.cause.name ?? null,
+    chance: top ? Number(top.chance.toFixed(3)) : null,
+    weak: top ? top.weak : null,
+    allWeak: res.suggestions.length > 0 && res.suggestions.every((s) => s.weak),
+    urgent: res.read.urgent,
+    paths: res.read.paths.map((p) => `${p.symptom.id}(${p.fit.toFixed(2)}${p.weak ? ",weak" : ""})`),
+    suggestions: res.suggestions.map((s) => ({
+      match: `${s.symptom.id}/${s.cause.id}`,
+      name: s.cause.name,
+      chance: Number(s.chance.toFixed(3)),
+      weak: s.weak,
+    })),
+  };
+
+  snapshot.cases.push({ query: c.query, intent: c.intent, expected: c.expect, actual, deferredRanking: c.deferredRanking ?? null });
+
+  console.log(`\nQ: ${c.query}  [${c.intent}]`);
+  console.log(`   expected: ${JSON.stringify(c.expect)}`);
+  console.log(`   actual top: ${actual.top}  chance ${actual.chance}  ${actual.weak ? "weak" : "strong"}${actual.allWeak ? "  (all weak -> follow-up)" : ""}`);
+  for (const s of actual.suggestions) {
+    console.log(`   - ${s.match}  ${s.name}  ${s.chance}${s.weak ? " weak" : ""}`);
+  }
+
+  const ex = c.expect;
+  if (c.intent === "urgent") {
+    if (!actual.urgent) fail(`"${c.query}": expected urgent stop-riding flag`);
     continue;
   }
-  if (!wanted.includes(top.symptom.id)) {
-    fail(`"${q}": expected top symptom in [${wanted.join(", ")}], got ${top.symptom.id}`);
+  if (ex.allWeak) {
+    if (!actual.allWeak) fail(`"${c.query}": expected every suggestion to be weak (follow-up), got ${actual.top} strong/non-weak`);
+  }
+  if (ex.top) {
+    const list = Array.isArray(ex.top) ? ex.top : [ex.top];
+    if (!top) fail(`"${c.query}": no suggestions`);
+    else if (!list.some((p) => matches(p, top))) {
+      fail(`"${c.query}": expected top in [${list.join(", ")}], got ${actual.top}`);
+    }
+  }
+  for (const inc of ex.include ?? []) {
+    if (!res.suggestions.some((s) => s.cause.id === inc)) fail(`"${c.query}": ${inc} missing from suggestions`);
+  }
+  if (ex.notAbove) {
+    const idxConflict = res.suggestions.findIndex((s) => s.cause.id === ex.notAbove.cause);
+    const idxGood = res.suggestions.findIndex(
+      (s) => s.cause.id === "pack-sag" || s.symptom.id === "range-collapse",
+    );
+    if (idxConflict !== -1 && idxGood !== -1 && idxConflict < idxGood) {
+      fail(`"${c.query}": ${ex.notAbove.cause} ranked above battery sag / range-collapse`);
+    }
   }
 }
 
-{
-  const q = "smoke from battery";
-  const res = run(q);
-  report(q, res);
-  if (!res.read.urgent) fail(`"${q}": expected urgent stop-riding flag`);
+const out = "scripts/fixtures/diagnosis-regression.json";
+try {
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, JSON.stringify(snapshot, null, 2) + "\n");
+} catch (err) {
+  console.warn(`Could not write ${out}: ${err.message}`);
 }
+console.log(`\nSnapshot written to ${out}`);
 
 console.log("");
 if (fails.length) {

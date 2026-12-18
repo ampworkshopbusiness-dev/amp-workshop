@@ -455,6 +455,125 @@ select.lab-select:focus-visible {
   line-height: 1.55;
   color: var(--muted-2);
 }
+/* Compact labeled rows under a part selector: what a buyer compares at a glance. */
+.lab-cmp {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.lab-cmp-row {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+  padding: 2px 7px;
+  min-height: 26px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--well-deep);
+  min-width: 0;
+}
+.lab-cmp-row dt {
+  font-size: var(--lab-fs-micro);
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lab-cmp-row dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--lab-fs-micro);
+  color: var(--text);
+  white-space: nowrap;
+}
+.lab-fieldgroup-meta {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* "More details": one native disclosure under every picker, keyboard and touch ready. */
+.lab-more {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--panel) 70%, transparent);
+  min-width: 0;
+}
+.lab-more[open] {
+  background: var(--well-deep);
+  border-color: var(--line);
+}
+.lab-more-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--muted);
+  user-select: none;
+}
+.lab-more-summary::-webkit-details-marker {
+  display: none;
+}
+.lab-more-summary::after {
+  content: "+";
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--muted);
+}
+.lab-more[open] > .lab-more-summary::after {
+  content: "\2212";
+}
+.lab-more[open] > .lab-more-summary {
+  color: var(--text-2);
+  border-bottom: 1px solid var(--line-soft);
+  margin-bottom: 6px;
+}
+.lab-more-summary:hover {
+  color: var(--text);
+}
+.lab-more-summary:focus-visible {
+  outline: 2px solid var(--line-strong);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+.lab-more-body {
+  display: grid;
+  gap: 6px;
+  padding: 2px 10px 10px;
+  font-size: var(--fs-meta);
+  line-height: 1.55;
+  color: var(--muted-2);
+  min-width: 0;
+}
+.lab-more-body > span,
+.lab-more-p {
+  display: block;
+  margin: 0;
+}
+.lab-more-block {
+  display: grid;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+.lab-more-p b {
+  color: var(--text-2);
+}
+.lab-note-intro {
+  margin: 0 0 8px;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: var(--muted);
+  max-width: var(--measure);
+}
 
 /* ---------------------------------------------------------------- groups */
 
@@ -1338,6 +1457,19 @@ select.lab-mod-level {
 }
 .build-plate {
   min-width: 0;
+  gap: var(--sp-3);
+}
+.build-plate .lab-group {
+  gap: 10px;
+}
+.build-plate .lab-fieldgroup {
+  gap: 4px;
+}
+.build-plate .lab-col-results {
+  align-content: start;
+}
+.build-plate .build-rigbox .emoto3d-stage {
+  min-height: 240px;
 }
 @media (max-width: 700px) {
   .build-plate > .lab-headplate {
@@ -1641,4 +1773,18 @@ select.lab-mod-level {
 .build-save-del:hover {
   border-color: var(--danger);
   color: var(--danger);
+}
+
+
+/* Motor/Controller brand filter and part picker share a row on laptop widths. */
+.lab-pick-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr);
+  gap: 10px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .lab-pick-pair {
+    grid-template-columns: 1fr;
+  }
 }

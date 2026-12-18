@@ -25,13 +25,17 @@ import type { Material, Mesh, WebGLRenderer } from "three";
 import type { BuildChoices } from "../lib/buildModel";
 import {
   createRideState,
+  createVerticalState,
   mphOf,
   rideSpec,
   stepRide,
+  stepVertical,
   type RideSpec,
   type RideState,
+  type VerticalState,
 } from "./rideModel";
-import { createFreeWorld } from "./freeRoam";
+import { createFreeWorld, type MinimapData } from "./freeRoam";
+import { createRideAudio, type RideAudio } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
 import "../styles/ride.css";
 
@@ -111,6 +115,96 @@ const DIST_GOAL = 250;
 const WHEELIE_GOAL = 2;
 const COIN_GOAL = 15;
 
+/* ------------------------------------------------------------------ minimap */
+
+const MAP_RADIUS = 95;
+
+function drawMinimap(
+  c: CanvasRenderingContext2D,
+  data: MinimapData,
+  px: number,
+  pz: number,
+  yaw: number,
+  roadHalf: number,
+  size: number,
+) {
+  const s = size / (MAP_RADIUS * 2);
+  const mx = (x: number) => size / 2 + (x - px) * s;
+  const my = (z: number) => size / 2 + (z - pz) * s;
+  c.clearRect(0, 0, size, size);
+  c.save();
+  c.beginPath();
+  c.roundRect(0, 0, size, size, size * 0.12);
+  c.clip();
+  c.fillStyle = "rgba(8, 12, 18, 0.86)";
+  c.fillRect(0, 0, size, size);
+
+  /* Dirt lots and mounds. */
+  for (const lot of data.lots) {
+    c.fillStyle = "rgba(196, 160, 96, 0.34)";
+    c.fillRect(mx(lot.x1), my(lot.z1), (lot.x2 - lot.x1) * s, (lot.z2 - lot.z1) * s);
+  }
+  for (const m of data.mounds) {
+    c.beginPath();
+    c.arc(mx(m.x), my(m.z), Math.max(2, m.r * s), 0, Math.PI * 2);
+    c.fillStyle = "rgba(224, 190, 120, 0.55)";
+    c.fill();
+  }
+
+  /* Roads: casing then fill. */
+  const drawRoads = (width: number, color: string) => {
+    c.strokeStyle = color;
+    c.lineCap = "round";
+    for (const r of data.roads) {
+      c.lineWidth = width;
+      c.beginPath();
+      c.moveTo(mx(r.x1), my(r.z1));
+      c.lineTo(mx(r.x2), my(r.z2));
+      c.stroke();
+    }
+    for (const cv of data.curves) {
+      c.lineWidth = width;
+      c.beginPath();
+      c.arc(mx(cv.cx), my(cv.cz), cv.r * s, cv.from, cv.to);
+      c.stroke();
+    }
+  };
+  drawRoads(Math.max(4, roadHalf * 2 * s + 2), "rgba(120, 134, 152, 0.55)");
+  drawRoads(Math.max(2.5, roadHalf * 2 * s), "rgba(196, 208, 224, 0.82)");
+
+  /* Junctions. */
+  for (const j of data.intersections) {
+    c.beginPath();
+    c.arc(mx(j.x), my(j.z), Math.max(2.2, roadHalf * s * 0.9), 0, Math.PI * 2);
+    c.fillStyle = "rgba(226, 234, 246, 0.9)";
+    c.fill();
+  }
+
+  /* Player arrow at the centre, rotated to heading. */
+  c.save();
+  c.translate(size / 2, size / 2);
+  c.rotate(yaw);
+  c.beginPath();
+  c.moveTo(0, -size * 0.055);
+  c.lineTo(size * 0.036, size * 0.042);
+  c.lineTo(0, size * 0.024);
+  c.lineTo(-size * 0.036, size * 0.042);
+  c.closePath();
+  c.fillStyle = "#7dd3fc";
+  c.strokeStyle = "#04121c";
+  c.lineWidth = 1.5;
+  c.fill();
+  c.stroke();
+  c.restore();
+
+  /* North marker. */
+  c.fillStyle = "rgba(226, 234, 246, 0.8)";
+  c.font = `700 ${Math.round(size * 0.075)}px system-ui, sans-serif`;
+  c.textAlign = "center";
+  c.fillText("N", size / 2, size * 0.11);
+  c.restore();
+}
+
 /* ------------------------------------------------------------------ component */
 
 export default function RideYourSetup({
@@ -137,6 +231,31 @@ export default function RideYourSetup({
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef(0);
   const [hud, setHud] = useState<Hud>({ dist: 0, wheelieBest: 0, coins: 0, done: {} });
+  const [traffic, setTraffic] = useState({ peds: 0, cyclists: 0, cars: 0 });
+  const [muted, setMuted] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("amp.ride.muted") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  const audioRef = useRef<RideAudio | null>(null);
+  const minimapRef = useRef<HTMLCanvasElement | null>(null);
+
+  const toggleMute = useCallback(() => {
+    setMuted((m) => {
+      const next = !m;
+      try {
+        localStorage.setItem("amp.ride.muted", next ? "1" : "0");
+      } catch {
+        /* private mode: in-memory state still applies */
+      }
+      audioRef.current?.setMuted(next);
+      return next;
+    });
+  }, []);
 
   const keysRef = useRef<Keys>({ up: false, down: false, left: false, right: false, wheelie: false });
   const touchRef = useRef<Touch>({ throttle: false, brake: false, left: false, right: false });
@@ -147,6 +266,17 @@ export default function RideYourSetup({
     if (v) {
       keysRef.current = { up: false, down: false, left: false, right: false, wheelie: false };
       touchRef.current = { throttle: false, brake: false, left: false, right: false };
+      audioRef.current?.update({
+        dt: 0,
+        speed: 0,
+        topSpeed: 1,
+        throttle: 0,
+        brake: 0,
+        surface: "road",
+        wheelie: false,
+        airborne: false,
+        paused: true,
+      });
     }
   }, []);
   const togglePause = useCallback(() => setPause(!pausedRef.current), [setPause]);
@@ -191,6 +321,11 @@ export default function RideYourSetup({
         if (!e.repeat) setCameraMode((m) => (m === "third" ? "first" : "third"));
         return;
       }
+      if (k === "m" || k === "M") {
+        e.preventDefault();
+        if (!e.repeat) toggleMute();
+        return;
+      }
       /* Let a focused button handle its own Space/Enter activation. */
       if ((k === " " || k === "Enter") && (e.target as HTMLElement | null)?.tagName === "BUTTON") return;
       const keys = keysRef.current;
@@ -232,7 +367,7 @@ export default function RideYourSetup({
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [togglePause]);
+  }, [togglePause, toggleMute]);
 
   /* Three.js scene: created only when WebGL exists, torn down completely on exit. */
   useEffect(() => {
@@ -288,6 +423,69 @@ export default function RideYourSetup({
       const accent = accentColor();
       const world = createFreeWorld(T, scene, { seed: 20261218, accent, quality: "high" });
 
+      /* Game audio: synthesized, starts from this launch gesture, muted state remembered. */
+      const audio = createRideAudio();
+      audioRef.current = audio;
+      audio.setMuted(mutedRef.current);
+      audio.resume();
+
+      /* Third-person camera controls: wheel zoom and right-drag orbit, scoped to the stage. */
+      let camZoom = 1;
+      let camZoomTarget = 1;
+      let orbitYaw = 0;
+      let orbitYawTarget = 0;
+      let orbitPitch = 0.3;
+      let orbitPitchTarget = 0.3;
+      let orbiting = false;
+      let orbitLastX = 0;
+      let orbitLastY = 0;
+      const ZOOM_MIN = 0.55;
+      const ZOOM_MAX = 2.4;
+      const PITCH_MIN = 0.08;
+      const PITCH_MAX = 1.15;
+      const onWheel = (e: WheelEvent) => {
+        e.preventDefault();
+        camZoomTarget = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, camZoomTarget * (1 + e.deltaY * 0.0012)));
+      };
+      const onContextMenu = (e: Event) => e.preventDefault();
+      const onOrbitDown = (e: PointerEvent) => {
+        if (e.button !== 2) return;
+        orbiting = true;
+        orbitLastX = e.clientX;
+        orbitLastY = e.clientY;
+        e.preventDefault();
+        try {
+          host.setPointerCapture(e.pointerId);
+        } catch {
+          /* not fatal */
+        }
+      };
+      const onOrbitMove = (e: PointerEvent) => {
+        if (!orbiting) return;
+        const dx = e.clientX - orbitLastX;
+        const dy = e.clientY - orbitLastY;
+        orbitLastX = e.clientX;
+        orbitLastY = e.clientY;
+        orbitYawTarget = Math.max(-Math.PI, Math.min(Math.PI, orbitYawTarget + dx * 0.007));
+        orbitPitchTarget = Math.max(PITCH_MIN, Math.min(PITCH_MAX, orbitPitchTarget + dy * 0.005));
+      };
+      const onOrbitUp = (e: PointerEvent) => {
+        if (!orbiting) return;
+        orbiting = false;
+        try {
+          host.releasePointerCapture(e.pointerId);
+        } catch {
+          /* not fatal */
+        }
+      };
+      host.addEventListener("wheel", onWheel, { passive: false });
+      host.addEventListener("contextmenu", onContextMenu);
+      host.addEventListener("pointerdown", onOrbitDown);
+      host.addEventListener("pointermove", onOrbitMove);
+      host.addEventListener("pointerup", onOrbitUp);
+      host.addEventListener("pointercancel", onOrbitUp);
+      host.addEventListener("pointerleave", onOrbitUp);
+
       /* The shared bike model: same geometry and asset mapping as the builder. */
       const gameMats = new Map<string, Material>();
       const matFactory: BikeMatFactory = {
@@ -331,6 +529,10 @@ export default function RideYourSetup({
       const frontSteer = built.frontSteer;
 
       const state: RideState = createRideState(world.spawn.x, world.spawn.z, world.spawn.yaw);
+      let vert: VerticalState = createVerticalState(world.heightAt(world.spawn.x, world.spawn.z));
+      let mapClock = 0;
+      const mapCanvas = minimapRef.current;
+      const mapCtx = mapCanvas ? mapCanvas.getContext("2d") : null;
       let safe = { x: world.spawn.x, z: world.spawn.z, yaw: world.spawn.yaw };
       let safeClock = 0;
       let wheelSpin = 0;
@@ -394,7 +596,7 @@ export default function RideYourSetup({
         const fz = -Math.cos(yaw);
         crashFw = new T.Vector3(fx, 0, fz);
         crashRight = new T.Vector3(-fz, 0, fx);
-        crashGroundY = 0;
+        crashGroundY = world.heightAt(bikeRoot.position.x, bikeRoot.position.z);
         /* Crash camera stays put behind the impact and watches the tumbling bike. */
         crashCamBase.set(
           bikeRoot.position.x - fx * 6.2 + crashRight.x * 1.8,
@@ -444,7 +646,8 @@ export default function RideYourSetup({
         state.x = safe.x;
         state.z = safe.z;
         state.yaw = safe.yaw;
-        bikeRoot.position.set(safe.x, 0.02, safe.z);
+        vert = createVerticalState(world.heightAt(safe.x, safe.z));
+        bikeRoot.position.set(safe.x, vert.y + 0.02, safe.z);
         bikeRoot.rotation.set(0, -safe.yaw, 0);
         bikeRoot.quaternion.setFromEuler(bikeRoot.rotation);
         pitchNode.rotation.x = 0;
@@ -458,21 +661,46 @@ export default function RideYourSetup({
       {
         const fx = Math.sin(state.yaw);
         const fz = -Math.cos(state.yaw);
-        bikeRoot.position.set(state.x - fx * REAR_ABS, 0.02, state.z - fz * REAR_ABS);
+        bikeRoot.position.set(state.x - fx * REAR_ABS, vert.y + 0.02, state.z - fz * REAR_ABS);
         bikeRoot.rotation.set(0, -state.yaw, 0);
         world.update(state.x, state.z, 0);
+        host.dataset.traffic = `${world.trafficCounts.peds},${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
       }
 
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
         const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
         last = now;
-        if (pausedRef.current || document.hidden) return;
+        if (pausedRef.current || document.hidden) {
+          audio.update({
+            dt,
+            speed: 0,
+            topSpeed: specRef.current.topSpeedMps,
+            throttle: 0,
+            brake: 0,
+            surface: "road",
+            wheelie: false,
+            airborne: false,
+            paused: true,
+          });
+          return;
+        }
         elapsed += dt;
         invuln = Math.max(0, invuln - dt);
 
         /* ---------------- crash branch: tumble, then respawn */
         if (crashing) {
+          audio.update({
+            dt,
+            speed: 0,
+            topSpeed: specRef.current.topSpeedMps,
+            throttle: 0,
+            brake: 0,
+            surface: "road",
+            wheelie: false,
+            airborne: false,
+            paused: true,
+          });
           crashT += dt;
           stepBody(bikeBody, 0.24, dt);
           bikeRoot.position.copy(bikeBody.pos);
@@ -537,10 +765,17 @@ export default function RideYourSetup({
           safe = { x: next.x, z: next.z, yaw: next.yaw };
         }
 
+        /* Terrain: follow sidewalks and dirt mounds, catch air over a crest, land. */
+        const groundY = world.heightAt(next.x, next.z);
+        const vr = stepVertical(vert, groundY, dt, s);
+        vert = vr.state;
+        if (vr.landing > 0) audio.landing(vr.landing);
+        const surface = world.surfaceAt(next.x, next.z);
+
         /* Bike transform. */
-        bikeRoot.position.set(next.x - fx * REAR_ABS, 0.02, next.z - fz * REAR_ABS);
+        bikeRoot.position.set(next.x - fx * REAR_ABS, vert.y + 0.02, next.z - fz * REAR_ABS);
         bikeRoot.rotation.set(0, -next.yaw, 0);
-        pitchNode.rotation.x = wheelieAngle;
+        pitchNode.rotation.x = wheelieAngle + (vert.grounded ? 0 : Math.max(-0.12, Math.min(0.12, vert.vy * 0.03)));
         tilt.rotation.z = next.leanRad;
         tilt.rotation.y = -next.headingRad * 0.5;
         wheelSpin -= (s * dt) / WHEEL_R;
@@ -555,6 +790,22 @@ export default function RideYourSetup({
         host.dataset.pos = `${Math.round(next.x)},${Math.round(next.z)}`;
         host.dataset.yaw = next.yaw.toFixed(3);
         host.dataset.speed = s.toFixed(2);
+        host.dataset.surface = surface;
+        host.dataset.air = vert.grounded ? "0" : "1";
+        host.dataset.traffic = `${world.trafficCounts.peds},${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
+
+        /* Audio follows throttle, load, surface and air state. */
+        audio.update({
+          dt,
+          speed: s,
+          topSpeed: specRef.current.topSpeedMps,
+          throttle: input.throttle,
+          brake: input.brake,
+          surface,
+          wheelie: wheelie > 0.1,
+          airborne: !vert.grounded,
+          paused: false,
+        });
 
         /* Camera: third person by default, optional first person (no rider avatar). */
         const speedFactor = Math.min(1, s / 10);
@@ -568,9 +819,21 @@ export default function RideYourSetup({
           if (!still) camera.rotateZ(-next.leanRad * 0.1);
           camInit = false;
         } else {
-          /* Third person sits back far enough to show the whole bike and both wheels. */
-          camDesired.set(next.x - fx * 6.4, 3.0, next.z - fz * 6.4);
-          camTarget.set(next.x + fx * 5, 1.0, next.z + fz * 5);
+          /* Third person: wheel zoom and right-drag orbit around the bike. */
+          camZoom += (camZoomTarget - camZoom) * Math.min(1, dt * 9);
+          orbitYaw += (orbitYawTarget - orbitYaw) * Math.min(1, dt * 10);
+          orbitPitch += (orbitPitchTarget - orbitPitch) * Math.min(1, dt * 10);
+          const dist = 6.4 * camZoom;
+          const ang = next.yaw + orbitYaw;
+          const ox = Math.sin(ang);
+          const oz = -Math.cos(ang);
+          const horiz = dist * Math.cos(orbitPitch);
+          const targetY = vert.y + 1.0 + wheelieAngle * 0.5;
+          camDesired.set(next.x - ox * horiz, targetY + dist * Math.sin(orbitPitch), next.z - oz * horiz);
+          /* Never dip below the ground or into the bike. */
+          const floor = world.heightAt(camDesired.x, camDesired.z) + 0.45;
+          if (camDesired.y < floor) camDesired.y = floor;
+          camTarget.set(next.x + fx * 1.4, targetY, next.z + fz * 1.4);
           if (!camInit) {
             camPos.copy(camDesired);
             camLook.copy(camTarget);
@@ -583,6 +846,8 @@ export default function RideYourSetup({
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
           if (!still) camera.rotateZ(-next.leanRad * 0.08);
+          host.dataset.zoom = camZoom.toFixed(2);
+          host.dataset.orbit = orbitYaw.toFixed(2);
         }
 
         if (speedRef.current) speedRef.current.textContent = String(Math.round(mphOf(s)));
@@ -599,6 +864,20 @@ export default function RideYourSetup({
           const doneCopy: Record<string, boolean> = {};
           for (const k of Object.keys(doneObj)) doneCopy[k] = doneObj[k];
           setHud({ dist: traveled, wheelieBest, coins, done: doneCopy });
+          setTraffic({ ...world.trafficCounts });
+        }
+        mapClock += dt;
+        if (mapCtx && mapCanvas && mapClock > 0.1) {
+          mapClock = 0;
+          drawMinimap(
+            mapCtx,
+            world.sampleMinimap(next.x, next.z, MAP_RADIUS),
+            next.x,
+            next.z,
+            next.yaw,
+            world.roadHalf,
+            mapCanvas.width,
+          );
         }
 
         renderer.render(scene, camera);
@@ -609,6 +888,15 @@ export default function RideYourSetup({
       cleanup = () => {
         cancelAnimationFrame(raf);
         window.removeEventListener("resize", onResize);
+        host.removeEventListener("wheel", onWheel);
+        host.removeEventListener("contextmenu", onContextMenu);
+        host.removeEventListener("pointerdown", onOrbitDown);
+        host.removeEventListener("pointermove", onOrbitMove);
+        host.removeEventListener("pointerup", onOrbitUp);
+        host.removeEventListener("pointercancel", onOrbitUp);
+        host.removeEventListener("pointerleave", onOrbitUp);
+        audio.dispose();
+        audioRef.current = null;
         world.dispose();
         built.dispose();
         for (const m of new Set(gameMats.values())) m.dispose();
@@ -706,6 +994,9 @@ export default function RideYourSetup({
                 <span className="ride-lab-top">
                   Lab top speed {spec.topSpeedMph.toFixed(1)} mph · {spec.weightLb} lb rider
                 </span>
+                <span className="ride-city" aria-live="off">
+                  City: {traffic.cars} cars · {traffic.cyclists} cyclists · {traffic.peds} people
+                </span>
               </div>
               <div className="ride-objectives" aria-label="Objectives">
                 <span className="ride-obj-head">Objectives</span>
@@ -743,6 +1034,15 @@ export default function RideYourSetup({
               >
                 {cameraMode === "third" ? "First person" : "Third person"}
               </button>
+              <button
+                type="button"
+                className="ride-btn"
+                onClick={toggleMute}
+                aria-pressed={muted}
+                aria-label={muted ? "Unmute game sound" : "Mute game sound"}
+              >
+                {muted ? "Sound off" : "Sound on"}
+              </button>
               <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>
                 Exit ride
               </button>
@@ -755,6 +1055,11 @@ export default function RideYourSetup({
             </span>
             <span className="ride-speed-unit">mph</span>
             <span className="ride-speed-top">of {spec.topSpeedMph.toFixed(0)} mph lab top speed</span>
+          </div>
+
+          <div className="ride-minimap" aria-label="Local map">
+            <canvas ref={minimapRef} width={300} height={300} aria-hidden="true" />
+            <span className="ride-minimap-label">Local streets · dirt lot in tan</span>
           </div>
 
           {crash && (
@@ -778,6 +1083,8 @@ export default function RideYourSetup({
             <span><kbd>R</kbd> wheelie</span>
             <span><kbd>P</kbd>/<kbd>Esc</kbd> pause</span>
             <span><kbd>C</kbd> camera</span>
+            <span><kbd>M</kbd> mute</span>
+            <span>Scroll zoom · right-drag orbit</span>
           </div>
 
           <div className="ride-touch" aria-label="Touch controls">
