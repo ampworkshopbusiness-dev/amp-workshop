@@ -241,7 +241,13 @@ export function NightHero() {
         {read?.urgent ? <p className="nc-urgent">{copy.diagnose.guess.urgentTitle}</p> : null}
 
         {suspects.length === 0 ? (
-          <p className="nc-hint">{copy.home.emptySuspects}</p>
+          /* The field starts empty by the owner's brief, so an empty result is the normal first
+             screen — and "nothing matches those words" on a page with no words in it reads as a
+             broken tool rather than an invitation. Both strings already exist in `copy.ts`; the
+             note was written for this state and never wired up. */
+          <p className="nc-hint">
+            {sentence.trim() ? copy.home.emptySuspects : copy.home.emptySuspectsNote}
+          </p>
         ) : null}
         <ol className="nc-signs" aria-label={copy.home.troubleshootTitle} hidden={suspects.length === 0}>
           {suspects.map((hit, i) => (
