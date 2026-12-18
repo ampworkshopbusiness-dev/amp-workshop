@@ -5,8 +5,12 @@
        over volt green on 2026-12-18.
        No double hyphens in this comment, ever: a .svg loaded as an image is parsed as XML, where a
        double hyphen is illegal, and the whole file then fails to render - which is how the tab icon
-       went blank on 2026-12-18 after a comment naming a CSS custom property was added here. -->
-  <rect width="64" height="64" rx="14" fill="#061014"/>
+       went blank on 2026-12-18 after a comment naming a CSS custom property was added here.
+       The tile is square, not rounded: a rounded rect leaves the four corners transparent, and a tab
+       bar paints whatever is behind them - measured at 16px over white, every corner came back 98%
+       white. The rounding belongs to the app-icon cuts (`brand/avatar.svg`), where the platform
+       supplies its own mask. -->
+  <rect width="64" height="64" fill="#061014"/>
   <g transform="translate(32 32) scale(0.92) translate(-32 -32)">
     <path fill="#60a5fa" fill-rule="evenodd"
       d="M4 32 18 8h28l14 24-14 24H18z M34.16 10.4 19.04 36.32 28.76 36.32 25.52 53.6 44.96 25.52 34.16 25.52 38.48 10.4Z"/>
