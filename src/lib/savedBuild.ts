@@ -1,7 +1,15 @@
 import { useMemo } from "react";
 import { useBike } from "./customer";
 import { BUILD_DEFAULTS, type BuildChoices } from "./buildModel";
-import { batteryPacks, motorKits } from "../data/builds";
+import {
+  batteryPacks,
+  bikeColors,
+  DEFAULT_BIKE_COLOR_ID,
+  DEFAULT_TREAD_ID,
+  frames,
+  motorKits,
+  tireTreads,
+} from "../data/builds";
 import { packOf } from "../data/packs";
 
 /**
@@ -18,11 +26,23 @@ export interface SavedBuild {
   choices: BuildChoices;
   motorLabel: string;
   packLabel: string;
+  frameLabel: string;
+  treadLabel: string;
   /** Short "motor · pack" line for the launch button. */
   summary: string;
 }
 
+/** A named snapshot the reader saved from Build a Bike. */
+export interface SavedBuildSlot {
+  slot: string;
+  savedAt: number;
+  build: SavedBuild;
+}
+
 type LabRecord = Record<string, string | number | boolean> | undefined;
+
+export const BUILD_SLOT_COUNT = 4;
+const SLOT_KEYS = ["slot1", "slot2", "slot3", "slot4"] as const;
 
 const str = (raw: LabRecord, key: string, fallback: string): string =>
   raw && typeof raw[key] === "string" && raw[key] !== "" ? (raw[key] as string) : fallback;
@@ -36,42 +56,113 @@ const nullableStr = (raw: LabRecord, key: string, fallback: string | null): stri
 const num = (raw: LabRecord, key: string, fallback: number): number =>
   raw && typeof raw[key] === "number" && Number.isFinite(raw[key] as number) ? (raw[key] as number) : fallback;
 
-export function buildFromLabs(labs: Record<string, Record<string, string | number | boolean>> | undefined): SavedBuild {
-  const raw = labs?.build;
-  const hasBuild = !!raw && Object.keys(raw).length > 0;
+/**
+ * Turns a stored build record into BuildChoices.
+ *
+ * Older saves can be missing fields (the frame picker was removed for a while, the tread
+ * and colour pickers did not exist). Each missing or invalid field falls back on its own;
+ * a valid stored frame is kept exactly as saved and is never overwritten by the default.
+ */
+export function choicesFromRecord(raw: LabRecord): BuildChoices {
+  const frameId = (() => {
+    const v = raw?.frameId;
+    if (typeof v === "string" && frames.some((f) => f.id === v)) return v;
+    /* The lab used to pin every build to the dirt/e-moto frame, so that is the right
+       default for an old save that predates the frame picker. */
+    return "dirt";
+  })();
+  const treadId = (() => {
+    const v = raw?.treadId;
+    if (typeof v === "string" && tireTreads.some((t) => t.id === v)) return v;
+    return DEFAULT_TREAD_ID;
+  })();
+  const colorId = (() => {
+    const v = raw?.colorId;
+    if (typeof v === "string" && bikeColors.some((c) => c.id === v)) return v;
+    return DEFAULT_BIKE_COLOR_ID;
+  })();
 
-  const choices: BuildChoices = {
+  return {
     motorId: str(raw, "motorId", BUILD_DEFAULTS.motorId),
     controllerId: str(raw, "controllerId", BUILD_DEFAULTS.controllerId),
     wheelId: str(raw, "wheelId", BUILD_DEFAULTS.wheelId),
     frontWheelId: nullableStr(raw, "frontWheelId", BUILD_DEFAULTS.frontWheelId),
-    /* BuildLab fixes the frame to the dirt/e-moto frame; there is no frame picker. */
-    frameId: "dirt",
+    frameId,
     suspId: str(raw, "suspId", BUILD_DEFAULTS.suspId),
     sprocketId: nullableStr(raw, "sprocketId", BUILD_DEFAULTS.sprocketId),
     batteryId: nullableStr(raw, "batteryId", BUILD_DEFAULTS.batteryId),
+    treadId,
+    colorId,
     series: num(raw, "series", BUILD_DEFAULTS.series),
     ampHours: num(raw, "ampHours", BUILD_DEFAULTS.ampHours),
     cruiseMph: num(raw, "cruiseMph", BUILD_DEFAULTS.cruiseMph),
     weightLb: num(raw, "weightLb", BUILD_DEFAULTS.weightLb),
     budgetUsd: num(raw, "budgetUsd", BUILD_DEFAULTS.budgetUsd),
   };
+}
 
+export function savedBuildFromChoices(choices: BuildChoices, hasBuild: boolean): SavedBuild {
   const kit = motorKits.find((m) => m.id === choices.motorId);
   const motorLabel = kit ? `${kit.brand} ${kit.model}` : choices.motorId;
   const named = batteryPacks.find((b) => b.id === choices.batteryId);
   const packLabel = named ? `${named.brand} ${named.model}` : `${packOf(choices.series).size.volts}V pack`;
-
+  const frame = frames.find((f) => f.id === choices.frameId) ?? frames[0];
+  const tread = tireTreads.find((t) => t.id === choices.treadId) ?? tireTreads[0];
   return {
     hasBuild,
     choices,
     motorLabel,
     packLabel,
-    summary: `${motorLabel} · ${packLabel}`,
+    frameLabel: frame.label,
+    treadLabel: tread.label,
+    summary: `${frame.label} · ${tread.label} · ${motorLabel} · ${packLabel}`,
   };
+}
+
+export function buildFromLabs(labs: Record<string, Record<string, string | number | boolean>> | undefined): SavedBuild {
+  const raw = labs?.build;
+  const hasBuild = !!raw && Object.keys(raw).length > 0;
+  return savedBuildFromChoices(choicesFromRecord(raw), hasBuild);
 }
 
 export function useSavedBuild(): SavedBuild {
   const { labs } = useBike();
   return useMemo(() => buildFromLabs(labs), [labs]);
 }
+
+/* ------------------------------------------------------------------ saved slots */
+
+/** Reads the named build snapshots stored on this device, in slot order. */
+export function slotsFromLabs(
+  labs: Record<string, Record<string, string | number | boolean>> | undefined,
+): SavedBuildSlot[] {
+  const store = labs?.buildSaved;
+  const out: SavedBuildSlot[] = [];
+  for (const slot of SLOT_KEYS) {
+    const raw = store?.[slot];
+    if (typeof raw !== "string" || !raw) continue;
+    try {
+      const parsed = JSON.parse(raw) as { at?: number; choices?: Record<string, string | number | boolean> };
+      if (!parsed || typeof parsed !== "object" || !parsed.choices) continue;
+      out.push({
+        slot,
+        savedAt: typeof parsed.at === "number" ? parsed.at : 0,
+        build: savedBuildFromChoices(choicesFromRecord(parsed.choices), true),
+      });
+    } catch {
+      /* A torn or hand-edited slot is ignored, never allowed to break the list. */
+    }
+  }
+  return out;
+}
+
+export function useSavedBuildSlots(): SavedBuildSlot[] {
+  const { labs } = useBike();
+  return useMemo(() => slotsFromLabs(labs), [labs]);
+}
+
+export function slotKey(index: number): string {
+  return SLOT_KEYS[Math.max(0, Math.min(SLOT_KEYS.length - 1, index))];
+}
+
+export const slotLabel = (slot: string): string => `Build ${slot.replace("slot", "")}`;

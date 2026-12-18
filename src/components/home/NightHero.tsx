@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { site } from "../../data";
 import { ROAD_FACTOR, TRAVEL_MILES_PER_USD } from "../../data/geo";
@@ -125,6 +125,58 @@ function Bench() {
   );
 }
 
+/**
+ * The homepage heading, laid out as a shallow arch on desktop and as ordinary wrapped
+ * text on narrow screens. Every word is a real text span, so the heading stays
+ * selectable, searchable, translatable and readable by a screen reader - it is not an
+ * image and no letter is stretched. Each word is lifted and tilted a little along a
+ * parabola; the CSS flattens the transforms below 720px where an arch would crowd.
+ */
+const ARCH_SPLIT = (text: string): [string[], string[]] => {
+  const words = text.trim().split(/\s+/);
+  if (words.length < 4) return [words, []];
+  let best = Math.floor(words.length / 2);
+  let bestDiff = Infinity;
+  let upTo = 0;
+  const total = text.trim().length;
+  for (let i = 1; i < words.length; i++) {
+    upTo += words[i - 1].length + 1;
+    const diff = Math.abs(upTo - total / 2);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = i;
+    }
+  }
+  return [words.slice(0, best), words.slice(best)];
+};
+
+function ArchHeading({ text }: { text: string }) {
+  const [top, bottom] = ARCH_SPLIT(text);
+  const lines = bottom.length ? [top, bottom] : [top];
+  return (
+    <span className="nc-h1-lines">
+      {lines.map((words, li) => (
+        <Fragment key={li}>
+          <span className="nc-h1-line">
+            {words.map((word, i) => (
+              <Fragment key={`${word}-${i}`}>
+                <span
+                  className="nc-h1-word"
+                  style={{ "--nc-arch-y": `${(-(1 - ((words.length > 1 ? (i + 0.5) / words.length * 2 - 1 : 0) ** 2)) * 0.3).toFixed(3)}em`, "--nc-arch-r": `${((words.length > 1 ? (i + 0.5) / words.length * 2 - 1 : 0) * 5.5).toFixed(2)}deg` } as CSSProperties}
+                >
+                  {word}
+                </span>
+                {i < words.length - 1 ? " " : ""}
+              </Fragment>
+            ))}
+          </span>
+          {li < lines.length - 1 ? " " : ""}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
 export function NightHero() {
   const [sentence, setSentence] = useState(OPEN_SENTENCE);
 
@@ -179,7 +231,9 @@ export function NightHero() {
       <CircuitTrace />
 
       <div className="nc-inner">
-        <h1 className="nc-h1">{copy.home.h1}</h1>
+        <h1 className="nc-h1">
+          <ArchHeading text={copy.home.h1} />
+        </h1>
 
         <div className="nc-window">
           <div className="nc-frame">

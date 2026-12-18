@@ -1,13 +1,18 @@
 import { lazy, Suspense, useMemo, useState, useId, type CSSProperties, type ReactNode } from "react";
 import {
   batteryPacks,
+  bikeColors,
   buildSeries,
   controllers,
+  DEFAULT_BIKE_COLOR_ID,
+  DEFAULT_TREAD_ID,
+  frames,
   motorKits,
   sprocketChoices,
   stockSprocket,
   stockSprocketId,
   suspensions,
+  tireTreads,
   wheelChoices,
   buildEstimates,
 } from "../../data/builds";
@@ -26,7 +31,7 @@ import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
 import { FEATURES } from "../../config/features";
 import { usePrefs } from "../../lib/usePrefs";
 import { packOption } from "./PartSelect";
-import { useSavedBuild } from "../../lib/savedBuild";
+import { slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -274,13 +279,23 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
 
 export function BuildLab() {
   const prefs = usePrefs();
-  const savedBuild = useSavedBuild();
+  const savedSlots = useSavedBuildSlots();
   const [rigHighlight, setRigHighlight] = useState<EMotoHighlight>(null);
-  const [riding, setRiding] = useState(false);
+  /* The ride always launches the exact choices object on screen; a saved slot launches its
+     own snapshot, so picking Build 2 never loads whichever build was edited last. */
+  const [ridingChoices, setRidingChoices] = useState<BuildChoices | null>(null);
+  const [, setSlot1] = useLabField("buildSaved", "slot1", "");
+  const [, setSlot2] = useLabField("buildSaved", "slot2", "");
+  const [, setSlot3] = useLabField("buildSaved", "slot3", "");
+  const [, setSlot4] = useLabField("buildSaved", "slot4", "");
+  const slotSetters = [setSlot1, setSlot2, setSlot3, setSlot4];
   const [motorId, setMotorId] = useLabField("build", "motorId", BUILD_DEFAULTS.motorId);
   const [controllerId, setControllerId] = useLabField("build", "controllerId", BUILD_DEFAULTS.controllerId);
   const [wheelId, setWheelId] = useLabField("build", "wheelId", BUILD_DEFAULTS.wheelId);
   const [frontWheelId, setFrontWheelId] = useLabField("build", "frontWheelId", BUILD_DEFAULTS.frontWheelId ?? "");
+  const [frameId, setFrameId] = useLabField("build", "frameId", "dirt");
+  const [treadId, setTreadId] = useLabField("build", "treadId", DEFAULT_TREAD_ID);
+  const [colorId, setColorId] = useLabField("build", "colorId", DEFAULT_BIKE_COLOR_ID);
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
@@ -320,10 +335,7 @@ export function BuildLab() {
     setAmpHours(pack.ampHours);
   };
 
-  // Fixed to dirt/emoto frame - no frame picker
-  const frameId = "dirt";
-
-  /* One exact BuildChoices object feeds the plan and the optional Ride Your Setup ride. */
+  /* One exact BuildChoices object feeds the plan, the 3D preview and the ride. */
   const choices = useMemo<BuildChoices>(
     () => ({
       motorId,
@@ -334,13 +346,15 @@ export function BuildLab() {
       suspId,
       sprocketId: sprocketId || null,
       batteryId: batteryId || null,
+      treadId,
+      colorId,
       series,
       ampHours,
       cruiseMph,
       weightLb,
       budgetUsd,
     }),
-    [motorId, controllerId, wheelId, frontWheelId, frameId, suspId, sprocketId, batteryId, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [motorId, controllerId, wheelId, frontWheelId, frameId, suspId, sprocketId, batteryId, treadId, colorId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const plan = useMemo(() => planBuild(choices), [choices]);
 
@@ -361,6 +375,9 @@ export function BuildLab() {
     setControllerId(BUILD_DEFAULTS.controllerId);
     setWheelId(BUILD_DEFAULTS.wheelId);
     setFrontWheelId(BUILD_DEFAULTS.frontWheelId ?? "");
+    setFrameId("dirt");
+    setTreadId(DEFAULT_TREAD_ID);
+    setColorId(DEFAULT_BIKE_COLOR_ID);
     setSuspId(BUILD_DEFAULTS.suspId);
     setSprocketId(BUILD_DEFAULTS.sprocketId ?? "");
     setSeries(BUILD_DEFAULTS.series);
@@ -415,6 +432,9 @@ export function BuildLab() {
       controllerId !== BUILD_DEFAULTS.controllerId ||
       wheelId !== BUILD_DEFAULTS.wheelId ||
       frontWheelId !== (BUILD_DEFAULTS.frontWheelId ?? "") ||
+      frameId !== "dirt" ||
+      treadId !== DEFAULT_TREAD_ID ||
+      colorId !== DEFAULT_BIKE_COLOR_ID ||
       suspId !== BUILD_DEFAULTS.suspId ||
       sprocketId !== (BUILD_DEFAULTS.sprocketId ?? "") ||
       series !== BUILD_DEFAULTS.series ||
@@ -424,7 +444,26 @@ export function BuildLab() {
       weightLb !== BUILD_DEFAULTS.weightLb ||
       budgetUsd !== BUILD_DEFAULTS.budgetUsd
     );
-  }, [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
+  }, [motorId, controllerId, wheelId, frontWheelId, frameId, treadId, colorId, suspId, sprocketId, batteryId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
+
+  const saveCurrentBuild = () => {
+    /* Fill the first free slot; when all four are taken, replace the oldest snapshot. */
+    let id = "";
+    for (let i = 0; i < 4; i++) {
+      const key = slotKey(i);
+      if (!savedSlots.some((s) => s.slot === key)) {
+        id = key;
+        break;
+      }
+    }
+    if (!id) id = [...savedSlots].sort((a, b) => a.savedAt - b.savedAt)[0]?.slot ?? slotKey(0);
+    const index = Number(id.replace("slot", "")) - 1;
+    slotSetters[index]?.(JSON.stringify({ at: Date.now(), choices }));
+  };
+  const deleteSlot = (slot: string) => {
+    const index = Number(slot.replace("slot", "")) - 1;
+    slotSetters[index]?.("");
+  };
 
   const resultCardData = useMemo(() => {
     return [
@@ -451,12 +490,43 @@ export function BuildLab() {
     <div className="build-wrap">
       <aside className="build-rail" aria-label="Throttle and ride">
         <ThrottleSticker lab="build" topMph={plan.top.topMph} compact />
-        {FEATURES.rideYourSetup && (touched || savedBuild.hasBuild) ? (
+        {FEATURES.rideYourSetup ? (
           <div className="build-ride">
-            <button type="button" className="btn btn-primary build-ride-btn" onClick={() => setRiding(true)}>
+            <button type="button" className="btn btn-primary build-ride-btn" onClick={() => setRidingChoices(choices)}>
               Try out your bike
             </button>
             <p className="muted build-ride-note">Simulation prototype - not real riding guidance.</p>
+            <div className="build-saves">
+              <button type="button" className="btn btn-ghost build-save-btn" onClick={saveCurrentBuild}>
+                Save this build
+              </button>
+              {savedSlots.length ? (
+                <ul className="build-save-list" aria-label="Saved builds">
+                  {savedSlots.map((s) => (
+                    <li key={s.slot} className="build-save-row">
+                      <button
+                        type="button"
+                        className="build-save-load"
+                        onClick={() => setRidingChoices(s.build.choices)}
+                        title={`Ride ${s.build.summary}`}
+                      >
+                        <b>{slotLabel(s.slot)}</b> · {s.build.summary}
+                      </button>
+                      <button
+                        type="button"
+                        className="build-save-del"
+                        aria-label={`Delete ${slotLabel(s.slot)}`}
+                        onClick={() => deleteSlot(s.slot)}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted build-ride-note">Save up to four builds and ride any one of them.</p>
+              )}
+            </div>
           </div>
         ) : null}
       </aside>
@@ -486,6 +556,7 @@ export function BuildLab() {
           spin={Number(throttle) || 0}
           quality={prefs.quality}
           label={p.rigLabel}
+          choices={choices}
         />
         <RigLegend volts={plan.pack.volts} active={rigHighlight} onPick={setRigHighlight} />
       </div>
@@ -607,6 +678,40 @@ export function BuildLab() {
               spec={plan.frontWheel ? `${plan.frontWheel.tireDiameterIn}" · ${plan.frontWheel.widthIn}" wide` : "Matches rear wheel"}
               note={plan.frontWheel?.note ?? "One wheel size front and rear - the common setup"}
               hint="E-motos often run a smaller front wheel for quicker steering"
+            />
+            <Pick
+              label={p.pickers.frame}
+              items={frames.map((f) => ({ id: f.id, label: f.label, priceUsd: f.priceUsd }))}
+              value={frameId}
+              onPick={(id) => {
+                setFrameId(id);
+                setRigHighlight("frame");
+              }}
+              accent={FRAME}
+              spec={`${p.frameClearBefore}${plan.frame.maxTireIn}"${p.frameClearTail} · ${plan.frame.addedWeightLb} lb${plan.frame.rearShock ? ` · ${p.frameRear}` : ` · ${p.frameRigid}`}`}
+              note={plan.frame.note}
+              hint={p.frameHint}
+            />
+            <Pick
+              label="Tire tread"
+              items={tireTreads.map((t) => ({ id: t.id, label: t.label }))}
+              value={treadId}
+              onPick={(id) => {
+                setTreadId(id);
+                setRigHighlight("wheels");
+              }}
+              accent={CYAN}
+              spec={`Rolling drag x${(tireTreads.find((t) => t.id === treadId)?.factor ?? 1).toFixed(2)} · ${tireTreads.find((t) => t.id === treadId)?.note ?? ""}`}
+              hint="Tread changes the tire's look and grip style. Wheel size stays on the wheel picker."
+            />
+            <Pick
+              label="Frame colour"
+              items={bikeColors.map((c) => ({ id: c.id, label: c.label }))}
+              value={colorId}
+              onPick={setColorId}
+              accent={FRAME}
+              spec={`Body paint: ${bikeColors.find((c) => c.id === colorId)?.label ?? "Steel blue"}`}
+              hint="Illustrative finishes for the frame, forks and body parts."
             />
             <Pick
               label={p.pickers.suspension}
@@ -772,9 +877,9 @@ export function BuildLab() {
       </details>
       </div>
     </div>
-    {riding ? (
+    {ridingChoices ? (
       <Suspense fallback={<div className="ride-loading" role="status">Loading the ride…</div>}>
-        <RideYourSetup choices={choices} onExit={() => setRiding(false)} />
+        <RideYourSetup choices={ridingChoices} onExit={() => setRidingChoices(null)} />
       </Suspense>
     ) : null}
     </>

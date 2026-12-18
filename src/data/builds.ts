@@ -1639,6 +1639,52 @@ export const wheelChoices: WheelChoice[] = [
   { id: "w29", label: '29×2.35"', tireDiameterIn: 28.9, widthIn: 2.35, crr: 0.009, priceUsd: 155, addedWeightLb: 7.2, note: "Fastest per motor rpm, and the most likely to rub a fork." },
 ];
 
+/**
+ * Tire tread choices, restored from the tuning lab's tread table so the builder and the
+ * ride share the same names and rolling-resistance multipliers. The tread is a visual and
+ * handling choice on top of the wheel size: it does not change the build lab's range or
+ * speed figures (those stay on the wheel's own crr), so existing calculations are kept.
+ */
+export interface TireTreadChoice {
+  id: string;
+  label: string;
+  /** Rolling-resistance multiplier from the tuning lab's tread table (slicks = 1.0). */
+  factor: number;
+  note: string;
+}
+
+export const DEFAULT_TREAD_ID = "moto";
+
+export const tireTreads: TireTreadChoice[] = [
+  { id: "knobby", label: "Knobby", factor: 1.45, note: "Tall blocks for dirt and loose ground. The grip is real, and so is the drag." },
+  { id: "dual", label: "Dual sport", factor: 1.25, note: "Small knobs with a continuous centre ridge. A compromise that leans toward pavement." },
+  { id: "moto", label: "Moto", factor: 1.2, note: "Block tread in the style of a dirt-bike tire. The default for the e-moto frames." },
+  { id: "supermoto", label: "Supermoto", factor: 1.12, note: "Low profile tread, mostly street. The name comes from the motorcycle class, not a marketing claim." },
+  { id: "slick", label: "Super slick", factor: 1.0, note: "No tread at all. The least rolling resistance a tire can have, and the least wet-weather grip." },
+];
+
+/**
+ * Frame and body colours. Each entry is a pair of paints: the main frame paint and a
+ * secondary trim. They are illustrative finishes, not factory colour codes.
+ */
+export interface BikeColorChoice {
+  id: string;
+  label: string;
+  frame: number;
+  trim: number;
+}
+
+export const DEFAULT_BIKE_COLOR_ID = "steel";
+
+export const bikeColors: BikeColorChoice[] = [
+  { id: "steel", label: "Steel blue", frame: 0x5b6a80, trim: 0x39455a },
+  { id: "stealth", label: "Stealth black", frame: 0x2a3038, trim: 0x15191f },
+  { id: "volt", label: "Volt yellow", frame: 0xd2ac1c, trim: 0x2a2d33 },
+  { id: "racing", label: "Racing red", frame: 0xb02a20, trim: 0x2c2f36 },
+  { id: "ice", label: "Ice blue", frame: 0x3d7cc9, trim: 0xdfe8f5 },
+  { id: "forest", label: "Forest green", frame: 0x2f6b4f, trim: 0xd6dde0 },
+];
+
 export interface SprocketChoice {
   id: string;
   label: string;

@@ -1116,3 +1116,42 @@ html[data-accent="contrast"] .nc-note {
   color: #fff;
   border: 1px solid #fff;
 }
+
+/* Shallow arch on the homepage heading. Each word is a real text span lifted and tilted
+   along a parabola; below 720px the arch flattens to ordinary wrapped text so it stays
+   readable and never crowds the buttons. */
+.nc-h1-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.02em;
+}
+.nc-h1-line {
+  display: flex;
+  justify-content: center;
+  gap: 0.22em;
+  white-space: nowrap;
+}
+.nc-h1-word {
+  display: inline-block;
+  transform: translateY(var(--nc-arch-y, 0em)) rotate(var(--nc-arch-r, 0deg));
+  transform-origin: 50% 78%;
+}
+@media (max-width: 720px) {
+  .nc-h1-lines {
+    display: inline;
+  }
+  .nc-h1-line {
+    display: inline;
+    white-space: normal;
+  }
+  .nc-h1-word {
+    display: inline;
+    transform: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nc-h1-word {
+    transition: none;
+  }
+}
