@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Amp Workshop">
+  <!--
+    A hex fastener with a lightning bolt knocked out of it, sheared across the middle.
+    The plate is the hardware the shop turns; the break is the fault it finds. Colour comes
+    from `currentColor` so the mark follows the theme it is dropped into.
+  -->
+  <defs>
+    <clipPath id="amp-fault-upper"><rect y="0" width="64" height="30.3"/></clipPath>
+    <clipPath id="amp-fault-lower"><rect y="33.7" width="64" height="30.3"/></clipPath>
+    <mask id="amp-fault">
+      <rect width="64" height="64" fill="#fff"/>
+      <g fill="#000">
+        <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" clip-path="url(#amp-fault-upper)" transform="translate(2.6 0)"/>
+        <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" clip-path="url(#amp-fault-lower)" transform="translate(-2.6 0)"/>
+      </g>
+    </mask>
+  </defs>
+  <path d="M4 32 18 8h28l14 24-14 24H18z" fill="currentColor" mask="url(#amp-fault)"/>
+</svg>

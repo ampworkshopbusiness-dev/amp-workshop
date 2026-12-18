@@ -12,6 +12,7 @@ import { confirmCheckout, probeCheckout, startCheckout } from "../lib/membership
 import { useBike } from "../lib/customer";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { PlanCards } from "../components/money/PlanCards";
+import { BrandMark } from "../components/ui/BrandMark";
 import { ContactHelp } from "../components/money/ContactHelp";
 import { StampCardExplainer } from "../components/money/StampCard";
 import { rich } from "../components/ui/Rich";
@@ -117,9 +118,7 @@ export function Passes() {
           }}
         >
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden>
-              <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
-            </svg>
+            <BrandMark size={20} />
             <strong style={{ fontSize: 17 }}>{copy.passes.memberTitle}</strong>
             {memberPlan && (
               <span
@@ -170,9 +169,7 @@ export function Passes() {
           }}
         >
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-            <svg width="18" height="18" viewBox="0 0 64 64" aria-hidden>
-              <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
-            </svg>
+            <BrandMark size={18} />
             <strong style={{ fontSize: 16.5 }}>{copy.passes.successTitle}</strong>
           </div>
           <p className="muted" style={{ margin: 0, fontSize: 14.2, lineHeight: 1.68 }}>

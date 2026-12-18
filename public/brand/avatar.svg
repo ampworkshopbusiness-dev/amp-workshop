@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Amp Workshop">
+  <!-- Profile picture master: the mark at 62% of the tile, which is inside the safe area of
+       every circular crop (Google, Instagram, Facebook) and every rounded one (X, LinkedIn). -->
+  <defs>
+    <clipPath id="av-fault-upper"><rect y="0" width="64" height="30.3"/></clipPath>
+    <clipPath id="av-fault-lower"><rect y="33.7" width="64" height="30.3"/></clipPath>
+    <mask id="av-fault">
+      <rect width="64" height="64" fill="#fff"/>
+      <g fill="#000">
+        <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" clip-path="url(#av-fault-upper)" transform="translate(2.6 0)"/>
+        <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" clip-path="url(#av-fault-lower)" transform="translate(-2.6 0)"/>
+      </g>
+    </mask>
+  </defs>
+  <rect width="64" height="64" fill="#061014"/>
+  <g transform="translate(12.16 12.16) scale(0.62)">
+    <path d="M4 32 18 8h28l14 24-14 24H18z" fill="#34d399" mask="url(#av-fault)"/>
+  </g>
+</svg>

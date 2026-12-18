@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 470 120" role="img" aria-label="Amp Workshop — e-bike repair, Cupertino">
+  <!--
+    Horizontal lockup. The wordmark is set in the same condensed face the site's header uses;
+    anywhere that font cannot be guaranteed (email signatures, print, a marketplace listing),
+    use the PNG cut of this file instead of the SVG.
+  -->
+  <defs>
+    <clipPath id="lg-fault-upper"><rect y="0" width="64" height="30.3"/></clipPath>
+    <clipPath id="lg-fault-lower"><rect y="33.7" width="64" height="30.3"/></clipPath>
+    <mask id="lg-fault">
+      <rect width="64" height="64" fill="#fff"/>
+      <g fill="#000">
+        <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" clip-path="url(#lg-fault-upper)" transform="translate(2.6 0)"/>
+        <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" clip-path="url(#lg-fault-lower)" transform="translate(-2.6 0)"/>
+      </g>
+    </mask>
+  </defs>
+  <g transform="translate(0 22) scale(1.1875)">
+    <path d="M4 32 18 8h28l14 24-14 24H18z" fill="#34d399" mask="url(#lg-fault)"/>
+  </g>
+  <text x="104" y="70" fill="#eef0f3" font-family="'Sofia Sans Extra Condensed','Barlow Semi Condensed',sans-serif"
+    font-weight="700" font-size="60" letter-spacing="0.6">AMP WORKSHOP</text>
+  <text x="106" y="97" fill="#ffb000" font-family="'JetBrains Mono',ui-monospace,monospace"
+    font-size="13.5" letter-spacing="3.6">E-BIKE REPAIR &#183; CUPERTINO</text>
+</svg>

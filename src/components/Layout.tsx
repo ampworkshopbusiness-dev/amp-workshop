@@ -8,6 +8,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { site } from "../data/categories";
 import { copy } from "../data/copy";
 import { Prose } from "./ui/Prose";
+import { BrandMark } from "./ui/BrandMark";
 import { AlsoVehiclesLine } from "./ui/AlsoVehicles";
 import { absolute, seoLive } from "../config/seo";
 import { trackView } from "../lib/membership";
@@ -257,9 +258,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="amp-header awsh-header" data-scrolled={scrolled ? "1" : undefined}>
         <div className="amp-header-inner awsh-bar">
           <Link to="/" className="amp-brand awsh-brand">
-            <svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-              <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
-            </svg>
+            <BrandMark size={24} />
             {site.brand}
           </Link>
           <nav className="tabbox is-nav amp-nav awsh-nav">
@@ -343,9 +342,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="awsh-foot-inner">
           <div className="awsh-foot-id">
             <p className="awsh-foot-name">
-              <svg width="18" height="18" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-                <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="var(--volt)" />
-              </svg>
+              <BrandMark size={18} />
               {site.brand}
             </p>
             <p className="awsh-foot-identity">

@@ -1,4 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0b1013"/>
-  <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" fill="#34d399"/>
+  <!-- Favicon cut: the hex nut with the bolt knocked out, no shear. The sheared master in
+       brand/mark.svg loses the bolt below ~28px, which is most of the places a favicon shows up. -->
+  <rect width="64" height="64" rx="14" fill="#061014"/>
+  <g transform="translate(32 32) scale(0.92) translate(-32 -32)">
+    <path fill="#34d399" fill-rule="evenodd"
+      d="M4 32 18 8h28l14 24-14 24H18z M34.16 10.4 19.04 36.32 28.76 36.32 25.52 53.6 44.96 25.52 34.16 25.52 38.48 10.4Z"/>
+  </g>
 </svg>
