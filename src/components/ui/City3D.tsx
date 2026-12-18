@@ -10,7 +10,8 @@ import { hasWebGL } from "../../lib/webgl";
  * lane dashes, crosswalks and raised sidewalks; three rows of instanced
  * buildings with lit windows; moving traffic with head/tail lights; drifting
  * clouds; a slow day/night cycle in the same navy/cyan palette; pointer
- * parallax; hover-to-highlight on buildings; and a passing e-bike easter egg.
+ * parallax; a varied skyline of plain towers, setback towers, slabs, spired
+ * towers and towers with rooftop plant; and a passing e-bike easter egg.
  *
  * Cost control:
  * - `three` is imported dynamically inside the effect, so it stays out of the
@@ -42,12 +43,27 @@ function seeded(seed: number): () => number {
   };
 }
 
+type BuildingKind = "box" | "setback" | "slab" | "spire" | "penta";
+
 interface Building {
   x: number;
   z: number;
   w: number;
   h: number;
   d: number;
+  kind: BuildingKind;
+  /** Height of the highest point (roof, crown or mast tip). */
+  topY: number;
+}
+
+/** One instanced part: a unit box or cylinder scaled and placed in the city. */
+interface Part {
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
 }
 
 interface Car {
@@ -269,20 +285,102 @@ function init(
     { z: -27, count: high ? 16 : 10, wMin: 7, wMax: 12, hMin: 16, hMax: 40, dMin: 8, dMax: 12 },
     { z: -50, count: high ? 18 : 11, wMin: 8, wMax: 14, hMin: 24, hMax: 58, dMin: 10, dMax: 14 },
   ];
-  for (const row of rows) {
+  /* Kind mix: the near row is mostly plain blocks and slabs; the back rows carry
+     more setback towers, spires and rooftop plant so the skyline has depth. */
+  const pickKind = (rowIndex: number): BuildingKind => {
+    const r = rand();
+    if (rowIndex === 0) {
+      if (r < 0.36) return "box";
+      if (r < 0.58) return "slab";
+      if (r < 0.84) return "setback";
+      if (r < 0.94) return "penta";
+      return "spire";
+    }
+    if (r < 0.22) return "box";
+    if (r < 0.5) return "setback";
+    if (r < 0.8) return "spire";
+    if (r < 0.92) return "penta";
+    return "slab";
+  };
+  rows.forEach((row, ri) => {
     const span = 190;
     const step = span / row.count;
     for (let i = 0; i < row.count; i++) {
       const x = -span / 2 + step * (i + 0.5) + (rand() - 0.5) * step * 0.25;
       if (Math.abs(x + 44) < 8 || Math.abs(x - 44) < 8) continue;
-      buildings.push({
-        x,
-        z: row.z + (rand() - 0.5) * 3,
-        w: row.wMin + rand() * (row.wMax - row.wMin),
-        h: row.hMin + rand() * (row.hMax - row.hMin),
-        d: row.dMin + rand() * (row.dMax - row.dMin),
-      });
+      const w = row.wMin + rand() * (row.wMax - row.wMin);
+      const d = row.dMin + rand() * (row.dMax - row.dMin);
+      const kind = pickKind(ri);
+      let h = row.hMin + rand() * (row.hMax - row.hMin);
+      if (kind === "slab") h *= 0.58;
+      if (kind === "setback") h *= 1.08;
+      buildings.push({ x, z: row.z + (rand() - 0.5) * 3, w, h, d, kind, topY: h });
     }
+  });
+
+  /* Each silhouette is assembled from a few instanced parts: windowed tiers in one
+     mesh, and unlit roof plant (penthouses, water tanks, masts) in three more. */
+  const tiers: Part[] = [];
+  const roofBoxes: Part[] = [];
+  const masts: Part[] = [];
+  const tanks: Part[] = [];
+  const beaconDefs: { x: number; y: number; z: number }[] = [];
+
+  for (const b of buildings) {
+    const { x, z, w, h, d } = b;
+    if (b.kind === "slab") {
+      tiers.push({ x, y: 0, z, sx: w * 1.5, sy: h, sz: d * 1.05 });
+      b.topY = h;
+      roofBoxes.push({ x: x - w * 0.46, y: h, z, sx: w * 0.5, sy: 1.2, sz: d * 0.62 });
+      roofBoxes.push({ x: x + w * 0.4, y: h, z, sx: w * 0.3, sy: 0.8, sz: d * 0.5 });
+    } else if (b.kind === "setback") {
+      const h1 = h * 0.58;
+      const h2 = (h - h1) * 0.7;
+      const h3 = h - h1 - h2;
+      tiers.push({ x, y: 0, z, sx: w, sy: h1, sz: d });
+      tiers.push({ x, y: h1, z, sx: w * 0.7, sy: h2, sz: d * 0.7 });
+      tiers.push({ x, y: h1 + h2, z, sx: w * 0.42, sy: h3, sz: d * 0.42 });
+      b.topY = h;
+      if (rand() < 0.55) {
+        const mh = 2 + rand() * 3.5;
+        masts.push({ x, y: h, z, sx: 1, sy: mh, sz: 1 });
+        b.topY = h + mh;
+      }
+    } else if (b.kind === "spire") {
+      const bw = w * 0.84;
+      const bd = d * 0.84;
+      const crown = Math.max(0.9, h * 0.08);
+      const shaft = h - crown;
+      tiers.push({ x, y: 0, z, sx: bw, sy: shaft, sz: bd });
+      tiers.push({ x, y: shaft, z, sx: bw * 0.62, sy: crown, sz: bd * 0.62 });
+      const mh = 4 + rand() * 7;
+      masts.push({ x, y: h, z, sx: 1, sy: mh, sz: 1 });
+      b.topY = h + mh;
+    } else if (b.kind === "penta") {
+      tiers.push({ x, y: 0, z, sx: w, sy: h, sz: d });
+      b.topY = h;
+      const pw = w * (0.34 + rand() * 0.2);
+      const ph = 1.2 + rand() * 1.8;
+      roofBoxes.push({ x: x - w * 0.14, y: h, z: z + d * 0.08, sx: pw, sy: ph, sz: pw * 0.9 });
+      if (rand() < 0.6) {
+        const dia = Math.min(w * 0.2, 2.1);
+        tanks.push({ x: x + w * 0.24, y: h, z: z - d * 0.12, sx: dia, sy: 1.6 + rand() * 0.9, sz: dia });
+      }
+    } else {
+      tiers.push({ x, y: 0, z, sx: w, sy: h, sz: d });
+      b.topY = h;
+      if (rand() < 0.4) {
+        roofBoxes.push({
+          x: x + (rand() - 0.5) * w * 0.3,
+          y: h,
+          z,
+          sx: w * 0.32,
+          sy: 0.7 + rand() * 0.8,
+          sz: d * 0.32,
+        });
+      }
+    }
+    if (b.h > 26 || b.kind === "spire") beaconDefs.push({ x, y: b.topY + 0.6, z });
   }
 
   const winTex = makeWindowTexture(THREE);
@@ -298,25 +396,42 @@ function init(
     emissiveMap: winTex,
     emissiveIntensity: 1.15,
   });
-  const bMesh = new THREE.InstancedMesh(bGeo, bMat, buildings.length);
-  bMesh.frustumCulled = false;
-  buildings.forEach((b, i) => {
-    dummy.position.set(b.x, 0, b.z);
-    dummy.scale.set(b.w, b.h, b.d);
-    dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    bMesh.setMatrixAt(i, dummy.matrix);
-  });
-  bMesh.instanceMatrix.needsUpdate = true;
-  scene.add(bMesh);
+
+  const addParts = (geo: ThreeNS.BufferGeometry, mat: ThreeNS.Material, parts: Part[]): void => {
+    if (!parts.length) return;
+    const mesh = new THREE.InstancedMesh(geo, mat, parts.length);
+    mesh.frustumCulled = false;
+    parts.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.scale.set(p.sx, p.sy, p.sz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    scene.add(mesh);
+  };
+
+  addParts(bGeo, bMat, tiers);
+
+  const roofGeo = new THREE.BoxGeometry(1, 1, 1);
+  roofGeo.translate(0, 0.5, 0);
+  addParts(roofGeo, new THREE.MeshLambertMaterial({ color: 0x0f2a52, emissive: 0x07162e, emissiveIntensity: 0.5 }), roofBoxes);
+
+  const mastGeo = new THREE.CylinderGeometry(0.09, 0.14, 1, 6);
+  mastGeo.translate(0, 0.5, 0);
+  addParts(mastGeo, new THREE.MeshLambertMaterial({ color: 0x1e4a7a, emissive: 0x0b2144, emissiveIntensity: 0.6 }), masts);
+
+  const tankGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
+  tankGeo.translate(0, 0.5, 0);
+  addParts(tankGeo, new THREE.MeshLambertMaterial({ color: 0x14335e, emissive: 0x07162e, emissiveIntensity: 0.4 }), tanks);
 
   /* ---- rooftop beacons ---- */
-  const beaconDefs = buildings.filter((b) => b.h > 30);
   const beaconMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.9 });
   const beacons = new THREE.InstancedMesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), beaconMat, Math.max(1, beaconDefs.length));
   beacons.frustumCulled = false;
   beaconDefs.forEach((b, i) => {
-    dummy.position.set(b.x, b.h + 0.7, b.z);
+    dummy.position.set(b.x, b.y, b.z);
     dummy.scale.set(1, 1, 1);
     dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
@@ -460,31 +575,9 @@ function init(
   ebike.visible = false;
   scene.add(ebike);
 
-  /* ---- hover highlight ---- */
-  const hlGeo = new THREE.BoxGeometry(1, 1, 1);
-  hlGeo.translate(0, 0.5, 0);
-  const highlight = new THREE.Group();
-  highlight.add(
-    new THREE.Mesh(
-      hlGeo,
-      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.14, depthWrite: false, fog: false }),
-    ),
-  );
-  highlight.add(
-    new THREE.LineSegments(
-      new THREE.EdgesGeometry(hlGeo),
-      new THREE.LineBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.95, fog: false }),
-    ),
-  );
-  highlight.visible = false;
-  scene.add(highlight);
-
   /* ---- state ---- */
   let nx = 0;
   let ny = 0;
-  let pointerActive = false;
-  let pointerDirty = false;
-  let hovered = -1;
   let camX = 0;
   let camY = 0;
   let t = 0;
@@ -492,33 +585,6 @@ function init(
   let last = 0;
   let visible = true;
   let still = false;
-
-  const raycaster = new THREE.Raycaster();
-  const ndc = new THREE.Vector2();
-
-  function updateHover() {
-    if (!pointerActive) {
-      if (hovered !== -1) {
-        hovered = -1;
-        highlight.visible = false;
-      }
-      return;
-    }
-    ndc.set(nx, ny);
-    raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObject(bMesh, false);
-    const id = hits.length ? (hits[0].instanceId ?? -1) : -1;
-    if (id === hovered) return;
-    hovered = id;
-    const b = id >= 0 ? buildings[id] : undefined;
-    if (b) {
-      highlight.position.set(b.x, 0, b.z);
-      highlight.scale.set(b.w + 0.2, b.h + 0.2, b.d + 0.2);
-      highlight.visible = true;
-    } else {
-      highlight.visible = false;
-    }
-  }
 
   function updateCars(dt: number) {
     for (let i = 0; i < cars.length; i++) {
@@ -609,10 +675,6 @@ function init(
     const dt = Math.min(50, Math.max(0, now - last));
     last = now;
     t += dt;
-    if (pointerDirty) {
-      updateHover();
-      pointerDirty = false;
-    }
     update(dt);
     renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
@@ -642,24 +704,14 @@ function init(
     }
   }
 
-  /* ---- pointer ---- */
+  /* ---- pointer: parallax only, no raycast or hover state ---- */
   const onPointerMove = (e: PointerEvent) => {
     nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
     ny = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
-    pointerActive = true;
-    pointerDirty = true;
-    if (still) {
-      updateHover();
-      renderer.render(scene, camera);
-    }
   };
   const onPointerLeave = () => {
-    pointerActive = false;
-    pointerDirty = true;
-    if (still) {
-      updateHover();
-      renderer.render(scene, camera);
-    }
+    nx = 0;
+    ny = 0;
   };
   window.addEventListener("pointermove", onPointerMove, { passive: true });
   window.addEventListener("blur", onPointerLeave);

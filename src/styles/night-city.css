@@ -264,42 +264,6 @@
 /* Answered: the run carries full current, so the travelling brighten stops searching. */
 .nc-stage[data-live="1"] .nc-circuit-run { stroke: rgba(255, 176, 0, 0.78); }
 
-/* ---------------------------------------------------------------- the wheel */
-
-/*
- * Parked at the kerb, half out of frame the way a bike actually is. It is decoration, so it is
- * aria-hidden and pointer-transparent, and it sits under `.nc-inner` (z-index 1) — never over
- * the sign, the CTA or the ranked causes. NightHero only asks for it on a wide, fine-pointer,
- * motion-allowed viewport, so these are the size rules for a thing already known to be wanted,
- * not a responsive trick: no mobile mount means no mobile breakpoint.
- */
-/*
- * The wheel moved up and inward: it now sits centred behind the symptom window as a soft,
- * translucent detail rather than parked at the clipped right edge. It lives inside
- * `.nc-window`, paints under the frame (z-index 0 against the frame's 1), is pointer-
- * transparent and aria-hidden, and its host is masked and dimmed so it never competes
- * with the input text.
- */
-.nc-wheel {
-  position: absolute;
-  z-index: 0;
-  left: 50%;
-  top: 43%;
-  width: clamp(320px, 31vw, 460px);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  -webkit-mask-image: radial-gradient(66% 66% at 50% 48%, #000 46%, transparent 96%);
-  mask-image: radial-gradient(66% 66% at 50% 48%, #000 46%, transparent 96%);
-  opacity: 0.4;
-  filter: saturate(0.82);
-  user-select: none;
-}
-.nc-wheel-canvas {
-  position: absolute;
-  inset: 0;
-}
-
 /* ---------------------------------------------------------------- the window */
 
 .nc-inner {

@@ -689,11 +689,9 @@ export function SpeedLab() {
 
         <div className="lab-col lab-col-results">
           <div className="speed-pair">
-            <ThrottleSticker lab="speed" topMph={r.topMph} compact />
             <div className="panel-flat lab-well speed-emoto">
               <div className="lab-well-title">Bike at {Math.round(Number(throttle) || 0)}% twist</div>
               <EMoto3D
-                compact
                 highlight="motor"
                 spin={Number(throttle) || 0}
                 quality={prefs.quality}
@@ -705,6 +703,9 @@ export function SpeedLab() {
                   : "Twist the grip to roll the bike."}
               </p>
             </div>
+            <aside className="speed-rail" aria-label="Throttle">
+              <ThrottleSticker lab="speed" topMph={r.topMph} compact />
+            </aside>
           </div>
 
           <div

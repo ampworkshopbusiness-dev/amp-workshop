@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type * as THREE from "three";
 import "../../styles/bikelab.css";
 import { hasWebGL } from "../../lib/webgl";
@@ -7,7 +7,7 @@ import { hasWebGL } from "../../lib/webgl";
  * BikeLab3D — a rotatable 3D e-bike with an eased acceleration model.
  *
  * Everything is built from primitives at mount (no downloads, no new dependency):
- * frame, wheels, hub motor, battery pack, controller, display, rider. There is no
+ * frame, wheels, hub motor, battery pack, controller, display. There is no
  * exhaust, no engine block and no fuel tank — it is an e-bike.
  *
  * `three` is imported dynamically inside the effect, so the page's first paint never
@@ -21,6 +21,8 @@ export type BikeLabQuality = "high" | "low";
 export interface BikeLab3DProps {
   quality?: BikeLabQuality;
   className?: string;
+  /** Optional action slot under the header, used by /labs for the Ride Your Setup entry. */
+  rideEntry?: ReactNode;
 }
 
 interface Params {
@@ -110,8 +112,6 @@ function mount(
   const darkMat = mat(0x07162e, { metalness: 0.4, roughness: 0.55 });
   const batteryMat = mat(0x0b2144, { metalness: 0.5, roughness: 0.4 });
   const glowMat = mat(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 1.4, roughness: 0.3 });
-  const riderMat = mat(0x12305c, { roughness: 0.7, metalness: 0.1 });
-  const helmetMat = mat(0x22d3ee, { roughness: 0.35, metalness: 0.3, emissive: 0x0891b2, emissiveIntensity: 0.35 });
 
   /* ---------------------------------------------------------------- helpers */
   const up = new T.Vector3(0, 1, 0);
@@ -232,24 +232,6 @@ function mount(
   box(0.1, 0.02, 0.07, darkMat, BB[0] + 0.13, BB[1] - 0.07, 0.16, bike);
   box(0.1, 0.02, 0.07, darkMat, BB[0] - 0.13, BB[1] + 0.07, -0.16, bike);
 
-  /* Rider: hip pivot so a forward lean tilts the whole body. */
-  const rider = new T.Group();
-  rider.position.set(-0.22, 1.08, 0);
-  bike.add(rider);
-  tube([0, 0, 0], [0.34, 0.5, 0], 0.085, riderMat, rider); // torso
-  const head = new T.Mesh(new T.SphereGeometry(0.105, 14, 12), riderMat);
-  head.position.set(0.44, 0.68, 0);
-  rider.add(head);
-  const helmet = new T.Mesh(new T.SphereGeometry(0.118, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), helmetMat);
-  helmet.position.set(0.44, 0.69, 0);
-  rider.add(helmet);
-  tube([0.32, 0.46, 0.16], [0.66, 0.12, 0.24], 0.038, riderMat, rider); // arms
-  tube([0.32, 0.46, -0.16], [0.66, 0.12, -0.24], 0.038, riderMat, rider);
-  tube([0, -0.05, 0.1], [0.24, -0.32, 0.13], 0.05, riderMat, rider); // legs
-  tube([0.24, -0.32, 0.13], [0.2, -0.62, 0.14], 0.042, riderMat, rider);
-  tube([0, -0.05, -0.1], [0.24, -0.32, -0.13], 0.05, riderMat, rider);
-  tube([0.24, -0.32, -0.13], [0.2, -0.62, -0.14], 0.042, riderMat, rider);
-
   /* ---------------------------------------------------------------- world */
   const ground = new T.Mesh(new T.PlaneGeometry(80, 80), mat(0x040c1c, { roughness: 1, metalness: 0 }));
   ground.rotation.x = -Math.PI / 2;
@@ -350,7 +332,6 @@ function mount(
   let lastActive = 0;
   let speedMps = 0;
   let wheelAngle = 0;
-  let lean = 0;
   let raf = 0;
   let running = false;
   let onScreen = true;
@@ -391,12 +372,6 @@ function mount(
       c.position.x -= dt * 0.25;
       if (c.position.x < -12) c.position.x += 24;
     }
-
-    /* Rider leans forward with acceleration. */
-    const accel = targetMps - speedMps;
-    const leanTarget = clamp(accel * 0.28, 0, 0.2);
-    lean += (leanTarget - lean) * (1 - Math.exp(-dt * 4));
-    rider.rotation.z = -lean;
 
     /* Wind streaks. */
     const visible = Math.min(WIND_N, Math.floor((speedMph / GAUGE_MAX) * WIND_N * 1.25));
@@ -595,7 +570,7 @@ function mount(
   };
 }
 
-export function BikeLab3D({ quality = "high", className }: BikeLab3DProps) {
+export function BikeLab3D({ quality = "high", className, rideEntry }: BikeLab3DProps) {
   const [throttle, setThrottle] = useState<number>(PRESETS[0].throttle);
   const [voltage, setVoltage] = useState<number>(PRESETS[0].voltage);
   const [ah, setAh] = useState<number>(PRESETS[0].ah);
@@ -718,6 +693,8 @@ export function BikeLab3D({ quality = "high", className }: BikeLab3DProps) {
           </button>
         </div>
       </header>
+
+      {rideEntry ? <div className="bikelab-ride">{rideEntry}</div> : null}
 
       <div className="bikelab-stage">
         <div className="bikelab-canvas-wrap" ref={hostRef}>

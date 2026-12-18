@@ -1,0 +1,92 @@
+/* Mods and Safety: larger live bike viewport, mod status chips, docked narrow layout. */
+
+.mods-lab .lab-side {
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .mods-lab .lab-side {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 44%);
+  }
+}
+@media (min-width: 1320px) {
+  .mods-lab .lab-side {
+    grid-template-columns: minmax(0, 1.02fr) minmax(400px, 0.98fr);
+  }
+}
+.mods-lab .lab-scenerail {
+  min-width: 0;
+}
+@media (max-width: 899px) {
+  /* Dock the scene in normal flow on narrow screens; never float over content. */
+  .mods-lab .lab-scenerail {
+    position: static;
+    top: auto;
+    order: -1;
+  }
+}
+
+.mods-emoto {
+  padding: 12px;
+  gap: 10px;
+}
+.mods-emoto-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mods-emoto .emoto3d--mods .emoto3d-stage {
+  aspect-ratio: 4 / 3;
+  min-height: 300px;
+}
+@media (max-width: 899px) {
+  .mods-emoto .emoto3d--mods .emoto3d-stage {
+    aspect-ratio: 16 / 10;
+    min-height: 230px;
+  }
+}
+
+.mods-states {
+  display: grid;
+  gap: 4px;
+  padding-top: 2px;
+}
+.mods-states-title {
+  margin: 0;
+}
+.mods-state-list {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mods-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--panel-2, var(--panel)) 82%, transparent);
+  color: var(--text);
+  font-size: var(--fs-meta, 12px);
+  line-height: 1.3;
+}
+.mods-state b {
+  color: var(--accent-hi, var(--accent));
+  font-weight: 700;
+}
+.mods-state--off {
+  color: var(--muted);
+}
+.mods-rule-note {
+  margin: 0;
+  padding: 6px 8px;
+  border-left: 2px solid var(--warn);
+  background: color-mix(in oklab, var(--warn) 8%, transparent);
+  border-radius: 4px;
+}

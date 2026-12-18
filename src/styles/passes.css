@@ -368,111 +368,112 @@
   color: #f2f5f8;
 }
 
-/* Monthly - mythic-item: prismatic foil frame, ornate inner rule, diamond seal, drifting sheen. */
+/* Monthly - violet foil: a clear step up from Free, kept calmer than Yearly.
+   Purple is the main colour; gold is a restrained accent on the corner marks and
+   the brand bolt only; the sheen is soft and the drift is slow and small. */
 .stamp3d-card[data-tier="monthly"] {
   padding: 3px;
   border-radius: 27px;
-  background: linear-gradient(
-    125deg,
-    #8b5cf6 0%,
-    #22d3ee 22%,
-    #f0abfc 42%,
-    #f8c26a 58%,
-    #38bdf8 76%,
-    #8b5cf6 100%
-  );
-  background-size: 260% 260%;
-  animation: pc-mythic-drift 7s ease-in-out infinite alternate;
+  background: linear-gradient(150deg, #4c1d95 0%, #8b5cf6 30%, #5b21b6 55%, #7c3aed 78%, #3b0f7a 100%);
+  background-size: 180% 180%;
+  animation: pc-mythic-drift 16s ease-in-out infinite alternate;
   box-shadow:
-    0 30px 60px -24px rgba(0, 0, 0, 0.92),
-    0 0 0 1px rgba(255, 255, 255, 0.28),
-    0 0 46px -12px rgba(167, 139, 250, 0.8),
-    0 0 26px -10px rgba(34, 211, 238, 0.7);
+    0 26px 52px -26px rgba(0, 0, 0, 0.9),
+    0 0 0 1px rgba(196, 181, 253, 0.22),
+    0 0 28px -16px rgba(139, 92, 246, 0.55);
 }
 @keyframes pc-mythic-drift {
-  from { background-position: 0% 20%; }
-  to { background-position: 100% 80%; }
+  from { background-position: 0% 35%; }
+  to { background-position: 100% 65%; }
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-inner {
   border-radius: 24px;
   background:
-    radial-gradient(120% 90% at 88% 0%, rgba(139, 92, 246, 0.38), transparent 56%),
-    radial-gradient(95% 75% at 0% 100%, rgba(34, 211, 238, 0.22), transparent 62%),
-    linear-gradient(158deg, #160f33 0%, #0b0a1c 52%, #060512 100%);
+    radial-gradient(110% 85% at 85% 0%, rgba(124, 58, 237, 0.34), transparent 58%),
+    linear-gradient(160deg, #1a1030 0%, #100b1f 54%, #090613 100%);
   box-shadow:
-    inset 0 0 0 1px rgba(240, 171, 252, 0.42),
-    inset 0 0 0 5px rgba(5, 4, 14, 0.72),
-    inset 0 0 0 6px rgba(240, 171, 252, 0.34);
+    inset 0 0 0 1px rgba(196, 181, 253, 0.24),
+    inset 0 0 0 5px rgba(6, 4, 14, 0.72),
+    inset 0 0 0 6px rgba(139, 92, 246, 0.2);
 }
+/* Small, quiet gold corner marks - the only gold on the frame. */
 .stamp3d-card[data-tier="monthly"] .stamp3d-inner::before,
 .stamp3d-card[data-tier="monthly"] .stamp3d-inner::after {
   content: "";
   position: absolute;
   z-index: 2;
-  width: 26px;
-  height: 26px;
+  width: 18px;
+  height: 18px;
   pointer-events: none;
-  border: 2px solid rgba(248, 194, 106, 0.85);
+  border: 1.5px solid rgba(233, 207, 150, 0.62);
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-inner::before {
-  top: 8px;
-  left: 8px;
+  top: 9px;
+  left: 9px;
   border-right: 0;
   border-bottom: 0;
-  border-top-left-radius: 10px;
+  border-top-left-radius: 8px;
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-inner::after {
-  bottom: 8px;
-  right: 8px;
+  bottom: 9px;
+  right: 9px;
   border-left: 0;
   border-top: 0;
-  border-bottom-right-radius: 10px;
+  border-bottom-right-radius: 8px;
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-sheen {
-  opacity: 1;
+  opacity: 0.5;
   background:
-    radial-gradient(46% 64% at var(--gx) var(--gy), rgba(255, 255, 255, 0.28), transparent 70%),
-    linear-gradient(114deg, transparent 28%, rgba(240, 171, 252, 0.3) 42%, rgba(255, 255, 255, 0.18) 49%, rgba(34, 211, 238, 0.24) 55%, transparent 68%);
+    radial-gradient(46% 64% at var(--gx) var(--gy), rgba(255, 255, 255, 0.14), transparent 70%),
+    linear-gradient(114deg, transparent 30%, rgba(196, 181, 253, 0.16) 43%, rgba(255, 255, 255, 0.08) 49%, transparent 62%);
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-sparkles {
-  opacity: 0.6;
+  opacity: 0.16;
+  background-image:
+    radial-gradient(circle, rgba(233, 207, 150, 0.7) 0 1px, transparent 1.7px),
+    radial-gradient(circle, rgba(196, 181, 253, 0.45) 0 1px, transparent 1.7px);
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-brand {
-  color: #fdf8ff;
-  text-shadow: 0 0 14px rgba(240, 171, 252, 0.45);
+  color: #f5f0ff;
+  letter-spacing: 0.07em;
+  text-shadow: none;
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-brand-bolt {
-  color: #f8c26a;
-  filter: drop-shadow(0 0 6px rgba(248, 194, 106, 0.75));
+  color: #d9bc7d;
+  filter: none;
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-chip {
-  background: linear-gradient(180deg, #fde7ff 0%, #e879f9 46%, #22d3ee 100%);
-  color: #150b2e;
-  box-shadow: 0 0 20px -4px rgba(240, 171, 252, 0.9);
-  border-radius: 8px;
+  background: rgba(233, 207, 150, 0.12);
+  color: #e8d3a4;
+  border: 1px solid rgba(233, 207, 150, 0.55);
+  box-shadow: none;
+  border-radius: 6px;
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-slot {
-  border-color: rgba(240, 171, 252, 0.42);
-  background: rgba(139, 92, 246, 0.12);
+  border-color: rgba(167, 139, 250, 0.36);
+  background: rgba(91, 33, 182, 0.16);
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-slot.is-on {
-  border-color: #f8c26a;
-  color: #f8c26a;
-  background: radial-gradient(circle at 32% 26%, rgba(240, 171, 252, 0.42), rgba(88, 28, 135, 0.55) 70%);
-  box-shadow: 0 0 18px -5px rgba(240, 171, 252, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  border-color: rgba(216, 180, 254, 0.85);
+  color: #e9d5ff;
+  background: radial-gradient(circle at 32% 26%, rgba(139, 92, 246, 0.5), rgba(49, 16, 110, 0.6) 72%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-reward.is-on {
-  border-color: rgba(240, 171, 252, 0.6);
-  background: linear-gradient(180deg, rgba(139, 92, 246, 0.28), rgba(34, 211, 238, 0.1));
+  border-color: rgba(167, 139, 250, 0.5);
+  background: linear-gradient(180deg, rgba(124, 58, 237, 0.24), rgba(76, 29, 149, 0.08));
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-reward-k {
-  color: #f8c26a;
+  color: #c4b5fd;
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-bar i {
-  background: linear-gradient(90deg, #22d3ee, #e879f9 55%, #f8c26a);
+  background: linear-gradient(90deg, #6d28d9, #a78bfa 60%, #d9bc7d);
 }
 .stamp3d-card[data-tier="monthly"] .stamp3d-status strong {
-  color: #f8c26a;
+  color: #ddd6fe;
+}
+.stamp3d-card[data-tier="monthly"] .stamp3d-reward-state {
+  color: #c4b5fd;
 }
 
 /* Yearly - obsidian and champagne metal: a single cold-foil frame, hairline rules, a seal. */
