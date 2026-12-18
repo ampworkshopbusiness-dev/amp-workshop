@@ -163,17 +163,6 @@ export function NightHero() {
     },
   ];
 
-  /* Every line below is a value the rest of the site already prints — `site.service`,
-     `copy.home.badge` and the rating derived from the owner's own review table. The hero
-     had ~360px of empty sky either side of the sign, and the owner asked for shop content
-     there rather than decoration, so it gets filled with the terms of the job. */
-  const kerb: string[] = [
-    copy.home.badge,
-    s.payment,
-    s.availability,
-  ];
-  const blade = s.hotspots;
-
   return (
     <section
       className="nc-stage"
@@ -323,39 +312,10 @@ export function NightHero() {
         </div>
       </div>
 
-      {/* The kerb board: the terms of the job, leaning against the pavement. */}
-      <aside className="nc-kerb" aria-label={copy.home.visitTitle}>
-        <p className="nc-kerb-rating">
-          <span className="nc-kerb-star" aria-hidden="true">
-            {copy.home.ratingStar}
-          </span>
-          <span className="nc-kerb-score t-num">{copy.home.ratingValue}</span>
-          <span className="nc-kerb-count">{copy.home.reviewCount}</span>
-        </p>
-        <ul className="nc-kerb-list">
-          {kerb.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-        <span className="nc-kerb-leg" aria-hidden="true" />
-      </aside>
-
-      {/* The blade: where the van actually goes, cut like a directional sign. */}
-      <aside className="nc-blade" aria-label={copy.home.areasKicker}>
-        <p className="nc-blade-head">
-          <span className="nc-blade-num t-num">{s.radiusMiles}</span>
-          {` mi from ${s.from}`}
-        </p>
-        <ul className="nc-blade-list">
-          {blade.map((town) => (
-            <li key={town}>
-              <span className="nc-blade-town">{town}</span>
-              <span className="nc-blade-arrow" aria-hidden="true" />
-            </li>
-          ))}
-        </ul>
-        <p className="nc-blade-note">{s.replyPromise}</p>
-      </aside>
+      {/* Removed 2026-12-18 at the owner's request: the kerb board (rating + terms) and the
+          blade (service towns). Neither was the only place its content appears — the rating,
+          badge, radius and towns are printed further down this page by `Home.tsx`, and the
+          payment, availability and reply lines live in `LeadForm`. */}
     </section>
   );
 }
