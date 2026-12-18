@@ -40,7 +40,7 @@ const WALK_OUT = 7.0;
 const BUILDING_HIT = 8.2;
 const WHEEL_R = 0.33;
 const REAR_OFFSET = 0.72;
-const WHEELIE_MAX = 0.36;
+const WHEELIE_MAX = 0.42;
 
 /* ------------------------------------------------------------------ path */
 
@@ -674,6 +674,9 @@ function buildWorld(T: Three, scene: Scene, accent: number): World {
 
   const makeCar = (i: number): Group => {
     const g = new T.Group();
+    /* Yaw first, then pitch about the car's own axle; default XYZ would roll it sideways
+       on hills whenever it heads east or west. */
+    g.rotation.order = "YXZ";
     const body = new T.Mesh(carBodyGeo, carMats[i % carMats.length]);
     body.position.y = 0.62;
     g.add(body);
@@ -722,6 +725,7 @@ function buildWorld(T: Three, scene: Scene, accent: number): World {
 
   const makeBiker = (i: number): { group: Group; wheelA: Mesh; wheelB: Mesh } => {
     const g = new T.Group();
+    g.rotation.order = "YXZ";
     const wheel = () => new T.Mesh(bikeTireGeo, bikeTireMat);
     const wA = wheel();
     wA.position.set(0, 0.29, 0.55);
@@ -1174,6 +1178,8 @@ export default function RideYourSetup({
       let crashGroundY = 0;
       let crashFw = new T.Vector3(0, 0, -1);
       let crashRight = new T.Vector3(1, 0, 0);
+      const crashCamBase = new T.Vector3();
+      const crashLook = new T.Vector3();
       const bikeBody = {
         pos: new T.Vector3(),
         vel: new T.Vector3(),
@@ -1189,6 +1195,8 @@ export default function RideYourSetup({
 
       const camPos = new T.Vector3();
       const camLook = new T.Vector3();
+      const camDesired = new T.Vector3();
+      const camTarget = new T.Vector3();
       const tmpV = new T.Vector3();
       const tmpQ = new T.Quaternion();
       let camInit = false;
@@ -1225,6 +1233,18 @@ export default function RideYourSetup({
         const heading = f.h + state.headingRad;
         crashFw = new T.Vector3(Math.sin(heading), 0, -Math.cos(heading));
         crashRight = new T.Vector3(Math.cos(heading), 0, Math.sin(heading));
+        /* Crash camera sits on the road 8 m back along the path, never following the bike
+           into a building or next to a sign. It stays put and watches both bodies. */
+        const camF = sampleAt(world.loop, s - 8);
+        const camLat = Math.max(-2.5, Math.min(2.5, state.lateralM * 0.25));
+        crashCamBase.set(
+          camF.x + camF.rx * camLat,
+          camF.y + 3.1,
+          camF.z + camF.rz * camLat,
+        );
+        /* A crash during a wheelie used to leave the front wheel stuck up through the
+           whole tumble; level the bike to the slope before it flies. */
+        world.pitchNode.rotation.x = Math.atan(f.slope);
         const chance = rand(elapsed * 13.7 + 3);
         const flip = chance > 0.5 ? 1 : -1;
         world.bikeRoot.updateMatrixWorld(true);
@@ -1248,6 +1268,9 @@ export default function RideYourSetup({
           .add(new T.Vector3(0, 5.4 + Math.min(2, speed * 0.15), 0));
         riderBody.ang.set(flip * (5 + chance * 5), chance * 4, flip * 4);
 
+        /* In first person the bike and rider are hidden; the crash cam shows both. */
+        world.bikeRoot.visible = true;
+        world.rider.visible = true;
         wheelie = 0;
         wheelieCur = 0;
         invuln = 0;
@@ -1291,6 +1314,7 @@ export default function RideYourSetup({
         world.rider.quaternion.identity();
         world.rider.scale.set(1, 1, 1);
         camInit = false;
+        if (speedRef.current) speedRef.current.textContent = "0";
       };
 
       const tick = (now: number) => {
@@ -1316,21 +1340,23 @@ export default function RideYourSetup({
           world.bikeRoot.quaternion.copy(bikeBody.quat);
           world.rider.position.copy(riderBody.pos);
           world.rider.quaternion.copy(riderBody.quat);
-          /* Keep spinning wheels a little while airborne. */
-          wheelSpin += dt * 6;
+          /* Keep spinning wheels a little while airborne (negative = rolling forward). */
+          wheelSpin -= dt * 6;
           world.rearWheel.rotation.x = wheelSpin;
           world.frontWheel.rotation.x = wheelSpin;
 
-          const k = 1 - Math.exp(-dt * 4.5);
-          tmpV.copy(bikeBody.pos).addScaledVector(crashFw, -6.0).addScaledVector(crashRight, 2.0);
-          tmpV.y = Math.max(bikeBody.pos.y + 2.6, crashGroundY + 2.2);
+          /* Camera stays put on the road behind the crash and watches the middle of
+             both tumbling bodies, so it never follows the bike into a building. */
+          crashLook.copy(bikeBody.pos).add(riderBody.pos).multiplyScalar(0.5);
+          crashLook.y = Math.max(crashLook.y + 0.7, crashGroundY + 0.8);
           if (!camInit) {
-            camPos.copy(tmpV);
+            camPos.copy(crashCamBase);
+            camLook.copy(crashLook);
             camInit = true;
           } else {
-            camPos.lerp(tmpV, k);
+            camPos.lerp(crashCamBase, 1 - Math.exp(-dt * 4.5));
+            camLook.lerp(crashLook, 1 - Math.exp(-dt * 8));
           }
-          camLook.lerp(tmpV.copy(bikeBody.pos).add(new T.Vector3(0, 1.0, 0)), 1 - Math.exp(-dt * 8));
           camera.position.copy(camPos);
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
@@ -1394,8 +1420,8 @@ export default function RideYourSetup({
           b.group.position.set(f.x + f.rx * b.lane, f.y + 0.02, f.z + f.rz * b.lane);
           b.group.rotation.set(Math.atan(f.slope) * b.dir, -(f.h + (b.dir < 0 ? Math.PI : 0)), 0);
           b.spin += dt * b.speed * 3.2;
-          b.wheelA.rotation.x = b.spin;
-          b.wheelB.rotation.x = b.spin;
+          b.wheelA.rotation.x = -b.spin;
+          b.wheelB.rotation.x = -b.spin;
           const ds = wrapDiff(s - b.s, L);
           const dLat = Math.abs(lat - b.lane);
           if (!crashNow && invuln <= 0 && Math.abs(ds) < 1.9 && dLat < 0.95) {
@@ -1450,7 +1476,8 @@ export default function RideYourSetup({
         world.tilt.rotation.z = next.leanRad;
         world.tilt.rotation.y = -next.headingRad;
         world.rider.visible = cameraRef.current === "third";
-        wheelSpin += (next.speedMps * dt) / WHEEL_R;
+        /* Local -Z is forward, so rolling forward turns the wheel about -X. */
+        wheelSpin -= (next.speedMps * dt) / WHEEL_R;
         world.rearWheel.rotation.x = wheelSpin;
         world.frontWheel.rotation.x = wheelSpin;
         world.frontWheel.rotation.y = input.steer * 0.32;
@@ -1458,8 +1485,8 @@ export default function RideYourSetup({
         /* Camera: third person by default, optional first person. */
         const speedFactor = Math.min(1, next.speedMps / 10);
         const bob = still ? 0 : Math.sin(elapsed * 8.5) * 0.016 * speedFactor;
-        const desired = new T.Vector3();
-        const look = new T.Vector3();
+        const desired = camDesired;
+        const look = camTarget;
         if (cameraRef.current === "first") {
           desired.set(cx + fNow.fx * 0.1, fNow.y + 1.44 + bob + wheelieAngle * 0.3, cz + fNow.fz * 0.1);
           look.set(cx + fNow.fx * 10, fNow.y + 1.18 + Math.atan(fNow.slope) * 6 + wheelieAngle * 2.0 + bob, cz + fNow.fz * 10);

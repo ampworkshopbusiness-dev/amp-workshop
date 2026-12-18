@@ -105,6 +105,10 @@
   border-radius: 2px;
   background: linear-gradient(90deg, transparent, var(--accent, #60a5fa), transparent);
   opacity: 0.55;
+}
+/* Only march the streaks while the throttle is open. At rest the layer is
+   invisible, so a permanently running animation was pure wasted compositing. */
+.emoto3d-wind.is-on i {
   animation: emoto-wind-move var(--wdur, 0.8s) linear infinite;
 }
 .emoto3d-wind i:nth-child(1) {

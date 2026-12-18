@@ -151,7 +151,8 @@
 }
 .bikelab-needle {
   transform-origin: 60px 64px;
-  transition: transform 90ms linear;
+  /* No CSS transition: the speed model already eases every frame, and a transition
+     here restarted each frame and left the needle lagging behind the readout. */
 }
 .bikelab-needle line {
   stroke: var(--ds-cyan-hi, #67e8f9);
@@ -333,19 +334,12 @@
   .bikelab-loading::before {
     animation: none;
   }
-  .bikelab-needle {
-    transition: none;
-  }
 }
 html[data-motion="off"] .bikelab-warn,
 html[data-motion="calm"] .bikelab-warn,
 html[data-motion="off"] .bikelab-loading::before,
 html[data-motion="calm"] .bikelab-loading::before {
   animation: none;
-}
-html[data-motion="off"] .bikelab-needle,
-html[data-motion="calm"] .bikelab-needle {
-  transition: none;
 }
 
 /* Ride Your Setup entry in the overview: a clear playable-game launch row. */

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { site } from "../../data";
+import { ROAD_FACTOR, TRAVEL_MILES_PER_USD } from "../../data/geo";
+import { InfoPop } from "../ui/InfoPop";
 import { copy } from "../../data/copy";
 import { readSentence, suggestFaults } from "../../engine/nlMatch";
 import { VerifiedModels } from "../ui/VerifiedModels";
@@ -135,13 +137,28 @@ export function NightHero() {
   const leader = suspects[0];
 
   const s = site.service;
-  const facts: { v: string; l: string; models?: boolean; note?: string }[] = [
+  const facts: {
+    v: string;
+    l: string;
+    models?: boolean;
+    info?: { title: string; items: string[]; link?: { to: string; label: string } };
+  }[] = [
     { v: `${s.clientsServed}+`, l: copy.home.facts.clients },
     { v: `${s.modelsWorkedOn}+`, l: copy.home.facts.models, models: true },
     {
       v: `$${s.hourlyRateUsd}/hr`,
       l: `+ $${s.calloutUsd} visit`,
-      note: `$${s.hourlyRateUsd}/hour labor plus the greater of $${s.calloutUsd} or the trip cost.`,
+      info: {
+        title: "Rates, visit fee and travel",
+        items: [
+          `$${s.hourlyRateUsd} per hour of labor. I send an hours estimate before I start and stop if I go past it.`,
+          `Visit fee: $${s.calloutUsd} minimum, or the trip cost when that is more. It covers the first 30 minutes on site.`,
+          `The visit fee pays for the trip: $1 per ${TRAVEL_MILES_PER_USD} road miles, round trip, with the straight line on the map stretched ${ROAD_FACTOR}x to allow for the road. There is no separate travel charge on top.`,
+          `I travel ${s.radiusMiles} miles from ${s.from}. Further out by arrangement. Drop-off at the ${s.dropoffTown} curb pays no visit fee.`,
+          `Parts are at cost with no markup. Paid by ${s.payment.toLowerCase()}.`,
+        ],
+        link: { to: "/service", label: "What a visit covers" },
+      },
     },
   ];
 
@@ -259,13 +276,33 @@ export function NightHero() {
                     <VerifiedModels className="vm--nc" align="end" label="Brands worked on" triggerLabel={`${f.v} ${f.l}. Show the brands.`}>
                       {f.l}
                     </VerifiedModels>
-                  ) : f.note ? (
-                    <span title={f.note}>{f.l}</span>
+                  ) : f.info ? (
+                    <InfoPop
+                      className="vm--nc"
+                      align="end"
+                      label={f.info.title}
+                      triggerLabel={`${f.v} ${f.l}. Show rates, visit fee and travel.`}
+                      trigger={f.l}
+                    >
+                      <span className="vm-kicker" aria-hidden="true">
+                        {f.info.title}
+                      </span>
+                      <ul className="ip-items">
+                        {f.info.items.map((it) => (
+                          <li key={it}>{it}</li>
+                        ))}
+                      </ul>
+                      {f.info.link ? (
+                        <Link className="vm-ask" to={f.info.link.to}>
+                          {f.info.link.label}
+                        </Link>
+                      ) : null}
+                    </InfoPop>
                   ) : (
                     f.l
                   )}
                 </dt>
-                <dd className="nc-fact-v" title={f.note}>
+                <dd className="nc-fact-v">
                   <CountUp value={f.v} />
                 </dd>
               </div>
