@@ -12,10 +12,13 @@
  * - Downtown core (blocks 12..17 on both axes) with a landmark tower and tall blocks;
  * - Canal District along the z = 144..176 cut (all 31 north-south streets bridge it, the
  *   central street keeps its arched bridge); sunken tunnel at x = 64, z = 76..116;
- * - Freeway East: an elevated viaduct on the x = 512 street from z = -448 to z = +512,
- *   at grade at both ends (entries/exits onto the cross streets there), climbing 8 m over
- *   128 m ramps to a 704 m deck. The street and the cross streets below stay playable at
- *   grade (see heightAtPoint's optional height hint);
+ * - Freeway East: a tall elevated viaduct (10.5 m) on the x = 512 street from z = -448 to
+ *   z = +512, with a graded mainline entry at each end and four dedicated ramps
+ *   (FWY_RAMPS): a northbound on-ramp from the z = -448 cross street, a northbound exit
+ *   down to z = 384, a southbound on-ramp from z = 512 and a southbound exit down to
+ *   z = -192. The street and the cross streets below stay playable at grade (see
+ *   heightAtPoint's optional height hint), so the deck and ramps cross over real
+ *   junctions at height;
  * - sand ramps in the dirt lot near spawn and in two ramp parks;
  * - neighbourhoods: core, mid-rise, homes, campus, industrial, parks, canal parkland,
  *   stadium quarter.
@@ -61,8 +64,123 @@ export const FREEWAY = {
   flat0: -320,
   flat1: 384,
   z1: 512,
-  height: 8.0,
+  height: 10.5,
 };
+
+/**
+ * A dedicated freeway on-ramp or off-ramp.
+ *
+ * The ramp is one lane that runs beside the viaduct. Its centre line starts at `xGrade`
+ * metres from the freeway centre line at the at-grade end (`gradeZ`, on a cross street)
+ * and eases toward `xDeck` at the deck end (`deckZ`), where its inner edge overlaps the
+ * deck edge at the same height. The ramp climbs to full deck height before it touches the
+ * deck footprint, so there is never a step between ramp and deck. `side` is +1 for the
+ * east (southbound) side and -1 for the west (northbound) side.
+ */
+export interface FwyRamp {
+  id: string;
+  kind: "on" | "off";
+  side: 1 | -1;
+  deckZ: number;
+  gradeZ: number;
+  xDeck: number;
+  xGrade: number;
+  halfW: number;
+}
+
+export const FWY_RAMPS: FwyRamp[] = [
+  { id: "nb-on", kind: "on", side: -1, deckZ: -256, gradeZ: -448, xDeck: 7.5, xGrade: 20, halfW: 2.4 },
+  { id: "nb-off", kind: "off", side: -1, deckZ: 192, gradeZ: 384, xDeck: 7.5, xGrade: 20, halfW: 2.4 },
+  { id: "sb-on", kind: "on", side: 1, deckZ: 320, gradeZ: 512, xDeck: 7.5, xGrade: 20, halfW: 2.4 },
+  { id: "sb-off", kind: "off", side: 1, deckZ: 0, gradeZ: -192, xDeck: 7.5, xGrade: 20, halfW: 2.4 },
+];
+
+/** Inverse of smoothstep on [0, 1]. */
+function invSmooth(u: number): number {
+  const c = clamp(u, 0, 1);
+  return 0.5 - Math.sin(Math.asin(1 - 2 * c) / 3);
+}
+
+/** Ramp parameter at z: 0 at the grade end, 1 at the deck end; null outside the ramp. */
+export function freewayRampT(r: FwyRamp, z: number): number | null {
+  const t = (z - r.gradeZ) / (r.deckZ - r.gradeZ);
+  if (t < 0 || t > 1) return null;
+  return t;
+}
+
+/** Ramp centre-line x at parameter t (0 = grade end, 1 = deck end). */
+export function freewayRampX(r: FwyRamp, t: number): number {
+  return FREEWAY.x + r.side * (r.xDeck + (r.xGrade - r.xDeck) * smooth(1 - t));
+}
+
+/** First ramp parameter (from the grade end) at which the ramp footprint touches the deck. */
+function rampOverlapT(r: FwyRamp): number {
+  const u = (FREEWAY.halfW + r.halfW - r.xDeck) / (r.xGrade - r.xDeck);
+  return 1 - invSmooth(u);
+}
+
+/** Ramp surface height at parameter t: climbs to deck height before the ramp meets the deck. */
+export function freewayRampY(r: FwyRamp, t: number): number {
+  const tc = Math.min(1, t / rampOverlapT(r));
+  return ROAD_TOP + FREEWAY.height * smooth(tc);
+}
+
+/** Highest elevated freeway surface (deck or ramp) at (x, z), or null when none covers it. */
+export function elevatedFreewayY(x: number, z: number): number | null {
+  let y: number | null = null;
+  if (Math.abs(x - FREEWAY.x) <= FREEWAY.halfW) {
+    const fy = freewayY(z);
+    if (fy !== null) y = fy;
+  }
+  for (const r of FWY_RAMPS) {
+    const t = freewayRampT(r, z);
+    if (t === null) continue;
+    if (Math.abs(x - freewayRampX(r, t)) <= r.halfW) {
+      const ry = freewayRampY(r, t);
+      if (y === null || ry > y) y = ry;
+    }
+  }
+  return y;
+}
+
+/** True when (x, z) is on the elevated deck or a ramp, inset from its guard rail by `inset`. */
+export function onElevatedFootprint(x: number, z: number, inset = 0): boolean {
+  if (Math.abs(x - FREEWAY.x) <= FREEWAY.halfW - inset && freewayY(z) !== null) return true;
+  for (const r of FWY_RAMPS) {
+    const t = freewayRampT(r, z);
+    if (t === null) continue;
+    if (Math.abs(x - freewayRampX(r, t)) <= r.halfW - inset) return true;
+  }
+  return false;
+}
+
+/** True inside a freeway ramp corridor plus `pad` (keeps parcels, trees and columns clear). */
+export function inFreewayRampZone(x: number, z: number, pad = 0): boolean {
+  for (const r of FWY_RAMPS) {
+    const zLo = Math.min(r.gradeZ, r.deckZ);
+    const zHi = Math.max(r.gradeZ, r.deckZ);
+    if (z < zLo - pad || z > zHi + pad) continue;
+    const t = clamp((z - r.gradeZ) / (r.deckZ - r.gradeZ), 0, 1);
+    if (Math.abs(x - freewayRampX(r, t)) <= r.halfW + pad) return true;
+  }
+  return false;
+}
+
+/** Support column positions under the ramps (shared by the visuals and the obstacles). */
+export function freewayRampColumns(): { x: number; z: number; y: number }[] {
+  const out: { x: number; z: number; y: number }[] = [];
+  for (const r of FWY_RAMPS) {
+    for (const t of [0.34, 0.48, 0.62, 0.76]) {
+      const z = r.gradeZ + t * (r.deckZ - r.gradeZ);
+      if (nearestLine(z).dist < 10) continue;
+      const y = freewayRampY(r, t);
+      if (y < 3) continue;
+      const xc = freewayRampX(r, t);
+      for (const s of [-1, 1]) out.push({ x: xc + s * (r.halfW - 0.5), z, y });
+    }
+  }
+  return out;
+}
 
 export type SurfaceKind = "road" | "dirt" | "walk" | "grass";
 
@@ -150,6 +268,10 @@ export interface MinimapData {
   freeway?: MinimapRoad[];
   /** Sand ramps, one short line each pointing up the ramp. */
   ramps?: MinimapRoad[];
+  /** Freeway on-ramp and off-ramp carriageways, one line each. */
+  freewayRamps?: MinimapRoad[];
+  /** Freeway exit points (where an off-ramp meets the surface street). */
+  freewayExits?: { x: number; z: number }[];
 }
 
 export interface TrafficCounts {
@@ -205,6 +327,8 @@ export interface TrafficNear {
   kind: "car" | "cyclist";
   x: number;
   z: number;
+  /** Road height of the vehicle: deck traffic on the freeway sits above street traffic. */
+  y: number;
   yaw: number;
   speed: number;
   radius: number;
@@ -379,20 +503,20 @@ export function outOfBounds(x: number, z: number): boolean {
  */
 export function heightAtPoint(x: number, z: number, hintY?: number): number {
   const base = baseHeightAt(x, z);
-  const fw = Math.abs(x - FREEWAY.x) <= FREEWAY.halfW ? freewayY(z) : null;
-  if (fw === null) return base;
+  const elev = elevatedFreewayY(x, z);
+  if (elev === null) return base;
   if (hintY === undefined || !Number.isFinite(hintY)) return base;
   const tol = 1.25;
-  const fwOk = fw <= hintY + tol;
+  const elevOk = elev <= hintY + tol;
   const baseOk = base <= hintY + tol;
-  if (fwOk && baseOk) return Math.max(base, fw);
-  if (fwOk) return fw;
+  if (elevOk && baseOk) return Math.max(base, elev);
+  if (elevOk) return elev;
   return base;
 }
 
 export function surfaceAtPoint(x: number, z: number, hintY?: number): SurfaceKind {
-  const fw = Math.abs(x - FREEWAY.x) <= FREEWAY.halfW ? freewayY(z) : null;
-  if (hintY !== undefined && fw !== null && hintY > 3.5 && Math.abs(hintY - fw) < 2.6) return "road";
+  const elev = elevatedFreewayY(x, z);
+  if (hintY !== undefined && elev !== null && hintY > 3.5 && Math.abs(hintY - elev) < 2.6) return "road";
   if (rampLift(x, z) > 0.001) return "dirt";
   return baseSurface(x, z);
 }
@@ -400,8 +524,8 @@ export function surfaceAtPoint(x: number, z: number, hintY?: number): SurfaceKin
 export function inWaterAt(x: number, z: number, hintY?: number): boolean {
   if (!inCanalZ(z)) return false;
   if (hintY !== undefined && Number.isFinite(hintY) && hintY > 2) {
-    const fw = Math.abs(x - FREEWAY.x) <= FREEWAY.halfW ? freewayY(z) : null;
-    if (fw !== null && Math.abs(hintY - fw) < 2.6) return false;
+    const elev = elevatedFreewayY(x, z);
+    if (elev !== null && Math.abs(hintY - elev) < 2.6) return false;
   }
   return nearestLine(x).dist > ROAD_HALF + 0.05;
 }
@@ -419,7 +543,27 @@ export type BlockKind =
   | "canal"
   | "dirt"
   | "tower"
-  | "stadium";
+  | "stadium"
+  | "parking"
+  | "clockpark"
+  | "hall"
+  | "works";
+
+/** A painted parking bay in a surface parking lot. */
+export interface ParkingBay {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+/** A static car parked in a bay (drawn by the chunk streamer, never simulated). */
+export interface ParkedCarSpot {
+  x: number;
+  z: number;
+  yaw: number;
+  color: number;
+  variant: number;
+}
 
 export interface Parcel {
   x: number;
@@ -460,6 +604,10 @@ export interface BlockPlan {
   lamps: LampSpot[];
   rocks: RockSpot[];
   colliders: Collider[];
+  /** Surface parking lot rectangle (ground + painted bays), when the block has one. */
+  parking?: { x1: number; z1: number; x2: number; z2: number };
+  bays: ParkingBay[];
+  parkedCars: ParkedCarSpot[];
 }
 
 const PARKS = new Set([
@@ -467,6 +615,12 @@ const PARKS = new Set([
 ]);
 const RAMP_PARKS = new Set(["17,14", "12,20"]);
 const CAMPUS = new Set(["19,14", "19,15"]);
+const PARKING_BLOCKS = new Set([
+  "11,20", "12,19", "18,14", "20,14", "21,22", "25,20", "10,11", "21,15", "14,11",
+]);
+const CLOCK_BLOCK = "13,13";
+const HALL_BLOCK = "19,15";
+const WORKS_BLOCK = "25,21";
 const TOWER_BLOCK = "15,14";
 const STADIUM_BLOCK = "11,19";
 const DIRT_BLOCK = "15,15";
@@ -479,6 +633,10 @@ function kindOf(bx: number, bz: number): BlockKind {
   if (k === DIRT_BLOCK) return "dirt";
   if (bz === CANAL_ROW) return "canal";
   if (RAMP_PARKS.has(k)) return "ramp-park";
+  if (k === CLOCK_BLOCK) return "clockpark";
+  if (k === HALL_BLOCK) return "hall";
+  if (k === WORKS_BLOCK) return "works";
+  if (PARKING_BLOCKS.has(k)) return "parking";
   if (PARKS.has(k)) return "park";
   if (k === TOWER_BLOCK) return "tower";
   if (k === STADIUM_BLOCK) return "stadium";
@@ -487,6 +645,28 @@ function kindOf(bx: number, bz: number): BlockKind {
   if (bx >= 8 && bx < 23 && bz >= 8 && bz < 23) return "mid";
   if (bx >= 20 && bz >= 19) return "industrial";
   return "homes";
+}
+
+/** X range of the freeway ramp corridor crossing block (bx, bz), or null when none does. */
+function blockRampCorridor(_bx: number, bz: number): { lo: number; hi: number } | null {
+  const wz0 = CITY_LINES[bz];
+  const wz1 = wz0 + CHUNK_SIZE;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const r of FWY_RAMPS) {
+    const zLo = Math.min(r.gradeZ, r.deckZ);
+    const zHi = Math.max(r.gradeZ, r.deckZ);
+    if (zHi < wz0 || zLo > wz1) continue;
+    for (let i = 0; i <= 16; i++) {
+      const z = clamp(zLo + ((zHi - zLo) * i) / 16, wz0, wz1);
+      const t = clamp((z - r.gradeZ) / (r.deckZ - r.gradeZ), 0, 1);
+      const xc = freewayRampX(r, t);
+      lo = Math.min(lo, xc - r.halfW);
+      hi = Math.max(hi, xc + r.halfW);
+    }
+  }
+  if (!Number.isFinite(lo)) return null;
+  return { lo, hi };
 }
 
 const planCache = new Map<number, BlockPlan>();
@@ -508,6 +688,10 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
   const lamps: LampSpot[] = [];
   const rocks: RockSpot[] = [];
   const colliders: Collider[] = [];
+  const bays: ParkingBay[] = [];
+  const parkedCars: ParkedCarSpot[] = [];
+  let parking: BlockPlan["parking"];
+  const corridor = blockRampCorridor(bx, bz);
 
   const innerLo = SETBACK;
   const innerHi = CHUNK_SIZE - SETBACK;
@@ -531,7 +715,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     rocks.push({ x: 12.5, z: 30, scale: 0.9 });
     rocks.push({ x: 52, z: 45, scale: 1.12 });
   } else if (kind === "canal") {
-    for (let t = 0; t < 4; t++) {
+    for (let t = 0; t < 6; t++) {
       const tx = wx0 + innerLo + hash(7, bx, t, 301 + bz) * (innerHi - innerLo);
       const tz1 = CANAL_Z1 - 10;
       const tz = (t % 2 === 0 ? wz0 + innerLo : CANAL_Z2 + 2) + hash(7, bx, t, 302) * 10;
@@ -541,7 +725,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
       }
     }
   } else if (kind === "park" || kind === "ramp-park") {
-    const total = kind === "park" ? 7 : 4;
+    const total = kind === "park" ? 11 : 6;
     const avoidRamp = kind === "ramp-park";
     let placed = 0;
     let tries = 0;
@@ -571,6 +755,59 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     ] as [number, number][]) {
       trees.push({ x: cx + ox, z: cz + oz, scale: 0.8, salt: ox + oz });
     }
+  } else if (kind === "clockpark") {
+    /* Landmark: a clock tower in a small park, ringed by trees. */
+    colliders.push({ x: cx, z: cz, hx: 3.2, hz: 3.2 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.35;
+      const rad = 14 + hash(7, bx, i, 361) * 8;
+      trees.push({ x: cx + Math.cos(a) * rad, z: cz + Math.sin(a) * rad, scale: 0.85 + hash(7, bx, i, 362) * 0.35, salt: i });
+    }
+    trees.push({ x: cx - 8, z: cz + 5, scale: 0.8, salt: 21 });
+    trees.push({ x: cx + 9, z: cz - 6, scale: 0.85, salt: 22 });
+  } else if (kind === "hall") {
+    /* Landmark: a domed campus hall with a columned front. */
+    colliders.push({ x: cx, z: cz, hx: 17, hz: 11.5 });
+    addCornerTrees(0.85);
+    trees.push({ x: cx - 22, z: cz, scale: 0.8, salt: 31 });
+    trees.push({ x: cx + 22, z: cz, scale: 0.8, salt: 32 });
+  } else if (kind === "works") {
+    /* Landmark: a brick factory with a sawtooth roof and a tall chimney. */
+    colliders.push({ x: cx - 4, z: cz + 2, hx: 17, hz: 12 });
+    colliders.push({ x: cx + 15, z: cz - 9, hx: 2.4, hz: 2.4 });
+    addCornerTrees(0.45);
+  } else if (kind === "parking") {
+    /* Surface parking lot with a storefront strip along the street-side edge. */
+    const storeD = 8.6;
+    const parR = hash(7, bx, bz, 351);
+    const pw = ax1 - ax0 - 1.5;
+    const ph = 5.2 + parR * 3.6;
+    const pz = az0 + storeD / 2;
+    parcels.push({ x: cx, z: pz, w: pw, d: storeD, h: ph, mat: bx * 5 + bz });
+    colliders.push({ x: cx, z: pz, hx: pw / 2, hz: storeD / 2 });
+    const lotX0 = ax0 + 1.2;
+    const lotX1 = ax1 - 1.2;
+    const lotZ0 = az0 + storeD + 2.6;
+    const lotZ1 = az1 - 1.2;
+    parking = { x1: lotX0, z1: lotZ0, x2: lotX1, z2: lotZ1 };
+    for (let r = 0; r < 3; r++) {
+      const rz = lotZ0 + 3.5 + r * 10.6;
+      const yaw = r % 2 === 0 ? Math.PI / 2 : -Math.PI / 2;
+      for (let sx = lotX0 + 2.4; sx <= lotX1 - 2.4; sx += 2.9) {
+        bays.push({ x: sx, z: rz, yaw });
+        if (hash(7, bx * 31 + Math.round(sx * 10), bz * 17 + r, 352) < 0.7) {
+          parkedCars.push({
+            x: sx,
+            z: rz,
+            yaw,
+            color: Math.floor(hash(7, bx + Math.round(sx * 10), bz + r, 353) * 8),
+            variant: Math.floor(hash(7, bx + Math.round(sx * 10), bz * 3 + r, 354) * 4),
+          });
+          colliders.push({ x: sx, z: rz, hx: 1.05, hz: 2.2 });
+        }
+      }
+    }
+    addCornerTrees(0.6);
   } else {
     /* A building block: split the interior into 1, 2 or 4 parcels. */
     const split = hash(7, bx, bz, 321);
@@ -631,13 +868,47 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
       else if (kind === "campus") h = 9 + r * 7;
       else if (kind === "homes") h = 4.2 + r * 2.8;
       else h = 7.5 + r * 4.5;
-      parcels.push({ x: par.x, z: par.z, w, d, h, mat: bx * 3 + bz + pi });
-      colliders.push({ x: par.x, z: par.z, hx: w / 2, hz: d / 2 });
+      /* Keep parcels out of a freeway ramp corridor that crosses this block. */
+      let px2 = par.x;
+      let pw2 = w;
+      if (corridor) {
+        const leftRoom = corridor.lo - ax0;
+        const rightRoom = ax1 - corridor.hi;
+        const xLo = leftRoom >= rightRoom ? ax0 : corridor.hi + 1.5;
+        const xHi = leftRoom >= rightRoom ? corridor.lo - 1.5 : ax1;
+        const rx0 = Math.max(par.x - w / 2, xLo);
+        const rx1 = Math.min(par.x + w / 2, xHi);
+        if (rx1 - rx0 < 5) return;
+        px2 = (rx0 + rx1) / 2;
+        pw2 = rx1 - rx0;
+      }
+      parcels.push({ x: px2, z: par.z, w: pw2, d, h, mat: bx * 3 + bz + pi });
+      colliders.push({ x: px2, z: par.z, hx: pw2 / 2, hz: d / 2 });
     });
     addCornerTrees(kind === "homes" ? 0.4 : 0.55);
+    /* Two extra street trees along the block edge so every block has canopy. */
+    for (let t = 0; t < 2; t++) {
+      const along = 12 + hash(7, bx * 13 + t, bz, 371) * 40;
+      const west = hash(7, bx, bz * 13 + t, 372) < 0.5;
+      const tx = west ? wx0 + ROAD_HALF + WALK_W + 0.7 : wx0 + CHUNK_SIZE - ROAD_HALF - WALK_W - 0.7;
+      trees.push({ x: tx, z: wz0 + along, scale: 0.62 + hash(7, bx + t, bz, 373) * 0.32, salt: t + 40 });
+    }
   }
 
-  const plan: BlockPlan = { bx, bz, kind, parcels, trees, lamps, rocks, colliders };
+  const cleanTrees = corridor ? trees.filter((t) => !inFreewayRampZone(t.x, t.z, 1.8)) : trees;
+  const plan: BlockPlan = {
+    bx,
+    bz,
+    kind,
+    parcels,
+    trees: cleanTrees,
+    lamps,
+    rocks,
+    colliders,
+    parking,
+    bays,
+    parkedCars,
+  };
   planCache.set(key, plan);
   return plan;
 }
@@ -659,10 +930,12 @@ export function coreJunctionLamps(ix: number, iz: number): LampSpot[] {
 export function collidesAt(x: number, z: number, radius: number, hintY?: number): boolean {
   if (outOfBounds(x, z)) return true;
   if (inWaterAt(x, z, hintY)) return true;
-  const fw = Math.abs(x - FREEWAY.x) <= FREEWAY.halfW ? freewayY(z) : null;
-  if (hintY !== undefined && Number.isFinite(hintY) && fw !== null && hintY > 3.5 && Math.abs(hintY - fw) < 2.6) {
-    /* On the deck: the guardrails keep the rider on the viaduct. */
-    return Math.abs(x - FREEWAY.x) > FREEWAY.halfW - 0.9;
+  if (hintY !== undefined && Number.isFinite(hintY) && hintY > 3.5) {
+    const elev = elevatedFreewayY(x, z);
+    if (elev !== null && Math.abs(hintY - elev) < 2.6) {
+      /* On the elevated deck or a ramp: the guard rails keep the rider on it. */
+      return !onElevatedFootprint(x, z, 0.9);
+    }
   }
   const bx = blockIndex(x);
   const bz = blockIndex(z);
@@ -723,11 +996,13 @@ function ensureObstacles(): Obstacle[] {
       for (const l of coreJunctionLamps(ix, iz)) addObstacle(l.x, l.z, 0.18, "prop", 5.2);
     }
   }
-  /* Freeway columns under the elevated deck. */
-  for (let z = FREEWAY.flat0 + 32; z <= FREEWAY.flat1 - 32; z += 48) {
+  /* Freeway columns under the elevated deck (kept short so a rider on the deck clears them). */
+  for (const z of freewayColumnZs()) {
     addObstacle(FREEWAY.x - (FREEWAY.halfW - 1.2), z, 0.6, "prop", 3.2);
     addObstacle(FREEWAY.x + (FREEWAY.halfW - 1.2), z, 0.6, "prop", 3.2);
   }
+  /* Support columns under the freeway ramps (a rider on the ramp clears them too). */
+  for (const c of freewayRampColumns()) addObstacle(c.x, c.z, 0.55, "prop", Math.max(0.5, c.y - 1.2));
   obstacleAll = [];
   for (const bucket of obstacleGrid.values()) for (const o of bucket) obstacleAll.push(o);
   return obstacleAll;
@@ -777,6 +1052,19 @@ export function minimapData(): MinimapData {
   tunnels.push({ x1: TUNNEL_X, z1: TUNNEL_Z1, x2: TUNNEL_X, z2: TUNNEL_Z2 });
   const freeway: MinimapRoad[] = [{ x1: FREEWAY.x, z1: FREEWAY.z0, x2: FREEWAY.x, z2: FREEWAY.z1 }];
   bridges.push({ x1: FREEWAY.x, z1: FREEWAY.flat0, x2: FREEWAY.x, z2: FREEWAY.flat1 });
+  /* Freeway ramps: two lines per ramp (grade to midpoint, midpoint to deck) so the
+     minimap shows the lane easing in beside the deck. */
+  const freewayRamps: MinimapRoad[] = [];
+  const freewayExits: { x: number; z: number }[] = [];
+  for (const r of FWY_RAMPS) {
+    const xG = FREEWAY.x + r.side * r.xGrade;
+    const xD = FREEWAY.x + r.side * r.xDeck;
+    const xM = freewayRampX(r, 0.5);
+    const zM = (r.gradeZ + r.deckZ) / 2;
+    freewayRamps.push({ x1: xG, z1: r.gradeZ, x2: xM, z2: zM });
+    freewayRamps.push({ x1: xM, z1: zM, x2: xD, z2: r.deckZ });
+    if (r.kind === "off") freewayExits.push({ x: xG, z: r.gradeZ });
+  }
   const ramps: MinimapRoad[] = RAMPS.map((r) => ({
     x1: r.x - Math.cos(r.yaw) * r.length * 0.5,
     z1: r.z - Math.sin(r.yaw) * r.length * 0.5,
@@ -797,6 +1085,8 @@ export function minimapData(): MinimapData {
     bounds: { x1: -CITY_BOUND, z1: -CITY_BOUND, x2: CITY_BOUND, z2: CITY_BOUND },
     freeway,
     ramps,
+    freewayRamps,
+    freewayExits,
   };
 }
 

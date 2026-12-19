@@ -1,8 +1,7 @@
 import { lazy, Suspense, useMemo, useState, useId, type CSSProperties, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
-  batteryPacks,
   bikeColors,
-  buildSeries,
   controllers,
   DEFAULT_BIKE_COLOR_ID,
   DEFAULT_TREAD_ID,
@@ -11,7 +10,6 @@ import {
   sprocketChoices,
   stockSprocket,
   stockSprocketId,
-  suspensions,
   tireTreads,
   wheelChoices,
   buildEstimates,
@@ -21,7 +19,8 @@ import { useLabField } from "../../lib/customer";
 import { packOf } from "../../data/packs";
 import { planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue, type BuildChoices } from "../../lib/buildModel";
 import { Slider, Tiles } from "./LimitLab";
-import { packTint } from "../anim/rig";
+import { useEntitlement } from "../money/PremiumGate";
+import { motorFinish, controllerFinish } from "../labs/emotoBuild";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
@@ -30,7 +29,7 @@ import { ThrottleSticker } from "./ThrottleSticker";
 import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
 import { FEATURES } from "../../config/features";
 import { usePrefs } from "../../lib/usePrefs";
-import { PartCompare, PartDetails, packOption } from "./PartSelect";
+import { PartCompare, PartDetails } from "./PartSelect";
 import { slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
 
 const VOLT = "var(--volt)";
@@ -40,16 +39,11 @@ const BLUE = "var(--info)";
 const CYAN = "var(--cyan)";
 const FRAME = "var(--line-strong)";
 
-/**
- * Power-based colour coding: a ramp from the page's own ink (low power) to the signal red
- * (high power), mixed from tokens so it follows the light theme the way a hardcoded
- * `rgb(255, x, x)` never can. Used for motors, controllers, and batteries to show relative
- * power at a glance.
- */
-function powerColor(watts: number, maxWatts: number = 10000): string {
-  const intensity = Math.min(1, watts / maxWatts);
-  return `color-mix(in oklab, var(--danger) ${Math.round(intensity * 68)}%, var(--text-2))`;
-}
+/** Brand finish hex from the shared model, shown as a swatch beside the part label. */
+const hexOf = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
+
+/* Only the Light Bee-style dirt / e-moto frame is offered. */
+const FRAME_CHOICES = frames.filter((f) => f.id === "dirt");
 
 const RideYourSetup = lazy(() => import("../../ride/RideYourSetup"));
 
@@ -103,6 +97,7 @@ function Pick({
   details,
   meta,
   accent = VOLT,
+  brandColor,
 }: {
   label: string;
   items: { id: string; label: string; priceUsd?: number; itemColor?: string }[];
@@ -116,6 +111,8 @@ function Pick({
   /** Top-right figure for filters, e.g. "All 35 motors". */
   meta?: string;
   accent?: string;
+  /** Brand finish of the chosen part, drawn as a swatch beside the label. */
+  brandColor?: number;
 }) {
   const chosen = items.find((i) => i.id === value);
   const selectId = useId();
@@ -124,6 +121,20 @@ function Pick({
     <div className="lab-fieldgroup">
       <div className="lab-slider-top">
         <label htmlFor={selectId} className="t-kicker lab-fieldgroup-label">
+          {brandColor !== undefined ? (
+            <span
+              aria-hidden
+              style={{
+                display: "inline-block",
+                width: 8,
+                height: 8,
+                borderRadius: 2,
+                marginRight: 6,
+                verticalAlign: "middle",
+                background: hexOf(brandColor),
+              }}
+            />
+          ) : null}
           {label}
         </label>
         {meta ? (
@@ -168,11 +179,9 @@ function Pick({
  * the keyboard and never relies on colour alone.
  */
 function RigLegend({
-  volts,
   active,
   onPick,
 }: {
-  volts: number;
   active: EMotoHighlight;
   onPick: (next: EMotoHighlight) => void;
 }) {
@@ -180,7 +189,7 @@ function RigLegend({
   const chips: { id: Exclude<EMotoHighlight, null>; c: string; t: string }[] = [
     { id: "frame", c: FRAME, t: l.frame },
     { id: "motor", c: VOLT, t: l.motor },
-    { id: "battery", c: packTint(volts), t: l.pack },
+    { id: "battery", c: "var(--info)", t: l.pack },
     { id: "suspension", c: CYAN, t: l.suspension },
     { id: "controller", c: "var(--rose)", t: l.controller },
     { id: "wheels", c: "var(--art-3)", t: l.tire },
@@ -295,6 +304,7 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
 export function BuildLab() {
   const prefs = usePrefs();
   const savedSlots = useSavedBuildSlots();
+  const { unlocked } = useEntitlement();
   const [rigHighlight, setRigHighlight] = useState<EMotoHighlight>(null);
   /* The ride always launches the exact choices object on screen; a saved slot launches its
      own snapshot, so picking Build 2 never loads whichever build was edited last. */
@@ -321,34 +331,14 @@ export function BuildLab() {
   const [budgetUsd, setBudgetUsd] = useLabField("build", "budgetUsd", BUILD_DEFAULTS.budgetUsd);
   const [motorBrandFilter, setMotorBrandFilter] = useState("");
   const [controllerBrandFilter, setControllerBrandFilter] = useState("");
-  const [batteryBrandFilter, setBatteryBrandFilter] = useState("");
 
-  /*
-   * A named pack and a hand-sized pack are the same decision, so only one of them can be
-   * standing at a time. Dragging either pack control drops the pin, which is what takes the
-   * listing price off the bill - the price on a shelf belongs to the pack as sold.
-   */
-  const setSeriesCustom = (n: number) => {
-    setBatteryId("");
-    setSeries(n);
-    setRigHighlight("battery");
-  };
-  const setAmpHoursCustom = (n: number) => {
-    setBatteryId("");
-    setAmpHours(n);
-    setRigHighlight("battery");
-  };
-  const pickBattery = (id: string) => {
-    const pack = batteryPacks.find((b) => b.id === id);
-    setRigHighlight("battery");
-    if (!pack) {
-      setBatteryId("");
-      return;
-    }
-    setBatteryId(pack.id);
-    setSeries(pack.series);
-    setAmpHours(pack.ampHours);
-  };
+  /* Frame colour is a member entitlement: non-members see a locked state and the bike
+     renders and saves with the default finish. Frame paint stays separate from the
+     component brand finishes, which follow the hardware. */
+  const colorEff = unlocked ? colorId : DEFAULT_BIKE_COLOR_ID;
+  /* An old save may still name a retired frame. Show the notice and use the dirt frame;
+     the stored record is left as it was until the rider saves. */
+  const retiredFrame = frameId !== "dirt" ? frames.find((f) => f.id === frameId) : null;
 
   /* One exact BuildChoices object feeds the plan, the 3D preview and the ride. */
   const choices = useMemo<BuildChoices>(
@@ -357,19 +347,19 @@ export function BuildLab() {
       controllerId,
       wheelId,
       frontWheelId: frontWheelId || null,
-      frameId,
+      frameId: "dirt",
       suspId,
       sprocketId: sprocketId || null,
       batteryId: batteryId || null,
       treadId,
-      colorId,
+      colorId: colorEff,
       series,
       ampHours,
       cruiseMph,
       weightLb,
       budgetUsd,
     }),
-    [motorId, controllerId, wheelId, frontWheelId, frameId, suspId, sprocketId, batteryId, treadId, colorId, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const plan = useMemo(() => planBuild(choices), [choices]);
 
@@ -377,13 +367,8 @@ export function BuildLab() {
   const ctrl = plan.ctrl;
   const cr = plan.cruise;
   const over = plan.cost.overUsd;
-  const e = buildEstimates;
-  const chosenBattery = batteryPacks.find((b) => b.id === batteryId) ?? null;
-  /* The series slider works in index terms: the ladder is the pack names, not every cell count. */
-  const seriesIndex = Math.max(
-    0,
-    buildSeries.reduce((best, s, i) => (Math.abs(s - series) < Math.abs(buildSeries[best] - series) ? i : best), 0),
-  );
+  const motorBrand = kit.brand;
+  const controllerBrand = ctrl.brand;
 
   const reset = () => {
     setMotorId(BUILD_DEFAULTS.motorId);
@@ -561,6 +546,16 @@ export function BuildLab() {
         </div>
       </header>
 
+      {retiredFrame ? (
+        <div className="lab-reading" role="note">
+          <span>
+            {p.retiredFrameBefore}
+            <b>{retiredFrame.label}</b>
+            {p.retiredFrameAfter}
+          </span>
+        </div>
+      ) : null}
+
       <div className="lab-grid lab-grid-wide">
         <div className="lab-col">
           <Group title={p.groups.parts}>
@@ -577,9 +572,10 @@ export function BuildLab() {
             />
             <Pick
               label={p.pickers.motor}
-              items={motorKits.filter((k) => !motorBrandFilter || k.brand === motorBrandFilter).map((k) => ({ id: k.id, label: `${k.kind === "mid" ? "Mid drive" : "Hub"} · ${k.watts}W`, priceUsd: k.priceUsd, itemColor: powerColor(k.watts) }))}
+              items={motorKits.filter((k) => !motorBrandFilter || k.brand === motorBrandFilter).map((k) => ({ id: k.id, label: `${k.kind === "mid" ? "Mid drive" : "Hub"} · ${k.watts}W`, priceUsd: k.priceUsd }))}
               value={motorId}
               onPick={pickMotor}
+              brandColor={motorBrand ? motorFinish(motorBrand, kit.kind) : undefined}
               rows={[
                 { label: "Watts", value: `${kit.watts.toLocaleString("en-US")}W` },
                 { label: "KV", value: `${kit.kv} kv` },
@@ -603,8 +599,9 @@ export function BuildLab() {
             />
             <Pick
               label={p.pickers.controller}
-              items={controllers.filter((c) => !controllerBrandFilter || c.brand === controllerBrandFilter).map((c) => ({ id: c.id, label: `${c.brand} ${c.model}`, priceUsd: c.priceUsd, itemColor: powerColor(c.phaseAmps * c.voltMax, 15000) }))}
+              items={controllers.filter((c) => !controllerBrandFilter || c.brand === controllerBrandFilter).map((c) => ({ id: c.id, label: `${c.brand} ${c.model}`, priceUsd: c.priceUsd }))}
               value={controllerId}
+              brandColor={controllerBrand ? controllerFinish(controllerBrand) : undefined}
               onPick={(id) => {
                 setControllerId(id);
                 setRigHighlight("controller");
@@ -634,53 +631,6 @@ export function BuildLab() {
               }
             />
             </div>
-            {/* Battery brand picker, then the pack itself - the ladder below sizes one by hand */}
-            <Pick
-              label={bp.batteryLabel}
-              items={[{ id: "", label: bp.all }, ...Array.from(new Set(batteryPacks.map((b) => b.brand))).map((x) => ({ id: x, label: x }))]}
-              value={batteryBrandFilter}
-              onPick={setBatteryBrandFilter}
-              accent={packTint(plan.pack.volts)}
-              meta={brandCount(batteryBrandFilter, batteryPacks.filter((b) => b.brand === batteryBrandFilter).length, batteryPacks.length, bp.batteries)}
-              hint={brandHint(bp.batteries)}
-            />
-            <Pick
-              label={p.pickers.battery}
-              items={[
-                { id: "", label: bp.batteryNone },
-                ...batteryPacks
-                  .filter((b) => !batteryBrandFilter || b.brand === batteryBrandFilter)
-                  .map((b) => ({
-                    id: b.id,
-                    label: packOption(b),
-                    priceUsd: b.priceUsd ?? undefined,
-                    itemColor: powerColor(b.series * buildEstimates.cellFullVolts * b.ampHours, 3000),
-                  })),
-              ]}
-              value={batteryId}
-              onPick={pickBattery}
-              accent={packTint(plan.pack.volts)}
-              spec={`${chosenBattery ? `${chosenBattery.voltsLabel} · ${chosenBattery.ampHours}Ah · ` : `${(series * e.cellNomVolts).toFixed(1)}V · ${ampHours.toFixed(1)}Ah · `}${Math.round(plan.pack.wattHours)}Wh · ${plan.pack.weightLb.toFixed(1)} lb${chosenBattery ? (plan.pack.priceEstimated ? p.batteryQuoteTail : p.batteryListedTail) : ""}`}
-              note={chosenBattery?.note}
-              hint={p.batteryHint}
-            />
-            <Pick
-              label={p.pickers.pack}
-              items={buildSeries.map((s) => ({
-                id: String(s),
-                label: `${packOf(s).size.volts}V · ${s}S`,
-                priceUsd: Math.max(e.packFloorUsd, Math.round(s * e.cellNomVolts * ampHours * e.pricePerWh)),
-                itemColor: powerColor(s * 4.2 * ampHours, 3000),
-              }))}
-              value={String(buildSeries[seriesIndex])}
-              onPick={(id) => {
-                const n = Number(id);
-                if (!Number.isNaN(n)) setSeriesCustom(n);
-              }}
-              accent={packTint(plan.pack.volts)}
-              spec={`${Math.round(plan.pack.wattHours)}Wh · ${p.packUsableBefore}${Math.round(plan.pack.usableWh)}${p.packUsableTail} · ${plan.pack.weightLb.toFixed(1)} lb`}
-              hint={p.seriesHint}
-            />
             <Pick
               label={p.pickers.tire}
               items={wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))}
@@ -709,10 +659,10 @@ export function BuildLab() {
             />
             <Pick
               label={p.pickers.frame}
-              items={frames.map((f) => ({ id: f.id, label: f.label, priceUsd: f.priceUsd }))}
-              value={frameId}
-              onPick={(id) => {
-                setFrameId(id);
+              items={FRAME_CHOICES.map((f) => ({ id: f.id, label: f.label, priceUsd: f.priceUsd }))}
+              value="dirt"
+              onPick={() => {
+                setFrameId("dirt");
                 setRigHighlight("frame");
               }}
               accent={FRAME}
@@ -733,27 +683,27 @@ export function BuildLab() {
               note={tireTreads.find((t) => t.id === treadId)?.note}
               hint="Tread changes the tire's look and grip style. Wheel size stays on the wheel picker."
             />
-            <Pick
-              label="Frame colour"
-              items={bikeColors.map((c) => ({ id: c.id, label: c.label }))}
-              value={colorId}
-              onPick={setColorId}
-              accent={FRAME}
-              hint="Illustrative finishes for the frame, forks and body parts."
-            />
-            <Pick
-              label={p.pickers.suspension}
-              items={suspensions.map((s) => ({ id: s.id, label: s.label, priceUsd: s.priceUsd }))}
-              value={suspId}
-              onPick={(id) => {
-                setSuspId(id);
-                setRigHighlight("suspension");
-              }}
-              accent={CYAN}
-              spec={`${p.suspTravelBefore}${plan.susp.travelMm}${p.suspTravelTail}${plan.susp.rearMm ? ` + ${plan.susp.rearMm} mm` : ""} · ${plan.susp.addedWeightLb} lb`}
-              note={plan.susp.note}
-              hint={p.suspHint}
-            />
+            {unlocked ? (
+              <Pick
+                label="Frame colour"
+                items={bikeColors.map((c) => ({ id: c.id, label: c.label }))}
+                value={colorId}
+                onPick={setColorId}
+                accent={FRAME}
+                hint="Illustrative finishes for the frame, forks and body parts."
+              />
+            ) : (
+              <div className="lab-fieldgroup">
+                <div className="lab-slider-top">
+                  <span className="t-kicker lab-fieldgroup-label">{p.frameColorLockLabel}</span>
+                  <span className="chip">{p.chip}</span>
+                </div>
+                <p className="muted lab-setnote">{p.frameColorLocked}</p>
+                <Link to="/passes" className="btn btn-ghost">
+                  {p.frameColorLockedCta}
+                </Link>
+              </div>
+            )}
             {kit.kind === "mid" ? (
               <Pick
                 label={p.pickers.sprocket}
@@ -773,31 +723,7 @@ export function BuildLab() {
             )}
           </Group>
 
-          <Group title={p.groups.battery}>
-            <Slider
-              label={p.ahLabel}
-              value={ampHours}
-              min={4}
-              max={e.packAhMax}
-              step={0.4}
-              digits={1}
-              unit={p.ahUnit}
-              onChange={setAmpHoursCustom}
-              hint={p.ahHint}
-              shown={`${ampHours.toFixed(1)} · ${Math.round(plan.pack.wattHours)}Wh (${p.whWord} ${Math.round(plan.pack.usableWh)}Wh)`}
-            />
-          </Group>
-
           <Group title={p.groups.ride}>
-            <Slider
-              label={p.cruiseLabel}
-              value={cruiseMph}
-              min={8}
-              max={55}
-              unit={p.speedUnit}
-              onChange={setCruiseMph}
-              hint={p.cruiseHint}
-            />
             <Slider
               label={p.weightLabel}
               value={weightLb}
@@ -811,20 +737,6 @@ export function BuildLab() {
                 setRigHighlight("frame");
               }}
               hint={`${p.weightHint} ${p.partsWeighBefore}${Math.round(plan.partsWeightLb)}${p.partsWeighTail}`}
-            />
-          </Group>
-
-          <Group title={p.groups.money}>
-            <Slider
-              label={p.budgetLabel}
-              value={budgetUsd}
-              min={600}
-              max={14000}
-              step={50}
-              unit="$"
-              accent={CYAN}
-              onChange={setBudgetUsd}
-              hint={p.budgetHint}
             />
             <button type="button" className="btn btn-ghost lab-reset" onClick={reset}>
               {p.resetCta}
@@ -842,7 +754,7 @@ export function BuildLab() {
               label={p.rigLabel}
               choices={choices}
             />
-            <RigLegend volts={plan.pack.volts} active={rigHighlight} onPick={setRigHighlight} />
+            <RigLegend active={rigHighlight} onPick={setRigHighlight} />
           </div>
           <div className="lab-reading" style={{ "--lab-status": VOLT, "--lab-ink": "var(--volt-soft)" } as CSSProperties}>
             {verdict}

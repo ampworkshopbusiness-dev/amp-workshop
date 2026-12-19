@@ -106,7 +106,9 @@ export function resolveBikeParts(choicesIn?: BuildChoices): {
   color: BikeColorChoice;
 } {
   const choices: BuildChoices = { ...BUILD_DEFAULTS, frameId: "dirt", ...(choicesIn ?? {}) };
-  if (!frames.some((f) => f.id === choices.frameId)) choices.frameId = "dirt";
+  /* Retired frames (Mini-bike, Fat tire) keep their compatible parts and show on the
+     one selectable Light Bee-style dirt / e-moto frame. */
+  if (choices.frameId !== "dirt") choices.frameId = "dirt";
   if (!tireTreads.some((t) => t.id === choices.treadId)) choices.treadId = DEFAULT_TREAD_ID;
   if (!bikeColors.some((c) => c.id === choices.colorId)) choices.colorId = DEFAULT_BIKE_COLOR_ID;
   const plan = planBuild(choices);

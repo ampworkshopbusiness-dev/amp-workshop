@@ -15,6 +15,7 @@
  * recycles actors only when they are far outside the view.
  */
 import type * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   BLOCKS,
   CHUNK_SIZE,
@@ -47,7 +48,12 @@ import {
   collidesAt,
   coreJunctionLamps,
   districtAt,
+  FWY_RAMPS,
   freewayColumnZs,
+  freewayRampColumns,
+  freewayRampT,
+  freewayRampX,
+  freewayRampY,
   freewayY,
   heightAtPoint,
   minimapData,
@@ -122,7 +128,6 @@ export function createFreeWorld(
   const tunnelMat = lambert(0x1b2028, { side: T.DoubleSide });
   const fwyMat = lambert(0x2b3340, { side: T.DoubleSide });
   const fwyDark = lambert(0x1d232c);
-  const fwySign = lambert(0x1f6b45);
   const walkMat = lambert(0x3d444f, { side: T.DoubleSide });
   const curbMat = lambert(0x535c69);
   const barrierMat = lambert(0x8a8f98);
@@ -130,11 +135,21 @@ export function createFreeWorld(
   const quayMat = lambert(0x4c535e);
   const paintMat = basic(0xd5dbe4);
   const yellowMat = basic(0xe8c14a);
-  const bldMats = [0x2a303a, 0x333a46, 0x232932, 0x3a414d, 0x2e3642, 0x3d3540].map((c) => lambert(c));
+  /* Facades: dark slate and modern mid-rises, plus brick, sandstone and glass towers. */
+  const bldMats = [
+    0x2a303a, 0x333a46, 0x232932, 0x3a414d, 0x2e3642, 0x3d3540,
+    0x5a3a32, 0x6b4a3a, 0x4a5a6e, 0x384a5e, 0x7a6a52, 0x545c66,
+  ].map((c) => lambert(c));
+  const groundBandMats = [0x1d222a, 0x2a2f37, 0x3a3530, 0x26303a].map((c) => lambert(c));
+  const corniceMats = [0x4a525c, 0x5c5348, 0x3a434e].map((c) => lambert(c));
+  const awningMats = [0x9a3b34, 0x2f6b58, 0xb08a2e, 0x35557f, 0x7a3a5e].map((c) => lambert(c));
+  const doorMat = lambert(0x141a22);
   const winMat = basic(0x7d90a5);
   const winLitMat = basic(opts.accent);
   const trunkMat = lambert(0x3c2f24);
-  const leafMats = [lambert(0x214534), lambert(0x2a5238), lambert(0x1c3b2c), lambert(0x31553a)];
+  const leafMats = [0x214534, 0x2a5238, 0x1c3b2c, 0x31553a, 0x3a5a2c, 0x274a3e].map((c) =>
+    lambert(c, { side: T.DoubleSide, flatShading: true }),
+  );
   const poleMat = lambert(0x3b414a);
   const lampMat = basic(0xfff0cc);
   const coinMat = lambert(0xffc63d, { emissive: 0x8a5c00, emissiveIntensity: 0.8 });
@@ -144,8 +159,28 @@ export function createFreeWorld(
   const stadiumMat = lambert(0x8a94a2, { side: T.DoubleSide });
   const fieldMat = lambert(0x1f4a35);
   const towerCrown = basic(opts.accent);
+  /* Parking: asphalt, bay lines and parked car finishes. */
+  const asphaltMat = lambert(0x1e232a);
+  const parkBodyMat = lambert(0xffffff);
+  const parkGlassMat = lambert(0x101a24);
+  const parkTireMat = lambert(0x12161c);
+  const PARK_COLORS = [0xa8352b, 0x2c5d8a, 0xc3c8cf, 0xb9962f, 0x2f7365, 0x454a52, 0x66508a, 0xd9d6cf, 0x8a3a2a, 0x3b4a5c].map((c) =>
+    new T.Color(c),
+  );
+  /* Landmark finishes. */
+  const brickMat = lambert(0x7a3d30);
+  const stoneMat = lambert(0x9a927f);
+  const copperMat = lambert(0x3f7a66, { metalness: 0.2 });
+  const clockFaceMat = basic(0xf1ead8);
+  const clockHandMat = basic(0x1a1f26);
+  const skylineMat = lambert(0x1a2533);
+  const cloudMat = basic(0xffffff, { transparent: true, opacity: 0.32, depthWrite: false, fog: false });
   const trunkGeo = trackGeo(new T.CylinderGeometry(0.22, 0.32, 3.2, 6));
   const leafGeo = trackGeo(new T.ConeGeometry(1.7, 3.6, 7));
+  const leafHighGeo = trackGeo(buildLeafyCanopy(T));
+  const clockFaceGeo = trackGeo(new T.CircleGeometry(1, 26));
+  const parkWheelGeo = trackGeo(new T.CylinderGeometry(0.32, 0.32, 0.22, 10));
+  parkWheelGeo.rotateX(Math.PI / 2);
   const poleGeo = trackGeo(new T.CylinderGeometry(0.08, 0.11, 5.2, 6));
   const coinGeo = trackGeo(new T.CylinderGeometry(0.26, 0.26, 0.06, 12));
   coinGeo.rotateX(Math.PI / 2);
@@ -229,10 +264,16 @@ export function createFreeWorld(
       fragmentShader: `varying vec3 vDir; uniform vec3 topColor; uniform vec3 midColor; uniform vec3 horizonColor; uniform vec3 glowColor;
         void main(){
           float h = clamp(vDir.y, -0.15, 1.0);
-          vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.28, h));
-          col = mix(col, topColor, smoothstep(0.22, 0.8, h));
-          float glow = pow(max(0.0, 1.0 - abs(h) * 5.0), 2.0) * (0.35 + 0.35 * max(0.0, vDir.x));
-          col = mix(col, glowColor, clamp(glow * 0.55, 0.0, 0.55));
+          /* Three-stop gradient with a hazy horizon band. */
+          vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.16, h));
+          col = mix(col, midColor * 1.06, smoothstep(0.10, 0.34, h));
+          col = mix(col, topColor, smoothstep(0.26, 0.86, h));
+          /* Warm glow low on the horizon toward +x, fading out with height. */
+          float side = max(0.0, vDir.x * 0.75 + vDir.z * 0.35);
+          float glow = pow(max(0.0, 1.0 - abs(h) * 5.5), 2.2) * (0.22 + 0.78 * side);
+          col = mix(col, glowColor, clamp(glow * 0.6, 0.0, 0.6));
+          /* Soft zenith falloff so the top is never a flat colour. */
+          col *= 1.0 - 0.12 * smoothstep(0.55, 1.0, h);
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
@@ -289,25 +330,64 @@ export function createFreeWorld(
       trackGeo(new T.ConeGeometry(62, 46, 6, 1)),
       trackGeo(new T.ConeGeometry(36, 24, 5, 1)),
     ];
-    const hillMats = [lambert(0x1b2a33), lambert(0x20313a), lambert(0x16242d)];
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + hash(seed, i, 1, 91) * 0.28;
-      const r = 250 + hash(seed, i, 2, 92) * 90;
+    const hillMats = [lambert(0x1b2a33), lambert(0x20313a), lambert(0x16242d), lambert(0x243640)];
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2 + hash(seed, i, 1, 91) * 0.24;
+      const r = 250 + hash(seed, i, 2, 92) * 95;
       const h = hillGeos[Math.floor(hash(seed, i, 4, 93) * hillGeos.length) % hillGeos.length];
       const hill = new T.Mesh(h, hillMats[i % hillMats.length]);
-      const scale = 1.1 + hash(seed, i, 5, 94) * 0.8;
-      hill.scale.set(scale, scale * (0.85 + hash(seed, i, 6, 95) * 0.5), scale);
-      hill.position.set(Math.cos(a) * r, 5, Math.sin(a) * r);
+      const scale = 1.15 + hash(seed, i, 5, 94) * 0.95;
+      hill.scale.set(scale * 1.15, scale * (0.8 + hash(seed, i, 6, 95) * 0.75), scale);
+      hill.position.set(Math.cos(a) * r, 4, Math.sin(a) * r);
       hill.rotation.y = hash(seed, i, 7, 96) * Math.PI;
       skyRoot.add(hill);
     }
+    /* Distant skyline silhouettes ringing the city: a far-off downtown cluster. */
+    {
+      const n = 72;
+      const skyline = new T.InstancedMesh(unitBox, skylineMat, n);
+      skyline.frustumCulled = false;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + hash(seed, i, 8, 111) * 0.06;
+        const cluster = 0.55 + 0.45 * Math.sin(a * 2.0 + 0.8);
+        const r = 300 + hash(seed, i, 9, 112) * 42;
+        const w = 9 + hash(seed, i, 10, 113) * 13;
+        const h = 14 + hash(seed, i, 11, 114) * (26 + 46 * cluster);
+        const d = 9 + hash(seed, i, 12, 115) * 12;
+        dummy.position.set(Math.cos(a) * r, h / 2 - 0.5, Math.sin(a) * r);
+        dummy.rotation.set(0, -a, 0);
+        dummy.scale.set(w, h, d);
+        dummy.updateMatrix();
+        skyline.setMatrixAt(i, dummy.matrix);
+      }
+      skyline.instanceMatrix.needsUpdate = true;
+      skyRoot.add(skyline);
+    }
+    /* Soft cloud banks for the day look. */
+    const clouds = new T.Group();
+    {
+      const cloudGeo = trackGeo(new T.SphereGeometry(16, 10, 6));
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + hash(seed, i, 20, 121) * 0.4;
+        const r = 230 + hash(seed, i, 21, 122) * 90;
+        const cloud = new T.Mesh(cloudGeo, cloudMat);
+        cloud.position.set(Math.cos(a) * r, 80 + hash(seed, i, 22, 123) * 60, Math.sin(a) * r);
+        cloud.scale.set(1.6 + hash(seed, i, 23, 124) * 1.4, 0.32 + hash(seed, i, 24, 125) * 0.2, 0.9 + hash(seed, i, 25, 126) * 0.7);
+        cloud.rotation.y = hash(seed, i, 26, 127) * Math.PI;
+        clouds.add(cloud);
+      }
+      clouds.visible = false;
+      skyRoot.add(clouds);
+    }
     applyDaylight = (day: boolean) => {
-      skyMat.uniforms.topColor.value.setHex(day ? 0x2a67b0 : 0x060d1c);
-      skyMat.uniforms.midColor.value.setHex(day ? 0x6fa3d8 : 0x142238);
-      skyMat.uniforms.horizonColor.value.setHex(day ? 0xcfe0ee : 0x4a5568);
-      skyMat.uniforms.glowColor.value.setHex(day ? 0xfff3cf : 0xd9a066);
+      skyMat.uniforms.topColor.value.setHex(day ? 0x1f5cae : 0x060d1c);
+      skyMat.uniforms.midColor.value.setHex(day ? 0x6aa3de : 0x142238);
+      skyMat.uniforms.horizonColor.value.setHex(day ? 0xd8e6f0 : 0x4a5568);
+      skyMat.uniforms.glowColor.value.setHex(day ? 0xfff6d8 : 0xd9a066);
       stars.visible = !day;
       moon.visible = !day;
+      clouds.visible = day;
+      (skylineMat as THREE.MeshLambertMaterial).color.setHex(day ? 0x4d6a8a : 0x1a2533);
       waterMat.emissiveIntensity = day ? 0.12 : 0.4;
     };
   }
@@ -360,6 +440,111 @@ export function createFreeWorld(
     const mesh = new T.Mesh(geo, mat);
     parent.add(mesh);
     return mesh;
+  };
+
+  /** Like surfaceStrip, but each point carries its own centre x and half width (ramp ribbons). */
+  const ribbon = (
+    points: { x: number; z: number; y: number; hw: number }[],
+    mat: THREE.Material,
+    parent: THREE.Object3D = worldRoot,
+  ) => {
+    if (points.length < 2) return null;
+    const pos: number[] = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = points[i];
+      const b = points[i + 1];
+      pos.push(
+        a.x - a.hw, a.y, a.z, a.x + a.hw, a.y, a.z, b.x + b.hw, b.y, b.z,
+        a.x - a.hw, a.y, a.z, b.x + b.hw, b.y, b.z, b.x - b.hw, b.y, b.z,
+      );
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    ownedWorld.push(geo);
+    const mesh = new T.Mesh(geo, mat);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  /* Painted road sign faces (retroreflective look: unlit basic material). */
+  const makeSignMat = (
+    lines: { text: string; size?: number }[],
+    opts: { bg: string; fg?: string; border?: string },
+  ): THREE.Material => {
+    const cvs = document.createElement("canvas");
+    cvs.width = 512;
+    cvs.height = 192;
+    const ctx = cvs.getContext("2d");
+    if (!ctx) return lambert(0x1f6b45);
+    ctx.fillStyle = opts.bg;
+    ctx.fillRect(0, 0, 512, 192);
+    if (opts.border) {
+      ctx.strokeStyle = opts.border;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(10, 10, 492, 172);
+    }
+    ctx.fillStyle = opts.fg ?? "#f4f7fa";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const n = lines.length;
+    lines.forEach((ln, i) => {
+      const size = ln.size ?? (n === 1 ? 92 : n === 2 ? 66 : 50);
+      ctx.font = `700 ${size}px Arial, Helvetica, sans-serif`;
+      ctx.fillText(ln.text, 256, (192 / (n + 1)) * (i + 1));
+    });
+    const tex = new T.CanvasTexture(cvs);
+    tex.colorSpace = T.SRGBColorSpace;
+    const mat = new T.MeshBasicMaterial({ map: tex, toneMapped: false });
+    ownedWorld.push(tex, mat);
+    return mat;
+  };
+  const GREEN = "#1d6a45";
+  const signMat = {
+    fwyEast: makeSignMat([{ text: "FREEWAY EAST" }, { text: "EXIT 12 - 1 MILE", size: 52 }], { bg: GREEN, border: "#f4f7fa" }),
+    fwyEastSb: makeSignMat([{ text: "FREEWAY EAST" }, { text: "EXIT 11 - 1 MILE", size: 52 }], { bg: GREEN, border: "#f4f7fa" }),
+    onRampNb: makeSignMat([{ text: "ON RAMP" }, { text: "FREEWAY EAST", size: 56 }], { bg: GREEN }),
+    onRampSb: makeSignMat([{ text: "ON RAMP" }, { text: "FREEWAY EAST", size: 56 }], { bg: GREEN }),
+    exitNb: makeSignMat([{ text: "EXIT 12 >" }, { text: "RIVERSIDE", size: 54 }], { bg: GREEN, border: "#f4f7fa" }),
+    exitSb: makeSignMat([{ text: "EXIT 11 >" }, { text: "CANAL ST", size: 54 }], { bg: GREEN, border: "#f4f7fa" }),
+    rampNb: makeSignMat([{ text: "EXIT 25" }], { bg: "#e8c14a", fg: "#15191f", border: "#15191f" }),
+    rampSb: makeSignMat([{ text: "EXIT 20" }], { bg: "#e8c14a", fg: "#15191f", border: "#15191f" }),
+    chevron: makeSignMat([{ text: "> > >", size: 96 }], { bg: "#e8c14a", fg: "#15191f" }),
+  };
+  const signGeo = trackGeo(new T.PlaneGeometry(1, 1));
+  const addSignFace = (
+    parent: THREE.Object3D,
+    mat: THREE.Material,
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    z: number,
+    facing: 1 | -1,
+  ) => {
+    const m = new T.Mesh(signGeo, mat);
+    m.scale.set(w, h, 1);
+    m.position.set(x, y, z);
+    if (facing < 0) m.rotation.y = Math.PI;
+    parent.add(m);
+    return m;
+  };
+  /** Overhead gantry: two posts, a beam and one green sign plate facing oncoming traffic. */
+  const addGantry = (
+    xc: number,
+    z: number,
+    topY: number,
+    halfSpan: number,
+    facing: 1 | -1,
+    mat: THREE.Material,
+    plateW = 4.8,
+    plateH = 1.85,
+    plateDx = 0,
+  ) => {
+    const postH = topY + 5.6;
+    for (const s of [-1, 1]) addBox(worldRoot, 0.2, postH, 0.2, poleMat, xc + s * halfSpan, postH / 2, z);
+    addBox(worldRoot, halfSpan * 2 + 0.3, 0.16, 0.16, poleMat, xc, topY + 5.55, z);
+    addSignFace(worldRoot, mat, plateW, plateH, xc + plateDx, topY + 4.5, z + facing * 0.1, facing);
   };
 
   /* ---------------------------------------------------------------- road network (instanced) */
@@ -537,21 +722,41 @@ export function createFreeWorld(
     }
   }
 
-  /* ---------------------------------------------------------------- freeway viaduct */
+  /* ---------------------------------------------------------------- freeway viaduct + ramps */
+  /** True while a ramp on `side` overlaps the deck at deck height (no deck rail there). */
+  const rampMergesAt = (side: number, z: number): boolean => {
+    for (const r of FWY_RAMPS) {
+      if (r.side !== side) continue;
+      const t = freewayRampT(r, z);
+      if (t === null) continue;
+      const deckEdge = Math.abs(freewayRampX(r, t) - FREEWAY.x) - r.halfW;
+      if (deckEdge <= FREEWAY.halfW - 0.05) return true;
+    }
+    return false;
+  };
   {
     const F = FREEWAY;
     const pts: { x: number; z: number; y: number }[] = [];
-    for (let z = F.z0; z <= F.z1 + 0.01; z += 8) {
+    for (let z = F.z0; z <= F.z1 + 0.01; z += 4) {
       const zc = Math.min(F.z1, z);
       pts.push({ x: F.x, z: zc, y: freewayY(zc)! });
     }
     surfaceStrip(pts, F.halfW, fwyMat, "z");
-    /* Deck edge fascia (girder) and guard rails. */
+    /* Deck edge fascia (girder) and guard rails; rails leave a gap where a ramp merges. */
     for (const side of [-1, 1]) {
       const fascia = pts.map((p) => ({ x: p.x + side * (F.halfW + 0.2), z: p.z, y: p.y - 0.28 }));
       surfaceStrip(fascia, 0.32, barrierMat, "z");
       const rail = pts.map((p) => ({ x: p.x + side * (F.halfW - 0.12), z: p.z, y: p.y + 0.62 }));
-      surfaceStrip(rail, 0.13, barrierMat, "z");
+      let run: typeof rail = [];
+      const flush = () => {
+        if (run.length > 1) surfaceStrip(run, 0.13, barrierMat, "z");
+        run = [];
+      };
+      for (const p of rail) {
+        if (rampMergesAt(side, p.z)) flush();
+        else run.push(p);
+      }
+      flush();
     }
     /* Underside girder so the deck reads as a solid structure from below. */
     const under = pts.map((p) => ({ x: p.x, z: p.z, y: p.y - 0.42 }));
@@ -566,23 +771,73 @@ export function createFreeWorld(
         pushMark(paintMarks, F.x + 3.8, y + 0.036, z, 0.13, 0.02, 2.4);
       }
     }
-    /* Support columns under the elevated part. */
+    /* Support columns under the elevated part, with crossheads carrying the deck. */
     for (const z of freewayColumnZs()) {
-      const h = (freewayY(z) ?? 8) - 0.5;
+      const h = (freewayY(z) ?? F.height) - 0.5;
       for (const side of [-1, 1]) {
         addBox(worldRoot, 0.9, h, 0.9, barrierMat, F.x + side * (F.halfW - 1.2), h / 2, z);
       }
+      addBox(worldRoot, F.halfW * 2 - 1.2, 0.45, 0.8, barrierMat, F.x, h + 0.12, z);
     }
-    /* Overhead sign gantry at the start of the full-height deck. */
-    const gz = F.flat0 - 10;
-    const gy = freewayY(gz)!;
-    for (const side of [-1, 1]) {
-      addBox(worldRoot, 0.18, 6.0, 0.18, poleMat, F.x + side * (F.halfW + 0.5), gy + 3.0, gz);
+  }
+  /* Dedicated on-ramps and off-ramps: a one-lane ribbon that climbs beside the deck. */
+  for (const r of FWY_RAMPS) {
+    const rampPts: { x: number; z: number; y: number; hw: number }[] = [];
+    const steps = 32;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const z = r.gradeZ + t * (r.deckZ - r.gradeZ);
+      rampPts.push({ x: freewayRampX(r, t), z, y: freewayRampY(r, t), hw: r.halfW });
     }
-    addBox(worldRoot, F.halfW * 2 + 1.4, 0.16, 0.16, poleMat, F.x, gy + 6.0, gz);
-    addBox(worldRoot, 3.6, 1.7, 0.08, fwySign, F.x, gy + 5.2, gz);
-    addBox(worldRoot, 3.0, 0.16, 0.05, paintMat, F.x, gy + 5.6, gz + 0.07);
-    addBox(worldRoot, 2.2, 0.12, 0.05, paintMat, F.x - 0.3, gy + 5.05, gz + 0.07);
+    ribbon(rampPts, fwyMat);
+    ribbon(rampPts.map((p) => ({ ...p, y: p.y - 0.4, hw: p.hw - 0.15 })), fwyDark);
+    for (const s of [-1, 1]) {
+      ribbon(rampPts.map((p) => ({ x: p.x + s * (p.hw + 0.16), z: p.z, y: p.y - 0.26, hw: 0.28 })), barrierMat);
+      ribbon(rampPts.map((p) => ({ x: p.x + s * (p.hw - 0.34), z: p.z, y: p.y + 0.03, hw: 0.08 })), paintMat);
+      /* The inner rail stops where the ramp joins the deck. */
+      const railPts = rampPts
+        .filter((p) => !(s === -r.side && rampMergesAt(r.side, p.z)))
+        .map((p) => ({ x: p.x + s * (p.hw - 0.1), z: p.z, y: p.y + 0.62, hw: 0.12 }));
+      ribbon(railPts, barrierMat);
+    }
+  }
+  /* Support columns under the ramps. */
+  for (const c of freewayRampColumns()) {
+    const h = c.y - 0.45;
+    addBox(worldRoot, 0.8, h, 0.8, barrierMat, c.x, h / 2, c.z);
+  }
+  /* Freeway signs: on-ramp gantries, advance signs on the deck and exit boards. */
+  {
+    const F = FREEWAY;
+    const rampAt = (id: string, t: number) => {
+      const r = FWY_RAMPS.find((x) => x.id === id)!;
+      return { x: freewayRampX(r, t), z: r.gradeZ + t * (r.deckZ - r.gradeZ), y: freewayRampY(r, t), r };
+    };
+    /* Northbound (traffic heads +z, signs face -z). */
+    const nbOn = rampAt("nb-on", 0.16);
+    addGantry(nbOn.x, nbOn.z, nbOn.y, nbOn.r.halfW + 0.45, -1, signMat.onRampNb, 4.2, 1.7);
+    addGantry(F.x, F.flat0 - 10, freewayY(F.flat0 - 10)!, F.halfW + 0.35, -1, signMat.fwyEast, 5.0, 1.9);
+    addGantry(F.x, 172, freewayY(172)!, F.halfW + 0.35, -1, signMat.exitNb, 5.0, 1.9, -3.6);
+    const nbOff = rampAt("nb-off", 0.36);
+    addGantry(nbOff.x, nbOff.z, nbOff.y, nbOff.r.halfW + 0.45, -1, signMat.rampNb, 3.4, 1.4);
+    /* Southbound (traffic heads -z, signs face +z). */
+    const sbOn = rampAt("sb-on", 0.16);
+    addGantry(sbOn.x, sbOn.z, sbOn.y, sbOn.r.halfW + 0.45, 1, signMat.onRampSb, 4.2, 1.7);
+    addGantry(F.x, F.flat1 - 20, freewayY(F.flat1 - 20)!, F.halfW + 0.35, 1, signMat.fwyEastSb, 5.0, 1.9);
+    addGantry(F.x, 16, freewayY(16)!, F.halfW + 0.35, 1, signMat.exitSb, 5.0, 1.9, 3.6);
+    const sbOff = rampAt("sb-off", 0.36);
+    addGantry(sbOff.x, sbOff.z, sbOff.y, sbOff.r.halfW + 0.45, 1, signMat.rampSb, 3.4, 1.4);
+    /* Yellow chevron boards at each ramp mouth. */
+    for (const r of FWY_RAMPS) {
+      const t = 0.04;
+      const z = r.gradeZ + t * (r.deckZ - r.gradeZ);
+      const xc = freewayRampX(r, t);
+      const y = freewayRampY(r, t);
+      const facing: 1 | -1 = r.deckZ > r.gradeZ ? -1 : 1;
+      const cx = xc - r.side * (r.halfW + 1.1);
+      addBox(worldRoot, 0.12, 2.2, 0.12, poleMat, cx, y + 1.1, z);
+      addSignFace(worldRoot, signMat.chevron, 2.1, 0.9, cx, y + 1.75, z + facing * 0.08, facing);
+    }
   }
 
   /* Bake the static instanced layers. */
@@ -606,8 +861,13 @@ export function createFreeWorld(
   interface Chunk {
     root: THREE.Group;
     key: number;
+    bx: number;
+    bz: number;
     inst: { dispose(): void }[];
     geos: { dispose(): void }[];
+    /* Canopy level of detail: leafy near the rider, cheap cone canopy further out. */
+    leafHi: THREE.InstancedMesh;
+    leafLo: THREE.InstancedMesh;
   }
   const chunks = new Map<number, Chunk>();
   const chunksRoot = new T.Group();
@@ -621,6 +881,13 @@ export function createFreeWorld(
     list.push(dummy.matrix.clone());
   };
 
+  /* Generic shop sign faces, drawn once and reused on ground floors across the city. */
+  const shopSignMats = [
+    ["CAFE", "#7a2f28"], ["MARKET", "#1f5a45"], ["BOOKS", "#2c4c74"], ["CYCLES", "#3b3f47"],
+    ["HARDWARE", "#6b4a1e"], ["PHARMACY", "#1f5e5e"], ["DINER", "#8a3a2a"], ["LAUNDRY", "#2f5f7a"],
+    ["STUDIO", "#4a3a66"], ["GARAGE", "#43372c"], ["BAKERY", "#7a5a1e"], ["OPTICS", "#2a4a5a"],
+  ].map(([text, bg]) => makeSignMat([{ text, size: 78 }], { bg, border: "#f4f7fa" }));
+
   const buildChunk = (bx: number, bz: number): Chunk => {
     const key = bx * 100 + bz;
     const root = new T.Group();
@@ -633,21 +900,63 @@ export function createFreeWorld(
     const winLit: Matrix4[] = [];
     const winDark: Matrix4[] = [];
     const trunks: Matrix4[] = [];
-    const leaves: Matrix4[] = [];
+    const leavesHigh: Matrix4[] = [];
+    const leavesLow: Matrix4[] = [];
     const tufts: Matrix4[] = [];
 
     const addBuilding = (px: number, pz: number, w: number, d: number, h: number, matIdx: number, maxRows: number) => {
-      const mat = bldMats[Math.abs(matIdx) % bldMats.length];
+      const mi = Math.abs(matIdx) % bldMats.length;
+      const mat = bldMats[mi];
       addBox(root, w, h, d, mat, px, h / 2, pz);
-      addBox(root, w + 0.5, 0.45, d + 0.5, bldMats[(Math.abs(matIdx) + 1) % bldMats.length], px, h + 0.22, pz);
+      addBox(root, w + 0.5, 0.45, d + 0.5, corniceMats[mi % corniceMats.length], px, h + 0.22, pz);
+      /* Ground floor band in a contrasting finish. */
+      addBox(root, w + 0.28, 3.1, d + 0.28, groundBandMats[mi % groundBandMats.length], px, 1.55, pz);
       if (h > 16) {
-        addBox(root, w * 0.32, 1.6, d * 0.32, bldMats[(Math.abs(matIdx) + 2) % bldMats.length], px + w * 0.12, h + 1.2, pz - d * 0.1);
+        addBox(root, w * 0.32, 1.6, d * 0.32, bldMats[(mi + 2) % bldMats.length], px + w * 0.12, h + 1.2, pz - d * 0.1);
       }
-      const rows = Math.min(high ? maxRows : Math.max(1, Math.floor(maxRows / 2)), Math.max(1, Math.floor(h / 4.4)));
+      /* Roof plant on taller blocks. */
+      if (h > 10) {
+        const acN = 1 + Math.floor(hash(seed, bx * 3 + Math.round(px), bz * 5 + Math.round(pz), 61) * 3);
+        for (let k = 0; k < acN; k++) {
+          const axm = px + (hash(seed, k + Math.round(px), Math.round(pz), 62) - 0.5) * w * 0.6;
+          const azm = pz + (hash(seed, k, Math.round(px + pz), 63) - 0.5) * d * 0.6;
+          addBox(root, 1.8, 1.1, 1.5, corniceMats[(mi + k) % corniceMats.length], axm, h + 0.95, azm);
+        }
+      }
+      /* Entrance, awning, shop sign and shop windows on one street-facing ground floor side. */
+      const front = Math.floor(hash(seed, bx * 7 + Math.round(px), bz * 3 + Math.round(pz), 64) * 4);
+      const span = front < 2 ? w : d;
+      const faceOut = front === 0 ? [0, 1] : front === 1 ? [0, -1] : front === 2 ? [1, 0] : [-1, 0];
+      const faceRy = [0, Math.PI, Math.PI / 2, -Math.PI / 2][front];
+      const put = (m: THREE.Material, bw: number, bh: number, bd: number, u: number, y: number, out: number) => {
+        const qx = px + faceOut[0] * ((front >= 2 ? w : d) / 2 + out) + (front < 2 ? u : 0);
+        const qz = pz + faceOut[1] * ((front < 2 ? d : w) / 2 + out) + (front >= 2 ? u : 0);
+        return addBox(root, bw, bh, bd, m, qx, y, qz, 0, faceRy, 0);
+      };
+      const doorU = (hash(seed, Math.round(px), Math.round(pz), 65) - 0.5) * span * 0.36;
+      put(doorMat, 1.9, 2.5, 0.24, doorU, 1.25, 0.12);
+      put(awningMats[Math.abs(Math.round(px + pz * 3)) % awningMats.length], 3.3, 0.18, 1.15, doorU, 2.98, 0.52);
+      put(
+        shopSignMats[Math.abs(Math.round(px * 3 + pz * 5 + mi)) % shopSignMats.length],
+        Math.min(4.6, span * 0.55),
+        0.78,
+        0.16,
+        doorU,
+        4.05,
+        0.1,
+      );
+      for (const off of [-1, 1]) {
+        const u = doorU + off * Math.min(4.8, span * 0.3);
+        if (Math.abs(u) < span / 2 - 1.9) {
+          const litW = hash(seed, Math.round(px) + off * 3, Math.round(pz) + front, 66) > 0.5;
+          put(litW ? winLitMat : winMat, 2.5, 1.85, 0.14, u, 1.95, 0.11);
+        }
+      }
+      const rows = Math.min(high ? maxRows : Math.max(1, Math.floor(maxRows / 2)), Math.max(1, Math.floor((h - 4.2) / 4.0)));
       const colsX = Math.max(1, Math.min(7, Math.floor(w / 3.6)));
       const colsZ = Math.max(1, Math.min(7, Math.floor(d / 3.6)));
       for (let r = 0; r < rows; r++) {
-        const wy = 2.4 + r * 4.0;
+        const wy = 5.4 + r * 4.0;
         if (wy > h - 1) break;
         for (let c = 0; c < colsX; c++) {
           const pxw = px + (c - (colsX - 1) / 2) * (w / colsX);
@@ -665,6 +974,88 @@ export function createFreeWorld(
         }
       }
     };
+
+    /* Surface parking lots: asphalt, painted bays, parked cars and a lot sign. */
+    if (plan.kind === "parking" && plan.parking) {
+      const L = plan.parking;
+      const lw = L.x2 - L.x1;
+      const ld = L.z2 - L.z1;
+      addBox(root, lw + 1.0, 0.06, ld + 0.8, asphaltMat, (L.x1 + L.x2) / 2, 0.035, (L.z1 + L.z2) / 2);
+      addBox(root, lw + 1.0, 0.22, 0.32, curbMat, (L.x1 + L.x2) / 2, 0.11, L.z2 + 0.5);
+      const bayMarks: Matrix4[] = [];
+      for (const b of plan.bays) {
+        const s = b.yaw > 0 ? 1 : -1;
+        pushMark(bayMarks, b.x - 1.45, 0.07, b.z, 0.1, 0.02, 5.2);
+        pushMark(bayMarks, b.x + 1.45, 0.07, b.z, 0.1, 0.02, 5.2);
+        pushMark(bayMarks, b.x, 0.07, b.z + s * 2.6, 2.9, 0.02, 0.1);
+      }
+      bakeMarks(root, bayMarks, paintMat, unitBox, inst);
+      const cars = plan.parkedCars;
+      if (cars.length) {
+        const bodies = new T.InstancedMesh(unitBox, parkBodyMat, cars.length);
+        const cabins = new T.InstancedMesh(unitBox, parkBodyMat, cars.length);
+        const glasses = new T.InstancedMesh(unitBox, parkGlassMat, cars.length);
+        const wheels = new T.InstancedMesh(parkWheelGeo, parkTireMat, cars.length * 4);
+        bodies.frustumCulled = false;
+        cabins.frustumCulled = false;
+        glasses.frustumCulled = false;
+        wheels.frustumCulled = false;
+        let wi = 0;
+        for (let i = 0; i < cars.length; i++) {
+          const c = cars[i];
+          const variant = c.variant % 4;
+          const len = variant === 3 ? 5.0 : variant === 2 ? 4.45 : 4.25;
+          const wid = variant === 3 ? 1.95 : variant === 2 ? 1.86 : 1.76;
+          const bodyH = variant === 3 ? 1.15 : variant === 2 ? 0.8 : 0.62;
+          const bodyY = 0.34 + bodyH / 2;
+          const cabLen = variant === 3 ? len - 1.2 : variant === 2 ? 2.9 : 2.0;
+          const cabH = variant === 3 ? 1.0 : variant === 2 ? 0.7 : 0.56;
+          const cabY = bodyY + bodyH / 2 + cabH / 2 - 0.02;
+          const az = c.yaw > 0 ? -1 : 1;
+          dummy.rotation.set(0, c.yaw, 0);
+          dummy.position.set(c.x, bodyY, c.z);
+          dummy.scale.set(len, bodyH, wid);
+          dummy.updateMatrix();
+          bodies.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(c.x, cabY, c.z - 0.25 * az);
+          dummy.scale.set(cabLen, cabH, wid - 0.12);
+          dummy.updateMatrix();
+          cabins.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(c.x, cabY + 0.02, c.z - 0.25 * az);
+          dummy.scale.set(cabLen * 0.82, cabH * 0.6, wid + 0.02);
+          dummy.updateMatrix();
+          glasses.setMatrixAt(i, dummy.matrix);
+          const col = PARK_COLORS[c.color % PARK_COLORS.length];
+          bodies.setColorAt(i, col);
+          cabins.setColorAt(i, col);
+          const wx = len * 0.31;
+          const wz = wid / 2 - 0.04;
+          for (const sx of [-wx, wx]) {
+            for (const sz of [-wz, wz]) {
+              dummy.position.set(c.x + sz, 0.32, c.z + az * sx);
+              dummy.rotation.set(0, c.yaw, 0);
+              dummy.scale.set(1, 1, 1);
+              dummy.updateMatrix();
+              wheels.setMatrixAt(wi++, dummy.matrix);
+            }
+          }
+        }
+        if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
+        if (cabins.instanceColor) cabins.instanceColor.needsUpdate = true;
+        bodies.instanceMatrix.needsUpdate = true;
+        cabins.instanceMatrix.needsUpdate = true;
+        glasses.instanceMatrix.needsUpdate = true;
+        wheels.instanceMatrix.needsUpdate = true;
+        root.add(bodies);
+        root.add(cabins);
+        root.add(glasses);
+        root.add(wheels);
+        inst.push(bodies, cabins, glasses, wheels);
+      }
+      /* Lot sign post at the entrance. */
+      addBox(root, 0.14, 3.0, 0.14, poleMat, L.x1 + 1.6, 1.5, L.z1 - 1.2);
+      addBox(root, 0.9, 0.9, 0.08, towerCrown, L.x1 + 1.6, 3.3, L.z1 - 1.2);
+    }
 
     if (plan.kind === "dirt") {
       const lot = DIRT_LOTS[0];
@@ -741,6 +1132,97 @@ export function createFreeWorld(
         addBox(root, 0.35, 20, 0.35, poleMat, sx + ox, 10, sz + oz);
         addBox(root, 3.2, 1.6, 0.5, lampMat, sx + ox, 20.2, sz + oz);
       }
+    } else if (plan.kind === "clockpark") {
+      /* Landmark: a brick clock tower with four faces, a copper roof and a lit finial. */
+      const tx = cx;
+      const tz = cz;
+      addBox(root, 34, 0.05, 34, walkMat, tx, 0.03, tz);
+      addBox(root, 7.4, 1.1, 7.4, stoneMat, tx, 0.55, tz);
+      addBox(root, 4.6, 17.0, 4.6, brickMat, tx, 9.6, tz);
+      addBox(root, 5.4, 0.5, 5.4, stoneMat, tx, 12.0, tz);
+      addBox(root, 6.2, 1.3, 6.2, stoneMat, tx, 18.6, tz);
+      addBox(root, 5.8, 5.2, 5.8, stoneMat, tx, 21.9, tz);
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        const face = new T.Mesh(clockFaceGeo, clockFaceMat);
+        face.scale.setScalar(1.9);
+        face.position.set(tx + Math.sin(a) * 2.96, 22.1, tz + Math.cos(a) * 2.96);
+        face.rotation.y = a;
+        root.add(face);
+        const handH = addBox(root, 0.14, 0.95, 0.06, clockHandMat, tx + Math.sin(a) * 3.06, 22.35, tz + Math.cos(a) * 3.06, 0, a, 0);
+        const handM = addBox(root, 0.68, 0.11, 0.06, clockHandMat, tx + Math.sin(a) * 3.06 + Math.cos(a) * 0.26, 22.05, tz + Math.cos(a) * 3.06 - Math.sin(a) * 0.26, 0, a, 0);
+        void handH;
+        void handM;
+      }
+      const clockRoofGeo = new T.ConeGeometry(4.7, 4.6, 4);
+      geos.push(clockRoofGeo);
+      const clockRoof = new T.Mesh(clockRoofGeo, copperMat);
+      clockRoof.rotation.y = Math.PI / 4;
+      clockRoof.position.set(tx, 26.8, tz);
+      root.add(clockRoof);
+      addBox(root, 0.3, 2.6, 0.3, towerCrown, tx, 30.4, tz);
+    } else if (plan.kind === "hall") {
+      /* Landmark: a domed campus hall with a six-column portico. */
+      addBox(root, 40, 0.5, 33, stoneMat, cx, 0.25, cz);
+      addBox(root, 34, 12, 22, stoneMat, cx, 6.5, cz);
+      addBox(root, 35.4, 0.8, 23.4, corniceMats[1], cx, 12.9, cz);
+      const colGeo = new T.CylinderGeometry(0.62, 0.74, 9.0, 10);
+      geos.push(colGeo);
+      for (let i = 0; i < 6; i++) {
+        const col = new T.Mesh(colGeo, stoneMat);
+        col.position.set(cx - 11 + i * 4.4, 5.7, cz - 13.2);
+        root.add(col);
+      }
+      addBox(root, 25, 1.5, 3.6, stoneMat, cx, 10.9, cz - 13.2);
+      addBox(root, 24.6, 2.4, 1.4, corniceMats[1], cx, 12.6, cz - 13.4);
+      for (let s = 0; s < 3; s++) addBox(root, 27 - s * 1.4, 0.42, 1.1, stoneMat, cx, 0.24 + s * 0.4, cz - 16.6 + s * 1.0);
+      /* Dark entrance doors. */
+      addBox(root, 4.6, 4.2, 0.2, doorMat, cx, 3.4, cz - 11.15);
+      addBox(root, 5.6, 0.5, 0.4, corniceMats[1], cx, 5.75, cz - 11.2);
+      /* Drum, copper dome, lantern and accent finial. */
+      const drumGeo = new T.CylinderGeometry(8.6, 8.8, 3.6, 18);
+      geos.push(drumGeo);
+      const drum = new T.Mesh(drumGeo, stoneMat);
+      drum.position.set(cx, 15.0, cz);
+      root.add(drum);
+      const domeGeo = new T.SphereGeometry(8.4, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+      geos.push(domeGeo);
+      const dome = new T.Mesh(domeGeo, copperMat);
+      dome.position.set(cx, 16.8, cz);
+      root.add(dome);
+      const lanternGeo = new T.CylinderGeometry(1.4, 1.6, 2.6, 10);
+      geos.push(lanternGeo);
+      const lantern = new T.Mesh(lanternGeo, stoneMat);
+      lantern.position.set(cx, 26.6, cz);
+      root.add(lantern);
+      addBox(root, 0.32, 3.0, 0.32, towerCrown, cx, 29.4, cz);
+    } else if (plan.kind === "works") {
+      /* Landmark: a brick factory with sawtooth roofs and a tall banded chimney. */
+      const fx = cx - 4;
+      const fz = cz + 2;
+      addBox(root, 32, 9.6, 22, brickMat, fx, 4.8, fz);
+      addBox(root, 32.8, 0.5, 22.8, corniceMats[0], fx, 9.85, fz);
+      for (let i = 0; i < 5; i++) {
+        const px2 = fx - 11.2 + i * 5.6;
+        addBox(root, 5.4, 0.24, 22.2, groundBandMats[0], px2, 11.0, fz, 0, 0, 0.66);
+        addBox(root, 0.9, 2.3, 22.0, bldMats[2], px2 + 2.0, 11.1, fz);
+      }
+      /* Tall industrial windows along the south face. */
+      for (let i = 0; i < 7; i++) {
+        addBox(root, 2.2, 4.2, 0.14, winMat, fx - 12 + i * 4.0, 5.4, fz - 11.08);
+      }
+      addBox(root, 5.4, 4.6, 0.2, doorMat, fx, 2.8, fz - 11.1);
+      const chX = cx + 15;
+      const chZ = cz - 9;
+      const chGeo = new T.CylinderGeometry(1.7, 2.2, 30, 14);
+      geos.push(chGeo);
+      const ch = new T.Mesh(chGeo, brickMat);
+      ch.position.set(chX, 15, chZ);
+      root.add(ch);
+      addBox(root, 4.4, 0.8, 4.4, corniceMats[0], chX, 8.5, chZ);
+      addBox(root, 4.2, 0.8, 4.2, corniceMats[0], chX, 18.5, chZ);
+      addBox(root, 4.1, 0.8, 4.1, corniceMats[0], chX, 26.5, chZ);
+      addBox(root, 4.6, 1.0, 4.6, groundBandMats[0], chX, 30.4, chZ);
     } else if (plan.kind !== "canal") {
       const maxRows = plan.kind === "core" ? 9 : plan.kind === "mid" ? 5 : plan.kind === "campus" ? 3 : plan.kind === "industrial" ? 2 : 1;
       for (const par of plan.parcels) {
@@ -750,7 +1232,8 @@ export function createFreeWorld(
 
     for (const t of plan.trees) {
       pushTreeMark(trunks, t.x, 1.6 * t.scale, t.z, t.scale);
-      pushTreeMark(leaves, t.x, 4.4 * t.scale, t.z, t.scale);
+      pushTreeMark(leavesHigh, t.x, 4.4 * t.scale, t.z, t.scale);
+      pushTreeMark(leavesLow, t.x, 4.4 * t.scale, t.z, t.scale);
     }
     for (const l of coreJunctionLamps(bx, bz)) {
       addBox(root, 0.16, 5.2, 0.16, poleMat, l.x, 2.6, l.z);
@@ -770,9 +1253,22 @@ export function createFreeWorld(
     bakeMarks(root, winLit, winLitMat, unitBox, inst);
     bakeMarks(root, winDark, winMat, unitBox, inst);
     bakeMarks(root, trunks, trunkMat, trunkGeo, inst);
-    bakeMarks(root, leaves, leafMats[Math.abs(bx * 7 + bz + seed) % leafMats.length], leafGeo, inst);
     bakeMarks(root, tufts, tuftMat, tuftGeo, inst);
-    return { root, key, inst, geos };
+    /* Near trees use the leafy canopy, far trees the cheap cone canopy. */
+    const leafMat = leafMats[Math.abs(bx * 7 + bz + seed) % leafMats.length];
+    const instOf = (list: Matrix4[], mat: THREE.Material, geo: THREE.BufferGeometry) => {
+      const im = new T.InstancedMesh(geo, mat, Math.max(1, list.length));
+      for (let i = 0; i < list.length; i++) im.setMatrixAt(i, list[i]);
+      im.count = list.length;
+      im.instanceMatrix.needsUpdate = true;
+      im.frustumCulled = false;
+      root.add(im);
+      inst.push(im);
+      return im;
+    };
+    const leafHi = instOf(leavesHigh, leafMat, leafHighGeo);
+    const leafLo = instOf(leavesLow, leafMat, leafGeo);
+    return { root, key, bx, bz, inst, geos, leafHi, leafLo };
   };
 
   const unloadChunk = (c: Chunk) => {
@@ -805,7 +1301,12 @@ export function createFreeWorld(
       if (!want.has(key)) {
         unloadChunk(c);
         chunks.delete(key);
+        continue;
       }
+      /* Level of detail: leafy canopies on the rider's chunk and its neighbours. */
+      const near = Math.max(Math.abs(c.bx - pbx), Math.abs(c.bz - pbz)) <= 1;
+      c.leafHi.visible = near;
+      c.leafLo.visible = !near;
     }
   };
   streamChunks(spawn.x, spawn.z, true);
@@ -960,6 +1461,41 @@ const hash = (seed: number, a: number, b: number, salt: number): number => {
   const x = Math.sin(seed * 0.001 + a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
   return x - Math.floor(x);
 };
+
+/**
+ * Leafy tree canopy for close range: low-poly leaf blobs with flat leaf cards breaking the
+ * silhouette. The rider's chunk and its neighbours use this; further chunks use the cheap
+ * cone canopy instead.
+ */
+function buildLeafyCanopy(T: typeof import("three")): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const blob = new T.IcosahedronGeometry(0.72, 1);
+  const blobs: [number, number, number, number][] = [
+    [0, 0.15, 0, 1.05], [0.85, 0.35, 0.25, 0.82], [-0.8, 0.3, -0.2, 0.86], [0.15, 0.75, -0.5, 0.8],
+    [-0.35, 0.6, 0.6, 0.78], [0.3, -0.45, 0.35, 0.72], [-0.25, -0.4, -0.55, 0.7], [0.95, -0.15, -0.35, 0.6],
+  ];
+  for (const [x, y, z, s] of blobs) {
+    const g = blob.clone();
+    g.scale(s, s * 0.86, s);
+    g.translate(x, y, z);
+    parts.push(g);
+  }
+  for (let i = 0; i < 28; i++) {
+    const g = new T.PlaneGeometry(0.66, 0.36).toNonIndexed();
+    const a = (i / 28) * Math.PI * 2 * 3.0 + 0.4;
+    const yy = -0.55 + ((i * 0.37) % 1) * 1.75;
+    const rr = 1.25 + ((i * 0.53) % 1) * 0.6;
+    g.rotateX(-0.5 + ((i * 0.29) % 1) * 1.0);
+    g.rotateY(a);
+    g.rotateZ(((i * 0.41) % 1 - 0.5) * 1.6);
+    g.translate(Math.cos(a) * rr, yy, Math.sin(a) * rr);
+    parts.push(g);
+  }
+  blob.dispose();
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  return merged ?? new T.IcosahedronGeometry(1.5, 1);
+}
 
 /** Sand ramp wedge: top surface matches rampLift, with a vertical back face at the lip. */
 function buildRampGeometry(T: typeof import("three"), r: SandRamp): THREE.BufferGeometry {

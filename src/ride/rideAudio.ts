@@ -32,6 +32,8 @@ export interface RideAudioFrame {
   wheelie: boolean;
   airborne: boolean;
   paused: boolean;
+  /** Crash tumble: silence the loops but keep the master live for the crash one-shot. */
+  silent?: boolean;
 }
 
 export interface RideAudio {
@@ -480,6 +482,18 @@ export function createRideAudio(): RideAudio {
     } else if (!wantPaused && paused && started) {
       paused = false;
       applyMaster();
+    }
+    if (f.silent) {
+      /* Crash tumble: fade the motor, tyres, city bed and skid loop to zero, but do not
+         pause the master. Pausing here would drop the master gain within a few ms and
+         cut off the crash cue that startCrash() just fired. */
+      if (ctx && started && !paused && !muted) {
+        const st = ctx.currentTime;
+        for (const g of [motorGain, tireGain, ambGain, skidGain]) {
+          if (g) g.gain.setTargetAtTime(0, st, 0.02);
+        }
+      }
+      return;
     }
     if (!ctx || !started || paused || muted) {
       /* Keep the context suspended while paused or muted (guards a late resume race). */

@@ -15,7 +15,7 @@
  * in front of the player.
  */
 import type * as THREE from "three";
-import { BLOCKS, CITY_LINES, GRID_MIN, GRID_N, ROAD_HALF, WALK_TOP, WALK_W, blockIndex, baseHeightAt } from "./layout";
+import { BLOCKS, CITY_LINES, FREEWAY, GRID_MIN, GRID_N, ROAD_HALF, WALK_TOP, WALK_W, blockIndex, baseHeightAt, freewayY } from "./layout";
 import type { TrafficCounts, TrafficNear } from "./layout";
 
 export interface TrafficCtx {
@@ -64,6 +64,12 @@ interface Actor {
   turning: boolean;
   ndx: number;
   ndz: number;
+  /* Freeway traffic: drives the deck line along z, then exits onto the street. */
+  fwy: boolean;
+  fwyCapable: boolean;
+  fwySpeed: number;
+  /** Current road height (metres), set by computeVehicle. */
+  py: number;
   /* Pedestrians: sidewalk loop around a block. */
   bx: number;
   bz: number;
@@ -81,9 +87,17 @@ interface Actor {
   parked: boolean;
 }
 
-const CAR_COUNT = 26;
-const CYC_COUNT = 10;
-const PED_COUNT = 32;
+const CAR_COUNT = 36;
+const FREEWAY_COUNT = 18;
+const CYC_COUNT = 12;
+const PED_COUNT = 40;
+/* Freeway corridor: the x = 512 avenue, from the on-ramp at z = -448 to the exit at z = 512. */
+const FWY_IX = Math.round((FREEWAY.x - GRID_MIN) / 64);
+const FWY_I0 = Math.round((FREEWAY.z0 - GRID_MIN) / 64);
+const FWY_I1 = Math.round((FREEWAY.z1 - GRID_MIN) / 64);
+const FWY_LEN = FREEWAY.z1 - FREEWAY.z0;
+const FWY_LANES = [2.5, 5.3];
+const STREET_LANE = 1.95;
 /** Half-length of the junction blend zone: lane curve starts c before the node and ends c after. */
 const JUNCTION_C = ROAD_HALF + 1.0;
 const RECYCLE_CAR = 430;
@@ -185,6 +199,10 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     turning: false,
     ndx: 1,
     ndz: 0,
+    fwy: false,
+    fwyCapable: false,
+    fwySpeed: 16,
+    py: 0,
     bx: 0,
     bz: 0,
     perimT: 0,
@@ -425,6 +443,33 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     return null;
   };
 
+  /** Freeway start position for a vehicle recycled near the player, or null if none fits. */
+  const pickFreewayStart = (
+    salt: number,
+    fromX: number,
+    fromZ: number,
+  ): { dz: number; lane: number; prog: number; x: number; z: number } | null => {
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const dz = hash(seed, salt, attempt, 841) < 0.5 ? 1 : -1;
+      const lane = FWY_LANES[Math.floor(hash(seed, salt, attempt, 842) * FWY_LANES.length) % FWY_LANES.length];
+      const prog = 30 + hash(seed, salt, attempt, 843) * (FWY_LEN - 60);
+      const z = dz > 0 ? FREEWAY.z0 + prog : FREEWAY.z1 - prog;
+      const x = FREEWAY.x - dz * lane;
+      const dist = Math.hypot(x - fromX, z - fromZ);
+      if (dist < 200 || dist > 330) continue;
+      let clear = true;
+      for (const o of vehicles) {
+        if (Math.hypot(o.px - x, o.pz - z) < 10) {
+          clear = false;
+          break;
+        }
+      }
+      if (!clear) continue;
+      return { dz, lane, prog, x, z };
+    }
+    return null;
+  };
+
   /** Car plan near the spawn core so the streets around spawn are busy from the start. */
   const variants: CarVariant[] = ["sedan", "suv", "sedan", "van", "suv", "police"];
   for (let i = 0; i < CAR_COUNT; i++) {
@@ -442,7 +487,29 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     }
     a.baseSpeed = [7.2, 7.8, 8.4, 6.8, 7.5][i % 5] + (a.variant === "van" ? -0.8 : 0);
     a.speed = a.baseSpeed;
+    a.fwyCapable = true;
+    a.fwySpeed = 15 + (i % 5) * 1.1;
     a.phase = i * 1.7;
+    computeVehicle(a);
+    actors.push(a);
+    vehicles.push(a);
+  }
+  /* Freeway cars: already on the deck, spread along the corridor in both directions. */
+  for (let i = 0; i < FREEWAY_COUNT; i++) {
+    const a = makeCar(i % 4 === 3 ? "suv" : "sedan", 300 + i);
+    a.id = nextId++;
+    a.fwy = true;
+    a.fwyCapable = true;
+    a.ix = FWY_IX;
+    a.iz = FWY_I0;
+    a.dx = 0;
+    a.dz = i % 2 === 0 ? 1 : -1;
+    a.lane = FWY_LANES[(i >> 1) % FWY_LANES.length];
+    a.prog = 40 + ((i * 173 + 97) % (FWY_LEN - 80));
+    a.baseSpeed = [7.4, 8.0, 7.0][i % 3];
+    a.fwySpeed = 16.5 + (i % 5) * 1.2;
+    a.speed = a.fwySpeed;
+    a.phase = i * 2.3;
     computeVehicle(a);
     actors.push(a);
     vehicles.push(a);
@@ -540,6 +607,19 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   /** Smooth Bezier through the junction ahead, or the straight lane line. */
   function computeVehicle(a: Actor) {
     const c = JUNCTION_C;
+    if (a.fwy) {
+      const z = a.dz > 0 ? FREEWAY.z0 + a.prog : FREEWAY.z1 - a.prog;
+      const x = FREEWAY.x - a.dz * a.lane;
+      a.px = x;
+      a.pz = z;
+      a.hx = 0;
+      a.hz = a.dz;
+      a.yaw = Math.atan2(-a.dz, 0);
+      a.py = (freewayY(z) ?? 0) + 0.01;
+      a.group.position.set(x, a.py, z);
+      a.group.rotation.y = a.yaw;
+      return;
+    }
     if (a.turning && a.prog > 64 - c) {
       const dinx = a.dx;
       const dinz = a.dz;
@@ -590,7 +670,9 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       a.hz = a.dz;
       a.yaw = yawOfDir(a.dx, a.dz);
     }
-    a.group.position.set(a.px, baseHeightAt(a.px, a.pz) + (a.kind === "cyclist" ? 0.02 : 0.01), a.pz);
+    const gy = baseHeightAt(a.px, a.pz);
+    a.py = gy + (a.kind === "cyclist" ? 0.02 : 0.01);
+    a.group.position.set(a.px, a.py, a.pz);
     a.group.rotation.y = a.yaw;
   }
   for (const a of peds) placePed(a);
@@ -599,6 +681,12 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   const pickNextDir = (a: Actor): { dx: number; dz: number } => {
     const nIx = a.ix + a.dx;
     const nIz = a.iz + a.dz;
+    /* A freeway-capable car already on the avenue stays straight to the on-ramp. */
+    if (a.fwyCapable && a.dx === 0 && nIx === FWY_IX) {
+      if ((a.dz === 1 && nIz >= FWY_I0 && nIz <= FWY_I1) || (a.dz === -1 && nIz >= FWY_I0 && nIz <= FWY_I1)) {
+        return { dx: 0, dz: a.dz };
+      }
+    }
     const options: { dx: number; dz: number; w: number }[] = [];
     for (const d of DIRS) {
       if (d.dx === -a.dx && d.dz === -a.dz) continue;
@@ -621,8 +709,24 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
 
   /* ---------------------------------------------------------------- recycling */
   const relocateVehicle = (a: Actor, px: number, pz: number): boolean => {
+    const fwyStart = a.fwyCapable ? pickFreewayStart(a.id * 7 + 31, px, pz) : null;
+    if (fwyStart) {
+      a.fwy = true;
+      a.ix = FWY_IX;
+      a.iz = FWY_I0;
+      a.dx = 0;
+      a.dz = fwyStart.dz;
+      a.lane = fwyStart.lane;
+      a.prog = fwyStart.prog;
+      a.turning = false;
+      a.speed = a.fwySpeed;
+      computeVehicle(a);
+      return true;
+    }
     const start = pickVehicleStart(a.id * 7 + 31, a.lane, [200, 310], px, pz);
     if (!start) return false;
+    a.fwy = false;
+    a.lane = a.kind === "car" ? STREET_LANE : a.lane;
     a.ix = start.ix;
     a.iz = start.iz;
     a.dx = DIRS[start.dir].dx;
@@ -686,16 +790,22 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
           continue;
         }
         const c = JUNCTION_C;
-        let desired = a.baseSpeed;
+        let desired = a.fwy ? a.fwySpeed : a.baseSpeed;
+        if (a.fwy) {
+          /* Freeway deck: cruise in lane, ease down for the exit at the end. */
+          const left = FWY_LEN - a.prog;
+          if (left < 90) desired = Math.min(desired, a.baseSpeed + ((a.fwySpeed - a.baseSpeed) * Math.max(0, left - 20)) / 70);
+        }
         if (a.turning) {
           /* Slow in proportion to how sharp the turn is (straight through stays fast). */
           const dot = a.dx * a.ndx + a.dz * a.ndz;
           const turnSlow = dot > 0.5 ? 1 : 0.62;
           desired *= turnSlow;
         }
-        /* Follow a leader in the same lane. */
+        /* Follow a leader in the same lane, on the same road level. */
         for (const o of vehicles) {
           if (o.id === a.id || o.parked) continue;
+          if (Math.abs(o.py - a.py) > 2) continue;
           const ddx = o.px - a.px;
           const ddz = o.pz - a.pz;
           const ahead = ddx * a.hx + ddz * a.hz;
@@ -707,14 +817,14 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
           if (follow < desired) desired = follow;
         }
         /* Yield at the next junction while crossing traffic is in the box. */
-        if (!a.turning) {
+        if (!a.turning && !a.fwy) {
           const toNode = 64 - c - a.prog;
           if (toNode > 0.3 && toNode < 8 && a.kind === "car") {
             const nodeX = CITY_LINES[a.ix + a.dx];
             const nodeZ = CITY_LINES[a.iz + a.dz];
             let blocked = false;
             for (const o of vehicles) {
-              if (o.id === a.id || o.parked) continue;
+              if (o.id === a.id || o.parked || o.fwy) continue;
               const distO = Math.hypot(o.px - nodeX, o.pz - nodeZ);
               if (distO > 6.2) continue;
               const crossing = Math.abs(o.dx * a.dx + o.dz * a.dz) < 0.5 || (o.turning && distO < 4.6);
@@ -733,21 +843,40 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         const stepLen = a.speed * dt;
         a.prog += stepLen;
         a.spin += stepLen;
-        if (!a.turning && a.prog >= 64 - c) {
-          const nd = pickNextDir(a);
-          a.ndx = nd.dx;
-          a.ndz = nd.dz;
-          a.turning = true;
-        }
-        if (a.turning && a.prog >= 64 + c) {
-          /* Handoff: the curve's end (distance c past the node) is progress c on the new
-             edge, so the path stays continuous (subtract one edge length, not 64 + c). */
-          a.ix += a.dx;
-          a.iz += a.dz;
-          a.dx = a.ndx;
-          a.dz = a.ndz;
-          a.prog -= 64;
-          a.turning = false;
+        if (a.fwy) {
+          if (a.prog >= FWY_LEN) {
+            /* Exit ramp: leave the deck onto the avenue at the far end. */
+            a.fwy = false;
+            a.ix = FWY_IX;
+            a.iz = a.dz > 0 ? FWY_I1 : FWY_I0;
+            a.dx = 0;
+            a.prog = 0;
+            a.lane = STREET_LANE;
+            a.turning = false;
+            a.speed = Math.min(a.speed, a.baseSpeed);
+          }
+        } else {
+          if (!a.turning && a.prog >= 64 - c) {
+            const nd = pickNextDir(a);
+            a.ndx = nd.dx;
+            a.ndz = nd.dz;
+            a.turning = true;
+          }
+          if (a.turning && a.prog >= 64 + c) {
+            /* Handoff: the curve's end (distance c past the node) is progress c on the new
+               edge, so the path stays continuous (subtract one edge length, not 64 + c). */
+            a.ix += a.dx;
+            a.iz += a.dz;
+            a.dx = a.ndx;
+            a.dz = a.ndz;
+            a.prog -= 64;
+            a.turning = false;
+            /* On-ramp: a freeway-capable car heading onto the avenue climbs to the deck. */
+            if (a.fwyCapable && a.dx === 0 && a.ix === FWY_IX && ((a.dz === 1 && a.iz === FWY_I0) || (a.dz === -1 && a.iz === FWY_I1))) {
+              a.fwy = true;
+              a.lane = FWY_LANES[a.id % FWY_LANES.length];
+            }
+          }
         }
         computeVehicle(a);
         if (a.kind === "cyclist") {
@@ -795,7 +924,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       }
       return count;
     };
-    cars = parkFar(vehicles.filter((a) => a.kind === "car"), "car", targetFor(CAR_COUNT), cars);
+    cars = parkFar(vehicles.filter((a) => a.kind === "car"), "car", targetFor(CAR_COUNT + FREEWAY_COUNT), cars);
     cyc = parkFar(vehicles.filter((a) => a.kind === "cyclist"), "cyclist", targetFor(CYC_COUNT), cyc);
     pedsOn = parkFar(peds, "ped", targetFor(PED_COUNT), pedsOn);
 
@@ -806,7 +935,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         const dist = Math.hypot(a.px - px, a.pz - pz);
         if (a.kind === "ped") {
           if (dist > RECYCLE_PED) relocatePed(a, px, pz);
-        } else if (dist > RECYCLE_CAR) {
+        } else if (!a.fwy && dist > RECYCLE_CAR) {
+          /* Freeway cars keep looping the corridor; they exit and re-enter on their own. */
           relocateVehicle(a, px, pz);
         }
       }
@@ -828,6 +958,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         kind: a.kind as "car" | "cyclist",
         x: a.px,
         z: a.pz,
+        y: a.py,
         yaw: a.yaw,
         speed: a.speed,
         radius: a.radius,

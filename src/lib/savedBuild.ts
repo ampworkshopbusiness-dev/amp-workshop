@@ -64,13 +64,10 @@ const num = (raw: LabRecord, key: string, fallback: number): number =>
  * a valid stored frame is kept exactly as saved and is never overwritten by the default.
  */
 export function choicesFromRecord(raw: LabRecord): BuildChoices {
-  const frameId = (() => {
-    const v = raw?.frameId;
-    if (typeof v === "string" && frames.some((f) => f.id === v)) return v;
-    /* The lab used to pin every build to the dirt/e-moto frame, so that is the right
-       default for an old save that predates the frame picker. */
-    return "dirt";
-  })();
+  /* Only the Dirt / e-moto frame is offered now. An old save that used the retired
+     Mini-bike or Fat tire frame keeps every compatible part and reads on the dirt frame;
+     the stored record is never rewritten here. */
+  const frameId = "dirt";
   const treadId = (() => {
     const v = raw?.treadId;
     if (typeof v === "string" && tireTreads.some((t) => t.id === v)) return v;

@@ -45,6 +45,53 @@
   align-items: start;
   min-width: 0;
 }
+.mods-previews {
+  min-width: 0;
+}
+.mods-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+.mods-compare-item {
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.mods-compare-label {
+  margin: 0;
+  text-align: center;
+}
+.mods-compare .emoto3d-stage {
+  aspect-ratio: 4 / 3;
+  min-height: 190px;
+}
+.mods-compare .emoto3d-hint {
+  display: none;
+}
+.mods-build-note {
+  margin: 0;
+}
+@media (max-width: 420px) {
+  .mods-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* When the stock / aero comparison is shown, give the scene rail more width so both bikes
+   stay readable while the compact throttle stays in its own column. */
+@media (min-width: 900px) {
+  .mods-lab.is-comparing .lab-side {
+    grid-template-columns: minmax(0, 0.78fr) minmax(380px, 52%);
+  }
+}
+@media (min-width: 1320px) {
+  .mods-lab.is-comparing .lab-side {
+    grid-template-columns: minmax(0, 0.8fr) minmax(540px, 1.2fr);
+  }
+}
 .mods-throttle-rail {
   min-width: 0;
 }

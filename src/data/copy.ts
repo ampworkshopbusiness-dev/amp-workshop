@@ -806,6 +806,12 @@ export const copy = {
       panel: {
         h2: "Build a bike, get the numbers",
         chip: "estimate, not a quote",
+        retiredFrameBefore: "This saved build used the ",
+        retiredFrameAfter:
+          " frame. That frame is no longer offered, so the bike now uses the Dirt / e-moto frame. Your other saved parts are kept, and your saved build is not overwritten until you save.",
+        frameColorLockLabel: "Frame colour",
+        frameColorLocked: "Frame colour is members-only. This bike uses the default finish.",
+        frameColorLockedCta: "See membership",
         /** Printed as `prices as of <date>`, with the date from `src/data/builds.ts`. */
         asOfBefore: "prices as of ",
         body:
@@ -813,11 +819,10 @@ export const copy = {
         rigTitle: "The bike those parts make",
         rigLabel:
           "Side view of the build: the wheel is the tire you picked, the box is the pack, the glow is the motor, the rose box under the seat is the controller, and the frame sits on the wheels by the travel you picked.",
-        /** What each color in that drawing stands for. The pack's is volts, not quality. */
         legend: {
           frame: "frame",
           motor: "motor",
-          pack: "pack, by volts",
+          pack: "pack",
           suspension: "suspension",
           controller: "controller",
           tire: "tire",
@@ -1149,7 +1154,12 @@ export const copy = {
           "Shunt modding, aero, cooling, weight reduction and more - each one is a hypothetical change to the bike you already have, with the safety warning it carries.",
         ctaPrimary: "Diagnose a controller fault",
         ctaGhost: "See how the limits are set",
-        sceneLabel: "A bike with a fairing and cooling fins, showing where mods go",
+        sceneLabel: "A bike with fairing and cooling fans, showing where mods go",
+        previewLabel: "Preview of your saved bike",
+        stockLabel: "Stock",
+        aeroLabel: "Aero fairing",
+        buildNote:
+          "This preview uses a copy of your saved build. Switching mods or moving the throttle does not change the saved bike.",
         disclaimer: [
           "Every figure is a teaching model of a hypothetical bike, run through the same physics as the other labs.",
           "Nothing here is advice to defeat a speed setting, void a warranty, or ride faster than the rules where you are allowed.",

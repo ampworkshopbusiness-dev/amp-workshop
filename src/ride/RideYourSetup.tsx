@@ -40,6 +40,7 @@ import {
   type VerticalState,
 } from "./rideModel";
 import type { FreeWorld, MinimapData } from "./freeRoam";
+import { CITY_BOUND, blockIndex, blockPlan } from "./city/layout";
 import { createRideAudio, type RideAudio } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
 import "../styles/ride.css";
@@ -56,7 +57,111 @@ interface SandboxState {
   time: TimeOfDay;
 }
 const SANDBOX_DEFAULT: SandboxState = { speedMph: null, torqueScale: 1, density: 1, time: "night" };
+/* Game-only sandbox caps. 100% torque is the selected build's baseline. */
+const SANDBOX_SPEED_MIN = 10;
+const SANDBOX_SPEED_MAX = 200;
+const SANDBOX_TORQUE_MIN_PCT = 10;
+const SANDBOX_TORQUE_MAX_PCT = 2000;
+const clampNum = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const clampSandboxSpeed = (mph: number) =>
+  Number.isFinite(mph) ? Math.round(clampNum(mph, SANDBOX_SPEED_MIN, SANDBOX_SPEED_MAX)) : SANDBOX_SPEED_MAX;
+const clampSandboxTorquePct = (pct: number) =>
+  Number.isFinite(pct) ? Math.round(clampNum(pct, SANDBOX_TORQUE_MIN_PCT, SANDBOX_TORQUE_MAX_PCT)) : 100;
 const MAP_RADIUS = 95;
+
+/* ------------------------------------------------------------------ camera collision */
+
+/**
+ * Building footprints are solid boxes with no interior geometry. `camClearT` returns the
+ * furthest fraction (0..1) of the segment from (ax, az) to (bx, bz) that stays clear of
+ * every nearby building box, pulled in by `margin`. The camera never enters a wall, so a
+ * crash against a wall or a corner shows the outside of the building, not an empty inside.
+ */
+function camClearT(ax: number, az: number, bx: number, bz: number, margin = 0.4): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  let tHit = 1;
+  const i0 = blockIndex(Math.min(ax, bx) - margin);
+  const i1 = blockIndex(Math.max(ax, bx) + margin);
+  const j0 = blockIndex(Math.min(az, bz) - margin);
+  const j1 = blockIndex(Math.max(az, bz) + margin);
+  for (let i = i0; i <= i1; i++) {
+    for (let j = j0; j <= j1; j++) {
+      for (const c of blockPlan(i, j).colliders) {
+        const x1 = c.x - c.hx - margin;
+        const x2 = c.x + c.hx + margin;
+        const z1 = c.z - c.hz - margin;
+        const z2 = c.z + c.hz + margin;
+        let t0 = 0;
+        let t1 = 1;
+        if (Math.abs(dx) < 1e-9) {
+          if (ax < x1 || ax > x2) continue;
+        } else {
+          let ta = (x1 - ax) / dx;
+          let tb = (x2 - ax) / dx;
+          if (ta > tb) {
+            const sw = ta;
+            ta = tb;
+            tb = sw;
+          }
+          t0 = Math.max(t0, ta);
+          t1 = Math.min(t1, tb);
+          if (t0 > t1) continue;
+        }
+        if (Math.abs(dz) < 1e-9) {
+          if (az < z1 || az > z2) continue;
+        } else {
+          let ta = (z1 - az) / dz;
+          let tb = (z2 - az) / dz;
+          if (ta > tb) {
+            const sw = ta;
+            ta = tb;
+            tb = sw;
+          }
+          t0 = Math.max(t0, ta);
+          t1 = Math.min(t1, tb);
+          if (t0 > t1) continue;
+        }
+        /* Start already against the wall (t0 <= 0): the camera stays at the anchor. */
+        const enter = t0 <= 0 ? 0 : t0;
+        if (enter < tHit) tHit = enter;
+      }
+    }
+  }
+  return clampNum(tHit, 0, 1);
+}
+
+/** Push a point out of every building box it overlaps (nearest face + margin). */
+function camPushOut(x: number, z: number, margin = 0.4): { x: number; z: number } {
+  let px = x;
+  let pz = z;
+  const i0 = blockIndex(px - margin);
+  const i1 = blockIndex(px + margin);
+  const j0 = blockIndex(pz - margin);
+  const j1 = blockIndex(pz + margin);
+  for (let i = i0; i <= i1; i++) {
+    for (let j = j0; j <= j1; j++) {
+      for (const c of blockPlan(i, j).colliders) {
+        const x1 = c.x - c.hx - margin;
+        const x2 = c.x + c.hx + margin;
+        const z1 = c.z - c.hz - margin;
+        const z2 = c.z + c.hz + margin;
+        if (px > x1 && px < x2 && pz > z1 && pz < z2) {
+          const dl = px - x1;
+          const dr = x2 - px;
+          const dt = pz - z1;
+          const db = z2 - pz;
+          const m = Math.min(dl, dr, dt, db);
+          if (m === dl) px = x1;
+          else if (m === dr) px = x2;
+          else if (m === dt) pz = z1;
+          else pz = z2;
+        }
+      }
+    }
+  }
+  return { x: px, z: pz };
+}
 
 /** Cheap deterministic hash for streak scatter (0..1). */
 const hash11 = (a: number, b: number) => {
@@ -198,6 +303,19 @@ function drawMinimap(
   /* Elevated freeway deck and its ramps. */
   for (const f of data.freeway ?? []) drawSeg(f.x1, f.z1, f.x2, f.z2, Math.max(2.6, roadW * 1.25), "rgba(96, 165, 250, 0.9)");
   for (const f of data.freeway ?? []) drawSeg(f.x1, f.z1, f.x2, f.z2, Math.max(1.4, roadW * 0.6), "rgba(191, 219, 254, 0.95)", [5, 2]);
+  /* Freeway on-ramps and off-ramps: solid lighter-blue lanes beside the deck. */
+  for (const r of data.freewayRamps ?? []) drawSeg(r.x1, r.z1, r.x2, r.z2, Math.max(2.0, roadW * 0.9), "rgba(96, 165, 250, 0.95)");
+  for (const r of data.freewayRamps ?? []) drawSeg(r.x1, r.z1, r.x2, r.z2, Math.max(1.0, roadW * 0.36), "rgba(224, 242, 254, 0.95)", [3, 2]);
+  /* Freeway exits: green markers where an off-ramp meets a surface street. */
+  for (const e of data.freewayExits ?? []) {
+    c.beginPath();
+    c.arc(mx(e.x), my(e.z), Math.max(2.4, roadW * 0.62), 0, Math.PI * 2);
+    c.fillStyle = "rgba(74, 222, 128, 0.98)";
+    c.fill();
+    c.strokeStyle = "rgba(4, 20, 12, 0.9)";
+    c.lineWidth = 1.1;
+    c.stroke();
+  }
   /* Sand ramps: short amber ticks. */
   for (const r of data.ramps ?? []) drawSeg(r.x1, r.z1, r.x2, r.z2, 2.6, "rgba(253, 224, 71, 0.98)");
 
@@ -922,7 +1040,9 @@ export default function RideYourSetup({
             surface: "road",
             wheelie: false,
             airborne: false,
-            paused: true,
+            /* Not paused: the crash cue needs the master live to ring out. */
+            paused: false,
+            silent: true,
           });
           crashT += dt;
           stepBody(bikeBody, 0.24, dt);
@@ -934,12 +1054,19 @@ export default function RideYourSetup({
 
           streaks.visible = false;
           if (cameraRef.current === "first") {
-            /* First person crash: hold a steady low view along the last heading; no swing. */
-            camera.position.set(
-              bikeBody.pos.x - crashFw.x * 1.2,
-              Math.max(crashGroundY, 0) + 1.3,
-              bikeBody.pos.z - crashFw.z * 1.2,
+            /* First person crash: hold a steady low view along the last heading; no swing.
+               The view point is pulled in front of any wall behind the bike. */
+            const fpX = clampNum(bikeBody.pos.x - crashFw.x * 1.2, -CITY_BOUND + 1, CITY_BOUND - 1);
+            const fpZ = clampNum(bikeBody.pos.z - crashFw.z * 1.2, -CITY_BOUND + 1, CITY_BOUND - 1);
+            const tClear = camClearT(bikeBody.pos.x, bikeBody.pos.z, fpX, fpZ, 0.35);
+            const fpSafe = camPushOut(
+              bikeBody.pos.x + (fpX - bikeBody.pos.x) * tClear,
+              bikeBody.pos.z + (fpZ - bikeBody.pos.z) * tClear,
+              0.35,
             );
+            camera.position.set(fpSafe.x, Math.max(crashGroundY, 0) + 1.3, fpSafe.z);
+            host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
+            host.dataset.camClip = tClear < 0.999 ? "1" : "0";
             camera.up.set(0, 1, 0);
             camera.lookAt(
               camera.position.x + crashFw.x * 10,
@@ -960,7 +1087,17 @@ export default function RideYourSetup({
             camPos.lerp(crashCamBase, 1 - Math.exp(-dt * 4.5));
             camLook.lerp(crashLook, 1 - Math.exp(-dt * 8));
           }
-          camera.position.copy(camPos);
+          const crashWantX = clampNum(camPos.x, -CITY_BOUND + 1, CITY_BOUND - 1);
+          const crashWantZ = clampNum(camPos.z, -CITY_BOUND + 1, CITY_BOUND - 1);
+          const crashClear = camClearT(bikeBody.pos.x, bikeBody.pos.z, crashWantX, crashWantZ, 0.4);
+          const crashSafe = camPushOut(
+            bikeBody.pos.x + (crashWantX - bikeBody.pos.x) * crashClear,
+            bikeBody.pos.z + (crashWantZ - bikeBody.pos.z) * crashClear,
+            0.4,
+          );
+          camera.position.set(crashSafe.x, camPos.y, crashSafe.z);
+          host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
+          host.dataset.camClip = crashClear < 0.999 ? "1" : "0";
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
           renderer.render(scene, camera);
@@ -979,16 +1116,24 @@ export default function RideYourSetup({
         /* Sandbox overrides are game-only: they never touch the saved build. */
         const sb = sandboxRef.current;
         const baseSpec = specRef.current;
+        /* Clamp even if a stored value bypassed the inputs. */
+        const sbSpeed = sb.speedMph === null ? null : clampSandboxSpeed(sb.speedMph);
+        const sbTorque = clampSandboxTorquePct(sb.torqueScale * 100) / 100;
         const specNow: RideSpec =
-          sb.speedMph !== null || sb.torqueScale !== 1
+          sbSpeed !== null || sbTorque !== 1
             ? {
                 ...baseSpec,
-                topSpeedMph: sb.speedMph ?? baseSpec.topSpeedMph,
-                topSpeedMps: (sb.speedMph ?? baseSpec.topSpeedMph) * MPH_TO_MPS,
-                accelMps2: baseSpec.accelMps2 * sb.torqueScale,
+                topSpeedMph: sbSpeed ?? baseSpec.topSpeedMph,
+                topSpeedMps: (sbSpeed ?? baseSpec.topSpeedMph) * MPH_TO_MPS,
+                accelMps2: baseSpec.accelMps2 * sbTorque,
               }
             : baseSpec;
-        const capNow = Math.max(0, Math.min(1, (specNow.accelMps2 - 2.4) / 2.6));
+        /* Wheelie capability from the effective launch acceleration (the build's own plus
+           sandbox torque). A logarithmic curve keeps responding across the whole
+           100-2000% range: each step in torque lifts the front higher and at more speed,
+           and only the top of the range over-rotates into a loop-out. */
+        const aNow = specNow.accelMps2;
+        const capNow = 0.7 * Math.log(1 + aNow / 1.6);
         const next = stepRide(state, input, specNow, dt);
         const s = next.speedMps;
         const fx = Math.sin(next.yaw);
@@ -1027,7 +1172,7 @@ export default function RideYourSetup({
              near the balance point, brake drops it fast. A very strong build's full
              throttle still over-rotates past the balance zone into a loop-out. */
           const speedLiftNow = Math.max(0, 1 - s / (12 + capNow * 34));
-          const lift = input.throttle * (1.05 + capNow * 1.85) * (0.3 + 0.7 * speedLiftNow);
+          const lift = input.throttle * (1.05 + capNow * 1.0) * (0.3 + 0.7 * speedLiftNow);
           wheelieRate += (lift - 1.25 - wheeliePitch * 1.35 - wheelieRate * 2.2) * dt;
           if (input.brake > 0) {
             wheelieRate -= input.brake * 5.5 * dt;
@@ -1139,9 +1284,10 @@ export default function RideYourSetup({
               break;
             }
             /* Moving traffic: cars and NPC cyclists, a capsule along their heading.
-               The bike on the overpass deck is above street traffic and does not hit it. */
-            if (vert.y < 3.4) {
+               Deck traffic on the freeway is checked only on the deck (or an airborne bike). */
+            {
               for (const v of world.trafficNear(probeX, probeZ, 6)) {
+                if (Math.abs(v.y - vert.y) > 2.2) continue;
                 const cs = Math.cos(v.yaw);
                 const sn = Math.sin(v.yaw);
                 const rel = Math.max(-v.halfLen, Math.min(v.halfLen, (probeX - v.x) * cs + (probeZ - v.z) * sn));
@@ -1321,9 +1467,16 @@ export default function RideYourSetup({
         const speedFactor = Math.min(1, s / 10);
         const bob = still ? 0 : Math.sin(elapsed * 8.5) * 0.016 * speedFactor;
         if (cameraRef.current === "first") {
-          camDesired.set(next.x + fx * 0.22, 1.36 + bob + wheelieAngle * 0.25, next.z + fz * 0.22);
+          const fpX = clampNum(next.x + fx * 0.22, -CITY_BOUND + 1, CITY_BOUND - 1);
+          const fpZ = clampNum(next.z + fz * 0.22, -CITY_BOUND + 1, CITY_BOUND - 1);
+          camDesired.set(fpX, 1.36 + bob + wheelieAngle * 0.25, fpZ);
+          const fpSafe = camPushOut(fpX, fpZ, 0.35);
+          camDesired.x = fpSafe.x;
+          camDesired.z = fpSafe.z;
           camTarget.set(next.x + fx * 12, 1.18 + wheelieAngle * 1.8 + bob, next.z + fz * 12);
           camera.position.copy(camDesired);
+          host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
+          host.dataset.camClip = "0";
           camera.up.set(0, 1, 0);
           camera.lookAt(camTarget);
           if (!still) camera.rotateZ(-next.leanRad * 0.1);
@@ -1353,6 +1506,14 @@ export default function RideYourSetup({
             camLook.lerp(camTarget, 1 - Math.exp(-dt * 9));
           }
           camera.position.copy(camPos);
+          /* Keep the camera outside building walls: clip the view point toward the bike. */
+          const wantX = clampNum(camPos.x, -CITY_BOUND + 1, CITY_BOUND - 1);
+          const wantZ = clampNum(camPos.z, -CITY_BOUND + 1, CITY_BOUND - 1);
+          const tClear = camClearT(next.x, next.z, wantX, wantZ, 0.4);
+          const camSafe = camPushOut(next.x + (wantX - next.x) * tClear, next.z + (wantZ - next.z) * tClear, 0.4);
+          camera.position.set(camSafe.x, camPos.y, camSafe.z);
+          host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
+          host.dataset.camClip = tClear < 0.999 ? "1" : "0";
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
           if (!still) camera.rotateZ(-next.leanRad * 0.08);
@@ -1612,29 +1773,55 @@ export default function RideYourSetup({
                   <b>
                     {sandbox.speedMph === null
                       ? `Saved build (${spec.topSpeedMph.toFixed(0)} mph)`
-                      : `${sandbox.speedMph} mph`}
+                      : `${clampSandboxSpeed(sandbox.speedMph)} mph`}
                   </b>
                 </span>
                 <input
                   type="range"
-                  min={10}
-                  max={80}
+                  min={SANDBOX_SPEED_MIN}
+                  max={SANDBOX_SPEED_MAX}
                   step={1}
-                  value={sandbox.speedMph ?? Math.round(spec.topSpeedMph)}
-                  onChange={(e) => setSandbox((v) => ({ ...v, speedMph: Number(e.target.value) }))}
+                  value={sandbox.speedMph === null ? Math.round(spec.topSpeedMph) : clampSandboxSpeed(sandbox.speedMph)}
+                  onChange={(e) => setSandbox((v) => ({ ...v, speedMph: clampSandboxSpeed(Number(e.target.value)) }))}
+                  aria-label="Sandbox top speed in mph, up to 200"
+                />
+                <input
+                  type="number"
+                  className="ride-sandbox-num"
+                  min={SANDBOX_SPEED_MIN}
+                  max={SANDBOX_SPEED_MAX}
+                  step={1}
+                  value={sandbox.speedMph === null ? Math.round(spec.topSpeedMph) : clampSandboxSpeed(sandbox.speedMph)}
+                  onChange={(e) => setSandbox((v) => ({ ...v, speedMph: clampSandboxSpeed(Number(e.target.value)) }))}
+                  aria-label="Sandbox top speed in mph, typed value, clamped to 10-200"
                 />
               </label>
               <label className="ride-sandbox-row">
                 <span>
-                  Torque <b>{sandbox.torqueScale === 1 ? "Saved build (100%)" : `${Math.round(sandbox.torqueScale * 100)}%`}</b>
+                  Torque{" "}
+                  <b>
+                    {Math.round(clampSandboxTorquePct(sandbox.torqueScale * 100))}%
+                  </b>{" "}
+                  <small className="muted">100% = selected build baseline</small>
                 </span>
                 <input
                   type="range"
-                  min={25}
-                  max={200}
+                  min={SANDBOX_TORQUE_MIN_PCT}
+                  max={SANDBOX_TORQUE_MAX_PCT}
                   step={5}
-                  value={Math.round(sandbox.torqueScale * 100)}
-                  onChange={(e) => setSandbox((v) => ({ ...v, torqueScale: Number(e.target.value) / 100 }))}
+                  value={clampSandboxTorquePct(sandbox.torqueScale * 100)}
+                  onChange={(e) => setSandbox((v) => ({ ...v, torqueScale: clampSandboxTorquePct(Number(e.target.value)) / 100 }))}
+                  aria-label="Sandbox torque percent of the build baseline, up to 2000%"
+                />
+                <input
+                  type="number"
+                  className="ride-sandbox-num"
+                  min={SANDBOX_TORQUE_MIN_PCT}
+                  max={SANDBOX_TORQUE_MAX_PCT}
+                  step={5}
+                  value={clampSandboxTorquePct(sandbox.torqueScale * 100)}
+                  onChange={(e) => setSandbox((v) => ({ ...v, torqueScale: clampSandboxTorquePct(Number(e.target.value)) / 100 }))}
+                  aria-label="Sandbox torque percent, typed value, clamped to 10-2000"
                 />
               </label>
               <div className="ride-sandbox-row">
@@ -1706,7 +1893,7 @@ export default function RideYourSetup({
 
           <div className="ride-minimap" aria-label="City map">
             <canvas ref={minimapRef} width={300} height={300} aria-hidden="true" />
-            <span className="ride-minimap-label">City map · blue freeway · amber bridges · yellow ramps · dashed tunnel</span>
+            <span className="ride-minimap-label">City map · blue freeway and ramps · green exits · amber bridges · yellow sand ramps · dashed tunnel</span>
           </div>
 
           {crash && (

@@ -136,8 +136,11 @@ export function stepRide(state: RideState, input: RideInput, spec: RideSpec, dtR
   const v = state.speedMps;
   const ratio = clamp(v / spec.topSpeedMps, 0, 1);
 
-  /* Drive tapers to zero at the lab's top speed; coasting drag is small. */
-  let accel = throttle * spec.accelMps2 * (1 - Math.pow(ratio, 4)) - 0.12 - 0.0018 * v * v;
+  /* Drive tapers to zero at the top speed. The drag term is added back into full
+     throttle so the bike actually reaches the set top speed (including a sandbox
+     override up to 200 mph), while coasting still slows down by drag. */
+  const drag = 0.12 + 0.0018 * v * v;
+  let accel = throttle * (spec.accelMps2 * (1 - Math.pow(ratio, 4)) + drag) - drag;
   if (brake > 0) accel -= brake * 7.5;
   let speed = Math.max(0, v + accel * dt);
   if (speed > spec.topSpeedMps) speed = spec.topSpeedMps;

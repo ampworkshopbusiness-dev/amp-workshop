@@ -262,7 +262,6 @@ function mount(
   const fanBladeMat = mkAccent("accent", "motor", { metalness: 0.3, roughness: 0.42, emissiveIntensity: 0.3 });
 
   /* ---------------------------------------------------------------- helpers */
-  const xAxis = new T.Vector3(1, 0, 0);
   const box = (
     w: number,
     h: number,
@@ -278,26 +277,6 @@ function mount(
     parent.add(mesh);
     return mesh;
   };
-  /** A rectangular beam from point a to point b (frame rails, swingarm, chain runs). */
-  const beam = (
-    a: [number, number, number],
-    b: [number, number, number],
-    w: number,
-    h: number,
-    m: THREE.Material,
-    parent: THREE.Object3D,
-  ) => {
-    const va = new T.Vector3(...a);
-    const vb = new T.Vector3(...b);
-    const dir = new T.Vector3().subVectors(vb, va);
-    const len = dir.length();
-    const mesh = new T.Mesh(new T.BoxGeometry(len, h, w), m);
-    mesh.position.copy(va).addScaledVector(dir, 0.5);
-    mesh.quaternion.setFromUnitVectors(xAxis, dir.normalize());
-    parent.add(mesh);
-    return mesh;
-  };
-
   const bike = new T.Group();
   scene.add(bike);
 
@@ -316,7 +295,7 @@ function mount(
      with a 0.3175 m tyre radius); other frames keep the procedural dimensions. */
   const realDirt = !!built.root.userData.realDirt;
   const WHEEL_C = realDirt ? 0.3175 : built.wheelRadius;
-  const WHEEL_COVER_R = realDirt ? 0.33 : 0.205;
+  const WHEEL_COVER_R = realDirt ? 0.27 : 0.2;
   const REAR = { x: built.rearAxleX, y: WHEEL_C };
   const FRONT = { x: built.frontAxleX, y: WHEEL_C };
   const fairLight = built.fairLight;
@@ -326,32 +305,45 @@ function mount(
   const headMat = mkAccent("hi", "frame", { emissiveIntensity: 0.45 });
 
   /* ---------------------------------------------------------------- cooling fans */
+  /* Each fan is bolted to the part it cools: a short ducted shroud sits against the casing and
+     two bracket arms tie the shroud to the part. Nothing floats and nothing sits on the battery lid. */
   const fans = new T.Group();
   fans.userData.part = "motor";
   fans.visible = false;
   bike.add(fans);
   const fanBlades: THREE.Object3D[] = [];
-  const FAN_R = 0.125;
-  const fanPlaces: [number, number, number][] = [
-    [-0.09, realDirt ? 0.4 : 0.46, 0.17],
-    [-0.09, realDirt ? 0.4 : 0.46, -0.17],
-  ];
-  for (const [fx, fy, fz] of fanPlaces) {
+  const shroudMat = mk(0x2a323d, "motor", { metalness: 0.5, roughness: 0.45, side: T.DoubleSide });
+  const mountMat = mk(0x3a4452, "motor", { metalness: 0.55, roughness: 0.42 });
+  /** One side-mounted fan facing +Z (mirrored for the other side), with its own shroud and bracket. */
+  const addSideFan = (
+    cx: number,
+    cy: number,
+    z: number,
+    r: number,
+    gap: number,
+    parent: THREE.Group,
+    part: "motor" | "controller",
+  ) => {
     const g = new T.Group();
-    g.position.set(fx, fy, fz);
-    const housing = new T.Mesh(new T.CylinderGeometry(FAN_R + 0.012, FAN_R + 0.012, 0.03, 20, 1, true), fanMat);
-    housing.rotation.x = Math.PI / 2;
-    g.add(housing);
-    const rim = new T.Mesh(new T.TorusGeometry(FAN_R + 0.012, 0.011, 6, 20), fanMat);
+    g.userData.part = part;
+    g.position.set(cx, cy, z);
+    const side = z >= 0 ? 1 : -1;
+    if (side < 0) g.rotation.y = Math.PI;
+    const duct = Math.min(0.035, gap);
+    const shroud = new T.Mesh(new T.CylinderGeometry(r + 0.012, r + 0.016, duct, 20, 1, true), shroudMat);
+    shroud.rotation.x = Math.PI / 2;
+    shroud.position.z = -duct / 2;
+    g.add(shroud);
+    const rim = new T.Mesh(new T.TorusGeometry(r + 0.01, 0.009, 6, 20), fanMat);
     g.add(rim);
-    const hub = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 0.036, 10), fanMat);
+    const hub = new T.Mesh(new T.CylinderGeometry(0.026, 0.026, 0.03, 10), fanMat);
     hub.rotation.x = Math.PI / 2;
     g.add(hub);
     const blades = new T.Group();
-    blades.position.z = fz > 0 ? 0.004 : -0.004;
+    blades.position.z = 0.004;
     for (let i = 0; i < 5; i++) {
-      const b = new T.Mesh(new T.BoxGeometry(FAN_R - 0.03, 0.034, 0.01), fanBladeMat);
-      const half = (FAN_R - 0.03) / 2 + 0.025;
+      const b = new T.Mesh(new T.BoxGeometry(r - 0.022, 0.028, 0.008), fanBladeMat);
+      const half = (r - 0.022) / 2 + 0.02;
       const a = (i / 5) * Math.PI * 2;
       b.position.set(Math.cos(a) * half, Math.sin(a) * half, 0);
       b.rotation.z = a + 0.45;
@@ -359,81 +351,71 @@ function mount(
     }
     g.add(blades);
     fanBlades.push(blades);
-    fans.add(g);
-  }
-  /* One fan blowing across the controller from the front. */
-  {
-    const g = new T.Group();
-    g.position.set(0.06, 0.99, 0);
-    const ring = new T.Mesh(new T.TorusGeometry(0.09, 0.011, 6, 18), fanMat);
-    ring.rotation.x = Math.PI / 2;
-    g.add(ring);
-    const hub = new T.Mesh(new T.CylinderGeometry(0.022, 0.022, 0.03, 8), fanMat);
-    g.add(hub);
-    const blades = new T.Group();
-    blades.position.y = 0.004;
-    for (let i = 0; i < 4; i++) {
-      const b = new T.Mesh(new T.BoxGeometry(0.07, 0.026, 0.008), fanBladeMat);
-      const a = (i / 4) * Math.PI * 2;
-      b.position.set(Math.cos(a) * 0.048, 0, Math.sin(a) * 0.048);
-      b.rotation.y = -a + 0.5;
-      blades.add(b);
+    /* Bracket: two arms from the shroud back to the part casing, plus a strap across the duct. */
+    const armLen = Math.max(0.03, gap + 0.012);
+    for (const sy of [-1, 1]) {
+      box(0.022, 0.026, armLen, mountMat, 0, sy * (r + 0.006), -armLen / 2 - 0.004, g);
     }
-    g.add(blades);
-    fanBlades.push(blades);
-    fans.add(g);
-  }
+    box(2 * (r + 0.02), 0.018, 0.012, mountMat, 0, r + 0.012, -duct * 0.6, g);
+    parent.add(g);
+  };
+  const motorX = realDirt ? -0.092 : -0.085;
+  const motorY = realDirt ? 0.4 : 0.45;
+  const ctrlX = realDirt ? -0.128 : 0.055;
+  const ctrlY = realDirt ? 0.692 : 0.905;
+  /* Two fans on the motor case, one on each side. */
+  addSideFan(motorX, motorY, realDirt ? 0.178 : 0.2, 0.1, 0.04, fans, "motor");
+  addSideFan(motorX, motorY, realDirt ? -0.178 : -0.2, 0.1, 0.04, fans, "motor");
+  /* One smaller fan on the controller case, on the side facing the default camera. */
+  addSideFan(ctrlX, ctrlY, realDirt ? 0.168 : 0.19, 0.066, 0.04, fans, "controller");
 
   /* ---------------------------------------------------------------- aero kit */
-  /* A separate added fairing set: stays visible when weight reduction is on too. */
+  /* A slim added fairing that follows the bike's own lines: a small nose shell and screen ahead
+     of the steering head, slim side cheeks outside the fork legs, and a low tail plus wheel discs
+     at the top level. It clears the fork and tyres and stays visible when weight reduction is on. */
   const aeroKit = new T.Group();
   aeroKit.userData.part = "frame";
   aeroKit.visible = false;
   bike.add(aeroKit);
-  const aeroBase = new T.Group(); // fairing + windscreen (level 15+)
+  const aeroBase = new T.Group(); // nose fairing + windscreen (level 15+)
   aeroKit.add(aeroBase);
   {
-    const cowl = new T.Mesh(new T.SphereGeometry(0.13, 16, 12), aeroMat);
-    cowl.scale.set(1.8, 0.76, 1.2);
-    cowl.position.set(0.51, 0.97, 0);
-    aeroBase.add(cowl);
-    const nose = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 0.3, 14), aeroMat);
-    nose.rotation.x = Math.PI / 2;
-    nose.position.set(0.68, 0.965, 0);
+    const nose = new T.Mesh(new T.SphereGeometry(0.09, 20, 14), aeroMat);
+    nose.scale.set(1.3, 0.8, 0.9);
+    nose.position.set(0.575, 0.965, 0);
     aeroBase.add(nose);
-    const fairBody = box(0.2, 0.2, 0.3, aeroMat, 0.36, 0.93, 0, aeroBase);
-    fairBody.rotation.z = 0.25;
-    const screen = box(0.025, 0.28, 0.3, aeroGlass, 0.55, 1.22, 0, aeroBase);
-    screen.rotation.z = -0.4;
-    box(0.012, 0.03, 0.22, headMat, 0.655, 0.99, 0, aeroBase);
-    beam([0.36, 0.52, 0], [0.08, 0.39, 0], 0.28, 0.04, aeroMat, aeroBase);
+    const screen = box(0.016, 0.2, 0.24, aeroGlass, 0.515, 1.14, 0, aeroBase);
+    screen.rotation.z = -0.42;
+    box(0.012, 0.03, 0.12, headMat, 0.684, 0.968, 0, aeroBase);
+    const chin = box(0.12, 0.02, 0.1, aeroMat, 0.62, 0.86, 0, aeroBase);
+    chin.rotation.z = -0.16;
   }
   const aeroSide = new T.Group();
   aeroKit.add(aeroSide);
   {
-    for (const z of [-0.185, 0.185]) {
-      const p = box(0.46, 0.26, 0.03, aeroMat, -0.02, 0.74, z, aeroSide);
-      p.rotation.z = 0.06;
-      box(0.34, 0.022, 0.012, headMat, -0.02, 0.78, z + (z > 0 ? 0.017 : -0.017), aeroSide);
+    for (const z of [-0.132, 0.132]) {
+      const cheek = box(0.24, 0.14, 0.02, aeroMat, 0.4, 0.98, z, aeroSide);
+      cheek.rotation.z = 0.12;
+      box(0.18, 0.016, 0.01, headMat, 0.4, 1.0, z + (z > 0 ? 0.013 : -0.013), aeroSide);
     }
   }
   const aeroFull = new T.Group();
   aeroKit.add(aeroFull);
   {
     for (const w of [REAR, FRONT]) {
-      for (const z of [-0.1, 0.1]) {
-        const cover = new T.Mesh(new T.CylinderGeometry(WHEEL_COVER_R, WHEEL_COVER_R, 0.014, 22), aeroMat);
+      for (const z of [-0.06, 0.06]) {
+        const cover = new T.Mesh(new T.CylinderGeometry(WHEEL_COVER_R, WHEEL_COVER_R, 0.012, 22), aeroMat);
         cover.rotation.x = Math.PI / 2;
         cover.position.set(w.x, w.y, z);
         aeroFull.add(cover);
-        const ring = new T.Mesh(new T.TorusGeometry(WHEEL_COVER_R, 0.008, 6, 24), headMat);
-        ring.position.set(w.x, w.y, z + (z > 0 ? 0.012 : -0.012));
+        const ring = new T.Mesh(new T.TorusGeometry(WHEEL_COVER_R, 0.006, 6, 24), headMat);
+        ring.position.set(w.x, w.y, z + (z > 0 ? 0.01 : -0.01));
         aeroFull.add(ring);
       }
     }
-    const tail = box(0.34, 0.06, 0.2, aeroMat, -0.66, 0.94, 0, aeroFull);
-    tail.rotation.z = -0.14;
-    box(0.3, 0.02, 0.16, headMat, -0.67, 0.975, 0, aeroFull).rotation.z = -0.14;
+    const tail = box(0.26, 0.03, 0.14, aeroMat, -0.6, 0.9, 0, aeroFull);
+    tail.rotation.z = -0.12;
+    box(0.22, 0.014, 0.12, headMat, -0.6, 0.918, 0, aeroFull).rotation.z = -0.12;
   }
 
   /* ---------------------------------------------------------------- ground */
@@ -545,12 +527,14 @@ function mount(
   const applyMods = () => {
     /* Shunt: controller plates only. */
     applyShuntLook();
-    /* Weight reduction: stock removable parts disappear in stages. The aero kit
-       replaces the stock bodywork on the real bike, so the old panels step aside. */
+    /* Weight reduction: only the removable bodywork groups step aside in stages - small guards
+       and tail tip (10), number plate and shrouds (20), fenders (30). Frame, motor, suspension,
+       swingarm, wheels, bars and controls are never in these groups and stay visible. The aero
+       nose replaces the stock number plate and shrouds, so those step aside when aero is on. */
     const aeroSwap = realDirt && mods.aero >= 15;
     fairLight.visible = !(mods.weight >= 10);
     fairMedium.visible = !(mods.weight >= 20) && !aeroSwap;
-    fairHeavy.visible = !(mods.weight >= 30) && !aeroSwap;
+    fairHeavy.visible = !(mods.weight >= 30);
     /* Cooling: fans appear at the motor / controller. */
     fans.visible = mods.cooling > 0;
     /* Aero: distinct fairing kit replaces the stock bodywork look. */

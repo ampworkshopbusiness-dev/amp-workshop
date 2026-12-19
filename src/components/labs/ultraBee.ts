@@ -102,6 +102,7 @@ const REGION_PART: Record<string, BikePart> = {
   battery: "battery",
   motor: "motor",
   controller: "controller",
+  controller_accent: "controller",
   rim_f: "wheels",
   rim_r: "wheels",
   tire_f: "wheels",
@@ -201,18 +202,24 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
 
   /* Materials: created through the caller's factory so highlight, accent and colour
      systems keep tracking every part (partMats in EMoto3D, gameMats in the ride). */
+  /* Finish rules: frame paint (P.frame) on the frame, bodywork and fork guards; P.trim on
+     swingarm, bar, controls and dark hardware; intentional metal on fork tubes, rims and
+     rotors. The controller is a dark housing with a brand-finished cover plate; the
+     battery enclosure follows the pack finish. */
   const mFrame = mats.solid("frame", P.frame, { metalness: 0.45, roughness: 0.45 });
   const mTrim = mats.solid("frame", P.trim, { metalness: 0.5, roughness: 0.45 });
   const mFork = mats.solid("suspension", P.fork, { metalness: 0.65, roughness: 0.32 });
   const mSeat = mats.solid("frame", 0x1c222c, { roughness: 0.88, metalness: 0.08 });
   const mFair = mats.solid("frame", P.frame, { metalness: 0.35, roughness: 0.5 });
-  const mFairTrim = mats.solid("frame", P.trim, { metalness: 0.4, roughness: 0.5 });
+  const mFairTrim = mFair;
   const mBattery = mats.solid("battery", P.battery, { metalness: 0.3, roughness: 0.5 });
   const mMotor = mats.solid("motor", P.motor, { metalness: 0.5, roughness: 0.4 });
-  const mCtrl = mats.solid("controller", P.controller, { metalness: 0.4, roughness: 0.5 });
+  const mCtrl = mats.solid("controller", 0x242a33, { metalness: 0.45, roughness: 0.5 });
+  const mCtrlBrand = mats.solid("controller", P.controller, { metalness: 0.4, roughness: 0.42 });
   const mRim = mats.solid("wheels", 0xb4bfce, { metalness: 0.6, roughness: 0.34 });
   const mTire = mats.solid("wheels", 0x151a22, { roughness: 0.92, metalness: 0.06 });
   const mTread = mats.solid("wheels", 0x222932, { roughness: 0.95, metalness: 0.04 });
+  const mChain = mats.solid("wheels", 0x2a3038, { metalness: 0.6, roughness: 0.42 });
 
   const meshOf = (key: string, material: THREE.Material, parent: THREE.Object3D, name = key) => {
     const mesh = new T.Mesh(geos[key], material);
@@ -254,14 +261,16 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   battery.scale.set(bx, by, 1);
   battery.position.set(BATTERY_C[0] * (1 - bx), BATTERY_C[1] * (1 - by), 0);
 
-  /* 5. Motor: a mid-drive motor housing sits in the frame and varies by kit family;
-     a hub build hides it and shows the hub motor in the rear wheel instead. */
+  /* 5. Motor: the housing stays in the frame on both drivetrains (it is the mount and
+     gear case, so hub mode never leaves a hole in the centre). A hub build adds the hub
+     motor in the rear wheel and a crank set (step 9) so it reads as a deliberate build. */
   const kit = plan.kit;
   const isHub = kit.kind !== "mid";
   const motorScale = 0.94 + hash(kit.id) * 0.12;
   const motor = meshOf("motor", mMotor, root);
+  motor.scale.setScalar(motorScale);
+  motor.position.set(MOTOR_C[0] * (1 - motorScale), MOTOR_C[1] * (1 - motorScale), 0);
   if (isHub) {
-    motor.visible = false;
     const hubGeo = new T.CylinderGeometry(0.116, 0.116, 0.17, 24);
     target.trackGeometry(hubGeo);
     const hub = new T.Mesh(hubGeo, mMotor);
@@ -269,9 +278,6 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     hub.userData.part = "motor";
     hub.name = "ub_hub_motor";
     rearWheel.add(hub);
-  } else {
-    motor.scale.setScalar(motorScale);
-    motor.position.set(MOTOR_C[0] * (1 - motorScale), MOTOR_C[1] * (1 - motorScale), 0);
   }
 
   /* 6. Controller: current rating changes its length and depth; shunt plates reuse the
@@ -282,6 +288,10 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const controller = meshOf("controller", mCtrl, root);
   controller.scale.set(cx, cyz, cyz);
   controller.position.set(CONTROLLER_C[0] * (1 - cx), CONTROLLER_C[1] * (1 - cyz), 0);
+  /* Brand finish goes on the cover plate of the housing, not on the frame. */
+  const ctrlAccent = meshOf("controller_accent", mCtrlBrand, root);
+  ctrlAccent.scale.set(cx, cyz, cyz);
+  ctrlAccent.position.copy(controller.position);
   {
     const plateGeo = new T.BoxGeometry(0.12 * cx, 0.042 * cyz, 0.014);
     target.trackGeometry(plateGeo);
@@ -310,4 +320,173 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     frontWheel.add(makeTread(T, mTire, mTread, treadId, 0.3175, target.trackGeometry));
     rearWheel.add(makeTread(T, mTire, mTread, treadId, 0.3175, target.trackGeometry));
   }
+
+  /* 8. Chain: runs from the drive sprocket to the rear sprocket on the right side.
+     It is part of the frame group, not the wheel, so it never turns with the wheel. */
+  const bb = { x: -0.10, y: 0.40 };
+  const drive = isHub ? { x: bb.x, y: bb.y, r: 0.084 } : { x: -0.235, y: 0.42, r: 0.046 };
+  buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: 0.110 }, 0.074, mChain, root);
+
+  /* 9. Hub builds get a crank set and chainring so the centre looks finished. */
+  if (isHub) buildCrank(T, target, bb, 0.074, mRim, mChain, mTrim, root);
+}
+/** A small box mesh helper for runtime-built parts. */
+function rbox(
+  T: Three,
+  target: UltraBeeTarget,
+  parent: THREE.Object3D,
+  w: number,
+  h: number,
+  d: number,
+  m: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+): THREE.Mesh {
+  const geo = new T.BoxGeometry(w, h, d);
+  target.trackGeometry(geo);
+  const mesh = new T.Mesh(geo, m as unknown as THREE.Material);
+  mesh.position.set(x, y, z);
+  mesh.userData.part = "wheels";
+  parent.add(mesh);
+  return mesh;
+}
+
+/**
+ * Chain loop around the drive sprocket and the rear sprocket: two straight runs and two
+ * wrap arcs, resampled into link boxes. Canonical plane: x forward, y up, sprockets on
+ * the +z side.
+ */
+function buildChain(
+  T: Three,
+  target: UltraBeeTarget,
+  a: { x: number; y: number; r: number },
+  b: { x: number; y: number; r: number },
+  z: number,
+  m: THREE.Material,
+  root: THREE.Object3D,
+): void {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const d = Math.hypot(dx, dy);
+  const phi = Math.atan2(dy, dx);
+  const alpha = Math.acos(Math.max(-1, Math.min(1, (a.r - b.r) / d)));
+  const pts: [number, number][] = [];
+  const n = 14;
+  const t1 = [phi + alpha, phi - alpha];
+  const on = (ang: number, c: { x: number; y: number; r: number }): [number, number] => [
+    c.x + Math.cos(ang) * c.r,
+    c.y + Math.sin(ang) * c.r,
+  ];
+  /* Upper run: from the a tangent to the b tangent. */
+  pts.push(on(t1[0], a), on(t1[0], b));
+  /* Wrap around b the far way (through phi + PI). */
+  const bEnd = phi + 2 * Math.PI - t1[1] + t1[0];
+  for (let i = 1; i < n; i++) {
+    const ang = t1[0] + ((bEnd - t1[0]) * i) / n;
+    pts.push([b.x + Math.cos(ang) * b.r, b.y + Math.sin(ang) * b.r]);
+  }
+  pts.push(on(t1[1], b), on(t1[1], a));
+  /* Wrap around a the far way (through phi - PI). */
+  const aEnd = t1[1] - t1[0] - (phi - Math.PI) * 0;
+  for (let i = 1; i < n; i++) {
+    const ang = t1[1] - ((t1[1] - (t1[0] - 2 * Math.PI)) * i) / n;
+    pts.push([a.x + Math.cos(ang) * a.r, a.y + Math.sin(ang) * a.r]);
+  }
+  void aEnd;
+  /* Segment lengths and total. */
+  const seg: number[] = [];
+  let total = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const q = pts[(i + 1) % pts.length];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    seg.push(l);
+    total += l;
+  }
+  const pitch = 0.024;
+  const count = Math.max(8, Math.round(total / pitch));
+  const geo = new T.BoxGeometry(0.019, 0.013, 0.018);
+  target.trackGeometry(geo);
+  const mesh = new T.InstancedMesh(geo, m as unknown as THREE.Material, count);
+  mesh.userData.part = "wheels";
+  mesh.name = "ub_chain";
+  const mat4 = new T.Matrix4();
+  const quat = new T.Quaternion();
+  const euler = new T.Euler();
+  const pos = new T.Vector3();
+  const one = new T.Vector3(1, 1, 1);
+  let si = 0;
+  let acc = 0;
+  for (let i = 0; i < count; i++) {
+    const s = (i / count) * total;
+    while (si < seg.length - 1 && s > acc + seg[si]) {
+      acc += seg[si];
+      si++;
+    }
+    const p = pts[si];
+    const q = pts[(si + 1) % pts.length];
+    const f = seg[si] > 0 ? (s - acc) / seg[si] : 0;
+    pos.set(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, z);
+    euler.set(0, 0, Math.atan2(q[1] - p[1], q[0] - p[0]));
+    quat.setFromEuler(euler);
+    mat4.compose(pos, quat, one);
+    mesh.setMatrixAt(i, mat4);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  root.add(mesh);
+}
+
+/** Crank set for a hub-motor build: chainring, spindle, two arms and pedals. */
+function buildCrank(
+  T: Three,
+  target: UltraBeeTarget,
+  bb: { x: number; y: number },
+  z: number,
+  mRing: THREE.Material,
+  mArm: THREE.Material,
+  mPedal: THREE.Material,
+  root: THREE.Object3D,
+): void {
+  const g = new T.Group();
+  g.name = "ub_crank";
+  g.userData.part = "wheels";
+  /* Chainring: ring plus five spider arms. */
+  const ringGeo = new T.TorusGeometry(0.084, 0.011, 8, 28);
+  target.trackGeometry(ringGeo);
+  const ring = new T.Mesh(ringGeo, mRing as unknown as THREE.Material);
+  ring.position.set(bb.x, bb.y, z);
+  ring.userData.part = "wheels";
+  g.add(ring);
+  for (let i = 0; i < 5; i++) {
+    const ang = (i / 5) * Math.PI * 2;
+    const arm = rbox(T, target, g, 0.078, 0.016, 0.008, mRing, bb.x + Math.cos(ang) * 0.044, bb.y + Math.sin(ang) * 0.044, z);
+    arm.rotation.z = ang;
+  }
+  const hubGeo = new T.CylinderGeometry(0.03, 0.03, 0.012, 14);
+  target.trackGeometry(hubGeo);
+  const hub = new T.Mesh(hubGeo, mRing as unknown as THREE.Material);
+  hub.rotation.x = Math.PI / 2;
+  hub.position.set(bb.x, bb.y, z);
+  hub.userData.part = "wheels";
+  g.add(hub);
+  /* Spindle across the frame. */
+  const spGeo = new T.CylinderGeometry(0.014, 0.014, 0.27, 10);
+  target.trackGeometry(spGeo);
+  const spindle = new T.Mesh(spGeo, mArm as unknown as THREE.Material);
+  spindle.rotation.x = Math.PI / 2;
+  spindle.position.set(bb.x, bb.y, 0);
+  spindle.userData.part = "wheels";
+  g.add(spindle);
+  /* Crank arms opposite each other, 165 mm, with pedals. */
+  for (const side of [1, -1]) {
+    const ang = side > 0 ? -0.75 : Math.PI - 0.75;
+    const zc = side * 0.125;
+    const arm = rbox(T, target, g, 0.165, 0.028, 0.016, mArm, bb.x + Math.cos(ang) * 0.0825, bb.y + Math.sin(ang) * 0.0825, zc);
+    arm.rotation.z = ang;
+    const pedX = bb.x + Math.cos(ang) * 0.165;
+    const pedY = bb.y + Math.sin(ang) * 0.165;
+    rbox(T, target, g, 0.095, 0.02, 0.075, mPedal, pedX, pedY, zc + side * 0.05);
+  }
+  root.add(g);
 }
