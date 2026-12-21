@@ -322,11 +322,16 @@ export function json(data: unknown, status = 200, headers: Record<string, string
   });
 }
 
-export const denied = () =>
-  json({ error: "Not authorized. Sign in on the panel again - the session has expired." }, 401);
+/**
+ * The one answer every unauthenticated admin call gets: generic, and identical whether the
+ * caller sent no cookie, a dead cookie, or no token on a deployment that never configured
+ * one. Naming the reason or the missing secret tells a stranger about the panel's inside
+ * workings and is no help to the owner, who already knows which secret is set.
+ */
+export const denied = () => json({ error: "Not authorized." }, 401);
 
-export const noToken = () =>
-  json({ error: "DEV_TOKEN is not configured on this Pages project, so nothing can be written." }, 503);
+/** An unconfigured deployment still answers the same generic 401, never a config hint. */
+export const noToken = () => json({ error: "Not authorized." }, 401);
 
 export const captchaDenied = () =>
   json({ error: "The bot check didn't pass. Tick the box and try again." }, 401);

@@ -14,8 +14,9 @@ import { captchaOk, clientKey, clipText, json, readJson, throttle, type Env } fr
  *
  * Two things this is not: it is not a chat endpoint (one sentence in, up to three ids out,
  * no conversation), and it is not a storage endpoint (the sentence exists only inside the
- * model call; the sole write is the throttle counter, so the privacy page's promise that a
- * typed sentence is not logged still holds).
+ * model call; the sole writes are the throttle counters and a cache keyed by a SHA-256
+ * hash of the normalised sentence, which stores only the public page slugs, never the
+ * sentence, so the privacy page's promise that a typed sentence is not logged still holds).
  */
 
 /**
@@ -31,7 +32,7 @@ import { captchaOk, clientKey, clipText, json, readJson, throttle, type Env } fr
 const GUESS_MODEL = "@cf/cloudflare/clef-flash";
 
 /** Above this the request is not a sentence, and long input is the cheapest way to bill us. */
-const MAX_SENTENCE = 400;
+const MAX_SENTENCE = 200;
 /**
  * Eight guesses per hour per address, the low end of the range the other public writes use
  * (lead 12, checkout 20, membership 20). A real rider tries a handful of phrasings and then
@@ -41,6 +42,19 @@ const MAX_SENTENCE = 400;
  */
 const RATE_LIMIT = 8;
 const RATE_WINDOW_S = 60 * 60;
+/** Per address per day, and the whole site per day: the ceiling on the Workers AI bill. */
+const DAY_IP_LIMIT = 24;
+const DAY_GLOBAL_LIMIT = 200;
+const DAY_S = 24 * 60 * 60;
+/** Identical normalised sentences are answered from the cache for two weeks; a hash, not the text. */
+const CACHE_PREFIX = "guess:cache:";
+const CACHE_TTL_S = 14 * 24 * 60 * 60;
+/**
+ * A friendly fallback for 429: the rider still has the free local matcher and the guide
+ * checks on the page, so the message points there and gives the phone and email.
+ */
+const BUDGET_MESSAGE =
+  "The instant guess is busy right now. The guide checks on this page still work without it - or call or text (669) 237-3734, or email ampworkshop.business@gmail.com.";
 /**
  * Below this a page is not being claimed, it is being guessed at. Fifteen options means a
  * model with no idea still hands back a distribution whose flat top is near 1/15, and local
@@ -102,12 +116,33 @@ interface GuessEnv extends Env {
 const noStore = { "cache-control": "no-store" };
 
 const badRequest = () => json({ ok: false, reason: "bad-request" }, 400, noStore);
-const refuse = (reason: "disabled" | "captcha" | "rate" | "model" | "empty", retryAfter = 0) =>
+const refuse = (reason: "disabled" | "captcha" | "model" | "empty", retryAfter = 0) =>
   json(
     { ok: false, reason },
     200,
     retryAfter > 0 ? { ...noStore, "retry-after": String(retryAfter) } : noStore,
   );
+/** Over the per-address or daily budget: 429 with a friendly message the client can show. */
+const overBudget = (retryAfter = 60) =>
+  json({ ok: false, reason: "budget", error: BUDGET_MESSAGE }, 429, {
+    ...noStore,
+    "retry-after": String(Math.max(1, Math.round(retryAfter))),
+  });
+
+/** Same sentence in a different case, spacing or punctuation is the same cache entry. */
+const normalise = (sentence: string) =>
+  sentence.toLowerCase().replace(/[^a-z0-9\s'-]/g, " ").replace(/\s+/g, " ").trim();
+
+async function cacheKey(norm: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(norm));
+  return [...new Uint8Array(digest)]
+    .slice(0, 12)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/** UTC date, so the daily counter rolls over once a day for every caller. */
+const utcDay = () => new Date().toISOString().slice(0, 10);
 
 /**
  * Strictly a `choice` question over the real slugs: the option ids ARE the catalogue, so the
@@ -169,13 +204,45 @@ export const onRequestPost: PagesFunction<GuessEnv> = async ({ request, env }) =
   // model call rather than an open and billable one.
   if (!(await captchaOk(request, env, body.token))) return refuse("captcha");
 
-  const room = await throttle(
-    env,
-    `ai-guess:${await clientKey(request, "ai-guess")}`,
-    RATE_LIMIT,
-    RATE_WINDOW_S,
-  );
-  if (!room.allowed) return refuse("rate", room.retryAfter);
+  /* Identical normalised sentences are answered from KV before any throttle or model call:
+     a repeat costs nothing, so it should not spend the visitor's budget or ours. */
+  const norm = normalise(sentence);
+  let ck = "";
+  try {
+    ck = CACHE_PREFIX + (await cacheKey(norm));
+    const cached = await env.AMP_DEV.get(ck, "text");
+    if (cached) {
+      const parsed = JSON.parse(cached) as { matches?: unknown };
+      const hits = Array.isArray(parsed.matches)
+        ? parsed.matches
+            .filter(
+              (m): m is Match =>
+                !!m &&
+                typeof m === "object" &&
+                typeof (m as Match).slug === "string" &&
+                KNOWN_SLUGS.has((m as Match).slug) &&
+                typeof (m as Match).confidence === "number" &&
+                Number.isFinite((m as Match).confidence),
+            )
+            .slice(0, MAX_MATCHES)
+        : [];
+      if (hits.length) return json({ ok: true, matches: hits }, 200, noStore);
+    }
+  } catch {
+    /* A broken cache entry is a cache miss, never a failed request. */
+  }
+
+  /* Budget gates, cheapest first: the address's day, its hour, then the site's day. Each
+     is a KV counter with its own limit, and each over-limit answer is a 429 that says
+     plainly the instant guess is busy while the guide checks still work. */
+  const pk = await clientKey(request, "ai-guess");
+  const day = utcDay();
+  const perIpDay = await throttle(env, `ai-guess-day:${pk}:${day}`, DAY_IP_LIMIT, DAY_S);
+  if (!perIpDay.allowed) return overBudget(perIpDay.retryAfter);
+  const perIpHour = await throttle(env, `ai-guess:${pk}`, RATE_LIMIT, RATE_WINDOW_S);
+  if (!perIpHour.allowed) return overBudget(perIpHour.retryAfter);
+  const siteDay = await throttle(env, `ai-guess-day:${day}`, DAY_GLOBAL_LIMIT, DAY_S);
+  if (!siteDay.allowed) return overBudget(siteDay.retryAfter);
 
   let reply: ClefReply;
   try {
@@ -207,5 +274,11 @@ export const onRequestPost: PagesFunction<GuessEnv> = async ({ request, env }) =
   }));
 
   if (!top.length) return refuse("empty");
+  /* Only a real answer is cached; a refusal or an empty reply is asked again next time. */
+  try {
+    if (ck) await env.AMP_DEV.put(ck, JSON.stringify({ matches: top }), { expirationTtl: CACHE_TTL_S });
+  } catch {
+    /* Cache is an optimisation; a failed write never fails the answer. */
+  }
   return json({ ok: true, matches: top }, 200, noStore);
 };

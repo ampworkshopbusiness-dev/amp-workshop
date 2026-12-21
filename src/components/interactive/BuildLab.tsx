@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, useId, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   bikeColors,
@@ -33,6 +33,8 @@ import { FEATURES } from "../../config/features";
 import { usePrefs } from "../../lib/usePrefs";
 import { PartCompare, PartDetails } from "./PartSelect";
 import { slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
+import { decodeBuild, encodeBuild } from "../../lib/buildShare";
+import { BuildDeck } from "./BuildDeck";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -516,6 +518,44 @@ export function BuildLab() {
   const [budgetUsd, setBudgetUsd] = useLabField("build", "budgetUsd", BUILD_DEFAULTS.budgetUsd);
   const [motorBrandFilter, setMotorBrandFilter] = useState("");
   const [controllerBrandFilter, setControllerBrandFilter] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareStatus, setShareStatus] = useState<"" | "copied" | "failed">("");
+  const [sharedLoaded, setSharedLoaded] = useState(false);
+  const shareInputRef = useRef<HTMLInputElement | null>(null);
+
+  /* A build link carries every part choice in its query string. Opening one fills the lab
+     with that build, the same way a saved slot does, and never overwrites the saved slots. */
+  useEffect(() => {
+    const shared = decodeBuild(new URLSearchParams(window.location.search).get("b"));
+    if (!shared) return;
+    setMotorId(shared.motorId);
+    setControllerId(shared.controllerId);
+    setWheelId(shared.wheelId);
+    setFrontWheelId(shared.frontWheelId ?? "");
+    setSuspId(shared.suspId);
+    setSprocketId(shared.sprocketId ?? "");
+    setBatteryId(shared.batteryId ?? "");
+    setTreadId(shared.treadId);
+    setColorId(shared.colorId);
+    setSeries(shared.series);
+    setAmpHours(shared.ampHours);
+    setCruiseMph(shared.cruiseMph);
+    setWeightLb(shared.weightLb);
+    setBudgetUsd(shared.budgetUsd);
+    setSharedLoaded(true);
+    // Run once on open: the link describes the build the page was opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!shareOpen) return;
+    shareInputRef.current?.focus();
+    const onShareKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeShare();
+    };
+    window.addEventListener("keydown", onShareKey);
+    return () => window.removeEventListener("keydown", onShareKey);
+  }, [shareOpen]);
 
   /* Frame colour is a member entitlement: non-members see a locked state and the bike
      renders and saves with the default finish. Frame paint stays separate from the
@@ -667,6 +707,41 @@ export function BuildLab() {
     const index = Number(slot.replace("slot", "")) - 1;
     slotSetters[index]?.("");
   };
+  const shareUrl = useMemo(() => {
+    if (typeof window === "undefined") return "";
+    return window.location.origin + "/labs/?lab=build&b=" + encodeBuild(choices);
+  }, [choices]);
+  const closeShare = () => {
+    setShareOpen(false);
+    setShareStatus("");
+  };
+  const copyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setShareStatus("copied");
+    } catch {
+      const field = shareInputRef.current;
+      if (field) {
+        field.focus();
+        field.select();
+      }
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
+      }
+      setShareStatus(ok ? "copied" : "failed");
+    }
+  };
+  const nativeShare = async () => {
+    try {
+      await navigator.share({ title: document.title, url: shareUrl });
+    } catch {
+      /* the reader closed the share sheet */
+    }
+  };
+  const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   const resultCardData = useMemo(() => {
     return [
@@ -691,6 +766,36 @@ export function BuildLab() {
   return (
     <>
     <div className="build-wrap">
+      <div className="panel lab-plate build-plate">
+      <LabResultCard id="build" results={resultCardData} visible={touched} />
+      <header className="lab-head">
+        <div className="lab-head-row">
+          <h2 className="t-h3">{p.h2}</h2>
+          <span className="chip" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>
+            {p.chip}
+          </span>
+          {sharedLoaded ? <span className="chip build-shared-chip" role="status">{p.share.loaded}</span> : null}
+          <span className="t-meta">
+            {p.asOfBefore}
+            {buildEstimates.asOf}
+          </span>
+        </div>
+      </header>
+
+      {retiredFrame ? (
+        <div className="lab-reading" role="note">
+          <span>
+            {p.retiredFrameBefore}
+            <b>{retiredFrame.label}</b>
+            {p.retiredFrameAfter}
+          </span>
+        </div>
+      ) : null}
+
+      <Headline range={cr.rangeMiles} top={plan.top.topMph} hours={cr.hours} cost={plan.cost.totalUsd} cruiseMph={cr.mph} />
+      <BuildDeck pack={plan.pack} kit={kit} ctrl={ctrl} peakW={plan.top.peakPowerW} />
+
+      <div className="lab-grid build-grid">
       <aside className="build-rail" aria-label="Throttle and ride">
         <ThrottleSticker lab="build" topMph={plan.top.topMph} compact />
         {FEATURES.rideYourSetup ? (
@@ -732,35 +837,25 @@ export function BuildLab() {
             </div>
           </div>
         ) : null}
+        <button type="button" className="btn btn-ghost build-save-btn" onClick={() => setShareOpen(true)}>
+          {p.share.cta}
+        </button>
       </aside>
-
-      <div className="panel lab-plate build-plate">
-      <LabResultCard id="build" results={resultCardData} visible={touched} />
-      <header className="lab-head">
-        <div className="lab-head-row">
-          <h2 className="t-h3">{p.h2}</h2>
-          <span className="chip" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>
-            {p.chip}
-          </span>
-          <span className="t-meta">
-            {p.asOfBefore}
-            {buildEstimates.asOf}
-          </span>
+        <div className="build-stage">
+          <div className="panel-flat lab-rigbox build-rigbox">
+            <div className="lab-well-title">{p.rigTitle}</div>
+            <EMoto3D
+              highlight={rigHighlight}
+              spin={Number(throttle) || 0}
+              quality={prefs.quality}
+              label={p.rigLabel}
+              choices={choices}
+              mods={{ cooling: fansOn > 0 ? 1 : 0 }}
+            />
+            <RigLegend active={rigHighlight} onPick={setRigHighlight} />
+          </div>
         </div>
-      </header>
-
-      {retiredFrame ? (
-        <div className="lab-reading" role="note">
-          <span>
-            {p.retiredFrameBefore}
-            <b>{retiredFrame.label}</b>
-            {p.retiredFrameAfter}
-          </span>
-        </div>
-      ) : null}
-
-      <div className="lab-grid lab-grid-wide">
-        <div className="lab-col">
+        <div className="build-parts lab-col">
           <Group title={p.groups.parts}>
             {/* Motor brand filter and motor share one row on a laptop so both stay above the fold. */}
             <div className="lab-pick-pair">
@@ -959,19 +1054,8 @@ export function BuildLab() {
           </Group>
         </div>
 
-        <div className="lab-col lab-col-results">
-          <div className="panel-flat lab-rigbox build-rigbox">
-            <div className="lab-well-title">{p.rigTitle}</div>
-            <EMoto3D
-              highlight={rigHighlight}
-              spin={Number(throttle) || 0}
-              quality={prefs.quality}
-              label={p.rigLabel}
-              choices={choices}
-              mods={{ cooling: fansOn > 0 ? 1 : 0 }}
-            />
-            <RigLegend active={rigHighlight} onPick={setRigHighlight} />
-          </div>
+        <div className="build-calc lab-col lab-col-results">
+
           <div className="lab-reading" style={{ "--lab-status": VOLT, "--lab-ink": "var(--volt-soft)" } as CSSProperties}>
             {verdict}
           </div>
@@ -1036,7 +1120,6 @@ export function BuildLab() {
         </div>
       </div>
 
-      <Headline range={cr.rangeMiles} top={plan.top.topMph} hours={cr.hours} cost={plan.cost.totalUsd} cruiseMph={cr.mph} />
 
       <details className="muted lab-note">
         <summary className="lab-summary">
@@ -1047,6 +1130,45 @@ export function BuildLab() {
       </details>
       </div>
     </div>
+    {shareOpen ? (
+      <div
+        className="build-share-backdrop"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeShare();
+        }}
+      >
+        <div className="build-share-dialog" role="dialog" aria-modal="true" aria-label={p.share.title}>
+          <div className="build-share-head">
+            <h3 className="t-h3">{p.share.title}</h3>
+            <button type="button" className="build-share-close" aria-label={p.share.closeCta} onClick={closeShare}>
+              ×
+            </button>
+          </div>
+          <p className="t-sm">{p.share.note}</p>
+          <div className="build-share-row">
+            <input
+              ref={shareInputRef}
+              className="build-share-url"
+              readOnly
+              value={shareUrl}
+              aria-label={p.share.linkLabel}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <button type="button" className="btn btn-primary lab-miniact" onClick={copyShareLink}>
+              {p.share.copyCta}
+            </button>
+          </div>
+          {canNativeShare ? (
+            <button type="button" className="btn btn-ghost lab-miniact" onClick={nativeShare}>
+              {p.share.nativeCta}
+            </button>
+          ) : null}
+          <p className="t-meta build-share-status" role="status">
+            {shareStatus === "copied" ? p.share.copied : shareStatus === "failed" ? p.share.failed : ""}
+          </p>
+        </div>
+      </div>
+    ) : null}
     {ridingChoices ? (
       <Suspense fallback={<div className="ride-loading" role="status">Loading the ride…</div>}>
         <RideYourSetup choices={ridingChoices} onExit={() => setRidingChoices(null)} />

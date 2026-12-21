@@ -1004,26 +1004,37 @@ html body .awsh-main .lib-codes-cta {
 }
 .qg-contact {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding-top: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid var(--line-soft);
-  font-size: calc(13.5px * var(--text-scale));
 }
 .qg-contact-lead {
-  color: var(--muted);
+  margin: 0;
+  color: var(--text-2);
+  font-size: calc(15.5px * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.55;
+}
+.qg-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 .qg-contact-link {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 8px 14px;
+  justify-content: center;
+  min-height: 48px;
+  padding: 10px 22px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
+  background: var(--panel-2);
   color: var(--text);
-  font-weight: 600;
+  font-size: calc(16px * var(--text-scale));
+  font-weight: 700;
   text-decoration: none;
 }
 .qg-contact-link:hover,
