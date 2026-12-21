@@ -15,7 +15,7 @@
 }
 .passes-lead-rest {
   margin: 0;
-  font-size: 14.4px;
+  font-size: calc(14.4px * var(--text-scale));
   line-height: 1.62;
   max-width: 62ch;
 }
@@ -29,13 +29,13 @@
   border-radius: var(--ds-r-card);
   border: 1px solid var(--ds-line);
   background: var(--panel);
-  font-size: 13.4px;
+  font-size: calc(13.4px * var(--text-scale));
   line-height: 1.55;
   color: var(--muted);
 }
 .passes-notice b {
   color: var(--text);
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
 }
 .passes-notice span {
   position: relative;
@@ -79,7 +79,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   font-weight: 700;
   color: var(--text);
 }
@@ -95,7 +95,7 @@
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  font-size: 14.2px;
+  font-size: calc(14.2px * var(--text-scale));
   line-height: 1.6;
   cursor: pointer;
   min-height: 44px;
@@ -110,13 +110,13 @@
 }
 .pc-consent-hint {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.55;
   color: var(--accent-hi);
 }
 .pc-consent-fine {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.62;
   color: var(--muted);
 }
@@ -170,14 +170,14 @@
 }
 .pc-name h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: calc(22px * var(--text-scale));
   line-height: 1.05;
   color: var(--text);
   letter-spacing: 0.01em;
 }
 .pc-name .pc-kicker {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -185,7 +185,7 @@
 }
 .pc-price {
   font-family: var(--font-head);
-  font-size: 23px;
+  font-size: calc(23px * var(--text-scale));
   font-weight: 700;
   line-height: 1.05;
   color: var(--accent-hi);
@@ -197,7 +197,7 @@
 }
 .pc-tagline {
   margin: 0;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--text-scale));
   line-height: 1.55;
   color: var(--text-2);
   max-width: none;
@@ -211,7 +211,7 @@
 .pc-list-label {
   margin: 0 0 2px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -227,7 +227,7 @@
 .pc-includes li {
   position: relative;
   padding-left: 22px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   line-height: 1.5;
   color: var(--text-2);
 }
@@ -256,7 +256,7 @@
 .pc-excludes li {
   position: relative;
   padding-left: 22px;
-  font-size: 13.2px;
+  font-size: calc(13.2px * var(--text-scale));
   line-height: 1.5;
   color: var(--muted);
 }
@@ -286,13 +286,13 @@
   gap: 7px;
 }
 .pc-card--compact .pc-name h2 {
-  font-size: 15px;
+  font-size: calc(15px * var(--text-scale));
 }
 .pc-card--compact .pc-price {
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
 }
 .pc-card--compact .pc-tagline {
-  font-size: 12.6px;
+  font-size: calc(13px * var(--text-scale));
 }
 
 /* ==================================================== plan breakdown strip */
@@ -308,7 +308,7 @@
 .passes-section-head h2 {
   margin: 0;
   font-family: var(--font-head);
-  font-size: clamp(22px, 2.1vw, 28px);
+  font-size: calc(clamp(22px, 2.1vw, 28px) * var(--text-scale));
   line-height: 1.05;
   letter-spacing: 0.01em;
   color: var(--text);
@@ -316,7 +316,7 @@
 .passes-section-head p {
   margin: 0;
   color: var(--muted);
-  font-size: 13.4px;
+  font-size: calc(13.4px * var(--text-scale));
   line-height: 1.5;
   max-width: 56ch;
 }
@@ -582,7 +582,7 @@
   border-radius: 3px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
   font-family: var(--font-head);
-  font-size: 12.5px;
+  font-size: calc(13px * var(--text-scale));
   letter-spacing: 0.14em;
 }
 .stamp3d-card[data-tier="yearly"] .stamp3d-slot {
@@ -659,12 +659,12 @@ html[data-motion="calm"] .stamp3d-card.is-flip-in {
 }
 .gm3d-head strong {
   font-family: var(--font-head);
-  font-size: 19px;
+  font-size: calc(19px * var(--text-scale));
   letter-spacing: 0.02em;
   color: var(--text);
 }
 .gm3d-head span {
-  font-size: 12.4px;
+  font-size: calc(13px * var(--text-scale));
   color: var(--muted);
 }
 .gm3d-stage {
@@ -700,7 +700,7 @@ html[data-motion="calm"] .stamp3d-card.is-flip-in {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 12.8px;
+  font-size: calc(13px * var(--text-scale));
   color: var(--muted);
   padding: 16px;
   text-align: center;
@@ -732,7 +732,7 @@ html[data-motion="calm"] .stamp3d-card.is-flip-in {
   background: rgba(4, 6, 10, 0.72);
   border: 1px solid var(--line-soft);
   color: var(--text-2);
-  font-size: 11.4px;
+  font-size: calc(13px * var(--text-scale));
   letter-spacing: 0.02em;
   pointer-events: none;
 }
@@ -757,7 +757,7 @@ html[data-motion="calm"] .stamp3d-card.is-flip-in {
   background: var(--well-deep);
   color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -781,7 +781,7 @@ html[data-motion="calm"] .stamp3d-card.is-flip-in {
 .gm3d-part-btn[aria-pressed="true"]::before {
   content: "● ";
   color: var(--accent-hi);
-  font-size: 9px;
+  font-size: calc(13px * var(--text-scale));
 }
 .gm3d-spin {
   display: flex;
@@ -795,7 +795,7 @@ html[data-motion="calm"] .stamp3d-card.is-flip-in {
   border: 1px solid var(--line-strong);
   background: var(--well-deep);
   color: var(--text-2);
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale));
   line-height: 1;
   cursor: pointer;
 }
@@ -810,7 +810,7 @@ html[data-motion="calm"] .stamp3d-card.is-flip-in {
 }
 .gm3d-readout {
   margin: 0;
-  font-size: 13.6px;
+  font-size: calc(13.6px * var(--text-scale));
   line-height: 1.55;
   color: var(--text-2);
   min-height: 2.4em;
@@ -831,7 +831,7 @@ html[data-motion="calm"] .stamp3d-card.is-flip-in {
   .gm3d-part-btn {
     min-height: 44px;
     padding: 0 11px;
-    font-size: 10.5px;
+    font-size: calc(13px * var(--text-scale));
   }
   .gm3d-spin button {
     width: 44px;

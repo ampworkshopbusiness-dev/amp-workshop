@@ -84,7 +84,7 @@
 .disc input,
 .disc textarea,
 .disc select {
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale));
 }
 
 /*
@@ -172,7 +172,7 @@
   background: var(--well-deep);
   color: var(--text-2);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: calc(13px * var(--text-scale));
   letter-spacing: 0;
   overflow-wrap: anywhere;
 }
@@ -180,7 +180,7 @@
 .disc-term-count {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 12.5px;
+  font-size: calc(13px * var(--text-scale));
   color: var(--muted);
 }
 
@@ -200,7 +200,7 @@
   background: var(--well);
   color: var(--text);
   font-family: var(--font-head);
-  font-size: var(--fs-meta, 12.6px);
+  font-size: var(--fs-meta, 13px);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -219,7 +219,7 @@
 }
 .disc-clear .disc-clear-x {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1;
 }
 
@@ -255,7 +255,7 @@
   padding: 0 10px 7px 0;
   border-bottom: 2px solid var(--line-strong);
   /* The header row is the only nowrap thing left, and it sits inside the scroller. */
-  font-size: var(--fs-kicker, 12px);
+  font-size: var(--fs-kicker, 13px);
 }
 .disc .code-table td {
   padding: 8px 10px 8px 0;
@@ -302,7 +302,7 @@
  */
 .disc .chip,
 .disc .tab-count {
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
 }
 
 /* Tab strips: a long guide title is a link, not a min-content floor. */
@@ -390,7 +390,7 @@
 .disc-facet-n {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   opacity: 0.85;
 }
 
@@ -554,7 +554,7 @@
   gap: 9px;
   margin-bottom: 7px;
   font-family: var(--font-head);
-  font-size: var(--fs-kicker, 12px);
+  font-size: var(--fs-kicker, 13px);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -600,7 +600,7 @@
   flex: none;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: var(--fs-meta, 12.6px);
+  font-size: var(--fs-meta, 13px);
   font-weight: 700;
   letter-spacing: 0;
   color: var(--muted);
@@ -651,7 +651,7 @@
   min-height: 44px;
   min-width: 44px;
   padding: 9px 13px;
-  font-size: var(--fs-meta, 12.6px);
+  font-size: var(--fs-meta, 13px);
 }
 .map-hint {
   position: absolute;
@@ -659,7 +659,7 @@
   top: 12px;
   max-width: calc(100% - 24px);
   margin: 0;
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.5;
   padding: 6px 9px;
   border: 1px solid var(--line);
@@ -703,7 +703,7 @@
 /* The guess card sits inside another agent's page, so it cannot rely on the `.disc`
    scope above for its own 12px floor. */
 .qg-chips .chip {
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -975,7 +975,7 @@ html body .awsh-main .lib-codes-cta {
   border-radius: 0 8px 8px 0;
   background: var(--well);
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale));
   line-height: 1.5;
 }
 .qg-followup {
@@ -993,14 +993,14 @@ html body .awsh-main .lib-codes-cta {
 .qg-followup-q {
   margin: 0;
   color: var(--text);
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   font-weight: 600;
   line-height: 1.45;
 }
 .qg-followup-btn {
   min-height: 44px;
   padding: 9px 14px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
 }
 .qg-contact {
   display: flex;
@@ -1010,7 +1010,7 @@ html body .awsh-main .lib-codes-cta {
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--line-soft);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale));
 }
 .qg-contact-lead {
   color: var(--muted);

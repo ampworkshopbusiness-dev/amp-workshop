@@ -1784,7 +1784,7 @@ ol.rd-steps > li::marker {
 .rd-skip-link {
   min-height: 40px;
   padding: 0 14px;
-  font-size: 12.6px;
+  font-size: calc(13px * var(--text-scale));
 }
 .rd-brand-vm {
   display: inline-flex;

@@ -281,8 +281,8 @@ function UseCodePanel() {
         borderTop: "1px solid var(--line)",
       }}
     >
-      <strong style={{ fontSize: 13.5 }}>{copy.stamps.useCodeTitle}</strong>
-      <p className="muted" style={{ margin: 0, fontSize: 12.8, lineHeight: 1.6 }}>
+      <strong style={{ fontSize: "calc(13.5px * var(--text-scale))" }}>{copy.stamps.useCodeTitle}</strong>
+      <p className="muted" style={{ margin: 0, fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6 }}>
         {copy.stamps.useCodeBody}
       </p>
       <label className="stamp-micro" htmlFor="stamp-use-code">
@@ -316,7 +316,7 @@ function UseCodePanel() {
         </button>
       </div>
       {note && (
-        <p role="alert" style={{ margin: 0, fontSize: 12.8, lineHeight: 1.55, color: "var(--rose)" }}>
+        <p role="alert" style={{ margin: 0, fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.55, color: "var(--rose)" }}>
           {note}
         </p>
       )}
@@ -384,7 +384,7 @@ export function StampCardSection({ code, identity }: { code: string; identity: s
           </div>
           {/* The free card is the reason this page is not gated behind a plan, so the
               reassurance sits with the two doors rather than under the ladder. */}
-          <p className="muted" style={{ margin: 0, fontSize: 12.6, lineHeight: 1.6 }}>
+          <p className="muted" style={{ margin: 0, fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6 }}>
             {copy.stamps.emptyFreeNote}
           </p>
           <UseCodePanel />

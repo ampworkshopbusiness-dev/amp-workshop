@@ -12,17 +12,18 @@
  *   - battery pack, motor, controller, forks + rear shock, simple chain
  *   - NO exhaust pipe, NO combustion engine block, NO fuel tank: it is an e-moto
  *
- * The lab passes `highlight` (an explicitly selected part) and `spin` (the
- * throttle grip, 0-100). The Mods lab also passes `mods` so each selected mod
- * changes the model itself: shunt level recolours the controller plates, weight
- * reduction removes stock removable parts, cooling adds visible fans, aero swaps
- * in a distinct fairing kit.
+ * The lab passes `highlight` (an explicitly selected part), `spin` (the
+ * throttle grip, 0-100) and `brake` (brake lever input, 0-100). The Mods lab also
+ * passes `mods` so each selected mod changes the model itself: shunt level
+ * recolours the controller plates, weight reduction removes stock removable
+ * parts, cooling adds visible fans, aero adds wheel discs on both wheels.
  *
  * Aero + weight reduction rule: weight reduction removes the STOCK removable
- * parts (kickstand/tail rack, shrouds and number plate, then fenders); the aero
- * kit is a separate added fairing set and stays visible whenever aero is on. So
- * both can be selected together without either one being dropped or the parts
- * overlapping: with both on you see the stripped bike plus the aero fairing.
+ * parts (fork guards and tail tip, then shrouds and number plate, then fenders);
+ * aero is a recessed disc insert on each side of both wheels, inside the rim and
+ * inside the tyre width, clear of the brake rotor, sprocket, fork and swingarm (the
+ * exact radii and offsets are measured with scripts/model/solve_aero_disc.py). Off
+ * restores stock wheels.
  *
  * Pointer highlighting: a part lights up only when the pointer is over a
  * selectable part inside the 3D viewport (raycast on the bike) or when the lab
@@ -80,6 +81,8 @@ export interface EMoto3DProps {
   highlight?: EMotoHighlight;
   /** Throttle grip, 0-100. Drives the eased wheel spin and the wind streaks. */
   spin?: number;
+  /** Brake input, 0-100: squeezes the silver brake levers (front lever leads). */
+  brake?: number;
   quality?: LabQuality;
   compact?: boolean;
   label?: string;
@@ -155,6 +158,7 @@ export function EMoto2D({ highlight = null }: { highlight?: EMotoHighlight }) {
 interface Handle {
   setHighlight(h: EMotoHighlight): void;
   setSpin(v: number): void;
+  setBrake(v: number): void;
   setMods(m: Partial<EMotoMods>): void;
   paint(): void;
 }
@@ -166,7 +170,7 @@ function mount(
   canvas: HTMLCanvasElement,
   quality: LabQuality,
   compact: boolean,
-  initial: { highlight: EMotoHighlight; spin: number; mods: EMotoMods; choices?: BuildChoices },
+  initial: { highlight: EMotoHighlight; spin: number; brake: number; mods: EMotoMods; choices?: BuildChoices },
   handleRef: { current: Handle | null },
   hoverRef: { current: (part: EMotoPart | null) => void },
 ): () => void {
@@ -239,27 +243,18 @@ function mount(
       ...opts,
     });
     baseInfo.set(m, { hex: c.getStyle(), intensity: 0.22 });
+    m.userData.baseColor = c.getHex();
     partMats[group].push(m);
     accentMats.push({ mat: m, kind });
     return m;
   };
-  const mkAccentBasic = (kind: "accent" | "hi" | "soft", opts: THREE.MeshBasicMaterialParameters = {}) => {
-    const m = new T.MeshBasicMaterial({ color: accentColor(kind), ...opts });
-    accentMats.push({ mat: m, kind });
-    return m;
-  };
 
-  /* Aero kit materials: a glossier, darker blue so the kit reads as added bodywork. */
+  /* Aero disc material: a glossier, darker blue so the discs read as added parts. */
   const aeroMat = mk(0x2f4d70, "frame", { metalness: 0.55, roughness: 0.28, emissiveIntensity: 0.06 });
-  const aeroGlass = mk(0x9fc8e8, "frame", {
-    metalness: 0.2,
-    roughness: 0.15,
-    transparent: true,
-    opacity: 0.55,
-    emissiveIntensity: 0.12,
-  });
   const fanMat = mk(0x1c232d, "motor", { metalness: 0.4, roughness: 0.55 });
-  const fanBladeMat = mkAccent("accent", "motor", { metalness: 0.3, roughness: 0.42, emissiveIntensity: 0.3 });
+  /* Fan blades keep their own fixed finish on the fan assembly: theme accent and frame
+     paint never move onto a fan, and a fan never reads as part of the seat beside it. */
+  const fanBladeMat = mk(0x5b7184, "motor", { metalness: 0.35, roughness: 0.42 });
 
   /* ---------------------------------------------------------------- helpers */
   const box = (
@@ -291,13 +286,10 @@ function mount(
   bike.add(built.root);
   const wheelR = built.rearWheel;
   const wheelF = built.frontWheel;
+  built.setBrake(clamp(initial.brake, 0, 100) / 100);
   /* The dirt frame swaps to the real Ultra Bee assembly (wheel centres sit at y=0.3175
      with a 0.3175 m tyre radius); other frames keep the procedural dimensions. */
   const realDirt = !!built.root.userData.realDirt;
-  const WHEEL_C = realDirt ? 0.3175 : built.wheelRadius;
-  const WHEEL_COVER_R = realDirt ? 0.27 : 0.2;
-  const REAR = { x: built.rearAxleX, y: WHEEL_C };
-  const FRONT = { x: built.frontAxleX, y: WHEEL_C };
   const fairLight = built.fairLight;
   const fairMedium = built.fairMedium;
   const fairHeavy = built.fairHeavy;
@@ -369,70 +361,66 @@ function mount(
   /* One smaller fan on the controller case, on the side facing the default camera. */
   addSideFan(ctrlX, ctrlY, realDirt ? 0.168 : 0.19, 0.066, 0.04, fans, "controller");
 
-  /* ---------------------------------------------------------------- aero kit */
-  /* A slim added fairing that follows the bike's own lines: a small nose shell and screen ahead
-     of the steering head, slim side cheeks outside the fork legs, and a low tail plus wheel discs
-     at the top level. It clears the fork and tyres and stays visible when weight reduction is on. */
-  const aeroKit = new T.Group();
-  aeroKit.userData.part = "frame";
-  aeroKit.visible = false;
-  bike.add(aeroKit);
-  const aeroBase = new T.Group(); // nose fairing + windscreen (level 15+)
-  aeroKit.add(aeroBase);
-  {
-    const nose = new T.Mesh(new T.SphereGeometry(0.09, 20, 14), aeroMat);
-    nose.scale.set(1.3, 0.8, 0.9);
-    nose.position.set(0.575, 0.965, 0);
-    aeroBase.add(nose);
-    const screen = box(0.016, 0.2, 0.24, aeroGlass, 0.515, 1.14, 0, aeroBase);
-    screen.rotation.z = -0.42;
-    box(0.012, 0.03, 0.12, headMat, 0.684, 0.968, 0, aeroBase);
-    const chin = box(0.12, 0.02, 0.1, aeroMat, 0.62, 0.86, 0, aeroBase);
-    chin.rotation.z = -0.16;
-  }
-  const aeroSide = new T.Group();
-  aeroKit.add(aeroSide);
-  {
-    for (const z of [-0.132, 0.132]) {
-      const cheek = box(0.24, 0.14, 0.02, aeroMat, 0.4, 0.98, z, aeroSide);
-      cheek.rotation.z = 0.12;
-      box(0.18, 0.016, 0.01, headMat, 0.4, 1.0, z + (z > 0 ? 0.013 : -0.013), aeroSide);
+  /* ---------------------------------------------------------------- aero wheel discs */
+  /* Aero is a recessed disc insert on each side of both wheels: an annulus plate inside
+     the rim (outer radius 0.190 m, inside the rim's inner edge at 0.193), inside the tyre
+     width (front tyre half width 0.048, rear 0.071) and clear of every other mesh. The
+     front disc sits at |z| 0.032..0.038 (spokes end at 0.030, fork starts at 0.040, rotor
+     at 0.073..0.083); the rear disc at |z| 0.044..0.050 (sprocket at 0.07..0.09, swingarm
+     arm at 0.05+). Front hub hole r 0.075, rear hub hole r 0.045. These values come from
+     scripts/model/solve_aero_disc.py, which BVH-tests the plate against every mesh in
+     the shared GLB. Off restores the stock wheels. */
+  const discT = 0.006;
+  const axleY = realDirt ? 0.3175 : built.wheelRadius;
+  const aeroDiscGroups: THREE.Group[] = [];
+  const makeDiscGeo = (rOut: number, rIn: number) => {
+    const shape = new T.Shape();
+    shape.absarc(0, 0, rOut, 0, Math.PI * 2, false);
+    if (rIn > 0.001) {
+      const hole = new T.Path();
+      hole.absarc(0, 0, rIn, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
     }
-  }
-  const aeroFull = new T.Group();
-  aeroKit.add(aeroFull);
-  {
-    for (const w of [REAR, FRONT]) {
-      for (const z of [-0.06, 0.06]) {
-        const cover = new T.Mesh(new T.CylinderGeometry(WHEEL_COVER_R, WHEEL_COVER_R, 0.012, 22), aeroMat);
-        cover.rotation.x = Math.PI / 2;
-        cover.position.set(w.x, w.y, z);
-        aeroFull.add(cover);
-        const ring = new T.Mesh(new T.TorusGeometry(WHEEL_COVER_R, 0.006, 6, 24), headMat);
-        ring.position.set(w.x, w.y, z + (z > 0 ? 0.01 : -0.01));
-        aeroFull.add(ring);
-      }
+    const geo = new T.ExtrudeGeometry(shape, { depth: discT, bevelEnabled: false, curveSegments: 36 });
+    geo.translate(0, 0, -discT / 2);
+    return geo;
+  };
+  /* The discs hang off the outer bike group, not the model root or the wheel pivots: the
+     shared GLB upgrade clears those when it swaps in, and a disc is round, so it reads the
+     same whether it turns with the wheel or sits on the axle. */
+  const addWheelDiscs = (wheelX: number, rOut: number, rIn: number, zCentre: number) => {
+    const g = new T.Group();
+    g.userData.part = "frame";
+    g.visible = false;
+    g.position.set(wheelX, axleY, 0);
+    const discGeo = makeDiscGeo(rOut, rIn);
+    const ringGeo = new T.TorusGeometry(rOut * 0.86, 0.0035, 6, 36);
+    for (const side of [-1, 1]) {
+      /* Shape XY is already the wheel plane (X forward, Y up) and ExtrudeGeometry runs
+         along Z, so the plate needs no rotation: it faces out of the wheel side. */
+      const disc = new T.Mesh(discGeo, aeroMat);
+      disc.position.set(0, 0, side * zCentre);
+      disc.userData.part = "frame";
+      g.add(disc);
+      const ring = new T.Mesh(ringGeo, headMat);
+      ring.position.set(0, 0, side * (zCentre + discT / 2 + 0.002));
+      ring.userData.part = "frame";
+      g.add(ring);
     }
-    const tail = box(0.26, 0.03, 0.14, aeroMat, -0.6, 0.9, 0, aeroFull);
-    tail.rotation.z = -0.12;
-    box(0.22, 0.014, 0.12, headMat, -0.6, 0.918, 0, aeroFull).rotation.z = -0.12;
+    bike.add(g);
+    aeroDiscGroups.push(g);
+  };
+  if (realDirt) {
+    addWheelDiscs(built.rearAxleX, 0.19, 0.045, 0.047);
+    addWheelDiscs(built.frontAxleX, 0.19, 0.075, 0.035);
+  } else {
+    const rOut = Math.min(0.19, built.wheelRadius * 0.6);
+    addWheelDiscs(built.rearAxleX, rOut, rOut * 0.3, 0.045);
+    addWheelDiscs(built.frontAxleX, rOut, rOut * 0.3, 0.035);
   }
 
-  /* ---------------------------------------------------------------- ground */
-  const ground = new T.Mesh(
-    new T.CircleGeometry(1.12, 40),
-    new T.MeshBasicMaterial({ color: 0x05070b, transparent: true, opacity: 0.6, depthWrite: false }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = 0.002;
-  scene.add(ground);
-  const groundRing = new T.Mesh(
-    new T.RingGeometry(0.8, 0.84, 48),
-    mkAccentBasic("accent", { transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide }),
-  );
-  groundRing.rotation.x = -Math.PI / 2;
-  groundRing.position.y = 0.004;
-  scene.add(groundRing);
+  /* No floor mesh: the stray horizontal floor lines came from the ground disc and
+     accent ring under the bike. The CSS stage background is the only backdrop now. */
 
   /* ---------------------------------------------------------------- state */
   type Highlight = EMotoHighlight;
@@ -489,6 +477,8 @@ function mount(
       const on = key === next;
       for (const m of partMats[key]) {
         if (m === shuntMat) continue;
+        /* Seat vinyl is fixed: a highlight never changes its colour. */
+        if (m.userData.fixedColor) continue;
         const base = baseInfo.get(m);
         if (!base) continue;
         const accentRef = accentMats.find((a) => a.mat === m);
@@ -527,21 +517,16 @@ function mount(
   const applyMods = () => {
     /* Shunt: controller plates only. */
     applyShuntLook();
-    /* Weight reduction: only the removable bodywork groups step aside in stages - small guards
+    /* Weight reduction: only the removable bodywork groups step aside in stages - fork guards
        and tail tip (10), number plate and shrouds (20), fenders (30). Frame, motor, suspension,
-       swingarm, wheels, bars and controls are never in these groups and stay visible. The aero
-       nose replaces the stock number plate and shrouds, so those step aside when aero is on. */
-    const aeroSwap = realDirt && mods.aero >= 15;
+       swingarm, wheels, bars and controls are never in these groups and stay visible. */
     fairLight.visible = !(mods.weight >= 10);
-    fairMedium.visible = !(mods.weight >= 20) && !aeroSwap;
+    fairMedium.visible = !(mods.weight >= 20);
     fairHeavy.visible = !(mods.weight >= 30);
     /* Cooling: fans appear at the motor / controller. */
     fans.visible = mods.cooling > 0;
-    /* Aero: distinct fairing kit replaces the stock bodywork look. */
-    aeroKit.visible = mods.aero > 0;
-    aeroBase.visible = mods.aero >= 15;
-    aeroSide.visible = mods.aero >= 28;
-    aeroFull.visible = mods.aero >= 40;
+    /* Aero: wheel discs on both wheels; bodywork stays stock. */
+    for (const g of aeroDiscGroups) g.visible = mods.aero > 0;
     if (activeHighlight === "controller") applyShuntLook();
     if (still) paint();
   };
@@ -640,7 +625,7 @@ function mount(
     if (activeHighlight) {
       const pulse = 0.52 + 0.16 * Math.sin(clock * 4);
       for (const m of partMats[activeHighlight]) {
-        if (m === shuntMat) continue;
+        if (m === shuntMat || m.userData.fixedColor) continue;
         m.emissiveIntensity = pulse;
       }
     }
@@ -705,7 +690,7 @@ function mount(
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-      yaw = clamp(yaw - dx * 0.008, 0.1, 1.35);
+      yaw = clamp(yaw - dx * 0.008, 0.1, 3.05);
       pitch = clamp(pitch + dy * 0.005, 0.04, 0.62);
       paint();
       return;
@@ -726,8 +711,8 @@ function mount(
   };
   const onKey = (e: KeyboardEvent) => {
     let used = true;
-    if (e.key === "ArrowLeft") yaw = clamp(yaw + 0.12, 0.1, 1.35);
-    else if (e.key === "ArrowRight") yaw = clamp(yaw - 0.12, 0.1, 1.35);
+    if (e.key === "ArrowLeft") yaw = clamp(yaw + 0.12, 0.1, 3.05);
+    else if (e.key === "ArrowRight") yaw = clamp(yaw - 0.12, 0.1, 3.05);
     else if (e.key === "ArrowUp") pitch = clamp(pitch + 0.06, 0.04, 0.62);
     else if (e.key === "ArrowDown") pitch = clamp(pitch - 0.06, 0.04, 0.62);
     else if (e.key === "+" || e.key === "=") zoom = clamp(zoom - 0.1, ZOOM_MIN, ZOOM_MAX);
@@ -823,6 +808,10 @@ function mount(
         paint();
       }
     },
+    setBrake: (v) => {
+      built.setBrake(clamp(v, 0, 100) / 100);
+      if (still) paint();
+    },
     setMods: (next) => {
       mods = { ...NO_MODS, ...next };
       applyMods();
@@ -868,12 +857,6 @@ function mount(
         disposed.add(m);
       }
     });
-    for (const m of [ground.material as THREE.Material, groundRing.material as THREE.Material]) {
-      if (!disposed.has(m)) {
-        m.dispose();
-        disposed.add(m);
-      }
-    }
     renderer.dispose();
   };
 }
@@ -883,6 +866,7 @@ function mount(
 export function EMoto3D({
   highlight = null,
   spin = 0,
+  brake = 0,
   quality = "high",
   compact = false,
   label = "3D electric dirt bike",
@@ -908,8 +892,10 @@ export function EMoto3D({
   const [fallback, setFallback] = useState(false);
   const [hovered, setHovered] = useState<EMotoPart | null>(null);
 
+  const brakeRef = useRef(clamp(Number(brake) || 0, 0, 100));
   highlightRef.current = highlight;
   spinRef.current = clamp(Number(spin) || 0, 0, 100);
+  brakeRef.current = clamp(Number(brake) || 0, 0, 100);
   modsRef.current = { ...NO_MODS, ...mods };
   hoverCbRef.current = onPartHover;
 
@@ -965,7 +951,7 @@ export function EMoto3D({
           canvas,
           quality,
           compact,
-          { highlight: highlightRef.current, spin: spinRef.current, mods: modsRef.current, choices: choicesRef.current },
+          { highlight: highlightRef.current, spin: spinRef.current, brake: brakeRef.current, mods: modsRef.current, choices: choicesRef.current },
           handleRef,
           hoverBridgeRef,
         );
@@ -994,6 +980,10 @@ export function EMoto3D({
   useEffect(() => {
     handleRef.current?.setSpin(clamp(Number(spin) || 0, 0, 100));
   }, [spin]);
+
+  useEffect(() => {
+    handleRef.current?.setBrake(clamp(Number(brake) || 0, 0, 100));
+  }, [brake]);
 
   const modsKey = `${mods?.shunt ?? 0}|${mods?.weight ?? 0}|${mods?.cooling ?? 0}|${mods?.aero ?? 0}`;
   useEffect(() => {

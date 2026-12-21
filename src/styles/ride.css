@@ -51,19 +51,19 @@
   border-radius: 12px;
   background: rgba(8, 11, 16, 0.82);
   backdrop-filter: none;
-  font-size: 12.5px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.35;
   color: #c9d3df;
 }
 
 .ride-card strong {
   color: #ffffff;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   font-weight: 700;
 }
 
 .ride-kicker {
-  font-size: 11px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -91,7 +91,7 @@
   background: rgba(10, 14, 20, 0.86);
   color: #f2f6fb;
   font: inherit;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale));
   font-weight: 600;
   cursor: pointer;
 }
@@ -136,7 +136,7 @@
 
 .ride-speed-num {
   min-width: 2ch;
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -145,14 +145,14 @@
 }
 
 .ride-speed-unit {
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   color: var(--accent-hi, #93c5fd);
 }
 
 .ride-speed-top {
   margin-left: 6px;
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   color: #b9c5d3;
 }
 
@@ -167,27 +167,59 @@
   border-radius: 999px;
   background: rgba(8, 11, 16, 0.72);
   color: #c3cedb;
-  font-size: 11.5px;
+  font-size: calc(13px * var(--text-scale));
   letter-spacing: 0.02em;
   white-space: nowrap;
   pointer-events: none;
 }
 
-.ride-legend {
+/* Controls help: a collapsible box so the HUD stays quiet by default. */
+.ride-help {
   position: absolute;
   left: max(16px, env(safe-area-inset-left));
   bottom: max(22px, env(safe-area-inset-bottom));
-  z-index: 3;
+  z-index: 4;
+  max-width: min(460px, 48vw);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(8, 11, 16, 0.82);
+  color: #c9d3df;
+  font-size: calc(13px * var(--text-scale));
+}
+
+.ride-help summary {
+  padding: 7px 12px;
+  cursor: pointer;
+  font-weight: 600;
+  color: #e6eef8;
+  list-style: none;
+}
+
+.ride-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.ride-help summary::before {
+  content: "▸ ";
+}
+
+.ride-help[open] summary::before {
+  content: "▾ ";
+}
+
+.ride-help summary:focus-visible {
+  outline: 3px solid var(--accent-hi, #93c5fd);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.ride-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 12px;
-  max-width: min(430px, 46vw);
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  background: rgba(8, 11, 16, 0.74);
+  padding: 0 12px 9px;
   color: #c9d3df;
-  font-size: 11.5px;
+  font-size: calc(13px * var(--text-scale));
   pointer-events: none;
 }
 
@@ -200,7 +232,7 @@
   background: rgba(255, 255, 255, 0.08);
   color: #ffffff;
   font: inherit;
-  font-size: 11px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   text-align: center;
 }
@@ -235,7 +267,7 @@
   background: rgba(10, 14, 20, 0.86);
   color: #ffffff;
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   font-weight: 700;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
@@ -259,7 +291,7 @@
   .ride-touch {
     display: flex;
   }
-  .ride-legend {
+  .ride-help {
     display: none;
   }
   .ride-speed {
@@ -268,20 +300,20 @@
   .ride-card {
     max-width: 58vw;
     padding: 8px 10px;
-    font-size: 11.5px;
+    font-size: calc(13px * var(--text-scale));
   }
   .ride-card strong {
-    font-size: 12.5px;
+    font-size: calc(13px * var(--text-scale));
   }
   .ride-disclaimer {
     top: auto;
     bottom: calc(max(14px, env(safe-area-inset-bottom)) + 132px);
-    font-size: 10.5px;
+    font-size: calc(13px * var(--text-scale));
   }
   .ride-btn {
     min-height: 44px;
     padding: 0 10px;
-    font-size: 12.5px;
+    font-size: calc(13px * var(--text-scale));
   }
 }
 
@@ -325,14 +357,14 @@
 
 .ride-pause-card h2 {
   margin: 0 0 6px;
-  font-size: 24px;
+  font-size: calc(24px * var(--text-scale));
   color: #ffffff;
 }
 
 .ride-pause-card p {
   margin: 0 0 16px;
   color: #c3cedb;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   line-height: 1.5;
 }
 
@@ -358,7 +390,7 @@
 
 .ride-fallback h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: calc(24px * var(--text-scale));
   color: #ffffff;
 }
 
@@ -366,7 +398,7 @@
   margin: 0;
   max-width: 46ch;
   color: #c3cedb;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--text-scale));
   line-height: 1.55;
 }
 
@@ -394,7 +426,7 @@
   border-radius: 12px;
   background: rgba(8, 11, 16, 0.82);
   color: #c9d3df;
-  font-size: 11.5px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.35;
 }
 
@@ -402,7 +434,7 @@
   display: block;
   margin-bottom: 4px;
   color: var(--accent-hi, #93c5fd);
-  font-size: 10.5px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -425,7 +457,7 @@
 
 .ride-obj-check {
   color: #8ea0b5;
-  font-size: 11px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1;
 }
 
@@ -498,13 +530,13 @@
 
 .ride-crash strong {
   color: #ff8b80;
-  font-size: 18px;
+  font-size: calc(18px * var(--text-scale));
   letter-spacing: 0.01em;
 }
 
 .ride-crash span {
   color: #e3cbc8;
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
 }
 
 .ride-toast {
@@ -519,7 +551,7 @@
   border-radius: 999px;
   background: rgba(8, 11, 16, 0.92);
   color: #ffffff;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   text-align: center;
   pointer-events: none;
@@ -531,7 +563,7 @@
   }
   .ride-objectives {
     padding: 6px 8px 8px;
-    font-size: 10.5px;
+    font-size: calc(13px * var(--text-scale));
   }
   .ride-obj-list {
     gap: 4px;
@@ -556,7 +588,7 @@
     top: 38%;
   }
   .ride-crash strong {
-    font-size: 16px;
+    font-size: calc(16px * var(--text-scale));
   }
 }
 
@@ -565,7 +597,7 @@
 .ride-city {
   margin-top: 2px;
   color: #a9b8c9;
-  font-size: 11.5px;
+  font-size: calc(13px * var(--text-scale));
 }
 
 /* Wheelie balance meter: shown only while the front wheel is up. */
@@ -590,7 +622,7 @@
 
 .ride-wheelie-label {
   color: #dbe5f0;
-  font-size: 10.5px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -632,46 +664,7 @@
   transform: scaleX(0.02);
 }
 
-.ride-minimap {
-  position: absolute;
-  right: max(16px, env(safe-area-inset-right));
-  bottom: 104px;
-  z-index: 3;
-  width: 156px;
-  padding: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 14px;
-  background: rgba(8, 11, 16, 0.78);
-  pointer-events: none;
-}
-
-.ride-minimap canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-  border-radius: 10px;
-}
-
-.ride-minimap-label {
-  display: block;
-  margin-top: 4px;
-  color: #9fb0c4;
-  font-size: 10.5px;
-  line-height: 1.25;
-  text-align: center;
-}
-
 @media (max-width: 720px) {
-  .ride-minimap {
-    width: 112px;
-    bottom: 168px;
-    right: 12px;
-    padding: 4px;
-  }
-  .ride-minimap-label {
-    display: none;
-  }
   .ride-wheelie {
     width: 112px;
     bottom: 298px;
@@ -679,7 +672,7 @@
     padding: 4px 6px;
   }
   .ride-wheelie-label {
-    font-size: 9.5px;
+    font-size: calc(13px * var(--text-scale));
   }
 }
 /* ---- loading screen (city module loads on demand) ------------------------ */
@@ -700,17 +693,17 @@
   gap: 8px;
   padding: 22px 28px;
   text-align: center;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
 }
 
 .ride-loading-card strong {
-  font-size: 18px;
+  font-size: calc(18px * var(--text-scale));
   letter-spacing: 0.01em;
 }
 
 .ride-loading-card span:last-child {
   color: #9fb0c4;
-  font-size: 12.5px;
+  font-size: calc(13px * var(--text-scale));
 }
 
 .ride-loading-spinner {
@@ -752,7 +745,7 @@
   background: rgba(9, 13, 19, 0.92);
   border: 1px solid rgba(160, 190, 220, 0.22);
   color: #e6eef8;
-  font-size: 12.5px;
+  font-size: calc(13px * var(--text-scale));
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 
@@ -763,13 +756,13 @@
 }
 
 .ride-sandbox-head strong {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale));
   letter-spacing: 0.02em;
 }
 
 .ride-sandbox-head span {
   color: #9fb0c4;
-  font-size: 11.5px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.35;
 }
 
@@ -804,7 +797,7 @@
 .ride-sandbox-btns .ride-btn {
   flex: 1 1 0;
   padding: 6px 4px;
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   min-height: 32px;
 }
 
@@ -818,7 +811,7 @@
 .ride-sandbox-reset {
   align-self: flex-start;
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
 }
 
 .ride-sandbox-reset:disabled {
@@ -839,7 +832,7 @@
 .ride-card .ride-credit {
   display: block;
   margin-top: 3px;
-  font-size: 10px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.35;
   color: rgba(214, 226, 240, 0.6);
   pointer-events: auto;
@@ -859,4 +852,70 @@
   background: rgba(10, 20, 32, 0.7);
   color: inherit;
   font: inherit;
+}
+
+/* ---- options panel: dropdown rows --------------------------------------- */
+.ride-select-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ride-select-row > span {
+  color: #cfe2f7;
+}
+
+.ride-select {
+  flex: 0 1 58%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(160, 190, 220, 0.34);
+  background: rgba(12, 20, 30, 0.92);
+  color: #e6eef8;
+  font: inherit;
+  font-size: calc(13px * var(--text-scale));
+  cursor: pointer;
+}
+
+.ride-select:focus-visible {
+  outline: 3px solid var(--accent-hi, #93c5fd);
+  outline-offset: 2px;
+}
+
+.ride-select-note {
+  margin: -4px 0 0;
+  color: #9fb0c4;
+  font-size: calc(13px * var(--text-scale));
+  line-height: 1.35;
+}
+
+/* ---- camera-view wind streaks (DOM overlay, centre stays clear) ---------- */
+.ride-wind {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: calc(var(--wind, 0) * 0.9);
+}
+
+.ride-wind i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 15vmin;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(214, 238, 255, 0), rgba(214, 238, 255, 0.85));
+  transform-origin: 0 50%;
+  transform: rotate(var(--a, 0deg)) translateX(36vmin) scaleX(calc(0.7 + var(--wind, 0) * 0.6));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ride-wind {
+    display: none;
+  }
 }

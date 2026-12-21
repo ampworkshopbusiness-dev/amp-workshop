@@ -75,9 +75,19 @@ const CREATE_LIMIT = 20;
 const CREATE_WINDOW_S = 60 * 60;
 /** Deletes need no proof of life beyond the code, so cap the guessing rate per address. */
 const DELETE_LIMIT = 10;
-/** Misses on a lookup, which is the only signal that someone is trying codes at random. */
-const MISS_LIMIT = 20;
-const MISS_WINDOW_S = 10 * 60;
+/**
+ * Guessing a code: the only thing between a stranger and a saved bike is six characters,
+ * so every lookup is metered, not just the misses. One address gets 10 lookups a minute;
+ * the 11th puts it on a 15-minute lockout. Saves that carry a code get a looser bucket
+ * (the client spaces saves by 8 seconds), and a two-character prefix gets its own budget
+ * across addresses so a distributed sweep of one prefix is stopped too.
+ */
+const LOOKUP_LIMIT = 10;
+const LOOKUP_WINDOW_S = 60;
+const SAVE_LOOKUP_LIMIT = 30;
+const PREFIX_LIMIT = 40;
+const PREFIX_WINDOW_S = 10 * 60;
+const LOCKOUT_S = 15 * 60;
 /**
  * Two levels of primitives, keys from a narrow alphabet.
  *
@@ -131,22 +141,43 @@ const publicView = (rec: Customer) => ({
 });
 
 const bad = (msg: string) => json({ error: msg }, 400);
-const missing = (msg: string) => json({ error: msg }, 404);
+/* One answer for a code of the wrong shape and a code nobody holds: the public route must
+   not tell a caller which guesses are the right shape. */
+const noRecord = () =>
+  json({ error: "No saved bike under that code. It may have expired." }, 404, { "cache-control": "no-store" });
+
+/**
+ * Rate gate for any request that carries a code. Returns a 429 response when the address
+ * or the code prefix is over budget, otherwise null. A filled per-minute bucket also
+ * writes a 15-minute lockout, so repeating the burst does not win a fresh window each
+ * minute. KV throttling is eventually consistent, which is enough to make guessing slow.
+ */
+async function codeGate(env: Env, request: Request, code: string, scope: "guess" | "guess-save"): Promise<Response | null> {
+  const limit = scope === "guess" ? LOOKUP_LIMIT : SAVE_LOOKUP_LIMIT;
+  const ipKey = await clientKey(request, scope);
+  const lockKey = `lock:${scope}:${ipKey}`;
+  const now = Math.floor(Date.now() / 1000);
+  const lockedUntil = Number((await env.AMP_DEV.get(lockKey, "text")) ?? 0);
+  if (lockedUntil > now) return gated(lockedUntil - now);
+  const room = await throttle(env, `${scope}:${ipKey}`, limit, LOOKUP_WINDOW_S);
+  if (!room.allowed) {
+    await env.AMP_DEV.put(lockKey, String(now + LOCKOUT_S), { expirationTtl: LOCKOUT_S });
+    return gated(LOCKOUT_S);
+  }
+  if (code.length >= 2) {
+    const prefixRoom = await throttle(env, `guess-prefix:${code.slice(0, 2)}`, PREFIX_LIMIT, PREFIX_WINDOW_S);
+    if (!prefixRoom.allowed) return gated(prefixRoom.retryAfter);
+  }
+  return null;
+}
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const code = normalizeCode(new URL(request.url).searchParams.get("code"));
-  if (!CODE_RE.test(code)) return bad("That code is not the shape we hand out.");
+  const limited = await codeGate(env, request, code, "guess");
+  if (limited) return limited;
+  if (!CODE_RE.test(code)) return noRecord();
   const rec = await load(env, code);
-  if (!rec) {
-    /*
-     * Counting only misses is deliberate: a lookup that succeeds proves the caller holds a
-     * real code, and charging a KV write for every honest page view would spend the daily
-     * allowance on traffic instead of on the guessing this limit exists to slow down.
-     */
-    const room = await throttle(env, `guess:${await clientKey(request, "guess")}`, MISS_LIMIT, MISS_WINDOW_S);
-    if (!room.allowed) return gated(room.retryAfter);
-    return missing("No saved bike under that code. It may have expired.");
-  }
+  if (!rec) return noRecord();
   return json(publicView(rec), 200, { "cache-control": "no-store" });
 };
 
@@ -169,9 +200,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const wanted = normalizeCode(body.code);
   let rec: Customer | null = null;
   if (wanted) {
-    if (!CODE_RE.test(wanted)) return bad("That code is not the shape we hand out.");
+    const limited = await codeGate(env, request, wanted, "guess-save");
+    if (limited) return limited;
+    if (!CODE_RE.test(wanted)) return noRecord();
     rec = await load(env, wanted);
-    if (!rec) return missing("No saved bike under that code. It may have expired.");
+    if (!rec) return noRecord();
     if (Date.now() - rec.lastWrite < WRITE_GAP_MS) {
       return json({ error: "Hold on a moment between saves." }, 429, { "retry-after": "8" });
     }
@@ -239,7 +272,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
  */
 export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
   const code = normalizeCode(new URL(request.url).searchParams.get("code"));
-  if (!CODE_RE.test(code)) return bad("That code is not the shape we hand out.");
+  /* A code of the wrong shape answers exactly like one that holds nothing: nothing to
+     delete, so no reason to say which kind of miss it was. */
   /*
    * The bot check joins the delete now: the code is the only credential here, so a
    * guessed code is a stranger erasing somebody's bike notes.
@@ -258,6 +292,6 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
   // consistent, which is enough to make that arithmetic unpleasant rather than impossible.
   const room = await throttle(env, `delete:${await clientKey(request, "delete")}`, DELETE_LIMIT, CREATE_WINDOW_S);
   if (!room.allowed) return gated(room.retryAfter);
-  await env.AMP_DEV.delete(CUST_PREFIX + code);
+  if (CODE_RE.test(code)) await env.AMP_DEV.delete(CUST_PREFIX + code);
   return json({ ok: true }, 200, { "cache-control": "no-store" });
 };

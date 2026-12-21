@@ -5,9 +5,11 @@ import {
   LANGS,
   MOTIONS,
   QUALITIES,
+  TEXTS,
   setPrefs,
   type MotionLevel,
   type QualityLevel,
+  type TextSize,
 } from "../../lib/prefs";
 import { usePrefs } from "../../lib/usePrefs";
 import { fx, unlock } from "../../lib/fx";
@@ -136,6 +138,23 @@ export function SettingsDock() {
                   label={q.label}
                   title={q.note}
                   onClick={() => setPrefs({ quality: q.id as QualityLevel })}
+                />
+              ))}
+            </Choices>
+          </Group>
+
+          <Group
+            title="Text size"
+            note="Makes the words on every page larger. S is the standard size, M is ten percent larger and L is a quarter larger. Pick the one that reads comfortably; it is remembered on this device."
+          >
+            <Choices label="Text size">
+              {TEXTS.map((t) => (
+                <Pick
+                  key={t.id}
+                  on={prefs.textSize === t.id}
+                  label={t.label}
+                  title={t.note}
+                  onClick={() => setPrefs({ textSize: t.id as TextSize })}
                 />
               ))}
             </Choices>

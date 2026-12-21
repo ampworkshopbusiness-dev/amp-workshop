@@ -759,7 +759,7 @@
     column-gap: var(--sp-1);
   }
   .awsh-brand {
-    font-size: 15px;
+    font-size: calc(15px * var(--text-scale));
     letter-spacing: 0.03em;
   }
   /* The number is on the row below the brand otherwise; the icon carries the accessible
@@ -854,7 +854,7 @@
    brand is allowed to give way rather than push the page sideways. */
 @media (max-width: 400px) {
   .awsh-brand {
-    font-size: 14px;
+    font-size: calc(14px * var(--text-scale));
   }
   .awsh-nav .tab {
     padding: 0 var(--sp-1);

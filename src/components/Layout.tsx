@@ -360,7 +360,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="fx-page amp-main awsh-main">
+      <main id="main" tabIndex={-1} className="fx-page amp-main awsh-main">
         {children}
       </main>
 

@@ -18,13 +18,16 @@ import { VerifiedModels } from "../ui/VerifiedModels";
 const OPEN_SENTENCE = "";
 
 /**
- * Counts the numeric part of a stat up from zero once, on mount. Reduced motion and
- * Motion: Off show the final value at once. Keeps any prefix/suffix ("+", "$", "/hr").
+ * Rolls the numeric part of a stat up once, on mount. The first render is the real
+ * figure, so the static HTML never shows zero: slow scripts, crawlers and blocked JS
+ * still read the true count. On mount the roll starts from part of the value (never
+ * zero) and climbs to it. Reduced motion and Motion: Off show the final value at once.
+ * Keeps any prefix/suffix ("+", "$", "/hr").
  */
 function CountUp({ value }: { value: string }) {
   const m = value.match(/^(\D*)(\d[\d,]*)(.*)$/);
   const target = m ? Number(m[2].replace(/,/g, "")) : 0;
-  const [n, setN] = useState(m ? 0 : target);
+  const [n, setN] = useState(target);
   const ref = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
     if (!m) return;
@@ -35,13 +38,15 @@ function CountUp({ value }: { value: string }) {
       setN(target);
       return;
     }
+    const base = Math.round(target * 0.6);
+    setN(base);
     let raf = 0;
     const t0 = performance.now();
     const dur = 900;
     const tick = (t: number) => {
       const p = Math.min(1, (t - t0) / dur);
       const eased = 1 - Math.pow(1 - p, 3);
-      setN(Math.round(target * eased));
+      setN(Math.round(base + (target - base) * eased));
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -204,10 +209,10 @@ export function NightHero() {
         title: "Rates, visit fee and travel",
         items: [
           `$${s.hourlyRateUsd} per hour of labor. I send an hours estimate before I start and stop if I go past it.`,
-          `Visit fee: $${s.calloutUsd} minimum, or the trip cost when that is more. It covers the first 30 minutes on site.`,
+          `Visit fee: $${s.calloutUsd} minimum, or the trip cost when that is more. Charged once per visit and never for a drop-off; it pays for the trip only, not labor.`,
           `The visit fee pays for the trip: $1 per ${TRAVEL_MILES_PER_USD} road miles, round trip, with the straight line on the map stretched ${ROAD_FACTOR}x to allow for the road. There is no separate travel charge on top.`,
           `I travel ${s.radiusMiles} miles from ${s.from}. Further out by arrangement. Drop-off at the ${s.dropoffTown} curb pays no visit fee.`,
-          `Parts are at cost with no markup. Paid by ${s.payment.toLowerCase()}.`,
+          `Parts are at cost with no markup. Paid by ${s.payment}.`,
         ],
         link: { to: "/service", label: "What a visit covers" },
       },

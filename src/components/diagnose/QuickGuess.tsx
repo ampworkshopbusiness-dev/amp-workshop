@@ -73,7 +73,7 @@ export function UrgentBanner() {
       }}
     >
       <span style={{ ...sectionTitle, color: "var(--danger)", display: "block" }}>{g.urgentTitle}</span>
-      <p style={{ margin: 0, fontSize: 14.8, lineHeight: 1.68, color: "var(--danger-soft)" }}>{g.urgentBody}</p>
+      <p style={{ margin: 0, fontSize: "calc(14.8px * var(--text-scale))", lineHeight: 1.68, color: "var(--danger-soft)" }}>{g.urgentBody}</p>
     </div>
   );
 }

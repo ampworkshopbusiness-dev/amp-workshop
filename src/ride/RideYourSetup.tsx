@@ -19,15 +19,26 @@
  * Wheelie: double-tap throttle at any speed and hold it. Torque from the saved build,
  * the current speed and the bike state decide how far the front lifts; throttle holds
  * or raises it, brake brings it down, and over-rotation loops the bike out.
+ * Stoppie: double-tap brake at speed and keep holding it. The rear lifts under a hard,
+ * progressive front brake and settles when the brake eases. The bike keeps rolling on
+ * its own momentum while the rear is raised: throttle is ignored until the rear is down,
+ * then eases back in without a jump in speed.
+ * Cornering slide: a hard, leaned brake (or a handful of throttle at full lean) at
+ * speed loads the tyres past their grip and the rear steps out progressively. Ease the
+ * brake or straighten the bars and it hooks up again. The slide never throws the bike:
+ * only real collisions and a wheelie loop-out still crash.
+ * Burnout: hold the brake and the throttle at a standstill and the rear tyre spins.
  *
  * There is no rider avatar: both camera modes show the bike itself. Third person
  * is the default and shows the whole bike; first person looks over the bars.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import type { BufferAttribute, Material, Mesh, WebGLRenderer } from "three";
+import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { BufferAttribute, Material, Mesh, Vector3 as ThreeVector3, WebGLRenderer } from "three";
 import type { BuildChoices } from "../lib/buildModel";
 import {
+  BRAKE_SETUP_ORDER,
+  BRAKE_SETUPS,
   createRideState,
   createVerticalState,
   MPH_TO_MPS,
@@ -35,18 +46,20 @@ import {
   rideSpec,
   stepRide,
   stepVertical,
+  type BrakeSetup,
   type RideSpec,
   type RideState,
   type VerticalState,
 } from "./rideModel";
-import type { FreeWorld, MinimapData } from "./freeRoam";
-import { CITY_BOUND, blockIndex, blockPlan } from "./city/layout";
+import type { FreeWorld } from "./freeRoam";
+import { BELT, CITY_BOUND, FREEWAY_SPAWN, blockIndex, blockPlan } from "./city/layout";
 import { createRideAudio, type RideAudio } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
 import "../styles/ride.css";
 
 type Three = typeof import("three");
-type CrashKind = "impact" | "car" | "tree" | "boundary" | "water" | "loopout";
+type CrashKind = "impact" | "car" | "tree" | "boundary" | "water" | "loopout" | "endo";
+type SpawnId = "city" | "freeway";
 type TimeOfDay = "night" | "day";
 interface SandboxState {
   /** Game-only top speed override in mph; null follows the saved build. */
@@ -57,6 +70,9 @@ interface SandboxState {
   time: TimeOfDay;
 }
 const SANDBOX_DEFAULT: SandboxState = { speedMph: null, torqueScale: 1, density: 1, time: "night" };
+/* Freeway spawn comes from the city layout (a clear straight of The Belt, facing with the
+   traffic). BELT.y is the deck height: it is passed as the layer hint so the bike lands on
+   the deck, not on the street below it. */
 /* Game-only sandbox caps. 100% torque is the selected build's baseline. */
 const SANDBOX_SPEED_MIN = 10;
 const SANDBOX_SPEED_MAX = 200;
@@ -67,7 +83,6 @@ const clampSandboxSpeed = (mph: number) =>
   Number.isFinite(mph) ? Math.round(clampNum(mph, SANDBOX_SPEED_MIN, SANDBOX_SPEED_MAX)) : SANDBOX_SPEED_MAX;
 const clampSandboxTorquePct = (pct: number) =>
   Number.isFinite(pct) ? Math.round(clampNum(pct, SANDBOX_TORQUE_MIN_PCT, SANDBOX_TORQUE_MAX_PCT)) : 100;
-const MAP_RADIUS = 95;
 
 /* ------------------------------------------------------------------ camera collision */
 
@@ -163,12 +178,6 @@ function camPushOut(x: number, z: number, margin = 0.4): { x: number; z: number 
   return { x: px, z: pz };
 }
 
-/** Cheap deterministic hash for streak scatter (0..1). */
-const hash11 = (a: number, b: number) => {
-  const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
-
 /* ------------------------------------------------------------------ input */
 
 interface Keys {
@@ -226,139 +235,16 @@ function accentColor(): number {
 interface Hud {
   dist: number;
   wheelieBest: number;
-  coins: number;
   done: Record<string, boolean>;
 }
 
 const OBJECTIVES: { id: string; title: string }[] = [
   { id: "dist", title: "Ride 250 m" },
   { id: "wheelie", title: "Wheelie for 2 s" },
-  { id: "coins", title: "Collect 15 coins" },
 ];
 
 const DIST_GOAL = 250;
 const WHEELIE_GOAL = 2;
-const COIN_GOAL = 15;
-
-/* ------------------------------------------------------------------ minimap */
-
-/** Draws the whole finite city to scale, with the player arrow at its true position. */
-function drawMinimap(
-  c: CanvasRenderingContext2D,
-  data: MinimapData,
-  px: number,
-  pz: number,
-  yaw: number,
-  roadHalf: number,
-  size: number,
-) {
-  const pad = size * 0.06;
-  const span = data.bounds.x2 - data.bounds.x1;
-  const s = (size - pad * 2) / span;
-  const mx = (x: number) => pad + (x - data.bounds.x1) * s;
-  const my = (z: number) => pad + (z - data.bounds.z1) * s;
-  c.clearRect(0, 0, size, size);
-  c.save();
-  c.beginPath();
-  c.roundRect(0, 0, size, size, size * 0.12);
-  c.clip();
-  c.fillStyle = "rgba(8, 12, 18, 0.88)";
-  c.fillRect(0, 0, size, size);
-
-  /* Canal water. */
-  c.fillStyle = "rgba(34, 98, 128, 0.55)";
-  c.fillRect(mx(data.water.x1), my(data.water.z1), (data.water.x2 - data.water.x1) * s, (data.water.z2 - data.water.z1) * s);
-
-  /* Dirt lots and mounds. */
-  for (const lot of data.lots) {
-    c.fillStyle = "rgba(196, 160, 96, 0.4)";
-    c.fillRect(mx(lot.x1), my(lot.z1), (lot.x2 - lot.x1) * s, (lot.z2 - lot.z1) * s);
-  }
-  for (const m of data.mounds) {
-    c.beginPath();
-    c.arc(mx(m.x), my(m.z), Math.max(1.4, m.r * s), 0, Math.PI * 2);
-    c.fillStyle = "rgba(238, 204, 128, 0.75)";
-    c.fill();
-  }
-
-  /* Roads: casing then fill. */
-  const drawSeg = (x1: number, z1: number, x2: number, z2: number, width: number, color: string, dash?: number[]) => {
-    c.strokeStyle = color;
-    c.lineWidth = width;
-    c.lineCap = "round";
-    c.setLineDash(dash ?? []);
-    c.beginPath();
-    c.moveTo(mx(x1), my(z1));
-    c.lineTo(mx(x2), my(z2));
-    c.stroke();
-    c.setLineDash([]);
-  };
-  const roadW = Math.max(1.6, roadHalf * 2 * s);
-  for (const r of data.roads) drawSeg(r.x1, r.z1, r.x2, r.z2, roadW + 1.4, "rgba(84, 98, 116, 0.8)");
-  for (const r of data.roads) drawSeg(r.x1, r.z1, r.x2, r.z2, roadW, "rgba(202, 214, 230, 0.9)");
-  /* Key crossings: bridges in amber, tunnel in dashed cyan. */
-  for (const b of data.bridges) drawSeg(b.x1, b.z1, b.x2, b.z2, roadW, "rgba(251, 191, 36, 0.95)");
-  for (const t of data.tunnels) drawSeg(t.x1, t.z1, t.x2, t.z2, Math.max(1.2, roadW * 0.7), "rgba(34, 211, 238, 0.95)", [3, 2]);
-
-  /* Elevated freeway deck and its ramps. */
-  for (const f of data.freeway ?? []) drawSeg(f.x1, f.z1, f.x2, f.z2, Math.max(2.6, roadW * 1.25), "rgba(96, 165, 250, 0.9)");
-  for (const f of data.freeway ?? []) drawSeg(f.x1, f.z1, f.x2, f.z2, Math.max(1.4, roadW * 0.6), "rgba(191, 219, 254, 0.95)", [5, 2]);
-  /* Freeway on-ramps and off-ramps: solid lighter-blue lanes beside the deck. */
-  for (const r of data.freewayRamps ?? []) drawSeg(r.x1, r.z1, r.x2, r.z2, Math.max(2.0, roadW * 0.9), "rgba(96, 165, 250, 0.95)");
-  for (const r of data.freewayRamps ?? []) drawSeg(r.x1, r.z1, r.x2, r.z2, Math.max(1.0, roadW * 0.36), "rgba(224, 242, 254, 0.95)", [3, 2]);
-  /* Freeway exits: green markers where an off-ramp meets a surface street. */
-  for (const e of data.freewayExits ?? []) {
-    c.beginPath();
-    c.arc(mx(e.x), my(e.z), Math.max(2.4, roadW * 0.62), 0, Math.PI * 2);
-    c.fillStyle = "rgba(74, 222, 128, 0.98)";
-    c.fill();
-    c.strokeStyle = "rgba(4, 20, 12, 0.9)";
-    c.lineWidth = 1.1;
-    c.stroke();
-  }
-  /* Sand ramps: short amber ticks. */
-  for (const r of data.ramps ?? []) drawSeg(r.x1, r.z1, r.x2, r.z2, 2.6, "rgba(253, 224, 71, 0.98)");
-
-  /* Junctions (skipped on the large grid when the dots would be denser than the roads). */
-  const showJunctions = data.intersections.length <= 140;
-  for (const j of showJunctions ? data.intersections : []) {
-    c.beginPath();
-    c.arc(mx(j.x), my(j.z), Math.max(1.1, roadW * 0.42), 0, Math.PI * 2);
-    c.fillStyle = "rgba(226, 234, 246, 0.85)";
-    c.fill();
-  }
-
-  /* Reachable limit: dashed line around the city edge. */
-  c.strokeStyle = "rgba(248, 113, 113, 0.7)";
-  c.lineWidth = 1.2;
-  c.setLineDash([4, 3]);
-  c.strokeRect(mx(data.bounds.x1), my(data.bounds.z1), (data.bounds.x2 - data.bounds.x1) * s, (data.bounds.z2 - data.bounds.z1) * s);
-  c.setLineDash([]);
-
-  /* Player arrow at its real position, rotated to heading. */
-  c.save();
-  c.translate(mx(px), my(pz));
-  c.rotate(yaw);
-  c.beginPath();
-  c.moveTo(0, -size * 0.05);
-  c.lineTo(size * 0.032, size * 0.038);
-  c.lineTo(0, size * 0.021);
-  c.lineTo(-size * 0.032, size * 0.038);
-  c.closePath();
-  c.fillStyle = "#7dd3fc";
-  c.strokeStyle = "#04121c";
-  c.lineWidth = 1.5;
-  c.fill();
-  c.stroke();
-  c.restore();
-
-  /* North marker. */
-  c.fillStyle = "rgba(226, 234, 246, 0.8)";
-  c.font = `700 ${Math.round(size * 0.07)}px system-ui, sans-serif`;
-  c.textAlign = "center";
-  c.fillText("N", size / 2, size * 0.095);
-  c.restore();
-}
 
 /* ------------------------------------------------------------------ component */
 
@@ -389,10 +275,14 @@ export default function RideYourSetup({
   const [cameraMode, setCameraMode] = useState<"third" | "first">("third");
   const cameraRef = useRef<"third" | "first">("third");
   cameraRef.current = cameraMode;
+  const [brakeSetup, setBrakeSetup] = useState<BrakeSetup>("balanced");
+  const brakeSetupRef = useRef<BrakeSetup>("balanced");
+  brakeSetupRef.current = brakeSetup;
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [crash, setCrash] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef(0);
-  const [hud, setHud] = useState<Hud>({ dist: 0, wheelieBest: 0, coins: 0, done: {} });
+  const [hud, setHud] = useState<Hud>({ dist: 0, wheelieBest: 0, done: {} });
   const [traffic, setTraffic] = useState({ peds: 0, cyclists: 0, cars: 0 });
   const [muted, setMuted] = useState<boolean>(() => {
     try {
@@ -404,7 +294,6 @@ export default function RideYourSetup({
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
   const audioRef = useRef<RideAudio | null>(null);
-  const minimapRef = useRef<HTMLCanvasElement | null>(null);
 
   const toggleMute = useCallback(() => {
     setMuted((m) => {
@@ -448,6 +337,25 @@ export default function RideYourSetup({
     if (now - lastThrottleTap.current < 360) launchRef.current = now;
     lastThrottleTap.current = now;
   }, []);
+
+  /* Double-tap brake: the second press raises a pending stoppie request. It is a plain
+     flag consumed by the next physics frame, not a timestamp, so a slow frame can never
+     drop it. A plain single S press only brakes and never sets this. */
+  const stoppieRef = useRef(false);
+  const lastBrakeTap = useRef(0);
+  const noteBrakeTap = useCallback(() => {
+    const now = performance.now();
+    if (now - lastBrakeTap.current < 360) stoppieRef.current = true;
+    lastBrakeTap.current = now;
+  }, []);
+
+  /* Spawn choice: city start (the default) or the freeway deck. A change asks the 3D
+     loop to move the bike there; it holds the controls until the road is ready. */
+  const [spawnId, setSpawnId] = useState<SpawnId>("city");
+  const spawnReqRef = useRef<SpawnId | null>(null);
+  const [spawning, setSpawning] = useState(false);
+  const spawningRef = useRef(false);
+  spawningRef.current = spawning;
 
   /* Balance meter: DOM refs so the 3D loop can update it every frame without a React render. */
   const wheelieRef = useRef<HTMLDivElement | null>(null);
@@ -532,6 +440,7 @@ export default function RideYourSetup({
         keys.up = true;
       } else if (k === "s" || k === "S" || k === "ArrowDown" || k === " ") {
         e.preventDefault();
+        if (!e.repeat) noteBrakeTap();
         keys.down = true;
       } else if (k === "a" || k === "A" || k === "ArrowLeft") {
         e.preventDefault();
@@ -553,6 +462,7 @@ export default function RideYourSetup({
       keysRef.current = { up: false, down: false, left: false, right: false };
       touchRef.current = { throttle: false, brake: false, left: false, right: false };
       launchRef.current = 0;
+      stoppieRef.current = false;
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -562,7 +472,7 @@ export default function RideYourSetup({
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [togglePause, toggleMute, noteThrottleTap]);
+  }, [togglePause, toggleMute, noteThrottleTap, noteBrakeTap]);
 
   /* Three.js scene: created only when WebGL exists, torn down completely on exit. */
   useEffect(() => {
@@ -573,6 +483,10 @@ export default function RideYourSetup({
     setWebgl("ok");
     let disposed = false;
     let cleanup: (() => void) | null = null;
+    /* Live-playtest hook (?ridetest=1): place the bike at a road point on demand. */
+    const rideTestOn = new URLSearchParams(window.location.search).has("ridetest");
+    let testPlace: { x: number; z: number; yaw: number; hintY?: number } | null = null;
+    let testHold = 0;
 
     void (async () => {
       let T: Three;
@@ -606,7 +520,8 @@ export default function RideYourSetup({
       scene.background = new T.Color(0x0a1016);
       scene.fog = new T.Fog(0x0a1016, 80, 235);
 
-      const camera = new T.PerspectiveCamera(62, width / height, 0.08, 420);
+      /* Far plane reaches past the far skyline ring (about 400 m) so the skyline is visible. */
+      const camera = new T.PerspectiveCamera(62, width / height, 0.08, 1100);
       camera.position.set(0, 2.9, 6.4);
       camera.lookAt(0, 1.0, -10);
 
@@ -641,25 +556,18 @@ export default function RideYourSetup({
       audio.setMuted(mutedRef.current);
       audio.resume();
 
-      /* Speed streaks: depth-tested world lines around the bike, drifting backwards.
-         Only shown when the reader allows motion and effects. */
-      const STREAK_N = 42;
-      const streakPos = new Float32Array(STREAK_N * 6);
-      const streakGeo = new T.BufferGeometry();
-      streakGeo.setAttribute("position", new T.BufferAttribute(streakPos, 3));
-      const streakMat = new T.LineBasicMaterial({ color: 0xaee2ff, transparent: true, opacity: 0, depthWrite: false });
-      const streaks = new T.LineSegments(streakGeo, streakMat);
-      streaks.frustumCulled = false;
-      streaks.visible = false;
-      scene.add(streaks);
-      const streakSeeds: { f: number; lat: number; h: number }[] = [];
-      for (let i = 0; i < STREAK_N; i++) {
-        streakSeeds.push({
-          f: -4 + ((i * 7.37) % 32),
-          lat: (((i * 13.71) % 19) - 9) * 0.95,
-          h: 0.35 + ((i * 5.13) % 7) * 0.42,
-        });
-      }
+      /* Wind streaks live in the camera view as a DOM overlay (see `.ride-wind`): an
+         edge ring that leaves the centre clear, driven by the `--wind` level on the root.
+         Nothing is attached to the bike, so first person, third person and orbit all see
+         the same streaks. Reduced motion and effects-off keep the level at zero. */
+      const rootEl = rootRef.current;
+      let windShown = -1;
+      const setWind = (level: number) => {
+        const q = Math.round(clampNum(level, 0, 1) * 50) / 50;
+        if (q === windShown) return;
+        windShown = q;
+        rootEl?.style.setProperty("--wind", q.toFixed(2));
+      };
 
       /* Third-person camera controls: wheel zoom and right-drag orbit, scoped to the stage. */
       let camZoom = 1;
@@ -721,13 +629,14 @@ export default function RideYourSetup({
       /* The shared bike model: same geometry and asset mapping as the builder. */
       const gameMats = new Map<string, Material>();
       const matFactory: BikeMatFactory = {
-        solid(_part, hex) {
-          const key = `s:${hex}`;
+        solid(part, hex) {
+          /* One material per part and colour: two parts that happen to share a colour
+             still keep separate materials, so recolouring one never touches another. */
+          const key = `s:${part}:${hex}`;
           let m = gameMats.get(key);
           if (!m) {
             m = new T.MeshLambertMaterial({ color: hex });
             gameMats.set(key, m);
-            gameMats.set(`p:${_part}:${hex}`, m);
           }
           return m;
         },
@@ -818,8 +727,68 @@ export default function RideYourSetup({
         skidLastZ = z;
         skidHasLast = true;
       };
-      let mapClock = 0;
-      let safe = { x: world.spawn.x, z: world.spawn.z, yaw: world.spawn.yaw };
+      /* Burnout smoke: a small pool of billboard puffs recycled oldest-first. */
+      const SMOKE_N = 26;
+      const smokeGeo = new T.PlaneGeometry(1, 1);
+      /* Soft round puff drawn once into a small canvas texture (no asset download). */
+      const smokeTex = (() => {
+        const cv = document.createElement("canvas");
+        cv.width = cv.height = 64;
+        const g = cv.getContext("2d");
+        if (!g) return null;
+        const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+        grd.addColorStop(0, "rgba(255,255,255,0.9)");
+        grd.addColorStop(0.5, "rgba(255,255,255,0.38)");
+        grd.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = grd;
+        g.fillRect(0, 0, 64, 64);
+        return new T.CanvasTexture(cv);
+      })();
+      const smokeMat = new T.MeshBasicMaterial({
+        color: 0xe4eaf0,
+        map: smokeTex,
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false,
+      });
+      const puffs: { mesh: Mesh; vel: ThreeVector3; life: number; max: number; size: number }[] = [];
+      for (let i = 0; i < SMOKE_N; i++) {
+        const m = new T.Mesh(smokeGeo, smokeMat);
+        m.visible = false;
+        m.frustumCulled = false;
+        m.renderOrder = 2;
+        scene.add(m);
+        puffs.push({ mesh: m, vel: new T.Vector3(), life: 0, max: 1, size: 0.3 });
+      }
+      let puffCursor = 0;
+      const spawnPuff = (x: number, y: number, z: number, fx: number, fz: number) => {
+        const p = puffs[puffCursor];
+        puffCursor = (puffCursor + 1) % SMOKE_N;
+        p.mesh.visible = true;
+        p.mesh.position.set(x + (Math.random() - 0.5) * 0.22, y + 0.12, z + (Math.random() - 0.5) * 0.22);
+        p.vel.set(-fx * (1.1 + Math.random() * 1.3) + (Math.random() - 0.5) * 1.1, 0.9 + Math.random() * 0.9, -fz * (1.1 + Math.random() * 1.3) + (Math.random() - 0.5) * 1.1);
+        p.life = 0;
+        p.max = 0.65 + Math.random() * 0.45;
+        p.size = 0.22 + Math.random() * 0.14;
+        p.mesh.scale.setScalar(p.size);
+      };
+      const stepPuffs = (dt: number) => {
+        for (const p of puffs) {
+          if (!p.mesh.visible) continue;
+          p.life += dt;
+          if (p.life >= p.max) {
+            p.mesh.visible = false;
+            continue;
+          }
+          const k = p.life / p.max;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.vel.multiplyScalar(Math.max(0, 1 - dt * 1.6));
+          p.mesh.scale.setScalar(p.size * (1 + k * 3.4));
+          p.mesh.quaternion.copy(camera.quaternion);
+        }
+      };
+            let safe = { x: world.spawn.x, z: world.spawn.z, yaw: world.spawn.yaw };
+      let safeHintY = 0.5;
       let safeClock = 0;
       let wheelSpin = 0;
       let elapsed = 0;
@@ -830,15 +799,29 @@ export default function RideYourSetup({
       let wheelieCur = 0;
       let wheelieBest = 0;
       let wheelieWasUp = false;
+      let stoppiePitch = 0;
+      let stoppieRate = 0;
+      let stoppieWasUp = false;
+      /* Speed the stoppie launched at: keeps the held pose up while the bike slows. */
+      let stoppieHoldSpeed = 0;
+      /* Throttle drive allowed during a stoppie: 0 while the rear is raised, eased
+         back to 1 after touchdown so the throttle returns without a speed jump. */
+      let stoppieDrive = 1;
+      let frontSpin = 0;
+      let puffClock = 0;
+      let burnoutNow = false;
+      const WHEELBASE = Math.abs(built.frontAxleX - built.rearAxleX) || 1.27;
       /* Front-lift capability is recomputed per frame from the effective build or
          sandbox torque, so a sandbox torque change lifts like the matching build. */
       let appliedDay = false;
       let appliedDensity = 1;
       let crashReason = "";
       let traveled = 0;
-      let coins = 0;
       let invuln = 0;
       let hudClock = 0;
+      let nextSlide = 0;
+      let spawnHold = 0;
+      let pendingSpawnId: SpawnId = "city";
       const doneObj: Record<string, boolean> = {};
 
       /* Crash state: the bike tumbles by itself (no rider avatar), then respawns. */
@@ -888,6 +871,7 @@ export default function RideYourSetup({
         boundary: "Hit the city limit barrier",
         water: "Crashed into the canal",
         loopout: "Wheelie looped out backwards",
+        endo: "Stoppie flipped forward",
       };
 
       const startCrash = (
@@ -945,13 +929,21 @@ export default function RideYourSetup({
         wheeliePitch = 0;
         wheelieRate = 0;
         wheelieWasUp = false;
+        stoppiePitch = 0;
+        stoppieRate = 0;
+        stoppieWasUp = false;
+        stoppieHoldSpeed = 0;
+        stoppieDrive = 1;
+        stoppieRef.current = false;
+        nextSlide = 0;
+        burnoutNow = false;
         invuln = 0;
         setCrash(crashReason);
         /* One crash cue per impact, louder for faster hits. Separate from landing. */
         audio.crash(0.35 + Math.min(1, speed / 18) * 0.75 + (kind === "loopout" ? -0.1 : 0.1));
       };
 
-      const stepBody = (b: typeof bikeBody, floor: number, dt: number) => {
+      const stepBody = (b: typeof bikeBody, floor: number, dt: number, slideFriction = 1.4) => {
         b.vel.y -= 21 * dt;
         b.pos.addScaledVector(b.vel, dt);
         const speed = b.ang.length();
@@ -962,9 +954,15 @@ export default function RideYourSetup({
         if (b.pos.y < crashGroundY + floor) {
           b.pos.y = crashGroundY + floor;
           if (b.vel.y < 0) b.vel.y = -b.vel.y * 0.34;
-          b.vel.x *= 0.7;
-          b.vel.z *= 0.7;
-          b.ang.multiplyScalar(0.62);
+          /* Rolling/sliding friction on the ground: a crash slides to a stop. */
+          const damp = Math.exp(-slideFriction * dt);
+          b.vel.x *= damp;
+          b.vel.z *= damp;
+          const spinDamp = Math.exp(-(slideFriction * 0.8) * dt);
+          b.ang.x *= spinDamp;
+          b.ang.y *= spinDamp;
+          b.ang.z *= spinDamp;
+          if (b.vel.y > -0.6) b.ang.multiplyScalar(0.985);
         }
       };
 
@@ -979,7 +977,7 @@ export default function RideYourSetup({
         state.x = safe.x;
         state.z = safe.z;
         state.yaw = safe.yaw;
-        vert = createVerticalState(world.heightAt(safe.x, safe.z, 0.5));
+        vert = createVerticalState(world.heightAt(safe.x, safe.z, safeHintY));
         skidHasLast = false;
         bikeRoot.position.set(safe.x, vert.y + 0.02, safe.z);
         bikeRoot.rotation.set(0, -safe.yaw, 0);
@@ -990,11 +988,94 @@ export default function RideYourSetup({
         wheeliePitch = 0;
         wheelieRate = 0;
         wheelieWasUp = false;
+        stoppiePitch = 0;
+        stoppieRate = 0;
+        stoppieWasUp = false;
+        stoppieHoldSpeed = 0;
+        stoppieDrive = 1;
+        state.brakeBuild = 0;
+        state.coastBlend = 0;
+        state.slideRad = 0;
+        nextSlide = 0;
+        stoppieRef.current = false;
         camera.fov = cameraRef.current === "first" ? 70 : 62;
         camera.updateProjectionMatrix();
         camInit = false;
         if (speedRef.current) speedRef.current.textContent = "0";
       };
+
+      /* Test hook (?ridetest=1): put the bike on any road point, with the same reset as a
+         spawn. Only reachable from the query flag; normal rides never use it. */
+      const relocate = (x: number, z: number, yaw: number, hintY?: number) => {
+        crashing = false;
+        host.dataset.crash = "";
+        setCrash(null);
+        keysRef.current = { up: false, down: false, left: false, right: false };
+        touchRef.current = { throttle: false, brake: false, left: false, right: false };
+        wheeliePitch = 0;
+        wheelieRate = 0;
+        wheelieWasUp = false;
+        stoppiePitch = 0;
+        stoppieRate = 0;
+        stoppieWasUp = false;
+        stoppieHoldSpeed = 0;
+        stoppieDrive = 1;
+        stoppieRef.current = false;
+        nextSlide = 0;
+        state.speedMps = 0;
+        state.leanRad = 0;
+        state.headingRad = 0;
+        state.slideRad = 0;
+        state.brakeBuild = 0;
+        state.coastBlend = 0;
+        state.x = x;
+        state.z = z;
+        state.yaw = yaw;
+        safe = { x, z, yaw };
+        safeClock = 0;
+        const hint = hintY ?? world.heightAt(x, z);
+        vert = createVerticalState(hint);
+        safeHintY = hint;
+        skidHasLast = false;
+        const sfx = Math.sin(yaw);
+        const sfz = -Math.cos(yaw);
+        bikeRoot.position.set(x - sfx * REAR_ABS, vert.y + 0.02, z - sfz * REAR_ABS);
+        bikeRoot.rotation.set(0, -yaw, 0);
+        bikeRoot.quaternion.setFromEuler(bikeRoot.rotation);
+        pitchNode.rotation.x = 0;
+        tilt.rotation.z = 0;
+        tilt.rotation.y = 0;
+        world.update(x, z, elapsed);
+        host.dataset.pos = `${Math.round(x)},${Math.round(z)}`;
+        host.dataset.yaw = yaw.toFixed(3);
+        host.dataset.speed = "0.00";
+        host.dataset.slide = "0.00";
+        host.dataset.spawnReady = "0";
+        testHold = 0.35;
+        invuln = 1.6;
+        camInit = false;
+        if (speedRef.current) speedRef.current.textContent = "0";
+      };
+      if (rideTestOn) {
+        (window as unknown as { __rideTest?: unknown }).__rideTest = {
+          place: (x: number, z: number, yaw: number, hintY?: number) => {
+            testPlace = { x, z, yaw, hintY };
+            return true;
+          },
+          pos: () => ({
+            x: state.x,
+            z: state.z,
+            y: vert.y,
+            yaw: state.yaw,
+            speed: state.speedMps,
+            grounded: vert.grounded,
+            crash: crashing,
+            hold: spawnHold > 0 || testHold > 0,
+            surface: host.dataset.surface || "",
+          }),
+          near: (x: number, z: number, r: number) => world.trafficNear(x, z, r),
+        };
+      }
 
       /* Put the bike at its spawn point before the first frame. */
       {
@@ -1004,6 +1085,9 @@ export default function RideYourSetup({
         bikeRoot.rotation.set(0, -state.yaw, 0);
         world.update(state.x, state.z, 0);
         host.dataset.traffic = `${world.trafficCounts.peds},${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
+        host.dataset.spawn = "city";
+        host.dataset.spawnReady = "1";
+        host.dataset.slide = "0.00";
       }
       if (speedRef.current) speedRef.current.textContent = "0";
       if (!disposed) setReady(true);
@@ -1028,6 +1112,81 @@ export default function RideYourSetup({
         }
         elapsed += dt;
         invuln = Math.max(0, invuln - dt);
+        if (testPlace) {
+          const tp = testPlace;
+          testPlace = null;
+          relocate(tp.x, tp.z, tp.yaw, tp.hintY);
+        }
+        if (testHold > 0) {
+          testHold = Math.max(0, testHold - dt);
+          if (testHold <= 0) host.dataset.spawnReady = "1";
+        }
+
+        /* ---------------- spawn request: move the bike, hold control until the road is
+           built around it. The chunk mesh and collision for the new area are created by
+           world.update before the controls unlock. */
+        if (spawnReqRef.current) {
+          const id = spawnReqRef.current;
+          spawnReqRef.current = null;
+          pendingSpawnId = id;
+          const sp = id === "freeway" ? FREEWAY_SPAWN : world.spawn;
+          const spHint = id === "freeway" ? BELT.y : 0.5;
+          crashing = false;
+          setCrash(null);
+          host.dataset.crash = "";
+          keysRef.current = { up: false, down: false, left: false, right: false };
+          touchRef.current = { throttle: false, brake: false, left: false, right: false };
+          wheeliePitch = 0;
+          wheelieRate = 0;
+          wheelieWasUp = false;
+          stoppiePitch = 0;
+          stoppieRate = 0;
+          stoppieWasUp = false;
+          stoppieHoldSpeed = 0;
+          stoppieDrive = 1;
+          stoppieRef.current = false;
+          nextSlide = 0;
+          state.speedMps = 0;
+          state.leanRad = 0;
+          state.headingRad = 0;
+          state.slideRad = 0;
+          state.brakeBuild = 0;
+          state.coastBlend = 0;
+          state.x = sp.x;
+          state.z = sp.z;
+          state.yaw = sp.yaw;
+          safe = { x: sp.x, z: sp.z, yaw: sp.yaw };
+          safeClock = 0;
+          vert = createVerticalState(world.heightAt(sp.x, sp.z, spHint));
+          safeHintY = spHint;
+          skidHasLast = false;
+          const sfx = Math.sin(sp.yaw);
+          const sfz = -Math.cos(sp.yaw);
+          bikeRoot.position.set(sp.x - sfx * REAR_ABS, vert.y + 0.02, sp.z - sfz * REAR_ABS);
+          bikeRoot.rotation.set(0, -sp.yaw, 0);
+          bikeRoot.quaternion.setFromEuler(bikeRoot.rotation);
+          world.update(sp.x, sp.z, elapsed);
+          host.dataset.pos = `${Math.round(sp.x)},${Math.round(sp.z)}`;
+          host.dataset.yaw = sp.yaw.toFixed(3);
+          host.dataset.spawn = id;
+          host.dataset.spawnReady = "0";
+          host.dataset.stoppie = "0.00";
+          host.dataset.slide = "0.00";
+          host.dataset.wheelie = "0.00";
+          host.dataset.speed = "0.00";
+          spawnHold = 0.5;
+          invuln = 1.6;
+          camInit = false;
+          setSpawning(true);
+        }
+        if (spawnHold > 0) {
+          spawnHold = Math.max(0, spawnHold - dt);
+          if (spawnHold <= 0) {
+            host.dataset.spawnReady = "1";
+            setSpawning(false);
+            showToast(pendingSpawnId === "freeway" ? "On the freeway - keep to the right lane" : "Back at the city start");
+          }
+        }
 
         /* ---------------- crash branch: tumble, then respawn */
         if (crashing) {
@@ -1045,14 +1204,18 @@ export default function RideYourSetup({
             silent: true,
           });
           crashT += dt;
-          stepBody(bikeBody, 0.24, dt);
+          stepBody(bikeBody, 0.24, dt, 1.4);
           bikeRoot.position.copy(bikeBody.pos);
           bikeRoot.quaternion.copy(bikeBody.quat);
+          audio.setSkid(0);
           wheelSpin -= dt * 6;
           rearWheel.rotation.z = wheelSpin;
           frontWheel.rotation.z = wheelSpin;
+          stepPuffs(dt);
 
-          streaks.visible = false;
+          setWind(0);
+          host.dataset.streaks = "0";
+          host.dataset.burnout = "0";
           if (cameraRef.current === "first") {
             /* First person crash: hold a steady low view along the last heading; no swing.
                The view point is pulled in front of any wall behind the bike. */
@@ -1108,10 +1271,12 @@ export default function RideYourSetup({
         /* ---------------- normal ride: free roam */
         const keys = keysRef.current;
         const touch = touchRef.current;
+        /* Controls stay locked while a spawn is handing over the road. */
+        const holdControls = spawnHold > 0 || testHold > 0;
         const input = {
-          throttle: keys.up || touch.throttle ? 1 : 0,
-          brake: keys.down || touch.brake ? 1 : 0,
-          steer: (keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0),
+          throttle: !holdControls && (keys.up || touch.throttle) ? 1 : 0,
+          brake: !holdControls && (keys.down || touch.brake) ? 1 : 0,
+          steer: holdControls ? 0 : (keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0),
         };
         /* Sandbox overrides are game-only: they never touch the saved build. */
         const sb = sandboxRef.current;
@@ -1134,10 +1299,31 @@ export default function RideYourSetup({
            and only the top of the range over-rotates into a loop-out. */
         const aNow = specNow.accelMps2;
         const capNow = 0.7 * Math.log(1 + aNow / 1.6);
-        const next = stepRide(state, input, specNow, dt);
+        const setupNow = BRAKE_SETUPS[brakeSetupRef.current] ?? BRAKE_SETUPS.balanced;
+        /* Stoppie: the rear wheel is raised (or lifting) means drive torque is off.
+           W cannot add speed, but the bike keeps rolling on its own momentum and
+           braking/rolling resistance slow it normally. On touchdown the drive eases
+           back in so the speed never jumps. */
+        const stoppieKick =
+          stoppieRef.current &&
+          stoppiePitch < 0.05 &&
+          wheeliePitch < 0.05 &&
+          vert.grounded &&
+          !crashing &&
+          state.speedMps >= 6 &&
+          input.brake >= 0.5;
+        const rearRaised = stoppieWasUp || stoppiePitch > 0.015 || stoppieKick;
+        if (rearRaised) stoppieDrive = 0;
+        else if (stoppieDrive < 1) stoppieDrive = Math.min(1, stoppieDrive + dt * 4);
+        const driveInput = stoppieDrive < 1 ? { ...input, throttle: input.throttle * stoppieDrive } : input;
+        const next = stepRide(state, driveInput, specNow, dt, setupNow.id);
         const s = next.speedMps;
         const fx = Math.sin(next.yaw);
         const fz = -Math.cos(next.yaw);
+        host.dataset.brakeSetup = setupNow.id;
+        host.dataset.brake = next.brakeBuild.toFixed(2);
+        /* Squeeze the silver levers on the real bike with the brake input. */
+        built.setBrake(Math.min(1, next.brakeBuild * input.brake));
 
         /* ---------------- wheelie: double-tap throttle at any speed, then balance.
            The kick and the sustained lift both fall off as speed rises: a strong build
@@ -1148,7 +1334,7 @@ export default function RideYourSetup({
           if (wheeliePitch < 0.06 && vert.grounded && !crashing) {
             if (capNow > 0.18 && speedLift > 0.12) {
               /* Enough effective launch torque at this speed: kick the front wheel up. */
-              wheelieRate += (1.0 + capNow * 0.8) * (0.35 + 0.65 * speedLift);
+              wheelieRate += (0.75 + capNow * 0.55) * (0.4 + 0.6 * speedLift);
               wheelieWasUp = true;
               host.dataset.launch = "up";
             } else if (capNow <= 0.18) {
@@ -1171,12 +1357,16 @@ export default function RideYourSetup({
           /* Throttle holds or raises the lift, gravity pulls it down, damping settles it
              near the balance point, brake drops it fast. A very strong build's full
              throttle still over-rotates past the balance zone into a loop-out. */
+          /* The lift keeps a floor at speed (0.55) so reaching the speed cap never
+             snaps the front down: a strong build holds its angle, a weak one settles.
+             Throttle raises the lift at once; brake pulls the front down hard. */
           const speedLiftNow = Math.max(0, 1 - s / (12 + capNow * 34));
-          const lift = input.throttle * (1.05 + capNow * 1.0) * (0.3 + 0.7 * speedLiftNow);
-          wheelieRate += (lift - 1.25 - wheeliePitch * 1.35 - wheelieRate * 2.2) * dt;
+          const lift = input.throttle * (0.95 + capNow * 0.85) * (0.65 + 0.35 * speedLiftNow);
+          const grav = input.throttle > 0.5 ? 0.9 : 1.25;
+          wheelieRate += (lift - grav - wheeliePitch * 1.8 - wheelieRate * 2.6) * dt;
           if (input.brake > 0) {
-            wheelieRate -= input.brake * 5.5 * dt;
-            wheeliePitch -= input.brake * 1.6 * dt;
+            wheelieRate -= input.brake * 6.5 * dt;
+            wheeliePitch -= input.brake * 1.8 * dt;
           }
           wheeliePitch += wheelieRate * dt;
           if (wheeliePitch > 1.12) {
@@ -1202,33 +1392,103 @@ export default function RideYourSetup({
         } else if (wheeliePitch <= 0.02) {
           wheelieCur = 0;
         }
+        /* ---------------- stoppie: double-tap brake at speed, then keep holding it.
+           The rear lifts under the front brake, grows with setup stoppie bias and
+           speed, and comes back down when the brake eases. Throttle is ignored for
+           drive while raised and cannot set it down; it eases back in after touchdown.
+           A plain single S press only brakes and never sets stoppieRef. */
+        if (stoppieRef.current) {
+          stoppieRef.current = false;
+          if (stoppiePitch < 0.05 && wheeliePitch < 0.05 && vert.grounded && !crashing) {
+            if (s < 6) {
+              host.dataset.stoppieLaunch = "too-slow";
+              showToast("Too slow for a stoppie - get up to speed first");
+            } else if (input.brake < 0.5) {
+              host.dataset.stoppieLaunch = "missed";
+              showToast("Hold the brake after the second tap to lift the rear");
+            } else {
+              stoppieRate += (0.95 + setupNow.stoppie * 0.9) * (0.35 + 0.65 * clampNum((s - 4) / 12, 0, 1));
+              stoppieHoldSpeed = s;
+              stoppieWasUp = true;
+              host.dataset.stoppieLaunch = "up";
+            }
+          } else {
+            host.dataset.stoppieLaunch = "missed";
+          }
+        }
+        if ((stoppiePitch > 0.001 || stoppieRate > 0.001) && wheeliePitch < 0.05) {
+          /* The pose lift follows the speed at launch, not the decaying road speed, so
+             the rear stays up while the bike rolls on and slows. Throttle is left out of
+             the balance on purpose: W cannot drive the bike or push the rear down while
+             the trick is held; easing the brake is what sets it down. */
+          const spd = clampNum((Math.max(s, stoppieHoldSpeed) - 2) / 8, 0, 1);
+          const rise = input.brake * (0.85 + setupNow.stoppie * 0.8) * (0.3 + 0.7 * spd);
+          const drop = (1 - input.brake) * 2.8 + 1.0 - 0.3 * (1 - spd);
+          stoppieRate += (rise - drop - stoppiePitch * 1.1 - stoppieRate * 2.6) * dt;
+          stoppiePitch += stoppieRate * dt;
+          if (stoppiePitch > 1.15) {
+            startCrash(s, input.steer, "endo");
+            renderer.render(scene, camera);
+            return;
+          }
+          if (stoppiePitch <= 0.015 && stoppieRate <= 0.05) {
+            if (stoppieWasUp && input.brake < 0.5) showToast("Rear wheel down");
+            stoppiePitch = Math.max(0, stoppiePitch);
+            stoppieRate = 0;
+            stoppieWasUp = false;
+            stoppieHoldSpeed = 0;
+          }
+        }
+        const stoppieAngle = stoppiePitch;
+        /* Forward momentum stays intact: stepRide already moved the bike by its own
+           speed and slowed it with brake and rolling resistance. Drive torque is
+           suppressed while the rear is raised, so W cannot add speed. */
+        host.dataset.stoppie = stoppiePitch.toFixed(2);
+        host.dataset.stoppieDrive = stoppieDrive.toFixed(3);
+
+        /* Cornering slide: stepRide already moved the rear out by next.slideRad when the
+           tyres were loaded past their grip. It is recoverable by design: no crash, no
+           reset, no crash sound. The slide shows on the bike and scrubs a little speed. */
+        nextSlide = next.slideRad;
+        const slideAbs = Math.abs(nextSlide);
+        host.dataset.slide = nextSlide.toFixed(3);
+
         const wheelieAngle = wheeliePitch;
         if (wheelieRef.current) {
           const wEl = wheelieRef.current;
           const wOn = wheeliePitch > 0.05 || wheelieRate > 0.05;
-          wEl.hidden = !wOn;
-          if (wOn) {
-            const zone =
-              wheeliePitch > 0.98
-                ? "high"
-                : wheeliePitch >= 0.55
-                  ? "balanced"
-                  : wheelieRate > 0.05
-                    ? "rising"
-                    : "falling";
-            wEl.dataset.zone = zone;
-            if (wheelieFillRef.current) {
-              wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, wheeliePitch / 1.2)).toFixed(3)})`;
-            }
-            if (wheelieLabelRef.current) {
-              wheelieLabelRef.current.textContent =
-                zone === "high"
-                  ? "Too high - brake or ease off"
-                  : zone === "balanced"
-                    ? "Balanced - hold it here"
-                    : zone === "rising"
-                      ? "Coming up"
-                      : "Dropping - hold throttle";
+          const sOn = !wOn && stoppiePitch > 0.04;
+          wEl.hidden = !(wOn || sOn);
+          if (wOn || sOn) {
+            if (sOn) {
+              wEl.dataset.zone = "stoppie";
+              if (wheelieFillRef.current) {
+                wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, stoppiePitch / 0.9)).toFixed(3)})`;
+              }
+              if (wheelieLabelRef.current) wheelieLabelRef.current.textContent = "Stoppie - ease the brake to set it down";
+            } else {
+              const zone =
+                wheeliePitch > 0.98
+                  ? "high"
+                  : wheeliePitch >= 0.55
+                    ? "balanced"
+                    : wheelieRate > 0.05
+                      ? "rising"
+                      : "falling";
+              wEl.dataset.zone = zone;
+              if (wheelieFillRef.current) {
+                wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, wheeliePitch / 1.2)).toFixed(3)})`;
+              }
+              if (wheelieLabelRef.current) {
+                wheelieLabelRef.current.textContent =
+                  zone === "high"
+                    ? "Too high - brake or ease off"
+                    : zone === "balanced"
+                      ? "Balanced - hold it here"
+                      : zone === "rising"
+                        ? "Coming up"
+                        : "Dropping - hold throttle";
+              }
             }
           }
         }
@@ -1322,6 +1582,7 @@ export default function RideYourSetup({
         if (safeClock > 0.6 && s > 0.5 && nextSurface === "road" && vert.y < 3.4) {
           safeClock = 0;
           safe = { x: next.x, z: next.z, yaw: next.yaw };
+          safeHintY = 0.5;
         }
 
         /* Terrain: follow sidewalks, dirt mounds and ramp faces; launch from the real
@@ -1332,41 +1593,100 @@ export default function RideYourSetup({
         if (vr.landing > 0) audio.landing(vr.landing);
         const surface = world.surfaceAt(next.x, next.z, layerHint);
 
-        /* Hard braking at speed on pavement breaks traction: short screech + skid marks. */
+        /* Burnout: brake held with the throttle open at a standstill. The bike stays put,
+           the rear tyre spins up, smoke puffs rise and a dark rubber patch grows under it.
+           Releasing either control ends it. */
+        burnoutNow =
+          !crashing &&
+          vert.grounded &&
+          wheeliePitch < 0.05 &&
+          stoppiePitch < 0.05 &&
+          input.throttle > 0.7 &&
+          input.brake > 0.7 &&
+          s < 2.5;
+        host.dataset.burnout = burnoutNow ? "1" : "0";
+
+        /* One skid event drives BOTH the rubber trail and the quiet screech, so they
+           always agree: a hard brake lock at speed on pavement, a burnout patch, or the
+           recoverable cornering slide as the rear tyre scrubs sideways. */
         const skidding =
           !crashing &&
+          !burnoutNow &&
           input.brake > 0.8 &&
           s > 5 &&
           vert.grounded &&
           wheeliePitch < 0.05 &&
+          stoppiePitch < 0.05 &&
           surface !== "grass";
-        audio.setSkid(skidding ? Math.min(1, (s - 4) / 14) : 0);
-        host.dataset.skid = skidding ? "1" : "0";
+        const slideSkid = !crashing && !burnoutNow && slideAbs > 0.04 && s > 4 ? Math.min(0.6, slideAbs * 1.6) : 0;
+        const skidTrail = skidding || burnoutNow || slideSkid > 0;
+        const skidStrength = burnoutNow ? 0.8 : skidding ? Math.min(1, (s - 4) / 14) : slideSkid;
+        audio.setSkid(skidTrail ? skidStrength : 0);
+        host.dataset.skid = skidTrail ? "1" : "0";
+        host.dataset.skidAudioStarts = String(audio.skidStarts);
         host.dataset.skids = String(skidUsed);
-        if (skidding) {
+        if (skidTrail) {
           skidClock -= dt;
           if (skidClock <= 0) {
-            skidClock = 0.045;
-            addSkidMark(next.x - fx * 0.42, groundY + 0.05, next.z - fz * 0.42, fx, fz);
+            if (burnoutNow) {
+              /* A smudged patch under the spinning rear tyre rather than a line. */
+              skidClock = 0.06;
+              const jx = (Math.random() - 0.5) * 0.18;
+              const jz = (Math.random() - 0.5) * 0.18;
+              addSkidMark(next.x - fx * 0.44 + jx, groundY + 0.05, next.z - fz * 0.44 + jz, fx, fz);
+            } else if (skidding) {
+              skidClock = 0.045;
+              addSkidMark(next.x - fx * 0.42, groundY + 0.05, next.z - fz * 0.42, fx, fz);
+            } else {
+              /* Slide: mark the stepped-out rear contact patch. */
+              skidClock = 0.06;
+              const lat = nextSlide * 0.5;
+              addSkidMark(
+                next.x - fx * 0.42 - fz * lat,
+                groundY + 0.05,
+                next.z - fz * 0.42 + fx * lat,
+                fx,
+                fz,
+              );
+            }
             host.dataset.skids = String(skidUsed);
           }
         } else {
           skidClock = 0;
         }
+        if (burnoutNow) {
+          puffClock -= dt;
+          if (puffClock <= 0) {
+            puffClock = 0.045;
+            spawnPuff(next.x - fx * 0.46, groundY, next.z - fz * 0.46, fx, fz);
+          }
+          const jitter = 0.012;
+          rearWheel.rotation.z = wheelSpin + Math.sin(elapsed * 90) * jitter;
+        }
+        stepPuffs(dt);
 
-        /* Bike transform. */
-        bikeRoot.position.set(next.x - fx * REAR_ABS, vert.y + 0.02, next.z - fz * REAR_ABS);
+        /* Bike transform. A stoppie pivots about the front contact patch: the pitch
+           rotates about the rear axle pivot, so lift and shift the root to keep the
+           front wheel planted on the road. */
+        const stLift = WHEELBASE * Math.sin(stoppieAngle);
+        const stBack = WHEELBASE * (1 - Math.cos(stoppieAngle));
+        bikeRoot.position.set(
+          next.x - fx * (REAR_ABS + stBack),
+          vert.y + 0.02 + stLift,
+          next.z - fz * (REAR_ABS + stBack),
+        );
         bikeRoot.rotation.set(0, -next.yaw, 0);
-        pitchNode.rotation.x = wheelieAngle + (vert.grounded ? 0 : Math.max(-0.12, Math.min(0.12, vert.vy * 0.03)));
+        pitchNode.rotation.x =
+          wheelieAngle - stoppieAngle + (vert.grounded ? 0 : Math.max(-0.12, Math.min(0.12, vert.vy * 0.03)));
         tilt.rotation.z = next.leanRad;
-        tilt.rotation.y = -next.headingRad * 0.5;
-        wheelSpin -= (s * dt) / WHEEL_R;
+        tilt.rotation.y = -next.headingRad * 0.5 - nextSlide * 0.55;
+        wheelSpin -= ((burnoutNow ? 36 : s) * dt) / WHEEL_R;
+        frontSpin -= (s * dt) / WHEEL_R;
         rearWheel.rotation.z = wheelSpin;
-        frontWheel.rotation.z = wheelSpin;
+        frontWheel.rotation.z = frontSpin;
         frontSteer.rotation.y = input.steer * 0.32;
 
-        /* Coins + chunk streaming around the bike. */
-        coins += world.collectCoins(next.x, next.z, 0.6);
+        /* Chunk streaming around the bike. */
         world.update(next.x, next.z, elapsed);
         host.dataset.chunks = String(world.activeChunks);
         host.dataset.pos = `${Math.round(next.x)},${Math.round(next.z)}`;
@@ -1393,7 +1713,7 @@ export default function RideYourSetup({
           hemi.intensity = day ? 2.5 : 1.75;
           sun.intensity = day ? 2.5 : 1.85;
           scene.background = new T.Color(day ? 0x7fa8cc : 0x0a1016);
-          scene.fog = new T.Fog(day ? 0x8fb2d2 : 0x0a1016, 80, day ? 360 : 235);
+          scene.fog = new T.Fog(day ? 0x8fb2d2 : 0x0a1016, day ? 160 : 125, day ? 415 : 395);
           world.setDaylight(day);
         }
         headLight.position.set(next.x + fx * 3.4, vert.y + 1.35, next.z + fz * 3.4);
@@ -1410,47 +1730,19 @@ export default function RideYourSetup({
           wheelie: wheeliePitch > 0.12,
           airborne: !vert.grounded,
           paused: false,
+          slip: burnoutNow ? 1 : 0,
         });
 
         /* Speed effects: streaks and a small dynamic FOV ease in with speed, and stop
            under reduced motion or when the rider turns effects off. */
         const mph = mphOf(s);
         const fxOn = effectsRef.current && !prefersStill();
-        const streakLevel = fxOn
-          ? Math.min(1.25, Math.max(0, (mph - 18) / 14) * 0.4 + Math.max(0, (mph - 28) / 14) * 0.55 + Math.max(0, (mph - 40) / 18) * 0.5)
+        /* Wind streak level for the camera-view overlay: scales with speed, stays off
+           under reduced motion or when effects are off, and leaves the view centre clear. */
+        const windLevel = fxOn
+          ? clampNum(Math.max(0, (mph - 18) / 14) * 0.35 + Math.max(0, (mph - 30) / 16) * 0.45 + Math.max(0, (mph - 55) / 45) * 0.3, 0, 1)
           : 0;
-        if (fxOn && mph > 17) {
-          streaks.visible = true;
-          streakMat.opacity = Math.min(0.42, streakLevel * 0.3);
-          const rx = -fz;
-          const rz = fx;
-          const streakTravel = (s * 2.4 + 2.0) * dt;
-          const baseY = Math.max(0, groundY) + 0.35;
-          for (let i = 0; i < STREAK_N; i++) {
-            const sd = streakSeeds[i];
-            sd.f -= streakTravel;
-            if (sd.f < -6) {
-              sd.f += 32;
-              sd.lat = hash11(i, elapsed * 0.01) * 17 - 8.5;
-              sd.h = 0.35 + hash11(i + 7, elapsed * 0.013) * 2.6;
-            }
-            const y = baseY + sd.h;
-            const sx = next.x + fx * sd.f + rx * sd.lat;
-            const sz = next.z + fz * sd.f + rz * sd.lat;
-            const len = 0.7 + Math.min(3.4, s * 0.2);
-            const o = i * 6;
-            streakPos[o] = sx;
-            streakPos[o + 1] = y;
-            streakPos[o + 2] = sz;
-            streakPos[o + 3] = sx + fx * len;
-            streakPos[o + 4] = y;
-            streakPos[o + 5] = sz + fz * len;
-          }
-          (streakGeo.getAttribute("position") as BufferAttribute).needsUpdate = true;
-        } else if (streaks.visible) {
-          streaks.visible = false;
-          streakMat.opacity = 0;
-        }
+        setWind(windLevel);
         const fovBoost = fxOn
           ? Math.min(3, Math.max(0, (mph - 28) / 12) * 3) + Math.min(5, Math.max(0, (mph - 42) / 18) * 5)
           : 0;
@@ -1460,7 +1752,7 @@ export default function RideYourSetup({
           camera.updateProjectionMatrix();
         }
         host.dataset.fov = camera.fov.toFixed(1);
-        host.dataset.streaks = streaks.visible ? "1" : "0";
+        host.dataset.streaks = windLevel > 0.03 ? "1" : "0";
         host.dataset.fx = fxOn ? "on" : "off";
 
         /* Camera: third person by default, optional first person (no rider avatar). */
@@ -1526,7 +1818,6 @@ export default function RideYourSetup({
         /* Objective checks. */
         if (traveled >= DIST_GOAL) complete("dist");
         if (wheelieBest >= WHEELIE_GOAL) complete("wheelie");
-        if (coins >= COIN_GOAL) complete("coins");
 
         /* HUD updates, throttled so the 3D loop never re-renders React every frame. */
         hudClock += dt;
@@ -1534,35 +1825,16 @@ export default function RideYourSetup({
           hudClock = 0;
           const doneCopy: Record<string, boolean> = {};
           for (const k of Object.keys(doneObj)) doneCopy[k] = doneObj[k];
-          setHud({ dist: traveled, wheelieBest, coins, done: doneCopy });
+          setHud({ dist: traveled, wheelieBest, done: doneCopy });
           setTraffic({ ...world.trafficCounts });
         }
-        mapClock += dt;
-        if (mapClock > 0.1) {
-          mapClock = 0;
-          /* The minimap canvas mounts with the HUD once the city is ready, so look it
-             up here rather than capturing it when the effect starts. */
-          const mapCanvas = minimapRef.current;
-          const mapCtx = mapCanvas ? mapCanvas.getContext("2d") : null;
-          if (mapCanvas && mapCtx) {
-            drawMinimap(
-              mapCtx,
-              world.sampleMinimap(next.x, next.z, MAP_RADIUS),
-              next.x,
-              next.z,
-              next.yaw,
-              world.roadHalf,
-              mapCanvas.width,
-            );
-          }
-        }
-
         renderer.render(scene, camera);
       };
 
       raf = requestAnimationFrame(tick);
 
       cleanup = () => {
+        if (rideTestOn) delete (window as unknown as { __rideTest?: unknown }).__rideTest;
         cancelAnimationFrame(raf);
         window.removeEventListener("resize", onResize);
         host.removeEventListener("wheel", onWheel);
@@ -1577,6 +1849,9 @@ export default function RideYourSetup({
         world.dispose();
         built.dispose();
         skidMat.dispose();
+        smokeGeo.dispose();
+        smokeMat.dispose();
+        smokeTex?.dispose();
         for (const m of new Set(gameMats.values())) m.dispose();
         gameMats.clear();
         scene.traverse((obj) => {
@@ -1609,6 +1884,7 @@ export default function RideYourSetup({
       }
       touchRef.current[key] = true;
       if (key === "throttle") noteThrottleTap();
+      if (key === "brake") noteBrakeTap();
     },
     onPointerUp: () => {
       touchRef.current[key] = false;
@@ -1622,6 +1898,8 @@ export default function RideYourSetup({
     onContextMenu: (e: ReactMouseEvent) => e.preventDefault(),
   });
 
+  const optionsDirty = cameraMode !== "third" || brakeSetup !== "balanced" || muted || !effects || spawnId !== "city";
+
   const objRows = OBJECTIVES.map((o) => {
     const done = !!hud.done[o.id];
     let value = "";
@@ -1632,9 +1910,6 @@ export default function RideYourSetup({
     } else if (o.id === "wheelie") {
       value = `${hud.wheelieBest.toFixed(1)} / ${WHEELIE_GOAL.toFixed(1)} s`;
       progress = hud.wheelieBest / WHEELIE_GOAL;
-    } else {
-      value = `${hud.coins} / ${COIN_GOAL}`;
-      progress = hud.coins / COIN_GOAL;
     }
     return { ...o, done, value, pct: Math.max(0, Math.min(1, progress)) };
   });
@@ -1723,28 +1998,11 @@ export default function RideYourSetup({
               <button
                 type="button"
                 className="ride-btn"
-                onClick={() => setCameraMode((m) => (m === "third" ? "first" : "third"))}
-                aria-pressed={cameraMode === "first"}
+                onClick={() => setOptionsOpen((v) => !v)}
+                aria-expanded={optionsOpen}
+                aria-controls="ride-options"
               >
-                {cameraMode === "third" ? "First person" : "Third person"}
-              </button>
-              <button
-                type="button"
-                className="ride-btn"
-                onClick={toggleMute}
-                aria-pressed={muted}
-                aria-label={muted ? "Unmute game sound" : "Mute game sound"}
-              >
-                {muted ? "Sound off" : "Sound on"}
-              </button>
-              <button
-                type="button"
-                className="ride-btn"
-                onClick={toggleEffects}
-                aria-pressed={effects}
-                aria-label={effects ? "Turn speed effects off" : "Turn speed effects on"}
-              >
-                {effects ? "Effects on" : "Effects off"}
+                Options{optionsDirty ? " ·" : ""} ▾
               </button>
               <button
                 type="button"
@@ -1753,13 +2011,118 @@ export default function RideYourSetup({
                 aria-expanded={sandboxOpen}
                 aria-controls="ride-sandbox"
               >
-                Sandbox{sandboxDirty ? " ·" : ""}
+                Sandbox{sandboxDirty ? " ·" : ""} ▾
               </button>
               <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>
                 Exit ride
               </button>
             </div>
           </div>
+
+          {optionsOpen && (
+            <div className="ride-sandbox ride-options" id="ride-options" role="group" aria-label="Ride options">
+              <div className="ride-sandbox-head">
+                <strong>Options</strong>
+                <span>Camera, brakes, sound and world. Nothing here changes your saved build.</span>
+              </div>
+              <label className="ride-select-row">
+                <span>Camera view</span>
+                <select
+                  className="ride-select"
+                  value={cameraMode}
+                  onChange={(e) => setCameraMode(e.target.value as "third" | "first")}
+                >
+                  <option value="third">Third person</option>
+                  <option value="first">First person</option>
+                </select>
+              </label>
+              <label className="ride-select-row">
+                <span>Brakes</span>
+                <select
+                  className="ride-select"
+                  value={brakeSetup}
+                  onChange={(e) => setBrakeSetup(e.target.value as BrakeSetup)}
+                  aria-label="Brake setup"
+                >
+                  {BRAKE_SETUP_ORDER.map((id) => (
+                    <option key={id} value={id}>
+                      {BRAKE_SETUPS[id].label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="ride-select-note">{BRAKE_SETUPS[brakeSetup].blurb}</p>
+              <label className="ride-select-row">
+                <span>Start point</span>
+                <select
+                  className="ride-select"
+                  value={spawnId}
+                  onChange={(e) => {
+                    const id = e.target.value as SpawnId;
+                    setSpawnId(id);
+                    spawnReqRef.current = id;
+                  }}
+                  aria-label="Spawn point"
+                >
+                  <option value="city">City start</option>
+                  <option value="freeway">Freeway (The Belt)</option>
+                </select>
+              </label>
+              <p className="ride-select-note">
+                Freeway start places the bike on a clear straight of The Belt, facing with traffic. Controls unlock once the
+                road around the spawn is ready.
+              </p>
+              <label className="ride-select-row">
+                <span>Sound</span>
+                <select
+                  className="ride-select"
+                  value={muted ? "off" : "on"}
+                  onChange={(e) => {
+                    if ((e.target.value === "off") !== muted) toggleMute();
+                  }}
+                >
+                  <option value="on">On</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+              <label className="ride-select-row">
+                <span>Speed effects</span>
+                <select
+                  className="ride-select"
+                  value={effects ? "on" : "off"}
+                  onChange={(e) => {
+                    if ((e.target.value === "off") === effects) toggleEffects();
+                  }}
+                >
+                  <option value="on">On</option>
+                  <option value="off">Off</option>
+                </select>
+              </label>
+              <label className="ride-select-row">
+                <span>Time of day</span>
+                <select
+                  className="ride-select"
+                  value={sandbox.time}
+                  onChange={(e) => setSandbox((v) => ({ ...v, time: e.target.value as TimeOfDay }))}
+                >
+                  <option value="night">Night</option>
+                  <option value="day">Day</option>
+                </select>
+              </label>
+              <label className="ride-select-row">
+                <span>Traffic</span>
+                <select
+                  className="ride-select"
+                  value={String(sandbox.density)}
+                  onChange={(e) => setSandbox((v) => ({ ...v, density: Number(e.target.value) }))}
+                >
+                  <option value="0">Off</option>
+                  <option value="0.5">Low</option>
+                  <option value="1">Normal</option>
+                </select>
+              </label>
+            </div>
+          )}
 
           {sandboxOpen && (
             <div className="ride-sandbox" id="ride-sandbox" role="group" aria-label="Sandbox settings (game only)">
@@ -1824,42 +2187,6 @@ export default function RideYourSetup({
                   aria-label="Sandbox torque percent, typed value, clamped to 10-2000"
                 />
               </label>
-              <div className="ride-sandbox-row">
-                <span>NPC density</span>
-                <div className="ride-sandbox-btns">
-                  {[
-                    { v: 0, l: "Off" },
-                    { v: 0.5, l: "Low" },
-                    { v: 1, l: "Normal" },
-                  ].map((b) => (
-                    <button
-                      key={b.l}
-                      type="button"
-                      className={`ride-btn${sandbox.density === b.v ? " is-on" : ""}`}
-                      aria-pressed={sandbox.density === b.v}
-                      onClick={() => setSandbox((v) => ({ ...v, density: b.v }))}
-                    >
-                      {b.l}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="ride-sandbox-row">
-                <span>Time</span>
-                <div className="ride-sandbox-btns">
-                  {(["night", "day"] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      className={`ride-btn${sandbox.time === t ? " is-on" : ""}`}
-                      aria-pressed={sandbox.time === t}
-                      onClick={() => setSandbox((v) => ({ ...v, time: t }))}
-                    >
-                      {t === "night" ? "Night" : "Day"}
-                    </button>
-                  ))}
-                </div>
-              </div>
               <button
                 type="button"
                 className="ride-btn ride-sandbox-reset"
@@ -1891,15 +2218,16 @@ export default function RideYourSetup({
             </span>
           </div>
 
-          <div className="ride-minimap" aria-label="City map">
-            <canvas ref={minimapRef} width={300} height={300} aria-hidden="true" />
-            <span className="ride-minimap-label">City map · blue freeway and ramps · green exits · amber bridges · yellow sand ramps · dashed tunnel</span>
-          </div>
-
           {crash && (
             <div className="ride-crash" role="status">
               <strong>{crash}</strong>
               <span>Respawning on the road…</span>
+            </div>
+          )}
+          {spawning && !crash && (
+            <div className="ride-crash" role="status">
+              <strong>{spawnId === "freeway" ? "Moving to the freeway" : "Back to the city start"}</strong>
+              <span>Loading the road and traffic around the spawn…</span>
             </div>
           )}
           {toast && (
@@ -1910,16 +2238,26 @@ export default function RideYourSetup({
 
           <p className="ride-disclaimer">Simulation prototype - not real riding guidance.</p>
 
-          <div className="ride-legend" aria-hidden="true">
-            <span><kbd>W</kbd>/<kbd>↑</kbd> throttle</span>
-            <span><kbd>S</kbd>/<kbd>↓</kbd>/<kbd>Space</kbd> brake</span>
-            <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer</span>
-            <span><kbd>W</kbd><kbd>W</kbd> double-tap at any speed, hold to balance, brake to lower</span>
-            <span><kbd>P</kbd>/<kbd>Esc</kbd> pause</span>
-            <span><kbd>C</kbd> camera</span>
-            <span><kbd>M</kbd> mute</span>
-            <span>Scroll zoom · right-drag orbit</span>
+          <div className="ride-wind" aria-hidden="true">
+            {[-90, -60, -30, 0, 30, 60, 90, 120, 150, 180, 210, 240].map((a) => (
+              <i key={a} style={{ "--a": `${a}deg` } as CSSProperties} />
+            ))}
           </div>
+
+          <details className="ride-help">
+            <summary>Controls</summary>
+            <div className="ride-legend">
+              <span><kbd>W</kbd>/<kbd>↑</kbd> throttle</span>
+              <span><kbd>S</kbd>/<kbd>↓</kbd>/<kbd>Space</kbd> brake</span>
+              <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer</span>
+              <span><kbd>W</kbd><kbd>W</kbd> hold: wheelie · brake lowers it</span>
+              <span><kbd>S</kbd><kbd>S</kbd> hold while moving: stoppie · ease brake to set down</span>
+              <span>Brake + throttle at rest: burnout</span>
+              <span>Hard leaned brake at speed: rear slides out · ease brake to recover</span>
+              <span><kbd>P</kbd>/<kbd>Esc</kbd> pause · <kbd>C</kbd> camera · <kbd>M</kbd> mute</span>
+              <span>Scroll zoom · right-drag orbit</span>
+            </div>
+          </details>
 
           <div className="ride-touch" aria-label="Touch controls">
             <div className="ride-touch-group ride-touch-steer">

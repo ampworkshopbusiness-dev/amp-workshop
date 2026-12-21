@@ -121,7 +121,7 @@ function verdictWord(band: Band): string {
 }
 
 /** One quiet line under a field: what went wrong and what to type instead. */
-const hintStyle = { fontSize: 12.6, lineHeight: 1.55, margin: "5px 0 0" } as const;
+const hintStyle = { fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.55, margin: "5px 0 0" } as const;
 
 export function LeadForm({
   symptomId,
@@ -172,10 +172,10 @@ export function LeadForm({
   const priceId = `${uid}-price`;
 
   /** Small, bold, persistent: the same voice as the form's other micro-headings. */
-  const labelStyle = { display: "block", fontSize: 12.5, fontWeight: 700, letterSpacing: "0.01em", marginBottom: 5 };
+  const labelStyle = { display: "block", fontSize: "calc(13px * var(--text-scale))", fontWeight: 700, letterSpacing: "0.01em", marginBottom: 5 };
   /* 16px, not the field class's 14: under that iOS zooms the page when a field takes
      focus, and the rider is left looking at half a label with the submit button gone. */
-  const inputStyle = { fontSize: 16, minHeight: 46 };
+  const inputStyle = { fontSize: "calc(16px * var(--text-scale))", minHeight: 46 };
 
   /** The check the rider already did, whenever a symptom or a suspect names one.
    *  A page marker ("Service page inquiry.") travels with the message but is not
@@ -441,12 +441,12 @@ export function LeadForm({
   if (status === "sent") {
     return (
       <div className="panel" style={{ padding: 18 }}>
-        <strong style={{ fontSize: 15 }}>{copy.lead.sentTitle}</strong>
-        <p className="muted" style={{ fontSize: 14.2, lineHeight: 1.68, margin: "6px 0 0" }}>
+        <strong style={{ fontSize: "calc(15px * var(--text-scale))" }}>{copy.lead.sentTitle}</strong>
+        <p className="muted" style={{ fontSize: "calc(14.2px * var(--text-scale))", lineHeight: 1.68, margin: "6px 0 0" }}>
           {s.replyPromise}
           {copy.lead.sentBody}
         </p>
-        <p className="muted" style={{ fontSize: 13.4, lineHeight: 1.6, margin: "9px 0 0" }}>
+        <p className="muted" style={{ fontSize: "calc(13.4px * var(--text-scale))", lineHeight: 1.6, margin: "9px 0 0" }}>
           {copy.lead.sentBike} {payloadSummary(bike, zip)}
         </p>
       </div>
@@ -470,8 +470,8 @@ export function LeadForm({
     >
       {!compact && (
         <div>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{copy.lead.title}</h3>
-          <p className="muted" style={{ fontSize: 14.2, margin: "6px 0 0", lineHeight: 1.68 }}>
+          <h3 style={{ margin: 0, fontSize: "calc(16px * var(--text-scale))", fontWeight: 700 }}>{copy.lead.title}</h3>
+          <p className="muted" style={{ fontSize: "calc(14.2px * var(--text-scale))", margin: "6px 0 0", lineHeight: 1.68 }}>
             {site.serviceArea}
             {copy.lead.bodyBefore}
             {s.availability}
@@ -489,7 +489,7 @@ export function LeadForm({
       {carried && check ? (
         <div className="panel-flat" style={{ padding: "10px 12px" }}>
           <p className="t-kicker">{copy.lead.checkTitle}</p>
-          <p style={{ whiteSpace: "pre-line", fontSize: 13.6, lineHeight: 1.6, margin: "5px 0 0" }}>{check}</p>
+          <p style={{ whiteSpace: "pre-line", fontSize: "calc(13.6px * var(--text-scale))", lineHeight: 1.6, margin: "5px 0 0" }}>{check}</p>
           <p className="muted" style={hintStyle}>{copy.lead.checkNote}</p>
         </div>
       ) : null}
@@ -640,13 +640,13 @@ export function LeadForm({
           onChange={(e) => setMessage(e.target.value)}
           maxLength={NOTES_MAX}
           aria-invalid={bad.notes ? true : undefined}
-          style={{ resize: "vertical", fontFamily: "inherit", fontSize: 16, minHeight: compact ? 58 : 92 }}
+          style={{ resize: "vertical", fontFamily: "inherit", fontSize: "calc(16px * var(--text-scale))", minHeight: compact ? 58 : 92 }}
         />
         {bad.notes && <p style={{ ...hintStyle, color: "var(--danger)" }}>{bad.notes}</p>}
       </div>
 
       {fail && (
-        <div role="alert" style={{ ...hintStyle, color: "var(--danger)", lineHeight: 1.6, fontSize: 13.6 }}>
+        <div role="alert" style={{ ...hintStyle, color: "var(--danger)", lineHeight: 1.6, fontSize: "calc(13.6px * var(--text-scale))" }}>
           {fail} <ContactHelp />
         </div>
       )}
@@ -668,7 +668,7 @@ export function LeadForm({
               ? copy.lead.submitCtaCompact
               : copy.lead.submitCta}
       </button>
-      <p className="muted" style={{ ...hintStyle, fontSize: 11.8 }}>
+      <p className="muted" style={{ ...hintStyle, fontSize: "calc(13px * var(--text-scale))" }}>
         {copy.lead.privacyNote} {copy.lead.payBefore}
         {s.payment}
         {copy.lead.payAfter}

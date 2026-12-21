@@ -612,7 +612,7 @@ export function AreaMap({
         </span>
       </div>
 
-      <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.6, margin: "9px 0 0" }}>
+      <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "9px 0 0" }}>
         Every dot is a town, placed where it is. The circle is how far I travel from the base, measured
         in a straight line. {copy.coverage.mapCurbNote}
       </p>

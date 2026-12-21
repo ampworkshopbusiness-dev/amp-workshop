@@ -34,6 +34,8 @@ export interface RideAudioFrame {
   paused: boolean;
   /** Crash tumble: silence the loops but keep the master live for the crash one-shot. */
   silent?: boolean;
+  /** Rear tyre slip 0..1 (burnout): raises motor pitch and tyre noise at standstill. */
+  slip?: number;
 }
 
 export interface RideAudio {
@@ -42,11 +44,13 @@ export interface RideAudio {
   landing(strength: number): void;
   /** One-shot crash impact, separate from the jump-landing thud. */
   crash(strength: number): void;
-  /** Tyre screech level 0..1 while hard braking on pavement; 0 fades it out. */
+  /** Skid-trail event: level > 0 starts one short screech; 0 eases it out. */
   setSkid(level: number): void;
   setMuted(m: boolean): void;
   dispose(): void;
   readonly muted: boolean;
+  /** How many short skid screeches have been triggered (one per trail event). */
+  readonly skidStarts: number;
 }
 
 const MUTE_KEY = "amp.ride.muted";
@@ -440,37 +444,70 @@ export function createRideAudio(): RideAudio {
     };
   }
 
-  /* Skid screech: one looped noise source through a band-pass, created on first use
-     and faded by gain only. Pause and mute already drop the master gain to zero. */
+  /* Skid screech: one looped noise source through a band-pass, created on first use.
+     `setSkid(level)` is driven by the skid-trail event: the first frame with a trail
+     (level > 0) plays ONE short, subdued burst (peak 0.14, well under the 0.62 crash
+     impact); later frames and new trail segments do nothing until the tyres grip again
+     (level 0), which eases the gain out. Pause and mute already drop the master gain
+     to zero, so the screech stays silent then. */
   let skidSrc: AudioBufferSourceNode | null = null;
   let skidGain: GainNode | null = null;
+  let skidOn = false;
+  let skidStarts = 0;
   function setSkid(level: number): void {
-    if (disposed || !ctx || !master || !noiseBuffer) return;
-    if (!started || ctx.state !== "running") return;
-    if (!skidSrc) {
-      try {
-        const src = ctx.createBufferSource();
-        src.buffer = noiseBuffer;
-        src.loop = true;
-        const bp = ctx.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.frequency.value = 1750;
-        bp.Q.value = 1.4;
-        const g = ctx.createGain();
-        g.gain.value = 0.0001;
-        src.connect(bp);
-        bp.connect(g);
-        g.connect(master);
-        src.start();
-        skidSrc = src;
-        skidGain = g;
-      } catch {
-        return;
+    const want = clamp(level, 0, 1);
+    if (want > 0) {
+      if (skidOn) return;
+      if (disposed || !ctx || !master || !noiseBuffer) return;
+      if (!started || ctx.state !== "running") return;
+      if (!skidSrc) {
+        try {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuffer;
+          src.loop = true;
+          const bp = ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.value = 1750;
+          bp.Q.value = 1.4;
+          const g = ctx.createGain();
+          g.gain.value = 0.0001;
+          src.connect(bp);
+          bp.connect(g);
+          g.connect(master);
+          src.start();
+          skidSrc = src;
+          skidGain = g;
+        } catch {
+          return;
+        }
       }
+      if (!skidGain) return;
+      skidOn = true;
+      skidStarts += 1;
+      const t = ctx.currentTime;
+      const g = skidGain.gain;
+      const peak = 0.03 + want * 0.11;
+      try {
+        g.cancelScheduledValues(t);
+      } catch {
+        /* older engines */
+      }
+      g.setValueAtTime(0.0001, t);
+      g.linearRampToValueAtTime(peak, t + 0.018);
+      g.exponentialRampToValueAtTime(0.0001, t + 0.36);
+      return;
     }
-    if (!skidGain) return;
-    const want = paused || muted ? 0 : clamp(level, 0, 1) * 0.22;
-    skidGain.gain.setTargetAtTime(Math.max(0.0001, want), ctx.currentTime, 0.04);
+    if (!skidOn) return;
+    skidOn = false;
+    if (skidGain && ctx) {
+      const t = ctx.currentTime;
+      try {
+        skidGain.gain.cancelScheduledValues(t);
+      } catch {
+        /* older engines */
+      }
+      skidGain.gain.setTargetAtTime(0.0001, t, 0.045);
+    }
   }
 
   function update(f: RideAudioFrame): void {
@@ -487,6 +524,7 @@ export function createRideAudio(): RideAudio {
       /* Crash tumble: fade the motor, tyres, city bed and skid loop to zero, but do not
          pause the master. Pausing here would drop the master gain within a few ms and
          cut off the crash cue that startCrash() just fired. */
+      skidOn = false;
       if (ctx && started && !paused && !muted) {
         const st = ctx.currentTime;
         for (const g of [motorGain, tireGain, ambGain, skidGain]) {
@@ -508,20 +546,23 @@ export function createRideAudio(): RideAudio {
     const throttle = clamp(f.throttle, 0, 1);
     const brake = clamp(f.brake, 0, 1);
     const airborne = !!f.airborne;
+    const slip = clamp(f.slip ?? 0, 0, 1);
 
-    /* Load rises with throttle and falls a little at speed; unloaded wheel in the air. */
-    const load = clamp(throttle * (1 - 0.5 * Math.min(1, ratio)) + Math.min(1, ratio) * 0.18, 0, 1.2);
+    /* Load rises with throttle and falls a little at speed; unloaded wheel in the air.
+       A burnout keeps the motor loaded and spinning hard while the bike stands still. */
+    const load = clamp(throttle * (1 - 0.5 * Math.min(1, ratio)) + Math.min(1, ratio) * 0.18 + slip * 0.55, 0, 1.4);
     const airMul = airborne ? 0.62 : 1;
 
-    /* Pitch climbs with speed, with a small throttle/load lift so the motor answers the grip. */
-    const base = 132 + Math.min(1, ratio) * 860 + throttle * (110 + Math.min(1, ratio) * 150) + load * 60;
+    /* Pitch climbs with speed, with a small throttle/load lift so the motor answers the grip;
+       tyre slip spins the motor up toward its upper rev range without road speed. */
+    const base = 132 + Math.min(1, ratio) * 860 + throttle * (110 + Math.min(1, ratio) * 150) + load * 60 + slip * 430;
     const freq = clamp(base, 90, 1500);
     motorOsc.frequency.setTargetAtTime(freq, now, 0.055);
     whineOsc.frequency.setTargetAtTime(freq * 2.02, now, 0.055);
     motorCore.frequency.setTargetAtTime(1300 + freq * 1.15, now, 0.08);
 
-    const motorLevel = (0.055 + load * 0.21 + Math.min(1, ratio) * 0.05) * airMul * (brake > 0.2 ? 0.75 : 1);
-    motorGain.gain.setTargetAtTime(clamp(motorLevel, 0, 0.4), now, 0.045);
+    const motorLevel = (0.055 + load * 0.21 + Math.min(1, ratio) * 0.05) * airMul * (brake > 0.2 && slip < 0.5 ? 0.75 : 1);
+    motorGain.gain.setTargetAtTime(clamp(motorLevel, 0, 0.42), now, 0.045);
 
     /* Tire noise character by surface and speed. */
     const onPavement = f.surface === "road" || f.surface === "walk";
@@ -539,8 +580,9 @@ export function createRideAudio(): RideAudio {
     } catch {
       /* very old engines: keep the default filter */
     }
-    const tireLevel = (onPavement ? 0.155 : dirt ? 0.14 : 0.115) * speedFactor * (brake > 0.3 ? 1.12 : 1) * ground;
-    tireGain.gain.setTargetAtTime(clamp(tireLevel, 0, 0.24), now, 0.06);
+    const tireLevel =
+      (onPavement ? 0.155 : dirt ? 0.14 : 0.115) * Math.max(speedFactor, slip * 0.9) * (brake > 0.3 ? 1.12 : 1) * ground * (1 + slip * 0.5);
+    tireGain.gain.setTargetAtTime(clamp(tireLevel, 0, 0.26), now, 0.06);
 
     /* Quiet city bed whenever the ride is live. */
     ambGain.gain.setTargetAtTime(0.032, now, 0.4);
@@ -580,6 +622,9 @@ export function createRideAudio(): RideAudio {
     dispose,
     get muted() {
       return muted;
+    },
+    get skidStarts() {
+      return skidStarts;
     },
   };
 }

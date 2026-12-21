@@ -415,7 +415,7 @@ export function Library() {
                         {worst && <SeverityChip severity={worst.severity} />}
                         {s.common && <span className="chip" style={{ color: cat.accent }}>{copy.library.chipCommon}</span>}
                         {s.urgent && <span className="chip" style={{ color: "var(--ds-cyan-soft)" }}>{copy.library.chipUrgent}</span>}
-                        <span className="muted t-num" style={{ fontSize: 12 }}>
+                        <span className="muted t-num" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
                           {s.questions.length} {copy.library.checksCount}
                         </span>
                       </div>
@@ -459,14 +459,14 @@ export function Library() {
                             <Link
                               to={`/diagnose?s=${s.id}`}
                               className={lead ? "btn btn-primary" : "btn btn-ghost"}
-                              style={{ padding: "9px 15px", fontSize: 14 }}
+                              style={{ padding: "9px 15px", fontSize: "calc(14px * var(--text-scale))" }}
                             >
                               {copy.library.walkCta}
                             </Link>
                             <Link
                               to={`/guide/${s.slug}`}
                               className={lead ? "btn btn-ghost" : "linkish t-sm"}
-                              style={lead ? { padding: "9px 15px", fontSize: 14 } : undefined}
+                              style={lead ? { padding: "9px 15px", fontSize: "calc(14px * var(--text-scale))" } : undefined}
                               onClick={() => morphFrom(s.slug)}
                             >
                               {copy.library.readCta}
@@ -508,7 +508,7 @@ export function NotFound() {
   return (
     <div className="page-narrow disc" style={{ textAlign: "center", paddingTop: 80 }}>
       <h1 className="t-h1">{copy.notFound.h1}</h1>
-      <p className="muted" style={{ fontSize: 15, lineHeight: 1.7, maxWidth: "46ch", margin: "12px auto 0" }}>
+      <p className="muted" style={{ fontSize: "calc(15px * var(--text-scale))", lineHeight: 1.7, maxWidth: "46ch", margin: "12px auto 0" }}>
         {copy.notFound.body}
       </p>
       <div className="guide-card-actions" style={{ justifyContent: "center", marginTop: 18 }}>

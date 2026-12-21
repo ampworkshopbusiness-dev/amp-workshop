@@ -218,52 +218,35 @@ export function ModsLab() {
           const val = cfg[mod.id as keyof typeof cfg] as number;
           const active = val > 0;
           const levels = mod.levels;
-          const offLevel = levels[0];
-          const activeLevels = levels.slice(1);
-          const currentLevel = active ? levels.find((l) => l.value === val) ?? activeLevels[0] : null;
-          const selectedLevelId = currentLevel?.id ?? activeLevels[0].id;
+          const currentLevel = active ? levels.find((l) => l.value === val) ?? levels[1] : null;
           const setter = setters[mod.id];
+          const selectId = `mod-level-${mod.id}`;
 
           return (
             <div
               key={mod.id}
-              className="lab-mod"
+              className={`lab-mod${active ? " is-on" : ""}`}
               style={{ "--lab-status": active ? (mod.severity === "danger" ? DANGER : WARN) : "var(--line-strong)", "--lab-ink": mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)" } as CSSProperties}
             >
               <div className="lab-mod-head">
-                <label className="lab-mod-toggle">
-                  <input
-                    type="checkbox"
-                    checked={active}
-                    onChange={(e) => {
-                      setFocusMod(mod.id);
-                      if (e.target.checked) {
-                        setter(activeLevels[0].value);
-                      } else {
-                        setter(offLevel.value);
-                      }
-                    }}
-                  />
+                <label htmlFor={selectId} className="lab-mod-name">
                   {mod.label}
                 </label>
-                {active && (
-                  <select
-                    value={selectedLevelId}
-                    onChange={(e) => {
-                      setFocusMod(mod.id);
-                      const level = levels.find((l) => l.id === e.target.value);
-                      if (level) setter(level.value);
-                    }}
-                    aria-label={`${mod.label} level`}
-                    className="lab-mod-level"
-                  >
-                    {activeLevels.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.label}
-                      </option>
-                    ))}
-                  </select>
-                )}
+                <select
+                  id={selectId}
+                  value={currentLevel ? String(currentLevel.value) : "0"}
+                  onChange={(e) => {
+                    setFocusMod(mod.id);
+                    setter(Number(e.target.value));
+                  }}
+                  className="lab-mod-select"
+                >
+                  {levels.map((l) => (
+                    <option key={l.id} value={String(l.value)}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
               </div>
               <p className="muted lab-setnote">{mod.does}</p>
               {active && currentLevel && (
@@ -377,10 +360,7 @@ export function ModsLab() {
               )}
             </div>
             {bothAeroWeight ? (
-              <p className="muted lab-setnote mods-rule-note">
-                Weight reduction removes the stock removable parts. The aero fairing is a separate added kit, so it
-                stays on the stripped bike.
-              </p>
+              <p className="muted lab-setnote mods-rule-note">{p.ruleNote}</p>
             ) : null}
             <p className="muted lab-setnote">
               Drag the throttle grip to run the preview's wind and wheels. Hover a part on the bike, or switch a mod,

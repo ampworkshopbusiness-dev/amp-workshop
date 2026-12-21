@@ -13,6 +13,8 @@ import {
   tireTreads,
   wheelChoices,
   buildEstimates,
+  batteryPacks,
+  type BatteryPack,
 } from "../../data/builds";
 import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
@@ -41,9 +43,6 @@ const FRAME = "var(--line-strong)";
 
 /** Brand finish hex from the shared model, shown as a swatch beside the part label. */
 const hexOf = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
-
-/* Only the Light Bee-style dirt / e-moto frame is offered. */
-const FRAME_CHOICES = frames.filter((f) => f.id === "dirt");
 
 const RideYourSetup = lazy(() => import("../../ride/RideYourSetup"));
 
@@ -168,6 +167,191 @@ function Pick({
           {details}
         </PartDetails>
       )}
+    </div>
+  );
+}
+
+/**
+ * Battery picker: brand first, then a compatible pack, then a confirm step.
+ *
+ * The closed row is the one choice the build carries: brand and pack together. The list
+ * opens again only when the rider presses Change, so a passing tap cannot drop a pack.
+ * A brand with a single pack skips the pack list and lands on its confirm step.
+ */
+function BatteryPicker({
+  pack,
+  spec,
+  priceText,
+  packs,
+  ctrlVoltMax,
+  ctrlLabel,
+  onConfirm,
+}: {
+  pack: BatteryPack | null;
+  spec: string;
+  priceText: string;
+  packs: BatteryPack[];
+  ctrlVoltMax: number;
+  ctrlLabel: string;
+  onConfirm: (pack: BatteryPack) => void;
+}) {
+  const t = p.batteryPick;
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<"brand" | "pack" | "confirm">("brand");
+  const [brand, setBrand] = useState("");
+  const [pendingId, setPendingId] = useState("");
+  const fullVolts = (b: BatteryPack) => b.series * buildEstimates.cellFullVolts;
+  const fits = (b: BatteryPack) => fullVolts(b) <= ctrlVoltMax + 0.05;
+  const wh = (b: BatteryPack) => Math.round(b.series * buildEstimates.cellNomVolts * b.ampHours);
+  const brands = Array.from(new Set(packs.map((b) => b.brand)));
+  const brandPacks = packs.filter((b) => b.brand === brand);
+  const pending = packs.find((b) => b.id === pendingId) ?? null;
+  const pendingOk = !!pending && fits(pending);
+
+  const openPicker = () => {
+    setBrand("");
+    setPendingId("");
+    setStep("brand");
+    setOpen(true);
+  };
+  const closePicker = () => {
+    setOpen(false);
+    setStep("brand");
+    setBrand("");
+    setPendingId("");
+  };
+  const chooseBrand = (b: string) => {
+    setBrand(b);
+    const list = packs.filter((x) => x.brand === b);
+    if (list.length === 1) {
+      setPendingId(list[0].id);
+      setStep("confirm");
+    } else {
+      setPendingId("");
+      setStep("pack");
+    }
+  };
+  const confirm = () => {
+    if (!pending || !pendingOk) return;
+    onConfirm(pending);
+    closePicker();
+  };
+
+  if (!open) {
+    return (
+      <div className="lab-fieldgroup lab-battery">
+        <div className="lab-slider-top">
+          <span className="t-kicker lab-fieldgroup-label">{t.label}</span>
+          {priceText ? <span className="lab-slider-unit">{priceText}</span> : null}
+        </div>
+        <div className="lab-battery-row">
+          <div className="lab-battery-choice">
+            <b>{pack ? `${pack.brand} ${pack.model}` : t.noneTitle}</b>
+            <span className="lab-spec">{spec}</span>
+          </div>
+          <button type="button" className="btn btn-ghost lab-miniact" onClick={openPicker}>
+            {pack ? t.changeCta : t.pickCta}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="lab-fieldgroup lab-battery is-open">
+      <div className="lab-slider-top">
+        <span className="t-kicker lab-fieldgroup-label">{t.label}</span>
+        <button type="button" className="btn btn-ghost lab-miniact" onClick={closePicker}>
+          {t.closeCta}
+        </button>
+      </div>
+      <div className="lab-battery-panel" role="group" aria-label={t.label}>
+        {step === "brand" ? (
+          <>
+            <p className="lab-battery-step">{t.brandStep}</p>
+            <div className="lab-battery-grid">
+              {brands.map((b) => {
+                const list = packs.filter((x) => x.brand === b);
+                const fit = list.filter(fits).length;
+                return (
+                  <button key={b} type="button" className="lab-battery-opt" onClick={() => chooseBrand(b)}>
+                    <b>{b}</b>
+                    <span className="lab-spec">{`${fit}${t.fitMid}${list.length}${t.fitTail}`}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="muted lab-setnote">{t.fitNote}</p>
+          </>
+        ) : null}
+        {step === "pack" ? (
+          <>
+            <p className="lab-battery-step">
+              {t.packStep} <b>{brand}</b>
+            </p>
+            <div className="lab-battery-list">
+              {brandPacks.map((b) =>
+                fits(b) ? (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className="lab-battery-opt"
+                    onClick={() => {
+                      setPendingId(b.id);
+                      setStep("confirm");
+                    }}
+                  >
+                    <b>{b.model}</b>
+                    <span className="lab-spec">{`${b.voltsLabel} · ${b.ampHours}Ah · ${wh(b)}Wh`}</span>
+                  </button>
+                ) : (
+                  <div key={b.id} className="lab-battery-opt is-off" aria-disabled="true">
+                    <b>{b.model}</b>
+                    <span className="lab-spec">{`${b.voltsLabel} · ${b.ampHours}Ah · ${t.needsBefore}${Math.ceil(fullVolts(b))}${t.needsTail}`}</span>
+                  </div>
+                ),
+              )}
+            </div>
+            {brandPacks.every((b) => !fits(b)) ? (
+              <p className="muted lab-setnote">{`${t.noneFitBefore}${ctrlLabel}${t.noneFitAfter}${ctrlVoltMax}${t.noneFitTail}`}</p>
+            ) : null}
+            <div className="lab-battery-actions">
+              <button type="button" className="btn btn-ghost lab-miniact" onClick={() => setStep("brand")}>
+                {t.backCta}
+              </button>
+            </div>
+          </>
+        ) : null}
+        {step === "confirm" ? (
+          <>
+            <p className="lab-battery-step">{t.confirmStep}</p>
+            {pending ? (
+              <div className="lab-battery-confirm">
+                <b>{`${pending.brand} ${pending.model}`}</b>
+                <span className="lab-spec">{`${pending.voltsLabel} · ${pending.ampHours}Ah · ${wh(pending)}Wh`}</span>
+                {pendingOk ? (
+                  <span className="muted lab-itemnote">{rich(pending.note)}</span>
+                ) : (
+                  <span className="muted lab-setnote">{`${t.needsBefore}${Math.ceil(fullVolts(pending))}${t.needsTail}. ${t.currentCtrl}${ctrlLabel} (${ctrlVoltMax}V).`}</span>
+                )}
+                {pendingOk ? <span className="muted lab-setnote">{t.confirmNote}</span> : null}
+              </div>
+            ) : null}
+            <div className="lab-battery-actions">
+              <button
+                type="button"
+                className="btn btn-ghost lab-miniact"
+                onClick={() => setStep(brandPacks.length === 1 ? "brand" : "pack")}
+              >
+                {t.backCta}
+              </button>
+              <button type="button" className="btn btn-primary lab-miniact" disabled={!pendingOk} onClick={confirm}>
+                {t.confirmCta}
+              </button>
+            </div>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -326,6 +510,7 @@ export function BuildLab() {
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
   const [ampHours, setAmpHours] = useLabField("build", "ampHours", BUILD_DEFAULTS.ampHours);
   const [batteryId, setBatteryId] = useLabField("build", "batteryId", BUILD_DEFAULTS.batteryId ?? "");
+  const [fansOn, setFansOn] = useLabField("build", "fans", 0);
   const [cruiseMph, setCruiseMph] = useLabField("build", "cruiseMph", BUILD_DEFAULTS.cruiseMph);
   const [weightLb, setWeightLb] = useLabField("build", "weightLb", BUILD_DEFAULTS.weightLb);
   const [budgetUsd, setBudgetUsd] = useLabField("build", "budgetUsd", BUILD_DEFAULTS.budgetUsd);
@@ -369,6 +554,23 @@ export function BuildLab() {
   const over = plan.cost.overUsd;
   const motorBrand = kit.brand;
   const controllerBrand = ctrl.brand;
+  const chosenPack = batteryPacks.find((b) => b.id === batteryId) ?? null;
+  const batterySpec = chosenPack
+    ? `${chosenPack.voltsLabel} · ${chosenPack.series}S · ${chosenPack.ampHours}Ah · ${Math.round(plan.pack.wattHours)}Wh`
+    : `Hand-sized · ${packOf(series).size.volts}V · ${series}S · ${ampHours.toFixed(1)}Ah · ${Math.round(plan.pack.wattHours)}Wh`;
+  const batteryPrice = chosenPack
+    ? chosenPack.priceUsd !== null
+      ? `$${chosenPack.priceUsd.toLocaleString("en-US")}`
+      : p.batteryPick.quoteShort
+    : `$${Math.round(plan.pack.priceUsd).toLocaleString("en-US")}`;
+  /* The pack choice is stored as the exact brand and pack, with its series and capacity
+     so the physics, preview and ride read the same numbers. */
+  const pickBattery = (b: BatteryPack) => {
+    setBatteryId(b.id);
+    setSeries(b.series);
+    setAmpHours(b.ampHours);
+    setRigHighlight("battery");
+  };
 
   const reset = () => {
     setMotorId(BUILD_DEFAULTS.motorId);
@@ -383,6 +585,7 @@ export function BuildLab() {
     setSeries(BUILD_DEFAULTS.series);
     setAmpHours(BUILD_DEFAULTS.ampHours);
     setBatteryId(BUILD_DEFAULTS.batteryId ?? "");
+    setFansOn(0);
     setCruiseMph(BUILD_DEFAULTS.cruiseMph);
     setWeightLb(BUILD_DEFAULTS.weightLb);
     setBudgetUsd(BUILD_DEFAULTS.budgetUsd);
@@ -631,6 +834,31 @@ export function BuildLab() {
               }
             />
             </div>
+            <BatteryPicker
+              pack={chosenPack}
+              spec={batterySpec}
+              priceText={batteryPrice}
+              packs={batteryPacks}
+              ctrlVoltMax={ctrl.voltMax}
+              ctrlLabel={`${ctrl.brand} ${ctrl.model}`}
+              onConfirm={pickBattery}
+            />
+            <div className="lab-fieldgroup lab-fans">
+              <div className="lab-slider-top">
+                <span className="t-kicker lab-fieldgroup-label">{p.batteryPick.fansLabel}</span>
+              </div>
+              <div className="lab-battery-row">
+                <span className="muted lab-setnote">{p.batteryPick.fansHint}</span>
+                <button
+                  type="button"
+                  className="btn btn-ghost lab-miniact"
+                  aria-pressed={fansOn > 0}
+                  onClick={() => setFansOn(fansOn > 0 ? 0 : 1)}
+                >
+                  {fansOn > 0 ? p.batteryPick.fansOn : p.batteryPick.fansOff}
+                </button>
+              </div>
+            </div>
             <Pick
               label={p.pickers.tire}
               items={wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))}
@@ -656,19 +884,6 @@ export function BuildLab() {
               spec={plan.frontWheel ? `${plan.frontWheel.tireDiameterIn}" · ${plan.frontWheel.widthIn}" wide` : "Matches rear wheel"}
               note={plan.frontWheel?.note ?? "One wheel size front and rear - the common setup"}
               hint="E-motos often run a smaller front wheel for quicker steering"
-            />
-            <Pick
-              label={p.pickers.frame}
-              items={FRAME_CHOICES.map((f) => ({ id: f.id, label: f.label, priceUsd: f.priceUsd }))}
-              value="dirt"
-              onPick={() => {
-                setFrameId("dirt");
-                setRigHighlight("frame");
-              }}
-              accent={FRAME}
-              spec={`${p.frameClearBefore}${plan.frame.maxTireIn}"${p.frameClearTail} · ${plan.frame.addedWeightLb} lb${plan.frame.rearShock ? ` · ${p.frameRear}` : ` · ${p.frameRigid}`}`}
-              note={plan.frame.note}
-              hint={p.frameHint}
             />
             <Pick
               label="Tire tread"
@@ -753,6 +968,7 @@ export function BuildLab() {
               quality={prefs.quality}
               label={p.rigLabel}
               choices={choices}
+              mods={{ cooling: fansOn > 0 ? 1 : 0 }}
             />
             <RigLegend active={rigHighlight} onPick={setRigHighlight} />
           </div>
