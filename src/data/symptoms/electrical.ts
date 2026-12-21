@@ -511,7 +511,7 @@ export const electricalSymptoms: Symptom[] = [
       },
       {
         id: "brake-cutoff-stick",
-        name: "Brake cut-off switch sticking or its wiring chafing",
+        name: "Brake cut-off switch or wiring cutting out intermittently",
         summary:
           "A cut-off closing at the wrong moment, or a wire in that circuit worn through to the frame, keeps telling the controller to stop for no visible reason.",
         prior: 2,

@@ -19,7 +19,7 @@ import { Photo } from "./ui/Photo";
 import { Disclosure, PartsList, rangeText } from "./money/Parts";
 import { LeadForm } from "./money/LeadForm";
 import { PremiumGate } from "./money/PremiumGate";
-import { GuessKicker, QuickGuess, UrgentBanner } from "./diagnose/QuickGuess";
+import { AskDirectly, GuessKicker, QuickGuess, UrgentBanner } from "./diagnose/QuickGuess";
 import { morphSource } from "./fx/RouteStage";
 
 /* ------------------------------------------------------------------ pickers */
@@ -665,6 +665,8 @@ function ResultPanel({
           </button>
         </div>
       </div>
+
+      <AskDirectly />
 
       <LeadForm
         symptomId={symptom.id}

@@ -1131,7 +1131,7 @@ export const motorSymptoms: Symptom[] = [
     causes: [
       {
         id: "brake-cutoff",
-        name: "Brake cut-off switch stuck engaged",
+        name: "Brake cut-off switch stuck on right now",
         summary:
           "The controller is being told you are braking, all the time, and it obeys. The motor is fine and this costs nothing to find.",
         prior: 3,

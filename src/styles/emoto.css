@@ -246,3 +246,50 @@ html[data-motion="off"] .emoto3d-wind,
 html[data-motion="calm"] .emoto3d-wind {
   display: none;
 }
+
+/* View controls on the 3D stage: zoom and reset, in the corner of every viewer. */
+.emoto3d-ctrls {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: inline-flex;
+  gap: 6px;
+}
+.emoto3d-ctrl {
+  min-width: 40px;
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--well-deep, #06080c) 84%, transparent);
+  color: var(--text, #eef2f7);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.emoto3d-ctrl:hover {
+  border-color: var(--line-strong, rgba(255, 255, 255, 0.4));
+  color: var(--accent-hi, var(--ds-cyan-hi, #93c5fd));
+}
+.emoto3d-ctrl:focus-visible {
+  outline: 2px solid var(--accent-hi, var(--ds-cyan-hi, #93c5fd));
+  outline-offset: 2px;
+}
+.emoto3d-ctrl:active {
+  transform: scale(0.96);
+}
+@media (max-width: 560px) {
+  .emoto3d-ctrl {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* The hint pill moves to the top corner on a phone so it never sits under the buttons. */
+  .emoto3d-status {
+    top: 8px;
+    bottom: auto;
+  }
+}

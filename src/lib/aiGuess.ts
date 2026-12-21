@@ -19,8 +19,10 @@ const FETCH_MS = 4_000;
  */
 export async function aiGuess(sentence: string): Promise<AiMatch[] | null> {
   try {
-    /* Coerced rather than trusted, because nothing upstream can turn a throw into a message. */
-    const text = String(sentence ?? "").trim();
+    /* Coerced rather than trusted, because nothing upstream can turn a throw into a message.
+       Capped at 200 characters, the same limit the server enforces, so a long sentence still
+       gets its guess instead of a 400. */
+    const text = String(sentence ?? "").trim().slice(0, 200);
     if (!text || !captchaConfigured()) return null;
     const token = await solve("guess", SOLVE_MS);
     /* With no site key this build can never produce a token, and the endpoint fails closed. */

@@ -160,6 +160,8 @@ interface Handle {
   setSpin(v: number): void;
   setBrake(v: number): void;
   setMods(m: Partial<EMotoMods>): void;
+  zoomBy(factor: number): void;
+  resetView(): void;
   paint(): void;
 }
 
@@ -431,8 +433,10 @@ function mount(
   let spinTarget = clamp(initial.spin, 0, 100);
   let spinCur = spinTarget / 100;
   let wheelAngle = -spinCur * 0.6;
-  let yaw = 0.62;
-  let pitch = 0.22;
+  const YAW_START = 0.62;
+  const PITCH_START = 0.22;
+  let yaw = YAW_START;
+  let pitch = PITCH_START;
   let visible = true;
   let raf = 0;
   let last = 0;
@@ -816,6 +820,16 @@ function mount(
       mods = { ...NO_MODS, ...next };
       applyMods();
     },
+    zoomBy: (factor) => {
+      zoom = clamp(zoom * factor, ZOOM_MIN, ZOOM_MAX);
+      paint();
+    },
+    resetView: () => {
+      yaw = YAW_START;
+      pitch = PITCH_START;
+      zoom = 1;
+      paint();
+    },
     paint,
   };
 
@@ -1001,7 +1015,7 @@ export function EMoto3D({
       <div
         ref={stageRef}
         className="emoto3d-stage"
-        role="img"
+        role="group"
         tabIndex={0}
         aria-label={`${label}. Drag or use the arrow keys to rotate, scroll or use plus and minus to zoom.${lit ? ` Highlighted: ${EMOTO_PART_LABELS[lit]}.` : ""}`}
       >
@@ -1029,6 +1043,13 @@ export function EMoto3D({
             </span>
           </>
         )}
+        {!fallback && !compact ? (
+          <div className="emoto3d-ctrls" role="group" aria-label="3D view controls">
+            <button type="button" className="emoto3d-ctrl" aria-label="Zoom out" title="Zoom out" onClick={() => handleRef.current?.zoomBy(1.12)}>−</button>
+            <button type="button" className="emoto3d-ctrl" aria-label="Zoom in" title="Zoom in" onClick={() => handleRef.current?.zoomBy(0.89)}>+</button>
+            <button type="button" className="emoto3d-ctrl" aria-label="Reset view" title="Reset view" onClick={() => handleRef.current?.resetView()}>↺</button>
+          </div>
+        ) : null}
       </div>
       {fallback ? (
         <p className="emoto3d-hint">Still view - 3D is off on this device.</p>

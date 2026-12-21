@@ -41,8 +41,6 @@ export const copy = {
      * accessible name and the hover tooltip, so it is still wording the owner edits.
      */
     account: { to: "/account", label: "Account", tone: "var(--info)" },
-    /** Only shown once the passcode has been entered. */
-    dev: { to: "/dev", label: "Dev", tone: "var(--info)" },
   },
 
   footer: {
@@ -817,6 +815,26 @@ export const copy = {
         body:
           "Pick a motor, a controller, a pack, a tire and a fork, then say how you ride. It works out how far one charge takes you at the speed you actually hold, how long that is in the saddle, how fast the build would go, and roughly what the parts cost.",
         rigTitle: "The bike those parts make",
+        deck: {
+          label: "Build summary",
+          pack: "pack",
+          motor: "motor rating",
+          controller: "controller",
+          peak: "peak power",
+          peakNote: "what the limits allow",
+        },
+        share: {
+          cta: "Share this build",
+          title: "Share this build",
+          note: "Anyone who opens this link gets this exact build: the same parts, pack and settings.",
+          linkLabel: "Build link",
+          copyCta: "Copy link",
+          copied: "Link copied.",
+          failed: "Copy failed. Select the link and copy it.",
+          nativeCta: "Share…",
+          closeCta: "Close share dialog",
+          loaded: "Shared build loaded",
+        },
         rigLabel:
           "Side view of the build: the wheel is the tire you picked, the pack is the battery, the motor carries the motor finish, the controller sits under the seat, and the fork carries the travel you picked.",
         legend: {
@@ -1921,6 +1939,9 @@ export const copy = {
     /** Plain-language limit shown next to the search box and on results. */
     possibleNote:
       "Describe what your bike is doing. We'll suggest possible causes, not a confirmed diagnosis.",
+    /** The closing line at the end of every result list, right above the Call / Text / Email row. */
+    askLead:
+      "Still not sure, or not comfortable doing these checks? Call or text (669) 237-3734, or email.",
     examplesLead: "Try one of these",
     examples: [
       "power cuts out over bumps",
@@ -2637,7 +2658,7 @@ export const copy = {
           list: [
             "Stripe: the card, the receipt and the renewal invoices. The payment happens on Stripe's page, so this site never handles a card number.",
             "Cloudflare: hosts the site, and Turnstile checks that a form was sent by a person. That check receives your IP address.",
-            "Google: the web fonts, the optional sign-in for your account page, and the mail relay that sends the shop's own emails. Your browser tells Google its address when it loads a font, which is true of most websites.",
+            "Google: the optional sign-in for your account page, and the mail relay that sends the shop's own emails. The fonts on this site are served from this site itself.",
             "The ZIP lookup: when you type a ZIP on the coverage page, your browser asks zippopotam.us for that town. It is the five digits you typed and nothing about who typed them.",
             "Amazon: only if you click a parts link. Your browser goes to amazon.com carrying the part you searched for.",
             "The free diagnosis: when a sentence you type lands on nothing in this site's own word-matching, that one sentence goes to Cloudflare's Workers AI, which answers with the name of a guide page. Nothing the model writes is ever shown, and the request carries no id, no cookie and no page address. Cloudflare states it does not train on that content and keeps no copy of it once the answer is delivered.",
@@ -2662,6 +2683,7 @@ export const copy = {
             "A review you leave: 180 days at most, and only the newest 300 are kept. Nothing you write is shown to anyone unless I choose to publish it.",
             "Payment records: 400 days, alongside what Stripe keeps on its side.",
             "Daily view counts: 400 days, as totals.",
+            "An instant guess: 14 days, kept as a one-way hash of the sentence and the guide names it picked - never the sentence itself.",
           ],
         },
         {

@@ -311,10 +311,8 @@ function Gate({ onOpen, note }: { onOpen: () => void; note: string }) {
         </div>
         <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "4px 0 0" }}>
           The passcode is checked on the server, not here. A right answer opens a 12-hour session that works on
-          the editing endpoints.
-          {captchaConfigured()
-            ? " A bot check runs before it is accepted; tick the box that appears on screen."
-            : " No bot check is configured on this build, so a wrong passcode is only stopped by the per-address rate limit."}
+          the editing endpoints. Wrong passcodes are rate-limited per address.
+          {captchaConfigured() ? " A bot check also runs before it is accepted; tick the box that appears on screen." : ""}
         </p>
         {offline ? (
           <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>

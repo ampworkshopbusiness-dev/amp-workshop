@@ -572,6 +572,14 @@ const PATH_MARGIN = 0.34;
  * path is shown, but as a word rather than a percentage.
  */
 const WEAK_LEADER = 3.6;
+/**
+ * Two or more of the rider's words, in order, at the start of a guide's own title
+ * ("power cuts" in "Power cuts out over bumps...") is a direct statement about which guide
+ * fits, so it pays more than a bridged word family does. Without it "power cuts" was led by
+ * the motor guide, because "power" bridges to "assist" and "motor" and both sit in that
+ * title; its first "Run the 5 checks" opened the motor checks, not the power-cuts guide.
+ */
+const TITLE_PHRASE_BONUS = 12;
 
 export function readSentence(
   text: string,
@@ -589,6 +597,11 @@ export function readSentence(
       const fs = fields(s);
       let score = 0;
       const touched: string[] = [];
+      /* The rider's words as a run in the guide's title, in the order they typed them. */
+      if (heard.length >= 2) {
+        const titleRun = ` ${tokens(s.title).join(" ")} `;
+        if (titleRun.includes(` ${heard.join(" ")} `)) score += TITLE_PHRASE_BONUS;
+      }
       for (const [term, w] of terms) {
         let got = 0;
         for (const f of fs) got += hit(f, term, w);
