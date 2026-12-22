@@ -53,7 +53,11 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
 
   const fold = (built: ReturnType<typeof buildBikeModel>, design: number) => {
     built.root.updateMatrixWorld(true);
-    const inv = { body: new T.Matrix4(), front: built.frontWheel.matrixWorld.clone().invert(), rear: built.rearWheel.matrixWorld.clone().invert() };
+    const inv = { body: new T.Matrix4(), front: new T.Matrix4(), rear: new T.Matrix4() };
+    for (const [role, wheel] of [["front", built.frontWheel], ["rear", built.rearWheel]] as const) {
+      const hub = axles[role].setFromMatrixPosition(wheel.matrixWorld);
+      inv[role].makeTranslation(-hub.x, -hub.y, -hub.z);
+    }
     const plain: Record<Role, { p: number[]; n: number[]; c: number[]; i: number[] }> = {
       body: { p: [], n: [], c: [], i: [] },
       front: { p: [], n: [], c: [], i: [] },

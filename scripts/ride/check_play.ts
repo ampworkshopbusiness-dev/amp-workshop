@@ -3,7 +3,7 @@ import { MAX_LEVEL, MEMBER_BUFF, POWERS, POWER_SPOTS, createPowerups } from "../
 import { createDaily, dailyPlan, type DailyKind } from "../../src/ride/city/daily";
 import { FLOW_LINGER_S, FLOW_MAX, createFlow } from "../../src/ride/flow";
 import { NO_STATS, mergeStats, levelOf, worthOf } from "../../src/config/rating";
-import { TAIL_TIP, tailBend } from "../../src/components/labs/ultraBee";
+import { FRAME_SCALE, TAIL_REACH, TAIL_ROOT, TAIL_TIP, UB_REAR_X, UB_WHEEL_Y, tailBend } from "../../src/components/labs/ultraBee";
 
 let bad = 0;
 const ok = (pass: boolean, what: string) => {
@@ -79,15 +79,15 @@ ok(POWERS.every((_, k) => POWER_SPOTS.filter((s) => s.kind === k).length > 10), 
 }
 /* Rating. */
 ok(worthOf(0, []) === 0 && worthOf(120, ["m-5000", "nope"]) === 820, "net worth is earned coins plus the price of what is unlocked");
-ok(levelOf(0) === 0 && levelOf(1e6) === 4, "net worth runs through five levels");
+ok(levelOf(0) === 0 && levelOf(99) === 0 && levelOf(100) === 1 && levelOf(1e6) === 5, "one net worth level per digit");
 ok(mergeStats({ lapS: 120, topMph: 30 }, { lapS: 100, topMph: 20 }).lapS === 100 && mergeStats({ topMph: "x", airS: -4, jobs: 1e9 }, null).jobs === 9999, "the better number wins and nonsense is dropped");
 /* The fender tip lands on the road all through the red zone. */
 {
   const worst = Math.max(
     ...[1.05, 1.1, 1.15, 1.22].map((p) => {
       const a = p + tailBend(p, 0);
-      const root = 0.318 + 0.035 * Math.sin(p) + 0.482 * Math.cos(p);
-      return Math.abs(root + TAIL_TIP[0] * Math.sin(a) + TAIL_TIP[1] * Math.cos(a));
+      const root = UB_WHEEL_Y + FRAME_SCALE * ((TAIL_ROOT[0] - UB_REAR_X) * Math.sin(p) + (TAIL_ROOT[1] - UB_WHEEL_Y) * Math.cos(p));
+      return Math.abs(root + FRAME_SCALE * (TAIL_TIP[0] * TAIL_REACH * Math.sin(a) + TAIL_TIP[1] * Math.cos(a)));
     }),
   );
   ok(worst < 0.04, `fender tip stays within ${(worst * 100).toFixed(1)} cm of the road while it scrapes`);

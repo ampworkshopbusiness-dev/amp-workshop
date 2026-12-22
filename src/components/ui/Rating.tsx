@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { BANDS, levelOf, worthOf } from "../../config/rating";
 import { copy } from "../../data/copy";
 import { racers } from "../../data/racers";
@@ -25,22 +25,44 @@ export function WorthBadge({ worth, big = false }: { worth: number; big?: boolea
   );
 }
 
-/** Everyone's net worth, highest first: the computer racers with the rider slotted in. */
+/** Where a net worth stands among everyone on the board, and how many that is. */
+export const placeOf = (worth: number) => ({ place: 1 + racers.filter((r) => r.worth > worth).length, of: racers.length + 1 });
+
+/**
+ * A long board cut down to what matters: the top ten, then the rider with whoever is just
+ * above and below. The rest is one tap away.
+ */
+export function BoardList<R extends { name: string; you: boolean }>({ rows, value }: { rows: R[]; value: (r: R) => ReactNode }) {
+  const c = copy.ranking;
+  const [all, setAll] = useState(false);
+  const mine = rows.findIndex((r) => r.you);
+  const shown = rows.map((r, i) => ({ r, i })).filter(({ i }) => all || i < 10 || (mine >= 0 && Math.abs(i - mine) <= 1));
+  return (
+    <>
+      <ol>
+        {shown.map(({ r, i }, n) => (
+          <li key={r.name} value={i + 1} data-you={r.you || undefined} data-gap={(n > 0 && shown[n - 1].i !== i - 1) || undefined}>
+            <b>{i + 1}</b>
+            <span>{r.name}</span>
+            {value(r)}
+          </li>
+        ))}
+      </ol>
+      <button type="button" className="btn btn-ghost board-more" onClick={() => setAll((v) => !v)}>
+        {all ? c.showLess : `${c.showAll}${rows.length}`}
+      </button>
+    </>
+  );
+}
+
+/** Everyone's net worth, highest first, with the rider slotted in. */
 export function WorthBoard() {
   const c = copy.ranking;
   const mine = useNetWorth();
   const rows = [...racers.map((r) => ({ name: r.name, worth: r.worth, you: false })), { name: c.you, worth: mine, you: true }].sort((a, b) => b.worth - a.worth);
   return (
     <div className="ride-board worth-board">
-      <ol>
-        {rows.map((r, i) => (
-          <li key={r.name} data-you={r.you || undefined}>
-            <b>{i + 1}</b>
-            <span>{r.name}</span>
-            <WorthBadge worth={r.worth} />
-          </li>
-        ))}
-      </ol>
+      <BoardList rows={rows} value={(r) => <WorthBadge worth={r.worth} />} />
       <p>{c.note}</p>
     </div>
   );

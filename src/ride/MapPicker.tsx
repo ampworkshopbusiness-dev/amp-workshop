@@ -17,7 +17,8 @@ const TRACK = `M${Array.from({ length: Math.floor(LAP / 4) }, (_, i) => {
 type Account = "checking" | "in" | "out" | "unavailable";
 
 /** Chosen before anything 3D loads, so only the picked map is ever downloaded. */
-export function MapPicker({ onPick, onExit }: { onPick: (map: RideMap) => void; onExit: () => void }) {
+/** `auto` goes straight to the race once the rider turns out to be signed in. */
+export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: RideMap) => void; onExit: () => void; auto?: boolean }) {
   const c = copy.labs.ride;
   const [account, setAccount] = useState<Account>("checking");
   const rating = useNetWorth();
@@ -26,11 +27,18 @@ export function MapPicker({ onPick, onExit }: { onPick: (map: RideMap) => void; 
   useEffect(() => {
     let live = true;
     fetchMembership()
-      .then((m) => live && setAccount(m?.active || m?.signedInAs ? "in" : m?.google === false ? "unavailable" : "out"))
+      .then((m) => {
+        if (!live) return;
+        const inside = !!(m?.active || m?.signedInAs);
+        if (inside && auto) onPick("course");
+        else setAccount(inside ? "in" : m?.google === false ? "unavailable" : "out");
+      })
       .catch(() => live && setAccount("unavailable"));
     return () => {
       live = false;
     };
+    // Asked once, when the picker opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

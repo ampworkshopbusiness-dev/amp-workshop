@@ -246,7 +246,7 @@
      reserves for itself. Two numbers the TSX currently repeats as literals ~40 times
      (`maxWidth: 1080`, `top: 84`); they belong here so a header that grows one step does
      not need seven files edited. */
-  --shell-w: 1080px;
+  --shell-w: 1200px;
   --shell-w-narrow: 780px;
   --head-h: 64px;
   /* Where a sticky side rail stops under the shell. The TSX hardcodes 80 and 84 here in

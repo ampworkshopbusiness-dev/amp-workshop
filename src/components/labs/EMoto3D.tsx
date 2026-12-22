@@ -39,9 +39,11 @@ import "../../styles/emoto.css";
 import { COSMETIC_KEYS } from "../../data/cosmetics";
 import type { BuildChoices } from "../../lib/buildModel";
 import { copy } from "../../data/copy";
+import { stepShock, suspensionFeel, type Shock, type SuspensionFeel } from "../../ride/rideModel";
 import { fx } from "../../lib/fx";
 import { addStudio } from "./glbParts";
 import { buildBikeModel, resolveBikeParts, type BikeMatFactory, type BuiltBike } from "./emotoBuild";
+import { framePoint, onFrame } from "./ultraBee";
 import { HOME, SWAP_STEPS, createGarage, shotOf, swapKind, type Shot, type SwapKind, type SwapStep } from "./garage";
 import { createGarageRoom } from "./garageRoom";
 import { swapLabel } from "./swapLabel";
@@ -123,7 +125,7 @@ export interface EMoto3DProps {
 }
 
 const garageCopy = copy.labs.build.panel.garage;
-const STEP_SOUND = { loosen: "slide", remove: "open", scan: "slide", fit: "close", lock: "good" } as const;
+const STEP_SOUND = { loosen: "unscrew", remove: "partOff", scan: "servo", fit: "partOn", lock: "torque" } as const;
 
 const PART_KEYS: EMotoPart[] = ["battery", "motor", "controller", "frame", "suspension", "wheels"];
 
@@ -204,6 +206,8 @@ interface Handle {
   setMods(m: Partial<EMotoMods>): void;
   zoomBy(factor: number): void;
   resetView(): void;
+  /** Push the bike down once and let it spring back. */
+  press(): void;
   paint(): void;
 }
 
@@ -359,6 +363,7 @@ function mount(
   fans.userData.part = "motor";
   fans.visible = false;
   bike.add(fans);
+  if (realDirt) onFrame(fans);
   const fanBlades: THREE.Object3D[] = [];
   const shroudMat = mk(0x2a323d, "motor", { metalness: 0.5, roughness: 0.45, side: T.DoubleSide });
   const mountMat = mk(0x3a4452, "motor", { metalness: 0.55, roughness: 0.42 });
@@ -504,6 +509,11 @@ function mount(
   let visible = true;
   let raf = 0;
   let last = 0;
+  /* Squeezing the suspension: a pull straight down on the bike, let go to spring back. */
+  let press: { y: number; front: number; rear: number } | null = null;
+  let fork: Shock = { x: 0, v: 0 };
+  let shock: Shock = { x: 0, v: 0 };
+  let tapLeft = 0;
   let still = prefersStill();
   let dragging = false;
   let lastX = 0;
@@ -512,6 +522,8 @@ function mount(
   /** Send the camera to a part, or back to the whole bike. */
   const goTo = (next: Shot, quick = false) => {
     shot = next;
+    /* The short way round, however many turns the rider has made. */
+    yaw = next.yaw + Math.atan2(Math.sin(yaw - next.yaw), Math.cos(yaw - next.yaw));
     settle = quick || still ? 1 : 0;
     if (settle) {
       [yaw, pitch, zoom] = [next.yaw, next.pitch, next.zoom];
@@ -566,7 +578,7 @@ function mount(
 
   /* Camera rig: base distance fits the whole bike; the wheel can pull back far enough to
      see the complete silhouette and push in without entering the model. */
-  const baseRadius = compact ? 3.05 : 2.65;
+  const baseRadius = compact ? 3.25 : 2.85;
   let zoom = 1;
   const ZOOM_MIN = 0.34;
   const ZOOM_MAX = room ? 1.3 : 1.95;
@@ -611,6 +623,7 @@ function mount(
     }
     applyCamera();
     camera.updateMatrixWorld();
+    garageRoom?.look(camera.position);
     applyWindDir();
     pinSpots();
     renderer.render(scene, camera);
@@ -621,7 +634,7 @@ function mount(
   const pinSpots = () => {
     for (const el of stage.querySelectorAll<HTMLElement>("[data-at]")) {
       const [x, y, z] = (el.dataset.at ?? "").split(",").map(Number);
-      spot.set(x, y, z);
+      spot.set(...framePoint([x, y, z]));
       const far = spot.distanceTo(camera.position) - target.distanceTo(camera.position);
       spot.project(camera);
       el.style.transform = `translate(${((spot.x + 1) / 2) * stage.clientWidth}px, ${((1 - spot.y) / 2) * stage.clientHeight}px)`;
@@ -643,6 +656,14 @@ function mount(
     camera.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h);
     camera.updateProjectionMatrix();
     paint();
+  };
+
+  /** The wheels stay on the ground while the body sinks by what each end gives. */
+  const settleBike = (feel: SuspensionFeel) => {
+    if (!built.setSuspension(fork.x * feel.front, shock.x * feel.rear)) return;
+    const [f, r] = [fork.x * feel.front * 0.905, shock.x * feel.rear];
+    bike.position.y = -(f + r) / 2;
+    bike.rotation.z = Math.atan2(r - f, 1.27);
   };
 
   const frame = (t: number) => {
@@ -669,6 +690,14 @@ function mount(
     const step = garage.busy() ? garage.step(dt, camera) : null;
     if (garage.traded()) adopt();
     if (swapping && step === null) finishSwap();
+    const load = press ?? (tapLeft > 0 ? { front: 1, rear: 1 } : { front: 0, rear: 0 });
+    tapLeft -= dt;
+    if (press || tapLeft > 0 || fork.x + shock.x + Math.abs(fork.v) + Math.abs(shock.v) > 0.002) {
+      const feel = suspensionFeel(choicesNow);
+      fork = stepShock(fork, load.front, 0, feel, dt);
+      shock = stepShock(shock, load.rear, 0, feel, dt);
+      settleBike(feel);
+    }
     garageRoom?.step(dt, garage.focus(), step === "scan" || step === "lock");
     if (settle < 1 && !dragging) {
       /* Eased by distance, so a new shot can take over mid-move without a jolt. */
@@ -676,7 +705,7 @@ function mount(
       yaw += (shot.yaw - yaw) * k;
       pitch += (shot.pitch - pitch) * k;
       zoom += (shot.zoom - zoom) * k;
-      target.lerp(aim.set(...shot.at), k);
+      target.lerp(aim.set(...framePoint(shot.at)), k);
       if (Math.abs(shot.zoom - zoom) + Math.abs(shot.yaw - yaw) + target.distanceTo(aim) < 0.004) settle = 1;
     }
     paint();
@@ -711,6 +740,9 @@ function mount(
     going = null;
     onSwap.current(null);
     if (!dragged) goTo(heldShot());
+    /* Fresh suspension gets a bounce, and any new part settles the bike a little. */
+    fork = shock = { x: 0, v: 0 };
+    tapLeft = 0.2;
   };
   const settleNow = () => {
     if (!swapping) return;
@@ -818,9 +850,21 @@ function mount(
     return null;
   };
 
+  /** Where along the bike the pointer landed, front positive, or null when it missed. */
+  let gripAt = 0;
+  const gripOf = (clientX: number, clientY: number): number | null => {
+    if (!pickPart(clientX, clientY)) return null;
+    const hit = raycaster.intersectObject(bike, true)[0];
+    return hit ? hit.point.x : null;
+  };
+
   const onPointerDown = (e: PointerEvent) => {
     dragging = dragged = true;
     settle = 1;
+    /* Grab the bike to push it down, grab the room to look around. */
+    const grip = swapping ? null : gripOf(e.clientX, e.clientY);
+    press = grip === null ? null : { y: e.clientY, front: 0, rear: 0 };
+    gripAt = grip ?? 0;
     lastX = e.clientX;
     lastY = e.clientY;
     setHover(null);
@@ -830,14 +874,21 @@ function mount(
       /* drag still works without capture */
     }
   };
+  /** The garage can be looked at all the way round; the small viewers stay on the good side. */
+  const turn = (to: number) => (room ? to : clamp(to, 0.1, 3.05));
   const onPointerMove = (e: PointerEvent) => {
     if (dragging) {
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-      yaw = clamp(yaw - dx * 0.008, 0.1, 3.05);
-      pitch = clamp(pitch + dy * 0.005, 0.04, 0.62);
+      yaw = turn(yaw - dx * 0.008);
+      if (press) {
+        const push = clamp((e.clientY - press.y) / 110, 0, 1);
+        /* Whichever end you grab takes more of the weight. */
+        press.front = push * clamp(0.75 + gripAt * 0.9, 0.25, 1);
+        press.rear = push * clamp(0.75 - gripAt * 0.9, 0.25, 1);
+      } else pitch = clamp(pitch + dy * 0.005, 0.04, 0.62);
       paint();
       return;
     }
@@ -846,6 +897,8 @@ function mount(
   };
   const onPointerUp = (e: PointerEvent) => {
     dragging = false;
+    press = null;
+    kick();
     try {
       canvas.releasePointerCapture(e.pointerId);
     } catch {
@@ -857,8 +910,8 @@ function mount(
   };
   const onKey = (e: KeyboardEvent) => {
     let used = true;
-    if (e.key === "ArrowLeft") yaw = clamp(yaw + 0.12, 0.1, 3.05);
-    else if (e.key === "ArrowRight") yaw = clamp(yaw - 0.12, 0.1, 3.05);
+    if (e.key === "ArrowLeft") yaw = turn(yaw + 0.12);
+    else if (e.key === "ArrowRight") yaw = turn(yaw - 0.12);
     else if (e.key === "ArrowUp") pitch = clamp(pitch + 0.06, 0.04, 0.62);
     else if (e.key === "ArrowDown") pitch = clamp(pitch - 0.06, 0.04, 0.62);
     else if (e.key === "+" || e.key === "=") zoom = clamp(zoom - 0.1, ZOOM_MIN, ZOOM_MAX);
@@ -985,6 +1038,10 @@ function mount(
       settle = 1;
       zoom = clamp(zoom * factor, ZOOM_MIN, ZOOM_MAX);
       paint();
+    },
+    press: () => {
+      tapLeft = 0.28;
+      kick();
     },
     resetView: () => {
       goTo(HOME);
@@ -1236,12 +1293,15 @@ export function EMoto3D({
         ) : (
           <>
             <canvas ref={canvasRef} className="emoto3d-canvas" aria-hidden="true" />
+            {/* Streaks of air are for the open road. Nothing blows through a workshop. */}
+            {room ? null : (
             <div className={`emoto3d-wind${windOn ? " is-on" : ""}`} aria-hidden="true">
               <i />
               <i />
               <i />
               <i />
             </div>
+            )}
             {swap ? (
               <div className="emoto3d-swap" role="status">
                 <span>{garageCopy.steps[swap.step]}</span>
@@ -1255,7 +1315,7 @@ export function EMoto3D({
               {lit ? (
                 <b>{EMOTO_PART_LABELS[lit]}</b>
               ) : (
-                "Drag to rotate · Scroll to zoom"
+                "Drag to rotate. Pull down on the bike to press the suspension."
               )}
             </span>
           </>
@@ -1264,6 +1324,10 @@ export function EMoto3D({
           <div className="emoto3d-ctrls" role="group" aria-label="3D view controls">
             <button type="button" className="emoto3d-ctrl" aria-label="Zoom out" title="Zoom out" onClick={() => handleRef.current?.zoomBy(1.12)}>−</button>
             <button type="button" className="emoto3d-ctrl" aria-label="Zoom in" title="Zoom in" onClick={() => handleRef.current?.zoomBy(0.89)}>+</button>
+            <button type="button" className="emoto3d-ctrl" aria-label={copy.labs.garage.press} title={copy.labs.garage.press} data-fx-ignore="1" onClick={() => {
+              fx("spring");
+              handleRef.current?.press();
+            }}>⤓</button>
             <button type="button" className="emoto3d-ctrl" aria-label="Reset view" title="Reset view" onClick={() => handleRef.current?.resetView()}>↺</button>
           </div>
         ) : null}

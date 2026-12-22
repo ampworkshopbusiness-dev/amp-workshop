@@ -14,7 +14,7 @@
  * procedural bike once the file has loaded.
  *
  * Colour rules (one mesh, one material, so a colour cannot reach a neighbouring part):
- *  - frame paint (P.frame): `frame`, `fair_medium` (tank cover), `fair_heavy` (tail) only.
+ *  - frame paint (P.frame): `frame`, `fair_medium` (tank cover) only.
  *  - battery case: `battery` (the pack seen through the frame windows) is always black or
  *    carbon fiber, with the shop's name lettered on it.
  *  - lens color: the Baja-style light's lens and LEDs only.
@@ -32,13 +32,29 @@ import type { BikeMatFactory, BikePalette, BikePart } from "./emotoBuild";
 import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
 import { loadGlbParts } from "./glbParts";
 import { batteryTexture, batteryUv, plateTexture, plateUv, seatTexture, seatUv, skinTexture, skinUv } from "./bikeTextures";
-import { brakeOf, headlights, lensColors, resolveCosmetics } from "../../data/cosmetics";
+import {
+  brakeOf, frameFinishes, headlights, lensColors, resolveCosmetics, rimColors, spokeColors, wheelFinishes, type FinishOption,
+} from "../../data/cosmetics";
 import { DEFAULT_TREAD_ID, sprocketChoices, stockSprocket } from "../../data/builds";
 
 /** Canonical bike space used by the shared builder. */
 export const UB_FRONT_X = 0.635;
 export const UB_REAR_X = -0.635;
 export const UB_WHEEL_Y = 0.3175;
+/**
+ * The frame, forks and swingarm are drawn this much larger than the model file, on wheels that keep
+ * their real size. The whole bike is scaled, the wheels are scaled back, and it is let down until the
+ * tires touch again, so everything bolted to the frame stays bolted to it.
+ */
+export const FRAME_SCALE = 1.1;
+const FRAME_DROP = UB_WHEEL_Y * (FRAME_SCALE - 1);
+/** Puts something drawn in model-file coordinates on the larger frame. */
+export function onFrame(o: THREE.Object3D): void {
+  o.scale.setScalar(FRAME_SCALE);
+  o.position.y = -FRAME_DROP;
+}
+/** The same for one point. */
+export const framePoint = ([x, y, z]: readonly [number, number, number]): [number, number, number] => [x * FRAME_SCALE, y * FRAME_SCALE - FRAME_DROP, z * FRAME_SCALE];
 
 /** Brake lever control returned once the real assembly is attached. */
 export interface UltraBeeControls {
@@ -48,8 +64,8 @@ export interface UltraBeeControls {
   setSuspension(front: number, rear: number): void;
   /** Speed on the handlebar display. */
   setDisplay(mph: number): void;
-  /** Bends the rear fender down by this many radians. Negative is pushed up by the road. */
-  setTail(bend: number): void;
+  /** Bends the rear fender down by this many radians. Negative is pushed up by the road. `reach` 0..1 draws it out to the road. */
+  setTail(bend: number, reach: number): void;
 }
 
 export interface UltraBeeTarget {
@@ -79,7 +95,7 @@ type Three = typeof import("three");
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 const URL_HIGH = "/models/ultra-bee.glb";
-const URL_LOW = "/models/ultra-bee-lite.glb";
+export const URL_LOW = "/models/ultra-bee-lite.glb";
 /** Headlights and fork plates (scripts/model/build_addons.py). */
 const URL_ADDONS = "/models/bike-addons.glb";
 
@@ -161,6 +177,8 @@ const CONTROLLER_C = [-0.112, 0.762] as const;
 const CHAIN_Z = 0.079;
 /** From here up a motor is drawn as a high-power unit. */
 const STRONG_WATTS = 5000;
+/** The stock lamp sits this much closer to the fork than the source model drew it. */
+const LAMP_BACK = -0.06;
 /** Swingarm pivot, and the parts that move with each wheel. */
 const SWING_PIVOT = [-0.165, 0.44] as const;
 const FORK_LOW = /^(fork_stanchion|fork_foot|fork_guard|axle_f|caliper_f)/;
@@ -251,7 +269,6 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       ...(twoSided ? { side: T.DoubleSide } : null),
       ...f.extra,
     });
-  const paint = (part: BikePart, hex: number, twoSided = true) => finish({ part, hex, metal: 0.12, rough: 0.36 }, twoSided);
   const mSteel = finish({ part: "frame", ...BARE_STEEL });
   const mHardware = finish({ part: "frame", ...BLACK_ANODISED });
   const mWire = finish({ part: "controller", ...RUBBER, rough: 0.6 });
@@ -267,6 +284,19 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const mAlloy = finish({ part: "wheels", ...CAST_ALLOY });
 
   const looks = resolveCosmetics(choices);
+  /* Frame, rim and spoke finishes. Shiny ones carry their own reflection, because the ride
+     has no studio around the bike for them to mirror. */
+  const frameFinish = frameFinishes.find((f) => f.id === looks.frameFinishId) ?? frameFinishes[0];
+  const wheelFinish = wheelFinishes.find((f) => f.id === looks.wheelFinishId) ?? wheelFinishes[0];
+  let mirror: THREE.Texture | null = null;
+  const coat = (part: BikePart, f: FinishOption, hex: number, twoSided: boolean) => {
+    if (f.shine && !mirror) target.trackGeometry((mirror = mirrorTexture(T)));
+    return finish({ part, hex: f.color ?? hex, metal: f.metal, rough: f.rough, extra: f.shine ? { envMap: mirror, envMapIntensity: f.shine } : undefined }, twoSided);
+  };
+  const colorOf = (list: { id: string; color: number }[], id: string) => (list.find((c) => c.id === id) ?? list[0]).color;
+  /* A full blackout also covers the bare metal around the frame and wheels. */
+  const dark = looks.frameFinishId === "blackout" && looks.wheelFinishId === "blackout";
+  const DARKENED = /^(swingarm|fork_|shock_|hub_|axle_|bar$|sprocket_r|caliper_._bolts|disc_._carrier)/;
   const meshOf = (key: string, material: THREE.Material, parent: THREE.Object3D, part: BikePart, geo = geos[key]) => {
     const mesh = new T.Mesh(geo, material);
     mesh.name = "ub_" + key;
@@ -317,6 +347,10 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   };
   const onWheel = (mesh: THREE.Mesh, rear: boolean) => {
     mesh.position.set(rear ? -UB_REAR_X : -UB_FRONT_X, -UB_WHEEL_Y, 0);
+    if (/^ub_(tire|rim|spoke|nipple)/.test(mesh.name)) {
+      mesh.scale.setScalar(1 / FRAME_SCALE);
+      mesh.position.multiplyScalar(1 / FRAME_SCALE);
+    }
     return mesh;
   };
   /* Bigger rotors keep the caliper on their rim, so both move out from the axle together. */
@@ -350,10 +384,12 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       }
     }
     const isBody = key === "caliper_f" || key === "caliper_r";
-    const mat = finish(isBody && brakes.caliper !== undefined ? { ...spec, hex: brakes.caliper } : spec, OPEN_SHELLS.has(key));
+    const laced = key.startsWith("rim_") ? colorOf(rimColors, looks.rimColorId) : key.startsWith("spokes_") ? colorOf(spokeColors, looks.spokeColorId) : null;
+    const mat = laced !== null ? coat("wheels", wheelFinish, laced, false) : dark && DARKENED.test(key) ? finish({ ...spec, hex: 0x0e0f12, metal: 0.1, rough: 0.85 }) : finish(isBody && brakes.caliper !== undefined ? { ...spec, hex: brakes.caliper } : spec, OPEN_SHELLS.has(key));
     /* The seat never takes a highlight or accent colour - its sides stay dark vinyl. */
     if (key === "seat") mat.userData.fixedColor = true;
     const mesh = meshOf(key, mat, FORK_LOW.test(key) ? forkLow : SWING_PARTS.test(key) ? swingParts : spots[spec.at], spec.part);
+    if (key === "headlight") mesh.position.x = LAMP_BACK;
     if (key === "shock_spring" || key === "shock_shaft") coils.push(mesh);
     if (spec.at === "front" || spec.at === "rear") onWheel(mesh, spec.at === "rear");
     fitBrake(key, mesh);
@@ -369,8 +405,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const glowMat = (hex: number) =>
     mats.solid("frame", hex, { metalness: 0.2, roughness: 0.3, emissive: hex, emissiveIntensity: 1.5 });
   if (lamp === "stock" || !addons) {
-    meshOf("headlight_lens", lensMat(0xcfeaff, 0.3), steerRoot, "frame");
-    meshOf("headlight_bulb", glowMat(0xfff0c0), steerRoot, "frame");
+    meshOf("headlight_lens", lensMat(0xcfeaff, 0.3), steerRoot, "frame").position.x = LAMP_BACK;
+    meshOf("headlight_bulb", glowMat(0xfff0c0), steerRoot, "frame").position.x = LAMP_BACK;
   } else {
     const add = (key: string, m: THREE.Material) => {
       if (addons[key]) meshOf(key, m, steerRoot, "frame", addons[key]);
@@ -398,10 +434,10 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   meshOf("display_screen", mats.solid("frame", 0x0a2230, { metalness: 0.25, roughness: 0.12, emissive: 0x1e88b8, emissiveIntensity: 0.3 }), steerRoot, "frame");
   const setDisplay = speedScreen(T, target, steerRoot);
 
-  /* 4. Paint: frame, tank cover and tail. A skin is a print laid over the same three parts. */
+  /* 4. Paint: frame and tank cover. A skin is a print laid over the same two parts. */
   const skinMap = skinTexture(T, choices.skinId ?? "");
   if (skinMap) target.trackGeometry(skinMap);
-  const mPaint = skinMap ? finish({ part: "frame", hex: 0xffffff, metal: 0.18, rough: 0.34, extra: { map: skinMap } }, true) : paint("frame", P.frame);
+  const mPaint = skinMap ? finish({ part: "frame", hex: 0xffffff, metal: 0.18, rough: 0.34, extra: { map: skinMap } }, true) : coat("frame", frameFinish, P.frame, true);
   const painted = (key: string) => {
     if (!skinMap) return geos[key];
     const geo = skinUv(T, geos[key]);
@@ -410,9 +446,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   };
   meshOf("frame", mPaint, root, "frame", painted("frame"));
   meshOf("fair_medium", mPaint, fairMedium, "frame", painted("fair_medium"));
-  meshOf("fair_heavy", mPaint, fairHeavy, "frame", painted("fair_heavy"));
-
-  const tail = rearFender(T, target, root, finish({ part: "frame", ...BLACK_PLASTIC, extra: { side: T.DoubleSide } }, true));
+  const tail = rearFender(T, target, fairHeavy, geos.fair_heavy, finish({ part: "frame", ...BLACK_PLASTIC }, true));
 
   /* 5. Battery: a bigger pack fills more of the space between the frame spars. It only grows
      sideways, so it can never push through the frame. */
@@ -489,8 +523,11 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     onWheel(meshOf("tire_f", mTire, frontWheel, "wheels"), false);
     onWheel(meshOf("tire_r", mTire, rearWheel, "wheels"), true);
   } else {
-    frontWheel.add(makeTread(T, mTire, mTread, treadId, 0.3175, target.trackGeometry));
-    rearWheel.add(makeTread(T, mTire, mTread, treadId, 0.3175, target.trackGeometry));
+    for (const wheel of [frontWheel, rearWheel]) {
+      const tire = makeTread(T, mTire, mTread, treadId, 0.3175, target.trackGeometry);
+      tire.scale.setScalar(1 / FRAME_SCALE);
+      wheel.add(tire);
+    }
   }
 
   /* 9. Chain drive. The chain and the small sprocket follow the rear wheel at the right
@@ -682,42 +719,59 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       for (const c of coils) c.matrix.copy(squash);
     },
     setDisplay,
-    setTail: (bend) => {
+    setTail: (bend, reach) => {
+      tail.children[0].scale.x = 1 + (TAIL_REACH - 1) * reach;
       tail.rotation.z = bend;
     },
   });
 }
 
-/** Where the rear fender bolts on, and its tip measured from there. */
-export const TAIL_ROOT = [-0.6, 0.8] as const;
-export const TAIL_TIP = [-0.61, -0.1] as const;
-
-/** A dirt-bike rear fender: a long arched blade out past the back tyre, hinged where it bolts on. */
-function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, mat: THREE.Material): THREE.Object3D {
-  const ALONG = 14;
-  const ACROSS = 8;
-  const pos: number[] = [];
-  const index: number[] = [];
-  for (let i = 0; i <= ALONG; i++) {
-    const t = i / ALONG;
-    const wide = 0.062 - 0.022 * t;
-    const x = 0.05 + (TAIL_TIP[0] - 0.05) * t;
-    const y = TAIL_TIP[1] * t + Math.sin(t * Math.PI) * 0.035;
-    for (let j = 0; j <= ACROSS; j++) {
-      const s = (j / ACROSS) * 2 - 1;
-      /* Flat across the top with the edges turned down, like a real mudguard. */
-      pos.push(x, y - 0.03 * Math.abs(s) ** 3, s * wide);
-      if (i && j) {
-        const a = i * (ACROSS + 1) + j;
-        const b = a - ACROSS - 1;
-        index.push(a, b, a - 1, b, b - 1, a - 1);
-      }
-    }
+/** A small painted sky and floor for chrome to mirror. */
+function mirrorTexture(T: Three): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext("2d");
+  if (g) {
+    const sky = g.createLinearGradient(0, 0, 0, 128);
+    for (const [at, color] of [[0, "#ffffff"], [0.3, "#c9d8ea"], [0.47, "#eef4fb"], [0.5, "#20262f"], [0.62, "#3a424d"], [1, "#0c0f14"]] as const) sky.addColorStop(at, color);
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 256, 128);
+    /* Two long lamps overhead give the hard highlights that read as chrome. */
+    g.fillStyle = "#ffffff";
+    for (const x of [30, 150]) g.fillRect(x, 26, 64, 9);
+    g.fillStyle = "#7fb2ff";
+    g.fillRect(100, 48, 34, 14);
   }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-  geo.setAttribute("uv", new T.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
-  geo.setIndex(index);
+  const map = new T.CanvasTexture(c);
+  map.mapping = T.EquirectangularReflectionMapping;
+  map.colorSpace = T.SRGBColorSpace;
+  return map;
+}
+
+/** Where the rear fender leaves the seat, and its tip measured from there. */
+export const TAIL_ROOT = [-0.48, 0.86] as const;
+export const TAIL_TIP = [-0.46, 0.02] as const;
+/** The fender ends level with the tire, so it is drawn out this much to meet the road in a scrape. */
+export const TAIL_REACH = 1.5;
+
+/**
+ * The bike's own rear fender, drawn out until it covers the back tire. Black plastic whatever
+ * color the frame is, and hinged under the seat so it can drag on the road in a wheelie.
+ */
+function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, stock: THREE.BufferGeometry, mat: THREE.Material): THREE.Object3D {
+  const geo = stock.clone();
+  const pos = geo.getAttribute("position");
+  geo.computeBoundingBox();
+  const end = geo.boundingBox!.min.x;
+  const from = TAIL_ROOT[0] - 0.03;
+  const long = TAIL_ROOT[0] + TAIL_TIP[0];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const k = clamp((from - x) / (from - end), 0, 1);
+    /* Stretched towards the back, a little narrower there, with the tip bending down over the tire. */
+    pos.setXYZ(i, (k > 0 ? from + (long - from) * k : x) - TAIL_ROOT[0], pos.getY(i) - 0.075 * k * k - TAIL_ROOT[1], pos.getZ(i) * (1 - 0.18 * k));
+  }
   geo.computeVertexNormals();
   target.trackGeometry(geo);
   const hinge = new T.Group();
@@ -726,6 +780,7 @@ function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, ma
   mesh.name = "ub_rear_fender";
   mesh.userData.part = "frame";
   mesh.userData.fixedColor = true;
+  mat.userData.fixedColor = true;
   hinge.add(mesh);
   parent.add(hinge);
   return hinge;
@@ -737,10 +792,11 @@ function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, ma
  */
 export function tailBend(pitch: number, ground: number): number {
   const [px, py] = [TAIL_ROOT[0] - UB_REAR_X, TAIL_ROOT[1] - UB_WHEEL_Y];
-  const root = UB_WHEEL_Y + px * Math.sin(pitch) + py * Math.cos(pitch);
-  const down = clamp((root - ground) / Math.hypot(TAIL_TIP[0], TAIL_TIP[1]), 0, 1);
-  const rest = Math.atan2(-TAIL_TIP[1], -TAIL_TIP[0]);
-  return clamp(Math.asin(down) - rest - pitch, -0.7, 0.3);
+  const root = UB_WHEEL_Y + FRAME_SCALE * (px * Math.sin(pitch) + py * Math.cos(pitch));
+  const long = TAIL_TIP[0] * TAIL_REACH;
+  const down = clamp((root - ground) / (FRAME_SCALE * Math.hypot(long, TAIL_TIP[1])), 0, 1);
+  const rest = Math.atan2(-TAIL_TIP[1], -long);
+  return clamp(Math.asin(down) - rest - pitch, -0.7, 0.55);
 }
 
 /** The live speed on the handlebar display. Returns the function that changes the number. */

@@ -28,14 +28,20 @@ export type SoundName =
   | "good"
   | "bad"
   | "warn"
-  | "pop";
+  | "pop"
+  | "unscrew"
+  | "partOff"
+  | "servo"
+  | "partOn"
+  | "torque"
+  | "spring";
 
 /** The shortest gap two voices of the same kind may sit at. */
 const REPEAT: Partial<Record<SoundName, number>> = { tick: 58, tap: 70, slide: 220 };
 /** The shortest gap between any two voices, so a fast click never machine-guns. */
 const GLOBAL_GAP = 26;
 /** The ceiling on simultaneous voices; a runaway observer cannot stack infinitely. */
-const MAX_VOICES = 10;
+const MAX_VOICES = 24;
 /**
  * Even at the volume slider's top the site stays quieter than a system click.
  * This is a reading tool people use beside their bed and in a shop, not a game.
@@ -80,6 +86,47 @@ const VOICES: Record<SoundName, Step[]> = {
     { f: 540, d: 0.05, g: 0.4, delay: 0.1 },
   ],
   pop: [{ f: 880, to: 560, d: 0.06, g: 0.55 }],
+  /* ---- the garage. Metal rings at uneven intervals, which is what stops it sounding like a chime. */
+  unscrew: [
+    { f: 120, to: 215, d: 0.62, g: 0.16, type: "square" },
+    { f: 900, to: 2400, d: 0.6, g: 0.12, type: "noise" },
+    ...Array.from({ length: 9 }, (_, i): Step => ({ f: 2700 + (i % 3) * 260, d: 0.022, g: 0.3, type: "noise", delay: 0.05 + i * 0.062 })),
+    { f: 3130, d: 0.16, g: 0.12, delay: 0.66 },
+    { f: 4870, d: 0.1, g: 0.08, delay: 0.665 },
+  ],
+  partOff: [
+    { f: 1700, d: 0.03, g: 0.5, type: "noise" },
+    { f: 640, d: 0.22, g: 0.2, type: "triangle" },
+    { f: 1487, d: 0.3, g: 0.14 },
+    { f: 2611, d: 0.2, g: 0.09 },
+    { f: 150, to: 260, d: 0.5, g: 0.13, type: "square", delay: 0.12 },
+    { f: 620, to: 1100, d: 0.5, g: 0.1, type: "noise", delay: 0.12 },
+  ],
+  servo: [
+    { f: 190, to: 330, d: 0.34, g: 0.12, type: "square" },
+    { f: 330, to: 240, d: 0.26, g: 0.1, type: "square", delay: 0.36 },
+    { f: 1500, to: 800, d: 0.6, g: 0.08, type: "noise" },
+    { f: 1960, d: 0.04, g: 0.12, delay: 0.64 },
+  ],
+  partOn: [
+    { f: 260, to: 170, d: 0.3, g: 0.12, type: "square" },
+    { f: 96, to: 52, d: 0.16, g: 0.75, delay: 0.3 },
+    { f: 1300, d: 0.04, g: 0.5, type: "noise", delay: 0.3 },
+    { f: 873, d: 0.24, g: 0.16, type: "triangle", delay: 0.31 },
+    { f: 2140, d: 0.18, g: 0.1, delay: 0.31 },
+  ],
+  torque: [
+    ...Array.from({ length: 7 }, (_, i): Step => ({ f: 1500 + (i % 2) * 500, d: 0.028, g: 0.45, type: "noise", delay: i * 0.052 })),
+    { f: 170, to: 120, d: 0.38, g: 0.16, type: "square" },
+    { f: 2350, d: 0.05, g: 0.3, delay: 0.44 },
+    { f: 3517, d: 0.34, g: 0.12, delay: 0.45 },
+    { f: 5203, d: 0.2, g: 0.06, delay: 0.45 },
+  ],
+  spring: [
+    { f: 210, to: 120, d: 0.16, g: 0.3, type: "triangle" },
+    { f: 700, to: 300, d: 0.2, g: 0.22, type: "noise" },
+    { f: 130, to: 230, d: 0.22, g: 0.2, type: "triangle", delay: 0.17 },
+  ],
 };
 
 /** Buzz once for the confirmations, twice for the things that went wrong. */

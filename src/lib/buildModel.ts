@@ -73,6 +73,10 @@ export interface BuildChoices {
   caseId?: string;
   brakeId?: string;
   valvingId?: string;
+  frameFinishId?: string;
+  wheelFinishId?: string;
+  rimColorId?: string;
+  spokeColorId?: string;
   /** Frame skin. Not part of a shared link: the person opening it may not own it. */
   skinId?: string;
   series: number;

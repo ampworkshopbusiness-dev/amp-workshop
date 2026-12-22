@@ -152,6 +152,27 @@ for (const accel of [M.rideSpec(BUILD_DEFAULTS).accelMps2, 6]) {
   for (; t < 4 && w.angle > 0; t += 1 / 60) w = M.stepWheelie(w, 0, 0, 7, cap, 1 / 60);
   ok(t < 0.95, `  letting go at the balance point drops the front in ${f(t)} s`);
 }
+{
+  /* At speed: it comes up at 90% of top speed, a quick rider can hold it, a slow one cannot. */
+  const cap = 1.2;
+  const ride = (share: number, lag: number) => {
+    let w: M.Tip = { angle: 0, rate: M.wheelieKick(cap, 30 * share, share) };
+    const seen: M.Tip[] = [];
+    let peak = 0;
+    for (let t = 0; t < 8; t += 1 / 60) {
+      seen.push(w);
+      const s = seen[Math.max(0, seen.length - 1 - Math.round(lag * 60))];
+      w = M.stepWheelie(w, s.angle + s.rate * 0.35 < 0.9 ? 1 : 0, 0, 30 * share, cap, 1 / 60, share, Math.sin(t * 5.1) * 0.6 + Math.sin(t * 11.3) * 0.4);
+      peak = Math.max(peak, w.angle);
+      if (w.angle > M.WHEELIE_LOOP || w.angle <= 0) return { t, peak };
+    }
+    return { t: 8, peak };
+  };
+  if (process.env.WH) for (const l of [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35]) console.log(l, ride(0.3, l), ride(0.6, l), ride(0.9, l));
+  const [quick, slow, late] = [ride(0.9, 0.1), ride(0.3, 0.35), ride(0.9, 0.35)];
+  ok(quick.peak > 0.6 && quick.t === 8, `  at 90% of top speed it comes up to ${f(quick.peak)} rad and a quick rider holds it`);
+  ok(slow.t === 8 && late.t < 8, `  slow reactions hold it at 30% speed and lose it after ${f(late.t)} s at 90%`);
+}
 ok(M.powerLift(M.rideSpec(BUILD_DEFAULTS).accelMps2, 2, 12) < 0.03, "a commuter build never power wheelies");
 ok(M.powerLift(9.5, 2, 30) > 0.15 && M.powerLift(400, 40, 220) < M.WHEELIE_BALANCE, `a strong build floats the front ${f(M.powerLift(9.5, 2, 30))} rad, and no pull loops it`);
 {

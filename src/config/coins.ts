@@ -27,6 +27,15 @@ export const COIN_SKINS: Record<string, number> = {
   circuit: 600,
   sunset: 800,
   holo: 1200,
+  mist: 300,
+  ocean: 400,
+  candy: 450,
+  toxic: 500,
+  lava: 700,
+  aurora: 900,
+  rosegold: 1000,
+  galaxy: 1500,
+  prism: 2000,
 };
 
 /** Coin price of anything that can be unlocked: a skin or a part. Undefined for anything else. */

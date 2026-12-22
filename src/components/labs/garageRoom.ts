@@ -4,12 +4,15 @@
  * Everything is plain geometry, so it costs no download.
  */
 import type * as THREE from "three";
+import { addGarageProps } from "./garageProps";
 
 type Three = typeof import("three");
 
 export interface GarageRoom {
   /** `work` is the spot being worked on, or null while nothing is. */
   step(dt: number, work: THREE.Vector3 | null, welding: boolean): void;
+  /** Clears whatever stands between the camera and the bike. */
+  look(from: THREE.Vector3): void;
   setAccent(hex: THREE.Color): void;
   dispose(): void;
 }
@@ -84,7 +87,8 @@ export function createGarageRoom(T: Three, scene: THREE.Scene, accent: THREE.Col
         const ap = R * Math.cos(Math.PI / 6);
         const [x, y] = [cx + Math.cos(a - Math.PI / 6) * ap, cy + Math.sin(a - Math.PI / 6) * ap];
         const key = `${x.toFixed(2)},${y.toFixed(2)}`;
-        if (seen.has(key) || y > 3.3) continue;
+        /* Left clear for the pegboards. */
+        if (seen.has(key) || y > 3.3 || (y < 2.35 && Math.abs(x) > 1.85)) continue;
         seen.add(key);
         edges.push([x, y, a - Math.PI / 6 + Math.PI / 2]);
       }
@@ -93,8 +97,11 @@ export function createGarageRoom(T: Three, scene: THREE.Scene, accent: THREE.Col
   const tube = new T.InstancedMesh(own(new T.BoxGeometry(R * 0.86, 0.02, 0.02)), white, edges.length);
   const m4 = new T.Matrix4();
   edges.forEach(([x, y, a], i) => tube.setMatrixAt(i, m4.makeRotationZ(a).setPosition(x, y, -3.96)));
+  tube.userData.back = true;
   root.add(tube);
   bin.push(tube);
+
+  addGarageProps(T, root, own, lit);
 
   /* ---- turntable */
   const plate = add(new T.CylinderGeometry(1.18, 1.22, 0.02, 72), solid(0x161c26, 0.3, 0.8), 0, -0.011, 0);
@@ -212,6 +219,13 @@ export function createGarageRoom(T: Three, scene: THREE.Scene, accent: THREE.Col
           a.beam.scale.set(1, dir.length(), 1);
           a.beam.quaternion.setFromUnitVectors(up, dir.normalize());
         }
+      }
+    },
+    look({ x, z }) {
+      for (const o of root.children) {
+        if ((o as THREE.Light).isLight) continue;
+        const p = o.position;
+        o.visible = !((z < -2.6 && (p.z < -3.2 || o.userData.back)) || (z > 2.9 && p.z > 2.6) || (x < -3.9 && p.x < -4.2) || (x > 3.9 && p.x > 4.2));
       }
     },
     setAccent(c) {

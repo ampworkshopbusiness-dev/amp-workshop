@@ -190,9 +190,9 @@ export function suspensionFeel(choices: BuildChoices): SuspensionFeel {
   const both = fork.rearMm > 0 ? 0.08 : 0;
   return {
     /* Drawn a little longer than the real travel, so a squeeze reads from the chase camera. */
-    front: fork.travelMm > 0 ? Math.min(0.17, 0.075 + fork.travelMm / 2000) : 0,
+    front: fork.travelMm > 0 ? Math.min(0.19, 0.11 + fork.travelMm / 2200) : 0,
     /* The model always has a rear shock, so it always moves a little. */
-    rear: fork.rearMm > 0 ? 0.15 : fork.travelMm > 0 ? 0.09 : 0.04,
+    rear: fork.rearMm > 0 ? 0.16 : fork.travelMm > 0 ? 0.11 : 0.05,
     landing: 0.88 + travel * 0.3 + both + valve.landing,
     soak: clamp(0.1 + travel * 0.45 + both + valve.soak, 0, 0.95),
     hold: 1 + (travel - 0.4) * 0.1 + both * 0.4 + valve.hold,
@@ -579,16 +579,27 @@ export const SCRAPE_DRAG = 1.6;
  * One step of a wheelie. There is no angle that holds itself: full throttle carries the bike
  * past the balance point and over, so the rider has to feather the throttle to stay there.
  * Letting go drops the front quickly, even from past the balance point.
+ *
+ * `share` is speed over top speed. A wheelie can be held at any speed, but the faster the bike
+ * goes the quicker it tips away from the balance point, and the more the wind shakes it.
  */
-export function stepWheelie(w: Tip, throttle: number, brake: number, speedMps: number, cap: number, dt: number): Tip {
+export function stepWheelie(w: Tip, throttle: number, brake: number, speedMps: number, cap: number, dt: number, share = 0, gust = 0): Tip {
   const fade = Math.max(0, 1 - speedMps / (12 + cap * 34));
-  const lift = clamp(throttle, 0, 1) * (0.95 + cap * 0.85) * (0.62 + 0.38 * fade);
-  const weight = 1.75 * (1 - w.angle / WHEELIE_BALANCE);
+  const fast = clamp((share - 0.35) / 0.55, 0, 1);
+  const lift = clamp(throttle, 0, 1) * (0.95 + cap * 0.85) * (0.62 + 0.38 * fade) * (1 + fast * 1.6);
+  const weight = 1.75 * (1 - w.angle / WHEELIE_BALANCE) * (1 + fast * 1.6) + gust * fast * 0.9;
   const engineDrag = throttle < 0.2 ? 3.4 : 0;
   /* The fender takes some of the weight, so there is a moment to catch it. It does not stop a loop-out. */
   const prop = Math.max(0, w.angle - WHEELIE_SCRAPE) * 5;
   const rate = w.rate + (lift - prop - weight - engineDrag - w.rate * 1.3 - clamp(brake, 0, 1) * 7) * dt;
   return { angle: w.angle + rate * dt, rate };
+}
+
+/** How hard a double-tap throws the front up. Never nothing, however fast the bike is going. */
+export function wheelieKick(cap: number, speedMps: number, share: number): number {
+  const lift = Math.max(0.3, 1 - speedMps / (12 + cap * 34));
+  const fast = clamp((share - 0.35) / 0.55, 0, 1);
+  return (0.75 + cap * 0.55) * (0.4 + 0.6 * lift) * (1 - fast) + 1.62 * fast;
 }
 
 /** Drive hard enough to lift the front on its own, metres per second squared. */
@@ -608,7 +619,7 @@ export function powerLift(accelMps2: number, speedMps: number, topSpeedMps: numb
   return pull <= POWER_LIFT_FROM ? 0 : 0.72 * (1 - Math.exp(-(pull - POWER_LIFT_FROM) / 9)) * settle;
 }
 
-/** Share of top speed above which no wheelie holds: the front comes all the way down. */
+/** Share of top speed where a power wheelie runs out of pull and settles. A double-tap still lifts past it. */
 export const WHEELIE_TOP_SHARE = 0.6;
 
 /* ------------------------------------------------------------------ battery */

@@ -205,3 +205,10 @@ html body .awsh-main .lab-room .tabbox .tab[aria-current] { color: var(--text); 
   .door, .door-art, .gar-vital s { transition: none; }
 }
 html[data-motion="off"] :is(.gar-panel, .door *) { animation: none; }
+
+/* Short laptop windows: the figures and the throttle both have to fit. */
+@media (min-width: 861px) and (max-height: 780px) {
+  .gar-vitals { top: 70px; gap: 9px; }
+  .gar-vital b { font-size: 26px; }
+  .gar-vital:nth-child(4) b { font-size: 20px; }
+}

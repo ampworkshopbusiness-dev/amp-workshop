@@ -12,35 +12,30 @@
 .ride-board.worth-board li { min-height: 40px; }
 .ride-board.worth-board li b.worth { color: inherit; justify-self: end; }
 .worth-board p { margin-top: 10px; }
-.ranking { display: grid; gap: 44px; }
-.ranking section { display: grid; gap: 14px; }
+.ride-board li[data-gap] { margin-top: 14px; }
+.ride-board .board-more { justify-self: start; margin-top: 10px; }
+.ranking { display: grid; gap: 40px; }
 .ranking h1, .ranking h2, .ranking p { margin: 0; }
-.ranking header { display: grid; gap: 8px; }
+.ranking-you { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 32px 56px; align-items: start; padding: 32px; border-radius: var(--box-r, 20px); background: color-mix(in oklab, var(--text) 5%, transparent); }
+.ranking-worth { display: grid; gap: 16px; }
 .ranking-you .btn { justify-self: start; }
 .ranking-bar { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: color-mix(in oklab, currentColor 16%, transparent); }
 .ranking-bar i { display: block; height: 100%; background: var(--band, var(--accent)); transform-origin: left; }
-.ranking-lines { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.ranking-lines li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; }
-.ranking-lines b { font-variant-numeric: tabular-nums; }
-.ranking-lines .ranking-bar { grid-column: 1 / -1; }
-.ride-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 0; }
-.ride-stats div { padding: 12px; border-radius: 10px; background: var(--quiet-fill, rgba(127, 140, 160, 0.12)); }
-.ride-stats dt { color: var(--muted); font-size: calc(13px * var(--text-scale)); }
-.ride-stats dd { margin: 4px 0 0; font-size: calc(20px * var(--text-scale)); font-weight: 700; font-variant-numeric: tabular-nums; }
-/* One row on a desktop: the phone number folds to its icon until there is room for it. */
-@media (min-width: 961px) {
-  html body .awsh-shell .awsh-bar { max-width: 1320px; flex-wrap: nowrap; }
-  html body .awsh-shell .awsh-bar .awsh-nav { min-width: 0; }
-}
-@media (min-width: 961px) and (max-width: 1199px) {
-  html body .awsh-shell .awsh-bar .awsh-nav.tabbox.is-nav { gap: 0; }
-  html body .awsh-shell .awsh-bar .awsh-nav.tabbox.is-nav .tab:not(.tab-account) { padding: 0 6px; font-size: calc(14px * var(--text-scale)); }
-  html body .awsh-shell .awsh-bar .awsh-rating { margin-left: 0; }
-}
-@media (min-width: 961px) and (max-width: 1379px) {
-  html body .awsh-shell .awsh-bar .awsh-call-num { display: none; }
-}
-/* On a phone the tabs scroll sideways, so the rating leads the strip instead of hiding at its end. */
-@media (max-width: 960px) {
-  html body .awsh-shell .awsh-bar .awsh-rating { order: -1; margin-left: 0; }
+.ranking-worth p b { margin-right: 8px; color: var(--band); }
+.ranking-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px; margin: 0; }
+.ranking-stats dt { color: var(--muted); font-size: 14px; line-height: 1.35; }
+.ranking-stats dd { margin: 4px 0 0; font-family: var(--font-head); font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ranking-stats .is-rank dd { font-size: 40px; line-height: 0.75; }
+.ranking-stats small { color: var(--muted); font-size: 18px; font-weight: 400; }
+.ranking-rest { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.ranking-rest section { display: grid; gap: 16px; }
+.ranking-ladder { display: grid; margin: 0; padding: 0; list-style: none; }
+.ranking-ladder li { display: grid; grid-template-columns: 12px 1fr auto; gap: 12px; align-items: center; min-height: 48px; border-top: 1px solid var(--line); }
+.ranking-ladder i { width: 12px; height: 12px; border-radius: 4px; background: var(--band); }
+.ranking-ladder b { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 500; }
+.ranking-ladder li[data-now] :is(span, b) { color: var(--band); font-weight: 700; }
+@media (max-width: 860px) {
+  .ranking-you, .ranking-rest { grid-template-columns: minmax(0, 1fr); }
+  .ranking-you { padding: 22px 18px; gap: 26px; }
+  .ranking-stats { grid-template-columns: 1fr 1fr; gap: 18px; }
 }

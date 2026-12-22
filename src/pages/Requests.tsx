@@ -1,4 +1,5 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type CSSProperties, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { pageMeta } from "../config/pages";
 import { VIDEO_CALL_CENTS } from "../config/videoCall";
 import { site } from "../data";
@@ -77,18 +78,19 @@ export function Requests() {
   );
 
   return (
-    <div className="page rd-prose rq-page">
-      <header className="rd-hero">
-        <h1 className="t-h1">{c.h1}</h1>
-        <p className="rd-p">{c.lede}</p>
+    <div className="page rq-page">
+      <header className="pg-head">
+        <h1 className="t-page">{c.h1}</h1>
+        <p className="t-lead">{c.lede}</p>
       </header>
       {call ? <PayForCall paid={call === "paid"} /> : null}
       <div className="rq-kinds" role="group" aria-label={c.pickLabel}>
-        {KINDS.map((id) => (
+        {KINDS.map((id, i) => (
           <button
             key={id}
             type="button"
-            className="rq-kind"
+            className="rq-kind neon neon-tap"
+            style={{ "--hue": `var(--n-${["blue", "pink", "violet"][i]})` } as CSSProperties}
             aria-pressed={id === kind}
             onClick={() => {
               setKind(id);
@@ -107,20 +109,23 @@ export function Requests() {
           </button>
         ))}
       </div>
+      <div className="rq-main">
       {status === "sent" ? (
-        <div className="panel rq-form" role="status">
+        <div className="neon box rq-form" role="status">
           <h2>{c.sentTitle}</h2>
           <p>
             {site.service.replyPromise} {k.next}
           </p>
         </div>
       ) : (
-        <form className="panel rq-form" onSubmit={submit} noValidate>
+        <form className="neon box rq-form" onSubmit={submit} noValidate>
           <h2>{k.title}</h2>
           <p className="muted">{k.next}</p>
           {field("contact", c.contactLabel, c.contactPlaceholder, 160)}
-          {field("subject", k.subjectLabel, k.subjectPlaceholder, 120)}
-          {field("when", k.whenLabel, k.whenPlaceholder, 200)}
+          <div className="rq-pair">
+            {field("subject", k.subjectLabel, k.subjectPlaceholder, 120)}
+            {field("when", k.whenLabel, k.whenPlaceholder, 200)}
+          </div>
           <label className="rq-field" htmlFor={`${uid}-message`}>
             <span>{k.messageLabel}</span>
             <textarea
@@ -143,6 +148,24 @@ export function Requests() {
           </button>
         </form>
       )}
+        <aside className="rq-side">
+          <div className="box">
+            <h2 className="t-h3">{c.nextTitle}</h2>
+            <ol className="steps">
+              {c.steps.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ol>
+            <p className="muted">{site.service.replyPromise}</p>
+          </div>
+          <div className="box">
+            <h2 className="t-h3">{c.repairTitle}</h2>
+            <Link to="/service#service-book" className="btn btn-ghost">
+              {c.repairCta}
+            </Link>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -172,14 +195,14 @@ function PayForCall({ paid }: { paid: boolean }) {
   }
   if (paid) {
     return (
-      <div className="panel rq-form" role="status">
+      <div className="neon box rq-form" role="status">
         <h2>{c.doneTitle}</h2>
         <p>{c.doneBody}</p>
       </div>
     );
   }
   return (
-    <div className="panel rq-form">
+    <div className="neon box rq-form">
       <h2>{c.title}</h2>
       <p className="rq-price">
         {PRICE}

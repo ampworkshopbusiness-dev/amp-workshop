@@ -1,3 +1,4 @@
+import { BoardList } from "../../components/ui/Rating";
 import { copy } from "../../data/copy";
 import { bestLap, clockOf, leaderboard } from "./best";
 
@@ -10,15 +11,7 @@ export function Board({ open = false }: { open?: boolean }) {
     <details className="drawer ride-board" open={open}>
       <summary>{c.boardTitle}</summary>
       <div className="drawer-body">
-        <ol>
-          {rows.map((r, i) => (
-            <li key={r.name} data-you={r.you || undefined}>
-              <b>{i + 1}</b>
-              <span>{r.name}</span>
-              <time>{clockOf(r.time)}</time>
-            </li>
-          ))}
-        </ol>
+        <BoardList rows={rows} value={(r) => <time>{clockOf(r.time)}</time>} />
         <p>{mine === null ? `${c.boardEmpty} ` : ""}{c.boardNote}</p>
       </div>
     </details>

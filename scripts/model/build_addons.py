@@ -26,7 +26,7 @@ LAMP_Y = 0.952
 
 def sheet_x(y, z):
     """Front face of every plate: leans back like the fork and wraps around it."""
-    return 0.508 - (y - LAMP_Y) * 0.30 - 2.3 * z * z
+    return 0.421 - (y - LAMP_Y) * 0.36 - 2.3 * z * z
 
 
 def smooth(points, n=5):
@@ -158,11 +158,11 @@ def optic(x, y, z, r, deep=0.013):
 
 
 # Baja-style light: a wide cast housing with two round reflectors that run into each other.
-F, PY, HW, HH = 0.474, 1.094, 0.059, 0.0345
+F, PY, HW, HH = 0.434, 1.094, 0.059, 0.0345
 R, GAP = 0.0262, 0.0218          # reflector radius, half the distance between centres
 box((F - 0.020, PY, 0), (0.036, 2 * HH, 2 * HW), bevel=0.005)
 for i in range(9):
-    box((F - 0.047, PY, -0.044 + i * 0.011), (0.022, 2 * HH - 0.012, 0.0032), bevel=0.0007)
+    box((F - 0.041, PY, -0.044 + i * 0.011), (0.010, 2 * HH - 0.012, 0.0032), bevel=0.0007)
 for s in (1, -1):                # side ears down to the bar clamp
     box((F - 0.034, PY - 0.020, s * (HW + 0.0025)), (0.018, 0.040, 0.004), bevel=0.001)
     sweep([(F - 0.036, PY - 0.036, s * (HW + 0.0025)), (F - 0.052, PY - 0.050, s * 0.050), (0.372, 1.030, s * 0.040), (0.345, 1.018, s * 0.040)], 0.0045, seg=8, steps=4)
@@ -233,10 +233,10 @@ for i in range(-4, 5):           # one side is a fluted driving lens, the other 
 done("baja_lens")
 
 # Light bar: one row of optics in a finned extrusion, on the handlebar clamp above the plate.
-X, Y, W = 0.472, 1.092, 0.300
+X, Y, W = 0.434, 1.092, 0.300
 box((X - 0.020, Y, 0), (0.036, 0.044, W), bevel=0.004)
 for i in range(5):
-    box((X - 0.045, Y - 0.016 + i * 0.008, 0), (0.016, 0.0028, W - 0.014), bevel=0.0006)
+    box((X - 0.041, Y - 0.016 + i * 0.008, 0), (0.010, 0.0028, W - 0.014), bevel=0.0006)
 for s in (1, -1):
     box((X - 0.022, Y, s * (W / 2 + 0.004)), (0.048, 0.050, 0.008), bevel=0.003)
     for dy in (0.017, -0.017):

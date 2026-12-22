@@ -38,12 +38,13 @@ export function mergeStats(a: unknown, b: unknown): RideStats {
 export const worthOf = (earned: number, unlocked: readonly string[]) =>
   Math.max(0, Math.floor(earned)) + unlocked.reduce((n, id) => n + (unlockPrice(id) ?? 0), 0);
 
-/** Five levels, in the same colors as the junkyard's rarities. */
+/** One level per digit of net worth: under 100, then 100, 1,000, 10,000 and so on. */
 export const BANDS = [
   { from: 0, color: "#aeb8c6" },
-  { from: 750, color: "#3ddc84" },
-  { from: 2500, color: "#5a9dff" },
-  { from: 7000, color: "#b277ff" },
-  { from: 15000, color: "#ffd02e" },
+  { from: 100, color: "#3ddc84" },
+  { from: 1000, color: "#5a9dff" },
+  { from: 10000, color: "#b277ff" },
+  { from: 100000, color: "#ffd02e" },
+  { from: 1000000, color: "#ff7a45" },
 ] as const;
 export const levelOf = (worth: number) => BANDS.filter((b) => worth >= b.from).length - 1;

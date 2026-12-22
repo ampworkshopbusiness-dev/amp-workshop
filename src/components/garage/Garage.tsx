@@ -5,6 +5,7 @@ import { BuildLab } from "../interactive/BuildLab";
 import { GARAGE_TABS, type GarageTab } from "../interactive/LabTabs";
 import { ModsLab } from "../interactive/ModsLab";
 import { TuningLab } from "../interactive/TuningLab";
+import { SoundToggle } from "./SoundToggle";
 import { StageProvider } from "./stage";
 
 const TABS: Record<GarageTab, () => React.ReactElement> = { build: BuildLab, tuning: TuningLab, mods: ModsLab };
@@ -36,6 +37,7 @@ export function Garage({ tab }: { tab: GarageTab }) {
             {g.toLab}
           </Link>
         </header>
+        <SoundToggle />
         <Tab key={tab} />
       </StageProvider>
     </div>

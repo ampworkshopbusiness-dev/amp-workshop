@@ -7,6 +7,7 @@
  * part is off, so nothing here needs to know how a motor or a tire is built.
  */
 import type * as THREE from "three";
+import { framePoint, onFrame } from "./ultraBee";
 import type { BuildChoices } from "../../lib/buildModel";
 
 type Three = typeof import("three");
@@ -37,7 +38,7 @@ const FIELDS: [SwapKind, (keyof BuildChoices)[]][] = [
   ["seat", ["seatId"]],
   ["brakes", ["brakeId"]],
   ["suspension", ["suspId", "valvingId"]],
-  ["paint", ["colorId", "skinId"]],
+  ["paint", ["colorId", "skinId", "frameFinishId", "wheelFinishId", "rimColorId", "spokeColorId"]],
 ];
 
 /** The part a new build differs by. More than two at once is a whole new bike: scan it all. */
@@ -181,6 +182,11 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
     return g;
   });
 
+  const boltRoot = new T.Group();
+  onFrame(boltRoot);
+  boltRoot.add(...bolts);
+  fxRoot.add(boltRoot);
+
   /* Projector rings around the part, always facing the camera. */
   const lineMat = new T.MeshBasicMaterial({ transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false, depthTest: false });
   const ringGeos = [
@@ -310,7 +316,7 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
   const burst = (at: THREE.Vector3) => {
     sparked = true;
     for (let i = 0; i < SPARKS; i++) {
-      const src = plan && plan.screws.length ? plan.screws[i % plan.screws.length] : [at.x, at.y, at.z];
+      const src = plan && plan.screws.length ? framePoint(plan.screws[i % plan.screws.length]) : [at.x, at.y, at.z];
       sparkPos.set(src, i * 3);
       const a = Math.random() * Math.PI * 2;
       const v = 0.25 + Math.random() * 0.9;
@@ -340,7 +346,7 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
       if (!s) return;
       const k = clamp01(outK * 1.5 - (i / r.screws.length) * 0.5);
       b.position.set(s[0] + r.axis[0] * k * 0.2, s[1] + r.axis[1] * k * 0.2 + Math.sin(k * Math.PI) * 0.015, s[2] + r.axis[2] * k * 0.2);
-      face.copy(b.position).add(off.set(...r.axis));
+      face.set(...framePoint([b.position.x, b.position.y, b.position.z])).add(off.set(...r.axis));
       b.lookAt(face);
       b.rotateZ(k * 26);
       b.scale.setScalar(k > 0.92 ? (1 - k) / 0.08 : 1);

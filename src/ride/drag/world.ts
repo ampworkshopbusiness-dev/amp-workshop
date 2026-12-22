@@ -45,6 +45,11 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   const ground = new T.Mesh(own(new T.PlaneGeometry(900, long + 800)), lambert(0xffffff, { map: sand }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(0, -0.04, mid);
+  /* From far off the depth buffer cannot tell 4 cm apart, and sand would show through the strip. */
+  const sandMat = ground.material as THREE.Material;
+  sandMat.polygonOffset = true;
+  sandMat.polygonOffsetFactor = 4;
+  sandMat.polygonOffsetUnits = 400;
   root.add(ground);
   const road = paint(512, 512, (g) => {
     g.fillStyle = "#35383d";
@@ -154,6 +159,9 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
       l.position.set(x * (HALF_WIDTH + 0.8), 3.7, z);
       root.add(l);
     }
+    checkMat.polygonOffset = true;
+    checkMat.polygonOffsetFactor = -1;
+    checkMat.polygonOffsetUnits = -4;
     const line = new T.Mesh(lineGeo, checkMat);
     line.rotation.x = -Math.PI / 2;
     line.position.set(0, 0.012, z);

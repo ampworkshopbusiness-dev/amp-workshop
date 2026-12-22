@@ -89,6 +89,8 @@ export function AreaMap({
   probe,
   onProbe,
   user,
+  tone = "var(--violet)",
+  tag,
 }: {
   base: Place;
   /** The curb town, drawn as a base of its own rather than as one more dot. */
@@ -99,6 +101,10 @@ export function AreaMap({
   probe: LatLng | null;
   onProbe: (p: LatLng) => void;
   user: LatLng | null;
+  /** Color of the route, which follows the verdict. */
+  tone?: string;
+  /** The visit fee, carried on the pin. */
+  tag?: string;
 }) {
   /** The map opens on the Bay Area; the whole state is the secondary view. */
   const [zoomed, setZoomed] = useState(true);
@@ -201,6 +207,10 @@ export function AreaMap({
 
   const probeXY = probe ? project(probe) : null;
   const userXY = user ? project(user) : null;
+  /** A lifted curve from the base to the point. It shows the trip, it does not claim to be the road. */
+  const route = probeXY
+    ? `M${bx},${by} Q${((bx + probeXY[0]) / 2 + (probeXY[1] - by) * 0.18).toFixed(2)},${((by + probeXY[1]) / 2 - Math.abs(probeXY[0] - bx) * 0.18).toFixed(2)} ${probeXY[0].toFixed(2)},${probeXY[1].toFixed(2)}`
+    : null;
 
   /**
    * The towns the frame names.
@@ -307,11 +317,11 @@ export function AreaMap({
       const miles = milesBetween(base, probe).toFixed(0);
       requests.push({
         key: "probe",
-        text: probeMatch ? `${probeMatch.name} · ${miles} mi` : `${miles} mi`,
+        text: `${probeMatch ? `${probeMatch.name} ` : ""}${tag ?? `${miles} mi`}`,
         x: p[0],
         y: p[1],
         r: 7,
-        size: 12,
+        size: 17,
         priority: 1,
         tone: "probe",
       });
@@ -364,6 +374,7 @@ export function AreaMap({
     frameTowns,
     probe,
     probeMatch,
+    tag,
     upx,
     user,
     view.h,
@@ -414,6 +425,13 @@ export function AreaMap({
 
         <circle cx={bx} cy={by} r={r} fill="url(#area-fill)" />
 
+        {/* Distance rings every ten miles, so the eye can read a distance without tapping. */}
+        {[10, 20].filter((m) => m < radiusMiles).map((m) => (
+          <circle key={m} cx={bx} cy={by} r={m * UNITS_PER_MILE} fill="none" stroke="var(--volt)" strokeWidth={u(1)} opacity={0.22} />
+        ))}
+        <circle className="map-reach" cx={bx} cy={by} r={r} fill="none" stroke="var(--volt)" strokeWidth={u(9)} opacity={0.2} />
+        <circle className="map-wave" cx={bx} cy={by} r={r} fill="none" stroke="var(--n-violet, var(--volt))" strokeWidth={u(2)} style={{ transformOrigin: `${bx}px ${by}px` }} />
+
         <circle
           className="map-ring"
           cx={bx}
@@ -463,17 +481,12 @@ export function AreaMap({
           );
         })}
 
-        {probeXY ? (
-          <line
-            className="vw-dash"
-            x1={bx}
-            y1={by}
-            x2={probeXY[0]}
-            y2={probeXY[1]}
-            stroke="var(--violet)"
-            strokeWidth={u(1.5)}
-            strokeDasharray={`${u(4)} ${u(4)}`}
-          />
+        {route ? (
+          <g key={route} className="map-route" style={{ color: tone }}>
+            <path d={route} fill="none" stroke="currentColor" strokeWidth={u(10)} strokeLinecap="round" opacity={0.22} pathLength={1} />
+            <path d={route} fill="none" stroke="currentColor" strokeWidth={u(3)} strokeLinecap="round" pathLength={1} />
+            <path className="map-route-run" d={route} fill="none" stroke="#fff" strokeWidth={u(3)} strokeLinecap="round" pathLength={1} />
+          </g>
         ) : null}
 
         <g className="map-base">
@@ -526,9 +539,9 @@ export function AreaMap({
             cx={probeXY[0]}
             cy={probeXY[1]}
             r={u(5.6)}
-            fill="var(--violet)"
-            stroke="var(--map-land)"
-            strokeWidth={u(1.3)}
+            fill="#fff"
+            stroke={tone}
+            strokeWidth={u(3)}
           />
         ) : null}
 
@@ -543,7 +556,7 @@ export function AreaMap({
             fontWeight={l.tone === "base" || l.tone === "dropoff" ? 700 : 500}
             fill={
               l.tone === "probe"
-                ? "var(--violet)"
+                ? tone
                 : l.tone === "dropoff"
                   ? "var(--warn)"
                   : "var(--text)"
@@ -612,10 +625,6 @@ export function AreaMap({
         </span>
       </div>
 
-      <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "9px 0 0" }}>
-        Every dot is a town, placed where it is. The circle is how far I travel from the base, measured
-        in a straight line. {copy.coverage.mapCurbNote}
-      </p>
 
       {/*
         Two controls a thumb has to hit on a moving vehicle: both are 44px tall, and the

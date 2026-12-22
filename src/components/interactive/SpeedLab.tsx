@@ -8,9 +8,6 @@ import { copy } from "../../data/copy";
 import { rich } from "../ui/Rich";
 import { Roll } from "../ui/Roll";
 import { LabResultCard } from "./LabConversion";
-import { ThrottleSticker } from "./ThrottleSticker";
-import { EMoto3D } from "../labs/EMoto3D";
-import { usePrefs } from "../../lib/usePrefs";
 import { PartSelect, brandCount, packOption } from "./PartSelect";
 
 const bp = copy.labs.brandPick;
@@ -365,8 +362,6 @@ function verdict(r: SpeedResult): { lead: string; body: string } {
 }
 
 export function SpeedLab() {
-  const prefs = usePrefs();
-  const [throttle] = useLabField("speed", "throttle", 0);
   const [batteryAmps, setBatteryAmps] = useLabField("speed", "batteryAmps", DEFAULTS.batteryAmps);
   const [phaseAmps, setPhaseAmps] = useLabField("speed", "phaseAmps", DEFAULTS.phaseAmps);
   const [limiterMph, setLimiterMph] = useLabField("speed", "limiterMph", DEFAULTS.limiterMph);
@@ -681,25 +676,6 @@ export function SpeedLab() {
         </div>
 
         <div className="lab-col lab-col-results">
-          <div className="speed-pair">
-            <div className="panel-flat lab-well speed-emoto">
-              <div className="lab-well-title">Bike at {Math.round(Number(throttle) || 0)}% twist</div>
-              <EMoto3D
-                spin={Number(throttle) || 0}
-                quality={prefs.quality}
-                label="3D e-moto that rolls with the throttle grip"
-              />
-              <p className="muted lab-setnote">
-                {Number(throttle) > 0
-                  ? `${(((Number(throttle) || 0) * r.topMph) / 100).toFixed(1)} mph at this twist of ${r.topMph.toFixed(1)} mph at full grip.`
-                  : "Twist the grip to roll the bike."}
-              </p>
-            </div>
-            <aside className="speed-rail" aria-label="Throttle">
-              <ThrottleSticker lab="speed" topMph={r.topMph} compact />
-            </aside>
-          </div>
-
           <div
             className="lab-reading"
             style={{
