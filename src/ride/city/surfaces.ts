@@ -11,7 +11,8 @@ export const FACADE_STYLES: FacadeStyle[] = ["brick", "concrete", "glass", "sidi
 export const FACADE_CELLS = 4;
 
 export interface CitySurfaces {
-  facade: Record<FacadeStyle, { map: THREE.Texture; glow: THREE.Texture }>;
+  /** Alpha marks the glass, for `realWindows`. */
+  facade: Record<FacadeStyle, THREE.Texture>;
   asphalt: THREE.Texture;
   paving: THREE.Texture;
   grass: THREE.Texture;
@@ -37,7 +38,7 @@ function rng(seed: number) {
 
 type Ctx = CanvasRenderingContext2D;
 
-export function createCitySurfaces(T: Three): CitySurfaces {
+export function createCitySurfaces(T: Three, fine = true): CitySurfaces {
   const made: THREE.Texture[] = [];
   const sheet = (w: number, h: number, draw: (g: Ctx, w: number, h: number) => void, opts: { repeat?: boolean; data?: boolean } = {}): THREE.Texture => {
     const canvas = document.createElement("canvas");
@@ -82,173 +83,188 @@ export function createCitySurfaces(T: Three): CitySurfaces {
     }
   };
 
-  const N = 512;
-  const C = N / FACADE_CELLS;
-  /** One window: frame, two panes with a sky reflection, sometimes a blind. */
-  const win = (g: Ctx, x: number, y: number, w: number, h: number, frame: string, r: () => number, split: boolean) => {
-    g.fillStyle = "rgba(0,0,0,.42)";
-    g.fillRect(x - 5, y - 5, w + 10, h + 9);
-    g.fillStyle = frame;
-    g.fillRect(x - 3, y - 3, w + 6, h + 6);
-    const sky = g.createLinearGradient(x, y, x + w * 0.4, y + h);
-    const k = r();
-    sky.addColorStop(0, k > 0.5 ? "#5d7890" : "#435a6e");
-    sky.addColorStop(0.45, "#2a3a4a");
-    sky.addColorStop(1, "#18222d");
-    g.fillStyle = sky;
+  /* Wall sheets are drawn on a grid of 256 units a bay, whatever size they are stored at. */
+  const C = 256;
+  const N = C * FACADE_CELLS;
+  const F = fine ? 1024 : 512;
+  type Pane = [number, number, number, number];
+  type Wall = { g: Ctx; panes: Pane[] };
+  /** Glass is only marked here: `realWindows` puts the room and the reflection behind it. */
+  const pane = (q: Wall, x: number, y: number, w: number, h: number) => q.panes.push([x, y, w, h]);
+  const bar = (g: Ctx, c: string, x: number, y: number, w: number, h: number) => {
+    g.fillStyle = c;
     g.fillRect(x, y, w, h);
-    if (r() < 0.45) {
-      g.fillStyle = `rgba(214,206,188,${0.35 + r() * 0.3})`;
-      g.fillRect(x, y, w, h * (0.2 + r() * 0.45));
+  };
+  /** A window set back into the wall: shadow on the reveal, frame, then panes `cols` by `rows`. */
+  const win = (q: Wall, x: number, y: number, w: number, h: number, frame: string, cols: number, rows: number[], t = 7) => {
+    const { g } = q;
+    bar(g, "rgba(0,0,0,.62)", x - 9, y - 11, w + 18, h + 18);
+    bar(g, "rgba(255,255,255,.2)", x + w + 5, y - 4, 4, h + 11);
+    bar(g, frame, x - 5, y - 5, w + 10, h + 10);
+    bar(g, "rgba(0,0,0,.28)", x - 5, y - 5, w + 10, 5);
+    const cw = (w - t * (cols - 1)) / cols;
+    let at = y;
+    const tall = h - t * (rows.length - 1);
+    for (const share of rows) {
+      const rh = tall * share;
+      for (let i = 0; i < cols; i++) pane(q, x + i * (cw + t), at, cw, rh);
+      at += rh + t;
     }
-    g.fillStyle = "rgba(0,0,0,.4)";
-    g.fillRect(x, y, w, 5);
-    g.fillStyle = frame;
-    if (split) g.fillRect(x + w / 2 - 2, y, 4, h);
-    g.fillRect(x, y + h * 0.48, w, 3);
   };
   const cells = (each: (x: number, y: number, r: () => number) => void, seed: number) => {
     const r = rng(seed);
     for (let i = 0; i < FACADE_CELLS; i++) for (let j = 0; j < FACADE_CELLS; j++) each(i * C, j * C, r);
   };
-  const facadeMap = {
-    brick: (g) => {
-      g.fillStyle = "#b9b2aa";
-      g.fillRect(0, 0, N, N);
+  const facadeMap: Record<FacadeStyle, (q: Wall) => void> = {
+    /* Old brick: tall sash windows under stone lintels, a string course every other floor. */
+    brick: (q) => {
+      const { g } = q;
+      bar(g, "#9c958d", 0, 0, N, N);
       const r = rng(3);
-      for (let y = 0; y < N; y += 8)
-        for (let x = (y / 8) % 2 ? -8 : 0; x < N; x += 16) {
-          const k = 205 + r() * 46;
-          g.fillStyle = `rgb(${k},${k - 4 - r() * 8},${k - 8 - r() * 8})`;
-          g.fillRect(x + 1, y + 1, 14, 6);
+      for (let y = 0; y < N; y += 11)
+        for (let x = (y / 11) % 2 ? -15 : 0; x < N; x += 30) {
+          const k = 196 + r() * 56;
+          bar(g, `rgb(${k},${k - 5 - r() * 10},${k - 10 - r() * 10})`, x + 1, y + 1, 28, 9);
         }
-      blotches(g, N, N, 14, 90, "rgba(40,28,20,.16)", 4);
-      cells((x, y, q) => {
-        g.fillStyle = "#e9e4da";
-        g.fillRect(x + 34, y + 21, 60, 10);
-        g.fillRect(x + 32, y + 97, 64, 7);
-        win(g, x + 40, y + 32, 48, 63, "#e6e2d9", q, false);
-        g.fillStyle = "rgba(0,0,0,.25)";
-        g.fillRect(x + 32, y + 104, 64, 4);
+      blotches(g, N, N, 16, 170, "rgba(40,28,20,.2)", 4);
+      cells((x, y, k) => {
+        const [wx, wy, ww, wh] = [x + 74, y + 52, 108, 146];
+        bar(g, "rgba(0,0,0,.3)", wx - 20, wy - 4, ww + 40, 8);
+        bar(g, "#ece6da", wx - 20, wy - 34, ww + 40, 28);
+        bar(g, "#d3ccbe", wx + ww / 2 - 13, wy - 40, 26, 34);
+        win(q, wx, wy, ww, wh, "#e9e4da", 2, [0.5, 0.5], 6);
+        bar(g, "#e6e0d3", wx - 18, wy + wh + 6, ww + 36, 13);
+        bar(g, "rgba(0,0,0,.42)", wx - 18, wy + wh + 19, ww + 36, 7);
+        if (k() < 0.22) {
+          /* A window air conditioner. */
+          bar(g, "#b9bdbf", wx + 14, wy + wh - 34, ww - 28, 36);
+          for (let i = 0; i < 6; i++) bar(g, "rgba(0,0,0,.35)", wx + 20, wy + wh - 28 + i * 5, ww - 40, 2);
+        }
+        if (Math.round(y / C) % 2 === 0) {
+          bar(g, "#ddd6c8", x, y + 1, C, 10);
+          bar(g, "rgba(0,0,0,.35)", x, y + 11, C, 4);
+        }
       }, 5);
     },
-    concrete: (g) => {
-      g.fillStyle = "#e9e6e0";
-      g.fillRect(0, 0, N, N);
-      blotches(g, N, N, 18, 100, "rgba(70,62,52,.14)", 6);
-      cells((x, y, q) => {
-        win(g, x + 14, y + 34, 100, 58, "#3c434b", q, true);
-        g.fillStyle = "rgba(60,54,46,.12)";
-        g.fillRect(x + 14, y + 99, 100, 29);
-        g.fillStyle = "rgba(0,0,0,.3)";
-        g.fillRect(x, y + 126, C, 2);
-        g.fillRect(x, y, 2, C);
+    /* Poured concrete: deep piers, wide windows with a vent light, and a joint at every slab. */
+    concrete: (q) => {
+      const { g } = q;
+      bar(g, "#e2ded6", 0, 0, N, N);
+      blotches(g, N, N, 20, 190, "rgba(70,62,52,.2)", 6);
+      cells((x, y) => {
+        bar(g, "rgba(0,0,0,.12)", x + 30, y, C - 60, C);
+        const f = g.createLinearGradient(x, 0, x + 30, 0);
+        f.addColorStop(0, "rgba(255,255,255,.3)");
+        f.addColorStop(1, "rgba(0,0,0,.12)");
+        g.fillStyle = f;
+        g.fillRect(x, y, 30, C);
+        bar(g, "rgba(0,0,0,.38)", x + 30, y, 7, C);
+        win(q, x + 46, y + 46, C - 92, 138, "#2f353c", 3, [0.24, 0.76], 7);
+        bar(g, "#c9c4ba", x + 34, y + 192, C - 68, 12);
+        bar(g, "rgba(0,0,0,.4)", x + 34, y + 204, C - 68, 5);
+        for (let i = 0; i < 3; i++) bar(g, "rgba(60,54,46,.16)", x + 46 + i * 57, y + 212, 50, 28);
+        bar(g, "rgba(0,0,0,.5)", x, y + 250, C, 5);
+        bar(g, "rgba(255,255,255,.35)", x, y, C, 3);
       }, 7);
     },
-    glass: (g) => {
-      cells((x, y, q) => {
-        const lit = q();
-        const f = g.createLinearGradient(x, y, x + C * 0.5, y + C);
-        f.addColorStop(0, lit > 0.6 ? "#a9c6da" : "#8fb0c8");
-        f.addColorStop(0.6, lit > 0.3 ? "#5f8199" : "#527189");
-        f.addColorStop(1, "#46627a");
+    /* Curtain wall: glass from slab to slab, fins every half bay, a dark panel over each floor edge. */
+    glass: (q) => {
+      const { g } = q;
+      bar(g, "#1c242c", 0, 0, N, N);
+      cells((x, y, k) => {
+        const f = g.createLinearGradient(0, y + 196, 0, y + 250);
+        f.addColorStop(0, "#4a5c6b");
+        f.addColorStop(1, "#2a3640");
         g.fillStyle = f;
-        g.fillRect(x, y, C, C);
-        g.fillStyle = "#33424f";
-        g.fillRect(x, y + 98, C, 30);
-        g.fillStyle = "#cdd6dc";
-        g.fillRect(x, y + 95, C, 4);
-        for (const u of [0, 64]) g.fillRect(x + u, y, 4, C);
+        g.fillRect(x, y + 196, C, 56);
+        for (const u of [0, 128]) {
+          pane(q, x + u + 7, y + 6, 115, 44);
+          pane(q, x + u + 7, y + 55, 115, 136);
+          bar(g, "#8d9ba6", x + u - 4, y, 9, C);
+          bar(g, "#dde5ea", x + u - 4, y, 3, C);
+          bar(g, "rgba(0,0,0,.5)", x + u + 5, y, 3, C);
+        }
+        bar(g, "#9aa7b1", x, y + 50, C, 4);
+        bar(g, "#c3ced6", x, y + 192, C, 5);
+        bar(g, "#9aa7b1", x, y + 251, C, 5);
+        if (k() < 0.12) for (let i = 0; i < 7; i++) bar(g, "rgba(0,0,0,.45)", x + 12, y + 202 + i * 7, C - 24, 3);
       }, 8);
     },
-    siding: (g) => {
-      g.fillStyle = "#f2efe8";
-      g.fillRect(0, 0, N, N);
-      for (let y = 0; y < N; y += 11) {
-        g.fillStyle = "rgba(40,36,30,.26)";
-        g.fillRect(0, y, N, 2);
-        g.fillStyle = "rgba(255,255,255,.5)";
-        g.fillRect(0, y + 2, N, 1);
+    /* Houses: lap siding, white trim and shutters. */
+    siding: (q) => {
+      const { g } = q;
+      bar(g, "#f2efe8", 0, 0, N, N);
+      for (let y = 0; y < N; y += 16) {
+        bar(g, "rgba(40,36,30,.34)", 0, y, N, 3);
+        bar(g, "rgba(255,255,255,.55)", 0, y + 3, N, 2);
       }
-      blotches(g, N, N, 8, 90, "rgba(70,60,44,.1)", 9);
-      cells((x, y, q) => win(g, x + 38, y + 30, 52, 64, "#ffffff", q, true), 10);
+      blotches(g, N, N, 9, 170, "rgba(70,60,44,.12)", 9);
+      cells((x, y, k) => {
+        const [wx, wy, ww, wh] = [x + 82, y + 58, 92, 128];
+        const shutter = ["#33475a", "#3d5644", "#5a2f2c", "#3a3a3e"][Math.floor(k() * 4)];
+        for (const sx of [wx - 42, wx + ww + 14]) {
+          bar(g, shutter, sx, wy - 8, 28, wh + 16);
+          for (let i = 0; i < 13; i++) bar(g, "rgba(0,0,0,.3)", sx + 4, wy + i * 10, 20, 3);
+        }
+        win(q, wx, wy, ww, wh, "#ffffff", 2, [0.25, 0.25, 0.5], 5);
+        bar(g, "#ffffff", wx - 14, wy - 20, ww + 28, 12);
+        bar(g, "#ffffff", wx - 14, wy + wh + 6, ww + 28, 9);
+        bar(g, "rgba(0,0,0,.3)", wx - 14, wy + wh + 15, ww + 28, 5);
+      }, 10);
     },
-    metal: (g) => {
-      for (let x = 0; x < N; x += 16) {
-        const f = g.createLinearGradient(x, 0, x + 16, 0);
-        f.addColorStop(0, "#a9adb0");
+    /* Sheds: ribbed steel with one long band of glazing. */
+    metal: (q) => {
+      const { g } = q;
+      for (let x = 0; x < N; x += 32) {
+        const f = g.createLinearGradient(x, 0, x + 32, 0);
+        f.addColorStop(0, "#94989b");
         f.addColorStop(0.35, "#f2f4f4");
         f.addColorStop(0.7, "#d9dcdd");
-        f.addColorStop(1, "#a4a8ab");
+        f.addColorStop(1, "#8f9396");
         g.fillStyle = f;
-        g.fillRect(x, 0, 16, N);
+        g.fillRect(x, 0, 32, N);
       }
-      blotches(g, N, N, 16, 80, "rgba(96,52,22,.2)", 11);
-      cells((x, y, q) => win(g, x + 10, y + 30, 108, 30, "#5b636a", q, true), 12);
+      blotches(g, N, N, 18, 150, "rgba(96,52,22,.24)", 11);
+      cells((x, y) => {
+        win(q, x + 16, y + 56, C - 32, 62, "#4b5259", 4, [1], 6);
+        bar(g, "rgba(0,0,0,.4)", x, y + 250, C, 4);
+        for (let i = 0; i < 8; i++) bar(g, "rgba(0,0,0,.4)", x + 14 + i * 32, y + 240, 4, 4);
+      }, 12);
     },
-  } as Record<FacadeStyle, (g: Ctx) => void>;
-  /* Street level: glazed bays between stone piers, a sign board above, a low base below. */
-  facadeMap.shop = (g) => {
-    cells((x, y, q) => {
-      const stone = 216 + q() * 14;
-      g.fillStyle = `rgb(${stone},${stone - 4},${stone - 10})`;
-      g.fillRect(x, y, C, C);
-      g.fillStyle = "rgba(0,0,0,.28)";
-      g.fillRect(x, y + 3, C, 2);
-      g.fillStyle = ["#2f3b46", "#5c2f28", "#2c4a3e", "#3d3a36"][Math.floor(q() * 4)];
-      g.fillRect(x + 9, y + 12, C - 18, 18);
-      g.fillStyle = "#23272c";
-      g.fillRect(x + 11, y + 35, C - 22, 80);
-      const f = g.createLinearGradient(x, y + 35, x + 60, y + 115);
-      f.addColorStop(0, "#7d98aa");
-      f.addColorStop(0.5, "#41535f");
-      f.addColorStop(1, "#26313a");
-      g.fillStyle = f;
-      g.fillRect(x + 14, y + 38, 48, 74);
-      g.fillRect(x + 66, y + 38, 48, 74);
-      /* Something in the window. */
-      for (let i = 0; i < 7; i++) {
-        g.fillStyle = `hsla(${q() * 360},28%,${38 + q() * 26}%,.75)`;
-        const h = 8 + q() * 22;
-        g.fillRect(x + 17 + i * 13.5, y + 111 - h, 9, h);
-      }
-      g.fillStyle = "rgba(30,28,26,.55)";
-      g.fillRect(x, y + 121, C, 7);
-    }, 13);
-  };
-  const lights: Record<FacadeStyle, [number, number, number, number, number]> = {
-    /* x, y, w, h of the lit pane in a cell, and how many are lit. */
-    brick: [40, 32, 48, 63, 0.42],
-    concrete: [14, 34, 100, 58, 0.36],
-    glass: [4, 0, 122, 94, 0.4],
-    siding: [38, 30, 52, 64, 0.4],
-    metal: [10, 30, 108, 30, 0.2],
-    shop: [14, 38, 100, 74, 0.62],
+    /* Street level: stone piers, a sign board, big display windows over a tiled base. */
+    shop: (q) => {
+      const { g } = q;
+      cells((x, y, k) => {
+        const stone = 208 + k() * 20;
+        bar(g, `rgb(${stone},${stone - 5},${stone - 12})`, x, y, C, C);
+        for (let i = 1; i < 6; i++) bar(g, "rgba(0,0,0,.16)", x, y + i * 42, C, 2);
+        bar(g, "rgba(0,0,0,.35)", x, y + 6, C, 5);
+        bar(g, "rgba(0,0,0,.5)", x + 14, y + 22, C - 28, 42);
+        bar(g, ["#2f3b46", "#5c2f28", "#2c4a3e", "#3d3a36"][Math.floor(k() * 4)], x + 17, y + 24, C - 34, 36);
+        bar(g, "rgba(255,255,255,.22)", x + 17, y + 24, C - 34, 3);
+        win(q, x + 26, y + 78, C - 52, 142, "#23272c", 2, [0.2, 0.8], 7);
+        bar(g, "#4a443d", x + 18, y + 230, C - 36, 26);
+        for (let i = 0; i < 8; i++) bar(g, "rgba(0,0,0,.3)", x + 18 + i * 27, y + 230, 2, 26);
+      }, 13);
+    },
   };
   const facade = {} as CitySurfaces["facade"];
   FACADE_STYLES.forEach((style, n) => {
-    const map = sheet(N, N, (g) => {
-      facadeMap[style](g);
-      grain(g, N, N, 12, 20 + n);
+    facade[style] = sheet(F, F, (g) => {
+      const q: Wall = { g, panes: [] };
+      g.save();
+      g.scale(F / N, F / N);
+      facadeMap[style](q);
+      g.restore();
+      grain(g, F, F, 12, 20 + n);
+      /* Glass goes in the alpha channel. The wall itself is opaque. */
+      const img = g.getImageData(0, 0, F, F);
+      const k = F / N;
+      for (const [x, y, w, h] of q.panes)
+        for (let j = Math.round(y * k); j < Math.min(F, Math.round((y + h) * k)); j++)
+          for (let i = Math.round(x * k); i < Math.min(F, Math.round((x + w) * k)); i++) img.data[(j * F + i) * 4 + 3] = 128;
+      g.putImageData(img, 0, 0);
     });
-    /* The glow sheet covers twice as many bays and floors, so lit rooms do not line up. */
-    const glow = sheet(256, 256, (g) => {
-      const r = rng(40 + n * 7);
-      const [x, y, w, h, share] = lights[style];
-      const k = 32 / C;
-      g.fillStyle = "#000";
-      g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 8; i++)
-        for (let j = 0; j < 8; j++) {
-          if (r() > share) continue;
-          const warm = r();
-          const b = 0.4 + r() * 0.6;
-          g.fillStyle = warm > 0.25 ? `rgb(${255 * b},${196 * b},${118 * b})` : `rgb(${190 * b},${216 * b},${240 * b})`;
-          g.fillRect(i * 32 + x * k, j * 32 + y * k, w * k, h * k * (r() < 0.3 ? 0.6 : 1));
-        }
-    });
-    glow.repeat.set(0.5, 0.5);
-    facade[style] = { map, glow };
   });
 
   const asphalt = sheet(512, 512, (g, w, h) => {

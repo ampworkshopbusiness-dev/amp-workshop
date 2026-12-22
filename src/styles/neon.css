@@ -95,10 +95,10 @@ html body .awsh-main .door::before { content: ""; position: absolute; inset: 0; 
 .diorama.is-on { opacity: 1; }
 html body .awsh-main .doors { gap: clamp(28px, 4vw, 48px); }
 .doors .doors-ride { display: block; padding: 0; }
-.doors-maps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.doors-maps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
 .doors-maps .door { min-height: 340px; }
 .doors-maps .door .door-text { padding: 20px; }
-.doors-maps .door .door-text strong { font-size: 32px; }
+.doors-maps .door .door-text strong { font-size: 27px; }
 .doors-maps .door .door-text span { font-size: 15.5px; }
 .doors .doors-ride ul { margin-top: 16px; }
 

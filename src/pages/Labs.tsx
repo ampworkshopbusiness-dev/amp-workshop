@@ -37,6 +37,7 @@ function Doors() {
   const [riding, setRiding] = useState<{ choices: BuildChoices; map?: RideMap } | null>(null);
   const maps: { id: RideMap; title: string; body: string; hue: string }[] = [
     { id: "city", title: r.cityTitle, body: r.cityBody, hue: "var(--n-pink)" },
+    { id: "mountain", title: r.mountain.title, body: r.mountain.body, hue: "var(--n-blue)" },
     { id: "drag", title: r.dragTitle, body: r.dragBody, hue: "var(--n-amber)" },
     { id: "course", title: r.courseTitle, body: r.courseBody, hue: "var(--n-green)" },
   ];

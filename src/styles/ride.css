@@ -1227,8 +1227,9 @@
 @media (prefers-reduced-motion: reduce) { .ride-spin-card { animation: none; } }
 
 /* ---- three maps, one row -------------------------------------------------- */
-.ride-maps-inner { width: min(1120px, 100%); }
-.ride-maps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.ride-maps-inner { width: min(1240px, 100%); }
+.ride-maps-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; }
+@media (max-width: 1040px) { .ride-maps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ride-maps-rank { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 12px; width: min(760px, 100%); }
 .ride-maps-rank .drawer { flex: 1 1 220px; }
 .ride-maps-rank .worth { margin-top: 10px; }

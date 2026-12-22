@@ -5,8 +5,9 @@ import { Drawer } from "../components/ui/Drawer";
 import { WorthBadge, WorthBoard, useNetWorth } from "../components/ui/Rating";
 import { Board } from "./course/Board";
 import { BOUNDS, LAP, pointAt } from "./course/layout";
+import { ROAD_ART } from "./mountain/art";
 
-export type RideMap = "city" | "course" | "drag";
+export type RideMap = "city" | "course" | "drag" | "mountain";
 
 /** The real lap, so the drawing can never drift from the track. */
 const TRACK = `M${Array.from({ length: Math.floor(LAP / 4) }, (_, i) => {
@@ -78,6 +79,17 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
           </article>
           <article className="ride-map">
             <svg viewBox="0 0 160 84" aria-hidden="true" className="ride-map-art">
+              <path d="M0 84V58l22-20 16 12 24-32 20 24 18-14 26 26 14-10 20 18v22z" fill="currentColor" opacity=".18" />
+              <path d={ROAD_ART} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinejoin="round" />
+            </svg>
+            <h3>{c.mountain.title}</h3>
+            <p>{c.mountain.body}</p>
+            <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("mountain")}>
+              {c.mountain.go}
+            </button>
+          </article>
+          <article className="ride-map">
+            <svg viewBox="0 0 160 84" aria-hidden="true" className="ride-map-art">
               <path d="M58 84 76 10h8l18 74z" fill="currentColor" opacity=".32" />
               <path d="M80 84V10" stroke="var(--accent)" strokeWidth="1.6" strokeDasharray="9 7" />
               <path d="M58 84 76 10M102 84 84 10" stroke="currentColor" strokeWidth="1.6" opacity=".8" />
@@ -130,6 +142,12 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
             &ldquo;Electric off-road dirt bike&rdquo; by Macai140
           </a>
           , CC BY 4.0. Split, simplified, recolored, new running gear.
+          <br />
+          {c.mountain.creditBefore}{" "}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+            {c.mountain.creditLink}
+          </a>
+          {c.mountain.creditAfter}
         </p>
       </div>
     </div>

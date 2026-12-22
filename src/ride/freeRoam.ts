@@ -92,6 +92,7 @@ import { createPeople } from "./city/people";
 import { buildJunkyard } from "./city/junkyard";
 import { createBikeFleet } from "./npcBikes";
 import { npcBuilds } from "../data/npcBuilds";
+import { realWindows, type WindowLook } from "./city/windows";
 import { BUILDING_KIT, type KitGeo } from "./city/buildingKit";
 
 export {
@@ -165,7 +166,9 @@ export function createFreeWorld(
   /* Selective gloss: painted metal, glass and vehicle finishes take a low roughness so the
      sun and sky lights give them a highlight. Dirt, sand, tyres and most asphalt stay matte. */
   const standard = (color: number, roughness: number, metalness = 0, extra: Record<string, unknown> = {}) => {
-    const m = new T.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+    /* Matte things look the same with the simple light, which a phone draws much faster. */
+    const matte = roughness >= 0.48 && metalness <= 0.12;
+    const m = matte ? new T.MeshLambertMaterial({ color, ...extra }) : new T.MeshStandardMaterial({ color, roughness, metalness, ...extra });
     ownedWorld.push(m);
     return m;
   };
@@ -174,7 +177,7 @@ export function createFreeWorld(
     return g;
   };
 
-  const surfaces = createCitySurfaces(T);
+  const surfaces = createCitySurfaces(T, high);
   const treeKit = createTreeKit(T);
   const carKit = createCarKit(T, trackGeo, surfaces);
   ownedWorld.push(surfaces, treeKit);
@@ -260,50 +263,15 @@ export function createFreeWorld(
     metal: [0xb6c0c4, 0x8aa1b0, 0xc9b897],
     shop: [0xe2dccf, 0xc3bdb2, 0xcdb69c, 0xb4b9bd],
   };
-  /* Every room is its own light: some switch on and off, some have a TV going, and a share of
-     them glow in a neon color instead of warm white. One shader, no extra draw calls. */
-  const liveWindows = (m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial => {
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = cityTime;
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-        {
-          vec2 room = floor(vEmissiveMapUv * 8.0);
-          float a = fract(sin(dot(room, vec2(127.1, 311.7))) * 43758.5453);
-          float b = fract(a * 91.7);
-          float on = 1.0;
-          if (a > 0.72) on = smoothstep(-0.15, 0.15, sin(uTime * (0.12 + b * 0.5) + b * 60.0));
-          if (a < 0.07) on = 0.55 + 0.45 * fract(sin(floor(uTime * 7.0) * 3.7 + b * 50.0) * 91.3);
-          vec3 hue = b < 0.34 ? vec3(1.0, 0.25, 0.62) : b < 0.67 ? vec3(0.2, 0.85, 1.0) : vec3(0.62, 0.4, 1.0);
-          float lum = max(totalEmissiveRadiance.r, totalEmissiveRadiance.b);
-          totalEmissiveRadiance = mix(totalEmissiveRadiance, hue * lum * 1.15, step(0.3, a) * step(a, 0.5)) * on;
-        }`,
-      );
-    };
-    return m;
-  };
-  const facadeMats = {} as Record<FacadeStyle, THREE.MeshStandardMaterial[]>;
-  for (const style of Object.keys(WALLS) as FacadeStyle[]) {
-    const { map, glow } = surfaces.facade[style];
-    const shiny = style === "glass";
-    facadeMats[style] = WALLS[style].map((c) =>
-      liveWindows(tone(
-        standard(c, shiny ? 0.1 : 0.88, shiny ? 0.55 : 0, {
-          map,
-          emissive: 0xffffff,
-          emissiveMap: glow,
-          ...(shiny ? { envMap: surfaces.reflection, envMapIntensity: 0.9 } : {}),
-        }),
-        c,
-        null,
-        0.1,
-      )),
-    );
-  }
+  const windowLook: WindowLook = { time: cityTime, night: { value: 1 }, high: { value: new T.Color() }, low: { value: new T.Color() } };
+  const LIT: Record<FacadeStyle, number> = { brick: 0.36, concrete: 0.34, glass: 0.4, siding: 0.45, metal: 0.24, shop: 0.8 };
+  const facadeMats = {} as Record<FacadeStyle, THREE.MeshLambertMaterial[]>;
+  for (const style of Object.keys(WALLS) as FacadeStyle[])
+    facadeMats[style] = WALLS[style].map((c) => realWindows(tone(lambert(c, { map: surfaces.facade[style] }), c, null, 0.13), windowLook, LIT[style]));
   const roofMats = [0x7a5a4c, 0x5d6168, 0x86705a, 0x4c4a4d].map((c) => tone(lambert(c, { map: surfaces.asphalt }), c));
   const groundBandMats = [0x5a5d62, 0x6e6a63, 0x7a6b5c, 0x4c5762].map((c) => tone(standard(c, 0.6, 0.06), c, null, 0.3));
   const corniceMats = [0xc4beb1, 0x9f9484, 0x8b929a].map((c) => tone(standard(c, 0.76, 0.02), c));
+  const reliefMat = tone(lambert(0xb9b3a7), 0xcfc9bc, null, 0.15);
   const awningMats = [0x9a3b34, 0x2f6b58, 0xb08a2e, 0x35557f, 0x7a3a5e].map((c) => tone(standard(c, 0.8, 0), c, null, 0.4));
   const doorMat = standard(0x141a22, 0.36, 0.35);
   const winMat = standard(0x445a72, 0.09, 0.4, { emissive: 0x1b2837, emissiveIntensity: 0.6 });
@@ -324,12 +292,12 @@ export function createFreeWorld(
   const clockHandMat = basic(0x1a1f26);
   const stadiumMat = lambert(0x8a94a2, { side: T.DoubleSide });
   const fieldMat = tone(lambert(0x1f4a35, { map: surfaces.grass }), 0x7fae5c, 0x2c5f45);
-  const sandMat = lambert(0xb59a6b, { side: T.DoubleSide, flatShading: true });
+  const sandMat = tone(lambert(0xb59a6b, { side: T.DoubleSide, flatShading: true }), 0xb59a6b, null, 0.42);
   kitTrimMat.userData.near = kitTrimDarkMat.userData.near = 130;
   kitGlassMat.userData.near = 170;
   treeKit.leaves.userData.near = treeKit.bark.userData.near = high ? 230 : 130;
-  const sandSmoothMat = lambert(0xcfb482, { map: surfaces.sand });
-  const rampMat = lambert(0xdcb67e, { map: surfaces.sand, side: T.DoubleSide, flatShading: true });
+  const sandSmoothMat = tone(lambert(0xcfb482, { map: surfaces.sand }), 0xcfb482, null, 0.42);
+  const rampMat = tone(lambert(0xdcb67e, { map: surfaces.sand, side: T.DoubleSide, flatShading: true }), 0xdcb67e, null, 0.6);
   const lipMat = lambert(0x6b4a2a);
   const rockMat = lambert(0x7d7568, { flatShading: true });
   const tuftMat = tone(lambert(0x2f5a3a, { side: T.DoubleSide }), 0x7d9450, 0x2b4027);
@@ -464,6 +432,55 @@ export function createFreeWorld(
     }
     const mats = facadeMats[style];
     queue(mats[Math.abs(Math.round(paint)) % mats.length], g);
+  };
+
+  /** The plan of a tower that is not a plain box: corners cut off, or round. */
+  const planOf = (shape: "cut" | "round", w: number, d: number): [number, number][] => {
+    if (shape === "round") return Array.from({ length: 20 }, (_, i) => [(Math.cos((i / 20) * Math.PI * 2) * w) / 2, (Math.sin((i / 20) * Math.PI * 2) * d) / 2]);
+    const c = Math.min(w, d) * 0.2;
+    const [x, z] = [w / 2, d / 2];
+    return [[x, -z + c], [x, z - c], [x - c, z], [-x + c, z], [-x, z - c], [-x, -z + c], [-x + c, -z], [x - c, -z]];
+  };
+  /** Walls standing on `plan`, in at the top by `taper`. `color` makes them a band of neon instead. */
+  const batchPlan = (mat: Mat, plan: [number, number][], x: number, y0: number, z: number, h: number, o: { base?: number; floor?: number; bay?: number; taper?: number; color?: number } = {}): void => {
+    const base = o.base ?? 0;
+    const floors = Math.max(1, Math.round((h - base) / (o.floor ?? 3.5)));
+    const top = o.taper ?? 1;
+    const [pos, nor, uv, idx]: number[][] = [[], [], [], []];
+    let along = Math.floor(hash(seed, Math.round(x * 3), Math.round(z * 3), 733) * 8);
+    const v = (y: number) => (((y - base) / (h - base)) * floors) / FACADE_CELLS;
+    plan.forEach(([ax, az], i) => {
+      const [bx, bz] = plan[(i + 1) % plan.length];
+      const len = Math.hypot(bx - ax, bz - az);
+      const [nx, nz] = [(bz - az) / len, -(bx - ax) / len];
+      const bays = Math.max(1, Math.round(len / (o.bay ?? 3.3)));
+      const n = pos.length / 3;
+      /* Seen from outside, the sheet runs left to right along (nz, -nx), so it starts at b. */
+      for (const [px, pz, u] of [[bx, bz, along], [ax, az, along + bays]]) {
+        pos.push(x + px, y0, z + pz, x + px * top, y0 + h, z + pz * top);
+        nor.push(nx, 0, nz, nx, 0, nz);
+        uv.push(u / FACADE_CELLS, v(0), u / FACADE_CELLS, v(h));
+      }
+      idx.push(n, n + 2, n + 3, n, n + 3, n + 1);
+      along += bays;
+    });
+    const c = pos.length / 3;
+    plan.forEach(([ax, az]) => {
+      pos.push(x + ax * top, y0 + h, z + az * top);
+      nor.push(0, 1, 0);
+      uv.push(0.006, 0.006);
+    });
+    for (let i = 1; i + 1 < plan.length; i++) idx.push(c, c + i + 1, c + i);
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    if (o.color !== undefined) {
+      neonColor.setHex(o.color);
+      g.setAttribute("color", new T.Float32BufferAttribute(pos.map((_, i) => [neonColor.r, neonColor.g, neonColor.b][i % 3]), 3));
+    }
+    g.setIndex(idx);
+    queue(mat, g);
   };
 
   /** Pitched roof with eaves; the ridge runs along the longer side. */
@@ -824,18 +841,16 @@ export function createFreeWorld(
       const night = !day;
       for (const l of cityLights) l.visible = night;
       for (const t of tones) t.mat.color.copy(day ? t.day : t.night);
-      for (const list of Object.values(facadeMats))
-        for (const m of list) {
-          m.emissiveIntensity = day ? 0 : 1.25;
-          m.envMapIntensity = day ? 0.9 : 0.1;
-        }
+      windowLook.night.value = day ? 0 : 1;
+      windowLook.high.value.copy(u.topColor.value);
+      windowLook.low.value.copy(u.horizonColor.value).lerp(u.glowColor.value, day ? 0 : 0.18);
       carKit.setNight(!day);
       for (const n of nightOnly) n.visible = !day;
       stars.visible = !day && !rain;
       moon.visible = !day && !rain;
       skylineMat.color.setHex(day ? 0x9db4c6 : 0x160e2c);
-      fillLight.intensity = day ? 0.35 : 0.14;
-      bounceLight.intensity = day ? 0.2 : 0.12;
+      fillLight.intensity = day ? 0.35 : 0.07;
+      bounceLight.intensity = day ? 0.2 : 0.08;
       const f = day ? fogDay : fogNight;
       scene.fog = new T.Fog(day && rain ? 0x98a2aa : f.color, rain ? f.near * 0.7 : f.near, f.far);
     };
@@ -1659,11 +1674,40 @@ export function createFreeWorld(
     /* Shops have a tall stone ground floor, sheds a low plinth, houses just a footing. */
     const band = homes ? 0.3 : kind === "industrial" ? 1 : 4.2;
     const layout = homes ? { base: 0, floor: 3, bay: 3.2 } : kind === "industrial" ? { base: 1, floor: 4.4, bay: 4.2 } : { base: 4.4, floor: 3.5, bay: 3.3 };
-    batchFacade(style, paint, w, h, d, px, y0, pz, layout);
+    const wallMat = facadeMats[style][Math.abs(Math.round(paint)) % facadeMats[style].length];
+    /* Towers rise from a square podium in one of a few shapes. */
+    const form = hash(seed, Math.round(pz), Math.round(px), 757);
+    const shape = h > 30 && kind !== "industrial" ? (form < 0.3 ? "cut" : form < 0.5 ? "round" : null) : null;
+    const PODIUM = 7.9;
+    const plan = shape ? planOf(shape, w * 0.97, d * 0.97) : null;
+    const taper = form > 0.2 && form < 0.4 ? 0.84 : 1;
+    if (plan) {
+      batchFacade(style, paint, w, PODIUM, d, px, y0, pz, layout);
+      batchBox(corniceMats[mi % corniceMats.length], w + 0.4, 0.4, d + 0.4, px, y0 + PODIUM + 0.2, pz);
+      batchPlan(wallMat, plan, px, y0 + PODIUM, pz, h - PODIUM, { taper });
+    } else batchFacade(style, paint, w, h, d, px, y0, pz, layout);
+    if (!plan && !homes && kind !== "industrial" && h > 12) {
+      /* Relief on the plain ones: stone piers up concrete, a ledge every few floors on brick, slab edges on glass. */
+      const ledge = corniceMats[(mi + 1) % corniceMats.length];
+      if (style === "concrete") {
+        for (const [span, dep, ox] of [[w, d, true], [d, w, false]] as const) {
+          const bays = Math.max(1, Math.round(span / 3.3));
+          for (let i = 0; i <= bays; i += h > 40 ? 2 : 1)
+            for (const s of [-1, 1]) {
+              const u = (i / bays - 0.5) * (span - 0.4);
+              batchBox(reliefMat, ox ? 0.42 : 0.5, h - 4.4, ox ? 0.5 : 0.42, px + (ox ? u : s * (dep / 2 + 0.1)), y0 + 4.4 + (h - 4.4) / 2, pz + (ox ? s * (dep / 2 + 0.1) : u));
+            }
+        }
+      } else {
+        const step = style === "glass" ? 14 : 7;
+        for (let y = 4.4 + step; y < h - 4; y += step) batchBox(style === "glass" ? poleMat : ledge, w + 0.44, style === "glass" ? 0.3 : 0.36, d + 0.44, px, y0 + y, pz);
+      }
+    }
     const lip = homes ? 0.08 : 0.3;
     if (band > 4) batchFacade("shop", paint, w + lip, band, d + lip, px, y0, pz, { floor: band, bay: 4.4 });
     else batchBox(groundBandMats[mi % groundBandMats.length], w + lip, band, d + lip, px, y0 + band / 2, pz);
     if (homes) batchGable(style, paint, roof, w, d, px, y0 + h, pz);
+    else if (plan) batchPlan(corniceMats[mi % corniceMats.length], planOf(shape as "cut", w * 1.0, d * 1.0), px, y0 + h, pz, 0.5, { taper: 1 });
     else batchBox(corniceMats[mi % corniceMats.length], w + 0.55, 0.46, d + 0.55, px, y0 + h + 0.22, pz);
     groundSkirt(px, pz, w + lip, d + lip);
     const rSeed = hash(seed, bx0, bz0, 68);
@@ -1678,8 +1722,9 @@ export function createFreeWorld(
         tw *= 0.68;
         td *= 0.68;
         const th = t === 0 ? h * 0.2 : h * 0.13;
-        batchFacade(style, paint, tw, th, td, px, ty, pz);
-        batchBox(corniceMats[(mi + 1) % corniceMats.length], tw + 0.4, 0.34, td + 0.4, px, ty + th + 0.12, pz);
+        if (shape) batchPlan(wallMat, planOf(shape, tw * taper, td * taper), px, ty, pz, th, { taper: t === tiers - 1 ? 0.7 : 1 });
+        else batchFacade(style, paint, tw, th, td, px, ty, pz);
+        if (!shape) batchBox(corniceMats[(mi + 1) % corniceMats.length], tw + 0.4, 0.34, td + 0.4, px, ty + th + 0.12, pz);
         ty += th;
       }
       batchBox(poleMat, 0.3, 9, 0.3, px, ty + 4.5, pz);
@@ -1687,10 +1732,14 @@ export function createFreeWorld(
         /* Neon: lit corners or rings on the tower, a hanging sign, and a screen on the big ones. */
         const c1 = NEON[Math.floor(pick * 997) % NEON.length];
         const c2 = NEON[(Math.floor(pick * 997) + 2) % NEON.length];
-        if (pick < 0.62) {
+        if (pick < 0.62 && !plan) {
           for (const ex of [-1, 1]) for (const ez of [-1, 1]) if ((ex > 0) === (ez > 0) || h > 50) glow(c1, 0.34, h - 7, 0.34, px + ex * (w / 2 + 0.05), y0 + 4 + h / 2, pz + ez * (d / 2 + 0.05));
         }
-        for (let y = h > 60 ? h * 0.35 : h; y <= h; y += h * 0.325) glow(c2, w + 0.7, 0.32, d + 0.7, px, y0 + y - 0.7, pz);
+        for (let y = h > 60 ? h * 0.35 : h; y <= h; y += h * 0.325) {
+          const k = 1 - (1 - taper) * Math.max(0, (y - PODIUM) / (h - PODIUM));
+          if (shape) batchPlan(neonMat, planOf(shape, (w * 0.97 + 0.5) * k, (d * 0.97 + 0.5) * k), px, y0 + y - 0.86, pz, 0.32, { color: c2 });
+          else glow(c2, w + 0.7, 0.32, d + 0.7, px, y0 + y - 0.7, pz);
+        }
         const f = Math.floor(pick * 41) % 4;
         const nx = f === 0 ? 1 : f === 1 ? -1 : 0;
         const nz = f === 2 ? 1 : f === 3 ? -1 : 0;
@@ -1698,7 +1747,7 @@ export function createFreeWorld(
         const bladeH = Math.min(15, h * 0.42);
         neonCard("blade", Math.floor(pick * 883), 2.3, bladeH * 0.95, 0.35, px + nx * (hw + 1.4) + (nx ? 0 : w * 0.34), y0 + 6.4 + bladeH / 2, pz + nz * (hw + 1.4) + (nx ? d * 0.34 : 0), nx ? 0 : Math.PI / 2);
         neonPool(c1, px + nx * (hw + 3), y0 + 0.2, pz + nz * (hw + 3), 17);
-        if (h > 44) {
+        if (h > 44 && !plan) {
           const sw = Math.min(nx ? d : w, 13) * 0.86;
           neonCard("board", Math.floor(pick * 727), sw, sw / 3.4, 0.3, px + nx * (hw + 0.25), y0 + Math.min(h * 0.55, 32), pz + nz * (hw + 0.25), nx ? (nx * Math.PI) / 2 : nz > 0 ? 0 : Math.PI);
         }

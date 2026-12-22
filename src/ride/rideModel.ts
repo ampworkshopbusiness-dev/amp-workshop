@@ -526,6 +526,13 @@ export function wallAhead(
   return null;
 }
 
+/** What a long grade does to the bike: slower up, quicker down. `grade` is rise over run. */
+export function gradeSpec(spec: RideSpec, grade: number): RideSpec {
+  const g = Math.max(-0.12, Math.min(0.12, grade));
+  const k = g > 0 ? 1 - g * 2 : 1 - g * 1.4;
+  return { ...spec, topSpeedMph: spec.topSpeedMph * k, topSpeedMps: spec.topSpeedMps * k, accelMps2: spec.accelMps2 * (1 - g * 2.5) };
+}
+
 /** Slope under the wheels along the heading, radians, nose up positive. */
 export function groundPitch(x: number, z: number, fx: number, fz: number, height: HeightAt): number {
   const reach = 0.6;
