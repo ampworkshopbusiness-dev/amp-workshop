@@ -533,7 +533,10 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
     outOfBounds: (x, z) => x < BOUNDS.minX + 0.5 || x > BOUNDS.maxX - 0.5 || z < BOUNDS.minZ + 0.5 || z > BOUNDS.maxZ - 0.5,
     heightAt: courseHeight,
     surfaceAt: (x, z): SurfaceKind => (onTrack(x, z) ? "dirt" : "grass"),
-    sampleMinimap: () => ({ roads: [], bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
+    sampleMinimap: () => ({ roads: Array.from({ length: Math.ceil(LAP / 5) }, (_, i) => {
+      const [a, b] = [pointAt(i * 5), pointAt(Math.min(LAP, (i + 1) * 5))];
+      return { x1: a.x, z1: a.z, x2: b.x, z2: b.z };
+    }), bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
     obstaclesNear: (x, z, r) => obstacles.filter((o) => Math.abs(o.x - x) < r + o.r && Math.abs(o.z - z) < r + o.r),
     trafficNear: () => [],
     setTrafficDensity: () => {},

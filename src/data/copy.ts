@@ -508,6 +508,7 @@ export const copy = {
       cityTitle: "City free roam",
       cityBody: "Avenues, tunnels and traffic. Find parts, run jobs and finish the dailies.",
       cityCta: "Ride the city",
+      mapLabel: "Map of what is around you",
       mountain: {
         title: "Highway 9",
         body: "The real road from Saratoga up to Skyline, at full size. 7 miles of bends through the redwoods.",

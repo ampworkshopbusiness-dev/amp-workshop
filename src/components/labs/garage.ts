@@ -110,6 +110,7 @@ const TANK: Vec[] = [[-0.09, 0.85, 0.1], [0, 0.862, 0.1], [0.09, 0.87, 0.098], [
 const LAMP = /^ub_(headlight\w*|baja_\w+|bar_(body|bezel|optic|led|lens))$/;
 
 const CHAIN = /^ub_chain$/;
+const MID_MOTOR = /^ub_(motor$|motor_(cover|fin|terminal|gearcase|shaft|nut|casebolt)|sprocket_drive$|hub_motor$|hub_motor_cap$|cable_phase)/;
 const COVER = /^ub_fair_medium$/;
 /** Nut off one side, axle out of the other, then the wheel rolls clear. */
 const frontOff = (a: number, b: number): Move[] => {
@@ -151,15 +152,15 @@ function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean, resized = fals
             axis: z,
           }
         : {
-            body: /^ub_(motor$|motor_fin|motor_terminal|hub_motor$|cable_phase)/,
+            body: MID_MOTOR,
             moves: [
-              { of: /^ub_(motor_cover|motor_bolts|hub_motor_cap)$/, path: [[0, 0, 0.12], [0.3, 0.06, 0.34]], when: [0, 0.36] },
-              { of: CHAIN, path: [[0, 0, 0.044]], when: [0.3, 0.5], off: "front" },
-              { of: /^ub_sprocket_drive$/, path: [[0, 0, 0.2]], when: [0.42, 0.68] },
-              { of: /^ub_(motor$|motor_fin|motor_terminal|hub_motor$|cable_phase)/, path: [[0, -0.03, 0], [0, -0.03, 0.46]], when: [0.6, 1] },
+              { of: /^ub_motor_bolts$/, path: [[0, 0, 0.12], [0.3, 0.06, 0.34]], when: [0, 0.3] },
+              { of: CHAIN, path: [[0, 0, 0.044]], when: [0.24, 0.5], off: "front" },
+              /* The small sprocket is on the motor's own shaft, so the two come out as one piece. */
+              { of: MID_MOTOR, path: [[0, -0.03, 0], [0, -0.03, 0.46]], when: [0.52, 1] },
             ],
             secs: 2.2,
-            screws: circle(-0.058, 0.393, 0.082, 0.147, 6),
+            screws: circle(-0.058, 0.393, 0.07, 0.07, 6),
             axis: z,
           };
     case "controller":

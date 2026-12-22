@@ -126,7 +126,6 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const roadMat = lambert({ map: roadTex });
   roadMat.userData.wet = 1;
   const vergeMat = lambert({ map: dirtTex, vertexColors: true, side: T.DoubleSide });
-  vergeMat.userData.wet = 0.2;
   const hillMat = lambert({ map: dirtTex, vertexColors: true });
   const steelMat = own(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.5, side: T.DoubleSide }));
 
@@ -229,6 +228,28 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     return own(s.build(T));
   };
   const redwood = cone([[8, 2.5, 5], [11, 2.6, 5.5], [14.5, 2.3, 5.5], [18, 1.9, 5.5], [21.5, 1.4, 6]], [0.5, 24], [0.1, 0.2, 0.09]);
+  const kitTall = high;
+  /* Close up: a tall bare trunk with feathered boughs from a third of the way up. */
+  const boughs = own(kit.parts.pine.leaves.clone().scale(1.7, 2.35, 1.7).translate(0, 5.4, 0));
+  const lower = own(kit.parts.pine.leaves.clone().rotateY(1.3).scale(1.45, 1.1, 1.45).translate(0, 3.6, 0));
+  const trunk = cone([], [0.52, 25], [0, 0, 0]);
+  /* Sword fern: a clump of arching fronds. */
+  const fern = (() => {
+    const s = new Sheet();
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * 6.2832 + (i % 2) * 0.3;
+      const [c, n] = [Math.cos(a), Math.sin(a)];
+      const long = 0.75 + (i % 3) * 0.16;
+      const p = (t: number, w: number): RGB => [c * long * t - n * w, Math.sin(t * 2.3) * 0.62 * long, n * long * t + c * w];
+      for (let k = 0; k < 3; k++) {
+        const [t0, t1] = [k / 3, (k + 1) / 3];
+        const [w0, w1] = [0.075 * Math.sin(0.5 + t0 * 2.5), 0.075 * Math.sin(0.5 + t1 * 2.5)];
+        const g = 0.6 + t0 * 0.5;
+        s.quad(p(t0, -w0), p(t0, w0), p(t1, w1), p(t1, -w1), undefined, [0.1 * g, 0.24 * g, 0.07 * g]);
+      }
+    }
+    return own(s.build(T));
+  })();
   const oak = cone([[2.2, 3, 3.6], [3.6, 2.6, 3.2]], [0.26, 4], [0.17, 0.23, 0.08]);
   const farMat = own(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
 
@@ -418,7 +439,24 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const near = trees.filter((t) => t.near && t.kind === "oak" && high);
     stand(near, kit.parts.oak.bark, kit.bark, 1.2);
     stand(near, kit.parts.oak.leaves, kit.leaves, 1.2);
-    stand(trees.filter((t) => t.kind === "redwood"), redwood, farMat, 1);
+    const tall = trees.filter((t) => t.kind === "redwood");
+    const close = tall.filter((t) => t.near && kitTall);
+    stand(close, trunk, farMat, 1);
+    stand(close, boughs, kit.leaves, 1);
+    stand(close, lower, kit.leaves, 1);
+    stand(tall.filter((t) => !close.includes(t)), redwood, farMat, 1);
+    /* Ferns under the trees, thinning out as the hill dries near the top. */
+    const ferns: typeof trees = [];
+    for (let k = 0; k < (high ? 190 : 80) * (s0 / map.length < 0.62 ? 1 : 0.3); k++) {
+      const n = (index * 977 + k * 131) % 10007;
+      const u = (n * 0.6180339) % 1;
+      const w = (n * 0.7548776) % 1;
+      const d = (k % 2 ? 1 : -1) * (HALF_WIDTH + SHOULDER + 0.9 + w * w * 13);
+      const p = map.pointAt(s0 + u * (s1 - s0), d);
+      if (map.legs(p.x, p.z).some((l) => Math.abs(l.d) < HALF_WIDTH + SHOULDER + 0.6)) continue;
+      ferns.push({ x: p.x, z: p.z, y: map.heightAt(p.x, p.z) + 0.08, k: 0.55 + ((n * 0.37) % 1) * 0.55, yaw: n % 6.28, kind: "oak", near: true });
+    }
+    stand(ferns, fern, farMat, 1);
     stand(trees.filter((t) => t.kind === "oak" && !(t.near && high)), oak, farMat, 1.15);
     return { group, geos };
   };
@@ -585,6 +623,14 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const spawn = startOf(map, "village");
   stream(spawn.x, spawn.z, true);
   let clock = Number.NaN;
+  const line = Array.from({ length: Math.floor(map.length / 8) }, (_, i) => {
+    const [a, b] = [map.pointAt(i * 8), map.pointAt((i + 1) * 8)];
+    return { x1: a.x, z1: a.z, x2: b.x, z2: b.z };
+  });
+  const spurs = map.sides.map((r) => {
+    const p = map.pointAt(r.s);
+    return { x1: p.x, z1: p.z, x2: p.x + Math.sin(r.yaw) * 34, z2: p.z - Math.cos(r.yaw) * 34 };
+  });
   const near = (x: number, z: number): Obstacle[] => {
     const spot = map.locate(x, z);
     if (!spot) return [];
@@ -617,7 +663,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     outOfBounds: map.outOfBounds,
     heightAt: (x, z) => map.heightAt(x, z),
     surfaceAt: (x, z) => map.surfaceAt(x, z),
-    sampleMinimap: () => ({ roads: [], bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
+    sampleMinimap: () => ({ roads: line, bridges: spurs, tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
     obstaclesNear: (x, z, r) => near(x, z).filter((t) => Math.abs(t.x - x) < r + t.r && Math.abs(t.z - z) < r + t.r),
     trafficNear: (x, z, r): TrafficNear[] =>
       cars

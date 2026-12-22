@@ -174,6 +174,10 @@ const REQUIRED = [
 /* Centres of the real mountings (metres). Scaling a swapped part about its own centre
    keeps it seated in the frame. */
 const MOTOR_C = [-0.058, 0.393] as const;
+/** Where a mid-drive's output shaft comes out: low on the chain side, so the chain passes under the pivot. */
+const MOTOR_OUT = { x: -0.08, y: 0.347, r: 0.035 };
+/** The motor stops here on the chain side, which leaves room for its gearcase and sprocket. */
+const MOTOR_FACE = 0.054;
 const CONTROLLER_C = [-0.112, 0.762] as const;
 const CHAIN_Z = 0.079;
 /** From here up a motor is drawn as a high-power unit. */
@@ -233,6 +237,9 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
      bare silver with the usual yellow, green and blue. */
   const watts = plan.kit.watts;
   const strong = watts >= STRONG_WATTS;
+  /** 0 for the smallest motor to 1 for the biggest, by power on a log scale. */
+  const big = clamp(Math.log(watts / 500) / Math.log(20000 / 500), 0, 1);
+  const motorSize = 0.8 + big * 0.3;
   const mPhases = (strong ? [0xff6a13, 0xff6a13, 0xff6a13] : [0xe8b420, 0x3fa65c, 0x2f73d0]).map((hex) => finish({ part: "controller", hex, metal: 0.05, rough: 0.5 }));
   const mTire = finish({ part: "wheels", ...RUBBER });
   const mTread = finish({ part: "wheels", hex: 0x1d2024, metal: 0, rough: 0.95 });
@@ -343,6 +350,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   for (const [key, spec] of Object.entries(FIXED_PARTS)) {
     if (key === "headlight" && lamp !== "stock") continue;
     if (drawn && key.startsWith("caliper_")) continue;
+    /* That casting only held a separate drive sprocket. A mid-drive carries its own. */
+    if (key === "gearcase" && plan.kit.kind === "mid") continue;
     if (key.startsWith("shock_") && shockLook.kind === "air" && (key === "shock_spring" || key === "shock_collar")) continue;
     if (key === "seat") {
       const map = seatTexture(T, looks.seatId);
@@ -361,6 +370,16 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     }
     const laced = key.startsWith("rim_") ? colorOf(rimColors, looks.rimColorId) : key.startsWith("spokes_") ? colorOf(spokeColors, looks.spokeColorId) : null;
     const mat = laced !== null ? coat("wheels", wheelFinish, laced, false) : dark && DARKENED.test(key) ? finish({ ...spec, hex: 0x0e0f12, metal: 0.1, rough: 0.85 }) : finish(key === "shock_spring" && shockLook.spring !== undefined ? { ...spec, hex: shockLook.spring } : spec, OPEN_SHELLS.has(key));
+    if (key === "trim" && plan.kit.kind === "mid") {
+      /* The lower cover is open on the chain side, so the motor face and the chain show. */
+      const r = 0.101 * motorSize + 0.009;
+      const hole: [number, number][] = [[-0.26, 0.405], [-0.26, 0.285]];
+      for (let a = -100; a <= 100; a += 10) hole.push([MOTOR_C[0] + Math.cos((a * Math.PI) / 180) * r, MOTOR_C[1] + Math.sin((a * Math.PI) / 180) * r]);
+      const cut = cutOpening(T, geos.trim, hole, 0.02);
+      target.trackGeometry(cut);
+      meshOf("trim", mat, spots[spec.at], spec.part, cut);
+      continue;
+    }
     /* The seat never takes a highlight or accent colour - its sides stay dark vinyl. */
     if (key === "seat") mat.userData.fixedColor = true;
     if (key === "axle_f" || key === "axle_r") {
@@ -491,18 +510,39 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const isHub = kit.kind !== "mid";
   const mCase = finish({ part: "motor", ...(strong ? { hex: 0x15171b, metal: 0.7, rough: 0.38 } : { hex: 0xb9c0c9, metal: 0.9, rough: 0.34 }) });
   const mBrand = finish({ part: "motor", ...(strong ? { hex: 0x24272d, metal: 0.75, rough: 0.3 } : { hex: 0xd3d8de, metal: 0.9, rough: 0.25 }) });
-  /** 0 for the smallest motor to 1 for the biggest, by power on a log scale. */
-  const big = clamp(Math.log(watts / 500) / Math.log(20000 / 500), 0, 1);
   if (isHub) {
     /* The spokes fix a hub's diameter, so a stronger one is wider instead. */
     for (const [key, m] of [["hub_motor", mCase], ["hub_motor_cap", mBrand]] as const) onWheel(meshOf(key, m, rearWheel, "motor"), true, fitInside(fits[1], 0.124 * FRAME_SCALE)).scale.z = 0.72 + big * 0.4;
   } else {
-    const k = 0.8 + big * 0.3;
+    const k = motorSize;
     const deep = 0.8 + big * 0.26;
+    /* Flush on the chain side; a stronger motor grows out of the other. */
+    const wide = (0.134 * deep + MOTOR_FACE) / 0.268;
+    const side = (MOTOR_FACE - 0.134 * deep) / 2;
     for (const [key, m] of [["motor", mCase], ["motor_cover", mBrand], ["motor_bolts", finish({ part: "motor", ...BARE_STEEL })]] as const) {
       const mesh = meshOf(key, m, root, "motor");
-      mesh.scale.set(k, k, deep);
-      mesh.position.set(MOTOR_C[0] * (1 - k), MOTOR_C[1] * (1 - k), 0);
+      mesh.scale.set(k, k, wide);
+      mesh.position.set(MOTOR_C[0] * (1 - k), MOTOR_C[1] * (1 - k), side);
+    }
+    /* The reduction gearcase on the chain side, and the output shaft the small sprocket sits on. */
+    const [ax, ay, ar] = [MOTOR_C[0], MOTOR_C[1], 0.062 * k];
+    const [bx, by, br] = [MOTOR_OUT.x, MOTOR_OUT.y, 0.043];
+    const lie = Math.atan2(by - ay, bx - ax);
+    const open = Math.acos(clamp((ar - br) / Math.hypot(bx - ax, by - ay), -1, 1));
+    const pear = new T.Shape();
+    pear.absarc(ax, ay, ar, lie + open, lie - open + Math.PI * 2, false);
+    pear.absarc(bx, by, br, lie - open, lie + open, false);
+    const caseGeo = new T.ExtrudeGeometry(pear, { depth: 0.014, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: high ? 3 : 1, curveSegments: high ? 24 : 10 });
+    const shaftGeo = new T.CylinderGeometry(0.011, 0.011, 0.036, high ? 20 : 10).rotateX(Math.PI / 2);
+    const nutGeo = new T.CylinderGeometry(0.0165, 0.0165, 0.007, 6).rotateX(Math.PI / 2);
+    const boltGeo = new T.CylinderGeometry(0.0042, 0.0042, 0.006, 6).rotateX(Math.PI / 2);
+    for (const g of [caseGeo, shaftGeo, nutGeo, boltGeo]) target.trackGeometry(g);
+    meshOf("motor_gearcase", mCase, root, "motor", caseGeo).position.z = MOTOR_FACE - 0.004;
+    meshOf("motor_shaft", mChain, root, "motor", shaftGeo).position.set(bx, by, MOTOR_FACE + 0.02);
+    meshOf("motor_nut", mHardware, root, "motor", nutGeo).position.set(bx, by, CHAIN_Z + 0.0065);
+    for (const q of [-1.9, -1.1, 0, 1.1, 1.9]) {
+      const a = lie + Math.PI + q;
+      meshOf("motor_casebolt", mHardware, root, "motor", boltGeo).position.set(ax + Math.cos(a) * (ar - 0.008), ay + Math.sin(a) * (ar - 0.008), MOTOR_FACE + 0.014);
     }
     if (strong) {
       /* Cooling fins round the case, and an orange terminal block where the leads land. */
@@ -510,8 +550,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       const block = new T.BoxGeometry(0.056, 0.026, 0.05);
       target.trackGeometry(fin);
       target.trackGeometry(block);
-      for (const z of [-0.075, -0.045, 0.02, 0.045]) meshOf("motor_fin", mCase, root, "motor", fin).position.set(MOTOR_C[0], MOTOR_C[1], z * deep);
-      meshOf("motor_terminal", mPhases[0], root, "motor", block).position.set(-0.112, 0.468 + (k - 1) * 0.08, 0.072);
+      for (const z of [-0.075, -0.045, 0.02, 0.045]) meshOf("motor_fin", mCase, root, "motor", fin).position.set(MOTOR_C[0], MOTOR_C[1], z * wide + side);
+      meshOf("motor_terminal", mPhases[0], root, "motor", block).position.set(-0.112, 0.468 + (k - 1) * 0.08, 0.02);
     }
   }
 
@@ -556,7 +596,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   /* The rear sprocket is drawn at the size picked, against the 44-tooth original. */
   const teeth = sprocketChoices.find((q) => q.id === choices.sprocketId)?.teeth ?? stockSprocket.rear;
   const gear = isHub ? 1 : clamp(teeth / stockSprocket.rear, 0.85, 1.3);
-  const drive = isHub ? { x: bb.x, y: bb.y, r: 0.084 } : { x: -0.235, y: 0.42, r: 0.040 };
+  const drive = isHub ? { x: bb.x, y: bb.y, r: 0.084 } : MOTOR_OUT;
   /* Whatever the tooth count, it has to clear the road on a small wheel. */
   const ring = gear * Math.min(1, (fits[1].radius - 0.03) / (0.115 * FRAME_SCALE * gear));
   const rearR = 0.110 * ring;
@@ -571,8 +611,11 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     const spin = new T.Group();
     spin.position.set(drive.x, drive.y, 0);
     root.add(spin);
-    const small = meshOf("sprocket_drive", mAlloy, spin, "wheels");
-    small.position.set(-drive.x, -drive.y, 0);
+    const small = meshOf("sprocket_drive", mAlloy, spin, "motor");
+    /* The model's own sprocket is drawn at (-0.235, 0.42) with a 40 mm pitch radius. */
+    const fit = drive.r / 0.04;
+    small.scale.set(fit, fit, 1);
+    small.position.set(0.235 * fit, -0.42 * fit, 0);
     small.onBeforeRender = () => {
       spin.rotation.z = (rearWheel.rotation.z * rearR) / drive.r;
     };
@@ -618,7 +661,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     addCable(
       isHub
         ? [...lead, [-0.215 + o, 0.60, 0.068], [-0.26, 0.535 + o * 0.6, 0.064], [-0.36, 0.545 + o * 0.6, 0.092], [-0.47, 0.482 + o * 0.6, 0.096], [-0.62, 0.392 + o * 0.6, 0.096], [-0.640, 0.330, 0.108]]
-        : [...lead, [-0.168 + o, 0.62, 0.064], [-0.136 + o, 0.54, 0.068], [-0.100 + o, 0.462, 0.072]],
+        : [...lead, [-0.168 + o, 0.62, 0.064], [-0.136 + o, 0.54, 0.05], [-0.100 + o, 0.458, 0.018]],
       strong ? 0.0075 : 0.0044, mPhases[i], root, "controller", `ub_cable_phase_${i + 1}`,
     );
   }
@@ -767,6 +810,53 @@ function splitAxle(T: Three, geo: THREE.BufferGeometry, x: number): THREE.Buffer
     g.setIndex(list);
     return g;
   });
+}
+
+/**
+ * Cuts a clean opening through whatever lies at z > `from`: a triangle that crosses the outline is
+ * split along it. `outline` is convex and runs counter-clockwise.
+ */
+function cutOpening(T: Three, geo: THREE.BufferGeometry, outline: [number, number][], from: number): THREE.BufferGeometry {
+  const names = Object.keys(geo.attributes);
+  const sizes = names.map((n) => geo.getAttribute(n).itemSize);
+  const out: number[][] = names.map(() => []);
+  type Corner = number[][];
+  const corner = (v: number): Corner => names.map((n, a) => Array.from({ length: sizes[a] }, (_, i) => geo.getAttribute(n).getComponent(v, i)));
+  const at = names.indexOf("position");
+  const blend = (a: Corner, b: Corner, t: number): Corner => a.map((list, k) => list.map((q, i) => q + (b[k][i] - q) * t));
+  const keep = (poly: Corner[]) => {
+    for (let i = 1; i + 1 < poly.length; i++) for (const c of [poly[0], poly[i], poly[i + 1]]) c.forEach((list, k) => out[k].push(...list));
+  };
+  const total = geo.index ? geo.index.count : geo.getAttribute("position").count;
+  for (let i = 0; i < total; i += 3) {
+    let poly = [0, 1, 2].map((k) => corner(geo.index ? geo.index.getX(i + k) : i + k));
+    if (poly.some((c) => c[at][2] < from)) {
+      keep(poly);
+      continue;
+    }
+    for (let e = 0; e < outline.length && poly.length; e++) {
+      const [ax, ay] = outline[e];
+      const [bx, by] = outline[(e + 1) % outline.length];
+      const side = (c: Corner) => (bx - ax) * (c[at][1] - ay) - (by - ay) * (c[at][0] - ax);
+      const [inner, outer]: [Corner[], Corner[]] = [[], []];
+      poly.forEach((c, k) => {
+        const d = poly[(k + 1) % poly.length];
+        const [p, q] = [side(c), side(d)];
+        (p >= 0 ? inner : outer).push(c);
+        if (p >= 0 !== q >= 0) {
+          const m = blend(c, d, p / (p - q));
+          inner.push(m);
+          outer.push(m);
+        }
+      });
+      keep(outer);
+      poly = inner;
+    }
+  }
+  const g = new T.BufferGeometry();
+  names.forEach((n, k) => g.setAttribute(n, new T.Float32BufferAttribute(out[k], sizes[k])));
+  g.computeBoundingSphere();
+  return g;
 }
 
 /** A small painted sky and floor for chrome to mirror. */

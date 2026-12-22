@@ -85,6 +85,7 @@ import { CITY_BOUND, blockIndex, blockPlan, inTunnel, keepCameraInTunnel } from 
 import { createRideAudio, type RideAudio } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
 import { copy } from "../data/copy";
+import { createMinimap, type Blip } from "./minimap";
 import { climbBest, keepClimb } from "./mountain/best";
 import { STARTS, goesDown, newClimb, startOf, stepClimb, type StartId } from "./mountain/layout";
 import type { MountainWorld } from "./mountain/world";
@@ -442,6 +443,7 @@ function Ride({
   const climbRef = useRef(climbFrom);
   climbRef.current = climbFrom;
   const leftRef = useRef<HTMLSpanElement | null>(null);
+  const mapRef = useRef<HTMLCanvasElement | null>(null);
   const feetRef = useRef<HTMLSpanElement | null>(null);
   const roadRef = useRef<HTMLSpanElement | null>(null);
   const [climbed, setClimbed] = useState<{ time: number; best: number | null; record: boolean; counted: boolean; topMph: number } | null>(null);
@@ -1506,6 +1508,33 @@ function Ride({
         if (clockRef.current) clockRef.current.textContent = clockOf(0);
         setClimbed(null);
       };
+      /* ---------------- the corner map, eight times a second */
+      let corner: ReturnType<typeof createMinimap> | null = null;
+      let cornerClock = 0;
+      const drawCorner = (dt: number) => {
+        cornerClock -= dt;
+        const canvas = mapRef.current;
+        if (cornerClock > 0 || !canvas) return;
+        cornerClock = 0.12;
+        corner ??= createMinimap(canvas, world.sampleMinimap(state.x, state.z, 0), isClimb ? { radius: 190, road: 10 } : isCourse ? { radius: 130, road: 11 } : { radius: 150, road: 15 });
+        if (isDrag) {
+          const long = strip.phase === "free" ? Drag.STRIP_LENGTH - 260 : strip.meters;
+          corner.bar([-state.z / long, ...(foe ? [foe.s / long] : [])], strip.phase === "free" ? "" : words.dragDistances[dragRef.current.distance]);
+          return;
+        }
+        const blips: Blip[] = [];
+        if (isCourse) {
+          for (const q of rivals) blips.push({ ...rivalPose(q), color: "#ff7a6b", r: 3.6 });
+          if (run.next < GATES.length) blips.push({ ...pointAt(GATES[run.next]), color: "#2ee6a0", r: 4, keep: true });
+        } else for (const v of world.trafficNear(state.x, state.z, 150)) if (v.kind === "car" && Math.abs(v.y - vert.y) < 4) blips.push({ x: v.x, z: v.z, color: "#aeb9c7", r: 2.2 });
+        if (missions) {
+          const part = missions.scrapTarget({ x: state.x, y: vert.y, z: state.z });
+          blips.push({ x: part.x, z: part.z, color: "#7dff5a", r: 4.4, keep: true });
+          const job = missions.target();
+          if (job) blips.push({ x: job.x, z: job.z, color: "#23e6ff", r: 4.4, keep: true });
+        }
+        corner.draw(state, blips);
+      };
       const runClimb = (dt: number) => {
         if (!climb || !climbWorld) return;
         const land = climbWorld.map;
@@ -2307,6 +2336,7 @@ function Ride({
         if (isCourse) runCourse(dt);
         if (isDrag) runDrag(dt);
         if (isClimb) runClimb(dt);
+        drawCorner(dt);
         traveled += s * dt;
         safeClock += dt;
         const nextSurface = world.surfaceAt(next.x, next.z, layerHint);
@@ -3491,6 +3521,7 @@ function Ride({
               <span ref={gapRef} />
             </div>
           )}
+          <canvas ref={mapRef} className={`ride-mini${inTown ? " is-town" : ""}`} role="img" aria-label={words.mapLabel} />
           {isClimb && (
             <div className="ride-clock" role="timer" aria-label={words.mountain.clock}>
               <b ref={clockRef}>0.00</b>

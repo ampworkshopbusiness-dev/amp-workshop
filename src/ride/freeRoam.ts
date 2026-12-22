@@ -622,7 +622,7 @@ export function createFreeWorld(
     return m;
   };
   /** Meshes hidden once they are wholly past the fog. */
-  const sectors: { mesh: THREE.Mesh | THREE.InstancedMesh; x: number; z: number; r: number; near: number }[] = [];
+  const sectors: { mesh: THREE.Object3D; x: number; z: number; r: number; near: number }[] = [];
   const inSector = (mesh: THREE.Mesh | THREE.InstancedMesh, bounds: THREE.Sphere | null): void => {
     if (bounds) sectors.push({ mesh, x: bounds.center.x, z: bounds.center.z, r: bounds.radius, near: nearOf(mesh.material as Mat) });
   };
@@ -636,7 +636,7 @@ export function createFreeWorld(
     for (const [mat, parts] of from) {
       const bySector = new Map<number, THREE.BufferGeometry[]>();
       /* A material with little in it is cheaper as one draw than as one per sector. */
-      const small = parts.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count), 0) < 120_000;
+      const small = parts.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count), 0) < (high ? 60_000 : 15_000);
       for (const g of parts) {
         const at = g.attributes.position;
         const key = small ? 0 : sectorOf(at.getX(0), at.getZ(0), mat);
@@ -852,7 +852,7 @@ export function createFreeWorld(
       fillLight.intensity = day ? 0.35 : 0.07;
       bounceLight.intensity = day ? 0.2 : 0.08;
       const f = day ? fogDay : fogNight;
-      scene.fog = new T.Fog(day && rain ? 0x98a2aa : f.color, rain ? f.near * 0.7 : f.near, f.far);
+      scene.fog = new T.Fog(day && rain ? 0x98a2aa : f.color, rain ? f.near * 0.6 : f.near, rain ? f.far * (high ? 0.82 : 0.7) : f.far);
     };
   }
 
@@ -2174,17 +2174,33 @@ export function createFreeWorld(
   {
     const KINDS: CarVariant[] = ["sedan", "suv", "van", "ambulance", "sports", "pickup", "truck"];
     const rust = [0x6e3b22, 0x4d5a5e, 0x7a6a3a, 0x3d4a3a, 0x8a4a2a, 0x55433c].map((c) => new T.Color(c));
-    const lot = carKit.fleet(staticRoot, parkedList.length + wrecks.length, false);
-    lot.begin();
+    /* One batch per block, so the parked cars behind the rider or far off cost nothing. */
+    const BLOCK = 128;
+    const lots = new Map<string, { x: number; z: number; put: ((lot: ReturnType<typeof carKit.fleet>) => void)[] }>();
+    const at = (x: number, z: number) => {
+      const [i, j] = [Math.floor(x / BLOCK), Math.floor(z / BLOCK)];
+      const key = `${i},${j}`;
+      const found = lots.get(key) ?? { x: (i + 0.5) * BLOCK, z: (j + 0.5) * BLOCK, put: [] };
+      lots.set(key, found);
+      return found.put;
+    };
     parkedList.forEach((c, i) =>
-      lot.add(
+      at(c.x, c.z).push((lot) => lot.add(
         { variant: KINDS[c.variant % 7] === "ambulance" ? "van" : KINDS[c.variant % 7], x: c.x, y: terrainHeight(c.x, c.z) + 0.075, z: c.z, yaw: c.yaw, pitch: 0, paint: PARK_COLORS[(c.color + i * 5) % PARK_COLORS.length], spin: i },
         null,
         true,
-      ),
+      )),
     );
-    wrecks.forEach((w, i) => lot.add({ variant: w.variant, x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: 0, paint: rust[i % rust.length], spin: i }, null, i % 3 === 0));
-    lot.end();
+    wrecks.forEach((w, i) => at(w.x, w.z).push((lot) => lot.add({ variant: w.variant, x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: 0, paint: rust[i % rust.length], spin: i }, null, i % 3 === 0)));
+    for (const q of lots.values()) {
+      const group = new T.Group();
+      staticRoot.add(group);
+      const lot = carKit.fleet(group, q.put.length, false, true);
+      lot.begin();
+      for (const put of q.put) put(lot);
+      lot.end();
+      sectors.push({ mesh: group, x: q.x, z: q.z, r: BLOCK * 0.71, near: high ? 240 : 160 });
+    }
   }
 
   /* Merge every queued static box, then bake instanced windows, trees and road marks. */
