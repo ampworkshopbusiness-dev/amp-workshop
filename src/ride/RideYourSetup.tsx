@@ -1964,7 +1964,7 @@ export default function RideYourSetup({
                   <a href="https://skfb.ly/pNRnI" target="_blank" rel="noopener noreferrer">
                     &ldquo;Electric off-road dirt bike&rdquo; by Macai140
                   </a>
-                  , CC BY 4.0. Split, decimated, recoloured.
+                  , CC BY 4.0. Split, simplified, recolored, new running gear.
                 </span>
               </div>
               <div className="ride-objectives" aria-label="Objectives">

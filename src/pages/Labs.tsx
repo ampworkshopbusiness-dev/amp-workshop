@@ -392,7 +392,7 @@ export function Labs() {
             <a href="http://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">
               CC BY 4.0
             </a>
-            . Changes: split into parts, decimated, re-coloured by build.
+            . Changes: split into parts, simplified, recolored by build, running gear replaced with new parts.
           </p>
         </section>
       )}

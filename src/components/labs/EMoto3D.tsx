@@ -38,6 +38,7 @@
 import { useEffect, useRef, useState } from "react";
 import "../../styles/emoto.css";
 import type { BuildChoices } from "../../lib/buildModel";
+import { addStudio } from "./glbParts";
 import { buildBikeModel, type BikeMatFactory } from "./emotoBuild";
 import {
   clamp,
@@ -186,11 +187,11 @@ function mount(
   const camera = new T.PerspectiveCamera(34, 16 / 10, 0.1, 40);
 
   /* ---------------------------------------------------------------- lights */
-  scene.add(new T.HemisphereLight(0xeef3ff, 0x0a0e16, 2.2));
-  const sun = new T.DirectionalLight(0xffffff, 2.6);
+  scene.add(new T.HemisphereLight(0xeef3ff, 0x0a0e16, 0.6));
+  const sun = new T.DirectionalLight(0xffffff, 1.7);
   sun.position.set(3.2, 5.2, 4.2);
   scene.add(sun);
-  const fill = new T.DirectionalLight(0xc9d5e6, 0.95);
+  const fill = new T.DirectionalLight(0xe4e8ee, 0.7);
   fill.position.set(-4, 2.4, -3);
   scene.add(fill);
 
@@ -198,7 +199,7 @@ function mount(
   const accentState: AccentColors = readAccentColors();
   const accentColor = (kind: "accent" | "hi" | "soft") =>
     new T.Color(kind === "hi" ? accentState.hi : kind === "soft" ? accentState.soft : accentState.accent);
-  const accentLight = new T.PointLight(accentColor("accent"), 10, 9, 2);
+  const accentLight = new T.PointLight(accentColor("accent"), 2.5, 9, 2);
   accentLight.position.set(-1.6, 1.5, 2.2);
   scene.add(accentLight);
 
@@ -353,10 +354,10 @@ function mount(
     box(2 * (r + 0.02), 0.018, 0.012, mountMat, 0, r + 0.012, -duct * 0.6, g);
     parent.add(g);
   };
-  const motorX = realDirt ? -0.092 : -0.085;
-  const motorY = realDirt ? 0.4 : 0.45;
-  const ctrlX = realDirt ? -0.128 : 0.055;
-  const ctrlY = realDirt ? 0.692 : 0.905;
+  const motorX = realDirt ? -0.058 : -0.085;
+  const motorY = realDirt ? 0.393 : 0.45;
+  const ctrlX = realDirt ? -0.112 : 0.055;
+  const ctrlY = realDirt ? 0.755 : 0.905;
   /* Two fans on the motor case, one on each side. */
   addSideFan(motorX, motorY, realDirt ? 0.178 : 0.2, 0.1, 0.04, fans, "motor");
   addSideFan(motorX, motorY, realDirt ? -0.178 : -0.2, 0.1, 0.04, fans, "motor");
@@ -364,14 +365,9 @@ function mount(
   addSideFan(ctrlX, ctrlY, realDirt ? 0.168 : 0.19, 0.066, 0.04, fans, "controller");
 
   /* ---------------------------------------------------------------- aero wheel discs */
-  /* Aero is a recessed disc insert on each side of both wheels: an annulus plate inside
-     the rim (outer radius 0.190 m, inside the rim's inner edge at 0.193), inside the tyre
-     width (front tyre half width 0.048, rear 0.071) and clear of every other mesh. The
-     front disc sits at |z| 0.032..0.038 (spokes end at 0.030, fork starts at 0.040, rotor
-     at 0.073..0.083); the rear disc at |z| 0.044..0.050 (sprocket at 0.07..0.09, swingarm
-     arm at 0.05+). Front hub hole r 0.075, rear hub hole r 0.045. These values come from
-     scripts/model/solve_aero_disc.py, which BVH-tests the plate against every mesh in
-     the shared GLB. Off restores the stock wheels. */
+  /* Aero is a disc insert on each side of both wheels, sized to sit inside the rim (inner
+     edge 0.234 m) and between the spokes and the brake disc: front |z| 0.040 (brake disc at
+     0.052), rear |z| 0.056 (brake disc at 0.074, sprocket at 0.079). */
   const discT = 0.006;
   const axleY = realDirt ? 0.3175 : built.wheelRadius;
   const aeroDiscGroups: THREE.Group[] = [];
@@ -413,8 +409,8 @@ function mount(
     aeroDiscGroups.push(g);
   };
   if (realDirt) {
-    addWheelDiscs(built.rearAxleX, 0.19, 0.045, 0.047);
-    addWheelDiscs(built.frontAxleX, 0.19, 0.075, 0.035);
+    addWheelDiscs(built.rearAxleX, 0.23, 0.045, 0.056);
+    addWheelDiscs(built.frontAxleX, 0.23, 0.045, 0.04);
   } else {
     const rOut = Math.min(0.19, built.wheelRadius * 0.6);
     addWheelDiscs(built.rearAxleX, rOut, rOut * 0.3, 0.045);
@@ -527,6 +523,7 @@ function mount(
     fairLight.visible = !(mods.weight >= 10);
     fairMedium.visible = !(mods.weight >= 20);
     fairHeavy.visible = !(mods.weight >= 30);
+    for (const o of (fairLight.userData.follows as THREE.Object3D[] | undefined) ?? []) o.visible = fairLight.visible;
     /* Cooling: fans appear at the motor / controller. */
     fans.visible = mods.cooling > 0;
     /* Aero: wheel discs on both wheels; bodywork stays stock. */
@@ -795,6 +792,8 @@ function mount(
 
   applyMods();
   applyHighlight(initial.highlight);
+  const dropStudio = addStudio(T, renderer, scene, 0.6, () => paint());
+
   resize();
   paint();
   kick();
@@ -841,6 +840,7 @@ function mount(
     mq.removeEventListener("change", onMq);
     moMotion?.disconnect();
     unwatchAccent();
+    dropStudio();
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);
@@ -1059,7 +1059,7 @@ export function EMoto3D({
           <a href="https://skfb.ly/pNRnI" target="_blank" rel="noopener noreferrer">
             &ldquo;Electric off-road dirt bike&rdquo; by Macai140
           </a>
-          , CC BY 4.0. Split into parts, decimated and recoloured for this site.
+          , CC BY 4.0. Split into parts, simplified and recolored, with new running gear, for this site.
         </p>
       )}
     </div>

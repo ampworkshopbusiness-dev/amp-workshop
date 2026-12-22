@@ -5,39 +5,21 @@
  * licensed under Creative Commons Attribution 4.0
  * (http://creativecommons.org/licenses/by/4.0/).
  *
- * The supplied USDZ was one fused 600k-triangle mesh with no textures. `scripts/model/
- * build_ultra_bee.py` splits it into labelled parts, `repair_ultra_bee.py` rebuilds the
- * wheels and controller, and `refine_ultra_bee.py` cleans the material regions and adds
- * the clean cockpit, lights and battery cover. They export public/models/ultra-bee.glb
- * (high) and ultra-bee-lite.glb (low). This module is the single shared part-to-mesh
- * mapping: every lab and the ride attach the same GLB through `startUltraBeeUpgrade`,
- * which swaps the procedural dirt-frame bike for the real modular assembly once it loads.
+ * The supplied model was one fused surface. `scripts/model/rebuild_bike.py` CUTS the body
+ * out of it along traced outlines (frame, seat, tank cover, tail, battery, fenders) and
+ * builds the hardware as separate solids: upside-down fork, floating discs with calipers,
+ * coil-over shock, swingarm, finned mid-drive motor, sprockets, laced wheels, controller.
+ * It exports public/models/ultra-bee.glb (high) and ultra-bee-lite.glb (low). Every lab and
+ * the ride attach the same file through `startUltraBeeUpgrade`, which replaces the simple
+ * procedural bike once the file has loaded.
  *
- * Material rules on the real bike (the same in every preview and in the ride):
- *  - frame paint (P.frame): frame + side bodywork (shrouds, side guards, rear fender).
- *  - fixed dark hardware: swingarm, chain guide, cable clips. Brand "trim" colours are
- *    never used on the frame or swingarm, so pale trims cannot bleed white onto metal.
- *  - seat: its own dark vinyl material; no bodywork colour reaches it.
- *  - fork, fork guards, front fender (original mud cover), handlebar, throttle: always black.
- *  - grips: matte rubber. Brake levers: silver, with pivots that move with brake input.
- *  - display: black housing + distinct screen.
- *  - headlight: black housing, clear lens, warm bulb (kept); no added front plate.
- *  - no kickstand: the folded stand mesh is removed from the source GLB.
- *  - battery: pack colour on the pack body only; `battery_cover` (lid, straps, handle,
- *    latch) is a separate dark enclosure cover.
- *  - motor: brand accent on the motor housing only.
- *  - each colour-bearing component is one coherent mesh from the clean side-view split
- *    (see scripts/model/refine_ultra_bee.py `resegment_body`): frame / fair_medium /
- *    fair_heavy paint, battery pack, motor disc, swingarm, trim, seat. The runtime
- *    targets those meshes by name with their own material, so a battery or motor colour
- *    change cannot reach the frame or swingarm.
- *  - controller: dark housing with metal edge rails/connectors; brand colour only on
- *    the cover plates; shunt plates sit on those plates for the Mods lab glow.
- *  - wiring: power (battery -> controller), three phase cables (controller -> motor)
- *    and the control harness (controller -> steering head -> bars/display). Steering
- *    cables are children of the steering group so they turn with the bars.
- *  - aero wheel discs and brake levers: built in EMoto3D on the shared wheels/steering
- *    group; the chain, crank set and hub motor stay here.
+ * Colour rules (one mesh, one material, so a colour cannot reach a neighbouring part):
+ *  - frame paint (P.frame): `frame`, `fair_medium` (tank cover), `fair_heavy` (tail) only.
+ *  - battery colour: `battery` (the pack seen through the frame windows) only.
+ *  - motor brand colour: `motor_cover` (the round cap) or the hub motor's cap only.
+ *  - controller brand colour: `controller_accent` (side plates) only.
+ *  - everything else keeps the finish it has on a real bike: gold fork stanchions, bare
+ *    steel discs, cast alloy motor case, black castings, rubber.
  *
  * Sizes are illustrative of the visible differences between part classes; they are
  * not manufacturer dimensions.
@@ -45,6 +27,7 @@
 import type * as THREE from "three";
 import type { BikeMatFactory, BikePalette, BikePart } from "./emotoBuild";
 import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
+import { loadGlbParts } from "./glbParts";
 
 /** Canonical bike space used by the shared builder. */
 export const UB_FRONT_X = 0.635;
@@ -80,7 +63,6 @@ export interface UltraBeeTarget {
 }
 
 type Three = typeof import("three");
-type GltfScene = { traverse: (cb: (o: unknown) => void) => void };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const hash = (s: string) => {
@@ -94,66 +76,85 @@ const hash = (s: string) => {
 
 const URL_HIGH = "/models/ultra-bee.glb";
 const URL_LOW = "/models/ultra-bee-lite.glb";
-const sceneCache = new Map<string, Promise<GltfScene | null>>();
 
-/** Load the shared GLB once per quality. Returns null on any failure (procedural stays). */
-export function loadUltraBeeScene(quality: "high" | "low"): Promise<GltfScene | null> {
-  if (typeof window === "undefined") return Promise.resolve(null);
-  const url = quality === "low" ? URL_LOW : URL_HIGH;
-  let p = sceneCache.get(url);
-  if (!p) {
-    p = (async () => {
-      try {
-        const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
-        const loader = new GLTFLoader();
-        const gltf = await loader.loadAsync(url);
-        return gltf.scene as unknown as GltfScene;
-      } catch {
-        return null;
-      }
-    })();
-    sceneCache.set(url, p);
-  }
-  return p;
-}
+type Finish = { part: BikePart; hex: number; metal: number; rough: number; extra?: Record<string, unknown> };
+type Spot = "root" | "steer" | "front" | "rear" | "fairLight" | "fairMedium" | "fairHeavy";
 
-/** Region material keys inside the GLB and the part each one belongs to. */
-const REGION_PART: Record<string, BikePart> = {
-  frame: "frame",
-  trim: "frame",
-  swingarm: "frame",
-  seat: "frame",
-  fair_heavy: "frame",
-  fair_medium: "frame",
-  fair_light: "suspension",
-  fork: "suspension",
-  front_fender: "frame",
-  headlight: "frame",
-  headlight_lens: "frame",
-  headlight_bulb: "frame",
-  bar: "frame",
-  grip: "frame",
-  throttle: "frame",
-  display: "frame",
-  display_screen: "frame",
-  battery: "battery",
-  battery_cover: "battery",
-  motor: "motor",
-  controller: "controller",
-  controller_accent: "controller",
-  controller_connectors: "controller",
-  rim_f: "wheels",
-  rim_r: "wheels",
-  tire_f: "wheels",
-  tire_r: "wheels",
+/* Finishes that never change with a brand or paint choice. */
+const BLACK_PLASTIC = { hex: 0x15181c, metal: 0.05, rough: 0.6 };
+const BLACK_ANODISED = { hex: 0x22272e, metal: 0.75, rough: 0.4 };
+const CAST_ALLOY = { hex: 0x9aa2ac, metal: 0.85, rough: 0.42 };
+const BARE_STEEL = { hex: 0xcdd3da, metal: 0.95, rough: 0.28 };
+const GOLD = { hex: 0xd6a951, metal: 0.95, rough: 0.2 };
+const RUBBER = { hex: 0x15171a, metal: 0, rough: 0.94 };
+
+/**
+ * Where every part of the model goes and what it is made of. Colour-bearing parts are
+ * added in the function below because their colour depends on the build.
+ */
+const FIXED_PARTS: Record<string, { at: Spot } & Finish> = {
+  seat: { at: "root", part: "frame", hex: 0x15181d, metal: 0.02, rough: 0.9 },
+  trim: { at: "root", part: "frame", ...BLACK_PLASTIC },
+  subframe: { at: "root", part: "frame", ...BLACK_ANODISED },
+  brackets: { at: "root", part: "frame", ...BLACK_ANODISED },
+  mudguard: { at: "root", part: "frame", ...BLACK_PLASTIC },
+  fair_light: { at: "fairLight", part: "frame", ...BLACK_PLASTIC },
+  swingarm: { at: "root", part: "suspension", hex: 0x343a43, metal: 0.8, rough: 0.42 },
+  chain_guide: { at: "root", part: "wheels", ...RUBBER },
+  axle_r: { at: "root", part: "wheels", ...BARE_STEEL },
+  gearcase: { at: "root", part: "motor", ...BLACK_ANODISED },
+  shock_body: { at: "root", part: "suspension", ...CAST_ALLOY },
+  shock_collar: { at: "root", part: "suspension", ...BLACK_ANODISED },
+  shock_shaft: { at: "root", part: "suspension", ...BARE_STEEL },
+  shock_spring: { at: "root", part: "suspension", hex: 0xe2a51d, metal: 0.25, rough: 0.38 },
+  shock_eye: { at: "root", part: "suspension", ...CAST_ALLOY },
+  caliper_r: { at: "root", part: "wheels", ...BLACK_ANODISED },
+  caliper_r_bolts: { at: "root", part: "wheels", ...BARE_STEEL },
+  caliper_r_pads: { at: "root", part: "wheels", hex: 0x8a5a33, metal: 0.4, rough: 0.7 },
+  brake_line_r: { at: "root", part: "wheels", ...RUBBER },
+  fork_outer: { at: "steer", part: "suspension", hex: 0x1b1f25, metal: 0.65, rough: 0.34 },
+  fork_stanchion: { at: "steer", part: "suspension", ...GOLD },
+  fork_cap: { at: "steer", part: "suspension", ...GOLD },
+  fork_foot: { at: "steer", part: "suspension", hex: 0x343a43, metal: 0.8, rough: 0.42 },
+  fork_clamp: { at: "steer", part: "suspension", ...BLACK_ANODISED },
+  fork_guard: { at: "steer", part: "suspension", ...BLACK_PLASTIC },
+  axle_f: { at: "steer", part: "wheels", ...BARE_STEEL },
+  caliper_f: { at: "steer", part: "wheels", ...BLACK_ANODISED },
+  caliper_f_bolts: { at: "steer", part: "wheels", ...BARE_STEEL },
+  caliper_f_pads: { at: "steer", part: "wheels", hex: 0x8a5a33, metal: 0.4, rough: 0.7 },
+  brake_line_f: { at: "steer", part: "wheels", ...RUBBER },
+  front_fender: { at: "steer", part: "frame", ...BLACK_PLASTIC },
+  headlight: { at: "steer", part: "frame", ...BLACK_PLASTIC },
+  bar: { at: "steer", part: "frame", hex: 0x1a1e23, metal: 0.7, rough: 0.36 },
+  grip: { at: "steer", part: "frame", ...RUBBER },
+  throttle: { at: "steer", part: "frame", ...BLACK_PLASTIC },
+  display: { at: "steer", part: "frame", ...BLACK_PLASTIC },
+  rim_f: { at: "front", part: "wheels", hex: 0x1c1f24, metal: 0.8, rough: 0.34 },
+  hub_f: { at: "front", part: "wheels", ...CAST_ALLOY },
+  spokes_f: { at: "front", part: "wheels", ...BARE_STEEL },
+  disc_f: { at: "front", part: "wheels", ...BARE_STEEL },
+  disc_f_carrier: { at: "front", part: "wheels", ...BLACK_ANODISED },
+  rim_r: { at: "rear", part: "wheels", hex: 0x1c1f24, metal: 0.8, rough: 0.34 },
+  hub_r: { at: "rear", part: "wheels", ...CAST_ALLOY },
+  spokes_r: { at: "rear", part: "wheels", ...BARE_STEEL },
+  disc_r: { at: "rear", part: "wheels", ...BARE_STEEL },
+  disc_r_carrier: { at: "rear", part: "wheels", ...BLACK_ANODISED },
+  sprocket_r: { at: "rear", part: "wheels", ...CAST_ALLOY },
 };
-const REQUIRED = Object.keys(REGION_PART);
+const REQUIRED = [
+  ...Object.keys(FIXED_PARTS),
+  "frame", "fair_medium", "fair_heavy", "battery", "motor", "motor_cover", "motor_bolts", "hub_motor", "hub_motor_cap",
+  "sprocket_drive", "controller", "controller_accent", "controller_connectors",
+  "headlight_lens", "headlight_bulb", "display_screen", "tire_f", "tire_r",
+];
 
-/* Approximate centres of the real mountings in canonical space (metres). Scaling a
-   swapped part keeps its centre on the mount so it stays seated in the frame. */
-const BATTERY_C = [0.15, 0.56] as const;
-const MOTOR_C = [-0.092, 0.4] as const;
-const CONTROLLER_C = [-0.16, 0.692] as const;
+/* Centres of the real mountings (metres). Scaling a swapped part about its own centre
+   keeps it seated in the frame. */
+const MOTOR_C = [-0.058, 0.393] as const;
+const CONTROLLER_C = [-0.112, 0.762] as const;
+const CHAIN_Z = 0.079;
+/** The chain path runs drive -> rear along the bottom, and rolling forward is a negative turn. */
+const CHAIN_DIR = -1;
 
 /**
  * Build one procedural tyre around the wheel origin (axle along Z) for the treads the
@@ -169,7 +170,8 @@ function makeTread(
 ): THREE.Group {
   const g = new T.Group();
   g.userData.part = "wheels";
-  const tube = 0.05;
+  const tube = 0.036; // slim enough to leave the rim lip showing
+  const half = 0.05;
   const major = outer - tube;
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => {
     track(geo);
@@ -178,15 +180,15 @@ function makeTread(
     g.add(mesh);
     return mesh;
   };
-  add(new T.TorusGeometry(major, tube, 10, 30), tireMat); // carcass
+  add(new T.TorusGeometry(major, tube, 12, 56), tireMat).scale.z = half / tube; // carcass
   if (treadId === "moto") {
     const n = 24;
-    const knob = new T.BoxGeometry(0.04, 0.046, tube * 1.75);
+    const knob = new T.BoxGeometry(0.04, 0.046, half * 1.75);
     track(knob);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const mesh = new T.Mesh(knob, treadMat);
-      mesh.position.set(Math.cos(a) * (outer - 0.012), Math.sin(a) * (outer - 0.012), (i % 2 ? 1 : -1) * tube * 0.22);
+      mesh.position.set(Math.cos(a) * (outer - 0.012), Math.sin(a) * (outer - 0.012), (i % 2 ? 1 : -1) * half * 0.22);
       mesh.rotation.z = a + Math.PI / 2;
       mesh.rotation.y = (i % 2 ? 1 : -1) * 0.18;
       g.add(mesh);
@@ -194,7 +196,7 @@ function makeTread(
   } else if (treadId === "dual") {
     add(new T.TorusGeometry(outer - 0.004, 0.011, 6, 30), treadMat); // centre rib
     const n = 18;
-    const knob = new T.BoxGeometry(0.03, 0.022, tube * 1.8);
+    const knob = new T.BoxGeometry(0.03, 0.022, half * 1.8);
     track(knob);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
@@ -204,27 +206,15 @@ function makeTread(
       g.add(mesh);
     }
   } else if (treadId === "supermoto") {
-    for (const z of [-tube * 0.42, 0, tube * 0.42]) {
+    for (const z of [-half * 0.42, 0, half * 0.42]) {
       add(new T.TorusGeometry(outer - 0.005, 0.007, 5, 30), treadMat, 0, 0, z);
     }
   } else if (treadId === "slick") {
-    add(new T.TorusGeometry(outer - 0.008, 0.005, 5, 30), treadMat, 0, 0, tube * 0.58);
-    add(new T.TorusGeometry(outer - 0.008, 0.005, 5, 30), treadMat, 0, 0, -tube * 0.58);
+    add(new T.TorusGeometry(outer - 0.008, 0.005, 5, 30), treadMat, 0, 0, half * 0.58);
+    add(new T.TorusGeometry(outer - 0.008, 0.005, 5, 30), treadMat, 0, 0, -half * 0.58);
   }
   return g;
 }
-
-/** Fixed hardware colours shared across every frame colour and brand. */
-const C_HARDWARE = 0x1b2027; // swingarm, chain guide, clamps
-const C_BLACK = 0x101317; // fork, guards, front plate, front fender, bars, throttle
-const C_SEAT = 0x15181d;
-const C_COVER = 0x20252d; // battery lid, straps, handle, latch
-const C_CTRL = 0x20262e; // controller housing
-const C_CTRL_EDGE = 0x9aa4af; // edge rails, cable glands
-const C_STEEL = 0xc8d0da; // brake levers, bolts
-const C_RUBBER = 0x0e1115; // grips, cables
-const C_SCREEN = 0x0a2230;
-const C_EMIT = 0x1e88b8;
 
 /**
  * Swap the procedural dirt-frame visual for the real modular assembly. Safe to call on
@@ -232,18 +222,9 @@ const C_EMIT = 0x1e88b8;
  * the bike was disposed before loading finished.
  */
 export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void> {
-  const scene = await loadUltraBeeScene(target.quality);
-  if (!scene || target.isDisposed()) return;
-
-  const geos: Record<string, THREE.BufferGeometry> = {};
-  scene.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (mesh && (mesh as unknown as { isMesh?: boolean }).isMesh && o && (o as { name?: string }).name) {
-      geos[(o as { name: string }).name] = mesh.geometry;
-    }
-  });
+  const geos = await loadGlbParts(target.quality === "low" ? URL_LOW : URL_HIGH);
+  if (!geos || target.isDisposed()) return;
   if (!REQUIRED.every((k) => !!geos[k])) return;
-  if (target.isDisposed()) return;
 
   const T = (await import("three")) as unknown as Three;
   if (target.isDisposed()) return;
@@ -253,91 +234,30 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const high = quality === "high";
 
   /* Materials are created through the caller's factory so highlight, accent and colour
-     systems keep tracking every part (partMats in EMoto3D, gameMats in the ride). */
-  const mFrame = mats.solid("frame", P.frame, { metalness: 0.45, roughness: 0.45 });
-  const mHardware = mats.solid("frame", C_HARDWARE, { metalness: 0.55, roughness: 0.45 });
-  const mSeat = mats.solid("frame", C_SEAT, { roughness: 0.9, metalness: 0.05 });
-  /* The seat never takes a highlight or accent colour - its sides stay dark vinyl. */
-  mSeat.userData.fixedColor = true;
-  const mFair = mats.solid("frame", P.frame, { metalness: 0.35, roughness: 0.5 });
-  const mBlack = mats.solid("suspension", C_BLACK, { metalness: 0.38, roughness: 0.48 });
-  const mBlackPlastic = mats.solid("frame", C_BLACK, { metalness: 0.25, roughness: 0.55 });
-  const mBar = mats.solid("frame", 0x14171c, { metalness: 0.6, roughness: 0.38 });
-  const mRubber = mats.solid("frame", C_RUBBER, { roughness: 0.95, metalness: 0.02 });
-  const mSteel = mats.solid("frame", C_STEEL, { metalness: 0.85, roughness: 0.3 });
-  const mScreen = mats.solid("frame", C_SCREEN, {
-    metalness: 0.25,
-    roughness: 0.12,
-    emissive: C_EMIT,
-    emissiveIntensity: 0.55,
-  });
-  const mLens = mats.solid("frame", 0xcfeaff, {
-    metalness: 0.1,
-    roughness: 0.05,
-    transparent: true,
-    opacity: 0.3,
-    depthWrite: false,
-  });
-  const mBulb = mats.solid("frame", 0xfff3cc, {
-    metalness: 0.2,
-    roughness: 0.3,
-    emissive: 0xfff0c0,
-    emissiveIntensity: 1.5,
-  });
-  const mBattery = mats.solid("battery", P.battery, { metalness: 0.35, roughness: 0.48 });
-  const mCover = mats.solid("battery", C_COVER, { metalness: 0.5, roughness: 0.45 });
-  const mMotor = mats.solid("motor", P.motor, { metalness: 0.5, roughness: 0.4 });
-  const mCtrl = mats.solid("controller", C_CTRL, { metalness: 0.45, roughness: 0.5 });
-  const mCtrlBrand = mats.solid("controller", P.controller, { metalness: 0.4, roughness: 0.42 });
-  const mCtrlEdge = mats.solid("controller", C_CTRL_EDGE, { metalness: 0.8, roughness: 0.32 });
-  const mWire = mats.solid("controller", 0x101216, { metalness: 0.2, roughness: 0.7 });
-  /* Wiring keeps its own colours; it belongs to the controller group so battery or frame
-     highlights and the pack finish never reach it. */
-  const mWireRed = mats.solid("controller", 0xb8322a, { metalness: 0.25, roughness: 0.6 });
-  const mPhaseA = mats.solid("controller", 0xd9a01f, { metalness: 0.25, roughness: 0.6 });
-  const mPhaseB = mats.solid("controller", 0x3d9a58, { metalness: 0.25, roughness: 0.6 });
-  const mPhaseC = mats.solid("controller", 0x2f6fc0, { metalness: 0.25, roughness: 0.6 });
-  const mRim = mats.solid("wheels", 0xb4bfce, { metalness: 0.6, roughness: 0.34 });
-  const mTire = mats.solid("wheels", 0x151a22, { roughness: 0.92, metalness: 0.06 });
-  const mTread = mats.solid("wheels", 0x222932, { roughness: 0.95, metalness: 0.04 });
-  const mChain = mats.solid("wheels", 0x2a3038, { metalness: 0.6, roughness: 0.42 });
+     systems keep tracking every part (partMats in EMoto3D, gameMats in the ride). Body cuts
+     are open shells, so they draw both faces. */
+  const finish = (f: Finish, twoSided = false) =>
+    mats.solid(f.part, f.hex, {
+      metalness: f.metal,
+      roughness: f.rough,
+      ...(twoSided ? { side: T.DoubleSide } : null),
+      ...f.extra,
+    });
+  const paint = (part: BikePart, hex: number, twoSided = true) => finish({ part, hex, metal: 0.12, rough: 0.36 }, twoSided);
+  const mSteel = finish({ part: "frame", ...BARE_STEEL });
+  const mHardware = finish({ part: "frame", ...BLACK_ANODISED });
+  const mWire = finish({ part: "controller", ...RUBBER, rough: 0.6 });
+  const mPower = finish({ part: "controller", hex: 0xb8322a, metal: 0.05, rough: 0.5 });
+  const mPhases = [0xd9a01f, 0x3d9a58, 0x2f6fc0].map((hex) => finish({ part: "controller", hex, metal: 0.05, rough: 0.5 }));
+  const mTire = finish({ part: "wheels", ...RUBBER });
+  const mTread = finish({ part: "wheels", hex: 0x1d2024, metal: 0, rough: 0.95 });
+  const mChain = finish({ part: "wheels", hex: 0x8d939b, metal: 0.9, rough: 0.35 });
+  const mAlloy = finish({ part: "wheels", ...CAST_ALLOY });
 
-  /* Explicit part per mesh (some material keys share a material but sit in a different
-     highlight group, e.g. fork guards are suspension while the front plate is bodywork). */
-  const PART_OF: Record<string, BikePart> = {
-    frame: "frame",
-    trim: "frame",
-    swingarm: "frame",
-    seat: "frame",
-    fair_medium: "frame",
-    fair_heavy: "frame",
-    fair_light: "suspension",
-    fork: "suspension",
-    front_fender: "frame",
-    headlight: "frame",
-    headlight_lens: "frame",
-    headlight_bulb: "frame",
-    bar: "frame",
-    grip: "frame",
-    throttle: "frame",
-    display: "frame",
-    display_screen: "frame",
-    battery: "battery",
-    battery_cover: "battery",
-    motor: "motor",
-    controller: "controller",
-    controller_accent: "controller",
-    controller_connectors: "controller",
-    rim_f: "wheels",
-    rim_r: "wheels",
-    tire_f: "wheels",
-    tire_r: "wheels",
-  };
-
-  const meshOf = (key: string, material: THREE.Material, parent: THREE.Object3D, name = key) => {
+  const meshOf = (key: string, material: THREE.Material, parent: THREE.Object3D, part: BikePart) => {
     const mesh = new T.Mesh(geos[key], material);
-    mesh.name = "ub_" + name;
-    mesh.userData.part = PART_OF[key] ?? REGION_PART[key] ?? "frame";
+    mesh.name = "ub_" + key;
+    mesh.userData.part = part;
     parent.add(mesh);
     return mesh;
   };
@@ -366,78 +286,79 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   steerRoot.position.set(-UB_FRONT_X, -UB_WHEEL_Y, 0);
   frontSteer.add(steerRoot);
 
-  /* 3. Frame, steering and bodywork. */
-  meshOf("frame", mFrame, root);
-  meshOf("trim", mHardware, root);
-  meshOf("swingarm", mHardware, root);
-  meshOf("seat", mSeat, root);
-  meshOf("fair_medium", mFair, fairMedium);
-  meshOf("fair_heavy", mFair, fairHeavy);
-  meshOf("fair_light", mBlackPlastic, fairLight); // fork guards: always black, removable
-  meshOf("fork", mBlack, steerRoot);
-  meshOf("front_fender", mBlackPlastic, steerRoot);
-  meshOf("headlight", mBlackPlastic, steerRoot);
-  meshOf("headlight_lens", mLens, steerRoot);
-  meshOf("headlight_bulb", mBulb, steerRoot);
-  meshOf("bar", mBar, steerRoot);
-  meshOf("grip", mRubber, steerRoot);
-  meshOf("throttle", mBlackPlastic, steerRoot);
-  meshOf("display", mBlackPlastic, steerRoot);
-  meshOf("display_screen", mScreen, steerRoot);
-
-  /* 4. Battery: amp-hours stretch the pack, series makes it taller. The pack body and the
-     cover (lid, straps, handle, latch) are separate objects with separate materials. */
-  const battery = meshOf("battery", mBattery, root);
-  const batteryCover = meshOf("battery_cover", mCover, root);
-  const bx = clamp(0.86 + ((choices.ampHours - 10) / 60) * 0.3, 0.84, 1.16);
-  const by = clamp(0.92 + ((choices.series - 12) / 14) * 0.2, 0.9, 1.12);
-  for (const part of [battery, batteryCover]) {
-    part.scale.set(bx, by, 1);
-    part.position.set(BATTERY_C[0] * (1 - bx), BATTERY_C[1] * (1 - by), 0);
+  /* 3. Every part with a fixed finish. Wheel parts are stored at the axle position, so they
+     are shifted back to spin about the wheel's own centre. */
+  const spots: Record<Spot, THREE.Object3D> = {
+    root, steer: steerRoot, front: frontWheel, rear: rearWheel, fairLight, fairMedium, fairHeavy,
+  };
+  const onWheel = (mesh: THREE.Mesh, rear: boolean) => {
+    mesh.position.set(rear ? -UB_REAR_X : -UB_FRONT_X, -UB_WHEEL_Y, 0);
+    return mesh;
+  };
+  const OPEN_SHELLS = new Set(["trim", "seat", "subframe", "mudguard", "fair_light", "front_fender"]);
+  for (const [key, spec] of Object.entries(FIXED_PARTS)) {
+    const mat = finish(spec, OPEN_SHELLS.has(key));
+    /* The seat never takes a highlight or accent colour - its sides stay dark vinyl. */
+    if (key === "seat") mat.userData.fixedColor = true;
+    const mesh = meshOf(key, mat, spots[spec.at], spec.part);
+    if (spec.at === "front" || spec.at === "rear") onWheel(mesh, spec.at === "rear");
+    /* The fork guards turn with the bars, so they cannot live in the fairing group; they
+       follow its visibility instead (weight reduction takes them off). */
+    if (key === "fork_guard") fairLight.userData.follows = [mesh];
   }
+  meshOf("headlight_lens", mats.solid("frame", 0xcfeaff, { metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.3, depthWrite: false }), steerRoot, "frame");
+  meshOf("headlight_bulb", mats.solid("frame", 0xfff3cc, { metalness: 0.2, roughness: 0.3, emissive: 0xfff0c0, emissiveIntensity: 1.5 }), steerRoot, "frame");
+  meshOf("display_screen", mats.solid("frame", 0x0a2230, { metalness: 0.25, roughness: 0.12, emissive: 0x1e88b8, emissiveIntensity: 0.55 }), steerRoot, "frame");
 
-  /* 5. Motor: brand accent stays on the housing only. A hub build adds the hub motor in
-     the rear wheel and a crank set (step 9) so it reads as a deliberate build. */
+  /* 4. Paint: frame, tank cover and tail. */
+  const mPaint = paint("frame", P.frame);
+  meshOf("frame", mPaint, root, "frame");
+  meshOf("fair_medium", mPaint, fairMedium, "frame");
+  meshOf("fair_heavy", mPaint, fairHeavy, "frame");
+
+  /* 5. Battery: a bigger pack fills more of the space between the frame spars. It only grows
+     sideways, so it can never push through the frame. */
+  const battery = meshOf("battery", finish({ part: "battery", hex: P.battery, metal: 0.3, rough: 0.45 }, true), root, "battery");
+  battery.scale.z = clamp(0.95 + ((choices.series * choices.ampHours - 480) / 1200) * 0.2, 0.93, 1.14);
+
+  /* 6. Motor. A mid-drive sits in the frame; a hub build moves it into the rear wheel and
+     the frame carries a crank set instead. The brand colour is on the round cap only. */
   const kit = plan.kit;
   const isHub = kit.kind !== "mid";
-  const motorScale = 0.94 + hash(kit.id) * 0.12;
-  const motor = meshOf("motor", mMotor, root);
-  motor.scale.setScalar(motorScale);
-  motor.position.set(MOTOR_C[0] * (1 - motorScale), MOTOR_C[1] * (1 - motorScale), 0);
+  const mCase = finish({ part: "motor", ...CAST_ALLOY });
+  const mBrand = finish({ part: "motor", hex: P.motor, metal: 0.45, rough: 0.35 });
   if (isHub) {
-    const hubGeo = new T.CylinderGeometry(0.116, 0.116, 0.17, 24);
-    target.trackGeometry(hubGeo);
-    const hub = new T.Mesh(hubGeo, mMotor);
-    hub.rotation.x = Math.PI / 2;
-    hub.userData.part = "motor";
-    hub.name = "ub_hub_motor";
-    rearWheel.add(hub);
+    onWheel(meshOf("hub_motor", mCase, rearWheel, "motor"), true);
+    onWheel(meshOf("hub_motor_cap", mBrand, rearWheel, "motor"), true);
+  } else {
+    const k = 0.96 + hash(kit.id) * 0.07;
+    for (const [key, m] of [["motor", mCase], ["motor_cover", mBrand], ["motor_bolts", finish({ part: "motor", ...BARE_STEEL })]] as const) {
+      const mesh = meshOf(key, m, root, "motor");
+      mesh.scale.set(k, k, 1);
+      mesh.position.set(MOTOR_C[0] * (1 - k), MOTOR_C[1] * (1 - k), 0);
+    }
   }
 
-  /* 6. Controller: current rating changes its length and depth. The housing, brand cover
-     plates, metal edge rails/connectors and shunt inserts are separate meshes; the shunt
-     inserts reuse the shared shunt material so the Mods lab glow lands on the real case. */
+  /* 7. Controller: current rating changes its length and depth. The shunt inserts reuse the
+     shared shunt material so the Mods lab glow lands on the real case. */
   const ctrl = plan.ctrl;
-  const cx = clamp(0.85 + ((ctrl.batteryAmps - 30) / 450) * 0.35, 0.85, 1.2);
+  const cx = clamp(0.88 + ((ctrl.batteryAmps - 30) / 450) * 0.3, 0.88, 1.12);
   const cyz = clamp(0.94 + ((ctrl.phaseAmps - 60) / 500) * 0.14, 0.92, 1.08);
   const placeCtrl = (mesh: THREE.Mesh) => {
     mesh.scale.set(cx, cyz, cyz);
     mesh.position.set(CONTROLLER_C[0] * (1 - cx), CONTROLLER_C[1] * (1 - cyz), 0);
-    return mesh;
   };
-  placeCtrl(meshOf("controller", mCtrl, root));
-  placeCtrl(meshOf("controller_accent", mCtrlBrand, root));
-  placeCtrl(meshOf("controller_connectors", mCtrlEdge, root));
-  {
-    const plateGeo = new T.BoxGeometry(0.10 * cx, 0.024 * cyz, 0.010);
-    target.trackGeometry(plateGeo);
-    for (const side of [-1, 1]) {
-      const plate = new T.Mesh(plateGeo, target.shuntMat);
-      plate.name = "ub_shunt_plate";
-      plate.userData.part = "controller";
-      plate.position.set(CONTROLLER_C[0], CONTROLLER_C[1], side * (0.060 * cyz + 0.006));
-      root.add(plate);
-    }
+  placeCtrl(meshOf("controller", finish({ part: "controller", ...BLACK_ANODISED }), root, "controller"));
+  placeCtrl(meshOf("controller_accent", finish({ part: "controller", hex: P.controller, metal: 0.4, rough: 0.42 }), root, "controller"));
+  placeCtrl(meshOf("controller_connectors", finish({ part: "controller", ...BARE_STEEL }), root, "controller"));
+  const plateGeo = new T.BoxGeometry(0.1 * cx, 0.016 * cyz, 0.004);
+  target.trackGeometry(plateGeo);
+  for (const side of [-1, 1]) {
+    const plate = new T.Mesh(plateGeo, target.shuntMat);
+    plate.name = "ub_shunt_plate";
+    plate.userData.part = "controller";
+    plate.position.set(CONTROLLER_C[0], CONTROLLER_C[1], side * (0.0545 * cyz + 0.002));
+    root.add(plate);
   }
   /* Controller connector positions in canonical space after scaling (three.js axes). */
   const ctrlPoint = (mx: number, my: number, mz: number): [number, number, number] => [
@@ -446,31 +367,34 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     mz * cyz,
   ];
 
-  /* 7. Wheels: real rims, spokes and discs; the real knobby tyre stays for knobby and a
-     procedural tyre of the selected profile replaces it for every other tread. */
-  const rimF = meshOf("rim_f", mRim, frontWheel, "rim_f");
-  rimF.position.set(-UB_FRONT_X, -UB_WHEEL_Y, 0);
-  const rimR = meshOf("rim_r", mRim, rearWheel, "rim_r");
-  rimR.position.set(-UB_REAR_X, -UB_WHEEL_Y, 0);
+  /* 8. Tyres: the scanned knobby stays for knobby, a drawn tyre replaces it otherwise. */
   const treadId = choices.treadId || "moto";
   if (treadId === "knobby") {
-    const tf = meshOf("tire_f", mTire, frontWheel, "tire_f");
-    tf.position.set(-UB_FRONT_X, -UB_WHEEL_Y, 0);
-    const tr = meshOf("tire_r", mTire, rearWheel, "tire_r");
-    tr.position.set(-UB_REAR_X, -UB_WHEEL_Y, 0);
+    onWheel(meshOf("tire_f", mTire, frontWheel, "wheels"), false);
+    onWheel(meshOf("tire_r", mTire, rearWheel, "wheels"), true);
   } else {
     frontWheel.add(makeTread(T, mTire, mTread, treadId, 0.3175, target.trackGeometry));
     rearWheel.add(makeTread(T, mTire, mTread, treadId, 0.3175, target.trackGeometry));
   }
 
-  /* 8. Chain: runs from the drive sprocket to the rear sprocket on the right side.
-     It is part of the frame group, not the wheel, so it never turns with the wheel. */
+  /* 9. Chain drive. The chain and the small sprocket follow the rear wheel at the right
+     ratio, so the drivetrain visibly works when the wheel turns. */
   const bb = { x: -0.10, y: 0.40 };
-  const drive = isHub ? { x: bb.x, y: bb.y, r: 0.084 } : { x: -0.235, y: 0.42, r: 0.046 };
-  buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: 0.110 }, 0.074, mChain, root);
-
-  /* 9. Hub builds get a crank set and chainring so the centre looks finished. */
-  if (isHub) buildCrank(T, target, bb, 0.074, mRim, mChain, mHardware, root);
+  const drive = isHub ? { x: bb.x, y: bb.y, r: 0.084 } : { x: -0.235, y: 0.42, r: 0.040 };
+  const rearR = 0.110;
+  buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, root, () => rearWheel.rotation.z);
+  if (isHub) {
+    buildCrank(T, target, bb, CHAIN_Z, mAlloy, mChain, mHardware, root);
+  } else {
+    const spin = new T.Group();
+    spin.position.set(drive.x, drive.y, 0);
+    root.add(spin);
+    const small = meshOf("sprocket_drive", mAlloy, spin, "wheels");
+    small.position.set(-drive.x, -drive.y, 0);
+    small.onBeforeRender = () => {
+      spin.rotation.z = (rearWheel.rotation.z * rearR) / drive.r;
+    };
+  }
 
   /* 10. Wiring harness: power, phase and control cables routed on the frame, plus the
       steering-side control leads. Tube points are canonical three.js coordinates
@@ -493,119 +417,46 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     parent.add(mesh);
     return mesh;
   };
-  const addClip = (x: number, y: number, z: number) => {
-    const g = new T.BoxGeometry(0.022, 0.022, 0.03);
-    target.trackGeometry(g);
-    const mesh = new T.Mesh(g, mHardware);
-    mesh.position.set(x, y, z);
-    mesh.name = "ub_cable_clip";
-    mesh.userData.part = "frame";
-    root.add(mesh);
-    return mesh;
-  };
-
-  /* Battery -> controller power leads. */
-  const bxMin = BATTERY_C[0] + (-0.091 - BATTERY_C[0]) * bx;
-  const pwrPlus = ctrlPoint(-0.318, 0.722, 0.02);
-  const pwrMinus = ctrlPoint(-0.318, 0.722, 0.04);
-  addCable(
-    [
-      [bxMin + 0.02, 0.62, 0.055],
-      [bxMin - 0.05, 0.60, 0.086],
-      [-0.25, 0.64, 0.092],
-      [pwrPlus[0] + 0.005, pwrPlus[1] - 0.006, pwrPlus[2] + 0.012],
-      pwrPlus,
-    ],
-    0.0105,
-    mWireRed,
-    root,
-    "battery",
-    "ub_cable_power_plus",
-  );
-  addCable(
-    [
-      [bxMin + 0.02, 0.585, 0.05],
-      [bxMin - 0.05, 0.565, 0.08],
-      [-0.25, 0.605, 0.086],
-      [pwrMinus[0] + 0.005, pwrMinus[1] - 0.006, pwrMinus[2] + 0.012],
-      pwrMinus,
-    ],
-    0.0105,
-    mWire,
-    root,
-    "battery",
-    "ub_cable_power_minus",
-  );
-
-  /* Controller -> motor three phase cables down the right side of the frame. */
-  const phaseMats = [mPhaseA, mPhaseB, mPhaseC];
-  for (let i = 0; i < 3; i++) {
-    const p = ctrlPoint(-0.318, 0.66, 0.036 - i * 0.024);
+  /* Battery -> controller power leads: off the rear terminals, under the case, forward into
+     the top of the pack. */
+  for (const [i, m] of [mPower, mWire].entries()) {
+    const p = ctrlPoint(-0.212, 0.758, -0.036 + i * 0.018);
+    const z = -0.058 + i * 0.014;
     addCable(
-      [
-        p,
-        [p[0] - 0.012, 0.612, 0.074],
-        [-0.262, 0.575, 0.082 - i * 0.008],
-        [-0.185, 0.542, 0.086 - i * 0.007],
-        [-0.118, 0.516 + i * 0.004, 0.104 - i * 0.014],
-      ],
-      0.0085,
-      phaseMats[i],
-      root,
-      "controller",
-      `ub_cable_phase_${i + 1}`,
+      [p, [p[0] - 0.018, p[1] - 0.010, p[2] - 0.004], [-0.205, 0.722, z], [-0.12, 0.716, z], [-0.05, 0.724, z], [-0.01, 0.75, z]],
+      0.006, m, root, "controller", `ub_cable_power_${i + 1}`,
     );
   }
-
-  /* Controller -> steering head control harness, clipped to the frame rails. */
-  const sig = ctrlPoint(-0.316, 0.70, 0.052);
+  /* Controller -> motor: three phase cables down the rider's right, outside the shock. On a
+     hub build they run back along the swingarm to the axle instead. */
+  for (let i = 0; i < 3; i++) {
+    const p = ctrlPoint(-0.212, 0.758, i * 0.018);
+    const o = i * 0.013;
+    const lead: [number, number, number][] = [p, [p[0] - 0.02, p[1] - 0.012, p[2] + 0.012], [-0.208 + o, 0.70, 0.060]];
+    addCable(
+      isHub
+        ? [...lead, [-0.215 + o, 0.60, 0.068], [-0.26, 0.535 + o * 0.6, 0.064], [-0.36, 0.545 + o * 0.6, 0.092], [-0.47, 0.482 + o * 0.6, 0.096], [-0.62, 0.392 + o * 0.6, 0.096], [-0.640, 0.330, 0.108]]
+        : [...lead, [-0.168 + o, 0.62, 0.064], [-0.136 + o, 0.54, 0.068], [-0.100 + o, 0.462, 0.072]],
+      0.0052, mPhases[i], root, "controller", `ub_cable_phase_${i + 1}`,
+    );
+  }
+  /* Controller -> steering head: surfaces from under the tank cover and follows the spine. */
   addCable(
-    [
-      sig,
-      [sig[0] - 0.01, 0.758, 0.072],
-      [-0.18, 0.798, 0.09],
-      [-0.02, 0.812, 0.094],
-      [0.12, 0.815, 0.092],
-      [0.26, 0.86, 0.084],
-      [0.345, 0.935, 0.07],
-      [0.375, 0.995, 0.05],
-    ],
-    0.0095,
-    mWire,
-    root,
-    "controller",
-    "ub_cable_harness",
+    [[-0.02, 0.80, 0.03], [0.08, 0.865, 0.028], [0.18, 0.915, 0.022], [0.245, 0.957, 0.03], [0.29, 0.985, 0.045], [0.30, 1.0, 0.05]],
+    0.006, mWire, root, "controller", "ub_cable_harness",
   );
-  addCable(
-    [
-      [sig[0] - 0.008, 0.752, 0.06],
-      [-0.18, 0.79, 0.08],
-      [-0.02, 0.804, 0.084],
-      [0.12, 0.807, 0.082],
-      [0.26, 0.852, 0.076],
-      [0.34, 0.93, 0.062],
-      [0.372, 0.995, 0.036],
-    ],
-    0.0055,
-    mWireRed,
-    root,
-    "controller",
-    "ub_cable_harness_2",
-  );
-  addClip(0.02, 0.812, 0.09);
-  addClip(0.24, 0.855, 0.082);
 
   /* Steering side: harness from the head tube up to each perch and the display. These
      are children of steerRoot, so they turn with the bars. */
   addCable(
     [
-      [0.375, 0.995, 0.05],
-      [0.352, 1.03, 0.065],
+      [0.30, 1.0, 0.05],
+      [0.312, 1.035, 0.07],
       [0.335, 1.055, 0.125],
       [0.314, 1.068, 0.185],
       [0.3, 1.072, 0.205],
     ],
-    0.0085,
+    0.0055,
     mWire,
     steerRoot,
     "frame",
@@ -613,13 +464,13 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   );
   addCable(
     [
-      [0.372, 0.995, 0.022],
-      [0.352, 1.03, -0.035],
+      [0.30, 1.0, 0.04],
+      [0.312, 1.035, -0.035],
       [0.335, 1.055, -0.12],
       [0.313, 1.068, -0.183],
       [0.3, 1.072, -0.205],
     ],
-    0.0085,
+    0.0055,
     mWire,
     steerRoot,
     "frame",
@@ -627,13 +478,13 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   );
   addCable(
     [
-      [0.375, 1.002, 0.025],
-      [0.358, 1.045, 0.012],
+      [0.305, 1.005, 0.03],
+      [0.335, 1.045, 0.012],
       [0.345, 1.075, 0.006],
       [0.352, 1.092, 0.0],
     ],
-    0.0065,
-    mWireRed,
+    0.0045,
+    mWire,
     steerRoot,
     "frame",
     "ub_cable_display",
@@ -728,6 +579,7 @@ function buildChain(
   z: number,
   m: THREE.Material,
   root: THREE.Object3D,
+  wheelAngle: () => number,
 ): void {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -741,7 +593,7 @@ function buildChain(
     c.x + Math.cos(ang) * c.r,
     c.y + Math.sin(ang) * c.r,
   ];
-  /* Upper run: from the a tangent to the b tangent. */
+  /* Lower run: from the a tangent to the b tangent. */
   pts.push(on(t1[0], a), on(t1[0], b));
   /* Wrap around b the far way (through phi + PI). */
   const bEnd = phi + 2 * Math.PI - t1[1] + t1[0];
@@ -765,36 +617,59 @@ function buildChain(
     seg.push(l);
     total += l;
   }
-  const pitch = 0.024;
-  const count = Math.max(8, Math.round(total / pitch));
-  const geo = new T.BoxGeometry(0.019, 0.013, 0.018);
+  /* 520 chain: 15.9 mm pitch, wide outer links alternating with narrow inner ones. */
+  const count = 2 * Math.max(8, Math.round(total / 0.0159 / 2));
+  const geo = new T.CylinderGeometry(0.0062, 0.0062, 0.013, 8);
+  geo.rotateX(Math.PI / 2);
+  geo.scale(1.45, 0.95, 1);
   target.trackGeometry(geo);
-  const mesh = new T.InstancedMesh(geo, m as unknown as THREE.Material, count);
+  const mesh = new T.InstancedMesh(geo, m, count);
   mesh.userData.part = "wheels";
   mesh.name = "ub_chain";
+  mesh.frustumCulled = false;
   const mat4 = new T.Matrix4();
   const quat = new T.Quaternion();
   const euler = new T.Euler();
   const pos = new T.Vector3();
-  const one = new T.Vector3(1, 1, 1);
-  let si = 0;
-  let acc = 0;
-  for (let i = 0; i < count; i++) {
-    const s = (i / count) * total;
-    while (si < seg.length - 1 && s > acc + seg[si]) {
-      acc += seg[si];
-      si++;
+  const wide = new T.Vector3(1, 1, 1);
+  const narrow = new T.Vector3(1, 0.8, 0.62);
+  const place = (travel: number) => {
+    let si = 0;
+    let acc = 0;
+    /* Moving by whole link pairs changes nothing visible, so wrap there and keep each
+       instance a fixed inner or outer link. */
+    const step = total / count;
+    const shift = ((travel % (2 * step)) + 2 * step) % (2 * step);
+    for (let i = 0; i < count; i++) {
+      let s = i * step + shift;
+      if (s >= total) {
+        s -= total;
+        si = 0;
+        acc = 0;
+      }
+      while (si < seg.length - 1 && s > acc + seg[si]) {
+        acc += seg[si];
+        si++;
+      }
+      const p = pts[si];
+      const q = pts[(si + 1) % pts.length];
+      const f = seg[si] > 0 ? (s - acc) / seg[si] : 0;
+      pos.set(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, z);
+      euler.set(0, 0, Math.atan2(q[1] - p[1], q[0] - p[0]));
+      quat.setFromEuler(euler);
+      mat4.compose(pos, quat, i % 2 ? narrow : wide);
+      mesh.setMatrixAt(i, mat4);
     }
-    const p = pts[si];
-    const q = pts[(si + 1) % pts.length];
-    const f = seg[si] > 0 ? (s - acc) / seg[si] : 0;
-    pos.set(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, z);
-    euler.set(0, 0, Math.atan2(q[1] - p[1], q[0] - p[0]));
-    quat.setFromEuler(euler);
-    mat4.compose(pos, quat, one);
-    mesh.setMatrixAt(i, mat4);
-  }
-  mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  let shown = wheelAngle();
+  place(CHAIN_DIR * shown * b.r);
+  mesh.onBeforeRender = () => {
+    const now = wheelAngle();
+    if (now === shown) return;
+    shown = now;
+    place(CHAIN_DIR * now * b.r);
+  };
   root.add(mesh);
 }
 
