@@ -1,5 +1,5 @@
 /* library.css — the symptoms library: a 3D bike with markers, and the problems beside it. */
-.symp { display: grid; gap: 20px; max-width: min(1360px, 100vw - 48px) !important; }
+.symp { display: grid; gap: 20px; max-width: var(--shell-w) !important; }
 .symp > * { min-width: 0; }
 .symp-head { display: grid; grid-template-columns: 1fr minmax(240px, 340px); align-items: end; gap: 24px; }
 .symp-head h1, .symp-head p { margin: 0; }

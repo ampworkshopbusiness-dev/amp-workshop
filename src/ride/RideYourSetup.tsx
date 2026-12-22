@@ -61,7 +61,7 @@ import {
   rideGround,
   stepTip,
   stepWheelie,
-  WHEELIE_TOP_SHARE,
+  wheelieKick,
   drainBattery,
   flatSpec,
   SELF_CHARGE_S,
@@ -356,9 +356,11 @@ function saveCharge(level: number) {
 
 /* ------------------------------------------------------------------ component */
 
-export default function RideYourSetup({ choices, onExit }: { choices: BuildChoices; onExit: () => void }) {
-  const [map, setMap] = useState<RideMap | null>(null);
-  if (!map) return <MapPicker onPick={setMap} onExit={onExit} />;
+/** `start` skips the map picker. The race still stops there when nobody is signed in. */
+export default function RideYourSetup({ choices, onExit, start }: { choices: BuildChoices; onExit: () => void; start?: RideMap }) {
+  const [map, setMap] = useState<RideMap | null>(start && start !== "course" ? start : null);
+  const [auto, setAuto] = useState(start === "course");
+  if (!map) return <MapPicker auto={auto} onPick={(m) => (setAuto(false), setMap(m))} onExit={onExit} />;
   return <Ride key={map} map={map} choices={choices} onExit={onExit} onMaps={() => setMap(null)} />;
 }
 
@@ -1054,6 +1056,7 @@ function Ride({
       let lastSpeed = 0;
       let lastVy = 0;
       let pull = 0;
+      let bumpClock = 0;
       let puffClock = 0;
       let burnoutNow = false;
       const WHEELBASE = Math.abs(built.frontAxleX - built.rearAxleX) || 1.27;
@@ -1460,14 +1463,18 @@ function Ride({
       /* ---------------- the drag strip */
       let strip = Drag.newDragRun(Drag.metersOf("quarter"));
       let foe: Drag.DragRival | null = null;
-      const foeDesign = Math.floor(Math.random() * npcBuilds.length);
-      const foeBike = isDrag ? createBikeFleet(T, scene, [{ choices: npcBuilds[foeDesign] }], 1) : null;
+      /* A different bike lines up each race, so every design is loaded and one is shown. */
+      let foeDesign = Math.floor(Math.random() * npcBuilds.length);
+      let raceOpened = false;
+      const foeBike = isDrag ? createBikeFleet(T, scene, npcBuilds.map((choices) => ({ choices })), 1) : null;
       const foeAt = new T.Matrix4();
       const foeTurn = new T.Quaternion();
       const startDrag = () => {
         const pick = dragRef.current;
         strip = Drag.newDragRun(Drag.metersOf(pick.distance), "count");
         foe = pick.opponent ? Drag.newDragRival(strip.meters) : null;
+        foeBike?.place(foeDesign, 0, null);
+        foeDesign = (foeDesign + 1 + Math.floor(Math.random() * (npcBuilds.length - 1))) % npcBuilds.length;
         countShown = 3;
         relocate(Drag.START.x, Drag.START.z, Drag.START.yaw);
         testHold = 0;
@@ -1479,7 +1486,7 @@ function Ride({
       const drawFoe = (dt: number) => {
         if (!foeBike) return;
         if (!foe) {
-          foeBike.place(0, 0, null);
+          foeBike.place(foeDesign, 0, null);
           foeBike.commit();
           return;
         }
@@ -1490,12 +1497,17 @@ function Ride({
         /* The nose comes up about the rear axle, not the middle of the bike. */
         foeAt.makeTranslation(-Drag.LANE_X, 0.02 + over * 0.14, -foe.s).multiply(new T.Matrix4().makeRotationFromQuaternion(foeTurn));
         foeAt.multiply(new T.Matrix4().makeTranslation(-0.635, 0, 0)).multiply(new T.Matrix4().makeRotationZ(nose)).multiply(new T.Matrix4().makeTranslation(0.635, 0, 0));
-        foeBike.place(0, 0, foeAt, foeSpin);
+        foeBike.place(foeDesign, 0, foeAt, foeSpin);
         foeBike.commit();
       };
       let foeSpin = 0;
       let foeTold = false;
       const runDrag = (dt: number) => {
+        /* The strip opens on a race, like the dirt track. Free ride is one tap away afterwards. */
+        if (!raceOpened) {
+          raceOpened = true;
+          startDrag();
+        }
         const s = -state.z;
         const event = Drag.stepDrag(strip, s, state.speedMps, dt);
         if (strip.phase === "count") {
@@ -1802,29 +1814,22 @@ function Ride({
         built.setDisplay(mphOf(s));
 
         /* ---------------- wheelie: double-tap throttle at any speed, then balance.
-           The kick and the sustained lift both fall off as speed rises: a strong build
-           still lifts at speed, and a weak build barely lifts at low speed. */
+           The faster the bike goes, the harder it is to hold. A weak build barely lifts. */
         if (launchRef.current > 0 && performance.now() - launchRef.current < 320) {
           launchRef.current = 0;
-          const speedLift = s >= specNow.topSpeedMps * WHEELIE_TOP_SHARE ? 0 : Math.max(0, 1 - s / (12 + capNow * 34));
           if ((wheeliePitch < 0.06 || powerUp) && vert.grounded && !crashing) {
-            if (capNow > 0.18 && speedLift > 0.12) {
+            if (capNow > 0.18) {
               /* Enough effective launch torque at this speed: kick the front wheel up. */
-              wheelieRate += (0.75 + capNow * 0.55) * (0.4 + 0.6 * speedLift);
+              wheelieRate = Math.max(0, wheelieRate) + wheelieKick(capNow, s, s / specNow.topSpeedMps);
               wheelieWasUp = true;
               powerUp = false;
               host.dataset.launch = "up";
-            } else if (capNow <= 0.18) {
+            } else {
               /* Weak build: a small nose lift only, then normal acceleration. */
-              wheelieRate += 0.55 * (0.4 + 0.6 * speedLift);
+              wheelieRate += 0.45;
               wheelieWasUp = true;
               host.dataset.launch = "weak";
               showToast("This build has little launch torque - the front only lifts a little");
-            } else {
-              /* Strong build, but too fast for the remaining lift. */
-              wheelieWasUp = true;
-              host.dataset.launch = "too-fast";
-              showToast("Too fast to lift the front - ease off and try again");
             }
           } else {
             host.dataset.launch = "missed";
@@ -1842,12 +1847,11 @@ function Ride({
           wheelieRate += ((float - wheeliePitch) * 16 - wheelieRate * 6.5) * dt;
           wheeliePitch = Math.max(0, wheeliePitch + wheelieRate * dt);
         } else if (wheeliePitch > 0.001 || wheelieRate > 0.001) {
-          /* Once a power wheelie is over, or the bike is past 60% of its top speed, the front
-             goes all the way down whatever the throttle is doing. */
-          if (powerUp || s >= specNow.topSpeedMps * WHEELIE_TOP_SHARE) wheelieDrop = true;
+          /* Once a power wheelie runs out of pull, the front goes all the way down. */
+          if (powerUp) wheelieDrop = true;
           powerUp = false;
           /* A balancing act, not a pose: see stepWheelie. */
-          const w = stepWheelie({ angle: wheeliePitch, rate: wheelieRate }, wheelieDrop ? 0 : input.throttle, input.brake, s, capNow, dt);
+          const w = stepWheelie({ angle: wheeliePitch, rate: wheelieRate }, wheelieDrop ? 0 : input.throttle, input.brake, s, capNow, dt, s / specNow.topSpeedMps, Math.sin(elapsed * 5.1) * 0.6 + Math.sin(elapsed * 11.3) * 0.4);
           wheeliePitch = w.angle;
           wheelieRate = w.rate;
           if (wheeliePitch > WHEELIE_LOOP) {
@@ -2248,10 +2252,14 @@ function Ride({
             audio.landing(Math.min(1, noseHigh * 1.3));
             noseHigh = 0;
           }
+          /* The ground is never smooth: a steady chatter on pavement, a real workout on dirt. */
+          bumpClock += dt * Math.min(s, 26);
+          const rough = (surface === "road" ? 0.05 : 0.2) * Math.min(1, s / 9);
+          const bump = (at: number) => rough * (Math.sin(at * 1.7) * 0.6 + Math.sin(at * 4.3 + 1) * 0.4);
           const onF = vert.grounded && wheeliePitch < 0.04 && stoppiePitch < 1;
           const onR = vert.grounded && stoppiePitch < 0.04;
-          fork = stepShock(fork, onF ? 0.24 + Math.max(0, -pull) * 0.5 - Math.max(0, pull) * 0.16 + stoppieAngle * 0.3 : 0, onF ? hit + noseHit : 0, feel, dt);
-          shock = stepShock(shock, onR ? 0.24 + Math.max(0, pull) * 0.4 - Math.max(0, -pull) * 0.14 + wheelieAngle * 0.35 : 0, onR ? hit : 0, feel, dt);
+          fork = stepShock(fork, onF ? 0.26 + bump(bumpClock) + Math.max(0, -pull) * 0.95 - Math.max(0, pull) * 0.3 + stoppieAngle * 0.4 : 0, onF ? hit + noseHit : 0, feel, dt);
+          shock = stepShock(shock, onR ? 0.26 + bump(bumpClock - 1.27) + Math.max(0, pull) * 0.9 - Math.max(0, -pull) * 0.24 + wheelieAngle * 0.6 : 0, onR ? hit : 0, feel, dt);
           if (built.setSuspension(fork.x * feel.front, shock.x * feel.rear)) {
             sinkF = fork.x * feel.front * 0.905;
             sinkR = shock.x * feel.rear;
@@ -2275,7 +2283,7 @@ function Ride({
         /* Red on the meter: the fender comes down and drags, and the road sets it alight. */
         const scraping = wheeliePitch > WHEELIE_SCRAPE && vert.grounded && !crashing;
         const reach = clampNum((wheeliePitch - WHEELIE_SCRAPE + 0.1) / 0.1, 0, 1);
-        built.setTail(reach > 0 ? reach * tailBend(pitchNode.rotation.x, sinkR - 0.02) : 0);
+        built.setTail(reach > 0 ? reach * tailBend(pitchNode.rotation.x, sinkR - 0.02) : 0, reach);
         if (scraping) {
           state.speedMps = Math.max(0, state.speedMps - SCRAPE_DRAG * dt);
           bikeRoot.updateMatrixWorld(true);
@@ -2451,9 +2459,9 @@ function Ride({
           const back = clampNum(fpPitch, 0, 1);
           const over = clampNum(-fpPitch, 0, 1);
           bikeRoot.updateMatrixWorld(true);
-          fpBar.set(0, 1.09, -0.33);
+          fpBar.set(0, 1.167, -0.363);
           tilt.localToWorld(fpBar);
-          camDesired.set(0, 1.52 - back * 0.1 + over * 0.12, (camera.aspect < 0.8 ? 0.52 : 0.36) + back * 0.3 - over * 0.24);
+          camDesired.set(0, 1.585 - back * 0.1 + over * 0.12, (camera.aspect < 0.8 ? 0.52 : 0.36) + back * 0.3 - over * 0.24);
           tilt.localToWorld(camDesired);
           camDesired.y = Math.max(camDesired.y + bob, vert.y + 0.7);
           const fpSafe = pushOut(

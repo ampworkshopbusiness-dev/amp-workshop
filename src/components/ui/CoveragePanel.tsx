@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { AreaMap } from "./AreaMap";
 import { Roll } from "./Roll";
@@ -10,14 +10,11 @@ import { copy } from "../../data/copy";
 import {
   BASE,
   HOTSPOTS,
-  ROAD_FACTOR,
-  TRAVEL_MILES_PER_USD,
   coverage,
   dropoffMode,
   dropoffPlace,
   milesBetween,
   nearestPlace,
-  travelEstimate,
   visitFee,
   type DropoffMode,
   type LatLng,
@@ -52,74 +49,6 @@ async function lookupZip(zip: string): Promise<{ label: string; lat: number; lon
  * it, so the three of them cannot disagree the way three separate inline values could. The
  * verdict words themselves stay in `copy.coverage.verdict`.
  */
-
-/**
- * The drive, priced the way the shop actually charges it: the flat visit fee, or
- * the cost of the drive when the drive is more - the bigger number replaces the
- * smaller one, it never stacks on top of it.
- *
- * Fuel and wear is what the drive figure measures, counted round trip and stretched
- * to road distance, so a 4-mile job and a 45-mile job are the same fee until the
- * drive outgrows it. That crossover is the only reason the number is on the page.
- */
-function TravelCard({ oneWayMiles, calloutUsd, memberPlan }: { oneWayMiles: number; calloutUsd: number; memberPlan?: string | null }) {
-  const t = travelEstimate(oneWayMiles);
-  // Two numbers, and the page has to say which one it is showing: `drive` is what the
-  // trip costs to run, `fee` is what the visit is billed - the bigger of the drive and
-  // the flat rate, from the same helper the worked examples use. The headline is the
-  // fee, because that is the number being paid; the drive figure only belongs in the
-  // sentence that explains it.
-  const drive = Math.round(t.usd);
-  const standardFee = visitFee(oneWayMiles, calloutUsd);
-  const fee = discountVisitFee(standardFee, memberPlan);
-  const memberPrice = fee < standardFee;
-  const past = drive > calloutUsd;
-  const c = copy.coverage;
-  return (
-    <div className="panel hmp-cv-box">
-      <p className="hmp-cv-title">{memberPrice ? c.memberDriveTitle : c.driveTitle}</p>
-      <div className="hmp-cv-figure-row">
-        <span className="hmp-cv-figure">
-          <Roll value={`$${fee}`} />
-        </span>
-        <span className="hmp-cv-unit">
-          {c.driveMilesBefore} {t.roadRoundTrip.toFixed(0)} {c.driveMilesAfter}
-        </span>
-      </div>
-      {memberPrice && <p className="hmp-cv-member">
-          {c.memberStandardBefore}
-          {standardFee}
-          {c.memberSaves}
-          {standardFee - fee}
-        </p>}
-      <p className="muted hmp-cv-body">
-        {c.driveBodyBefore} {TRAVEL_MILES_PER_USD} {c.driveBodyMiddle} {ROAD_FACTOR}
-        {c.driveBodyAfter}
-      </p>
-      <p className="hmp-cv-body hmp-cv-body--ink">
-        {past ? (
-          <>
-            {c.drivePastBefore}
-            {drive}
-            {c.drivePastMiddle}
-            {calloutUsd}
-            {c.drivePastTail}
-            {standardFee}
-            {c.drivePastAfter}
-          </>
-        ) : (
-          <>
-            {c.driveFlatBefore}
-            {drive}
-            {c.driveFlatMiddle}
-            {calloutUsd}
-            {c.driveFlatAfter}
-          </>
-        )}
-      </p>
-    </div>
-  );
-}
 
 /**
  * The way to book that makes the drive maths irrelevant - and the reason this reader
@@ -214,7 +143,6 @@ export function CoveragePanel() {
   const miles = probe ? milesBetween(BASE, probe) : null;
   const curbMiles = probe ? milesBetween(curb, probe) : null;
   const band = miles === null ? null : coverage(miles, s.radiusMiles);
-  const nearest = probe ? nearestPlace(probe) : null;
   const mode: DropoffMode =
     miles === null || curbMiles === null
       ? "mention"
@@ -277,104 +205,118 @@ export function CoveragePanel() {
     );
   }
 
+  const plan = member.active ? member.plan : null;
+  const standard = miles === null ? s.calloutUsd : visitFee(miles, s.calloutUsd);
+  const fee = discountVisitFee(standard, plan);
+  /** The drive is what sets the fee once it costs more than the flat rate. */
+  const byDrive = standard > s.calloutUsd;
+  const tone = band === "inside" ? "var(--n-green)" : band === "edge" ? "var(--n-amber)" : "var(--n-pink)";
+  const priced = band !== null && band !== "outside";
+
   return (
-    <div className="wizard-grid coverage-grid">
-      <div className="coverage-map hmp-cv-map">
-        <AreaMap
-          base={BASE}
-          dropoff={curb}
-          dropoffMiles={s.dropoffMiles}
-          hotspots={HOTSPOTS}
-          radiusMiles={s.radiusMiles}
-          probe={probe}
-          onProbe={fromMap}
-          user={user}
-        />
-        <p className="muted hmp-cv-credit">
-          {c.mapCreditBefore} {BASE.name}
-          {c.mapCreditAfter}
-        </p>
+    <div className="qm">
+      <div className="qm-board neon">
+        <div className="qm-map">
+          <AreaMap
+            base={BASE}
+            dropoff={curb}
+            dropoffMiles={s.dropoffMiles}
+            hotspots={HOTSPOTS}
+            radiusMiles={s.radiusMiles}
+            probe={probe}
+            onProbe={fromMap}
+            user={user}
+            tone={tone}
+            tag={priced ? `$${fee}` : undefined}
+          />
+        </div>
 
-      </div>
-
-      <aside className="coverage-side">
-        <p className="t-sm hmp-cv-lead">
-          {s.radiusMiles} {c.milesLead} {BASE.name}
-          {c.sideNoteTail}
-        </p>
-
-        <form onSubmit={checkZip} className="panel hmp-cv-box">
-          <label htmlFor="zip-check" className="hmp-cv-label">
-            {c.zipLabel}
-          </label>
-          <div className="hmp-cv-ziprow">
-            <input
-              id="zip-check"
-              className="hmp-cv-zip"
-              value={zip}
-              onChange={(e) => setZip(e.target.value.replace(/[^\d]/g, "").slice(0, 5))}
-              inputMode="numeric"
-              autoComplete="postal-code"
-              placeholder="95032"
-            />
-            <button type="submit" className="btn btn-primary hmp-cv-submit" disabled={zipBusy}>
-              {zipBusy ? c.checking : c.checkCta}
-            </button>
-          </div>
-          {zipError ? <p className="hmp-cv-error">{zipError}</p> : null}
-          <button type="button" className="btn btn-ghost hmp-cv-gps" onClick={useMyLocation}>
-            {c.gpsCta}
-          </button>
-          {gpsError ? <p className="hmp-cv-error hmp-cv-error--warn">{gpsError}</p> : null}
-          <p className="muted hmp-cv-hint">{c.gpsNote}</p>
-        </form>
-
-        {band && miles !== null ? (
-          <div className={`panel hmp-cv-box hmp-cv-verdict hmp-band--${band}`} key={`${probe?.source}${miles.toFixed(0)}`}>
-            <div className="hmp-cv-figure-row">
-              <span className="hmp-cv-miles">{miles.toFixed(0)}</span>
-              <span className="muted hmp-cv-unit">
-                {c.milesLead} {BASE.name}
-              </span>
+        <aside className="qm-side">
+          <form onSubmit={checkZip} className="qm-form">
+            <label htmlFor="zip-check">{c.zipLabel}</label>
+            <div className="qm-zip">
+              <input
+                id="zip-check"
+                value={zip}
+                onChange={(e) => setZip(e.target.value.replace(/[^\d]/g, "").slice(0, 5))}
+                inputMode="numeric"
+                autoComplete="postal-code"
+                placeholder="95032"
+              />
+              <button type="submit" className="btn btn-primary" disabled={zipBusy}>
+                {zipBusy ? c.checking : c.quoteCta}
+              </button>
             </div>
-            <p className="hmp-cv-call">{c.verdict[band]}</p>
-            <p className="muted hmp-cv-hint">
-              {probe?.label} · {s.radiusMiles} {c.limitWord}
-              {nearest && nearest.miles > 8
-                ? ` · ${c.nearestLead} ${nearest.name}, ${nearest.miles.toFixed(0)} ${c.milesShort}`
-                : ""}
-            </p>
-            <p className="hmp-cv-action">
-              {band === "inside" ? (
-                <>
-                  {c.insideBefore} {s.replyPromise.toLowerCase()}.
-                </>
-              ) : band === "edge" ? (
-                <>
-                  {c.edgeBefore} {(miles - s.radiusMiles).toFixed(0)} {c.edgeAfter}
-                </>
-              ) : (
-                <>
-                  {c.outsideBefore}{" "}
-                  <Link to="/library" className="hmp-link hmp-tone--volt">
-                    {c.outsideLink}
-                  </Link>{" "}
-                  {c.outsideAfter}
-                </>
-              )}
-            </p>
-          </div>
-        ) : (
-          <div className="panel hmp-cv-box">
-            <p className="hmp-cv-title">{c.pickTitle}</p>
-            <p className="muted hmp-cv-hint">{c.pickBody}</p>
-          </div>
-        )}
+            {zipError ? <p className="hmp-cv-error" role="alert">{zipError}</p> : null}
+            <button type="button" className="qm-gps" onClick={useMyLocation}>
+              {c.gpsCta}
+            </button>
+            {gpsError ? <p className="hmp-cv-error hmp-cv-error--warn" role="alert">{gpsError}</p> : null}
+          </form>
 
-        {band && band !== "outside" && miles !== null ? (
-          <TravelCard oneWayMiles={miles} calloutUsd={s.calloutUsd} memberPlan={member.active ? member.plan : null} />
-        ) : null}
-      </aside>
+          <div className="qm-quote" aria-live="polite" style={{ "--tone": tone } as CSSProperties}>
+            {band && miles !== null ? (
+              <div key={`${miles.toFixed(1)}`} className="qm-quote-in">
+                <p className="qm-call">{c.verdict[band]}</p>
+                {priced ? (
+                  <>
+                    <p className="qm-fee">
+                      <Roll value={`$${fee}`} />
+                      <span>{fee < standard ? c.quoteMemberFee : c.quoteFee}</span>
+                    </p>
+                    <p>
+                      {byDrive ? c.quoteDrive : c.quoteFlat} {c.quoteLabor.replace("{rate}", String(s.hourlyRateUsd))}
+                    </p>
+                    {fee < standard ? (
+                      <p>
+                        {c.memberStandardBefore}
+                        {standard}
+                        {c.memberSaves}
+                        {standard - fee}
+                      </p>
+                    ) : null}
+                  </>
+                ) : (
+                  <p>
+                    {c.outsideBefore}{" "}
+                    <Link to="/library" className="hmp-link hmp-tone--volt">
+                      {c.outsideLink}
+                    </Link>{" "}
+                    {c.outsideAfter}
+                  </p>
+                )}
+                <p className="qm-where">
+                  {probe?.label}, {miles.toFixed(0)} {c.milesLead} {BASE.name}
+                </p>
+                {band === "edge" ? (
+                  <p>
+                    {c.edgeBefore} {(miles - s.radiusMiles).toFixed(0)} {c.edgeAfter}
+                  </p>
+                ) : null}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => document.getElementById("map-book")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                >
+                  {band === "inside" ? c.bookTitle : band === "outside" ? c.dropoffBookTitle : c.askTitle}
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="qm-fee qm-fee--from">
+                  ${s.calloutUsd}
+                  <span>{c.quoteFrom}</span>
+                </p>
+                <p>{c.quoteHow}</p>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+      <p className="qm-credit">
+        {c.mapCurbNote} {c.mapCreditBefore} {BASE.name}
+        {c.mapCreditAfter}
+      </p>
 
       {/*
        * The drop-off note travels with the booking box rather than staying at the bottom of
@@ -383,7 +325,7 @@ export function CoveragePanel() {
        * tall column while the form it argues for sat on the other side, under the map.
        */}
       {band ? (
-        <div className="coverage-book">
+        <div className="coverage-book" id="map-book">
           {miles !== null && curbMiles !== null ? (
             <DropoffNote
               town={curb.name}

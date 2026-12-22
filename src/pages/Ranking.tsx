@@ -1,58 +1,92 @@
-import type { CSSProperties } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { WorthBadge, WorthBoard, useNetWorth } from "../components/ui/Rating";
+import { WorthBadge, WorthBoard, placeOf, useNetWorth } from "../components/ui/Rating";
 import { BANDS, levelOf } from "../config/rating";
 import { pageMeta } from "../config/pages";
 import { copy } from "../data/copy";
+import { syncStats, useRideStats } from "../lib/rideStats";
 import { useWallet } from "../lib/wallet";
 import { useSeo } from "../lib/useSeo";
 
+const show = (n: number) => n.toLocaleString("en-US");
+const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
+
+/** The rider's own numbers first, then the levels, then everyone else. */
 export function Ranking() {
   useSeo(pageMeta("/ranking"));
   const c = copy.ranking;
   const { earned } = useWallet();
+  const stats = useRideStats();
+  useEffect(() => void syncStats(), []);
   const worth = useNetWorth();
   const level = levelOf(worth);
   const next = BANDS[level + 1];
   const from = BANDS[level].from;
-  const show = (n: number) => n.toLocaleString("en-US");
+  const { place, of } = placeOf(worth);
+  const lines: [string, string][] = [
+    [c.topSpeed, stats.topMph ? `${stats.topMph.toFixed(1)} mph` : c.none],
+    [c.wheelie, stats.wheelieS ? `${stats.wheelieS.toFixed(1)} s` : c.none],
+    [c.air, stats.airS ? `${stats.airS.toFixed(1)} s` : c.none],
+    [c.lap, stats.lapS ? clock(stats.lapS) : c.none],
+    [c.dailies, show(stats.dailies)],
+    [c.earned, show(earned)],
+    [c.owned, show(worth - earned)],
+  ];
   return (
-    <div className="page-narrow ranking">
-      <header>
-        <h1 className="t-page">{c.h1}</h1>
-        <p className="t-lead">{c.lead}</p>
-      </header>
+    <div className="page ranking">
+      <h1 className="t-page">{c.h1}</h1>
       <section className="ranking-you" style={{ "--band": BANDS[level].color } as CSSProperties}>
-        <h2 className="t-h3">
-          {c.yours}: {c.levels[level]}
-        </h2>
-        <WorthBadge worth={worth} big />
-        <span className="ranking-bar" aria-hidden="true">
-          <i style={{ transform: `scaleX(${next ? (worth - from) / (next.from - from) : 1})` }} />
-        </span>
-        <p className="muted">{next ? `${show(next.from - worth)}${c.nextTail}` : c.top}</p>
+        <div className="ranking-worth">
+          <h2 className="t-h3">{c.yours}</h2>
+          <WorthBadge worth={worth} big />
+          <span className="ranking-bar" aria-hidden="true">
+            <i style={{ transform: `scaleX(${next ? (worth - from) / (next.from - from) : 1})` }} />
+          </span>
+          <p className="muted">
+            <b>{c.levels[level]}</b> {next ? `${show(next.from - worth)}${c.nextTail}` : c.top}
+          </p>
+        </div>
+        <dl className="ranking-stats">
+          <div className="is-rank">
+            <dt>{c.rank}</dt>
+            <dd>
+              {place}
+              <small>
+                {c.of}
+                {of}
+              </small>
+            </dd>
+          </div>
+          {lines.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
         <Link to="/labs" className="btn btn-primary">
           {c.cta}
         </Link>
       </section>
-      <section>
-        <h2 className="t-h3">{c.board}</h2>
-        <WorthBoard />
-      </section>
-      <section>
-        <h2 className="t-h3">{c.how}</h2>
-        <ul className="ranking-lines">
-          <li>
-            <span>{c.earned}</span>
-            <b>{show(earned)}</b>
-          </li>
-          <li>
-            <span>{c.owned}</span>
-            <b>{show(worth - earned)}</b>
-          </li>
-        </ul>
-        <p className="muted">{c.howBody}</p>
-      </section>
+      <div className="ranking-rest">
+        <section>
+          <h2 className="t-h2">{c.board}</h2>
+          <WorthBoard />
+        </section>
+        <section>
+          <h2 className="t-h2">{c.ladder}</h2>
+          <ul className="ranking-ladder">
+            {BANDS.map((b, i) => (
+              <li key={b.from} data-now={i === level || undefined} style={{ "--band": b.color } as CSSProperties}>
+                <i aria-hidden="true" />
+                <span>{c.levels[i]}</span>
+                <b>{i ? `${show(b.from)}${c.up}` : `${c.under}${BANDS[1].from}`}</b>
+              </li>
+            ))}
+          </ul>
+          <p className="muted">{c.lead} {c.howBody}</p>
+        </section>
+      </div>
     </div>
   );
 }

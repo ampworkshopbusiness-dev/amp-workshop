@@ -340,3 +340,15 @@ html body .rq-kind[aria-pressed="true"] { border-color: var(--volt); box-shadow:
 .part-lock p { margin: 0; font-size: calc(13px * var(--text-scale)); }
 .part-lock p:empty { display: none; }
 .part-lock-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.look-dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25); }
+.skin-swatch.is-mist { background: linear-gradient(120deg, #dfe9f3, #8fb4d9, #4c6f9e); }
+.skin-swatch.is-ocean { background: linear-gradient(120deg, #02203f, #0077b6, #00d4d8, #c8fff4); }
+.skin-swatch.is-candy { background: linear-gradient(120deg, #ff5fa2, #ffb3d1, #7fd8ff); }
+.skin-swatch.is-toxic { background: linear-gradient(120deg, #0b1a07, #3bd12f, #e4ff3b); }
+.skin-swatch.is-lava { background: linear-gradient(120deg, #160303, #b3130b, #ff6a00, #ffd84a); }
+.skin-swatch.is-aurora { background: linear-gradient(120deg, #04152b, #0fae8c, #7dffb0, #7a4dff); }
+.skin-swatch.is-rosegold { background: linear-gradient(120deg, #5b2a2a, #d98f7a, #ffe0cf, #c46f5f); }
+.skin-swatch.is-galaxy { background: linear-gradient(120deg, #07031c, #3a0f80, #c02bd1, #1b6bff, #07031c); }
+.skin-swatch.is-prism { background: linear-gradient(120deg, #ff2d55, #ff9f0a, #ffe600, #32d74b, #0a84ff, #bf5af2); }
+html body .rarity { color: var(--tier); font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+.look-chip .rarity { opacity: 0.95; }

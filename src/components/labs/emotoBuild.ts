@@ -16,7 +16,7 @@
  * the front end steers about Y through `frontSteer`.
  */
 import type * as THREE from "three";
-import { startUltraBeeUpgrade, type UltraBeeControls } from "./ultraBee";
+import { FRAME_SCALE, onFrame, startUltraBeeUpgrade, type UltraBeeControls } from "./ultraBee";
 import { BUILD_DEFAULTS, planBuild, type BuildChoices, type BuildPlan } from "../../lib/buildModel";
 import {
   bikeColors,
@@ -84,7 +84,7 @@ export interface BuiltBike {
   /** Speed shown on the handlebar display. */
   setDisplay(mph: number): void;
   /** Bends the rear fender down, radians. */
-  setTail(bend: number): void;
+  setTail(bend: number, reach: number): void;
   /** Rear axle x in canonical units (negative). Ride uses this for its pivot offset. */
   rearAxleX: number;
   frontAxleX: number;
@@ -945,7 +945,9 @@ export function buildBikeModel(
   /* The dirt / e-moto frame swaps to the real Ultra Bee modular assembly (see
      ultraBee.ts) once its GLB arrives. The other frames stay distinct builds. */
   let ready: Promise<void> = Promise.resolve();
+  const size = frame.id === "dirt" ? FRAME_SCALE : 1;
   if (frame.id === "dirt") {
+    onFrame(root);
     const palette = paletteOf(plan, color);
     if (opts.paint !== undefined) palette.frame = opts.paint;
     ready = startUltraBeeUpgrade({
@@ -994,9 +996,9 @@ export function buildBikeModel(
       return controls !== null;
     },
     setDisplay: (mph: number) => controls?.setDisplay(mph),
-    setTail: (bend: number) => controls?.setTail(bend),
-    rearAxleX: rearX,
-    frontAxleX: frontX,
+    setTail: (bend: number, reach: number) => controls?.setTail(bend, reach),
+    rearAxleX: rearX * size,
+    frontAxleX: frontX * size,
     wheelRadius: wheelY,
     choices,
     frame,

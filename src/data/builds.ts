@@ -1682,6 +1682,10 @@ export const bikeColors: BikeColorChoice[] = [
   { id: "racing", label: "Racing red", frame: 0xb02a20, trim: 0x2c2f36 },
   { id: "ice", label: "Ice blue", frame: 0x3d7cc9, trim: 0xdfe8f5 },
   { id: "forest", label: "Forest green", frame: 0x2f6b4f, trim: 0xd6dde0 },
+  { id: "white", label: "White", frame: 0xe9edf0, trim: 0x2a2d33 },
+  { id: "orange", label: "Orange", frame: 0xe8641b, trim: 0x2a2d33 },
+  { id: "purple", label: "Purple", frame: 0x6a34c9, trim: 0x2a2d33 },
+  { id: "pink", label: "Pink", frame: 0xe0528f, trim: 0x2a2d33 },
 ];
 
 export interface SprocketChoice {

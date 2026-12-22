@@ -360,6 +360,23 @@ export function createRideAudio(): RideAudio {
       }
     };
 
+    /* A hard one bottoms the fork: a short ring of metal over the thump. */
+    if (amt > 0.45) {
+      for (const [hz, len, vol] of [[742, 0.2, 0.09], [1873, 0.16, 0.05], [3119, 0.1, 0.03]]) {
+        const o = c.createOscillator();
+        const v = c.createGain();
+        o.type = "triangle";
+        o.frequency.value = hz;
+        v.gain.setValueAtTime(vol * amt, t + 0.02);
+        v.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(v);
+        v.connect(master);
+        o.start(t + 0.02);
+        o.stop(t + len + 0.02);
+        o.onended = () => v.disconnect();
+      }
+    }
+
     /* Soft grit burst around the tire landing. */
     const src = c.createBufferSource();
     src.buffer = noiseBuffer;

@@ -99,6 +99,48 @@ export const valvings: ValvingOption[] = [
 ];
 export const valvingOf = (id: string | undefined): ValvingOption => valvings.find((v) => v.id === id) ?? valvings[0];
 
+/** How a painted part is finished. Chrome and matte black look the same whatever color is picked. */
+export interface FinishOption extends CosmeticOption {
+  metal: number;
+  rough: number;
+  /** Replaces the picked color. */
+  color?: number;
+  /** Mirror-like, so the material carries its own reflection. */
+  shine?: number;
+}
+const FINISHES = {
+  gloss: { id: "gloss", label: "Gloss paint", metal: 0.12, rough: 0.3 },
+  powder: { id: "powder", label: "Powdercoat", metal: 0, rough: 0.82 },
+  anodized: { id: "anodized", label: "Anodized", metal: 0.92, rough: 0.3, shine: 0.7 },
+  chrome: { id: "chrome", label: "Chrome", metal: 1, rough: 0.05, color: 0xf2f5f8, shine: 1.25 },
+  blackout: { id: "blackout", label: "Matte black", metal: 0.05, rough: 0.92, color: 0x0b0c0e },
+} satisfies Record<string, FinishOption>;
+export const frameFinishes: FinishOption[] = [FINISHES.gloss, FINISHES.powder, FINISHES.chrome, FINISHES.blackout];
+export const wheelFinishes: FinishOption[] = [FINISHES.anodized, FINISHES.gloss, FINISHES.powder, FINISHES.chrome, FINISHES.blackout];
+
+export interface WheelColor extends CosmeticOption {
+  color: number;
+}
+const COLORS: Record<"black" | "silver", WheelColor> & { rest: WheelColor[] } = {
+  black: { id: "black", label: "Black", color: 0x1c1f24 },
+  silver: { id: "silver", label: "Silver", color: 0xcdd3da },
+  rest: [
+    { id: "white", label: "White", color: 0xf1f3f5 },
+    { id: "gold", label: "Gold", color: 0xd6a02c },
+    { id: "bronze", label: "Bronze", color: 0x8a5a2b },
+    { id: "red", label: "Red", color: 0xc4231c },
+    { id: "orange", label: "Orange", color: 0xf0691a },
+    { id: "yellow", label: "Yellow", color: 0xf2cb1d },
+    { id: "green", label: "Green", color: 0x1f9d4d },
+    { id: "teal", label: "Teal", color: 0x12a5a0 },
+    { id: "blue", label: "Blue", color: 0x1f5fe0 },
+    { id: "purple", label: "Purple", color: 0x7a35d8 },
+    { id: "pink", label: "Pink", color: 0xf0559b },
+  ],
+};
+export const rimColors: WheelColor[] = [COLORS.black, COLORS.silver, ...COLORS.rest];
+export const spokeColors: WheelColor[] = [COLORS.silver, COLORS.black, ...COLORS.rest];
+
 /** Frame skins, bought with coins. Prices are in `src/config/coins.ts`, by the same id. */
 export const skins: CosmeticOption[] = [
   { id: "", label: "None: plain paint" },
@@ -108,6 +150,15 @@ export const skins: CosmeticOption[] = [
   { id: "circuit", label: "Live circuit" },
   { id: "sunset", label: "Neon sunset" },
   { id: "holo", label: "Hologram" },
+  { id: "mist", label: "Morning mist" },
+  { id: "ocean", label: "Deep ocean" },
+  { id: "candy", label: "Candy fade" },
+  { id: "toxic", label: "Toxic fade" },
+  { id: "lava", label: "Lava fade" },
+  { id: "aurora", label: "Aurora" },
+  { id: "rosegold", label: "Rose gold fade" },
+  { id: "galaxy", label: "Galaxy" },
+  { id: "prism", label: "Prism" },
 ];
 
 /** The build fields these lists fill in. All optional, so older saves and links stay valid. */
@@ -120,6 +171,10 @@ export interface Cosmetics {
   caseId?: string;
   brakeId?: string;
   valvingId?: string;
+  frameFinishId?: string;
+  wheelFinishId?: string;
+  rimColorId?: string;
+  spokeColorId?: string;
 }
 
 export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
@@ -131,8 +186,21 @@ export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
   caseId: batteryCases,
   brakeId: brakeSets,
   valvingId: valvings,
+  /* Share links store these by position, so new lists go at the end. */
+  frameFinishId: frameFinishes,
+  wheelFinishId: wheelFinishes,
+  rimColorId: rimColors,
+  spokeColorId: spokeColors,
 };
 export const COSMETIC_KEYS = Object.keys(COSMETIC_LISTS) as (keyof Cosmetics)[];
+
+/** One tap sets the whole bike. The rest of the build is left alone. */
+export const looksSetups: { id: string; label: string; set: Cosmetics }[] = [
+  { id: "blackout", label: "Full matte black", set: { frameFinishId: "blackout", wheelFinishId: "blackout", rimColorId: "black", spokeColorId: "black", plateDesignId: "black", seatId: "black", caseId: "black" } },
+  { id: "chrome", label: "Full chrome", set: { frameFinishId: "chrome", wheelFinishId: "chrome", rimColorId: "silver", spokeColorId: "silver" } },
+  { id: "powder", label: "Powdercoat", set: { frameFinishId: "powder", wheelFinishId: "powder" } },
+  { id: "stock", label: "Stock", set: { frameFinishId: "gloss", wheelFinishId: "anodized", rimColorId: "black", spokeColorId: "silver" } },
+];
 
 /**
  * Every field filled with an id that exists. Pass `unlocked: false` to also swap each

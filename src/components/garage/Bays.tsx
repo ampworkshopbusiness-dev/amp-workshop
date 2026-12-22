@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { copy } from "../../data/copy";
 import { fx } from "../../lib/fx";
+import type { Tier } from "../../config/junkyard";
+import { Rarity } from "../ui/Rarity";
 import { Roll } from "../ui/Roll";
 import { PartDetails } from "../interactive/PartSelect";
 
@@ -82,6 +84,7 @@ export interface PartOption {
   label: string;
   sub?: string;
   price?: string;
+  tier?: Tier;
   disabled?: boolean;
 }
 
@@ -116,6 +119,7 @@ export function PartCards({
           >
             <b>{o.label}</b>
             {o.disabled ? <small>{g.wontFit}</small> : o.sub ? <small>{o.sub}</small> : null}
+            {o.tier ? <Rarity tier={o.tier} /> : null}
             <span>{o.id === value ? g.fitted : (o.price ?? "")}</span>
           </button>
         ))}

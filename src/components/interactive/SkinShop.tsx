@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { COIN_PACKS, COIN_SKINS, type CoinPackId } from "../../config/coins";
 import { copy } from "../../data/copy";
 import { skins } from "../../data/cosmetics";
+import { rarityOfSkin } from "../../data/rarity";
+import { Rarity } from "../ui/Rarity";
 import { captchaConfigured, solve } from "../../lib/captcha";
 import { buyCoins, ownsSkin, refreshWallet, unlockItem, useWallet } from "../../lib/wallet";
 
@@ -68,6 +70,7 @@ export function SkinShop({ value, onPick }: { value: string; onPick: (id: string
               <i className={`skin-swatch is-${s.id || "none"}`} aria-hidden="true" />
               <span>
                 <strong>{s.label}</strong>
+                <Rarity tier={rarityOfSkin(s.id)} />
                 {s.id && mine ? <small>{c.owned}</small> : null}
               </span>
               {mine ? (

@@ -290,7 +290,17 @@ export const skinUv = (T: Three, g: THREE.BufferGeometry) => planarUv(T, g, (x, 
 
 /** Prints for the frame and body, unlocked with coins. Null means plain paint. */
 export function skinTexture(T: Three, skin: string): THREE.Texture | null {
-  const draw = SKINS[skin];
+  const stops = FADES[skin];
+  const draw = stops
+    ? (g: Pen, w: number, h: number) => {
+        blend(g, stops, w * 0.35, h);
+        g.fillRect(0, 0, w, h);
+        if (skin !== "galaxy") return;
+        const r = seeded(17);
+        g.fillStyle = "#ffffff";
+        for (let i = 0; i < 260; i++) g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3);
+      }
+    : SKINS[skin];
   return draw ? texture(T, (g, n) => draw(g, n * 2, n), true, 2) : null;
 }
 
@@ -301,6 +311,18 @@ const blend = (g: Pen, stops: string[], x: number, y: number) => {
   g.fillStyle = grad;
 };
 
+/** Two-way fades: down the frame, with a slight slant so both sides differ along their length. */
+const FADES: Record<string, string[]> = {
+  mist: ["#dfe9f3", "#8fb4d9", "#4c6f9e"],
+  ocean: ["#02203f", "#0077b6", "#00d4d8", "#c8fff4"],
+  candy: ["#ff5fa2", "#ffb3d1", "#7fd8ff"],
+  toxic: ["#0b1a07", "#3bd12f", "#e4ff3b"],
+  lava: ["#160303", "#b3130b", "#ff6a00", "#ffd84a"],
+  aurora: ["#04152b", "#0fae8c", "#7dffb0", "#7a4dff"],
+  rosegold: ["#5b2a2a", "#d98f7a", "#ffe0cf", "#c46f5f"],
+  galaxy: ["#07031c", "#3a0f80", "#c02bd1", "#1b6bff", "#07031c"],
+  prism: ["#ff2d55", "#ff9f0a", "#ffe600", "#32d74b", "#0a84ff", "#bf5af2"],
+};
 const SKINS: Record<string, (g: Pen, w: number, h: number) => void> = {
   pinstripe: (g, w, h) => {
     fill(g, "#101317", 0, 0, w, h);

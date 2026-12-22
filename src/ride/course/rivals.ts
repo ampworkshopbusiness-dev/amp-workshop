@@ -32,17 +32,18 @@ interface Pace {
   nerve: number;
   /** Side of the track they like. */
   line: number;
-  grid: [number, number];
 }
 
 const PACES: Pace[] = [
-  { top: 1.01, nerve: 1.14, line: 0.4, grid: [-3, 2.6] },
-  { top: 0.985, nerve: 1.06, line: -1.2, grid: [-3, -2.6] },
-  { top: 0.96, nerve: 1.0, line: 1.6, grid: [-3, 4.9] },
-  { top: 0.925, nerve: 0.94, line: -2.2, grid: [-3, -4.9] },
-  { top: 0.885, nerve: 0.88, line: 2.4, grid: [3.5, 0.9] },
+  { top: 1.01, nerve: 1.14, line: 0.4 },
+  { top: 0.985, nerve: 1.06, line: -1.2 },
+  { top: 0.96, nerve: 1.0, line: 1.6 },
+  { top: 0.925, nerve: 0.94, line: -2.2 },
+  { top: 0.885, nerve: 0.88, line: 2.4 },
 ];
 export const RIVALS = PACES.length;
+/** Places on the grid: four level with the rider, one behind. Drawn at random each race. */
+const GRID: [number, number][] = [[-3, 2.4], [-3, -2.4], [-3, 4.7], [-3, -4.7], [-6.4, 1.2]];
 
 const drums = SOLIDS.filter((o) => o.kind === "drum").map((o) => locate(o.x, o.z));
 const mod = (s: number) => ((s % LAP) + LAP) % LAP;
@@ -50,15 +51,20 @@ const segAt = (s: number) => SEGMENTS.find((g) => s >= g.s0 && s <= g.s0 + g.len
 
 /** A fresh field. Everyone makes mistakes: about half of them go down once a lap. */
 export function createRivals(random: () => number = Math.random): Rival[] {
-  return PACES.map((p) => ({
+  const grid = [...GRID];
+  for (let i = grid.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [grid[i], grid[j]] = [grid[j], grid[i]];
+  }
+  return PACES.map((_, i) => ({
     down: 0,
     crashAt: random() < 0.5 ? 90 + random() * (LAP - 260) : null,
     wideAt: [LAP * (0.1 + random() * 0.35), LAP * (0.5 + random() * 0.4)],
-    s: p.grid[0],
-    d: p.grid[1],
+    s: grid[i][0],
+    d: grid[i][1],
     vd: 0,
     speed: 0,
-    vert: createVerticalState(heightOn(mod(p.grid[0]), p.grid[1])),
+    vert: createVerticalState(heightOn(mod(grid[i][0]), grid[i][1])),
     tip: { angle: 0, rate: 0 },
     lean: 0,
     finish: null,

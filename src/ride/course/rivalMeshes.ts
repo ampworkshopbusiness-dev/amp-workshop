@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { npcBuilds } from "../../data/npcBuilds";
-import { racers } from "../../data/racers";
+import { RACE_PAINT } from "../../data/racers";
 import { createBikeFleet } from "../npcBikes";
 import { type Rival, rivalPose } from "./rivals";
 
@@ -12,7 +12,7 @@ export function createRivalMeshes(T: Three, scene: THREE.Scene, count: number) {
   const fleet = createBikeFleet(
     T,
     scene,
-    Array.from({ length: count }, (_, i) => ({ choices: npcBuilds[i % npcBuilds.length], paint: racers[i % racers.length].color })),
+    Array.from({ length: count }, (_, i) => ({ choices: npcBuilds[i % npcBuilds.length], paint: RACE_PAINT[i % RACE_PAINT.length] })),
     1,
   );
   const at = new T.Matrix4();
