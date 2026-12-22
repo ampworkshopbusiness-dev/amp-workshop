@@ -1,0 +1,213 @@
+/*
+ * The one drop-down box: site, labs and game. Closed it is a bar you can read at a glance
+ * (title, what is chosen, chevron); open it slides down. Older disclosures share the look.
+ */
+.drawer,
+html body .ds-disclosure,
+html body details.lab-list,
+html body details.dx-order,
+html body .rd-faq-item {
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--quiet-line);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+  transition: border-color 180ms, background-color 180ms;
+}
+:is(.drawer, .ds-disclosure, .lab-list, .dx-order, .rd-faq-item, .lab-more):is(details) > summary { list-style: none; }
+:is(.drawer, .ds-disclosure, .lab-list, .dx-order, .rd-faq-item)[open] { border-color: color-mix(in oklab, var(--accent) 55%, var(--quiet-line)); }
+.drawer > summary,
+html body .ds-disclosure > summary,
+html body details.lab-list > summary,
+html body details.dx-order > summary,
+html body .rd-faq-item > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  margin: 0;
+  padding: 8px 12px 8px 16px;
+  font-family: var(--font-head);
+  font-size: calc(18px * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+  cursor: pointer;
+}
+:is(.drawer, .ds-disclosure, .lab-list, .dx-order, .rd-faq-item) > summary::-webkit-details-marker { display: none; }
+:is(.drawer, .ds-disclosure, .lab-list, .dx-order, .rd-faq-item) > summary:hover { background: var(--quiet-fill); }
+:is(.drawer, .ds-disclosure, .lab-list, .dx-order, .rd-faq-item) > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 13px; }
+.drawer > summary::after,
+html body .ds-disclosure > summary::after,
+html body details.lab-list > summary::after,
+html body details.dx-order > summary::after,
+html body .rd-faq-item > summary::after {
+  content: "";
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 9px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2360a5fa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6'/%3E%3C/svg%3E") center / 16px no-repeat,
+    var(--quiet-fill);
+  transform: none;
+  transition: rotate 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+:is(.drawer, .ds-disclosure, .lab-list, .dx-order, .rd-faq-item)[open] > summary::after { rotate: 180deg; }
+.drawer-title { flex: none; max-width: 60%; }
+.drawer-value {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans, inherit);
+  font-size: calc(14px * var(--text-scale));
+  font-weight: 500;
+  color: var(--muted);
+}
+.drawer[open] > summary > .drawer-value { opacity: 0; }
+.drawer-body { display: grid; gap: 14px; min-width: 0; padding: 6px 16px 16px; }
+html body details.lab-list > ul,
+html body details.dx-order > :not(summary),
+html body .rd-faq-item > .rd-faq-a { margin-inline: 16px; margin-bottom: 14px; padding: 0; }
+html body .rd-faq { display: grid; gap: 8px; }
+
+/* Slides open where the browser can animate it, and simply opens where it cannot. */
+@supports selector(::details-content) {
+  :root { interpolate-size: allow-keywords; }
+  :is(.drawer, .ds-disclosure, .lab-list, .dx-order, .rd-faq-item)::details-content {
+    height: 0;
+    overflow: clip;
+    transition: height 280ms cubic-bezier(0.16, 1, 0.3, 1), content-visibility 280ms allow-discrete;
+  }
+  :is(.drawer, .ds-disclosure, .lab-list, .dx-order, .rd-faq-item)[open]::details-content { height: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.drawer, .ds-disclosure, .lab-list, .dx-order, .rd-faq-item)::details-content,
+  :is(.drawer, .ds-disclosure, .lab-list, .dx-order, .rd-faq-item) > summary::after { transition: none; }
+}
+
+/* ---- leaderboard ----------------------------------------------------------- */
+.ride-board ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ride-board li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  text-align: left;
+}
+.ride-board li:nth-child(odd) { background: var(--quiet-fill); }
+.ride-board li b { color: var(--muted); font-weight: 600; }
+.ride-board li time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ride-board li[data-you] { background: var(--accent); color: #06101f; font-weight: 700; }
+.ride-board li[data-you] b { color: inherit; }
+.ride-board p { margin: 0; font-size: calc(13px * var(--text-scale)); line-height: 1.45; text-align: left; color: var(--muted); }
+
+/* ---- the same boxes inside the game, always dark --------------------------- */
+.ride-root {
+  --panel: #131922;
+  --text: #f2f6fb;
+  --muted: #a9b7c7;
+  --quiet-fill: rgba(255, 255, 255, 0.07);
+  --quiet-line: rgba(255, 255, 255, 0.14);
+}
+.ride-root .drawer > summary { min-height: 48px; font-size: calc(16px * var(--text-scale)); }
+.ride-root .drawer > summary::after { width: 28px; height: 28px; }
+.ride-root .drawer-body { gap: 10px; padding: 4px 14px 14px; }
+
+/* Options and sandbox: a side drawer, or a sheet from the bottom on a phone. */
+.ride-root .ride-sandbox {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9;
+  width: min(360px, 100vw);
+  max-height: none;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) 16px;
+  border: 0;
+  border-radius: 18px 0 0 18px;
+  background: rgba(10, 14, 20, 0.96);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.5);
+  animation: ride-side-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes ride-side-in { from { translate: 100% 0; } }
+@keyframes ride-sheet-in { from { translate: 0 100%; } }
+.ride-root .ride-sandbox > * { flex: none; }
+.ride-root .ride-sandbox-head { position: relative; padding-right: 52px; margin-bottom: 4px; }
+.ride-root .ride-sandbox-head strong { font-family: var(--font-head, inherit); font-size: calc(22px * var(--text-scale)); letter-spacing: 0; }
+.ride-side-close { position: absolute; top: 0; right: 0; width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
+.ride-root .ride-select-row { min-height: 44px; }
+.ride-root .ride-select { min-height: 44px; border-radius: 10px; }
+.ride-root .ride-sandbox-num { min-height: 44px; border-radius: 10px; }
+.ride-root .ride-sandbox-reset { width: 100%; min-height: 44px; }
+.ride-root .ride-select-note { margin: 0; }
+.ride-switch {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: background-color 180ms;
+}
+.ride-switch::before { content: ""; position: absolute; inset: -6px; }
+.ride-switch::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: translate 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ride-switch[aria-checked="true"] { background: var(--accent); }
+.ride-switch[aria-checked="true"]::after { translate: 24px 0; }
+.ride-switch:focus-visible { outline: 3px solid var(--accent-hi, #93c5fd); outline-offset: 2px; }
+
+@media (max-width: 720px) {
+  .ride-root .ride-sandbox {
+    top: auto;
+    width: 100vw;
+    max-height: 74vh;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.5);
+    animation-name: ride-sheet-in;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ride-root .ride-sandbox { animation: none; }
+  .ride-switch::after { transition: none; }
+}
+
+/* Controls help and build details wear the same box. */
+.ride-root .ride-help { max-width: min(400px, 48vw); border-radius: 14px; background: rgba(8, 11, 16, 0.86); }
+.ride-root .ride-help > summary::before { content: none; }
+.ride-root .ride-help:not([open]) > summary { min-height: 44px; }
+
+/* Race clock: time first, place next to it. */
+.ride-place strong { color: #ffffff; font-size: calc(20px * var(--text-scale)); font-weight: 800; }
+.ride-root .ride-pause-card:has(.ride-board) { max-height: calc(100dvh - 24px); overflow-y: auto; }
+
+/* The two maps: art, words, button on one line across, extras below. */
+.ride-maps-grid { align-items: start; }
+.ride-map > p { min-height: 4.5em; }
+.ride-map .ride-btn { margin-top: 0; }
+html body .awsh-main .lab-page .lab-list { padding: 0; border: 1px solid var(--quiet-line); background: var(--panel); }
+html body .rd-faq-item:last-of-type { border-bottom: 1px solid var(--quiet-line); }
+html body details.lab-note > :not(summary) { margin-inline: 16px; }
+html body details.lab-note > :last-child { margin-bottom: 16px; }
+html body details.lab-costsheet { padding: 0; }
+.ride-root .ride-pause-card .ride-board { margin-bottom: 14px; }

@@ -466,7 +466,7 @@ export function LimitLab({ show3d = false }: { show3d?: boolean }) {
       </div>
 
       {/* Trust signal: what the model leaves out */}
-      <details className="lab-note">
+      <details className="lab-note ds-disclosure">
         <summary className="lab-summary">{panel.footnoteLead}</summary>
         <Prose text={panel.footnote} className="lab-note" />
       </details>

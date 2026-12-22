@@ -133,6 +133,11 @@ export const SLIDE_MAX_RAD = 0.5;
 /** Slide build-up and recovery rates, 1/s. It steps out progressively and hooks up faster. */
 export const SLIDE_BUILD_RATE = 1.8;
 export const SLIDE_RECOVER_RATE = 2.4;
+/** How far a locked rear wheel can swing round, radians, and how fast it goes, 1/s. */
+export const LOCK_MAX_RAD = 1.05;
+export const LOCK_SWING_RATE = 2.6;
+/** Share of the slide angle that turns into a new direction when the tyre grips again. */
+export const SLIDE_HOOK = 0.55;
 /** Extra deceleration from a sliding rear tyre, m/s² per radian of slide. No speed gain. */
 export const SLIDE_SCRUB_MPS2 = 2.2;
 
@@ -209,12 +214,19 @@ export function createRideState(x = 0, z = 0, yaw = 0): RideState {
  * full authority above ~4 m/s. The forward direction is (sin yaw, 0, -cos yaw), matching
  * three.js rotation.y = -yaw.
  */
+/** What the tyres are on. `loose` is dirt, sand or grass. */
+export interface Grip {
+  loose?: boolean;
+  grounded?: boolean;
+}
+
 export function stepRide(
   state: RideState,
   input: RideInput,
   spec: RideSpec,
   dtRaw: number,
   brakeSetup: BrakeSetup = "balanced",
+  grip: Grip = {},
 ): RideState {
   const dt = clamp(dtRaw, 0, 0.05);
   if (dt === 0) return state;
@@ -245,13 +257,16 @@ export function stepRide(
      override up to 200 mph), while coasting still slows down by drag. */
   const drag = 0.12 + 0.0018 * v * v;
   let accel = throttle * (spec.accelMps2 * (1 - Math.pow(ratio, 4)) + drag) - drag - coastDecel;
-  if (bite > 0) accel -= bite * BRAKE_PEAK_MPS2;
+  /* A tyre sliding sideways, and any tyre on sand, stops the bike less than one that grips. */
+  const skate = 1 - Math.min(0.38, Math.abs(state.slideRad ?? 0) * 0.5) - (grip.loose ? 0.18 : 0);
+  if (bite > 0) accel -= bite * BRAKE_PEAK_MPS2 * skate;
   let speed = Math.max(0, v + accel * dt);
   if (speed > spec.topSpeedMps) speed = spec.topSpeedMps;
 
   const authority = clamp(speed / 4, 0, 1);
   /* Turn rate eases in with speed and tightens slightly at low speed, like a real bike. */
-  const turnRate = 2.1 / (1 + speed * 0.035);
+  const swinging = brake > 0.6 && Math.abs(state.slideRad ?? 0) > 0.12 && speed > 3;
+  const turnRate = (2.1 / (1 + speed * 0.035)) * (swinging ? 0.55 : 1);
   const yaw = state.yaw + steer * turnRate * authority * dt;
   const fx = Math.sin(yaw);
   const fz = -Math.cos(yaw);
@@ -259,6 +274,11 @@ export function stepRide(
   const z = state.z + fz * speed * dt;
   const leanTarget = -steer * authority * 0.38;
   const lean = state.leanRad + (leanTarget - state.leanRad) * Math.min(1, dt * 8);
+
+  /* Locked rear wheel: a hard brake stops the rear tyre turning, so it has no side grip left.
+     Steer and the back swings round while the bike keeps sliding the way it was going. */
+  const locked = grip.grounded !== false && brake > 0.6 && throttle < 0.5 && speed > 3;
+  const loose = grip.loose ? 1 : 0.72;
 
   /* Cornering slide: the rear steps out when the tyres are loaded past their grip in a
      lean. Brake input loads the front (more for a front-biased setup), throttle loads
@@ -269,13 +289,21 @@ export function stepRide(
   const gripLoad = brake * (0.45 + 0.5 * profile.frontShare) + throttle * 0.3 * (1 - brake);
   const leanLoad = Math.abs(lean) * (1 + gripLoad) * speedLoad;
   const over = leanLoad - SLIDE_GRIP;
-  const slideTarget =
-    over > 0 ? -Math.sign(lean || -steer) * Math.min(SLIDE_MAX_RAD, over * 1.6 * profile.slide) : 0;
   const prevSlide = state.slideRad ?? 0;
-  const slideRate = Math.abs(slideTarget) > Math.abs(prevSlide) ? SLIDE_BUILD_RATE : SLIDE_RECOVER_RATE;
+  const leaned = over > 0 ? -Math.sign(lean || -steer) * Math.min(SLIDE_MAX_RAD, over * 1.6 * profile.slide) : 0;
+  /* With the wheel locked a slide only comes back by countersteering or letting go. */
+  const slideTarget = locked
+    ? steer !== 0
+      ? steer * LOCK_MAX_RAD * loose * (0.7 + 0.3 * profile.slide)
+      : prevSlide * 0.9
+    : leaned;
+  const slideRate = locked ? LOCK_SWING_RATE : Math.abs(slideTarget) > Math.abs(prevSlide) ? SLIDE_BUILD_RATE : SLIDE_RECOVER_RATE;
   const slideRad = prevSlide + (slideTarget - prevSlide) * Math.min(1, dt * slideRate);
   /* A sliding rear tyre scrubs speed: it is a way to take a corner, not a boost. */
   const scrub = Math.abs(slideRad) * SLIDE_SCRUB_MPS2;
+  /* As the tyre hooks up again the bike drives off the way it is pointing: that is how a
+     brake slide squares off a corner. */
+  const hook = !locked && Math.abs(slideRad) < Math.abs(prevSlide) ? (prevSlide - slideRad) * SLIDE_HOOK : 0;
   speed = Math.max(0, speed - scrub * dt);
   /* The bike points further into the turn while the rear is out (the travel direction
      yaw above is unchanged), so the player sees the tail step out and come back. */
@@ -285,7 +313,7 @@ export function stepRide(
     speedMps: speed,
     x,
     z,
-    yaw,
+    yaw: yaw + hook,
     headingRad: heading,
     leanRad: lean,
     distanceM: state.distanceM + speed * dt,
@@ -301,15 +329,10 @@ export function mphOf(speedMps: number): number {
 
 /* ------------------------------------------------------------------ vertical / terrain */
 
-/**
- * Vertical state for riding over dirt mounds and sidewalks. The ride sets `y` from
- * `world.heightAt(x, z)` and uses this step so the bike follows the visible mound
- * surface, catches a little air over a crest at speed, and reports a landing impact for
- * the audio/effects layer. Pure and frame-rate independent (dt capped at 50 ms).
- */
+/** Height above the ground and vertical speed. Pure and frame-rate independent. */
 export interface VerticalState {
   y: number;
-  /** Implied vertical speed while grounded, or true vertical speed while airborne. */
+  /** Climb speed of the ground while rolling, or true vertical speed while airborne. */
   vy: number;
   grounded: boolean;
 }
@@ -318,57 +341,169 @@ export function createVerticalState(y = 0): VerticalState {
   return { y, vy: 0, grounded: true };
 }
 
-const GRAVITY = 18;
-const LANDING_MIN_IMPACT = 1.2;
+const GRAVITY = 14;
+const LANDING_MIN_IMPACT = 1.6;
+/** A fall this hard ends the ride, whatever the angle. */
+export const LANDING_CRASH_MPS = 14.5;
+/** Rise over WALL_REACH that no tyre can roll up: a wall, not a slope. */
+const WALL_REACH = 0.45;
+const WALL_RISE = 0.5;
+
+export type HeightAt = (x: number, z: number) => number;
 
 /**
- * One vertical step. `groundY` is the terrain height under the bike at its new x/z.
- * Returns `landing`: 0 when there is no touchdown, otherwise the impact speed in m/s
- * (above the small threshold so curb steps stay silent).
+ * One vertical step onto ground at `groundY`, whose own climb speed is `groundVy`.
+ *
+ * The bike leaves the ground whenever the ground falls away faster than a free fall would:
+ * over a ramp lip, but also over the crown of a rounded bump taken fast enough.
  */
 export function stepVertical(
   state: VerticalState,
   groundY: number,
-  dtRaw: number,
+  dt: number,
   speedMps = 0,
+  groundVy = 0,
 ): { state: VerticalState; landing: number } {
-  const dt = clamp(dtRaw, 0, 0.05);
-  if (dt === 0) return { state, landing: 0 };
-
+  if (dt <= 0) return { state, landing: 0 };
   if (state.grounded) {
-    const climbVy = (groundY - state.y) / dt;
+    const fallY = state.y + state.vy * dt - 0.5 * GRAVITY * dt * dt;
     const drop = state.y - groundY;
-    /* Launch from a real upward slope or ramp lip: while climbing, the stored vertical
-       speed is the slope's own climb speed (height change per second). When the ground
-       then falls away faster than the arc, carry that speed into the air. No kick is
-       invented from speed alone, so flat ground and gentle mounds never launch. Small
-       curb steps fail the climb test and steep walls are clamped below. */
-    const slopeVy = clamp(climbVy, -12, 12);
-    if (
-      drop > 0.05 &&
-      drop > state.vy * dt * 2.5 &&
-      state.vy > 0.6 &&
-      state.vy <= 12 &&
-      speedMps > 2
-    ) {
-      const vy = Math.min(12, state.vy);
-      return { state: { y: state.y + vy * dt, vy, grounded: false }, landing: 0 };
+    /* Curbs and seams are steps, not launches: with no climb speed, small drops just roll. */
+    const rolls = state.vy < 0.3 && drop < 0.22;
+    if (groundY < fallY - 1e-4 && !rolls && speedMps > 2) {
+      return { state: { y: fallY, vy: state.vy - GRAVITY * dt, grounded: false }, landing: 0 };
     }
-    /* Steep drops the bike cannot follow are clamped instead of launching sideways. */
-    if (drop > 0.35) {
-      return { state: { y: groundY, vy: 0, grounded: true }, landing: 0 };
-    }
-    return { state: { y: groundY, vy: slopeVy, grounded: true }, landing: 0 };
+    /* Never faster than the bike could climb a one-in-one slope, so a curb adds no kick. */
+    const cap = Math.max(0, speedMps);
+    const vy = Math.abs(groundVy) > cap ? 0 : groundVy;
+    return { state: { y: groundY, vy, grounded: true }, landing: 0 };
   }
-
   const vy = state.vy - GRAVITY * dt;
   const y = state.y + vy * dt;
-  if (y <= groundY) {
-    const impact = Math.abs(vy);
-    return {
-      state: { y: groundY, vy: 0, grounded: true },
-      landing: impact > LANDING_MIN_IMPACT ? impact : 0,
-    };
+  if (y > groundY) return { state: { y, vy, grounded: false }, landing: 0 };
+  /* Coming down onto a down slope is a soft landing; onto the flat it is a hard one. */
+  const slopeVy = Math.abs(groundVy) > speedMps ? 0 : groundVy;
+  const impact = slopeVy - vy;
+  return {
+    state: { y: groundY, vy: slopeVy, grounded: true },
+    landing: impact > LANDING_MIN_IMPACT ? impact : 0,
+  };
+}
+
+/**
+ * Carry the bike along the ground from one point to the next. Walked in short slices so a lip
+ * throws the bike the same at 30 and 60 frames a second.
+ */
+export function rideGround(
+  from: { x: number; z: number },
+  to: { x: number; z: number },
+  vert: VerticalState,
+  height: HeightAt,
+  dt: number,
+  speedMps: number,
+): { state: VerticalState; landing: number } {
+  if (dt <= 0) return { state: vert, landing: 0 };
+  const slices = Math.max(1, Math.round(dt * 240));
+  const h = dt / slices;
+  let state = vert;
+  let landing = 0;
+  let last = height(from.x, from.z);
+  for (let i = 1; i <= slices; i++) {
+    const t = i / slices;
+    const ground = height(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t);
+    const r = stepVertical(state, ground, h, speedMps, (ground - last) / h);
+    last = ground;
+    state = r.state;
+    landing = Math.max(landing, r.landing);
   }
-  return { state: { y, vy, grounded: false }, landing: 0 };
+  return { state, landing };
+}
+
+/**
+ * The first face between two points that is too steep to ride up, as a unit normal pointing
+ * back at the rider, or null when the way is clear. `y` is the bike's own height.
+ */
+export function wallAhead(
+  from: { x: number; z: number },
+  fx: number,
+  fz: number,
+  distance: number,
+  y: number,
+  height: HeightAt,
+): { nx: number; nz: number } | null {
+  for (let d = 0; d <= distance + 1e-6; d += 0.2) {
+    const x = from.x + fx * d;
+    const z = from.z + fz * d;
+    const base = Math.max(height(x, z), y);
+    if (height(x + fx * WALL_REACH, z + fz * WALL_REACH) - base <= WALL_RISE) continue;
+    const mx = x + fx * WALL_REACH * 0.5;
+    const mz = z + fz * WALL_REACH * 0.5;
+    const gx = height(mx + 0.3, mz) - height(mx - 0.3, mz);
+    const gz = height(mx, mz + 0.3) - height(mx, mz - 0.3);
+    const l = Math.hypot(gx, gz);
+    /* A normal that does not face the rider is a corner artefact: treat it as head-on. */
+    if (l < 1e-3 || gx * fx + gz * fz <= 0) return { nx: -fx, nz: -fz };
+    return { nx: -gx / l, nz: -gz / l };
+  }
+  return null;
+}
+
+/** Slope under the wheels along the heading, radians, nose up positive. */
+export function groundPitch(x: number, z: number, fx: number, fz: number, height: HeightAt): number {
+  const reach = 0.6;
+  const here = height(x, z);
+  const front = height(x + fx * reach, z + fz * reach) - here;
+  const back = here - height(x - fx * reach, z - fz * reach);
+  /* At a lip one side is a sheer drop: the bike follows the face it is still on. */
+  const rise = Math.abs(front) > 0.55 ? back * 2 : Math.abs(back) > 0.55 ? front * 2 : front + back;
+  return clamp(Math.atan2(rise, reach * 2), -0.7, 0.7);
+}
+
+/* ------------------------------------------------------------------ tipping in the air */
+
+export interface Tip {
+  /** Nose up positive, radians. */
+  angle: number;
+  rate: number;
+}
+
+/**
+ * Pitch in the air. Left alone the bike follows its own path, so the nose rises off the lip
+ * and drops on the way down. Throttle spins the rear wheel up and lifts the nose; the brake
+ * stops the wheel and drops it, as on a real dirt bike.
+ */
+export function stepTip(tip: Tip, throttle: number, brake: number, vy: number, speedMps: number, dt: number): Tip {
+  const path = Math.atan2(vy, Math.max(5, speedMps));
+  const target = path * 0.9 + clamp(throttle, 0, 1) * 0.38 - clamp(brake, 0, 1) * 0.95;
+  const rate = tip.rate + ((target - tip.angle) * 11 - tip.rate * 4.2) * dt;
+  return { angle: tip.angle + rate * dt, rate };
+}
+
+/** How a landing ends: the bike's angle is judged against the slope it lands on. */
+export function judgeLanding(angle: number, slope: number, impact: number): "ok" | "nosedive" | "loopout" | "hard" {
+  if (impact <= 0) return "ok";
+  if (impact > LANDING_CRASH_MPS) return "hard";
+  const off = angle - slope;
+  if (off < -0.68) return "nosedive";
+  if (off > 0.95) return "loopout";
+  return "ok";
+}
+
+/* ------------------------------------------------------------------ wheelie balance */
+
+/** Balance point: below it the front wants to drop, above it the bike wants to go over. */
+export const WHEELIE_BALANCE = 0.95;
+export const WHEELIE_LOOP = 1.22;
+
+/**
+ * One step of a wheelie. There is no angle that holds itself: full throttle carries the bike
+ * past the balance point and over, so the rider has to feather the throttle to stay there.
+ */
+export function stepWheelie(w: Tip, throttle: number, brake: number, speedMps: number, cap: number, dt: number): Tip {
+  const fade = Math.max(0, 1 - speedMps / (12 + cap * 34));
+  const lift = clamp(throttle, 0, 1) * (0.95 + cap * 0.85) * (0.62 + 0.38 * fade);
+  const weight = 1.75 * (1 - w.angle / WHEELIE_BALANCE);
+  const engineDrag = throttle < 0.2 ? 0.75 : 0;
+  const rate = w.rate + (lift - weight - engineDrag - w.rate * 1.3 - clamp(brake, 0, 1) * 7) * dt;
+  return { angle: w.angle + rate * dt, rate };
 }

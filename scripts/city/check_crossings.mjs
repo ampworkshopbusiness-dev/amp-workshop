@@ -22,7 +22,7 @@ await build({
 });
 const L = await import(pathToFileURL(out).href);
 
-const STREET_LANE = 1.95;
+const STREET_LANE = 2.6;
 const surfY = (x, z) => L.baseHeightAt(x, z) + 0.012;
 const nodeKeyAt = (x, z) => {
   const ix = Math.min(L.GRID_N - 1, Math.max(0, Math.round((x - L.GRID_MIN) / 64)));

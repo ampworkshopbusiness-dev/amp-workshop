@@ -1,3 +1,5 @@
+import { racers } from "../../data/racers";
+
 /** Best course time, kept on this device only. */
 export interface BestLap {
   time: number;
@@ -6,7 +8,8 @@ export interface BestLap {
   topMph: number;
 }
 
-const KEY = "amp.course.best";
+/* The course was rebuilt longer in v2: a best from the old 40-second lap cannot count here. */
+const KEY = "amp.course.best.v2";
 
 export function bestLap(): BestLap | null {
   try {
@@ -35,4 +38,17 @@ export function clockOf(seconds: number): string {
   const m = Math.floor(cs / 6000);
   const rest = ((cs % 6000) / 100).toFixed(2);
   return m ? `${m}:${rest.padStart(5, "0")}` : rest;
+}
+
+export interface BoardRow {
+  name: string;
+  time: number;
+  you: boolean;
+}
+
+/** The computer racers' times with the rider's own best slotted in, fastest first. */
+export function leaderboard(you: string, mine: number | null): BoardRow[] {
+  const rows: BoardRow[] = racers.map((r) => ({ name: r.name, time: r.time, you: false }));
+  if (mine !== null) rows.push({ name: you, time: mine, you: true });
+  return rows.sort((a, b) => a.time - b.time);
 }

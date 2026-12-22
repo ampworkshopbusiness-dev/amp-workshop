@@ -33,6 +33,7 @@ import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
 import { FEATURES } from "../../config/features";
 import { usePrefs } from "../../lib/usePrefs";
 import { PartCompare, PartDetails } from "./PartSelect";
+import { Drawer } from "../ui/Drawer";
 import { slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
 import { decodeBuild, encodeBuild } from "../../lib/buildShare";
 import {
@@ -82,15 +83,6 @@ const brandHint = (noun: string) => `${bp.hintBefore}${noun}${bp.hintAfter}`;
  * assist level swings range more than any part on the list, that cruising faster buys
  * you nothing but air resistance, and that a kit wound for 48V is not a 96V kit.
  */
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="lab-group">
-      <div className="lab-group-title">{title}</div>
-      {children}
-    </div>
-  );
-}
-
 /**
  * A parts picker: pick first, read more only if needed.
  *
@@ -947,7 +939,7 @@ export function BuildLab() {
           </div>
         </div>
         <div className="build-parts lab-col">
-          <Group title={p.groups.parts}>
+          <Drawer title={p.groups.motor} value={`${kit.brand} ${kit.watts.toLocaleString("en-US")} W`} open>
             {/* Motor brand filter and motor share one row on a laptop so both stay above the fold. */}
             <div className="lab-pick-pair">
             <Pick
@@ -975,6 +967,9 @@ export function BuildLab() {
               hint={p.kitHint}
             />
             </div>
+          </Drawer>
+
+          <Drawer title={p.groups.power} value={chosenPack ? `${chosenPack.voltsLabel} ${chosenPack.ampHours}Ah` : undefined}>
             {/* Controller brand filter and box share one row; pack and phase current stay visible. */}
             <div className="lab-pick-pair">
             <Pick
@@ -1045,6 +1040,9 @@ export function BuildLab() {
                 </button>
               </div>
             </div>
+          </Drawer>
+
+          <Drawer title={p.groups.rolling} value={`${plan.wheel.tireDiameterIn}"`}>
             <Pick
               label={p.pickers.tire}
               items={wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))}
@@ -1084,18 +1082,6 @@ export function BuildLab() {
               note={tireTreads.find((t) => t.id === treadId)?.note}
               hint="Tread changes the tire's look and grip style. Wheel size stays on the wheel picker."
             />
-            {unlocked ? (
-              <Pick
-                label={p.frameColorLockLabel}
-                items={bikeColors.map((c) => ({ id: c.id, label: c.label }))}
-                value={colorId}
-                onPick={setColorId}
-                accent={FRAME}
-                hint="Illustrative finishes for the frame, forks and body parts."
-              />
-            ) : (
-              <MemberBar title={p.frameColorLockLabel} note={p.frameColorLocked} cta={p.looks.unlockCta} />
-            )}
             {kit.kind === "mid" ? (
               <Pick
                 label={p.pickers.sprocket}
@@ -1124,9 +1110,21 @@ export function BuildLab() {
               accent={VOLT}
               hint={p.looks.hints.brakeId}
             />
-          </Group>
+          </Drawer>
 
-          <Group title={p.looks.title}>
+          <Drawer title={p.looks.title} value={bikeColors.find((c) => c.id === colorId)?.label}>
+            {unlocked ? (
+              <Pick
+                label={p.frameColorLockLabel}
+                items={bikeColors.map((c) => ({ id: c.id, label: c.label }))}
+                value={colorId}
+                onPick={setColorId}
+                accent={FRAME}
+                hint="Illustrative finishes for the frame, forks and body parts."
+              />
+            ) : (
+              <MemberBar title={p.frameColorLockLabel} note={p.frameColorLocked} cta={p.looks.unlockCta} />
+            )}
             <p className="lab-setnote">{p.looks.note}</p>
             {COSMETIC_KEYS.map((key) => {
               /* Brakes sit with the running gear above. */
@@ -1149,9 +1147,9 @@ export function BuildLab() {
             {unlocked ? null : (
               <MemberBar title={p.looks.unlockTitle} note={p.looks.unlockNote} cta={p.looks.unlockCta} />
             )}
-          </Group>
+          </Drawer>
 
-          <Group title={p.groups.ride}>
+          <Drawer title={p.groups.ride} value={`${weightLb} lb`}>
             <Slider
               label={p.weightLabel}
               value={weightLb}
@@ -1169,7 +1167,7 @@ export function BuildLab() {
             <button type="button" className="btn btn-ghost lab-reset" onClick={reset}>
               {p.resetCta}
             </button>
-          </Group>
+          </Drawer>
         </div>
 
         <div className="build-calc lab-col lab-col-results">
@@ -1197,8 +1195,7 @@ export function BuildLab() {
             );
           })}
 
-          <div className="panel-flat lab-costsheet">
-            <div className="lab-cost-title">{p.costTitle}</div>
+          <Drawer className="lab-costsheet" title={p.costTitle} value={`${p.dollarsUnit}${plan.cost.totalUsd.toLocaleString("en-US")}`}>
             <dl className="lab-cost-list">
               {plan.cost.lines.map((line) => (
                 <div key={line.label} className="lab-cost-row">
@@ -1225,7 +1222,7 @@ export function BuildLab() {
               {plan.cost.budgetUsd.toLocaleString("en-US")} ·{" "}
               {Math.abs(over) < 25 ? p.costEven : over > 0 ? `${p.costOver}${p.dollarsUnit}${Math.abs(Math.round(over)).toLocaleString("en-US")}` : `${p.costUnder}${p.dollarsUnit}${Math.abs(Math.round(over)).toLocaleString("en-US")}`}
             </p>
-          </div>
+          </Drawer>
 
           <Tiles
             items={[
@@ -1239,7 +1236,7 @@ export function BuildLab() {
       </div>
 
 
-      <details className="muted lab-note">
+      <details className="muted lab-note ds-disclosure">
         <summary className="lab-summary">
           <b>{p.issues.footnoteLead}</b>
         </summary>

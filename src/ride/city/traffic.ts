@@ -163,7 +163,7 @@ interface NodeInfo {
   kind: "signal" | "stop" | "plain";
 }
 
-const STREET_LANE = 1.95;
+const STREET_LANE = 2.6;
 const CYCLE_LANE = 1.25;
 const JUNCTION_C = ROAD_HALF + 1.0;
 const MAX_TURN_DOT = -0.5;
@@ -267,9 +267,6 @@ function buildLanes(): Lane[] {
   /* Horizontal grid edges: eastbound lane on the +z side, westbound on the -z side. */
   for (let j = 0; j < GRID_N; j++) {
     for (let i = 0; i < BLOCKS; i++) {
-      /* The end blocks of Crosstown St (z = 0) are buried under the descending I-64 viaduct:
-         the freeway lanes carry the traffic there, so no surface lanes are laid on top. */
-      if (j === 7 && (i === 0 || i === BLOCKS - 1)) continue;
       if (!hEdgeOpen(i, j)) continue;
       const x0 = CITY_LINES[i];
       const x1 = CITY_LINES[i + 1];

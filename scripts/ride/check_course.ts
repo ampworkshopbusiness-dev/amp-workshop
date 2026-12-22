@@ -4,7 +4,7 @@
  *   npx esbuild scripts/ride/check_course.ts --bundle --platform=node --format=esm --outfile=<tmp>/course.mjs && node <tmp>/course.mjs
  *
  * Fails when the lap does not close, when a gate is unreachable, when the default build
- * cannot finish in about 40 seconds, or when 30 and 60 frames a second disagree.
+ * cannot finish in about two minutes, or when 30 and 60 frames a second disagree.
  */
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import * as C from "../../src/ride/course/layout";
@@ -53,7 +53,7 @@ function lap(spec: ReturnType<typeof rideSpec>, fps: number, skill: number) {
   let air = 0;
   let top = 0;
   let off = 0;
-  for (let i = 0; i < 120 * fps && run.phase !== "done"; i++) {
+  for (let i = 0; i < 240 * fps && run.phase !== "done"; i++) {
     const here = C.locate(st.x, st.z);
     const ahead = 3.2 + st.speedMps * 0.42;
     const aim = C.pointAt(here.s + ahead, lineAt((here.s + ahead) % C.LAP));
@@ -97,7 +97,7 @@ for (const [name, spec] of [["default build", base], ["45 mph build", fast]] as 
     );
     if (!r.done || !slow.done) fail(`${name} did not finish`);
     else if (Math.abs(r.time - slow.time) > 1) fail(`${name} depends on the frame rate`);
-    if (name === "default build" && skill === 1 && (r.time < 36 || r.time > 44)) fail(`default lap is ${r.time.toFixed(1)} s, wanted about 40`);
+    if (name === "default build" && skill === 1 && (r.time < 112 || r.time > 128)) fail(`default lap is ${r.time.toFixed(1)} s, wanted about 2 minutes`);
   }
 }
 process.exit(bad ? 1 : 0);

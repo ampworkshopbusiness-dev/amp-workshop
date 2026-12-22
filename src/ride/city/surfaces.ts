@@ -15,6 +15,8 @@ export interface CitySurfaces {
   asphalt: THREE.Texture;
   paving: THREE.Texture;
   grass: THREE.Texture;
+  /** Wind-rippled sand with grit and darker damp patches. */
+  sand: THREE.Texture;
   clouds: THREE.Texture;
   /** Road repairs: patch, cracks, manhole, oil stain in the four quarters. */
   scars: THREE.Texture;
@@ -295,6 +297,20 @@ export function createCitySurfaces(T: Three): CitySurfaces {
       g.stroke();
     }
   });
+  const sand = sheet(256, 256, (g, w, h) => {
+    g.fillStyle = "#e6e1d8";
+    g.fillRect(0, 0, w, h);
+    blotches(g, w, h, 16, 56, "rgba(120,84,40,.12)", 90);
+    blotches(g, w, h, 12, 44, "rgba(255,246,220,.3)", 91);
+    g.lineWidth = 3;
+    for (let y = 0; y < 16; y++) {
+      g.strokeStyle = y % 2 ? "rgba(110,78,40,.13)" : "rgba(255,250,232,.22)";
+      g.beginPath();
+      for (let x = 0; x <= w; x += 8) g.lineTo(x, y * 16 + 8 + Math.sin((x / w) * Math.PI * 4 + (y >> 1) * 2.1) * 4);
+      g.stroke();
+    }
+    grain(g, w, h, 30, 92);
+  });
   const clouds = sheet(256, 256, (g, w, h) => {
     /* Layered value noise that wraps, thresholded into cloud banks. */
     const r = rng(80);
@@ -400,6 +416,7 @@ export function createCitySurfaces(T: Three): CitySurfaces {
     asphalt,
     paving,
     grass,
+    sand,
     clouds,
     scars,
     soft,
