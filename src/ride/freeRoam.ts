@@ -19,6 +19,7 @@ import {
   CITY_LINES,
   DIRT_LOTS,
   FENCE,
+  GRID_MIN,
   GRID_N,
   HALL_SPOT,
   HOSPITAL_SPOT,
@@ -27,6 +28,7 @@ import {
   MARKET_SPOT,
   RACETRACK,
   RACETRACK_PATH,
+  RAIL,
   RAMPS,
   ROAD_HALF,
   ROAD_TOP,
@@ -82,7 +84,10 @@ import { createCarKit, type CarVariant } from "./city/cars";
 import { createCitySurfaces, FACADE_CELLS, type FacadeStyle } from "./city/surfaces";
 import { createTreeKit, TREE_KINDS, type TreeKind } from "./trees";
 import { BIKE_SLOTS, createTraffic, PALETTE as CAR_PAINT, signalColors, type TrafficHandle } from "./city/traffic";
-import { NEON, buildUnderpasses, createNeonSigns } from "./city/downtown";
+import { NEON, buildUnderpasses, createNeonSigns, type DowntownKit } from "./city/downtown";
+import { buildTransit, createTrains } from "./city/transit";
+import { createPeople } from "./city/people";
+import { buildJunkyard } from "./city/junkyard";
 import { createBikeFleet } from "./npcBikes";
 import { npcBuilds } from "../data/npcBuilds";
 import { BUILDING_KIT, type KitGeo } from "./city/buildingKit";
@@ -139,8 +144,9 @@ export function createFreeWorld(
   const ownedWorld: { dispose(): void }[] = [];
 
   /* Distance: fog reaches further than before, and setDaylight keeps it that way. */
-  const fogNight = { color: 0x150d28, near: 110, far: 395 };
-  const fogDay = { color: 0xb4cbdd, near: 150, far: 430 };
+  /* A phone sees a shorter way down the street, so it draws far fewer buildings. */
+  const fogNight = { color: 0x0c0719, near: high ? 90 : 55, far: high ? 395 : 225 };
+  const fogDay = { color: 0xb4cbdd, near: high ? 150 : 95, far: high ? 430 : 250 };
   scene.fog = new T.Fog(fogNight.color, fogNight.near, fogNight.far);
 
   /* ---------------------------------------------------------------- materials */
@@ -189,8 +195,14 @@ export function createFreeWorld(
   tone(treeKit.leaves, 0xffffff, null, 0.3);
   tone(treeKit.bark, 0xffffff, null, 0.3);
 
+  const cityTime = { value: 0 };
   const groundMat = tone(lambert(0xffffff, { vertexColors: true, map: surfaces.grass }), 0xffffff, null, 0.2);
-  const roadMat = tone(standard(0x262c35, 0.88, 0.0, { side: T.DoubleSide, map: surfaces.asphalt }), 0x7b7d80, 0x3e444d);
+  const roadMat = tone(standard(0x262c35, 0.62, 0.0, { side: T.DoubleSide, map: surfaces.asphalt }), 0x7b7d80, 0x343a45);
+  /* Other surfaces, so one street does not look like the next. */
+  const roadMats = [roadMat, tone(standard(0x262c35, 0.5, 0.0, { side: T.DoubleSide, map: surfaces.asphalt }), 0x5f6369, 0x232833), tone(standard(0x262c35, 0.7, 0.0, { side: T.DoubleSide, map: surfaces.asphalt }), 0x8d8478, 0x4a4246)];
+  const bikeLaneMat = tone(standard(0x2fae6a, 0.6, 0, { side: T.DoubleSide, map: surfaces.asphalt }), 0x4fbf7c, 0x1fa562);
+  const busLaneMat = tone(standard(0x8e2f3c, 0.7, 0, { side: T.DoubleSide, map: surfaces.asphalt }), 0xb0525a, 0x7a2438);
+  const brickLaneMat = tone(standard(0xa0583f, 0.8, 0, { side: T.DoubleSide, map: surfaces.paving }), 0xb9785c, 0x7c4636);
   const walkMat = tone(standard(0x3d444f, 0.86, 0.0, { side: T.DoubleSide, map: surfaces.paving }), 0xd0cbc1, 0x59606b);
   const curbMat = tone(standard(0x535c69, 0.76, 0.02), 0xb5b1a8, 0x59616d);
   const barrierMat = tone(standard(0x8a8f98, 0.6, 0.06), 0xb8b6b0, 0x5d626b);
@@ -205,6 +217,21 @@ export function createFreeWorld(
   const neonSigns = createNeonSigns(T);
   ownedWorld.push(neonSigns.texture);
   const neonSignMat = tone(basic(0xffffff, { map: neonSigns.texture, toneMapped: false }), 0xc0c0c8, 0xffffff);
+  /* Neon breathes along its length, and a few signs have a bad tube. */
+  neonMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = cityTime;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vAt;\nuniform float uTime;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\nfloat run = 0.5 + 0.5 * sin(uTime * 2.4 + vAt.y * 0.32 + (vAt.x + vAt.z) * 0.12);\ndiffuseColor.rgb *= 0.72 + 0.5 * run * run;");
+  };
+  neonSignMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = cityTime;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vAt;\nuniform float uTime;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\nfloat id = fract(sin(dot(floor(vAt.xz / 24.0), vec2(12.9, 78.2))) * 43758.5);\nfloat t = uTime * (0.6 + id);\nfloat bad = step(0.7, id) * step(0.93, fract(sin(floor(t * 9.0) * 7.1 + id * 90.0) * 437.5));\ndiffuseColor.rgb *= (1.0 - 0.75 * bad) * (0.9 + 0.2 * sin(t * 3.0 + id * 40.0));");
+  };
   const tunnelLampMat = basic(0xffe2a8);
   const hazardYellow = lambert(0xf2b705);
   const hazardDark = lambert(0x17191c);
@@ -227,12 +254,35 @@ export function createFreeWorld(
     metal: [0xb6c0c4, 0x8aa1b0, 0xc9b897],
     shop: [0xe2dccf, 0xc3bdb2, 0xcdb69c, 0xb4b9bd],
   };
+  /* Every room is its own light: some switch on and off, some have a TV going, and a share of
+     them glow in a neon color instead of warm white. One shader, no extra draw calls. */
+  const liveWindows = (m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial => {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = cityTime;
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        {
+          vec2 room = floor(vEmissiveMapUv * 8.0);
+          float a = fract(sin(dot(room, vec2(127.1, 311.7))) * 43758.5453);
+          float b = fract(a * 91.7);
+          float on = 1.0;
+          if (a > 0.72) on = smoothstep(-0.15, 0.15, sin(uTime * (0.12 + b * 0.5) + b * 60.0));
+          if (a < 0.07) on = 0.55 + 0.45 * fract(sin(floor(uTime * 7.0) * 3.7 + b * 50.0) * 91.3);
+          vec3 hue = b < 0.34 ? vec3(1.0, 0.25, 0.62) : b < 0.67 ? vec3(0.2, 0.85, 1.0) : vec3(0.62, 0.4, 1.0);
+          float lum = max(totalEmissiveRadiance.r, totalEmissiveRadiance.b);
+          totalEmissiveRadiance = mix(totalEmissiveRadiance, hue * lum * 1.15, step(0.3, a) * step(a, 0.5)) * on;
+        }`,
+      );
+    };
+    return m;
+  };
   const facadeMats = {} as Record<FacadeStyle, THREE.MeshStandardMaterial[]>;
   for (const style of Object.keys(WALLS) as FacadeStyle[]) {
     const { map, glow } = surfaces.facade[style];
     const shiny = style === "glass";
     facadeMats[style] = WALLS[style].map((c) =>
-      tone(
+      liveWindows(tone(
         standard(c, shiny ? 0.1 : 0.88, shiny ? 0.55 : 0, {
           map,
           emissive: 0xffffff,
@@ -241,8 +291,8 @@ export function createFreeWorld(
         }),
         c,
         null,
-        0.17,
-      ),
+        0.1,
+      )),
     );
   }
   const roofMats = [0x7a5a4c, 0x5d6168, 0x86705a, 0x4c4a4d].map((c) => tone(lambert(c, { map: surfaces.asphalt }), c));
@@ -287,6 +337,15 @@ export function createFreeWorld(
   worldRoot.add(fillLight);
   const bounceLight = new T.HemisphereLight(0x93a9c9, 0x1b1d22, 0.22);
   worldRoot.add(bounceLight);
+
+  /* Real colored light from the nearest signs and gates. A few lamps follow the rider from one
+     neon spot to the next, so the bike and the road take the color of whatever they pass. */
+  const cityLights = Array.from({ length: high ? 3 : 1 }, () => {
+    const l = new T.PointLight(0xffffff, 0, 34, 1.4);
+    worldRoot.add(l);
+    return { light: l, at: -1, get visible() { return l.visible; }, set visible(v: boolean) { l.visible = v; } };
+  });
+  const lightAim = new T.Color();
 
   const unitBox = trackGeo(new T.BoxGeometry(1, 1, 1));
   const dummy = new T.Object3D();
@@ -734,16 +793,18 @@ export function createFreeWorld(
     }
     applyDaylight = (day: boolean) => {
       const u = skyMat.uniforms;
-      u.topColor.value.setHex(day ? 0x2f6db8 : 0x05041a);
-      u.midColor.value.setHex(day ? 0x79aede : 0x170f38);
-      u.horizonColor.value.setHex(day ? 0xc6d9e6 : 0x3b1c54);
+      u.topColor.value.setHex(day ? 0x2f6db8 : 0x02020c);
+      u.midColor.value.setHex(day ? 0x79aede : 0x0a0820);
+      u.horizonColor.value.setHex(day ? 0xc6d9e6 : 0x24103a);
       u.glowColor.value.setHex(day ? 0xf4ead2 : 0xd1408c);
       u.cloudColor.value.setHex(day ? 0xffffff : 0x2c1c48);
       u.sunAmount.value = day ? 1 : 0;
+      const night = !day;
+      for (const l of cityLights) l.visible = night;
       for (const t of tones) t.mat.color.copy(day ? t.day : t.night);
       for (const list of Object.values(facadeMats))
         for (const m of list) {
-          m.emissiveIntensity = day ? 0 : 0.95;
+          m.emissiveIntensity = day ? 0 : 1.25;
           m.envMapIntensity = day ? 0.9 : 0.1;
         }
       carKit.setNight(!day);
@@ -751,8 +812,8 @@ export function createFreeWorld(
       stars.visible = !day;
       moon.visible = !day;
       skylineMat.color.setHex(day ? 0x9db4c6 : 0x160e2c);
-      fillLight.intensity = day ? 0.35 : 0.38;
-      bounceLight.intensity = day ? 0.2 : 0.24;
+      fillLight.intensity = day ? 0.35 : 0.14;
+      bounceLight.intensity = day ? 0.2 : 0.12;
       const f = day ? fogDay : fogNight;
       scene.fog = new T.Fog(f.color, f.near, f.far);
     };
@@ -787,7 +848,7 @@ export function createFreeWorld(
     const cuts = [
       { x0: TRENCH.x - TRENCH.halfW, x1: TRENCH.x + TRENCH.halfW, z0: TRENCH.z0, z1: TRENCH.z1 },
       ...UNDERPASSES.flatMap((u) =>
-        [[u.a, u.a + u.ramp], [u.b - u.ramp, u.b]].map(([s0, s1]) =>
+        [...(u.rampA ? [[u.a, u.a + u.ramp]] : []), ...(u.rampB ? [[u.b - u.ramp, u.b]] : [])].map(([s0, s1]) =>
           u.axis === "x" ? { x0: s0, x1: s1, z0: u.at - u.halfW, z1: u.at + u.halfW } : { x0: u.at - u.halfW, x1: u.at + u.halfW, z0: s0, z1: s1 },
         ),
       ),
@@ -1063,6 +1124,7 @@ export function createFreeWorld(
 
   for (const run of STREET_RUNS) {
     const horiz = run.axis === "h";
+    const styleOf = (k: number) => Math.floor(hash(seed, run.line * 3 + (horiz ? 1 : 0), Math.floor(k / 3), 777) * 6);
     const fixed = horiz ? run.z1 : run.x1;
     const a0 = horiz ? run.x1 : run.z1;
     const a1 = horiz ? run.x2 : run.z2;
@@ -1074,7 +1136,64 @@ export function createFreeWorld(
       const z = horiz ? fixed : t;
       road.push({ x, z, y: terrainHeight(x, z) + ROAD_TOP });
     }
-    ribbon(road, ROAD_HALF, roadMat);
+    ribbon(road, ROAD_HALF, roadMats[Math.floor(hash(seed, run.line, horiz ? 1 : 0, 778) * 3)]);
+    /* Each three-block stretch has its own character: a green bike lane everywhere, then bus
+       lanes, a brick median, lit kerbs, lanterns overhead or light gates. */
+    for (let k = run.from; k <= run.to; k++) {
+      const kind = styleOf(k);
+      const own = run.line;
+      const cut = (at: number) => ((horiz ? junctionOpen(at, own) : junctionOpen(own, at)) ? ROAD_HALF + 3.6 : 0);
+      const s0 = CITY_LINES[k] + cut(k);
+      const s1 = CITY_LINES[k + 1] - cut(k + 1);
+      const at = (s: number, lat: number, y: number): P3 => {
+        const x = horiz ? s : fixed + lat;
+        const z = horiz ? fixed + lat : s;
+        return { x, z, y: terrainHeight(x, z) + y };
+      };
+      const strip = Array.from({ length: 9 }, (_, i) => at(s0 + ((s1 - s0) * i) / 8, 0, ROAD_TOP));
+      for (const lat of [-6.7, 6.7]) ribbon(strip, 1.22, bikeLaneMat, 0.007, false, lat);
+      const c1 = NEON[(run.line + (horiz ? 0 : 3) + Math.floor(k / 3)) % NEON.length];
+      const c2 = NEON[(run.line + Math.floor(k / 3) + 2) % NEON.length];
+      const mid = (s0 + s1) / 2;
+      const under = ((horiz && (fixed === RAIL.z0 || fixed === RAIL.z1)) || (!horiz && (fixed === RAIL.x0 || fixed === RAIL.x1))) && Math.abs(mid) < 300;
+      const across = (s: number, y: number, w: number, h: number, d: number, color: number) => {
+        const p = at(s, 0, y);
+        glow(color, horiz ? w : d, h, horiz ? d : w, p.x, p.y, p.z);
+      };
+      if (kind === 1) for (const lat of [-3.2, 3.2]) ribbon(strip, 1.75, busLaneMat, 0.005, false, lat);
+      else if (kind === 2) {
+        ribbon(strip, 0.85, brickLaneMat, 0.009);
+        for (let s = s0 + 3; s < s1 - 2; s += 5) across(s, 0.012, 0.5, 0.02, 0.5, c1);
+      } else if (kind === 3) {
+        for (const lat of [-7.92, 7.92]) {
+          const p = at(mid, lat, 0.12);
+          glow(lat > 0 ? c1 : c2, horiz ? s1 - s0 : 0.07, 0.07, horiz ? 0.07 : s1 - s0, p.x, p.y, p.z);
+        }
+      } else if (kind === 4 && !under) {
+        for (const s of [mid - 14, mid, mid + 14]) {
+          for (let i = -4; i <= 4; i++) {
+            const p = at(s, i * 2.2, 7.4 - (1 - (i / 5) ** 2) * 1.1);
+            glow(NEON[(i + 4 + k) % NEON.length], 0.42, 0.5, 0.42, p.x, p.y, p.z);
+          }
+          for (const side of [-1, 1]) {
+            const p = at(s, side * 10.4, 3.8);
+            batchBox(poleMat, 0.14, 7.6, 0.14, p.x, p.y, p.z);
+          }
+          const p = at(s, 0, 7.5);
+          batchBox(poleMat, horiz ? 0.03 : 20.8, 0.03, horiz ? 20.8 : 0.03, p.x, p.y, p.z);
+        }
+      } else if (kind === 5 && !under && hash(seed, k, run.line, 779) < 0.6) {
+        for (const side of [-1, 1]) {
+          const p = at(mid, side * 10.4, 3.6);
+          batchBox(poleMat, 0.4, 7.2, 0.4, p.x, p.y, p.z);
+          const q = at(mid, side * 10.1, 3.6);
+          glow(c1, 0.14, 7, 0.14, q.x, q.y, q.z);
+        }
+        across(mid, 7.2, 0.16, 0.16, 20.6, c1);
+        across(mid, 6.5, 0.12, 0.12, 20.2, c2);
+        neonPool(c1, at(mid, 0, 0).x, at(mid, 0, 0.09).y, at(mid, 0, 0).z, 22);
+      }
+    }
     /* Worn wheel paths down both lanes, and repairs scattered along the street. */
     for (const lat of [-4, -2.4, 2.4, 4]) ribbon(road, 0.34, wearMat, 0.006, false, lat);
     for (let s = a0 + 11; s < a1 - 8; s += 19) {
@@ -1092,7 +1211,9 @@ export function createFreeWorld(
       const near = CITY_LINES.findIndex((l) => Math.abs(l - s) < ROAD_HALF + 4);
       const own = CITY_LINES.findIndex((l) => Math.abs(l - fixed) < 0.5);
       if (near >= 0 && own >= 0 && (horiz ? junctionOpen(near, own) : junctionOpen(own, near))) continue;
-      pushMark(dashMarks, x, terrainHeight(x, z) + ROAD_TOP + 0.014, z, 2.6, 0.02, 0.13, horiz ? 0 : Math.PI / 2);
+      const kind = styleOf(clamp(Math.floor((s - GRID_MIN) / 64), run.from, run.to));
+      if (kind === 0 || kind === 4) pushMark(dashMarks, x, terrainHeight(x, z) + ROAD_TOP + 0.014, z, 2.6, 0.02, 0.13, horiz ? 0 : Math.PI / 2);
+      else if (kind !== 2) for (const lat of [-0.15, 0.15]) pushMark(kind === 5 ? paintMarks : dashMarks, horiz ? s : fixed + lat, terrainHeight(x, z) + ROAD_TOP + 0.014, horiz ? fixed + lat : s, 8, 0.02, 0.1, horiz ? 0 : Math.PI / 2);
       /* The bike lane line on both sides. */
       for (const lat of [-5.4, 5.4]) pushMark(paintMarks, horiz ? s : fixed + lat, terrainHeight(x, z) + ROAD_TOP + 0.014, horiz ? fixed + lat : s, 8, 0.02, 0.12, horiz ? 0 : Math.PI / 2);
     }
@@ -1287,11 +1408,14 @@ export function createFreeWorld(
   }
 
   /* ---------------------------------------------------------------- tunnels, plazas and place signs */
-  buildUnderpasses({
+  const downtownKit: DowntownKit = {
     T, root: staticRoot, box: batchBox, glow, pool: neonPool, sign: makeSignMat,
     road: (pts, halfW, mat, yOff = 0, lateral = 0) => void ribbon(pts, halfW, mat, yOff, false, lateral),
-    mats: { road: roadMat, paint: paintMat, yellow: yellowMat, wall: tunnelWallMat, slab: tunnelRoofMat, rim: barrierMat, walk: walkMat, pole: poleMat, hazard: hazardYellow, dark: hazardDark, glass: glassMat, window: winLitMat, accent: towerCrown },
-  });
+    mats: { bike: bikeLaneMat, road: roadMat, paint: paintMat, yellow: yellowMat, wall: tunnelWallMat, slab: tunnelRoofMat, rim: barrierMat, walk: walkMat, pole: poleMat, hazard: hazardYellow, dark: hazardDark, glass: glassMat, window: winLitMat, accent: towerCrown },
+  };
+  buildUnderpasses(downtownKit);
+  buildTransit(downtownKit);
+  const wrecks = buildJunkyard(downtownKit, sandSmoothMat);
   {
     const board = (x: number, z: number, w: number, h: number, lines: { text: string; size?: number }[], ry: number, bg: string, fg = "#f4f7fa") =>
       addSignPost(x, z, w, h, makeSignMat(lines, { bg, fg, border: fg }), ry, 4.0, terrainHeight(x, z));
@@ -1903,9 +2027,10 @@ export function createFreeWorld(
   };
 
   /* Parked cars in the surface lots use the same bodies as traffic. */
-  if (parkedList.length) {
+  {
     const KINDS: CarVariant[] = ["sedan", "suv", "van", "ambulance", "sports", "pickup", "truck"];
-    const lot = carKit.fleet(staticRoot, parkedList.length, false);
+    const rust = [0x6e3b22, 0x4d5a5e, 0x7a6a3a, 0x3d4a3a, 0x8a4a2a, 0x55433c].map((c) => new T.Color(c));
+    const lot = carKit.fleet(staticRoot, parkedList.length + wrecks.length, false);
     lot.begin();
     parkedList.forEach((c, i) =>
       lot.add(
@@ -1914,6 +2039,7 @@ export function createFreeWorld(
         true,
       ),
     );
+    wrecks.forEach((w, i) => lot.add({ variant: w.variant, x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: 0, paint: rust[i % rust.length], spin: i }, null, i % 3 === 0));
     lot.end();
   }
 
@@ -2041,13 +2167,14 @@ export function createFreeWorld(
   };
   let streamCx = 9999;
   let streamCz = 9999;
+  const detailR = high ? DETAIL_RADIUS : 2;
   const ensureDetail = (cx: number, cz: number): void => {
     if (cx === streamCx && cz === streamCz) return;
     streamCx = cx;
     streamCz = cz;
     const want = new Set<number>();
-    for (let dbx = -DETAIL_RADIUS; dbx <= DETAIL_RADIUS; dbx++) {
-      for (let dbz = -DETAIL_RADIUS; dbz <= DETAIL_RADIUS; dbz++) {
+    for (let dbx = -detailR; dbx <= detailR; dbx++) {
+      for (let dbz = -detailR; dbz <= detailR; dbz++) {
         const bx = cx + dbx;
         const bz = cz + dbz;
         if (bx < 0 || bx >= BLOCKS || bz < 0 || bz >= BLOCKS) continue;
@@ -2079,7 +2206,10 @@ export function createFreeWorld(
   let vxS = 0;
   let vzS = 0;
 
-  const update = (px: number, pz: number, now: number): void => {
+  const trains = createTrains(T, worldRoot, trackGeo, { shell: barrierMat, dark: poleMat, window: winLitMat, neon: neonMat });
+  const people = createPeople(T, worldRoot, trackGeo, high ? 64 : 34);
+  let lightClock = 1;
+  const update = (px: number, pz: number, now: number, py = 0): void => {
     const dt = Number.isNaN(prevNow) ? 0 : clamp(now - prevNow, 0, 0.1);
     prevNow = now;
     if (dt > 0) {
@@ -2107,6 +2237,28 @@ export function createFreeWorld(
     const reach = (scene.fog as THREE.Fog | null)?.far ?? 430;
     for (const q of sectors) q.mesh.visible = Math.hypot(q.x - px, q.z - pz) - q.r < reach;
     traffic.step(now, px, pz);
+    cityTime.value = now;
+    trains.step(dt);
+    people.step(Math.min(dt, 0.05), px, py, pz);
+    lightClock += dt;
+    if (lightClock > 0.25) {
+      lightClock = 0;
+      const best = neonPools
+        .map((q, i) => ({ i, y: q.at.elements[13], d: Math.hypot(q.at.elements[12] - px, q.at.elements[14] - pz) }))
+        .filter((q) => q.d < 46 && Math.abs(q.y - py) < 3)
+        .sort((a, b) => a.d - b.d)
+        .slice(0, cityLights.length)
+        .map((q) => q.i);
+      for (const l of cityLights) if (!best.includes(l.at) && l.light.intensity < 0.5) l.at = best.find((i) => !cityLights.some((o) => o.at === i)) ?? -1;
+      for (const l of cityLights) l.light.userData.want = best.includes(l.at) ? 15 : 0;
+    }
+    for (const l of cityLights) {
+      l.light.intensity += ((l.light.userData.want ?? 0) - l.light.intensity) * Math.min(1, dt * 5);
+      if (l.at < 0) continue;
+      const q = neonPools[l.at];
+      l.light.position.set(q.at.elements[12], q.at.elements[13] + 3.4, q.at.elements[14]);
+      l.light.color.copy(lightAim.setHex(q.color));
+    }
     updateSignals(now);
   };
 
@@ -2150,7 +2302,14 @@ export function createFreeWorld(
     inWater: inWaterFn,
     outOfBounds: outOfBoundsFn,
     knock: (id) => traffic.knock(id),
+    setGold: (on) => {
+      carKit.setGold(on);
+      people.setGold(on);
+    },
+    smash: (id, px, pz) => traffic.smash(id, px, pz),
+    crush: (px, py, pz, r) => people.crush(px, py, pz, r),
     inTunnel,
+    trainGap: (x, z) => trains.gap(x, z),
     heightAt: heightAtFn,
     surfaceAt: surfaceAtFn,
     sampleMinimap,

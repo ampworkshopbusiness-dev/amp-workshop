@@ -109,7 +109,7 @@ export function ThrottleSticker({
         <span className="t-kicker throttle-title">{t.title}</span>
       </div>
 
-      <div className="throttle-body">
+      <div className="throttle-body" data-name={t.title}>
         <div
           ref={track}
           className="throttle-track"

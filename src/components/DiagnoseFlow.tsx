@@ -120,7 +120,8 @@ function PickGroups({ list, onPick }: { list: Symptom[]; onPick: (s: Symptom) =>
 }
 
 function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
-  const [query, setQuery] = useState("");
+  const [sent] = useSearchParams();
+  const [query, setQuery] = useState(() => (sent.get("q") ?? "").slice(0, 300));
   const q = query.trim();
 
   /*
@@ -299,9 +300,14 @@ function QuestionCard({
 }) {
   const [open, setOpen] = useState(false);
   const accent = categoryById.get(symptom.categoryId)?.accent ?? "var(--volt)";
+  /* The next check starts at the top of the screen, not wherever the last button was. */
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (index > 0) card.current?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
+  }, [index, question.id]);
 
   return (
-    <div className="panel vw-rise dx-qcard" key={`${question.id}-${index}`}>
+    <div ref={card} className="panel vw-rise dx-qcard" key={`${question.id}-${index}`}>
       <div className="dx-qhead">
         <span className="dx-count">
           check <b>{index + 1}</b> / {total}

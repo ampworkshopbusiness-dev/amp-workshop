@@ -33,6 +33,7 @@ export const copy = {
       { to: "/library", label: "Symptoms library", tone: "var(--cyan)" },
       { to: "/labs", label: "Simulation", tone: "var(--violet)" },
       { to: "/service", label: "Repair service", tone: "var(--volt)" },
+      { to: "/requests", label: "Requests", tone: "var(--orange, var(--warn))" },
       { to: "/passes", label: "Membership", tone: "var(--rose)" },
     ],
     /*
@@ -41,6 +42,8 @@ export const copy = {
      * accessible name and the hover tooltip, so it is still wording the owner edits.
      */
     account: { to: "/account", label: "Account", tone: "var(--info)" },
+    /** Net worth, beside the account button. */
+    ranking: { to: "/ranking", label: "Leaderboard, your net worth" },
   },
 
   footer: {
@@ -69,12 +72,12 @@ export const copy = {
     ratingStar: "★",
     ratingValue: "4.9",
     reviewCount: "18 reviews",
-    h1: "Mobile e-bike shop, with diagnosis you can do yourself!",
+    h1: "E-bike repair that comes to you",
     /** Split around the radius and the town, both of which come from `site.service`. */
-    ledeBefore: "I go where the bike already lives: driveway, apartment, or garage - within",
+    ledeBefore: "One mechanic, at your door. Within",
     ledeMiddle: "miles of",
     ledeAfter:
-      ". This website's troubleshooter has the same checklist, for riders who'd rather have an answer first.",
+      ". Not sure what's wrong? Start with a free diagnosis.",
     heroCtaDiagnose: "Diagnose my bike",
     heroCtaBook: "Book a visit",
     visitTitle: "The visit",
@@ -118,30 +121,44 @@ export const copy = {
     troubleshootPassAfter: ".",
     troubleshootCta: "Diagnose my bike",
     /** The hero's window: the field is the rider's own words, so the label says so. */
-    signLabel: "What the bike does",
+    signLabel: "What's your bike doing?",
+    signPlaceholder: "It cuts out on hills",
     signCta: "Run this path",
-    emptySuspects: "Nothing in the library matches those words yet",
+    emptySuspects: "No match yet. Try describing what you hear or feel.",
     emptySuspectsNote:
       "Say what it does the way you'd say it out loud - the words riders use are the ones this knows.",
     /** Shown only when `site.certifications` is filled in. */
     trainingLabel: "Training:",
     facts: {
-      clients: "clients served",
+      rate: "Labor",
+      from: "from",
+      rating: "Rating",
+      clients: "Clients",
       models: "models worked on",
-      radius: "radius I travel",
-      perVisit: "visit fee, or the trip",
+      radius: "Range",
+      perVisit: "visit fee, or trip cost if higher",
       problems: "problems written up",
       checks: "checks to run",
       kinds: "other kinds I take on",
     },
-    areasKicker: "Where I come to you",
-    problemsKicker: "Where the problems live",
+    areasKicker: "Do I reach you?",
+    problemsKicker: "What's acting up?",
+    garage: {
+      title: "Build it before you buy it",
+      body: "Swap motors, batteries and brakes on a 3D bike, then ride it through the city.",
+      cta: "Enter the garage",
+    },
+    wont: [
+      { title: "Guess from a code", body: "An error code points at an area. I test the part before replacing it." },
+      { title: "Open a battery pack", body: "I check wiring, connectors and Bluetooth settings. Work inside a pack goes to a battery specialist." },
+      { title: "Hide a paid link", body: "Parts links can earn me a commission, and every one is labeled." },
+    ],
     pathsSingular: "path",
     pathsPlural: "paths",
     codesCard: {
       title: "Error codes",
       listed: "listed",
-      body: "What the screen is reporting, and the test that says whether it's real.",
+      body: "What the number means, and how to check it",
       points: [
         "Low-voltage cutoff that trips at half charge",
         "A code left in memory from last week",
@@ -155,7 +172,7 @@ export const copy = {
     labsNoteMiddle: "goes deeper;",
     labsNoteWizard: "the troubleshooter",
     labsNoteAfter: "ranks causes.",
-    wontTitle: "Three things this site won't do",
+    wontTitle: "Three things I won't do",
     wontOneTitle: "Treat an error code as an answer.",
     wontOneBefore: "A code points at an area. The",
     wontOneLink: "code page",
@@ -189,9 +206,8 @@ export const copy = {
       drivetrain: "A magnet ring passing a sensor, one pulse at a time",
       codes: "A screen throwing a code, and the wiring behind it",
     } satisfies Record<CategoryId | "codes", string>,
-    correctionsTitle: "Corrections & Suggestions",
-    correctionsBody:
-      "One person wrote all of this, and there may be errors. If something doesn't look right, please reach out.",
+    correctionsTitle: "Spotted a mistake?",
+    correctionsBody: "One person wrote all of this. Tell me what's wrong and I'll fix it.",
     correctionsItems: [
       "A fact that's out of date",
       "A bike or symptom nobody has written up",
@@ -201,41 +217,30 @@ export const copy = {
 
   library: {
     h1: "Symptoms library",
-    /** The three counts are derived from the corpus, so the sentence is split around them. */
-    ledeAfterFirst: "problems,",
-    ledeAfterSecond: "checks,",
-    ledeAfter:
-      "causes. Each one is a step-by-step check.",
-    /**
-     * The `/codes` pathway, as a block of its own above the first category group.
-     *
-     * The banner's whole job is the distinction, so the copy states it: the library
-     * underneath takes descriptions, the code reference takes what the dash printed and
-     * sorts it by brand. Both figures are read from `coverage.codes` and `codeGroups`
-     * rather than typed, and each label sits after its number instead of inside one
-     * sentence - a reword cannot strand a count, and a typed count here would go on
-     * advertising a number the reference stopped holding. The second figure is the same
-     * `codeGroups.length` that `/codes` prints beside `codes.formatsChip`, so the two
-     * labels have to keep describing one thing.
-     *
-     * `blurb` rather than `body`: `body` is in `STRUCTURAL_KEYS`, so the editing panel
-     * would show this sentence and refuse to let the owner change it.
-     */
+    lead: "Tap the part that's acting up.",
+    searchPlaceholder: "Or type it: squeaky brakes",
+    searchLabel: "Search symptoms",
+    bikeLabel: "3D bike with a marker on every area that can break",
+    areasLabel: "Bike areas",
+    areaAll: "All",
+    areas: {
+      battery: "Battery",
+      motor: "Motor",
+      electrical: "Wiring",
+      controller: "Controller",
+      display: "Display",
+      suspension: "Suspension",
+      brakes: "Brakes",
+      drivetrain: "Drivetrain",
+    } as Record<string, string>,
+    likely: "Most likely:",
     codesBanner: {
-      kicker: "Error code library",
-      h: "Got a code, not a symptom?",
-      blurb:
-        "A code is the controller's own words for the fault. If you have a number or a blink count, this is the quicker way in.",
-      codesCount: "codes written up",
-      brandsCount: "brand formats",
-      cta: "Open the code library",
+      h: "Got an error code?",
+      cta: "Look it up",
     },
-    chipCommon: "Common",
-    chipUrgent: "Don't ignore",
-    checksCount: "checks",
     walkCta: "Walk me through it",
     readCta: "Read the guide",
-    footerNote: "Don't see your problem? I add them in the order riders ask.",
+    footerNote: "Not listed here?",
   },
 
   notFound: {
@@ -330,6 +335,21 @@ export const copy = {
   labs: {
     /** The ride's map picker and the timed obstacle course. */
     ride: {
+      musicLabel: "Music",
+      battery: {
+        label: "Battery",
+        cta: "Recharge",
+        done: "Battery full",
+        short: "Not enough coins. The battery also refills by itself while you're away.",
+        failed: "The recharge didn't go through. Try again in a minute.",
+      },
+      code: {
+        label: "Sandbox code",
+        cta: "Unlock",
+        busy: "Checking…",
+        done: "Unlimited coins and membership are on for this device for 12 hours.",
+        failed: "That code didn't work.",
+      },
       city: {
         goalsTitle: "Goals",
         goalDone: "Goal done: ",
@@ -343,17 +363,88 @@ export const copy = {
           air: "Get air",
           stoppie: "Hold a stoppie",
           slide: "Slide the rear",
+          scrap: "Bring parts to the junkyard",
         },
-        units: { dist: " m", coins: "", wheelie: " s", jobs: "", tunnels: "", air: " s", stoppie: " s", slide: " s" },
+        units: { dist: " m", coins: "", wheelie: " s", jobs: "", tunnels: "", air: " s", stoppie: " s", slide: " s", scrap: "" },
         jobLabel: "Delivery job",
         pickAt: "Pick up parts at ",
         dropAt: "Deliver to ",
         picked: "Parts on board. Get to ",
         delivered: "Delivered to ",
         late: "Too late. That job went to someone else.",
+        scrapFound: "Part found: ",
+        scrapHint: "Take it to the junkyard, or keep looking",
+        scrapFull: "Your bag is full. Drop the parts at the junkyard first.",
+        junked: "Parts turned in",
+        bag: "Parts",
+        bagNext: "Nearest part",
+        bagFull: "Junkyard",
+        smashed: "Gold smashed",
+      },
+      flow: {
+        banked: "Style paid: +",
+        lost: "Lost the pot: ",
+        moves: {
+          wheelie: "Wheelie",
+          stoppie: "Stoppie",
+          slide: "Slide",
+          scrape: "Tail scrape",
+          pass: "Close pass",
+          tow: "Slipstream",
+          landing: "Big landing",
+        },
+      },
+      powers: {
+        coins: { name: "Coins", got: "Coin boost" },
+        speed: { name: "Speed", got: "Speed boost" },
+        torque: { name: "Torque", got: "Torque boost" },
+        gold: { name: "Gold rush", got: "Gold rush: smash the statues" },
+      },
+      daily: {
+        title: "Daily",
+        streakBefore: "Streak: ",
+        streakOne: " day",
+        streakMany: " days",
+        bonusBefore: "Finish all three for ",
+        bonusTail: " bonus coins.",
+        done: "Daily done: ",
+        allDone: "All three dailies done",
+        kinds: {
+          coinRush: "Pick up 20 coins in one minute",
+          deliver: "Finish 2 delivery jobs",
+          scrap: "Bring 3 parts to the junkyard",
+          camera: "Trip the speed camera at 25 mph",
+          gold: "Smash 6 gold statues",
+          misses: "8 close passes without a crash",
+          clean: "Ride 3 km without a crash",
+          deep: "Stay underground for a minute",
+          combo: "Wheelie, stoppie and slide within 20 seconds",
+          hidden: "Find the golden wrench",
+          wheelie30: "Hold a wheelie for 30 seconds",
+          stoppie60: "Start a stoppie at {goal} mph",
+          air: "Stay in the air for 1.5 seconds",
+          slide: "Slide for 4 seconds",
+        },
+        cameraAt: "The blue arch by ",
+        hiddenAt: "Somewhere near ",
+      },
+      junk: {
+        title: "Junkyard spin",
+        skip: "Skip",
+        keep: "Keep it",
+        keepNote: "Keep it to use in your builds, or salvage it for coins.",
+        salvage: "Salvage",
+        collect: "Collect",
+        owned: "You already have this one, so it goes for salvage.",
+        chanceTail: " chance.",
+        leftOne: "Last spin",
+        leftMany: " spins left",
+        odds: "Every prize and its chance",
+        oddsNote: "These are the exact chances used. Spins only come from parts you find and can't be bought.",
+        tiers: { common: "Common", uncommon: "Uncommon", rare: "Rare", epic: "Epic", legendary: "Legendary" },
       },
       dragTitle: "Drag strip",
-      dragBody: "One long straight with the sandbox wide open: up to 500 mph and 5,000% torque. Race a computer bike that turns up with a different top speed every time.",
+      dragBody: "Dead straight with the sandbox wide open, up to 500 mph. Race a computer bike.",
       dragCta: "Race",
       dragGo: "Ride the strip",
       dragLoading: "Rolling out the strip…",
@@ -378,10 +469,10 @@ export const copy = {
       dragFree: "Free ride",
       pickTitle: "Where do you want to ride?",
       cityTitle: "City free roam",
-      cityBody: "Palm-lined avenues, long tunnels, traffic and a jump yard. Pick up coins and run parts across town.",
+      cityBody: "Avenues, tunnels and traffic. Find parts, run jobs and finish the dailies.",
       cityCta: "Ride the city",
       courseTitle: "Dirt race",
-      courseBody: "One lap against five computer racers: jumps, whoops, hairpins and a slalom. A clean lap takes about 2 minutes on the default build.",
+      courseBody: "One lap, five computer racers, big jumps. About 2 minutes on the default build.",
       courseCta: "Race",
       bestBefore: "Your best: ",
       bestNote: "Saved on this device.",
@@ -413,7 +504,7 @@ export const copy = {
       finishedBefore: "You finished ",
       finishedAfter: " of 6.",
       places: ["1st", "2nd", "3rd", "4th", "5th", "6th"],
-      boardTitle: "Leaderboard",
+      boardTitle: "Race times",
       boardYou: "You",
       boardNote: "The other names are the game's own computer racers with made-up times. Yours is your best on this device.",
       boardEmpty: "Finish a lap to get on the board.",
@@ -504,6 +595,103 @@ export const copy = {
       /** Screen-reader label, with the percent appended by the control. */
       sliderBefore: "Throttle twist, ",
       sliderAfter: " percent",
+    },
+    /** The two ways into the Simulation page. */
+    /** The sums behind each lab, one worked example per line. The arithmetic is exact; the inputs are examples. */
+    math: {
+      title: "The math",
+      packs: [
+        { what: "Voltage: cells in series x 3.6 V", sum: "13 x 3.6 = 46.8 V", note: "Sold as a 48 V pack." },
+        { what: "Capacity: cells in parallel x cell Ah", sum: "4 x 3.5 = 14 Ah", note: "More rows means less strain on each cell." },
+        { what: "Energy: volts x amp-hours", sum: "46.8 x 14 = 655 Wh", note: "This is the number that sets range." },
+        { what: "Range: watt-hours / watt-hours per mile", sum: "655 / 20 = 33 mi", note: "Hard riding can use twice as much per mile." },
+      ],
+      speed: [
+        { what: "Wheel rpm: volts x KV (hub motor)", sum: "48 x 8 = 384 rpm", note: "With no load. A rider and wind bring it down." },
+        { what: "Speed: rpm x tire inches x 3.14 / 1,056", sum: "384 x 26 x 3.14 / 1,056 = 30 mph", note: "A smaller tire is slower at the same rpm." },
+        { what: "Power: volts x battery amps", sum: "48 x 20 = 960 W", note: "What leaves the pack, before losses." },
+      ],
+      limits: [
+        { what: "Power: volts x battery amps", sum: "52 x 20 = 1,040 W", note: "The battery limit caps this." },
+        { what: "Phase amps: power / motor volts", sum: "1,040 / 20 = 52 A", note: "At low speed the motor sees more amps than the pack." },
+        { what: "Heat: amps x amps x resistance", sum: "2x the amps = 4x the heat", note: "Why a small bump in amps can cook a motor." },
+        { what: "Sag: amps x pack resistance", sum: "20 x 0.1 = 2 V lost", note: "A tired pack has more resistance and sags more." },
+      ],
+    },
+    doors: {
+      garage: {
+        title: "Garage",
+        body: "Build your e-bike in 3D. Swap parts, tune it, then ride it.",
+        cta: "Enter the garage",
+      },
+      lab: {
+        title: "Lab",
+        body: "See how volts, amps and packs really work, with live graphs.",
+        cta: "Open the lab",
+      },
+      rideTitle: "Ride your build",
+      rideBody: "Take it through the city, the race track or the drag strip.",
+      rideCta: "Ride now",
+      savedTitle: "Saved builds",
+    },
+    garage: {
+      exit: "Leave garage",
+      tabsLabel: "Garage tabs",
+      tabs: { build: "Build", tuning: "Tune", mods: "Mods" },
+      toLab: "Lab",
+      ride: "Ride it",
+      vitals: "Live numbers",
+      top: "Top speed",
+      range: "Range",
+      time: "Ride time",
+      peak: "Peak power",
+      price: "Parts, estimated",
+      torque: "Launch torque",
+      sustained: "Steady power",
+      launch: "Launch time",
+      fitted: "Fitted",
+      wontFit: "Controller can't take this voltage",
+      badgeTail: " to check",
+      railBuild: "Bike parts",
+      railTune: "Tuning areas",
+      railMods: "Mods",
+      alertTail: "See why",
+      priceNote:
+        "Estimates only. The low end covers second-hand parts, sales and private suppliers. The high end is close to public listings from ",
+      bays: {
+        motor: "Motor",
+        controller: "Controller",
+        battery: "Battery",
+        wheels: "Wheels",
+        brakes: "Brakes",
+        suspension: "Suspension",
+        looks: "Looks",
+        skins: "Skins",
+        rider: "Rider",
+        saves: "Saves",
+        numbers: "Numbers",
+        about: "About",
+        goal: "Goal",
+        pack: "Battery",
+        drive: "Drive",
+        tires: "Tires",
+        moves: "Next moves",
+        plan: "Plan",
+        safety: "Safety",
+        shunt: "Current",
+        weight: "Weight",
+        cooling: "Cooling",
+        aero: "Aero",
+        field: "Motor field",
+        modBattery: "Pack",
+        drivetrain: "Drivetrain",
+      },
+      modLevel: "Level",
+      modIncludes: "Included",
+      modCost: "Cost",
+      stock: "Stock",
+      safetyEmpty: "No mods fitted. Pick one to see what it risks.",
+      settingTitle: "Setting",
     },
     /** Keyed by lab id, which is why these are objects rather than an array. */
     items: {
@@ -616,18 +804,18 @@ export const copy = {
         pullStrong: "strong",
         pullGentle: "gentle",
         pullNote: "set by the phase limit",
-        usableWord: "usable energy",
-        usableNote: "usable before the cutoff",
+        usableWord: "room above cutoff",
+        usableNote: "on a full charge, under this load",
         /** One-line verdict shown at the top of the outputs. */
-        verdictTripped: "Your bike would cut out at about {percent}% charge on this hill.",
-        verdictOk: "Your bike would run down to about {percent}% charge before the cutoff stops it.",
+        verdictTripped: "This load pulls the pack down to {sag} V, under the {cutoff} V cutoff. The bike shuts off.",
+        verdictOk: "On a full charge, this load pulls the pack down to {sag} V. That leaves {margin} V before the {cutoff} V cutoff.",
         verdictStarved: "The pack can't supply enough power for this load.",
         /** Bike presets: quick-start configurations for common bikes. */
-        presetsLabel: "Start from a real bike",
+        presetsLabel: "Start from an example",
         presetsNote: "Pick one to load its typical settings, then adjust.",
         presets: {
-          surron: "Sur-Ron Light Bee",
-          talaria: "Talaria Sting",
+          surron: "48V e-moto",
+          talaria: "52V e-moto",
           commuter48: "48V commuter",
           commuter52: "52V commuter",
           custom72: "72V custom build",
@@ -940,6 +1128,23 @@ export const copy = {
             valvingId: "Plush soaks up hard landings. Race firms the bike up and holds a tighter line on dirt. These are game settings, not measured figures.",
           },
         },
+        /** Bigger motors, controllers and batteries. Coin prices are in `src/config/parts.ts`. */
+        unlock: {
+          note: "You can plan with this part for free. To ride it in the game, unlock it.",
+          coinsBefore: "Unlock for ",
+          coinsAfter: " coins",
+          memberCta: "Free with membership",
+          rideNote: "Locked parts ride as starter parts: up to 1,000 W and 48 V.",
+          shortBefore: "You need ",
+          shortAfter: " more coins. Earn them in the city or buy a pack under Skins and coins.",
+          failed: "That didn't go through. Try again in a minute.",
+        },
+        packRows: {
+          volts: "Voltage",
+          ampHours: "Capacity",
+          energy: "Energy",
+          hint: "Grayed-out sizes charge higher than the controller you picked is rated for.",
+        },
         /** Frame skins, coins and coin packs. Prices are in `src/config/coins.ts`. */
         skins: {
           title: "Skins and coins",
@@ -974,6 +1179,9 @@ export const copy = {
           controller: "controller",
           peak: "peak power",
           peakNote: "what the limits allow",
+          mid: "mid drive",
+          hub: "hub motor",
+          phase: "phase",
         },
         share: {
           cta: "Share this build",
@@ -989,6 +1197,22 @@ export const copy = {
         },
         rigLabel:
           "Side view of the build: the wheel is the tire you picked, the pack is the battery, the motor carries the motor finish, the controller sits under the seat, and the fork carries the travel you picked.",
+        garage: {
+          steps: { loosen: "Loosening", remove: "Removing", scan: "Scanning", fit: "Fitting", lock: "Locked in" },
+          parts: {
+            motor: "Motor",
+            controller: "Controller",
+            battery: "Battery",
+            sprocket: "Rear sprocket",
+            tires: "Tires",
+            light: "Headlight",
+            plate: "Front plate",
+            seat: "Seat cover",
+            brakes: "Brakes",
+            suspension: "Suspension",
+            paint: "Finish",
+          },
+        },
         legend: {
           frame: "frame",
           motor: "motor",
@@ -1006,27 +1230,6 @@ export const copy = {
           money: "Budget",
         },
         batteryPick: {
-          label: "Battery pack",
-          brandStep: "Choose a battery brand",
-          packStep: "Choose a pack from",
-          confirmStep: "Confirm your pack",
-          noneTitle: "No named pack",
-          pickCta: "Pick a battery",
-          changeCta: "Change battery",
-          closeCta: "Close",
-          backCta: "Back",
-          confirmCta: "Use this pack",
-          fitMid: " of ",
-          fitTail: " packs fit this controller",
-          fitNote: "Only packs the selected controller is rated to take can be chosen.",
-          needsBefore: "Needs a controller rated to ",
-          needsTail: "V",
-          noneFitBefore: "No pack from this brand fits the ",
-          noneFitAfter: " controller (rated to ",
-          noneFitTail: "V). Pick a controller rated for the pack first.",
-          confirmNote: "Previews, Mods and Safety and the ride all use this exact brand and pack.",
-          quoteShort: "Quote only",
-          currentCtrl: "Current controller: ",
           fansLabel: "Cooling fans",
           fansOn: "Fans on",
           fansOff: "Fans off",
@@ -1132,9 +1335,9 @@ export const copy = {
         costEven: "exactly your budget",
         verdictLead: "Here is what that adds up to. ",
         verdictF1: "spends about ",
-        verdictF2: "Wh per mile holding ",
+        verdictF2: "holding ",
         verdictF3: " mph, so the ",
-        verdictF4: "Wh you can reach on one charge is roughly ",
+        verdictF4: "you can reach on one charge is roughly ",
         verdictF5: "miles - about ",
         verdictF6:
           "hours in the saddle. Top speed on the flat comes out near ",
@@ -1160,6 +1363,14 @@ export const copy = {
             "The figure is used exactly as typed, so the range and the ride time below are optimistic. A bike has to move itself and you, and this was fed less than the parts alone weigh.",
           lightFig: "parts alone weigh",
           lightFig2: "you typed",
+          tireLead: "That tire is too big for this frame. ",
+          tireBody: "It would rub the frame or fork. Pick a smaller wheel.",
+          tireFig: "tire is",
+          tireFig2: "frame clears",
+          hotLead: "This controller can overheat that motor. ",
+          hotBody: "It can feed the motor several times its continuous rating. Turn the current limit down, or pick a bigger motor.",
+          hotFig: "controller can send",
+          hotFig2: "motor is rated for",
           roughLead: "Past this the model stops being a good guess. ",
           roughBody:
             "Everything here assumes an upright commuter: seated, a modest frontal area, tires meant for roads. A machine that genuinely holds 30 mph and above is ridden differently, on different tires, with the air doing most of the work. Read the numbers as the shape of the trade-off, not a prediction of your speedometer.",
@@ -1201,13 +1412,13 @@ export const copy = {
         h2: "Pick a target. Find what is holding it back.",
         chip: "live model, not a promise",
         body:
-          "Start from the BBS02 a customer is most likely to roll in with, then choose what you are chasing. The sheet works like a programmable controller: drag a limit, pick a part, and watch the same physics the other labs use re-run the bike. Yellow boxes mark the next changes worth trying.",
+          "Start from a common 750 W mid drive, then choose what you are chasing. The sheet works like a programmable controller: drag a limit, pick a part, and watch the same physics the other labs use re-run the bike. Yellow boxes mark the next changes worth trying.",
         resetCta: "Put the bike back to stock",
         objectiveTitle: "What are we tuning for?",
         objectiveNote: "The target below uses this unit. The rest of the sheet stays available whichever answer you pick.",
         objectives: {
           speed: { label: "Top speed", blurb: "The highest steady speed. Hints name the setting or part holding it back.", target: "Target top speed" },
-          torque: { label: "Wheel torque", blurb: "Newton-metres at the wheel from a stop. Gearing trades that pull for road speed.", target: "Target wheel torque" },
+          torque: { label: "Wheel torque", blurb: "Newton-meters at the wheel from a stop. Gearing trades that pull for road speed.", target: "Target wheel torque" },
           power: { label: "Horsepower", blurb: "Peak mechanical power before the limiter's taper. Current and volts both matter.", target: "Target peak power" },
           range: { label: "Distance", blurb: "Miles at the range speed you set below. The bike has to be able to hold that speed.", target: "Target range" },
         },
@@ -1395,14 +1606,14 @@ export const copy = {
   },
   passes: {
     h1: "Membership",
-    lead: "Finding out what's wrong stays free. The membership is for the jobs where knowing the fault isn't the same as being able to do it: the teardown, the readings, the tightening order, and someone to ask when yours doesn't match.",
+    lead: "Finding out what's wrong is always free. Membership shows you how to fix it: teardowns, test readings, and a mechanic to ask.",
     noticeLead: "Cancel anytime.",
     noticeBody:
       "Billed by Stripe. 10% off the visit fee on a monthly plan and 15% on a yearly plan, plus email replies on your own diagnosis.",
     /** Shown only when the deployment has no Stripe keys, so no button is dead. */
-    notReadyLead: "Checkout is not open on this deployment yet.",
+    notReadyLead: "Checkout isn't open yet.",
     notReadyBody:
-      "The Stripe keys have not been added, so no card can be charged. Nothing is lost: the free diagnosis is unchanged, and the paid guides open as soon as billing is configured.",
+      "No card can be charged right now. The free diagnosis works as usual.",
     successTitle: "Welcome aboard — your membership is active.",
     successBody:
       "Every paid guide on this browser just unlocked. **Thank you for backing the bench** — *manage or cancel any time* from your account.",
@@ -1661,12 +1872,40 @@ export const copy = {
     },
   },
 
+  ranking: {
+    h1: "Leaderboard",
+    lead: "Ranked by net worth: the coins you've earned, plus what your parts and skins are worth.",
+    yours: "Your net worth",
+    nextTail: " coins to the next level",
+    top: "Top level reached",
+    cta: "Go earn more",
+    board: "Standings",
+    you: "You",
+    note: "The other names are the game's computer racers. Their numbers are made up.",
+    how: "How it adds up",
+    earned: "Coins earned, not spent",
+    owned: "Parts and skins you've unlocked",
+    howBody: "Coins you bought don't count until you spend them on a part or skin.",
+    levels: ["Starter", "Rider", "Builder", "Tuner", "Legend"],
+  },
   account: {
     kicker: "Member area",
     h1: "Your account",
     lead:
       "Your membership, your saved bike and your stamp card. The status below is read live from Stripe each time you open this page.",
     stampJump: "Open my stamp card",
+    /* ------------------------------------------------------------ the ride game */
+    ride: {
+      title: "Your ride stats",
+      lead: "Your bests from the ride game. Sandbox speeds and the drag strip don't count.",
+      topSpeed: "Top speed",
+      wheelie: "Longest wheelie",
+      air: "Longest jump",
+      coins: "Coins earned",
+      coinsNote: "Coins you picked up and haven't spent, on this device. Coins you bought aren't in this number.",
+      none: "Nothing yet",
+      cta: "See the leaderboard",
+    },
 
     /* ------------------------------------------------------------ the state */
     statusKicker: "Membership",
@@ -1752,7 +1991,7 @@ export const copy = {
     /* ------------------------------------------------- sign in from anywhere */
     googleCta: "Sign in with Google",
     googleNote:
-      "Nothing about your Google account is stored here - the site only asks Stripe whether that email has a running membership.",
+      "The site asks Stripe whether that email has a running membership. Coins you buy and your ride stats are saved for your account, without storing the email itself beside them.",
     googleUnconfigured: "Sign-in with Google is not wired up on this deployment yet.",
     googleSignedInNote: "Signed in. This browser now has your membership.",
     googleNoMember:
@@ -1829,7 +2068,7 @@ export const copy = {
   /** Video calls, custom jobs and sponsorships. Replies carry the price; none is printed here. */
   requests: {
     h1: "Work with the shop",
-    lede: "Not after a normal repair visit? Pick what you need and send the details. You get a price before you pay anything.",
+    lede: "Pick one and send the details. You get a price before you pay.",
     meta: "Book a video diagnosis call, ask for a custom e-bike build or modification, or propose a sponsorship with Amp Workshop. Send the details and get a price before you pay.",
     linkCta: "Video call, custom job or sponsorship",
     pickLabel: "What do you need?",
@@ -1894,7 +2133,7 @@ export const copy = {
     h1: "I come to you",
     ledeBefore: "Within 30 miles of",
     ledeAfter:
-      ". One rate, agreed before I start, and if a repair isn't worth doing I'll say so.",
+      ". You get the price before I start, and an honest no if it isn't worth fixing.",
     brandsKicker: "Brands I work on",
     moreBrands: "+10 others",
     stats: {
@@ -1908,17 +2147,17 @@ export const copy = {
     rateUnit: "/hr",
     /** The drop-off town is interpolated between these two by the page. */
     calloutBefore: "+",
-    calloutDrop: "visit fee (the greater of $10 or the trip cost). A",
-    calloutAfter: "drop-off pays no visit fee at all.",
+    calloutDrop: "visit fee, or the trip cost if higher. A",
+    calloutAfter: "drop-off has no visit fee.",
     costsBody:
-      "The visit fee is the greater of $10 or the trip cost, charged once per visit. It pays for the trip only - the hours on the bike are billed at the hourly rate. Bring the bike to the drop-off point and there is no trip to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
+      "$10, or the cost of the trip if that's more. Charged once per visit. Bring the bike to the drop-off point and there's no visit fee. It can stay overnight at no charge. I send an hours estimate and stop if I'd go past it.",
     memberDiscount: "Members save 10% on the visit fee - 15% on the yearly plan.",
     memberDiscountCta: "See the membership",
     memberPricesShown: "The visit-fee amounts above already include your active membership discount.",
     /** The person behind the invoices - the missing half of the trust story. */
     whoTitle: "Who you're booking",
     whoBody:
-      "Amp Workshop is one person, a backpack of tools and a motorcycle to get to you. No call centre, no script: you get a plain answer about whether the repair is worth doing, and the same person does the work.",
+      "One mechanic, one backpack of tools, one motorcycle. The person who answers you is the person who fixes your bike.",
     /** The image comes from the owner's own Marketplace listing - never invented. */
     whoPhotoAlt: "Amp Workshop's mobile bench, from the Marketplace listing",
     marketplaceCta: "See the Marketplace listing",
@@ -1928,9 +2167,9 @@ export const copy = {
     exampleDropoff: "Same job as a drop-off",
     exampleTail: "plus parts at cost",
     pastRadiusBefore: "Just past the",
-    pastRadiusAfter: "miles? Send your ZIP anyway - I weigh a longer trip against the job before I say no. The",
+    pastRadiusAfter: "miles? Send your ZIP anyway. The",
     pastRadiusMap: "coverage map",
-    pastRadiusEnd: "shows where the line falls.",
+    pastRadiusEnd: "shows the line.",
     /**
      * `id` is not editable prose - it is the hook the page uses to hang a drawing on the
      * right band, because `name` is a string the owner rewords from a phone.
@@ -1999,11 +2238,11 @@ export const copy = {
      * than inserted - a new item in the middle would repoint every phone edit below it.
      */
     howSteps: [
-      "Send the model, the problem and your ZIP.",
-      "I say what it is, and what confirming costs.",
-      "Choose the handoff: I come to you, or you drop it at the curb.",
-      "Time starts on the bike, not on the trip or the nights it sits.",
-      "Repair, or an honest no. You keep the notes.",
+      "Send your bike, the problem and your ZIP.",
+      "I reply with the likely cause and a price.",
+      "I come to you, or you drop it off.",
+      "The clock runs only while I'm working on it.",
+      "It's fixed, or I tell you why it isn't worth it.",
     ],
     /** The cropped strips, each naming what the drawing actually shows. */
     stripSignal: "A signal trace down a cable",
@@ -2061,6 +2300,7 @@ export const copy = {
    * this is the scaffolding around it - the section names and the lead-ins.
    */
   guide: {
+    causeMore: "Why it happens and how to fix it",
     notTitle: "Guide not written yet",
     notBody: "Try the troubleshooter instead - it covers the same ground faster.",
     notCta: "Diagnose my bike",
@@ -2143,6 +2383,8 @@ export const copy = {
 
   /** `/diagnose`, including the wizard chrome around each question. */
   diagnose: {
+    packTitle: "Inside a battery pack",
+    packHint: "Drag to look around",
     h1: "Diagnose my e-bike",
     /** Accessible name for the search field; the placeholder is too long to be one. */
     searchLabel: "Describe the symptom",
@@ -2755,7 +2997,7 @@ export const copy = {
    * advice, and none of it computes - figures are split out into their own leaves.
    */
   legal: {
-    updated: "December 6, 2026",
+    updated: "December 22, 2026",
     updatedLead: "Last changed",
     footerLead: "The small print, in plain words:",
     termsLink: "Terms",
@@ -2805,6 +3047,21 @@ export const copy = {
           ],
         },
         {
+          h: "Video calls and custom work",
+          p: [
+            "A video diagnosis call is $30 an hour, billed in whole hours and paid through Stripe after we agree on a time. It is advice from what I can see and hear on a call, not a hands-on inspection.",
+            "Custom jobs and sponsorships start with a request. Nothing is agreed or charged until we have both said yes to a price in writing. Sponsored content is labeled as sponsored.",
+          ],
+        },
+        {
+          h: "The ride game and coins",
+          p: [
+            "Coins are a license to unlock parts and skins inside this game. They are not money: they have no cash value, and they can't be traded, transferred or cashed out. Everything in the game can also be reached with coins you earn by riding.",
+            "Junkyard spins are earned by bringing in parts. They are never sold, and the exact chance of every prize is shown on the spin screen.",
+            "You need to be 13 or older to sign in, and 18 or older, or have a parent's permission, to buy anything. The stunts, speeds and crashes are fiction. Don't copy them on a real bike.",
+          ],
+        },
+        {
           h: "Refunds and disputes",
           p: [
             "They are handled one at a time, by email. The refund page says what to expect and how to ask.",
@@ -2848,7 +3105,9 @@ export const copy = {
           list: [
             "Booking form: your email or phone, the bike, your ZIP, your message, and which page you sent it from. It is what I need to reply, price the drive, and know which fault you mean.",
             "Suggestion box: what you think is wrong or missing, the page it is on, and an optional email so I can answer you.",
+            "Requests page: your email or phone, your bike or project, times that suit you, and your message, so I can reply with a price.",
             "Membership: the email on the payment, so the account page knows it is yours on a new device.",
+            "The ride game: your best rides, coins and unlocks. They stay in your browser. If you sign in, a copy is stored under a one-way hash of your email, so they follow you to a new device.",
             "Your preferences: theme, accent color, language, sound. These stay in your own browser and are never sent anywhere.",
           ],
         },
@@ -2864,7 +3123,7 @@ export const copy = {
           list: [
             "ampmember - 90 days - remembers that this browser holds a membership.",
             "ampguser - 30 days - the sign-in for your account page.",
-            "ampdev - 12 hours - the owner's editing panel only.",
+            "ampdev - 12 hours - set only when the owner's code is entered.",
             "ampgstate - 10 minutes - a one-use guard on the sign-in redirect.",
           ],
         },
@@ -2892,7 +3151,7 @@ export const copy = {
         {
           h: "How long anything is kept",
           p: [
-            "Nothing here is kept forever. Each record has its own expiry, and the oldest things on the site are the payment records, which outlive the subscription they describe so that a charge stays traceable.",
+            "Most records expire on their own. Payment records outlive the subscription they describe so that a charge stays traceable, and coins stay as long as your account does, because you may have paid for them.",
           ],
           list: [
             "A repair enquiry: 180 days. Two seasons of riding is long enough.",
@@ -2900,6 +3159,7 @@ export const copy = {
             "A suggestion: 180 days at most, and only the newest 300 are kept at any moment.",
             "A review you leave: 180 days at most, and only the newest 300 are kept. Nothing you write is shown to anyone unless I choose to publish it.",
             "Payment records: 400 days, alongside what Stripe keeps on its side.",
+            "Coins, unlocks and ride stats saved to an account: until you ask me to delete them.",
             "Daily view counts: 400 days, as totals.",
             "An instant guess: 14 days, kept as a one-way hash of the sentence and the guide names it picked - never the sentence itself.",
           ],
@@ -2914,7 +3174,7 @@ export const copy = {
         {
           h: "Children",
           p: [
-            "This is a repair shop and a technical library, and it is not aimed at children. I do not knowingly collect information from anyone who is not old enough to book their own bike repair.",
+            "This is a repair shop with a technical library and a riding game. It is not aimed at children under 13, and they should not sign in or buy anything. I do not knowingly collect information from anyone who is not old enough to book their own bike repair.",
           ],
         },
       ],
@@ -2936,6 +3196,13 @@ export const copy = {
           p: [
             "A paid period is not normally refunded part-way through, because the guides opened the moment it cleared and the discount is yours to use any time in it.",
             "That has exceptions. If you were charged after cancelling, charged twice, or charged for a plan you did not agree to, say so and I will reverse it.",
+          ],
+        },
+        {
+          h: "Coins and video calls",
+          p: [
+            "Unspent coins can be refunded within 14 days of buying them. Coins you have already spent can't, unless something went wrong or the law where you live says otherwise. If a child bought them without permission, email me and I will sort it out.",
+            "Cancel a video call any time before it starts for a full refund. If I miss it, you get your money back or a new time, your choice.",
           ],
         },
         {

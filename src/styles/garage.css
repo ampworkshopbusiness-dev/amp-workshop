@@ -1,0 +1,207 @@
+/* garage.css — the Simulation page: two doors, the full-screen 3D garage, and the Lab. */
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- the garage ------------------------------------------------------------ */
+html.in-garage { overflow: hidden; }
+html.in-garage body > :not(#root), html.in-garage .city-bg, html.in-garage .awsh-header, html.in-garage .awsh-footer { visibility: hidden; }
+.gar {
+  --glass: rgba(9, 13, 21, 0.72);
+  --hair: rgba(255, 255, 255, 0.1);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  overflow: hidden;
+  background: #070b13;
+  color: #eef3fa;
+  color-scheme: dark;
+  /* The room is dark in both themes. */
+  --text: #f4f6f9; --text-2: #d3dae3; --muted: #a6b1c0; --panel: #12151b; --panel-2: #181c24; --well: #0d1015; --well-deep: #0c0e12;
+  --line: rgba(255, 255, 255, 0.13); --line-soft: rgba(255, 255, 255, 0.07);
+}
+.gar button, .gar a { -webkit-tap-highlight-color: transparent; }
+.gar-stage { position: absolute; inset: 0; }
+.gar-stage .emoto3d { height: 100%; display: block; max-width: none; margin: 0; }
+.gar-stage .emoto3d-stage {
+  --pad-l: 430; --pad-r: 230; --pad-t: 64; --pad-b: 30;
+  position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; min-height: 0; aspect-ratio: auto; border: 0; border-radius: 0; background: none;
+}
+.gar-stage .emoto3d-canvas { touch-action: none; }
+.gar-stage .emoto3d-status { display: none; }
+.gar-stage .emoto3d-credit { position: absolute; left: 450px; right: 250px; bottom: 6px; z-index: 2; margin: 0; text-align: center; font-size: 11px; line-height: 1.35; color: #8c9aae; }
+.gar-stage .emoto3d-ctrls { right: 24px; bottom: 24px; }
+.gar-stage .emoto3d-ctrl { border: 0; background: var(--glass); }
+.gar-stage .emoto3d-swap { left: 460px; top: 88px; }
+.gar-stage .emoto3d-stage[data-swap]::after { inset: 78px 250px 40px 446px; }
+
+.gar-top { position: absolute; inset: 0 0 auto; z-index: 6; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 24px; background: linear-gradient(#070b13cc, transparent); pointer-events: none; }
+.gar-top > * { pointer-events: auto; }
+.gar-exit { min-height: 44px; display: inline-flex; align-items: center; color: #c4cfde; font-weight: 600; text-decoration: none; transition: color 160ms; }
+.gar-exit:hover { color: #fff; }
+.gar-tabs { display: flex; gap: 28px; position: absolute; left: 50%; transform: translateX(-50%); }
+.gar-exit { min-width: 44px; justify-content: center; }
+.gar-tabs a { position: relative; min-height: 44px; display: inline-flex; align-items: center; color: #9fadc0; font-family: var(--font-head); font-size: 22px; font-weight: 600; text-decoration: none; transition: color 200ms; }
+.gar-tabs a::after { content: ""; position: absolute; inset: auto 0 4px; height: 2px; background: var(--accent-hi); transform: scaleX(0); transition: transform 320ms var(--ease); }
+.gar-tabs a:hover { color: #fff; }
+.gar-tabs a[aria-current] { color: #fff; }
+.gar-tabs a[aria-current]::after { transform: scaleX(1); }
+
+/* Parts rail and panel */
+.gar-dock { position: absolute; left: 16px; top: 72px; bottom: 16px; z-index: 4; display: flex; gap: 8px; width: 414px; pointer-events: none; }
+.gar-dock > * { pointer-events: auto; }
+.gar-rail { flex: 0 0 82px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: none; }
+.gar-bay { position: relative; flex: 0 0 auto; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 58px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: #93a2b7; font: inherit; font-size: 12px; font-weight: 500; line-height: 1.15; cursor: pointer; transition: color 180ms, background-color 180ms; }
+.gar-bay svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform 320ms var(--ease); }
+.gar-bay:hover { color: #fff; }
+.gar-bay[aria-pressed="true"] { color: #fff; background: color-mix(in oklab, var(--accent) 24%, transparent); }
+.gar-bay[aria-pressed="true"] svg { transform: scale(1.12); color: var(--accent-hi); }
+.gar-bay em { position: absolute; top: 4px; right: 12px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--warn); color: #1a1203; font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px; }
+.gar-panel { flex: 1 1 auto; min-width: 0; align-self: flex-start; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 22px; border-radius: 18px; background: var(--glass); backdrop-filter: blur(18px); display: grid; gap: 16px; align-content: start; scrollbar-width: thin; scrollbar-color: #33425a transparent; animation: gar-panel-in 380ms var(--ease) both; }
+.gar-panel > * { min-width: 0; }
+.gar-panel p { margin: 0; font-size: 14.5px; line-height: 1.5; color: #c9d3e0; }
+.gar-panel-head h2 { margin: 0; font-family: var(--font-head); font-size: 30px; line-height: 1; letter-spacing: -0.01em; }
+.gar-panel-head p { margin-top: 6px; color: var(--accent-hi); font-size: 15px; }
+.gar-sub { margin: 8px 0 0; font-family: var(--font-head); font-size: 20px; }
+@keyframes gar-panel-in { from { opacity: 0; transform: translateX(-16px); } }
+
+.gar-cards { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
+.gar-cards legend { padding: 0; margin-bottom: 8px; color: #a9b6c8; font-size: 13.5px; font-weight: 600; }
+.gar-cards-list { display: grid; gap: 1px; }
+.gar-card { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: baseline; min-height: 48px; padding: 11px 12px; border: 0; border-radius: 10px; background: none; color: #dbe4ef; font: inherit; text-align: left; cursor: pointer; transition: background-color 160ms, padding 260ms var(--ease); }
+.gar-card b { font-size: 15px; font-weight: 550; }
+.gar-card small { grid-column: 1; color: #94a3b8; font-size: 13px; line-height: 1.35; }
+.gar-card span { grid-area: 1 / 2; color: #9fb0c6; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.gar-card:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); padding-left: 16px; }
+.gar-card[aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 22%, transparent); color: #fff; padding-left: 16px; }
+.gar-card[aria-pressed="true"] span { color: var(--accent-hi); font-weight: 600; }
+.gar-card:disabled { cursor: not-allowed; opacity: 0.5; }
+
+.gar-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gar-seg button { min-height: 46px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.06); color: #dbe4ef; font: inherit; font-weight: 550; cursor: pointer; transition: background-color 180ms, color 180ms; }
+.gar-seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+/* Live figures */
+.gar-stage::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 300px; background: linear-gradient(90deg, transparent, #070b13e0 55%); pointer-events: none; }
+.gar-vitals { position: absolute; right: 24px; top: 84px; z-index: 4; display: grid; gap: 18px; width: 186px; }
+.gar-vital { position: relative; display: grid; gap: 3px; }
+.gar-vital-l { color: #a3b1c4; font-size: 13.5px; }
+.gar-vital b { font-family: var(--font-head); font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gar-vital:nth-child(4) b { font-size: 25px; }
+.gar-vital b small { margin-left: 5px; color: #a3b1c4; font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.gar-vital i { height: 2px; background: rgba(255, 255, 255, 0.13); }
+.gar-vital s { display: block; height: 100%; background: var(--accent-hi); transform-origin: left; transition: transform 900ms var(--ease); }
+.gar-vital em { position: absolute; right: 0; top: 0; font-size: 14px; font-style: normal; font-weight: 700; animation: gar-delta 5s both; }
+.gar-vital .is-up { color: #5ee0a0; }
+.gar-vital .is-down { color: #ff9aa6; }
+@keyframes gar-delta { 0% { opacity: 0; transform: translateY(8px); } 8%, 80% { opacity: 1; transform: none; } to { opacity: 0; } }
+.gar-alert { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; background: color-mix(in oklab, var(--warn) 20%, #0b0f17); color: #ffe3a0; font: inherit; font-size: 14px; line-height: 1.35; text-align: left; cursor: pointer; }
+.gar-side { position: absolute; right: 24px; bottom: 84px; z-index: 4; width: 186px; display: grid; gap: 10px; }
+.gar-side .throttle-sticker { border-color: transparent !important; background: var(--glass); backdrop-filter: blur(18px); }
+.gar .gar-side .gar-ride { width: 100%; min-height: 52px; font-size: 18px; }
+.gar-ride-note { margin: 0; color: #a3b1c4; font-size: 12.5px; line-height: 1.4; }
+.gar-note { position: absolute; left: 50%; bottom: 44px; z-index: 5; margin: 0; padding: 10px 16px; border-radius: 10px; background: var(--glass); font-size: 14px; animation: gar-delta 7s both; }
+
+@media (max-width: 999px) {
+  .gar-top { height: 52px; padding: 0 14px; }
+  .gar-exit { font-size: 14px; }
+  .gar-tabs { gap: 20px; }
+  .gar-tabs a { font-size: 19px; }
+  .gar-stage { inset: 0 0 auto; height: 50svh; }
+  .gar-stage::after { inset: auto 0 0; width: auto; height: 96px; background: linear-gradient(transparent, #070b13e6 60%); }
+  .gar-stage .emoto3d-stage { --pad-l: 0; --pad-r: 34; --pad-t: 48; --pad-b: 64; }
+  .gar-stage .emoto3d-ctrls { display: none; }
+  .gar-stage .emoto3d-swap { left: 12px; top: 54px; padding: 8px 14px 11px; min-width: 150px; }
+  .gar-stage .emoto3d-stage[data-swap]::after { inset: 52px 8px 66px; }
+  .gar-stage .emoto3d-credit { position: fixed; inset: auto 0 0; padding: 3px 12px; background: #070b13; font-size: 10px; z-index: 7; }
+  .gar-vitals { left: 12px; right: 12px; top: auto; bottom: calc(50svh + 8px); width: auto; grid-template-columns: repeat(3, auto) 1.3fr; gap: 6px 14px; pointer-events: none; }
+  .gar-vital { gap: 1px; }
+  .gar-vital-l { font-size: 11.5px; white-space: nowrap; }
+  .gar-vital b, .gar-vital:nth-child(4) b { font-size: 18px; }
+  .gar-vital b small { font-size: 11px; margin-left: 2px; }
+  .gar-vital em { top: -16px; right: auto; left: 0; font-size: 13px; }
+  .gar-alert { display: none; }
+  .gar-dock { left: 0; right: 0; top: 50svh; bottom: 24px; width: auto; flex-direction: column; gap: 0; background: #0a0f18; }
+  .gar-rail { flex: 0 0 auto; flex-direction: row; gap: 0; overflow: auto hidden; padding: 4px 8px; }
+  .gar-bay { min-width: 70px; min-height: 54px; font-size: 11.5px; }
+  .gar-panel { align-self: stretch; flex: 1 1 0; border-radius: 0; background: none; backdrop-filter: none; padding: 12px 16px 24px; animation-name: gar-panel-up; }
+  .gar-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .gar-panel-head h2 { font-size: 24px; }
+  .gar-panel-head p { margin: 0; text-align: right; }
+  /* The throttle shrinks to its slider, on the edge of the stage under a right thumb. */
+  .gar-side { right: 8px; top: 58px; bottom: auto; width: 44px; justify-items: center; }
+  .gar-side .throttle-sticker { padding: 0; min-width: 0; background: none; backdrop-filter: none; box-shadow: none; }
+  .gar-side .throttle-head, .gar-side .throttle-body svg, .gar-side .throttle-figures, .gar-side .throttle-full, .gar-ride-note { display: none; }
+  .gar-side .throttle-body { display: block; }
+  .gar-side .throttle-body::before { content: attr(data-name); display: block; margin: 0 0 4px -10px; color: #c9d3df; font-size: 12px; text-align: center; }
+  .gar-side .throttle-track { width: 40px; height: calc(50svh - 190px); min-height: 70px; }
+  .gar .gar-side .gar-ride { position: fixed; right: 12px; bottom: 32px; width: auto; min-width: 116px; min-height: 50px; z-index: 8; box-shadow: 0 10px 30px #000a; }
+}
+@keyframes gar-panel-up { from { opacity: 0; transform: translateY(12px); } }
+
+/* ---- the two doors --------------------------------------------------------- */
+.doors { display: grid; gap: 28px; }
+.doors-row { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+.door { position: relative; display: grid; align-content: end; min-height: clamp(300px, 56vh, 540px); overflow: hidden; border-radius: 24px; background: #0a101b; color: #fff; text-decoration: none; transition: flex-grow 500ms, transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.door::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 40%, #070b13 72%); }
+.door-art { position: absolute; inset: 0; width: 100%; height: 64%; transition: transform 900ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.door-text { position: relative; z-index: 1; display: grid; gap: 6px; padding: 28px; }
+.door-text strong { font-family: var(--font-head); font-size: clamp(44px, 6vw, 76px); font-weight: 700; line-height: 0.92; letter-spacing: -0.02em; }
+.door-text span { max-width: 34ch; color: #c6d2e2; font-size: 17px; line-height: 1.45; }
+.door-text em { justify-self: start; margin-top: 10px; padding-bottom: 3px; color: var(--accent-hi); font-style: normal; font-weight: 600; background: linear-gradient(currentColor 0 0) 0 100% / 0 2px no-repeat; transition: background-size 420ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.door:hover em, .door:focus-visible em { background-size: 100% 2px; }
+.door:hover .door-art { transform: scale(1.05); }
+.door:active { transform: scale(0.99); }
+.door-hex path { fill: none; stroke: #dfeaff; stroke-width: 3; opacity: 0.75; animation: door-lit 2.6s both; }
+.door-hex path:nth-child(3n) { animation-delay: 240ms; opacity: 0.35; }
+.door-hex path:nth-child(3n + 1) { animation-delay: 480ms; }
+.door-floor { fill: color-mix(in oklab, var(--accent) 24%, transparent); }
+.door-bike * { fill: none; stroke: #eaf2ff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.door-bike circle { fill: #0a101b; }
+.door-bike .is-hot { fill: #e8792b; stroke: #ffb37c; }
+.door-bike .is-fill { fill: var(--accent); }
+.door-grid path { stroke: rgba(255, 255, 255, 0.12); }
+.door-curve { fill: none; stroke: var(--accent-hi); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; animation: door-draw 1.8s cubic-bezier(0.3, 0, 0.2, 1) both; }
+.door-curve.is-soft { stroke: #ffb37c; stroke-width: 3; }
+.door-cells rect { fill: var(--accent); animation: door-cell 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: 0 274px; }
+@keyframes door-lit { 0%, 8%, 14% { stroke-opacity: 0; } 6%, 12%, 30%, 100% { stroke-opacity: 1; } }
+@keyframes door-draw { from { stroke-dashoffset: 1; } }
+@keyframes door-cell { from { transform: scaleY(0); } }
+.doors-ride { display: grid; grid-template-columns: 1fr auto; gap: 14px 24px; align-items: center; padding: 8px 4px; }
+.doors-ride h2, .doors-ride p { margin: 0; }
+.doors-ride p { margin-top: 4px; color: var(--muted); }
+.doors-ride ul { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+/* ---- the Lab --------------------------------------------------------------- */
+.lab-room { display: grid; gap: 28px; }
+.lab-room > * { min-width: 0; }
+.lab-room-head { display: grid; gap: 10px; }
+.lab-room-head > * { margin: 0; }
+.lab-back { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; color: var(--muted); font-weight: 600; text-decoration: none; }
+.lab-back:hover { color: var(--text); }
+.lab-room .tabbox { display: flex; gap: 24px; margin-top: 8px; padding: 0; border: 0; background: none; overflow-x: auto; scrollbar-width: none; }
+html body .awsh-main .lab-room .tabbox .tab { position: relative; min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--muted); font-family: var(--font-head); font-size: 20px; white-space: nowrap; }
+html body .awsh-main .lab-room .tabbox .tab[aria-current] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.lab-about { display: grid; gap: 14px; max-width: 72ch; }
+.lab-about > * { margin: 0; }
+.lab-about h4 { margin: 0 0 8px; }
+.gar .lab-about .lab-cta-row { display: grid; gap: 8px; }
+.lab-math { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 28px; margin: 0; }
+.lab-math div { padding: 14px 0; border-top: 1px solid var(--line); }
+.lab-math dt { color: var(--muted); font-size: 14px; }
+.lab-math dd { margin: 4px 0 0; font-family: var(--font-head); font-size: 24px; font-variant-numeric: tabular-nums; }
+.lab-math dd b { color: var(--accent-hi); }
+.lab-math dd small { display: block; color: var(--muted); font-family: var(--font-sans, inherit); font-size: 14px; }
+
+@media (max-width: 760px) {
+  .doors-row { grid-template-columns: 1fr; gap: 12px; }
+  .door-art { height: 52%; }
+  .door { min-height: 310px; border-radius: 18px; }
+  .door-text { padding: 20px; }
+  .doors-ride { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gar-panel, .gar-vital em, .door *, .gar-note { animation: none; }
+  .door, .door-art, .gar-vital s { transition: none; }
+}
+html[data-motion="off"] :is(.gar-panel, .door *) { animation: none; }

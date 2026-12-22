@@ -1,4 +1,6 @@
+import { BAG, SCRAP_COINS } from "../../config/junkyard";
 import {
+  JUNKYARD,
   LANDMARKS,
   OPEN_STREET_EDGES,
   UNDERPASSES,
@@ -49,7 +51,7 @@ export const COINS: Spot[] = (() => {
     }
   });
   for (const u of UNDERPASSES) {
-    for (let s = u.a + u.ramp + 10, n = 0; s < u.b - u.ramp - 10; s += COIN_GAP, n++) {
+    for (let s = u.a + (u.rampA ? u.ramp : 0) + 10, n = 0; s < u.b - (u.rampB ? u.ramp : 0) - 10; s += COIN_GAP, n++) {
       if (n % 9 > 5) continue;
       const side = Math.floor(n / 9) % 2 ? LANE : -LANE;
       if (u.axis === "x") add(s, u.at + side, -u.depth);
@@ -58,6 +60,30 @@ export const COINS: Spot[] = (() => {
   }
   return out;
 })();
+
+/** Parts lying around the map: by the curb, and on the tunnel sidewalks' side of the road. */
+export const SCRAP: Spot[] = (() => {
+  const out: Spot[] = [];
+  const add = (x: number, z: number, hint?: number) => {
+    if (surfaceAtPoint(x, z, hint) !== "road" || collidesAt(x, z, 0.9, hint)) return;
+    if (out.some((s) => Math.hypot(s.x - x, s.z - z) < 70)) return;
+    out.push({ x, y: heightAtPoint(x, z, hint), z });
+  };
+  for (const u of UNDERPASSES) {
+    const mid = (u.a + u.b) / 2;
+    if (u.b - u.a > 150) for (const s of [mid - 60, mid + 85]) if (u.axis === "x") add(s, u.at + 6, -u.depth);
+      else add(u.at + 6, s, -u.depth);
+  }
+  OPEN_STREET_EDGES.forEach((e, i) => {
+    if (mix(i + 0.27) > 0.5) return;
+    const t = 0.25 + mix(i + 0.61) * 0.5;
+    const flat = Math.abs(e.x2 - e.x1) > Math.abs(e.z2 - e.z1);
+    add(e.x1 + (e.x2 - e.x1) * t + (flat ? 0 : 6.4), e.z1 + (e.z2 - e.z1) * t + (flat ? 6.4 : 0));
+  });
+  return out;
+})();
+const SCRAP_REACH = 2.6;
+const SCRAP_BACK_S = 240;
 
 /** The road outside each landmark: where a job starts or ends. */
 export const STOPS: Stop[] = LANDMARKS.map((l) => {
@@ -75,7 +101,7 @@ export const STOPS: Stop[] = LANDMARKS.map((l) => {
   return best;
 }).filter((s): s is Stop => s !== null);
 
-export type ObjectiveKind = "dist" | "wheelie" | "coins" | "jobs" | "air" | "stoppie" | "tunnels" | "slide";
+export type ObjectiveKind = "dist" | "wheelie" | "coins" | "jobs" | "air" | "stoppie" | "tunnels" | "slide" | "scrap";
 export interface Objective {
   id: string;
   kind: ObjectiveKind;
@@ -95,26 +121,32 @@ const BASE: [ObjectiveKind, number, number][] = [
   ["jobs", 3, 50],
   ["wheelie", 4, 40],
   ["tunnels", 4, 40],
+  ["scrap", 3, 40],
 ];
 const SHOWN = 3;
 
 /** Every finished round makes the goals half as big again, up to double. Tunnels stop at all four. */
 export function objectivesFor(round: number): Objective[] {
   const k = Math.min(2, 1 + round * 0.5);
-  return BASE.map(([kind, goal, reward], i) => {
+  const rows = BASE.map(([kind, goal, reward], i) => {
     const raised = kind === "tunnels" ? goal : goal * k;
     return {
       id: `${round}-${i}`,
       kind,
-      goal: kind === "jobs" || kind === "coins" || kind === "dist" ? Math.round(raised) : Math.round(raised * 10) / 10,
+      goal: kind === "jobs" || kind === "coins" || kind === "dist" || kind === "scrap" ? Math.round(raised) : Math.round(raised * 10) / 10,
       reward: Math.round(reward * k),
     };
   });
+  /* Shown second. It sits last in the table so goals ticked off in older saves keep their ids. */
+  rows.splice(1, 0, rows.pop()!);
+  return rows;
 }
 
 export interface MissionSave {
   round: number;
   done: string[];
+  /** Parts on board. */
+  bag?: number;
 }
 export interface RiderFrame extends Spot {
   dt: number;
@@ -130,7 +162,10 @@ export type MissionEvent =
   | { kind: "objective"; objective: Objective }
   | { kind: "picked"; to: string; seconds: number }
   | { kind: "delivered"; to: string; pay: number }
-  | { kind: "late" };
+  | { kind: "late" }
+  | { kind: "scrap"; bag: number }
+  | { kind: "full" }
+  | { kind: "junked"; parts: number; pay: number };
 export interface Job {
   phase: "offer" | "run";
   from: Stop;
@@ -147,7 +182,10 @@ export function createMissions(o: { topMps: number; save?: MissionSave; random?:
   let round = o.save?.round ?? 0;
   let list = objectivesFor(round);
   const done = new Set(o.save?.done ?? []);
-  const stat: Record<ObjectiveKind, number> = { dist: 0, wheelie: 0, coins: 0, jobs: 0, air: 0, stoppie: 0, tunnels: 0, slide: 0 };
+  const stat: Record<ObjectiveKind, number> = { dist: 0, wheelie: 0, coins: 0, jobs: 0, air: 0, stoppie: 0, tunnels: 0, slide: 0, scrap: 0 };
+  let bag = Math.max(0, Math.min(BAG, Math.floor(o.save?.bag ?? 0)));
+  let fullSaid = false;
+  const scrapBack = new Float32Array(SCRAP.length);
   const held = { wheelie: 0, stoppie: 0, slide: 0, air: 0 };
   const through = new Set<string>();
   const back = new Float32Array(COINS.length);
@@ -169,10 +207,23 @@ export function createMissions(o: { topMps: number; save?: MissionSave; random?:
   return {
     /** True when coin `i` is on the road right now. */
     coinUp: (i: number) => back[i] <= clock,
+    scrapUp: (i: number) => scrapBack[i] <= clock,
+    bag: () => bag,
+    /** Where to go for parts: the closest one, or the junkyard once the bag is full. */
+    scrapTarget: (at: Spot): { junkyard: boolean; x: number; z: number } => {
+      if (bag >= BAG) return { junkyard: true, x: JUNKYARD.drop.x, z: JUNKYARD.drop.z };
+      let best = -1;
+      let near = Infinity;
+      SCRAP.forEach((s, i) => {
+        const d = Math.hypot(s.x - at.x, s.z - at.z) + Math.abs(s.y - at.y) * 12;
+        if (scrapBack[i] <= clock && d < near) [best, near] = [i, d];
+      });
+      return best < 0 ? { junkyard: true, x: JUNKYARD.drop.x, z: JUNKYARD.drop.z } : { junkyard: false, x: SCRAP[best].x, z: SCRAP[best].z };
+    },
     job: () => job,
     target: (): Stop | null => (job ? (job.phase === "offer" ? job.from : job.to) : null),
     objectives: () => active().map((x) => ({ ...x, value: Math.min(x.goal, stat[x.kind]) })),
-    save: (): MissionSave => ({ round, done: [...done] }),
+    save: (): MissionSave => ({ round, done: [...done], bag }),
     step(f: RiderFrame): MissionEvent[] {
       const out: MissionEvent[] = [];
       clock += f.dt;
@@ -192,6 +243,27 @@ export function createMissions(o: { topMps: number; save?: MissionSave; random?:
         back[i] = clock + COIN_BACK_S;
         stat.coins++;
         out.push({ kind: "coin" });
+      }
+
+      const grab = Math.max(SCRAP_REACH, f.speed * f.dt);
+      let atFull = false;
+      for (let i = 0; i < SCRAP.length; i++) {
+        const c = SCRAP[i];
+        if (Math.hypot(c.x - f.x, c.z - f.z) > grab || scrapBack[i] > clock || Math.abs(c.y - f.y) > 2.5) continue;
+        if (bag >= BAG) {
+          atFull = true;
+          if (!fullSaid) out.push({ kind: "full" });
+          continue;
+        }
+        scrapBack[i] = clock + SCRAP_BACK_S;
+        bag++;
+        out.push({ kind: "scrap", bag });
+      }
+      fullSaid = atFull;
+      if (bag > 0 && Math.abs(f.y) < 2 && Math.hypot(JUNKYARD.drop.x - f.x, JUNKYARD.drop.z - f.z) < JUNKYARD.drop.r) {
+        stat.scrap += bag;
+        out.push({ kind: "junked", parts: bag, pay: bag * SCRAP_COINS });
+        bag = 0;
       }
 
       job ??= nextJob(f);

@@ -8,8 +8,8 @@ type Three = typeof import("three");
  * stations, then drawn as instances: one draw for all the paint of a kind and one for its
  * glass and trim, however many are on the road. Local axes: +x forward, +y up, +z right.
  */
-export type CarVariant = "sedan" | "suv" | "van" | "taxi" | "sports" | "pickup" | "truck" | "police" | "ambulance";
-export const CAR_VARIANTS: CarVariant[] = ["sedan", "suv", "van", "taxi", "sports", "pickup", "truck", "police", "ambulance"];
+export type CarVariant = "sedan" | "suv" | "van" | "taxi" | "sports" | "pickup" | "truck" | "police" | "ambulance" | "bus";
+export const CAR_VARIANTS: CarVariant[] = ["sedan", "suv", "van", "taxi", "sports", "pickup", "truck", "police", "ambulance", "bus"];
 
 /** Footprints are what traffic and collisions use, so a body must stay inside its own. */
 export const CAR_SPEC: Record<CarVariant, { len: number; wid: number; sf: number }> = {
@@ -22,6 +22,7 @@ export const CAR_SPEC: Record<CarVariant, { len: number; wid: number; sf: number
   truck: { len: 6.8, wid: 2.3, sf: 0.76 },
   police: { len: 4.3, wid: 1.8, sf: 1.14 },
   ambulance: { len: 5.4, wid: 2.08, sf: 1.06 },
+  bus: { len: 8.8, wid: 2.5, sf: 0.8 },
 };
 
 type V3 = [number, number, number];
@@ -156,6 +157,18 @@ const SHAPES: Record<CarVariant, Shape> = {
     axles: [-1.7, 1.74],
     wheel: 0.37,
     lamp: { front: 0.8, rear: 1.02, z: 0.84 },
+  },
+  bus: {
+    body: [
+      [-4.4, 0.5, 1.1, 1.24, 1.12],
+      [-4.28, 0.34, 1.16, 1.3, 1.25],
+      [4.2, 0.34, 1.16, 1.3, 1.25],
+      [4.38, 0.44, 1.0, 1.16, 1.14],
+    ],
+    cabin: { x: [4.34, 4.22, -4.3, -4.38], base: 1.3, roof: 3.02, half: 1.23, roofHalf: 1.18, side: [[0.02, 0.1], [0.12, 0.3], [0.32, 0.5], [0.52, 0.7], [0.72, 0.94]], rearGlass: true },
+    axles: [-2.7, 2.75],
+    wheel: 0.48,
+    lamp: { front: 0.72, rear: 0.86, z: 0.98 },
   },
   truck: {
     body: [
@@ -440,6 +453,8 @@ export interface CarFleet {
 export interface CarKit {
   fleet(parent: THREE.Object3D, max: number, lit: boolean): CarFleet;
   setNight(night: boolean): void;
+  /** Gold rush: every car turns to gold. */
+  setGold(on: boolean): void;
 }
 
 export function createCarKit(
@@ -483,6 +498,14 @@ export function createCarKit(
     paintMat.envMapIntensity = trimMat.envMapIntensity = on ? 0.16 : 0.9;
     shadeMat.opacity = on ? 0.4 : 0.62;
     for (const h of halos) h.visible = on;
+  };
+
+  const setGold = (on: boolean) => {
+    for (const m of [paintMat, trimMat, wheelMat]) {
+      m.emissive.setHex(on ? 0xd98200 : 0x000000);
+      m.emissiveIntensity = on ? (m === paintMat ? 0.75 : 0.4) : 1;
+    }
+    paintMat.metalness = on ? 0.7 : 0.25;
   };
 
   const fleet = (parent: THREE.Object3D, max: number, lit: boolean): CarFleet => {
@@ -573,6 +596,6 @@ export function createCarKit(
       },
     };
   };
-  return { fleet, setNight };
+  return { fleet, setGold, setNight };
 }
 

@@ -381,8 +381,6 @@ export function LimitLab({ show3d = false }: { show3d?: boolean }) {
       ceilingWatts: vFull * battLimit,
       /** Relative, deliberately unitless - it's a bar that moves, not a torque claim. */
       pull: (phaseLimit - 5) / (300 - 5),
-      /** Same trick as pull: what the cap does to usable energy, not a range claim. */
-      usable: trips ? 0.35 : capped ? 0.72 : 0.9,
     };
   }, [series, battLimit, phaseLimit, cutoffPerCell, load, pack]);
 
@@ -406,18 +404,13 @@ export function LimitLab({ show3d = false }: { show3d?: boolean }) {
     ];
   }, [m]);
 
-  /** One-line verdict: what charge level the bike reaches before the cutoff trips. */
+  /** One-line verdict: how far the load pulls the pack toward its cutoff. */
   const verdict = useMemo(() => {
     if (m.starved) return panel.verdictStarved;
-    const vFull = m.vFull;
-    const cutoff = m.cutoff;
-    // Approximate charge level where sag reaches cutoff
-    // As battery drains, voltage drops, sag increases, eventually trips cutoff
-    const percentAtCutoff = Math.max(0, Math.min(100, Math.round((cutoff / vFull) * 100)));
-    if (m.trips) {
-      return panel.verdictTripped.replace("{percent}", String(percentAtCutoff));
-    }
-    return panel.verdictOk.replace("{percent}", String(percentAtCutoff));
+    return (m.trips ? panel.verdictTripped : panel.verdictOk)
+      .replace("{sag}", m.sag.toFixed(1))
+      .replace("{margin}", m.margin.toFixed(1))
+      .replace("{cutoff}", m.cutoff.toFixed(1));
   }, [m, panel]);
 
   return (
@@ -610,7 +603,7 @@ export function LimitLab({ show3d = false }: { show3d?: boolean }) {
                 note: `${panel.ceilingNoteBefore}${battLimit}${panel.ceilingNoteMiddle}${load.watts}${panel.ceilingNoteAfter}`,
               },
               { l: panel.pullWord, v: m.pull > 0.55 ? panel.pullViolent : m.pull > 0.2 ? panel.pullStrong : panel.pullGentle, tone: m.pull > 0.55 ? DANGER : m.pull > 0.2 ? VOLT : undefined, note: panel.pullNote },
-              { l: panel.usableWord, v: `${Math.round(m.usable * 100)}%`, tone: m.usable > 0.8 ? VOLT : m.usable > 0.6 ? WARN : DANGER, note: m.trips ? panel.usableLocked : panel.usableNote },
+              { l: panel.usableWord, v: `${m.margin.toFixed(1)} V`, tone: m.trips ? DANGER : m.margin < series * 0.3 ? WARN : VOLT, note: m.trips ? panel.usableLocked : panel.usableNote },
             ]}
           />
 

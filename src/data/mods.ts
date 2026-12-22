@@ -86,7 +86,7 @@ export const MODS: Record<ModId, Mod> = {
     does: "Mount a disc on both wheels. Drag grows with the square of speed, so a covered wheel is a small gain at the rim that only matters at speed. Normal bodywork stays unchanged.",
     levels: [
       { id: "off", label: "Stock wheels", value: 0, includes: "Stock wheels, no covers", costRange: { min: 0, max: 0 } },
-      { id: "discs", label: "Aero discs", value: 15, includes: "Discs on both wheels, clear of the fork, swingarm, brakes and tyre", costRange: { min: 50, max: 110 } },
+      { id: "discs", label: "Aero discs", value: 15, includes: "Discs on both wheels, clear of the fork, swingarm, brakes and tire", costRange: { min: 50, max: 110 } },
     ],
     warning: "Wheel discs add weight at the rim and catch crosswinds. A disc that comes loose at speed can jam the wheel or take spokes with it. Every aero gain here assumes the discs stay attached.",
     severity: "caution",

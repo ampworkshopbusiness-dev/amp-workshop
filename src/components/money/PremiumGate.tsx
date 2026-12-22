@@ -37,10 +37,14 @@ export function useEntitlement() {
       setMember(next);
       setLoading(false);
     });
+    /* The ride's sandbox code opens membership mid-page. */
+    const onChange = () => void refresh();
+    window.addEventListener("amp:member", onChange);
     return () => {
       live = false;
+      window.removeEventListener("amp:member", onChange);
     };
-  }, []);
+  }, [refresh]);
 
   return { member, unlocked: member.active, loading, refresh };
 }

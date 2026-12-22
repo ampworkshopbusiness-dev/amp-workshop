@@ -886,7 +886,7 @@ export const motorSymptoms: Symptom[] = [
           "Release both levers and check they return fully. A lever held open by a stiff rubber boot, a gummed pivot, an over-tight cable or a pad spring keeps its switch on.",
           "Find the cut-off connectors - usually a small two-pin plug near each lever, or at the caliper on hydraulic brakes - and unplug them one at a time.",
           "Still parked, wheels on the ground: try assist again with each one unplugged. Instant return of assist names the fault without any measurement.",
-          "Plug the cut-off back in before the bike moves another metre. A bike that only assists with its brake cut-off disconnected is a bike waiting to crash.",
+          "Plug the cut-off back in before the bike moves another meter. A bike that only assists with its brake cut-off disconnected is a bike waiting to crash.",
         ],
         tools: ["Nothing - you are unplugging, not disassembling"],
         safety:

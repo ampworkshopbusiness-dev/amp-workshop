@@ -1,0 +1,49 @@
+import { unlockPrice } from "./coins";
+
+/** A rider's bests from the ride game. */
+export interface RideStats {
+  topMph: number;
+  wheelieS: number;
+  airS: number;
+  /** Best race lap in seconds. 0 until one is finished; lower is better. */
+  lapS: number;
+  dailies: number;
+  jobs: number;
+  parts: number;
+}
+export const NO_STATS: RideStats = { topMph: 0, wheelieS: 0, airS: 0, lapS: 0, dailies: 0, jobs: 0, parts: 0 };
+/** The most any one line can be, so a broken or edited number can't travel. */
+export const STAT_MAX: RideStats = { topMph: 500, wheelieS: 3600, airS: 60, lapS: 3600, dailies: 9999, jobs: 9999, parts: 9999 };
+
+export function mergeStats(a: unknown, b: unknown): RideStats {
+  const out = { ...NO_STATS };
+  for (const from of [a, b]) {
+    const row = (from && typeof from === "object" ? from : {}) as Record<string, unknown>;
+    for (const k of Object.keys(out) as (keyof RideStats)[]) {
+      const n = Number(row[k]);
+      if (!Number.isFinite(n) || n <= 0) continue;
+      const v = Math.round(Math.min(STAT_MAX[k], n) * 100) / 100;
+      out[k] = k === "lapS" ? (out.lapS ? Math.min(out.lapS, v) : v) : Math.max(out[k], v);
+    }
+  }
+  return out;
+}
+
+/**
+ * The leaderboard number: what a garage is worth in coins.
+ *
+ * Coins earned in the ride and not spent yet, plus the coin price of every part and skin that
+ * has been unlocked. Bought coins sitting in the wallet don't count.
+ */
+export const worthOf = (earned: number, unlocked: readonly string[]) =>
+  Math.max(0, Math.floor(earned)) + unlocked.reduce((n, id) => n + (unlockPrice(id) ?? 0), 0);
+
+/** Five levels, in the same colors as the junkyard's rarities. */
+export const BANDS = [
+  { from: 0, color: "#aeb8c6" },
+  { from: 750, color: "#3ddc84" },
+  { from: 2500, color: "#5a9dff" },
+  { from: 7000, color: "#b277ff" },
+  { from: 15000, color: "#ffd02e" },
+] as const;
+export const levelOf = (worth: number) => BANDS.filter((b) => worth >= b.from).length - 1;

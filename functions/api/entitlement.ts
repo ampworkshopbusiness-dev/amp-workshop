@@ -14,6 +14,7 @@ import {
   readMember,
   revokeMemberCookie,
   type Env,
+  validSession,
 } from "../lib";
 import { getSubscription, subscriptionPlan } from "../stripe";
 
@@ -125,7 +126,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   const guser = await readGUser(request, env);
-  if (isOwner(env, guser?.email)) {
+  if (isOwner(env, guser?.email) || (await validSession(request, env))) {
     return json(
       { active: true, status: "owner", email: guser?.email, plan: "yearly", expiresAt: (guser?.exp ?? 0) * 1000 },
       200,

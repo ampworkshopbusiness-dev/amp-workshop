@@ -98,7 +98,8 @@ for (const sr of L.SURFACE_ROADS) {
   add(`${sr.id}:f`, offsetSurface(sr.pts, STREET_LANE), { fromNode: a, toNode: b, fwy: false });
   add(`${sr.id}:r`, offsetSurface([...sr.pts].reverse(), STREET_LANE), { fromNode: b, toNode: a, fwy: false });
 }
-for (const fl of L.FREEWAY_LANES) {
+/* The city has no freeways any more; the loop stays for a layout that brings lanes back. */
+for (const fl of L.FREEWAY_LANES ?? []) {
   let fromNode = null;
   let toNode = null;
   const pts = fl.pts.map((p) => ({ x: p.x, z: p.z, y: p.y + 0.012 }));

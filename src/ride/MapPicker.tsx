@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { copy } from "../data/copy";
 import { fetchMembership } from "../lib/membership";
+import { Drawer } from "../components/ui/Drawer";
+import { WorthBadge, WorthBoard, useNetWorth } from "../components/ui/Rating";
 import { Board } from "./course/Board";
 import { BOUNDS, LAP, pointAt } from "./course/layout";
 
@@ -18,6 +20,7 @@ type Account = "checking" | "in" | "out" | "unavailable";
 export function MapPicker({ onPick, onExit }: { onPick: (map: RideMap) => void; onExit: () => void }) {
   const c = copy.labs.ride;
   const [account, setAccount] = useState<Account>("checking");
+  const rating = useNetWorth();
   const card = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -101,8 +104,14 @@ export function MapPicker({ onPick, onExit }: { onPick: (map: RideMap) => void; 
                 {account === "checking" ? c.checking : c.unavailable}
               </p>
             )}
-            <Board />
           </article>
+        </div>
+        <div className="ride-maps-rank">
+          <WorthBadge worth={rating} />
+          <Drawer title={copy.ranking.board}>
+            <WorthBoard />
+          </Drawer>
+          <Board />
         </div>
         <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>
           {c.backCta}

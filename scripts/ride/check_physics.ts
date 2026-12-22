@@ -102,16 +102,21 @@ for (const q of L.RAMPS) {
   ok(hit === 0 && solid.length <= 2, `racetrack infield has no invisible crash (${hit})`);
 }
 for (const u of L.UNDERPASSES) {
+  /* With one ramp the line ends in a junction hall, so stop short of its far wall. */
+  const len = u.b - u.a + (u.rampA && u.rampB ? 12 : -8);
   const run = (side: number, from: number, dir: number) =>
-    u.axis === "x" ? ride(from, u.at + side, dir, 0, u.b - u.a + 12, 14) : ride(u.at + side, from, 0, dir, u.b - u.a + 12, 14);
-  const both = [run(2.5, u.a - 6, 1), run(-2.5, u.b + 6, -1)];
-  ok(both.every((r) => r.wall === null && r.high < 0.4), `${u.name} is clear both ways`);
+    u.axis === "x" ? ride(from, u.at + side, dir, 0, len, 14) : ride(u.at + side, from, 0, dir, len, 14);
+  /* A line without a ramp at one end starts underground, against its end wall. */
+  const both = [u.rampA ? run(2.5, u.a - 6, 1) : null, u.rampB ? run(-2.5, u.b + 6, -1) : null].filter((r) => r !== null);
+  /* Lines that only join other tunnels are ridden end to end by scripts/city/check_layout.mjs. */
+  if (both.length) ok(both.every((r) => r.wall === null && r.high < 0.4), `${u.name} is clear from the street`);
   const mid = (u.a + u.b) / 2;
   const [x, z] = u.axis === "x" ? [mid, u.at] : [u.at, mid];
-  ok(L.inTunnel(x, z, -4) && L.heightAtPoint(x, z, 0.6) > -0.1 && !L.collidesAt(x, z, 0.42, -4), `  with a street on top of it`);
-  const s = u.a + u.ramp * 0.8;
+  /* An entrance is one ramp long: its covered part is the last stretch before the junction. */
+  if (u.b - u.a > 90) ok(L.inTunnel(x, z, -4) && L.heightAtPoint(x, z, 0.6) > -0.1 && !L.collidesAt(x, z, 0.42, -4), `  with a street on top of it`);
+  const s = u.rampA ? u.a + u.ramp * 0.8 : u.b - u.ramp * 0.8;
   const edge = u.at + u.halfW;
-  ok(L.collidesAt(u.axis === "x" ? s : edge, u.axis === "x" ? edge : s, 0.42, 0.6), `  and a wall beside the way down`);
+  if (u.rampA || u.rampB) ok(L.collidesAt(u.axis === "x" ? s : edge, u.axis === "x" ? edge : s, 0.42, 0.6), `  and a wall beside the way down`);
 }
 /* Open pavement must never crash a bike: probe every street and crossing. */
 {
@@ -120,7 +125,7 @@ for (const u of L.UNDERPASSES) {
   for (let x = L.GRID_MIN; x <= -L.GRID_MIN; x += 2)
     for (let z = L.GRID_MIN; z <= -L.GRID_MIN; z += 2) {
       if (L.surfaceAtPoint(x, z) !== "road") continue;
-      if (L.underpassAt(x, z, 1)) continue;
+      if (L.openCutAt(x, z, 1) || L.RAIL_PILLARS.some((p) => Math.hypot(p.x - x, p.z - z) < 2)) continue;
       if (L.collidesAt(x, z, 0.42, 0.6)) hits++;
       if (L.obstaclesNear(x, z, 0.4).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.4)) walls++;
     }
@@ -178,6 +183,10 @@ for (const loose of [false, true]) {
     st = M.stepRide(st, { throttle: 0, brake: 1, steer: 1 }, spec, 1 / 60, "balanced", { loose });
     out = Math.max(out, Math.abs(st.slideRad));
   }
+  /* The path has to follow the bars, not only the picture of the bike. */
+  let roll = { ...M.createRideState(0, 0, 0), speedMps: V };
+  for (let i = 0; i < 48; i++) roll = M.stepRide(roll, { throttle: 0, brake: 0, steer: 1 }, spec, 1 / 60, "balanced", { loose });
+  ok(st.yaw > roll.yaw * 1.15, `  and turns the path ${f(st.yaw)} rad in 0.8 s, against ${f(roll.yaw)} rolling`);
   ok(out > (loose ? 0.6 : 0.4), `${loose ? "sand" : "road"}: brake and steer swings the tail ${f(out)} rad, still at ${f(st.speedMps)} m/s`);
 }
 /* The race. */

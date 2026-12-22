@@ -21,15 +21,20 @@ import { copy } from "../../data/copy";
  * different tools.
  */
 export const LABS = [
-  { id: "limits", tone: "var(--warn)" },
-  { id: "speed", tone: "var(--violet)" },
   { id: "packs", tone: "var(--info)" },
+  { id: "speed", tone: "var(--violet)" },
+  { id: "limits", tone: "var(--warn)" },
   { id: "build", tone: "var(--cyan)" },
   { id: "tuning", tone: "var(--rose)" },
   { id: "mods", tone: "var(--danger)" },
 ] as const;
 
 export type LabId = (typeof LABS)[number]["id"];
+
+/** The tabs that work on the 3D bike. The rest are benches in the Lab. */
+export const GARAGE_TABS = ["build", "tuning", "mods"] as const;
+export type GarageTab = (typeof GARAGE_TABS)[number];
+export const isGarage = (id: LabId): id is GarageTab => (GARAGE_TABS as readonly string[]).includes(id);
 
 /** The tab label, the chooser heading and the one-line description for a lab. */
 export const labCopy = (id: LabId) => copy.labs.items[id];
@@ -52,7 +57,7 @@ export function LabTabs({ current }: { current: LabId | null }) {
   const onLabs = pathname.replace(/\/$/, "") === "/labs";
   return (
     <nav aria-label="Simulation" className="tabbox">
-      {LABS.map((l) => (
+      {LABS.filter((l) => !isGarage(l.id)).map((l) => (
         <Link
           key={l.id}
           to={`/labs?lab=${l.id}`}
@@ -60,7 +65,6 @@ export function LabTabs({ current }: { current: LabId | null }) {
           aria-current={onLabs && l.id === current ? "page" : undefined}
           style={{ "--tone": l.tone } as CSSProperties}
         >
-          <span className="tab-dot" aria-hidden />
           {labCopy(l.id).label}
         </Link>
       ))}

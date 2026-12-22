@@ -16,6 +16,7 @@
  * a flat one, wind is not in here at all, and a cold pack gives up capacity the model
  * treats as available. Every figure this returns is an estimate to reason with.
  */
+import { packName } from "./partLabels";
 import {
   batteryPacks,
   buildEstimates,
@@ -26,6 +27,7 @@ import {
   stockSprocket,
   stockSprocketId,
   suspensions,
+  tireTreads,
   wheelChoices,
   type BatteryPack,
   type Controller,
@@ -37,6 +39,9 @@ import {
 } from "../data/builds";
 import { packOf } from "../data/packs";
 import { cruiseDraw, simulate, type SpeedResult, type SpeedSetup } from "./speedModel";
+
+/** Past this many times its continuous rating, a motor is being fed far more than it can shed. */
+const HOT_RATIO = 5;
 
 export interface BuildChoices {
   motorId: string;
@@ -145,7 +150,7 @@ export interface CostLine {
  * buried in prose.
  */
 export interface BuildIssue {
-  kind: "voltage" | "overvoltage" | "light" | "rough" | "starved" | "clamped";
+  kind: "voltage" | "overvoltage" | "tire" | "hot" | "light" | "rough" | "starved" | "clamped";
   numbers: number[];
 }
 
@@ -238,7 +243,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
     wattHours: wh,
     usableWh: wh * e.usableShare,
     priceUsd: listedUsd ?? estimatedUsd,
-    name: matches && choice ? `${choice.brand} ${choice.model}` : null,
+    name: matches && choice ? packName(size.volts, choice.ampHours) : null,
     priceEstimated: listedUsd === null,
     maxVolts: Math.round(c.series * e.cellFullVolts * 10) / 10,
     weightLb: (wh / 100) * e.lbPer100Wh,
@@ -255,7 +260,8 @@ export function planBuild(c: BuildChoices): BuildPlan {
     cellVolts: e.cellRideVolts,
     packOhm: packResistance(c.ampHours),
     tireDiameterIn: wheel.tireDiameterIn,
-    crr: wheel.crr,
+    /* The wheel table is measured on a smooth casing; the tread scrubs more. */
+    crr: wheel.crr * (tireTreads.find((t) => t.id === c.treadId)?.factor ?? 1),
     weightLb: c.weightLb,
     cda: e.cda,
     grade: 0,
@@ -309,7 +315,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
   const packNote = !pack.priceEstimated
     ? "the price off the listing, not the per-watt-hour estimate"
     : pack.name
-      ? `about $${e.pricePerWh} per watt-hour - ${pack.name} is quoted by the builder, not listed`
+      ? `about $${e.pricePerWh} per watt-hour - this pack is quoted by the builder, not listed`
       : Math.round(wh * e.pricePerWh) < e.packFloorUsd
         ? `the $${e.packFloorUsd} prebuilt floor - small packs pay more per watt-hour`
         : `about $${e.pricePerWh} per watt-hour, prebuilt`;
@@ -328,7 +334,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
           },
         ]
       : []),
-    { label: `${ctrl.brand} ${ctrl.model}`, usd: ctrl.priceUsd, note: `${ctrl.batteryAmps}A from the pack, ${ctrl.phaseAmps}A at the windings` },
+    { label: `Controller · ${ctrl.batteryAmps} A`, usd: ctrl.priceUsd, note: `${ctrl.batteryAmps}A from the pack, ${ctrl.phaseAmps}A at the windings` },
     { label: `${frame.label} frame`, usd: frame.priceUsd, note: `clears up to ${frame.maxTireIn}" of tire` },
     {
       label: susp.priceUsd > 0 ? susp.label : "Rigid fork",
@@ -343,9 +349,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
      * sets the price - a small pack pays the floor, which is a different sentence.
      */
     {
-      label: pack.name
-        ? `${pack.name} · ${pack.ampHours.toFixed(1)}Ah (${pack.volts}V-class)`
-        : `${Number(nomV.toFixed(1))}V ${pack.ampHours.toFixed(1)}Ah pack (${pack.volts}V-class)`,
+      label: `${Number(nomV.toFixed(1))}V ${pack.ampHours.toFixed(1)}Ah pack (${pack.volts}V-class)`,
       usd: pack.priceUsd,
       note: packNote,
     },
@@ -375,6 +379,10 @@ export function planBuild(c: BuildChoices): BuildPlan {
   if (pack.maxVolts > ctrl.voltMax) {
     issues.push({ kind: "overvoltage", numbers: [ctrl.voltMax, pack.maxVolts] });
   }
+  const bigTire = Math.max(wheel.tireDiameterIn, frontWheel?.tireDiameterIn ?? 0);
+  if (bigTire > frame.maxTireIn + 0.01) issues.push({ kind: "tire", numbers: [bigTire, frame.maxTireIn] });
+  const feedW = ctrl.batteryAmps * pack.volts;
+  if (feedW > kit.watts * HOT_RATIO) issues.push({ kind: "hot", numbers: [Math.round(feedW), kit.watts] });
   if (c.weightLb < partsWeightLb) {
     issues.push({ kind: "light", numbers: [Math.round(partsWeightLb), Math.round(c.weightLb)] });
   }

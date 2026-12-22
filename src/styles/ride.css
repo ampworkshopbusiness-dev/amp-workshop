@@ -1164,3 +1164,84 @@
   .ride-root:has(.ride-job) .ride-objectives { margin-top: 122px; }
 }
 .ride-root .ride-actions .ride-btn-go { background: var(--accent, #60a5fa); color: var(--on-accent, #05070a); }
+
+/* Battery left, with the recharge beside it. Sits above the speed. */
+.ride-charge { position: absolute; left: 50%; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 104px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; z-index: 6; color: #eafff2; font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); white-space: nowrap; }
+.ride-charge-cell { position: relative; width: 58px; height: 18px; padding: 2px; border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 5px; background: rgba(4, 8, 14, 0.6); }
+.ride-charge-cell::after { content: ""; position: absolute; right: -6px; top: 4px; width: 3px; height: 6px; border-radius: 0 2px 2px 0; background: rgba(255, 255, 255, 0.85); }
+.ride-charge-cell i { display: block; height: 100%; border-radius: 2px; background: #3dffa2; transform-origin: left; }
+.ride-charge.is-low { color: #ffb3a6; }
+.ride-charge.is-low .ride-charge-cell i { background: #ff5a36; }
+.ride-charge .ride-btn { min-height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px; pointer-events: auto; }
+@media (max-width: 720px) { .ride-charge { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 158px); } }
+.ride-code { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.ride-code label, .ride-code p { grid-column: 1 / -1; margin: 0; }
+.ride-code input { min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(4, 8, 14, 0.6); color: #fff; }
+
+/* ---- boosts, parts, dailies ---------------------------------------------- */
+.ride-bag { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: #8dffb0; font-variant-numeric: tabular-nums; }
+.ride-bag i { display: grid; }
+.ride-bag span { flex: 1; color: #c9d3df; }
+.ride-bag b + b { color: #ffffff; }
+.ride-root .ride-daily { margin-top: 8px; pointer-events: auto; }
+.ride-daily p { margin: 8px 0 0; }
+.ride-daily [data-done] .ride-obj-title { color: #8dffb0; text-decoration: line-through; }
+.ride-powers { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ride-powers li {
+  position: relative; display: flex; gap: 6px; padding: 7px 11px 9px; overflow: hidden; border-radius: 10px;
+  background: rgba(8, 11, 16, 0.82); color: #ffffff; font-size: calc(13px * var(--text-scale)); font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--power), 0 0 18px -4px var(--power);
+}
+.ride-powers b { color: var(--power); }
+.ride-powers i { position: absolute; inset: auto 0 0; height: 3px; background: var(--power); transform-origin: left; }
+
+/* ---- junkyard spin -------------------------------------------------------- */
+.ride-root:has(.ride-spin) > :not(.ride-stage, .ride-spin, .ride-pause) { display: none; }
+.ride-spin { position: absolute; inset: 0; z-index: 8; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); pointer-events: none; color: #ffffff; text-align: center; }
+.ride-spin button, .ride-spin details { pointer-events: auto; }
+.ride-spin-left { grid-row: 1; margin: 0; font-weight: 600; text-shadow: 0 1px 8px #000; }
+.ride-spin-skip { grid-row: 3; min-width: 120px; min-height: 44px; }
+.ride-spin-card { grid-row: 3; width: min(440px, 100%); padding: 16px 20px 18px; border-radius: 18px; background: rgba(8, 7, 16, 0.84); box-shadow: inset 0 0 0 2px var(--tier), 0 0 60px -10px var(--tier); animation: ride-spin-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.ride-spin-card h2 { margin: 2px 0 6px; color: #ffffff; font-size: calc(24px * var(--text-scale)); line-height: 1.15; }
+.ride-spin-card p { margin: 0; color: #d5d9e6; font-size: calc(14px * var(--text-scale)); line-height: 1.45; }
+.ride-spin-card .ride-spin-tier { color: var(--tier); font-size: calc(17px * var(--text-scale)); font-weight: 800; }
+.ride-spin-actions { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+.ride-spin-actions .ride-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; flex: 1; }
+.ride-spin-actions .ride-btn-go .ride-coins { color: inherit; }
+.ride-spin-odds { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 14px; width: min(300px, 62vw); text-align: left; }
+.ride-spin-odds .drawer-body { max-height: 56vh; overflow-y: auto; }
+.ride-spin-odds h3 { display: flex; justify-content: space-between; margin: 10px 0 4px; color: var(--tier); font-size: calc(15px * var(--text-scale)); }
+.ride-spin-odds ul { margin: 0; padding: 0; list-style: none; }
+.ride-spin-odds li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: calc(13px * var(--text-scale)); }
+.ride-spin-odds span { font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .ride-spin-left { justify-self: start; margin-top: 12px; } }
+@keyframes ride-spin-in { from { opacity: 0; transform: translateY(24px) scale(0.94); } }
+@media (prefers-reduced-motion: reduce) { .ride-spin-card { animation: none; } }
+
+/* ---- three maps, one row -------------------------------------------------- */
+.ride-maps-inner { width: min(1120px, 100%); }
+.ride-maps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
+.ride-maps-rank { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 12px; width: min(760px, 100%); }
+.ride-maps-rank .drawer { flex: 1 1 220px; }
+.ride-maps-rank .worth { margin-top: 10px; }
+@media (max-width: 760px) {
+  .ride-maps-grid { grid-template-columns: minmax(0, 1fr); }
+  .ride-map { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 14px; padding: 12px; }
+  .ride-map > * { grid-column: 2; }
+  .ride-map > .ride-map-art { grid-area: 1 / 1 / 5 / 2; height: 100%; min-height: 92px; }
+  .ride-map > p { min-height: 0; }
+  .ride-map > .ride-board { grid-column: 1 / -1; }
+}
+
+/* ---- style run: multiplier, what earned it, what is riding on it ---------- */
+.ride-flow { position: absolute; left: 50%; top: 21%; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 7px 14px 10px; overflow: hidden; transform: translateX(-50%); border-radius: 12px; background: rgba(8, 11, 16, 0.78); color: #ffffff; font-size: calc(14px * var(--text-scale)); font-weight: 600; white-space: nowrap; pointer-events: none; }
+.ride-flow b { color: #4fe3ff; font-size: calc(20px * var(--text-scale)); font-variant-numeric: tabular-nums; }
+.ride-flow[data-hot] b { color: #ff9a2e; }
+.ride-flow-left { position: absolute; inset: auto 0 0; height: 3px; background: currentColor; transform-origin: left; }
+@media (max-width: 720px) { .ride-flow { top: 37%; } }
+
+/* On a phone the road matters more than the list: show the next goal only. */
+@media (max-width: 560px) {
+  .ride-root .ride-objectives { width: min(220px, 56vw); padding: 8px 10px; background: rgba(8, 11, 16, 0.5); }
+  .ride-root .ride-objectives > .ride-obj-list > .ride-obj:not(:first-child) { display: none; }
+}

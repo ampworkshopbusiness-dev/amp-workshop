@@ -10,8 +10,8 @@
  * palm-lined avenues, light-rail tracks and plazas under neon towers.
  *
  * - Streets are ROAD_HALF * 2 wide with a bike lane each side. There are no freeways.
- * - UNDERPASSES: four long street tunnels. Each replaces the street above it, runs under the
- *   cross streets and comes back up a few blocks later.
+ * - UNDERPASSES: one connected network of street tunnels under the whole city, with sidewalks,
+ *   traffic and underground junctions. A street above is only cut open where a ramp comes up.
  * - Jump Yard (3 x 3 blocks of sand), Foothills Raceway (3 x 2 blocks), superblocks where
  *   street segments are closed, four rounded corners, Maple Crescent, Southbank Diagonal.
  * - Gentle hills in the Foothills (NW, +5 m) and Southbank (SE, +3.5 m).
@@ -99,37 +99,86 @@ closeV(13, 8, 8, "Eastgate Superblock");
 /** Segments that belong to a landmark or superblock: the blocks either side become one site. */
 const mergeSet = new Set(closedTmp.map((c) => `${c.axis},${c.i},${c.j}`));
 
-/** A long street tunnel: open ramps down at both ends, covered in between. */
+/**
+ * One line of the tunnel network. An end is either a ramp up to a street, or it runs deep into
+ * another line and makes a junction with it. Everything between the ramps is covered.
+ */
 export interface Underpass {
   id: string;
   name: string;
   /** Direction it runs in, and the street line it sits under. */
   axis: "x" | "z";
   at: number;
-  /** Start of the way down and end of the way up, along the axis. */
+  /** Where it starts and ends along the axis, ramps and the far sidewalk of a junction included. */
   a: number;
   b: number;
+  rampA: boolean;
+  rampB: boolean;
+  /** Street lines it runs between. */
+  from: number;
+  to: number;
+  /** Half width wall to wall, and of the road between the two sidewalks. */
   halfW: number;
+  roadHalf: number;
   depth: number;
   ramp: number;
 }
 
-const DIP = { halfW: 7, depth: 5.2, ramp: 44 };
-/** From one street line to another, starting and ending clear of the sidewalks. */
-const underpass = (id: string, name: string, axis: "x" | "z", at: number, from: number, to: number): Underpass => ({
-  id, name, axis, at, a: from + ROAD_HALF + WALK_W, b: to - ROAD_HALF - WALK_W, ...DIP,
+const DIP = { halfW: 9.4, roadHalf: 7.4, depth: 5.2, ramp: 44 };
+const underpass = (id: string, name: string, axis: "x" | "z", at: number, from: number, to: number, rampA: boolean, rampB: boolean): Underpass => ({
+  id, name, axis, at, from, to, rampA, rampB,
+  a: rampA ? from + ROAD_HALF + WALK_W : from - DIP.halfW,
+  b: rampB ? to - ROAD_HALF - WALK_W : to + DIP.halfW,
+  ...DIP,
 });
 export const UNDERPASSES: Underpass[] = [
-  underpass("santa-clara", "Santa Clara Tunnel", "x", 0, -256, 256),
-  underpass("almaden", "Almaden Tunnel", "z", 192, -384, -64),
-  underpass("guadalupe", "Guadalupe Tunnel", "x", 512, -256, 192),
-  underpass("westside", "Westside Tunnel", "z", -512, -128, 256),
+  underpass("santa-clara", "Santa Clara Tunnel", "x", 0, -512, 256, false, true),
+  underpass("jump-yard", "Jump Yard Entrance", "z", 0, 0, 64, false, true),
+  underpass("almaden", "Almaden Tunnel", "z", 192, -384, 0, true, false),
+  underpass("guadalupe", "Guadalupe Tunnel", "x", 512, -512, 192, false, true),
+  underpass("westside", "Westside Tunnel", "z", -512, -256, 512, false, false),
+  underpass("northline", "Northline Tunnel", "x", -256, -512, 448, false, true),
+  underpass("park", "Park Avenue Tunnel", "z", 128, 0, 576, false, true),
+  underpass("eastgate", "Eastgate Tunnel", "z", 320, -256, 256, false, false),
+  underpass("southline", "Southline Tunnel", "x", 256, 128, 384, false, true),
+  underpass("clock-tower", "Clock Tower Entrance", "z", -256, -64, 0, true, false),
+  underpass("stadium", "Stadium Entrance", "x", 256, -576, -512, true, false),
+  underpass("saigon", "Little Saigon Entrance", "z", -256, 448, 512, true, false),
+  underpass("tower", "Amp Tower Entrance", "z", -64, -320, -256, true, false),
+  underpass("hospital", "Hospital Entrance", "x", 64, 320, 384, false, true),
 ];
-/* A tunnel replaces its street, so no car has to share the ramps. */
+
+/** Where two lines meet underground, and which ways lead out of it. */
+export interface UnderJunction {
+  x: number;
+  z: number;
+  /** The line running along x and the one along z. */
+  h: Underpass;
+  v: Underpass;
+  west: boolean;
+  east: boolean;
+  north: boolean;
+  south: boolean;
+}
+export const UNDER_JUNCTIONS: UnderJunction[] = UNDERPASSES.filter((u) => u.axis === "x").flatMap((h) =>
+  UNDERPASSES.filter((v) => v.axis === "z" && v.at >= h.from && v.at <= h.to && h.at >= v.from && h.at <= v.to).map((v) => ({
+    x: v.at, z: h.at, h, v,
+    west: h.from < v.at, east: h.to > v.at, north: v.from < h.at, south: v.to > h.at,
+  })),
+);
+
+/* Streets a tunnel replaces: every ramp, and four stretches with a plaza on the roof. */
+const PLAZAS: [string, number, number][] = [["santa-clara", -256, 256], ["almaden", -384, -64], ["guadalupe", -256, 192], ["westside", -128, 256]];
+const plazaOf = (u: Underpass) => PLAZAS.find((p) => p[0] === u.id);
 for (const u of UNDERPASSES) {
   const line = Math.round((u.at - GRID_MIN) / CHUNK_SIZE);
-  for (let k = Math.floor((u.a - GRID_MIN) / CHUNK_SIZE); k < Math.ceil((u.b - GRID_MIN) / CHUNK_SIZE); k++)
+  const plaza = plazaOf(u);
+  for (let k = Math.round((u.from - GRID_MIN) / CHUNK_SIZE); k < Math.round((u.to - GRID_MIN) / CHUNK_SIZE); k++) {
+    const at = GRID_MIN + k * CHUNK_SIZE;
+    const ramp = (u.rampA && at === u.from) || (u.rampB && at + CHUNK_SIZE === u.to);
+    if (!ramp && !(plaza && at >= plaza[1] && at < plaza[2])) continue;
     closedTmp.push(u.axis === "x" ? { axis: "h", i: k, j: line, reason: u.name } : { axis: "v", i: line, j: k, reason: u.name });
+  }
 }
 /* Greenways: fewer cross streets on the outer roads, for longer runs between junctions. */
 closeV(8, 0, 1, "Maple greenway");
@@ -353,10 +402,13 @@ export function terrainHeight(x: number, z: number): number {
 export function plazaRuns(u: Underpass): [number, number][] {
   const out: [number, number][] = [];
   const edge = ROAD_HALF + WALK_W;
+  const plaza = plazaOf(u);
+  if (!plaza) return out;
   for (const line of CITY_LINES) {
+    if (line < plaza[1] || line >= plaza[2]) continue;
     const from = line + edge;
     const to = line + CHUNK_SIZE - edge;
-    if (from >= u.a + u.ramp - 0.5 && to <= u.b - u.ramp + 0.5) out.push([from, to]);
+    if ((!u.rampA || from >= u.a + u.ramp - 0.5) && (!u.rampB || to <= u.b - u.ramp + 0.5)) out.push([from, to]);
   }
   return out;
 }
@@ -383,7 +435,7 @@ export function streetPalms(): { x: number; z: number }[] {
         if (!open || Math.max(blockA, blockB) < 58) continue;
         for (const t of [21, 43]) for (const side of [-1, 1]) {
           const p = at(t, side);
-          if (baseSurface(p.x, p.z) === "walk" && !underpassAt(p.x, p.z, 3)) out.push(p);
+          if (baseSurface(p.x, p.z) === "walk" && !openCutAt(p.x, p.z, 3)) out.push(p);
         }
       }
     }
@@ -393,40 +445,86 @@ export function streetPalms(): { x: number; z: number }[] {
 /** Light-rail train stopped at its platform over the Santa Clara Tunnel. */
 export const TRAM = { x: 32, z: 0, hx: 14, hz: 1.35 };
 
-/** Where (x, z) is in a tunnel: `s` along it, `side` across it. Null outside every tunnel. */
-export function underpassAt(x: number, z: number, pad = 0): { u: Underpass; s: number; side: number; covered: boolean } | null {
+export interface UnderpassHit {
+  u: Underpass;
+  s: number;
+  side: number;
+  covered: boolean;
+}
+
+/** Where (x, z) is in a tunnel: `s` along it, `side` across it. Null outside every tunnel. An
+ * open ramp wins over a covered line, and a line you are in over one you are only beside. */
+export function underpassAt(x: number, z: number, pad = 0): UnderpassHit | null {
+  let best: UnderpassHit | null = null;
+  let rank = -1;
   for (const u of UNDERPASSES) {
     const s = u.axis === "x" ? x : z;
     const side = (u.axis === "x" ? z : x) - u.at;
     if (Math.abs(side) > u.halfW + pad || s < u.a - pad || s > u.b + pad) continue;
-    return { u, s, side, covered: s > u.a + u.ramp && s < u.b - u.ramp };
+    const covered = !((u.rampA && s <= u.a + u.ramp) || (u.rampB && s >= u.b - u.ramp));
+    const r = (covered ? 0 : 1) + (Math.abs(side) <= u.halfW && s >= u.a && s <= u.b ? 2 : 0);
+    if (r > rank) {
+      rank = r;
+      best = { u, s, side, covered };
+    }
   }
-  return null;
+  return best;
+}
+
+/** True where a ramp cuts the street open, or within `pad` of it. */
+export function openCutAt(x: number, z: number, pad = 0): boolean {
+  const hit = underpassAt(x, z, pad);
+  return !!hit && !hit.covered;
 }
 
 /** Tunnel floor below the street at distance `s` along it (0 at the mouths, negative inside). */
-export const underpassDrop = (u: Underpass, s: number): number => -u.depth * smooth(clamp(Math.min(s - u.a, u.b - s) / u.ramp, 0, 1));
+export const underpassDrop = (u: Underpass, s: number): number =>
+  -u.depth * smooth(clamp(Math.min(u.rampA ? s - u.a : Infinity, u.rampB ? u.b - s : Infinity) / u.ramp, 0, 1));
 
 /** Below this a rider is in the tunnel, above it on the street over the tunnel. */
 const UNDER_Y = -1.6;
 
-/** Road height in a tunnel, or null on the street (including the street over the roof). */
+/** True inside the network's walls, `r` clear of them, whichever line that is. */
+function insideTunnels(x: number, z: number, r: number): boolean {
+  return UNDERPASSES.some((u) => {
+    const s = u.axis === "x" ? x : z;
+    const side = Math.abs((u.axis === "x" ? z : x) - u.at);
+    return side <= u.halfW - r && s >= u.a + (u.rampA ? 0 : r) && s <= u.b - (u.rampB ? 0 : r);
+  });
+}
+
+/** True on the raised sidewalk of a tunnel: inside the walls, outside every line's road. */
+function tunnelWalkAt(x: number, z: number): boolean {
+  return !UNDERPASSES.some((u) => {
+    const s = u.axis === "x" ? x : z;
+    const kerb = u.halfW - u.roadHalf;
+    return (
+      Math.abs((u.axis === "x" ? z : x) - u.at) <= u.roadHalf && s >= u.a + (u.rampA ? 0 : kerb) && s <= u.b - (u.rampB ? 0 : kerb)
+    );
+  });
+}
+
+/** Floor height in a tunnel, or null on the street (including the street over the roof). */
 function underpassFloor(x: number, z: number, hintY?: number): number | null {
   const hit = underpassAt(x, z);
   if (!hit) return null;
   if (hit.covered && (hintY === undefined || !Number.isFinite(hintY) || hintY > UNDER_Y)) return null;
-  return ROAD_TOP + underpassDrop(hit.u, hit.s);
+  return ROAD_TOP + underpassDrop(hit.u, hit.s) + (tunnelWalkAt(x, z) ? WALK_TOP - ROAD_TOP : 0);
 }
 
-/** Walls around the open ramps, so nobody rides off the street into the cut. */
+/** Walls around the open ramps and all along the network underground. */
 function underpassWallAt(x: number, z: number, radius: number, y: number): boolean {
-  if (y < UNDER_Y || y > 1.6) return false;
+  if (y > 1.6) return false;
+  if (y < UNDER_Y) {
+    const sandTunnel = Math.abs(x - TRENCH.x) < TRENCH.halfW + 2 && z > TRENCH.z0 - 2 && z < TRENCH.z1 + 2;
+    return !sandTunnel && !insideTunnels(x, z, radius);
+  }
   const hit = underpassAt(x, z, radius + 0.3);
-  if (!hit) return false;
+  if (!hit || (hit.covered && !openCutAt(x, z, radius + 0.6))) return false;
   const { u, s } = hit;
   const side = Math.abs(hit.side);
-  if (side < u.halfW && !hit.covered && y < underpassDrop(u, s) + 0.6) return false;
-  const cover = Math.min(Math.abs(s - u.a - u.ramp), Math.abs(s - u.b + u.ramp));
+  if (side < u.halfW && !hit.covered && y < underpassDrop(u, s) + 0.8) return side > u.halfW - radius && underpassDrop(u, s) < -0.7;
+  const cover = Math.min(u.rampA ? Math.abs(s - u.a - u.ramp) : Infinity, u.rampB ? Math.abs(s - u.b + u.ramp) : Infinity);
   if (cover < radius + 0.3 && side < u.halfW + 0.3) return true;
   return !hit.covered && underpassDrop(u, s) < -0.7 && Math.abs(side - u.halfW) < radius + 0.25;
 }
@@ -731,10 +829,16 @@ export function keepCameraInTunnel(x: number, z: number, y: number, cam: { x: nu
   const street = underpassAt(x, z);
   if (street && y < -0.9) {
     const { u } = street;
-    const k = u.axis === "x" ? "z" : "x";
-    cam[k] = clamp(cam[k], u.at - u.halfW + 0.6, u.at + u.halfW - 0.6);
-    const back = u.axis === "x" ? cam.x : cam.z;
-    if (street.covered || (back > u.a + u.ramp - 3 && back < u.b - u.ramp + 3)) cam.y = Math.min(cam.y, -1.1);
+    const across = u.axis === "x" ? "z" : "x";
+    /* Round an underground corner the camera is still in the line behind. */
+    if (!insideTunnels(cam.x, cam.z, 0.6)) {
+      cam[across] = clamp(cam[across], u.at - u.halfW + 0.6, u.at + u.halfW - 0.6);
+      const k = u.axis;
+      if (!u.rampA) cam[k] = Math.max(cam[k], u.a + 0.6);
+      if (!u.rampB) cam[k] = Math.min(cam[k], u.b - 0.6);
+    }
+    const over = underpassAt(cam.x, cam.z, 3);
+    if (street.covered || over?.covered) cam.y = Math.min(cam.y, -1.1);
     return;
   }
   const tr = TRENCH;
@@ -758,6 +862,7 @@ export const LANDMARKS: { id: string; name: string; kind: string; x: number; z: 
   { id: "brick-works", name: "Brick Works", kind: "works", x: 352, z: 288 },
   { id: "hospital", name: "St. Amp Hospital", kind: "hospital", x: 288, z: 96 },
   { id: "market", name: "Market Hall", kind: "market", x: 96, z: 96 },
+  { id: "junkyard", name: "Junkyard", kind: "works", x: 32, z: 32 },
   { id: "civic-park", name: "Civic Park", kind: "park", x: -96, z: 32 },
 ];
 
@@ -1005,10 +1110,16 @@ export function outOfBounds(x: number, z: number): boolean {
   return Math.abs(x) > CITY_BOUND || Math.abs(z) > CITY_BOUND;
 }
 
+/** True where the tunnel's roof is a plaza in place of a street. */
+function plazaOverAt(hit: UnderpassHit): boolean {
+  const p = plazaOf(hit.u);
+  return !!p && hit.s >= p[1] && hit.s <= p[2];
+}
+
 /** Ground-level surface at (x, z), before choosing a layer. */
 function baseSurface(x: number, z: number): SurfaceKind {
   const dip = underpassAt(x, z, 0);
-  if (dip && !dip.covered) return "road";
+  if (dip && !dip.covered) return tunnelWalkAt(x, z) ? "walk" : "road";
   if (lotAt(x, z)) return "dirt";
   if (inRacetrackBand(x, z)) return "road";
   const ix = nearestLineIndex(x);
@@ -1024,7 +1135,7 @@ function baseSurface(x: number, z: number): SurfaceKind {
   if (hOpen || vOpen || sr?.road || cr?.road) return "road";
   const hWalk = nz > ROAD_HALF && nz <= ROAD_HALF + WALK_W && insideX && hStreetOpenAt(x, jz);
   const vWalk = nx > ROAD_HALF && nx <= ROAD_HALF + WALK_W && insideZ && vStreetOpenAt(z, ix);
-  if (hWalk || vWalk || sr?.walk || cr?.walk || dip || underpassAt(x, z, 2)?.covered === false) return "walk";
+  if (hWalk || vWalk || sr?.walk || cr?.walk || (dip && plazaOverAt(dip)) || openCutAt(x, z, 2)) return "walk";
   return "grass";
 }
 
@@ -1047,7 +1158,7 @@ export function heightAtPoint(x: number, z: number, hintY?: number): number {
 }
 
 export function surfaceAtPoint(x: number, z: number, hintY?: number): SurfaceKind {
-  if (hintY !== undefined && hintY < UNDER_Y && underpassAt(x, z)) return "road";
+  if (hintY !== undefined && hintY < UNDER_Y && underpassAt(x, z)) return tunnelWalkAt(x, z) ? "walk" : "road";
   if (rampLift(x, z) > 0.001) return "dirt";
   return baseSurface(x, z);
 }
@@ -1094,6 +1205,7 @@ export type BlockKind =
   | "racetrack"
   | "hospital"
   | "market"
+  | "junkyard"
   | "superblock";
 
 /** A painted parking bay in a surface parking lot. */
@@ -1178,6 +1290,15 @@ export const STADIUM_SPOT = { x: -352, z: 352 };
 export const HALL_SPOT = { x: -288, z: -288 };
 export const WORKS_SPOT = { x: 352, z: 288 };
 export const MARKET_SPOT = { x: 96, z: 96 };
+/** Where found parts are turned in: the block beside the start, open to the street on its south side. */
+export const JUNKYARD = { name: "Junkyard", x: 32, z: 32, gateZ: 51.6, drop: { x: 32, z: 34, r: 7 }, crusher: { x: 32, z: 19 } };
+/** Stacks of wrecked cars round the edge of the yard, `n` high. */
+export const JUNK_STACKS: { x: number; z: number; yaw: number; n: number }[] = [
+  ...[20, 26, 32, 38, 44].map((z, i) => ({ x: 13.6, z, yaw: Math.PI / 2, n: 2 + ((i * 2) % 3) })),
+  ...[20, 26, 32, 38, 44].map((z, i) => ({ x: 50.4, z, yaw: Math.PI / 2, n: 3 + (i % 2) })),
+  ...[20, 25.4].map((x, i) => ({ x, z: 13.4, yaw: 0, n: 3 - i })),
+  ...[39, 44.4].map((x, i) => ({ x, z: 13.4, yaw: 0, n: 2 + i })),
+];
 export const HOSPITAL_SPOT = { x: 288, z: 96 };
 
 function insideRing(bx: number, bz: number): boolean {
@@ -1265,6 +1386,7 @@ function singleKindOf(bx: number, bz: number): BlockKind {
   const k = `${bx},${bz}`;
   if (RAMP_PARKS.has(k)) return "ramp-park";
   if (CLOCK_BLOCK.has(k)) return "clockpark";
+  if (bx === blockIndex(JUNKYARD.x) && bz === blockIndex(JUNKYARD.z)) return "junkyard";
   if (HALL_BLOCK.has(k)) return "hall";
   if (HOSPITAL_BLOCK.has(k)) return "hospital";
   if (TOWER_BLOCK.has(k)) return "tower";
@@ -1301,13 +1423,18 @@ function kindOfGroup(g: BlockGroup): BlockKind {
   return singleKindOf(g.bx0, g.bz0);
 }
 
+const plazaRoofAt = (x: number, z: number, pad: number): boolean => {
+  const hit = underpassAt(x, z, pad);
+  return !!hit && hit.covered && plazaOverAt(hit);
+};
+
 /** Sampling grid: true when a rectangle is clear of tunnel cuts, curved and diagonal roads. */
 function rectClear(x: number, z: number, w: number, d: number, pad = 1.2): boolean {
   for (let i = 0; i <= 4; i++) {
     for (let j = 0; j <= 4; j++) {
       const sx = x - w / 2 + (w * i) / 4;
       const sz = z - d / 2 + (d * j) / 4;
-      if (underpassAt(sx, sz, pad) || inCurvedRoadCorridor(sx, sz, pad) || inStraightRoadCorridor(sx, sz, pad)) {
+      if (openCutAt(sx, sz, pad) || plazaRoofAt(sx, sz, pad) || inCurvedRoadCorridor(sx, sz, pad) || inStraightRoadCorridor(sx, sz, pad)) {
         return false;
       }
     }
@@ -1316,7 +1443,7 @@ function rectClear(x: number, z: number, w: number, d: number, pad = 1.2): boole
 }
 
 function pointClear(x: number, z: number, pad: number): boolean {
-  return !underpassAt(x, z, pad) && !inCurvedRoadCorridor(x, z, pad) && !inStraightRoadCorridor(x, z, pad);
+  return !openCutAt(x, z, pad) && !plazaRoofAt(x, z, pad) && !inCurvedRoadCorridor(x, z, pad) && !inStraightRoadCorridor(x, z, pad);
 }
 
 /** Fit a parcel inside the block, shrinking it if a corridor clips a corner. */
@@ -1464,6 +1591,10 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
       colliders.push({ x: wfit.x, z: wfit.z, hx: wfit.w / 2, hz: wfit.d / 2 });
     }
     addEdgeTrees(group, 0.4);
+  } else if (kind === "junkyard") {
+    colliders.push({ x: JUNKYARD.crusher.x, z: JUNKYARD.crusher.z, hx: 4.9, hz: 2.8 });
+    for (const s of JUNK_STACKS) colliders.push({ x: s.x, z: s.z, hx: s.yaw ? 1.1 : 2.6, hz: s.yaw ? 2.6 : 1.1 });
+    for (const s of [-1, 1]) colliders.push({ x: JUNKYARD.x + s * 9, z: JUNKYARD.gateZ, hx: 0.4, hz: 0.4 });
   } else if (kind === "market") {
     colliders.push({ x: MARKET_SPOT.x, z: MARKET_SPOT.z, hx: 16, hz: 11 });
     colliders.push({ x: MARKET_SPOT.x - 16, z: MARKET_SPOT.z - 14, hx: 5, hz: 5 });
@@ -1748,7 +1879,87 @@ export function coreJunctionLamps(ix: number, iz: number): LampSpot[] {
   ];
 }
 
+/* ------------------------------------------------------------------ buses */
+
+/** A bus stop: the shelter on the pavement, and the lane whose buses pull up there. */
+export interface BusStop {
+  x: number;
+  z: number;
+  /** Way the bus is heading, on the same axis convention as the lanes. */
+  yaw: number;
+  laneId: string;
+}
+export const BUS_STOP_S = 34;
+export const BUS_STOPS: BusStop[] = OPEN_STREET_EDGES.filter((e) => (e.i * 5 + e.j * 3) % 8 === 0 && Math.max(Math.abs(e.x1), Math.abs(e.z1)) < 520).flatMap((e) => {
+  const flip = (e.i + e.j) % 2 === 1;
+  const s = flip ? CHUNK_SIZE - BUS_STOP_S : BUS_STOP_S;
+  const off = ROAD_HALF + WALK_W + 0.75;
+  const stop: BusStop =
+    e.axis === "h"
+      ? { x: e.x1 + s, z: e.z1 + (flip ? -off : off), yaw: flip ? Math.PI : 0, laneId: `h:${e.i}:${e.j}:${flip ? "w" : "e"}` }
+      : { x: e.x1 + (flip ? off : -off), z: e.z1 + s, yaw: flip ? Math.PI / 2 : -Math.PI / 2, laneId: `v:${e.i}:${e.j}:${flip ? "n" : "s"}` };
+  const along = e.axis === "h" ? [3, 0] : [0, 3];
+  const clear = [-1, 0, 1].every((k) => pointClear(stop.x + along[0] * k, stop.z + along[1] * k, 1.5) && baseSurface(stop.x + along[0] * k, stop.z + along[1] * k) === "grass" && !solidAt(stop.x + along[0] * k, stop.z + along[1] * k, 1.2));
+  return clear ? [stop] : [];
+});
+
+/* ------------------------------------------------------------------ elevated train
+ *
+ * One loop on pillars down the middle of four streets, clear of every tunnel ramp. */
+export const RAIL = { x0: -192, x1: 256, z0: -128, z1: 256, r: 24, y: 8, halfW: 3.4 };
+export const RAIL_LENGTH = 2 * (RAIL.x1 - RAIL.x0 + RAIL.z1 - RAIL.z0 - 4 * RAIL.r) + 2 * Math.PI * RAIL.r;
+/** Point and heading `s` metres round the loop, clockwise on the map from the north side. */
+export function railAt(sIn: number): { x: number; z: number; yaw: number } {
+  let s = ((sIn % RAIL_LENGTH) + RAIL_LENGTH) % RAIL_LENGTH;
+  const { x0, x1, z0, z1, r } = RAIL;
+  const arc = (Math.PI / 2) * r;
+  const w = x1 - x0 - 2 * r;
+  const d = z1 - z0 - 2 * r;
+  const legs = [
+    { x: x0 + r, z: z0, dx: 1, dz: 0, len: w, cx: x1 - r, cz: z0 + r },
+    { x: x1, z: z0 + r, dx: 0, dz: 1, len: d, cx: x1 - r, cz: z1 - r },
+    { x: x1 - r, z: z1, dx: -1, dz: 0, len: w, cx: x0 + r, cz: z1 - r },
+    { x: x0, z: z1 - r, dx: 0, dz: -1, len: d, cx: x0 + r, cz: z0 + r },
+  ];
+  for (const [i, l] of legs.entries()) {
+    if (s <= l.len) return { x: l.x + l.dx * s, z: l.z + l.dz * s, yaw: Math.atan2(-l.dz, l.dx) };
+    s -= l.len;
+    if (s <= arc) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 2 + s / r;
+      return { x: l.cx + Math.cos(a) * r, z: l.cz + Math.sin(a) * r, yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) };
+    }
+    s -= arc;
+  }
+  return { x: x0 + r, z: z0, yaw: 0 };
+}
+const railLeg = (RAIL.x1 - RAIL.x0 - 2 * RAIL.r) + (Math.PI / 2) * RAIL.r;
+/** Station centers, as metres round the loop, each in the middle of a block. */
+export const RAIL_STATIONS: { name: string; s: number }[] = [
+  { name: "Civic Center", s: 200 },
+  { name: "Eastgate", s: railLeg + 136 },
+  { name: "Southbank", s: RAIL_LENGTH / 2 + 200 },
+  { name: "Jump Yard", s: RAIL_LENGTH / 2 + railLeg + 200 },
+];
+/** Pillars every 16 m, left out wherever one would stand in a junction. */
+export const RAIL_PILLARS: { x: number; z: number; yaw: number }[] = Array.from({ length: Math.floor(RAIL_LENGTH / 16) }, (_, i) => railAt(i * 16 + 8)).filter(
+  (p) => {
+    const nx = nearestLine(p.x).dist;
+    const nz = nearestLine(p.z).dist;
+    return (nx < 0.1 || nz < 0.1) && Math.max(nx, nz) > ROAD_HALF + 5 && !openCutAt(p.x, p.z, 3);
+  },
+);
+
 /* ------------------------------------------------------------------ collisions */
+
+/** Buildings and other solid blocks at street level. */
+function solidAt(x: number, z: number, radius: number): boolean {
+  const bx = blockIndex(x);
+  const bz = blockIndex(z);
+  for (let nx = Math.max(0, bx - 1); nx <= Math.min(BLOCKS - 1, bx + 1); nx++)
+    for (let nz = Math.max(0, bz - 1); nz <= Math.min(BLOCKS - 1, bz + 1); nz++)
+      for (const c of blockPlan(nx, nz).colliders) if (Math.abs(x - c.x) < c.hx + radius && Math.abs(z - c.z) < c.hz + radius) return true;
+  return false;
+}
 
 export function collidesAt(x: number, z: number, radius: number, hintY?: number): boolean {
   if (outOfBounds(x, z)) return true;
@@ -1756,20 +1967,7 @@ export function collidesAt(x: number, z: number, radius: number, hintY?: number)
   if (underpassWallAt(x, z, radius, hintY ?? 0)) return true;
   if (hintY !== undefined && hintY < UNDER_Y && underpassAt(x, z)) return false;
   if (Math.abs(x - TRAM.x) < TRAM.hx + radius && Math.abs(z - TRAM.z) < TRAM.hz + radius) return true;
-  const bx = blockIndex(x);
-  const bz = blockIndex(z);
-  for (let dbx = -1; dbx <= 1; dbx++) {
-    for (let dbz = -1; dbz <= 1; dbz++) {
-      const nx = bx + dbx;
-      const nz = bz + dbz;
-      if (nx < 0 || nx >= BLOCKS || nz < 0 || nz >= BLOCKS) continue;
-      const plan = blockPlan(nx, nz);
-      for (const c of plan.colliders) {
-        if (Math.abs(x - c.x) < c.hx + radius && Math.abs(z - c.z) < c.hz + radius) return true;
-      }
-    }
-  }
-  return false;
+  return solidAt(x, z, radius);
 }
 
 /* ------------------------------------------------------------------ obstacles */
@@ -1798,11 +1996,13 @@ function ensureObstacles(): Obstacle[] {
   for (const t of PLAZA_PALMS) addObstacle(t.x, t.z, 0.3, "tree", 4);
   for (const t of streetPalms()) addObstacle(t.x, t.z, 0.28, "tree", 4);
   for (const u of UNDERPASSES)
-    for (const s of [u.a, u.b])
+    for (const s of [...(u.rampA ? [u.a] : []), ...(u.rampB ? [u.b] : [])])
       for (const side of [-1, 1]) {
         const across = u.at + side * (u.halfW + 0.9);
         addObstacle(u.axis === "x" ? s : across, u.axis === "x" ? across : s, 0.24, "prop", 6);
       }
+  for (const b of BUS_STOPS) for (const k of [-1.9, 1.9]) addObstacle(b.x + Math.cos(b.yaw) * k, b.z - Math.sin(b.yaw) * k, 0.4, "prop", 2.6);
+  for (const p of RAIL_PILLARS) addObstacle(p.x, p.z, 0.6, "prop", 7);
   /* Signalised junction lamp posts. */
   for (const j of SIGNAL_JUNCTIONS) {
     for (const l of coreJunctionLamps(j.ix, j.iz)) addObstacle(l.x, l.z, 0.18, "prop", 5.2);
@@ -1875,6 +2075,8 @@ export interface TrafficCounts {
 }
 
 export interface FreeWorld {
+  /** Metres to the nearest train, heard through the air rather than a tunnel roof. */
+  trainGap?(x: number, z: number, y: number): number;
   readonly spawn: { x: number; z: number; yaw: number };
   readonly activeChunks: number;
   readonly totalChunks: number;
@@ -1883,7 +2085,8 @@ export interface FreeWorld {
   readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   readonly ramps: SandRamp[];
   readonly obstacles: Obstacle[];
-  update(px: number, pz: number, now: number): void;
+  /** `py` is the rider's height, so people and lights know which level to keep to. */
+  update(px: number, pz: number, now: number, py?: number): void;
   /** `hintY` (optional) selects the layer: the street, or the tunnel under it. */
   collides(x: number, z: number, radius: number, hintY?: number): boolean;
   /** True when (x, z) is in water (always false in revision 2). */
@@ -1900,6 +2103,10 @@ export interface FreeWorld {
   obstaclesNear(x: number, z: number, r: number): Obstacle[];
   /** Tip over one of the city's e-bikes. */
   knock?(id: number): void;
+  /** Gold rush: cars and people turn to gold and break when the bike hits them. */
+  setGold?(on: boolean): void;
+  smash?(id: number, px: number, pz: number): void;
+  crush?(px: number, py: number, pz: number, r: number): { x: number; y: number; z: number }[];
   /** Moving traffic near (x, z) for vehicle collisions and deflection. */
   trafficNear(x: number, z: number, r: number): TrafficNear[];
   /** Scale the moving population 0..1: actors in front of the player are never hidden. */

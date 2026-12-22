@@ -354,11 +354,8 @@ input[type="range"].lab-range::-moz-range-thumb {
   grid-column: 1 / -1;
 }
 
-/* The sticky answer strip both big labs keep on screen while sliders move. */
+/* The answers at the top of both big labs. They scroll away with the page. */
 .lab-headplate {
-  position: sticky;
-  top: 66px;
-  z-index: 30;
   display: grid;
   gap: 8px;
   grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
@@ -1474,8 +1471,6 @@ select.lab-mod-level {
   max-height: 480px;
 }
 .build-plate > .lab-headplate {
-  /* The one sticky piece in this lab: the stats banner follows the scroll under the header. */
-  z-index: 31;
   background: var(--well-deep);
 }
 .build-plate {
@@ -1622,10 +1617,10 @@ select.lab-mod-level {
 }
 @media (min-width: 1180px) {
   .build-grid {
-    grid-template-columns: 184px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 176px minmax(280px, 0.52fr) minmax(0, 1fr);
     grid-template-areas:
       "rail parts stage"
-      "rail parts calc";
+      "rail calc calc";
     gap: var(--sp-3);
   }
   .build-rail {

@@ -1,418 +1,189 @@
-import { Link } from "react-router-dom";
-import { categories, coverage, site, symptoms } from "../data";
-import type { Category, Symptom } from "../data/types";
-import { codeGroups, faultClasses } from "../data/codes";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { categories, site, symptoms } from "../data";
 import { copy } from "../data/copy";
+import { suggestFaults, readSentence } from "../engine/nlMatch";
+import { DoorScene } from "../components/garage/DoorScene";
+import { EMoto3D } from "../components/labs/EMoto3D";
 import { AmbientReviews } from "../components/money/AmbientReviews";
-import { rangeText } from "../components/money/Parts";
-import { Scene } from "../components/anim/Scene";
-import { IntakeSlip } from "../components/anim/hero";
-import type { SlipRow } from "../components/anim/hero";
 import { CoveragePanel } from "../components/ui/CoveragePanel";
-import { NightHero } from "../components/home/NightHero";
-import { AlsoVehicles, AlsoVehiclesNote } from "../components/ui/AlsoVehicles";
-import { LimitLab } from "../components/interactive/LimitLab";
-import { Roll } from "../components/ui/Roll";
 import { SuggestForm } from "../components/ui/SuggestForm";
 import { VerifiedModels } from "../components/ui/VerifiedModels";
-import { ROAD_FACTOR, TRAVEL_MILES_PER_USD } from "../data/geo";
+import { useSavedBuild } from "../lib/savedBuild";
+import { usePrefs } from "../lib/usePrefs";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
+import "../styles/garage.css";
 
 /**
- * `src/data/categories.ts` carries a tone per category so a symptom bin is the same colour
- * everywhere it appears. The page maps that value onto a rule in `src/styles/home.css`
- * rather than writing a colour into markup, which is what kept the inline styles alive.
- * A hue this sheet has never seen falls back to the accent instead of going invisible.
- */
-const TONE: Record<string, string> = {
-  "var(--green)": "hmp-tone--green",
-  "var(--info)": "hmp-tone--info",
-  "var(--warn)": "hmp-tone--warn",
-  "var(--rose)": "hmp-tone--rose",
-  "var(--violet)": "hmp-tone--violet",
-  "var(--danger)": "hmp-tone--danger",
-  "var(--cyan)": "hmp-tone--cyan",
-  "var(--fluid)": "hmp-tone--fluid",
-  "var(--volt)": "hmp-tone--volt",
-};
-
-const toneOf = (accent: string): string => TONE[accent] ?? "hmp-tone--volt";
-
-/** One category card in the "where the problems live" grid. */
-function CategoryCard({ c, list }: { c: Category; list: Symptom[] }) {
-  return (
-    <Link
-      to={list[0] ? `/diagnose?s=${list[0].id}` : "/library"}
-      className={`card-tint hmp-card ${toneOf(c.accent)}`}
-    >
-      {/* Text first, art last: the picture is decoration on a name the reader has
-          already read, not the thing they have to decode to find the card. */}
-      <div className="hmp-card-head">
-        <strong className="t-h3 hmp-card-title">{c.name}</strong>
-        <span className="t-meta t-num hmp-card-count">
-          {list.length} {list.length === 1 ? copy.home.pathsSingular : copy.home.pathsPlural}
-        </span>
-      </div>
-      <p className="t-sm hmp-card-body">{c.tagline}</p>
-      <ul className="list hmp-card-list">
-        {list.slice(0, 3).map((s) => (
-          <li key={s.id}>{s.title}</li>
-        ))}
-      </ul>
-      <Scene animation={c.animation} bare thumb label={copy.home.artLabel[c.id]} />
-    </Link>
-  );
-}
-
-/**
- * The hero's second column: an intake slip, drawn from the shop's own fault table.
- *
- * The front page used to open with a headline, a sentence, two buttons and a clip-art bike
- * doing wheelies. A one-person mobile bench does not lead with a bike doing a wheelie; it
- * leads with the fault and the reading that names it. Every value on this slip is verbatim
- * from `src/data/codes.ts` — the brand family, the fault class, the words riders use, the
- * LED pattern, the first check, the severity the code page already prints — so the drawing
- * cannot drift from the reference it is an excerpt of, and nothing here is a claim the data
- * does not already make. Only the six field names are the page's own.
- */
-function HeroSlip() {
-  const intake = faultClasses.find((f) => f.id === "undervoltage") ?? faultClasses[0];
-  const unit = codeGroups.find((g) => g.id === "surron-talaria") ?? codeGroups[0];
-  /* `ErrorCode.test` is the fault class id a code points at, so the blink shown here is the
-     one the code table already links to this fault - not the nearest blink-shaped string. */
-  const led =
-    unit.codes.find((c) => c.test === intake.id) ??
-    unit.codes.find((c) => c.code.includes("blink")) ??
-    unit.codes[0];
-
-  const rows: SlipRow[] = [
-    { k: "Unit", v: unit.brand },
-    { k: "Fault", v: intake.name },
-    /* The alias list ends on the phrases people use out loud; the head is firmware. */
-    { k: "Riders say", v: intake.aka.slice(-2).join(" · ") },
-    { k: "On the LED", v: led.code, mono: true },
-    /* The shared money formatter, so the figure reads exactly as it does on `/codes`. */
-    { k: copy.codes.typicalCost, v: `${rangeText(intake.costEstUsd)} ${copy.diagnose.inParts}`, mono: true },
-  ];
-
-  return (
-    <IntakeSlip
-      shop={site.brand}
-      town={site.service.from}
-      rows={rows}
-      read={{
-        label: "First read",
-        body: intake.checks[0],
-        trace:
-          "A line plot: pack voltage runs level at rest, sags below the dashed cutoff floor under load, then recovers once the controller has cut output.",
-        line: "Loaded volts",
-        floor: "Cutoff floor",
-      }}
-      foot={
-        <>
-          <Link to="/codes" className="hmp-foot-link">
-            {copy.home.codesCard.title}
-          </Link>
-          <span className="hmp-foot-note">{copy.labels.severity[intake.severity]}</span>
-        </>
-      }
-    />
-  );
-}
-
-/**
- * The front page.
- *
- * Sections run in the order a stranger needs them: what this is, the two things you
- * can do here, whether I reach you, then the proof that the diagnosis is real. The
- * coverage panel is the only place on this page that asks for an address, and it is
- * the only place that says what a drive costs; `/service` keeps the full booking form
- * and the rate breakdown.
- *
- * Motion: one entrance sequence, in the hero, running from load. The six `data-reveal`
- * nodes this page used to carry meant most of it was blank until an observer noticed it,
- * and the observer only exists when scripting runs — a rider who arrived mid-scroll got an
- * empty page and a reason to leave. Everything below the first screen is present now.
+ * The front page, in the order a stranger needs it: what this is and what is wrong with the
+ * bike, what it costs, whether the shop reaches them, who says so, then the garage.
  */
 export function Home() {
   useSeo(pageMeta("/"));
-
+  const c = copy.home;
   const s = site.service;
-
-  const listed = categories.map((c) => ({ c, list: symptoms.filter((x) => x.categoryId === c.id) }));
-
-  /* Stated figures, in reading order. The owner confirmed the counts, so they are shown as
-     what they are: a line in a ledger, label and mono value, not three green tiles.
-     The pricing and travel facts open a compact note built only from the numbers the site
-     already charges by: the hourly rate, the flat visit fee, the trip-cost rule in geo.ts,
-     and the owner's own FAQ wording. */
-  type Fact = {
-    n: string;
-    l: string;
-    id?: "models" | "radius" | "price";
-    details?: { summary: string; items: string[] };
-  };
-  const facts: Fact[] = [
-    { n: `${s.clientsServed}+`, l: copy.home.facts.clients },
-    { n: `${s.modelsWorkedOn}+`, l: copy.home.facts.models, id: "models" },
-    {
-      n: `${s.radiusMiles} mi`,
-      l: copy.home.facts.radius,
-      id: "radius",
-      details: {
-        summary: "Travel and the trip fee",
-        items: [
-          `I travel ${s.radiusMiles} miles from ${s.from}. Further out by arrangement.`,
-          `The visit fee pays for the trip: the greater of $${s.calloutUsd} or the trip cost, worked at $1 per ${TRAVEL_MILES_PER_USD} road miles, round trip, with the straight line on the map stretched ${ROAD_FACTOR}x to allow for the road.`,
-          `There is no separate travel charge on top. Drop-off at the ${s.dropoffTown} curb pays no visit fee.`,
-        ],
-      },
-    },
-    {
-      n: `$${s.hourlyRateUsd}/hr`,
-      l: `+ $${s.calloutUsd} ${copy.home.facts.perVisit}`,
-      id: "price",
-      details: {
-        summary: "Rates and fees",
-        items: [
-          `$${s.hourlyRateUsd} per hour of labor. I send an hours estimate before I start and stop if I go past it.`,
-          `Visit fee: $${s.calloutUsd} minimum, or the trip cost when that is more. Charged once per visit and never for a drop-off; it pays for the trip only, not labor.`,
-          `Parts are at cost with no markup. Paid by ${s.payment}.`,
-        ],
-      },
-    },
-    { n: String(coverage.symptoms), l: copy.home.facts.problems },
-    { n: String(coverage.questions), l: copy.home.facts.checks },
-  ];
-  if (site.otherVehicles.length) facts.push({ n: String(site.otherVehicles.length), l: copy.home.facts.kinds });
-
   return (
-    <>
-      <NightHero />
+    <div className="home">
+      <Hero />
 
-      <section className="page stack stack-3 amp-hero hmp-hero">
-        <div className="hmp-top">
-          <div className="hmp-lede hmp-seq">
-            <div className="hmp-chips">
-              {/* The rating is a route to the reviews page. It leads the row so the reader
-                  sees the score before the "single person shop" label; the two are one line
-                  and both stay visible. */}
-              <Link to="/reviews" className="chip hmp-chip hmp-chip--rating" title={copy.reviews.summary}>
-                <span aria-hidden>{copy.home.ratingStar}</span> {copy.home.ratingValue} ·{" "}
-                {copy.home.reviewCount}
-              </Link>
-              <span className="chip hmp-chip">{copy.home.badge}</span>
-            </div>
-            <p className="t-lead">
-              {copy.home.ledeBefore} {s.radiusMiles} {copy.home.ledeMiddle} {s.from}
-              {copy.home.ledeAfter}
-            </p>
-            {/* The wider bench belongs in the first screen a reader sees, not in a
-                paragraph at the bottom: most of the people it is for arrive with a
-                petrol bike and leave if the page only ever says "e-bike". */}
-            <AlsoVehicles />
-          </div>
-          <div className="hmp-rail">
-            <HeroSlip />
-          </div>
+      <dl className="page home-facts">
+        <div>
+          <dt>{c.facts.rate}</dt>
+          <dd>${s.hourlyRateUsd}/hr</dd>
+          <dd className="home-note">
+            + ${s.calloutUsd} {c.facts.perVisit}
+          </dd>
         </div>
+        <div>
+          <dt>{c.facts.radius}</dt>
+          <dd>{s.radiusMiles} mi</dd>
+          <dd className="home-note">
+            {c.facts.from} {s.from}
+          </dd>
+        </div>
+        <div>
+          <dt>{c.facts.clients}</dt>
+          <dd>{s.clientsServed}+</dd>
+          <dd className="home-note">
+            <VerifiedModels className="vm--fact" label="Brands worked on" triggerLabel={`${s.modelsWorkedOn}+ ${c.facts.models}. Show the brands.`}>
+              {s.modelsWorkedOn}+ {c.facts.models}
+            </VerifiedModels>
+          </dd>
+        </div>
+        <div>
+          <dt>{c.facts.rating}</dt>
+          <dd>{c.ratingValue}</dd>
+          <dd className="home-note">
+            <Link to="/reviews">{c.reviewCount}</Link>
+          </dd>
+        </div>
+      </dl>
 
-        {/* The whole "Where I come to you" block, map included, now sits above the two
-            action cards so the first decision a rider makes is whether the bench reaches
-            them. Map behaviour is untouched (no scroll-to-zoom). */}
-        <section className="hmp-area" id="service-area" aria-labelledby="hmp-area-title">
-          <h2 id="hmp-area-title" className="t-kicker hmp-kicker hmp-tone--volt">
-            {copy.home.areasKicker}
-          </h2>
-          <CoveragePanel />
-        </section>
-
-        <div className="amp-hero-cards">
-          <div className="card-tint hmp-card hmp-tone--volt">
-            <h2 className="t-kicker hmp-card-title">{copy.home.visitTitle}</h2>
-            <ul className="list hmp-card-list hmp-card-list--spaced">
-              <li>
-                {copy.home.visitSinceBefore} {site.founded}
-                {copy.home.visitSinceAfter}
-              </li>
-              <li>
-                ${s.hourlyRateUsd}
-                {copy.home.visitRateMiddle} ${s.calloutUsd} {copy.home.visitRateFee}{" "}
-                {s.dropoffTown} {copy.home.visitRateAfter} {s.payment}
-                {copy.home.visitRateEnd}
-              </li>
-              <li>
-                {s.availability}
-                {copy.home.visitReplyMiddle} {s.replyPromise.toLowerCase()}{" "}
-                {copy.home.visitReplyAfter}
-              </li>
-            </ul>
-            <p className="hmp-visit-note">
-              No fixed turnaround: I send an hours estimate before I start and stop if I go past it.
-            </p>
-            <Link to="/service" className="tab hmp-card-cta">
-              {copy.home.visitCta}
-            </Link>
-          </div>
-
-          <div className="card-tint hmp-card hmp-tone--cyan">
-            <h2 className="t-kicker hmp-card-title">{copy.home.troubleshootTitle}</h2>
-            <ul className="list hmp-card-list hmp-card-list--spaced">
-              {copy.home.troubleshootPoints.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-              <li>
-                {copy.home.troubleshootPassBefore}{" "}
-                {/* `/membership` has no route on this site; the pass lives at `/passes`. */}
-                <Link to="/passes" className="hmp-link hmp-tone--cyan">
-                  {copy.home.troubleshootPassLink}
+      <section className="page home-areas">
+        <h2 className="t-h1">{c.problemsKicker}</h2>
+        <ul>
+          {categories.map((cat) => {
+            const n = symptoms.filter((x) => x.categoryId === cat.id).length;
+            return n ? (
+              <li key={cat.id}>
+                <Link to={`/library#${cat.id}`}>
+                  <strong>{copy.library.areas[cat.id]}</strong>
+                  <span>{cat.tagline}</span>
                 </Link>
-                {copy.home.troubleshootPassAfter}
               </li>
-            </ul>
-            <Link to="/diagnose" className="btn btn-primary hmp-card-cta">
-              {copy.home.troubleshootCta}
+            ) : null;
+          })}
+          <li>
+            <Link to="/codes">
+              <strong>{c.codesCard.title}</strong>
+              <span>{c.codesCard.body}</span>
             </Link>
-          </div>
-        </div>
-
-        <dl className="hmp-facts">
-          {facts.map((f) => (
-            <div key={f.l} className="hmp-fact">
-              {/* Arrives rather than counts: these are stated figures, so there is no
-                  honest sequence to animate between. */}
-              <dt className="hmp-fact-k">
-                {f.id === "models" ? (
-                  <VerifiedModels
-                    className="vm--fact"
-                    label="Brands worked on"
-                    triggerLabel={`${f.n} ${f.l}. Show the brands.`}
-                  >
-                    {f.l}
-                  </VerifiedModels>
-                ) : (
-                  f.l
-                )}
-              </dt>
-              <dd className="hmp-fact-v">
-                <Roll value={f.n} />
-              </dd>
-              {f.details ? (
-                <dd className="hmp-fact-more">
-                  <details className="hmp-details">
-                    <summary>{f.details.summary}</summary>
-                    <ul className="hmp-details-list">
-                      {f.details.items.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </details>
-                </dd>
-              ) : null}
-            </div>
-          ))}
-        </dl>
-
-        {site.certifications ? (
-          <p className="t-meta hmp-trust">
-            <b>{copy.home.trainingLabel}</b> {site.certifications}
-          </p>
-        ) : null}
+          </li>
+        </ul>
       </section>
 
-      {/* A teaser, not the set. The full list and the form that feeds it live on /reviews;
-          the count printed under this heading is the number of rows actually on screen, so
-          a capped list cannot read as the whole thing. */}
+      <section className="page" id="service-area">
+        <h2 className="t-h1">{c.areasKicker}</h2>
+        <CoveragePanel />
+      </section>
+
       <AmbientReviews teaser />
 
-      <section className="page hmp-sec" data-reveal="wipe">
-        <h2 className="t-kicker hmp-kicker hmp-tone--info">{copy.home.problemsKicker}</h2>
-        <div className="amp-problems">
-          {listed.map(({ c, list }) => (
-            <CategoryCard key={c.id} c={c} list={list} />
+      <section className="page">
+        <Link to="/labs" className="door home-garage is-garage">
+          <DoorScene kind="garage" />
+          <span className="door-text">
+            <strong>{c.garage.title}</strong>
+            <span>{c.garage.body}</span>
+            <em>{c.garage.cta}</em>
+          </span>
+        </Link>
+      </section>
+
+      <section className="page home-wont">
+        <h2 className="t-h1">{c.wontTitle}</h2>
+        <div>
+          {c.wont.map((w) => (
+            <p key={w.title}>
+              <strong>{w.title}</strong>
+              {w.body}
+            </p>
           ))}
-          <Link to="/codes" className="card-tint hmp-card hmp-tone--warn">
-            <div className="hmp-card-head">
-              <strong className="t-h3 hmp-card-title">{copy.home.codesCard.title}</strong>
-              <span className="t-meta t-num hmp-card-count">
-                {coverage.codes} {copy.home.codesCard.listed}
-              </span>
-            </div>
-            <p className="t-sm hmp-card-body">{copy.home.codesCard.body}</p>
-            <ul className="list hmp-card-list">
-              {copy.home.codesCard.points.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-            <Scene animation="error-code" bare thumb label={copy.home.artLabel.codes} />
+        </div>
+      </section>
+
+      <section className="page home-suggest" id="suggest">
+        <div>
+          <h2 className="t-h2">{c.correctionsTitle}</h2>
+          <p>{c.correctionsBody}</p>
+        </div>
+        <SuggestForm />
+      </section>
+    </div>
+  );
+}
+
+/** The bike, the headline, and a box that starts guessing while you type. */
+function Hero() {
+  const c = copy.home;
+  const s = site.service;
+  const prefs = usePrefs();
+  const { choices } = useSavedBuild();
+  const [text, setText] = useState("");
+  const [bike, setBike] = useState(false);
+  /* The words come first: the 3D waits until the page has been painted and is idle. */
+  const navigate = useNavigate();
+  useEffect(() => {
+    const id = window.setTimeout(() => setBike(true), 350);
+    return () => window.clearTimeout(id);
+  }, []);
+  const read = useMemo(() => (text.trim() ? readSentence(text, site.brands) : null), [text]);
+  const guesses = useMemo(() => (read ? suggestFaults(read, 3) : []), [read]);
+  /* With no match yet the words travel along, so nobody types their problem twice. */
+  const ask = guesses[0] ? `/diagnose?s=${guesses[0].symptom.id}` : text.trim() ? `/diagnose?q=${encodeURIComponent(text.trim())}` : "/diagnose";
+  return (
+    <section className="home-hero">
+      <div className="home-stage">{bike ? <EMoto3D room quality={prefs.quality} choices={choices} label={copy.labs.build.panel.rigLabel} /> : null}</div>
+      <div className="home-words">
+        <h1>{c.h1}</h1>
+        <p>
+          {c.ledeBefore} {s.radiusMiles} {c.ledeMiddle} {s.from}
+          {c.ledeAfter}
+        </p>
+        <div className="home-ask">
+          <label htmlFor="home-symptom">{c.signLabel}</label>
+          <input id="home-symptom" className="field" type="text" value={text} autoComplete="off" placeholder={c.signPlaceholder} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") navigate(ask); }} />
+          {read?.urgent ? <p className="home-urgent">{copy.diagnose.guess.urgentTitle}</p> : null}
+          <div aria-live="polite">
+            {guesses.length ? (
+              <ol>
+                {guesses.map((g) => (
+                  <li key={g.cause.id}>
+                    <Link to={`/diagnose?s=${g.symptom.id}`}>
+                      <b>
+                        {g.cause.name}
+                        <small>{g.symptom.title}</small>
+                      </b>
+                      <span>{g.weak ? copy.diagnose.guess.weakLabel : `${Math.round(g.chance * 100)}%`}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            ) : text.trim().length > 3 ? (
+              <p>{c.emptySuspects}</p>
+            ) : null}
+          </div>
+        </div>
+        <div className="home-cta">
+          <Link to={ask} className="btn btn-primary">
+            {c.heroCtaDiagnose}
+          </Link>
+          <Link to="/service" className="btn btn-ghost">
+            {c.heroCtaBook}
           </Link>
         </div>
-        <AlsoVehiclesNote />
-      </section>
-
-      <section className="page hmp-sec hmp-sec--lead hmp-try" data-reveal="deep">
-        <p className="t-kicker hmp-kicker hmp-tone--violet">{copy.home.labsKicker}</p>
-        {/* The note belongs beside the thing it describes, not under it. */}
-        <div className="wizard-grid">
-          <LimitLab />
-          <p className="t-sm hmp-labs-note">
-            {copy.home.labsNoteBefore}{" "}
-            <Link to="/labs?lab=limits" className="hmp-link hmp-tone--volt">
-              {copy.home.labsNoteLabs}
-            </Link>{" "}
-            {copy.home.labsNoteMiddle}{" "}
-            <Link to="/diagnose" className="hmp-link hmp-tone--volt">
-              {copy.home.labsNoteWizard}
-            </Link>{" "}
-            {copy.home.labsNoteAfter}
-          </p>
-        </div>
-      </section>
-
-      <section className="page hmp-sec hmp-sec--lead" data-reveal="turn">
-        <div className="card-plain hmp-split hmp-split-pad">
-          <div className="hmp-col">
-            <h2 className="t-h2 hmp-split-title">{copy.home.wontTitle}</h2>
-            <ul className="list">
-              <li>
-                <b>{copy.home.wontOneTitle}</b> {copy.home.wontOneBefore}{" "}
-                <Link to="/codes" className="hmp-link hmp-tone--volt">
-                  {copy.home.wontOneLink}
-                </Link>{" "}
-                {copy.home.wontOneAfter}
-              </li>
-              <li>
-                <b>{copy.home.wontTwoTitle}</b> {copy.home.wontTwoAfter}
-              </li>
-              <li>
-                <b>{copy.home.wontThreeTitle}</b> {copy.home.wontThreeAfter}
-              </li>
-            </ul>
-          </div>
-          <div className="hmp-col">
-            <h3 className="t-h3 hmp-split-h3 hmp-ink hmp-tone--volt">{copy.home.sceneConnection}</h3>
-            <Scene animation="circuit-flow" fault="connector" label={copy.home.sceneConnection} />
-          </div>
-        </div>
-      </section>
-
-      <section className="page hmp-sec hmp-sec--end" data-reveal="rise">
-        <div className="hmp-split">
-          <div className="hmp-col">
-            <h2 className="t-h2 hmp-split-title">{copy.home.correctionsTitle}</h2>
-            <p className="t-body">{copy.home.correctionsBody}</p>
-            <ul className="list t-sm hmp-corrections">
-              {copy.home.correctionsItems.map((i) => (
-                <li key={i}>{i}</li>
-              ))}
-            </ul>
-          </div>
-          <div id="suggest" className="hmp-col">
-            <SuggestForm />
-          </div>
-        </div>
-      </section>
-    </>
+      </div>
+    </section>
   );
 }

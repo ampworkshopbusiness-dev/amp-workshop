@@ -25,22 +25,26 @@
  * exact radii and offsets are measured with scripts/model/solve_aero_disc.py). Off
  * restores stock wheels.
  *
- * Pointer highlighting: a part lights up only when the pointer is over a
- * selectable part inside the 3D viewport (raycast on the bike) or when the lab
- * passes an explicit `highlight`. Hover is cleared when the pointer leaves the
- * viewport and suppressed while dragging to rotate.
+ * `highlight` sends the camera to a part; nothing changes color. A new part in
+ * `choices` is fitted on the bike that is already there (garage.ts). Hovering a part
+ * only names it.
  *
  * `three` is imported dynamically inside the effect so this never lands in the
  * shell chunk, the loop pauses off-screen and in a hidden tab, and reduced
  * motion gets a single static frame. If WebGL is unavailable the component draws
  * a flat 2D silhouette instead of failing.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import "../../styles/emoto.css";
 import { COSMETIC_KEYS } from "../../data/cosmetics";
 import type { BuildChoices } from "../../lib/buildModel";
+import { copy } from "../../data/copy";
+import { fx } from "../../lib/fx";
 import { addStudio } from "./glbParts";
-import { buildBikeModel, type BikeMatFactory } from "./emotoBuild";
+import { buildBikeModel, resolveBikeParts, type BikeMatFactory, type BuiltBike } from "./emotoBuild";
+import { HOME, SWAP_STEPS, createGarage, shotOf, swapKind, type Shot, type SwapKind, type SwapStep } from "./garage";
+import { createGarageRoom } from "./garageRoom";
+import { swapLabel } from "./swapLabel";
 import {
   clamp,
   prefersStill,
@@ -68,6 +72,19 @@ export interface EMotoMods {
   aero: number;
 }
 
+/** Work shown on the bike that is not a new catalog part: a mod being fitted, or a setting. */
+export interface EMotoJob {
+  /** Goes up by one per job, so the same job can be shown twice. */
+  n: number;
+  kind: SwapKind;
+  /** True takes the part off and refits it; false only scans it where it sits. */
+  refit: boolean;
+  title: string;
+  detail: string;
+}
+
+const isHub = (c: BuildChoices) => resolveBikeParts(c).plan.kit.kind !== "mid";
+
 const NO_MODS: EMotoMods = { shunt: 0, weight: 0, cooling: 0, aero: 0 };
 
 export const EMOTO_PART_LABELS: Record<EMotoPart, string> = {
@@ -91,11 +108,24 @@ export interface EMoto3DProps {
   className?: string;
   /** Mods and Safety state: each enabled mod visibly changes the model. */
   mods?: Partial<EMotoMods>;
+  /** Latest mod or setting to act out. */
+  job?: EMotoJob;
+  /** Stand the bike in the 3D garage instead of on a plain backdrop. */
+  room?: boolean;
+  /** A camera position to hold. Wins over `highlight`. */
+  view?: Shot | null;
+  /** Markers over the bike: any child with `data-at="x,y,z"` follows that point. */
+  children?: ReactNode;
   /** Called when the pointer enters or leaves a 3D part (hover highlight). */
   onPartHover?: (part: EMotoPart | null) => void;
+  /** Called once a part swap has finished and the camera is on its way home. */
+  onSettled?: () => void;
   /** The build shown on the model: frame, tire tread, battery, motor, controller, colour. */
   choices?: BuildChoices;
 }
+
+const garageCopy = copy.labs.build.panel.garage;
+const STEP_SOUND = { loosen: "slide", remove: "open", scan: "slide", fit: "close", lock: "good" } as const;
 
 const PART_KEYS: EMotoPart[] = ["battery", "motor", "controller", "frame", "suspension", "wheels"];
 
@@ -157,7 +187,19 @@ export function EMoto2D({ highlight = null }: { highlight?: EMotoHighlight }) {
 
 /* ------------------------------------------------------------------ 3D scene */
 
+/** What the caption over the bike should say while a part is changed. */
+interface SwapNews {
+  step: SwapStep;
+  kind?: SwapKind;
+  choices?: BuildChoices;
+  title?: string;
+  detail?: string;
+}
+
 interface Handle {
+  setView(v: Shot | null): void;
+  work(job: EMotoJob, mods: Partial<EMotoMods>): void;
+  setChoices(c: BuildChoices): void;
   setHighlight(h: EMotoHighlight): void;
   setSpin(v: number): void;
   setBrake(v: number): void;
@@ -174,9 +216,11 @@ function mount(
   canvas: HTMLCanvasElement,
   quality: LabQuality,
   compact: boolean,
-  initial: { highlight: EMotoHighlight; spin: number; brake: number; mods: EMotoMods; choices?: BuildChoices },
+  room: boolean,
+  initial: { view: Shot | null; highlight: EMotoHighlight; spin: number; brake: number; mods: EMotoMods; choices?: BuildChoices },
   handleRef: { current: Handle | null },
   hoverRef: { current: (part: EMotoPart | null) => void },
+  onSwap: { current: (s: SwapNews | null) => void },
 ): () => void {
   const high = quality === "high";
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 1.8 : 1));
@@ -219,7 +263,6 @@ function mount(
     suspension: [],
     wheels: [],
   };
-  const baseInfo = new WeakMap<THREE.Material, { hex: string; intensity: number }>();
 
   const mk = (
     hex: number,
@@ -227,8 +270,6 @@ function mount(
     opts: THREE.MeshStandardMaterialParameters = {},
   ): THREE.MeshStandardMaterial => {
     const m = new T.MeshStandardMaterial({ color: hex, roughness: 0.5, metalness: 0.35, ...opts });
-    baseInfo.set(m, { hex: `#${m.emissive.getHexString()}`, intensity: m.emissiveIntensity });
-    m.userData.baseColor = hex;
     partMats[group].push(m);
     return m;
   };
@@ -246,8 +287,6 @@ function mount(
       roughness: 0.38,
       ...opts,
     });
-    baseInfo.set(m, { hex: c.getStyle(), intensity: 0.22 });
-    m.userData.baseColor = c.getHex();
     partMats[group].push(m);
     accentMats.push({ mat: m, kind });
     return m;
@@ -278,26 +317,41 @@ function mount(
   };
   const bike = new T.Group();
   scene.add(bike);
+  const garageRoom = room ? createGarageRoom(T, scene, accentColor("accent")) : null;
 
   /* ---------------------------------------------------------------- shared bike model */
   /* Same builder and asset mapping as Ride Your Setup. Choosing a different frame, tire
      tread, battery, motor, controller or colour rebuilds the model through the effect key. */
-  const matFactory: BikeMatFactory = {
-    solid: (part, hex, o) => mk(hex, part, o as THREE.MeshStandardMaterialParameters),
-    accent: (kind, part, o) => mkAccent(kind, part, o as THREE.MeshStandardMaterialParameters),
+  interface Machine {
+    built: BuiltBike;
+    mats: THREE.MeshStandardMaterial[];
+  }
+  const assemble = (choices?: BuildChoices): Machine => {
+    const own: THREE.MeshStandardMaterial[] = [];
+    const keep = (m: THREE.MeshStandardMaterial) => (own.push(m), m);
+    const matFactory: BikeMatFactory = {
+      solid: (part, hex, o) => keep(mk(hex, part, o as THREE.MeshStandardMaterialParameters)),
+      accent: (kind, part, o) => keep(mkAccent(kind, part, o as THREE.MeshStandardMaterialParameters)),
+    };
+    const made = buildBikeModel(T, matFactory, choices, { quality: high ? "high" : "low" });
+    bike.add(made.root);
+    return { built: made, mats: own };
   };
-  const built = buildBikeModel(T, matFactory, initial.choices, { quality: high ? "high" : "low" });
-  bike.add(built.root);
-  const wheelR = built.rearWheel;
-  const wheelF = built.frontWheel;
+  /** Takes a finished-with bike apart, and forgets its materials. */
+  const scrapBike = (m: Machine) => {
+    m.built.root.removeFromParent();
+    m.built.dispose();
+    const gone = new Set<THREE.Material>(m.mats);
+    for (const key of PART_KEYS) partMats[key] = partMats[key].filter((x) => !gone.has(x));
+    for (let i = accentMats.length - 1; i >= 0; i--) if (gone.has(accentMats[i].mat)) accentMats.splice(i, 1);
+    for (const x of gone) x.dispose();
+  };
+  let machine = assemble(initial.choices);
+  let built = machine.built;
   built.setBrake(clamp(initial.brake, 0, 100) / 100);
   /* The dirt frame swaps to the real Ultra Bee assembly (wheel centres sit at y=0.3175
      with a 0.3175 m tyre radius); other frames keep the procedural dimensions. */
   const realDirt = !!built.root.userData.realDirt;
-  const fairLight = built.fairLight;
-  const fairMedium = built.fairMedium;
-  const fairHeavy = built.fairHeavy;
-  const shuntMat = built.shuntMat as THREE.MeshStandardMaterial;
   const headMat = mkAccent("hi", "frame", { emissiveIntensity: 0.45 });
 
   /* ---------------------------------------------------------------- cooling fans */
@@ -418,33 +472,47 @@ function mount(
     addWheelDiscs(built.frontAxleX, rOut, rOut * 0.3, 0.035);
   }
 
-  /* No floor mesh: the stray horizontal floor lines came from the ground disc and
+  /* A soft shadow under the wheels, so the bike stands on the garage floor. */
+  const shade = document.createElement("canvas");
+  shade.width = shade.height = 128;
+  const sg = shade.getContext("2d");
+  if (sg) {
+    const f = sg.createRadialGradient(64, 64, 0, 64, 64, 64);
+    f.addColorStop(0, "rgba(0,0,0,.75)");
+    f.addColorStop(1, "rgba(0,0,0,0)");
+    sg.fillStyle = f;
+    sg.fillRect(0, 0, 128, 128);
+  }
+  const shadeMap = new T.CanvasTexture(shade);
+  const shadeMat = new T.MeshBasicMaterial({ map: shadeMap, transparent: true, depthWrite: false });
+  const shadow = new T.Mesh(new T.PlaneGeometry(2.5, 0.75), shadeMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.001;
+  scene.add(shadow);
+
+  /* No floor lines: the stray horizontal floor lines came from the ground disc and
      accent ring under the bike. The CSS stage background is the only backdrop now. */
 
   /* ---------------------------------------------------------------- state */
   type Highlight = EMotoHighlight;
-  let explicitHighlight: Highlight = initial.highlight;
   let hoverPart: Highlight = null;
-  let activeHighlight: Highlight = null;
+  let choicesNow = resolveBikeParts(initial.choices).choices;
   let mods: EMotoMods = { ...NO_MODS, ...initial.mods };
   let spinTarget = clamp(initial.spin, 0, 100);
   let spinCur = spinTarget / 100;
   let wheelAngle = -spinCur * 0.6;
-  const YAW_START = 0.62;
-  const PITCH_START = 0.22;
-  let yaw = YAW_START;
-  let pitch = PITCH_START;
+  let yaw = HOME.yaw;
+  let pitch = HOME.pitch;
   let visible = true;
   let raf = 0;
   let last = 0;
-  let clock = 0;
   let still = prefersStill();
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
 
   /** Shunt level look: only the controller's shunt plates change. */
-  const applyShuntLook = () => {
+  const applyShuntLook = (b: BuiltBike) => {
     const v = mods.shunt;
     let color = 0x3c4a60;
     let emissive = 0x000000;
@@ -462,74 +530,51 @@ function mount(
       emissive = 0xff1e1e;
       intensity = 1.7;
     }
+    const shuntMat = b.shuntMat as THREE.MeshStandardMaterial;
     shuntMat.color.setHex(color);
     shuntMat.emissive.setHex(emissive);
     shuntMat.emissiveIntensity = intensity;
-    baseInfo.set(shuntMat, { hex: `#${shuntMat.emissive.getHexString()}`, intensity });
-    if (activeHighlight === "controller") {
-      shuntMat.emissive.copy(accentColor("accent"));
-      shuntMat.emissiveIntensity = 0.5;
-    }
   };
 
-  const applyHighlight = (next: Highlight) => {
-    activeHighlight = next;
-    for (const key of PART_KEYS) {
-      const on = key === next;
-      for (const m of partMats[key]) {
-        if (m === shuntMat) continue;
-        /* Seat vinyl is fixed: a highlight never changes its colour. */
-        if (m.userData.fixedColor) continue;
-        const base = baseInfo.get(m);
-        if (!base) continue;
-        const accentRef = accentMats.find((a) => a.mat === m);
-        if (on) {
-          m.emissive.copy(accentColor("accent"));
-          m.emissiveIntensity = 0.55;
-          if (m instanceof T.MeshStandardMaterial && accentRef) m.color.copy(accentColor("accent"));
-        } else if (accentRef) {
-          m.emissive.copy(accentColor(accentRef.kind));
-          m.emissiveIntensity = base.intensity;
-        } else {
-          m.emissive.set(base.hex);
-          m.emissiveIntensity = base.intensity;
-        }
-        if (!on && !accentRef) m.color.setHex(m.userData.baseColor as number);
-      }
+  /** Send the camera to a part, or back to the whole bike. */
+  const goTo = (next: Shot, quick = false) => {
+    shot = next;
+    settle = quick || still ? 1 : 0;
+    if (settle) {
+      [yaw, pitch, zoom] = [next.yaw, next.pitch, next.zoom];
+      target.set(...next.at);
     }
-    applyShuntLook();
   };
-
-  const refreshHighlight = () => {
-    const effective = hoverPart ?? explicitHighlight;
-    if (effective !== activeHighlight) applyHighlight(effective);
-  };
+  const shotFor = (h: Highlight): Shot =>
+    h === null || h === "frame" ? HOME : shotOf(h === "wheels" ? "tires" : h, isHub(choicesNow));
 
   const setHover = (part: Highlight) => {
     if (part === hoverPart) return;
     hoverPart = part;
     hoverRef.current(part);
     stage.classList.toggle("is-hot", !!part);
-    refreshHighlight();
     if (still) paint();
   };
 
   /** Each enabled mod changes the model itself. */
-  const applyMods = () => {
+  const dress = (b: BuiltBike) => {
     /* Shunt: controller plates only. */
-    applyShuntLook();
+    applyShuntLook(b);
     /* Weight reduction: only the removable bodywork groups step aside in stages - fork guards
        and tail tip (10), number plate and shrouds (20), fenders (30). Frame, motor, suspension,
        swingarm, wheels, bars and controls are never in these groups and stay visible. */
+    const { fairLight, fairMedium, fairHeavy } = b;
     fairLight.visible = !(mods.weight >= 10);
     fairMedium.visible = !(mods.weight >= 20);
     fairHeavy.visible = !(mods.weight >= 30);
     for (const o of (fairLight.userData.follows as THREE.Object3D[] | undefined) ?? []) o.visible = fairLight.visible;
+  };
+  const applyMods = () => {
+    dress(built);
     /* Cooling: fans appear at the motor / controller. */
     fans.visible = mods.cooling > 0;
     /* Aero: wheel discs on both wheels; bodywork stays stock. */
     for (const g of aeroDiscGroups) g.visible = mods.aero > 0;
-    if (activeHighlight === "controller") applyShuntLook();
     if (still) paint();
   };
 
@@ -544,7 +589,7 @@ function mount(
       if (mat instanceof T.MeshStandardMaterial) mat.emissive.copy(c);
     }
     accentLight.color.copy(accentColor("accent"));
-    applyHighlight(activeHighlight);
+    garageRoom?.setAccent(accentColor("accent"));
     paint();
   };
 
@@ -552,11 +597,17 @@ function mount(
      see the complete silhouette and push in without entering the model. */
   const baseRadius = compact ? 3.05 : 2.65;
   let zoom = 1;
-  const ZOOM_MIN = 0.62;
-  const ZOOM_MAX = 1.95;
-  const target = new T.Vector3(0.0, 0.57, 0);
+  const ZOOM_MIN = 0.34;
+  const ZOOM_MAX = room ? 1.3 : 1.95;
+  /* Room taken by panels over the stage, read from CSS as plain numbers of pixels. */
+  let fit = Math.max(1, 1.5 / camera.aspect);
+  const target = new T.Vector3(...HOME.at);
+  const aim = new T.Vector3();
+  let shot: Shot = HOME;
+  let settle = 1;
   const applyCamera = () => {
-    const radius = baseRadius * zoom;
+    /* A tall or square stage sees less of the bike sideways, so it stands further back. */
+    const radius = baseRadius * zoom * fit;
     const cp = Math.cos(pitch);
     camera.position.set(
       target.x + radius * Math.sin(yaw) * cp,
@@ -584,12 +635,27 @@ function mount(
   stage.style.setProperty("--wind-dir", String(windDir));
 
   const paint = () => {
-    wheelR.rotation.z = wheelAngle;
-    wheelF.rotation.z = wheelAngle;
+    for (const b of [built, coming?.built]) {
+      if (b) b.rearWheel.rotation.z = b.frontWheel.rotation.z = wheelAngle;
+    }
     applyCamera();
     camera.updateMatrixWorld();
     applyWindDir();
+    pinSpots();
     renderer.render(scene, camera);
+  };
+
+  /** Markers over the bike follow the point they name, and fade when it turns away. */
+  const spot = new T.Vector3();
+  const pinSpots = () => {
+    for (const el of stage.querySelectorAll<HTMLElement>("[data-at]")) {
+      const [x, y, z] = (el.dataset.at ?? "").split(",").map(Number);
+      spot.set(x, y, z);
+      const far = spot.distanceTo(camera.position) - target.distanceTo(camera.position);
+      spot.project(camera);
+      el.style.transform = `translate(${((spot.x + 1) / 2) * stage.clientWidth}px, ${((1 - spot.y) / 2) * stage.clientHeight}px)`;
+      el.toggleAttribute("data-far", far > 0.35);
+    }
   };
 
   const resize = () => {
@@ -598,6 +664,12 @@ function mount(
     if (w < 2 || h < 2) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    const css = getComputedStyle(stage);
+    const pad = (side: string) => parseFloat(css.getPropertyValue(`--pad-${side}`)) || 0;
+    const [l, r, t, b] = [pad("l"), pad("r"), pad("t"), pad("b")];
+    const free = Math.max(80, h - t - b);
+    fit = (h / free) * Math.max(1, 1.5 / (Math.max(80, w - l - r) / free));
+    camera.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h);
     camera.updateProjectionMatrix();
     paint();
   };
@@ -609,31 +681,132 @@ function mount(
       still = true;
       spinCur = spinTarget / 100;
       wheelAngle = -spinCur * 0.6;
-      applyHighlight(activeHighlight);
-      paint();
+        paint();
       return;
     }
     still = false;
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016;
     last = t;
-    clock += dt;
-    const want = spinTarget / 100;
+    /* The wheels stand still while a part is off. */
+    const want = swapping ? 0 : spinTarget / 100;
     /* Eased acceleration: the wheels take a moment to pick up and to coast down. */
     spinCur += (want - spinCur) * Math.min(1, dt * 2.8);
     wheelAngle -= spinCur * dt * 15;
     if (fans.visible) {
       for (const blades of fanBlades) blades.rotation.z += dt * (3 + spinCur * 24);
     }
-    if (activeHighlight) {
-      const pulse = 0.52 + 0.16 * Math.sin(clock * 4);
-      for (const m of partMats[activeHighlight]) {
-        if (m === shuntMat || m.userData.fixedColor) continue;
-        m.emissiveIntensity = pulse;
-      }
+    const step = garage.busy() ? garage.step(dt, camera) : null;
+    if (garage.traded()) adopt();
+    if (swapping && step === null) finishSwap();
+    garageRoom?.step(dt, garage.focus(), step === "scan" || step === "lock");
+    if (settle < 1 && !dragging) {
+      /* Eased by distance, so a new shot can take over mid-move without a jolt. */
+      const k = 1 - Math.exp(-dt * 4.2);
+      yaw += (shot.yaw - yaw) * k;
+      pitch += (shot.pitch - pitch) * k;
+      zoom += (shot.zoom - zoom) * k;
+      target.lerp(aim.set(...shot.at), k);
+      if (Math.abs(shot.zoom - zoom) + Math.abs(shot.yaw - yaw) + target.distanceTo(aim) < 0.004) settle = 1;
     }
     paint();
     raf = requestAnimationFrame(frame);
   };
+
+  /* ---------------------------------------------------------------- part swaps */
+  let coming: Machine | null = null;
+  let going: Machine | null = null;
+  let swapping = false;
+  let ticket = 0;
+  let timer = 0;
+  let shotAfter: Shot | null = null;
+  const garage = createGarage(T, scene, renderer, () => accentColor("hi"), (s) => onSwap.current({ step: s }));
+
+  /** The new bike takes over: from here on it is the one the lab talks to. */
+  const adopt = () => {
+    if (!coming) return;
+    going = machine;
+    machine = coming;
+    built = coming.built;
+    coming = null;
+    built.setBrake(brakeNow);
+    if (modsNext) mods = modsNext;
+    modsNext = null;
+    applyMods();
+    if (shotAfter) goTo(shotAfter);
+  };
+  const finishSwap = () => {
+    swapping = false;
+    if (going) scrapBike(going);
+    going = null;
+    onSwap.current(null);
+    if (!dragged) goTo(heldShot());
+  };
+  const settleNow = () => {
+    if (!swapping) return;
+    garage.finish();
+    if (garage.traded()) adopt();
+    finishSwap();
+  };
+  const swapTo = async (raw: BuildChoices, job?: EMotoJob) => {
+    const choices = resolveBikeParts(raw).choices;
+    const mine = ++ticket;
+    settleNow();
+    const kind = job?.kind ?? swapKind(choicesNow, choices);
+    if (!kind) return;
+    const made = assemble(choices);
+    made.built.root.visible = false;
+    await made.built.ready;
+    if (mine !== ticket || dead) return scrapBike(made);
+    const worn = mods;
+    if (modsNext) mods = modsNext;
+    dress(made.built);
+    mods = worn;
+    const before = choicesNow;
+    choicesNow = choices;
+    coming = made;
+    dragged = false;
+    swapping = true;
+    if (still || !visible || document.hidden) {
+      made.built.root.visible = true;
+      adopt();
+      finishSwap();
+      paint();
+      return;
+    }
+    const [wasHub, nowHub] = [isHub(before), isHub(choices)];
+    goTo(shotOf(kind, wasHub));
+    shotAfter = kind === "motor" && wasHub !== nowHub ? shotOf(kind, nowHub) : null;
+    onSwap.current({ kind, choices, step: "loosen", title: job?.title ?? "", detail: job?.detail ?? "" });
+    garage.start(machine.built.root, made.built.root, kind, wasHub, nowHub, choices.lightId === "stock" || before.lightId === "stock");
+    kick();
+  };
+  let modsNext: EMotoMods | null = null;
+  let view = initial.view;
+  let lookAt: Highlight = initial.highlight;
+  const heldShot = () => view ?? shotFor(lookAt);
+  const work = (job: EMotoJob, next: Partial<EMotoMods>) => {
+    window.clearTimeout(timer);
+    if (job.refit) {
+      modsNext = { ...NO_MODS, ...next };
+      void swapTo(choicesNow, job);
+      return;
+    }
+    ticket++;
+    settleNow();
+    mods = { ...NO_MODS, ...next };
+    applyMods();
+    if (still || !visible || document.hidden) return;
+    dragged = false;
+    swapping = true;
+    const hub = isHub(choicesNow);
+    goTo(shotOf(job.kind, hub));
+    onSwap.current({ kind: job.kind, choices: choicesNow, step: "scan", title: job.title, detail: job.detail });
+    garage.scan(machine.built.root, job.kind, hub);
+    kick();
+  };
+  let brakeNow = clamp(initial.brake, 0, 100) / 100;
+  let dragged = false;
+  let dead = false;
 
   const kick = () => {
     if (raf) return;
@@ -641,8 +814,7 @@ function mount(
     if (prefersStill()) {
       still = true;
       wheelAngle = -(spinTarget / 100) * 0.6;
-      applyHighlight(activeHighlight);
-      paint();
+        paint();
       return;
     }
     last = 0;
@@ -676,7 +848,8 @@ function mount(
   };
 
   const onPointerDown = (e: PointerEvent) => {
-    dragging = true;
+    dragging = dragged = true;
+    settle = 1;
     lastX = e.clientX;
     lastY = e.clientY;
     setHover(null);
@@ -721,6 +894,8 @@ function mount(
     else if (e.key === "-" || e.key === "_") zoom = clamp(zoom + 0.1, ZOOM_MIN, ZOOM_MAX);
     else used = false;
     if (!used) return;
+    settle = 1;
+    dragged = true;
     e.preventDefault();
     paint();
   };
@@ -731,6 +906,7 @@ function mount(
     e.preventDefault();
     const dir = e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0;
     if (!dir) return;
+    settle = 1;
     zoom = clamp(zoom * (1 + dir * 0.09), ZOOM_MIN, ZOOM_MAX);
     paint();
   };
@@ -767,8 +943,7 @@ function mount(
     still = prefersStill();
     if (still) {
       stop();
-      applyHighlight(activeHighlight);
-      paint();
+        paint();
     } else kick();
   };
   mq.addEventListener("change", onMq);
@@ -779,8 +954,7 @@ function mount(
           still = prefersStill();
           if (still) {
             stop();
-            applyHighlight(activeHighlight);
-            paint();
+                    paint();
           } else kick();
         })
       : null;
@@ -792,7 +966,8 @@ function mount(
   ro?.observe(stage);
 
   applyMods();
-  applyHighlight(initial.highlight);
+  goTo(heldShot(), true);
+  void machine.built.ready.then(() => !dead && paint());
   const dropStudio = addStudio(T, renderer, scene, 0.6, () => paint());
 
   resize();
@@ -800,9 +975,17 @@ function mount(
   kick();
 
   handleRef.current = {
+    work,
+    setView: (next) => {
+      view = next;
+      if (swapping) return;
+      goTo(heldShot());
+      paint();
+    },
     setHighlight: (next) => {
-      explicitHighlight = next;
-      refreshHighlight();
+      lookAt = next;
+      if (swapping) return;
+      goTo(heldShot());
       paint();
     },
     setSpin: (v) => {
@@ -813,28 +996,41 @@ function mount(
       }
     },
     setBrake: (v) => {
-      built.setBrake(clamp(v, 0, 100) / 100);
+      brakeNow = clamp(v, 0, 100) / 100;
+      built.setBrake(brakeNow);
       if (still) paint();
     },
+    setChoices: (next) => {
+      /* A slider sends a stream of builds: only the one it stops on is worth fitting. */
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void swapTo(next), 160);
+    },
     setMods: (next) => {
+      if (modsNext) return;
       mods = { ...NO_MODS, ...next };
       applyMods();
     },
     zoomBy: (factor) => {
+      settle = 1;
       zoom = clamp(zoom * factor, ZOOM_MIN, ZOOM_MAX);
       paint();
     },
     resetView: () => {
-      yaw = YAW_START;
-      pitch = PITCH_START;
-      zoom = 1;
+      goTo(HOME);
       paint();
     },
     paint,
   };
 
   return () => {
+    dead = true;
+    window.clearTimeout(timer);
     stop();
+    garage.dispose();
+    garageRoom?.dispose();
+    shadeMap.dispose();
+    shadeMat.dispose();
+    built.dispose();
     io?.disconnect();
     ro?.disconnect();
     document.removeEventListener("visibilitychange", onVis);
@@ -888,7 +1084,12 @@ export function EMoto3D({
   className,
   mods,
   onPartHover,
+  onSettled,
   choices,
+  job,
+  room = false,
+  view = null,
+  children,
 }: EMoto3DProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -902,8 +1103,23 @@ export function EMoto3D({
   const c = choices;
   const buildKey = [
     c?.frameId, c?.wheelId, c?.frontWheelId, c?.treadId, c?.colorId, c?.batteryId,
-    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.suspId, c?.skinId, ...COSMETIC_KEYS.map((k) => c?.[k]),
+    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.sprocketId, c?.suspId, c?.skinId, ...COSMETIC_KEYS.map((k) => c?.[k]),
   ].join("|");
+  const buildKeyRef = useRef(buildKey);
+  buildKeyRef.current = buildKey;
+  const shownKey = useRef(buildKey);
+  const [swap, setSwap] = useState<Required<SwapNews> | null>(null);
+  const settledRef = useRef(onSettled);
+  settledRef.current = onSettled;
+  const swapRef = useRef<(s: SwapNews | null) => void>(() => {});
+  swapRef.current = (s) => {
+    if (!s) settledRef.current?.();
+    if (s) fx(STEP_SOUND[s.step]);
+    setSwap((was) => (s ? ({ ...was, ...s } as Required<SwapNews>) : null));
+  };
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const jobSeen = useRef(job?.n ?? 0);
   const [fallback, setFallback] = useState(false);
   const [hovered, setHovered] = useState<EMotoPart | null>(null);
 
@@ -966,10 +1182,13 @@ export function EMoto3D({
           canvas,
           quality,
           compact,
-          { highlight: highlightRef.current, spin: spinRef.current, brake: brakeRef.current, mods: modsRef.current, choices: choicesRef.current },
+          room,
+          { view: viewRef.current, highlight: highlightRef.current, spin: spinRef.current, brake: brakeRef.current, mods: modsRef.current, choices: choicesRef.current },
           handleRef,
           hoverBridgeRef,
+          swapRef,
         );
+        shownKey.current = buildKeyRef.current;
       } catch {
         try {
           renderer.dispose();
@@ -984,13 +1203,31 @@ export function EMoto3D({
       cancelled = true;
       cleanup?.();
     };
-    // The visual key rebuilds the shared model when a part choice changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quality, compact, buildKey]);
+  }, [quality, compact, room]);
+
+  /* A different part is fitted on the bike that is already there. */
+  useEffect(() => {
+    if (shownKey.current === buildKey || !handleRef.current || !choicesRef.current) return;
+    shownKey.current = buildKey;
+    handleRef.current.setChoices(choicesRef.current);
+  }, [buildKey]);
 
   useEffect(() => {
     handleRef.current?.setHighlight(highlight);
   }, [highlight]);
+
+  const viewKey = view ? [...view.at, view.yaw, view.pitch, view.zoom].join() : "";
+  useEffect(() => {
+    handleRef.current?.setView(viewRef.current);
+  }, [viewKey]);
+
+  /* Before the plain mods effect: a refit holds the new look back until the part is off. */
+  useEffect(() => {
+    if (!job || job.n === jobSeen.current) return;
+    jobSeen.current = job.n;
+    handleRef.current?.work(job, modsRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.n]);
 
   useEffect(() => {
     handleRef.current?.setSpin(clamp(Number(spin) || 0, 0, 100));
@@ -1018,7 +1255,8 @@ export function EMoto3D({
         className="emoto3d-stage"
         role="group"
         tabIndex={0}
-        aria-label={`${label}. Drag or use the arrow keys to rotate, scroll or use plus and minus to zoom.${lit ? ` Highlighted: ${EMOTO_PART_LABELS[lit]}.` : ""}`}
+        data-swap={swap?.step}
+        aria-label={`${label}. Drag or use the arrow keys to rotate, scroll or use plus and minus to zoom.${lit ? ` Showing: ${EMOTO_PART_LABELS[lit]}.` : ""}`}
       >
         {fallback ? (
           <div className="emoto3d-fallback">
@@ -1033,11 +1271,18 @@ export function EMoto3D({
               <i />
               <i />
             </div>
-            <span className="emoto3d-status" aria-hidden="true">
+            {swap ? (
+              <div className="emoto3d-swap" role="status">
+                <span>{garageCopy.steps[swap.step]}</span>
+                <b>{swap.title || garageCopy.parts[swap.kind]}</b>
+                <em>{swap.detail || swapLabel(swap.kind, swap.choices)}</em>
+                <i aria-hidden="true" data-step={SWAP_STEPS.indexOf(swap.step) + 1} />
+              </div>
+            ) : null}
+            {children}
+            <span className="emoto3d-status" hidden={!!swap} aria-hidden="true">
               {lit ? (
-                <>
-                  Lit: <b>{EMOTO_PART_LABELS[lit]}</b>
-                </>
+                <b>{EMOTO_PART_LABELS[lit]}</b>
               ) : (
                 "Drag to rotate · Scroll to zoom"
               )}

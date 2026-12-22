@@ -385,11 +385,12 @@ const PHRASES: { re: RegExp; terms: [string, number][] }[] = [
     ],
   },
   {
-    re: /\b(?:dies|dying|dead|drops?|cuts?|fades?|collapses?)\b.{0,24}\b(?:under load|on (?:a )?(?:hill|climb)|hills|climbing|uphill|accelerat\w*|pulling hard|full throttle)\b/,
+    re: /\b(?:dies|dying|dead|drops?|cuts?|fades?|collapses?|quits?|stops?|(?:shuts?|turns?|switch(?:es)?) (?:it ?self )?(?:off|down))\b.{0,24}\b(?:under load|on (?:a )?(?:hill|climb)|(?:up )?hills?|climb(?:s|ing)?|slopes?|incline|uphill|accelerat\w*|pulling hard|full throttle)\b/,
     terms: [
       ["load", 1.8],
-      ["hill", 1.0],
-      ["collaps", 1.6],
+      ["hill", 2.4],
+      ["collaps", 2.2],
+      ["battery", 1.0],
       ["voltag", 1.2],
       ["power", 0.8],
       ["sag", 1.2],

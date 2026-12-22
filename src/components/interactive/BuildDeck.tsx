@@ -16,15 +16,15 @@ export function BuildDeck({
   peakW,
 }: {
   pack: { volts: number; ampHours: number; wattHours: number };
-  kit: { watts: number; brand: string; model: string };
-  ctrl: { batteryAmps: number; brand: string; model: string };
+  kit: { watts: number; kind: string };
+  ctrl: { batteryAmps: number; phaseAmps: number; voltMax: number };
   peakW: number;
 }) {
   const ampHours = Number.isInteger(pack.ampHours) ? String(pack.ampHours) : pack.ampHours.toFixed(1);
   const cells = [
     { l: d.pack, v: `${pack.volts}V · ${ampHours}Ah`, n: `${(pack.wattHours / 1000).toFixed(2)} kWh` },
-    { l: d.motor, v: `${kit.watts.toLocaleString("en-US")} W`, n: `${kit.brand} ${kit.model}` },
-    { l: d.controller, v: `${ctrl.batteryAmps} A`, n: `${ctrl.brand} ${ctrl.model}` },
+    { l: d.motor, v: `${kit.watts.toLocaleString("en-US")} W`, n: kit.kind === "mid" ? d.mid : d.hub },
+    { l: d.controller, v: `${ctrl.batteryAmps} A`, n: `${ctrl.phaseAmps.toLocaleString("en-US")} A ${d.phase} · ${ctrl.voltMax} V` },
     { l: d.peak, v: `${(peakW / 1000).toFixed(1)} kW`, n: d.peakNote },
   ];
   return (

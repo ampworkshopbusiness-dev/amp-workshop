@@ -33,7 +33,7 @@ import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
 import { loadGlbParts } from "./glbParts";
 import { batteryTexture, batteryUv, plateTexture, plateUv, seatTexture, seatUv, skinTexture, skinUv } from "./bikeTextures";
 import { brakeOf, headlights, lensColors, resolveCosmetics } from "../../data/cosmetics";
-import { DEFAULT_TREAD_ID } from "../../data/builds";
+import { DEFAULT_TREAD_ID, sprocketChoices, stockSprocket } from "../../data/builds";
 
 /** Canonical bike space used by the shared builder. */
 export const UB_FRONT_X = 0.635;
@@ -48,6 +48,8 @@ export interface UltraBeeControls {
   setSuspension(front: number, rear: number): void;
   /** Speed on the handlebar display. */
   setDisplay(mph: number): void;
+  /** Bends the rear fender down by this many radians. Negative is pushed up by the road. */
+  setTail(bend: number): void;
 }
 
 export interface UltraBeeTarget {
@@ -75,14 +77,6 @@ export interface UltraBeeTarget {
 type Three = typeof import("three");
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const hash = (s: string) => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0) / 4294967295;
-};
 
 const URL_HIGH = "/models/ultra-bee.glb";
 const URL_LOW = "/models/ultra-bee-lite.glb";
@@ -165,6 +159,8 @@ const REQUIRED = [
 const MOTOR_C = [-0.058, 0.393] as const;
 const CONTROLLER_C = [-0.112, 0.762] as const;
 const CHAIN_Z = 0.079;
+/** From here up a motor is drawn as a high-power unit. */
+const STRONG_WATTS = 5000;
 /** Swingarm pivot, and the parts that move with each wheel. */
 const SWING_PIVOT = [-0.165, 0.44] as const;
 const FORK_LOW = /^(fork_stanchion|fork_foot|fork_guard|axle_f|caliper_f)/;
@@ -189,6 +185,7 @@ function makeTread(
   track: (g: { dispose: () => void }) => void,
 ): THREE.Group {
   const g = new T.Group();
+  g.name = "ub_tire";
   g.userData.part = "wheels";
   const tube = 0.036; // slim enough to leave the rim lip showing
   const half = 0.05;
@@ -259,7 +256,11 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const mHardware = finish({ part: "frame", ...BLACK_ANODISED });
   const mWire = finish({ part: "controller", ...RUBBER, rough: 0.6 });
   const mPower = finish({ part: "controller", hex: 0xb8322a, metal: 0.05, rough: 0.5 });
-  const mPhases = [0xd9a01f, 0x3d9a58, 0x2f6fc0].map((hex) => finish({ part: "controller", hex, metal: 0.05, rough: 0.5 }));
+  /* Big motors come in a black case with three fat orange high-voltage leads; small ones are
+     bare silver with the usual yellow, green and blue. */
+  const watts = plan.kit.watts;
+  const strong = watts >= STRONG_WATTS;
+  const mPhases = (strong ? [0xff6a13, 0xff6a13, 0xff6a13] : [0xe8b420, 0x3fa65c, 0x2f73d0]).map((hex) => finish({ part: "controller", hex, metal: 0.05, rough: 0.5 }));
   const mTire = finish({ part: "wheels", ...RUBBER });
   const mTread = finish({ part: "wheels", hex: 0x1d2024, metal: 0, rough: 0.95 });
   const mChain = finish({ part: "wheels", hex: 0x8d939b, metal: 0.9, rough: 0.35 });
@@ -411,6 +412,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   meshOf("fair_medium", mPaint, fairMedium, "frame", painted("fair_medium"));
   meshOf("fair_heavy", mPaint, fairHeavy, "frame", painted("fair_heavy"));
 
+  const tail = rearFender(T, target, root, finish({ part: "frame", ...BLACK_PLASTIC, extra: { side: T.DoubleSide } }, true));
+
   /* 5. Battery: a bigger pack fills more of the space between the frame spars. It only grows
      sideways, so it can never push through the frame. */
   const carbonCase = looks.caseId === "carbon";
@@ -426,17 +429,29 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
      the frame carries a crank set instead. The brand colour is on the round cap only. */
   const kit = plan.kit;
   const isHub = kit.kind !== "mid";
-  const mCase = finish({ part: "motor", ...CAST_ALLOY });
-  const mBrand = finish({ part: "motor", hex: P.motor, metal: 0.45, rough: 0.35 });
+  const mCase = finish({ part: "motor", ...(strong ? { hex: 0x15171b, metal: 0.7, rough: 0.38 } : { hex: 0xb9c0c9, metal: 0.9, rough: 0.34 }) });
+  const mBrand = finish({ part: "motor", ...(strong ? { hex: 0x24272d, metal: 0.75, rough: 0.3 } : { hex: 0xd3d8de, metal: 0.9, rough: 0.25 }) });
+  /** 0 for the smallest motor to 1 for the biggest, by power on a log scale. */
+  const big = clamp(Math.log(watts / 500) / Math.log(20000 / 500), 0, 1);
   if (isHub) {
-    onWheel(meshOf("hub_motor", mCase, rearWheel, "motor"), true);
-    onWheel(meshOf("hub_motor_cap", mBrand, rearWheel, "motor"), true);
+    /* The spokes fix a hub's diameter, so a stronger one is wider instead. */
+    for (const [key, m] of [["hub_motor", mCase], ["hub_motor_cap", mBrand]] as const) onWheel(meshOf(key, m, rearWheel, "motor"), true).scale.z = 0.72 + big * 0.4;
   } else {
-    const k = 0.96 + hash(kit.id) * 0.07;
+    const k = 0.8 + big * 0.3;
+    const deep = 0.8 + big * 0.26;
     for (const [key, m] of [["motor", mCase], ["motor_cover", mBrand], ["motor_bolts", finish({ part: "motor", ...BARE_STEEL })]] as const) {
       const mesh = meshOf(key, m, root, "motor");
-      mesh.scale.set(k, k, 1);
+      mesh.scale.set(k, k, deep);
       mesh.position.set(MOTOR_C[0] * (1 - k), MOTOR_C[1] * (1 - k), 0);
+    }
+    if (strong) {
+      /* Cooling fins round the case, and an orange terminal block where the leads land. */
+      const fin = new T.TorusGeometry(0.099 * k, 0.0035, 6, high ? 48 : 28);
+      const block = new T.BoxGeometry(0.056, 0.026, 0.05);
+      target.trackGeometry(fin);
+      target.trackGeometry(block);
+      for (const z of [-0.075, -0.045, 0.02, 0.045]) meshOf("motor_fin", mCase, root, "motor", fin).position.set(MOTOR_C[0], MOTOR_C[1], z * deep);
+      meshOf("motor_terminal", mPhases[0], root, "motor", block).position.set(-0.112, 0.468 + (k - 1) * 0.08, 0.072);
     }
   }
 
@@ -481,8 +496,16 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   /* 9. Chain drive. The chain and the small sprocket follow the rear wheel at the right
      ratio, so the drivetrain visibly works when the wheel turns. */
   const bb = { x: -0.10, y: 0.40 };
+  /* The rear sprocket is drawn at the size picked, against the 44-tooth original. */
+  const teeth = sprocketChoices.find((q) => q.id === choices.sprocketId)?.teeth ?? stockSprocket.rear;
+  const gear = isHub ? 1 : clamp(teeth / stockSprocket.rear, 0.85, 1.3);
   const drive = isHub ? { x: bb.x, y: bb.y, r: 0.084 } : { x: -0.235, y: 0.42, r: 0.040 };
-  const rearR = 0.110;
+  const rearR = 0.110 * gear;
+  for (const o of rearWheel.children) if (o.name === "ub_sprocket_r") {
+    o.scale.set(gear, gear, 1);
+    o.position.x *= gear;
+    o.position.y *= gear;
+  }
   buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, swingParts, () => rearWheel.rotation.z);
   if (isHub) {
     buildCrank(T, target, bb, CHAIN_Z, mAlloy, mChain, mHardware, root);
@@ -538,7 +561,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       isHub
         ? [...lead, [-0.215 + o, 0.60, 0.068], [-0.26, 0.535 + o * 0.6, 0.064], [-0.36, 0.545 + o * 0.6, 0.092], [-0.47, 0.482 + o * 0.6, 0.096], [-0.62, 0.392 + o * 0.6, 0.096], [-0.640, 0.330, 0.108]]
         : [...lead, [-0.168 + o, 0.62, 0.064], [-0.136 + o, 0.54, 0.068], [-0.100 + o, 0.462, 0.072]],
-      0.0052, mPhases[i], root, "controller", `ub_cable_phase_${i + 1}`,
+      strong ? 0.0075 : 0.0044, mPhases[i], root, "controller", `ub_cable_phase_${i + 1}`,
     );
   }
   /* Controller -> steering head: surfaces from under the tank cover and follows the spine. */
@@ -659,7 +682,65 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       for (const c of coils) c.matrix.copy(squash);
     },
     setDisplay,
+    setTail: (bend) => {
+      tail.rotation.z = bend;
+    },
   });
+}
+
+/** Where the rear fender bolts on, and its tip measured from there. */
+export const TAIL_ROOT = [-0.6, 0.8] as const;
+export const TAIL_TIP = [-0.61, -0.1] as const;
+
+/** A dirt-bike rear fender: a long arched blade out past the back tyre, hinged where it bolts on. */
+function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, mat: THREE.Material): THREE.Object3D {
+  const ALONG = 14;
+  const ACROSS = 8;
+  const pos: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= ALONG; i++) {
+    const t = i / ALONG;
+    const wide = 0.062 - 0.022 * t;
+    const x = 0.05 + (TAIL_TIP[0] - 0.05) * t;
+    const y = TAIL_TIP[1] * t + Math.sin(t * Math.PI) * 0.035;
+    for (let j = 0; j <= ACROSS; j++) {
+      const s = (j / ACROSS) * 2 - 1;
+      /* Flat across the top with the edges turned down, like a real mudguard. */
+      pos.push(x, y - 0.03 * Math.abs(s) ** 3, s * wide);
+      if (i && j) {
+        const a = i * (ACROSS + 1) + j;
+        const b = a - ACROSS - 1;
+        index.push(a, b, a - 1, b, b - 1, a - 1);
+      }
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  target.trackGeometry(geo);
+  const hinge = new T.Group();
+  hinge.position.set(TAIL_ROOT[0], TAIL_ROOT[1], 0);
+  const mesh = new T.Mesh(geo, mat);
+  mesh.name = "ub_rear_fender";
+  mesh.userData.part = "frame";
+  mesh.userData.fixedColor = true;
+  hinge.add(mesh);
+  parent.add(hinge);
+  return hinge;
+}
+
+/**
+ * How far the rear fender has to bend for its tip to rest on the road, with the front wheel up
+ * by `pitch`. `ground` is the road's height in the bike's own frame.
+ */
+export function tailBend(pitch: number, ground: number): number {
+  const [px, py] = [TAIL_ROOT[0] - UB_REAR_X, TAIL_ROOT[1] - UB_WHEEL_Y];
+  const root = UB_WHEEL_Y + px * Math.sin(pitch) + py * Math.cos(pitch);
+  const down = clamp((root - ground) / Math.hypot(TAIL_TIP[0], TAIL_TIP[1]), 0, 1);
+  const rest = Math.atan2(-TAIL_TIP[1], -TAIL_TIP[0]);
+  return clamp(Math.asin(down) - rest - pitch, -0.7, 0.3);
 }
 
 /** The live speed on the handlebar display. Returns the function that changes the number. */

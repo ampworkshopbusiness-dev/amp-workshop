@@ -224,8 +224,11 @@ function CauseArticle({
         <Field name={copy.guide.partsLabel} value={rangeText(cause.costEstUsd)} nowrap />
       </div>
 
+      {/* Closed by default after the first, so the list of suspects can be read as a list. */}
+      <p className="rd-standfirst">{rich(cause.summary)}</p>
+      <details className="rd-cause-more" open={index === 0}>
+        <summary>{copy.guide.causeMore}</summary>
       <div className="rd-cause-body">
-        <p className="rd-standfirst">{rich(cause.summary)}</p>
         {splitParagraphs(cause.explanation).map((chunk, j) => (
           <p key={j} className="rd-p">
             {rich(chunk)}
@@ -312,6 +315,7 @@ function CauseArticle({
           </div>
         )}
       </div>
+      </details>
     </article>
   );
 }

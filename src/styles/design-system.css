@@ -1510,7 +1510,6 @@ body:has(.nc-stage) .awsh-cta {
   }
   .dx-pack {
     position: static;
-    order: -1;
     max-width: 520px;
   }
 }

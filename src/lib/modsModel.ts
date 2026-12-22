@@ -120,8 +120,8 @@ function applyMods(base: BuildChoices, mods: Omit<ModsConfig, "base">): SpeedSet
  * Estimate sustained power before thermal cutoff.
  *
  * The base motor can sustain ~75% of its rated power indefinitely. Cooling
- * fins increase this by improving heat dissipation. Shunt modding increases
- * power but also heat, so the net effect depends on cooling.
+ * fins increase this by improving heat dissipation. A shunt mod does not: it
+ * raises the burst, and the burst reaches the thermal limit sooner.
  */
 function sustainedPower(base: BuildChoices, mods: Omit<ModsConfig, "base">): number {
   const plan = planBuild(base);
@@ -130,16 +130,9 @@ function sustainedPower(base: BuildChoices, mods: Omit<ModsConfig, "base">): num
   // Base sustained power: 75% of rated
   let sustained = ratedW * 0.75;
 
-  // Cooling fins: increase heat dissipation, allow more sustained power
-  const coolingMult = 1 + mods.cooling / 100;
-  sustained *= coolingMult;
-
-  // Shunt modding: increases power but also heat
-  // Net effect: power goes up, but thermal limit may come down if cooling is insufficient
-  const shuntMult = 1 + mods.shunt / 100;
-  const heatMult = 1 + mods.shunt / 80; // heat rises faster than power
-  const thermalLimit = sustained / heatMult;
-  sustained = Math.min(sustained * shuntMult, thermalLimit * coolingMult);
+  // Copper heat grows with the square of current, so better cooling buys its square root in power.
+  // A raised current limit adds burst power only: what a motor can shed all day does not change.
+  sustained *= Math.sqrt(1 + mods.cooling / 100);
 
   return Math.min(sustained, ratedW * 1.5); // cap at 150% of rated
 }
@@ -159,6 +152,9 @@ function motorTempRise(base: BuildChoices, mods: Omit<ModsConfig, "base">): numb
 
   // Cooling fins: reduce temp rise
   rise *= 1 - mods.cooling / 120; // max ~67% reduction at 80% cooling
+
+  // More current: copper heat follows the square of it
+  rise *= (1 + mods.shunt / 100) ** 2;
 
   // Field weakening: increases heat
   rise *= 1 + mods.field / 50;
