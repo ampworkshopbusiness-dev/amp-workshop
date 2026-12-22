@@ -1,6 +1,6 @@
 /**
- * The five small worlds shown on the front page and the Simulation page: the garage, the lab,
- * the city, the drag strip and the dirt race. The strip and the race are the ride's own worlds
+ * The six small worlds shown on the front page and the Simulation page: the garage, the lab,
+ * the city, the mountain road, the drag strip and the dirt race. The road, the strip and the race are the ride's own worlds
  * with the ride's own racers in them, so a preview can never show something the game lacks.
  */
 import type * as THREE from "three";
@@ -14,6 +14,7 @@ import { createRivalMeshes } from "../../ride/course/rivalMeshes";
 import { createNeonSigns } from "../../ride/city/downtown";
 import { createDragWorld } from "../../ride/drag/world";
 import { LANE_X } from "../../ride/drag/layout";
+import { createMountainWorld, loadMountain, type MountainWorld } from "../../ride/mountain/world";
 import { createBikeFleet } from "../../ride/npcBikes";
 import { rideSpec } from "../../ride/rideModel";
 import { buildBikeModel, type BikeMatFactory } from "../labs/emotoBuild";
@@ -21,7 +22,7 @@ import { createGarageRoom } from "../labs/garageRoom";
 import { createLabRoom } from "./labRoom";
 
 type Three = typeof import("three");
-export type DioramaKind = "garage" | "lab" | "city" | "drag" | "course";
+export type DioramaKind = "garage" | "lab" | "city" | "drag" | "course" | "mountain";
 
 export interface Diorama {
   scene: THREE.Scene;
@@ -296,6 +297,79 @@ function drag(T: Three, choices: BuildChoices): Diorama {
   };
 }
 
+/** Two bikes working down the real road from Skyline, a bend at a time. */
+function mountain(T: Three, choices: BuildChoices): Diorama {
+  const { scene, camera, free } = base(T, 50, 1000);
+  scene.add(new T.HemisphereLight(0xd9e8f2, 0x3a4030, 1.7));
+  const sun = new T.DirectionalLight(0xfff0d9, 2.8);
+  sun.position.set(-20, 40, 18);
+  scene.add(sun);
+  const fleet = createBikeFleet(T, scene, [{ choices }, { choices: npcBuilds[1], paint: RACE_PAINT[1] }], 1);
+  let world: MountainWorld | null = null;
+  let gone = false;
+  void loadMountain()
+    .then((map) => {
+      if (gone) return;
+      world = createMountainWorld(T, scene, map, { quality: "low" });
+      world.setTrafficDensity(0);
+    })
+    .catch(() => {
+      /* The card keeps its glow and its words. */
+    });
+  const m4 = new T.Matrix4();
+  const q = new T.Quaternion();
+  const e = new T.Euler();
+  const v = new T.Vector3();
+  const want = new T.Vector3();
+  const look = new T.Vector3();
+  const one = new T.Vector3(1, 1, 1);
+  const [FROM, TO] = [8900, 8200];
+  let s = FROM;
+  let clock = 0;
+  return {
+    scene,
+    camera,
+    film: false,
+    step(dt, _time, yaw) {
+      if (!world) return 0;
+      const { map } = world;
+      clock += dt;
+      s -= Math.min(15, map.bendSpeed(s) * 1.15) * dt;
+      if (s < TO) [s, clock] = [FROM, 0];
+      [s, s + 5.5 + Math.sin(clock * 0.5)].forEach((at, i) => {
+        const p = map.pointAt(at, -1.5 - i * 1.3);
+        const y = map.heightAt(p.x, p.z);
+        const lean = Math.max(-0.6, Math.min(0.6, map.bendAt(at) * -24));
+        q.setFromEuler(e.set(lean, Math.PI / 2 - p.yaw - Math.PI, Math.atan2(map.levelAt(at - 2) - map.levelAt(at + 2), 4), "YZX"));
+        fleet.place(i, 0, m4.compose(v.set(p.x, y + 0.02, p.z), q, one), s / 0.3175);
+      });
+      fleet.commit();
+      /* The camera rides just ahead, looking back up the hill. */
+      const c = map.pointAt(s - 7.5, 0.6);
+      const to = map.pointAt(s + 1.5, -1.7);
+      const a = p2(c, to, yaw);
+      want.set(a.x, map.heightAt(c.x, c.z) + 1.7, a.z);
+      const cut = clock <= dt;
+      camera.position.lerp(want, cut ? 1 : 1 - Math.exp(-dt * 6));
+      look.lerp(want.set(to.x, map.heightAt(to.x, to.z) + 0.75, to.z), cut ? 1 : 1 - Math.exp(-dt * 8));
+      camera.lookAt(look);
+      world.update(to.x, to.z, clock);
+      return Math.min(1, clock * 1.4, Math.max(0, (s - TO) / 18));
+    },
+    dispose() {
+      gone = true;
+      fleet.dispose();
+      world?.dispose();
+      free();
+    },
+  };
+}
+/** The camera's spot, swung round what it looks at. */
+const p2 = (from: { x: number; z: number }, to: { x: number; z: number }, turn: number) => {
+  const [dx, dz] = [from.x - to.x, from.z - to.z];
+  return { x: to.x + dx * Math.cos(turn) - dz * Math.sin(turn), z: to.z + dx * Math.sin(turn) + dz * Math.cos(turn) };
+};
+
 function course(T: Three): Diorama {
   const { scene, camera, free } = base(T, 48, 700);
   night(T, scene);
@@ -353,5 +427,6 @@ export function buildDiorama(T: Three, kind: DioramaKind, choices: BuildChoices)
   if (kind === "garage") return garage(T, choices);
   if (kind === "lab") return createLabRoom(T);
   if (kind === "city") return city(T, choices);
+  if (kind === "mountain") return mountain(T, choices);
   return kind === "drag" ? drag(T, choices) : course(T);
 }

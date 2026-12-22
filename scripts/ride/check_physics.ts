@@ -1,3 +1,5 @@
+import * as THREE from "three";
+import { createCrashBody } from "../../src/ride/crashBody";
 /**
  * Rides the real city height map and course with the real physics.
  *
@@ -131,6 +133,42 @@ for (const u of L.UNDERPASSES) {
     }
   ok(hits === 0 && walls === 0, `no invisible crash or post on open road (${hits}, ${walls})`);
 }
+/* A crashed bike stays out of walls and off the far side of the floor, wherever it goes down. */
+{
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const solid = (x: number, z: number, y: number) =>
+    L.collidesAt(x, z, 0.06, y) || (y > -1.6 && L.obstaclesNear(x, z, 0.2).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.05));
+  let worst = 0;
+  let runs = 0;
+  let moving = 0;
+  for (let i = 0; i < 9000 && runs < 260; i++) {
+    const x = L.GRID_MIN + rand() * -2 * L.GRID_MIN;
+    const z = L.GRID_MIN + rand() * -2 * L.GRID_MIN;
+    const yaw = rand() * 6.283;
+    /* Only bikes that can get there, close to something and heading for it. */
+    const y = L.heightAtPoint(x, z, 0.6);
+    const [fx, fz] = [Math.sin(yaw), -Math.cos(yaw)];
+    if (solid(x, z, y + 0.6) || solid(x - fx * 1.9, z - fz * 1.9, y + 0.6) || !solid(x + fx * 1.6, z + fz * 1.6, y + 0.6)) continue;
+    const body = createCrashBody(THREE, { floor: (a, b, c) => L.heightAtPoint(a, b, c), solid });
+    const root = new THREE.Object3D();
+    root.position.set(x, y, z);
+    root.rotation.set(0, -yaw, 0);
+    body.start(root, { x: -fx, z: -fz });
+    if (body.depth() > 0.3) continue;
+    runs++;
+    const v = 6 + rand() * 40;
+    const forward = rand() < 0.5 ? 0.6 : -0.18;
+    body.vel.set(fx * v * forward, 3 + rand() * 2.6, fz * v * forward);
+    body.ang.set((rand() - 0.5) * 16, (rand() - 0.5) * 6, (rand() - 0.5) * 16);
+    for (let t = 0; t < 3; t += 1 / 60) {
+      body.step(1 / 60);
+      worst = Math.max(worst, body.depth());
+    }
+    if (body.vel.length() > 2.5) moving++;
+  }
+  ok(runs > 100 && worst < 0.12 && moving < runs * 0.05, `a crashed bike never goes into a wall or the ground (${runs} crashes, ${worst.toFixed(2)} m at worst, ${moving} still sliding)`);
+}
 /* Wheelies. */
 for (const accel of [M.rideSpec(BUILD_DEFAULTS).accelMps2, 6]) {
   const cap = 0.7 * Math.log(1 + accel / 1.6);
@@ -192,7 +230,7 @@ for (let i = 0; i < 40; i++) {
   const foe = D.newDragRival(402.34, rnd);
   let t = 0;
   while (t < 60 && foe.finish === null && !(foe.down && foe.speed === 0)) D.stepDragRival(foe, 402.34, (t += 1 / 60), 1 / 60);
-  if (foe.topMph < 100 || foe.topMph > 500 || t >= 60) ok(false, `strip opponent ${foe.topMph} mph ${foe.mistake} got stuck`);
+  if (foe.topMph < 100 || foe.topMph > 170 || t >= 60) ok(false, `strip opponent ${foe.topMph} mph ${foe.mistake} got stuck`);
 }
 ok(true, "40 strip opponents finish or crash");
 /* Locked-wheel slide. */

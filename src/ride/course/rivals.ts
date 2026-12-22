@@ -39,11 +39,10 @@ const PACES: Pace[] = [
   { top: 0.985, nerve: 1.06, line: -1.2 },
   { top: 0.96, nerve: 1.0, line: 1.6 },
   { top: 0.925, nerve: 0.94, line: -2.2 },
-  { top: 0.885, nerve: 0.88, line: 2.4 },
 ];
 export const RIVALS = PACES.length;
-/** Places on the grid: four level with the rider, one behind. Drawn at random each race. */
-const GRID: [number, number][] = [[-3, 2.4], [-3, -2.4], [-3, 4.7], [-3, -4.7], [-6.4, 1.2]];
+/** Places on the grid, all level with the rider. Drawn at random each race. */
+const GRID: [number, number][] = [[-3, 2.4], [-3, -2.4], [-3, 4.7], [-3, -4.7]];
 
 const drums = SOLIDS.filter((o) => o.kind === "drum").map((o) => locate(o.x, o.z));
 const mod = (s: number) => ((s % LAP) + LAP) % LAP;

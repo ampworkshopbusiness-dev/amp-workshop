@@ -77,6 +77,7 @@ export interface BuildChoices {
   wheelFinishId?: string;
   rimColorId?: string;
   spokeColorId?: string;
+  rearShockId?: string;
   /** Frame skin. Not part of a shared link: the person opening it may not own it. */
   skinId?: string;
   series: number;

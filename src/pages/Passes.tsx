@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { copy } from "../data/copy";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { useSeo } from "../lib/useSeo";
@@ -8,6 +7,7 @@ import type { PlanId, RenewalConsent } from "../config/membership";
 import { confirmCheckout, probeCheckout, startCheckout } from "../lib/membership";
 import { useBike } from "../lib/customer";
 import { captchaConfigured, solve } from "../lib/captcha";
+import { MemberThanks } from "../components/money/MemberThanks";
 import { PlanCards } from "../components/money/PlanCards";
 import { BrandMark } from "../components/ui/BrandMark";
 import { ContactHelp } from "../components/money/ContactHelp";
@@ -83,10 +83,6 @@ export function Passes() {
     }
   }
 
-  const memberPlan = member.plan === "monthly" ? copy.passes.tiers[1].name : member.plan === "yearly" ? copy.passes.tiers[2].name : "";
-  const memberTone =
-    member.plan === "monthly" ? copy.passes.tiers[1].tone : member.plan === "yearly" ? copy.passes.tiers[2].tone : "var(--volt)";
-
   /*
    * Whether this browser can already open a card. Two things make it so, and neither is a
    * lookup: `useBike().code` is the six characters under `amp.bike.code`, and `member.active`
@@ -98,7 +94,7 @@ export function Passes() {
 
   return (
     <div className="page passes-page">
-      <header className="stack stack-2 passes-head">
+      <header className="pg-head passes-head">
         <h1 className="t-page">{copy.passes.h1}</h1>
         {/* Lead with the free promise; the longer reason sits one step down, same words. */}
         <p className="t-lead">{rich(sentences(copy.passes.lead)[0])}</p>
@@ -107,39 +103,7 @@ export function Passes() {
         )}
       </header>
 
-      {unlocked ? (
-        <div
-          className="panel"
-          style={{
-            padding: 18,
-            marginBottom: 20,
-            display: "grid",
-            gap: 10,
-            borderColor: "color-mix(in oklab, var(--volt) 35%, var(--line))",
-            background:
-              "linear-gradient(180deg, color-mix(in oklab, var(--volt) 10%, var(--panel)), var(--panel))",
-          }}
-        >
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-            <BrandMark size={20} />
-            <strong style={{ fontSize: "calc(17px * var(--text-scale))" }}>{copy.passes.memberTitle}</strong>
-            {memberPlan && (
-              <span
-                className="chip"
-                style={{ color: memberTone, borderColor: `color-mix(in oklab, ${memberTone} 35%, var(--line))` }}
-              >
-                {memberPlan}
-              </span>
-            )}
-          </div>
-          <p className="muted" style={{ margin: 0, fontSize: "calc(14.2px * var(--text-scale))", lineHeight: 1.68 }}>
-            {rich(copy.passes.memberBody)}
-          </p>
-          <Link to="/account" className="btn btn-ghost" style={{ justifySelf: "start" }}>
-            {copy.passes.manageCta}
-          </Link>
-        </div>
-      ) : null}
+      {unlocked ? <MemberThanks plan={member.plan} /> : null}
 
       {configured === false ? (
         <p className="warn-box" style={{ marginBottom: 20 }}>
@@ -205,11 +169,11 @@ export function Passes() {
       )}
 
       <div className="passes-section-head">
-        <h2>Pick a plan</h2>
+        <h2>{unlocked ? copy.passes.plansTitleMember : copy.passes.plansTitle}</h2>
         <p>Compare what each plan includes. The free half stays free.</p>
       </div>
 
-      <PlanCards configured={configured} unlocked={unlocked} busyPlan={busyPlan} onBuy={(plan, consent) => void buy(plan, consent)} />
+      <PlanCards configured={configured} unlocked={unlocked} current={member.plan} busyPlan={busyPlan} onBuy={(plan, consent) => void buy(plan, consent)} />
 
       <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.65, margin: "14px 0 0", maxWidth: "72ch" }}>
         {copy.passes.smallPrint}

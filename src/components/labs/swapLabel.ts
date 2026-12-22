@@ -1,4 +1,4 @@
-import { brakeSets, headlights, forkPlates, seatCovers, skins, valvings } from "../../data/cosmetics";
+import { brakeSets, headlights, forkPlates, rearShocks, seatCovers, skins, valvings } from "../../data/cosmetics";
 import { bikeColors, sprocketChoices, stockSprocketId, suspensions, tireTreads } from "../../data/builds";
 import type { BuildChoices } from "../../lib/buildModel";
 import { controllerName, motorName, packName } from "../../lib/partLabels";
@@ -31,6 +31,8 @@ export function swapLabel(kind: SwapKind, c: BuildChoices): string {
       return label(brakeSets, c.brakeId);
     case "suspension":
       return label(suspensions, c.suspId) || label(valvings, c.valvingId);
+    case "shock":
+      return label(rearShocks, c.rearShockId);
     default:
       return label(skins, c.skinId) || label(bikeColors, c.colorId);
   }

@@ -18,16 +18,11 @@ export interface Rain {
 
 const NOISE = `
 uniform float uWet, uWetTime, uPuddle;
-uniform sampler2D uShot;
+uniform sampler2D uShot, uNoise;
 uniform mat4 uShotView;
 uniform vec3 uWetSky;
 varying vec3 vWetAt;
 float wetHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-float wetNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(wetHash(i), wetHash(i + vec2(1, 0)), f.x), mix(wetHash(i + vec2(0, 1)), wetHash(i + vec2(1, 1)), f.x), f.y);
-}
 /* Rings where drops land: one per cell, each on its own clock. */
 vec2 wetRings(vec2 p) {
   vec2 id = floor(p), f = fract(p) - 0.5;
@@ -40,12 +35,12 @@ vec2 wetRings(vec2 p) {
 vec3 wetShot(vec3 ray, float blur) {
   vec4 c = uShotView * vec4(vWetAt + ray * 42.0, 1.0);
   vec2 at = c.xy / max(c.w, 0.01) * 0.5 + 0.5;
-  float seen = smoothstep(0.0, 0.12, 1.0 - at.y) * smoothstep(-0.08, 0.04, at.x) * smoothstep(-0.08, 0.04, 1.0 - at.x) * step(0.0, c.w);
+  float seen = smoothstep(0.0, 0.3, 1.0 - at.y) * smoothstep(-0.02, 0.14, at.x) * smoothstep(-0.02, 0.14, 1.0 - at.x) * step(0.0, c.w);
   at = clamp(at, 0.002, 0.998);
 #ifdef WET_LITE
   vec3 s = texture2D(uShot, at).rgb;
 #else
-  vec3 s = texture2D(uShot, at).rgb * 0.4 + texture2D(uShot, at + vec2(0.0, blur)).rgb * 0.3 + texture2D(uShot, at - vec2(0.0, blur)).rgb * 0.3;
+  vec3 s = (texture2D(uShot, at + vec2(0.0, blur)).rgb + texture2D(uShot, at - vec2(0.0, blur)).rgb) * 0.5;
 #endif
   return mix(uWetSky, s * s, seen);
 }
@@ -54,25 +49,31 @@ const WET = `
 if (uWet > 0.01) {
   vec3 wetUp = normalize(cross(dFdx(vWetAt), dFdy(vWetAt)));
   float flatness = smoothstep(0.9, 0.985, abs(wetUp.y));
-  float n = wetNoise(vWetAt.xz * 0.17) * 0.65 + wetNoise(vWetAt.xz * 0.61 + 9.0) * 0.35;
+  float n = texture2D(uNoise, vWetAt.xz * 0.0106).r * 0.65 + texture2D(uNoise, vWetAt.xz * 0.0381 + 0.31).r * 0.35;
   float pool = smoothstep(0.565, 0.615, n) * uPuddle * flatness;
   vec3 look = normalize(vWetAt - cameraPosition);
   float away = length(vWetAt - cameraPosition);
   float near = 1.0 - smoothstep(14.0, 34.0, away);
-#ifdef WET_LITE
-  vec2 stir = wetRings(vWetAt.xz * 2.3) * near * pool * 0.05;
-#else
-  vec2 stir = (wetRings(vWetAt.xz * 2.3) + wetRings(vWetAt.xz * 3.1 + 5.3)) * near * pool * 0.05;
+  vec2 stir = vec2(0.0);
+  /* Drops only show up close and in standing water, so only there are they worked out. */
+  if (near * pool > 0.02) {
+    stir = wetRings(vWetAt.xz * 2.3);
+#ifndef WET_LITE
+    stir += wetRings(vWetAt.xz * 3.1 + 5.3);
 #endif
-  stir += (vec2(wetNoise(vWetAt.xz * 9.0), wetNoise(vWetAt.zx * 9.0 + 4.0)) - 0.5) * mix(0.09, 0.006, pool);
+    stir *= near * pool * 0.05;
+  }
+  float ring = length(stir);
+  stir += (texture2D(uNoise, vWetAt.xz * 0.56).rg - 0.5) * mix(0.09, 0.006, pool);
   vec3 up = normalize(vec3(stir.x, 1.0, stir.y));
   vec3 ray = reflect(look, up);
   ray.y = abs(ray.y);
   float graze = pow(1.0 - clamp(-look.y, 0.0, 1.0), 3.0);
   float shine = mix(0.05 + 0.42 * graze, 0.24 + 0.7 * graze, pool) * uWet * mix(0.35, 1.0, uPuddle) * flatness;
   outgoingLight *= mix(1.0, mix(0.66, 0.3, pool), uWet * flatness);
-  outgoingLight = mix(outgoingLight, outgoingLight * 0.4 + wetShot(ray, mix(0.035, 0.004, pool)) * 1.15, shine);
-  outgoingLight += vec3(0.5, 0.6, 0.75) * length(stir) * 2.2 * pool * near;
+  /* Damp road seen from above hardly mirrors, so it skips the look-up. */
+  if (shine > 0.05) outgoingLight = mix(outgoingLight, outgoingLight * 0.4 + wetShot(ray, mix(0.035, 0.004, pool)) * 1.15, shine);
+  outgoingLight += vec3(0.5, 0.6, 0.75) * ring * 1.2 * pool * near;
 }
 `;
 
@@ -82,6 +83,27 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
   const sky = { value: new T.Color(0x0c0a1c) };
   const shot: { value: THREE.FramebufferTexture | null } = { value: null };
   const shotView = { value: new T.Matrix4() };
+  /* Soft noise that tiles, worked out once instead of for every pixel of road. */
+  const M = 128;
+  const CELLS = 16;
+  const lattice = Float32Array.from({ length: CELLS * CELLS * 2 }, () => Math.random());
+  const grid = new Uint8Array(M * M * 4);
+  const soft = (v: number) => v * v * (3 - 2 * v);
+  for (let y = 0; y < M; y++)
+    for (let x = 0; x < M; x++)
+      for (let c = 0; c < 2; c++) {
+        const [u, v] = [(x / M) * CELLS, (y / M) * CELLS];
+        const [i, j] = [Math.floor(u), Math.floor(v)];
+        const at = (a: number, b: number) => lattice[((b % CELLS) * CELLS + (a % CELLS)) * 2 + c];
+        const [p, q] = [soft(u - i), soft(v - j)];
+        grid[(y * M + x) * 4 + c] = 255 * ((at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q);
+      }
+  const noise = new T.DataTexture(grid, M, M, T.RGBAFormat);
+  noise.wrapS = noise.wrapT = T.RepeatWrapping;
+  noise.magFilter = T.LinearFilter;
+  noise.minFilter = T.LinearMipmapLinearFilter;
+  noise.generateMipmaps = true;
+  noise.needsUpdate = true;
 
   const done = new Set<THREE.Material>();
   const soak = (m: THREE.Material) => {
@@ -91,7 +113,7 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
     const before = m.onBeforeCompile;
     m.onBeforeCompile = (sh, r) => {
       before.call(m, sh, r);
-      Object.assign(sh.uniforms, { uWet: wet, uWetTime: time, uShot: shot, uShotView: shotView, uWetSky: sky, uPuddle: { value: amount } });
+      Object.assign(sh.uniforms, { uWet: wet, uWetTime: time, uShot: shot, uShotView: shotView, uWetSky: sky, uNoise: { value: noise }, uPuddle: { value: amount } });
       sh.vertexShader = sh.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vWetAt;")
         .replace("#include <project_vertex>", "#include <project_vertex>\nvec4 wetAt = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwetAt = instanceMatrix * wetAt;\n#endif\nvWetAt = (modelMatrix * wetAt).xyz;");
@@ -145,13 +167,8 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
   let seen = false;
   let on = false;
   const shift = mat.uniforms.uShift.value as THREE.Vector3;
-  const oldBefore = scene.onBeforeRender;
   const oldAfter = scene.onAfterRender;
-  scene.onBeforeRender = (...a) => {
-    oldBefore.apply(scene, a);
-    const cam = a[2] as THREE.Camera;
-    shotView.value.copy(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-  };
+  let beat = 0;
   scene.onAfterRender = (...a) => {
     oldAfter.apply(scene, a);
     const cam = a[2] as THREE.Camera;
@@ -159,6 +176,8 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
     last.copy(cam.position);
     seen = true;
     if (!on) return;
+    /* Every other frame is plenty, or every third on a phone: the look-up knows where the camera stood when it was taken. */
+    if (beat++ % (opts.small ? 3 : 2) && shot.value) return;
     renderer.getDrawingBufferSize(size);
     const now = shot.value;
     if (!now || now.image.width !== size.x || now.image.height !== size.y) {
@@ -168,6 +187,7 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
       shot.value = next;
     }
     renderer.copyFramebufferToTexture(shot.value!);
+    shotView.value.copy(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   };
 
   return {
@@ -191,12 +211,12 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
       fall.set(-move.x * k, -0.6 - move.y * k, -move.z * k).clampLength(0.3, 2.2);
     },
     dispose() {
-      scene.onBeforeRender = oldBefore;
       scene.onAfterRender = oldAfter;
       scene.remove(drops);
       geo.dispose();
       mat.dispose();
       shot.value?.dispose();
+      noise.dispose();
     },
   };
 }

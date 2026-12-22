@@ -1,0 +1,156 @@
+import type { MinimapData, MinimapRoad } from "./city/layout";
+
+/** The corner map. It turns with the bike, so up is always straight ahead; the drag strip is one long bar. */
+export interface Blip {
+  x: number;
+  z: number;
+  color: string;
+  /** Size in map pixels. */
+  r?: number;
+  /** Things worth riding to stay on the rim when they are off the map. */
+  keep?: boolean;
+}
+export interface Minimap {
+  draw(at: { x: number; z: number; yaw: number }, blips: Blip[]): void;
+  /** The strip: how far along each bike is, 0 to 1. The rider is first. */
+  bar(shares: number[], label: string): void;
+}
+
+const lines = (list: MinimapRoad[]): Path2D => {
+  const p = new Path2D();
+  let [x, z] = [NaN, NaN];
+  for (const r of list) {
+    if (r.x1 !== x || r.z1 !== z) p.moveTo(r.x1, r.z1);
+    p.lineTo(r.x2, r.z2);
+    [x, z] = [r.x2, r.z2];
+  }
+  return p;
+};
+
+/** `radius` is how many metres of ground reach from the middle to the edge. */
+export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: { radius: number; road: number }): Minimap {
+  const g = canvas.getContext("2d");
+  const roads = lines(data.roads);
+  const curves = lines(data.bridges);
+  const tunnels = lines(data.tunnels);
+  const ramps = lines(data.ramps ?? []);
+  const lots = new Path2D();
+  for (const l of data.lots) lots.rect(l.x1, l.z1, l.x2 - l.x1, l.z2 - l.z1);
+  /** Sizes the canvas to its box and clears it. Null while it is hidden. */
+  const open = (): number | null => {
+    const css = canvas.clientWidth;
+    if (!g || !css) return null;
+    const want = Math.round(css * Math.min(2, devicePixelRatio || 1));
+    if (canvas.width !== want) canvas.width = canvas.height = want;
+    g.setTransform(want / css, 0, 0, want / css, 0, 0);
+    g.clearRect(0, 0, css, css);
+    return css;
+  };
+  const dot = (x: number, y: number, r: number, color: string) => {
+    if (!g) return;
+    g.beginPath();
+    g.arc(x, y, r, 0, 7);
+    g.fillStyle = color;
+    g.fill();
+    g.lineWidth = 1.5;
+    g.strokeStyle = "rgba(4,7,12,.9)";
+    g.stroke();
+  };
+  return {
+    draw(at, blips) {
+      const size = open();
+      if (!g || !size) return;
+      const c = size / 2;
+      const k = c / o.radius;
+      g.save();
+      g.beginPath();
+      g.arc(c, c, c - 1, 0, 7);
+      g.clip();
+      g.fillStyle = "rgba(9,13,20,.86)";
+      g.fillRect(0, 0, size, size);
+      g.translate(c, c);
+      g.scale(k, k);
+      g.rotate(-at.yaw);
+      g.translate(-at.x, -at.z);
+      g.lineCap = g.lineJoin = "round";
+      g.fillStyle = "rgba(214,176,108,.42)";
+      g.fill(lots);
+      const wide = Math.max(o.road, 3.2 / k);
+      g.setLineDash([8, 7]);
+      g.strokeStyle = "#b06cff";
+      g.lineWidth = Math.max(5, 1.8 / k);
+      g.stroke(tunnels);
+      g.setLineDash([]);
+      for (const [color, w] of [["rgba(255,255,255,.2)", wide + 2.4 / k], ["#7f8da0", wide]] as const) {
+        g.strokeStyle = color;
+        g.lineWidth = w;
+        g.stroke(roads);
+        g.stroke(curves);
+      }
+      g.strokeStyle = "#ffd166";
+      g.lineWidth = Math.max(4, 2 / k);
+      g.stroke(ramps);
+      g.restore();
+      const [cos, sin] = [Math.cos(-at.yaw), Math.sin(-at.yaw)];
+      for (const b of blips) {
+        const [dx, dz] = [(b.x - at.x) * k, (b.z - at.z) * k];
+        let [x, y] = [dx * cos - dz * sin, dx * sin + dz * cos];
+        const far = Math.hypot(x, y);
+        const rim = c - 8;
+        if (far > rim) {
+          if (!b.keep) continue;
+          x *= rim / far;
+          y *= rim / far;
+        }
+        dot(c + x, c + y, b.r ?? 3.4, b.color);
+      }
+      g.beginPath();
+      g.moveTo(c, c - 8);
+      g.lineTo(c + 5.6, c + 6);
+      g.lineTo(c, c + 3);
+      g.lineTo(c - 5.6, c + 6);
+      g.closePath();
+      g.fillStyle = "#ffffff";
+      g.fill();
+      g.strokeStyle = "rgba(4,7,12,.95)";
+      g.lineWidth = 1.6;
+      g.stroke();
+      /* North, so the turning map still tells you which way is which. */
+      g.fillStyle = "#ff7a6b";
+      g.font = "700 10px Inter, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText("N", c + sin * (c - 9), c - cos * (c - 9));
+    },
+    bar(shares, label) {
+      const size = open();
+      if (!g || !size) return;
+      const [top, bottom, w] = [20, size - 12, Math.max(26, size * 0.3)];
+      const x = size / 2;
+      g.fillStyle = "rgba(9,13,20,.86)";
+      g.beginPath();
+      g.roundRect(x - size * 0.34, 0, size * 0.68, size, 12);
+      g.fill();
+      g.fillStyle = "#4a5563";
+      g.fillRect(x - w / 2, top, w, bottom - top);
+      g.setLineDash([4, 4]);
+      g.strokeStyle = "rgba(255,255,255,.55)";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x, top);
+      g.lineTo(x, bottom);
+      g.stroke();
+      g.setLineDash([]);
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = i % 2 ? "#ffffff" : "#11151b";
+        g.fillRect(x - w / 2 + (i * w) / 6, top - 3, w / 6, 4);
+      }
+      g.fillStyle = "#c9d3df";
+      g.font = "600 10px Inter, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(label, x, 9);
+      shares.forEach((s, i) => dot(x + (i ? -w / 4 : w / 4), bottom - (bottom - top) * Math.min(1, Math.max(0, s)), 4, i ? "#ff7a6b" : "#5aa9ff"));
+    },
+  };
+}

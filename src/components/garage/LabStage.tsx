@@ -35,7 +35,7 @@ export function LabStage({ settings, graph, view, onView, label }: { settings: L
         renderer.toneMappingExposure = 1.15;
         renderer.shadowMap.enabled = !small;
         renderer.shadowMap.type = T.PCFSoftShadowMap;
-        const scene = createLab(T, { small, still, onLand: () => fx("thud") });
+        const scene = createLab(T, { small, still, onLand: () => fx("thud"), onCell: () => fx("tick") });
         lab.current = scene;
         scene.set(now.current.settings, now.current.graph);
         scene.view(now.current.view);

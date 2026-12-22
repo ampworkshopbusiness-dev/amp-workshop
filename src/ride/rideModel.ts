@@ -7,7 +7,7 @@
  * different builds feel different from a stop and at speed. It is a simulation
  * prototype, not a prediction of real-world performance.
  */
-import { brakeOf, valvingOf } from "../data/cosmetics";
+import { brakeOf, rearShockOf, valvingOf } from "../data/cosmetics";
 import { suspensions } from "../data/builds";
 import { motorName } from "../lib/partLabels";
 import { planBuild, type BuildChoices, type BuildPlan } from "../lib/buildModel";
@@ -186,16 +186,17 @@ export interface SuspensionFeel {
 export function suspensionFeel(choices: BuildChoices): SuspensionFeel {
   const fork = suspensions.find((q) => q.id === choices.suspId) ?? suspensions[1];
   const valve = valvingOf(choices.valvingId);
+  const shock = rearShockOf(choices.rearShockId);
   const travel = fork.travelMm / 200;
   const both = fork.rearMm > 0 ? 0.08 : 0;
   return {
     /* Drawn a little longer than the real travel, so a squeeze reads from the chase camera. */
     front: fork.travelMm > 0 ? Math.min(0.19, 0.11 + fork.travelMm / 2200) : 0,
     /* The model always has a rear shock, so it always moves a little. */
-    rear: fork.rearMm > 0 ? 0.16 : fork.travelMm > 0 ? 0.11 : 0.05,
-    landing: 0.88 + travel * 0.3 + both + valve.landing,
-    soak: clamp(0.1 + travel * 0.45 + both + valve.soak, 0, 0.95),
-    hold: 1 + (travel - 0.4) * 0.1 + both * 0.4 + valve.hold,
+    rear: (fork.rearMm > 0 ? 0.16 : fork.travelMm > 0 ? 0.11 : 0.05) * shock.travel,
+    landing: 0.88 + travel * 0.3 + both + valve.landing + shock.landing,
+    soak: clamp(0.1 + travel * 0.45 + both + valve.soak + shock.soak, 0, 0.95),
+    hold: 1 + (travel - 0.4) * 0.1 + both * 0.4 + valve.hold + shock.hold,
     spring: valve.spring * 0.62,
     damping: valve.damping * 0.8,
   };
@@ -348,7 +349,8 @@ export function stepRide(
   const fz = -Math.cos(yaw);
   const x = state.x + fx * speed * dt;
   const z = state.z + fz * speed * dt;
-  const leanTarget = -steer * authority * 0.38;
+  /* Lean comes from speed: a small tip at a jog, a proper lean at road speed. */
+  const leanTarget = -steer * authority * (0.24 + 0.32 * Math.min(1, speed / 15));
   const lean = state.leanRad + (leanTarget - state.leanRad) * Math.min(1, dt * 8);
 
   /* Locked rear wheel: a hard brake stops the rear tyre turning, so it has no side grip left.
@@ -522,6 +524,13 @@ export function wallAhead(
     return { nx: -gx / l, nz: -gz / l };
   }
   return null;
+}
+
+/** What a long grade does to the bike: slower up, quicker down. `grade` is rise over run. */
+export function gradeSpec(spec: RideSpec, grade: number): RideSpec {
+  const g = Math.max(-0.12, Math.min(0.12, grade));
+  const k = g > 0 ? 1 - g * 2 : 1 - g * 1.4;
+  return { ...spec, topSpeedMph: spec.topSpeedMph * k, topSpeedMps: spec.topSpeedMps * k, accelMps2: spec.accelMps2 * (1 - g * 2.5) };
 }
 
 /** Slope under the wheels along the heading, radians, nose up positive. */

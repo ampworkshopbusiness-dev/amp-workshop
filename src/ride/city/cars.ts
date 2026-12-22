@@ -452,7 +452,8 @@ export interface CarFleet {
 }
 
 export interface CarKit {
-  fleet(parent: THREE.Object3D, max: number, lit: boolean): CarFleet;
+  /** `still` is for parked cars: they are placed once, so the ones out of view can be skipped. */
+  fleet(parent: THREE.Object3D, max: number, lit: boolean, still?: boolean): CarFleet;
   /** One crumpled body, hit at (x, y, z) in the car's own frame. Dispose it when the car goes. */
   wreck(variant: CarVariant, paint: THREE.Color, at: THREE.Vector3, dir: THREE.Vector3, depth: number): { body: THREE.Group; dispose(): void };
   setNight(night: boolean): void;
@@ -511,13 +512,13 @@ export function createCarKit(
     paintMat.metalness = on ? 0.7 : 0.25;
   };
 
-  const fleet = (parent: THREE.Object3D, max: number, lit: boolean): CarFleet => {
+  const fleet = (parent: THREE.Object3D, max: number, lit: boolean, still = false): CarFleet => {
     const layer = (g: THREE.BufferGeometry, m: THREE.Material, count: number, order = 0, colored = false) => {
       const mesh = own(new T.InstancedMesh(g, m, count));
       mesh.frustumCulled = false;
       mesh.count = 0;
       mesh.renderOrder = order;
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      if (!still) mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       if (colored) mesh.setColorAt(0, HEAD);
       parent.add(mesh);
       return mesh;
@@ -598,6 +599,10 @@ export function createCarKit(
         for (const m of all) {
           m.instanceMatrix.needsUpdate = true;
           if (m.instanceColor) m.instanceColor.needsUpdate = true;
+          if (!still) continue;
+          if (!m.count) m.removeFromParent();
+          else m.computeBoundingSphere();
+          m.frustumCulled = true;
         }
       },
     };

@@ -111,15 +111,15 @@ export function coverage(miles: number, radius: number): "inside" | "edge" | "ou
 }
 
 /**
- * What the drive costs, at the shop's own rule of thumb: one dollar for every mile
- * and a half the motorcycle actually moves (it was every three miles until 2026-12-22).
+ * What the drive costs, at the shop's own rule of thumb: one dollar for every two
+ * miles the motorcycle actually moves (the owner set it on 2026-12-22; it was three before).
  *
  * Two fudges are baked in and both are shown in the UI rather than hidden here.
  * `ROAD_FACTOR` exists because a straight line drawn on the map is not a route - the
  * bay has water, hills and one or two freeways between most pairs of towns. The round
  * trip is counted because the motorcycle comes back either way, whether or not the job does.
  */
-export const TRAVEL_MILES_PER_USD = 1.5;
+export const TRAVEL_MILES_PER_USD = 2;
 export const ROAD_FACTOR = 1.2;
 
 export interface TravelEstimate {

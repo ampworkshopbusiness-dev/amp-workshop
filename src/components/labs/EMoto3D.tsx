@@ -450,6 +450,7 @@ function mount(
     g.userData.part = "frame";
     g.visible = false;
     g.position.set(wheelX, axleY, 0);
+    g.userData.rear = wheelX < 0;
     const discGeo = makeDiscGeo(rOut, rIn);
     const ringGeo = new T.TorusGeometry(rOut * 0.86, 0.0035, 6, 36);
     for (const side of [-1, 1]) {
@@ -558,7 +559,18 @@ function mount(
     /* Cooling: fans appear at the motor / controller. */
     fans.visible = mods.cooling > 0;
     /* Aero: wheel discs on both wheels; bodywork stays stock. */
-    for (const g of aeroDiscGroups) g.visible = mods.aero > 0;
+    for (const g of aeroDiscGroups) {
+      g.visible = mods.aero > 0;
+      const fit = built.fits?.[g.userData.rear ? "rear" : "front"];
+      if (!fit) continue;
+      /* On the axle of the wheel it covers, inside that wheel's own rim. */
+      g.position.set(g.userData.rear ? built.rearAxleX : built.frontAxleX, fit.radius, 0);
+      g.scale.set(fit.rimInner / 0.236, fit.rimInner / 0.236, 1);
+    }
+    if (built.fits) {
+      fans.position.y = built.root.position.y;
+      fans.rotation.z = built.root.rotation.z;
+    }
     if (still) paint();
   };
 
@@ -781,7 +793,7 @@ function mount(
     goTo(shotOf(kind, wasHub));
     shotAfter = kind === "motor" && wasHub !== nowHub ? shotOf(kind, nowHub) : null;
     onSwap.current({ kind, choices, step: "loosen", title: job?.title ?? "", detail: job?.detail ?? "" });
-    garage.start(machine.built.root, made.built.root, kind, wasHub, nowHub, choices.lightId === "stock" || before.lightId === "stock");
+    garage.start(machine.built.root, made.built.root, kind, wasHub, nowHub, choices.lightId === "stock" || before.lightId === "stock", choices.wheelId !== before.wheelId || choices.frontWheelId !== before.frontWheelId);
     kick();
   };
   let modsNext: EMotoMods | null = null;

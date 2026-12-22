@@ -54,12 +54,14 @@ export const plateDesigns: CosmeticOption[] = [
 
 export const seatCovers: CosmeticOption[] = [
   { id: "black", label: "Plain black" },
-  { id: "ribbed", label: "Ribbed gripper, black", member: true },
-  { id: "red", label: "Two-tone red", member: true },
-  { id: "blue", label: "Two-tone blue", member: true },
-  { id: "tan", label: "Saddle tan", member: true },
-  { id: "camo", label: "Night camo", member: true },
-  { id: "checker", label: "Checkerboard", member: true },
+  { id: "ribbed", label: "Gripper, black with gray ribs", member: true },
+  { id: "red", label: "Gripper, red with white ribs", member: true },
+  { id: "redrib", label: "Gripper, black with red ribs", member: true },
+  { id: "white", label: "Gripper, white with red ribs", member: true },
+  { id: "blue", label: "Gripper, blue with white ribs", member: true },
+  { id: "tan", label: "Gripper, tan with brown ribs", member: true },
+  { id: "camo", label: "Night camo with black ribs", member: true },
+  { id: "checker", label: "Checkerboard with black ribs", member: true },
 ];
 
 export const batteryCases: CosmeticOption[] = [
@@ -68,8 +70,10 @@ export const batteryCases: CosmeticOption[] = [
 ];
 
 export interface BrakeOption extends CosmeticOption {
-  pistons: 2 | 4;
+  pistons: 2 | 4 | 6;
   rotorMm: number;
+  /** Motorcycle calipers are deeper, with bigger pistons, than bicycle ones. */
+  moto?: boolean;
   /** Ride-only stopping force against stock. A game setting, not a measured distance. */
   power: number;
   /** Caliper body color; left out, it stays black. */
@@ -78,9 +82,32 @@ export interface BrakeOption extends CosmeticOption {
 
 export const brakeSets: BrakeOption[] = [
   { id: "stock", label: "Stock: 2-piston, 203 mm rotors", pistons: 2, rotorMm: 203, power: 1 },
-  { id: "four", label: "4-piston, 203 mm rotors", pistons: 4, rotorMm: 203, power: 1.2, caliper: 0xb3261e },
-  { id: "big", label: "4-piston, 220 mm rotors", pistons: 4, rotorMm: 220, power: 1.3, caliper: 0xc9962b },
+  { id: "mtb160", label: "MTB 2-piston, 160 mm rotors", pistons: 2, rotorMm: 160, power: 0.85, caliper: 0x2a2f37 },
+  { id: "mtb180", label: "MTB 4-piston, 180 mm rotors", pistons: 4, rotorMm: 180, power: 1.1, caliper: 0x8f98a3 },
+  { id: "four", label: "MTB 4-piston, 203 mm rotors", pistons: 4, rotorMm: 203, power: 1.2, caliper: 0xb3261e },
+  { id: "big", label: "MTB 4-piston, 220 mm rotors", pistons: 4, rotorMm: 220, power: 1.3, caliper: 0xc9962b },
+  { id: "six", label: "MTB 6-piston, 220 mm rotors", pistons: 6, rotorMm: 220, power: 1.4, caliper: 0x2563c9 },
+  { id: "moto2", label: "Moto 2-piston, 240 mm rotors", pistons: 2, rotorMm: 240, moto: true, power: 1.35, caliper: 0x1d2127 },
+  { id: "moto4", label: "Moto 4-piston, 260 mm rotors", pistons: 4, rotorMm: 260, moto: true, power: 1.5, caliper: 0xb9c0c9 },
+  { id: "moto6", label: "Moto 6-piston, 270 mm rotors", pistons: 6, rotorMm: 270, moto: true, power: 1.6, caliper: 0xd6a02c },
 ];
+
+/** Rear shock. A ride setting like the brakes: no measured figure and no price behind it. */
+export interface RearShockOption extends CosmeticOption {
+  /** Share of the frame's rear travel it lets through, and what it adds to landings and grip. */
+  travel: number;
+  landing: number;
+  soak: number;
+  hold: number;
+  look: { kind: "coil" | "air"; spring?: number; trim?: number; reservoir?: "piggyback" | "remote" };
+}
+export const rearShocks: RearShockOption[] = [
+  { id: "stock", label: "Stock coil shock", travel: 1, landing: 0, soak: 0, hold: 0, look: { kind: "coil" } },
+  { id: "air", label: "Air shock: light and springy", travel: 0.9, landing: -0.02, soak: 0.04, hold: 0.03, look: { kind: "air", trim: 0xd6a02c } },
+  { id: "piggyback", label: "Coil with piggyback reservoir", travel: 1.12, landing: 0.06, soak: 0.1, hold: 0.02, look: { kind: "coil", spring: 0xc4231c, trim: 0xc4231c, reservoir: "piggyback" } },
+  { id: "remote", label: "Race coil with remote reservoir", travel: 1.2, landing: 0.1, soak: 0.14, hold: 0.05, look: { kind: "coil", spring: 0x2563c9, trim: 0x2563c9, reservoir: "remote" } },
+];
+export const rearShockOf = (id: string | undefined): RearShockOption => rearShocks.find((r) => r.id === id) ?? rearShocks[0];
 
 /** Suspension setup. Like the brakes, these are ride settings with no measured figure behind them. */
 export interface ValvingOption extends CosmeticOption {
@@ -114,8 +141,9 @@ const FINISHES = {
   anodized: { id: "anodized", label: "Anodized", metal: 0.92, rough: 0.3, shine: 0.7 },
   chrome: { id: "chrome", label: "Chrome", metal: 1, rough: 0.05, color: 0xf2f5f8, shine: 1.25 },
   blackout: { id: "blackout", label: "Matte black", metal: 0.05, rough: 0.92, color: 0x0b0c0e },
+  carbon: { id: "carbon", label: "Carbon fiber", metal: 0.35, rough: 0.24, color: 0x23272d, member: true },
 } satisfies Record<string, FinishOption>;
-export const frameFinishes: FinishOption[] = [FINISHES.gloss, FINISHES.powder, FINISHES.chrome, FINISHES.blackout];
+export const frameFinishes: FinishOption[] = [FINISHES.gloss, FINISHES.powder, FINISHES.chrome, FINISHES.blackout, FINISHES.carbon];
 export const wheelFinishes: FinishOption[] = [FINISHES.anodized, FINISHES.gloss, FINISHES.powder, FINISHES.chrome, FINISHES.blackout];
 
 export interface WheelColor extends CosmeticOption {
@@ -175,6 +203,7 @@ export interface Cosmetics {
   wheelFinishId?: string;
   rimColorId?: string;
   spokeColorId?: string;
+  rearShockId?: string;
 }
 
 export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
@@ -191,6 +220,7 @@ export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
   wheelFinishId: wheelFinishes,
   rimColorId: rimColors,
   spokeColorId: spokeColors,
+  rearShockId: rearShocks,
 };
 export const COSMETIC_KEYS = Object.keys(COSMETIC_LISTS) as (keyof Cosmetics)[];
 

@@ -50,6 +50,7 @@ import {
   type Cosmetics,
   frameFinishes,
   looksSetups,
+  rearShocks,
   rimColors,
   spokeColors,
   wheelFinishes,
@@ -96,6 +97,10 @@ const LOOK_ORDER: (keyof Cosmetics)[] = [
   "lightId", "lensId", "plateId", "plateDesignId", "seatId", "caseId",
 ];
 
+/**
+ * One row of the Looks tab: closed, it shows what is on the bike; tapped, it drops its choices.
+ * They share a name, so the browser closes one when another opens.
+ */
 function LookPick({
   kind,
   label,
@@ -108,34 +113,44 @@ function LookPick({
   /** Which rarity list these belong to. */
   kind: string;
   label: string;
-  hint: string;
+  hint?: string;
   items: { id: string; label: string; member?: boolean; color?: number }[];
   value: string;
   unlocked: boolean;
   onPick: (id: string) => void;
 }) {
+  const now = items.find((o) => o.id === value);
+  const dot = (color: number | undefined) =>
+    color === undefined ? null : <i className="look-dot" style={{ background: `#${color.toString(16).padStart(6, "0")}` }} aria-hidden="true" />;
   return (
-    <fieldset className="look-pick">
-      <legend className="lab-fieldgroup-label">{label}</legend>
-      {hint ? <p className="look-pick-hint">{hint}</p> : null}
-      <div className="look-pick-row">
+    <details className="look-drop" name="looks">
+      <summary>
+        <span className="look-drop-label">{label}</span>
+        <span className="look-drop-value">
+          {dot(now?.color)}
+          <span>{now?.label ?? copy.labs.build.panel.looks.custom}</span>
+          {now ? <Rarity tier={rarityOf(kind, now.id)} /> : null}
+        </span>
+      </summary>
+      <div className="look-drop-list">
+        {hint ? <p className="look-pick-hint">{hint}</p> : null}
         {items.map((o) =>
           o.member && !unlocked ? (
-            <Link key={o.id} to="/passes" className="look-chip is-member" aria-label={`${o.label}, ${copy.labs.build.panel.looks.memberTail}`}>
+            <Link key={o.id} to="/passes" className="look-opt is-member" aria-label={`${o.label}, ${copy.labs.build.panel.looks.memberTail}`}>
               <MemberLock size={13} />
-              {o.label}
+              <span>{o.label}</span>
               <Rarity tier={rarityOf(kind, o.id)} />
             </Link>
           ) : (
-            <button key={o.id} type="button" className="look-chip" aria-pressed={o.id === value} onClick={() => onPick(o.id)}>
-              {o.color === undefined ? null : <i className="look-dot" style={{ background: `#${o.color.toString(16).padStart(6, "0")}` }} aria-hidden="true" />}
-              {o.label}
+            <button key={o.id} type="button" className="look-opt" aria-pressed={o.id === value} onClick={() => onPick(o.id)}>
+              {dot(o.color)}
+              <span>{o.label}</span>
               <Rarity tier={rarityOf(kind, o.id)} />
             </button>
           ),
         )}
       </div>
-    </fieldset>
+    </details>
   );
 }
 
@@ -299,6 +314,7 @@ export function BuildLab() {
   const [wheelFinishId, setWheelFinishId] = useLabField("build", "wheelFinishId", wheelFinishes[0].id);
   const [rimColorId, setRimColorId] = useLabField("build", "rimColorId", rimColors[0].id);
   const [spokeColorId, setSpokeColorId] = useLabField("build", "spokeColorId", spokeColors[0].id);
+  const [rearShockId, setRearShockId] = useLabField("build", "rearShockId", rearShocks[0].id);
   const wallet = useWallet();
   const skinEff = ownsSkin(wallet, skinId) ? skinId : "";
   const setLook: Record<keyof Cosmetics, (id: string) => void> = {
@@ -314,10 +330,11 @@ export function BuildLab() {
     wheelFinishId: setWheelFinishId,
     rimColorId: setRimColorId,
     spokeColorId: setSpokeColorId,
+    rearShockId: setRearShockId,
   };
   const looks = useMemo(
-    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId }, unlocked),
-    [lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, unlocked],
+    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, rearShockId }, unlocked),
+    [lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, rearShockId, unlocked],
   );
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
@@ -780,6 +797,16 @@ export function BuildLab() {
               }}
               hint={p.looks.hints.valvingId}
             />
+          <Pick
+              label={p.looks.labels.rearShockId}
+              items={rearShocks.map((r) => ({ id: r.id, label: r.label, tier: rarityOf("rearShockId", r.id) }))}
+              value={looks.rearShockId}
+              onPick={(id) => {
+                setRearShockId(id);
+                setRigHighlight("suspension");
+              }}
+              hint={p.looks.hints.rearShockId}
+            />
         </>
       ),
     },
@@ -790,17 +817,16 @@ export function BuildLab() {
       value: bikeColors.find((c) => c.id === colorEff)?.label,
       body: (
         <>
-          {unlocked ? (
-              <Pick
-                label={p.frameColorLockLabel}
-                items={bikeColors.map((c) => ({ id: c.id, label: c.label, tier: rarityOf("color", c.id) }))}
-                value={colorId}
-                onPick={setColorId}
-                hint="Illustrative finishes for the frame, forks and body parts."
-              />
-            ) : (
-              <MemberBar title={p.frameColorLockLabel} note={p.frameColorLocked} cta={p.looks.unlockCta} />
-            )}
+          <p className="lab-setnote">{p.looks.note}</p>
+          <div className="look-drops">
+            <LookPick
+              kind="color"
+              label={p.frameColorLockLabel}
+              items={bikeColors.map((c) => ({ id: c.id, label: c.label, color: c.frame, member: c.id !== DEFAULT_BIKE_COLOR_ID }))}
+              value={colorEff}
+              unlocked={unlocked}
+              onPick={setColorId}
+            />
             <LookPick
               kind="setup"
               label={p.looks.setups}
@@ -815,7 +841,6 @@ export function BuildLab() {
                 setRigHighlight(null);
               }}
             />
-            <p className="lab-setnote">{p.looks.note}</p>
             {LOOK_ORDER.map((key) => {
               if (key === "lensId" && looks.lightId !== "baja") return null;
               /* Chrome and matte black have one color. */
@@ -836,6 +861,7 @@ export function BuildLab() {
                 />
               );
             })}
+          </div>
             {unlocked ? null : (
               <MemberBar title={p.looks.unlockTitle} note={p.looks.unlockNote} cta={p.looks.unlockCta} />
             )}

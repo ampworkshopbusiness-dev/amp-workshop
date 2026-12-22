@@ -9,8 +9,8 @@ type Three = typeof import("three");
  * at all, only the thunder. `strike` hands back how long the thunder takes to arrive.
  */
 export function createLightning(T: Three, scene: THREE.Scene, opts: { still: boolean }) {
-  const sky = new T.DirectionalLight(0xbfd4ff, 0);
-  scene.add(sky, sky.target);
+  const sky = new T.HemisphereLight(0xbfd4ff, 0x39465c, 0);
+  scene.add(sky);
   const fade = { value: 0 };
   const veil = new T.Mesh(
     new T.PlaneGeometry(2, 2),
@@ -64,8 +64,6 @@ export function createLightning(T: Three, scene: THREE.Scene, opts: { still: boo
         camera.getWorldDirection(ahead).setY(0).normalize().applyAxisAngle(sky.up, (Math.random() - 0.5) * 1.1);
         bolt.position.copy(camera.position).addScaledVector(ahead, far).setY(0);
         bolt.rotation.y = Math.atan2(-ahead.x, -ahead.z);
-        sky.position.copy(bolt.position).setY(150);
-        sky.target.position.copy(camera.position);
         if (!opts.still) draw();
         thunder = far / 160;
       }
@@ -74,7 +72,7 @@ export function createLightning(T: Three, scene: THREE.Scene, opts: { still: boo
       const glow = opts.still || !on ? 0 : Math.min(1, t / 0.05) * Math.exp(-t * 3.4) + 0.35 * Math.max(0, 1 - Math.abs(t - 0.42) / 0.16);
       const lit = glow > 0.01;
       fade.value = glow;
-      sky.intensity = lit ? glow * 2.6 : 0;
+      sky.intensity = lit ? glow * 1.7 : 0;
       veil.visible = lit;
       bolt.visible = lit && t < 0.55;
       boltMat.opacity = Math.min(1, glow * 1.3);
@@ -84,7 +82,7 @@ export function createLightning(T: Three, scene: THREE.Scene, opts: { still: boo
       wait = 0;
     },
     dispose(): void {
-      scene.remove(sky, sky.target, veil, bolt);
+      scene.remove(sky, veil, bolt);
       veil.geometry.dispose();
       veil.material.dispose();
       bolt.geometry.dispose();

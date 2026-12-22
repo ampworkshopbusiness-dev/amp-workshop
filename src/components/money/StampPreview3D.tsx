@@ -26,9 +26,9 @@ import "../../styles/passes.css";
 const MILESTONES: StampMilestone[] = [2, 4, 5];
 const TIERS: StampTier[] = ["free", "monthly", "yearly"];
 const TONES: Record<StampTier, string> = {
-  free: "var(--cyan)",
-  monthly: "var(--volt)",
-  yearly: "var(--violet)",
+  free: "var(--tier-free)",
+  monthly: "var(--tier-monthly)",
+  yearly: "var(--tier-yearly)",
 };
 const SLOTS = 5;
 /** Start with the first milestone reached so the card shows both states at rest. */

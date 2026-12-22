@@ -7,7 +7,7 @@
  */
 import type * as THREE from "three";
 import { copy } from "../../data/copy";
-import { CELLS, cellOf, CHARGES, graphOf, LAB_DEFAULTS, liveAt, POINTS, runLab, type Graph, type GraphId, type LabSettings } from "../../lib/labModel";
+import { CELLS, cellOf, CHARGES, graphOf, LAB_DEFAULTS, liveAt, POINTS, runLab, SAG_OFF, SAG_ON, SAG_SECONDS, SAG_TRIP, type Axis, type Graph, type GraphId, type LabSettings } from "../../lib/labModel";
 import type { Diorama } from "./scenes";
 
 type Three = typeof import("three");
@@ -27,7 +27,7 @@ const VIEWS: Record<LabView, { at: [number, number, number]; w: number; h: numbe
   big: { at: [0, 2.6, -1.3], w: 2.5, h: 1.42, tilt: 0 },
 };
 
-export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLand?: () => void } = {}) {
+export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLand?: () => void; onCell?: () => void } = {}) {
   const scene = new T.Scene();
   scene.background = new T.Color(0x04060b);
   scene.fog = new T.Fog(0x04060b, 6, 17);
@@ -97,19 +97,44 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
     group: THREE.Group;
     mats: { m: THREE.Material; full: number }[];
     parts: { dispose(): void }[];
+    /** Cells, their caps and their charge: one copy each per cell. */
+    cells: THREE.InstancedMesh;
+    tops: THREE.InstancedMesh;
     charge: THREE.InstancedMesh;
-    spots: { x: number; z: number; group: number }[];
+    /** Everything that joins the cells up. It comes off before any cell moves, and goes on last. */
+    joins: THREE.Group;
+    spots: Spot[];
+    scale: number;
     tall: number;
+    /** Seconds since it started coming together, and when its plates go on. */
     age: number;
+    shut: number;
     landed: boolean;
-    left: number;
+    /** Cells that have clicked into place so far. */
+    seated: number;
   }
+  /** One cell. Positions are in the room, so a cell keeps its place when the pack around it is redrawn. */
+  interface Spot {
+    key: string;
+    x: number;
+    z: number;
+    group: number;
+    /** Where it set off from, how big it was drawn there, and how long it waits first. */
+    from: { x: number; y: number; z: number; k: number };
+    now: { x: number; y: number; z: number; k: number };
+    wait: number;
+    move: "drop" | "slide" | "hop" | "leave" | "rest";
+  }
+  const REST_Y = 0.905;
+  const REST_Z = 0.02;
   const m4 = new T.Matrix4();
   const q = new T.Quaternion();
   const v = new T.Vector3();
   const sv = new T.Vector3();
   const tone = new T.Color();
 
+  /** Where a cell belongs, in the room. */
+  const home = (p: Pack, c: Spot) => ({ x: c.x * p.scale, y: 0, z: c.z * p.scale, k: 1 });
   function build(s: LabSettings): Pack {
     const c = cellOf(s.chemId);
     const block = c.id === "sla";
@@ -132,6 +157,7 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
     const { gx, gz, cols, w, d } = best;
     const parts: { dispose(): void }[] = [];
     const mats: Pack["mats"] = [];
+    const joins = new T.Group();
     const keep = <O extends { dispose(): void }>(x: O): O => (parts.push(x), x);
     const skin = (color: number, roughness: number, metalness: number, full = 1) => {
       const m = keep(new T.MeshStandardMaterial({ color, roughness, metalness, transparent: true, opacity: full }));
@@ -144,7 +170,7 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
       const mesh = new T.Mesh(keep(geo), m);
       mesh.position.set(x, y, z);
       mesh.castShadow = true;
-      group.add(mesh);
+      joins.add(mesh);
       return mesh;
     };
     const tray = skin(0x171c25, 0.6, 0.3);
@@ -164,7 +190,10 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
         const i = g % cols;
         return [ox + ((row % 2 ? cols - 1 - i : i) - (cols - 1) / 2) * px, oz - 0.006 + (row - (best.fold - 1) / 2) * s.parallel * pz] as const;
       };
-      for (let g = 0; g < s.series; g++) for (let p = 0; p < s.parallel; p++) spots.push({ x: where(g)[0], z: where(g)[1] + (p - (s.parallel - 1) / 2) * pz, group: g });
+      for (let g = 0; g < s.series; g++) for (let p = 0; p < s.parallel; p++) {
+        const [x, z] = [where(g)[0], where(g)[1] + (p - (s.parallel - 1) / 2) * pz];
+        spots.push({ key: `${n}.${g}.${p}`, x, z, group: g, from: { x: 0, y: 0, z: 0, k: 1 }, now: { x: 0, y: 0, z: 0, k: 1 }, wait: 0, move: "rest" });
+      }
       /* Plates on top join the groups in series, two at a time. The other joins are underneath. */
       const deep = s.parallel * pz * (block ? 0.35 : 0.9);
       for (let g = 0; g < s.series; g += 2) {
@@ -188,22 +217,19 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
     }
     const round = o.small ? 14 : 24;
     const body = block ? box(px - 0.005, h, pz - 0.005) : new T.CylinderGeometry(c.r, c.r, h, round);
-    const cells = keep(new T.InstancedMesh(keep(body), skin(c.wrap, 0.36, 0.15), spots.length));
-    const tops = keep(new T.InstancedMesh(keep(block ? box(px * 0.12, 0.004, px * 0.12) : new T.CylinderGeometry(c.r * 0.45, c.r * 0.5, 0.003, round)), nickel, spots.length));
+    const cells = keep(new T.InstancedMesh(keep(body), keep(new T.MeshStandardMaterial({ color: c.wrap, roughness: 0.36, metalness: 0.15 })), spots.length));
+    const tops = keep(new T.InstancedMesh(keep(block ? box(px * 0.12, 0.004, px * 0.12) : new T.CylinderGeometry(c.r * 0.45, c.r * 0.5, 0.003, round)), keep(new T.MeshStandardMaterial({ color: 0xc3c9d2, roughness: 0.26, metalness: 0.95 })), spots.length));
     const light = keep(new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending }));
-    mats.push({ m: light, full: 0.5 });
     const sleeve = block ? box(px - 0.003, 1, pz - 0.003) : new T.CylinderGeometry(c.r * 1.03, c.r * 1.03, 1, round, 1, true);
     const charge = keep(new T.InstancedMesh(keep(sleeve.translate(0, 0.5, 0)), light, spots.length));
-    spots.forEach((p, i) => {
-      cells.setMatrixAt(i, m4.makeTranslation(p.x, base + h / 2, p.z));
-      tops.setMatrixAt(i, m4.makeTranslation(p.x, base + h + 0.0015, p.z));
-    });
     for (const x of [cells, tops, charge]) x.frustumCulled = false;
     cells.castShadow = true;
-    group.add(cells, tops, charge);
-    group.position.set(0, 0.905, 0.02);
+    group.add(cells, tops, charge, joins);
+    group.position.set(0, REST_Y, REST_Z);
     scene.add(group);
-    return { group, mats, parts, charge, spots, tall: h, age: 0, landed: false, left: 0 };
+    const p: Pack = { group, mats, parts, cells, tops, charge, joins, spots, scale: best.scale, tall: h, age: 0, shut: 0, landed: false, seated: 0 };
+    for (const c of spots) Object.assign(c.now, home(p, c));
+    return p;
   }
   const drop = (p: Pack) => {
     scene.remove(p.group);
@@ -211,6 +237,91 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
   };
   const fade = (p: Pack, k: number) => {
     for (const { m, full } of p.mats) m.opacity = full * k;
+  };
+  /** Moves every cell on by one frame and draws it. Returns how many are in place. */
+  const FALL = 0.3;
+  const place = (p: Pack, level: number, hue: number, wave: (group: number) => number): number => {
+    let seated = 0;
+    p.spots.forEach((c, i) => {
+      const t = p.age - c.wait;
+      const end = home(p, c);
+      const { from, now } = c;
+      if (c.move === "rest") Object.assign(now, end);
+      else if (c.move === "leave") {
+        /* Straight up out of its holder, then gone. */
+        const k = Math.max(0, t / 0.42);
+        now.y = from.y + 0.42 * k * k;
+        now.k = from.k * Math.max(0, 1 - Math.max(0, k - 0.55) / 0.45);
+      } else if (c.move === "drop") {
+        const k = Math.max(0, t / FALL);
+        Object.assign(now, end);
+        now.y = k < 1 ? from.y * (1 - k * k) : 0.018 * Math.abs(Math.sin((t - FALL) * 16)) * Math.exp(-(t - FALL) * 13);
+        now.k = Math.min(1, Math.max(0, t / 0.1));
+        if (k >= 1) seated++;
+      } else {
+        const k = Math.min(1, Math.max(0, t / 0.34));
+        const e = k * k * (3 - 2 * k);
+        now.x = from.x + (end.x - from.x) * e;
+        now.z = from.z + (end.z - from.z) * e;
+        now.k = from.k + (1 - from.k) * e;
+        now.y = from.y * (1 - e) + (c.move === "hop" ? 0.07 * Math.sin(k * Math.PI) : 0);
+      }
+      const s = Math.max(0.0001, now.k);
+      const [x, y, z] = [now.x / p.scale, now.y / p.scale, now.z / p.scale];
+      p.cells.setMatrixAt(i, m4.compose(v.set(x, y + 0.004 + (p.tall / 2) * s, z), q, sv.setScalar(s)));
+      p.tops.setMatrixAt(i, m4.compose(v.set(x, y + 0.004 + (p.tall + 0.0015) * s, z), q, sv));
+      const w = wave(c.group);
+      p.charge.setMatrixAt(i, m4.compose(v.set(x, y + 0.004, z), q, sv.set(s, p.tall * s * Math.min(0.99, Math.max(0.03, level + w)), s)));
+      p.charge.setColorAt(i, tone.setHSL(hue, 0.95, 0.34 + w));
+    });
+    for (const x of [p.cells, p.tops, p.charge]) x.instanceMatrix.needsUpdate = true;
+    if (p.charge.instanceColor) p.charge.instanceColor.needsUpdate = true;
+    return seated;
+  };
+  /**
+   * The new pack takes over cell by cell. A cell both packs have slides to its new spot, one that
+   * is gone lifts out, and a new one drops into the space. Only then do the plates go on.
+   */
+  const rebuild = (old: Pack | null, next: Pack, sameCell: boolean, resized: boolean) => {
+    const had = new Map(old?.spots.filter((c) => c.move !== "leave").map((c) => [c.key, c]) ?? []);
+    const fresh = next.spots.filter((c) => !sameCell || !had.has(c.key));
+    const gap = Math.min(0.06, 0.75 / Math.max(1, fresh.length));
+    const clear = had.size > 0 ? 0.2 : 0;
+    let n = 0;
+    let last = clear;
+    for (const c of next.spots) {
+      const was = sameCell ? had.get(c.key) : undefined;
+      if (was) {
+        had.delete(c.key);
+        c.from = { ...was.now, k: (was.now.k * (old?.scale ?? 1)) / next.scale };
+        c.move = resized ? "hop" : "slide";
+        /* Another capacity is another cell: a ripple runs down the pack. */
+        c.wait = resized ? clear + c.group * 0.03 : was.now.y > 0.002 ? 0 : clear;
+      } else {
+        c.from = { ...home(next, c), y: 0.55, k: 0 };
+        c.move = "drop";
+        c.wait = clear + (sameCell ? 0.14 : 0.34) + n++ * gap;
+      }
+      last = Math.max(last, c.wait);
+      c.now = { ...c.from };
+    }
+    next.shut = last + FALL + 0.16;
+    fade(next, 0);
+    if (!old) return;
+    let k = 0;
+    const out = old.spots.filter((c) => had.has(c.key));
+    const step = Math.min(0.05, 0.4 / Math.max(1, out.length));
+    for (const c of old.spots) {
+      const goes = had.has(c.key);
+      c.from = { ...c.now, k: goes ? c.now.k : 0 };
+      c.now = { ...c.from };
+      c.wait = goes ? 0.12 + (out.length - 1 - k++) * step : 0;
+      c.move = "leave";
+    }
+    old.age = 0;
+    old.shut = 0.12 + out.length * step + 0.45;
+    leaving.push(old);
+    while (leaving.length > 3) drop(leaving.shift()!);
   };
   let pack: Pack | null = null;
   const leaving: Pack[] = [];
@@ -317,6 +428,10 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
   };
 
   let settings = LAB_DEFAULTS;
+  /** How far along the big graph the reading is, 0 to 1. */
+  let sweep = 0;
+  let sweepFrom = 0;
+  let sweepId = "";
   let figures = runLab(settings);
   let graph: Graph = graphOf("ride", settings, figures);
   let runGraph: Graph = graphOf("run", settings, figures);
@@ -329,15 +444,33 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
   let wipeIn = 0;
   let runClock = 0;
 
-  const drawBig = (g: G, s: Screen, t: number) => {
+  /** Real seconds for one pass. A ride and a charge are sped up; a run and a load are close to life. */
+  const sweepAt = (time: number): number => {
+    if (sweepId !== graph.id) {
+      sweepId = graph.id;
+      sweepFrom = time;
+    }
+    if (graph.id === "run") return Math.min(1, runClock / graph.scale.x.to);
+    if (graph.id === "push") return Math.min(1, liveAt(settings, figures, runClock).mph / graph.scale.x.to);
+    const start = graph.id === "ride" ? [0, 0.4, 0.78][Math.max(0, CHARGES.indexOf(settings.charge as never))] : 0;
+    const [pass, hold] = graph.id === "sag" ? [SAG_SECONDS * 0.8, 1] : [14 * (1 - start), 1.6];
+    return Math.min(1, start + ((((time - sweepFrom) % (pass + hold)) / pass) * (1 - start)));
+  };
+  const levelAt = (x: number): number =>
+    graph.id === "ride" ? 1 - x : graph.id === "charge" ? heightAt(graph.lines[0].y, x) : [1, 0.6, 0.22][Math.max(0, CHARGES.indexOf(settings.charge as never))] - 0.03;
+  const drawBig = (g: G, s: Screen) => {
     wipe(g, s);
-    const p = { x: 60, y: 128, w: 880, h: 330 };
-    say(g, w3.graphs[graph.id], 60, 66, 40, "#f2f7ff");
-    say(g, graph.read, 940, 74, 58, TONES.blue, "right", 700);
+    const p = { x: 118, y: 112, w: 830, h: 340 };
+    say(g, w3.graphs[graph.id], 40, 62, 40, "#f2f7ff");
+    say(g, graph.read, 948, 70, 58, TONES.blue, "right", 700);
     grid(g, p);
-    say(g, graph.y, 60, 116, 23, "#93a9c8");
-    say(g, graph.x[0], p.x, p.y + p.h + 34, 25, "#93a9c8");
-    say(g, graph.x[1], p.x + p.w, p.y + p.h + 34, 25, "#93a9c8", "right");
+    /* Every grid line has its number, so the graph can be read and not just watched. */
+    const { x: ax, y: ay } = graph.scale;
+    const mark = (a: Axis, k: number) => (a.from + (a.to - a.from) * k).toFixed(a.digits);
+    for (let i = 0; i <= 4; i++) {
+      say(g, `${mark(ay, i / 4)}${i === 4 ? ` ${ay.unit}` : ""}`, p.x - 10, p.y + p.h * (1 - i / 4) + 8, 23, "#93a9c8", "right");
+      say(g, `${mark(ax, i / 4)}${i === 4 ? ` ${ax.unit}` : ""}`, p.x + (p.w * i) / 4, p.y + p.h + 32, 23, "#93a9c8", i === 0 ? "left" : i === 4 ? "right" : "center");
+    }
     if (ghostAge < 3) {
       g.globalAlpha = 0.3 * (1 - ghostAge / 3);
       ghost.forEach((y) => line(g, p, y, "#9fb4d4", 1, true));
@@ -363,10 +496,24 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
       g.moveTo(x, p.y);
       g.lineTo(x, p.y + p.h);
       g.stroke();
-      if (graph.post.text) say(g, graph.post.text, x + 12, p.y + p.h - 14, 26, TONES.amber);
+      const tag = graph.id === "sag" ? (figures.state === "trips" ? w3.cuts : w3.eases) : graph.post.text;
+      if (tag) say(g, tag, x + 12, p.y + p.h - 14, 26, TONES.amber);
     }
     graph.lines.forEach((l, i) => line(g, p, shown[i], TONES[l.tone], wipeIn, l.dash, graph.lines.length === 1));
-    if (wipeIn >= 1) dot(g, p, shown[0], graph.id === "run" ? Math.min(1, runClock / parseFloat(graph.x[1])) : (t * 0.09) % 1);
+    if (wipeIn >= 1) {
+      /* Between the motor's three limits, the lowest is the one that counts. */
+      const track = graph.id === "push" ? shown[0].map((y, i) => Math.min(y, shown[1][i], shown[2][i])) : shown[0];
+      dot(g, p, track, sweep);
+      const y = heightAt(track, sweep);
+      const words = `${mark(ay, y)} ${ay.unit}, ${mark(ax, sweep)} ${ax.unit}`;
+      type(g, 27, 700);
+      const wide = g.measureText(words).width;
+      const bx = Math.min(p.x + p.w - wide - 24, Math.max(p.x + 6, p.x + p.w * sweep - wide / 2));
+      const by = Math.max(p.y + 4, p.y + p.h * (1 - y) - 58);
+      g.fillStyle = "rgba(4,10,21,.86)";
+      g.fillRect(bx, by, wide + 20, 38);
+      say(g, words, bx + 10, by + 28, 27, "#fff", "left", 700);
+    }
     let x = 60;
     for (const l of graph.lines) {
       const name = w3.keys[l.key as keyof typeof w3.keys];
@@ -415,7 +562,7 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
       say(g, value, x, y + 52, 56, i ? "#fff" : TONES.green, "left", 700);
     });
   };
-  const screens: [Screen, (g: G, s: Screen, t: number) => void][] = [[big, drawBig], [one, drawOne], [two, drawTwo]];
+  const screens: [Screen, (g: G, s: Screen) => void][] = [[big, drawBig], [one, drawOne], [two, drawTwo]];
   let turn = 0;
 
   /* ---- camera ---- */
@@ -425,7 +572,6 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
   const look = { yaw: 0, tilt: 0, zoom: 1 };
   const ray = new T.Raycaster();
 
-  const settle = (p: Pack, y: number) => (p.group.position.y = 0.905 + y);
   const fresh = (s: LabSettings) => [s.chemId, s.series, s.parallel, s.packs, s.cellAh].join();
   const aimAt = (id: GraphId) => {
     const next = graphOf(id, settings, figures);
@@ -446,27 +592,20 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
     camera,
     set(next: LabSettings, id: GraphId) {
       const swap = !pack || fresh(next) !== fresh(settings);
+      const before = settings;
       settings = next;
       figures = runLab(next);
       runGraph = graphOf("run", next, figures);
       aimAt(id);
       if (!swap) return false;
       const first = !pack;
-      /* While a slider is being dragged the battery still in the air is replaced, not stacked. */
-      const from = pack && !pack.landed ? pack.age : 0;
-      if (pack) {
-        if (pack.landed && !o.still) leaving.push(pack);
-        else drop(pack);
-      }
+      const old = pack;
       pack = build(next);
       if (first || o.still) {
-        pack.age = 9;
+        if (old) drop(old);
+        pack.age = 99;
         pack.landed = true;
-      } else {
-        pack.age = Math.min(from, 0.2);
-        fade(pack, 0);
-        settle(pack, 0.9);
-      }
+      } else rebuild(old, pack, before.chemId === next.chemId, before.cellAh !== next.cellAh);
       return !first;
     },
     view(next: LabView) {
@@ -502,27 +641,29 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
       ghostAge += dt;
       wipeIn = still ? 1 : Math.min(1, wipeIn + dt * 1.3);
 
-      if (pack && pack.age < 3) {
+      /* The plates and leads lift off a pack that is being changed, and drop onto the finished one. */
+      if (pack && !pack.landed) {
         pack.age += dt;
-        const fall = pack.age / 0.42;
-        fade(pack, Math.min(1, pack.age / 0.28));
-        if (fall < 1) settle(pack, 0.85 * (1 - fall * fall));
-        else {
-          if (!pack.landed) {
-            pack.landed = true;
-            bang = 0;
-            o.onLand?.();
-          }
-          const b = pack.age - 0.42;
-          settle(pack, 0.05 * Math.abs(Math.sin(b * 13)) * Math.exp(-b * 8));
+        const k = Math.min(1, Math.max(0, (pack.age - pack.shut) / 0.26));
+        fade(pack, Math.min(1, k * 2.5));
+        pack.joins.visible = k > 0;
+        pack.joins.position.y = (0.16 * (1 - k * k)) / pack.scale;
+        if (k >= 1) {
+          pack.landed = true;
+          for (const c of pack.spots) c.move = "rest";
+          bang = 0;
+          o.onLand?.();
         }
       }
       for (let i = leaving.length - 1; i >= 0; i--) {
         const p = leaving[i];
-        p.left += dt / 0.36;
-        fade(p, Math.max(0, 1 - p.left));
-        p.group.position.z = 0.02 - p.left * 0.12;
-        if (p.left < 1) continue;
+        p.age += dt;
+        const k = Math.min(1, p.age / 0.24);
+        fade(p, 1 - k);
+        p.joins.visible = k < 1;
+        p.joins.position.y = (0.14 * k) / p.scale;
+        place(p, 0.6, 0.47, () => 0);
+        if (p.age < p.shut) continue;
         drop(p);
         leaving.splice(i, 1);
       }
@@ -531,24 +672,24 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
       ringMat.opacity = still ? 0 : Math.max(0, 0.7 - bang * 1.5);
       ring.visible = ringMat.opacity > 0;
 
-      /* Each cell glows as high as it is charged. Red means the battery is being pulled under its cutoff. */
+      /* Each cell glows as high as it is charged, and follows the big graph: it drains over a ride,
+         fills on the charger, and turns red when the load pulls it under its cutoff. */
+      sweep = still ? 0 : sweepAt(time);
       if (pack) {
-        const level = [1, 0.6, 0.22][Math.max(0, CHARGES.indexOf(settings.charge as never))];
-        const hue = figures.state === "trips" ? 0.985 : figures.state === "ok" ? 0.47 : 0.1;
-        pack.spots.forEach((p, i) => {
-          const wave = still ? 0 : 0.07 * Math.sin(time * 3.4 - p.group * 0.55);
-          pack!.charge.setMatrixAt(i, m4.compose(v.set(p.x, 0.004, p.z), q, sv.set(1, pack!.tall * Math.min(0.99, Math.max(0.05, level - 0.05 + wave)), 1)));
-          pack!.charge.setColorAt(i, tone.setHSL(hue, 0.95, 0.34 + wave));
-        });
-        pack.charge.instanceMatrix.needsUpdate = true;
-        if (pack.charge.instanceColor) pack.charge.instanceColor.needsUpdate = true;
+        const level = levelAt(sweep);
+        const loaded = graph.id === "sag" && sweep > SAG_ON && sweep < (figures.state === "trips" ? SAG_TRIP : SAG_OFF);
+        const hue = loaded ? (figures.state === "trips" ? 0.985 : 0.1) : graph.id === "ride" && level < 0.2 ? 0.985 : graph.id === "charge" ? 0.38 : 0.47;
+        const pull = still ? 0 : loaded || graph.id === "run" || graph.id === "push" ? 0.07 : 0.025;
+        const seated = place(pack, level, hue, (g) => pull * Math.sin(time * 3.4 - g * 0.55));
+        if (!pack.landed && seated > pack.seated) o.onCell?.();
+        pack.seated = seated;
       }
 
       /* One monitor a frame keeps the drawing cheap; nobody can see the difference. */
       const all = !turn || still;
       for (const [i, [s, draw]] of screens.entries()) {
         if (!s.g || (!all && turn % 3 !== i)) continue;
-        draw(s.g, s, time);
+        draw(s.g, s);
         s.map.needsUpdate = true;
       }
       turn++;

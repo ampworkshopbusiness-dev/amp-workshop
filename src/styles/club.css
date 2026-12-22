@@ -1,0 +1,100 @@
+/*
+ * club.css: membership and the stamp card. Each plan keeps one color everywhere it appears:
+ * blue is free, pink is monthly, amber is yearly.
+ */
+:root { --tier-free: var(--n-blue); --tier-monthly: var(--n-pink); --tier-yearly: var(--n-amber); }
+html[data-theme="light"] { --tier-free: #1f74d1; --tier-monthly: #c9256f; --tier-yearly: #a86400; }
+
+/* ---- thank you ------------------------------------------------------------------- */
+.thanks { position: relative; isolation: isolate; display: grid; gap: 28px; margin-bottom: 28px; padding: clamp(24px, 4vw, 48px); overflow: hidden; border: 1px solid color-mix(in oklab, var(--n-pink) 40%, transparent); border-radius: var(--box-r); background: radial-gradient(60% 120% at 0% 0%, color-mix(in oklab, var(--n-pink) 34%, transparent), transparent 70%), radial-gradient(60% 130% at 100% 0%, color-mix(in oklab, var(--n-amber) 28%, transparent), transparent 68%), radial-gradient(70% 120% at 60% 110%, color-mix(in oklab, var(--n-blue) 36%, transparent), transparent 70%), #0b0f1c; box-shadow: 0 0 60px -22px var(--n-pink); }
+html[data-theme="light"] .thanks { background: radial-gradient(60% 120% at 0% 0%, #ffd3e6, transparent 70%), radial-gradient(60% 130% at 100% 0%, #ffe5b8, transparent 68%), radial-gradient(70% 120% at 60% 110%, #cfe4ff, transparent 70%), #fff; }
+.thanks-words { display: grid; gap: 14px; justify-items: start; }
+.thanks-words > * { margin: 0; }
+html body .awsh-main .thanks h2 { font-size: clamp(38px, 6vw, 68px); line-height: 1; padding-bottom: 0.08em; background: linear-gradient(95deg, #ffd27a, #ff7ab8 45%, #7cc0ff); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+html[data-theme="light"] body .awsh-main .thanks h2 { background-image: linear-gradient(95deg, #a86400, #c9256f 45%, #1f74d1); }
+.thanks-words p { max-width: 58ch; color: var(--text); font-size: 18px; line-height: 1.55; }
+.thanks-plan { padding: 6px 14px; border-radius: 999px; background: linear-gradient(95deg, #ffd27a, #ffb43d); color: #241806; font-weight: 700; font-size: 14px; }
+.thanks-perks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.thanks-perks a { display: grid; align-content: start; gap: 4px; height: 100%; padding: 16px 18px; border: 1px solid color-mix(in oklab, var(--hue) 46%, transparent); border-radius: 16px; background: color-mix(in oklab, var(--hue) 15%, rgb(8 12 22 / 0.72)); color: var(--text); text-decoration: none; transition: background-color 240ms, box-shadow 300ms, translate 300ms var(--move); }
+html[data-theme="light"] .thanks-perks a { background: color-mix(in oklab, var(--hue) 13%, #fff); }
+.thanks-perks a:is(:hover, :focus-visible) { translate: 0 -3px; background: color-mix(in oklab, var(--hue) 26%, rgb(8 12 22 / 0.72)); box-shadow: 0 12px 36px -14px var(--hue); }
+.thanks-perks strong { font-family: var(--font-head); font-size: 21px; line-height: 1.12; color: color-mix(in oklab, var(--hue) 55%, var(--text)); }
+.thanks-perks span { color: var(--text-2); font-size: 15px; line-height: 1.45; }
+.thanks-bolts { position: absolute; inset: 0; z-index: -1; }
+.thanks-bolts svg { position: absolute; opacity: 0.5; filter: drop-shadow(0 0 10px currentColor); animation: thanks-float 7s ease-in-out infinite; }
+@keyframes thanks-float { 50% { translate: 0 -14px; rotate: 14deg; opacity: 0.95; } }
+.thanks.is-small { margin-bottom: 18px; padding: 24px; }
+html body .awsh-main .thanks.is-small h2 { font-size: clamp(30px, 5vw, 42px); }
+
+/* ---- plans --------------------------------------------------------------------------- */
+html body .awsh-main .passes-page .pg-head h1 { background-image: linear-gradient(95deg, var(--text) 20%, var(--tier-monthly) 65%, var(--tier-yearly)); }
+.pc-grid:not(.pc-grid--compact) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pc-card--free { --hue: var(--tier-free); }
+.pc-card--monthly { --hue: var(--tier-monthly); }
+.pc-card--yearly { --hue: var(--tier-yearly); }
+html body .awsh-main .pc-card { border: 1px solid color-mix(in oklab, var(--hue) 48%, transparent); border-radius: var(--box-r); background: linear-gradient(color-mix(in oklab, var(--hue) 20%, transparent), transparent 46%), var(--glass); box-shadow: 0 0 44px -20px var(--hue); }
+html body .awsh-main .pc-card:not(.pc-card--compact) { padding: 24px; }
+html body .awsh-main .pc-card::before { height: 4px; background: linear-gradient(90deg, var(--hue), color-mix(in oklab, var(--hue) 25%, transparent)); opacity: 1; }
+html body .awsh-main .pc-card .pc-kicker { font: 600 14px var(--font-body, inherit); letter-spacing: 0; text-transform: none; color: color-mix(in oklab, var(--hue) 70%, var(--text)); }
+html body .awsh-shell .pc-card .pc-price { color: color-mix(in oklab, var(--hue) 62%, var(--text)) !important; }
+html body .awsh-main .pc-card:not(.pc-card--compact) .pc-price { font-size: 27px; }
+html body .awsh-main .pc-card .pc-includes li::before { color: var(--hue); }
+html body .awsh-main .pc-card.is-yours { box-shadow: 0 0 0 2px var(--hue), 0 0 60px -14px var(--hue); }
+.pc-yours { justify-self: start; padding: 4px 12px; border-radius: 999px; background: var(--hue); color: #10131a; font-size: 14px; font-weight: 700; }
+html[data-theme="light"] .pc-yours { color: #fff; }
+
+/* ---- stamp card ------------------------------------------------------------------------ */
+html body .awsh-main .stamp-page .pg-head h1 { background-image: linear-gradient(95deg, var(--n-blue), var(--n-violet) 40%, var(--n-pink) 68%, var(--n-amber)); }
+html body .awsh-main .stamp-page { display: grid; gap: 28px; }
+html body .awsh-main .stamp-card-face { max-width: none; border: 1px solid color-mix(in oklab, var(--stamp-tone) 60%, transparent); border-radius: 24px; background: radial-gradient(70% 90% at 0% 0%, color-mix(in oklab, var(--stamp-tone) 34%, transparent), transparent 70%), radial-gradient(70% 100% at 100% 100%, color-mix(in oklab, var(--n-violet) 34%, transparent), transparent 72%), #0c1120; box-shadow: 0 0 60px -20px var(--stamp-tone); }
+html[data-theme="light"] body .awsh-main .stamp-card-face { background: radial-gradient(70% 90% at 0% 0%, color-mix(in oklab, var(--stamp-tone) 26%, transparent), transparent 70%), radial-gradient(70% 100% at 100% 100%, #e2d8ff, transparent 72%), #fff; }
+.stamp-card-grid { opacity: 0.35; }
+/* Five slots, five inks. */
+.stamp-slot:nth-child(5n + 1), .stamp3d-slot:nth-child(5n + 1) { --ink: var(--n-blue); }
+.stamp-slot:nth-child(5n + 2), .stamp3d-slot:nth-child(5n + 2) { --ink: var(--n-green); }
+.stamp-slot:nth-child(5n + 3), .stamp3d-slot:nth-child(5n + 3) { --ink: var(--n-violet); }
+.stamp-slot:nth-child(5n + 4), .stamp3d-slot:nth-child(5n + 4) { --ink: var(--n-pink); }
+.stamp-slot:nth-child(5n + 5), .stamp3d-slot:nth-child(5n + 5) { --ink: var(--n-amber); }
+html body .awsh-main .stamp-slot { border-radius: 16px; border-color: color-mix(in oklab, var(--ink) 50%, transparent); background: color-mix(in oklab, var(--ink) 9%, transparent); color: color-mix(in oklab, var(--ink) 40%, var(--text-2)); }
+html body .awsh-main .stamp-slot.is-filled { border-color: transparent; background: linear-gradient(150deg, color-mix(in oklab, var(--ink) 70%, #fff), var(--ink)); color: #0b0f18; box-shadow: 0 10px 30px -12px var(--ink); }
+html body .awsh-main .stamp-slot.is-filled :is(span, .stamp-slot-reward) { color: #0b0f18; }
+html body .awsh-main .stamp-slot :is(.stamp-slot-number, .stamp-slot-label) { font-family: inherit; font-size: 14px; letter-spacing: 0; text-transform: none; }
+html body .awsh-main .stamp-progress { height: 12px; border: 0; border-radius: 99px; background: rgb(127 145 175 / 0.22); }
+html body .awsh-main .stamp-progress > span { border-radius: 99px; background: linear-gradient(90deg, var(--n-blue), var(--n-green), var(--n-violet), var(--n-pink), var(--n-amber)); }
+.stamp-reward:nth-child(3n + 1), .stamp-ladder-item:nth-child(3n + 1), .stamp3d-reward:nth-child(3n + 1) { --ink: var(--n-green); }
+.stamp-reward:nth-child(3n + 2), .stamp-ladder-item:nth-child(3n + 2), .stamp3d-reward:nth-child(3n + 2) { --ink: var(--n-pink); }
+.stamp-reward:nth-child(3n + 3), .stamp-ladder-item:nth-child(3n + 3), .stamp3d-reward:nth-child(3n + 3) { --ink: var(--n-amber); }
+html body .awsh-main :is(.stamp-reward, .stamp-ladder-item) { border: 1px solid color-mix(in oklab, var(--ink) 46%, transparent); border-radius: 16px; background: color-mix(in oklab, var(--ink) 11%, var(--glass)); }
+html body .awsh-main .stamp-reward.is-available { box-shadow: 0 0 34px -14px var(--ink); }
+html body .awsh-main .stamp-reward .stamp-reward-milestone { color: color-mix(in oklab, var(--ink) 72%, var(--text)); }
+html body .awsh-main .stamp-ladder-number { border: 0; border-radius: 12px; background: linear-gradient(150deg, color-mix(in oklab, var(--ink) 65%, #fff), var(--ink)); color: #0b0f18; }
+html body .awsh-main .stamp-code { border: 1px dashed color-mix(in oklab, var(--stamp-tone) 60%, transparent); border-radius: 16px; background: color-mix(in oklab, var(--stamp-tone) 10%, transparent); }
+html body .awsh-main .stamp-code strong { color: color-mix(in oklab, var(--stamp-tone) 60%, var(--text)); }
+html body .awsh-main .stamp-page .stamp-empty { max-width: none; border: 1px solid color-mix(in oklab, var(--n-violet) 46%, transparent); background: radial-gradient(70% 110% at 100% 0%, color-mix(in oklab, var(--n-violet) 28%, transparent), transparent 70%), radial-gradient(60% 90% at 0% 100%, color-mix(in oklab, var(--n-blue) 22%, transparent), transparent 70%), var(--glass); }
+html body .awsh-main .stamp-rules li::marker { color: var(--n-green); }
+.stamp-try { display: grid; gap: 14px; }
+
+/* ---- the card you can stamp on the membership page ---------------------------------------- */
+html body .awsh-main .stamp-preview { border: 1px solid color-mix(in oklab, var(--n-violet) 44%, transparent); border-radius: var(--box-r); background: radial-gradient(60% 90% at 0% 0%, color-mix(in oklab, var(--n-violet) 26%, transparent), transparent 70%), radial-gradient(60% 90% at 100% 100%, color-mix(in oklab, var(--n-pink) 20%, transparent), transparent 70%), var(--glass); }
+html body .awsh-main .stamp3d .stamp3d-card .stamp3d-inner { border-color: color-mix(in oklab, var(--stamp-tone) 62%, transparent); background: radial-gradient(80% 110% at 0% 0%, color-mix(in oklab, var(--stamp-tone) 42%, transparent), transparent 70%), radial-gradient(70% 100% at 100% 100%, color-mix(in oklab, var(--n-violet) 36%, transparent), transparent 74%), #0c1120; box-shadow: 0 24px 60px -26px var(--stamp-tone); }
+html body .awsh-main .stamp3d .stamp3d-card .stamp3d-slot { border-color: color-mix(in oklab, var(--ink) 55%, transparent); color: color-mix(in oklab, var(--ink) 60%, #94a3b8); }
+html body .awsh-main .stamp3d .stamp3d-card .stamp3d-slot.is-on { border-color: transparent; background: linear-gradient(150deg, color-mix(in oklab, var(--ink) 55%, #fff), var(--ink)); box-shadow: 0 0 24px -4px var(--ink); }
+html body .awsh-main .stamp3d .stamp3d-card .stamp3d-slot.is-on .stamp3d-slot-bolt { color: #0b0f18; }
+html body .awsh-main .stamp3d .stamp3d-card .stamp3d-reward { border-color: color-mix(in oklab, var(--ink) 42%, transparent); background: color-mix(in oklab, var(--ink) 11%, rgb(8 12 22 / 0.6)); }
+html body .awsh-main .stamp3d .stamp3d-card .stamp3d-reward.is-on { background: color-mix(in oklab, var(--ink) 30%, rgb(8 12 22 / 0.6)); box-shadow: 0 0 26px -12px var(--ink); }
+html body .awsh-main .stamp3d .stamp3d-card .stamp3d-reward .stamp3d-reward-state { color: color-mix(in oklab, var(--ink) 75%, #fff); }
+html body .awsh-main .stamp3d .stamp3d-card .stamp3d-bar > * { background: linear-gradient(90deg, var(--n-blue), var(--n-green), var(--n-pink), var(--n-amber)); }
+.stamp3d-tab:nth-child(1) { --hue: var(--tier-free); } .stamp3d-tab:nth-child(2) { --hue: var(--tier-monthly); } .stamp3d-tab:nth-child(3) { --hue: var(--tier-yearly); }
+html body .awsh-main .stamp3d-tab .stamp3d-tab-dot { background: var(--hue); }
+html body .awsh-main .stamp3d-tab[aria-pressed="true"] { border-color: var(--hue); background: color-mix(in oklab, var(--hue) 22%, transparent); box-shadow: none; color: var(--text); }
+
+@media (max-width: 900px) { .thanks-perks { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pc-grid:not(.pc-grid--compact) { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .thanks-perks { grid-template-columns: minmax(0, 1fr); gap: 10px; } .thanks-perks a { padding: 14px 16px; } html body .awsh-main .stamp-page .stamp-slot { min-height: 108px; } }
+@media (prefers-reduced-motion: reduce) { .thanks-bolts svg { animation: none; } }
+html:is([data-motion="off"], [data-motion="calm"]) .thanks-bolts svg { animation: none; }
+@media (max-width: 520px) { html body .awsh-main .stamp-page .stamp-slot-label { display: none; } html body .awsh-main .stamp-page .stamp-slot-reward { font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; } }
+html body .awsh-main .stamp3d .stamp3d-btn { border: 0; background: var(--stamp-tone); color: #0b0f18; }
+html body .awsh-main .stamp3d .stamp3d-btn svg { color: inherit; }
+html[data-theme="light"] body .awsh-main .stamp3d .stamp3d-btn { color: #fff; }
+html body .awsh-main .stamp-code { padding: 14px 16px; }
+html body .awsh-main .stamp-try h2 { font-family: var(--font-head); font-size: clamp(24px, 3vw, 30px); line-height: 1.1; }

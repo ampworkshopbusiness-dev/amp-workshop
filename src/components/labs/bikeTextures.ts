@@ -136,44 +136,57 @@ export function plateTexture(T: Three, design: string, windowed: boolean): THREE
 
 /* ---------------------------------------------------------------- seat cover */
 
-/** u runs along the seat (0.5 m per tile), v around it (0.5 is the middle of the top). */
+/** The three colors of a gripper cover: the top, the side panels and the raised ribs. */
+const COVERS: Record<string, { top: string; side: string; rib: number }> = {
+  ribbed: { top: "#1a1c20", side: "#121417", rib: 0x9aa1aa },
+  red: { top: "#a3101f", side: "#7d0c18", rib: 0xeceff2 },
+  redrib: { top: "#1a1c20", side: "#121417", rib: 0xc4231c },
+  white: { top: "#e6e8ea", side: "#cfd3d7", rib: 0xb3171f },
+  blue: { top: "#1c4f9e", side: "#143a76", rib: 0xeceff2 },
+  tan: { top: "#93613a", side: "#7a4e2d", rib: 0x4f311b },
+  camo: { top: "#23272b", side: "#23272b", rib: 0x0d0f11 },
+  checker: { top: "#15181c", side: "#15181c", rib: 0x0d0f11 },
+};
+export const seatCoverOf = (cover: string) => COVERS[cover] ?? COVERS.ribbed;
+
+/**
+ * u runs along the seat (0.5 m per tile), v around it (0.5 is the middle of the top). The top is
+ * a grippy cloth with a small raised grain, the sides are smooth, and a stitched seam joins them.
+ */
 export function seatTexture(T: Three, cover: string): THREE.Texture | null {
   if (cover === "black") return null;
+  const { top, side } = seatCoverOf(cover);
   return texture(
     T,
     (g, n) => {
-      const ribs = (dark: string, light: string, y = 0, h = n) => {
-        for (let x = 0; x < n; x += 32) {
-          fill(g, dark, x, y, 9, h);
-          fill(g, light, x + 9, y, 4, h);
-        }
-      };
-      const seam = (y: number, color: string) => {
-        g.strokeStyle = color;
-        g.lineWidth = 3;
-        g.setLineDash([9, 6]);
-        g.beginPath();
-        g.moveTo(0, y);
-        g.lineTo(n, y);
-        g.stroke();
-        g.setLineDash([]);
-      };
+      const [y0, h] = [n * 0.31, n * 0.38];
       if (cover === "camo") camo(g);
-      else if (cover === "checker") {
+      else {
+        fill(g, side);
+        fill(g, top, 0, y0, n, h);
+      }
+      if (cover === "checker") {
         const s = n / 16;
         for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) fill(g, (r + c) % 2 ? "#d9dde1" : "#15181c", c * s, r * s, s, s);
-      } else if (cover === "ribbed") {
-        fill(g, "#17191d");
-        ribs("#08090b", "#33383f");
-      } else {
-        const side = { red: "#a8201a", blue: "#1e56a8", tan: "#8a5a33" }[cover] ?? "#a8201a";
-        fill(g, side);
-        fill(g, cover === "tan" ? side : "#17191d", 0, n * 0.33, n, n * 0.34);
-        ribs(cover === "tan" ? "#6f4626" : "#08090b", cover === "tan" ? "#a5713f" : "#30353b", n * 0.33, n * 0.34);
       }
-      if (cover !== "checker") {
-        seam(n * 0.33, "#c9ced4");
-        seam(n * 0.67, "#c9ced4");
+      /* The grain: rows of small dimples, each with a lit lower edge. */
+      for (let r = 0; r * 8 < h; r++) {
+        for (let c = 0; c * 8 < n; c++) {
+          const x = c * 8 + (r % 2) * 4;
+          fill(g, "rgba(0,0,0,.3)", x, y0 + r * 8, 4, 3);
+          fill(g, "rgba(255,255,255,.13)", x, y0 + r * 8 + 3, 4, 1.5);
+        }
+      }
+      for (const [y, dir] of [[y0, -1], [y0 + h, 1]] as const) {
+        fill(g, "rgba(0,0,0,.45)", 0, y - 2, n, 5);
+        g.strokeStyle = "rgba(235,238,242,.75)";
+        g.lineWidth = 2;
+        g.setLineDash([8, 6]);
+        g.beginPath();
+        g.moveTo(0, y + dir * 7);
+        g.lineTo(n, y + dir * 7);
+        g.stroke();
+        g.setLineDash([]);
       }
     },
     true,
@@ -287,6 +300,14 @@ export function seatUv(T: Three, g: THREE.BufferGeometry): THREE.BufferGeometry 
 
 /** One tile is 2 m of bike long and 1 m high, laid on from the side. */
 export const skinUv = (T: Three, g: THREE.BufferGeometry) => planarUv(T, g, (x, y) => [(x + 1) / 2, y]);
+
+/** Woven cloth for the whole frame. The tile matches `skinUv`, so the weave stays square. */
+export const carbonTexture = (T: Three): THREE.Texture => {
+  const t = texture(T, (g) => weave(g, 16), true);
+  t.repeat.set(10, 5);
+  t.anisotropy = 8;
+  return t;
+};
 
 /** Prints for the frame and body, unlocked with coins. Null means plain paint. */
 export function skinTexture(T: Three, skin: string): THREE.Texture | null {
