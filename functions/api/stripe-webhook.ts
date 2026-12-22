@@ -9,6 +9,7 @@ import {
   timingSafeEqual,
   type Env,
 } from "../lib";
+import { creditCoins } from "../coins";
 import { confirmationEmail, sendMail, welcomeEmail, type ShopEmail } from "../mail";
 
 /**
@@ -155,8 +156,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const object = event.data.object;
 
   switch (event.type) {
+    case "checkout.session.async_payment_succeeded":
     case "checkout.session.completed": {
       const sessionId = str(object.id);
+      /* A coin pack is a one-time payment: no subscription, and no membership email. */
+      if (str(object.mode) === "payment") {
+        await creditCoins(env, object);
+        break;
+      }
       const subId =
         typeof object.subscription === "string"
           ? object.subscription

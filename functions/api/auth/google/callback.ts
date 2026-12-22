@@ -75,10 +75,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const remembered = await mintGUser(env, { email: identity.email, name: identity.name });
   const who = remembered ? guserCookie(remembered, secure) : "";
 
-  /* A sign-in started from the obstacle course goes back to it. The address is fixed here;
-     the cookie only says yes or no, so it can never send anyone somewhere else. */
-  const toCourse = (request.headers.get("cookie") ?? "").split(/;\s*/).includes(`${BACK_COOKIE}=course`);
-  const landing = (result: string) => `${url.origin}${toCourse ? "/labs/?lab=build&ride=course" : `/account?google=${result}`}`;
+  /* A sign-in started from the race or the coin shop goes back to it. The addresses are fixed
+     here; the cookie only picks between them, so it can never send anyone somewhere else. */
+  const from = (request.headers.get("cookie") ?? "").split(/;\s*/);
+  const back = from.includes(`${BACK_COOKIE}=course`) ? "/labs/?lab=build&ride=course" : from.includes(`${BACK_COOKIE}=build`) ? "/labs/?lab=build" : "";
+  const landing = (result: string) => `${url.origin}${back || `/account?google=${result}`}`;
 
   const found = await subscriptionByEmail(env, identity.email);
 

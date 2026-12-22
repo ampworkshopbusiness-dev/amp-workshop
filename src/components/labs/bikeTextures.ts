@@ -1,6 +1,6 @@
 /**
  * Prints for the bike's looks-only parts, drawn on a canvas so no image is downloaded:
- * fork plate designs, seat covers and the battery case with its brand lettering.
+ * fork plate designs, seat covers and the battery case with its lettering.
  *
  * The model files carry no texture coordinates. `planarUv` lays them on from the shape, one
  * triangle at a time, so a print never smears across the middle of a part.
@@ -282,3 +282,113 @@ export function seatUv(T: Three, g: THREE.BufferGeometry): THREE.BufferGeometry 
     return [x / 0.5, 0.5 + (Math.abs(z) + Math.max(0, top - y)) * side * 1.9];
   });
 }
+
+/* ---------------------------------------------------------------- frame skins */
+
+/** One tile is 2 m of bike long and 1 m high, laid on from the side. */
+export const skinUv = (T: Three, g: THREE.BufferGeometry) => planarUv(T, g, (x, y) => [(x + 1) / 2, y]);
+
+/** Prints for the frame and body, unlocked with coins. Null means plain paint. */
+export function skinTexture(T: Three, skin: string): THREE.Texture | null {
+  const draw = SKINS[skin];
+  return draw ? texture(T, (g, n) => draw(g, n * 2, n), true, 2) : null;
+}
+
+const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const blend = (g: Pen, stops: string[], x: number, y: number) => {
+  const grad = g.createLinearGradient(0, 0, x, y);
+  stops.forEach((c, i) => grad.addColorStop(i / (stops.length - 1), c));
+  g.fillStyle = grad;
+};
+
+const SKINS: Record<string, (g: Pen, w: number, h: number) => void> = {
+  pinstripe: (g, w, h) => {
+    fill(g, "#101317", 0, 0, w, h);
+    for (let x = -h; x < w; x += 64) {
+      g.lineWidth = x % 128 === 0 ? 7 : 3;
+      g.strokeStyle = x % 128 === 0 ? "#d9b45b" : "#8e7434";
+      g.beginPath();
+      g.moveTo(x, h);
+      g.lineTo(x + h, 0);
+      g.stroke();
+    }
+  },
+  tiger: (g, w, h) => {
+    blend(g, ["#ffb02e", "#f0671c"], 0, h);
+    g.fillRect(0, 0, w, h);
+    const r = seeded(11);
+    g.fillStyle = "#15110f";
+    for (let x = 0; x < w; x += 46) {
+      for (const up of [true, false]) {
+        const at = x + r() * 26;
+        const y = up ? 0 : h;
+        const reach = h * (0.32 + r() * 0.26) * (up ? 1 : -1);
+        const wide = 9 + r() * 11;
+        g.beginPath();
+        g.moveTo(at - wide, y);
+        g.quadraticCurveTo(at + 34, y + reach * 0.5, at + 8, y + reach);
+        g.quadraticCurveTo(at + 48, y + reach * 0.45, at + wide, y);
+        g.fill();
+      }
+    }
+  },
+  splatter: (g, w, h) => {
+    fill(g, "#eef1f4", 0, 0, w, h);
+    const r = seeded(29);
+    const inks = ["#ff2e6e", "#18b7ff", "#ffd21f", "#7a35ff", "#19c37d"];
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = inks[i % inks.length];
+      const [x, y, big] = [r() * w, r() * h, 8 + r() * 26];
+      g.beginPath();
+      g.arc(x, y, big, 0, 7);
+      g.fill();
+      for (let k = 0; k < 7; k++) {
+        const a = r() * 6.28;
+        const d = big * (1.1 + r());
+        g.beginPath();
+        g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 2 + r() * big * 0.22, 0, 7);
+        g.fill();
+      }
+    }
+  },
+  circuit: (g, w, h) => {
+    fill(g, "#06201f", 0, 0, w, h);
+    const r = seeded(43);
+    for (let i = 0; i < 74; i++) {
+      let x = Math.floor((r() * w) / 32) * 32;
+      let y = Math.floor((r() * h) / 32) * 32;
+      g.strokeStyle = g.fillStyle = i % 4 ? "#19e3b1" : "#f5e663";
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(x, y, 7, 0, 7);
+      g.fill();
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let k = 0; k < 3; k++) {
+        if (k % 2) y += (r() > 0.5 ? 1 : -1) * 64;
+        else x += 32 + Math.floor(r() * 3) * 32;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+  },
+  sunset: (g, w, h) => {
+    blend(g, ["#2b0b5a", "#a21a8c", "#ff4d6d", "#ffb347"], 0, h);
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(43,11,90,.75)";
+    for (let i = 0; i < 9; i++) g.fillRect(0, h * (0.5 + i * 0.055), w, 3 + i * 1.7);
+  },
+  holo: (g, w, h) => {
+    blend(g, ["#19d3ff", "#8a5cff", "#ff4fc3", "#ffc83d", "#2fe6a0", "#19d3ff", "#8a5cff", "#ff4fc3", "#ffc83d"], w, h * 0.5);
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(255,255,255,.28)";
+    for (let x = -h; x < w; x += 96) {
+      g.beginPath();
+      g.moveTo(x, h);
+      g.lineTo(x + h, 0);
+      g.lineTo(x + h + 26, 0);
+      g.lineTo(x + 26, h);
+      g.fill();
+    }
+  },
+};

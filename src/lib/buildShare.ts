@@ -12,7 +12,7 @@
  * a different bike than the sender saw. A named pack also sets its own series and
  * amp-hours, so the pack shown and the pack simulated can never disagree.
  */
-import {
+import { DEFAULT_TREAD_ID,
   bikeColors,
   batteryPacks,
   buildSeries,
@@ -27,7 +27,7 @@ import { COSMETIC_KEYS, COSMETIC_LISTS, resolveCosmetics } from "../data/cosmeti
 import type { BuildChoices } from "./buildModel";
 
 /** A whole build as it travels in a link: every field except the fixed frame. */
-export type SharedBuild = Required<Omit<BuildChoices, "frameId">>;
+export type SharedBuild = Required<Omit<BuildChoices, "frameId" | "skinId">>;
 
 const toBase64Url = (text: string) =>
   btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -81,7 +81,9 @@ export function decodeBuild(raw: string | null | undefined): SharedBuild | null 
     return null;
   }
 
-  const { m, c, w, fw, s, sp, b, t, col, se, ah, cr, wt, bu, x } = packed;
+  const { m, c, w, fw, s, sp, b, col, se, ah, cr, wt, bu, x } = packed;
+  /* The Moto tread was retired: links made with it open on the default tread. */
+  const t = packed.t === "moto" ? DEFAULT_TREAD_ID : packed.t;
   if (!hasId(motorKits, m)) return null;
   if (!hasId(controllers, c)) return null;
   if (!hasId(wheelChoices, w)) return null;

@@ -11,6 +11,7 @@ import { Library, NotFound } from "../pages/Library";
 import { ErrorCodes } from "../pages/ErrorCodes";
 import { Passes } from "../pages/Passes";
 import { Service } from "../pages/Service";
+import { Requests } from "../pages/Requests";
 import { Reviews } from "../pages/Reviews";
 import { Labs } from "../pages/Labs";
 import { Dev } from "../pages/Dev";
@@ -45,6 +46,7 @@ const PAGES: Record<PageName, ComponentType> = {
   account: Account,
   stamps: Stamps,
   service: Service,
+  requests: Requests,
   reviews: Reviews,
   legal: Legal,
   labs: Labs,

@@ -1123,3 +1123,44 @@
   .ride-root :is(.ride-card, .ride-objectives) { width: min(230px, 66vw); }
 }
 .ride-root :is(h1, h2, h3) { font-family: var(--font-head, inherit); font-weight: 700; }
+
+/* ---- city jobs and coins ---- */
+.ride-obj-head { display: flex; align-items: center; justify-content: space-between; letter-spacing: 0; text-transform: none; }
+.ride-obj { grid-template-columns: minmax(0, 1fr) auto; }
+.ride-obj-bar { grid-column: 1 / -1; }
+.ride-coins { display: inline-flex; align-items: center; gap: 5px; color: #ffd76a; font-variant-numeric: tabular-nums; }
+.ride-coins i { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1b8, #ffc93c 45%, #c98200); }
+.ride-job {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0 12px;
+  max-width: min(340px, calc(100vw - 28px));
+  padding: 8px 16px 8px 12px;
+  border-radius: 14px;
+  background: rgba(8, 11, 16, 0.86);
+  color: #c9d3df;
+  font-size: calc(14px * var(--text-scale));
+  line-height: 1.3;
+  pointer-events: none;
+}
+.ride-job-arrow { grid-row: 1 / 3; display: grid; color: #35f0ff; }
+.ride-job.is-run .ride-job-arrow { color: #ffb020; }
+.ride-job strong { color: #ffffff; }
+.ride-job-meta { display: flex; gap: 12px; font-variant-numeric: tabular-nums; }
+.ride-job-meta b { color: #ffffff; }
+.ride-job-meta b.is-low { color: #ff7a6b; }
+@media (max-width: 1080px) {
+  .ride-job { top: calc(max(14px, env(safe-area-inset-top)) + 58px); left: auto; right: 14px; transform: none; }
+}
+@media (max-width: 560px) {
+  .ride-root:has(.ride-job) .ride-build { display: none; }
+  .ride-job { left: 14px; right: 14px; max-width: none; }
+  .ride-root:has(.ride-job) .ride-objectives { margin-top: 122px; }
+}
+.ride-root .ride-actions .ride-btn-go { background: var(--accent, #60a5fa); color: var(--on-accent, #05070a); }

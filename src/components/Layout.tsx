@@ -435,6 +435,9 @@ export function Layout({ children }: { children: ReactNode }) {
             merely existing. */}
         <div className="awsh-foot-legal">
           <div className="awsh-foot-legal-inner">
+            <Link to="/requests" className="awsh-legal-link">
+              {copy.requests.linkCta}
+            </Link>
             <span className="awsh-legal-lead">{copy.legal.footerLead}</span>
             <Link to="/terms" className="awsh-legal-link">
               {copy.legal.termsLink}

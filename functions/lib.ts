@@ -13,7 +13,7 @@
  */
 export interface KV {
   get(key: string, type: "text", cacheTtl?: number): Promise<string | null>;
-  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  put(key: string, value: string, options?: { expirationTtl?: number; metadata?: unknown }): Promise<void>;
   delete(key: string): Promise<void>;
   /** Only the customer inbox needs listing; content keys are addressed directly. */
   list(opts: {
@@ -72,6 +72,21 @@ export interface Env {
    */
   GMAIL_RELAY_URL?: string;
   GMAIL_RELAY_TOKEN?: string;
+  /**
+   * Google addresses, separated by commas, that get a full membership and unlimited coins
+   * without paying: the shop's own account. Set it as a secret. The address is not written
+   * down anywhere in this repository, because the repository is public.
+   */
+  OWNER_EMAILS?: string;
+}
+
+/**
+ * Only ever ask this about an address Google has verified (`readGUser`). The address on a
+ * member cookie was typed into a checkout form, so anyone could have put this one there.
+ */
+export function isOwner(env: Env, verifiedEmail: string | undefined): boolean {
+  const who = verifiedEmail?.trim().toLowerCase();
+  return Boolean(who) && (env.OWNER_EMAILS ?? "").toLowerCase().split(/[\s,]+/).includes(who as string);
 }
 
 /** Whether Google sign-in can run on this deployment. */
@@ -419,6 +434,8 @@ export const MEMBER_SESSION_RE = /^cs_[A-Za-z0-9_]{10,200}$/;
 
 export const CHECKOUT_PREFIX = "pay:co:";
 export const SUB_PREFIX = "pay:sub:";
+/** `coins:<account>:buy:<session>` and `coins:<account>:skin:<id>`, one key per event. */
+export const COINS_PREFIX = "coins:";
 export const PAY_EVENT_PREFIX = "pay:evt:";
 export const LEAD_PREFIX = "lead:";
 export const STATS_PREFIX = "stat:";

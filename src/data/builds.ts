@@ -1653,12 +1653,11 @@ export interface TireTreadChoice {
   note: string;
 }
 
-export const DEFAULT_TREAD_ID = "moto";
+export const DEFAULT_TREAD_ID = "knobby";
 
 export const tireTreads: TireTreadChoice[] = [
   { id: "knobby", label: "Knobby", factor: 1.45, note: "Tall blocks for dirt and loose ground. The grip is real, and so is the drag." },
   { id: "dual", label: "Dual sport", factor: 1.25, note: "Small knobs with a continuous centre ridge. A compromise that leans toward pavement." },
-  { id: "moto", label: "Moto", factor: 1.2, note: "Block tread in the style of a dirt-bike tire. The default for the e-moto frames." },
   { id: "supermoto", label: "Supermoto", factor: 1.12, note: "Low profile tread, mostly street. The name comes from the motorcycle class, not a marketing claim." },
   { id: "slick", label: "Super slick", factor: 1.0, note: "No tread at all. The least rolling resistance a tire can have, and the least wet-weather grip." },
 ];

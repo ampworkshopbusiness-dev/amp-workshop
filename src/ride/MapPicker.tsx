@@ -4,7 +4,7 @@ import { fetchMembership } from "../lib/membership";
 import { Board } from "./course/Board";
 import { BOUNDS, LAP, pointAt } from "./course/layout";
 
-export type RideMap = "city" | "course";
+export type RideMap = "city" | "course" | "drag";
 
 /** The real lap, so the drawing can never drift from the track. */
 const TRACK = `M${Array.from({ length: Math.floor(LAP / 4) }, (_, i) => {
@@ -63,6 +63,19 @@ export function MapPicker({ onPick, onExit }: { onPick: (map: RideMap) => void; 
             <p>{c.cityBody}</p>
             <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("city")}>
               {c.cityCta}
+            </button>
+          </article>
+          <article className="ride-map">
+            <svg viewBox="0 0 160 84" aria-hidden="true" className="ride-map-art">
+              <path d="M58 84 76 10h8l18 74z" fill="currentColor" opacity=".32" />
+              <path d="M80 84V10" stroke="var(--accent)" strokeWidth="1.6" strokeDasharray="9 7" />
+              <path d="M58 84 76 10M102 84 84 10" stroke="currentColor" strokeWidth="1.6" opacity=".8" />
+              <path d="M66 30v-14h28v14M50 62V34h60v28" fill="none" stroke="var(--accent)" strokeWidth="2.4" />
+            </svg>
+            <h3>{c.dragTitle}</h3>
+            <p>{c.dragBody}</p>
+            <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("drag")}>
+              {c.dragGo}
             </button>
           </article>
           <article className="ride-map">

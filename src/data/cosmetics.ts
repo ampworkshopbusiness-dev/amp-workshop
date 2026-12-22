@@ -1,8 +1,8 @@
 /**
  * Looks-only parts for the bike: headlight, lens, fork plate, seat cover and battery case.
  *
- * None of these change a number on the page. Brakes are the one part here that rides
- * differently: `power` scales the bike's stopping force in the ride only. `member: true` marks a finish that needs a
+ * None of these change a number on the page. Brakes and suspension setup are the parts here
+ * that ride differently, in the ride only. `member: true` marks a finish that needs a
  * membership; the first entry of every list is the free default. Shapes and prints are
  * original drawings: a brand is named in plain letters only, never as a copied logo.
  */
@@ -38,7 +38,7 @@ export const lensColors: LensOption[] = [
 ];
 
 export const forkPlates: CosmeticOption[] = [
-  { id: "race", label: "MotoCutz-style race plate" },
+  { id: "race", label: "Race plate" },
   { id: "shield", label: "Lamp shield" },
   { id: "vented", label: "Vented plate" },
 ];
@@ -82,6 +82,34 @@ export const brakeSets: BrakeOption[] = [
   { id: "big", label: "4-piston, 220 mm rotors", pistons: 4, rotorMm: 220, power: 1.3, caliper: 0xc9962b },
 ];
 
+/** Suspension setup. Like the brakes, these are ride settings with no measured figure behind them. */
+export interface ValvingOption extends CosmeticOption {
+  /** Added to the ride's landing limit, speed kept over a landing, and grip on dirt. */
+  landing: number;
+  soak: number;
+  hold: number;
+  spring: number;
+  damping: number;
+}
+
+export const valvings: ValvingOption[] = [
+  { id: "stock", label: "Stock setup", landing: 0, soak: 0, hold: 0, spring: 150, damping: 13 },
+  { id: "plush", label: "Plush: soft and forgiving", landing: 0.12, soak: 0.22, hold: -0.02, spring: 95, damping: 11 },
+  { id: "race", label: "Race: firm, holds a line", landing: 0.06, soak: 0.12, hold: 0.08, spring: 230, damping: 21 },
+];
+export const valvingOf = (id: string | undefined): ValvingOption => valvings.find((v) => v.id === id) ?? valvings[0];
+
+/** Frame skins, bought with coins. Prices are in `src/config/coins.ts`, by the same id. */
+export const skins: CosmeticOption[] = [
+  { id: "", label: "None: plain paint" },
+  { id: "pinstripe", label: "Gold pinstripe" },
+  { id: "tiger", label: "Tiger" },
+  { id: "splatter", label: "Paint splatter" },
+  { id: "circuit", label: "Live circuit" },
+  { id: "sunset", label: "Neon sunset" },
+  { id: "holo", label: "Hologram" },
+];
+
 /** The build fields these lists fill in. All optional, so older saves and links stay valid. */
 export interface Cosmetics {
   lightId?: string;
@@ -91,6 +119,7 @@ export interface Cosmetics {
   seatId?: string;
   caseId?: string;
   brakeId?: string;
+  valvingId?: string;
 }
 
 export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
@@ -101,6 +130,7 @@ export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
   seatId: seatCovers,
   caseId: batteryCases,
   brakeId: brakeSets,
+  valvingId: valvings,
 };
 export const COSMETIC_KEYS = Object.keys(COSMETIC_LISTS) as (keyof Cosmetics)[];
 

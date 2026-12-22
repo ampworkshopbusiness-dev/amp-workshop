@@ -22,6 +22,7 @@ export type PageName =
   | "stamps"
   | "service"
   | "reviews"
+  | "requests"
   | "labs"
   | "legal"
   | "dev";
@@ -52,6 +53,7 @@ export const ROUTE_DEFS: RouteDef[] = [
    */
   { path: "/reviews", page: "reviews" },
   { path: "/passes", page: "passes" },
+  { path: "/requests", page: "requests" },
   /*
    * The three policy documents share one page component and pick their content from the
    * pathname. They are listed rather than hidden: a customer looking for the refund policy

@@ -16,7 +16,7 @@
  * Colour rules (one mesh, one material, so a colour cannot reach a neighbouring part):
  *  - frame paint (P.frame): `frame`, `fair_medium` (tank cover), `fair_heavy` (tail) only.
  *  - battery case: `battery` (the pack seen through the frame windows) is always black or
- *    carbon fiber, with the pack brand lettered on it.
+ *    carbon fiber, with the shop's name lettered on it.
  *  - lens color: the Baja-style light's lens and LEDs only.
  *  - prints: the fork plate and the seat cover only.
  *  - motor brand colour: `motor_cover` (the round cap) or the hub motor's cap only.
@@ -31,9 +31,9 @@ import type * as THREE from "three";
 import type { BikeMatFactory, BikePalette, BikePart } from "./emotoBuild";
 import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
 import { loadGlbParts } from "./glbParts";
-import { batteryTexture, batteryUv, plateTexture, plateUv, seatTexture, seatUv } from "./bikeTextures";
+import { batteryTexture, batteryUv, plateTexture, plateUv, seatTexture, seatUv, skinTexture, skinUv } from "./bikeTextures";
 import { brakeOf, headlights, lensColors, resolveCosmetics } from "../../data/cosmetics";
-import { batteryPacks } from "../../data/builds";
+import { DEFAULT_TREAD_ID } from "../../data/builds";
 
 /** Canonical bike space used by the shared builder. */
 export const UB_FRONT_X = 0.635;
@@ -44,6 +44,10 @@ export const UB_WHEEL_Y = 0.3175;
 export interface UltraBeeControls {
   /** Brake input 0..1: squeezes the silver brake levers (front lever leads). */
   setBrake(v: number): void;
+  /** Suspension used at each end, in metres: the wheels rise into the bike by this much. */
+  setSuspension(front: number, rear: number): void;
+  /** Speed on the handlebar display. */
+  setDisplay(mph: number): void;
 }
 
 export interface UltraBeeTarget {
@@ -161,6 +165,14 @@ const REQUIRED = [
 const MOTOR_C = [-0.058, 0.393] as const;
 const CONTROLLER_C = [-0.112, 0.762] as const;
 const CHAIN_Z = 0.079;
+/** Swingarm pivot, and the parts that move with each wheel. */
+const SWING_PIVOT = [-0.165, 0.44] as const;
+const FORK_LOW = /^(fork_stanchion|fork_foot|fork_guard|axle_f|caliper_f)/;
+const SWING_PARTS = /^(swingarm|chain_guide|axle_r|caliper_r)/;
+/** Unit vector up the fork, and the top and direction of the shock. */
+const FORK_UP = [-0.425, 0.905] as const;
+const SHOCK_TOP = [-0.07, 0.705] as const;
+const SHOCK_TILT = Math.atan2(0.21, 0.125);
 /** The chain path runs drive -> rear along the bottom, and rolling forward is a negative turn. */
 const CHAIN_DIR = -1;
 
@@ -189,19 +201,7 @@ function makeTread(
     return mesh;
   };
   add(new T.TorusGeometry(major, tube, 12, 56), tireMat).scale.z = half / tube; // carcass
-  if (treadId === "moto") {
-    const n = 24;
-    const knob = new T.BoxGeometry(0.04, 0.046, half * 1.75);
-    track(knob);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const mesh = new T.Mesh(knob, treadMat);
-      mesh.position.set(Math.cos(a) * (outer - 0.012), Math.sin(a) * (outer - 0.012), (i % 2 ? 1 : -1) * half * 0.22);
-      mesh.rotation.z = a + Math.PI / 2;
-      mesh.rotation.y = (i % 2 ? 1 : -1) * 0.18;
-      g.add(mesh);
-    }
-  } else if (treadId === "dual") {
+  if (treadId === "dual") {
     add(new T.TorusGeometry(outer - 0.004, 0.011, 6, 30), treadMat); // centre rib
     const n = 18;
     const knob = new T.BoxGeometry(0.03, 0.022, half * 1.8);
@@ -297,6 +297,17 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   steerRoot.name = "ub_steer_root";
   steerRoot.position.set(-UB_FRONT_X, -UB_WHEEL_Y, 0);
   frontSteer.add(steerRoot);
+  /* Everything that moves with a wheel. The fork legs slide along the fork; the swingarm
+     turns about its pivot, so the group sits there and its parts are shifted back. */
+  const forkLow = new T.Group();
+  steerRoot.add(forkLow);
+  const swing = new T.Group();
+  swing.position.set(SWING_PIVOT[0], SWING_PIVOT[1], 0);
+  root.add(swing);
+  const swingParts = new T.Group();
+  swingParts.position.set(-SWING_PIVOT[0], -SWING_PIVOT[1], 0);
+  swing.add(swingParts);
+  const coils: THREE.Mesh[] = [];
 
   /* 3. Every part with a fixed finish. Wheel parts are stored at the axle position, so they
      are shifted back to spin about the wheel's own centre. */
@@ -341,7 +352,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     const mat = finish(isBody && brakes.caliper !== undefined ? { ...spec, hex: brakes.caliper } : spec, OPEN_SHELLS.has(key));
     /* The seat never takes a highlight or accent colour - its sides stay dark vinyl. */
     if (key === "seat") mat.userData.fixedColor = true;
-    const mesh = meshOf(key, mat, spots[spec.at], spec.part);
+    const mesh = meshOf(key, mat, FORK_LOW.test(key) ? forkLow : SWING_PARTS.test(key) ? swingParts : spots[spec.at], spec.part);
+    if (key === "shock_spring" || key === "shock_shaft") coils.push(mesh);
     if (spec.at === "front" || spec.at === "rear") onWheel(mesh, spec.at === "rear");
     fitBrake(key, mesh);
     /* The fork guards turn with the bars, so they cannot live in the fairing group; they
@@ -382,19 +394,27 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     meshOf("plate", mPlate, steerRoot, "frame", geo);
     meshOf("plate_mount", finish({ part: "frame", ...RUBBER }), steerRoot, "frame", addons.plate_mount);
   }
-  meshOf("display_screen", mats.solid("frame", 0x0a2230, { metalness: 0.25, roughness: 0.12, emissive: 0x1e88b8, emissiveIntensity: 0.55 }), steerRoot, "frame");
+  meshOf("display_screen", mats.solid("frame", 0x0a2230, { metalness: 0.25, roughness: 0.12, emissive: 0x1e88b8, emissiveIntensity: 0.3 }), steerRoot, "frame");
+  const setDisplay = speedScreen(T, target, steerRoot);
 
-  /* 4. Paint: frame, tank cover and tail. */
-  const mPaint = paint("frame", P.frame);
-  meshOf("frame", mPaint, root, "frame");
-  meshOf("fair_medium", mPaint, fairMedium, "frame");
-  meshOf("fair_heavy", mPaint, fairHeavy, "frame");
+  /* 4. Paint: frame, tank cover and tail. A skin is a print laid over the same three parts. */
+  const skinMap = skinTexture(T, choices.skinId ?? "");
+  if (skinMap) target.trackGeometry(skinMap);
+  const mPaint = skinMap ? finish({ part: "frame", hex: 0xffffff, metal: 0.18, rough: 0.34, extra: { map: skinMap } }, true) : paint("frame", P.frame);
+  const painted = (key: string) => {
+    if (!skinMap) return geos[key];
+    const geo = skinUv(T, geos[key]);
+    target.trackGeometry(geo);
+    return geo;
+  };
+  meshOf("frame", mPaint, root, "frame", painted("frame"));
+  meshOf("fair_medium", mPaint, fairMedium, "frame", painted("fair_medium"));
+  meshOf("fair_heavy", mPaint, fairHeavy, "frame", painted("fair_heavy"));
 
   /* 5. Battery: a bigger pack fills more of the space between the frame spars. It only grows
      sideways, so it can never push through the frame. */
-  const named = batteryPacks.find((b) => b.id === choices.batteryId);
   const carbonCase = looks.caseId === "carbon";
-  const caseMap = batteryTexture(T, carbonCase, named?.brand ?? "Custom pack", named?.model ?? `${choices.series}S ${choices.ampHours.toFixed(1)}Ah`);
+  const caseMap = batteryTexture(T, carbonCase, "Amp Workshop", `${choices.series}S ${choices.ampHours.toFixed(1)}Ah`);
   const caseGeo = batteryUv(T, geos.battery);
   target.trackGeometry(caseMap);
   target.trackGeometry(caseGeo);
@@ -449,7 +469,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   ];
 
   /* 8. Tyres: the scanned knobby stays for knobby, a drawn tyre replaces it otherwise. */
-  const treadId = choices.treadId || "moto";
+  const treadId = choices.treadId || DEFAULT_TREAD_ID;
   if (treadId === "knobby") {
     onWheel(meshOf("tire_f", mTire, frontWheel, "wheels"), false);
     onWheel(meshOf("tire_r", mTire, rearWheel, "wheels"), true);
@@ -463,7 +483,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const bb = { x: -0.10, y: 0.40 };
   const drive = isHub ? { x: bb.x, y: bb.y, r: 0.084 } : { x: -0.235, y: 0.42, r: 0.040 };
   const rearR = 0.110;
-  buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, root, () => rearWheel.rotation.z);
+  buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, swingParts, () => rearWheel.rotation.z);
   if (isHub) {
     buildCrank(T, target, bb, CHAIN_Z, mAlloy, mChain, mHardware, root);
   } else {
@@ -614,6 +634,13 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   };
   const leverR = buildLever(1, "ub_lever_front");
   const leverL = buildLever(-1, "ub_lever_rear");
+  const reach = Math.hypot(UB_REAR_X - SWING_PIVOT[0], UB_WHEEL_Y - SWING_PIVOT[1]);
+  const rest = Math.atan2(UB_WHEEL_Y - SWING_PIVOT[1], UB_REAR_X - SWING_PIVOT[0]);
+  /* Spring and shaft shorten along the shock, from its top mount down. */
+  const squash = new T.Matrix4();
+  const tilt = new T.Matrix4().makeTranslation(SHOCK_TOP[0], SHOCK_TOP[1], 0).multiply(new T.Matrix4().makeRotationZ(SHOCK_TILT));
+  const untilt = tilt.clone().invert();
+  for (const c of coils) c.matrixAutoUpdate = false;
   target.registerControls?.({
     setBrake: (v: number) => {
       const b = clamp(v, 0, 1);
@@ -622,7 +649,60 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       leverR.rotation.y = -b * 0.30;
       leverL.rotation.y = b * 0.24;
     },
+    setSuspension: (front, rear) => {
+      forkLow.position.set(FORK_UP[0] * front, FORK_UP[1] * front, 0);
+      frontWheel.position.copy(forkLow.position);
+      const turn = -Math.asin(clamp(rear / reach, 0, 0.5));
+      swing.rotation.z = turn;
+      rearWheel.position.set(SWING_PIVOT[0] + Math.cos(rest + turn) * reach, SWING_PIVOT[1] + Math.sin(rest + turn) * reach, 0);
+      squash.copy(tilt).multiply(new T.Matrix4().makeScale(1 - rear * 1.5, 1, 1)).multiply(untilt);
+      for (const c of coils) c.matrix.copy(squash);
+    },
+    setDisplay,
   });
+}
+
+/** The live speed on the handlebar display. Returns the function that changes the number. */
+function speedScreen(T: Three, target: UltraBeeTarget, parent: THREE.Object3D): (mph: number) => void {
+  const cv = document.createElement("canvas");
+  cv.width = 256;
+  cv.height = 144;
+  const g = cv.getContext("2d");
+  if (!g) return () => {};
+  const map = new T.CanvasTexture(cv);
+  map.colorSpace = T.SRGBColorSpace;
+  const mat = new T.MeshBasicMaterial({ map, toneMapped: false });
+  const geo = new T.PlaneGeometry(0.088, 0.05);
+  for (const o of [map, mat, geo]) target.trackGeometry(o);
+  const mesh = new T.Mesh(geo, mat);
+  mesh.name = "ub_display_speed";
+  mesh.userData.part = "frame";
+  /* The screen leans back towards the rider: its right is the bike's +Z. */
+  const up = new T.Vector3(0.885, 0.466, 0);
+  const right = new T.Vector3(0, 0, 1);
+  const out = new T.Vector3().crossVectors(right, up);
+  mesh.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right, up, out));
+  mesh.position.set(0.3385, 1.123, 0).addScaledVector(out, 0.004);
+  parent.add(mesh);
+  let shown = -1;
+  const show = (mph: number) => {
+    const n = Math.max(0, Math.round(mph));
+    if (n === shown) return;
+    shown = n;
+    g.fillStyle = "#06141c";
+    g.fillRect(0, 0, 256, 144);
+    g.fillStyle = "#e8fbff";
+    g.textAlign = "center";
+    g.textBaseline = "alphabetic";
+    g.font = "700 104px system-ui, sans-serif";
+    g.fillText(String(n), 128, 96);
+    g.font = "600 30px system-ui, sans-serif";
+    g.fillStyle = "#5fd0f2";
+    g.fillText("mph", 128, 132);
+    map.needsUpdate = true;
+  };
+  show(0);
+  return show;
 }
 
 /** A small box mesh helper for runtime-built parts. */

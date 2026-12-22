@@ -12,14 +12,18 @@
  * acceleration, and it shows the same bike model the builder preview uses: the
  * saved frame, tires, battery, motor, controller and colours all load here.
  *
- * The rider picks a map first (MapPicker.tsx): the free-roam city below, or the timed
- * obstacle course in ./course, which has no sandbox and asks for a free account.
+ * The rider picks a map first (MapPicker.tsx): the free-roam city, the drag strip, or the
+ * timed dirt race in ./course, which has no sandbox and asks for a free account.
  *
- * The world is a finite free-roam city (see freeRoam.ts): a fixed street grid with a
- * canal crossed by bridges, a sunken tunnel, a dirt practice lot and a hard city limit.
+ * The city is a finite free-roam world (see freeRoam.ts): a fixed street grid with long
+ * tunnels, a dirt practice lot, jobs and coins, and a hard city limit. The drag strip in
+ * ./drag is a straight sandbox with a computer bike to race.
  * Traffic moves continuously on routes; nothing respawns in view.
  *
- * Wheelie: double-tap throttle at any speed and hold it. Torque from the saved build,
+ * Wheelie: double-tap throttle at any speed and hold it. A bike with enough pull lifts its
+ * own front wheel at full throttle (powerLift) but never past the balance point.
+ *
+ * Double-tap wheelies: Torque from the saved build,
  * the current speed and the bike state decide how far the front lifts; throttle holds
  * or raises it, brake brings it down, and over-rotation loops the bike out.
  * Stoppie: double-tap brake at speed and keep holding it. The rear lifts under a hard,
@@ -51,6 +55,9 @@ import {
   stepRide,
   groundPitch,
   judgeLanding,
+  landingScrub,
+  powerLift,
+  stepShock,
   rideGround,
   stepTip,
   stepWheelie,
@@ -58,12 +65,13 @@ import {
   WHEELIE_LOOP,
   type Tip,
   type BrakeSetup,
+  type Shock,
   type RideSpec,
   type RideState,
   type VerticalState,
 } from "./rideModel";
 import type { FreeWorld } from "./freeRoam";
-import { BELT, CITY_BOUND, FREEWAY_SPAWN, blockIndex, blockPlan, keepCameraInTunnel } from "./city/layout";
+import { CITY_BOUND, blockIndex, blockPlan, keepCameraInTunnel } from "./city/layout";
 import { createRideAudio, type RideAudio } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
 import { copy } from "../data/copy";
@@ -73,14 +81,19 @@ import { Board } from "./course/Board";
 import { bestLap, clockOf, keepBest } from "./course/best";
 import { GATES, START, newRun, pointAt, stepRun } from "./course/layout";
 import { driveCourse } from "./course/physics";
-import { RIVALS, createRivals, playerSpot, rivalPose, stepRivals } from "./course/rivals";
+import { RIVALS, createRivals, knockDown, playerSpot, rivalPose, stepRivals } from "./course/rivals";
 import { createRivalMeshes } from "./course/rivalMeshes";
 import type { CourseWorld } from "./course/world";
+import * as Drag from "./drag/layout";
+import { createBikeFleet } from "./npcBikes";
+import { createMissions, type MissionEvent, type MissionSave, type Missions } from "./city/missions";
+import { createPickups } from "./city/pickups";
+import { earnCoins, useWallet } from "../lib/wallet";
+import { npcBuilds } from "../data/npcBuilds";
 import "../styles/ride.css";
 
 type Three = typeof import("three");
 type CrashKind = "impact" | "car" | "tree" | "boundary" | "water" | "loopout" | "endo" | "wall" | "nosedive" | "flipped" | "hard";
-type SpawnId = "city" | "freeway";
 type TimeOfDay = "night" | "day";
 interface SandboxState {
   /** Game-only top speed override in mph; null follows the saved build. */
@@ -91,19 +104,14 @@ interface SandboxState {
   time: TimeOfDay;
 }
 const SANDBOX_DEFAULT: SandboxState = { speedMph: null, torqueScale: 1, density: 1, time: "night" };
-/* Freeway spawn comes from the city layout (a clear straight of The Belt, facing with the
-   traffic). BELT.y is the deck height: it is passed as the layer hint so the bike lands on
-   the deck, not on the street below it. */
-/* Game-only sandbox caps. 100% torque is the selected build's baseline. */
+/* Game-only sandbox caps. 100% torque is the selected build's baseline. The strip is one long
+   straight, so it can take far more than the streets can. */
 const SANDBOX_SPEED_MIN = 10;
-const SANDBOX_SPEED_MAX = 200;
 const SANDBOX_TORQUE_MIN_PCT = 10;
-const SANDBOX_TORQUE_MAX_PCT = 2000;
+const CAPS = { city: { mph: 200, torque: 2000 }, drag: { mph: 500, torque: 5000 } };
 const clampNum = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const clampSandboxSpeed = (mph: number) =>
-  Number.isFinite(mph) ? Math.round(clampNum(mph, SANDBOX_SPEED_MIN, SANDBOX_SPEED_MAX)) : SANDBOX_SPEED_MAX;
-const clampSandboxTorquePct = (pct: number) =>
-  Number.isFinite(pct) ? Math.round(clampNum(pct, SANDBOX_TORQUE_MIN_PCT, SANDBOX_TORQUE_MAX_PCT)) : 100;
+const clampSpeedTo = (mph: number, max: number) => (Number.isFinite(mph) ? Math.round(clampNum(mph, SANDBOX_SPEED_MIN, max)) : max);
+const clampTorqueTo = (pct: number, max: number) => (Number.isFinite(pct) ? Math.round(clampNum(pct, SANDBOX_TORQUE_MIN_PCT, max)) : 100);
 
 /* ------------------------------------------------------------------ camera collision */
 
@@ -253,19 +261,32 @@ function accentColor(): number {
 
 /* ------------------------------------------------------------------ hud */
 
-interface Hud {
-  dist: number;
-  wheelieBest: number;
-  done: Record<string, boolean>;
+interface DragResult {
+  time: number;
+  trapMph: number;
+  rival: { topMph: number; time: number | null } | null;
 }
 
-const OBJECTIVES: { id: string; title: string }[] = [
-  { id: "dist", title: "Ride 250 m" },
-  { id: "wheelie", title: "Wheelie for 2 s" },
-];
+/** The city's running jobs, as the panel shows them. */
+interface Hud {
+  goals: ReturnType<Missions["objectives"]>;
+  job: { run: boolean; name: string; pay: number; left: number } | null;
+}
 
-const DIST_GOAL = 250;
-const WHEELIE_GOAL = 2;
+/** Whole numbers for counts and metres, one decimal for seconds. */
+const goalNumber = (kind: string, n: number) =>
+  kind === "dist" || kind === "coins" || kind === "jobs" || kind === "tunnels" ? Math.floor(n).toLocaleString("en-US") : n.toFixed(1);
+
+const MISSION_KEY = "amp.ride.city";
+function savedMissions(): MissionSave | undefined {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MISSION_KEY) ?? "null") as MissionSave | null;
+    if (raw && Number.isInteger(raw.round) && raw.round >= 0 && Array.isArray(raw.done)) return raw;
+  } catch {
+    /* Private mode or a torn record: start from the first list. */
+  }
+  return undefined;
+}
 
 /* ------------------------------------------------------------------ component */
 
@@ -287,6 +308,10 @@ function Ride({
   onMaps: () => void;
 }) {
   const isCourse = map === "course";
+  const isDrag = map === "drag";
+  const caps = isDrag ? CAPS.drag : CAPS.city;
+  const clampSandboxSpeed = useCallback((mph: number) => clampSpeedTo(mph, caps.mph), [caps]);
+  const clampSandboxTorquePct = useCallback((pct: number) => clampTorqueTo(pct, caps.torque), [caps]);
   const words = copy.labs.ride;
   /* The course clock: the digits are written straight to the page each frame; React only
      hears about the countdown, gates and the finish. */
@@ -307,12 +332,18 @@ function Ride({
   const speedRef = useRef<HTMLSpanElement | null>(null);
   const [webgl, setWebgl] = useState<"checking" | "ok" | "off">("checking");
   const [ready, setReady] = useState(false);
-  const [sandbox, setSandbox] = useState<SandboxState>(() => (isCourse ? { ...SANDBOX_DEFAULT, time: "day" } : SANDBOX_DEFAULT));
+  const [sandbox, setSandbox] = useState<SandboxState>(() => (isCourse || isDrag ? { ...SANDBOX_DEFAULT, time: "day" } : SANDBOX_DEFAULT));
   const sandboxRef = useRef(sandbox);
   sandboxRef.current = sandbox;
-  const [sandboxOpen, setSandboxOpen] = useState(false);
+  const [sandboxOpen, setSandboxOpen] = useState(isDrag);
+  /* The strip: what the rider picked, and what the last race came to. */
+  const [distance, setDistance] = useState<Drag.DistanceId>("quarter");
+  const [opponent, setOpponent] = useState(true);
+  const dragRef = useRef({ distance, opponent });
+  dragRef.current = { distance, opponent };
+  const [drag, setDrag] = useState<{ phase: Drag.DragPhase; count: number; result: DragResult | null }>({ phase: "free", count: 0, result: null });
   const sandboxDirty =
-    sandbox.speedMph !== null || sandbox.torqueScale !== 1 || sandbox.density !== 1 || sandbox.time !== "night";
+    sandbox.speedMph !== null || sandbox.torqueScale !== 1 || sandbox.density !== 1 || sandbox.time !== (isDrag ? "day" : "night");
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const [cameraMode, setCameraMode] = useState<"third" | "first">("third");
@@ -325,8 +356,12 @@ function Ride({
   const [crash, setCrash] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef(0);
-  const [hud, setHud] = useState<Hud>({ dist: 0, wheelieBest: 0, done: {} });
-  const [traffic, setTraffic] = useState({ peds: 0, cyclists: 0, cars: 0 });
+  const [hud, setHud] = useState<Hud>({ goals: [], job: null });
+  const wallet = useWallet();
+  const arrowRef = useRef<HTMLElement | null>(null);
+  const wayRef = useRef<HTMLElement | null>(null);
+  const gapRef = useRef<HTMLSpanElement | null>(null);
+  const [traffic, setTraffic] = useState({ cyclists: 0, cars: 0 });
   const [muted, setMuted] = useState<boolean>(() => {
     try {
       return localStorage.getItem("amp.ride.muted") === "1";
@@ -392,14 +427,6 @@ function Ride({
     lastBrakeTap.current = now;
   }, []);
 
-  /* Spawn choice: city start (the default) or the freeway deck. A change asks the 3D
-     loop to move the bike there; it holds the controls until the road is ready. */
-  const [spawnId, setSpawnId] = useState<SpawnId>("city");
-  const spawnReqRef = useRef<SpawnId | null>(null);
-  const [spawning, setSpawning] = useState(false);
-  const spawningRef = useRef(false);
-  spawningRef.current = spawning;
-
   /* Balance meter: DOM refs so the 3D loop can update it every frame without a React render. */
   const wheelieRef = useRef<HTMLDivElement | null>(null);
   const wheelieFillRef = useRef<HTMLElement | null>(null);
@@ -464,7 +491,7 @@ function Ride({
         if (!e.repeat) togglePause();
         return;
       }
-      if (isCourse && (k === "r" || k === "R")) {
+      if ((isCourse || isDrag) && (k === "r" || k === "R")) {
         e.preventDefault();
         if (!e.repeat) restartRef.current = true;
         return;
@@ -520,7 +547,7 @@ function Ride({
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [togglePause, toggleMute, noteThrottleTap, noteBrakeTap, isCourse]);
+  }, [togglePause, toggleMute, noteThrottleTap, noteBrakeTap, isCourse, isDrag]);
 
   /* Three.js scene: created only when WebGL exists, torn down completely on exit. */
   useEffect(() => {
@@ -594,6 +621,10 @@ function Ride({
           const mod = await import("./course/world");
           if (disposed) return;
           world = courseWorld = mod.createCourseWorld(T, scene, { accent });
+        } else if (isDrag) {
+          const mod = await import("./drag/world");
+          if (disposed) return;
+          world = mod.createDragWorld(T, scene);
         } else {
           const mod = await import("./freeRoam");
           if (disposed) return;
@@ -609,9 +640,11 @@ function Ride({
       }
 
       /* Game audio: synthesized, starts from this launch gesture, muted state remembered. */
-      /* The course has no buildings for the camera to stay out of. */
-      const clearT: typeof camClearT = isCourse ? () => 1 : camClearT;
-      const pushOut: typeof camPushOut = isCourse ? (x, z) => ({ x, z }) : camPushOut;
+      /* Only the city has buildings for the camera to stay out of. */
+      const inCity = !isCourse && !isDrag;
+      const clearT: typeof camClearT = inCity ? camClearT : () => 1;
+      const pushOut: typeof camPushOut = inCity ? camPushOut : (x, z) => ({ x, z });
+      const bound = inCity ? CITY_BOUND - 1 : Infinity;
 
       const audio = createRideAudio();
       audioRef.current = audio;
@@ -880,8 +913,8 @@ function Ride({
       let raf = 0;
       let wheeliePitch = 0;
       let wheelieRate = 0;
+      let powerUp = false;
       let wheelieCur = 0;
-      let wheelieBest = 0;
       let wheelieWasUp = false;
       /* Nose-up angle from the ground or from flying through the air, and its rate. */
       let tip: Tip = { angle: 0, rate: 0 };
@@ -894,6 +927,12 @@ function Ride({
          back to 1 after touchdown so the throttle returns without a speed jump. */
       let stoppieDrive = 1;
       let frontSpin = 0;
+      /* Fork and shock: share of travel used, and the speed and climb they last saw. */
+      let fork: Shock = { x: 0.2, v: 0 };
+      let shock: Shock = { x: 0.2, v: 0 };
+      let lastSpeed = 0;
+      let lastVy = 0;
+      let pull = 0;
       let puffClock = 0;
       let burnoutNow = false;
       const WHEELBASE = Math.abs(built.frontAxleX - built.rearAxleX) || 1.27;
@@ -906,9 +945,8 @@ function Ride({
       let invuln = 0;
       let hudClock = 0;
       let nextSlide = 0;
-      let spawnHold = 0;
-      let pendingSpawnId: SpawnId = "city";
-      const doneObj: Record<string, boolean> = {};
+      const missions = inCity ? createMissions({ topMps: spec.topSpeedMps, save: savedMissions() }) : null;
+      const pickups = missions ? createPickups(T, scene) : null;
 
       /* Crash state: the bike tumbles by itself (no rider avatar), then respawns. */
       let crashing = false;
@@ -945,11 +983,24 @@ function Ride({
       };
       window.addEventListener("resize", onResize);
 
-      const complete = (id: string) => {
-        if (doneObj[id]) return;
-        doneObj[id] = true;
-        const obj = OBJECTIVES.find((o) => o.id === id);
-        if (obj) showToast(`Objective complete: ${obj.title}`);
+      const onMission = (e: MissionEvent) => {
+        const c = words.city;
+        if (e.kind === "coin") {
+          earnCoins(1);
+          audio.chime();
+        } else if (e.kind === "objective") {
+          earnCoins(e.objective.reward);
+          showToast(`${c.goalDone}${c.goals[e.objective.kind]}. +${e.objective.reward}${c.coinsTail}`);
+          try {
+            if (missions) localStorage.setItem(MISSION_KEY, JSON.stringify(missions.save()));
+          } catch {
+            /* Not saved in private mode. */
+          }
+        } else if (e.kind === "picked") showToast(`${c.picked}${e.to}: ${e.seconds} s`);
+        else if (e.kind === "delivered") {
+          earnCoins(e.pay);
+          showToast(`${c.delivered}${e.to}. +${e.pay}${c.coinsTail}`);
+        } else showToast(c.late);
       };
 
       const CRASH_COPY: Record<CrashKind, string> = {
@@ -1218,6 +1269,86 @@ function Ride({
       };
       courseWorld?.setNextGate(0);
 
+      /* ---------------- the drag strip */
+      let strip = Drag.newDragRun(Drag.metersOf("quarter"));
+      let foe: Drag.DragRival | null = null;
+      const foeDesign = Math.floor(Math.random() * npcBuilds.length);
+      const foeBike = isDrag ? createBikeFleet(T, scene, [{ choices: npcBuilds[foeDesign] }], 1) : null;
+      const foeAt = new T.Matrix4();
+      const foeTurn = new T.Quaternion();
+      const startDrag = () => {
+        const pick = dragRef.current;
+        strip = Drag.newDragRun(Drag.metersOf(pick.distance), "count");
+        foe = pick.opponent ? Drag.newDragRival(strip.meters) : null;
+        countShown = 3;
+        relocate(Drag.START.x, Drag.START.z, Drag.START.yaw);
+        testHold = 0;
+        if (clockRef.current) clockRef.current.textContent = clockOf(0);
+        setSandboxOpen(false);
+        setDrag({ phase: "count", count: 3, result: null });
+        if (foe) showToast(`${words.dragRivalBefore}${foe.topMph} mph`);
+      };
+      const drawFoe = (dt: number) => {
+        if (!foeBike) return;
+        if (!foe) {
+          foeBike.place(0, 0, null);
+          foeBike.commit();
+          return;
+        }
+        const over = Math.min(1.25, foe.down * 5);
+        const nose = foe.down || foe.finish !== null ? 0 : Math.min(0.5, powerLift(foe.accel, foe.speed, foe.topMph * MPH_TO_MPS));
+        foeSpin -= (foe.speed * dt) / WHEEL_R;
+        foeTurn.setFromEuler(new T.Euler(over, Math.PI / 2, 0, "YZX"));
+        /* The nose comes up about the rear axle, not the middle of the bike. */
+        foeAt.makeTranslation(-Drag.LANE_X, 0.02 + over * 0.14, -foe.s).multiply(new T.Matrix4().makeRotationFromQuaternion(foeTurn));
+        foeAt.multiply(new T.Matrix4().makeTranslation(-0.635, 0, 0)).multiply(new T.Matrix4().makeRotationZ(nose)).multiply(new T.Matrix4().makeTranslation(0.635, 0, 0));
+        foeBike.place(0, 0, foeAt, foeSpin);
+        foeBike.commit();
+      };
+      let foeSpin = 0;
+      let foeTold = false;
+      const runDrag = (dt: number) => {
+        const s = -state.z;
+        const event = Drag.stepDrag(strip, s, state.speedMps, dt);
+        if (strip.phase === "count") {
+          const left = Math.ceil(strip.count);
+          if (left !== countShown) {
+            countShown = left;
+            setDrag((d) => ({ ...d, count: left }));
+          }
+        } else if (strip.phase !== "free") {
+          strip.after = (strip.after ?? 0) + (strip.phase === "done" ? dt : 0);
+          if (foe) Drag.stepDragRival(foe, strip.meters, strip.time + (strip.after ?? 0), dt);
+          if (clockRef.current) clockRef.current.textContent = clockOf(strip.time);
+        }
+        drawFoe(dt);
+        if (gapRef.current) {
+          const gap = foe && strip.phase === "run" ? Math.round(foe.s - s) : 0;
+          gapRef.current.textContent = gap ? `${Math.abs(gap)}${gap > 0 ? words.dragAhead : words.dragBehind}` : "";
+        }
+        if (event === "go") {
+          foeTold = false;
+          setDrag((d) => ({ ...d, phase: "run", count: 0 }));
+          showToast(words.go);
+        }
+        if (foe && foe.down > 0 && !foeTold && strip.phase === "run") {
+          foeTold = true;
+          showToast(words.dragRivalDown);
+        }
+        host.dataset.drag = `${strip.phase},${s.toFixed(0)},${strip.time.toFixed(2)}`;
+        if (event === "finish") {
+          const rival = foe ? { topMph: foe.topMph, time: foe.finish } : null;
+          setDrag({ phase: "done", count: 0, result: { time: strip.time, trapMph: mphOf(strip.trap), rival } });
+        }
+        if (s > Drag.STRIP_LENGTH - 260) {
+          /* Out of road: back to the line. */
+          strip = Drag.newDragRun(strip.meters);
+          relocate(Drag.START.x, Drag.START.z, Drag.START.yaw);
+          setDrag((d) => (d.result ? d : { phase: "free", count: 0, result: null }));
+          showToast(words.dragEnd);
+        }
+      };
+
       if (rideTestOn) {
         (window as unknown as { __rideTest?: unknown }).__rideTest = {
           place: (x: number, z: number, yaw: number, hintY?: number) => {
@@ -1232,7 +1363,7 @@ function Ride({
             speed: state.speedMps,
             grounded: vert.grounded,
             crash: crashing,
-            hold: spawnHold > 0 || testHold > 0,
+            hold: testHold > 0,
             surface: host.dataset.surface || "",
           }),
           near: (x: number, z: number, r: number) => world.trafficNear(x, z, r),
@@ -1246,8 +1377,7 @@ function Ride({
         bikeRoot.position.set(state.x - fx * REAR_ABS, vert.y + 0.02, state.z - fz * REAR_ABS);
         bikeRoot.rotation.set(0, -state.yaw, 0);
         world.update(state.x, state.z, 0);
-        host.dataset.traffic = `${world.trafficCounts.peds},${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
-        host.dataset.spawn = "city";
+        host.dataset.traffic = `${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
         host.dataset.spawnReady = "1";
         host.dataset.slide = "0.00";
       }
@@ -1287,72 +1417,7 @@ function Ride({
         if (restartRef.current) {
           restartRef.current = false;
           if (isCourse) restartCourse();
-        }
-
-        /* ---------------- spawn request: move the bike, hold control until the road is
-           built around it. The chunk mesh and collision for the new area are created by
-           world.update before the controls unlock. */
-        if (spawnReqRef.current) {
-          const id = spawnReqRef.current;
-          spawnReqRef.current = null;
-          pendingSpawnId = id;
-          const sp = id === "freeway" ? FREEWAY_SPAWN : world.spawn;
-          const spHint = id === "freeway" ? BELT.y : 0.5;
-          crashing = false;
-          setCrash(null);
-          host.dataset.crash = "";
-          keysRef.current = { up: false, down: false, left: false, right: false };
-          touchRef.current = { throttle: false, brake: false, left: false, right: false };
-          wheeliePitch = 0;
-          wheelieRate = 0;
-          wheelieWasUp = false;
-          stoppiePitch = 0;
-          stoppieRate = 0;
-          stoppieWasUp = false;
-          stoppieHoldSpeed = 0;
-          stoppieDrive = 1;
-          stoppieRef.current = false;
-          nextSlide = 0;
-          state.speedMps = 0;
-          state.leanRad = 0;
-          state.headingRad = 0;
-          state.slideRad = 0;
-          state.brakeBuild = 0;
-          state.coastBlend = 0;
-          state.x = sp.x;
-          state.z = sp.z;
-          state.yaw = sp.yaw;
-          safe = { x: sp.x, z: sp.z, yaw: sp.yaw };
-          safeClock = 0;
-          vert = createVerticalState(world.heightAt(sp.x, sp.z, spHint));
-          safeHintY = spHint;
-          skidHasLast = false;
-          const sfx = Math.sin(sp.yaw);
-          const sfz = -Math.cos(sp.yaw);
-          bikeRoot.position.set(sp.x - sfx * REAR_ABS, vert.y + 0.02, sp.z - sfz * REAR_ABS);
-          bikeRoot.rotation.set(0, -sp.yaw, 0);
-          bikeRoot.quaternion.setFromEuler(bikeRoot.rotation);
-          world.update(sp.x, sp.z, elapsed);
-          host.dataset.pos = `${Math.round(sp.x)},${Math.round(sp.z)}`;
-          host.dataset.yaw = sp.yaw.toFixed(3);
-          host.dataset.spawn = id;
-          host.dataset.spawnReady = "0";
-          host.dataset.stoppie = "0.00";
-          host.dataset.slide = "0.00";
-          host.dataset.wheelie = "0.00";
-          host.dataset.speed = "0.00";
-          spawnHold = 0.5;
-          invuln = 1.6;
-          camInit = false;
-          setSpawning(true);
-        }
-        if (spawnHold > 0) {
-          spawnHold = Math.max(0, spawnHold - dt);
-          if (spawnHold <= 0) {
-            host.dataset.spawnReady = "1";
-            setSpawning(false);
-            showToast(pendingSpawnId === "freeway" ? "On the freeway - keep to the right lane" : "Back at the city start");
-          }
+          if (isDrag) startDrag();
         }
 
         /* ---------------- crash branch: tumble, then respawn */
@@ -1373,6 +1438,7 @@ function Ride({
           crashT += dt;
           /* A crash costs its time: the clock keeps going. */
           if (isCourse) runCourse(dt);
+          if (isDrag) runDrag(dt);
           stepBody(bikeBody, 0.24, dt, 1.4);
           bikeRoot.position.copy(bikeBody.pos);
           bikeRoot.quaternion.copy(bikeBody.quat);
@@ -1388,8 +1454,8 @@ function Ride({
           if (cameraRef.current === "first") {
             /* First person crash: hold a steady low view along the last heading; no swing.
                The view point is pulled in front of any wall behind the bike. */
-            const fpX = clampNum(bikeBody.pos.x - crashFw.x * 1.2, -CITY_BOUND + 1, CITY_BOUND - 1);
-            const fpZ = clampNum(bikeBody.pos.z - crashFw.z * 1.2, -CITY_BOUND + 1, CITY_BOUND - 1);
+            const fpX = clampNum(bikeBody.pos.x - crashFw.x * 1.2, -bound, bound);
+            const fpZ = clampNum(bikeBody.pos.z - crashFw.z * 1.2, -bound, bound);
             const tClear = clearT(bikeBody.pos.x, bikeBody.pos.z, fpX, fpZ, 0.35);
             const fpSafe = pushOut(
               bikeBody.pos.x + (fpX - bikeBody.pos.x) * tClear,
@@ -1419,8 +1485,8 @@ function Ride({
             camPos.lerp(crashCamBase, 1 - Math.exp(-dt * 4.5));
             camLook.lerp(crashLook, 1 - Math.exp(-dt * 8));
           }
-          const crashWantX = clampNum(camPos.x, -CITY_BOUND + 1, CITY_BOUND - 1);
-          const crashWantZ = clampNum(camPos.z, -CITY_BOUND + 1, CITY_BOUND - 1);
+          const crashWantX = clampNum(camPos.x, -bound, bound);
+          const crashWantZ = clampNum(camPos.z, -bound, bound);
           const crashClear = clearT(bikeBody.pos.x, bikeBody.pos.z, crashWantX, crashWantZ, 0.4);
           const crashSafe = pushOut(
             bikeBody.pos.x + (crashWantX - bikeBody.pos.x) * crashClear,
@@ -1441,8 +1507,8 @@ function Ride({
         const keys = keysRef.current;
         const touch = touchRef.current;
         /* Controls stay locked while a spawn is handing over the road. */
-        const finished = isCourse && run.phase === "done";
-        const holdControls = spawnHold > 0 || testHold > 0 || (isCourse && run.phase === "count");
+        const finished = (isCourse && run.phase === "done") || (isDrag && strip.phase === "done");
+        const holdControls = testHold > 0 || (isCourse && run.phase === "count") || (isDrag && strip.phase === "count");
         const input = {
           throttle: !holdControls && !finished && (keys.up || touch.throttle) ? 1 : 0,
           brake: finished || (!holdControls && (keys.down || touch.brake)) ? 1 : 0,
@@ -1485,8 +1551,13 @@ function Ride({
         const rearRaised = stoppieWasUp || stoppiePitch > 0.015 || stoppieKick;
         if (rearRaised) stoppieDrive = 0;
         else if (stoppieDrive < 1) stoppieDrive = Math.min(1, stoppieDrive + dt * 4);
-        const driveInput = stoppieDrive < 1 ? { ...input, throttle: input.throttle * stoppieDrive } : input;
+        const driveInput = { ...input, throttle: input.throttle * stoppieDrive };
         const underfoot = host.dataset.surface;
+        if (isDrag) {
+          /* Dead straight: the bars do less as speed builds, and the bike lines itself up again. */
+          driveInput.steer = input.steer / (1 + (state.speedMps / 18) ** 2);
+          if (!input.steer) state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw)) * Math.exp(-dt * 2.2);
+        }
         const next = stepRide(state, driveInput, specNow, dt, setupNow.id, {
           loose: underfoot === "dirt" || underfoot === "grass",
           grounded: vert.grounded,
@@ -1498,6 +1569,7 @@ function Ride({
         host.dataset.brake = next.brakeBuild.toFixed(2);
         /* Squeeze the silver levers on the real bike with the brake input. */
         built.setBrake(Math.min(1, next.brakeBuild * input.brake));
+        built.setDisplay(mphOf(s));
 
         /* ---------------- wheelie: double-tap throttle at any speed, then balance.
            The kick and the sustained lift both fall off as speed rises: a strong build
@@ -1505,11 +1577,12 @@ function Ride({
         if (launchRef.current > 0 && performance.now() - launchRef.current < 320) {
           launchRef.current = 0;
           const speedLift = Math.max(0, 1 - s / (12 + capNow * 34));
-          if (wheeliePitch < 0.06 && vert.grounded && !crashing) {
+          if ((wheeliePitch < 0.06 || powerUp) && vert.grounded && !crashing) {
             if (capNow > 0.18 && speedLift > 0.12) {
               /* Enough effective launch torque at this speed: kick the front wheel up. */
               wheelieRate += (0.75 + capNow * 0.55) * (0.4 + 0.6 * speedLift);
               wheelieWasUp = true;
+              powerUp = false;
               host.dataset.launch = "up";
             } else if (capNow <= 0.18) {
               /* Weak build: a small nose lift only, then normal acceleration. */
@@ -1527,7 +1600,19 @@ function Ride({
             host.dataset.launch = "missed";
           }
         }
-        if (wheeliePitch > 0.001 || wheelieRate > 0.001) {
+        /* Power wheelie: a hard enough pull floats the front with no double-tap. Shutting the
+           throttle or touching the brake hands it back to the normal, fast drop. */
+        const float =
+          vert.grounded && input.throttle > 0.9 && input.brake < 0.1 && stoppiePitch < 0.05
+            ? powerLift(aNow, s, specNow.topSpeedMps)
+            : 0;
+        if (float > 0.03 && (powerUp || wheeliePitch < 0.06) && !(wheelieRate > 0.1 && !powerUp)) {
+          powerUp = true;
+          wheelieWasUp = true;
+          wheelieRate += ((float - wheeliePitch) * 16 - wheelieRate * 6.5) * dt;
+          wheeliePitch = Math.max(0, wheeliePitch + wheelieRate * dt);
+        } else if (wheeliePitch > 0.001 || wheelieRate > 0.001) {
+          powerUp = false;
           /* A balancing act, not a pose: see stepWheelie. */
           const w = stepWheelie({ angle: wheeliePitch, rate: wheelieRate }, input.throttle, input.brake, s, capNow, dt);
           wheeliePitch = w.angle;
@@ -1550,7 +1635,6 @@ function Ride({
         }
         if (wheeliePitch > 0.3) {
           wheelieCur += dt;
-          if (wheelieCur > wheelieBest) wheelieBest = wheelieCur;
         } else if (wheeliePitch <= 0.02) {
           wheelieCur = 0;
         }
@@ -1584,8 +1668,11 @@ function Ride({
              the balance on purpose: W cannot drive the bike or push the rear down while
              the trick is held; easing the brake is what sets it down. */
           const spd = clampNum((Math.max(s, stoppieHoldSpeed) - 2) / 8, 0, 1);
-          const rise = input.brake * (0.85 + setupNow.stoppie * 0.8) * (0.3 + 0.7 * spd);
-          const drop = (1 - input.brake) * 2.8 + 1.0 - 0.3 * (1 - spd);
+          /* Nothing holds the rear up once the bike has stopped: it falls back onto both
+             wheels, brake held or not. */
+          const rolling = clampNum((s - 0.4) / 2.2, 0, 1);
+          const rise = input.brake * (0.85 + setupNow.stoppie * 0.8) * (0.3 + 0.7 * spd) * rolling;
+          const drop = (1 - input.brake) * 2.8 + 1.0 - 0.3 * (1 - spd) + (1 - rolling) * 7;
           stoppieRate += (rise - drop - stoppiePitch * 1.1 - stoppieRate * 2.6) * dt;
           stoppiePitch += stoppieRate * dt;
           if (stoppiePitch > 1.15) {
@@ -1594,7 +1681,7 @@ function Ride({
             return;
           }
           if (stoppiePitch <= 0.015 && stoppieRate <= 0.05) {
-            if (stoppieWasUp && input.brake < 0.5) showToast("Rear wheel down");
+            if (stoppieWasUp) showToast("Rear wheel down");
             stoppiePitch = Math.max(0, stoppiePitch);
             stoppieRate = 0;
             stoppieWasUp = false;
@@ -1682,6 +1769,22 @@ function Ride({
           startCrash(Math.max(2.6, closing), input.steer, kind);
           return true;
         };
+        if (isDrag) {
+          /* The walls: scrape along at a shallow angle, crash into them at a steep one. */
+          const edge = Drag.HALF_WIDTH - 0.55;
+          if (Math.abs(next.x) > edge) {
+            const into = Math.abs(fx) * s;
+            if (invuln <= 0 && into > 5 && fx * next.x > 0) {
+              startCrash(Math.min(s, 40), input.steer, "wall");
+              renderer.render(scene, camera);
+              return;
+            }
+            next.x = Math.sign(next.x) * edge;
+            next.yaw *= 0.9;
+            next.speedMps *= Math.max(0, 1 - dt * 0.6);
+          }
+          if (next.z > 120) next.z = 120;
+        }
         if (invuln <= 0) {
           if (s > 1.2 && world.outOfBounds(probeX, probeZ)) {
             startCrash(s, input.steer, "boundary");
@@ -1694,8 +1797,8 @@ function Ride({
             return;
           }
           if (s > 0.6) {
-            /* Static obstacles: trees, rocks, lamp posts and freeway columns. */
-            for (const o of world.obstaclesNear(probeX, probeZ, 1.4)) {
+            /* Static obstacles: trees, rocks and lamp posts, none of them down in a tunnel. */
+            for (const o of vert.y < -1.6 ? [] : world.obstaclesNear(probeX, probeZ, 1.4)) {
               if (o.h !== undefined && vert.y > o.h + 0.5) continue;
               const ox = probeX - o.x;
               const oz = probeZ - o.z;
@@ -1711,8 +1814,7 @@ function Ride({
               }
               break;
             }
-            /* Moving traffic: cars and NPC cyclists, a capsule along their heading.
-               Deck traffic on the freeway is checked only on the deck (or an airborne bike). */
+            /* Moving traffic: cars and other bikes, a capsule along their heading. */
             {
               for (const v of isCourse ? rivalsNear(probeX, probeZ) : world.trafficNear(probeX, probeZ, 6)) {
                 if (isCourse && Math.abs(v.y - vert.y) > 1.1) continue;
@@ -1729,7 +1831,11 @@ function Ride({
                 const nx = ox / od;
                 const nz = oz / od;
                 const closing = -((fx * s - v.vx) * nx + (fz * s - v.vz) * nz);
-                if (collideAt(nx, nz, closing, "car", isCourse ? words.riderWord : v.kind === "car" ? "car" : "cyclist")) {
+                if (closing > 3) {
+                  if (isCourse) knockDown(rivals[v.id]);
+                  else world.knock?.(v.id);
+                }
+                if (collideAt(nx, nz, closing, "car", isCourse ? words.riderWord : v.kind === "car" ? "car" : "bike")) {
                   renderer.render(scene, camera);
                   return;
                 }
@@ -1757,10 +1863,8 @@ function Ride({
           next.z += (gz / gap) * push;
           q.d -= Math.sign(gx * Math.cos(at.yaw) + gz * Math.sin(at.yaw)) * push;
         }
-        /* Faces too steep to climb: ramp backs and sides, tunnel walls, the solid foot of a
-           freeway ramp. Hit one square and the bike crashes; brush it and the bike slides along. */
-        const heightHere = (x: number, z: number) =>
-          world.lowDeck?.(x, z, vert.y) ? vert.y + 4 : world.heightAt(x, z, vert.y + 0.6);
+        /* Faces too steep to climb: ramp backs and sides, tunnel walls. Hit one square and the bike crashes; brush it and the bike slides along. */
+        const heightHere = (x: number, z: number) => world.heightAt(x, z, vert.y + 0.6);
         const wall = s > 0.4 ? wallAhead(from, fx, fz, s * dt + 0.45, vert.y, heightHere) : null;
         if (wall) {
           const closing = -(fx * wall.nx + fz * wall.nz) * s;
@@ -1782,6 +1886,7 @@ function Ride({
         }
         Object.assign(state, next);
         if (isCourse) runCourse(dt);
+        if (isDrag) runDrag(dt);
         traveled += s * dt;
         safeClock += dt;
         const nextSurface = world.surfaceAt(next.x, next.z, layerHint);
@@ -1800,13 +1905,14 @@ function Ride({
         const slope = groundPitch(next.x, next.z, fx, fz, heightHere);
         if (vert.grounded) {
           if (wasUp && vr.landing > 0) {
-            const how = judgeLanding(tip.angle, slope, vr.landing);
+            const how = judgeLanding(tip.angle, slope, vr.landing, specNow.suspension?.landing);
             if (how !== "ok" && invuln <= 0) {
               startCrash(s, input.steer, how === "nosedive" ? "nosedive" : how === "hard" ? "hard" : "flipped");
               renderer.render(scene, camera);
               return;
             }
           }
+          if (vr.landing > 0) state.speedMps = Math.max(0, state.speedMps - landingScrub(vr.landing, specNow.suspension));
           const angle = tip.angle + (slope - tip.angle) * Math.min(1, dt * 16);
           tip = { angle, rate: clampNum((angle - tip.angle) / Math.max(dt, 1e-3), -1.6, 1.6) };
         } else {
@@ -1869,16 +1975,35 @@ function Ride({
         /* Bike transform. A stoppie pivots about the front contact patch: the pitch
            rotates about the rear axle pivot, so lift and shift the root to keep the
            front wheel planted on the road. */
+        const feel = specNow.suspension;
+        let sinkF = 0;
+        let sinkR = 0;
+        if (feel && dt > 0) {
+          /* Braking dives the fork, drive squats the shock, and every bump or landing hits both. */
+          pull += (clampNum((s - lastSpeed) / dt / 10, -1.2, 1.2) - pull) * Math.min(1, dt * 10);
+          const hit = vert.grounded ? clampNum((vert.vy - lastVy) * 0.9 + vr.landing * 1.1, -4, 12) : 0;
+          const onF = vert.grounded && wheeliePitch < 0.04 && stoppiePitch < 1;
+          const onR = vert.grounded && stoppiePitch < 0.04;
+          fork = stepShock(fork, onF ? 0.24 + Math.max(0, -pull) * 0.5 - Math.max(0, pull) * 0.16 + stoppieAngle * 0.3 : 0, onF ? hit : 0, feel, dt);
+          shock = stepShock(shock, onR ? 0.24 + Math.max(0, pull) * 0.4 - Math.max(0, -pull) * 0.14 + wheelieAngle * 0.35 : 0, onR ? hit : 0, feel, dt);
+          if (built.setSuspension(fork.x * feel.front, shock.x * feel.rear)) {
+            sinkF = fork.x * feel.front * 0.905;
+            sinkR = shock.x * feel.rear;
+          }
+          host.dataset.shock = `${fork.x.toFixed(2)},${shock.x.toFixed(2)}`;
+        }
+        lastSpeed = s;
+        lastVy = vert.vy;
         const stLift = WHEELBASE * Math.sin(stoppieAngle);
         const stBack = WHEELBASE * (1 - Math.cos(stoppieAngle));
         bikeRoot.position.set(
           next.x - fx * (REAR_ABS + stBack),
-          vert.y + 0.02 + stLift,
+          vert.y + 0.02 + stLift - sinkR,
           next.z - fz * (REAR_ABS + stBack),
         );
         bikeRoot.rotation.set(0, -next.yaw, 0);
         pitchNode.rotation.x =
-          wheelieAngle - stoppieAngle + tip.angle;
+          wheelieAngle - stoppieAngle + tip.angle + Math.atan2(sinkR - sinkF, WHEELBASE);
         tilt.rotation.z = next.leanRad;
         tilt.rotation.y = -next.headingRad * 0.5 - nextSlide * 0.55;
         /* A locked wheel does not turn. */
@@ -1913,7 +2038,7 @@ function Ride({
         host.dataset.speed = s.toFixed(2);
         host.dataset.surface = surface;
         host.dataset.air = vert.grounded ? "0" : "1";
-        host.dataset.traffic = `${world.trafficCounts.peds},${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
+        host.dataset.traffic = `${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
         host.dataset.wheelie = wheeliePitch.toFixed(2);
         host.dataset.wheelieCap = capNow.toFixed(2);
         host.dataset.speedOverride = sb.speedMph === null ? "saved" : String(sb.speedMph);
@@ -1995,8 +2120,8 @@ function Ride({
           tilt.localToWorld(camDesired);
           camDesired.y = Math.max(camDesired.y + bob, vert.y + 0.7);
           const fpSafe = pushOut(
-            clampNum(camDesired.x, -CITY_BOUND + 1, CITY_BOUND - 1),
-            clampNum(camDesired.z, -CITY_BOUND + 1, CITY_BOUND - 1),
+            clampNum(camDesired.x, -bound, bound),
+            clampNum(camDesired.z, -bound, bound),
             0.2,
           );
           camDesired.x = fpSafe.x;
@@ -2038,17 +2163,23 @@ function Ride({
             camLook.copy(camTarget);
             camInit = true;
           } else {
+            /* Past city speeds the camera is carried along, or it would be left behind. */
+            const carry = clampNum((s - 14) / 30, 0, 0.94) * s * dt;
+            camPos.x += fx * carry;
+            camPos.z += fz * carry;
+            camLook.x += fx * carry;
+            camLook.z += fz * carry;
             camPos.lerp(camDesired, 1 - Math.exp(-dt * 11));
             camLook.lerp(camTarget, 1 - Math.exp(-dt * 13));
           }
           camera.position.copy(camPos);
           /* Keep the camera outside building walls: clip the view point toward the bike. */
-          const wantX = clampNum(camPos.x, -CITY_BOUND + 1, CITY_BOUND - 1);
-          const wantZ = clampNum(camPos.z, -CITY_BOUND + 1, CITY_BOUND - 1);
+          const wantX = clampNum(camPos.x, -bound, bound);
+          const wantZ = clampNum(camPos.z, -bound, bound);
           const tClear = clearT(next.x, next.z, wantX, wantZ, 0.4);
           const camSafe = pushOut(next.x + (wantX - next.x) * tClear, next.z + (wantZ - next.z) * tClear, 0.4);
           camera.position.set(camSafe.x, camPos.y, camSafe.z);
-          if (!isCourse) keepCameraInTunnel(next.x, next.z, vert.y, camera.position);
+          if (inCity) keepCameraInTunnel(next.x, next.z, vert.y, camera.position);
           host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
           host.dataset.camClip = tClear < 0.999 ? "1" : "0";
           camera.up.set(0, 1, 0);
@@ -2061,16 +2192,39 @@ function Ride({
         if (speedRef.current) speedRef.current.textContent = String(Math.round(mphOf(s)));
 
         /* Objective checks. */
-        if (traveled >= DIST_GOAL) complete("dist");
-        if (wheelieBest >= WHEELIE_GOAL) complete("wheelie");
+        if (missions) {
+          for (const e of missions.step({
+            dt,
+            x: next.x,
+            y: vert.y,
+            z: next.z,
+            speed: s,
+            wheelie: wheeliePitch > 0.3,
+            stoppie: stoppiePitch > 0.12,
+            slide: s > 3 && Math.abs(next.slideRad) > 0.12,
+            air: !vert.grounded,
+          }))
+            onMission(e);
+          pickups?.update(missions, next.x, next.z, elapsed);
+          const to = missions.target();
+          if (to && arrowRef.current && wayRef.current) {
+            const far = Math.hypot(to.x - next.x, to.z - next.z);
+            arrowRef.current.style.transform = `rotate(${Math.atan2(to.x - next.x, next.z - to.z) - next.yaw}rad)`;
+            wayRef.current.textContent = `${Math.round(far)} m`;
+          }
+        }
 
         /* HUD updates, throttled so the 3D loop never re-renders React every frame. */
         hudClock += dt;
         if (hudClock > 0.15) {
           hudClock = 0;
-          const doneCopy: Record<string, boolean> = {};
-          for (const k of Object.keys(doneObj)) doneCopy[k] = doneObj[k];
-          setHud({ dist: traveled, wheelieBest, done: doneCopy });
+          if (missions) {
+            const job = missions.job();
+            setHud({
+              goals: missions.objectives(),
+              job: job && { run: job.phase === "run", name: missions.target()?.name ?? "", pay: job.pay, left: Math.max(0, Math.ceil(job.left)) },
+            });
+          }
           setTraffic({ ...world.trafficCounts });
         }
         renderer.render(scene, camera);
@@ -2091,10 +2245,12 @@ function Ride({
         host.removeEventListener("pointerleave", onOrbitUp);
         audio.dispose();
         audioRef.current = null;
+        pickups?.dispose();
         world.dispose();
         built.dispose();
         skidMat.dispose();
         rivalMeshes?.dispose();
+        foeBike?.dispose();
         smokeGeo.dispose();
         smokeMat.dispose();
         smokeTex?.dispose();
@@ -2118,7 +2274,7 @@ function Ride({
       disposed = true;
       cleanup?.();
     };
-  }, [showToast, choices, isCourse, words]);
+  }, [showToast, choices, isCourse, isDrag, words, clampSandboxSpeed, clampSandboxTorquePct]);
 
   const hold = (key: keyof Touch) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -2144,21 +2300,7 @@ function Ride({
     onContextMenu: (e: ReactMouseEvent) => e.preventDefault(),
   });
 
-  const optionsDirty = cameraMode !== "third" || brakeSetup !== "balanced" || muted || !effects || spawnId !== "city";
-
-  const objRows = OBJECTIVES.map((o) => {
-    const done = !!hud.done[o.id];
-    let value = "";
-    let progress = 0;
-    if (o.id === "dist") {
-      value = `${Math.floor(hud.dist)} / ${DIST_GOAL} m`;
-      progress = hud.dist / DIST_GOAL;
-    } else if (o.id === "wheelie") {
-      value = `${hud.wheelieBest.toFixed(1)} / ${WHEELIE_GOAL.toFixed(1)} s`;
-      progress = hud.wheelieBest / WHEELIE_GOAL;
-    }
-    return { ...o, done, value, pct: Math.max(0, Math.min(1, progress)) };
-  });
+  const optionsDirty = cameraMode !== "third" || brakeSetup !== "balanced" || muted || !effects;
 
   return (
     <div
@@ -2186,8 +2328,8 @@ function Ride({
         <div className="ride-loading" role="status" aria-live="polite">
           <div className="ride-loading-card">
             <span className="ride-loading-spinner" aria-hidden="true" />
-            <strong>{isCourse ? words.loadingTitle : "Building the city…"}</strong>
-            <span>{isCourse ? words.loadingBody : "Streets, traffic and your bike are loading."}</span>
+            <strong>{isCourse ? words.loadingTitle : isDrag ? words.dragLoading : "Building the city…"}</strong>
+            <span>{isCourse ? words.loadingBody : isDrag ? words.dragLoadingBody : "Streets, traffic and your bike are loading."}</span>
           </div>
         </div>
       ) : (
@@ -2205,9 +2347,9 @@ function Ride({
                   <span>{spec.controllerLabel}</span>
                   <span>{spec.packLabel}</span>
                   <span>{spec.weightLb} lb rider</span>
-                  {isCourse ? null : (
+                  {isCourse || isDrag ? null : (
                     <span className="ride-city" aria-live="off">
-                      City: {traffic.cars} cars, {traffic.cyclists} cyclists, {traffic.peds} people
+                      City: {traffic.cars} cars, {traffic.cyclists} bikes
                     </span>
                   )}
                   <span className="ride-credit">
@@ -2219,23 +2361,31 @@ function Ride({
                   </span>
                 </details>
               </div>
-              {isCourse ? null : <div className="ride-objectives" aria-label="Objectives">
-                <span className="ride-obj-head">Objectives</span>
-                <ul className="ride-obj-list">
-                  {objRows.map((o) => (
-                    <li key={o.id} className={`ride-obj${o.done ? " is-done" : ""}`}>
-                      <span className="ride-obj-check" aria-hidden="true">
-                        {o.done ? "✓" : "○"}
-                      </span>
-                      <span className="ride-obj-title">{o.title}</span>
-                      <span className="ride-obj-value">{o.value}</span>
-                      <span className="ride-obj-bar" aria-hidden="true">
-                        <i style={{ transform: `scaleX(${o.done ? 1 : o.pct})` }} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>}
+              {isCourse || isDrag ? null : (
+                <div className="ride-objectives" aria-label={words.city.goalsTitle}>
+                  <span className="ride-obj-head">
+                    {words.city.goalsTitle}
+                    <b className="ride-coins">
+                      <i aria-hidden="true" />
+                      {wallet.unlimited ? "∞" : wallet.coins.toLocaleString("en-US")}
+                    </b>
+                  </span>
+                  <ul className="ride-obj-list">
+                    {hud.goals.map((o) => (
+                      <li key={o.id} className="ride-obj">
+                        <span className="ride-obj-title">{words.city.goals[o.kind]}</span>
+                        <span className="ride-obj-value">
+                          {goalNumber(o.kind, o.value)} / {goalNumber(o.kind, o.goal)}
+                          {words.city.units[o.kind]}
+                        </span>
+                        <span className="ride-obj-bar" aria-hidden="true">
+                          <i style={{ transform: `scaleX(${Math.min(1, o.value / o.goal)})` }} />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
             <div className="ride-actions">
               <button
@@ -2259,6 +2409,11 @@ function Ride({
               >
                 Options{optionsDirty ? <i className="ride-dot" aria-label="changed" /> : null}
               </button>
+              {isDrag ? (
+                <button type="button" className="ride-btn ride-btn-go" onClick={() => (restartRef.current = true)}>
+                  {words.dragCta}
+                </button>
+              ) : null}
               {isCourse ? (
                 <button type="button" className="ride-btn" onClick={() => (restartRef.current = true)}>
                   {words.restartCta}
@@ -2333,7 +2488,7 @@ function Ride({
                   <option value="day">Day</option>
                 </select>
               </label>
-              {isCourse ? null : <label className="ride-select-row">
+              {isCourse || isDrag ? null : <label className="ride-select-row">
                 <span>Traffic</span>
                 <select
                   className="ride-select"
@@ -2345,30 +2500,6 @@ function Ride({
                   <option value="1">Normal</option>
                 </select>
               </label>}
-              {isCourse ? null : (
-              <>
-              <label className="ride-select-row">
-                <span>Start point</span>
-                <select
-                  className="ride-select"
-                  value={spawnId}
-                  onChange={(e) => {
-                    const id = e.target.value as SpawnId;
-                    setSpawnId(id);
-                    spawnReqRef.current = id;
-                  }}
-                  aria-label="Spawn point"
-                >
-                  <option value="city">City start</option>
-                  <option value="freeway">Freeway (The Belt)</option>
-                </select>
-              </label>
-              <p className="ride-select-note">
-                Freeway start places the bike on a clear straight of The Belt, facing with traffic. Controls unlock once the
-                road around the spawn is ready.
-              </p>
-              </>
-              )}
               </Drawer>
               <Drawer title={words.options.feel}>
               <div className="ride-select-row">
@@ -2407,21 +2538,21 @@ function Ride({
                 <input
                   type="range"
                   min={SANDBOX_SPEED_MIN}
-                  max={SANDBOX_SPEED_MAX}
+                  max={caps.mph}
                   step={1}
                   value={sandbox.speedMph === null ? Math.round(spec.topSpeedMph) : clampSandboxSpeed(sandbox.speedMph)}
                   onChange={(e) => setSandbox((v) => ({ ...v, speedMph: clampSandboxSpeed(Number(e.target.value)) }))}
-                  aria-label="Sandbox top speed in mph, up to 200"
+                  aria-label={`Sandbox top speed in mph, up to ${caps.mph}`}
                 />
                 <input
                   type="number"
                   className="ride-sandbox-num"
                   min={SANDBOX_SPEED_MIN}
-                  max={SANDBOX_SPEED_MAX}
+                  max={caps.mph}
                   step={1}
                   value={sandbox.speedMph === null ? Math.round(spec.topSpeedMph) : clampSandboxSpeed(sandbox.speedMph)}
                   onChange={(e) => setSandbox((v) => ({ ...v, speedMph: clampSandboxSpeed(Number(e.target.value)) }))}
-                  aria-label="Sandbox top speed in mph, typed value, clamped to 10-200"
+                  aria-label={`Sandbox top speed in mph, typed value, 10 to ${caps.mph}`}
                 />
               </label>
               <label className="ride-sandbox-row">
@@ -2435,27 +2566,58 @@ function Ride({
                 <input
                   type="range"
                   min={SANDBOX_TORQUE_MIN_PCT}
-                  max={SANDBOX_TORQUE_MAX_PCT}
+                  max={caps.torque}
                   step={5}
                   value={clampSandboxTorquePct(sandbox.torqueScale * 100)}
                   onChange={(e) => setSandbox((v) => ({ ...v, torqueScale: clampSandboxTorquePct(Number(e.target.value)) / 100 }))}
-                  aria-label="Sandbox torque percent of the build baseline, up to 2000%"
+                  aria-label={`Sandbox torque percent of the build baseline, up to ${caps.torque}%`}
                 />
                 <input
                   type="number"
                   className="ride-sandbox-num"
                   min={SANDBOX_TORQUE_MIN_PCT}
-                  max={SANDBOX_TORQUE_MAX_PCT}
+                  max={caps.torque}
                   step={5}
                   value={clampSandboxTorquePct(sandbox.torqueScale * 100)}
                   onChange={(e) => setSandbox((v) => ({ ...v, torqueScale: clampSandboxTorquePct(Number(e.target.value)) / 100 }))}
-                  aria-label="Sandbox torque percent, typed value, clamped to 10-2000"
+                  aria-label={`Sandbox torque percent, typed value, 10 to ${caps.torque}`}
                 />
               </label>
+              {isDrag ? (
+                <>
+                  <label className="ride-select-row">
+                    <span>{words.dragDistance}</span>
+                    <select className="ride-select" value={distance} onChange={(e) => setDistance(e.target.value as Drag.DistanceId)}>
+                      {Drag.DISTANCES.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {words.dragDistances[d.id]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="ride-select-row">
+                    <span id="ride-foe">{words.dragOpponent}</span>
+                    <button type="button" role="switch" className="ride-switch" aria-labelledby="ride-foe" aria-checked={opponent} onClick={() => setOpponent((v) => !v)} />
+                  </div>
+                  <p className="ride-select-note">{words.dragOpponentNote}</p>
+                </>
+              ) : null}
+              {isDrag ? (
+                <button
+                  type="button"
+                  className="ride-btn ride-btn-go"
+                  onClick={() => {
+                    setSandboxOpen(false);
+                    restartRef.current = true;
+                  }}
+                >
+                  {words.dragCta}
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="ride-btn ride-sandbox-reset"
-                onClick={() => setSandbox(SANDBOX_DEFAULT)}
+                onClick={() => setSandbox(isDrag ? { ...SANDBOX_DEFAULT, time: "day" } : SANDBOX_DEFAULT)}
                 disabled={!sandboxDirty}
               >
                 Reset to saved build
@@ -2493,6 +2655,75 @@ function Ride({
                 {words.gateBefore}
                 {Math.min(course.gate + (course.gate < GATES.length ? 1 : 0), GATES.length)}/{GATES.length}
               </span>
+            </div>
+          )}
+          {hud.job && (
+            <div className={`ride-job${hud.job.run ? " is-run" : ""}`} aria-label={words.city.jobLabel}>
+              <i className="ride-job-arrow" ref={arrowRef} aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22">
+                  <path d="M12 2 20 21 12 16.5 4 21z" fill="currentColor" />
+                </svg>
+              </i>
+              <span>
+                {hud.job.run ? words.city.dropAt : words.city.pickAt}
+                <strong>{hud.job.name}</strong>
+              </span>
+              <span className="ride-job-meta">
+                <b ref={wayRef} />
+                {hud.job.run ? <b className={hud.job.left <= 10 ? "is-low" : undefined}>{hud.job.left} s</b> : null}
+                <span className="ride-coins">
+                  <i aria-hidden="true" />+{hud.job.pay}
+                </span>
+              </span>
+            </div>
+          )}
+          {isDrag && (
+            <div className="ride-clock" role="timer" aria-label={words.dragClock} hidden={drag.phase === "free"}>
+              <b ref={clockRef}>0.00</b>
+              <span>{words.dragDistances[distance]}</span>
+              <span ref={gapRef} />
+            </div>
+          )}
+          {isDrag && drag.count > 0 && (
+            <div className="ride-count" key={`d${drag.count}`} role="status">
+              {drag.count}
+            </div>
+          )}
+          {drag.result && (
+            <div className="ride-pause ride-result" role="group" aria-label={words.resultTitle}>
+              <div className="ride-pause-card">
+                <h2>
+                  {!drag.result.rival
+                    ? words.resultTitle
+                    : drag.result.rival.time === null || drag.result.time < drag.result.rival.time
+                      ? words.dragWon
+                      : words.dragLost}
+                </h2>
+                <p className="ride-result-time">{clockOf(drag.result.time)}</p>
+                <p>
+                  {words.dragTrapBefore}
+                  <b>{Math.round(drag.result.trapMph)} mph</b>.
+                  {drag.result.rival ? (
+                    <>
+                      {" "}
+                      {words.dragFoeBefore}
+                      {drag.result.rival.topMph} mph{" "}
+                      {drag.result.rival.time === null ? words.dragFoeOut : `${words.dragFoeTime}${clockOf(drag.result.rival.time)}.`}
+                    </>
+                  ) : null}
+                </p>
+                <div className="ride-pause-actions">
+                  <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => (restartRef.current = true)}>
+                    {words.dragAgain}
+                  </button>
+                  <button type="button" className="ride-btn" onClick={() => setDrag({ phase: "free", count: 0, result: null })}>
+                    {words.dragFree}
+                  </button>
+                  <button type="button" className="ride-btn ride-btn-exit" onClick={onMaps}>
+                    {words.mapsCta}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
           {isCourse && course.count > 0 && (
@@ -2533,12 +2764,6 @@ function Ride({
               <span>{isCourse ? words.respawn : "Respawning on the road…"}</span>
             </div>
           )}
-          {spawning && !crash && (
-            <div className="ride-crash" role="status">
-              <strong>{spawnId === "freeway" ? "Moving to the freeway" : "Back to the city start"}</strong>
-              <span>Loading the road and traffic around the spawn…</span>
-            </div>
-          )}
           {toast && (
             <div className="ride-toast" role="status">
               {toast}
@@ -2565,9 +2790,9 @@ function Ride({
               <span>Hard leaned brake at speed: rear slides out · ease brake to recover</span>
               <span><kbd>P</kbd>/<kbd>Esc</kbd> pause · <kbd>C</kbd> camera · <kbd>M</kbd> mute</span>
               <span>Scroll zoom · right-drag orbit</span>
-              {isCourse ? (
+              {isCourse || isDrag ? (
                 <span>
-                  <kbd>R</kbd> {words.restartKey}
+                  <kbd>R</kbd> {isDrag ? words.dragCta : words.restartKey}
                 </span>
               ) : null}
             </div>

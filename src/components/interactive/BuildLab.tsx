@@ -10,6 +10,7 @@ import {
   sprocketChoices,
   stockSprocket,
   stockSprocketId,
+  suspensions,
   tireTreads,
   wheelChoices,
   buildEstimates,
@@ -39,6 +40,7 @@ import { decodeBuild, encodeBuild } from "../../lib/buildShare";
 import {
   batteryCases,
   brakeSets,
+  valvings,
   COSMETIC_KEYS,
   COSMETIC_LISTS,
   forkPlates,
@@ -50,6 +52,8 @@ import {
   type Cosmetics,
 } from "../../data/cosmetics";
 import { BuildDeck } from "./BuildDeck";
+import { SkinShop } from "./SkinShop";
+import { ownsSkin, useWallet } from "../../lib/wallet";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -562,6 +566,10 @@ export function BuildLab() {
   const [seatId, setSeatId] = useLabField("build", "seatId", seatCovers[0].id);
   const [caseId, setCaseId] = useLabField("build", "caseId", batteryCases[0].id);
   const [brakeId, setBrakeId] = useLabField("build", "brakeId", brakeSets[0].id);
+  const [valvingId, setValvingId] = useLabField("build", "valvingId", valvings[0].id);
+  const [skinId, setSkinId] = useLabField("build", "skinId", "");
+  const wallet = useWallet();
+  const skinEff = ownsSkin(wallet, skinId) ? skinId : "";
   const setLook: Record<keyof Cosmetics, (id: string) => void> = {
     lightId: setLightId,
     lensId: setLensId,
@@ -570,10 +578,11 @@ export function BuildLab() {
     seatId: setSeatId,
     caseId: setCaseId,
     brakeId: setBrakeId,
+    valvingId: setValvingId,
   };
   const looks = useMemo(
-    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId }, unlocked),
-    [lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, unlocked],
+    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId }, unlocked),
+    [lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, unlocked],
   );
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
@@ -664,9 +673,10 @@ export function BuildLab() {
       cruiseMph,
       weightLb,
       budgetUsd,
+      skinId: skinEff,
       ...looks,
     }),
-    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, skinEff, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const plan = useMemo(() => planBuild(choices), [choices]);
 
@@ -1110,6 +1120,29 @@ export function BuildLab() {
               accent={VOLT}
               hint={p.looks.hints.brakeId}
             />
+            <Pick
+              label={p.pickers.suspension}
+              items={suspensions.map((q) => ({ id: q.id, label: q.label, priceUsd: q.priceUsd }))}
+              value={suspId}
+              onPick={(id) => {
+                setSuspId(id);
+                setRigHighlight("suspension");
+              }}
+              accent={VOLT}
+              note={suspensions.find((q) => q.id === suspId)?.note}
+              hint={p.suspHint}
+            />
+            <Pick
+              label={p.looks.labels.valvingId}
+              items={valvings}
+              value={looks.valvingId}
+              onPick={(id) => {
+                setValvingId(id);
+                setRigHighlight("suspension");
+              }}
+              accent={VOLT}
+              hint={p.looks.hints.valvingId}
+            />
           </Drawer>
 
           <Drawer title={p.looks.title} value={bikeColors.find((c) => c.id === colorId)?.label}>
@@ -1128,7 +1161,7 @@ export function BuildLab() {
             <p className="lab-setnote">{p.looks.note}</p>
             {COSMETIC_KEYS.map((key) => {
               /* Brakes sit with the running gear above. */
-              if (key === "brakeId" || (key === "lensId" && looks.lightId !== "baja")) return null;
+              if (key === "brakeId" || key === "valvingId" || (key === "lensId" && looks.lightId !== "baja")) return null;
               return (
                 <LookPick
                   key={key}
@@ -1148,6 +1181,11 @@ export function BuildLab() {
               <MemberBar title={p.looks.unlockTitle} note={p.looks.unlockNote} cta={p.looks.unlockCta} />
             )}
           </Drawer>
+
+          <SkinShop value={skinEff} onPick={(id) => {
+            setSkinId(id);
+            setRigHighlight(null);
+          }} />
 
           <Drawer title={p.groups.ride} value={`${weightLb} lb`}>
             <Slider

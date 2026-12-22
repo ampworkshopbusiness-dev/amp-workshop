@@ -1,11 +1,11 @@
 /**
- * Traffic audit at default density (240 cars, 36 cyclists, 96 peds).
+ * Traffic audit at default density .
  *
  * Bundled with esbuild and run under Node:
  *   npx esbuild scripts/city/audit_traffic.ts --bundle --platform=node --format=esm --outfile=... && node ...
  *
  * Reports car-car body overlaps (oriented boxes), worst penetration, near-player teleports,
- * wrong-way ramp transitions, stuck cars, average moving speed, ramp usage and queue stats.
+ * stuck cars, average moving speed and queue stats.
  */
 import * as THREE from "three";
 import { createTraffic } from "../../src/ride/city/traffic";
@@ -18,12 +18,10 @@ const SEED = Number(process.argv[3] ?? 1);
 type Near = ReturnType<typeof traffic.near>[number];
 type Body = { id: number; x: number; y: number; z: number; yaw: number; hl: number; hw: number; speed: number; kind: string; near: Near };
 
-const group = new THREE.Group();
 const lambert = (color: number, extra?: Record<string, unknown>) => new THREE.MeshLambertMaterial({ color, ...extra });
 const basic = (color: number, extra?: Record<string, unknown>) => new THREE.MeshBasicMaterial({ color, ...extra });
 const ctx = {
   T: THREE,
-  worldRoot: group,
   unitBox: new THREE.BoxGeometry(1, 1, 1),
   lambert,
   basic,
@@ -137,8 +135,8 @@ function snapshot(now: number) {
   let queuedAtNodes = 0;
   for (const b of bodies) {
     if (b.kind !== "car" || b.speed > 0.8) continue;
-    const nx = Math.round((b.x + 448) / 64) * 64 - 448;
-    const nz = Math.round((b.z + 448) / 64) * 64 - 448;
+    const nx = Math.round((b.x) / 64) * 64;
+    const nz = Math.round((b.z) / 64) * 64;
     if (Math.hypot(b.x - nx, b.z - nz) < 16) queuedAtNodes += 1;
   }
   queueMax = Math.max(queueMax, queuedAtNodes);
@@ -163,9 +161,6 @@ for (let k = 0; k < steps; k++) {
 
 const dbg = traffic.debug();
 const counts = traffic.counts();
-const rampEntries = dbg.rampEntries;
-const rampExits = dbg.offExits;
-const rampWrong = dbg.wrongWay;
 const totalOverlapPairFrames = overlapPairsFrames;
 console.log(
   JSON.stringify(
@@ -175,10 +170,6 @@ console.log(
       counts,
       movingCars: dbg.movingCars,
       cyclists: dbg.cyclists,
-      peds: dbg.peds,
-      onFreeway: dbg.onFreeway,
-      onRamps: dbg.onRamps,
-      onStreets: dbg.onStreets,
       avgMovingCarSpeed: movingSamples ? +(speedSum / movingSamples).toFixed(2) : 0,
       overlapPairFrames: totalOverlapPairFrames,
       overlapSampleFrames: Math.round(steps / 3),
@@ -190,17 +181,11 @@ console.log(
       worstPair,
       nearPlayerTeleports: nearTeleports,
       nearTeleportSamples,
-      rampEntries,
-      rampExits,
-      rampWrongWay: rampWrong,
       stoppedLongAvg: +(stoppedTotal / Math.max(1, steps / 60)).toFixed(1),
       stoppedLongMax: maxStopped,
       stoppedLongEnd: dbg.stoppedLong,
       stuckSamples: dbg.stuckSamples,
       maxQueuedAtNodes: queueMax,
-      rampUseSample: Object.entries(dbg.rampUse)
-        .filter(([, v]) => v.entered + v.left > 0)
-        .slice(0, 6),
     },
     null,
     2,
