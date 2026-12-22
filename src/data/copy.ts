@@ -328,6 +328,42 @@ export const copy = {
   },
 
   labs: {
+    /** The ride's map picker and the timed obstacle course. */
+    ride: {
+      pickTitle: "Where do you want to ride?",
+      cityTitle: "City free roam",
+      cityBody: "Streets, traffic, a freeway and a jump yard. No clock, and the sandbox is open.",
+      cityCta: "Ride the city",
+      courseTitle: "Obstacle course",
+      courseBody: "One timed lap: ramps, a tabletop, whoops, hairpins and a slalom. A clean lap takes about 40 seconds on the default build.",
+      courseCta: "Race the course",
+      bestBefore: "Your best: ",
+      bestNote: "Saved on this device.",
+      checking: "Checking your account…",
+      lockNote: "The course needs an account. It's free: sign in with Google and your build will be here when you get back.",
+      signInCta: "Sign in with Google",
+      unavailable: "Sign-in can't be reached right now, so the course is closed. The city is open.",
+      backCta: "Back to the build",
+      mapsCta: "Change map",
+      loadingTitle: "Building the course…",
+      loadingBody: "Ramps, gates and your bike are loading.",
+      go: "Go!",
+      gateBefore: "Gate ",
+      clockLabel: "Lap time",
+      vsBest: "against your best",
+      missed: "You missed a gate. Go back for the green one.",
+      crashBarrier: "Hit a barrier",
+      crashFence: "Hit the fence",
+      respawn: "Back to the last gate. The clock is still running…",
+      resultTitle: "Finished",
+      recordTitle: "New best time",
+      againCta: "Ride again",
+      restartCta: "Restart",
+      restartKey: "restart the lap",
+      topSpeedTail: " mph top speed",
+      detailsCta: "Build details",
+      disclaimer: "Simulation prototype, not real riding guidance",
+    },
     h1: "Simulation",
     lead:
       "Every model here is one you can push around. Change the numbers and each one shows the fault, the range or the bill that follows.",
@@ -807,9 +843,36 @@ export const copy = {
         retiredFrameBefore: "This saved build used the ",
         retiredFrameAfter:
           " frame. That frame is no longer offered, so the bike now uses the Dirt / e-moto frame. Your other saved parts are kept, and your saved build is not overwritten until you save.",
-        frameColorLockLabel: "Frame colour",
-        frameColorLocked: "Frame colour is members-only. This bike uses the default finish.",
+        frameColorLockLabel: "Frame color",
+        frameColorLocked: "More finishes for the frame, fork and body.",
         frameColorLockedCta: "See membership",
+        looks: {
+          title: "Looks",
+          note: "These change how the bike looks, never its numbers.",
+          /** Read out after a locked finish, where the eye sees a gold lock. */
+          memberTail: "members only",
+          unlockTitle: "Unlock every finish",
+          unlockNote: "Lens colors, printed plates, seat covers and carbon fiber.",
+          unlockCta: "See membership",
+          labels: {
+            lightId: "Headlight",
+            lensId: "Lens color",
+            plateId: "Front fork plate",
+            plateDesignId: "Plate design",
+            seatId: "Seat cover",
+            caseId: "Battery case",
+            brakeId: "Brakes",
+          },
+          hints: {
+            lightId: "The ride lights the road with the light you pick here.",
+            lensId: "The lens color is also the color of the beam in the ride.",
+            plateId: "The plate bolts to the fork, around the light.",
+            plateDesignId: "Printed designs go on whichever plate you picked.",
+            seatId: "A slip-on cover over the stock seat.",
+            caseId: "The brand of the pack you picked is lettered on the case.",
+            brakeId: "Stronger brakes stop the bike harder in the ride. That is a game setting, not a measured stopping distance, and brakes are not in the parts cost yet.",
+          },
+        },
         /** Printed as `prices as of <date>`, with the date from `src/data/builds.ts`. */
         asOfBefore: "prices as of ",
         body:
@@ -1421,7 +1484,7 @@ export const copy = {
     rulesTitle: "Good to know",
     rules: [
       "Parts are extra on free-labor rewards.",
-      "A stamp reward cancels labour. The membership discount lowers the visit fee. A job can use both.",
+      "A stamp reward cancels labor. The membership discount lowers the visit fee. A job can use both.",
       "The shop adds stamps and confirms rewards from its private panel.",
     ],
     historyTitle: "Card history",
@@ -1459,7 +1522,7 @@ export const copy = {
      * neither one cancels the other. This sentence has to keep agreeing with the second entry of
      * `rules` above, because `/passes` is where someone decides what the card is worth.
      */
-    previewStackNote: "Stamp rewards cancel labour and the membership discount lowers the visit fee, so one job can use both.",
+    previewStackNote: "Stamp rewards cancel labor and the membership discount lowers the visit fee, so one job can use both.",
     rewards: {
       free: {
         two: "5% off labor",
@@ -1901,7 +1964,7 @@ export const copy = {
     timeLabel: "Time",
     partsLabel: "Parts",
     suspectsNote:
-      "Money is parts only, no labour. This order is where the troubleshooter starts, not where it ends.",
+      "Money is parts only, no labor. This order is where the troubleshooter starts, not where it ends.",
     /** Split around the check count, which the resolved flow decides. */
     handoffTitle: "Have the troubleshooter ask",
     handoffBefore: "This page holds the write-up. The troubleshooter asks the",
@@ -2583,7 +2646,7 @@ export const copy = {
           p: [
             "The membership renews automatically - monthly or yearly - and keeps renewing until you cancel. Charging happens through Stripe; this site never sees a card number.",
             "Cancel from your account page and the plan stops at the end of the period you already paid for. You keep access until then, and nothing else is charged.",
-            "The visit-fee discount applies while a membership is running: 10% on monthly and 15% on yearly. It reduces the visit fee only - never labour, never parts. Stamp-card rewards cancel labour minutes instead, which is why one job can use both.",
+            "The visit-fee discount applies while a membership is running: 10% on monthly and 15% on yearly. It reduces the visit fee only - never labor, never parts. Stamp-card rewards cancel labor minutes instead, which is why one job can use both.",
           ],
         },
         {

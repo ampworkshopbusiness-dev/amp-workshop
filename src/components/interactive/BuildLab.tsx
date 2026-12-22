@@ -16,6 +16,7 @@ import {
   batteryPacks,
   type BatteryPack,
 } from "../../data/builds";
+import { MemberBar, MemberLock } from "../money/MemberBar";
 import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
 import { packOf } from "../../data/packs";
@@ -34,6 +35,19 @@ import { usePrefs } from "../../lib/usePrefs";
 import { PartCompare, PartDetails } from "./PartSelect";
 import { slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
 import { decodeBuild, encodeBuild } from "../../lib/buildShare";
+import {
+  batteryCases,
+  brakeSets,
+  COSMETIC_KEYS,
+  COSMETIC_LISTS,
+  forkPlates,
+  headlights,
+  lensColors,
+  plateDesigns,
+  resolveCosmetics,
+  seatCovers,
+  type Cosmetics,
+} from "../../data/cosmetics";
 import { BuildDeck } from "./BuildDeck";
 
 const VOLT = "var(--volt)";
@@ -86,6 +100,47 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
  * explanation live in a sibling "More details" disclosure so opening it never changes
  * the selected part. Compatibility warnings stay outside this component, always shown.
  */
+/**
+ * A row of finishes to tap. Free ones are plain buttons; members-only ones wear the gold
+ * lock and open the membership page, so nothing on the list is a dead end.
+ */
+function LookPick({
+  label,
+  hint,
+  items,
+  value,
+  unlocked,
+  onPick,
+}: {
+  label: string;
+  hint: string;
+  items: { id: string; label: string; member?: boolean }[];
+  value: string;
+  unlocked: boolean;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <fieldset className="look-pick">
+      <legend className="lab-fieldgroup-label">{label}</legend>
+      <p className="look-pick-hint">{hint}</p>
+      <div className="look-pick-row">
+        {items.map((o) =>
+          o.member && !unlocked ? (
+            <Link key={o.id} to="/passes" className="look-chip is-member" aria-label={`${o.label}, ${copy.labs.build.panel.looks.memberTail}`}>
+              <MemberLock size={13} />
+              {o.label}
+            </Link>
+          ) : (
+            <button key={o.id} type="button" className="look-chip" aria-pressed={o.id === value} onClick={() => onPick(o.id)}>
+              {o.label}
+            </button>
+          ),
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
 function Pick({
   label,
   items,
@@ -101,7 +156,7 @@ function Pick({
   brandColor,
 }: {
   label: string;
-  items: { id: string; label: string; priceUsd?: number; itemColor?: string }[];
+  items: { id: string; label: string; priceUsd?: number; itemColor?: string; disabled?: boolean }[];
   value: string;
   onPick: (id: string) => void;
   spec?: string;
@@ -154,7 +209,7 @@ function Pick({
         style={{ "--lab-accent": accent, color: chosen?.itemColor || undefined } as CSSProperties}
       >
         {items.map((i) => (
-          <option key={i.id} value={i.id} style={{ color: i.itemColor || "var(--text)" }}>
+          <option key={i.id} value={i.id} disabled={i.disabled} style={{ color: i.itemColor || "var(--text)" }}>
             {i.label}
             {i.priceUsd !== undefined ? ` - $${i.priceUsd.toLocaleString("en-US")}` : ""}
           </option>
@@ -490,7 +545,7 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
 export function BuildLab() {
   const prefs = usePrefs();
   const savedSlots = useSavedBuildSlots();
-  const { unlocked } = useEntitlement();
+  const { unlocked, loading: checkingMember } = useEntitlement();
   const [rigHighlight, setRigHighlight] = useState<EMotoHighlight>(null);
   /* The ride always launches the exact choices object on screen; a saved slot launches its
      own snapshot, so picking Build 2 never loads whichever build was edited last. */
@@ -507,6 +562,27 @@ export function BuildLab() {
   const [frameId, setFrameId] = useLabField("build", "frameId", "dirt");
   const [treadId, setTreadId] = useLabField("build", "treadId", DEFAULT_TREAD_ID);
   const [colorId, setColorId] = useLabField("build", "colorId", DEFAULT_BIKE_COLOR_ID);
+  /* Looks-only parts. Stored one field each, like every other pick. */
+  const [lightId, setLightId] = useLabField("build", "lightId", headlights[0].id);
+  const [lensId, setLensId] = useLabField("build", "lensId", lensColors[0].id);
+  const [plateId, setPlateId] = useLabField("build", "plateId", forkPlates[0].id);
+  const [plateDesignId, setPlateDesignId] = useLabField("build", "plateDesignId", plateDesigns[0].id);
+  const [seatId, setSeatId] = useLabField("build", "seatId", seatCovers[0].id);
+  const [caseId, setCaseId] = useLabField("build", "caseId", batteryCases[0].id);
+  const [brakeId, setBrakeId] = useLabField("build", "brakeId", brakeSets[0].id);
+  const setLook: Record<keyof Cosmetics, (id: string) => void> = {
+    lightId: setLightId,
+    lensId: setLensId,
+    plateId: setPlateId,
+    plateDesignId: setPlateDesignId,
+    seatId: setSeatId,
+    caseId: setCaseId,
+    brakeId: setBrakeId,
+  };
+  const looks = useMemo(
+    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId }, unlocked),
+    [lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, unlocked],
+  );
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
@@ -537,6 +613,7 @@ export function BuildLab() {
     setBatteryId(shared.batteryId ?? "");
     setTreadId(shared.treadId);
     setColorId(shared.colorId);
+    for (const k of COSMETIC_KEYS) setLook[k](shared[k]);
     setSeries(shared.series);
     setAmpHours(shared.ampHours);
     setCruiseMph(shared.cruiseMph);
@@ -546,6 +623,18 @@ export function BuildLab() {
     // Run once on open: the link describes the build the page was opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /* Back from the course's Google sign-in: reopen the ride with the build that was left here. */
+  useEffect(() => {
+    if (checkingMember) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("ride") !== "course") return;
+    url.searchParams.delete("ride");
+    window.history.replaceState(window.history.state, "", url);
+    setRidingChoices(choices);
+    // Runs once, when the membership answer (which decides the finishes) is in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkingMember]);
 
   useEffect(() => {
     if (!shareOpen) return;
@@ -583,8 +672,9 @@ export function BuildLab() {
       cruiseMph,
       weightLb,
       budgetUsd,
+      ...looks,
     }),
-    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const plan = useMemo(() => planBuild(choices), [choices]);
 
@@ -620,6 +710,7 @@ export function BuildLab() {
     setFrameId("dirt");
     setTreadId(DEFAULT_TREAD_ID);
     setColorId(DEFAULT_BIKE_COLOR_ID);
+    for (const k of COSMETIC_KEYS) setLook[k](COSMETIC_LISTS[k][0].id);
     setSuspId(BUILD_DEFAULTS.suspId);
     setSprocketId(BUILD_DEFAULTS.sprocketId ?? "");
     setSeries(BUILD_DEFAULTS.series);
@@ -995,7 +1086,7 @@ export function BuildLab() {
             />
             {unlocked ? (
               <Pick
-                label="Frame colour"
+                label={p.frameColorLockLabel}
                 items={bikeColors.map((c) => ({ id: c.id, label: c.label }))}
                 value={colorId}
                 onPick={setColorId}
@@ -1003,16 +1094,7 @@ export function BuildLab() {
                 hint="Illustrative finishes for the frame, forks and body parts."
               />
             ) : (
-              <div className="lab-fieldgroup">
-                <div className="lab-slider-top">
-                  <span className="t-kicker lab-fieldgroup-label">{p.frameColorLockLabel}</span>
-                  <span className="chip">{p.chip}</span>
-                </div>
-                <p className="muted lab-setnote">{p.frameColorLocked}</p>
-                <Link to="/passes" className="btn btn-ghost">
-                  {p.frameColorLockedCta}
-                </Link>
-              </div>
+              <MemberBar title={p.frameColorLockLabel} note={p.frameColorLocked} cta={p.looks.unlockCta} />
             )}
             {kit.kind === "mid" ? (
               <Pick
@@ -1030,6 +1112,42 @@ export function BuildLab() {
               />
             ) : (
               <p className="lab-setnote">{p.sprocketNoChain}</p>
+            )}
+            <Pick
+              label={p.looks.labels.brakeId}
+              items={brakeSets}
+              value={looks.brakeId}
+              onPick={(id) => {
+                setBrakeId(id);
+                setRigHighlight("wheels");
+              }}
+              accent={VOLT}
+              hint={p.looks.hints.brakeId}
+            />
+          </Group>
+
+          <Group title={p.looks.title}>
+            <p className="lab-setnote">{p.looks.note}</p>
+            {COSMETIC_KEYS.map((key) => {
+              /* Brakes sit with the running gear above. */
+              if (key === "brakeId" || (key === "lensId" && looks.lightId !== "baja")) return null;
+              return (
+                <LookPick
+                  key={key}
+                  label={p.looks.labels[key]}
+                  hint={p.looks.hints[key]}
+                  items={COSMETIC_LISTS[key]}
+                  value={looks[key]}
+                  unlocked={unlocked}
+                  onPick={(id) => {
+                    setLook[key](id);
+                    setRigHighlight(null);
+                  }}
+                />
+              );
+            })}
+            {unlocked ? null : (
+              <MemberBar title={p.looks.unlockTitle} note={p.looks.unlockNote} cta={p.looks.unlockCta} />
             )}
           </Group>
 

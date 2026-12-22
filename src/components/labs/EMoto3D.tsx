@@ -37,6 +37,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import "../../styles/emoto.css";
+import { COSMETIC_KEYS } from "../../data/cosmetics";
 import type { BuildChoices } from "../../lib/buildModel";
 import { addStudio } from "./glbParts";
 import { buildBikeModel, type BikeMatFactory } from "./emotoBuild";
@@ -901,7 +902,7 @@ export function EMoto3D({
   const c = choices;
   const buildKey = [
     c?.frameId, c?.wheelId, c?.frontWheelId, c?.treadId, c?.colorId, c?.batteryId,
-    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.suspId,
+    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.suspId, ...COSMETIC_KEYS.map((k) => c?.[k]),
   ].join("|");
   const [fallback, setFallback] = useState(false);
   const [hovered, setHovered] = useState<EMotoPart | null>(null);

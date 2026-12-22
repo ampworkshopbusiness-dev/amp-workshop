@@ -35,6 +35,8 @@ import {
   type TrafficNear,
 } from "./layout";
 
+import { CAR_SPEC, type CarFleet, type CarVariant } from "./cars";
+
 export interface TrafficCtx {
   T: typeof import("three");
   worldRoot: THREE.Group;
@@ -42,6 +44,8 @@ export interface TrafficCtx {
   lambert: (color: number, extra?: Record<string, unknown>) => THREE.Material;
   basic: (color: number, extra?: Record<string, unknown>) => THREE.Material;
   trackGeo: <G extends { dispose(): void }>(g: G) => G;
+  /** Draws the cars. The audit scripts run without one. */
+  cars?: CarFleet;
 }
 
 export interface TrafficDebug {
@@ -475,8 +479,6 @@ function posOnLane(lane: Lane, sIn: number, out: { x: number; z: number; y: numb
 
 /* ------------------------------------------------------------------ geometry (vertex colours) */
 
-type CarVariant = "sedan" | "suv" | "van" | "taxi" | "sports" | "pickup" | "truck" | "police" | "ambulance";
-
 interface BoxSpec {
   w: number;
   h: number;
@@ -487,139 +489,13 @@ interface BoxSpec {
   c: number;
   ry?: number;
   rz?: number;
+  /** Rounded pieces for people: a ball, or a limb that is long on its y axis. */
+  shape?: "ball" | "limb";
 }
 
-const PALETTE = [0xb03a2e, 0x2e6da4, 0xaeb7c0, 0xc9a23a, 0x2f7d6b, 0x4a4f57, 0x6e5290, 0xd9d6cf, 0x8a3a2a, 0x3b4a5c];
-const GLASS = 0x0e1722;
-const TIRE = 0x12161c;
-const DARK = 0x20252d;
+/* Weighted like a real street: mostly white, gray, black and silver, some color. */
+export const PALETTE = [0xe4e5e3, 0xe4e5e3, 0x14161a, 0x14161a, 0x6d7278, 0xa9afb4, 0xa9afb4, 0x3c434b, 0x1f3f6e, 0x2d6190, 0x8e1f1c, 0xa62c22, 0x24473a, 0x7d6a4c];
 const CHROME = 0x9aa5b1;
-const HEADLIGHT = 0xfff3c8;
-const TAILLIGHT = 0xe23b2e;
-const LIGHT_BLUE = 0x3b82f6;
-const LIGHT_RED = 0xef4444;
-const LIGHT_AMBER = 0xffb020;
-
-const CAR_SPEC: Record<CarVariant, { len: number; wid: number; sf: number }> = {
-  sedan: { len: 4.0, wid: 1.76, sf: 1.0 },
-  suv: { len: 4.5, wid: 1.9, sf: 0.97 },
-  van: { len: 5.2, wid: 2.0, sf: 0.9 },
-  taxi: { len: 4.0, wid: 1.76, sf: 0.98 },
-  sports: { len: 4.15, wid: 1.88, sf: 1.2 },
-  pickup: { len: 5.1, wid: 1.95, sf: 0.93 },
-  truck: { len: 6.8, wid: 2.3, sf: 0.76 },
-  police: { len: 4.3, wid: 1.8, sf: 1.14 },
-  ambulance: { len: 5.4, wid: 2.08, sf: 1.06 },
-};
-
-type Box = (w: number, h: number, d: number, x: number, y: number, z: number, c: number, rz?: number) => void;
-
-/** Box lists per variant. Local axes: +x is forward, +y up, +z right. */
-function carRecipe(variant: CarVariant, paint: number): { body: BoxSpec[]; lights: BoxSpec[] } {
-  const body: BoxSpec[] = [];
-  const lights: BoxSpec[] = [];
-  const B: Box = (w, h, d, x, y, z, c, rz = 0) => body.push({ w, h, d, x, y, z, c, rz });
-  const L: Box = (w, h, d, x, y, z, c, rz = 0) => lights.push({ w, h, d, x, y, z, c, rz });
-  const spec = CAR_SPEC[variant];
-  const len = spec.len;
-  const wid = spec.wid;
-  const half = wid / 2;
-  const wheels = (axles: number[], r = 0.66) => {
-    for (const ax of axles) for (const az of [-half + 0.05, half - 0.05]) B(0.68, r, 0.28, ax, r / 2, az, TIRE);
-  };
-  const lamps = (front: number) => {
-    for (const z of [-half + 0.32, half - 0.32]) {
-      L(0.07, 0.15, 0.32, front, 0.72, z, HEADLIGHT);
-      L(0.07, 0.13, 0.34, -front, 0.74, z, TAILLIGHT);
-    }
-    B(0.1, 0.1, wid - 0.2, front + 0.02, 0.4, 0, CHROME);
-  };
-  if (variant === "suv") {
-    B(len, 0.74, wid, 0, 0.74, 0, paint);
-    B(3.0, 0.72, wid - 0.1, -0.25, 1.38, 0, paint);
-    B(2.86, 0.38, wid - 0.02, -0.25, 1.42, 0, GLASS);
-    B(2.3, 0.08, wid - 0.3, -0.3, 1.78, 0, DARK);
-    B(len * 0.96, 0.2, wid - 0.1, 0, 0.34, 0, TIRE);
-    for (const z of [-0.7, 0.7]) B(0.08, 0.08, 0.08, 0.2, 1.86, z, CHROME);
-    wheels([-1.42, 1.42]);
-    lamps(len / 2 + 0.02);
-  } else if (variant === "van") {
-    B(len, 0.82, wid, 0, 0.76, 0, paint);
-    B(len - 1.05, 1.36, wid, -0.36, 1.72, 0, paint);
-    B(0.1, 0.56, wid - 0.24, 0.72, 1.78, 0, GLASS);
-    B(1.1, 0.42, wid + 0.02, 1.15, 1.7, 0, GLASS);
-    B(len * 0.94, 0.2, wid - 0.1, 0, 0.34, 0, TIRE);
-    wheels([-1.6, 1.6]);
-    lamps(len / 2 + 0.02);
-  } else if (variant === "truck") {
-    B(4.45, 0.36, wid - 0.2, -1.05, 0.72, 0, DARK);
-    B(1.95, 1.95, wid - 0.08, 2.3, 1.36, 0, paint);
-    B(0.1, 0.62, wid - 0.3, 3.22, 1.72, 0, GLASS);
-    B(1.5, 0.5, wid + 0.02, 2.42, 1.7, 0, GLASS);
-    B(4.35, 2.55, wid, -1.05, 1.78, 0, 0xd9d6cf);
-    B(4.4, 0.34, wid + 0.02, -1.05, 2.1, 0, Math.round(paint) === 0xd9d6cf ? 0xb03a2e : paint);
-    B(4.36, 0.12, wid + 0.03, -1.05, 0.56, 0, DARK);
-    wheels([-2.1, 2.3], 0.78);
-    wheels([-0.9, 0.1], 0.78);
-    lamps(len / 2 + 0.02);
-    L(0.1, 0.1, 0.42, -3.25, 0.95, -0.55, LIGHT_RED);
-    L(0.1, 0.1, 0.42, -3.25, 0.95, 0.55, LIGHT_RED);
-  } else if (variant === "pickup") {
-    B(len, 0.72, wid, 0, 0.72, 0, paint);
-    B(1.9, 0.72, wid - 0.08, 0.55, 1.36, 0, paint);
-    B(1.75, 0.36, wid + 0.01, 0.55, 1.4, 0, GLASS);
-    B(0.12, 0.36, wid - 0.1, -0.38, 1.36, 0, GLASS);
-    B(2.1, 0.14, wid - 0.24, -1.45, 1.05, 0, DARK);
-    B(0.12, 0.42, wid, -2.5, 1.2, 0, paint);
-    for (const z of [-half + 0.09, half - 0.09]) B(2.1, 0.38, 0.12, -1.45, 1.2, z, paint);
-    wheels([-1.55, 1.62]);
-    lamps(len / 2 + 0.02);
-  } else if (variant === "sports") {
-    B(len, 0.44, wid, 0, 0.56, 0, paint);
-    B(1.72, 0.42, wid - 0.34, -0.28, 0.98, 0, paint);
-    B(1.6, 0.28, wid - 0.3, -0.28, 1.0, 0, GLASS);
-    B(2.9, 0.12, 0.42, 0, 0.8, 0, 0xf2f2f2);
-    B(0.24, 0.08, wid - 0.16, -2.02, 1.12, 0, DARK);
-    for (const z of [-half + 0.22, half - 0.22]) B(0.1, 0.2, 0.1, -2.0, 1.0, z, DARK);
-    B(len * 0.95, 0.18, wid - 0.08, 0, 0.3, 0, TIRE);
-    wheels([-1.32, 1.34], 0.62);
-    lamps(len / 2 + 0.02);
-  } else if (variant === "police") {
-    B(len, 0.64, wid, 0, 0.68, 0, 0xf2f4f8);
-    B(len * 0.46, 0.66, wid + 0.01, 0.6, 0.68, 0, 0x1b2028);
-    B(2.05, 0.58, wid - 0.12, -0.12, 1.26, 0, 0xf2f4f8);
-    B(1.92, 0.36, wid - 0.02, -0.1, 1.28, 0, GLASS);
-    B(2.6, 0.18, wid - 0.08, 0, 0.32, 0, TIRE);
-    B(0.22, 0.08, 1.1, -0.12, 1.6, 0, DARK);
-    L(0.2, 0.14, 0.5, -0.12, 1.7, -0.3, LIGHT_RED);
-    L(0.2, 0.14, 0.5, -0.12, 1.7, 0.3, LIGHT_BLUE);
-    wheels([-1.35, 1.35]);
-    lamps(len / 2 + 0.02);
-  } else if (variant === "ambulance") {
-    B(len, 0.86, wid, 0, 0.78, 0, 0xf4f5f7);
-    B(len - 0.9, 1.5, wid, -0.42, 1.82, 0, 0xf4f5f7);
-    B(0.1, 0.6, wid - 0.24, 0.82, 1.84, 0, GLASS);
-    B(1.2, 0.46, wid + 0.02, 1.25, 1.78, 0, GLASS);
-    B(len - 0.6, 0.36, wid + 0.02, -0.35, 1.36, 0, 0xd62828);
-    B(0.24, 0.1, 1.2, 0.4, 2.62, 0, DARK);
-    L(0.2, 0.16, 0.45, 0.4, 2.72, 0.22, LIGHT_BLUE);
-    L(0.2, 0.16, 0.45, 0.4, 2.72, -0.22, LIGHT_RED);
-    B(len * 0.94, 0.2, wid - 0.1, 0, 0.34, 0, TIRE);
-    wheels([-1.7, 1.72]);
-    lamps(len / 2 + 0.02);
-  } else {
-    const paintC = variant === "taxi" ? 0xe8b52a : paint;
-    B(len, 0.56, wid, 0, 0.66, 0, paintC);
-    B(2.0, 0.56, wid - 0.18, -0.15, 1.19, 0, paintC);
-    B(1.86, 0.36, wid - 0.02, -0.15, 1.23, 0, GLASS);
-    B(1.45, 0.1, wid - 0.3, -0.2, 1.5, 0, paintC);
-    B(len * 0.95, 0.18, wid - 0.08, 0, 0.32, 0, TIRE);
-    if (variant === "taxi") L(0.46, 0.2, 0.68, -0.2, 1.66, 0, LIGHT_AMBER);
-    wheels([-1.28, 1.28]);
-    lamps(len / 2 + 0.02);
-  }
-  return { body, lights };
-}
 
 /** Merge box specs into one vertex-coloured geometry. */
 function coloredGeo(T: typeof import("three"), specs: BoxSpec[]): THREE.BufferGeometry {
@@ -631,7 +507,11 @@ function coloredGeo(T: typeof import("three"), specs: BoxSpec[]): THREE.BufferGe
   const one = new T.Vector3(1, 1, 1);
   const pos = new T.Vector3();
   for (const s of specs) {
-    const g = new T.BoxGeometry(s.w, s.h, s.d);
+    const g =
+      s.shape === "ball" ? new T.SphereGeometry(0.5, 8, 6)
+      : s.shape === "limb" ? new T.CylinderGeometry(0.5, 0.42, 1, 7)
+      : new T.BoxGeometry(1, 1, 1);
+    g.scale(s.w, s.h, s.d);
     col.setHex(s.c);
     const n = g.attributes.position.count;
     const arr = new Float32Array(n * 3);
@@ -694,6 +574,14 @@ interface Vehicle {
   divTake: boolean;
   trip: number;
   picks: number;
+  /** Driver: gentle to eager, 0 to 1. Sets gap, pull-away and cruising speed. */
+  temper: number;
+  /** Current pull-away, eased in so cars do not leap off the line. */
+  pull: number;
+  brakeHold: number;
+  signal: number;
+  pitch: number;
+  paint?: THREE.Color;
   /** True after leaving a freeway by an off-ramp: prefers an on-ramp to get back. */
   rejoin: boolean;
   stopped: number;
@@ -726,6 +614,10 @@ const CYC_COUNT = 36;
 const PED_COUNT = 96;
 const RECYCLE_CAR = 470;
 const RECYCLE_PED = 400;
+/** Fog hides everything past this; inside NEAR_CAR a car also gets wheels and lamps. */
+const DRAW_CAR = 410;
+const NEAR_CAR = 190;
+const DRAW_PERSON = 170;
 const PARK_MIN_DIST = 130;
 
 const tmpA = { x: 0, z: 0, y: 0, tx: 1, tz: 0 };
@@ -802,11 +694,10 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   }
 
   /* Shared vehicle materials and geometry helpers. */
-  const carBodyMat = ctx.lambert(0xffffff, { vertexColors: true });
   const personMat = ctx.lambert(0xffffff, { vertexColors: true });
   const legMat = ctx.lambert(0x232a36);
   const tireMat = ctx.lambert(0x12161c);
-  const legGeo = ctx.trackGeo(new T.BoxGeometry(0.13, 0.72, 0.14));
+  const legGeo = ctx.trackGeo(new T.CylinderGeometry(0.085, 0.06, 0.72, 7));
   legGeo.translate(0, -0.36, 0);
   const cycWheelGeo = ctx.trackGeo(new T.TorusGeometry(0.31, 0.045, 6, 16));
 
@@ -814,6 +705,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   const vehicles: Vehicle[] = [];
   const peds: Ped[] = [];
   let nextId = 1;
+  const carPose = { variant: "sedan" as CarVariant, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, paint: new T.Color(), spin: 0 };
+  const carLights = { brake: false, signal: 0, blink: false };
 
   /* Footprint clearance: oriented-box test used for queueing, merges and a hard no-overlap
      constraint on every movement step. Two vehicles keep at least 2 x POSE_MARGIN apart. */
@@ -1279,21 +1172,21 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   const makeCar = (variant: CarVariant, salt: number): Vehicle => {
     const spec = CAR_SPEC[variant];
     const paint =
-      variant === "taxi" ? 0xe8b52a
+      variant === "taxi" ? 0xe8a81c
       : variant === "police" ? 0xf2f4f8
       : variant === "ambulance" ? 0xf4f5f7
+      : variant === "van" || variant === "truck" ? [0xe9e9e6, 0xe9e9e6, 0xa9afb4, 0x2d6190, 0x8e1f1c][salt % 5]
       : PALETTE[Math.floor(hash(seed, salt, 1, 421) * PALETTE.length) % PALETTE.length];
-    const rec = carRecipe(variant, paint);
-    const bg = ctx.trackGeo(coloredGeo(T, [...rec.body, ...rec.lights]));
+    const temper = hash(seed, salt, 5, 431);
+    /* Cars are instanced by the fleet; the group only carries the pose and visibility. */
     const g = new T.Group();
-    g.add(new T.Mesh(bg, carBodyMat));
     g.visible = false;
-    worldRoot.add(g);
     return {
       id: nextId++, kind: "car", variant, group: g, wheels: [], lane: 0, s: 0, next: -1, turn: null,
-      sharp: 1, extraLane: 0, speed: 0, baseSpeed: 0, sf: spec.sf, length: spec.len, radius: spec.wid / 2,
+      sharp: 1, extraLane: 0, speed: 0, baseSpeed: 0, sf: spec.sf * (0.9 + temper * 0.2), length: spec.len, radius: spec.wid / 2,
       halfLen: spec.len / 2, px: 0, pz: 0, py: 0, hx: 1, hz: 0, yaw: 0, spin: 0, parked: false,
       stopWait: 0, stopCleared: false, divLane: -1, divIdx: -1, divTake: false, trip: 0, picks: 0, rejoin: false, stopped: 0,
+      temper, pull: 0, brakeHold: 0, signal: 0, pitch: 0, paint: new T.Color(paint),
     };
   };
 
@@ -1310,9 +1203,11 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         { w: 0.12, h: 0.06, d: 0.06, x: -0.32, y: 0.86, z: 0, c: frame },
         { w: 0.06, h: 0.32, d: 0.06, x: 0.42, y: 0.9, z: 0, c: CHROME, rz: -0.28 },
         { w: 0.07, h: 0.07, d: 0.52, x: 0.44, y: 1.05, z: 0, c: CHROME },
-        { w: 0.34, h: 0.62, d: 0.36, x: -0.04, y: 1.16, z: 0, c: jersey, rz: -0.55 },
-        { w: 0.27, h: 0.28, d: 0.27, x: 0.24, y: 1.5, z: 0, c: skin },
-        { w: 0.32, h: 0.16, d: 0.32, x: 0.24, y: 1.65, z: 0, c: helmet },
+        { w: 0.3, h: 0.64, d: 0.36, x: -0.04, y: 1.16, z: 0, c: jersey, rz: -0.55, shape: "limb" },
+        { w: 0.34, h: 0.3, d: 0.4, x: 0.12, y: 1.4, z: 0, c: jersey, shape: "ball" },
+        { w: 0.22, h: 0.27, d: 0.2, x: 0.28, y: 1.58, z: 0, c: skin, shape: "ball" },
+        { w: 0.34, h: 0.2, d: 0.25, x: 0.25, y: 1.68, z: 0, c: helmet, shape: "ball" },
+        ...[-0.1, 0.1].map((z): BoxSpec => ({ w: 0.15, h: 0.52, d: 0.14, x: z > 0 ? 0.04 : -0.1, y: 0.68, z, c: 0x1f242c, rz: z > 0 ? 0.35 : -0.05, shape: "limb" })),
         { w: 0.5, h: 0.1, d: 0.12, x: 0.16, y: 1.26, z: -0.2, c: jersey, rz: -0.85 },
         { w: 0.5, h: 0.1, d: 0.12, x: 0.16, y: 1.26, z: 0.2, c: jersey, rz: -0.85 },
       ]),
@@ -1333,6 +1228,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       extraLane: CYCLE_LANE, speed: 0, baseSpeed: 4.6, sf: 1, length: 1.8, radius: 0.35, halfLen: 0.9,
       px: 0, pz: 0, py: 0, hx: 1, hz: 0, yaw: 0, spin: 0, parked: false, stopWait: 0, stopCleared: false,
       divLane: -1, divIdx: -1, divTake: false, trip: 0, picks: 0, rejoin: false, stopped: 0,
+      temper: 0.5, pull: 0, brakeHold: 0, signal: 0, pitch: 0,
     };
   };
 
@@ -1342,11 +1238,13 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     const hair = 0x1b1d22;
     const bg = ctx.trackGeo(
       coloredGeo(T, [
-        { w: 0.38, h: 0.62, d: 0.26, x: 0, y: 1.04, z: 0, c: top },
-        { w: 0.26, h: 0.28, d: 0.26, x: 0, y: 1.49, z: 0, c: skin },
-        { w: 0.29, h: 0.12, d: 0.29, x: 0, y: 1.66, z: 0, c: hair },
-        { w: 0.1, h: 0.5, d: 0.12, x: 0, y: 1.02, z: -0.25, c: top },
-        { w: 0.1, h: 0.5, d: 0.12, x: 0, y: 1.02, z: 0.25, c: top },
+        { w: 0.24, h: 0.56, d: 0.37, x: 0, y: 1.05, z: 0, c: top, shape: "limb" },
+        { w: 0.25, h: 0.22, d: 0.46, x: 0, y: 1.31, z: 0, c: top, shape: "ball" },
+        { w: 0.1, h: 0.14, d: 0.1, x: 0, y: 1.43, z: 0, c: skin, shape: "limb" },
+        { w: 0.2, h: 0.26, d: 0.18, x: 0.01, y: 1.58, z: 0, c: skin, shape: "ball" },
+        { w: 0.22, h: 0.2, d: 0.2, x: -0.02, y: 1.64, z: 0, c: hair, shape: "ball" },
+        { w: 0.11, h: 0.56, d: 0.11, x: 0.04, y: 1.04, z: -0.24, c: top, rz: 0.16, shape: "limb" },
+        { w: 0.11, h: 0.56, d: 0.11, x: -0.04, y: 1.04, z: 0.24, c: top, rz: -0.16, shape: "limb" },
       ]),
     );
     const g = new T.Group();
@@ -1537,6 +1435,12 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     if (v.extraLane !== 0) {
       x += -tz * v.extraLane;
       z += tx * v.extraLane;
+    }
+    if (v.kind === "car") {
+      /* Follow the grade: ramps and hills tip the body instead of leaving it level. */
+      const moved = Math.hypot(x - v.px, z - v.pz);
+      if (moved > 4) v.pitch = 0;
+      else if (moved > 0.01) v.pitch += (Math.atan2(y - v.py, moved) - v.pitch) * Math.min(1, moved * 0.6);
     }
     v.px = x;
     v.pz = z;
@@ -1793,7 +1697,9 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         if (gapAlong > 0 && gapAlong < 26 + v.length + v.speed * 1.8) {
           if (Math.abs(o.extraLane - v.extraLane) <= 1.35) {
             const gap = gapAlong - (v.length + o.length) * 0.5;
-            const lim = followLimit(gap, o.speed);
+            /* Moving traffic keeps a time gap that depends on the driver; a tailgater still has one. */
+            const room = o.speed > 1 ? v.speed * (0.3 + 0.65 * (1 - v.temper)) : 0;
+            const lim = Math.min(followLimit(gap, o.speed), room > 0 ? Math.max(o.speed * 0.7, o.speed + (gap - 2.3 - room) * 0.6) : Infinity);
             if (lim < desired) desired = lim;
           }
         }
@@ -1900,7 +1806,25 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       }
     }
     const desired = desiredSpeed(v, lane, now, dt, activeDiv, dAhead);
-    const rate = desired > v.speed ? 2.8 : 7.2;
+    /* Pull away on a ramp exactly as the merge check assumes; elsewhere ease in to the driver's
+       own rate. Small corrections use light braking, and the full rate is kept for real stops. */
+    const topPull = lane.endTransfer || v.kind === "cyclist" ? 2.8 : 2 + v.temper * 1.4;
+    v.pull = desired > v.speed ? (lane.endTransfer ? topPull : Math.min(topPull, v.pull + 3.5 * dt)) : 0;
+    const drop = v.speed - desired;
+    const rate = desired > v.speed ? v.pull : drop < 1 ? 2.6 : 7.2;
+    v.brakeHold = drop > 0.12 || v.speed < 0.2 ? 0.3 : Math.max(0, v.brakeHold - dt);
+    v.signal = 0;
+    if (v.turn) {
+      const { p0, p1, p2 } = v.turn;
+      const ax = p1.x - p0.x;
+      const az = p1.z - p0.z;
+      const bx = p2.x - p1.x;
+      const bz = p2.z - p1.z;
+      const bend = (ax * bz - az * bx) / ((Math.hypot(ax, az) || 1) * (Math.hypot(bx, bz) || 1));
+      if (Math.abs(bend) > 0.35) v.signal = Math.sign(bend);
+    } else if ((activeDiv >= 0 && v.divTake && dAhead < 46) || (lane.endTransfer && !lane.closed && lane.length - v.s < 40)) {
+      v.signal = lane.endTransfer ? -1 : 1;
+    }
     v.speed = desired > v.speed ? Math.min(desired, v.speed + rate * dt) : Math.max(desired, v.speed - rate * dt);
     const oldS = v.s;
     const stepLen = Math.max(0, v.speed * dt);
@@ -2146,6 +2070,33 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         if (p.parked) continue;
         if (Math.hypot(p.px - px, p.pz - pz) > RECYCLE_PED) relocatePed(p, px, pz);
       }
+    }
+
+    /* People past this distance are a pixel or two, and each one costs several draws. */
+    for (const a of [...peds, ...vehicles]) {
+      if (!("legs" in a) && a.kind === "car") continue;
+      a.group.visible = !a.parked && Math.hypot(a.px - px, a.pz - pz) < DRAW_PERSON;
+    }
+    if (ctx.cars) {
+      ctx.cars.begin();
+      for (const v of vehicles) {
+        if (v.kind !== "car" || !v.variant || !v.paint || !v.group.visible) continue;
+        const far = Math.hypot(v.px - px, v.pz - pz);
+        if (far > DRAW_CAR) continue;
+        carPose.variant = v.variant;
+        carPose.x = v.px;
+        carPose.y = v.py;
+        carPose.z = v.pz;
+        carPose.yaw = v.yaw;
+        carPose.pitch = v.pitch;
+        carPose.paint = v.paint;
+        carPose.spin = v.spin % 1000;
+        carLights.brake = v.brakeHold > 0;
+        carLights.signal = v.signal;
+        carLights.blink = (now * 1.5 + v.id * 0.37) % 1 < 0.5;
+        ctx.cars.add(carPose, carLights, far < NEAR_CAR);
+      }
+      ctx.cars.end();
     }
 
     /* Density: park or wake actors only far from the player. */

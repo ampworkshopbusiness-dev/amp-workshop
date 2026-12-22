@@ -1,0 +1,103 @@
+/**
+ * Rides the obstacle course with the real ride physics and a simple driver.
+ *
+ *   npx esbuild scripts/ride/check_course.ts --bundle --platform=node --format=esm --outfile=<tmp>/course.mjs && node <tmp>/course.mjs
+ *
+ * Fails when the lap does not close, when a gate is unreachable, when the default build
+ * cannot finish in about 40 seconds, or when 30 and 60 frames a second disagree.
+ */
+import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
+import * as C from "../../src/ride/course/layout";
+import { createRideState, createVerticalState, rideSpec, stepRide } from "../../src/ride/rideModel";
+import { driveCourse } from "../../src/ride/course/physics";
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+let bad = 0;
+const fail = (m: string) => {
+  bad++;
+  console.error("FAIL", m);
+};
+
+const end = C.pointAt(C.LAP - 1e-6);
+if (Math.hypot(end.x, end.z) > 0.01) fail(`lap does not close: ${end.x.toFixed(2)}, ${end.z.toFixed(2)}`);
+for (let s = 0; s < C.LAP; s += 0.5) {
+  for (const d of [-3, 0, 3]) {
+    const p = C.pointAt(s, d);
+    const q = C.locate(p.x, p.z);
+    const gap = Math.abs(q.s - s);
+    if (Math.min(gap, C.LAP - gap) > 0.6 || Math.abs(q.d - d) > 0.1) fail(`track overlaps itself at s=${s} d=${d} -> ${q.s.toFixed(1)}, ${q.d.toFixed(2)}`);
+  }
+}
+
+/** Line through the slalom: opposite side to each drum. */
+const drums = C.SOLIDS.filter((o) => o.kind === "drum").map((o) => C.locate(o.x, o.z));
+function lineAt(s: number): number {
+  for (let i = 0; i < drums.length; i++) {
+    const a = drums[i];
+    const b = drums[i + 1];
+    const side = (k: { d: number }) => (k.d > 0 ? -1.05 : 1.05);
+    if (i === 0 && s < a.s && s > a.s - 8) return side(a);
+    if (b && s >= a.s && s < b.s) return side(a) + (side(b) - side(a)) * ((s - a.s) / (b.s - a.s));
+    if (!b && s >= a.s && s < a.s + 5) return side(a);
+  }
+  return 0;
+}
+
+function lap(spec: ReturnType<typeof rideSpec>, fps: number, skill: number) {
+  const dt = 1 / fps;
+  const p0 = C.START;
+  let st = createRideState(p0.x, p0.z, p0.yaw);
+  let vert = createVerticalState(0.06);
+  const run = C.newRun();
+  let hits = 0;
+  let air = 0;
+  let top = 0;
+  let off = 0;
+  for (let i = 0; i < 120 * fps && run.phase !== "done"; i++) {
+    const here = C.locate(st.x, st.z);
+    const ahead = 3.2 + st.speedMps * 0.42;
+    const aim = C.pointAt(here.s + ahead, lineAt((here.s + ahead) % C.LAP));
+    const want = Math.atan2(aim.x - st.x, -(aim.z - st.z));
+    const err = wrap(want - st.yaw);
+    /* Slow for the tightest corner within braking distance. */
+    let limit = 99;
+    for (let u = 0; u < 16; u += 1) {
+      const s = (here.s + u) % C.LAP;
+      const seg = C.SEGMENTS.find((g) => s >= g.s0 && s <= g.s0 + g.len);
+      if (seg?.r) limit = Math.min(limit, Math.sqrt((Math.abs(seg.r) * 1.05 * skill) ** 2 + 2 * 6 * Math.max(0, u - 1)));
+    }
+    const go = run.phase === "run";
+    const input = {
+      throttle: go && st.speedMps < limit ? 1 : 0,
+      brake: st.speedMps > limit + 0.6 ? 1 : 0,
+      steer: err > 0.05 ? 1 : err < -0.05 ? -1 : 0,
+    };
+    const next = stepRide(st, input, spec, dt, "balanced");
+    const v = driveCourse(st, next, vert, dt);
+    vert = v.state;
+    if (!vert.grounded) air += dt;
+    st = next;
+    top = Math.max(top, st.speedMps);
+    if (go && !C.onTrack(st.x, st.z)) off += dt;
+    for (const o of C.SOLIDS) if (Math.hypot(st.x - o.x, st.z - o.z) < o.r + 0.45 && vert.y < o.h + 0.5) hits++;
+    C.stepRun(run, st.x, st.z, dt);
+  }
+  return { time: run.time, done: run.phase === "done", hits, air, top, off, splits: run.splits };
+}
+
+console.log(`lap ${C.LAP.toFixed(0)} m, ${C.GATES.length} gates, ${C.SOLIDS.length} solid things`);
+const base = rideSpec(BUILD_DEFAULTS);
+const fast = { ...base, topSpeedMph: 45, topSpeedMps: 45 * 0.44704, accelMps2: 6 };
+for (const [name, spec] of [["default build", base], ["45 mph build", fast]] as const) {
+  for (const skill of [0.8, 1, 1.15]) {
+    const r = lap(spec, 60, skill);
+    const slow = lap(spec, 30, skill);
+    console.log(
+      `${name} ${spec.topSpeedMph.toFixed(1)} mph skill ${skill}: ${r.done ? r.time.toFixed(2) : "DNF"} s (30fps ${slow.done ? slow.time.toFixed(2) : "DNF"}), air ${r.air.toFixed(1)} s, grass ${r.off.toFixed(1)} s, hits ${r.hits}, splits ${r.splits.map((x) => x.toFixed(1)).join(" ")}`,
+    );
+    if (!r.done || !slow.done) fail(`${name} did not finish`);
+    else if (Math.abs(r.time - slow.time) > 1) fail(`${name} depends on the frame rate`);
+    if (name === "default build" && skill === 1 && (r.time < 36 || r.time > 44)) fail(`default lap is ${r.time.toFixed(1)} s, wanted about 40`);
+  }
+}
+process.exit(bad ? 1 : 0);

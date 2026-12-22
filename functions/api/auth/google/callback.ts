@@ -1,4 +1,4 @@
-import { STATE_COOKIE } from "../google";
+import { BACK_COOKIE, STATE_COOKIE } from "../google";
 import {
   PAY_TTL_S,
   googleConfigured,
@@ -75,6 +75,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const remembered = await mintGUser(env, { email: identity.email, name: identity.name });
   const who = remembered ? guserCookie(remembered, secure) : "";
 
+  /* A sign-in started from the obstacle course goes back to it. The address is fixed here;
+     the cookie only says yes or no, so it can never send anyone somewhere else. */
+  const toCourse = (request.headers.get("cookie") ?? "").split(/;\s*/).includes(`${BACK_COOKIE}=course`);
+  const landing = (result: string) => `${url.origin}${toCourse ? "/labs/?lab=build&ride=course" : `/account?google=${result}`}`;
+
   const found = await subscriptionByEmail(env, identity.email);
 
   /*
@@ -92,7 +97,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   if (!found.ok) {
-    return redirect(`${url.origin}/account?google=nomember`, who ? [clearState, who] : [clearState]);
+    return redirect(landing("nomember"), who ? [clearState, who] : [clearState]);
   }
 
   const plan = subscriptionPlan(env, found.sub);
@@ -103,5 +108,5 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   const cookies = [clearState, memberCookie(member, secure)];
   if (who) cookies.push(who);
-  return redirect(`${url.origin}/account?google=signedin`, cookies);
+  return redirect(landing("signedin"), cookies);
 };

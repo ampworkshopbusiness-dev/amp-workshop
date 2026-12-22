@@ -12,6 +12,8 @@ import { googleAuthUrl, mintState } from "../../google";
  */
 const STATE_COOKIE = "ampgstate";
 const STATE_TTL_S = 600;
+/** Remembers which page asked for the sign-in. The only value ever acted on is "course". */
+const BACK_COOKIE = "ampgback";
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   if (!googleConfigured(env)) {
@@ -32,14 +34,17 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const state = await mintState(env);
   const secure = url.protocol === "https:";
 
-  return new Response(null, {
-    status: 302,
-    headers: {
-      location: googleAuthUrl(env, redirectUri, state),
-      "cache-control": "no-store",
-      "set-cookie": `${STATE_COOKIE}=${encodeURIComponent(state)}; Path=/api/auth/google; HttpOnly;${secure ? " Secure;" : ""} SameSite=Lax; Max-Age=${STATE_TTL_S}`,
-    },
-  });
+  const headers = new Headers({ location: googleAuthUrl(env, redirectUri, state), "cache-control": "no-store" });
+  headers.append(
+    "set-cookie",
+    `${STATE_COOKIE}=${encodeURIComponent(state)}; Path=/api/auth/google; HttpOnly;${secure ? " Secure;" : ""} SameSite=Lax; Max-Age=${STATE_TTL_S}`,
+  );
+  const back = url.searchParams.get("to") === "course";
+  headers.append(
+    "set-cookie",
+    `${BACK_COOKIE}=${back ? "course" : ""}; Path=/api/auth/google; HttpOnly;${secure ? " Secure;" : ""} SameSite=Lax; Max-Age=${back ? STATE_TTL_S : 0}`,
+  );
+  return new Response(null, { status: 302, headers });
 };
 
-export { STATE_COOKIE, STATE_TTL_S };
+export { BACK_COOKIE, STATE_COOKIE, STATE_TTL_S };

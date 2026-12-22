@@ -31,3 +31,9 @@ Not changed: the overall silhouette and proportions of the bike.
 `motor-mid.glb` and `motor-hub.glb` are original work for this site, made by
 `scripts/model/build_motors.py`. They show a typical motor of each kind. They are not
 measured from, or a copy of, any brand's motor.
+
+# Headlights and fork plates
+
+`bike-addons.glb` is original work for this site, made by `scripts/model/build_addons.py`.
+Plate designs, seat covers and battery lettering are drawn in `src/components/labs/bikeTextures.ts`.
+No brand's logo or artwork is used.

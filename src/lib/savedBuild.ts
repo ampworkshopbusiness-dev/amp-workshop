@@ -12,6 +12,7 @@ import {
   tireTreads,
 } from "../data/builds";
 import { packOf } from "../data/packs";
+import { COSMETIC_KEYS, resolveCosmetics } from "../data/cosmetics";
 
 /**
  * The build a reader has already set up in Build a Bike.
@@ -96,6 +97,7 @@ export function choicesFromRecord(raw: LabRecord): BuildChoices {
     cruiseMph: num(raw, "cruiseMph", BUILD_DEFAULTS.cruiseMph),
     weightLb: num(raw, "weightLb", BUILD_DEFAULTS.weightLb),
     budgetUsd: num(raw, "budgetUsd", BUILD_DEFAULTS.budgetUsd),
+    ...resolveCosmetics(raw),
   };
 }
 
@@ -123,11 +125,13 @@ export function buildFromLabs(labs: Record<string, Record<string, string | numbe
   return savedBuildFromChoices(choicesFromRecord(raw), hasBuild);
 }
 
-/* Frame colour is a member entitlement (see BuildLab). A device that once stored a member
-   colour shows and launches the default finish while it is not a member. */
+/* Frame colour and the printed finishes are member entitlements (see BuildLab). A device that
+   once stored one shows and launches the default finish while it is not a member. */
 function lockFrame(saved: SavedBuild, unlocked: boolean): SavedBuild {
-  if (unlocked || saved.choices.colorId === DEFAULT_BIKE_COLOR_ID) return saved;
-  return savedBuildFromChoices({ ...saved.choices, colorId: DEFAULT_BIKE_COLOR_ID }, saved.hasBuild);
+  if (unlocked) return saved;
+  const free = { colorId: DEFAULT_BIKE_COLOR_ID, ...resolveCosmetics(saved.choices, false) };
+  if (saved.choices.colorId === free.colorId && COSMETIC_KEYS.every((k) => saved.choices[k] === free[k])) return saved;
+  return savedBuildFromChoices({ ...saved.choices, ...free }, saved.hasBuild);
 }
 
 export function useSavedBuild(): SavedBuild {

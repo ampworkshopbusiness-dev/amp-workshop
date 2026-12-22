@@ -1,0 +1,296 @@
+/*
+ * The finishing layer. Loaded last, it settles what the sheets before it each decided for
+ * themselves, by three rules:
+ *
+ *   1. Blue does things. Links, buttons, the current choice. Nothing else is blue.
+ *   2. Gold is membership. It appears nowhere else, so a reader learns it once.
+ *   3. Everything else is quiet: sentence case, one level of box, no ornament.
+ *
+ * Selectors start with `html body` because the lazily loaded aurora sheet does.
+ */
+@property --member-turn {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+:root {
+  --gold-hi: #fff0c2;
+  --gold: #e3bc6a;
+  --gold-lo: #94692a;
+  --gold-ink: #241806;
+  --control-r: 12px;
+  --quiet-fill: color-mix(in oklab, var(--text) 5%, transparent);
+  --quiet-line: color-mix(in oklab, var(--text) 13%, transparent);
+}
+html[data-theme="light"] {
+  --gold-hi: #b98a35;
+  --gold: #8a621c;
+  --gold-lo: #c9a357;
+}
+
+/* ---- membership gold ------------------------------------------------------- */
+html body .member-bar,
+html body .awsh-main .member-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  background:
+    linear-gradient(115deg, color-mix(in oklab, #e3bc6a 17%, var(--panel)), color-mix(in oklab, #e3bc6a 5%, var(--panel)) 55%, color-mix(in oklab, #e3bc6a 13%, var(--panel))) padding-box,
+    conic-gradient(from var(--member-turn), #94692a, #e3bc6a 12%, #fff4d2 18%, #e3bc6a 24%, #7a5521 45%, #94692a 62%, #e3bc6a 74%, #fff4d2 79%, #e3bc6a 84%, #94692a) border-box;
+  box-shadow: 0 10px 34px -18px rgba(227, 188, 106, 0.65);
+  animation: member-edge 7s linear infinite;
+}
+html body .member-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 64px;
+  padding: 11px 12px;
+  color: var(--text);
+  text-decoration: none;
+  transition: translate 180ms var(--ease-out-soft), box-shadow 180ms var(--ease-out-soft);
+}
+html body .member-bar::after,
+html body .awsh-main .member-panel::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: 42%;
+  background: linear-gradient(100deg, transparent, rgba(255, 240, 194, 0.26) 50%, transparent);
+  translate: -120% 0;
+  pointer-events: none;
+  animation: member-sheen 5.5s var(--ease-in-out-soft) infinite;
+}
+@keyframes member-edge {
+  to { --member-turn: 360deg; }
+}
+@keyframes member-sheen {
+  0%, 45% { translate: -120% 0; }
+  85%, 100% { translate: 340% 0; }
+}
+html body .member-bar:hover {
+  translate: 0 -2px;
+  box-shadow: 0 16px 40px -16px rgba(227, 188, 106, 0.85);
+}
+html body .member-bar:active { translate: 0 1px; }
+html body .member-bar:focus-visible,
+html body .look-chip.is-member:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.member-bar-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  color: var(--gold-ink);
+  background: linear-gradient(145deg, #fff0c2, #e3bc6a 48%, #b98639);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.member-bar-words { display: grid; gap: 1px; min-width: 0; font-size: calc(14px * var(--text-scale)); line-height: 1.4; color: var(--muted); }
+.member-bar-words strong { font-family: var(--font-head); font-size: calc(17px * var(--text-scale)); font-weight: 700; line-height: 1.2; color: var(--gold-hi); }
+.member-bar-cta,
+html body .awsh-main .member-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  font-family: var(--font-head);
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--gold-ink);
+  background: linear-gradient(180deg, #fbe3a6, #dcb05a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+html body .awsh-main .member-btn { min-height: 46px; padding: 0 20px; }
+html body .awsh-main .member-panel .fl-gate-title { color: var(--gold-hi); }
+html body .awsh-main .member-panel .fl-gate-price { color: var(--gold); border-color: color-mix(in oklab, #e3bc6a 45%, transparent); background: transparent; }
+@media (max-width: 420px) {
+  html body .member-bar { grid-template-columns: auto minmax(0, 1fr); }
+  .member-bar-cta { grid-column: 1 / -1; margin-top: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .member-bar, html body .member-bar::after,
+  html body .awsh-main .member-panel, html body .awsh-main .member-panel::after { animation: none; }
+}
+html[data-motion="off"] body .member-bar, html[data-motion="off"] body .member-bar::after,
+html[data-motion="off"] body .awsh-main .member-panel, html[data-motion="off"] body .awsh-main .member-panel::after { animation: none; }
+
+/* ---- finishes to tap -------------------------------------------------------- */
+.look-pick { min-width: 0; margin: 0; padding: 0; border: 0; }
+.look-pick legend { padding: 0; }
+.look-pick-hint { margin: 2px 0 9px; font-size: calc(14px * var(--text-scale)); line-height: 1.45; color: var(--muted); }
+.look-pick-row { display: flex; flex-wrap: wrap; gap: 8px; }
+html body .look-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--quiet-line);
+  border-radius: var(--control-r);
+  background: var(--quiet-fill);
+  color: var(--text);
+  font: 600 calc(14.5px * var(--text-scale)) / 1.2 var(--font-sans);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 140ms, background-color 140ms;
+}
+html body .look-chip:hover { border-color: color-mix(in oklab, var(--text) 34%, transparent); }
+html body .look-chip[aria-pressed="true"] { border-color: var(--volt); background: color-mix(in oklab, var(--volt) 17%, transparent); box-shadow: inset 0 0 0 1px var(--volt); }
+html body .look-chip.is-member { color: var(--gold); border-color: color-mix(in oklab, #e3bc6a 38%, transparent); background: color-mix(in oklab, #e3bc6a 8%, transparent); }
+html body .look-chip.is-member:hover { border-color: var(--gold); }
+
+/* ---- labels: sentence case, no ticks, no glow -------------------------------- */
+html body .awsh-shell :is(.t-kicker, .hmp-kicker, .lab-group-title, .lab-tile-label, .build-deck-l, .lab-fieldgroup-label, .awsh-foot-note-title, .awsh-account-menu-kicker) {
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
+}
+html body .awsh-shell :is(.t-kicker, .hmp-kicker)::before { content: none; }
+html body .awsh-shell :is(.t-kicker, .hmp-kicker) { padding-left: 0; font-size: calc(18px * var(--text-scale)); font-weight: 700; color: var(--text) !important; }
+html body .awsh-shell :is(.lab-tile-label, .build-deck-l) { font-family: var(--font-sans); font-size: calc(13.5px * var(--text-scale)); font-weight: 500; color: var(--muted); }
+html body .awsh-shell .lab-fieldgroup-label { font-family: var(--font-sans); font-size: calc(15px * var(--text-scale)); font-weight: 600; color: var(--text) !important; }
+html body .awsh-shell .lab-group-title { font-family: var(--font-head); font-size: calc(22px * var(--text-scale)); font-weight: 700; color: var(--text); padding-bottom: 8px; }
+html body .awsh-shell :is(.build-deck-l, .lab-tile-label, .lab-group-title, .hmp-kicker, .t-kicker)::first-letter { text-transform: uppercase; }
+html body .awsh-main .t-meta { letter-spacing: 0; text-transform: none; font-family: var(--font-sans); font-size: calc(14px * var(--text-scale)); font-weight: 400; color: var(--muted); }
+
+/* ---- buttons: one shape, straight ------------------------------------------- */
+html body .awsh-shell :is(.btn, .btn-primary, .btn-ghost, .awsh-cta, .awsh-call, .nc-btn, .stamp3d-btn) { border-radius: var(--control-r); }
+html body .awsh-shell :is(.btn-primary, .awsh-cta, .nc-btn--go, .stamp3d-btn) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+html body .awsh-shell :is(.btn-ghost:not(.stamp3d-btn), .nc-btn--book, .awsh-call) { border: 1px solid var(--quiet-line); background: var(--quiet-fill); box-shadow: none; }
+html body .awsh-shell .chip { border-color: var(--quiet-line); letter-spacing: 0; text-transform: none; font-family: var(--font-sans); font-weight: 500; }
+
+/* ---- header: one hairline, one row ------------------------------------------ */
+html body .awsh-shell .awsh-header { border-bottom: 1px solid var(--quiet-line); box-shadow: none; }
+html body .awsh-shell .awsh-header::before,
+html body .awsh-shell .awsh-header::after { background: none; }
+html body .awsh-nav a.tab[href="/passes"] { color: var(--gold); }
+/* ---- docks: small round icons that stay out of the way ----------------------- */
+html body .awsh-dock-stack { display: flex; flex-direction: column; gap: 8px; }
+html body .awsh-shell .awsh-dock .awsh-dock-btn,
+html body .awsh-shell .md-dock .md-trigger {
+  width: 46px;
+  height: 46px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+  border: 1px solid var(--quiet-line);
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--panel) 94%, transparent);
+  box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.7);
+}
+html body .awsh-shell .awsh-dock-btn .awsh-dock-text,
+html body .awsh-shell .md-trigger .md-trigger-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; display: block; }
+html body .awsh-shell .awsh-dock-btn svg,
+html body .awsh-shell .md-trigger svg { width: 19px; height: 19px; margin: 0; }
+
+/* ---- home hero --------------------------------------------------------------- */
+html body .awsh-main .nc-cta { border: 0; background: none; box-shadow: none; padding: 0; gap: 10px; }
+html body .awsh-main .nc-cta .nc-btn { rotate: none; transform: none; min-height: 50px; }
+html body .awsh-main :is(.nc-hint, .nc-note) { border: 0; background: none; box-shadow: none; color: var(--muted); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
+
+/* ---- labs: one level of box -------------------------------------------------- */
+html body .awsh-main .lab-page nav.tabbox { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; border: 0; background: none; box-shadow: none; }
+html body .awsh-main .lab-page nav.tabbox > .tab { min-height: 44px; flex: 0 1 auto; padding: 0 13px; border: 1px solid var(--quiet-line); border-radius: var(--control-r); background: var(--quiet-fill); color: var(--text); font-weight: 600; box-shadow: none; }
+html body .awsh-main .lab-page nav.tabbox > .tab .tab-dot { display: none; }
+html body .awsh-main .lab-page nav.tabbox > .tab:is(.active, [aria-current="page"], [aria-selected="true"]) { border-color: var(--volt); background: var(--volt); color: var(--on-volt); }
+html body .awsh-main .lab-headplate { gap: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+html body .awsh-main .lab-headplate .lab-tile { padding: 12px 14px 12px 0; border: 0; border-top: 1px solid var(--quiet-line); border-radius: 0; background: none; box-shadow: none; }
+html body .awsh-main .lab-headplate .lab-tile-value { font-family: var(--font-head); font-weight: 700; font-size: calc(30px * var(--text-scale)); line-height: 1.1; color: var(--text); }
+html body .awsh-main .build-deck { border: 0; border-top: 1px solid var(--quiet-line); border-bottom: 1px solid var(--quiet-line); border-radius: 0; background: none; box-shadow: none; }
+html body .awsh-main .build-deck-cell { padding-left: 0; border-color: transparent; background: none; }
+html body .awsh-main .lab-more { border: 0; background: none; box-shadow: none; }
+html body .awsh-main .lab-more-summary { justify-content: flex-start; gap: 6px; min-height: 36px; padding: 4px 0; font-size: calc(14px * var(--text-scale)); font-weight: 500; color: var(--muted); }
+html body .awsh-main .lab-more-summary:hover { color: var(--text); }
+html body .awsh-main .lab-more-body { padding: 2px 0 8px; }
+html body .awsh-main .lab-select { min-height: 48px; border: 1px solid var(--quiet-line); border-radius: var(--control-r); background-color: var(--quiet-fill); }
+html body .awsh-main .lab-cmp { gap: 4px 16px; }
+html body .awsh-main .lab-cmp-row { padding: 0; border: 0; background: none; }
+html body .awsh-main .lab-col .lab-group { display: grid; gap: 18px; }
+html body .awsh-main .lab-page input[type="range"] { accent-color: var(--volt); --lab-accent: var(--volt); }
+html body .awsh-main .lab-page .t-num,
+html body .awsh-main .lab-page .lab-slider-read { color: var(--text) !important; }
+html body .awsh-main .throttle-sticker.throttle-card { width: 100%; max-width: none; box-shadow: none; }
+
+/* ---- cards ------------------------------------------------------------------- */
+html body .awsh-main :is(.panel, .panel-flat, .card-plain, .hmp-card, .amp-card, .guide-card, .lab-card):not(.member-panel) { border-color: var(--quiet-line); }
+html body .awsh-main .panel .panel-flat { box-shadow: none; }
+
+/* ---- hover: color answers, layout does not move ------------------------------- */
+html body .awsh-shell :is(.chip, .tab, .awsh-call, .btn-ghost):hover { translate: none; }
+
+/* ---- the last of the capitals ------------------------------------------------- */
+html body .awsh-shell :is(.hmp-slip-id, .hmp-slip-town, .hmp-k, .hmp-legend-item, .hmp-foot-note, .hmp-cv-label, .hmp-fact-k, .hmp-q-who, .hmp-details summary, .vm-trigger, .amp-press, .amp-enter span, .fl-suggest-legend, .fl-label, .awsh-legal-link, .sv-sticker, .rd-label, .stamp-micro, .stamp-kicker, .rv-rating-legend, .code-table th, .bikelab-kicker, .bikelab-ride-kicker, .bikelab-speed small, .bikelab-readouts dt, .pc-kicker, .pc-list-label, .stamp3d-tab, .stamp3d-chip, .stamp3d-reward-k, .stamp3d-reward-state, .gm3d-part-btn, .battery3d-legend) {
+  letter-spacing: 0;
+  text-transform: none;
+}
+html body .awsh-main :is(.t-h2, .t-h3) { font-weight: 700; }
+html body .awsh-shell :is(.lab-head .chip, .pc-price) { color: var(--text) !important; border-color: var(--quiet-line) !important; }
+html body .awsh-shell span.chip { color: var(--text); }
+html body .awsh-main .lab-page .lab-slider-unit { color: var(--muted) !important; }
+html body .awsh-main .emoto3d-status { inset: 8px auto auto 8px; border: 0; }
+
+/* ---- the same header on every page --------------------------------------------- */
+html body .awsh-shell .awsh-bar { position: relative; max-width: var(--shell-w); margin-inline: auto; padding: 10px 20px; }
+html body .awsh-bar .awsh-brand { order: 0; }
+html body .awsh-bar .awsh-nav.tabbox.is-nav { order: 1; margin-left: auto; padding: 0; gap: 4px; border: 0; background: none; box-shadow: none; }
+html body .awsh-bar .awsh-call { order: 2; margin: 0; }
+html body .awsh-bar .awsh-cta { order: 3; margin: 0; min-height: 44px; }
+html body .awsh-bar .awsh-brand .awsh-brand-word { font-family: var(--font-head); font-size: calc(19px * var(--text-scale)); letter-spacing: 0.01em; white-space: nowrap; }
+html body .awsh-nav.tabbox.is-nav .tab:not(.tab-account) { height: auto; min-height: 44px; padding: 0 10px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font-family: var(--font-head); font-size: calc(16px * var(--text-scale)); font-weight: 600; }
+html body .awsh-nav.tabbox.is-nav .tab:not(.tab-account):is(:hover, .active, [aria-current="page"]) { color: var(--text); }
+html body .awsh-nav.tabbox.is-nav a.tab[href="/passes"] { color: var(--gold); }
+@media (max-width: 760px) {
+  html body .awsh-shell .awsh-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 8px; padding: 8px 14px 0; }
+  html body .awsh-bar .awsh-call { order: 0; }
+  html body .awsh-bar .awsh-brand .awsh-brand-word { font-size: calc(clamp(14px, 3.85vw, 19px) * var(--text-scale)); }
+  html body .awsh-bar .awsh-cta { order: 0; margin-right: 52px; min-height: 44px; }
+  html body .awsh-shell .awsh-bar .awsh-nav.tabbox.is-nav { order: 9; grid-column: 1 / -1; margin: 0; display: flex; flex-wrap: nowrap; justify-content: space-between; border-radius: 0; background: none; overflow-x: auto; scrollbar-width: none; }
+  html body .awsh-shell .awsh-bar .awsh-nav.tabbox.is-nav .tab:not(.tab-account) { padding: 0 1px; font-size: calc(clamp(12.5px, 3.62vw, 16px) * var(--text-scale)); }
+  /* The account sits in the top row, clear of the page links. */
+  html body .awsh-shell .awsh-bar .awsh-nav .awsh-account { position: absolute; top: 8px; right: 14px; }
+}
+@media (max-width: 359px) {
+  html body .awsh-bar .awsh-call { display: none; }
+}
+
+/* ---- build a bike on a wide screen: the bike stays beside the parts -------------- */
+html body .awsh-main .build-rail .throttle-sticker { width: 100%; max-width: none; }
+@media (min-width: 1180px) {
+  html body .awsh-main .build-grid { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 24px; }
+}
+@media (min-width: 760px) {
+  html body .awsh-main .build-parts .lab-pick-pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- small corrections --------------------------------------------------------- */
+/* The heading ink is clipped to its box, so the box has to hold a descender. */
+html body .awsh-main :is(.t-h1, .t-page) { padding-bottom: 0.14em; margin-bottom: -0.14em; }
+html body .awsh-main .map-frame .map-zoom { left: auto; margin-block: 8px; }
+/* Scenes are drawn 16:10. Shown whole, not sliced. */
+html body .awsh-main .amp-problems .amp-thumb { aspect-ratio: 16 / 10; }
+html body .awsh-main .hmp-k::first-letter { text-transform: uppercase; }
+html body .awsh-main .lab-page .lab-list { padding: 0; border: 0; background: none; box-shadow: none; }
+@media (max-width: 560px) {
+  html body .awsh-main .page.hmp-quotes { width: auto; margin-inline: 20px; }
+}
+/* On the reviews page the same card sits inside a page that already has its margins. */
+html body .awsh-main .page .page.hmp-quotes { margin-inline: 0; }
+/* Back to top stacks above the message button instead of covering it. */
+html body .awsh-shell .aurora-top { bottom: 72px; }
+html body .awsh-dock-panel :is(h2, h3, h4, strong, legend, .awsh-group-title) { letter-spacing: 0; text-transform: none; }
+/* An open panel owns its corner. */
+html body .awsh-shell:has(:is(.md-trigger, .awsh-dock-btn)[aria-expanded="true"]) .aurora-top { display: none; }
+html body .md-plate :is(label, legend, strong, span, p) { letter-spacing: 0; text-transform: none; }

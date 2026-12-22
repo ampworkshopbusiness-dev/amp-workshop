@@ -12,6 +12,9 @@
  * acceleration, and it shows the same bike model the builder preview uses: the
  * saved frame, tires, battery, motor, controller and colours all load here.
  *
+ * The rider picks a map first (MapPicker.tsx): the free-roam city below, or the timed
+ * obstacle course in ./course, which has no sandbox and asks for a free account.
+ *
  * The world is a finite free-roam city (see freeRoam.ts): a fixed street grid with a
  * canal crossed by bridges, a sunken tunnel, a dirt practice lot and a hard city limit.
  * Traffic moves continuously on routes; nothing respawns in view.
@@ -34,8 +37,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import type { BufferAttribute, Material, Mesh, Vector3 as ThreeVector3, WebGLRenderer } from "three";
+import type { BufferAttribute, Material, Mesh, Side, Texture, Vector3 as ThreeVector3, WebGLRenderer } from "three";
 import type { BuildChoices } from "../lib/buildModel";
+import { headlightBeam } from "../data/cosmetics";
 import {
   BRAKE_SETUP_ORDER,
   BRAKE_SETUPS,
@@ -55,6 +59,12 @@ import type { FreeWorld } from "./freeRoam";
 import { BELT, CITY_BOUND, FREEWAY_SPAWN, blockIndex, blockPlan } from "./city/layout";
 import { createRideAudio, type RideAudio } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
+import { copy } from "../data/copy";
+import { MapPicker, type RideMap } from "./MapPicker";
+import { bestLap, clockOf, keepBest } from "./course/best";
+import { GATES, START, newRun, pointAt, stepRun } from "./course/layout";
+import { driveCourse } from "./course/physics";
+import type { CourseWorld } from "./course/world";
 import "../styles/ride.css";
 
 type Three = typeof import("three");
@@ -248,13 +258,34 @@ const WHEELIE_GOAL = 2;
 
 /* ------------------------------------------------------------------ component */
 
-export default function RideYourSetup({
+export default function RideYourSetup({ choices, onExit }: { choices: BuildChoices; onExit: () => void }) {
+  const [map, setMap] = useState<RideMap | null>(null);
+  if (!map) return <MapPicker onPick={setMap} onExit={onExit} />;
+  return <Ride key={map} map={map} choices={choices} onExit={onExit} onMaps={() => setMap(null)} />;
+}
+
+function Ride({
+  map,
   choices,
   onExit,
+  onMaps,
 }: {
+  map: RideMap;
   choices: BuildChoices;
   onExit: () => void;
+  onMaps: () => void;
 }) {
+  const isCourse = map === "course";
+  const words = copy.labs.ride;
+  /* The course clock: the digits are written straight to the page each frame; React only
+     hears about the countdown, gates and the finish. */
+  const clockRef = useRef<HTMLElement | null>(null);
+  const restartRef = useRef(false);
+  const [course, setCourse] = useState<{ count: number; gate: number; result: { time: number; best: number; record: boolean } | null }>({
+    count: 3,
+    gate: 0,
+    result: null,
+  });
   const spec = useMemo(() => rideSpec(choices), [choices]);
   const specRef = useRef<RideSpec>(spec);
   specRef.current = spec;
@@ -264,7 +295,7 @@ export default function RideYourSetup({
   const speedRef = useRef<HTMLSpanElement | null>(null);
   const [webgl, setWebgl] = useState<"checking" | "ok" | "off">("checking");
   const [ready, setReady] = useState(false);
-  const [sandbox, setSandbox] = useState<SandboxState>(SANDBOX_DEFAULT);
+  const [sandbox, setSandbox] = useState<SandboxState>(() => (isCourse ? { ...SANDBOX_DEFAULT, time: "day" } : SANDBOX_DEFAULT));
   const sandboxRef = useRef(sandbox);
   sandboxRef.current = sandbox;
   const [sandboxOpen, setSandboxOpen] = useState(false);
@@ -421,6 +452,11 @@ export default function RideYourSetup({
         if (!e.repeat) togglePause();
         return;
       }
+      if (isCourse && (k === "r" || k === "R")) {
+        e.preventDefault();
+        if (!e.repeat) restartRef.current = true;
+        return;
+      }
       if (k === "c" || k === "C") {
         e.preventDefault();
         if (!e.repeat) setCameraMode((m) => (m === "third" ? "first" : "third"));
@@ -472,7 +508,7 @@ export default function RideYourSetup({
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [togglePause, toggleMute, noteThrottleTap, noteBrakeTap]);
+  }, [togglePause, toggleMute, noteThrottleTap, noteBrakeTap, isCourse]);
 
   /* Three.js scene: created only when WebGL exists, torn down completely on exit. */
   useEffect(() => {
@@ -530,17 +566,27 @@ export default function RideYourSetup({
       const sun = new T.DirectionalLight(0xffffff, 1.85);
       sun.position.set(-8, 16, 6);
       scene.add(sun);
-      /* Bike headlamp: gives the road, ramps and obstacles a readable pool of light at night. */
-      const headLight = new T.PointLight(0xfff1cf, 2.6, 34, 1.3);
-      scene.add(headLight);
+      /* Bike headlamp: a real beam in the build's lamp shape and lens color, plus a soft pool
+         around the front wheel so the road beside the bike never goes black. */
+      const beam = headlightBeam(choices);
+      const headLight = new T.PointLight(beam.color, 2.6, 34, 1.3);
+      const headBeam = new T.SpotLight(beam.color, 0, beam.reach, beam.angle, 0.55, 1.1);
+      scene.add(headLight, headBeam, headBeam.target);
 
       /* The city module is loaded on demand, so normal pages never fetch or build it. */
       const accent = accentColor();
       let world: FreeWorld;
+      let courseWorld: CourseWorld | null = null;
       try {
-        const mod = await import("./freeRoam");
-        if (disposed) return;
-        world = mod.createFreeWorld(T, scene, { seed: 20261218, accent, quality: "high" });
+        if (isCourse) {
+          const mod = await import("./course/world");
+          if (disposed) return;
+          world = courseWorld = mod.createCourseWorld(T, scene, { accent });
+        } else {
+          const mod = await import("./freeRoam");
+          if (disposed) return;
+          world = mod.createFreeWorld(T, scene, { seed: 20261218, accent, quality: "high" });
+        }
       } catch {
         if (!disposed) setWebgl("off");
         return;
@@ -551,6 +597,10 @@ export default function RideYourSetup({
       }
 
       /* Game audio: synthesized, starts from this launch gesture, muted state remembered. */
+      /* The course has no buildings for the camera to stay out of. */
+      const clearT: typeof camClearT = isCourse ? () => 1 : camClearT;
+      const pushOut: typeof camPushOut = isCourse ? (x, z) => ({ x, z }) : camPushOut;
+
       const audio = createRideAudio();
       audioRef.current = audio;
       audio.setMuted(mutedRef.current);
@@ -629,13 +679,20 @@ export default function RideYourSetup({
       /* The shared bike model: same geometry and asset mapping as the builder. */
       const gameMats = new Map<string, Material>();
       const matFactory: BikeMatFactory = {
-        solid(part, hex) {
+        solid(part, hex, opts) {
           /* One material per part and colour: two parts that happen to share a colour
              still keep separate materials, so recolouring one never touches another. */
-          const key = `s:${part}:${hex}`;
+          const o = (opts ?? {}) as { map?: Texture; transparent?: boolean; opacity?: number; depthWrite?: boolean; emissive?: number; emissiveIntensity?: number; side?: Side };
+          const key = `s:${part}:${hex}:${o.map?.uuid ?? ""}:${o.opacity ?? 1}:${o.emissive ?? 0}:${o.side ?? 0}`;
           let m = gameMats.get(key);
           if (!m) {
-            m = new T.MeshLambertMaterial({ color: hex });
+            m = new T.MeshLambertMaterial({
+              color: hex,
+              map: o.map ?? null,
+              side: o.side ?? T.FrontSide,
+              ...(o.transparent ? { transparent: true, opacity: o.opacity, depthWrite: o.depthWrite } : null),
+              ...(o.emissive ? { emissive: o.emissive, emissiveIntensity: o.emissiveIntensity } : null),
+            });
             gameMats.set(key, m);
           }
           return m;
@@ -867,8 +924,8 @@ export default function RideYourSetup({
       const CRASH_COPY: Record<CrashKind, string> = {
         impact: "Crashed into a building",
         car: "Hit traffic",
-        tree: "Hit a tree or post",
-        boundary: "Hit the city limit barrier",
+        tree: isCourse ? words.crashBarrier : "Hit a tree or post",
+        boundary: isCourse ? words.crashFence : "Hit the city limit barrier",
         water: "Crashed into the canal",
         loopout: "Wheelie looped out backwards",
         endo: "Stoppie flipped forward",
@@ -1056,6 +1113,58 @@ export default function RideYourSetup({
         camInit = false;
         if (speedRef.current) speedRef.current.textContent = "0";
       };
+      /* ---------------- the course clock */
+      let run = newRun();
+      let best = isCourse ? bestLap() : null;
+      let countShown = 3;
+      let missedAt = -9;
+      const restartCourse = () => {
+        run = newRun();
+        countShown = 3;
+        relocate(START.x, START.z, START.yaw);
+        testHold = 0;
+        courseWorld?.setNextGate(0);
+        if (clockRef.current) clockRef.current.textContent = clockOf(0);
+        setCourse({ count: 3, gate: 0, result: null });
+      };
+      const runCourse = (dt: number) => {
+        const event = stepRun(run, state.x, state.z, dt);
+        if (run.phase === "count") {
+          const left = Math.ceil(run.count);
+          if (left !== countShown) {
+            countShown = left;
+            setCourse((c) => ({ ...c, count: left }));
+          }
+          return;
+        }
+        if (clockRef.current) clockRef.current.textContent = clockOf(run.time);
+        host.dataset.course = `${run.phase},${run.next},${run.time.toFixed(2)}`;
+        if (event === "go") {
+          setCourse((c) => ({ ...c, count: 0 }));
+          showToast(words.go);
+        } else if (event === "gate") {
+          const back = pointAt(GATES[run.next - 1]);
+          safe = { x: back.x, z: back.z, yaw: back.yaw };
+          safeHintY = 0.5;
+          courseWorld?.setNextGate(run.next);
+          setCourse((c) => ({ ...c, gate: run.next }));
+          const was = best?.splits[run.next - 1];
+          if (was) {
+            const gap = run.time - was;
+            showToast(`${gap <= 0 ? "-" : "+"}${Math.abs(gap).toFixed(2)} ${words.vsBest}`);
+          }
+        } else if (event === "missed" && elapsed - missedAt > 3) {
+          missedAt = elapsed;
+          showToast(words.missed);
+        } else if (event === "finish") {
+          const lap = { time: run.time, splits: run.splits, topMph: specRef.current.topSpeedMph };
+          const record = keepBest(lap) && (!best || lap.time < best.time);
+          if (record) best = lap;
+          setCourse((c) => ({ ...c, gate: GATES.length, result: { time: lap.time, best: best?.time ?? lap.time, record } }));
+        }
+      };
+      courseWorld?.setNextGate(0);
+
       if (rideTestOn) {
         (window as unknown as { __rideTest?: unknown }).__rideTest = {
           place: (x: number, z: number, yaw: number, hintY?: number) => {
@@ -1120,6 +1229,11 @@ export default function RideYourSetup({
         if (testHold > 0) {
           testHold = Math.max(0, testHold - dt);
           if (testHold <= 0) host.dataset.spawnReady = "1";
+        }
+
+        if (restartRef.current) {
+          restartRef.current = false;
+          if (isCourse) restartCourse();
         }
 
         /* ---------------- spawn request: move the bike, hold control until the road is
@@ -1204,6 +1318,8 @@ export default function RideYourSetup({
             silent: true,
           });
           crashT += dt;
+          /* A crash costs its time: the clock keeps going. */
+          if (isCourse) runCourse(dt);
           stepBody(bikeBody, 0.24, dt, 1.4);
           bikeRoot.position.copy(bikeBody.pos);
           bikeRoot.quaternion.copy(bikeBody.quat);
@@ -1221,8 +1337,8 @@ export default function RideYourSetup({
                The view point is pulled in front of any wall behind the bike. */
             const fpX = clampNum(bikeBody.pos.x - crashFw.x * 1.2, -CITY_BOUND + 1, CITY_BOUND - 1);
             const fpZ = clampNum(bikeBody.pos.z - crashFw.z * 1.2, -CITY_BOUND + 1, CITY_BOUND - 1);
-            const tClear = camClearT(bikeBody.pos.x, bikeBody.pos.z, fpX, fpZ, 0.35);
-            const fpSafe = camPushOut(
+            const tClear = clearT(bikeBody.pos.x, bikeBody.pos.z, fpX, fpZ, 0.35);
+            const fpSafe = pushOut(
               bikeBody.pos.x + (fpX - bikeBody.pos.x) * tClear,
               bikeBody.pos.z + (fpZ - bikeBody.pos.z) * tClear,
               0.35,
@@ -1252,8 +1368,8 @@ export default function RideYourSetup({
           }
           const crashWantX = clampNum(camPos.x, -CITY_BOUND + 1, CITY_BOUND - 1);
           const crashWantZ = clampNum(camPos.z, -CITY_BOUND + 1, CITY_BOUND - 1);
-          const crashClear = camClearT(bikeBody.pos.x, bikeBody.pos.z, crashWantX, crashWantZ, 0.4);
-          const crashSafe = camPushOut(
+          const crashClear = clearT(bikeBody.pos.x, bikeBody.pos.z, crashWantX, crashWantZ, 0.4);
+          const crashSafe = pushOut(
             bikeBody.pos.x + (crashWantX - bikeBody.pos.x) * crashClear,
             bikeBody.pos.z + (crashWantZ - bikeBody.pos.z) * crashClear,
             0.4,
@@ -1272,10 +1388,11 @@ export default function RideYourSetup({
         const keys = keysRef.current;
         const touch = touchRef.current;
         /* Controls stay locked while a spawn is handing over the road. */
-        const holdControls = spawnHold > 0 || testHold > 0;
+        const finished = isCourse && run.phase === "done";
+        const holdControls = spawnHold > 0 || testHold > 0 || (isCourse && run.phase === "count");
         const input = {
-          throttle: !holdControls && (keys.up || touch.throttle) ? 1 : 0,
-          brake: !holdControls && (keys.down || touch.brake) ? 1 : 0,
+          throttle: !holdControls && !finished && (keys.up || touch.throttle) ? 1 : 0,
+          brake: finished || (!holdControls && (keys.down || touch.brake)) ? 1 : 0,
           steer: holdControls ? 0 : (keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0),
         };
         /* Sandbox overrides are game-only: they never touch the saved build. */
@@ -1285,7 +1402,7 @@ export default function RideYourSetup({
         const sbSpeed = sb.speedMph === null ? null : clampSandboxSpeed(sb.speedMph);
         const sbTorque = clampSandboxTorquePct(sb.torqueScale * 100) / 100;
         const specNow: RideSpec =
-          sbSpeed !== null || sbTorque !== 1
+          !isCourse && (sbSpeed !== null || sbTorque !== 1)
             ? {
                 ...baseSpec,
                 topSpeedMph: sbSpeed ?? baseSpec.topSpeedMph,
@@ -1537,7 +1654,7 @@ export default function RideYourSetup({
               const nz = oz / od;
               const closing = -(fx * nx + fz * nz) * s;
               /* A tree or post stops the bike head-on; a shallow clip only deflects it. */
-              if (collideAt(nx, nz, closing, "tree", o.kind === "tree" ? "tree" : "post")) {
+              if (collideAt(nx, nz, closing, "tree", o.kind === "tree" ? "tree" : isCourse ? "barrier" : "post")) {
                 renderer.render(scene, camera);
                 return;
               }
@@ -1575,7 +1692,9 @@ export default function RideYourSetup({
           }
         }
 
+        const from = { x: state.x, z: state.z };
         Object.assign(state, next);
+        if (isCourse) runCourse(dt);
         traveled += s * dt;
         safeClock += dt;
         const nextSurface = world.surfaceAt(next.x, next.z, layerHint);
@@ -1588,7 +1707,7 @@ export default function RideYourSetup({
         /* Terrain: follow sidewalks, dirt mounds and ramp faces; launch from the real
            slope at the lip, then land. */
         const groundY = world.heightAt(next.x, next.z, layerHint);
-        const vr = stepVertical(vert, groundY, dt, s);
+        const vr = isCourse ? driveCourse(from, state, vert, dt) : stepVertical(vert, groundY, dt, s);
         vert = vr.state;
         if (vr.landing > 0) audio.landing(vr.landing);
         const surface = world.surfaceAt(next.x, next.z, layerHint);
@@ -1710,14 +1829,18 @@ export default function RideYourSetup({
         const day = sb.time === "day";
         if (day !== appliedDay) {
           appliedDay = day;
-          hemi.intensity = day ? 2.5 : 1.75;
-          sun.intensity = day ? 2.5 : 1.85;
+          hemi.intensity = 1.75;
+          sun.intensity = day ? 3.2 : 1.85;
+          sun.color.setHex(day ? 0xfff0d9 : 0xffffff);
           scene.background = new T.Color(day ? 0x7fa8cc : 0x0a1016);
           scene.fog = new T.Fog(day ? 0x8fb2d2 : 0x0a1016, day ? 160 : 125, day ? 415 : 395);
           world.setDaylight(day);
         }
         headLight.position.set(next.x + fx * 3.4, vert.y + 1.35, next.z + fz * 3.4);
-        headLight.intensity = day ? 0 : 2.6;
+        headLight.intensity = day ? 0 : 1.6;
+        headBeam.position.set(next.x + fx * 0.9, vert.y + 1.25, next.z + fz * 0.9);
+        headBeam.target.position.set(next.x + fx * 13, vert.y, next.z + fz * 13);
+        headBeam.intensity = day ? 0 : 230 * beam.power;
 
         /* Audio follows throttle, load, surface and air state. */
         audio.update({
@@ -1761,11 +1884,11 @@ export default function RideYourSetup({
         if (cameraRef.current === "first") {
           const fpX = clampNum(next.x + fx * 0.22, -CITY_BOUND + 1, CITY_BOUND - 1);
           const fpZ = clampNum(next.z + fz * 0.22, -CITY_BOUND + 1, CITY_BOUND - 1);
-          camDesired.set(fpX, 1.36 + bob + wheelieAngle * 0.25, fpZ);
-          const fpSafe = camPushOut(fpX, fpZ, 0.35);
+          camDesired.set(fpX, vert.y + 1.36 + bob + wheelieAngle * 0.25, fpZ);
+          const fpSafe = pushOut(fpX, fpZ, 0.35);
           camDesired.x = fpSafe.x;
           camDesired.z = fpSafe.z;
-          camTarget.set(next.x + fx * 12, 1.18 + wheelieAngle * 1.8 + bob, next.z + fz * 12);
+          camTarget.set(next.x + fx * 12, vert.y + 1.18 + wheelieAngle * 1.8 + bob, next.z + fz * 12);
           camera.position.copy(camDesired);
           host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
           host.dataset.camClip = "0";
@@ -1801,8 +1924,8 @@ export default function RideYourSetup({
           /* Keep the camera outside building walls: clip the view point toward the bike. */
           const wantX = clampNum(camPos.x, -CITY_BOUND + 1, CITY_BOUND - 1);
           const wantZ = clampNum(camPos.z, -CITY_BOUND + 1, CITY_BOUND - 1);
-          const tClear = camClearT(next.x, next.z, wantX, wantZ, 0.4);
-          const camSafe = camPushOut(next.x + (wantX - next.x) * tClear, next.z + (wantZ - next.z) * tClear, 0.4);
+          const tClear = clearT(next.x, next.z, wantX, wantZ, 0.4);
+          const camSafe = pushOut(next.x + (wantX - next.x) * tClear, next.z + (wantZ - next.z) * tClear, 0.4);
           camera.position.set(camSafe.x, camPos.y, camSafe.z);
           host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
           host.dataset.camClip = tClear < 0.999 ? "1" : "0";
@@ -1872,7 +1995,7 @@ export default function RideYourSetup({
       disposed = true;
       cleanup?.();
     };
-  }, [showToast, choices]);
+  }, [showToast, choices, isCourse, words]);
 
   const hold = (key: keyof Touch) => ({
     onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -1940,8 +2063,8 @@ export default function RideYourSetup({
         <div className="ride-loading" role="status" aria-live="polite">
           <div className="ride-loading-card">
             <span className="ride-loading-spinner" aria-hidden="true" />
-            <strong>Building the city…</strong>
-            <span>Streets, traffic and your bike are loading.</span>
+            <strong>{isCourse ? words.loadingTitle : "Building the city…"}</strong>
+            <span>{isCourse ? words.loadingBody : "Streets, traffic and your bike are loading."}</span>
           </div>
         </div>
       ) : (
@@ -1949,25 +2072,31 @@ export default function RideYourSetup({
           <div className="ride-hud ride-hud-top">
             <div className="ride-hud-left">
               <div className="ride-card ride-build">
-                <span className="ride-kicker">Ride your setup · simulation prototype</span>
                 <strong>{spec.motorLabel}</strong>
-                <span>{spec.controllerLabel}</span>
-                <span>{spec.packLabel}</span>
                 <span className="ride-lab-top">
-                  Lab top speed {spec.topSpeedMph.toFixed(1)} mph · {spec.weightLb} lb rider
+                  {spec.topSpeedMph.toFixed(1)}
+                  {words.topSpeedTail}
                 </span>
-                <span className="ride-city" aria-live="off">
-                  City: {traffic.cars} cars · {traffic.cyclists} cyclists · {traffic.peds} people
-                </span>
-                <span className="ride-credit">
-                  Bike model:{" "}
-                  <a href="https://skfb.ly/pNRnI" target="_blank" rel="noopener noreferrer">
-                    &ldquo;Electric off-road dirt bike&rdquo; by Macai140
-                  </a>
-                  , CC BY 4.0. Split, simplified, recolored, new running gear.
-                </span>
+                <details className="ride-details">
+                  <summary>{words.detailsCta}</summary>
+                  <span>{spec.controllerLabel}</span>
+                  <span>{spec.packLabel}</span>
+                  <span>{spec.weightLb} lb rider</span>
+                  {isCourse ? null : (
+                    <span className="ride-city" aria-live="off">
+                      City: {traffic.cars} cars, {traffic.cyclists} cyclists, {traffic.peds} people
+                    </span>
+                  )}
+                  <span className="ride-credit">
+                    Bike model:{" "}
+                    <a href="https://skfb.ly/pNRnI" target="_blank" rel="noopener noreferrer">
+                      &ldquo;Electric off-road dirt bike&rdquo; by Macai140
+                    </a>
+                    , CC BY 4.0. Split, simplified, recolored, new running gear.
+                  </span>
+                </details>
               </div>
-              <div className="ride-objectives" aria-label="Objectives">
+              {isCourse ? null : <div className="ride-objectives" aria-label="Objectives">
                 <span className="ride-obj-head">Objectives</span>
                 <ul className="ride-obj-list">
                   {objRows.map((o) => (
@@ -1983,7 +2112,7 @@ export default function RideYourSetup({
                     </li>
                   ))}
                 </ul>
-              </div>
+              </div>}
             </div>
             <div className="ride-actions">
               <button
@@ -2002,17 +2131,23 @@ export default function RideYourSetup({
                 aria-expanded={optionsOpen}
                 aria-controls="ride-options"
               >
-                Options{optionsDirty ? " ·" : ""} ▾
+                Options{optionsDirty ? <i className="ride-dot" aria-label="changed" /> : null}
               </button>
-              <button
-                type="button"
-                className="ride-btn"
-                onClick={() => setSandboxOpen((v) => !v)}
-                aria-expanded={sandboxOpen}
-                aria-controls="ride-sandbox"
-              >
-                Sandbox{sandboxDirty ? " ·" : ""} ▾
-              </button>
+              {isCourse ? (
+                <button type="button" className="ride-btn" onClick={() => (restartRef.current = true)}>
+                  {words.restartCta}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ride-btn"
+                  onClick={() => setSandboxOpen((v) => !v)}
+                  aria-expanded={sandboxOpen}
+                  aria-controls="ride-sandbox"
+                >
+                  Sandbox{sandboxDirty ? <i className="ride-dot" aria-label="changed" /> : null}
+                </button>
+              )}
               <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>
                 Exit ride
               </button>
@@ -2052,6 +2187,8 @@ export default function RideYourSetup({
                 </select>
               </label>
               <p className="ride-select-note">{BRAKE_SETUPS[brakeSetup].blurb}</p>
+              {isCourse ? null : (
+              <>
               <label className="ride-select-row">
                 <span>Start point</span>
                 <select
@@ -2072,6 +2209,8 @@ export default function RideYourSetup({
                 Freeway start places the bike on a clear straight of The Belt, facing with traffic. Controls unlock once the
                 road around the spawn is ready.
               </p>
+              </>
+              )}
               <label className="ride-select-row">
                 <span>Sound</span>
                 <select
@@ -2109,7 +2248,7 @@ export default function RideYourSetup({
                   <option value="day">Day</option>
                 </select>
               </label>
-              <label className="ride-select-row">
+              {isCourse ? null : <label className="ride-select-row">
                 <span>Traffic</span>
                 <select
                   className="ride-select"
@@ -2120,11 +2259,14 @@ export default function RideYourSetup({
                   <option value="0.5">Low</option>
                   <option value="1">Normal</option>
                 </select>
-              </label>
+              </label>}
+              <button type="button" className="ride-btn ride-sandbox-reset" onClick={onMaps}>
+                {words.mapsCta}
+              </button>
             </div>
           )}
 
-          {sandboxOpen && (
+          {!isCourse && sandboxOpen && (
             <div className="ride-sandbox" id="ride-sandbox" role="group" aria-label="Sandbox settings (game only)">
               <div className="ride-sandbox-head">
                 <strong>Sandbox</strong>
@@ -2218,10 +2360,48 @@ export default function RideYourSetup({
             </span>
           </div>
 
+          {isCourse && (
+            <div className="ride-clock" role="timer" aria-label={words.clockLabel}>
+              <b ref={clockRef}>0.00</b>
+              <span>
+                {words.gateBefore}
+                {Math.min(course.gate + (course.gate < GATES.length ? 1 : 0), GATES.length)}/{GATES.length}
+              </span>
+            </div>
+          )}
+          {isCourse && course.count > 0 && (
+            <div className="ride-count" key={course.count} role="status">
+              {course.count}
+            </div>
+          )}
+          {course.result && (
+            <div className="ride-pause ride-result" role="group" aria-label={words.resultTitle}>
+              <div className="ride-pause-card">
+                <h2>{course.result.record ? words.recordTitle : words.resultTitle}</h2>
+                <p className="ride-result-time">{clockOf(course.result.time)}</p>
+                <p>
+                  {words.bestBefore}
+                  {clockOf(course.result.best)}. {words.bestNote}
+                </p>
+                <div className="ride-pause-actions">
+                  <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => (restartRef.current = true)}>
+                    {words.againCta}
+                  </button>
+                  <button type="button" className="ride-btn" onClick={onMaps}>
+                    {words.mapsCta}
+                  </button>
+                  <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>
+                    {words.backCta}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {crash && (
             <div className="ride-crash" role="status">
               <strong>{crash}</strong>
-              <span>Respawning on the road…</span>
+              <span>{isCourse ? words.respawn : "Respawning on the road…"}</span>
             </div>
           )}
           {spawning && !crash && (
@@ -2236,7 +2416,7 @@ export default function RideYourSetup({
             </div>
           )}
 
-          <p className="ride-disclaimer">Simulation prototype - not real riding guidance.</p>
+          <p className="ride-disclaimer">{words.disclaimer}</p>
 
           <div className="ride-wind" aria-hidden="true">
             {[-90, -60, -30, 0, 30, 60, 90, 120, 150, 180, 210, 240].map((a) => (
@@ -2256,6 +2436,11 @@ export default function RideYourSetup({
               <span>Hard leaned brake at speed: rear slides out · ease brake to recover</span>
               <span><kbd>P</kbd>/<kbd>Esc</kbd> pause · <kbd>C</kbd> camera · <kbd>M</kbd> mute</span>
               <span>Scroll zoom · right-drag orbit</span>
+              {isCourse ? (
+                <span>
+                  <kbd>R</kbd> {words.restartKey}
+                </span>
+              ) : null}
             </div>
           </details>
 

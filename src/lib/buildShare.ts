@@ -23,6 +23,7 @@ import {
   tireTreads,
   wheelChoices,
 } from "../data/builds";
+import { COSMETIC_KEYS, COSMETIC_LISTS, resolveCosmetics } from "../data/cosmetics";
 import type { BuildChoices } from "./buildModel";
 
 /** A whole build as it travels in a link: every field except the fixed frame. */
@@ -53,6 +54,8 @@ export function encodeBuild(c: BuildChoices): string {
     cr: c.cruiseMph,
     wt: c.weightLb,
     bu: c.budgetUsd,
+    /* Looks-only ids in COSMETIC_KEYS order. Links made before they existed have no `x`. */
+    x: COSMETIC_KEYS.map((k) => resolveCosmetics(c)[k]),
   };
   return toBase64Url(JSON.stringify(packed));
 }
@@ -78,7 +81,7 @@ export function decodeBuild(raw: string | null | undefined): SharedBuild | null 
     return null;
   }
 
-  const { m, c, w, fw, s, sp, b, t, col, se, ah, cr, wt, bu } = packed;
+  const { m, c, w, fw, s, sp, b, t, col, se, ah, cr, wt, bu, x } = packed;
   if (!hasId(motorKits, m)) return null;
   if (!hasId(controllers, c)) return null;
   if (!hasId(wheelChoices, w)) return null;
@@ -107,7 +110,17 @@ export function decodeBuild(raw: string | null | undefined): SharedBuild | null 
   if (!inRange(wt, 120, 400)) return null;
   if (!inRange(bu, 0, 100000)) return null;
 
+  const looks: Record<string, string> = {};
+  if (x !== undefined) {
+    if (!Array.isArray(x) || x.length > COSMETIC_KEYS.length) return null;
+    for (const [i, id] of x.entries()) {
+      if (!hasId(COSMETIC_LISTS[COSMETIC_KEYS[i]], id)) return null;
+      looks[COSMETIC_KEYS[i]] = id;
+    }
+  }
+
   return {
+    ...resolveCosmetics(looks),
     motorId: m,
     controllerId: c,
     wheelId: w,

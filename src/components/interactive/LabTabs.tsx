@@ -48,7 +48,8 @@ export function labId(value: string | null | undefined): LabId | null {
 
 export function LabTabs({ current }: { current: LabId | null }) {
   const { pathname } = useLocation();
-  const onLabs = pathname === "/labs";
+  /* The live host adds a trailing slash. */
+  const onLabs = pathname.replace(/\/$/, "") === "/labs";
   return (
     <nav aria-label="Simulation" className="tabbox">
       {LABS.map((l) => (

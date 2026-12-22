@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { MemberLock } from "./MemberBar";
 import { rich } from "../ui/Rich";
 import { copy } from "../../data/copy";
 import { fetchMember, memberHint, type MemberStatus } from "../../lib/membership";
@@ -64,10 +65,12 @@ export function PremiumGate({
    * afford it should leave knowing exactly what they missed.
    */
   return (
-    <div className="panel fl-gate">
+    <div className="panel fl-gate member-panel">
       <div className="fl-gate-head">
         <div className="fl-gate-id">
-          <span className="fl-gate-mark" aria-hidden />
+          <span className="member-bar-mark">
+            <MemberLock size={17} />
+          </span>
           <strong className="fl-gate-title">{title}</strong>
         </div>
         <span className="chip fl-gate-price">
@@ -78,7 +81,7 @@ export function PremiumGate({
       </div>
       <p className="fl-gate-body">{rich(blurb)}</p>
       <div className="fl-gate-actions">
-        <Link to="/passes" className="btn btn-primary">
+        <Link to="/passes" className="btn member-btn">
           {copy.gate.openCta}
         </Link>
         {loading ? <span className="fl-gate-checking">{copy.gate.checkingNote}</span> : null}

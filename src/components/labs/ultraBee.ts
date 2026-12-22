@@ -15,7 +15,10 @@
  *
  * Colour rules (one mesh, one material, so a colour cannot reach a neighbouring part):
  *  - frame paint (P.frame): `frame`, `fair_medium` (tank cover), `fair_heavy` (tail) only.
- *  - battery colour: `battery` (the pack seen through the frame windows) only.
+ *  - battery case: `battery` (the pack seen through the frame windows) is always black or
+ *    carbon fiber, with the pack brand lettered on it.
+ *  - lens color: the Baja-style light's lens and LEDs only.
+ *  - prints: the fork plate and the seat cover only.
  *  - motor brand colour: `motor_cover` (the round cap) or the hub motor's cap only.
  *  - controller brand colour: `controller_accent` (side plates) only.
  *  - everything else keeps the finish it has on a real bike: gold fork stanchions, bare
@@ -28,6 +31,9 @@ import type * as THREE from "three";
 import type { BikeMatFactory, BikePalette, BikePart } from "./emotoBuild";
 import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
 import { loadGlbParts } from "./glbParts";
+import { batteryTexture, batteryUv, plateTexture, plateUv, seatTexture, seatUv } from "./bikeTextures";
+import { brakeOf, headlights, lensColors, resolveCosmetics } from "../../data/cosmetics";
+import { batteryPacks } from "../../data/builds";
 
 /** Canonical bike space used by the shared builder. */
 export const UB_FRONT_X = 0.635;
@@ -76,6 +82,8 @@ const hash = (s: string) => {
 
 const URL_HIGH = "/models/ultra-bee.glb";
 const URL_LOW = "/models/ultra-bee-lite.glb";
+/** Headlights and fork plates (scripts/model/build_addons.py). */
+const URL_ADDONS = "/models/bike-addons.glb";
 
 type Finish = { part: BikePart; hex: number; metal: number; rough: number; extra?: Record<string, unknown> };
 type Spot = "root" | "steer" | "front" | "rear" | "fairLight" | "fairMedium" | "fairHeavy";
@@ -222,7 +230,10 @@ function makeTread(
  * the bike was disposed before loading finished.
  */
 export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void> {
-  const geos = await loadGlbParts(target.quality === "low" ? URL_LOW : URL_HIGH);
+  const [geos, addons] = await Promise.all([
+    loadGlbParts(target.quality === "low" ? URL_LOW : URL_HIGH),
+    loadGlbParts(URL_ADDONS),
+  ]);
   if (!geos || target.isDisposed()) return;
   if (!REQUIRED.every((k) => !!geos[k])) return;
 
@@ -254,8 +265,9 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const mChain = finish({ part: "wheels", hex: 0x8d939b, metal: 0.9, rough: 0.35 });
   const mAlloy = finish({ part: "wheels", ...CAST_ALLOY });
 
-  const meshOf = (key: string, material: THREE.Material, parent: THREE.Object3D, part: BikePart) => {
-    const mesh = new T.Mesh(geos[key], material);
+  const looks = resolveCosmetics(choices);
+  const meshOf = (key: string, material: THREE.Material, parent: THREE.Object3D, part: BikePart, geo = geos[key]) => {
+    const mesh = new T.Mesh(geo, material);
     mesh.name = "ub_" + key;
     mesh.userData.part = part;
     parent.add(mesh);
@@ -295,19 +307,81 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     mesh.position.set(rear ? -UB_REAR_X : -UB_FRONT_X, -UB_WHEEL_Y, 0);
     return mesh;
   };
+  /* Bigger rotors keep the caliper on their rim, so both move out from the axle together. */
+  const brakes = brakeOf(looks.brakeId);
+  const grow = brakes.rotorMm / 203;
+  const fitBrake = (key: string, mesh: THREE.Mesh) => {
+    if (key.startsWith("disc_")) mesh.scale.set(grow, grow, 1), (mesh.position.x *= grow), (mesh.position.y *= grow);
+    if (!key.startsWith("caliper_")) return;
+    const front = key.startsWith("caliper_f");
+    const [ax, ay] = front ? [UB_FRONT_X, UB_WHEEL_Y] : [UB_REAR_X, UB_WHEEL_Y];
+    const c = front ? [0.537, 0.358] : [-0.564, 0.376];
+    /* A four-piston body is longer along the rotor and a little deeper. */
+    const size = brakes.pistons === 4 && !key.endsWith("_pads") ? 1.2 : 1;
+    mesh.scale.set(size, size, brakes.pistons === 4 ? 1.06 : 1);
+    mesh.position.set(ax + (c[0] - ax) * grow - c[0] * size, ay + (c[1] - ay) * grow - c[1] * size, 0);
+  };
   const OPEN_SHELLS = new Set(["trim", "seat", "subframe", "mudguard", "fair_light", "front_fender"]);
+  const lamp = addons ? (headlights.find((l) => l.id === looks.lightId) ?? headlights[0]).id : "stock";
   for (const [key, spec] of Object.entries(FIXED_PARTS)) {
-    const mat = finish(spec, OPEN_SHELLS.has(key));
+    if (key === "headlight" && lamp !== "stock") continue;
+    if (key === "seat") {
+      const map = seatTexture(T, looks.seatId);
+      if (map) {
+        const geo = seatUv(T, geos.seat);
+        target.trackGeometry(map);
+        target.trackGeometry(geo);
+        const cover = finish({ ...spec, hex: 0xffffff, extra: { map } }, true);
+        cover.userData.fixedColor = true;
+        meshOf("seat", cover, root, "frame", geo);
+        continue;
+      }
+    }
+    const isBody = key === "caliper_f" || key === "caliper_r";
+    const mat = finish(isBody && brakes.caliper !== undefined ? { ...spec, hex: brakes.caliper } : spec, OPEN_SHELLS.has(key));
     /* The seat never takes a highlight or accent colour - its sides stay dark vinyl. */
     if (key === "seat") mat.userData.fixedColor = true;
     const mesh = meshOf(key, mat, spots[spec.at], spec.part);
     if (spec.at === "front" || spec.at === "rear") onWheel(mesh, spec.at === "rear");
+    fitBrake(key, mesh);
     /* The fork guards turn with the bars, so they cannot live in the fairing group; they
        follow its visibility instead (weight reduction takes them off). */
     if (key === "fork_guard") fairLight.userData.follows = [mesh];
   }
-  meshOf("headlight_lens", mats.solid("frame", 0xcfeaff, { metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.3, depthWrite: false }), steerRoot, "frame");
-  meshOf("headlight_bulb", mats.solid("frame", 0xfff3cc, { metalness: 0.2, roughness: 0.3, emissive: 0xfff0c0, emissiveIntensity: 1.5 }), steerRoot, "frame");
+  /* 3b. Headlight and fork plate. The lens tint is on the lens and LEDs only, and it is the
+     same color the ride uses for the beam. */
+  const tint = lensColors.find((l) => l.id === looks.lensId) ?? lensColors[0];
+  const lensMat = (hex: number, opacity: number, glow = 0) =>
+    mats.solid("frame", hex, { metalness: 0.1, roughness: 0.05, transparent: true, opacity, depthWrite: false, emissive: hex, emissiveIntensity: glow });
+  const glowMat = (hex: number) =>
+    mats.solid("frame", hex, { metalness: 0.2, roughness: 0.3, emissive: hex, emissiveIntensity: 1.5 });
+  if (lamp === "stock" || !addons) {
+    meshOf("headlight_lens", lensMat(0xcfeaff, 0.3), steerRoot, "frame");
+    meshOf("headlight_bulb", glowMat(0xfff0c0), steerRoot, "frame");
+  } else {
+    const add = (key: string, m: THREE.Material) => {
+      if (addons[key]) meshOf(key, m, steerRoot, "frame", addons[key]);
+    };
+    add(`${lamp}_body`, finish({ part: "frame", hex: 0x1a1d22, metal: 0.6, rough: 0.5 }));
+    add(`${lamp}_bezel`, finish({ part: "frame", ...BLACK_ANODISED }));
+    add(`${lamp}_optic`, finish({ part: "frame", hex: 0xf4f7fa, metal: 0.35, rough: 0.16 }, true));
+    if (lamp === "baja") add("baja_bolts", finish({ part: "frame", ...BARE_STEEL }));
+    add(`${lamp}_led`, glowMat(tint.beam));
+    add(`${lamp}_lens`, lensMat(tint.lens, tint.id === "clear" ? 0.14 : 0.62, tint.id === "clear" ? 0 : 0.35));
+  }
+  const windowed = lamp === "stock";
+  const plateSrc = addons?.[`plate_${looks.plateId}${windowed ? "_window" : ""}`];
+  if (addons && plateSrc) {
+    const map = plateTexture(T, looks.plateDesignId, windowed);
+    const carbon = looks.plateDesignId === "carbon";
+    const mPlate = finish({ part: "frame", hex: map ? 0xffffff : 0x17191d, metal: carbon ? 0.35 : 0.1, rough: carbon ? 0.3 : 0.2, extra: map ? { map } : undefined }, true);
+    mPlate.userData.fixedColor = true;
+    if (map) target.trackGeometry(map);
+    const geo = map ? plateUv(T, plateSrc) : plateSrc;
+    if (map) target.trackGeometry(geo);
+    meshOf("plate", mPlate, steerRoot, "frame", geo);
+    meshOf("plate_mount", finish({ part: "frame", ...RUBBER }), steerRoot, "frame", addons.plate_mount);
+  }
   meshOf("display_screen", mats.solid("frame", 0x0a2230, { metalness: 0.25, roughness: 0.12, emissive: 0x1e88b8, emissiveIntensity: 0.55 }), steerRoot, "frame");
 
   /* 4. Paint: frame, tank cover and tail. */
@@ -318,7 +392,14 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
 
   /* 5. Battery: a bigger pack fills more of the space between the frame spars. It only grows
      sideways, so it can never push through the frame. */
-  const battery = meshOf("battery", finish({ part: "battery", hex: P.battery, metal: 0.3, rough: 0.45 }, true), root, "battery");
+  const named = batteryPacks.find((b) => b.id === choices.batteryId);
+  const carbonCase = looks.caseId === "carbon";
+  const caseMap = batteryTexture(T, carbonCase, named?.brand ?? "Custom pack", named?.model ?? `${choices.series}S ${choices.ampHours.toFixed(1)}Ah`);
+  const caseGeo = batteryUv(T, geos.battery);
+  target.trackGeometry(caseMap);
+  target.trackGeometry(caseGeo);
+  const mCaseSkin = finish({ part: "battery", hex: 0xffffff, metal: carbonCase ? 0.35 : 0.15, rough: carbonCase ? 0.3 : 0.5, extra: { map: caseMap } }, true);
+  const battery = meshOf("battery", mCaseSkin, root, "battery", caseGeo);
   battery.scale.z = clamp(0.95 + ((choices.series * choices.ampHours - 480) / 1200) * 0.2, 0.93, 1.14);
 
   /* 6. Motor. A mid-drive sits in the frame; a hub build moves it into the rear wheel and

@@ -84,7 +84,10 @@ import {
   type TrafficCounts,
   type FreeWorld,
 } from "./city/layout";
-import { createTraffic, signalColors, type TrafficHandle } from "./city/traffic";
+import { createCarKit, type CarVariant } from "./city/cars";
+import { createCitySurfaces, FACADE_CELLS, type FacadeStyle } from "./city/surfaces";
+import { createTreeKit, TREE_KINDS, type TreeKind } from "./trees";
+import { createTraffic, PALETTE as CAR_PAINT, signalColors, type TrafficHandle } from "./city/traffic";
 import { BUILDING_KIT, type KitGeo } from "./city/buildingKit";
 
 export {
@@ -138,7 +141,7 @@ export function createFreeWorld(
 
   /* Distance: fog reaches further than before, and setDaylight keeps it that way. */
   const fogNight = { color: 0x0a1016, near: 125, far: 395 };
-  const fogDay = { color: 0x8fb2d2, near: 160, far: 415 };
+  const fogDay = { color: 0xb4cbdd, near: 150, far: 430 };
   scene.fog = new T.Fog(fogNight.color, fogNight.near, fogNight.far);
 
   /* ---------------------------------------------------------------- materials */
@@ -164,22 +167,45 @@ export function createFreeWorld(
     return g;
   };
 
-  const groundMat = lambert(0xffffff, { vertexColors: true });
-  const roadMat = standard(0x262c35, 0.86, 0.0, { side: T.DoubleSide });
-  const fwyMat = standard(0x2b3340, 0.8, 0.02, { side: T.DoubleSide });
-  const fwyDark = standard(0x1b212a, 0.9, 0.0, { side: T.DoubleSide });
-  const walkMat = standard(0x3d444f, 0.8, 0.0, { side: T.DoubleSide });
-  const curbMat = standard(0x535c69, 0.72, 0.02);
-  const barrierMat = standard(0x8a8f98, 0.6, 0.06);
+  const surfaces = createCitySurfaces(T);
+  const treeKit = createTreeKit(T);
+  const carKit = createCarKit(T, trackGeo, surfaces);
+  ownedWorld.push(surfaces, treeKit);
+  /** Ribbons and planar boxes carry their position in metres as texture coordinates. */
+  const metres = (t: THREE.Texture, size: number): THREE.Texture => {
+    t.repeat.set(1 / size, 1 / size);
+    return t;
+  };
+  metres(surfaces.asphalt, 6);
+  metres(surfaces.paving, 3);
+  metres(surfaces.grass, 5);
+  /* Daylight and streetlight need different paint: real colors by day, dimmed by night. */
+  const tones: { mat: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial | THREE.MeshBasicMaterial; day: THREE.Color; night: THREE.Color }[] = [];
+  const tone = <M extends (typeof tones)[number]["mat"]>(mat: M, day: number, night: number | null = null, dim = 0.24): M => {
+    const d = new T.Color(day);
+    tones.push({ mat, day: d, night: night === null ? d.clone().multiplyScalar(dim) : new T.Color(night) });
+    return mat;
+  };
+  tone(treeKit.leaves, 0xffffff, null, 0.3);
+  tone(treeKit.bark, 0xffffff, null, 0.3);
+
+  const groundMat = tone(lambert(0xffffff, { vertexColors: true, map: surfaces.grass }), 0xffffff, null, 0.2);
+  const roadMat = tone(standard(0x262c35, 0.88, 0.0, { side: T.DoubleSide, map: surfaces.asphalt }), 0x7b7d80, 0x3e444d);
+  const fwyMat = tone(standard(0x2b3340, 0.82, 0.02, { side: T.DoubleSide, map: surfaces.asphalt }), 0x9b9a96, 0x474f5a);
+  /* Only ever seen from below, where no light reaches: a flat shaded concrete. */
+  const fwyDark = tone(basic(0x1b212a, { side: T.DoubleSide }), 0x6f6e6a, 0x11161d);
+  const walkMat = tone(standard(0x3d444f, 0.86, 0.0, { side: T.DoubleSide, map: surfaces.paving }), 0xd0cbc1, 0x59606b);
+  const curbMat = tone(standard(0x535c69, 0.76, 0.02), 0xb5b1a8, 0x59616d);
+  const barrierMat = tone(standard(0x8a8f98, 0.6, 0.06), 0xb8b6b0, 0x5d626b);
   /* 3D guard rails: grey posts, light steel beams and a bright top tube. */
   const railPostMat = standard(0x39414c, 0.48, 0.45);
   const railBeamMat = standard(0x9ba4af, 0.3, 0.6);
   const railCapMat = standard(0xc9d1db, 0.22, 0.65);
   const poleMat = standard(0x343a43, 0.42, 0.5);
-  const paintMat = basic(0xd5dbe4);
-  const yellowMat = basic(0xe8c14a);
+  const paintMat = tone(basic(0xd5dbe4), 0xe9e7e0, 0x9aa0a8);
+  const yellowMat = tone(basic(0xe8c14a), 0xe6b32e, 0xa88a34);
   const headSignMat = lambert(0x1d2a22);
-  const lampMat = basic(0xfff0cc);
+  const lampMat = tone(basic(0xfff0cc), 0xd9d5c8, 0xfff0cc);
   const towerCrown = basic(opts.accent);
   const trackRedMat = basic(0xc23a30);
   const trackWhiteMat = basic(0xe9e7df);
@@ -189,16 +215,43 @@ export function createFreeWorld(
     0x2a303a, 0x333a46, 0x232932, 0x3a414d, 0x2e3642, 0x3d3540,
     0x5a3a32, 0x6b4a3a, 0x4a5a6e, 0x384a5e, 0x7a6a52, 0x545c66,
   ].map((c) => standard(c, 0.66, 0.1));
-  const groundBandMats = [0x1d222a, 0x2a2f37, 0x3a3530, 0x26303a].map((c) => standard(c, 0.5, 0.18));
-  const corniceMats = [0x4a525c, 0x5c5348, 0x3a434e].map((c) => standard(c, 0.7, 0.06));
-  const awningMats = [0x9a3b34, 0x2f6b58, 0xb08a2e, 0x35557f, 0x7a3a5e].map((c) => standard(c, 0.5, 0.02));
+  /* Building walls: a window sheet per style in several paints. Rooms light up at night. */
+  const WALLS: Record<FacadeStyle, number[]> = {
+    brick: [0xb5654c, 0x96513f, 0xc79a72, 0xa88f7c],
+    concrete: [0xd2cabb, 0xb3b7b9, 0xe0d3bb, 0x99a4ad],
+    glass: [0xd6e6f0, 0xa9c4d4, 0xc9cabd],
+    siding: [0xe6e0cf, 0xa9bcc3, 0xd2bd97, 0x9caf98, 0xc98a7c, 0xf0ede6],
+    metal: [0xb6c0c4, 0x8aa1b0, 0xc9b897],
+    shop: [0xe2dccf, 0xc3bdb2, 0xcdb69c, 0xb4b9bd],
+  };
+  const facadeMats = {} as Record<FacadeStyle, THREE.MeshStandardMaterial[]>;
+  for (const style of Object.keys(WALLS) as FacadeStyle[]) {
+    const { map, glow } = surfaces.facade[style];
+    const shiny = style === "glass";
+    facadeMats[style] = WALLS[style].map((c) =>
+      tone(
+        standard(c, shiny ? 0.1 : 0.88, shiny ? 0.55 : 0, {
+          map,
+          emissive: 0xffffff,
+          emissiveMap: glow,
+          ...(shiny ? { envMap: surfaces.reflection, envMapIntensity: 0.9 } : {}),
+        }),
+        c,
+        null,
+        0.17,
+      ),
+    );
+  }
+  const roofMats = [0x7a5a4c, 0x5d6168, 0x86705a, 0x4c4a4d].map((c) => tone(lambert(c, { map: surfaces.asphalt }), c));
+  const groundBandMats = [0x5a5d62, 0x6e6a63, 0x7a6b5c, 0x4c5762].map((c) => tone(standard(c, 0.6, 0.06), c, null, 0.3));
+  const corniceMats = [0xc4beb1, 0x9f9484, 0x8b929a].map((c) => tone(standard(c, 0.76, 0.02), c));
+  const awningMats = [0x9a3b34, 0x2f6b58, 0xb08a2e, 0x35557f, 0x7a3a5e].map((c) => tone(standard(c, 0.8, 0), c, null, 0.4));
   const doorMat = standard(0x141a22, 0.36, 0.35);
   const winMat = standard(0x445a72, 0.09, 0.4, { emissive: 0x1b2837, emissiveIntensity: 0.6 });
-  const winLitMat = basic(opts.accent);
-  const brickMat = lambert(0x7a3d30);
-  const stoneMat = lambert(0x9a927f);
-  const copperMat = lambert(0x3f7a66);
-  const hospitalMat = lambert(0xc9ced6);
+  const winLitMat = tone(basic(0xffcf8a), 0x5b7488, 0xffcf8a);
+  const brickMat = tone(lambert(0x7a3d30), 0x99523f, null, 0.32);
+  const stoneMat = tone(lambert(0x9a927f), 0xc9c0aa, null, 0.32);
+  const copperMat = tone(lambert(0x3f7a66), 0x5fa58c, null, 0.32);
   const hospitalRed = basic(0xd62828);
   const glassMat = standard(0x1b2634, 0.07, 0.35, { emissive: 0x0c1725, emissiveIntensity: 0.55 });
   /* Street-level kit materials (meshes authored in Blender, scripts/city/build_building_kit.py). */
@@ -211,29 +264,18 @@ export function createFreeWorld(
   const clockFaceMat = basic(0xf1ead8);
   const clockHandMat = basic(0x1a1f26);
   const stadiumMat = lambert(0x8a94a2, { side: T.DoubleSide });
-  const fieldMat = lambert(0x1f4a35);
+  const fieldMat = tone(lambert(0x1f4a35), 0x4f8a45, 0x1f4a35);
   const sandMat = lambert(0xb59a6b, { side: T.DoubleSide, flatShading: true });
   const sandSmoothMat = lambert(0xbca274);
   const rampMat = lambert(0xcaa672, { side: T.DoubleSide, flatShading: true });
   const lipMat = lambert(0x6b4a2a);
   const rockMat = lambert(0x7d7568, { flatShading: true });
-  const tuftMat = lambert(0x2f5a3a, { flatShading: true });
-  const trunkMat = lambert(0x3c2f24);
-  const leafMats = [0x214534, 0x2a5238, 0x1c3b2c, 0x31553a, 0x3a5a2c, 0x274a3e].map((c) =>
-    lambert(c, { side: T.DoubleSide, flatShading: true }),
-  );
-  const asphaltMat = lambert(0x1e232a);
+  const tuftMat = tone(lambert(0x2f5a3a, { side: T.DoubleSide }), 0x7d9450, 0x2b4027);
+  const asphaltMat = tone(lambert(0x1e232a, { map: surfaces.asphalt }), 0x77787a, 0x363c45);
   const fencePanelMat = lambert(0x707c8a, { transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false });
-  const backdropMat = lambert(0xffffff);
-  const skylineMat = lambert(0x1a2533, { fog: false });
-  const cloudMat = basic(0xffffff, { transparent: true, opacity: 0.2, depthWrite: false, fog: false });
-  const parkBodyMat = standard(0xffffff, 0.25, 0.5);
-  const parkGlassMat = standard(0x0c1622, 0.06, 0.32, { emissive: 0x0b1522, emissiveIntensity: 0.5 });
-  const parkTireMat = lambert(0x12161c);
-  const clutterMat = lambert(0xffffff);
-  const PARK_COLORS = [0xa8352b, 0x2c5d8a, 0xc3c8cf, 0xb9962f, 0x2f7365, 0x454a52, 0x66508a, 0xd9d6cf, 0x8a3a2a, 0x3b4a5c].map(
-    (c) => new T.Color(c),
-  );
+  const skylineMat = basic(0x1a2533, { fog: false, depthWrite: false });
+  const clutterMat = tone(lambert(0xffffff, { vertexColors: true }), 0xffffff, 0x777f8a);
+  const PARK_COLORS = CAR_PAINT.map((c) => new T.Color(c));
 
   /* Depth lights: a cool fill from the side opposite the sun and a faint sky bounce. They
      are owned by the world, travel with worldRoot and are tuned per daylight state. */
@@ -280,9 +322,115 @@ export function createFreeWorld(
     const g = unitBox.clone();
     g.scale(w, h, d);
     g.applyMatrix4(tmpM2);
+    if (planar.has(mat)) metreUv(g);
+    queue(mat, g);
+  };
+  const queue = (mat: Mat, g: THREE.BufferGeometry): void => {
     const list = bins.get(mat);
     if (list) list.push(g);
     else bins.set(mat, [g]);
+  };
+  /** Boxes lying on the ground take their texture from where they are, like the roads do. */
+  const planar = new Set<Mat>([walkMat, asphaltMat, ...roofMats]);
+  const metreUv = (g: THREE.BufferGeometry): void => {
+    const at = g.attributes.position;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i), at.getZ(i));
+  };
+
+  /**
+   * One block of a building in a window sheet. Bays and floors are whole numbers on every
+   * side, so no window is ever cut by a corner. `base` is the height where the floors begin.
+   */
+  const batchFacade = (
+    style: FacadeStyle,
+    paint: number,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y0: number,
+    z: number,
+    o: { base?: number; floor?: number; bay?: number } = {},
+  ): void => {
+    const base = o.base ?? 0;
+    const floors = Math.max(1, Math.round((h - base) / (o.floor ?? 3.5)));
+    const g = unitBox.clone();
+    g.scale(w, h, d);
+    g.translate(x, y0 + h / 2, z);
+    const uv = g.attributes.uv;
+    const shift = Math.floor(hash(seed, Math.round(x * 3), Math.round(z * 3), 731) * 8);
+    for (let f = 0; f < 6; f++) {
+      const bays = Math.max(1, Math.round((f < 2 ? d : w) / (o.bay ?? 3.3)));
+      for (let i = f * 4; i < f * 4 + 4; i++) {
+        if (f === 2 || f === 3) uv.setXY(i, 0.006, 0.006);
+        else uv.setXY(i, (uv.getX(i) * bays + shift + f) / FACADE_CELLS, (((uv.getY(i) * h - base) / (h - base)) * floors + shift) / FACADE_CELLS);
+      }
+    }
+    const mats = facadeMats[style];
+    queue(mats[Math.abs(Math.round(paint)) % mats.length], g);
+  };
+
+  /** Pitched roof with eaves; the ridge runs along the longer side. */
+  const batchGable = (style: FacadeStyle, paint: number, roof: Mat, w: number, d: number, x: number, y: number, z: number): void => {
+    const long = w >= d;
+    const L = (long ? w : d) / 2;
+    const S = (long ? d : w) / 2;
+    const rise = Math.min(3.2, S * 0.62);
+    const over = 0.45;
+    const at = (l: number, up: number, across: number): [number, number, number] => (long ? [x + l, y + up, z + across] : [x + across, y + up, z + l]);
+    const solid = (tris: [number, number, number][], uvOf: (p: [number, number, number]) => [number, number]): THREE.BufferGeometry => {
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(tris.flat(), 3));
+      g.setAttribute("uv", new T.Float32BufferAttribute(tris.flatMap(uvOf), 2));
+      g.setIndex(tris.map((_, i) => i));
+      g.computeVertexNormals();
+      return g;
+    };
+    const drop = (over / S) * rise;
+    const t = 0.16;
+    const faces: [number, number, number][] = [];
+    const quad = (a: [number, number, number], b: [number, number, number], c: [number, number, number], e: [number, number, number], flip: boolean) =>
+      faces.push(...(flip === long ? [a, b, c, a, c, e] : [a, c, b, a, e, c]));
+    for (const s of [-1, 1]) {
+      const eave = S + over;
+      quad(at(-L - over, t - drop, s * eave), at(L + over, t - drop, s * eave), at(L + over, rise + t, 0), at(-L - over, rise + t, 0), s > 0);
+      quad(at(-L - over, -drop, s * eave), at(L + over, -drop, s * eave), at(L + over, t - drop, s * eave), at(-L - over, t - drop, s * eave), s > 0);
+      for (const e of [-1, 1])
+        quad(at(e * (L + over), -drop, s * eave), at(e * (L + over), t - drop, s * eave), at(e * (L + over), rise + t, 0), at(e * (L + over), rise, 0), s * e < 0);
+    }
+    queue(roof, solid(faces, (p) => [p[0], p[2]]));
+    const ends: [number, number, number][] = [];
+    for (const e of [-1, 1]) {
+      const a = at(e * L, 0, -S);
+      const b = at(e * L, 0, S);
+      const c = at(e * L, rise, 0);
+      ends.push(...((e > 0) === long ? [a, c, b] : [a, b, c]));
+    }
+    const mats = facadeMats[style];
+    queue(mats[Math.abs(Math.round(paint)) % mats.length], solid(ends, () => [0.006, 0.006]));
+  };
+
+  /* Soft dark edge where a wall meets the ground. */
+  const skirtPos: number[] = [];
+  const skirtCol: number[] = [];
+  const groundSkirt = (x: number, z: number, w: number, d: number, reach = 1.5): void => {
+    const corner = (sx: number, sz: number, r: number): [number, number, number] => {
+      const px = x + sx * (w / 2 + r);
+      const pz = z + sz * (d / 2 + r);
+      return [px, terrainHeight(px, pz) + 0.055, pz];
+    };
+    const loop = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    for (let i = 0; i < 4; i++) {
+      const [ax, az] = loop[i];
+      const [bx, bz] = loop[(i + 1) % 4];
+      const a = corner(ax, az, 0);
+      const b = corner(bx, bz, 0);
+      const c = corner(bx, bz, reach);
+      const e = corner(ax, az, reach);
+      skirtPos.push(...a, ...c, ...b, ...a, ...e, ...c);
+      for (const alpha of [0.5, 0, 0.5, 0.5, 0, 0]) skirtCol.push(0, 0, 0, alpha);
+    }
   };
 
   /* Blender-authored facade detail kit (buildingKit.ts). Geometry is built once per
@@ -413,8 +561,11 @@ export function createFreeWorld(
     list.push(m);
   };
   /* ---------------------------------------------------------------- sky (follows the player) */
+  const skyDrift = { value: 0 };
   const skyRoot = new T.Group();
   worldRoot.add(skyRoot);
+  /** Lamp pools and halos, hidden by day. */
+  const nightOnly: THREE.Object3D[] = [];
   let applyDaylight: (day: boolean) => void = () => {};
   {
     const skyGeo = trackGeo(new T.SphereGeometry(380, 24, 12));
@@ -427,9 +578,14 @@ export function createFreeWorld(
         midColor: { value: new T.Color(0x142238) },
         horizonColor: { value: new T.Color(0x4a5568) },
         glowColor: { value: new T.Color(0xd9a066) },
+        cloudColor: { value: new T.Color(0xffffff) },
+        cloudMap: { value: surfaces.clouds },
+        sunDir: { value: new T.Vector3(-8, 16, 6).normalize() },
+        sunAmount: { value: 0 },
+        drift: skyDrift,
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `varying vec3 vDir; uniform vec3 topColor; uniform vec3 midColor; uniform vec3 horizonColor; uniform vec3 glowColor;
+      fragmentShader: `varying vec3 vDir; uniform vec3 topColor; uniform vec3 midColor; uniform vec3 horizonColor; uniform vec3 glowColor; uniform vec3 cloudColor; uniform sampler2D cloudMap; uniform vec3 sunDir; uniform float sunAmount; uniform float drift;
         void main(){
           float h = clamp(vDir.y, -0.15, 1.0);
           vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.16, h));
@@ -439,7 +595,16 @@ export function createFreeWorld(
           float glow = pow(max(0.0, 1.0 - abs(h) * 5.5), 2.2) * (0.22 + 0.78 * side);
           col = mix(col, glowColor, clamp(glow * 0.6, 0.0, 0.6));
           col *= 1.0 - 0.12 * smoothstep(0.55, 1.0, h);
+          vec3 d = normalize(vDir);
+          float toSun = max(0.0, dot(d, sunDir));
+          col += sunAmount * (vec3(1.0, 0.93, 0.78) * smoothstep(0.9992, 0.9997, toSun) + vec3(0.5, 0.42, 0.28) * pow(toSun, 90.0) + vec3(0.16, 0.14, 0.1) * pow(toSun, 8.0));
+          /* A flat cloud deck seen in perspective, shaded on the side away from the sun. */
+          vec2 uv = d.xz / (max(d.y, 0.0) + 0.16) * 0.13 + vec2(drift, drift * 0.4);
+          float c = texture2D(cloudMap, uv).r * smoothstep(0.03, 0.22, d.y);
+          float shade = texture2D(cloudMap, uv + sunDir.xz * 0.025).r;
+          col = mix(col, cloudColor * (1.04 - 0.3 * shade), c * 0.85);
           gl_FragColor = vec4(col, 1.0);
+          #include <colorspace_fragment>
         }`,
     });
     ownedWorld.push(skyMat);
@@ -477,31 +642,42 @@ export function createFreeWorld(
 
     const farGeo = trackGeo(new T.CircleGeometry(392, 32));
     farGeo.rotateX(-Math.PI / 2);
-    const far = addMesh(skyRoot, farGeo, lambert(0x101713, { fog: false }), 0, -0.34, 0);
+    const far = addMesh(skyRoot, farGeo, tone(basic(0x101713, { fog: false, depthWrite: false }), 0xa9bcb4, 0x0b1114), 0, -0.34, 0);
     far.renderOrder = -7;
 
-    /* Distant hills ring, visible through the light fog. */
-    const hillGeos = [
-      trackGeo(new T.ConeGeometry(48, 34, 5, 1)),
-      trackGeo(new T.ConeGeometry(66, 48, 6, 1)),
-      trackGeo(new T.ConeGeometry(38, 26, 5, 1)),
-    ];
-    const hillMats = [0x1b2a33, 0x20313a, 0x16242d, 0x243640].map((c) => lambert(c, { fog: false }));
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2 + hash(seed, i, 1, 91) * 0.22;
-      const r = 285 + hash(seed, i, 2, 92) * 90;
-      const h = hillGeos[Math.floor(hash(seed, i, 4, 93) * hillGeos.length) % hillGeos.length];
-      const hill = addMesh(skyRoot, h, hillMats[i % hillMats.length]);
-      const sc = 1.0 + hash(seed, i, 5, 94) * 0.85;
-      hill.scale.set(sc * 1.15, sc * (0.75 + hash(seed, i, 6, 95) * 0.7), sc);
-      hill.position.set(Math.cos(a) * r, 3, Math.sin(a) * r);
-      hill.rotation.y = hash(seed, i, 7, 96) * Math.PI;
-    }
+    /* Two rows of distant hills, paler with distance. They and the skyline are painted before
+       the city without depth, so a real building always stands in front of them. */
+    const hillMats = [basic(0xffffff, { fog: false, depthWrite: false, side: T.DoubleSide }), basic(0xffffff, { fog: false, depthWrite: false, side: T.DoubleSide })];
+    tone(hillMats[0], 0x93acbf, 0x10171f);
+    tone(hillMats[1], 0x7a9389, 0x0c1218);
+    hillMats.forEach((mat, row) => {
+      const n = 220;
+      const pos: number[] = [];
+      const top = (i: number): number => {
+        const a = ((i % n) / n) * Math.PI * 2;
+        const w = Math.sin(a * 3 + row * 2.1) * 0.5 + Math.sin(a * 7 + 1.3 + row) * 0.28 + Math.sin(a * 17 + row * 4) * 0.13 + Math.sin(a * 41) * 0.05;
+        return (row ? 13 : 30) + w * (row ? 13 : 24);
+      };
+      for (let i = 0; i < n; i++) {
+        const r = row ? 345 : 368;
+        const a0 = (i / n) * Math.PI * 2;
+        const a1 = ((i + 1) / n) * Math.PI * 2;
+        const p0 = [Math.cos(a0) * r, Math.sin(a0) * r];
+        const p1 = [Math.cos(a1) * r, Math.sin(a1) * r];
+        pos.push(p0[0], -1, p0[1], p1[0], -1, p1[1], p1[0], top(i + 1), p1[1], p0[0], -1, p0[1], p1[0], top(i + 1), p1[1], p0[0], top(i), p0[1]);
+      }
+      const g = trackGeo(new T.BufferGeometry());
+      g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+      const hill = addMesh(skyRoot, g, mat);
+      hill.frustumCulled = false;
+      hill.renderOrder = -6.8 + row * 0.1;
+    });
     /* Far skyline ring: a taller cluster toward the east and south so the city reads from afar. */
     {
       const n = 130;
       const skyline = new T.InstancedMesh(unitBox, skylineMat, n);
       skyline.frustumCulled = false;
+      skyline.renderOrder = -6.5;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + hash(seed, i, 8, 111) * 0.05;
         const cluster = 0.3 + 0.45 * Math.max(0, Math.sin(a * 2.0 + 0.8)) + (i % 13 === 0 ? 0.25 : 0);
@@ -518,30 +694,26 @@ export function createFreeWorld(
       skyline.instanceMatrix.needsUpdate = true;
       skyRoot.add(skyline);
     }
-    /* Soft cloud banks for the day look. */
-    const cloudGeo = trackGeo(new T.SphereGeometry(11, 12, 7));
-    const clouds = new T.Group();
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + hash(seed, i, 20, 121) * 0.4;
-      const r = 235 + hash(seed, i, 21, 122) * 60;
-      const cloud = addMesh(clouds, cloudGeo, cloudMat);
-      cloud.position.set(Math.cos(a) * r, 145 + hash(seed, i, 22, 123) * 55, Math.sin(a) * r);
-      cloud.scale.set(1.1 + hash(seed, i, 23, 124) * 0.9, 0.3 + hash(seed, i, 24, 125) * 0.15, 0.7 + hash(seed, i, 25, 126) * 0.4);
-      cloud.rotation.y = hash(seed, i, 26, 127) * Math.PI;
-    }
-    clouds.visible = false;
-    skyRoot.add(clouds);
-
     applyDaylight = (day: boolean) => {
-      skyMat.uniforms.topColor.value.setHex(day ? 0x1f5cae : 0x060d1c);
-      skyMat.uniforms.midColor.value.setHex(day ? 0x6aa3de : 0x142238);
-      skyMat.uniforms.horizonColor.value.setHex(day ? 0xd8e6f0 : 0x4a5568);
-      skyMat.uniforms.glowColor.value.setHex(day ? 0xfff6d8 : 0xd9a066);
+      const u = skyMat.uniforms;
+      u.topColor.value.setHex(day ? 0x2f6db8 : 0x03060d);
+      u.midColor.value.setHex(day ? 0x79aede : 0x0a1322);
+      u.horizonColor.value.setHex(day ? 0xc6d9e6 : 0x1a2533);
+      u.glowColor.value.setHex(day ? 0xf4ead2 : 0x6a5138);
+      u.cloudColor.value.setHex(day ? 0xffffff : 0x1b2536);
+      u.sunAmount.value = day ? 1 : 0;
+      for (const t of tones) t.mat.color.copy(day ? t.day : t.night);
+      for (const list of Object.values(facadeMats))
+        for (const m of list) {
+          m.emissiveIntensity = day ? 0 : 0.95;
+          m.envMapIntensity = day ? 0.9 : 0.1;
+        }
+      carKit.setNight(!day);
+      for (const n of nightOnly) n.visible = !day;
       stars.visible = !day;
       moon.visible = !day;
-      clouds.visible = day;
-      skylineMat.color.setHex(day ? 0x486583 : 0x18222f);
-      fillLight.intensity = day ? 0.5 : 0.38;
+      skylineMat.color.setHex(day ? 0x9db4c6 : 0x111a25);
+      fillLight.intensity = day ? 0.35 : 0.38;
       bounceLight.intensity = day ? 0.2 : 0.24;
       const f = day ? fogDay : fogNight;
       scene.fog = new T.Fog(f.color, f.near, f.far);
@@ -556,8 +728,8 @@ export function createFreeWorld(
     tg.rotateX(-Math.PI / 2);
     const pos = tg.attributes.position;
     const cols = new Float32Array(pos.count * 3);
-    const base = new T.Color(0x1b2820);
-    const hill = new T.Color(0x34472f);
+    const base = new T.Color(0x7f9353);
+    const hill = new T.Color(0xa09a63);
     const cc = new T.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -565,15 +737,26 @@ export function createFreeWorld(
       const h = terrainHeight(x, z);
       pos.setY(i, h - 0.06);
       cc.copy(base).lerp(hill, clamp(h / 4.5, 0, 1) * 0.85);
-      const n = (hash(seed, Math.round(x * 0.05), Math.round(z * 0.05), 77) - 0.5) * 0.03;
+      const n = (hash(seed, Math.round(x * 0.05), Math.round(z * 0.05), 77) - 0.5) * 0.09;
       cols[i * 3] = clamp(cc.r + n, 0, 1);
       cols[i * 3 + 1] = clamp(cc.g + n, 0, 1);
       cols[i * 3 + 2] = clamp(cc.b + n, 0, 1);
     }
+    metreUv(tg);
     tg.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
     tg.computeVertexNormals();
     addMesh(staticRoot, tg, groundMat);
   }
+
+  /* Every tree in the city ends up in one list per kind, drawn as instances. */
+  const treeMarks = Object.fromEntries(TREE_KINDS.map((k) => [k, [] as Matrix4[]])) as Record<TreeKind, Matrix4[]>;
+  const shadeMarks: Matrix4[] = [];
+  const plantTree = (kind: TreeKind, x: number, z: number, scale: number): void => {
+    const y = terrainHeight(x, z);
+    pushMark(treeMarks[kind], x, y, z, scale, scale * (0.92 + hash(seed, Math.round(x), Math.round(z), 58) * 0.2), scale, hash(seed, Math.round(z), Math.round(x), 59) * 6.28);
+    const r = (kind === "oak" ? 6.6 : kind === "palm" ? 4.6 : 4.8) * scale;
+    pushMark(shadeMarks, x, y + 0.06, z, r, 1, r);
+  };
 
   /* ---------------------------------------------------------------- perimeter fence + backdrop city */
   {
@@ -614,7 +797,6 @@ export function createFreeWorld(
     }
     const bd: BdBld[] = [];
     const bdTrees: { x: number; z: number; s: number }[] = [];
-    const FACADE = [0x2b3344, 0x394356, 0x4b4640, 0x5a4238, 0x33424f, 0x6a6258, 0x28324a, 0x7a6d5e];
     for (let gx = -720; gx <= 720; gx += 26) {
       for (let gz = -720; gz <= 720; gz += 26) {
         const gx0 = gx + 13;
@@ -627,45 +809,19 @@ export function createFreeWorld(
           const d = 12 + hash(seed, gx, gz, 703) * 13;
           const tall = hash(seed, gx, gz, 704) < 0.14 ? 16 + hash(seed, gx, gz, 705) * 26 : 0;
           const hh = 7 + hash(seed, gx, gz, 706) * 11 + tall + (edge < FENCE + 70 ? 4 : 0);
-          bd.push({ x: gx0 + (hash(seed, gx, gz, 707) - 0.5) * 6, z: gz0 + (hash(seed, gx, gz, 708) - 0.5) * 6, w, d, h: hh, c: FACADE[Math.floor(r1 * 17) % FACADE.length] });
+          bd.push({ x: gx0 + (hash(seed, gx, gz, 707) - 0.5) * 6, z: gz0 + (hash(seed, gx, gz, 708) - 0.5) * 6, w, d, h: hh, c: Math.floor(r1 * 170) });
         } else if (r1 < 0.93) {
           bdTrees.push({ x: gx0 + (hash(seed, gx, gz, 709) - 0.5) * 10, z: gz0 + (hash(seed, gx, gz, 710) - 0.5) * 10, s: 0.8 + hash(seed, gx, gz, 711) * 0.9 });
         }
       }
     }
-    const bdMesh = new T.InstancedMesh(unitBox, backdropMat, Math.max(1, bd.length));
-    bdMesh.frustumCulled = false;
-    const col = new T.Color();
-    for (let i = 0; i < bd.length; i++) {
-      const b = bd[i];
-      dummy.position.set(b.x, terrainHeight(b.x, b.z) + b.h / 2 - 0.3, b.z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(b.w, b.h, b.d);
-      dummy.updateMatrix();
-      bdMesh.setMatrixAt(i, dummy.matrix);
-      bdMesh.setColorAt(i, col.setHex(b.c));
+    for (const b of bd) {
+      const style: FacadeStyle = b.h > 24 ? (b.c % 2 ? "glass" : "concrete") : b.c % 3 ? "brick" : "concrete";
+      const y = terrainHeight(b.x, b.z) - 0.3;
+      batchFacade(style, b.c, b.w, b.h, b.d, b.x, y, b.z);
+      batchBox(corniceMats[b.c % corniceMats.length], b.w + 0.4, 0.4, b.d + 0.4, b.x, y + b.h + 0.2, b.z);
     }
-    bdMesh.count = bd.length;
-    bdMesh.instanceMatrix.needsUpdate = true;
-    if (bdMesh.instanceColor) bdMesh.instanceColor.needsUpdate = true;
-    staticRoot.add(bdMesh);
-    ownedWorld.push(bdMesh);
-    /* Backdrop tree line + roofs. */
-    const bdCone = trackGeo(new T.ConeGeometry(2.4, 6.0, 6));
-    const bdTreeMesh = new T.InstancedMesh(bdCone, leafMats[2], Math.max(1, bdTrees.length));
-    bdTreeMesh.frustumCulled = false;
-    for (let i = 0; i < bdTrees.length; i++) {
-      const t = bdTrees[i];
-      dummy.position.set(t.x, terrainHeight(t.x, t.z) + 3.0 * t.s, t.z);
-      dummy.rotation.set(0, t.x * 0.1, 0);
-      dummy.scale.setScalar(t.s);
-      dummy.updateMatrix();
-      bdTreeMesh.setMatrixAt(i, dummy.matrix);
-    }
-    bdTreeMesh.count = bdTrees.length;
-    bdTreeMesh.instanceMatrix.needsUpdate = true;
-    staticRoot.add(bdTreeMesh);
-    ownedWorld.push(bdTreeMesh);
+    for (const t of bdTrees) plantTree(t.x * 31 < t.z * 17 ? "pine" : "oak", t.x, t.z, t.s * 0.9);
   }
 
   /* ---------------------------------------------------------------- signs */
@@ -806,6 +962,8 @@ export function createFreeWorld(
     void parent;
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+    metreUv(geo);
     geo.computeVertexNormals();
     const list = ribbonBins.get(mat);
     if (list) list.push(geo);
@@ -910,6 +1068,23 @@ export function createFreeWorld(
   const walkSegs = sidewalkSegments();
   const cornerPads = sidewalkCornerPads();
 
+  const wearMat = basic(0x000000, { transparent: true, opacity: 0.08, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const scarMat = tone(lambert(0xffffff, { map: surfaces.scars, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 0xffffff, 0x8a9098);
+  const scarPos: number[] = [];
+  const scarUv: number[] = [];
+  const scar = (x: number, z: number, along: number, across: number, horiz: boolean, cell: number): void => {
+    const u0 = (cell % 2) * 0.5;
+    const v0 = cell < 2 ? 0.5 : 0;
+    const hx = horiz ? along : across;
+    const hz = horiz ? across : along;
+    for (const [a, b] of [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]) {
+      const px = x + a * hx;
+      const pz = z + b * hz;
+      scarPos.push(px, terrainHeight(px, pz) + ROAD_TOP + 0.012, pz);
+      scarUv.push(u0 + (((horiz ? a : b) + 1) / 2) * 0.5, v0 + (((horiz ? b : a) + 1) / 2) * 0.5);
+    }
+  };
+
   for (const run of STREET_RUNS) {
     const horiz = run.axis === "h";
     const fixed = horiz ? run.z1 : run.x1;
@@ -924,9 +1099,23 @@ export function createFreeWorld(
       road.push({ x, z, y: terrainHeight(x, z) + ROAD_TOP });
     }
     ribbon(road, ROAD_HALF, roadMat);
+    /* Worn wheel paths down both lanes, and repairs scattered along the street. */
+    for (const lat of [-2.75, -1.15, 1.15, 2.75]) ribbon(road, 0.34, wearMat, 0.006, false, lat);
+    for (let s = a0 + 11; s < a1 - 8; s += 19) {
+      const k = hash(seed, Math.round(s), Math.round(fixed) + (horiz ? 7 : 0), 741);
+      if (k < 0.3) continue;
+      const cell = Math.floor(k * 97) % 4;
+      const side = (hash(seed, Math.round(s), Math.round(fixed), 742) - 0.5) * 2 * (ROAD_HALF - 1.6);
+      const size = cell === 2 ? 0.5 : 0.9 + hash(seed, Math.round(s), 5, 743) * 0.6;
+      scar(horiz ? s : fixed + side, horiz ? fixed + side : s, size * (cell === 2 ? 1 : 1.5), size, horiz, cell);
+    }
     for (let s = a0 + 4; s < a1 - 2; s += 8) {
       const x = horiz ? s : fixed;
       const z = horiz ? fixed : s;
+      /* No center line across a junction or its crosswalks. */
+      const near = CITY_LINES.findIndex((l) => Math.abs(l - s) < ROAD_HALF + 4);
+      const own = CITY_LINES.findIndex((l) => Math.abs(l - fixed) < 0.5);
+      if (near >= 0 && own >= 0 && (horiz ? junctionOpen(near, own) : junctionOpen(own, near))) continue;
       pushMark(dashMarks, x, terrainHeight(x, z) + ROAD_TOP + 0.014, z, 2.6, 0.02, 0.13, horiz ? 0 : Math.PI / 2);
     }
     /* Sidewalks and curbs follow sidewalkSegments(): a side only breaks where a cross street
@@ -1012,14 +1201,16 @@ export function createFreeWorld(
         const hOpen = sx > 0 ? hEdgeOpen(ix, iz) : hEdgeOpen(ix - 1, iz);
         if (hOpen) {
           for (let k = -3; k <= 3; k++) {
-            pushMark(paintMarks, x + sx * (ROAD_HALF + 1.35), gy, z + k * 1.15, 0.55, 0.02, 0.58);
+            pushMark(paintMarks, x + sx * (ROAD_HALF + 1.35), gy, z + k * 1.15, 2.0, 0.02, 0.5);
           }
+          pushMark(paintMarks, x + sx * (ROAD_HALF + 3.1), gy, z - sx * ROAD_HALF * 0.5, 0.4, 0.02, ROAD_HALF - 0.5);
         }
         const vOpen = sx > 0 ? vEdgeOpen(ix, iz) : vEdgeOpen(ix, iz - 1);
         if (vOpen) {
           for (let k = -3; k <= 3; k++) {
-            pushMark(paintMarks, x + k * 1.15, gy, z + sx * (ROAD_HALF + 1.35), 0.58, 0.02, 0.55);
+            pushMark(paintMarks, x + k * 1.15, gy, z + sx * (ROAD_HALF + 1.35), 0.5, 0.02, 2.0);
           }
+          pushMark(paintMarks, x + sx * ROAD_HALF * 0.5, gy, z + sx * (ROAD_HALF + 3.1), ROAD_HALF - 0.5, 0.02, 0.4);
         }
       }
     }
@@ -1366,6 +1557,7 @@ export function createFreeWorld(
     head: 0 | 1;
     slot: 0 | 1 | 2;
   }
+  const poolMarks: Matrix4[] = [];
   const sigLamps: SigLamp[] = [];
   {
     const off = ROAD_HALF + WALK_W + 0.4;
@@ -1409,6 +1601,7 @@ export function createFreeWorld(
           batchBox(poleMat, 0.14, 5.4, 0.14, px, base + 2.7, pz);
           batchBox(poleMat, 1.5, 0.08, 0.08, px - s * 0.7, base + 5.35, pz);
           batchBox(lampMat, 0.6, 0.13, 0.3, px - s * 1.35, base + 5.27, pz);
+          pushMark(poolMarks, px - s * 2.2, base + ROAD_TOP + 0.09, pz, 19, 1, 19);
         }
       }
     }
@@ -1447,9 +1640,6 @@ export function createFreeWorld(
 
   /* ---------------------------------------------------------------- city content (buildings, landmarks, parks, lots) */
   const winLitMarks: Matrix4[] = [];
-  const winDarkMarks: Matrix4[] = [];
-  const treeTrunkMarks: Matrix4[] = [];
-  const treeLeafMarks: Matrix4[][] = leafMats.map(() => []);
   const parkedList: { x: number; z: number; yaw: number; color: number; variant: number }[] = [];
   const shopSignMats = [
     ["CAFE", "#7a2f28"], ["MARKET", "#1f5a45"], ["BOOKS", "#2c4c74"], ["CYCLES", "#3b3f47"],
@@ -1464,20 +1654,34 @@ export function createFreeWorld(
     d: number,
     h: number,
     matIdx: number,
-    maxRows: number,
     baseY: number,
     kind: string,
   ): void => {
     const mi = Math.abs(Math.round(matIdx)) % bldMats.length;
-    const mat = bldMats[mi];
     const y0 = baseY;
-    batchBox(mat, w, h, d, px, y0 + h / 2, pz);
-    batchBox(groundBandMats[mi % groundBandMats.length], w + 0.3, 3.1, d + 0.3, px, y0 + 1.55, pz);
-    batchBox(corniceMats[mi % corniceMats.length], w + 0.55, 0.46, d + 0.55, px, y0 + h + 0.22, pz);
+    const homes = kind === "homes";
+    const pick = hash(seed, Math.round(px), Math.round(pz), 751);
+    const style: FacadeStyle =
+      homes ? (pick < 0.76 ? "siding" : "brick")
+      : kind === "industrial" ? (pick < 0.7 ? "metal" : "brick")
+      : h > 28 ? (pick < 0.55 ? "glass" : "concrete")
+      : kind === "campus" ? "brick"
+      : pick < 0.55 ? "brick" : "concrete";
+    const paint = mi + Math.floor(pick * 50);
+    const roof = roofMats[paint % roofMats.length];
+    /* Shops have a tall stone ground floor, sheds a low plinth, houses just a footing. */
+    const band = homes ? 0.3 : kind === "industrial" ? 1 : 4.2;
+    const layout = homes ? { base: 0, floor: 3, bay: 3.2 } : kind === "industrial" ? { base: 1, floor: 4.4, bay: 4.2 } : { base: 4.4, floor: 3.5, bay: 3.3 };
+    batchFacade(style, paint, w, h, d, px, y0, pz, layout);
+    const lip = homes ? 0.08 : 0.3;
+    if (band > 4) batchFacade("shop", paint, w + lip, band, d + lip, px, y0, pz, { floor: band, bay: 4.4 });
+    else batchBox(groundBandMats[mi % groundBandMats.length], w + lip, band, d + lip, px, y0 + band / 2, pz);
+    if (homes) batchGable(style, paint, roof, w, d, px, y0 + h, pz);
+    else batchBox(corniceMats[mi % corniceMats.length], w + 0.55, 0.46, d + 0.55, px, y0 + h + 0.22, pz);
+    groundSkirt(px, pz, w + lip, d + lip);
     const rSeed = hash(seed, bx0, bz0, 68);
     void rSeed;
     /* Setback tiers and roof plant give each block a different silhouette. */
-    let topH = h;
     if (h > 17) {
       const tiers = h > 34 ? 2 : 1;
       let tw = w;
@@ -1487,10 +1691,9 @@ export function createFreeWorld(
         tw *= 0.68;
         td *= 0.68;
         const th = t === 0 ? h * 0.2 : h * 0.13;
-        batchBox(bldMats[(mi + 3 + t) % bldMats.length], tw, th, td, px, ty + th / 2, pz);
+        batchFacade(style, paint, tw, th, td, px, ty, pz);
         batchBox(corniceMats[(mi + 1) % corniceMats.length], tw + 0.4, 0.34, td + 0.4, px, ty + th + 0.12, pz);
         ty += th;
-        topH = ty - y0;
       }
       batchBox(poleMat, 0.3, 9, 0.3, px, ty + 4.5, pz);
       batchBox(towerCrown, 0.5, 0.5, 0.5, px, ty + 9.2, pz);
@@ -1502,13 +1705,7 @@ export function createFreeWorld(
         batchBox(corniceMats[(mi + k) % corniceMats.length], 1.8, 1.0 + hash(seed, k, Math.round(px), 69) * 0.8, 1.5, ax, y0 + h + 0.9, az);
       }
     }
-    if (kind === "homes") {
-      if (hash(seed, Math.round(px), Math.round(pz), 71) < 0.55) {
-        batchBox(brickMat, 0.9, 2.0, 0.9, px + w * 0.18, y0 + h + 1.0, pz - d * 0.15);
-      }
-      /* Low porch roof over the door side. */
-      batchBox(corniceMats[1], w * 0.5, 0.22, d * 0.5, px - w * 0.2, y0 + 3.4, pz + d * 0.2);
-    }
+    if (homes && pick < 0.6) batchBox(brickMat, 0.8, 2.6, 0.8, px + w * 0.22, y0 + h + 1.1, pz - d * 0.18);
     const faceInfo = (f: number) =>
       f === 0 ? { ox: 0, oz: 1, ry: 0 } : f === 1 ? { ox: 0, oz: -1, ry: Math.PI } : f === 2 ? { ox: 1, oz: 0, ry: Math.PI / 2 } : { ox: -1, oz: 0, ry: -Math.PI / 2 };
     const putOn = (f: number, m: Mat, bw: number, bh: number, bd: number, u: number, y: number, out: number): void => {
@@ -1546,13 +1743,18 @@ export function createFreeWorld(
     };
     if (simple) {
       putKit(front, "door", undefined, 0.8, 0.84, 0.85, doorU, 0.02);
-      putKit(front, "awning", awningMats[Math.abs(Math.round(px + pz * 3)) % awningMats.length], Math.min(3.0, Math.max(2.0, span * 0.32)), 0.9, 0.72, doorU, 2.42);
+      if (homes) {
+        /* A small porch: roof, two posts and a step. */
+        putOn(front, roof, 2.6, 0.14, 1.5, doorU, 2.62, 0.75);
+        for (const off of [-1.15, 1.15]) putOn(front, corniceMats[0], 0.12, 2.6, 0.12, doorU + off, 1.3, 1.38);
+        putOn(front, stoneMat, 2.6, 0.16, 1.5, doorU, 0.08, 0.75);
+      } else putKit(front, "awning", awningMats[Math.abs(Math.round(px + pz * 3)) % awningMats.length], Math.min(3.0, Math.max(2.0, span * 0.32)), 0.9, 0.72, doorU, 2.42);
     } else {
       putKit(front, "door", undefined, 1.0, 1.0, 1.0, doorU, 0.02);
       putKit(front, "awning", awningMats[Math.abs(Math.round(px + pz * 3)) % awningMats.length], Math.min(5.4, Math.max(3.6, span * 0.55)), 1.0, 1.0, doorU, 2.88);
     }
-    putOn(front, shopSignMats[Math.abs(Math.round(px * 3 + pz * 5 + mi)) % shopSignMats.length], Math.min(4.4, span * 0.55), 0.75, 0.14, doorU, 4.0, 0.13);
-    for (const off of [-1, 1]) {
+    if (!homes) putOn(front, shopSignMats[Math.abs(Math.round(px * 3 + pz * 5 + mi)) % shopSignMats.length], Math.min(4.4, span * 0.55), 0.75, 0.14, doorU, 4.0, 0.13);
+    if (!homes) for (const off of [-1, 1]) {
       const u = doorU + off * Math.min(4.6, span * 0.3);
       if (Math.abs(u) < span / 2 - 1.9) {
         if (simple) {
@@ -1580,41 +1782,15 @@ export function createFreeWorld(
       const sLen = sideL < 2 ? w : d;
       if (sLen > 3.2) putKit(sideL, "ledge", undefined, sLen * 0.97, 1.0, 1.0, 0, 4.36, 0.03);
     }
+    if (homes) return;
     if (h <= 17) {
       putKit(front, "roofcap", undefined, span * 0.98, 1.0, 1.0, 0, h + 0.45, 0.04);
-    } else if (!simple && span >= 7) {
+    } else if (!simple && span >= 7 && style !== "glass") {
       for (const bu of [-span * 0.24, span * 0.24]) {
         if (Math.abs(bu) + 1.0 < span / 2) putKit(front, "bay", undefined, 1.0, 1.0, 1.0, bu, 5.35, 0.02);
       }
     }
 
-    const rows = Math.min(maxRows, Math.min(high ? 8 : 4, Math.max(1, Math.floor((h - 4.6) / 4.2))));
-    if (kind !== "homes") {
-      const colsX = Math.max(1, Math.min(6, Math.floor(w / 3.8)));
-      const colsZ = Math.max(1, Math.min(6, Math.floor(d / 3.8)));
-      for (let r = 0; r < rows; r++) {
-        const wy = y0 + 5.6 + r * 4.2;
-        if (wy > y0 + topH - 1) break;
-        for (let c = 0; c < colsX; c++) {
-          const wxm = px + (c - (colsX - 1) / 2) * (w / colsX);
-          for (const side of [-1, 1]) {
-            const lit = hash(seed, Math.round(wxm) + r * 5 + c + side, Math.round(pz), 42) > 0.5;
-            pushMark(lit ? winLitMarks : winDarkMarks, wxm, wy, pz + side * (d / 2 + 0.04), 1.45, 0.95, 0.06);
-          }
-        }
-        for (let c = 0; c < colsZ; c++) {
-          const wzm = pz + (c - (colsZ - 1) / 2) * (d / colsZ);
-          for (const side of [-1, 1]) {
-            const lit = hash(seed, Math.round(wzm) + r * 7 + c + side, Math.round(px), 43) > 0.5;
-            pushMark(lit ? winLitMarks : winDarkMarks, px + side * (w / 2 + 0.04), wy, wzm, 0.06, 0.95, 1.45);
-          }
-        }
-      }
-    } else {
-      for (let c = 0; c < 2; c++) {
-        pushMark(winDarkMarks, px + (c - 0.5) * w * 0.42, y0 + 5.2, pz + d / 2 + 0.04, 1.5, 1.0, 0.06);
-      }
-    }
   };
   /* Block coordinates used by addBuilding for deterministic variation. */
   let bx0 = 0;
@@ -1634,11 +1810,18 @@ export function createFreeWorld(
     const cx = wx0 + 32;
     const cz = wz0 + 32;
     const kind = plan.kind;
-    const maxRows = kind === "core" ? 8 : kind === "mid" ? 5 : kind === "campus" ? 3 : kind === "industrial" ? 2 : kind === "hospital" ? 3 : kind === "superblock" ? 5 : 2;
-
+    /* Downtown lots are paved to the sidewalk; lawns belong to the outer blocks. */
+    const paved = kind === "core" || kind === "mid" || kind === "superblock" || kind === "market";
     const addParcels = (): void => {
       for (const par of plan.parcels) {
-        addBuilding(par.x, par.z, par.w, par.d, par.h, par.mat, maxRows, terrainHeight(par.x, par.z), kind);
+        if (paved) {
+          const reach = par.w / 2 + 2.35;
+          const n = Math.max(1, Math.ceil(reach / 4));
+          const pad: P3[] = [];
+          for (let i = -n; i <= n; i++) pad.push({ x: par.x + (reach * i) / n, z: par.z, y: terrainHeight(par.x + (reach * i) / n, par.z) + 0.045 });
+          ribbon(pad, par.d / 2 + 2.35, walkMat);
+        }
+        addBuilding(par.x, par.z, par.w, par.d, par.h, par.mat, terrainHeight(par.x, par.z), kind);
       }
     };
 
@@ -1722,21 +1905,15 @@ export function createFreeWorld(
       const tx = TOWER_SPOT.x;
       const tz = TOWER_SPOT.z;
       batchBox(bldMats[3], 22, 2.4, 22, tx, 1.2, tz);
-      batchBox(bldMats[0], 16, 16, 16, tx, 10.4, tz);
-      batchBox(bldMats[1], 12, 26, 12, tx, 31.4, tz);
-      batchBox(bldMats[2], 8.5, 14, 8.5, tx, 51.4, tz);
+      batchFacade("glass", 0, 16, 16, 16, tx, 2.4, tz);
+      batchFacade("glass", 1, 12, 26, 12, tx, 18.4, tz);
+      batchFacade("glass", 0, 8.5, 14, 8.5, tx, 44.4, tz);
       batchBox(towerCrown, 9.5, 0.5, 9.5, tx, 58.6, tz);
       batchBox(barrierMat, 1.2, 12, 1.2, tx, 64.8, tz);
       batchBox(lampMat, 0.6, 2.2, 0.6, tx, 71.4, tz);
       for (const side of [-1, 1]) {
         batchBox(towerCrown, 0.35, 24, 0.5, tx + side * 6.15, 31.4, tz);
         batchBox(towerCrown, 0.5, 24, 0.35, tx, 31.4, tz + side * 6.15);
-      }
-      for (let r = 0; r < 6; r++) {
-        for (const z of [-1, 1]) {
-          pushMark(winLitMarks, tx + (r % 3 - 1) * 3.4, 8 + r * 6.5, tz + z * 8.06, 1.7, 1.5, 0.07);
-          pushMark(winLitMarks, tx + z * 8.06, 8 + r * 6.5, tz + (r % 3 - 1) * 3.4, 0.07, 1.5, 1.7);
-        }
       }
     } else if (kind === "stadium") {
       const sx = STADIUM_SPOT.x;
@@ -1805,8 +1982,8 @@ export function createFreeWorld(
     } else if (kind === "hospital") {
       const hx = HOSPITAL_SPOT.x;
       const hz = HOSPITAL_SPOT.z;
-      batchBox(hospitalMat, 34, 15, 22, hx, 7.5, hz);
-      batchBox(hospitalMat, 12, 21, 14, hx + 5, 10.5, hz);
+      batchFacade("concrete", 1, 34, 15, 22, hx, 0, hz, { base: 0, floor: 3.7 });
+      batchFacade("concrete", 1, 12, 6, 14, hx + 5, 15, hz);
       batchBox(glassMat, 34.3, 2.4, 22.3, hx, 5.2, hz);
       batchBox(hospitalRed, 6.4, 0.5, 1.9, hx + 5, 21.4, hz);
       batchBox(hospitalRed, 1.9, 0.5, 6.4, hx + 5, 21.4, hz);
@@ -1857,14 +2034,16 @@ export function createFreeWorld(
       const g = superblockAt(bx, bz);
       if (g && (g.bx0 !== bx || g.bz0 !== bz)) continue;
       const plan = blockPlan(bx, bz);
+      const wide = plan.kind === "park" || plan.kind === "ramp-park" || plan.kind === "clockpark";
+      const palms = plan.kind === "market" || plan.kind === "hall" || plan.kind === "stadium" || plan.kind === "hospital";
       for (const t of plan.trees) {
-        const ty = terrainHeight(t.x, t.z);
-        /* Trunk is 4.4 m tall and reaches to 4.4 * scale; the canopy blooms from -0.94 to
-           +1.9 around its origin at 4.15 * scale, so the trunk passes 1.2 m into the foliage
-           and no canopy floats on an open trunk. */
-        pushMark(treeTrunkMarks, t.x, ty + 2.2 * t.scale, t.z, t.scale, t.scale, t.scale);
-        const li = Math.floor(hash(seed, Math.round(t.x) + bx, Math.round(t.z) + bz, 57) * leafMats.length) % leafMats.length;
-        pushMark(treeLeafMarks[li], t.x, ty + 4.15 * t.scale, t.z, t.scale, t.scale, t.scale);
+        const r = hash(seed, Math.round(t.x) + bx, Math.round(t.z) + bz, 57);
+        const kind: TreeKind =
+          palms ? "palm"
+          : wide ? (r < 0.62 ? "oak" : r < 0.82 ? "pine" : "elm")
+          : plan.kind === "homes" ? (r < 0.42 ? "oak" : r < 0.7 ? "elm" : "pine")
+          : r < 0.7 ? "elm" : "oak";
+        plantTree(kind, t.x, t.z, t.scale * 1.12);
       }
     }
   }
@@ -1880,90 +2059,55 @@ export function createFreeWorld(
     ownedWorld.push(im);
     return im;
   };
-  const parkWheelGeo = trackGeo(new T.CylinderGeometry(0.32, 0.32, 0.22, 10));
-  parkWheelGeo.rotateX(Math.PI / 2);
 
-  /* Parked cars in the surface lots (separate from moving traffic). */
+  /* Parked cars in the surface lots use the same bodies as traffic. */
   if (parkedList.length) {
-    const cars = parkedList;
-    const bodies = new T.InstancedMesh(unitBox, parkBodyMat, cars.length);
-    const cabins = new T.InstancedMesh(unitBox, parkBodyMat, cars.length);
-    const glasses = new T.InstancedMesh(unitBox, parkGlassMat, cars.length);
-    const wheels = new T.InstancedMesh(parkWheelGeo, parkTireMat, cars.length * 4);
-    bodies.frustumCulled = false;
-    cabins.frustumCulled = false;
-    glasses.frustumCulled = false;
-    wheels.frustumCulled = false;
-    let wi = 0;
-    for (let i = 0; i < cars.length; i++) {
-      const c = cars[i];
-      const variant = c.variant % 7;
-      const len = variant === 3 ? 5.4 : variant === 2 ? 5.2 : variant === 1 ? 4.45 : variant === 4 ? 4.15 : variant === 5 ? 5.1 : variant === 6 ? 6.8 : 4.25;
-      const wid = variant === 3 ? 2.08 : variant === 2 ? 2.0 : variant === 1 ? 1.86 : variant === 4 ? 1.88 : variant === 5 ? 1.95 : variant === 6 ? 2.3 : 1.76;
-      const bodyH = variant === 2 || variant === 3 ? 1.1 : variant === 1 ? 0.8 : variant === 4 ? 0.48 : 0.64;
-      const bodyY = 0.34 + bodyH / 2;
-      const cabLen = variant === 2 || variant === 3 ? len - 1.2 : variant === 1 ? 2.9 : variant === 4 ? 1.75 : 2.0;
-      const cabH = variant === 2 || variant === 3 ? 0.95 : variant === 1 ? 0.7 : variant === 4 ? 0.42 : 0.56;
-      const cabY = bodyY + bodyH / 2 + cabH / 2 - 0.02;
-      const az = c.yaw > 0 ? -1 : 1;
-      const ty = terrainHeight(c.x, c.z);
-      dummy.rotation.set(0, c.yaw, 0);
-      dummy.position.set(c.x, ty + bodyY, c.z);
-      dummy.scale.set(len, bodyH, wid);
-      dummy.updateMatrix();
-      bodies.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(c.x, ty + cabY, c.z - 0.25 * az);
-      dummy.scale.set(cabLen, cabH, wid - 0.12);
-      dummy.updateMatrix();
-      cabins.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(c.x, ty + cabY + 0.02, c.z - 0.25 * az);
-      dummy.scale.set(cabLen * 0.82, cabH * 0.6, wid + 0.02);
-      dummy.updateMatrix();
-      glasses.setMatrixAt(i, dummy.matrix);
-      const col = PARK_COLORS[c.color % PARK_COLORS.length];
-      bodies.setColorAt(i, col);
-      cabins.setColorAt(i, col);
-      const wx = len * 0.31;
-      const wz = wid / 2 - 0.04;
-      for (const sx of [-wx, wx]) {
-        for (const sz of [-wz, wz]) {
-          dummy.position.set(c.x + sz, ty + 0.32, c.z + az * sx);
-          dummy.rotation.set(0, c.yaw, 0);
-          dummy.scale.set(1, 1, 1);
-          dummy.updateMatrix();
-          wheels.setMatrixAt(wi++, dummy.matrix);
-        }
-      }
-    }
-    if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
-    if (cabins.instanceColor) cabins.instanceColor.needsUpdate = true;
-    bodies.instanceMatrix.needsUpdate = true;
-    cabins.instanceMatrix.needsUpdate = true;
-    glasses.instanceMatrix.needsUpdate = true;
-    wheels.instanceMatrix.needsUpdate = true;
-    staticRoot.add(bodies);
-    staticRoot.add(cabins);
-    staticRoot.add(glasses);
-    staticRoot.add(wheels);
-    ownedWorld.push(bodies, cabins, glasses, wheels);
+    const KINDS: CarVariant[] = ["sedan", "suv", "van", "ambulance", "sports", "pickup", "truck"];
+    const lot = carKit.fleet(staticRoot, parkedList.length, false);
+    lot.begin();
+    parkedList.forEach((c, i) =>
+      lot.add(
+        { variant: KINDS[c.variant % 7] === "ambulance" ? "van" : KINDS[c.variant % 7], x: c.x, y: terrainHeight(c.x, c.z) + 0.075, z: c.z, yaw: c.yaw, pitch: 0, paint: PARK_COLORS[(c.color + i * 5) % PARK_COLORS.length], spin: i },
+        null,
+        true,
+      ),
+    );
+    lot.end();
   }
 
   /* Merge every queued static box, then bake instanced windows, trees and road marks. */
   flushBins(staticRoot);
   flushRibbons(staticRoot);
   instanced(winLitMarks, winLitMat, unitBox);
-  instanced(winDarkMarks, winMat, unitBox);
-  const trunkGeo = trackGeo(new T.CylinderGeometry(0.2, 0.34, 4.4, 6));
-  const leafHighGeo = trackGeo(buildLeafyCanopy(T));
-  instanced(treeTrunkMarks, trunkMat, trunkGeo);
-  for (let i = 0; i < leafMats.length; i++) {
-    if (treeLeafMarks[i].length) instanced(treeLeafMarks[i], leafMats[i], leafHighGeo);
+  for (const k of TREE_KINDS) {
+    if (!treeMarks[k].length) continue;
+    instanced(treeMarks[k], treeKit.bark, treeKit.parts[k].bark);
+    instanced(treeMarks[k], treeKit.leaves, treeKit.parts[k].leaves);
   }
-  instanced(paintMarks, paintMat);
-  instanced(dashMarks, yellowMat);
+  const flat = trackGeo(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
+  const softMat = basic(0x000000, { map: surfaces.soft, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  instanced(shadeMarks, softMat, flat).renderOrder = 1;
+  const poolMat = basic(0x6b5836, { map: surfaces.soft, transparent: true, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const pools = instanced(poolMarks, poolMat, flat);
+  pools.renderOrder = 2;
+  nightOnly.push(pools);
+  {
+    const g = trackGeo(new T.BufferGeometry());
+    g.setAttribute("position", new T.Float32BufferAttribute(skirtPos, 3));
+    g.setAttribute("color", new T.Float32BufferAttribute(skirtCol, 4));
+    addMesh(staticRoot, g, basic(0xffffff, { vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })).frustumCulled = false;
+    const marks = trackGeo(new T.BufferGeometry());
+    marks.setAttribute("position", new T.Float32BufferAttribute(scarPos, 3));
+    marks.setAttribute("uv", new T.Float32BufferAttribute(scarUv, 2));
+    marks.computeVertexNormals();
+    addMesh(staticRoot, marks, scarMat).frustumCulled = false;
+  }
+  /* Road paint is only ever seen from above, so a flat card does the work of a box. */
+  instanced(paintMarks, paintMat, flat);
+  instanced(dashMarks, yellowMat, flat);
 
   /* ---------------------------------------------------------------- traffic */
-  const traffic: TrafficHandle = createTraffic({ T, worldRoot, unitBox, lambert, basic, trackGeo }, seed);
+  const traffic: TrafficHandle = createTraffic({ T, worldRoot, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true) }, seed);
   const minimapCache: MinimapData = minimapData();
 
   /* ---------------------------------------------------------------- streamed local detail with fast-ride look-ahead */
@@ -1974,7 +2118,8 @@ export function createFreeWorld(
   const detailChunks = new Map<number, DetailChunk>();
   const chunksRoot = new T.Group();
   worldRoot.add(chunksRoot);
-  const tuftGeo = trackGeo(new T.ConeGeometry(0.17, 0.5, 4));
+  const tuftGeo = trackGeo(buildTuft(T));
+  const furniture = buildFurniture(T).map(trackGeo);
   const buildDetail = (bx: number, bz: number): DetailChunk => {
     const root = new T.Group();
     chunksRoot.add(root);
@@ -1982,10 +2127,12 @@ export function createFreeWorld(
     const wz0 = CITY_LINES[bz];
     const meshes: THREE.InstancedMesh[] = [];
     const tuftMarks: Matrix4[] = [];
+    const blockKind = blockPlan(bx, bz).kind;
+    const pavedBlock = blockKind === "core" || blockKind === "mid";
     for (let i = 0; i < 16; i++) {
       const tx = wx0 + 1.0 + hash(seed, bx * 17 + i, bz, 53) * (CHUNK_SIZE - 2.0);
       const tz = wz0 + 1.0 + hash(seed, 7 + i, bz * 19, 54) * (CHUNK_SIZE - 2.0);
-      if (surfaceAtPoint(tx, tz) !== "grass") continue;
+      if (surfaceAtPoint(tx, tz) !== "grass" || pavedBlock) continue;
       const sc = 0.7 + hash(seed, i, 9, 56) * 0.9;
       pushMark(tuftMarks, tx, terrainHeight(tx, tz) + 0.23 * sc, tz, sc, sc, sc);
     }
@@ -1997,8 +2144,8 @@ export function createFreeWorld(
     root.add(tufts);
     meshes.push(tufts);
     /* Sidewalk clutter: bins, planters and benches along the kerb. */
-    const clutter: { x: number; y: number; z: number; w: number; h: number; d: number; ry: number; c: number }[] = [];
-    const cols = [0x3a414d, 0x4f6a4a, 0x7a5a3a, 0x8a3a2a, 0x2f5f7a, 0xb08a2e];
+    const clutter: { x: number; y: number; z: number; ry: number; c: number; type: number }[] = [];
+    const cols = [0x5b6470, 0x6f8a68, 0xa58560, 0x5d6a72];
     for (let k = 0; k < 6; k++) {
       const edge = Math.floor(hash(seed, bx * 11 + k, bz * 7, 551) * 4) % 4;
       const t = 8 + hash(seed, bx, bz * 13 + k, 552) * 48;
@@ -2024,28 +2171,26 @@ export function createFreeWorld(
       const type = Math.floor(hash(seed, bx + k * 3, bz, 554) * 3) % 3;
       const gy = terrainHeight(x, z) + WALK_TOP;
       const c = cols[Math.floor(hash(seed, bx * 5 + k, bz, 555) * cols.length) % cols.length];
-      if (type === 0) clutter.push({ x, y: gy + 0.48, z, w: 0.55, h: 0.95, d: 0.55, ry, c });
-      else if (type === 1) clutter.push({ x, y: gy + 0.3, z, w: 1.25, h: 0.6, d: 0.6, ry, c });
-      else clutter.push({ x, y: gy + 0.28, z, w: 1.7, h: 0.14, d: 0.55, ry, c });
+      clutter.push({ x, y: gy, z, ry, c, type });
     }
-    if (clutter.length) {
-      const cm = new T.InstancedMesh(unitBox, clutterMat, clutter.length);
+    /* Three pieces of street furniture, one draw each. */
+    furniture.forEach((geo, type) => {
+      const list = clutter.filter((q) => q.type === type);
+      if (!list.length) return;
+      const cm = new T.InstancedMesh(geo, clutterMat, list.length);
       const col = new T.Color();
-      for (let i = 0; i < clutter.length; i++) {
-        const q = clutter[i];
+      list.forEach((q, i) => {
         dummy.position.set(q.x, q.y, q.z);
         dummy.rotation.set(0, q.ry, 0);
-        dummy.scale.set(q.w, q.h, q.d);
+        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         cm.setMatrixAt(i, dummy.matrix);
         cm.setColorAt(i, col.setHex(q.c));
-      }
-      cm.instanceMatrix.needsUpdate = true;
-      if (cm.instanceColor) cm.instanceColor.needsUpdate = true;
+      });
       cm.frustumCulled = false;
       root.add(cm);
       meshes.push(cm);
-    }
+    });
     return { root, meshes };
   };
   let streamCx = 9999;
@@ -2103,6 +2248,7 @@ export function createFreeWorld(
     prevPx = px;
     prevPz = pz;
     skyRoot.position.set(px, 0, pz);
+    skyDrift.value = now * 0.0012;
     const pbx = clamp(blockIndex(px), 0, BLOCKS - 1);
     const pbz = clamp(blockIndex(pz), 0, BLOCKS - 1);
     const sp = Math.hypot(vxS, vzS);
@@ -2117,6 +2263,8 @@ export function createFreeWorld(
   };
 
   const sampleMinimap = (_px: number, _pz: number, _radius: number): MinimapData => minimapCache;
+
+  applyDaylight(false);
 
   const dispose = (): void => {
     for (const c of detailChunks.values()) {
@@ -2164,35 +2312,54 @@ export function createFreeWorld(
   };
 }
 
-/** Leafy tree canopy: low-poly leaf blobs plus leaf cards to break the silhouette. */
-function buildLeafyCanopy(T: typeof import("three")): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const blob = new T.IcosahedronGeometry(0.74, 0);
-  const blobs: [number, number, number, number][] = [
-    [0, 0.15, 0, 1.05], [0.85, 0.35, 0.25, 0.82], [-0.8, 0.3, -0.2, 0.86],
-    [0.15, 0.72, -0.5, 0.8], [-0.35, 0.58, 0.6, 0.78], [0.3, -0.42, 0.35, 0.7],
+/** Street furniture: litter bin, planter with a shrub, bench. Vertex colors tint the instance. */
+function buildFurniture(T: typeof import("three")): THREE.BufferGeometry[] {
+  const piece = (parts: [THREE.BufferGeometry, number, number, number, number][]): THREE.BufferGeometry => {
+    const col = new T.Color();
+    const list = parts.map(([src, x, y, z, hex]) => {
+      const g = src.index ? src.toNonIndexed() : src;
+      if (g !== src) src.dispose();
+      g.translate(x, y, z);
+      col.setHex(hex);
+      const n = g.attributes.position.count;
+      g.setAttribute("color", new T.Float32BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [col.r, col.g, col.b][i % 3]), 3));
+      return g;
+    });
+    const merged = mergeGeometries(list, false);
+    for (const g of list) g.dispose();
+    return merged ?? new T.BoxGeometry(0.5, 0.5, 0.5);
+  };
+  const box = (w: number, h: number, d: number) => new T.BoxGeometry(w, h, d);
+  const shrub = (r: number) => new T.IcosahedronGeometry(r, 1);
+  const wood = 0xe0b98a;
+  return [
+    piece([[new T.CylinderGeometry(0.29, 0.25, 0.86, 12), 0, 0.45, 0, 0xffffff], [new T.CylinderGeometry(0.31, 0.31, 0.07, 12), 0, 0.91, 0, 0x55585c], [new T.CylinderGeometry(0.17, 0.17, 0.03, 10), 0, 0.96, 0, 0x111214]]),
+    piece([[box(1.3, 0.5, 0.6), 0, 0.25, 0, 0xd8d4cc], [box(1.18, 0.05, 0.48), 0, 0.5, 0, 0x3a2c20], [shrub(0.34), -0.36, 0.68, 0, 0x5f9440], [shrub(0.39), 0.05, 0.72, 0.02, 0x6ca448], [shrub(0.32), 0.42, 0.67, -0.02, 0x568a3a]]),
+    piece([
+      ...[-0.17, 0, 0.17].map((z): [THREE.BufferGeometry, number, number, number, number] => [box(1.7, 0.045, 0.13), 0, 0.46, z, wood]),
+      ...[0.66, 0.84].map((y): [THREE.BufferGeometry, number, number, number, number] => [box(1.7, 0.12, 0.04), 0, y, -0.27, wood]),
+      ...[-0.7, 0.7].flatMap((x): [THREE.BufferGeometry, number, number, number, number][] => [
+        [box(0.06, 0.45, 0.46), x, 0.22, 0, 0x2a2d31],
+        [box(0.06, 0.9, 0.05), x, 0.47, -0.24, 0x2a2d31],
+      ]),
+    ]),
   ];
-  for (const [x, y, z, sc] of blobs) {
-    const g = blob.clone();
-    g.scale(sc, sc * 0.86, sc);
-    g.translate(x, y, z);
-    parts.push(g.index ? g.toNonIndexed() : g);
+}
+
+/** Grass tuft: seven bent blades. */
+function buildTuft(T: typeof import("three")): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4;
+    const lean = 0.12 + (i % 3) * 0.07;
+    const h = 0.28 + (i % 4) * 0.07;
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    pos.push(c * 0.05 - s * 0.03, -0.22, s * 0.05 + c * 0.03, c * 0.05 + s * 0.03, -0.22, s * 0.05 - c * 0.03, c * lean, h, s * lean);
   }
-  blob.dispose();
-  for (let i = 0; i < 22; i++) {
-    const g = new T.PlaneGeometry(0.7, 0.38).toNonIndexed();
-    const a = (i / 22) * Math.PI * 2 * 3.0 + 0.4;
-    const yy = -0.5 + ((i * 0.37) % 1) * 1.7;
-    const rr = 1.2 + ((i * 0.53) % 1) * 0.6;
-    g.rotateX(-0.5 + ((i * 0.29) % 1) * 1.0);
-    g.rotateY(a);
-    g.rotateZ(((i * 0.41) % 1 - 0.5) * 1.6);
-    g.translate(Math.cos(a) * rr, yy, Math.sin(a) * rr);
-    parts.push(g);
-  }
-  const merged = mergeGeometries(parts, false);
-  for (const p of parts) p.dispose();
-  return merged ?? new T.IcosahedronGeometry(1.4, 1);
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** Sand ramp wedge: rises along yaw to the lip, with a sloped shoulder on each side and a

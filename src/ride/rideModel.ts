@@ -7,6 +7,7 @@
  * different builds feel different from a stop and at speed. It is a simulation
  * prototype, not a prediction of real-world performance.
  */
+import { brakeOf } from "../data/cosmetics";
 import { planBuild, type BuildChoices, type BuildPlan } from "../lib/buildModel";
 
 export interface RideSpec {
@@ -28,6 +29,8 @@ export interface RideSpec {
   packLabel: string;
   /** One-line build summary for the HUD. */
   summary: string;
+  /** Stopping force of the brakes picked in the build lab, 1 = stock. */
+  brakePower?: number;
 }
 
 export interface RideInput {
@@ -167,6 +170,7 @@ export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSp
   const packLabel = plan.pack.name ?? `${plan.pack.volts}V ${plan.pack.ampHours.toFixed(1)}Ah`;
 
   return {
+    brakePower: brakeOf(choices.brakeId).power,
     configKey: [
       choices.motorId,
       choices.controllerId,
@@ -228,7 +232,7 @@ export function stepRide(
   const brakeBuild = holding
     ? Math.min(1, (state.brakeBuild ?? 0) + dt * 2.6)
     : Math.max(0, (state.brakeBuild ?? 0) - dt * 5);
-  const bite = brake * (BRAKE_INITIAL_SHARE + (1 - BRAKE_INITIAL_SHARE) * brakeBuild) * profile.strength;
+  const bite = brake * (BRAKE_INITIAL_SHARE + (1 - BRAKE_INITIAL_SHARE) * brakeBuild) * profile.strength * (spec.brakePower ?? 1);
 
   /* Off-throttle slowdown: stronger than plain drag, distinct from braking (no brake
      light, much softer than the brakes), eased in so a throttle release never snaps. */

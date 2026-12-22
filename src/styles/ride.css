@@ -919,3 +919,207 @@
     display: none;
   }
 }
+
+/* Map picker, shown before anything 3D loads. */
+.ride-maps {
+  overflow-y: auto;
+  background: #070a0f;
+  color: #e6edf5;
+}
+
+.ride-maps-inner {
+  min-height: 100%;
+  width: min(860px, 100%);
+  margin: 0 auto;
+  padding: 28px 18px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+}
+
+.ride-maps h2,
+.ride-maps h3 {
+  margin: 0;
+  color: #ffffff;
+}
+
+.ride-maps h2 {
+  font-size: calc(26px * var(--text-scale));
+  text-align: center;
+}
+
+.ride-maps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+.ride-map {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  background: #0c1017;
+}
+
+.ride-map h3 {
+  font-size: calc(19px * var(--text-scale));
+}
+
+.ride-map p {
+  margin: 0;
+  color: #c3cedb;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.5;
+}
+
+.ride-map-art {
+  width: 100%;
+  height: 120px;
+  border-radius: 10px;
+  background: #121924;
+  color: #8fa1b5;
+}
+
+.ride-map .ride-btn {
+  display: grid;
+  place-items: center;
+  margin-top: auto;
+  text-decoration: none;
+}
+
+.ride-map .ride-map-best b {
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Obstacle course: clock, countdown and result. */
+.ride-clock {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  padding: 6px 18px 8px;
+  border-radius: 14px;
+  background: rgba(8, 11, 16, 0.86);
+  color: #c9d3df;
+  font-size: calc(13px * var(--text-scale));
+  pointer-events: none;
+}
+
+.ride-clock b {
+  color: #ffffff;
+  font-size: calc(34px * var(--text-scale));
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ride-count {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-size: min(38vw, 220px);
+  font-weight: 800;
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.ride-result {
+  background: rgba(4, 6, 10, 0.45);
+}
+
+.ride-pause-card .ride-result-time {
+  margin: 0;
+  color: #ffffff;
+  font-size: calc(52px * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1100px) {
+  .ride-clock {
+    top: calc(max(14px, env(safe-area-inset-top)) + 58px);
+    left: auto;
+    right: 14px;
+    transform: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .ride-root:has(.ride-clock) .ride-build {
+    display: none;
+  }
+  .ride-clock {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}
+
+.ride-maps-credit {
+  margin: 0;
+  color: #93a3b5;
+  font-size: calc(13px * var(--text-scale));
+  text-align: center;
+}
+
+.ride-maps-credit a {
+  color: inherit;
+}
+
+/* ---- quiet HUD: what you need while riding, the rest one tap away -------------- */
+.ride-root .ride-card,
+.ride-root .ride-objectives {
+  width: min(280px, 62vw);
+  max-width: none;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(8, 11, 16, 0.66);
+}
+.ride-root .ride-card strong { font-size: calc(15px * var(--text-scale)); }
+.ride-root .ride-lab-top { margin: 0; font-weight: 500; color: #c3cedb; }
+.ride-details { font-size: calc(13px * var(--text-scale)); }
+.ride-details > span { display: block; margin-top: 3px; }
+.ride-details summary { display: inline-block; padding: 6px 0 2px; color: #a9b7c7; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; list-style: none; }
+.ride-details summary::-webkit-details-marker { display: none; }
+.ride-details summary:focus-visible { outline: 3px solid var(--accent-hi, #93c5fd); outline-offset: 2px; }
+.ride-root .ride-obj-head { letter-spacing: 0; text-transform: none; font-size: calc(13px * var(--text-scale)); font-weight: 600; color: #a9b7c7; }
+/* One toolbar instead of four loose boxes. */
+.ride-root .ride-actions { flex-wrap: nowrap; gap: 0; border-radius: 12px; overflow: hidden; background: rgba(8, 11, 16, 0.78); }
+.ride-root .ride-actions .ride-btn { position: relative; border: 0; border-radius: 0; background: none; }
+.ride-root .ride-actions .ride-btn + .ride-btn { box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.12); }
+.ride-root .ride-actions .ride-btn:hover,
+.ride-root .ride-actions .ride-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.12); }
+.ride-root .ride-actions .ride-btn:focus-visible { outline-offset: -3px; }
+.ride-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent, #60a5fa); vertical-align: middle; }
+/* The speed is the one big thing on the screen. */
+.ride-root .ride-speed { flex-wrap: wrap; justify-content: center; gap: 0 6px; padding: 0; border: 0; background: none; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9); }
+.ride-root .ride-speed-num { font-family: var(--font-head, inherit); font-size: calc(62px * var(--text-scale)); font-weight: 700; line-height: 0.95; }
+.ride-root .ride-speed-unit { font-size: calc(18px * var(--text-scale)); color: #ffffff; }
+.ride-root .ride-speed-top { flex-basis: 100%; margin: 0; text-align: center; }
+.ride-root .ride-disclaimer { top: auto; bottom: max(6px, env(safe-area-inset-bottom)); padding: 0; background: none; font-size: calc(12px * var(--text-scale)); text-shadow: 0 1px 6px #000; }
+.ride-root .ride-speed { bottom: calc(max(22px, env(safe-area-inset-bottom)) + 8px); }
+@media (pointer: coarse), (max-width: 820px) {
+  .ride-root .ride-speed { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px); }
+  .ride-root .ride-speed-num { font-size: calc(50px * var(--text-scale)); }
+}
+@media (max-width: 560px) {
+  .ride-root .ride-hud { flex-direction: column-reverse; }
+  .ride-root .ride-actions { justify-content: stretch; }
+  .ride-root .ride-actions .ride-btn { flex: 1 1 0; padding: 0 6px; }
+  .ride-root .ride-hud-left { max-width: none; }
+  .ride-root :is(.ride-card, .ride-objectives) { width: min(230px, 66vw); }
+}
+.ride-root :is(h1, h2, h3) { font-family: var(--font-head, inherit); font-weight: 700; }
