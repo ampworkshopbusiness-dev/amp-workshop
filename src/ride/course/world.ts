@@ -88,10 +88,10 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
       true,
     );
 
-  const dirtTex = speckle("#8a6744", [
-    ["rgba(70,48,30,0.16)", 90, 20, 60],
-    ["rgba(186,148,104,0.16)", 90, 14, 48],
-    ["rgba(54,37,24,0.45)", 700, 1, 3.4],
+  const dirtTex = speckle("#b08a58", [
+    ["rgba(116,82,46,0.16)", 90, 20, 60],
+    ["rgba(222,186,134,0.2)", 90, 14, 48],
+    ["rgba(92,64,36,0.4)", 700, 1, 3.4],
     ["rgba(205,172,132,0.5)", 500, 0.8, 2.6],
   ]);
   const grassTex = speckle("#55703a", [
@@ -118,7 +118,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   }, true);
 
   /* ------------------------------------------------------------- ground and track */
-  const ground = new T.Mesh(own(new T.PlaneGeometry(520, 520, 40, 40)), lambert(0xffffff, { map: grassTex }));
+  const ground = new T.Mesh(own(new T.PlaneGeometry(900, 900, 70, 70)), lambert(0xffffff, { map: grassTex }));
   {
     const p = ground.geometry.attributes.position;
     const uv = ground.geometry.attributes.uv;
@@ -126,7 +126,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
       const x = p.getX(i) + INNER.x;
       const z = -p.getY(i) + INNER.z;
       /* Low hills well outside the fence close off the horizon. */
-      const far = Math.max(0, Math.hypot(x - INNER.x, z - INNER.z) - 100);
+      const far = Math.max(0, Math.hypot(Math.max(0, Math.abs(x - INNER.x) - (BOUNDS.maxX - BOUNDS.minX) / 2), Math.max(0, Math.abs(z - INNER.z) - (BOUNDS.maxZ - BOUNDS.minZ) / 2)) - 28);
       p.setXYZ(i, x, Math.min(26, far * 0.22 * (0.7 + 0.6 * Math.sin(x * 0.045) * Math.cos(z * 0.06))), z);
       uv.setXY(i, x / 6, z / 6);
     }
@@ -174,7 +174,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   const dirtMat = lambert(0xffffff, { map: dirtTex, vertexColors: true, side: T.DoubleSide });
   const noise = (s: number, d: number) => Math.sin(s * 0.7 + d) * 0.03 + Math.sin(s * 0.23 - d * 2) * 0.04;
   const track = new T.Mesh(
-    strip(stations, [-H - SKIRT, -H - 0.35, -H, -2.4, -1.5, -0.6, 0.3, 1.2, 2.2, H, H + 0.35, H + SKIRT], 0.012, 4, (s, d) => {
+    strip(stations, [-H - SKIRT, -H - 0.35, -H, -5.1, -4.2, -3.3, -2.4, -1.5, -0.6, 0.3, 1.2, 2.2, 3.2, 4.2, 5.1, H, H + 0.35, H + SKIRT], 0.012, 4, (s, d) => {
       const rut = Math.abs(d + 0.6) < 0.1 || Math.abs(d - 1.2) < 0.1 ? 0.74 : Math.abs(d) > H - 0.1 ? 1.08 : 0.94;
       return rut + noise(s, d);
     }),
@@ -448,9 +448,9 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   const trees = own(createTreeKit(T));
   const kinds: TreeKind[] = ["oak", "elm", "pine", "pine", "oak"];
   const byKind = new Map<TreeKind, THREE.Matrix4[]>();
-  for (let i = 0; i < 230; i++) {
-    const a = (i / 230) * Math.PI * 2;
-    const out = 1.04 + rand() * 0.85;
+  for (let i = 0; i < 340; i++) {
+    const a = (i / 340) * Math.PI * 2;
+    const out = 1.03 + rand() * 0.5;
     /* A ring just outside the fence, getting thinner with distance. */
     const hw = (BOUNDS.maxX - BOUNDS.minX) / 2 + 6;
     const hd = (BOUNDS.maxZ - BOUNDS.minZ) / 2 + 6;
@@ -484,7 +484,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
     const n = blade.attributes.normal;
     for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
     const list: THREE.Matrix4[] = [];
-    for (let i = 0; i < 1500; i++) {
+    for (let i = 0; i < 3200; i++) {
       const x = BOUNDS.minX + rand() * (BOUNDS.maxX - BOUNDS.minX);
       const z = BOUNDS.minZ + rand() * (BOUNDS.maxZ - BOUNDS.minZ);
       if (Math.abs(locate(x, z).d) < H + SKIRT + 0.2) continue;

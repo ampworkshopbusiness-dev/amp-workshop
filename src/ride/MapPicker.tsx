@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { copy } from "../data/copy";
 import { fetchMembership } from "../lib/membership";
-import { bestLap, clockOf } from "./course/best";
+import { Board } from "./course/Board";
+import { BOUNDS, LAP, pointAt } from "./course/layout";
 
 export type RideMap = "city" | "course";
+
+/** The real lap, so the drawing can never drift from the track. */
+const TRACK = `M${Array.from({ length: Math.floor(LAP / 4) }, (_, i) => {
+  const p = pointAt(i * 4);
+  return `${p.x.toFixed(1)} ${p.z.toFixed(1)}`;
+}).join("L")}Z`;
 
 type Account = "checking" | "in" | "out" | "unavailable";
 
@@ -11,7 +18,6 @@ type Account = "checking" | "in" | "out" | "unavailable";
 export function MapPicker({ onPick, onExit }: { onPick: (map: RideMap) => void; onExit: () => void }) {
   const c = copy.labs.ride;
   const [account, setAccount] = useState<Account>("checking");
-  const [best] = useState(bestLap);
   const card = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -60,24 +66,12 @@ export function MapPicker({ onPick, onExit }: { onPick: (map: RideMap) => void; 
             </button>
           </article>
           <article className="ride-map">
-            <svg viewBox="-10 -72 90 104" aria-hidden="true" className="ride-map-art">
-              <path
-                d="M0 0V-56A11 11 0 0 1 11 -67H51A7.2 7.2 0 0 1 51 -52.6H19A7.2 7.2 0 0 0 19 -38.2H24Q36 -30 48 -38.2H62A8 8 0 0 1 70 -30V8A8 8 0 0 1 62 16H9A9 9 0 0 1 0 7Z"
-                fill="none"
-                stroke="var(--accent)"
-                strokeWidth="4"
-                strokeLinejoin="round"
-              />
-              <path d="M-4 0h8" stroke="currentColor" strokeWidth="2.5" />
+            <svg viewBox={`${BOUNDS.minX} ${BOUNDS.minZ} ${BOUNDS.maxX - BOUNDS.minX} ${BOUNDS.maxZ - BOUNDS.minZ}`} aria-hidden="true" className="ride-map-art">
+              <path d={TRACK} fill="none" stroke="var(--accent)" strokeWidth="9" strokeLinejoin="round" />
+              <path d="M-9 0h18" stroke="currentColor" strokeWidth="5" />
             </svg>
             <h3>{c.courseTitle}</h3>
             <p>{c.courseBody}</p>
-            {best ? (
-              <p className="ride-map-best">
-                {c.bestBefore}
-                <b>{clockOf(best.time)}</b>
-              </p>
-            ) : null}
             {account === "in" ? (
               <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("course")}>
                 {c.courseCta}
@@ -94,6 +88,7 @@ export function MapPicker({ onPick, onExit }: { onPick: (map: RideMap) => void; 
                 {account === "checking" ? c.checking : c.unavailable}
               </p>
             )}
+            <Board />
           </article>
         </div>
         <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>

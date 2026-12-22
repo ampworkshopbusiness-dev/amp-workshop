@@ -49,26 +49,37 @@ import {
   mphOf,
   rideSpec,
   stepRide,
-  stepVertical,
+  groundPitch,
+  judgeLanding,
+  rideGround,
+  stepTip,
+  stepWheelie,
+  wallAhead,
+  WHEELIE_LOOP,
+  type Tip,
   type BrakeSetup,
   type RideSpec,
   type RideState,
   type VerticalState,
 } from "./rideModel";
 import type { FreeWorld } from "./freeRoam";
-import { BELT, CITY_BOUND, FREEWAY_SPAWN, blockIndex, blockPlan } from "./city/layout";
+import { BELT, CITY_BOUND, FREEWAY_SPAWN, blockIndex, blockPlan, keepCameraInTunnel } from "./city/layout";
 import { createRideAudio, type RideAudio } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
 import { copy } from "../data/copy";
 import { MapPicker, type RideMap } from "./MapPicker";
+import { Drawer } from "../components/ui/Drawer";
+import { Board } from "./course/Board";
 import { bestLap, clockOf, keepBest } from "./course/best";
 import { GATES, START, newRun, pointAt, stepRun } from "./course/layout";
 import { driveCourse } from "./course/physics";
+import { RIVALS, createRivals, playerSpot, rivalPose, stepRivals } from "./course/rivals";
+import { createRivalMeshes } from "./course/rivalMeshes";
 import type { CourseWorld } from "./course/world";
 import "../styles/ride.css";
 
 type Three = typeof import("three");
-type CrashKind = "impact" | "car" | "tree" | "boundary" | "water" | "loopout" | "endo";
+type CrashKind = "impact" | "car" | "tree" | "boundary" | "water" | "loopout" | "endo" | "wall" | "nosedive" | "flipped" | "hard";
 type SpawnId = "city" | "freeway";
 type TimeOfDay = "night" | "day";
 interface SandboxState {
@@ -281,7 +292,8 @@ function Ride({
      hears about the countdown, gates and the finish. */
   const clockRef = useRef<HTMLElement | null>(null);
   const restartRef = useRef(false);
-  const [course, setCourse] = useState<{ count: number; gate: number; result: { time: number; best: number; record: boolean } | null }>({
+  const placeRef = useRef<HTMLElement | null>(null);
+  const [course, setCourse] = useState<{ count: number; gate: number; result: { time: number; best: number; record: boolean; place: number } | null }>({
     count: 3,
     gate: 0,
     result: null,
@@ -731,15 +743,16 @@ function Ride({
 
       /* Skid marks: a fixed ring of flat dark quads (capped). The oldest mark is
          overwritten, so skidding never grows memory without bound. */
-      const SKID_N = 90;
+      const SKID_N = 260;
       const skidPos = new Float32Array(SKID_N * 6 * 3);
+      const skidCol = new Float32Array(SKID_N * 6 * 4);
       const skidGeo = new T.BufferGeometry();
       skidGeo.setAttribute("position", new T.BufferAttribute(skidPos, 3));
+      skidGeo.setAttribute("color", new T.BufferAttribute(skidCol, 4));
       skidGeo.setDrawRange(0, 0);
       const skidMat = new T.MeshBasicMaterial({
-        color: 0x050608,
+        vertexColors: true,
         transparent: true,
-        opacity: 0.5,
         depthWrite: false,
         side: T.DoubleSide,
         polygonOffset: true,
@@ -752,38 +765,50 @@ function Ride({
       scene.add(skidMesh);
       let skidCursor = 0;
       let skidUsed = 0;
-      let skidClock = 0;
-      let skidLastX = 0;
-      let skidLastZ = 0;
       let skidHasLast = false;
-      const addSkidMark = (x: number, y: number, z: number, dirX: number, dirZ: number) => {
-        const halfW = 0.07;
-        const rxp = -dirZ * halfW;
-        const rzp = dirX * halfW;
-        const joined = skidHasLast && Math.hypot(x - skidLastX, z - skidLastZ) < 2.5;
-        const backX = joined ? skidLastX : x - dirX * 0.26;
-        const backZ = joined ? skidLastZ : z - dirZ * 0.26;
+      /* The trail is one ribbon through every spot the rear tyre has touched: each piece
+         starts on the exact edge the last one ended on, so curves have no gaps or steps. */
+      const skidEnd = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, rx: 0, ry: 0, rz: 0, a: 0 };
+      const TRAIL: Record<string, [number, number, number, number]> = {
+        road: [0.012, 0.012, 0.016, 0.72],
+        dirt: [0.93, 0.6, 0.07, 0.85],
+        grass: [0.1, 0.045, 0.014, 0.88],
+      };
+      /** `width` is the half-width of the mark; `strength` 0..1 how dark it is laid. */
+      const addSkidMark = (x: number, z: number, hint: number, width: number, strength: number, ground: string) => {
+        const y = world.heightAt(x, z, hint) + 0.035;
+        const dx = x - skidEnd.x;
+        const dz = z - skidEnd.z;
+        const len = Math.hypot(dx, dz);
+        const tone = TRAIL[ground] ?? TRAIL.road;
+        const alpha = tone[3] * Math.min(1, 0.35 + strength * 0.65);
+        if (!skidHasLast || len > 2.5) {
+          Object.assign(skidEnd, { x, y, z, lx: x, ly: y, lz: z, rx: x, ry: y, rz: z, a: 0 });
+          skidHasLast = true;
+          return;
+        }
+        if (len < 0.12) return;
+        const nx = (-dz / len) * width;
+        const nz = (dx / len) * width;
+        const ly = world.heightAt(x - nx, z - nz, hint) + 0.035;
+        const ry = world.heightAt(x + nx, z + nz, hint) + 0.035;
+        /* A mark must not climb a wall: at a sheer edge keep the tyre's own height. */
+        const L = [x - nx, Math.abs(ly - y) > 0.3 ? y : ly, z - nz];
+        const R = [x + nx, Math.abs(ry - y) > 0.3 ? y : ry, z + nz];
+        const e = skidEnd;
         const o = skidCursor * 18;
-        const put = (k: number, px2: number, pz2: number) => {
-          skidPos[o + k * 3] = px2;
-          skidPos[o + k * 3 + 1] = y;
-          skidPos[o + k * 3 + 2] = pz2;
-        };
-        put(0, backX - rxp, backZ - rzp);
-        put(1, backX + rxp, backZ + rzp);
-        put(2, x + rxp, z + rzp);
-        put(3, backX - rxp, backZ - rzp);
-        put(4, x + rxp, z + rzp);
-        put(5, x - rxp, z - rzp);
+        skidPos.set([e.lx, e.ly, e.lz, e.rx, e.ry, e.rz, ...R, e.lx, e.ly, e.lz, ...R, ...L], o);
+        const c = skidCursor * 24;
+        [e.a, e.a, alpha, e.a, alpha, alpha].forEach((a, k) => skidCol.set([tone[0], tone[1], tone[2], a], c + k * 4));
+        Object.assign(skidEnd, { x, y, z, lx: L[0], ly: L[1], lz: L[2], rx: R[0], ry: R[1], rz: R[2], a: alpha });
         skidCursor = (skidCursor + 1) % SKID_N;
         skidUsed = Math.min(SKID_N, skidUsed + 1);
         skidMesh.visible = true;
         skidGeo.setDrawRange(0, skidUsed * 6);
         (skidGeo.getAttribute("position") as BufferAttribute).needsUpdate = true;
-        skidLastX = x;
-        skidLastZ = z;
-        skidHasLast = true;
+        (skidGeo.getAttribute("color") as BufferAttribute).needsUpdate = true;
       };
+      const rearSpot = new T.Vector3();
       /* Burnout smoke: a small pool of billboard puffs recycled oldest-first. */
       const SMOKE_N = 26;
       const smokeGeo = new T.PlaneGeometry(1, 1);
@@ -818,7 +843,9 @@ function Ride({
         puffs.push({ mesh: m, vel: new T.Vector3(), life: 0, max: 1, size: 0.3 });
       }
       let puffCursor = 0;
-      const spawnPuff = (x: number, y: number, z: number, fx: number, fz: number) => {
+      const PUFF_TONE: Record<string, number> = { road: 0xe4eaf0, dirt: 0xd9b57c, grass: 0x9a7b55 };
+      const spawnPuff = (x: number, y: number, z: number, fx: number, fz: number, ground = "road") => {
+        smokeMat.color.setHex(PUFF_TONE[ground] ?? PUFF_TONE.road);
         const p = puffs[puffCursor];
         puffCursor = (puffCursor + 1) % SMOKE_N;
         p.mesh.visible = true;
@@ -856,6 +883,8 @@ function Ride({
       let wheelieCur = 0;
       let wheelieBest = 0;
       let wheelieWasUp = false;
+      /* Nose-up angle from the ground or from flying through the air, and its rate. */
+      let tip: Tip = { angle: 0, rate: 0 };
       let stoppiePitch = 0;
       let stoppieRate = 0;
       let stoppieWasUp = false;
@@ -897,6 +926,8 @@ function Ride({
       };
       const camPos = new T.Vector3();
       const camLook = new T.Vector3();
+      const fpBar = new T.Vector3();
+      let fpPitch = 0;
       const camDesired = new T.Vector3();
       const camTarget = new T.Vector3();
       const tmpV = new T.Vector3();
@@ -923,12 +954,16 @@ function Ride({
 
       const CRASH_COPY: Record<CrashKind, string> = {
         impact: "Crashed into a building",
-        car: "Hit traffic",
+        car: isCourse ? words.crashRider : "Hit traffic",
         tree: isCourse ? words.crashBarrier : "Hit a tree or post",
         boundary: isCourse ? words.crashFence : "Hit the city limit barrier",
         water: "Crashed into the canal",
         loopout: "Wheelie looped out backwards",
         endo: "Stoppie flipped forward",
+        wall: words.crashWall,
+        nosedive: words.crashNose,
+        flipped: words.crashFlip,
+        hard: words.crashHard,
       };
 
       const startCrash = (
@@ -959,7 +994,7 @@ function Ride({
         bikeRoot.updateMatrixWorld(true);
         bikeBody.pos.copy(bikeRoot.position);
         bikeBody.quat.copy(bikeRoot.quaternion);
-        if (kind === "loopout") {
+        if (kind === "loopout" || kind === "flipped") {
           /* Backwards loop-out: the bike pitches over its tail and slides back. */
           bikeBody.vel
             .copy(crashFw)
@@ -967,7 +1002,7 @@ function Ride({
             .addScaledVector(crashRight, steerDir * 0.4)
             .add(new T.Vector3(0, 1.4, 0));
           bikeBody.ang.set(0, 0, -1 * (2.6 + Math.min(1.4, speed * 0.08)));
-        } else if (kind === "car" || kind === "tree") {
+        } else if (kind === "car" || kind === "tree" || kind === "wall") {
           /* Hit traffic or a tree: the bike is thrown back and tipped over. */
           bikeBody.vel
             .copy(crashFw)
@@ -984,6 +1019,7 @@ function Ride({
           bikeBody.ang.set(flip * (4 + Math.abs(chance) * 5), -steerDir * 3, flip * (5 + Math.abs(chance) * 4));
         }
         wheeliePitch = 0;
+        tip = { angle: 0, rate: 0 };
         wheelieRate = 0;
         wheelieWasUp = false;
         stoppiePitch = 0;
@@ -1043,6 +1079,7 @@ function Ride({
         tilt.rotation.z = 0;
         tilt.rotation.y = 0;
         wheeliePitch = 0;
+        tip = { angle: 0, rate: 0 };
         wheelieRate = 0;
         wheelieWasUp = false;
         stoppiePitch = 0;
@@ -1070,6 +1107,7 @@ function Ride({
         keysRef.current = { up: false, down: false, left: false, right: false };
         touchRef.current = { throttle: false, brake: false, left: false, right: false };
         wheeliePitch = 0;
+        tip = { angle: 0, rate: 0 };
         wheelieRate = 0;
         wheelieWasUp = false;
         stoppiePitch = 0;
@@ -1118,8 +1156,12 @@ function Ride({
       let best = isCourse ? bestLap() : null;
       let countShown = 3;
       let missedAt = -9;
+      let rivals = isCourse ? createRivals() : [];
+      const rivalMeshes = isCourse ? createRivalMeshes(T, scene, RIVALS) : null;
+      let place = 1;
       const restartCourse = () => {
         run = newRun();
+        rivals = createRivals();
         countShown = 3;
         relocate(START.x, START.z, START.yaw);
         testHold = 0;
@@ -1129,6 +1171,16 @@ function Ride({
       };
       const runCourse = (dt: number) => {
         const event = stepRun(run, state.x, state.z, dt);
+        if (run.phase !== "count") {
+          const spot = playerSpot(state.x, state.z, crashing ? 0 : state.speedMps, run.next, run.phase === "done");
+          stepRivals(rivals, specRef.current, spot, run.time, dt);
+          if (run.phase === "run") {
+            const now = 1 + rivals.filter((q) => q.s > spot.s).length;
+            if (placeRef.current && (now !== place || !placeRef.current.textContent)) placeRef.current.textContent = `${now}/${RIVALS + 1}`;
+            place = now;
+          }
+        }
+        rivalMeshes?.update(rivals, run.phase === "count" ? 0 : dt);
         if (run.phase === "count") {
           const left = Math.ceil(run.count);
           if (left !== countShown) {
@@ -1157,10 +1209,11 @@ function Ride({
           missedAt = elapsed;
           showToast(words.missed);
         } else if (event === "finish") {
+          place = 1 + rivals.filter((q) => q.finish !== null).length;
           const lap = { time: run.time, splits: run.splits, topMph: specRef.current.topSpeedMph };
           const record = keepBest(lap) && (!best || lap.time < best.time);
           if (record) best = lap;
-          setCourse((c) => ({ ...c, gate: GATES.length, result: { time: lap.time, best: best?.time ?? lap.time, record } }));
+          setCourse((c) => ({ ...c, gate: GATES.length, result: { time: lap.time, best: best?.time ?? lap.time, record, place } }));
         }
       };
       courseWorld?.setNextGate(0);
@@ -1433,7 +1486,11 @@ function Ride({
         if (rearRaised) stoppieDrive = 0;
         else if (stoppieDrive < 1) stoppieDrive = Math.min(1, stoppieDrive + dt * 4);
         const driveInput = stoppieDrive < 1 ? { ...input, throttle: input.throttle * stoppieDrive } : input;
-        const next = stepRide(state, driveInput, specNow, dt, setupNow.id);
+        const underfoot = host.dataset.surface;
+        const next = stepRide(state, driveInput, specNow, dt, setupNow.id, {
+          loose: underfoot === "dirt" || underfoot === "grass",
+          grounded: vert.grounded,
+        });
         const s = next.speedMps;
         const fx = Math.sin(next.yaw);
         const fz = -Math.cos(next.yaw);
@@ -1471,23 +1528,11 @@ function Ride({
           }
         }
         if (wheeliePitch > 0.001 || wheelieRate > 0.001) {
-          /* Throttle holds or raises the lift, gravity pulls it down, damping settles it
-             near the balance point, brake drops it fast. A very strong build's full
-             throttle still over-rotates past the balance zone into a loop-out. */
-          /* The lift keeps a floor at speed (0.55) so reaching the speed cap never
-             snaps the front down: a strong build holds its angle, a weak one settles.
-             Throttle raises the lift at once; brake pulls the front down hard. */
-          const speedLiftNow = Math.max(0, 1 - s / (12 + capNow * 34));
-          const lift = input.throttle * (0.95 + capNow * 0.85) * (0.65 + 0.35 * speedLiftNow);
-          const grav = input.throttle > 0.5 ? 0.9 : 1.25;
-          wheelieRate += (lift - grav - wheeliePitch * 1.8 - wheelieRate * 2.6) * dt;
-          if (input.brake > 0) {
-            wheelieRate -= input.brake * 6.5 * dt;
-            wheeliePitch -= input.brake * 1.8 * dt;
-          }
-          wheeliePitch += wheelieRate * dt;
-          if (wheeliePitch > 1.12) {
-            /* Over-rotated past the balance point: loop out backwards. */
+          /* A balancing act, not a pose: see stepWheelie. */
+          const w = stepWheelie({ angle: wheeliePitch, rate: wheelieRate }, input.throttle, input.brake, s, capNow, dt);
+          wheeliePitch = w.angle;
+          wheelieRate = w.rate;
+          if (wheeliePitch > WHEELIE_LOOP) {
             startCrash(s, input.steer, "loopout");
             renderer.render(scene, camera);
             return;
@@ -1585,26 +1630,26 @@ function Ride({
               if (wheelieLabelRef.current) wheelieLabelRef.current.textContent = "Stoppie - ease the brake to set it down";
             } else {
               const zone =
-                wheeliePitch > 0.98
+                wheeliePitch > 1.04
                   ? "high"
-                  : wheeliePitch >= 0.55
+                  : wheeliePitch >= 0.72
                     ? "balanced"
                     : wheelieRate > 0.05
                       ? "rising"
                       : "falling";
               wEl.dataset.zone = zone;
               if (wheelieFillRef.current) {
-                wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, wheeliePitch / 1.2)).toFixed(3)})`;
+                wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, wheeliePitch / WHEELIE_LOOP)).toFixed(3)})`;
               }
               if (wheelieLabelRef.current) {
                 wheelieLabelRef.current.textContent =
                   zone === "high"
-                    ? "Too high - brake or ease off"
+                    ? words.wheelieHigh
                     : zone === "balanced"
-                      ? "Balanced - hold it here"
+                      ? words.wheelieBalanced
                       : zone === "rising"
-                        ? "Coming up"
-                        : "Dropping - hold throttle";
+                        ? words.wheelieRising
+                        : words.wheelieFalling;
               }
             }
           }
@@ -1615,6 +1660,12 @@ function Ride({
         const probeX = next.x + fx * 0.55;
         const probeZ = next.z + fz * 0.55;
         const layerHint = vert.y + 0.6;
+        const rivalsNear = (x: number, z: number) =>
+          rivals.map((q, i) => ({ id: i, kind: "cyclist" as const, ...rivalPose(q) })).flatMap((q) =>
+            Math.hypot(q.x - x, q.z - z) > 3
+              ? []
+              : [{ ...q, yaw: Math.PI / 2 - q.yaw, speed: Math.hypot(q.vx, q.vz), radius: 0.34, halfLen: 0.8 }],
+          );
         const collideAt = (nx: number, nz: number, closing: number, kind: CrashKind, label: string) => {
           if (closing < 1.1) return false;
           const glancing = closing < 3.4 || closing < s * 0.55;
@@ -1663,7 +1714,8 @@ function Ride({
             /* Moving traffic: cars and NPC cyclists, a capsule along their heading.
                Deck traffic on the freeway is checked only on the deck (or an airborne bike). */
             {
-              for (const v of world.trafficNear(probeX, probeZ, 6)) {
+              for (const v of isCourse ? rivalsNear(probeX, probeZ) : world.trafficNear(probeX, probeZ, 6)) {
+                if (isCourse && Math.abs(v.y - vert.y) > 1.1) continue;
                 if (Math.abs(v.y - vert.y) > 2.2) continue;
                 const cs = Math.cos(v.yaw);
                 const sn = Math.sin(v.yaw);
@@ -1677,7 +1729,7 @@ function Ride({
                 const nx = ox / od;
                 const nz = oz / od;
                 const closing = -((fx * s - v.vx) * nx + (fz * s - v.vz) * nz);
-                if (collideAt(nx, nz, closing, "car", v.kind === "car" ? "car" : "cyclist")) {
+                if (collideAt(nx, nz, closing, "car", isCourse ? words.riderWord : v.kind === "car" ? "car" : "cyclist")) {
                   renderer.render(scene, camera);
                   return;
                 }
@@ -1693,6 +1745,41 @@ function Ride({
         }
 
         const from = { x: state.x, z: state.z };
+        /* Shoulder to shoulder with another racer: both give way a little instead of merging. */
+        for (const q of rivals) {
+          const at = rivalPose(q);
+          const gx = next.x - at.x;
+          const gz = next.z - at.z;
+          const gap = Math.hypot(gx, gz);
+          if (gap > 0.95 || gap < 0.01 || Math.abs(at.y - vert.y) > 1.1) continue;
+          const push = (0.95 - gap) * 0.5;
+          next.x += (gx / gap) * push;
+          next.z += (gz / gap) * push;
+          q.d -= Math.sign(gx * Math.cos(at.yaw) + gz * Math.sin(at.yaw)) * push;
+        }
+        /* Faces too steep to climb: ramp backs and sides, tunnel walls, the solid foot of a
+           freeway ramp. Hit one square and the bike crashes; brush it and the bike slides along. */
+        const heightHere = (x: number, z: number) =>
+          world.lowDeck?.(x, z, vert.y) ? vert.y + 4 : world.heightAt(x, z, vert.y + 0.6);
+        const wall = s > 0.4 ? wallAhead(from, fx, fz, s * dt + 0.45, vert.y, heightHere) : null;
+        if (wall) {
+          const closing = -(fx * wall.nx + fz * wall.nz) * s;
+          if (invuln <= 0 && closing > 3.4 && closing > s * 0.5) {
+            host.dataset.impact = "hard";
+            startCrash(closing, input.steer, "wall");
+            renderer.render(scene, camera);
+            return;
+          }
+          const along = -fx * wall.nz + fz * wall.nx;
+          const slide = along * s * dt;
+          next.x = from.x - wall.nz * slide + wall.nx * 0.02;
+          next.z = from.z + wall.nx * slide + wall.nz * 0.02;
+          if (heightHere(next.x, next.z) - vert.y > 0.5) {
+            next.x = from.x;
+            next.z = from.z;
+          }
+          next.speedMps = Math.min(s, Math.abs(along) * s * (1 - 1.2 * dt));
+        }
         Object.assign(state, next);
         if (isCourse) runCourse(dt);
         traveled += s * dt;
@@ -1701,14 +1788,37 @@ function Ride({
         if (safeClock > 0.6 && s > 0.5 && nextSurface === "road" && vert.y < 3.4) {
           safeClock = 0;
           safe = { x: next.x, z: next.z, yaw: next.yaw };
-          safeHintY = 0.5;
+          safeHintY = vert.y + 0.6;
         }
 
         /* Terrain: follow sidewalks, dirt mounds and ramp faces; launch from the real
            slope at the lip, then land. */
-        const groundY = world.heightAt(next.x, next.z, layerHint);
-        const vr = isCourse ? driveCourse(from, state, vert, dt) : stepVertical(vert, groundY, dt, s);
+        const wasUp = !vert.grounded;
+        const vr = isCourse ? driveCourse(from, state, vert, dt) : rideGround(from, state, vert, heightHere, dt, next.speedMps);
         vert = vr.state;
+        const groundY = world.heightAt(next.x, next.z, vert.y + 0.6);
+        const slope = groundPitch(next.x, next.z, fx, fz, heightHere);
+        if (vert.grounded) {
+          if (wasUp && vr.landing > 0) {
+            const how = judgeLanding(tip.angle, slope, vr.landing);
+            if (how !== "ok" && invuln <= 0) {
+              startCrash(s, input.steer, how === "nosedive" ? "nosedive" : how === "hard" ? "hard" : "flipped");
+              renderer.render(scene, camera);
+              return;
+            }
+          }
+          const angle = tip.angle + (slope - tip.angle) * Math.min(1, dt * 16);
+          tip = { angle, rate: clampNum((angle - tip.angle) / Math.max(dt, 1e-3), -1.6, 1.6) };
+        } else {
+          /* A wheelie carried off a lip becomes part of the tumble in the air. */
+          if (wheeliePitch > 0) {
+            tip = { angle: tip.angle + wheeliePitch, rate: tip.rate + wheelieRate };
+            wheeliePitch = 0;
+            wheelieRate = 0;
+          }
+          tip = stepTip(tip, input.throttle, input.brake, vert.vy, s, dt);
+        }
+        host.dataset.tip = tip.angle.toFixed(2);
         if (vr.landing > 0) audio.landing(vr.landing);
         const surface = world.surfaceAt(next.x, next.z, layerHint);
 
@@ -1731,53 +1841,25 @@ function Ride({
         const skidding =
           !crashing &&
           !burnoutNow &&
-          input.brake > 0.8 &&
-          s > 5 &&
+          input.brake > 0.6 &&
+          input.throttle < 0.5 &&
+          s > 2.5 &&
           vert.grounded &&
           wheeliePitch < 0.05 &&
-          stoppiePitch < 0.05 &&
-          surface !== "grass";
-        const slideSkid = !crashing && !burnoutNow && slideAbs > 0.04 && s > 4 ? Math.min(0.6, slideAbs * 1.6) : 0;
+          stoppiePitch < 0.05;
+        const slideSkid = !crashing && !burnoutNow && vert.grounded && slideAbs > 0.04 && s > 4 ? Math.min(0.6, slideAbs * 1.6) : 0;
         const skidTrail = skidding || burnoutNow || slideSkid > 0;
-        const skidStrength = burnoutNow ? 0.8 : skidding ? Math.min(1, (s - 4) / 14) : slideSkid;
-        audio.setSkid(skidTrail ? skidStrength : 0);
+        const skidStrength = burnoutNow ? 0.8 : skidding ? Math.min(1, 0.45 + s / 22) : slideSkid;
+        /* Rubber screeches on pavement; on sand and grass it only hisses. */
+        audio.setSkid(skidTrail ? skidStrength * (surface === "road" ? 1 : 0.25) : 0);
         host.dataset.skid = skidTrail ? "1" : "0";
         host.dataset.skidAudioStarts = String(audio.skidStarts);
         host.dataset.skids = String(skidUsed);
-        if (skidTrail) {
-          skidClock -= dt;
-          if (skidClock <= 0) {
-            if (burnoutNow) {
-              /* A smudged patch under the spinning rear tyre rather than a line. */
-              skidClock = 0.06;
-              const jx = (Math.random() - 0.5) * 0.18;
-              const jz = (Math.random() - 0.5) * 0.18;
-              addSkidMark(next.x - fx * 0.44 + jx, groundY + 0.05, next.z - fz * 0.44 + jz, fx, fz);
-            } else if (skidding) {
-              skidClock = 0.045;
-              addSkidMark(next.x - fx * 0.42, groundY + 0.05, next.z - fz * 0.42, fx, fz);
-            } else {
-              /* Slide: mark the stepped-out rear contact patch. */
-              skidClock = 0.06;
-              const lat = nextSlide * 0.5;
-              addSkidMark(
-                next.x - fx * 0.42 - fz * lat,
-                groundY + 0.05,
-                next.z - fz * 0.42 + fx * lat,
-                fx,
-                fz,
-              );
-            }
-            host.dataset.skids = String(skidUsed);
-          }
-        } else {
-          skidClock = 0;
-        }
         if (burnoutNow) {
           puffClock -= dt;
           if (puffClock <= 0) {
             puffClock = 0.045;
-            spawnPuff(next.x - fx * 0.46, groundY, next.z - fz * 0.46, fx, fz);
+            spawnPuff(next.x - fx * 0.46, groundY, next.z - fz * 0.46, fx, fz, surface);
           }
           const jitter = 0.012;
           rearWheel.rotation.z = wheelSpin + Math.sin(elapsed * 90) * jitter;
@@ -1796,14 +1878,32 @@ function Ride({
         );
         bikeRoot.rotation.set(0, -next.yaw, 0);
         pitchNode.rotation.x =
-          wheelieAngle - stoppieAngle + (vert.grounded ? 0 : Math.max(-0.12, Math.min(0.12, vert.vy * 0.03)));
+          wheelieAngle - stoppieAngle + tip.angle;
         tilt.rotation.z = next.leanRad;
         tilt.rotation.y = -next.headingRad * 0.5 - nextSlide * 0.55;
-        wheelSpin -= ((burnoutNow ? 36 : s) * dt) / WHEEL_R;
+        /* A locked wheel does not turn. */
+        wheelSpin -= ((burnoutNow ? 36 : skidding ? 0 : s) * dt) / WHEEL_R;
         frontSpin -= (s * dt) / WHEEL_R;
         rearWheel.rotation.z = wheelSpin;
         frontWheel.rotation.z = frontSpin;
-        frontSteer.rotation.y = input.steer * 0.32;
+        /* In a slide the front wheel stays pointed where the bike is actually going. */
+        frontSteer.rotation.y = clampNum(input.steer * 0.32 - nextSlide * 0.7, -0.62, 0.62);
+        /* The mark goes down where the rear tyre really is, swung-out tail included. */
+        if (skidTrail) {
+          bikeRoot.updateMatrixWorld(true);
+          rearWheel.getWorldPosition(rearSpot);
+          const wide = 0.055 + 0.13 * Math.abs(Math.sin(nextSlide));
+          const shake = burnoutNow ? (Math.random() - 0.5) * 0.3 : 0;
+          addSkidMark(rearSpot.x + shake, rearSpot.z + shake * 0.6, vert.y + 0.6, wide, skidStrength, surface);
+          host.dataset.skids = String(skidUsed);
+          if (!burnoutNow && surface !== "road" && s > 4) {
+            puffClock -= dt;
+            if (puffClock <= 0) {
+              puffClock = 0.05;
+              spawnPuff(rearSpot.x, groundY, rearSpot.z, fx, fz, surface);
+            }
+          }
+        } else skidHasLast = false;
 
         /* Chunk streaming around the bike. */
         world.update(next.x, next.z, elapsed);
@@ -1863,13 +1963,12 @@ function Ride({
         /* Wind streak level for the camera-view overlay: scales with speed, stays off
            under reduced motion or when effects are off, and leaves the view centre clear. */
         const windLevel = fxOn
-          ? clampNum(Math.max(0, (mph - 18) / 14) * 0.35 + Math.max(0, (mph - 30) / 16) * 0.45 + Math.max(0, (mph - 55) / 45) * 0.3, 0, 1)
+          ? clampNum(Math.max(0, (mph - 12) / 14) * 0.35 + Math.max(0, (mph - 30) / 16) * 0.45 + Math.max(0, (mph - 55) / 45) * 0.3, 0, 1)
           : 0;
         setWind(windLevel);
-        const fovBoost = fxOn
-          ? Math.min(3, Math.max(0, (mph - 28) / 12) * 3) + Math.min(5, Math.max(0, (mph - 42) / 18) * 5)
-          : 0;
-        const fovTarget = (cameraRef.current === "first" ? 70 : 62) + fovBoost;
+        /* The view widens from walking pace up, so 20-30 mph already rushes past. */
+        const fovBoost = fxOn ? 11 * clampNum((mph - 6) / 26, 0, 1) + 5 * clampNum((mph - 40) / 30, 0, 1) : 0;
+        const fovTarget = (cameraRef.current === "first" ? 70 : 62) + fovBoost * (cameraRef.current === "first" ? 0.6 : 1);
         if (Math.abs(camera.fov - fovTarget) > 0.02) {
           camera.fov += (fovTarget - camera.fov) * Math.min(1, dt * 3.2);
           camera.updateProjectionMatrix();
@@ -1882,26 +1981,48 @@ function Ride({
         const speedFactor = Math.min(1, s / 10);
         const bob = still ? 0 : Math.sin(elapsed * 8.5) * 0.016 * speedFactor;
         if (cameraRef.current === "first") {
-          const fpX = clampNum(next.x + fx * 0.22, -CITY_BOUND + 1, CITY_BOUND - 1);
-          const fpZ = clampNum(next.z + fz * 0.22, -CITY_BOUND + 1, CITY_BOUND - 1);
-          camDesired.set(fpX, vert.y + 1.36 + bob + wheelieAngle * 0.25, fpZ);
-          const fpSafe = pushOut(fpX, fpZ, 0.35);
+          /* The rider's head. It hangs off the bike, so the bars stay in view through every
+             lean, wheelie and stoppie, and it moves with the trick: back over the seat as
+             the front comes up, forward over the bars as the rear does. */
+          const pitch = wheelieAngle - stoppieAngle + tip.angle;
+          fpPitch += (pitch - fpPitch) * (still ? 1 : Math.min(1, dt * 9));
+          const back = clampNum(fpPitch, 0, 1);
+          const over = clampNum(-fpPitch, 0, 1);
+          bikeRoot.updateMatrixWorld(true);
+          fpBar.set(0, 1.09, -0.33);
+          tilt.localToWorld(fpBar);
+          camDesired.set(0, 1.52 - back * 0.1 + over * 0.12, (camera.aspect < 0.8 ? 0.52 : 0.36) + back * 0.3 - over * 0.24);
+          tilt.localToWorld(camDesired);
+          camDesired.y = Math.max(camDesired.y + bob, vert.y + 0.7);
+          const fpSafe = pushOut(
+            clampNum(camDesired.x, -CITY_BOUND + 1, CITY_BOUND - 1),
+            clampNum(camDesired.z, -CITY_BOUND + 1, CITY_BOUND - 1),
+            0.2,
+          );
           camDesired.x = fpSafe.x;
           camDesired.z = fpSafe.z;
-          camTarget.set(next.x + fx * 12, vert.y + 1.18 + wheelieAngle * 1.8 + bob, next.z + fz * 12);
+          /* Look a set angle above the bars, so they always sit low in the picture. */
+          const reach = Math.max(0.12, (fpBar.x - camDesired.x) * fx + (fpBar.z - camDesired.z) * fz);
+          const gaze = clampNum(Math.atan2(fpBar.y - camDesired.y, reach) + 0.42 - back * 0.3 + over * 0.12, -1.1, 0.75);
+          camTarget.set(
+            camDesired.x + fx * 10 * Math.cos(gaze),
+            camDesired.y + 10 * Math.sin(gaze),
+            camDesired.z + fz * 10 * Math.cos(gaze),
+          );
           camera.position.copy(camDesired);
           host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
           host.dataset.camClip = "0";
+          host.dataset.gaze = gaze.toFixed(2);
           camera.up.set(0, 1, 0);
           camera.lookAt(camTarget);
-          if (!still) camera.rotateZ(-next.leanRad * 0.1);
+          if (!still) camera.rotateZ(next.leanRad * 0.4);
           camInit = false;
         } else {
           /* Third person: wheel zoom and right-drag orbit around the bike. */
           camZoom += (camZoomTarget - camZoom) * Math.min(1, dt * 9);
           orbitYaw += (orbitYawTarget - orbitYaw) * Math.min(1, dt * 10);
           orbitPitch += (orbitPitchTarget - orbitPitch) * Math.min(1, dt * 10);
-          const dist = 6.4 * camZoom;
+          const dist = 4.5 * camZoom;
           const ang = next.yaw + orbitYaw;
           const ox = Math.sin(ang);
           const oz = -Math.cos(ang);
@@ -1917,8 +2038,8 @@ function Ride({
             camLook.copy(camTarget);
             camInit = true;
           } else {
-            camPos.lerp(camDesired, 1 - Math.exp(-dt * 6));
-            camLook.lerp(camTarget, 1 - Math.exp(-dt * 9));
+            camPos.lerp(camDesired, 1 - Math.exp(-dt * 11));
+            camLook.lerp(camTarget, 1 - Math.exp(-dt * 13));
           }
           camera.position.copy(camPos);
           /* Keep the camera outside building walls: clip the view point toward the bike. */
@@ -1927,6 +2048,7 @@ function Ride({
           const tClear = clearT(next.x, next.z, wantX, wantZ, 0.4);
           const camSafe = pushOut(next.x + (wantX - next.x) * tClear, next.z + (wantZ - next.z) * tClear, 0.4);
           camera.position.set(camSafe.x, camPos.y, camSafe.z);
+          if (!isCourse) keepCameraInTunnel(next.x, next.z, vert.y, camera.position);
           host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
           host.dataset.camClip = tClear < 0.999 ? "1" : "0";
           camera.up.set(0, 1, 0);
@@ -1972,6 +2094,7 @@ function Ride({
         world.dispose();
         built.dispose();
         skidMat.dispose();
+        rivalMeshes?.dispose();
         smokeGeo.dispose();
         smokeMat.dispose();
         smokeTex?.dispose();
@@ -2127,7 +2250,10 @@ function Ride({
               <button
                 type="button"
                 className="ride-btn"
-                onClick={() => setOptionsOpen((v) => !v)}
+                onClick={() => {
+                  setSandboxOpen(false);
+                  setOptionsOpen((v) => !v);
+                }}
                 aria-expanded={optionsOpen}
                 aria-controls="ride-options"
               >
@@ -2141,7 +2267,10 @@ function Ride({
                 <button
                   type="button"
                   className="ride-btn"
-                  onClick={() => setSandboxOpen((v) => !v)}
+                  onClick={() => {
+                    setOptionsOpen(false);
+                    setSandboxOpen((v) => !v);
+                  }}
                   aria-expanded={sandboxOpen}
                   aria-controls="ride-sandbox"
                 >
@@ -2159,7 +2288,11 @@ function Ride({
               <div className="ride-sandbox-head">
                 <strong>Options</strong>
                 <span>Camera, brakes, sound and world. Nothing here changes your saved build.</span>
+                <button type="button" className="ride-btn ride-side-close" aria-label={words.options.close} onClick={() => setOptionsOpen(false)}>
+                  ×
+                </button>
               </div>
+              <Drawer title={words.options.ride} open>
               <label className="ride-select-row">
                 <span>Camera view</span>
                 <select
@@ -2187,6 +2320,31 @@ function Ride({
                 </select>
               </label>
               <p className="ride-select-note">{BRAKE_SETUPS[brakeSetup].blurb}</p>
+              </Drawer>
+              <Drawer title={words.options.world} value={sandbox.time === "day" ? "Day" : "Night"}>
+              <label className="ride-select-row">
+                <span>Time of day</span>
+                <select
+                  className="ride-select"
+                  value={sandbox.time}
+                  onChange={(e) => setSandbox((v) => ({ ...v, time: e.target.value as TimeOfDay }))}
+                >
+                  <option value="night">Night</option>
+                  <option value="day">Day</option>
+                </select>
+              </label>
+              {isCourse ? null : <label className="ride-select-row">
+                <span>Traffic</span>
+                <select
+                  className="ride-select"
+                  value={String(sandbox.density)}
+                  onChange={(e) => setSandbox((v) => ({ ...v, density: Number(e.target.value) }))}
+                >
+                  <option value="0">Off</option>
+                  <option value="0.5">Low</option>
+                  <option value="1">Normal</option>
+                </select>
+              </label>}
               {isCourse ? null : (
               <>
               <label className="ride-select-row">
@@ -2211,55 +2369,17 @@ function Ride({
               </p>
               </>
               )}
-              <label className="ride-select-row">
-                <span>Sound</span>
-                <select
-                  className="ride-select"
-                  value={muted ? "off" : "on"}
-                  onChange={(e) => {
-                    if ((e.target.value === "off") !== muted) toggleMute();
-                  }}
-                >
-                  <option value="on">On</option>
-                  <option value="off">Off</option>
-                </select>
-              </label>
-              <label className="ride-select-row">
-                <span>Speed effects</span>
-                <select
-                  className="ride-select"
-                  value={effects ? "on" : "off"}
-                  onChange={(e) => {
-                    if ((e.target.value === "off") === effects) toggleEffects();
-                  }}
-                >
-                  <option value="on">On</option>
-                  <option value="off">Off</option>
-                </select>
-              </label>
-              <label className="ride-select-row">
-                <span>Time of day</span>
-                <select
-                  className="ride-select"
-                  value={sandbox.time}
-                  onChange={(e) => setSandbox((v) => ({ ...v, time: e.target.value as TimeOfDay }))}
-                >
-                  <option value="night">Night</option>
-                  <option value="day">Day</option>
-                </select>
-              </label>
-              {isCourse ? null : <label className="ride-select-row">
-                <span>Traffic</span>
-                <select
-                  className="ride-select"
-                  value={String(sandbox.density)}
-                  onChange={(e) => setSandbox((v) => ({ ...v, density: Number(e.target.value) }))}
-                >
-                  <option value="0">Off</option>
-                  <option value="0.5">Low</option>
-                  <option value="1">Normal</option>
-                </select>
-              </label>}
+              </Drawer>
+              <Drawer title={words.options.feel}>
+              <div className="ride-select-row">
+                <span id="ride-sound">Sound</span>
+                <button type="button" role="switch" className="ride-switch" aria-labelledby="ride-sound" aria-checked={!muted} onClick={toggleMute} />
+              </div>
+              <div className="ride-select-row">
+                <span id="ride-fx">Speed effects</span>
+                <button type="button" role="switch" className="ride-switch" aria-labelledby="ride-fx" aria-checked={effects} onClick={toggleEffects} />
+              </div>
+              </Drawer>
               <button type="button" className="ride-btn ride-sandbox-reset" onClick={onMaps}>
                 {words.mapsCta}
               </button>
@@ -2271,6 +2391,9 @@ function Ride({
               <div className="ride-sandbox-head">
                 <strong>Sandbox</strong>
                 <span>Game-only overrides. Your saved build is not changed.</span>
+                <button type="button" className="ride-btn ride-side-close" aria-label={words.options.close} onClick={() => setSandboxOpen(false)}>
+                  ×
+                </button>
               </div>
               <label className="ride-sandbox-row">
                 <span>
@@ -2363,6 +2486,9 @@ function Ride({
           {isCourse && (
             <div className="ride-clock" role="timer" aria-label={words.clockLabel}>
               <b ref={clockRef}>0.00</b>
+              <span className="ride-place">
+                {words.placeLabel} <strong ref={placeRef}>{`1/${RIVALS + 1}`}</strong>
+              </span>
               <span>
                 {words.gateBefore}
                 {Math.min(course.gate + (course.gate < GATES.length ? 1 : 0), GATES.length)}/{GATES.length}
@@ -2380,9 +2506,12 @@ function Ride({
                 <h2>{course.result.record ? words.recordTitle : words.resultTitle}</h2>
                 <p className="ride-result-time">{clockOf(course.result.time)}</p>
                 <p>
-                  {words.bestBefore}
-                  {clockOf(course.result.best)}. {words.bestNote}
+                  {words.finishedBefore}
+                  <b>{words.places[course.result.place - 1]}</b>
+                  {words.finishedAfter} {words.bestBefore}
+                  {clockOf(course.result.best)}.
                 </p>
+                <Board open />
                 <div className="ride-pause-actions">
                   <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => (restartRef.current = true)}>
                     {words.againCta}
@@ -2424,9 +2553,9 @@ function Ride({
             ))}
           </div>
 
-          <details className="ride-help">
+          <details className="drawer ride-help">
             <summary>Controls</summary>
-            <div className="ride-legend">
+            <div className="ride-legend drawer-body">
               <span><kbd>W</kbd>/<kbd>↑</kbd> throttle</span>
               <span><kbd>S</kbd>/<kbd>↓</kbd>/<kbd>Space</kbd> brake</span>
               <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer</span>

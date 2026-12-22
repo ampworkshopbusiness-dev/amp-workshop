@@ -45,6 +45,10 @@ import {
   SURFACE_ROADS,
   TOWER_SPOT,
   TRENCH,
+  TUNNEL_HILL,
+  inTunnel,
+  lowDeckAt,
+  rampRise,
   WALK_TOP,
   WALK_W,
   WORKS_SPOT,
@@ -179,6 +183,7 @@ export function createFreeWorld(
   metres(surfaces.asphalt, 6);
   metres(surfaces.paving, 3);
   metres(surfaces.grass, 5);
+  metres(surfaces.sand, 7);
   /* Daylight and streetlight need different paint: real colors by day, dimmed by night. */
   const tones: { mat: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial | THREE.MeshBasicMaterial; day: THREE.Color; night: THREE.Color }[] = [];
   const tone = <M extends (typeof tones)[number]["mat"]>(mat: M, day: number, night: number | null = null, dim = 0.24): M => {
@@ -207,6 +212,10 @@ export function createFreeWorld(
   const headSignMat = lambert(0x1d2a22);
   const lampMat = tone(basic(0xfff0cc), 0xd9d5c8, 0xfff0cc);
   const towerCrown = basic(opts.accent);
+  const tunnelLampMat = basic(0xffe2a8);
+  const hazardYellow = lambert(0xf2b705);
+  const hazardDark = lambert(0x17191c);
+  const rampWallMat = lambert(0x9a9b96, { side: T.DoubleSide });
   const trackRedMat = basic(0xc23a30);
   const trackWhiteMat = basic(0xe9e7df);
 
@@ -264,10 +273,10 @@ export function createFreeWorld(
   const clockFaceMat = basic(0xf1ead8);
   const clockHandMat = basic(0x1a1f26);
   const stadiumMat = lambert(0x8a94a2, { side: T.DoubleSide });
-  const fieldMat = tone(lambert(0x1f4a35), 0x4f8a45, 0x1f4a35);
+  const fieldMat = tone(lambert(0x1f4a35, { map: surfaces.grass }), 0x7fae5c, 0x2c5f45);
   const sandMat = lambert(0xb59a6b, { side: T.DoubleSide, flatShading: true });
-  const sandSmoothMat = lambert(0xbca274);
-  const rampMat = lambert(0xcaa672, { side: T.DoubleSide, flatShading: true });
+  const sandSmoothMat = lambert(0xcfb482, { map: surfaces.sand });
+  const rampMat = lambert(0xdcb67e, { map: surfaces.sand, side: T.DoubleSide, flatShading: true });
   const lipMat = lambert(0x6b4a2a);
   const rockMat = lambert(0x7d7568, { flatShading: true });
   const tuftMat = tone(lambert(0x2f5a3a, { side: T.DoubleSide }), 0x7d9450, 0x2b4027);
@@ -741,6 +750,32 @@ export function createFreeWorld(
       cols[i * 3] = clamp(cc.r + n, 0, 1);
       cols[i * 3 + 1] = clamp(cc.g + n, 0, 1);
       cols[i * 3 + 2] = clamp(cc.b + n, 0, 1);
+    }
+    /* The ground sheet is one flat plane, so it has to be opened over the tunnel cut or it roofs
+       the whole thing. Drop the squares that touch the cut and fill in around its edges. */
+    const cut = { x0: TRENCH.x - TRENCH.halfW, x1: TRENCH.x + TRENCH.halfW, z0: TRENCH.z0, z1: TRENCH.z1 };
+    const cell = size / segs;
+    const down = (v: number) => Math.floor((v + size / 2) / cell) * cell - size / 2;
+    const hole = { x0: down(cut.x0), x1: down(cut.x1 - 1e-3) + cell, z0: down(cut.z0), z1: down(cut.z1 - 1e-3) + cell };
+    const idx = tg.index ? Array.from(tg.index.array) : [];
+    const kept: number[] = [];
+    for (let i = 0; i < idx.length; i += 3) {
+      const mx = (pos.getX(idx[i]) + pos.getX(idx[i + 1]) + pos.getX(idx[i + 2])) / 3;
+      const mz = (pos.getZ(idx[i]) + pos.getZ(idx[i + 1]) + pos.getZ(idx[i + 2])) / 3;
+      if (mx > hole.x0 && mx < hole.x1 && mz > hole.z0 && mz < hole.z1) continue;
+      kept.push(idx[i], idx[i + 1], idx[i + 2]);
+    }
+    tg.setIndex(kept);
+    for (const [x0, x1, z0, z1] of [
+      [hole.x0, cut.x0, hole.z0, hole.z1],
+      [cut.x1, hole.x1, hole.z0, hole.z1],
+      [cut.x0, cut.x1, hole.z0, cut.z0],
+      [cut.x0, cut.x1, cut.z1, hole.z1],
+    ]) {
+      const g = trackGeo(new T.PlaneGeometry(x1 - x0, z1 - z0));
+      g.rotateX(-Math.PI / 2);
+      g.setAttribute("color", new T.Float32BufferAttribute(Array.from({ length: 12 }, (_, i) => [base.r, base.g, base.b][i % 3]), 3));
+      addMesh(staticRoot, g, groundMat, (x0 + x1) / 2, -0.06, (z0 + z1) / 2);
     }
     metreUv(tg);
     tg.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
@@ -1330,12 +1365,50 @@ export function createFreeWorld(
     }
   }
 
+  /* The low end of a ramp stands on solid concrete, as deep as a rider would hit (lowDeckAt). */
+  const addRampWalls = (pts: P3[], halfW: number): void => {
+    const pos: number[] = [];
+    const edge = (i: number, side: number) => {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+      const x = pts[i].x - ((b.z - a.z) / l) * side * halfW;
+      const z = pts[i].z + ((b.x - a.x) / l) * side * halfW;
+      return { x, z, top: pts[i].y - 0.02, foot: terrainHeight(x, z) - 0.05 };
+    };
+    const tall = (i: number) => pts[i].y - terrainHeight(pts[i].x, pts[i].z);
+    let last = -1;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const low = Math.min(tall(i), tall(i + 1));
+      if (low > 2.45 || Math.max(tall(i), tall(i + 1)) < 0.12) continue;
+      for (const side of [-1, 1]) {
+        const a = edge(i, side);
+        const b = edge(i + 1, side);
+        pos.push(a.x, a.foot, a.z, b.x, b.foot, b.z, b.x, b.top, b.z, a.x, a.foot, a.z, b.x, b.top, b.z, a.x, a.top, a.z);
+      }
+      if (last < 0 || tall(i + 1) > tall(last)) last = i + 1;
+      if (tall(i) > tall(last)) last = i;
+    }
+    if (last < 0) return;
+    /* Close the hollow end under the deck. */
+    const p = edge(last, -1);
+    const q = edge(last, 1);
+    pos.push(p.x, p.foot, p.z, q.x, q.foot, q.z, q.x, q.top, q.z, p.x, p.foot, p.z, q.x, q.top, q.z, p.x, p.top, p.z);
+    const g = trackGeo(new T.BufferGeometry());
+    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    addMesh(staticRoot, g, rampWallMat);
+  };
+  addRampWalls(crossPts.filter((p) => p.x < -300), CROSSTOWN.halfW);
+  addRampWalls(crossPts.filter((p) => p.x > 300), CROSSTOWN.halfW);
+
   const onMainDeck = (x: number, z: number, pad: number) =>
     beltCenterDist(x, z) <= BELT.halfW + pad || (Math.abs(z) <= CROSSTOWN.halfW + pad && Math.abs(x) <= CROSSTOWN.x1 + 1);
   for (const r of FWY_RAMPS) {
     const pts: P3[] = r.pts.map((p) => ({ x: p.x, z: p.z, y: p.y }));
     ribbon(pts, r.halfW, fwyMat);
     ribbon(pts, r.halfW - 0.25, fwyDark, -0.45);
+    addRampWalls(pts, r.halfW);
     const i0 = r.divergesFrom ? Math.min(pts.length - 2, 3) : 0;
     const i1 = r.mergesInto ? Math.max(2, pts.length - 3) : pts.length;
     const railPts = pts.slice(i0, i1);
@@ -1531,9 +1604,9 @@ export function createFreeWorld(
     board(-263.6, -11.8, 4.8, 1.7, [{ text: "INTERCHANGE WEST", size: 56 }, { text: "I-64 ↔ THE BELT", size: 44 }], Math.PI / 2, SIGN_DARK, "#ffd54a");
     /* Place entrances, landmarks and district boards. */
     addArch(JUMP_YARD.entrance.x, JUMP_YARD.entrance.z + 8, 8.6, makeSignMat([{ text: "JUMP YARD", size: 70 }, { text: "SAND RAMPS · BIG AIR · OPEN ENTRY", size: 32 }], { bg: SIGN_ACCENT, fg: SIGN_DARK, border: SIGN_DARK }));
-    board(TRENCH.x, TRENCH.z0 - 2.5, 4.6, 1.5, [{ text: "UNDERPASS LINE", size: 58 }, { text: "ENTER SOUTH · EXIT NORTH", size: 34 }], 0, SIGN_DARK, "#ffd54a");
+    board(TRENCH.x + 8, TRENCH.z0 + 4, 4.6, 1.5, [{ text: "TUNNEL HILL", size: 62 }, { text: "UNDER IT OR OVER IT", size: 38 }], 0, SIGN_DARK, "#ffd54a");
     addArch(-320, -135, 6.8, makeSignMat([{ text: "FOOTHILLS RACEWAY", size: 62 }, { text: "3 x 2 TILE OVAL · RACE ENTRY", size: 32 }], { bg: SIGN_ACCENT, fg: SIGN_DARK, border: SIGN_DARK }));
-    board(10, -116, 4.6, 1.6, [{ text: "AMP TOWER", size: 64 }, { text: "OBSERVATION PLAZA", size: 40 }], -0.4, SIGN_DARK, "#ffd54a");
+    board(-12, -141, 4.6, 1.6, [{ text: "AMP TOWER", size: 64 }, { text: "OBSERVATION PLAZA", size: 40 }], -0.4, SIGN_DARK, "#ffd54a");
     board(-146, -44, 4.6, 1.6, [{ text: "CLOCK TOWER PARK", size: 56 }, { text: "HERITAGE LANDMARK", size: 38 }], 0.3, SIGN_GREEN);
     board(-270, -274, 4.6, 1.6, [{ text: "CAMPUS HALL", size: 62 }, { text: "FOOTHILLS COLLEGE", size: 40 }], 0.4, SIGN_GREEN);
     board(-326, 326, 4.6, 1.6, [{ text: "AMP STADIUM", size: 62 }, { text: "EVENTS · GATE A", size: 40 }], 0.3, SIGN_GREEN);
@@ -1796,6 +1869,13 @@ export function createFreeWorld(
   let bx0 = 0;
   let bz0 = 0;
 
+  /** A flat round of grass whose texture is laid in metres, `rx` by `rz`. */
+  const disc = (seg: number, rx: number, rz: number, r: number): THREE.CircleGeometry => {
+    const g = new T.CircleGeometry(r, seg);
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2 * rx, uv.getY(i) * 2 * rz);
+    return g;
+  };
   const rampGeos = RAMPS.map((r) => trackGeo(buildRampGeometry(T, r)));
   const rockGeo = trackGeo(new T.IcosahedronGeometry(0.36, 1));
   const colGeo = trackGeo(new T.CylinderGeometry(0.6, 0.72, 9.0, 10));
@@ -1845,29 +1925,61 @@ export function createFreeWorld(
         const lz = r.z + sn * (r.length / 2);
         /* Lip board across the lip, flush with the sand. */
         batchBox(lipMat, r.width + 0.4, 0.16, 0.42, lx - cs * 0.21, gy + r.height + 0.01, lz - sn * 0.21, 0, -r.yaw, 0);
-        /* Low edge boards along both sides of the ramp, pitched with the slope. */
-        const pitch = Math.atan2(r.height, r.length);
-        const sl = Math.hypot(r.length, r.height) + 0.06;
-        for (const side of [-1, 1]) {
-          const ox = -sn * side * (r.width / 2 + 0.07);
-          const oz = cs * side * (r.width / 2 + 0.07);
-          batchBox(lipMat, sl, 0.16, 0.14, r.x + ox, gy + r.height / 2 + 0.01, r.z + oz, 0, -r.yaw, pitch);
+        /* Low edge boards along both sides, following the curve of the face. */
+        const parts = 6;
+        for (let k = 0; k < parts; k++) {
+          const ua = r.length * (k / parts - 0.5);
+          const ya = r.height * rampRise(k / parts);
+          const yb = r.height * rampRise((k + 1) / parts);
+          const run = r.length / parts;
+          const um = ua + run / 2;
+          for (const side of [-1, 1]) {
+            const v = side * (r.width / 2 + 0.07);
+            batchBox(lipMat, Math.hypot(run, yb - ya) + 0.05, 0.16, 0.14, r.x + cs * um - sn * v, gy + (ya + yb) / 2 + 0.01, r.z + sn * um + cs * v, 0, -r.yaw, Math.atan2(yb - ya, run));
+          }
         }
       });
-      /* Underpass line: sunken floor and entry/exit ramps (heightfield cut-out), rock side
-         walls, rim timbers and the rock bridge over the middle section. */
+      /* The tunnel: a cut with rock walls, a lit bore under Tunnel Hill and a striped portal at
+         each mouth, so it reads as a tunnel from across the yard. */
       const tr = TRENCH;
       const tGround = terrainHeight(tr.x, (tr.z0 + tr.z1) / 2) + LOT_TOP;
-      addMesh(staticRoot, trackGeo(buildTrenchGeometry(T)), sandMat);
+      const boreLen = tr.bridgeZ1 - tr.bridgeZ0;
+      const boreMid = (tr.bridgeZ0 + tr.bridgeZ1) / 2;
+      const hillTop = tGround + TUNNEL_HILL.height;
+      addMesh(staticRoot, trackGeo(buildTrenchGeometry(T)), roadMat);
       for (const sx of [-1, 1]) {
-        batchBox(rockMat, 0.32, tr.depth + 0.25, tr.z1 - tr.z0, tr.x + sx * (tr.halfW + 0.16), tGround - tr.depth / 2 + 0.02, (tr.z0 + tr.z1) / 2);
+        batchBox(rockMat, 0.5, tr.depth + 0.4, tr.z1 - tr.z0, tr.x + sx * (tr.halfW + 0.25), tGround - tr.depth / 2 - 0.18, (tr.z0 + tr.z1) / 2);
         for (const [za, zb] of [[tr.z0, tr.bridgeZ0], [tr.bridgeZ1, tr.z1]] as [number, number][]) {
-          batchBox(lipMat, 0.34, 0.28, zb - za, tr.x + sx * (tr.halfW + 0.17), tGround + 0.14, (za + zb) / 2);
+          batchBox(barrierMat, 0.34, 0.5, zb - za, tr.x + sx * (tr.halfW + 0.2), tGround + 0.2, (za + zb) / 2);
         }
+        /* Edge line and a glowing strip down each wall of the bore. */
+        batchBox(paintMat, 0.12, 0.02, boreLen, tr.x + sx * (tr.halfW - 0.5), tGround - tr.depth + 0.03, boreMid);
+        batchBox(tunnelLampMat, 0.06, 0.12, boreLen - 1, tr.x + sx * (tr.halfW - 0.04), tGround - 0.95, boreMid);
       }
-      batchBox(stoneMat, 2 * (tr.halfW + 0.3), 0.28, tr.bridgeZ1 - tr.bridgeZ0, tr.x, tGround + 0.04 - 0.14, (tr.bridgeZ0 + tr.bridgeZ1) / 2);
-      for (const sz of [tr.bridgeZ0 + 0.14, tr.bridgeZ1 - 0.14]) {
-        batchBox(stoneMat, 2 * (tr.halfW + 0.3), 0.9, 0.28, tr.x, tGround + 0.04 + 0.45, sz);
+      /* Roof slab: the hill's sand sits on top of it. */
+      batchBox(stoneMat, 2 * (tr.halfW + 0.4), 0.3, boreLen, tr.x, tGround - 0.17, boreMid);
+      for (let z = tr.bridgeZ0 + 4; z < tr.bridgeZ1 - 2; z += 7) {
+        batchBox(tunnelLampMat, 1.8, 0.06, 0.36, tr.x, tGround - 0.36, z);
+        batchBox(stoneMat, 2 * tr.halfW, 0.22, 0.4, tr.x, tGround - 0.42, z + 3.5);
+      }
+      for (const [z, out] of [[tr.bridgeZ0, -1], [tr.bridgeZ1, 1]] as [number, number][]) {
+        const f = z + out * 0.3;
+        const hw = TUNNEL_HILL.topHalf + TUNNEL_HILL.side;
+        /* Headwall: two wings beside the mouth and a beam over it. */
+        for (const sx of [-1, 1]) {
+          const w = hw - tr.halfW;
+          batchBox(stoneMat, w, TUNNEL_HILL.height + 0.5, 0.6, tr.x + sx * (tr.halfW + w / 2), tGround + TUNNEL_HILL.height / 2, f);
+          batchBox(stoneMat, 0.7, tr.depth + TUNNEL_HILL.height + 0.9, 0.8, tr.x + sx * (tr.halfW + 0.35), hillTop - (tr.depth + TUNNEL_HILL.height) / 2 + 0.3, f);
+        }
+        batchBox(stoneMat, 2 * hw + 0.5, 0.45, 0.9, tr.x, hillTop + 0.4, f);
+        batchBox(barrierMat, 2 * tr.halfW, TUNNEL_HILL.height + 0.2, 0.5, tr.x, tGround + TUNNEL_HILL.height / 2, f);
+        /* Hazard stripes along the lip of the mouth, then a lamp bar over them. */
+        for (let k = 0; k < 10; k++) {
+          batchBox(k % 2 ? hazardDark : hazardYellow, (2 * tr.halfW) / 10, 0.42, 0.1, tr.x - tr.halfW + (tr.halfW / 5) * (k + 0.5), tGround + 0.12, f + out * 0.28);
+        }
+        batchBox(tunnelLampMat, 2 * tr.halfW - 1, 0.1, 0.16, tr.x, tGround + 0.42, f + out * 0.32);
+        const sign = addMesh(staticRoot, unitBox, makeSignMat([{ text: "TUNNEL", size: 78 }, { text: "RIDE THROUGH", size: 40 }], { bg: SIGN_DARK, fg: "#ffd54a", border: "#ffd54a" }), tr.x, tGround + 1.5, f + out * 0.3);
+        sign.scale.set(4.6, 1.5, 0.1);
       }
       /* Yard floodlights. */
       for (const [fx, fz] of [[-117, 74], [53, 74], [-117, 245], [53, 245]] as [number, number][]) {
@@ -1878,7 +1990,7 @@ export function createFreeWorld(
     } else if (kind === "racetrack") {
       /* Foothills Raceway: 3 x 2 tile oval with curbs, centre dashes and infield. */
       const path: P3[] = RACETRACK_PATH.map((p) => ({ x: p.x, z: p.z, y: terrainHeight(p.x, p.z) + ROAD_TOP + 0.01 }));
-      const infield = addMesh(staticRoot, trackGeo(new T.CircleGeometry(1, 40)), fieldMat, RACETRACK.x, 0.06, RACETRACK.z, -Math.PI / 2, 0, 0);
+      const infield = addMesh(staticRoot, trackGeo(disc(40, RACETRACK.rx, RACETRACK.rz, 1)), fieldMat, RACETRACK.x, 0.06, RACETRACK.z, -Math.PI / 2, 0, 0);
       infield.scale.set(RACETRACK.rx - RACETRACK.halfW - 1, RACETRACK.rz - RACETRACK.halfW - 1, 1);
       ribbon(path, RACETRACK.halfW, roadMat, 0, true);
       ribbon(path, 0.34, trackRedMat, 0.06, true, RACETRACK.halfW + 0.3);
@@ -1920,7 +2032,7 @@ export function createFreeWorld(
       const sz = STADIUM_SPOT.z;
       addMesh(staticRoot, trackGeo(new T.CylinderGeometry(24, 26.5, 12, 28, 1, true)), stadiumMat, sx, 6, sz);
       addMesh(staticRoot, trackGeo(new T.TorusGeometry(24.5, 1.5, 6, 28)), bldMats[1], sx, 12.4, sz, Math.PI / 2, 0, 0);
-      addMesh(staticRoot, trackGeo(new T.CircleGeometry(21.5, 28)), fieldMat, sx, 0.09, sz, -Math.PI / 2, 0, 0);
+      addMesh(staticRoot, trackGeo(disc(28, 21.5, 21.5, 21.5)), fieldMat, sx, 0.09, sz, -Math.PI / 2, 0, 0);
       for (const [ox, oz] of [[-27, -27], [27, -27], [-27, 27], [27, 27]] as [number, number][]) {
         batchBox(poleMat, 0.35, 20, 0.35, sx + ox, 10, sz + oz);
         batchBox(lampMat, 3.2, 1.6, 0.5, sx + ox, 20.2, sz + oz);
@@ -2300,6 +2412,8 @@ export function createFreeWorld(
     collides: collidesFn,
     inWater: inWaterFn,
     outOfBounds: outOfBoundsFn,
+    lowDeck: lowDeckAt,
+    inTunnel,
     heightAt: heightAtFn,
     surfaceAt: surfaceAtFn,
     sampleMinimap,
@@ -2364,6 +2478,17 @@ function buildTuft(T: typeof import("three")): THREE.BufferGeometry {
 
 /** Sand ramp wedge: rises along yaw to the lip, with a sloped shoulder on each side and a
  * vertical back face under the lip. Matches rampLift / rampSideRun in layout.ts. */
+/** Texture coordinates in metres, seen from above, so sand carries on across every piece. */
+function groundUv(T: typeof import("three"), geo: THREE.BufferGeometry): void {
+  const at = geo.attributes.position;
+  const uv = new Float32Array(at.count * 2);
+  for (let i = 0; i < at.count; i++) {
+    uv[i * 2] = at.getX(i);
+    uv[i * 2 + 1] = at.getZ(i);
+  }
+  geo.setAttribute("uv", new T.BufferAttribute(uv, 2));
+}
+
 function buildRampGeometry(T: typeof import("three"), r: SandRamp): THREE.BufferGeometry {
   const topHalf = r.width / 2;
   const side = rampSideRun(r);
@@ -2383,12 +2508,12 @@ function buildRampGeometry(T: typeof import("three"), r: SandRamp): THREE.Buffer
     tri(p0, p1, p2);
     tri(p0, p2, p3);
   };
-  const steps = Math.max(6, Math.ceil(r.length / 4));
+  const steps = Math.max(8, Math.ceil(r.length / 1.5));
   for (let i = 0; i < steps; i++) {
     const u0 = -hl + (r.length * i) / steps;
     const u1 = -hl + (r.length * (i + 1)) / steps;
-    const y0 = (h * i) / steps;
-    const y1 = (h * (i + 1)) / steps;
+    const y0 = h * rampRise(i / steps);
+    const y1 = h * rampRise((i + 1) / steps);
     /* Top plateau, then the two sloped sand shoulders. */
     quad([u0, y0, -topHalf], [u1, y1, -topHalf], [u1, y1, topHalf], [u0, y0, topHalf]);
     quad([u0, 0, -baseHalf], [u1, 0, -baseHalf], [u1, y1, -topHalf], [u0, y0, -topHalf]);
@@ -2408,6 +2533,7 @@ function buildRampGeometry(T: typeof import("three"), r: SandRamp): THREE.Buffer
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  groundUv(T, geo);
   geo.computeVertexNormals();
   return geo;
 }
@@ -2418,54 +2544,87 @@ function buildRampGeometry(T: typeof import("three"), r: SandRamp): THREE.Buffer
  * corridor, with a 1.1 m skirt that tucks the sand edge under the surrounding ground. */
 function buildSandGeometry(T: typeof import("three"), lot: DirtLot, high: boolean): THREE.BufferGeometry {
   const skirt = 1.1;
-  const cell = high ? 1.6 : 2.6;
+  const cell = high ? 1.1 : 1.8;
   const x0 = lot.x1 - skirt;
   const x1 = lot.x2 + skirt;
   const z0 = lot.z1 - skirt;
   const z1 = lot.z2 + skirt;
-  const nx = Math.max(2, Math.ceil((x1 - x0) / cell));
-  const nz = Math.max(2, Math.ceil((z1 - z0) / cell));
+  /* Even spacing, plus a line exactly on every sheer edge, so walls are drawn as walls. */
+  const lines = (a: number, b: number, folds: number[]): number[] => {
+    const n = Math.max(2, Math.ceil((b - a) / cell));
+    const out = Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n).filter((v) => folds.every((f) => Math.abs(v - f) > 0.12));
+    for (const f of folds) out.push(f - 0.01, f + 0.01);
+    return out.sort((p, q) => p - q);
+  };
+  const xs = lines(x0, x1, [TRENCH.x - TRENCH.halfW, TRENCH.x + TRENCH.halfW]);
+  const zs = lines(z0, z1, [TRENCH.z0, TRENCH.bridgeZ0, TRENCH.bridgeZ1, TRENCH.z1]);
+  const nx = xs.length - 1;
+  const nz = zs.length - 1;
   const positions: number[] = [];
   const tr = TRENCH;
+  /* The open part of the cut; over the bore the hill's own sand carries on. */
   const inTrench = (x: number, z: number): boolean =>
-    Math.abs(x - tr.x) <= tr.halfW + 0.02 && z >= tr.z0 - 0.02 && z <= tr.z1 + 0.02;
+    Math.abs(x - tr.x) < tr.halfW && z > tr.z0 && z < tr.z1 && (z < tr.bridgeZ0 || z > tr.bridgeZ1);
   const heightAt = (x: number, z: number): number => {
     const t = terrainHeight(x, z);
     if (inTrench(x, z)) return t + LOT_TOP;
     if (!jumpYardSandAt(x, z)) return t - 0.07;
-    return t + LOT_TOP + jumpParkLift(x, z);
+    return t + LOT_TOP + jumpParkLift(x, z, false);
   };
   const grid: number[][] = [];
   for (let iz = 0; iz <= nz; iz++) {
     const row: number[] = [];
-    const z = z0 + ((z1 - z0) * iz) / nz;
-    for (let ix = 0; ix <= nx; ix++) {
-      const x = x0 + ((x1 - x0) * ix) / nx;
-      row.push(heightAt(x, z));
-    }
+    for (let ix = 0; ix <= nx; ix++) row.push(heightAt(xs[ix], zs[iz]));
     grid.push(row);
   }
-  const vx = (ix: number): number => x0 + ((x1 - x0) * ix) / nx;
-  const vz = (iz: number): number => z0 + ((z1 - z0) * iz) / nz;
+  type V3 = [number, number, number];
+  const sandy = (p: V3): boolean => inTrench(p[0], p[2]) || jumpYardSandAt(p[0], p[2]);
+  /** Where the sand stops between a sandy point and one that is not. */
+  const shore = (from: V3, to: V3): V3 => {
+    let lo = 0;
+    let hi = 1;
+    for (let k = 0; k < 7; k++) {
+      const t = (lo + hi) / 2;
+      if (jumpYardSandAt(from[0] + (to[0] - from[0]) * t, from[2] + (to[2] - from[2]) * t)) lo = t;
+      else hi = t;
+    }
+    const x = from[0] + (to[0] - from[0]) * lo;
+    const z = from[2] + (to[2] - from[2]) * lo;
+    return [x, heightAt(x, z), z];
+  };
+  /** Add one triangle, cut along the edge of the sand so the border is a line, not stairs. */
+  const clip = (tri: V3[]): void => {
+    const poly: V3[] = [];
+    for (let k = 0; k < 3; k++) {
+      const p = tri[k];
+      const q = tri[(k + 1) % 3];
+      const pin = sandy(p);
+      const qin = sandy(q);
+      if (pin) poly.push(p);
+      if (pin !== qin) poly.push(pin ? shore(p, q) : shore(q, p));
+    }
+    for (let k = 1; k + 1 < poly.length; k++) positions.push(...poly[0], ...poly[k], ...poly[k + 1]);
+  };
+  const vx = (ix: number): number => xs[ix];
+  const vz = (iz: number): number => zs[iz];
   for (let iz = 0; iz < nz; iz++) {
     for (let ix = 0; ix < nx; ix++) {
       const xa = vx(ix);
       const xb = vx(ix + 1);
       const za = vz(iz);
       const zb = vz(iz + 1);
-      const mx = (xa + xb) / 2;
-      const mz = (za + zb) / 2;
-      if (inTrench(mx, mz) || !jumpYardSandAt(mx, mz)) continue;
-      const ya = grid[iz][ix];
-      const yb = grid[iz][ix + 1];
-      const yc = grid[iz + 1][ix];
-      const yd = grid[iz + 1][ix + 1];
-      positions.push(xa, ya, za, xa, yc, zb, xb, yd, zb);
-      positions.push(xa, ya, za, xb, yd, zb, xb, yb, za);
+      if (inTrench((xa + xb) / 2, (za + zb) / 2)) continue;
+      const a: V3 = [xa, grid[iz][ix], za];
+      const b: V3 = [xb, grid[iz][ix + 1], za];
+      const c: V3 = [xa, grid[iz + 1][ix], zb];
+      const d: V3 = [xb, grid[iz + 1][ix + 1], zb];
+      clip([a, c, d]);
+      clip([a, d, b]);
     }
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  groundUv(T, geo);
   geo.computeVertexNormals();
   return geo;
 }

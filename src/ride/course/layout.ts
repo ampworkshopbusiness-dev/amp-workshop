@@ -4,7 +4,7 @@
  *
  * Same axes as the ride: yaw 0 faces -z and right turns are positive.
  */
-export const HALF_WIDTH = 3.6;
+export const HALF_WIDTH = 6;
 /** The dirt slopes back to the grass over this much beyond the edge. */
 export const SKIRT = 0.9;
 
@@ -19,23 +19,33 @@ interface Piece {
 }
 
 const PIECES: Piece[] = [
-  { len: 56, name: "start" },
-  { turn: 90, r: 11 },
-  { len: 40, name: "table" },
-  { turn: 180, r: 7.2 },
-  { len: 32, name: "whoops" },
-  { turn: -180, r: 7.2 },
-  { len: 5 },
-  { turn: 42, r: 9 },
-  { turn: -84, r: 9 },
-  { turn: 42, r: 9 },
+  { len: 120, name: "start" },
+  { turn: 90, r: 14 },
+  { len: 130, name: "table" },
+  { turn: 180, r: 10.5 },
+  { len: 98, name: "whoops" },
+  { turn: -180, r: 10.5 },
   { len: 14 },
-  { turn: 90, r: 8 },
+  { turn: 42, r: 15 },
+  { turn: -84, r: 15 },
+  { turn: 42, r: 15 },
+  { len: 100, name: "step" },
+  { turn: -90, r: 11 },
+  { len: 74, name: "rhythm" },
+  { turn: 180, r: 11 },
   { len: 0, solve: "z", name: "gap" },
-  { turn: 90, r: 8 },
+  { turn: 90, r: 11 },
+  { len: 44, name: "sweep" },
+  { turn: 90, r: 10 },
+  { len: 66, name: "climb" },
+  { turn: -90, r: 10 },
+  { len: 38, name: "ridge" },
+  { turn: -90, r: 10 },
+  { len: 66, name: "drop" },
+  { turn: 90, r: 10 },
   { len: 0, solve: "x", name: "slalom" },
-  { turn: 90, r: 9 },
-  { len: 16, name: "finish" },
+  { turn: 90, r: 11 },
+  { len: 24, name: "finish" },
 ];
 
 export interface Segment {
@@ -97,30 +107,54 @@ const lenOf = (name: string): number => SEGMENTS.find((q) => q.name === name)?.l
 
 /** Height keys along the lap, joined by straight lines. Equal `s` makes a clean lip. */
 type Profile = [number, number][];
-const T0 = at("table") + 9;
-const G0 = at("gap") + 7;
-const K0 = at("start") + 28;
-const S0 = at("slalom");
+interface Jump {
+  profile: Profile;
+  wood: [number, number];
+}
+/** Small wooden ramp that lands on the flat. */
+const kicker = (s: number): Jump => ({ profile: [[s, 0], [s + 2.4, 0.38], [s + 4.5, 1.25], [s + 4.5, 0]], wood: [s, s + 4.5] });
+/** Clear the deck or land on it. */
+const tabletop = (s: number): Jump => ({
+  profile: [[s, 0], [s + 3, 0.65], [s + 5.5, 1.9], [s + 5.5, 1.45], [s + 12, 1.45], [s + 18, 0]],
+  wood: [s, s + 5.5],
+});
+/** Short of it, the bike drops in and climbs out. */
+const gap = (s: number): Jump => ({
+  profile: [[s, 0], [s + 3.3, 0.7], [s + 6, 2.05], [s + 6, 0], [s + 9.5, 0], [s + 11.5, 1.1], [s + 13, 1.1], [s + 19, 0]],
+  wood: [s, s + 6],
+});
+/** Jump up onto a raised deck, ride along it, then drop off the end. */
+const stepUp = (s: number, deck: number): Jump => ({
+  profile: [[s, 0], [s + 3, 0.6], [s + 5.5, 1.7], [s + 5.5, 1.2], [s + deck, 1.2], [s + deck + 2.5, 1.55], [s + deck + 2.5, 0]],
+  wood: [s, s + 5.5],
+});
 
-const PROFILES: { profile: Profile; wood: [number, number] }[] = [
-  /* Kicker on the opening straight, landing on the flat. */
-  { profile: [[K0, 0], [K0 + 2.4, 0.38], [K0 + 4.5, 1.25], [K0 + 4.5, 0]], wood: [K0, K0 + 4.5] },
-  /* Tabletop: clear the deck or land on it. */
-  { profile: [[T0, 0], [T0 + 3, 0.65], [T0 + 5.5, 1.9], [T0 + 5.5, 1.45], [T0 + 12, 1.45], [T0 + 18, 0]], wood: [T0, T0 + 5.5] },
-  /* Gap jump: short of it, the bike drops in and climbs out. */
-  { profile: [[G0, 0], [G0 + 3.3, 0.7], [G0 + 6, 2.05], [G0 + 6, 0], [G0 + 9.5, 0], [G0 + 11.5, 1.1], [G0 + 13, 1.1], [G0 + 19, 0]], wood: [G0, G0 + 6] },
+const JUMPS: Jump[] = [
+  kicker(at("start") + 44),
+  tabletop(at("table") + 14),
+  gap(at("table") + 78),
+  stepUp(at("step") + 16, 30),
+  gap(at("gap") + 16),
+  tabletop(at("gap") + 62),
+  gap(at("gap") + 112),
+  stepUp(at("gap") + 152, 14),
+  tabletop(at("climb") + 22),
+  kicker(at("ridge") + 10),
 ];
-export const RAMP_FACES = PROFILES.map((p) => p.wood);
+export const RAMP_FACES = JUMPS.map((p) => p.wood);
 
-const W0 = at("whoops") + 4;
-const WHOOPS = 6;
-const WHOOP_LEN = 4;
+/** Rounded humps in a row: [start, count, length of one, height]. */
+const HUMPS: [number, number, number, number][] = [
+  [at("whoops") + 12, 9, 4, 0.42],
+  [at("rhythm") + 8, 4, 9, 0.95],
+  [at("sweep") + 10, 5, 4.6, 0.45],
+];
 
 /** Every s where the surface folds, so the drawn mesh has an edge exactly there. */
-export const FOLDS = PROFILES.flatMap((p) => p.profile.map((k) => k[0]));
+export const FOLDS = JUMPS.flatMap((p) => p.profile.map((k) => k[0]));
 
 function profileAt(s: number): number {
-  for (const { profile: p } of PROFILES) {
+  for (const { profile: p } of JUMPS) {
     if (s < p[0][0] || s > p[p.length - 1][0]) continue;
     for (let i = 1; i < p.length; i++) {
       if (s <= p[i][0] && p[i][0] > p[i - 1][0]) {
@@ -129,8 +163,10 @@ function profileAt(s: number): number {
       }
     }
   }
-  const w = s - W0;
-  if (w > 0 && w < WHOOPS * WHOOP_LEN) return 0.21 * (1 - Math.cos((w / WHOOP_LEN) * Math.PI * 2));
+  for (const [from, count, len, h] of HUMPS) {
+    const w = s - from;
+    if (w > 0 && w < count * len) return (h / 2) * (1 - Math.cos((w / len) * Math.PI * 2));
+  }
   return 0;
 }
 
@@ -142,10 +178,10 @@ const smooth = (t: number) => {
 /** Banked outside edge through the turns, eased in and out along the arc. */
 function bermAt(s: number, d: number): number {
   for (const g of SEGMENTS) {
-    if (!g.r || Math.abs(g.r) > 11.5 || s < g.s0 || s > g.s0 + g.len) continue;
+    if (!g.r ||  s < g.s0 || s > g.s0 + g.len) continue;
     const outside = -Math.sign(g.r) * d;
     const ease = smooth(Math.min(s - g.s0, g.s0 + g.len - s) / 4);
-    return 0.95 * ease * Math.pow(Math.max(0, (outside - 0.8) / (HALF_WIDTH - 0.8)), 1.7);
+    return 1.35 * ease * Math.pow(Math.max(0, (outside - 1.6) / (HALF_WIDTH - 1.6)), 1.7);
   }
   return 0;
 }
@@ -221,14 +257,9 @@ export const onTrack = (x: number, z: number): boolean => Math.abs(locate(x, z).
 /* ---------------------------------------------------------------- gates and solid things */
 
 /** The lap starts and ends at s = 0. Gates must be taken in order. */
-export const GATES: number[] = [
-  at("start") + lenOf("start") - 3,
-  at("table") + lenOf("table") - 4,
-  at("whoops") + lenOf("whoops") - 2,
-  at("gap") - 8 * (Math.PI / 2) - 5,
-  at("gap") + lenOf("gap") - 5,
-  at("slalom") + lenOf("slalom") - 4,
-];
+export const GATES: number[] = ["start", "table", "whoops", "step", "rhythm", "gap", "sweep", "ridge", "drop", "slalom"].map(
+  (name) => at(name) + lenOf(name) - 3,
+);
 
 export interface Solid {
   x: number;
@@ -255,10 +286,10 @@ export const SOLIDS: Solid[] = (() => {
     for (let u = 0.5; u < g.len; u += step) put("bale", g.s0 + u, out1);
     if (Math.abs(g.r) > 6) put("tires", g.s0 + g.len / 2, Math.sign(g.r) * (HALF_WIDTH + SKIRT + 0.6));
   }
-  /* Slalom: weave between the drums. */
-  const n = 4;
-  const span = lenOf("slalom") - 16;
-  for (let i = 0; i < n; i++) put("drum", S0 + 5 + (i * span) / (n - 1), i % 2 ? -0.75 : 0.75);
+  /* Slalom: weave between the drums, with room to pass on either side. */
+  const n = 5;
+  const span = lenOf("slalom") - 22;
+  for (let i = 0; i < n; i++) put("drum", at("slalom") + 8 + (i * span) / (n - 1), i % 2 ? -1.5 : 1.5);
   return out;
 })();
 
@@ -278,6 +309,7 @@ export const BOUNDS = (() => {
   return { minX: minX - pad, maxX: maxX + pad, minZ: minZ - pad, maxZ: maxZ + pad };
 })();
 
+/** The rider starts mid-front-row; the others line up around them. */
 export const START = pointAt(-3);
 
 /** Off the dirt the wheels plow: extra slowing, m/s^2, down to a crawl you can still steer. */

@@ -37,3 +37,9 @@ measured from, or a copy of, any brand's motor.
 `bike-addons.glb` is original work for this site, made by `scripts/model/build_addons.py`.
 Plate designs, seat covers and battery lettering are drawn in `src/components/labs/bikeTextures.ts`.
 No brand's logo or artwork is used.
+
+# Computer racers
+
+`rival-rider.glb` is made by `scripts/model/build_rivals.py`. The bike in it is a thinned-out
+copy of `ultra-bee-lite.glb`, so the credit and license at the top of this file cover it.
+The rider is original work for this site.

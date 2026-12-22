@@ -1,3 +1,4 @@
+import { Drawer } from "../ui/Drawer";
 import { useMemo, useState, useId, type CSSProperties, type ReactNode } from "react";
 import {
   batteryPacks,
@@ -63,17 +64,12 @@ const brandCount = (filter: string, shown: number, total: number, noun: string) 
 const OBJECTIVES = Object.keys(TUNE_OBJECTIVES) as TuneObjectiveId[];
 const HARD = new Set(["overvolt", "wound", "clearance"]);
 
-function Group({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+function Group({ title, note, open, children }: { title: string; note: string; open?: boolean; children: ReactNode }) {
   return (
-    <section className="panel-flat lab-group-plate">
-      <div className="lab-fieldgroup">
-        <h3 className="t-kicker lab-group-title">{title}</h3>
-        <PartDetails>
-          <p className="lab-more-p">{rich(note)}</p>
-        </PartDetails>
-      </div>
+    <Drawer title={title} open={open}>
+      <p className="lab-setnote">{rich(note)}</p>
       {children}
-    </section>
+    </Drawer>
   );
 }
 
@@ -405,7 +401,7 @@ export function TuningLab() {
       </div>
 
       <div className="lab-col">
-        <Group title={p.objectiveTitle} note={p.objectiveNote}>
+        <Group title={p.objectiveTitle} note={p.objectiveNote} open>
           <div className="lab-fieldgroup">
             <select
               id={objectiveSelectId}
@@ -457,7 +453,7 @@ export function TuningLab() {
 
       <div className="lab-grid">
         <div className="lab-col">
-          <Group title={p.groups.pack.title} note={p.groups.pack.note}>
+          <Group title={p.groups.pack.title} note={p.groups.pack.note} open>
             <Field hot={false}>
               <Pick
                 label={bp.batteryLabel}

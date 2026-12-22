@@ -1,0 +1,152 @@
+import type { RideSpec, Tip, VerticalState } from "../rideModel";
+import { createVerticalState, stepTip, stepVertical } from "../rideModel";
+import { HALF_WIDTH, LAP, SEGMENTS, SOLIDS, heightOn, locate, pointAt } from "./layout";
+
+/**
+ * The computer racers. No three.js here, so scripts/ride/check_course.ts can race them.
+ * They ride the same ramps with the same vertical physics as the player, on a bike paced
+ * from the player's own build, so any build gets a race.
+ */
+export interface Rival {
+  /** Metres since the line. Starts below zero on the grid. */
+  s: number;
+  /** Metres right of the centre line, and how fast that is changing. */
+  d: number;
+  vd: number;
+  speed: number;
+  vert: VerticalState;
+  tip: Tip;
+  lean: number;
+  /** Lap time once over the line. */
+  finish: number | null;
+}
+
+interface Pace {
+  /** Share of the player's top speed, and corner nerve. */
+  top: number;
+  nerve: number;
+  /** Side of the track they like. */
+  line: number;
+  grid: [number, number];
+}
+
+const PACES: Pace[] = [
+  { top: 1.01, nerve: 1.14, line: 0.4, grid: [-3, 2.6] },
+  { top: 0.985, nerve: 1.06, line: -1.2, grid: [-3, -2.6] },
+  { top: 0.96, nerve: 1.0, line: 1.6, grid: [-3, 4.9] },
+  { top: 0.925, nerve: 0.94, line: -2.2, grid: [-3, -4.9] },
+  { top: 0.885, nerve: 0.88, line: 2.4, grid: [3.5, 0.9] },
+];
+export const RIVALS = PACES.length;
+
+const drums = SOLIDS.filter((o) => o.kind === "drum").map((o) => locate(o.x, o.z));
+const mod = (s: number) => ((s % LAP) + LAP) % LAP;
+const segAt = (s: number) => SEGMENTS.find((g) => s >= g.s0 && s <= g.s0 + g.len) ?? SEGMENTS[0];
+
+export function createRivals(): Rival[] {
+  return PACES.map((p) => ({
+    s: p.grid[0],
+    d: p.grid[1],
+    vd: 0,
+    speed: 0,
+    vert: createVerticalState(heightOn(mod(p.grid[0]), p.grid[1])),
+    tip: { angle: 0, rate: 0 },
+    lean: 0,
+    finish: null,
+  }));
+}
+
+export interface PlayerSpot {
+  s: number;
+  d: number;
+  speed: number;
+}
+
+/** One step for the whole field. `time` is the race clock. */
+export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number): void {
+  field.forEach((r, i) => {
+    const pace = PACES[i];
+    /* Gentle rubber band: enough to keep a race together, too little to hand one over. */
+    const gap = player.s - r.s;
+    const band = r.finish === null ? Math.min(1.05, Math.max(0.93, 1 + gap * 0.0009)) : 0.6;
+    let limit = Math.max(6, spec.topSpeedMps * pace.top * band);
+    for (let u = 0; u < 24; u += 2) {
+      const g = segAt(mod(r.s + u));
+      if (!g.r) continue;
+      const radius = Math.max(5, Math.abs(g.r) - Math.sign(g.r) * r.d);
+      limit = Math.min(limit, Math.sqrt((radius * 1.12 * pace.nerve) ** 2 + 2 * 5 * Math.max(0, u - 2)));
+    }
+    const ratio = Math.min(1, r.speed / Math.max(6, spec.topSpeedMps * 1.06));
+    if (r.vert.grounded) {
+      r.speed += r.speed < limit ? spec.accelMps2 * (1 - ratio ** 4) * dt : -Math.min(6 * dt, r.speed - limit);
+    }
+
+    /* Where to be: inside for the next corner, else the favorite line. */
+    const next = segAt(mod(r.s + 9 + r.speed * 0.5));
+    let want = next.r ? Math.sign(next.r) * (2.4 + pace.line * 0.25) : pace.line;
+    for (const o of drums) {
+      const ahead = o.s - mod(r.s);
+      if (ahead > -1 && ahead < 15 && Math.abs(want - o.d) < 1.5) want = o.d + (r.d >= o.d ? 1.6 : -1.6);
+    }
+    const others: PlayerSpot[] = [player, ...field.filter((q) => q !== r)];
+    for (const q of others) {
+      const ahead = q.s - r.s;
+      if (ahead <= 0 || ahead > 8 || Math.abs(q.d - r.d) > 1.3) continue;
+      /* Go round on the roomier side; tuck in behind when there is no way past yet. */
+      want = q.d + (q.d > 0 ? -1.9 : 1.9);
+      if (ahead < 2.4 && Math.abs(q.d - r.d) < 0.9) r.speed = Math.min(r.speed, Math.max(2, q.speed));
+    }
+    /* Level with someone: hold a bar's width of room. */
+    for (const q of others) {
+      const side = r.d - q.d;
+      if (Math.abs(q.s - r.s) > 1.9 || Math.abs(side) > 1.15) continue;
+      const away = side === 0 ? (i % 2 ? 1 : -1) : Math.sign(side);
+      want = q.d + away * 1.6;
+      r.d += away * (1.15 - Math.abs(side)) * Math.min(1, dt * 5);
+    }
+    want = Math.min(HALF_WIDTH - 1, Math.max(1 - HALF_WIDTH, want));
+    const reach = Math.min(3.4, r.speed * 0.4);
+    const vd = r.vert.grounded ? Math.max(-reach, Math.min(reach, (want - r.d) * 1.5)) : r.vd;
+    r.vd += (vd - r.vd) * Math.min(1, dt * 5);
+
+    const radiusHere = segAt(mod(r.s)).r;
+    /* Closer to the inside of a turn, the same speed covers more of the lap. */
+    const stretch = radiusHere ? radiusHere / (radiusHere - r.d) : 1;
+    const slices = Math.max(1, Math.round(dt * 240));
+    const h = dt / slices;
+    let last = heightOn(mod(r.s), r.d);
+    for (let k = 0; k < slices; k++) {
+      r.s += r.speed * stretch * h;
+      r.d += r.vd * h;
+      const ground = heightOn(mod(r.s), r.d);
+      r.vert = stepVertical(r.vert, ground, h, r.speed, (ground - last) / h).state;
+      last = ground;
+    }
+    if (r.vert.grounded) {
+      const slope = Math.atan2(heightOn(mod(r.s + 0.6), r.d) - heightOn(mod(r.s - 0.6), r.d), 1.2);
+      const angle = r.tip.angle + (Math.max(-0.6, Math.min(0.6, slope)) - r.tip.angle) * Math.min(1, dt * 16);
+      r.tip = { angle, rate: Math.max(-1.5, Math.min(1.5, (angle - r.tip.angle) / Math.max(dt, 1e-3))) };
+    } else {
+      r.tip = stepTip(r.tip, 0.5, 0, r.vert.vy, r.speed, dt);
+    }
+    const lean = (radiusHere ? -(r.speed ** 2) / (radiusHere * 34) : 0) - r.vd * 0.09;
+    r.lean += (Math.max(-0.6, Math.min(0.6, lean)) - r.lean) * Math.min(1, dt * 6);
+    if (r.finish === null && r.s >= LAP) r.finish = time;
+  });
+}
+
+/** World pose of a racer. */
+export function rivalPose(r: Rival): { x: number; y: number; z: number; yaw: number; vx: number; vz: number } {
+  const p = pointAt(r.s, r.d);
+  const yaw = p.yaw + Math.atan2(r.vd, Math.max(3, r.speed));
+  return { x: p.x, y: r.vert.y, z: p.z, yaw, vx: Math.sin(yaw) * r.speed, vz: -Math.cos(yaw) * r.speed };
+}
+
+/** How far round the player is, on the same scale as `Rival.s`. */
+export function playerSpot(x: number, z: number, speed: number, gate: number, done: boolean): PlayerSpot {
+  const at = locate(x, z);
+  let s = Number.isFinite(at.d) ? at.s : 0;
+  if (gate === 0 && s > LAP * 0.6) s -= LAP;
+  if (done) s = LAP + Math.min(s, LAP * 0.4);
+  return { s, d: Number.isFinite(at.d) ? at.d : 0, speed };
+}

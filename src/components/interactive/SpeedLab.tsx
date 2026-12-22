@@ -1,4 +1,5 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { Drawer } from "../ui/Drawer";
+import { useMemo, useState, type CSSProperties } from "react";
 import { useLabField } from "../../lib/customer";
 import { simulate, SETUP_LIMITS, type SpeedResult, type SpeedSetup } from "../../lib/speedModel";
 import { packResistance } from "../../lib/buildModel";
@@ -123,15 +124,6 @@ function Slider({
       </span>
       {hint && <span className="lab-slider-hint">{hint}</span>}
     </label>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="lab-group">
-      <div className="lab-group-title">{title}</div>
-      {children}
-    </div>
   );
 }
 
@@ -522,7 +514,7 @@ export function SpeedLab() {
 
       <div className="lab-grid">
         <div className="lab-col">
-          <Group title="Controller">
+          <Drawer title="Controller" value={`${batteryAmps} A`} open>
             <Slider
               label="Battery current limit"
               value={batteryAmps}
@@ -548,9 +540,9 @@ export function SpeedLab() {
               onPick={(l) => setLimiterMph(l.id)}
               hint="What the controller is told to stop at. Off means no limit is set."
             />
-          </Group>
+          </Drawer>
 
-          <Group title="Motor">
+          <Drawer title="Motor" open>
             <Choices
               items={LAYOUTS}
               value={layoutId}
@@ -591,9 +583,9 @@ export function SpeedLab() {
               onChange={setWindingOhm}
               hint="Per phase. This is what makes loaded speed lower than no-load speed."
             />
-          </Group>
+          </Drawer>
 
-          <Group title="Battery">
+          <Drawer title="Battery">
             <PartSelect
               label={bp.batteryLabel}
               value={batteryBrandFilter}
@@ -643,9 +635,9 @@ export function SpeedLab() {
               onChange={setPackOhm}
               hint="A healthy pack is a few hundredths of an ohm, and a pack built for 200A is lower still. A cold, worn or badly connected one gives up volts under load."
             />
-          </Group>
+          </Drawer>
 
-          <Group title="Tires and weight">
+          <Drawer title="Tires and weight">
             <Slider
               label="Tire outer diameter"
               value={tireDiameterIn}
@@ -667,9 +659,9 @@ export function SpeedLab() {
               onChange={setWeightLb}
               hint="Everything the motor has to move. Matters most on hills and off the line."
             />
-          </Group>
+          </Drawer>
 
-          <Group title="Air and road">
+          <Drawer title="Air and road">
             <Choices items={POSITIONS} value={positionId} onPick={(p) => setCda(p.cda)} hint="How much of you the wind gets to push on." />
             <Slider
               label="Road grade"
@@ -681,7 +673,7 @@ export function SpeedLab() {
               onChange={setGrade}
               hint="0 is flat. Negative is downhill, where gravity does the work."
             />
-          </Group>
+          </Drawer>
 
           <button type="button" className="btn btn-ghost lab-reset" onClick={reset}>
             Reset to a 48V hub build

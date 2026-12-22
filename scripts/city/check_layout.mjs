@@ -217,17 +217,15 @@ for (const r of jyRamps) {
   const hShoulder = L.baseHeightAt(pShoulder.x, pShoulder.z);
   const hFoot = L.baseHeightAt(pFoot.x, pFoot.z);
   console.log("ramp side profile", { mid: hMid.toFixed(2), shoulder: hShoulder.toFixed(2), foot: hFoot.toFixed(2), sideRun: side.toFixed(2) });
-  ok(near(hMid, L.LOT_TOP + big.height / 2, 0.12), `Big Air mid height ${hMid.toFixed(2)}`);
-  ok(hShoulder > 0.6 && hShoulder < big.height / 2 && hFoot < 0.2, `Big Air side shoulder ${hShoulder.toFixed(2)}, foot ${hFoot.toFixed(2)}`);
+  ok(near(hMid, L.LOT_TOP + big.height * L.rampRise(0.5), 0.12), `Big Air mid height ${hMid.toFixed(2)}`);
+  ok(hShoulder > 0.6 && hShoulder < hMid && hFoot < 0.2, `Big Air side shoulder ${hShoulder.toFixed(2)}, foot ${hFoot.toFixed(2)}`);
   const pBase = at(-big.length / 2 + 0.4, 0);
   const pLip = at(big.length / 2 - 0.4, 0);
   ok(near(L.baseHeightAt(pBase.x, pBase.z), L.LOT_TOP, 0.1), "Big Air approach starts at sand level");
   ok(near(L.baseHeightAt(pLip.x, pLip.z), L.LOT_TOP + big.height, 0.25), "Big Air lip reaches full height");
-  const pBack = at(big.length / 2 + 0.5, 0);
-  const backObs = L.obstaclesNear(pBack.x, pBack.z, 0.8).filter((o) => o.kind === "prop");
-  ok(backObs.length > 0, "Big Air lip back face has a blocking obstacle");
-  /* A rider on the ramp near the lip is above the lip obstacle skip line. */
-  ok(backObs.every((o) => L.baseHeightAt(pLip.x, pLip.z) > (o.h ?? 0) + 0.5), "lip obstacles are skipped by a rider on the ramp");
+  /* The square back is sheer; scripts/ride/check_physics.ts rides into it. */
+  const pBack = at(big.length / 2 + 0.3, 0);
+  ok(L.baseHeightAt(pBack.x, pBack.z) < L.LOT_TOP + 0.2, "Big Air drops straight off behind the lip");
 
   const tt = L.TABLETOPS[0];
   const tcs = Math.cos(tt.yaw), tsn = Math.sin(tt.yaw);
@@ -262,15 +260,15 @@ for (const r of jyRamps) {
   const tr = L.TRENCH;
   const hIn = L.baseHeightAt(tr.x, tr.z0 + 0.2);
   const hFloor = L.baseHeightAt(tr.x, tr.z0 + tr.rampLen + 4, -1.8);
-  const hBridge = L.heightAtPoint(tr.x, (tr.bridgeZ0 + tr.bridgeZ1) / 2, 0.64);
+  const hBridge = L.heightAtPoint(tr.x, (tr.bridgeZ0 + tr.bridgeZ1) / 2, 3);
   const hUnder = L.heightAtPoint(tr.x, (tr.bridgeZ0 + tr.bridgeZ1) / 2, -1.76);
   const hOut = L.baseHeightAt(tr.x, tr.z1 - 0.2);
   console.log("underpass", { entry: hIn.toFixed(2), floor: hFloor.toFixed(2), bridge: hBridge.toFixed(2), under: hUnder.toFixed(2), exit: hOut.toFixed(2), z0: tr.z0, z1: tr.z1 });
   ok(near(hIn, L.LOT_TOP, 0.12) && near(hOut, L.LOT_TOP, 0.12), "underpass entry and exit meet sand level");
   ok(near(hFloor, L.LOT_TOP - tr.depth, 0.05) && near(hUnder, L.LOT_TOP - tr.depth, 0.05), "underpass floor depth");
-  ok(near(hBridge, L.LOT_TOP, 0.1), "underpass bridge deck at ground level");
+  ok(near(hBridge, L.LOT_TOP + L.TUNNEL_HILL.height, 0.1), "Tunnel Hill can be ridden over the top");
   ok(L.baseHeightAt(tr.x, tr.z0 + 6) < L.LOT_TOP - 0.8, "underpass entry slope descends");
-  ok(L.obstaclesNear(tr.x + tr.halfW + 0.35, tr.z0 + 30, 0.6).some((o) => o.kind === "prop"), "underpass rim wall blocks the bike");
+  ok(L.heightAtPoint(tr.x + tr.halfW + 0.35, tr.z0 + 28, -2) - hFloor > 3, "tunnel walls are sheer");
 
   /* Sand park clear of freeway exit corridor: no sand lift on any exit lane point, and no
      sand or feature inside any freeway ramp corridor. */
@@ -333,8 +331,8 @@ for (const p of L.RACETRACK_PATH) {
   ok(L.surfaceAtPoint(p.x, p.z) === "road", `raceway centre sample (${p.x.toFixed(0)},${p.z.toFixed(0)}) not road`);
 }
 ok(!L.collidesAt(L.RACETRACK.x + L.RACETRACK.rx, L.RACETRACK.z, 0.5), "raceway band must be rideable");
-ok(L.collidesAt(L.RACETRACK.x, L.RACETRACK.z, 0.5), "raceway infield must block a shortcut");
-ok(L.CLOSED_STREETS.length === 31, `closed streets ${L.CLOSED_STREETS.length}`);
+ok(!L.collidesAt(L.RACETRACK.x + 40, L.RACETRACK.z, 0.5), "raceway infield grass is open");
+ok(L.CLOSED_STREETS.length === 55, `closed streets ${L.CLOSED_STREETS.length}`);
 ok(L.superblockAt(9, 12)?.tiles === 6, "Southbank superblock 2x3");
 ok(L.superblockAt(12, 11)?.tiles === 2 && L.superblockAt(13, 8)?.tiles === 2, "Works / Eastgate 2x1 superblocks");
 ok(L.surfaceAtPoint(128, 320) === "grass", "closed street inside Southbank superblock must not be road");

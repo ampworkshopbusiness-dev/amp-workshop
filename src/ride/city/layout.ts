@@ -35,9 +35,9 @@
  * - Landmarks scattered inside and outside the ring.
  */
 export const CHUNK_SIZE = 64;
-export const ROAD_HALF = 4.2;
+export const ROAD_HALF = 5.6;
 export const WALK_W = 2.0;
-export const SETBACK = 8.5;
+export const SETBACK = 9.9;
 export const WALK_TOP = 0.16;
 export const LOT_TOP = 0.04;
 export const ROAD_TOP = 0.03;
@@ -112,6 +112,31 @@ closeH(10, 10, 2, "Northside Superblock");
 closeH(1, 1, 8, "Westgate Superblock");
 /* Eastgate Superblock: 2 x 1 tiles, blocks (12..13, 8). */
 closeV(13, 8, 8, "Eastgate Superblock");
+
+/** Segments that belong to a landmark or superblock: the blocks either side become one site. */
+const mergeSet = new Set(closedTmp.map((c) => `${c.axis},${c.i},${c.j}`));
+
+/* A freeway ramp needs the road to itself: the street it lands along ends at the junction and
+   the ramp takes its place, so no deck rises out of the middle of a live street. */
+closeH(9, 9, 2, "Maple Heights On");
+closeH(4, 4, 2, "Campus Off");
+closeV(10, 4, 4, "Downtown East On");
+closeV(10, 9, 9, "Eastside Off");
+closeH(2, 2, 5, "Raceway ramps");
+closeV(2, 9, 9, "Foothills Off");
+closeH(9, 9, 10, "Stadium On");
+closeH(0, 0, 6, "West End Exit");
+closeH(0, 0, 8, "West End On");
+closeH(13, 13, 8, "East End Exit");
+closeH(13, 13, 6, "East End On");
+closeH(0, 0, 7, "I-64 west end");
+closeH(13, 13, 7, "I-64 east end");
+/* Greenways: fewer cross streets on the outer roads, for longer runs between junctions. */
+closeV(8, 0, 1, "Maple greenway");
+closeV(5, 0, 2, "Northside greenway");
+closeH(11, 12, 9, "Eastgate greenway");
+closeH(11, 12, 4, "Hillside greenway");
+closeV(6, 12, 13, "Southbank greenway");
 
 /** Closed grid street segments (removed from the network). */
 export const CLOSED_STREETS: ClosedStreet[] = closedTmp;
@@ -432,8 +457,6 @@ interface RampSeed {
   /** Start / end height; null means grade at that end. */
   y0: number | null;
   y1: number | null;
-  /** Optional height-profile exponent (smooth(t)^yPow): > 1 keeps the ramp high longer. */
-  yPow?: number;
   divergesFrom?: string;
   mergesInto?: string;
 }
@@ -451,12 +474,12 @@ const RAMP_SEEDS: RampSeed[] = [
     id: "r-campus-off", name: "Campus Off", kind: "off", system: "ring",
     destination: "Campus / Northside",
     p0: [-16, -261.6], c1: [-58, -261.6], c2: [-100, -320], p3: [-192, -320],
-    y0: B, y1: null, yPow: 2, divergesFrom: "belt-ccw-outer",
+    y0: B, y1: null, divergesFrom: "belt-ccw-outer",
   },
   {
     id: "r-downtown-e-on", name: "Downtown East On", kind: "on", system: "ring",
     destination: "Downtown",
-    p0: [192, -192], c1: [192, -160], c2: [250.4, -140], p3: [250.4, -96],
+    p0: [192, -192], c1: [192, -150], c2: [250.4, -140], p3: [250.4, -96],
     y0: null, y1: B, mergesInto: "belt-cw-outer",
   },
   {
@@ -477,7 +500,7 @@ const RAMP_SEEDS: RampSeed[] = [
     id: "r-racetrack-on", name: "Racetrack On", kind: "on", system: "ring",
     destination: "Foothills / Raceway",
     /* Merges north of the Interchange West exit (z = -64) so the two ramps never cross. */
-    p0: [-320, -128], c1: [-314.3, -126.13], c2: [-261.6, -108], p3: [-261.6, -80],
+    p0: [-320, -128], c1: [-300, -124], c2: [-263, -122], p3: [-261.6, -80],
     y0: null, y1: B, mergesInto: "belt-ccw-outer",
   },
   {
@@ -510,8 +533,8 @@ const RAMP_SEEDS: RampSeed[] = [
   {
     id: "r-west-end-on", name: "West End On", kind: "on", system: "crosstown",
     destination: "Crosstown East",
-    p0: [-448, 64], c1: [-388, 64], c2: [-344, 5.6], p3: [-288, 5.6],
-    y0: null, y1: C, mergesInto: "crosstown-eb-outer",
+    p0: [-448, 64], c1: [-400, 64], c2: [-384, 5.6], p3: [-336, 5.6],
+    y0: null, y1: crosstownY(336), mergesInto: "crosstown-eb-outer",
   },
   {
     id: "r-east-end-off", name: "East End Exit", kind: "off", system: "crosstown",
@@ -523,50 +546,50 @@ const RAMP_SEEDS: RampSeed[] = [
   {
     id: "r-east-end-on", name: "East End On", kind: "on", system: "crosstown",
     destination: "Crosstown West",
-    p0: [448, -64], c1: [388, -64], c2: [344, -5.6], p3: [288, -5.6],
-    y0: null, y1: C, mergesInto: "crosstown-wb-outer",
+    p0: [448, -64], c1: [400, -64], c2: [384, -5.6], p3: [336, -5.6],
+    y0: null, y1: crosstownY(336), mergesInto: "crosstown-wb-outer",
   },
   /* ---- Interchange East (256, 0): right-turn links in all four quadrants. ---- */
   {
     id: "ie-wb-to-ccw", name: "Interchange East: WB Crosstown to Belt North", kind: "link", system: "interchange",
-    destination: "Belt North", p0: [280, -5.6], c1: [262, -5.6], c2: [261.6, -42], p3: [261.6, -64],
-    y0: C, y1: B, divergesFrom: "crosstown-wb-outer", mergesInto: "belt-ccw-outer",
+    destination: "Belt North", p0: [332, -5.6], c1: [292, -5.6], c2: [262, -26], p3: [261.6, -88],
+    y0: crosstownY(332), y1: B, divergesFrom: "crosstown-wb-outer", mergesInto: "belt-ccw-outer",
   },
   {
     id: "ie-eb-to-cw", name: "Interchange East: EB Crosstown to Belt South", kind: "link", system: "interchange",
-    destination: "Belt South", p0: [232, 5.6], c1: [248, 5.6], c2: [250.4, 42], p3: [250.4, 64],
+    destination: "Belt South", p0: [176, 5.6], c1: [222, 5.6], c2: [249.6, 26], p3: [250.4, 88],
     y0: C, y1: B, divergesFrom: "crosstown-eb-outer", mergesInto: "belt-cw-outer",
   },
   {
     id: "ie-ccw-to-eb", name: "Interchange East: Belt North to EB Crosstown", kind: "link", system: "interchange",
-    destination: "Crosstown East", p0: [261.6, 64], c1: [261.6, 40], c2: [270, 5.6], p3: [288, 5.6],
-    y0: B, y1: C, divergesFrom: "belt-ccw-outer", mergesInto: "crosstown-eb-outer",
+    destination: "Crosstown East", p0: [261.6, 88], c1: [262, 26], c2: [292, 5.6], p3: [332, 5.6],
+    y0: B, y1: crosstownY(332), divergesFrom: "belt-ccw-outer", mergesInto: "crosstown-eb-outer",
   },
   {
     id: "ie-cw-to-wb", name: "Interchange East: Belt South to WB Crosstown", kind: "link", system: "interchange",
-    destination: "Crosstown West", p0: [250.4, -64], c1: [250.4, -42], c2: [216, -5.6], p3: [192, -5.6],
+    destination: "Crosstown West", p0: [250.4, -88], c1: [249.6, -26], c2: [222, -5.6], p3: [176, -5.6],
     y0: B, y1: C, divergesFrom: "belt-cw-outer", mergesInto: "crosstown-wb-outer",
   },
   /* ---- Interchange West (-256, 0). ---- */
   {
     id: "iw-eb-to-ccw", name: "Interchange West: EB Crosstown to Belt South", kind: "link", system: "interchange",
-    destination: "Belt South", p0: [-280, 5.6], c1: [-264, 5.6], c2: [-261.6, 42], p3: [-261.6, 64],
-    y0: C, y1: B, divergesFrom: "crosstown-eb-outer", mergesInto: "belt-ccw-outer",
+    destination: "Belt South", p0: [-332, 5.6], c1: [-292, 5.6], c2: [-262, 26], p3: [-261.6, 88],
+    y0: crosstownY(332), y1: B, divergesFrom: "crosstown-eb-outer", mergesInto: "belt-ccw-outer",
   },
   {
     id: "iw-wb-to-cw", name: "Interchange West: WB Crosstown to Belt North", kind: "link", system: "interchange",
-    destination: "Belt North", p0: [-232, -5.6], c1: [-248, -5.6], c2: [-250.4, -42], p3: [-250.4, -64],
+    destination: "Belt North", p0: [-176, -5.6], c1: [-222, -5.6], c2: [-249.6, -26], p3: [-250.4, -88],
     y0: C, y1: B, divergesFrom: "crosstown-wb-outer", mergesInto: "belt-cw-outer",
   },
   {
     id: "iw-cw-to-eb", name: "Interchange West: Belt North to EB Crosstown", kind: "link", system: "interchange",
-    destination: "Crosstown East", p0: [-250.4, 64], c1: [-250.4, 42], c2: [-216, 5.6], p3: [-192, 5.6],
+    destination: "Crosstown East", p0: [-250.4, 88], c1: [-249.6, 26], c2: [-222, 5.6], p3: [-176, 5.6],
     y0: B, y1: C, divergesFrom: "belt-cw-outer", mergesInto: "crosstown-eb-outer",
   },
   {
     id: "iw-ccw-to-wb", name: "Interchange West: Belt South to WB Crosstown", kind: "link", system: "interchange",
-    destination: "Crosstown West", p0: [-261.6, -64], c1: [-261.6, -40], c2: [-270, -5.6], p3: [-288, -5.6],
-    y0: B, y1: C, divergesFrom: "belt-ccw-outer", mergesInto: "crosstown-wb-outer",
+    destination: "Crosstown West", p0: [-261.6, -72], c1: [-262, -26], c2: [-292, -5.6], p3: [-332, -5.6],
+    y0: B, y1: crosstownY(332), divergesFrom: "belt-ccw-outer", mergesInto: "crosstown-wb-outer",
   },
 ];
 
@@ -584,19 +607,45 @@ function gradeY(x: number, z: number): number {
 
 function buildRamp(seed: RampSeed): FwyRamp {
   const lenEst = Math.hypot(seed.p3[0] - seed.p0[0], seed.p3[1] - seed.p0[1]) * 1.08;
-  const n = clamp(Math.round(lenEst / 4), 10, 48);
+  const n = clamp(Math.round(lenEst / 3), 12, 64);
   const y0 = seed.y0 === null ? gradeY(seed.p0[0], seed.p0[1]) : seed.y0;
   const y1 = seed.y1 === null ? gradeY(seed.p3[0], seed.p3[1]) : seed.y1;
-  const pts: FwyPoint[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    pts.push({
-                  x: bez(seed.p0[0], seed.c1[0], seed.c2[0], seed.p3[0], t),
-            z: bez(seed.p0[1], seed.c1[1], seed.c2[1], seed.p3[1], t),
-            y: y0 + (y1 - y0) * (seed.yPow ? Math.pow(smooth(t), seed.yPow) : smooth(t)),
-    });
-  }
   const halfW = 2.6;
+  const flat = Array.from({ length: n + 1 }, (_, i) => ({
+    x: bez(seed.p0[0], seed.c1[0], seed.c2[0], seed.p3[0], i / n),
+    z: bez(seed.p0[1], seed.c1[1], seed.c2[1], seed.p3[1], i / n),
+  }));
+  /* A ramp climbs only on its own ground. While it still shares pavement with the deck it
+     leaves or joins it stays at that deck's height, and it lands level on its junction. */
+  const deckAt = (lane: string | undefined, x: number, z: number): number | null => {
+    if (!lane) return null;
+    if (lane.startsWith("belt")) return beltCenterDist(x, z) < BELT.halfW + halfW ? BELT.y : null;
+    return Math.abs(z) < CROSSTOWN.halfW + halfW ? crosstownY(x) : null;
+  };
+  let a = 0;
+  let b = n;
+  const near = (p: { x: number; z: number }, q: [number, number]) => Math.hypot(p.x - q[0], p.z - q[1]) < ROAD_HALF + 2;
+  while (a < n - 4 && (seed.divergesFrom ? deckAt(seed.divergesFrom, flat[a + 1].x, flat[a + 1].z) !== null : near(flat[a + 1], seed.p0))) a += 1;
+  while (b > a + 3 && (seed.mergesInto ? deckAt(seed.mergesInto, flat[b - 1].x, flat[b - 1].z) !== null : near(flat[b - 1], seed.p3))) b -= 1;
+  const ya = deckAt(seed.divergesFrom, flat[a].x, flat[a].z) ?? y0;
+  const yb = deckAt(seed.mergesInto, flat[b].x, flat[b].z) ?? y1;
+  const run: number[] = [0];
+  for (let i = 1; i <= n; i++) run.push(run[i - 1] + Math.hypot(flat[i].x - flat[i - 1].x, flat[i].z - flat[i - 1].z));
+  /* Even grade with short eased ends, so the climb is no steeper than it has to be. */
+  const grade = (t: number) => {
+    const e = 0.18;
+    const k = 1 / (1 - e);
+    return t < e ? (k * t * t) / (2 * e) : t > 1 - e ? 1 - (k * (1 - t) * (1 - t)) / (2 * e) : k * (t - e / 2);
+  };
+  const pts: FwyPoint[] = flat.map((p, i) => ({
+    ...p,
+    y:
+      i <= a
+        ? (deckAt(seed.divergesFrom, p.x, p.z) ?? y0)
+        : i >= b
+          ? (deckAt(seed.mergesInto, p.x, p.z) ?? y1)
+          : ya + (yb - ya) * grade((run[i] - run[a]) / (run[b] - run[a])),
+  }));
   const mid = pts[Math.floor(n * 0.5)];
   const nxt = pts[Math.min(n, Math.floor(n * 0.5) + 1)];
   const prv = pts[Math.max(0, Math.floor(n * 0.5) - 1)];
@@ -639,11 +688,6 @@ function buildRamp(seed: RampSeed): FwyRamp {
     maxZ,
   };
 }
-
-/** Every freeway ramp and interchange link, in travel order. */
-export const FWY_RAMPS: FwyRamp[] = RAMP_SEEDS.map(buildRamp);
-/** Alias kept for callers that used the full name. */
-export const FREEWAY_RAMPS = FWY_RAMPS;
 
 /* ------------------------------------------------------------------ The Belt centre line */
 
@@ -712,6 +756,11 @@ export function beltCenterDist(x: number, z: number): number {
  * of clockwise travel: +5.6 / +2.0 are the CW outer / inner lanes, -5.6 / -2.0 are the CCW
  * outer / inner lanes. CCW lanes are returned in reverse (travel) order.
  */
+/** Every freeway ramp and interchange link, in travel order. */
+export const FWY_RAMPS: FwyRamp[] = RAMP_SEEDS.map(buildRamp);
+/** Alias kept for callers that used the full name. */
+export const FREEWAY_RAMPS = FWY_RAMPS;
+
 function beltLanePoints(offset: number, ccw: boolean): FwyPoint[] {
   const pts: FwyPoint[] = [];
   for (const s of BELT_CENTER) {
@@ -1164,7 +1213,7 @@ export const CURVED_ROADS: CurvedRoad[] = [
   { id: "corner-se", name: "Southbank Corner", cx: 320, cz: 320, r: 128, a0: 0, a1: Math.PI / 2, halfW: ROAD_HALF },
   { id: "corner-sw", name: "Stadium Corner", cx: -320, cz: 320, r: 128, a0: Math.PI / 2, a1: Math.PI, halfW: ROAD_HALF },
   { id: "corner-nw", name: "Foothills Corner", cx: -320, cz: -320, r: 128, a0: Math.PI, a1: (3 * Math.PI) / 2, halfW: ROAD_HALF },
-  { id: "maple-crescent", name: "Maple Crescent", cx: 128, cz: -128, r: 320, a0: -Math.PI / 2, a1: 0, halfW: 5.0 },
+  { id: "maple-crescent", name: "Maple Crescent", cx: 128, cz: -128, r: 320, a0: -Math.PI / 2, a1: 0, halfW: 6.0 },
 ];
 
 /** Straight non-grid boulevards (the Southbank Diagonal cuts across the SW blocks). */
@@ -1179,7 +1228,7 @@ export interface StraightRoad {
 }
 
 export const STRAIGHT_ROADS: StraightRoad[] = [
-  { id: "southbank-diagonal", name: "Southbank Diagonal", x1: -448, z1: 192, x2: -128, z2: 448, halfW: 5.5 },
+  { id: "southbank-diagonal", name: "Southbank Diagonal", x1: -448, z1: 192, x2: -128, z2: 448, halfW: 6.2 },
 ];
 
 /** True inside a straight boulevard corridor plus `pad`; `part` picks road or walk band. */
@@ -1307,40 +1356,29 @@ export const JUMP_YARD = {
 /** The whole Jump Yard is a dirt lot with landing mounds and six sand launch ramps. */
 const DIRT_LOT: DirtLot = {
   id: "jump-yard",
-  /* Inset from the block interior edge (lines + ROAD_HALF + WALK_W = 6.2 m) so the sand
+  /* Inset from the block interior edge (lines + ROAD_HALF + WALK_W = 7.6 m) so the sand
      never overlaps the perimeter sidewalks: x = -128..64, z = 64..256 blocks, inner
-     corners at (-121.8, 70.2)..(57.8, 249.8). */
-  x1: -120.8,
-  z1: 71.2,
-  x2: 56.8,
-  z2: 248.8,
+     corners at (-120.4, 71.6)..(56.4, 248.4). */
+  x1: -119.2,
+  z1: 72.8,
+  x2: 55.2,
+  z2: 247.2,
   mounds: [
-    { x: -30, z: 156, r: 17, h: 1.8 },
-    { x: -92, z: 152, r: 13, h: 1.2 },
-    { x: 34, z: 186, r: 8, h: 0.9 },
-    { x: -30, z: 236, r: 12, h: 1.2 },
-    { x: 54, z: 228, r: 5, h: 0.7 },
+    { x: -30, z: 156, r: 12, h: 3.6 },
+    { x: -90, z: 152, r: 9, h: 2.6 },
+    { x: 38, z: 178, r: 7, h: 1.7 },
+    { x: -30, z: 232, r: 9, h: 2.6 },
+    { x: 48, z: 230, r: 5, h: 0.8 },
     /* Landing mounds for the east step-up and the centre-north kicker. */
-    { x: 2, z: 150, r: 8, h: 1.1 },
-    { x: -58, z: 184, r: 7, h: 0.9 },
+    { x: 2, z: 150, r: 8, h: 2.2 },
+    { x: -58, z: 178, r: 8, h: 2.2 },
   ],
 };
 
 export const DIRT_LOTS: DirtLot[] = [DIRT_LOT];
 
-/** A sand jump ramp: rises linearly along `yaw` to `height` at the lip, then drops. */
-export interface SandRamp {
-  x: number;
-  z: number;
-  /** Direction of travel at the lip: forward is (cos yaw, sin yaw) on the x/z plane. */
-  yaw: number;
-  length: number;
-  width: number;
-  height: number;
-}
-
 /**
- * A sand jump ramp: rises linearly along `yaw` to `height` at the lip, then drops. The top
+ * A sand jump ramp: curves up along `yaw` to `height` at the lip, then drops. The top
  * plateau is `width` wide and carries a sloped sand shoulder on each side (rampSideRun),
  * so a rider can climb the side from a shallow angle instead of popping onto the deck.
  */
@@ -1358,9 +1396,9 @@ export interface SandRamp {
 export const RAMPS: SandRamp[] = [
   /* Jump Yard: Big Air north, north kicker (clear of the Southbank exit), east step-up,
      east kicker, west-south kicker, south kicker, centre-north kicker. */
-  { x: -30, z: 196, yaw: -Math.PI / 2, length: 34, width: 9.0, height: 4.2 },
-  { x: -100, z: 238, yaw: 0, length: 20, width: 6.5, height: 2.8 },
-  { x: 32, z: 150, yaw: Math.PI, length: 28, width: 7.5, height: 3.4 },
+  { x: -30, z: 196, yaw: -Math.PI / 2, length: 26, width: 9.0, height: 4.2 },
+  { x: -92, z: 236, yaw: 0, length: 18, width: 6.5, height: 2.8 },
+  { x: 32, z: 150, yaw: Math.PI, length: 22, width: 7.5, height: 3.4 },
   { x: 34, z: 226, yaw: -Math.PI / 2, length: 18, width: 5.5, height: 2.0 },
   { x: -92, z: 108, yaw: Math.PI / 2, length: 20, width: 6.0, height: 2.2 },
   { x: -30, z: 96, yaw: 0, length: 20, width: 6.5, height: 1.8 },
@@ -1400,7 +1438,7 @@ export interface SandRollers {
 
 /** Rhythm section in the east-centre of the Jump Yard (ride along +x through six rollers). */
 export const ROLLERS: SandRollers[] = [
-  { x: 6, z: 190, yaw: 0, length: 32.0, width: 7.0, height: 0.85, count: 6 },
+  { x: 6, z: 190, yaw: 0, length: 32.0, width: 7.0, height: 0.6, count: 6 },
 ];
 
 /** A curved banked berm: rises from the inside of an arc, peaks at 70% of the width, settles at the outside. */
@@ -1431,12 +1469,34 @@ export interface SandTrench {
   bridgeZ1: number;
 }
 
-/** West-side underpass line: enter at z = 86, ride north under the rock bridge (z 126..136),
- * exit at z = 176. It stops well south of the Southbank exit corridor (which crosses this
- * strip near z = 195), leaving the lane and its clear zone untouched. */
+/** West-side tunnel: ride down the south ramp (z 74), under Tunnel Hill (z 104..146) and up the
+ * north ramp (z 176). It stops well south of the Southbank exit corridor near z = 195. */
 export const TRENCH: SandTrench = {
-  x: -110, halfW: 2.5, z0: 86, z1: 176, depth: 2.4, rampLen: 12, bridgeZ0: 126, bridgeZ1: 136,
+  x: -110, halfW: 4, z0: 74, z1: 176, depth: 3.5, rampLen: 24, bridgeZ0: 104, bridgeZ1: 146,
 };
+
+/** The hill the tunnel runs through: flat on top, sloped to the sides, sheer at both portals. */
+export const TUNNEL_HILL = { height: 2.4, topHalf: 4.6, side: 4.4 };
+
+function tunnelHillAt(x: number, z: number): number {
+  if (z < TRENCH.bridgeZ0 || z > TRENCH.bridgeZ1) return 0;
+  return TUNNEL_HILL.height * lateralK(x - TRENCH.x, TUNNEL_HILL.topHalf, TUNNEL_HILL.side);
+}
+
+/** True inside the covered part of the tunnel, below the roof. */
+export function inTunnel(x: number, z: number, y: number): boolean {
+  const tr = TRENCH;
+  return Math.abs(x - tr.x) <= tr.halfW && z >= tr.bridgeZ0 && z <= tr.bridgeZ1 && y < terrainHeight(x, z) - 0.3;
+}
+
+/** Hold a chase camera inside the tunnel cut: off its walls and below the roof. */
+export function keepCameraInTunnel(x: number, z: number, y: number, cam: { x: number; y: number; z: number }): void {
+  const tr = TRENCH;
+  if (Math.abs(x - tr.x) > tr.halfW || z < tr.z0 || z > tr.z1 || y > terrainHeight(x, z) - 0.6) return;
+  cam.x = clamp(cam.x, tr.x - tr.halfW + 0.5, tr.x + tr.halfW - 0.5);
+  const covered = (v: number) => v > tr.bridgeZ0 - 3 && v < tr.bridgeZ1 + 3;
+  if (covered(z) || covered(cam.z)) cam.y = Math.min(cam.y, y + 2.3);
+}
 
 /** Spawn: on the street along the north edge of Jump Yard, facing west toward downtown. */
 export const SPAWN = { x: 16, z: 64, yaw: -Math.PI / 2 };
@@ -1452,7 +1512,7 @@ export const FREEWAY_SPAWN = { x: 40, z: -256 + 5.6, y: BELT.y, yaw: Math.PI / 2
 
 /** Named places for signs, the map and navigation. */
 export const LANDMARKS: { id: string; name: string; kind: string; x: number; z: number }[] = [
-  { id: "amp-tower", name: "Amp Tower", kind: "tower", x: 0, z: -128 },
+  { id: "amp-tower", name: "Amp Tower", kind: "tower", x: -32, z: -160 },
   { id: "clock-tower", name: "Clock Tower Park", kind: "clocktower", x: -160, z: -32 },
   { id: "campus-hall", name: "Campus Hall", kind: "hall", x: -288, z: -288 },
   { id: "stadium", name: "Amp Stadium", kind: "stadium", x: -352, z: 352 },
@@ -1509,6 +1569,9 @@ function lateralK(v: number, topHalf: number, side: number): number {
   return 1 - (av - topHalf) / side;
 }
 
+/** Ramp face, 0..1 along its length: it curves up, so the lip throws the bike skyward. */
+export const rampRise = (t: number): number => Math.pow(clamp(t, 0, 1), 1.6);
+
 function rampHeightAt(r: SandRamp, x: number, z: number): number {
   const dx = x - r.x;
   const dz = z - r.z;
@@ -1520,7 +1583,7 @@ function rampHeightAt(r: SandRamp, x: number, z: number): number {
   const v = -dx * sn + dz * cs;
   const k = lateralK(v, r.width / 2, rampSideRun(r));
   if (k <= 0) return 0;
-  return r.height * ((u + hl) / r.length) * k;
+  return r.height * rampRise((u + hl) / r.length) * k;
 }
 
 function tabletopHeightAt(t: SandTabletop, x: number, z: number): number {
@@ -1581,21 +1644,21 @@ function bankHeightAt(b: BankedTurn, x: number, z: number): number {
 function trenchLift(x: number, z: number, hintY?: number): number | null {
   const tr = TRENCH;
   if (Math.abs(x - tr.x) > tr.halfW || z < tr.z0 || z > tr.z1) return null;
+  if (z >= tr.bridgeZ0 && z <= tr.bridgeZ1) {
+    /* Two levels here: a rider above ground is on Tunnel Hill, a rider in the cut is under it. */
+    const ground = terrainHeight(x, z) + LOT_TOP;
+    if (hintY === undefined || !Number.isFinite(hintY) || hintY > ground + 0.25) return null;
+  }
   if (z < tr.z0 + tr.rampLen) return -tr.depth * ((z - tr.z0) / tr.rampLen);
   if (z > tr.z1 - tr.rampLen) return -tr.depth * ((tr.z1 - z) / tr.rampLen);
-  if (z >= tr.bridgeZ0 && z <= tr.bridgeZ1) {
-    /* The rock bridge deck sits at ground level: a rider above it stays on top, a rider
-       inside the cut (hintY well below the lot top) stays on the trench floor. */
-    const ground = terrainHeight(x, z) + LOT_TOP;
-    if (hintY !== undefined && Number.isFinite(hintY) && hintY > ground + 0.25) return 0;
-  }
   return -tr.depth;
 }
 
-/** Soft terrain lift (ramps, tabletops, rollers, banked turn) above the local ground. */
-export function terrainFeatureLift(x: number, z: number): number {
-  let lift = 0;
-  for (const r of RAMPS) {
+/** Soft terrain lift (tunnel hill, ramps, tabletops, rollers, banked turn) above the local
+ * ground. `ramps: false` leaves out the launch ramps, which are drawn as their own meshes. */
+export function terrainFeatureLift(x: number, z: number, ramps = true): number {
+  let lift = tunnelHillAt(x, z);
+  if (ramps) for (const r of RAMPS) {
     const h = rampHeightAt(r, x, z);
     if (h > lift) lift = h;
   }
@@ -1630,8 +1693,8 @@ export function jumpYardSandAt(x: number, z: number): boolean {
 }
 
 /** Jump Yard sand lift (mounds + soft features) above the lot top, 0 on flat sand. */
-export function jumpParkLift(x: number, z: number): number {
-  let lift = terrainFeatureLift(x, z);
+export function jumpParkLift(x: number, z: number, ramps = true): number {
+  let lift = terrainFeatureLift(x, z, ramps);
   const lot = lotAt(x, z);
   if (lot) {
     for (const m of lot.mounds) {
@@ -1905,7 +1968,7 @@ const RACETRACK_BLOCKS = new Set(["0,3", "1,3", "2,3", "0,4", "1,4", "2,4"]);
 const JUMP_YARD_BLOCKS = new Set(["5,8", "6,8", "7,8", "5,9", "6,9", "7,9", "5,10", "6,10", "7,10"]);
 
 /** Landmark centres, metres. */
-export const TOWER_SPOT = { x: 0, z: -128 };
+export const TOWER_SPOT = { x: -32, z: -160 };
 export const STADIUM_SPOT = { x: -352, z: 352 };
 export const HALL_SPOT = { x: -288, z: -288 };
 export const WORKS_SPOT = { x: 352, z: 288 };
@@ -1952,10 +2015,11 @@ const blockGroupId = new Int16Array(BLOCKS * BLOCKS).fill(-1);
           g.tiles += 1;
           queue.push([nx, nz]);
         };
-        if (cx > 0 && !vEdgeOpen(cx, cz)) add(cx - 1, cz);
-        if (cx < BLOCKS - 1 && !vEdgeOpen(cx + 1, cz)) add(cx + 1, cz);
-        if (cz > 0 && !hEdgeOpen(cx, cz)) add(cx, cz - 1);
-        if (cz < BLOCKS - 1 && !hEdgeOpen(cx, cz + 1)) add(cx, cz + 1);
+        const joined = (axis: "h" | "v", i: number, j: number) => mergeSet.has(`${axis},${i},${j}`);
+        if (cx > 0 && joined("v", cx, cz)) add(cx - 1, cz);
+        if (cx < BLOCKS - 1 && joined("v", cx + 1, cz)) add(cx + 1, cz);
+        if (cz > 0 && joined("h", cx, cz)) add(cx, cz - 1);
+        if (cz < BLOCKS - 1 && joined("h", cx, cz + 1)) add(cx, cz + 1);
       }
       g.rootBx = g.bx0;
       g.rootBz = g.bz0;
@@ -2032,9 +2096,6 @@ function rectClear(x: number, z: number, w: number, d: number, pad = 1.2): boole
 function pointClear(x: number, z: number, pad: number): boolean {
   return !inFreewayCorridor(x, z, pad) && !inCurvedRoadCorridor(x, z, pad) && !inStraightRoadCorridor(x, z, pad);
 }
-
-/** Racetrack infield collider (keeps riders on the oval instead of cutting across the grass). */
-const RACETRACK_COLLIDERS: Collider[] = [{ x: -352, z: -192, hx: 54, hz: 22 }];
 
 /** Fit a parcel inside the block, shrinking it if a corridor clips a corner. */
 function fitParcel(par: { x: number; z: number; w: number; d: number }): { x: number; z: number; w: number; d: number } | null {
@@ -2148,8 +2209,8 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     rocks.push({ x: -117, z: 75, scale: 0.9 });
     rocks.push({ x: 53, z: 244, scale: 1.05 });
   } else if (kind === "racetrack") {
-    for (const c of RACETRACK_COLLIDERS) colliders.push({ ...c });
-    /* Grandstand and pit garage stand on the infield, clear of the oval band. */
+    /* Grandstand and pit garage stand on the infield, clear of the oval band.
+       The grass around them is open: riders can cut across it. */
     parcels.push({ x: -352, z: -181, w: 46, d: 8, h: 10, mat: 61 });
     colliders.push({ x: -352, z: -181, hx: 23, hz: 4 });
     parcels.push({ x: -352, z: -204, w: 34, d: 7, h: 7, mat: 62 });
@@ -2183,7 +2244,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     addEdgeTrees(group, 0.4);
   } else if (kind === "market") {
     colliders.push({ x: MARKET_SPOT.x, z: MARKET_SPOT.z, hx: 16, hz: 11 });
-    colliders.push({ x: MARKET_SPOT.x - 22, z: MARKET_SPOT.z - 16, hx: 5, hz: 5 });
+    colliders.push({ x: MARKET_SPOT.x - 19, z: MARKET_SPOT.z - 14, hx: 5, hz: 5 });
     /* Arcade sheds fill the other half of the merged market block. */
     const sheds: [number, number, number, number, number][] = [
       [156, 82, 42, 12, 6], [156, 112, 38, 13, 5.5],
@@ -2499,8 +2560,6 @@ export function collidesAt(x: number, z: number, radius: number, hintY?: number)
       }
       return true;
     }
-    const base = baseHeightAt(x, z);
-    if (hintY - base > 2.5 && (layers.some((l) => l.y > 6) || hintY > 6)) return true;
   }
   const bx = blockIndex(x);
   const bz = blockIndex(z);
@@ -2514,6 +2573,19 @@ export function collidesAt(x: number, z: number, radius: number, hintY?: number)
         if (Math.abs(x - c.x) < c.hx + radius && Math.abs(z - c.z) < c.hz + radius) return true;
       }
     }
+  }
+  return false;
+}
+
+/** Clear height a bike needs under a deck, and how much of the deck is solid below its surface. */
+const HEADROOM = 1.9;
+const DECK_DEPTH = 0.55;
+
+/** True where a freeway deck is too low to ride under: the solid foot of a ramp. */
+export function lowDeckAt(x: number, z: number, y: number): boolean {
+  for (const l of freewayLayersAt(x, z)) {
+    const up = l.y - y;
+    if (up > 0.7 && up < HEADROOM + DECK_DEPTH) return true;
   }
   return false;
 }
@@ -2552,25 +2624,6 @@ function ensureObstacles(): Obstacle[] {
   for (const c of freewayColumns()) {
     const ch = c.h - 0.6;
     if (ch >= 0.8) addObstacle(c.x, c.z, c.r, "prop", ch);
-  }
-  /* Jump-park steep faces. Ramp back walls (under the lip) and the underpass side walls
-     are real vertical faces in the terrain; obstacles make the bike stop or deflect there
-     instead of snapping up onto the deck. On the ramp/lip the rider is above h + 0.5, so
-     the ride's obstacle skip lets them launch normally. */
-  for (const r of RAMPS) {
-    const cs = Math.cos(r.yaw);
-    const sn = Math.sin(r.yaw);
-    const half = rampBaseHalf(r);
-    const bx = r.x + cs * (r.length / 2 + 0.1);
-    const bz = r.z + sn * (r.length / 2 + 0.1);
-    for (let v = -half + 0.35; v <= half - 0.35 + 1e-6; v += 0.85) {
-      addObstacle(bx - sn * v, bz + cs * v, 0.35, "prop", r.height * 0.5);
-    }
-  }
-  const tr = TRENCH;
-  for (let z = tr.z0 + 0.6; z <= tr.z1 - 0.6; z += 1.5) {
-    if (z >= tr.bridgeZ0 - 0.4 && z <= tr.bridgeZ1 + 0.4) continue;
-    for (const sx of [-1, 1]) addObstacle(tr.x + sx * (tr.halfW + 0.35), z, 0.4, "prop", 4.0);
   }
   obstacleAll = [];
   for (const bucket of obstacleGrid.values()) for (const o of bucket) obstacleAll.push(o);
@@ -2656,6 +2709,10 @@ export interface FreeWorld {
   inWater(x: number, z: number, hintY?: number): boolean;
   /** True when (x, z) is outside the fence. */
   outOfBounds(x: number, z: number): boolean;
+  /** True where a deck is too low to ride under at height `y`. */
+  lowDeck?(x: number, z: number, y: number): boolean;
+  /** True in a covered tunnel, where the camera has to stay under the roof. */
+  inTunnel?(x: number, z: number, y: number): boolean;
   /** `hintY` (optional) picks the layer: the freeway deck when on it, ground otherwise. */
   heightAt(x: number, z: number, hintY?: number): number;
   surfaceAt(x: number, z: number, hintY?: number): SurfaceKind;
