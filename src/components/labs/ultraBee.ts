@@ -364,7 +364,11 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
         meshOf("seat", cover, root, "frame", geo);
         const ribs = finish({ part: "frame", hex: seatCoverOf(looks.seatId).rib, metal: 0, rough: 0.8 }, true);
         ribs.userData.fixedColor = true;
-        drawSeatRibs(T, geos.seat, ribs, put("frame"), root);
+        /* Same name as the cover, so a swap lifts both off together. */
+        const ribbing = new T.Group();
+        ribbing.name = "ub_seat";
+        root.add(ribbing);
+        drawSeatRibs(T, geos.seat, ribs, put("frame"), ribbing);
         continue;
       }
     }
