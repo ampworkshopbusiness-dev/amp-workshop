@@ -772,7 +772,7 @@ a.hmp-chip:hover {
 }
 /*
  * The ZIP field is the one input on this page that a rider types into, and it carried an
- * inline `fontSize: 15`, which beat `.field { font-size: 16px }` and made iOS zoom the
+ * inline `fontSize: 15`, which beat `.field { font-size: calc(16px * var(--text-scale))}` and made iOS zoom the
  * viewport on focus and leave it zoomed. 16px, a 44px box, and the token radius.
  */
 .hmp-cv-zip {
@@ -1169,7 +1169,7 @@ html[data-accent="contrast"] :is(.hmp-top, .hmp-area, .hmp-quotes, .hmp-facts, .
   height: 16px;
   border: 1px solid currentColor;
   border-radius: 50%;
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1;
 }
 .hmp-details[open] summary::before {

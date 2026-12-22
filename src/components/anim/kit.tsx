@@ -207,7 +207,7 @@ export function Knob({
     <label style={{ display: "grid", gap: 2 }}>
       <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
         <span style={{ fontSize: "var(--fs-meta)", fontWeight: 600, color: LABEL }}>{label}</span>
-        <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: accent }}>
+        <span style={{ fontFamily: "var(--font-mono)", fontSize: "calc(13px * var(--text-scale))", color: accent }}>
           <Roll value={shown} />
           {unit && <span style={{ color: DIM, fontSize: "var(--fs-label)" }}> {unit}</span>}
         </span>
@@ -260,7 +260,7 @@ export function Picks({
               className="amp-press"
               style={{
                 fontFamily: "var(--font-mono)",
-                fontSize: 12,
+                fontSize: "calc(13px * var(--text-scale))",
                 lineHeight: 1.25,
                 padding: "6px 9px",
                 borderRadius: "var(--radius)",
@@ -350,7 +350,7 @@ export function Controls({
             padding: "2px 0",
             cursor: "pointer",
             fontFamily: "var(--font-mono)",
-            fontSize: 12,
+            fontSize: "calc(13px * var(--text-scale))",
             letterSpacing: "0.05em",
             textTransform: "uppercase",
             color: open ? LABEL : ACCENT,

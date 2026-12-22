@@ -18,6 +18,11 @@ no textures. This script:
 Run (Git Bash):
   "/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup \
       --python scripts/model/build_ultra_bee.py -- <input.usdc> <out.glb> [decimate_ratio] [debug.png]
+
+The region-only split this produces is repaired on the exported GLBs by
+scripts/model/repair_ultra_bee.py (clean wheels, chain/guide separation, bar moved off
+the fork mesh, controller housing + accent plate, non-tyre islands dropped). Run that
+script after this one, or alone on the current public/models/*.glb files.
 """
 import bpy
 import sys

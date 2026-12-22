@@ -580,7 +580,7 @@ html body .awsh-main .rd-who::after {
 
 /* Bigger display titles with a slow gradient drift and a short entrance. */
 html body .awsh-main .t-page {
-  font-size: clamp(36px, 6.4vw, 78px);
+  font-size: calc(clamp(36px, 6.4vw, 78px) * var(--text-scale));
   letter-spacing: -0.005em;
 }
 @keyframes title-in {

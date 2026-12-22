@@ -538,7 +538,7 @@ body {
     /* 16px everywhere, not just under 560px. iOS Safari zooms the viewport when a focused
        field renders smaller than that and *stays* zoomed after blur, and a rider filling in
        the intake form on an iPhone mid-breakdown does not get the page back. */
-    font-size: 16px;
+    font-size: calc(16px * var(--text-scale));
     font-family: inherit;
     transition:
       border-color var(--dur-fast) var(--ease-out-soft),
@@ -1840,7 +1840,7 @@ input[type="range"]:focus-visible {
   background: var(--well-deep);
   color: var(--muted);
   font-family: var(--font-head);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -1927,7 +1927,7 @@ input[type="range"]:focus-visible {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
-  font-size: 18px;
+  font-size: calc(18px * var(--text-scale));
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.2;
@@ -1998,7 +1998,7 @@ input[type="range"]:focus-visible {
      Android, and frosted glass is the second-biggest tell after the glow. */
   background: var(--panel-2);
   box-shadow: var(--lift-2);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
 }
 @media (min-width: 900px) {
   .amp-editbar {
@@ -2011,17 +2011,17 @@ input[type="range"]:focus-visible {
 }
 .amp-editbar .btn {
   padding: 7px 12px;
-  font-size: 12.8px;
+  font-size: calc(13px * var(--text-scale));
 }
 .amp-editbar-note {
   color: var(--muted);
-  font-size: 12.2px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.45;
 }
 .amp-editbar-msg {
   flex-basis: 100%;
   color: var(--volt-soft);
-  font-size: 12.2px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.45;
 }
 
@@ -2061,7 +2061,7 @@ input[type="range"]:focus-visible {
 }
 .amp-card-title {
   font-family: var(--font-head);
-  font-size: 13.4px;
+  font-size: calc(13.4px * var(--text-scale));
   font-weight: 600;
 }
 .amp-card-head .muted,
@@ -2079,7 +2079,7 @@ input[type="range"]:focus-visible {
   background: var(--well-deep);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   line-height: 1.6;
   resize: vertical;
 }
@@ -2103,7 +2103,7 @@ input[type="range"]:focus-visible {
   justify-items: start;
   text-align: left;
   padding: 8px 11px;
-  font-size: 12.6px;
+  font-size: calc(13px * var(--text-scale));
   text-transform: none;
   letter-spacing: 0;
   cursor: pointer;
@@ -2188,7 +2188,7 @@ input[type="range"]:focus-visible {
   background: var(--panel-2);
   color: var(--volt);
   font-family: var(--font-head);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   box-shadow: 4px 4px 0 0 var(--shade);
   cursor: pointer;
@@ -2204,7 +2204,7 @@ input[type="range"]:focus-visible {
   background: var(--panel-2);
   border: 1px solid var(--volt-lo);
   color: var(--text-2);
-  font-size: 12.4px;
+  font-size: calc(13px * var(--text-scale));
 }
 body.amp-picking main {
   cursor: crosshair;
@@ -2267,14 +2267,14 @@ body.amp-picking main {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 13.4px;
+  font-size: calc(13.4px * var(--text-scale));
 }
 .amp-dock-toggle {
   display: flex;
   align-items: center;
   gap: 7px;
   color: var(--muted);
-  font-size: 12.2px;
+  font-size: calc(13px * var(--text-scale));
 }
 .amp-dock-foot {
   display: flex;
@@ -2307,7 +2307,7 @@ body.amp-picking main {
   gap: 7px;
   flex-wrap: wrap;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(13px * var(--text-scale));
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -2317,7 +2317,7 @@ body.amp-picking main {
   border: 1px solid var(--volt-lo);
   color: var(--volt);
   font-family: var(--font-head);
-  font-size: 10.6px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
@@ -2325,23 +2325,23 @@ body.amp-picking main {
 .amp-note-moved {
   color: var(--warn);
   border-color: var(--warn);
-  font-size: 10.6px;
+  font-size: calc(13px * var(--text-scale));
 }
 .amp-note-quote {
   margin: 0;
   color: var(--text);
-  font-size: 13.2px;
+  font-size: calc(13.2px * var(--text-scale));
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
 .amp-note-comment {
   min-height: 62px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
 }
 .amp-note-leaf {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 10.8px;
+  font-size: calc(13px * var(--text-scale));
   overflow-wrap: anywhere;
 }
 .amp-note-actions {
@@ -2351,7 +2351,7 @@ body.amp-picking main {
 }
 .amp-note-actions .btn {
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
 }
 @media print {
   .amp-notes-layer,
@@ -2397,25 +2397,26 @@ body.amp-picking main {
  * face; tightening it only jams the stems together (see `.t-page`).
  */
 :root {
-  --fs-display: clamp(33px, 6vw, 68px);
-  --fs-h1: clamp(26px, 3.4vw, 38px);
-  --fs-h2: clamp(20px, 2.4vw, 27px);
-  --fs-h3: 20px;
-  --fs-lead: 18px;
-  --fs-body: 16px;
-  --fs-sm: 14px;
+  --text-scale: 1.1;
+  --fs-display: calc(clamp(33px, 6vw, 68px) * var(--text-scale));
+  --fs-h1: calc(clamp(26px, 3.4vw, 38px) * var(--text-scale));
+  --fs-h2: calc(clamp(20px, 2.4vw, 27px) * var(--text-scale));
+  --fs-h3: calc(20px * var(--text-scale));
+  --fs-lead: calc(18px * var(--text-scale));
+  --fs-body: calc(16px * var(--text-scale));
+  --fs-sm: calc(14px * var(--text-scale));
   /* A control's label is its own step: 14px inside a bordered box reads as body copy that
      happens to be clickable, 16px makes every button on the page a primary action. This is
      the number `.btn` and the jump button carry, and the phone block drops it to `--fs-sm`
      where the box is tighter. */
-  --fs-btn: 15px;
-  --fs-meta: 12.5px;
+  --fs-btn: calc(15px * var(--text-scale));
+  --fs-meta: calc(14px * var(--text-scale));
   /* Caps and the floor. `--fs-kicker` is the section opener; `--fs-label` is the
      smallest thing that is allowed to carry a word a rider has to read, which is what
      the sub-12px sizes in the stamp card and the chips were moved onto. Nothing in this
      sheet renders text below it. */
-  --fs-kicker: 12px;
-  --fs-label: 12px;
+  --fs-kicker: calc(13px * var(--text-scale));
+  --fs-label: calc(13px * var(--text-scale));
 
   --lh-display: 1.04;
   --lh-head: 1.12;
@@ -3109,7 +3110,7 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
      zoomed after blur - on the intake form that is a rider typing into a page that has
      slid sideways under their thumb. Desktop keeps the tighter base size. */
   .field {
-    font-size: 16px;
+    font-size: calc(16px * var(--text-scale));
   }
 }
 
@@ -3166,7 +3167,7 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
 .stamp-section-head h2,
 .stamp-preview-copy h2 {
   margin: 5px 0 0;
-  font-size: clamp(23px, 5vw, 31px);
+  font-size: calc(clamp(23px, 5vw, 31px) * var(--text-scale));
   line-height: 1.12;
   letter-spacing: -0.035em;
 }
@@ -3249,7 +3250,7 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
   margin: 3px 0 0;
   color: var(--text);
   font-family: var(--font-head);
-  font-size: clamp(21px, 4.6vw, 28px);
+  font-size: calc(clamp(21px, 4.6vw, 28px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: 0;
@@ -3395,12 +3396,12 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
 .stamp-status p {
   margin: 0;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.6;
 }
 .stamp-status strong {
   color: var(--stamp-tone);
-  font-size: 12.5px;
+  font-size: calc(13px * var(--text-scale));
   font-family: var(--font-head);
 }
 .stamp-status.is-frozen,
@@ -3624,7 +3625,7 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
   background: var(--volt);
   color: var(--on-volt);
   font-family: var(--font-head);
-  font-size: 15px;
+  font-size: calc(15px * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.01em;
   box-shadow: 4px 4px 0 0 var(--well-deep);
@@ -3638,7 +3639,7 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
   outline-offset: 3px;
 }
 .stamp-jump span:last-child {
-  font-size: 17px;
+  font-size: calc(17px * var(--text-scale));
   line-height: 1;
 }
 /*
@@ -3682,7 +3683,7 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
   color: var(--volt);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   font-weight: 700;
 }
 .stamp-ladder-item > div {
@@ -3691,19 +3692,19 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
 }
 .stamp-ladder-item small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: calc(13px * var(--text-scale));
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 .stamp-ladder-item strong {
-  font-size: 12.8px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.35;
 }
 .stamp-rules {
   margin: 0;
   padding-left: 19px;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.7;
 }
 .stamp-rules li + li {
@@ -3719,7 +3720,7 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
   padding: 13px 15px;
   cursor: pointer;
   font-family: var(--font-head);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale));
   font-weight: 600;
 }
 .stamp-history ol {
@@ -3733,18 +3734,18 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
   gap: 10px;
   padding: 9px 0;
   border-top: 1px solid var(--line-soft);
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.45;
 }
 .stamp-history time,
 .stamp-history small {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: calc(13px * var(--text-scale));
 }
 .stamp-history p {
   margin: 0;
   padding: 0 15px 14px;
-  font-size: 12.5px;
+  font-size: calc(13px * var(--text-scale));
 }
 /* The "what the next tier looks like" block, laid out like the notice board it is: a
    flat panel with a 2px top edge in the tier colour, not a tinted glow behind glass. */
@@ -3771,7 +3772,7 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
 .stamp-preview-copy small {
   margin-top: 11px;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.55;
 }
 /* A pass taped to a board is crooked, and the filled slots are crooked the same way.
@@ -3800,7 +3801,7 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
   border-radius: var(--radius);
   color: var(--text-2);
   background: var(--well-deep);
-  font-size: 10.5px;
+  font-size: calc(13px * var(--text-scale));
 }
 .stamp-preview-ladder b {
   color: var(--stamp-tone);
@@ -3884,4 +3885,26 @@ html body:has(.nc-stage) .awsh-bar .tabbox.is-nav.awsh-nav {
   .stamp-progress > span {
     transition: none;
   }
+}
+
+/* ============================================================= text size
+ * U1. `--text-scale` is the S / M / L control in the settings dock (`src/lib/prefs.ts`,
+ * and the pre-paint copy in `public/prefs.js`):
+ * every px font-size in this sheet and in `src/styles/*.css` is written as
+ * `calc(Npx * var(--text-scale))`, and the `--fs-*` / `--lab-fs-*` ramps do the same, so one
+ * variable scales all the words. S is the standard size (floor 13px, body 16px, meta 14px),
+ * M (the default, also what a page without JavaScript gets) is 10% larger, L is 25%
+ * larger. The `.jr-*` SVG diagram labels in `read.css` keep their drawing coordinates.
+ */
+html[data-text="s"] {
+  --text-scale: 1;
+}
+html[data-text="l"] {
+  --text-scale: 1.25;
+}
+
+/* The skip link itself is `.aw-skip` in `src/styles/aurora.css`, injected by Aurora.tsx;
+   it targets `#main`, which Layout.tsx now renders in the static HTML too. */
+.awsh-main:focus {
+  outline: none;
 }

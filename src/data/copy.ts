@@ -41,8 +41,6 @@ export const copy = {
      * accessible name and the hover tooltip, so it is still wording the owner edits.
      */
     account: { to: "/account", label: "Account", tone: "var(--info)" },
-    /** Only shown once the passcode has been entered. */
-    dev: { to: "/dev", label: "Dev", tone: "var(--info)" },
   },
 
   footer: {
@@ -440,7 +438,7 @@ export const copy = {
         label: "Mods and safety",
         name: "Mods that need no parts",
         blurb:
-          "Shunt modding, aero, cooling, weight reduction and more - with the safety warning each one carries.",
+          "Shunt modding, wheel aero discs, cooling, weight reduction and more - with the safety warning each one carries.",
       },
     },
     limits: {
@@ -806,18 +804,43 @@ export const copy = {
       panel: {
         h2: "Build a bike, get the numbers",
         chip: "estimate, not a quote",
+        retiredFrameBefore: "This saved build used the ",
+        retiredFrameAfter:
+          " frame. That frame is no longer offered, so the bike now uses the Dirt / e-moto frame. Your other saved parts are kept, and your saved build is not overwritten until you save.",
+        frameColorLockLabel: "Frame colour",
+        frameColorLocked: "Frame colour is members-only. This bike uses the default finish.",
+        frameColorLockedCta: "See membership",
         /** Printed as `prices as of <date>`, with the date from `src/data/builds.ts`. */
         asOfBefore: "prices as of ",
         body:
-          "Pick a motor, a controller, a pack, a tire, a frame and a fork, then say how you ride. It works out how far one charge takes you at the speed you actually hold, how long that is in the saddle, how fast the build would go, and roughly what the parts cost.",
+          "Pick a motor, a controller, a pack, a tire and a fork, then say how you ride. It works out how far one charge takes you at the speed you actually hold, how long that is in the saddle, how fast the build would go, and roughly what the parts cost.",
         rigTitle: "The bike those parts make",
+        deck: {
+          label: "Build summary",
+          pack: "pack",
+          motor: "motor rating",
+          controller: "controller",
+          peak: "peak power",
+          peakNote: "what the limits allow",
+        },
+        share: {
+          cta: "Share this build",
+          title: "Share this build",
+          note: "Anyone who opens this link gets this exact build: the same parts, pack and settings.",
+          linkLabel: "Build link",
+          copyCta: "Copy link",
+          copied: "Link copied.",
+          failed: "Copy failed. Select the link and copy it.",
+          nativeCta: "Share…",
+          closeCta: "Close share dialog",
+          loaded: "Shared build loaded",
+        },
         rigLabel:
-          "Side view of the build: the wheel is the tire you picked, the box is the pack, the glow is the motor, the rose box under the seat is the controller, and the frame sits on the wheels by the travel you picked.",
-        /** What each color in that drawing stands for. The pack's is volts, not quality. */
+          "Side view of the build: the wheel is the tire you picked, the pack is the battery, the motor carries the motor finish, the controller sits under the seat, and the fork carries the travel you picked.",
         legend: {
           frame: "frame",
           motor: "motor",
-          pack: "pack, by volts",
+          pack: "pack",
           suspension: "suspension",
           controller: "controller",
           tire: "tire",
@@ -828,13 +851,39 @@ export const copy = {
           ride: "How you ride it",
           money: "Budget",
         },
+        batteryPick: {
+          label: "Battery pack",
+          brandStep: "Choose a battery brand",
+          packStep: "Choose a pack from",
+          confirmStep: "Confirm your pack",
+          noneTitle: "No named pack",
+          pickCta: "Pick a battery",
+          changeCta: "Change battery",
+          closeCta: "Close",
+          backCta: "Back",
+          confirmCta: "Use this pack",
+          fitMid: " of ",
+          fitTail: " packs fit this controller",
+          fitNote: "Only packs the selected controller is rated to take can be chosen.",
+          needsBefore: "Needs a controller rated to ",
+          needsTail: "V",
+          noneFitBefore: "No pack from this brand fits the ",
+          noneFitAfter: " controller (rated to ",
+          noneFitTail: "V). Pick a controller rated for the pack first.",
+          confirmNote: "Previews, Mods and Safety and the ride all use this exact brand and pack.",
+          quoteShort: "Quote only",
+          currentCtrl: "Current controller: ",
+          fansLabel: "Cooling fans",
+          fansOn: "Fans on",
+          fansOff: "Fans off",
+          fansHint: "Shows the motor and controller cooling fans on the model. The fan finish stays on the fan assembly.",
+        },
         pickers: {
           motor: "Motor",
           controller: "Controller",
           pack: "Pack voltage",
           battery: "Battery pack",
           tire: "Wheel and tire",
-          frame: "Frame",
           suspension: "Suspension",
           sprocket: "Rear sprocket",
         },
@@ -860,12 +909,6 @@ export const copy = {
         tireDiaBefore: "measured ",
         tireWide: " wide",
         tireCrrBefore: " · rolling drag ",
-        frameClearBefore: "clears up to ",
-        frameClearTail: " of tire",
-        frameRear: "rear shock mounts",
-        frameRigid: "rigid rear",
-        frameHint:
-          "The frame decides what tire fits, how much the bike weighs and whether there is a rear shock at all. It does not decide the speed or the range, so it is not in the maths.",
         suspTravelBefore: "travel ",
         suspTravelTail: " mm",
         suspHint:
@@ -1146,10 +1189,17 @@ export const copy = {
     mods: {
       h2: "Mods that need no parts",
       body:
-          "Shunt modding, aero, cooling, weight reduction and more - each one is a hypothetical change to the bike you already have, with the safety warning it carries.",
+          "Shunt modding, wheel aero discs, cooling, weight reduction and more - each one is a hypothetical change to the bike you already have, with the safety warning it carries.",
         ctaPrimary: "Diagnose a controller fault",
         ctaGhost: "See how the limits are set",
-        sceneLabel: "A bike with a fairing and cooling fins, showing where mods go",
+        sceneLabel: "A bike with wheel discs and cooling fans, showing where mods go",
+        previewLabel: "Preview of your saved bike",
+        stockLabel: "Stock wheels",
+        aeroLabel: "Aero discs",
+        ruleNote:
+          "Weight reduction removes stock removable parts. Wheel discs mount on both wheels, so they stay on the stripped bike.",
+        buildNote:
+          "This preview uses a copy of your saved build. Switching mods or moving the throttle does not change the saved bike.",
         disclaimer: [
           "Every figure is a teaching model of a hypothetical bike, run through the same physics as the other labs.",
           "Nothing here is advice to defeat a speed setting, void a warranty, or ride faster than the rules where you are allowed.",
@@ -1643,7 +1693,7 @@ export const copy = {
     calloutDrop: "visit fee (the greater of $10 or the trip cost). A",
     calloutAfter: "drop-off pays no visit fee at all.",
     costsBody:
-      "The visit fee covers my trip to you, so it applies in every town on the map - the drop-off town included - and it is charged once, however long I stay. Bring the bike to the drop-off point and there is no trip to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
+      "The visit fee is the greater of $10 or the trip cost, charged once per visit. It pays for the trip only - the hours on the bike are billed at the hourly rate. Bring the bike to the drop-off point and there is no trip to cover, so the fee is zero - and it can sit overnight or longer with no storage charge, because only the hours on the bike are billed. I send an hours estimate before I start and stop if I go past it.",
     memberDiscount: "Members save 10% on the visit fee - 15% on the yearly plan.",
     memberDiscountCta: "See the membership",
     memberPricesShown: "The visit-fee amounts above already include your active membership discount.",
@@ -1760,19 +1810,19 @@ export const copy = {
       },
       {
         q: "Can I drop the bike off instead of having you come out?",
-        a: "Yes. There's a curbside drop-off point, and the exact spot goes in the reply once we book a time. Drop it off and no visit fee applies, because I'm not riding out to you - the fee pays for that trip, so a visit to that same town still carries it. The bike can stay overnight or longer with no storage charge: you're billed for the hours I spend on it and nothing else. You get an hours estimate before I start, and I stop and tell you if I go past it.",
+        a: "Yes. There's a curbside drop-off point, and the exact spot goes in the reply once we book a time. Drop it off and no visit fee applies, because I'm not riding out to you - the fee pays for the trip, and a visit to any town, the drop-off town included, still carries it. The bike can stay overnight or longer with no storage charge: you're billed for the hours I spend on it and nothing else. You get an hours estimate before I start, and I stop and tell you if I go past it.",
       },
       {
         q: "How much does a repair cost?",
-        a: "$40/hour labor plus the greater of $10 or the actual drive cost to reach you. Parts are at cost with no markup. You get an hours estimate before I start, and I stop and tell you if I go past it. The visit fee covers the first 30 minutes on site.",
+        a: "$40/hour labor plus the greater of $10 or the actual drive cost to reach you. Parts are at cost with no markup. You get an hours estimate before I start, and I stop and tell you if I go past it. The visit fee is charged once per visit and pays for the trip only - it never applies to a drop-off and it does not include labor.",
       },
       {
         q: "What's your service area?",
-        a: "Cupertino and the surrounding 30 miles - Los Gatos, Mountain View, Sunnyvale, Saratoga, Redwood City, Santa Cruz. Further out by arrangement. The visit fee covers fuel and time, so it scales with distance.",
+        a: "Cupertino and the surrounding 30 miles - Los Gatos, Mountain View, Sunnyvale, Saratoga, Redwood City, Santa Cruz. Further out by arrangement. The visit fee covers fuel and drive time, so it scales with distance.",
       },
       {
         q: "Do you offer a warranty on repairs?",
-        a: "30 days on the work itself. If the same fault comes back within a month, I'll fix it at no charge. Parts carry their own manufacturer warranty. I don't warranty other shops' work or DIY builds, but I'll give you an honest assessment of what's wrong.",
+        a: "Workmanship is covered for 30 days. If the same fault comes back within a month, I'll fix it at no charge. Parts follow the manufacturer's warranty. There is no warranty on pre-existing damage, another shop's work or DIY builds, but I'll give you an honest assessment of what's wrong.",
       },
       {
         q: "How soon can you come out?",
@@ -1889,6 +1939,9 @@ export const copy = {
     /** Plain-language limit shown next to the search box and on results. */
     possibleNote:
       "Describe what your bike is doing. We'll suggest possible causes, not a confirmed diagnosis.",
+    /** The closing line at the end of every result list, right above the Call / Text / Email row. */
+    askLead:
+      "Still not sure, or not comfortable doing these checks? Call or text (669) 237-3734, or email.",
     examplesLead: "Try one of these",
     examples: [
       "power cuts out over bumps",
@@ -2605,7 +2658,7 @@ export const copy = {
           list: [
             "Stripe: the card, the receipt and the renewal invoices. The payment happens on Stripe's page, so this site never handles a card number.",
             "Cloudflare: hosts the site, and Turnstile checks that a form was sent by a person. That check receives your IP address.",
-            "Google: the web fonts, the optional sign-in for your account page, and the mail relay that sends the shop's own emails. Your browser tells Google its address when it loads a font, which is true of most websites.",
+            "Google: the optional sign-in for your account page, and the mail relay that sends the shop's own emails. The fonts on this site are served from this site itself.",
             "The ZIP lookup: when you type a ZIP on the coverage page, your browser asks zippopotam.us for that town. It is the five digits you typed and nothing about who typed them.",
             "Amazon: only if you click a parts link. Your browser goes to amazon.com carrying the part you searched for.",
             "The free diagnosis: when a sentence you type lands on nothing in this site's own word-matching, that one sentence goes to Cloudflare's Workers AI, which answers with the name of a guide page. Nothing the model writes is ever shown, and the request carries no id, no cookie and no page address. Cloudflare states it does not train on that content and keeps no copy of it once the answer is delivered.",
@@ -2630,6 +2683,7 @@ export const copy = {
             "A review you leave: 180 days at most, and only the newest 300 are kept. Nothing you write is shown to anyone unless I choose to publish it.",
             "Payment records: 400 days, alongside what Stripe keeps on its side.",
             "Daily view counts: 400 days, as totals.",
+            "An instant guess: 14 days, kept as a one-way hash of the sentence and the guide names it picked - never the sentence itself.",
           ],
         },
         {
@@ -2670,7 +2724,8 @@ export const copy = {
           h: "A repair that did not hold",
           p: [
             "Write before booking anything else. Tell me the bike, roughly when the job was, and what it is doing now.",
-            "I do not publish a fixed guarantee, because the honest answer depends on what failed: a re-pinned connector and a pack that was already cooked are not the same conversation. What I will do is look at it again before either of us spends more money, and say plainly if the fault was mine.",
+            "Workmanship is covered for 30 days. If the same fault comes back within a month, I'll fix it at no charge. Parts follow the manufacturer's warranty. There is no warranty on pre-existing damage, another shop's work or DIY builds.",
+            "When a job falls outside that, I will still look at it again before either of us spends more money, and say plainly if the fault was mine.",
             "If a job was never started, you are not billed for it. Time starts on the bike.",
           ],
         },

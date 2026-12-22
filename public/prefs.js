@@ -15,6 +15,8 @@
     var motions = ["full", "calm", "off"];
     root.dataset.motion = motions.indexOf(p.motion) >= 0 ? p.motion : "full";
     root.dataset.quality = p.quality === "low" ? "low" : "high";
+    var texts = ["s", "m", "l"];
+    root.dataset.text = texts.indexOf(p.textSize) >= 0 ? p.textSize : "m";
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", "#08090c");
   } catch (e) {

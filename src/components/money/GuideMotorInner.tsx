@@ -1,11 +1,12 @@
 import { useEffect, useRef } from "react";
 import type { MotorPart } from "./GuideMotor3D";
+import { addStudio, loadGlbParts, type GlbParts } from "../labs/glbParts";
 
 /**
  * The three.js hub-motor cutaway behind GuideMotor3D.
  *
- * Primitives only: one draw group for the shell + magnets, one for the copper windings,
- * one axle and three phase wires. No auto-spin: the motor turns only under the reader's
+ * Uses the same hub-motor model as the tuning lab (scripts/model/build_motors.py), grouped
+ * into windings, shell + magnets, axle and phase wires. No auto-spin: the motor turns only under the reader's
  * pointer or arrow keys. Rendering pauses offscreen and when the tab is hidden, and
  * everything is disposed on unmount. A WebGL failure calls `onFail`, and the wrapper
  * shows its static 2D cutaway instead.
@@ -68,13 +69,18 @@ export default function GuideMotorInner({
 
     void (async () => {
       let T: Three;
+      let parts: GlbParts | null;
       try {
-        T = await import("three");
+        [T, parts] = await Promise.all([import("three"), loadGlbParts("/models/motor-hub.glb")]);
       } catch {
         if (!cancelled) failRef.current();
         return;
       }
       if (cancelled || !hostRef.current) return;
+      if (!parts) {
+        failRef.current();
+        return;
+      }
 
       const canvas = document.createElement("canvas");
       canvas.setAttribute("aria-hidden", "true");
@@ -152,12 +158,6 @@ export default function GuideMotorInner({
       const matWireC = new T.MeshStandardMaterial({ color: 0xe6edf5, roughness: 0.45 });
       const matStand = new T.MeshStandardMaterial({ color: 0x161b23, metalness: 0.5, roughness: 0.6 });
 
-      const groups: Record<MotorPart, import("three").Object3D[]> = {
-        winds: [],
-        shell: [],
-        axle: [],
-        wires: [],
-      };
       const matPart: [import("three").Material, MotorPart][] = [
         [matShell, "shell"],
         [matRim, "shell"],
@@ -177,119 +177,19 @@ export default function GuideMotorInner({
         std.emissiveIntensity = 0;
       }
 
-      /* ---- axle: along X ------------------------------------------------ */
-      const axle = new T.Mesh(track(new T.CylinderGeometry(0.14, 0.14, 4.1, 20)), matAxle);
-      axle.rotation.z = Math.PI / 2;
-      motor.add(axle);
-      groups.axle.push(axle);
-      for (const x of [-1.95, 1.95]) {
-        const nut = new T.Mesh(track(new T.CylinderGeometry(0.24, 0.24, 0.16, 6)), matRim);
-        nut.rotation.z = Math.PI / 2;
-        nut.position.x = x;
-        motor.add(nut);
-        groups.axle.push(nut);
+      /* ---- the motor, turned so its axle runs along X -------------------- */
+      const LOOK: Record<string, import("three").Material> = {
+        axle: matAxle, bearings: matAxle, copper: matCopper, stator: matCore, spider: matCore,
+        magnets: matMagnet, shell: matRim, bolts: matRim, cover: matShell, cover_back: matShell,
+        phase_a: matWireA, phase_b: matWireB, phase_c: matWireC,
+      };
+      const body = new T.Group();
+      body.rotation.y = Math.PI / 2;
+      body.scale.setScalar(3.2);
+      motor.add(body);
+      for (const [key, geo] of Object.entries(parts)) {
+        body.add(new T.Mesh(geo, LOOK[key.split("_").slice(2).join("_")] ?? matCore));
       }
-
-      /* ---- stator core + copper windings ------------------------------- */
-      const core = new T.Mesh(track(new T.CylinderGeometry(0.62, 0.62, 0.86, 32)), matCore);
-      core.rotation.z = Math.PI / 2;
-      motor.add(core);
-      groups.winds.push(core);
-
-      const coilRing = new T.Mesh(track(new T.TorusGeometry(0.92, 0.15, 12, 36)), matCopper);
-      coilRing.rotation.y = Math.PI / 2;
-      motor.add(coilRing);
-      groups.winds.push(coilRing);
-      for (const x of [-0.46, 0.46]) {
-        const endTurn = new T.Mesh(track(new T.TorusGeometry(0.74, 0.11, 10, 30)), matCopper);
-        endTurn.rotation.y = Math.PI / 2;
-        endTurn.position.x = x;
-        motor.add(endTurn);
-        groups.winds.push(endTurn);
-      }
-      const toothGeo = track(new T.BoxGeometry(0.3, 0.52, 0.18));
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2;
-        const tooth = new T.Mesh(toothGeo, matCopper);
-        tooth.position.set(0, Math.cos(a) * 0.86, Math.sin(a) * 0.86);
-        tooth.rotation.x = a;
-        motor.add(tooth);
-        groups.winds.push(tooth);
-      }
-
-      /* ---- rotor shell with magnets inside ----------------------------- */
-      const shellGroup = new T.Group();
-      motor.add(shellGroup);
-      groups.shell.push(shellGroup);
-
-      const shellR = 1.42;
-      for (const x of [-0.66, 0.66]) {
-        const rimRing = new T.Mesh(track(new T.TorusGeometry(shellR, 0.085, 10, 48)), matRim);
-        rimRing.rotation.y = Math.PI / 2;
-        rimRing.position.x = x;
-        shellGroup.add(rimRing);
-      }
-      const backPlate = new T.Mesh(track(new T.CircleGeometry(shellR, 48)), matShell);
-      backPlate.rotation.y = -Math.PI / 2;
-      backPlate.position.x = -0.66;
-      shellGroup.add(backPlate);
-      const frontPlate = new T.Mesh(track(new T.RingGeometry(0.58, shellR, 48)), matShell);
-      frontPlate.rotation.y = Math.PI / 2;
-      frontPlate.position.x = 0.66;
-      shellGroup.add(frontPlate);
-
-      /* Glass-like outer barrel: a transparent cylinder lets the inside stay visible. */
-      const barrelGeo = track(new T.CylinderGeometry(shellR, shellR, 1.32, 48, 1, true));
-      const barrel = new T.Mesh(barrelGeo, matShell);
-      barrel.rotation.z = Math.PI / 2;
-      shellGroup.add(barrel);
-
-      const magnetGeo = track(new T.BoxGeometry(0.86, 0.1, 0.36));
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2;
-        const mag = new T.Mesh(magnetGeo, matMagnet);
-        mag.position.set(0, Math.cos(a) * (shellR - 0.1), Math.sin(a) * (shellR - 0.1));
-        mag.rotation.x = a;
-        shellGroup.add(mag);
-      }
-      /* Cooling ribs outside the shell, kept thin so they read as the motor's skin. */
-      const ribGeo = track(new T.BoxGeometry(1.2, 0.07, 0.16));
-      for (let i = 0; i < 12; i++) {
-        const a = ((i + 0.5) / 12) * Math.PI * 2;
-        const rib = new T.Mesh(ribGeo, matRim);
-        rib.position.set(0, Math.cos(a) * (shellR + 0.05), Math.sin(a) * (shellR + 0.05));
-        rib.rotation.x = a;
-        shellGroup.add(rib);
-      }
-
-      /* ---- three phase wires out of the axle --------------------------- */
-      const wireMats = [matWireA, matWireB, matWireC];
-      const wirePaths = [
-        [
-          new T.Vector3(1.95, 0, 0),
-          new T.Vector3(2.5, -0.05, 0.1),
-          new T.Vector3(2.8, -0.65, 0.35),
-          new T.Vector3(2.9, -1.45, 0.6),
-        ],
-        [
-          new T.Vector3(1.95, 0, 0),
-          new T.Vector3(2.55, -0.1, 0),
-          new T.Vector3(2.95, -0.8, -0.05),
-          new T.Vector3(3.1, -1.5, -0.2),
-        ],
-        [
-          new T.Vector3(1.95, 0, 0),
-          new T.Vector3(2.45, -0.12, -0.12),
-          new T.Vector3(2.65, -0.7, -0.5),
-          new T.Vector3(2.55, -1.35, -0.85),
-        ],
-      ];
-      wirePaths.forEach((pts, i) => {
-        const curve = new T.CatmullRomCurve3(pts);
-        const wire = new T.Mesh(track(new T.TubeGeometry(curve, 22, 0.06, 8, false)), wireMats[i]);
-        motor.add(wire);
-        groups.wires.push(wire);
-      });
 
       /* ---- low stand ---------------------------------------------------- */
       const stand = new T.Mesh(track(new T.CylinderGeometry(0.95, 1.15, 0.14, 28)), matStand);
@@ -448,6 +348,10 @@ export default function GuideMotorInner({
       document.addEventListener("visibilitychange", onVis);
 
       syncMats();
+      const dropStudio = addStudio(T, renderer, scene, 0.7, () => {
+        dirty = true;
+        wake();
+      });
       paint();
       wake();
 
@@ -478,6 +382,8 @@ export default function GuideMotorInner({
         canvas.removeEventListener("pointercancel", onUp);
         stage?.removeEventListener("keydown", onKey);
         if (apiRef.current === api) apiRef.current = null;
+        dropStudio();
+        for (const [m] of matPart) m.dispose();
         for (const d of disposables) d.dispose();
         renderer.dispose();
         if (canvas.parentElement === host) host.removeChild(canvas);

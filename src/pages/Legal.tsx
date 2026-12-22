@@ -102,10 +102,10 @@ export function Legal() {
       </div>
 
       <div className="panel legal-contact" style={{ padding: 16, marginTop: 26, maxWidth: 720 }}>
-        <strong className="t-h3" style={{ fontSize: 15 }}>
+        <strong className="t-h3" style={{ fontSize: "calc(15px * var(--text-scale))" }}>
           {site.brand}
         </strong>
-        <p className="muted" style={{ fontSize: 14, lineHeight: 1.65, margin: "6px 0 0" }}>
+        <p className="muted" style={{ fontSize: "calc(14px * var(--text-scale))", lineHeight: 1.65, margin: "6px 0 0" }}>
           {copy.legal.openLead}{" "}
           <a href={`mailto:${site.contactEmail}`} className="linkish" style={{ color: "var(--volt)" }}>
             {site.contactEmail}

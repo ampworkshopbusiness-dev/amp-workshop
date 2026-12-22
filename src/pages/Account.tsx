@@ -118,8 +118,8 @@ const googleNotice = (outcome: string | null, active: boolean): string => {
  * member-page class for one page's layout, so bespoke spacing lives here - and eleven copies
  * of the same object is what drifts when one of them is tweaked on a phone.
  */
-const bodyText: CSSProperties = { margin: 0, fontSize: 14.4, lineHeight: 1.68 };
-const noteText: CSSProperties = { margin: 0, fontSize: 12.8, lineHeight: 1.6 };
+const bodyText: CSSProperties = { margin: 0, fontSize: "calc(14.4px * var(--text-scale))", lineHeight: 1.68 };
+const noteText: CSSProperties = { margin: 0, fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6 };
 const btnRow: CSSProperties = { display: "flex", gap: 9, flexWrap: "wrap", alignItems: "center" };
 const stack: CSSProperties = { display: "grid", gap: 6 };
 const divider: CSSProperties = { ...stack, borderTop: "1px solid var(--line-soft)", paddingTop: 12 };
@@ -160,7 +160,7 @@ function Block({
       {kicker ? (
         <span className="t-kicker" style={{ "--tone": tone ?? "var(--muted)" } as CSSProperties}>{kicker}</span>
       ) : null}
-      <h2 className="t-h3" style={{ fontSize: 17.5 }}>{title}</h2>
+      <h2 className="t-h3" style={{ fontSize: "calc(17.5px * var(--text-scale))" }}>{title}</h2>
       {children}
     </section>
   );
@@ -170,7 +170,7 @@ function Block({
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div style={divider}>
-      <strong style={{ fontSize: 14 }}>{label}</strong>
+      <strong style={{ fontSize: "calc(14px * var(--text-scale))" }}>{label}</strong>
       {children}
     </div>
   );
@@ -407,7 +407,7 @@ export function Account() {
           <button
             type="button"
             className="btn btn-ghost"
-            style={{ padding: "8px 14px", fontSize: 13 }}
+            style={{ padding: "8px 14px", fontSize: "calc(13px * var(--text-scale))" }}
             disabled={loading}
             onClick={() => void load()}
           >
@@ -442,7 +442,7 @@ export function Account() {
               {planLabel(data.plan)}
             </span>
             {days > 0 && (
-              <span className="muted" style={{ fontSize: 13 }}>
+              <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
                 {days} {days === 1 ? copy.account.daysLeftOne : copy.account.daysLeftMany}
               </span>
             )}
@@ -611,7 +611,7 @@ export function Account() {
              * Once a plan runs, this whole block is gone.
              */
             <div style={{ ...divider, gap: 10 }}>
-              <span className="muted" style={{ fontSize: 12.8 }}>{copy.account.plansLead}</span>
+              <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>{copy.account.plansLead}</span>
               <PlanCards
                 compact
                 configured={data.configured}
@@ -620,7 +620,7 @@ export function Account() {
                 onBuy={(p, consent) => void buy(p, consent)}
               />
               {planError && (
-                <span role="alert" style={{ color: "var(--danger)", fontSize: 13 }}>
+                <span role="alert" style={{ color: "var(--danger)", fontSize: "calc(13px * var(--text-scale))" }}>
                   {planError} <ContactHelp />
                 </span>
               )}

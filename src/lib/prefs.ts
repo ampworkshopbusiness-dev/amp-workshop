@@ -20,6 +20,8 @@ export type AccentId = "blue" | "cyan" | "violet" | "amber" | "rose" | "emerald"
 export type MotionLevel = "full" | "calm" | "off";
 /** 3D and effects quality. Low halves pixel ratio and particle counts. */
 export type QualityLevel = "high" | "low";
+/** Text size: S is the standard size, M is 10% larger, L is 25% larger. */
+export type TextSize = "s" | "m" | "l";
 
 export interface Prefs {
   theme: ThemeMode;
@@ -33,6 +35,7 @@ export interface Prefs {
   volume: number;
   haptics: boolean;
   motion: MotionLevel;
+  textSize: TextSize;
 }
 
 export const STORAGE_KEY = "amp.prefs.v1";
@@ -53,7 +56,14 @@ export const DEFAULTS: Prefs = {
   volume: 0.6,
   haptics: true,
   motion: "full",
+  textSize: "m",
 };
+
+export const TEXTS: { id: TextSize; label: string; note: string }[] = [
+  { id: "s", label: "S", note: "Standard size: body text 16px, helper labels 14px, nothing smaller than 13px." },
+  { id: "m", label: "M", note: "Ten percent larger than S. The default." },
+  { id: "l", label: "L", note: "Twenty-five percent larger. Best for reading on a phone in bright light." },
+];
 
 /**
  * Sound starts off, as the owner's brief asks: nothing plays until the reader turns it
@@ -121,6 +131,7 @@ const readJSON = (raw: string | null): Prefs => {
       volume: Math.min(1, Math.max(0, vol)),
       haptics: typeof p.haptics === "boolean" ? p.haptics : DEFAULTS.haptics,
       motion: MOTIONS.some((m) => m.id === p.motion) ? (p.motion as MotionLevel) : DEFAULTS.motion,
+      textSize: TEXTS.some((t) => t.id === p.textSize) ? (p.textSize as TextSize) : DEFAULTS.textSize,
     };
   } catch {
     // A hand-edited or half-written value should not break the site.
@@ -155,6 +166,7 @@ export function paint(p: Prefs): void {
   root.dataset.accent = p.accent;
   root.dataset.motion = p.motion;
   root.dataset.quality = p.quality;
+  root.dataset.text = p.textSize;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", "#08090c");
 }

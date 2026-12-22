@@ -45,6 +45,53 @@
   align-items: start;
   min-width: 0;
 }
+.mods-previews {
+  min-width: 0;
+}
+.mods-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+.mods-compare-item {
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+.mods-compare-label {
+  margin: 0;
+  text-align: center;
+}
+.mods-compare .emoto3d-stage {
+  aspect-ratio: 4 / 3;
+  min-height: 190px;
+}
+.mods-compare .emoto3d-hint {
+  display: none;
+}
+.mods-build-note {
+  margin: 0;
+}
+@media (max-width: 420px) {
+  .mods-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* When the stock / aero comparison is shown, give the scene rail more width so both bikes
+   stay readable while the compact throttle stays in its own column. */
+@media (min-width: 900px) {
+  .mods-lab.is-comparing .lab-side {
+    grid-template-columns: minmax(0, 0.78fr) minmax(380px, 52%);
+  }
+}
+@media (min-width: 1320px) {
+  .mods-lab.is-comparing .lab-side {
+    grid-template-columns: minmax(0, 0.8fr) minmax(540px, 1.2fr);
+  }
+}
 .mods-throttle-rail {
   min-width: 0;
 }
@@ -97,7 +144,7 @@
   border-radius: 999px;
   background: color-mix(in oklab, var(--panel-2, var(--panel)) 82%, transparent);
   color: var(--text);
-  font-size: var(--fs-meta, 12px);
+  font-size: var(--fs-meta, 13px);
   line-height: 1.3;
 }
 .mods-state b {
@@ -113,4 +160,33 @@
   border-left: 2px solid var(--warn);
   background: color-mix(in oklab, var(--warn) 8%, transparent);
   border-radius: 4px;
+}
+
+/* Each mod row is one dropdown: Off / Stock plus every level, styled like the lab pickers. */
+.lab-mod-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+select.lab-mod-select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: var(--well-deep, var(--panel-2));
+  color: var(--text);
+  border: 1px solid color-mix(in oklab, var(--lab-status, var(--line-strong)) 50%, var(--line));
+  border-radius: var(--radius);
+  font-size: calc(16px * var(--text-scale)); /* iOS stops zooming the viewport at 16px */
+  font-family: inherit;
+  cursor: pointer;
+}
+select.lab-mod-select:focus-visible {
+  outline: 2px solid var(--line-strong);
+  outline-offset: 1px;
+}
+.lab-mod.is-on select.lab-mod-select {
+  color: var(--lab-ink, var(--text));
+  font-weight: 600;
 }

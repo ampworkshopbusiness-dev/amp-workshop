@@ -177,8 +177,8 @@ export function Home() {
         summary: "Rates and fees",
         items: [
           `$${s.hourlyRateUsd} per hour of labor. I send an hours estimate before I start and stop if I go past it.`,
-          `Visit fee: $${s.calloutUsd} minimum, or the trip cost when that is more. It covers the first 30 minutes on site.`,
-          `Parts are at cost with no markup. Paid by ${s.payment.toLowerCase()}.`,
+          `Visit fee: $${s.calloutUsd} minimum, or the trip cost when that is more. Charged once per visit and never for a drop-off; it pays for the trip only, not labor.`,
+          `Parts are at cost with no markup. Paid by ${s.payment}.`,
         ],
       },
     },

@@ -254,7 +254,7 @@ body {
 .t-h1 {
   font-family: var(--font-head);
   font-weight: 700;
-  font-size: clamp(40px, 5vw, 64px);
+  font-size: calc(clamp(40px, 5vw, 64px) * var(--text-scale));
   line-height: 0.98;
   letter-spacing: 0.012em;
   text-wrap: balance;
@@ -262,7 +262,7 @@ body {
 .t-h2 {
   font-family: var(--font-head);
   font-weight: 700;
-  font-size: clamp(28px, 3vw, 40px);
+  font-size: calc(clamp(28px, 3vw, 40px) * var(--text-scale));
   line-height: 1.04;
   letter-spacing: 0.01em;
   text-wrap: balance;
@@ -270,29 +270,29 @@ body {
 .t-h3 {
   font-family: var(--font-head);
   font-weight: 700;
-  font-size: 20px;
+  font-size: calc(20px * var(--text-scale));
   line-height: 1.15;
   letter-spacing: 0.015em;
 }
 .t-lead {
-  font-size: 20px;
+  font-size: calc(20px * var(--text-scale));
   line-height: 1.45;
   max-width: 62ch;
   color: var(--ds-ink-2);
 }
 .t-body {
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale));
   line-height: 1.6;
   max-width: 68ch;
 }
 .t-sm {
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   line-height: 1.55;
 }
 .t-meta,
 .t-kicker {
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -663,7 +663,7 @@ body:has(.nc-stage) .awsh-nav .tab {
   background: transparent;
   color: var(--ds-ink-2);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   letter-spacing: 0;
 }
 body:has(.nc-stage) .awsh-nav .tab:hover {
@@ -755,7 +755,7 @@ body:has(.nc-stage) .awsh-cta {
   min-height: 40px;
   padding: 0 12px;
   color: var(--ds-ink-2);
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   font-weight: 600;
   text-decoration: none;
 }
@@ -771,7 +771,7 @@ body:has(.nc-stage) .awsh-cta {
 .awsh-account-menu-kicker {
   padding: 6px 12px 4px;
   color: var(--ds-muted);
-  font-size: 11px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -813,7 +813,7 @@ body:has(.nc-stage) .awsh-cta {
   border-radius: var(--ds-r-pill);
   background: rgba(12, 14, 18, 0.6);
   color: var(--ds-ink-2);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   text-align: center;
 }
 .nc-h1 {
@@ -939,7 +939,7 @@ body:has(.nc-stage) .awsh-cta {
     min-width: 0;
     flex: 1 1 0;
     padding: 0 12px;
-    font-size: 14px;
+    font-size: calc(14px * var(--text-scale));
     white-space: nowrap;
   }
 }
@@ -1000,7 +1000,7 @@ body:has(.nc-stage) .awsh-cta {
 .ds-ring > span {
   position: relative;
   z-index: 1;
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--ds-ink);
@@ -1025,7 +1025,7 @@ body:has(.nc-stage) .awsh-cta {
 .lab-chip {
   min-height: 36px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
 }
 .lab-chip.is-on {
   background: var(--ds-grad-cta);
@@ -1050,7 +1050,7 @@ body:has(.nc-stage) .awsh-cta {
   flex: 0 0 auto;
   min-height: 32px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   white-space: nowrap;
 }
 
@@ -1118,7 +1118,7 @@ body:has(.nc-stage) .awsh-cta {
   list-style: none;
   color: var(--ds-ink);
   font-weight: 700;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
 }
 .ds-disclosure > summary::-webkit-details-marker {
   display: none;
@@ -1164,7 +1164,7 @@ body:has(.nc-stage) .awsh-cta {
   border-radius: var(--ds-r-pill);
   background: rgba(18, 21, 27, 0.6);
   color: var(--ds-ink-2);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 600;
   cursor: pointer;
 }
@@ -1189,7 +1189,7 @@ body:has(.nc-stage) .awsh-cta {
   border-radius: var(--ds-r-pill);
   background: rgba(18, 21, 27, 0.6);
   color: var(--ds-ink);
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
   font-weight: 700;
   cursor: pointer;
   transition: transform var(--ds-dur-2) var(--ds-ease-spring), box-shadow var(--ds-dur-2) var(--ds-ease-out), background-color var(--ds-dur-2);
@@ -1216,7 +1216,7 @@ body:has(.nc-stage) .awsh-cta {
   border-radius: 10px;
   background: rgba(12, 14, 18, 0.96);
   color: var(--ds-ink);
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   line-height: 1.4;
   box-shadow: var(--ds-glow-soft);
   pointer-events: none;
@@ -1272,7 +1272,7 @@ body:has(.nc-stage) .awsh-cta {
 .lib-likely-name {
   display: block;
   margin: 2px 0 3px;
-  font-size: 15px;
+  font-size: calc(15px * var(--text-scale));
   color: var(--ds-ink);
 }
 .lib-likely p {
@@ -1327,7 +1327,7 @@ body:has(.nc-stage) .awsh-cta {
   color: var(--ds-ink);
   font-family: var(--font-head);
   font-weight: 700;
-  font-size: clamp(20px, 2.5vw, 40px);
+  font-size: calc(clamp(20px, 2.5vw, 40px) * var(--text-scale));
   letter-spacing: 0.02em;
   text-transform: uppercase;
   box-shadow: var(--ds-glow);
@@ -1371,7 +1371,7 @@ body:has(.nc-stage) .awsh-cta {
   box-shadow: var(--ds-glow);
 }
 .sv-intro-copy .t-h1 {
-  font-size: clamp(40px, 6vw, 72px);
+  font-size: calc(clamp(40px, 6vw, 72px) * var(--text-scale));
 }
 .sv-intro-skip {
   position: absolute;
@@ -1383,11 +1383,11 @@ body:has(.nc-stage) .awsh-cta {
   padding: 1px 6px;
   border-radius: 6px;
   background: rgba(3, 19, 28, 0.25);
-  font-size: 11px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
 }
 @media (max-width: 720px) {
-  .sv-sticker { font-size: 20px; padding: 7px 14px; }
+  .sv-sticker { font-size: calc(20px * var(--text-scale)); padding: 7px 14px; }
   .sv-sticker--e, .sv-sticker--f { display: none; }
 }
 
@@ -1419,17 +1419,17 @@ body:has(.nc-stage) .awsh-cta {
   background: var(--ds-grad-cta);
   color: var(--on-volt);
   font-weight: 800;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
 }
 .sv-step strong {
   font-family: var(--font-head);
-  font-size: 20px;
+  font-size: calc(20px * var(--text-scale));
   line-height: 1;
 }
 .sv-step-note {
   margin-left: auto;
   color: var(--ds-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
 }
 @media (max-width: 640px) {
   .sv-steps { grid-template-columns: 1fr; }
@@ -1459,7 +1459,7 @@ body:has(.nc-stage) .awsh-cta {
 .sv-band-line {
   margin: 4px 0 0;
   color: var(--ds-ink-2);
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale));
 }
 .sv-band-more {
   grid-column: 1 / -1;
@@ -1468,7 +1468,7 @@ body:has(.nc-stage) .awsh-cta {
 .sv-band-more > summary {
   min-height: 40px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
 }
 .sv-band-more .ds-disclosure-body {
   padding: 0 12px 12px;
@@ -1500,7 +1500,7 @@ body:has(.nc-stage) .awsh-cta {
 }
 .dx-pack-group {
   color: var(--ds-cyan-hi);
-  font-size: 12px;
+  font-size: calc(13px * var(--text-scale));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -1599,39 +1599,39 @@ textarea::placeholder {
 
 body {
   color: var(--ds-ink);
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale));
   line-height: 1.6;
 }
 
 .t-page,
 .t-h1 {
   font-weight: 700;
-  font-size: clamp(44px, 5.6vw, 74px);
+  font-size: calc(clamp(44px, 5.6vw, 74px) * var(--text-scale));
   line-height: 0.95;
   letter-spacing: -0.005em;
   color: var(--ds-ink);
 }
 .t-h2 {
   font-weight: 700;
-  font-size: clamp(30px, 3.4vw, 46px);
+  font-size: calc(clamp(30px, 3.4vw, 46px) * var(--text-scale));
   line-height: 1;
   letter-spacing: 0;
   color: var(--ds-ink);
 }
 .t-h3 {
   font-weight: 700;
-  font-size: clamp(21px, 1.5vw, 25px);
+  font-size: calc(clamp(21px, 1.5vw, 25px) * var(--text-scale));
   line-height: 1.12;
   letter-spacing: 0.01em;
   color: var(--ds-ink);
 }
 .t-lead {
-  font-size: clamp(19px, 1.35vw, 22px);
+  font-size: calc(clamp(19px, 1.35vw, 22px) * var(--text-scale));
   line-height: 1.45;
   color: var(--ds-ink-2);
 }
 .t-body {
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale));
   line-height: 1.62;
   color: var(--ds-ink-2);
 }

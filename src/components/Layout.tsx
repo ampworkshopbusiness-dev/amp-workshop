@@ -231,7 +231,9 @@ export function Layout({ children }: { children: ReactNode }) {
     };
   }, [pathname]);
 
-  const items = editing ? [...copy.nav.items, copy.nav.dev] : copy.nav.items;
+  /* The editing panel never appears in the nav, signed in or not: the owner opens /dev
+     directly, and a stranger never sees a link to a login they cannot use. */
+  const items = copy.nav.items;
 
   /*
    * One filled button in the header, and it never advertises where the reader already is.
@@ -360,7 +362,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="fx-page amp-main awsh-main">
+      <main id="main" tabIndex={-1} className="fx-page amp-main awsh-main">
         {children}
       </main>
 

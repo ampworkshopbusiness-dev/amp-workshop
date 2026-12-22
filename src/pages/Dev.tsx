@@ -104,7 +104,7 @@ function Notice({ msg }: { msg: { tone: "ok" | "bad" | "muted"; text: string } |
   if (!msg) return null;
   const color = msg.tone === "ok" ? "var(--volt)" : msg.tone === "bad" ? "var(--danger)" : "var(--muted)";
   return (
-    <p style={{ color, fontSize: 13, lineHeight: 1.55, margin: "10px 0 0" }} role="status">
+    <p style={{ color, fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.55, margin: "10px 0 0" }} role="status">
       {msg.text}
     </p>
   );
@@ -149,14 +149,14 @@ function LeafField({ path, value, onChanged }: { path: string; value: Leaf; onCh
   return (
     <div className="panel-flat" style={{ padding: 12, display: "grid", gap: 6 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
-        <strong style={{ fontSize: 13, fontWeight: 660 }}>{leafLabel(path)}</strong>
+        <strong style={{ fontSize: "calc(13px * var(--text-scale))", fontWeight: 660 }}>{leafLabel(path)}</strong>
         {path in getDraft() ? <span className="chip" style={{ color: "var(--volt)" }}>draft</span> : null}
         {differsFromCode ? <span className="chip">published</span> : null}
-        <span className="muted" style={{ fontSize: 11.5, fontFamily: "var(--font-mono)", marginLeft: "auto" }}>
+        <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)", marginLeft: "auto" }}>
           {path}
         </span>
       </div>
-      <span className="muted" style={{ fontSize: 11.5 }}>
+      <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
         {leafPages(path).length ? `shows on ${leafPages(path).join(", ")}` : "site content"}
       </span>
       {long ? (
@@ -182,13 +182,13 @@ function LeafField({ path, value, onChanged }: { path: string; value: Leaf; onCh
       )}
       {differsFromCode ? (
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <span className="muted" style={{ fontSize: 11.5 }}>
+          <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
             code says <code style={{ fontFamily: "var(--font-mono)" }}>{String(original)}</code>
           </span>
           <button
             type="button"
             className="btn btn-ghost"
-            style={{ padding: "5px 10px", fontSize: 12 }}
+            style={{ padding: "5px 10px", fontSize: "calc(13px * var(--text-scale))" }}
             onClick={() => {
               revertToBundled(path);
               setText(String(readPath(path) ?? ""));
@@ -286,8 +286,8 @@ function Gate({ onOpen, note }: { onOpen: () => void; note: string }) {
   return (
     <div className="page-narrow">
       <form onSubmit={submit} className="panel" style={{ padding: 22, display: "grid", gap: 12 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 760, margin: 0, letterSpacing: "-0.025em" }}>Developer panel</h1>
-        <p className="muted" style={{ fontSize: 14, lineHeight: 1.65, margin: 0 }}>
+        <h1 style={{ fontSize: "calc(24px * var(--text-scale))", fontWeight: 760, margin: 0, letterSpacing: "-0.025em" }}>Developer panel</h1>
+        <p className="muted" style={{ fontSize: "calc(14px * var(--text-scale))", lineHeight: 1.65, margin: 0 }}>
           Edit live text, add photos, and queue changes for Qoder from anywhere. Enter the passcode below to open
           the panel.
         </p>
@@ -300,7 +300,7 @@ function Gate({ onOpen, note }: { onOpen: () => void; note: string }) {
           value={pass}
           onChange={(e) => setPass(e.target.value)}
         />
-        {err ? <p style={{ color: "var(--danger)", fontSize: 13, margin: 0 }}>{err}</p> : null}
+        {err ? <p style={{ color: "var(--danger)", fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>{err}</p> : null}
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <button type="submit" className="btn btn-primary" disabled={busy || !pass.trim()}>
             {busy ? "Checking…" : "Open panel"}
@@ -309,15 +309,13 @@ function Gate({ onOpen, note }: { onOpen: () => void; note: string }) {
             View site
           </a>
         </div>
-        <p className="muted" style={{ fontSize: 12, lineHeight: 1.6, margin: "4px 0 0" }}>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "4px 0 0" }}>
           The passcode is checked on the server, not here. A right answer opens a 12-hour session that works on
-          the editing endpoints.
-          {captchaConfigured()
-            ? " A bot check runs before it is accepted; tick the box that appears on screen."
-            : " No bot check is configured on this build, so a wrong passcode is only stopped by the per-address rate limit."}
+          the editing endpoints. Wrong passcodes are rate-limited per address.
+          {captchaConfigured() ? " A bot check also runs before it is accepted; tick the box that appears on screen." : ""}
         </p>
         {offline ? (
-          <p className="muted" style={{ fontSize: 12, lineHeight: 1.6, margin: 0 }}>
+          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
             {offline} Editing and preview still work; publishing needs the functions running.
           </p>
         ) : null}
@@ -404,7 +402,7 @@ function Studio({ onLock }: { onLock: () => void }) {
   return (
     <div className="page">
       <header style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap", marginBottom: 14 }}>
-        <h1 style={{ fontSize: 25, fontWeight: 770, margin: 0, letterSpacing: "-0.025em" }}>Developer panel</h1>
+        <h1 style={{ fontSize: "calc(25px * var(--text-scale))", fontWeight: 770, margin: 0, letterSpacing: "-0.025em" }}>Developer panel</h1>
         <span className="chip" style={{ color: live && live.rev ? "var(--volt)" : "var(--muted)" }}>
           live r{live?.rev ?? 0}
         </span>
@@ -413,7 +411,7 @@ function Studio({ onLock }: { onLock: () => void }) {
             {draftCount} in draft
           </span>
         ) : null}
-        <span className="muted" style={{ fontSize: 12, fontFamily: "var(--font-mono)", marginLeft: "auto" }}>
+        <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)", marginLeft: "auto" }}>
           {pathname}
         </span>
       </header>
@@ -466,7 +464,7 @@ function Studio({ onLock }: { onLock: () => void }) {
             className="btn"
             style={{
               padding: "8px 13px",
-              fontSize: 13,
+              fontSize: "calc(13px * var(--text-scale))",
               background: tab === t.id ? "var(--raise)" : "transparent",
               border: `1px solid ${tab === t.id ? "var(--volt)" : "var(--line)"}`,
               color: tab === t.id ? "var(--text)" : "var(--muted)",
@@ -519,7 +517,7 @@ function Studio({ onLock }: { onLock: () => void }) {
       {tab === "sync" ? <SyncTab live={live} draft={draft} /> : null}
 
       <hr style={{ border: 0, borderTop: "1px solid var(--line-soft)", margin: "28px 0 16px" }} />
-      <p className="muted" style={{ fontSize: 12, lineHeight: 1.65, margin: 0 }}>
+      <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.65, margin: 0 }}>
         Published edits live in KV, not in the repository. The code is the fallback whenever the store is
         empty or unreachable, so keep the two in step from the Sync tab.
       </p>
@@ -534,7 +532,7 @@ function Studio({ onLock }: { onLock: () => void }) {
 function SessionRow({ session }: { session: SessionStatus | null }) {
   if (!session) {
     return (
-      <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.6, margin: 0 }}>
+      <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
         Can&apos;t reach the session endpoint, so this browser can&apos;t tell whether writes are
         authorised. Editing and preview still work locally.
       </p>
@@ -542,7 +540,7 @@ function SessionRow({ session }: { session: SessionStatus | null }) {
   }
   const left = session.expiresAt ? Math.max(0, Math.round((session.expiresAt - Date.now()) / 60_000)) : 0;
   return (
-    <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.6, margin: 0 }}>
+    <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
       {session.signedIn
         ? `Signed in for about ${left >= 60 ? `${Math.round(left / 60)} hours` : `${left} minutes`}. The credential is an ` +
           "httpOnly cookie the page can't read, so there is nothing here to copy out."
@@ -581,16 +579,16 @@ function ContentTab({
           onChange={(e) => setQuery(e.target.value)}
         />
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <label style={{ display: "flex", gap: 7, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
+          <label style={{ display: "flex", gap: 7, alignItems: "center", fontSize: "calc(13px * var(--text-scale))", cursor: "pointer" }}>
             <input type="checkbox" checked={onlyDraft} onChange={(e) => setOnlyDraft(e.target.checked)} />
             Draft changes only
           </label>
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
             showing {shown.length} of {total}
           </span>
         </div>
         {problems.length ? (
-          <p style={{ color: "var(--warn)", fontSize: 12.5, lineHeight: 1.6, margin: 0 }}>
+          <p style={{ color: "var(--warn)", fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
             Content validator reports {problems.length} issue{problems.length === 1 ? "" : "s"} against the
             loaded data: {problems.slice(0, 3).join(" · ")}
             {problems.length > 3 ? " …" : ""}
@@ -602,7 +600,7 @@ function ContentTab({
         <LeafField key={l.path} path={l.path} value={l.value} onChanged={onChanged} />
       ))}
       {!shown.length ? (
-        <p className="muted" style={{ fontSize: 13.5 }}>
+        <p className="muted" style={{ fontSize: "calc(13.5px * var(--text-scale))" }}>
           Nothing matches. Try a phrase you saw on the site, or a prefix like <code>symptoms.4</code>.
         </p>
       ) : null}
@@ -676,8 +674,8 @@ function PhotosTab({ onStaged }: { onStaged: (text: string) => void }) {
   return (
     <div className="panel" style={{ padding: 16, display: "grid", gap: 12 }}>
       <div>
-        <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: "0 0 6px" }}>Put a photo in an existing slot</h2>
-        <p className="muted" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>
+        <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: "0 0 6px" }}>Put a photo in an existing slot</h2>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
           A photo from your phone is downscaled to 1600px and re-encoded before upload, then labelled{" "}
           <code>photo</code> with your own credit. Slots named <code>site › &lt;brand&gt;</code> hold brand
           marks. They keep their <code>logo</code> label and are credited as supplied by you, so a
@@ -691,7 +689,7 @@ function PhotosTab({ onStaged }: { onStaged: (text: string) => void }) {
         type="file"
         accept="image/*"
         capture="environment"
-        style={{ fontSize: 13 }}
+        style={{ fontSize: "calc(13px * var(--text-scale))" }}
         onChange={() => {
           const f = fileRef.current?.files?.[0];
           setMsg(f ? { tone: "ok", text: `${f.name} - ${(f.size / 1024).toFixed(0)} kB on disk.` } : null);
@@ -699,7 +697,7 @@ function PhotosTab({ onStaged }: { onStaged: (text: string) => void }) {
       />
 
       <label style={{ display: "grid", gap: 6 }}>
-        <span style={{ fontSize: 13, fontWeight: 640 }}>Attach to slot</span>
+        <span style={{ fontSize: "calc(13px * var(--text-scale))", fontWeight: 640 }}>Attach to slot</span>
         <select className="field" value={slot} onChange={(e) => setSlot(e.target.value)}>
           <option value="">Choose one of {slots.length} image slots…</option>
           {slots.map((s) => (
@@ -717,7 +715,7 @@ function PhotosTab({ onStaged }: { onStaged: (text: string) => void }) {
             alt="The photo you are about to publish"
             style={{ width: "100%", borderRadius: 12, border: "1px solid var(--line)" }}
           />
-          <p className="muted" style={{ fontSize: 12, margin: 0 }}>Re-encoded to {(bytes / 1024).toFixed(0)} kB.</p>
+          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>Re-encoded to {(bytes / 1024).toFixed(0)} kB.</p>
         </>
       ) : null}
 
@@ -798,13 +796,13 @@ function InboxTab() {
     <div style={{ display: "grid", gap: 12 }}>
       <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: 0 }}>Customer records</h2>
-          <button type="button" className="btn btn-ghost" style={{ padding: "6px 11px", fontSize: 12.5 }} onClick={() => void load()}>
+          <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>Customer records</h2>
+          <button type="button" className="btn btn-ghost" style={{ padding: "6px 11px", fontSize: "calc(13px * var(--text-scale))" }} onClick={() => void load()}>
             Reload
           </button>
-          <span className="muted" style={{ fontSize: 12.5, marginLeft: "auto" }}>{rows.length} total</span>
+          <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", marginLeft: "auto" }}>{rows.length} total</span>
         </div>
-        <p className="muted" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
           Everyone who saved a bike or sent a message. The code opens the same settings on any device - type it
           into the message panel on the live site to ride around in their lab. Records clear out after about
           three months, and you cannot delete one here; the customer deletes it from their own panel.
@@ -813,7 +811,7 @@ function InboxTab() {
       </div>
 
       {!rows.length && (
-        <p className="muted" style={{ fontSize: 13.5 }}>
+        <p className="muted" style={{ fontSize: "calc(13.5px * var(--text-scale))" }}>
           Nothing yet. This stays empty until a reader saves a bike or writes to you.
         </p>
       )}
@@ -828,7 +826,7 @@ function InboxTab() {
                   className="btn"
                   style={{
                     padding: "5px 10px",
-                    fontSize: 13,
+                    fontSize: "calc(13px * var(--text-scale))",
                     fontFamily: "var(--font-mono)",
                     letterSpacing: "0.1em",
                     background: open === r.code ? "var(--raise)" : "var(--well)",
@@ -843,25 +841,25 @@ function InboxTab() {
                     {r.awaiting} awaiting
                   </span>
                 )}
-                <span className="muted" style={{ fontSize: 12.4 }}>
+                <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
                   {new Date(r.updatedAt).toLocaleString()} · {r.messages} message{r.messages === 1 ? "" : "s"}
                   {r.place ? ` · ${r.place}` : ""}
                   {r.labs.length ? ` · labs: ${r.labs.join(", ")}` : ""}
                 </span>
                 {r.email && (
-                  <a href={`mailto:${r.email}`} style={{ color: "var(--volt)", fontSize: 12.8 }}>
+                  <a href={`mailto:${r.email}`} style={{ color: "var(--volt)", fontSize: "calc(13px * var(--text-scale))" }}>
                     {r.email}
                   </a>
                 )}
               </div>
-              <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
+              <p className="muted" style={{ margin: 0, fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.55 }}>
                 {r.preview || <span style={{ opacity: 0.7 }}>No message text - settings only.</span>}
               </p>
               {r.awaiting > 0 && (
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "5px 10px", fontSize: 12.5, justifySelf: "start" }}
+                  style={{ padding: "5px 10px", fontSize: "calc(13px * var(--text-scale))", justifySelf: "start" }}
                   onClick={() => void seen(r.code)}
                 >
                   Mark seen
@@ -874,20 +872,20 @@ function InboxTab() {
 
       {detail && (
         <div className="panel" style={{ padding: 16, display: "grid", gap: 12 }}>
-          <h3 style={{ fontSize: 14.5, fontWeight: 720, margin: 0 }}>Thread {detail.code}</h3>
+          <h3 style={{ fontSize: "calc(14.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>Thread {detail.code}</h3>
           <div style={{ display: "grid", gap: 8 }}>
-            {detail.thread.length === 0 && <p className="muted" style={{ margin: 0, fontSize: 13 }}>No messages.</p>}
+            {detail.thread.length === 0 && <p className="muted" style={{ margin: 0, fontSize: "calc(13px * var(--text-scale))" }}>No messages.</p>}
             {detail.thread.map((m) => (
               <div
                 key={m.id}
                 style={{
                   borderLeft: `2px solid ${m.from === "shop" ? "var(--volt)" : "var(--line-strong)"}`,
                   padding: "2px 0 2px 10px",
-                  fontSize: 13.6,
+                  fontSize: "calc(13.6px * var(--text-scale))",
                   lineHeight: 1.6,
                 }}
               >
-                <span className="muted" style={{ display: "block", fontSize: 11.5, letterSpacing: "0.05em", textTransform: "uppercase" }}>
+                <span className="muted" style={{ display: "block", fontSize: "calc(13px * var(--text-scale))", letterSpacing: "0.05em", textTransform: "uppercase" }}>
                   {m.from === "shop" ? "You" : "Customer"} · {new Date(m.at).toLocaleString()}
                 </span>
                 {m.text}
@@ -895,12 +893,12 @@ function InboxTab() {
             ))}
           </div>
           {Object.keys(detail.bike ?? {}).length > 0 && (
-            <details style={{ fontSize: 13.2 }}>
+            <details style={{ fontSize: "calc(13.2px * var(--text-scale))" }}>
               <summary className="muted" style={{ cursor: "pointer" }}>Their saved lab settings</summary>
               <pre
                 style={{
                   margin: "8px 0 0",
-                  fontSize: 12.2,
+                  fontSize: "calc(13px * var(--text-scale))",
                   lineHeight: 1.55,
                   fontFamily: "var(--font-mono)",
                   background: "var(--well)",
@@ -944,7 +942,7 @@ function RankList({
     <div className="panel" style={{ padding: 16 }}>
       <h3
         style={{
-          fontSize: 12,
+          fontSize: "calc(13px * var(--text-scale))",
           fontWeight: 700,
           letterSpacing: "0.07em",
           textTransform: "uppercase",
@@ -955,7 +953,7 @@ function RankList({
         {title}
       </h3>
       {!rows.length ? (
-        <p className="muted" style={{ fontSize: 13, margin: 0 }}>{empty}</p>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>{empty}</p>
       ) : (
         rows.slice(0, 15).map((row) => (
           <div
@@ -966,7 +964,7 @@ function RankList({
               gap: 10,
               borderTop: "1px solid var(--line-soft)",
               padding: "7px 0",
-              fontSize: 13,
+              fontSize: "calc(13px * var(--text-scale))",
             }}
           >
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={row.name}>
@@ -1023,16 +1021,16 @@ function LogTab() {
   if (!data) {
     return (
       <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
-        <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: 0 }}>Activity log</h2>
+        <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>Activity log</h2>
         {err ? (
           <>
-            <p style={{ color: "var(--danger)", fontSize: 13, margin: 0 }}>{err}</p>
+            <p style={{ color: "var(--danger)", fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>{err}</p>
             <button type="button" className="btn btn-ghost" style={{ justifySelf: "start" }} onClick={load}>
               Retry
             </button>
           </>
         ) : (
-          <p className="muted" style={{ fontSize: 13, margin: 0 }}>{busy ? "Loading…" : "Nothing yet."}</p>
+          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>{busy ? "Loading…" : "Nothing yet."}</p>
         )}
       </div>
     );
@@ -1046,27 +1044,27 @@ function LogTab() {
     <div style={{ display: "grid", gap: 12 }}>
       <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: 0 }}>Activity log</h2>
+          <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>Activity log</h2>
           <button
             type="button"
             className="btn btn-ghost"
-            style={{ padding: "6px 11px", fontSize: 12.5 }}
+            style={{ padding: "6px 11px", fontSize: "calc(13px * var(--text-scale))" }}
             onClick={load}
             disabled={busy}
           >
             {busy ? "Loading…" : "Reload"}
           </button>
-          <span className="muted" style={{ fontSize: 12.5, marginLeft: "auto" }}>
+          <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", marginLeft: "auto" }}>
             {new Date(data.now).toLocaleString()}
           </span>
         </div>
         {!data.configured && (
-          <p style={{ color: "var(--warn)", fontSize: 13, lineHeight: 1.6, margin: 0 }}>
+          <p style={{ color: "var(--warn)", fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
             Stripe is not configured on this deployment. Checkout attempts and paid records will stay empty until
             the keys are added.
           </p>
         )}
-        <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.62, margin: 0 }}>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.62, margin: 0 }}>
           Views are counted once per browser per page per day, so this is reach rather than a hit counter. KV is
           eventually consistent: two simultaneous views can lose one. Stripe is the record for money.
         </p>
@@ -1082,8 +1080,8 @@ function LogTab() {
           { label: "MRR", value: fmtMoney(data.mrr) },
         ].map((s) => (
           <div key={s.label} className="panel-flat" style={{ padding: "12px 14px" }}>
-            <div style={{ fontSize: 20, fontWeight: 750, letterSpacing: "-0.02em", color: "var(--volt)" }}>{s.value}</div>
-            <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>{s.label}</div>
+            <div style={{ fontSize: "calc(20px * var(--text-scale))", fontWeight: 750, letterSpacing: "-0.02em", color: "var(--volt)" }}>{s.value}</div>
+            <div className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", marginTop: 3 }}>{s.label}</div>
           </div>
         ))}
       </div>
@@ -1091,7 +1089,7 @@ function LogTab() {
       <div className="panel" style={{ padding: 16 }}>
         <h3
           style={{
-            fontSize: 12,
+            fontSize: "calc(13px * var(--text-scale))",
             fontWeight: 700,
             letterSpacing: "0.07em",
             textTransform: "uppercase",
@@ -1104,9 +1102,9 @@ function LogTab() {
         <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fill, minmax(76px, 1fr))" }}>
           {data.stats.days.map((d) => (
             <div key={d.day} className="panel-flat" style={{ padding: "7px 8px" }} title={`${d.views} views, ${d.parts} parts clicks, ${d.starts} forms started`}>
-              <div className="muted" style={{ fontSize: 10.5, fontFamily: "var(--font-mono)" }}>{d.day.slice(5)}</div>
-              <div style={{ fontSize: 14, fontWeight: 700 }}>{d.views}</div>
-              <div className="muted" style={{ fontSize: 10.5 }}>{d.parts}p · {d.starts}f</div>
+              <div className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)" }}>{d.day.slice(5)}</div>
+              <div style={{ fontSize: "calc(14px * var(--text-scale))", fontWeight: 700 }}>{d.views}</div>
+              <div className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>{d.parts}p · {d.starts}f</div>
             </div>
           ))}
         </div>
@@ -1120,15 +1118,15 @@ function LogTab() {
       </div>
 
       <div className="panel" style={{ padding: 16 }}>
-        <h3 style={{ fontSize: 15.5, fontWeight: 720, margin: "0 0 6px" }}>
+        <h3 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: "0 0 6px" }}>
           Checkouts ({paid.length} paid of {data.checkouts.length})
         </h3>
-        <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.6, margin: "0 0 10px" }}>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "0 0 10px" }}>
           A row appears when a Stripe Checkout page is opened, before any card is entered. "Abandoned" means the
           session expired without a payment; those are the people who nearly bought.
         </p>
         {!data.checkouts.length ? (
-          <p className="muted" style={{ fontSize: 13, margin: 0 }}>No checkout has been opened yet.</p>
+          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>No checkout has been opened yet.</p>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
             {data.checkouts.map((c) => {
@@ -1139,21 +1137,21 @@ function LogTab() {
                     <span
                       className="chip"
                       style={{
-                        fontSize: 10,
+                        fontSize: "calc(13px * var(--text-scale))",
                         color: c.status === "paid" ? "var(--volt)" : abandoned ? "var(--warn)" : "var(--muted)",
                       }}
                     >
                       {c.status === "paid" ? "paid" : abandoned ? "abandoned" : "opened"}
                     </span>
-                    <strong style={{ fontSize: 13.5 }}>{c.email || "no email yet"}</strong>
-                    <span className="muted" style={{ fontSize: 12.5 }}>
+                    <strong style={{ fontSize: "calc(13.5px * var(--text-scale))" }}>{c.email || "no email yet"}</strong>
+                    <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
                       {c.plan} · {fmtMoney(c.amount ?? 0, c.currency)}
                     </span>
-                    <span className="muted" style={{ fontSize: 11.8, marginLeft: "auto" }}>
+                    <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", marginLeft: "auto" }}>
                       {new Date(c.paidAt ?? c.at).toLocaleString()}
                     </span>
                   </div>
-                  <span className="muted" style={{ fontSize: 11, fontFamily: "var(--font-mono)", wordBreak: "break-all" }}>
+                  <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)", wordBreak: "break-all" }}>
                     {c.id}
                     {c.sub ? ` · ${c.sub}` : ""}
                   </span>
@@ -1165,15 +1163,15 @@ function LogTab() {
       </div>
 
       <div className="panel" style={{ padding: 16 }}>
-        <h3 style={{ fontSize: 15.5, fontWeight: 720, margin: "0 0 6px" }}>
+        <h3 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: "0 0 6px" }}>
           Subscriptions ({live.length} active)
         </h3>
-        <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.6, margin: "0 0 10px" }}>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "0 0 10px" }}>
           Written by the Stripe webhook, so a cancellation or a failed payment appears here even if the member never
           opens the site again.
         </p>
         {!data.subs.length ? (
-          <p className="muted" style={{ fontSize: 13, margin: 0 }}>No subscriptions recorded yet.</p>
+          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>No subscriptions recorded yet.</p>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
             {data.subs.map((s) => (
@@ -1181,20 +1179,20 @@ function LogTab() {
                 <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
                   <span
                     className="chip"
-                    style={{ fontSize: 10, color: s.status === "active" || s.status === "trialing" ? "var(--volt)" : "var(--warn)" }}
+                    style={{ fontSize: "calc(13px * var(--text-scale))", color: s.status === "active" || s.status === "trialing" ? "var(--volt)" : "var(--warn)" }}
                   >
                     {s.status}
                   </span>
-                  <strong style={{ fontSize: 13.5 }}>{s.email || "no email yet"}</strong>
-                  <span className="muted" style={{ fontSize: 12.5 }}>
+                  <strong style={{ fontSize: "calc(13.5px * var(--text-scale))" }}>{s.email || "no email yet"}</strong>
+                  <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
                     {s.plan} · {fmtMoney(s.amount, s.currency)}
                     {s.cancelAtPeriodEnd ? " · cancels at period end" : ""}
                   </span>
-                  <span className="muted" style={{ fontSize: 11.8, marginLeft: "auto" }}>
+                  <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", marginLeft: "auto" }}>
                     {s.periodEnd ? `renews ${new Date(s.periodEnd).toLocaleDateString()}` : "no period end yet"}
                   </span>
                 </div>
-                <span className="muted" style={{ fontSize: 11, fontFamily: "var(--font-mono)", wordBreak: "break-all" }}>
+                <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)", wordBreak: "break-all" }}>
                   {s.id}
                 </span>
               </div>
@@ -1204,27 +1202,27 @@ function LogTab() {
       </div>
 
       <div className="panel" style={{ padding: 16 }}>
-        <h3 style={{ fontSize: 15.5, fontWeight: 720, margin: "0 0 6px" }}>
+        <h3 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: "0 0 6px" }}>
           Repair enquiries ({data.leads.length})
         </h3>
-        <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.6, margin: "0 0 10px" }}>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "0 0 10px" }}>
           Someone who described a bike and left a way to reply. These are the closest thing to an order that has not
           happened yet.
         </p>
         {!data.leads.length ? (
-          <p className="muted" style={{ fontSize: 13, margin: 0 }}>No enquiries yet.</p>
+          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>No enquiries yet.</p>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
             {data.leads.map((lead) => (
               <div key={lead.id} className="panel-flat" style={{ padding: "10px 12px", display: "grid", gap: 4 }}>
                 <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
-                  <a href={`mailto:${lead.contact}`} style={{ color: "var(--volt)", fontSize: 13.5, fontWeight: 650 }}>
+                  <a href={`mailto:${lead.contact}`} style={{ color: "var(--volt)", fontSize: "calc(13.5px * var(--text-scale))", fontWeight: 650 }}>
                     {lead.contact}
                   </a>
-                  <span className="muted" style={{ fontSize: 12.5 }}>
+                  <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
                     {lead.bike || "bike not given"}{lead.zip ? ` · ${lead.zip}` : ""}
                   </span>
-                  <span className="muted" style={{ fontSize: 11.8, marginLeft: "auto" }}>
+                  <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", marginLeft: "auto" }}>
                     {new Date(lead.at).toLocaleString()}
                   </span>
                 </div>
@@ -1234,17 +1232,17 @@ function LogTab() {
                       .split("\n")
                       .filter((line) => line.trim())
                       .map((line, i) => (
-                        <span key={i} className="muted" style={{ fontSize: 12.4, lineHeight: 1.5 }}>
+                        <span key={i} className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.5 }}>
                           {line}
                         </span>
                       ))}
                   </div>
                 )}
                 {lead.page && (
-                  <span className="muted" style={{ fontSize: 11.2, fontFamily: "var(--font-mono)" }}>{lead.page}</span>
+                  <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)" }}>{lead.page}</span>
                 )}
                 {lead.message && (
-                  <p className="muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.58 }}>{lead.message}</p>
+                  <p className="muted" style={{ margin: 0, fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.58 }}>{lead.message}</p>
                 )}
               </div>
             ))}
@@ -1288,8 +1286,8 @@ function TasksTab() {
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
-        <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: 0 }}>Ask Qoder for a change</h2>
-        <p className="muted" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>
+        <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>Ask Qoder for a change</h2>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
           New animations, new sections, or new symptoms - anything needing a component and a build. The request
           carries this address and your staged edits, so the next session starts with them in hand instead of a
           retype.
@@ -1321,7 +1319,7 @@ function TasksTab() {
       <div className="panel" style={{ padding: 16 }}>
         <h3
           style={{
-            fontSize: 12,
+            fontSize: "calc(13px * var(--text-scale))",
             fontWeight: 700,
             letterSpacing: "0.07em",
             textTransform: "uppercase",
@@ -1331,21 +1329,21 @@ function TasksTab() {
         >
           Queue ({tasks.filter((t) => t.status === "open").length} open)
         </h3>
-        {!tasks.length ? <p className="muted" style={{ fontSize: 13, margin: 0 }}>Nothing queued yet.</p> : null}
+        {!tasks.length ? <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>Nothing queued yet.</p> : null}
         {tasks.map((t) => (
           <div key={t.id} style={{ borderTop: "1px solid var(--line-soft)", padding: "10px 0" }}>
             <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 13.8, fontWeight: 660, textDecoration: t.status === "done" ? "line-through" : "none" }}>
+              <strong style={{ fontSize: "calc(13.8px * var(--text-scale))", fontWeight: 660, textDecoration: t.status === "done" ? "line-through" : "none" }}>
                 {t.title}
               </strong>
-              <span className="muted" style={{ fontSize: 11.5, fontFamily: "var(--font-mono)" }}>
+              <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)" }}>
                 {t.page} · {new Date(t.at).toLocaleDateString()}
               </span>
               <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: "calc(13px * var(--text-scale))" }}
                   onClick={() =>
                     updateTask(t.id, { status: t.status === "done" ? "open" : "done" })
                       .then(setTasks)
@@ -1357,7 +1355,7 @@ function TasksTab() {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: "calc(13px * var(--text-scale))" }}
                   onClick={() =>
                     deleteTask(t.id)
                       .then(setTasks)
@@ -1369,7 +1367,7 @@ function TasksTab() {
               </span>
             </div>
             {t.detail ? (
-              <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.6, margin: "5px 0 0" }}>{t.detail}</p>
+              <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "5px 0 0" }}>{t.detail}</p>
             ) : null}
           </div>
         ))}
@@ -1450,8 +1448,8 @@ function SuggestionsTab() {
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <div className="panel" style={{ padding: 16 }}>
-        <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: 0 }}>Suggestions from readers</h2>
-        <p className="muted" style={{ fontSize: 13, lineHeight: 1.62, margin: "7px 0 0" }}>
+        <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>Suggestions from readers</h2>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.62, margin: "7px 0 0" }}>
           Anyone can leave one from the home page - a wrong fact, a missing bike, or a step that read
           badly. Nothing here is published; this tab is the only place a suggestion appears.{" "}
           {fresh.length ? <b style={{ color: "var(--volt)" }}>{fresh.length} unread.</b> : null}
@@ -1460,16 +1458,16 @@ function SuggestionsTab() {
       </div>
 
       <div className="panel" style={{ padding: 16 }}>
-        {!list.length ? <p className="muted" style={{ fontSize: 13, margin: 0 }}>Nothing yet.</p> : null}
+        {!list.length ? <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>Nothing yet.</p> : null}
         {list.map((s) => (
           <div key={s.id} style={{ borderTop: "1px solid var(--line-soft)", padding: "11px 0" }}>
             <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 13.8, fontWeight: 660 }}>{s.kindLabel ?? s.kind}</strong>
-              <span className="muted" style={{ fontSize: 11.5, fontFamily: "var(--font-mono)" }}>
+              <strong style={{ fontSize: "calc(13.8px * var(--text-scale))", fontWeight: 660 }}>{s.kindLabel ?? s.kind}</strong>
+              <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)" }}>
                 {s.page || "-"} · {new Date(s.at).toLocaleDateString()}
               </span>
               {s.status !== "new" ? (
-                <span className="chip" style={{ fontSize: 10 }}>
+                <span className="chip" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
                   {s.status}
                 </span>
               ) : null}
@@ -1477,7 +1475,7 @@ function SuggestionsTab() {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: "calc(13px * var(--text-scale))" }}
                   disabled={busy}
                   onClick={() => setStatus(s, s.status === "kept" ? "new" : "kept")}
                 >
@@ -1486,7 +1484,7 @@ function SuggestionsTab() {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: "calc(13px * var(--text-scale))" }}
                   disabled={busy}
                   onClick={() => setStatus(s, s.status === "done" ? "new" : "done")}
                 >
@@ -1495,7 +1493,7 @@ function SuggestionsTab() {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: "calc(13px * var(--text-scale))" }}
                   disabled={busy}
                   onClick={() => toTask(s)}
                 >
@@ -1504,7 +1502,7 @@ function SuggestionsTab() {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: "calc(13px * var(--text-scale))" }}
                   disabled={busy}
                   onClick={() => remove(s)}
                 >
@@ -1512,11 +1510,11 @@ function SuggestionsTab() {
                 </button>
               </span>
             </div>
-            <p className="muted" style={{ fontSize: 12.9, lineHeight: 1.62, margin: "6px 0 0" }}>
+            <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.62, margin: "6px 0 0" }}>
               {s.text}
             </p>
             {s.email ? (
-              <p className="muted" style={{ fontSize: 12.2, margin: "4px 0 0" }}>
+              <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: "4px 0 0" }}>
                 Reply to: {s.email}
               </p>
             ) : null}
@@ -1603,8 +1601,8 @@ function ReviewsTab() {
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <div className="panel" style={{ padding: 16 }}>
-        <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: 0 }}>Reviews from customers</h2>
-        <p className="muted" style={{ fontSize: 13, lineHeight: 1.62, margin: "7px 0 0" }}>
+        <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>Reviews from customers</h2>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.62, margin: "7px 0 0" }}>
           Anyone can leave one on the reviews page. Nothing here is on the site until it is copied
           into the copy file and published. {fresh.length ? <b style={{ color: "var(--volt)" }}>{fresh.length} unread.</b> : null}
         </p>
@@ -1612,22 +1610,22 @@ function ReviewsTab() {
       </div>
 
       <div className="panel" style={{ padding: 16 }}>
-        {!list.length ? <p className="muted" style={{ fontSize: 13, margin: 0 }}>Nothing yet.</p> : null}
+        {!list.length ? <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>Nothing yet.</p> : null}
         {list.map((r) => (
           <div key={r.id} style={{ borderTop: "1px solid var(--line-soft)", padding: "11px 0" }}>
             <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 13.8, fontWeight: 660 }}>{r.name}</strong>
-              <span style={{ fontSize: 12.5, letterSpacing: "0.1em", color: "var(--volt)" }}>
+              <strong style={{ fontSize: "calc(13.8px * var(--text-scale))", fontWeight: 660 }}>{r.name}</strong>
+              <span style={{ fontSize: "calc(13px * var(--text-scale))", letterSpacing: "0.1em", color: "var(--volt)" }}>
                 {"★".repeat(r.rating)}
-                <span className="muted" style={{ fontSize: 11.5, fontFamily: "var(--font-mono)", letterSpacing: 0 }}>
+                <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)", letterSpacing: 0 }}>
                   {" "}{r.rating}/5
                 </span>
               </span>
-              <span className="muted" style={{ fontSize: 11.5, fontFamily: "var(--font-mono)" }}>
+              <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)" }}>
                 {new Date(r.at).toLocaleDateString()}
               </span>
               {r.status !== "new" ? (
-                <span className="chip" style={{ fontSize: 10 }}>
+                <span className="chip" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
                   {r.status}
                 </span>
               ) : null}
@@ -1635,7 +1633,7 @@ function ReviewsTab() {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: "calc(13px * var(--text-scale))" }}
                   disabled={busy}
                   onClick={() => copyLine(r)}
                 >
@@ -1644,7 +1642,7 @@ function ReviewsTab() {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: "calc(13px * var(--text-scale))" }}
                   disabled={busy}
                   onClick={() => setStatus(r, r.status === "kept" ? "new" : "kept")}
                 >
@@ -1653,7 +1651,7 @@ function ReviewsTab() {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: "calc(13px * var(--text-scale))" }}
                   disabled={busy}
                   onClick={() => setStatus(r, r.status === "done" ? "new" : "done")}
                 >
@@ -1662,7 +1660,7 @@ function ReviewsTab() {
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  style={{ padding: "4px 9px", fontSize: 11.5 }}
+                  style={{ padding: "4px 9px", fontSize: "calc(13px * var(--text-scale))" }}
                   disabled={busy}
                   onClick={() => remove(r)}
                 >
@@ -1670,16 +1668,16 @@ function ReviewsTab() {
                 </button>
               </span>
             </div>
-            <p className="muted" style={{ fontSize: 12.9, lineHeight: 1.62, margin: "6px 0 0" }}>
+            <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.62, margin: "6px 0 0" }}>
               {r.text}
             </p>
             {r.subject ? (
-              <p className="muted" style={{ fontSize: 12.2, margin: "4px 0 0" }}>
+              <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: "4px 0 0" }}>
                 About: {r.subject}
               </p>
             ) : null}
             {r.email ? (
-              <p className="muted" style={{ fontSize: 12.2, margin: "4px 0 0" }}>
+              <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: "4px 0 0" }}>
                 Reply to: {r.email}
               </p>
             ) : null}
@@ -1704,28 +1702,28 @@ function HistoryTab({ live, onDone }: { live: LiveDoc | null; onDone: (text: str
 
   return (
     <div className="panel" style={{ padding: 16 }}>
-      <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: "0 0 6px" }}>Publish history</h2>
-      <p className="muted" style={{ fontSize: 13, lineHeight: 1.6, margin: "0 0 12px" }}>
+      <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: "0 0 6px" }}>Publish history</h2>
+      <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "0 0 12px" }}>
         Every publish archives the document it replaced, so a bad edit goes back with one tap. The last{" "}
         {KEEP_REVISIONS} are kept.
       </p>
-      {err ? <p style={{ color: "var(--danger)", fontSize: 13, margin: "0 0 10px" }}>{err}</p> : null}
-      {!rows && !err ? <p className="muted" style={{ fontSize: 13 }}>Loading…</p> : null}
-      {rows?.length === 0 ? <p className="muted" style={{ fontSize: 13 }}>Nothing archived yet - publish once and it appears here.</p> : null}
+      {err ? <p style={{ color: "var(--danger)", fontSize: "calc(13px * var(--text-scale))", margin: "0 0 10px" }}>{err}</p> : null}
+      {!rows && !err ? <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>Loading…</p> : null}
+      {rows?.length === 0 ? <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>Nothing archived yet - publish once and it appears here.</p> : null}
       {rows?.map((r) => (
         <div
           key={r.rev}
           style={{ display: "flex", gap: 10, alignItems: "center", borderTop: "1px solid var(--line-soft)", padding: "9px 0", flexWrap: "wrap" }}
         >
-          <span style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, color: "var(--volt)" }}>r{r.rev}</span>
-          <span className="muted" style={{ fontSize: 12.5 }}>
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: "calc(13px * var(--text-scale))", color: "var(--volt)" }}>r{r.rev}</span>
+          <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
             {new Date(r.at).toLocaleString()} · {r.count} fields
           </span>
-          <span style={{ fontSize: 12.8 }}>{r.note}</span>
+          <span style={{ fontSize: "calc(13px * var(--text-scale))" }}>{r.note}</span>
           <button
             type="button"
             className="btn btn-ghost"
-            style={{ padding: "5px 11px", fontSize: 12, marginLeft: "auto" }}
+            style={{ padding: "5px 11px", fontSize: "calc(13px * var(--text-scale))", marginLeft: "auto" }}
             onClick={() =>
               rollback(r.rev)
                 .then((doc) => onDone(`Rolled back. Now serving r${doc.rev}, which holds the content of r${r.rev}.`))
@@ -1750,8 +1748,8 @@ function SyncTab({ live, draft }: { live: LiveDoc | null; draft: Patches }) {
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <div className="panel" style={{ padding: 16 }}>
-        <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: "0 0 6px" }}>Fold edits back into the code</h2>
-        <p className="muted" style={{ fontSize: 13, lineHeight: 1.6, margin: "0 0 12px" }}>
+        <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: "0 0 6px" }}>Fold edits back into the code</h2>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "0 0 12px" }}>
           KV holds the overlay; the repository holds the base. They drift on purpose - but a rebuild resets
           to the base, so send this to Qoder and the values land in the data files too.
         </p>
@@ -1791,7 +1789,7 @@ function SyncTab({ live, draft }: { live: LiveDoc | null; draft: Patches }) {
             borderRadius: 10,
             padding: 12,
             fontFamily: "var(--font-mono)",
-            fontSize: 11.5,
+            fontSize: "calc(13px * var(--text-scale))",
             lineHeight: 1.55,
             whiteSpace: "pre-wrap",
             wordBreak: "break-word",
@@ -1802,20 +1800,20 @@ function SyncTab({ live, draft }: { live: LiveDoc | null; draft: Patches }) {
       </div>
 
       <div className="panel" style={{ padding: 16 }}>
-        <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: "0 0 10px" }}>
+        <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: "0 0 10px" }}>
           Currently published ({Object.keys(live?.patches ?? {}).length})
         </h2>
         {!Object.keys(live?.patches ?? {}).length ? (
-          <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>
             Nothing - the site is serving exactly what the code contains.
           </p>
         ) : null}
         {Object.entries(live?.patches ?? {}).map(([path, value]) => (
           <div key={path} style={{ borderTop: "1px solid var(--line-soft)", padding: "8px 0" }}>
-            <span className="muted" style={{ fontSize: 11.5, fontFamily: "var(--font-mono)" }}>
+            <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)" }}>
               {path}
             </span>
-            <p style={{ fontSize: 13.2, margin: "3px 0 0" }}>{String(value)}</p>
+            <p style={{ fontSize: "calc(13.2px * var(--text-scale))", margin: "3px 0 0" }}>{String(value)}</p>
           </div>
         ))}
       </div>

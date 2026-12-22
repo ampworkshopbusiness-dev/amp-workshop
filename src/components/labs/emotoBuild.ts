@@ -16,7 +16,7 @@
  * the front end steers about Y through `frontSteer`.
  */
 import type * as THREE from "three";
-import { startUltraBeeUpgrade } from "./ultraBee";
+import { startUltraBeeUpgrade, type UltraBeeControls } from "./ultraBee";
 import { BUILD_DEFAULTS, planBuild, type BuildChoices, type BuildPlan } from "../../lib/buildModel";
 import {
   bikeColors,
@@ -75,6 +75,8 @@ export interface BuiltBike {
   fairMedium: THREE.Group;
   fairHeavy: THREE.Group;
   shuntMat: THREE.Material;
+  /** Brake input 0..1: squeezes the real bike's silver brake levers when attached. */
+  setBrake(brake: number): void;
   /** Rear axle x in canonical units (negative). Ride uses this for its pivot offset. */
   rearAxleX: number;
   frontAxleX: number;
@@ -106,7 +108,9 @@ export function resolveBikeParts(choicesIn?: BuildChoices): {
   color: BikeColorChoice;
 } {
   const choices: BuildChoices = { ...BUILD_DEFAULTS, frameId: "dirt", ...(choicesIn ?? {}) };
-  if (!frames.some((f) => f.id === choices.frameId)) choices.frameId = "dirt";
+  /* Retired frames (Mini-bike, Fat tire) keep their compatible parts and show on the
+     one selectable Light Bee-style dirt / e-moto frame. */
+  if (choices.frameId !== "dirt") choices.frameId = "dirt";
   if (!tireTreads.some((t) => t.id === choices.treadId)) choices.treadId = DEFAULT_TREAD_ID;
   if (!bikeColors.some((c) => c.id === choices.colorId)) choices.colorId = DEFAULT_BIKE_COLOR_ID;
   const plan = planBuild(choices);
@@ -584,7 +588,6 @@ export function buildBikeModel(
     }
     tube([BB[0], BB[1], -0.06], [BB[0], BB[1], 0.06], 0.026, frameDark, frameG); // bottom bracket
     xCyl(0.036, 0.1, frameDark, BB[0], BB[1], 0, frameG, 14); // crank spindle
-    box(0.06, 0.02, 0.24, frameDark, -0.1, 0.46, 0, frameG).rotation.x = 0.2; // kickstand mount
     /* Seat post and saddle. */
     tube(subframeTop, [-0.32, 1.08, 0], 0.018, frameDark, frameG);
     const saddle = box(0.3, 0.05, 0.135, seatMat, -0.34, 1.11, 0, frameG);
@@ -680,7 +683,7 @@ export function buildBikeModel(
   }
   void subframeTop;
 
-  /* Stem, bar, grips, levers, display and headlight (common to every frame). */
+  /* Stem, bar, grips, levers and display (common to every frame). */
   tube([headTop[0], headTop[1], 0], [headTop[0] - 0.018, headTop[1] + 0.085, 0], 0.018, frameDark, frameG);
   tube(
     [headTop[0] - 0.018, headTop[1] + 0.085, -0.3],
@@ -709,20 +712,19 @@ export function buildBikeModel(
       6,
     );
   }
-  /* Flat display and small headlight lens. */
+  /* Flat display (black housing, distinct screen). No headlight. */
   box(0.085, 0.05, 0.13, seatMat, headTop[0] + 0.025, headTop[1] + 0.122, 0, frameG);
   box(0.01, 0.03, 0.095, headMat, headTop[0] + 0.07, headTop[1] + 0.122, 0, frameG);
   /* Control cables from the bars down the steering head. */
   tube([headTop[0] + 0.05, headTop[1] + 0.075, 0.12], [headTop[0] - 0.02, headTop[1] - 0.06, 0.11], 0.006, frameDark, frameG, 5);
   tube([headTop[0] + 0.05, headTop[1] + 0.075, -0.12], [headTop[0] - 0.02, headTop[1] - 0.06, -0.11], 0.006, frameDark, frameG, 5);
 
-  /* Headlight / number plate and fork shrouds (stock removable parts for the mods lab). */
+  /* Black number plate and fork shrouds (stock removable parts for the mods lab). */
   {
     const hx = headBot[0] + 0.095;
     const hy = headBot[1] + 0.1;
-    const plate = box(0.03, 0.16, 0.19, frameMat, hx, hy + 0.02, 0, fairMedium);
+    const plate = box(0.03, 0.16, 0.19, seatMat, hx, hy + 0.02, 0, fairMedium);
     plate.rotation.z = -0.2;
-    box(0.018, 0.07, 0.11, headMat, hx + 0.025, hy + 0.02, 0, fairMedium).rotation.z = -0.2;
     for (const z of [-0.115, 0.115]) {
       /* Slim side shrouds hugging the frame instead of a flat square plate. */
       const shroud = box(0.16, 0.2, 0.02, frameMat, headBot[0] - 0.2, headBot[1] + 0.02, z, fairMedium);
@@ -956,6 +958,8 @@ export function buildBikeModel(
   );
 
   let disposed = false;
+  let brakeValue = 0;
+  let brakeFn: ((v: number) => void) | null = null;
   const dispose = () => {
     disposed = true;
     for (const g of geometries) g.dispose();
@@ -982,6 +986,10 @@ export function buildBikeModel(
       isDisposed: () => disposed,
       trackGeometry: (g) => geometries.push(g),
       mats,
+      registerControls: (c: UltraBeeControls) => {
+        brakeFn = c.setBrake;
+        c.setBrake(brakeValue);
+      },
     }).catch(() => {
       /* keep the procedural bike if the real asset cannot be attached */
     });
@@ -996,6 +1004,10 @@ export function buildBikeModel(
     fairMedium,
     fairHeavy,
     shuntMat,
+    setBrake: (v: number) => {
+      brakeValue = clamp(v, 0, 1);
+      brakeFn?.(brakeValue);
+    },
     rearAxleX: rearX,
     frontAxleX: frontX,
     wheelRadius: wheelY,

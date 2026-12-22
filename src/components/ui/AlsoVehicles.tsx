@@ -35,7 +35,7 @@ export function VehicleChips({ tone }: { tone?: string }) {
           className="chip"
           style={
             {
-              fontSize: 12.5,
+              fontSize: "calc(13px * var(--text-scale))",
               textTransform: "none",
               letterSpacing: "0.01em",
               padding: "5px 10px",

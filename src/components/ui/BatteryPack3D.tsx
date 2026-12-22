@@ -9,7 +9,10 @@
  * Rules kept here:
  *  - `three` is loaded with a dynamic import inside the effect, so it never lands in the
  *    shell chunk and never runs during prerender.
- *  - Nothing is fetched: enclosure, cells, bus bars, BMS and handle are primitives.
+ *  - No model file: the grid has to follow any series / parallel count, so it is built here.
+ *  - The wiring is real. Neighbouring groups stand opposite ways up, each nickel plate joins
+ *    one group's plus to the next group's minus, and the plates alternate top / bottom. A
+ *    strip running straight down the pack would be a dead short, so never draw one.
  *  - The scene runs one rAF loop only while on screen and the tab is visible, and paints a
  *    single static frame under reduced motion / motion off / calm.
  *  - Surfaces are neutral; the active theme accent (preset-aware tokens) carries highlights.
@@ -18,6 +21,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "../../styles/battery3d.css";
 import { clamp, webglSupported } from "../labs/webgl";
+import { addStudio } from "../labs/glbParts";
 
 type Three = typeof import("three");
 
@@ -91,7 +95,7 @@ function layoutOf(seriesIn: number, parallelIn: number): Layout {
   const boxW = gridW + 0.7;
   const boxD = gridD + 0.7;
   const boxH = CELL_H + 0.5;
-  const baseDist = CAM_BASE * Math.max(1, boxW / 6.9, boxD / 2.3);
+  const baseDist = CAM_BASE * Math.max(1, (boxW + 1.1) / 6.9, boxD / 2.3); // the plug sticks out past the case
   return { series, parallel, cells: series * parallel, pitchX, pitchZ, cellR, gridW, gridD, boxW, boxD, boxH, baseDist };
 }
 
@@ -212,7 +216,7 @@ function mount(
   scene.add(pack);
 
   /* ---- lights (neutral white + accent glow) --------------------------- */
-  scene.add(new T.HemisphereLight(0xdfe8ff, 0x05070b, 1.25));
+  scene.add(new T.HemisphereLight(0xdfe8ff, 0x05070b, 0.8));
   const key = new T.DirectionalLight(0xffffff, 2.0);
   key.position.set(5, 8, 6);
   scene.add(key);
@@ -226,15 +230,22 @@ function mount(
   /* ---- materials ------------------------------------------------------ */
   const matCell = new T.MeshStandardMaterial({
     color: 0x2a3646,
-    metalness: 0.6,
-    roughness: 0.32,
+    metalness: 0.1,
+    roughness: 0.36,
     emissive: new T.Color(accentColor),
-    emissiveIntensity: 0.12,
+    emissiveIntensity: 0.16,
   });
   const matRing = new T.MeshBasicMaterial({ color: accentHi });
   const matSteel = new T.MeshStandardMaterial({ color: 0xa9b6c8, metalness: 0.9, roughness: 0.24 });
   const matDark = new T.MeshStandardMaterial({ color: 0x10151d, metalness: 0.45, roughness: 0.5 });
   const matFrame = new T.MeshStandardMaterial({ color: 0x3a4759, metalness: 0.65, roughness: 0.35 });
+  const matNickel = new T.MeshStandardMaterial({ color: 0xa8a49a, metalness: 0.95, roughness: 0.38 });
+  const matWrap = new T.MeshStandardMaterial({ color: 0xe9edf2, metalness: 0, roughness: 0.6 });
+  const matHolder = new T.MeshStandardMaterial({ color: 0x171b21, metalness: 0.05, roughness: 0.7 });
+  const matPcb = new T.MeshStandardMaterial({ color: 0x14532f, metalness: 0.15, roughness: 0.45 });
+  const matPlus = new T.MeshStandardMaterial({ color: 0xc23329, metalness: 0.05, roughness: 0.45 });
+  const matMinus = new T.MeshStandardMaterial({ color: 0x14171b, metalness: 0.05, roughness: 0.5 });
+  const matPlug = new T.MeshStandardMaterial({ color: 0xe0b11c, metalness: 0.05, roughness: 0.45 });
   const matShell = new T.MeshStandardMaterial({
     color: new T.Color(accentColor),
     transparent: true,
@@ -245,7 +256,6 @@ function mount(
     side: T.DoubleSide,
   });
   const matEdge = new T.LineBasicMaterial({ color: new T.Color(accentColor), transparent: true, opacity: 0.55 });
-  const matTrace = new T.MeshBasicMaterial({ color: accentHi });
   const matGlow = new T.MeshBasicMaterial({
     color: new T.Color(accentHi),
     transparent: true,
@@ -270,14 +280,24 @@ function mount(
   });
 
   /* ---- unit geometries + instanced cells (one draw call each) --------- */
-  const cellGeo = new T.CylinderGeometry(1, 1, 1, seg, 1, false);
+  /* One cell, 1 unit tall and 1 unit in radius, plus end up: the printed sleeve with its
+     crimp groove, the bare metal ends (raised button on plus, flat can on minus), and the
+     white insulator that keeps the button away from the can. */
+  const turn = (pts: [number, number][]) => new T.LatheGeometry(pts.map(([r, y]) => new T.Vector2(r, y)), seg);
+  const cellGeo = turn([[0.93, -0.5], [0.985, -0.494], [1, -0.48], [1, 0.4], [0.94, 0.415], [0.94, 0.43], [1, 0.445], [1, 0.49], [0.95, 0.5], [0.82, 0.5]]);
   const cells = new T.InstancedMesh(cellGeo, matCell, MAX_CELLS);
   cells.frustumCulled = false;
   cells.count = 0;
-  const ringGeo = new T.CylinderGeometry(1, 1, 1, seg, 1, false);
-  const rings = new T.InstancedMesh(ringGeo, matRing, MAX_CELLS);
-  rings.frustumCulled = false;
-  rings.count = 0;
+  const endGeo = turn([[0, -0.502], [0.94, -0.5], [0.94, -0.49], [0, -0.49], [0, 0.49], [0.5, 0.49], [0.5, 0.52], [0.44, 0.528], [0, 0.528]]);
+  const ends = new T.InstancedMesh(endGeo, matSteel, MAX_CELLS);
+  const insGeo = new T.RingGeometry(0.5, 0.86, seg);
+  insGeo.rotateX(-Math.PI / 2);
+  insGeo.translate(0, 0.503, 0);
+  const insulators = new T.InstancedMesh(insGeo, matWrap, MAX_CELLS);
+  for (const m of [ends, insulators]) {
+    m.frustumCulled = false;
+    m.count = 0;
+  }
   const unitBoxGeo = new T.BoxGeometry(1, 1, 1);
   const shellGeo = new T.EdgesGeometry(unitBoxGeo);
   const shell = new T.Mesh(unitBoxGeo, matShell);
@@ -288,9 +308,15 @@ function mount(
   const frameX2 = new T.Mesh(unitBoxGeo, matFrame);
   const frameZ1 = new T.Mesh(unitBoxGeo, matFrame);
   const frameZ2 = new T.Mesh(unitBoxGeo, matFrame);
-  const topBars = Array.from({ length: MAX_PARALLEL }, () => new T.Mesh(unitBoxGeo, matSteel));
-  const bottomBars = Array.from({ length: Math.ceil(MAX_PARALLEL / 2) }, () => new T.Mesh(unitBoxGeo, matSteel));
-  pack.add(cells, rings, shell, edges, tray, frameX1, frameX2, frameZ1, frameZ2, ...topBars, ...bottomBars);
+  const holders = [0, 1].map(() => new T.Mesh(unitBoxGeo, matHolder));
+  /* Nickel plates: at most one more than half the groups on each end, plus the two ends. */
+  const plates = new T.InstancedMesh(unitBoxGeo, matNickel, MAX_SERIES + 2);
+  const weldGeo = new T.CylinderGeometry(0.022, 0.022, 0.01, 6);
+  const welds = new T.InstancedMesh(weldGeo, matFrame, high ? MAX_CELLS * 4 : 0);
+  const taps = new T.InstancedMesh(unitBoxGeo, matWrap, MAX_SERIES + 1);
+  for (const m of [plates, welds, taps]) m.frustumCulled = false;
+  const wiring = new T.Group();
+  pack.add(cells, ends, insulators, shell, edges, tray, frameX1, frameX2, frameZ1, frameZ2, ...holders, plates, welds, taps, wiring);
 
   const glowGeo = new T.CylinderGeometry(1, 1, 1, seg, 1, true);
   const highlightMesh = new T.InstancedMesh(glowGeo, matGlow, MAX_CELLS);
@@ -303,25 +329,28 @@ function mount(
 
   /* ---- BMS board, terminals, handle ----------------------------------- */
   const bms = new T.Group();
-  const board = new T.Mesh(new T.BoxGeometry(1.3, 0.05, 1.4), matDark);
-  bms.add(board);
-  for (let i = 0; i < 3; i++) {
-    const trace = new T.Mesh(new T.BoxGeometry(0.9 - i * 0.16, 0.02, 0.05), matTrace);
-    trace.position.set(-0.08, 0.035, -0.4 + i * 0.34);
-    bms.add(trace);
+  const part = (w: number, h: number, d: number, m: import("three").Material, x: number, y: number, z: number) => {
+    const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+    mesh.position.set(x, y, z);
+    bms.add(mesh);
+    return mesh;
+  };
+  part(1.1, 0.045, 1.5, matPcb, 0, 0, 0);
+  for (let i = 0; i < 8; i++) {
+    /* Two rows of power MOSFETs: charge and discharge switches. */
+    const z = -0.52 + (i % 4) * 0.2;
+    const x = i < 4 ? -0.12 : 0.2;
+    part(0.17, 0.05, 0.14, matMinus, x, 0.05, z);
+    part(0.06, 0.02, 0.14, matSteel, x + 0.11, 0.035, z);
   }
-  const chip = new T.Mesh(new T.BoxGeometry(0.34, 0.06, 0.34), matFrame);
-  chip.position.set(0.3, 0.05, 0.32);
-  bms.add(chip);
-  const led = new T.Mesh(new T.SphereGeometry(0.05, 10, 8), matRing);
-  led.position.set(-0.46, 0.06, 0.5);
+  for (let i = 0; i < 3; i++) part(0.09, 0.04, 0.22, matSteel, 0.44, 0.045, -0.46 + i * 0.26); // current-sense shunts
+  part(0.26, 0.05, 0.26, matMinus, 0.12, 0.05, 0.42); // controller chip
+  part(0.14, 0.12, 1.2, matWrap, -0.44, 0.08, 0); // balance connector
+  part(0.12, 0.02, 0.16, matNickel, 0.44, 0.035, 0.42); // P- pad
+  const led = new T.Mesh(new T.SphereGeometry(0.035, 10, 8), matRing);
+  led.position.set(0.34, 0.05, 0.64);
   bms.add(led);
   pack.add(bms);
-
-  const termGeo = new T.CylinderGeometry(0.09, 0.09, 0.3, 12);
-  const termA = new T.Mesh(termGeo, matRing);
-  const termB = new T.Mesh(termGeo, matSteel);
-  pack.add(termA, termB);
 
   const handle = new T.Group();
   const postGeo = new T.CylinderGeometry(0.05, 0.05, 0.9, 10);
@@ -378,15 +407,91 @@ function mount(
   };
 
   const buildCells = () => {
-    cells.count = lay.cells;
-    rings.count = lay.cells;
+    for (const m of [cells, ends, insulators]) m.count = lay.cells;
     for (let i = 0; i < lay.cells; i++) {
       const [x, y, z] = cellPos(i);
-      setInstance(cells, i, x, y, z, lay.cellR, CELL_H, lay.cellR);
-      setInstance(rings, i, x, y + CELL_H / 2 + 0.02, z, lay.cellR * 0.98, 0.04, lay.cellR * 0.98);
+      /* Even groups stand plus-up, odd groups plus-down. */
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(Math.floor(i / lay.parallel) % 2 ? Math.PI : 0, 0, 0);
+      dummy.scale.set(lay.cellR, CELL_H, lay.cellR);
+      dummy.updateMatrix();
+      for (const m of [cells, ends, insulators]) m.setMatrixAt(i, dummy.matrix);
     }
-    cells.instanceMatrix.needsUpdate = true;
-    rings.instanceMatrix.needsUpdate = true;
+    for (const m of [cells, ends, insulators]) {
+      m.instanceMatrix.needsUpdate = true;
+      m.computeBoundingSphere();
+    }
+  };
+
+  const groupX = (g: number) => (g - (lay.series - 1) / 2) * lay.pitchX;
+  const PLATE_Y = CELL_H / 2 + 0.055;
+
+  /** Nickel, spot welds, balance taps and the main leads for the current layout. */
+  const buildWiring = () => {
+    const S = lay.series;
+    const depth = Math.max(lay.cellR * 1.3, (lay.parallel - 1) * lay.pitchZ + lay.cellR * 1.3);
+    let n = 0;
+    /* Junction j sits between group j-1 and group j; 0 and S are the pack's own ends. */
+    for (let j = 0; j <= S; j++) {
+      const side = j % 2 ? 1 : -1; // group 0's minus is underneath, so odd junctions are on top
+      const a = Math.max(0, j - 1);
+      const b = Math.min(S - 1, j);
+      const w = (b - a) * lay.pitchX + lay.cellR * 1.3;
+      setInstance(plates, n++, (groupX(a) + groupX(b)) / 2, side * PLATE_Y, 0, w, 0.022, depth);
+      /* Balance tap: a short lead off each junction, up to the loom along the top edge. */
+      const zEdge = depth / 2 + 0.03;
+      const yTop = CELL_H / 2 + 0.16;
+      const x = j === 0 ? groupX(0) : j === S ? groupX(S - 1) : (groupX(a) + groupX(b)) / 2;
+      const y0 = side * PLATE_Y;
+      setInstance(taps, j, x, (y0 + yTop) / 2, zEdge, 0.022, yTop - y0, 0.022);
+    }
+    plates.count = n;
+    plates.instanceMatrix.needsUpdate = true;
+    taps.count = S + 1;
+    taps.instanceMatrix.needsUpdate = true;
+    if (high) {
+      let k = 0;
+      for (let i = 0; i < lay.cells; i++) {
+        const [x, , z] = cellPos(i);
+        for (const side of [-1, 1]) {
+          for (const d of [-0.07, 0.07]) setInstance(welds, k++, x + d, side * (PLATE_Y + 0.013), z, 1, 1, 1);
+        }
+      }
+      welds.count = k;
+      welds.instanceMatrix.needsUpdate = true;
+    }
+
+    for (const old of [...wiring.children]) {
+      wiring.remove(old);
+      (old as import("three").Mesh).geometry.dispose();
+    }
+    const lead = (pts: [number, number, number][], r: number, m: import("three").Material) => {
+      const curve = new T.CatmullRomCurve3(pts.map((q) => new T.Vector3(...q)));
+      wiring.add(new T.Mesh(new T.TubeGeometry(curve, high ? 32 : 16, r, high ? 10 : 6, false), m));
+    };
+    const block = (w: number, h: number, d: number, m: import("three").Material, x: number, y: number, z: number) => {
+      const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), m);
+      mesh.position.set(x, y, z);
+      wiring.add(mesh);
+    };
+    const zLoom = depth / 2 + 0.03;
+    const yLoom = CELL_H / 2 + 0.16;
+    const bx = bms.position.x;
+    const by = bms.position.y;
+    const right = lay.gridW / 2;
+    /* Loom: collects the balance leads along the edge and turns in to the BMS connector. */
+    lead([[-right, yLoom, zLoom], [bx - 0.62, yLoom, zLoom], [bx - 0.5, by + 0.04, zLoom * 0.6], [bx - 0.45, by + 0.1, 0.2]], 0.035, matWrap);
+    /* B-: group 0's minus, underneath, runs back under the lid to the BMS. */
+    const left = groupX(0) - lay.cellR - 0.06;
+    lead([[groupX(0), -PLATE_Y, -depth / 2 + 0.05], [left, -PLATE_Y + 0.1, -depth / 2], [left, yLoom, -depth / 2], [left + 0.4, yLoom + 0.06, -depth / 2], [bx - 0.7, yLoom + 0.06, -depth / 2], [bx - 0.3, by + 0.05, -0.62]], 0.05, matMinus);
+    /* Main leads out of the case to the plug: red straight from the last plus, black from P-. */
+    const plugX = lay.boxW / 2 + 0.42;
+    const plusSide = lay.series % 2 ? 1 : -1;
+    lead([[groupX(S - 1), plusSide * PLATE_Y, -0.1], [right + 0.12, plusSide * (PLATE_Y - 0.12), -0.13], [lay.boxW / 2 + 0.2, 0.22, -0.13], [plugX, 0.12, -0.13]], 0.055, matPlus);
+    lead([[bx + 0.44, by + 0.05, 0.42], [right + 0.14, by - 0.12, 0.3], [lay.boxW / 2 + 0.2, 0.24, 0.13], [plugX, 0.12, 0.13]], 0.055, matMinus);
+    block(0.3, 0.24, 0.52, matPlug, plugX + 0.15, 0.12, 0);
+    block(0.2, 0.17, 0.42, matPlug, plugX + 0.4, 0.12, 0);
+    for (const z of [-0.1, 0.1]) block(0.06, 0.08, 0.08, matNickel, plugX + 0.5, 0.12, z);
   };
 
   const buildEnclosure = () => {
@@ -403,23 +508,13 @@ function mount(
     frameZ1.position.set(-lay.boxW / 2, topY, 0);
     frameZ2.scale.set(0.09, 0.06, lay.boxD + 0.04);
     frameZ2.position.set(lay.boxW / 2, topY, 0);
-    const busLen = Math.max(0.22, lay.gridW + 0.34);
-    topBars.forEach((bar, p) => {
-      bar.visible = p < lay.parallel;
-      if (!bar.visible) return;
-      bar.scale.set(busLen, 0.035, 0.07);
-      bar.position.set(0, CELL_H / 2 + 0.08, (p - (lay.parallel - 1) / 2) * lay.pitchZ);
+    const block = [(lay.series - 1) * lay.pitchX + lay.cellR * 2 + 0.05, (lay.parallel - 1) * lay.pitchZ + lay.cellR * 2 + 0.05];
+    holders.forEach((h, i) => {
+      h.scale.set(block[0], 0.13, block[1]);
+      h.position.set(0, (i ? 1 : -1) * (CELL_H / 2 - 0.14), 0);
     });
-    bottomBars.forEach((bar, k) => {
-      const p = k * 2;
-      bar.visible = p < lay.parallel;
-      if (!bar.visible) return;
-      bar.scale.set(busLen, 0.035, 0.07);
-      bar.position.set(0, -CELL_H / 2 - 0.03, (p - (lay.parallel - 1) / 2) * lay.pitchZ);
-    });
-    bms.position.set(lay.gridW / 2 - 0.85, CELL_H / 2 + 0.34, 0);
-    termA.position.set(lay.gridW / 2 + 0.18, CELL_H / 2 + 0.02, 0.36);
-    termB.position.set(lay.gridW / 2 + 0.18, CELL_H / 2 + 0.02, -0.36);
+    bms.position.set(lay.gridW / 2 - 0.62, CELL_H / 2 + 0.2, 0);
+    buildWiring();
     handle.position.set(-lay.gridW / 2 - 0.2, 0, 0);
   };
 
@@ -694,7 +789,6 @@ function mount(
           matRing.color.copy(hi);
           matShell.color.copy(a);
           matEdge.color.copy(a);
-          matTrace.color.copy(hi);
           matGlow.color.copy(hi);
           matSelect.color.copy(soft);
           matFloor.color.copy(a);
@@ -710,6 +804,7 @@ function mount(
   buildCells();
   buildEnclosure();
   applyHighlight(initial.highlight);
+  const dropStudio = addStudio(T, renderer, scene, 0.8, () => paint());
   resize();
   paint();
   kick();
@@ -742,6 +837,7 @@ function mount(
     mq.removeEventListener("change", onMq);
     mo?.disconnect();
     accentWatch?.disconnect();
+    dropStudio();
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);
@@ -755,7 +851,7 @@ function mount(
       if (mesh.geometry) mesh.geometry.dispose();
     });
     shellGeo.dispose();
-    for (const m of [matCell, matRing, matSteel, matDark, matFrame, matShell, matEdge, matTrace, matGlow, matSelect, matFloor]) {
+    for (const m of [matCell, matRing, matSteel, matDark, matFrame, matShell, matEdge, matNickel, matWrap, matHolder, matPcb, matPlus, matMinus, matPlug, matGlow, matSelect, matFloor]) {
       m.dispose();
     }
     renderer.dispose();

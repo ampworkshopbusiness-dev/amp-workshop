@@ -1,8 +1,10 @@
 /**
- * Motor3D — a compact outrunner motor for Tune for Speed.
+ * Motor3D — the cutaway motor for Tune for Speed and Current Limits.
  *
- * The rotor shell spins on the throttle grip; the copper windings and the phase wires
- * stay still inside it. `three` loads lazily, the loop pauses off-screen and in a
+ * Two real layouts, picked by the selected motor kit: a mid-drive (magnets turn INSIDE the
+ * wound stator and drive a sprocket) and a hub motor (magnets and shell turn AROUND the
+ * stator, which is fixed to the axle). Built by scripts/model/build_motors.py; mesh names
+ * say what spins (`_rot_`) and what stays still (`_fix_`). `three` loads lazily, the loop pauses off-screen and in a
  * hidden tab, reduced motion holds a single pose, and a failed WebGL context falls
  * back to a flat 2D drawing. No exhaust, no combustion: it is an electric motor.
  */
@@ -11,6 +13,7 @@ import "../../styles/emoto.css";
 import { clamp, prefersStill, readAccentColors, watchAccent, webglSupported, type AccentColors, type LabQuality } from "./webgl";
 import { controllerFinish, motorFinish } from "./emotoBuild";
 import { controllers, motorKits } from "../../data/builds";
+import { addStudio, loadGlbParts, type GlbParts } from "./glbParts";
 
 type Three = typeof import("three");
 import type * as THREE from "three";
@@ -26,13 +29,10 @@ export interface Motor3DProps {
   controllerId?: string;
 }
 
-const hashStr = (s: string) => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0) / 4294967295;
+/** Which cutaway a motor kit shows. No kit selected means the mid-drive. */
+const layoutOf = (motorId?: string): "mid" | "hub" => {
+  const kit = motorKits.find((k) => k.id === motorId);
+  return kit && kit.kind !== "mid" ? "hub" : "mid";
 };
 
 /** Flat 2D motor: shell, copper windings, shaft. Shown when WebGL is unavailable. */
@@ -87,7 +87,8 @@ function mount(
   quality: LabQuality,
   initialSpin: number,
   handleRef: { current: Handle | null },
-  hardware: { motorId?: string; controllerId?: string } = {},
+  hardware: { motorId?: string; controllerId?: string },
+  parts: GlbParts,
 ): () => void {
   const high = quality === "high";
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 1.8 : 1));
@@ -97,7 +98,7 @@ function mount(
 
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(32, 16 / 9, 0.1, 40);
-  scene.add(new T.HemisphereLight(0xdfe8ff, 0x05070b, 1.2));
+  scene.add(new T.HemisphereLight(0xdfe8ff, 0x05070b, 0.6));
   const sun = new T.DirectionalLight(0xffffff, 2.0);
   sun.position.set(2.8, 4.6, 3.8);
   scene.add(sun);
@@ -108,118 +109,60 @@ function mount(
   const accentState: AccentColors = readAccentColors();
   const accentCol = (kind: "accent" | "hi" | "soft") =>
     new T.Color(kind === "hi" ? accentState.hi : kind === "soft" ? accentState.soft : accentState.accent);
-  const accentLight = new T.PointLight(accentCol("accent"), 14, 8, 2);
+  const accentLight = new T.PointLight(accentCol("accent"), 5, 8, 2);
   accentLight.position.set(-1.4, 1.4, 2.0);
   scene.add(accentLight);
 
   const accentRefs: { mat: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial; kind: "accent" | "hi" | "soft" }[] = [];
-  const mkAccent = (kind: "accent" | "hi" | "soft", opts: THREE.MeshStandardMaterialParameters = {}) => {
-    const c = accentCol(kind);
-    const m = new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.3, ...opts });
-    accentRefs.push({ mat: m, kind });
+  const mats: THREE.MeshStandardMaterial[] = [];
+  const mk = (color: number, metalness: number, roughness: number) => {
+    const m = new T.MeshStandardMaterial({ color, metalness, roughness });
+    mats.push(m);
     return m;
   };
-
-  const shellMat = new T.MeshStandardMaterial({ color: 0x39465a, metalness: 0.82, roughness: 0.28 });
-  const shellInnerMat = new T.MeshStandardMaterial({ color: 0x1a2230, metalness: 0.5, roughness: 0.5, side: T.DoubleSide });
-  const steelMat = new T.MeshStandardMaterial({ color: 0x8d9aad, metalness: 0.9, roughness: 0.25 });
-  const darkMat = new T.MeshStandardMaterial({ color: 0x11161f, metalness: 0.4, roughness: 0.6 });
-  const copperMat = new T.MeshStandardMaterial({ color: 0xc98752, metalness: 0.78, roughness: 0.35, emissive: 0x4a2410, emissiveIntensity: 0.35 });
-  const accentMat = mkAccent("accent");
-  const hiMat = mkAccent("hi");
-  const softMat = mkAccent("soft");
-
-  const up = new T.Vector3(0, 1, 0);
-  const tube = (a: [number, number, number], b: [number, number, number], r: number, m: THREE.Material, parent: THREE.Object3D) => {
-    const va = new T.Vector3(...a);
-    const vb = new T.Vector3(...b);
-    const dir = new T.Vector3().subVectors(vb, va);
-    const len = dir.length();
-    const mesh = new T.Mesh(new T.CylinderGeometry(r, r, len, 10), m);
-    mesh.position.copy(va).addScaledVector(dir, 0.5);
-    mesh.quaternion.setFromUnitVectors(up, dir.normalize());
-    parent.add(mesh);
-    return mesh;
+  const selKit = motorKits.find((k) => k.id === hardware.motorId);
+  /* The brand finish goes on the outer case only; everything inside keeps its real metal. */
+  const brandMat = mk(selKit ? motorFinish(selKit.brand, selKit.kind) : 0x39465a, 0.6, 0.38);
+  const steelMat = mk(0xc6cdd5, 0.95, 0.26);
+  const alloyMat = mk(0x8f98a3, 0.88, 0.4);
+  const ironMat = mk(0x565e68, 0.7, 0.5);
+  const magnetMat = mk(0xaeb6bf, 0.95, 0.2);
+  const copperMat = mk(0xc8733a, 0.95, 0.32);
+  const darkMat = mk(0x1a1f26, 0.5, 0.5);
+  const phaseMats = { a: mk(0xd9a01f, 0.05, 0.5), b: mk(0x3d9a58, 0.05, 0.5), c: mk(0x2f6fc0, 0.05, 0.5) };
+  const LOOK: Record<string, THREE.Material> = {
+    case: brandMat, cover: brandMat, cover_back: brandMat, terminal_box: darkMat,
+    shell: alloyMat, spider: alloyMat, core: ironMat, stator: ironMat, copper: copperMat, magnets: magnetMat,
+    bolts: steelMat, shaft: steelMat, axle: steelMat, sprocket: steelMat, bearings: steelMat,
+    phase_a: phaseMats.a, phase_b: phaseMats.b, phase_c: phaseMats.c,
   };
 
-  /* The motor axle runs along X; rotor spins round X. */
+  /* The model turns about its own z axis; the stage shows that axis running left to right,
+     with the cut-open quarter facing the reader. */
+  const layout = layoutOf(hardware.motorId);
   const motorG = new T.Group();
-  motorG.position.y = 0.44;
+  motorG.position.y = layout === "hub" ? 0.49 : 0.45;
+  motorG.rotation.y = -Math.PI / 2;
   scene.add(motorG);
-  /* Selected hardware: shell finish follows the motor brand and the shell size follows
-     the kit family (a mid-drive can vs a hub can), never the wattage rating alone. */
-  const selKit = motorKits.find((k) => k.id === hardware.motorId);
-  if (selKit) {
-    shellMat.color.setHex(motorFinish(selKit.brand, selKit.kind));
-    const sizeK = (selKit.kind === "mid" ? 0.95 : 0.87) + hashStr(selKit.id) * 0.13;
-    motorG.scale.setScalar(sizeK);
-  }
-
-  /* Stator: core, windings, shaft, phase wires. */
-  const core = new T.Mesh(new T.CylinderGeometry(0.2, 0.2, 0.24, 20), darkMat);
-  core.rotation.z = Math.PI / 2;
-  motorG.add(core);
-  const coilGeo = new T.TorusGeometry(0.255, 0.05, 8, 14, Math.PI * 0.72);
-  for (let i = 0; i < 6; i++) {
-    const coil = new T.Mesh(coilGeo, copperMat);
-    coil.rotation.y = Math.PI / 2;
-    coil.rotation.x = (i / 6) * Math.PI * 2 + 0.3;
-    motorG.add(coil);
-  }
-  const shaft = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 1.0, 14), steelMat);
-  shaft.rotation.z = Math.PI / 2;
-  motorG.add(shaft);
-  const shaftCap = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 0.07, 14), hiMat);
-  shaftCap.rotation.z = Math.PI / 2;
-  shaftCap.position.x = 0.47;
-  motorG.add(shaftCap);
-  /* phase wires leaving the windings to the right */
-  tube([0.02, 0.26, 0.14], [0.44, 0.34, 0.22], 0.022, accentMat, motorG);
-  tube([0.02, 0.25, -0.02], [0.46, 0.3, -0.08], 0.022, copperMat, motorG);
-  tube([0.02, 0.2, -0.17], [0.42, 0.22, -0.26], 0.022, softMat, motorG);
-
-  /* Rotor: open-ended shell with an end bell and cooling fins; carries the magnets. */
   const rotor = new T.Group();
   motorG.add(rotor);
-  const shell = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.46, high ? 26 : 16, 1, true), shellMat);
-  shell.rotation.z = Math.PI / 2;
-  shell.position.x = -0.02;
-  rotor.add(shell);
-  const shellIn = new T.Mesh(new T.CylinderGeometry(0.4, 0.4, 0.44, high ? 26 : 16, 1, true), shellInnerMat);
-  shellIn.rotation.z = Math.PI / 2;
-  shellIn.position.x = -0.02;
-  rotor.add(shellIn);
-  const bell = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.05, high ? 26 : 16), shellMat);
-  bell.rotation.z = Math.PI / 2;
-  bell.position.x = -0.27;
-  rotor.add(bell);
-  const hubCap = new T.Mesh(new T.CylinderGeometry(0.12, 0.15, 0.07, 16), darkMat);
-  hubCap.rotation.z = Math.PI / 2;
-  hubCap.position.x = -0.3;
-  rotor.add(hubCap);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const fin = new T.Mesh(new T.BoxGeometry(0.05, 0.3, 0.03), shellMat);
-    fin.position.set(-0.27, Math.sin(a + Math.PI / 8) * 0.255, Math.cos(a + Math.PI / 8) * 0.255);
-    fin.rotation.x = -(a + Math.PI / 8) + Math.PI / 2;
-    rotor.add(fin);
-  }
-  const frontRing = new T.Mesh(new T.TorusGeometry(0.39, 0.022, 8, high ? 30 : 18), hiMat);
-  frontRing.rotation.y = Math.PI / 2;
-  frontRing.position.x = 0.215;
-  rotor.add(frontRing);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    const mag = new T.Mesh(new T.BoxGeometry(0.3, 0.1, 0.035), accentMat);
-    mag.position.set(-0.03, Math.sin(a) * 0.36, Math.cos(a) * 0.36);
-    mag.rotation.x = -a + Math.PI / 2;
-    rotor.add(mag);
+  for (const [key, geo] of Object.entries(parts)) {
+    const [, moves, ...rest] = key.split("_");
+    const mesh = new T.Mesh(geo, LOOK[rest.join("_")] ?? darkMat);
+    (moves === "rot" ? rotor : motorG).add(mesh);
   }
 
-  /* Mount plinth + ground ring. */
-  const plinth = new T.Mesh(new T.BoxGeometry(0.7, 0.08, 0.5), darkMat);
-  plinth.position.y = -0.33;
-  motorG.add(plinth);
+  /* Ground ring, and the axle stand a loose hub motor needs. */
+  if (layout === "hub") {
+    for (const x of [-0.275, 0.275]) {
+      const post = new T.Mesh(new T.BoxGeometry(0.035, 0.46, 0.1), darkMat);
+      post.position.set(x, 0.25, 0);
+      scene.add(post);
+      const foot = new T.Mesh(new T.BoxGeometry(0.06, 0.03, 0.5), darkMat);
+      foot.position.set(x, 0.035, 0);
+      scene.add(foot);
+    }
+  }
   const ground = new T.Mesh(
     new T.CircleGeometry(1.15, 40),
     new T.MeshBasicMaterial({ color: 0x05070b, transparent: true, opacity: 0.55, depthWrite: false }),
@@ -245,7 +188,8 @@ function mount(
     const lenK = clamp(0.84 + ((selCtrl.batteryAmps - 30) / 450) * 0.36, 0.84, 1.2);
     const depK = clamp(0.9 + ((selCtrl.phaseAmps - 60) / 500) * 0.2, 0.9, 1.12);
     const ctrlG = new T.Group();
-    ctrlG.position.set(-0.46, -0.16, 0.34);
+    /* On the bench where the three phase leads land. */
+    ctrlG.position.set(0, 0.13, layout === "hub" ? -0.78 : -0.84);
     const body = new T.Mesh(new T.BoxGeometry(0.5 * lenK, 0.2 * depK, 0.26), cMat);
     ctrlG.add(body);
     const cap = new T.Mesh(new T.BoxGeometry(0.04, 0.16 * depK, 0.22), darkMat);
@@ -264,7 +208,7 @@ function mount(
   let spinTarget = clamp(initialSpin, 0, 100);
   let spinCur = spinTarget / 100;
   let angle = -spinCur * 0.6;
-  let yaw = 0.52;
+  let yaw = -0.86;
   let pitch = 0.3;
   let visible = true;
   let raf = 0;
@@ -274,8 +218,8 @@ function mount(
   let lastX = 0;
   let lastY = 0;
 
-  const target = new T.Vector3(0, 0.16, 0);
-  const radius = 2.6;
+  const target = new T.Vector3(0, 0.43, -0.08);
+  const radius = 2.45;
   const applyCamera = () => {
     const cp = Math.cos(pitch);
     camera.position.set(
@@ -287,7 +231,7 @@ function mount(
   };
 
   const paint = () => {
-    rotor.rotation.x = angle;
+    rotor.rotation.z = angle;
     applyCamera();
     renderer.render(scene, camera);
   };
@@ -354,7 +298,7 @@ function mount(
     const dy = e.clientY - lastY;
     lastX = e.clientX;
     lastY = e.clientY;
-    yaw = clamp(yaw - dx * 0.008, 0.1, 1.35);
+    yaw = clamp(yaw - dx * 0.008, -1.45, 0.4);
     pitch = clamp(pitch + dy * 0.005, 0.06, 0.7);
     paint();
   };
@@ -368,8 +312,8 @@ function mount(
   };
   const onKey = (e: KeyboardEvent) => {
     let used = true;
-    if (e.key === "ArrowLeft") yaw = clamp(yaw + 0.12, 0.1, 1.35);
-    else if (e.key === "ArrowRight") yaw = clamp(yaw - 0.12, 0.1, 1.35);
+    if (e.key === "ArrowLeft") yaw = clamp(yaw + 0.12, -1.45, 0.4);
+    else if (e.key === "ArrowRight") yaw = clamp(yaw - 0.12, -1.45, 0.4);
     else if (e.key === "ArrowUp") pitch = clamp(pitch + 0.06, 0.06, 0.7);
     else if (e.key === "ArrowDown") pitch = clamp(pitch - 0.06, 0.06, 0.7);
     else used = false;
@@ -442,6 +386,8 @@ function mount(
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resize()) : null;
   ro?.observe(stage);
 
+  const dropStudio = addStudio(T, renderer, scene, 1.5, () => paint());
+
   resize();
   paint();
   kick();
@@ -465,6 +411,7 @@ function mount(
     mq.removeEventListener("change", onMq);
     moMotion?.disconnect();
     unwatchAccent();
+    dropStudio();
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);
@@ -475,8 +422,7 @@ function mount(
       const mesh = obj as import("three").Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
     });
-    const mats = new Set<THREE.Material>([shellMat, shellInnerMat, steelMat, darkMat, copperMat, accentMat, hiMat, softMat, ringMat, ...extraMats]);
-    mats.forEach((m) => m.dispose());
+    for (const m of [...mats, ringMat, ...extraMats]) m.dispose();
     (ground.material as THREE.Material).dispose();
     ring.geometry.dispose();
     ground.geometry.dispose();
@@ -505,13 +451,18 @@ export function Motor3D({ spin = 0, quality = "high", label = "3D electric motor
     let cleanup: (() => void) | null = null;
     void (async () => {
       let T: Three;
+      let parts: GlbParts | null;
       try {
-        T = await import("three");
+        [T, parts] = await Promise.all([import("three"), loadGlbParts(`/models/motor-${layoutOf(motorId)}.glb`)]);
       } catch {
         if (!cancelled) setFallback(true);
         return;
       }
       if (cancelled) return;
+      if (!parts) {
+        setFallback(true);
+        return;
+      }
       let renderer: import("three").WebGLRenderer;
       try {
         renderer = new T.WebGLRenderer({
@@ -529,7 +480,7 @@ export function Motor3D({ spin = 0, quality = "high", label = "3D electric motor
         return;
       }
       try {
-        cleanup = mount(T, renderer, stage, canvas, quality, spinRef.current, handleRef, { motorId, controllerId });
+        cleanup = mount(T, renderer, stage, canvas, quality, spinRef.current, handleRef, { motorId, controllerId }, parts);
       } catch {
         try {
           renderer.dispose();

@@ -1,0 +1,90 @@
+--- a/src/ride/city/traffic.ts
++++ b/src/ride/city/traffic.ts
+@@ -750,29 +750,47 @@
+      constraint on every movement step. Two vehicles keep at least 2 x POSE_MARGIN apart. */
+   const POSE_MARGIN = 0.12;
+   const tmpPose = { x: 0, y: 0, z: 0, yaw: 0 };
+-  const axisOfYaw = (yaw: number) => {
+-    const hx = Math.cos(yaw);
+-    const hz = -Math.sin(yaw);
+-    return { hx, hz, sx: -hz, sz: hx };
+-  };
+-  const obbHit = (
+-    ax: number, az: number, ayaw: number, ahl: number, ahw: number,
+-    bx: number, bz: number, byaw: number, bhl: number, bhw: number,
++  /* Oriented-box overlap on unit axes (hx, hz) and (sx, sz) = (-hz, hx). No allocations:
++     the candidate axes are computed once per query and the other box reuses the unit
++     heading every vehicle already stores (v.hx, v.hz). */
++  const obbHitAxes = (
++    ax: number, az: number, ahx: number, ahz: number, ahl: number, ahw: number,
++    bx: number, bz: number, bhx: number, bhz: number, bhl: number, bhw: number,
+     margin: number,
+   ): boolean => {
+-    const A = axisOfYaw(ayaw);
+-    const B = axisOfYaw(byaw);
+     const dx = bx - ax;
+     const dz = bz - az;
+-    const rA = Math.hypot(ahl + margin, ahw + margin);
+-    const rB = Math.hypot(bhl + margin, bhw + margin);
+-    if (dx * dx + dz * dz > (rA + rB) * (rA + rB)) return false;
+-    const test = (ux: number, uz: number): boolean => {
+-      const ra = (ahl + margin) * Math.abs(A.hx * ux + A.hz * uz) + (ahw + margin) * Math.abs(A.sx * ux + A.sz * uz);
+-      const rb = (bhl + margin) * Math.abs(B.hx * ux + B.hz * uz) + (bhw + margin) * Math.abs(B.sx * ux + B.sz * uz);
+-      return ra + rb > Math.abs(dx * ux + dz * uz);
+-    };
+-    return test(A.hx, A.hz) && test(A.sx, A.sz) && test(B.hx, B.hz) && test(B.sx, B.sz);
++    const aml = ahl + margin;
++    const amw = ahw + margin;
++    const bml = bhl + margin;
++    const bmw = bhw + margin;
++    /* Cheap circle reject first: (l + w) bounds the box radius without a square root. */
++    const rr = aml + amw + bml + bmw;
++    if (dx * dx + dz * dz > rr * rr) return false;
++    const asx = -ahz;
++    const asz = ahx;
++    const bsx = -bhz;
++    const bsz = bhx;
++    /* Axis A.h */
++    let dist = Math.abs(dx * ahx + dz * ahz);
++    let ra = aml;
++    let rb = bml * Math.abs(bhx * ahx + bhz * ahz) + bmw * Math.abs(bsx * ahx + bsz * ahz);
++    if (ra + rb <= dist) return false;
++    /* Axis A.s */
++    dist = Math.abs(dx * asx + dz * asz);
++    ra = amw;
++    rb = bml * Math.abs(bhx * asx + bhz * asz) + bmw * Math.abs(bsx * asx + bsz * asz);
++    if (ra + rb <= dist) return false;
++    /* Axis B.h */
++    dist = Math.abs(dx * bhx + dz * bhz);
++    rb = bml;
++    ra = aml * Math.abs(ahx * bhx + ahz * bhz) + amw * Math.abs(asx * bhx + asz * bhz);
++    if (ra + rb <= dist) return false;
++    /* Axis B.s */
++    dist = Math.abs(dx * bsx + dz * bsz);
++    rb = bmw;
++    ra = aml * Math.abs(ahx * bsx + ahz * bsz) + amw * Math.abs(asx * bsx + asz * bsz);
++    return ra + rb > dist;
+   };
+   /* Vehicles more than a deck height apart are on different layers (overpass over street). */
+   const LAYER_SEP = 2.2;
+@@ -781,10 +799,18 @@
+     x: number, y: number, z: number, yaw: number, hl: number, hw: number,
+     margin = POSE_MARGIN,
+   ): boolean => {
+-    for (const o of vehicles) {
++    const ahx = Math.cos(yaw);
++    const ahz = -Math.sin(yaw);
++    const reach = hl + hw + margin;
++    for (let i = 0; i < vehicles.length; i++) {
++      const o = vehicles[i];
+       if (o === self || o.parked) continue;
+       if (Math.abs(o.py - y) > LAYER_SEP) continue;
+-      if (obbHit(x, z, yaw, hl, hw, o.px, o.pz, o.yaw, o.halfLen, o.radius, margin)) return false;
++      const dx = o.px - x;
++      const dz = o.pz - z;
++      const rr = reach + o.halfLen + o.radius;
++      if (dx * dx + dz * dz > rr * rr) continue;
++      if (obbHitAxes(x, z, ahx, ahz, hl, hw, o.px, o.pz, o.hx, o.hz, o.halfLen, o.radius, margin)) return false;
+     }
+     return true;
+   };

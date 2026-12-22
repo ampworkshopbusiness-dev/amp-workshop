@@ -46,7 +46,7 @@ export function Stamps() {
         <p className="t-lead" style={{ marginTop: 10 }}>
           {copy.stamps.lead}
         </p>
-        <p className="muted" style={{ margin: "10px 0 0", fontSize: 13.8, lineHeight: 1.65, maxWidth: "64ch" }}>
+        <p className="muted" style={{ margin: "10px 0 0", fontSize: "calc(13.8px * var(--text-scale))", lineHeight: 1.65, maxWidth: "64ch" }}>
           {fromPasses ? copy.stamps.fromPassesBody : copy.stamps.arrivedBody}
         </p>
         {/* Whichever page they came from is the first way back, and the other one stays in reach. */}

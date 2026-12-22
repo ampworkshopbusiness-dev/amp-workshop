@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useBike } from "./customer";
+import { useEntitlement } from "../components/money/PremiumGate";
 import { BUILD_DEFAULTS, type BuildChoices } from "./buildModel";
 import {
   batteryPacks,
@@ -64,13 +65,10 @@ const num = (raw: LabRecord, key: string, fallback: number): number =>
  * a valid stored frame is kept exactly as saved and is never overwritten by the default.
  */
 export function choicesFromRecord(raw: LabRecord): BuildChoices {
-  const frameId = (() => {
-    const v = raw?.frameId;
-    if (typeof v === "string" && frames.some((f) => f.id === v)) return v;
-    /* The lab used to pin every build to the dirt/e-moto frame, so that is the right
-       default for an old save that predates the frame picker. */
-    return "dirt";
-  })();
+  /* Only the Dirt / e-moto frame is offered now. An old save that used the retired
+     Mini-bike or Fat tire frame keeps every compatible part and reads on the dirt frame;
+     the stored record is never rewritten here. */
+  const frameId = "dirt";
   const treadId = (() => {
     const v = raw?.treadId;
     if (typeof v === "string" && tireTreads.some((t) => t.id === v)) return v;
@@ -125,9 +123,17 @@ export function buildFromLabs(labs: Record<string, Record<string, string | numbe
   return savedBuildFromChoices(choicesFromRecord(raw), hasBuild);
 }
 
+/* Frame colour is a member entitlement (see BuildLab). A device that once stored a member
+   colour shows and launches the default finish while it is not a member. */
+function lockFrame(saved: SavedBuild, unlocked: boolean): SavedBuild {
+  if (unlocked || saved.choices.colorId === DEFAULT_BIKE_COLOR_ID) return saved;
+  return savedBuildFromChoices({ ...saved.choices, colorId: DEFAULT_BIKE_COLOR_ID }, saved.hasBuild);
+}
+
 export function useSavedBuild(): SavedBuild {
   const { labs } = useBike();
-  return useMemo(() => buildFromLabs(labs), [labs]);
+  const { unlocked } = useEntitlement();
+  return useMemo(() => lockFrame(buildFromLabs(labs), unlocked), [labs, unlocked]);
 }
 
 /* ------------------------------------------------------------------ saved slots */
@@ -158,7 +164,11 @@ export function slotsFromLabs(
 
 export function useSavedBuildSlots(): SavedBuildSlot[] {
   const { labs } = useBike();
-  return useMemo(() => slotsFromLabs(labs), [labs]);
+  const { unlocked } = useEntitlement();
+  return useMemo(
+    () => slotsFromLabs(labs).map((slot) => ({ ...slot, build: lockFrame(slot.build, unlocked) })),
+    [labs, unlocked],
+  );
 }
 
 export function slotKey(index: number): string {

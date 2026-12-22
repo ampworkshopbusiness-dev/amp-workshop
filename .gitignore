@@ -19,3 +19,6 @@ handoff.zip
 
 shots/
 docs/bake-report.json
+
+# Local plan outputs from scripts/city (generated, not source)
+scripts/city/out/

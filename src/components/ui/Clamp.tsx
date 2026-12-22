@@ -83,7 +83,7 @@ export function Clamp({
             marginTop: 6,
             cursor: "pointer",
             font: "inherit",
-            fontSize: 13.2,
+            fontSize: "calc(13.2px * var(--text-scale))",
             fontWeight: 650,
             color: "var(--volt)",
           }}

@@ -55,8 +55,8 @@ export function HandoffTab({ live, draft }: { live: LiveDoc | null; draft: Patch
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
-        <h2 style={{ fontSize: 15.5, fontWeight: 720, margin: 0 }}>Handoff for another AI or developer</h2>
-        <p className="muted" style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>
+        <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>Handoff for another AI or developer</h2>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
           One paste-ready brief covering the business facts, the routes, the content graph, the lab settings, the
           preference defaults, the rules to keep, and what is still waiting on you. Counts and ranges come from
           the running site, so it can&apos;t go stale the way a written memo does.
@@ -100,13 +100,13 @@ export function HandoffTab({ live, draft }: { live: LiveDoc | null; draft: Patch
           </button>
         </div>
 
-        <label style={{ display: "flex", gap: 7, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
+        <label style={{ display: "flex", gap: 7, alignItems: "center", fontSize: "calc(13px * var(--text-scale))", cursor: "pointer" }}>
           <input type="checkbox" checked={includePatches} onChange={(e) => setIncludePatches(e.target.checked)} />
           Include the published patch list ({Object.keys(live?.patches ?? {}).length}) and this browser&apos;s
           draft ({Object.keys(draft).length})
         </label>
 
-        <p className="muted" style={{ fontSize: 12.2, lineHeight: 1.6, margin: 0 }}>
+        <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
           {text
             ? `${words.toLocaleString("en-US")} words · generated ${done} · ${
                 queueReached
@@ -119,7 +119,7 @@ export function HandoffTab({ live, draft }: { live: LiveDoc | null; draft: Patch
           message or saved bike. Neither credential reaches this page anyway -
           sign-in leaves the browser holding only an httpOnly cookie that page scripts cannot read.
         </p>
-        <p style={{ fontSize: 12.8, lineHeight: 1.6, margin: 0 }}>
+        <p style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
           The rules section is the part worth reading twice. Everything else an assistant can derive; the
           parts it can&apos;t are the prices you set, the honesty badges on the labs, and the standing
           instruction not to invent a number.
@@ -137,7 +137,7 @@ export function HandoffTab({ live, draft }: { live: LiveDoc | null; draft: Patch
             borderRadius: 12,
             padding: 14,
             fontFamily: "var(--font-mono)",
-            fontSize: 11.8,
+            fontSize: "calc(13px * var(--text-scale))",
             lineHeight: 1.6,
             whiteSpace: "pre-wrap",
             wordBreak: "break-word",

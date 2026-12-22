@@ -73,32 +73,37 @@ export function UrgentBanner() {
       }}
     >
       <span style={{ ...sectionTitle, color: "var(--danger)", display: "block" }}>{g.urgentTitle}</span>
-      <p style={{ margin: 0, fontSize: 14.8, lineHeight: 1.68, color: "var(--danger-soft)" }}>{g.urgentBody}</p>
+      <p style={{ margin: 0, fontSize: "calc(14.8px * var(--text-scale))", lineHeight: 1.68, color: "var(--danger-soft)" }}>{g.urgentBody}</p>
     </div>
   );
 }
 
 /**
- * The direct line, shown under every result list: if the guesses are wrong, the rider can
- * call, text or email instead of guessing again. Uses the shop's real number and address.
+ * The closing line and direct line under every result list: if the rider is still not sure,
+ * or the checks are beyond what they want to do themselves, they can call, text or email
+ * the shop instead of guessing again. Uses the shop's real number and address. The lead is
+ * a full sentence and the links are proper buttons, not helper-size text: this is the way
+ * out for someone who is stuck, so it has to be easy to hit on a phone.
  */
 export function AskDirectly() {
   return (
     <div className="qg-contact">
-      <span className="qg-contact-lead">Not it? Ask directly:</span>
-      {phoneDigits ? (
-        <>
-          <a className="qg-contact-link" href={`tel:${phoneDigits}`}>
-            Call
-          </a>
-          <a className="qg-contact-link" href={`sms:${phoneDigits}`}>
-            Text
-          </a>
-        </>
-      ) : null}
-      <a className="qg-contact-link" href={`mailto:${site.contactEmail}`}>
-        Email
-      </a>
+      <p className="qg-contact-lead">{copy.diagnose.askLead}</p>
+      <div className="qg-contact-actions">
+        {phoneDigits ? (
+          <>
+            <a className="qg-contact-link" href={`tel:${phoneDigits}`}>
+              Call
+            </a>
+            <a className="qg-contact-link" href={`sms:${phoneDigits}`}>
+              Text
+            </a>
+          </>
+        ) : null}
+        <a className="qg-contact-link" href={`mailto:${site.contactEmail}`}>
+          Email
+        </a>
+      </div>
     </div>
   );
 }

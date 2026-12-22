@@ -82,15 +82,13 @@ export const MODS: Record<ModId, Mod> = {
   },
   aero: {
     id: "aero",
-    label: "Aerodynamic mods",
-    does: "Fairing, wheel covers, tucked riding position. Drag grows with the square of speed, so at 30 mph aero is the cheapest mph on the table.",
+    label: "Wheel aero discs",
+    does: "Mount a disc on both wheels. Drag grows with the square of speed, so a covered wheel is a small gain at the rim that only matters at speed. Normal bodywork stays unchanged.",
     levels: [
-      { id: "off", label: "Stock", value: 0, includes: "Upright rider, bare frame", costRange: { min: 0, max: 0 } },
-      { id: "fairing", label: "Fairing", value: 15, includes: "Front fairing or windshield", costRange: { min: 25, max: 60 } },
-      { id: "fairing-covers", label: "Fairing + covers", value: 28, includes: "Fairing with wheel covers", costRange: { min: 50, max: 110 } },
-      { id: "full", label: "Full aero kit", value: 40, includes: "Full fairing, wheel covers, tucked position", costRange: { min: 80, max: 180 } },
+      { id: "off", label: "Stock wheels", value: 0, includes: "Stock wheels, no covers", costRange: { min: 0, max: 0 } },
+      { id: "discs", label: "Aero discs", value: 15, includes: "Discs on both wheels, clear of the fork, swingarm, brakes and tyre", costRange: { min: 50, max: 110 } },
     ],
-    warning: "Fairings add weight, catch crosswinds, and fail catastrophically when a bolt works loose at speed. A wheel cover that peels off at 25 mph will take your spokes with it. Every aero gain here assumes the mod stays attached.",
+    warning: "Wheel discs add weight at the rim and catch crosswinds. A disc that comes loose at speed can jam the wheel or take spokes with it. Every aero gain here assumes the discs stay attached.",
     severity: "caution",
   },
   field: {

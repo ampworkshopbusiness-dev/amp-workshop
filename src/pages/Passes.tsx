@@ -122,7 +122,7 @@ export function Passes() {
         >
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <BrandMark size={20} />
-            <strong style={{ fontSize: 17 }}>{copy.passes.memberTitle}</strong>
+            <strong style={{ fontSize: "calc(17px * var(--text-scale))" }}>{copy.passes.memberTitle}</strong>
             {memberPlan && (
               <span
                 className="chip"
@@ -132,7 +132,7 @@ export function Passes() {
               </span>
             )}
           </div>
-          <p className="muted" style={{ margin: 0, fontSize: 14.2, lineHeight: 1.68 }}>
+          <p className="muted" style={{ margin: 0, fontSize: "calc(14.2px * var(--text-scale))", lineHeight: 1.68 }}>
             {rich(copy.passes.memberBody)}
           </p>
           <Link to="/account" className="btn btn-ghost" style={{ justifySelf: "start" }}>
@@ -156,7 +156,7 @@ export function Passes() {
       ) : null}
 
       {state === "confirming" && (
-        <p className="muted" style={{ fontSize: 14, marginBottom: 18 }}>
+        <p className="muted" style={{ fontSize: "calc(14px * var(--text-scale))", marginBottom: 18 }}>
           {copy.passes.confirming}
         </p>
       )}
@@ -175,31 +175,31 @@ export function Passes() {
         >
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <BrandMark size={18} />
-            <strong style={{ fontSize: 16.5 }}>{copy.passes.successTitle}</strong>
+            <strong style={{ fontSize: "calc(16.5px * var(--text-scale))" }}>{copy.passes.successTitle}</strong>
           </div>
-          <p className="muted" style={{ margin: 0, fontSize: 14.2, lineHeight: 1.68 }}>
+          <p className="muted" style={{ margin: 0, fontSize: "calc(14.2px * var(--text-scale))", lineHeight: 1.68 }}>
             {rich(copy.passes.successBody)}
           </p>
         </div>
       )}
       {state === "cancelled" && (
         <div className="panel" style={{ padding: 15, marginBottom: 18 }}>
-          <strong style={{ fontSize: 15 }}>{copy.passes.canceledTitle}</strong>
-          <p className="muted" style={{ margin: "5px 0 0", fontSize: 14, lineHeight: 1.65 }}>
+          <strong style={{ fontSize: "calc(15px * var(--text-scale))" }}>{copy.passes.canceledTitle}</strong>
+          <p className="muted" style={{ margin: "5px 0 0", fontSize: "calc(14px * var(--text-scale))", lineHeight: 1.65 }}>
             {copy.passes.canceledBody}
           </p>
         </div>
       )}
       {state === "failed" && (
         <div className="panel" style={{ padding: 15, marginBottom: 18 }}>
-          <strong style={{ fontSize: 15 }}>{copy.passes.failedTitle}</strong>
-          <p className="muted" style={{ margin: "5px 0 0", fontSize: 14, lineHeight: 1.65 }}>
+          <strong style={{ fontSize: "calc(15px * var(--text-scale))" }}>{copy.passes.failedTitle}</strong>
+          <p className="muted" style={{ margin: "5px 0 0", fontSize: "calc(14px * var(--text-scale))", lineHeight: 1.65 }}>
             {copy.passes.failedBody}
           </p>
         </div>
       )}
       {error && (
-        <p style={{ color: "var(--ds-cyan-soft)", fontSize: 13.6, marginBottom: 16 }} role="alert">
+        <p style={{ color: "var(--ds-cyan-soft)", fontSize: "calc(13.6px * var(--text-scale))", marginBottom: 16 }} role="alert">
           {error} <ContactHelp />
         </p>
       )}
@@ -211,7 +211,7 @@ export function Passes() {
 
       <PlanCards configured={configured} unlocked={unlocked} busyPlan={busyPlan} onBuy={(plan, consent) => void buy(plan, consent)} />
 
-      <p className="muted" style={{ fontSize: 12.8, lineHeight: 1.65, margin: "14px 0 0", maxWidth: "72ch" }}>
+      <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.65, margin: "14px 0 0", maxWidth: "72ch" }}>
         {copy.passes.smallPrint}
       </p>
 
