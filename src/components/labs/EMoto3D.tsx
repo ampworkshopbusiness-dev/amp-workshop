@@ -14,8 +14,8 @@
  *
  * The lab passes `highlight` (an explicitly selected part), `spin` (the
  * throttle grip, 0-100) and `brake` (brake lever input, 0-100). The Mods lab also
- * passes `mods` so each selected mod changes the model itself: shunt level
- * recolours the controller plates, weight reduction removes stock removable
+ * passes `mods` so each selected mod changes the model itself: weight
+ * reduction removes stock removable
  * parts, cooling adds visible fans, aero adds wheel discs on both wheels.
  *
  * Aero + weight reduction rule: weight reduction removes the STOCK removable
@@ -62,8 +62,6 @@ export type EMotoHighlight = "battery" | "motor" | "controller" | "frame" | "sus
 export type EMotoPart = Exclude<EMotoHighlight, null>;
 
 export interface EMotoMods {
-  /** Shunt modding level value (0 = off, 25 mild, 50 medium, 100 aggressive). */
-  shunt: number;
   /** Weight reduction level value (0 = stock, 10 light, 20 medium, 30 extreme). */
   weight: number;
   /** Motor/controller cooling level value (0 = off, 30, 55, 80). */
@@ -85,7 +83,7 @@ export interface EMotoJob {
 
 const isHub = (c: BuildChoices) => resolveBikeParts(c).plan.kit.kind !== "mid";
 
-const NO_MODS: EMotoMods = { shunt: 0, weight: 0, cooling: 0, aero: 0 };
+const NO_MODS: EMotoMods = { weight: 0, cooling: 0, aero: 0 };
 
 export const EMOTO_PART_LABELS: Record<EMotoPart, string> = {
   battery: "Battery pack",
@@ -511,31 +509,6 @@ function mount(
   let lastX = 0;
   let lastY = 0;
 
-  /** Shunt level look: only the controller's shunt plates change. */
-  const applyShuntLook = (b: BuiltBike) => {
-    const v = mods.shunt;
-    let color = 0x3c4a60;
-    let emissive = 0x000000;
-    let intensity = 0;
-    if (v > 0 && v <= 30) {
-      color = 0xe08a5a;
-      emissive = 0x9a3412;
-      intensity = 0.5;
-    } else if (v > 30 && v <= 70) {
-      color = 0xc0392b;
-      emissive = 0x991b1b;
-      intensity = 0.95;
-    } else if (v > 70) {
-      color = 0xff2b2b;
-      emissive = 0xff1e1e;
-      intensity = 1.7;
-    }
-    const shuntMat = b.shuntMat as THREE.MeshStandardMaterial;
-    shuntMat.color.setHex(color);
-    shuntMat.emissive.setHex(emissive);
-    shuntMat.emissiveIntensity = intensity;
-  };
-
   /** Send the camera to a part, or back to the whole bike. */
   const goTo = (next: Shot, quick = false) => {
     shot = next;
@@ -558,8 +531,6 @@ function mount(
 
   /** Each enabled mod changes the model itself. */
   const dress = (b: BuiltBike) => {
-    /* Shunt: controller plates only. */
-    applyShuntLook(b);
     /* Weight reduction: only the removable bodywork groups step aside in stages - fork guards
        and tail tip (10), number plate and shrouds (20), fenders (30). Frame, motor, suspension,
        swingarm, wheels, bars and controls are never in these groups and stay visible. */
@@ -1237,7 +1208,7 @@ export function EMoto3D({
     handleRef.current?.setBrake(clamp(Number(brake) || 0, 0, 100));
   }, [brake]);
 
-  const modsKey = `${mods?.shunt ?? 0}|${mods?.weight ?? 0}|${mods?.cooling ?? 0}|${mods?.aero ?? 0}`;
+  const modsKey = `${mods?.weight ?? 0}|${mods?.cooling ?? 0}|${mods?.aero ?? 0}`;
   useEffect(() => {
     handleRef.current?.setMods(modsRef.current);
     // Deliberately keyed on the four numbers so a new object literal with equal

@@ -13,7 +13,6 @@ import { MODS_STOCK } from "../data/mods";
 
 export interface ModsConfig {
   base: BuildChoices;
-  shunt: number;
   weight: number;
   cooling: number;
   aero: number;
@@ -38,7 +37,6 @@ export const MODS_DEFAULTS: ModsConfig = {
     weightLb: MODS_STOCK.weightLb,
     budgetUsd: 1800,
   },
-  shunt: 0,
   weight: 0,
   cooling: 0,
   aero: 0,
@@ -94,12 +92,6 @@ function applyMods(base: BuildChoices, mods: Omit<ModsConfig, "base">): SpeedSet
   const baseCda = plan.setup.cda;
   setup.cda = baseCda * (1 - mods.aero / 100);
 
-  // Shunt modding: increase battery current limit
-  // This is a percentage increase over the controller's rated limit
-  const shuntMult = 1 + mods.shunt / 100;
-  setup.batteryAmps = plan.setup.batteryAmps * shuntMult;
-  setup.phaseAmps = plan.setup.phaseAmps * shuntMult;
-
   // Field weakening: increase effective KV (motor spins faster per volt)
   // This reduces torque per amp but increases top speed
   const fieldMult = 1 + mods.field / 100;
@@ -120,8 +112,7 @@ function applyMods(base: BuildChoices, mods: Omit<ModsConfig, "base">): SpeedSet
  * Estimate sustained power before thermal cutoff.
  *
  * The base motor can sustain ~75% of its rated power indefinitely. Cooling
- * fins increase this by improving heat dissipation. A shunt mod does not: it
- * raises the burst, and the burst reaches the thermal limit sooner.
+ * fins increase this by improving heat dissipation.
  */
 function sustainedPower(base: BuildChoices, mods: Omit<ModsConfig, "base">): number {
   const plan = planBuild(base);
@@ -131,7 +122,6 @@ function sustainedPower(base: BuildChoices, mods: Omit<ModsConfig, "base">): num
   let sustained = ratedW * 0.75;
 
   // Copper heat grows with the square of current, so better cooling buys its square root in power.
-  // A raised current limit adds burst power only: what a motor can shed all day does not change.
   sustained *= Math.sqrt(1 + mods.cooling / 100);
 
   return Math.min(sustained, ratedW * 1.5); // cap at 150% of rated
@@ -140,7 +130,7 @@ function sustainedPower(base: BuildChoices, mods: Omit<ModsConfig, "base">): num
 /**
  * Estimate motor temperature rise above ambient at sustained power.
  *
- * Base rise is ~80°F at rated power. Cooling reduces this, shunt/field increase it.
+ * Base rise is ~80°F at rated power. Cooling reduces this, field weakening increases it.
  */
 function motorTempRise(base: BuildChoices, mods: Omit<ModsConfig, "base">): number {
   const plan = planBuild(base);
@@ -152,9 +142,6 @@ function motorTempRise(base: BuildChoices, mods: Omit<ModsConfig, "base">): numb
 
   // Cooling fins: reduce temp rise
   rise *= 1 - mods.cooling / 120; // max ~67% reduction at 80% cooling
-
-  // More current: copper heat follows the square of it
-  rise *= (1 + mods.shunt / 100) ** 2;
 
   // Field weakening: increases heat
   rise *= 1 + mods.field / 50;
@@ -197,13 +184,10 @@ function launchTime(base: BuildChoices, mods: Omit<ModsConfig, "base">): number 
   // Weight reduction: lighter bike accelerates faster
   const weightMult = setup.weightLb / plan.setup.weightLb;
 
-  // Current increase (shunt): more torque, faster launch
-  const currentMult = plan.setup.batteryAmps / setup.batteryAmps;
-
   // Field weakening: reduces torque, slower launch
   const fieldMult = 1 + mods.field / 30;
 
-  return baseTime * weightMult * currentMult * fieldMult;
+  return baseTime * weightMult * fieldMult;
 }
 
 export function planMods(config: ModsConfig): ModsResult {
@@ -230,10 +214,10 @@ export function planMods(config: ModsConfig): ModsResult {
     rangeMiles: modWhPerMile > 0 ? usableWh / modWhPerMile : 0,
     baseRangeMiles: baseWhPerMile > 0 ? usableWh / baseWhPerMile : 0,
     launchSec: launchTime(config.base, config),
-    baseLaunchSec: launchTime(config.base, { shunt: 0, weight: 0, cooling: 0, aero: 0, field: 0, battery: 0, drivetrain: 0 }),
+    baseLaunchSec: launchTime(config.base, { weight: 0, cooling: 0, aero: 0, field: 0, battery: 0, drivetrain: 0 }),
     motorTempRise: motorTempRise(config.base, config),
-    baseMotorTempRise: motorTempRise(config.base, { shunt: 0, weight: 0, cooling: 0, aero: 0, field: 0, battery: 0, drivetrain: 0 }),
+    baseMotorTempRise: motorTempRise(config.base, { weight: 0, cooling: 0, aero: 0, field: 0, battery: 0, drivetrain: 0 }),
     packTempRise: packTempRise(config.base, config),
-    basePackTempRise: packTempRise(config.base, { shunt: 0, weight: 0, cooling: 0, aero: 0, field: 0, battery: 0, drivetrain: 0 }),
+    basePackTempRise: packTempRise(config.base, { weight: 0, cooling: 0, aero: 0, field: 0, battery: 0, drivetrain: 0 }),
   };
 }

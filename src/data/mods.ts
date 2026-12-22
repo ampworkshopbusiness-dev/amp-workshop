@@ -2,14 +2,12 @@
  * The mods lab's vocabulary: what the visitor can tweak without replacing a part,
  * and the safety warnings each one carries.
  *
- * Every mod is a hypothetical. The numbers are teaching models, not promises: a
- * shunt mod that doubles the controller's current limit also doubles its heat,
- * and the thermal model below is what says when that becomes a fire rather than
- * a faster bike.
+ * Every mod is a hypothetical. The numbers are teaching models, not promises.
+ * Bypassing a controller's current limit is left out on purpose (owner's decision):
+ * it can burn up a controller or a pack, and the terms say nothing here authorizes it.
  */
 
 export type ModId =
-  | "shunt"
   | "weight"
   | "cooling"
   | "aero"
@@ -41,19 +39,6 @@ export interface Mod {
 }
 
 export const MODS: Record<ModId, Mod> = {
-  shunt: {
-    id: "shunt",
-    label: "Shunt modding",
-    does: "Bypass the controller's current limit by adding a parallel resistor. The box thinks it is seeing less current than it actually is, so it lets more through.",
-    levels: [
-      { id: "off", label: "Off", value: 0, includes: "Stock controller limit", costRange: { min: 0, max: 0 } },
-      { id: "mild", label: "Mild", value: 25, includes: "Single shunt resistor, ~25% more current", costRange: { min: 5, max: 15 } },
-      { id: "medium", label: "Medium", value: 50, includes: "Dual shunt resistors, ~50% more current", costRange: { min: 10, max: 25 } },
-      { id: "aggressive", label: "Aggressive", value: 100, includes: "Full bypass, double the stock current", costRange: { min: 15, max: 40 } },
-    ],
-    warning: "The controller's MOSFETs and the pack's BMS both have hard limits. Past them, the box cooks itself, the pack trips, or the connector melts. This mod voids every warranty and most places call it tampering.",
-    severity: "danger",
-  },
   weight: {
     id: "weight",
     label: "Weight reduction",
@@ -149,7 +134,6 @@ export const MODS_STOCK = {
   postureId: "upright",
   ratioMult: 1,
   textureId: "slick",
-  shunt: 0,
   weight: 0,
   cooling: 0,
   aero: 0,

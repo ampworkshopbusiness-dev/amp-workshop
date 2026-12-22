@@ -917,7 +917,7 @@ export function buildBikeModel(
     zCyl(0.017, 0.04, frameDark, -cLen / 2 - 0.024, 0.018 - i * 0.018, (i - 1) * 0.045, controller, 8);
   }
   box(0.045, 0.032, 0.07, frameDark, -cLen / 2 - 0.025, -0.025, 0, controller);
-  /* Shunt plates: owned by the mods lab look; untouched until a shunt level is on. */
+  /* Controller side plates. */
   for (const z of [-cDep / 2 - 0.014, cDep / 2 + 0.014]) {
     box(cLen * 0.72, 0.046, 0.016, shuntMat, 0, 0, z, controller);
   }

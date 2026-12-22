@@ -678,7 +678,6 @@ export const copy = {
         moves: "Next moves",
         plan: "Plan",
         safety: "Safety",
-        shunt: "Current",
         weight: "Weight",
         cooling: "Cooling",
         aero: "Aero",
@@ -727,7 +726,7 @@ export const copy = {
         label: "Mods and safety",
         name: "Mods that need no parts",
         blurb:
-          "Shunt modding, wheel aero discs, cooling, weight reduction and more - with the safety warning each one carries.",
+          "Wheel aero discs, cooling, weight reduction and more - with the safety warning each one carries.",
       },
     },
     limits: {
@@ -1554,7 +1553,7 @@ export const copy = {
     mods: {
       h2: "Mods that need no parts",
       body:
-          "Shunt modding, wheel aero discs, cooling, weight reduction and more - each one is a hypothetical change to the bike you already have, with the safety warning it carries.",
+          "Wheel aero discs, cooling, weight reduction and more - each one is a hypothetical change to the bike you already have, with the safety warning it carries.",
         ctaPrimary: "Diagnose a controller fault",
         ctaGhost: "See how the limits are set",
         sceneLabel: "A bike with wheel discs and cooling fans, showing where mods go",
@@ -1572,7 +1571,7 @@ export const copy = {
         ],
         title: "Hypothetical mods",
         lede:
-          "Each mod below is a change you can make to the bike you already have, without replacing a major part. The numbers are teaching models, not promises: a shunt mod that doubles the controller's current limit also doubles its heat, and the thermal model is what says when that becomes a fire rather than a faster bike.",
+          "Each mod below is a change you can make to the bike you already have, without replacing a major part. The numbers are teaching models, not promises.",
         hypothetical: "Hypothetical only",
         reset: "Reset all mods",
         modsTitle: "Available mods",

@@ -18,7 +18,6 @@ const DANGER = "var(--danger)";
 const g = copy.labs.garage;
 /** Where each mod is fitted, so the bike can act it out. */
 const MOD_AT: Record<ModId, SwapKind> = {
-  shunt: "controller",
   weight: "paint",
   cooling: "motor",
   aero: "tires",
@@ -27,7 +26,6 @@ const MOD_AT: Record<ModId, SwapKind> = {
   drivetrain: "sprocket",
 };
 const MOD_ICON: Record<ModId, BayIcon> = {
-  shunt: "controller",
   weight: "weight",
   cooling: "cooling",
   aero: "aero",
@@ -49,7 +47,6 @@ export function ModsLab() {
   const [job, act] = useJob();
   /* The side sticker writes this field; the 3D preview below reads it for wheel spin and wind. */
   const [throttle] = useLabField("mods", "throttle", 0);
-  const [shunt, setShunt] = useLabField("mods", "shunt", MODS_STOCK.shunt);
   const [weight, setWeight] = useLabField("mods", "weight", MODS_STOCK.weight);
   const [cooling, setCooling] = useLabField("mods", "cooling", MODS_STOCK.cooling);
   const [aero, setAero] = useLabField("mods", "aero", MODS_STOCK.aero);
@@ -61,7 +58,6 @@ export function ModsLab() {
   const build = usePlannedBuild();
 
   const setters: Record<ModId, (v: number) => void> = {
-    shunt: setShunt,
     weight: setWeight,
     cooling: setCooling,
     aero: setAero,
@@ -73,7 +69,6 @@ export function ModsLab() {
   const cfg = useMemo<ModsConfig>(
     () => ({
       base: { ...build },
-      shunt,
       weight,
       cooling,
       aero,
@@ -81,7 +76,7 @@ export function ModsLab() {
       battery,
       drivetrain,
     }),
-    [build, shunt, weight, cooling, aero, field, battery, drivetrain],
+    [build, weight, cooling, aero, field, battery, drivetrain],
   );
 
   const result = planMods(cfg);
@@ -104,7 +99,6 @@ export function ModsLab() {
   );
 
   const reset = () => {
-    setShunt(0);
     setWeight(0);
     setCooling(0);
     setAero(0);
@@ -117,7 +111,7 @@ export function ModsLab() {
     spin: Number(throttle) || 0,
     label: p.sceneLabel,
     choices: build,
-    mods: { shunt, weight, cooling, aero },
+    mods: { weight, cooling, aero },
     job,
   });
   const usd = (r?: { min: number; max: number }) => (r && r.max > 0 ? `$${r.min}–${r.max}` : undefined);
