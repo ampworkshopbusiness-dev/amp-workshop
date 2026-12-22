@@ -5,6 +5,7 @@ import { pageMeta } from "../config/pages";
 import { useSeo } from "../lib/useSeo";
 import { fetchMembership, type MembershipStatus } from "../lib/membership";
 import { useBike } from "../lib/customer";
+import { StampPreview3D } from "../components/money/StampPreview3D";
 import { StampCardSection } from "../components/money/StampCard";
 
 export function Stamps() {
@@ -41,13 +42,10 @@ export function Stamps() {
 
   return (
     <div className="page-narrow stamp-page">
-      <header style={{ marginBottom: 20 }}>
+      <header className="pg-head">
         <h1 className="t-page">{copy.stamps.title}</h1>
-        <p className="t-lead" style={{ marginTop: 10 }}>
+        <p className="t-lead">
           {copy.stamps.lead}
-        </p>
-        <p className="muted" style={{ margin: "10px 0 0", fontSize: "calc(13.8px * var(--text-scale))", lineHeight: 1.65, maxWidth: "64ch" }}>
-          {fromPasses ? copy.stamps.fromPassesBody : copy.stamps.arrivedBody}
         </p>
         {/* Whichever page they came from is the first way back, and the other one stays in reach. */}
         <div className="stamp-page-actions">
@@ -77,6 +75,15 @@ export function Stamps() {
         <p className="stamp-loading">{copy.stamps.loading}</p>
       ) : (
         <StampCardSection code={bike.code} identity={membership?.email || membership?.signedInAs || ""} />
+      )}
+      {!checking && !bike.code && !membership?.email && !membership?.signedInAs && (
+        <section className="stamp-try" aria-labelledby="stamp-try-title">
+          <div className="sec-head" style={{ marginBottom: 0 }}>
+            <h2 id="stamp-try-title">{copy.stamps.tryTitle}</h2>
+            <p>{copy.stamps.tryBody}</p>
+          </div>
+          <StampPreview3D />
+        </section>
       )}
     </div>
   );

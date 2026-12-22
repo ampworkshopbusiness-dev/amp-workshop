@@ -21,9 +21,9 @@ import { StampPreview3D } from "./StampPreview3D";
 
 const MILESTONES: StampMilestone[] = [2, 4, 5];
 const TONES: Record<StampTier, string> = {
-  free: "var(--cyan)",
-  monthly: "var(--volt)",
-  yearly: "var(--violet)",
+  free: "var(--tier-free)",
+  monthly: "var(--tier-monthly)",
+  yearly: "var(--tier-yearly)",
 };
 
 function fill(template: string, values: Record<string, string | number>): string {

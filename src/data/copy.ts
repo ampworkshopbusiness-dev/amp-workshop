@@ -1823,9 +1823,25 @@ export const copy = {
     failedTitle: "That did not complete.",
     failedBody:
       "Stripe did not confirm a payment, so nothing has been charged. Try again, or email me and I'll look at it.",
-    memberTitle: "Thank you — you're a member.",
+    memberTitle: "Thank you for being a member.",
+    /** Used instead of `memberTitle` when Google has told us a first name. */
+    memberHello: "Thank you, {name}.",
+    memberPlan: "{plan} member",
     memberBody:
-      "Every paid procedure on the site is open to you. **Your support keeps the bench running** and the new guides coming.",
+      "This is a one-person shop, so every member counts. **Your support keeps the bench running** and the new guides coming. Everything below is yours.",
+    /** `{off}` is 10% or 15%, by plan. */
+    memberPerks: [
+      { title: "Every paid guide", body: "Teardowns, test readings and pinouts, all open.", to: "/library" },
+      { title: "{off} off the visit fee", body: "Taken off when I come to you.", to: "/service" },
+      { title: "A mechanic to ask", body: "Email replies on your own diagnosis.", to: "/diagnose" },
+      { title: "Your stamp card", body: "Every repair moves you closer to a reward.", to: "/stamps" },
+      { title: "Members-only looks", body: "Gradients, carbon and seat covers in the garage.", to: "/labs" },
+      { title: "A head start in the game", body: "Free recharges and stronger power-ups.", to: "/labs" },
+    ],
+    memberOffAny: "Money",
+    yourPlan: "Your plan",
+    plansTitle: "Pick a plan",
+    plansTitleMember: "The plans",
     manageCta: "Manage membership",
     tiers: [
       {
@@ -1939,6 +1955,8 @@ export const copy = {
     arrivedBody: "The card lives on this page and your code opens it. Back out to your account or to the membership plans.",
     /** The card block's own heading: the page h1 is already `title`, and repeating it read as a bug. */
     currentCardTitle: "The card the bench stamps",
+    tryTitle: "Try one",
+    tryBody: "A sample card. Tap it to see what each repair unlocks.",
     tiers: {
       free: "Free card",
       monthly: "Monthly card",

@@ -20,13 +20,15 @@ export interface BikeFleet {
 
 type Role = "body" | "front" | "rear";
 /** Parts too small to see from the player's seat. */
-const SKIP = /bolts|pads|cable|connectors|mount|display|bulb|shunt/;
+const SKIP = /bolt|nut$|pads|cable|connectors|mount|display|bulb|shunt/;
 
 /**
  * Riderless bikes for the computer. Each design is the build lab's own model with its own
  * parts, folded down to a body and two wheels, so a whole field costs a few draws per bike.
+ * Dense parts are thinned to `grain` metres: nobody rides close enough to a car-length-away bike
+ * to count the facets on its motor.
  */
-export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBike[], slots: number): BikeFleet {
+export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBike[], slots: number, grain = 0.006): BikeFleet {
   const root = new T.Group();
   parent.add(root);
   const owned: { dispose(): void }[] = [];
@@ -76,6 +78,47 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       }
       return role;
     };
+    /** Corners that share a cell become one, and triangles that close up are dropped. */
+    const thin = (geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.Color, role: Role) => {
+      const out = plain[role];
+      const pos = geo.getAttribute("position");
+      const nor = geo.getAttribute("normal");
+      nm.getNormalMatrix(m);
+      const cells = new Map<string, { id: number; n: number; p: THREE.Vector3; q: THREE.Vector3 }>();
+      const of: { id: number }[] = [];
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m);
+        const p = v.clone();
+        const q = v.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize().clone();
+        /* Faces that look different ways stay apart, so edges keep their shading. */
+        const key = [p.x, p.y, p.z].map((k) => Math.round(k / grain)).join() + (Math.abs(q.z) > 0.7 ? (q.z > 0 ? "a" : "b") : "");
+        const cell = cells.get(key) ?? { id: -1, n: 0, p: new T.Vector3(), q: new T.Vector3() };
+        cell.p.add(p);
+        cell.q.add(q);
+        cell.n++;
+        cells.set(key, cell);
+        of.push(cell);
+      }
+      for (const c of cells.values()) {
+        c.id = out.p.length / 3;
+        c.p.divideScalar(c.n);
+        c.q.normalize();
+        out.p.push(c.p.x, c.p.y, c.p.z);
+        out.n.push(c.q.x, c.q.y, c.q.z);
+        out.c.push(color.r, color.g, color.b);
+      }
+      const idx = geo.getIndex();
+      const total = idx ? idx.count : pos.count;
+      const seen = new Set<string>();
+      for (let i = 0; i < total; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => of[idx ? idx.getX(i + k) : i + k].id);
+        if (a === b || b === c || a === c) continue;
+        const key = [a, b, c].sort((x, y) => x - y).join();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.i.push(a, b, c);
+      }
+    };
     const add = (geo: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.Color, role: Role) => {
       const out = plain[role];
       const from = out.p.length / 3;
@@ -120,7 +163,11 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
         owned.push(g);
         mat.side = T.DoubleSide;
         draw(g, mat, role);
-      } else add(mesh.geometry, at, mat.color, role);
+      } else {
+        const g = mesh.geometry;
+        const dense = (g.index ?? g.getAttribute("position")).count > 900 && !/spokes/.test(mesh.name);
+        (dense ? thin : add)(g, at, mat.color, role);
+      }
     });
     link.dispose();
     const skin = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });

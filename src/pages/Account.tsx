@@ -12,6 +12,7 @@ import type { PlanId, RenewalConsent } from "../config/membership";
 import { fetchMembership, forgetMember, memberAction, startCheckout, type MembershipStatus } from "../lib/membership";
 import { linkEmail, restoreByEmail, useBike } from "../lib/customer";
 import { captchaConfigured, solve } from "../lib/captcha";
+import { MemberThanks } from "../components/money/MemberThanks";
 import { PlanCards } from "../components/money/PlanCards";
 import { ContactHelp } from "../components/money/ContactHelp";
 import { Tour, tourSeen } from "../components/money/Tour";
@@ -445,6 +446,7 @@ export function Account() {
       )}
 
       {/* ------------------------------------------------------------- a member */}
+      {data && active && <MemberThanks small plan={data.plan} name={data.signedInName ?? ""} />}
       {data && active && (
         <Block kicker={copy.account.statusKicker} title={statusLabel(data.status, data.active)} tone={planTone}>
           <div style={btnRow}>

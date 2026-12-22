@@ -17,6 +17,7 @@ import "./styles/drawer.css";
 import "./styles/rating.css";
 import "./styles/atelier.css";
 import "./styles/neon.css";
+import "./styles/club.css";
 
 /**
  * The build writes a full static page into `#root` (scripts/prerender.mjs) for

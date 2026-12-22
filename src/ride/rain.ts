@@ -71,7 +71,8 @@ if (uWet > 0.01) {
   float graze = pow(1.0 - clamp(-look.y, 0.0, 1.0), 3.0);
   float shine = mix(0.05 + 0.42 * graze, 0.24 + 0.7 * graze, pool) * uWet * mix(0.35, 1.0, uPuddle) * flatness;
   outgoingLight *= mix(1.0, mix(0.66, 0.3, pool), uWet * flatness);
-  outgoingLight = mix(outgoingLight, outgoingLight * 0.4 + wetShot(ray, mix(0.035, 0.004, pool)) * 1.15, shine);
+  /* Damp road seen from above hardly mirrors, so it skips the look-up. */
+  if (shine > 0.05) outgoingLight = mix(outgoingLight, outgoingLight * 0.4 + wetShot(ray, mix(0.035, 0.004, pool)) * 1.15, shine);
   outgoingLight += vec3(0.5, 0.6, 0.75) * ring * 1.2 * pool * near;
 }
 `;
@@ -175,8 +176,8 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
     last.copy(cam.position);
     seen = true;
     if (!on) return;
-    /* Every other frame is plenty: the look-up knows where the camera stood when it was taken. */
-    if (beat++ % 2 && shot.value) return;
+    /* Every other frame is plenty, or every third on a phone: the look-up knows where the camera stood when it was taken. */
+    if (beat++ % (opts.small ? 3 : 2) && shot.value) return;
     renderer.getDrawingBufferSize(size);
     const now = shot.value;
     if (!now || now.image.width !== size.x || now.image.height !== size.y) {

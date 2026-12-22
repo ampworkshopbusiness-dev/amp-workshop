@@ -2242,7 +2242,7 @@ export function createFreeWorld(
   instanced(dashMarks, yellowMat, flat);
 
   /* ---------------------------------------------------------------- traffic */
-  const bikeFleet = createBikeFleet(T, worldRoot, npcBuilds.map((choices) => ({ choices })), BIKE_SLOTS);
+  const bikeFleet = createBikeFleet(T, worldRoot, npcBuilds.map((choices) => ({ choices })), BIKE_SLOTS, high ? 0.009 : 0.016);
   const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true), wreck: carKit.wreck, wreckRoot: worldRoot, bikes: { fleet: bikeFleet, designs: npcBuilds.length } }, seed);
   const minimapCache: MinimapData = minimapData();
 

@@ -75,6 +75,7 @@ function Emph({ text }: { text: string }) {
 export function PlanCards({
   configured,
   unlocked,
+  current,
   busyPlan,
   onBuy,
   compact = false,
@@ -83,6 +84,8 @@ export function PlanCards({
   configured: boolean | null;
   /** Whether this browser is already a member - paid cards become a manage link. */
   unlocked: boolean;
+  /** The plan this member is on, so its card can say so. */
+  current?: string | null;
   /** The plan whose checkout is opening, so its card says so. */
   busyPlan: PlanId | null;
   onBuy: (plan: PlanId, consent: RenewalConsent) => void;
@@ -146,13 +149,14 @@ export function PlanCards({
         return (
           <article
             key={t.name}
-            className={`pc-card pc-card--${tierKey}${compact ? " pc-card--compact" : ""}`}
+            className={`pc-card pc-card--${tierKey}${compact ? " pc-card--compact" : ""}${unlocked && plan && current === plan ? " is-yours" : ""}`}
             aria-label={`${t.name} plan, ${t.price}`}
           >
             <div className="pc-head">
               <div className="pc-name">
                 {!compact && <span className="pc-kicker">{KICKERS[i] ?? ""}</span>}
                 <h2>{t.name}</h2>
+                {unlocked && plan && current === plan && <span className="pc-yours">{copy.passes.yourPlan}</span>}
               </div>
               <span className="pc-price tnum">{t.price}</span>
             </div>
