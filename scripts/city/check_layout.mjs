@@ -27,7 +27,10 @@ for (const u of L.UNDERPASSES) {
   let step = 0;
   let low = 0;
   let hits = 0;
-  for (let s = u.a - 6; s <= u.b + 6; s += 0.3) {
+  const s0 = u.a + (u.rampA ? -6 : 1);
+  const s1 = u.b + (u.rampB ? 6 : -1);
+  y = u.rampA ? y : -5.1;
+  for (let s = s0; s <= s1; s += 0.3) {
     const [x, z] = u.axis === "x" ? [s, u.at + 2] : [u.at + 2, s];
     const h = L.heightAtPoint(x, z, y + 0.6);
     step = Math.max(step, Math.abs(h - y));
@@ -47,10 +50,15 @@ for (let bx = 0; bx < L.BLOCKS; bx++)
       count += 1;
       if (p.h > 60) tall += 1;
       const corners = [-1, 0, 1].flatMap((sx) => [-1, 0, 1].map((sz) => [p.x + (sx * p.w) / 2, p.z + (sz * p.d) / 2]));
-      if (corners.some(([x, z]) => L.surfaceAtPoint(x, z) === "road" || L.underpassAt(x, z))) onRoad += 1;
+      if (corners.some(([x, z]) => L.surfaceAtPoint(x, z) === "road" || L.openCutAt(x, z))) onRoad += 1;
     }
 ok(onRoad === 0, `${count} buildings, ${tall} over 60 m, ${onRoad} on a road`);
-const blocked = L.allObstacles().filter((o) => L.surfaceAtPoint(o.x, o.z) === "road");
+/* The train's pillars are the one thing meant to stand in a road: dead center, lanes clear. */
+const pillars = L.RAIL_PILLARS;
+const offLine = pillars.filter((p) => Math.min(L.nearestLine(p.x).dist, L.nearestLine(p.z).dist) > 0.1);
+ok(offLine.length === 0, `${pillars.length} train pillars, ${offLine.length} off the median`);
+const isPillar = (o) => pillars.some((p) => Math.hypot(p.x - o.x, p.z - o.z) < 0.01);
+const blocked = L.allObstacles().filter((o) => L.surfaceAtPoint(o.x, o.z) === "road" && !isPillar(o));
 ok(blocked.length === 0, `${L.allObstacles().length} posts and trees, ${blocked.length} on a road`);
 ok(L.surfaceAtPoint(L.SPAWN.x, L.SPAWN.z) === "road" && !L.collidesAt(L.SPAWN.x, L.SPAWN.z, 0.5, 0), "start is on a clear road");
 

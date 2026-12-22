@@ -269,7 +269,7 @@ html body .awsh-nav.tabbox.is-nav a.tab[href="/passes"] { color: var(--gold); }
 /* ---- build a bike on a wide screen: the bike stays beside the parts -------------- */
 html body .awsh-main .build-rail .throttle-sticker { width: 100%; max-width: none; }
 @media (min-width: 1180px) {
-  html body .awsh-main .build-grid { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 24px; }
+  html body .awsh-main .build-grid { grid-template-columns: 176px minmax(270px, 0.42fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: 24px; }
 }
 @media (min-width: 760px) {
   html body .awsh-main .build-parts .lab-pick-pair { grid-template-columns: minmax(0, 1fr); }
@@ -284,7 +284,7 @@ html body .awsh-main .amp-problems .amp-thumb { aspect-ratio: 16 / 10; }
 html body .awsh-main .hmp-k::first-letter { text-transform: uppercase; }
 html body .awsh-main .lab-page .lab-list { padding: 0; border: 0; background: none; box-shadow: none; }
 @media (max-width: 560px) {
-  html body .awsh-main .page.hmp-quotes { width: auto; margin-inline: 20px; }
+  html body .awsh-main .home > .page.hmp-quotes, html body .awsh-main .page.hmp-quotes { width: auto; margin-inline: 20px; }
 }
 /* On the reviews page the same card sits inside a page that already has its margins. */
 html body .awsh-main .page .page.hmp-quotes { margin-inline: 0; }
@@ -334,3 +334,9 @@ html body .rq-kind[aria-pressed="true"] { border-color: var(--volt); box-shadow:
 .rq-link { margin-top: 12px; }
 .rq-kind b { margin-top: 4px; font-size: calc(15.5px * var(--text-scale)); }
 .rq-price { font-size: calc(24px * var(--text-scale)); font-weight: 700; }
+
+/* A part the rider has to unlock before riding it. */
+.part-lock { display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid color-mix(in oklab, var(--gold) 45%, transparent); }
+.part-lock p { margin: 0; font-size: calc(13px * var(--text-scale)); }
+.part-lock p:empty { display: none; }
+.part-lock-row { display: flex; flex-wrap: wrap; gap: 8px; }

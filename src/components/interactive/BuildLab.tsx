@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   bikeColors,
@@ -15,7 +15,6 @@ import {
   wheelChoices,
   buildEstimates,
   batteryPacks,
-  type BatteryPack,
 } from "../../data/builds";
 import { MemberBar, MemberLock } from "../money/MemberBar";
 import { copy } from "../../data/copy";
@@ -24,18 +23,17 @@ import { packOf } from "../../data/packs";
 import { planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue, type BuildChoices } from "../../lib/buildModel";
 import { Slider, Tiles } from "./LimitLab";
 import { useEntitlement } from "../money/PremiumGate";
-import { motorFinish, controllerFinish } from "../labs/emotoBuild";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
-import { Roll } from "../ui/Roll";
-import { LabResultCard } from "./LabConversion";
 import { ThrottleSticker } from "./ThrottleSticker";
-import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
+import type { EMotoHighlight } from "../labs/EMoto3D";
+import { Bays, PartCards, Vitals, type Bay } from "../garage/Bays";
+import { LabAbout } from "../garage/LabAbout";
+import { useStage } from "../garage/stage";
+import { usdRangeText, usdSumText } from "../../lib/priceRange";
 import { FEATURES } from "../../config/features";
-import { usePrefs } from "../../lib/usePrefs";
 import { PartCompare, PartDetails } from "./PartSelect";
-import { Drawer } from "../ui/Drawer";
-import { slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
+import { rideableChoices, slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
 import { decodeBuild, encodeBuild } from "../../lib/buildShare";
 import {
   batteryCases,
@@ -51,32 +49,24 @@ import {
   seatCovers,
   type Cosmetics,
 } from "../../data/cosmetics";
-import { BuildDeck } from "./BuildDeck";
 import { SkinShop } from "./SkinShop";
-import { ownsSkin, useWallet } from "../../lib/wallet";
+import { partPrice } from "../../config/parts";
+import { controllerName, motorName, oneEach, packName } from "../../lib/partLabels";
+import { batteryPart, controllerPart, motorPart, ownsPart, ownsSkin, unlockItem, useWallet } from "../../lib/wallet";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
 const DANGER = "var(--danger)";
 const BLUE = "var(--info)";
-const CYAN = "var(--cyan)";
-const FRAME = "var(--line-strong)";
-
-/** Brand finish hex from the shared model, shown as a swatch beside the part label. */
-const hexOf = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
 
 const RideYourSetup = lazy(() => import("../../ride/RideYourSetup"));
 
 const p = copy.labs.build.panel;
-const bp = copy.labs.brandPick;
+const g = copy.labs.garage;
+/** Where the camera goes when a part's panel opens. */
+const BAY_LOOK: Record<string, EMotoHighlight> = { motor: "motor", controller: "controller", battery: "battery", wheels: "wheels", suspension: "suspension" };
 /* The long current explanation from the limits lab: battery current vs phase current. */
 const limitPanel = copy.labs.limits.panel;
-
-/** "Showing 9 motors" when a brand is picked, "All 35 motors" when it is not. */
-const brandCount = (filter: string, shown: number, total: number, noun: string) =>
-  `${filter ? bp.showingBefore : bp.allBefore}${filter ? shown : total} ${noun}`;
-
-const brandHint = (noun: string) => `${bp.hintBefore}${noun}${bp.hintAfter}`;
 
 /**
  * The build lab: a parts list in, a range and a bill out.
@@ -86,15 +76,6 @@ const brandHint = (noun: string) => `${bp.hintBefore}${noun}${bp.hintAfter}`;
  * and sales move it. What the page *can* do credibly is show the relationships: that
  * assist level swings range more than any part on the list, that cruising faster buys
  * you nothing but air resistance, and that a kit wound for 48V is not a 96V kit.
- */
-/**
- * A parts picker: pick first, read more only if needed.
- *
- * Native `<select>`, because a phone gives it a real picker sheet, working keyboard
- * behaviour and a screen-reader announcement for free. The visible rows under it carry
- * only what a buyer compares (price, watts, amps, volts, weight); the long note and
- * explanation live in a sibling "More details" disclosure so opening it never changes
- * the selected part. Compatibility warnings stay outside this component, always shown.
  */
 /**
  * A row of finishes to tap. Free ones are plain buttons; members-only ones wear the gold
@@ -147,12 +128,9 @@ function Pick({
   note,
   hint,
   details,
-  meta,
-  accent = VOLT,
-  brandColor,
 }: {
   label: string;
-  items: { id: string; label: string; priceUsd?: number; itemColor?: string; disabled?: boolean }[];
+  items: { id: string; label: string; priceUsd?: number; disabled?: boolean }[];
   value: string;
   onPick: (id: string) => void;
   spec?: string;
@@ -160,331 +138,67 @@ function Pick({
   note?: string;
   hint?: string;
   details?: ReactNode;
-  /** Top-right figure for filters, e.g. "All 35 motors". */
-  meta?: string;
-  accent?: string;
-  /** Brand finish of the chosen part, drawn as a swatch beside the label. */
-  brandColor?: number;
 }) {
-  const chosen = items.find((i) => i.id === value);
-  const selectId = useId();
   const hasMore = !!(note || hint || details);
   return (
-    <div className="lab-fieldgroup">
-      <div className="lab-slider-top">
-        <label htmlFor={selectId} className="t-kicker lab-fieldgroup-label">
-          {brandColor !== undefined ? (
-            <span
-              aria-hidden
-              style={{
-                display: "inline-block",
-                width: 8,
-                height: 8,
-                borderRadius: 2,
-                marginRight: 6,
-                verticalAlign: "middle",
-                background: hexOf(brandColor),
-              }}
-            />
-          ) : null}
-          {label}
-        </label>
-        {meta ? (
-          <span className="lab-slider-unit lab-fieldgroup-meta">{meta}</span>
-        ) : chosen?.priceUsd !== undefined ? (
-          <span className="lab-slider-unit" style={{ color: accent }}>
-            ${chosen.priceUsd.toLocaleString("en-US")}
-          </span>
-        ) : null}
-      </div>
-      <select
-        id={selectId}
-        value={value}
-        onChange={(ev) => onPick(ev.target.value)}
-        className="lab-select"
-        style={{ "--lab-accent": accent, color: chosen?.itemColor || undefined } as CSSProperties}
-      >
-        {items.map((i) => (
-          <option key={i.id} value={i.id} disabled={i.disabled} style={{ color: i.itemColor || "var(--text)" }}>
-            {i.label}
-            {i.priceUsd !== undefined ? ` - $${i.priceUsd.toLocaleString("en-US")}` : ""}
-          </option>
-        ))}
-      </select>
+    <PartCards
+      label={label}
+      value={value}
+      onPick={onPick}
+      items={items.map((i) => ({ ...i, price: i.priceUsd !== undefined ? usdRangeText(i.priceUsd) : undefined }))}
+      note={
+        hasMore ? (
+          <>
+            {note ? <span className="lab-itemnote">{rich(note)}</span> : null}
+            {hint ? <span className="lab-slider-hint">{hint}</span> : null}
+            {details}
+          </>
+        ) : null
+      }
+    >
       {rows && rows.length > 0 ? <PartCompare rows={rows} /> : null}
       {spec && <span className="lab-spec">{spec}</span>}
-      {hasMore && (
-        <PartDetails>
-          {note ? <span className="lab-itemnote">{rich(note)}</span> : null}
-          {hint ? <span className="lab-slider-hint">{hint}</span> : null}
-          {details}
-        </PartDetails>
-      )}
-    </div>
+    </PartCards>
   );
 }
 
 /**
- * Battery picker: brand first, then a compatible pack, then a confirm step.
- *
- * The closed row is the one choice the build carries: brand and pack together. The list
- * opens again only when the rider presses Change, so a passing tap cannot drop a pack.
- * A brand with a single pack skips the pack list and lands on its confirm step.
+ * Shown under a part the rider has not unlocked. The numbers on the page still use it: only
+ * the ride swaps it for a starter part.
  */
-function BatteryPicker({
-  pack,
-  spec,
-  priceText,
-  packs,
-  ctrlVoltMax,
-  ctrlLabel,
-  onConfirm,
-}: {
-  pack: BatteryPack | null;
-  spec: string;
-  priceText: string;
-  packs: BatteryPack[];
-  ctrlVoltMax: number;
-  ctrlLabel: string;
-  onConfirm: (pack: BatteryPack) => void;
-}) {
-  const t = p.batteryPick;
-  const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<"brand" | "pack" | "confirm">("brand");
-  const [brand, setBrand] = useState("");
-  const [pendingId, setPendingId] = useState("");
-  const fullVolts = (b: BatteryPack) => b.series * buildEstimates.cellFullVolts;
-  const fits = (b: BatteryPack) => fullVolts(b) <= ctrlVoltMax + 0.05;
-  const wh = (b: BatteryPack) => Math.round(b.series * buildEstimates.cellNomVolts * b.ampHours);
-  const brands = Array.from(new Set(packs.map((b) => b.brand)));
-  const brandPacks = packs.filter((b) => b.brand === brand);
-  const pending = packs.find((b) => b.id === pendingId) ?? null;
-  const pendingOk = !!pending && fits(pending);
-
-  const openPicker = () => {
-    setBrand("");
-    setPendingId("");
-    setStep("brand");
-    setOpen(true);
-  };
-  const closePicker = () => {
-    setOpen(false);
-    setStep("brand");
-    setBrand("");
-    setPendingId("");
-  };
-  const chooseBrand = (b: string) => {
-    setBrand(b);
-    const list = packs.filter((x) => x.brand === b);
-    if (list.length === 1) {
-      setPendingId(list[0].id);
-      setStep("confirm");
-    } else {
-      setPendingId("");
-      setStep("pack");
+function PartLock({ part, member }: { part: string; member: boolean }) {
+  const t = p.unlock;
+  const wallet = useWallet();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const price = partPrice(part) ?? 0;
+  if (ownsPart(wallet, member, part)) return null;
+  const unlock = async () => {
+    if (wallet.coins < price) return setNote(`${t.shortBefore}${(price - wallet.coins).toLocaleString("en-US")}${t.shortAfter}`);
+    setBusy(true);
+    setNote("");
+    try {
+      await unlockItem(part);
+    } catch (err) {
+      setNote((err as Error).message || t.failed);
     }
+    setBusy(false);
   };
-  const confirm = () => {
-    if (!pending || !pendingOk) return;
-    onConfirm(pending);
-    closePicker();
-  };
-
-  if (!open) {
-    return (
-      <div className="lab-fieldgroup lab-battery">
-        <div className="lab-slider-top">
-          <span className="t-kicker lab-fieldgroup-label">{t.label}</span>
-          {priceText ? <span className="lab-slider-unit">{priceText}</span> : null}
-        </div>
-        <div className="lab-battery-row">
-          <div className="lab-battery-choice">
-            <b>{pack ? `${pack.brand} ${pack.model}` : t.noneTitle}</b>
-            <span className="lab-spec">{spec}</span>
-          </div>
-          <button type="button" className="btn btn-ghost lab-miniact" onClick={openPicker}>
-            {pack ? t.changeCta : t.pickCta}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="lab-fieldgroup lab-battery is-open">
-      <div className="lab-slider-top">
-        <span className="t-kicker lab-fieldgroup-label">{t.label}</span>
-        <button type="button" className="btn btn-ghost lab-miniact" onClick={closePicker}>
-          {t.closeCta}
+    <div className="part-lock">
+      <p>{t.note}</p>
+      <div className="part-lock-row">
+        <button type="button" className="look-chip" disabled={busy} onClick={unlock}>
+          {t.coinsBefore}
+          {price.toLocaleString("en-US")}
+          {t.coinsAfter}
         </button>
+        <Link to="/passes" className="look-chip is-member">
+          <MemberLock size={13} />
+          {t.memberCta}
+        </Link>
       </div>
-      <div className="lab-battery-panel" role="group" aria-label={t.label}>
-        {step === "brand" ? (
-          <>
-            <p className="lab-battery-step">{t.brandStep}</p>
-            <div className="lab-battery-grid">
-              {brands.map((b) => {
-                const list = packs.filter((x) => x.brand === b);
-                const fit = list.filter(fits).length;
-                return (
-                  <button key={b} type="button" className="lab-battery-opt" onClick={() => chooseBrand(b)}>
-                    <b>{b}</b>
-                    <span className="lab-spec">{`${fit}${t.fitMid}${list.length}${t.fitTail}`}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="muted lab-setnote">{t.fitNote}</p>
-          </>
-        ) : null}
-        {step === "pack" ? (
-          <>
-            <p className="lab-battery-step">
-              {t.packStep} <b>{brand}</b>
-            </p>
-            <div className="lab-battery-list">
-              {brandPacks.map((b) =>
-                fits(b) ? (
-                  <button
-                    key={b.id}
-                    type="button"
-                    className="lab-battery-opt"
-                    onClick={() => {
-                      setPendingId(b.id);
-                      setStep("confirm");
-                    }}
-                  >
-                    <b>{b.model}</b>
-                    <span className="lab-spec">{`${b.voltsLabel} · ${b.ampHours}Ah · ${wh(b)}Wh`}</span>
-                  </button>
-                ) : (
-                  <div key={b.id} className="lab-battery-opt is-off" aria-disabled="true">
-                    <b>{b.model}</b>
-                    <span className="lab-spec">{`${b.voltsLabel} · ${b.ampHours}Ah · ${t.needsBefore}${Math.ceil(fullVolts(b))}${t.needsTail}`}</span>
-                  </div>
-                ),
-              )}
-            </div>
-            {brandPacks.every((b) => !fits(b)) ? (
-              <p className="muted lab-setnote">{`${t.noneFitBefore}${ctrlLabel}${t.noneFitAfter}${ctrlVoltMax}${t.noneFitTail}`}</p>
-            ) : null}
-            <div className="lab-battery-actions">
-              <button type="button" className="btn btn-ghost lab-miniact" onClick={() => setStep("brand")}>
-                {t.backCta}
-              </button>
-            </div>
-          </>
-        ) : null}
-        {step === "confirm" ? (
-          <>
-            <p className="lab-battery-step">{t.confirmStep}</p>
-            {pending ? (
-              <div className="lab-battery-confirm">
-                <b>{`${pending.brand} ${pending.model}`}</b>
-                <span className="lab-spec">{`${pending.voltsLabel} · ${pending.ampHours}Ah · ${wh(pending)}Wh`}</span>
-                {pendingOk ? (
-                  <span className="muted lab-itemnote">{rich(pending.note)}</span>
-                ) : (
-                  <span className="muted lab-setnote">{`${t.needsBefore}${Math.ceil(fullVolts(pending))}${t.needsTail}. ${t.currentCtrl}${ctrlLabel} (${ctrlVoltMax}V).`}</span>
-                )}
-                {pendingOk ? <span className="muted lab-setnote">{t.confirmNote}</span> : null}
-              </div>
-            ) : null}
-            <div className="lab-battery-actions">
-              <button
-                type="button"
-                className="btn btn-ghost lab-miniact"
-                onClick={() => setStep(brandPacks.length === 1 ? "brand" : "pack")}
-              >
-                {t.backCta}
-              </button>
-              <button type="button" className="btn btn-primary lab-miniact" disabled={!pendingOk} onClick={confirm}>
-                {t.confirmCta}
-              </button>
-            </div>
-          </>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Interactive part legend. The same chips name the colours on the 3D bike and act
- * as a highlight switch: pressing one lights that part up on the e-moto, pressing
- * it again clears the highlight. Buttons with aria-pressed so it is usable from
- * the keyboard and never relies on colour alone.
- */
-function RigLegend({
-  active,
-  onPick,
-}: {
-  active: EMotoHighlight;
-  onPick: (next: EMotoHighlight) => void;
-}) {
-  const l = p.legend;
-  const chips: { id: Exclude<EMotoHighlight, null>; c: string; t: string }[] = [
-    { id: "frame", c: FRAME, t: l.frame },
-    { id: "motor", c: VOLT, t: l.motor },
-    { id: "battery", c: "var(--info)", t: l.pack },
-    { id: "suspension", c: CYAN, t: l.suspension },
-    { id: "controller", c: "var(--rose)", t: l.controller },
-    { id: "wheels", c: "var(--art-3)", t: l.tire },
-  ];
-  return (
-    <div className="lab-legend" role="group" aria-label="Light up a part on the 3D bike">
-      {chips.map((chip) => {
-        const on = active === chip.id;
-        return (
-          <button
-            key={chip.t}
-            type="button"
-            className={`chip lab-legend-chip${on ? " is-on" : ""}`}
-            aria-pressed={on}
-            title={on ? "Show every part" : `Light up the ${chip.t.toLowerCase()}`}
-            onClick={() => onPick(on ? null : chip.id)}
-          >
-            <span aria-hidden className="lab-legend-swatch" style={{ "--lab-swatch": chip.c } as CSSProperties} />
-            {chip.t}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** The four answers, on screen while the controls move. */
-function Headline({
-  range,
-  top,
-  hours,
-  cost,
-  cruiseMph,
-}: {
-  range: number;
-  top: number;
-  hours: number;
-  cost: number;
-  cruiseMph: number;
-}) {
-  const tiles = [
-    { l: p.tiles.range, v: Math.round(range).toString(), unit: p.milesUnit, note: `${p.tiles.rangeNote} · ${p.tiles.throttleOnlyNote}`, tone: range < 8 ? DANGER : range < 20 ? WARN : VOLT },
-    { l: p.tiles.top, v: top.toFixed(1), unit: p.speedUnit, note: p.tiles.topNote, tone: "var(--text)" },
-    { l: p.tiles.time, v: hours.toFixed(1), unit: p.hoursUnit, note: `${p.tiles.timeNoteBefore}${Math.round(cruiseMph)}${p.tiles.timeNoteAfter}`, tone: BLUE },
-    { l: p.tiles.cost, v: `$${cost.toLocaleString("en-US")}`, unit: "", note: p.tiles.costNote, tone: CYAN },
-  ];
-  return (
-    <div className="lab-headplate">
-      {tiles.map((t) => (
-        <div key={t.l} className="panel-flat lab-tile" style={{ "--lab-tone": t.tone } as CSSProperties}>
-          <div className="lab-tile-label">{t.l}</div>
-          <div className="lab-tile-value is-lead">
-            <Roll value={t.v} />
-            {t.unit && <span className="lab-tile-unit"> {t.unit}</span>}
-          </div>
-          <div className="lab-tile-note">{t.note}</div>
-        </div>
-      ))}
+      <p role="status">{note}</p>
     </div>
   );
 }
@@ -507,13 +221,21 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
       return {
         lead: s.voltageLead,
         body: s.voltageBody,
-        figures: `${s.voltageFig} ${n[0]}–${n[1]}V · ${s.voltageFig2} ${n[2]}V`,
+        figures: `${s.voltageFig} ${n[0] === n[1] ? n[0] : `${n[0]}–${n[1]}`}V · ${s.voltageFig2} ${n[2]}V`,
       };
     case "overvoltage":
       return {
         lead: s.overvoltageLead,
         body: s.overvoltageBody,
         figures: `${s.overvoltageFig} ${n[0]}V · ${s.overvoltageFig2} ${n[1]}V`,
+      };
+    case "tire":
+      return { lead: s.tireLead, body: s.tireBody, figures: `${s.tireFig} ${n[0]}" · ${s.tireFig2} ${n[1]}"` };
+    case "hot":
+      return {
+        lead: s.hotLead,
+        body: s.hotBody,
+        figures: `${s.hotFig} ${n[0].toLocaleString("en-US")} W · ${s.hotFig2} ${n[1].toLocaleString("en-US")} W`,
       };
     case "light":
       return {
@@ -539,7 +261,6 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
 }
 
 export function BuildLab() {
-  const prefs = usePrefs();
   const savedSlots = useSavedBuildSlots();
   const { unlocked, loading: checkingMember } = useEntitlement();
   const [rigHighlight, setRigHighlight] = useState<EMotoHighlight>(null);
@@ -593,8 +314,6 @@ export function BuildLab() {
   const [cruiseMph, setCruiseMph] = useLabField("build", "cruiseMph", BUILD_DEFAULTS.cruiseMph);
   const [weightLb, setWeightLb] = useLabField("build", "weightLb", BUILD_DEFAULTS.weightLb);
   const [budgetUsd, setBudgetUsd] = useLabField("build", "budgetUsd", BUILD_DEFAULTS.budgetUsd);
-  const [motorBrandFilter, setMotorBrandFilter] = useState("");
-  const [controllerBrandFilter, setControllerBrandFilter] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   const [shareStatus, setShareStatus] = useState<"" | "copied" | "failed">("");
   const [sharedLoaded, setSharedLoaded] = useState(false);
@@ -632,7 +351,7 @@ export function BuildLab() {
     if (url.searchParams.get("ride") !== "course") return;
     url.searchParams.delete("ride");
     window.history.replaceState(window.history.state, "", url);
-    setRidingChoices(choices);
+    setRidingChoices(rideableChoices(choices, unlocked, wallet));
     // Runs once, when the membership answer (which decides the finishes) is in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkingMember]);
@@ -679,26 +398,26 @@ export function BuildLab() {
     [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, skinEff, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const plan = useMemo(() => planBuild(choices), [choices]);
+  const rideable = useMemo(() => rideableChoices(choices, unlocked, wallet), [choices, unlocked, wallet]);
 
   const kit = plan.kit;
   const ctrl = plan.ctrl;
   const cr = plan.cruise;
-  const over = plan.cost.overUsd;
-  const motorBrand = kit.brand;
-  const controllerBrand = ctrl.brand;
-  const chosenPack = batteryPacks.find((b) => b.id === batteryId) ?? null;
-  const batterySpec = chosenPack
-    ? `${chosenPack.voltsLabel} · ${chosenPack.series}S · ${chosenPack.ampHours}Ah · ${Math.round(plan.pack.wattHours)}Wh`
-    : `Hand-sized · ${packOf(series).size.volts}V · ${series}S · ${ampHours.toFixed(1)}Ah · ${Math.round(plan.pack.wattHours)}Wh`;
-  const batteryPrice = chosenPack
-    ? chosenPack.priceUsd !== null
-      ? `$${chosenPack.priceUsd.toLocaleString("en-US")}`
-      : p.batteryPick.quoteShort
-    : `$${Math.round(plan.pack.priceUsd).toLocaleString("en-US")}`;
-  /* The pack choice is stored as the exact brand and pack, with its series and capacity
-     so the physics, preview and ride read the same numbers. */
-  const pickBattery = (b: BatteryPack) => {
-    setBatteryId(b.id);
+  /** Battery lines: the pack sized by hand first, then every listed size the shop knows. */
+  const sized = { series: batteryId ? BUILD_DEFAULTS.series : series, ampHours: batteryId ? BUILD_DEFAULTS.ampHours : ampHours };
+  const packLabelOf = (b: { series: number; ampHours: number }) => packName(packOf(b.series).size.volts, b.ampHours);
+  const packItems = [
+    { id: "", label: packLabelOf(sized) },
+    ...oneEach([...batteryPacks].sort((a, b) => a.series - b.series || a.ampHours - b.ampHours), packLabelOf, batteryId).map((b) => ({
+      id: b.id,
+      label: packLabelOf(b),
+      priceUsd: b.priceUsd ?? undefined,
+      disabled: b.series * buildEstimates.cellFullVolts > ctrl.voltMax + 0.05,
+    })),
+  ];
+  const pickBattery = (id: string) => {
+    const b = batteryPacks.find((x) => x.id === id) ?? sized;
+    setBatteryId(id);
     setSeries(b.series);
     setAmpHours(b.ampHours);
     setRigHighlight("battery");
@@ -751,36 +470,16 @@ export function BuildLab() {
   const verdict = (
     <>
       <b>{p.verdictLead}</b>
-      {kit.brand} {kit.model} {p.verdictF1}
+      {motorName(kit)} {p.verdictF1}
       <b>{cr.whPerMile.toFixed(1)} {p.whMiUnit}</b> {p.verdictF2}
       <b>{cr.mph.toFixed(0)}</b> {p.verdictF3}
-      <b>{Math.round(plan.pack.usableWh)}Wh</b> {p.verdictF4}
+      <b>{Math.round(plan.pack.usableWh)} Wh</b> {p.verdictF4}
       <b>{Math.round(cr.rangeMiles)}</b> {p.verdictF5}
       <b>{cr.hours.toFixed(1)}</b> {p.verdictF6}
       <b>{plan.top.topMph.toFixed(1)}</b>
       {p.verdictTail} {rich(reason)}
     </>
   );
-
-  const touched = useMemo(() => {
-    return (
-      motorId !== BUILD_DEFAULTS.motorId ||
-      controllerId !== BUILD_DEFAULTS.controllerId ||
-      wheelId !== BUILD_DEFAULTS.wheelId ||
-      frontWheelId !== (BUILD_DEFAULTS.frontWheelId ?? "") ||
-      frameId !== "dirt" ||
-      treadId !== DEFAULT_TREAD_ID ||
-      colorId !== DEFAULT_BIKE_COLOR_ID ||
-      suspId !== BUILD_DEFAULTS.suspId ||
-      sprocketId !== (BUILD_DEFAULTS.sprocketId ?? "") ||
-      series !== BUILD_DEFAULTS.series ||
-      ampHours !== BUILD_DEFAULTS.ampHours ||
-      batteryId !== (BUILD_DEFAULTS.batteryId ?? "") ||
-      cruiseMph !== BUILD_DEFAULTS.cruiseMph ||
-      weightLb !== BUILD_DEFAULTS.weightLb ||
-      budgetUsd !== BUILD_DEFAULTS.budgetUsd
-    );
-  }, [motorId, controllerId, wheelId, frontWheelId, frameId, treadId, colorId, suspId, sprocketId, batteryId, series, ampHours, cruiseMph, weightLb, budgetUsd]);
 
   const saveCurrentBuild = () => {
     /* Fill the first free slot; when all four are taken, replace the oldest snapshot. */
@@ -836,68 +535,318 @@ export function BuildLab() {
   };
   const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
-  const resultCardData = useMemo(() => {
-    return [
-      { label: "Top speed", value: plan.top.topMph.toFixed(1), unit: "mph" },
-      { label: "Range", value: Math.round(cr.rangeMiles).toString(), unit: "mi" },
-      { label: "Cruise", value: cr.mph.toFixed(0), unit: "mph" },
-      { label: "Total cost", value: `$${Math.round(plan.cost.totalUsd)}` },
-    ];
-  }, [plan, cr]);
-
-  /*
-   * The lab's own scene and the floating grip draw from this one object, so a picked tire or a
-   * mid-drive cannot show up in the big picture and be missing from the small one.
-   */
-  /*
-   * The grip in the floating sticker writes this same field, and the drawing below is what it
-   * drives: the wheels and the scrolling road roll on the twist, so the demo lives on the bike the
-   * reader actually built instead of on a second picture beside it.
-   */
   const [throttle] = useLabField("build", "throttle", 0);
+  const [bay, setBay] = useState(() => (new URLSearchParams(window.location.search).get("coins") ? "skins" : "motor"));
+  const openBay = (id: string) => {
+    setBay(id);
+    setRigHighlight(BAY_LOOK[id] ?? null);
+  };
+  const serious = plan.issues.filter((i) => i.kind !== "light" && i.kind !== "clamped" && i.kind !== "rough");
 
-  return (
-    <>
-    <div className="build-wrap">
-      <div className="panel lab-plate build-plate">
-      <LabResultCard id="build" results={resultCardData} visible={touched} />
-      <header className="lab-head">
-        <div className="lab-head-row">
-          <h2 className="t-h3">{p.h2}</h2>
-          <span className="chip" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>
-            {p.chip}
-          </span>
-          {sharedLoaded ? <span className="chip build-shared-chip" role="status">{p.share.loaded}</span> : null}
-          <span className="t-meta">
-            {p.asOfBefore}
-            {buildEstimates.asOf}
-          </span>
-        </div>
-      </header>
+  useStage({
+    highlight: rigHighlight,
+    spin: Number(throttle) || 0,
+    label: p.rigLabel,
+    choices,
+    mods: { cooling: fansOn > 0 ? 1 : 0 },
+    onSettled: () => setRigHighlight(null),
+  });
 
-      {retiredFrame ? (
-        <div className="lab-reading" role="note">
-          <span>
-            {p.retiredFrameBefore}
-            <b>{retiredFrame.label}</b>
-            {p.retiredFrameAfter}
-          </span>
-        </div>
-      ) : null}
-
-      <Headline range={cr.rangeMiles} top={plan.top.topMph} hours={cr.hours} cost={plan.cost.totalUsd} cruiseMph={cr.mph} />
-      <BuildDeck pack={plan.pack} kit={kit} ctrl={ctrl} peakW={plan.top.peakPowerW} />
-
-      <div className="lab-grid build-grid">
-      <aside className="build-rail" aria-label="Throttle and ride">
-        <ThrottleSticker lab="build" topMph={plan.top.topMph} compact />
-        {FEATURES.rideYourSetup ? (
-          <div className="build-ride">
-            <button type="button" className="btn btn-primary build-ride-btn" onClick={() => setRidingChoices(choices)}>
-              Try out your bike
+  const bays: Bay[] = [
+    {
+      id: "motor",
+      icon: "motor",
+      label: g.bays.motor,
+      value: motorName(kit),
+      body: (
+        <>
+          <Pick
+              label={p.pickers.motor}
+              items={oneEach([...motorKits].sort((a, b) => a.watts - b.watts), motorName, motorId, BUILD_DEFAULTS.motorId).map((k) => ({ id: k.id, label: motorName(k), priceUsd: k.priceUsd }))}
+              value={motorId}
+              onPick={pickMotor}
+              rows={[
+                { label: "Watts", value: `${kit.watts.toLocaleString("en-US")}W` },
+                { label: "KV", value: `${kit.kv} kv` },
+                { label: "Added weight", value: `${kit.addedWeightLb} lb` },
+                { label: "Wound for", value: `${packOf(kit.sMin).size.volts}–${packOf(kit.sMax).size.volts}${p.motorWoundTail}` },
+              ]}
+              hint={p.kitHint}
+            />
+          <PartLock key={motorPart(kit)} part={motorPart(kit)} member={unlocked} />
+        </>
+      ),
+    },
+    {
+      id: "controller",
+      icon: "controller",
+      label: g.bays.controller,
+      value: controllerName(ctrl),
+      body: (
+        <>
+          <Pick
+              label={p.pickers.controller}
+              items={oneEach([...controllers].sort((a, b) => a.batteryAmps - b.batteryAmps || a.phaseAmps - b.phaseAmps), controllerName, controllerId, BUILD_DEFAULTS.controllerId).map((c) => ({ id: c.id, label: controllerName(c), priceUsd: c.priceUsd }))}
+              value={controllerId}
+              onPick={(id) => {
+                setControllerId(id);
+                setRigHighlight("controller");
+              }}
+              rows={[
+                { label: "From pack", value: `${ctrl.batteryAmps}A` },
+                { label: "At windings", value: `${ctrl.phaseAmps}A` },
+                { label: "Rated to", value: `${ctrl.voltMax}${p.ctrlVoltTail}` },
+                {
+                  label: "Limiter",
+                  value: ctrl.limiterMph > 0 ? `${ctrl.limiterMph}${p.kitLimiterTail}` : p.kitNoLimiter,
+                },
+                ...(ctrl.app ? [{ label: "App", value: p.ctrlApp }] : []),
+              ]}
+              hint={p.ctrlHint}
+              details={
+                <div className="lab-more-block">
+                  <p className="lab-more-p">
+                    <b>{limitPanel.battLabel}:</b> {limitPanel.battHint}
+                  </p>
+                  <p className="lab-more-p">
+                    <b>{limitPanel.phaseLabel}:</b> {limitPanel.phaseHint}
+                  </p>
+                </div>
+              }
+            />
+          <PartLock key={controllerPart(ctrl)} part={controllerPart(ctrl)} member={unlocked} />
+        </>
+      ),
+    },
+    {
+      id: "battery",
+      icon: "battery",
+      label: g.bays.battery,
+      value: packName(plan.pack.volts, plan.pack.ampHours),
+      body: (
+        <>
+          <Pick
+              label={p.pickers.battery}
+              items={packItems}
+              value={batteryId}
+              onPick={pickBattery}
+              rows={[
+                { label: p.packRows.volts, value: `${plan.pack.volts} V` },
+                { label: p.packRows.ampHours, value: `${Number(ampHours.toFixed(1))} Ah` },
+                { label: p.packRows.energy, value: `${Math.round(plan.pack.wattHours).toLocaleString("en-US")} Wh` },
+              ]}
+              hint={p.packRows.hint}
+            />
+          <PartLock key={batteryPart(series)} part={batteryPart(series)} member={unlocked} />
+          <div className="lab-fieldgroup lab-fans">
+              <div className="lab-slider-top">
+                <span className="t-kicker lab-fieldgroup-label">{p.batteryPick.fansLabel}</span>
+              </div>
+              <div className="lab-battery-row">
+                <span className="muted lab-setnote">{p.batteryPick.fansHint}</span>
+                <button
+                  type="button"
+                  className="btn btn-ghost lab-miniact"
+                  aria-pressed={fansOn > 0}
+                  onClick={() => setFansOn(fansOn > 0 ? 0 : 1)}
+                >
+                  {fansOn > 0 ? p.batteryPick.fansOn : p.batteryPick.fansOff}
+                </button>
+              </div>
+            </div>
+        </>
+      ),
+    },
+    {
+      id: "wheels",
+      icon: "wheels",
+      label: g.bays.wheels,
+      value: `${plan.wheel.tireDiameterIn}" ${tireTreads.find((t) => t.id === treadId)?.label ?? ""}`,
+      body: (
+        <>
+          <Pick
+              label="Tire tread"
+              items={tireTreads.map((t) => ({ id: t.id, label: t.label }))}
+              value={treadId}
+              onPick={(id) => {
+                setTreadId(id);
+                setRigHighlight("wheels");
+              }}
+              spec={`Rolling drag x${(tireTreads.find((t) => t.id === treadId)?.factor ?? 1).toFixed(2)}`}
+              note={tireTreads.find((t) => t.id === treadId)?.note}
+              hint="Tread changes the tire's look and grip style. Wheel size stays on the wheel picker."
+            />
+          <Pick
+              label={p.pickers.tire}
+              items={wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))}
+              value={wheelId}
+              onPick={(id) => {
+                setWheelId(id);
+                setRigHighlight("wheels");
+              }}
+              spec={`${p.tireDiaBefore}${plan.wheel.tireDiameterIn}" · ${plan.wheel.widthIn}" ${p.tireWide}${p.tireCrrBefore}${plan.wheel.crr}`}
+              note={plan.wheel.note}
+              hint={p.wheelHint}
+            />
+          <Pick
+              label="Front wheel"
+              items={[{ id: "", label: "Same as rear" }, ...wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))]}
+              value={frontWheelId}
+              onPick={(id) => {
+                setFrontWheelId(id);
+                setRigHighlight("wheels");
+              }}
+              spec={plan.frontWheel ? `${plan.frontWheel.tireDiameterIn}" · ${plan.frontWheel.widthIn}" wide` : "Matches rear wheel"}
+              note={plan.frontWheel?.note ?? "One wheel size front and rear - the common setup"}
+              hint="E-motos often run a smaller front wheel for quicker steering"
+            />
+          {kit.kind === "mid" ? (
+              <Pick
+                label={p.pickers.sprocket}
+                items={sprocketChoices.map((s) => ({ id: s.id, label: s.label, priceUsd: s.priceUsd }))}
+                value={sprocketId || stockSprocketId}
+                onPick={(id) => {
+                  setSprocketId(id);
+                  setRigHighlight("wheels");
+                }}
+                spec={`${stockSprocket.front}T front / ${plan.sprocket?.teeth ?? stockSprocket.rear}T rear · ${p.gearRatioBefore}${plan.setup.ratio.toFixed(2)}:1`}
+                note={plan.sprocket?.note ?? p.sprocketStockNote}
+                hint={p.sprocketHint}
+              />
+            ) : (
+              <p className="lab-setnote">{p.sprocketNoChain}</p>
+            )}
+        </>
+      ),
+    },
+    {
+      id: "brakes",
+      icon: "brakes",
+      label: g.bays.brakes,
+      value: brakeSets.find((b) => b.id === looks.brakeId)?.label,
+      body: (
+        <Pick
+              label={p.looks.labels.brakeId}
+              items={brakeSets}
+              value={looks.brakeId}
+              onPick={(id) => {
+                setBrakeId(id);
+                setRigHighlight("wheels");
+              }}
+              hint={p.looks.hints.brakeId}
+            />
+      ),
+    },
+    {
+      id: "suspension",
+      icon: "suspension",
+      label: g.bays.suspension,
+      value: suspensions.find((q) => q.id === suspId)?.label,
+      body: (
+        <>
+          <Pick
+              label={p.pickers.suspension}
+              items={suspensions.map((q) => ({ id: q.id, label: q.label, priceUsd: q.priceUsd }))}
+              value={suspId}
+              onPick={(id) => {
+                setSuspId(id);
+                setRigHighlight("suspension");
+              }}
+              note={suspensions.find((q) => q.id === suspId)?.note}
+              hint={p.suspHint}
+            />
+          <Pick
+              label={p.looks.labels.valvingId}
+              items={valvings}
+              value={looks.valvingId}
+              onPick={(id) => {
+                setValvingId(id);
+                setRigHighlight("suspension");
+              }}
+              hint={p.looks.hints.valvingId}
+            />
+        </>
+      ),
+    },
+    {
+      id: "looks",
+      icon: "looks",
+      label: g.bays.looks,
+      value: bikeColors.find((c) => c.id === colorEff)?.label,
+      body: (
+        <>
+          {unlocked ? (
+              <Pick
+                label={p.frameColorLockLabel}
+                items={bikeColors.map((c) => ({ id: c.id, label: c.label }))}
+                value={colorId}
+                onPick={setColorId}
+                hint="Illustrative finishes for the frame, forks and body parts."
+              />
+            ) : (
+              <MemberBar title={p.frameColorLockLabel} note={p.frameColorLocked} cta={p.looks.unlockCta} />
+            )}
+            <p className="lab-setnote">{p.looks.note}</p>
+            {COSMETIC_KEYS.map((key) => {
+              /* Brakes sit with the running gear above. */
+              if (key === "brakeId" || key === "valvingId" || (key === "lensId" && looks.lightId !== "baja")) return null;
+              return (
+                <LookPick
+                  key={key}
+                  label={p.looks.labels[key]}
+                  hint={p.looks.hints[key]}
+                  items={COSMETIC_LISTS[key]}
+                  value={looks[key]}
+                  unlocked={unlocked}
+                  onPick={(id) => {
+                    setLook[key](id);
+                    setRigHighlight(null);
+                  }}
+                />
+              );
+            })}
+            {unlocked ? null : (
+              <MemberBar title={p.looks.unlockTitle} note={p.looks.unlockNote} cta={p.looks.unlockCta} />
+            )}
+        </>
+      ),
+    },
+    {
+      id: "skins",
+      icon: "skins",
+      label: g.bays.skins,
+      body: (
+          <SkinShop value={skinEff} onPick={(id) => {
+            setSkinId(id);
+            setRigHighlight(null);
+          }} />
+      ),
+    },
+    {
+      id: "rider",
+      icon: "rider",
+      label: g.bays.rider,
+      value: `${weightLb} lb`,
+      body: (
+        <>
+          <Slider
+              label={p.weightLabel}
+              value={weightLb}
+              min={120}
+              max={400}
+              step={5}
+              unit="lb"
+              accent={WARN}
+              onChange={(v) => {
+                setWeightLb(v);
+                setRigHighlight("frame");
+              }}
+              hint={`${p.weightHint} ${p.partsWeighBefore}${Math.round(plan.partsWeightLb)}${p.partsWeighTail}`}
+            />
+            <button type="button" className="btn btn-ghost lab-reset" onClick={reset}>
+              {p.resetCta}
             </button>
-            <p className="muted build-ride-note">Simulation prototype - not real riding guidance.</p>
-            <div className="build-saves">
+          <div className="build-saves">
               <button type="button" className="btn btn-ghost build-save-btn" onClick={saveCurrentBuild}>
                 Save this build
               </button>
@@ -928,295 +877,26 @@ export function BuildLab() {
                 <p className="muted build-ride-note">Save up to four builds and ride any one of them.</p>
               )}
             </div>
-          </div>
-        ) : null}
-        <button type="button" className="btn btn-ghost build-save-btn" onClick={() => setShareOpen(true)}>
-          {p.share.cta}
-        </button>
-      </aside>
-        <div className="build-stage">
-          <div className="panel-flat lab-rigbox build-rigbox">
-            <div className="lab-well-title">{p.rigTitle}</div>
-            <EMoto3D
-              highlight={rigHighlight}
-              spin={Number(throttle) || 0}
-              quality={prefs.quality}
-              label={p.rigLabel}
-              choices={choices}
-              mods={{ cooling: fansOn > 0 ? 1 : 0 }}
-            />
-            <RigLegend active={rigHighlight} onPick={setRigHighlight} />
-          </div>
-        </div>
-        <div className="build-parts lab-col">
-          <Drawer title={p.groups.motor} value={`${kit.brand} ${kit.watts.toLocaleString("en-US")} W`} open>
-            {/* Motor brand filter and motor share one row on a laptop so both stay above the fold. */}
-            <div className="lab-pick-pair">
-            <Pick
-              label={bp.motorLabel}
-              items={[{ id: "", label: bp.all }, ...Array.from(new Set(motorKits.map((k) => k.brand))).map((x) => ({ id: x, label: x }))]}
-              value={motorBrandFilter}
-              onPick={setMotorBrandFilter}
-              accent={VOLT}
-              meta={brandCount(motorBrandFilter, motorKits.filter((k) => k.brand === motorBrandFilter).length, motorKits.length, bp.motors)}
-              hint={brandHint(bp.motors)}
-            />
-            <Pick
-              label={p.pickers.motor}
-              items={motorKits.filter((k) => !motorBrandFilter || k.brand === motorBrandFilter).map((k) => ({ id: k.id, label: `${k.kind === "mid" ? "Mid drive" : "Hub"} · ${k.watts}W`, priceUsd: k.priceUsd }))}
-              value={motorId}
-              onPick={pickMotor}
-              brandColor={motorBrand ? motorFinish(motorBrand, kit.kind) : undefined}
-              rows={[
-                { label: "Watts", value: `${kit.watts.toLocaleString("en-US")}W` },
-                { label: "KV", value: `${kit.kv} kv` },
-                { label: "Added weight", value: `${kit.addedWeightLb} lb` },
-                { label: "Wound for", value: `${packOf(kit.sMin).size.volts}–${packOf(kit.sMax).size.volts}${p.motorWoundTail}` },
-              ]}
-              note={kit.note}
-              hint={p.kitHint}
-            />
-            </div>
-          </Drawer>
-
-          <Drawer title={p.groups.power} value={chosenPack ? `${chosenPack.voltsLabel} ${chosenPack.ampHours}Ah` : undefined}>
-            {/* Controller brand filter and box share one row; pack and phase current stay visible. */}
-            <div className="lab-pick-pair">
-            <Pick
-              label={bp.controllerLabel}
-              items={[{ id: "", label: bp.all }, ...Array.from(new Set(controllers.map((c) => c.brand))).map((x) => ({ id: x, label: x }))]}
-              value={controllerBrandFilter}
-              onPick={setControllerBrandFilter}
-              accent={BLUE}
-              meta={brandCount(controllerBrandFilter, controllers.filter((c) => c.brand === controllerBrandFilter).length, controllers.length, bp.controllers)}
-              hint={brandHint(bp.controllers)}
-            />
-            <Pick
-              label={p.pickers.controller}
-              items={controllers.filter((c) => !controllerBrandFilter || c.brand === controllerBrandFilter).map((c) => ({ id: c.id, label: `${c.brand} ${c.model}`, priceUsd: c.priceUsd }))}
-              value={controllerId}
-              brandColor={controllerBrand ? controllerFinish(controllerBrand) : undefined}
-              onPick={(id) => {
-                setControllerId(id);
-                setRigHighlight("controller");
-              }}
-              accent={BLUE}
-              rows={[
-                { label: "From pack", value: `${ctrl.batteryAmps}A` },
-                { label: "At windings", value: `${ctrl.phaseAmps}A` },
-                { label: "Rated to", value: `${ctrl.voltMax}${p.ctrlVoltTail}` },
-                {
-                  label: "Limiter",
-                  value: ctrl.limiterMph > 0 ? `${ctrl.limiterMph}${p.kitLimiterTail}` : p.kitNoLimiter,
-                },
-                ...(ctrl.app ? [{ label: "App", value: p.ctrlApp }] : []),
-              ]}
-              note={ctrl.note}
-              hint={p.ctrlHint}
-              details={
-                <div className="lab-more-block">
-                  <p className="lab-more-p">
-                    <b>{limitPanel.battLabel}:</b> {limitPanel.battHint}
-                  </p>
-                  <p className="lab-more-p">
-                    <b>{limitPanel.phaseLabel}:</b> {limitPanel.phaseHint}
-                  </p>
-                </div>
-              }
-            />
-            </div>
-            <BatteryPicker
-              pack={chosenPack}
-              spec={batterySpec}
-              priceText={batteryPrice}
-              packs={batteryPacks}
-              ctrlVoltMax={ctrl.voltMax}
-              ctrlLabel={`${ctrl.brand} ${ctrl.model}`}
-              onConfirm={pickBattery}
-            />
-            <div className="lab-fieldgroup lab-fans">
-              <div className="lab-slider-top">
-                <span className="t-kicker lab-fieldgroup-label">{p.batteryPick.fansLabel}</span>
-              </div>
-              <div className="lab-battery-row">
-                <span className="muted lab-setnote">{p.batteryPick.fansHint}</span>
-                <button
-                  type="button"
-                  className="btn btn-ghost lab-miniact"
-                  aria-pressed={fansOn > 0}
-                  onClick={() => setFansOn(fansOn > 0 ? 0 : 1)}
-                >
-                  {fansOn > 0 ? p.batteryPick.fansOn : p.batteryPick.fansOff}
-                </button>
-              </div>
-            </div>
-          </Drawer>
-
-          <Drawer title={p.groups.rolling} value={`${plan.wheel.tireDiameterIn}"`}>
-            <Pick
-              label={p.pickers.tire}
-              items={wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))}
-              value={wheelId}
-              onPick={(id) => {
-                setWheelId(id);
-                setRigHighlight("wheels");
-              }}
-              accent={CYAN}
-              spec={`${p.tireDiaBefore}${plan.wheel.tireDiameterIn}" · ${plan.wheel.widthIn}" ${p.tireWide}${p.tireCrrBefore}${plan.wheel.crr}`}
-              note={plan.wheel.note}
-              hint={p.wheelHint}
-            />
-            <Pick
-              label="Front wheel"
-              items={[{ id: "", label: "Same as rear" }, ...wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd }))]}
-              value={frontWheelId}
-              onPick={(id) => {
-                setFrontWheelId(id);
-                setRigHighlight("wheels");
-              }}
-              accent={CYAN}
-              spec={plan.frontWheel ? `${plan.frontWheel.tireDiameterIn}" · ${plan.frontWheel.widthIn}" wide` : "Matches rear wheel"}
-              note={plan.frontWheel?.note ?? "One wheel size front and rear - the common setup"}
-              hint="E-motos often run a smaller front wheel for quicker steering"
-            />
-            <Pick
-              label="Tire tread"
-              items={tireTreads.map((t) => ({ id: t.id, label: t.label }))}
-              value={treadId}
-              onPick={(id) => {
-                setTreadId(id);
-                setRigHighlight("wheels");
-              }}
-              accent={CYAN}
-              spec={`Rolling drag x${(tireTreads.find((t) => t.id === treadId)?.factor ?? 1).toFixed(2)}`}
-              note={tireTreads.find((t) => t.id === treadId)?.note}
-              hint="Tread changes the tire's look and grip style. Wheel size stays on the wheel picker."
-            />
-            {kit.kind === "mid" ? (
-              <Pick
-                label={p.pickers.sprocket}
-                items={sprocketChoices.map((s) => ({ id: s.id, label: s.label, priceUsd: s.priceUsd }))}
-                value={sprocketId || stockSprocketId}
-                onPick={(id) => {
-                  setSprocketId(id);
-                  setRigHighlight("wheels");
-                }}
-                accent={VOLT}
-                spec={`${stockSprocket.front}T front / ${plan.sprocket?.teeth ?? stockSprocket.rear}T rear · ${p.gearRatioBefore}${plan.setup.ratio.toFixed(2)}:1`}
-                note={plan.sprocket?.note ?? p.sprocketStockNote}
-                hint={p.sprocketHint}
-              />
-            ) : (
-              <p className="lab-setnote">{p.sprocketNoChain}</p>
-            )}
-            <Pick
-              label={p.looks.labels.brakeId}
-              items={brakeSets}
-              value={looks.brakeId}
-              onPick={(id) => {
-                setBrakeId(id);
-                setRigHighlight("wheels");
-              }}
-              accent={VOLT}
-              hint={p.looks.hints.brakeId}
-            />
-            <Pick
-              label={p.pickers.suspension}
-              items={suspensions.map((q) => ({ id: q.id, label: q.label, priceUsd: q.priceUsd }))}
-              value={suspId}
-              onPick={(id) => {
-                setSuspId(id);
-                setRigHighlight("suspension");
-              }}
-              accent={VOLT}
-              note={suspensions.find((q) => q.id === suspId)?.note}
-              hint={p.suspHint}
-            />
-            <Pick
-              label={p.looks.labels.valvingId}
-              items={valvings}
-              value={looks.valvingId}
-              onPick={(id) => {
-                setValvingId(id);
-                setRigHighlight("suspension");
-              }}
-              accent={VOLT}
-              hint={p.looks.hints.valvingId}
-            />
-          </Drawer>
-
-          <Drawer title={p.looks.title} value={bikeColors.find((c) => c.id === colorId)?.label}>
-            {unlocked ? (
-              <Pick
-                label={p.frameColorLockLabel}
-                items={bikeColors.map((c) => ({ id: c.id, label: c.label }))}
-                value={colorId}
-                onPick={setColorId}
-                accent={FRAME}
-                hint="Illustrative finishes for the frame, forks and body parts."
-              />
-            ) : (
-              <MemberBar title={p.frameColorLockLabel} note={p.frameColorLocked} cta={p.looks.unlockCta} />
-            )}
-            <p className="lab-setnote">{p.looks.note}</p>
-            {COSMETIC_KEYS.map((key) => {
-              /* Brakes sit with the running gear above. */
-              if (key === "brakeId" || key === "valvingId" || (key === "lensId" && looks.lightId !== "baja")) return null;
-              return (
-                <LookPick
-                  key={key}
-                  label={p.looks.labels[key]}
-                  hint={p.looks.hints[key]}
-                  items={COSMETIC_LISTS[key]}
-                  value={looks[key]}
-                  unlocked={unlocked}
-                  onPick={(id) => {
-                    setLook[key](id);
-                    setRigHighlight(null);
-                  }}
-                />
-              );
-            })}
-            {unlocked ? null : (
-              <MemberBar title={p.looks.unlockTitle} note={p.looks.unlockNote} cta={p.looks.unlockCta} />
-            )}
-          </Drawer>
-
-          <SkinShop value={skinEff} onPick={(id) => {
-            setSkinId(id);
-            setRigHighlight(null);
-          }} />
-
-          <Drawer title={p.groups.ride} value={`${weightLb} lb`}>
-            <Slider
-              label={p.weightLabel}
-              value={weightLb}
-              min={120}
-              max={400}
-              step={5}
-              unit="lb"
-              accent={WARN}
-              onChange={(v) => {
-                setWeightLb(v);
-                setRigHighlight("frame");
-              }}
-              hint={`${p.weightHint} ${p.partsWeighBefore}${Math.round(plan.partsWeightLb)}${p.partsWeighTail}`}
-            />
-            <button type="button" className="btn btn-ghost lab-reset" onClick={reset}>
-              {p.resetCta}
-            </button>
-          </Drawer>
-        </div>
-
-        <div className="build-calc lab-col lab-col-results">
-
+          <button type="button" className="btn btn-ghost build-save-btn" onClick={() => setShareOpen(true)}>
+            {p.share.cta}
+          </button>
+        </>
+      ),
+    },
+    {
+      id: "numbers",
+      icon: "numbers",
+      label: g.bays.numbers,
+      badge: plan.issues.length,
+      body: (
+        <>
           <div className="lab-reading" style={{ "--lab-status": VOLT, "--lab-ink": "var(--volt-soft)" } as CSSProperties}>
             {verdict}
           </div>
 
           {plan.issues.map((issue) => {
             const t = issueText(issue);
-            const bad = issue.kind === "voltage" || issue.kind === "overvoltage" || issue.kind === "starved";
+            const bad = issue.kind === "voltage" || issue.kind === "overvoltage" || issue.kind === "tire" || issue.kind === "starved";
             const tone = bad ? DANGER : WARN;
             return (
               <div
@@ -1232,9 +912,8 @@ export function BuildLab() {
               </div>
             );
           })}
-
-          <Drawer className="lab-costsheet" title={p.costTitle} value={`${p.dollarsUnit}${plan.cost.totalUsd.toLocaleString("en-US")}`}>
-            <dl className="lab-cost-list">
+          <h3 className="gar-sub">{p.costTitle}</h3>
+          <dl className="lab-cost-list">
               {plan.cost.lines.map((line) => (
                 <div key={line.label} className="lab-cost-row">
                   <dt className="lab-cost-name">
@@ -1242,26 +921,19 @@ export function BuildLab() {
                     <span className="lab-cost-sub">{line.note}</span>
                   </dt>
                   <dd className="t-num lab-cost-fig">
-                    {p.dollarsUnit}
-                    {line.usd.toLocaleString("en-US")}
+                    {usdRangeText(line.usd)}
                   </dd>
                 </div>
               ))}
             </dl>
-            <div className="lab-cost-total">
-              <span className="lab-cost-total-name">{p.costTotal}</span>
-              <span className="t-num lab-cost-total-fig" style={{ "--lab-tone": over > 0 ? WARN : VOLT } as CSSProperties}>
-                <Roll value={`${p.dollarsUnit}${plan.cost.totalUsd.toLocaleString("en-US")}`} />
-              </span>
-            </div>
-            <p className="muted lab-setnote">
-              {p.costBudgetBefore}
-              {p.dollarsUnit}
-              {plan.cost.budgetUsd.toLocaleString("en-US")} ·{" "}
-              {Math.abs(over) < 25 ? p.costEven : over > 0 ? `${p.costOver}${p.dollarsUnit}${Math.abs(Math.round(over)).toLocaleString("en-US")}` : `${p.costUnder}${p.dollarsUnit}${Math.abs(Math.round(over)).toLocaleString("en-US")}`}
-            </p>
-          </Drawer>
-
+          <div className="lab-cost-total">
+            <span className="lab-cost-total-name">{p.costTotal}</span>
+            <span className="t-num lab-cost-total-fig">{usdSumText(plan.cost.lines.map((l) => l.usd))}</span>
+          </div>
+          <p className="lab-setnote">
+            {g.priceNote}
+            {buildEstimates.asOf}.
+          </p>
           <Tiles
             items={[
               { l: p.tiles.range, v: `${Math.round(cr.rangeMiles)} ${p.milesUnit}`, note: `${cr.whPerMile.toFixed(1)} ${p.whMiUnit}`, tone: VOLT },
@@ -1270,19 +942,43 @@ export function BuildLab() {
               { l: p.energyWord, v: `${Math.round(plan.pack.wattHours)} Wh`, note: `${Math.round(plan.pack.usableWh)} ${p.whWord}`, tone: BLUE },
             ]}
           />
-        </div>
-      </div>
+          <PartDetails>
+            <p className="lab-note-intro">{rich(p.body)}</p>
+            <Prose text={p.issues.footnote} />
+          </PartDetails>
+        </>
+      ),
+    },
+    { id: "about", icon: "about", label: g.bays.about, body: <LabAbout id="build" /> },
+  ];
 
-
-      <details className="muted lab-note ds-disclosure">
-        <summary className="lab-summary">
-          <b>{p.issues.footnoteLead}</b>
-        </summary>
-        <p className="lab-note-intro">{rich(p.body)}</p>
-        <Prose text={p.issues.footnote} />
-      </details>
-      </div>
+  return (
+    <>
+    <Bays bays={bays} open={bay} onOpen={openBay} label={g.railBuild} />
+    <Vitals
+      items={[
+        { label: g.top, value: plan.top.topMph, unit: "mph", digits: 1, full: 90 },
+        { label: g.range, value: cr.rangeMiles, unit: "mi", full: 120 },
+        { label: g.peak, value: plan.top.peakPowerW / 1000, unit: "kW", digits: 1, full: 25 },
+        { label: g.price, value: plan.cost.totalUsd, unit: "", full: 12000, text: usdSumText(plan.cost.lines.map((l) => l.usd)) },
+      ]}
+      alert={serious.length ? issueText(serious[0]).lead : undefined}
+      onAlert={() => openBay("numbers")}
+    />
+    <div className="gar-side">
+      <ThrottleSticker lab="build" topMph={plan.top.topMph} compact />
+      {FEATURES.rideYourSetup ? (
+        <button type="button" className="btn btn-primary gar-ride" onClick={() => setRidingChoices(rideable)}>
+          {g.ride}
+        </button>
+      ) : null}
+      {rideable === choices ? null : <p className="gar-ride-note">{p.unlock.rideNote}</p>}
     </div>
+    {sharedLoaded || retiredFrame ? (
+      <p className="gar-note" role="status">
+        {retiredFrame ? `${p.retiredFrameBefore}${retiredFrame.label}${p.retiredFrameAfter}` : p.share.loaded}
+      </p>
+    ) : null}
     {shareOpen ? (
       <div
         className="build-share-backdrop"

@@ -18,8 +18,8 @@ function DiagnosePack() {
   return (
     <aside className="dx-pack" aria-label="Battery pack inspection">
       <div className="dx-pack-head">
-        <span className="t-kicker">Pack check</span>
-        <span className="dx-pack-group">Drag to inspect</span>
+        <span className="t-kicker">{copy.diagnose.packTitle}</span>
+        <span className="dx-pack-group">{copy.diagnose.packHint}</span>
       </div>
       <BatteryPack3D mode="inspect" quality={prefs.quality} label="Battery pack, drag or use arrow keys to rotate" />
     </aside>

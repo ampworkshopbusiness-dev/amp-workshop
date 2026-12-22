@@ -1,0 +1,126 @@
+/*
+ * atelier.css — loaded last. One look for every page: a dark, quiet room, big condensed
+ * type, hairlines instead of boxes, and buttons that move with weight.
+ */
+html[data-theme="dark"], html:not([data-theme="light"]) { --bg: #070b13; }
+html:not([data-theme="light"]) body { background: #070b13; }
+:root { --move: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* ---- the room: the skyline steps back so nothing is read over lit windows ---- */
+html body .city-bg { opacity: 0.32; }
+html body .city-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, var(--bg, #070b13) 78%); }
+
+/* ---- type ------------------------------------------------------------------- */
+html body .awsh-main .t-page, html body .awsh-main .t-h1 { background: none; color: var(--text); -webkit-text-fill-color: currentColor; font-family: var(--font-head); font-weight: 700; letter-spacing: -0.015em; line-height: 0.98; text-wrap: balance; }
+html body .awsh-main .t-page { font-size: clamp(44px, 6.4vw, 84px); }
+html body .awsh-main .t-h1 { font-size: clamp(34px, 4.4vw, 56px); }
+html body .awsh-main h1.t-h1 { font-size: clamp(44px, 6.4vw, 84px); }
+html body .awsh-main .t-lead { max-width: 56ch; color: var(--text-2); font-size: clamp(17px, 1.5vw, 20px); line-height: 1.5; }
+html body .awsh-main p { text-wrap: pretty; }
+html body .awsh-main .t-kicker { text-transform: none; letter-spacing: 0; }
+
+/* ---- buttons ---------------------------------------------------------------- */
+html body :is(.btn, .awsh-cta) { border-radius: 12px; transition: background-color 200ms, color 200ms, box-shadow 300ms, scale 300ms var(--move); }
+html body .awsh-main .btn { min-height: 48px; padding-inline: 22px; font-size: calc(17px * var(--text-scale, 1)); }
+html body :is(.btn, .awsh-cta):hover { translate: 0 0; }
+html body :is(.btn, .awsh-cta):active { scale: 0.97; }
+html body :is(.btn-primary, .awsh-cta):not(.is-gold) { background-image: linear-gradient(90deg, color-mix(in oklab, var(--accent) 78%, white) 0 50%, var(--accent) 50%); background-size: 202% 100%; background-position: 100% 0; border: 0; box-shadow: none; transition: background-position 420ms var(--move), scale 300ms var(--move); }
+html body :is(.btn-primary, .awsh-cta):not(.is-gold):hover { background-position: 0 0; box-shadow: none; }
+html body .btn-ghost { border: 0; background: color-mix(in oklab, var(--text) 9%, transparent); box-shadow: none; }
+html body .btn-ghost:hover { background: color-mix(in oklab, var(--text) 16%, transparent); }
+
+html body .awsh-main .btn:disabled { background: color-mix(in oklab, var(--text) 8%, transparent); color: var(--muted); opacity: 1; }
+html body .btn { white-space: nowrap; }
+
+/* ---- surfaces: one level, no nested outlines ---------------------------------- */
+html body .awsh-main :is(.panel, .panel-flat, .card-plain, .card-tint):not(.pass-card) { border-color: transparent; box-shadow: none; }
+html body .awsh-main :is(.panel, .panel-flat, .card-plain) :is(.panel, .panel-flat, .card-plain) { background: none; }
+html body .awsh-main .panel::before, html body .awsh-main .panel::after { box-shadow: none; }
+html body .awsh-foot { border-radius: 0; border-top: 1px solid var(--line); }
+html body .awsh-main .chip { border-color: transparent; background: color-mix(in oklab, var(--text) 8%, transparent); }
+
+/* ---- words you can tap for a definition ---------------------------------------- */
+html body .awsh-main .gl-term, html body .awsh-main .glossary-term { font-weight: inherit; color: inherit; text-decoration: underline dotted color-mix(in oklab, var(--accent-hi) 80%, transparent); text-decoration-thickness: 2px; text-underline-offset: 4px; border: 0; }
+
+/* ---- pages arrive in one move -------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) body .awsh-main :is(.page, .page-narrow) > :first-child { animation: at-in 520ms var(--move) both; }
+}
+@keyframes at-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* ---- home ---------------------------------------------------------------------- */
+.home { display: grid; gap: clamp(72px, 10vw, 136px); }
+.home > * { min-width: 0; }
+html body .awsh-main .home > .page { width: 100%; padding-block: 0; }
+html body .awsh-main .home > .page > h2 { margin: 0 0 28px; }
+html body .awsh-main .home > .page { max-width: 1240px; }
+.home-hero { position: relative; min-height: min(820px, calc(100svh - 72px)); display: grid; align-items: center; overflow: hidden; background: #070b13; color: #f4f6f9; --text: #f4f6f9; --text-2: #d3dae3; --muted: #a6b1c0; }
+.home-stage { position: absolute; inset: 0; }
+.home-stage .emoto3d { height: 100%; max-width: none; margin: 0; animation: home-lights 1.4s both; }
+.home-stage .emoto3d-stage { --pad-l: 560; --pad-r: 20; --pad-t: 30; --pad-b: 30; position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; min-height: 0; aspect-ratio: auto; border: 0; border-radius: 0; background: none; }
+.home-stage :is(.emoto3d-status, .emoto3d-ctrls) { display: none; }
+.home-stage .emoto3d-credit { position: absolute; right: 20px; bottom: 8px; z-index: 2; margin: 0; max-width: 60ch; color: #8c9aae; font-size: 11px; text-align: right; }
+.home-stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #070b13 22%, #070b13b0 40%, transparent 58%); pointer-events: none; }
+@keyframes home-lights { 0%, 12%, 20% { opacity: 0; } 9%, 17% { opacity: 0.35; } 100% { opacity: 1; } }
+.home-words { position: relative; z-index: 2; width: min(1240px, 100% - 48px); margin-inline: auto; display: grid; gap: 22px; pointer-events: none; }
+.home-words > * { max-width: 520px; margin: 0; pointer-events: auto; }
+.home-words h1 { font-family: var(--font-head); font-size: clamp(52px, 7vw, 100px); font-weight: 700; line-height: 0.9; letter-spacing: -0.025em; max-width: 7.2em; }
+.home-words > p { font-size: 18px; line-height: 1.5; color: var(--text-2); }
+.home-ask { display: grid; gap: 8px; }
+.home-ask label { font-weight: 600; }
+.home-ask .field { width: 100%; min-height: 56px; font-size: 18px; }
+.home-ask p { margin: 4px 0; color: var(--text-2); }
+.home-ask .home-urgent { color: #ffb0b8; }
+.home-ask ol { margin: 0; padding: 0; list-style: none; }
+.home-ask li { animation: at-in 360ms var(--move) both; }
+.home-ask li:nth-child(2) { animation-delay: 60ms; }
+.home-ask li:nth-child(3) { animation-delay: 120ms; }
+.home-ask li a { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); color: #fff; text-decoration: none; transition: padding 280ms var(--move); }
+.home-ask li a:hover { padding-left: 8px; }
+.home-ask li span { color: var(--accent-hi); font-variant-numeric: tabular-nums; }
+.home-cta { display: flex; flex-wrap: wrap; gap: 10px; }
+.home-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-block: 0; }
+.home-facts dt { color: var(--muted); }
+.home-facts dd { margin: 4px 0 0; font-family: var(--font-head); font-size: clamp(38px, 4.6vw, 60px); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+.home-facts .home-note { margin-top: 8px; font-family: inherit; font-family: var(--font-sans, Inter, sans-serif); font-size: 14.5px; font-weight: 400; line-height: 1.4; letter-spacing: 0; color: var(--muted); }
+.home-note a { color: inherit; text-underline-offset: 4px; }
+.home-areas ul { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 56px; }
+.home-areas li { break-inside: avoid; border-top: 1px solid var(--line); }
+.home-areas a { display: grid; gap: 2px; padding: 16px 0; color: var(--text); text-decoration: none; transition: padding 320ms var(--move); }
+.home-areas strong { font-family: var(--font-head); font-size: 28px; line-height: 1.05; transition: color 200ms; }
+.home-areas span { color: var(--muted); font-size: 15px; }
+.home-areas a:hover { padding-left: 14px; }
+.home-areas a:hover strong { color: var(--accent-hi); }
+.home-garage { min-height: 460px; }
+.home-wont div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.home-wont p { margin: 0; color: var(--text-2); line-height: 1.55; }
+.home-wont strong { display: block; margin-bottom: 6px; color: var(--text); font-family: var(--font-head); font-size: 24px; }
+.home-suggest { display: grid; grid-template-columns: 1fr 1.3fr; gap: 40px; align-items: start; }
+.home-suggest h2, .home-suggest p { margin: 0 0 10px; }
+@media (max-width: 900px) {
+  .home-hero { min-height: 0; padding-bottom: 28px; align-items: end; }
+  .home-stage { position: relative; inset: auto; height: 46svh; min-height: 300px; }
+  .home-stage .emoto3d-stage { --pad-l: 0; --pad-r: 0; --pad-t: 10; --pad-b: 50; }
+  .home-stage::after { background: linear-gradient(transparent 62%, #070b13); }
+  .home-stage .emoto3d-credit { inset: 6px 12px auto; max-width: none; font-size: 10px; }
+  .home-words { width: calc(100% - 36px); margin-top: -34px; gap: 16px; }
+  .home-words h1 { font-size: clamp(46px, 13.5vw, 68px); }
+  html body .awsh-main .home-cta .btn { flex: 1 1 140px; padding-inline: 12px; }
+  .home-facts { grid-template-columns: 1fr 1fr; gap: 28px 20px; }
+  .home-areas ul { columns: 1; }
+  .home-wont div, .home-suggest { grid-template-columns: 1fr; gap: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .home-stage .emoto3d, .home-ask li { animation: none; } }
+html body .awsh-main .map-zoom { width: auto; margin-inline: 0; background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text); }
+html body .awsh-main .map-zoom:hover { background: color-mix(in oklab, var(--text) 16%, transparent); }
+
+/* Ranked causes open one at a time. */
+.rd-cause-more > summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-hi); font-weight: 600; cursor: pointer; list-style: none; }
+.rd-cause-more > summary::-webkit-details-marker { display: none; }
+.rd-cause-more > summary::after { content: "+"; margin-left: 8px; font-size: 20px; }
+.rd-cause-more[open] > summary::after { content: "\2212"; }
+.dx-qcard { scroll-margin-top: 84px; }
+.home-ask li b { font-weight: 600; }
+.home-ask li small { display: block; color: var(--muted); font-weight: 400; font-size: 14px; }
+/* An underlined word sits in its sentence with no gap around it. */
+html body .rd-gl .rd-gl-term { padding: 0; margin: 0; }

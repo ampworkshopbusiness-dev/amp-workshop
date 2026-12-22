@@ -501,7 +501,7 @@ export function ConfigParams({ fault, label, compact }: SceneProps) {
         </defs>
         <rect x="34" y="30" width="252" height="122" rx="4" fill="var(--well)" stroke={FRAME} />
         {Mono(38, 26, "battery voltage", "var(--art-3)")}
-        {Mono(250, 168, "distance →", "var(--art-3)")}
+        {Mono(250, 160, "distance →", "var(--art-3)")}
 
         {/*
           The discharge curve is drawn, not animated. It is a chart of a measurement, and a

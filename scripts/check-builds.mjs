@@ -130,6 +130,8 @@ for (const kit of motorKits) {
 const FIGURE_KEYS = {
   voltage: ["voltageLead", "voltageBody", "voltageFig", "voltageFig2"],
   overvoltage: ["overvoltageLead", "overvoltageBody", "overvoltageFig", "overvoltageFig2"],
+  tire: ["tireLead", "tireBody", "tireFig", "tireFig2"],
+  hot: ["hotLead", "hotBody", "hotFig", "hotFig2"],
   light: ["lightLead", "lightBody", "lightFig", "lightFig2"],
   starved: ["starvedLead", "starvedBody", "starvedFig", "starvedFig2"],
   clamped: ["clampedLead", "clampedBody", "clampedFig", "clampedFig2"],
@@ -399,8 +401,9 @@ for (const b of batteryPacks) {
   /* Both pack labels carry the volt bucket, so it is the only stable way to find the line. */
   const packLine = plan.cost.lines.find((l) => l.label.includes("V-class"))?.label ?? "";
   pinned += 1;
-  if (plan.pack.name !== `${b.brand} ${b.model}`) fail(`battery/${b.id}: a named pick lost its name (got "${plan.pack.name}")`);
-  if (!packLine.includes(b.brand)) fail(`battery/${b.id}: the bill never shows the maker, only "${packLine}"`);
+  /* The owner wants sizes on screen, never makers. */
+  if (!/\d/.test(plan.pack.name) || plan.pack.name.includes(b.brand)) fail(`battery/${b.id}: a named pick should read as volts and amp-hours (got "${plan.pack.name}")`);
+  if (packLine.includes(b.brand)) fail(`battery/${b.id}: the bill names the maker: "${packLine}"`);
   if (b.priceUsd === null) {
     if (!plan.pack.priceEstimated) fail(`battery/${b.id}: a quote-only pack priced itself off a listing`);
   } else if (plan.pack.priceUsd !== b.priceUsd || plan.pack.priceEstimated) {

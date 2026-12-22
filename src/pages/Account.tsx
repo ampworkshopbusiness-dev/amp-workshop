@@ -3,6 +3,9 @@ import type { CSSProperties, ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { copy } from "../data/copy";
 import { useSeo } from "../lib/useSeo";
+import { syncStats, useRideStats } from "../lib/rideStats";
+import { useWallet } from "../lib/wallet";
+import { WorthBadge, useNetWorth } from "../components/ui/Rating";
 import { pageMeta } from "../config/pages";
 import { visitFeeDiscount } from "../config/benefits";
 import type { PlanId, RenewalConsent } from "../config/membership";
@@ -195,6 +198,9 @@ type ThreadState =
   | "lookup-error";
 
 export function Account() {
+  const stats = useRideStats();
+  const wallet = useWallet();
+  useEffect(() => void syncStats(), []);
   useSeo(pageMeta("/account"));
   const [search, setSearch] = useSearchParams();
   const googleOutcome = search.get("google");
@@ -368,6 +374,13 @@ export function Account() {
   /* Cancel is the only action here that is worth a second tap - it is undone by `resume`. */
   const confirming = confirmCancel && data?.cancelAtPeriodEnd !== true;
 
+  const c = copy.account.ride;
+  const bests: [string, string][] = [
+    [c.topSpeed, stats.topMph ? `${stats.topMph.toFixed(1)} mph` : c.none],
+    [c.wheelie, stats.wheelieS ? `${stats.wheelieS.toFixed(1)} s` : c.none],
+    [c.air, stats.airS ? `${stats.airS.toFixed(1)} s` : c.none],
+    [c.coins, wallet.earned.toLocaleString("en-US")],
+  ];
   return (
     <div className="page-narrow">
       <header style={{ marginBottom: 20 }}>
@@ -730,6 +743,21 @@ export function Account() {
       <p className="muted" style={{ ...noteText, marginTop: 18 }}>{copy.account.stripeNote}</p>
 
       {showTour ? <Tour onClose={() => setShowTour(false)} /> : null}
+      <Block title={c.title} index={1}>
+        <p className="muted" style={bodyText}>{c.lead}</p>
+        <dl className="ride-stats">
+          {bests.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="muted" style={noteText}>{c.coinsNote}</p>
+        <Link to="/ranking" className="btn btn-ghost" style={{ justifySelf: "start" }}>
+          {c.cta} <WorthBadge worth={useNetWorth()} />
+        </Link>
+      </Block>
     </div>
   );
 }

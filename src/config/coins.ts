@@ -1,3 +1,5 @@
+import { partPrice } from "./parts";
+
 /**
  * Coin packs and skin prices, shared by the page and the server so the two cannot disagree
  * about what something costs. Names live in `src/data`; this file is numbers and ids only.
@@ -26,3 +28,7 @@ export const COIN_SKINS: Record<string, number> = {
   sunset: 800,
   holo: 1200,
 };
+
+/** Coin price of anything that can be unlocked: a skin or a part. Undefined for anything else. */
+export const unlockPrice = (id: string): number | undefined =>
+  Object.hasOwn(COIN_SKINS, id) ? COIN_SKINS[id] : partPrice(id) || undefined;

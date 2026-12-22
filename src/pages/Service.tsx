@@ -114,25 +114,14 @@ export function Service() {
           />
           <div className="rd-who-body">
             <strong className="rd-who-title">{copy.service.whoTitle}</strong>
-            <p className="rd-who-text">
-              {(() => {
-                const cut = copy.service.whoBody.indexOf(" No call centre");
-                if (cut === -1) return copy.service.whoBody;
-                return (
-                  <>
-                    <strong className="rd-who-lead">{copy.service.whoBody.slice(0, cut)}</strong>{" "}
-                    {copy.service.whoBody.slice(cut + 1)}
-                  </>
-                );
-              })()}
-            </p>
+            <p className="rd-who-text">{copy.service.whoBody}</p>
             {/*
              * The home badge says "18 reviews" and the floating cards show nine
              * quotes, so the arithmetic has to be said out loud somewhere: nine of
              * the eighteen left words, and the rest were ratings only. It sits next
              * to the Marketplace link, where the whole set actually lives.
              */}
-            <p className="muted rd-who-note">{copy.reviews.summary} - the written ones appear on the home page.</p>
+            <p className="muted rd-who-note">{copy.reviews.summary}</p>
             <div className="rd-contacts">
               <a className="rd-contact" href={`mailto:${site.contactEmail}`}>
                 {site.contactEmail}
@@ -304,20 +293,6 @@ export function Service() {
           </aside>
         )}
       </div>
-
-      <ol className="sv-steps" aria-label="Three steps">
-        {[
-          ["Book", "Pick a time"],
-          ["Drop off", "Leave the bike"],
-          ["Fixed", "Ride away"],
-        ].map(([title, note], i) => (
-          <li key={title} className="sv-step">
-            <span className="sv-step-n" aria-hidden="true">{i + 1}</span>
-            <strong>{title}</strong>
-            <span className="sv-step-note">{note}</span>
-          </li>
-        ))}
-      </ol>
 
       <div className="rd-bands">
         {copy.service.bands.map((b) => {

@@ -1,5 +1,4 @@
-import { Drawer } from "../ui/Drawer";
-import { useMemo, useState, useId, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
   batteryPacks,
   buildEstimates,
@@ -33,45 +32,40 @@ import { Slider } from "./LimitLab";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";
-import { Motor3D } from "../labs/Motor3D";
-import { usePrefs } from "../../lib/usePrefs";
-import { LabResultCard } from "./LabConversion";
+import type { EMotoHighlight } from "../labs/EMoto3D";
+import type { SwapKind } from "../labs/garage";
+import { Bays, PartCards, Vitals, type Bay, type PartOption } from "../garage/Bays";
+import { LabAbout } from "../garage/LabAbout";
+import { useJob, useStage } from "../garage/stage";
+import { BUILD_DEFAULTS } from "../../lib/buildModel";
+import { usePlannedBuild } from "../../lib/savedBuild";
+import { controllerName, motorName, oneEach, packName } from "../../lib/partLabels";
+import { packOf } from "../../data/packs";
 import { ThrottleSticker } from "./ThrottleSticker";
-import { PartDetails, packOption } from "./PartSelect";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
 const DANGER = "var(--danger)";
 const BLUE = "var(--info)";
 
-/**
- * Power-based colour coding: a ramp from the page's own ink (low power) to the signal red
- * (high power), mixed from tokens so it follows the light theme the way a hardcoded
- * `rgb(255, x, x)` never can. Used for motors, controllers, and batteries to show relative
- * power at a glance.
- */
-function powerColor(watts: number, maxWatts: number = 10000): string {
-  const intensity = Math.min(1, watts / maxWatts);
-  return `color-mix(in oklab, var(--danger) ${Math.round(intensity * 68)}%, var(--text-2))`;
-}
-
 const p = copy.labs.tuning.panel;
+const g = copy.labs.garage;
+/** The part a setting is acted out on. Parts from the catalog swap by themselves. */
+const SETTING_AT: Record<string, SwapKind> = {
+  batteryAmps: "controller",
+  phaseAmps: "controller",
+  limiter: "controller",
+  gear: "sprocket",
+  pressure: "tires",
+  texture: "tires",
+  posture: "seat",
+  weight: "seat",
+};
+const BAY_LOOK: Record<string, EMotoHighlight> = { drive: "motor", pack: "battery", tires: "wheels" };
 const bp = copy.labs.brandPick;
 
-/** "Showing 9 motors" when a brand is picked, "All 35 motors" when it is not. */
-const brandCount = (filter: string, shown: number, total: number, noun: string) =>
-  `${filter ? bp.showingBefore : bp.allBefore}${filter ? shown : total} ${noun}`;
 const OBJECTIVES = Object.keys(TUNE_OBJECTIVES) as TuneObjectiveId[];
 const HARD = new Set(["overvolt", "wound", "clearance"]);
-
-function Group({ title, note, open, children }: { title: string; note: string; open?: boolean; children: ReactNode }) {
-  return (
-    <Drawer title={title} open={open}>
-      <p className="lab-setnote">{rich(note)}</p>
-      {children}
-    </Drawer>
-  );
-}
 
 function Field({ hot, children }: { hot: boolean; children: ReactNode }) {
   return <div className={hot ? "lab-field is-hot" : "lab-field"}>{children}</div>;
@@ -83,54 +77,22 @@ function Pick({
   value,
   onPick,
   note,
-  accent = VOLT,
 }: {
   label: string;
-  items: { id: string; label: string; itemColor?: string }[];
+  items: PartOption[];
   value: string;
   onPick: (id: string) => void;
   note?: string;
-  accent?: string;
 }) {
-  const chosen = items.find((i) => i.id === value);
-  const selectId = useId();
-  return (
-    <div className="lab-fieldgroup">
-      <label htmlFor={selectId} className="t-kicker lab-fieldgroup-label">
-        {label}
-      </label>
-      <select
-        id={selectId}
-        value={value}
-        onChange={(event) => onPick(event.target.value)}
-        className="lab-select"
-        style={{ "--lab-accent": accent, color: chosen?.itemColor || undefined } as CSSProperties}
-      >
-        {items.map((item) => (
-          <option key={item.id} value={item.id} style={{ color: item.itemColor || "var(--text)" }}>
-            {item.label}
-          </option>
-        ))}
-      </select>
-      {note && (
-        <PartDetails>
-          <p className="lab-more-p">{rich(note)}</p>
-        </PartDetails>
-      )}
-    </div>
-  );
-}
-
-function partLabel(part: { brand: string; model: string }) {
-  return `${part.brand} ${part.model}`;
+  return <PartCards label={label} items={items} value={value} onPick={onPick} note={note ? <p className="lab-more-p">{rich(note)}</p> : null} />;
 }
 
 function valueText(id: string, value: number | string): string {
   switch (id) {
     case "motor":
-      return partLabel(motorKits.find((m) => m.id === value) ?? motorKits[0]);
+      return motorName(motorKits.find((m) => m.id === value) ?? motorKits[0]);
     case "controller":
-      return partLabel(controllers.find((c) => c.id === value) ?? controllers[0]);
+      return controllerName(controllers.find((c) => c.id === value) ?? controllers[0]);
     case "wheel":
       return wheelChoices.find((w) => w.id === value)?.label ?? String(value);
     case "posture":
@@ -210,38 +172,34 @@ function Delta({ label, value, unit, digits = 1 }: { label: string; value: numbe
 }
 
 export function TuningLab() {
-  const prefs = usePrefs();
-  const objectiveSelectId = useId();
   const [storedObjective, setObjective] = useLabField<TuneObjectiveId>("tuning", "objective", "speed");
   const objective: TuneObjectiveId = OBJECTIVES.includes(storedObjective) ? storedObjective : "speed";
   const spec = TUNE_OBJECTIVES[objective];
   const unit = p.units[objective];
 
-  const [motor, setMotor] = useLabField("tuning", "motor", TUNE_DEFAULTS.motorId);
-  const [controller, setController] = useLabField("tuning", "controller", TUNE_DEFAULTS.controllerId);
-  const [wheel, setWheel] = useLabField("tuning", "wheel", TUNE_DEFAULTS.wheelId);
+  const [motor, setMotor] = useLabField("build", "motorId", BUILD_DEFAULTS.motorId);
+  const [controller, setController] = useLabField("build", "controllerId", BUILD_DEFAULTS.controllerId);
+  const [wheel, setWheel] = useLabField("build", "wheelId", BUILD_DEFAULTS.wheelId);
   const [posture, setPosture] = useLabField("tuning", "posture", TUNE_DEFAULTS.postureId);
-  const [series, setSeries] = useLabField("tuning", "series", TUNE_DEFAULTS.series);
-  const [ampHours, setAmpHours] = useLabField("tuning", "ampHours", TUNE_DEFAULTS.ampHours);
-  /* Written by the grip in the floating sticker; it is what turns the wheel in the scene below. */
+  const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
+  const [ampHours, setAmpHours] = useLabField("build", "ampHours", BUILD_DEFAULTS.ampHours);
   const [throttle] = useLabField("tuning", "throttle", 0);
-  const [battery, setBattery] = useLabField("tuning", "batteryId", TUNE_DEFAULTS.batteryId ?? "");
+  const [battery, setBattery] = useLabField("build", "batteryId", BUILD_DEFAULTS.batteryId ?? "");
   const [batteryAmps, setBatteryAmps] = useLabField("tuning", "batteryAmps", TUNE_DEFAULTS.batteryAmps);
   const [phaseAmps, setPhaseAmps] = useLabField("tuning", "phaseAmps", TUNE_DEFAULTS.phaseAmps);
   const [limiter, setLimiter] = useLabField("tuning", "limiter", TUNE_DEFAULTS.limiterMph);
   const [pressure, setPressure] = useLabField("tuning", "pressure", TUNE_DEFAULTS.pressurePsi);
-  const [texture, setTexture] = useLabField("tuning", "texture", TUNE_DEFAULTS.textureId);
-  const [weight, setWeight] = useLabField("tuning", "weight", TUNE_DEFAULTS.weightLb);
+  const [texture, setTexture] = useLabField("build", "treadId", BUILD_DEFAULTS.treadId ?? "knobby");
+  const [weight, setWeight] = useLabField("build", "weightLb", BUILD_DEFAULTS.weightLb);
   const [gear, setGear] = useLabField("tuning", "gear", TUNE_DEFAULTS.ratioMult);
-  const [cruiseMph, setCruiseMph] = useLabField("tuning", "cruiseMph", TUNE_DEFAULTS.cruiseMph);
+  const [cruiseMph, setCruiseMph] = useLabField("build", "cruiseMph", BUILD_DEFAULTS.cruiseMph);
   const [speedTarget, setSpeedTarget] = useLabField("tuning", "targetSpeed", TUNE_OBJECTIVES.speed.start);
   const [torqueTarget, setTorqueTarget] = useLabField("tuning", "targetTorque", TUNE_OBJECTIVES.torque.start);
   const [powerTarget, setPowerTarget] = useLabField("tuning", "targetPower", TUNE_OBJECTIVES.power.start);
   const [rangeTarget, setRangeTarget] = useLabField("tuning", "targetRange", TUNE_OBJECTIVES.range.start);
   const [showAll, setShowAll] = useState(false);
-  const [motorBrandFilter, setMotorBrandFilter] = useState("");
-  const [controllerBrandFilter, setControllerBrandFilter] = useState("");
-  const [batteryBrandFilter, setBatteryBrandFilter] = useState("");
+  const [bay, setBay] = useState("goal");
+  const [look, setLook] = useState<EMotoHighlight>(null);
 
   const cfg = useMemo<TuneConfig>(
     () => ({
@@ -274,6 +232,18 @@ export function TuningLab() {
   const setTarget = objective === "speed" ? setSpeedTarget : objective === "torque" ? setTorqueTarget : objective === "power" ? setPowerTarget : setRangeTarget;
   const plan = useMemo(() => planTune(cfg, objective, target), [cfg, objective, target]);
 
+  /* The controller decides the amp limits, so a box fitted in another tab brings its own. */
+  const [ampsFor, setAmpsFor] = useLabField("tuning", "ampsFor", "");
+  useEffect(() => {
+    if (ampsFor === cfg.controllerId) return;
+    const c = controllers.find((x) => x.id === cfg.controllerId) ?? controllers[0];
+    setAmpsFor(cfg.controllerId);
+    setBatteryAmps(c.batteryAmps);
+    setPhaseAmps(c.phaseAmps);
+    setLimiter(c.limiterMph);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cfg.controllerId, ampsFor]);
+
   const applyCfg = (next: TuneConfig) => {
     setMotor(next.motorId);
     setController(next.controllerId);
@@ -292,7 +262,27 @@ export function TuningLab() {
     setCruiseMph(next.cruiseMph);
   };
 
-  const setControl = (id: string, value: number | string) => applyCfg(withControl(cfg, id, value));
+  const [job, act] = useJob();
+  const setControl = (id: string, value: number | string) => {
+    applyCfg(withControl(cfg, id, value));
+    const kind = SETTING_AT[id];
+    if (kind) act(kind, false, tuneOf(id)?.label ?? g.settingTitle, valueText(id, value));
+  };
+  /* Tuning resets the settings only: the parts belong to the build. */
+  const resetSettings = () => {
+    const c = controllers.find((x) => x.id === cfg.controllerId) ?? controllers[0];
+    applyCfg({
+      ...cfg,
+      batteryAmps: c.batteryAmps,
+      phaseAmps: c.phaseAmps,
+      limiterMph: c.limiterMph,
+      pressurePsi: TUNE_DEFAULTS.pressurePsi,
+      textureId: TUNE_DEFAULTS.textureId,
+      postureId: TUNE_DEFAULTS.postureId,
+      ratioMult: TUNE_DEFAULTS.ratioMult,
+    });
+    act("controller", false, g.settingTitle, p.resetCta);
+  };
   const hintMoves = plan.hints.map((hint) => ({
     ...hint,
     next: applyTuneChanges(cfg, [{ controlId: hint.controlId, to: hint.to }, ...hint.coupled]),
@@ -300,15 +290,12 @@ export function TuningLab() {
   const hot = new Set(hintMoves.flatMap((hint) => [hint.controlId, ...hint.coupled.map((change) => change.controlId)]));
 
   const chosenMotor = motorKits.find((m) => m.id === cfg.motorId) ?? motorKits[0];
-  const chosenController = controllers.find((c) => c.id === cfg.controllerId) ?? controllers[0];
-  const chosenBattery = batteryPacks.find((b) => b.id === cfg.batteryId) ?? null;
   const chosenWheel = wheelChoices.find((w) => w.id === cfg.wheelId) ?? wheelChoices[4];
   const seriesIndex = Math.max(0, TUNE_SERIES.indexOf(cfg.series));
   const currentValue = plan.now[TUNE_OBJECTIVES[objective].figure];
   const benchValue = plan.bench.now[TUNE_OBJECTIVES[objective].figure];
   const potentialValue = plan.potential ? plan.potential[TUNE_OBJECTIVES[objective].figure] : null;
   const figureText = (value: number | null) => value === null ? "—" : value.toLocaleString("en-US", { maximumFractionDigits: objective === "torque" || objective === "range" ? 0 : 1 });
-  const rangeText = (value: number, held: boolean) => held ? Math.round(value).toLocaleString("en-US") : "—";
 
   const gearHint = chosenMotor.ratio <= 1
     ? p.gearLocked
@@ -322,100 +309,37 @@ export function TuningLab() {
     { label: p.headline.potential, note: plan.potential ? p.headline.potentialNote : p.headline.invalid, value: figureText(potentialValue), tone: WARN },
   ];
 
-  const touched = useMemo(() => {
-    return (
-      motor !== TUNE_DEFAULTS.motorId ||
-      controller !== TUNE_DEFAULTS.controllerId ||
-      wheel !== TUNE_DEFAULTS.wheelId ||
-      posture !== TUNE_DEFAULTS.postureId ||
-      series !== TUNE_DEFAULTS.series ||
-      ampHours !== TUNE_DEFAULTS.ampHours ||
-      battery !== (TUNE_DEFAULTS.batteryId ?? "") ||
-      batteryAmps !== TUNE_DEFAULTS.batteryAmps ||
-      phaseAmps !== TUNE_DEFAULTS.phaseAmps ||
-      limiter !== TUNE_DEFAULTS.limiterMph ||
-      pressure !== TUNE_DEFAULTS.pressurePsi ||
-      texture !== TUNE_DEFAULTS.textureId ||
-      weight !== TUNE_DEFAULTS.weightLb ||
-      gear !== TUNE_DEFAULTS.ratioMult ||
-      cruiseMph !== TUNE_DEFAULTS.cruiseMph
-    );
-  }, [motor, controller, battery, wheel, posture, series, ampHours, batteryAmps, phaseAmps, limiter, pressure, texture, weight, gear, cruiseMph]);
+  const planned = usePlannedBuild();
+  useStage({
+    highlight: look,
+    spin: Number(throttle) || 0,
+    label: copy.labs.build.panel.rigLabel,
+    choices: planned,
+    job,
+    onSettled: () => setLook(null),
+  });
 
-  const resultCardData = useMemo(() => {
-    const nowMph = plan.now.mph;
-    const nowTorque = plan.now.launchNm;
-    const nowPower = plan.now.peakHp;
-    const nowRange = plan.now.rangeMiles;
-    return [
-      { label: "Top speed", value: nowMph.toFixed(1), unit: "mph" },
-      { label: "Launch torque", value: nowTorque.toFixed(1), unit: "Nm" },
-      { label: "Peak power", value: nowPower.toFixed(2), unit: "hp" },
-      { label: "Range", value: nowRange > 0 ? Math.round(nowRange).toString() : "—", unit: nowRange > 0 ? "mi" : undefined },
-    ];
-  }, [plan]);
+  const motorChoices = oneEach([...motorKits].sort((a, b) => a.watts - b.watts), motorName, cfg.motorId, BUILD_DEFAULTS.motorId).map((m) => ({ id: m.id, label: motorName(m) }));
+  const controllerChoices = oneEach([...controllers].sort((a, b) => a.batteryAmps - b.batteryAmps || a.phaseAmps - b.phaseAmps), controllerName, cfg.controllerId, BUILD_DEFAULTS.controllerId).map((c) => ({ id: c.id, label: controllerName(c) }));
+  const packLabel = (b: { series: number; ampHours: number }) => packName(packOf(b.series).size.volts, b.ampHours);
+  const packChoices = oneEach([...batteryPacks].sort((a, b) => a.series - b.series || a.ampHours - b.ampHours), packLabel, cfg.batteryId ?? "").map((b) => ({ id: b.id, label: packLabel(b) }));
 
-  return (
-    <div className="panel lab-plate">
-      <LabResultCard id="tuning" results={resultCardData} visible={touched} />
-      <header className="lab-head">
-        <div className="lab-head-row">
-          <h2 className="t-h3">{p.h2}</h2>
-          <span className="chip" style={{ color: WARN, borderColor: `color-mix(in oklab, ${WARN} 45%, transparent)` }}>{p.chip}</span>
-        </div>
-        <p className="muted lab-intro">{rich(p.body)}</p>
-        <button type="button" className="btn btn-ghost lab-reset" onClick={() => applyCfg(TUNE_DEFAULTS)}>
-          {p.resetCta}
-        </button>
-      </header>
-
-      <div className="tune-top">
-        <div className="lab-rigbox tune-motor">
-            <div className="lab-scenebox">
-              <Motor3D
-                spin={Number(throttle) || 0}
-                quality={prefs.quality}
-                label={copy.labs.tuning.sceneLabel}
-                motorId={cfg.motorId}
-                controllerId={cfg.controllerId}
-              />
-              {/* Measured figures, printed under the drawing on phones, along its lower edge above 640px. */}
-              <div className="lab-scene-strip">
-                {[
-                  { label: p.tiles.top, value: plan.now.mph.toFixed(1), unit: p.units.speed, tone: VOLT },
-                  { label: p.tiles.ceiling, value: plan.now.freeMph.toFixed(1), unit: p.units.speed, tone: BLUE },
-                  { label: p.tiles.launch, value: plan.now.launchNm.toFixed(1), unit: p.units.torque, tone: "var(--rose)" },
-                  { label: p.tiles.range, value: rangeText(plan.now.rangeMiles, plan.now.rangeHeld), unit: p.units.range, tone: BLUE },
-                ].map((tile) => (
-                  <div key={tile.label} className="lab-strip-cell" style={{ "--lab-tone": tile.tone } as CSSProperties}>
-                    <div className="lab-strip-label">{tile.label}</div>
-                    <div className="lab-strip-value"><Roll value={tile.value} /><span className="lab-strip-unit"> {tile.unit}</span></div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        <aside className="tune-rail" aria-label="Throttle">
-          <ThrottleSticker lab="tuning" topMph={plan.now.mph} compact />
-        </aside>
-      </div>
-
-      <div className="lab-col">
-        <Group title={p.objectiveTitle} note={p.objectiveNote} open>
+  const bays: Bay[] = [
+    {
+      id: "goal",
+      icon: "goal",
+      label: g.bays.goal,
+      value: p.objectives[objective].label,
+      body: (
+        <>
           <div className="lab-fieldgroup">
-            <select
-              id={objectiveSelectId}
-              className="lab-select"
-              aria-label={p.objectiveTitle}
-              value={objective}
-              onChange={(event) => setObjective(event.target.value as TuneObjectiveId)}
-            >
+            <div className="gar-seg" role="group" aria-label={p.objectiveTitle}>
               {OBJECTIVES.map((id) => (
-                <option key={id} value={id}>
+                <button key={id} type="button" aria-pressed={id === objective} onClick={() => setObjective(id)}>
                   {p.objectives[id].label}
-                </option>
+                </button>
               ))}
-            </select>
+            </div>
             <span className="muted lab-setnote">{p.objectives[objective].blurb}</span>
           </div>
         <Slider
@@ -430,9 +354,7 @@ export function TuningLab() {
           onChange={setTarget}
           hint={p.targetHint}
         />
-      </Group>
-
-      <div className="lab-readouts">
+<div className="lab-readouts">
         {tiles.map((tile) => (
           <div key={tile.label} className="panel-flat lab-tile" style={{ "--lab-tone": tile.tone } as CSSProperties}>
             <div className="lab-tile-label">{tile.label}</div>
@@ -451,139 +373,22 @@ export function TuningLab() {
         {p.headline.wallAfter}{TUNE_LIMITS.wallAsOf}{p.headline.wallEnd}
       </div>
 
-      <div className="lab-grid">
-        <div className="lab-col">
-          <Group title={p.groups.pack.title} note={p.groups.pack.note} open>
-            <Field hot={false}>
-              <Pick
-                label={bp.batteryLabel}
-                value={batteryBrandFilter}
-                onPick={setBatteryBrandFilter}
-                items={[{ id: "", label: bp.all }, ...Array.from(new Set(batteryPacks.map((b) => b.brand))).map((x) => ({ id: x, label: x }))]}
-                note={brandCount(batteryBrandFilter, batteryPacks.filter((b) => b.brand === batteryBrandFilter).length, batteryPacks.length, bp.batteries)}
-              />
-            </Field>
-            <Field hot={hot.has("battery")}>
-              <Pick
-                label={TUNE_CONTROLS.pack.battery.label}
-                value={cfg.batteryId ?? ""}
-                onPick={(value) => setControl("battery", value)}
-                items={[
-                  { id: "", label: bp.batteryNone },
-                  ...batteryPacks
-                    .filter((b) => !batteryBrandFilter || b.brand === batteryBrandFilter)
-                    .map((b) => ({ id: b.id, label: packOption(b) }))
-                ]}
-                note={chosenBattery ? chosenBattery.note : TUNE_CONTROLS.pack.battery.does}
-              />
-            </Field>
-            <Field hot={hot.has("series")}>
-              <Slider
-                label={TUNE_CONTROLS.pack.series.label}
-                value={seriesIndex}
-                min={0}
-                max={TUNE_SERIES.length - 1}
-                shown={`${cfg.series}${p.units.series}`}
-                unit={`${(cfg.series * buildEstimates.cellNomVolts).toFixed(0)}${p.units.volts}`}
-                accent={VOLT}
-                onChange={(index) => setControl("series", TUNE_SERIES[index])}
-              />
-            </Field>
-            <Field hot={hot.has("ampHours")}>
-              <Slider label={TUNE_CONTROLS.pack.ampHours.label} value={cfg.ampHours} min={4} max={buildEstimates.packAhMax} step={0.4} digits={1} unit={p.units.ampHours} accent={VOLT} onChange={(value) => setControl("ampHours", value)} />
-            </Field>
-            <Field hot={hot.has("batteryAmps")}>
-              <Slider label={TUNE_CONTROLS.pack.batteryAmps.label} value={cfg.batteryAmps} min={5} max={200} unit={p.units.amps} accent={VOLT} onChange={(value) => setControl("batteryAmps", value)} />
-            </Field>
-          </Group>
 
-          <Group title={p.groups.drive.title} note={p.groups.drive.note}>
-            <Field hot={false}>
-              <Pick
-                label={bp.motorLabel}
-                value={motorBrandFilter}
-                onPick={setMotorBrandFilter}
-                items={[{ id: "", label: bp.all }, ...Array.from(new Set(motorKits.map((m) => m.brand))).map((x) => ({ id: x, label: x }))]}
-                note={brandCount(motorBrandFilter, motorKits.filter((m) => m.brand === motorBrandFilter).length, motorKits.length, bp.motors)}
-              />
-            </Field>
-            <Field hot={hot.has("motor")}>
-              <Pick
-                label={TUNE_CONTROLS.drive.motor.label}
-                value={cfg.motorId}
-                onPick={(value) => setControl("motor", value)}
-                items={motorKits.filter((m) => !motorBrandFilter || m.brand === motorBrandFilter).map((m) => ({ id: m.id, label: `${m.kind === "mid" ? "Mid drive" : "Hub"} · ${m.watts}W`, itemColor: powerColor(m.watts) }))}
-                note={chosenMotor.note}
-              />
-            </Field>
-            <Field hot={false}>
-              <Pick
-                label={bp.controllerLabel}
-                value={controllerBrandFilter}
-                onPick={setControllerBrandFilter}
-                items={[{ id: "", label: bp.all }, ...Array.from(new Set(controllers.map((c) => c.brand))).map((x) => ({ id: x, label: x }))]}
-                note={brandCount(controllerBrandFilter, controllers.filter((c) => c.brand === controllerBrandFilter).length, controllers.length, bp.controllers)}
-              />
-            </Field>
-            <Field hot={hot.has("controller")}>
-              <Pick
-                label={TUNE_CONTROLS.drive.controller.label}
-                value={cfg.controllerId}
-                onPick={(value) => setControl("controller", value)}
-                items={controllers.filter((c) => !controllerBrandFilter || c.brand === controllerBrandFilter).map((c) => ({ id: c.id, label: `${partLabel(c)} · ${c.batteryAmps}A · ${c.voltMax}V`, itemColor: powerColor(c.phaseAmps * c.voltMax, 15000) }))}
-                note={chosenController.note}
-              />
-            </Field>
-            <Field hot={hot.has("phaseAmps")}>
-              <Slider label={TUNE_CONTROLS.drive.phaseAmps.label} value={cfg.phaseAmps} min={5} max={300} step={5} unit={p.units.amps} accent="var(--rose)" onChange={(value) => setControl("phaseAmps", value)} />
-            </Field>
-            <Field hot={hot.has("gear")}>
-              {chosenMotor.kind !== "mid" ? (
-                <div className="lab-fieldgroup">
-                  <span className="lab-row-name">{TUNE_CONTROLS.drive.gear.label}</span>
-                  <span className="muted lab-setnote">{p.gearHubOnly}</span>
-                </div>
-              ) : (
-                <Slider label={TUNE_CONTROLS.drive.gear.label} value={cfg.ratioMult} min={TUNE_LIMITS.gearMinMult} max={TUNE_LIMITS.gearMaxMult} step={0.01} digits={2} unit={p.units.gear} accent={VOLT} onChange={(value) => setControl("gear", value)} hint={gearHint} />
-              )}
-            </Field>
-            <Field hot={hot.has("limiter")}>
-              <Slider label={TUNE_CONTROLS.drive.limiter.label} value={cfg.limiterMph} min={0} max={60} unit={p.units.speed} accent={WARN} onChange={(value) => setControl("limiter", value)} hint={TUNE_CONTROLS.drive.limiter.does} />
-            </Field>
-          </Group>
-
-          <Group title={p.groups.rolling.title} note={p.groups.rolling.note}>
-            <Field hot={hot.has("wheel")}>
-              <Pick label={TUNE_CONTROLS.rolling.wheel.label} value={cfg.wheelId} onPick={(value) => setControl("wheel", value)} items={wheelChoices.map((w) => ({ id: w.id, label: `${w.label} · ${w.tireDiameterIn}"` }))} note={chosenWheel.note} />
-            </Field>
-            <Field hot={hot.has("pressure")}>
-              <Slider label={TUNE_CONTROLS.rolling.pressure.label} value={cfg.pressurePsi} min={TUNE_LIMITS.pressureMinPsi} max={TUNE_LIMITS.pressureMaxPsi} unit={p.units.pressure} accent={VOLT} onChange={(value) => setControl("pressure", value)} />
-            </Field>
-            <Field hot={hot.has("texture")}>
-              <Pick label={TUNE_CONTROLS.rolling.texture.label} value={cfg.textureId} onPick={(value) => setControl("texture", value)} items={TUNE_TEXTURES.map((t) => ({ id: t.id, label: t.label }))} note={TUNE_TEXTURES.find((t) => t.id === cfg.textureId)?.note} />
-            </Field>
-          </Group>
-
-          <Group title={p.groups.rider.title} note={p.groups.rider.note}>
-            <Field hot={hot.has("posture")}>
-              <Pick label={TUNE_CONTROLS.rider.posture.label} value={cfg.postureId} onPick={(value) => setControl("posture", value)} items={TUNE_POSTURES.map((item) => ({ id: item.id, label: item.label }))} />
-            </Field>
-            <Field hot={hot.has("weight")}>
-              <Slider label={TUNE_CONTROLS.rider.weight.label} value={cfg.weightLb} min={120} max={400} step={5} unit={p.units.weight} accent={VOLT} onChange={(value) => setControl("weight", value)} />
-            </Field>
-            <Field hot={hot.has("cruiseMph")}>
-              <Slider label={TUNE_CONTROLS.rider.cruiseMph.label} value={cfg.cruiseMph} min={8} max={55} unit={p.units.speed} accent={BLUE} onChange={(value) => setControl("cruiseMph", value)} hint={TUNE_CONTROLS.rider.cruiseMph.verdict} />
-            </Field>
-          </Group>
-        </div>
-
-        <div className="lab-col lab-col-results">
-          <section className="panel-flat lab-hints">
-            <div className="lab-fieldgroup">
-              <h3 className="t-kicker lab-group-title">{p.hints.title}</h3>
-              <p className="muted lab-setnote">{rich(p.hints.note)}</p>
-            </div>
-            {!hintMoves.length && <p className="muted lab-setnote">{p.hints.empty}</p>}
+          <button type="button" className="btn btn-ghost lab-reset" onClick={resetSettings}>
+            {p.resetCta}
+          </button>
+        </>
+      ),
+    },
+    {
+      id: "moves",
+      icon: "moves",
+      label: g.bays.moves,
+      badge: hintMoves.length,
+      body: (
+        <>
+          <p className="lab-setnote">{rich(p.hints.note)}</p>
+          {!hintMoves.length && <p className="muted lab-setnote">{p.hints.empty}</p>}
             {hintMoves.map((hint) => {
               const control = tuneOf(hint.controlId);
               if (!control) return null;
@@ -623,7 +428,6 @@ export function TuningLab() {
                 </div>
               );
             })}
-          </section>
 
           {plan.issues.map((issue) => {
             const text = issueText(issue);
@@ -640,46 +444,146 @@ export function TuningLab() {
             );
           })}
 
-          <section className="panel-flat lab-ledger">
-            <div className="lab-fieldgroup">
-              <h3 className="t-kicker lab-group-title">{p.ledgerTitle}</h3>
-              <p className="muted lab-setnote">{rich(p.ledgerNote)}</p>
-            </div>
-            <div className="lab-row is-major">
-              <b className="lab-row-name">{p.stockRow}</b>
-              <div className="lab-deltas">
-                <Delta label={p.cols.mph} value={plan.now.mph} unit={p.units.speed} />
-                <Delta label={p.cols.launch} value={plan.now.launchNm} unit={p.units.torque} />
-                <Delta label={p.cols.power} value={plan.now.peakHp} unit={p.units.power} />
-                <Delta label={p.cols.range} value={plan.now.rangeMiles} unit={p.units.range} digits={0} />
-              </div>
-            </div>
-            {!plan.changes.length && <p className="muted lab-setnote">{p.emptyRows}</p>}
-            {plan.changes.map((change) => {
-              const control = tuneOf(change.controlId);
-              return (
-                <div key={change.controlId} className="lab-row">
-                  <div className="lab-row-head">
-                    <b className="lab-row-name">{control?.label}</b>
-                    <span className="lab-row-flow">{valueText(change.controlId, change.from)} → {valueText(change.controlId, change.to)}</span>
-                  </div>
-                  <div className="lab-deltas">
-                    <Delta label={p.cols.mph} value={change.delta.mph} unit={p.units.speed} />
-                    <Delta label={p.cols.launch} value={change.delta.launchNm} unit={p.units.torque} />
-                    <Delta label={p.cols.power} value={change.delta.peakHp} unit={p.units.power} />
-                    <Delta label={p.cols.range} value={change.delta.rangeMiles} unit={p.units.range} digits={0} />
-                  </div>
-                </div>
-              );
-            })}
-          </section>
 
-          <section className="panel-flat lab-ledger">
-            <div className="lab-fieldgroup">
-              <h3 className="t-kicker lab-group-title">{p.recipeTitle}</h3>
-              <p className="muted lab-setnote">{rich(p.recipeNote)}</p>
-            </div>
-            {!plan.parts.steps.length && <p className="muted lab-setnote">{p.recipeEmpty}</p>}
+        </>
+      ),
+    },
+    {
+      id: "drive",
+      icon: "controller",
+      label: g.bays.drive,
+      value: motorName(chosenMotor),
+      body: (
+        <>
+          
+            <Field hot={hot.has("motor")}>
+              <Pick
+                label={TUNE_CONTROLS.drive.motor.label}
+                value={cfg.motorId}
+                onPick={(value) => setControl("motor", value)}
+                items={motorChoices}
+                note={TUNE_CONTROLS.drive.motor.does}
+              />
+            </Field>
+            <Field hot={hot.has("controller")}>
+              <Pick
+                label={TUNE_CONTROLS.drive.controller.label}
+                value={cfg.controllerId}
+                onPick={(value) => setControl("controller", value)}
+                items={controllerChoices}
+                note={TUNE_CONTROLS.drive.controller.does}
+              />
+            </Field>
+            <Field hot={hot.has("phaseAmps")}>
+              <Slider label={TUNE_CONTROLS.drive.phaseAmps.label} value={cfg.phaseAmps} min={5} max={300} step={5} unit={p.units.amps} accent="var(--rose)" onChange={(value) => setControl("phaseAmps", value)} />
+            </Field>
+            <Field hot={hot.has("gear")}>
+              {chosenMotor.kind !== "mid" ? (
+                <div className="lab-fieldgroup">
+                  <span className="lab-row-name">{TUNE_CONTROLS.drive.gear.label}</span>
+                  <span className="muted lab-setnote">{p.gearHubOnly}</span>
+                </div>
+              ) : (
+                <Slider label={TUNE_CONTROLS.drive.gear.label} value={cfg.ratioMult} min={TUNE_LIMITS.gearMinMult} max={TUNE_LIMITS.gearMaxMult} step={0.01} digits={2} unit={p.units.gear} accent={VOLT} onChange={(value) => setControl("gear", value)} hint={gearHint} />
+              )}
+            </Field>
+            <Field hot={hot.has("limiter")}>
+              <Slider label={TUNE_CONTROLS.drive.limiter.label} value={cfg.limiterMph} min={0} max={60} unit={p.units.speed} accent={WARN} onChange={(value) => setControl("limiter", value)} hint={TUNE_CONTROLS.drive.limiter.does} />
+            </Field>
+
+        </>
+      ),
+    },
+    {
+      id: "pack",
+      icon: "battery",
+      label: g.bays.pack,
+      value: packName(packOf(cfg.series).size.volts, cfg.ampHours),
+      body: (
+        <>
+          
+            <Field hot={hot.has("battery")}>
+              <Pick
+                label={TUNE_CONTROLS.pack.battery.label}
+                value={cfg.batteryId ?? ""}
+                onPick={(value) => setControl("battery", value)}
+                items={[
+                  { id: "", label: bp.batteryNone },
+                  ...packChoices
+                ]}
+                note={TUNE_CONTROLS.pack.battery.does}
+              />
+            </Field>
+            <Field hot={hot.has("series")}>
+              <Slider
+                label={TUNE_CONTROLS.pack.series.label}
+                value={seriesIndex}
+                min={0}
+                max={TUNE_SERIES.length - 1}
+                shown={`${cfg.series}${p.units.series}`}
+                unit={`${(cfg.series * buildEstimates.cellNomVolts).toFixed(0)}${p.units.volts}`}
+                accent={VOLT}
+                onChange={(index) => setControl("series", TUNE_SERIES[index])}
+              />
+            </Field>
+            <Field hot={hot.has("ampHours")}>
+              <Slider label={TUNE_CONTROLS.pack.ampHours.label} value={cfg.ampHours} min={4} max={buildEstimates.packAhMax} step={0.4} digits={1} unit={p.units.ampHours} accent={VOLT} onChange={(value) => setControl("ampHours", value)} />
+            </Field>
+            <Field hot={hot.has("batteryAmps")}>
+              <Slider label={TUNE_CONTROLS.pack.batteryAmps.label} value={cfg.batteryAmps} min={5} max={200} unit={p.units.amps} accent={VOLT} onChange={(value) => setControl("batteryAmps", value)} />
+            </Field>
+
+        </>
+      ),
+    },
+    {
+      id: "tires",
+      icon: "wheels",
+      label: g.bays.tires,
+      value: `${cfg.pressurePsi} ${p.units.pressure}`,
+      body: (
+        <>
+                      <Field hot={hot.has("wheel")}>
+              <Pick label={TUNE_CONTROLS.rolling.wheel.label} value={cfg.wheelId} onPick={(value) => setControl("wheel", value)} items={wheelChoices.map((w) => ({ id: w.id, label: w.label }))} note={chosenWheel.note} />
+            </Field>
+            <Field hot={hot.has("pressure")}>
+              <Slider label={TUNE_CONTROLS.rolling.pressure.label} value={cfg.pressurePsi} min={TUNE_LIMITS.pressureMinPsi} max={TUNE_LIMITS.pressureMaxPsi} unit={p.units.pressure} accent={VOLT} onChange={(value) => setControl("pressure", value)} />
+            </Field>
+            <Field hot={hot.has("texture")}>
+              <Pick label={TUNE_CONTROLS.rolling.texture.label} value={cfg.textureId} onPick={(value) => setControl("texture", value)} items={TUNE_TEXTURES.map((t) => ({ id: t.id, label: t.label }))} note={TUNE_TEXTURES.find((t) => t.id === cfg.textureId)?.note} />
+            </Field>
+
+        </>
+      ),
+    },
+    {
+      id: "rider",
+      icon: "rider",
+      label: g.bays.rider,
+      value: `${cfg.weightLb} ${p.units.weight}`,
+      body: (
+        <>
+                      <Field hot={hot.has("posture")}>
+              <Pick label={TUNE_CONTROLS.rider.posture.label} value={cfg.postureId} onPick={(value) => setControl("posture", value)} items={TUNE_POSTURES.map((item) => ({ id: item.id, label: item.label }))} />
+            </Field>
+            <Field hot={hot.has("weight")}>
+              <Slider label={TUNE_CONTROLS.rider.weight.label} value={cfg.weightLb} min={120} max={400} step={5} unit={p.units.weight} accent={VOLT} onChange={(value) => setControl("weight", value)} />
+            </Field>
+            <Field hot={hot.has("cruiseMph")}>
+              <Slider label={TUNE_CONTROLS.rider.cruiseMph.label} value={cfg.cruiseMph} min={8} max={55} unit={p.units.speed} accent={BLUE} onChange={(value) => setControl("cruiseMph", value)} hint={TUNE_CONTROLS.rider.cruiseMph.verdict} />
+            </Field>
+
+        </>
+      ),
+    },
+    {
+      id: "plan",
+      icon: "plan",
+      label: g.bays.plan,
+      body: (
+        <>
+          <p className="lab-setnote">{rich(p.recipeNote)}</p>
+          {!plan.parts.steps.length && <p className="muted lab-setnote">{p.recipeEmpty}</p>}
             {(showAll ? plan.parts.steps : plan.parts.steps.slice(0, 4)).map((step, index) => {
               const control = tuneOf(step.controlId);
               if (!control) return null;
@@ -709,14 +613,68 @@ export function TuningLab() {
                 {showAll ? p.showLess : `${p.showMore} (+${plan.parts.steps.length - 4})`}
               </button>
             )}
-          </section>
-        </div>
-      </div>
-      </div>
 
-      <div className="muted lab-note">
-        <Prose text={p.footnote} />
+          <h3 className="gar-sub">{p.ledgerTitle}</h3>
+          <div className="lab-row is-major">
+              <b className="lab-row-name">{p.stockRow}</b>
+              <div className="lab-deltas">
+                <Delta label={p.cols.mph} value={plan.now.mph} unit={p.units.speed} />
+                <Delta label={p.cols.launch} value={plan.now.launchNm} unit={p.units.torque} />
+                <Delta label={p.cols.power} value={plan.now.peakHp} unit={p.units.power} />
+                <Delta label={p.cols.range} value={plan.now.rangeMiles} unit={p.units.range} digits={0} />
+              </div>
+            </div>
+            {!plan.changes.length && <p className="muted lab-setnote">{p.emptyRows}</p>}
+            {plan.changes.map((change) => {
+              const control = tuneOf(change.controlId);
+              return (
+                <div key={change.controlId} className="lab-row">
+                  <div className="lab-row-head">
+                    <b className="lab-row-name">{control?.label}</b>
+                    <span className="lab-row-flow">{valueText(change.controlId, change.from)} → {valueText(change.controlId, change.to)}</span>
+                  </div>
+                  <div className="lab-deltas">
+                    <Delta label={p.cols.mph} value={change.delta.mph} unit={p.units.speed} />
+                    <Delta label={p.cols.launch} value={change.delta.launchNm} unit={p.units.torque} />
+                    <Delta label={p.cols.power} value={change.delta.peakHp} unit={p.units.power} />
+                    <Delta label={p.cols.range} value={change.delta.rangeMiles} unit={p.units.range} digits={0} />
+                  </div>
+                </div>
+              );
+            })}
+
+          <Prose text={p.footnote} />
+        </>
+      ),
+    },
+    { id: "about", icon: "about", label: g.bays.about, body: <LabAbout id="tuning" /> },
+  ];
+  const hard = plan.issues.find((i) => HARD.has(i.kind));
+
+  return (
+    <>
+      <Bays
+        bays={bays}
+        open={bay}
+        onOpen={(id) => {
+          setBay(id);
+          setLook(BAY_LOOK[id] ?? null);
+        }}
+        label={g.railTune}
+      />
+      <Vitals
+        items={[
+          { label: g.top, value: plan.now.mph, unit: p.units.speed, digits: 1, full: 90 },
+          { label: g.torque, value: plan.now.launchNm, unit: p.units.torque, full: 400 },
+          { label: g.peak, value: plan.now.peakHp, unit: p.units.power, digits: 1, full: 30 },
+          { label: g.range, value: plan.now.rangeHeld ? plan.now.rangeMiles : 0, unit: p.units.range, full: 120 },
+        ]}
+        alert={hard ? issueText(hard).lead : undefined}
+        onAlert={() => setBay("moves")}
+      />
+      <div className="gar-side">
+        <ThrottleSticker lab="tuning" topMph={plan.now.mph} compact />
       </div>
-    </div>
+    </>
   );
 }

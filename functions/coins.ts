@@ -1,4 +1,4 @@
-import { COIN_SKINS, packOfCoins } from "../src/config/coins";
+import { packOfCoins, unlockPrice } from "../src/config/coins";
 import { COINS_PREFIX, type Env } from "./lib";
 
 /**
@@ -33,7 +33,7 @@ export async function readCoins(env: Env, account: string): Promise<CoinAccount>
       else if (kind === "skin") {
         coins -= n;
         skins.push(id);
-      }
+      } else if (kind === "spend") coins -= n;
     }
     cursor = page.cursor || undefined;
   } while (cursor);
@@ -59,7 +59,15 @@ export async function creditCoins(env: Env, session: Record<string, unknown>): P
 }
 
 export async function recordSkin(env: Env, account: string, skin: string, paid: number): Promise<void> {
-  await env.AMP_DEV.put(`${COINS_PREFIX}${account}:skin:${skin}`, JSON.stringify({ at: Date.now(), price: COIN_SKINS[skin] }), {
+  await env.AMP_DEV.put(`${COINS_PREFIX}${account}:skin:${skin}`, JSON.stringify({ at: Date.now(), price: unlockPrice(skin) }), {
+    metadata: { n: paid },
+  });
+}
+
+/** A spend that leaves nothing behind to own, such as a battery recharge. */
+export async function recordSpend(env: Env, account: string, what: string, paid: number): Promise<void> {
+  if (paid <= 0) return;
+  await env.AMP_DEV.put(`${COINS_PREFIX}${account}:spend:${crypto.randomUUID()}`, JSON.stringify({ at: Date.now(), what }), {
     metadata: { n: paid },
   });
 }

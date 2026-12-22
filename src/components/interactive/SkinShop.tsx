@@ -3,8 +3,7 @@ import { COIN_PACKS, COIN_SKINS, type CoinPackId } from "../../config/coins";
 import { copy } from "../../data/copy";
 import { skins } from "../../data/cosmetics";
 import { captchaConfigured, solve } from "../../lib/captcha";
-import { buyCoins, ownsSkin, refreshWallet, unlockSkin, useWallet } from "../../lib/wallet";
-import { Drawer } from "../ui/Drawer";
+import { buyCoins, ownsSkin, refreshWallet, unlockItem, useWallet } from "../../lib/wallet";
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
@@ -14,7 +13,6 @@ export function SkinShop({ value, onPick }: { value: string; onPick: (id: string
   const wallet = useWallet();
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
-  const [returned, setReturned] = useState(false);
 
   /* Back from Stripe with a session id: confirm it with the server, then tidy the address. */
   useEffect(() => {
@@ -23,7 +21,6 @@ export function SkinShop({ value, onPick }: { value: string; onPick: (id: string
     if (!session) return;
     url.searchParams.delete("coins");
     window.history.replaceState(window.history.state, "", url);
-    setReturned(true);
     refreshWallet(session)
       .then(() => setNote(c.thanks))
       .catch(() => setNote(c.pending));
@@ -35,7 +32,7 @@ export function SkinShop({ value, onPick }: { value: string; onPick: (id: string
     setBusy(id);
     setNote("");
     try {
-      await unlockSkin(id);
+      await unlockItem(id);
       onPick(id);
     } catch (err) {
       setNote((err as Error).message || c.failed);
@@ -57,7 +54,10 @@ export function SkinShop({ value, onPick }: { value: string; onPick: (id: string
   const account = wallet.account;
   const balance = wallet.unlimited ? c.unlimited : wallet.coins.toLocaleString("en-US");
   return (
-    <Drawer title={c.title} value={`${balance} ${c.coinsWord}`} open={returned || undefined}>
+    <>
+      <p className="skin-balance">
+        <b>{balance}</b> {c.coinsWord}
+      </p>
       <p className="lab-setnote">{c.note}</p>
       <ul className="skin-list">
         {skins.map((s) => {
@@ -109,6 +109,6 @@ export function SkinShop({ value, onPick }: { value: string; onPick: (id: string
       <p className="lab-setnote" role="status">
         {note}
       </p>
-    </Drawer>
+    </>
   );
 }

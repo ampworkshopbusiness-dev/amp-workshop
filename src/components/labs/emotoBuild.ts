@@ -83,6 +83,8 @@ export interface BuiltBike {
   ready: Promise<void>;
   /** Speed shown on the handlebar display. */
   setDisplay(mph: number): void;
+  /** Bends the rear fender down, radians. */
+  setTail(bend: number): void;
   /** Rear axle x in canonical units (negative). Ride uses this for its pivot offset. */
   rearAxleX: number;
   frontAxleX: number;
@@ -992,6 +994,7 @@ export function buildBikeModel(
       return controls !== null;
     },
     setDisplay: (mph: number) => controls?.setDisplay(mph),
+    setTail: (bend: number) => controls?.setTail(bend),
     rearAxleX: rearX,
     frontAxleX: frontX,
     wheelRadius: wheelY,

@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from "react";
-import { COIN_SKINS, type CoinPackId } from "../config/coins";
+import { unlockPrice, type CoinPackId } from "../config/coins";
+import { RECHARGE_COINS, batteryPart, controllerPart, motorPart, partPrice } from "../config/parts";
 
 /**
- * Coins and unlocked skins.
+ * Coins and what they unlocked. `skins` holds every unlock, skins and parts alike.
  *
  * Coins picked up in the ride live on this device. Coins that were bought live on the
  * server, tied to the Google account that bought them, so they follow the rider to a new
@@ -24,6 +25,8 @@ export interface Account {
 }
 export interface Wallet {
   coins: number;
+  /** The part of `coins` picked up in the ride, not bought. */
+  earned: number;
   unlimited: boolean;
   skins: string[];
   account: Account | null;
@@ -45,7 +48,7 @@ function read(): Pocket {
   }
 }
 
-const EMPTY: Wallet = { coins: 0, unlimited: false, skins: [], account: null };
+const EMPTY: Wallet = { coins: 0, earned: 0, unlimited: false, skins: [], account: null };
 let pocket: Pocket | null = null;
 let account: Account | null = null;
 let shown = EMPTY;
@@ -56,6 +59,7 @@ function publish() {
   const p = (pocket ??= read());
   shown = {
     coins: p.earned + (account?.coins ?? 0),
+    earned: p.earned,
     unlimited: account?.unlimited === true,
     skins: [...new Set([...p.skins, ...(account?.skins ?? [])])],
     account,
@@ -76,6 +80,48 @@ function store(next: Pocket) {
 export function earnCoins(n: number) {
   const p = (pocket ??= read());
   store({ ...p, earned: p.earned + n });
+}
+
+/** Keeps something won at the junkyard. It lives on this device, like earned coins. */
+export function keepPrize(id: string) {
+  const p = (pocket ??= read());
+  if (!p.skins.includes(id)) store({ ...p, skins: [...p.skins, id] });
+}
+
+/**
+ * Prizes already rolled but not yet kept or salvaged. They are written down the moment they
+ * are rolled, so a refresh or a closed tab in the middle of the show never costs one.
+ */
+const HELD_KEY = "amp.spins.held";
+export interface Held {
+  id: string;
+  kind: string;
+  coins: number;
+}
+export function holdPrizes(list: Held[]) {
+  try {
+    if (list.length) localStorage.setItem(HELD_KEY, JSON.stringify(list.map(({ id, kind, coins }) => ({ id, kind, coins }))));
+    else localStorage.removeItem(HELD_KEY);
+  } catch {
+    /* Private mode: the show still plays, it just can't survive a refresh. */
+  }
+}
+/** Keeps what is new and pays out the rest, a second copy of the same prize included. */
+export function claimHeld() {
+  let list: Held[] = [];
+  try {
+    const raw = JSON.parse(localStorage.getItem(HELD_KEY) ?? "[]") as Held[];
+    list = Array.isArray(raw) ? raw.slice(0, 20) : [];
+  } catch {
+    /* A torn record holds nothing. */
+  }
+  holdPrizes([]);
+  if (shown === EMPTY) publish();
+  for (const p of list) {
+    if (typeof p?.id !== "string" || !Number.isFinite(p.coins)) continue;
+    if (p.kind === "coins" || shown.skins.includes(p.id)) earnCoins(Math.max(0, p.coins));
+    else keepPrize(p.id);
+  }
 }
 
 async function call(init?: RequestInit, query = ""): Promise<Account> {
@@ -99,8 +145,8 @@ export async function refreshWallet(session = ""): Promise<void> {
 }
 
 /** Spends earned coins first, then bought ones. Throws with a message when it can't. */
-export async function unlockSkin(id: string): Promise<void> {
-  const price = COIN_SKINS[id];
+export async function unlockItem(id: string): Promise<void> {
+  const price = unlockPrice(id);
   const p = (pocket ??= read());
   if (price === undefined || shown.unlimited || shown.skins.includes(id)) return;
   if (p.earned >= price) {
@@ -136,4 +182,18 @@ export function useWallet(): Wallet {
   );
 }
 
-export const ownsSkin = (w: Wallet, id: string) => COIN_SKINS[id] === undefined || w.unlimited || w.skins.includes(id);
+/** Pays for a full battery, earned coins first. Throws with a message when it can't. */
+export async function payRecharge(): Promise<void> {
+  const p = (pocket ??= read());
+  if (shown.unlimited) return;
+  if (p.earned >= RECHARGE_COINS) return store({ ...p, earned: p.earned - RECHARGE_COINS });
+  account = await call({ method: "POST", body: JSON.stringify({ action: "recharge", earned: p.earned }) });
+  store({ ...p, earned: 0 });
+}
+
+export const ownsSkin = (w: Wallet, id: string) => unlockPrice(id) === undefined || w.unlimited || w.skins.includes(id);
+
+/** Starter parts are everyone's, members have them all, and the rest are unlocked with coins. */
+export const ownsPart = (w: Wallet, member: boolean, part: string) =>
+  !partPrice(part) || member || w.unlimited || w.skins.includes(part);
+export { batteryPart, controllerPart, motorPart };

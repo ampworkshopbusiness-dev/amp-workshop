@@ -685,7 +685,6 @@ export function SpeedLab() {
             <div className="panel-flat lab-well speed-emoto">
               <div className="lab-well-title">Bike at {Math.round(Number(throttle) || 0)}% twist</div>
               <EMoto3D
-                highlight="motor"
                 spin={Number(throttle) || 0}
                 quality={prefs.quality}
                 label="3D e-moto that rolls with the throttle grip"

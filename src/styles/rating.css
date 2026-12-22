@@ -1,0 +1,46 @@
+/* ---- rating --------------------------------------------------------------- */
+.worth { display: inline-flex; align-items: center; gap: 8px; font-size: calc(15px * var(--text-scale)); font-weight: 700; font-variant-numeric: tabular-nums; }
+.worth i { position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, currentColor 45%, transparent); }
+.worth i::after { content: ""; position: absolute; left: 100%; top: 32%; width: 2px; height: 36%; border-radius: 0 1px 1px 0; background: color-mix(in oklab, currentColor 45%, transparent); }
+.worth s { width: 3px; height: 9px; border-radius: 1px; background: color-mix(in oklab, currentColor 16%, transparent); }
+.worth s[data-on] { background: var(--band); }
+.worth.is-big { gap: 18px; font-family: var(--font-head); font-size: clamp(56px, 12vw, 96px); line-height: 1; letter-spacing: -0.02em; }
+.worth.is-big i { gap: 4px; padding: 6px; border-radius: 9px; }
+.worth.is-big s { width: 10px; height: 38px; border-radius: 3px; }
+.awsh-rating { display: inline-flex; align-items: center; flex: 0 0 auto; min-height: 44px; margin-left: 8px; padding: 0 4px; text-decoration: none; }
+.worth-board ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ride-board.worth-board li { min-height: 40px; }
+.ride-board.worth-board li b.worth { color: inherit; justify-self: end; }
+.worth-board p { margin-top: 10px; }
+.ranking { display: grid; gap: 44px; }
+.ranking section { display: grid; gap: 14px; }
+.ranking h1, .ranking h2, .ranking p { margin: 0; }
+.ranking header { display: grid; gap: 8px; }
+.ranking-you .btn { justify-self: start; }
+.ranking-bar { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: color-mix(in oklab, currentColor 16%, transparent); }
+.ranking-bar i { display: block; height: 100%; background: var(--band, var(--accent)); transform-origin: left; }
+.ranking-lines { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ranking-lines li { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; }
+.ranking-lines b { font-variant-numeric: tabular-nums; }
+.ranking-lines .ranking-bar { grid-column: 1 / -1; }
+.ride-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 0; }
+.ride-stats div { padding: 12px; border-radius: 10px; background: var(--quiet-fill, rgba(127, 140, 160, 0.12)); }
+.ride-stats dt { color: var(--muted); font-size: calc(13px * var(--text-scale)); }
+.ride-stats dd { margin: 4px 0 0; font-size: calc(20px * var(--text-scale)); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* One row on a desktop: the phone number folds to its icon until there is room for it. */
+@media (min-width: 961px) {
+  html body .awsh-shell .awsh-bar { max-width: 1320px; flex-wrap: nowrap; }
+  html body .awsh-shell .awsh-bar .awsh-nav { min-width: 0; }
+}
+@media (min-width: 961px) and (max-width: 1199px) {
+  html body .awsh-shell .awsh-bar .awsh-nav.tabbox.is-nav { gap: 0; }
+  html body .awsh-shell .awsh-bar .awsh-nav.tabbox.is-nav .tab:not(.tab-account) { padding: 0 6px; font-size: calc(14px * var(--text-scale)); }
+  html body .awsh-shell .awsh-bar .awsh-rating { margin-left: 0; }
+}
+@media (min-width: 961px) and (max-width: 1379px) {
+  html body .awsh-shell .awsh-bar .awsh-call-num { display: none; }
+}
+/* On a phone the tabs scroll sideways, so the rating leads the strip instead of hiding at its end. */
+@media (max-width: 960px) {
+  html body .awsh-shell .awsh-bar .awsh-rating { order: -1; margin-left: 0; }
+}

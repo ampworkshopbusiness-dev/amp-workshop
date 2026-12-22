@@ -13,6 +13,8 @@
 import type * as THREE from "three";
 import {
   BLOCKS,
+  BUS_STOPS,
+  BUS_STOP_S,
   CITY_LINES,
   GRID_MIN,
   GRID_N,
@@ -21,8 +23,12 @@ import {
   SIGNAL_JUNCTIONS,
   STOP_JUNCTIONS,
   SURFACE_ROADS,
+  UNDERPASSES,
+  UNDER_JUNCTIONS,
   baseHeightAt,
+  heightAtPoint,
   hEdgeOpen,
+  underpassDrop,
   vEdgeOpen,
   type TrafficCounts,
   type TrafficNear,
@@ -64,6 +70,8 @@ export interface TrafficHandle {
   setDensity(scale: number): void;
   /** Tip an e-bike over (the player rode into it). */
   knock(id: number): void;
+  /** Take a car off the road here; it comes back somewhere out of sight. */
+  smash(id: number, px: number, pz: number): void;
   clear(): void;
   debug(): TrafficDebug;
 }
@@ -132,6 +140,7 @@ const STREET_LANE = 3.2;
 /** E-bikes keep to the bike lane, this much further out. */
 const CYCLE_LANE = 3.6;
 export const BIKE_SLOTS = 4;
+const busLanes = new Set(BUS_STOPS.map((b) => b.laneId));
 const JUNCTION_C = ROAD_HALF + 1.0;
 const MAX_TURN_DOT = -0.5;
 
@@ -253,6 +262,32 @@ function buildLanes(): Lane[] {
       makeLane(lanes, { id: `v:${i}:${j}:n`, kind: "street", pts: nb, fromNode: `${i},${j + 1}`, toNode: `${i},${j}`, speed: 12.5 });
     }
   }
+  /* The tunnels: each line is cut into lanes at its underground junctions, and a ramp's lane
+     ends at the junction on the street, so traffic drives in and out by itself. */
+  for (const u of UNDERPASSES) {
+    const key = (v: number, deep: boolean) => (u.axis === "x" ? nodeKeyAt(v, u.at) : nodeKeyAt(u.at, v)) + (deep ? ",u" : "");
+    const stops = [
+      ...(u.rampA ? [{ v: u.from, k: key(u.from, false) }] : []),
+      ...UNDER_JUNCTIONS.filter((j) => j.h === u || j.v === u)
+        .map((j) => (u.axis === "x" ? j.x : j.z))
+        .sort((a, b) => a - b)
+        .map((v) => ({ v, k: key(v, true) })),
+      ...(u.rampB ? [{ v: u.to, k: key(u.to, false) }] : []),
+    ];
+    for (let n = 0; n + 1 < stops.length; n++)
+      for (const dir of [1, -1]) {
+        const [p, q] = dir > 0 ? [stops[n], stops[n + 1]] : [stops[n + 1], stops[n]];
+        const count = Math.ceil(Math.abs(q.v - p.v) / 4);
+        const pts = Array.from({ length: count + 1 }, (_, i) => {
+          const s = p.v + ((q.v - p.v) * i) / count;
+          /* Right-hand traffic, like the streets above. */
+          const [x, z] = u.axis === "x" ? [s, u.at + dir * STREET_LANE] : [u.at - dir * STREET_LANE, s];
+          const under = underpassDrop(u, s);
+          return { x, z, y: heightAtPoint(x, z, under < -1.7 ? under : 0) + 0.012 };
+        });
+        makeLane(lanes, { id: `u:${u.id}:${n}:${dir > 0 ? "f" : "r"}`, kind: "street", pts, fromNode: p.k, toNode: q.k, speed: 13.5 });
+      }
+  }
   /* Non-grid surface roads: rounded perimeter corners, Maple Crescent, Southbank Diagonal. */
   for (const sr of SURFACE_ROADS) {
     const speed = sr.id.startsWith("corner") ? 11.5 : sr.id === "maple-crescent" ? 15.5 : 13.5;
@@ -346,11 +381,14 @@ interface Vehicle {
   down: number;
   tilt: number;
   stopped: number;
+  /** Bus: seconds left at the stop, and the lane whose stop it has already served. */
+  dwell: number;
+  served: number;
 }
 
 const CAR_COUNTS: [CarVariant, number][] = [
   ["sedan", 72], ["suv", 48], ["taxi", 20], ["sports", 24], ["pickup", 22],
-  ["van", 20], ["truck", 16], ["police", 10], ["ambulance", 8],
+  ["van", 20], ["truck", 16], ["police", 10], ["ambulance", 8], ["bus", 16],
 ];
 const CYC_COUNT = 30;
 const RECYCLE_CAR = 470;
@@ -370,6 +408,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   /* Nodes: every junction used by a lane. */
   const nodes = new Map<string, NodeInfo>();
   const nodeOut = new Map<string, number[]>();
+  /* Underground, three ways or more need a stop line. */
+  const underStops = new Set(UNDER_JUNCTIONS.filter((j) => +j.west + +j.east + +j.north + +j.south > 2).map((j) => `${nodeKeyAt(j.x, j.z)},u`));
   const touchNode = (key: string) => {
     if (nodes.has(key)) return;
     const [ixs, izs] = key.split(",");
@@ -380,7 +420,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       iz,
       x: GRID_MIN + ix * 64,
       z: GRID_MIN + iz * 64,
-      kind: signalNodeSet.has(key) ? "signal" : stopNodeSet.has(key) ? "stop" : "plain",
+      kind: signalNodeSet.has(key) ? "signal" : stopNodeSet.has(key) || underStops.has(key) ? "stop" : "plain",
     });
   };
   for (const l of lanes) {
@@ -746,6 +786,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
             const t = ((b0.x - a0.x) * bz - (b0.z - a0.z) * bx) / den;
             const u = ((b0.x - a0.x) * az - (b0.z - a0.z) * ax) / den;
             if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+            /* A tunnel passing under a street is not a crossing. */
+            if (Math.abs(a0.y + (a1.y - a0.y) * t - b0.y - (b1.y - b0.y) * u) > 2) continue;
             const sa = A.cum[i] + (A.cum[i + 1] - A.cum[i]) * t;
             const sb = B.cum[j] + (B.cum[j + 1] - B.cum[j]) * u;
             const cos = Math.abs(ax * bx + az * bz) / (al * bl);
@@ -799,6 +841,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     if (dCenter < 320) w += 1.8;
     const dSpawn = Math.hypot(tmpA.x - SPAWN.x, tmpA.z - SPAWN.z);
     if (dSpawn < 170) w += 1.3;
+    /* A tunnel lane can be many blocks long, and carries traffic to match. */
+    w *= Math.max(1, l.length / 64);
     sAcc += w;
     surfaceIdx.push(l.index);
     surfaceCum.push(sAcc);
@@ -822,6 +866,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       variant === "taxi" ? 0xe8a81c
       : variant === "police" ? 0xf2f4f8
       : variant === "ambulance" ? 0xf4f5f7
+      : variant === "bus" ? [0x18a0d8, 0xe0522a, 0x1f9d6b][salt % 3]
       : variant === "van" || variant === "truck" ? [0xe9e9e6, 0xe9e9e6, 0xa9afb4, 0x2d6190, 0x8e1f1c][salt % 5]
       : PALETTE[Math.floor(hash(seed, salt, 1, 421) * PALETTE.length) % PALETTE.length];
     const temper = hash(seed, salt, 5, 431);
@@ -833,7 +878,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       sharp: 1, extraLane: 0, speed: 0, baseSpeed: 0, sf: spec.sf * (0.9 + temper * 0.2), length: spec.len, radius: spec.wid / 2,
       halfLen: spec.len / 2, px: 0, pz: 0, py: 0, hx: 1, hz: 0, yaw: 0, spin: 0, parked: false,
       stopWait: 0, stopCleared: false, trip: 0, picks: 0, down: 0, tilt: 0, stopped: 0,
-      temper, pull: 0, brakeHold: 0, signal: 0, pitch: 0, paint: new T.Color(paint),
+      dwell: 0, served: -1, temper, pull: 0, brakeHold: 0, signal: 0, pitch: 0, paint: new T.Color(paint),
     };
   };
 
@@ -845,7 +890,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       extraLane: CYCLE_LANE, speed: 0, baseSpeed: 4.6, sf: 1, length: 1.8, radius: 0.35, halfLen: 0.9,
       px: 0, pz: 0, py: 0, hx: 1, hz: 0, yaw: 0, spin: 0, parked: false, stopWait: 0, stopCleared: false,
       trip: 0, picks: 0, down: 0, tilt: 0, stopped: 0,
-      temper: 0.5, pull: 0, brakeHold: 0, signal: 0, pitch: 0,
+      dwell: 0, served: -1, temper: 0.5, pull: 0, brakeHold: 0, signal: 0, pitch: 0,
     };
   };
 
@@ -968,6 +1013,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       if (dot < MAX_TURN_DOT) continue;
       let w = dot > 0.8 ? 1.0 : dot > 0.2 ? 0.42 : 0.28;
       if (v.kind === "cyclist") w = dot > 0.8 ? 1.0 : 0.24;
+      if (v.variant === "bus") w = dot > 0.8 ? 1 : 0.05;
       total += w;
       opts.push({ idx: oi, w, dot, tx: tmpB.tx, tz: tmpB.tz, x: tmpB.x, z: tmpB.z, y: tmpB.y });
     }
@@ -1068,6 +1114,15 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         break;
       }
     }
+    if (v.variant === "bus" && v.served !== lane.index && busLanes.has(lane.id)) {
+      const gapS = BUS_STOP_S - v.s;
+      if (gapS > -1) desired = Math.min(desired, gapS > 0.3 ? Math.sqrt(2 * 2.2 * gapS) : 0);
+      if (gapS < 0.6 && v.speed < 0.3) {
+        v.dwell += dt;
+        if (v.dwell > 7) v.served = lane.index;
+      }
+      if (gapS <= -1) v.served = lane.index;
+    } else v.dwell = 0;
     if (lane.toNode) {
       const stopLine = stopLineFor(v, lane);
       const stopS = stopLine - 0.4;
@@ -1284,7 +1339,10 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       }
       for (const v of vehicles) {
         if (v.parked) continue;
-        if (Math.hypot(v.px - px, v.pz - pz) > RECYCLE_CAR) relocateVehicle(v, px, pz);
+        const away = Math.hypot(v.px - px, v.pz - pz);
+        /* A car that has sat still far too long, out of sight, starts again somewhere else, so a
+           jam can never grow into a locked junction. */
+        if (away > RECYCLE_CAR || (v.stopped > 40 && away > 150)) relocateVehicle(v, px, pz);
       }
     }
 
@@ -1466,5 +1524,10 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     if (v?.kind === "cyclist" && v.down === 0) v.down = 5;
   };
 
-  return { knock, step, near, shareLayer, counts, setDensity, clear, debug };
+  const smash = (id: number, px: number, pz: number) => {
+    const v = vehicles.find((o) => o.id === id);
+    if (v?.kind === "car") relocateVehicle(v, px, pz);
+  };
+
+  return { knock, smash, step, near, shareLayer, counts, setDensity, clear, debug };
 }

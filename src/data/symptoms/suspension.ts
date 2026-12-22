@@ -4,7 +4,7 @@ import type { Symptom } from "../types";
  * Suspension and steering.
  *
  * The mechanical half of the site: nothing electrical fails here, and the checks are
- * the ones a rider can do in a driveway with a metric hex set and a tyre gauge. On
+ * the ones a rider can do in a driveway with a metric hex set and a tire gauge. On
  * the dirt bikes and pit bikes the bench sees most, suspension is not a luxury item
  * either - a fork that packs through hits the stops and the rider feels it in the
  * bars, which reads as a wobble rather than as a setup problem.
@@ -23,7 +23,7 @@ export const suspensionSymptoms: Symptom[] = [
     animation: "fork-damping",
     guideTitle: "Front fork dives and the bike feels unstable under braking",
     guideIntro:
-      "A fork that uses up all its travel on normal bumps is a setup problem before it is a broken part. Work through the four checks in this order and you can tell a soft spring from worn bushings, dead oil, or simply under-inflated tyres pretending to be both.",
+      "A fork that uses up all its travel on normal bumps is a setup problem before it is a broken part. Work through the four checks in this order and you can tell a soft spring from worn bushings, dead oil, or simply under-inflated tires pretending to be both.",
     questions: [
       {
         id: "when-it-happens",
@@ -115,7 +115,7 @@ export const suspensionSymptoms: Symptom[] = [
         answers: [
           {
             id: "air",
-            label: "Air - there's a valve like a tyre valve on top of one side",
+            label: "Air - there's a valve like a tire valve on top of one side",
             evidence: [
               { cause: "preload-too-soft", weight: 2 },
               { cause: "rebound-oil-degraded", weight: 1 },
@@ -145,18 +145,18 @@ export const suspensionSymptoms: Symptom[] = [
       {
         id: "tyre-pressure",
         kind: "measure",
-        prompt: "What are the front tyre pressures, measured today?",
+        prompt: "What are the front tire pressures, measured today?",
         why: "Low pressure makes a bike feel soft, vague and unstable, and it is the single most common reason a rider arrives believing the suspension is broken. It costs nothing to rule out and takes a minute.",
         tools: ["A gauge that reads down to 5 psi"],
         steps: [
           "Check cold - before riding, or within a few minutes of stopping.",
-          "Compare with the number on the tyre sidewall, which is the maximum, not the target.",
-          "Fat tyres on commuters want far less than people assume; knobbies on a dirt bike want a different range again.",
+          "Compare with the number on the tire sidewall, which is the maximum, not the target.",
+          "Fat tires on commuters want far less than people assume; knobbies on a dirt bike want a different range again.",
         ],
         answers: [
           {
             id: "low",
-            label: "Clearly under the range the tyre is marked for",
+            label: "Clearly under the range the tire is marked for",
             evidence: [{ cause: "tyre-pressure-low", weight: 3 }],
           },
           {
@@ -239,7 +239,7 @@ export const suspensionSymptoms: Symptom[] = [
             },
             {
               title: "Drain and measure what comes out",
-              body: "Loosen the damper or drain plug and let it drain into a graduated cup. Note both the volume and the colour. Thin, grey, or metallic-looking oil is telling you something about the inside of that fork.",
+              body: "Loosen the damper or drain plug and let it drain into a graduated cup. Note both the volume and the color. Thin, gray, or metallic-looking oil is telling you something about the inside of that fork.",
               caution: "Drain into a container you can close. Fork oil is not something to leave in an open cup in a garage.",
             },
             {
@@ -272,7 +272,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [20, 140],
         animation: "fork-damping",
         explanation:
-          "Telescopic forks locate the wheel with bushings or bearings at the top and bottom of the lowers. As they wear, the fit loosens, and the wheel gains a small side-to-side movement that the tyre flex used to hide. The feel is a front end that wanders, knocks over bumps, and tracks oddly one-way after a tip-over. A quick check before blaming parts: with the wheel off the ground, grab the lower fork legs and try to move the wheel forward and back. Any click or notch is play, and the axle nut is the first thing to check, because a loose axle mimics worn bushings perfectly and costs nothing.",
+          "Telescopic forks locate the wheel with bushings or bearings at the top and bottom of the lowers. As they wear, the fit loosens, and the wheel gains a small side-to-side movement that the tire flex used to hide. The feel is a front end that wanders, knocks over bumps, and tracks oddly one-way after a tip-over. A quick check before blaming parts: with the wheel off the ground, grab the lower fork legs and try to move the wheel forward and back. Any click or notch is play, and the axle nut is the first thing to check, because a loose axle mimics worn bushings perfectly and costs nothing.",
         fix: {
           steps: [
             {
@@ -314,12 +314,12 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [0, 25],
         animation: "fork-damping",
         explanation:
-          "The tyre is the first inch of suspension and it has no damping at all. A soft carcass deflects under braking, so the geometry slackens and the bars feel light. Fat-tyre commuters make this worse because a big volume at a low number still looks and feels like a soft tyre, and riders run them far below what they intend. It also hides: correct the pressure and the vague feel often vanishes on the same ride, which is why this is worth ruling out before buying parts for a fork that is fine.",
+          "The tire is the first inch of suspension and it has no damping at all. A soft carcass deflects under braking, so the geometry slackens and the bars feel light. Fat-tire commuters make this worse because a big volume at a low number still looks and feels like a soft tire, and riders run them far below what they intend. It also hides: correct the pressure and the vague feel often vanishes on the same ride, which is why this is worth ruling out before buying parts for a fork that is fine.",
         fix: {
           steps: [
             {
-              title: "Set it cold, to the tyre's own range",
-              body: "The sidewall number is a maximum. For a fat commuter, a starting point around 15-20 psi, and for a knobby dirt tyre something near 15-18 psi, then adjust by feel in small steps.",
+              title: "Set it cold, to the tire's own range",
+              body: "The sidewall number is a maximum. For a fat commuter, a starting point around 15-20 psi, and for a knobby dirt tire something near 15-18 psi, then adjust by feel in small steps.",
             },
             {
               title: "Re-test the same corner",
@@ -329,7 +329,7 @@ export const suspensionSymptoms: Symptom[] = [
           parts: [
             {
               name: "A low-range gauge",
-              why: "Pump-station gauges are inaccurate at the numbers these tyres run, which is where the whole problem starts.",
+              why: "Pump-station gauges are inaccurate at the numbers these tires run, which is where the whole problem starts.",
               search: "tyre gauge low range psi",
               estCostUsd: [10, 25],
             },
@@ -546,7 +546,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [0, 40],
         animation: "fork-damping",
         explanation:
-          "The opposite error, and it feels similar to a rider: harsh and skipping, and a clunk when the wheel is forced up. Too much preload keeps the suspension high in its travel, so the tyre and the linkage take the hit instead of the spring. It also loses traction because the wheel skips across the bump rather than following it, which riders describe as the back end 'going light'.",
+          "The opposite error, and it feels similar to a rider: harsh and skipping, and a clunk when the wheel is forced up. Too much preload keeps the suspension high in its travel, so the tire and the linkage take the hit instead of the spring. It also loses traction because the wheel skips across the bump rather than following it, which riders describe as the back end 'going light'.",
         fix: {
           steps: [
             {
@@ -729,7 +729,7 @@ export const suspensionSymptoms: Symptom[] = [
         why: "A worn headset has a comfortable spot where the bearings have brinelled - small dents from load - and a tight notch over the dents. It also tells us whether the problem follows the bars or the wheel, which separates steering from fork.",
         steps: [
           "Support the bike so the front wheel is off the ground safely.",
-          "Let the bars swing down through the centre and watch whether they settle off-centre.",
+          "Let the bars swing down through the center and watch whether they settle off-centre.",
           "Feel for a notch as you turn, slowly.",
         ],
         safety: "Chock or hold the bike so it cannot fall on you while the front wheel is free. Do not prop it on a kickstand you would not lean on twice.",
@@ -917,7 +917,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [10, 120],
         animation: "bearing-play",
         explanation:
-          "Grab the wheel at the tyre, opposite sides, and try to move it side to side with the bike up. Any click is hub bearing play - worn races, an under-adjusted cone, or on a hub motor the bearing that carries the torque as well as the load. It feels like steering wobble because the wheel is the thing at the end of the fork, and it is worse under braking because that is when the load through it is highest. On a motorised hub it deserves attention sooner: a bearing with play lets the rotor move against the stator, and the next stage is scoring the magnets or the casing.",
+          "Grab the wheel at the tire, opposite sides, and try to move it side to side with the bike up. Any click is hub bearing play - worn races, an under-adjusted cone, or on a hub motor the bearing that carries the torque as well as the load. It feels like steering wobble because the wheel is the thing at the end of the fork, and it is worse under braking because that is when the load through it is highest. On a motorised hub it deserves attention sooner: a bearing with play lets the rotor move against the stator, and the next stage is scoring the magnets or the casing.",
         fix: {
           steps: [
             {

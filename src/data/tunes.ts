@@ -28,7 +28,7 @@ export const TUNE_STOCK = {
   pressurePsi: 30,
   postureId: "upright",
   ratioMult: 1,
-  textureId: "slick",
+  textureId: "knobby",
 };
 
 /** The envelopes and measured ceilings every other file shares. */
@@ -167,10 +167,10 @@ export const TUNE_CONTROLS = {
       tier: "part",
       kind: "pick",
       label: "Motor",
-      does: "Choose from every motor in the build lab, from a 500W geared hub to an 8kW direct-drive wheel. The current box and pack stay if they can run the kit; otherwise its stock box and the nearest valid pack follow.",
+      does: "Choose from every motor in the build lab, from a 500 W hub to a 24,000 W motor. The current box and pack stay if they can run the kit; otherwise its stock box and the nearest valid pack follow.",
       verdict:
         "The wattage on a motor box is a rating, not an input. The model uses the winding's rpm-per-volt, its resistance and the reduction behind it, which is why two motors with the same printed watts need not behave alike.",
-      source: "The dated public-listing estimates in builds.ts. No new motor or performance figure has been invented for this lab.",
+      source: "Dated public listings, used as estimates. No new motor or performance figure has been invented for this lab.",
     },
     controller: {
       id: "controller",
@@ -200,7 +200,7 @@ export const TUNE_CONTROLS = {
       does: "Move the total reduction. Where the kit's stock ring and cog are published, the readout names the tooth swap beside that same ratio.",
       verdict:
         "A bigger ring makes the wheel turn further per motor turn, so the rpm ceiling lands at a higher road speed and every newton-metre at the wheel gets more expensive. At the ends of this drag, a teeth readout is arithmetic rather than a part anyone sells.",
-      source: "The BBS02's 44T ring and 16T cog, the pairing already printed on this site. Other kits show the ratio directly rather than guess their tooth counts.",
+      source: "A common mid drive with a 44T ring and 16T cog. Other kits show the ratio directly rather than guess their tooth counts.",
     },
     limiter: {
       id: "limiter",
@@ -232,7 +232,7 @@ export const TUNE_CONTROLS = {
       does: "Change the casing's rolling resistance across the measured pressure band, keeping the same wheel and tread.",
       verdict:
         "Rolling resistance is real and measured, and it is a range tune masquerading as a speed tune. What you give up is the contact patch, which is the only grip the bike has. Stay inside the tire and rim maker's pressure rating.",
-      source: "Schwalbe Marathon Plus bench measurement: CRR 0.0110 at 30 psi against 0.0071 at 75 psi.",
+      source: "Published bench test of a touring tire: CRR 0.0110 at 30 psi against 0.0071 at 75 psi.",
     },
     texture: {
       id: "texture",
@@ -304,10 +304,10 @@ export const TUNE_POSTURES = [
  * figure by the texture factor. Slicks are the reference (1.0); everything else costs range.
  */
 export const TUNE_TEXTURES = [
-  { id: "knobby", label: "Knobbies", factor: 1.45, note: "Tall blocks for dirt and loose ground. The grip is real, and so is the drag." },
+  { id: "knobby", label: "Knobby", factor: 1.45, note: "Tall blocks for dirt and loose ground. The grip is real, and so is the drag." },
   { id: "dual", label: "Dual sport", factor: 1.25, note: "Small knobs with a continuous center ridge. A compromise that leans toward pavement." },
-  { id: "supermoto", label: "Super motor", factor: 1.12, note: "Low profile tread, mostly street. The name comes from the motorcycle class, not a marketing claim." },
-  { id: "slick", label: "Slicks", factor: 1.0, note: "No tread at all. The least rolling resistance a tire can have, and the least wet-weather grip." },
+  { id: "supermoto", label: "Supermoto", factor: 1.12, note: "Low profile tread, mostly street. The name comes from the motorcycle class, not a marketing claim." },
+  { id: "slick", label: "Super slick", factor: 1.0, note: "No tread at all. The least rolling resistance a tire can have, and the least wet-weather grip." },
 ];
 
 export type TireTextureId = (typeof TUNE_TEXTURES)[number]["id"];

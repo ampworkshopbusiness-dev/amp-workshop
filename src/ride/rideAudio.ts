@@ -20,7 +20,9 @@
  * disposing fades the master to zero and suspends the context, so no game sound
  * survives outside the ride.
  */
+import type { SpinSounds } from "./junkSpin";
 import { getPrefs, subscribe } from "../lib/prefs";
+import { createCityAudio, type CityAudio, type SceneFrame } from "./cityAudio";
 
 export interface RideAudioFrame {
   dt: number;
@@ -41,11 +43,17 @@ export interface RideAudioFrame {
 export interface RideAudio {
   resume(): void;
   update(f: RideAudioFrame): void;
+  /** Traffic, train, tunnel and terrain around the bike, plus the score. */
+  scene(f: SceneFrame): void;
+  setMusic(on: boolean): void;
+  readonly music: boolean;
   landing(strength: number): void;
   /** One-shot crash impact, separate from the jump-landing thud. */
   crash(strength: number): void;
   /** Coin picked up: two short high notes. */
   chime(): void;
+  /** Junkyard spin, boosts and breaking gold. */
+  fx: SpinSounds & { power(): void; smash(big: boolean): void; grind(): void; whip(): void };
   /** Skid-trail event: level > 0 starts one short screech; 0 eases it out. */
   setSkid(level: number): void;
   setMuted(m: boolean): void;
@@ -56,6 +64,7 @@ export interface RideAudio {
 }
 
 const MUTE_KEY = "amp.ride.muted";
+const MUSIC_KEY = "amp.ride.music";
 /** Master ceiling; multiplied by the reader's volume preference (0..1). */
 const CEILING = 0.32;
 const FADE = 0.025;
@@ -106,6 +115,14 @@ export function createRideAudio(): RideAudio {
   let ambGain: GainNode | null = null;
   let ambLfo: OscillatorNode | null = null;
   let ambLfoGain: GainNode | null = null;
+
+  let city: CityAudio | null = null;
+  let music = true;
+  try {
+    music = localStorage.getItem(MUSIC_KEY) !== "0";
+  } catch {
+    /* private mode: music starts on */
+  }
 
   let volume = 0.6;
   try {
@@ -244,6 +261,7 @@ export function createRideAudio(): RideAudio {
       ambLfoGain.connect(ambGain.gain);
       ambLfo.start();
       ambSrc.start();
+      city = createCityAudio(ctx, master, noiseBuffer, music);
       return true;
     } catch {
       teardown();
@@ -252,6 +270,8 @@ export function createRideAudio(): RideAudio {
   }
 
   function teardown(): void {
+    city?.dispose();
+    city = null;
     const stop = (n: AudioScheduledSourceNode | null) => {
       try {
         n?.stop();
@@ -382,6 +402,81 @@ export function createRideAudio(): RideAudio {
       osc.stop(t + at + 0.18);
     }
   }
+
+  /** One note: `from` Hz sliding to `to`, `at` seconds from now. */
+  const note = (type: OscillatorType, from: number, to: number, at: number, secs: number, level: number) => {
+    if (disposed || !ctx || !master || ctx.state !== "running" || paused || muted) return;
+    const t = ctx.currentTime + at;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + secs);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(level, t + Math.min(0.012, secs / 4));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + secs);
+    osc.connect(g).connect(master);
+    osc.start(t);
+    osc.stop(t + secs + 0.02);
+  };
+  const hiss = (at: number, secs: number, hz: number, level: number, rise = false) => {
+    if (disposed || !ctx || !master || !noiseBuffer || ctx.state !== "running" || paused || muted) return;
+    const t = ctx.currentTime + at;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(rise ? hz / 4 : hz, t);
+    bp.frequency.exponentialRampToValueAtTime(rise ? hz : hz / 4, t + secs);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(rise ? 0.0001 : level, t);
+    g.gain.exponentialRampToValueAtTime(rise ? level : 0.0001, t + secs);
+    src.connect(bp).connect(g).connect(master);
+    src.start(t);
+    src.stop(t + secs);
+  };
+  /* A minor pentatonic run: the rarer the prize, the further up it climbs. */
+  const LADDER = [220, 261.6, 329.6, 392, 440, 523.3, 659.3, 784, 880, 1046.5, 1318.5, 1568];
+  const fx: RideAudio["fx"] = {
+    press() {
+      note("sine", 120, 28, 0, 0.7, 0.9);
+      note("square", 70, 32, 0, 0.3, 0.2);
+      hiss(0, 0.5, 2600, 0.8);
+      hiss(0.45, 1, 3200, 0.25, true);
+    },
+    tick(k) {
+      note("triangle", 700 + k * 900, 420 + k * 500, 0, 0.05, 0.16 + k * 0.16);
+    },
+    hush(secs) {
+      hiss(0, secs, 5200, 0.35, true);
+      note("sine", 55, 110, 0, secs, 0.5);
+      for (let i = 0; i < Math.ceil(secs / 0.3); i++) note("sine", 62, 44, i * 0.3, 0.16, 0.6);
+    },
+    reveal(rank) {
+      note("sine", 150, 34, 0, 0.9, 0.8);
+      hiss(0, 0.5 + rank * 0.25, 6000, 0.35 + rank * 0.1);
+      const n = 4 + rank * 2;
+      for (let i = 0; i < n; i++) note(rank > 2 ? "sawtooth" : "triangle", LADDER[i], LADDER[i], 0.05 + i * 0.075, 0.5, rank > 2 ? 0.14 : 0.24);
+      for (const i of rank > 2 ? [4, 6, 8, 11] : [4, 6]) note("triangle", LADDER[i], LADDER[i], 0.1 + n * 0.075, 0.9 + rank * 0.35, 0.18);
+    },
+    power() {
+      for (const [i, hz] of [523, 659, 784, 1047].entries()) note("square", hz, hz, i * 0.05, 0.14, 0.1);
+      hiss(0, 0.35, 4200, 0.25, true);
+    },
+    grind() {
+      hiss(0, 0.17, 4600 + Math.random() * 1600, 0.26);
+      note("sawtooth", 150 + Math.random() * 60, 95, 0, 0.14, 0.07);
+    },
+    whip() {
+      hiss(0, 0.28, 2400, 0.4);
+    },
+    smash(big) {
+      note("sine", big ? 130 : 210, 40, 0, big ? 0.4 : 0.2, big ? 0.8 : 0.35);
+      hiss(0, big ? 0.45 : 0.2, 5200, big ? 0.6 : 0.35);
+      for (let i = 0; i < (big ? 6 : 3); i++) note("triangle", 1500 + i * 310, 1400 + i * 300, 0.03 + i * 0.035, 0.22, 0.12);
+    },
+  };
 
   function crash(strength: number): void {
     if (disposed || !ctx || !master || !noiseBuffer) return;
@@ -543,6 +638,7 @@ export function createRideAudio(): RideAudio {
          pause the master. Pausing here would drop the master gain within a few ms and
          cut off the crash cue that startCrash() just fired. */
       skidOn = false;
+      city?.hush();
       if (ctx && started && !paused && !muted) {
         const st = ctx.currentTime;
         for (const g of [motorGain, tireGain, ambGain, skidGain]) {
@@ -606,6 +702,21 @@ export function createRideAudio(): RideAudio {
     ambGain.gain.setTargetAtTime(0.032, now, 0.4);
   }
 
+  function scene(f: SceneFrame): void {
+    if (disposed || !started || paused || muted || ctx?.state !== "running") return;
+    city?.step(f);
+  }
+
+  function setMusic(on: boolean): void {
+    music = on;
+    city?.setMusic(on);
+    try {
+      localStorage.setItem(MUSIC_KEY, on ? "1" : "0");
+    } catch {
+      /* private mode */
+    }
+  }
+
   function setMuted(m: boolean): void {
     if (disposed) return;
     muted = m;
@@ -633,8 +744,14 @@ export function createRideAudio(): RideAudio {
   return {
     resume,
     update,
+    scene,
+    setMusic,
+    get music() {
+      return music;
+    },
     landing,
     chime,
+    fx,
     crash,
     setSkid,
     setMuted,

@@ -1,5 +1,6 @@
-import { COIN_SKINS, packOfCoins } from "../../src/config/coins";
-import { accountKey, creditCoins, readCoins, recordSkin, type CoinAccount } from "../coins";
+import { packOfCoins, unlockPrice } from "../../src/config/coins";
+import { RECHARGE_COINS } from "../../src/config/parts";
+import { accountKey, creditCoins, readCoins, recordSkin, recordSpend, type CoinAccount } from "../coins";
 import {
   MEMBER_SESSION_RE,
   captchaConfigured,
@@ -13,12 +14,14 @@ import {
   readGUser,
   readJson,
   throttle,
+  validSession,
   type Env,
 } from "../lib";
 import { stripeRequest } from "../stripe";
 
 /**
- * The signed-in rider's coins: read the balance, buy a pack, unlock a skin.
+ * The signed-in rider's coins: read the balance, buy a pack, unlock a skin or a part, recharge.
+ * The owner's dev password (the sandbox code in the ride) opens everything for that session.
  *
  * An account here is a Google-verified address and nothing else. Skins are paint in a game,
  * so the coins a rider says they picked up on the road are taken at their word; the coins
@@ -30,7 +33,8 @@ const SIGN_IN = "Sign in with Google first, so your coins are kept with your acc
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const user = await readGUser(request, env);
   const base = { open: Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET), google: googleConfigured(env) };
-  if (!user) return json({ ...base, signedIn: false, unlimited: false, coins: 0, skins: [] }, 200, NO_STORE);
+  const dev = await validSession(request, env);
+  if (!user) return json({ ...base, signedIn: false, unlimited: dev, coins: 0, skins: [] }, 200, NO_STORE);
 
   const account = await accountKey(user.email);
   const out: CoinAccount = await readCoins(env, account);
@@ -46,7 +50,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       if (!seen.keys.length) out.coins += added;
     }
   }
-  return json({ ...base, signedIn: true, unlimited: isOwner(env, user.email), ...out }, 200, NO_STORE);
+  return json({ ...base, signedIn: true, unlimited: dev || isOwner(env, user.email), ...out }, 200, NO_STORE);
 };
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
@@ -62,22 +66,36 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return json({ error: "Send a JSON body." }, 400);
   }
   const account = await accountKey(user.email);
+  const unlimited = isOwner(env, user.email) || (await validSession(request, env));
+  const open = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET);
+  /** Coins the rider says they picked up on the road, up to the price. */
+  const earnedFor = (price: number) => {
+    const claimed = Number(body.earned);
+    return Number.isFinite(claimed) ? Math.min(price, Math.max(0, Math.floor(claimed))) : 0;
+  };
+
+  if (body.action === "recharge") {
+    const now = await readCoins(env, account);
+    const owed = unlimited ? 0 : RECHARGE_COINS - earnedFor(RECHARGE_COINS);
+    if (now.coins < owed) return json({ error: `You need ${owed - now.coins} more coins.` }, 402, NO_STORE);
+    await recordSpend(env, account, "recharge", owed);
+    now.coins -= owed;
+    return json({ open, google: true, signedIn: true, unlimited, ...now }, 200, NO_STORE);
+  }
 
   if (body.action === "unlock") {
     const skin = typeof body.skin === "string" ? body.skin : "";
-    if (!Object.hasOwn(COIN_SKINS, skin)) return json({ error: "That skin doesn't exist." }, 400);
-    const price = COIN_SKINS[skin];
+    const price = unlockPrice(skin);
+    if (price === undefined) return json({ error: "There is nothing to unlock under that name." }, 400);
     const now = await readCoins(env, account);
     if (!now.skins.includes(skin)) {
-      const claimed = Number(body.earned);
-      const earned = Number.isFinite(claimed) ? Math.min(price, Math.max(0, Math.floor(claimed))) : 0;
-      const owed = isOwner(env, user.email) ? 0 : price - earned;
+      const owed = unlimited ? 0 : price - earnedFor(price);
       if (now.coins < owed) return json({ error: `You need ${owed - now.coins} more coins.` }, 402, NO_STORE);
       await recordSkin(env, account, skin, owed);
       now.coins -= owed;
       now.skins.push(skin);
     }
-    return json({ open: Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET), google: true, signedIn: true, unlimited: isOwner(env, user.email), ...now }, 200, NO_STORE);
+    return json({ open, google: true, signedIn: true, unlimited, ...now }, 200, NO_STORE);
   }
 
   if (body.action !== "buy") return json({ error: "Unknown action." }, 400);

@@ -2,27 +2,35 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { copy } from "../../data/copy";
 import { MOD_LIST, MODS_STOCK, type ModId } from "../../data/mods";
 import { useLabField } from "../../lib/customer";
-import { useSavedBuild } from "../../lib/savedBuild";
+import { usePlannedBuild } from "../../lib/savedBuild";
 import { planMods, type ModsConfig } from "../../lib/modsModel";
-import { EMoto3D, type EMotoHighlight } from "../labs/EMoto3D";
-import { usePrefs } from "../../lib/usePrefs";
-import { LabResultCard } from "./LabConversion";
+import type { SwapKind } from "../labs/garage";
+import { Bays, PartCards, Vitals, type Bay, type BayIcon } from "../garage/Bays";
+import { LabAbout } from "../garage/LabAbout";
+import { useJob, useStage } from "../garage/stage";
 import { ThrottleSticker } from "./ThrottleSticker";
-import "../../styles/mods.css";
 
 const p = copy.labs.mods;
 
-const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
 const DANGER = "var(--danger)";
-const CYAN = "var(--cyan)";
 
-/** Which part of the e-moto each mod acts on, so the bike lights up the thing being changed. */
-const MOD_HIGHLIGHT: Record<ModId, EMotoHighlight> = {
+const g = copy.labs.garage;
+/** Where each mod is fitted, so the bike can act it out. */
+const MOD_AT: Record<ModId, SwapKind> = {
   shunt: "controller",
-  weight: "frame",
+  weight: "paint",
   cooling: "motor",
-  aero: "frame",
+  aero: "tires",
+  field: "motor",
+  battery: "battery",
+  drivetrain: "sprocket",
+};
+const MOD_ICON: Record<ModId, BayIcon> = {
+  shunt: "controller",
+  weight: "weight",
+  cooling: "cooling",
+  aero: "aero",
   field: "motor",
   battery: "battery",
   drivetrain: "wheels",
@@ -37,8 +45,8 @@ function levelName(mod: ModId, value: number): string | null {
 }
 
 export function ModsLab() {
-  const prefs = usePrefs();
-  const [focusMod, setFocusMod] = useState<ModId | null>(null);
+  const [bay, setBay] = useState<string>(MOD_LIST[0].id);
+  const [job, act] = useJob();
   /* The side sticker writes this field; the 3D preview below reads it for wheel spin and wind. */
   const [throttle] = useLabField("mods", "throttle", 0);
   const [shunt, setShunt] = useLabField("mods", "shunt", MODS_STOCK.shunt);
@@ -49,13 +57,8 @@ export function ModsLab() {
   const [battery, setBattery] = useLabField("mods", "battery", MODS_STOCK.battery);
   const [drivetrain, setDrivetrain] = useLabField("mods", "drivetrain", MODS_STOCK.drivetrain);
 
-  /*
-   * The bike the mods sit on is a COPY of the rider's saved build from Build a Bike.
-   * `useSavedBuild` only reads the stored record, and the copy is never written back: a mod
-   * toggled here or the throttle preview cannot change the saved build.
-   */
-  const saved = useSavedBuild();
-  const build = useMemo(() => ({ ...saved.choices }), [saved.choices]);
+  /* The mods sit on the build from the Build tab, and never change it. */
+  const build = usePlannedBuild();
 
   const setters: Record<ModId, (v: number) => void> = {
     shunt: setShunt,
@@ -110,265 +113,91 @@ export function ModsLab() {
     setDrivetrain(0);
   };
 
-  const touched = useMemo(() => {
-    return (
-      shunt !== MODS_STOCK.shunt ||
-      weight !== MODS_STOCK.weight ||
-      cooling !== MODS_STOCK.cooling ||
-      aero !== MODS_STOCK.aero ||
-      field !== MODS_STOCK.field ||
-      battery !== MODS_STOCK.battery ||
-      drivetrain !== MODS_STOCK.drivetrain
-    );
-  }, [shunt, weight, cooling, aero, field, battery, drivetrain]);
+  useStage({
+    spin: Number(throttle) || 0,
+    label: p.sceneLabel,
+    choices: build,
+    mods: { shunt, weight, cooling, aero },
+    job,
+  });
+  const usd = (r?: { min: number; max: number }) => (r && r.max > 0 ? `$${r.min}–${r.max}` : undefined);
 
-  const resultCardData = useMemo(() => {
-    return [
-      { label: "Top speed", value: result.topMph.toFixed(1), unit: "mph" },
-      { label: "Range", value: Math.round(result.rangeMiles).toString(), unit: "mi" },
-      { label: "Active mods", value: activeMods.length.toString() },
-      { label: "Mod cost", value: `$${totalCostRange.min}-$${totalCostRange.max}` },
-    ];
-  }, [result, activeMods, totalCostRange]);
-
-  const modState = { shunt, weight, cooling, aero };
-  const activeStates: { key: ModId; label: string; value: string }[] = MOD_LIST.filter(
-    (m) => modState[m.id as keyof typeof modState] > 0,
-  ).map((m) => ({
-    key: m.id,
-    label: m.label,
-    value: levelName(m.id, modState[m.id as keyof typeof modState]) ?? String(modState[m.id as keyof typeof modState]),
-  }));
-  const bothAeroWeight = weight > 0 && aero > 0;
-
-  return (
-    <div className={`lab-stack mods-lab${aero > 0 ? " is-comparing" : ""}`}>
-      <LabResultCard id="mods" results={resultCardData} visible={touched} />
-      <header className="lab-head">
-        <h3 className="lab-title">{p.title}</h3>
-        <p className="muted lab-intro">{p.lede}</p>
-        <div className="lab-sethead">
-          <span className="chip lab-tag" style={{ background: `color-mix(in oklab, ${WARN} 15%, transparent)`, color: WARN }}>
-            {p.hypothetical}
-          </span>
-        </div>
-      </header>
-
-      <div className="lab-side">
-        <div className="lab-col">
-          <div className="lab-modgrid">
-        <div className="panel-flat lab-tile" style={{ "--lab-tone": VOLT } as CSSProperties}>
-          <div className="lab-tile-label">{p.tiles.top}</div>
-          <div className="lab-tile-value is-lead">
-            {result.topMph.toFixed(1)} <span className="lab-tile-unit">mph</span>
+  const bays: Bay[] = MOD_LIST.map((mod) => {
+    const val = cfg[mod.id as keyof typeof cfg] as number;
+    const level = mod.levels.find((l) => l.value === val) ?? mod.levels[0];
+    return {
+      id: mod.id,
+      icon: MOD_ICON[mod.id],
+      label: mod.id === "battery" ? g.bays.modBattery : g.bays[mod.id],
+      badge: val > 0 ? 1 : 0,
+      value: levelName(mod.id, val) ?? g.stock,
+      body: (
+        <>
+          <p>{mod.does}</p>
+          <PartCards
+            label={g.modLevel}
+            value={String(level.value)}
+            items={mod.levels.map((l) => ({ id: String(l.value), label: l.label, sub: l.includes, price: usd(l.costRange) }))}
+            onPick={(id) => {
+              const next = mod.levels.find((l) => String(l.value) === id);
+              setters[mod.id](Number(id));
+              act(MOD_AT[mod.id], true, mod.label, next?.label ?? "");
+            }}
+          />
+          <div
+            className="lab-reading"
+            style={{ "--lab-status": mod.severity === "danger" ? DANGER : WARN, "--lab-ink": mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)" } as CSSProperties}
+          >
+            <span>
+              <b>{mod.severity === "danger" ? p.dangerPrefix : p.cautionPrefix}</b> {mod.warning}
+            </span>
           </div>
-          <div className="lab-tile-note">
-            {p.tiles.topNote} <b>{result.baseTopMph.toFixed(1)}</b>
-          </div>
-        </div>
-        <div className="panel-flat lab-tile" style={{ "--lab-tone": CYAN } as CSSProperties}>
-          <div className="lab-tile-label">{p.tiles.sustained}</div>
-          <div className="lab-tile-value is-lead">
-            {Math.round(result.sustainedW)} <span className="lab-tile-unit">W</span>
-          </div>
-          <div className="lab-tile-note">
-            {p.tiles.sustainedNote} <b>{Math.round(result.baseSustainedW)}</b>
-          </div>
-        </div>
-        <div className="panel-flat lab-tile" style={{ "--lab-tone": "var(--info)" } as CSSProperties}>
-          <div className="lab-tile-label">{p.tiles.range}</div>
-          <div className="lab-tile-value is-lead">
-            {Math.round(result.rangeMiles)} <span className="lab-tile-unit">mi</span>
-          </div>
-          <div className="lab-tile-note">
-            {p.tiles.rangeNote} <b>{Math.round(result.baseRangeMiles)}</b>
-          </div>
-        </div>
-        <div className="panel-flat lab-tile" style={{ "--lab-tone": "var(--rose)" } as CSSProperties}>
-          <div className="lab-tile-label">{p.tiles.launch}</div>
-          <div className="lab-tile-value is-lead">
-            {result.launchSec.toFixed(1)} <span className="lab-tile-unit">s</span>
-          </div>
-          <div className="lab-tile-note">
-            {p.tiles.launchNote} <b>{result.baseLaunchSec.toFixed(1)}</b>
-          </div>
-        </div>
-        {totalCostRange.max > 0 && (
-          <div className="panel-flat lab-tile lab-tile-wide" style={{ "--lab-tone": VOLT } as CSSProperties}>
-            <div className="lab-tile-label">Estimated mod cost (used/aftermarket)</div>
-            <div className="lab-tile-value is-lead">
-              ${totalCostRange.min}–{totalCostRange.max}
-            </div>
-            <div className="lab-tile-note">
-              Total for {activeMods.length} active mod{activeMods.length !== 1 ? "s" : ""}
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="lab-group">
-        <div className="lab-sethead">
-          <h3 className="lab-subtitle">{p.modsTitle}</h3>
-          <button type="button" className="btn btn-ghost lab-miniact" onClick={reset}>
+        </>
+      ),
+    };
+  });
+  bays.push(
+    {
+      id: "safety",
+      icon: "safety",
+      label: g.bays.safety,
+      badge: activeMods.length,
+      body: (
+        <>
+          <p>{activeMods.length ? p.safetyBody : g.safetyEmpty}</p>
+          {activeMods.map((mod) => (
+            <p key={mod.id} className="lab-reading" style={{ "--lab-status": DANGER, "--lab-ink": "var(--danger-soft)" } as CSSProperties}>
+              <span>
+                <b>{mod.label}:</b> {mod.warning}
+              </span>
+            </p>
+          ))}
+          <button type="button" className="btn btn-ghost" onClick={reset}>
             {p.reset}
           </button>
-        </div>
+          <p className="t-meta">{p.buildNote}</p>
+        </>
+      ),
+    },
+    { id: "about", icon: "about", label: g.bays.about, body: <LabAbout id="mods" /> },
+  );
 
-        {MOD_LIST.map((mod) => {
-          const val = cfg[mod.id as keyof typeof cfg] as number;
-          const active = val > 0;
-          const levels = mod.levels;
-          const currentLevel = active ? levels.find((l) => l.value === val) ?? levels[1] : null;
-          const setter = setters[mod.id];
-          const selectId = `mod-level-${mod.id}`;
-
-          return (
-            <div
-              key={mod.id}
-              className={`lab-mod${active ? " is-on" : ""}`}
-              style={{ "--lab-status": active ? (mod.severity === "danger" ? DANGER : WARN) : "var(--line-strong)", "--lab-ink": mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)" } as CSSProperties}
-            >
-              <div className="lab-mod-head">
-                <label htmlFor={selectId} className="lab-mod-name">
-                  {mod.label}
-                </label>
-                <select
-                  id={selectId}
-                  value={currentLevel ? String(currentLevel.value) : "0"}
-                  onChange={(e) => {
-                    setFocusMod(mod.id);
-                    setter(Number(e.target.value));
-                  }}
-                  className="lab-mod-select"
-                >
-                  {levels.map((l) => (
-                    <option key={l.id} value={String(l.value)}>
-                      {l.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <p className="muted lab-setnote">{mod.does}</p>
-              {active && currentLevel && (
-                <div className="lab-mod-levelrow">
-                  <span><b>Included:</b> {currentLevel.includes}</span>
-                  {currentLevel.costRange && currentLevel.costRange.max > 0 && (
-                    <span className="lab-mod-cost">
-                      ${currentLevel.costRange.min}–{currentLevel.costRange.max}
-                    </span>
-                  )}
-                </div>
-              )}
-              {active && (
-                <div className="lab-reading">
-                  <b>{mod.severity === "danger" ? p.dangerPrefix : p.cautionPrefix}</b> {mod.warning}
-                </div>
-              )}
-            </div>
-          );
-        })}
+  return (
+    <>
+      <Bays bays={bays} open={bay} onOpen={setBay} label={g.railMods} />
+      <Vitals
+        items={[
+          { label: g.top, value: result.topMph, unit: "mph", digits: 1, full: 90 },
+          { label: g.sustained, value: result.sustainedW, unit: "W", full: 12000 },
+          { label: g.range, value: result.rangeMiles, unit: "mi", full: 120 },
+          { label: g.price, value: totalCostRange.max, unit: "", full: 3000, text: totalCostRange.max ? `$${totalCostRange.min}–${totalCostRange.max}` : "$0" },
+        ]}
+        alert={activeMods.find((m) => m.severity === "danger")?.label}
+        onAlert={() => setBay("safety")}
+      />
+      <div className="gar-side">
+        <ThrottleSticker lab="mods" topMph={result.topMph} compact />
       </div>
-
-      {activeMods.length > 0 && (
-        <div
-          className="lab-reading"
-          style={{ "--lab-status": DANGER, "--lab-ink": "var(--danger-soft)" } as CSSProperties}
-        >
-          <b>{p.safetyTitle}</b>
-          <p>{p.safetyBody}</p>
-          <ul>
-            {activeMods.map((mod) => (
-              <li key={mod.id}>
-                <b>{mod.label}:</b> {mod.warning}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-        </div>
-
-        <div className="lab-scenerail">
-          <div className="panel-flat mods-emoto">
-            <div className="mods-emoto-head">
-              <span className="t-kicker">{p.previewLabel}</span>
-              {focusMod ? (
-                <button type="button" className="btn btn-ghost lab-miniact is-try" onClick={() => setFocusMod(null)}>
-                  Clear highlight
-                </button>
-              ) : null}
-            </div>
-            <div className="mods-preview-grid">
-              <div className="mods-previews">
-                {aero > 0 ? (
-                  <div className="mods-compare">
-                    <figure className="mods-compare-item">
-                      <EMoto3D
-                        highlight={focusMod ? MOD_HIGHLIGHT[focusMod] : null}
-                        spin={Number(throttle) || 0}
-                        mods={{ ...modState, aero: 0 }}
-                        choices={build}
-                        quality={prefs.quality}
-                        compact
-                        label={`${p.stockLabel}. ${p.sceneLabel}`}
-                        className="emoto3d--mods emoto3d--compare"
-                      />
-                      <figcaption className="t-kicker mods-compare-label">{p.stockLabel}</figcaption>
-                    </figure>
-                    <figure className="mods-compare-item">
-                      <EMoto3D
-                        highlight={focusMod ? MOD_HIGHLIGHT[focusMod] : null}
-                        spin={Number(throttle) || 0}
-                        mods={modState}
-                        choices={build}
-                        quality={prefs.quality}
-                        compact
-                        label={`${p.aeroLabel}. ${p.sceneLabel}`}
-                        className="emoto3d--mods emoto3d--compare"
-                      />
-                      <figcaption className="t-kicker mods-compare-label">{p.aeroLabel}</figcaption>
-                    </figure>
-                  </div>
-                ) : (
-                  <EMoto3D
-                    highlight={focusMod ? MOD_HIGHLIGHT[focusMod] : null}
-                    spin={Number(throttle) || 0}
-                    mods={modState}
-                    choices={build}
-                    quality={prefs.quality}
-                    label={p.sceneLabel}
-                    className="emoto3d--mods"
-                  />
-                )}
-              </div>
-              <div className="mods-throttle-rail">
-                <ThrottleSticker lab="mods" topMph={result.topMph} compact />
-              </div>
-            </div>
-            <p className="muted lab-setnote mods-build-note">{p.buildNote}</p>
-            <div className="mods-states" aria-live="polite">
-              <span className="t-kicker mods-states-title">Shown on the bike</span>
-              {activeStates.length === 0 ? (
-                <span className="mods-state mods-state--off">Stock - no mods selected</span>
-              ) : (
-                <ul className="mods-state-list">
-                  {activeStates.map((st) => (
-                    <li key={st.key} className="mods-state">
-                      <b>{st.label}:</b> {st.value}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            {bothAeroWeight ? (
-              <p className="muted lab-setnote mods-rule-note">{p.ruleNote}</p>
-            ) : null}
-            <p className="muted lab-setnote">
-              Drag the throttle grip to run the preview's wind and wheels. Hover a part on the bike, or switch a mod,
-              to light up the part it changes.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
+    </>
   );
 }

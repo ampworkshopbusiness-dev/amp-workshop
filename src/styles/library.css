@@ -1,0 +1,51 @@
+/* library.css — the symptoms library: a 3D bike with markers, and the problems beside it. */
+.symp { display: grid; gap: 20px; max-width: min(1360px, 100vw - 48px) !important; }
+.symp > * { min-width: 0; }
+.symp-head { display: grid; grid-template-columns: 1fr minmax(240px, 340px); align-items: end; gap: 24px; }
+.symp-head h1, .symp-head p { margin: 0; }
+.symp-head p { margin-top: 6px; }
+.symp-head input { width: 100%; min-height: 50px; }
+.symp-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 28px; align-items: start; }
+.symp-stage { position: sticky; top: 92px; height: min(660px, 74vh); overflow: hidden; border-radius: 24px; background: #070b13; color: #eef3fa; }
+.symp-stage .emoto3d { height: 100%; margin: 0; max-width: none; }
+.symp-stage .emoto3d-stage { --pad-l: 10; --pad-r: 10; --pad-t: 20; --pad-b: 40; position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; min-height: 0; aspect-ratio: auto; border: 0; border-radius: 0; background: none; }
+.symp-stage .emoto3d-status, .symp-stage .emoto3d-ctrls { display: none; }
+.symp-stage .emoto3d-credit { position: absolute; inset: auto 16px 8px; z-index: 2; margin: 0; color: #8c9aae; font-size: 11px; text-align: center; }
+.symp-spot { position: absolute; left: 0; top: 0; z-index: 3; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -22px 0 0 -14px; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 240ms; }
+.symp-spot i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #0b1322e0; box-shadow: 0 0 0 2px var(--accent-hi); font-size: 13px; font-style: normal; transition: background-color 200ms, transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.symp-spot span { padding: 3px 8px; border-radius: 6px; background: #0b1322d0; opacity: 0; transform: translateX(-6px); transition: opacity 200ms, transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.symp-spot:hover span, .symp-spot[data-on] span { opacity: 1; transform: none; }
+.symp-spot:hover i, .symp-spot[data-on] i { background: var(--accent); transform: scale(1.18); }
+.symp-spot[data-far] { opacity: 0.35; }
+.symp-areas { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 14px; }
+.symp-areas button { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 0; border: 0; background: linear-gradient(var(--accent) 0 0) 0 88% / 0 2px no-repeat; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; transition: color 180ms, background-size 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.symp-areas button:hover { color: var(--text); }
+.symp-areas button[aria-pressed="true"] { color: var(--text); background-size: 100% 2px; }
+.symp-list { display: grid; gap: 22px; }
+.symp-list h2 { margin: 0 0 4px; font-family: var(--font-head); font-size: 22px; }
+.symp-item { border-top: 1px solid var(--line); }
+.symp-item h3 { margin: 0; font: inherit; }
+.symp-item h3 button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 54px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 17px; font-weight: 600; text-align: left; cursor: pointer; transition: padding 280ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.symp-item h3 button:hover, .symp-item[data-open] h3 button { padding-left: 8px; }
+.symp-item small { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13.5px; font-weight: 500; white-space: nowrap; }
+.symp-item small::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--sev); }
+.symp-more { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 360ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 360ms; }
+.symp-more > div { overflow: hidden; min-height: 0; padding-left: 8px; }
+.symp-item[data-open] .symp-more { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+.symp-more p { margin: 0 0 10px; color: var(--text-2); font-size: 15.5px; line-height: 1.55; }
+.symp-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 18px; }
+.symp-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.symp-foot a { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.symp-foot span { color: var(--accent-hi); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 860px) {
+  .symp { max-width: none !important; gap: 14px; }
+  .symp-head, .symp-body, .symp-foot { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .symp-foot { gap: 0; }
+  .symp-stage { position: relative; top: 0; height: 44svh; min-height: 330px; margin-inline: -16px; border-radius: 0; }
+  .symp-areas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .symp-spot { font-size: 12px; gap: 3px; margin-left: -6px; }
+  .symp-spot i { width: 12px; height: 12px; font-size: 0; }
+  .symp-spot[data-left] { flex-direction: row-reverse; margin-left: 6px; translate: -100% 0; }
+  .symp-spot span { opacity: 1; transform: none; padding: 2px 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .symp-more, .symp-spot *, .symp-item h3 button { transition: none; } }

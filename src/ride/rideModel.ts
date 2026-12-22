@@ -7,9 +7,9 @@
  * different builds feel different from a stop and at speed. It is a simulation
  * prototype, not a prediction of real-world performance.
  */
-import { gameName } from "../data/gameBrands";
 import { brakeOf, valvingOf } from "../data/cosmetics";
 import { suspensions } from "../data/builds";
+import { motorName } from "../lib/partLabels";
 import { planBuild, type BuildChoices, type BuildPlan } from "../lib/buildModel";
 
 export interface RideSpec {
@@ -32,6 +32,8 @@ export interface RideSpec {
   /** One-line build summary for the HUD. */
   summary: string;
   suspension?: SuspensionFeel;
+  /** Battery range at cruise, metres. */
+  rangeM: number;
   /** Stopping force of the brakes picked in the build lab, 1 = stock. */
   brakePower?: number;
 }
@@ -141,6 +143,9 @@ export const LOCK_MAX_RAD = 1.05;
 export const LOCK_SWING_RATE = 2.6;
 /** Share of the slide angle that turns into a new direction when the tyre grips again. */
 export const SLIDE_HOOK = 0.55;
+/** How fast a braked slide turns the bike's path, in 1/s per radian of slide. */
+const SLIDE_TURN = 1.5;
+const SLIDE_TURN_LOOSE = 2.0;
 /** Extra deceleration from a sliding rear tyre, m/s² per radian of slide. No speed gain. */
 export const SLIDE_SCRUB_MPS2 = 2.2;
 
@@ -184,14 +189,15 @@ export function suspensionFeel(choices: BuildChoices): SuspensionFeel {
   const travel = fork.travelMm / 200;
   const both = fork.rearMm > 0 ? 0.08 : 0;
   return {
-    front: Math.min(0.14, fork.travelMm / 1000) * 0.9,
+    /* Drawn a little longer than the real travel, so a squeeze reads from the chase camera. */
+    front: fork.travelMm > 0 ? Math.min(0.17, 0.075 + fork.travelMm / 2000) : 0,
     /* The model always has a rear shock, so it always moves a little. */
-    rear: fork.rearMm > 0 ? 0.13 : fork.travelMm > 0 ? 0.06 : 0.03,
+    rear: fork.rearMm > 0 ? 0.15 : fork.travelMm > 0 ? 0.09 : 0.04,
     landing: 0.88 + travel * 0.3 + both + valve.landing,
     soak: clamp(0.1 + travel * 0.45 + both + valve.soak, 0, 0.95),
     hold: 1 + (travel - 0.4) * 0.1 + both * 0.4 + valve.hold,
-    spring: valve.spring,
-    damping: valve.damping,
+    spring: valve.spring * 0.62,
+    damping: valve.damping * 0.8,
   };
 }
 
@@ -235,12 +241,13 @@ export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSp
   const powerAccel = (plan.top.peakPowerW * 0.55) / massKg / Math.max(2.5, topSpeedMps * 0.35);
   const accelMps2 = clamp(Math.min(torqueAccel, powerAccel), 0.8, 9.5);
 
-  const motorLabel = gameName(plan.kit.brand, plan.kit.model, `${plan.kit.watts.toLocaleString("en-US")} W ${plan.kit.kind === "mid" ? "mid-drive" : "hub motor"}`);
-  const controllerLabel = gameName(plan.ctrl.brand, plan.ctrl.model, `${plan.ctrl.batteryAmps} A controller`);
+  const motorLabel = motorName(plan.kit);
+  const controllerLabel = `${plan.ctrl.batteryAmps} A controller`;
   const packLabel = `${plan.pack.volts}V ${plan.pack.ampHours.toFixed(1)}Ah pack`;
 
   return {
     brakePower: brakeOf(choices.brakeId).power,
+    rangeM: Math.max(800, plan.cruise.rangeMiles * 1609.34),
     suspension: suspensionFeel(choices),
     configKey: [
       choices.motorId,
@@ -331,9 +338,12 @@ export function stepRide(
 
   const authority = clamp(speed / 4, 0, 1);
   /* Turn rate eases in with speed and tightens slightly at low speed, like a real bike. */
-  const swinging = brake > 0.6 && Math.abs(state.slideRad ?? 0) > 0.12 && speed > 3;
-  const turnRate = (2.1 / (1 + speed * 0.035)) * (swinging ? 0.55 : 1) * (grip.loose ? (spec.suspension?.hold ?? 1) : 1);
-  const yaw = state.yaw + steer * turnRate * authority * dt;
+  const turnRate = (2.1 / (1 + speed * 0.035)) * (grip.loose ? (spec.suspension?.hold ?? 1) : 1);
+  /* Brake with the back stepped out and the bike goes where it is pointing, not where it was
+     going: the further round it is, the harder it turns, and dirt lets it come round faster. */
+  const swinging = grip.grounded !== false && brake > 0.3 && Math.abs(state.slideRad ?? 0) > 0.08 && speed > 2;
+  const bend = swinging ? (state.slideRad ?? 0) * (grip.loose ? SLIDE_TURN_LOOSE : SLIDE_TURN) * brake / (1 + speed * 0.035) : 0;
+  const yaw = state.yaw + (steer * turnRate * authority + bend) * dt;
   const fx = Math.sin(yaw);
   const fz = -Math.cos(yaw);
   const x = state.x + fx * speed * dt;
@@ -560,6 +570,10 @@ export function judgeLanding(angle: number, slope: number, impact: number, forgi
 /** Balance point: below it the front wants to drop, above it the bike wants to go over. */
 export const WHEELIE_BALANCE = 0.95;
 export const WHEELIE_LOOP = 1.22;
+/** From here the rear fender is on the road: the red end of the meter. */
+export const WHEELIE_SCRAPE = 1.04;
+/** Speed a dragging fender costs, metres per second squared. */
+export const SCRAPE_DRAG = 1.6;
 
 /**
  * One step of a wheelie. There is no angle that holds itself: full throttle carries the bike
@@ -571,7 +585,9 @@ export function stepWheelie(w: Tip, throttle: number, brake: number, speedMps: n
   const lift = clamp(throttle, 0, 1) * (0.95 + cap * 0.85) * (0.62 + 0.38 * fade);
   const weight = 1.75 * (1 - w.angle / WHEELIE_BALANCE);
   const engineDrag = throttle < 0.2 ? 3.4 : 0;
-  const rate = w.rate + (lift - weight - engineDrag - w.rate * 1.3 - clamp(brake, 0, 1) * 7) * dt;
+  /* The fender takes some of the weight, so there is a moment to catch it. It does not stop a loop-out. */
+  const prop = Math.max(0, w.angle - WHEELIE_SCRAPE) * 5;
+  const rate = w.rate + (lift - prop - weight - engineDrag - w.rate * 1.3 - clamp(brake, 0, 1) * 7) * dt;
   return { angle: w.angle + rate * dt, rate };
 }
 
@@ -584,6 +600,37 @@ const POWER_LIFT_FROM = 6;
  * holding the throttle in a straight line never throws the rider.
  */
 export function powerLift(accelMps2: number, speedMps: number, topSpeedMps: number): number {
-  const pull = accelMps2 * (1 - Math.min(1, speedMps / Math.max(1, topSpeedMps)) ** 4);
-  return pull <= POWER_LIFT_FROM ? 0 : 0.72 * (1 - Math.exp(-(pull - POWER_LIFT_FROM) / 9));
+  const share = Math.min(1, speedMps / Math.max(1, topSpeedMps));
+  if (share >= WHEELIE_TOP_SHARE) return 0;
+  const pull = accelMps2 * (1 - share ** 4);
+  /* Settles as the bike nears the cut-off, so the front is already low when it lands. */
+  const settle = clamp((WHEELIE_TOP_SHARE - share) / 0.22, 0, 1);
+  return pull <= POWER_LIFT_FROM ? 0 : 0.72 * (1 - Math.exp(-(pull - POWER_LIFT_FROM) / 9)) * settle;
 }
+
+/** Share of top speed above which no wheelie holds: the front comes all the way down. */
+export const WHEELIE_TOP_SHARE = 0.6;
+
+/* ------------------------------------------------------------------ battery */
+
+/** The ride drains the pack this many times faster than the lab's range, so charging matters. */
+export const DRAIN_BOOST = 7;
+/** An empty pack still limps along at this share of the build. */
+export const FLAT_SPEED_MPS = 8 * MPH_TO_MPS;
+/** A parked bike refills on its own in this many real seconds. */
+export const SELF_CHARGE_S = 900;
+
+/** Battery left after a step, 0..1. Speed and throttle cost range; coasting is nearly free. */
+export function drainBattery(charge: number, spec: RideSpec, speedMps: number, throttle: number, dt: number): number {
+  const effort = throttle > 0.05 ? 0.75 + 0.9 * clamp(speedMps / spec.topSpeedMps, 0, 1) ** 2 : 0.08;
+  const metres = Math.max(speedMps, throttle * 3) * dt;
+  return clamp(charge - (metres * effort * DRAIN_BOOST) / spec.rangeM, 0, 1);
+}
+
+/** What the bike can still do on an empty pack. */
+export const flatSpec = (spec: RideSpec): RideSpec => ({
+  ...spec,
+  topSpeedMps: Math.min(spec.topSpeedMps, FLAT_SPEED_MPS),
+  topSpeedMph: Math.min(spec.topSpeedMph, mphOf(FLAT_SPEED_MPS)),
+  accelMps2: Math.min(1.2, spec.accelMps2),
+});

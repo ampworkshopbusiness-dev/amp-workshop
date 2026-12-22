@@ -14,6 +14,7 @@ import {
   readMember,
   throttle,
   type Env,
+  validSession,
 } from "../lib";
 import {
   getSubscription,
@@ -121,7 +122,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const guser = await readGUser(request, env);
   const signedInAs = guser?.email ?? "";
   const signedInName = guser?.name ?? "";
-  if (isOwner(env, guser?.email)) {
+  if (isOwner(env, guser?.email) || (await validSession(request, env))) {
     return json(
       {
         ...view({ configured, google, signedInAs, signedInName, active: true, status: "owner", plan: "yearly", email: signedInAs }),

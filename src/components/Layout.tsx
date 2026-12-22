@@ -1,4 +1,5 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { WorthBadge, useNetWorth } from "./ui/Rating";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { SettingsDock } from "./ui/SettingsDock";
 import { MessageDock } from "./ui/MessageDock";
@@ -248,6 +249,7 @@ export function Layout({ children }: { children: ReactNode }) {
       ? { to: "/service", label: copy.home.heroCtaBook }
       : { to: "/diagnose", label: copy.nav.cta };
 
+  const rating = useNetWorth();
   const telHref = site.contactPhone ? `tel:${site.contactPhone.replace(/\D/g, "")}` : "";
 
   return (
@@ -287,6 +289,9 @@ export function Layout({ children }: { children: ReactNode }) {
              * it, so the account reads as "who am I here" rather than one more section.
              * The label stays in copy.ts - it is the accessible name and the tooltip.
              */}
+            <Link to={copy.nav.ranking.to} className="awsh-rating" aria-label={`${copy.nav.ranking.label} ${rating.toLocaleString("en-US")}`} title={copy.nav.ranking.label}>
+              <WorthBadge worth={rating} />
+            </Link>
             <div className="awsh-account">
               <NavLink
                 to={copy.nav.account.to}

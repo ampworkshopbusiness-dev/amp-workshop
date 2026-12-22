@@ -3,8 +3,8 @@ import { useBike } from "./customer";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { BUILD_DEFAULTS, type BuildChoices } from "./buildModel";
 import {
-  batteryPacks,
   bikeColors,
+  controllers,
   DEFAULT_BIKE_COLOR_ID,
   DEFAULT_TREAD_ID,
   frames,
@@ -13,7 +13,8 @@ import {
 } from "../data/builds";
 import { packOf } from "../data/packs";
 import { COSMETIC_KEYS, resolveCosmetics, skins } from "../data/cosmetics";
-import { ownsSkin, useWallet, type Wallet } from "./wallet";
+import { motorName, packName } from "./partLabels";
+import { batteryPart, controllerPart, motorPart, ownsPart, ownsSkin, useWallet, type Wallet } from "./wallet";
 
 /**
  * The build a reader has already set up in Build a Bike.
@@ -105,9 +106,8 @@ export function choicesFromRecord(raw: LabRecord): BuildChoices {
 
 export function savedBuildFromChoices(choices: BuildChoices, hasBuild: boolean): SavedBuild {
   const kit = motorKits.find((m) => m.id === choices.motorId);
-  const motorLabel = kit ? `${kit.brand} ${kit.model}` : choices.motorId;
-  const named = batteryPacks.find((b) => b.id === choices.batteryId);
-  const packLabel = named ? `${named.brand} ${named.model}` : `${packOf(choices.series).size.volts}V pack`;
+  const motorLabel = kit ? motorName(kit) : choices.motorId;
+  const packLabel = packName(packOf(choices.series).size.volts, choices.ampHours);
   const frame = frames.find((f) => f.id === choices.frameId) ?? frames[0];
   const tread = tireTreads.find((t) => t.id === choices.treadId) ?? tireTreads[0];
   return {
@@ -127,9 +127,31 @@ export function buildFromLabs(labs: Record<string, Record<string, string | numbe
   return savedBuildFromChoices(choicesFromRecord(raw), hasBuild);
 }
 
+/** What each locked part is swapped for in the ride. */
+const STARTER_PARTS = { motorId: "qiwang-1000", controllerId: "votol-em100", series: 13, maxAmpHours: 20 };
+
+/** The same build with every part the rider has not unlocked swapped for a starter part. */
+export function rideableChoices(c: BuildChoices, member: boolean, wallet: Wallet): BuildChoices {
+  const owns = (part: string) => ownsPart(wallet, member, part);
+  const kit = motorKits.find((m) => m.id === c.motorId);
+  const ctrl = controllers.find((k) => k.id === c.controllerId);
+  const out = { ...c };
+  if (kit && !owns(motorPart(kit))) out.motorId = STARTER_PARTS.motorId;
+  if (ctrl && !owns(controllerPart(ctrl))) out.controllerId = STARTER_PARTS.controllerId;
+  if (!owns(batteryPart(c.series))) {
+    out.batteryId = null;
+    out.series = STARTER_PARTS.series;
+    out.ampHours = Math.min(c.ampHours, STARTER_PARTS.maxAmpHours);
+  }
+  const same = out.motorId === c.motorId && out.controllerId === c.controllerId && out.series === c.series;
+  return same ? c : out;
+}
+
 /* Frame colour and the printed finishes are member entitlements (see BuildLab). A device that
    once stored one shows and launches the default finish while it is not a member. */
-function lockFrame(build: SavedBuild, unlocked: boolean, wallet: Wallet): SavedBuild {
+function lockFrame(full: SavedBuild, unlocked: boolean, wallet: Wallet): SavedBuild {
+  const parts = rideableChoices(full.choices, unlocked, wallet);
+  const build = parts === full.choices ? full : savedBuildFromChoices(parts, full.hasBuild);
   const skin = build.choices.skinId ?? "";
   const saved = ownsSkin(wallet, skin) ? build : savedBuildFromChoices({ ...build.choices, skinId: "" }, build.hasBuild);
   if (unlocked) return saved;
@@ -143,6 +165,16 @@ export function useSavedBuild(): SavedBuild {
   const { unlocked } = useEntitlement();
   const wallet = useWallet();
   return useMemo(() => lockFrame(buildFromLabs(labs), unlocked, wallet), [labs, unlocked, wallet]);
+}
+
+/** The build as planned: locked parts stay on, because only the ride swaps them out. */
+export function usePlannedBuild(): BuildChoices {
+  const { labs } = useBike();
+  const looks = useSavedBuild().choices;
+  return useMemo(() => {
+    const { motorId, controllerId, batteryId, series, ampHours } = choicesFromRecord(labs.build);
+    return { ...looks, motorId, controllerId, batteryId, series, ampHours };
+  }, [labs, looks]);
 }
 
 /* ------------------------------------------------------------------ saved slots */
