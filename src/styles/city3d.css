@@ -35,3 +35,10 @@
     display: none;
   }
 }
+
+/* Past either end of the page there is only black. A shadow is used because it adds no height. */
+@media screen {
+  html { background-color: #000; }
+  html body .awsh-shell .awsh-foot { background-image: linear-gradient(transparent, #000 85%); }
+  .awsh-shell { box-shadow: 0 -100vh 0 0 #000, 0 100vh 0 0 #000; }
+}

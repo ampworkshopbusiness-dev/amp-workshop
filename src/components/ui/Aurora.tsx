@@ -107,6 +107,7 @@ export function Aurora() {
     const fill = bar.current;
     if (!fill) return;
     const washEl = wash.current;
+    const home = pathname === "/";
     let raf = 0;
     const update = () => {
       raf = 0;
@@ -120,6 +121,11 @@ export function Aurora() {
          Measured at 4x CPU throttle, same build either way: home scroll 6.4 -> 41.5 fps, /service
          12.2 -> 42.6, and 8.64s -> 0.73s of style recalculation over one sweep. */
       washEl?.style.setProperty("--scroll-p", p.toFixed(3));
+      /* Home starts and ends on plain black, so pulling past either end shows no city. */
+      const y = window.scrollY;
+      const edge = home && max > 0 ? Math.min(1, Math.max(0, Math.min(y / (innerHeight * 0.4), (max - y) / (innerHeight * 0.3)))) : 1;
+      const city = document.querySelector<HTMLElement>(".city3d");
+      for (const el of [city, washEl]) if (el) el.style.opacity = edge === 1 ? "" : edge.toFixed(3);
       topRef.current?.classList.toggle("is-on", window.scrollY > 900);
     };
     const onScroll = () => {
@@ -133,7 +139,7 @@ export function Aurora() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [pathname]);
+  }, [pathname, city]);
 
   /* Pointer effects: spotlight, card tilt, magnetic buttons. Fine pointers only. */
   useEffect(() => {

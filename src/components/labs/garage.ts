@@ -1,8 +1,10 @@
 /**
  * The garage show: what happens on the 3D bike when a part is swapped.
  *
- * The camera goes to the part, its screws spin out, the covers lift off, the old part leaves,
- * the new one is drawn as a hologram and printed solid, then it all goes back together. Two
+ * The camera goes to the part and the job is done in the order a mechanic does it: the axle
+ * slides out before the wheel, the wheel comes off before the tire, the chain before the
+ * sprocket. The new part is drawn as a hologram and printed solid, then the same moves run
+ * backwards. Two
  * complete bikes are used, the one before and the one after, and they trade places while the
  * part is off, so nothing here needs to know how a motor or a tire is built.
  */
@@ -50,40 +52,50 @@ export function swapKind(a: BuildChoices, b: BuildChoices): SwapKind | null {
 export function shotOf(kind: SwapKind, hub: boolean): Shot {
   switch (kind) {
     case "motor":
-      return hub ? { at: REAR, yaw: 0.42, pitch: 0.14, zoom: 0.46 } : { at: [-0.06, 0.4, 0.05], yaw: 0.42, pitch: 0.1, zoom: 0.42 };
+      return hub ? { at: [-0.86, 0.34, 0.1], yaw: 0.5, pitch: 0.16, zoom: 0.68 } : { at: [-0.06, 0.4, 0.05], yaw: 0.42, pitch: 0.1, zoom: 0.5 };
     case "controller":
       return { at: [-0.09, 0.78, 0], yaw: 0.5, pitch: 0.42, zoom: 0.4 };
     case "battery":
       return { at: [0.06, 0.74, 0], yaw: 0.55, pitch: 0.26, zoom: 0.58 };
     case "sprocket":
-      return { at: REAR, yaw: 0.3, pitch: 0.1, zoom: 0.42 };
+      return { at: [-0.72, 0.36, 0.1], yaw: 0.4, pitch: 0.14, zoom: 0.68 };
     case "tires":
-      return { at: [0, 0.38, 0], yaw: 0.72, pitch: 0.1, zoom: 0.86 };
+      return { at: [0, 0.38, 0], yaw: 0.7, pitch: 0.14, zoom: 1.06 };
     case "light":
     case "plate":
       return { at: [0.43, 1.02, 0], yaw: 1.1, pitch: 0.14, zoom: 0.4 };
     case "seat":
       return { at: [-0.28, 0.86, 0], yaw: 0.6, pitch: 0.4, zoom: 0.5 };
     case "brakes":
-      return { at: [0.61, 0.33, 0], yaw: 2.75, pitch: 0.1, zoom: 0.42 };
+      return { at: [0.76, 0.36, -0.05], yaw: 2.7, pitch: 0.13, zoom: 0.68 };
     case "suspension":
-      return { at: [0.42, 0.66, 0], yaw: 0.85, pitch: 0.12, zoom: 0.62 };
+      return { at: [0.4, 0.52, 0], yaw: 0.62, pitch: 0.12, zoom: 0.92 };
     default:
       return { ...HOME, yaw: 0.8, zoom: 0.94 };
   }
 }
 
 type Vec = [number, number, number];
+/** One thing a mechanic does: some pieces travel along a path, during a share of the job. */
+interface Move {
+  of: RegExp;
+  path: Vec[];
+  when: [number, number];
+}
 interface Recipe {
+  /** The part that is new. It is what gets drawn and printed. */
   body: RegExp;
-  /** How far, and which way, the part leaves. */
-  out: Vec;
-  cover?: RegExp;
-  coverOut?: Vec;
+  /** Taking it apart, in order. Fitting is the same list run backwards. */
+  moves: Move[];
+  /** Seconds the teardown takes. */
+  secs: number;
+  /** The bike goes up on a stand, because a wheel comes off. */
+  stand?: boolean;
   /** Screw heads: position, and the side of the bike they back out of. */
   screws: Vec[];
   axis: Vec;
 }
+const NONE: Recipe = { body: /^$/, moves: [], secs: 0, screws: [], axis: [0, 0, 1] };
 const circle = (x: number, y: number, r: number, z: number, n: number): Vec[] =>
   Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 + 0.3;
@@ -92,45 +104,141 @@ const circle = (x: number, y: number, r: number, z: number, n: number): Vec[] =>
 const TANK: Vec[] = [[-0.09, 0.85, 0.1], [0, 0.862, 0.1], [0.09, 0.87, 0.098], [0.16, 0.88, 0.09]];
 const LAMP = /^ub_(headlight\w*|baja_\w+|bar_(body|bezel|optic|led|lens))$/;
 
+const CHAIN = /^ub_chain$/;
+const COVER = /^ub_fair_medium$/;
+/** Nut off one side, axle out of the other, then the wheel rolls clear. */
+const frontOff = (a: number, b: number): Move[] => {
+  const at = (k: number) => a + (b - a) * k;
+  return [
+    { of: /^ub_axle_f_nut$/, path: [[0, 0, -0.16]], when: [at(0), at(0.3)] },
+    { of: /^ub_axle_f$/, path: [[0, 0, 0.36]], when: [at(0.15), at(0.6)] },
+    { of: /^ub_wheel_front$/, path: [[0.14, -0.004, 0], [0.46, -0.004, 0]], when: [at(0.55), at(1)] },
+  ];
+};
+/** The same at the back, with the chain lifted off the sprocket on the way. */
+const rearOff = (a: number, b: number): Move[] => {
+  const at = (k: number) => a + (b - a) * k;
+  return [
+    { of: /^ub_axle_r_nut$/, path: [[0, 0, -0.16]], when: [at(0), at(0.28)] },
+    { of: /^ub_axle_r_pin$/, path: [[0, 0, 0.36]], when: [at(0.12), at(0.5)] },
+    { of: CHAIN, path: [[0, 0, 0.06], [0.04, -0.07, 0.07]], when: [at(0.4), at(0.65)] },
+    { of: /^ub_wheel_rear$/, path: [[-0.14, -0.004, 0], [-0.46, -0.004, 0]], when: [at(0.6), at(1)] },
+  ];
+};
+
 function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean): Recipe | null {
   const z: Vec = [0, 0, 1];
+  const x: Vec = [1, 0, 0];
   switch (kind) {
     case "motor":
       return hub
-        ? { body: /^ub_(hub_motor$|motor$|motor_fin|motor_terminal|cable_phase)/, cover: /^ub_(hub_motor_cap|motor_cover|motor_bolts)$/, coverOut: [0, 0, 0.3], out: [0, 0, 0.55], screws: circle(REAR[0], REAR[1], 0.07, 0.07, 6), axis: z }
-        : { body: /^ub_(motor$|motor_fin|motor_terminal|hub_motor$|cable_phase)/, cover: /^ub_(motor_cover|motor_bolts|hub_motor_cap)$/, coverOut: [0, 0, 0.26], out: [0, 0, 0.5], screws: circle(-0.058, 0.393, 0.082, 0.147, 6), axis: z };
+        ? {
+            /* A hub motor lives in the wheel, so the wheel comes out first. */
+            body: /^ub_(hub_motor$|motor$|motor_fin|motor_terminal|cable_phase)/,
+            moves: [
+              ...rearOff(0, 0.64),
+              { of: /^ub_(hub_motor_cap|motor_cover|motor_bolts)$/, path: [[0, 0, 0.42]], when: [0.62, 0.8] },
+              { of: /^ub_(hub_motor$|motor$|motor_fin|motor_terminal|cable_phase)/, path: [[0, 0, 0.26]], when: [0.76, 1] },
+            ],
+            secs: 3,
+            stand: true,
+            screws: circle(REAR[0], REAR[1], 0.07, 0.07, 6),
+            axis: z,
+          }
+        : {
+            body: /^ub_(motor$|motor_fin|motor_terminal|hub_motor$|cable_phase)/,
+            moves: [
+              { of: /^ub_(motor_cover|motor_bolts|hub_motor_cap)$/, path: [[0, 0, 0.12], [0.3, 0.06, 0.34]], when: [0, 0.36] },
+              { of: CHAIN, path: [[0, 0, 0.06], [-0.04, -0.06, 0.07]], when: [0.3, 0.52] },
+              { of: /^ub_sprocket_drive$/, path: [[0, 0, 0.2]], when: [0.42, 0.68] },
+              { of: /^ub_(motor$|motor_fin|motor_terminal|hub_motor$|cable_phase)/, path: [[0, -0.03, 0], [0, -0.03, 0.46]], when: [0.6, 1] },
+            ],
+            secs: 2.2,
+            screws: circle(-0.058, 0.393, 0.082, 0.147, 6),
+            axis: z,
+          };
     case "controller":
-      return { body: /^ub_(controller\w*|shunt_plate|cable_phase\w*|cable_power\w*)$/, cover: /^ub_fair_medium$/, coverOut: [0.1, 0.34, 0], out: [0, 0.24, 0.24], screws: TANK, axis: z };
+      return {
+        body: /^ub_(controller\w*|shunt_plate|cable_phase\w*|cable_power\w*)$/,
+        moves: [
+          { of: COVER, path: [[-0.04, 0.12, 0], [0.12, 0.4, 0]], when: [0, 0.55] },
+          { of: /^ub_(controller\w*|shunt_plate|cable_phase\w*|cable_power\w*)$/, path: [[0, 0.16, 0], [0, 0.24, 0.24]], when: [0.45, 1] },
+        ],
+        secs: 1.4, screws: TANK, axis: z,
+      };
     case "battery":
-      return { body: /^ub_battery$/, cover: /^ub_fair_medium$/, coverOut: [-0.16, 0.52, -0.1], out: [0, 0.46, 0], screws: TANK, axis: z };
+      return {
+        body: /^ub_battery$/,
+        moves: [
+          { of: COVER, path: [[-0.04, 0.12, 0], [-0.3, 0.56, -0.1]], when: [0, 0.5] },
+          { of: /^ub_battery$/, path: [[0, 0.46, 0]], when: [0.42, 1] },
+        ],
+        secs: 1.6, screws: TANK, axis: z,
+      };
     case "sprocket":
-      return { body: /^ub_(sprocket_r|sprocket_drive|chain)$/, out: [0, 0, 0.42], screws: circle(REAR[0], REAR[1], 0.047, 0.088, 5), axis: z };
+      return {
+        body: /^ub_(sprocket_r|sprocket_drive|chain)$/,
+        moves: [
+          ...rearOff(0, 0.7),
+          { of: /^ub_sprocket_r$/, path: [[0, 0, 0.3]], when: [0.72, 1] },
+          { of: /^ub_sprocket_drive$/, path: [[0, 0, 0.2]], when: [0.7, 0.95] },
+        ],
+        secs: 2.6, stand: true, screws: circle(REAR[0], REAR[1], 0.047, 0.088, 5), axis: z,
+      };
     case "tires":
-      return { body: /^ub_tire/, out: [0, 0, 0.62], screws: [[REAR[0], REAR[1], 0.13], [0.635, REAR[1], 0.1]], axis: z };
+      return {
+        body: /^ub_tire/,
+        moves: [...frontOff(0, 0.6), ...rearOff(0.08, 0.7), { of: /^ub_tire/, path: [[0, 0, 0.4]], when: [0.72, 1] }],
+        secs: 2.8, stand: true, screws: [[0.655, 0.345, 0.112], [-0.707, 0.3175, 0.108]], axis: z,
+      };
     case "light":
-      return { body: LAMP, cover: stockLamp ? /^ub_plate/ : undefined, coverOut: [0.24, 0.22, 0], out: [0.36, 0.02, 0], screws: [[0.4, 1.03, 0.075], [0.4, 1.03, -0.075]], axis: [1, 0, 0] };
+      return {
+        body: LAMP,
+        moves: [
+          ...(stockLamp ? [{ of: /^ub_plate/, path: [[0.16, 0, 0], [0.2, 0.26, 0]], when: [0, 0.5] } as Move] : []),
+          { of: LAMP, path: [[0.12, 0, 0], [0.36, 0.02, 0]], when: [stockLamp ? 0.45 : 0.1, 1] },
+        ],
+        secs: 1.2, screws: [[0.4, 1.03, 0.075], [0.4, 1.03, -0.075]], axis: x,
+      };
     case "plate":
-      return { body: /^ub_plate/, out: [0.36, 0.08, 0], screws: [[0.52, 0.92, 0.07], [0.52, 0.92, -0.07], [0.48, 1.03, 0.07], [0.48, 1.03, -0.07]], axis: [1, 0, 0] };
+      return { body: /^ub_plate/, moves: [{ of: /^ub_plate/, path: [[0.1, 0, 0], [0.36, 0.08, 0]], when: [0, 1] }], secs: 0.9, screws: [[0.52, 0.92, 0.07], [0.52, 0.92, -0.07], [0.48, 1.03, 0.07], [0.48, 1.03, -0.07]], axis: x };
     case "seat":
-      return { body: /^ub_seat$/, out: [-0.08, 0.38, 0], screws: [[-0.34, 0.82, 0.105], [-0.22, 0.81, 0.105]], axis: z };
+      /* Two side bolts, then it slides back off its hook and lifts. */
+      return { body: /^ub_seat$/, moves: [{ of: /^ub_seat$/, path: [[-0.07, 0.015, 0], [-0.1, 0.36, 0]], when: [0, 1] }], secs: 1.2, screws: [[-0.34, 0.82, 0.105], [-0.22, 0.81, 0.105]], axis: z };
     case "brakes":
-      return { body: /^ub_(disc_|caliper_)/, out: [0, 0, -0.4], screws: circle(0.635, REAR[1], 0.032, -0.07, 6), axis: [0, 0, -1] };
+      return {
+        body: /^ub_(disc_|caliper_)/,
+        moves: [
+          { of: /^ub_caliper_f/, path: [[-0.03, 0.03, -0.02], [-0.16, 0.14, -0.2]], when: [0, 0.28] },
+          { of: /^ub_caliper_r/, path: [[0.02, 0.05, -0.02], [0.1, 0.14, -0.2]], when: [0.05, 0.33] },
+          ...frontOff(0.22, 0.76),
+          ...rearOff(0.26, 0.78),
+          { of: /^ub_disc_/, path: [[0, 0, -0.32]], when: [0.76, 1] },
+        ],
+        secs: 3, stand: true, screws: [[0.52, 0.335, -0.085], [0.555, 0.385, -0.085], ...circle(0.635, REAR[1], 0.032, -0.07, 4)], axis: [0, 0, -1],
+      };
     case "suspension":
-      return { body: /^ub_fork_(outer|cap|stanchion|guard)$/, out: [-0.21, 0.45, 0], screws: [[0.33, 0.98, 0.13], [0.33, 0.98, -0.13], [0.36, 0.9, 0.13], [0.36, 0.9, -0.13]], axis: [1, 0, 0] };
+      return {
+        body: /^ub_(fork_(outer|cap|stanchion|guard|foot)|shock_)/,
+        moves: [
+          ...frontOff(0, 0.5),
+          /* The legs drop out of the clamps along their own angle; the shock slides out sideways. */
+          { of: /^ub_(fork_(outer|cap|stanchion|guard|foot)|caliper_f)/, path: [[0.11, -0.24, 0], [0.4, -0.2, 0]], when: [0.48, 1] },
+          { of: /^ub_shock_unit$/, path: [[0, 0, 0.36]], when: [0.4, 0.85] },
+        ],
+        secs: 2.8, stand: true, screws: [[0.33, 0.98, 0.13], [0.33, 0.98, -0.13], [0.36, 0.9, 0.13], [0.36, 0.9, -0.13]], axis: x,
+      };
     default:
       return null;
   }
 }
 
-/** Seconds at which each beat starts and ends. */
+/** Seconds at which each beat starts and ends. The teardown and refit last what the recipe says. */
 const T_SCREW = [0.45, 1.05];
-const T_COVER = [0.9, 1.45];
-const T_OUT = [1.3, 1.95];
-const T_SCAN = [1.95, 2.95];
-const T_IN = [2.95, 3.5];
-const T_COVER_ON = [3.4, 3.9];
-const T_SCREW_ON = [3.75, 4.35];
-const T_END = 5.4;
+const T_OFF = 0.85;
+const SCAN = 1;
+/** Going back on is a little quicker than coming off. */
+const REFIT = 0.8;
 /** Seconds a scan-only pass lasts. */
 const SCAN_END = 2.1;
 const PAINT_SCAN = [0.6, 2.4];
@@ -139,8 +247,22 @@ const PAINT_END = 3.2;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const span = (t: number, [a, b]: number[]) => clamp01((t - a) / (b - a));
 const inOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
-/** Arrives a touch too far and settles back, like a part seating home. */
-const seat = (k: number) => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
+/** A place along a path that starts at home, by share of its length. */
+function along(path: Vec[], k: number): Vec {
+  let from: Vec = [0, 0, 0];
+  const legs = path.map((to) => {
+    const leg = { from, to, long: Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) };
+    from = to;
+    return leg;
+  });
+  let left = k * legs.reduce((n, l) => n + l.long, 0);
+  for (const l of legs) {
+    const f = l.long ? Math.min(1, left / l.long) : 1;
+    if (left <= l.long || l === legs[legs.length - 1]) return [0, 1, 2].map((i) => l.from[i] + (l.to[i] - l.from[i]) * f) as Vec;
+    left -= l.long;
+  }
+  return from;
+}
 
 interface Piece {
   o: THREE.Object3D;
@@ -166,7 +288,7 @@ export interface Garage {
   dispose(): void;
 }
 
-export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRenderer, glow: () => THREE.Color, onStep: (s: SwapStep) => void): Garage {
+export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRenderer, glow: () => THREE.Color, onStep: (s: SwapStep) => void, onMove: (fitting: boolean) => void): Garage {
   const fxRoot = new T.Group();
   fxRoot.visible = false;
   scene.add(fxRoot);
@@ -224,11 +346,42 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
   const flash = new T.PointLight(0xffffff, 0, 1.6, 2);
   fxRoot.add(flash);
 
+  /* The stand that takes the weight while a wheel is off: a base, two posts and a cradle. */
+  const standMat = new T.MeshStandardMaterial({ color: 0x20262f, metalness: 0.7, roughness: 0.4 });
+  const padMat = new T.MeshStandardMaterial({ color: 0xffa21a, roughness: 0.6 });
+  const standGeo = new T.BoxGeometry(1, 1, 1);
+  const stand = new T.Group();
+  const slab = (m: THREE.Material, w: number, h: number, d: number, x: number, y: number) => {
+    const b = new T.Mesh(standGeo, m);
+    b.scale.set(w, h, d);
+    b.position.set(x, y, 0);
+    b.castShadow = true;
+    stand.add(b);
+    return b;
+  };
+  const STAND_TOP = 0.285;
+  slab(standMat, 0.42, 0.024, 0.34, -0.06, 0.012);
+  const posts = [slab(standMat, 0.04, 1, 0.05, -0.17, 0), slab(standMat, 0.04, 1, 0.05, 0.05, 0)];
+  const cradle = [slab(standMat, 0.32, 0.022, 0.2, -0.06, 0), slab(padMat, 0.3, 0.014, 0.18, -0.06, 0)];
+  const raise = (k: number) => {
+    stand.visible = k > 0;
+    const top = 0.03 + (STAND_TOP - 0.03) * k;
+    for (const post of posts) {
+      post.scale.y = top;
+      post.position.y = top / 2;
+    }
+    cradle[0].position.y = top - 0.025;
+    cradle[1].position.y = top - 0.007;
+  };
+  fxRoot.add(stand);
+
   const holoMat = new T.LineBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   let holos: { line: THREE.LineSegments; of: THREE.Object3D }[] = [];
   const plane = new T.Plane(new T.Vector3(0, -1, 0), 0);
   const planeBack = new T.Plane(new T.Vector3(0, 1, 0), 0);
   let clipped: THREE.Material[] = [];
+  /** Pieces printing with their own copy of a finish, so nothing else that wears it is cut. */
+  let copied: { mesh: THREE.Mesh; was: THREE.Material }[] = [];
 
   let t = -1;
   let last: SwapStep | null = null;
@@ -240,10 +393,11 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
   let didTrade = false;
   let tradeSeen = true;
   let sparked = false;
+  let started = 0;
   let bodyOld: Piece[] = [];
-  let coverOld: Piece[] = [];
   let bodyNew: Piece[] = [];
-  let coverNew: Piece[] = [];
+  let workOld: Piece[][] = [];
+  let workNew: Piece[][] = [];
   const box = new T.Box3();
   const mid = new T.Vector3();
   const size = new T.Vector3();
@@ -262,11 +416,19 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
     });
     return out;
   };
-  const shift = (list: Piece[], [x, y, z]: Vec, k: number) => {
-    for (const p of list) p.o.position.copy(p.home).add(off.set(x * k, y * k, z * k).applyQuaternion(p.spin));
-  };
-  const show = (list: Piece[], on: boolean) => {
-    for (const p of list) p.o.visible = on;
+  /** Sets every piece to where it is `u` of the way through being taken apart. */
+  const pose = (r: Recipe, work: Piece[][], u: number, back: boolean) => {
+    let moving = 0;
+    work.forEach((list, i) => {
+      const { path, when } = r.moves[i];
+      const k = span(u, when);
+      if (back ? k < 1 : k > 0) moving++;
+      const [x, y, z] = along(path, inOut(k));
+      for (const p of list) p.o.position.copy(p.home).add(off.set(x, y, z).applyQuaternion(p.spin));
+    });
+    /* A sound as each piece starts to move. */
+    if (moving > started) onMove(back);
+    started = moving;
   };
   const measure = (list: Piece[]) => {
     box.makeEmpty();
@@ -284,9 +446,24 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
         clipped.push(m);
       });
   };
+  const printClip = (list: Piece[]) => {
+    for (const p of list)
+      p.o.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+        copied.push({ mesh, was: mesh.material });
+        mesh.material = mesh.material.clone();
+        mesh.material.clippingPlanes = [plane];
+      });
+  };
   const unclip = () => {
     for (const m of clipped) m.clippingPlanes = null;
     clipped = [];
+    for (const c of copied) {
+      (c.mesh.material as THREE.Material).dispose();
+      c.mesh.material = c.was;
+    }
+    copied = [];
     renderer.localClippingEnabled = false;
   };
   const dropHolos = () => {
@@ -327,10 +504,8 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
 
   const end = () => {
     if (!didTrade) trade();
-    shift(bodyNew, [0, 0, 0], 0);
-    shift(coverNew, [0, 0, 0], 0);
-    show(bodyNew, true);
-    show(coverNew, true);
+    for (const list of workNew) for (const p of list) p.o.position.copy(p.home);
+    raise(0);
     unclip();
     dropHolos();
     fxRoot.visible = false;
@@ -363,7 +538,9 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
       last = null;
       t = 0;
       fxRoot.visible = true;
-      bodyOld = coverOld = coverNew = [];
+      bodyOld = [];
+      workOld = workNew = [];
+      raise(0);
       bodyNew = plan ? gather(root, plan.body) : [{ o: root, home: root.position.clone(), spin: new T.Quaternion() }];
       measure(bodyNew);
       const c = glow();
@@ -371,7 +548,7 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
       flash.color.copy(c);
       flash.intensity = 0;
       sparkMat.opacity = 0;
-      placeBolts({ screws: [], axis: [0, 0, 1], body: /^$/, out: [0, 0, 0] }, 0, false);
+      placeBolts(NONE, 0, false);
       if (plan) makeHolos(bodyNew);
     },
     traded: () => {
@@ -391,9 +568,11 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
       next.visible = false;
       fxRoot.visible = true;
       bodyOld = planOut ? gather(a, planOut.body) : [];
-      coverOld = planOut ? gather(a, planOut.cover) : [];
       bodyNew = plan ? gather(b, plan.body) : [];
-      coverNew = plan ? gather(b, plan.cover) : [];
+      workOld = planOut ? planOut.moves.map((m) => gather(a, m.of)) : [];
+      workNew = plan ? plan.moves.map((m) => gather(b, m.of)) : [];
+      started = 0;
+      raise(0);
       const c = glow();
       for (const m of [lineMat, sheetMat, holoMat]) m.color.copy(c);
       flash.color.copy(c);
@@ -456,7 +635,7 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
         sheet.scale.set(0.9, 1.3, 1);
         sheetMat.opacity = k > 0 && k < 1 ? 0.22 : 0;
         lineMat.opacity = 0;
-        placeBolts({ screws: [], axis: [0, 0, 1], body: /^$/, out: [0, 0, 0] }, 0, false);
+        placeBolts(NONE, 0, false);
         if (k >= 1 && !didTrade) {
           trade();
           unclip();
@@ -468,38 +647,44 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
         return say(k <= 0 ? "loosen" : k < 1 ? "scan" : "lock");
       }
 
+      const outEnd = T_OFF + planOut.secs;
+      const scanEnd = outEnd + SCAN;
+      const inEnd = scanEnd + plan.secs * REFIT;
+      const screwOn = [inEnd - 0.1, inEnd + 0.5];
+      const stop = screwOn[1] + 1.05;
+
       /* Rings close in on the part, hold while it is being worked on, then open and fade. */
       const ringIn = inOut(span(t, [0.1, 0.7]));
-      const ringOut = span(t, [T_SCREW_ON[1], T_SCREW_ON[1] + 0.5]);
+      const ringOut = span(t, [screwOn[1], screwOn[1] + 0.5]);
       const reach = Math.max(size.x, size.y, 0.12) / 0.4;
       rings.scale.setScalar(Math.min(1.7, reach + 0.12) * (1.7 - 0.7 * ringIn + ringOut * 0.5));
       lineMat.opacity = 0.62 * ringIn * (1 - ringOut);
+      raise((didTrade ? plan : planOut).stand ? inOut(Math.min(span(t, [0.35, T_OFF + 0.1]), 1 - span(t, [inEnd, inEnd + 0.5]))) : 0);
 
       if (!didTrade) {
         placeBolts(planOut, inOut(span(t, T_SCREW)), t > 0.3);
-        shift(coverOld, planOut.coverOut ?? [0, 0, 0], inOut(span(t, T_COVER)));
-        shift(bodyOld, planOut.out, inOut(span(t, T_OUT)));
+        pose(planOut, workOld, span(t, [T_OFF, outEnd]), false);
         sheet.visible = false;
-        if (t >= T_OUT[1]) {
+        if (t >= outEnd) {
           trade();
-          shift(coverNew, plan.coverOut ?? [0, 0, 0], 1);
-          shift(bodyNew, plan.out, 1);
+          started = 0;
+          pose(plan, workNew, 1, true);
           next?.updateMatrixWorld(true);
           measure(bodyNew);
           if (bodyNew.length) {
             makeHolos(bodyNew);
             renderer.localClippingEnabled = true;
             plane.normal.set(0, -1, 0);
-            clip(bodyNew.map((p) => p.o), [plane]);
+            printClip(bodyNew);
           }
         }
-        if (t < T_OUT[1]) return say(t < T_COVER[0] ? "loosen" : "remove");
+        if (t < outEnd) return say(t < T_OFF ? "loosen" : "remove");
       }
 
       /* The hologram draws itself, then the solid part is printed up through it. */
-      const scan = span(t, T_SCAN);
+      const scan = span(t, [outEnd, scanEnd]);
       const print = inOut(clamp01((scan - 0.3) / 0.7));
-      const seated = span(t, T_IN);
+      const seated = span(t, [scanEnd, inEnd]);
       const top = box.min.y + (size.y + 0.02) * print;
       plane.constant = seated > 0 ? 99 : top;
       sheet.visible = scan > 0.3 && scan < 1;
@@ -507,9 +692,8 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
       sheet.position.set(mid.x, top, mid.z);
       sheet.scale.set(size.x + 0.06, size.z + 0.06, 1);
       sheetMat.opacity = 0.35;
-      shift(bodyNew, plan.out, 1 - seat(seated));
-      shift(coverNew, plan.coverOut ?? [0, 0, 0], 1 - seat(span(t, T_COVER_ON)));
-      holoMat.opacity = Math.min(1, scan * 4) * 0.75 * (1 - span(t, [T_IN[0], T_IN[1]]));
+      pose(plan, workNew, 1 - seated, true);
+      holoMat.opacity = Math.min(1, scan * 4) * 0.75 * (1 - span(t, [scanEnd, scanEnd + 0.5]));
       for (const h of holos) {
         h.of.updateWorldMatrix(true, false);
         h.line.matrix.copy(h.of.matrixWorld);
@@ -520,13 +704,13 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
         for (const p of bodyNew) box.expandByObject(p.o);
         if (!box.isEmpty()) box.getCenter(mid);
       }
-      const drive = inOut(span(t, T_SCREW_ON));
-      placeBolts(plan, 1 - drive, t >= T_SCREW_ON[0]);
+      const drive = inOut(span(t, screwOn));
+      placeBolts(plan, 1 - drive, t >= screwOn[0]);
       if (drive >= 1 && !sparked) burst(mid);
-      const since = t - T_SCREW_ON[1];
+      const since = t - screwOn[1];
       flash.position.copy(mid);
       flash.position.z += 0.25;
-      flash.intensity = Math.max(0, 5 * (1 - Math.abs(t - T_IN[1]) / 0.18), since > 0 ? 6 * (1 - since / 0.4) : 0);
+      flash.intensity = Math.max(0, 5 * (1 - Math.abs(t - inEnd) / 0.18), since > 0 ? 6 * (1 - since / 0.4) : 0);
       sparkMat.opacity = since > 0 ? clamp01(1 - since / 0.75) : 0;
       if (since > 0 && since < 0.8) {
         for (let i = 0; i < SPARKS; i++) {
@@ -535,11 +719,11 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
         }
         sparkGeo.attributes.position.needsUpdate = true;
       }
-      if (t >= T_END) {
+      if (t >= stop) {
         end();
         return null;
       }
-      return say(t < T_SCAN[1] ? "scan" : t < T_SCREW_ON[1] ? "fit" : "lock");
+      return say(t < scanEnd ? "scan" : t < screwOn[0] ? "fit" : "lock");
     },
     finish: () => {
       if (t >= 0) end();
@@ -548,8 +732,8 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
       dropHolos();
       unclip();
       fxRoot.removeFromParent();
-      for (const g of [headGeo, shankGeo, tickGeo, sheetGeo, sparkGeo, ...ringGeos]) g.dispose();
-      for (const m of [boltMat, lineMat, sheetMat, sparkMat, holoMat]) m.dispose();
+      for (const g of [headGeo, shankGeo, tickGeo, sheetGeo, standGeo, sparkGeo, ...ringGeos]) g.dispose();
+      for (const m of [boltMat, standMat, padMat, lineMat, sheetMat, sparkMat, holoMat]) m.dispose();
       ticks.dispose();
     },
   };

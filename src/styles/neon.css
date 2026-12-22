@@ -263,3 +263,17 @@ html body .awsh-main :is(h2, h3):not(.sr-only) { font-family: var(--font-head); 
   .labx-views { left: 0; right: 0; bottom: 50px; justify-content: flex-start; overflow-x: auto; padding: 0 10px; scrollbar-width: none; }
   .labx-views button { min-height: 40px; padding: 0 12px; font-size: 13.5px; }
 }
+
+/* The drop-off offer, beside the quote. Amber, like its circle on the map. */
+.qm-quote .qm-drop { --c: var(--n-amber); display: grid; gap: 6px; padding: 18px; border: 2px solid var(--c); border-radius: 16px; background: color-mix(in oklab, var(--c) 15%, var(--panel, #0a0f1a)); box-shadow: 0 0 34px -6px color-mix(in oklab, var(--c) 70%, transparent); }
+.qm-drop .qm-drop-title { color: var(--c); font: 700 20px/1.2 var(--font-head); }
+.qm-drop .qm-drop-fee { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; font-size: 16px; }
+.qm-drop .qm-drop-fee b { color: var(--c); font: 700 44px/1 var(--font-head); }
+.qm-quote .qm-drop-btn { margin-top: 6px; border: 0; background: var(--c); color: #1c1200; font-weight: 700; }
+html[data-theme="light"] .qm-drop :is(.qm-drop-title, .qm-drop-fee b) { color: color-mix(in oklab, var(--c) 45%, #000); }
+.hmp-cv-drop.hmp-cv-drop--push { border: 2px solid var(--n-amber); background: color-mix(in oklab, var(--n-amber) 12%, var(--panel, #0a0f1a)); box-shadow: 0 0 34px -8px color-mix(in oklab, var(--n-amber) 65%, transparent); }
+.hmp-cv-drop--push .hmp-cv-title { font: 700 24px/1.2 var(--font-head); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="calm"]) .qm-drop { animation: qm-drop 2.6s ease-in-out infinite; }
+}
+@keyframes qm-drop { 50% { box-shadow: 0 0 52px 0 color-mix(in oklab, var(--n-amber) 85%, transparent); } }

@@ -1,50 +1,57 @@
+import { Link } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { copy } from "../../data/copy";
-import { BAY_FEATURES, type LatLng, type Place } from "../../data/geo";
+import { MAP_WATERS, milesBetween, NEON_CITY, type LatLng, type Place } from "../../data/geo";
 import { hasWebGL } from "../../lib/webgl";
 import { prefersStill } from "../labs/webgl";
-import type { BayData } from "./bayScene";
+import type { MapData } from "./mapScene";
 import "../../styles/baymap.css";
 
-type Mod = typeof import("./bayScene");
-type Live = ReturnType<Mod["createBayScene"]>;
+type Mod = typeof import("./mapScene");
+type Live = ReturnType<Mod["createMapScene"]>;
 
 interface Mark {
   key: string;
   text: string;
   at: LatLng;
   rank: number;
-  kind: "town" | "water" | "peak" | "I" | "U" | "S";
+  kind: "town" | "water" | "city" | "I" | "U" | "S";
 }
 
-/** The part of the route nearest the shop, so the number sits on a stretch people know. */
-function shieldSpots(data: BayData, mod: Mod, base: LatLng): Mark[] {
-  const [bu, bv] = mod.toUv(base);
-  return data.roads.map((r) => {
-    let best: [number, number] = [0, 0];
-    let least = 9;
+/** One number near the shop for each road that passes it, and one out along every long road. */
+function shieldSpots(data: MapData, mod: Mod, base: LatLng): Mark[] {
+  return data.roads.flatMap((r) => {
+    let near: LatLng | null = null;
+    let least = 14;
+    let long: number[] = [];
     for (const p of r.p) {
-      const pts = mod.unpack(p, data.q);
-      for (const q of pts) {
-        /* Not on top of the shop itself, and at different distances so the numbers do not pile up. */
-        const d = Math.abs(Math.hypot(q[0] - bu, q[1] - bv) - 0.07 - (Number(r.n) % 7) * 0.025);
+      if (p.length > long.length) long = p;
+      for (const q of mod.unpack(p, data.q)) {
+        const at = mod.fromUv(q[0], q[1]);
+        /* Not on top of the shop, and at different distances so the numbers do not pile up. */
+        const d = Math.abs(milesBetween(base, at) - 9 - (Number(r.n) % 7) * 3);
         if (d < least) {
           least = d;
-          best = q;
+          near = at;
         }
       }
     }
-    return { key: `${r.k}${r.n}`, text: r.n, at: mod.fromUv(best[0], best[1]), rank: r.k === "S" ? 2.6 : 1.4, kind: r.k };
+    const pts = mod.unpack(long, data.q);
+    const mid = mod.fromUv(...pts[Math.floor(pts.length / 2)]);
+    const rank = r.k === "S" ? 2.6 : 1.4;
+    const out: Mark[] = near ? [{ key: `${r.k}${r.n}`, text: r.n, at: near, rank, kind: r.k }] : [];
+    if (milesBetween(base, mid) > 60) out.push({ key: `${r.k}${r.n}-far`, text: r.n, at: mid, rank: rank + 0.2, kind: r.k });
+    return out;
   });
 }
 
 /**
- * The service area on a 3D map of the Bay Area.
+ * The service area on a 3D map of California, opened on the Bay Area.
  *
  * Tap anywhere for the drive to that point. The ZIP box beside it does the same job without a
  * pointer. Without 3D the same ground is drawn flat, and everything still works.
  */
-export function BayMap({
+export function StateMap({
   base,
   curb,
   curbMiles,
@@ -87,13 +94,14 @@ export function BayMap({
     for (const [key, el] of labels.current) {
       const m = el.dataset;
       const p = { lat: Number(m.lat), lon: Number(m.lon) };
-      const spot = live.current ? live.current.screen(p, Number(m.lift) || 0) : mod.current ? mod.current.toUv(p) : null;
+      const spot = live.current ? live.current.screen(p, Number(m.lift) || 0) : mod.current ? mod.current.toFlat(p) : null;
       if (!spot) {
         el.hidden = true;
         continue;
       }
       el.hidden = false;
-      const [x, y] = [spot[0] * w, spot[1] * h];
+      /* The city leans its name to the right, clear of the shop's. */
+      const [x, y] = [spot[0] * w + (m.kind === "city" ? 18 : 0), spot[1] * h];
       const [ew, eh] = [el.offsetWidth, el.offsetHeight];
       const mid = m.kind === "town" ? 8 : 0;
       const at: [number, number, number, number] = [x - ew / 2 - 3, y - eh / 2 + mid - 2, x + ew / 2 + 3, y + eh / 2 + mid + 2];
@@ -103,6 +111,9 @@ export function BayMap({
       el.style.transform = `translate(${x - ew / 2}px, ${y - eh / 2}px)`;
       el.toggleAttribute("data-off", hit);
       if (!hit) taken.push(at);
+      /* Nothing is written across the little city, only above it. */
+      const foot = m.kind === "city" ? live.current?.screen(p) : null;
+      if (foot) taken.push([x - 44, y, x + 10, foot[1] * h + 6]);
     }
   }, []);
 
@@ -114,38 +125,33 @@ export function BayMap({
     let started = false;
     let size: ResizeObserver | null = null;
     const start = async () => {
-      const [m, data, hills] = await Promise.all([
-        import("./bayScene"),
-        fetch("/map/bay.json").then((r) => r.json() as Promise<BayData>),
-        new Promise<HTMLImageElement>((ok, no) => {
-          const img = new Image();
-          img.onload = () => ok(img);
-          img.onerror = no;
-          img.src = "/map/bay-height.png";
-        }),
+      const [m, data] = await Promise.all([
+        import("./mapScene"),
+        fetch("/map/california.json").then((r) => r.json() as Promise<MapData>),
       ]);
       if (gone) return;
       mod.current = m;
       const small = box.clientWidth < 700;
       if (hasWebGL()) {
         try {
-          live.current = m.createBayScene(cv, data, hills, { base, curb, radiusMiles, curbMiles }, { small, still: prefersStill(), onView: layout });
+          live.current = m.createMapScene(cv, data, { base, curb, radiusMiles, curbMiles }, { small, still: prefersStill(), onView: layout });
         } catch {
           live.current = null;
         }
       }
       if (!live.current) {
         cv.width = 1400;
-        cv.height = Math.round((1400 * m.WZ) / m.WX);
-        box.style.aspectRatio = `${m.WX} / ${m.WZ}`;
+        cv.height = Math.round(1400 / m.FLAT_SHAPE);
+        box.style.aspectRatio = String(m.FLAT_SHAPE);
         const g = cv.getContext("2d");
-        if (g) m.paintGround(g, cv.width, cv.height, data, hills, true);
+        if (g) m.paintFlat(g, cv.width, cv.height, data, { base, curb, radiusMiles, curbMiles });
       }
       const skip = new Set([base.name]);
       setMarks(
         [
           ...data.towns.filter((t) => !skip.has(t.n)).map((t): Mark => ({ key: t.n, text: t.n, at: t, rank: t.r, kind: "town" })),
-          ...BAY_FEATURES.map((f): Mark => ({ key: f.name, text: f.name, at: f, rank: f.rank, kind: f.kind })),
+          ...MAP_WATERS.map((f): Mark => ({ key: f.name, text: f.name, at: f, rank: f.rank, kind: "water" })),
+          { key: "neon", text: c.city, at: NEON_CITY, rank: 0.5, kind: "city" as const },
           ...shieldSpots(data, m, base),
         ].sort((a, b) => a.rank - b.rank),
       );
@@ -189,7 +195,7 @@ export function BayMap({
       const r = cv.getBoundingClientRect();
       const [x, y] = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
       if (x < 0 || x > 1 || y < 0 || y > 1) return;
-      const hit = live.current ? live.current.pick(x, y) : mod.current?.fromUv(x, y);
+      const hit = live.current ? live.current.pick(x, y) : mod.current?.fromFlat(x, y);
       if (hit) onPick.current(hit);
     };
     cv.addEventListener("pointerdown", down);
@@ -222,7 +228,7 @@ export function BayMap({
   const all = useMemo(() => {
     const own: (Mark & { cls: string; lift: number })[] = [{ key: "base", text: base.name, at: base, rank: 0, kind: "town", cls: "is-base", lift: 0.68 }];
     if (probe) own.unshift({ key: "probe", text: tag ?? c.here, at: probe, rank: 0, kind: "town", cls: "is-probe", lift: 0.42 });
-    return [...own, ...marks.map((m) => ({ ...m, cls: `is-${m.kind} r${Math.floor(m.rank)}`, lift: m.kind === "peak" ? 0.05 : 0.02 }))];
+    return [...own, ...marks.map((m) => ({ ...m, cls: `is-${m.kind} r${Math.floor(m.rank)}`, lift: m.kind === "city" ? 0.8 : 0 }))];
   }, [base, marks, probe, tag, c.here]);
   /* Placed in this order, so the pin and the shop always win. */
   labels.current = new Map();
@@ -251,10 +257,10 @@ export function BayMap({
         </div>
         {ready === "3d" ? (
           <div className="bmap-ctl">
-            <button type="button" aria-label={c.zoomIn} onClick={() => live.current?.zoom(0.7)}>
+            <button type="button" aria-label={c.zoomIn} onClick={() => live.current?.zoom(0.6)}>
               +
             </button>
-            <button type="button" aria-label={c.zoomOut} onClick={() => live.current?.zoom(1.42)}>
+            <button type="button" aria-label={c.zoomOut} onClick={() => live.current?.zoom(1.67)}>
               −
             </button>
             <button
@@ -289,6 +295,9 @@ export function BayMap({
         <li className="k-U">{c.keyUs}</li>
         <li className="k-S">{c.keyState}</li>
         <li className="k-water">{c.keyWater}</li>
+        <li className="k-city">
+          {c.city}: <Link to="/labs">{c.cityLink}</Link>
+        </li>
       </ul>
     </div>
   );

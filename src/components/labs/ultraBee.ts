@@ -323,6 +323,11 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
      canonical-coordinate steering parts (fork, bars, plate, fender, harness, levers)
      rotate with the bars. */
   frontSteer.position.set(UB_FRONT_X, UB_WHEEL_Y, 0);
+  /* The garage takes wheels and the shock off whole, so they need names. */
+  frontWheel.name = "ub_wheel_front";
+  rearWheel.name = "ub_wheel_rear";
+  const shockUnit = new T.Group();
+  shockUnit.name = "ub_shock_unit";
   frontWheel.position.set(0, 0, 0);
   rearWheel.position.set(UB_REAR_X, UB_WHEEL_Y, 0);
   const steerRoot = new T.Group();
@@ -336,7 +341,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const swing = new T.Group();
   const slack = { sink: 0, kick: 0 };
   swing.position.set(SWING_PIVOT[0], SWING_PIVOT[1], 0);
-  root.add(swing);
+  root.add(swing, shockUnit);
   const swingParts = new T.Group();
   swingParts.position.set(-SWING_PIVOT[0], -SWING_PIVOT[1], 0);
   swing.add(swingParts);
@@ -390,7 +395,17 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     const mat = laced !== null ? coat("wheels", wheelFinish, laced, false) : dark && DARKENED.test(key) ? finish({ ...spec, hex: 0x0e0f12, metal: 0.1, rough: 0.85 }) : finish(isBody && brakes.caliper !== undefined ? { ...spec, hex: brakes.caliper } : spec, OPEN_SHELLS.has(key));
     /* The seat never takes a highlight or accent colour - its sides stay dark vinyl. */
     if (key === "seat") mat.userData.fixedColor = true;
-    const mesh = meshOf(key, mat, FORK_LOW.test(key) ? forkLow : SWING_PARTS.test(key) ? swingParts : spots[spec.at], spec.part);
+    if (key === "axle_f" || key === "axle_r") {
+      const front = key === "axle_f";
+      const [pin, nut, rest] = splitAxle(T, geos[key], front ? UB_FRONT_X : UB_REAR_X);
+      const home = front ? forkLow : swingParts;
+      for (const [name, geo] of [[front ? "axle_f" : "axle_r_pin", pin], [`${key}_nut`, nut], [front ? "axle_f_rest" : "axle_r", rest]] as const) {
+        target.trackGeometry(geo);
+        meshOf(name, mat, home, spec.part, geo);
+      }
+      continue;
+    }
+    const mesh = meshOf(key, mat, FORK_LOW.test(key) ? forkLow : SWING_PARTS.test(key) ? swingParts : key.startsWith("shock_") ? shockUnit : spots[spec.at], spec.part);
     if (key === "headlight") mesh.position.x = LAMP_BACK;
     if (key === "shock_spring" || key === "shock_shaft") coils.push(mesh);
     if (spec.at === "front" || spec.at === "rear") onWheel(mesh, spec.at === "rear");
@@ -727,6 +742,26 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       tail.children[0].scale.x = 1 + (TAIL_REACH - 1) * reach;
       tail.rotation.z = bend;
     },
+  });
+}
+
+/** The axle model is one mesh. This gives the rod, the nut on its far end, and what stays on the bike. */
+function splitAxle(T: Three, geo: THREE.BufferGeometry, x: number): THREE.BufferGeometry[] {
+  const pos = geo.getAttribute("position");
+  const index = geo.index;
+  const lists: number[][] = [[], [], []];
+  const total = index ? index.count : pos.count;
+  for (let i = 0; i < total; i += 3) {
+    const tri = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k));
+    const onAxle = tri.every((v) => Math.hypot(pos.getX(v) - x, pos.getY(v) - UB_WHEEL_Y) < 0.0175);
+    const far = tri.every((v) => pos.getZ(v) < -0.1035);
+    lists[onAxle ? (far ? 1 : 0) : 2].push(...tri);
+  }
+  return lists.map((list) => {
+    const g = new T.BufferGeometry();
+    for (const [name, a] of Object.entries(geo.attributes)) g.setAttribute(name, a);
+    g.setIndex(list);
+    return g;
   });
 }
 

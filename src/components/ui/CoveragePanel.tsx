@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { BayMap } from "../map/BayMap";
+import { StateMap } from "../map/StateMap";
 import { Roll } from "./Roll";
 import { LeadForm } from "../money/LeadForm";
 import { useEntitlement } from "../money/PremiumGate";
@@ -208,13 +208,14 @@ export function CoveragePanel() {
   /** The drive is what sets the fee once it costs more than the flat rate. */
   const byDrive = standard > s.calloutUsd;
   const tone = band === "inside" ? "var(--n-green)" : band === "edge" ? "var(--n-amber)" : "var(--n-pink)";
+  const toBook = () => document.getElementById("map-book")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const priced = band !== null && band !== "outside";
 
   return (
     <div className="qm">
       <div className="qm-board neon">
         <div className="qm-map">
-          <BayMap
+          <StateMap
             base={BASE}
             curb={curb}
             curbMiles={s.dropoffMiles}
@@ -288,13 +289,27 @@ export function CoveragePanel() {
                     {c.edgeBefore} {(miles - s.radiusMiles).toFixed(0)} {c.edgeAfter}
                   </p>
                 ) : null}
+                {mode !== "mention" && curbMiles !== null ? (
+                  <div className="qm-drop">
+                    <p className="qm-drop-title">{mode === "near" ? c.drop.near : c.drop.past}</p>
+                    <p className="qm-drop-fee">
+                      <b>{c.drop.free}</b> {c.drop.freeLabel.replace("{town}", curb.name)}
+                    </p>
+                    <p>{mode === "near" ? c.drop.nearBody.replace("{fee}", String(fee)) : c.drop.pastBody.replace("{miles}", curbMiles.toFixed(0))}</p>
+                    <button type="button" className="btn qm-drop-btn" onClick={toBook}>
+                      {c.dropoffBookTitle}
+                    </button>
+                  </div>
+                ) : null}
+                {band === "outside" ? null : (
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => document.getElementById("map-book")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  onClick={toBook}
                 >
-                  {band === "inside" ? c.bookTitle : band === "outside" ? c.dropoffBookTitle : c.askTitle}
+                  {band === "inside" ? c.bookTitle : c.askTitle}
                 </button>
+                )}
               </div>
             ) : (
               <>
