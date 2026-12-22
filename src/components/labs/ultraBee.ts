@@ -31,9 +31,11 @@ import type * as THREE from "three";
 import type { BikeMatFactory, BikePalette, BikePart } from "./emotoBuild";
 import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
 import { loadGlbParts } from "./glbParts";
-import { batteryTexture, batteryUv, plateTexture, plateUv, seatTexture, seatUv, skinTexture, skinUv } from "./bikeTextures";
+import { batteryTexture, batteryUv, carbonTexture, plateTexture, plateUv, seatCoverOf, seatTexture, seatUv, skinTexture, skinUv } from "./bikeTextures";
+import { drawCaliper, drawPack, drawSeatRibs, drawShock } from "./hardware";
+import { drawTire, fitInside, RIM, wheelFit, type WheelFit } from "./wheels";
 import {
-  brakeOf, frameFinishes, headlights, lensColors, resolveCosmetics, rimColors, spokeColors, wheelFinishes, type FinishOption,
+  brakeOf, frameFinishes, rearShockOf, headlights, lensColors, resolveCosmetics, rimColors, spokeColors, wheelFinishes, type FinishOption,
 } from "../../data/cosmetics";
 import { DEFAULT_TREAD_ID, sprocketChoices, stockSprocket } from "../../data/builds";
 
@@ -166,7 +168,7 @@ const REQUIRED = [
   ...Object.keys(FIXED_PARTS),
   "frame", "fair_medium", "fair_heavy", "battery", "motor", "motor_cover", "motor_bolts", "hub_motor", "hub_motor_cap",
   "sprocket_drive", "controller", "controller_accent", "controller_connectors",
-  "headlight_lens", "headlight_bulb", "display_screen", "tire_f", "tire_r",
+  "headlight_lens", "headlight_bulb", "display_screen",
 ];
 
 /* Centres of the real mountings (metres). Scaling a swapped part about its own centre
@@ -188,55 +190,6 @@ const SHOCK_TOP = [-0.07, 0.705] as const;
 const SHOCK_TILT = Math.atan2(0.21, 0.125);
 /** The chain path runs drive -> rear along the bottom, and rolling forward is a negative turn. */
 const CHAIN_DIR = -1;
-
-/**
- * Build one procedural tyre around the wheel origin (axle along Z) for the treads the
- * real knobby mesh does not cover. Radius matches the real tyre (outer 0.3175 m).
- */
-function makeTread(
-  T: Three,
-  tireMat: THREE.Material,
-  treadMat: THREE.Material,
-  treadId: string,
-  outer: number,
-  track: (g: { dispose: () => void }) => void,
-): THREE.Group {
-  const g = new T.Group();
-  g.name = "ub_tire";
-  g.userData.part = "wheels";
-  const tube = 0.036; // slim enough to leave the rim lip showing
-  const half = 0.05;
-  const major = outer - tube;
-  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => {
-    track(geo);
-    const mesh = new T.Mesh(geo, m);
-    mesh.position.set(x, y, z);
-    g.add(mesh);
-    return mesh;
-  };
-  add(new T.TorusGeometry(major, tube, 12, 56), tireMat).scale.z = half / tube; // carcass
-  if (treadId === "dual") {
-    add(new T.TorusGeometry(outer - 0.004, 0.011, 6, 30), treadMat); // centre rib
-    const n = 18;
-    const knob = new T.BoxGeometry(0.03, 0.022, half * 1.8);
-    track(knob);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const mesh = new T.Mesh(knob, treadMat);
-      mesh.position.set(Math.cos(a) * (outer - 0.008), Math.sin(a) * (outer - 0.008), 0);
-      mesh.rotation.z = a + Math.PI / 2;
-      g.add(mesh);
-    }
-  } else if (treadId === "supermoto") {
-    for (const z of [-half * 0.42, 0, half * 0.42]) {
-      add(new T.TorusGeometry(outer - 0.005, 0.007, 5, 30), treadMat, 0, 0, z);
-    }
-  } else if (treadId === "slick") {
-    add(new T.TorusGeometry(outer - 0.008, 0.005, 5, 30), treadMat, 0, 0, half * 0.58);
-    add(new T.TorusGeometry(outer - 0.008, 0.005, 5, 30), treadMat, 0, 0, -half * 0.58);
-  }
-  return g;
-}
 
 /**
  * Swap the procedural dirt-frame visual for the real modular assembly. Safe to call on
@@ -281,6 +234,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const mPhases = (strong ? [0xff6a13, 0xff6a13, 0xff6a13] : [0xe8b420, 0x3fa65c, 0x2f73d0]).map((hex) => finish({ part: "controller", hex, metal: 0.05, rough: 0.5 }));
   const mTire = finish({ part: "wheels", ...RUBBER });
   const mTread = finish({ part: "wheels", hex: 0x1d2024, metal: 0, rough: 0.95 });
+  const mPlastic = finish({ part: "battery", ...BLACK_PLASTIC });
   const mChain = finish({ part: "wheels", hex: 0x8d939b, metal: 0.9, rough: 0.35 });
   const mAlloy = finish({ part: "wheels", ...CAST_ALLOY });
 
@@ -305,6 +259,13 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     parent.add(mesh);
     return mesh;
   };
+
+  /** For drawn hardware, which makes its own shapes. */
+  const put = (part: BikePart) => (geo: THREE.BufferGeometry, m: THREE.Material, name: string, to: THREE.Object3D) => {
+    target.trackGeometry(geo);
+    return meshOf(name, m, to, part, geo);
+  };
+  const shockLook = rearShockOf(looks.rearShockId).look;
 
   /* 1. Remove the procedural dirt build, keeping the shared pivot and fair groups. */
   for (const child of [...root.children]) {
@@ -352,32 +313,35 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const spots: Record<Spot, THREE.Object3D> = {
     root, steer: steerRoot, front: frontWheel, rear: rearWheel, fairLight, fairMedium, fairHeavy,
   };
-  const onWheel = (mesh: THREE.Mesh, rear: boolean) => {
-    mesh.position.set(rear ? -UB_REAR_X : -UB_FRONT_X, -UB_WHEEL_Y, 0);
-    if (/^ub_(tire|rim|spoke|nipple)/.test(mesh.name)) {
-      mesh.scale.setScalar(1 / FRAME_SCALE);
-      mesh.position.multiplyScalar(1 / FRAME_SCALE);
-    }
+  /** Rims, spokes and tires are drawn at the size picked. What is bolted to them shrinks to fit. */
+  const fits: [WheelFit, WheelFit] = [wheelFit(plan.frontWheel ?? plan.wheel), wheelFit(plan.wheel)];
+  const onWheel = (mesh: THREE.Mesh, rear: boolean, size = 1) => {
+    const fit = fits[rear ? 1 : 0];
+    if (/^ub_(rim|spoke)/.test(mesh.name)) mesh.scale.set(fit.rim / RIM.outer, fit.rim / RIM.outer, fit.rimHalf / RIM.half).multiplyScalar(1 / FRAME_SCALE);
+    else mesh.scale.set(size, size, size);
+    mesh.position.set((rear ? -UB_REAR_X : -UB_FRONT_X) * mesh.scale.x, -UB_WHEEL_Y * mesh.scale.y, 0);
     return mesh;
   };
   /* Bigger rotors keep the caliper on their rim, so both move out from the axle together. */
   const brakes = brakeOf(looks.brakeId);
-  const grow = brakes.rotorMm / 203;
+  /** A small rim takes a smaller rotor, whatever was picked. */
+  const growOf = (front: boolean) => (brakes.rotorMm / 203) * fitInside(fits[front ? 0 : 1], (brakes.rotorMm / 203) * (front ? 0.12 : 0.11) * FRAME_SCALE);
+  const drawn = brakes.id !== brakeOf(undefined).id;
   const fitBrake = (key: string, mesh: THREE.Mesh) => {
+    const front = key.startsWith("caliper_f") || key.startsWith("disc_f");
+    const grow = growOf(front);
     if (key.startsWith("disc_")) mesh.scale.set(grow, grow, 1), (mesh.position.x *= grow), (mesh.position.y *= grow);
     if (!key.startsWith("caliper_")) return;
-    const front = key.startsWith("caliper_f");
     const [ax, ay] = front ? [UB_FRONT_X, UB_WHEEL_Y] : [UB_REAR_X, UB_WHEEL_Y];
     const c = front ? [0.537, 0.358] : [-0.564, 0.376];
-    /* A four-piston body is longer along the rotor and a little deeper. */
-    const size = brakes.pistons === 4 && !key.endsWith("_pads") ? 1.2 : 1;
-    mesh.scale.set(size, size, brakes.pistons === 4 ? 1.06 : 1);
-    mesh.position.set(ax + (c[0] - ax) * grow - c[0] * size, ay + (c[1] - ay) * grow - c[1] * size, 0);
+    mesh.position.set((c[0] - ax) * (grow - 1), (c[1] - ay) * (grow - 1), 0);
   };
   const OPEN_SHELLS = new Set(["trim", "seat", "subframe", "mudguard", "front_fender"]);
   const lamp = addons ? (headlights.find((l) => l.id === looks.lightId) ?? headlights[0]).id : "stock";
   for (const [key, spec] of Object.entries(FIXED_PARTS)) {
     if (key === "headlight" && lamp !== "stock") continue;
+    if (drawn && key.startsWith("caliper_")) continue;
+    if (key.startsWith("shock_") && shockLook.kind === "air" && (key === "shock_spring" || key === "shock_collar")) continue;
     if (key === "seat") {
       const map = seatTexture(T, looks.seatId);
       if (map) {
@@ -387,12 +351,14 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
         const cover = finish({ ...spec, hex: 0xffffff, extra: { map } }, true);
         cover.userData.fixedColor = true;
         meshOf("seat", cover, root, "frame", geo);
+        const ribs = finish({ part: "frame", hex: seatCoverOf(looks.seatId).rib, metal: 0, rough: 0.8 }, true);
+        ribs.userData.fixedColor = true;
+        drawSeatRibs(T, geos.seat, ribs, put("frame"), root);
         continue;
       }
     }
-    const isBody = key === "caliper_f" || key === "caliper_r";
     const laced = key.startsWith("rim_") ? colorOf(rimColors, looks.rimColorId) : key.startsWith("spokes_") ? colorOf(spokeColors, looks.spokeColorId) : null;
-    const mat = laced !== null ? coat("wheels", wheelFinish, laced, false) : dark && DARKENED.test(key) ? finish({ ...spec, hex: 0x0e0f12, metal: 0.1, rough: 0.85 }) : finish(isBody && brakes.caliper !== undefined ? { ...spec, hex: brakes.caliper } : spec, OPEN_SHELLS.has(key));
+    const mat = laced !== null ? coat("wheels", wheelFinish, laced, false) : dark && DARKENED.test(key) ? finish({ ...spec, hex: 0x0e0f12, metal: 0.1, rough: 0.85 }) : finish(key === "shock_spring" && shockLook.spring !== undefined ? { ...spec, hex: shockLook.spring } : spec, OPEN_SHELLS.has(key));
     /* The seat never takes a highlight or accent colour - its sides stay dark vinyl. */
     if (key === "seat") mat.userData.fixedColor = true;
     if (key === "axle_f" || key === "axle_r") {
@@ -408,12 +374,40 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     const mesh = meshOf(key, mat, FORK_LOW.test(key) ? forkLow : SWING_PARTS.test(key) ? swingParts : key.startsWith("shock_") ? shockUnit : spots[spec.at], spec.part);
     if (key === "headlight") mesh.position.x = LAMP_BACK;
     if (key === "shock_spring" || key === "shock_shaft") coils.push(mesh);
-    if (spec.at === "front" || spec.at === "rear") onWheel(mesh, spec.at === "rear");
+    if (spec.at === "front" || spec.at === "rear") onWheel(mesh, spec.at === "rear", key.startsWith("hub_") || key === "sprocket_r" ? fitInside(fits[spec.at === "rear" ? 1 : 0], 0.13) : 1);
     fitBrake(key, mesh);
     /* The fork guards turn with the bars, so they cannot live in the fairing group; they
        follow its visibility instead (weight reduction takes them off). */
     if (key === "fork_guard") fairLight.userData.follows = [mesh];
   }
+  /* Every caliper but the stock one is drawn, so its piston count is the one on the label. */
+  if (drawn) {
+    const kit = {
+      body: finish({ part: "wheels", hex: brakes.caliper ?? BLACK_ANODISED.hex, metal: 0.55, rough: 0.38 }),
+      cap: finish({ part: "wheels", ...BARE_STEEL }),
+      pad: finish({ part: "wheels", hex: 0x8a5a33, metal: 0.4, rough: 0.7 }),
+    };
+    for (const front of [true, false]) {
+      /* The rotor has a wavy edge, so this is the middle of the wave. */
+      const rotorR = (front ? 0.11 : 0.101) * growOf(front);
+      drawCaliper(T, {
+        pistons: brakes.pistons, moto: !!brakes.moto, rotorR,
+        angle: front ? 2.75 : 0.69,
+        at: front ? [UB_FRONT_X, UB_WHEEL_Y, 0.052] : [UB_REAR_X, UB_WHEEL_Y, 0.074],
+        name: front ? "f" : "r",
+      }, kit, put("wheels"), front ? forkLow : swingParts);
+    }
+  }
+  /* The shock's own axis, from its top mount down, for the parts the model does not have. */
+  const shockAxis = new T.Group();
+  shockAxis.position.set(SHOCK_TOP[0], SHOCK_TOP[1], 0);
+  shockAxis.rotation.z = SHOCK_TILT;
+  shockUnit.add(shockAxis);
+  drawShock(T, shockLook, {
+    can: finish({ part: "suspension", hex: 0x171a20, metal: 0.6, rough: 0.3 }),
+    trim: finish({ part: "suspension", hex: shockLook.trim ?? 0xcdd3da, metal: 0.9, rough: 0.28 }),
+    hose: finish({ part: "suspension", ...RUBBER }),
+  }, put("suspension"), shockAxis, shockUnit);
   /* 3b. Headlight and fork plate. The lens tint is on the lens and LEDs only, and it is the
      same color the ride uses for the beam. */
   const tint = lensColors.find((l) => l.id === looks.lensId) ?? lensColors[0];
@@ -452,9 +446,11 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const setDisplay = speedScreen(T, target, steerRoot, screenMesh);
 
   /* 4. Paint: frame and tank cover. A skin is a print laid over the same two parts. */
-  const skinMap = skinTexture(T, choices.skinId ?? "");
+  const carbonFrame = frameFinish.id === "carbon" && !choices.skinId;
+  const skinMap = carbonFrame ? carbonTexture(T) : skinTexture(T, choices.skinId ?? "");
   if (skinMap) target.trackGeometry(skinMap);
-  const mPaint = skinMap ? finish({ part: "frame", hex: 0xffffff, metal: 0.18, rough: 0.34, extra: { map: skinMap } }, true) : coat("frame", frameFinish, P.frame, true);
+  if (carbonFrame && !mirror) target.trackGeometry((mirror = mirrorTexture(T)));
+  const mPaint = carbonFrame ? finish({ part: "frame", hex: 0xffffff, metal: 0.35, rough: 0.24, extra: { map: skinMap, envMap: mirror, envMapIntensity: 0.55 } }, true) : skinMap ? finish({ part: "frame", hex: 0xffffff, metal: 0.18, rough: 0.34, extra: { map: skinMap } }, true) : coat("frame", frameFinish, P.frame, true);
   const painted = (key: string) => {
     if (!skinMap) return geos[key];
     const geo = skinUv(T, geos[key]);
@@ -473,7 +469,18 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   target.trackGeometry(caseMap);
   target.trackGeometry(caseGeo);
   const mCaseSkin = finish({ part: "battery", hex: 0xffffff, metal: carbonCase ? 0.35 : 0.15, rough: carbonCase ? 0.3 : 0.5, extra: { map: caseMap } }, true);
-  const battery = meshOf("battery", mCaseSkin, root, "battery", caseGeo);
+  const battery = new T.Group();
+  battery.name = "ub_battery";
+  battery.userData.part = "battery";
+  root.add(battery);
+  meshOf("battery_case", mCaseSkin, battery, "battery", caseGeo);
+  drawPack(T, geos.battery, {
+    box: finish({ part: "battery", hex: 0x101317, metal: 0.2, rough: 0.6 }),
+    lid: mPlastic,
+    metal: finish({ part: "battery", hex: 0xaab2bc, metal: 0.9, rough: 0.35 }),
+    plug: finish({ part: "battery", hex: 0xe8a21c, metal: 0, rough: 0.55 }),
+    wire: finish({ part: "battery", hex: 0xc4302a, metal: 0, rough: 0.6 }),
+  }, put("battery"), battery);
   battery.scale.z = clamp(0.95 + ((choices.series * choices.ampHours - 480) / 1200) * 0.2, 0.93, 1.14);
 
   /* 6. Motor. A mid-drive sits in the frame; a hub build moves it into the rear wheel and
@@ -486,7 +493,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const big = clamp(Math.log(watts / 500) / Math.log(20000 / 500), 0, 1);
   if (isHub) {
     /* The spokes fix a hub's diameter, so a stronger one is wider instead. */
-    for (const [key, m] of [["hub_motor", mCase], ["hub_motor_cap", mBrand]] as const) onWheel(meshOf(key, m, rearWheel, "motor"), true).scale.z = 0.72 + big * 0.4;
+    for (const [key, m] of [["hub_motor", mCase], ["hub_motor_cap", mBrand]] as const) onWheel(meshOf(key, m, rearWheel, "motor"), true, fitInside(fits[1], 0.124 * FRAME_SCALE)).scale.z = 0.72 + big * 0.4;
   } else {
     const k = 0.8 + big * 0.3;
     const deep = 0.8 + big * 0.26;
@@ -534,18 +541,12 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     mz * cyz,
   ];
 
-  /* 8. Tyres: the scanned knobby stays for knobby, a drawn tyre replaces it otherwise. */
-  const treadId = choices.treadId || DEFAULT_TREAD_ID;
-  if (treadId === "knobby") {
-    onWheel(meshOf("tire_f", mTire, frontWheel, "wheels"), false);
-    onWheel(meshOf("tire_r", mTire, rearWheel, "wheels"), true);
-  } else {
-    for (const wheel of [frontWheel, rearWheel]) {
-      const tire = makeTread(T, mTire, mTread, treadId, 0.3175, target.trackGeometry);
-      tire.scale.setScalar(1 / FRAME_SCALE);
-      wheel.add(tire);
-    }
-  }
+  /* 8. Tires, drawn to the rim they sit on. The frame group is scaled, so they undo that. */
+  [frontWheel, rearWheel].forEach((wheel, i) => {
+    const tire = drawTire(T, fits[i], choices.treadId || DEFAULT_TREAD_ID, mTire, mTread, high, target.trackGeometry);
+    tire.scale.setScalar(1 / FRAME_SCALE);
+    wheel.add(tire);
+  });
 
   /* 9. Chain drive. The chain and the small sprocket follow the rear wheel at the right
      ratio, so the drivetrain visibly works when the wheel turns. */
@@ -554,11 +555,12 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const teeth = sprocketChoices.find((q) => q.id === choices.sprocketId)?.teeth ?? stockSprocket.rear;
   const gear = isHub ? 1 : clamp(teeth / stockSprocket.rear, 0.85, 1.3);
   const drive = isHub ? { x: bb.x, y: bb.y, r: 0.084 } : { x: -0.235, y: 0.42, r: 0.040 };
-  const rearR = 0.110 * gear;
+  /* Whatever the tooth count, it has to clear the road on a small wheel. */
+  const ring = gear * Math.min(1, (fits[1].radius - 0.03) / (0.115 * FRAME_SCALE * gear));
+  const rearR = 0.110 * ring;
   for (const o of rearWheel.children) if (o.name === "ub_sprocket_r") {
-    o.scale.set(gear, gear, 1);
-    o.position.x *= gear;
-    o.position.y *= gear;
+    o.scale.set(ring, ring, 1);
+    o.position.set(-UB_REAR_X * ring, -UB_WHEEL_Y * ring, 0);
   }
   buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, swingParts, () => rearWheel.rotation.z, slack);
   if (isHub) {
@@ -837,9 +839,9 @@ function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, st
  * How far the rear fender has to bend for its tip to rest on the road, with the front wheel up
  * by `pitch`. `ground` is the road's height in the bike's own frame.
  */
-export function tailBend(pitch: number, ground: number): number {
+export function tailBend(pitch: number, ground: number, axle = UB_WHEEL_Y): number {
   const [px, py] = [TAIL_ROOT[0] - UB_REAR_X, TAIL_ROOT[1] - UB_WHEEL_Y];
-  const root = UB_WHEEL_Y + FRAME_SCALE * (px * Math.sin(pitch) + py * Math.cos(pitch));
+  const root = axle + FRAME_SCALE * (px * Math.sin(pitch) + py * Math.cos(pitch));
   const long = TAIL_TIP[0] * TAIL_REACH;
   const down = clamp((root - ground) / (FRAME_SCALE * Math.hypot(long, TAIL_TIP[1])), 0, 1);
   const rest = Math.atan2(-TAIL_TIP[1], -long);
@@ -918,57 +920,73 @@ function rbox(
 }
 
 /**
- * Chain loop around the drive sprocket and the rear sprocket: two straight runs and two
- * wrap arcs, resampled into link boxes. Canonical plane: x forward, y up, sprockets on
- * the +z side.
+ * Chain loop around the drive sprocket and the rear sprocket, one instance per link. Canonical
+ * plane: x forward, y up, sprockets on the +z side.
+ *
+ * A swap sets `userData.hang` (0 on the sprockets, 1 off) and `userData.off` (the end that was
+ * let go). The chain keeps its length: the loose end rests on the swingarm and the lower run
+ * drops into a deep curve, which is what a chain does once a wheel or a motor is out.
  */
+type Sprocket = { x: number; y: number; r: number };
+type Path = { pts: [number, number][]; seg: number[]; total: number; lower: number; upper: number };
+const FLOOR = 0.036;
+const RESTS: Record<"front" | "rear", Sprocket> = {
+  rear: { x: -0.6, y: 0.368, r: 0.02 },
+  front: { x: -0.215, y: 0.462, r: 0.02 },
+};
+/** Two straight runs and two wraps, each wrap going round the outside of its own sprocket. */
+function chainPath(a: Sprocket, b: Sprocket, sag = 0): Path {
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  const phi = Math.atan2(b.y - a.y, b.x - a.x);
+  const alpha = Math.acos(clamp((a.r - b.r) / d, -1, 1));
+  const on = (ang: number, c: Sprocket): [number, number] => [c.x + Math.cos(ang) * c.r, c.y + Math.sin(ang) * c.r];
+  const n = 14;
+  const [from, to] = [phi + alpha, phi - alpha];
+  const pts: [number, number][] = [on(from, a), on(from, b)];
+  /* The outside of the far sprocket faces away from the near one, which is straight along phi. */
+  for (let i = 1; i < n; i++) pts.push(on(from - (2 * alpha * i) / n, b));
+  pts.push(on(to, b), on(to, a));
+  for (let i = 1; i < n; i++) pts.push(on(to - ((2 * Math.PI - 2 * alpha) * i) / n, a));
+  const mid = (i: number) => pts[i][1] + pts[(i + 1) % pts.length][1];
+  const [lower, upper] = mid(0) < mid(n + 1) ? [0, n + 1] : [n + 1, 0];
+  if (sag) {
+    const [p, q] = [pts[lower], pts[lower + 1]];
+    const curve = Array.from({ length: 23 }, (_, i): [number, number] => {
+      const f = (i + 1) / 24;
+      return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f - sag * 4 * f * (1 - f)];
+    });
+    pts.splice(lower + 1, 0, ...curve);
+  }
+  const seg = pts.map((p, i) => Math.hypot(pts[(i + 1) % pts.length][0] - p[0], pts[(i + 1) % pts.length][1] - p[1]));
+  return { pts, seg, total: seg.reduce((x, y) => x + y, 0), lower, upper };
+}
+
 function buildChain(
   T: Three,
   target: UltraBeeTarget,
-  a: { x: number; y: number; r: number },
-  b: { x: number; y: number; r: number },
+  a: Sprocket,
+  b: Sprocket,
   z: number,
   m: THREE.Material,
   root: THREE.Object3D,
   wheelAngle: () => number,
   slack: { sink: number; kick: number },
 ): void {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const d = Math.hypot(dx, dy);
-  const phi = Math.atan2(dy, dx);
-  const alpha = Math.acos(Math.max(-1, Math.min(1, (a.r - b.r) / d)));
-  const pts: [number, number][] = [];
-  const n = 14;
-  const t1 = [phi + alpha, phi - alpha];
-  const on = (ang: number, c: { x: number; y: number; r: number }): [number, number] => [
-    c.x + Math.cos(ang) * c.r,
-    c.y + Math.sin(ang) * c.r,
-  ];
-  /* Lower run: from the a tangent to the b tangent. */
-  pts.push(on(t1[0], a), on(t1[0], b));
-  /* Wrap around b the far way (through phi + PI). */
-  const bEnd = phi + 2 * Math.PI - t1[1] + t1[0];
-  for (let i = 1; i < n; i++) {
-    const ang = t1[0] + ((bEnd - t1[0]) * i) / n;
-    pts.push([b.x + Math.cos(ang) * b.r, b.y + Math.sin(ang) * b.r]);
-  }
-  pts.push(on(t1[1], b), on(t1[1], a));
-  /* Wrap around a the far way (through phi - PI). */
-  for (let i = 1; i < n; i++) {
-    const ang = t1[1] - ((t1[1] - (t1[0] - 2 * Math.PI)) * i) / n;
-    pts.push([a.x + Math.cos(ang) * a.r, a.y + Math.sin(ang) * a.r]);
-  }
-  /* Segment lengths and total. */
-  const seg: number[] = [];
-  let total = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i];
-    const q = pts[(i + 1) % pts.length];
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    seg.push(l);
-    total += l;
-  }
+  const path = chainPath(a, b);
+  const { total, lower, upper } = path;
+  /** The same length of chain with one end let go, worked out the first time it is needed. */
+  const loose: Partial<Record<"front" | "rear", Path>> = {};
+  const looseEnd = (end: "front" | "rear"): Path => {
+    if (loose[end]) return loose[end];
+    const make = (sag: number) => (end === "rear" ? chainPath(a, RESTS.rear, sag) : chainPath(RESTS.front, b, sag));
+    let [lo, hi] = [0.001, 0.6];
+    for (let i = 0; i < 24; i++) {
+      const sag = (lo + hi) / 2;
+      if (make(sag).total < total) lo = sag;
+      else hi = sag;
+    }
+    return (loose[end] = make(lo));
+  };
   /* 520 chain: 15.9 mm pitch, wide outer links alternating with narrow inner ones. */
   const count = 2 * Math.max(8, Math.round(total / 0.0159 / 2));
   const geo = new T.CylinderGeometry(0.0062, 0.0062, 0.013, 8);
@@ -985,52 +1003,60 @@ function buildChain(
   const pos = new T.Vector3();
   const wide = new T.Vector3(1, 1, 1);
   const narrow = new T.Vector3(1, 0.8, 0.62);
-  /* Whichever long run sits lower is the slack side. */
-  const [runA, runB] = [0, n];
-  const mid = (i: number) => pts[i][1] + pts[(i + 1) % pts.length][1];
-  const [lower, upper] = mid(runA) < mid(runB) ? [runA, runB] : [runB, runA];
   const REST = 0.017;
   let sag = REST;
-  const place = (travel: number) => {
+  let whip = 0;
+  /** Where every link sits along a path. `runs` adds the small moving sag of the two long runs. */
+  const lay = (p: Path, shift: number, runs: boolean): [number, number, number][] => {
+    const out: [number, number, number][] = [];
     let si = 0;
     let acc = 0;
+    for (let i = 0; i < count; i++) {
+      const s = ((i * p.total) / count + shift) % p.total;
+      if (s < acc) si = acc = 0;
+      while (si < p.seg.length - 1 && s > acc + p.seg[si]) acc += p.seg[si++];
+      const from = p.pts[si];
+      const to = p.pts[(si + 1) % p.pts.length];
+      const f = p.seg[si] > 0 ? (s - acc) / p.seg[si] : 0;
+      /* Only the two long runs hang. The upper one is under pull, so it moves less and later. */
+      const hang = !runs ? 0 : si === lower ? sag : si === upper ? sag * 0.35 - whip * 0.9 : 0;
+      out.push([
+        from[0] + (to[0] - from[0]) * f,
+        from[1] + (to[1] - from[1]) * f - hang * 4 * f * (1 - f),
+        Math.atan2(to[1] - from[1] - hang * 4 * (1 - 2 * f), to[0] - from[0]),
+      ]);
+    }
+    return out;
+  };
+  const place = (travel: number, off: number) => {
     /* Moving by whole link pairs changes nothing visible, so wrap there and keep each
        instance a fixed inner or outer link. */
     const step = total / count;
     const shift = ((travel % (2 * step)) + 2 * step) % (2 * step);
-    for (let i = 0; i < count; i++) {
-      let s = i * step + shift;
-      if (s >= total) {
-        s -= total;
-        si = 0;
-        acc = 0;
+    const spots = lay(path, shift, true);
+    const free = off > 0 ? lay(looseEnd(mesh.userData.off === "front" ? "front" : "rear"), shift, false) : null;
+    spots.forEach(([x, y, turn], i) => {
+      if (free) {
+        const [fx, fy, ft] = free[i];
+        x += (fx - x) * off;
+        /* What is too long to hang lies on the floor. */
+        y += (Math.max(FLOOR, fy) - y) * off;
+        turn += Math.atan2(Math.sin(ft - turn), Math.cos(ft - turn)) * off;
       }
-      while (si < seg.length - 1 && s > acc + seg[si]) {
-        acc += seg[si];
-        si++;
-      }
-      const p = pts[si];
-      const q = pts[(si + 1) % pts.length];
-      const f = seg[si] > 0 ? (s - acc) / seg[si] : 0;
-      /* Only the two long runs hang. The upper one is under pull, so it moves less and later. */
-      const hang = si === lower ? sag : si === upper ? sag * 0.35 - whip * 0.9 : 0;
-      const drop = hang * 4 * f * (1 - f);
-      pos.set(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f - drop, z);
-      euler.set(0, 0, Math.atan2(q[1] - p[1] - hang * 4 * (1 - 2 * f), q[0] - p[0]));
-      quat.setFromEuler(euler);
-      mat4.compose(pos, quat, i % 2 ? narrow : wide);
+      mat4.compose(pos.set(x, y, z), quat.setFromEuler(euler.set(0, 0, turn)), i % 2 ? narrow : wide);
       mesh.setMatrixAt(i, mat4);
-    }
+    });
     mesh.instanceMatrix.needsUpdate = true;
   };
   let shown = wheelAngle();
   let sunk = 0;
-  let whip = 0;
   let whipV = 0;
   let clock = 0;
-  place(CHAIN_DIR * shown * b.r);
+  let hung = 0;
+  place(CHAIN_DIR * shown * b.r, 0);
   mesh.onBeforeRender = () => {
     const now = wheelAngle();
+    const off = (mesh.userData.hang as number | undefined) ?? 0;
     const t = performance.now() / 1000;
     const dt = Math.min(0.04, t - clock);
     clock = t;
@@ -1039,13 +1065,14 @@ function buildChain(
     slack.kick = 0;
     whip = clamp(whip + whipV * dt, -0.03, 0.03);
     if (Math.abs(whip) < 0.0002 && Math.abs(whipV) < 0.01) whip = whipV = 0;
-    if (now === shown && slack.sink === sunk && whip === 0 && sag === REST) return;
+    if (now === shown && slack.sink === sunk && whip === 0 && sag === REST && off === hung) return;
     /* The chain hangs loosest with the wheel at rest and pulls tight as the suspension sinks. */
     const spin = Math.min(1, Math.abs(now - shown) * 3);
     sunk = slack.sink;
     sag = REST - Math.min(REST * 0.75, sunk * 0.14) + whip + spin * 0.0025 * Math.sin(t * 46);
     shown = now;
-    place(CHAIN_DIR * now * b.r);
+    hung = off;
+    place(CHAIN_DIR * now * b.r, off);
   };
   root.add(mesh);
 }

@@ -16,7 +16,8 @@
  * the front end steers about Y through `frontSteer`.
  */
 import type * as THREE from "three";
-import { FRAME_SCALE, onFrame, startUltraBeeUpgrade, type UltraBeeControls } from "./ultraBee";
+import { FRAME_SCALE, onFrame, startUltraBeeUpgrade, UB_WHEEL_Y, type UltraBeeControls } from "./ultraBee";
+import { wheelFit, type WheelFit } from "./wheels";
 import { BUILD_DEFAULTS, planBuild, type BuildChoices, type BuildPlan } from "../../lib/buildModel";
 import {
   bikeColors,
@@ -90,6 +91,9 @@ export interface BuiltBike {
   frontAxleX: number;
   /** Rolling radius of the tires in metres. */
   wheelRadius: number;
+  frontRadius: number;
+  /** Rim and tire sizes of the real assembly, or null on the drawn frames. */
+  fits: { front: WheelFit; rear: WheelFit } | null;
   choices: BuildChoices;
   frame: FrameChoice;
   tread: TireTreadChoice;
@@ -940,8 +944,18 @@ export function buildBikeModel(
      ultraBee.ts) once its GLB arrives. The other frames stay distinct builds. */
   let ready: Promise<void> = Promise.resolve();
   const size = frame.id === "dirt" ? FRAME_SCALE : 1;
+  let fits: { front: WheelFit; rear: WheelFit } | null = null;
   if (frame.id === "dirt") {
     onFrame(root);
+    /* The bike sits on its wheels: small ones drop it, different ones tip it. */
+    const [front, rear] = [wheelFit(plan.frontWheel ?? plan.wheel), wheelFit(plan.wheel)];
+    const half = frontX * size;
+    const hub = UB_WHEEL_Y * FRAME_SCALE;
+    const turn = Math.asin(clamp((front.radius - rear.radius) / (2 * half), -0.3, 0.3));
+    root.userData.stance = { y: (front.radius + rear.radius) / 2 - Math.cos(turn) * hub, turn, flat: root.position.y };
+    root.position.y = root.userData.stance.y;
+    root.rotation.z = turn;
+    fits = { front, rear };
     const palette = paletteOf(plan, color);
     if (opts.paint !== undefined) palette.frame = opts.paint;
     ready = startUltraBeeUpgrade({
@@ -991,9 +1005,12 @@ export function buildBikeModel(
     },
     setDisplay: (mph: number) => controls?.setDisplay(mph),
     setTail: (bend: number, reach: number) => controls?.setTail(bend, reach),
-    rearAxleX: rearX * size,
-    frontAxleX: frontX * size,
-    wheelRadius: wheelY,
+    /* Tipping onto a different front wheel carries both axles along a little. */
+    rearAxleX: rearX * size * Math.cos(root.rotation.z) - (fits ? UB_WHEEL_Y * FRAME_SCALE * Math.sin(root.rotation.z) : 0),
+    frontAxleX: frontX * size * Math.cos(root.rotation.z) - (fits ? UB_WHEEL_Y * FRAME_SCALE * Math.sin(root.rotation.z) : 0),
+    wheelRadius: fits?.rear.radius ?? wheelY,
+    frontRadius: fits?.front.radius ?? wheelY,
+    fits,
     choices,
     frame,
     tread,

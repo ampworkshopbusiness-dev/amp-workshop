@@ -33,7 +33,8 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
   let gone = false;
   type Draw = { mesh: THREE.InstancedMesh; role: Role };
   const draws: Draw[][] = bikes.map(() => []);
-  const axles = { front: new T.Vector3(0.635, 0.3175, 0), rear: new T.Vector3(-0.635, 0.3175, 0) };
+  /* Each design rolls on its own wheel size. */
+  const axles = bikes.map(() => ({ front: new T.Vector3(0.635, 0.3175, 0), rear: new T.Vector3(-0.635, 0.3175, 0) }));
   const off = new T.Matrix4().makeScale(0, 0, 0);
 
   const mats = new Set<THREE.Material>();
@@ -55,7 +56,7 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
     built.root.updateMatrixWorld(true);
     const inv = { body: new T.Matrix4(), front: new T.Matrix4(), rear: new T.Matrix4() };
     for (const [role, wheel] of [["front", built.frontWheel], ["rear", built.rearWheel]] as const) {
-      const hub = axles[role].setFromMatrixPosition(wheel.matrixWorld);
+      const hub = axles[design][role].setFromMatrixPosition(wheel.matrixWorld);
       inv[role].makeTranslation(-hub.x, -hub.y, -hub.z);
     }
     const plain: Record<Role, { p: number[]; n: number[]; c: number[]; i: number[] }> = {
@@ -161,8 +162,8 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
         if (!at) mesh.setMatrixAt(slot, off);
         else if (role === "body") mesh.setMatrixAt(slot, at);
         else {
-          const hub = axles[role];
-          m.makeTranslation(hub.x, hub.y, hub.z).multiply(turn.makeRotationZ(spin));
+          const hub = axles[design][role];
+          m.makeTranslation(hub.x, hub.y, hub.z).multiply(turn.makeRotationZ((spin * 0.3175) / hub.y));
           mesh.setMatrixAt(slot, m.premultiply(at));
         }
       }

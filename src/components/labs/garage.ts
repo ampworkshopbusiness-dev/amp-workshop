@@ -9,13 +9,13 @@
  * part is off, so nothing here needs to know how a motor or a tire is built.
  */
 import type * as THREE from "three";
-import { framePoint, onFrame } from "./ultraBee";
+import { onFrame } from "./ultraBee";
 import type { BuildChoices } from "../../lib/buildModel";
 
 type Three = typeof import("three");
 
 export type SwapKind =
-  | "motor" | "controller" | "battery" | "sprocket" | "tires" | "light" | "plate" | "seat" | "brakes" | "suspension" | "paint";
+  | "motor" | "controller" | "battery" | "sprocket" | "tires" | "light" | "plate" | "seat" | "brakes" | "suspension" | "shock" | "paint";
 export type SwapStep = "loosen" | "remove" | "scan" | "fit" | "lock";
 export const SWAP_STEPS: SwapStep[] = ["loosen", "remove", "scan", "fit", "lock"];
 
@@ -40,6 +40,7 @@ const FIELDS: [SwapKind, (keyof BuildChoices)[]][] = [
   ["seat", ["seatId"]],
   ["brakes", ["brakeId"]],
   ["suspension", ["suspId", "valvingId"]],
+  ["shock", ["rearShockId"]],
   ["paint", ["colorId", "skinId", "frameFinishId", "wheelFinishId", "rimColorId", "spokeColorId"]],
 ];
 
@@ -70,6 +71,8 @@ export function shotOf(kind: SwapKind, hub: boolean): Shot {
       return { at: [0.76, 0.36, -0.05], yaw: 2.7, pitch: 0.13, zoom: 0.68 };
     case "suspension":
       return { at: [0.4, 0.52, 0], yaw: 0.62, pitch: 0.12, zoom: 0.92 };
+    case "shock":
+      return { at: [-0.14, 0.6, 0.05], yaw: 0.35, pitch: 0.16, zoom: 0.46 };
     default:
       return { ...HOME, yaw: 0.8, zoom: 0.94 };
   }
@@ -81,6 +84,8 @@ interface Move {
   of: RegExp;
   path: Vec[];
   when: [number, number];
+  /** For the chain: which sprocket it comes off. It goes slack as it moves. */
+  off?: "front" | "rear";
 }
 interface Recipe {
   /** The part that is new. It is what gets drawn and printed. */
@@ -121,12 +126,12 @@ const rearOff = (a: number, b: number): Move[] => {
   return [
     { of: /^ub_axle_r_nut$/, path: [[0, 0, -0.16]], when: [at(0), at(0.28)] },
     { of: /^ub_axle_r_pin$/, path: [[0, 0, 0.36]], when: [at(0.12), at(0.5)] },
-    { of: CHAIN, path: [[0, 0, 0.06], [0.04, -0.07, 0.07]], when: [at(0.4), at(0.65)] },
+    { of: CHAIN, path: [[0, 0, 0.044]], when: [at(0.4), at(0.62)], off: "rear" },
     { of: /^ub_wheel_rear$/, path: [[-0.14, -0.004, 0], [-0.46, -0.004, 0]], when: [at(0.6), at(1)] },
   ];
 };
 
-function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean): Recipe | null {
+function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean, resized = false): Recipe | null {
   const z: Vec = [0, 0, 1];
   const x: Vec = [1, 0, 0];
   switch (kind) {
@@ -149,7 +154,7 @@ function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean): Recipe | null
             body: /^ub_(motor$|motor_fin|motor_terminal|hub_motor$|cable_phase)/,
             moves: [
               { of: /^ub_(motor_cover|motor_bolts|hub_motor_cap)$/, path: [[0, 0, 0.12], [0.3, 0.06, 0.34]], when: [0, 0.36] },
-              { of: CHAIN, path: [[0, 0, 0.06], [-0.04, -0.06, 0.07]], when: [0.3, 0.52] },
+              { of: CHAIN, path: [[0, 0, 0.044]], when: [0.3, 0.5], off: "front" },
               { of: /^ub_sprocket_drive$/, path: [[0, 0, 0.2]], when: [0.42, 0.68] },
               { of: /^ub_(motor$|motor_fin|motor_terminal|hub_motor$|cable_phase)/, path: [[0, -0.03, 0], [0, -0.03, 0.46]], when: [0.6, 1] },
             ],
@@ -170,25 +175,27 @@ function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean): Recipe | null
       return {
         body: /^ub_battery$/,
         moves: [
-          { of: COVER, path: [[-0.04, 0.12, 0], [-0.3, 0.56, -0.1]], when: [0, 0.5] },
-          { of: /^ub_battery$/, path: [[0, 0.46, 0]], when: [0.42, 1] },
+          { of: COVER, path: [[-0.04, 0.12, 0], [-0.42, 0.5, -0.12]], when: [0, 0.34] },
+          /* Unplugged first, then the whole pack comes straight up out of the frame. */
+          { of: /^ub_cable_power/, path: [[-0.03, 0.05, 0.02]], when: [0.3, 0.44] },
+          { of: /^ub_battery$/, path: [[0, 0.44, 0], [0.12, 0.5, 0.34]], when: [0.42, 1] },
         ],
-        secs: 1.6, screws: TANK, axis: z,
+        secs: 2.2, screws: TANK, axis: z,
       };
     case "sprocket":
       return {
-        body: /^ub_(sprocket_r|sprocket_drive|chain)$/,
+        body: /^ub_sprocket_r$/,
         moves: [
           ...rearOff(0, 0.7),
           { of: /^ub_sprocket_r$/, path: [[0, 0, 0.3]], when: [0.72, 1] },
-          { of: /^ub_sprocket_drive$/, path: [[0, 0, 0.2]], when: [0.7, 0.95] },
         ],
         secs: 2.6, stand: true, screws: circle(REAR[0], REAR[1], 0.047, 0.088, 5), axis: z,
       };
     case "tires":
       return {
-        body: /^ub_tire/,
-        moves: [...frontOff(0, 0.6), ...rearOff(0.08, 0.7), { of: /^ub_tire/, path: [[0, 0, 0.4]], when: [0.72, 1] }],
+        /* Another size means another rim: the whole wheel is new, not just the rubber. */
+        body: resized ? /^ub_(tire|rim_|spokes_)/ : /^ub_tire/,
+        moves: [...frontOff(0, 0.6), ...rearOff(0.08, 0.7), { of: resized ? /^ub_(tire|rim_|spokes_)/ : /^ub_tire/, path: [[0, 0, 0.4]], when: [0.72, 1] }],
         secs: 2.8, stand: true, screws: [[0.655, 0.345, 0.112], [-0.707, 0.3175, 0.108]], axis: z,
       };
     case "light":
@@ -217,9 +224,16 @@ function recipe(kind: SwapKind, hub: boolean, stockLamp: boolean): Recipe | null
         ],
         secs: 3, stand: true, screws: [[0.52, 0.335, -0.085], [0.555, 0.385, -0.085], ...circle(0.635, REAR[1], 0.032, -0.07, 4)], axis: [0, 0, -1],
       };
+    case "shock":
+      /* Top and bottom bolts out, then it slides out sideways past the frame. */
+      return {
+        body: /^ub_shock_unit$/,
+        moves: [{ of: /^ub_shock_unit$/, path: [[0, 0, 0.16], [-0.02, 0.05, 0.4]], when: [0, 1] }],
+        secs: 1.5, stand: true, screws: [[-0.07, 0.705, 0.06], [-0.19, 0.5, 0.06]], axis: z,
+      };
     case "suspension":
       return {
-        body: /^ub_(fork_(outer|cap|stanchion|guard|foot)|shock_)/,
+        body: /^ub_(fork_(outer|cap|stanchion|guard|foot)|shock_unit$)/,
         moves: [
           ...frontOff(0, 0.5),
           /* The legs drop out of the clamps along their own angle; the shock slides out sideways. */
@@ -273,7 +287,7 @@ interface Piece {
 
 export interface Garage {
   /** Begin. Both bikes must be in the scene; `next` stays hidden until the part is off. */
-  start(prev: THREE.Object3D, next: THREE.Object3D, kind: SwapKind, wasHub: boolean, isHub: boolean, stockLamp: boolean): void;
+  start(prev: THREE.Object3D, next: THREE.Object3D, kind: SwapKind, wasHub: boolean, isHub: boolean, stockLamp: boolean, resized: boolean): void;
   /** A setting change: the part is lit and scanned where it sits, nothing comes off. */
   scan(root: THREE.Object3D, kind: SwapKind, hub: boolean): void;
   busy(): boolean;
@@ -374,6 +388,25 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
     cradle[1].position.y = top - 0.007;
   };
   fxRoot.add(stand);
+  let prev: THREE.Object3D | null = null;
+  let next: THREE.Object3D | null = null;
+  /**
+   * Bikes on other wheel sizes sit lower or higher, and the stand holds them all at one height.
+   * The screws follow whichever bike is on show.
+   */
+  const lift = (k: number) => {
+    for (const root of [prev, next]) {
+      const s = root?.userData.stance as { y: number; turn: number; flat: number } | undefined;
+      if (!root || !s) continue;
+      root.position.y = s.y + (s.flat - s.y) * k;
+      root.rotation.z = s.turn * (1 - k);
+      if (!root.visible) continue;
+      boltRoot.position.y = root.position.y;
+      boltRoot.rotation.z = root.rotation.z;
+    }
+    boltRoot.updateMatrixWorld(true);
+  };
+  const boltAt = (x: number, y: number, z: number) => boltRoot.localToWorld(new T.Vector3(x, y, z));
 
   const holoMat = new T.LineBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   let holos: { line: THREE.LineSegments; of: THREE.Object3D }[] = [];
@@ -387,8 +420,6 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
   let last: SwapStep | null = null;
   let plan: Recipe | null = null;
   let planOut: Recipe | null = null;
-  let prev: THREE.Object3D | null = null;
-  let next: THREE.Object3D | null = null;
   let scanOnly = false;
   let didTrade = false;
   let tradeSeen = true;
@@ -420,11 +451,14 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
   const pose = (r: Recipe, work: Piece[][], u: number, back: boolean) => {
     let moving = 0;
     work.forEach((list, i) => {
-      const { path, when } = r.moves[i];
+      const { path, when, off: end } = r.moves[i];
       const k = span(u, when);
       if (back ? k < 1 : k > 0) moving++;
       const [x, y, z] = along(path, inOut(k));
-      for (const p of list) p.o.position.copy(p.home).add(off.set(x, y, z).applyQuaternion(p.spin));
+      for (const p of list) {
+        p.o.position.copy(p.home).add(off.set(x, y, z).applyQuaternion(p.spin));
+        if (end) (p.o.userData.off = end), (p.o.userData.hang = inOut(k));
+      }
     });
     /* A sound as each piece starts to move. */
     if (moving > started) onMove(back);
@@ -493,7 +527,7 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
   const burst = (at: THREE.Vector3) => {
     sparked = true;
     for (let i = 0; i < SPARKS; i++) {
-      const src = plan && plan.screws.length ? framePoint(plan.screws[i % plan.screws.length]) : [at.x, at.y, at.z];
+      const src = plan && plan.screws.length ? boltAt(...plan.screws[i % plan.screws.length]).toArray() : [at.x, at.y, at.z];
       sparkPos.set(src, i * 3);
       const a = Math.random() * Math.PI * 2;
       const v = 0.25 + Math.random() * 0.9;
@@ -504,8 +538,12 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
 
   const end = () => {
     if (!didTrade) trade();
-    for (const list of workNew) for (const p of list) p.o.position.copy(p.home);
+    for (const list of workNew) for (const p of list) {
+      p.o.position.copy(p.home);
+      p.o.userData.hang = 0;
+    }
     raise(0);
+    lift(0);
     unclip();
     dropHolos();
     fxRoot.visible = false;
@@ -521,7 +559,7 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
       if (!s) return;
       const k = clamp01(outK * 1.5 - (i / r.screws.length) * 0.5);
       b.position.set(s[0] + r.axis[0] * k * 0.2, s[1] + r.axis[1] * k * 0.2 + Math.sin(k * Math.PI) * 0.015, s[2] + r.axis[2] * k * 0.2);
-      face.set(...framePoint([b.position.x, b.position.y, b.position.z])).add(off.set(...r.axis));
+      face.copy(boltAt(b.position.x, b.position.y, b.position.z)).add(off.set(...r.axis));
       b.lookAt(face);
       b.rotateZ(k * 26);
       b.scale.setScalar(k > 0.92 ? (1 - k) / 0.08 : 1);
@@ -556,11 +594,11 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
       tradeSeen = true;
       return true;
     },
-    start(a, b, what, wasHub, isHub, stockLamp) {
+    start(a, b, what, wasHub, isHub, stockLamp, resized) {
       prev = a;
       next = b;
-      planOut = recipe(what, wasHub, stockLamp);
-      plan = recipe(what, isHub, stockLamp);
+      planOut = recipe(what, wasHub, stockLamp, resized);
+      plan = recipe(what, isHub, stockLamp, resized);
       scanOnly = didTrade = false;
       sparked = false;
       last = null;
@@ -659,7 +697,9 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
       const reach = Math.max(size.x, size.y, 0.12) / 0.4;
       rings.scale.setScalar(Math.min(1.7, reach + 0.12) * (1.7 - 0.7 * ringIn + ringOut * 0.5));
       lineMat.opacity = 0.62 * ringIn * (1 - ringOut);
-      raise((didTrade ? plan : planOut).stand ? inOut(Math.min(span(t, [0.35, T_OFF + 0.1]), 1 - span(t, [inEnd, inEnd + 0.5]))) : 0);
+      const up = (didTrade ? plan : planOut).stand ? inOut(Math.min(span(t, [0.2, T_OFF]), 1 - span(t, [inEnd, inEnd + 0.5]))) : 0;
+      raise(up);
+      lift(up);
 
       if (!didTrade) {
         placeBolts(planOut, inOut(span(t, T_SCREW)), t > 0.3);

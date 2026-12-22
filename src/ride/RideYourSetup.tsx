@@ -925,7 +925,9 @@ function Ride({
       tilt.add(modelRoot);
       const REAR_ABS = -built.rearAxleX;
       const WHEEL_R = built.wheelRadius;
-      tilt.position.set(0, 0, -REAR_ABS);
+      /* The bike tips about its rear axle, so the back tire stays on the road in a wheelie. */
+      pitchNode.position.y = WHEEL_R;
+      tilt.position.set(0, -WHEEL_R, -REAR_ABS);
       const rearWheel = built.rearWheel;
       const frontWheel = built.frontWheel;
       const frontSteer = built.frontSteer;
@@ -2366,7 +2368,7 @@ function Ride({
         /* Red on the meter: the fender comes down and drags, and the road sets it alight. */
         const scraping = wheeliePitch > WHEELIE_SCRAPE && vert.grounded && !crashing;
         const reach = clampNum((wheeliePitch - WHEELIE_SCRAPE + 0.1) / 0.1, 0, 1);
-        built.setTail(reach > 0 ? reach * tailBend(pitchNode.rotation.x, sinkR - 0.02) : 0, reach);
+        built.setTail(reach > 0 ? reach * tailBend(pitchNode.rotation.x, sinkR - 0.02, WHEEL_R) : 0, reach);
         if (scraping) {
           state.speedMps = Math.max(0, state.speedMps - SCRAPE_DRAG * dt);
           bikeRoot.updateMatrixWorld(true);
@@ -2383,7 +2385,7 @@ function Ride({
         host.dataset.scrape = scraping ? "1" : "0";
         /* A locked wheel does not turn. */
         wheelSpin -= ((burnoutNow ? 36 : skidding ? 0 : s) * dt) / WHEEL_R;
-        frontSpin -= (s * dt) / WHEEL_R;
+        frontSpin -= (s * dt) / built.frontRadius;
         rearWheel.rotation.z = wheelSpin;
         frontWheel.rotation.z = frontSpin;
         /* In a slide the front wheel stays pointed where the bike is actually going. */

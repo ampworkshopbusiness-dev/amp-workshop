@@ -20,7 +20,7 @@ export type DistanceId = (typeof DISTANCES)[number]["id"];
 export const metersOf = (id: DistanceId): number => (DISTANCES.find((d) => d.id === id) ?? DISTANCES[1]).meters;
 
 export const RIVAL_MIN_MPH = 100;
-export const RIVAL_MAX_MPH = 500;
+export const RIVAL_MAX_MPH = 170;
 
 export interface DragRival {
   topMph: number;
@@ -37,7 +37,7 @@ export interface DragRival {
   down: number;
 }
 
-/** A new opponent every race: any top speed from 100 to 500 mph, and now and then a mistake. */
+/** A new opponent every race: any top speed from 100 to 170 mph, and now and then a mistake. */
 export function newDragRival(meters: number, random: () => number = Math.random): DragRival {
   const topMph = Math.round(RIVAL_MIN_MPH + random() * (RIVAL_MAX_MPH - RIVAL_MIN_MPH));
   const luck = random();

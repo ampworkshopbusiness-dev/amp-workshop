@@ -192,7 +192,7 @@ for (let i = 0; i < 40; i++) {
   const foe = D.newDragRival(402.34, rnd);
   let t = 0;
   while (t < 60 && foe.finish === null && !(foe.down && foe.speed === 0)) D.stepDragRival(foe, 402.34, (t += 1 / 60), 1 / 60);
-  if (foe.topMph < 100 || foe.topMph > 500 || t >= 60) ok(false, `strip opponent ${foe.topMph} mph ${foe.mistake} got stuck`);
+  if (foe.topMph < 100 || foe.topMph > 170 || t >= 60) ok(false, `strip opponent ${foe.topMph} mph ${foe.mistake} got stuck`);
 }
 ok(true, "40 strip opponents finish or crash");
 /* Locked-wheel slide. */
