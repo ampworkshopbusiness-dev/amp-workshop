@@ -44,7 +44,7 @@ export interface BikePalette {
 const paletteOf = (plan: BuildPlan, color: BikeColorChoice): BikePalette => ({
   frame: color.frame,
   trim: color.trim,
-  battery: batteryColor(plan),
+  battery: BATTERY_CASE,
   motor: motorColor(plan.kit.brand, plan.kit.kind),
   controller: ctrlColor(plan.ctrl.brand),
   fork: 0x8d97a6,
@@ -55,7 +55,7 @@ export const motorFinish = (brand: string, kind: string): number => motorColor(b
 /** Brand finish for a controller (reused by the Tune for Speed motor drawing). */
 export const controllerFinish = (brand: string): number => ctrlColor(brand);
 
-/** Colours for a build's parts, including brands for battery, motor and controller. */
+/** Colours for a build's parts, including brands for motor and controller. */
 export function bikePalette(choicesIn?: BuildChoices): BikePalette {
   const { plan, color } = resolveBikeParts(choicesIn);
   return paletteOf(plan, color);
@@ -122,25 +122,8 @@ export function resolveBikeParts(choicesIn?: BuildChoices): {
 
 /* ---------------------------------------------------------------- design tables */
 
-const BATTERY_BRAND_COLORS: [RegExp, number][] = [
-  [/chi/i, 0x24503f],
-  [/amorge/i, 0x8f2c26],
-  [/ewatt/i, 0x2a5590],
-  [/nbpower/i, 0xb2601c],
-  [/sur-?ron/i, 0x2f353d],
-  [/electron/i, 0x1f5f66],
-  [/e&co/i, 0x4a3d6b],
-  [/ventus|yozma|stomp|dhs|asi/i, 0x3d4654],
-];
-
-const batteryColor = (plan: BuildPlan): number => {
-  const named = plan.pack.name ?? "";
-  for (const [re, hex] of BATTERY_BRAND_COLORS) if (re.test(named)) return hex;
-  if (plan.pack.volts >= 80) return 0x46335f;
-  if (plan.pack.volts >= 68) return 0x5a3a1f;
-  if (plan.pack.volts >= 56) return 0x1f4f4a;
-  return 0x2a3f5a;
-};
+/** Every pack has a black case; the brand is lettered on it (see bikeTextures.ts). */
+const BATTERY_CASE = 0x15181c;
 
 const MOTOR_BRAND_COLORS: [RegExp, number][] = [
   [/ebmx/i, 0xb45f2a],
@@ -369,7 +352,7 @@ export function buildBikeModel(
   const rimMat = track(mats.accent("accent", "wheels", { metalness: 0.5, roughness: 0.32, emissiveIntensity: 0.2 }));
   const chainMat = track(mats.solid("wheels", 0x2b3038, { metalness: 0.55, roughness: 0.45 }));
   const discMat = track(mats.solid("wheels", 0xc3ccd8, { metalness: 0.85, roughness: 0.28 }));
-  const batteryMat = track(mats.solid("battery", batteryColor(plan), { metalness: 0.4, roughness: 0.42 }));
+  const batteryMat = track(mats.solid("battery", BATTERY_CASE, { metalness: 0.4, roughness: 0.42 }));
   const batteryTrim = track(mats.accent("accent", "battery", { metalness: 0.3, roughness: 0.36, emissiveIntensity: 0.28 }));
   const motorMat = track(mats.solid("motor", motorColor(kit.brand, kit.kind), { metalness: 0.5, roughness: 0.38 }));
   const motorTrim = track(mats.accent("accent", "motor", { metalness: 0.4, roughness: 0.34, emissiveIntensity: 0.28 }));

@@ -34,8 +34,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import type { BufferAttribute, Material, Mesh, Vector3 as ThreeVector3, WebGLRenderer } from "three";
+import type { BufferAttribute, Material, Mesh, Side, Texture, Vector3 as ThreeVector3, WebGLRenderer } from "three";
 import type { BuildChoices } from "../lib/buildModel";
+import { headlightBeam } from "../data/cosmetics";
 import {
   BRAKE_SETUP_ORDER,
   BRAKE_SETUPS,
@@ -530,9 +531,12 @@ export default function RideYourSetup({
       const sun = new T.DirectionalLight(0xffffff, 1.85);
       sun.position.set(-8, 16, 6);
       scene.add(sun);
-      /* Bike headlamp: gives the road, ramps and obstacles a readable pool of light at night. */
-      const headLight = new T.PointLight(0xfff1cf, 2.6, 34, 1.3);
-      scene.add(headLight);
+      /* Bike headlamp: a real beam in the build's lamp shape and lens color, plus a soft pool
+         around the front wheel so the road beside the bike never goes black. */
+      const beam = headlightBeam(choices);
+      const headLight = new T.PointLight(beam.color, 2.6, 34, 1.3);
+      const headBeam = new T.SpotLight(beam.color, 0, beam.reach, beam.angle, 0.55, 1.1);
+      scene.add(headLight, headBeam, headBeam.target);
 
       /* The city module is loaded on demand, so normal pages never fetch or build it. */
       const accent = accentColor();
@@ -629,13 +633,20 @@ export default function RideYourSetup({
       /* The shared bike model: same geometry and asset mapping as the builder. */
       const gameMats = new Map<string, Material>();
       const matFactory: BikeMatFactory = {
-        solid(part, hex) {
+        solid(part, hex, opts) {
           /* One material per part and colour: two parts that happen to share a colour
              still keep separate materials, so recolouring one never touches another. */
-          const key = `s:${part}:${hex}`;
+          const o = (opts ?? {}) as { map?: Texture; transparent?: boolean; opacity?: number; depthWrite?: boolean; emissive?: number; emissiveIntensity?: number; side?: Side };
+          const key = `s:${part}:${hex}:${o.map?.uuid ?? ""}:${o.opacity ?? 1}:${o.emissive ?? 0}:${o.side ?? 0}`;
           let m = gameMats.get(key);
           if (!m) {
-            m = new T.MeshLambertMaterial({ color: hex });
+            m = new T.MeshLambertMaterial({
+              color: hex,
+              map: o.map ?? null,
+              side: o.side ?? T.FrontSide,
+              ...(o.transparent ? { transparent: true, opacity: o.opacity, depthWrite: o.depthWrite } : null),
+              ...(o.emissive ? { emissive: o.emissive, emissiveIntensity: o.emissiveIntensity } : null),
+            });
             gameMats.set(key, m);
           }
           return m;
@@ -1717,7 +1728,10 @@ export default function RideYourSetup({
           world.setDaylight(day);
         }
         headLight.position.set(next.x + fx * 3.4, vert.y + 1.35, next.z + fz * 3.4);
-        headLight.intensity = day ? 0 : 2.6;
+        headLight.intensity = day ? 0 : 1.6;
+        headBeam.position.set(next.x + fx * 0.9, vert.y + 1.25, next.z + fz * 0.9);
+        headBeam.target.position.set(next.x + fx * 13, vert.y, next.z + fz * 13);
+        headBeam.intensity = day ? 0 : 230 * beam.power;
 
         /* Audio follows throttle, load, surface and air state. */
         audio.update({

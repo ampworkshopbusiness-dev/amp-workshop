@@ -810,6 +810,28 @@ export const copy = {
         frameColorLockLabel: "Frame colour",
         frameColorLocked: "Frame colour is members-only. This bike uses the default finish.",
         frameColorLockedCta: "See membership",
+        looks: {
+          title: "Looks",
+          note: "These change how the bike looks, never its numbers.",
+          memberTail: "(members)",
+          unlockCta: "Unlock every finish",
+          labels: {
+            lightId: "Headlight",
+            lensId: "Lens color",
+            plateId: "Front fork plate",
+            plateDesignId: "Plate design",
+            seatId: "Seat cover",
+            caseId: "Battery case",
+          },
+          hints: {
+            lightId: "The ride lights the road with the light you pick here.",
+            lensId: "The lens color is also the color of the beam in the ride.",
+            plateId: "The plate bolts to the fork, around the light.",
+            plateDesignId: "Printed designs go on whichever plate you picked.",
+            seatId: "A slip-on cover over the stock seat.",
+            caseId: "The brand of the pack you picked is lettered on the case.",
+          },
+        },
         /** Printed as `prices as of <date>`, with the date from `src/data/builds.ts`. */
         asOfBefore: "prices as of ",
         body:

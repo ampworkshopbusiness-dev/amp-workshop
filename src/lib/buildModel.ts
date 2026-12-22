@@ -59,6 +59,13 @@ export interface BuildChoices {
   treadId?: string;
   /** Frame/body colour finish. Optional for the same reason. */
   colorId?: string;
+  /** Looks-only parts (`src/data/cosmetics.ts`). They never change a figure. */
+  lightId?: string;
+  lensId?: string;
+  plateId?: string;
+  plateDesignId?: string;
+  seatId?: string;
+  caseId?: string;
   series: number;
   ampHours: number;
   cruiseMph: number;

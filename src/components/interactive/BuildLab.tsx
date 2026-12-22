@@ -34,6 +34,18 @@ import { usePrefs } from "../../lib/usePrefs";
 import { PartCompare, PartDetails } from "./PartSelect";
 import { slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
 import { decodeBuild, encodeBuild } from "../../lib/buildShare";
+import {
+  batteryCases,
+  COSMETIC_KEYS,
+  COSMETIC_LISTS,
+  forkPlates,
+  headlights,
+  lensColors,
+  plateDesigns,
+  resolveCosmetics,
+  seatCovers,
+  type Cosmetics,
+} from "../../data/cosmetics";
 import { BuildDeck } from "./BuildDeck";
 
 const VOLT = "var(--volt)";
@@ -101,7 +113,7 @@ function Pick({
   brandColor,
 }: {
   label: string;
-  items: { id: string; label: string; priceUsd?: number; itemColor?: string }[];
+  items: { id: string; label: string; priceUsd?: number; itemColor?: string; disabled?: boolean }[];
   value: string;
   onPick: (id: string) => void;
   spec?: string;
@@ -154,7 +166,7 @@ function Pick({
         style={{ "--lab-accent": accent, color: chosen?.itemColor || undefined } as CSSProperties}
       >
         {items.map((i) => (
-          <option key={i.id} value={i.id} style={{ color: i.itemColor || "var(--text)" }}>
+          <option key={i.id} value={i.id} disabled={i.disabled} style={{ color: i.itemColor || "var(--text)" }}>
             {i.label}
             {i.priceUsd !== undefined ? ` - $${i.priceUsd.toLocaleString("en-US")}` : ""}
           </option>
@@ -507,6 +519,25 @@ export function BuildLab() {
   const [frameId, setFrameId] = useLabField("build", "frameId", "dirt");
   const [treadId, setTreadId] = useLabField("build", "treadId", DEFAULT_TREAD_ID);
   const [colorId, setColorId] = useLabField("build", "colorId", DEFAULT_BIKE_COLOR_ID);
+  /* Looks-only parts. Stored one field each, like every other pick. */
+  const [lightId, setLightId] = useLabField("build", "lightId", headlights[0].id);
+  const [lensId, setLensId] = useLabField("build", "lensId", lensColors[0].id);
+  const [plateId, setPlateId] = useLabField("build", "plateId", forkPlates[0].id);
+  const [plateDesignId, setPlateDesignId] = useLabField("build", "plateDesignId", plateDesigns[0].id);
+  const [seatId, setSeatId] = useLabField("build", "seatId", seatCovers[0].id);
+  const [caseId, setCaseId] = useLabField("build", "caseId", batteryCases[0].id);
+  const setLook: Record<keyof Cosmetics, (id: string) => void> = {
+    lightId: setLightId,
+    lensId: setLensId,
+    plateId: setPlateId,
+    plateDesignId: setPlateDesignId,
+    seatId: setSeatId,
+    caseId: setCaseId,
+  };
+  const looks = useMemo(
+    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId }, unlocked),
+    [lightId, lensId, plateId, plateDesignId, seatId, caseId, unlocked],
+  );
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
@@ -537,6 +568,7 @@ export function BuildLab() {
     setBatteryId(shared.batteryId ?? "");
     setTreadId(shared.treadId);
     setColorId(shared.colorId);
+    for (const k of COSMETIC_KEYS) setLook[k](shared[k]);
     setSeries(shared.series);
     setAmpHours(shared.ampHours);
     setCruiseMph(shared.cruiseMph);
@@ -583,8 +615,9 @@ export function BuildLab() {
       cruiseMph,
       weightLb,
       budgetUsd,
+      ...looks,
     }),
-    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const plan = useMemo(() => planBuild(choices), [choices]);
 
@@ -620,6 +653,7 @@ export function BuildLab() {
     setFrameId("dirt");
     setTreadId(DEFAULT_TREAD_ID);
     setColorId(DEFAULT_BIKE_COLOR_ID);
+    for (const k of COSMETIC_KEYS) setLook[k](COSMETIC_LISTS[k][0].id);
     setSuspId(BUILD_DEFAULTS.suspId);
     setSprocketId(BUILD_DEFAULTS.sprocketId ?? "");
     setSeries(BUILD_DEFAULTS.series);
@@ -1030,6 +1064,37 @@ export function BuildLab() {
               />
             ) : (
               <p className="lab-setnote">{p.sprocketNoChain}</p>
+            )}
+          </Group>
+
+          <Group title={p.looks.title}>
+            <p className="lab-setnote">{p.looks.note}</p>
+            {COSMETIC_KEYS.map((key) => {
+              if (key === "lensId" && looks.lightId !== "baja") return null;
+              const list = COSMETIC_LISTS[key];
+              return (
+                <Pick
+                  key={key}
+                  label={p.looks.labels[key]}
+                  items={list.map((o) => ({
+                    id: o.id,
+                    label: o.member && !unlocked ? `${o.label} ${p.looks.memberTail}` : o.label,
+                    disabled: !!o.member && !unlocked,
+                  }))}
+                  value={looks[key]}
+                  onPick={(id) => {
+                    setLook[key](id);
+                    setRigHighlight(null);
+                  }}
+                  accent={FRAME}
+                  hint={p.looks.hints[key]}
+                />
+              );
+            })}
+            {unlocked ? null : (
+              <Link to="/passes" className="btn btn-ghost">
+                {p.looks.unlockCta}
+              </Link>
             )}
           </Group>
 

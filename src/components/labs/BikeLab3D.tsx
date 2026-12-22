@@ -3,6 +3,7 @@ import type * as THREE from "three";
 import "../../styles/bikelab.css";
 import { hasWebGL } from "../../lib/webgl";
 import { buildBikeModel, type BikeMatFactory } from "./emotoBuild";
+import { COSMETIC_KEYS } from "../../data/cosmetics";
 import type { BuildChoices } from "../../lib/buildModel";
 
 /**
@@ -142,7 +143,8 @@ function mount(
   const bikeMats = new Map<string, THREE.Material>();
   const matFactory: BikeMatFactory = {
     solid(_part, hex, opts) {
-      const key = `s:${hex}:${JSON.stringify(opts ?? {})}`;
+      const { map, ...plain } = (opts ?? {}) as THREE.MeshStandardMaterialParameters;
+      const key = `s:${hex}:${map?.uuid ?? ""}:${JSON.stringify(plain)}`;
       let m = bikeMats.get(key);
       if (!m) {
         m = mat(hex, (opts as THREE.MeshStandardMaterialParameters) ?? {});
@@ -628,7 +630,7 @@ export function BikeLab3D({ quality = "high", className, rideEntry, choices }: B
   const c = choices;
   const buildKey = [
     c?.frameId, c?.wheelId, c?.frontWheelId, c?.treadId, c?.colorId, c?.batteryId,
-    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.suspId,
+    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.suspId, ...COSMETIC_KEYS.map((k) => c?.[k]),
   ].join("|");
 
   const stats = useMemo(() => physics({ throttle, voltage, ah }), [throttle, voltage, ah]);
