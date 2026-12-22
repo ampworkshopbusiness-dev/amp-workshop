@@ -336,10 +336,11 @@ html body .rq-kind[aria-pressed="true"] { border-color: var(--volt); box-shadow:
 .rq-price { font-size: calc(24px * var(--text-scale)); font-weight: 700; }
 
 /* A part the rider has to unlock before riding it. */
-.part-lock { display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid color-mix(in oklab, var(--gold) 45%, transparent); }
+.part-lock { display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent); }
 .part-lock p { margin: 0; font-size: calc(13px * var(--text-scale)); }
 .part-lock p:empty { display: none; }
-.part-lock-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.part-lock-bar { height: 6px; overflow: hidden; border-radius: 3px; background: color-mix(in oklab, currentColor 16%, transparent); }
+.part-lock-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
 .look-dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25); }
 .skin-swatch.is-mist { background: linear-gradient(120deg, #dfe9f3, #8fb4d9, #4c6f9e); }
 .skin-swatch.is-ocean { background: linear-gradient(120deg, #02203f, #0077b6, #00d4d8, #c8fff4); }
@@ -352,3 +353,10 @@ html body .rq-kind[aria-pressed="true"] { border-color: var(--volt); box-shadow:
 .skin-swatch.is-prism { background: linear-gradient(120deg, #ff2d55, #ff9f0a, #ffe600, #32d74b, #0a84ff, #bf5af2); }
 html body .rarity { color: var(--tier); font-size: 12.5px; font-weight: 600; line-height: 1.2; }
 .look-chip .rarity { opacity: 0.95; }
+
+/* The way to a repair, at the end of every page. */
+.book-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; width: min(1120px, calc(100% - 40px)); margin: clamp(48px, 8vw, 88px) auto; padding: 24px 28px; border-radius: 18px; border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent); background: color-mix(in oklab, var(--accent) 9%, var(--bg, #05070a)); }
+.book-strip p { margin: 0; max-width: 52ch; }
+.book-strip .book-strip-title { font-family: var(--font-display, inherit); font-size: calc(26px * var(--text-scale)); font-weight: 700; line-height: 1.15; margin-bottom: 4px; }
+.book-strip-go { display: flex; flex-wrap: wrap; gap: 10px; }
+html.in-garage .book-strip { display: none; }

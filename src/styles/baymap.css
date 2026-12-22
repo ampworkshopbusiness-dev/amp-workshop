@@ -1,0 +1,40 @@
+/* baymap.css — the 3D Bay Area map on the home page. */
+.bmap { min-width: 0; }
+.bmap-frame { position: relative; overflow: hidden; aspect-ratio: 16 / 11; background: #050914; }
+.bmap-frame canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: pan-y; opacity: 0; transition: opacity 700ms; }
+.bmap-frame[data-ready] canvas { opacity: 1; }
+.bmap-frame::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 70px 14px #050914; }
+.bmap-names { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; font-size: 13px; line-height: 1.2; }
+.bmap-names span { position: absolute; left: 0; top: 0; white-space: nowrap; color: #e7eefb; font-weight: 550; text-shadow: 0 0 3px #03060d, 0 0 6px #03060d, 0 1px 2px #03060d; transition: opacity 220ms; will-change: transform; }
+.bmap-names span[data-off] { opacity: 0; }
+.bmap-names [data-kind="town"] { padding-top: 16px; }
+.bmap-names [data-kind="town"]::before { content: ""; position: absolute; left: 50%; top: 5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #8fc4ff; }
+.bmap-names .r1.is-town { font-size: 16px; font-weight: 650; }
+.bmap-names .r3.is-town { font-size: 12px; color: #c3d0e4; }
+.bmap-names .is-water { color: #6fd0f7; font-style: italic; }
+.bmap-names .is-water.r1 { font-size: 15px; }
+.bmap-names .is-peak { color: #d9c9ff; font-size: 12px; }
+.bmap-names .is-peak::before { content: "▲ "; font-size: 9px; }
+.bmap-names :is(.is-I, .is-U, .is-S) { padding: 1px 6px; border-radius: 6px; font: 700 12px/1.35 var(--font-sans); text-shadow: none; }
+.bmap-names .is-I { background: #ff4fa3; color: #25000f; }
+.bmap-names .is-U { background: #ffc53d; color: #221500; }
+.bmap-names .is-S { background: #a293ff; color: #0d0530; }
+.bmap-names .is-base { color: #fff; font: 700 19px/1.1 var(--font-head); text-shadow: 0 0 16px #2f8bff, 0 0 4px #03060d, 0 0 4px #03060d; }
+.bmap-names .is-probe { padding: 4px 12px; border-radius: 10px; background: var(--tone); color: #06120c; font: 700 22px/1.15 var(--font-head); text-shadow: none; box-shadow: 0 0 26px color-mix(in oklab, var(--tone) 60%, transparent); }
+.bmap-ctl { position: absolute; z-index: 2; right: 14px; top: 14px; display: grid; grid-template-columns: repeat(3, 44px); gap: 6px; }
+.bmap-ctl button { min-height: 44px; padding: 0; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 12px; background: rgb(9 13 21 / 0.8); color: #fff; font: 600 16px var(--font-sans); cursor: pointer; transition: background-color 160ms; }
+.bmap-ctl button:hover { background: rgb(40 58 92 / 0.9); }
+.bmap-ctl .is-wide { grid-column: 1 / -1; font-size: 14px; }
+.bmap-hint { position: absolute; z-index: 2; left: 16px; bottom: 14px; margin: 0; padding: 7px 12px; border-radius: 10px; background: rgb(9 13 21 / 0.8); color: #dce8fa; font-size: 14px; pointer-events: none; }
+.bmap-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 14px 20px 4px; list-style: none; color: var(--text-2); font-size: 13.5px; }
+.bmap-key li { display: inline-flex; align-items: center; gap: 7px; }
+.bmap-key li::before { content: ""; width: 18px; height: 4px; border-radius: 2px; background: var(--k); }
+.k-I { --k: #ff4fa3; } .k-U { --k: #ffc53d; } .k-S { --k: #a293ff; } .k-water { --k: #2f9fff; }
+.bmap-key :is(.k-ring, .k-curb)::before { width: 13px; height: 13px; border-radius: 50%; background: none; border: 2px solid var(--k); }
+.k-ring { --k: #7cc4ff; } .k-curb { --k: #ffc53d; }
+@media (max-width: 700px) {
+  .bmap-frame { aspect-ratio: 1 / 1.08; }
+  .bmap-names { font-size: 12px; }
+  .bmap-names .r1.is-town { font-size: 14px; }
+  .bmap-key { padding: 12px 16px 2px; font-size: 13px; }
+}

@@ -1,37 +1,54 @@
 /**
- * The Lab's room: a battery pack on a bench in a dark warehouse, charging and discharging,
- * with the wall behind it covered in screens that plot what the pack is doing.
+ * The Lab's room: a battery on a bench in a dark warehouse, with three live monitors behind it.
+ *
+ * `set()` takes the settings from the panel. A new battery drops onto the bench while the old
+ * one fades, and every monitor redraws from the same figures the panel shows. The Simulation
+ * page uses the same room with the starting settings as its preview.
  */
 import type * as THREE from "three";
+import { copy } from "../../data/copy";
+import { CELLS, cellOf, CHARGES, graphOf, LAB_DEFAULTS, liveAt, POINTS, runLab, type Graph, type GraphId, type LabSettings } from "../../lib/labModel";
 import type { Diorama } from "./scenes";
 
 type Three = typeof import("three");
+export type LabView = "room" | "pack" | "one" | "two" | "big";
 
-export function createLabRoom(T: Three): Diorama {
+const TONES = { blue: "#35c8ff", pink: "#ff5fae", green: "#2effa4", ink: "#e8f1ff", red: "#ff5a6b", amber: "#ffc53d" } as const;
+
+/** What the camera frames in each view: a point, and how much around it has to fit. */
+const VIEWS: Record<LabView, { at: [number, number, number]; w: number; h: number; tilt: number }> = {
+  room: { at: [0, 1.86, -0.72], w: 2.6, h: 2.62, tilt: 0.17 },
+  pack: { at: [0, 1.0, 0.06], w: 2.25, h: 1.15, tilt: 0.62 },
+  one: { at: [-0.62, 1.6, -1.15], w: 1.24, h: 0.8, tilt: 0.02 },
+  two: { at: [0.62, 1.6, -1.15], w: 1.24, h: 0.8, tilt: 0.02 },
+  big: { at: [0, 2.6, -1.3], w: 2.5, h: 1.42, tilt: 0 },
+};
+
+export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLand?: () => void } = {}) {
   const scene = new T.Scene();
   scene.background = new T.Color(0x04060b);
-  scene.fog = new T.Fog(0x04060b, 5, 15);
-  const camera = new T.PerspectiveCamera(42, 1.4, 0.05, 40);
+  scene.fog = new T.Fog(0x04060b, 6, 17);
+  const camera = new T.PerspectiveCamera(36, 1.4, 0.05, 40);
   const owned: { dispose(): void }[] = [];
-  const own = <O extends { dispose(): void }>(o: O): O => (owned.push(o), o);
+  const own = <O extends { dispose(): void }>(x: O): O => (owned.push(x), x);
   const mat = (color: number, roughness: number, metalness: number, more: THREE.MeshStandardMaterialParameters = {}) => own(new T.MeshStandardMaterial({ color, roughness, metalness, ...more }));
   const put = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, to: THREE.Object3D = scene) => {
-    const o = new T.Mesh(own(geo), m);
-    o.position.set(x, y, z);
-    to.add(o);
-    return o;
+    const mesh = new T.Mesh(own(geo), m);
+    mesh.position.set(x, y, z);
+    to.add(mesh);
+    return mesh;
   };
   const box = (w: number, h: number, d: number) => new T.BoxGeometry(w, h, d);
   const steel = mat(0x2a313c, 0.5, 0.7);
   const dark = mat(0x10141b, 0.8, 0.2);
-  const line = own(new T.MeshBasicMaterial({ color: 0x35c8ff }));
+  const strip = own(new T.MeshBasicMaterial({ color: 0x35c8ff }));
   const pink = own(new T.MeshBasicMaterial({ color: 0xd64bff }));
 
   /* The shell of the building: floor, back wall, roof trusses, racks fading into the dark. */
   put(new T.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), mat(0x14181f, 0.32, 0.45), 0, 0, 0);
   put(box(16, 6, 0.2), mat(0x151a23, 0.9, 0.1), 0, 3, -3.4);
   for (let i = -4; i <= 4; i++) put(box(0.12, 6, 0.16), steel, i * 1.9, 3, -3.25);
-  put(box(16, 0.03, 0.03), line, 0, 0.16, -3.2);
+  put(box(16, 0.03, 0.03), strip, 0, 0.16, -3.2);
   put(box(16, 0.03, 0.03), pink, 0, 4.05, -3.2);
   for (const z of [-2, 1, 4]) {
     put(box(16, 0.14, 0.14), steel, 0, 4.9, z);
@@ -48,228 +65,530 @@ export function createLabRoom(T: Three): Diorama {
 
   /* The bench. */
   put(box(2.7, 0.07, 1.15), mat(0x272d37, 0.38, 0.5), 0, 0.86, 0);
-  put(box(2.72, 0.012, 0.012), line, 0, 0.885, 0.58);
+  put(box(2.72, 0.012, 0.012), strip, 0, 0.885, 0.58);
   for (const x of [-1.25, 1.25]) for (const z of [-0.48, 0.48]) put(box(0.07, 0.84, 0.07), steel, x, 0.42, z);
   put(box(2.4, 0.04, 0.9), steel, 0, 0.24, 0);
   put(box(0.5, 0.26, 0.4), dark, -0.7, 0.39, 0);
   put(box(1.0, 0.008, 0.62), mat(0x0c3b46, 0.9, 0), 0, 0.9, 0);
 
-  /* The pack: 13 groups of 4, nickel across the top, a case bottom and its board. */
-  const COLS = 13;
-  const ROWS = 4;
-  const PX = 0.0565;
-  const pack = new T.Group();
-  pack.position.set(0, 0.92, 0);
-  scene.add(pack);
-  put(box(COLS * PX + 0.05, 0.03, ROWS * PX + 0.05), dark, 0, 0.012, 0, pack);
-  const cells = own(new T.InstancedMesh(own(new T.CylinderGeometry(0.0255, 0.0255, 0.17, 18)), mat(0xffffff, 0.35, 0.15, { emissive: 0xffffff, emissiveIntensity: 0 }), COLS * ROWS));
-  const cellGlow = own(new T.InstancedMesh(own(new T.CylinderGeometry(0.0262, 0.0262, 1, 18, 1, true).translate(0, 0.5, 0)), own(new T.MeshBasicMaterial({ transparent: true, opacity: 0.85 })), COLS * ROWS));
-  const caps = own(new T.InstancedMesh(own(new T.CylinderGeometry(0.012, 0.014, 0.012, 12)), mat(0xc9ced6, 0.3, 0.9), COLS * ROWS));
+  scene.traverse((x) => ((x as THREE.Mesh).receiveShadow = true));
+
+  /* Lights: one over the bench, a blue and a violet wash on the wall. */
+  const over = new T.SpotLight(0xdcebff, 34, 8, 0.62, 0.8, 1.5);
+  over.position.set(0.7, 3.9, 1.9);
+  over.target.position.set(0, 0.9, 0);
+  over.castShadow = !o.small;
+  over.shadow.mapSize.set(1024, 1024);
+  over.shadow.bias = -0.0006;
+  over.shadow.radius = 5;
+  const wash = new T.PointLight(0x2fb8ff, 10, 7, 1.6);
+  wash.position.set(-1.9, 2.2, -2.3);
+  const wash2 = new T.PointLight(0xb646ff, 9, 7, 1.6);
+  wash2.position.set(2.1, 2.4, -2.3);
+  const glow = new T.PointLight(0x35c8ff, 2.2, 3, 1.8);
+  glow.position.set(0, 1.7, -0.6);
+  scene.add(over, over.target, wash, wash2, glow, new T.HemisphereLight(0xa9c6f0, 0x1a2030, 1.15));
+
+  /* ---- the battery ---- */
+  interface Pack {
+    group: THREE.Group;
+    mats: { m: THREE.Material; full: number }[];
+    parts: { dispose(): void }[];
+    charge: THREE.InstancedMesh;
+    spots: { x: number; z: number; group: number }[];
+    tall: number;
+    age: number;
+    landed: boolean;
+    left: number;
+  }
   const m4 = new T.Matrix4();
-  const spot = (c: number, r: number) => [(c - (COLS - 1) / 2) * PX, (r - (ROWS - 1) / 2) * PX] as const;
-  const shell = new T.Color(0x1d3658);
-  for (let c = 0; c < COLS; c++) {
-    for (let r = 0; r < ROWS; r++) {
-      const i = c * ROWS + r;
-      const [x, z] = spot(c, r);
-      cells.setMatrixAt(i, m4.makeTranslation(x, 0.112, z));
-      cells.setColorAt(i, shell);
-      caps.setMatrixAt(i, m4.makeTranslation(x, 0.2, z));
-    }
-  }
-  cellGlow.frustumCulled = false;
-  pack.add(cells, cellGlow, caps);
-  const nickel = mat(0xb9bfc9, 0.28, 0.95);
-  /* Plates join the groups in series, two at a time. */
-  for (let c = 0; c < COLS; c += 2) {
-    const wide = c + 1 < COLS;
-    put(box(PX * (wide ? 1.85 : 0.85), 0.003, ROWS * PX * 0.94), nickel, spot(c, 0)[0] + (wide ? PX / 2 : 0), 0.207, 0, pack);
-  }
-  put(box(0.4, 0.012, 0.055), mat(0x0d5a3a, 0.6, 0.1), 0.02, 0.05, ROWS * PX * 0.5 + 0.065, pack);
-  for (let i = 0; i < 9; i++) put(box(0.022, 0.012, 0.022), dark, -0.14 + i * 0.04, 0.06, ROWS * PX * 0.5 + 0.065, pack);
-  const wire = (color: number, pts: [number, number, number][], r = 0.006) =>
-    put(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))), 40, r, 7), mat(color, 0.5, 0), 0, 0, 0);
-  wire(0xd12a2a, [[0.36, 1.12, 0.02], [0.52, 1.16, 0.04], [0.66, 0.95, 0.1], [0.85, 0.95, -0.02]], 0.011);
-  wire(0x14161a, [[-0.36, 1.12, 0.05], [-0.2, 1.24, 0.25], [0.4, 0.94, 0.34], [0.85, 0.95, 0.06]], 0.011);
+  const q = new T.Quaternion();
+  const v = new T.Vector3();
+  const sv = new T.Vector3();
+  const tone = new T.Color();
 
-  /* A bench charger, a meter and a hand lamp. */
-  put(box(0.34, 0.2, 0.34), mat(0x222a35, 0.5, 0.4), 1.02, 1.0, 0);
-  const small = own(new T.MeshBasicMaterial({ color: 0x2effa4 }));
-  put(box(0.16, 0.06, 0.004), small, 1.02, 1.05, 0.172);
-  put(box(0.13, 0.03, 0.2), mat(0xe0a81c, 0.6, 0), -0.82, 0.915, 0.28).rotation.y = 0.4;
-  put(new T.CylinderGeometry(0.012, 0.012, 0.75, 8), steel, -1.12, 1.26, -0.3);
-  put(new T.CylinderGeometry(0.05, 0.12, 0.13, 20), steel, -0.98, 1.62, -0.24).rotation.z = 0.7;
-  const lamp = new T.SpotLight(0xe8f2ff, 14, 5, 0.75, 0.7, 1.6);
-  lamp.position.set(-0.9, 2.1, 0.5);
-  lamp.target.position.set(0, 0.95, 0);
-  const over = new T.SpotLight(0xbfe0ff, 26, 8, 0.6, 0.9, 1.5);
-  over.position.set(0.6, 4.3, 1);
-  over.target.position.set(0, 0.8, 0);
-  const wash = new T.PointLight(0x2fb8ff, 9, 7, 1.6);
-  wash.position.set(-1.2, 2.2, -2.2);
-  const wash2 = new T.PointLight(0xb646ff, 8, 7, 1.6);
-  wash2.position.set(2.2, 2.4, -2.2);
-  scene.add(lamp, lamp.target, over, over.target, wash, wash2, new T.HemisphereLight(0x8fb4e8, 0x10131a, 0.5));
-
-  /* The screens. Each one draws its own live plot onto a canvas. */
-  type Draw = (g: CanvasRenderingContext2D, w: number, h: number, t: number, level: number) => void;
-  const grid = (g: CanvasRenderingContext2D, w: number, h: number) => {
-    g.fillStyle = "#050b16";
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(120,170,230,.16)";
-    g.lineWidth = 1;
-    g.beginPath();
-    for (let x = 0; x <= w; x += w / 8) (g.moveTo(x, 0), g.lineTo(x, h));
-    for (let y = 0; y <= h; y += h / 5) (g.moveTo(0, y), g.lineTo(w, y));
-    g.stroke();
-  };
-  const plot = (g: CanvasRenderingContext2D, w: number, h: number, color: string, f: (x: number) => number, fill = false) => {
-    g.beginPath();
-    for (let i = 0; i <= 80; i++) {
-      const y = h * (1 - f(i / 80));
-      if (i) g.lineTo((i / 80) * w, y);
-      else g.moveTo(0, y);
-    }
-    g.strokeStyle = color;
-    g.lineWidth = 4;
-    g.shadowColor = color;
-    g.shadowBlur = 12;
-    g.stroke();
-    g.shadowBlur = 0;
-    if (!fill) return;
-    g.lineTo(w, h);
-    g.lineTo(0, h);
-    g.globalAlpha = 0.14;
-    g.fillStyle = color;
-    g.fill();
-    g.globalAlpha = 1;
-  };
-  /* A lithium cell's shape: a quick drop, a long flat middle, then a cliff. */
-  const curve = (x: number) => 0.86 - 0.12 * (1 - Math.exp(-x * 9)) - 0.2 * x - 0.5 * Math.max(0, x - 0.86) * 5;
-  const draws: Draw[] = [
-    (g, w, h, _t, level) => {
-      grid(g, w, h);
-      plot(g, w, h, "#35c8ff", curve, true);
-      const x = 1 - level;
-      g.fillStyle = "#fff";
-      g.beginPath();
-      g.arc(x * w, h * (1 - curve(x)), 9, 0, 7);
-      g.fill();
-      g.fillStyle = "#dcecff";
-      g.font = "700 40px system-ui, sans-serif";
-      g.fillText(`${(39 + level * 15.6).toFixed(1)} V`, 24, h - 26);
-    },
-    (g, w, h, t) => {
-      grid(g, w, h);
-      for (const [k, c] of ["#ff4fa3", "#ffc53d", "#2effa4"].entries()) plot(g, w, h, c, (x) => 0.5 + 0.34 * Math.sin(x * 12 + t * 3 + (k * Math.PI * 2) / 3));
-    },
-    (g, w, h, t) => {
-      grid(g, w, h);
-      for (let i = 0; i < 13; i++) {
-        const v = 0.62 + 0.13 * Math.sin(t * 0.8 + i * 1.7) + 0.05 * Math.sin(t * 2.1 + i);
-        g.fillStyle = v > 0.68 ? "#2effa4" : v > 0.55 ? "#35c8ff" : "#ffc53d";
-        g.fillRect(14 + (i * (w - 28)) / 13, h * (1 - v), (w - 28) / 13 - 7, h * v);
+  function build(s: LabSettings): Pack {
+    const c = cellOf(s.chemId);
+    const block = c.id === "sla";
+    const grow = block ? Math.cbrt(s.cellAh / 12) : 1;
+    const px = block ? 0.151 * grow + 0.005 : c.r * 2 + 0.0008;
+    const pz = block ? 0.098 * grow + 0.005 : px;
+    const h = c.h * grow;
+    /* Fold the chain and arrange the packs whichever way shows them biggest on the bench. */
+    let best = { scale: 0, fold: 1, gx: 1, gz: 1, cols: 1, w: 1, d: 1 };
+    for (let fold = 1; fold <= 4; fold++) {
+      for (let gz = 1; gz <= 2; gz++) {
+        const gx = Math.ceil(s.packs / gz);
+        const cols = Math.ceil(s.series / fold);
+        const w = cols * px + 0.014;
+        const d = fold * s.parallel * pz + 0.03;
+        const scale = Math.min(block ? 1.7 : 2.6, 1.72 / (gx * (w + 0.03)), 0.86 / (gz * (d + 0.02)));
+        if (scale > best.scale * 1.04) best = { scale, fold, gx, gz, cols, w, d };
       }
-    },
-    (g, w, h, t) => {
-      grid(g, w, h);
-      plot(g, w, h, "#c77dff", (x) => 0.18 + 0.6 * Math.exp(-30 * ((((x * 1.4 - t * 0.22) % 1) + 1) % 1 - 0.4) ** 2), true);
-    },
-    (g, w, h, t) => {
-      g.fillStyle = "#050b16";
-      g.fillRect(0, 0, w, h);
-      /* Heat across the pack, seen from above. */
-      for (let x = 0; x < 13; x++)
-        for (let y = 0; y < 6; y++) {
-          const d = Math.hypot(x - 6 - Math.sin(t * 0.5) * 2, (y - 2.5) * 1.6);
-          g.fillStyle = `hsl(${205 - Math.max(0, 1 - d / 7) * 190} 95% ${34 + Math.max(0, 1 - d / 7) * 26}%)`;
-          g.fillRect((x * w) / 13 + 2, (y * h) / 6 + 2, w / 13 - 4, h / 6 - 4);
-        }
-    },
-    (g, w, h, _t, level) => {
-      g.fillStyle = "#050b16";
-      g.fillRect(0, 0, w, h);
-      g.lineWidth = 20;
-      g.strokeStyle = "#12233d";
-      g.beginPath();
-      g.arc(w / 2, h * 0.6, h * 0.38, Math.PI * 0.85, Math.PI * 2.15);
-      g.stroke();
-      g.strokeStyle = "#2effa4";
-      g.beginPath();
-      g.arc(w / 2, h * 0.6, h * 0.38, Math.PI * 0.85, Math.PI * (0.85 + 1.3 * level));
-      g.stroke();
-      g.fillStyle = "#eafff4";
-      g.font = "700 62px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.fillText(`${Math.round(level * 100)}%`, w / 2, h * 0.7);
-      g.textAlign = "left";
-    },
-  ];
-  const wall: [number, number, number, number][] = [[-0.05, 2.35, 2.1, 1.2], [-1.95, 2.72, 1.45, 0.86], [1.85, 2.72, 1.45, 0.86], [-1.95, 1.74, 1.45, 0.86], [1.85, 1.74, 1.45, 0.86], [-3.4, 2.24, 1.2, 0.86]];
-  const screens = draws.map((draw, i) => {
-    const [x, y, w, h] = wall[i];
+    }
+    const { gx, gz, cols, w, d } = best;
+    const parts: { dispose(): void }[] = [];
+    const mats: Pack["mats"] = [];
+    const keep = <O extends { dispose(): void }>(x: O): O => (parts.push(x), x);
+    const skin = (color: number, roughness: number, metalness: number, full = 1) => {
+      const m = keep(new T.MeshStandardMaterial({ color, roughness, metalness, transparent: true, opacity: full }));
+      mats.push({ m, full });
+      return m;
+    };
+    const group = new T.Group();
+    group.scale.setScalar(best.scale);
+    const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
+      const mesh = new T.Mesh(keep(geo), m);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      group.add(mesh);
+      return mesh;
+    };
+    const tray = skin(0x171c25, 0.6, 0.3);
+    const nickel = skin(0xc3c9d2, 0.26, 0.95);
+    const board = skin(0x0d5a3a, 0.6, 0.1);
+    const chip = skin(0x0b0d11, 0.5, 0.2);
+    const red = skin(0xd62f2f, 0.5, 0);
+    const black = skin(0x111317, 0.5, 0);
+    const spots: Pack["spots"] = [];
+    const base = 0.004;
+    for (let n = 0; n < s.packs; n++) {
+      const ox = ((n % gx) - (Math.min(gx, s.packs - Math.floor(n / gx) * gx) - 1) / 2) * (w + 0.03);
+      const oz = (Math.floor(n / gx) - (gz - 1) / 2) * (d + 0.02);
+      add(box(w, base, d), tray, ox, base / 2, oz);
+      const where = (g: number) => {
+        const row = Math.floor(g / cols);
+        const i = g % cols;
+        return [ox + ((row % 2 ? cols - 1 - i : i) - (cols - 1) / 2) * px, oz - 0.006 + (row - (best.fold - 1) / 2) * s.parallel * pz] as const;
+      };
+      for (let g = 0; g < s.series; g++) for (let p = 0; p < s.parallel; p++) spots.push({ x: where(g)[0], z: where(g)[1] + (p - (s.parallel - 1) / 2) * pz, group: g });
+      /* Plates on top join the groups in series, two at a time. The other joins are underneath. */
+      const deep = s.parallel * pz * (block ? 0.35 : 0.9);
+      for (let g = 0; g < s.series; g += 2) {
+        const a = where(g);
+        const b = where(Math.min(g + 1, s.series - 1));
+        add(box(Math.abs(b[0] - a[0]) + px * 0.82, 0.0012, Math.abs(b[1] - a[1]) + deep), nickel, (a[0] + b[0]) / 2, base + h + 0.0035, (a[1] + b[1]) / 2);
+      }
+      if (!block) {
+        /* The protection board along the front edge, with its balance leads. */
+        const long = Math.min(w * 0.8, 0.13);
+        add(box(long, 0.022, 0.003), board, ox, 0.026, oz + d / 2 - 0.004);
+        for (let i = 0; i < 6; i++) add(box(long / 12, 0.008, 0.003), chip, ox + (i - 2.5) * (long / 7), 0.024, oz + d / 2 - 0.002);
+      }
+      const from = ox + w / 2;
+      const end = 1.02 / best.scale;
+      for (const [k, m] of [red, black].entries()) {
+        const z = oz + (k ? 0.012 : -0.012);
+        const lead = new T.CatmullRomCurve3([[from - 0.008, base + h * 0.8, z], [from + (end - from) * 0.25, base + h * 0.75, z], [from + (end - from) * 0.6, 0.006, z * 0.6], [end, 0.02, k ? 0.02 : -0.02]].map((p) => new T.Vector3(...(p as [number, number, number]))));
+        add(new T.TubeGeometry(lead, 30, 0.0028, 8), m, 0, 0, 0);
+      }
+    }
+    const round = o.small ? 14 : 24;
+    const body = block ? box(px - 0.005, h, pz - 0.005) : new T.CylinderGeometry(c.r, c.r, h, round);
+    const cells = keep(new T.InstancedMesh(keep(body), skin(c.wrap, 0.36, 0.15), spots.length));
+    const tops = keep(new T.InstancedMesh(keep(block ? box(px * 0.12, 0.004, px * 0.12) : new T.CylinderGeometry(c.r * 0.45, c.r * 0.5, 0.003, round)), nickel, spots.length));
+    const light = keep(new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending }));
+    mats.push({ m: light, full: 0.5 });
+    const sleeve = block ? box(px - 0.003, 1, pz - 0.003) : new T.CylinderGeometry(c.r * 1.03, c.r * 1.03, 1, round, 1, true);
+    const charge = keep(new T.InstancedMesh(keep(sleeve.translate(0, 0.5, 0)), light, spots.length));
+    spots.forEach((p, i) => {
+      cells.setMatrixAt(i, m4.makeTranslation(p.x, base + h / 2, p.z));
+      tops.setMatrixAt(i, m4.makeTranslation(p.x, base + h + 0.0015, p.z));
+    });
+    for (const x of [cells, tops, charge]) x.frustumCulled = false;
+    cells.castShadow = true;
+    group.add(cells, tops, charge);
+    group.position.set(0, 0.905, 0.02);
+    scene.add(group);
+    return { group, mats, parts, charge, spots, tall: h, age: 0, landed: false, left: 0 };
+  }
+  const drop = (p: Pack) => {
+    scene.remove(p.group);
+    for (const x of p.parts) x.dispose();
+  };
+  const fade = (p: Pack, k: number) => {
+    for (const { m, full } of p.mats) m.opacity = full * k;
+  };
+  let pack: Pack | null = null;
+  const leaving: Pack[] = [];
+  /* A ring of light runs out across the bench where the battery lands. */
+  const ringMat = own(new T.MeshBasicMaterial({ color: 0x35c8ff, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+  const ring = put(new T.RingGeometry(0.94, 1, 72).rotateX(-Math.PI / 2), ringMat, 0, 0.907, 0.02);
+  let bang = 9;
+
+  /* ---- the monitors ---- */
+  const css = typeof document === "undefined" ? null : getComputedStyle(document.documentElement);
+  const font = css?.getPropertyValue("--font-head").trim() || "system-ui, sans-serif";
+  const w3 = copy.labs.room.screens;
+  interface Screen {
+    g: CanvasRenderingContext2D | null;
+    map: THREE.CanvasTexture;
+    w: number;
+    h: number;
+    face: THREE.Mesh;
+  }
+  const screen = (x: number, y: number, z: number, w: number, h: number, wide: number, turn: number, edge: number): Screen => {
     const canvas = document.createElement("canvas");
-    canvas.width = i ? 384 : 640;
+    const k = o.small ? 0.7 : 1;
+    canvas.width = Math.round(wide * k);
     canvas.height = Math.round((canvas.width * h) / w);
+    const g = canvas.getContext("2d");
+    g?.scale(canvas.width / 1000, canvas.width / 1000);
     const map = own(new T.CanvasTexture(canvas));
     map.colorSpace = T.SRGBColorSpace;
-    put(box(w + 0.06, h + 0.06, 0.06), dark, x, y, -3.1);
-    put(new T.PlaneGeometry(w, h), own(new T.MeshBasicMaterial({ map, fog: false, toneMapped: false })), x, y, -3.065);
-    return { draw, map, w: canvas.width, h: canvas.height, g: canvas.getContext("2d") };
-  });
+    map.generateMipmaps = false;
+    map.minFilter = T.LinearFilter;
+    map.anisotropy = 8;
+    const frame = new T.Group();
+    frame.position.set(x, y, z);
+    frame.rotation.y = turn;
+    scene.add(frame);
+    put(box(w + 0.05, h + 0.05, 0.045), dark, 0, 0, -0.026, frame);
+    put(box(w + 0.05, 0.008, 0.05), own(new T.MeshBasicMaterial({ color: edge })), 0, -h / 2 - 0.029, -0.024, frame);
+    put(new T.CylinderGeometry(0.022, 0.022, 0.5, 12).rotateX(Math.PI / 2), steel, 0, 0, -0.29, frame);
+    const face = put(new T.PlaneGeometry(w, h), own(new T.MeshBasicMaterial({ map, fog: false, toneMapped: false })), 0, 0, 0, frame);
+    return { g, map, w: 1000, h: (1000 * h) / w, face };
+  };
+  const big = screen(0, 2.6, -1.3, 2.34, 1.28, 1280, 0, 0x35c8ff);
+  const one = screen(-0.62, 1.6, -1.15, 1.12, 0.68, 820, 0.1, 0xff4fa3);
+  const two = screen(0.62, 1.6, -1.15, 1.12, 0.68, 820, -0.1, 0x2effa4);
+  /* A steel frame carries all three. */
+  for (const x of [-1.24, 1.24]) put(box(0.06, 3.5, 0.06), steel, x, 1.75, -1.62);
+  for (const y of [1.6, 2.6]) put(box(2.5, 0.05, 0.05), steel, 0, y, -1.6);
 
-  const hot = new T.Color();
-  const v = new T.Vector3();
-  const s = new T.Vector3();
-  const q = new T.Quaternion();
+  type G = CanvasRenderingContext2D;
+  const type = (g: G, size: number, weight = 600) => (g.font = `${weight} ${size}px ${font}`);
+  const wipe = (g: G, s: Screen) => {
+    g.fillStyle = "#040a15";
+    g.fillRect(0, 0, s.w, s.h);
+  };
+  const say = (g: G, text: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = "left", weight = 600) => {
+    type(g, size, weight);
+    g.textAlign = align;
+    g.fillStyle = color;
+    g.fillText(text, x, y);
+  };
+  interface Plot { x: number; y: number; w: number; h: number }
+  const grid = (g: G, p: Plot) => {
+    g.strokeStyle = "rgba(130,180,240,.17)";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    for (let i = 0; i <= 8; i++) (g.moveTo(p.x + (p.w * i) / 8, p.y), g.lineTo(p.x + (p.w * i) / 8, p.y + p.h));
+    for (let i = 0; i <= 4; i++) (g.moveTo(p.x, p.y + (p.h * i) / 4), g.lineTo(p.x + p.w, p.y + (p.h * i) / 4));
+    g.stroke();
+  };
+  const line = (g: G, p: Plot, y: ArrayLike<number>, color: string, upTo = 1, dash = false, fill = false) => {
+    g.save();
+    g.beginPath();
+    g.rect(p.x, p.y - 4, p.w * upTo + 2, p.h + 8);
+    g.clip();
+    g.beginPath();
+    for (let i = 0; i < POINTS; i++) g.lineTo(p.x + (p.w * i) / (POINTS - 1), p.y + p.h * (1 - y[i]));
+    g.strokeStyle = color;
+    g.lineWidth = dash ? 4 : 6;
+    g.lineJoin = "round";
+    g.setLineDash(dash ? [16, 12] : []);
+    g.shadowColor = color;
+    g.shadowBlur = o.small ? 0 : 16;
+    g.stroke();
+    g.shadowBlur = 0;
+    if (fill) {
+      g.lineTo(p.x + p.w, p.y + p.h);
+      g.lineTo(p.x, p.y + p.h);
+      g.globalAlpha = 0.13;
+      g.fillStyle = color;
+      g.fill();
+    }
+    g.restore();
+  };
+  const heightAt = (y: ArrayLike<number>, x: number) => {
+    const i = Math.min(POINTS - 1.001, Math.max(0, x * (POINTS - 1)));
+    const k = Math.floor(i);
+    return y[k] + (y[k + 1] - y[k]) * (i - k);
+  };
+  const dot = (g: G, p: Plot, y: ArrayLike<number>, x: number) => {
+    g.beginPath();
+    g.arc(p.x + p.w * x, p.y + p.h * (1 - heightAt(y, x)), 11, 0, 7);
+    g.fillStyle = "#fff";
+    g.fill();
+  };
+
+  let settings = LAB_DEFAULTS;
+  let figures = runLab(settings);
+  let graph: Graph = graphOf("ride", settings, figures);
+  let runGraph: Graph = graphOf("run", settings, figures);
+  /** The lines as drawn, chasing the ones asked for, so a change is seen to move. */
+  let shown = graph.lines.map((l) => Float32Array.from(l.y));
+  let ghost: Float32Array[] = [];
+  let ghostAge = 9;
+  let marks = graph.marks.map((m) => m.y);
+  const speedLine = Float32Array.from(runGraph.lines[0].y);
+  let wipeIn = 0;
+  let runClock = 0;
+
+  const drawBig = (g: G, s: Screen, t: number) => {
+    wipe(g, s);
+    const p = { x: 60, y: 128, w: 880, h: 330 };
+    say(g, w3.graphs[graph.id], 60, 66, 40, "#f2f7ff");
+    say(g, graph.read, 940, 74, 58, TONES.blue, "right", 700);
+    grid(g, p);
+    say(g, graph.y, 60, 116, 23, "#93a9c8");
+    say(g, graph.x[0], p.x, p.y + p.h + 34, 25, "#93a9c8");
+    say(g, graph.x[1], p.x + p.w, p.y + p.h + 34, 25, "#93a9c8", "right");
+    if (ghostAge < 3) {
+      g.globalAlpha = 0.3 * (1 - ghostAge / 3);
+      ghost.forEach((y) => line(g, p, y, "#9fb4d4", 1, true));
+      g.globalAlpha = 1;
+    }
+    graph.marks.forEach((m, i) => {
+      const y = p.y + p.h * (1 - marks[i]);
+      g.strokeStyle = TONES[m.tone];
+      g.lineWidth = 3;
+      g.setLineDash([12, 10]);
+      g.beginPath();
+      g.moveTo(p.x, y);
+      g.lineTo(p.x + p.w, y);
+      g.stroke();
+      g.setLineDash([]);
+      say(g, m.text, m.tone === "red" ? p.x + 10 : p.x + p.w - 8, y - 9, 25, TONES[m.tone], m.tone === "red" ? "left" : "right");
+    });
+    if (graph.post) {
+      const x = p.x + p.w * graph.post.x;
+      g.strokeStyle = TONES.amber;
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(x, p.y);
+      g.lineTo(x, p.y + p.h);
+      g.stroke();
+      if (graph.post.text) say(g, graph.post.text, x + 12, p.y + p.h - 14, 26, TONES.amber);
+    }
+    graph.lines.forEach((l, i) => line(g, p, shown[i], TONES[l.tone], wipeIn, l.dash, graph.lines.length === 1));
+    if (wipeIn >= 1) dot(g, p, shown[0], graph.id === "run" ? Math.min(1, runClock / parseFloat(graph.x[1])) : (t * 0.09) % 1);
+    let x = 60;
+    for (const l of graph.lines) {
+      const name = w3.keys[l.key as keyof typeof w3.keys];
+      g.fillStyle = TONES[l.tone];
+      g.fillRect(x, s.h - 31, 28, 6);
+      say(g, name, x + 38, s.h - 20, 25, "#c9d8ee");
+      x += 38 + g.measureText(name).width + 36;
+    }
+  };
+  const drawOne = (g: G, s: Screen) => {
+    wipe(g, s);
+    const r = figures.speed;
+    say(g, w3.one, 44, 72, 50, "#ffd3e8");
+    say(g, r.topMph.toFixed(1), 44, 208, 150, "#ffffff", "left", 700);
+    const wide = g.measureText(r.topMph.toFixed(1)).width;
+    say(g, w3.mph, 60 + wide, 206, 54, "#9fb4d4");
+    say(g, `${w3.in5} ${r.speedAt5sMph.toFixed(0)} ${w3.mph}`, 956, 142, 42, TONES.amber, "right");
+    say(g, r.zeroTo30s === null ? w3.never30 : `${w3.to30} ${r.zeroTo30s.toFixed(1)} s`, 956, 200, 42, TONES.amber, "right");
+    const p = { x: 44, y: 250, w: 912, h: s.h - 290 };
+    grid(g, p);
+    line(g, p, speedLine, TONES.pink, 1, false, true);
+    dot(g, p, speedLine, Math.min(1, runClock / parseFloat(runGraph.x[1])));
+  };
+  const bar = (g: G, y: number, label: string, now: number, max: number, color: string) => {
+    say(g, label, 44, y, 40, "#c9d8ee");
+    say(g, `${now.toFixed(0)} / ${max} A`, 956, y, 40, "#fff", "right");
+    g.fillStyle = "#13213a";
+    g.fillRect(44, y + 16, 912, 22);
+    g.fillStyle = color;
+    g.fillRect(44, y + 16, 912 * Math.min(1, now / max), 22);
+  };
+  const drawTwo = (g: G, s: Screen) => {
+    wipe(g, s);
+    const now = liveAt(settings, figures, runClock);
+    say(g, w3.two, 44, 72, 50, "#c9ffe6");
+    say(g, `${now.mph.toFixed(1)}`, 860, 100, 104, "#fff", "right", 700);
+    say(g, w3.mph, 956, 98, 44, "#9fb4d4", "right");
+    bar(g, 178, w3.battery, now.amps, settings.batteryAmps, TONES.blue);
+    bar(g, 278, w3.phase, now.phase, settings.phaseAmps, TONES.pink);
+    const name = `${settings.series}S${settings.parallel}P${settings.packs > 1 ? ` ×${settings.packs}` : ""}`;
+    const cells: [string, string][] = [[w3.pack, name], [w3.volts, `${figures.nom.toFixed(1)} V`], [w3.size, `${figures.ah.toFixed(1)} Ah`], [w3.energy, `${Math.round(figures.wh)} Wh`]];
+    cells.forEach(([label, value], i) => {
+      const x = 44 + (i % 2) * 470;
+      const y = 392 + Math.floor(i / 2) * 110;
+      say(g, label, x, y, 36, "#93a9c8");
+      say(g, value, x, y + 52, 56, i ? "#fff" : TONES.green, "left", 700);
+    });
+  };
+  const screens: [Screen, (g: G, s: Screen, t: number) => void][] = [[big, drawBig], [one, drawOne], [two, drawTwo]];
   let turn = 0;
-  /** Where the camera stands and what it looks at, for each bench in the Lab. */
-  const SPOTS = [
-    { from: [0, 1.62, 2.35], at: [0, 1.3, -0.5] },
-    { from: [0.05, 1.95, 0.9], at: [-0.05, 2.25, -3.1] },
-    { from: [0.7, 1.7, 1.5], at: [1.3, 1.95, -3.1] },
-  ].map((s) => ({ from: new T.Vector3(...s.from), at: new T.Vector3(...s.at) }));
-  let spotNow = 0;
-  const eye = SPOTS[0].from.clone();
-  const aim = SPOTS[0].at.clone();
+
+  /* ---- camera ---- */
+  let view: LabView = "room";
+  const at = new T.Vector3(...VIEWS.room.at);
+  const frame = { w: VIEWS.room.w, h: VIEWS.room.h, tilt: VIEWS.room.tilt };
+  const look = { yaw: 0, tilt: 0, zoom: 1 };
+  const ray = new T.Raycaster();
+
+  const settle = (p: Pack, y: number) => (p.group.position.y = 0.905 + y);
+  const fresh = (s: LabSettings) => [s.chemId, s.series, s.parallel, s.packs, s.cellAh].join();
+  const aimAt = (id: GraphId) => {
+    const next = graphOf(id, settings, figures);
+    if (next.id !== graph.id || next.lines.length !== shown.length) {
+      shown = next.lines.map((l) => Float32Array.from(l.y));
+      marks = next.marks.map((m) => m.y);
+      ghostAge = 9;
+      wipeIn = o.still ? 1 : 0;
+    } else if (next.lines.some((l, i) => Math.abs(l.y[40] - graph.lines[i].y[40]) + Math.abs(l.y[70] - graph.lines[i].y[70]) > 0.004)) {
+      if (ghostAge > 1) ghost = shown.map((y) => Float32Array.from(y));
+      ghostAge = 0;
+    }
+    graph = next;
+  };
+
   return {
     scene,
     camera,
-    film: true,
-    step(dt, time, yaw) {
-      /* Down and back up again, one group at a time. */
-      const level = 0.5 + 0.44 * Math.cos(time * 0.32);
-      for (let c = 0; c < COLS; c++) {
-        const fill = Math.min(1, Math.max(0.05, level * COLS - c + Math.sin(time * 3 + c) * 0.03));
-        hot.setHSL(fill > 0.5 ? 0.44 : 0.09 + fill * 0.2, 0.95, 0.3 + 0.12 * fill);
-        for (let r = 0; r < ROWS; r++) {
-          const [x, z] = spot(c, r);
-          cellGlow.setMatrixAt(c * ROWS + r, m4.compose(v.set(x, 0.03, z), q, s.set(1, 0.16 * fill, 1)));
-          cellGlow.setColorAt(c * ROWS + r, hot);
+    set(next: LabSettings, id: GraphId) {
+      const swap = !pack || fresh(next) !== fresh(settings);
+      settings = next;
+      figures = runLab(next);
+      runGraph = graphOf("run", next, figures);
+      aimAt(id);
+      if (!swap) return false;
+      const first = !pack;
+      /* While a slider is being dragged the battery still in the air is replaced, not stacked. */
+      const from = pack && !pack.landed ? pack.age : 0;
+      if (pack) {
+        if (pack.landed && !o.still) leaving.push(pack);
+        else drop(pack);
+      }
+      pack = build(next);
+      if (first || o.still) {
+        pack.age = 9;
+        pack.landed = true;
+      } else {
+        pack.age = Math.min(from, 0.2);
+        fade(pack, 0);
+        settle(pack, 0.9);
+      }
+      return !first;
+    },
+    view(next: LabView) {
+      view = next;
+      look.yaw = 0;
+      look.tilt = 0;
+      look.zoom = 1;
+    },
+    orbit(dx: number, dy: number) {
+      const wide = view === "pack" ? Infinity : view === "room" ? 1 : 0.5;
+      look.yaw = Math.min(wide, Math.max(-wide, look.yaw - dx));
+      look.tilt = Math.min(view === "pack" ? 0.8 : 0.6, Math.max(view === "pack" ? -0.5 : -0.12, look.tilt + dy));
+    },
+    zoom(by: number) {
+      look.zoom = Math.min(1.35, Math.max(0.45, look.zoom * by));
+    },
+    /** What is under the pointer, given as -1 to 1 across the canvas. */
+    pick(x: number, y: number): LabView | null {
+      ray.setFromCamera(new T.Vector2(x, y), camera);
+      const hits = ray.intersectObjects([big.face, one.face, two.face, ...(pack ? [pack.group] : [])], true);
+      const hit = hits[0]?.object;
+      if (!hit) return null;
+      return hit === big.face ? "big" : hit === one.face ? "one" : hit === two.face ? "two" : "pack";
+    },
+    /** `free` is the width over height of the part of the picture no panel covers. */
+    step(dt: number, time: number, free: number, drift = 0) {
+      const { still } = o;
+      runClock = time % (Math.min(figures.speed.curve[figures.speed.curve.length - 1]?.t ?? 0, 40) + 3);
+      const k = still || !dt ? 1 : 1 - Math.exp(-dt * 7);
+      shown.forEach((y, i) => graph.lines[i].y.forEach((to, j) => (y[j] += (to - y[j]) * k)));
+      marks = marks.map((y, i) => y + ((graph.marks[i]?.y ?? y) - y) * k);
+      runGraph.lines[0].y.forEach((to, j) => (speedLine[j] += (to - speedLine[j]) * k));
+      ghostAge += dt;
+      wipeIn = still ? 1 : Math.min(1, wipeIn + dt * 1.3);
+
+      if (pack && pack.age < 3) {
+        pack.age += dt;
+        const fall = pack.age / 0.42;
+        fade(pack, Math.min(1, pack.age / 0.28));
+        if (fall < 1) settle(pack, 0.85 * (1 - fall * fall));
+        else {
+          if (!pack.landed) {
+            pack.landed = true;
+            bang = 0;
+            o.onLand?.();
+          }
+          const b = pack.age - 0.42;
+          settle(pack, 0.05 * Math.abs(Math.sin(b * 13)) * Math.exp(-b * 8));
         }
       }
-      cellGlow.instanceMatrix.needsUpdate = true;
-      if (cellGlow.instanceColor) cellGlow.instanceColor.needsUpdate = true;
-      /* Two screens a frame keeps the drawing cheap; nobody can see the difference. */
-      for (let k = 0; k < (turn ? 2 : screens.length); k++) {
-        const one = screens[(turn + k) % screens.length];
-        if (one.g) one.draw(one.g, one.w, one.h, time, level);
-        one.map.needsUpdate = true;
+      for (let i = leaving.length - 1; i >= 0; i--) {
+        const p = leaving[i];
+        p.left += dt / 0.36;
+        fade(p, Math.max(0, 1 - p.left));
+        p.group.position.z = 0.02 - p.left * 0.12;
+        if (p.left < 1) continue;
+        drop(p);
+        leaving.splice(i, 1);
       }
-      turn += 2;
-      const a = Math.sin(time * 0.16) * 0.42 - yaw;
-      const ease = dt ? 1 - Math.exp(-dt * 2.2) : 1;
-      eye.lerp(SPOTS[spotNow].from, ease);
-      aim.lerp(SPOTS[spotNow].at, ease);
-      camera.position.set(eye.x + Math.sin(a) * eye.z, eye.y + Math.sin(time * 0.2) * 0.08, Math.cos(a) * eye.z);
-      camera.lookAt(aim);
-      return 1;
-    },
-    focus(n) {
-      spotNow = n % SPOTS.length;
+      bang += dt;
+      ring.scale.setScalar(0.3 + bang * 2.4);
+      ringMat.opacity = still ? 0 : Math.max(0, 0.7 - bang * 1.5);
+      ring.visible = ringMat.opacity > 0;
+
+      /* Each cell glows as high as it is charged. Red means the battery is being pulled under its cutoff. */
+      if (pack) {
+        const level = [1, 0.6, 0.22][Math.max(0, CHARGES.indexOf(settings.charge as never))];
+        const hue = figures.state === "trips" ? 0.985 : figures.state === "ok" ? 0.47 : 0.1;
+        pack.spots.forEach((p, i) => {
+          const wave = still ? 0 : 0.07 * Math.sin(time * 3.4 - p.group * 0.55);
+          pack!.charge.setMatrixAt(i, m4.compose(v.set(p.x, 0.004, p.z), q, sv.set(1, pack!.tall * Math.min(0.99, Math.max(0.05, level - 0.05 + wave)), 1)));
+          pack!.charge.setColorAt(i, tone.setHSL(hue, 0.95, 0.34 + wave));
+        });
+        pack.charge.instanceMatrix.needsUpdate = true;
+        if (pack.charge.instanceColor) pack.charge.instanceColor.needsUpdate = true;
+      }
+
+      /* One monitor a frame keeps the drawing cheap; nobody can see the difference. */
+      const all = !turn || still;
+      for (const [i, [s, draw]] of screens.entries()) {
+        if (!s.g || (!all && turn % 3 !== i)) continue;
+        draw(s.g, s, time);
+        s.map.needsUpdate = true;
+      }
+      turn++;
+
+      const to = VIEWS[view];
+      const ease = still || !dt ? 1 : 1 - Math.exp(-dt * 4.2);
+      at.lerp(v.set(...to.at), ease);
+      frame.w += (to.w - frame.w) * ease;
+      frame.h += (to.h - frame.h) * ease;
+      frame.tilt += (to.tilt - frame.tilt) * ease;
+      const half = Math.tan((camera.fov * Math.PI) / 360);
+      const far = Math.max(frame.h / 2 / half, frame.w / 2 / (half * free)) * look.zoom;
+      const yaw = look.yaw + drift;
+      const tilt = frame.tilt + look.tilt;
+      const shake = still ? 0 : 0.008 * Math.exp(-bang * 9) * Math.sin(bang * 60);
+      camera.position.set(at.x + Math.sin(yaw) * Math.cos(tilt) * far, Math.max(0.3, at.y + Math.sin(tilt) * far + shake), at.z + Math.cos(yaw) * Math.cos(tilt) * far);
+      camera.lookAt(at);
     },
     dispose() {
-      for (const o of owned) o.dispose();
+      for (const p of [...leaving, ...(pack ? [pack] : [])]) drop(p);
+      for (const x of owned) x.dispose();
     },
+  };
+}
+
+/** The room as the picture on the Lab's door: the starting battery, a different cell type now and then. */
+export function createLabRoom(T: Three): Diorama {
+  const lab = createLab(T, { small: true });
+  const show = [CELLS[0], CELLS[2], CELLS[1]].map((c) => ({ ...LAB_DEFAULTS, chemId: c.id, series: c.s, parallel: c.p, cellAh: c.ah[2] }));
+  let now = -1;
+  return {
+    scene: lab.scene,
+    camera: lab.camera,
+    film: true,
+    step(dt, time, yaw) {
+      const n = Math.floor(time / 9);
+      if (n !== now) {
+        now = n;
+        lab.set(show[n % show.length], (["ride", "push", "run"] as const)[n % 3]);
+      }
+      lab.step(dt, time, 1, Math.sin(time * 0.16) * 0.3 - yaw);
+      return 1;
+    },
+    dispose: lab.dispose,
   };
 }

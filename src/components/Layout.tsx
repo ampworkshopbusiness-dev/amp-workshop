@@ -237,17 +237,13 @@ export function Layout({ children }: { children: ReactNode }) {
   const items = copy.nav.items;
 
   /*
-   * One filled button in the header, and it never advertises where the reader already is.
-   * On the troubleshooter and inside a guide, diagnosis is the page under their thumb, so
-   * the action points at the bench; anywhere else it points at the troubleshooter. Both
-   * destinations are ones this header already linked to - only which one is filled moves.
+   * One filled button in the header. It books a visit everywhere except on the booking page
+   * itself, where it points at the troubleshooter instead.
    * The booking wording is the owner's own `copy.home.heroCtaBook`, not new copy.
    */
   const here = pageForPath(pathname);
-  const cta =
-    here === "diagnose" || here === "guide"
-      ? { to: "/service", label: copy.home.heroCtaBook }
-      : { to: "/diagnose", label: copy.nav.cta };
+  const booking = here === "service";
+  const cta = booking ? { to: "/diagnose", label: copy.nav.cta } : { to: "/service", label: copy.home.heroCtaBook };
 
   const rating = useNetWorth();
   const telHref = site.contactPhone ? `tel:${site.contactPhone.replace(/\D/g, "")}` : "";
@@ -369,6 +365,24 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <main id="main" tabIndex={-1} className="fx-page amp-main awsh-main">
         {children}
+        {booking || pathname === "/" ? null : (
+          <aside className="book-strip" aria-label={copy.home.heroCtaBook}>
+            <div>
+              <p className="book-strip-title">{copy.nav.book.title}</p>
+              <p>{copy.nav.book.body}</p>
+            </div>
+            <div className="book-strip-go">
+              <Link to="/service" className="btn btn-primary">
+                {copy.home.heroCtaBook}
+              </Link>
+              {here === "diagnose" ? null : (
+                <Link to="/diagnose" className="btn btn-ghost">
+                  {copy.nav.cta}
+                </Link>
+              )}
+            </div>
+          </aside>
+        )}
       </main>
 
       {/*

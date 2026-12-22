@@ -131,8 +131,8 @@ export function buildFromLabs(labs: Record<string, Record<string, string | numbe
 const STARTER_PARTS = { motorId: "qiwang-1000", controllerId: "votol-em100", series: 13, maxAmpHours: 20 };
 
 /** The same build with every part the rider has not unlocked swapped for a starter part. */
-export function rideableChoices(c: BuildChoices, member: boolean, wallet: Wallet): BuildChoices {
-  const owns = (part: string) => ownsPart(wallet, member, part);
+export function rideableChoices(c: BuildChoices, wallet: Wallet): BuildChoices {
+  const owns = (part: string) => ownsPart(wallet, part);
   const kit = motorKits.find((m) => m.id === c.motorId);
   const ctrl = controllers.find((k) => k.id === c.controllerId);
   const out = { ...c };
@@ -150,7 +150,7 @@ export function rideableChoices(c: BuildChoices, member: boolean, wallet: Wallet
 /* Frame colour and the printed finishes are member entitlements (see BuildLab). A device that
    once stored one shows and launches the default finish while it is not a member. */
 function lockFrame(full: SavedBuild, unlocked: boolean, wallet: Wallet): SavedBuild {
-  const parts = rideableChoices(full.choices, unlocked, wallet);
+  const parts = rideableChoices(full.choices, wallet);
   const build = parts === full.choices ? full : savedBuildFromChoices(parts, full.hasBuild);
   const skin = build.choices.skinId ?? "";
   const saved = ownsSkin(wallet, skin) ? build : savedBuildFromChoices({ ...build.choices, skinId: "" }, build.hasBuild);

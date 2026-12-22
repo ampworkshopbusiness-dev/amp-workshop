@@ -21,7 +21,7 @@ import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
 import { packOf } from "../../data/packs";
 import { planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue, type BuildChoices } from "../../lib/buildModel";
-import { Slider, Tiles } from "./LimitLab";
+import { Slider, Tiles } from "./LabControls";
 import { useEntitlement } from "../money/PremiumGate";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
@@ -58,9 +58,10 @@ import type { Tier } from "../../config/junkyard";
 import { rarityByCost, rarityOf, rarityOfPart } from "../../data/rarity";
 import { Rarity } from "../ui/Rarity";
 import { SkinShop } from "./SkinShop";
-import { partPrice } from "../../config/parts";
+import { partGoal } from "../../config/parts";
+import { useRideStats } from "../../lib/rideStats";
 import { controllerName, motorName, oneEach, packName } from "../../lib/partLabels";
-import { batteryPart, controllerPart, motorPart, ownsPart, ownsSkin, unlockItem, useWallet } from "../../lib/wallet";
+import { batteryPart, controllerPart, motorPart, goalsDone, ownsPart, ownsSkin, useWallet } from "../../lib/wallet";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -186,39 +187,24 @@ function Pick({
  * Shown under a part the rider has not unlocked. The numbers on the page still use it: only
  * the ride swaps it for a starter part.
  */
-function PartLock({ part, member }: { part: string; member: boolean }) {
+function PartLock({ part }: { part: string }) {
   const t = p.unlock;
   const wallet = useWallet();
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
-  const price = partPrice(part) ?? 0;
-  if (ownsPart(wallet, member, part)) return null;
-  const unlock = async () => {
-    if (wallet.coins < price) return setNote(`${t.shortBefore}${(price - wallet.coins).toLocaleString("en-US")}${t.shortAfter}`);
-    setBusy(true);
-    setNote("");
-    try {
-      await unlockItem(part);
-    } catch (err) {
-      setNote((err as Error).message || t.failed);
-    }
-    setBusy(false);
-  };
+  const done = goalsDone(useRideStats());
+  if (ownsPart(wallet, part)) return null;
+  const goal = partGoal(part);
   return (
     <div className="part-lock">
       <p>{t.note}</p>
-      <div className="part-lock-row">
-        <button type="button" className="look-chip" disabled={busy} onClick={unlock}>
-          {t.coinsBefore}
-          {price.toLocaleString("en-US")}
-          {t.coinsAfter}
-        </button>
-        <Link to="/passes" className="look-chip is-member">
-          <MemberLock size={13} />
-          {t.memberCta}
-        </Link>
+      <div className="part-lock-bar" role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={done}>
+        <i style={{ width: `${(100 * done) / goal}%` }} />
       </div>
-      <p role="status">{note}</p>
+      <p>
+        <b>
+          {done}/{goal}
+        </b>{" "}
+        {t.goals}
+      </p>
     </div>
   );
 }
@@ -379,7 +365,7 @@ export function BuildLab() {
     if (url.searchParams.get("ride") !== "course") return;
     url.searchParams.delete("ride");
     window.history.replaceState(window.history.state, "", url);
-    setRidingChoices(rideableChoices(choices, unlocked, wallet));
+    setRidingChoices(rideableChoices(choices, wallet));
     // Runs once, when the membership answer (which decides the finishes) is in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkingMember]);
@@ -426,7 +412,7 @@ export function BuildLab() {
     [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, skinEff, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const plan = useMemo(() => planBuild(choices), [choices]);
-  const rideable = useMemo(() => rideableChoices(choices, unlocked, wallet), [choices, unlocked, wallet]);
+  const rideable = useMemo(() => rideableChoices(choices, wallet), [choices, unlocked, wallet]);
 
   const kit = plan.kit;
   const ctrl = plan.ctrl;
@@ -602,7 +588,7 @@ export function BuildLab() {
               ]}
               hint={p.kitHint}
             />
-          <PartLock key={motorPart(kit)} part={motorPart(kit)} member={unlocked} />
+          <PartLock key={motorPart(kit)} part={motorPart(kit)} />
         </>
       ),
     },
@@ -643,7 +629,7 @@ export function BuildLab() {
                 </div>
               }
             />
-          <PartLock key={controllerPart(ctrl)} part={controllerPart(ctrl)} member={unlocked} />
+          <PartLock key={controllerPart(ctrl)} part={controllerPart(ctrl)} />
         </>
       ),
     },
@@ -666,7 +652,7 @@ export function BuildLab() {
               ]}
               hint={p.packRows.hint}
             />
-          <PartLock key={batteryPart(series)} part={batteryPart(series)} member={unlocked} />
+          <PartLock key={batteryPart(series)} part={batteryPart(series)} />
           <div className="lab-fieldgroup lab-fans">
               <div className="lab-slider-top">
                 <span className="t-kicker lab-fieldgroup-label">{p.batteryPick.fansLabel}</span>

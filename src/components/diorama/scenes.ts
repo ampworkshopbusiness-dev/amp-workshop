@@ -30,8 +30,6 @@ export interface Diorama {
   film: boolean;
   /** `yaw` is how far the visitor has dragged the view round. Returns a fade, 0 to 1. */
   step(dt: number, time: number, yaw: number): number;
-  /** Moves the camera to another part of the room. Only the lab has more than one. */
-  focus?(n: number): void;
   dispose(): void;
 }
 

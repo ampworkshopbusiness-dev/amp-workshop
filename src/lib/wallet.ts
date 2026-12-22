@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { unlockPrice, type CoinPackId } from "../config/coins";
-import { RECHARGE_COINS, batteryPart, controllerPart, motorPart, partPrice } from "../config/parts";
+import { RECHARGE_COINS, batteryPart, controllerPart, motorPart, partGoal, partPrice } from "../config/parts";
+import { localStats } from "./rideStats";
 
 /**
  * Coins and what they unlocked. `skins` holds every unlock, skins and parts alike.
@@ -193,7 +194,9 @@ export async function payRecharge(): Promise<void> {
 
 export const ownsSkin = (w: Wallet, id: string) => unlockPrice(id) === undefined || w.unlimited || w.skins.includes(id);
 
-/** Starter parts are everyone's, members have them all, and the rest are unlocked with coins. */
-export const ownsPart = (w: Wallet, member: boolean, part: string) =>
-  !partPrice(part) || member || w.unlimited || w.skins.includes(part);
+/** City goals finished so far: what bigger parts are earned with. */
+export const goalsDone = (s = localStats()) => s.jobs + s.parts + s.dailies;
+/** Starter parts are everyone's. The rest are won at the junkyard or earned by riding, never bought. */
+export const ownsPart = (w: Wallet, part: string) =>
+  !partPrice(part) || w.unlimited || w.skins.includes(part) || goalsDone() >= partGoal(part);
 export { batteryPart, controllerPart, motorPart };

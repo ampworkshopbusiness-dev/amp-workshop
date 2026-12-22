@@ -8,13 +8,9 @@ import type { DioramaKind } from "./scenes";
  * A live 3D picture that fills its card. Nothing loads until the card is close to the screen,
  * and dragging sideways looks around. Without 3D the card keeps its plain glow.
  */
-export function Diorama({ kind, choices, label, focus = 0 }: { kind: DioramaKind; choices: BuildChoices; label: string; focus?: number }) {
+export function Diorama({ kind, choices, label }: { kind: DioramaKind; choices: BuildChoices; label: string }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [on, setOn] = useState(false);
-  const live = useRef<ReturnType<typeof import("./stage").mountDiorama> | null>(null);
-  const spot = useRef(focus);
-  spot.current = focus;
-  useEffect(() => live.current?.focus(focus), [focus]);
   const build = useRef(choices);
   build.current = choices;
   const key = kind === "garage" || kind === "city" || kind === "drag" ? JSON.stringify(choices) : "";
@@ -33,8 +29,7 @@ export function Diorama({ kind, choices, label, focus = 0 }: { kind: DioramaKind
         void import("./stage")
           .then(({ mountDiorama }) => {
             if (gone) return;
-            stage = live.current = mountDiorama({ canvas, kind, choices: build.current, still: prefersStill(), onReady: () => !gone && setOn(true) });
-            stage.focus(spot.current);
+            stage = mountDiorama({ canvas, kind, choices: build.current, still: prefersStill(), onReady: () => !gone && setOn(true) });
           })
           .catch(() => {
             /* The card still says what it is without its picture. */
@@ -74,7 +69,6 @@ export function Diorama({ kind, choices, label, focus = 0 }: { kind: DioramaKind
     window.addEventListener("pointercancel", up);
     return () => {
       gone = true;
-      live.current = null;
       watch.disconnect();
       host.removeEventListener("pointerdown", down);
       host.removeEventListener("click", click, true);

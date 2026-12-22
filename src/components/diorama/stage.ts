@@ -1,7 +1,7 @@
 /**
  * One graphics context for every preview on the page. Browsers allow only a handful, so each
  * scene is drawn on a shared hidden canvas and copied into its card. Only cards on screen are
- * drawn, about 30 times a second, and the picture gets softer before it gets slow.
+ * drawn. A slow phone drops to 30 frames a second first, and only then to a softer picture.
  */
 import * as T from "three";
 import type { BuildChoices } from "../../lib/buildModel";
@@ -29,11 +29,13 @@ let frame = 0;
 let last = 0;
 let cost = 12;
 let scale = 1;
+/** Gap between frames. Full speed until the drawing itself is what is slow. */
+let pace = 14;
 
 function draw(card: Card, dt: number) {
   if (!renderer) return;
   const box = card.canvas.getBoundingClientRect();
-  const dpr = Math.min(devicePixelRatio || 1, box.width < 600 ? 1.5 : 1.25) * scale;
+  const dpr = Math.min(2, Math.max(1.35, devicePixelRatio || 1)) * scale;
   const w = Math.max(2, Math.round(box.width * dpr));
   const h = Math.max(2, Math.round(box.height * dpr));
   if (card.canvas.width !== w || card.canvas.height !== h) {
@@ -75,7 +77,8 @@ function draw(card: Card, dt: number) {
 
 function loop(now: number) {
   frame = requestAnimationFrame(loop);
-  if (document.hidden || now - last < 31) return;
+  /* A ride covers the whole page, so the cards behind it wait. */
+  if (document.hidden || document.documentElement.classList.contains("in-ride") || now - last < pace) return;
   const dt = Math.min(0.05, (now - last) / 1000 || 0.03);
   last = now;
   const from = performance.now();
@@ -86,8 +89,10 @@ function loop(now: number) {
     draw(card, card.still ? 0 : dt);
   }
   cost += (performance.now() - from - cost) * 0.08;
-  if (cost > 26 && scale > 0.5) {
-    scale -= 0.15;
+  if (cost > 13 && pace < 30) {
+    pace = 30;
+  } else if (cost > 26 && scale > 0.7) {
+    scale -= 0.1;
     cost = 14;
   }
 }
@@ -107,9 +112,6 @@ export function mountDiorama(o: { canvas: HTMLCanvasElement; kind: DioramaKind; 
   return {
     see(on: boolean) {
       card.seen = on;
-    },
-    focus(n: number) {
-      world.focus?.(n);
     },
     turn(by: number) {
       card.yaw += by;

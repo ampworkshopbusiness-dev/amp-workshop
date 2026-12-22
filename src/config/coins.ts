@@ -38,6 +38,8 @@ export const COIN_SKINS: Record<string, number> = {
   prism: 2000,
 };
 
-/** Coin price of anything that can be unlocked: a skin or a part. Undefined for anything else. */
-export const unlockPrice = (id: string): number | undefined =>
-  Object.hasOwn(COIN_SKINS, id) ? COIN_SKINS[id] : partPrice(id) || undefined;
+/** Coin price of anything coins can buy, which is looks only. Undefined for everything else. */
+export const unlockPrice = (id: string): number | undefined => (Object.hasOwn(COIN_SKINS, id) ? COIN_SKINS[id] : undefined);
+
+/** What an owned skin or part adds to net worth. */
+export const itemValue = (id: string): number => unlockPrice(id) ?? partPrice(id) ?? 0;

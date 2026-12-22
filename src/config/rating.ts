@@ -1,4 +1,4 @@
-import { unlockPrice } from "./coins";
+import { itemValue } from "./coins";
 
 /** A rider's bests from the ride game. */
 export interface RideStats {
@@ -32,11 +32,11 @@ export function mergeStats(a: unknown, b: unknown): RideStats {
 /**
  * The leaderboard number: what a garage is worth in coins.
  *
- * Coins earned in the ride and not spent yet, plus the coin price of every part and skin that
+ * Coins earned in the ride and not spent yet, plus the coin value of every part and skin that
  * has been unlocked. Bought coins sitting in the wallet don't count.
  */
 export const worthOf = (earned: number, unlocked: readonly string[]) =>
-  Math.max(0, Math.floor(earned)) + unlocked.reduce((n, id) => n + (unlockPrice(id) ?? 0), 0);
+  Math.max(0, Math.floor(earned)) + unlocked.reduce((n, id) => n + itemValue(id), 0);
 
 /** One level per digit of net worth: under 100, then 100, 1,000, 10,000 and so on. */
 export const BANDS = [

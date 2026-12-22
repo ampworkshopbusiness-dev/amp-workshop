@@ -28,7 +28,7 @@ import {
   type TuneConfig,
   type TuneIssue,
 } from "../../lib/tuneModel";
-import { Slider } from "./LimitLab";
+import { Slider } from "./LabControls";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { Roll } from "../ui/Roll";

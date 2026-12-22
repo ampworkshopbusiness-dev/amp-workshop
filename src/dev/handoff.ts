@@ -37,7 +37,7 @@ const OPEN_DECISIONS = [
 
 const RULES = [
   "Never invent a business fact. Prices, hours, service radius, contact details, part numbers, torque figures, error-code tables and default settings come from the owner - not from a plausible-looking number. If a value is a model's assumption, the UI has to say so.",
-  "The labs are teaching tools. LimitLab stays badged a teaching model, SpeedLab a hypothetical model, and fuse, wire and connector sizing always defers to manufacturer ratings rather than to a slider.",
+  "The labs are teaching tools. The Lab keeps its notes on what the model leaves out, and fuse, wire and connector sizing always defers to manufacturer ratings rather than to a slider.",
   "Traffic is overwhelmingly mobile and mostly one-handed on a phone. Hover-only interaction is unacceptable; every control needs a tap path and a visible focus ring.",
   "Plain language. This site explains fault mechanisms to riders who do not know what a FET is. Short sentences, and any technical term either avoided or explained where it stands alone.",
   "No copyrighted photography embedded, and no AI-generated image ever presented as a real screenshot or a real bench photo. The image license field on each asset records the provenance - keep it truthful. Brand logos are the same problem in a different shape: the slots under `site.brands[].logo` are empty on purpose, nothing renders a logo until the owner supplies one sourced from that brand's own press or dealer kit, and the brands are named in prose rather than as a logo band.",

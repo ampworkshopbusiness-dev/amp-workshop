@@ -34,7 +34,7 @@ import {
   type TrafficNear,
 } from "./layout";
 
-import { CAR_SPEC, type CarFleet, type CarVariant } from "./cars";
+import { type CarKit, CAR_SPEC, type CarFleet, type CarVariant } from "./cars";
 import type { BikeFleet } from "../npcBikes";
 
 export interface TrafficCtx {
@@ -45,6 +45,9 @@ export interface TrafficCtx {
   trackGeo: <G extends { dispose(): void }>(g: G) => G;
   /** Draws the cars. The audit scripts run without one. */
   cars?: CarFleet;
+  /** Builds a crumpled body for a car the rider hit. */
+  wreck?: CarKit["wreck"];
+  wreckRoot?: THREE.Object3D;
   /** Draws the e-bikes: `designs` builds, BIKE_SLOTS copies of each. */
   bikes?: { fleet: BikeFleet; designs: number };
 }
@@ -70,6 +73,8 @@ export interface TrafficHandle {
   setDensity(scale: number): void;
   /** Tip an e-bike over (the player rode into it). */
   knock(id: number): void;
+  /** The rider hit this car at (x, z) heading (dx, dz): it is shoved, crumples and stops a while. */
+  ram(id: number, x: number, z: number, dx: number, dz: number, speed: number): boolean;
   /** Take a car off the road here; it comes back somewhere out of sight. */
   smash(id: number, px: number, pz: number): void;
   clear(): void;
@@ -380,6 +385,9 @@ interface Vehicle {
   /** E-bike: seconds left on its side, and how far over it is. */
   down: number;
   tilt: number;
+  /** Car: how far the rider shoved it, how fast it is still sliding, and its crumpled body. */
+  shove?: { x: number; z: number; yaw: number; vx: number; vz: number; vyaw: number };
+  wreck?: { body: THREE.Group; dispose(): void };
   stopped: number;
   /** Bus: seconds left at the stop, and the lane whose stop it has already served. */
   dwell: number;
@@ -1303,6 +1311,9 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       v.down = 0;
       v.tilt = 0;
       v.trip += 1;
+      v.wreck?.dispose();
+      v.wreck = undefined;
+      v.shove = undefined;
       computePos(v);
       return true;
     }
@@ -1326,6 +1337,27 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       }
       for (const v of vehicles) {
         if (v.parked) continue;
+        if (v.shove) {
+          const o = v.shove;
+          const slow = Math.exp(-dt * 3.2);
+          o.x += o.vx * dt;
+          o.z += o.vz * dt;
+          o.yaw += o.vyaw * dt;
+          o.vx *= slow;
+          o.vz *= slow;
+          o.vyaw *= slow;
+          v.down = Math.max(0, v.down - dt);
+          if (v.down > 0) {
+            v.speed = 0;
+            v.brakeHold = 1;
+            continue;
+          }
+          /* The driver straightens out and limps off, still dented. */
+          const back = Math.exp(-dt * 0.9);
+          o.x *= back;
+          o.z *= back;
+          o.yaw *= back;
+        }
         if (v.kind === "cyclist") {
           if (v.down === 0 && v.speed > 3 && Math.random() < dt / 150) v.down = 5;
           v.down = Math.max(0, v.down - dt);
@@ -1363,21 +1395,28 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     if (ctx.cars) {
       ctx.cars.begin();
       for (const v of vehicles) {
+        if (v.wreck) v.wreck.body.visible = false;
         if (v.kind !== "car" || !v.variant || !v.paint || !v.group.visible) continue;
         const far = Math.hypot(v.px - px, v.pz - pz);
         if (far > DRAW_CAR) continue;
         carPose.variant = v.variant;
-        carPose.x = v.px;
+        carPose.x = v.px + (v.shove?.x ?? 0);
         carPose.y = v.py;
-        carPose.z = v.pz;
-        carPose.yaw = v.yaw;
+        carPose.z = v.pz + (v.shove?.z ?? 0);
+        carPose.yaw = v.yaw + (v.shove?.yaw ?? 0);
         carPose.pitch = v.pitch;
         carPose.paint = v.paint;
         carPose.spin = v.spin % 1000;
         carLights.brake = v.brakeHold > 0;
         carLights.signal = v.signal;
         carLights.blink = (now * 1.5 + v.id * 0.37) % 1 < 0.5;
-        ctx.cars.add(carPose, carLights, far < NEAR_CAR);
+        if (v.wreck) {
+          const b = v.wreck.body;
+          b.visible = true;
+          b.position.set(carPose.x, carPose.y, carPose.z);
+          b.rotation.set(0, carPose.yaw, carPose.pitch, "YZX");
+        }
+        ctx.cars.add(carPose, carLights, far < NEAR_CAR, !!v.wreck);
       }
       ctx.cars.end();
     }
@@ -1429,8 +1468,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       const item = {
         id: a.id,
         kind: a.kind,
-        x: a.px,
-        z: a.pz,
+        x: a.px + (a.shove?.x ?? 0),
+        z: a.pz + (a.shove?.z ?? 0),
         y: a.py,
         yaw: a.yaw,
         speed: a.speed,
@@ -1515,6 +1554,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   };
 
   const clear = () => {
+    for (const v of vehicles) v.wreck?.dispose();
     actors.length = 0;
     vehicles.length = 0;
   };
@@ -1529,5 +1569,29 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     if (v?.kind === "car") relocateVehicle(v, px, pz);
   };
 
-  return { knock, smash, step, near, shareLayer, counts, setDensity, clear, debug };
+  const ram = (id: number, x: number, z: number, dx: number, dz: number, speed: number): boolean => {
+    const v = vehicles.find((o) => o.id === id);
+    if (v?.kind !== "car" || !v.variant || !v.paint) return false;
+    const old = v.shove;
+    const yaw = v.yaw + (old?.yaw ?? 0);
+    const turn = (ax: number, az: number, y: number) => new T.Vector3(ax * Math.cos(yaw) - az * Math.sin(yaw), y, ax * Math.sin(yaw) + az * Math.cos(yaw));
+    const at = turn(x - v.px - (old?.x ?? 0), z - v.pz - (old?.z ?? 0), 0.72);
+    at.x = clamp(at.x, -v.halfLen, v.halfLen);
+    at.z = clamp(at.z, -v.radius, v.radius);
+    const dir = turn(dx, dz, 0);
+    /* A parked-weight car moves a little; the shove is capped so it never lands in the next one. */
+    const push = clamp(speed * 0.42, 1.2, 7.5);
+    const twist = (at.z * dir.x - at.x * dir.z) * 0.22 * Math.min(1, speed / 12);
+    v.shove = { x: old?.x ?? 0, z: old?.z ?? 0, yaw: old?.yaw ?? 0, vx: dx * push, vz: dz * push, vyaw: twist * 3.2 };
+    v.down = 7;
+    v.speed = 0;
+    v.wreck?.dispose();
+    if (ctx.wreck && ctx.wreckRoot) {
+      v.wreck = ctx.wreck(v.variant, v.paint, at, dir, clamp(speed * 0.026, 0.18, 0.42));
+      ctx.wreckRoot.add(v.wreck.body);
+    }
+    return true;
+  };
+
+  return { ram, knock, smash, step, near, shareLayer, counts, setDensity, clear, debug };
 }

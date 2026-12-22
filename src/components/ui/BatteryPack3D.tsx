@@ -204,7 +204,7 @@ function mount(
   const accentSoft = resolveToken("--accent-soft", "rgb(191, 219, 254)");
 
   const seg = high ? 18 : 10;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 1.6 : 1));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2 : 1.5));
   renderer.setClearAlpha(0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;

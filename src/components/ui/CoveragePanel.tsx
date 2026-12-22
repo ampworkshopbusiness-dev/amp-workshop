@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { AreaMap } from "./AreaMap";
+import { BayMap } from "../map/BayMap";
 import { Roll } from "./Roll";
 import { LeadForm } from "../money/LeadForm";
 import { useEntitlement } from "../money/PremiumGate";
@@ -9,7 +9,6 @@ import { site } from "../../data";
 import { copy } from "../../data/copy";
 import {
   BASE,
-  HOTSPOTS,
   coverage,
   dropoffMode,
   dropoffPlace,
@@ -130,7 +129,6 @@ export function CoveragePanel() {
   const c = copy.coverage;
   const { member } = useEntitlement();
   const [probe, setProbe] = useState<Probe | null>(null);
-  const [user, setUser] = useState<LatLng | null>(null);
   const [zip, setZip] = useState("");
   const [zipBusy, setZipBusy] = useState(false);
   const [zipError, setZipError] = useState("");
@@ -190,7 +188,6 @@ export function CoveragePanel() {
       (pos) => {
         const p = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         const n = nearestPlace(p);
-        setUser(p);
         setProbe({
           ...p,
           label: `${copy.coverage.youLead} (${
@@ -217,16 +214,14 @@ export function CoveragePanel() {
     <div className="qm">
       <div className="qm-board neon">
         <div className="qm-map">
-          <AreaMap
+          <BayMap
             base={BASE}
-            dropoff={curb}
-            dropoffMiles={s.dropoffMiles}
-            hotspots={HOTSPOTS}
+            curb={curb}
+            curbMiles={s.dropoffMiles}
             radiusMiles={s.radiusMiles}
             probe={probe}
             onProbe={fromMap}
-            user={user}
-            tone={tone}
+            tone={band === "edge" ? "#ffb43d" : band === "outside" ? "#ff4fa3" : "#2ee6a0"}
             tag={priced ? `$${fee}` : undefined}
           />
         </div>

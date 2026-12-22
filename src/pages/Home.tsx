@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { categories, site, symptoms } from "../data";
+import { categories, site } from "../data";
 import { copy } from "../data/copy";
 import { suggestFaults, readSentence } from "../engine/nlMatch";
 import { Diorama } from "../components/diorama/Diorama";
@@ -19,6 +19,9 @@ import "../styles/garage.css";
  * The front page, in the order a stranger needs it: what this is and what is wrong with the
  * bike, what it costs, whether the shop reaches them, who says so, then the garage.
  */
+/** The three faults riders bring in most. The rest live on the bike in the symptoms library. */
+const COMMON = ["battery", "motor", "electrical"] as const;
+
 export function Home() {
   useSeo(pageMeta("/"));
   const c = copy.home;
@@ -60,23 +63,21 @@ export function Home() {
           <p>{t.faultsNote}</p>
         </header>
         <ul>
-          {categories
-            .filter((cat) => symptoms.some((x) => x.categoryId === cat.id))
-            .map((cat, i) => (
-              <li key={cat.id}>
-                <Link to={`/library#${cat.id}`} className="neon neon-tap" style={hue(HUES[i % HUES.length])}>
-                  <strong>{copy.library.areas[cat.id]}</strong>
+          {COMMON.map((id, i) => {
+            const cat = categories.find((x) => x.id === id);
+            return cat ? (
+              <li key={id}>
+                <Link to={`/library#${id}`} className="neon neon-tap" style={hue(HUES[i % HUES.length])}>
+                  <strong>{copy.library.areas[id]}</strong>
                   <span>{cat.tagline}</span>
                 </Link>
               </li>
-            ))}
-          <li>
-            <Link to="/codes" className="neon neon-tap" style={hue("amber")}>
-              <strong>{c.codesCard.title}</strong>
-              <span>{c.codesCard.body}</span>
-            </Link>
-          </li>
+            ) : null;
+          })}
         </ul>
+        <Link to="/library" className="btn btn-primary home-more">
+          {t.faultsMore}
+        </Link>
       </section>
 
       <section className="page" id="service-area">

@@ -1,149 +1,30 @@
-/* ============================================================ reviews page
- *
- * The `/reviews` page and the leave-a-review form. Its own sheet because the page is
- * a new surface: `read.css` owns the prose shell it sits in, `home.css` owns the quote
- * list it reuses, and neither should grow a rule that only one page wants.
- *
- * No new colours here. Everything is a token from the locked palette - the stars wear
- * `--volt` because the quote list above them already does, and an unselected star wears
- * `--muted-2` so the empty row is visible without shouting.
- */
-
-.rv-page {
-  display: grid;
-  gap: var(--sp-4);
-  padding-bottom: var(--sp-5);
-}
-/* The quote sheet carries a home-page top margin. Here it follows a hero that already
-   has one, so the two would stack into a gap with nothing in it. */
-.rv-page .hmp-quotes {
-  margin-top: 0;
-}
-
-.rv-listing {
-  margin: 0;
-  font-size: var(--fs-sm);
-}
-.rv-listing a {
-  color: var(--text-2);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.rv-ask {
-  margin-top: var(--sp-2);
-}
-
-/* ---------------------------------------------------------------- form panel
-   Mirrors `.fl-suggest` in flow.css rather than borrowing it, so a change to the
-   suggestion box cannot silently move this one. Same spacing, same error edge. */
-.rv-form {
-  padding: var(--sp-3);
-  display: grid;
-  gap: var(--sp-3);
-  min-width: 0;
-}
-.rv-form-title {
-  margin: 0;
-  font-family: var(--font-head);
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  line-height: 1.32;
-}
-.rv-form-text {
-  margin: 0;
-  font-size: var(--fs-sm);
-  line-height: 1.66;
-  max-width: 56ch;
-}
-.rv-field {
-  min-height: 44px;
-  font-family: inherit;
-}
-textarea.rv-field {
-  resize: vertical;
-}
-.rv-form-error {
-  margin: 0;
-  padding: var(--sp-2);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--danger);
-  border-radius: var(--radius);
-  font-size: var(--fs-sm);
-  line-height: 1.6;
-  color: var(--danger);
-  background: var(--panel-2);
-}
-.rv-form-actions {
-  display: flex;
-  gap: var(--sp-2);
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: var(--sp-2);
-}
-.rv-form-privacy {
-  font-size: var(--fs-kicker);
-  line-height: 1.5;
-}
-
-/* ------------------------------------------------------------- star rating
-   Radios, not buttons: a rating is a choice from a closed set, so the arrows move
-   between the stars and a screen reader announces "3 of 5, radio button, checked".
-   Five buttons would announce five separate presses for one decision. */
-.rv-rating-set {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-}
-.rv-rating-legend {
-  font-family: var(--font-head);
-  font-size: var(--fs-kicker);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  padding: 0;
-}
-.rv-stars {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1);
-  margin-top: 4px;
-}
-.rv-star {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* 44px floor. A star picked with a thumb at a bench has to be reachable. */
-  min-width: 44px;
-  min-height: 44px;
-  cursor: pointer;
-}
-.rv-star-glyph {
-  font-size: var(--fs-h2);
-  line-height: 1;
-  color: var(--muted-2);
-}
-/* The input is clipped to nothing but stays focusable, so the ring has to be drawn on
-   the glyph beside it or the keyboard route shows no state at all. */
-.rv-star-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  clip-path: inset(50%);
+/* reviews.css — the review cards: dealt out by scrolling, stars that light one at a time. */
+html body .awsh-main .hmp-quotes { --deal: 0; --through: 0.5; perspective: 1300px; }
+.hmp-quotes .hmp-q-stage { transform-style: preserve-3d; }
+html body .awsh-main .hmp-quotes .hmp-quote {
+  position: relative;
   overflow: hidden;
-  white-space: nowrap;
+  padding: 24px 22px;
+  border: 1px solid color-mix(in oklab, var(--q) 38%, transparent);
+  border-radius: 18px;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--q) 13%, #0a101c), #0a0f1a 62%);
+  box-shadow: 0 0 34px -16px var(--q);
+  transform-origin: 50% 120%;
+  transform:
+    translate3d(calc(var(--n, 0) * var(--deal) * -72%), calc(var(--deal) * 90px), calc(var(--deal) * -140px))
+    rotate(calc(var(--n, 0) * var(--deal) * 9deg))
+    rotateX(calc(var(--deal) * 34deg));
 }
-.rv-star-input:focus-visible + .rv-star-glyph {
-  outline: 2px solid var(--volt);
-  outline-offset: 3px;
+.hmp-quote:nth-child(3n + 1) { --q: var(--n-blue); }
+.hmp-quote:nth-child(3n + 2) { --q: var(--n-violet); }
+.hmp-quote:nth-child(3n) { --q: var(--n-pink); }
+/* A streak of light crosses the cards as the section moves up the screen. */
+.hmp-quotes .hmp-quote::before { content: ""; position: absolute; inset: -20% 0; pointer-events: none; background: linear-gradient(105deg, transparent 42%, color-mix(in oklab, var(--q) 34%, transparent) 50%, transparent 58%); transform: translateX(calc((var(--through) * 2.6 - 1.3) * 100% - var(--n, 0) * 34%)); }
+html body .awsh-main .hmp-quotes .hmp-q-stars { display: inline-flex; gap: 4px; font-size: 21px; letter-spacing: 0; color: var(--n-amber); }
+.hmp-q-stars i { font-style: normal; text-shadow: 0 0 16px color-mix(in oklab, var(--n-amber) 70%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="calm"]) .hmp-q-slide[data-active] .hmp-q-stars i { animation: rev-star 520ms cubic-bezier(0.2, 1.5, 0.4, 1) both; animation-delay: calc(var(--i) * 130ms + var(--k) * 90ms + 180ms); }
+  html:not([data-motion="off"], [data-motion="calm"]) .hmp-q-slide[data-active] :is(.hmp-q-text, .hmp-q-who) { animation: rev-text 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 130ms + 260ms); }
 }
-
-/* ------------------------------------------------------ the home page's link out */
-.hmp-quotes-more {
-  margin: 0;
-}
+@keyframes rev-star { from { opacity: 0; transform: scale(0) rotate(-80deg); } }
+@keyframes rev-text { from { opacity: 0; transform: translateY(16px); clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 -20% 0); } }
