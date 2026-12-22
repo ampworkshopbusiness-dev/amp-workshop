@@ -320,6 +320,14 @@ export function LabRoom({ id }: { id: LabId }) {
   const GRAPHS: Record<string, GraphId> = { controller: "push", motor: "run", tires: "run", road: "push", why: "push", limits: "sag", load: "sag", health: "sag", result: "sag" };
   const bay = open[id] ?? bays[0].id;
   useEffect(() => setGraph(GRAPHS[bay] ?? (id === "speed" ? "run" : id === "limits" ? "sag" : "ride")), [bay, id]);
+  /* The camera goes to what the open settings change: the battery on the table, or the screens. */
+  const [placed, setPlaced] = useState(false);
+  useEffect(() => {
+    setView(id === "speed" ? "speed" : id === "limits" ? "limits" : bay === "use" || bay === "numbers" ? "limits" : "pack");
+    if (placed) fx("servo");
+    setPlaced(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, bay]);
 
   return (
     <div className="gar labx">
@@ -327,7 +335,7 @@ export function LabRoom({ id }: { id: LabId }) {
       <div className="gar-stage">
         <LabStage settings={s} graph={graph} view={view} onView={setView} label={fill(c.stage, { pack: name, v: m.nom.toFixed(1), top: m.speed.topMph.toFixed(0) })} />
         <div className="labx-views" role="group" aria-label={c.viewsLabel}>
-          {(Object.keys(c.views) as LabView[]).map((v) => (
+          {(Object.keys(c.views) as (keyof typeof c.views)[]).map((v) => (
             <button
               key={v}
               type="button"

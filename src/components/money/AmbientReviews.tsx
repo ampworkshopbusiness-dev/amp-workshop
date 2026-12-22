@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "react-router-dom";
 import { copy } from "../../data/copy";
 import { usePrefs } from "../../lib/usePrefs";
@@ -62,7 +62,7 @@ function chunk<T>(list: T[], size: number): T[][] {
   return out;
 }
 
-const ROTATE_MS = 7000;
+const ROTATE_MS = 5500;
 
 export function AmbientReviews({ teaser = false }: { teaser?: boolean }) {
   const every = copy.reviews.items;
@@ -141,6 +141,14 @@ export function AmbientReviews({ teaser = false }: { teaser?: boolean }) {
     setEpoch((e) => e + 1);
   };
 
+  /** A glint sits under the pointer and slides across the card with it. */
+  const glint = (e: ReactPointerEvent<HTMLLIElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const box = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--gx", `${(((e.clientX - box.left) / box.width) * 100).toFixed(1)}%`);
+    e.currentTarget.style.setProperty("--gy", `${(((e.clientY - box.top) / box.height) * 100).toFixed(1)}%`);
+  };
+
   const onBlur = (e: ReactFocusEvent<HTMLElement>) => {
     const next = e.relatedTarget as Node | null;
     if (next && region.current?.contains(next)) return;
@@ -200,7 +208,7 @@ export function AmbientReviews({ teaser = false }: { teaser?: boolean }) {
                   {group.map((line, n) => {
                     const { stars, note, who } = parts(line);
                     return (
-                      <li className="hmp-quote" key={line} style={{ "--n": n - (group.length - 1) / 2, "--i": n } as CSSProperties}>
+                      <li className="hmp-quote" key={line} onPointerMove={glint} style={{ "--n": n - (group.length - 1) / 2, "--i": n } as CSSProperties}>
                         {/* The glyph run is the rating; the sentence after it is the rating said
                             out loud, so a reader hears a score rather than five shapes. */}
                         <span className="hmp-q-stars" aria-hidden="true">

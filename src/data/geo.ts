@@ -111,15 +111,15 @@ export function coverage(miles: number, radius: number): "inside" | "edge" | "ou
 }
 
 /**
- * What the drive costs, at the shop's own rule of thumb: one dollar for every three
- * miles the motorcycle actually moves.
+ * What the drive costs, at the shop's own rule of thumb: one dollar for every mile
+ * and a half the motorcycle actually moves (it was every three miles until 2026-12-22).
  *
  * Two fudges are baked in and both are shown in the UI rather than hidden here.
  * `ROAD_FACTOR` exists because a straight line drawn on the map is not a route - the
  * bay has water, hills and one or two freeways between most pairs of towns. The round
  * trip is counted because the motorcycle comes back either way, whether or not the job does.
  */
-export const TRAVEL_MILES_PER_USD = 3;
+export const TRAVEL_MILES_PER_USD = 1.5;
 export const ROAD_FACTOR = 1.2;
 
 export interface TravelEstimate {
@@ -136,14 +136,14 @@ export function travelEstimate(oneWayMiles: number): TravelEstimate {
 
 /**
  * What a visit is billed: the flat callout, or the drive when the drive is more. The
- * bigger number replaces the smaller one, it never stacks on top of it.
+ * bigger number replaces the smaller one, it never stacks on top of it. Cents are always dropped.
  *
  * Named here because three surfaces quote it - the drive card, the drop-off note and
  * the worked examples - and two spellings of the same rule is how a page ends up
  * quoting itself a price it does not charge.
  */
 export function visitFee(oneWayMiles: number, calloutUsd: number): number {
-  return Math.max(calloutUsd, Math.round(travelEstimate(oneWayMiles).usd));
+  return Math.max(calloutUsd, Math.floor(travelEstimate(oneWayMiles).usd));
 }
 
 /** The named place a point is closest to - used to orient someone tapping blindly. */
@@ -160,21 +160,23 @@ export function nearestPlace(point: LatLng): { name: string; miles: number } {
   return { name: best.name, miles: bestMiles };
 }
 
-/** The ground the 3D map covers. Must match the frame in scripts/geo/build_bay_map.py. */
-export const BAY = { west: -123.12, east: -121.14, south: 36.52, north: 38.36 };
+/** The ground the 3D map covers: all of California. Must match the frame in scripts/geo/build_map.py. */
+export const MAP = { west: -124.6, east: -114, south: 32.4, north: 42.1 };
+
+/** Where the little neon city stands on the map: next to San Jose, which the ride game is styled on. */
+export const NEON_CITY: LatLng = { lat: 37.345, lon: -121.83 };
 
 /** Names on the map that are not towns. Positions are approximate centers. */
-export const BAY_FEATURES: { name: string; kind: "water" | "peak"; lat: number; lon: number; rank: number }[] = [
-  { name: "Pacific Ocean", kind: "water", lat: 37.2, lon: -122.72, rank: 1 },
-  { name: "San Francisco Bay", kind: "water", lat: 37.655, lon: -122.25, rank: 1 },
-  { name: "Monterey Bay", kind: "water", lat: 36.8, lon: -121.95, rank: 1 },
-  { name: "San Pablo Bay", kind: "water", lat: 38.06, lon: -122.39, rank: 2 },
-  { name: "Calaveras Reservoir", kind: "water", lat: 37.47, lon: -121.815, rank: 4 },
-  { name: "Anderson Lake", kind: "water", lat: 37.18, lon: -121.61, rank: 4 },
-  { name: "Crystal Springs", kind: "water", lat: 37.525, lon: -122.36, rank: 4 },
-  { name: "Lexington Reservoir", kind: "water", lat: 37.195, lon: -121.985, rank: 4 },
-  { name: "Mt. Hamilton", kind: "peak", lat: 37.3414, lon: -121.6426, rank: 2 },
-  { name: "Mt. Diablo", kind: "peak", lat: 37.8816, lon: -121.9142, rank: 2 },
-  { name: "Mt. Tamalpais", kind: "peak", lat: 37.9235, lon: -122.5965, rank: 3 },
-  { name: "Loma Prieta", kind: "peak", lat: 37.1108, lon: -121.8436, rank: 2 },
+export const MAP_WATERS: { name: string; lat: number; lon: number; rank: number }[] = [
+  { name: "Pacific Ocean", lat: 37.12, lon: -122.62, rank: 1 },
+  { name: "San Francisco Bay", lat: 37.655, lon: -122.25, rank: 1 },
+  { name: "Monterey Bay", lat: 36.8, lon: -121.95, rank: 1 },
+  { name: "Lake Tahoe", lat: 39.09, lon: -120.05, rank: 1 },
+  { name: "Shasta Lake", lat: 40.75, lon: -122.35, rank: 2 },
+  { name: "Clear Lake", lat: 39.02, lon: -122.8, rank: 2 },
+  { name: "Lake Berryessa", lat: 38.58, lon: -122.23, rank: 2 },
+  { name: "Lake Almanor", lat: 40.24, lon: -121.15, rank: 3 },
+  { name: "Mono Lake", lat: 38.01, lon: -119.01, rank: 2 },
+  { name: "San Luis Reservoir", lat: 37.05, lon: -121.12, rank: 3 },
+  { name: "Salton Sea", lat: 33.32, lon: -115.84, rank: 1 },
 ];

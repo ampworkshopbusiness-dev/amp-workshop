@@ -3125,14 +3125,25 @@ export const copy = {
     dropoffWhyPastAfter: " miles of driving for you, and no callout to pay.",
     dropoffPushBody:
       "The bike can stay overnight or longer with no storage charge - only the hours on it bill, and you get an hours estimate before I start.",
+    /** The drop-off offer beside the quote. {town} and {fee} are filled in by the panel. */
+    drop: {
+      near: "You're in the drop-off circle",
+      past: "Bring it to me instead",
+      free: "$0",
+      freeLabel: "visit fee at the {town} curb",
+      nearBody: "Drop the bike off and skip the ${fee} visit fee. It can stay overnight at no charge.",
+      pastBody: "The curb is about {miles} miles from you. No visit fee, and the bike can stay overnight at no charge.",
+    },
     legendDropoff: "Drop-off curb",
     map: {
-      label: "3D map of the Bay Area with highways, lakes, rivers and hills. Tap a spot to see the visit fee there, or use the ZIP code box.",
+      label: "3D map of California with highways, lakes and rivers, opened on the Bay Area. Tap a spot to see the visit fee there, or use the ZIP code box.",
       hint: "Tap anywhere for your price",
       here: "You",
       zoomIn: "Zoom in",
       zoomOut: "Zoom out",
-      all: "Whole Bay Area",
+      all: "All of California",
+      city: "Neon city",
+      cityLink: "ride it",
       near: "Back to my area",
       keyRadius: "-mile service area",
       keyInterstate: "Interstate",
@@ -3144,7 +3155,7 @@ export const copy = {
     dropoffBookTitle: "Book a curb drop-off",
     mapCreditBefore: "Distances are straight-line from",
     mapCreditAfter:
-      "; the road will be longer. Map: US Census Bureau and USGS (public domain), hills drawn taller than life. ZIP centroids: GeoNames via zippopotam.us.",
+      "; the road will be longer. Map: US Census Bureau (public domain). ZIP centroids: GeoNames via zippopotam.us.",
     milesLead: "miles from",
     sideNoteTail: ", straight-line. Enter a ZIP, use your location, or tap the map.",
     zipLabel: "Your ZIP code",

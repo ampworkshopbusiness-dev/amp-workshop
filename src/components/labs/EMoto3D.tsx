@@ -125,7 +125,8 @@ export interface EMoto3DProps {
 }
 
 const garageCopy = copy.labs.build.panel.garage;
-const STEP_SOUND = { loosen: "unscrew", remove: "partOff", scan: "servo", fit: "partOn", lock: "torque" } as const;
+/** Taking parts off and putting them on is heard piece by piece, from the garage itself. */
+const STEP_SOUND = { loosen: "unscrew", remove: null, scan: "servo", fit: null, lock: "torque" } as const;
 
 const PART_KEYS: EMotoPart[] = ["battery", "motor", "controller", "frame", "suspension", "wheels"];
 
@@ -719,7 +720,7 @@ function mount(
   let ticket = 0;
   let timer = 0;
   let shotAfter: Shot | null = null;
-  const garage = createGarage(T, scene, renderer, () => accentColor("hi"), (s) => onSwap.current({ step: s }));
+  const garage = createGarage(T, scene, renderer, () => accentColor("hi"), (s) => onSwap.current({ step: s }), (fitting) => fx(fitting ? "partOn" : "partOff"));
 
   /** The new bike takes over: from here on it is the one the lab talks to. */
   const adopt = () => {
@@ -1142,7 +1143,8 @@ export function EMoto3D({
   const swapRef = useRef<(s: SwapNews | null) => void>(() => {});
   swapRef.current = (s) => {
     if (!s) settledRef.current?.();
-    if (s) fx(STEP_SOUND[s.step]);
+    const sound = s && STEP_SOUND[s.step];
+    if (sound) fx(sound);
     setSwap((was) => (s ? ({ ...was, ...s } as Required<SwapNews>) : null));
   };
   const viewRef = useRef(view);

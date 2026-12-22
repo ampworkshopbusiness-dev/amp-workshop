@@ -1,4 +1,4 @@
-/* baymap.css — the 3D Bay Area map on the home page. */
+/* baymap.css — the 3D California map on the home page. */
 .bmap { min-width: 0; }
 .bmap-frame { position: relative; overflow: hidden; aspect-ratio: 16 / 11; background: #050914; }
 .bmap-frame canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: pan-y; opacity: 0; transition: opacity 700ms; }
@@ -13,8 +13,7 @@
 .bmap-names .r3.is-town { font-size: 12px; color: #c3d0e4; }
 .bmap-names .is-water { color: #6fd0f7; font-style: italic; }
 .bmap-names .is-water.r1 { font-size: 15px; }
-.bmap-names .is-peak { color: #d9c9ff; font-size: 12px; }
-.bmap-names .is-peak::before { content: "▲ "; font-size: 9px; }
+.bmap-names .is-city { color: #ff9fd0; font: 700 14px/1.2 var(--font-head); text-shadow: 0 0 14px #ff4fa3, 0 0 4px #03060d; }
 .bmap-names :is(.is-I, .is-U, .is-S) { padding: 1px 6px; border-radius: 6px; font: 700 12px/1.35 var(--font-sans); text-shadow: none; }
 .bmap-names .is-I { background: #ff4fa3; color: #25000f; }
 .bmap-names .is-U { background: #ffc53d; color: #221500; }
@@ -29,7 +28,8 @@
 .bmap-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 14px 20px 4px; list-style: none; color: var(--text-2); font-size: 13.5px; }
 .bmap-key li { display: inline-flex; align-items: center; gap: 7px; }
 .bmap-key li::before { content: ""; width: 18px; height: 4px; border-radius: 2px; background: var(--k); }
-.k-I { --k: #ff4fa3; } .k-U { --k: #ffc53d; } .k-S { --k: #a293ff; } .k-water { --k: #2f9fff; }
+.k-I { --k: #ff4fa3; } .k-U { --k: #ffc53d; } .k-S { --k: #a293ff; } .k-water { --k: #2f9fff; } .k-city { --k: #ff8fc8; }
+.bmap-key .k-city { gap: 5px; } .bmap-key a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .bmap-key .k-city::before { margin-right: 2px; }
 .bmap-key :is(.k-ring, .k-curb)::before { width: 13px; height: 13px; border-radius: 50%; background: none; border: 2px solid var(--k); }
 .k-ring { --k: #7cc4ff; } .k-curb { --k: #ffc53d; }
 @media (max-width: 700px) {
@@ -37,4 +37,10 @@
   .bmap-names { font-size: 12px; }
   .bmap-names .r1.is-town { font-size: 14px; }
   .bmap-key { padding: 12px 16px 2px; font-size: 13px; }
+}
+/* Beside the quote the map grows with it, so there is no gap underneath. */
+@media (min-width: 1000px) {
+  .qm-map .bmap { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }
+  .qm-map .bmap-frame[data-ready="3d"] { aspect-ratio: auto; min-height: 520px; }
+  .qm-map .bmap-frame[data-ready="3d"] canvas { position: absolute; inset: 0; }
 }

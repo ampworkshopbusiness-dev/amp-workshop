@@ -11,14 +11,17 @@ import { CELLS, cellOf, CHARGES, graphOf, LAB_DEFAULTS, liveAt, POINTS, runLab, 
 import type { Diorama } from "./scenes";
 
 type Three = typeof import("three");
-export type LabView = "room" | "pack" | "one" | "two" | "big";
+/** The first five are buttons and tap targets. The last two are where a tab opens. */
+export type LabView = "speed" | "limits" | "room" | "pack" | "one" | "two" | "big";
 
 const TONES = { blue: "#35c8ff", pink: "#ff5fae", green: "#2effa4", ink: "#e8f1ff", red: "#ff5a6b", amber: "#ffc53d" } as const;
 
 /** What the camera frames in each view: a point, and how much around it has to fit. */
-const VIEWS: Record<LabView, { at: [number, number, number]; w: number; h: number; tilt: number }> = {
+const VIEWS: Record<LabView, { at: [number, number, number]; w: number; h: number; tilt: number; yaw?: number }> = {
   room: { at: [0, 1.86, -0.72], w: 2.6, h: 2.62, tilt: 0.17 },
-  pack: { at: [0, 1.0, 0.06], w: 2.25, h: 1.15, tilt: 0.62 },
+  pack: { at: [0, 1.0, 0.06], w: 1.6, h: 0.85, tilt: 0.5 },
+  speed: { at: [-0.2, 2.24, -1.2], w: 2.5, h: 2.1, tilt: 0.02, yaw: 0.26 },
+  limits: { at: [-0.06, 2.24, -1.2], w: 2.5, h: 2.1, tilt: 0.02, yaw: -0.26 },
   one: { at: [-0.62, 1.6, -1.15], w: 1.24, h: 0.8, tilt: 0.02 },
   two: { at: [0.62, 1.6, -1.15], w: 1.24, h: 0.8, tilt: 0.02 },
   big: { at: [0, 2.6, -1.3], w: 2.5, h: 1.42, tilt: 0 },
@@ -418,7 +421,7 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
   /* ---- camera ---- */
   let view: LabView = "room";
   const at = new T.Vector3(...VIEWS.room.at);
-  const frame = { w: VIEWS.room.w, h: VIEWS.room.h, tilt: VIEWS.room.tilt };
+  const frame = { w: VIEWS.room.w, h: VIEWS.room.h, tilt: VIEWS.room.tilt, yaw: 0 };
   const look = { yaw: 0, tilt: 0, zoom: 1 };
   const ray = new T.Raycaster();
 
@@ -551,14 +554,15 @@ export function createLab(T: Three, o: { small?: boolean; still?: boolean; onLan
       turn++;
 
       const to = VIEWS[view];
-      const ease = still || !dt ? 1 : 1 - Math.exp(-dt * 4.2);
+      const ease = still || !dt ? 1 : 1 - Math.exp(-dt * 3);
       at.lerp(v.set(...to.at), ease);
       frame.w += (to.w - frame.w) * ease;
       frame.h += (to.h - frame.h) * ease;
       frame.tilt += (to.tilt - frame.tilt) * ease;
+      frame.yaw += ((to.yaw ?? 0) - frame.yaw) * ease;
       const half = Math.tan((camera.fov * Math.PI) / 360);
       const far = Math.max(frame.h / 2 / half, frame.w / 2 / (half * free)) * look.zoom;
-      const yaw = look.yaw + drift;
+      const yaw = frame.yaw + look.yaw + drift;
       const tilt = frame.tilt + look.tilt;
       const shake = still ? 0 : 0.008 * Math.exp(-bang * 9) * Math.sin(bang * 60);
       camera.position.set(at.x + Math.sin(yaw) * Math.cos(tilt) * far, Math.max(0.3, at.y + Math.sin(tilt) * far + shake), at.z + Math.cos(yaw) * Math.cos(tilt) * far);

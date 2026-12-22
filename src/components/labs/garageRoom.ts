@@ -186,6 +186,7 @@ export function createGarageRoom(T: Three, scene: THREE.Scene, accent: THREE.Col
   const up = new T.Vector3(0, 1, 0);
   const dir = new T.Vector3();
   let clock = 0;
+  let behind = false;
 
   return {
     step(dt, work, welding) {
@@ -210,7 +211,7 @@ export function createGarageRoom(T: Three, scene: THREE.Scene, accent: THREE.Col
         a.fore.rotation.x = Math.PI - elbow;
         const on = !!work && a.at.distanceTo(want) < 0.25;
         a.beamMat.opacity += ((on ? (welding ? 0.95 : 0.4) : 0) - a.beamMat.opacity) * Math.min(1, dt * 9);
-        a.beam.visible = a.beamMat.opacity > 0.02;
+        a.beam.visible = !behind && a.beamMat.opacity > 0.02;
         if (a.beam.visible && work) {
           a.base.updateMatrixWorld(true);
           a.tip.getWorldPosition(from);
@@ -227,6 +228,9 @@ export function createGarageRoom(T: Three, scene: THREE.Scene, accent: THREE.Col
         const p = o.position;
         o.visible = !((z < -2.6 && (p.z < -3.2 || o.userData.back)) || (z > 2.9 && p.z > 2.6) || (x < -3.9 && p.x < -4.2) || (x > 3.9 && p.x > 4.2));
       }
+      /* From behind the bike the arms would stand in the way. */
+      behind = z < -0.3;
+      for (const a of arms) a.base.visible = !behind;
     },
     setAccent(c) {
       lit.color.copy(c);
