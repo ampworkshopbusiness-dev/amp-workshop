@@ -66,6 +66,7 @@ export interface BuildChoices {
   plateDesignId?: string;
   seatId?: string;
   caseId?: string;
+  brakeId?: string;
   series: number;
   ampHours: number;
   cruiseMph: number;

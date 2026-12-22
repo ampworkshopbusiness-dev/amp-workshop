@@ -1,7 +1,8 @@
 /**
  * Looks-only parts for the bike: headlight, lens, fork plate, seat cover and battery case.
  *
- * None of these change a number on the page. `member: true` marks a finish that needs a
+ * None of these change a number on the page. Brakes are the one part here that rides
+ * differently: `power` scales the bike's stopping force in the ride only. `member: true` marks a finish that needs a
  * membership; the first entry of every list is the free default. Shapes and prints are
  * original drawings: a brand is named in plain letters only, never as a copied logo.
  */
@@ -30,7 +31,7 @@ export const headlights: HeadlightOption[] = [
 
 export const lensColors: LensOption[] = [
   { id: "clear", label: "Clear", lens: 0xe6f3ff, beam: 0xfff1cf },
-  { id: "yellow", label: "Yellow", member: true, lens: 0xffc21a, beam: 0xffc23a },
+  { id: "yellow", label: "Yellow", member: true, lens: 0xffa90a, beam: 0xffbd30 },
   { id: "blue", label: "Blue", member: true, lens: 0x2f7dff, beam: 0x4d8dff },
   { id: "red", label: "Red", member: true, lens: 0xff2a22, beam: 0xff4034 },
   { id: "purple", label: "Purple", member: true, lens: 0x9a3cff, beam: 0xa65cff },
@@ -66,6 +67,21 @@ export const batteryCases: CosmeticOption[] = [
   { id: "carbon", label: "Carbon fiber", member: true },
 ];
 
+export interface BrakeOption extends CosmeticOption {
+  pistons: 2 | 4;
+  rotorMm: number;
+  /** Ride-only stopping force against stock. A game setting, not a measured distance. */
+  power: number;
+  /** Caliper body color; left out, it stays black. */
+  caliper?: number;
+}
+
+export const brakeSets: BrakeOption[] = [
+  { id: "stock", label: "Stock: 2-piston, 203 mm rotors", pistons: 2, rotorMm: 203, power: 1 },
+  { id: "four", label: "4-piston, 203 mm rotors", pistons: 4, rotorMm: 203, power: 1.2, caliper: 0xb3261e },
+  { id: "big", label: "4-piston, 220 mm rotors", pistons: 4, rotorMm: 220, power: 1.3, caliper: 0xc9962b },
+];
+
 /** The build fields these lists fill in. All optional, so older saves and links stay valid. */
 export interface Cosmetics {
   lightId?: string;
@@ -74,6 +90,7 @@ export interface Cosmetics {
   plateDesignId?: string;
   seatId?: string;
   caseId?: string;
+  brakeId?: string;
 }
 
 export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
@@ -83,6 +100,7 @@ export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
   plateDesignId: plateDesigns,
   seatId: seatCovers,
   caseId: batteryCases,
+  brakeId: brakeSets,
 };
 export const COSMETIC_KEYS = Object.keys(COSMETIC_LISTS) as (keyof Cosmetics)[];
 
@@ -101,6 +119,8 @@ export function resolveCosmetics(from: Cosmetics | undefined, unlocked = true): 
   if (out.lightId !== "baja") out.lensId = lensColors[0].id;
   return out;
 }
+
+export const brakeOf = (id: string | undefined): BrakeOption => brakeSets.find((b) => b.id === id) ?? brakeSets[0];
 
 /** What the ride needs to light the road with this build's lamp. */
 export function headlightBeam(from: Cosmetics | undefined): HeadlightOption["beam"] & { color: number } {

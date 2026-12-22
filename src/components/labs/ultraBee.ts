@@ -32,7 +32,7 @@ import type { BikeMatFactory, BikePalette, BikePart } from "./emotoBuild";
 import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
 import { loadGlbParts } from "./glbParts";
 import { batteryTexture, batteryUv, plateTexture, plateUv, seatTexture, seatUv } from "./bikeTextures";
-import { headlights, lensColors, resolveCosmetics } from "../../data/cosmetics";
+import { brakeOf, headlights, lensColors, resolveCosmetics } from "../../data/cosmetics";
 import { batteryPacks } from "../../data/builds";
 
 /** Canonical bike space used by the shared builder. */
@@ -307,6 +307,20 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     mesh.position.set(rear ? -UB_REAR_X : -UB_FRONT_X, -UB_WHEEL_Y, 0);
     return mesh;
   };
+  /* Bigger rotors keep the caliper on their rim, so both move out from the axle together. */
+  const brakes = brakeOf(looks.brakeId);
+  const grow = brakes.rotorMm / 203;
+  const fitBrake = (key: string, mesh: THREE.Mesh) => {
+    if (key.startsWith("disc_")) mesh.scale.set(grow, grow, 1), (mesh.position.x *= grow), (mesh.position.y *= grow);
+    if (!key.startsWith("caliper_")) return;
+    const front = key.startsWith("caliper_f");
+    const [ax, ay] = front ? [UB_FRONT_X, UB_WHEEL_Y] : [UB_REAR_X, UB_WHEEL_Y];
+    const c = front ? [0.537, 0.358] : [-0.564, 0.376];
+    /* A four-piston body is longer along the rotor and a little deeper. */
+    const size = brakes.pistons === 4 && !key.endsWith("_pads") ? 1.2 : 1;
+    mesh.scale.set(size, size, brakes.pistons === 4 ? 1.06 : 1);
+    mesh.position.set(ax + (c[0] - ax) * grow - c[0] * size, ay + (c[1] - ay) * grow - c[1] * size, 0);
+  };
   const OPEN_SHELLS = new Set(["trim", "seat", "subframe", "mudguard", "fair_light", "front_fender"]);
   const lamp = addons ? (headlights.find((l) => l.id === looks.lightId) ?? headlights[0]).id : "stock";
   for (const [key, spec] of Object.entries(FIXED_PARTS)) {
@@ -323,11 +337,13 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
         continue;
       }
     }
-    const mat = finish(spec, OPEN_SHELLS.has(key));
+    const isBody = key === "caliper_f" || key === "caliper_r";
+    const mat = finish(isBody && brakes.caliper !== undefined ? { ...spec, hex: brakes.caliper } : spec, OPEN_SHELLS.has(key));
     /* The seat never takes a highlight or accent colour - its sides stay dark vinyl. */
     if (key === "seat") mat.userData.fixedColor = true;
     const mesh = meshOf(key, mat, spots[spec.at], spec.part);
     if (spec.at === "front" || spec.at === "rear") onWheel(mesh, spec.at === "rear");
+    fitBrake(key, mesh);
     /* The fork guards turn with the bars, so they cannot live in the fairing group; they
        follow its visibility instead (weight reduction takes them off). */
     if (key === "fork_guard") fairLight.userData.follows = [mesh];
@@ -335,8 +351,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   /* 3b. Headlight and fork plate. The lens tint is on the lens and LEDs only, and it is the
      same color the ride uses for the beam. */
   const tint = lensColors.find((l) => l.id === looks.lensId) ?? lensColors[0];
-  const lensMat = (hex: number, opacity: number) =>
-    mats.solid("frame", hex, { metalness: 0.1, roughness: 0.05, transparent: true, opacity, depthWrite: false });
+  const lensMat = (hex: number, opacity: number, glow = 0) =>
+    mats.solid("frame", hex, { metalness: 0.1, roughness: 0.05, transparent: true, opacity, depthWrite: false, emissive: hex, emissiveIntensity: glow });
   const glowMat = (hex: number) =>
     mats.solid("frame", hex, { metalness: 0.2, roughness: 0.3, emissive: hex, emissiveIntensity: 1.5 });
   if (lamp === "stock" || !addons) {
@@ -348,27 +364,22 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     };
     add(`${lamp}_body`, finish({ part: "frame", hex: 0x1a1d22, metal: 0.6, rough: 0.5 }));
     add(`${lamp}_bezel`, finish({ part: "frame", ...BLACK_ANODISED }));
-    add(`${lamp}_optic`, finish({ part: "frame", hex: 0xe8ecf0, metal: 1, rough: 0.12 }, true));
+    add(`${lamp}_optic`, finish({ part: "frame", hex: 0xf4f7fa, metal: 0.35, rough: 0.16 }, true));
+    if (lamp === "baja") add("baja_bolts", finish({ part: "frame", ...BARE_STEEL }));
     add(`${lamp}_led`, glowMat(tint.beam));
-    add(`${lamp}_lens`, lensMat(tint.lens, tint.id === "clear" ? 0.22 : 0.62));
+    add(`${lamp}_lens`, lensMat(tint.lens, tint.id === "clear" ? 0.14 : 0.62, tint.id === "clear" ? 0 : 0.35));
   }
-  const plateGeo0 = addons?.[`plate_${looks.plateId}`];
-  if (addons && plateGeo0) {
-    const map = plateTexture(T, looks.plateDesignId);
+  const windowed = lamp === "stock";
+  const plateSrc = addons?.[`plate_${looks.plateId}${windowed ? "_window" : ""}`];
+  if (addons && plateSrc) {
+    const map = plateTexture(T, looks.plateDesignId, windowed);
     const carbon = looks.plateDesignId === "carbon";
-    const mPlate = finish({ part: "frame", hex: map ? 0xffffff : 0x17191d, metal: carbon ? 0.35 : 0.05, rough: carbon ? 0.3 : 0.42, extra: map ? { map } : undefined }, true);
+    const mPlate = finish({ part: "frame", hex: map ? 0xffffff : 0x17191d, metal: carbon ? 0.35 : 0.1, rough: carbon ? 0.3 : 0.2, extra: map ? { map } : undefined }, true);
     mPlate.userData.fixedColor = true;
     if (map) target.trackGeometry(map);
-    /* The light bar hangs below, so the lamp window is closed with its own insert. */
-    const sheets = lamp === "bar" ? [plateGeo0, addons.plate_blank] : [plateGeo0];
-    sheets.forEach((src, i) => {
-      let geo = src;
-      if (map) {
-        geo = plateUv(T, src);
-        target.trackGeometry(geo);
-      }
-      meshOf(i ? "plate_blank" : "plate", mPlate, steerRoot, "frame", geo);
-    });
+    const geo = map ? plateUv(T, plateSrc) : plateSrc;
+    if (map) target.trackGeometry(geo);
+    meshOf("plate", mPlate, steerRoot, "frame", geo);
     meshOf("plate_mount", finish({ part: "frame", ...RUBBER }), steerRoot, "frame", addons.plate_mount);
   }
   meshOf("display_screen", mats.solid("frame", 0x0a2230, { metalness: 0.25, roughness: 0.12, emissive: 0x1e88b8, emissiveIntensity: 0.55 }), steerRoot, "frame");

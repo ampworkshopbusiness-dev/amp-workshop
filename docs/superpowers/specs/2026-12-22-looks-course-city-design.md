@@ -26,3 +26,11 @@ Give riders more to customize, give members more to unlock, and make the ride wo
 - Locks are what the page shows, like the frame color lock. They are not security.
 - Leaderboards between riders are not part of this.
 - Frame time in the city must not get worse than before.
+
+## Added by the owner while this was being built
+- The Baja-style light and the fork plate follow a photo the owner sent: a wide twin-reflector
+  light on the handlebar clamp, above a solid faceted plate strapped to the fork. The light bar
+  mounts on the handlebar too.
+- Brakes are a choice in the build lab: 2-piston or 4-piston calipers, 203 or 220 mm rotors.
+  Stronger brakes stop harder in the ride. That strength is a game setting, not a measurement,
+  and brakes carry no price because none has been sourced.

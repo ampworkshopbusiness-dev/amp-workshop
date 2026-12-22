@@ -85,7 +85,8 @@ function camo(g: Pen) {
 /* ---------------------------------------------------------------- fork plate */
 
 /** Front view of the plate: canvas left is the rider's right. Null means plain black. */
-export function plateTexture(T: Three, design: string): THREE.Texture | null {
+/** `windowed`: the stock light looks through the middle, so lettering moves out of its way. */
+export function plateTexture(T: Three, design: string, windowed: boolean): THREE.Texture | null {
   if (design === "black") return null;
   return texture(T, (g, n) => {
     if (design === "carbon") return weave(g, 16);
@@ -93,19 +94,29 @@ export function plateTexture(T: Three, design: string): THREE.Texture | null {
     fill(g, "#14171b");
     g.textAlign = "center";
     if (design === "number") {
-      /* White number panel above the lamp window, colored shoulders. */
-      fill(g, "#c8281f", 0, n * 0.42, n, n);
-      g.fillStyle = "#f2f4f6";
-      g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(n, 0);
-      g.lineTo(n, n * 0.46);
-      g.lineTo(n * 0.5, n * 0.58);
-      g.lineTo(0, n * 0.46);
-      g.fill();
-      g.fillStyle = "#101215";
-      g.font = `900 italic ${n * 0.25}px Arial, sans-serif`;
-      g.fillText("27", n * 0.49, n * 0.265);
+      /* White line work on gloss black: the number, with the shop's name in plain letters. */
+      g.strokeStyle = g.fillStyle = "#f1f4f7";
+      g.lineJoin = "round";
+      g.textBaseline = "middle";
+      const word = (text: string, y: number, px: number) => {
+        g.font = `italic 900 ${n * px}px Arial, sans-serif`;
+        g.fillText(text, n * 0.5, n * y);
+      };
+      if (windowed) {
+        /* Either side of the lamp's top bracket. */
+        g.font = `italic 900 ${n * 0.11}px Arial, sans-serif`;
+        g.fillText("AMP", n * 0.31, n * 0.23);
+        g.fillText("7", n * 0.66, n * 0.23);
+        word("WORKSHOP", 0.8, 0.072);
+      } else {
+        g.lineWidth = n * 0.013;
+        g.beginPath();
+        for (const [x, y] of [[0.3, 0.29], [0.72, 0.29], [0.72, 0.385], [0.485, 0.725], [0.33, 0.725], [0.555, 0.385], [0.3, 0.385]]) g.lineTo(n * x, n * y);
+        g.closePath();
+        g.stroke();
+        word("AMP", 0.215, 0.1);
+        word("WORKSHOP", 0.79, 0.062);
+      }
     } else if (design === "slash") {
       g.lineWidth = n * 0.075;
       for (const [x, color] of [[0.06, "#e4d21f"], [0.2, "#5d666f"], [0.92, "#e4d21f"], [1.06, "#5d666f"]] as const) {
@@ -243,7 +254,7 @@ const box = (g: THREE.BufferGeometry) => {
 
 /** Seen from the front: canvas left is the rider's right. */
 export const plateUv = (T: Three, g: THREE.BufferGeometry) =>
-  planarUv(T, g, (_x, y, z) => [(0.13 - z) / 0.26, (y - 0.862) / 0.254]);
+  planarUv(T, g, (_x, y, z) => [(0.13 - z) / 0.26, (y - 0.829) / 0.26]);
 
 /** Seen from either side, never mirrored. */
 export function batteryUv(T: Three, g: THREE.BufferGeometry): THREE.BufferGeometry {

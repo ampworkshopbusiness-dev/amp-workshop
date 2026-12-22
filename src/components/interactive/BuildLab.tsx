@@ -36,6 +36,7 @@ import { slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
 import { decodeBuild, encodeBuild } from "../../lib/buildShare";
 import {
   batteryCases,
+  brakeSets,
   COSMETIC_KEYS,
   COSMETIC_LISTS,
   forkPlates,
@@ -502,7 +503,7 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
 export function BuildLab() {
   const prefs = usePrefs();
   const savedSlots = useSavedBuildSlots();
-  const { unlocked } = useEntitlement();
+  const { unlocked, loading: checkingMember } = useEntitlement();
   const [rigHighlight, setRigHighlight] = useState<EMotoHighlight>(null);
   /* The ride always launches the exact choices object on screen; a saved slot launches its
      own snapshot, so picking Build 2 never loads whichever build was edited last. */
@@ -526,6 +527,7 @@ export function BuildLab() {
   const [plateDesignId, setPlateDesignId] = useLabField("build", "plateDesignId", plateDesigns[0].id);
   const [seatId, setSeatId] = useLabField("build", "seatId", seatCovers[0].id);
   const [caseId, setCaseId] = useLabField("build", "caseId", batteryCases[0].id);
+  const [brakeId, setBrakeId] = useLabField("build", "brakeId", brakeSets[0].id);
   const setLook: Record<keyof Cosmetics, (id: string) => void> = {
     lightId: setLightId,
     lensId: setLensId,
@@ -533,10 +535,11 @@ export function BuildLab() {
     plateDesignId: setPlateDesignId,
     seatId: setSeatId,
     caseId: setCaseId,
+    brakeId: setBrakeId,
   };
   const looks = useMemo(
-    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId }, unlocked),
-    [lightId, lensId, plateId, plateDesignId, seatId, caseId, unlocked],
+    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId }, unlocked),
+    [lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, unlocked],
   );
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
@@ -578,6 +581,18 @@ export function BuildLab() {
     // Run once on open: the link describes the build the page was opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /* Back from the course's Google sign-in: reopen the ride with the build that was left here. */
+  useEffect(() => {
+    if (checkingMember) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("ride") !== "course") return;
+    url.searchParams.delete("ride");
+    window.history.replaceState(window.history.state, "", url);
+    setRidingChoices(choices);
+    // Runs once, when the membership answer (which decides the finishes) is in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkingMember]);
 
   useEffect(() => {
     if (!shareOpen) return;
@@ -1065,12 +1080,24 @@ export function BuildLab() {
             ) : (
               <p className="lab-setnote">{p.sprocketNoChain}</p>
             )}
+            <Pick
+              label={p.looks.labels.brakeId}
+              items={brakeSets}
+              value={looks.brakeId}
+              onPick={(id) => {
+                setBrakeId(id);
+                setRigHighlight("wheels");
+              }}
+              accent={VOLT}
+              hint={p.looks.hints.brakeId}
+            />
           </Group>
 
           <Group title={p.looks.title}>
             <p className="lab-setnote">{p.looks.note}</p>
             {COSMETIC_KEYS.map((key) => {
-              if (key === "lensId" && looks.lightId !== "baja") return null;
+              /* Brakes sit with the running gear above. */
+              if (key === "brakeId" || (key === "lensId" && looks.lightId !== "baja")) return null;
               const list = COSMETIC_LISTS[key];
               return (
                 <Pick

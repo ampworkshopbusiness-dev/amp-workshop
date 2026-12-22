@@ -919,3 +919,161 @@
     display: none;
   }
 }
+
+/* Map picker, shown before anything 3D loads. */
+.ride-maps {
+  overflow-y: auto;
+  background: #070a0f;
+  color: #e6edf5;
+}
+
+.ride-maps-inner {
+  min-height: 100%;
+  width: min(860px, 100%);
+  margin: 0 auto;
+  padding: 28px 18px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+}
+
+.ride-maps h2,
+.ride-maps h3 {
+  margin: 0;
+  color: #ffffff;
+}
+
+.ride-maps h2 {
+  font-size: calc(26px * var(--text-scale));
+  text-align: center;
+}
+
+.ride-maps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+.ride-map {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  background: #0c1017;
+}
+
+.ride-map h3 {
+  font-size: calc(19px * var(--text-scale));
+}
+
+.ride-map p {
+  margin: 0;
+  color: #c3cedb;
+  font-size: calc(15px * var(--text-scale));
+  line-height: 1.5;
+}
+
+.ride-map-art {
+  width: 100%;
+  height: 120px;
+  border-radius: 10px;
+  background: #121924;
+  color: #8fa1b5;
+}
+
+.ride-map .ride-btn {
+  display: grid;
+  place-items: center;
+  margin-top: auto;
+  text-decoration: none;
+}
+
+.ride-map .ride-map-best b {
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Obstacle course: clock, countdown and result. */
+.ride-clock {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  padding: 6px 18px 8px;
+  border-radius: 14px;
+  background: rgba(8, 11, 16, 0.86);
+  color: #c9d3df;
+  font-size: calc(13px * var(--text-scale));
+  pointer-events: none;
+}
+
+.ride-clock b {
+  color: #ffffff;
+  font-size: calc(34px * var(--text-scale));
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ride-count {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-size: min(38vw, 220px);
+  font-weight: 800;
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.ride-result {
+  background: rgba(4, 6, 10, 0.45);
+}
+
+.ride-pause-card .ride-result-time {
+  margin: 0;
+  color: #ffffff;
+  font-size: calc(52px * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1100px) {
+  .ride-clock {
+    top: calc(max(14px, env(safe-area-inset-top)) + 58px);
+    left: auto;
+    right: 14px;
+    transform: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .ride-root:has(.ride-clock) .ride-build {
+    display: none;
+  }
+  .ride-clock {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}
+
+.ride-maps-credit {
+  margin: 0;
+  color: #93a3b5;
+  font-size: calc(13px * var(--text-scale));
+  text-align: center;
+}
+
+.ride-maps-credit a {
+  color: inherit;
+}
