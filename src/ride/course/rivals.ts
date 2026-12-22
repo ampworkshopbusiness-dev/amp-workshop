@@ -17,6 +17,11 @@ export interface Rival {
   vert: VerticalState;
   tip: Tip;
   lean: number;
+  /** Seconds left on the ground after a crash. */
+  down: number;
+  /** Where on the lap this racer will slip up: one possible crash, and corners run wide. */
+  crashAt: number | null;
+  wideAt: number[];
   /** Lap time once over the line. */
   finish: number | null;
 }
@@ -43,8 +48,12 @@ const drums = SOLIDS.filter((o) => o.kind === "drum").map((o) => locate(o.x, o.z
 const mod = (s: number) => ((s % LAP) + LAP) % LAP;
 const segAt = (s: number) => SEGMENTS.find((g) => s >= g.s0 && s <= g.s0 + g.len) ?? SEGMENTS[0];
 
-export function createRivals(): Rival[] {
+/** A fresh field. Everyone makes mistakes: about half of them go down once a lap. */
+export function createRivals(random: () => number = Math.random): Rival[] {
   return PACES.map((p) => ({
+    down: 0,
+    crashAt: random() < 0.5 ? 90 + random() * (LAP - 260) : null,
+    wideAt: [LAP * (0.1 + random() * 0.35), LAP * (0.5 + random() * 0.4)],
     s: p.grid[0],
     d: p.grid[1],
     vd: 0,
@@ -54,6 +63,13 @@ export function createRivals(): Rival[] {
     lean: 0,
     finish: null,
   }));
+}
+
+/** Knock a racer over: a hard hit, or a mistake of its own. */
+export function knockDown(r: Rival): void {
+  if (r.down > 0 || r.finish !== null) return;
+  r.down = 2.8;
+  r.vd = Math.sign(r.d || 1) * 0.8;
 }
 
 export interface PlayerSpot {
@@ -66,6 +82,22 @@ export interface PlayerSpot {
 export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number): void {
   field.forEach((r, i) => {
     const pace = PACES[i];
+    if (r.crashAt !== null && r.s > r.crashAt && r.vert.grounded && r.speed > 6) {
+      r.crashAt = null;
+      knockDown(r);
+    }
+    if (r.down > 0) {
+      /* On its side and sliding, then picked up and away again. */
+      r.down = Math.max(0, r.down - dt);
+      r.speed = Math.max(0, r.speed - 9 * dt);
+      r.s += r.speed * dt;
+      r.d = Math.min(HALF_WIDTH - 0.6, Math.max(0.6 - HALF_WIDTH, r.d + r.vd * dt * Math.min(1, r.speed / 5)));
+      r.vert = stepVertical(r.vert, heightOn(mod(r.s), r.d), dt, r.speed, 0).state;
+      const lying = r.down > 0.6 ? 1.3 * Math.sign(r.vd || 1) : 0;
+      r.lean += (lying - r.lean) * Math.min(1, dt * 7);
+      r.tip = { angle: r.tip.angle * Math.max(0, 1 - dt * 8), rate: 0 };
+      return;
+    }
     /* Gentle rubber band: enough to keep a race together, too little to hand one over. */
     const gap = player.s - r.s;
     const band = r.finish === null ? Math.min(1.05, Math.max(0.93, 1 + gap * 0.0009)) : 0.6;
@@ -84,6 +116,11 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     /* Where to be: inside for the next corner, else the favorite line. */
     const next = segAt(mod(r.s + 9 + r.speed * 0.5));
     let want = next.r ? Math.sign(next.r) * (2.4 + pace.line * 0.25) : pace.line;
+    /* A missed braking point: out to the edge of the track, and slower for it. */
+    if (r.wideAt.some((w) => r.s > w && r.s < w + 26)) {
+      want = next.r ? -Math.sign(next.r) * (HALF_WIDTH - 1.2) : want;
+      r.speed = Math.min(r.speed, limit * 0.86);
+    }
     for (const o of drums) {
       const ahead = o.s - mod(r.s);
       if (ahead > -1 && ahead < 15 && Math.abs(want - o.d) < 1.5) want = o.d + (r.d >= o.d ? 1.6 : -1.6);

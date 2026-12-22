@@ -19,6 +19,7 @@ your host's dashboard for production.
 | `STRIPE_WEBHOOK_SECRET` | The signing secret for the `checkout.session.completed` and `customer.subscription.*` webhook (`whsec_…`). Without it the webhook refuses every delivery, so money still lands in Stripe but the panel's subscription log stays empty. |
 | `MEMBER_TOKEN` | Signs the member cookie (`ampmember`) that `POST /api/entitlement` mints after a paid checkout. Deliberately separate from `DEV_TOKEN`: rotating it signs members out of the *view*, which sends them back through `/api/entitlement` with the same Stripe session, and never cancels a subscription. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | The OAuth client for "sign in with Google" - how a member reaches their membership from a new computer. The flow is server-side: the browser sees only Google's consent screen, and the id_token's RSA signature is verified against Google's keys before the email is read. That email is looked up in Stripe; sign-in grants nothing by itself. Unset, `/api/auth/google` says so instead of drawing a dead button. |
+| `OWNER_EMAILS` | Google addresses that get the membership and every frame skin for free, separated by commas. Checked only against an address Google has verified, so typing one into a form does nothing. It lives here and never in the repository, which is public. |
 | `GMAIL_RELAY_URL` / `GMAIL_RELAY_TOKEN` | The shop's own emails (purchase confirmation, the welcome), sent through the Apps Script relay in `scripts/gmail-relay.gs` from the owner's Gmail address - Pages Functions cannot speak SMTP and the site owns no mail domain. Unset, purchases still record but no email is sent. Stripe's own receipts and renewal invoices are separate and automatic. |
 
 Nothing in that table except the `VITE_` rows ever reaches a browser, and the reason is structural:
@@ -154,6 +155,8 @@ before the check existed, or edited straight into the namespace, would land.
 | `POST /api/stripe-webhook` | Stripe signature (`STRIPE_WEBHOOK_SECRET`) | Idempotent `checkout.session.completed`, `invoice.*` and `customer.subscription.*` records. The webhook is the billing record; the page never writes money state itself |
 | `GET /api/entitlement` | member cookie | `{ active, plan, status, expiresAt }`, re-checked against Stripe; `?session_id=` confirms a checkout return and mints the cookie |
 | `DELETE /api/entitlement` | member cookie | Clears `ampmember` from this browser. Does **not** cancel the subscription |
+| `GET /api/coins` | Google sign-in cookie | Coin balance and unlocked frame skins. With `?session_id=` it also confirms a coin purchase with Stripe |
+| `POST /api/coins` | Google sign-in cookie | `buy` opens Stripe Checkout for a coin pack (prices in `src/config/coins.ts`), `unlock` spends coins on a skin. Packs stay closed until `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are both set |
 | `GET /api/membership` | member cookie | Plan, status, renewal date and days left, read live from Stripe with the KV webhook record as fallback |
 | `POST /api/membership` | member cookie + same-origin | `cancel` (at period end), `resume`, or `change` plan (prorated on the next invoice) |
 | `POST /api/track` | public, rate-limited | Anonymous page-view / parts-click / form-start counters, deduped client-side per browser per page per day before sending |

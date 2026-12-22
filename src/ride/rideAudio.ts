@@ -44,6 +44,8 @@ export interface RideAudio {
   landing(strength: number): void;
   /** One-shot crash impact, separate from the jump-landing thud. */
   crash(strength: number): void;
+  /** Coin picked up: two short high notes. */
+  chime(): void;
   /** Skid-trail event: level > 0 starts one short screech; 0 eases it out. */
   setSkid(level: number): void;
   setMuted(m: boolean): void;
@@ -365,6 +367,22 @@ export function createRideAudio(): RideAudio {
     };
   }
 
+  function chime(): void {
+    if (disposed || !ctx || !master || ctx.state !== "running" || paused || muted) return;
+    const t = ctx.currentTime;
+    for (const [hz, at] of [[988, 0], [1319, 0.07]] as const) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = hz;
+      gain.gain.setValueAtTime(0.22, t + at);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + at + 0.16);
+      osc.connect(gain).connect(master);
+      osc.start(t + at);
+      osc.stop(t + at + 0.18);
+    }
+  }
+
   function crash(strength: number): void {
     if (disposed || !ctx || !master || !noiseBuffer) return;
     if (!started || paused || muted) return;
@@ -616,6 +634,7 @@ export function createRideAudio(): RideAudio {
     resume,
     update,
     landing,
+    chime,
     crash,
     setSkid,
     setMuted,

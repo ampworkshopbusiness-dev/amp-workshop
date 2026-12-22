@@ -1,5 +1,9 @@
 # Amp City road plan v2b — notes (proposal, not deployed)
 
+> **Out of date.** The highways in this plan were removed and the city was rebuilt on a 20 x 20 block grid. The plan
+> picture, `export_plan.mjs`, `build_road_plan.py`, `overlay_road_plan.py`, `road_plan_panel.py` and
+> `check_crossings.mjs` describe the old map and no longer run. `check_layout.mjs` checks the current one.
+
 Deliverable: `docs/city-road-plan.png` (3400 x 2650 px). Owner approval is required before this layout is deployed.
 
 ## Footprint and scale

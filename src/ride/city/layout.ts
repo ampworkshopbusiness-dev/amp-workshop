@@ -1,59 +1,42 @@
 /**
- * City layout rules for the 15 x 15 tile free-roam city (revision 2).
+ * City layout rules for the free-roam city.
  *
  * Pure functions only (no three.js): the ride physics, the traffic simulation, the chunk
- * streamer and (in development) the road-plan map all read the same rules from here, so
- * collision shapes, visible meshes and map lines cannot drift apart.
+ * streamer and the road checks all read the same rules from here, so collision shapes,
+ * visible meshes and map lines cannot drift apart.
  *
- * Footprint: 15 x 15 tiles of 64 m = 960 m x 960 m. The street grid is 15 lines each way
- * from -448 m to +448 m (one line every 64 m, centre lines at x = 0 and z = 0), with 14 x 14
- * = 196 blocks. A perimeter fence at +/-464 m encloses the playable city (CITY_BOUND 460);
- * non-playable backdrop blocks, trees and skyline sit behind it.
+ * Footprint: 20 x 20 blocks of 64 m, street lines from -640 m to +640 m, a fence at
+ * +/-FENCE and a non-playable backdrop behind it. The look is downtown San Jose after dark:
+ * palm-lined avenues, light-rail tracks and plazas under neon towers.
  *
- * Freeway network:
- * - The Belt: a closed rounded-square ring. Straights on x = +/-256 (|z| <= 128) and
- *   z = +/-256 (|x| <= 128); quarter-circle corners of radius 128 centred at (+/-128, +/-128).
- *   Deck at 10.5 m, half width 8 m, two lanes each way. Right-hand traffic: CW lanes are on
- *   the inside of the ring, CCW lanes on the outside (so CCW kerbs face the outer blocks).
- * - I-64 Crosstown: straight along z = 0 from x = -448 (grade) to x = +448 (grade), full
- *   deck 15.5 m for |x| <= 288, bridges over the Belt at (+/-256, 0).
- * - Interchange East (256, 0) and Interchange West (-256, 0): four directional links each,
- *   all right-turn ramps that never cross another carriageway at the same level.
- * - 9 named surface on/off ramps on the Belt and 4 crosstown end ramps. Every ramp joins a
- *   real surface junction at grade (locations in FREEWAY_INFO) and a freeway lane at its nose.
- *
- * Surface features (revision 2b):
- * - Jump Yard: a 3 x 3 tile (192 x 192 m) dirt launch park on blocks (5..7, 8..10), with six
- *   sand ramps up to 4.2 m and landing mounds; its internal streets are closed.
- * - Foothills Raceway: a 3 x 2 tile (192 x 128 m) oval on blocks (0..2, 3..4), infield
- *   grandstand and pit garage, gate at (-320, -128); its internal streets are closed.
- * - Superblocks where grid segments are closed: Southbank 2x3, Works 2x1, Market 2x1,
- *   Eastgate 2x1, Northside 1x2 and Westgate 1x2.
- * - Non-grid roads: four rounded perimeter corners (r = 128 m), Maple Crescent (a long
- *   sweeping arc of r = 320 m in the NE) and the straight Southbank Diagonal in the SW.
- * - Gentle hills in the Foothills (NW, +5 m) and Southbank (SE, +3.5 m), max grade 5%.
- * - Landmarks scattered inside and outside the ring.
+ * - Streets are ROAD_HALF * 2 wide with a bike lane each side. There are no freeways.
+ * - UNDERPASSES: four long street tunnels. Each replaces the street above it, runs under the
+ *   cross streets and comes back up a few blocks later.
+ * - Jump Yard (3 x 3 blocks of sand), Foothills Raceway (3 x 2 blocks), superblocks where
+ *   street segments are closed, four rounded corners, Maple Crescent, Southbank Diagonal.
+ * - Gentle hills in the Foothills (NW, +5 m) and Southbank (SE, +3.5 m).
  */
 export const CHUNK_SIZE = 64;
-export const ROAD_HALF = 5.6;
+export const ROAD_HALF = 8;
 export const WALK_W = 2.0;
-export const SETBACK = 9.9;
+export const SETBACK = 12.2;
 export const WALK_TOP = 0.16;
 export const LOT_TOP = 0.04;
 export const ROAD_TOP = 0.03;
 
-/** 15 x 15 tiles of 64 m. */
-export const TILES = 15;
+export const TILES = 21;
 export const CITY_SIZE = TILES * CHUNK_SIZE;
-/** One tile is one 64 m block. 14 x 14 blocks across (15 street lines). */
-export const BLOCKS = 14;
-export const GRID_N = 15;
-export const GRID_MIN = -448;
-/** Street grid lines, metres: 15 lines on each axis, 64 m apart, centre line at 0. */
+/** One block is 64 m. 20 x 20 blocks across (21 street lines). */
+export const BLOCKS = 20;
+export const GRID_N = 21;
+export const GRID_MIN = -640;
+/** Landmark blocks are numbered from the old city's corner, this many blocks further in. */
+const IN = 3;
+/** Street grid lines, metres: 64 m apart, centre line at 0. */
 export const CITY_LINES: number[] = Array.from({ length: GRID_N }, (_, i) => GRID_MIN + i * CHUNK_SIZE);
 /** Reachable limits: the perimeter fence sits at FENCE, just outside the outer street. */
-export const CITY_BOUND = 460;
-export const FENCE = 464;
+export const CITY_BOUND = 652;
+export const FENCE = 656;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const smooth = (t: number) => {
@@ -84,10 +67,10 @@ export interface ClosedStreet {
 
 const closedTmp: ClosedStreet[] = [];
 const closeH = (i0: number, i1: number, j: number, reason: string) => {
-  for (let i = i0; i <= i1; i++) closedTmp.push({ axis: "h", i, j, reason });
+  for (let i = i0; i <= i1; i++) closedTmp.push({ axis: "h", i: i + IN, j: j + IN, reason });
 };
 const closeV = (i: number, j0: number, j1: number, reason: string) => {
-  for (let j = j0; j <= j1; j++) closedTmp.push({ axis: "v", i, j, reason });
+  for (let j = j0; j <= j1; j++) closedTmp.push({ axis: "v", i: i + IN, j: j + IN, reason });
 };
 /* Jump Yard: 3 x 3 tiles, blocks (5..7, 8..10). */
 closeV(6, 8, 10, "Jump Yard");
@@ -116,21 +99,38 @@ closeV(13, 8, 8, "Eastgate Superblock");
 /** Segments that belong to a landmark or superblock: the blocks either side become one site. */
 const mergeSet = new Set(closedTmp.map((c) => `${c.axis},${c.i},${c.j}`));
 
-/* A freeway ramp needs the road to itself: the street it lands along ends at the junction and
-   the ramp takes its place, so no deck rises out of the middle of a live street. */
-closeH(9, 9, 2, "Maple Heights On");
-closeH(4, 4, 2, "Campus Off");
-closeV(10, 4, 4, "Downtown East On");
-closeV(10, 9, 9, "Eastside Off");
-closeH(2, 2, 5, "Raceway ramps");
-closeV(2, 9, 9, "Foothills Off");
-closeH(9, 9, 10, "Stadium On");
-closeH(0, 0, 6, "West End Exit");
-closeH(0, 0, 8, "West End On");
-closeH(13, 13, 8, "East End Exit");
-closeH(13, 13, 6, "East End On");
-closeH(0, 0, 7, "I-64 west end");
-closeH(13, 13, 7, "I-64 east end");
+/** A long street tunnel: open ramps down at both ends, covered in between. */
+export interface Underpass {
+  id: string;
+  name: string;
+  /** Direction it runs in, and the street line it sits under. */
+  axis: "x" | "z";
+  at: number;
+  /** Start of the way down and end of the way up, along the axis. */
+  a: number;
+  b: number;
+  halfW: number;
+  depth: number;
+  ramp: number;
+}
+
+const DIP = { halfW: 7, depth: 5.2, ramp: 44 };
+/** From one street line to another, starting and ending clear of the sidewalks. */
+const underpass = (id: string, name: string, axis: "x" | "z", at: number, from: number, to: number): Underpass => ({
+  id, name, axis, at, a: from + ROAD_HALF + WALK_W, b: to - ROAD_HALF - WALK_W, ...DIP,
+});
+export const UNDERPASSES: Underpass[] = [
+  underpass("santa-clara", "Santa Clara Tunnel", "x", 0, -256, 256),
+  underpass("almaden", "Almaden Tunnel", "z", 192, -384, -64),
+  underpass("guadalupe", "Guadalupe Tunnel", "x", 512, -256, 192),
+  underpass("westside", "Westside Tunnel", "z", -512, -128, 256),
+];
+/* A tunnel replaces its street, so no car has to share the ramps. */
+for (const u of UNDERPASSES) {
+  const line = Math.round((u.at - GRID_MIN) / CHUNK_SIZE);
+  for (let k = Math.floor((u.a - GRID_MIN) / CHUNK_SIZE); k < Math.ceil((u.b - GRID_MIN) / CHUNK_SIZE); k++)
+    closedTmp.push(u.axis === "x" ? { axis: "h", i: k, j: line, reason: u.name } : { axis: "v", i: line, j: k, reason: u.name });
+}
 /* Greenways: fewer cross streets on the outer roads, for longer runs between junctions. */
 closeV(8, 0, 1, "Maple greenway");
 closeV(5, 0, 2, "Northside greenway");
@@ -347,851 +347,88 @@ export function terrainHeight(x: number, z: number): number {
   return y;
 }
 
-/* ------------------------------------------------------------------ freeway constants */
+/* ------------------------------------------------------------------ street tunnels */
 
-export const BELT = {
-  /** Straight-side centre lines sit on x = +/-straight and z = +/-straight. */
-  straight: 256,
-  /** Corner circle radius, centres at (+/-cornerAt, +/-cornerAt). */
-  cornerAt: 128,
-  cornerR: 128,
-  halfW: 8.0,
-  height: 10.5,
-  /** Deck surface height. */
-  y: ROAD_TOP + 10.5,
-};
-export const CROSSTOWN = {
-  z: 0,
-  halfW: 8.0,
-  x0: -448,
-  x1: 448,
-  /** Full deck height for |x| <= flatHalf; eases to grade at x = +/-x1. */
-  flatHalf: 288,
-  height: 15.5,
-  y: ROAD_TOP + 15.5,
-};
-/** Crosstown surface height at x. */
-export function crosstownY(x: number): number {
-  const ax = Math.abs(x);
-  if (ax <= CROSSTOWN.flatHalf) return CROSSTOWN.y;
-  if (ax >= CROSSTOWN.x1) return ROAD_TOP;
-  return ROAD_TOP + CROSSTOWN.height * smooth((CROSSTOWN.x1 - ax) / (CROSSTOWN.x1 - CROSSTOWN.flatHalf));
-}
-
-const B = BELT.y;
-const C = CROSSTOWN.y;
-
-/* ------------------------------------------------------------------ freeway lanes */
-
-export interface FwyPoint {
-  x: number;
-  z: number;
-  y: number;
-}
-
-export type FwyLaneKind = "ring" | "crosstown" | "ramp-on" | "ramp-off" | "ramp-link";
-
-/** One drivable lane centre line, in travel order. Ring lanes are closed loops. */
-export interface FwyLane {
-  id: string;
-  name: string;
-  kind: FwyLaneKind;
-  laneHalf: number;
-  /** Suggested travel speed, m/s. */
-  speed: number;
-  pts: FwyPoint[];
-  /** True for the four Belt loop lanes (last point connects back to the first). */
-  closed?: boolean;
-  /** Ramps: lane this ramp merges into at the end of its points. */
-  mergesInto?: string;
-  /** Ramps: lane this ramp leaves at the start of its points. */
-  divergesFrom?: string;
-  /** Length of the gore taper at the start where this ramp still shares its source lane, m. */
-  divergeGore?: number;
-  /** Length of the gore taper at the end where this ramp shares its merge target lane, m. */
-  mergeGore?: number;
-}
-
-export type FwyRampKind = "on" | "off" | "link";
-export type FwySystem = "ring" | "crosstown" | "interchange";
-
-/** A freeway on-ramp, off-ramp or interchange link. Points run in travel order. */
-export interface FwyRamp {
-  id: string;
-  name: string;
-  kind: FwyRampKind;
-  system: FwySystem;
-  destination: string;
-  halfW: number;
-  laneHalf: number;
-  speed: number;
-  pts: FwyPoint[];
-  /** Middle of the ramp (for signs and labels). */
-  x: number;
-  z: number;
-  /** Travel heading at the middle: yaw where forward = (sin yaw, -cos yaw). */
-  yaw: number;
-  /** Grade end of the ramp (on a street junction) when it has one. */
-  surfaceX: number;
-  surfaceZ: number;
-  /** Interchange ramps: true when the ramp carries traffic between two freeways. */
-  divergesFrom?: string;
-  mergesInto?: string;
-  /** For interchange ramps: freeway lane whose nose is at surfaceX/surfaceZ. */
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-}
-
-interface RampSeed {
-  id: string;
-  name: string;
-  kind: FwyRampKind;
-  system: FwySystem;
-  destination: string;
-  p0: [number, number];
-  c1: [number, number];
-  c2: [number, number];
-  p3: [number, number];
-  /** Start / end height; null means grade at that end. */
-  y0: number | null;
-  y1: number | null;
-  divergesFrom?: string;
-  mergesInto?: string;
-}
-
-const RAMP_SEEDS: RampSeed[] = [
-  /* ---- The Belt surface ramps. CCW traffic keeps to the outside of the ring, CW to the
-     inside, so every ramp stays on its own side of the carriageway. ---- */
-  {
-    id: "r-maples-on", name: "Maple Heights On", kind: "on", system: "ring",
-    destination: "Maple Heights / Northside",
-    p0: [192, -320], c1: [160, -320], c2: [118, -261.6], p3: [64, -261.6],
-    y0: null, y1: B, mergesInto: "belt-ccw-outer",
-  },
-  {
-    id: "r-campus-off", name: "Campus Off", kind: "off", system: "ring",
-    destination: "Campus / Northside",
-    p0: [-16, -261.6], c1: [-58, -261.6], c2: [-100, -320], p3: [-192, -320],
-    y0: B, y1: null, divergesFrom: "belt-ccw-outer",
-  },
-  {
-    id: "r-downtown-e-on", name: "Downtown East On", kind: "on", system: "ring",
-    destination: "Downtown",
-    p0: [192, -192], c1: [192, -150], c2: [250.4, -140], p3: [250.4, -96],
-    y0: null, y1: B, mergesInto: "belt-cw-outer",
-  },
-  {
-    id: "r-eastside-off", name: "Eastside Off", kind: "off", system: "ring",
-    destination: "Market / Hospital / Works",
-    p0: [250.4, 96], c1: [250.4, 130], c2: [192, 150], p3: [192, 192],
-    y0: B, y1: null, divergesFrom: "belt-cw-outer",
-  },
-  {
-    id: "r-raceway-off", name: "Raceway Off", kind: "off", system: "ring",
-    destination: "Foothills Raceway",
-    /* Leaves the outside (CCW) lane on the NW corner so it never crosses the belt
-       carriageway, and arrives at the raceway gate from the north-east. */
-    p0: [-239.08, -202.22], c1: [-250.2, -185.59], c2: [-288, -136], p3: [-320, -128],
-    y0: B, y1: null, divergesFrom: "belt-ccw-outer",
-  },
-  {
-    id: "r-racetrack-on", name: "Racetrack On", kind: "on", system: "ring",
-    destination: "Foothills / Raceway",
-    /* Merges north of the Interchange West exit (z = -64) so the two ramps never cross. */
-    p0: [-320, -128], c1: [-300, -124], c2: [-263, -122], p3: [-261.6, -80],
-    y0: null, y1: B, mergesInto: "belt-ccw-outer",
-  },
-  {
-    id: "r-foothills-off", name: "Foothills Off", kind: "off", system: "ring",
-    destination: "Foothills / Campus",
-    p0: [-261.6, 96], c1: [-261.6, 130], c2: [-320, 150], p3: [-320, 192],
-    y0: B, y1: null, divergesFrom: "belt-ccw-outer",
-  },
-  {
-    id: "r-stadium-on", name: "Stadium On", kind: "on", system: "ring",
-    destination: "Stadium Quarter",
-    p0: [192, 192], c1: [160, 192], c2: [118, 250.4], p3: [64, 250.4],
-    y0: null, y1: B, mergesInto: "belt-cw-outer",
-  },
-  {
-    id: "r-southbank-off", name: "Southbank Off", kind: "off", system: "ring",
-    destination: "Southbank / Jump Park",
-    p0: [-16, 250.4], c1: [-52, 250.4], c2: [-88, 192], p3: [-128, 192],
-    y0: B, y1: null, divergesFrom: "belt-cw-outer",
-  },
-  /* ---- I-64 Crosstown end ramps: leave or join the mainline before it meets the
-     perimeter boulevard at grade. ---- */
-  {
-    id: "r-west-end-off", name: "West End Exit", kind: "off", system: "crosstown",
-    destination: "Perimeter Blvd / Westgate",
-    /* Leaves the descending viaduct west of the Interchange West merge at x = -288. */
-    p0: [-352, -5.6], c1: [-384, -5.6], c2: [-408, -64], p3: [-448, -64],
-    y0: crosstownY(-352), y1: null, divergesFrom: "crosstown-wb-outer",
-  },
-  {
-    id: "r-west-end-on", name: "West End On", kind: "on", system: "crosstown",
-    destination: "Crosstown East",
-    p0: [-448, 64], c1: [-400, 64], c2: [-384, 5.6], p3: [-336, 5.6],
-    y0: null, y1: crosstownY(336), mergesInto: "crosstown-eb-outer",
-  },
-  {
-    id: "r-east-end-off", name: "East End Exit", kind: "off", system: "crosstown",
-    destination: "Perimeter Blvd / Eastgate",
-    /* Leaves the descending viaduct east of the Interchange East merge at x = 288. */
-    p0: [352, 5.6], c1: [384, 5.6], c2: [408, 64], p3: [448, 64],
-    y0: crosstownY(352), y1: null, divergesFrom: "crosstown-eb-outer",
-  },
-  {
-    id: "r-east-end-on", name: "East End On", kind: "on", system: "crosstown",
-    destination: "Crosstown West",
-    p0: [448, -64], c1: [400, -64], c2: [384, -5.6], p3: [336, -5.6],
-    y0: null, y1: crosstownY(336), mergesInto: "crosstown-wb-outer",
-  },
-  /* ---- Interchange East (256, 0): right-turn links in all four quadrants. ---- */
-  {
-    id: "ie-wb-to-ccw", name: "Interchange East: WB Crosstown to Belt North", kind: "link", system: "interchange",
-    destination: "Belt North", p0: [332, -5.6], c1: [292, -5.6], c2: [262, -26], p3: [261.6, -88],
-    y0: crosstownY(332), y1: B, divergesFrom: "crosstown-wb-outer", mergesInto: "belt-ccw-outer",
-  },
-  {
-    id: "ie-eb-to-cw", name: "Interchange East: EB Crosstown to Belt South", kind: "link", system: "interchange",
-    destination: "Belt South", p0: [176, 5.6], c1: [222, 5.6], c2: [249.6, 26], p3: [250.4, 88],
-    y0: C, y1: B, divergesFrom: "crosstown-eb-outer", mergesInto: "belt-cw-outer",
-  },
-  {
-    id: "ie-ccw-to-eb", name: "Interchange East: Belt North to EB Crosstown", kind: "link", system: "interchange",
-    destination: "Crosstown East", p0: [261.6, 88], c1: [262, 26], c2: [292, 5.6], p3: [332, 5.6],
-    y0: B, y1: crosstownY(332), divergesFrom: "belt-ccw-outer", mergesInto: "crosstown-eb-outer",
-  },
-  {
-    id: "ie-cw-to-wb", name: "Interchange East: Belt South to WB Crosstown", kind: "link", system: "interchange",
-    destination: "Crosstown West", p0: [250.4, -88], c1: [249.6, -26], c2: [222, -5.6], p3: [176, -5.6],
-    y0: B, y1: C, divergesFrom: "belt-cw-outer", mergesInto: "crosstown-wb-outer",
-  },
-  /* ---- Interchange West (-256, 0). ---- */
-  {
-    id: "iw-eb-to-ccw", name: "Interchange West: EB Crosstown to Belt South", kind: "link", system: "interchange",
-    destination: "Belt South", p0: [-332, 5.6], c1: [-292, 5.6], c2: [-262, 26], p3: [-261.6, 88],
-    y0: crosstownY(332), y1: B, divergesFrom: "crosstown-eb-outer", mergesInto: "belt-ccw-outer",
-  },
-  {
-    id: "iw-wb-to-cw", name: "Interchange West: WB Crosstown to Belt North", kind: "link", system: "interchange",
-    destination: "Belt North", p0: [-176, -5.6], c1: [-222, -5.6], c2: [-249.6, -26], p3: [-250.4, -88],
-    y0: C, y1: B, divergesFrom: "crosstown-wb-outer", mergesInto: "belt-cw-outer",
-  },
-  {
-    id: "iw-cw-to-eb", name: "Interchange West: Belt North to EB Crosstown", kind: "link", system: "interchange",
-    destination: "Crosstown East", p0: [-250.4, 88], c1: [-249.6, 26], c2: [-222, 5.6], p3: [-176, 5.6],
-    y0: B, y1: C, divergesFrom: "belt-cw-outer", mergesInto: "crosstown-eb-outer",
-  },
-  {
-    id: "iw-ccw-to-wb", name: "Interchange West: Belt South to WB Crosstown", kind: "link", system: "interchange",
-    destination: "Crosstown West", p0: [-261.6, -72], c1: [-262, -26], c2: [-292, -5.6], p3: [-332, -5.6],
-    y0: B, y1: crosstownY(332), divergesFrom: "belt-ccw-outer", mergesInto: "crosstown-wb-outer",
-  },
-];
-
-const bez = (p0: number, c1: number, c2: number, p3: number, t: number): number => {
-  const u = 1 - t;
-  return u * u * u * p0 + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t * t * t * p3;
-};
-
-const yawOf = (dx: number, dz: number) => Math.atan2(dx, -dz);
-
-/** Grade height at a surface junction (flat ground + road top). */
-function gradeY(x: number, z: number): number {
-  return ROAD_TOP + terrainHeight(x, z);
-}
-
-function buildRamp(seed: RampSeed): FwyRamp {
-  const lenEst = Math.hypot(seed.p3[0] - seed.p0[0], seed.p3[1] - seed.p0[1]) * 1.08;
-  const n = clamp(Math.round(lenEst / 3), 12, 64);
-  const y0 = seed.y0 === null ? gradeY(seed.p0[0], seed.p0[1]) : seed.y0;
-  const y1 = seed.y1 === null ? gradeY(seed.p3[0], seed.p3[1]) : seed.y1;
-  const halfW = 2.6;
-  const flat = Array.from({ length: n + 1 }, (_, i) => ({
-    x: bez(seed.p0[0], seed.c1[0], seed.c2[0], seed.p3[0], i / n),
-    z: bez(seed.p0[1], seed.c1[1], seed.c2[1], seed.p3[1], i / n),
-  }));
-  /* A ramp climbs only on its own ground. While it still shares pavement with the deck it
-     leaves or joins it stays at that deck's height, and it lands level on its junction. */
-  const deckAt = (lane: string | undefined, x: number, z: number): number | null => {
-    if (!lane) return null;
-    if (lane.startsWith("belt")) return beltCenterDist(x, z) < BELT.halfW + halfW ? BELT.y : null;
-    return Math.abs(z) < CROSSTOWN.halfW + halfW ? crosstownY(x) : null;
-  };
-  let a = 0;
-  let b = n;
-  const near = (p: { x: number; z: number }, q: [number, number]) => Math.hypot(p.x - q[0], p.z - q[1]) < ROAD_HALF + 2;
-  while (a < n - 4 && (seed.divergesFrom ? deckAt(seed.divergesFrom, flat[a + 1].x, flat[a + 1].z) !== null : near(flat[a + 1], seed.p0))) a += 1;
-  while (b > a + 3 && (seed.mergesInto ? deckAt(seed.mergesInto, flat[b - 1].x, flat[b - 1].z) !== null : near(flat[b - 1], seed.p3))) b -= 1;
-  const ya = deckAt(seed.divergesFrom, flat[a].x, flat[a].z) ?? y0;
-  const yb = deckAt(seed.mergesInto, flat[b].x, flat[b].z) ?? y1;
-  const run: number[] = [0];
-  for (let i = 1; i <= n; i++) run.push(run[i - 1] + Math.hypot(flat[i].x - flat[i - 1].x, flat[i].z - flat[i - 1].z));
-  /* Even grade with short eased ends, so the climb is no steeper than it has to be. */
-  const grade = (t: number) => {
-    const e = 0.18;
-    const k = 1 / (1 - e);
-    return t < e ? (k * t * t) / (2 * e) : t > 1 - e ? 1 - (k * (1 - t) * (1 - t)) / (2 * e) : k * (t - e / 2);
-  };
-  const pts: FwyPoint[] = flat.map((p, i) => ({
-    ...p,
-    y:
-      i <= a
-        ? (deckAt(seed.divergesFrom, p.x, p.z) ?? y0)
-        : i >= b
-          ? (deckAt(seed.mergesInto, p.x, p.z) ?? y1)
-          : ya + (yb - ya) * grade((run[i] - run[a]) / (run[b] - run[a])),
-  }));
-  const mid = pts[Math.floor(n * 0.5)];
-  const nxt = pts[Math.min(n, Math.floor(n * 0.5) + 1)];
-  const prv = pts[Math.max(0, Math.floor(n * 0.5) - 1)];
-  let x = mid.x;
-  let z = mid.z;
-  const yaw = yawOf(nxt.x - prv.x, nxt.z - prv.z);
-  const hasSurface = seed.kind === "on" || seed.kind === "off";
-  const surfaceX = hasSurface ? (seed.kind === "on" ? pts[0].x : pts[n].x) : seed.kind === "off" ? pts[n].x : pts[0].x;
-  const surfaceZ = hasSurface ? (seed.kind === "on" ? pts[0].z : pts[n].z) : seed.kind === "off" ? pts[n].z : pts[0].z;
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  for (const p of pts) {
-    minX = Math.min(minX, p.x);
-    maxX = Math.max(maxX, p.x);
-    minZ = Math.min(minZ, p.z);
-    maxZ = Math.max(maxZ, p.z);
-  }
-  return {
-    id: seed.id,
-    name: seed.name,
-    kind: seed.kind,
-    system: seed.system,
-    destination: seed.destination,
-    halfW,
-    laneHalf: 1.7,
-    speed: seed.kind === "link" ? 16 : 17,
-    pts,
-    x,
-    z,
-    yaw,
-    surfaceX,
-    surfaceZ,
-    divergesFrom: seed.divergesFrom,
-    mergesInto: seed.mergesInto,
-    minX,
-    maxX,
-    minZ,
-    maxZ,
-  };
-}
-
-/* ------------------------------------------------------------------ The Belt centre line */
-
-interface RingSample {
-  x: number;
-  z: number;
-  tx: number;
-  tz: number;
-}
-
-/** Clockwise Belt centre line with tangents, sampled every ~8 m (not closed; wraps). */
-function buildRingCenter(): RingSample[] {
-  const out: RingSample[] = [];
-  const S = BELT.straight;
-  const R = BELT.cornerR;
-  const a = BELT.cornerAt;
-  const step = 8;
-  /* North straight: (-S+R, -S) -> (S-R, -S), heading east. */
-  for (let x = -a; x <= a - 1e-6; x += step) out.push({ x, z: -S, tx: 1, tz: 0 });
-  /* NE arc: centre (a, -a), angle -90deg -> 0deg. */
-  const arcN = 16;
-  for (let i = 0; i < arcN; i++) {
-    const ang = -Math.PI / 2 + (Math.PI / 2) * (i / arcN);
-    out.push({ x: a + R * Math.cos(ang), z: -a + R * Math.sin(ang), tx: -Math.sin(ang), tz: Math.cos(ang) });
-  }
-  /* East straight: (S, -a) -> (S, a), heading south. */
-  for (let z = -a; z <= a - 1e-6; z += step) out.push({ x: S, z, tx: 0, tz: 1 });
-  /* SE arc: centre (a, a), 0 -> 90deg. */
-  for (let i = 0; i < arcN; i++) {
-    const ang = (Math.PI / 2) * (i / arcN);
-    out.push({ x: a + R * Math.cos(ang), z: a + R * Math.sin(ang), tx: -Math.sin(ang), tz: Math.cos(ang) });
-  }
-  /* South straight: (a, S) -> (-a, S), heading west. */
-  for (let x = a; x >= -a + 1e-6; x -= step) out.push({ x, z: S, tx: -1, tz: 0 });
-  /* SW arc: centre (-a, a), 90 -> 180deg. */
-  for (let i = 0; i < arcN; i++) {
-    const ang = Math.PI / 2 + (Math.PI / 2) * (i / arcN);
-    out.push({ x: -a + R * Math.cos(ang), z: a + R * Math.sin(ang), tx: -Math.sin(ang), tz: Math.cos(ang) });
-  }
-  /* West straight: (-S, a) -> (-S, -a), heading north. */
-  for (let z = a; z >= -a + 1e-6; z -= step) out.push({ x: -S, z, tx: 0, tz: -1 });
-  /* NW arc: centre (-a, -a), 180 -> 270deg. */
-  for (let i = 0; i < arcN; i++) {
-    const ang = Math.PI + (Math.PI / 2) * (i / arcN);
-    out.push({ x: -a + R * Math.cos(ang), z: -a + R * Math.sin(ang), tx: -Math.sin(ang), tz: Math.cos(ang) });
+/** The plaza on a tunnel's roof, one stretch between each pair of cross streets. */
+export function plazaRuns(u: Underpass): [number, number][] {
+  const out: [number, number][] = [];
+  const edge = ROAD_HALF + WALK_W;
+  for (const line of CITY_LINES) {
+    const from = line + edge;
+    const to = line + CHUNK_SIZE - edge;
+    if (from >= u.a + u.ramp - 0.5 && to <= u.b - u.ramp + 0.5) out.push([from, to]);
   }
   return out;
 }
-
-/** Clockwise Belt centre line samples (exported for visuals and the map). */
-export const BELT_CENTER: { x: number; z: number; tx: number; tz: number }[] = buildRingCenter();
-
-/** Unsigned distance from (x, z) to the Belt centre line. */
-export function beltCenterDist(x: number, z: number): number {
-  const ax = Math.abs(x);
-  const az = Math.abs(z);
-  const a = BELT.cornerAt;
-  if (ax <= a && az <= a) return BELT.straight - Math.max(ax, az);
-  const cx = Math.min(ax, a);
-  const cz = Math.min(az, a);
-  return Math.abs(Math.hypot(ax - cx, az - cz) - BELT.cornerR);
-}
-
-/**
- * Offset lane centre line around the Belt. `offset` is measured along the right-hand side
- * of clockwise travel: +5.6 / +2.0 are the CW outer / inner lanes, -5.6 / -2.0 are the CCW
- * outer / inner lanes. CCW lanes are returned in reverse (travel) order.
- */
-/** Every freeway ramp and interchange link, in travel order. */
-export const FWY_RAMPS: FwyRamp[] = RAMP_SEEDS.map(buildRamp);
-/** Alias kept for callers that used the full name. */
-export const FREEWAY_RAMPS = FWY_RAMPS;
-
-function beltLanePoints(offset: number, ccw: boolean): FwyPoint[] {
-  const pts: FwyPoint[] = [];
-  for (const s of BELT_CENTER) {
-    const rx = -s.tz;
-    const rz = s.tx;
-    pts.push({ x: s.x + rx * offset, z: s.z + rz * offset, y: BELT.y });
-  }
-  if (ccw) pts.reverse();
-  return pts;
-}
-
-/* ------------------------------------------------------------------ FREEWAY_LANES */
-
-function buildFreewayLanes(): FwyLane[] {
-  const lanes: FwyLane[] = [];
-  lanes.push({
-    id: "belt-cw-outer", name: "The Belt CW outer", kind: "ring", laneHalf: 1.8, speed: 26,
-    pts: beltLanePoints(5.6, false), closed: true,
-  });
-  lanes.push({
-    id: "belt-cw-inner", name: "The Belt CW inner", kind: "ring", laneHalf: 1.8, speed: 28,
-    pts: beltLanePoints(2.0, false), closed: true,
-  });
-  lanes.push({
-    id: "belt-ccw-outer", name: "The Belt CCW outer", kind: "ring", laneHalf: 1.8, speed: 26,
-    pts: beltLanePoints(-5.6, true), closed: true,
-  });
-  lanes.push({
-    id: "belt-ccw-inner", name: "The Belt CCW inner", kind: "ring", laneHalf: 1.8, speed: 28,
-    pts: beltLanePoints(-2.0, true), closed: true,
-  });
-  const straightLane = (id: string, name: string, z: number, fromX: number, toX: number, speed: number): FwyLane => {
-    const pts: FwyPoint[] = [];
-    const dir = Math.sign(toX - fromX);
-    const step = 4 * dir;
-    for (let x = fromX; dir > 0 ? x <= toX + 1e-6 : x >= toX - 1e-6; x += step) {
-      const cx = clamp(x, CROSSTOWN.x0, CROSSTOWN.x1);
-      pts.push({ x: cx, z, y: crosstownY(cx) });
-    }
-    return { id, name, kind: "crosstown", laneHalf: 1.8, speed, pts, closed: false };
-  };
-  lanes.push(straightLane("crosstown-eb-outer", "I-64 Eastbound outer", 5.6, -448, 448, 29));
-  lanes.push(straightLane("crosstown-eb-inner", "I-64 Eastbound inner", 2.0, -448, 448, 31));
-  lanes.push(straightLane("crosstown-wb-outer", "I-64 Westbound outer", -5.6, 448, -448, 29));
-  lanes.push(straightLane("crosstown-wb-inner", "I-64 Westbound inner", -2.0, 448, -448, 31));
-  for (const r of FWY_RAMPS) {
-    lanes.push({
-      id: r.id,
-      name: r.name,
-      kind: r.kind === "on" ? "ramp-on" : r.kind === "off" ? "ramp-off" : "ramp-link",
-      laneHalf: r.laneHalf,
-      speed: r.speed,
-      pts: r.pts.map((p) => ({ ...p })),
-      closed: false,
-      divergesFrom: r.divergesFrom,
-      mergesInto: r.mergesInto,
-    });
-  }
-  /* Gore tapers: the arc length at each end of a ramp where the ramp is still one strip of
-     pavement with the lane it leaves or joins (centre lines closer than a car width and
-     height difference under the traffic layer gap). Traffic uses these lengths as the
-     shared-layer mouth, so a short merge taper is one road while a real crossing is not. */
-  const GORE_LAT = 3.2;
-  const GORE_DY = 2.2;
-  const GORE_MARGIN = 2.0;
-  const GORE_CAP = 45;
-  const nearestOnLane = (pts: FwyPoint[], x: number, z: number): { d: number; y: number } => {
-    let bd2 = Infinity;
-    let by = pts[0].y;
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const a = pts[i];
-      const b = pts[i + 1];
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const l2 = dx * dx + dz * dz;
-      const t = l2 > 1e-9 ? clamp(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1) : 0;
-      const qx = a.x + dx * t;
-      const qz = a.z + dz * t;
-      const d2 = (x - qx) * (x - qx) + (z - qz) * (z - qz);
-      if (d2 < bd2) {
-        bd2 = d2;
-        by = a.y + (b.y - a.y) * t;
+/** Two rows of palms along every plaza. */
+export const PLAZA_PALMS: { x: number; z: number }[] = UNDERPASSES.flatMap((u) =>
+  plazaRuns(u).flatMap(([a, b]) =>
+    [0.12, 0.5, 0.88].flatMap((k) => [-5.4, 5.4].map((side) => (u.axis === "x" ? { x: a + (b - a) * k, z: u.at + side } : { x: u.at + side, z: a + (b - a) * k }))),
+  ),
+);
+let palmCache: { x: number; z: number }[] | null = null;
+/** Palms down both sidewalks of every street that touches a tower district. */
+export function streetPalms(): { x: number; z: number }[] {
+  if (palmCache) return palmCache;
+  const out: { x: number; z: number }[] = [];
+  const off = ROAD_HALF + WALK_W - 0.35;
+  for (let i = 0; i < BLOCKS; i++)
+    for (let j = 1; j < GRID_N - 1; j++) {
+      const from = CITY_LINES[i];
+      const line = CITY_LINES[j];
+      for (const [open, blockA, blockB, at] of [
+        [hEdgeOpen(i, j), skylineAt(i, j - 1), skylineAt(i, j), (t: number, side: number) => ({ x: from + t, z: line + side * off })],
+        [vEdgeOpen(j, i), skylineAt(j - 1, i), skylineAt(j, i), (t: number, side: number) => ({ x: line + side * off, z: from + t })],
+      ] as const) {
+        if (!open || Math.max(blockA, blockB) < 58) continue;
+        for (const t of [21, 43]) for (const side of [-1, 1]) {
+          const p = at(t, side);
+          if (baseSurface(p.x, p.z) === "walk" && !underpassAt(p.x, p.z, 3)) out.push(p);
+        }
       }
     }
-    return { d: Math.sqrt(bd2), y: by };
-  };
-  const goreLen = (ramp: FwyLane, other: FwyLane, fromEnd: boolean): number => {
-    const pts = ramp.pts;
-    const samples: { x: number; z: number; y: number; s: number }[] = [];
-    let s = 0;
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const a = pts[i];
-      const b = pts[i + 1];
-      const len = Math.hypot(b.x - a.x, b.z - a.z);
-      const m = Math.max(1, Math.round(len * 2));
-      for (let k = 0; k < m; k++) {
-        const t = k / m;
-        samples.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y: a.y + (b.y - a.y) * t, s: s + len * t });
-      }
-      s += len;
-    }
-    samples.push({ ...pts[pts.length - 1], s });
-    let gore = 0;
-    if (fromEnd) {
-      for (let i = samples.length - 1; i >= 0; i--) {
-        const p = samples[i];
-        const q = nearestOnLane(other.pts, p.x, p.z);
-        if (q.d > GORE_LAT || Math.abs(p.y - q.y) > GORE_DY) break;
-        gore = s - p.s;
-        if (gore >= GORE_CAP) return GORE_CAP;
-      }
-    } else {
-      for (let i = 0; i < samples.length; i++) {
-        const p = samples[i];
-        const q = nearestOnLane(other.pts, p.x, p.z);
-        if (q.d > GORE_LAT || Math.abs(p.y - q.y) > GORE_DY) break;
-        gore = p.s;
-        if (gore >= GORE_CAP) return GORE_CAP;
-      }
-    }
-    /* Small margin so a car right at the taper boundary still counts as shared. */
-    return gore > 0 ? Math.min(GORE_CAP, gore + GORE_MARGIN) : 0;
-  };
-  const laneById = new Map(lanes.map((l) => [l.id, l]));
-  for (const l of lanes) {
-    if (l.divergesFrom) {
-      const src = laneById.get(l.divergesFrom);
-      if (src) l.divergeGore = goreLen(l, src, false);
-    }
-    if (l.mergesInto) {
-      const tgt = laneById.get(l.mergesInto);
-      if (tgt) l.mergeGore = goreLen(l, tgt, true);
-    }
-  }
-  return lanes;
-}
-
-/** Every drivable freeway lane and ramp centre line, in travel order. */
-export const FREEWAY_LANES: FwyLane[] = buildFreewayLanes();
-
-/* ------------------------------------------------------------------ FREEWAY_INFO */
-
-export interface FwyRampInfo {
-  id: string;
-  name: string;
-  kind: FwyRampKind;
-  system: FwySystem;
-  destination: string;
-  surfaceX: number;
-  surfaceZ: number;
-  x: number;
-  z: number;
-  yaw: number;
-}
-
-export const FREEWAY_INFO: {
-  ring: { name: string; halfW: number; y: number; straight: number; cornerAt: number; cornerR: number; lanes: number };
-  crosstown: { name: string; halfW: number; y: number; flatHalf: number; x0: number; x1: number; lanes: number };
-  interchanges: { id: string; name: string; x: number; z: number }[];
-  ramps: FwyRampInfo[];
-} = {
-  ring: { name: "The Belt", halfW: BELT.halfW, y: BELT.y, straight: BELT.straight, cornerAt: BELT.cornerAt, cornerR: BELT.cornerR, lanes: 4 },
-  crosstown: { name: "I-64 Crosstown", halfW: CROSSTOWN.halfW, y: CROSSTOWN.y, flatHalf: CROSSTOWN.flatHalf, x0: CROSSTOWN.x0, x1: CROSSTOWN.x1, lanes: 4 },
-  interchanges: [
-    { id: "ix-east", name: "Interchange East", x: 256, z: 0 },
-    { id: "ix-west", name: "Interchange West", x: -256, z: 0 },
-  ],
-  ramps: FWY_RAMPS.map((r) => ({
-    id: r.id,
-    name: r.name,
-    kind: r.kind,
-    system: r.system,
-    destination: r.destination,
-    surfaceX: r.surfaceX,
-    surfaceZ: r.surfaceZ,
-    x: r.x,
-    z: r.z,
-    yaw: r.yaw,
-  })),
-};
-
-/* ------------------------------------------------------------------ freeway layer queries */
-
-export interface FreewayLayer {
-  kind: "belt" | "crosstown" | "ramp";
-  id: string;
-  y: number;
-  /** Metres from the layer edge (>= 0 when the point is on the layer). */
-  margin: number;
-}
-
-interface RampHit {
-  d: number;
-  y: number;
-}
-
-/** Nearest point on a ramp centre line: distance and interpolated deck height. */
-function rampNearest(r: FwyRamp, x: number, z: number): RampHit {
-  let bestD2 = Infinity;
-  let bestY = r.pts[0].y;
-  const pts = r.pts;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const l2 = dx * dx + dz * dz;
-    let t = l2 > 1e-9 ? ((x - a.x) * dx + (z - a.z) * dz) / l2 : 0;
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const px = a.x + dx * t;
-    const pz = a.z + dz * t;
-    const d2 = (x - px) * (x - px) + (z - pz) * (z - pz);
-    if (d2 < bestD2) {
-      bestD2 = d2;
-      bestY = a.y + (b.y - a.y) * t;
-    }
-  }
-  return { d: Math.sqrt(bestD2), y: bestY };
-}
-
-/** Every freeway surface (Belt, Crosstown, ramps) covering (x, z). */
-export function freewayLayersAt(x: number, z: number): FreewayLayer[] {
-  const out: FreewayLayer[] = [];
-  const bd = beltCenterDist(x, z);
-  if (bd <= BELT.halfW) out.push({ kind: "belt", id: "belt", y: BELT.y, margin: BELT.halfW - bd });
-  const az = Math.abs(z);
-  const ax = Math.abs(x);
-  if (az <= CROSSTOWN.halfW && ax <= CROSSTOWN.x1) {
-    out.push({
-      kind: "crosstown",
-      id: "crosstown",
-      y: crosstownY(x),
-      margin: Math.min(CROSSTOWN.halfW - az, CROSSTOWN.x1 - ax),
-    });
-  }
-  for (const r of FWY_RAMPS) {
-    const pad = r.halfW;
-    if (x < r.minX - pad || x > r.maxX + pad || z < r.minZ - pad || z > r.maxZ + pad) continue;
-    const hit = rampNearest(r, x, z);
-    if (hit.d <= r.halfW) out.push({ kind: "ramp", id: r.id, y: hit.y, margin: r.halfW - hit.d });
-  }
+  palmCache = out;
   return out;
 }
+/** Light-rail train stopped at its platform over the Santa Clara Tunnel. */
+export const TRAM = { x: 32, z: 0, hx: 14, hz: 1.35 };
 
-/** Highest elevated freeway surface at (x, z) above 1 m, or null. */
-export function elevatedFreewayY(x: number, z: number): number | null {
-  let y: number | null = null;
-  for (const l of freewayLayersAt(x, z)) {
-    if (l.y > 1.0 && (y === null || l.y > y)) y = l.y;
-  }
-  return y;
-}
-
-/** True when (x, z) is on a freeway deck or ramp, inset from its guard rail by `inset`. */
-export function onElevatedFootprint(x: number, z: number, inset = 0): boolean {
-  for (const l of freewayLayersAt(x, z)) {
-    if (l.y > 1.0 && l.margin >= inset) return true;
-  }
-  return false;
-}
-
-/** True inside any freeway ramp corridor plus `pad` (keeps parcels, trees and cars clear). */
-export function inFreewayRampZone(x: number, z: number, pad = 0): boolean {
-  for (const r of FWY_RAMPS) {
-    if (x < r.minX - r.halfW - pad || x > r.maxX + r.halfW + pad || z < r.minZ - r.halfW - pad || z > r.maxZ + r.halfW + pad) continue;
-    if (rampNearest(r, x, z).d <= r.halfW + pad) return true;
-  }
-  return false;
-}
-
-/** True inside any freeway ramp corridor except ramp `exceptId`, plus `pad`. */
-export function inOtherFreewayRampZone(x: number, z: number, pad: number, exceptId: string): boolean {
-  for (const r of FWY_RAMPS) {
-    if (r.id === exceptId) continue;
-    if (x < r.minX - r.halfW - pad || x > r.maxX + r.halfW + pad || z < r.minZ - r.halfW - pad || z > r.maxZ + r.halfW + pad) continue;
-    if (rampNearest(r, x, z).d <= r.halfW + pad) return true;
-  }
-  return false;
-}
-
-/** True inside the Belt deck, the Crosstown deck or any ramp corridor, plus `pad`. */
-export function inFreewayCorridor(x: number, z: number, pad = 0): boolean {
-  if (beltCenterDist(x, z) <= BELT.halfW + pad) return true;
-  if (Math.abs(z) <= CROSSTOWN.halfW + pad && Math.abs(x) <= CROSSTOWN.x1 + pad) return true;
-  return inFreewayRampZone(x, z, pad);
-}
-
-/** Support columns under the freeway decks and ramps (shared by visuals and obstacles). */
-/** True when the ground circle of radius `r` at (x, z) touches a surface street lane. */
-function onRoadFootprint(x: number, z: number, r: number): boolean {
-  if (baseSurface(x, z) === "road") return true;
-  const rr = r + 0.35;
-  const pts: [number, number][] = [
-    [rr, 0], [-rr, 0], [0, rr], [0, -rr],
-    [rr * 0.707, rr * 0.707], [-rr * 0.707, rr * 0.707], [rr * 0.707, -rr * 0.707], [-rr * 0.707, -rr * 0.707],
-  ];
-  for (const [dx, dz] of pts) if (baseSurface(x + dx, z + dz) === "road") return true;
-  return false;
-}
-
-/** True when a column at (x, z) at deck height `y` would stand in a drivable lane. */
-function columnInLane(x: number, z: number, y: number, skipId: string): boolean {
-  for (const lane of FREEWAY_LANES) {
-    if (lane.id === skipId) continue;
-    const need = lane.laneHalf + 0.29;
-    const pts = lane.pts;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i];
-      const b = pts[i + 1];
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const l2 = dx * dx + dz * dz;
-      if (l2 < 1e-9) continue;
-      let t = ((x - a.x) * dx + (z - a.z) * dz) / l2;
-      t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const py = a.y + (b.y - a.y) * t;
-      if (Math.abs(py - y) > 2.0) continue;
-      const px = a.x + dx * t;
-      const pz = a.z + dz * t;
-      if (Math.hypot(x - px, z - pz) < need) return true;
-    }
-  }
-  return false;
-}
-
-/** Slide a column along the deck axis off any surface street it would stand in. */
-function columnOffRoad(x: number, z: number, tx: number, tz: number, conflict: (x: number, z: number) => boolean, r = 0.55): { x: number; z: number; shift: number } | null {
-  const blocked = (px: number, pz: number) => conflict(px, pz) || onRoadFootprint(px, pz, r);
-  if (!blocked(x, z)) return { x, z, shift: 0 };
-  for (const d of [7, -7, 11, -11, 15, -15]) {
-    const nx = x + tx * d;
-    const nz = z + tz * d;
-    if (!blocked(nx, nz)) return { x: nx, z: nz, shift: d };
+/** Where (x, z) is in a tunnel: `s` along it, `side` across it. Null outside every tunnel. */
+export function underpassAt(x: number, z: number, pad = 0): { u: Underpass; s: number; side: number; covered: boolean } | null {
+  for (const u of UNDERPASSES) {
+    const s = u.axis === "x" ? x : z;
+    const side = (u.axis === "x" ? z : x) - u.at;
+    if (Math.abs(side) > u.halfW + pad || s < u.a - pad || s > u.b + pad) continue;
+    return { u, s, side, covered: s > u.a + u.ramp && s < u.b - u.ramp };
   }
   return null;
 }
 
-export function freewayColumns(): { x: number; z: number; y: number; h: number; r: number }[] {
-  const out: { x: number; z: number; y: number; h: number; r: number }[] = [];
-  /* Belt: pairs under the deck edge every 32 m, kept clear of ramps and the Crosstown, and
-     slid along the deck when a station lands on a surface street below. */
-  for (let i = 0; i < BELT_CENTER.length; i += 4) {
-    const s = BELT_CENTER[i];
-    const rx = -s.tz;
-    const rz = s.tx;
-    for (const side of [-1, 1]) {
-      /* Columns stand in the 0.6 m shoulder strip at the deck edge, outside the 3.6 m travel
-         lane (lane edge 7.4 m from the centre line, deck edge 8.0 m). */
-      const bx = s.x + rx * side * (BELT.halfW - 0.3);
-      const bz = s.z + rz * side * (BELT.halfW - 0.3);
-      const spot = columnOffRoad(bx, bz, s.tx, s.tz, (x, z) =>
-        (Math.abs(z) <= CROSSTOWN.halfW + 1.5 && Math.abs(x) <= CROSSTOWN.x1) ||
-        inFreewayRampZone(x, z, 1.4) ||
-        columnInLane(x, z, BELT.y, ""),
-      );
-      if (!spot) continue;
-      const gy = terrainHeight(spot.x, spot.z);
-      out.push({ x: spot.x, z: spot.z, y: BELT.y, h: BELT.y - gy, r: 0.3 });
-    }
-  }
-  /* Crosstown: pairs under the deck edges every 48 m where the deck is above 3.5 m. */
-  for (let x0 = -432; x0 <= 432; x0 += 48) {
-    const y0 = crosstownY(x0);
-    if (y0 < 3.5) continue;
-    for (const side of [-1, 1]) {
-      const bz = side * (CROSSTOWN.halfW - 0.3);
-      const spot = columnOffRoad(x0, bz, 1, 0, (x, z) =>
-        beltCenterDist(x, z) <= BELT.halfW + 1.5 ||
-        inFreewayRampZone(x, z, 1.4) ||
-        columnInLane(x, z, crosstownY(x), ""),
-      );
-      if (!spot) continue;
-      const y = crosstownY(spot.x);
-      if (y < 3.5) continue;
-      const gy = terrainHeight(spot.x, spot.z);
-      out.push({ x: spot.x, z: spot.z, y, h: y - gy, r: 0.3 });
-    }
-  }
-  /* Ramps and interchange links: a pair of slender columns every 22 m along the deck,
-     wherever the deck is 3.5 m or more above the ground. They stand under the deck edge,
-     just outside the 1.7 m travel half-lane, and never on a surface street or under a
-     mainline deck that they would poke through. */
-  for (const r of FWY_RAMPS) {
-    const pts = r.pts;
-    let acc = 0;
-    let nextAt = 11;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i];
-      const b = pts[i + 1];
-      const segLen = Math.hypot(b.x - a.x, b.z - a.z);
-      if (segLen < 0.01) continue;
-      while (nextAt <= acc + segLen) {
-        const t = (nextAt - acc) / segLen;
-        const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
-        const dx = b.x - a.x;
-        const dz = b.z - a.z;
-        const l = segLen;
-        const rx = -dz / l;
-        const rz = dx / l;
-        const tx = dx / l;
-        const tz = dz / l;
-        if (p.y >= 3.5) {
-          for (const side of [-1, 1]) {
-            const bx = p.x + rx * side * (r.halfW - 0.3);
-            const bz = p.z + rz * side * (r.halfW - 0.3);
-            const spot = columnOffRoad(
-              bx, bz, tx, tz,
-              (x, z) => {
-                if (beltCenterDist(x, z) <= BELT.halfW + 0.8) return true;
-                if (Math.abs(z) <= CROSSTOWN.halfW + 0.8 && Math.abs(x) <= CROSSTOWN.x1) return true;
-                /* No other freeway lane or ramp at this height: a column never stands in a lane. */
-                return columnInLane(x, z, p.y, r.id);
-              },
-              0.3,
-            );
-            if (!spot) continue;
-            const here = rampNearest(r, spot.x, spot.z);
-            /* Stay under the deck edge, outside the 1.7 m travel half-lane. */
-            if (here.d < r.laneHalf + 0.3 || here.d > r.halfW - 0.02) continue;
-            const py = here.y;
-            const gy = terrainHeight(spot.x, spot.z);
-            if (py - gy < 2.5) continue;
-            out.push({ x: spot.x, z: spot.z, y: py, h: py - gy, r: 0.3 });
-          }
-        }
-        nextAt += 22;
-      }
-      acc += segLen;
-    }
-  }
-  return out;
+/** Tunnel floor below the street at distance `s` along it (0 at the mouths, negative inside). */
+export const underpassDrop = (u: Underpass, s: number): number => -u.depth * smooth(clamp(Math.min(s - u.a, u.b - s) / u.ramp, 0, 1));
+
+/** Below this a rider is in the tunnel, above it on the street over the tunnel. */
+const UNDER_Y = -1.6;
+
+/** Road height in a tunnel, or null on the street (including the street over the roof). */
+function underpassFloor(x: number, z: number, hintY?: number): number | null {
+  const hit = underpassAt(x, z);
+  if (!hit) return null;
+  if (hit.covered && (hintY === undefined || !Number.isFinite(hintY) || hintY > UNDER_Y)) return null;
+  return ROAD_TOP + underpassDrop(hit.u, hit.s);
+}
+
+/** Walls around the open ramps, so nobody rides off the street into the cut. */
+function underpassWallAt(x: number, z: number, radius: number, y: number): boolean {
+  if (y < UNDER_Y || y > 1.6) return false;
+  const hit = underpassAt(x, z, radius + 0.3);
+  if (!hit) return false;
+  const { u, s } = hit;
+  const side = Math.abs(hit.side);
+  if (side < u.halfW && !hit.covered && y < underpassDrop(u, s) + 0.6) return false;
+  const cover = Math.min(Math.abs(s - u.a - u.ramp), Math.abs(s - u.b + u.ramp));
+  if (cover < radius + 0.3 && side < u.halfW + 0.3) return true;
+  return !hit.covered && underpassDrop(u, s) < -0.7 && Math.abs(side - u.halfW) < radius + 0.25;
 }
 
 /* ------------------------------------------------------------------ surface extras */
@@ -1209,11 +446,11 @@ export interface CurvedRoad {
 
 /** Rounded corners of the perimeter boulevard plus the Maple Crescent sweep in the NE. */
 export const CURVED_ROADS: CurvedRoad[] = [
-  { id: "corner-ne", name: "Eastgate Corner", cx: 320, cz: -320, r: 128, a0: -Math.PI / 2, a1: 0, halfW: ROAD_HALF },
-  { id: "corner-se", name: "Southbank Corner", cx: 320, cz: 320, r: 128, a0: 0, a1: Math.PI / 2, halfW: ROAD_HALF },
-  { id: "corner-sw", name: "Stadium Corner", cx: -320, cz: 320, r: 128, a0: Math.PI / 2, a1: Math.PI, halfW: ROAD_HALF },
-  { id: "corner-nw", name: "Foothills Corner", cx: -320, cz: -320, r: 128, a0: Math.PI, a1: (3 * Math.PI) / 2, halfW: ROAD_HALF },
-  { id: "maple-crescent", name: "Maple Crescent", cx: 128, cz: -128, r: 320, a0: -Math.PI / 2, a1: 0, halfW: 6.0 },
+  { id: "corner-ne", name: "Eastgate Corner", cx: 512, cz: -512, r: 128, a0: -Math.PI / 2, a1: 0, halfW: ROAD_HALF },
+  { id: "corner-se", name: "Southbank Corner", cx: 512, cz: 512, r: 128, a0: 0, a1: Math.PI / 2, halfW: ROAD_HALF },
+  { id: "corner-sw", name: "Stadium Corner", cx: -512, cz: 512, r: 128, a0: Math.PI / 2, a1: Math.PI, halfW: ROAD_HALF },
+  { id: "corner-nw", name: "Foothills Corner", cx: -512, cz: -512, r: 128, a0: Math.PI, a1: (3 * Math.PI) / 2, halfW: ROAD_HALF },
+  { id: "maple-crescent", name: "Maple Crescent", cx: 128, cz: -128, r: 320, a0: -Math.PI / 2, a1: 0, halfW: ROAD_HALF },
 ];
 
 /** Straight non-grid boulevards (the Southbank Diagonal cuts across the SW blocks). */
@@ -1228,7 +465,7 @@ export interface StraightRoad {
 }
 
 export const STRAIGHT_ROADS: StraightRoad[] = [
-  { id: "southbank-diagonal", name: "Southbank Diagonal", x1: -448, z1: 192, x2: -128, z2: 448, halfW: 6.2 },
+  { id: "southbank-diagonal", name: "Southbank Diagonal", x1: -448, z1: 192, x2: -128, z2: 448, halfW: ROAD_HALF },
 ];
 
 /** True inside a straight boulevard corridor plus `pad`; `part` picks road or walk band. */
@@ -1307,7 +544,7 @@ export function inCurvedRoadCorridor(x: number, z: number, pad = 0): boolean {
 
 /** Foothills Raceway: an oval circuit on a 3 x 2 tile site, blocks (0..2, 3..4). */
 export const RACETRACK = {
-  x: -352, z: -192, rx: 80, rz: 47, halfW: 6.5, name: "Foothills Raceway",
+  x: -352, z: -192, rx: 75, rz: 43, halfW: 6.5, name: "Foothills Raceway",
   /** Signed gateway on the perimeter street (x = -320, z = -128), north-east of the oval. */
   entrance: { x: -320, z: -128 },
 };
@@ -1356,13 +593,11 @@ export const JUMP_YARD = {
 /** The whole Jump Yard is a dirt lot with landing mounds and six sand launch ramps. */
 const DIRT_LOT: DirtLot = {
   id: "jump-yard",
-  /* Inset from the block interior edge (lines + ROAD_HALF + WALK_W = 7.6 m) so the sand
-     never overlaps the perimeter sidewalks: x = -128..64, z = 64..256 blocks, inner
-     corners at (-120.4, 71.6)..(56.4, 248.4). */
-  x1: -119.2,
-  z1: 72.8,
-  x2: 55.2,
-  z2: 247.2,
+  /* Inset from the block edge so the sand never overlaps the sidewalks around it. */
+  x1: -116.8,
+  z1: 75.2,
+  x2: 52.8,
+  z2: 244.8,
   mounds: [
     { x: -30, z: 156, r: 12, h: 3.6 },
     { x: -90, z: 152, r: 9, h: 2.6 },
@@ -1469,10 +704,10 @@ export interface SandTrench {
   bridgeZ1: number;
 }
 
-/** West-side tunnel: ride down the south ramp (z 74), under Tunnel Hill (z 104..146) and up the
- * north ramp (z 176). It stops well south of the Southbank exit corridor near z = 195. */
+/** West-side tunnel: ride down the south ramp (z 78), under Tunnel Hill (z 104..146) and up the
+ * north ramp (z 176). */
 export const TRENCH: SandTrench = {
-  x: -110, halfW: 4, z0: 74, z1: 176, depth: 3.5, rampLen: 24, bridgeZ0: 104, bridgeZ1: 146,
+  x: -110, halfW: 4, z0: 78, z1: 176, depth: 3.5, rampLen: 24, bridgeZ0: 104, bridgeZ1: 146,
 };
 
 /** The hill the tunnel runs through: flat on top, sloped to the sides, sheer at both portals. */
@@ -1485,12 +720,23 @@ function tunnelHillAt(x: number, z: number): number {
 
 /** True inside the covered part of the tunnel, below the roof. */
 export function inTunnel(x: number, z: number, y: number): boolean {
+  const street = underpassAt(x, z);
+  if (street) return street.covered && y < UNDER_Y;
   const tr = TRENCH;
   return Math.abs(x - tr.x) <= tr.halfW && z >= tr.bridgeZ0 && z <= tr.bridgeZ1 && y < terrainHeight(x, z) - 0.3;
 }
 
 /** Hold a chase camera inside the tunnel cut: off its walls and below the roof. */
 export function keepCameraInTunnel(x: number, z: number, y: number, cam: { x: number; y: number; z: number }): void {
+  const street = underpassAt(x, z);
+  if (street && y < -0.9) {
+    const { u } = street;
+    const k = u.axis === "x" ? "z" : "x";
+    cam[k] = clamp(cam[k], u.at - u.halfW + 0.6, u.at + u.halfW - 0.6);
+    const back = u.axis === "x" ? cam.x : cam.z;
+    if (street.covered || (back > u.a + u.ramp - 3 && back < u.b - u.ramp + 3)) cam.y = Math.min(cam.y, -1.1);
+    return;
+  }
   const tr = TRENCH;
   if (Math.abs(x - tr.x) > tr.halfW || z < tr.z0 || z > tr.z1 || y > terrainHeight(x, z) - 0.6) return;
   cam.x = clamp(cam.x, tr.x - tr.halfW + 0.5, tr.x + tr.halfW - 0.5);
@@ -1500,15 +746,6 @@ export function keepCameraInTunnel(x: number, z: number, y: number, cam: { x: nu
 
 /** Spawn: on the street along the north edge of Jump Yard, facing west toward downtown. */
 export const SPAWN = { x: 16, z: 64, yaw: -Math.PI / 2 };
-
-/**
- * Freeway spawn: The Belt clockwise outer lane on the north straight (z = -250.4, heading
- * east, yaw = +PI/2). It sits 88 m past the NE corner entry and 136 m before the advance
-gantry at x = -96, with no ramp merge or diverge on this stretch (Maple Heights and Campus
- * ramps use the opposite CCW carriageway, Downtown East joins the east straight, and both
- * interchanges are at z = 0). Deck margin is 2.4 m inside the lane edge.
- */
-export const FREEWAY_SPAWN = { x: 40, z: -256 + 5.6, y: BELT.y, yaw: Math.PI / 2 };
 
 /** Named places for signs, the map and navigation. */
 export const LANDMARKS: { id: string; name: string; kind: string; x: number; z: number }[] = [
@@ -1687,7 +924,7 @@ export function rampLift(x: number, z: number): number {
   return lift;
 }
 
-/** True when (x, z) is inside the Jump Yard sand (trimmed clear of the freeway exit corridor). */
+/** True when (x, z) is inside the Jump Yard sand. */
 export function jumpYardSandAt(x: number, z: number): boolean {
   return lotAt(x, z) !== null;
 }
@@ -1708,9 +945,6 @@ export function jumpParkLift(x: number, z: number, ramps = true): number {
 function lotAt(x: number, z: number): DirtLot | null {
   for (const lot of DIRT_LOTS) {
     if (x >= lot.x1 && x <= lot.x2 && z >= lot.z1 && z <= lot.z2) {
-      /* Keep the sand park clear of every freeway ramp corridor, most importantly the
-         Southbank exit that descends across the north-west corner of the lot. */
-      if (inFreewayRampZone(x, z, 5.0)) continue;
       return lot;
     }
   }
@@ -1773,6 +1007,8 @@ export function outOfBounds(x: number, z: number): boolean {
 
 /** Ground-level surface at (x, z), before choosing a layer. */
 function baseSurface(x: number, z: number): SurfaceKind {
+  const dip = underpassAt(x, z, 0);
+  if (dip && !dip.covered) return "road";
   if (lotAt(x, z)) return "dirt";
   if (inRacetrackBand(x, z)) return "road";
   const ix = nearestLineIndex(x);
@@ -1788,13 +1024,15 @@ function baseSurface(x: number, z: number): SurfaceKind {
   if (hOpen || vOpen || sr?.road || cr?.road) return "road";
   const hWalk = nz > ROAD_HALF && nz <= ROAD_HALF + WALK_W && insideX && hStreetOpenAt(x, jz);
   const vWalk = nx > ROAD_HALF && nx <= ROAD_HALF + WALK_W && insideZ && vStreetOpenAt(z, ix);
-  if (hWalk || vWalk || sr?.walk || cr?.walk) return "walk";
+  if (hWalk || vWalk || sr?.walk || cr?.walk || dip || underpassAt(x, z, 2)?.covered === false) return "walk";
   return "grass";
 }
 
 /** Ground-level height at (x, z), including hills, sidewalks, dirt mounds and sand ramps. */
 export function baseHeightAt(x: number, z: number, hintY?: number): number {
   const t = terrainHeight(x, z);
+  const dip = underpassFloor(x, z, hintY);
+  if (dip !== null) return t + dip;
   const lot = lotHeightAt(x, z, hintY);
   if (lot !== null) return t + lot;
   const surface = baseSurface(x, z);
@@ -1802,43 +1040,14 @@ export function baseHeightAt(x: number, z: number, hintY?: number): number {
   return t + (surface === "walk" ? WALK_TOP : 0) + lift;
 }
 
-/**
- * Height at (x, z).
- *
- * Without `hintY` this is the ground level (streets, sidewalks, hills, Jump Park, ramps),
- * which keeps the street under every viaduct playable at grade. With `hintY` (the rider's
- * current height) the query picks the layer nearest the rider: Belt deck, Crosstown deck,
- * a ramp, or the ground. A rider on the Belt under the Crosstown stays on the Belt; a
- * rider on the Crosstown stays on the Crosstown.
- */
+/** Height at (x, z). With `hintY` (the rider's height) a rider in a tunnel gets its floor and
+ * a rider on the street above gets the street; without it the answer is always the street. */
 export function heightAtPoint(x: number, z: number, hintY?: number): number {
-  const base = baseHeightAt(x, z, hintY);
-  if (hintY === undefined || !Number.isFinite(hintY)) return base;
-  let best = base;
-  let bestD = Math.abs(hintY - base);
-  for (const l of freewayLayersAt(x, z)) {
-    const d = Math.abs(hintY - l.y);
-    if (d < bestD) {
-      bestD = d;
-      best = l.y;
-    }
-  }
-  if (bestD <= 2.2) return best;
-  /* Airborne or just off a deck: prefer the highest surface at or below the rider. */
-  let hi: number | null = null;
-  for (const l of freewayLayersAt(x, z)) {
-    if (l.y <= hintY + 1.25 && (hi === null || l.y > hi)) hi = l.y;
-  }
-  if (hi !== null && hi - base > 1.25) return hi;
-  return base;
+  return baseHeightAt(x, z, hintY);
 }
 
 export function surfaceAtPoint(x: number, z: number, hintY?: number): SurfaceKind {
-  if (hintY !== undefined && Number.isFinite(hintY)) {
-    for (const l of freewayLayersAt(x, z)) {
-      if (l.y > 1.0 && Math.abs(l.y - hintY) < 2.2) return "road";
-    }
-  }
+  if (hintY !== undefined && hintY < UNDER_Y && underpassAt(x, z)) return "road";
   if (rampLift(x, z) > 0.001) return "dirt";
   return baseSurface(x, z);
 }
@@ -1851,11 +1060,10 @@ export function inWaterAt(_x: number, _z: number, _hintY?: number): boolean {
 /* ------------------------------------------------------------------ districts */
 
 export function districtAt(x: number, z: number): string {
-  const insideRing = beltCenterDist(x, z) > BELT.halfW && Math.abs(x) < 300 && Math.abs(z) < 300;
-  if (insideRing) {
-    if (Math.abs(x) <= 192 && Math.abs(z) <= 192) return "Downtown Core";
-    return "Midtown";
-  }
+  if (Math.abs(x) <= 192 && Math.abs(z) <= 192) return "Downtown Core";
+  if (x >= 256 && z <= -192) return "Neon Heights";
+  if (x <= -192 && z >= 448) return "Little Saigon";
+  if (Math.abs(x) < 300 && Math.abs(z) < 300) return "Midtown";
   if (x < -128 && z < -128) return "Foothills";
   if (x < -160 && z >= 128) return "Stadium Quarter";
   if (x >= 256 && z >= 128) return "Works District";
@@ -1949,23 +1157,20 @@ export interface BlockPlan {
   parkedCars: ParkedCarSpot[];
 }
 
-const PARKS = new Set([
-  "5,7", "6,7", "3,5", "3,9", "11,4", "4,1",
-  "3,3", "10,3", "3,10", "10,10",
-  "0,0", "13,0", "0,13", "13,13",
-]);
-const RAMP_PARKS = new Set(["12,5", "0,6"]);
-const CAMPUS = new Set(["2,2", "3,2", "3,1"]);
-const PARKING_BLOCKS = new Set(["11,3", "12,9", "1,5", "12,3", "8,9", "11,9"]);
-const CLOCK_BLOCK = "4,6";
-const HALL_BLOCK = "2,2";
-const WORKS_BLOCK = "12,11";
-const TOWER_BLOCK = "6,4";
-const STADIUM_BLOCK = "1,12";
-const MARKET_BLOCK = "8,8";
-const HOSPITAL_BLOCK = "11,8";
-const RACETRACK_BLOCKS = new Set(["0,3", "1,3", "2,3", "0,4", "1,4", "2,4"]);
-const JUMP_YARD_BLOCKS = new Set(["5,8", "6,8", "7,8", "5,9", "6,9", "7,9", "5,10", "6,10", "7,10"]);
+const inner = (...keys: string[]) => new Set(keys.map((k) => k.split(",").map((n) => Number(n) + IN).join(",")));
+const PARKS = new Set([...inner("5,7", "6,7", "3,5", "3,9", "11,4", "4,1", "3,3", "10,3", "3,10", "10,10", "-2,5", "15,9", "7,-2", "5,15"), "0,0", "19,0", "0,19", "19,19"]);
+const RAMP_PARKS = inner("12,5", "0,6");
+const CAMPUS = inner("2,2", "3,2", "3,1");
+const PARKING_BLOCKS = inner("11,3", "12,9", "1,5", "12,3", "8,9", "11,9", "15,2", "-2,12");
+const CLOCK_BLOCK = inner("4,6");
+const HALL_BLOCK = inner("2,2");
+const WORKS_BLOCK = inner("12,11");
+const TOWER_BLOCK = inner("6,4");
+const STADIUM_BLOCK = inner("1,12");
+const MARKET_BLOCK = inner("8,8");
+const HOSPITAL_BLOCK = inner("11,8");
+const RACETRACK_BLOCKS = inner("0,3", "1,3", "2,3", "0,4", "1,4", "2,4");
+const JUMP_YARD_BLOCKS = inner("5,8", "6,8", "7,8", "5,9", "6,9", "7,9", "5,10", "6,10", "7,10");
 
 /** Landmark centres, metres. */
 export const TOWER_SPOT = { x: -32, z: -160 };
@@ -1976,8 +1181,24 @@ export const MARKET_SPOT = { x: 96, z: 96 };
 export const HOSPITAL_SPOT = { x: 288, z: 96 };
 
 function insideRing(bx: number, bz: number): boolean {
-  return bx >= 3 && bx <= 10 && bz >= 3 && bz <= 10;
+  return bx >= 4 && bx <= 15 && bz >= 4 && bz <= 15;
 }
+
+/** Tower districts: downtown, Neon Heights in the north-east and Little Saigon in the south-west. */
+const SKYLINE = [
+  { bx: 9.5, bz: 9.5, reach: 4.6, h: 118 },
+  { bx: 15.5, bz: 4, reach: 3.4, h: 104 },
+  { bx: 4, bz: 16.5, reach: 2.8, h: 82 },
+  { bx: 16, bz: 11.5, reach: 2.2, h: 66 },
+];
+/** How tall buildings may be on a block, metres: 0 out in the low neighborhoods. */
+export function skylineAt(bx: number, bz: number): number {
+  let top = 0;
+  for (const c of SKYLINE) top = Math.max(top, c.h * Math.exp(-(((bx - c.bx) ** 2 + (bz - c.bz) ** 2) / (2 * c.reach * c.reach))));
+  return top;
+}
+/** Building height for a tower lot: a few landmarks, many mid-rises. `r` is 0 to 1. */
+const towerHeight = (bx: number, bz: number, r: number): number => 13 + r * 10 + skylineAt(bx, bz) * (0.28 + 0.72 * r * r);
 
 /** A superblock is a group of blocks merged by closed street segments. */
 export interface BlockGroup {
@@ -2043,16 +1264,17 @@ export function allSuperblocks(): BlockGroup[] {
 function singleKindOf(bx: number, bz: number): BlockKind {
   const k = `${bx},${bz}`;
   if (RAMP_PARKS.has(k)) return "ramp-park";
-  if (k === CLOCK_BLOCK) return "clockpark";
-  if (k === HALL_BLOCK) return "hall";
-  if (k === HOSPITAL_BLOCK) return "hospital";
-  if (k === TOWER_BLOCK) return "tower";
-  if (k === STADIUM_BLOCK) return "stadium";
+  if (CLOCK_BLOCK.has(k)) return "clockpark";
+  if (HALL_BLOCK.has(k)) return "hall";
+  if (HOSPITAL_BLOCK.has(k)) return "hospital";
+  if (TOWER_BLOCK.has(k)) return "tower";
+  if (STADIUM_BLOCK.has(k)) return "stadium";
   if (PARKING_BLOCKS.has(k)) return "parking";
   if (PARKS.has(k)) return "park";
   if (CAMPUS.has(k)) return "campus";
-  if (insideRing(bx, bz)) return bx >= 4 && bx <= 9 && bz >= 4 && bz <= 9 ? "core" : "mid";
-  if (bx >= 11 && bz >= 10) return "industrial";
+  if (skylineAt(bx, bz) > 42) return "core";
+  if (insideRing(bx, bz) || skylineAt(bx, bz) > 12) return "mid";
+  if (bx >= 14 && bz >= 13) return "industrial";
   return "homes";
 }
 
@@ -2067,8 +1289,8 @@ function kindOfGroup(g: BlockGroup): BlockKind {
       const k = `${bx},${bz}`;
       if (JUMP_YARD_BLOCKS.has(k)) dirt += 1;
       if (RACETRACK_BLOCKS.has(k)) race += 1;
-      if (k === WORKS_BLOCK) works = true;
-      if (k === MARKET_BLOCK) market = true;
+      if (WORKS_BLOCK.has(k)) works = true;
+      if (MARKET_BLOCK.has(k)) market = true;
     }
   }
   if (dirt > 0) return "dirt";
@@ -2079,13 +1301,13 @@ function kindOfGroup(g: BlockGroup): BlockKind {
   return singleKindOf(g.bx0, g.bz0);
 }
 
-/** Sampling grid: true when a rectangle is clear of freeway, ramp, curved and diagonal roads. */
+/** Sampling grid: true when a rectangle is clear of tunnel cuts, curved and diagonal roads. */
 function rectClear(x: number, z: number, w: number, d: number, pad = 1.2): boolean {
   for (let i = 0; i <= 4; i++) {
     for (let j = 0; j <= 4; j++) {
       const sx = x - w / 2 + (w * i) / 4;
       const sz = z - d / 2 + (d * j) / 4;
-      if (inFreewayCorridor(sx, sz, pad) || inCurvedRoadCorridor(sx, sz, pad) || inStraightRoadCorridor(sx, sz, pad)) {
+      if (underpassAt(sx, sz, pad) || inCurvedRoadCorridor(sx, sz, pad) || inStraightRoadCorridor(sx, sz, pad)) {
         return false;
       }
     }
@@ -2094,7 +1316,7 @@ function rectClear(x: number, z: number, w: number, d: number, pad = 1.2): boole
 }
 
 function pointClear(x: number, z: number, pad: number): boolean {
-  return !inFreewayCorridor(x, z, pad) && !inCurvedRoadCorridor(x, z, pad) && !inStraightRoadCorridor(x, z, pad);
+  return !underpassAt(x, z, pad) && !inCurvedRoadCorridor(x, z, pad) && !inStraightRoadCorridor(x, z, pad);
 }
 
 /** Fit a parcel inside the block, shrinking it if a corridor clips a corner. */
@@ -2158,7 +1380,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
   const az0 = wz0 + innerLo;
   const az1 = wz0 + innerHi;
 
-  /* Blocks clipped by a ramp or curved corner road cannot hold a parking lot: they fall
+  /* Blocks clipped by a curved corner road cannot hold a parking lot: they fall
      back to the ordinary building kind for their district. */
   let corridorHit = false;
   for (let i = 0; i <= 6 && !corridorHit; i++) {
@@ -2206,8 +1428,8 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
   };
 
   if (kind === "dirt") {
-    rocks.push({ x: -117, z: 75, scale: 0.9 });
-    rocks.push({ x: 53, z: 244, scale: 1.05 });
+    rocks.push({ x: -98, z: 79, scale: 0.9 });
+    rocks.push({ x: 50, z: 241, scale: 1.05 });
   } else if (kind === "racetrack") {
     /* Grandstand and pit garage stand on the infield, clear of the oval band.
        The grass around them is open: riders can cut across it. */
@@ -2217,9 +1439,9 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     colliders.push({ x: -352, z: -204, hx: 17, hz: 3.5 });
     /* A ring of trees around the outside of the oval, inside the site's corners. */
     const rtTrees: [number, number][] = [
-      [-440, -248], [-440, -136], [-262, -248], [-262, -136],
-      [-440, -160], [-262, -224], [-408, -248], [-296, -136],
-      [-440, -224], [-262, -160],
+      [-435, -243], [-435, -141], [-269, -243], [-269, -141],
+      [-435, -160], [-269, -224], [-408, -243], [-296, -141],
+      [-435, -224], [-269, -160],
     ];
     for (const [tx, tz] of rtTrees) {
       if (inRacetrackBand(tx, tz, 3)) continue;
@@ -2244,7 +1466,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     addEdgeTrees(group, 0.4);
   } else if (kind === "market") {
     colliders.push({ x: MARKET_SPOT.x, z: MARKET_SPOT.z, hx: 16, hz: 11 });
-    colliders.push({ x: MARKET_SPOT.x - 19, z: MARKET_SPOT.z - 14, hx: 5, hz: 5 });
+    colliders.push({ x: MARKET_SPOT.x - 16, z: MARKET_SPOT.z - 14, hx: 5, hz: 5 });
     /* Arcade sheds fill the other half of the merged market block. */
     const sheds: [number, number, number, number, number][] = [
       [156, 82, 42, 12, 6], [156, 112, 38, 13, 5.5],
@@ -2267,17 +1489,17 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
       const ccx2 = CITY_LINES[sbx] + 32;
       const ccz2 = CITY_LINES[sbz] + 32;
       const r = hash(7, sbx * 7 + ci, sbz * 5, 391);
-      const w = 36 + r * 10;
-      const d = 36 + hash(7, sbx + ci, sbz, 392) * 10;
-      const fit = fitParcel({
-        x: ccx2 + (r - 0.5) * 4,
-        z: ccz2 + (hash(7, sbx, sbz + ci, 393) - 0.5) * 4,
-        w, d,
-      });
+      /* Up to 23 m each way from the middle, but never past the setback on an outer street. */
+      const half = 18 + r * 5;
+      const x0 = Math.max(ccx2 - half, CITY_LINES[group.bx0] + SETBACK);
+      const x1 = Math.min(ccx2 + half, CITY_LINES[group.bx1 + 1] - SETBACK);
+      const z0 = Math.max(ccz2 - half, CITY_LINES[group.bz0] + SETBACK);
+      const z1 = Math.min(ccz2 + half, CITY_LINES[group.bz1 + 1] - SETBACK);
+      const fit = fitParcel({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 });
       if (!fit) return;
       let h: number;
-      if (inRing) h = 16 + r * 18;
-      else if (sbx >= 11 && sbz >= 10) h = 8 + r * 5;
+      if (inRing || skylineAt(sbx, sbz) > 12) h = towerHeight(sbx, sbz, r);
+      else if (sbx >= 14 && sbz >= 13) h = 8 + r * 5;
       else h = 7 + r * 9;
       parcels.push({ x: fit.x, z: fit.z, w: fit.w, d: fit.d, h, mat: 40 + sbx * 3 + sbz + ci });
       colliders.push({ x: fit.x, z: fit.z, hx: fit.w / 2, hz: fit.d / 2 });
@@ -2313,12 +1535,12 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
   } else if (kind === "tower") {
     colliders.push({ x: TOWER_SPOT.x, z: TOWER_SPOT.z, hx: 9, hz: 9 });
     addCornerTrees(0.9);
-    trees.push({ x: wx0 + 7.4, z: wz0 + 7.4, scale: 0.72, salt: 11 });
-    trees.push({ x: wx0 + 56.6, z: wz0 + 56.6, scale: 0.7, salt: 12 });
+    trees.push({ x: wx0 + 11.4, z: wz0 + 11.4, scale: 0.72, salt: 11 });
+    trees.push({ x: wx0 + 52.6, z: wz0 + 52.6, scale: 0.7, salt: 12 });
   } else if (kind === "stadium") {
-    colliders.push({ x: STADIUM_SPOT.x, z: STADIUM_SPOT.z, hx: 22, hz: 22 });
+    colliders.push({ x: STADIUM_SPOT.x, z: STADIUM_SPOT.z, hx: 17.5, hz: 17.5 });
     for (const [ox, oz] of [
-      [-26, -26], [26, -26], [-26, 26], [26, 26], [0, -27], [0, 27], [-27, 0], [27, 0],
+      [-20.5, -20.5], [20.5, -20.5], [-20.5, 20.5], [20.5, 20.5],
     ] as [number, number][]) {
       trees.push({ x: cx + ox, z: cz + oz, scale: 0.8, salt: ox + oz });
     }
@@ -2334,13 +1556,13 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
   } else if (kind === "hall") {
     colliders.push({ x: HALL_SPOT.x, z: HALL_SPOT.z, hx: 17, hz: 11.5 });
     addCornerTrees(0.85);
-    trees.push({ x: cx - 22, z: cz, scale: 0.8, salt: 31 });
-    trees.push({ x: cx + 22, z: cz, scale: 0.8, salt: 32 });
+    trees.push({ x: cx - 21, z: cz, scale: 0.8, salt: 31 });
+    trees.push({ x: cx + 21, z: cz, scale: 0.8, salt: 32 });
   } else if (kind === "hospital") {
     colliders.push({ x: HOSPITAL_SPOT.x, z: HOSPITAL_SPOT.z, hx: 18, hz: 13 });
     addCornerTrees(0.75);
-    trees.push({ x: cx - 24, z: cz + 18, scale: 0.78, salt: 52 });
-    trees.push({ x: cx + 24, z: cz - 18, scale: 0.78, salt: 53 });
+    trees.push({ x: cx - 20.6, z: cz + 18, scale: 0.78, salt: 52 });
+    trees.push({ x: cx + 20.6, z: cz - 18, scale: 0.78, salt: 53 });
   } else if (kind === "parking") {
     /* Surface parking lot with a storefront strip along the street-side edge. */
     const storeD = 8.6;
@@ -2429,8 +1651,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
       const d = par.d * (0.75 + hash(7, bx + pi, bz * 7, 332) * 0.2);
       const r = hash(7, bx * 9 + pi, bz * 11, 333);
       let h: number;
-      if (kind === "core") h = 22 + r * 30;
-      else if (kind === "mid") h = 10 + r * 14;
+      if (kind === "core" || kind === "mid") h = towerHeight(bx, bz, r);
       else if (kind === "campus") h = 9 + r * 7;
       else if (kind === "homes") h = 4.2 + r * 2.8;
       else h = 7.5 + r * 4.5;
@@ -2490,17 +1711,11 @@ function buildJunctions(): { signals: Junction[]; stops: Junction[] } {
     if (!junctionOpen(ix, iz)) return;
     sig.add(`${ix},${iz}`);
   };
-  /* Downtown core: every open junction is signalised. */
-  for (let ix = 4; ix <= 10; ix++) for (let iz = 4; iz <= 10; iz++) add(ix, iz);
-  /* The whole Crosstown street (iz = 7) and the streets along the Belt ring. */
-  for (let ix = 0; ix < GRID_N; ix++) add(ix, 7);
-  for (const ix of [3, 11]) for (let iz = 5; iz <= 9; iz++) add(ix, iz);
-  for (const iz of [3, 11]) for (let ix = 5; ix <= 9; ix++) add(ix, iz);
-  /* Every surface ramp landing junction and the two crosstown end junctions. */
-  for (const [ix, iz] of [
-    [10, 2], [4, 2], [10, 4], [10, 10], [2, 5], [2, 10], [5, 10],
-    [0, 6], [0, 8], [14, 8], [14, 6],
-  ] as [number, number][]) add(ix, iz);
+  /* Downtown and the streets into the tower districts are signalised; the rest are stop signs. */
+  for (let ix = 6; ix <= 14; ix++) for (let iz = 6; iz <= 14; iz++) add(ix, iz);
+  for (let ix = 0; ix < GRID_N; ix++) add(ix, 10);
+  for (const ix of [4, 16]) for (let iz = 2; iz <= 18; iz += 2) add(ix, iz);
+  for (const iz of [4, 16]) for (let ix = 2; ix <= 18; ix += 2) add(ix, iz);
   const signals: Junction[] = [];
   const stops: Junction[] = [];
   for (let ix = 0; ix < GRID_N; ix++) {
@@ -2522,7 +1737,7 @@ export const STOP_JUNCTIONS: Junction[] = JUNCTIONS.stops;
 
 /** Corner lamp posts for a signalised junction: NE and SW corners. */
 export function coreJunctionLamps(ix: number, iz: number): LampSpot[] {
-  if (ix < 1 || ix > 13 || iz < 1 || iz > 13) return [];
+  if (ix < 1 || ix >= GRID_N - 1 || iz < 1 || iz >= GRID_N - 1) return [];
   if (!SIGNAL_JUNCTIONS.some((j) => j.ix === ix && j.iz === iz)) return [];
   const x = CITY_LINES[ix];
   const z = CITY_LINES[iz];
@@ -2538,29 +1753,9 @@ export function coreJunctionLamps(ix: number, iz: number): LampSpot[] {
 export function collidesAt(x: number, z: number, radius: number, hintY?: number): boolean {
   if (outOfBounds(x, z)) return true;
   if (inWaterAt(x, z, hintY)) return true;
-  if (hintY !== undefined && Number.isFinite(hintY) && hintY > 3.5) {
-    const layers = freewayLayersAt(x, z);
-    let matched: FreewayLayer | null = null;
-    let bestD = 2.2;
-    for (const l of layers) {
-      if (l.y <= 3.0) continue;
-      const d = Math.abs(l.y - hintY);
-      if (d < bestD) {
-        bestD = d;
-        matched = l;
-      }
-    }
-    if (matched) {
-      /* On a deck or ramp: only the guard rail limits the rider. The wall sits at the rail's
-         inner face (the rail is 0.10 m thick at halfW + 0.05), and where a ramp joins or
-         leaves the rail is cut, so the ramp layer carries the rider through the opening
-         instead of an invisible wall 0.9 m inside the deck edge. */
-      for (const l of layers) {
-        if (l.y > 3.0 && Math.abs(l.y - hintY) <= 2.2 && l.margin >= 0.15) return false;
-      }
-      return true;
-    }
-  }
+  if (underpassWallAt(x, z, radius, hintY ?? 0)) return true;
+  if (hintY !== undefined && hintY < UNDER_Y && underpassAt(x, z)) return false;
+  if (Math.abs(x - TRAM.x) < TRAM.hx + radius && Math.abs(z - TRAM.z) < TRAM.hz + radius) return true;
   const bx = blockIndex(x);
   const bz = blockIndex(z);
   for (let dbx = -1; dbx <= 1; dbx++) {
@@ -2573,19 +1768,6 @@ export function collidesAt(x: number, z: number, radius: number, hintY?: number)
         if (Math.abs(x - c.x) < c.hx + radius && Math.abs(z - c.z) < c.hz + radius) return true;
       }
     }
-  }
-  return false;
-}
-
-/** Clear height a bike needs under a deck, and how much of the deck is solid below its surface. */
-const HEADROOM = 1.9;
-const DECK_DEPTH = 0.55;
-
-/** True where a freeway deck is too low to ride under: the solid foot of a ramp. */
-export function lowDeckAt(x: number, z: number, y: number): boolean {
-  for (const l of freewayLayersAt(x, z)) {
-    const up = l.y - y;
-    if (up > 0.7 && up < HEADROOM + DECK_DEPTH) return true;
   }
   return false;
 }
@@ -2613,17 +1795,17 @@ function ensureObstacles(): Obstacle[] {
       for (const rk of plan.rocks) addObstacle(rk.x, rk.z, 0.42 * rk.scale, "prop", 0.7 * rk.scale);
     }
   }
+  for (const t of PLAZA_PALMS) addObstacle(t.x, t.z, 0.3, "tree", 4);
+  for (const t of streetPalms()) addObstacle(t.x, t.z, 0.28, "tree", 4);
+  for (const u of UNDERPASSES)
+    for (const s of [u.a, u.b])
+      for (const side of [-1, 1]) {
+        const across = u.at + side * (u.halfW + 0.9);
+        addObstacle(u.axis === "x" ? s : across, u.axis === "x" ? across : s, 0.24, "prop", 6);
+      }
   /* Signalised junction lamp posts. */
   for (const j of SIGNAL_JUNCTIONS) {
     for (const l of coreJunctionLamps(j.ix, j.iz)) addObstacle(l.x, l.z, 0.18, "prop", 5.2);
-  }
-  /* Freeway columns: props that stop 0.6 m under the deck surface. The pillar visuals end
-     0.5 m under the deck; the ride skips an obstacle when the rider is above h + 0.5, so a
-     rider on the deck or ramp above clears the column while a rider on the ground below is
-     stopped by it. */
-  for (const c of freewayColumns()) {
-    const ch = c.h - 0.6;
-    if (ch >= 0.8) addObstacle(c.x, c.z, c.r, "prop", ch);
   }
   obstacleAll = [];
   for (const bucket of obstacleGrid.values()) for (const o of bucket) obstacleAll.push(o);
@@ -2672,7 +1854,7 @@ export interface TrafficNear {
   kind: "car" | "cyclist";
   x: number;
   z: number;
-  /** Road height of the vehicle: deck traffic on the freeway sits above street traffic. */
+  /** Road height of the vehicle: street level, hills included. */
   y: number;
   yaw: number;
   speed: number;
@@ -2688,7 +1870,6 @@ export interface TrafficNear {
 }
 
 export interface TrafficCounts {
-  peds: number;
   cyclists: number;
   cars: number;
 }
@@ -2703,22 +1884,22 @@ export interface FreeWorld {
   readonly ramps: SandRamp[];
   readonly obstacles: Obstacle[];
   update(px: number, pz: number, now: number): void;
-  /** `hintY` (optional) selects the layer: deck above, street at grade below. */
+  /** `hintY` (optional) selects the layer: the street, or the tunnel under it. */
   collides(x: number, z: number, radius: number, hintY?: number): boolean;
   /** True when (x, z) is in water (always false in revision 2). */
   inWater(x: number, z: number, hintY?: number): boolean;
   /** True when (x, z) is outside the fence. */
   outOfBounds(x: number, z: number): boolean;
-  /** True where a deck is too low to ride under at height `y`. */
-  lowDeck?(x: number, z: number, y: number): boolean;
   /** True in a covered tunnel, where the camera has to stay under the roof. */
   inTunnel?(x: number, z: number, y: number): boolean;
-  /** `hintY` (optional) picks the layer: the freeway deck when on it, ground otherwise. */
+  /** `hintY` (optional) picks the layer: the tunnel floor when in one, the street otherwise. */
   heightAt(x: number, z: number, hintY?: number): number;
   surfaceAt(x: number, z: number, hintY?: number): SurfaceKind;
   sampleMinimap(px: number, pz: number, radius: number): MinimapData;
-  /** Static solid obstacles (trees, rocks, lamps, freeway columns) within `r` of (x, z). */
+  /** Static solid obstacles (trees, rocks, lamps) within `r` of (x, z). */
   obstaclesNear(x: number, z: number, r: number): Obstacle[];
+  /** Tip over one of the city's e-bikes. */
+  knock?(id: number): void;
   /** Moving traffic near (x, z) for vehicle collisions and deflection. */
   trafficNear(x: number, z: number, r: number): TrafficNear[];
   /** Scale the moving population 0..1: actors in front of the player are never hidden. */
@@ -2753,14 +1934,8 @@ export interface MinimapData {
   mounds: DirtMound[];
   water: { x1: number; z1: number; x2: number; z2: number };
   bounds: { x1: number; z1: number; x2: number; z2: number };
-  /** Elevated freeway deck: Belt and Crosstown. */
-  freeway?: MinimapRoad[];
   /** Sand ramps, one short line each pointing up the ramp. */
   ramps?: MinimapRoad[];
-  /** Freeway on-ramp, off-ramp and interchange link centre lines. */
-  freewayRamps?: MinimapRoad[];
-  /** Freeway exit points (where an off-ramp meets the surface street). */
-  freewayExits?: { x: number; z: number }[];
 }
 
 let minimapCache: MinimapData | null = null;
@@ -2769,8 +1944,6 @@ export function minimapData(): MinimapData {
   if (minimapCache) return minimapCache;
   const roads: MinimapRoad[] = [];
   const bridges: MinimapRoad[] = [];
-  const freeway: MinimapRoad[] = [];
-  const freewayRamps: MinimapRoad[] = [];
   for (const run of STREET_RUNS) roads.push({ x1: run.x1, z1: run.z1, x2: run.x2, z2: run.z2 });
   /* Curved roads (perimeter corners, Maple Crescent) and the Southbank Diagonal. */
   for (const c of CURVED_ROADS) {
@@ -2785,28 +1958,6 @@ export function minimapData(): MinimapData {
     }
   }
   for (const s of STRAIGHT_ROADS) roads.push({ x1: s.x1, z1: s.z1, x2: s.x2, z2: s.z2 });
-  /* Belt centre line (every second sample). */
-  for (let i = 0; i < BELT_CENTER.length; i += 2) {
-    const a = BELT_CENTER[i];
-    const b = BELT_CENTER[(i + 2) % BELT_CENTER.length];
-    const seg = { x1: a.x, z1: a.z, x2: b.x, z2: b.z };
-    freeway.push(seg);
-  }
-  freeway.push({ x1: CROSSTOWN.x0, z1: CROSSTOWN.z, x2: CROSSTOWN.x1, z2: CROSSTOWN.z });
-  bridges.push(...freeway);
-  const freewayExits: { x: number; z: number }[] = [];
-  for (const r of FWY_RAMPS) {
-    const step = Math.max(1, Math.floor(r.pts.length / 5));
-    for (let i = 0; i < r.pts.length - 1; i += step) {
-      const a = r.pts[i];
-      const b = r.pts[Math.min(r.pts.length - 1, i + step)];
-      freewayRamps.push({ x1: a.x, z1: a.z, x2: b.x, z2: b.z });
-    }
-    if (r.kind === "off" && r.system !== "interchange") {
-      const end = r.pts[r.pts.length - 1];
-      freewayExits.push({ x: end.x, z: end.z });
-    }
-  }
   const ramps: MinimapRoad[] = RAMPS.map((r) => ({
     x1: r.x - Math.cos(r.yaw) * r.length * 0.5,
     z1: r.z - Math.sin(r.yaw) * r.length * 0.5,
@@ -2828,16 +1979,13 @@ export function minimapData(): MinimapData {
   minimapCache = {
     roads,
     bridges,
-    tunnels: [],
+    tunnels: UNDERPASSES.map((u) => (u.axis === "x" ? { x1: u.a, z1: u.at, x2: u.b, z2: u.at } : { x1: u.at, z1: u.a, x2: u.at, z2: u.b })),
     intersections,
     lots: DIRT_LOTS.map((l) => ({ x1: l.x1, z1: l.z1, x2: l.x2, z2: l.z2 })),
     mounds: DIRT_LOTS.flatMap((l) => l.mounds.map((m) => ({ ...m }))),
     water: { x1: 0, z1: 0, x2: 0, z2: 0 },
     bounds: { x1: -CITY_BOUND, z1: -CITY_BOUND, x2: CITY_BOUND, z2: CITY_BOUND },
-    freeway,
     ramps,
-    freewayRamps,
-    freewayExits,
   };
   return minimapCache;
 }

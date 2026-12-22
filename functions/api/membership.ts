@@ -4,6 +4,7 @@ import {
   clientKey,
   gated,
   googleConfigured,
+  isOwner,
   json,
   memberCookie,
   membershipConfigured,
@@ -120,6 +121,16 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const guser = await readGUser(request, env);
   const signedInAs = guser?.email ?? "";
   const signedInName = guser?.name ?? "";
+  if (isOwner(env, guser?.email)) {
+    return json(
+      {
+        ...view({ configured, google, signedInAs, signedInName, active: true, status: "owner", plan: "yearly", email: signedInAs }),
+        expiresInDays: 0,
+      },
+      200,
+      { "cache-control": "no-store" },
+    );
+  }
   const member = await readMember(request, env);
   if (!member) {
     return json(

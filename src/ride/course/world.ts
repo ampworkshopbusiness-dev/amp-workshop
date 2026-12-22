@@ -402,24 +402,11 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   scatter(own(new T.BoxGeometry(0.1, 1.2, 0.1)), metal, posts);
 
   {
-    /* A small stand of people beside the opening straight. */
+    /* Empty stand beside the opening straight. */
     const steps: THREE.Matrix4[] = [];
-    const bodies: THREE.Matrix4[] = [];
-    const heads: THREE.Matrix4[] = [];
     const x0 = BOUNDS.minX - 1.5;
-    for (let row = 0; row < 5; row++) {
-      steps.push(place(x0 - row * 0.9, 0.35 + row * 0.45, -26));
-      for (let i = 0; i < 30; i++) {
-        if (rand() < 0.22) continue;
-        const z = -37 + i * 0.76 + (rand() - 0.5) * 0.2;
-        const y = 0.6 + row * 0.45;
-        bodies.push(place(x0 - row * 0.9, y + 0.38, z, rand() - 0.5, 0.94 + rand() * 0.12));
-        heads.push(place(x0 - row * 0.9, y + 0.86, z));
-      }
-    }
+    for (let row = 0; row < 5; row++) steps.push(place(x0 - row * 0.9, 0.35 + row * 0.45, -26));
     scatter(own(new T.BoxGeometry(0.9, 0.5, 24)), lambert(0x8d949e), steps);
-    scatter(own(new T.CapsuleGeometry(0.19, 0.36, 3, 8)), lambert(0xffffff), bodies, [0x2f6ea8, 0xb83a32, 0xe0b23a, 0x3a7a58, 0xd8dce2, 0x363c46, 0x7a4c8f]);
-    scatter(own(new T.SphereGeometry(0.13, 10, 8)), lambert(0xffffff), heads, [0xc98f6b, 0x8a5a3c, 0xe3b594, 0x5f3d2a]);
   }
 
   const lampMat = own(new T.MeshBasicMaterial({ color: 0xfff6dc }));

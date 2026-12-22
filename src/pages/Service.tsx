@@ -387,6 +387,9 @@ export function Service() {
       <section className="rd-flow" id="service-book">
         <div className="rd-flow-col">
           <LeadForm context="Service page inquiry." />
+          <Link to="/requests" className="btn btn-ghost rq-link">
+            {copy.requests.linkCta}
+          </Link>
         </div>
         <div className="rd-flow-col">
           <div className="panel rd-faq">

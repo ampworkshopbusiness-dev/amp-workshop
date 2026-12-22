@@ -5,10 +5,12 @@ import {
   MEMBER_SESSION_RE,
   MEMBER_TTL_S,
   cookieValue,
+  isOwner,
   json,
   memberCookie,
   membershipConfigured,
   mintMember,
+  readGUser,
   readMember,
   revokeMemberCookie,
   type Env,
@@ -119,6 +121,15 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       { active: true, email, plan, expiresAt },
       200,
       { "cache-control": "no-store", "set-cookie": memberCookie(value, url.protocol === "https:") },
+    );
+  }
+
+  const guser = await readGUser(request, env);
+  if (isOwner(env, guser?.email)) {
+    return json(
+      { active: true, status: "owner", email: guser?.email, plan: "yearly", expiresAt: (guser?.exp ?? 0) * 1000 },
+      200,
+      { "cache-control": "no-store" },
     );
   }
 

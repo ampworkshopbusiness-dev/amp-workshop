@@ -305,6 +305,13 @@ const STATIC: Record<string, () => PageMeta> = {
   "/labs": () => LABS,
   "/passes": passesMeta,
   "/reviews": reviewsMeta,
+  "/requests": () => ({
+    title: `${copy.requests.h1} - ${site.brand}`,
+    description: summarize(copy.requests.meta),
+    path: "/requests",
+    type: "website",
+    image: absolute("/og.png"),
+  }),
   "/terms": () => LEGAL_META["/terms"],
   "/privacy": () => LEGAL_META["/privacy"],
   "/refund": () => LEGAL_META["/refund"],

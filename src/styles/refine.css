@@ -294,3 +294,41 @@ html body .awsh-dock-panel :is(h2, h3, h4, strong, legend, .awsh-group-title) { 
 /* An open panel owns its corner. */
 html body .awsh-shell:has(:is(.md-trigger, .awsh-dock-btn)[aria-expanded="true"]) .aurora-top { display: none; }
 html body .md-plate :is(label, legend, strong, span, p) { letter-spacing: 0; text-transform: none; }
+
+/* ---- coins, frame skins and coin packs ------------------------------------------- */
+.skin-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.skin-row { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.skin-row > span { display: grid; min-width: 0; font-size: calc(15px * var(--text-scale)); }
+.skin-row small { font-size: calc(13.5px * var(--text-scale)); color: var(--muted); }
+.skin-swatch { display: block; height: 40px; border-radius: 10px; border: 1px solid var(--quiet-line); }
+.skin-swatch.is-none { background: linear-gradient(135deg, #5d6873, #2c343c); }
+.skin-swatch.is-pinstripe { background: repeating-linear-gradient(135deg, #101317 0 7px, #d9b45b 7px 9px); }
+.skin-swatch.is-tiger { background: repeating-linear-gradient(100deg, #ffa02c 0 8px, #15110f 8px 12px); }
+.skin-swatch.is-splatter { background: radial-gradient(circle at 22% 34%, #ff2e6e 0 6px, transparent 7px), radial-gradient(circle at 60% 62%, #18b7ff 0 8px, transparent 9px), radial-gradient(circle at 84% 26%, #ffd21f 0 5px, transparent 6px), #eef1f4; }
+.skin-swatch.is-circuit { background: repeating-linear-gradient(0deg, transparent 0 8px, #19e3b1 8px 9px), repeating-linear-gradient(90deg, transparent 0 13px, #19e3b1 13px 14px), #06201f; }
+.skin-swatch.is-sunset { background: linear-gradient(#2b0b5a, #a21a8c, #ff4d6d, #ffb347); }
+.skin-swatch.is-holo { background: linear-gradient(120deg, #8ff7ff, #c9a6ff, #ff9ee0, #ffe9a3, #9dffc9); }
+.skin-packs { display: grid; gap: 8px; margin-top: 10px; }
+.skin-packs h4 { margin: 0; font-size: calc(16px * var(--text-scale)); }
+.skin-packs .btn { justify-self: start; }
+.skin-pack-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+html body .skin-pack { display: grid; gap: 1px; min-height: 58px; place-content: center; border: 1px solid var(--quiet-line); border-radius: var(--control-r); background: var(--quiet-fill); color: var(--text); cursor: pointer; }
+html body .skin-pack:hover { border-color: #f0b429; }
+.skin-pack strong { font-size: calc(18px * var(--text-scale)); }
+.skin-pack span { font-size: calc(14px * var(--text-scale)); color: var(--muted); }
+
+/* ---- work with the shop ---------------------------------------------------------- */
+.rq-page { display: grid; gap: 22px; }
+.rq-kinds { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+html body .rq-kind { display: grid; align-content: start; gap: 4px; padding: 16px; text-align: left; border: 1px solid var(--quiet-line); border-radius: var(--control-r); background: var(--quiet-fill); color: var(--text); font: inherit; cursor: pointer; }
+html body .rq-kind[aria-pressed="true"] { border-color: var(--volt); box-shadow: inset 0 0 0 1px var(--volt); background: color-mix(in oklab, var(--volt) 12%, transparent); }
+.rq-kind strong { font-size: calc(17px * var(--text-scale)); }
+.rq-kind span { font-size: calc(14.5px * var(--text-scale)); line-height: 1.5; color: var(--muted); }
+.rq-form { display: grid; gap: 14px; max-width: 640px; padding: 20px; }
+.rq-form :is(h2, p) { margin: 0; }
+.rq-form h2 { font-size: calc(21px * var(--text-scale)); }
+.rq-field { display: grid; gap: 6px; font-size: calc(14.5px * var(--text-scale)); font-weight: 600; }
+.rq-field .field { font-size: calc(16px * var(--text-scale)); font-weight: 400; min-height: 46px; }
+.rq-form .btn { justify-self: start; }
+.rq-error { color: var(--danger); }
+.rq-link { margin-top: 12px; }

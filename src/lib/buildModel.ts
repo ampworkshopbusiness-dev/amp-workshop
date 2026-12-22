@@ -67,6 +67,9 @@ export interface BuildChoices {
   seatId?: string;
   caseId?: string;
   brakeId?: string;
+  valvingId?: string;
+  /** Frame skin. Not part of a shared link: the person opening it may not own it. */
+  skinId?: string;
   series: number;
   ampHours: number;
   cruiseMph: number;
@@ -83,7 +86,7 @@ export const BUILD_DEFAULTS: BuildChoices = {
   frameId: "fat-tire",
   sprocketId: null,
   batteryId: null,
-  treadId: "moto",
+  treadId: "knobby",
   colorId: "steel",
   suspId: "f80",
   series: 13,

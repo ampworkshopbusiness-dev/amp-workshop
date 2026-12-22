@@ -12,7 +12,8 @@ import {
   tireTreads,
 } from "../data/builds";
 import { packOf } from "../data/packs";
-import { COSMETIC_KEYS, resolveCosmetics } from "../data/cosmetics";
+import { COSMETIC_KEYS, resolveCosmetics, skins } from "../data/cosmetics";
+import { ownsSkin, useWallet, type Wallet } from "./wallet";
 
 /**
  * The build a reader has already set up in Build a Bike.
@@ -97,6 +98,7 @@ export function choicesFromRecord(raw: LabRecord): BuildChoices {
     cruiseMph: num(raw, "cruiseMph", BUILD_DEFAULTS.cruiseMph),
     weightLb: num(raw, "weightLb", BUILD_DEFAULTS.weightLb),
     budgetUsd: num(raw, "budgetUsd", BUILD_DEFAULTS.budgetUsd),
+    skinId: skins.some((s) => s.id === raw?.skinId) ? String(raw?.skinId) : "",
     ...resolveCosmetics(raw),
   };
 }
@@ -127,7 +129,9 @@ export function buildFromLabs(labs: Record<string, Record<string, string | numbe
 
 /* Frame colour and the printed finishes are member entitlements (see BuildLab). A device that
    once stored one shows and launches the default finish while it is not a member. */
-function lockFrame(saved: SavedBuild, unlocked: boolean): SavedBuild {
+function lockFrame(build: SavedBuild, unlocked: boolean, wallet: Wallet): SavedBuild {
+  const skin = build.choices.skinId ?? "";
+  const saved = ownsSkin(wallet, skin) ? build : savedBuildFromChoices({ ...build.choices, skinId: "" }, build.hasBuild);
   if (unlocked) return saved;
   const free = { colorId: DEFAULT_BIKE_COLOR_ID, ...resolveCosmetics(saved.choices, false) };
   if (saved.choices.colorId === free.colorId && COSMETIC_KEYS.every((k) => saved.choices[k] === free[k])) return saved;
@@ -137,7 +141,8 @@ function lockFrame(saved: SavedBuild, unlocked: boolean): SavedBuild {
 export function useSavedBuild(): SavedBuild {
   const { labs } = useBike();
   const { unlocked } = useEntitlement();
-  return useMemo(() => lockFrame(buildFromLabs(labs), unlocked), [labs, unlocked]);
+  const wallet = useWallet();
+  return useMemo(() => lockFrame(buildFromLabs(labs), unlocked, wallet), [labs, unlocked, wallet]);
 }
 
 /* ------------------------------------------------------------------ saved slots */
@@ -169,9 +174,10 @@ export function slotsFromLabs(
 export function useSavedBuildSlots(): SavedBuildSlot[] {
   const { labs } = useBike();
   const { unlocked } = useEntitlement();
+  const wallet = useWallet();
   return useMemo(
-    () => slotsFromLabs(labs).map((slot) => ({ ...slot, build: lockFrame(slot.build, unlocked) })),
-    [labs, unlocked],
+    () => slotsFromLabs(labs).map((slot) => ({ ...slot, build: lockFrame(slot.build, unlocked, wallet) })),
+    [labs, unlocked, wallet],
   );
 }
 

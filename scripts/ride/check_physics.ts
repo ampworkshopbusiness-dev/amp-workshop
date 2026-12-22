@@ -4,13 +4,14 @@
  *   npx esbuild scripts/ride/check_physics.ts --bundle --platform=node --format=esm --outfile=<tmp>/physics.mjs && node <tmp>/physics.mjs
  *
  * Fails when a bump stops launching the bike, when a ramp can be entered through its back or
- * side, when holding the throttle holds a wheelie, when the tunnel is blocked, when a freeway
- * ramp comes down in a live street, or when the computer racers cannot finish.
+ * side, when holding the throttle holds a wheelie, when a tunnel is blocked, when open
+ * road crashes a bike.
  */
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import * as L from "../../src/ride/city/layout";
 import * as C from "../../src/ride/course/layout";
 import { createRivals, stepRivals } from "../../src/ride/course/rivals";
+import * as D from "../../src/ride/drag/layout";
 import * as M from "../../src/ride/rideModel";
 
 let bad = 0;
@@ -31,7 +32,7 @@ function ride(x: number, z: number, dx: number, dz: number, len: number, v: numb
   let step = 0;
   const ends: string[] = [];
   for (let d = 0; d < len; d += v * dt) {
-    const h: M.HeightAt = (a, b) => (L.lowDeckAt(a, b, vert.y) ? vert.y + 4 : L.heightAtPoint(a, b, vert.y + 0.6));
+    const h: M.HeightAt = (a, b) => L.heightAtPoint(a, b, vert.y + 0.6);
     const from = { x: x + dx * d, z: z + dz * d };
     if (M.wallAhead(from, dx, dz, v * dt + 0.45, vert.y, h)) return { air, high, minTip, maxTip, step, wall: d, y: vert.y, ends };
     const to = { x: from.x + dx * v * dt, z: from.z + dz * v * dt };
@@ -100,25 +101,26 @@ for (const q of L.RAMPS) {
   for (let a = -0.8; a <= 0.8; a += 0.05) for (let b = -0.7; b <= 0.7; b += 0.05) if (!drawn(R.x + a * R.rx, R.z + b * R.rz) && L.collidesAt(R.x + a * R.rx, R.z + b * R.rz, 0.42, 0.6)) hit++;
   ok(hit === 0 && solid.length <= 2, `racetrack infield has no invisible crash (${hit})`);
 }
-{
-  let low = 0;
-  for (const r of L.FWY_RAMPS)
-    for (const [i, p] of r.pts.entries()) {
-      const end = r.kind === "on" ? r.pts[0] : r.kind === "off" ? r.pts[r.pts.length - 1] : null;
-      if (end && Math.hypot(p.x - end.x, p.z - end.z) < 10) continue;
-      if (i && p.y - L.baseHeightAt(p.x, p.z) < 4.2 && L.surfaceAtPoint(p.x, p.z) === "road") low++;
-    }
-  ok(low === 0, `no freeway ramp comes down in a live street (${low})`);
+for (const u of L.UNDERPASSES) {
+  const run = (side: number, from: number, dir: number) =>
+    u.axis === "x" ? ride(from, u.at + side, dir, 0, u.b - u.a + 12, 14) : ride(u.at + side, from, 0, dir, u.b - u.a + 12, 14);
+  const both = [run(2.5, u.a - 6, 1), run(-2.5, u.b + 6, -1)];
+  ok(both.every((r) => r.wall === null && r.high < 0.4), `${u.name} is clear both ways`);
+  const mid = (u.a + u.b) / 2;
+  const [x, z] = u.axis === "x" ? [mid, u.at] : [u.at, mid];
+  ok(L.inTunnel(x, z, -4) && L.heightAtPoint(x, z, 0.6) > -0.1 && !L.collidesAt(x, z, 0.42, -4), `  with a street on top of it`);
+  const s = u.a + u.ramp * 0.8;
+  const edge = u.at + u.halfW;
+  ok(L.collidesAt(u.axis === "x" ? s : edge, u.axis === "x" ? edge : s, 0.42, 0.6), `  and a wall beside the way down`);
 }
 /* Open pavement must never crash a bike: probe every street and crossing. */
 {
   let hits = 0;
   let walls = 0;
-  for (let x = -448; x <= 448; x += 2)
-    for (let z = -448; z <= 448; z += 2) {
+  for (let x = L.GRID_MIN; x <= -L.GRID_MIN; x += 2)
+    for (let z = L.GRID_MIN; z <= -L.GRID_MIN; z += 2) {
       if (L.surfaceAtPoint(x, z) !== "road") continue;
-      const near = L.freewayLayersAt(x, z).some((l) => l.y - L.baseHeightAt(x, z) < 3);
-      if (near) continue;
+      if (L.underpassAt(x, z, 1)) continue;
       if (L.collidesAt(x, z, 0.42, 0.6)) hits++;
       if (L.obstaclesNear(x, z, 0.4).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.4)) walls++;
     }
@@ -140,7 +142,33 @@ for (const accel of [M.rideSpec(BUILD_DEFAULTS).accelMps2, 6]) {
   const held = go(true);
   ok(held.end === "loop", `accel ${f(accel)}: holding the throttle loops out after ${f(held.t)} s`);
   ok(go(false).end === "up", `  tapping it balances for 6 s`);
+  let w: M.Tip = { angle: 0.95, rate: 0 };
+  let t = 0;
+  for (; t < 4 && w.angle > 0; t += 1 / 60) w = M.stepWheelie(w, 0, 0, 7, cap, 1 / 60);
+  ok(t < 0.95, `  letting go at the balance point drops the front in ${f(t)} s`);
 }
+ok(M.powerLift(M.rideSpec(BUILD_DEFAULTS).accelMps2, 2, 12) < 0.03, "a commuter build never power wheelies");
+ok(M.powerLift(9.5, 2, 30) > 0.15 && M.powerLift(400, 40, 220) < M.WHEELIE_BALANCE, `a strong build floats the front ${f(M.powerLift(9.5, 2, 30))} rad, and no pull loops it`);
+{
+  /* Suspension: better parts take a harder landing and keep more speed. */
+  const stock = M.suspensionFeel(BUILD_DEFAULTS);
+  const race = M.suspensionFeel({ ...BUILD_DEFAULTS, suspId: "emoto200", valvingId: "race" });
+  ok(race.landing > stock.landing && M.landingScrub(9, race) < M.landingScrub(9, stock) && race.hold > stock.hold, `race suspension: ${f(M.landingScrub(9, stock))} -> ${f(M.landingScrub(9, race))} m/s lost per hard landing`);
+  let sh: M.Shock = { x: 0.24, v: 0 };
+  let max = 0;
+  for (let i = 0; i < 120; i++) { sh = M.stepShock(sh, 0.24, i ? 0 : 9, stock, 1 / 60); max = Math.max(max, sh.x); }
+  ok(max > 0.45 && Math.abs(sh.x - 0.24) < 0.02, `a landing compresses the shock to ${f(max)} and it settles again`);
+}
+/* The strip. */
+for (let i = 0; i < 40; i++) {
+  let seed = i * 7919 + 1;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const foe = D.newDragRival(402.34, rnd);
+  let t = 0;
+  while (t < 60 && foe.finish === null && !(foe.down && foe.speed === 0)) D.stepDragRival(foe, 402.34, (t += 1 / 60), 1 / 60);
+  if (foe.topMph < 100 || foe.topMph > 500 || t >= 60) ok(false, `strip opponent ${foe.topMph} mph ${foe.mistake} got stuck`);
+}
+ok(true, "40 strip opponents finish or crash");
 /* Locked-wheel slide. */
 for (const loose of [false, true]) {
   let st = { ...M.createRideState(0, 0, 0), speedMps: V };
@@ -155,8 +183,10 @@ for (const loose of [false, true]) {
 /* The race. */
 {
   const spec = M.rideSpec(BUILD_DEFAULTS);
-  const field = createRivals();
+  let seed = 5;
+  const field = createRivals(() => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646);
   let t = 0;
+  let falls = 0;
   let clash = 0;
   for (; t < 220 && field.some((r) => r.finish === null); t += 1 / 60) {
     stepRivals(field, spec, { s: Math.min(t * 11.2, C.LAP + 50), d: 5.5, speed: 11.2 }, t, 1 / 60);

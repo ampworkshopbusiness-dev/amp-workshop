@@ -1,31 +1,24 @@
 /**
- * Free-roam city world for Ride Your Setup (revision 2: 15 x 15 tiles, 960 m x 960 m).
+ * Free-roam city world for Ride Your Setup: 20 x 20 blocks, 1,280 m across.
  *
- * Layout comes from ./city/layout.ts: The Belt ring, the I-64 Crosstown and its interchanges,
- * all surface ramps, closed streets and superblocks, the Jump Yard (3 x 3 tiles), Foothills
- * Raceway (3 x 2 tiles), the rounded perimeter corners, Maple Crescent, the Southbank
- * Diagonal, hills in the Foothills and Southbank, landmarks, signals and stop signs.
+ * Layout comes from ./city/layout.ts (streets, tunnels, superblocks, the Jump Yard, Foothills
+ * Raceway, corners, hills, landmarks, signals). Tunnels, neon signs and the light-rail plaza
+ * are drawn by ./city/downtown.ts, traffic by ./city/traffic.ts.
  *
- * Build strategy: the city structure (roads, elevated freeways, buildings, landmarks, trees,
- * signals, fence and the backdrop city beyond the fence) is merged into a small set of
- * vertex-coloured meshes built once, so nothing structural pops or blinks when the camera
- * turns. Local clutter (grass tufts, benches, bins, planters) streams per 64 m chunk around
- * the player with a fast-ride look-ahead, and traffic lives in ./city/traffic.ts. Fog and a
- * camera-following skyline ring keep the distance readable.
+ * Build strategy: the city is merged once into one mesh per material per SECTOR, so nothing
+ * pops, and sectors behind the camera or past the fog are skipped. Local clutter (grass
+ * tufts, benches, bins, planters) streams per 64 m block around the player with a fast-ride
+ * look-ahead. Fog and a camera-following skyline ring keep the distance readable.
  */
 import type * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
-  BELT,
-  BELT_CENTER,
   BLOCKS,
   CHUNK_SIZE,
   CITY_BOUND,
   CITY_LINES,
-  CROSSTOWN,
   DIRT_LOTS,
   FENCE,
-  FWY_RAMPS,
   GRID_N,
   HALL_SPOT,
   HOSPITAL_SPOT,
@@ -47,23 +40,17 @@ import {
   TRENCH,
   TUNNEL_HILL,
   inTunnel,
-  lowDeckAt,
   rampRise,
   WALK_TOP,
   WALK_W,
   WORKS_SPOT,
   allObstacles,
-  beltCenterDist,
   blockIndex,
   blockPlan,
   collidesAt,
-  crosstownY,
   districtAt,
-  freewayColumns,
   hEdgeOpen,
   heightAtPoint,
-  inFreewayRampZone,
-  inOtherFreewayRampZone,
   inWaterAt,
   jumpParkLift,
   jumpYardSandAt,
@@ -75,6 +62,9 @@ import {
   rampSideRun,
   sidewalkCornerPads,
   sidewalkSegments,
+  PLAZA_PALMS,
+  streetPalms,
+  UNDERPASSES,
   superblockAt,
   surfaceAtPoint,
   terrainHeight,
@@ -91,7 +81,10 @@ import {
 import { createCarKit, type CarVariant } from "./city/cars";
 import { createCitySurfaces, FACADE_CELLS, type FacadeStyle } from "./city/surfaces";
 import { createTreeKit, TREE_KINDS, type TreeKind } from "./trees";
-import { createTraffic, PALETTE as CAR_PAINT, signalColors, type TrafficHandle } from "./city/traffic";
+import { BIKE_SLOTS, createTraffic, PALETTE as CAR_PAINT, signalColors, type TrafficHandle } from "./city/traffic";
+import { NEON, buildUnderpasses, createNeonSigns } from "./city/downtown";
+import { createBikeFleet } from "./npcBikes";
+import { npcBuilds } from "../data/npcBuilds";
 import { BUILDING_KIT, type KitGeo } from "./city/buildingKit";
 
 export {
@@ -118,6 +111,8 @@ type Matrix4 = THREE.Matrix4;
 type Mat = THREE.Material;
 
 const DETAIL_RADIUS = 3;
+/** Merged meshes are cut into squares this wide, so only the ones in view are drawn. */
+const SECTOR = 328;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const hash = (seed: number, a: number, b: number, salt: number): number => {
   const x = Math.sin(seed * 0.001 + a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
@@ -144,7 +139,7 @@ export function createFreeWorld(
   const ownedWorld: { dispose(): void }[] = [];
 
   /* Distance: fog reaches further than before, and setDaylight keeps it that way. */
-  const fogNight = { color: 0x0a1016, near: 125, far: 395 };
+  const fogNight = { color: 0x150d28, near: 110, far: 395 };
   const fogDay = { color: 0xb4cbdd, near: 150, far: 430 };
   scene.fog = new T.Fog(fogNight.color, fogNight.near, fogNight.far);
 
@@ -196,26 +191,25 @@ export function createFreeWorld(
 
   const groundMat = tone(lambert(0xffffff, { vertexColors: true, map: surfaces.grass }), 0xffffff, null, 0.2);
   const roadMat = tone(standard(0x262c35, 0.88, 0.0, { side: T.DoubleSide, map: surfaces.asphalt }), 0x7b7d80, 0x3e444d);
-  const fwyMat = tone(standard(0x2b3340, 0.82, 0.02, { side: T.DoubleSide, map: surfaces.asphalt }), 0x9b9a96, 0x474f5a);
-  /* Only ever seen from below, where no light reaches: a flat shaded concrete. */
-  const fwyDark = tone(basic(0x1b212a, { side: T.DoubleSide }), 0x6f6e6a, 0x11161d);
   const walkMat = tone(standard(0x3d444f, 0.86, 0.0, { side: T.DoubleSide, map: surfaces.paving }), 0xd0cbc1, 0x59606b);
   const curbMat = tone(standard(0x535c69, 0.76, 0.02), 0xb5b1a8, 0x59616d);
   const barrierMat = tone(standard(0x8a8f98, 0.6, 0.06), 0xb8b6b0, 0x5d626b);
-  /* 3D guard rails: grey posts, light steel beams and a bright top tube. */
-  const railPostMat = standard(0x39414c, 0.48, 0.45);
-  const railBeamMat = standard(0x9ba4af, 0.3, 0.6);
-  const railCapMat = standard(0xc9d1db, 0.22, 0.65);
   const poleMat = standard(0x343a43, 0.42, 0.5);
   const paintMat = tone(basic(0xd5dbe4), 0xe9e7e0, 0x9aa0a8);
   const yellowMat = tone(basic(0xe8c14a), 0xe6b32e, 0xa88a34);
   const headSignMat = lambert(0x1d2a22);
   const lampMat = tone(basic(0xfff0cc), 0xd9d5c8, 0xfff0cc);
   const towerCrown = basic(opts.accent);
+  /* Neon: one glowing material for every tube, colored per corner, and one sheet of signs. */
+  const neonMat = tone(basic(0xffffff, { vertexColors: true, toneMapped: false }), 0xa8a8b0, 0xffffff);
+  const neonSigns = createNeonSigns(T);
+  ownedWorld.push(neonSigns.texture);
+  const neonSignMat = tone(basic(0xffffff, { map: neonSigns.texture, toneMapped: false }), 0xc0c0c8, 0xffffff);
   const tunnelLampMat = basic(0xffe2a8);
   const hazardYellow = lambert(0xf2b705);
   const hazardDark = lambert(0x17191c);
-  const rampWallMat = lambert(0x9a9b96, { side: T.DoubleSide });
+  const tunnelWallMat = basic(0x4a4658);
+  const tunnelRoofMat = basic(0x2c2937);
   const trackRedMat = basic(0xc23a30);
   const trackWhiteMat = basic(0xe9e7df);
 
@@ -340,6 +334,29 @@ export function createFreeWorld(
     else bins.set(mat, [g]);
   };
   /** Boxes lying on the ground take their texture from where they are, like the roads do. */
+  const neonColor = new T.Color();
+  const glow = (color: number, w: number, h: number, d: number, x: number, y: number, z: number, rz = 0, ry = 0): void => {
+    const g = unitBox.clone();
+    neonColor.setHex(color);
+    g.setAttribute("color", new T.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [neonColor.r, neonColor.g, neonColor.b]).flat(), 3));
+    g.scale(w, h, d);
+    g.rotateZ(rz);
+    g.rotateY(ry);
+    g.translate(x, y, z);
+    queue(neonMat, g);
+  };
+  const neonCard = (kind: "blade" | "board", pick: number, w: number, h: number, d: number, x: number, y: number, z: number, ry: number): void => {
+    const g = neonSigns.card(kind, pick);
+    g.scale(w, h, d);
+    g.rotateY(ry);
+    g.translate(x, y, z);
+    queue(neonSignMat, g);
+  };
+  /** Colored light on the street, only at night. */
+  const neonPools: { at: Matrix4; color: number }[] = [];
+  const neonPool = (color: number, x: number, y: number, z: number, r: number): void => {
+    neonPools.push({ at: new T.Matrix4().makeScale(r, 1, r).setPosition(x, y, z), color });
+  };
   const planar = new Set<Mat>([walkMat, asphaltMat, ...roofMats]);
   const metreUv = (g: THREE.BufferGeometry): void => {
     const at = g.attributes.position;
@@ -443,7 +460,7 @@ export function createFreeWorld(
   };
 
   /* Blender-authored facade detail kit (buildingKit.ts). Geometry is built once per
-     module/role, cloned per placement and merged into the material bins by flushBins. */
+     module/role, cloned per placement and merged into the material bins by flush. */
   const kitRoleMat: Record<string, Mat | undefined> = {
     trim: kitTrimMat,
     trimDark: kitTrimDarkMat,
@@ -518,34 +535,36 @@ export function createFreeWorld(
     parent.add(m);
     return m;
   };
-  const flushRibbons = (root: THREE.Object3D): void => {
-    for (const [mat, parts] of ribbonBins) {
-      if (!parts.length) continue;
-      const merged = mergeGeometries(parts, false);
-      for (const p of parts) p.dispose();
-      if (merged) {
-        const mesh = new T.Mesh(merged, mat);
-        mesh.frustumCulled = false;
-        root.add(mesh);
-        ownedWorld.push(merged);
-      }
-    }
-    ribbonBins.clear();
+  /** Meshes hidden once they are wholly past the fog. */
+  const sectors: { mesh: THREE.Mesh | THREE.InstancedMesh; x: number; z: number; r: number }[] = [];
+  const inSector = (mesh: THREE.Mesh | THREE.InstancedMesh, bounds: THREE.Sphere | null): void => {
+    if (bounds) sectors.push({ mesh, x: bounds.center.x, z: bounds.center.z, r: bounds.radius });
   };
-
-  const flushBins = (root: THREE.Object3D): void => {
-    for (const [mat, parts] of bins) {
-      if (!parts.length) continue;
-      const merged = mergeGeometries(parts, false);
-      for (const p of parts) p.dispose();
-      if (merged) {
+  const sectorOf = (x: number, z: number): number => Math.floor((x + SECTOR * 2) / SECTOR) * 100 + Math.floor((z + SECTOR * 2) / SECTOR);
+  const flush = (from: Map<Mat, THREE.BufferGeometry[]>, root: THREE.Object3D): void => {
+    for (const [mat, parts] of from) {
+      const bySector = new Map<number, THREE.BufferGeometry[]>();
+      /* A material with little in it is cheaper as one draw than as one per sector. */
+      const small = parts.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count), 0) < 120_000;
+      for (const g of parts) {
+        const at = g.attributes.position;
+        const key = small ? 0 : sectorOf(at.getX(0), at.getZ(0));
+        const list = bySector.get(key);
+        if (list) list.push(g);
+        else bySector.set(key, [g]);
+      }
+      for (const list of bySector.values()) {
+        const merged = mergeGeometries(list, false);
+        if (!merged) continue;
+        merged.computeBoundingSphere();
         const mesh = new T.Mesh(merged, mat);
-        mesh.frustumCulled = false;
+        inSector(mesh, merged.boundingSphere);
         root.add(mesh);
         ownedWorld.push(merged);
       }
+      for (const g of parts) g.dispose();
     }
-    bins.clear();
+    from.clear();
   };
 
   /* Instanced mark helpers. */
@@ -657,8 +676,8 @@ export function createFreeWorld(
     /* Two rows of distant hills, paler with distance. They and the skyline are painted before
        the city without depth, so a real building always stands in front of them. */
     const hillMats = [basic(0xffffff, { fog: false, depthWrite: false, side: T.DoubleSide }), basic(0xffffff, { fog: false, depthWrite: false, side: T.DoubleSide })];
-    tone(hillMats[0], 0x93acbf, 0x10171f);
-    tone(hillMats[1], 0x7a9389, 0x0c1218);
+    tone(hillMats[0], 0x93acbf, 0x1a1030);
+    tone(hillMats[1], 0x7a9389, 0x130c24);
     hillMats.forEach((mat, row) => {
       const n = 220;
       const pos: number[] = [];
@@ -687,6 +706,10 @@ export function createFreeWorld(
       const skyline = new T.InstancedMesh(unitBox, skylineMat, n);
       skyline.frustumCulled = false;
       skyline.renderOrder = -6.5;
+      const edges = new T.InstancedMesh(unitBox, basic(0xffffff, { fog: false, depthWrite: false }), n);
+      edges.frustumCulled = false;
+      edges.renderOrder = -6.4;
+      nightOnly.push(edges);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + hash(seed, i, 8, 111) * 0.05;
         const cluster = 0.3 + 0.45 * Math.max(0, Math.sin(a * 2.0 + 0.8)) + (i % 13 === 0 ? 0.25 : 0);
@@ -699,17 +722,23 @@ export function createFreeWorld(
         dummy.scale.set(w, h, d);
         dummy.updateMatrix();
         skyline.setMatrixAt(i, dummy.matrix);
+        /* A lit edge up the side that faces the city. */
+        dummy.position.set(Math.cos(a) * (r - w / 2), h * 0.52, Math.sin(a) * (r - w / 2));
+        dummy.scale.set(0.3, i % 2 ? h * 0.8 : 0.6, i % 2 ? 0.7 : d * 0.9);
+        dummy.updateMatrix();
+        edges.setMatrixAt(i, dummy.matrix);
+        edges.setColorAt(i, neonColor.setHex(NEON[i % NEON.length]).multiplyScalar(0.55));
       }
       skyline.instanceMatrix.needsUpdate = true;
-      skyRoot.add(skyline);
+      skyRoot.add(skyline, edges);
     }
     applyDaylight = (day: boolean) => {
       const u = skyMat.uniforms;
-      u.topColor.value.setHex(day ? 0x2f6db8 : 0x03060d);
-      u.midColor.value.setHex(day ? 0x79aede : 0x0a1322);
-      u.horizonColor.value.setHex(day ? 0xc6d9e6 : 0x1a2533);
-      u.glowColor.value.setHex(day ? 0xf4ead2 : 0x6a5138);
-      u.cloudColor.value.setHex(day ? 0xffffff : 0x1b2536);
+      u.topColor.value.setHex(day ? 0x2f6db8 : 0x05041a);
+      u.midColor.value.setHex(day ? 0x79aede : 0x170f38);
+      u.horizonColor.value.setHex(day ? 0xc6d9e6 : 0x3b1c54);
+      u.glowColor.value.setHex(day ? 0xf4ead2 : 0xd1408c);
+      u.cloudColor.value.setHex(day ? 0xffffff : 0x2c1c48);
       u.sunAmount.value = day ? 1 : 0;
       for (const t of tones) t.mat.color.copy(day ? t.day : t.night);
       for (const list of Object.values(facadeMats))
@@ -721,7 +750,7 @@ export function createFreeWorld(
       for (const n of nightOnly) n.visible = !day;
       stars.visible = !day;
       moon.visible = !day;
-      skylineMat.color.setHex(day ? 0x9db4c6 : 0x111a25);
+      skylineMat.color.setHex(day ? 0x9db4c6 : 0x160e2c);
       fillLight.intensity = day ? 0.35 : 0.38;
       bounceLight.intensity = day ? 0.2 : 0.24;
       const f = day ? fogDay : fogNight;
@@ -731,8 +760,8 @@ export function createFreeWorld(
 
   /* ---------------------------------------------------------------- terrain (gentle hills) */
   {
-    const size = 1640;
-    const segs = 82;
+    const size = 2160;
+    const segs = 108;
     const tg = trackGeo(new T.PlaneGeometry(size, size, segs, segs));
     tg.rotateX(-Math.PI / 2);
     const pos = tg.attributes.position;
@@ -751,32 +780,39 @@ export function createFreeWorld(
       cols[i * 3 + 1] = clamp(cc.g + n, 0, 1);
       cols[i * 3 + 2] = clamp(cc.b + n, 0, 1);
     }
-    /* The ground sheet is one flat plane, so it has to be opened over the tunnel cut or it roofs
-       the whole thing. Drop the squares that touch the cut and fill in around its edges. */
-    const cut = { x0: TRENCH.x - TRENCH.halfW, x1: TRENCH.x + TRENCH.halfW, z0: TRENCH.z0, z1: TRENCH.z1 };
+    /* The ground sheet is one plane, so it has to be opened over every tunnel cut or it roofs
+       the whole thing. Drop the squares that touch a cut and fill in around its edges. */
     const cell = size / segs;
     const down = (v: number) => Math.floor((v + size / 2) / cell) * cell - size / 2;
-    const hole = { x0: down(cut.x0), x1: down(cut.x1 - 1e-3) + cell, z0: down(cut.z0), z1: down(cut.z1 - 1e-3) + cell };
+    const cuts = [
+      { x0: TRENCH.x - TRENCH.halfW, x1: TRENCH.x + TRENCH.halfW, z0: TRENCH.z0, z1: TRENCH.z1 },
+      ...UNDERPASSES.flatMap((u) =>
+        [[u.a, u.a + u.ramp], [u.b - u.ramp, u.b]].map(([s0, s1]) =>
+          u.axis === "x" ? { x0: s0, x1: s1, z0: u.at - u.halfW, z1: u.at + u.halfW } : { x0: u.at - u.halfW, x1: u.at + u.halfW, z0: s0, z1: s1 },
+        ),
+      ),
+    ].map((c) => ({ ...c, hole: { x0: down(c.x0), x1: down(c.x1 - 1e-3) + cell, z0: down(c.z0), z1: down(c.z1 - 1e-3) + cell } }));
     const idx = tg.index ? Array.from(tg.index.array) : [];
     const kept: number[] = [];
     for (let i = 0; i < idx.length; i += 3) {
       const mx = (pos.getX(idx[i]) + pos.getX(idx[i + 1]) + pos.getX(idx[i + 2])) / 3;
       const mz = (pos.getZ(idx[i]) + pos.getZ(idx[i + 1]) + pos.getZ(idx[i + 2])) / 3;
-      if (mx > hole.x0 && mx < hole.x1 && mz > hole.z0 && mz < hole.z1) continue;
+      if (cuts.some(({ hole }) => mx > hole.x0 && mx < hole.x1 && mz > hole.z0 && mz < hole.z1)) continue;
       kept.push(idx[i], idx[i + 1], idx[i + 2]);
     }
     tg.setIndex(kept);
-    for (const [x0, x1, z0, z1] of [
-      [hole.x0, cut.x0, hole.z0, hole.z1],
-      [cut.x1, hole.x1, hole.z0, hole.z1],
-      [cut.x0, cut.x1, hole.z0, cut.z0],
-      [cut.x0, cut.x1, cut.z1, hole.z1],
-    ]) {
-      const g = trackGeo(new T.PlaneGeometry(x1 - x0, z1 - z0));
-      g.rotateX(-Math.PI / 2);
-      g.setAttribute("color", new T.Float32BufferAttribute(Array.from({ length: 12 }, (_, i) => [base.r, base.g, base.b][i % 3]), 3));
-      addMesh(staticRoot, g, groundMat, (x0 + x1) / 2, -0.06, (z0 + z1) / 2);
-    }
+    for (const { hole, ...cut } of cuts)
+      for (const [x0, x1, z0, z1] of [
+        [hole.x0, cut.x0, hole.z0, hole.z1],
+        [cut.x1, hole.x1, hole.z0, hole.z1],
+        [cut.x0, cut.x1, hole.z0, cut.z0],
+        [cut.x0, cut.x1, cut.z1, hole.z1],
+      ]) {
+        const g = trackGeo(new T.PlaneGeometry(x1 - x0, z1 - z0));
+        g.rotateX(-Math.PI / 2);
+        g.setAttribute("color", new T.Float32BufferAttribute(Array.from({ length: 12 }, (_, i) => [base.r, base.g, base.b][i % 3]), 3));
+        addMesh(staticRoot, g, groundMat, (x0 + x1) / 2, terrainHeight((cut.x0 + cut.x1) / 2, (cut.z0 + cut.z1) / 2) - 0.06, (z0 + z1) / 2);
+      }
     metreUv(tg);
     tg.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
     tg.computeVertexNormals();
@@ -832,17 +868,17 @@ export function createFreeWorld(
     }
     const bd: BdBld[] = [];
     const bdTrees: { x: number; z: number; s: number }[] = [];
-    for (let gx = -720; gx <= 720; gx += 26) {
-      for (let gz = -720; gz <= 720; gz += 26) {
+    for (let gx = -858; gx <= 858; gx += 26) {
+      for (let gz = -858; gz <= 858; gz += 26) {
         const gx0 = gx + 13;
         const gz0 = gz + 13;
         const edge = Math.max(Math.abs(gx0), Math.abs(gz0));
-        if (edge < FENCE + 9 || edge > 715) continue;
+        if (edge < FENCE + 9 || edge > 858) continue;
         const r1 = hash(seed, gx, gz, 701);
         if (r1 < 0.7) {
           const w = 12 + hash(seed, gx, gz, 702) * 13;
           const d = 12 + hash(seed, gx, gz, 703) * 13;
-          const tall = hash(seed, gx, gz, 704) < 0.14 ? 16 + hash(seed, gx, gz, 705) * 26 : 0;
+          const tall = hash(seed, gx, gz, 704) < 0.24 ? 20 + hash(seed, gx, gz, 705) * 60 : 0;
           const hh = 7 + hash(seed, gx, gz, 706) * 11 + tall + (edge < FENCE + 70 ? 4 : 0);
           bd.push({ x: gx0 + (hash(seed, gx, gz, 707) - 0.5) * 6, z: gz0 + (hash(seed, gx, gz, 708) - 0.5) * 6, w, d, h: hh, c: Math.floor(r1 * 170) });
         } else if (r1 < 0.93) {
@@ -855,6 +891,7 @@ export function createFreeWorld(
       const y = terrainHeight(b.x, b.z) - 0.3;
       batchFacade(style, b.c, b.w, b.h, b.d, b.x, y, b.z);
       batchBox(corniceMats[b.c % corniceMats.length], b.w + 0.4, 0.4, b.d + 0.4, b.x, y + b.h + 0.2, b.z);
+      if (b.h > 30) glow(NEON[b.c % NEON.length], b.w + 0.6, 0.5, b.d + 0.6, b.x, y + b.h - 2, b.z);
     }
     for (const t of bdTrees) plantTree(t.x * 31 < t.z * 17 ? "pine" : "oak", t.x, t.z, t.s * 0.9);
   }
@@ -913,29 +950,6 @@ export function createFreeWorld(
     const gy = yBase ?? terrainHeight(x, z);
     batchBox(poleMat, 0.15, postH + h, 0.15, x, gy + (postH + h) / 2, z);
     batchBox(mat, w, h, 0.1, x, gy + postH + h / 2 - 0.2, z, 0, ry, 0);
-  };
-
-  /** Overhead gantry. axis "x": posts along x, sign faces z. axis "z": posts along z, sign faces x. */
-  const addGantry = (
-    x: number,
-    yBase: number,
-    z: number,
-    halfSpan: number,
-    axis: "x" | "z",
-    mat: Mat,
-    plateW = 5.0,
-    plateH = 1.9,
-  ): void => {
-    const H = 5.9;
-    if (axis === "x") {
-      for (const s of [-1, 1]) batchBox(poleMat, 0.2, H + 0.8, 0.2, x + s * halfSpan, yBase + (H + 0.8) / 2, z);
-      batchBox(poleMat, halfSpan * 2 + 0.3, 0.16, 0.16, x, yBase + H, z);
-      batchBox(mat, plateW, plateH, 0.1, x, yBase + H - 0.9, z);
-    } else {
-      for (const s of [-1, 1]) batchBox(poleMat, 0.2, H + 0.8, 0.2, x, yBase + (H + 0.8) / 2, z + s * halfSpan);
-      batchBox(poleMat, 0.16, 0.16, halfSpan * 2 + 0.3, x, yBase + H, z);
-      batchBox(mat, 0.1, plateH, plateW, x, yBase + H - 0.9, z);
-    }
   };
 
   /** Arch board for a place entrance (two posts + wide sign). */
@@ -1024,79 +1038,6 @@ export function createFreeWorld(
     return out;
   };
 
-  /* 3D guard rails: a resampled deck edge with square posts, a main beam, a lower rail
-     and a bright top tube. Every piece is a real box, so rails have height, thickness and
-     shading from every camera angle instead of a flat ribbon. */
-  const resampleEdge = (pts: P3[], closed: boolean, step: number): P3[] => {
-    const out: P3[] = [];
-    const n = pts.length;
-    if (n < 2) return out;
-    out.push({ ...pts[0] });
-    const segs = closed ? n : n - 1;
-    let carry = 0;
-    for (let i = 0; i < segs; i++) {
-      const a = pts[i];
-      const b = pts[(i + 1) % n];
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const dy = b.y - a.y;
-      const len = Math.hypot(dx, dz);
-      if (len < 0.05) continue;
-      let s = step - carry;
-      while (s < len - 0.05) {
-        const t = s / len;
-        out.push({ x: a.x + dx * t, y: a.y + dy * t, z: a.z + dz * t });
-        s += step;
-      }
-      carry = len - (s - step);
-    }
-    if (!closed) out.push({ ...pts[n - 1] });
-    return out;
-  };
-
-  /* `gap` cuts the rail wherever a ramp joins or leaves the freeway: posts and beam segments
-     that touch the gap are skipped, so the rail ends and resumes around a real opening. */
-  const addGuardRail = (
-    pts: P3[],
-    closed: boolean,
-    lateral: number,
-    opts: { height?: number; step?: number; gap?: (x: number, z: number) => boolean } = {},
-  ): void => {
-    if (pts.length < 2) return;
-    const H = opts.height ?? 1.02;
-    const step = opts.step ?? 5.0;
-    const gap = opts.gap;
-    const base = offsetPts(pts, lateral, "keep", 0);
-    const path = resampleEdge(base, closed, step);
-    const n = path.length;
-    if (n < 2) return;
-    for (let i = 0; i < n; i++) {
-      const p = path[i];
-      if (gap && gap(p.x, p.z)) continue;
-      batchBox(railPostMat, 0.17, H + 0.12, 0.17, p.x, p.y + (H + 0.12) / 2, p.z);
-    }
-    const segs = closed ? n : n - 1;
-    for (let i = 0; i < segs; i++) {
-      const a = path[i];
-      const b = path[(i + 1) % n];
-      const dx = b.x - a.x;
-      const dz = b.z - a.z;
-      const dy = b.y - a.y;
-      const len = Math.hypot(dx, dz);
-      if (len < 0.06) continue;
-      const yaw = Math.atan2(-dz, dx);
-      const slope = Math.atan2(dy, len);
-      const mx = (a.x + b.x) / 2;
-      const mz = (a.z + b.z) / 2;
-      if (gap && (gap(a.x, a.z) || gap(b.x, b.z) || gap(mx, mz))) continue;
-      const my = (a.y + b.y) / 2;
-      const L = len + 0.08;
-      batchBox(railBeamMat, L, 0.34, 0.10, mx, my + H * 0.72, mz, 0, yaw, slope);
-      batchBox(railCapMat, L, 0.11, 0.16, mx, my + H * 0.93, mz, 0, yaw, slope);
-      batchBox(railBeamMat, L, 0.12, 0.08, mx, my + H * 0.32, mz, 0, yaw, slope);
-    }
-  };
-
   /* ---------------------------------------------------------------- ground road network (grid runs) */
   const dashMarks: Matrix4[] = [];
   const paintMarks: Matrix4[] = [];
@@ -1135,7 +1076,7 @@ export function createFreeWorld(
     }
     ribbon(road, ROAD_HALF, roadMat);
     /* Worn wheel paths down both lanes, and repairs scattered along the street. */
-    for (const lat of [-2.75, -1.15, 1.15, 2.75]) ribbon(road, 0.34, wearMat, 0.006, false, lat);
+    for (const lat of [-4, -2.4, 2.4, 4]) ribbon(road, 0.34, wearMat, 0.006, false, lat);
     for (let s = a0 + 11; s < a1 - 8; s += 19) {
       const k = hash(seed, Math.round(s), Math.round(fixed) + (horiz ? 7 : 0), 741);
       if (k < 0.3) continue;
@@ -1152,6 +1093,8 @@ export function createFreeWorld(
       const own = CITY_LINES.findIndex((l) => Math.abs(l - fixed) < 0.5);
       if (near >= 0 && own >= 0 && (horiz ? junctionOpen(near, own) : junctionOpen(own, near))) continue;
       pushMark(dashMarks, x, terrainHeight(x, z) + ROAD_TOP + 0.014, z, 2.6, 0.02, 0.13, horiz ? 0 : Math.PI / 2);
+      /* The bike lane line on both sides. */
+      for (const lat of [-5.4, 5.4]) pushMark(paintMarks, horiz ? s : fixed + lat, terrainHeight(x, z) + ROAD_TOP + 0.014, horiz ? fixed + lat : s, 8, 0.02, 0.12, horiz ? 0 : Math.PI / 2);
     }
     /* Sidewalks and curbs follow sidewalkSegments(): a side only breaks where a cross street
        exists on that side (so T-junctions and closed cross streets stay continuous), a
@@ -1235,14 +1178,14 @@ export function createFreeWorld(
       for (const sx of [-1, 1]) {
         const hOpen = sx > 0 ? hEdgeOpen(ix, iz) : hEdgeOpen(ix - 1, iz);
         if (hOpen) {
-          for (let k = -3; k <= 3; k++) {
+          for (let k = -6; k <= 6; k++) {
             pushMark(paintMarks, x + sx * (ROAD_HALF + 1.35), gy, z + k * 1.15, 2.0, 0.02, 0.5);
           }
           pushMark(paintMarks, x + sx * (ROAD_HALF + 3.1), gy, z - sx * ROAD_HALF * 0.5, 0.4, 0.02, ROAD_HALF - 0.5);
         }
         const vOpen = sx > 0 ? vEdgeOpen(ix, iz) : vEdgeOpen(ix, iz - 1);
         if (vOpen) {
-          for (let k = -3; k <= 3; k++) {
+          for (let k = -6; k <= 6; k++) {
             pushMark(paintMarks, x + k * 1.15, gy, z + sx * (ROAD_HALF + 1.35), 0.5, 0.02, 2.0);
           }
           pushMark(paintMarks, x + sx * ROAD_HALF * 0.5, gy, z + sx * (ROAD_HALF + 3.1), ROAD_HALF - 0.5, 0.02, 0.4);
@@ -1286,6 +1229,17 @@ export function createFreeWorld(
     }
     return out;
   };
+  const resample = (pts: P3[], step: number): P3[] => {
+    const out: P3[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / step));
+      for (let k = 0; k < n; k++) out.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  };
   for (const sr of SURFACE_ROADS) {
     const pts: P3[] = sr.pts.map((p) => ({ x: p.x, z: p.z, y: terrainHeight(p.x, p.z) + ROAD_TOP }));
     const walkPts = trimEnds(pts, ROAD_HALF);
@@ -1308,10 +1262,21 @@ export function createFreeWorld(
         Math.atan2(-lz, lx),
       );
     }
+    /** Sidewalks and curbs stop where another street crosses. */
+    const broken = (line: P3[], halfW: number, mat: Mat) => {
+      let run: P3[] = [];
+      for (const p of resample(line, 1.5)) {
+        if (surfaceAtPoint(p.x, p.z) === "road") {
+          if (run.length > 1) ribbon(run, halfW, mat);
+          run = [];
+        } else run.push(p);
+      }
+      if (run.length > 1) ribbon(run, halfW, mat);
+    };
     for (const side of [-1, 1]) {
       const lat = side * (sr.halfW + WALK_W / 2);
-      ribbon(offsetPts(walkPts, lat, "terrain", WALK_TOP), WALK_W / 2, walkMat);
-      ribbon(offsetPts(walkPts, side * (sr.halfW + 0.1), "terrain", ROAD_TOP + 0.07), 0.12, curbMat);
+      broken(offsetPts(walkPts, lat, "terrain", WALK_TOP), WALK_W / 2, walkMat);
+      broken(offsetPts(walkPts, side * (sr.halfW + 0.12), "terrain", ROAD_TOP + 0.07), 0.12, curbMat);
       if (sr.kind === "straight") {
         ribbon(offsetPts(walkPts, side * (sr.halfW - 0.35), "terrain", ROAD_TOP + 0.03), 0.07, paintMat);
       }
@@ -1321,303 +1286,33 @@ export function createFreeWorld(
     }
   }
 
-  /* ---------------------------------------------------------------- freeway: The Belt, I-64 Crosstown, ramps */
-  const beltPts: P3[] = BELT_CENTER.map((s) => ({ x: s.x, z: s.z, y: BELT.y }));
-  ribbon(beltPts, BELT.halfW, fwyMat, 0, true);
-  ribbon(beltPts, BELT.halfW - 0.35, fwyDark, -0.55, true);
-  /* A ramp mouth is an opening 2 * (ramp halfW + 0.35) wide in the mainline rail; it matches the
-     collision opening (0.15 m inside the deck edge, with the ramp layer carrying the rider). */
-  const mouthGap = (x: number, z: number) => inFreewayRampZone(x, z, 0.35);
-  for (const side of [-1, 1]) {
-    addGuardRail(beltPts, true, side * (BELT.halfW + 0.05), { height: 1.04, step: 5.0, gap: mouthGap });
-    ribbon(beltPts, 0.08, paintMat, 0.04, true, side * (BELT.halfW - 0.42));
-  }
-  ribbon(beltPts, 0.07, yellowMat, 0.04, true, 0.2);
-  ribbon(beltPts, 0.07, yellowMat, 0.04, true, -0.2);
-  for (let i = 0; i < BELT_CENTER.length; i++) {
-    const s = BELT_CENTER[i];
-    const yaw = Math.atan2(-s.tz, s.tx);
-    for (const off of [-3.8, 3.8]) {
-      pushMark(paintMarks, s.x + -s.tz * off, BELT.y + 0.045, s.z + s.tx * off, 2.8, 0.02, 0.13, yaw);
-    }
-  }
-
-  const crossPts: P3[] = [];
+  /* ---------------------------------------------------------------- tunnels, plazas and place signs */
+  buildUnderpasses({
+    T, root: staticRoot, box: batchBox, glow, pool: neonPool, sign: makeSignMat,
+    road: (pts, halfW, mat, yOff = 0, lateral = 0) => void ribbon(pts, halfW, mat, yOff, false, lateral),
+    mats: { road: roadMat, paint: paintMat, yellow: yellowMat, wall: tunnelWallMat, slab: tunnelRoofMat, rim: barrierMat, walk: walkMat, pole: poleMat, hazard: hazardYellow, dark: hazardDark, glass: glassMat, window: winLitMat, accent: towerCrown },
+  });
   {
-    const x0 = CROSSTOWN.x0;
-    const x1 = CROSSTOWN.x1;
-    const steps = Math.max(8, Math.ceil((x1 - x0) / 8));
-    for (let i = 0; i <= steps; i++) {
-      const x = x0 + ((x1 - x0) * i) / steps;
-      crossPts.push({ x, z: 0, y: crosstownY(x) });
-    }
-    ribbon(crossPts, CROSSTOWN.halfW, fwyMat);
-    ribbon(crossPts, CROSSTOWN.halfW - 0.35, fwyDark, -0.55, false);
-    for (const side of [-1, 1]) {
-      addGuardRail(crossPts, false, side * (CROSSTOWN.halfW + 0.05), { height: 1.04, step: 5.0, gap: mouthGap });
-      ribbon(crossPts, 0.08, paintMat, 0.04, false, side * (CROSSTOWN.halfW - 0.42));
-    }
-    ribbon(crossPts, 0.07, yellowMat, 0.04, false, 0.2);
-    ribbon(crossPts, 0.07, yellowMat, 0.04, false, -0.2);
-    for (let x = x0 + 6; x < x1 - 4; x += 8) {
-      const y = crosstownY(x) + 0.045;
-      for (const z of [-3.8, 3.8]) pushMark(paintMarks, x, y, z, 2.8, 0.02, 0.13);
-    }
-  }
-
-  /* The low end of a ramp stands on solid concrete, as deep as a rider would hit (lowDeckAt). */
-  const addRampWalls = (pts: P3[], halfW: number): void => {
-    const pos: number[] = [];
-    const edge = (i: number, side: number) => {
-      const a = pts[Math.max(0, i - 1)];
-      const b = pts[Math.min(pts.length - 1, i + 1)];
-      const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-      const x = pts[i].x - ((b.z - a.z) / l) * side * halfW;
-      const z = pts[i].z + ((b.x - a.x) / l) * side * halfW;
-      return { x, z, top: pts[i].y - 0.02, foot: terrainHeight(x, z) - 0.05 };
-    };
-    const tall = (i: number) => pts[i].y - terrainHeight(pts[i].x, pts[i].z);
-    let last = -1;
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const low = Math.min(tall(i), tall(i + 1));
-      if (low > 2.45 || Math.max(tall(i), tall(i + 1)) < 0.12) continue;
-      for (const side of [-1, 1]) {
-        const a = edge(i, side);
-        const b = edge(i + 1, side);
-        pos.push(a.x, a.foot, a.z, b.x, b.foot, b.z, b.x, b.top, b.z, a.x, a.foot, a.z, b.x, b.top, b.z, a.x, a.top, a.z);
-      }
-      if (last < 0 || tall(i + 1) > tall(last)) last = i + 1;
-      if (tall(i) > tall(last)) last = i;
-    }
-    if (last < 0) return;
-    /* Close the hollow end under the deck. */
-    const p = edge(last, -1);
-    const q = edge(last, 1);
-    pos.push(p.x, p.foot, p.z, q.x, q.foot, q.z, q.x, q.top, q.z, p.x, p.foot, p.z, q.x, q.top, q.z, p.x, p.top, p.z);
-    const g = trackGeo(new T.BufferGeometry());
-    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    g.computeVertexNormals();
-    addMesh(staticRoot, g, rampWallMat);
-  };
-  addRampWalls(crossPts.filter((p) => p.x < -300), CROSSTOWN.halfW);
-  addRampWalls(crossPts.filter((p) => p.x > 300), CROSSTOWN.halfW);
-
-  const onMainDeck = (x: number, z: number, pad: number) =>
-    beltCenterDist(x, z) <= BELT.halfW + pad || (Math.abs(z) <= CROSSTOWN.halfW + pad && Math.abs(x) <= CROSSTOWN.x1 + 1);
-  for (const r of FWY_RAMPS) {
-    const pts: P3[] = r.pts.map((p) => ({ x: p.x, z: p.z, y: p.y }));
-    ribbon(pts, r.halfW, fwyMat);
-    ribbon(pts, r.halfW - 0.25, fwyDark, -0.45);
-    addRampWalls(pts, r.halfW);
-    const i0 = r.divergesFrom ? Math.min(pts.length - 2, 3) : 0;
-    const i1 = r.mergesInto ? Math.max(2, pts.length - 3) : pts.length;
-    const railPts = pts.slice(i0, i1);
-    /* Ramp rails stop at the mainline deck, at another ramp's mouth and at the surface street
-       junction, so an on-ramp entrance and every merge or diverge is an open lane, not a box. */
-    const rampGap = (x: number, z: number) => {
-      if (onMainDeck(x, z, 0.2)) return true;
-      if (inOtherFreewayRampZone(x, z, 0.35, r.id)) return true;
-      const surf = surfaceAtPoint(x, z);
-      return surf === "road" || surf === "walk";
-    };
-    for (const side of [-1, 1]) {
-      if (railPts.length > 1) addGuardRail(railPts, false, side * (r.halfW + 0.02), { height: 0.96, step: 4.5, gap: rampGap });
-      ribbon(pts.slice(1, Math.max(2, pts.length - 1)), 0.07, paintMat, 0.04, false, side * (r.halfW - 0.35));
-    }
-    let acc = 6;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i];
-      const b = pts[i + 1];
-      const lx = b.x - a.x;
-      const lz = b.z - a.z;
-      const l = Math.hypot(lx, lz);
-      if (l < 0.4) continue;
-      acc += l;
-      if (acc >= 9) {
-        acc = 0;
-        pushMark(paintMarks, (a.x + b.x) / 2, (a.y + b.y) / 2 + 0.045, (a.z + b.z) / 2, 2.4, 0.02, 0.12, Math.atan2(-lz, lx));
-      }
-    }
-  }
-
-  /* Support columns under decks, ramps and interchange links. */
-  for (const c of freewayColumns()) {
-    const hh = Math.max(0.6, c.h - 0.5);
-    batchBox(barrierMat, Math.max(0.6, c.r * 2.0), hh, Math.max(0.6, c.r * 2.0), c.x, c.y - 0.5 - hh / 2, c.z);
-    batchBox(poleMat, Math.max(1.4, c.r * 5.5), 0.4, Math.max(1.4, c.r * 5.5), c.x, c.y - 0.72, c.z);
-  }
-
-  /* Freeway signs: mainline advance boards and one gantry per surface ramp. */
-  {
-    const mainSign = (l1: string, l2: string) => makeSignMat([{ text: l1, size: 52 }, { text: l2, size: 42 }], { bg: SIGN_GREEN, border: "#f4f7fa" });
-    addGantry(-96, BELT.y, -BELT.straight, BELT.halfW + 0.5, "z", mainSign("THE BELT · CLOCKWISE", "DOWNTOWN / EASTSIDE →"), 6.0, 1.95);
-    addGantry(BELT.straight, BELT.y, -88, BELT.halfW + 0.5, "x", mainSign("THE BELT · CLOCKWISE", "SOUTHBANK / WORKS →"), 6.0, 1.95);
-    addGantry(96, BELT.y, BELT.straight, BELT.halfW + 0.5, "z", mainSign("THE BELT · CLOCKWISE", "← STADIUM / WESTGATE"), 6.0, 1.95);
-    addGantry(-BELT.straight, BELT.y, 88, BELT.halfW + 0.5, "x", mainSign("THE BELT · CLOCKWISE", "← FOOTHILLS / CAMPUS"), 6.0, 1.95);
-    addGantry(-404, crosstownY(-404), 0, CROSSTOWN.halfW + 0.5, "x", mainSign("I-64 CROSSTOWN · EAST", "DOWNTOWN / INTERCHANGE EAST →"), 6.0, 1.95);
-    addGantry(404, crosstownY(404), 0, CROSSTOWN.halfW + 0.5, "x", mainSign("I-64 CROSSTOWN · WEST", "← DOWNTOWN / INTERCHANGE WEST"), 6.0, 1.95);
-    for (const r of FWY_RAMPS) {
-      if (r.system === "interchange") continue;
-      const pts = r.pts;
-      const idx = r.kind === "off" ? Math.min(pts.length - 2, 2) : Math.min(pts.length - 2, Math.max(2, Math.floor(pts.length * 0.16)));
-      const p = pts[idx];
-      const q = pts[Math.min(pts.length - 1, idx + 1)];
-      const alongZ = Math.abs(q.z - p.z) >= Math.abs(q.x - p.x);
-      const lines = r.kind === "on"
-        ? [{ text: `FREEWAY ENTRANCE · ${r.name.toUpperCase()}`, size: 42 }, { text: r.destination.toUpperCase(), size: 38 }]
-        : [{ text: `EXIT · ${r.name.toUpperCase()}`, size: 44 }, { text: r.destination.toUpperCase(), size: 38 }];
-      const mat = makeSignMat(lines, { bg: SIGN_GREEN, border: "#f4f7fa" });
-      addGantry(p.x, p.y, p.z, r.halfW + 0.55, alongZ ? "x" : "z", mat, 5.6, 1.95);
-    }
-
-    /* Directional signs at every ramp end: green FREEWAY ENTRANCE / EXIT boards facing the
-       traffic that should use the ramp, and red WRONG WAY / DO NOT ENTER boards facing the
-       wrong-direction approach (top of each on-ramp, bottom of each off-ramp, link noses). */
-    {
-      const wrongWayMat = makeSignMat([{ text: "WRONG WAY", size: 74 }], { bg: "#a51f1f", border: "#f4f7fa" });
-      const noEntryMat = makeSignMat([{ text: "DO NOT", size: 66 }, { text: "ENTER", size: 66 }], { bg: "#a51f1f", border: "#f4f7fa" });
-      const dirAt = (pts: { x: number; z: number; y: number }[], i: number) => {
-        const k = Math.max(0, Math.min(pts.length - 2, i));
-        const a = pts[k];
-        const b = pts[k + 1];
-        const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-        return { tx: (b.x - a.x) / l, tz: (b.z - a.z) / l };
-      };
-      /* Sign box readable by traffic moving along (tx, tz): its +z face points back at them. */
-      const faceApproach = (tx: number, tz: number) => Math.atan2(-tx, -tz);
-      /* Sign box readable by a wrong-way driver coming against (tx, tz). */
-      const faceReverse = (tx: number, tz: number) => Math.atan2(tx, tz);
-      /* A sign post on the ramp's own shoulder (0.22 m inside its deck edge). `clearMain` keeps
-         it off the mainline deck; its own ramp corridor is allowed, other ramps are not. */
-      const deckPost = (
-        r: (typeof FWY_RAMPS)[number],
-        i: number,
-        w: number,
-        h: number,
-        mat: Mat,
-        ry: number,
-        postH: number,
-        clearMain = true,
-      ): boolean => {
-        const p = r.pts[Math.max(0, Math.min(r.pts.length - 1, i))];
-        const d = dirAt(r.pts, i);
-        const lat = r.halfW - 0.22;
-        for (const s of [lat, -lat]) {
-          const x = p.x + -d.tz * s;
-          const z = p.z + d.tx * s;
-          if (inOtherFreewayRampZone(x, z, 0.3, r.id)) continue;
-          if (clearMain && onMainDeck(x, z, 0.5)) continue;
-          addSignPost(x, z, w, h, mat, ry, postH, p.y);
-          return true;
-        }
-        return false;
-      };
-      /* Ground post beside a ramp end: the nearest sidewalk or grass point around the ramp
-         mouth (never a street lane), preferring the approach side of the ramp for an
-         entrance board. A junction has street lanes on every side, so a fixed lateral
-         offset can stay on the road; the ring search always finds the kerb corner. */
-      const shoulderPost = (
-        p: { x: number; z: number },
-        d: { tx: number; tz: number },
-        w: number,
-        h: number,
-        mat: Mat,
-        ry: number,
-        postH: number,
-        approach: boolean,
-      ): boolean => {
-        let best: { x: number; z: number; score: number } | null = null;
-        for (let rad = 4.5; rad <= 18; rad += 1.5) {
-          for (let k = 0; k < 24; k++) {
-            const ang = (k / 24) * Math.PI * 2;
-            const x = p.x + Math.cos(ang) * rad;
-            const z = p.z + Math.sin(ang) * rad;
-            const surf = surfaceAtPoint(x, z);
-            if (surf === "road") continue;
-            const ahead = (x - p.x) * d.tx + (z - p.z) * d.tz;
-            let score = rad + (surf === "walk" ? 0 : 3);
-            if (approach && ahead > 1) score += 6;
-            if (!approach && ahead < -1) score += 3;
-            if (!best || score < best.score) best = { x, z, score };
-          }
-          if (best && rad >= best.score + 3) break;
-        }
-        if (!best) return false;
-        addSignPost(best.x, best.z, w, h, mat, ry, postH, terrainHeight(best.x, best.z));
-        return true;
-      };
-      for (const r of FWY_RAMPS) {
-        const pts = r.pts;
-        const n = pts.length;
-        if (r.kind === "on") {
-          /* FREEWAY ENTRANCE board for a driver about to climb the on-ramp. */
-          const d0 = dirAt(pts, 0);
-          const entranceMat = makeSignMat(
-            [{ text: "FREEWAY ENTRANCE", size: 44 }, { text: r.destination.toUpperCase(), size: 36 }],
-            { bg: SIGN_GREEN, border: "#f4f7fa" },
-          );
-          shoulderPost(pts[0], d0, 3.6, 1.35, entranceMat, faceApproach(d0.tx, d0.tz), 3.2, true);
-          /* WRONG WAY at the top of the on-ramp, facing down-ramp. */
-          let iTop = 0;
-          for (let i = n - 2; i >= 0; i--) {
-            if (!onMainDeck(pts[i].x, pts[i].z, 0.3)) {
-              iTop = i;
-              break;
-            }
-          }
-          const dt = dirAt(pts, iTop);
-          if (!deckPost(r, iTop, 2.6, 1.0, wrongWayMat, faceReverse(dt.tx, dt.tz), 2.5)) {
-            deckPost(r, iTop, 2.6, 1.0, wrongWayMat, faceReverse(dt.tx, dt.tz), 2.5, false);
-          }
-        } else if (r.kind === "off") {
-          /* EXIT board on the ramp shoulder just past the diverge, read by mainline traffic. */
-          let iTop = n - 2;
-          for (let i = 0; i < n - 1; i++) {
-            if (!onMainDeck(pts[i].x, pts[i].z, 0.3)) {
-              iTop = i;
-              break;
-            }
-          }
-          const dt = dirAt(pts, iTop);
-          const exitMat = makeSignMat(
-            [{ text: `EXIT · ${r.name.toUpperCase()}`, size: 42 }, { text: r.destination.toUpperCase(), size: 36 }],
-            { bg: SIGN_GREEN, border: "#f4f7fa" },
-          );
-          if (!deckPost(r, iTop, 3.4, 1.3, exitMat, faceApproach(dt.tx, dt.tz), 2.6)) {
-            deckPost(r, iTop, 3.4, 1.3, exitMat, faceApproach(dt.tx, dt.tz), 2.6, false);
-          }
-          /* DO NOT ENTER at the bottom of the exit, facing the surface junction. */
-          const dB = dirAt(pts, n - 2);
-          shoulderPost(pts[n - 1], dB, 2.9, 1.2, noEntryMat, faceReverse(dB.tx, dB.tz), 2.7, false);
-        } else {
-          /* Interchange link: WRONG WAY on its own deck mid-link (the link flies over the two
-             mainlines there), facing against the link travel. */
-          const iMid = Math.max(1, Math.round((n - 1) * 0.45));
-          const dt = dirAt(pts, iMid);
-          deckPost(r, iMid, 2.6, 1.0, wrongWayMat, faceReverse(dt.tx, dt.tz), 2.5, false);
-        }
-      }
-    }
     const board = (x: number, z: number, w: number, h: number, lines: { text: string; size?: number }[], ry: number, bg: string, fg = "#f4f7fa") =>
       addSignPost(x, z, w, h, makeSignMat(lines, { bg, fg, border: fg }), ry, 4.0, terrainHeight(x, z));
-    board(263.6, -11.8, 4.8, 1.7, [{ text: "INTERCHANGE EAST", size: 56 }, { text: "I-64 ↔ THE BELT", size: 44 }], -Math.PI / 2, SIGN_DARK, "#ffd54a");
-    board(-263.6, -11.8, 4.8, 1.7, [{ text: "INTERCHANGE WEST", size: 56 }, { text: "I-64 ↔ THE BELT", size: 44 }], Math.PI / 2, SIGN_DARK, "#ffd54a");
     /* Place entrances, landmarks and district boards. */
     addArch(JUMP_YARD.entrance.x, JUMP_YARD.entrance.z + 8, 8.6, makeSignMat([{ text: "JUMP YARD", size: 70 }, { text: "SAND RAMPS · BIG AIR · OPEN ENTRY", size: 32 }], { bg: SIGN_ACCENT, fg: SIGN_DARK, border: SIGN_DARK }));
     board(TRENCH.x + 8, TRENCH.z0 + 4, 4.6, 1.5, [{ text: "TUNNEL HILL", size: 62 }, { text: "UNDER IT OR OVER IT", size: 38 }], 0, SIGN_DARK, "#ffd54a");
-    addArch(-320, -135, 6.8, makeSignMat([{ text: "FOOTHILLS RACEWAY", size: 62 }, { text: "3 x 2 TILE OVAL · RACE ENTRY", size: 32 }], { bg: SIGN_ACCENT, fg: SIGN_DARK, border: SIGN_DARK }));
+    addArch(-320, -139.5, 6.8, makeSignMat([{ text: "FOOTHILLS RACEWAY", size: 62 }, { text: "OPEN OVAL · RIDE IN", size: 32 }], { bg: SIGN_ACCENT, fg: SIGN_DARK, border: SIGN_DARK }));
     board(-12, -141, 4.6, 1.6, [{ text: "AMP TOWER", size: 64 }, { text: "OBSERVATION PLAZA", size: 40 }], -0.4, SIGN_DARK, "#ffd54a");
     board(-146, -44, 4.6, 1.6, [{ text: "CLOCK TOWER PARK", size: 56 }, { text: "HERITAGE LANDMARK", size: 38 }], 0.3, SIGN_GREEN);
     board(-270, -274, 4.6, 1.6, [{ text: "CAMPUS HALL", size: 62 }, { text: "FOOTHILLS COLLEGE", size: 40 }], 0.4, SIGN_GREEN);
-    board(-326, 326, 4.6, 1.6, [{ text: "AMP STADIUM", size: 62 }, { text: "EVENTS · GATE A", size: 40 }], 0.3, SIGN_GREEN);
-    board(326, 262, 4.6, 1.6, [{ text: "BRICK WORKS", size: 62 }, { text: "WORKS DISTRICT", size: 40 }], 0.4, SIGN_GREEN);
+    board(-334, 334, 4.6, 1.6, [{ text: "AMP STADIUM", size: 62 }, { text: "EVENTS · GATE A", size: 40 }], 0.3, SIGN_GREEN);
+    board(334, 270, 4.6, 1.6, [{ text: "BRICK WORKS", size: 62 }, { text: "WORKS DISTRICT", size: 40 }], 0.4, SIGN_GREEN);
     board(78, 82, 4.6, 1.6, [{ text: "MARKET HALL", size: 62 }, { text: "FOOD · CRAFTS · OPEN DAILY", size: 36 }], 0.4, SIGN_GREEN);
-    board(264, 84, 4.8, 1.7, [{ text: "ST. AMP HOSPITAL", size: 56 }, { text: "EMERGENCY →", size: 44 }], 0.5, "#a51f1f");
+    board(270, 84, 4.8, 1.7, [{ text: "ST. AMP HOSPITAL", size: 56 }, { text: "EMERGENCY →", size: 44 }], 0.5, "#a51f1f");
     board(-114, 22, 4.6, 1.6, [{ text: "CIVIC PARK", size: 64 }, { text: "GREEN SPACE", size: 40 }], 0.2, SIGN_GREEN);
     board(46, -300, 4.6, 1.5, [{ text: "MAPLE HEIGHTS", size: 62 }, { text: "RESIDENTIAL", size: 40 }], -0.2, SIGN_GREEN);
     board(-46, 300, 4.6, 1.5, [{ text: "SOUTHBANK", size: 62 }, { text: "HILLS & SUPERBLOCKS", size: 38 }], 0.2, SIGN_GREEN);
     board(-300, -44, 4.6, 1.5, [{ text: "WESTGATE", size: 62 }, { text: "DOWNTOWN WEST", size: 40 }], Math.PI / 2, SIGN_GREEN);
-    board(300, 44, 4.6, 1.5, [{ text: "EASTGATE", size: 62 }, { text: "INTERCHANGE EAST", size: 40 }], -Math.PI / 2, SIGN_GREEN);
+    board(300, 44, 4.6, 1.5, [{ text: "EASTGATE", size: 62 }, { text: "DOWNTOWN EAST", size: 40 }], -Math.PI / 2, SIGN_GREEN);
+    board(270, -270, 4.8, 1.6, [{ text: "NEON HEIGHTS", size: 62 }, { text: "TOWERS & NIGHTLIFE", size: 38 }], -0.6, "#160d2c", "#ff5cab");
+    board(-270, 462, 4.8, 1.6, [{ text: "LITTLE SAIGON", size: 62 }, { text: "FOOD STREET", size: 40 }], 0.5, "#160d2c", "#23e6ff");
   }
 
   /* ---------------------------------------------------------------- signals, stop signs and street lamps */
@@ -1641,8 +1336,8 @@ export function createFreeWorld(
         const pz = j.z + oz;
         const base = terrainHeight(px, pz);
         batchBox(poleMat, 0.16, 5.9, 0.16, px, base + 2.95, pz);
-        const hx = px - Math.sign(ox) * 1.7;
-        batchBox(poleMat, 1.7, 0.1, 0.1, px - Math.sign(ox) * 0.85, base + 5.75, pz);
+        const hx = px - Math.sign(ox) * 4.6;
+        batchBox(poleMat, 4.6, 0.1, 0.1, px - Math.sign(ox) * 2.3, base + 5.75, pz);
         const hy = base + 5.1;
         batchBox(headSignMat, 0.54, 1.3, 0.54, hx, hy, pz);
         for (let slot = 0; slot < 3; slot++) {
@@ -1769,6 +1464,26 @@ export function createFreeWorld(
         ty += th;
       }
       batchBox(poleMat, 0.3, 9, 0.3, px, ty + 4.5, pz);
+      if (kind !== "industrial") {
+        /* Neon: lit corners or rings on the tower, a hanging sign, and a screen on the big ones. */
+        const c1 = NEON[Math.floor(pick * 997) % NEON.length];
+        const c2 = NEON[(Math.floor(pick * 997) + 2) % NEON.length];
+        if (pick < 0.62) {
+          for (const ex of [-1, 1]) for (const ez of [-1, 1]) if ((ex > 0) === (ez > 0) || h > 50) glow(c1, 0.34, h - 7, 0.34, px + ex * (w / 2 + 0.05), y0 + 4 + h / 2, pz + ez * (d / 2 + 0.05));
+        }
+        for (let y = h > 60 ? h * 0.35 : h; y <= h; y += h * 0.325) glow(c2, w + 0.7, 0.32, d + 0.7, px, y0 + y - 0.7, pz);
+        const f = Math.floor(pick * 41) % 4;
+        const nx = f === 0 ? 1 : f === 1 ? -1 : 0;
+        const nz = f === 2 ? 1 : f === 3 ? -1 : 0;
+        const hw = nx ? w / 2 : d / 2;
+        const bladeH = Math.min(15, h * 0.42);
+        neonCard("blade", Math.floor(pick * 883), 2.3, bladeH * 0.95, 0.35, px + nx * (hw + 1.4) + (nx ? 0 : w * 0.34), y0 + 6.4 + bladeH / 2, pz + nz * (hw + 1.4) + (nx ? d * 0.34 : 0), nx ? 0 : Math.PI / 2);
+        neonPool(c1, px + nx * (hw + 3), y0 + 0.2, pz + nz * (hw + 3), 17);
+        if (h > 44) {
+          const sw = Math.min(nx ? d : w, 13) * 0.86;
+          neonCard("board", Math.floor(pick * 727), sw, sw / 3.4, 0.3, px + nx * (hw + 0.25), y0 + Math.min(h * 0.55, 32), pz + nz * (hw + 0.25), nx ? (nx * Math.PI) / 2 : nz > 0 ? 0 : Math.PI);
+        }
+      }
       batchBox(towerCrown, 0.5, 0.5, 0.5, px, ty + 9.2, pz);
     } else if (h > 9) {
       const n = 1 + Math.floor(hash(seed, Math.round(px), Math.round(pz), 61) * 3);
@@ -1982,7 +1697,7 @@ export function createFreeWorld(
         sign.scale.set(4.6, 1.5, 0.1);
       }
       /* Yard floodlights. */
-      for (const [fx, fz] of [[-117, 74], [53, 74], [-117, 245], [53, 245]] as [number, number][]) {
+      for (const [fx, fz] of [[-114.5, 77.5], [50.5, 77.5], [-114.5, 242.5], [50.5, 242.5]] as [number, number][]) {
         const fy = terrainHeight(fx, fz) + LOT_TOP;
         batchBox(poleMat, 0.35, 12, 0.35, fx, fy + 6, fz);
         batchBox(lampMat, 1.4, 0.4, 0.8, fx, fy + 12.1, fz);
@@ -2160,16 +1875,31 @@ export function createFreeWorld(
     }
   }
 
+  for (const p of [...PLAZA_PALMS, ...streetPalms()]) plantTree("palm", p.x, p.z, 0.85 + hash(seed, Math.round(p.x), Math.round(p.z), 60) * 0.35);
+
   /* ---------------------------------------------------------------- flush merged structure, build instanced layers */
-  const instanced = (list: Matrix4[], mat: Mat, geo: THREE.BufferGeometry = unitBox): THREE.InstancedMesh => {
-    const im = new T.InstancedMesh(geo, mat, Math.max(1, list.length));
-    for (let i = 0; i < list.length; i++) im.setMatrixAt(i, list[i]);
-    im.count = list.length;
-    im.instanceMatrix.needsUpdate = true;
-    im.frustumCulled = false;
-    staticRoot.add(im);
-    ownedWorld.push(im);
-    return im;
+  const instanced = (list: Matrix4[], mat: Mat, geo: THREE.BufferGeometry = unitBox, order = 0, colors?: number[]): THREE.InstancedMesh[] => {
+    const bySector = new Map<number, number[]>();
+    const small = list.length * ((geo.index ?? geo.attributes.position).count / 3) < 20_000;
+    list.forEach((m, i) => {
+      const key = small ? 0 : sectorOf(m.elements[12], m.elements[14]);
+      const at = bySector.get(key);
+      if (at) at.push(i);
+      else bySector.set(key, [i]);
+    });
+    return [...bySector.values()].map((at) => {
+      const im = new T.InstancedMesh(geo, mat, at.length);
+      at.forEach((from, i) => {
+        im.setMatrixAt(i, list[from]);
+        if (colors) im.setColorAt(i, neonColor.setHex(colors[from]));
+      });
+      im.computeBoundingSphere();
+      im.renderOrder = order;
+      inSector(im, im.boundingSphere);
+      staticRoot.add(im);
+      ownedWorld.push(im);
+      return im;
+    });
   };
 
   /* Parked cars in the surface lots use the same bodies as traffic. */
@@ -2188,8 +1918,8 @@ export function createFreeWorld(
   }
 
   /* Merge every queued static box, then bake instanced windows, trees and road marks. */
-  flushBins(staticRoot);
-  flushRibbons(staticRoot);
+  flush(bins, staticRoot);
+  flush(ribbonBins, staticRoot);
   instanced(winLitMarks, winLitMat, unitBox);
   for (const k of TREE_KINDS) {
     if (!treeMarks[k].length) continue;
@@ -2198,11 +1928,14 @@ export function createFreeWorld(
   }
   const flat = trackGeo(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
   const softMat = basic(0x000000, { map: surfaces.soft, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  instanced(shadeMarks, softMat, flat).renderOrder = 1;
+  instanced(shadeMarks, softMat, flat, 1);
   const poolMat = basic(0x6b5836, { map: surfaces.soft, transparent: true, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-  const pools = instanced(poolMarks, poolMat, flat);
-  pools.renderOrder = 2;
-  nightOnly.push(pools);
+  const night = new T.Group();
+  staticRoot.add(night);
+  nightOnly.push(night);
+  for (const im of instanced(poolMarks, poolMat, flat, 2)) night.add(im);
+  const neonPoolMat = basic(0x8a8a8a, { map: surfaces.soft, transparent: true, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  for (const im of instanced(neonPools.map((q) => q.at), neonPoolMat, flat, 2, neonPools.map((q) => q.color))) night.add(im);
   {
     const g = trackGeo(new T.BufferGeometry());
     g.setAttribute("position", new T.Float32BufferAttribute(skirtPos, 3));
@@ -2219,7 +1952,8 @@ export function createFreeWorld(
   instanced(dashMarks, yellowMat, flat);
 
   /* ---------------------------------------------------------------- traffic */
-  const traffic: TrafficHandle = createTraffic({ T, worldRoot, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true) }, seed);
+  const bikeFleet = createBikeFleet(T, worldRoot, npcBuilds.map((choices) => ({ choices })), BIKE_SLOTS);
+  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true), bikes: { fleet: bikeFleet, designs: npcBuilds.length } }, seed);
   const minimapCache: MinimapData = minimapData();
 
   /* ---------------------------------------------------------------- streamed local detail with fast-ride look-ahead */
@@ -2370,6 +2104,8 @@ export function createFreeWorld(
     const tbx = clamp(blockIndex(lx), 0, BLOCKS - 1);
     const tbz = clamp(blockIndex(lz), 0, BLOCKS - 1);
     ensureDetail(clamp(tbx, pbx - 2, pbx + 2), clamp(tbz, pbz - 2, pbz + 2));
+    const reach = (scene.fog as THREE.Fog | null)?.far ?? 430;
+    for (const q of sectors) q.mesh.visible = Math.hypot(q.x - px, q.z - pz) - q.r < reach;
     traffic.step(now, px, pz);
     updateSignals(now);
   };
@@ -2386,6 +2122,7 @@ export function createFreeWorld(
     }
     detailChunks.clear();
     traffic.clear();
+    bikeFleet.dispose();
     scene.remove(worldRoot);
     chunksRoot.clear();
     worldRoot.clear();
@@ -2412,7 +2149,7 @@ export function createFreeWorld(
     collides: collidesFn,
     inWater: inWaterFn,
     outOfBounds: outOfBoundsFn,
-    lowDeck: lowDeckAt,
+    knock: (id) => traffic.knock(id),
     inTunnel,
     heightAt: heightAtFn,
     surfaceAt: surfaceAtFn,

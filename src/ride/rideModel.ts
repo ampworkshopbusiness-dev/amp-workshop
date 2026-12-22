@@ -7,7 +7,9 @@
  * different builds feel different from a stop and at speed. It is a simulation
  * prototype, not a prediction of real-world performance.
  */
-import { brakeOf } from "../data/cosmetics";
+import { gameName } from "../data/gameBrands";
+import { brakeOf, valvingOf } from "../data/cosmetics";
+import { suspensions } from "../data/builds";
 import { planBuild, type BuildChoices, type BuildPlan } from "../lib/buildModel";
 
 export interface RideSpec {
@@ -29,6 +31,7 @@ export interface RideSpec {
   packLabel: string;
   /** One-line build summary for the HUD. */
   summary: string;
+  suspension?: SuspensionFeel;
   /** Stopping force of the brakes picked in the build lab, 1 = stock. */
   brakePower?: number;
 }
@@ -155,6 +158,68 @@ export const LANE_LIMIT_M = 8.6;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+/**
+ * What the fork, shock and valving do in the ride. A game setting, not a measured figure:
+ * more travel and better valving forgive harder landings, keep more speed over them and hold
+ * a tighter line on dirt. The 80 mm stock fork is the baseline.
+ */
+export interface SuspensionFeel {
+  /** Visible travel front and rear, metres. */
+  front: number;
+  rear: number;
+  /** Multiplies the hardest landing the bike survives. */
+  landing: number;
+  /** Share of a landing's speed loss that is soaked up, 0..1. */
+  soak: number;
+  /** Multiplies how fast the bike turns on dirt. */
+  hold: number;
+  /** Spring rate and damping of the visible movement. */
+  spring: number;
+  damping: number;
+}
+
+export function suspensionFeel(choices: BuildChoices): SuspensionFeel {
+  const fork = suspensions.find((q) => q.id === choices.suspId) ?? suspensions[1];
+  const valve = valvingOf(choices.valvingId);
+  const travel = fork.travelMm / 200;
+  const both = fork.rearMm > 0 ? 0.08 : 0;
+  return {
+    front: Math.min(0.14, fork.travelMm / 1000) * 0.9,
+    /* The model always has a rear shock, so it always moves a little. */
+    rear: fork.rearMm > 0 ? 0.13 : fork.travelMm > 0 ? 0.06 : 0.03,
+    landing: 0.88 + travel * 0.3 + both + valve.landing,
+    soak: clamp(0.1 + travel * 0.45 + both + valve.soak, 0, 0.95),
+    hold: 1 + (travel - 0.4) * 0.1 + both * 0.4 + valve.hold,
+    spring: valve.spring,
+    damping: valve.damping,
+  };
+}
+
+/** Speed lost to one landing, metres per second. */
+export const landingScrub = (impact: number, feel: SuspensionFeel | undefined): number =>
+  Math.max(0, impact - 3) * 0.16 * (1 - (feel?.soak ?? 0.3));
+
+/** One end of the bike: `x` is the share of its travel used, 0..1. */
+export interface Shock {
+  x: number;
+  v: number;
+}
+
+/** One step of a fork or shock towards `load`, with an optional hit from the ground. */
+export function stepShock(shock: Shock, load: number, hit: number, feel: SuspensionFeel, dt: number): Shock {
+  let { x, v } = shock;
+  v += hit;
+  const n = Math.max(1, Math.ceil(dt * 240));
+  const h = dt / n;
+  for (let i = 0; i < n; i++) {
+    v += ((load - x) * feel.spring - v * feel.damping) * h;
+    x += v * h;
+  }
+  if (x < 0) return { x: 0, v: Math.max(0, v) };
+  if (x > 1) return { x: 1, v: Math.min(0, v) };
+  return { x, v };
+}
+
 export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSpec {
   const topSpeedMph = Math.max(5, plan.top.topMph);
   const topSpeedMps = topSpeedMph * MPH_TO_MPS;
@@ -170,12 +235,13 @@ export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSp
   const powerAccel = (plan.top.peakPowerW * 0.55) / massKg / Math.max(2.5, topSpeedMps * 0.35);
   const accelMps2 = clamp(Math.min(torqueAccel, powerAccel), 0.8, 9.5);
 
-  const motorLabel = `${plan.kit.brand} ${plan.kit.model}`;
-  const controllerLabel = `${plan.ctrl.brand} ${plan.ctrl.model}`;
-  const packLabel = plan.pack.name ?? `${plan.pack.volts}V ${plan.pack.ampHours.toFixed(1)}Ah`;
+  const motorLabel = gameName(plan.kit.brand, plan.kit.model, `${plan.kit.watts.toLocaleString("en-US")} W ${plan.kit.kind === "mid" ? "mid-drive" : "hub motor"}`);
+  const controllerLabel = gameName(plan.ctrl.brand, plan.ctrl.model, `${plan.ctrl.batteryAmps} A controller`);
+  const packLabel = `${plan.pack.volts}V ${plan.pack.ampHours.toFixed(1)}Ah pack`;
 
   return {
     brakePower: brakeOf(choices.brakeId).power,
+    suspension: suspensionFeel(choices),
     configKey: [
       choices.motorId,
       choices.controllerId,
@@ -266,7 +332,7 @@ export function stepRide(
   const authority = clamp(speed / 4, 0, 1);
   /* Turn rate eases in with speed and tightens slightly at low speed, like a real bike. */
   const swinging = brake > 0.6 && Math.abs(state.slideRad ?? 0) > 0.12 && speed > 3;
-  const turnRate = (2.1 / (1 + speed * 0.035)) * (swinging ? 0.55 : 1);
+  const turnRate = (2.1 / (1 + speed * 0.035)) * (swinging ? 0.55 : 1) * (grip.loose ? (spec.suspension?.hold ?? 1) : 1);
   const yaw = state.yaw + steer * turnRate * authority * dt;
   const fx = Math.sin(yaw);
   const fz = -Math.cos(yaw);
@@ -480,9 +546,9 @@ export function stepTip(tip: Tip, throttle: number, brake: number, vy: number, s
 }
 
 /** How a landing ends: the bike's angle is judged against the slope it lands on. */
-export function judgeLanding(angle: number, slope: number, impact: number): "ok" | "nosedive" | "loopout" | "hard" {
+export function judgeLanding(angle: number, slope: number, impact: number, forgive = 1): "ok" | "nosedive" | "loopout" | "hard" {
   if (impact <= 0) return "ok";
-  if (impact > LANDING_CRASH_MPS) return "hard";
+  if (impact > LANDING_CRASH_MPS * forgive) return "hard";
   const off = angle - slope;
   if (off < -0.68) return "nosedive";
   if (off > 0.95) return "loopout";
@@ -498,12 +564,26 @@ export const WHEELIE_LOOP = 1.22;
 /**
  * One step of a wheelie. There is no angle that holds itself: full throttle carries the bike
  * past the balance point and over, so the rider has to feather the throttle to stay there.
+ * Letting go drops the front quickly, even from past the balance point.
  */
 export function stepWheelie(w: Tip, throttle: number, brake: number, speedMps: number, cap: number, dt: number): Tip {
   const fade = Math.max(0, 1 - speedMps / (12 + cap * 34));
   const lift = clamp(throttle, 0, 1) * (0.95 + cap * 0.85) * (0.62 + 0.38 * fade);
   const weight = 1.75 * (1 - w.angle / WHEELIE_BALANCE);
-  const engineDrag = throttle < 0.2 ? 0.75 : 0;
+  const engineDrag = throttle < 0.2 ? 3.4 : 0;
   const rate = w.rate + (lift - weight - engineDrag - w.rate * 1.3 - clamp(brake, 0, 1) * 7) * dt;
   return { angle: w.angle + rate * dt, rate };
+}
+
+/** Drive hard enough to lift the front on its own, metres per second squared. */
+const POWER_LIFT_FROM = 6;
+
+/**
+ * Power wheelie: how high the front floats when the motor pulls this hard, with no double-tap.
+ * It fades as the bike nears its top speed, and it always stays short of the balance point, so
+ * holding the throttle in a straight line never throws the rider.
+ */
+export function powerLift(accelMps2: number, speedMps: number, topSpeedMps: number): number {
+  const pull = accelMps2 * (1 - Math.min(1, speedMps / Math.max(1, topSpeedMps)) ** 4);
+  return pull <= POWER_LIFT_FROM ? 0 : 0.72 * (1 - Math.exp(-(pull - POWER_LIFT_FROM) / 9));
 }

@@ -77,6 +77,12 @@ export interface BuiltBike {
   shuntMat: THREE.Material;
   /** Brake input 0..1: squeezes the real bike's silver brake levers when attached. */
   setBrake(brake: number): void;
+  /** Suspension used at each end, metres. False while the real bike is still loading. */
+  setSuspension(front: number, rear: number): boolean;
+  /** Settles once the real bike is on, or has failed to load. */
+  ready: Promise<void>;
+  /** Speed shown on the handlebar display. */
+  setDisplay(mph: number): void;
   /** Rear axle x in canonical units (negative). Ride uses this for its pivot offset. */
   rearAxleX: number;
   frontAxleX: number;
@@ -224,7 +230,7 @@ export function buildBikeModel(
   T: typeof import("three"),
   mats: BikeMatFactory,
   choicesIn?: BuildChoices,
-  opts: { quality?: "high" | "low" } = {},
+  opts: { quality?: "high" | "low"; /** Overrides the frame paint. */ paint?: number } = {},
 ): BuiltBike {
   const high = opts.quality !== "low";
   const { choices, plan, frame, tread, color } = resolveBikeParts(choicesIn);
@@ -424,22 +430,6 @@ export function buildBikeModel(
           k.rotation.y = s * 0.18;
           g.add(k);
         }
-      }
-    } else if (treadId === "moto") {
-      /* MX-style alternating centre blocks. */
-      const n = high ? 26 : 16;
-      const kGeo = geo(new T.BoxGeometry(0.038, 0.046, knobW));
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        const side = i % 2 === 0 ? 1 : -1;
-        const k = new T.Mesh(kGeo, treadMat);
-        k.position.set(
-          Math.cos(a) * (outer - 0.018),
-          Math.sin(a) * (outer - 0.018),
-          side * tubeR * 0.34,
-        );
-        k.rotation.z = a + Math.PI / 2;
-        g.add(k);
       }
     } else if (treadId === "dual") {
       /* Dual-sport: shallow blocks plus a continuous centre rib. */
@@ -943,6 +933,7 @@ export function buildBikeModel(
   let disposed = false;
   let brakeValue = 0;
   let brakeFn: ((v: number) => void) | null = null;
+  let controls: UltraBeeControls | null = null;
   const dispose = () => {
     disposed = true;
     for (const g of geometries) g.dispose();
@@ -951,8 +942,11 @@ export function buildBikeModel(
 
   /* The dirt / e-moto frame swaps to the real Ultra Bee modular assembly (see
      ultraBee.ts) once its GLB arrives. The other frames stay distinct builds. */
+  let ready: Promise<void> = Promise.resolve();
   if (frame.id === "dirt") {
-    void startUltraBeeUpgrade({
+    const palette = paletteOf(plan, color);
+    if (opts.paint !== undefined) palette.frame = opts.paint;
+    ready = startUltraBeeUpgrade({
       root,
       frontSteer,
       frontWheel,
@@ -962,7 +956,7 @@ export function buildBikeModel(
       fairHeavy,
       shuntMat,
       keep: new Set<THREE.Object3D>([frontSteer, rearWheel, fairLight, fairMedium, fairHeavy]),
-      palette: paletteOf(plan, color),
+      palette,
       choices,
       plan,
       quality: high ? "high" : "low",
@@ -971,6 +965,7 @@ export function buildBikeModel(
       mats,
       registerControls: (c: UltraBeeControls) => {
         brakeFn = c.setBrake;
+        controls = c;
         c.setBrake(brakeValue);
       },
     }).catch(() => {
@@ -979,6 +974,7 @@ export function buildBikeModel(
   }
 
   return {
+    ready,
     root,
     frontSteer,
     frontWheel,
@@ -991,6 +987,11 @@ export function buildBikeModel(
       brakeValue = clamp(v, 0, 1);
       brakeFn?.(brakeValue);
     },
+    setSuspension: (front: number, rear: number) => {
+      controls?.setSuspension(front, rear);
+      return controls !== null;
+    },
+    setDisplay: (mph: number) => controls?.setDisplay(mph),
     rearAxleX: rearX,
     frontAxleX: frontX,
     wheelRadius: wheelY,
