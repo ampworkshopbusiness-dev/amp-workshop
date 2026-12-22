@@ -10,6 +10,8 @@
  * tufts, benches, bins, planters) streams per 64 m block around the player with a fast-ride
  * look-ahead. Fog and a camera-following skyline ring keep the distance readable.
  */
+import type { FelledTree } from "./damage";
+import { createStreetMarks, type Plate, type Word } from "./city/streetMarks";
 import type * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
@@ -204,6 +206,10 @@ export function createFreeWorld(
   const busLaneMat = tone(standard(0x8e2f3c, 0.7, 0, { side: T.DoubleSide, map: surfaces.asphalt }), 0xb0525a, 0x7a2438);
   const brickLaneMat = tone(standard(0xa0583f, 0.8, 0, { side: T.DoubleSide, map: surfaces.paving }), 0xb9785c, 0x7c4636);
   const walkMat = tone(standard(0x3d444f, 0.86, 0.0, { side: T.DoubleSide, map: surfaces.paving }), 0xd0cbc1, 0x59606b);
+  /* How much rain each surface holds. */
+  for (const m of [...roadMats, bikeLaneMat, busLaneMat]) m.userData.wet = 1;
+  for (const m of [brickLaneMat, walkMat]) m.userData.wet = 0.7;
+  groundMat.userData.wet = 0.2;
   const curbMat = tone(standard(0x535c69, 0.76, 0.02), 0xb5b1a8, 0x59616d);
   const barrierMat = tone(standard(0x8a8f98, 0.6, 0.06), 0xb8b6b0, 0x5d626b);
   const poleMat = standard(0x343a43, 0.42, 0.5);
@@ -319,12 +325,16 @@ export function createFreeWorld(
   const stadiumMat = lambert(0x8a94a2, { side: T.DoubleSide });
   const fieldMat = tone(lambert(0x1f4a35, { map: surfaces.grass }), 0x7fae5c, 0x2c5f45);
   const sandMat = lambert(0xb59a6b, { side: T.DoubleSide, flatShading: true });
+  kitTrimMat.userData.near = kitTrimDarkMat.userData.near = 130;
+  kitGlassMat.userData.near = 170;
+  treeKit.leaves.userData.near = treeKit.bark.userData.near = high ? 230 : 130;
   const sandSmoothMat = lambert(0xcfb482, { map: surfaces.sand });
   const rampMat = lambert(0xdcb67e, { map: surfaces.sand, side: T.DoubleSide, flatShading: true });
   const lipMat = lambert(0x6b4a2a);
   const rockMat = lambert(0x7d7568, { flatShading: true });
   const tuftMat = tone(lambert(0x2f5a3a, { side: T.DoubleSide }), 0x7d9450, 0x2b4027);
   const asphaltMat = tone(lambert(0x1e232a, { map: surfaces.asphalt }), 0x77787a, 0x363c45);
+  asphaltMat.userData.wet = 1;
   const fencePanelMat = lambert(0x707c8a, { transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false });
   const skylineMat = basic(0x1a2533, { fog: false, depthWrite: false });
   const clutterMat = tone(lambert(0xffffff, { vertexColors: true }), 0xffffff, 0x777f8a);
@@ -595,11 +605,16 @@ export function createFreeWorld(
     return m;
   };
   /** Meshes hidden once they are wholly past the fog. */
-  const sectors: { mesh: THREE.Mesh | THREE.InstancedMesh; x: number; z: number; r: number }[] = [];
+  const sectors: { mesh: THREE.Mesh | THREE.InstancedMesh; x: number; z: number; r: number; near: number }[] = [];
   const inSector = (mesh: THREE.Mesh | THREE.InstancedMesh, bounds: THREE.Sphere | null): void => {
-    if (bounds) sectors.push({ mesh, x: bounds.center.x, z: bounds.center.z, r: bounds.radius });
+    if (bounds) sectors.push({ mesh, x: bounds.center.x, z: bounds.center.z, r: bounds.radius, near: nearOf(mesh.material as Mat) });
   };
-  const sectorOf = (x: number, z: number): number => Math.floor((x + SECTOR * 2) / SECTOR) * 100 + Math.floor((z + SECTOR * 2) / SECTOR);
+  /** Small detail is cut finer and drawn only this close: `userData.near`, in metres. */
+  const nearOf = (mat: Mat): number => (mat.userData.near as number | undefined) ?? Infinity;
+  const sectorOf = (x: number, z: number, mat: Mat): number => {
+    const size = nearOf(mat) < Infinity ? SECTOR / 2 : SECTOR;
+    return Math.floor((x + SECTOR * 3) / size) * 100 + Math.floor((z + SECTOR * 3) / size);
+  };
   const flush = (from: Map<Mat, THREE.BufferGeometry[]>, root: THREE.Object3D): void => {
     for (const [mat, parts] of from) {
       const bySector = new Map<number, THREE.BufferGeometry[]>();
@@ -607,7 +622,7 @@ export function createFreeWorld(
       const small = parts.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count), 0) < 120_000;
       for (const g of parts) {
         const at = g.attributes.position;
-        const key = small ? 0 : sectorOf(at.getX(0), at.getZ(0));
+        const key = small ? 0 : sectorOf(at.getX(0), at.getZ(0), mat);
         const list = bySector.get(key);
         if (list) list.push(g);
         else bySector.set(key, [g]);
@@ -653,7 +668,7 @@ export function createFreeWorld(
   worldRoot.add(skyRoot);
   /** Lamp pools and halos, hidden by day. */
   const nightOnly: THREE.Object3D[] = [];
-  let applyDaylight: (day: boolean) => void = () => {};
+  let applyDaylight: (day: boolean, rain?: boolean) => void = () => {};
   {
     const skyGeo = trackGeo(new T.SphereGeometry(380, 24, 12));
     const skyMat = new T.ShaderMaterial({
@@ -791,14 +806,21 @@ export function createFreeWorld(
       skyline.instanceMatrix.needsUpdate = true;
       skyRoot.add(skyline, edges);
     }
-    applyDaylight = (day: boolean) => {
+    applyDaylight = (day: boolean, rain = false) => {
       const u = skyMat.uniforms;
       u.topColor.value.setHex(day ? 0x2f6db8 : 0x02020c);
       u.midColor.value.setHex(day ? 0x79aede : 0x0a0820);
       u.horizonColor.value.setHex(day ? 0xc6d9e6 : 0x24103a);
       u.glowColor.value.setHex(day ? 0xf4ead2 : 0xd1408c);
       u.cloudColor.value.setHex(day ? 0xffffff : 0x2c1c48);
-      u.sunAmount.value = day ? 1 : 0;
+      if (day && rain) {
+        u.topColor.value.setHex(0x59646f);
+        u.midColor.value.setHex(0x7d8892);
+        u.horizonColor.value.setHex(0xa3acb3);
+        u.glowColor.value.setHex(0xa9b1b7);
+        u.cloudColor.value.setHex(0x8d969e);
+      }
+      u.sunAmount.value = day && !rain ? 1 : 0;
       const night = !day;
       for (const l of cityLights) l.visible = night;
       for (const t of tones) t.mat.color.copy(day ? t.day : t.night);
@@ -809,13 +831,13 @@ export function createFreeWorld(
         }
       carKit.setNight(!day);
       for (const n of nightOnly) n.visible = !day;
-      stars.visible = !day;
-      moon.visible = !day;
+      stars.visible = !day && !rain;
+      moon.visible = !day && !rain;
       skylineMat.color.setHex(day ? 0x9db4c6 : 0x160e2c);
       fillLight.intensity = day ? 0.35 : 0.14;
       bounceLight.intensity = day ? 0.2 : 0.12;
       const f = day ? fogDay : fogNight;
-      scene.fog = new T.Fog(f.color, f.near, f.far);
+      scene.fog = new T.Fog(day && rain ? 0x98a2aa : f.color, rain ? f.near * 0.7 : f.near, f.far);
     };
   }
 
@@ -996,7 +1018,6 @@ export function createFreeWorld(
   const SIGN_GREEN = "#1b6444";
   const SIGN_ACCENT = `#${opts.accent.toString(16).padStart(6, "0")}`;
   const SIGN_DARK = "#11161d";
-  const stopSignMat = makeSignMat([{ text: "STOP", size: 96 }], { bg: "#b3261e", border: "#f4f7fa" });
 
   const addSignPost = (
     x: number,
@@ -1122,6 +1143,21 @@ export function createFreeWorld(
     }
   };
 
+  const marks = createStreetMarks(T);
+  ownedWorld.push(marks);
+  const wordMat = tone(basic(0xffffff, { map: marks.paint, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0xe9e7e0, 0xa6acb4);
+  const signMat = tone(basic(0xffffff, { map: marks.signs, alphaTest: 0.5 }), 0xf2f2f0, 0xb4b9c0);
+  const stopAt = new Set(STOP_JUNCTIONS.map((j) => `${j.ix},${j.iz}`));
+  for (let ix = 0; ix < GRID_N; ix++)
+    for (let iz = 0; iz < GRID_N; iz++) {
+      if (!junctionOpen(ix, iz)) continue;
+      const [w, e, n, so] = [ix > 0 && hEdgeOpen(ix - 1, iz), hEdgeOpen(ix, iz), iz > 0 && vEdgeOpen(ix, iz - 1), vEdgeOpen(ix, iz)];
+      const x0 = CITY_LINES[ix] - (w || n || so ? ROAD_HALF : 0);
+      const x1 = CITY_LINES[ix] + (e || n || so ? ROAD_HALF : 0);
+      const z = CITY_LINES[iz];
+      ribbon([0, 0.5, 1].map((t): P3 => ({ x: x0 + (x1 - x0) * t, z, y: terrainHeight(x0 + (x1 - x0) * t, z) + ROAD_TOP })), ROAD_HALF, roadMat);
+    }
+
   for (const run of STREET_RUNS) {
     const horiz = run.axis === "h";
     const styleOf = (k: number) => Math.floor(hash(seed, run.line * 3 + (horiz ? 1 : 0), Math.floor(k / 3), 777) * 6);
@@ -1136,7 +1172,27 @@ export function createFreeWorld(
       const z = horiz ? fixed : t;
       road.push({ x, z, y: terrainHeight(x, z) + ROAD_TOP });
     }
-    ribbon(road, ROAD_HALF, roadMats[Math.floor(hash(seed, run.line, horiz ? 1 : 0, 778) * 3)]);
+    /* The surface stops at every junction, and one tile paves the middle. Two streets crossing at
+       the same height would flicker through each other. */
+    const surface = roadMats[Math.floor(hash(seed, run.line, horiz ? 1 : 0, 778) * 3)];
+    let from = a0;
+    const lay = (to: number) => {
+      if (to - from < 0.1) return;
+      const n = Math.max(1, Math.ceil((to - from) / 8));
+      const part = Array.from({ length: n + 1 }, (_, i): P3 => {
+        const t = from + ((to - from) * i) / n;
+        const x = horiz ? t : fixed;
+        const z = horiz ? fixed : t;
+        return { x, z, y: terrainHeight(x, z) + ROAD_TOP };
+      });
+      ribbon(part, ROAD_HALF, surface);
+    };
+    CITY_LINES.forEach((l, k) => {
+      if (l < a0 - 0.1 || l > a1 + 0.1 || !(horiz ? junctionOpen(k, run.line) : junctionOpen(run.line, k))) return;
+      lay(Math.min(a1, l - ROAD_HALF));
+      from = Math.max(from, l + ROAD_HALF);
+    });
+    lay(a1);
     /* Each three-block stretch has its own character: a green bike lane everywhere, then bus
        lanes, a brick median, lit kerbs, lanterns overhead or light gates. */
     for (let k = run.from; k <= run.to; k++) {
@@ -1150,6 +1206,30 @@ export function createFreeWorld(
         const z = horiz ? fixed + lat : s;
         return { x, z, y: terrainHeight(x, z) + y };
       };
+      /* Lane words, and a sign at the curb, for each direction of travel. */
+      const long = s1 - s0;
+      for (const side of [-1, 1]) {
+        const go = horiz ? side : -side;
+        const [dx, dz] = horiz ? [go, 0] : [0, go];
+        const spot = (t: number, lat: number, y: number) => at(go > 0 ? s0 + t : s1 - t, lat, y);
+        const write = (what: Word, t: number, lat: number, w: number, l: number) => {
+          const p = spot(t, lat * side, ROAD_TOP + 0.02);
+          queue(wordMat, marks.word(what, p.x, p.y, p.z, dx, dz, w, l));
+        };
+        write("rider", 6, 6.7, 1.5, 3.4);
+        write("bike", long * 0.56, 6.7, 1.7, 3.4);
+        const end = go > 0 ? k + 1 : k;
+        const meets = cut(end) > 0;
+        const stops = meets && stopAt.has(horiz ? `${end},${own}` : `${own},${end}`);
+        if (kind === 1) for (const t of [7, long * 0.6]) write("bus", t, 3.2, 2.5, 5.4);
+        else if (kind !== 2) write("speed", 8, 3.2, 1.5, 3);
+        if (stops) write("stop", long - 4, 3.2, 2.5, 3.4);
+        else if (meets) write((["ahead", "aheadLeft", "aheadRight"] as const)[Math.floor(hash(seed, k, own, side + 781) * 3)], long - 5, 3.2, 1.7, 4.2);
+        const sign = spot(11, side * (ROAD_HALF + 0.55), WALK_TOP);
+        const plates: Plate[] = kind === 1 ? ["bus"] : ["speed", "bike", "parking", "walk"];
+        batchBox(poleMat, 0.06, 2.5, 0.06, sign.x, sign.y + 1.25, sign.z);
+        for (const g of marks.plate(plates[Math.floor(hash(seed, k, own, side + 783) * plates.length)], sign.x, sign.y + 2.35, sign.z, -dx, -dz)) queue(signMat, g);
+      }
       const strip = Array.from({ length: 9 }, (_, i) => at(s0 + ((s1 - s0) * i) / 8, 0, ROAD_TOP));
       for (const lat of [-6.7, 6.7]) ribbon(strip, 1.22, bikeLaneMat, 0.007, false, lat);
       const c1 = NEON[(run.line + (horiz ? 0 : 3) + Math.floor(k / 3)) % NEON.length];
@@ -1472,13 +1552,28 @@ export function createFreeWorld(
         }
       }
     }
+    /* Street names on two corners of every junction, above the signal pole or stop sign. */
+    const names = (j: { ix: number; iz: number }, x: number, y: number, z: number): void => {
+      for (const g of [...marks.blade(j.iz, x, y, z, "x"), ...marks.blade(21 + j.ix, x, y + 0.36, z, "z")]) queue(signMat, g);
+    };
+    for (const j of SIGNAL_JUNCTIONS) for (const s of [-1, 1]) names(j, j.x + s * off, terrainHeight(j.x + s * off, j.z + s * off) + 3.5, j.z + s * off);
     for (const j of STOP_JUNCTIONS) {
-      for (const [ox, oz] of [[off, off], [-off, -off]] as [number, number][]) {
-        const px = j.x + ox;
-        const pz = j.z + oz;
+      /* One for each street that arrives, on its right, facing whoever has to stop. */
+      const arms: [boolean, number, number, number, number][] = [
+        [vEdgeOpen(j.ix, j.iz), 1, 1, 0, 1],
+        [j.iz > 0 && vEdgeOpen(j.ix, j.iz - 1), -1, -1, 0, -1],
+        [j.ix > 0 && hEdgeOpen(j.ix - 1, j.iz), -1, 1, -1, 0],
+        [hEdgeOpen(j.ix, j.iz), 1, -1, 1, 0],
+      ];
+      for (const [open, ox, oz, nx, nz] of arms) {
+        const px = j.x + ox * off;
+        const pz = j.z + oz * off;
         const base = terrainHeight(px, pz);
-        batchBox(poleMat, 0.09, 2.8, 0.09, px, base + 1.4, pz);
-        batchBox(stopSignMat, 0.78, 0.78, 0.07, px, base + 3.0, pz, 0, 0, Math.PI / 4);
+        const named = ox === oz;
+        if (!open && !named) continue;
+        batchBox(poleMat, 0.09, named ? 4.3 : 3.2, 0.09, px, base + (named ? 2.15 : 1.6), pz);
+        if (open) for (const g of marks.plate("stop", px, base + 2.75, pz, nx, nz)) queue(signMat, g);
+        if (named) names(j, px, base + 3.5, pz);
       }
     }
     /* Street lamps at the corners of every open junction, staggered NE / SW. */
@@ -2006,7 +2101,7 @@ export function createFreeWorld(
     const bySector = new Map<number, number[]>();
     const small = list.length * ((geo.index ?? geo.attributes.position).count / 3) < 20_000;
     list.forEach((m, i) => {
-      const key = small ? 0 : sectorOf(m.elements[12], m.elements[14]);
+      const key = small ? 0 : sectorOf(m.elements[12], m.elements[14], mat);
       const at = bySector.get(key);
       if (at) at.push(i);
       else bySector.set(key, [i]);
@@ -2047,10 +2142,14 @@ export function createFreeWorld(
   flush(bins, staticRoot);
   flush(ribbonBins, staticRoot);
   instanced(winLitMarks, winLitMat, unitBox);
+  const forest: { kind: TreeKind; bark: THREE.InstancedMesh[]; leaves: THREE.InstancedMesh[] }[] = [];
   for (const k of TREE_KINDS) {
     if (!treeMarks[k].length) continue;
-    instanced(treeMarks[k], treeKit.bark, treeKit.parts[k].bark);
-    instanced(treeMarks[k], treeKit.leaves, treeKit.parts[k].leaves);
+    forest.push({
+      kind: k,
+      bark: instanced(treeMarks[k], treeKit.bark, treeKit.parts[k].bark),
+      leaves: instanced(treeMarks[k], treeKit.leaves, treeKit.parts[k].leaves),
+    });
   }
   const flat = trackGeo(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
   const softMat = basic(0x000000, { map: surfaces.soft, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -2079,7 +2178,7 @@ export function createFreeWorld(
 
   /* ---------------------------------------------------------------- traffic */
   const bikeFleet = createBikeFleet(T, worldRoot, npcBuilds.map((choices) => ({ choices })), BIKE_SLOTS);
-  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true), bikes: { fleet: bikeFleet, designs: npcBuilds.length } }, seed);
+  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true), wreck: carKit.wreck, wreckRoot: worldRoot, bikes: { fleet: bikeFleet, designs: npcBuilds.length } }, seed);
   const minimapCache: MinimapData = minimapData();
 
   /* ---------------------------------------------------------------- streamed local detail with fast-ride look-ahead */
@@ -2167,12 +2266,23 @@ export function createFreeWorld(
   };
   let streamCx = 9999;
   let streamCz = 9999;
+  /** Blocks waiting to be furnished, one a frame. Crossing a street needs up to seven at once,
+      and building them together was a visible stall in the middle of every junction. */
+  const waiting: { key: number; bx: number; bz: number; d: number }[] = [];
+  const furnish = (all = false): void => {
+    do {
+      const next = waiting.shift();
+      if (!next) return;
+      if (!detailChunks.has(next.key)) detailChunks.set(next.key, buildDetail(next.bx, next.bz));
+    } while (all);
+  };
   const detailR = high ? DETAIL_RADIUS : 2;
   const ensureDetail = (cx: number, cz: number): void => {
     if (cx === streamCx && cz === streamCz) return;
     streamCx = cx;
     streamCz = cz;
     const want = new Set<number>();
+    waiting.length = 0;
     for (let dbx = -detailR; dbx <= detailR; dbx++) {
       for (let dbz = -detailR; dbz <= detailR; dbz++) {
         const bx = cx + dbx;
@@ -2180,9 +2290,10 @@ export function createFreeWorld(
         if (bx < 0 || bx >= BLOCKS || bz < 0 || bz >= BLOCKS) continue;
         const key = bx * 100 + bz;
         want.add(key);
-        if (!detailChunks.has(key)) detailChunks.set(key, buildDetail(bx, bz));
+        if (!detailChunks.has(key)) waiting.push({ key, bx, bz, d: Math.hypot(dbx, dbz) });
       }
     }
+    waiting.sort((a, b) => a.d - b.d);
     for (const [key, c] of detailChunks) {
       if (want.has(key)) continue;
       chunksRoot.remove(c.root);
@@ -2192,6 +2303,7 @@ export function createFreeWorld(
     }
   };
   ensureDetail(clamp(blockIndex(SPAWN.x), 0, BLOCKS - 1), clamp(blockIndex(SPAWN.z), 0, BLOCKS - 1));
+  furnish(true);
 
   /* ---------------------------------------------------------------- runtime API */
   const outOfBoundsFn = (x: number, z: number) => outOfBounds(x, z);
@@ -2234,8 +2346,9 @@ export function createFreeWorld(
     const tbx = clamp(blockIndex(lx), 0, BLOCKS - 1);
     const tbz = clamp(blockIndex(lz), 0, BLOCKS - 1);
     ensureDetail(clamp(tbx, pbx - 2, pbx + 2), clamp(tbz, pbz - 2, pbz + 2));
+    furnish();
     const reach = (scene.fog as THREE.Fog | null)?.far ?? 430;
-    for (const q of sectors) q.mesh.visible = Math.hypot(q.x - px, q.z - pz) - q.r < reach;
+    for (const q of sectors) q.mesh.visible = Math.hypot(q.x - px, q.z - pz) - q.r < Math.min(reach, q.near);
     traffic.step(now, px, pz);
     cityTime.value = now;
     trains.step(dt);
@@ -2266,7 +2379,32 @@ export function createFreeWorld(
 
   applyDaylight(false);
 
+  const stumps: { o: Obstacle; h: number | undefined }[] = [];
+  const fellTree = (o: Obstacle): FelledTree | null => {
+    if (stumps.some((q) => q.o === o)) return null;
+    const m = new T.Matrix4();
+    for (const f of forest) {
+      let found: Matrix4 | null = null;
+      for (const im of [...f.bark, ...f.leaves])
+        for (let i = 0; i < im.count; i++) {
+          im.getMatrixAt(i, m);
+          if (Math.hypot(m.elements[12] - o.x, m.elements[14] - o.z) > 0.12) continue;
+          if (m.elements[0] === 0 && m.elements[2] === 0) continue;
+          found ??= m.clone();
+          im.setMatrixAt(i, m.scale(new T.Vector3(0, 0, 0)));
+          im.instanceMatrix.needsUpdate = true;
+        }
+      if (!found) continue;
+      /* Only the stump is left to hit. */
+      stumps.push({ o, h: o.h });
+      o.h = 0.4;
+      return { matrix: found, bark: treeKit.parts[f.kind].bark, leaves: treeKit.parts[f.kind].leaves, barkMat: treeKit.bark, leafMat: treeKit.leaves };
+    }
+    return null;
+  };
+
   const dispose = (): void => {
+    for (const q of stumps) q.o.h = q.h;
     for (const c of detailChunks.values()) {
       chunksRoot.remove(c.root);
       for (const m of c.meshes) m.dispose();
@@ -2302,6 +2440,8 @@ export function createFreeWorld(
     inWater: inWaterFn,
     outOfBounds: outOfBoundsFn,
     knock: (id) => traffic.knock(id),
+    ram: (...hit) => traffic.ram(...hit),
+    fellTree,
     setGold: (on) => {
       carKit.setGold(on);
       people.setGold(on);
@@ -2316,7 +2456,7 @@ export function createFreeWorld(
     obstaclesNear,
     trafficNear: (x, z, r) => traffic.near(x, z, r),
     setTrafficDensity: (scale) => traffic.setDensity(scale),
-    setDaylight: (day: boolean) => applyDaylight(day),
+    setDaylight: (day: boolean, rain?: boolean) => applyDaylight(day, rain),
     districtAt,
     dispose,
   };

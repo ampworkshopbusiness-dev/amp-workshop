@@ -1,3 +1,4 @@
+import { dent } from "../damage";
 import type * as THREE from "three";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -446,12 +447,14 @@ export interface CarLights {
 export interface CarFleet {
   begin(): void;
   /** `near` cars get wheels and lamps; far ones are a few pixels tall and do without. */
-  add(car: CarPose, lights: CarLights | null, near: boolean): void;
+  add(car: CarPose, lights: CarLights | null, near: boolean, bare?: boolean): void;
   end(): void;
 }
 
 export interface CarKit {
   fleet(parent: THREE.Object3D, max: number, lit: boolean): CarFleet;
+  /** One crumpled body, hit at (x, y, z) in the car's own frame. Dispose it when the car goes. */
+  wreck(variant: CarVariant, paint: THREE.Color, at: THREE.Vector3, dir: THREE.Vector3, depth: number): { body: THREE.Group; dispose(): void };
   setNight(night: boolean): void;
   /** Gold rush: every car turns to gold. */
   setGold(on: boolean): void;
@@ -553,13 +556,16 @@ export function createCarKit(
       begin() {
         for (const m of all) m.count = 0;
       },
-      add(car, lights, near) {
+      add(car, lights, near, bare = false) {
         const s = SHAPES[car.variant];
         const spec = CAR_SPEC[car.variant];
         euler.set(0, car.yaw, car.pitch);
         body.compose(pos.set(car.x, car.y, car.z), quat.setFromEuler(euler), size.set(1, 1, 1));
-        put(paint[car.variant], 0, 0, 0, 1, 1, 1, 0, car.paint);
-        put(trim[car.variant], 0, 0, 0, 1, 1, 1);
+        /* A crumpled car brings its own body. */
+        if (!bare) {
+          put(paint[car.variant], 0, 0, 0, 1, 1, 1, 0, car.paint);
+          put(trim[car.variant], 0, 0, 0, 1, 1, 1);
+        }
         if (!near) return;
         put(shade, 0, 0.05, 0, spec.len * 1.3, 1, spec.wid * 1.5);
         const half = spec.wid / 2;
@@ -596,6 +602,21 @@ export function createCarKit(
       },
     };
   };
-  return { fleet, setGold, setNight };
+  const wreck: CarKit["wreck"] = (variant, paint, at, dir, depth) => {
+    const body = new T.Group();
+    const skin = paintMat.clone();
+    skin.color.copy(paint);
+    const shapes = [dent(T, geo[variant].paint, at, dir, depth), dent(T, geo[variant].trim, at, dir, depth)];
+    body.add(new T.Mesh(shapes[0], skin), new T.Mesh(shapes[1], trimMat));
+    return {
+      body,
+      dispose() {
+        body.removeFromParent();
+        skin.dispose();
+        for (const g of shapes) g.dispose();
+      },
+    };
+  };
+  return { fleet, setGold, setNight, wreck };
 }
 

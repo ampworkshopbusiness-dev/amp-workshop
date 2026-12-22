@@ -7,8 +7,6 @@ html:not([data-theme="light"]) body { background: #070b13; }
 :root { --move: cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 /* ---- the room: the skyline steps back so nothing is read over lit windows ---- */
-html body .city-bg { opacity: 0.32; }
-html body .city-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, var(--bg, #070b13) 78%); }
 
 /* ---- type ------------------------------------------------------------------- */
 html body .awsh-main .t-page, html body .awsh-main .t-h1 { background: none; color: var(--text); -webkit-text-fill-color: currentColor; font-family: var(--font-head); font-weight: 700; letter-spacing: -0.015em; line-height: 0.98; text-wrap: balance; }
@@ -85,11 +83,11 @@ html body .awsh-main .home > .page > h2 { margin: 0 0 28px; }
 .home-note a { color: inherit; text-underline-offset: 4px; }
 .home-areas ul { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 56px; }
 .home-areas li { break-inside: avoid; border-top: 1px solid var(--line); }
-.home-areas a { display: grid; gap: 2px; padding: 16px 0; color: var(--text); text-decoration: none; transition: padding 320ms var(--move); }
+.home-areas li a { display: grid; gap: 2px; padding: 16px 0; color: var(--text); text-decoration: none; transition: padding 320ms var(--move); }
 .home-areas strong { font-family: var(--font-head); font-size: 28px; line-height: 1.05; transition: color 200ms; }
 .home-areas span { color: var(--muted); font-size: 15px; }
-.home-areas a:hover { padding-left: 14px; }
-.home-areas a:hover strong { color: var(--accent-hi); }
+.home-areas li a:hover { padding-left: 14px; }
+.home-areas li a:hover strong { color: var(--accent-hi); }
 .home-garage { min-height: 460px; }
 .home-wont div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
 .home-wont p { margin: 0; color: var(--text-2); line-height: 1.55; }

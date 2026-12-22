@@ -3,7 +3,7 @@ import { MAX_LEVEL, MEMBER_BUFF, POWERS, POWER_SPOTS, createPowerups } from "../
 import { createDaily, dailyPlan, type DailyKind } from "../../src/ride/city/daily";
 import { FLOW_LINGER_S, FLOW_MAX, createFlow } from "../../src/ride/flow";
 import { NO_STATS, mergeStats, levelOf, worthOf } from "../../src/config/rating";
-import { FRAME_SCALE, TAIL_REACH, TAIL_ROOT, TAIL_TIP, UB_REAR_X, UB_WHEEL_Y, tailBend } from "../../src/components/labs/ultraBee";
+import { FRAME_SCALE, TAIL_REACH, TAIL_ROOT, TAIL_TIP, UB_REAR_X, UB_WHEEL_Y, tailBend, wheelieLook } from "../../src/components/labs/ultraBee";
 
 let bad = 0;
 const ok = (pass: boolean, what: string) => {
@@ -84,7 +84,8 @@ ok(mergeStats({ lapS: 120, topMph: 30 }, { lapS: 100, topMph: 20 }).lapS === 100
 /* The fender tip lands on the road all through the red zone. */
 {
   const worst = Math.max(
-    ...[1.05, 1.1, 1.15, 1.22].map((p) => {
+    ...[1.05, 1.1, 1.15, 1.22].map((angle) => {
+      const p = wheelieLook(angle);
       const a = p + tailBend(p, 0);
       const root = UB_WHEEL_Y + FRAME_SCALE * ((TAIL_ROOT[0] - UB_REAR_X) * Math.sin(p) + (TAIL_ROOT[1] - UB_WHEEL_Y) * Math.cos(p));
       return Math.abs(root + FRAME_SCALE * (TAIL_TIP[0] * TAIL_REACH * Math.sin(a) + TAIL_TIP[1] * Math.cos(a)));

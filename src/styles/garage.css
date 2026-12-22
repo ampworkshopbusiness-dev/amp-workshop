@@ -4,7 +4,7 @@
 
 /* ---- the garage ------------------------------------------------------------ */
 html.in-garage { overflow: hidden; }
-html.in-garage body > :not(#root), html.in-garage .city-bg, html.in-garage .awsh-header, html.in-garage .awsh-footer { visibility: hidden; }
+html.in-garage body > :not(#root), html.in-garage .city3d, html.in-garage .awsh-header, html.in-garage .awsh-footer { visibility: hidden; }
 .gar {
   --glass: rgba(9, 13, 21, 0.72);
   --hair: rgba(255, 255, 255, 0.1);
@@ -212,3 +212,6 @@ html[data-motion="off"] :is(.gar-panel, .door *) { animation: none; }
   .gar-vital b { font-size: 26px; }
   .gar-vital:nth-child(4) b { font-size: 20px; }
 }
+
+/* On a phone the garage keeps its sound button in this corner. */
+@media (max-width: 760px) { .gar .emoto3d-swap { top: 104px; } }

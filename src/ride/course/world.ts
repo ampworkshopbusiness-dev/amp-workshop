@@ -183,6 +183,8 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   root.add(track);
 
   /* Wooden take-off faces with a yellow lip and closed-in sides. */
+  dirtMat.userData.wet = 0.8;
+  (ground.material as THREE.Material).userData.wet = 0.25;
   const woodMat = lambert(0xffffff, { map: plankTex, side: T.DoubleSide });
   const sideMat = lambert(0x5b412a, { side: T.DoubleSide });
   const lipMat = lambert(0xf2c230, { side: T.DoubleSide });
@@ -499,9 +501,10 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
     }
     skyGeo.setAttribute("color", new T.BufferAttribute(out, 3));
   };
-  const setDaylight = (day: boolean) => {
-    paintSky(day ? 0xdce9f2 : 0x1a2436, day ? 0x3f7fc0 : 0x05080f);
-    scene.fog = new T.Fog(day ? 0xcfdfe9 : 0x121a28, day ? 90 : 70, day ? 420 : 300);
+  const setDaylight = (day: boolean, rain = false) => {
+    const grey = day && rain;
+    paintSky(grey ? 0xa3acb3 : day ? 0xdce9f2 : 0x1a2436, grey ? 0x5b6671 : day ? 0x3f7fc0 : 0x05080f);
+    scene.fog = new T.Fog(grey ? 0x98a2aa : day ? 0xcfdfe9 : 0x121a28, day ? 90 : 70, day ? 420 : 300);
     for (const l of floods) l.intensity = day ? 0 : 1.05;
   };
   setDaylight(false);

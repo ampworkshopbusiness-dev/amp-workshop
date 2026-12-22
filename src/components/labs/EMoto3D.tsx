@@ -19,7 +19,7 @@
  * parts, cooling adds visible fans, aero adds wheel discs on both wheels.
  *
  * Aero + weight reduction rule: weight reduction removes the STOCK removable
- * parts (fork guards and tail tip, then shrouds and number plate, then fenders);
+ * parts (fork guards and tail tip, then shrouds, then fenders);
  * aero is a recessed disc insert on each side of both wheels, inside the rim and
  * inside the tyre width, clear of the brake rotor, sprocket, fork and swingarm (the
  * exact radii and offsets are measured with scripts/model/solve_aero_disc.py). Off
@@ -225,7 +225,7 @@ function mount(
   onSwap: { current: (s: SwapNews | null) => void },
 ): () => void {
   const high = quality === "high";
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 1.8 : 1));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2.5 : 1.5));
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -544,7 +544,7 @@ function mount(
   /** Each enabled mod changes the model itself. */
   const dress = (b: BuiltBike) => {
     /* Weight reduction: only the removable bodywork groups step aside in stages - fork guards
-       and tail tip (10), number plate and shrouds (20), fenders (30). Frame, motor, suspension,
+       (10), shrouds (20), fenders (30). Frame, motor, suspension,
        swingarm, wheels, bars and controls are never in these groups and stay visible. */
     const { fairLight, fairMedium, fairHeavy } = b;
     fairLight.visible = !(mods.weight >= 10);
@@ -1191,7 +1191,7 @@ export function EMoto3D({
         renderer = new T.WebGLRenderer({
           canvas,
           alpha: true,
-          antialias: quality === "high",
+          antialias: true,
           powerPreference: "high-performance",
         });
       } catch {

@@ -12,6 +12,9 @@ export interface SceneFrame {
   cars: { gap: number; side: number; closing: number; speed: number; big: boolean }[];
   /** Inside a tunnel. */
   covered: boolean;
+  raining: boolean;
+  /** Lightning just struck: seconds until the thunder gets here. */
+  thunder?: number | null;
   /** Metres to the nearest train, or Infinity. */
   train: number;
 }
@@ -98,6 +101,60 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
     return { pan, level, wash, osc };
   });
 
+  /* Rain: a soft wash with a brighter patter on top. */
+  const rain = gain(0, fx);
+  loop(filter("bandpass", 1500, 0.35, rain), 0.9);
+  const patter = gain(0.35, rain);
+  loop(filter("highpass", 5200, 0.5, patter), 1.2);
+  /* Under it, a low roar that swells and sinks, so it never sounds like static. */
+  const roar = gain(0.9, rain);
+  loop(filter("lowpass", 420, 0.4, roar), 0.45);
+  const swell = keep(c.createOscillator());
+  swell.frequency.value = 0.07;
+  const depth = keep(c.createGain());
+  depth.gain.value = 0.35;
+  swell.connect(depth);
+  depth.connect(roar.gain);
+  swell.start();
+  sources.push(swell);
+  let drip = 0;
+
+  /** A crack when it is close, then a long roll that rumbles away. */
+  const thunderclap = (delay: number) => {
+    const at = c.currentTime + delay;
+    const near = clamp(1.9 - delay, 0.25, 0.9);
+    const rolls: [number, number, number, number, number][] = [
+      [0, 900, 0.5 * near, 0.02, 0.5],
+      [0.05, 190, 1.1, 0.12, 2.6],
+      [0.9, 120, 0.8, 0.5, 2.8],
+      [2.1, 85, 0.55, 0.7, 3.4],
+    ];
+    for (const [late, tone, level, rise, len] of rolls) {
+      const s = c.createBufferSource();
+      s.buffer = noise;
+      s.loop = true;
+      s.playbackRate.value = 0.35 + Math.random() * 0.2;
+      const f = c.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.setValueAtTime(tone * 1.6, at + late);
+      f.frequency.exponentialRampToValueAtTime(tone * 0.5, at + late + len);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, at + late);
+      g.gain.exponentialRampToValueAtTime(level, at + late + rise);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + late + len);
+      s.connect(f);
+      f.connect(g);
+      g.connect(fx);
+      s.start(at + late, Math.random());
+      s.stop(at + late + len + 0.05);
+      s.onended = () => {
+        s.disconnect();
+        f.disconnect();
+        g.disconnect();
+      };
+    }
+  };
+
   const train = gain(0, fx);
   loop(filter("bandpass", 420, 1.6, train), 0.6);
 
@@ -179,6 +236,13 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
   return {
     step(f) {
       ease(fx.gain, 1, 0.1);
+      ease(rain.gain, f.raining ? (f.covered ? 0.035 : 0.16) : 0, 0.5);
+      if (f.thunder != null) thunderclap(f.thunder);
+      /* Single drops on metal and glass near the rider. */
+      if (f.raining && !f.covered && (drip -= f.dt) < 0) {
+        drip = 0.06 + Math.random() * 0.22;
+        grain("bandpass", 2200 + Math.random() * 3800, 0.05 + Math.random() * 0.05, 0.02);
+      }
       for (let i = 0; i < VOICES; i++) {
         const v = cars[i];
         const o = f.cars[i];

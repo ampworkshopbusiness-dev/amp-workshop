@@ -34,7 +34,9 @@ export type SoundName =
   | "servo"
   | "partOn"
   | "torque"
-  | "spring";
+  | "spring"
+  | "thud"
+  | "lift";
 
 /** The shortest gap two voices of the same kind may sit at. */
 const REPEAT: Partial<Record<SoundName, number>> = { tick: 58, tap: 70, slide: 220 };
@@ -121,6 +123,19 @@ const VOICES: Record<SoundName, Step[]> = {
     { f: 2350, d: 0.05, g: 0.3, delay: 0.44 },
     { f: 3517, d: 0.34, g: 0.12, delay: 0.45 },
     { f: 5203, d: 0.2, g: 0.06, delay: 0.45 },
+  ],
+  /* A battery landing on the bench: a low knock, the tray rattling, then the leads clicking in. */
+  thud: [
+    { f: 118, to: 44, d: 0.24, g: 0.95 },
+    { f: 700, to: 240, d: 0.09, g: 0.55, type: "noise" },
+    { f: 1180, d: 0.05, g: 0.16, type: "triangle", delay: 0.05 },
+    { f: 1640, d: 0.04, g: 0.1, type: "triangle", delay: 0.1 },
+    { f: 2100, d: 0.02, g: 0.3, type: "noise", delay: 0.26 },
+    { f: 820, to: 1240, d: 0.12, g: 0.14, delay: 0.28 },
+  ],
+  lift: [
+    { f: 260, to: 620, d: 0.2, g: 0.16, type: "triangle" },
+    { f: 900, to: 2400, d: 0.18, g: 0.16, type: "noise" },
   ],
   spring: [
     { f: 210, to: 120, d: 0.16, g: 0.3, type: "triangle" },

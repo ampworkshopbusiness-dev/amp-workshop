@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent as ReactFocusEvent } from "react";
 import { Link } from "react-router-dom";
 import { copy } from "../../data/copy";
 import { usePrefs } from "../../lib/usePrefs";
+import "../../styles/reviews.css";
 
 /**
  * The owner's reviews, as a sheet that turns a page at a time.
@@ -98,6 +99,36 @@ export function AmbientReviews({ teaser = false }: { teaser?: boolean }) {
     return () => window.clearInterval(id);
   }, [auto, pages.length, epoch]);
 
+  /* Scrolling deals the cards: they start as a tilted stack and lie flat once the section is in view. */
+  useEffect(() => {
+    const el = region.current;
+    if (!el) return;
+    if (!motionOk) {
+      el.style.removeProperty("--deal");
+      return;
+    }
+    let raf = 0;
+    const read = () => {
+      raf = 0;
+      const box = el.getBoundingClientRect();
+      const into = (innerHeight - box.top) / (innerHeight * 0.75);
+      el.style.setProperty("--deal", (1 - Math.min(1, Math.max(0, into))).toFixed(3));
+      const through = (innerHeight - box.top) / (innerHeight + box.height);
+      el.style.setProperty("--through", Math.min(1, Math.max(0, through)).toFixed(3));
+    };
+    const ask = () => {
+      raf ||= requestAnimationFrame(read);
+    };
+    read();
+    addEventListener("scroll", ask, { passive: true });
+    addEventListener("resize", ask);
+    return () => {
+      cancelAnimationFrame(raf);
+      removeEventListener("scroll", ask);
+      removeEventListener("resize", ask);
+    };
+  }, [motionOk]);
+
   /* Keep the page in range when the breakpoint changes the number of pages. */
   useEffect(() => {
     if (page > pages.length - 1) setPage(0);
@@ -166,14 +197,18 @@ export function AmbientReviews({ teaser = false }: { teaser?: boolean }) {
                 aria-label={`Reviews ${first} to ${last} of ${every.length}`}
               >
                 <ul className="hmp-quote-list">
-                  {group.map((line) => {
+                  {group.map((line, n) => {
                     const { stars, note, who } = parts(line);
                     return (
-                      <li className="hmp-quote" key={line}>
+                      <li className="hmp-quote" key={line} style={{ "--n": n - (group.length - 1) / 2, "--i": n } as CSSProperties}>
                         {/* The glyph run is the rating; the sentence after it is the rating said
                             out loud, so a reader hears a score rather than five shapes. */}
                         <span className="hmp-q-stars" aria-hidden="true">
-                          {stars}
+                          {[...stars].map((star, k) => (
+                            <i key={k} style={{ "--k": k } as CSSProperties}>
+                              {star}
+                            </i>
+                          ))}
                         </span>
                         <span className="hmp-sr">{stars.length} out of 5</span>
                         <p className="hmp-q-text">{note}</p>

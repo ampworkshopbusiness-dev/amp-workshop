@@ -694,12 +694,8 @@ export function buildBikeModel(
   tube([headTop[0] + 0.05, headTop[1] + 0.075, 0.12], [headTop[0] - 0.02, headTop[1] - 0.06, 0.11], 0.006, frameDark, frameG, 5);
   tube([headTop[0] + 0.05, headTop[1] + 0.075, -0.12], [headTop[0] - 0.02, headTop[1] - 0.06, -0.11], 0.006, frameDark, frameG, 5);
 
-  /* Black number plate and fork shrouds (stock removable parts for the mods lab). */
+  /* Fork shrouds (stock removable parts for the mods lab). */
   {
-    const hx = headBot[0] + 0.095;
-    const hy = headBot[1] + 0.1;
-    const plate = box(0.03, 0.16, 0.19, seatMat, hx, hy + 0.02, 0, fairMedium);
-    plate.rotation.z = -0.2;
     for (const z of [-0.115, 0.115]) {
       /* Slim side shrouds hugging the frame instead of a flat square plate. */
       const shroud = box(0.16, 0.2, 0.02, frameMat, headBot[0] - 0.2, headBot[1] + 0.02, z, fairMedium);
@@ -721,8 +717,6 @@ export function buildBikeModel(
     const rearTip = box(0.16, 0.02, fw * 0.9, frameMat, rearX - 0.13, fTop - 0.06, 0, fairHeavy);
     rearTip.rotation.z = 0.66;
   }
-  /* Small removable rear tail plate / reflector (fairLight). */
-  box(0.02, 0.075, 0.12, frameDark, rearX - 0.24, wheelY + wheelR + 0.13, 0, fairLight).rotation.z = -0.35;
 
   /* Forks: inverted, two crowns on long travel; single straight tube on the rigid fork. */
   const susp = new T.Group();

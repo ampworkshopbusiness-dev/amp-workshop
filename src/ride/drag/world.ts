@@ -77,6 +77,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   strip.rotation.x = -Math.PI / 2;
   strip.position.set(0, 0, mid);
   root.add(strip);
+  (strip.material as THREE.Material).userData.wet = 1;
+  sandMat.userData.wet = 0.25;
 
   /* Concrete walls with a painted band: the bands are what make the speed readable. */
   const wallTex = paint(256, 64, (g) => {
@@ -188,10 +190,11 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   root.add(sky);
-  const setDaylight = (day: boolean) => {
+  const setDaylight = (day: boolean, rain = false) => {
+    const grey = day && rain;
     const p = skyGeo.attributes.position;
-    const low = new T.Color(day ? 0xf3dcb4 : 0x1b2236);
-    const high = new T.Color(day ? 0x4a86c4 : 0x04070e);
+    const low = new T.Color(grey ? 0xa3acb3 : day ? 0xf3dcb4 : 0x1b2236);
+    const high = new T.Color(grey ? 0x5b6671 : day ? 0x4a86c4 : 0x04070e);
     const out = new Float32Array(p.count * 3);
     const c = new T.Color();
     for (let i = 0; i < p.count; i++) {

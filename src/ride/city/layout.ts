@@ -16,6 +16,8 @@
  *   street segments are closed, four rounded corners, Maple Crescent, Southbank Diagonal.
  * - Gentle hills in the Foothills (NW, +5 m) and Southbank (SE, +3.5 m).
  */
+import type { FelledTree } from "../damage";
+
 export const CHUNK_SIZE = 64;
 export const ROAD_HALF = 8;
 export const WALK_W = 2.0;
@@ -2103,6 +2105,10 @@ export interface FreeWorld {
   obstaclesNear(x: number, z: number, r: number): Obstacle[];
   /** Tip over one of the city's e-bikes. */
   knock?(id: number): void;
+  /** The rider hit a car: shove it, crumple it. False when there is no such car. */
+  ram?(id: number, x: number, z: number, dx: number, dz: number, speed: number): boolean;
+  /** Take the tree at this spot out of the forest, so it can be drawn snapping in two. */
+  fellTree?(o: Obstacle): FelledTree | null;
   /** Gold rush: cars and people turn to gold and break when the bike hits them. */
   setGold?(on: boolean): void;
   smash?(id: number, px: number, pz: number): void;
@@ -2112,7 +2118,7 @@ export interface FreeWorld {
   /** Scale the moving population 0..1: actors in front of the player are never hidden. */
   setTrafficDensity(scale: number): void;
   /** Switch the sky between the default night look and a readable day look. */
-  setDaylight(day: boolean): void;
+  setDaylight(day: boolean, rain?: boolean): void;
   districtAt(x: number, z: number): string;
   dispose(): void;
 }
