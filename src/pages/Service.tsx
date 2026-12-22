@@ -245,7 +245,7 @@ export function Service() {
             );
           })()}
           <p className="muted rd-costs-note">
-            Paid by {s.payment}.
+            Paid by {s.payment}.{" "}
             {copy.service.memberDiscount}{" "}
             <Link to="/passes" className="rd-link">
               {copy.service.memberDiscountCta}

@@ -2072,25 +2072,29 @@ function Ride({
           <div className="ride-hud ride-hud-top">
             <div className="ride-hud-left">
               <div className="ride-card ride-build">
-                <span className="ride-kicker">Ride your setup · simulation prototype</span>
                 <strong>{spec.motorLabel}</strong>
-                <span>{spec.controllerLabel}</span>
-                <span>{spec.packLabel}</span>
                 <span className="ride-lab-top">
-                  Lab top speed {spec.topSpeedMph.toFixed(1)} mph · {spec.weightLb} lb rider
+                  {spec.topSpeedMph.toFixed(1)}
+                  {words.topSpeedTail}
                 </span>
-                {isCourse ? null : (
-                  <span className="ride-city" aria-live="off">
-                    City: {traffic.cars} cars · {traffic.cyclists} cyclists · {traffic.peds} people
+                <details className="ride-details">
+                  <summary>{words.detailsCta}</summary>
+                  <span>{spec.controllerLabel}</span>
+                  <span>{spec.packLabel}</span>
+                  <span>{spec.weightLb} lb rider</span>
+                  {isCourse ? null : (
+                    <span className="ride-city" aria-live="off">
+                      City: {traffic.cars} cars, {traffic.cyclists} cyclists, {traffic.peds} people
+                    </span>
+                  )}
+                  <span className="ride-credit">
+                    Bike model:{" "}
+                    <a href="https://skfb.ly/pNRnI" target="_blank" rel="noopener noreferrer">
+                      &ldquo;Electric off-road dirt bike&rdquo; by Macai140
+                    </a>
+                    , CC BY 4.0. Split, simplified, recolored, new running gear.
                   </span>
-                )}
-                <span className="ride-credit">
-                  Bike model:{" "}
-                  <a href="https://skfb.ly/pNRnI" target="_blank" rel="noopener noreferrer">
-                    &ldquo;Electric off-road dirt bike&rdquo; by Macai140
-                  </a>
-                  , CC BY 4.0. Split, simplified, recolored, new running gear.
-                </span>
+                </details>
               </div>
               {isCourse ? null : <div className="ride-objectives" aria-label="Objectives">
                 <span className="ride-obj-head">Objectives</span>
@@ -2127,7 +2131,7 @@ function Ride({
                 aria-expanded={optionsOpen}
                 aria-controls="ride-options"
               >
-                Options{optionsDirty ? " ·" : ""} ▾
+                Options{optionsDirty ? <i className="ride-dot" aria-label="changed" /> : null}
               </button>
               {isCourse ? (
                 <button type="button" className="ride-btn" onClick={() => (restartRef.current = true)}>
@@ -2141,7 +2145,7 @@ function Ride({
                   aria-expanded={sandboxOpen}
                   aria-controls="ride-sandbox"
                 >
-                  Sandbox{sandboxDirty ? " ·" : ""} ▾
+                  Sandbox{sandboxDirty ? <i className="ride-dot" aria-label="changed" /> : null}
                 </button>
               )}
               <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>
@@ -2412,7 +2416,7 @@ function Ride({
             </div>
           )}
 
-          <p className="ride-disclaimer">Simulation prototype - not real riding guidance.</p>
+          <p className="ride-disclaimer">{words.disclaimer}</p>
 
           <div className="ride-wind" aria-hidden="true">
             {[-90, -60, -30, 0, 30, 60, 90, 120, 150, 180, 210, 240].map((a) => (

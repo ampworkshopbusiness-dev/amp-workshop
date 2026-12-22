@@ -342,7 +342,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
     {
       label: pack.name
         ? `${pack.name} · ${pack.ampHours.toFixed(1)}Ah (${pack.volts}V-class)`
-        : `${nomV}V ${pack.ampHours.toFixed(1)}Ah pack (${pack.volts}V-class)`,
+        : `${Number(nomV.toFixed(1))}V ${pack.ampHours.toFixed(1)}Ah pack (${pack.volts}V-class)`,
       usd: pack.priceUsd,
       note: packNote,
     },

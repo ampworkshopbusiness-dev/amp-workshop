@@ -16,6 +16,7 @@ import {
   batteryPacks,
   type BatteryPack,
 } from "../../data/builds";
+import { MemberBar, MemberLock } from "../money/MemberBar";
 import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
 import { packOf } from "../../data/packs";
@@ -99,6 +100,47 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
  * explanation live in a sibling "More details" disclosure so opening it never changes
  * the selected part. Compatibility warnings stay outside this component, always shown.
  */
+/**
+ * A row of finishes to tap. Free ones are plain buttons; members-only ones wear the gold
+ * lock and open the membership page, so nothing on the list is a dead end.
+ */
+function LookPick({
+  label,
+  hint,
+  items,
+  value,
+  unlocked,
+  onPick,
+}: {
+  label: string;
+  hint: string;
+  items: { id: string; label: string; member?: boolean }[];
+  value: string;
+  unlocked: boolean;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <fieldset className="look-pick">
+      <legend className="lab-fieldgroup-label">{label}</legend>
+      <p className="look-pick-hint">{hint}</p>
+      <div className="look-pick-row">
+        {items.map((o) =>
+          o.member && !unlocked ? (
+            <Link key={o.id} to="/passes" className="look-chip is-member" aria-label={`${o.label}, ${copy.labs.build.panel.looks.memberTail}`}>
+              <MemberLock size={13} />
+              {o.label}
+            </Link>
+          ) : (
+            <button key={o.id} type="button" className="look-chip" aria-pressed={o.id === value} onClick={() => onPick(o.id)}>
+              {o.label}
+            </button>
+          ),
+        )}
+      </div>
+    </fieldset>
+  );
+}
+
 function Pick({
   label,
   items,
@@ -1044,7 +1086,7 @@ export function BuildLab() {
             />
             {unlocked ? (
               <Pick
-                label="Frame colour"
+                label={p.frameColorLockLabel}
                 items={bikeColors.map((c) => ({ id: c.id, label: c.label }))}
                 value={colorId}
                 onPick={setColorId}
@@ -1052,16 +1094,7 @@ export function BuildLab() {
                 hint="Illustrative finishes for the frame, forks and body parts."
               />
             ) : (
-              <div className="lab-fieldgroup">
-                <div className="lab-slider-top">
-                  <span className="t-kicker lab-fieldgroup-label">{p.frameColorLockLabel}</span>
-                  <span className="chip">{p.chip}</span>
-                </div>
-                <p className="muted lab-setnote">{p.frameColorLocked}</p>
-                <Link to="/passes" className="btn btn-ghost">
-                  {p.frameColorLockedCta}
-                </Link>
-              </div>
+              <MemberBar title={p.frameColorLockLabel} note={p.frameColorLocked} cta={p.looks.unlockCta} />
             )}
             {kit.kind === "mid" ? (
               <Pick
@@ -1098,30 +1131,23 @@ export function BuildLab() {
             {COSMETIC_KEYS.map((key) => {
               /* Brakes sit with the running gear above. */
               if (key === "brakeId" || (key === "lensId" && looks.lightId !== "baja")) return null;
-              const list = COSMETIC_LISTS[key];
               return (
-                <Pick
+                <LookPick
                   key={key}
                   label={p.looks.labels[key]}
-                  items={list.map((o) => ({
-                    id: o.id,
-                    label: o.member && !unlocked ? `${o.label} ${p.looks.memberTail}` : o.label,
-                    disabled: !!o.member && !unlocked,
-                  }))}
+                  hint={p.looks.hints[key]}
+                  items={COSMETIC_LISTS[key]}
                   value={looks[key]}
+                  unlocked={unlocked}
                   onPick={(id) => {
                     setLook[key](id);
                     setRigHighlight(null);
                   }}
-                  accent={FRAME}
-                  hint={p.looks.hints[key]}
                 />
               );
             })}
             {unlocked ? null : (
-              <Link to="/passes" className="btn btn-ghost">
-                {p.looks.unlockCta}
-              </Link>
+              <MemberBar title={p.looks.unlockTitle} note={p.looks.unlockNote} cta={p.looks.unlockCta} />
             )}
           </Group>
 

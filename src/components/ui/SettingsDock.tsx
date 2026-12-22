@@ -106,9 +106,9 @@ export function SettingsDock() {
         >
           <Group
             title="Accent"
-            note="Pick the highlight colour for buttons, links, focus rings and borders. Backgrounds and panels stay neutral so it stands out. High contrast also makes text, borders and panels stronger."
+            note="Pick the highlight color for buttons, links, focus rings and borders. Backgrounds and panels stay neutral so it stands out. High contrast also makes text, borders and panels stronger."
           >
-            <div className="awsh-choices awsh-accents" role="group" aria-label="Accent colour">
+            <div className="awsh-choices awsh-accents" role="group" aria-label="Accent color">
               {ACCENTS.map((a) => (
                 <button
                   key={a.id}

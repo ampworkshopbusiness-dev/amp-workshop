@@ -360,6 +360,9 @@ export const copy = {
       againCta: "Ride again",
       restartCta: "Restart",
       restartKey: "restart the lap",
+      topSpeedTail: " mph top speed",
+      detailsCta: "Build details",
+      disclaimer: "Simulation prototype, not real riding guidance",
     },
     h1: "Simulation",
     lead:
@@ -840,14 +843,17 @@ export const copy = {
         retiredFrameBefore: "This saved build used the ",
         retiredFrameAfter:
           " frame. That frame is no longer offered, so the bike now uses the Dirt / e-moto frame. Your other saved parts are kept, and your saved build is not overwritten until you save.",
-        frameColorLockLabel: "Frame colour",
-        frameColorLocked: "Frame colour is members-only. This bike uses the default finish.",
+        frameColorLockLabel: "Frame color",
+        frameColorLocked: "More finishes for the frame, fork and body.",
         frameColorLockedCta: "See membership",
         looks: {
           title: "Looks",
           note: "These change how the bike looks, never its numbers.",
-          memberTail: "(members)",
-          unlockCta: "Unlock every finish",
+          /** Read out after a locked finish, where the eye sees a gold lock. */
+          memberTail: "members only",
+          unlockTitle: "Unlock every finish",
+          unlockNote: "Lens colors, printed plates, seat covers and carbon fiber.",
+          unlockCta: "See membership",
           labels: {
             lightId: "Headlight",
             lensId: "Lens color",
@@ -1478,7 +1484,7 @@ export const copy = {
     rulesTitle: "Good to know",
     rules: [
       "Parts are extra on free-labor rewards.",
-      "A stamp reward cancels labour. The membership discount lowers the visit fee. A job can use both.",
+      "A stamp reward cancels labor. The membership discount lowers the visit fee. A job can use both.",
       "The shop adds stamps and confirms rewards from its private panel.",
     ],
     historyTitle: "Card history",
@@ -1516,7 +1522,7 @@ export const copy = {
      * neither one cancels the other. This sentence has to keep agreeing with the second entry of
      * `rules` above, because `/passes` is where someone decides what the card is worth.
      */
-    previewStackNote: "Stamp rewards cancel labour and the membership discount lowers the visit fee, so one job can use both.",
+    previewStackNote: "Stamp rewards cancel labor and the membership discount lowers the visit fee, so one job can use both.",
     rewards: {
       free: {
         two: "5% off labor",
@@ -1958,7 +1964,7 @@ export const copy = {
     timeLabel: "Time",
     partsLabel: "Parts",
     suspectsNote:
-      "Money is parts only, no labour. This order is where the troubleshooter starts, not where it ends.",
+      "Money is parts only, no labor. This order is where the troubleshooter starts, not where it ends.",
     /** Split around the check count, which the resolved flow decides. */
     handoffTitle: "Have the troubleshooter ask",
     handoffBefore: "This page holds the write-up. The troubleshooter asks the",
@@ -2640,7 +2646,7 @@ export const copy = {
           p: [
             "The membership renews automatically - monthly or yearly - and keeps renewing until you cancel. Charging happens through Stripe; this site never sees a card number.",
             "Cancel from your account page and the plan stops at the end of the period you already paid for. You keep access until then, and nothing else is charged.",
-            "The visit-fee discount applies while a membership is running: 10% on monthly and 15% on yearly. It reduces the visit fee only - never labour, never parts. Stamp-card rewards cancel labour minutes instead, which is why one job can use both.",
+            "The visit-fee discount applies while a membership is running: 10% on monthly and 15% on yearly. It reduces the visit fee only - never labor, never parts. Stamp-card rewards cancel labor minutes instead, which is why one job can use both.",
           ],
         },
         {

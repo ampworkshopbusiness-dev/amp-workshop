@@ -205,7 +205,7 @@ export function PlanCards({
               ) : (
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn member-btn"
                   /* No consent tick, no checkout. The server asks for the same record, so a
                      browser that skips this cannot be talked into a subscription either. */
                   disabled={configured !== true || busyPlan !== null || !plan || !agreed}
