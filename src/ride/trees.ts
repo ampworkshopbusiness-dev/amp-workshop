@@ -167,8 +167,8 @@ function broadleaf(T: Three, seed: number, o: { trunk: number; crown: V3; radius
   const leaf = new Mesher();
   const bark: V3 = [0.36, 0.28, 0.21];
   const bend: V3 = [(r() - 0.5) * 0.4, o.trunk, (r() - 0.5) * 0.4];
-  wood.limb([0, -0.2, 0], [bend[0] * 0.4, o.trunk * 0.18, bend[2] * 0.4], 0.34, 0.21, 7, bark);
-  wood.limb([bend[0] * 0.4, o.trunk * 0.18, bend[2] * 0.4], bend, 0.21, 0.15, 7, bark);
+  wood.limb([0, -0.2, 0], [bend[0] * 0.4, o.trunk * 0.18, bend[2] * 0.4], 0.25, 0.16, 7, bark);
+  wood.limb([bend[0] * 0.4, o.trunk * 0.18, bend[2] * 0.4], bend, 0.16, 0.12, 7, bark);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + r();
     const from = add([0, 0, 0], bend, 0.78 + r() * 0.22);

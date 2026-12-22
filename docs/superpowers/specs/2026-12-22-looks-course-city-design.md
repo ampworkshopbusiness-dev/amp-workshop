@@ -34,3 +34,12 @@ Give riders more to customize, give members more to unlock, and make the ride wo
 - Brakes are a choice in the build lab: 2-piston or 4-piston calipers, 203 or 220 mm rotors.
   Stronger brakes stop harder in the ride. That strength is a game setting, not a measurement,
   and brakes carry no price because none has been sourced.
+
+## City, as built
+- Walls, roads, sidewalks, grass, clouds and reflections are drawn on small canvases when the ride
+  opens (`src/ride/city/surfaces.ts`). Nothing new is downloaded.
+- Cars are modeled in `src/ride/city/cars.ts` and drawn as instances, shared by traffic and the
+  parking lots. Brake lights and turn signals follow what the driver is actually doing.
+- Each driver has a temper that sets speed, following distance and pull-away. The no-overlap rule
+  and the merge rule in `traffic.ts` are unchanged; `scripts/city/audit_traffic.ts` still proves them.
+- The city has separate day and night colors (`tone` in `freeRoam.ts`), and rooms light up at night.

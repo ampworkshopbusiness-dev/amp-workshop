@@ -1829,8 +1829,9 @@ function Ride({
         const day = sb.time === "day";
         if (day !== appliedDay) {
           appliedDay = day;
-          hemi.intensity = day ? 2.5 : 1.75;
-          sun.intensity = day ? 2.5 : 1.85;
+          hemi.intensity = 1.75;
+          sun.intensity = day ? 3.2 : 1.85;
+          sun.color.setHex(day ? 0xfff0d9 : 0xffffff);
           scene.background = new T.Color(day ? 0x7fa8cc : 0x0a1016);
           scene.fog = new T.Fog(day ? 0x8fb2d2 : 0x0a1016, day ? 160 : 125, day ? 415 : 395);
           world.setDaylight(day);
