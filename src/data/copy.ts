@@ -1842,11 +1842,20 @@ export const copy = {
     failed: "That didn't send. Check your connection and try again.",
     tooMany: "That's a lot of messages in an hour. Try again later.",
     sentTitle: "Sent. I've got it",
+    perHour: " an hour",
+    pay: {
+      title: "Pay for your video call",
+      body: "Use this once we've agreed on a time. Choose the number of hours on the next page.",
+      cta: "Pay with Stripe",
+      sending: "Opening Stripe…",
+      doneTitle: "Your call is paid for",
+      doneBody: "Thanks. I'll call you at the time we agreed.",
+    },
     kinds: {
       video: {
         title: "Video diagnosis call",
         body: "Show me the bike on a call and I'll work through the fault with you, wherever you are.",
-        next: "I'll reply with the price and a time. You pay once you've agreed to both.",
+        next: "I'll reply with a time. You pay once we've agreed on it.",
         subjectLabel: "Bike or scooter",
         subjectPlaceholder: "Brand and model, if you know it",
         whenLabel: "Times that suit you",

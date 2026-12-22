@@ -332,3 +332,5 @@ html body .rq-kind[aria-pressed="true"] { border-color: var(--volt); box-shadow:
 .rq-form .btn { justify-self: start; }
 .rq-error { color: var(--danger); }
 .rq-link { margin-top: 12px; }
+.rq-kind b { margin-top: 4px; font-size: calc(15.5px * var(--text-scale)); }
+.rq-price { font-size: calc(24px * var(--text-scale)); font-weight: 700; }

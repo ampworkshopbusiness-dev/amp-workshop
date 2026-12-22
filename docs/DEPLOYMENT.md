@@ -155,6 +155,7 @@ before the check existed, or edited straight into the namespace, would land.
 | `POST /api/stripe-webhook` | Stripe signature (`STRIPE_WEBHOOK_SECRET`) | Idempotent `checkout.session.completed`, `invoice.*` and `customer.subscription.*` records. The webhook is the billing record; the page never writes money state itself |
 | `GET /api/entitlement` | member cookie | `{ active, plan, status, expiresAt }`, re-checked against Stripe; `?session_id=` confirms a checkout return and mints the cookie |
 | `DELETE /api/entitlement` | member cookie | Clears `ampmember` from this browser. Does **not** cancel the subscription |
+| `POST /api/video-call` | Turnstile + rate limit | Opens Stripe Checkout for a video diagnosis call at the hourly price in `src/config/videoCall.ts`. The owner sends the rider `/requests/?pay=video` once a time is agreed; the webhook files the payment in the Log |
 | `GET /api/coins` | Google sign-in cookie | Coin balance and unlocked frame skins. With `?session_id=` it also confirms a coin purchase with Stripe |
 | `POST /api/coins` | Google sign-in cookie | `buy` opens Stripe Checkout for a coin pack (prices in `src/config/coins.ts`), `unlock` spends coins on a skin. Packs stay closed until `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are both set |
 | `GET /api/membership` | member cookie | Plan, status, renewal date and days left, read live from Stripe with the KV webhook record as fallback |

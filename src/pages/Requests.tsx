@@ -1,18 +1,20 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { pageMeta } from "../config/pages";
+import { VIDEO_CALL_CENTS } from "../config/videoCall";
 import { site } from "../data";
 import { copy } from "../data/copy";
 import { captchaConfigured, solve } from "../lib/captcha";
 import { useSeo } from "../lib/useSeo";
 
 type Kind = "video" | "custom" | "sponsor";
+const PRICE = `$${VIDEO_CALL_CENTS / 100}`;
 const KINDS: Kind[] = ["video", "custom", "sponsor"];
 
 /**
  * Three ways to hire the shop that are not a normal repair visit: a video call, a custom job
  * and a sponsorship. Each one lands in the Log next to the repair leads, with its kind first.
  *
- * No money changes hands here. The owner answers with a price and a time before anyone pays.
+ * Nobody pays to ask. Once a call has a time, the owner sends the rider `/requests/?pay=video`.
  */
 export function Requests() {
   useSeo(pageMeta("/requests"));
@@ -21,7 +23,13 @@ export function Requests() {
   const [fields, setFields] = useState({ contact: "", subject: "", when: "", message: "" });
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
+  const [call, setCall] = useState<"" | "pay" | "paid">("");
   const uid = useId();
+  /* Read after mount: the page is pre-rendered without a query string. */
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setCall(q.get("paid") === "video" ? "paid" : q.get("pay") === "video" ? "pay" : "");
+  }, []);
   const k = c.kinds[kind];
 
   async function submit(e: FormEvent) {
@@ -74,6 +82,7 @@ export function Requests() {
         <h1 className="t-h1">{c.h1}</h1>
         <p className="rd-p">{c.lede}</p>
       </header>
+      {call ? <PayForCall paid={call === "paid"} /> : null}
       <div className="rq-kinds" role="group" aria-label={c.pickLabel}>
         {KINDS.map((id) => (
           <button
@@ -89,6 +98,12 @@ export function Requests() {
           >
             <strong>{c.kinds[id].title}</strong>
             <span>{c.kinds[id].body}</span>
+            {id === "video" ? (
+              <b>
+                {PRICE}
+                {c.perHour}
+              </b>
+            ) : null}
           </button>
         ))}
       </div>
@@ -128,6 +143,57 @@ export function Requests() {
           </button>
         </form>
       )}
+    </div>
+  );
+}
+
+/** Shown only from the link the owner sends, and on the way back from Stripe. */
+function PayForCall({ paid }: { paid: boolean }) {
+  const c = copy.requests.pay;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function pay() {
+    setBusy(true);
+    setError("");
+    try {
+      const token = captchaConfigured() ? await solve("lead") : "";
+      const res = await fetch("/api/video-call", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ turnstile: token || undefined }),
+      });
+      const body = (await res.json().catch(() => null)) as { url?: string; error?: string } | null;
+      if (!res.ok || !body?.url) throw new Error(body?.error || copy.requests.failed);
+      window.location.assign(body.url);
+    } catch (err) {
+      setError(err instanceof TypeError ? copy.requests.failed : (err as Error).message);
+      setBusy(false);
+    }
+  }
+  if (paid) {
+    return (
+      <div className="panel rq-form" role="status">
+        <h2>{c.doneTitle}</h2>
+        <p>{c.doneBody}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="panel rq-form">
+      <h2>{c.title}</h2>
+      <p className="rq-price">
+        {PRICE}
+        {copy.requests.perHour}
+      </p>
+      <p className="muted">{c.body}</p>
+      {error ? (
+        <p className="rq-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button type="button" className="btn btn-primary" disabled={busy} onClick={pay}>
+        {busy ? c.sending : c.cta}
+      </button>
     </div>
   );
 }
