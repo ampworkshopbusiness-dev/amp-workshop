@@ -90,6 +90,7 @@ import { Board } from "./course/Board";
 import { bestLap, clockOf, keepBest } from "./course/best";
 import { GATES, START, newRun, pointAt, stepRun } from "./course/layout";
 import { driveCourse } from "./course/physics";
+import { createCrashBody } from "./crashBody";
 import { RIVALS, createRivals, knockDown, playerSpot, rivalPose, stepRivals } from "./course/rivals";
 import { createGhost } from "./course/ghost";
 import { createGuide, type GuideStep } from "./guide";
@@ -390,6 +391,7 @@ function Ride({
      hears about the countdown, gates and the finish. */
   const clockRef = useRef<HTMLElement | null>(null);
   const restartRef = useRef(false);
+  const freeRef = useRef(false);
   const placeRef = useRef<HTMLElement | null>(null);
   const [course, setCourse] = useState<{ count: number; gate: number; result: { time: number; best: number; record: boolean; place: number } | null }>({
     count: 3,
@@ -930,7 +932,7 @@ function Ride({
       tilt.position.set(0, -WHEEL_R, -REAR_ABS);
       const rearWheel = built.rearWheel;
       const frontWheel = built.frontWheel;
-      const frontSteer = built.frontSteer;
+      let barAngle = 0;
 
       const state: RideState = createRideState(world.spawn.x, world.spawn.z, world.spawn.yaw);
       let vert: VerticalState = createVerticalState(world.heightAt(world.spawn.x, world.spawn.z, 0.5));
@@ -965,7 +967,7 @@ function Ride({
       const skidEnd = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, rx: 0, ry: 0, rz: 0, a: 0 };
       const TRAIL: Record<string, [number, number, number, number]> = {
         road: [0.012, 0.012, 0.016, 0.72],
-        dirt: [0.93, 0.6, 0.07, 0.85],
+        dirt: [0.5, 0.27, 0.02, 0.92],
         grass: [0.1, 0.045, 0.014, 0.88],
       };
       /** `width` is the half-width of the mark; `strength` 0..1 how dark it is laid. */
@@ -1179,20 +1181,31 @@ function Ride({
       let crashRight = new T.Vector3(1, 0, 0);
       const crashCamBase = new T.Vector3();
       const crashLook = new T.Vector3();
-      const bikeBody = {
-        pos: new T.Vector3(),
-        vel: new T.Vector3(),
-        quat: new T.Quaternion(),
-        ang: new T.Vector3(),
+      /** Everything a tumbling bike has to stay out of: what the ride itself crashes into, and cars. */
+      const crashSolid = (x: number, z: number, y: number): boolean => {
+        const hint = bikeBody.pos.y - 0.4;
+        if (isDrag && Math.abs(x) > Drag.HALF_WIDTH && y < 1.1) return true;
+        if (world.outOfBounds(x, z) || world.collides(x, z, 0.06, hint)) return true;
+        if (hint > -1.6)
+          for (const o of world.obstaclesNear(x, z, 0.2)) {
+            if (o.h !== undefined && y > crashGroundY + o.h) continue;
+            if (Math.hypot(o.x - x, o.z - z) < o.r + 0.05) return true;
+          }
+        for (const v of world.trafficNear(x, z, 3)) {
+          if (v.kind !== "car" || y > v.y + 1.35 || y < v.y - 0.5) continue;
+          const [c, n] = [Math.cos(v.yaw), Math.sin(v.yaw)];
+          const along = clampNum((x - v.x) * c + (z - v.z) * n, -v.halfLen, v.halfLen);
+          if (Math.hypot(v.x + c * along - x, v.z + n * along - z) < v.radius * 0.92) return true;
+        }
+        return false;
       };
+      const bikeBody = createCrashBody(T, { floor: (x, z, y) => world.heightAt(x, z, y), solid: crashSolid });
       const camPos = new T.Vector3();
       const camLook = new T.Vector3();
       const fpBar = new T.Vector3();
       let fpPitch = 0;
       const camDesired = new T.Vector3();
       const camTarget = new T.Vector3();
-      const tmpV = new T.Vector3();
-      const tmpQ = new T.Quaternion();
       let camInit = false;
 
       const still = prefersStill();
@@ -1289,8 +1302,10 @@ function Ride({
         const chance = Math.sin(elapsed * 13.7 + 3);
         const flip = chance > 0 ? 1 : -1;
         bikeRoot.updateMatrixWorld(true);
-        bikeBody.pos.copy(bikeRoot.position);
-        bikeBody.quat.copy(bikeRoot.quaternion);
+        /* The crash takes over with the lean and pitch the bike had, not standing up straight. */
+        pitchNode.getWorldQuaternion(bikeRoot.quaternion);
+        pitchNode.rotation.x = 0;
+        bikeBody.start(bikeRoot, { x: -fx, z: -fz });
         if (kind === "loopout" || kind === "flipped") {
           /* Backwards loop-out: the bike pitches over its tail and slides back. */
           bikeBody.vel
@@ -1331,29 +1346,6 @@ function Ride({
         setCrash(crashReason);
         /* One crash cue per impact, louder for faster hits. Separate from landing. */
         audio.crash(0.35 + Math.min(1, speed / 18) * 0.75 + (kind === "loopout" ? -0.1 : 0.1));
-      };
-
-      const stepBody = (b: typeof bikeBody, floor: number, dt: number, slideFriction = 1.4) => {
-        b.vel.y -= 21 * dt;
-        b.pos.addScaledVector(b.vel, dt);
-        const speed = b.ang.length();
-        if (speed > 0.001) {
-          tmpQ.setFromAxisAngle(tmpV.copy(b.ang).multiplyScalar(1 / speed), speed * dt);
-          b.quat.premultiply(tmpQ);
-        }
-        if (b.pos.y < crashGroundY + floor) {
-          b.pos.y = crashGroundY + floor;
-          if (b.vel.y < 0) b.vel.y = -b.vel.y * 0.34;
-          /* Rolling/sliding friction on the ground: a crash slides to a stop. */
-          const damp = Math.exp(-slideFriction * dt);
-          b.vel.x *= damp;
-          b.vel.z *= damp;
-          const spinDamp = Math.exp(-(slideFriction * 0.8) * dt);
-          b.ang.x *= spinDamp;
-          b.ang.y *= spinDamp;
-          b.ang.z *= spinDamp;
-          if (b.vel.y > -0.6) b.ang.multiplyScalar(0.985);
-        }
       };
 
       const respawn = () => {
@@ -1546,6 +1538,16 @@ function Ride({
         setDrag({ phase: "count", count: 3, result: null });
         if (foe) showToast(`${words.dragRivalBefore}${foe.topMph} mph`);
       };
+      /* Back to the line with no clock, no opponent and the controls live. */
+      const freeDrag = () => {
+        raceOpened = true;
+        strip = Drag.newDragRun(strip.meters);
+        foe = null;
+        countShown = 0;
+        relocate(Drag.START.x, Drag.START.z, Drag.START.yaw);
+        testHold = 0;
+        setDrag({ phase: "free", count: 0, result: null });
+      };
       const drawFoe = (dt: number) => {
         if (!foeBike) return;
         if (!foe) {
@@ -1709,6 +1711,10 @@ function Ride({
           if (isCourse) restartCourse();
           if (isDrag) startDrag();
         }
+        if (freeRef.current) {
+          freeRef.current = false;
+          freeDrag();
+        }
 
         /* ---------------- crash branch: tumble, then respawn */
         if (crashing) {
@@ -1729,9 +1735,8 @@ function Ride({
           /* A crash costs its time: the clock keeps going. */
           if (isCourse) runCourse(dt);
           if (isDrag) runDrag(dt);
-          stepBody(bikeBody, 0.24, dt, 1.4);
-          bikeRoot.position.copy(bikeBody.pos);
-          bikeRoot.quaternion.copy(bikeBody.quat);
+          bikeBody.step(dt);
+          bikeBody.place(bikeRoot);
           audio.setSkid(0);
           wheelSpin -= dt * 6;
           rearWheel.rotation.z = wheelSpin;
@@ -2389,7 +2394,10 @@ function Ride({
         rearWheel.rotation.z = wheelSpin;
         frontWheel.rotation.z = frontSpin;
         /* In a slide the front wheel stays pointed where the bike is actually going. */
-        frontSteer.rotation.y = clampNum(input.steer * 0.32 - nextSlide * 0.7, -0.62, 0.62);
+        /* Bars turn a lot at walking pace and only a few degrees at speed, where the lean does the work. */
+        const barWant = clampNum(-input.steer * (0.05 + 0.4 / (1 + (s / 6) ** 2)) + nextSlide * 0.6, -0.6, 0.6);
+        barAngle += (barWant - barAngle) * Math.min(1, dt * 8);
+        built.setSteer(barAngle);
         /* The mark goes down where the rear tyre really is, swung-out tail included. */
         if (skidTrail) {
           bikeRoot.updateMatrixWorld(true);
@@ -3046,9 +3054,16 @@ function Ride({
                 Options{optionsDirty ? <i className="ride-dot" aria-label="changed" /> : null}
               </button>
               {isDrag ? (
-                <button type="button" className="ride-btn ride-btn-go" onClick={() => (restartRef.current = true)}>
-                  {words.dragCta}
-                </button>
+                <>
+                  <button type="button" className="ride-btn ride-btn-go" onClick={() => (restartRef.current = true)}>
+                    {words.dragCta}
+                  </button>
+                  {drag.phase === "count" || drag.phase === "run" ? (
+                    <button type="button" className="ride-btn" onClick={() => (freeRef.current = true)}>
+                      {words.dragFree}
+                    </button>
+                  ) : null}
+                </>
               ) : null}
               {isCourse ? (
                 <button type="button" className="ride-btn" onClick={() => (restartRef.current = true)}>
@@ -3414,7 +3429,7 @@ function Ride({
                   <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => (restartRef.current = true)}>
                     {words.dragAgain}
                   </button>
-                  <button type="button" className="ride-btn" onClick={() => setDrag({ phase: "free", count: 0, result: null })}>
+                  <button type="button" className="ride-btn" onClick={() => (freeRef.current = true)}>
                     {words.dragFree}
                   </button>
                   <button type="button" className="ride-btn ride-btn-exit" onClick={onMaps}>

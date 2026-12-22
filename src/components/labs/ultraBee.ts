@@ -185,7 +185,9 @@ const SWING_PIVOT = [-0.165, 0.44] as const;
 const FORK_LOW = /^(fork_stanchion|fork_foot|fork_guard|axle_f|caliper_f)/;
 const SWING_PARTS = /^(swingarm|chain_guide|axle_r|caliper_r)/;
 /** Unit vector up the fork, and the top and direction of the shock. */
-const FORK_UP = [-0.425, 0.905] as const;
+export const FORK_UP = [-0.425, 0.905] as const;
+/** A point on the steering stem, just behind the fork at the head of the frame. */
+export const STEM = [0.306, 0.985] as const;
 const SHOCK_TOP = [-0.07, 0.705] as const;
 const SHOCK_TILT = Math.atan2(0.21, 0.125);
 /** The chain path runs drive -> rear along the bottom, and rolling forward is a negative turn. */

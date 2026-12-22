@@ -509,7 +509,7 @@ export const copy = {
       cityBody: "Avenues, tunnels and traffic. Find parts, run jobs and finish the dailies.",
       cityCta: "Ride the city",
       courseTitle: "Dirt race",
-      courseBody: "One lap, five computer racers, big jumps. About 2 minutes on the default build.",
+      courseBody: "One lap, four computer racers, big jumps. About 2 minutes on the default build.",
       courseCta: "Race",
       bestBefore: "Your best: ",
       bestNote: "Saved on this device.",
@@ -666,6 +666,9 @@ export const copy = {
           push: "Push you have, push you need",
           sag: "Voltage when the load hits",
         },
+        /** Beside the line where the load lets go on the voltage graph. */
+        cuts: "Battery cuts out",
+        eases: "Load off",
         keys: { volts: "typical shape for this cell", charge: "charge", speed: "speed", phase: "phase limit", power: "battery limit", voltage: "voltage left", resist: "air, tires and hill", sag: "pack voltage" },
       },
       cellType: "Cell type",

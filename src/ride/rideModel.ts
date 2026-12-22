@@ -349,7 +349,8 @@ export function stepRide(
   const fz = -Math.cos(yaw);
   const x = state.x + fx * speed * dt;
   const z = state.z + fz * speed * dt;
-  const leanTarget = -steer * authority * 0.38;
+  /* Lean comes from speed: a small tip at a jog, a proper lean at road speed. */
+  const leanTarget = -steer * authority * (0.24 + 0.32 * Math.min(1, speed / 15));
   const lean = state.leanRad + (leanTarget - state.leanRad) * Math.min(1, dt * 8);
 
   /* Locked rear wheel: a hard brake stops the rear tyre turning, so it has no side grip left.

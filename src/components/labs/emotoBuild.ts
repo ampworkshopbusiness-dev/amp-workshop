@@ -13,10 +13,10 @@
  * at the swingarm pivot on a twin-beam swingarm. It is illustrative, not a CAD replica.
  *
  * Canonical orientation: +X forward, +Y up, Z sideways. Wheels roll about Z (rotation.z),
- * the front end steers about Y through `frontSteer`.
+ * the front end turns on the steering stem through `setSteer`.
  */
 import type * as THREE from "three";
-import { FRAME_SCALE, onFrame, startUltraBeeUpgrade, UB_WHEEL_Y, type UltraBeeControls } from "./ultraBee";
+import { FRAME_SCALE, onFrame, startUltraBeeUpgrade, UB_WHEEL_Y, UB_FRONT_X, FORK_UP, STEM, type UltraBeeControls } from "./ultraBee";
 import { wheelFit, type WheelFit } from "./wheels";
 import { BUILD_DEFAULTS, planBuild, type BuildChoices, type BuildPlan } from "../../lib/buildModel";
 import {
@@ -84,6 +84,8 @@ export interface BuiltBike {
   ready: Promise<void>;
   /** Speed shown on the handlebar display. */
   setDisplay(mph: number): void;
+  /** Turn the bars, in radians. Positive is to the left. */
+  setSteer(angle: number): void;
   /** Bends the rear fender down, radians. */
   setTail(bend: number, reach: number): void;
   /** Rear axle x in canonical units (negative). Ride uses this for its pivot offset. */
@@ -528,7 +530,6 @@ export function buildBikeModel(
 
   const frontSteer = new T.Group();
   frontSteer.position.set(frontX, wheelY, 0);
-  frontSteer.rotation.order = "YXZ";
   root.add(frontSteer);
   const frontWheel = makeWheel(true);
   frontSteer.add(frontWheel);
@@ -985,6 +986,7 @@ export function buildBikeModel(
     });
   }
 
+  const stemLine = new T.Vector3(...FORK_UP, 0).normalize();
   return {
     ready,
     root,
@@ -1004,6 +1006,16 @@ export function buildBikeModel(
       return controls !== null;
     },
     setDisplay: (mph: number) => controls?.setDisplay(mph),
+    /* The fork, wheel, bars and lamp are one piece on the steering stem, so they turn about the
+       stem's own slanted line. Turning them about the axle would swing the bars off the frame. */
+    setSteer: (angle: number) => {
+      const [hx, hy] = controls ? [UB_FRONT_X, UB_WHEEL_Y] : [frontX, wheelY];
+      const [px, py] = controls ? STEM : [frontX - 0.33, wheelY + 0.67];
+      frontSteer.quaternion.setFromAxisAngle(stemLine, angle);
+      frontSteer.position.set(hx - px, hy - py, 0).applyQuaternion(frontSteer.quaternion);
+      frontSteer.position.x += px;
+      frontSteer.position.y += py;
+    },
     setTail: (bend: number, reach: number) => controls?.setTail(bend, reach),
     /* Tipping onto a different front wheel carries both axles along a little. */
     rearAxleX: rearX * size * Math.cos(root.rotation.z) - (fits ? UB_WHEEL_Y * FRAME_SCALE * Math.sin(root.rotation.z) : 0),
