@@ -1582,6 +1582,15 @@ export const copy = {
         kitLimiterBefore: " · speed limit set to ",
         kitLimiterTail: " mph",
         kitNoLimiter: "no speed limit set",
+        tread: {
+          label: "Tire tread",
+          hint: "Tread changes grip in the ride. The smoother the tire, the further you can lean and the tighter you turn on dry road.",
+          title: "Grip in the ride",
+          dry: "Dry road",
+          wet: "Wet road",
+          loose: "Dirt and sand",
+          note: "Game settings, next to the best tread on each surface.",
+        },
         wheelHint:
           "The wheel's name, not the tire's measured diameter. A taller tire covers more ground per motor turn, which is why the same motor is faster on 29-inch wheels than on a fat 20.",
         seriesHint:

@@ -2161,6 +2161,7 @@ function Ride({
         }
         const next = stepRide(state, driveInput, specNow, dt, setupNow.id, {
           loose: underfoot === "dirt" || underfoot === "grass",
+          wet: rainRef.current && !sheltered,
           /* On the mountain a bend taken too fast runs wide, as it would. */
           sideMps2: isClimb ? SIDE_GRIP : undefined,
           steady: isClimb && underfoot === "road",

@@ -28,9 +28,9 @@ const LISTED: Record<string, Partial<Record<Tier, string>>> = {
   chainColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
   barColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
   gripColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
-  frontFenderColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
-  rearFenderColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
-  panelColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
+  frontFenderColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold carbon" },
+  rearFenderColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold carbon" },
+  panelColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold carbon" },
   tread: { uncommon: "dual", rare: "supermoto", epic: "slick" },
 };
 export function rarityOf(kind: string, id: string): Tier {

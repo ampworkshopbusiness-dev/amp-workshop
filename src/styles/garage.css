@@ -220,3 +220,13 @@ html[data-motion="off"] :is(.gar-panel, .door *) { animation: none; }
   .gar:not(.labx, .au) .gar-tabs { left: 56%; gap: 13px; }
   .gar:not(.labx, .au) .gar-tabs a { font-size: 16.5px; }
 }
+
+/* ---- how the picked tread grips on each surface ----------------------------- */
+.tread-grip { display: grid; gap: 7px; margin: 2px 0 14px; font-size: calc(14px * var(--text-scale)); color: var(--text-2); }
+.tread-grip strong { color: var(--text); font-weight: 600; }
+.tread-grip div { display: grid; grid-template-columns: 7.2em 1fr 3em; align-items: center; gap: 10px; }
+.tread-grip div span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.tread-grip i { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.13); overflow: hidden; }
+.tread-grip b { display: block; height: 100%; border-radius: 4px; background: #5fd4ff; transform-origin: left; transition: transform 0.35s var(--ease, ease); }
+.tread-grip small { color: var(--muted); font-size: calc(13px * var(--text-scale)); }
+@media (prefers-reduced-motion: reduce) { .tread-grip b { transition: none; } }

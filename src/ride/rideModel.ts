@@ -8,7 +8,7 @@
  * prototype, not a prediction of real-world performance.
  */
 import { brakeOf, rearShockOf, valvingOf } from "../data/cosmetics";
-import { suspensions } from "../data/builds";
+import { suspensions, treadOf, type TireTreadChoice } from "../data/builds";
 import { motorName } from "../lib/partLabels";
 import { planBuild, type BuildChoices, type BuildPlan } from "../lib/buildModel";
 
@@ -36,6 +36,8 @@ export interface RideSpec {
   rangeM: number;
   /** Stopping force of the brakes picked in the build lab, 1 = stock. */
   brakePower?: number;
+  /** What the tire tread does on dry road, wet road and loose ground. */
+  tread?: TireTreadChoice["grip"];
 }
 
 export interface RideInput {
@@ -263,6 +265,7 @@ export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSp
 
   return {
     brakePower: brakeOf(choices.brakeId).power,
+    tread: treadOf(choices.treadId).grip,
     rangeM: Math.max(800, plan.cruise.rangeMiles * 1609.34),
     suspension: suspensionFeel(choices),
     configKey: [
@@ -306,6 +309,8 @@ export function createRideState(x = 0, z = 0, yaw = 0): RideState {
 /** What the tyres are on. `loose` is dirt, sand or grass. */
 export interface Grip {
   loose?: boolean;
+  /** Rain on the road. Loose ground is loose either way. */
+  wet?: boolean;
   grounded?: boolean;
   /** Sideways grip in m/s². Leave out for easy handling with no limit. */
   sideMps2?: number;
@@ -328,6 +333,8 @@ export function stepRide(
   const steer = clamp(input.steer, -1, 1);
   const profile = BRAKE_SETUPS[brakeSetup] ?? BRAKE_SETUPS.balanced;
 
+  const tire = spec.tread?.[grip.loose ? "loose" : grip.wet ? "wet" : "dry"] ?? { turn: 1, hold: 1 };
+
   const v = state.speedMps;
   const ratio = clamp(v / spec.topSpeedMps, 0, 1);
 
@@ -349,9 +356,11 @@ export function stepRide(
      throttle so the bike actually reaches the set top speed (including a sandbox
      override up to 200 mph), while coasting still slows down by drag. */
   const drag = 0.12 + 0.0018 * v * v;
-  let accel = throttle * (spec.accelMps2 * (1 - Math.pow(ratio, 4)) + drag) - drag - coastDecel;
+  /* A tire that cannot hold the ground wastes some of the pull. */
+  const drive = 1 - Math.max(0, 1 - tire.hold) * 0.55;
+  let accel = throttle * (spec.accelMps2 * drive * (1 - Math.pow(ratio, 4)) + drag) - drag - coastDecel;
   /* A tyre sliding sideways, and any tyre on sand, stops the bike less than one that grips. */
-  const skate = 1 - Math.min(0.38, Math.abs(state.slideRad ?? 0) * 0.5) - (grip.loose ? 0.18 : 0);
+  const skate = (1 - Math.min(0.38, Math.abs(state.slideRad ?? 0) * 0.5) - (grip.loose ? 0.18 : 0)) * tire.hold;
   if (bite > 0) accel -= bite * BRAKE_PEAK_MPS2 * skate;
   /* Every bit of speed the brakes take off turns into heat. Bigger brakes soak up more of it,
      moving air carries it away, and the hotter they are the faster they shed it. */
@@ -363,9 +372,9 @@ export function stepRide(
 
   const authority = clamp(speed / 4, 0, 1);
   /* Turn rate eases in with speed and tightens slightly at low speed, like a real bike. */
-  const easy = (2.1 / (1 + speed * 0.035)) * (grip.loose ? (spec.suspension?.hold ?? 1) : 1);
+  const easy = (2.1 / (1 + speed * 0.035)) * (grip.loose ? (spec.suspension?.hold ?? 1) : 1) * tire.turn;
   /* Where the tyres' real limit counts, a corner taken too fast runs wide. */
-  const turnRate = grip.sideMps2 ? Math.min(easy, grip.sideMps2 / Math.max(1, speed)) : easy;
+  const turnRate = grip.sideMps2 ? Math.min(easy, (grip.sideMps2 * tire.turn) / Math.max(1, speed)) : easy;
   /* Brake with the back stepped out and the bike goes where it is pointing, not where it was
      going: the further round it is, the harder it turns, and dirt lets it come round faster. */
   const swinging = grip.grounded !== false && brake > 0.3 && Math.abs(state.slideRad ?? 0) > 0.08 && speed > 2;
@@ -376,13 +385,13 @@ export function stepRide(
   const x = state.x + fx * speed * dt;
   const z = state.z + fz * speed * dt;
   /* Lean comes from speed: a small tip at a jog, a proper lean at road speed. */
-  const leanTarget = -steer * authority * (0.24 + 0.32 * Math.min(1, speed / 15));
+  const leanTarget = -steer * authority * (0.24 + 0.32 * Math.min(1, speed / 15)) * tire.turn;
   const lean = state.leanRad + (leanTarget - state.leanRad) * Math.min(1, dt * 8);
 
   /* Locked rear wheel: a hard brake stops the rear tyre turning, so it has no side grip left.
      Steer and the back swings round while the bike keeps sliding the way it was going. */
   const locked = grip.grounded !== false && brake > 0.6 && throttle < 0.5 && speed > 3;
-  const loose = (grip.loose ? 1 : 0.72) * (grip.steady ? 0.4 : 1);
+  const loose = (grip.loose ? 1 : 0.72) * (grip.steady ? 0.4 : 1) * clamp(2 - tire.hold, 0.8, 1.35);
 
   /* Cornering slide: the rear steps out when the tyres are loaded past their grip in a
      lean. Brake input loads the front (more for a front-biased setup), throttle loads
@@ -392,7 +401,8 @@ export function stepRide(
   const speedLoad = clamp((speed - 2) / 6, 0, 1);
   const gripLoad = brake * (0.45 + 0.5 * profile.frontShare) + throttle * 0.3 * (1 - brake);
   const leanLoad = Math.abs(lean) * (1 + gripLoad) * speedLoad;
-  const over = leanLoad - SLIDE_GRIP;
+  /* The extra lean a smoother tread allows is not what makes it slide. Poor grip is. */
+  const over = leanLoad - SLIDE_GRIP * tire.turn * tire.hold;
   const prevSlide = state.slideRad ?? 0;
   const leaned = over > 0 ? -Math.sign(lean || -steer) * Math.min(SLIDE_MAX_RAD, over * 1.6 * profile.slide) * (grip.steady ? 0.4 : 1) : 0;
   /* With the wheel locked a slide only comes back by countersteering or letting go. */

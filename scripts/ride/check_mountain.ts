@@ -36,7 +36,7 @@ for (let s = 20; s < map.length - 40; s += 1) {
 
 const base = rideSpec(BUILD_DEFAULTS);
 const quick = { ...base, topSpeedMph: 45, topSpeedMps: 45 * 0.44704, accelMps2: 6 };
-function ride(level: M.LevelId, spec: typeof base, flatOut = false) {
+function ride(level: M.LevelId, spec: typeof base, flatOut = false, wet = false) {
   const dt = 1 / 60;
   const p = M.startOf(map, level);
   const run = M.newRun(level);
@@ -49,7 +49,7 @@ function ride(level: M.LevelId, spec: typeof base, flatOut = false) {
     let limit = 99;
     for (let u = 0; u < 32; u += 2) limit = Math.min(limit, Math.sqrt((map.bendSpeed(Math.min(map.length - 20, here.s + u)) * 0.95) ** 2 + 2 * 4 * Math.max(0, u - 2)));
     if (flatOut) limit = 99;
-    st = stepRide(st, { throttle: st.speedMps < limit ? 1 : 0, brake: st.speedMps > limit + 0.5 ? 1 : 0, steer: err > 0.03 ? 1 : err < -0.03 ? -1 : 0 }, spec, dt, "balanced", { sideMps2: M.SIDE_GRIP, steady: true });
+    st = stepRide(st, { throttle: st.speedMps < limit ? 1 : 0, brake: st.speedMps > limit + 0.5 ? 1 : 0, steer: err > 0.03 ? 1 : err < -0.03 ? -1 : 0 }, spec, dt, "balanced", { sideMps2: M.SIDE_GRIP, steady: true, wet });
     const e = M.stepRun(run, map, st.x, st.z, st.speedMps, dt);
     if (run.where === "off" || map.collides(st.x, st.z, 0.3)) return { end: "off", at: run.at, run };
     if (e) return { end: e, at: run.at, run };
@@ -69,6 +69,14 @@ for (const level of M.LEVELS) {
   console.log(`${"".padEnd(12)} flat out: ${wild.end} at ${(wild.at * 100).toFixed(0)}%`);
   if (wild.end === "finish") fail(`${level} needs no braking at all`);
 }
+/* Every tire can finish it, in the wet too. */
+for (const treadId of ["dual", "supermoto", "slick"])
+  for (const wet of [false, true]) {
+    const spec = rideSpec({ ...BUILD_DEFAULTS, treadId });
+    const ends = M.LEVELS.map((level) => ride(level, spec, false, wet));
+    console.log(`${treadId} ${wet ? "wet" : "dry"}: ${ends.map((r) => `${r.end} ${r.run.time.toFixed(0)} s`).join(", ")}`);
+    if (ends.some((r) => r.end !== "finish")) fail(`${treadId} cannot finish in the ${wet ? "wet" : "dry"}`);
+  }
 /* The pavement: no step to trip over, and a bike that stays on it at any speed. */
 for (const d of [-3.6, M.LANE, 3.6]) {
   let y = NaN;

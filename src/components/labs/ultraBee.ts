@@ -31,7 +31,7 @@ import type * as THREE from "three";
 import type { BikeMatFactory, BikePalette, BikePart } from "./emotoBuild";
 import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
 import { loadGlbParts } from "./glbParts";
-import { batteryTexture, batteryUv, carbonTexture, plateTexture, plateUv, seatCoverOf, seatTexture, seatUv, skinTexture, skinUv } from "./bikeTextures";
+import { batteryTexture, batteryUv, carbonTexture, plateTexture, plateUv, seatCoverOf, seatTexture, seatUv, skinTexture, skinUv, wrapUv } from "./bikeTextures";
 import { drawCaliper, drawPack, drawSeatRibs, drawShock } from "./hardware";
 import { drawTire, fitInside, RIM, wheelFit, type WheelFit } from "./wheels";
 import {
@@ -274,6 +274,23 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     if (hex === null) return null;
     return key === "sprocket_r" || key === "bar" ? { ...spec, hex, metal: 0.8, rough: 0.32 } : { ...spec, hex, metal: 0.05, rough: key === "grip" ? 0.75 : 0.42 };
   };
+  /** Woven carbon for the fenders and panels, one material shared by all of them. */
+  let weave: THREE.Material | null = null;
+  const inCarbon = (key: string) => PAINTED[key] !== undefined && looks[PAINTED[key]!] === "carbon";
+  const carbonSkin = (): THREE.Material => {
+    if (weave) return weave;
+    const map = carbonTexture(T);
+    target.trackGeometry(map);
+    if (!mirror) target.trackGeometry((mirror = mirrorTexture(T)));
+    weave = finish({ part: "frame", hex: 0xffffff, metal: 0.35, rough: 0.24, extra: { map, envMap: mirror, envMapIntensity: 0.55 } }, true);
+    weave.userData.fixedColor = true;
+    return weave;
+  };
+  const wrapped = (geo: THREE.BufferGeometry): THREE.BufferGeometry => {
+    const out = wrapUv(T, geo);
+    target.trackGeometry(out);
+    return out;
+  };
   /* A full blackout also covers the bare metal around the frame and wheels. */
   const dark = looks.frameFinishId === "blackout" && looks.wheelFinishId === "blackout";
   const DARKENED = /^(swingarm|fork_|shock_|hub_|axle_|bar$|sprocket_r|caliper_._bolts|disc_._carrier)/;
@@ -388,6 +405,10 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
         continue;
       }
     }
+    if (inCarbon(key)) {
+      meshOf(key, carbonSkin(), spots[spec.at], spec.part, wrapped(geos[key]));
+      continue;
+    }
     const laced = key.startsWith("rim_") ? colorOf(rimColors, looks.rimColorId) : key.startsWith("spokes_") ? colorOf(spokeColors, looks.spokeColorId) : null;
     const tinted = recolor(key, spec);
     const mat = tinted ? finish(tinted, OPEN_SHELLS.has(key)) : laced !== null ? coat("wheels", wheelFinish, laced, false) : dark && DARKENED.test(key) ? finish({ ...spec, hex: 0x0e0f12, metal: 0.1, rough: 0.85 }) : finish(key === "shock_spring" && shockLook.spring !== undefined ? { ...spec, hex: shockLook.spring } : spec, OPEN_SHELLS.has(key));
@@ -501,9 +522,10 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   };
   meshOf("frame", mPaint, root, "frame", painted("frame"));
   const panel = own("panelColorId");
-  if (panel === null) meshOf("fair_medium", mPaint, fairMedium, "frame", painted("fair_medium"));
+  if (looks.panelColorId === "carbon") meshOf("fair_medium", carbonSkin(), fairMedium, "frame", wrapped(geos.fair_medium));
+  else if (panel === null) meshOf("fair_medium", mPaint, fairMedium, "frame", painted("fair_medium"));
   else meshOf("fair_medium", coat("frame", frameFinish.id === "powder" ? frameFinish : frameFinishes[0], panel, true), fairMedium, "frame");
-  const tail = rearFender(T, target, fairHeavy, geos.fair_heavy, finish(recolor("mudguard", { part: "frame", ...BLACK_PLASTIC }) ?? { part: "frame", ...BLACK_PLASTIC }, true));
+  const tail = rearFender(T, target, fairHeavy, geos.fair_heavy, inCarbon("mudguard") ? carbonSkin() : finish(recolor("mudguard", { part: "frame", ...BLACK_PLASTIC }) ?? { part: "frame", ...BLACK_PLASTIC }, true), inCarbon("mudguard") ? wrapped : undefined);
 
   /* 5. Battery: a bigger pack fills more of the space between the frame spars. It only grows
      sideways, so it can never push through the frame. */
@@ -990,7 +1012,7 @@ export function wheelieLook(pitch: number): number {
  * The bike's own rear fender, drawn out until it covers the back tire. Black plastic whatever
  * color the frame is, and hinged under the seat so it can drag on the road in a wheelie.
  */
-function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, stock: THREE.BufferGeometry, mat: THREE.Material): THREE.Object3D {
+function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, stock: THREE.BufferGeometry, mat: THREE.Material, wrap?: (geo: THREE.BufferGeometry) => THREE.BufferGeometry): THREE.Object3D {
   const geo = stock.clone();
   const pos = geo.getAttribute("position");
   geo.computeBoundingBox();
@@ -1007,7 +1029,7 @@ function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, st
   target.trackGeometry(geo);
   const hinge = new T.Group();
   hinge.position.set(TAIL_ROOT[0], TAIL_ROOT[1], 0);
-  const mesh = new T.Mesh(geo, mat);
+  const mesh = new T.Mesh(wrap ? wrap(geo) : geo, mat);
   mesh.name = "ub_rear_fender";
   mesh.userData.part = "frame";
   mesh.userData.fixedColor = true;
