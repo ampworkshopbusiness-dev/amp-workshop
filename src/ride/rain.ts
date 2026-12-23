@@ -13,6 +13,8 @@ export interface Rain {
   set(on: boolean, day: boolean): void;
   /** `covered` is inside a tunnel, where nothing falls. */
   step(dt: number, time: number, covered: boolean): void;
+  /** How deep the puddle is here on the road, 0 to 1: the same noise the road is drawn with. */
+  puddle(x: number, z: number): number;
   dispose(): void;
 }
 
@@ -209,6 +211,14 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
       const fall = mat.uniforms.uFall.value as THREE.Vector3;
       const k = dt > 0.001 ? 0.045 / dt : 0;
       fall.set(-move.x * k, -0.6 - move.y * k, -move.z * k).clampLength(0.3, 2.2);
+    },
+    puddle(x, z) {
+      const at = (u: number, v: number) => {
+        const cell = (t: number) => Math.floor((t - Math.floor(t)) * M) % M;
+        return grid[(cell(v) * M + cell(u)) * 4] / 255;
+      };
+      const n = at(x * 0.0106, z * 0.0106) * 0.65 + at(x * 0.0381 + 0.31, z * 0.0381 + 0.31) * 0.35;
+      return Math.min(1, Math.max(0, (n - 0.565) / 0.05));
     },
     dispose() {
       scene.onAfterRender = oldAfter;

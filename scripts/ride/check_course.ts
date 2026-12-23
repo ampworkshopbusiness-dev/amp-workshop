@@ -101,6 +101,13 @@ for (const [name, spec] of [["default build", base], ["45 mph build", fast]] as 
     if (name === "default build" && skill === 1 && (r.time < 112 || r.time > 128)) fail(`default lap is ${r.time.toFixed(1)} s, wanted about 2 minutes`);
   }
 }
+/* Every tire gets round, and a knobby is the quick one on dirt. */
+{
+  const times = ["knobby", "dual", "supermoto", "slick"].map((treadId) => lap({ ...rideSpec({ ...BUILD_DEFAULTS, treadId }), topSpeedMph: 45, topSpeedMps: 45 * 0.44704, accelMps2: 6 }, 60, 0.8));
+  console.log(`treads at 45 mph: ${times.map((r) => (r.done ? r.time.toFixed(1) : "DNF")).join(", ")} s`);
+  if (times.some((r) => !r.done)) fail("a tread cannot finish the race");
+  if (times[0].time > Math.min(...times.map((r) => r.time)) + 0.01) fail("a knobby is not the quickest on dirt");
+}
 /* More than one lap: every lap is timed on its own, and the field races the same distance. */
 for (const laps of [2, 3, 5]) {
   const run = C.newRun(laps);

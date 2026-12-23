@@ -12,6 +12,8 @@ import {
   stockSprocketId,
   suspensions,
   tireTreads,
+  treadOf,
+  treadScores,
   wheelChoices,
   buildEstimates,
   batteryPacks,
@@ -722,7 +724,7 @@ export function BuildLab() {
       body: (
         <>
           <Pick
-              label="Tire tread"
+              label={p.tread.label}
               items={tireTreads.map((t) => ({ id: t.id, label: t.label, tier: rarityOf("tread", t.id) }))}
               value={treadId}
               onPick={(id) => {
@@ -731,8 +733,31 @@ export function BuildLab() {
               }}
               spec={`Rolling drag x${(tireTreads.find((t) => t.id === treadId)?.factor ?? 1).toFixed(2)}`}
               note={tireTreads.find((t) => t.id === treadId)?.note}
-              hint="Tread changes the tire's look and grip style. Wheel size stays on the wheel picker."
+              hint={p.tread.hint}
             />
+          <div className="tread-grip" role="group" aria-label={p.tread.title}>
+            <strong>{p.tread.title}</strong>
+            {(["dry", "wet", "loose"] as const).map((on) => {
+              const share = Math.round(treadScores(treadId)[on] * 100);
+              return (
+                <div key={on}>
+                  <span>{p.tread[on]}</span>
+                  <i aria-hidden="true">
+                    <b style={{ transform: `scaleX(${share / 100})` }} />
+                  </i>
+                  <span>{share}%</span>
+                </div>
+              );
+            })}
+            <p>
+              {p.tread.leanBefore}
+              {treadOf(treadId).grip.dry.lean}
+              {p.tread.leanMiddle}
+              {treadOf(treadId).grip.wet.lean}
+              {p.tread.leanAfter}
+            </p>
+            <small>{p.tread.note}</small>
+          </div>
           <Pick
               label={p.pickers.tire}
               items={wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd, tier: rarityByCost(wheelChoices, w.id) }))}

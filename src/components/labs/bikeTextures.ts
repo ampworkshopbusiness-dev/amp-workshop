@@ -301,6 +301,27 @@ export function seatUv(T: Three, g: THREE.BufferGeometry): THREE.BufferGeometry 
 /** One tile is 2 m of bike long and 1 m high, laid on from the side. */
 export const skinUv = (T: Three, g: THREE.BufferGeometry) => planarUv(T, g, (x, y) => [(x + 1) / 2, y]);
 
+/** Same tile, laid on each face from the direction it looks, so a fender's top keeps a square weave. */
+export function wrapUv(T: Three, src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geo = src.index ? src.toNonIndexed() : src.clone();
+  const p = geo.getAttribute("position");
+  const out = new Float32Array(p.count * 2);
+  const [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i);
+    b.fromBufferAttribute(p, i + 1).sub(a);
+    c.fromBufferAttribute(p, i + 2).sub(a);
+    b.cross(c);
+    const [nx, ny, nz] = [Math.abs(b.x), Math.abs(b.y), Math.abs(b.z)];
+    for (let k = i; k < i + 3; k++) {
+      const [x, y, z] = [p.getX(k), p.getY(k), p.getZ(k)];
+      out.set(nz >= nx && nz >= ny ? [x / 2, y] : ny >= nx ? [x / 2, z] : [z / 2, y], k * 2);
+    }
+  }
+  geo.setAttribute("uv", new T.BufferAttribute(out, 2));
+  return geo;
+}
+
 /** Woven cloth for the whole frame. The tile matches `skinUv`, so the weave stays square. */
 export const carbonTexture = (T: Three): THREE.Texture => {
   const t = texture(T, (g) => weave(g, 16), true);

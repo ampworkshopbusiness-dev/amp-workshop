@@ -1641,26 +1641,45 @@ export const wheelChoices: WheelChoice[] = [
 
 /**
  * Tire tread choices, restored from the tuning lab's tread table so the builder and the
- * ride share the same names and rolling-resistance multipliers. The tread is a visual and
- * handling choice on top of the wheel size: it does not change the build lab's range or
- * speed figures (those stay on the wheel's own crr), so existing calculations are kept.
+ * ride share the same names and rolling-resistance multipliers.
  */
+/** What a tread does on one surface in the ride, next to a knobby on that surface in the dry. Game settings, not measured. */
+export interface TreadGrip {
+  /** Furthest lean at road speed, degrees. */
+  lean: number;
+  /** How tightly it turns. */
+  turn: number;
+  /** Braking, drive, and how hard the tire can be pushed before it slides. */
+  hold: number;
+}
+
 export interface TireTreadChoice {
   id: string;
   label: string;
   /** Rolling-resistance multiplier from the tuning lab's tread table (slicks = 1.0). */
   factor: number;
+  grip: { dry: TreadGrip; wet: TreadGrip; loose: TreadGrip };
   note: string;
 }
 
 export const DEFAULT_TREAD_ID = "knobby";
 
 export const tireTreads: TireTreadChoice[] = [
-  { id: "knobby", label: "Knobby", factor: 1.45, note: "Tall blocks for dirt and loose ground. The grip is real, and so is the drag." },
-  { id: "dual", label: "Dual sport", factor: 1.25, note: "Small knobs with a continuous center ridge. A compromise that leans toward pavement." },
-  { id: "supermoto", label: "Supermoto", factor: 1.12, note: "Low profile tread, mostly street. The name comes from the motorcycle class, not a marketing claim." },
-  { id: "slick", label: "Super slick", factor: 1.0, note: "No tread at all. The least rolling resistance a tire can have, and the least wet-weather grip." },
+  { id: "knobby", label: "Knobby", factor: 1.45, grip: { dry: { lean: 30, turn: 1, hold: 1 }, wet: { lean: 28, turn: 1, hold: 0.95 }, loose: { lean: 32, turn: 1, hold: 1 } }, note: "Tall blocks for dirt and loose ground. The grip is real, and so is the drag." },
+  { id: "dual", label: "Dual sport", factor: 1.25, grip: { dry: { lean: 37, turn: 1.15, hold: 1.06 }, wet: { lean: 34, turn: 1.12, hold: 1.02 }, loose: { lean: 29, turn: 0.92, hold: 0.86 } }, note: "Small knobs with a continuous center ridge. A compromise that leans toward pavement." },
+  { id: "supermoto", label: "Supermoto", factor: 1.12, grip: { dry: { lean: 44, turn: 1.32, hold: 1.13 }, wet: { lean: 40, turn: 1.22, hold: 0.92 }, loose: { lean: 26, turn: 0.82, hold: 0.7 } }, note: "Low profile tread, mostly street. The name comes from the motorcycle class, not a marketing claim." },
+  { id: "slick", label: "Super slick", factor: 1.0, grip: { dry: { lean: 50, turn: 1.5, hold: 1.2 }, wet: { lean: 45, turn: 1.25, hold: 0.74 }, loose: { lean: 23, turn: 0.72, hold: 0.55 } }, note: "No tread at all. The least rolling resistance a tire can have, and the least wet-weather grip." },
 ];
+
+export const treadOf = (id: string | undefined): TireTreadChoice =>
+  tireTreads.find((t) => t.id === id) ?? tireTreads.find((t) => t.id === DEFAULT_TREAD_ID)!;
+
+/** Grip next to the best tread on each surface, 0 to 1, for the bars in Build a Bike. */
+export function treadScores(id: string | undefined): { dry: number; wet: number; loose: number } {
+  const of = (t: TireTreadChoice, on: "dry" | "wet" | "loose") => t.grip[on].turn * t.grip[on].hold;
+  const share = (on: "dry" | "wet" | "loose") => of(treadOf(id), on) / Math.max(...tireTreads.map((t) => of(t, on)));
+  return { dry: share("dry"), wet: share("wet"), loose: share("loose") };
+}
 
 /**
  * Frame and body colours. Each entry is a pair of paints: the main frame paint and a

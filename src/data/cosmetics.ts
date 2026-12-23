@@ -177,6 +177,10 @@ export const driveColors: PartColor[] = [{ id: "stock", label: "Stock silver" },
 export const barColors: PartColor[] = [{ id: "stock", label: "Black" }, COLORS.silver, WHITE, GOLD, ...OTHERS];
 export const panelColors: PartColor[] = [{ id: "stock", label: "Match the frame" }, COLORS.black, WHITE, GOLD, ...OTHERS];
 
+/** Plastics also come in woven carbon. It goes last: share links store the position. */
+const CARBON: PartColor = { id: "carbon", label: "Carbon fiber", member: true };
+export const fenderColors: PartColor[] = [...barColors, CARBON];
+
 /** Frame skins, bought with coins. Prices are in `src/config/coins.ts`, by the same id. */
 export const skins: CosmeticOption[] = [
   { id: "", label: "None: plain paint" },
@@ -240,9 +244,9 @@ export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
   chainColorId: driveColors,
   barColorId: barColors,
   gripColorId: barColors,
-  frontFenderColorId: barColors,
-  rearFenderColorId: barColors,
-  panelColorId: panelColors,
+  frontFenderColorId: fenderColors,
+  rearFenderColorId: fenderColors,
+  panelColorId: [...panelColors, CARBON],
 };
 export const COSMETIC_KEYS = Object.keys(COSMETIC_LISTS) as (keyof Cosmetics)[];
 

@@ -42,6 +42,7 @@
 import { createChargeFx, createDamage } from "./damage";
 import { createLightning } from "./lightning";
 import { createRain } from "./rain";
+import { createTireSpray } from "./tireSpray";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { BufferAttribute, Material, Mesh, Side, Texture, Vector3 as ThreeVector3, WebGLRenderer } from "three";
@@ -91,7 +92,7 @@ import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBui
 import { copy } from "../data/copy";
 import { createMinimap, type Blip } from "./minimap";
 import { levelBest, noteTry, type LevelBest } from "./mountain/best";
-import { HUG, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
+import { HALF_WIDTH as ROAD_EDGE, HUG, LANE, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
 import type { MountainWorld } from "./mountain/world";
 import { MapPicker, type RideMap } from "./MapPicker";
 import { Drawer } from "../components/ui/Drawer";
@@ -472,7 +473,8 @@ function Ride({
   climbRef.current = climbFrom;
   const pctRef = useRef<HTMLElement | null>(null);
   const climbBarRef = useRef<HTMLDivElement | null>(null);
-  const climbNoteRef = useRef<HTMLElement>(null);
+  const laneTitleRef = useRef<HTMLElement>(null);
+  const laneNoteRef = useRef<HTMLElement>(null);
   const [tries, setTries] = useState<LevelBest>(() => levelBest("gap"));
   const mapRef = useRef<HTMLCanvasElement | null>(null);
   const [climbed, setClimbed] = useState<{ time: number; best: number | null; record: boolean; counted: boolean; topMph: number; clean: number } | null>(null);
@@ -549,23 +551,28 @@ function Ride({
     });
   }, []);
 
-  const [rain, setRain] = useState<boolean>(() => {
+  /* Each map remembers its own weather. The city starts wet, everywhere you race starts dry. */
+  const [rainOn, setRainOn] = useState<boolean | null>(null);
+  const stormy = (): boolean => {
     try {
-      return localStorage.getItem("amp.ride.rain") !== "0";
+      const kept = localStorage.getItem(`amp.ride.rain.${map}`);
+      return kept === null ? inTown : kept === "1";
     } catch {
-      return true;
+      return inTown;
     }
-  });
+  };
+  const rain = rainOn ?? stormy();
   const rainRef = useRef(rain);
   rainRef.current = rain;
-  const pickRain = useCallback((on: boolean) => {
-    setRain(on);
+  const pickRain = (on: boolean) => {
+    setRainOn(on);
+    showToast(on ? copy.labs.ride.rainOn : copy.labs.ride.rainOff);
     try {
-      localStorage.setItem("amp.ride.rain", on ? "1" : "0");
+      localStorage.setItem(`amp.ride.rain.${map}`, on ? "1" : "0");
     } catch {
       /* storage blocked: the choice lasts for this ride */
     }
-  }, []);
+  };
 
   useEffect(() => {
     document.documentElement.classList.add("in-ride");
@@ -697,6 +704,10 @@ function Ride({
     toastTimer.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  /* Say why the bike is sliding before the first corner. */
+  useEffect(() => {
+    if (ready && rainRef.current) showToast(copy.labs.ride.rainOn);
+  }, [ready, showToast]);
 
   /* Focus, scroll lock and restore on exit. */
   useEffect(() => {
@@ -893,6 +904,7 @@ function Ride({
 
       if (location.search.includes("ridetest=1")) (window as unknown as { rideInfo: unknown }).rideInfo = { info: renderer.info, scene, renderer, camera };
       const weather = createRain(T, scene, renderer, { small: phone, still: prefersStill() });
+      const spray = createTireSpray(T, scene, renderer, phone);
       const clouds = createClouds(T, scene, { still: prefersStill(), neon: inTown });
       const rush = createRush(T, scene, inTown ? [0x35f0ff, 0xff4fd8, 0xffffff, 0xffc93c] : [0xffffff, 0xcfe8ff]);
       const lightning = createLightning(T, scene, { still: prefersStill() });
@@ -1643,6 +1655,9 @@ function Ride({
         const names = isClimb && climbWorld ? climbWorld.map.sides.filter((q) => !q.name.endsWith("Trail")).map((q) => ({ ...climbWorld!.map.pointAt(q.s, 90), text: q.name })) : inTown ? CITY_NAMES.map((l) => ({ x: l.x, z: l.z, text: l.name })) : [];
         big.full(state, isDrag && foe ? [{ x: -Drag.LANE_X, z: -foe.s, color: "#ff7a6b" }] : blipsNow(), names);
       };
+      let laneSeen = "lane";
+      let laneHeld = 0;
+      let laneTold = -9;
       const runClimb = (dt: number) => {
         if (!climb || !climbWorld || crashing) return;
         const event = stepClimb(climb, climbWorld.map, state.x, state.z, state.speedMps, dt);
@@ -1651,10 +1666,30 @@ function Ride({
         const pct = `${Math.floor(climb.at * 100)}%`;
         if (pctRef.current && pctRef.current.textContent !== pct) pctRef.current.textContent = pct;
         climbBarRef.current?.style.setProperty("--at", climb.at.toFixed(4));
-        const where = climb.phase === "run" ? climb.where : "lane";
-        if (climbBarRef.current && climbBarRef.current.dataset.lane !== where) {
-          climbBarRef.current.dataset.lane = where;
-          if (climbNoteRef.current && where !== "lane") climbNoteRef.current.textContent = words.mountain.where[where];
+        const spot = climbWorld.map.locate(state.x, state.z);
+        /* The shoulder counts as off the road, whichever side it is on. */
+        const seen = climb.phase !== "run" ? "lane" : climb.where === "out" && spot && Math.abs(spot.d) > ROAD_EDGE + 0.15 ? "off" : climb.where;
+        laneHeld = seen === laneSeen ? laneHeld + dt : 0;
+        laneSeen = seen;
+        const bar = climbBarRef.current;
+        /* A wheel over the line for a blink says nothing. Coming back clears the sign at once. */
+        if (bar && bar.dataset.lane !== seen && (seen === "lane" || laneHeld > 0.15)) {
+          bar.dataset.lane = seen;
+          if (seen !== "lane") {
+            if (laneTitleRef.current) laneTitleRef.current.textContent = words.mountain.where[seen].title;
+            if (laneNoteRef.current) laneNoteRef.current.textContent = words.mountain.where[seen].note;
+            if (elapsed - laneTold > 1.2) {
+              laneTold = elapsed;
+              audio.warn(seen !== "out");
+            }
+          }
+        }
+        if (bar && spot && seen !== "lane") {
+          /* The arrow points back to the lane from wherever the bike is facing. */
+          const back = climbWorld.map.pointAt(seen === "skipped" ? climb.reach : spot.s + 7, LANE);
+          const turn = Math.atan2(back.x - state.x, -(back.z - state.z)) - state.yaw;
+          bar.style.setProperty("--turn", `${((Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI).toFixed(0)}deg`);
+          bar.dataset.side = Math.sin(turn) > 0 ? "left" : "right";
         }
         if (event !== "finish") return;
         const old = levelBest(climb.level);
@@ -1859,6 +1894,8 @@ function Ride({
           },
           world,
           damage: damage.counts,
+          spray: () => spray.live,
+          puddle: weather.puddle,
           strike: lightning.now,
           crash: startCrash,
           heat: (h: number) => {
@@ -2161,6 +2198,7 @@ function Ride({
         }
         const next = stepRide(state, driveInput, specNow, dt, setupNow.id, {
           loose: underfoot === "dirt" || underfoot === "grass",
+          wet: rainRef.current && !sheltered,
           /* On the mountain a bend taken too fast runs wide, as it would. */
           sideMps2: isClimb ? SIDE_GRIP : undefined,
           steady: isClimb && underfoot === "road",
@@ -2720,6 +2758,8 @@ function Ride({
         pitchNode.rotation.x =
           wheelieLook(wheelieAngle) - stoppieAngle + tip.angle + Math.atan2(sinkR - sinkF, WHEELBASE);
         tilt.rotation.z = next.leanRad;
+        /* A leaned tire stands on its shoulder, which is a little higher than its middle. */
+        tilt.position.y = -WHEEL_R + 0.05 * (1 - Math.cos(next.leanRad));
         tilt.rotation.y = -next.headingRad * 0.5 - nextSlide * 0.55;
         /* Red on the meter: the fender comes down and drags, and the road sets it alight. */
         const scraping = wheeliePitch > WHEELIE_SCRAPE && vert.grounded && !crashing;
@@ -2804,6 +2844,14 @@ function Ride({
           weather.set(wet, day);
         }
         weather.step(dt, elapsed, sheltered);
+        if (!prefersStill()) {
+          const ground = isClimb && climbWorld?.map.inCreek(next.x, next.z) ? "water" : surface;
+          const rain = wet && !sheltered;
+          spray.step(dt, {
+            x: next.x, y: groundY, z: next.z, fx, fz, speed: s, grounded: vert.grounded, front: !wheelieWasUp, ground, rain,
+            pool: rain ? weather.puddle(next.x, next.z) : 0, throttle: input.throttle, slide: nextSlide, light: day ? (wet ? 0.8 : 1) : inCity ? 0.55 : isClimb ? 0.42 : 0.75,
+          });
+        }
         clouds.step(camera.position.x, isClimb ? vert.y : 0, camera.position.z, elapsed);
         rush.step(dt, prefersStill() || !effectsRef.current || sheltered ? 0 : clampNum((mphOf(s) - 38) / 70, 0, 1), s, next.x, vert.y, next.z, next.yaw);
         thunder = lightning.step(dt, wet && !sheltered, camera) ?? thunder;
@@ -3220,6 +3268,7 @@ function Ride({
         keepBests(tricks.best());
         void syncStats();
         weather.dispose();
+        spray.dispose();
         lightning.dispose();
         clouds.dispose();
         rush.dispose();
@@ -3559,6 +3608,7 @@ function Ride({
                   <option value="clear">{words.options.clear}</option>
                 </select>
               </label>
+              <p className="ride-select-note">{words.options.rainNote}</p>
               <label className="ride-select-row">
                 <span>Time of day</span>
                 <select
@@ -3885,10 +3935,18 @@ function Ride({
                   {words.mountain.attempt}
                   {tries.tries + 1}
                 </span>
-                <strong ref={climbNoteRef}>{words.mountain.where.out}</strong>
                 <span>
                   {words.mountain.bestMark}
                   {tries.time ? clockOf(tries.time) : `${tries.pct}%`}
+                </span>
+              </div>
+              <div className="ride-lane" role="status">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                  <path d="M24 5L41 25H31V43H17V25H7Z" />
+                </svg>
+                <span>
+                  <strong ref={laneTitleRef} />
+                  <span ref={laneNoteRef} />
                 </span>
               </div>
             </div>
@@ -4083,6 +4141,7 @@ function Ride({
           <p className="ride-disclaimer">{words.disclaimer}</p>
 
           <div className="ride-rush" aria-hidden="true" />
+          {isClimb && <div className="ride-lane-edge" aria-hidden="true" />}
           <div className="ride-wind" aria-hidden="true">
             {[-90, -60, -30, 0, 30, 60, 90, 120, 150, 180, 210, 240].map((a) => (
               <i key={a} style={{ "--a": `${a}deg` } as CSSProperties} />
