@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Auction, AuctionDoor } from "../components/garage/Auction";
 import { Garage } from "../components/garage/Garage";
 import { LabRoom } from "../components/garage/LabRoom";
 import { Diorama } from "../components/diorama/Diorama";
@@ -24,6 +25,7 @@ const RideYourSetup = lazy(() => import("../ride/RideYourSetup"));
 export function Labs() {
   useSeo(pageMeta("/labs"));
   const [params] = useSearchParams();
+  if (params.get("lab") === "auction") return <Auction />;
   const active = labId(params.get("lab"));
   if (active && isGarage(active)) return <Garage tab={active} />;
   return active ? <LabRoom id={active} /> : <Doors />;
@@ -84,6 +86,7 @@ function Doors() {
             </span>
           </Link>
         ))}
+        <AuctionDoor />
       </div>
       {riding ? (
         <Suspense fallback={<div className="ride-loading" role="status">Loading the ride…</div>}>

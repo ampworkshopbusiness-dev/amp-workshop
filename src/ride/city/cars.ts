@@ -442,6 +442,8 @@ export interface CarLights {
   /** -1 left, 1 right, 0 off. */
   signal: number;
   blink: boolean;
+  /** Flashing the high beams. */
+  beam?: boolean;
 }
 
 export interface CarFleet {
@@ -492,6 +494,7 @@ export function createCarKit(
   const BRAKE = new T.Color(1, 0.09, 0.05);
   const AMBER = new T.Color(1, 0.55, 0.04);
   const GLOW_HEAD = new T.Color(0.75, 0.68, 0.52);
+  const GLOW_BEAM = new T.Color(1.5, 1.45, 1.3);
   const GLOW_TAIL = new T.Color(0.24, 0.02, 0.015);
   const GLOW_BRAKE = new T.Color(0.85, 0.08, 0.05);
   const GLOW_AMBER = new T.Color(0.7, 0.36, 0.03);
@@ -501,7 +504,8 @@ export function createCarKit(
     night = on;
     paintMat.envMapIntensity = trimMat.envMapIntensity = on ? 0.16 : 0.9;
     shadeMat.opacity = on ? 0.4 : 0.62;
-    for (const h of halos) h.visible = on;
+    /* The glow layer stays on by day for high beams; it is empty unless someone flashes. */
+    for (const h of halos) h.visible = true;
   };
 
   const setGold = (on: boolean) => {
@@ -576,9 +580,10 @@ export function createCarKit(
         const nose = spec.len / 2;
         const { front, rear, z } = s.lamp;
         for (const side of [-1, 1]) {
-          if (night) {
+          if (night || lights.beam) {
+            const wide = lights.beam ? 3.4 : 1.25;
             put(lamps, nose - 0.02, front, side * z, 0.05, 0.1, 0.3, 0, HEAD);
-            put(glow, nose + 0.1, front, side * z, 1, 1.25, 1.25, 0, GLOW_HEAD);
+            put(glow, nose + 0.1, front, side * z, 1, wide, wide, 0, lights.beam ? GLOW_BEAM : GLOW_HEAD);
           }
           const stop = lights.brake;
           if (stop || night) {

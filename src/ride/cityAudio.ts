@@ -1,8 +1,10 @@
 /**
  * Everything the ride hears that is not the bike: passing cars, the train, the hollow air of a
- * tunnel, what the tyres are rolling over, and a slow synth score. All of it is synthesized
+ * tunnel, what the tyres are rolling over, and the music for the map. All of it is synthesized
  * into the same master as the motor, so mute, pause and volume cover it too.
  */
+import { createScore, type Genre } from "./score";
+
 export interface SceneFrame {
   dt: number;
   speed: number;
@@ -23,24 +25,14 @@ export interface CityAudio {
   step(f: SceneFrame): void;
   hush(): void;
   setMusic(on: boolean): void;
+  honk(side: number, gap: number, big: boolean): void;
   dispose(): void;
 }
 
 const VOICES = 4;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
-/* Four slow chords, eight seconds each: Am9, Fmaj9, Cmaj9, Em7. Root first. */
-const CHORDS = [
-  [45, 57, 60, 64, 71],
-  [41, 57, 60, 65, 67],
-  [48, 55, 60, 64, 71],
-  [40, 55, 59, 62, 67],
-];
-const BAR = 8;
-const STEPS = 16;
-
-export function createCityAudio(c: AudioContext, master: AudioNode, noise: AudioBuffer, musicOn: boolean): CityAudio {
+export function createCityAudio(c: AudioContext, master: AudioNode, noise: AudioBuffer, musicOn: boolean, genre: Genre): CityAudio {
   const nodes: AudioNode[] = [];
   const sources: AudioScheduledSourceNode[] = [];
   const keep = <N extends AudioNode>(n: N): N => (nodes.push(n), n);
@@ -177,58 +169,38 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
   let travel = 0;
   let train2 = 0;
 
-  /* ------------------------------------------------------------------ score */
-  const score = gain(musicOn ? 0.5 : 0, master);
-  const air = keep(c.createDelay(1));
-  air.delayTime.value = 0.375;
-  const airBack = gain(0.42, air);
-  air.connect(airBack);
-  air.connect(gain(0.5, score));
+  /* The score, on its own fader. */
+  const bed = gain(musicOn ? 0.5 : 0, master);
+  const score = createScore(c, bed, noise, genre);
   let music = musicOn;
-  let nextStep = 0;
-  let stepNo = 0;
-  const note = (type: OscillatorType, f: number, at: number, len: number, level: number, cut: number, attack: number, send: number, detune = 0) => {
-    const o = c.createOscillator();
-    const b = c.createBiquadFilter();
+
+  /** Two notes at once, the way a car horn is built. Trucks and buses sit lower. */
+  const honk = (side: number, gap: number, big: boolean) => {
+    const t = c.currentTime;
+    const pan = c.createStereoPanner();
+    pan.pan.value = clamp(side, -0.9, 0.9);
+    const low = c.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 2300;
     const g = c.createGain();
-    o.type = type;
-    o.frequency.value = f;
-    o.detune.value = detune;
-    b.type = "lowpass";
-    b.frequency.setValueAtTime(cut * 0.5, at);
-    b.frequency.linearRampToValueAtTime(cut, at + len * 0.4);
-    b.frequency.linearRampToValueAtTime(cut * 0.45, at + len);
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(level, at + attack);
-    g.gain.setTargetAtTime(0.0001, at + Math.max(attack, len * 0.55), len * 0.18);
-    o.connect(b).connect(g);
-    g.connect(score);
-    if (send > 0) {
-      const s = c.createGain();
-      s.gain.value = send;
-      g.connect(s).connect(air);
+    const loud = 0.17 * clamp(1.15 - gap / 30, 0.25, 1);
+    /* Two short ones or one long lean. */
+    const beeps = Math.random() < 0.55 ? [[0, 0.16], [0.24, 0.3]] : [[0, 0.62]];
+    g.gain.setValueAtTime(0.0001, t);
+    for (const [from, len] of beeps) {
+      g.gain.setTargetAtTime(loud, t + from, 0.008);
+      g.gain.setTargetAtTime(0.0001, t + from + len, 0.02);
     }
-    o.start(at);
-    o.stop(at + len + 0.4);
-    o.onended = () => g.disconnect();
-  };
-  const compose = () => {
-    if (nextStep < c.currentTime) nextStep = c.currentTime + 0.05;
-    while (nextStep < c.currentTime + 0.35) {
-      const inBar = stepNo % STEPS;
-      const bar = Math.floor(stepNo / STEPS);
-      const chord = CHORDS[bar % CHORDS.length];
-      if (inBar === 0) {
-        for (const m of chord.slice(1)) for (const d of [-7, 7]) note("sawtooth", hz(m), nextStep, BAR * 1.05, 0.032, 900, 2.2, 0.3, d);
-        note("triangle", hz(chord[0] - 12), nextStep, BAR * 0.95, 0.2, 260, 0.4, 0);
-      }
-      /* The arpeggio drops out for every fourth phrase, so it breathes. */
-      if (bar % 16 < 12 && bar > 0 && (inBar % 2 === 0 || (stepNo * 7) % 5 === 0)) {
-        const m = chord[1 + ((stepNo * 3 + bar) % 4)] + (inBar % 6 === 0 ? 24 : 12);
-        note("triangle", hz(m), nextStep, 0.5, 0.055, 2200, 0.01, 0.7);
-      }
-      nextStep += BAR / STEPS;
-      stepNo += 1;
+    low.connect(g).connect(pan).connect(fx);
+    const base = (big ? 185 : 392) * (0.94 + Math.random() * 0.12);
+    for (const f of [base, base * 1.26]) {
+      const o = c.createOscillator();
+      o.type = "sawtooth";
+      o.frequency.value = f;
+      o.connect(low);
+      o.start(t);
+      o.stop(t + 0.9);
+      o.onended = () => pan.disconnect();
     }
   };
 
@@ -280,16 +252,18 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
           else grain("bandpass", 120, 0.2 * loud, 0.07);
         }
       }
-      if (music) compose();
+      if (music) score.step();
     },
     hush() {
       ease(fx.gain, 0, 0.03);
     },
     setMusic(on) {
       music = on;
-      ease(score.gain, on ? 0.5 : 0, 0.3);
+      ease(bed.gain, on ? 0.5 : 0, 0.3);
     },
+    honk,
     dispose() {
+      score.dispose();
       for (const s of sources) {
         try {
           s.stop();

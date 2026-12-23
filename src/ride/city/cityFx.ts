@@ -15,6 +15,36 @@ export function createCityFx(T: typeof import("three"), parent: THREE.Object3D) 
   /* Each boost: a glass ball with its symbol inside, readable from down the street. */
   const ball = own(new T.SphereGeometry(1.05, 20, 14));
   const plate = own(new T.PlaneGeometry(1.35, 1.35));
+  /* The shell has cells and seams like a battery casing, and two rings turning round it. */
+  const skin = (() => {
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 256;
+    const g = c.getContext("2d");
+    if (g) {
+      g.fillStyle = "#6d6d6d";
+      g.fillRect(0, 0, 512, 256);
+      for (let row = 0; row < 9; row++)
+        for (let k = 0; k < 17; k++) {
+          const [x, y] = [k * 32 + (row % 2) * 16, row * 30 + 8];
+          g.beginPath();
+          for (let a = 0; a < 6; a++) g.lineTo(x + Math.cos((a * Math.PI) / 3 + 0.52) * 17, y + Math.sin((a * Math.PI) / 3 + 0.52) * 17);
+          g.closePath();
+          const lit = (row * 7 + k * 5) % 6 === 0;
+          g.fillStyle = lit ? "#ffffff" : "#8f8f8f";
+          g.globalAlpha = lit ? 0.75 : 0.35;
+          g.fill();
+          g.globalAlpha = 1;
+          g.strokeStyle = "#f4f4f4";
+          g.lineWidth = 2.4;
+          g.stroke();
+        }
+    }
+    const t = own(new T.CanvasTexture(c));
+    t.wrapS = T.RepeatWrapping;
+    return t;
+  })();
+  const hoop = own(new T.TorusGeometry(1.24, 0.05, 6, 40));
   const symbol = (id: string, css: string) => {
     const c = document.createElement("canvas");
     c.width = c.height = 160;
@@ -55,12 +85,13 @@ export function createCityFx(T: typeof import("three"), parent: THREE.Object3D) 
   };
   const kinds = POWERS.map((p, k) => {
     const n = POWER_SPOTS.filter((s) => s.kind === k).length;
-    const shell = own(new T.InstancedMesh(ball, own(new T.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.5, transparent: true, opacity: 0.42, roughness: 0.1, metalness: 0.1, depthWrite: false })), n));
+    const shell = own(new T.InstancedMesh(ball, own(new T.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveMap: skin, map: skin, emissiveIntensity: 0.95, transparent: true, opacity: 0.5, roughness: 0.1, metalness: 0.1, depthWrite: false })), n));
     const face = own(new T.InstancedMesh(plate, own(new T.MeshBasicMaterial({ map: symbol(p.id, `#${p.color.toString(16).padStart(6, "0")}`), transparent: true, alphaTest: 0.2, side: T.DoubleSide })), n));
-    shell.frustumCulled = face.frustumCulled = false;
+    const hoops = own(new T.InstancedMesh(hoop, own(new T.MeshBasicMaterial({ color: p.color })), n * 2));
+    shell.frustumCulled = face.frustumCulled = hoops.frustumCulled = false;
     shell.renderOrder = 4;
-    root.add(face, shell);
-    return { shell, face };
+    root.add(face, shell, hoops);
+    return { shell, face, hoops };
   });
 
   /* Today's speed camera: an arch that flashes, and the hidden golden wrench. */
@@ -117,11 +148,14 @@ export function createCityFx(T: typeof import("three"), parent: THREE.Object3D) 
         if (!o.powers.up(i) || Math.hypot(s.x - o.x, s.z - o.z) > SEEN) return;
         const n = count[s.kind]++;
         const y = s.y + 1.45 + Math.sin(o.time * 2.2 + i) * 0.16;
-        kinds[s.kind].shell.setMatrixAt(n, m.makeTranslation(s.x, y, s.z));
+        kinds[s.kind].shell.setMatrixAt(n, m.makeRotationY(o.time * 0.9 + i).setPosition(s.x, y, s.z));
+        for (const k of [0, 1]) kinds[s.kind].hoops.setMatrixAt(n * 2 + k, m.makeRotationFromEuler(e.set(o.time * (k ? 1.3 : -0.9) + i, o.time * 0.8 + k * 1.57, 0)).setPosition(s.x, y, s.z));
         kinds[s.kind].face.setMatrixAt(n, m.makeRotationY(Math.atan2(o.x - s.x, o.z - s.z) + Math.sin(o.time * 1.6 + i) * 0.35).setPosition(s.x, y, s.z));
       });
       kinds.forEach((k, i) => {
         k.shell.count = k.face.count = count[i];
+        k.hoops.count = count[i] * 2;
+        k.hoops.instanceMatrix.needsUpdate = true;
         k.shell.instanceMatrix.needsUpdate = k.face.instanceMatrix.needsUpdate = true;
       });
       const { camera, hidden } = o.daily.plan;

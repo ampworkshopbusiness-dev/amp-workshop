@@ -244,17 +244,41 @@ export function createDamage(T: Three, scene: THREE.Scene, skip: THREE.Object3D)
     face.applyNormalMatrix(flat.getNormalMatrix(hit.object.matrixWorld)).normalize();
     if (face.dot(dir) > 0) face.negate();
     if (Math.abs(face.y) > 0.7) return false;
-    const wide = Math.min(4.2, 1.5 + speed * 0.12);
+    /* Feel along the face for its edges, so the mark never hangs off a low wall or a thin post. */
+    const want = Math.min(4.2, 1.5 + speed * 0.12);
+    const side = new T.Vector3(face.z, 0, -face.x).normalize();
+    const up = new T.Vector3().crossVectors(face, side).normalize();
+    if (up.y < 0) up.negate();
+    const probe = new T.Vector3();
+    const inward = face.clone().negate();
+    const run = (way: THREE.Vector3, sign: number, most: number): number => {
+      let [lo, hi] = [0, most];
+      for (let i = 0; i < 6; i++) {
+        const mid = i ? (lo + hi) / 2 : hi;
+        ray.set(probe.copy(hit.point).addScaledVector(way, sign * mid).addScaledVector(face, 0.2), inward);
+        ray.far = 0.45;
+        if (ray.intersectObject(hit.object, false).length) lo = mid;
+        else hi = mid;
+        if (lo === hi) break;
+      }
+      return lo;
+    };
+    const [r, l, u] = [run(side, 1, want), run(side, -1, want), run(up, 1, want)];
+    const d = Math.min(run(up, -1, want), Math.max(0, hit.point.y - floor));
+    const wide = Math.min(want, r + l, u + d) * 0.97;
+    burst(hit.point, face, floor, [0x8d867b, 0x6a655d, 0xb3aca0, 0x4a453f], speed > 11 ? 34 : 18, 1.6 + Math.min(5, speed * 0.2));
+    if (wide < 0.12) return true;
+    /* Slide it off the edge and fully onto the face. */
+    const shift = (more: number, less: number) => Math.max(wide / 2 - less, Math.min(more - wide / 2, 0));
     const mark = marks.length < MAX_MARKS ? new T.Mesh(card) : marks.shift()!;
     mark.material = markMats[(speed > 11 ? 2 : 0) + (Math.random() < 0.5 ? 0 : 1)];
-    mark.position.copy(hit.point).addScaledVector(face, 0.03);
+    mark.position.copy(hit.point).addScaledVector(face, 0.03).addScaledVector(side, shift(r, l)).addScaledVector(up, shift(u, d));
     mark.lookAt(size.copy(mark.position).add(face));
-    mark.rotateZ((Math.random() - 0.5) * 0.7);
+    mark.rotateZ(wide < want * 0.95 ? Math.floor(Math.random() * 4) * (Math.PI / 2) : (Math.random() - 0.5) * 0.7);
     mark.scale.set(wide, wide, 1);
     mark.renderOrder = 2;
     marks.push(mark);
     scene.add(mark);
-    burst(hit.point, face, floor, [0x8d867b, 0x6a655d, 0xb3aca0, 0x4a453f], speed > 11 ? 34 : 18, 1.6 + Math.min(5, speed * 0.2));
     return true;
   };
 
@@ -319,7 +343,76 @@ export function createDamage(T: Three, scene: THREE.Scene, skip: THREE.Object3D)
     burst(size.copy(at).setY(at.y + 0.8).clone(), dir, at.y, [0xd9ab6c, 0x7a5433, 0x4c7a35, 0xe6c08a], 30, 3 + Math.min(4, speed * 0.15));
   };
 
+  /* Bins, benches and lamps knocked off their spot: they fly, bounce, and lie where they stop. */
+  interface Thrown {
+    mesh: THREE.Mesh;
+    v: THREE.Vector3;
+    spin: THREE.Vector3;
+    rest: number;
+    left: number;
+  }
+  const thrown: Thrown[] = [];
+  const clearThrown = (t: Thrown) => {
+    scene.remove(t.mesh);
+    (t.mesh.material as THREE.Material).dispose();
+  };
+  const fling = (geo: THREE.BufferGeometry, mat: THREE.Material, p: { x: number; y: number; z: number; yaw: number; color: number }, dir: THREE.Vector3, speed: number, heavy: number): void => {
+    const own = mat.clone() as THREE.MeshLambertMaterial;
+    own.color.multiply(new T.Color(p.color));
+    const mesh = new T.Mesh(geo, own);
+    mesh.position.set(p.x, p.y + 0.05, p.z);
+    mesh.rotation.y = p.yaw;
+    scene.add(mesh);
+    const go = Math.min(16, speed * (0.95 - heavy));
+    thrown.push({
+      mesh,
+      v: new T.Vector3(dir.x * go + (Math.random() - 0.5) * 2, 1.4 + go * 0.24, dir.z * go + (Math.random() - 0.5) * 2),
+      spin: new T.Vector3(dir.z, (Math.random() - 0.5) * 0.7, -dir.x).multiplyScalar(2 + go * 0.4),
+      rest: p.y + 0.16,
+      left: 14,
+    });
+    if (thrown.length > 10) clearThrown(thrown.shift()!);
+  };
+  /** A broken hydrant: water goes up for a few seconds. */
+  const spouts: { at: THREE.Vector3; left: number; next: number }[] = [];
+  const spout = (x: number, y: number, z: number): void => {
+    spouts.push({ at: new T.Vector3(x, y + 0.2, z), left: 6, next: 0 });
+    if (spouts.length > 3) spouts.shift();
+  };
+  const skyward = new T.Vector3(0, 1, 0);
+  const turnBy = new T.Quaternion();
+
   const step = (dt: number): void => {
+    for (let i = thrown.length - 1; i >= 0; i--) {
+      const t = thrown[i];
+      t.left -= dt;
+      if (t.left <= 0) {
+        clearThrown(t);
+        thrown.splice(i, 1);
+        continue;
+      }
+      const pace = t.v.length() + t.spin.length();
+      if (pace < 0.25 && t.mesh.position.y <= t.rest + 0.02) continue;
+      t.v.y -= 13 * dt;
+      t.mesh.position.addScaledVector(t.v, dt);
+      if (t.mesh.position.y < t.rest) {
+        t.mesh.position.y = t.rest;
+        t.v.set(t.v.x * 0.62, t.v.y < -1.2 ? -t.v.y * 0.3 : 0, t.v.z * 0.62);
+        t.spin.multiplyScalar(0.55);
+      }
+      const w = t.spin.length();
+      if (w > 0.01) t.mesh.quaternion.premultiply(turnBy.setFromAxisAngle(size.copy(t.spin).divideScalar(w), w * dt));
+    }
+    for (let i = spouts.length - 1; i >= 0; i--) {
+      const s = spouts[i];
+      s.left -= dt;
+      s.next -= dt;
+      if (s.next <= 0) {
+        s.next = 0.07;
+        burst(s.at, skyward, s.at.y - 0.2, [0xe8f6ff, 0xbfe6ff, 0x9fd4f2], 3, 5 + Math.min(4, s.left));
+      }
+      if (s.left <= 0) spouts.splice(i, 1);
+    }
     if (bits.visible) {
       let any = false;
       live.forEach((b, i) => {
@@ -358,12 +451,15 @@ export function createDamage(T: Three, scene: THREE.Scene, skip: THREE.Object3D)
   return {
     crack,
     fell,
+    fling,
+    spout,
     burst,
     step,
-    counts: () => ({ marks: marks.length, trees: felled.length }),
+    counts: () => ({ marks: marks.length, trees: felled.length, thrown: thrown.length }),
     dispose(): void {
       for (const mark of marks) scene.remove(mark);
       for (const f of felled) clearTree(f);
+      thrown.forEach(clearThrown);
       scene.remove(bits);
       bits.dispose();
       for (const o of [card, bitGeo, bitMat, woodMat, ...sheets, ...markMats]) o.dispose();

@@ -12,6 +12,8 @@ export interface Blip {
 }
 export interface Minimap {
   draw(at: { x: number; z: number; yaw: number }, blips: Blip[]): void;
+  /** The whole map at once, north up. */
+  full(at: { x: number; z: number; yaw: number }, blips: Blip[], names: { x: number; z: number; text: string }[]): void;
   /** The strip: how far along each bike is, 0 to 1. The rider is first. */
   bar(shares: number[], label: string): void;
 }
@@ -121,6 +123,68 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.fillText("N", c + sin * (c - 9), c - cos * (c - 9));
+    },
+    full(at, blips, names) {
+      const css = canvas.getBoundingClientRect();
+      if (!g || !css.width || !css.height) return;
+      const ratio = Math.min(2, devicePixelRatio || 1);
+      const [w, h] = [Math.round(css.width * ratio), Math.round(css.height * ratio)];
+      if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+      g.setTransform(ratio, 0, 0, ratio, 0, 0);
+      g.clearRect(0, 0, css.width, css.height);
+      const b = data.bounds;
+      const pad = 26;
+      const k = Math.min((css.width - pad * 2) / (b.x2 - b.x1), (css.height - pad * 2) / (b.z2 - b.z1));
+      const [ox, oy] = [css.width / 2 - ((b.x1 + b.x2) / 2) * k, css.height / 2 - ((b.z1 + b.z2) / 2) * k];
+      g.save();
+      g.translate(ox, oy);
+      g.scale(k, k);
+      g.lineCap = g.lineJoin = "round";
+      g.fillStyle = "rgba(214,176,108,.42)";
+      g.fill(lots);
+      const wide = Math.max(o.road, 2.4 / k);
+      g.setLineDash([16, 12]);
+      g.strokeStyle = "#b06cff";
+      g.lineWidth = Math.max(6, 2.4 / k);
+      g.stroke(tunnels);
+      g.setLineDash([]);
+      g.strokeStyle = "#8391a5";
+      g.lineWidth = wide;
+      g.stroke(roads);
+      g.stroke(curves);
+      g.strokeStyle = "#ffd166";
+      g.lineWidth = Math.max(5, 2 / k);
+      g.stroke(ramps);
+      g.restore();
+      const put = (x: number, z: number): [number, number] => [ox + x * k, oy + z * k];
+      g.font = "600 12px Inter, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.lineWidth = 4;
+      g.strokeStyle = "rgba(4,7,12,.92)";
+      for (const n of names) {
+        const [x, y] = put(n.x, n.z);
+        g.strokeText(n.text, x, y);
+        g.fillStyle = "#f2f6fb";
+        g.fillText(n.text, x, y);
+      }
+      for (const q of blips) dot(...put(q.x, q.z), (q.r ?? 3.4) + 1.6, q.color);
+      const [x, y] = put(at.x, at.z);
+      g.save();
+      g.translate(x, y);
+      g.rotate(at.yaw);
+      g.beginPath();
+      g.moveTo(0, -11);
+      g.lineTo(8, 8);
+      g.lineTo(0, 4);
+      g.lineTo(-8, 8);
+      g.closePath();
+      g.fillStyle = "#ffffff";
+      g.fill();
+      g.strokeStyle = "#0a0e14";
+      g.lineWidth = 2;
+      g.stroke();
+      g.restore();
     },
     bar(shares, label) {
       const size = open();

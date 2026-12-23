@@ -1,17 +1,20 @@
-"""Builds public/ride/highway9.bin: the real Highway 9 from Saratoga village up to Skyline.
+"""Builds public/ride/big-basin.bin: the real Big Basin Way (CA 236), Waterman Gap to the park headquarters.
 
-    python3 -I scripts/geo/build_highway9.py <work dir> public/ride/highway9.bin
+    python3 -I scripts/geo/build_big_basin.py <work dir> public/ride/big-basin.bin
 
 Needs numpy and Pillow. The work dir holds the downloads, which are not kept in the repo:
-  a.json b.json c.json d.json   OpenStreetMap API extracts (/api/0.6/map.json) along the road
-  dem/14_X_Y.png                AWS terrain tiles, terrarium format, zoom 14 (fetched if missing)
+  t*.json              OpenStreetMap API extracts (/api/0.6/map.json) covering the road
+  dem/14_X_Y.png       AWS terrain tiles, terrarium format, zoom 14 (fetched if missing)
 
 Road line: (c) OpenStreetMap contributors, ODbL. Heights: Mapzen/AWS terrain tiles (USGS 3DEP).
 
-File, little endian: u32 length of a JSON header, the header padded to 4 bytes, then
+File, gzipped, little endian: u32 length of a JSON header, the header padded to 4 bytes, then
   road   n * (f32 x, f32 z, f32 y)      every `step` metres, x east, z south, y above the start
   land   w * h * u16                     decimetres above `low`, row by row from the north west
 """
+import glob
+import gzip
+import heapq
 import json
 import math
 import os
@@ -23,15 +26,15 @@ import numpy as np
 from PIL import Image
 
 work, out = sys.argv[1], sys.argv[2]
-START = (37.25885, -122.0326)
-END = (37.2585, -122.1220)
-STEP = 4.0
-CELL = 16.0
+START = (37.2116, -122.1567)
+END = (37.1716, -122.2212)
+STEP = 3.0
+CELL = 20.0
 MARGIN = 420.0
 
 nodes, ways = {}, {}
-for f in "abcd":
-    for e in json.load(open(f"{work}/{f}.json"))["elements"]:
+for f in sorted(glob.glob(f"{work}/t*.json")):
+    for e in json.load(open(f))["elements"]:
         if e["type"] == "node":
             nodes[e["id"]] = e
         elif e["type"] == "way":
@@ -42,18 +45,19 @@ KX = 111320 * math.cos(math.radians(lat0))
 KZ = 110990
 xz = lambda n: ((nodes[n]["lon"] - lon0) * KX, -(nodes[n]["lat"] - lat0) * KZ)
 
-# ---- the road: walk the graph of CA 9 ways from the village to the Skyline junction
-nine = [w for w in ways.values() if w.get("tags", {}).get("ref") == "CA 9" and "Los Gatos" not in w["tags"].get("name", "")]
+# ---- the road: walk the graph of CA 236 ways from Waterman Gap to the park headquarters
 near = {}
-for w in nine:
+for w in ways.values():
+    if w.get("tags", {}).get("ref") != "CA 236":
+        continue
     for a, b in zip(w["nodes"], w["nodes"][1:]):
-        d = math.dist(xz(a), xz(b))
-        near.setdefault(a, []).append((b, d, w))
-        near.setdefault(b, []).append((a, d, w))
+        if a in nodes and b in nodes:
+            d = math.dist(xz(a), xz(b))
+            near.setdefault(a, []).append((b, d, w))
+            near.setdefault(b, []).append((a, d, w))
 closest = lambda p: min(near, key=lambda n: math.hypot((nodes[n]["lat"] - p[0]) * KZ, (nodes[n]["lon"] - p[1]) * KX))
 a, z = closest(START), closest(END)
 best, prev, todo = {a: 0.0}, {}, [(0.0, a)]
-import heapq
 while todo:
     d, n = heapq.heappop(todo)
     if n == z:
@@ -90,7 +94,7 @@ def smooth(v, sigma):
     return np.convolve(np.r_[2 * v[0] - v[r:0:-1], v, 2 * v[-1] - v[-2:-r - 2:-1]], k, "valid")
 
 
-road = np.c_[smooth(road[:, 0], 1.6), smooth(road[:, 1], 1.6)]
+road = np.c_[smooth(road[:, 0], 1.5), smooth(road[:, 1], 1.5)]
 
 # ---- heights
 Z = 14
@@ -121,36 +125,40 @@ def height(x, z):
 
 y = np.array([height(*p) for p in road])
 base = y[0]
-# A graded road has no 5 m steps: average along it, and hold the steepest pitch to 9%.
-y = smooth(y, 20)
+# A graded road has no 5 m steps: average along it, and hold the steepest pitch to 10%.
+y = smooth(y, 24)
 for _ in range(60):
-    g = np.clip(np.diff(y) / STEP, -0.09, 0.09)
+    g = np.clip(np.diff(y) / STEP, -0.1, 0.1)
     y = smooth(np.r_[y[0], y[0] + np.cumsum(g * STEP)] + np.linspace(0, y[-1] - (y[0] + np.sum(g * STEP)), count), 2)
-    if np.abs(np.diff(y) / STEP).max() < 0.092:
+    if np.abs(np.diff(y) / STEP).max() < 0.102:
         break
 
 x0, z0 = road.min(0) - MARGIN
 x1, z1 = road.max(0) + MARGIN
 w, h = int((x1 - x0) / CELL) + 2, int((z1 - z0) / CELL) + 2
-land = np.array([[height(x0 + i * CELL, z0 + j * CELL) for i in range(w)] for j in range(h)]) - base
-# Far from the road the land is never seen: flatten it so the file stays small.
 gx, gz = np.meshgrid(x0 + np.arange(w) * CELL, z0 + np.arange(h) * CELL)
 gap = np.full(gx.shape, 1e9)
-for p in road[::6]:
+for p in road[::8]:
     gap = np.minimum(gap, np.hypot(gx - p[0], gz - p[1]))
-land[gap > MARGIN + 30] = land.min()
-low = float(land.min())
+# Far from the road the land is never seen: left flat, so it packs down to nothing.
+land = np.full(gx.shape, np.nan)
+for j, i in zip(*np.where(gap <= MARGIN + 30)):
+    land[j, i] = height(gx[j, i], gz[j, i]) - base
+low = float(np.nanmin(land))
+land = np.nan_to_num(land, nan=low)
 
-# ---- side roads, named, where they leave the highway
+# ---- side roads, named, where they leave the road
 sides = []
 for way in ways.values():
     t = way.get("tags", {})
-    if "highway" not in t or t.get("ref") == "CA 9" or not t.get("name") or t["highway"] in ("footway", "path", "service", "steps", "cycleway"):
+    if "highway" not in t or t.get("ref") == "CA 236" or not t.get("name") or t["highway"] in ("footway", "path", "service", "steps", "cycleway"):
         continue
     for n in way["nodes"]:
         if n in at:
             k = way["nodes"].index(n)
             m = way["nodes"][k + 1 if k + 1 < len(way["nodes"]) else k - 1]
+            if m not in nodes:
+                continue
             p, q = xz(n), xz(m)
             sides.append({"s": round(float(at[n]), 1), "name": t["name"], "yaw": round(math.atan2(q[0] - p[0], -(q[1] - p[1])), 2)})
 sides.sort(key=lambda r: r["s"])
@@ -176,14 +184,19 @@ head = {
 }
 blob = json.dumps(head, separators=(",", ":")).encode()
 blob += b" " * (-len(blob) % 4)
+body = struct.pack("<I", len(blob)) + blob + np.c_[road, y - y[0]].round(2).astype("<f4").tobytes() + np.clip((land - low) * 10, 0, 65535).astype("<u2").tobytes()
 os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
 with open(out, "wb") as f:
-    f.write(struct.pack("<I", len(blob)) + blob)
-    f.write(np.c_[road, y - y[0]].astype("<f4").tobytes())
-    f.write(np.clip((land - low) * 10, 0, 65535).astype("<u2").tobytes())
+    f.write(gzip.compress(body, 9, mtime=0))
 
 heading = np.unwrap(np.arctan2(*np.diff(road, axis=0).T))
 bend = np.abs(smooth(np.diff(heading), 1.2)) / STEP
 print(f"{length:.0f} m ({length / 1609.34:.2f} mi), {base:.0f} m to {base + y[-1] - y[0]:.0f} m, steepest {np.abs(np.diff(y) / STEP).max() * 100:.1f}%")
-print(f"tightest bend {1 / bend.max():.1f} m, {np.sum((bend[1:] > 1 / 60) & (bend[:-1] <= 1 / 60))} bends under 60 m, land {w}x{h}, {os.path.getsize(out)} bytes")
+print(f"tightest bend {1 / bend.max():.1f} m, land {w}x{h}, {os.path.getsize(out)} bytes")
 print([(r["s"], r["name"]) for r in named], head["bridges"])
+# Which stretches are the twistiest: degrees turned and tight bends in each half kilometre.
+k = int(500 / STEP)
+for i in range(0, len(bend) - k, k):
+    b = bend[i:i + k]
+    tight = lambda r: int(np.sum((b[1:] > 1 / r) & (b[:-1] <= 1 / r)))
+    print(f"{i * STEP / 1000:5.1f} km  turn {math.degrees(np.sum(b) * STEP):5.0f}  under 15 m {tight(15):2d}  under 25 m {tight(25):2d}  climb {y[i + k] - y[i]:6.1f}")

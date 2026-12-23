@@ -175,6 +175,15 @@ export function Layout({ children }: { children: ReactNode }) {
   /* Applies the language picked in Settings through the browser's own translator. */
   useSiteTranslation();
 
+  /* An auction this device bid in may have ended since: hand over the part, or the coins. */
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem("amp.auction")) return;
+    } catch {
+      return;
+    }
+    void import("../lib/auction").then((a) => a.settleAuction());
+  }, []);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     /* The owner's own screens are not traffic, and neither is the member's private page. */

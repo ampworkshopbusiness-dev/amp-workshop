@@ -10,8 +10,8 @@ type Three = typeof import("three");
 
 /** Streets that run east to west, from the north edge down, then the numbered ones across them. */
 const ACROSS = [
-  "Hedding St", "Taylor St", "Jackson St", "Empire St", "Washington St", "Julian St", "St James St", "St John St", "Santa Clara St", "Post St", "San Fernando St",
-  "Park Ave", "San Carlos St", "San Salvador St", "William St", "Reed St", "Margaret St", "Virginia St", "Willow St", "Keyes St", "Alma Ave",
+  "Mission St", "Younger Ave", "Hedding St", "Taylor St", "Jackson St", "Empire St", "Washington St", "Julian St", "St James St", "St John St", "Santa Clara St", "Post St", "San Fernando St",
+  "Park Ave", "San Carlos St", "San Salvador St", "William St", "Reed St", "Margaret St", "Virginia St", "Willow St", "Keyes St", "Alma Ave", "Humboldt St", "Floyd St",
 ];
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const NAMES = [...ACROSS, ...ACROSS.map((_, i) => `${ordinal(i + 1)} St`)];
@@ -113,21 +113,22 @@ export function createStreetMarks(T: Three) {
     });
   });
 
-  /* Signs: 42 name blades in two columns, then a row of plates. */
-  const ROW = 72;
-  const TOP = 21 * ROW;
+  /* Signs: two name blades a row in two columns, then a row of plates. */
+  const ROW = 62;
+  const LINES = ACROSS.length;
+  const TOP = LINES * ROW;
   const SIDE = 170;
   const signs = sheet(1024, 2048, (g) => {
     NAMES.forEach((n, i) => {
-      const x = i < 21 ? 0 : 512;
-      const y = (i % 21) * ROW;
+      const x = i < LINES ? 0 : 512;
+      const y = (i % LINES) * ROW;
       g.fillStyle = "#0c6b45";
       g.fillRect(x, y, 512, ROW);
       g.strokeStyle = "#e9f3ee";
       g.lineWidth = 3;
       g.strokeRect(x + 5, y + 5, 502, ROW - 10);
       g.fillStyle = "#fff";
-      fit(g, n, x + 256, y + ROW / 2 + 3, 54, 470);
+      fit(g, n, x + 256, y + ROW / 2 + 3, 47, 470);
     });
     PLATES.forEach((p, i) => {
       const x = i * SIDE;
@@ -198,10 +199,10 @@ export function createStreetMarks(T: Three) {
       const m = new T.Matrix4().makeBasis(right, ahead, new T.Vector3(0, 1, 0)).setPosition(x, y, z);
       return g.applyMatrix4(m);
     },
-    /** Both faces of a street name blade. Streets across are 0 to 20, numbered ones 21 to 41. */
+    /** Both faces of a street name blade. Streets across come first, then the numbered ones. */
     blade(name: number, x: number, y: number, z: number, along: "x" | "z"): THREE.BufferGeometry[] {
       return [0, Math.PI].map((turn) =>
-        crop(new T.PlaneGeometry(2.2, 0.31), 1024, 2048, name < 21 ? 0 : 512, (name % 21) * ROW, 512, ROW)
+        crop(new T.PlaneGeometry(2.2, 0.31), 1024, 2048, name < LINES ? 0 : 512, (name % LINES) * ROW, 512, ROW)
           .translate(0, 0, 0.05)
           .rotateY(turn + (along === "x" ? 0 : Math.PI / 2))
           .translate(x, y, z),

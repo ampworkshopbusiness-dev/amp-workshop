@@ -14,17 +14,14 @@
  */
 import { DEFAULT_TREAD_ID,
   bikeColors,
-  batteryPacks,
   buildSeries,
-  controllers,
-  motorKits,
   sprocketChoices,
   suspensions,
   tireTreads,
   wheelChoices,
 } from "../data/builds";
 import { COSMETIC_KEYS, COSMETIC_LISTS, resolveCosmetics } from "../data/cosmetics";
-import type { BuildChoices } from "./buildModel";
+import { allControllers, allMotors, allPacks, type BuildChoices } from "./buildModel";
 
 /** A whole build as it travels in a link: every field except the fixed frame. */
 export type SharedBuild = Required<Omit<BuildChoices, "frameId" | "skinId">>;
@@ -84,8 +81,8 @@ export function decodeBuild(raw: string | null | undefined): SharedBuild | null 
   const { m, c, w, fw, s, sp, b, col, se, ah, cr, wt, bu, x } = packed;
   /* The Moto tread was retired: links made with it open on the default tread. */
   const t = packed.t === "moto" ? DEFAULT_TREAD_ID : packed.t;
-  if (!hasId(motorKits, m)) return null;
-  if (!hasId(controllers, c)) return null;
+  if (!hasId(allMotors, m)) return null;
+  if (!hasId(allControllers, c)) return null;
   if (!hasId(wheelChoices, w)) return null;
   if (!hasId(suspensions, s)) return null;
   if (!hasId(tireTreads, t)) return null;
@@ -102,11 +99,11 @@ export function decodeBuild(raw: string | null | undefined): SharedBuild | null 
   else return null;
 
   if (typeof b !== "string") return null;
-  const pack = b ? batteryPacks.find((item) => item.id === b) ?? null : null;
+  const pack = b ? allPacks.find((item) => item.id === b) ?? null : null;
   if (b && !pack) return null;
   const series = pack ? pack.series : se;
   const ampHours = pack ? pack.ampHours : ah;
-  if (!isSeries(series)) return null;
+  if (typeof series !== "number" || (!pack && !isSeries(series))) return null;
   if (!inRange(ampHours, 0.1, 100)) return null;
   if (!inRange(cr, 1, 80)) return null;
   if (!inRange(wt, 120, 400)) return null;

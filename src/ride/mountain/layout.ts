@@ -1,11 +1,12 @@
 import type { SurfaceKind } from "../city/layout";
 
 /**
- * Highway 9 from Saratoga village up to Skyline, at full size: the road line from OpenStreetMap
- * and the hills from public elevation data, packed by scripts/geo/build_highway9.py. No three.js
- * here, so scripts/ride/check_physics.ts can ride it in Node.
+ * Big Basin Way (Highway 236) from Waterman Gap to the park headquarters, at full size: the road
+ * line from OpenStreetMap and the hills from public elevation data, packed by
+ * scripts/geo/build_big_basin.py. No three.js here, so scripts/ride/check_physics.ts can ride it
+ * in Node.
  *
- * `s` is metres up the road from the village, `d` metres to the right of the centre line.
+ * `s` is metres along the road from Waterman Gap, `d` metres to the right of the centre line.
  */
 export interface RoadSpot {
   s: number;
@@ -29,14 +30,16 @@ export interface Tree {
 }
 
 /** Centre line to the edge of the pavement. */
-export const HALF_WIDTH = 4.7;
+export const HALF_WIDTH = 3.8;
+/** Middle of a lane. */
+export const LANE = 1.9;
 /** Gravel beside the pavement. */
-export const SHOULDER = 1.7;
+export const SHOULDER = 1.1;
 /** Where the graded roadside has melted into the hill. */
-export const VERGE = 16;
+export const VERGE = 11;
 /** Further from the road than this is off the map. */
 export const LIMIT = 27;
-export const RAIL_AT = HALF_WIDTH + 1.15;
+export const RAIL_AT = HALF_WIDTH + 0.95;
 export const SECTION = 48;
 const ease = (v: number) => {
   const t = Math.min(1, Math.max(0, v));
@@ -125,7 +128,7 @@ export function readMountain(buffer: ArrayBuffer) {
     }
     if (a < 0) return [];
     for (const i of near) {
-      if (Math.abs(i - a) * step < 70) continue;
+      if (Math.abs(i - a) * step < 36) continue;
       const d = (X(i) - x) ** 2 + (Z(i) - z) ** 2;
       if (d < db) [b, db] = [i, d];
     }
@@ -217,9 +220,8 @@ export function readMountain(buffer: ArrayBuffer) {
       return (seed >>> 0) / 4294967296;
     };
     const out: Tree[] = [];
-    /* Redwoods crowd the creek at the bottom, oaks take the drier slopes near the top. */
-    const up = (section * SECTION) / length;
-    const wet = up < 0.62 ? 0.72 : 0.72 - (up - 0.62) * 1.3;
+    /* Oak and redwood mixed on the ridge, then nearly all redwood on the way down into the park. */
+    const wet = 0.5 + 0.42 * Math.min(1, (section * SECTION) / length / 0.7);
     for (let t = 0; t < 46; t++) {
       const s = (section + rand()) * SECTION;
       const side = rand() < 0.5 ? -1 : 1;
@@ -227,7 +229,7 @@ export function readMountain(buffer: ArrayBuffer) {
       const redwood = rand() < wet;
       const [k, yaw] = [0.7 + rand() * 0.75, rand() * 6.283];
       if (s > length - 4 || s < 4 || sides.some((r) => Math.abs(r.s - s) < 9 && d < 26)) continue;
-      if (section < 6 && d < 16) continue;
+      if (section < 1 && d < 12) continue;
       const p = pointAt(s, side * d);
       /* Never on the road's other leg. */
       if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + 2.9)) continue;
@@ -242,9 +244,9 @@ export function readMountain(buffer: ArrayBuffer) {
   /** A safe speed for the bend at `s`, m/s: what an advisory sign is based on. */
   const bendSpeed = (s: number) => Math.min(20, Math.sqrt(3.1 / Math.max(1e-3, Math.abs(bendAt(s)))));
   const placeAt = (s: number): string => {
-    let name = "Saratoga village";
-    for (const r of sides) if (r.s > 1500 && r.s < s + 40 && r.s < length - 100) name = r.name;
-    return s > length - 160 ? "Skyline" : name;
+    let name = "Waterman Gap";
+    for (const r of sides) if (r.s > 2000 && r.s < s + 40 && r.s < length - 100) name = r.name;
+    return s > length - 160 ? "Big Basin Redwoods" : name;
   };
   /** Feet above the sea. */
   const feetAt = (s: number) => (head.sea + levelAt(s) + floor) * 3.28084;
@@ -256,38 +258,55 @@ export function readMountain(buffer: ArrayBuffer) {
   };
 }
 export type Mountain = ReturnType<typeof readMountain>;
-export const MOUNTAIN_FILE = "/ride/highway9.bin";
+export const MOUNTAIN_FILE = "/ride/big-basin.bin";
 
-/** Where a timed run can begin. All but the last climb to Skyline; that one runs down to the village. */
-export const STARTS = ["village", "sanborn", "gulch", "skyline"] as const;
-export type StartId = (typeof STARTS)[number];
-const START_AT: Record<StartId, number> = { village: 14, sanborn: 4060, gulch: 6790, skyline: -14 };
-export const goesDown = (id: StartId) => id === "skyline";
-/** In the right-hand lane, pointing the way the run goes. */
-export function startOf(m: Mountain, id: StartId) {
-  const down = goesDown(id);
-  const at = START_AT[id] < 0 ? m.length + START_AT[id] : START_AT[id];
-  const p = m.pointAt(at, down ? -2.35 : 2.35);
-  return { x: p.x, z: p.z, yaw: down ? p.yaw + Math.PI : p.yaw };
+/**
+ * Levels: real stretches of the road, each ridden start to finish without a mistake. Any crash, or
+ * a wheel off the road, sends the rider back to 0%.
+ */
+export const LEVELS = ["gap", "switchbacks", "china", "drop", "full"] as const;
+export type LevelId = (typeof LEVELS)[number];
+const SPAN: Record<LevelId, [number, number]> = { gap: [1990, 2960], switchbacks: [4080, 5060], china: [6830, 7830], drop: [12290, 13290], full: [16, 13340] };
+export const spanOf = (id: LevelId) => SPAN[id];
+/** In the right-hand lane, pointing down the road. */
+export function startOf(m: Mountain, id: LevelId) {
+  return m.pointAt(SPAN[id][0], LANE);
 }
-export interface Climb {
-  start: StartId;
+/** Far enough off the pavement that the run is over. */
+export const OFF_ROAD = HALF_WIDTH + SHOULDER + 0.35;
+/** The clock runs this many times faster while the bike is out of its lane. */
+export const OUT_OF_LANE = 2;
+
+export interface Run {
+  level: LevelId;
   phase: "ready" | "run" | "done";
+  /** Time with the out-of-lane seconds already counted double. */
   time: number;
-  /** Metres left to the far end. */
-  left: number;
+  /** Real seconds ridden, and how many of them were in the lane. */
+  ridden: number;
+  clean: number;
+  /** 0 to 1 along the level, and the furthest it has been. */
+  at: number;
+  inLane: boolean;
   topMps: number;
 }
-export const newClimb = (m: Mountain, start: StartId): Climb => ({ start, phase: "ready", time: 0, left: m.length - Math.abs(START_AT[start]), topMps: 0 });
-/** The clock starts when the bike does and stops at the far end. */
-export function stepClimb(c: Climb, m: Mountain, x: number, z: number, speed: number, dt: number): "finish" | null {
+export const newRun = (level: LevelId): Run => ({ level, phase: "ready", time: 0, ridden: 0, clean: 0, at: 0, inLane: true, topMps: 0 });
+/** The clock starts when the bike does and stops at the arch. "off" means the road was left. */
+export function stepRun(c: Run, m: Mountain, x: number, z: number, speed: number, dt: number): "finish" | "off" | null {
   const spot = m.locate(x, z);
-  if (spot) c.left = Math.max(0, (goesDown(c.start) ? spot.s : m.length - spot.s) - 26);
   if (c.phase === "ready" && speed > 0.6) c.phase = "run";
-  if (c.phase !== "run") return null;
-  c.time += dt;
+  if (!spot || c.phase !== "run") return null;
+  const [from, to] = SPAN[c.level];
+  c.at = Math.min(1, Math.max(c.at, (spot.s - from) / (to - from)));
+  c.inLane = spot.d > -0.2 && spot.d < HALF_WIDTH + 0.15;
+  c.ridden += dt;
+  if (c.inLane) c.clean += dt;
+  c.time += c.inLane ? dt : dt * OUT_OF_LANE;
   c.topMps = Math.max(c.topMps, speed);
-  if (c.left > 0) return null;
+  if (Math.abs(spot.d) > OFF_ROAD) return "off";
+  if (spot.s < to) return null;
+  c.at = 1;
   c.phase = "done";
   return "finish";
 }
+export const cleanShare = (c: Run) => (c.ridden > 0.5 ? c.clean / c.ridden : 1);

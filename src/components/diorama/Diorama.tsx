@@ -8,12 +8,12 @@ import type { DioramaKind } from "./scenes";
  * A live 3D picture that fills its card. Nothing loads until the card is close to the screen,
  * and dragging sideways looks around. Without 3D the card keeps its plain glow.
  */
-export function Diorama({ kind, choices, label }: { kind: DioramaKind; choices: BuildChoices; label: string }) {
+export function Diorama({ kind, choices, label, item = "" }: { kind: DioramaKind; choices: BuildChoices; label: string; /** Which part is on the auction stage. */ item?: string }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [on, setOn] = useState(false);
   const build = useRef(choices);
   build.current = choices;
-  const key = kind === "garage" || kind === "city" || kind === "drag" || kind === "mountain" ? JSON.stringify(choices) : "";
+  const key = kind === "garage" || kind === "city" || kind === "drag" || kind === "mountain" ? JSON.stringify(choices) : item;
 
   useEffect(() => {
     const canvas = ref.current;
@@ -29,7 +29,7 @@ export function Diorama({ kind, choices, label }: { kind: DioramaKind; choices: 
         void import("./stage")
           .then(({ mountDiorama }) => {
             if (gone) return;
-            stage = mountDiorama({ canvas, kind, choices: build.current, still: prefersStill(), onReady: () => !gone && setOn(true) });
+            stage = mountDiorama({ canvas, kind, choices: build.current, item, still: prefersStill(), onReady: () => !gone && setOn(true) });
           })
           .catch(() => {
             /* The card still says what it is without its picture. */

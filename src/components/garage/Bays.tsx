@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { copy } from "../../data/copy";
 import { fx } from "../../lib/fx";
-import type { Tier } from "../../config/junkyard";
+import type { Rank } from "../../config/junkyard";
 import { Rarity } from "../ui/Rarity";
 import { Roll } from "../ui/Roll";
 import { PartDetails } from "../interactive/PartSelect";
@@ -84,7 +84,7 @@ export interface PartOption {
   label: string;
   sub?: string;
   price?: string;
-  tier?: Tier;
+  tier?: Rank;
   disabled?: boolean;
 }
 

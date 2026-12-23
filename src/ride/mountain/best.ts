@@ -1,28 +1,35 @@
-import type { StartId } from "./layout";
+import type { LevelId } from "./layout";
 
-/** Best run from each start, kept on this device only. */
-const KEY = "amp.mountain.best.v1";
-type Bests = Partial<Record<StartId, number>>;
+/** What this rider has done on each level, kept on this device only. */
+export interface LevelBest {
+  /** Fastest finish, seconds. */
+  time?: number;
+  /** Furthest reached, 0 to 100. */
+  pct: number;
+  tries: number;
+}
+const KEY = "amp.bigbasin.best.v1";
 
-const read = (): Bests => {
+const read = (): Partial<Record<LevelId, LevelBest>> => {
   try {
-    return (JSON.parse(localStorage.getItem(KEY) ?? "{}") as Bests) ?? {};
+    return (JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Record<LevelId, LevelBest>>) ?? {};
   } catch {
     return {};
   }
 };
-export function climbBest(start: StartId): number | null {
-  const v = read()[start];
-  return typeof v === "number" && v > 0 ? v : null;
-}
-/** Saves the time when it beats the stored one. Returns whether it did. */
-export function keepClimb(start: StartId, time: number): boolean {
-  const old = climbBest(start);
-  if (old !== null && old <= time) return false;
+export const levelBest = (id: LevelId): LevelBest => {
+  const b = read()[id];
+  return { time: typeof b?.time === "number" && b.time > 0 ? b.time : undefined, pct: Math.min(100, Math.max(0, Number(b?.pct) || 0)), tries: Math.max(0, Number(b?.tries) || 0) };
+};
+/** One attempt is over. `time` only when it was finished. */
+export function noteTry(id: LevelId, pct: number, time?: number): { best: LevelBest; record: boolean } {
+  const old = levelBest(id);
+  const record = time !== undefined && (old.time === undefined || time < old.time);
+  const best = { time: record ? time : old.time, pct: Math.max(old.pct, Math.floor(pct)), tries: old.tries + 1 };
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...read(), [start]: time }));
+    localStorage.setItem(KEY, JSON.stringify({ ...read(), [id]: best }));
   } catch {
     /* Private mode: the run still counts for this ride. */
   }
-  return true;
+  return { best, record };
 }

@@ -19,10 +19,11 @@ import { createBikeFleet } from "../../ride/npcBikes";
 import { rideSpec } from "../../ride/rideModel";
 import { buildBikeModel, type BikeMatFactory } from "../labs/emotoBuild";
 import { createGarageRoom } from "../labs/garageRoom";
+import { createAuction } from "./auction";
 import { createLabRoom } from "./labRoom";
 
 type Three = typeof import("three");
-export type DioramaKind = "garage" | "lab" | "city" | "drag" | "course" | "mountain";
+export type DioramaKind = "garage" | "lab" | "city" | "drag" | "course" | "mountain" | "auction";
 
 export interface Diorama {
   scene: THREE.Scene;
@@ -423,7 +424,8 @@ function course(T: Three): Diorama {
   };
 }
 
-export function buildDiorama(T: Three, kind: DioramaKind, choices: BuildChoices): Diorama {
+export function buildDiorama(T: Three, kind: DioramaKind, choices: BuildChoices, item = ""): Diorama {
+  if (kind === "auction") return createAuction(T, item);
   if (kind === "garage") return garage(T, choices);
   if (kind === "lab") return createLabRoom(T);
   if (kind === "city") return city(T, choices);

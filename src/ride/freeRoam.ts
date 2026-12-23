@@ -14,6 +14,7 @@ import type { FelledTree } from "./damage";
 import { createStreetMarks, type Plate, type Word } from "./city/streetMarks";
 import type * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { PROP_KINDS, mendProps, propHit, propsOf, type StreetProp } from "./city/street";
 import {
   BLOCKS,
   CHUNK_SIZE,
@@ -966,12 +967,12 @@ export function createFreeWorld(
     }
     const bd: BdBld[] = [];
     const bdTrees: { x: number; z: number; s: number }[] = [];
-    for (let gx = -858; gx <= 858; gx += 26) {
-      for (let gz = -858; gz <= 858; gz += 26) {
+    for (let gx = -988; gx <= 988; gx += 26) {
+      for (let gz = -988; gz <= 988; gz += 26) {
         const gx0 = gx + 13;
         const gz0 = gz + 13;
         const edge = Math.max(Math.abs(gx0), Math.abs(gz0));
-        if (edge < FENCE + 9 || edge > 858) continue;
+        if (edge < FENCE + 9 || edge > 975) continue;
         const r1 = hash(seed, gx, gz, 701);
         if (r1 < 0.7) {
           const w = 12 + hash(seed, gx, gz, 702) * 13;
@@ -1569,7 +1570,7 @@ export function createFreeWorld(
     }
     /* Street names on two corners of every junction, above the signal pole or stop sign. */
     const names = (j: { ix: number; iz: number }, x: number, y: number, z: number): void => {
-      for (const g of [...marks.blade(j.iz, x, y, z, "x"), ...marks.blade(21 + j.ix, x, y + 0.36, z, "z")]) queue(signMat, g);
+      for (const g of [...marks.blade(j.iz, x, y, z, "x"), ...marks.blade(GRID_N + j.ix, x, y + 0.36, z, "z")]) queue(signMat, g);
     };
     for (const j of SIGNAL_JUNCTIONS) for (const s of [-1, 1]) names(j, j.x + s * off, terrainHeight(j.x + s * off, j.z + s * off) + 3.5, j.z + s * off);
     for (const j of STOP_JUNCTIONS) {
@@ -1658,6 +1659,7 @@ export function createFreeWorld(
     matIdx: number,
     baseY: number,
     kind: string,
+    facing?: 1 | -1,
   ): void => {
     const mi = Math.abs(Math.round(matIdx)) % bldMats.length;
     const y0 = baseY;
@@ -1771,7 +1773,7 @@ export function createFreeWorld(
       const qz = pz + fi.oz * (halfDepth + out) + (f < 2 ? 0 : u);
       batchBox(m, bw, bh, bd, qx, y0 + y, qz, 0, fi.ry, 0);
     };
-    const front = Math.floor(hash(seed, Math.round(px) * 7, Math.round(pz) * 3, 64) * 4) % 4;
+    const front = facing ? (facing > 0 ? 0 : 1) : Math.floor(hash(seed, Math.round(px) * 7, Math.round(pz) * 3, 64) * 4) % 4;
     const span = front < 2 ? w : d;
     const doorU = (hash(seed, Math.round(px), Math.round(pz), 65) - 0.5) * span * 0.34;
     /* Blender kit: real depth on the facade - recessed doorway with glazed leaf and step,
@@ -1884,8 +1886,21 @@ export function createFreeWorld(
           for (let i = -n; i <= n; i++) pad.push({ x: par.x + (reach * i) / n, z: par.z, y: terrainHeight(par.x + (reach * i) / n, par.z) + 0.045 });
           ribbon(pad, par.d / 2 + 2.35, walkMat);
         }
-        addBuilding(par.x, par.z, par.w, par.d, par.h, par.mat, terrainHeight(par.x, par.z), kind);
+        addBuilding(par.x, par.z, par.w, par.d, par.h, par.mat, terrainHeight(par.x, par.z), kind, par.front);
+        const g = par.garage;
+        if (!g || !par.front) continue;
+        /* The garage: its own low roof, a paneled door and a light over it. */
+        const gy = terrainHeight(g.x, g.z);
+        const face = g.z + par.front * (g.d / 2);
+        const paint = par.mat % bldMats.length;
+        batchFacade("siding", paint, g.w, 2.9, g.d, g.x, gy, g.z, { base: 0, floor: 9, bay: 30 });
+        batchBox(roofMats[paint % roofMats.length], g.w + 0.5, 0.22, g.d + 0.5, g.x, gy + 3, g.z);
+        for (let k = 0; k < 4; k++) batchBox(k % 2 ? corniceMats[0] : stoneMat, 2.9, 0.54, 0.08, g.x, gy + 0.32 + k * 0.56, face + par.front * 0.04);
+        batchBox(lampMat, 0.3, 0.18, 0.14, g.x, gy + 2.62, face + par.front * 0.1);
+        neonPool(0xffd9a0, g.x, gy + 0.2, face + par.front * 2.4, 7);
       }
+      for (const q of plan.drives ?? []) batchBox(walkMat, q.w, 0.06, q.d, q.x, terrainHeight(q.x, q.z) + 0.05, q.z);
+      if (kind === "homes") for (const c of plan.parkedCars) parkedList.push({ x: c.x, z: c.z, yaw: c.yaw, color: c.color, variant: c.variant });
     };
 
     if (kind === "dirt") {
@@ -2256,6 +2271,19 @@ export function createFreeWorld(
   worldRoot.add(chunksRoot);
   const tuftGeo = trackGeo(buildTuft(T));
   const furniture = buildFurniture(T).map(trackGeo);
+  /** Where each standing prop is drawn, so one can be taken away when it is hit. */
+  const standing = new Map<string, { mesh: THREE.InstancedMesh; at: number }>();
+  mendProps();
+  const breakProp = (p: StreetProp) => {
+    p.broken = true;
+    const s = standing.get(p.id);
+    if (s) {
+      s.mesh.setMatrixAt(s.at, new T.Matrix4().makeScale(0, 0, 0));
+      s.mesh.instanceMatrix.needsUpdate = true;
+      standing.delete(p.id);
+    }
+    return { geo: furniture[PROP_KINDS.indexOf(p.kind)], mat: clutterMat };
+  };
   const buildDetail = (bx: number, bz: number): DetailChunk => {
     const root = new T.Group();
     chunksRoot.add(root);
@@ -2279,49 +2307,20 @@ export function createFreeWorld(
     tufts.frustumCulled = false;
     root.add(tufts);
     meshes.push(tufts);
-    /* Sidewalk clutter: bins, planters and benches along the kerb. */
-    const clutter: { x: number; y: number; z: number; ry: number; c: number; type: number }[] = [];
-    const cols = [0x5b6470, 0x6f8a68, 0xa58560, 0x5d6a72];
-    for (let k = 0; k < 6; k++) {
-      const edge = Math.floor(hash(seed, bx * 11 + k, bz * 7, 551) * 4) % 4;
-      const t = 8 + hash(seed, bx, bz * 13 + k, 552) * 48;
-      let x = 0;
-      let z = 0;
-      let ry = 0;
-      if (edge === 0) {
-        x = wx0 + t;
-        z = wz0 + ROAD_HALF + WALK_W / 2;
-      } else if (edge === 1) {
-        x = wx0 + t;
-        z = wz0 + CHUNK_SIZE - ROAD_HALF - WALK_W / 2;
-      } else if (edge === 2) {
-        x = wx0 + ROAD_HALF + WALK_W / 2;
-        z = wz0 + t;
-        ry = Math.PI / 2;
-      } else {
-        x = wx0 + CHUNK_SIZE - ROAD_HALF - WALK_W / 2;
-        z = wz0 + t;
-        ry = Math.PI / 2;
-      }
-      if (surfaceAtPoint(x, z) !== "walk") continue;
-      const type = Math.floor(hash(seed, bx + k * 3, bz, 554) * 3) % 3;
-      const gy = terrainHeight(x, z) + WALK_TOP;
-      const c = cols[Math.floor(hash(seed, bx * 5 + k, bz, 555) * cols.length) % cols.length];
-      clutter.push({ x, y: gy, z, ry, c, type });
-    }
-    /* Three pieces of street furniture, one draw each. */
-    furniture.forEach((geo, type) => {
-      const list = clutter.filter((q) => q.type === type);
+    /* Everything on the sidewalk that can be knocked over, one draw for each kind. */
+    const col = new T.Color();
+    PROP_KINDS.forEach((kind, type) => {
+      const list = propsOf(bx, bz).filter((q) => q.kind === kind && !q.broken);
       if (!list.length) return;
-      const cm = new T.InstancedMesh(geo, clutterMat, list.length);
-      const col = new T.Color();
+      const cm = new T.InstancedMesh(furniture[type], clutterMat, list.length);
       list.forEach((q, i) => {
         dummy.position.set(q.x, q.y, q.z);
-        dummy.rotation.set(0, q.ry, 0);
+        dummy.rotation.set(0, q.yaw, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         cm.setMatrixAt(i, dummy.matrix);
-        cm.setColorAt(i, col.setHex(q.c));
+        cm.setColorAt(i, col.setHex(q.color));
+        standing.set(q.id, { mesh: cm, at: i });
       });
       cm.frustumCulled = false;
       root.add(cm);
@@ -2507,11 +2506,14 @@ export function createFreeWorld(
     knock: (id) => traffic.knock(id),
     ram: (...hit) => traffic.ram(...hit),
     fellTree,
+    propAt: propHit,
+    breakProp,
     setGold: (on) => {
       carKit.setGold(on);
       people.setGold(on);
     },
     smash: (id, px, pz) => traffic.smash(id, px, pz),
+    beam: (id) => traffic.beam(id),
     crush: (px, py, pz, r) => people.crush(px, py, pz, r),
     inTunnel,
     trainGap: (x, z) => trains.gap(x, z),
@@ -2529,13 +2531,14 @@ export function createFreeWorld(
 
 /** Street furniture: litter bin, planter with a shrub, bench. Vertex colors tint the instance. */
 function buildFurniture(T: typeof import("three")): THREE.BufferGeometry[] {
-  const piece = (parts: [THREE.BufferGeometry, number, number, number, number][]): THREE.BufferGeometry => {
+  /** Shape, place and color of each part; a last number above 1 makes that part glow. */
+  const piece = (parts: [THREE.BufferGeometry, number, number, number, number, number?][]): THREE.BufferGeometry => {
     const col = new T.Color();
-    const list = parts.map(([src, x, y, z, hex]) => {
+    const list = parts.map(([src, x, y, z, hex, glow = 1]) => {
       const g = src.index ? src.toNonIndexed() : src;
       if (g !== src) src.dispose();
       g.translate(x, y, z);
-      col.setHex(hex);
+      col.setHex(hex).multiplyScalar(glow);
       const n = g.attributes.position.count;
       g.setAttribute("color", new T.Float32BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [col.r, col.g, col.b][i % 3]), 3));
       return g;
@@ -2545,6 +2548,7 @@ function buildFurniture(T: typeof import("three")): THREE.BufferGeometry[] {
     return merged ?? new T.BoxGeometry(0.5, 0.5, 0.5);
   };
   const box = (w: number, h: number, d: number) => new T.BoxGeometry(w, h, d);
+  const can = (top: number, foot: number, h: number, seg: number) => new T.CylinderGeometry(top, foot, h, seg);
   const shrub = (r: number) => new T.IcosahedronGeometry(r, 1);
   const wood = 0xe0b98a;
   return [
@@ -2557,6 +2561,44 @@ function buildFurniture(T: typeof import("three")): THREE.BufferGeometry[] {
         [box(0.06, 0.45, 0.46), x, 0.22, 0, 0x2a2d31],
         [box(0.06, 0.9, 0.05), x, 0.47, -0.24, 0x2a2d31],
       ]),
+    ]),
+    piece([
+      [can(0.13, 0.15, 0.5, 10), 0, 0.29, 0, 0xd2362a],
+      [can(0.19, 0.19, 0.06, 10), 0, 0.03, 0, 0xb52c22],
+      [can(0.16, 0.16, 0.05, 10), 0, 0.55, 0, 0xe8e2d2],
+      [new T.SphereGeometry(0.135, 10, 6), 0, 0.58, 0, 0xd2362a],
+      [can(0.05, 0.05, 0.12, 6), 0, 0.74, 0, 0xe8e2d2],
+      [can(0.075, 0.075, 0.44, 8).rotateZ(Math.PI / 2), 0, 0.42, 0, 0xe8e2d2],
+      [can(0.085, 0.085, 0.2, 8).rotateX(Math.PI / 2), 0, 0.38, -0.12, 0xe8e2d2],
+    ]),
+    piece([
+      [can(0.035, 0.035, 1.05, 8), 0, 0.52, 0, 0x8d969e],
+      [box(0.2, 0.3, 0.14), 0, 1.18, 0, 0xffffff],
+      [can(0.1, 0.1, 0.14, 10).rotateX(Math.PI / 2), 0, 1.33, 0, 0xffffff],
+      [box(0.13, 0.08, 0.16), 0, 1.3, 0, 0x9ff0ff],
+    ]),
+    piece([
+      [box(0.52, 0.86, 0.44), 0, 0.55, 0, 0xffffff],
+      [box(0.42, 0.42, 0.46), 0, 0.72, 0, 0xcfe6f2],
+      [box(0.56, 0.05, 0.48), 0, 1, 0, 0x2a2d31],
+      ...[-0.2, 0.2].map((x): [THREE.BufferGeometry, number, number, number, number] => [box(0.06, 0.14, 0.4), x, 0.07, 0, 0x2a2d31]),
+    ]),
+    piece([
+      [box(0.09, 1.02, 0.09), 0, 0.51, 0, 0x8a6238],
+      [box(0.22, 0.18, 0.46), 0, 1.06, 0, 0xe8e2d2],
+      [can(0.11, 0.11, 0.46, 12).rotateX(Math.PI / 2), 0, 1.15, 0, 0xe8e2d2],
+      [box(0.02, 0.16, 0.05), 0.12, 1.24, 0.08, 0xd2362a],
+    ]),
+    piece([
+      ...Array.from({ length: 11 }, (_, i): [THREE.BufferGeometry, number, number, number, number] => [box(0.13, 0.94, 0.025), -1.1 + i * 0.22, 0.53, 0.03, 0xffffff]),
+      ...[0.3, 0.82].map((y): [THREE.BufferGeometry, number, number, number, number] => [box(2.42, 0.08, 0.05), 0, y, 0, 0xd8d8d8]),
+      [box(0.1, 1.1, 0.1), -1.2, 0.55, 0, 0xf2f2f2],
+    ]),
+    piece([
+      [can(0.05, 0.075, 3.1, 8), 0, 1.55, 0, 0x2a3038],
+      [can(0.13, 0.16, 0.3, 10), 0, 0.15, 0, 0x2a3038],
+      [can(0.17, 0.11, 0.38, 8), 0, 3.28, 0, 0xffe2a0, 3.2],
+      [new T.ConeGeometry(0.23, 0.2, 8), 0, 3.56, 0, 0x2a3038],
     ]),
   ];
 }

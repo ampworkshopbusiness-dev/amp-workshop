@@ -8,9 +8,69 @@ const SEEN = 130;
 export function createPickups(T: typeof import("three"), parent: THREE.Object3D) {
   const root = new T.Group();
   parent.add(root);
-  const disc = new T.CylinderGeometry(0.46, 0.46, 0.1, 12).rotateX(Math.PI / 2);
-  const gold = new T.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xffb300, emissiveIntensity: 0.55, metalness: 0.2, roughness: 0.3 });
-  const coins = new T.InstancedMesh(disc, gold, COINS.length);
+  /* A struck coin: raised rim and beads, a bolt in the middle, and a milled edge. */
+  const disc = new T.CylinderGeometry(0.48, 0.48, 0.11, 28).rotateX(Math.PI / 2);
+  const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const g = cv.getContext("2d");
+    if (g) draw(g);
+    const t = new T.CanvasTexture(cv);
+    t.colorSpace = T.SRGBColorSpace;
+    t.wrapS = T.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  };
+  const faceTex = paint(256, 256, (g) => {
+    const ring = (r: number, ink: string) => {
+      g.fillStyle = ink;
+      g.beginPath();
+      g.arc(128, 128, r, 0, 7);
+      g.fill();
+    };
+    ring(182, "#ffd95e");
+    ring(108, "#a86a08");
+    ring(104, "#f0ac22");
+    const shine = g.createLinearGradient(40, 40, 216, 216);
+    shine.addColorStop(0, "rgba(255,250,214,.75)");
+    shine.addColorStop(0.45, "rgba(255,224,120,0)");
+    shine.addColorStop(1, "rgba(120,66,0,.45)");
+    g.fillStyle = shine;
+    g.beginPath();
+    g.arc(128, 128, 104, 0, 7);
+    g.fill();
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      const [x, y] = [128 + Math.cos(a) * 90, 128 + Math.sin(a) * 90];
+      g.fillStyle = "#9b6006";
+      g.fillRect(x - 2, y - 2, 7, 7);
+      g.fillStyle = "#fff0a6";
+      g.fillRect(x - 4, y - 4, 6, 6);
+    }
+    const bolt = (dx: number, ink: string) => {
+      g.fillStyle = ink;
+      g.beginPath();
+      [[146, 58], [86, 138], [122, 138], [108, 200], [172, 114], [134, 114]].forEach(([x, y], i) => (i ? g.lineTo(x + dx, y + dx) : g.moveTo(x + dx, y + dx)));
+      g.fill();
+    };
+    bolt(5, "#8a5204");
+    bolt(-3, "#fff3b0");
+    bolt(0, "#ffd44d");
+  });
+  const edgeTex = paint(256, 16, (g) => {
+    for (let x = 0; x < 256; x += 8) {
+      g.fillStyle = "#ffdf74";
+      g.fillRect(x, 0, 4, 16);
+      g.fillStyle = "#b8780f";
+      g.fillRect(x + 4, 0, 4, 16);
+    }
+  });
+  edgeTex.repeat.set(3, 1);
+  const metal = (map: THREE.Texture) => new T.MeshStandardMaterial({ map, emissive: 0xffb84a, emissiveMap: map, emissiveIntensity: 0.6, metalness: 0.25, roughness: 0.28 });
+  const gold = metal(faceTex);
+  const milled = metal(edgeTex);
+  const coins = new T.InstancedMesh(disc, [milled, gold, gold], COINS.length);
   coins.frustumCulled = false;
   coins.name = "coins";
   const column = new T.CylinderGeometry(3.4, 3.4, 46, 24, 1, true).translate(0, 23, 0);
@@ -81,7 +141,7 @@ export function createPickups(T: typeof import("three"), parent: THREE.Object3D)
       gears.dispose();
       shafts.dispose();
       yardLight.material.dispose();
-      for (const d of [gearGeo, gearMat, shaftGeo, shaftMat, yardMat, disc, gold, column, light, ringGeo, ringMat]) d.dispose();
+      for (const d of [gearGeo, gearMat, shaftGeo, shaftMat, yardMat, disc, gold, milled, faceTex, edgeTex, column, light, ringGeo, ringMat]) d.dispose();
     },
   };
 }

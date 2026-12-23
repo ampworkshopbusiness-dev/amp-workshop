@@ -97,11 +97,11 @@ function loop(now: number) {
   }
 }
 
-export function mountDiorama(o: { canvas: HTMLCanvasElement; kind: DioramaKind; choices: BuildChoices; still: boolean; onReady: () => void }) {
+export function mountDiorama(o: { canvas: HTMLCanvasElement; kind: DioramaKind; choices: BuildChoices; item?: string; still: boolean; onReady: () => void }) {
   renderer ??= new T.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
   renderer.setPixelRatio(1);
   renderer.setScissorTest(true);
-  const world = buildDiorama(T, o.kind, o.choices);
+  const world = buildDiorama(T, o.kind, o.choices, o.item);
   const card: Card = { canvas: o.canvas, world, fov: world.camera.fov, yaw: 0, pad: { l: 0, r: 0, t: 0, b: 0 }, tick: 0, seen: true, still: o.still, drawn: false, time: o.still ? 5 : 0, born: performance.now(), onReady: o.onReady };
   if (o.still) world.step(3.2, 5, 0);
   cards.add(card);

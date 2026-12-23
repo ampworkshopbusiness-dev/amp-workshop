@@ -671,6 +671,31 @@ function mount(
     paint();
   };
 
+  /* Brakes squeezed by hand, on the bike itself. A quick tap still pulls the lever all the way in. */
+  const grip = { f: 0, r: 0 };
+  const held = { f: false, r: false, least: 0 };
+  const squeeze = (front: boolean, rear: boolean) => {
+    held.f = front;
+    held.r = rear;
+    held.least = 0.2;
+    fx("brakeOn");
+    if (still) stepBrakes(1), paint();
+  };
+  const stepBrakes = (dt: number) => {
+    held.least -= dt;
+    if (!braking && held.least <= 0 && (held.f || held.r)) {
+      held.f = held.r = false;
+      fx("brakeOff");
+    }
+    const [f, r] = [grip.f, grip.r];
+    const k = 1 - Math.exp(-dt * 26);
+    grip.f += ((held.f ? 1 : 0) - grip.f) * k;
+    grip.r += ((held.r ? 1 : 0) - grip.r) * k;
+    if (grip.f + grip.r < 0.002) grip.f = grip.r = 0;
+    if (f !== grip.f || r !== grip.r) built.setBrake(Math.max(brakeNow, grip.f), Math.max(brakeNow, grip.r));
+  };
+  let braking = false;
+
   /** The wheels stay on the ground while the body sinks by what each end gives. */
   const settleBike = (feel: SuspensionFeel) => {
     if (!built.setSuspension(fork.x * feel.front, shock.x * feel.rear)) return;
@@ -693,9 +718,10 @@ function mount(
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016;
     last = t;
     /* The wheels stand still while a part is off. */
-    const want = swapping ? 0 : spinTarget / 100;
+    const want = swapping ? 0 : (spinTarget / 100) * (1 - Math.max(grip.f, grip.r) * 0.96);
     /* Eased acceleration: the wheels take a moment to pick up and to coast down. */
-    spinCur += (want - spinCur) * Math.min(1, dt * 2.8);
+    spinCur += (want - spinCur) * Math.min(1, dt * (grip.f + grip.r > 0.3 ? 7 : 2.8));
+    stepBrakes(dt);
     wheelAngle -= spinCur * dt * 15;
     if (fans.visible) {
       for (const blades of fanBlades) blades.rotation.z += dt * (3 + spinCur * 24);
@@ -705,7 +731,9 @@ function mount(
     if (swapping && step === null) finishSwap();
     const load = press ?? (tapLeft > 0 ? { front: 1, rear: 1 } : { front: 0, rear: 0 });
     tapLeft -= dt;
-    if (press || tapLeft > 0 || fork.x + shock.x + Math.abs(fork.v) + Math.abs(shock.v) > 0.002) {
+    /* Braking with the wheels turning pushes the nose down. */
+    if (grip.f > 0.3 && spinCur > 0.08) load.front = Math.max(load.front, 0.45);
+    if (press || tapLeft > 0 || load.front > 0 || fork.x + shock.x + Math.abs(fork.v) + Math.abs(shock.v) > 0.002) {
       const feel = suspensionFeel(choicesNow);
       fork = stepShock(fork, load.front, 0, feel, dt);
       shock = stepShock(shock, load.rear, 0, feel, dt);
@@ -741,7 +769,7 @@ function mount(
     machine = coming;
     built = coming.built;
     coming = null;
-    built.setBrake(brakeNow);
+    built.setBrake(Math.max(brakeNow, grip.f), Math.max(brakeNow, grip.r));
     if (modsNext) mods = modsNext;
     modsNext = null;
     applyMods();
@@ -863,6 +891,20 @@ function mount(
     return null;
   };
 
+  /** The brake under the pointer. Spokes and fork legs in front of a rotor do not block it. */
+  const brakeAt = (clientX: number, clientY: number): "front" | "rear" | null => {
+    if (swapping || !pickPart(clientX, clientY)) return null;
+    const hits = raycaster.intersectObject(bike, true);
+    for (const hit of hits) {
+      if (hit.distance > hits[0].distance + 0.16) break;
+      for (let o: THREE.Object3D | null = hit.object; o && o !== bike; o = o.parent) {
+        const m = /^ub_(?:lever_(front|rear)|(?:caliper|disc)_([fr]))/.exec(o.name);
+        if (m) return m[1] === "front" || m[2] === "f" ? "front" : "rear";
+      }
+    }
+    return null;
+  };
+
   /** Where along the bike the pointer landed, front positive, or null when it missed. */
   let gripAt = 0;
   const gripOf = (clientX: number, clientY: number): number | null => {
@@ -872,6 +914,14 @@ function mount(
   };
 
   const onPointerDown = (e: PointerEvent) => {
+    const brake = brakeAt(e.clientX, e.clientY);
+    if (brake) {
+      braking = true;
+      squeeze(brake === "front", brake === "rear");
+      setHover(null);
+      canvas.setPointerCapture?.(e.pointerId);
+      return;
+    }
     dragging = dragged = true;
     settle = 1;
     /* Grab the bike to push it down, grab the room to look around. */
@@ -905,11 +955,14 @@ function mount(
       paint();
       return;
     }
+    if (braking) return;
+    canvas.style.cursor = e.pointerType === "mouse" && brakeAt(e.clientX, e.clientY) ? "pointer" : "";
     /* Hover highlight only while the pointer is over a part of the bike. */
     setHover(pickPart(e.clientX, e.clientY));
   };
   const onPointerUp = (e: PointerEvent) => {
-    dragging = false;
+    braking = dragging = false;
+    if (still && (held.f || held.r)) (held.least = 0), stepBrakes(1), paint();
     press = null;
     kick();
     try {
@@ -927,6 +980,7 @@ function mount(
     else if (e.key === "ArrowRight") yaw = turn(yaw - 0.12);
     else if (e.key === "ArrowUp") pitch = clamp(pitch + 0.06, 0.04, 0.62);
     else if (e.key === "ArrowDown") pitch = clamp(pitch - 0.06, 0.04, 0.62);
+    else if (e.key === "b" || e.key === "B") return void (e.repeat || squeeze(true, true));
     else if (e.key === "+" || e.key === "=") zoom = clamp(zoom - 0.1, ZOOM_MIN, ZOOM_MAX);
     else if (e.key === "-" || e.key === "_") zoom = clamp(zoom + 0.1, ZOOM_MIN, ZOOM_MAX);
     else used = false;
@@ -1034,7 +1088,7 @@ function mount(
     },
     setBrake: (v) => {
       brakeNow = clamp(v, 0, 100) / 100;
-      built.setBrake(brakeNow);
+      built.setBrake(Math.max(brakeNow, grip.f), Math.max(brakeNow, grip.r));
       if (still) paint();
     },
     setChoices: (next) => {
@@ -1329,7 +1383,7 @@ export function EMoto3D({
               {lit ? (
                 <b>{EMOTO_PART_LABELS[lit]}</b>
               ) : (
-                "Drag to rotate. Pull down on the bike to press the suspension."
+                "Drag to rotate. Pull down on the bike to press the suspension. Click a brake to squeeze it."
               )}
             </span>
           </>
