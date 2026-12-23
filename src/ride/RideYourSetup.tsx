@@ -115,6 +115,9 @@ import { createDaily, dailyPlan, dayKey, ALL_DONE, STREAK_MAX, STREAK_STEP, type
 import { GOLD_COINS, POWERS, createPowerups, type Powerups } from "./city/powerups";
 import { FLOW_MAX, createFlow, type Flow, type Move } from "./flow";
 import { createScrape } from "./scrape";
+import { F, createPlayer, createReel, keepRecording, readRecording, type Player, type ReplayView } from "./replay";
+import { canSaveClips, startClip, type ClipSaver } from "./clipSaver";
+import ReplayBar, { momentName, type MomentCard, type ReplayState } from "./ReplayBar";
 import { PEG_DOWN, PEG_DRAG, PEG_RISK, TIRE_LIFT, drawnLean, newPeg, pegAngle, pegGap, pegSteer, stepPeg } from "./pegDrag";
 import { TAIL_TIP, tailBend, wheelieLook } from "../components/labs/ultraBee";
 import { createJunkSpin, type JunkSpin } from "./junkSpin";
@@ -675,6 +678,23 @@ function Ride({
     nextSpinRef.current();
   };
   const giveLootRef = useRef(giveLoot);
+
+  /* Highlights: noted while racing, played back on request, made into a video only on download. */
+  const [recording, setRecording] = useState(readRecording);
+  const recordingRef = useRef(recording);
+  recordingRef.current = recording;
+  const [moments, setMoments] = useState<MomentCard[]>([]);
+  const [replay, setReplay] = useState<ReplayState | null>(null);
+  const [canSave] = useState(canSaveClips);
+  /** A mountain try is under way, so nothing may sit in the middle of the picture. */
+  const [moving, setMoving] = useState(false);
+  /** What the frame loop should do next with the replay. */
+  const replayAskRef = useRef<{ play?: number; view?: ReplayView; save?: boolean; exit?: boolean } | null>(null);
+  const replayOnRef = useRef(false);
+  replayOnRef.current = replay !== null;
+  const replayAsk = (ask: NonNullable<typeof replayAskRef.current>) => (replayAskRef.current = ask);
+  const clipUrl = replay?.file?.url;
+  useEffect(() => (clipUrl ? () => URL.revokeObjectURL(clipUrl) : undefined), [clipUrl]);
   giveLootRef.current = giveLoot;
   const nextSpin = () => {
     const prize = queueRef.current.shift();
@@ -743,6 +763,13 @@ function Ride({
       if (typing(e.target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key;
+      if (replayOnRef.current) {
+        if (k === "Escape") {
+          e.preventDefault();
+          replayAskRef.current = { exit: true };
+        }
+        return;
+      }
       if (k === "m" || k === "M" || (k === "Escape" && mapOpenRef.current)) {
         e.preventDefault();
         if (!e.repeat) toggleMap();
@@ -1418,6 +1445,7 @@ function Ride({
       ) => {
         if (crashing) return;
         crashing = true;
+        reel?.stop();
         crashT = 0;
         daily?.note("crash");
         const pot = flow?.crash() ?? 0;
@@ -1607,7 +1635,154 @@ function Ride({
       const rivalMeshes = isCourse ? createRivalMeshes(T, scene, RIVALS) : null;
       let place = 1;
       const ghost = isCourse ? createGhost(T, scene, choices) : null;
+      /* ---------------- highlights */
+      const reel = isCourse || isClimb ? createReel() : null;
+      const listMoments = () => setMoments((reel?.moments() ?? []).map(({ kind, secs }) => ({ kind, secs })));
+      let player: Player | null = null;
+      let saver: ClipSaver | null = null;
+      let savedFor = 0;
+      let savedShown = 0;
+      let replayAt = 0;
+      const dropClip = () => {
+        saver?.cancel();
+        saver = null;
+      };
+      const endReplay = () => {
+        dropClip();
+        player = null;
+        camInit = false;
+        camera.fov = 62;
+        camera.updateProjectionMatrix();
+        world.setTrafficDensity(sandboxRef.current.density);
+        setReplay(null);
+      };
+      const answerReplay = (ask: NonNullable<typeof replayAskRef.current>, now: number) => {
+        if (ask.exit) return endReplay();
+        const list = reel?.moments() ?? [];
+        if (ask.play !== undefined && list[ask.play]) {
+          const view = player?.view ?? "facing";
+          dropClip();
+          player = createPlayer(list[ask.play], (x, z, y) => world.heightAt(x, z, y));
+          player.look(view);
+          replayAt = now;
+          /* Today's traffic is not where it was: the road is left empty instead. */
+          world.setTrafficDensity(0);
+          if (wheelieRef.current) wheelieRef.current.hidden = true;
+          setWind(0);
+          setReplay({ at: ask.play, view, saving: null, file: null, failed: false });
+        }
+        if (!player) return;
+        if (ask.view) {
+          player.look(ask.view);
+          setReplay((r) => r && { ...r, view: ask.view!, file: null });
+        }
+        if (ask.save && !saver) {
+          player.rewind();
+          savedFor = savedShown = 0;
+          try {
+            saver = startClip(renderer.domElement, audio.capture(), momentName(player.moment), words.replay.brand);
+            setReplay((r) => r && { ...r, saving: 0, failed: false });
+          } catch {
+            setReplay((r) => r && { ...r, failed: true });
+          }
+        }
+      };
+      const field = rivals.map((r) => ({ ...r, vert: { ...r.vert }, tip: { ...r.tip } }));
+      /** One frame of the replay. The ride itself stands still behind it. */
+      const playReplay = (now: number) => {
+        if (!player) return;
+        /* On a slow device it drops pictures rather than running slow. */
+        const dt = Math.min(0.25, Math.max(0, (now - replayAt) / 1000));
+        replayAt = now;
+        elapsed += dt;
+        const ended = player.step(dt);
+        const { pose, field: others } = player.pose();
+        const [x, y, z, yaw, s] = [pose[F.x], pose[F.y], pose[F.z], pose[F.yaw], pose[F.speed]];
+        const [fx, fz] = [Math.sin(yaw), -Math.cos(yaw)];
+        bikeRoot.position.set(pose[0], pose[1], pose[2]);
+        bikeRoot.quaternion.set(pose[F.qx], pose[F.qx + 1], pose[F.qx + 2], pose[F.qx + 3]);
+        pitchNode.rotation.x = pose[F.pitch];
+        tilt.rotation.z = pose[F.lean];
+        tilt.rotation.y = pose[F.twist];
+        tilt.position.y = pose[F.tiltY];
+        rearWheel.rotation.z = pose[F.rear];
+        frontWheel.rotation.z = pose[F.front];
+        built.setSteer(pose[F.bar]);
+        built.setSuspension(pose[F.fork], pose[F.shock]);
+        built.setTail(pose[F.tail], pose[F.reach]);
+        built.setPeg(pose[F.crank]);
+        built.setBrake(pose[F.brake]);
+        built.setDisplay(mphOf(s));
+        field.forEach((r, i) => {
+          [r.s, r.d, r.vd, r.speed, r.vert.y, r.tip.angle, r.lean] = others.slice(i * 7, i * 7 + 7);
+        });
+        rivalMeshes?.update(field, dt);
+        const fire = pose[F.fire];
+        scrape.step(dt, effectsRef.current && fire > 0.3 ? fire : 0, pose[F.sx], pose[F.sx + 1], pose[F.sx + 2], fx, fz, s);
+        scrapeClock -= dt;
+        if (fire > 0.3 && scrapeClock <= 0) {
+          scrapeClock = 0.11;
+          audio.fx.grind();
+        }
+        stepPuffs(dt);
+        world.update(x, z, elapsed, y);
+        headLight.position.set(x + fx * 3.4, y + 1.35, z + fz * 3.4);
+        headBeam.position.set(x + fx * 0.9, y + 1.25, z + fz * 0.9);
+        headBeam.target.position.set(x + fx * 13, y, z + fz * 13);
+        audio.setGrate(0, false);
+        audio.setSkid(0);
+        audio.update({
+          dt,
+          speed: s,
+          topSpeed: specRef.current.topSpeedMps,
+          throttle: pose[F.throttle],
+          brake: pose[F.brake],
+          surface: pose[F.soft] > 0.5 ? "dirt" : "road",
+          wheelie: player.moment.kind === "wheelie",
+          airborne: pose[F.air] > 0.5,
+          paused: false,
+        });
+        const cam = player.camera(dt);
+        camera.up.set(0, 1, 0);
+        camera.position.set(cam.eye.x, cam.eye.y, cam.eye.z);
+        camera.lookAt(cam.at.x, cam.at.y, cam.at.z);
+        if (camera.fov !== cam.fov) {
+          camera.fov = cam.fov;
+          camera.updateProjectionMatrix();
+        }
+        weather.step(dt, elapsed, false);
+        clouds.step(camera.position.x, isClimb ? y : 0, camera.position.z, elapsed);
+        renderer.render(scene, camera);
+        if (!saver) return;
+        saver.draw();
+        savedFor += dt;
+        const share = Math.min(1, savedFor / player.lasts);
+        if (share - savedShown > 0.04) {
+          savedShown = share;
+          setReplay((r) => r && { ...r, saving: share });
+        }
+        if (!ended) return;
+        const done = saver;
+        saver = null;
+        const kind = player.moment.kind;
+        done.finish().then(
+          (blob) => {
+            if (disposed || !player) return;
+            const file = { url: URL.createObjectURL(blob), name: `amp-workshop-${kind}.${blob.type.includes("mp4") ? "mp4" : "webm"}` };
+            const a = document.createElement("a");
+            a.href = file.url;
+            a.download = file.name;
+            document.body.append(a);
+            a.click();
+            a.remove();
+            setReplay((r) => r && { ...r, saving: null, file });
+          },
+          () => setReplay((r) => r && { ...r, saving: null, failed: true }),
+        );
+      };
       const restartCourse = () => {
+        reel?.reset();
+        setMoments([]);
         ghost?.restart();
         lapRecord = false;
         run = newRun(lapsRef.current);
@@ -1622,10 +1797,16 @@ function Ride({
       /* ---------------- the mountain run */
       let climb = climbWorld ? newClimb(climbRef.current) : null;
       let climbCounts = true;
+      let rolling = false;
       const startClimb = () => {
         if (!climbWorld) return;
+        /* A crash only ends the try. What came before it can still be watched from the start line. */
+        if (climb?.phase === "done") reel?.reset();
+        else reel?.stop();
+        listMoments();
         climb = newClimb(climbRef.current);
         climbCounts = true;
+        setMoving((rolling = false));
         climbWorld.setLevel(climbRef.current);
         setTries(levelBest(climbRef.current));
         const at = startOf(climbWorld.map, climbRef.current);
@@ -1680,6 +1861,7 @@ function Ride({
       let laneTold = -9;
       const runClimb = (dt: number) => {
         if (!climb || !climbWorld || crashing) return;
+        if (climb.phase === "run" && !rolling) setMoving((rolling = true));
         const event = stepClimb(climb, climbWorld.map, state.x, state.z, state.speedMps, dt);
         if (climb.phase === "run" && modified) climbCounts = false;
         if (clockRef.current && climb.phase === "run") clockRef.current.textContent = clockOf(climb.time);
@@ -1712,6 +1894,8 @@ function Ride({
           bar.dataset.side = Math.sin(turn) > 0 ? "left" : "right";
         }
         if (event !== "finish") return;
+        if (recordingRef.current) reel?.finish();
+        listMoments();
         const old = levelBest(climb.level);
         const { best, record } = climbCounts ? noteTry(climb.level, 100, climb.time) : { best: old, record: false };
         audio.fx.power();
@@ -1791,6 +1975,8 @@ function Ride({
             return;
           }
           place = 1 + rivals.filter((q) => q.finish !== null).length;
+          if (recordingRef.current) reel?.finish();
+          listMoments();
           spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill());
           giveLootRef.current(place, run.laps);
           setCourse((c) => ({ ...c, gate: GATES.length, result: { time: run.time, best: best?.time ?? lap.time, record: lapRecord, place, laps: run.laps } }));
@@ -1904,6 +2090,9 @@ function Ride({
 
       if (rideTestOn) {
         (window as unknown as { __rideTest?: unknown }).__rideTest = {
+          race: () => run,
+          climb: () => climb,
+          moments: () => reel?.moments() ?? [],
           place: (x: number, z: number, yaw: number, hintY?: number) => {
             testPlace = { x, z, yaw, hintY };
             return true;
@@ -1986,6 +2175,15 @@ function Ride({
           spinShown = show.phase === "show" ? spinShown + dt : 0;
           if (was === "show" && spinShown > 0.7 && spinShown - dt <= 0.7) setSpin((v) => (v ? { ...v, prize: show.prize } : v));
           state.speedMps = 0;
+          return;
+        }
+        if (replayAskRef.current && !crashing) {
+          const ask = replayAskRef.current;
+          replayAskRef.current = null;
+          answerReplay(ask, now);
+        }
+        if (player) {
+          playReplay(now);
           return;
         }
         elapsed += dt;
@@ -2821,7 +3019,8 @@ function Ride({
         /* Red on the meter: the fender comes down and drags, and the road sets it alight. */
         const scraping = wheeliePitch > WHEELIE_SCRAPE && vert.grounded && !crashing;
         const reach = clampNum((wheeliePitch - WHEELIE_SCRAPE + 0.1) / 0.1, 0, 1);
-        built.setTail(reach > 0 ? reach * tailBend(pitchNode.rotation.x, sinkR - 0.02, WHEEL_R) : 0, reach);
+        const bend = reach > 0 ? reach * tailBend(pitchNode.rotation.x, sinkR - 0.02, WHEEL_R) : 0;
+        built.setTail(bend, reach);
         if (scraping) {
           state.speedMps = Math.max(0, state.speedMps - SCRAPE_DRAG * dt);
           bikeRoot.updateMatrixWorld(true);
@@ -2861,6 +3060,18 @@ function Ride({
         const barWant = clampNum(-input.steer * (0.05 + 0.4 / (1 + (s / 6) ** 2)) + nextSlide * 0.6, -0.6, 0.6);
         barAngle += (barWant - barAngle) * Math.min(1, dt * 8);
         built.setSteer(barAngle);
+        /* Highlights: only numbers are noted here, so it stays cheap on any phone. */
+        if (reel && recordingRef.current && invuln <= 0 && (isCourse ? run.phase === "run" : climb?.phase === "run")) {
+          reel.step(dt, { wheelie: wheeliePitch > 0.3, stoppie: stoppiePitch > 0.2, scrape: scraping, peg: pegging, jump: !vert.grounded && s > 4 }, () => {
+            const { position: p, quaternion: q } = bikeRoot;
+            const r = pitchNode.rotation.x;
+            const travel = feel ? [fork.x * feel.front, shock.x * feel.rear] : [0, 0];
+            return {
+              pose: [p.x, p.y, p.z, q.x, q.y, q.z, q.w, r, tilt.rotation.z, tilt.rotation.y, tilt.position.y, wheelSpin, frontSpin, barAngle, ...travel, bend, reach, crankTurn, next.x, vert.y, next.z, next.yaw, s, input.throttle, input.brake, fire, tailAt.x, vert.y, tailAt.z, vert.grounded ? 0 : 1, surface === "road" ? 0 : 1],
+              field: rivals.flatMap((v) => [v.s, v.d, v.vd, v.speed, v.vert.y, v.tip.angle, v.lean]),
+            };
+          });
+        }
         /* The mark goes down where the rear tyre really is, swung-out tail included. */
         if (skidTrail) {
           bikeRoot.updateMatrixWorld(true);
@@ -3320,6 +3531,7 @@ function Ride({
         host.removeEventListener("pointerup", onOrbitUp);
         host.removeEventListener("pointercancel", onOrbitUp);
         host.removeEventListener("pointerleave", onOrbitUp);
+        dropClip();
         audio.dispose();
         audioRef.current = null;
         pickups?.dispose();
@@ -3430,12 +3642,20 @@ function Ride({
     onContextMenu: (e: ReactMouseEvent) => e.preventDefault(),
   });
 
+  const watch = moments.length ? (
+    <button type="button" className="ride-btn ride-watch-btn" onClick={() => replayAsk({ play: 0 })}>
+      <i aria-hidden="true" />
+      <b>{words.replay.watch}</b>
+      <span>{momentName(moments[0])}</span>
+    </button>
+  ) : null;
   const optionsDirty = cameraMode !== "third" || brakeSetup !== "balanced" || muted || !effects;
 
   return (
     <div
       className="ride-root"
       ref={rootRef}
+      data-replay={replay ? "" : undefined}
       onClickCapture={(e) => {
         /* A mouse or finger leaves no focus behind, so Space stays the brake. */
         if (e.detail > 0) (e.target as HTMLElement).closest("button")?.blur();
@@ -3720,6 +3940,25 @@ function Ride({
               </label>}
               </Drawer>
               <Drawer title={words.options.feel}>
+              {isCourse || isClimb ? (
+                <>
+                  <div className="ride-select-row">
+                    <span id="ride-record">{words.replay.record}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      className="ride-switch"
+                      aria-labelledby="ride-record"
+                      aria-checked={recording}
+                      onClick={() => {
+                        keepRecording(!recording);
+                        setRecording(!recording);
+                      }}
+                    />
+                  </div>
+                  <p className="ride-select-note">{words.replay.recordNote}</p>
+                </>
+              ) : null}
               <div className="ride-select-row">
                 <span id="ride-sound">Sound</span>
                 <button type="button" role="switch" className="ride-switch" aria-labelledby="ride-sound" aria-checked={!muted} onClick={toggleMute} />
@@ -4034,6 +4273,7 @@ function Ride({
                   <b>{Math.round(climbed.topMph)} mph</b>.{" "}
                   {climbed.best !== null ? `${words.bestBefore}${clockOf(climbed.best)}.` : null} {climbed.counted ? null : words.mountain.noBest}
                 </p>
+                {watch}
                 <label className="ride-select-row">
                   <span>{words.mountain.levelLabel}</span>
                   <LevelSelect
@@ -4153,6 +4393,7 @@ function Ride({
                   {words.finishedAfter} {words.bestBefore}
                   {clockOf(course.result.best)}.
                 </p>
+                {watch}
                 <Board open />
                 {loot && !spin ? (
                   <button type="button" className="ride-btn ride-loot" onClick={openLoot}>
@@ -4209,6 +4450,19 @@ function Ride({
               {toast}
             </div>
           )}
+
+          {isClimb && !climbed && !crash && !replay && !moving && moments.length ? <div className="ride-watch">{watch}</div> : null}
+          {replay && moments.length ? (
+            <ReplayBar
+              moments={moments}
+              state={replay}
+              canSave={canSave}
+              onPick={(i) => replayAsk({ play: i })}
+              onView={(view) => replayAsk({ view })}
+              onSave={() => replayAsk({ save: true })}
+              onExit={() => replayAsk({ exit: true })}
+            />
+          ) : null}
 
           <p className="ride-disclaimer">{words.disclaimer}</p>
 
