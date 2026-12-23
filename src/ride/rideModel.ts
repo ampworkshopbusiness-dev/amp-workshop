@@ -294,6 +294,8 @@ export interface Grip {
   grounded?: boolean;
   /** Sideways grip in m/s². Leave out for easy handling with no limit. */
   sideMps2?: number;
+  /** On a narrow road the back stays closer to in line under the brakes. */
+  steady?: boolean;
 }
 
 export function stepRide(
@@ -360,7 +362,7 @@ export function stepRide(
   /* Locked rear wheel: a hard brake stops the rear tyre turning, so it has no side grip left.
      Steer and the back swings round while the bike keeps sliding the way it was going. */
   const locked = grip.grounded !== false && brake > 0.6 && throttle < 0.5 && speed > 3;
-  const loose = grip.loose ? 1 : 0.72;
+  const loose = (grip.loose ? 1 : 0.72) * (grip.steady ? 0.4 : 1);
 
   /* Cornering slide: the rear steps out when the tyres are loaded past their grip in a
      lean. Brake input loads the front (more for a front-biased setup), throttle loads
@@ -372,7 +374,7 @@ export function stepRide(
   const leanLoad = Math.abs(lean) * (1 + gripLoad) * speedLoad;
   const over = leanLoad - SLIDE_GRIP;
   const prevSlide = state.slideRad ?? 0;
-  const leaned = over > 0 ? -Math.sign(lean || -steer) * Math.min(SLIDE_MAX_RAD, over * 1.6 * profile.slide) : 0;
+  const leaned = over > 0 ? -Math.sign(lean || -steer) * Math.min(SLIDE_MAX_RAD, over * 1.6 * profile.slide) * (grip.steady ? 0.4 : 1) : 0;
   /* With the wheel locked a slide only comes back by countersteering or letting go. */
   const slideTarget = locked
     ? steer !== 0
@@ -445,13 +447,15 @@ export function stepVertical(
   dt: number,
   speedMps = 0,
   groundVy = 0,
+  /** Suspension keeps the tyres down until the ground drops away faster than this, m/s. */
+  hug = 0,
 ): { state: VerticalState; landing: number } {
   if (dt <= 0) return { state, landing: 0 };
   if (state.grounded) {
     const fallY = state.y + state.vy * dt - 0.5 * GRAVITY * dt * dt;
     const drop = state.y - groundY;
     /* Curbs and seams are steps, not launches: with no climb speed, small drops just roll. */
-    const rolls = state.vy < 0.3 && drop < 0.22;
+    const rolls = (state.vy < 0.3 && drop < 0.22) || (hug > 0 && state.vy - groundVy < hug);
     if (groundY < fallY - 1e-4 && !rolls && speedMps > 2) {
       return { state: { y: fallY, vy: state.vy - GRAVITY * dt, grounded: false }, landing: 0 };
     }
@@ -483,6 +487,7 @@ export function rideGround(
   height: HeightAt,
   dt: number,
   speedMps: number,
+  hug = 0,
 ): { state: VerticalState; landing: number } {
   if (dt <= 0) return { state: vert, landing: 0 };
   const slices = Math.max(1, Math.round(dt * 240));
@@ -493,7 +498,7 @@ export function rideGround(
   for (let i = 1; i <= slices; i++) {
     const t = i / slices;
     const ground = height(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t);
-    const r = stepVertical(state, ground, h, speedMps, (ground - last) / h);
+    const r = stepVertical(state, ground, h, speedMps, (ground - last) / h, hug);
     last = ground;
     state = r.state;
     landing = Math.max(landing, r.landing);

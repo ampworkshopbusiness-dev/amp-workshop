@@ -28,12 +28,17 @@ export interface Tree {
   yaw: number;
   kind: "redwood" | "oak" | "rock";
   near: boolean;
+  /** One of the big ones lining the road, whose boughs meet over it. */
+  wide?: boolean;
 }
 
 /** Centre line to the edge of the pavement. */
 export const HALF_WIDTH = 3.8;
-/** Sideways grip on the mountain, m/s²: a bend taken too fast runs wide. */
-export const SIDE_GRIP = 8.6;
+/** Sideways grip on the mountain, m/s²: below about 16 mph the bike turns as it does everywhere else,
+    and only a bend taken much too fast runs wide. */
+export const SIDE_GRIP = 13;
+/** The suspension keeps the tyres on the ground until it drops away faster than this, m/s. */
+export const HUG = 2.2;
 /** Middle of a lane. */
 export const LANE = 1.9;
 /** Gravel beside the pavement. */
@@ -121,6 +126,19 @@ export function readMountain(buffer: ArrayBuffer) {
       const d = Math.hypot(dx, dz);
       if (d < Math.abs(best.d)) best = { s: (a + t) * step, d: d * Math.sign(dz * ex - dx * ez || 1), i: a };
     }
+    /* The road is a chain of straight pieces. Square to each piece, the inside of a bend would jump
+       forward at every joint and leave a small step in the pavement, so settle on the spot whose own
+       crossways line, which turns smoothly, runs through here. */
+    if (Math.abs(best.d) < VERGE)
+      for (let k = 0; k < 4; k++) {
+        const room = 1 - best.d * bendAt(best.s);
+        if (room < 0.3) break;
+        const p = pointAt(best.s);
+        const [dx, dz] = [x - p.x, z - p.z];
+        const [fx, fz] = [Math.sin(p.yaw), -Math.cos(p.yaw)];
+        const s = Math.min(length, Math.max(0, best.s + (dx * fx + dz * fz) / room));
+        best = { s, d: dz * fx - dx * fz, i: Math.min(n - 2, Math.floor(s / step)) };
+      }
     return best;
   };
   /** The nearest piece of road, and the next nearest when a hairpin brings another leg close by. */
@@ -286,6 +304,19 @@ export function readMountain(buffer: ArrayBuffer) {
       if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + (rock ? 5 : 2.9)) || wild.bare(p.x, p.z)) continue;
       out.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), k, yaw, kind: rock ? "rock" : redwood ? "redwood" : "oak", near: d < 24 });
     }
+    /* Old redwoods in rows down both sides, close enough together that the sky hardly shows. */
+    for (const side of [-1, 1])
+      for (const [from, deep, every] of [[HALF_WIDTH + 4, 5.5, 5.6], [HALF_WIDTH + 11, 9, 5.2], [HALF_WIDTH + 21, 16, 5.2]])
+        for (let u = rand() * every; u < SECTION; u += every * (0.75 + rand() * 0.5)) {
+          const s = section * SECTION + u;
+          const d = from + rand() * deep;
+          const [k, yaw, skip] = [0.92 + rand() * 0.6, rand() * 6.283, rand() < 0.1];
+          if (skip || s > length - 6 || s < 14 || sides.some((r) => Math.abs(r.s - s) < 8 && d < 26)) continue;
+          const p = pointAt(s, side * d);
+          if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + 3.6) || wild.bare(p.x, p.z)) continue;
+          if (out.some((t) => (t.x - p.x) ** 2 + (t.z - p.z) ** 2 < 6)) continue;
+          out.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), k, yaw, kind: "redwood", near: d < 24, wide: d < HALF_WIDTH + 20 });
+        }
     forest.set(section, out);
     if (forest.size > 300) forest.delete(forest.keys().next().value as number);
     return out;

@@ -89,7 +89,7 @@ import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBui
 import { copy } from "../data/copy";
 import { createMinimap, type Blip } from "./minimap";
 import { levelBest, noteTry, type LevelBest } from "./mountain/best";
-import { LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
+import { HUG, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
 import type { MountainWorld } from "./mountain/world";
 import { MapPicker, type RideMap } from "./MapPicker";
 import { Drawer } from "../components/ui/Drawer";
@@ -2142,6 +2142,7 @@ function Ride({
           loose: underfoot === "dirt" || underfoot === "grass",
           /* On the mountain a bend taken too fast runs wide, as it would. */
           sideMps2: isClimb ? SIDE_GRIP : undefined,
+          steady: isClimb && underfoot === "road",
           grounded: vert.grounded,
         });
         const s = next.speedMps;
@@ -2551,7 +2552,7 @@ function Ride({
         /* Terrain: follow sidewalks, dirt mounds and ramp faces; launch from the real
            slope at the lip, then land. */
         const wasUp = !vert.grounded;
-        const vr = isCourse ? driveCourse(from, state, vert, dt) : rideGround(from, state, vert, heightHere, dt, next.speedMps);
+        const vr = isCourse ? driveCourse(from, state, vert, dt) : rideGround(from, state, vert, heightHere, dt, next.speedMps, isClimb ? HUG : 0);
         vert = vr.state;
         const groundY = world.heightAt(next.x, next.z, vert.y + 0.6);
         const slope = groundPitch(next.x, next.z, fx, fz, heightHere);

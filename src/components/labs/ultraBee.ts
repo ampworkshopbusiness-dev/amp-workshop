@@ -323,7 +323,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const forkLow = new T.Group();
   steerRoot.add(forkLow);
   const swing = new T.Group();
-  const slack = { sink: 0, kick: 0 };
+  const slack = { sink: 0, kick: 0, x: UB_REAR_X, y: UB_WHEEL_Y };
   swing.position.set(SWING_PIVOT[0], SWING_PIVOT[1], 0);
   root.add(swing, shockUnit);
   const swingParts = new T.Group();
@@ -627,7 +627,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     o.scale.set(ring, ring, 1);
     o.position.set(-UB_REAR_X * ring, -UB_WHEEL_Y * ring, 0);
   }
-  buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, swingParts, () => rearWheel.rotation.z, slack);
+  buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, root, () => rearWheel.rotation.z, slack);
   if (isHub) {
     buildCrank(T, target, bb, CHAIN_Z, mDrive, mShaft, mHardware, root);
   } else {
@@ -826,7 +826,9 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       frontWheel.position.copy(forkLow.position);
       const turn = -Math.asin(clamp(rear / reach, 0, 0.5));
       swing.rotation.z = turn;
-      rearWheel.position.set(SWING_PIVOT[0] + Math.cos(rest + turn) * reach, SWING_PIVOT[1] + Math.sin(rest + turn) * reach, 0);
+      slack.x = SWING_PIVOT[0] + Math.cos(rest + turn) * reach;
+      slack.y = SWING_PIVOT[1] + Math.sin(rest + turn) * reach;
+      rearWheel.position.set(slack.x, slack.y, 0);
       squash.copy(tilt).multiply(new T.Matrix4().makeScale(1 - rear * 1.5, 1, 1)).multiply(untilt);
       for (const c of coils) c.matrix.copy(squash);
     },
@@ -1137,17 +1139,21 @@ function buildChain(
   T: Three,
   target: UltraBeeTarget,
   a: Sprocket,
-  b: Sprocket,
+  rear: Sprocket,
   z: number,
   m: THREE.Material,
   root: THREE.Object3D,
   wheelAngle: () => number,
-  slack: { sink: number; kick: number },
+  /** What the suspension is doing, and where it has carried the rear axle. */
+  slack: { sink: number; kick: number; x: number; y: number },
 ): void {
-  const path = chainPath(a, b);
-  const { total, lower, upper } = path;
+  /* The motor stays put while the rear sprocket swings up with the wheel, so the loop is laid
+     out again between the two each time the axle moves. */
+  let b = rear;
+  let path = chainPath(a, b);
+  let { total, lower, upper } = path;
   /** The same length of chain with one end let go, worked out the first time it is needed. */
-  const loose: Partial<Record<"front" | "rear", Path>> = {};
+  let loose: Partial<Record<"front" | "rear", Path>> = {};
   const looseEnd = (end: "front" | "rear"): Path => (loose[end] ??= end === "rear" ? chainOval(a, RESTS.rear, path) : chainOval(RESTS.front, b, path));
   /* 520 chain: 15.9 mm pitch, wide outer links alternating with narrow inner ones. */
   const count = 2 * Math.max(8, Math.round(total / 0.0159 / 2));
@@ -1191,7 +1197,7 @@ function buildChain(
     return out;
   };
   /** Where the loop hangs from, which is what it rocks about while it settles. */
-  const [px, py] = [(a.x + b.x) / 2, Math.max(a.y, b.y) + 0.05];
+  const [px, py] = [(a.x + rear.x) / 2, Math.max(a.y, rear.y) + 0.05];
   const place = (travel: number, off: number, rock = 0) => {
     const [rc, rs] = [Math.cos(rock), Math.sin(rock)];
     /* Moving by whole link pairs changes nothing visible, so wrap there and keep each
@@ -1247,6 +1253,12 @@ function buildChain(
     if (now === shown && slack.sink === sunk && whip === 0 && sag === REST && key === drop.shown) return;
     /* The chain hangs loosest with the wheel at rest and pulls tight as the suspension sinks. */
     const spin = Math.min(1, Math.abs(now - shown) * 3);
+    if (slack.x !== b.x || slack.y !== b.y) {
+      b = { x: slack.x, y: slack.y, r: rear.r };
+      path = chainPath(a, b);
+      ({ total, lower, upper } = path);
+      loose = {};
+    }
     sunk = slack.sink;
     sag = REST - Math.min(REST * 0.75, sunk * 0.14) + whip + spin * 0.0025 * Math.sin(t * 46);
     shown = now;

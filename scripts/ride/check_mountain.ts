@@ -49,7 +49,7 @@ function ride(level: M.LevelId, spec: typeof base, flatOut = false) {
     let limit = 99;
     for (let u = 0; u < 32; u += 2) limit = Math.min(limit, Math.sqrt((map.bendSpeed(Math.min(map.length - 20, here.s + u)) * 0.95) ** 2 + 2 * 4 * Math.max(0, u - 2)));
     if (flatOut) limit = 99;
-    st = stepRide(st, { throttle: st.speedMps < limit ? 1 : 0, brake: st.speedMps > limit + 0.5 ? 1 : 0, steer: err > 0.03 ? 1 : err < -0.03 ? -1 : 0 }, spec, dt, "balanced", { sideMps2: M.SIDE_GRIP });
+    st = stepRide(st, { throttle: st.speedMps < limit ? 1 : 0, brake: st.speedMps > limit + 0.5 ? 1 : 0, steer: err > 0.03 ? 1 : err < -0.03 ? -1 : 0 }, spec, dt, "balanced", { sideMps2: M.SIDE_GRIP, steady: true });
     const e = M.stepRun(run, map, st.x, st.z, st.speedMps, dt);
     if (run.where === "off" || map.collides(st.x, st.z, 0.3)) return { end: "off", at: run.at, run };
     if (e) return { end: e, at: run.at, run };
@@ -69,11 +69,35 @@ for (const level of M.LEVELS) {
   console.log(`${"".padEnd(12)} flat out: ${wild.end} at ${(wild.at * 100).toFixed(0)}%`);
   if (wild.end === "finish") fail(`${level} needs no braking at all`);
 }
+/* The pavement: no step to trip over, and a bike that stays on it at any speed. */
+for (const d of [-3.6, M.LANE, 3.6]) {
+  let y = NaN;
+  for (let s = 60; s < map.length - 60; s += 0.1) {
+    const p = map.pointAt(s, d);
+    const now = map.heightAt(p.x, p.z);
+    if (Math.abs(now - y) > 0.05) fail(`a ${Math.abs(now - y).toFixed(2)} m step in the pavement at ${s.toFixed(0)}, ${d} m across`);
+    y = now;
+  }
+}
+for (const mps of [8, 12.5, 20, 30]) {
+  let p = map.pointAt(60, M.LANE);
+  let v = createVerticalState(map.heightAt(p.x, p.z));
+  let hops = 0;
+  for (let s = 60; s < map.length - 60; s += mps / 60) {
+    const from = p;
+    p = map.pointAt(s, M.LANE);
+    v = rideGround(from, p, v, (x, z) => map.heightAt(x, z), 1 / 60, mps, M.HUG).state;
+    if (!v.grounded) hops++;
+  }
+  console.log(`paved road at ${(mps * 2.237).toFixed(0)} mph: ${hops} frames in the air`);
+  if (hops) fail("the bike hops on the pavement");
+}
 /* Off the road. */
 {
   const ground = (x: number, z: number) => map.heightAt(x, z);
   let [rides, blocked, far, hits, hard, water] = [0, 0, 0, 0, 0, 0];
   let steps = 0;
+  let [frames, air] = [0, 0];
   for (let s = 40; s < map.length - 40; s += 29)
     for (const side of [-1, 1]) {
       if ([-8, 0, 8].some((k) => map.railAt(s + k, side))) continue;
@@ -101,8 +125,10 @@ for (const level of M.LEVELS) {
         }
         st = stepRide(st, { throttle: st.speedMps < 7 ? 1 : 0, brake: 0, steer }, base, 1 / 60, "balanced", { sideMps2: M.SIDE_GRIP });
         if (wallAhead(st, Math.sin(st.yaw), -Math.cos(st.yaw), 0.4, v.y, ground)) end = "wall";
-        const r = rideGround(from, st, v, ground, 1 / 60, st.speedMps);
+        const r = rideGround(from, st, v, ground, 1 / 60, st.speedMps, M.HUG);
         v = r.state;
+        frames++;
+        if (!v.grounded) air++;
         if (r.landing > 14.5) end = "hard";
         const y = ground(st.x, st.z);
         if (Math.abs(y - last) > 0.5) steps++;
@@ -118,7 +144,7 @@ for (const level of M.LEVELS) {
       if (end === "water") water++;
     }
   const w = map.wild;
-  console.log(`off road: ${rides} rides out, ${far} reached 100 m, ${hits} hit a tree or rock, ${water} a lake, ${blocked} a bank too steep, ${hard} landed too hard, ${steps} sudden steps`);
+  console.log(`off road: ${rides} rides out, ${far} reached 100 m, ${hits} hit a tree or rock, ${water} a lake, ${blocked} a bank too steep, ${hard} landed too hard, ${steps} sudden steps, ${((air / frames) * 100).toFixed(1)}% of the time in the air`);
   console.log(`          ${w.lakes.length} lakes, ${w.creeks.length} creeks, ${w.sands.length} sandy patches, ${w.mounds.length} hummocks`);
   if (far < rides * 0.55) fail("too few ways out to 100 m");
   if (blocked + hard > rides * 0.1) fail("the banks are too steep to ride");
