@@ -20,7 +20,7 @@ import { MemberBar, MemberLock } from "../money/MemberBar";
 import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
 import { packOf } from "../../data/packs";
-import { planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue, type BuildChoices } from "../../lib/buildModel";
+import { allPacks, planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue, type BuildChoices } from "../../lib/buildModel";
 import { Slider, Tiles } from "./LabControls";
 import { useEntitlement } from "../money/PremiumGate";
 import { rich } from "../ui/Rich";
@@ -55,11 +55,12 @@ import {
   spokeColors,
   wheelFinishes,
 } from "../../data/cosmetics";
-import type { Tier } from "../../config/junkyard";
+import type { Rank } from "../../config/junkyard";
 import { rarityByCost, rarityOf, rarityOfPart } from "../../data/rarity";
 import { Rarity } from "../ui/Rarity";
 import { SkinShop } from "./SkinShop";
-import { partGoal } from "../../config/parts";
+import { isMythic, partGoal } from "../../config/parts";
+import { mythicControllers, mythicMotors, mythicPacks } from "../../data/mythics";
 import { useRideStats } from "../../lib/rideStats";
 import { controllerName, motorName, oneEach, packName } from "../../lib/partLabels";
 import { batteryPart, controllerPart, motorPart, goalsDone, ownsPart, ownsSkin, useWallet } from "../../lib/wallet";
@@ -94,6 +95,7 @@ const limitPanel = copy.labs.limits.panel;
 /** Finishes first, then the bolt-on parts. */
 const LOOK_ORDER: (keyof Cosmetics)[] = [
   "frameFinishId", "wheelFinishId", "rimColorId", "spokeColorId",
+  "frontFenderColorId", "rearFenderColorId", "panelColorId", "barColorId", "gripColorId", "sprocketColorId", "chainColorId",
   "lightId", "lensId", "plateId", "plateDesignId", "seatId", "caseId",
 ];
 
@@ -166,7 +168,7 @@ function Pick({
   details,
 }: {
   label: string;
-  items: { id: string; label: string; priceUsd?: number; disabled?: boolean; tier?: Tier }[];
+  items: { id: string; label: string; priceUsd?: number; disabled?: boolean; tier?: Rank }[];
   value: string;
   onPick: (id: string) => void;
   spec?: string;
@@ -207,6 +209,15 @@ function PartLock({ part }: { part: string }) {
   const wallet = useWallet();
   const done = goalsDone(useRideStats());
   if (ownsPart(wallet, part)) return null;
+  if (isMythic(part))
+    return (
+      <div className="part-lock">
+        <p>{t.mythic}</p>
+        <Link className="btn btn-ghost" to="/labs?lab=auction">
+          {t.mythicCta}
+        </Link>
+      </div>
+    );
   const goal = partGoal(part);
   return (
     <div className="part-lock">
@@ -315,6 +326,13 @@ export function BuildLab() {
   const [rimColorId, setRimColorId] = useLabField("build", "rimColorId", rimColors[0].id);
   const [spokeColorId, setSpokeColorId] = useLabField("build", "spokeColorId", spokeColors[0].id);
   const [rearShockId, setRearShockId] = useLabField("build", "rearShockId", rearShocks[0].id);
+  const [sprocketColorId, setSprocketColorId] = useLabField("build", "sprocketColorId", COSMETIC_LISTS.sprocketColorId[0].id);
+  const [chainColorId, setChainColorId] = useLabField("build", "chainColorId", COSMETIC_LISTS.chainColorId[0].id);
+  const [barColorId, setBarColorId] = useLabField("build", "barColorId", COSMETIC_LISTS.barColorId[0].id);
+  const [gripColorId, setGripColorId] = useLabField("build", "gripColorId", COSMETIC_LISTS.gripColorId[0].id);
+  const [frontFenderColorId, setFrontFenderColorId] = useLabField("build", "frontFenderColorId", COSMETIC_LISTS.frontFenderColorId[0].id);
+  const [rearFenderColorId, setRearFenderColorId] = useLabField("build", "rearFenderColorId", COSMETIC_LISTS.rearFenderColorId[0].id);
+  const [panelColorId, setPanelColorId] = useLabField("build", "panelColorId", COSMETIC_LISTS.panelColorId[0].id);
   const wallet = useWallet();
   const skinEff = ownsSkin(wallet, skinId) ? skinId : "";
   const setLook: Record<keyof Cosmetics, (id: string) => void> = {
@@ -331,10 +349,17 @@ export function BuildLab() {
     rimColorId: setRimColorId,
     spokeColorId: setSpokeColorId,
     rearShockId: setRearShockId,
+    sprocketColorId: setSprocketColorId,
+    chainColorId: setChainColorId,
+    barColorId: setBarColorId,
+    gripColorId: setGripColorId,
+    frontFenderColorId: setFrontFenderColorId,
+    rearFenderColorId: setRearFenderColorId,
+    panelColorId: setPanelColorId,
   };
   const looks = useMemo(
-    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, rearShockId }, unlocked),
-    [lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, rearShockId, unlocked],
+    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, rearShockId, sprocketColorId, chainColorId, barColorId, gripColorId, frontFenderColorId, rearFenderColorId, panelColorId }, unlocked),
+    [lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, rearShockId, sprocketColorId, chainColorId, barColorId, gripColorId, frontFenderColorId, rearFenderColorId, panelColorId, unlocked],
   );
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
@@ -439,16 +464,16 @@ export function BuildLab() {
   const packLabelOf = (b: { series: number; ampHours: number }) => packName(packOf(b.series).size.volts, b.ampHours);
   const packItems = [
     { id: "", label: packLabelOf(sized), tier: rarityOfPart(batteryPart(sized.series)) },
-    ...oneEach([...batteryPacks].sort((a, b) => a.series - b.series || a.ampHours - b.ampHours), packLabelOf, batteryId).map((b) => ({
+    ...[...oneEach([...batteryPacks].sort((a, b) => a.series - b.series || a.ampHours - b.ampHours), packLabelOf, batteryId), ...mythicPacks].map((b) => ({
       id: b.id,
       label: packLabelOf(b),
       tier: rarityOfPart(batteryPart(b.series)),
-      priceUsd: b.priceUsd ?? undefined,
+      priceUsd: b.priceUsd || undefined,
       disabled: b.series * buildEstimates.cellFullVolts > ctrl.voltMax + 0.05,
     })),
   ];
   const pickBattery = (id: string) => {
-    const b = batteryPacks.find((x) => x.id === id) ?? sized;
+    const b = allPacks.find((x) => x.id === id) ?? sized;
     setBatteryId(id);
     setSeries(b.series);
     setAmpHours(b.ampHours);
@@ -594,7 +619,7 @@ export function BuildLab() {
         <>
           <Pick
               label={p.pickers.motor}
-              items={oneEach([...motorKits].sort((a, b) => a.watts - b.watts), motorName, motorId, BUILD_DEFAULTS.motorId).map((k) => ({ id: k.id, label: motorName(k), priceUsd: k.priceUsd, tier: rarityOfPart(motorPart(k)) }))}
+              items={[...oneEach([...motorKits].sort((a, b) => a.watts - b.watts), motorName, motorId, BUILD_DEFAULTS.motorId), ...mythicMotors].map((k) => ({ id: k.id, label: motorName(k), priceUsd: k.priceUsd || undefined, tier: rarityOfPart(motorPart(k)) }))}
               value={motorId}
               onPick={pickMotor}
               rows={[
@@ -618,7 +643,7 @@ export function BuildLab() {
         <>
           <Pick
               label={p.pickers.controller}
-              items={oneEach([...controllers].sort((a, b) => a.batteryAmps - b.batteryAmps || a.phaseAmps - b.phaseAmps), controllerName, controllerId, BUILD_DEFAULTS.controllerId).map((c) => ({ id: c.id, label: controllerName(c), priceUsd: c.priceUsd, tier: rarityOfPart(controllerPart(c)) }))}
+              items={[...oneEach([...controllers].sort((a, b) => a.batteryAmps - b.batteryAmps || a.phaseAmps - b.phaseAmps), controllerName, controllerId, BUILD_DEFAULTS.controllerId), ...mythicControllers].map((c) => ({ id: c.id, label: controllerName(c), priceUsd: c.priceUsd || undefined, tier: rarityOfPart(controllerPart(c)) }))}
               value={controllerId}
               onPick={(id) => {
                 setControllerId(id);

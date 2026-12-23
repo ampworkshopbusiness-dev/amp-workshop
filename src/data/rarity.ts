@@ -1,6 +1,6 @@
-import { tierOfPrice, type Tier } from "../config/junkyard";
+import { tierOfPrice, type Rank, type Tier } from "../config/junkyard";
 import { COIN_SKINS } from "../config/coins";
-import { partPrice } from "../config/parts";
+import { isMythic, partPrice } from "../config/parts";
 
 /**
  * How rare every choice in the garage is. Game flavor only: it says nothing about real stock.
@@ -24,13 +24,21 @@ const LISTED: Record<string, Partial<Record<Tier, string>>> = {
   wheelFinishId: { uncommon: "powder", epic: "blackout", legendary: "chrome" },
   rimColorId: { uncommon: "white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
   spokeColorId: { uncommon: "white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
+  sprocketColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
+  chainColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
+  barColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
+  gripColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
+  frontFenderColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
+  rearFenderColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
+  panelColorId: { uncommon: "silver black white blue red green", rare: "bronze orange yellow teal", epic: "purple pink", legendary: "gold" },
   tread: { uncommon: "dual", rare: "supermoto", epic: "slick" },
 };
 export function rarityOf(kind: string, id: string): Tier {
   const hit = Object.entries(LISTED[kind] ?? {}).find(([, ids]) => ids.split(" ").includes(id));
   return (hit?.[0] as Tier) ?? "common";
 }
-export const rarityOfPart = (part: string): Tier => {
+export const rarityOfPart = (part: string): Rank => {
+  if (isMythic(part)) return "mythic";
   const price = partPrice(part) ?? 0;
   return price ? tierOfPrice(price) : "common";
 };

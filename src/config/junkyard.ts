@@ -3,6 +3,9 @@
  * exactly these numbers and the roll uses exactly these numbers. Spins are only ever earned by
  * bringing parts in; they are never sold.
  */
+/** Above every tier the spin can land on: only the auction has these. */
+export const MYTHIC_COLOR = "#ff3b6b";
+export type Rank = Tier | "mythic";
 export type Tier = "common" | "uncommon" | "rare" | "epic" | "legendary";
 export const TIERS: { id: Tier; chance: number; color: string }[] = [
   { id: "common", chance: 55, color: "#aeb8c6" },
@@ -11,7 +14,35 @@ export const TIERS: { id: Tier; chance: number; color: string }[] = [
   { id: "epic", chance: 5.5, color: "#a45cff" },
   { id: "legendary", chance: 1.5, color: "#ffd02e" },
 ];
+export const colorOfRank = (id: Rank) => (id === "mythic" ? MYTHIC_COLOR : tierOf(id).color);
 export const tierOf = (id: Tier) => TIERS.find((t) => t.id === id)!;
+
+/**
+ * The roll at the end of a race. The better the finish, the better the chances. A drag race is two
+ * bikes and a few seconds, so winning one rolls like fourth and losing one like last.
+ */
+export const RACE_CHANCES: Record<1 | 2 | 3 | 4 | 5, Record<Tier, number>> = {
+  1: { common: 28, uncommon: 34, rare: 22, epic: 12, legendary: 4 },
+  2: { common: 38, uncommon: 32, rare: 18, epic: 9.5, legendary: 2.5 },
+  3: { common: 47, uncommon: 29, rare: 15, epic: 7.2, legendary: 1.8 },
+  4: { common: 57, uncommon: 25, rare: 12, epic: 4.8, legendary: 1.2 },
+  5: { common: 66, uncommon: 22, rare: 8.5, epic: 2.8, legendary: 0.7 },
+};
+/** How many laps a dirt race can be. */
+export const LAP_CHOICES = [1, 2, 3, 5] as const;
+export type Laps = (typeof LAP_CHOICES)[number];
+/** Every extra lap raises the good chances by this share of the one-lap number. */
+const LAP_BONUS = { rare: 0.15, epic: 0.35, legendary: 0.5 };
+/** The odds for a place, in percent. A longer race has better ones, and common and uncommon give way. */
+export function raceChances(place: number, laps = 1): Record<Tier, number> {
+  const base = RACE_CHANCES[Math.min(5, Math.max(1, Math.round(place))) as 1 | 2 | 3 | 4 | 5];
+  if (laps <= 1) return base;
+  const up = (id: "rare" | "epic" | "legendary") => Math.round(base[id] * (1 + LAP_BONUS[id] * (laps - 1)) * 10) / 10;
+  const [rare, epic, legendary] = [up("rare"), up("epic"), up("legendary")];
+  const rest = 100 - rare - epic - legendary;
+  const uncommon = Math.round(((rest * base.uncommon) / (base.common + base.uncommon)) * 10) / 10;
+  return { common: Math.round((rest - uncommon) * 10) / 10, uncommon, rare, epic, legendary };
+}
 
 /** Coins that turn up as prizes, by tier. */
 export const COIN_PRIZES: Record<Tier, number[]> = { common: [10, 15, 25], uncommon: [40, 60], rare: [120], epic: [300], legendary: [1000] };

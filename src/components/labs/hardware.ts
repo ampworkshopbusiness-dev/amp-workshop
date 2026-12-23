@@ -40,10 +40,10 @@ export function drawCaliper(
     return mesh;
   };
   const [a, b] = [o.angle - spread / 2, o.angle + spread / 2];
-  const gap = 0.0055;
+  const gap = 0.0078;
   for (const side of [-1, 1]) {
     set(arcSlab(T, o.rotorR - band, o.rotorR + 0.007, a, b, deep, 0.0022), m.body, "", side * (gap + deep / 2));
-    set(arcSlab(T, o.rotorR - band + 0.006, o.rotorR - 0.003, a + 0.02, b - 0.02, 0.0035, 0.0006), m.pad, "_pads", side * 0.0042);
+    set(arcSlab(T, o.rotorR - band + 0.006, o.rotorR - 0.003, a + 0.02, b - 0.02, 0.0035, 0.0006), m.pad, "_pads", side * 0.0066);
     for (let i = 0; i < pairs; i++) {
       const at = o.angle + ((i - (pairs - 1) / 2) * bore * 2.5) / o.rotorR;
       const r = o.rotorR - band / 2 + 0.003;
@@ -121,9 +121,10 @@ export function drawPack(T: Three, shell: THREE.BufferGeometry, m: { box: THREE.
   const cx = hull.reduce((n, p) => n + p[0], 0) / hull.length;
   const cy = hull.reduce((n, p) => n + p[1], 0) / hull.length;
   const shape = (k: number) => new T.Shape(hull.map(([x, y]) => new T.Vector2(cx + (x - cx) * k, cy + (y - cy) * k)));
-  put(new T.ExtrudeGeometry(shape(0.955), { depth: 0.176, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.005, bevelSegments: 2 }).translate(0, 0, -0.088), m.box, "battery_box", to);
+  /* The case bows in to 0.075 at its thinnest, so the box stops short of that all over. */
+  put(new T.ExtrudeGeometry(shape(0.955), { depth: 0.124, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.005, bevelSegments: 2 }).translate(0, 0, -0.062), m.box, "battery_box", to);
   /* Two aluminum bands hold the two halves of the case together. */
-  for (const z of [-0.062, 0.056]) put(new T.ExtrudeGeometry(shape(0.985), { depth: 0.006, bevelEnabled: false }).translate(0, 0, z), m.metal, "battery_band", to);
+  for (const z of [-0.056, 0.05]) put(new T.ExtrudeGeometry(shape(0.985), { depth: 0.006, bevelEnabled: false }).translate(0, 0, z), m.metal, "battery_band", to);
 
   /* The top edge of the pack is the longest run of its outline that faces up. */
   let best = { long: 0, x: cx, y: cy, turn: 0 };
@@ -137,8 +138,8 @@ export function drawPack(T: Three, shell: THREE.BufferGeometry, m: { box: THREE.
   top.rotation.z = best.turn;
   to.add(top);
   const wide = Math.max(0.12, Math.min(0.24, best.long));
-  put(new T.BoxGeometry(wide * 0.94, 0.012, 0.15), m.lid, "battery_lid", top);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) put(new T.CylinderGeometry(0.005, 0.005, 0.005, 6).translate(x * wide * 0.42, 0.007, z * 0.066), m.metal, "battery_screw", top);
+  put(new T.BoxGeometry(wide * 0.94, 0.012, 0.132), m.lid, "battery_lid", top);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) put(new T.CylinderGeometry(0.005, 0.005, 0.005, 6).translate(x * wide * 0.42, 0.007, z * 0.058), m.metal, "battery_screw", top);
   const grip = new T.CatmullRomCurve3([[-0.045, 0.004, 0], [-0.04, 0.026, 0], [0, 0.032, 0], [0.04, 0.026, 0], [0.045, 0.004, 0]].map((p) => new T.Vector3(...(p as [number, number, number]))));
   put(new T.TubeGeometry(grip, 20, 0.0055, 8), m.lid, "battery_handle", top);
   put(new T.BoxGeometry(0.034, 0.02, 0.024).translate(-wide * 0.3, 0.014, 0.036), m.plug, "battery_plug", top);

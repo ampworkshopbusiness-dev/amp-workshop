@@ -292,6 +292,8 @@ export function createRideState(x = 0, z = 0, yaw = 0): RideState {
 export interface Grip {
   loose?: boolean;
   grounded?: boolean;
+  /** Sideways grip in m/s². Leave out for easy handling with no limit. */
+  sideMps2?: number;
 }
 
 export function stepRide(
@@ -339,7 +341,9 @@ export function stepRide(
 
   const authority = clamp(speed / 4, 0, 1);
   /* Turn rate eases in with speed and tightens slightly at low speed, like a real bike. */
-  const turnRate = (2.1 / (1 + speed * 0.035)) * (grip.loose ? (spec.suspension?.hold ?? 1) : 1);
+  const easy = (2.1 / (1 + speed * 0.035)) * (grip.loose ? (spec.suspension?.hold ?? 1) : 1);
+  /* Where the tyres' real limit counts, a corner taken too fast runs wide. */
+  const turnRate = grip.sideMps2 ? Math.min(easy, grip.sideMps2 / Math.max(1, speed)) : easy;
   /* Brake with the back stepped out and the bike goes where it is pointing, not where it was
      going: the further round it is, the harder it turns, and dirt lets it come round faster. */
   const swinging = grip.grounded !== false && brake > 0.3 && Math.abs(state.slideRad ?? 0) > 0.08 && speed > 2;
@@ -645,6 +649,24 @@ export function drainBattery(charge: number, spec: RideSpec, speedMps: number, t
   const effort = throttle > 0.05 ? 0.75 + 0.9 * clamp(speedMps / spec.topSpeedMps, 0, 1) ** 2 : 0.08;
   const metres = Math.max(speedMps, throttle * 3) * dt;
   return clamp(charge - (metres * effort * DRAIN_BOOST) / spec.rangeM, 0, 1);
+}
+
+/**
+ * How much of its full-charge voltage a pack still has. A lithium cell drops quickly from full,
+ * runs nearly level through the middle, then falls away at the end.
+ */
+export function packVoltage(charge: number): number {
+  const at = [[0, 0.72], [0.05, 0.79], [0.1, 0.82], [0.2, 0.85], [0.5, 0.89], [0.8, 0.94], [1, 1]];
+  const c = clamp(charge, 0, 1);
+  const i = Math.max(1, at.findIndex(([x]) => x >= c));
+  const [[x0, y0], [x1, y1]] = [at[i - 1], at[i]];
+  return y0 + ((y1 - y0) * (c - x0)) / (x1 - x0);
+}
+/** Top speed follows the voltage. Pull does too, and the controller backs off over the last fifth to protect the cells. */
+export function sagSpec(spec: RideSpec, charge: number): RideSpec {
+  const v = packVoltage(charge);
+  const back = clamp(0.5 + charge * 2.5, 0.5, 1);
+  return { ...spec, topSpeedMps: spec.topSpeedMps * v, topSpeedMph: spec.topSpeedMph * v, accelMps2: spec.accelMps2 * v * back };
 }
 
 /** What the bike can still do on an empty pack. */

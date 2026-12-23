@@ -37,7 +37,7 @@ import type { SwapKind } from "../labs/garage";
 import { Bays, PartCards, Vitals, type Bay, type PartOption } from "../garage/Bays";
 import { LabAbout } from "../garage/LabAbout";
 import { useJob, useStage } from "../garage/stage";
-import { BUILD_DEFAULTS } from "../../lib/buildModel";
+import { allControllers, allMotors, allPacks, BUILD_DEFAULTS } from "../../lib/buildModel";
 import { usePlannedBuild } from "../../lib/savedBuild";
 import { controllerName, motorName, oneEach, packName } from "../../lib/partLabels";
 import { packOf } from "../../data/packs";
@@ -90,9 +90,9 @@ function Pick({
 function valueText(id: string, value: number | string): string {
   switch (id) {
     case "motor":
-      return motorName(motorKits.find((m) => m.id === value) ?? motorKits[0]);
+      return motorName(allMotors.find((m) => m.id === value) ?? motorKits[0]);
     case "controller":
-      return controllerName(controllers.find((c) => c.id === value) ?? controllers[0]);
+      return controllerName(allControllers.find((c) => c.id === value) ?? controllers[0]);
     case "wheel":
       return wheelChoices.find((w) => w.id === value)?.label ?? String(value);
     case "posture":
@@ -203,12 +203,12 @@ export function TuningLab() {
 
   const cfg = useMemo<TuneConfig>(
     () => ({
-      motorId: motorKits.some((m) => m.id === motor) ? motor : TUNE_DEFAULTS.motorId,
-      controllerId: controllers.some((c) => c.id === controller) ? controller : TUNE_DEFAULTS.controllerId,
+      motorId: allMotors.some((m) => m.id === motor) ? motor : TUNE_DEFAULTS.motorId,
+      controllerId: allControllers.some((c) => c.id === controller) ? controller : TUNE_DEFAULTS.controllerId,
       wheelId: wheelChoices.some((w) => w.id === wheel) ? wheel : TUNE_DEFAULTS.wheelId,
       frontWheelId: null,
       sprocketId: null,
-      batteryId: batteryPacks.some((b) => b.id === battery) ? battery : null,
+      batteryId: allPacks.some((b) => b.id === battery) ? battery : null,
       frameId: "dirt",
       postureId: TUNE_POSTURES.some((item) => item.id === posture) ? posture : TUNE_DEFAULTS.postureId,
       series: TUNE_SERIES.includes(series) ? series : TUNE_DEFAULTS.series,
@@ -236,7 +236,7 @@ export function TuningLab() {
   const [ampsFor, setAmpsFor] = useLabField("tuning", "ampsFor", "");
   useEffect(() => {
     if (ampsFor === cfg.controllerId) return;
-    const c = controllers.find((x) => x.id === cfg.controllerId) ?? controllers[0];
+    const c = allControllers.find((x) => x.id === cfg.controllerId) ?? controllers[0];
     setAmpsFor(cfg.controllerId);
     setBatteryAmps(c.batteryAmps);
     setPhaseAmps(c.phaseAmps);
@@ -270,7 +270,7 @@ export function TuningLab() {
   };
   /* Tuning resets the settings only: the parts belong to the build. */
   const resetSettings = () => {
-    const c = controllers.find((x) => x.id === cfg.controllerId) ?? controllers[0];
+    const c = allControllers.find((x) => x.id === cfg.controllerId) ?? controllers[0];
     applyCfg({
       ...cfg,
       batteryAmps: c.batteryAmps,
@@ -289,7 +289,7 @@ export function TuningLab() {
   }));
   const hot = new Set(hintMoves.flatMap((hint) => [hint.controlId, ...hint.coupled.map((change) => change.controlId)]));
 
-  const chosenMotor = motorKits.find((m) => m.id === cfg.motorId) ?? motorKits[0];
+  const chosenMotor = allMotors.find((m) => m.id === cfg.motorId) ?? motorKits[0];
   const chosenWheel = wheelChoices.find((w) => w.id === cfg.wheelId) ?? wheelChoices[4];
   const seriesIndex = Math.max(0, TUNE_SERIES.indexOf(cfg.series));
   const currentValue = plan.now[TUNE_OBJECTIVES[objective].figure];
@@ -396,9 +396,9 @@ export function TuningLab() {
               const isMotor = hint.controlId === "motor";
               const isController = hint.controlId === "controller";
               const partName = isMotor
-                ? motorKits.find((m) => m.id === hint.to)?.model
+                ? allMotors.find((m) => m.id === hint.to)?.model
                 : isController
-                  ? controllers.find((c) => c.id === hint.to)?.model
+                  ? allControllers.find((c) => c.id === hint.to)?.model
                   : null;
               const amazonSearch = partName ? `${partName} e-bike ${isMotor ? "motor" : "controller"}` : null;
               return (

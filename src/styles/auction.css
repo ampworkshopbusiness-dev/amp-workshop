@@ -1,0 +1,61 @@
+/* The mythic auction: the part on its plinth, and the bidding beside it. */
+.au-stage { position: absolute; inset: 0; }
+.au-stage .diorama { --pad-r: 34; --pad-t: 8; }
+.au-clock { position: absolute; left: clamp(20px, 4vw, 56px); bottom: clamp(24px, 5vh, 56px); display: grid; gap: 2px; pointer-events: none; }
+.au-clock span { color: #b9c4d6; font-size: 16px; }
+.au-clock b { font-family: var(--font-head); font-size: clamp(56px, 8vw, 112px); font-weight: 700; line-height: 0.9; font-variant-numeric: tabular-nums; color: #fff; }
+.au-clock.is-late b { color: var(--hue); animation: au-pulse 1s ease-in-out infinite; }
+.au-coins { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.au-coins i { width: 0.85em; height: 0.85em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1b8, #ffc93c 45%, #c98200); }
+.au-purse { display: grid; justify-items: end; line-height: 1.15; color: #ffd76a; font-weight: 600; }
+.au-purse small { color: #9fadc0; font-size: 13px; font-weight: 400; }
+.gar.au:not(.labx) .gar-sound { right: clamp(120px, 11vw, 170px); }
+.au-panel { position: absolute; z-index: 2; right: clamp(16px, 2.4vw, 32px); top: 88px; width: min(380px, 32vw); max-height: calc(100% - 112px); overflow: auto; display: grid; gap: 16px; padding: 22px; border-radius: 20px; background: rgba(12, 11, 19, 0.86); border: 1px solid color-mix(in srgb, var(--hue) 45%, transparent); scrollbar-width: thin; }
+.au-panel > * { margin: 0; min-width: 0; }
+.au-panel h2 { margin: 6px 0 12px; font-family: var(--font-head); font-size: 34px; line-height: 1; color: #fff; }
+.au-panel dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.au-panel dt { color: #9fadc0; font-size: 13px; }
+.au-panel dd { margin: 0; color: #fff; font-weight: 600; }
+.au-price { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 12px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--hue) 14%, #0e0d16); }
+.au-price span, .au-price em { color: #c6d2e2; font-size: 14.5px; font-style: normal; }
+.au-price b { grid-row: 1 / 3; grid-column: 2; font-family: var(--font-head); font-size: 38px; line-height: 1; color: #fff; }
+.au-price b .au-coins { color: #fff; font-size: inherit; }
+.au-price em { color: #fff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.au-price.is-you { background: color-mix(in srgb, #2fd38a 20%, #0e0d16); }
+.au-bids { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.au-bids button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; background: rgba(255, 255, 255, 0.05); color: #fff; font: inherit; font-weight: 600; cursor: pointer; transition: transform 160ms, background 160ms, border-color 160ms; }
+.au-bids button.is-main { grid-column: 1 / -1; min-height: 54px; border-color: transparent; background: var(--hue); color: #17030a; font-size: 18px; }
+.au-bids button:not(:disabled):hover { transform: translateY(-1px); border-color: var(--hue); }
+.au-bids button:not(:disabled):active { transform: scale(0.98); }
+.au-bids button:disabled { opacity: 0.42; cursor: default; }
+.au-panel .au-note { color: #c6d2e2; font-size: 15px; line-height: 1.45; }
+.au-feed, .au-more ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.au-feed li, .au-more li { display: flex; justify-content: space-between; gap: 12px; color: #b9c4d6; font-size: 15px; }
+.au-feed li:first-child { color: #fff; font-weight: 600; animation: au-in 280ms var(--ease, ease-out); }
+.au-feed li.is-you { color: #6ff0b4; }
+.au-more { border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 12px; }
+.au-more summary { min-height: 32px; color: #fff; font-weight: 600; cursor: pointer; }
+.au-more p { margin: 8px 0 0; color: #b9c4d6; font-size: 14.5px; line-height: 1.5; }
+.au-more ol { margin-top: 8px; }
+.au-door-live { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.door .door-text .au-door-live { max-width: none; }
+.au-door-live b { color: #fff; }
+.au-door-live .au-coins { color: #ffd76a; }
+.doors-row .au-door { grid-column: 1 / -1; min-height: 340px; }
+.au-door .diorama { --pad-l: 40; }
+@keyframes au-pulse { 50% { opacity: 0.55; } }
+@keyframes au-in { from { opacity: 0; transform: translateX(14px); } }
+@media (max-width: 820px) {
+  .gar.au { display: block; overflow: hidden auto; }
+  .gar.au:not(.labx) .gar-sound { left: 50%; right: auto; top: 5px; transform: translateX(-50%); }
+  .au-stage { position: relative; inset: auto; height: 46svh; min-height: 300px; }
+  .au-stage .diorama { --pad-r: 0; --pad-t: 24; }
+  .au-clock { left: 16px; bottom: 12px; }
+  .au-clock b { font-size: 48px; }
+  .au-panel { position: relative; inset: auto; width: auto; max-height: none; margin: 0 12px 24px; padding: 18px; }
+  .au .gar-tabs { left: 14px; right: 14px; top: 44px; transform: none; justify-content: center; }
+  .au-door .diorama { --pad-l: 0; --pad-b: 52; }
+  .doors-row .au-door { min-height: 380px; }
+}
+@media (prefers-reduced-motion: reduce) { .au-clock.is-late b, .au-feed li:first-child { animation: none; } }
+html[data-motion="off"] :is(.au-clock b, .au-feed li) { animation: none; }

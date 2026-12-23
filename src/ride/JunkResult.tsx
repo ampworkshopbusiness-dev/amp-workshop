@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { TIERS, tierOf } from "../config/junkyard";
-import { PRIZES, type Prize } from "../lib/junk";
+import { PRIZES, prizesAt, type Prize } from "../lib/junk";
 import { copy } from "../data/copy";
 import { Drawer } from "../components/ui/Drawer";
 
@@ -11,6 +11,8 @@ export default function JunkResult(props: {
   prize: Prize | null;
   owned: boolean;
   left: number;
+  /** Tier chances of the roll on screen, when it came from a race. */
+  odds?: Prize["odds"];
   onSkip: () => void;
   onKeep: () => void;
   onSalvage: () => void;
@@ -19,9 +21,12 @@ export default function JunkResult(props: {
   const w = copy.labs.ride.junk;
   const first = useRef<HTMLButtonElement | null>(null);
   useEffect(() => first.current?.focus(), [prize]);
+  /* The list shows the odds this roll really used: a race finish has its own. */
+  const odds = prize?.odds ?? props.odds;
+  const list = odds ? prizesAt(odds) : PRIZES;
   const coins = prize?.kind === "coins";
   return (
-    <div className="ride-spin" role="group" aria-label={w.title}>
+    <div className="ride-spin" role="group" aria-label={odds ? w.raceTitle : w.title}>
       {left > 0 ? <p className="ride-spin-left">{left === 1 ? w.leftOne : `${left}${w.leftMany}`}</p> : null}
       {prize ? (
         <div className="ride-spin-card" style={{ "--tier": tierOf(prize.tier).color } as CSSProperties} role="status">
@@ -57,10 +62,10 @@ export default function JunkResult(props: {
           {TIERS.map((t) => (
             <section key={t.id} style={{ "--tier": t.color } as CSSProperties}>
               <h3>
-                {w.tiers[t.id]} <span>{pct(t.chance)}</span>
+                {w.tiers[t.id]} <span>{pct(odds?.[t.id] ?? t.chance)}</span>
               </h3>
               <ul>
-                {PRIZES.filter((p) => p.tier === t.id).map((p) => (
+                {list.filter((p) => p.tier === t.id).map((p) => (
                   <li key={p.id}>
                     {p.name} <span>{pct(p.chance)}</span>
                   </li>

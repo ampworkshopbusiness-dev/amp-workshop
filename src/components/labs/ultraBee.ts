@@ -35,7 +35,7 @@ import { batteryTexture, batteryUv, carbonTexture, plateTexture, plateUv, seatCo
 import { drawCaliper, drawPack, drawSeatRibs, drawShock } from "./hardware";
 import { drawTire, fitInside, RIM, wheelFit, type WheelFit } from "./wheels";
 import {
-  brakeOf, frameFinishes, rearShockOf, headlights, lensColors, resolveCosmetics, rimColors, spokeColors, wheelFinishes, type FinishOption,
+  COSMETIC_LISTS, brakeOf, frameFinishes, rearShockOf, headlights, lensColors, resolveCosmetics, rimColors, spokeColors, wheelFinishes, type Cosmetics, type FinishOption, type PartColor,
 } from "../../data/cosmetics";
 import { DEFAULT_TREAD_ID, sprocketChoices, stockSprocket } from "../../data/builds";
 
@@ -60,8 +60,8 @@ export const framePoint = ([x, y, z]: readonly [number, number, number]): [numbe
 
 /** Brake lever control returned once the real assembly is attached. */
 export interface UltraBeeControls {
-  /** Brake input 0..1: squeezes the silver brake levers (front lever leads). */
-  setBrake(v: number): void;
+  /** Brake input 0..1: pulls the levers in and closes the pads. One value works both brakes. */
+  setBrake(front: number, rear?: number): void;
   /** Suspension used at each end, in metres: the wheels rise into the bike by this much. */
   setSuspension(front: number, rear: number): void;
   /** Speed on the handlebar display. */
@@ -180,6 +180,8 @@ const MOTOR_OUT = { x: -0.08, y: 0.347, r: 0.035 };
 const MOTOR_FACE = 0.054;
 const CONTROLLER_C = [-0.112, 0.762] as const;
 const CHAIN_Z = 0.079;
+/** The rotors run on the rider's left, the other side from the chain. */
+const ROTOR_Z = { f: -0.052, r: -0.074 };
 /** From here up a motor is drawn as a high-power unit. */
 const STRONG_WATTS = 5000;
 /** The stock lamp sits this much closer to the fork than the source model drew it. */
@@ -244,7 +246,6 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const mTire = finish({ part: "wheels", ...RUBBER });
   const mTread = finish({ part: "wheels", hex: 0x1d2024, metal: 0, rough: 0.95 });
   const mPlastic = finish({ part: "battery", ...BLACK_PLASTIC });
-  const mChain = finish({ part: "wheels", hex: 0x8d939b, metal: 0.9, rough: 0.35 });
   const mAlloy = finish({ part: "wheels", ...CAST_ALLOY });
 
   const looks = resolveCosmetics(choices);
@@ -253,11 +254,24 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const frameFinish = frameFinishes.find((f) => f.id === looks.frameFinishId) ?? frameFinishes[0];
   const wheelFinish = wheelFinishes.find((f) => f.id === looks.wheelFinishId) ?? wheelFinishes[0];
   let mirror: THREE.Texture | null = null;
+  const mShaft = finish({ part: "wheels", hex: 0x8d939b, metal: 0.9, rough: 0.35 });
   const coat = (part: BikePart, f: FinishOption, hex: number, twoSided: boolean) => {
     if (f.shine && !mirror) target.trackGeometry((mirror = mirrorTexture(T)));
     return finish({ part, hex: f.color ?? hex, metal: f.metal, rough: f.rough, extra: f.shine ? { envMap: mirror, envMapIntensity: f.shine } : undefined }, twoSided);
   };
   const colorOf = (list: { id: string; color: number }[], id: string) => (list.find((c) => c.id === id) ?? list[0]).color;
+  /** The color picked for one part, or null when it is left as it comes. */
+  const own = (key: keyof Cosmetics) => (COSMETIC_LISTS[key].find((c) => c.id === looks[key]) as PartColor | undefined)?.color ?? null;
+  const PAINTED: Partial<Record<string, keyof Cosmetics>> = {
+    sprocket_r: "sprocketColorId", bar: "barColorId", grip: "gripColorId", front_fender: "frontFenderColorId", mudguard: "rearFenderColorId", fork_guard: "panelColorId",
+  };
+  /** A picked color on a part: anodized on metal, satin on plastic and rubber. */
+  const recolor = (key: string, spec: Finish): Finish | null => {
+    const pick = PAINTED[key];
+    const hex = pick ? own(pick) : null;
+    if (hex === null) return null;
+    return key === "sprocket_r" || key === "bar" ? { ...spec, hex, metal: 0.8, rough: 0.32 } : { ...spec, hex, metal: 0.05, rough: key === "grip" ? 0.75 : 0.42 };
+  };
   /* A full blackout also covers the bare metal around the frame and wheels. */
   const dark = looks.frameFinishId === "blackout" && looks.wheelFinishId === "blackout";
   const DARKENED = /^(swingarm|fork_|shock_|hub_|axle_|bar$|sprocket_r|caliper_._bolts|disc_._carrier)/;
@@ -373,7 +387,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       }
     }
     const laced = key.startsWith("rim_") ? colorOf(rimColors, looks.rimColorId) : key.startsWith("spokes_") ? colorOf(spokeColors, looks.spokeColorId) : null;
-    const mat = laced !== null ? coat("wheels", wheelFinish, laced, false) : dark && DARKENED.test(key) ? finish({ ...spec, hex: 0x0e0f12, metal: 0.1, rough: 0.85 }) : finish(key === "shock_spring" && shockLook.spring !== undefined ? { ...spec, hex: shockLook.spring } : spec, OPEN_SHELLS.has(key));
+    const tinted = recolor(key, spec);
+    const mat = tinted ? finish(tinted, OPEN_SHELLS.has(key)) : laced !== null ? coat("wheels", wheelFinish, laced, false) : dark && DARKENED.test(key) ? finish({ ...spec, hex: 0x0e0f12, metal: 0.1, rough: 0.85 }) : finish(key === "shock_spring" && shockLook.spring !== undefined ? { ...spec, hex: shockLook.spring } : spec, OPEN_SHELLS.has(key));
     if (key === "trim" && plan.kit.kind === "mid") {
       /* The lower cover is open on the chain side, so the motor face and the chain show. */
       const r = 0.101 * motorSize + 0.009;
@@ -418,7 +433,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       drawCaliper(T, {
         pistons: brakes.pistons, moto: !!brakes.moto, rotorR,
         angle: front ? 2.75 : 0.69,
-        at: front ? [UB_FRONT_X, UB_WHEEL_Y, 0.052] : [UB_REAR_X, UB_WHEEL_Y, 0.074],
+        at: front ? [UB_FRONT_X, UB_WHEEL_Y, ROTOR_Z.f] : [UB_REAR_X, UB_WHEEL_Y, ROTOR_Z.r],
         name: front ? "f" : "r",
       }, kit, put("wheels"), front ? forkLow : swingParts);
     }
@@ -483,8 +498,10 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     return geo;
   };
   meshOf("frame", mPaint, root, "frame", painted("frame"));
-  meshOf("fair_medium", mPaint, fairMedium, "frame", painted("fair_medium"));
-  const tail = rearFender(T, target, fairHeavy, geos.fair_heavy, finish({ part: "frame", ...BLACK_PLASTIC }, true));
+  const panel = own("panelColorId");
+  if (panel === null) meshOf("fair_medium", mPaint, fairMedium, "frame", painted("fair_medium"));
+  else meshOf("fair_medium", coat("frame", frameFinish.id === "powder" ? frameFinish : frameFinishes[0], panel, true), fairMedium, "frame");
+  const tail = rearFender(T, target, fairHeavy, geos.fair_heavy, finish(recolor("mudguard", { part: "frame", ...BLACK_PLASTIC }) ?? { part: "frame", ...BLACK_PLASTIC }, true));
 
   /* 5. Battery: a bigger pack fills more of the space between the frame spars. It only grows
      sideways, so it can never push through the frame. */
@@ -542,7 +559,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     const boltGeo = new T.CylinderGeometry(0.0042, 0.0042, 0.006, 6).rotateX(Math.PI / 2);
     for (const g of [caseGeo, shaftGeo, nutGeo, boltGeo]) target.trackGeometry(g);
     meshOf("motor_gearcase", mCase, root, "motor", caseGeo).position.z = MOTOR_FACE - 0.004;
-    meshOf("motor_shaft", mChain, root, "motor", shaftGeo).position.set(bx, by, MOTOR_FACE + 0.02);
+    meshOf("motor_shaft", mShaft, root, "motor", shaftGeo).position.set(bx, by, MOTOR_FACE + 0.02);
     meshOf("motor_nut", mHardware, root, "motor", nutGeo).position.set(bx, by, CHAIN_Z + 0.0065);
     for (const q of [-1.9, -1.1, 0, 1.1, 1.9]) {
       const a = lie + Math.PI + q;
@@ -597,6 +614,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   /* 9. Chain drive. The chain and the small sprocket follow the rear wheel at the right
      ratio, so the drivetrain visibly works when the wheel turns. */
   const bb = { x: -0.10, y: 0.40 };
+  const mChain = own("chainColorId") === null ? mShaft : finish({ part: "wheels", hex: own("chainColorId")!, metal: 0.75, rough: 0.32 });
+  const mDrive = own("sprocketColorId") === null ? mAlloy : finish({ part: "wheels", hex: own("sprocketColorId")!, metal: 0.8, rough: 0.32 });
   /* The rear sprocket is drawn at the size picked, against the 44-tooth original. */
   const teeth = sprocketChoices.find((q) => q.id === choices.sprocketId)?.teeth ?? stockSprocket.rear;
   const gear = isHub ? 1 : clamp(teeth / stockSprocket.rear, 0.85, 1.3);
@@ -610,12 +629,12 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   }
   buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, swingParts, () => rearWheel.rotation.z, slack);
   if (isHub) {
-    buildCrank(T, target, bb, CHAIN_Z, mAlloy, mChain, mHardware, root);
+    buildCrank(T, target, bb, CHAIN_Z, mDrive, mShaft, mHardware, root);
   } else {
     const spin = new T.Group();
     spin.position.set(drive.x, drive.y, 0);
     root.add(spin);
-    const small = meshOf("sprocket_drive", mAlloy, spin, "motor");
+    const small = meshOf("sprocket_drive", mDrive, spin, "motor");
     /* The model's own sprocket is drawn at (-0.235, 0.42) with a 40 mm pitch radius. */
     const fit = drive.r / 0.04;
     small.scale.set(fit, fit, 1);
@@ -769,13 +788,36 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const tilt = new T.Matrix4().makeTranslation(SHOCK_TOP[0], SHOCK_TOP[1], 0).multiply(new T.Matrix4().makeRotationZ(SHOCK_TILT));
   const untilt = tilt.clone().invert();
   for (const c of coils) c.matrixAutoUpdate = false;
+  /* The pads close on the rotor. A drawn caliper has two of them, the model's own are one piece. */
+  const pads: { front: boolean; squeeze: (k: number) => void }[] = [];
+  for (const [home, front] of [[forkLow, true], [swingParts, false]] as const)
+    home.traverse((o) => {
+      if (!/^ub_caliper_._pads$/.test(o.name)) return;
+      const rotor = front ? ROTOR_Z.f : ROTOR_Z.r;
+      const z = o.position.z;
+      const own = !drawn;
+      pads.push({ front, squeeze: (k) => {
+        if (own) (o.scale.z = 1 - k * 0.22), (o.position.z = z + rotor * k * 0.22);
+        else o.position.z = z - Math.sign(z - rotor) * k * 0.0027;
+      } });
+    });
+  /* The levers are thin, so a finger gets a bigger target than the metal. */
+  const grabGeo = new T.BoxGeometry(0.15, 0.09, 0.13);
+  target.trackGeometry(grabGeo);
+  for (const [lever, side] of [[leverR, 1], [leverL, -1]] as const) {
+    const grab = new T.Mesh(grabGeo, mSteel);
+    grab.visible = false;
+    grab.position.set(0.05, -0.005, side * 0.04);
+    lever.add(grab);
+  }
   target.registerControls?.({
-    setBrake: (v: number) => {
-      const b = clamp(v, 0, 1);
+    setBrake: (front, rear = front) => {
+      const [f, r] = [clamp(front, 0, 1), clamp(rear, 0, 1)];
       /* Rotation about local Y (up) at the perch pivot: the lever tip swings back
          toward the bar and its grip when squeezed, and returns to rest at 0. */
-      leverR.rotation.y = -b * 0.30;
-      leverL.rotation.y = b * 0.24;
+      leverR.rotation.y = -f * 0.30;
+      leverL.rotation.y = r * 0.30;
+      for (const p of pads) p.squeeze(p.front ? f : r);
     },
     setSuspension: (front, rear) => {
       slack.kick += rear - slack.sink;
@@ -1020,8 +1062,8 @@ function rbox(
  * plane: x forward, y up, sprockets on the +z side.
  *
  * A swap sets `userData.hang` (0 on the sprockets, 1 off) and `userData.off` (the end that was
- * let go). The chain keeps its length: the loose end rests on the swingarm and the lower run
- * drops into a deep curve, which is what a chain does once a wheel or a motor is out.
+ * let go). The chain keeps its length and relaxes into a loose loop, heavier at the bottom and
+ * never quite even, hanging where the two ends were, then swings to rest.
  */
 type Sprocket = { x: number; y: number; r: number };
 type Path = { pts: [number, number][]; seg: number[]; total: number; lower: number; upper: number };
@@ -1031,7 +1073,7 @@ const RESTS: Record<"front" | "rear", Sprocket> = {
   front: { x: -0.215, y: 0.462, r: 0.02 },
 };
 /** Two straight runs and two wraps, each wrap going round the outside of its own sprocket. */
-function chainPath(a: Sprocket, b: Sprocket, sag = 0): Path {
+function chainPath(a: Sprocket, b: Sprocket): Path {
   const d = Math.hypot(b.x - a.x, b.y - a.y);
   const phi = Math.atan2(b.y - a.y, b.x - a.x);
   const alpha = Math.acos(clamp((a.r - b.r) / d, -1, 1));
@@ -1045,16 +1087,50 @@ function chainPath(a: Sprocket, b: Sprocket, sag = 0): Path {
   for (let i = 1; i < n; i++) pts.push(on(to - ((2 * Math.PI - 2 * alpha) * i) / n, a));
   const mid = (i: number) => pts[i][1] + pts[(i + 1) % pts.length][1];
   const [lower, upper] = mid(0) < mid(n + 1) ? [0, n + 1] : [n + 1, 0];
-  if (sag) {
-    const [p, q] = [pts[lower], pts[lower + 1]];
-    const curve = Array.from({ length: 23 }, (_, i): [number, number] => {
-      const f = (i + 1) / 24;
-      return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f - sag * 4 * f * (1 - f)];
-    });
-    pts.splice(lower + 1, 0, ...curve);
-  }
   const seg = pts.map((p, i) => Math.hypot(pts[(i + 1) % pts.length][0] - p[0], pts[(i + 1) % pts.length][1] - p[1]));
   return { pts, seg, total: seg.reduce((x, y) => x + y, 0), lower, upper };
+}
+
+/**
+ * A loose chain: a round loop as long as the chain, lined up with the fitted loop so links never cross
+ * over. The weight gathers low and toward one side, and each link sits a little off its neighbor.
+ */
+function chainOval(a: Sprocket, b: Sprocket, fitted: Path): Path {
+  const turn = Math.atan2(a.y - b.y, a.x - b.x);
+  const wide = (Math.hypot(a.x - b.x, a.y - b.y) + a.r + b.r) / 2;
+  const round = (tall: number) => Math.PI * (3 * (wide + tall) - Math.sqrt((3 * wide + tall) * (wide + 3 * tall)));
+  let [lo, hi] = [0.01, wide];
+  for (let i = 0; i < 24; i++) {
+    const tall = (lo + hi) / 2;
+    if (round(tall) < fitted.total) lo = tall;
+    else hi = tall;
+  }
+  /* It hangs, so it sits a little below the line between the two ends. */
+  const k = (a.r - b.r) / 2;
+  const cx = (a.x + b.x) / 2 + Math.cos(turn) * k;
+  const cy = (a.y + b.y) / 2 + Math.sin(turn) * k - lo * 0.3;
+  let area = 0;
+  fitted.pts.forEach((p, i) => {
+    const q = fitted.pts[(i + 1) % fitted.pts.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  });
+  const way = area > 0 ? 1 : -1;
+  const [dx, dy] = [fitted.pts[0][0] - cx, fitted.pts[0][1] - cy];
+  const from = Math.atan2((-dx * Math.sin(turn) + dy * Math.cos(turn)) / lo, (dx * Math.cos(turn) + dy * Math.sin(turn)) / wide);
+  const n = 120;
+  const pts = Array.from({ length: n }, (_, i): [number, number] => {
+    const t = from + (way * i * 2 * Math.PI) / n;
+    const low = Math.max(0, -Math.sin(t));
+    /* The top hangs flatter than the bottom, which bellies out toward the front. Slow waves are
+       stiff spots in the chain, the quick ones single links that have not settled. */
+    const wave = Math.sin(t * 3 + 0.7) * 0.06 + Math.sin(t * 5 + 2.1) * 0.035 + Math.sin(t * 9 + 0.4) * 0.018;
+    const kink = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+    const u = Math.cos(t) * wide * (1 - low * 0.05) + low * lo * 0.32;
+    const v = Math.sin(t) * lo * (low ? 1.16 : 0.84) + wave * lo + kink * 0.0012;
+    return [cx + u * Math.cos(turn) - v * Math.sin(turn), cy + u * Math.sin(turn) + v * Math.cos(turn)];
+  });
+  const seg = pts.map((p, i) => Math.hypot(pts[(i + 1) % n][0] - p[0], pts[(i + 1) % n][1] - p[1]));
+  return { pts, seg, total: seg.reduce((x, y) => x + y, 0), lower: -1, upper: -1 };
 }
 
 function buildChain(
@@ -1072,17 +1148,7 @@ function buildChain(
   const { total, lower, upper } = path;
   /** The same length of chain with one end let go, worked out the first time it is needed. */
   const loose: Partial<Record<"front" | "rear", Path>> = {};
-  const looseEnd = (end: "front" | "rear"): Path => {
-    if (loose[end]) return loose[end];
-    const make = (sag: number) => (end === "rear" ? chainPath(a, RESTS.rear, sag) : chainPath(RESTS.front, b, sag));
-    let [lo, hi] = [0.001, 0.6];
-    for (let i = 0; i < 24; i++) {
-      const sag = (lo + hi) / 2;
-      if (make(sag).total < total) lo = sag;
-      else hi = sag;
-    }
-    return (loose[end] = make(lo));
-  };
+  const looseEnd = (end: "front" | "rear"): Path => (loose[end] ??= end === "rear" ? chainOval(a, RESTS.rear, path) : chainOval(RESTS.front, b, path));
   /* 520 chain: 15.9 mm pitch, wide outer links alternating with narrow inner ones. */
   const count = 2 * Math.max(8, Math.round(total / 0.0159 / 2));
   const geo = new T.CylinderGeometry(0.0062, 0.0062, 0.013, 8);
@@ -1124,7 +1190,10 @@ function buildChain(
     }
     return out;
   };
-  const place = (travel: number, off: number) => {
+  /** Where the loop hangs from, which is what it rocks about while it settles. */
+  const [px, py] = [(a.x + b.x) / 2, Math.max(a.y, b.y) + 0.05];
+  const place = (travel: number, off: number, rock = 0) => {
+    const [rc, rs] = [Math.cos(rock), Math.sin(rock)];
     /* Moving by whole link pairs changes nothing visible, so wrap there and keep each
        instance a fixed inner or outer link. */
     const step = total / count;
@@ -1137,7 +1206,8 @@ function buildChain(
         x += (fx - x) * off;
         /* What is too long to hang lies on the floor. */
         y += (Math.max(FLOOR, fy) - y) * off;
-        turn += Math.atan2(Math.sin(ft - turn), Math.cos(ft - turn)) * off;
+        turn += Math.atan2(Math.sin(ft - turn), Math.cos(ft - turn)) * off + rock;
+        [x, y] = [px + (x - px) * rc - (y - py) * rs, py + (x - px) * rs + (y - py) * rc];
       }
       mat4.compose(pos.set(x, y, z), quat.setFromEuler(euler.set(0, 0, turn)), i % 2 ? narrow : wide);
       mesh.setMatrixAt(i, mat4);
@@ -1148,11 +1218,12 @@ function buildChain(
   let sunk = 0;
   let whipV = 0;
   let clock = 0;
-  let hung = 0;
+  /** How loose the chain is. It follows the job on a soft spring, so it eases out and swings to rest. */
+  const drop = { at: 0, v: 0, rock: 0, rockV: 0, shown: 0 };
   place(CHAIN_DIR * shown * b.r, 0);
   mesh.onBeforeRender = () => {
     const now = wheelAngle();
-    const off = (mesh.userData.hang as number | undefined) ?? 0;
+    const goal = (mesh.userData.hang as number | undefined) ?? 0;
     const t = performance.now() / 1000;
     const dt = Math.min(0.04, t - clock);
     clock = t;
@@ -1161,14 +1232,26 @@ function buildChain(
     slack.kick = 0;
     whip = clamp(whip + whipV * dt, -0.03, 0.03);
     if (Math.abs(whip) < 0.0002 && Math.abs(whipV) < 0.01) whip = whipV = 0;
-    if (now === shown && slack.sink === sunk && whip === 0 && sag === REST && off === hung) return;
+    /* A chain that arrives already loose, or a view that was paused, starts where it should be. */
+    if (Math.abs(goal - drop.at) > 0.6 && !drop.v) drop.at = goal;
+    for (let k = 0; k < 4; k++) {
+      const h = dt / 4;
+      drop.v += ((goal - drop.at) * 130 - drop.v * 13) * h;
+      drop.at += drop.v * h;
+      drop.rockV += (drop.v * 1.1 - drop.rock * 60 - drop.rockV * 3.2) * h;
+      drop.rock += drop.rockV * h;
+    }
+    if (Math.abs(goal - drop.at) + Math.abs(drop.v) + Math.abs(drop.rock) + Math.abs(drop.rockV) < 0.004) (drop.at = goal), (drop.v = drop.rock = drop.rockV = 0);
+    const off = Math.max(0, drop.at);
+    const key = off + drop.rock * 3;
+    if (now === shown && slack.sink === sunk && whip === 0 && sag === REST && key === drop.shown) return;
     /* The chain hangs loosest with the wheel at rest and pulls tight as the suspension sinks. */
     const spin = Math.min(1, Math.abs(now - shown) * 3);
     sunk = slack.sink;
     sag = REST - Math.min(REST * 0.75, sunk * 0.14) + whip + spin * 0.0025 * Math.sin(t * 46);
     shown = now;
-    hung = off;
-    place(CHAIN_DIR * now * b.r, off);
+    drop.shown = key;
+    place(CHAIN_DIR * now * b.r, off, drop.rock * Math.min(1, off * 2));
   };
   root.add(mesh);
 }

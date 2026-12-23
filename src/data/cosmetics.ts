@@ -169,6 +169,14 @@ const COLORS: Record<"black" | "silver", WheelColor> & { rest: WheelColor[] } = 
 export const rimColors: WheelColor[] = [COLORS.black, COLORS.silver, ...COLORS.rest];
 export const spokeColors: WheelColor[] = [COLORS.silver, COLORS.black, ...COLORS.rest];
 
+/** Extra colors for one part each. The first of each list has no color, which leaves the part as it comes. */
+export type PartColor = CosmeticOption & { color?: number };
+const [WHITE, GOLD, ...OTHERS] = COLORS.rest;
+export const driveColors: PartColor[] = [{ id: "stock", label: "Stock silver" }, COLORS.black, GOLD, ...OTHERS.filter((c) => c.id === "blue" || c.id === "red")];
+/** Handlebars, grips and fenders come black. */
+export const barColors: PartColor[] = [{ id: "stock", label: "Black" }, COLORS.silver, WHITE, GOLD, ...OTHERS];
+export const panelColors: PartColor[] = [{ id: "stock", label: "Match the frame" }, COLORS.black, WHITE, GOLD, ...OTHERS];
+
 /** Frame skins, bought with coins. Prices are in `src/config/coins.ts`, by the same id. */
 export const skins: CosmeticOption[] = [
   { id: "", label: "None: plain paint" },
@@ -204,6 +212,13 @@ export interface Cosmetics {
   rimColorId?: string;
   spokeColorId?: string;
   rearShockId?: string;
+  sprocketColorId?: string;
+  chainColorId?: string;
+  barColorId?: string;
+  gripColorId?: string;
+  frontFenderColorId?: string;
+  rearFenderColorId?: string;
+  panelColorId?: string;
 }
 
 export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
@@ -221,6 +236,13 @@ export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
   rimColorId: rimColors,
   spokeColorId: spokeColors,
   rearShockId: rearShocks,
+  sprocketColorId: driveColors,
+  chainColorId: driveColors,
+  barColorId: barColors,
+  gripColorId: barColors,
+  frontFenderColorId: barColors,
+  rearFenderColorId: barColors,
+  panelColorId: panelColors,
 };
 export const COSMETIC_KEYS = Object.keys(COSMETIC_LISTS) as (keyof Cosmetics)[];
 

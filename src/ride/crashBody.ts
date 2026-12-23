@@ -21,6 +21,9 @@ const TOUCH: [number, number, number][] = [
   [0, 1.02, 0.12], [0, 0.98, -0.5],
   [0.2, 0.32, -0.62], [-0.2, 0.32, -0.62],
 ];
+/** The first six are tyre. Everything after them is metal, which slides further and scrapes. */
+const TYRE = 6;
+const GRIP = { tyre: 0.6, metal: 0.26 };
 const MASS_AT: [number, number, number] = [0, 0.56, -0.63];
 const GRAVITY = 21;
 /** Turning inertia over mass, m²: a bike is light but long. */
@@ -46,6 +49,10 @@ export function createCrashBody(T: Three, world: CrashGround) {
   const n = new T.Vector3();
   const rn = new T.Vector3();
   const slip = new T.Vector3();
+
+  /** The metal part dragging hardest over the ground this step, and the hardest knock from below. */
+  let since = 1;
+  const rub = { on: false, x: 0, y: 0, z: 0, speed: 0, bang: 0 };
 
   const reach = () => arms.forEach((a, i) => a.copy(parts[i]).applyQuaternion(quat));
   const blocked = (a: THREE.Vector3): boolean => {
@@ -78,6 +85,7 @@ export function createCrashBody(T: Three, world: CrashGround) {
     vel,
     ang,
     quat,
+    rub,
     /** Where the drawn bike goes: its own origin is the rear tyre, not the middle. */
     place(root: THREE.Object3D) {
       root.quaternion.copy(quat);
@@ -101,6 +109,9 @@ export function createCrashBody(T: Three, world: CrashGround) {
       const fastest = Math.max(vel.length(), ang.length() * 1.1);
       const slices = Math.min(24, Math.max(2, Math.ceil((fastest * dt) / 0.07)));
       const h = dt / slices;
+      const before = rub.speed;
+      let touched = false;
+      rub.speed = rub.bang = 0;
       for (let k = 0; k < slices; k++) {
         vel.y -= GRAVITY * h;
         reach();
@@ -135,16 +146,35 @@ export function createCrashBody(T: Three, world: CrashGround) {
           vel.y *= -0.2;
         }
         let deep = 0;
-        for (const a of arms) {
+        for (const [i, a] of arms.entries()) {
           const under = world.floor(pos.x + a.x, pos.z + a.z, pos.y) - (pos.y + a.y);
           if (under <= 0 || (under > STEP && !stuck)) continue;
           deep = Math.max(deep, under);
+          const metal = i >= TYRE;
+          pointSpeed(a);
+          rub.bang = Math.max(rub.bang, -v.y);
+          const along = Math.hypot(v.x, v.z);
+          if (metal && along > rub.speed) {
+            touched = true;
+            rub.speed = along;
+            rub.x = pos.x + a.x;
+            rub.y = pos.y + a.y + under;
+            rub.z = pos.z + a.z;
+          }
           n.set(0, 1, 0);
-          knock(a, 0.3, 0.55);
+          knock(a, 0.3, metal ? GRIP.metal : GRIP.tyre);
         }
         pos.y += deep;
         const calm = Math.exp(-h * (deep > 0 ? 2.4 : 0.15));
         ang.multiplyScalar(calm);
+      }
+      /* It skips as it slides. A hop shorter than a blink is still the same scrape. */
+      since = touched ? 0 : since + dt;
+      rub.on = since < 0.1;
+      if (!touched && rub.on) {
+        rub.speed = before;
+        rub.x += vel.x * dt;
+        rub.z += vel.z * dt;
       }
     },
     /** How far the worst part is under the floor or inside a wall, for the checks. */

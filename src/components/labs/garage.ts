@@ -41,7 +41,7 @@ const FIELDS: [SwapKind, (keyof BuildChoices)[]][] = [
   ["brakes", ["brakeId"]],
   ["suspension", ["suspId", "valvingId"]],
   ["shock", ["rearShockId"]],
-  ["paint", ["colorId", "skinId", "frameFinishId", "wheelFinishId", "rimColorId", "spokeColorId"]],
+  ["paint", ["colorId", "skinId", "frameFinishId", "wheelFinishId", "rimColorId", "spokeColorId", "sprocketColorId", "chainColorId", "barColorId", "gripColorId", "frontFenderColorId", "rearFenderColorId", "panelColorId"]],
 ];
 
 /** The part a new build differs by. More than two at once is a whole new bike: scan it all. */

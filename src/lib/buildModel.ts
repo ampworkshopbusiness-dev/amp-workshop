@@ -37,6 +37,7 @@ import {
   type SuspensionChoice,
   type WheelChoice,
 } from "../data/builds";
+import { isMythicId, mythicControllers, mythicMotors, mythicPacks } from "../data/mythics";
 import { packOf } from "../data/packs";
 import { cruiseDraw, simulate, type SpeedResult, type SpeedSetup } from "./speedModel";
 
@@ -78,6 +79,13 @@ export interface BuildChoices {
   rimColorId?: string;
   spokeColorId?: string;
   rearShockId?: string;
+  sprocketColorId?: string;
+  chainColorId?: string;
+  barColorId?: string;
+  gripColorId?: string;
+  frontFenderColorId?: string;
+  rearFenderColorId?: string;
+  panelColorId?: string;
   /** Frame skin. Not part of a shared link: the person opening it may not own it. */
   skinId?: string;
   series: number;
@@ -181,8 +189,13 @@ export interface BuildPlan {
   issues: BuildIssue[];
 }
 
-const kitOf = (id: string): MotorKit => motorKits.find((k) => k.id === id) ?? motorKits[0];
-const ctrlOf = (id: string): Controller => controllers.find((c) => c.id === id) ?? controllers[0];
+/** Every part a build can name: what a shop sells, then what the game's auction does. */
+export const allMotors: MotorKit[] = [...motorKits, ...mythicMotors];
+export const allControllers: Controller[] = [...controllers, ...mythicControllers];
+export const allPacks: BatteryPack[] = [...batteryPacks, ...mythicPacks];
+
+const kitOf = (id: string): MotorKit => allMotors.find((k) => k.id === id) ?? motorKits[0];
+const ctrlOf = (id: string): Controller => allControllers.find((c) => c.id === id) ?? controllers[0];
 const wheelOf = (id: string): WheelChoice => wheelChoices.find((w) => w.id === id) ?? wheelChoices[10];
 const frameOf = (id: string): FrameChoice => frames.find((f) => f.id === id) ?? frames[0];
 const suspOf = (id: string): SuspensionChoice => suspensions.find((s) => s.id === id) ?? suspensions[0];
@@ -196,7 +209,7 @@ const sprocketOf = (id: string): SprocketChoice =>
  * invented spec.
  */
 const batteryOf = (id: string | null): BatteryPack | null =>
-  id ? batteryPacks.find((b) => b.id === id) ?? null : null;
+  id ? allPacks.find((b) => b.id === id) ?? null : null;
 
 /**
  * Bigger packs have more rows of cells in parallel, and parallel rows are what makes a
@@ -317,8 +330,11 @@ export function planBuild(c: BuildChoices): BuildPlan {
    * saying which builder quotes it is the difference between a figure and a promise. An
    * un-named pack is the per-watt-hour rate, unless it is small enough to hit the floor.
    */
-  const packNote = !pack.priceEstimated
-    ? "the price off the listing, not the per-watt-hour estimate"
+  const game = "a game part from the auction, with no price";
+  const packNote = matches && isMythicId(c.batteryId)
+    ? game
+    : !pack.priceEstimated
+      ? "the price off the listing, not the per-watt-hour estimate"
     : pack.name
       ? `about $${e.pricePerWh} per watt-hour - this pack is quoted by the builder, not listed`
       : Math.round(wh * e.pricePerWh) < e.packFloorUsd
@@ -326,7 +342,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
         : `about $${e.pricePerWh} per watt-hour, prebuilt`;
 
   const cost: CostLine[] = [
-    { label: `${kit.kind === "mid" ? "Mid drive" : "Hub"} motor · ${kit.watts}W`, usd: kit.priceUsd, note: `${kit.watts.toLocaleString("en-US")}W motor, bare` },
+    { label: `${kit.kind === "mid" ? "Mid drive" : "Hub"} motor · ${kit.watts}W`, usd: kit.priceUsd, note: isMythicId(kit.id) ? game : `${kit.watts.toLocaleString("en-US")}W motor, bare` },
     ...(sprocket
       ? [
           {
@@ -339,7 +355,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
           },
         ]
       : []),
-    { label: `Controller · ${ctrl.batteryAmps} A`, usd: ctrl.priceUsd, note: `${ctrl.batteryAmps}A from the pack, ${ctrl.phaseAmps}A at the windings` },
+    { label: `Controller · ${ctrl.batteryAmps} A`, usd: ctrl.priceUsd, note: isMythicId(ctrl.id) ? game : `${ctrl.batteryAmps}A from the pack, ${ctrl.phaseAmps}A at the windings` },
     { label: `${frame.label} frame`, usd: frame.priceUsd, note: `clears up to ${frame.maxTireIn}" of tire` },
     {
       label: susp.priceUsd > 0 ? susp.label : "Rigid fork",

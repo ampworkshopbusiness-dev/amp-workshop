@@ -2,23 +2,27 @@ import type * as THREE from "three";
 import type { FreeWorld, Obstacle, TrafficNear } from "../city/layout";
 import { createCarKit, CAR_SPEC, type CarVariant } from "../city/cars";
 import { createTreeKit } from "../trees";
-import { HALF_WIDTH, MOUNTAIN_FILE, RAIL_AT, SECTION, SHOULDER, VERGE, readMountain, startOf, type Mountain } from "./layout";
+import { GRID, HALF_WIDTH, LANE, MOUNTAIN_FILE, RAIL_AT, SECTION, SHOULDER, VERGE, readMountain, spanOf, startOf, type LevelId, type Mountain } from "./layout";
+import { CREEK_HALF, shoreOf } from "./wild";
 
 type Three = typeof import("three");
 type RGB = [number, number, number];
 const CHUNK = SECTION * 2;
 const TILE = 192;
-const CARS: CarVariant[] = ["sedan", "suv", "pickup", "sports", "van", "sedan", "suv"];
+const CARS: CarVariant[] = ["sedan", "suv", "pickup", "sedan"];
 const CAR_PAINT = [0xc9ced6, 0x20262e, 0x8c1f22, 0x24466f, 0xe9ebee, 0x4b5a48, 0x6d7178];
 
 export interface MountainWorld extends FreeWorld {
   map: Mountain;
+  /** Stand the start and finish arches at the ends of this level and clear the road ahead. */
+  setLevel(id: LevelId): void;
 }
 
 export async function loadMountain(): Promise<Mountain> {
   const res = await fetch(MOUNTAIN_FILE);
   if (!res.ok) throw new Error("mountain map");
-  return readMountain(await res.arrayBuffer());
+  if (!res.body) throw new Error("mountain map");
+  return readMountain(await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 }
 
 /** Quads collected into one mesh. */
@@ -52,8 +56,8 @@ class Sheet {
 }
 
 /**
- * Highway 9 drawn a stretch at a time around the rider: pavement, cut banks, guard rail, signs
- * and forest, over hills taken from real elevation. Same contract as the city, so the ride loop
+ * Big Basin Way drawn a stretch at a time around the rider: pavement, cut banks, guard rail, signs
+ * and forest, over hills taken from real elevation, with lakes, creeks and sand to find off the road. Same contract as the city, so the ride loop
  * is shared.
  */
 export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain, o: { quality: "low" | "high" }): MountainWorld {
@@ -250,6 +254,39 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     }
     return own(s.build(T));
   })();
+  /* A weathered boulder: a ball with its sides knocked in. */
+  const boulder = (() => {
+    const g = own(new T.IcosahedronGeometry(1, 2));
+    const p = g.attributes.position;
+    const col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      const k = 0.86 + 0.13 * Math.sin(x * 3.1 + z * 2.3) + 0.1 * Math.sin(y * 4.7 - x * 2.9);
+      p.setXYZ(i, x * k * 1.05, y * k * 0.78 + 0.2, z * k * 0.95);
+      const c = 0.2 + 0.1 * Math.max(0, y) + 0.05 * Math.sin(x * 9 + z * 7);
+      col.set(y < -0.1 ? [c * 0.72, c * 0.85, c * 0.6] : [c, c * 0.97, c * 0.9], i * 3);
+    }
+    g.setAttribute("color", new T.BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return g;
+  })();
+  /* Water: ripples that drift, brighter where they catch the sky. */
+  const rippleTex = paint(256, 256, (g) => {
+    g.fillStyle = "#8a8a8a";
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 260; i++) {
+      const [x, y, w] = [rand() * 256, rand() * 256, 10 + rand() * 34];
+      g.strokeStyle = rand() < 0.5 ? "rgba(255,255,255,.2)" : "rgba(0,0,0,.16)";
+      g.lineWidth = 1 + rand() * 1.6;
+      for (const ox of [0, -256]) {
+        g.beginPath();
+        g.moveTo(x + ox, y);
+        g.quadraticCurveTo(x + ox + w / 2, y - 4 - rand() * 5, x + ox + w, y);
+        g.stroke();
+      }
+    }
+  });
+  const waterMat = own(new T.MeshPhongMaterial({ map: rippleTex, vertexColors: true, specular: 0x7fa3b4, shininess: 70, transparent: true, opacity: 0.88, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -20 }));
   const oak = cone([[2.2, 3, 3.6], [3.6, 2.6, 3.2]], [0.26, 4], [0.17, 0.23, 0.08]);
   const farMat = own(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
 
@@ -263,14 +300,15 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const e = new T.Euler();
   const v = new T.Vector3();
   const sv = new T.Vector3();
-  const tint = (up: number, d: number, slope: number): RGB => {
+  const tint = (up: number, d: number, slope: number, sand = 0): RGB => {
     /* Gravel by the road, duff and fern under the trees, dry grass near the top, bare cut banks. */
     const g = Math.min(1, Math.max(0, (d - HALF_WIDTH - SHOULDER) / 2.4));
     const dry = Math.min(1, Math.max(0, (up - 0.55) * 2.6));
     const floor: RGB = [0.115 + dry * 0.17, 0.12 + dry * 0.11, 0.05 + dry * 0.03];
     const rock = Math.min(1, Math.max(0, (slope - 0.7) * 1.6)) * (d < 15 ? 1 : 0.5);
     const mixed = floor.map((c, i) => c + ([0.27, 0.2, 0.14][i] - c) * rock);
-    return mixed.map((c, i) => [0.23, 0.2, 0.165][i] * (1 - g) + c * g) as RGB;
+    const soft: RGB = [0.56, 0.4, 0.17];
+    return mixed.map((c, i) => ([0.23, 0.2, 0.165][i] * (1 - g) + c * g) * (1 - sand) + soft[i] * sand) as RGB;
   };
   const buildChunk = (index: number): Chunk => {
     const group = new T.Group();
@@ -293,17 +331,19 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const road = new Sheet();
     const cut = [-HALF_WIDTH, -HALF_WIDTH / 2, 0, HALF_WIDTH / 2, HALF_WIDTH];
     const verge = new Sheet();
-    const out = [HALF_WIDTH, HALF_WIDTH + SHOULDER, 8.4, 11, 13.6, VERGE, VERGE + 3];
-    const lift = [0, -0.03, 0, 0, 0, 0, -1.6];
+    /* Far enough out to meet the hill where the coarse squares are no longer tucked under it. */
+    const out = [HALF_WIDTH, HALF_WIDTH + SHOULDER, 7, 9.5, 12, VERGE, 18, 21.5, 25, 26.5];
+    const lift = [0, -0.03, 0, 0, 0, 0.02, 0.03, 0.03, 0.03, -1.4];
     for (let r = 0; r <= rows; r++) {
       const s = s0 + ((s1 - s0) * r) / rows;
-      const up = s / map.length;
       for (const d of cut) road.vert(spot(s, d), (d + HALF_WIDTH) / (HALF_WIDTH * 2), s / 16);
       for (const side of [-1, 1])
         out.forEach((d, k) => {
           const p = spot(s, side * d, lift[k]);
+          /* Tucked under the pavement where a hairpin brings the road back past itself. */
+          if (d > 6 && map.legs(p[0], p[2]).some((l) => Math.abs(l.d) < HALF_WIDTH + SHOULDER + 0.4)) p[1] -= 0.6;
           const slope = k ? Math.abs(p[1] - map.levelAt(s)) / Math.max(2, d - HALF_WIDTH - SHOULDER + 2) : 0;
-          verge.vert(p, p[0] / 5, p[2] / 5, tint(up, d, slope));
+          verge.vert(p, p[0] / 5, p[2] / 5, tint(p[1] / 640, d, slope, d > VERGE ? map.wild.sandAt(p[0], p[2]) : 0));
         });
       if (!r) continue;
       const [a, b] = [(r - 1) * cut.length, r * cut.length];
@@ -410,8 +450,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     for (const r of map.sides)
       if (r.s - 16 >= s0 && r.s - 16 < s1 && r.s < map.length - 60) board(r.s - 16, RAIL_AT + 1.5, map.yawAt(r.s - 16), nameMat(r.name), 2.6, 1.7);
     const feet = (s: number) => `ELEV ${Math.round(map.feetAt(s)).toLocaleString("en-US")} FT`;
-    if (index === 0) board(34, RAIL_AT + 1.9, map.yawAt(34), nameMat("CA 9  Big Basin Way", `Skyline ${(map.length / 1609.34).toFixed(1)} mi`), 4);
-    for (const s of [Math.round(map.length / 2), map.length - 40]) if (s >= s0 && s < s1) board(s, RAIL_AT + 1.9, map.yawAt(s), nameMat(s > map.length - 50 ? "Skyline Blvd" : "Halfway to Skyline", feet(s)), 3.4);
+    if (index === 0) board(34, RAIL_AT + 1.9, map.yawAt(34), nameMat("Big Basin Way", `State park ${(map.length / 1609.34).toFixed(1)} mi`), 4);
+    for (const s of [Math.round(map.length / 2), map.length - 40]) if (s >= s0 && s < s1) board(s, RAIL_AT + 1.9, map.yawAt(s), nameMat(s > map.length - 50 ? "Big Basin Redwoods" : "Halfway to the park", feet(s)), 3.4);
     /* Both ends are closed off with striped barricades. */
     for (const [s, lo, hi] of [[1.5, s0, s1], [map.length - 1.5, s0, s1]] as const) {
       if (s < lo || s > hi) continue;
@@ -445,15 +485,16 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     stand(close, boughs, kit.leaves, 1);
     stand(close, lower, kit.leaves, 1);
     stand(tall.filter((t) => !close.includes(t)), redwood, farMat, 1);
-    /* Ferns under the trees, thinning out as the hill dries near the top. */
+    stand(trees.filter((t) => t.kind === "rock"), boulder, farMat, 1);
+    /* Ferns under the trees. */
     const ferns: typeof trees = [];
-    for (let k = 0; k < (high ? 190 : 80) * (s0 / map.length < 0.62 ? 1 : 0.3); k++) {
+    for (let k = 0; k < (high ? 190 : 80) ; k++) {
       const n = (index * 977 + k * 131) % 10007;
       const u = (n * 0.6180339) % 1;
       const w = (n * 0.7548776) % 1;
       const d = (k % 2 ? 1 : -1) * (HALF_WIDTH + SHOULDER + 0.9 + w * w * 13);
       const p = map.pointAt(s0 + u * (s1 - s0), d);
-      if (map.legs(p.x, p.z).some((l) => Math.abs(l.d) < HALF_WIDTH + SHOULDER + 0.6)) continue;
+      if (map.legs(p.x, p.z).some((l) => Math.abs(l.d) < HALF_WIDTH + SHOULDER + 0.6) || map.wild.bare(p.x, p.z)) continue;
       ferns.push({ x: p.x, z: p.z, y: map.heightAt(p.x, p.z) + 0.08, k: 0.55 + ((n * 0.37) % 1) * 0.55, yaw: n % 6.28, kind: "oak", near: true });
     }
     stand(ferns, fern, farMat, 1);
@@ -464,7 +505,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   /* ---- hills under it all, in squares */
   const buildTile = (tx: number, tz: number): Chunk => {
     const s = new Sheet();
-    const N = high ? 16 : 12;
+    const N = TILE / GRID;
     for (let j = 0; j <= N; j++)
       for (let i = 0; i <= N; i++) {
         const [x, z] = [(tx + i / N) * TILE, (tz + j / N) * TILE];
@@ -472,9 +513,9 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
         const near = legs.reduce((m, l) => Math.min(m, Math.abs(l.d)), 99);
         const h = map.heightAt(x, z);
         /* Kept below the roadside strip, which is drawn finer. */
-        const y = h - (near < VERGE + 2 ? 0.5 + 3.2 * (1 - Math.max(0, near - 6) / (VERGE - 4)) : 0);
+        const y = h - (near < VERGE + 1.5 ? 0.5 + 3.2 * (1 - Math.max(0, near - 6) / (VERGE - 4)) : 0);
         const slope = Math.abs(map.hill(x + 8, z) - map.hill(x - 8, z)) / 16 + Math.abs(map.hill(x, z + 8) - map.hill(x, z - 8)) / 16;
-        s.vert([x, y, z], x / 5, z / 5, tint(h / 640, 30, slope));
+        s.vert([x, y, z], x / 5, z / 5, tint(h / 640, 30, slope, map.wild.sandAt(x, z)));
       }
     for (let j = 0; j < N; j++)
       for (let i = 0; i < N; i++) {
@@ -484,7 +525,51 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const g = s.build(T);
     const group = new T.Group();
     group.add(new T.Mesh(g, hillMat));
-    return { group, geos: [g] };
+    const geos: Chunk["geos"] = [g];
+    const inside = (p: { x: number; z: number }) => Math.floor(p.x / TILE) === tx && Math.floor(p.z / TILE) === tz;
+    const water = new Sheet();
+    const [deep, shallow]: RGB[] = [[0.03, 0.15, 0.2], [0.14, 0.36, 0.37]];
+    for (const l of map.wild.lakes) {
+      if (!inside(l)) continue;
+      const mid = water.vert([l.x, l.y, l.z], l.x / 9, l.z / 9, deep);
+      const ring = (k: number, c: RGB) =>
+        Array.from({ length: 29 }, (_, i) => {
+          const a = (i / 28) * 6.28318;
+          const r = shoreOf(l, a) * k;
+          return water.vert([l.x + Math.cos(a) * r, l.y, l.z + Math.sin(a) * r], (l.x + Math.cos(a) * r) / 9, (l.z + Math.sin(a) * r) / 9, c);
+        });
+      const [a, b] = [ring(0.72, deep), ring(1.04, shallow)];
+      for (let i = 0; i < 28; i++) water.idx.push(mid, a[i + 1], a[i], a[i], a[i + 1], b[i + 1], a[i], b[i + 1], b[i]);
+    }
+    for (const c of map.wild.creeks) {
+      if (!inside(c.points[0])) continue;
+      let before: number[] | null = null;
+      /* Water never runs uphill: it shows from the top of the lake's rim, on the way down. */
+      const tops = c.points.slice(0, 7).map((q) => map.heightAt(q.x, q.z));
+      for (let i = tops.indexOf(Math.max(...tops)); i + 1 < c.points.length; i++)
+        for (const t of [0, 0.25, 0.5, 0.75]) {
+          const [p, q] = [c.points[i], c.points[i + 1]];
+          const [x, z] = [p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t];
+          /* Square to the way it bends here, so a sharp turn never folds the water over itself. */
+          const o = c.points[Math.max(0, i - 1)];
+          const a = t ? Math.atan2(q.z - p.z, q.x - p.x) : Math.atan2(q.z - o.z, q.x - o.x);
+          const wide = CREEK_HALF * (0.85 + 0.2 * Math.sin(i * 1.7 + t));
+          const row = [-1, -0.5, 0, 0.5, 1].map((k) => {
+            const [vx, vz] = [x - Math.sin(a) * wide * k, z + Math.cos(a) * wide * k];
+            /* Over any hump in the bed, so the ground never pokes through. */
+            const bed = Math.max(...[[0, 0], [1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].map(([ox, oz]) => map.heightAt(vx + ox, vz + oz)));
+            return water.vert([vx, bed + 0.08, vz], vx / 5, vz / 5, Math.abs(k) > 0.9 ? [0.3, 0.45, 0.44] : shallow);
+          });
+          if (before) for (const k of [0, 1, 2, 3]) water.idx.push(before[k], before[k + 1], row[k + 1], before[k], row[k + 1], row[k]);
+          before = row;
+        }
+    }
+    if (water.idx.length) {
+      const w = water.build(T);
+      geos.push(w);
+      group.add(new T.Mesh(w, waterMat));
+    }
+    return { group, geos };
   };
 
   const chunks = new Map<number, Chunk>();
@@ -496,10 +581,16 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const last = Math.ceil(map.length / CHUNK) - 1;
   const AHEAD = high ? 4 : 3;
   const REACH = high ? 400 : 290;
+  /* A hairpin's other leg can be a long way off by road and still right there through the trees. */
+  let beside = new Set<number>();
+  let besideAt = "";
   /** Builds the nearest missing piece. One a frame, so a new stretch never stutters. */
   const stream = (x: number, z: number, all: boolean) => {
     const at = Math.floor((map.locate(x, z)?.s ?? 0) / CHUNK);
+    const here = `${Math.floor(x / 24)},${Math.floor(z / 24)}`;
+    if (here !== besideAt) [besideAt, beside] = [here, map.stretchesNear(x, z, high ? 230 : 170, CHUNK)];
     const want: [number, () => void][] = [];
+    for (const k of beside) if (k <= last && Math.abs(k - at) > AHEAD && !chunks.has(k)) want.push([200, () => (chunks.set(k, buildChunk(k)), root.add(chunks.get(k)!.group))]);
     for (let k = Math.max(0, at - AHEAD); k <= Math.min(last, at + AHEAD); k++)
       if (!chunks.has(k)) want.push([Math.abs(k - at) * 90, () => (chunks.set(k, buildChunk(k)), root.add(chunks.get(k)!.group))]);
     const r = Math.ceil(REACH / TILE);
@@ -512,7 +603,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       }
     want.sort((a, b) => a[0] - b[0]);
     for (const [, make] of all ? want : want.slice(0, 1)) make();
-    for (const [k, c] of chunks) if (Math.abs(k - at) > AHEAD + 1) (drop(c), chunks.delete(k));
+    for (const [k, c] of chunks) if (Math.abs(k - at) > AHEAD + 1 && !beside.has(k)) (drop(c), chunks.delete(k));
     for (const [key, c] of tiles) {
       const [i, j] = key.split(",").map(Number);
       if (far(i, j) > REACH + TILE * 1.6) (drop(c), tiles.delete(key));
@@ -541,11 +632,11 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const fleet = carKit.fleet(root, CARS.length, true);
   let density = 1;
   const cars = CARS.map((variant, id) => ({
-    id, variant, paint: new T.Color(CAR_PAINT[id]), dir: (id % 2 ? -1 : 1) as 1 | -1,
+    id, variant, paint: new T.Color(CAR_PAINT[id]), dir: -1 as 1 | -1, beam: 0,
     s: 220 + id * 95, speed: 9, spin: 0, brake: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, on: true,
   }));
   const pose = (c: (typeof cars)[number]) => {
-    const p = map.pointAt(c.s, c.dir * 2.35);
+    const p = map.pointAt(c.s, c.dir * (LANE + 0.1));
     /* Cars point along +x at yaw 0; the ride points along -z. */
     const yaw = Math.PI / 2 - p.yaw + (c.dir < 0 ? Math.PI : 0);
     Object.assign(c, { x: p.x, z: p.z, y: map.heightAt(p.x, p.z), yaw, pitch: Math.atan2(map.levelAt(c.s + 2) - map.levelAt(c.s - 2), 4) * c.dir });
@@ -557,28 +648,29 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       c.on = i < Math.round(CARS.length * density);
       const gap = c.s - me.s;
       if (Math.abs(gap) > 430) {
-        /* Back in from round the bend: oncoming cars ahead, the rest ahead or well behind. */
-        const s = me.s + (rand() < 0.75 ? 1 : -1) * (300 + rand() * 110);
-        if (s > 30 && s < map.length - 30 && !cars.some((o) => o !== c && o.dir === c.dir && Math.abs(o.s - s) < 45)) Object.assign(c, { s, speed: 9 });
+        /* Back in from round the bends ahead, always coming the other way. */
+        const s = me.s + 300 + rand() * 110;
+        if (s < map.length - 30 && !cars.some((o) => o !== c && Math.abs(o.s - s) < 70)) Object.assign(c, { s, speed: 9 });
       }
-      let want = Math.min(15, map.bendSpeed(c.s + c.dir * 14), map.bendSpeed(c.s + c.dir * 4));
+      let want = Math.min(11, map.bendSpeed(c.s + c.dir * 14), map.bendSpeed(c.s + c.dir * 4));
       const room = (s: number, len: number) => {
         const ahead = (s - c.s) * c.dir;
         if (ahead > 0 && ahead < 30) want = Math.min(want, Math.max(0, (ahead - len) * 0.6));
       };
       for (const o of cars) if (o !== c && o.on && o.dir === c.dir) room(o.s, 8);
-      if (Math.abs(me.d - c.dir * 2.35) < 2.2) room(me.s, 6);
+      if (Math.abs(me.d - c.dir * LANE) < 1.7) room(me.s, 6);
+      c.beam = Math.max(0, c.beam - dt);
       const was = c.speed;
       c.speed += Math.max(-7 * dt, Math.min(2.4 * dt, want - c.speed));
       c.brake = c.speed < was - 0.5 * dt;
       c.s += c.speed * c.dir * dt;
       c.spin += c.speed * dt;
-      if (c.s < 12 || c.s > map.length - 12) c.s = me.s + 500;
+      if (c.s < 12) c.s = me.s + 500;
       c.s = Math.max(12, Math.min(map.length - 12, c.s));
       pose(c);
     });
     fleet.begin();
-    for (const c of cars) if (c.on && Math.abs(c.s - me.s) < 430) fleet.add(c, { brake: c.brake, signal: 0, blink: false }, Math.hypot(c.x - px, c.z - pz) < 130);
+    for (const c of cars) if (c.on && Math.abs(c.s - me.s) < 430) fleet.add(c, { brake: c.brake, signal: 0, blink: false, beam: c.beam > 0 && (c.beam * 7) % 1 < 0.6 }, Math.hypot(c.x - px, c.z - pz) < 130);
     fleet.end();
   };
 
@@ -610,8 +702,12 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
         g.lineTo(1024, 512);
         g.fill();
       });
-      g.fillStyle = haze;
-      g.fillRect(0, 262, 1024, 250);
+      /* The far ridges fade into the haze instead of ending in a line. */
+      const fade = g.createLinearGradient(0, 238, 0, 276);
+      fade.addColorStop(0, `${haze}00`);
+      fade.addColorStop(1, haze);
+      g.fillStyle = fade;
+      g.fillRect(0, 238, 1024, 274);
       skyTex.needsUpdate = true;
     }
     scene.fog = new T.Fog(new T.Color(haze).getHex(), day && !rain ? 70 : 34, high ? 390 : 280);
@@ -620,7 +716,49 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   };
   setDaylight(true);
 
-  const spawn = startOf(map, "village");
+  /* ---- the arches a level runs between */
+  const arches = [0, 1].map((end) => {
+    const g = new T.Group();
+    const face = paint(1024, 160, (c) => {
+      c.fillStyle = end ? "#0c1712" : "#0c121c";
+      c.fillRect(0, 0, 1024, 160);
+      for (let i = 0; i < 32; i++) for (const y of [0, 1]) {
+        c.fillStyle = (i + y) % 2 ? "#f4f6f8" : "#10151b";
+        c.fillRect(i * 32, y * 16, 32, 16);
+        c.fillRect(i * 32, 128 + y * 16, 32, 16);
+      }
+      c.fillStyle = end ? "#3dffa2" : "#5fd4ff";
+      c.font = "800 86px Arial, sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(end ? "FINISH" : "START", 512, 82);
+    }, false);
+    const wide = (RAIL_AT + 0.75) * 2;
+    const bar = new T.Mesh(own(new T.BoxGeometry(wide, wide * 0.156, 0.3)), own(new T.MeshBasicMaterial({ map: face })));
+    bar.position.y = 5.2;
+    g.add(bar);
+    const legGeo = own(new T.BoxGeometry(0.28, 5.2, 0.28));
+    const legMat = own(new T.MeshBasicMaterial({ color: end ? 0x2bd98a : 0x3aa9e0 }));
+    for (const x of [-1, 1]) {
+      const leg = new T.Mesh(legGeo, legMat);
+      leg.position.set((x * wide) / 2, 2.6, 0);
+      g.add(leg);
+    }
+    root.add(g);
+    return g;
+  });
+  const setLevel = (id: LevelId) => {
+    const [from, to] = spanOf(id);
+    [from + 7, to].forEach((s, i) => {
+      const p = map.pointAt(s);
+      arches[i].position.set(p.x, map.heightAt(p.x, p.z), p.z);
+      arches[i].rotation.y = -p.yaw;
+    });
+    /* Every attempt meets the same cars in the same places. */
+    cars.forEach((c, i) => Object.assign(c, { s: from + 190 + i * 120, speed: 9, beam: 0 }));
+  };
+  const spawn = startOf(map, "gap");
+  setLevel("gap");
   stream(spawn.x, spawn.z, true);
   let clock = Number.NaN;
   const line = Array.from({ length: Math.floor(map.length / 8) }, (_, i) => {
@@ -631,16 +769,14 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const p = map.pointAt(r.s);
     return { x1: p.x, z1: p.z, x2: p.x + Math.sin(r.yaw) * 34, z2: p.z - Math.cos(r.yaw) * 34 };
   });
-  const near = (x: number, z: number): Obstacle[] => {
-    const spot = map.locate(x, z);
-    if (!spot) return [];
-    const k = Math.floor(spot.s / SECTION);
-    return [k - 1, k, k + 1].filter((n) => n >= 0).flatMap((n) => map.treesIn(n)).map((t) => ({ x: t.x, z: t.z, r: map.trunkOf(t), kind: "tree" as const }));
-  };
+  const near = (x: number, z: number): Obstacle[] =>
+    map.standing(x, z).map((t) => (t.kind === "rock" ? { x: t.x, z: t.z, r: map.trunkOf(t), kind: "prop" as const, h: t.y + t.k * 0.7 } : { x: t.x, z: t.z, r: map.trunkOf(t), kind: "tree" as const }));
   const b = map.bounds;
   const box = { x1: b.minX, z1: b.minZ, x2: b.maxX, z2: b.maxZ };
   return {
     map,
+    setLevel,
+    beam: (id) => cars[id] && (cars[id].beam = 1),
     spawn,
     activeChunks: 1,
     totalChunks: last + 1,
@@ -657,9 +793,10 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       /* A jump to the other end of the road has nothing around it yet. */
       stream(x, z, !chunks.has(Math.min(last, Math.max(0, Math.floor((map.locate(x, z)?.s ?? 0) / CHUNK)))));
       drive(x, z, dt);
+      rippleTex.offset.set(now * 0.02, now * 0.05);
     },
     collides: (x, z, r) => map.collides(x, z, r),
-    inWater: () => false,
+    inWater: (x, z) => map.inWater(x, z),
     outOfBounds: map.outOfBounds,
     heightAt: (x, z) => map.heightAt(x, z),
     surfaceAt: (x, z) => map.surfaceAt(x, z),

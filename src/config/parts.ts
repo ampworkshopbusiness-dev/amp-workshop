@@ -1,8 +1,10 @@
 /**
  * What a rider starts with, and how the bigger parts are earned.
  *
- * Parts that change how a bike rides are never sold and never part of membership: they are won at
- * the junkyard or earned by riding. The coin number is only what a part adds to net worth.
+ * Parts that change how a bike rides are never sold for money and never part of membership: they
+ * are won at the junkyard, won in a race or earned by riding. Mythic parts are the one kind that
+ * costs coins, in the auction, and only coins picked up in the ride count there. The coin number
+ * is what a part adds to net worth.
  *
  * Shared by the page and the server so they cannot disagree. Numbers and ids only. An unlock
  * covers a size, not one product: "m-5000" is every 5,000 W motor, "b-20" every 72 V battery.
@@ -19,11 +21,29 @@ const CONTROLLER: [number, number][] = [[STARTER.batteryAmps, 0], [100, 300], [1
 const BATTERY: [number, number][] = [[STARTER.series, 0], [16, 400], [20, 700], [24, 1000], [Infinity, 1400]];
 const tier = (table: [number, number][], size: number) => table.find(([max]) => size <= max)![1];
 
+/** Auction-only parts and what each is worth in coins. Bidding starts well below and often ends above. */
+export const MYTHIC: Record<string, number> = {
+  "c-350-1000": 2500,
+  "b-32": 2500,
+  "m-40000": 3000,
+  "c-420-1500": 3500,
+  "b-40": 3500,
+  "m-50000": 4000,
+  "c-500-2000": 5000,
+  "b-50": 5000,
+  "m-60000": 5500,
+  "b-66": 8000,
+  "c-600-3000": 8000,
+  "m-80000": 9000,
+};
+export const isMythic = (id: string) => Object.hasOwn(MYTHIC, id);
+
 /** City goals finished (jobs, junkyard parts, daily challenges) before a part is yours to ride. */
-export const partGoal = (id: string): number => Math.ceil((partPrice(id) ?? 0) / 100);
+export const partGoal = (id: string): number => (isMythic(id) ? Infinity : Math.ceil((partPrice(id) ?? 0) / 100));
 
 /** Coin value of a part id, 0 when it is a starter part, undefined when it is not a part. */
 export function partPrice(id: string): number | undefined {
+  if (isMythic(id)) return MYTHIC[id];
   const m = /^([mcb])-(\d{1,5})(?:-(\d{1,4}))?$/.exec(id);
   if (!m || (m[1] === "c") !== (m[3] !== undefined)) return undefined;
   return tier(m[1] === "m" ? MOTOR : m[1] === "c" ? CONTROLLER : BATTERY, Number(m[2]));

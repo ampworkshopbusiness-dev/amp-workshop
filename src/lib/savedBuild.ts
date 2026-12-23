@@ -1,14 +1,12 @@
 import { useMemo } from "react";
 import { useBike } from "./customer";
 import { useEntitlement } from "../components/money/PremiumGate";
-import { BUILD_DEFAULTS, type BuildChoices } from "./buildModel";
+import { allControllers, allMotors, BUILD_DEFAULTS, type BuildChoices } from "./buildModel";
 import {
   bikeColors,
-  controllers,
   DEFAULT_BIKE_COLOR_ID,
   DEFAULT_TREAD_ID,
   frames,
-  motorKits,
   tireTreads,
 } from "../data/builds";
 import { packOf } from "../data/packs";
@@ -105,7 +103,7 @@ export function choicesFromRecord(raw: LabRecord): BuildChoices {
 }
 
 export function savedBuildFromChoices(choices: BuildChoices, hasBuild: boolean): SavedBuild {
-  const kit = motorKits.find((m) => m.id === choices.motorId);
+  const kit = allMotors.find((m) => m.id === choices.motorId);
   const motorLabel = kit ? motorName(kit) : choices.motorId;
   const packLabel = packName(packOf(choices.series).size.volts, choices.ampHours);
   const frame = frames.find((f) => f.id === choices.frameId) ?? frames[0];
@@ -133,8 +131,8 @@ const STARTER_PARTS = { motorId: "qiwang-1000", controllerId: "votol-em100", ser
 /** The same build with every part the rider has not unlocked swapped for a starter part. */
 export function rideableChoices(c: BuildChoices, wallet: Wallet): BuildChoices {
   const owns = (part: string) => ownsPart(wallet, part);
-  const kit = motorKits.find((m) => m.id === c.motorId);
-  const ctrl = controllers.find((k) => k.id === c.controllerId);
+  const kit = allMotors.find((m) => m.id === c.motorId);
+  const ctrl = allControllers.find((k) => k.id === c.controllerId);
   const out = { ...c };
   if (kit && !owns(motorPart(kit))) out.motorId = STARTER_PARTS.motorId;
   if (ctrl && !owns(controllerPart(ctrl))) out.controllerId = STARTER_PARTS.controllerId;

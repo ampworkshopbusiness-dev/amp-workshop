@@ -1,11 +1,13 @@
 import type { SurfaceKind } from "../city/layout";
+import { growWild } from "./wild";
 
 /**
- * Highway 9 from Saratoga village up to Skyline, at full size: the road line from OpenStreetMap
- * and the hills from public elevation data, packed by scripts/geo/build_highway9.py. No three.js
- * here, so scripts/ride/check_physics.ts can ride it in Node.
+ * Big Basin Way (Highway 236) from Waterman Gap to the park headquarters, at full size: the road
+ * line from OpenStreetMap and the hills from public elevation data, packed by
+ * scripts/geo/build_big_basin.py. No three.js here, so scripts/ride/check_physics.ts can ride it
+ * in Node.
  *
- * `s` is metres up the road from the village, `d` metres to the right of the centre line.
+ * `s` is metres along the road from Waterman Gap, `d` metres to the right of the centre line.
  */
 export interface RoadSpot {
   s: number;
@@ -24,19 +26,27 @@ export interface Tree {
   /** Size and turn, and what it is. */
   k: number;
   yaw: number;
-  kind: "redwood" | "oak";
+  kind: "redwood" | "oak" | "rock";
   near: boolean;
 }
 
 /** Centre line to the edge of the pavement. */
-export const HALF_WIDTH = 4.7;
+export const HALF_WIDTH = 3.8;
+/** Sideways grip on the mountain, m/s²: a bend taken too fast runs wide. */
+export const SIDE_GRIP = 8.6;
+/** Middle of a lane. */
+export const LANE = 1.9;
 /** Gravel beside the pavement. */
-export const SHOULDER = 1.7;
+export const SHOULDER = 1.1;
 /** Where the graded roadside has melted into the hill. */
-export const VERGE = 16;
-/** Further from the road than this is off the map. */
-export const LIMIT = 27;
-export const RAIL_AT = HALF_WIDTH + 1.15;
+export const VERGE = 15;
+/** How far off the road the map goes: about 100 m each way. */
+export const LIMIT = 100;
+/** Past either end of the road there is only this much. */
+const PAST_END = 27;
+/** The drawn ground is a mesh of this size, and the bike rides on exactly that mesh. */
+export const GRID = 6;
+export const RAIL_AT = HALF_WIDTH + 0.95;
 export const SECTION = 48;
 const ease = (v: number) => {
   const t = Math.min(1, Math.max(0, v));
@@ -125,13 +135,30 @@ export function readMountain(buffer: ArrayBuffer) {
     }
     if (a < 0) return [];
     for (const i of near) {
-      if (Math.abs(i - a) * step < 70) continue;
+      if (Math.abs(i - a) * step < 36) continue;
       const d = (X(i) - x) ** 2 + (Z(i) - z) ** 2;
       if (d < db) [b, db] = [i, d];
     }
     return b < 0 ? [project(x, z, a)] : [project(x, z, a), project(x, z, b)];
   };
-  const locate = (x: number, z: number): RoadSpot | null => legs(x, z)[0] ?? null;
+  /** Road points in the squares within `m` metres. */
+  const around = (x: number, z: number, m: number): number[] => {
+    const out: number[] = [];
+    const reach = Math.ceil(m / BOX);
+    for (let p = -reach; p <= reach; p++) for (let q = -reach; q <= reach; q++) out.push(...(boxes.get(boxOf(x + p * BOX, z + q * BOX)) ?? []));
+    return out;
+  };
+  /** The nearest piece of road, up to about 120 m away. */
+  const locate = (x: number, z: number): RoadSpot | null => {
+    const close = legs(x, z)[0];
+    if (close && Math.abs(close.d) <= BOX) return close;
+    let [a, da] = [-1, 1e9];
+    for (const i of around(x, z, LIMIT + 20)) {
+      const d = (X(i) - x) ** 2 + (Z(i) - z) ** 2;
+      if (d < da) [a, da] = [i, d];
+    }
+    return a < 0 ? null : project(x, z, a);
+  };
 
   const raw = (i: number, j: number) => land[Math.min(h - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))] / 10 + low - floor;
   const hill = (x: number, z: number) => {
@@ -139,6 +166,31 @@ export function readMountain(buffer: ArrayBuffer) {
     const [i, j] = [Math.floor(u), Math.floor(v)];
     const [a, b] = [u - i, v - j];
     return (raw(i, j) * (1 - a) + raw(i + 1, j) * a) * (1 - b) + (raw(i, j + 1) * (1 - a) + raw(i + 1, j + 1) * a) * b;
+  };
+  const wild = growWild({ length, pointAt, hill, roadGap: (x, z) => Math.abs(locate(x, z)?.d ?? 99) });
+  /* The land at each corner of the ground mesh, kept because a ride asks for the same few again and again. */
+  const corners = new Map<number, number>();
+  const corner = (i: number, j: number): number => {
+    const key = (i + 32768) * 65536 + j + 32768;
+    let y = corners.get(key);
+    if (y === undefined) {
+      if (corners.size > 60000) corners.clear();
+      corners.set(key, (y = wild.land(i * GRID, j * GRID)));
+    }
+    return y;
+  };
+  /** The ground away from the road, triangle for triangle as it is drawn. */
+  const land2 = (x: number, z: number): number => {
+    const [u, v] = [x / GRID, z / GRID];
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const [a, b] = [u - i, v - j];
+    const [p, q] = [corner(i + 1, j), corner(i, j + 1)];
+    if (a + b <= 1) {
+      const o = corner(i, j);
+      return o + (p - o) * a + (q - o) * b;
+    }
+    const o = corner(i + 1, j + 1);
+    return o + (q - o) * (1 - a) + (p - o) * (1 - b);
   };
   /** Corners lean in, up to 5%. */
   const surfaceAcross = (spot: RoadSpot) => {
@@ -159,9 +211,9 @@ export function readMountain(buffer: ArrayBuffer) {
       weight += k;
       rest *= 1 - k;
     }
-    if (!weight) return hill(x, z);
+    if (!weight) return land2(x, z);
     /* Between two legs, each gets its share and the hill takes what is left. */
-    return (sum / weight) * (1 - rest) + hill(x, z) * rest;
+    return (sum / weight) * (1 - rest) + land2(x, z) * rest;
   };
 
   /* Guard rail where the hill drops away, never across a side road. */
@@ -189,19 +241,20 @@ export function readMountain(buffer: ArrayBuffer) {
     const a = Math.abs(spot.d);
     return a > RAIL_AT - 0.12 - r && a < RAIL_AT + 0.12 + r && railAt(spot.s, spot.d);
   };
-  /** Off the end of the road, or too far down the hill to ride back. */
+  /** Off the end of the road, or further from it than the map goes. */
   const outOfBounds = (x: number, z: number): boolean => {
     const spot = locate(x, z);
-    if (!spot || Math.abs(spot.d) > LIMIT) return true;
+    if (!spot || Math.abs(spot.d) > LIMIT + 8) return true;
     for (const [end, dir] of [[0, -1], [length, 1]] as const) {
       const p = pointAt(end);
-      if (Math.hypot(x - p.x, z - p.z) < LIMIT && ((x - p.x) * Math.sin(p.yaw) - (z - p.z) * Math.cos(p.yaw)) * dir > -1) return true;
+      if (Math.hypot(x - p.x, z - p.z) < PAST_END && ((x - p.x) * Math.sin(p.yaw) - (z - p.z) * Math.cos(p.yaw)) * dir > -1) return true;
     }
     return false;
   };
   const surfaceAt = (x: number, z: number): SurfaceKind => {
     const a = Math.abs(locate(x, z)?.d ?? 99);
-    return a <= HALF_WIDTH + 0.1 ? "road" : a < HALF_WIDTH + SHOULDER + 0.6 ? "dirt" : "grass";
+    if (a <= HALF_WIDTH + 0.1) return "road";
+    return a < HALF_WIDTH + SHOULDER + 0.6 || wild.sandAt(x, z) > 0.5 ? "dirt" : "grass";
   };
 
   /* The forest, worked out one stretch at a time and always the same. */
@@ -217,77 +270,121 @@ export function readMountain(buffer: ArrayBuffer) {
       return (seed >>> 0) / 4294967296;
     };
     const out: Tree[] = [];
-    /* Redwoods crowd the creek at the bottom, oaks take the drier slopes near the top. */
-    const up = (section * SECTION) / length;
-    const wet = up < 0.62 ? 0.72 : 0.72 - (up - 0.62) * 1.3;
-    for (let t = 0; t < 46; t++) {
+    /* Oak and redwood mixed on the ridge, then nearly all redwood on the way down into the park. */
+    const wet = 0.5 + 0.42 * Math.min(1, (section * SECTION) / length / 0.7);
+    for (let t = 0; t < 70; t++) {
       const s = (section + rand()) * SECTION;
       const side = rand() < 0.5 ? -1 : 1;
-      const d = HALF_WIDTH + 3.4 + rand() ** 1.5 * 62;
+      const d = HALF_WIDTH + 3.4 + rand() ** 1.25 * 100;
+      const rock = t % 7 === 3 && d > 9;
       const redwood = rand() < wet;
       const [k, yaw] = [0.7 + rand() * 0.75, rand() * 6.283];
       if (s > length - 4 || s < 4 || sides.some((r) => Math.abs(r.s - s) < 9 && d < 26)) continue;
-      if (section < 6 && d < 16) continue;
+      if (section < 1 && d < 12) continue;
       const p = pointAt(s, side * d);
       /* Never on the road's other leg. */
-      if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + 2.9)) continue;
-      out.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), k, yaw, kind: redwood ? "redwood" : "oak", near: d < 24 });
+      if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + (rock ? 5 : 2.9)) || wild.bare(p.x, p.z)) continue;
+      out.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), k, yaw, kind: rock ? "rock" : redwood ? "redwood" : "oak", near: d < 24 });
     }
     forest.set(section, out);
-    if (forest.size > 90) forest.delete(forest.keys().next().value as number);
+    if (forest.size > 300) forest.delete(forest.keys().next().value as number);
     return out;
   };
-  const trunkOf = (t: Tree) => (t.kind === "redwood" ? 0.5 * t.k : 0.24 * t.k);
+  const trunkOf = (t: Tree) => (t.kind === "rock" ? 0.85 : t.kind === "redwood" ? 0.5 : 0.24) * t.k;
+  /** Every trunk and boulder that could be within a few metres, whichever stretch of road it belongs to. */
+  const stands = new Map<string, Tree[]>();
+  const PATCH = 16;
+  const standing = (x: number, z: number): Tree[] => {
+    const [i, j] = [Math.floor(x / PATCH), Math.floor(z / PATCH)];
+    const key = `${i},${j}`;
+    let have = stands.get(key);
+    if (!have) {
+      const [cx, cz] = [(i + 0.5) * PATCH, (j + 0.5) * PATCH];
+      const sections = new Set(around(cx, cz, LIMIT + 30).map((k) => Math.floor((k * step) / SECTION)));
+      have = [...sections].flatMap(treesIn).filter((t) => Math.abs(t.x - cx) < PATCH && Math.abs(t.z - cz) < PATCH);
+      if (stands.size > 500) stands.clear();
+      stands.set(key, have);
+    }
+    return have;
+  };
+  /** Stretches of road (`size` metres each) within `m` metres of a point, however far away by road. */
+  const stretchesNear = (x: number, z: number, m: number, size: number) => new Set(around(x, z, m).map((k) => Math.floor((k * step) / size)));
 
   /** A safe speed for the bend at `s`, m/s: what an advisory sign is based on. */
   const bendSpeed = (s: number) => Math.min(20, Math.sqrt(3.1 / Math.max(1e-3, Math.abs(bendAt(s)))));
   const placeAt = (s: number): string => {
-    let name = "Saratoga village";
-    for (const r of sides) if (r.s > 1500 && r.s < s + 40 && r.s < length - 100) name = r.name;
-    return s > length - 160 ? "Skyline" : name;
+    let name = "Waterman Gap";
+    for (const r of sides) if (r.s > 2000 && r.s < s + 40 && r.s < length - 100) name = r.name;
+    return s > length - 160 ? "Big Basin Redwoods" : name;
   };
   /** Feet above the sea. */
   const feetAt = (s: number) => (head.sea + levelAt(s) + floor) * 3.28084;
 
   return {
     length, step, count: n, sides, bridges, pointAt, yawAt, bendAt, levelAt, locate, legs, hill, heightAt, railAt, onBridge, collides, outOfBounds, surfaceAt,
-    treesIn, trunkOf, bendSpeed, placeAt, feetAt,
+    treesIn, trunkOf, standing, stretchesNear, wild, inWater: wild.inLake, inCreek: wild.inCreek, bendSpeed, placeAt, feetAt,
     bounds: { minX: x0, maxX: x0 + w * cell, minZ: z0, maxZ: z0 + h * cell },
   };
 }
 export type Mountain = ReturnType<typeof readMountain>;
-export const MOUNTAIN_FILE = "/ride/highway9.bin";
+export const MOUNTAIN_FILE = "/ride/big-basin.bin";
 
-/** Where a timed run can begin. All but the last climb to Skyline; that one runs down to the village. */
-export const STARTS = ["village", "sanborn", "gulch", "skyline"] as const;
-export type StartId = (typeof STARTS)[number];
-const START_AT: Record<StartId, number> = { village: 14, sanborn: 4060, gulch: 6790, skyline: -14 };
-export const goesDown = (id: StartId) => id === "skyline";
-/** In the right-hand lane, pointing the way the run goes. */
-export function startOf(m: Mountain, id: StartId) {
-  const down = goesDown(id);
-  const at = START_AT[id] < 0 ? m.length + START_AT[id] : START_AT[id];
-  const p = m.pointAt(at, down ? -2.35 : 2.35);
-  return { x: p.x, z: p.z, yaw: down ? p.yaw + Math.PI : p.yaw };
+/**
+ * Levels: real stretches of the road, each ridden start to finish without a crash. The land beside
+ * it is open to ride, but only the road counts: progress stops while the bike is off it.
+ */
+export const LEVELS = ["gap", "switchbacks", "china", "drop", "full"] as const;
+export type LevelId = (typeof LEVELS)[number];
+const SPAN: Record<LevelId, [number, number]> = { gap: [1990, 2960], switchbacks: [4080, 5060], china: [6830, 7830], drop: [12290, 13290], full: [16, 13340] };
+export const spanOf = (id: LevelId) => SPAN[id];
+/** In the right-hand lane, pointing down the road. */
+export function startOf(m: Mountain, id: LevelId) {
+  return m.pointAt(SPAN[id][0], LANE);
 }
-export interface Climb {
-  start: StartId;
+/** Off the pavement and its gravel. */
+export const OFF_ROAD = HALF_WIDTH + SHOULDER + 0.35;
+/** Coming back onto the road further ahead than this has skipped some of it. */
+const CUT = 30;
+/** The clock runs this many times faster while the bike is out of its lane. */
+export const OUT_OF_LANE = 2;
+
+export interface Run {
+  level: LevelId;
   phase: "ready" | "run" | "done";
+  /** Time with the out-of-lane seconds already counted double. */
   time: number;
-  /** Metres left to the far end. */
-  left: number;
+  /** Real seconds ridden, and how many of them were in the lane. */
+  ridden: number;
+  clean: number;
+  /** 0 to 1 along the level, and the furthest it has been. */
+  at: number;
+  inLane: boolean;
+  /** Where the bike is, for the bar: in the lane, out of it, off the road, or past a piece it skipped. */
+  where: "lane" | "out" | "off" | "skipped";
+  /** Metres along the road ridden so far. */
+  reach: number;
   topMps: number;
 }
-export const newClimb = (m: Mountain, start: StartId): Climb => ({ start, phase: "ready", time: 0, left: m.length - Math.abs(START_AT[start]), topMps: 0 });
-/** The clock starts when the bike does and stops at the far end. */
-export function stepClimb(c: Climb, m: Mountain, x: number, z: number, speed: number, dt: number): "finish" | null {
+export const newRun = (level: LevelId): Run => ({ level, phase: "ready", time: 0, ridden: 0, clean: 0, at: 0, inLane: true, where: "lane", reach: SPAN[level][0], topMps: 0 });
+/** The clock starts when the bike does and stops at the arch. */
+export function stepRun(c: Run, m: Mountain, x: number, z: number, speed: number, dt: number): "finish" | null {
   const spot = m.locate(x, z);
-  if (spot) c.left = Math.max(0, (goesDown(c.start) ? spot.s : m.length - spot.s) - 26);
   if (c.phase === "ready" && speed > 0.6) c.phase = "run";
-  if (c.phase !== "run") return null;
-  c.time += dt;
+  if (!spot || c.phase !== "run") return null;
+  const [from, to] = SPAN[c.level];
+  const off = Math.abs(spot.d) > OFF_ROAD;
+  const cut = !off && spot.s > c.reach + CUT;
+  if (!off && !cut) c.reach = Math.max(c.reach, spot.s);
+  c.at = Math.min(1, Math.max(0, (c.reach - from) / (to - from)));
+  c.inLane = spot.d > -0.2 && spot.d < HALF_WIDTH + 0.15 && !cut;
+  c.where = off ? "off" : cut ? "skipped" : c.inLane ? "lane" : "out";
+  c.ridden += dt;
+  if (c.inLane) c.clean += dt;
+  c.time += c.inLane ? dt : dt * OUT_OF_LANE;
   c.topMps = Math.max(c.topMps, speed);
-  if (c.left > 0) return null;
+  if (c.reach < to) return null;
+  c.at = 1;
   c.phase = "done";
   return "finish";
 }
+export const cleanShare = (c: Run) => (c.ridden > 0.5 ? c.clean / c.ridden : 1);

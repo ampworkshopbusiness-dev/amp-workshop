@@ -36,6 +36,8 @@ export type SoundName =
   | "torque"
   | "spring"
   | "thud"
+  | "brakeOn"
+  | "brakeOff"
   | "lift";
 
 /** The shortest gap two voices of the same kind may sit at. */
@@ -132,6 +134,19 @@ const VOICES: Record<SoundName, Step[]> = {
     { f: 1640, d: 0.04, g: 0.1, type: "triangle", delay: 0.1 },
     { f: 2100, d: 0.02, g: 0.3, type: "noise", delay: 0.26 },
     { f: 820, to: 1240, d: 0.12, g: 0.14, delay: 0.28 },
+  ],
+  /* A lever: the switch clicks, the pads land on the rotor, and on the way out it snaps back. */
+  brakeOn: [
+    { f: 2600, d: 0.014, g: 0.5, type: "noise" },
+    { f: 1420, d: 0.02, g: 0.3, type: "triangle" },
+    { f: 1900, d: 0.02, g: 0.42, type: "noise", delay: 0.055 },
+    { f: 720, to: 540, d: 0.05, g: 0.3, type: "triangle", delay: 0.055 },
+    { f: 3300, d: 0.09, g: 0.06, delay: 0.06 },
+  ],
+  brakeOff: [
+    { f: 1100, d: 0.02, g: 0.34, type: "triangle" },
+    { f: 3000, d: 0.016, g: 0.44, type: "noise", delay: 0.03 },
+    { f: 1750, d: 0.024, g: 0.22, type: "triangle", delay: 0.032 },
   ],
   lift: [
     { f: 260, to: 620, d: 0.2, g: 0.16, type: "triangle" },

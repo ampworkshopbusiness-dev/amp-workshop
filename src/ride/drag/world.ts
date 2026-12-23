@@ -5,7 +5,7 @@ import { DISTANCES, HALF_WIDTH, START, STRIP_LENGTH } from "./layout";
 type Three = typeof import("three");
 const BEHIND = 160;
 
-/** The strip drawn with the same world contract as the city, so the ride loop is shared. */
+/** The coast strip, drawn with the same world contract as the city, so the ride loop is shared. */
 export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   const root = new T.Group();
   scene.add(root);
@@ -32,25 +32,106 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   const mid = -STRIP_LENGTH / 2 + BEHIND / 2;
   const long = STRIP_LENGTH + BEHIND;
 
-  /* Ground, then the strip: dark lanes, rubbered-in grooves, edge lines and a dashed centre. */
-  const sand = paint(256, 256, (g) => {
-    g.fillStyle = "#a98f63";
+  /* A coast road: sand and surf on the right, bluffs on the left, and the strip between them. */
+  const grains = (base: string, inks: string[], n = 1300) => (g: CanvasRenderingContext2D) => {
+    g.fillStyle = base;
     g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 900; i++) {
-      g.fillStyle = rand() < 0.5 ? "rgba(92,74,44,.28)" : "rgba(214,190,142,.3)";
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = inks[Math.floor(rand() * inks.length)];
       g.fillRect(rand() * 256, rand() * 256, 1 + rand() * 3, 1 + rand() * 2);
     }
+  };
+  /** A ribbon along the whole road: `rows` are [x, y] from one side to the other. */
+  const ribbon = (rows: [number, number][], mat: THREE.Material, perM: number, wobble = 0) => {
+    const steps = wobble ? Math.round(long / 24) : 1;
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const idx: number[] = [];
+    for (let k = 0; k <= steps; k++) {
+      const z = BEHIND + 400 - ((long + 900) * k) / steps;
+      rows.forEach(([x, y], r) => {
+        const w = wobble && r > 0 && r < rows.length - 1 ? Math.sin(z * 0.013 + r * 1.9) * 0.55 + Math.sin(z * 0.041 + r) * 0.3 : 0;
+        pos.push(x + w * wobble * 2.2, y * (1 + w * wobble * 0.32), z);
+        uv.push(x * perM, z * perM);
+        if (k && r) {
+          const a = k * rows.length + r;
+          idx.push(a - 1, a, a - rows.length - 1, a, a - rows.length, a - rows.length - 1);
+        }
+      });
+    }
+    const g = own(new T.BufferGeometry());
+    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const mesh = new T.Mesh(g, mat);
+    mesh.frustumCulled = false;
+    root.add(mesh);
+    return mesh;
+  };
+  const E = HALF_WIDTH + 0.2;
+  const sand = paint(256, 256, grains("#cdb588", ["rgba(120,96,58,.25)", "rgba(244,228,188,.4)", "rgba(96,78,50,.2)"]));
+  const sandMat = lambert(0xffffff, { map: sand, side: T.DoubleSide });
+  ribbon([[E, -0.06], [E + 7, -0.5], [E + 22, -1.7], [E + 46, -2.7], [E + 70, -3.3]], sandMat, 0.11, 1);
+  const wetSand = lambert(0x8d7655, { side: T.DoubleSide });
+  ribbon([[E + 40, -2.42], [E + 72, -3.24]], wetSand, 0.1);
+  const turf = paint(256, 256, grains("#6f7a45", ["rgba(52,66,30,.5)", "rgba(168,160,92,.4)", "rgba(120,104,62,.35)", "rgba(178,92,140,.25)"], 2200));
+  const cliff = paint(256, 256, (g) => {
+    grains("#a98a63", ["rgba(92,70,46,.3)", "rgba(206,178,134,.3)"], 900)(g);
+    for (let y = 0; y < 256; y += 12 + rand() * 16) {
+      g.fillStyle = `rgba(84,62,40,${0.16 + rand() * 0.26})`;
+      g.fillRect(0, y, 256, 2 + rand() * 5);
+    }
   });
-  sand.repeat.set(90, long / 10);
-  const ground = new T.Mesh(own(new T.PlaneGeometry(900, long + 800)), lambert(0xffffff, { map: sand }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set(0, -0.04, mid);
-  /* From far off the depth buffer cannot tell 4 cm apart, and sand would show through the strip. */
-  const sandMat = ground.material as THREE.Material;
-  sandMat.polygonOffset = true;
-  sandMat.polygonOffsetFactor = 4;
-  sandMat.polygonOffsetUnits = 400;
-  root.add(ground);
+  const turfMat = lambert(0xffffff, { map: turf, side: T.DoubleSide });
+  const cliffMat = lambert(0xffffff, { map: cliff, side: T.DoubleSide });
+  ribbon([[-E, -0.06], [-E - 3, -0.02], [-E - 12, 0.4], [-E - 20, 1.6]], turfMat, 0.09);
+  ribbon([[-E - 19, 1.3], [-E - 23, 6], [-E - 28, 12.5], [-E - 33, 17]], cliffMat, 0.06, 1);
+  ribbon([[-E - 32, 16.2], [-E - 52, 21], [-E - 95, 31], [-E - 170, 52], [-E - 300, 74], [-E - 420, 66]], turfMat, 0.03, 1);
+
+  /* The sea: one sheet of ripples sliding under another, and lines of surf coming in. */
+  const ripples = paint(256, 256, (g) => {
+    g.fillStyle = "#1f6f8c";
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 260; i++) {
+      const [x, y, w] = [rand() * 256, rand() * 256, 14 + rand() * 46];
+      g.strokeStyle = rand() < 0.5 ? "rgba(150,216,226,.3)" : "rgba(8,48,72,.4)";
+      g.lineWidth = 1 + rand() * 2;
+      for (const ox of [0, -256]) {
+        g.beginPath();
+        g.moveTo(x + ox, y);
+        g.quadraticCurveTo(x + ox + w / 2, y - 5, x + ox + w, y);
+        g.stroke();
+      }
+    }
+  });
+  const seaMat = own(new T.MeshPhongMaterial({ color: 0xffffff, map: ripples, shininess: 70, specular: 0x557788 }));
+  const sea = new T.Mesh(own(new T.PlaneGeometry(860, long + 1600).rotateX(-Math.PI / 2)), seaMat);
+  ripples.repeat.set(34, (long + 1600) / 25);
+  sea.position.set(E + 60 + 430, -3.05, mid);
+  root.add(sea);
+  const foamTex = paint(256, 64, (g) => {
+    g.clearRect(0, 0, 256, 64);
+    for (let i = 0; i < 520; i++) {
+      const y = 64 * rand() ** 0.55;
+      g.fillStyle = `rgba(255,255,255,${0.12 + (y / 64) * 0.5})`;
+      g.beginPath();
+      g.arc(rand() * 256, y, 1 + rand() * 4.5, 0, 7);
+      g.fill();
+    }
+  });
+  const foamMat = own(new T.MeshBasicMaterial({ map: foamTex, transparent: true, depthWrite: false, side: T.DoubleSide }));
+  foamTex.repeat.set((long + 900) / 26, 1);
+  const surf = [0, 1, 2].map((i) => {
+    const m = new T.Mesh(own(new T.PlaneGeometry(long + 900, 5 - i)), foamMat.clone());
+    own(m.material as THREE.Material);
+    m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+    m.position.set(E + 56 + i * 11, -2.95, mid);
+    m.renderOrder = 1;
+    m.frustumCulled = false;
+    root.add(m);
+    return m;
+  });
   const road = paint(512, 512, (g) => {
     g.fillStyle = "#35383d";
     g.fillRect(0, 0, 512, 512);
@@ -78,24 +159,24 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   strip.position.set(0, 0, mid);
   root.add(strip);
   (strip.material as THREE.Material).userData.wet = 1;
-  sandMat.userData.wet = 0.25;
+  (sandMat as THREE.Material).userData.wet = 0.2;
 
-  /* Concrete walls with a painted band: the bands are what make the speed readable. */
-  const wallTex = paint(256, 64, (g) => {
-    g.fillStyle = "#c8ccd1";
-    g.fillRect(0, 0, 256, 64);
-    g.fillStyle = "#d13a2f";
-    g.fillRect(0, 10, 128, 16);
-    g.fillStyle = "#1a1e24";
-    g.fillRect(254, 0, 2, 64);
+  /* Steel guard rail on posts, the length of the road, with reflectors that make the speed readable. */
+  const railTex = paint(64, 64, (g) => {
+    const grd = g.createLinearGradient(0, 0, 0, 64);
+    [["0", "#dfe5ea"], ["0.2", "#8c959e"], ["0.42", "#f2f5f7"], ["0.55", "#79828b"], ["0.8", "#e3e8ec"], ["1", "#6d757e"]].forEach(([at, c]) => grd.addColorStop(Number(at), c));
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    g.fillStyle = "rgba(30,36,42,.6)";
+    g.fillRect(0, 0, 1.5, 64);
   });
-  wallTex.repeat.set(long / 8, 1);
-  const wallGeo = own(new T.BoxGeometry(long, 1, 0.3));
-  const wallMat = lambert(0xffffff, { map: wallTex });
+  railTex.repeat.set(long / 4, 1);
+  const railGeo = own(new T.BoxGeometry(long, 0.42, 0.09));
+  const railMat = lambert(0xffffff, { map: railTex });
   for (const x of [-1, 1]) {
-    const w = new T.Mesh(wallGeo, wallMat);
+    const w = new T.Mesh(railGeo, railMat);
     w.rotation.y = Math.PI / 2;
-    w.position.set(x * (HALF_WIDTH + 0.15), 0.5, mid);
+    w.position.set(x * (HALF_WIDTH + 0.12), 0.72, mid);
     root.add(w);
   }
 
@@ -121,13 +202,63 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
     }
   scatter(own(new T.CylinderGeometry(0.09, 0.14, 9, 6)), metal, poles);
   scatter(own(new T.BoxGeometry(2.2, 0.16, 0.5)), lampMat, heads);
-  /* Scrub, rocks and far hills. */
-  const scrub: THREE.Matrix4[] = [];
-  const hills: THREE.Matrix4[] = [];
-  for (let i = 0; i < 900; i++) scrub.push(at((rand() < 0.5 ? -1 : 1) * (14 + rand() * 120), 0.2, BEHIND - rand() * long, rand() * 6, 0.5 + rand() * 1.1, 0.4 + rand() * 0.5));
-  for (let i = 0; i < 90; i++) hills.push(at((rand() < 0.5 ? -1 : 1) * (250 + rand() * 120), -4, BEHIND + 200 - rand() * (long + 400), rand() * 6, 60 + rand() * 60, 22 + rand() * 46));
-  scatter(own(new T.IcosahedronGeometry(1, 0)), lambert(0x7d7a45, { flatShading: true }), scrub);
-  scatter(own(new T.ConeGeometry(1, 1, 7)), lambert(0x8d7353, { flatShading: true }), hills);
+  const posts: THREE.Matrix4[] = [];
+  const eyes: THREE.Matrix4[] = [];
+  for (let z = BEHIND; z > -STRIP_LENGTH; z -= 4)
+    for (const x of [-1, 1]) {
+      posts.push(at(x * (HALF_WIDTH + 0.27), 0.3, z));
+      if (z % 12 === 0) eyes.push(at(x * (HALF_WIDTH + 0.06), 1, z));
+    }
+  scatter(own(new T.BoxGeometry(0.16, 1.4, 0.18)), lambert(0x5d4a37), posts);
+  scatter(own(new T.BoxGeometry(0.05, 0.14, 0.1)), own(new T.MeshBasicMaterial({ color: 0xffa62b })), eyes);
+
+  /* Dune grass, driftwood, sea stacks, wind-bent cypress and palms. */
+  const put = (n: number, geo: THREE.BufferGeometry, mat: THREE.Material, place: () => THREE.Matrix4) => scatter(own(geo), mat, Array.from({ length: n }, place));
+  const along = () => BEHIND - rand() * long;
+  const blade: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * 6.283;
+    const [c, n] = [Math.cos(a), Math.sin(a)];
+    blade.push(c * 0.1 - n * 0.05, 0, n * 0.1 + c * 0.05, c * 0.1 + n * 0.05, 0, n * 0.1 - c * 0.05, c * 0.62, 0.95 - (i % 3) * 0.2, n * 0.62);
+  }
+  const tuft = new T.BufferGeometry();
+  tuft.setAttribute("position", new T.Float32BufferAttribute(blade, 3));
+  tuft.computeVertexNormals();
+  put(1400, tuft, lambert(0x9aa05a, { side: T.DoubleSide }), () => at(E + 1.5 + rand() ** 1.6 * 15, -0.35 - rand() * 0.5, along(), rand() * 6, 0.7 + rand() * 0.9));
+  put(900, tuft.clone(), lambert(0x6f7d3c, { side: T.DoubleSide }), () => at(-E - 2 - rand() * 14, 0, along(), rand() * 6, 0.7 + rand() * 1));
+  put(420, new T.IcosahedronGeometry(1, 1), lambert(0x4e6a3a, { flatShading: true }), () => at(-E - 8 - rand() * 9, 0.4, along(), rand() * 6, 0.6 + rand() * 1.2, 0.5 + rand() * 0.6));
+  put(70, new T.CylinderGeometry(0.16, 0.24, 1, 6).rotateX(Math.PI / 2), lambert(0xa99a86), () => at(E + 24 + rand() * 24, -2.1, along(), rand() * 6, 1, 1, 2 + rand() * 4));
+  put(46, new T.DodecahedronGeometry(1, 1), lambert(0x5a4d42, { flatShading: true }), () => at(E + 95 + rand() * 190, -4, along(), rand() * 6, 6 + rand() * 12, 8 + rand() * 24, 6 + rand() * 12));
+  put(260, new T.DodecahedronGeometry(1, 0), lambert(0x6d6155, { flatShading: true }), () => at(E + 48 + rand() * 24, -3.1, along(), rand() * 6, 0.5 + rand() * 1.6, 0.4 + rand() * 1.1));
+  const cypress: THREE.Matrix4[] = [];
+  for (let i = 0; i < 240; i++) {
+    const back = rand() * 70;
+    cypress.push(at(-E - 36 - back, 16.6 + back * 0.21, along(), -0.4 + rand() * 0.8, 0.8 + rand() * 0.9));
+  }
+  scatter(own(new T.CylinderGeometry(0.16, 0.34, 5, 6).translate(0, 2.2, 0)), lambert(0x5c4a3a), cypress);
+  /* The wind off the sea has pushed every crown inland. */
+  const crown = new T.IcosahedronGeometry(1, 1);
+  crown.scale(3.6, 1, 2.6).translate(-1.7, 5.2, 0);
+  scatter(own(crown), lambert(0x2f4a30, { flatShading: true }), cypress);
+  const palms: THREE.Matrix4[] = [];
+  for (let z = 40; z > -STRIP_LENGTH; z -= 62) palms.push(at(-E - 5 - rand() * 2, 0, z, rand() * 6, 0.9 + rand() * 0.35));
+  scatter(own(new T.CylinderGeometry(0.15, 0.27, 9.4, 7).translate(0, 4.7, 0)), lambert(0x8a7256), palms);
+  const frond: number[] = [];
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * 6.283;
+    const droop = 0.4 + (i % 3) * 0.55;
+    const p = (r: number, w: number): [number, number, number] => [Math.cos(a) * r - Math.sin(a) * w, 9.4 + Math.sin(r * 0.95) * 0.9 - droop * (r / 3.1) ** 2, Math.sin(a) * r + Math.cos(a) * w];
+    for (let k = 0; k < 4; k++) {
+      const [r0, r1] = [(k * 3.1) / 4, ((k + 1) * 3.1) / 4];
+      const [w0, w1] = [0.36 * Math.sin(0.5 + r0 * 0.8), 0.36 * Math.sin(0.5 + r1 * 0.8)];
+      const [q0, q1, q2, q3] = [p(r0, -w0), p(r0, w0), p(r1, w1), p(r1, -w1)];
+      frond.push(...q0, ...q1, ...q2, ...q0, ...q2, ...q3);
+    }
+  }
+  const fronds = own(new T.BufferGeometry());
+  fronds.setAttribute("position", new T.Float32BufferAttribute(frond, 3));
+  fronds.computeVertexNormals();
+  scatter(fronds, lambert(0x4a7a3c, { side: T.DoubleSide }), palms);
 
   /* Arches at the start and at each finish line. */
   const sign = (text: string, bg: string, fg: string) =>
@@ -174,15 +305,14 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   for (const d of DISTANCES) arch(-d.meters, LABEL[d.id], "#c2342a");
   arch(-STRIP_LENGTH + 700, "BRAKE", "#f2c230", "#14181f");
 
-  /* Empty stands beside the start. */
+  /* Empty stands beside the start, on the land side. */
   const seat = own(new T.BoxGeometry(1, 0.5, 60));
   const seatMat = lambert(0x8d949e);
-  for (const x of [-1, 1])
-    for (let r = 0; r < 6; r++) {
-      const m = new T.Mesh(seat, seatMat);
-      m.position.set(x * (HALF_WIDTH + 5 + r), 0.4 + r * 0.5, -40);
-      root.add(m);
-    }
+  for (let r = 0; r < 6; r++) {
+    const m = new T.Mesh(seat, seatMat);
+    m.position.set(-(HALF_WIDTH + 4 + r), 0.4 + r * 0.5, -40);
+    root.add(m);
+  }
 
   /* A sky that travels with the bike. */
   const skyGeo = own(new T.SphereGeometry(900, 24, 12));
@@ -193,8 +323,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   const setDaylight = (day: boolean, rain = false) => {
     const grey = day && rain;
     const p = skyGeo.attributes.position;
-    const low = new T.Color(grey ? 0xa3acb3 : day ? 0xf3dcb4 : 0x1b2236);
-    const high = new T.Color(grey ? 0x5b6671 : day ? 0x4a86c4 : 0x04070e);
+    const low = new T.Color(grey ? 0xa3b0b8 : day ? 0xd4e6ee : 0x1b2236);
+    const high = new T.Color(grey ? 0x5b6671 : day ? 0x3b82cb : 0x04070e);
     const out = new Float32Array(p.count * 3);
     const c = new T.Color();
     for (let i = 0; i < p.count; i++) {
@@ -202,6 +332,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
       out.set([c.r, c.g, c.b], i * 3);
     }
     skyGeo.setAttribute("color", new T.BufferAttribute(out, 3));
+    seaMat.color.setHex(day ? (rain ? 0x9fb0b6 : 0xffffff) : 0x3a4a60);
     scene.fog = new T.Fog(low.getHex(), day ? 220 : 120, day ? 980 : 760);
   };
   setDaylight(false);
@@ -217,8 +348,16 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
     bounds,
     ramps: [],
     obstacles: [],
-    update: (x, z) => {
+    update: (x, z, now) => {
       sky.position.set(x, 0, z);
+      ripples.offset.set(now * 0.02, now * 0.011);
+      /* Each line of surf runs up the sand, thins out and starts again further off. */
+      surf.forEach((m, i) => {
+        const k = (now * 0.085 + i / 3) % 1;
+        m.position.x = E + 80 - k * 24;
+        m.position.y = -3.02 + k * 0.28;
+        (m.material as THREE.MeshBasicMaterial).opacity = Math.sin(k * Math.PI) ** 0.7 * 0.95;
+      });
     },
     collides: () => false,
     inWater: () => false,

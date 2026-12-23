@@ -76,8 +76,8 @@ export interface BuiltBike {
   fairMedium: THREE.Group;
   fairHeavy: THREE.Group;
   shuntMat: THREE.Material;
-  /** Brake input 0..1: squeezes the real bike's silver brake levers when attached. */
-  setBrake(brake: number): void;
+  /** Brake input 0..1: pulls the levers in and closes the pads. One value works both brakes. */
+  setBrake(front: number, rear?: number): void;
   /** Suspension used at each end, metres. False while the real bike is still loading. */
   setSuspension(front: number, rear: number): boolean;
   /** Settles once the real bike is on, or has failed to load. */
@@ -932,8 +932,8 @@ export function buildBikeModel(
   );
 
   let disposed = false;
-  let brakeValue = 0;
-  let brakeFn: ((v: number) => void) | null = null;
+  let brakeValue: [number, number] = [0, 0];
+  let brakeFn: UltraBeeControls["setBrake"] | null = null;
   let controls: UltraBeeControls | null = null;
   const dispose = () => {
     disposed = true;
@@ -979,7 +979,7 @@ export function buildBikeModel(
       registerControls: (c: UltraBeeControls) => {
         brakeFn = c.setBrake;
         controls = c;
-        c.setBrake(brakeValue);
+        c.setBrake(...brakeValue);
       },
     }).catch(() => {
       /* keep the procedural bike if the real asset cannot be attached */
@@ -997,9 +997,9 @@ export function buildBikeModel(
     fairMedium,
     fairHeavy,
     shuntMat,
-    setBrake: (v: number) => {
-      brakeValue = clamp(v, 0, 1);
-      brakeFn?.(brakeValue);
+    setBrake: (front, rear = front) => {
+      brakeValue = [clamp(front, 0, 1), clamp(rear, 0, 1)];
+      brakeFn?.(...brakeValue);
     },
     setSuspension: (front: number, rear: number) => {
       controls?.setSuspension(front, rear);

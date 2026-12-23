@@ -327,13 +327,19 @@ export interface Run {
   time: number;
   /** Next gate to take; GATES.length means the finish line. */
   next: number;
+  /** Clock at each gate of this lap, counted from the start of the lap. */
   splits: number[];
+  /** Laps in the race, the one being ridden (0 is the first), when it began, and the finished ones. */
+  laps: number;
+  lap: number;
+  lapFrom: number;
+  lapTimes: number[];
 }
 
-export const newRun = (): Run => ({ phase: "count", count: 3, time: 0, next: 0, splits: [] });
+export const newRun = (laps = 1): Run => ({ phase: "count", count: 3, time: 0, next: 0, splits: [], laps, lap: 0, lapFrom: 0, lapTimes: [] });
 
 /** Advance the clock and gates. Returns what just happened, if anything. */
-export function stepRun(run: Run, x: number, z: number, dt: number): "go" | "gate" | "finish" | "missed" | null {
+export function stepRun(run: Run, x: number, z: number, dt: number): "go" | "gate" | "lap" | "finish" | "missed" | null {
   if (run.phase === "done") return null;
   if (run.phase === "count") {
     run.count -= dt;
@@ -350,13 +356,21 @@ export function stepRun(run: Run, x: number, z: number, dt: number): "go" | "gat
   };
   if (run.next === GATES.length) {
     if (p.s > LAP / 2 || p.s > 3) return null;
-    run.phase = "done";
-    run.splits.push(run.time);
-    return "finish";
+    run.splits.push(run.time - run.lapFrom);
+    run.lapTimes.push(run.time - run.lapFrom);
+    if (run.lapTimes.length >= run.laps) {
+      run.phase = "done";
+      return "finish";
+    }
+    run.lap += 1;
+    run.lapFrom = run.time;
+    run.next = 0;
+    return "lap";
   }
   if (near(GATES[run.next])) {
+    if (!run.next) run.splits = [];
     run.next += 1;
-    run.splits.push(run.time);
+    run.splits.push(run.time - run.lapFrom);
     return "gate";
   }
   return run.next + 1 < GATES.length && near(GATES[run.next + 1]) ? "missed" : null;

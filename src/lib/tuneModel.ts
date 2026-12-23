@@ -31,7 +31,7 @@ import {
   type TuneObjectiveId,
   type TuneTier,
 } from "../data/tunes";
-import { planBuild, stockControllerOf, type BuildChoices } from "./buildModel";
+import { allControllers, allMotors, allPacks, planBuild, stockControllerOf, type BuildChoices } from "./buildModel";
 import { cruiseDraw, SETUP_LIMITS, simulate, type SpeedSetup } from "./speedModel";
 
 const HP_W = 745.7;
@@ -151,8 +151,8 @@ const round = (n: number, places = 1) => {
   return Math.round(n * f) / f;
 };
 
-const kitOf = (id: string) => motorKits.find((k) => k.id === id) ?? motorKits[0];
-const ctrlOf = (id: string) => controllers.find((c) => c.id === id) ?? controllers[0];
+const kitOf = (id: string) => allMotors.find((k) => k.id === id) ?? motorKits[0];
+const ctrlOf = (id: string) => allControllers.find((c) => c.id === id) ?? controllers[0];
 const wheelOf = (id: string) => wheelChoices.find((w) => w.id === id) ?? wheelChoices[4];
 const frameOf = (id: string) => frames.find((f) => f.id === id) ?? frames[0];
 const postureOf = (id: string) => TUNE_POSTURES.find((p) => p.id === id) ?? TUNE_POSTURES[0];
@@ -333,7 +333,7 @@ export function withControl(cfg: TuneConfig, id: string, value: number | string)
        * "none" leaves them where they are: the reader was already running a ladder pack, and
        * un-pinning it should not silently rewrite the bike they set up.
        */
-      const pack = batteryPacks.find((b) => b.id === String(value)) ?? null;
+      const pack = allPacks.find((b) => b.id === String(value)) ?? null;
       next.batteryId = pack ? pack.id : null;
       if (pack) {
         next.series = pack.series;

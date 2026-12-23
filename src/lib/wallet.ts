@@ -83,7 +83,24 @@ export function earnCoins(n: number) {
   store({ ...p, earned: p.earned + n });
 }
 
-/** Keeps something won at the junkyard. It lives on this device, like earned coins. */
+/** What a crash costs. Only coins picked up in the ride can be lost, never bought ones. Returns what was taken. */
+export function loseCoins(n: number): number {
+  const p = (pocket ??= read());
+  if (shown.unlimited) return 0;
+  const lost = Math.min(p.earned, Math.max(0, Math.round(n)));
+  if (lost) store({ ...p, earned: p.earned - lost });
+  return lost;
+}
+
+/** Takes coins that were picked up in the ride, never bought ones. False when there are not enough. */
+export function spendEarned(n: number): boolean {
+  const p = (pocket ??= read());
+  if (p.earned < n) return false;
+  store({ ...p, earned: p.earned - n });
+  return true;
+}
+
+/** Keeps something won at the junkyard, in a race or at auction. It lives on this device, like earned coins. */
 export function keepPrize(id: string) {
   const p = (pocket ??= read());
   if (!p.skins.includes(id)) store({ ...p, skins: [...p.skins, id] });

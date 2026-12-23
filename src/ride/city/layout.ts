@@ -5,7 +5,7 @@
  * streamer and the road checks all read the same rules from here, so collision shapes,
  * visible meshes and map lines cannot drift apart.
  *
- * Footprint: 20 x 20 blocks of 64 m, street lines from -640 m to +640 m, a fence at
+ * Footprint: 24 x 24 blocks of 64 m, street lines from -768 m to +768 m, a fence at
  * +/-FENCE and a non-playable backdrop behind it. The look is downtown San Jose after dark:
  * palm-lined avenues, light-rail tracks and plazas under neon towers.
  *
@@ -16,6 +16,8 @@
  *   street segments are closed, four rounded corners, Maple Crescent, Southbank Diagonal.
  * - Gentle hills in the Foothills (NW, +5 m) and Southbank (SE, +3.5 m).
  */
+import type * as THREE from "three";
+import type { StreetProp } from "./street";
 import type { FelledTree } from "../damage";
 
 export const CHUNK_SIZE = 64;
@@ -26,19 +28,21 @@ export const WALK_TOP = 0.16;
 export const LOT_TOP = 0.04;
 export const ROAD_TOP = 0.03;
 
-export const TILES = 21;
+export const TILES = 25;
 export const CITY_SIZE = TILES * CHUNK_SIZE;
-/** One block is 64 m. 20 x 20 blocks across (21 street lines). */
-export const BLOCKS = 20;
-export const GRID_N = 21;
-export const GRID_MIN = -640;
+/** One block is 64 m. 24 x 24 blocks across (25 street lines). */
+export const BLOCKS = 24;
+export const GRID_N = 25;
+export const GRID_MIN = -768;
+/** The outer ring of blocks, this many deep, is all houses. */
+export const SUBURB = 2;
 /** Landmark blocks are numbered from the old city's corner, this many blocks further in. */
-const IN = 3;
+const IN = 5;
 /** Street grid lines, metres: 64 m apart, centre line at 0. */
 export const CITY_LINES: number[] = Array.from({ length: GRID_N }, (_, i) => GRID_MIN + i * CHUNK_SIZE);
 /** Reachable limits: the perimeter fence sits at FENCE, just outside the outer street. */
-export const CITY_BOUND = 652;
-export const FENCE = 656;
+export const CITY_BOUND = 780;
+export const FENCE = 784;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const smooth = (t: number) => {
@@ -546,10 +550,10 @@ export interface CurvedRoad {
 
 /** Rounded corners of the perimeter boulevard plus the Maple Crescent sweep in the NE. */
 export const CURVED_ROADS: CurvedRoad[] = [
-  { id: "corner-ne", name: "Eastgate Corner", cx: 512, cz: -512, r: 128, a0: -Math.PI / 2, a1: 0, halfW: ROAD_HALF },
-  { id: "corner-se", name: "Southbank Corner", cx: 512, cz: 512, r: 128, a0: 0, a1: Math.PI / 2, halfW: ROAD_HALF },
-  { id: "corner-sw", name: "Stadium Corner", cx: -512, cz: 512, r: 128, a0: Math.PI / 2, a1: Math.PI, halfW: ROAD_HALF },
-  { id: "corner-nw", name: "Foothills Corner", cx: -512, cz: -512, r: 128, a0: Math.PI, a1: (3 * Math.PI) / 2, halfW: ROAD_HALF },
+  { id: "corner-ne", name: "Eastgate Corner", cx: 640, cz: -640, r: 128, a0: -Math.PI / 2, a1: 0, halfW: ROAD_HALF },
+  { id: "corner-se", name: "Southbank Corner", cx: 640, cz: 640, r: 128, a0: 0, a1: Math.PI / 2, halfW: ROAD_HALF },
+  { id: "corner-sw", name: "Stadium Corner", cx: -640, cz: 640, r: 128, a0: Math.PI / 2, a1: Math.PI, halfW: ROAD_HALF },
+  { id: "corner-nw", name: "Foothills Corner", cx: -640, cz: -640, r: 128, a0: Math.PI, a1: (3 * Math.PI) / 2, halfW: ROAD_HALF },
   { id: "maple-crescent", name: "Maple Crescent", cx: 128, cz: -128, r: 320, a0: -Math.PI / 2, a1: 0, halfW: ROAD_HALF },
 ];
 
@@ -1173,6 +1177,7 @@ export function inWaterAt(_x: number, _z: number, _hintY?: number): boolean {
 /* ------------------------------------------------------------------ districts */
 
 export function districtAt(x: number, z: number): string {
+  if (Math.max(Math.abs(x), Math.abs(z)) > 640) return z < -Math.abs(x) ? "Rose Garden" : z > Math.abs(x) ? "Willow Glen" : x > 0 ? "Alum Rock" : "Burbank";
   if (Math.abs(x) <= 192 && Math.abs(z) <= 192) return "Downtown Core";
   if (x >= 256 && z <= -192) return "Neon Heights";
   if (x <= -192 && z >= 448) return "Little Saigon";
@@ -1233,6 +1238,9 @@ export interface Parcel {
   d: number;
   h: number;
   mat: number;
+  /** Houses only: which way the front door looks along z, and where the garage stands. */
+  front?: 1 | -1;
+  garage?: { x: number; z: number; w: number; d: number };
 }
 
 export interface TreeSpot {
@@ -1269,10 +1277,14 @@ export interface BlockPlan {
   parking?: { x1: number; z1: number; x2: number; z2: number };
   bays: ParkingBay[];
   parkedCars: ParkedCarSpot[];
+  /** Houses only: concrete from the garage to the street, fence panels 2.4 m long, and mailboxes. */
+  drives?: { x: number; z: number; w: number; d: number }[];
+  fences?: { x: number; z: number; yaw: number; color: number }[];
+  mailboxes?: { x: number; z: number; yaw: number }[];
 }
 
 const inner = (...keys: string[]) => new Set(keys.map((k) => k.split(",").map((n) => Number(n) + IN).join(",")));
-const PARKS = new Set([...inner("5,7", "6,7", "3,5", "3,9", "11,4", "4,1", "3,3", "10,3", "3,10", "10,10", "-2,5", "15,9", "7,-2", "5,15"), "0,0", "19,0", "0,19", "19,19"]);
+const PARKS = new Set([...inner("5,7", "6,7", "3,5", "3,9", "11,4", "4,1", "3,3", "10,3", "3,10", "10,10", "-2,5", "15,9", "7,-2", "5,15"), "0,0", "23,0", "0,23", "23,23", "2,2", "21,2", "2,21", "21,21"]);
 const RAMP_PARKS = inner("12,5", "0,6");
 const CAMPUS = inner("2,2", "3,2", "3,1");
 const PARKING_BLOCKS = inner("11,3", "12,9", "1,5", "12,3", "8,9", "11,9", "15,2", "-2,12");
@@ -1304,15 +1316,15 @@ export const JUNK_STACKS: { x: number; z: number; yaw: number; n: number }[] = [
 export const HOSPITAL_SPOT = { x: 288, z: 96 };
 
 function insideRing(bx: number, bz: number): boolean {
-  return bx >= 4 && bx <= 15 && bz >= 4 && bz <= 15;
+  return bx >= 6 && bx <= 17 && bz >= 6 && bz <= 17;
 }
 
 /** Tower districts: downtown, Neon Heights in the north-east and Little Saigon in the south-west. */
 const SKYLINE = [
-  { bx: 9.5, bz: 9.5, reach: 4.6, h: 118 },
-  { bx: 15.5, bz: 4, reach: 3.4, h: 104 },
-  { bx: 4, bz: 16.5, reach: 2.8, h: 82 },
-  { bx: 16, bz: 11.5, reach: 2.2, h: 66 },
+  { bx: 11.5, bz: 11.5, reach: 4.6, h: 118 },
+  { bx: 17.5, bz: 6, reach: 3.4, h: 104 },
+  { bx: 6, bz: 18.5, reach: 2.8, h: 82 },
+  { bx: 18, bz: 13.5, reach: 2.2, h: 66 },
 ];
 /** How tall buildings may be on a block, metres: 0 out in the low neighborhoods. */
 export function skylineAt(bx: number, bz: number): number {
@@ -1396,9 +1408,10 @@ function singleKindOf(bx: number, bz: number): BlockKind {
   if (PARKING_BLOCKS.has(k)) return "parking";
   if (PARKS.has(k)) return "park";
   if (CAMPUS.has(k)) return "campus";
+  if (bx < SUBURB || bz < SUBURB || bx >= BLOCKS - SUBURB || bz >= BLOCKS - SUBURB) return "homes";
   if (skylineAt(bx, bz) > 42) return "core";
   if (insideRing(bx, bz) || skylineAt(bx, bz) > 12) return "mid";
-  if (bx >= 14 && bz >= 13) return "industrial";
+  if (bx >= 16 && bz >= 15) return "industrial";
   return "homes";
 }
 
@@ -1492,6 +1505,9 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
   const wz0 = CITY_LINES[bz];
   const cx = wx0 + CHUNK_SIZE / 2;
   const cz = wz0 + CHUNK_SIZE / 2;
+  /** Block numbers as the look of a block knows them, so growing the city redraws nothing. */
+  const kx = bx - SUBURB;
+  const kz = bz - SUBURB;
   const declared = kindOfGroup(group);
   const parcels: Parcel[] = [];
   const trees: TreeSpot[] = [];
@@ -1526,8 +1542,8 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     for (let t = 0; t < 2; t++) {
       const tx = t === 0 ? wx0 + ROAD_HALF + WALK_W + 1.0 : wx0 + CHUNK_SIZE - ROAD_HALF - WALK_W - 1.0;
       const tz = t === 0 ? wz0 + CHUNK_SIZE - ROAD_HALF - WALK_W - 1.0 : wz0 + ROAD_HALF + WALK_W + 1.0;
-      if (hash(7, bx * 7 + t, bz, 341) < chance && !inRampPad(tx, tz, 1) && pointClear(tx, tz, 0.8)) {
-        trees.push({ x: tx, z: tz, scale: 0.55 + hash(7, bx, bz + t, 342) * 0.3, salt: bx + t });
+      if (hash(7, kx * 7 + t, kz, 341) < chance && !inRampPad(tx, tz, 1) && pointClear(tx, tz, 0.8)) {
+        trees.push({ x: tx, z: tz, scale: 0.55 + hash(7, kx, kz + t, 342) * 0.3, salt: bx + t });
       }
     }
   };
@@ -1554,6 +1570,47 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
       add(x0, t, 3);
       add(x1, t, 4);
     }
+  };
+
+  /* Six lots to a block, three facing each street: a house, a garage with a driveway, a lawn
+     with a tree, and fences between the yards. */
+  const drives: NonNullable<BlockPlan["drives"]> = [];
+  const fences: NonNullable<BlockPlan["fences"]> = [];
+  const mailboxes: NonNullable<BlockPlan["mailboxes"]> = [];
+  const buildHomes = () => {
+    const lot = (ax1 - ax0) / 3;
+    const tint = [0xf4f0e6, 0xc9a87a, 0xe6e9ec][Math.floor(hash(7, bx, bz, 401) * 3)];
+    const fence = (x: number, z: number, yaw: number) => {
+      if (rectClear(x, z, 2.4, 2.4, 0.6)) fences.push({ x, z, yaw, color: tint });
+    };
+    for (const face of [-1, 1] as const)
+      for (let i = 0; i < 3; i++) {
+        const lx = ax0 + lot * (i + 0.5);
+        const kerb = face < 0 ? az0 : az1;
+        if (!rectClear(lx, kerb - face * 6, lot - 0.4, 15, 0.8)) continue;
+        const r = hash(7, bx * 9 + i, bz * 11 + face, 402);
+        /* The garage swaps sides from lot to lot. */
+        const hand = hash(7, bx + i, bz * 5 + face, 403) < 0.5 ? -1 : 1;
+        const w = 7.4 + r * 0.9;
+        const d = 8.4 + hash(7, bx + i, bz + face, 404) * 1.6;
+        const hx = lx - hand * 1.9;
+        const hz = kerb - face * (2.6 + d / 2);
+        const garage = { x: lx + hand * 4, z: kerb - face * (4.4 + 3), w: 3.9, d: 6 };
+        parcels.push({ x: hx, z: hz, w, d, h: r < 0.55 ? 3.3 : 6.1, mat: bx * 3 + bz + i * 2 + face, front: face, garage });
+        colliders.push({ x: hx, z: hz, hx: w / 2, hz: d / 2 }, { x: garage.x, z: garage.z, hx: garage.w / 2, hz: garage.d / 2 });
+        const street = face < 0 ? wz0 + ROAD_HALF + WALK_W : wz0 + CHUNK_SIZE - ROAD_HALF - WALK_W;
+        const door = garage.z + (face * garage.d) / 2;
+        drives.push({ x: garage.x, z: (street + door) / 2, w: 3.3, d: Math.abs(door - street) });
+        if (hash(7, bx * 3 + i, bz + face, 405) < 0.5) {
+          const cz = door + face * 2.7;
+          parkedCars.push({ x: garage.x, z: cz, yaw: (face * Math.PI) / 2, color: Math.floor(r * 97) % 8, variant: [0, 1, 5][Math.floor(r * 53) % 3] });
+          colliders.push({ x: garage.x, z: cz, hx: 1.05, hz: 2.2 });
+        }
+        trees.push({ x: lx - hand * 4.6, z: kerb + face * 0.6, scale: 0.55 + r * 0.35, salt: i + bx });
+        mailboxes.push({ x: garage.x - hand * 2.4, z: street + face * (WALK_W - 0.4), yaw: face > 0 ? 0 : Math.PI });
+        for (let k = 0; k < 3; k++) if (i < 2) fence(ax0 + lot * (i + 1), kerb - face * (6.2 + k * 2.4), Math.PI / 2);
+      }
+    for (let x = ax0 + 1.2; x < ax1 - 1; x += 2.42) fence(x, cz, 0);
   };
 
   if (kind === "dirt") {
@@ -1621,7 +1678,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     cells.forEach(([sbx, sbz], ci) => {
       const ccx2 = CITY_LINES[sbx] + 32;
       const ccz2 = CITY_LINES[sbz] + 32;
-      const r = hash(7, sbx * 7 + ci, sbz * 5, 391);
+      const r = hash(7, (sbx - SUBURB) * 7 + ci, (sbz - SUBURB) * 5, 391);
       /* Up to 23 m each way from the middle, but never past the setback on an outer street. */
       const half = 18 + r * 5;
       const x0 = Math.max(ccx2 - half, CITY_LINES[group.bx0] + SETBACK);
@@ -1632,9 +1689,9 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
       if (!fit) return;
       let h: number;
       if (inRing || skylineAt(sbx, sbz) > 12) h = towerHeight(sbx, sbz, r);
-      else if (sbx >= 14 && sbz >= 13) h = 8 + r * 5;
+      else if (sbx >= 16 && sbz >= 15) h = 8 + r * 5;
       else h = 7 + r * 9;
-      parcels.push({ x: fit.x, z: fit.z, w: fit.w, d: fit.d, h, mat: 40 + sbx * 3 + sbz + ci });
+      parcels.push({ x: fit.x, z: fit.z, w: fit.w, d: fit.d, h, mat: 32 + sbx * 3 + sbz + ci });
       colliders.push({ x: fit.x, z: fit.z, hx: fit.w / 2, hz: fit.d / 2 });
     });
     addEdgeTrees(group, 0.5);
@@ -1642,7 +1699,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     for (let sbx = group.bx0; sbx < group.bx1; sbx++) {
       for (let sbz = group.bz0; sbz <= group.bz1; sbz++) {
         const tx = CITY_LINES[sbx + 1];
-        const tz = CITY_LINES[sbz] + 14 + hash(7, sbx, sbz, 397) * 36;
+        const tz = CITY_LINES[sbz] + 14 + hash(7, (sbx - SUBURB), (sbz - SUBURB), 397) * 36;
         if (pointClear(tx, tz, 1.2)) trees.push({ x: tx, z: tz, scale: 0.7, salt: sbx + sbz + 70 });
       }
     }
@@ -1653,8 +1710,8 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     let tries = 0;
     while (placed < total && tries < total * 12) {
       tries += 1;
-      const tx = ax0 + 1.5 + hash(7, bx * 13 + placed + tries, bz, 311) * (ax1 - ax0 - 3);
-      const tz = az0 + 1.5 + hash(7, bx, bz * 17 + placed + tries, 312) * (az1 - az0 - 3);
+      const tx = ax0 + 1.5 + hash(7, kx * 13 + placed + tries, kz, 311) * (ax1 - ax0 - 3);
+      const tz = az0 + 1.5 + hash(7, kx, kz * 17 + placed + tries, 312) * (az1 - az0 - 3);
       if (avoidRamp && inRampPad(tx, tz, 2.5)) continue;
       if (!pointClear(tx, tz, 1.4)) continue;
       let clash = false;
@@ -1662,7 +1719,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
         if (Math.abs(t.x - tx) < 3 && Math.abs(t.z - tz) < 3) clash = true;
       }
       if (clash) continue;
-      trees.push({ x: tx, z: tz, scale: 0.8 + hash(7, bx + placed, bz + tries, 313) * 0.55, salt: placed + tries });
+      trees.push({ x: tx, z: tz, scale: 0.8 + hash(7, kx + placed, kz + tries, 313) * 0.55, salt: placed + tries });
       placed += 1;
     }
   } else if (kind === "tower") {
@@ -1681,8 +1738,8 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     colliders.push({ x: cx, z: cz, hx: 3.2, hz: 3.2 });
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.35;
-      const rad = 14 + hash(7, bx, i, 361) * 8;
-      trees.push({ x: cx + Math.cos(a) * rad, z: cz + Math.sin(a) * rad, scale: 0.85 + hash(7, bx, i, 362) * 0.35, salt: i });
+      const rad = 14 + hash(7, kx, i, 361) * 8;
+      trees.push({ x: cx + Math.cos(a) * rad, z: cz + Math.sin(a) * rad, scale: 0.85 + hash(7, kx, i, 362) * 0.35, salt: i });
     }
     trees.push({ x: cx - 8, z: cz + 5, scale: 0.8, salt: 21 });
     trees.push({ x: cx + 9, z: cz - 6, scale: 0.85, salt: 22 });
@@ -1699,11 +1756,11 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
   } else if (kind === "parking") {
     /* Surface parking lot with a storefront strip along the street-side edge. */
     const storeD = 8.6;
-    const parR = hash(7, bx, bz, 351);
+    const parR = hash(7, kx, kz, 351);
     const pw = ax1 - ax0 - 1.5;
     const ph = 5.2 + parR * 3.6;
     const pz = az0 + storeD / 2;
-    parcels.push({ x: cx, z: pz, w: pw, d: storeD, h: ph, mat: bx * 5 + bz });
+    parcels.push({ x: cx, z: pz, w: pw, d: storeD, h: ph, mat: kx * 5 + kz });
     colliders.push({ x: cx, z: pz, hx: pw / 2, hz: storeD / 2 });
     const lotX0 = ax0 + 1.2;
     const lotX1 = ax1 - 1.2;
@@ -1716,13 +1773,13 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
       const yaw = r % 2 === 0 ? Math.PI / 2 : -Math.PI / 2;
       for (let sx = lotX0 + 2.4; sx <= lotX1 - 2.4; sx += 2.9) {
         bays.push({ x: sx, z: rz, yaw });
-        if (hash(7, bx * 31 + Math.round(sx * 10), bz * 17 + r, 352) < 0.7) {
+        if (hash(7, kx * 31 + Math.round(sx * 10), kz * 17 + r, 352) < 0.7) {
           parkedCars.push({
             x: sx,
             z: rz,
             yaw,
-            color: Math.floor(hash(7, bx + Math.round(sx * 10), bz + r, 353) * 8),
-            variant: Math.floor(hash(7, bx + Math.round(sx * 10), bz * 3 + r, 354) * 7),
+            color: Math.floor(hash(7, kx + Math.round(sx * 10), kz + r, 353) * 8),
+            variant: Math.floor(hash(7, kx + Math.round(sx * 10), kz * 3 + r, 354) * 7),
           });
           colliders.push({ x: sx, z: rz, hx: 1.05, hz: 2.2 });
         }
@@ -1731,17 +1788,10 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     addCornerTrees(0.6);
   } else {
     /* A building block: split the interior into 1, 2 or 4 parcels. */
-    const split = hash(7, bx, bz, 321);
+    const split = hash(7, kx, kz, 321);
     const parts: { x: number; z: number; w: number; d: number }[] = [];
-    if (kind === "homes") {
-      const gap = 4.2;
-      const w = (ax1 - ax0 - gap) / 2;
-      const d = (az1 - az0 - gap) / 2;
-      parts.push({ x: ax0 + w / 2, z: az0 + d / 2, w: w - 1.2, d: d - 1.2 });
-      parts.push({ x: ax1 - w / 2, z: az0 + d / 2, w: w - 1.2, d: d - 1.2 });
-      parts.push({ x: ax0 + w / 2, z: az1 - d / 2, w: w - 1.2, d: d - 1.2 });
-      parts.push({ x: ax1 - w / 2, z: az1 - d / 2, w: w - 1.2, d: d - 1.2 });
-    } else if (kind === "industrial") {
+    if (kind === "homes") buildHomes();
+    else if (kind === "industrial") {
       if (split < 0.5) {
         parts.push({ x: cx, z: cz, w: (ax1 - ax0) * 0.88, d: (az1 - az0) * 0.8 });
       } else {
@@ -1758,7 +1808,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     } else if (split < 0.3) {
       parts.push({ x: cx, z: cz, w: ax1 - ax0 - 1, d: az1 - az0 - 1 });
     } else if (split < 0.72) {
-      if (hash(7, bx, bz, 322) > 0.5) {
+      if (hash(7, kx, kz, 322) > 0.5) {
         const gap = 2.4;
         const w = (ax1 - ax0 - gap) / 2;
         parts.push({ x: ax0 + w / 2, z: cz, w: w - 1, d: az1 - az0 - 1 });
@@ -1779,27 +1829,26 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
       parts.push({ x: ax1 - w / 2, z: az1 - d / 2, w: w - 1.5, d: d - 1.5 });
     }
     parts.forEach((par, pi) => {
-      const shrink = 0.7 + hash(7, bx * 5 + pi, bz * 3, 331) * 0.25;
+      const shrink = 0.7 + hash(7, kx * 5 + pi, kz * 3, 331) * 0.25;
       const w = par.w * shrink;
-      const d = par.d * (0.75 + hash(7, bx + pi, bz * 7, 332) * 0.2);
-      const r = hash(7, bx * 9 + pi, bz * 11, 333);
+      const d = par.d * (0.75 + hash(7, kx + pi, kz * 7, 332) * 0.2);
+      const r = hash(7, kx * 9 + pi, kz * 11, 333);
       let h: number;
       if (kind === "core" || kind === "mid") h = towerHeight(bx, bz, r);
       else if (kind === "campus") h = 9 + r * 7;
-      else if (kind === "homes") h = 4.2 + r * 2.8;
       else h = 7.5 + r * 4.5;
       const fit = fitParcel({ x: par.x, z: par.z, w, d });
       if (!fit) return;
-      parcels.push({ x: fit.x, z: fit.z, w: fit.w, d: fit.d, h, mat: bx * 3 + bz + pi });
+      parcels.push({ x: fit.x, z: fit.z, w: fit.w, d: fit.d, h, mat: kx * 3 + kz + pi });
       colliders.push({ x: fit.x, z: fit.z, hx: fit.w / 2, hz: fit.d / 2 });
     });
     addCornerTrees(kind === "homes" ? 0.4 : 0.55);
     /* Two extra street trees along the block edge so every block has canopy. */
     for (let t = 0; t < 2; t++) {
-      const along = 12 + hash(7, bx * 13 + t, bz, 371) * 40;
-      const west = hash(7, bx, bz * 13 + t, 372) < 0.5;
+      const along = 12 + hash(7, kx * 13 + t, kz, 371) * 40;
+      const west = hash(7, kx, kz * 13 + t, 372) < 0.5;
       const tx = west ? wx0 + ROAD_HALF + WALK_W + 0.7 : wx0 + CHUNK_SIZE - ROAD_HALF - WALK_W - 0.7;
-      trees.push({ x: tx, z: wz0 + along, scale: 0.62 + hash(7, bx + t, bz, 373) * 0.32, salt: t + 40 });
+      trees.push({ x: tx, z: wz0 + along, scale: 0.62 + hash(7, kx + t, kz, 373) * 0.32, salt: t + 40 });
     }
   }
 
@@ -1816,6 +1865,9 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     parking,
     bays,
     parkedCars,
+    drives,
+    fences,
+    mailboxes,
   };
   planCache.set(key, plan);
   return plan;
@@ -1845,10 +1897,10 @@ function buildJunctions(): { signals: Junction[]; stops: Junction[] } {
     sig.add(`${ix},${iz}`);
   };
   /* Downtown and the streets into the tower districts are signalised; the rest are stop signs. */
-  for (let ix = 6; ix <= 14; ix++) for (let iz = 6; iz <= 14; iz++) add(ix, iz);
-  for (let ix = 0; ix < GRID_N; ix++) add(ix, 10);
-  for (const ix of [4, 16]) for (let iz = 2; iz <= 18; iz += 2) add(ix, iz);
-  for (const iz of [4, 16]) for (let ix = 2; ix <= 18; ix += 2) add(ix, iz);
+  for (let ix = 8; ix <= 16; ix++) for (let iz = 8; iz <= 16; iz++) add(ix, iz);
+  for (let ix = 0; ix < GRID_N; ix++) add(ix, 12);
+  for (const ix of [6, 18]) for (let iz = 4; iz <= 20; iz += 2) add(ix, iz);
+  for (const iz of [6, 18]) for (let ix = 4; ix <= 20; ix += 2) add(ix, iz);
   const signals: Junction[] = [];
   const stops: Junction[] = [];
   for (let ix = 0; ix < GRID_N; ix++) {
@@ -2109,9 +2161,14 @@ export interface FreeWorld {
   ram?(id: number, x: number, z: number, dx: number, dz: number, speed: number): boolean;
   /** Take the tree at this spot out of the forest, so it can be drawn snapping in two. */
   fellTree?(o: Obstacle): FelledTree | null;
+  /** The bin, bench, fence or lamp at a point, and taking it off its spot: its shape is handed over. */
+  propAt?(x: number, y: number, z: number, pad: number): StreetProp | null;
+  breakProp?(p: StreetProp): { geo: THREE.BufferGeometry; mat: THREE.Material };
   /** Gold rush: cars and people turn to gold and break when the bike hits them. */
   setGold?(on: boolean): void;
   smash?(id: number, px: number, pz: number): void;
+  /** This driver flashes the high beams. */
+  beam?(id: number): void;
   crush?(px: number, py: number, pz: number, r: number): { x: number; y: number; z: number }[];
   /** Moving traffic near (x, z) for vehicle collisions and deflection. */
   trafficNear(x: number, z: number, r: number): TrafficNear[];

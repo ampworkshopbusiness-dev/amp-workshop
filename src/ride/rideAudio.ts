@@ -23,6 +23,8 @@
 import type { SpinSounds } from "./junkSpin";
 import { getPrefs, subscribe } from "../lib/prefs";
 import { createCityAudio, type CityAudio, type SceneFrame } from "./cityAudio";
+import { playImpact, type Material } from "./impactAudio";
+import type { Genre } from "./score";
 
 export interface RideAudioFrame {
   dt: number;
@@ -49,7 +51,11 @@ export interface RideAudio {
   readonly music: boolean;
   landing(strength: number): void;
   /** One-shot crash impact, separate from the jump-landing thud. */
-  crash(strength: number): void;
+  crash(strength: number, what: Material): void;
+  /** A driver leans on the horn: -1 (left) to 1 (right), metres away. */
+  honk(side: number, gap: number, big: boolean): void;
+  /** Another second held: 0 to 1 of the way up the combo, a step higher every time. */
+  combo(share: number): void;
   /** Coin picked up: two short high notes. */
   chime(): void;
   /** Junkyard spin, boosts and breaking gold. */
@@ -59,6 +65,8 @@ export interface RideAudio {
   setMuted(m: boolean): void;
   dispose(): void;
   readonly muted: boolean;
+  /** A crashed bike dragging along the ground: 0 to 1, every frame. `loose` is sand or grass. */
+  setGrate(level: number, loose: boolean): void;
   /** How many short skid screeches have been triggered (one per trail event). */
   readonly skidStarts: number;
 }
@@ -96,7 +104,7 @@ function audioCtor(): typeof AudioContext | null {
   return w.AudioContext ?? w.webkitAudioContext ?? null;
 }
 
-export function createRideAudio(): RideAudio {
+export function createRideAudio(genre: Genre = "techno"): RideAudio {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noiseBuffer: AudioBuffer | null = null;
@@ -261,7 +269,7 @@ export function createRideAudio(): RideAudio {
       ambLfoGain.connect(ambGain.gain);
       ambLfo.start();
       ambSrc.start();
-      city = createCityAudio(ctx, master, noiseBuffer, music);
+      city = createCityAudio(ctx, master, noiseBuffer, music, genre);
       return true;
     } catch {
       teardown();
@@ -270,6 +278,12 @@ export function createRideAudio(): RideAudio {
   }
 
   function teardown(): void {
+    try {
+      grate?.stop();
+    } catch {
+      /* already stopped */
+    }
+    grate = null;
     city?.dispose();
     city = null;
     const stop = (n: AudioScheduledSourceNode | null) => {
@@ -495,83 +509,68 @@ export function createRideAudio(): RideAudio {
     },
   };
 
-  function crash(strength: number): void {
+  function crash(strength: number, what: Material): void {
     if (disposed || !ctx || !master || !noiseBuffer) return;
     if (!started || paused || muted) return;
-    const amt = clamp(strength, 0.25, 1.4);
-    const c = ctx;
-    const t = c.currentTime;
+    playImpact(ctx, master, noiseBuffer, what, clamp(strength, 0.25, 1.4));
+  }
 
-    /* Low chassis boom. */
-    const boom = c.createOscillator();
-    const bg = c.createGain();
-    boom.type = "sine";
-    boom.frequency.setValueAtTime(96, t);
-    boom.frequency.exponentialRampToValueAtTime(30, t + 0.36);
-    bg.gain.setValueAtTime(0.0001, t);
-    bg.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.62 * amt), t + 0.01);
-    bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.52);
-    boom.connect(bg);
-    bg.connect(master);
-    boom.start(t);
-    boom.stop(t + 0.55);
-    boom.onended = () => {
-      try {
-        boom.disconnect();
-        bg.disconnect();
-      } catch {
-        /* cleaned up */
-      }
-    };
-
-    /* Crunching grit burst (bike and ground). */
-    const src = c.createBufferSource();
-    src.buffer = noiseBuffer;
-    const bp = c.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.setValueAtTime(1400, t);
-    bp.frequency.exponentialRampToValueAtTime(320, t + 0.34);
-    bp.Q.value = 0.7;
-    const ng = c.createGain();
-    ng.gain.setValueAtTime(0.0001, t);
-    ng.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.42 * amt), t + 0.008);
-    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
-    src.connect(bp);
-    bp.connect(ng);
-    ng.connect(master);
-    src.start(t);
-    src.stop(t + 0.45);
-    src.onended = () => {
-      try {
-        src.disconnect();
-        bp.disconnect();
-        ng.disconnect();
-      } catch {
-        /* cleaned up */
-      }
-    };
-
-    /* Short metallic clank. */
-    const clank = c.createOscillator();
-    const cg = c.createGain();
-    clank.type = "triangle";
-    clank.frequency.setValueAtTime(430 + amt * 120, t);
-    clank.frequency.exponentialRampToValueAtTime(160, t + 0.14);
-    cg.gain.setValueAtTime(0.0001, t);
-    cg.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.16 * amt), t + 0.005);
-    cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-    clank.connect(cg);
-    cg.connect(master);
-    clank.start(t);
-    clank.stop(t + 0.22);
-    clank.onended = () => {
-      try {
-        clank.disconnect();
-        cg.disconnect();
-      } catch {
-        /* cleaned up */
-      }
-    };
+  /* Metal over tarmac: a harsh rasp, a high tearing edge and a squeal that wanders with the speed.
+     Made on the first crash and kept. On sand it is only a dull hiss. */
+  let grate: { gain: GainNode; rasp: BiquadFilterNode; edge: GainNode; squeal: OscillatorNode; squealGain: GainNode; stop(): void } | null = null;
+  let grating = false;
+  function setGrate(level: number, loose: boolean): void {
+    const want = clamp(level, 0, 1);
+    if (!want && !grating) return;
+    if (disposed || !ctx || !master || !noiseBuffer) return;
+    if (want && !grate) {
+      const c = ctx;
+      const src = c.createBufferSource();
+      src.buffer = noiseBuffer;
+      src.loop = true;
+      const gain = c.createGain();
+      gain.gain.value = 0;
+      const rasp = c.createBiquadFilter();
+      rasp.type = "bandpass";
+      rasp.Q.value = 1.6;
+      const tear = c.createBiquadFilter();
+      tear.type = "bandpass";
+      tear.frequency.value = 5200;
+      tear.Q.value = 3.5;
+      const edge = c.createGain();
+      const squeal = c.createOscillator();
+      squeal.type = "sawtooth";
+      const thin = c.createBiquadFilter();
+      thin.type = "bandpass";
+      thin.frequency.value = 2400;
+      thin.Q.value = 5;
+      const squealGain = c.createGain();
+      src.connect(rasp).connect(gain);
+      src.connect(tear).connect(edge).connect(gain);
+      squeal.connect(thin).connect(squealGain).connect(gain);
+      gain.connect(master);
+      src.start(0, Math.random());
+      squeal.start();
+      grate = {
+        gain, rasp, edge, squeal, squealGain,
+        stop() {
+          src.stop();
+          squeal.stop();
+          gain.disconnect();
+        },
+      };
+    }
+    if (!grate) return;
+    grating = want > 0;
+    const t = ctx.currentTime;
+    /* Never steady: it catches and skips the way a bar end does. */
+    const catching = 0.55 + Math.random() * 0.45;
+    grate.gain.gain.setTargetAtTime(want ? (0.25 + want * 0.95) * catching * (loose ? 0.6 : 1) : 0, t, want ? 0.02 : 0.07);
+    if (!want) return;
+    grate.rasp.frequency.setTargetAtTime(loose ? 480 + want * 260 : 1050 + want * 1300 + Math.random() * 500, t, 0.03);
+    grate.edge.gain.setTargetAtTime(loose ? 0 : 0.35 + want * 0.5, t, 0.03);
+    grate.squeal.frequency.setTargetAtTime(560 + want * 700 + Math.random() * 180, t, 0.04);
+    grate.squealGain.gain.setTargetAtTime(loose ? 0 : 0.05 + Math.random() * 0.12, t, 0.03);
   }
 
   /* Skid screech: one looped noise source through a band-pass, created on first use.
@@ -768,9 +767,20 @@ export function createRideAudio(): RideAudio {
     },
     landing,
     chime,
+    combo(share) {
+      const f = 440 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.round(clamp(share, 0, 1) * 8)] / 12);
+      note("triangle", f * 1.5, f * 1.5, 0, 0.12, 0.2);
+      note("triangle", f * 2, f * 2, 0.055, 0.24, 0.22);
+      if (share >= 1) for (const [i, k] of [2, 2.5, 3, 4].entries()) note("sine", f * k, f * k, 0.09 + i * 0.045, 0.3, 0.14);
+    },
     fx,
     crash,
+    honk(side, gap, big) {
+      if (disposed || !started || paused || muted || ctx?.state !== "running") return;
+      city?.honk(side, gap, big);
+    },
     setSkid,
+    setGrate,
     setMuted,
     dispose,
     get muted() {

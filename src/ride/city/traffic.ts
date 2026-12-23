@@ -75,6 +75,8 @@ export interface TrafficHandle {
   knock(id: number): void;
   /** The rider hit this car at (x, z) heading (dx, dz): it is shoved, crumples and stops a while. */
   ram(id: number, x: number, z: number, dx: number, dz: number, speed: number): boolean;
+  /** This driver flashes the high beams for a second. */
+  beam(id: number): void;
   /** Take a car off the road here; it comes back somewhere out of sight. */
   smash(id: number, px: number, pz: number): void;
   clear(): void;
@@ -347,6 +349,8 @@ interface Turn {
 
 interface Vehicle {
   id: number;
+  /** High beams flash until then. */
+  beam: number;
   kind: "car" | "cyclist";
   variant?: CarVariant;
   group: THREE.Group;
@@ -462,7 +466,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   const vehicles: Vehicle[] = [];
   let nextId = 1;
   const carPose = { variant: "sedan" as CarVariant, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, paint: new T.Color(), spin: 0 };
-  const carLights = { brake: false, signal: 0, blink: false };
+  const carLights = { brake: false, signal: 0, blink: false, beam: false };
 
   /* Footprint clearance: oriented-box test used for queueing, merges and a hard no-overlap
      constraint on every movement step. Two vehicles keep at least 2 x POSE_MARGIN apart. */
@@ -885,7 +889,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       id: nextId++, kind: "car", variant, group: g, lane: 0, s: 0, next: -1, turn: null,
       sharp: 1, extraLane: 0, speed: 0, baseSpeed: 0, sf: spec.sf * (0.9 + temper * 0.2), length: spec.len, radius: spec.wid / 2,
       halfLen: spec.len / 2, px: 0, pz: 0, py: 0, hx: 1, hz: 0, yaw: 0, spin: 0, parked: false,
-      stopWait: 0, stopCleared: false, trip: 0, picks: 0, down: 0, tilt: 0, stopped: 0,
+      stopWait: 0, stopCleared: false, trip: 0, picks: 0, beam: 0, down: 0, tilt: 0, stopped: 0,
       dwell: 0, served: -1, temper, pull: 0, brakeHold: 0, signal: 0, pitch: 0, paint: new T.Color(paint),
     };
   };
@@ -897,7 +901,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       id: nextId++, kind: "cyclist", group: g, lane: 0, s: 0, next: -1, turn: null, sharp: 1,
       extraLane: CYCLE_LANE, speed: 0, baseSpeed: 4.6, sf: 1, length: 1.8, radius: 0.35, halfLen: 0.9,
       px: 0, pz: 0, py: 0, hx: 1, hz: 0, yaw: 0, spin: 0, parked: false, stopWait: 0, stopCleared: false,
-      trip: 0, picks: 0, down: 0, tilt: 0, stopped: 0,
+      trip: 0, picks: 0, beam: 0, down: 0, tilt: 0, stopped: 0,
       dwell: 0, served: -1, temper: 0.5, pull: 0, brakeHold: 0, signal: 0, pitch: 0,
     };
   };
@@ -1408,6 +1412,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         carPose.paint = v.paint;
         carPose.spin = v.spin % 1000;
         carLights.brake = v.brakeHold > 0;
+        carLights.beam = v.beam > now && ((v.beam - now) * 7) % 1 < 0.6;
         carLights.signal = v.signal;
         carLights.blink = (now * 1.5 + v.id * 0.37) % 1 < 0.5;
         if (v.wreck) {
@@ -1569,6 +1574,11 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     if (v?.kind === "car") relocateVehicle(v, px, pz);
   };
 
+  const beam = (id: number) => {
+    const v = vehicles.find((o) => o.id === id);
+    if (v) v.beam = lastNow + 1;
+  };
+
   const ram = (id: number, x: number, z: number, dx: number, dz: number, speed: number): boolean => {
     const v = vehicles.find((o) => o.id === id);
     if (v?.kind !== "car" || !v.variant || !v.paint) return false;
@@ -1593,5 +1603,5 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     return true;
   };
 
-  return { ram, knock, smash, step, near, shareLayer, counts, setDensity, clear, debug };
+  return { ram, beam, knock, smash, step, near, shareLayer, counts, setDensity, clear, debug };
 }
