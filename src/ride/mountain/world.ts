@@ -237,6 +237,32 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const boughs = own(kit.parts.pine.leaves.clone().scale(1.7, 2.35, 1.7).translate(0, 5.4, 0));
   const lower = own(kit.parts.pine.leaves.clone().rotateY(1.3).scale(1.45, 1.1, 1.45).translate(0, 3.6, 0));
   const trunk = cone([], [0.52, 25], [0, 0, 0]);
+  /* The roadside giants: tiers of long boughs that reach right over the road, cut from the widest
+     rows of the pine. Few big leaves, so a whole avenue of them stays cheap. */
+  const canopy = (() => {
+    const src = kit.parts.pine.leaves;
+    /* Two rows of six boughs, each two triangles. */
+    const corners = 12 * 6;
+    const g = own(new T.BufferGeometry());
+    const tiers = high ? [[8.6, 3.1, 0], [11.4, 3.3, 0.9], [14.6, 2.7, 2.1], [18.2, 2, 3.3]] : [[8.8, 3.3, 0], [13, 3, 0.9]];
+    for (const n of ["position", "normal", "uv", "color"]) {
+      const a = src.getAttribute(n);
+      const data: number[] = [];
+      for (const [y, wide, turn] of tiers) {
+        const [cs, sn] = [Math.cos(turn), Math.sin(turn)];
+        for (let i = 0; i < corners; i++) {
+          const c = Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k));
+          if (n === "position" || n === "normal") {
+            const w = n === "position" ? wide : 1;
+            [c[0], c[1], c[2]] = [(c[0] * cs - c[2] * sn) * w, n === "position" ? y + (c[1] - 1.5) * 1.7 : c[1], (c[0] * sn + c[2] * cs) * w];
+          }
+          data.push(...c);
+        }
+      }
+      g.setAttribute(n, new T.Float32BufferAttribute(data, a.itemSize));
+    }
+    return g;
+  })();
   /* Sword fern: a clump of arching fronds. */
   const fern = (() => {
     const s = new Sheet();
@@ -479,7 +505,11 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const near = trees.filter((t) => t.near && t.kind === "oak" && high);
     stand(near, kit.parts.oak.bark, kit.bark, 1.2);
     stand(near, kit.parts.oak.leaves, kit.leaves, 1.2);
-    const tall = trees.filter((t) => t.kind === "redwood");
+    /* On a phone only the front row gets the long boughs. What stands behind it is plain. */
+    const giants = trees.filter((t) => t.wide && (high || Math.abs(map.locate(t.x, t.z)?.d ?? 99) < 12));
+    stand(giants, trunk, farMat, 1);
+    stand(giants, canopy, kit.leaves, 1);
+    const tall = trees.filter((t) => t.kind === "redwood" && !giants.includes(t));
     const close = tall.filter((t) => t.near && kitTall);
     stand(close, trunk, farMat, 1);
     stand(close, boughs, kit.leaves, 1);
@@ -579,7 +609,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     for (const g of c.geos) g.dispose();
   };
   const last = Math.ceil(map.length / CHUNK) - 1;
-  const AHEAD = high ? 4 : 3;
+  /* The forest closes the view long before the end of what is loaded. */
+  const AHEAD = high ? 4 : 2;
   const REACH = high ? 400 : 290;
   /* A hairpin's other leg can be a long way off by road and still right there through the trees. */
   let beside = new Set<number>();
