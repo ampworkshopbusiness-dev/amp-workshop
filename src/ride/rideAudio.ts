@@ -68,6 +68,8 @@ export interface RideAudio {
   /** Skid trail, every frame: above 0 the tyre screeches, or scrapes on `loose` ground. */
   setSkid(level: number, speed?: number, loose?: boolean): void;
   setMuted(m: boolean): void;
+  /** The game's sound for a video being made, or null when it is off. */
+  capture(): MediaStream | null;
   dispose(): void;
   readonly muted: boolean;
   /** A crashed bike dragging along the ground: 0 to 1, every frame. `loose` is sand or grass. */
@@ -745,6 +747,16 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     setSkid,
     setGrate,
     setMuted,
+    capture() {
+      if (disposed || !ctx || !master || muted || ctx.state !== "running" || targetGain() <= 0) return null;
+      const out = ctx.createMediaStreamDestination();
+      /* The video gets full level, whatever the volume is set to here. */
+      const level = ctx.createGain();
+      level.gain.value = 0.8 / targetGain();
+      master.connect(level).connect(out);
+      out.stream.getAudioTracks()[0]?.addEventListener("ended", () => level.disconnect());
+      return out.stream;
+    },
     dispose,
     get muted() {
       return muted;

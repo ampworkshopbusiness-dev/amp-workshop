@@ -1395,3 +1395,25 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 /* What the weather is like on a map before it is picked. */
 .ride-map .ride-map-sky { color: #ffd166; font-weight: 600; }
 .ride-map .ride-map-sky.is-wet { color: #7fd0ff; }
+
+/* Highlights: the way in, and the controls over a replay. */
+.ride-watch-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; margin: 0 0 14px; border-color: rgba(89, 216, 255, 0.55); background: linear-gradient(90deg, rgba(89, 216, 255, 0.16), rgba(255, 79, 216, 0.16)); }
+.ride-watch-btn i { width: 0; height: 0; border: solid transparent; border-width: 7px 0 7px 11px; border-left-color: #59d8ff; }
+.ride-watch-btn span { color: #b9c7d8; font-weight: 500; }
+.ride-watch { position: absolute; left: 50%; top: 41%; z-index: 4; width: min(330px, calc(100% - 32px)); transform: translateX(-50%); }
+.ride-watch .ride-watch-btn { margin: 0; background-color: rgba(10, 14, 20, 0.9); }
+
+.ride-root[data-replay] > :not(.ride-stage, .ride-replay) { visibility: hidden; }
+.ride-replay { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; justify-content: space-between; padding: max(14px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); pointer-events: none; }
+.ride-replay button, .ride-replay a { pointer-events: auto; }
+.ride-replay-top { display: flex; align-items: center; justify-content: space-between; }
+.ride-replay-top strong { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 10px; background: rgba(10, 14, 20, 0.86); font-size: calc(15px * var(--text-scale)); }
+.ride-replay-top i { width: 9px; height: 9px; border-radius: 50%; background: #ff4fd8; }
+.ride-replay-bar { display: grid; gap: 10px; justify-items: center; }
+.ride-replay-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ride-replay-name { font-size: calc(24px * var(--text-scale)); text-shadow: 0 2px 12px #000; }
+.ride-replay .ride-btn[aria-pressed="true"] { border-color: #59d8ff; color: #59d8ff; }
+.ride-replay .ride-btn:disabled { opacity: 0.55; }
+.ride-replay .ride-btn-go:disabled { opacity: 1; font-variant-numeric: tabular-nums; }
+.ride-replay-file { display: inline-flex; align-items: center; text-decoration: none; }
+.ride-replay-bar p { margin: 0; padding: 7px 12px; border-radius: 8px; background: rgba(10, 14, 20, 0.86); font-size: calc(13px * var(--text-scale)); text-align: center; }
