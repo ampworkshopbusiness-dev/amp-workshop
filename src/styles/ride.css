@@ -1340,7 +1340,10 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
   .ride-lane { padding: 6px 14px 6px 9px; gap: 9px; }
   .ride-lane svg { width: 32px; height: 32px; }
   .ride-lane strong { font-size: calc(21px * var(--text-scale)); }
-  .ride-run { width: min(420px, 48vw); top: max(8px, env(safe-area-inset-top)); }
+  /* No room in the middle: it sits on the left, beside the buttons. The lane sign stays centered on the screen. */
+  .ride-run { --left: max(14px, env(safe-area-inset-left)); left: var(--left); transform: none; width: min(400px, calc(100vw - var(--left) - max(16px, env(safe-area-inset-right)) - 366px)); top: max(8px, env(safe-area-inset-top)); }
+  .ride-run .ride-lane { left: calc(50vw - var(--left)); }
+  .ride-root:has(.ride-run) .ride-build { display: none; }
   .ride-root:has(.ride-run) .ride-mini { top: calc(max(14px, env(safe-area-inset-top)) + 58px); right: 14px; }
 }
 
