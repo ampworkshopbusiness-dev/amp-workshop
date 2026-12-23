@@ -215,3 +215,8 @@ html[data-motion="off"] :is(.gar-panel, .door *) { animation: none; }
 
 /* On a phone the garage keeps its sound button in this corner. */
 @media (max-width: 760px) { .gar .emoto3d-swap { top: 104px; } }
+/* Four tabs between "Leave garage" and "Lab" on a phone. */
+@media (max-width: 480px) {
+  .gar:not(.labx, .au) .gar-tabs { left: 56%; gap: 13px; }
+  .gar:not(.labx, .au) .gar-tabs a { font-size: 16.5px; }
+}

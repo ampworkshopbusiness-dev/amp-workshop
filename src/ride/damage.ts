@@ -227,14 +227,27 @@ export function createDamage(T: Three, scene: THREE.Scene, skip: THREE.Object3D)
     ray.set(from.clone().addScaledVector(dir, -0.8), dir);
     ray.far = 5;
     const roots = scene.children.filter((o) => o !== skip && o !== bits && o.visible);
-    const hit = ray.intersectObjects(roots, true).find((h) => {
+    const solid = ray.intersectObjects(roots, true).filter((h) => {
       const o = h.object as THREE.Mesh;
       const mat = (Array.isArray(o.material) ? o.material[0] : o.material) as THREE.Material | undefined;
       if (!o.isMesh || !h.face || !mat || mat.transparent) return false;
       for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
       return true;
     });
-    if (!hit?.face) return false;
+    /* A window bar or a trim strip is too thin to mark: look just behind it for the wall. */
+    let done = false;
+    for (const hit of solid.slice(0, 4)) {
+      if (hit.distance > solid[0].distance + 0.6) break;
+      const wide = markOn(hit, dir, speed, floor, done);
+      if (wide === null) continue;
+      done = true;
+      if (wide > 0.4) break;
+    }
+    return done;
+  };
+  /** One mark on one face, no bigger than the face. Gives its width, or null when nothing fits there. */
+  const markOn = (hit: THREE.Intersection, dir: THREE.Vector3, speed: number, floor: number, again: boolean): number | null => {
+    if (!hit.face) return null;
     face.copy(hit.face.normal);
     const inst = hit.object as THREE.InstancedMesh;
     if (inst.isInstancedMesh && hit.instanceId !== undefined) {
@@ -243,7 +256,7 @@ export function createDamage(T: Three, scene: THREE.Scene, skip: THREE.Object3D)
     }
     face.applyNormalMatrix(flat.getNormalMatrix(hit.object.matrixWorld)).normalize();
     if (face.dot(dir) > 0) face.negate();
-    if (Math.abs(face.y) > 0.7) return false;
+    if (Math.abs(face.y) > 0.7) return null;
     /* Feel along the face for its edges, so the mark never hangs off a low wall or a thin post. */
     const want = Math.min(4.2, 1.5 + speed * 0.12);
     const side = new T.Vector3(face.z, 0, -face.x).normalize();
@@ -266,8 +279,9 @@ export function createDamage(T: Three, scene: THREE.Scene, skip: THREE.Object3D)
     const [r, l, u] = [run(side, 1, want), run(side, -1, want), run(up, 1, want)];
     const d = Math.min(run(up, -1, want), Math.max(0, hit.point.y - floor));
     const wide = Math.min(want, r + l, u + d) * 0.97;
-    burst(hit.point, face, floor, [0x8d867b, 0x6a655d, 0xb3aca0, 0x4a453f], speed > 11 ? 34 : 18, 1.6 + Math.min(5, speed * 0.2));
-    if (wide < 0.12) return true;
+    if (!again) burst(hit.point, face, floor, [0x8d867b, 0x6a655d, 0xb3aca0, 0x4a453f], speed > 11 ? 34 : 18, 1.6 + Math.min(5, speed * 0.2));
+    if (wide < 0.4 && !again && wide < want * 0.25) return wide;
+    if (wide < 0.12) return wide;
     /* Slide it off the edge and fully onto the face. */
     const shift = (more: number, less: number) => Math.max(wide / 2 - less, Math.min(more - wide / 2, 0));
     const mark = marks.length < MAX_MARKS ? new T.Mesh(card) : marks.shift()!;
@@ -279,7 +293,7 @@ export function createDamage(T: Three, scene: THREE.Scene, skip: THREE.Object3D)
     mark.renderOrder = 2;
     marks.push(mark);
     scene.add(mark);
-    return true;
+    return wide;
   };
 
   interface Felled {

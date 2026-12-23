@@ -31,6 +31,8 @@ export interface Tree {
 
 /** Centre line to the edge of the pavement. */
 export const HALF_WIDTH = 3.8;
+/** Sideways grip on the mountain, m/s²: a bend taken too fast runs wide. */
+export const SIDE_GRIP = 8.6;
 /** Middle of a lane. */
 export const LANE = 1.9;
 /** Gravel beside the pavement. */

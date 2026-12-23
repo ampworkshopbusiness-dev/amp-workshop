@@ -89,7 +89,7 @@ import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBui
 import { copy } from "../data/copy";
 import { createMinimap, type Blip } from "./minimap";
 import { levelBest, noteTry, type LevelBest } from "./mountain/best";
-import { LEVELS, cleanShare, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
+import { SIDE_GRIP, LEVELS, cleanShare, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
 import type { MountainWorld } from "./mountain/world";
 import { MapPicker, type RideMap } from "./MapPicker";
 import { Drawer } from "../components/ui/Drawer";
@@ -1611,7 +1611,7 @@ function Ride({
         const canvas = bigMapRef.current;
         if (!canvas) return;
         const big = createMinimap(canvas, world.sampleMinimap(state.x, state.z, 0), { radius: 1, road: isClimb ? 8 : 15 });
-        const names = isClimb && climbWorld ? climbWorld.map.sides.map((q) => ({ ...climbWorld!.map.pointAt(q.s, 90), text: q.name })) : inTown ? CITY_NAMES.map((l) => ({ x: l.x, z: l.z, text: l.name })) : [];
+        const names = isClimb && climbWorld ? climbWorld.map.sides.filter((q) => !q.name.endsWith("Trail")).map((q) => ({ ...climbWorld!.map.pointAt(q.s, 90), text: q.name })) : inTown ? CITY_NAMES.map((l) => ({ x: l.x, z: l.z, text: l.name })) : [];
         big.full(state, isDrag && foe ? [{ x: -Drag.LANE_X, z: -foe.s, color: "#ff7a6b" }] : blipsNow(), names);
       };
       const runClimb = (dt: number) => {
@@ -2079,7 +2079,7 @@ function Ride({
         const next = stepRide(state, driveInput, specNow, dt, setupNow.id, {
           loose: underfoot === "dirt" || underfoot === "grass",
           /* On the mountain a bend taken too fast runs wide, as it would. */
-          sideMps2: isClimb ? 8.6 : undefined,
+          sideMps2: isClimb ? SIDE_GRIP : undefined,
           grounded: vert.grounded,
         });
         const s = next.speedMps;
@@ -2929,17 +2929,20 @@ function Ride({
         keepBests(tricks.best());
         }
 
+        /* Timed on every map. Sandbox speed or power still shows the clock, but pays nothing. */
+        if (invuln <= 0) {
+          const due = tricks.step(dt, { wheelie: wheeliePitch > 0.3, stoppie: stoppiePitch > 0.2, scrape: scraping }, !modified);
+          if (due) {
+            audio.combo(due.combo / TRICK_MAX);
+            if (due.coins) earnCoins(boosted(due.coins));
+          }
+        }
         if (flow && !modified && invuln <= 0) {
           const held: Move[] = [];
           if (s > 2) {
             /* Wheelies, stoppies and scrapes pay by the second instead: see tricks.ts. */
             if (Math.abs(next.slideRad) > 0.2 && vert.grounded) held.push("slide");
             if (tow > 0.45) held.push("tow");
-          }
-          const due = tricks.step(dt, { wheelie: wheeliePitch > 0.3, stoppie: stoppiePitch > 0.2, scrape: scraping }, !modified);
-          if (due) {
-            audio.combo(due.combo / TRICK_MAX);
-            if (due.coins) earnCoins(boosted(due.coins));
           }
           const paid = flow.step({ dt, speed: s, held });
           if (paid.ride) earnCoins(boosted(paid.ride));

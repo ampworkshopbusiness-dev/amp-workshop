@@ -1297,7 +1297,9 @@
 @media (max-height: 480px) { .ride-root:has(.ride-clock:not([hidden])) .ride-mini { top: calc(max(14px, env(safe-area-inset-top)) + 58px); right: 196px; } .ride-mini.is-town { top: calc(max(14px, env(safe-area-inset-top)) + 112px); } .ride-root .ride-mini { width: 92px; height: 92px; } .ride-root .ride-speed:not([data-view="first"]) { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 8px); } .ride-charge:not([data-view="first"]) { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 68px); } }
 
 /* ---- the mountain: one bar, 0 to 100% ------------------------------------- */
-.ride-run { --at: 0; position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); z-index: 4; width: min(560px, 44vw); transform: translateX(-50%); display: grid; gap: 5px; color: #dfe8f2; font-size: calc(13px * var(--text-scale)); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); pointer-events: none; }
+.ride-run { --at: 0; position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); z-index: 4; width: min(560px, 44vw); transform: translateX(-50%); display: grid; gap: 5px; color: #dfe8f2; font-size: calc(13px * var(--text-scale)); padding: 8px 14px 9px; border-radius: 14px; background: rgba(8, 11, 16, 0.66); pointer-events: none; }
+.ride-root:has(.ride-crash) .ride-run-foot strong { visibility: hidden; }
+.ride-root:has(.ride-run) .ride-crash { margin-top: 74px; }
 .ride-run-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 10px; }
 .ride-run-line > :last-child { text-align: right; }
 .ride-run-line b { color: #ffffff; font-size: calc(20px * var(--text-scale)); font-variant-numeric: tabular-nums; }
@@ -1312,7 +1314,7 @@
 @media (min-width: 821px) and (max-width: 1240px) and (min-height: 481px) { .ride-run { top: calc(max(12px, env(safe-area-inset-top)) + 62px); } }
 @media (pointer: coarse), (max-width: 820px) {
   .ride-run { top: calc(max(12px, env(safe-area-inset-top)) + 58px); width: calc(100vw - 28px); }
-  .ride-root:has(.ride-run) .ride-mini { top: calc(max(14px, env(safe-area-inset-top)) + 150px); }
+  .ride-root:has(.ride-run) .ride-mini { top: calc(max(14px, env(safe-area-inset-top)) + 166px); }
   .ride-root:has(.ride-run) .ride-build { display: none; }
 }
 @media (max-height: 480px) {

@@ -10,6 +10,9 @@ const { earnCoins } = await import("../../src/lib/wallet");
 const { RACE_CHANCES, TIERS } = await import("../../src/config/junkyard");
 const { MYTHIC, partGoal } = await import("../../src/config/parts");
 const { PRIZES, prizesAt, rollPrize } = await import("../../src/lib/junk");
+const { BUILD_DEFAULTS, planBuild } = await import("../../src/lib/buildModel");
+const { mythicControllers, mythicMotors, mythicPacks } = await import("../../src/data/mythics");
+const { rideSpec } = await import("../../src/ride/rideModel");
 let bad = 0;
 const ok = (yes: boolean, what: string) => {
   if (!yes) bad++;
@@ -21,6 +24,15 @@ const owned = () => (JSON.parse(store.get("amp.coins") ?? "{}") as { skins?: str
 ok(LOTS.length === 12 && LOTS.every((l) => l.value > 0) && Object.keys(MYTHIC).length === 12, "twelve lots, all with a value");
 ok(Object.keys(MYTHIC).every((id) => partGoal(id) === Infinity), "no mythic part can be earned any other way");
 ok(PRIZES.every((p) => !(p.id in MYTHIC)), "no mythic part in the spins");
+let sums = true;
+for (const m of mythicMotors)
+  for (const c of mythicControllers)
+    for (const b of mythicPacks) {
+      const choices = { ...BUILD_DEFAULTS, motorId: m.id, controllerId: c.id, batteryId: b.id, series: b.series, ampHours: b.ampHours };
+      const flat = JSON.stringify([planBuild(choices), rideSpec(choices)], (_, v) => (Number.isNaN(v) ? "BAD" : v));
+      if (flat.includes('"BAD"') || rideSpec(choices).topSpeedMph < 60) sums = false;
+    }
+ok(sums, "all 64 mythic builds work out, with no broken numbers");
 const S0 = 5_900_000 - (5_900_000 % 12);
 ok(new Set(Array.from({ length: 12 }, (_, i) => lotOf(S0 + i).part)).size === 12, "every part comes up once an hour");
 

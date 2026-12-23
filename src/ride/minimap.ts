@@ -162,8 +162,14 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
       g.textBaseline = "middle";
       g.lineWidth = 4;
       g.strokeStyle = "rgba(4,7,12,.92)";
+      /* A name is left out where it would run off the edge or land on another one. */
+      const taken: { x: number; y: number; w: number }[] = [];
       for (const n of names) {
-        const [x, y] = put(n.x, n.z);
+        const [spot, y] = put(n.x, n.z);
+        const wide = g.measureText(n.text).width / 2 + 5;
+        const x = Math.min(css.width - wide, Math.max(wide, spot));
+        if (taken.some((q) => Math.abs(q.y - y) < 17 && Math.abs(q.x - x) < q.w + wide)) continue;
+        taken.push({ x, y, w: wide });
         g.strokeText(n.text, x, y);
         g.fillStyle = "#f2f6fb";
         g.fillText(n.text, x, y);

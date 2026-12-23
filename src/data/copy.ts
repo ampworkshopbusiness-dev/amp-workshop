@@ -541,7 +541,7 @@ export const copy = {
         progress: "Progress along the level",
         attempt: "Attempt ",
         bestMark: "Best ",
-        outOfLane: "Out of your lane: time runs double",
+        outOfLane: "Out of lane: 2x time",
         brief: "Stay in the right lane. One crash and you start over.",
         done: "Level complete",
         laneBefore: "In your lane ",
