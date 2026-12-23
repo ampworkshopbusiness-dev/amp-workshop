@@ -561,9 +561,9 @@ export const copy = {
         attempt: "Attempt ",
         bestMark: "Best ",
         where: {
-          out: "Out of lane: 2x time",
-          off: "Off road: 2x time",
-          skipped: "Go back to where you left",
+          out: { title: "Wrong lane", note: "Keep right. The clock runs at double speed." },
+          off: { title: "Off the road", note: "Get back on. The clock runs at double speed." },
+          skipped: { title: "You skipped some road", note: "Go back to where you left it." },
         },
         turnBack: "That's as far as the map goes. Turn back",
         tree: "Hit a tree or a rock",
@@ -2431,6 +2431,8 @@ export const copy = {
     tooMany: "That's a lot of messages in an hour. Try again later.",
     sentTitle: "Sent. I've got it",
     perHour: " an hour",
+    quoted: "Free quote",
+    sceneBrand: "Your brand here",
     pay: {
       title: "Pay for your video call",
       body: "Use this once we've agreed on a time. Choose the number of hours on the next page.",

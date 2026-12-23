@@ -61,6 +61,8 @@ export interface RideAudio {
   combo(share: number): void;
   /** Coin picked up: two short high notes. */
   chime(): void;
+  /** Two short beeps: out of lane. Lower and rougher for off the road. */
+  warn(off: boolean): void;
   /** Junkyard spin, boosts and breaking gold. */
   fx: SpinSounds & { power(): void; smash(big: boolean): void; grind(): void; whip(): void };
   /** Skid trail, every frame: above 0 the tyre screeches, or scrapes on `loose` ground. */
@@ -724,6 +726,10 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     },
     landing,
     chime,
+    warn(off) {
+      const hz = off ? 330 : 620;
+      for (const at of [0, 0.15]) note(off ? "sawtooth" : "square", hz, hz * 0.97, at, 0.11, off ? 0.16 : 0.11);
+    },
     combo(share) {
       const f = 440 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19][Math.round(clamp(share, 0, 1) * 8)] / 12);
       note("triangle", f * 1.5, f * 1.5, 0, 0.12, 0.2);

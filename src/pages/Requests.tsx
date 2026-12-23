@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type CSSProperties, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { RequestScene } from "../components/service/RequestScene";
 import { pageMeta } from "../config/pages";
 import { VIDEO_CALL_CENTS } from "../config/videoCall";
 import { site } from "../data";
@@ -10,6 +11,7 @@ import { useSeo } from "../lib/useSeo";
 type Kind = "video" | "custom" | "sponsor";
 const PRICE = `$${VIDEO_CALL_CENTS / 100}`;
 const KINDS: Kind[] = ["video", "custom", "sponsor"];
+const HUE: Record<Kind, string> = { video: "var(--n-blue)", custom: "var(--n-pink)", sponsor: "var(--n-violet)" };
 
 /**
  * Three ways to hire the shop that are not a normal repair visit: a video call, a custom job
@@ -84,41 +86,39 @@ export function Requests() {
         <p className="t-lead">{c.lede}</p>
       </header>
       {call ? <PayForCall paid={call === "paid"} /> : null}
-      <div className="rq-kinds" role="group" aria-label={c.pickLabel}>
-        {KINDS.map((id, i) => (
-          <button
-            key={id}
-            type="button"
-            className="rq-kind neon neon-tap"
-            style={{ "--hue": `var(--n-${["blue", "pink", "violet"][i]})` } as CSSProperties}
-            aria-pressed={id === kind}
-            onClick={() => {
-              setKind(id);
-              setStatus("idle");
-              setError("");
-            }}
-          >
-            <strong>{c.kinds[id].title}</strong>
-            <span>{c.kinds[id].body}</span>
-            {id === "video" ? (
-              <b>
-                {PRICE}
-                {c.perHour}
-              </b>
-            ) : null}
-          </button>
-        ))}
-      </div>
-      <div className="rq-main">
+      <section className="neon box rq-desk" style={{ "--hue": HUE[kind] } as CSSProperties}>
+        <div className="rq-pick">
+          <RequestScene kind={kind} brand={c.sceneBrand} />
+          <div className="rq-kinds" role="group" aria-label={c.pickLabel}>
+            {KINDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="rq-kind"
+                style={{ "--hue": HUE[id] } as CSSProperties}
+                aria-pressed={id === kind}
+                onClick={() => {
+                  setKind(id);
+                  setStatus("idle");
+                  setError("");
+                }}
+              >
+                <strong>{c.kinds[id].title}</strong>
+                <b>{id === "video" ? `${PRICE}${c.perHour}` : c.quoted}</b>
+                <span>{c.kinds[id].body}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       {status === "sent" ? (
-        <div className="neon box rq-form" role="status">
+        <div className="rq-form" role="status">
           <h2>{c.sentTitle}</h2>
           <p>
             {site.service.replyPromise} {k.next}
           </p>
         </div>
       ) : (
-        <form className="neon box rq-form" onSubmit={submit} noValidate>
+        <form className="rq-form" onSubmit={submit} noValidate>
           <h2>{k.title}</h2>
           <p className="muted">{k.next}</p>
           {field("contact", c.contactLabel, c.contactPlaceholder, 160)}
@@ -148,24 +148,18 @@ export function Requests() {
           </button>
         </form>
       )}
-        <aside className="rq-side">
-          <div className="box">
-            <h2 className="t-h3">{c.nextTitle}</h2>
-            <ol className="steps">
-              {c.steps.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ol>
-            <p className="muted">{site.service.replyPromise}</p>
-          </div>
-          <div className="box">
-            <h2 className="t-h3">{c.repairTitle}</h2>
-            <Link to="/service#service-book" className="btn btn-ghost">
-              {c.repairCta}
-            </Link>
-          </div>
-        </aside>
-      </div>
+      </section>
+      <section className="rq-next">
+        <h2>{c.nextTitle}</h2>
+        <ol className="steps">
+          {c.steps.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ol>
+        <p className="muted">
+          {site.service.replyPromise}. {c.repairTitle} <Link to="/service#service-book">{c.repairCta}</Link>
+        </p>
+      </section>
     </div>
   );
 }

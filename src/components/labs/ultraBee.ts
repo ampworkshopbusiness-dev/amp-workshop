@@ -996,7 +996,7 @@ function mirrorTexture(T: Three): THREE.CanvasTexture {
 
 /** Where the rear fender leaves the seat, and its tip measured from there. */
 export const TAIL_ROOT = [-0.48, 0.86] as const;
-export const TAIL_TIP = [-0.25, 0.02] as const;
+export const TAIL_TIP = [-0.25, 0.083] as const;
 /** The fender is short, so it slides out this much to meet the road in a scrape. */
 export const TAIL_REACH = 2.05;
 /**
@@ -1022,8 +1022,8 @@ function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, st
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const k = clamp((from - x) / (from - end), 0, 1);
-    /* Stretched towards the back, a little narrower there, with the tip bending down over the tire. */
-    pos.setXYZ(i, (k > 0 ? from + (long - from) * k : x) - TAIL_ROOT[0], pos.getY(i) - 0.075 * k * k - TAIL_ROOT[1], pos.getZ(i) * (1 - 0.18 * k));
+    /* Stretched towards the back, a little narrower there, with the tip kept up clear of the tire. */
+    pos.setXYZ(i, (k > 0 ? from + (long - from) * k : x) - TAIL_ROOT[0], pos.getY(i) - 0.012 * k * k - TAIL_ROOT[1], pos.getZ(i) * (1 - 0.18 * k));
   }
   geo.computeVertexNormals();
   target.trackGeometry(geo);
@@ -1049,7 +1049,7 @@ export function tailBend(pitch: number, ground: number, axle = UB_WHEEL_Y): numb
   const long = TAIL_TIP[0] * TAIL_REACH;
   const down = clamp((root - ground) / (FRAME_SCALE * Math.hypot(long, TAIL_TIP[1])), 0, 1);
   const rest = Math.atan2(-TAIL_TIP[1], -long);
-  return clamp(Math.asin(down) - rest - pitch, -0.9, 0.55);
+  return clamp(Math.asin(down) - rest - pitch, -0.9, 0.75);
 }
 
 /** The live speed on the handlebar display. Returns the function that changes the number. */
