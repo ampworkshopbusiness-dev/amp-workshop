@@ -70,6 +70,8 @@ export interface UltraBeeControls {
   setDisplay(mph: number): void;
   /** Bends the rear fender down by this many radians. Negative is pushed up by the road. `reach` 0..1 draws it out to the road. */
   setTail(bend: number, reach: number): void;
+  /** Turns the cranks half way round, 0..1, so the left pedal is the low one. */
+  setPeg(left: number): void;
 }
 
 export interface UltraBeeTarget {
@@ -652,8 +654,23 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     o.position.set(-UB_REAR_X * ring, -UB_WHEEL_Y * ring, 0);
   }
   buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, root, () => rearWheel.rotation.z, slack);
+  let crank: THREE.Group | null = null;
+  /* Where the rider's feet are lowest: a pedal, or a fixed foot peg on a bike without cranks. */
+  const foot = [bb.x + Math.cos(PEDAL_AT) * PEDAL_ARM, bb.y + Math.sin(PEDAL_AT) * PEDAL_ARM];
+  for (const side of [1, -1]) {
+    const spot = new T.Object3D();
+    spot.name = side > 0 ? "ub_peg_right" : "ub_peg_left";
+    spot.position.set(foot[0], foot[1] - 0.01, side * 0.205);
+    root.add(spot);
+    if (isHub) continue;
+    const peg = new T.Group();
+    peg.name = "ub_peg";
+    rbox(T, target, peg, 0.05, 0.018, 0.09, mHardware, foot[0], foot[1], side * 0.162);
+    rbox(T, target, peg, 0.026, 0.13, 0.014, mHardware, foot[0], foot[1] + 0.058, side * 0.114);
+    root.add(peg);
+  }
   if (isHub) {
-    buildCrank(T, target, bb, CHAIN_Z, mDrive, mShaft, mHardware, root);
+    crank = buildCrank(T, target, bb, CHAIN_Z, mDrive, mShaft, mHardware, root);
   } else {
     const spin = new T.Group();
     spin.position.set(drive.x, drive.y, 0);
@@ -900,6 +917,12 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     setTail: (bend, reach) => {
       tail.children[0].scale.x = 1 + (TAIL_REACH - 1) * reach;
       tail.rotation.z = bend;
+    },
+    setPeg: (left) => {
+      if (!crank) return;
+      const a = -Math.PI * left;
+      crank.rotation.z = a;
+      crank.position.set(bb.x - (bb.x * Math.cos(a) - bb.y * Math.sin(a)), bb.y - (bb.x * Math.sin(a) + bb.y * Math.cos(a)), 0);
     },
   });
 }
@@ -1332,6 +1355,10 @@ function buildChain(
   root.add(mesh);
 }
 
+/** The right pedal rests forward and down, on a 165 mm arm. */
+const PEDAL_AT = -0.75;
+const PEDAL_ARM = 0.165;
+
 /** Crank set for a hub-motor build: chainring, spindle, two arms and pedals. */
 function buildCrank(
   T: Three,
@@ -1342,7 +1369,7 @@ function buildCrank(
   mArm: THREE.Material,
   mPedal: THREE.Material,
   root: THREE.Object3D,
-): void {
+): THREE.Group {
   const g = new T.Group();
   g.name = "ub_crank";
   g.userData.part = "wheels";
@@ -1375,7 +1402,7 @@ function buildCrank(
   g.add(spindle);
   /* Crank arms opposite each other, 165 mm, with pedals. */
   for (const side of [1, -1]) {
-    const ang = side > 0 ? -0.75 : Math.PI - 0.75;
+    const ang = side > 0 ? PEDAL_AT : Math.PI + PEDAL_AT;
     const zc = side * 0.125;
     const arm = rbox(T, target, g, 0.165, 0.028, 0.016, mArm, bb.x + Math.cos(ang) * 0.0825, bb.y + Math.sin(ang) * 0.0825, zc);
     arm.rotation.z = ang;
@@ -1384,4 +1411,5 @@ function buildCrank(
     rbox(T, target, g, 0.095, 0.02, 0.075, mPedal, pedX, pedY, zc + side * 0.05);
   }
   root.add(g);
+  return g;
 }

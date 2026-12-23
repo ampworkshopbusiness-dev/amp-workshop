@@ -90,6 +90,7 @@ export interface BuiltBike {
   setSteer(angle: number): void;
   /** Bends the rear fender down, radians. */
   setTail(bend: number, reach: number): void;
+  setPeg(left: number): void;
   /** Rear axle x in canonical units (negative). Ride uses this for its pivot offset. */
   rearAxleX: number;
   frontAxleX: number;
@@ -1020,6 +1021,7 @@ export function buildBikeModel(
       frontSteer.position.y += py;
     },
     setTail: (bend: number, reach: number) => controls?.setTail(bend, reach),
+    setPeg: (left: number) => controls?.setPeg(left),
     /* Tipping onto a different front wheel carries both axles along a little. */
     rearAxleX: rearX * size * Math.cos(root.rotation.z) - (fits ? UB_WHEEL_Y * FRAME_SCALE * Math.sin(root.rotation.z) : 0),
     frontAxleX: frontX * size * Math.cos(root.rotation.z) - (fits ? UB_WHEEL_Y * FRAME_SCALE * Math.sin(root.rotation.z) : 0),

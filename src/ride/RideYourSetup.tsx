@@ -115,6 +115,7 @@ import { createDaily, dailyPlan, dayKey, ALL_DONE, STREAK_MAX, STREAK_STEP, type
 import { GOLD_COINS, POWERS, createPowerups, type Powerups } from "./city/powerups";
 import { FLOW_MAX, createFlow, type Flow, type Move } from "./flow";
 import { createScrape } from "./scrape";
+import { PEG_DOWN, PEG_DRAG, PEG_RISK, TIRE_LIFT, drawnLean, newPeg, pegAngle, pegGap, pegSteer, stepPeg } from "./pegDrag";
 import { TAIL_TIP, tailBend, wheelieLook } from "../components/labs/ultraBee";
 import { createJunkSpin, type JunkSpin } from "./junkSpin";
 import JunkResult from "./JunkResult";
@@ -136,7 +137,7 @@ import { npcBuilds } from "../data/npcBuilds";
 import "../styles/ride.css";
 
 type Three = typeof import("three");
-type CrashKind = "impact" | "car" | "tree" | "boundary" | "water" | "loopout" | "endo" | "wall" | "nosedive" | "flipped" | "hard";
+type CrashKind = "impact" | "car" | "tree" | "boundary" | "water" | "loopout" | "endo" | "wall" | "nosedive" | "flipped" | "hard" | "lowside";
 type TimeOfDay = "night" | "day";
 interface SandboxState {
   /** Game-only top speed override in mph; null follows the saved build. */
@@ -609,6 +610,16 @@ function Ride({
     lastThrottleTap.current = now;
   }, []);
 
+  /* Double-tap steer: the side to drag a peg on, used up by the next physics frame. */
+  const pegAskRef = useRef(0);
+  const lastSteerTap = useRef({ dir: 0, at: 0 });
+  const noteSteerTap = useCallback((dir: number) => {
+    const at = performance.now();
+    const last = lastSteerTap.current;
+    if (last.dir === dir && at - last.at < 260) pegAskRef.current = dir;
+    lastSteerTap.current = { dir, at };
+  }, []);
+
   /* Double-tap brake: the second press raises a pending stoppie request. It is a plain
      flag consumed by the next physics frame, not a timestamp, so a slow frame can never
      drop it. A plain single S press only brakes and never sets this. */
@@ -770,9 +781,11 @@ function Ride({
         keys.down = true;
       } else if (k === "a" || k === "A" || k === "ArrowLeft") {
         e.preventDefault();
+        if (!e.repeat) noteSteerTap(-1);
         keys.left = true;
       } else if (k === "d" || k === "D" || k === "ArrowRight") {
         e.preventDefault();
+        if (!e.repeat) noteSteerTap(1);
         keys.right = true;
       }
     };
@@ -798,7 +811,7 @@ function Ride({
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
-  }, [togglePause, toggleMap, toggleMute, noteThrottleTap, noteBrakeTap, inTown]);
+  }, [togglePause, toggleMap, toggleMute, noteThrottleTap, noteBrakeTap, noteSteerTap, inTown]);
 
   /* Three.js scene: created only when WebGL exists, torn down completely on exit. */
   useEffect(() => {
@@ -1232,6 +1245,10 @@ function Ride({
       /* Style coins, everywhere but the strip. */
       const flow = isDrag ? null : createFlow();
       const scrape = createScrape(T, scene);
+      let peg = newPeg();
+      let crankTurn = 0;
+      const pegAt = new T.Vector3();
+      const pegSpots: Record<string, ReturnType<typeof bikeRoot.getObjectByName>> = {};
       const tailAt = new T.Vector3();
       let scrapeClock = 0;
       let clankClock = 0;
@@ -1390,6 +1407,7 @@ function Ride({
         nosedive: words.crashNose,
         flipped: words.crashFlip,
         hard: words.crashHard,
+        lowside: words.crashLean,
       };
 
       const startCrash = (
@@ -1501,6 +1519,7 @@ function Ride({
         pitchNode.rotation.x = 0;
         tilt.rotation.z = 0;
         tilt.rotation.y = 0;
+        peg = newPeg();
         wheeliePitch = 0;
         tip = { angle: 0, rate: 0 };
         wheelieRate = 0;
@@ -1566,6 +1585,7 @@ function Ride({
         pitchNode.rotation.x = 0;
         tilt.rotation.z = 0;
         tilt.rotation.y = 0;
+        peg = newPeg();
         world.update(x, z, elapsed);
         host.dataset.pos = `${Math.round(x)},${Math.round(z)}`;
         host.dataset.yaw = yaw.toFixed(3);
@@ -2196,9 +2216,26 @@ function Ride({
           driveInput.steer = input.steer / (1 + (state.speedMps / 18) ** 2);
           if (!input.steer) state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw)) * Math.exp(-dt * 2.2);
         }
+        const loose = underfoot === "dirt" || underfoot === "grass";
+        const wetNow = rainRef.current && !sheltered;
+        /* Peg drag: only on hard ground with both wheels down. The strip has no room for it. */
+        peg = stepPeg(peg, {
+          ask: pegAskRef.current, steer: input.steer, speed: state.speedMps,
+          able: !isDrag && !loose && vert.grounded && input.brake < 0.5 && wheeliePitch < 0.12 && stoppiePitch < 0.05,
+          lean: specNow.tread?.[wetNow ? "wet" : "dry"].lean ?? 30,
+        }, dt);
+        /* The ask stands until the lean is under way, so one bump does not cancel it, or until the rider lets go. */
+        if (peg.dig > 0.1 || input.steer !== pegAskRef.current) pegAskRef.current = 0;
+        if (peg.dig >= 1) {
+          startCrash(state.speedMps, peg.dir, "lowside");
+          renderer.render(scene, camera);
+          return;
+        }
+        if (peg.dir) driveInput.steer = pegSteer(peg, input.steer);
         const next = stepRide(state, driveInput, specNow, dt, setupNow.id, {
-          loose: underfoot === "dirt" || underfoot === "grass",
-          wet: rainRef.current && !sheltered,
+          loose,
+          wet: wetNow,
+          tuck: peg.dig,
           /* On the mountain a bend taken too fast runs wide, as it would. */
           sideMps2: isClimb ? SIDE_GRIP : undefined,
           steady: isClimb && underfoot === "road",
@@ -2364,9 +2401,15 @@ function Ride({
           const wEl = wheelieRef.current;
           const wOn = wheeliePitch > 0.05 || wheelieRate > 0.05;
           const sOn = !wOn && stoppiePitch > 0.04;
-          wEl.hidden = !(wOn || sOn);
-          if (wOn || sOn) {
-            if (sOn) {
+          const pOn = !wOn && !sOn && peg.dig > 0.06;
+          wEl.hidden = !(wOn || sOn || pOn);
+          if (wOn || sOn || pOn) {
+            if (pOn) {
+              const zone = peg.dig > PEG_RISK ? "high" : peg.dig >= PEG_DOWN ? "balanced" : "rising";
+              wEl.dataset.zone = zone;
+              if (wheelieFillRef.current) wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, peg.dig).toFixed(3)})`;
+              if (wheelieLabelRef.current) wheelieLabelRef.current.textContent = zone === "high" ? words.peg.risk : zone === "balanced" ? words.peg.down : words.peg.going;
+            } else if (sOn) {
               wEl.dataset.zone = "stoppie";
               if (wheelieFillRef.current) {
                 wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, stoppiePitch / 0.9)).toFixed(3)})`;
@@ -2757,9 +2800,23 @@ function Ride({
         bikeRoot.rotation.set(0, -next.yaw, 0);
         pitchNode.rotation.x =
           wheelieLook(wheelieAngle) - stoppieAngle + tip.angle + Math.atan2(sinkR - sinkF, WHEELBASE);
-        tilt.rotation.z = next.leanRad;
-        /* A leaned tire stands on its shoulder, which is a little higher than its middle. */
-        tilt.position.y = -WHEEL_R + 0.05 * (1 - Math.cos(next.leanRad));
+        const inside = peg.dir || -Math.sign(next.leanRad) || 1;
+        crankTurn += ((inside < 0 && (peg.dir || Math.abs(next.leanRad) > 0.45) ? 1 : 0) - crankTurn) * Math.min(1, dt * 9);
+        built.setPeg(crankTurn);
+        /* The bike model arrives after the first frames, so keep looking until it is there. */
+        const spot = (pegSpots[inside < 0 ? "ub_peg_left" : "ub_peg_right"] ??= bikeRoot.getObjectByName(inside < 0 ? "ub_peg_left" : "ub_peg_right"));
+        let lean = next.leanRad;
+        tilt.position.y = -WHEEL_R + TIRE_LIFT * (1 - Math.cos(lean));
+        if (spot && (peg.dir || Math.abs(lean) > 0.6)) {
+          tilt.updateWorldMatrix(true, true);
+          tilt.worldToLocal(spot.getWorldPosition(pegAt));
+          const [out, up] = [Math.abs(pegAt.x), pegAt.y - sinkR + 0.02];
+          const touch = pegAngle(out, up);
+          lean = drawnLean(lean, peg, touch);
+          /* Past the touch the bike rides up on its peg instead of sinking into the road. */
+          tilt.position.y = -WHEEL_R + TIRE_LIFT * (1 - Math.cos(lean)) + Math.max(0, -pegGap(Math.abs(lean), out, up));
+        }
+        tilt.rotation.z = lean;
         tilt.rotation.y = -next.headingRad * 0.5 - nextSlide * 0.55;
         /* Red on the meter: the fender comes down and drags, and the road sets it alight. */
         const scraping = wheeliePitch > WHEELIE_SCRAPE && vert.grounded && !crashing;
@@ -2778,7 +2835,21 @@ function Ride({
           }
         }
         audio.setGrate(0, false);
-        scrape.step(dt, scraping && tail && s > 2 ? clampNum(0.45 + (wheeliePitch - WHEELIE_SCRAPE) * 4, 0, 1) : 0, tailAt.x, vert.y, tailAt.z, fx, fz, s);
+        const pegging = peg.dig >= PEG_DOWN && !!spot && !scraping && !crashing;
+        if (pegging) {
+          bikeRoot.updateMatrixWorld(true);
+          spot.getWorldPosition(tailAt);
+          state.speedMps = Math.max(0, state.speedMps - PEG_DRAG * dt);
+          jolt = Math.max(jolt, 0.03);
+          scrapeClock -= dt;
+          if (scrapeClock <= 0) {
+            scrapeClock = 0.11;
+            audio.fx.grind();
+          }
+        }
+        const fire = s <= 2 ? 0 : pegging ? clampNum(0.45 + (peg.dig - PEG_DOWN), 0, 1) : scraping && tail ? clampNum(0.45 + (wheeliePitch - WHEELIE_SCRAPE) * 4, 0, 1) : 0;
+        scrape.step(dt, fire, tailAt.x, vert.y, tailAt.z, fx, fz, s);
+        host.dataset.peg = `${peg.dir},${peg.dig.toFixed(2)}`;
         host.dataset.scrape = scraping ? "1" : "0";
         /* A locked wheel does not turn. */
         wheelSpin -= ((burnoutNow ? 36 : skidding ? 0 : s) * dt) / WHEEL_R;
@@ -3116,7 +3187,7 @@ function Ride({
 
         /* Timed on every map. Sandbox speed or power still shows the clock, but pays nothing. */
         if (invuln <= 0) {
-          const due = tricks.step(dt, { wheelie: wheeliePitch > 0.3, stoppie: stoppiePitch > 0.2, scrape: scraping }, !modified);
+          const due = tricks.step(dt, { wheelie: wheeliePitch > 0.3, stoppie: stoppiePitch > 0.2, scrape: scraping, peg: pegging }, !modified);
           if (due) {
             audio.combo(due.combo / TRICK_MAX);
             if (due.coins) earnCoins(boosted(due.coins));
@@ -3126,7 +3197,7 @@ function Ride({
           const held: Move[] = [];
           if (s > 2) {
             /* Wheelies, stoppies and scrapes pay by the second instead: see tricks.ts. */
-            if (Math.abs(next.slideRad) > 0.2 && vert.grounded) held.push("slide");
+            if (Math.abs(next.slideRad) > 0.2 && vert.grounded && !peg.dir) held.push("slide");
             if (tow > 0.45) held.push("tow");
           }
           const paid = flow.step({ dt, speed: s, held });
@@ -3210,7 +3281,7 @@ function Ride({
           hudClock = 0;
           if (missions) {
             const guide = (guideRef.current ??= createGuide());
-            setGuide(guide.step({ mph: state.speedMps * 2.23694, braking: input.brake > 0.1, wheelie: wheelieWasUp, coins: walletRef.current, bag: missions.bag() }));
+            setGuide(guide.step({ mph: state.speedMps * 2.23694, braking: input.brake > 0.1, wheelie: wheelieWasUp, peg: peg.dig >= PEG_DOWN, coins: walletRef.current, bag: missions.bag() }));
             const job = missions.job();
             setHud({
               flow: null,
@@ -3345,6 +3416,7 @@ function Ride({
       touchRef.current[key] = true;
       if (key === "throttle") noteThrottleTap();
       if (key === "brake") noteBrakeTap();
+      if (key === "left" || key === "right") noteSteerTap(key === "left" ? -1 : 1);
     },
     onPointerUp: () => {
       touchRef.current[key] = false;
@@ -4156,6 +4228,7 @@ function Ride({
               <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer</span>
               <span><kbd>W</kbd><kbd>W</kbd> hold: wheelie · brake lowers it</span>
               <span><kbd>S</kbd><kbd>S</kbd> hold while moving: stoppie · ease brake to set down</span>
+              <span><kbd>A</kbd><kbd>A</kbd>/<kbd>D</kbd><kbd>D</kbd> hold: drag a peg · let go to stand up</span>
               <span>Brake + throttle at rest: burnout</span>
               <span>Hard leaned brake at speed: rear slides out · ease brake to recover</span>
               <span><kbd>P</kbd>/<kbd>Esc</kbd> pause · <kbd>C</kbd> camera · <kbd>M</kbd> map · <kbd>N</kbd> mute</span>

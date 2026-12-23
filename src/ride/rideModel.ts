@@ -314,6 +314,8 @@ export interface Grip {
   /** Rain on the road. Loose ground is loose either way. */
   wet?: boolean;
   grounded?: boolean;
+  /** Hanging off to drag a peg, 0..1: the bike comes round a little tighter. */
+  tuck?: number;
   /** Sideways grip in m/s². Leave out for easy handling with no limit. */
   sideMps2?: number;
   /** On a narrow road the back stays closer to in line under the brakes. */
@@ -374,7 +376,7 @@ export function stepRide(
 
   const authority = clamp(speed / 4, 0, 1);
   /* Turn rate eases in with speed and tightens slightly at low speed, like a real bike. */
-  const easy = (2.1 / (1 + speed * 0.035)) * (grip.loose ? (spec.suspension?.hold ?? 1) : 1) * tire.turn;
+  const easy = (2.1 / (1 + speed * 0.035)) * (grip.loose ? (spec.suspension?.hold ?? 1) : 1) * tire.turn * (1 + 0.15 * (grip.tuck ?? 0));
   /* Where the tyres' real limit counts, a corner taken too fast runs wide. */
   const turnRate = grip.sideMps2 ? Math.min(easy, (grip.sideMps2 * tire.turn) / Math.max(1, speed)) : easy;
   /* Brake with the back stepped out and the bike goes where it is pointing, not where it was
