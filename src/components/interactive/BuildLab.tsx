@@ -12,6 +12,7 @@ import {
   stockSprocketId,
   suspensions,
   tireTreads,
+  treadOf,
   treadScores,
   wheelChoices,
   buildEstimates,
@@ -748,6 +749,13 @@ export function BuildLab() {
                 </div>
               );
             })}
+            <p>
+              {p.tread.leanBefore}
+              {treadOf(treadId).grip.dry.lean}
+              {p.tread.leanMiddle}
+              {treadOf(treadId).grip.wet.lean}
+              {p.tread.leanAfter}
+            </p>
             <small>{p.tread.note}</small>
           </div>
           <Pick

@@ -1391,3 +1391,7 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 .ride-brakes[data-zone="hot"] .ride-wheelie-label { color: #ffb23e; }
 .ride-brakes[data-zone="fading"] { border-color: rgba(255, 90, 54, 0.8); box-shadow: 0 0 20px rgba(255, 90, 54, 0.4); }
 .ride-brakes[data-zone="fading"] .ride-wheelie-label { color: #ff8b80; }
+
+/* What the weather is like on a map before it is picked. */
+.ride-map .ride-map-sky { color: #ffd166; font-weight: 600; }
+.ride-map .ride-map-sky.is-wet { color: #7fd0ff; }

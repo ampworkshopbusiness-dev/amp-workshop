@@ -58,6 +58,7 @@ function Doors() {
               <span className="door-text">
                 <strong>{m.title}</strong>
                 <span>{m.body}</span>
+                <span className={m.id === "city" ? "door-sky is-wet" : "door-sky"}>{m.id === "city" ? r.cityWeather : r.raceWeather}</span>
                 <em>{d.rideCta}</em>
               </span>
             </button>

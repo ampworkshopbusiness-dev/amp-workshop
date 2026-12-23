@@ -73,6 +73,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
             </svg>
             <h3>{c.cityTitle}</h3>
             <p>{c.cityBody}</p>
+            <p className="ride-map-sky is-wet">{c.cityWeather}</p>
             <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("city")}>
               {c.cityCta}
             </button>
@@ -84,6 +85,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
             </svg>
             <h3>{c.mountain.title}</h3>
             <p>{c.mountain.body}</p>
+            <p className="ride-map-sky">{c.raceWeather}</p>
             <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("mountain")}>
               {c.mountain.go}
             </button>
@@ -97,6 +99,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
             </svg>
             <h3>{c.dragTitle}</h3>
             <p>{c.dragBody}</p>
+            <p className="ride-map-sky">{c.raceWeather}</p>
             <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("drag")}>
               {c.dragGo}
             </button>
@@ -108,6 +111,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
             </svg>
             <h3>{c.courseTitle}</h3>
             <p>{c.courseBody}</p>
+            <p className="ride-map-sky">{c.raceWeather}</p>
             {account === "in" ? (
               <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("course")}>
                 {c.courseCta}

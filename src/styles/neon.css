@@ -315,3 +315,5 @@ html[data-theme="light"] .qm-drop :is(.qm-drop-title, .qm-drop-fee b) { color: c
   html:not([data-motion="off"], [data-motion="calm"]) .qm-drop { animation: qm-drop 2.6s ease-in-out infinite; }
 }
 @keyframes qm-drop { 50% { box-shadow: 0 0 52px 0 color-mix(in oklab, var(--n-amber) 85%, transparent); } }
+html body .awsh-main .door-text .door-sky { color: #ffd166; font-weight: 600; }
+html body .awsh-main .door-text .door-sky.is-wet { color: #7fd0ff; }

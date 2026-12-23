@@ -551,23 +551,28 @@ function Ride({
     });
   }, []);
 
-  const [rain, setRain] = useState<boolean>(() => {
+  /* Each map remembers its own weather. The city starts wet, everywhere you race starts dry. */
+  const [rainOn, setRainOn] = useState<boolean | null>(null);
+  const stormy = (): boolean => {
     try {
-      return localStorage.getItem("amp.ride.rain") !== "0";
+      const kept = localStorage.getItem(`amp.ride.rain.${map}`);
+      return kept === null ? inTown : kept === "1";
     } catch {
-      return true;
+      return inTown;
     }
-  });
+  };
+  const rain = rainOn ?? stormy();
   const rainRef = useRef(rain);
   rainRef.current = rain;
-  const pickRain = useCallback((on: boolean) => {
-    setRain(on);
+  const pickRain = (on: boolean) => {
+    setRainOn(on);
+    showToast(on ? copy.labs.ride.rainOn : copy.labs.ride.rainOff);
     try {
-      localStorage.setItem("amp.ride.rain", on ? "1" : "0");
+      localStorage.setItem(`amp.ride.rain.${map}`, on ? "1" : "0");
     } catch {
       /* storage blocked: the choice lasts for this ride */
     }
-  }, []);
+  };
 
   useEffect(() => {
     document.documentElement.classList.add("in-ride");
@@ -699,6 +704,10 @@ function Ride({
     toastTimer.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  /* Say why the bike is sliding before the first corner. */
+  useEffect(() => {
+    if (ready && rainRef.current) showToast(copy.labs.ride.rainOn);
+  }, [ready, showToast]);
 
   /* Focus, scroll lock and restore on exit. */
   useEffect(() => {
@@ -2749,6 +2758,8 @@ function Ride({
         pitchNode.rotation.x =
           wheelieLook(wheelieAngle) - stoppieAngle + tip.angle + Math.atan2(sinkR - sinkF, WHEELBASE);
         tilt.rotation.z = next.leanRad;
+        /* A leaned tire stands on its shoulder, which is a little higher than its middle. */
+        tilt.position.y = -WHEEL_R + 0.05 * (1 - Math.cos(next.leanRad));
         tilt.rotation.y = -next.headingRad * 0.5 - nextSlide * 0.55;
         /* Red on the meter: the fender comes down and drags, and the road sets it alight. */
         const scraping = wheeliePitch > WHEELIE_SCRAPE && vert.grounded && !crashing;
@@ -3597,6 +3608,7 @@ function Ride({
                   <option value="clear">{words.options.clear}</option>
                 </select>
               </label>
+              <p className="ride-select-note">{words.options.rainNote}</p>
               <label className="ride-select-row">
                 <span>Time of day</span>
                 <select

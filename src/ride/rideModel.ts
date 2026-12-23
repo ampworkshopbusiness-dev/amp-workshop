@@ -151,6 +151,8 @@ export const BRAKE_INITIAL_SHARE = 0.28;
    before the rear starts to step out. Load is lean angle in radians scaled by load factors,
    so a straight-line stop (lean 0) or a gentle unbraked turn never slides. */
 export const SLIDE_GRIP = 0.42;
+/** Load of a tire leaned as far as its tread goes. */
+const LEAN_LOAD = 0.56;
 export const SLIDE_MAX_RAD = 0.5;
 /** Slide build-up and recovery rates, 1/s. It steps out progressively and hooks up faster. */
 export const SLIDE_BUILD_RATE = 1.8;
@@ -333,7 +335,7 @@ export function stepRide(
   const steer = clamp(input.steer, -1, 1);
   const profile = BRAKE_SETUPS[brakeSetup] ?? BRAKE_SETUPS.balanced;
 
-  const tire = spec.tread?.[grip.loose ? "loose" : grip.wet ? "wet" : "dry"] ?? { turn: 1, hold: 1 };
+  const tire = spec.tread?.[grip.loose ? "loose" : grip.wet ? "wet" : "dry"] ?? { lean: 30, turn: 1, hold: 1 };
 
   const v = state.speedMps;
   const ratio = clamp(v / spec.topSpeedMps, 0, 1);
@@ -385,7 +387,8 @@ export function stepRide(
   const x = state.x + fx * speed * dt;
   const z = state.z + fz * speed * dt;
   /* Lean comes from speed: a small tip at a jog, a proper lean at road speed. */
-  const leanTarget = -steer * authority * (0.24 + 0.32 * Math.min(1, speed / 15)) * tire.turn;
+  const fullLean = (tire.lean * Math.PI) / 180;
+  const leanTarget = -steer * authority * (0.43 + 0.57 * Math.min(1, speed / 12)) * fullLean;
   const lean = state.leanRad + (leanTarget - state.leanRad) * Math.min(1, dt * 8);
 
   /* Locked rear wheel: a hard brake stops the rear tyre turning, so it has no side grip left.
@@ -400,9 +403,9 @@ export function stepRide(
      soon as the load drops. It never crashes the bike. */
   const speedLoad = clamp((speed - 2) / 6, 0, 1);
   const gripLoad = brake * (0.45 + 0.5 * profile.frontShare) + throttle * 0.3 * (1 - brake);
-  const leanLoad = Math.abs(lean) * (1 + gripLoad) * speedLoad;
+  const leanLoad = (Math.abs(lean) / fullLean) * LEAN_LOAD * (1 + gripLoad) * speedLoad;
   /* The extra lean a smoother tread allows is not what makes it slide. Poor grip is. */
-  const over = leanLoad - SLIDE_GRIP * tire.turn * tire.hold;
+  const over = leanLoad - SLIDE_GRIP * tire.hold;
   const prevSlide = state.slideRad ?? 0;
   const leaned = over > 0 ? -Math.sign(lean || -steer) * Math.min(SLIDE_MAX_RAD, over * 1.6 * profile.slide) * (grip.steady ? 0.4 : 1) : 0;
   /* With the wheel locked a slide only comes back by countersteering or letting go. */

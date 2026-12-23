@@ -348,6 +348,15 @@ for (const loose of [false, true]) {
     console.log(`     ${on.padEnd(6)}${rows.map((r, i) => `${ids[i]} lean ${((r.lean * 180) / Math.PI).toFixed(0)} deg, ${r.radius.toFixed(1)} m circle, slides ${r.slide.toFixed(2)}, stops in ${r.stop.toFixed(1)} m`).join(" | ")}`);
   const up = (on: string, by: (r: ReturnType<typeof run>) => number) => table[on].every((r, i) => !i || by(r) > by(table[on][i - 1]));
   ok(up("dry", (r) => r.lean) && up("dry", (r) => -r.radius) && up("dry", (r) => -r.stop), "dry road: the closer to a slick, the more it leans, the tighter it turns and the shorter it stops");
+  ok(up("wet", (r) => r.lean), "rain: a smoother tread still leans further, but less than in the dry");
+  const deep = (treadId: string, wet: boolean) => {
+    let st = { ...M.createRideState(0, 0, 0), speedMps: 18 };
+    const spec = { ...M.rideSpec({ ...BUILD_DEFAULTS, treadId }), topSpeedMps: 30 };
+    for (let i = 0; i < 90; i++) st = M.stepRide({ ...st, speedMps: 18 }, { throttle: 0.2, brake: 0, steer: 1 }, spec, 1 / 60, "balanced", { wet });
+    return Math.round((Math.abs(st.leanRad) * 180) / Math.PI);
+  };
+  const leans = [deep("knobby", false), deep("slick", false), deep("knobby", true), deep("slick", true)];
+  ok(leans.join() === "30,50,28,45", `full lean at road speed: ${leans[0]} to ${leans[1]} degrees dry, ${leans[2]} to ${leans[3]} in the rain`);
   ok(up("loose", (r) => r.radius) && up("loose", (r) => r.stop), "dirt: the more tread, the tighter it turns and the shorter it stops");
   ok(table.wet[3].stop > Math.max(...table.wet.slice(0, 3).map((r) => r.stop)) && table.wet[3].slide > table.wet[1].slide, "wet road: a slick stops longest and slides most");
   ok(Math.abs(table.wet[0].stop / table.dry[0].stop - 1) < 0.08, "the default knobby hardly notices the rain");
