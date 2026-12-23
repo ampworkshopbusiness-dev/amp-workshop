@@ -2,7 +2,7 @@
  * Holding a trick: a timer for each one, the rider's best, and coins that grow by the second.
  * The first second pays one coin, the second pays two, and so on up to TRICK_MAX.
  */
-export type Trick = "wheelie" | "stoppie" | "scrape";
+export type Trick = "wheelie" | "stoppie" | "scrape" | "peg";
 export type TrickBests = Record<Trick, number>;
 export const TRICK_MAX = 8;
 /** A wobble this short does not end the run. */
@@ -17,7 +17,7 @@ export function savedBests(): TrickBests {
     /* A torn record starts over. */
   }
   const n = (v: unknown) => (typeof v === "number" && v > 0 && v < 3600 ? v : 0);
-  return { wheelie: n(raw?.wheelie), stoppie: n(raw?.stoppie), scrape: n(raw?.scrape) };
+  return { wheelie: n(raw?.wheelie), stoppie: n(raw?.stoppie), scrape: n(raw?.scrape), peg: n(raw?.peg) };
 }
 export function keepBests(b: TrickBests): void {
   try {
@@ -28,7 +28,7 @@ export function keepBests(b: TrickBests): void {
 }
 
 export function createTricks(best: TrickBests) {
-  const time: TrickBests = { wheelie: 0, stoppie: 0, scrape: 0 };
+  const time: TrickBests = { wheelie: 0, stoppie: 0, scrape: 0, peg: 0 };
   const start = { ...best };
   let held = 0;
   let idle = 0;
@@ -37,20 +37,20 @@ export function createTricks(best: TrickBests) {
   return {
     /** `up` is what is being held right now. Returns the coins due this frame and the combo step, or null. */
     step(dt: number, up: Record<Trick, boolean>, counts: boolean): { coins: number; combo: number } | null {
-      const now: Trick | null = up.scrape ? "scrape" : up.stoppie ? "stoppie" : up.wheelie ? "wheelie" : null;
+      const now: Trick | null = up.scrape ? "scrape" : up.stoppie ? "stoppie" : up.wheelie ? "wheelie" : up.peg ? "peg" : null;
       if (!now) {
         idle += dt;
         if (idle > GRACE_S) {
           held = earned = 0;
           shown = null;
-          time.wheelie = time.stoppie = time.scrape = 0;
+          time.wheelie = time.stoppie = time.scrape = time.peg = 0;
           Object.assign(start, best);
         }
         return null;
       }
       idle = 0;
       if (shown !== now) shown = now;
-      for (const t of ["wheelie", "stoppie", "scrape"] as const) {
+      for (const t of ["wheelie", "stoppie", "scrape", "peg"] as const) {
         if (up[t]) time[t] += dt;
         if (counts && time[t] > best[t]) best[t] = time[t];
       }

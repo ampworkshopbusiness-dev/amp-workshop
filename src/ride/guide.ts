@@ -1,5 +1,5 @@
 /** The first ride, one small task at a time. No page code here: it only decides what is next. */
-export const GUIDE_STEPS = ["go", "stop", "lift", "coins", "yard"] as const;
+export const GUIDE_STEPS = ["go", "stop", "lift", "coins", "yard", "peg"] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number];
 const KEY = "amp.ride.guide";
 
@@ -7,6 +7,7 @@ export interface GuideNow {
   mph: number;
   braking: boolean;
   wheelie: boolean;
+  peg: boolean;
   coins: number;
   bag: number;
 }
@@ -39,6 +40,7 @@ export function createGuide() {
         go: now.mph > 14,
         stop: fast && now.braking && now.mph < 4,
         lift: now.wheelie,
+        peg: now.peg,
         coins: now.coins > coins,
         yard: now.bag > 0,
       }[GUIDE_STEPS[at]];

@@ -5,6 +5,8 @@ import { FLOW_LINGER_S, FLOW_MAX, createFlow } from "../../src/ride/flow";
 import { NO_STATS, mergeStats, levelOf, worthOf } from "../../src/config/rating";
 import { FRAME_SCALE, TAIL_REACH, TAIL_ROOT, TAIL_TIP, UB_REAR_X, UB_WHEEL_Y, tailBend, wheelieLook } from "../../src/components/labs/ultraBee";
 
+import { PEG_DOWN, drawnLean, newPeg, pegAngle, pegGap, pegSteer, stepPeg } from "../../src/ride/pegDrag";
+
 let bad = 0;
 const ok = (pass: boolean, what: string) => {
   if (!pass) bad++;
@@ -92,6 +94,43 @@ ok(mergeStats({ lapS: 120, topMph: 30 }, { lapS: 100, topMph: 20 }).lapS === 100
     }),
   );
   ok(worst < 0.04, `fender tip stays within ${(worst * 100).toFixed(1)} cm of the road while it scrapes`);
+}
+/* Dragging a peg. */
+{
+  const on = { ask: 0, steer: 1, speed: 15, able: true, lean: 50 };
+  let p = newPeg();
+  for (let i = 0; i < 1200; i++) p = stepPeg(p, on, 1 / 60);
+  ok(p.dig === 0, "holding a normal turn for 20 seconds never drags a peg or falls");
+  const run = (lean: number) => {
+    let q = stepPeg(newPeg(), { ...on, ask: 1, lean }, 1 / 60);
+    let [t, down] = [0, 0];
+    while (q.dig < 1 && t < 9) {
+      q = stepPeg(q, { ...on, lean }, 1 / 60);
+      t += 1 / 60;
+      if (!down && q.dig >= PEG_DOWN) down = t;
+    }
+    return [down, t];
+  };
+  const [slick, knobby] = [run(50), run(28)];
+  ok(slick[1] > knobby[1] && knobby[1] > 1.2, `held on, it falls after ${slick[1].toFixed(1)} s on dry slicks and ${knobby[1].toFixed(1)} s on wet knobbies`);
+  let q = stepPeg(newPeg(), { ...on, ask: 1 }, 1 / 60);
+  let steer = 1;
+  let held = 0;
+  let most = 0;
+  for (let i = 0; i < 1200; i++) {
+    if (q.dig > 0.7) steer = 0;
+    if (q.dig < 0.55) steer = 1;
+    q = stepPeg(q, { ...on, steer }, 1 / 60);
+    if (q.dig >= PEG_DOWN) held += 1 / 60;
+    most = Math.max(most, q.dig);
+  }
+  ok(held > 17 && most < 0.8, `tapping keeps the peg down ${held.toFixed(0)} of 20 seconds without a fall`);
+  ok(pegSteer(q, 0) === 1, "and the bike keeps turning between taps");
+  for (let i = 0; i < 120; i++) q = stepPeg(q, { ...on, steer: 0 }, 1 / 60);
+  ok(q.dir === 0, "letting go stands the bike back up");
+  const touch = pegAngle(0.22, 0.33);
+  ok(Math.abs(pegGap(touch, 0.22, 0.33)) < 0.002, `the peg meets the road at ${((touch * 180) / Math.PI).toFixed(0)} degrees`);
+  ok(drawnLean(-0.87, newPeg(), touch) > -touch && drawnLean(-0.87, { dir: 1, dig: PEG_DOWN }, touch) <= -touch + 1e-6, "a plain full lean stays just clear of it");
 }
 console.log(bad ? `\n${bad} FAILED` : "\nALL OK");
 process.exit(bad ? 1 : 0);
