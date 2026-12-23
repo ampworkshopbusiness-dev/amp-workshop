@@ -10,19 +10,29 @@ export interface CrashGround {
   solid(x: number, z: number, y: number): boolean;
 }
 
+/** One wheel as the crashed bike has it: where its hub is, which way its axle points, and its tyre. */
+export interface CrashWheel {
+  at: THREE.Vector3;
+  axle: THREE.Vector3;
+  radius: number;
+  /** Half the width of the tyre. */
+  half: number;
+}
+
 /**
- * The parts of the bike that hit things, in metres from the rear tyre's contact patch with the
- * front wheel along -z: both tyres, the bars, the seat, the pegs and the battery.
+ * The rest of the bike that hits things, in metres from the rear tyre's contact patch with the
+ * front wheel along -z: the bars, the seat, the pegs and the battery.
  */
-const TOUCH: [number, number, number][] = [
-  [0, 0.02, 0], [0, 0.32, 0.31], [0, 0.63, 0],
-  [0, 0.02, -1.27], [0, 0.32, -1.58], [0, 0.63, -1.27],
+const METAL: [number, number, number][] = [
   [0.36, 1.12, -0.96], [-0.36, 1.12, -0.96],
   [0, 1.02, 0.12], [0, 0.98, -0.5],
   [0.2, 0.32, -0.62], [-0.2, 0.32, -0.62],
 ];
-/** The first six are tyre. Everything after them is metal, which slides further and scrapes. */
-const TYRE = 6;
+/** Points around each tyre that can meet a wall or a kerb. */
+const RIM = 8;
+/** The road is drawn a touch above the height the ride works with. */
+const SKIN = 0.02;
+/** Metal slides further than rubber, and scrapes. */
 const GRIP = { tyre: 0.6, metal: 0.26 };
 const MASS_AT: [number, number, number] = [0, 0.56, -0.63];
 const GRAVITY = 21;
@@ -37,7 +47,14 @@ const STEP = 0.4;
  */
 export function createCrashBody(T: Three, world: CrashGround) {
   const centre = new T.Vector3(...MASS_AT);
-  const parts = TOUCH.map((p) => new T.Vector3(...p).sub(centre));
+  const metal = METAL.map((p) => new T.Vector3(...p).sub(centre));
+  let wheels: CrashWheel[] = [0, -1.27].map((z) => ({ at: new T.Vector3(0, 0.3175, z).sub(centre), axle: new T.Vector3(1, 0, 0), radius: 0.3175, half: 0.045 }));
+  const TYRE = wheels.length * RIM;
+  /** Every part that can meet a wall, from the middle of the bike: the outside of both tyres, then metal. */
+  const parts = [...Array.from({ length: TYRE }, () => new T.Vector3()), ...metal];
+  /** The same for the floor, but with each tyre as a round tube: its core line, and its lowest point. */
+  const cores = Array.from({ length: TYRE }, () => new T.Vector3());
+  const lows = Array.from({ length: TYRE + wheels.length + metal.length }, () => new T.Vector3());
   const pos = new T.Vector3();
   const vel = new T.Vector3();
   const ang = new T.Vector3();
@@ -54,7 +71,37 @@ export function createCrashBody(T: Three, world: CrashGround) {
   let since = 1;
   const rub = { on: false, x: 0, y: 0, z: 0, speed: 0, bang: 0 };
 
-  const reach = () => arms.forEach((a, i) => a.copy(parts[i]).applyQuaternion(quat));
+  const setWheels = (list: CrashWheel[]) => {
+    wheels = list;
+    for (const [w, wheel] of list.entries()) {
+      v.set(0, 1, 0).addScaledVector(wheel.axle, -wheel.axle.y).normalize();
+      n.copy(wheel.axle).cross(v);
+      for (let k = 0; k < RIM; k++) {
+        const a = (k / RIM) * Math.PI * 2;
+        rn.copy(v).multiplyScalar(Math.cos(a)).addScaledVector(n, Math.sin(a));
+        parts[w * RIM + k].copy(wheel.at).addScaledVector(rn, wheel.radius);
+        cores[w * RIM + k].copy(wheel.at).addScaledVector(rn, wheel.radius - wheel.half);
+      }
+    }
+  };
+  setWheels(wheels);
+  const reach = () => {
+    arms.forEach((a, i) => a.copy(parts[i]).applyQuaternion(quat));
+    cores.forEach((c, i) => {
+      lows[i].copy(c).applyQuaternion(quat);
+      lows[i].y -= wheels[Math.floor(i / RIM)].half;
+    });
+    /* The exact lowest point of each tyre, whichever way up it is. */
+    for (const [w, wheel] of wheels.entries()) {
+      n.copy(wheel.axle).applyQuaternion(quat);
+      v.set(0, -1, 0).addScaledVector(n, n.y);
+      const flat = v.length();
+      const low = lows[TYRE + w].copy(wheel.at).applyQuaternion(quat);
+      if (flat > 0.001) low.addScaledVector(v, (wheel.radius - wheel.half) / flat);
+      low.y -= wheel.half;
+    }
+    for (let i = 0; i < metal.length; i++) lows[TYRE + wheels.length + i].copy(arms[TYRE + i]);
+  };
   const blocked = (a: THREE.Vector3): boolean => {
     const [x, y, z] = [pos.x + a.x, pos.y + a.y, pos.z + a.z];
     return world.solid(x, z, y) || world.floor(x, z, pos.y) - y > STEP;
@@ -91,8 +138,13 @@ export function createCrashBody(T: Three, world: CrashGround) {
       root.quaternion.copy(quat);
       root.position.copy(centre).applyQuaternion(quat).negate().add(pos);
     },
-    /** Take over from the ridden bike, backed out of whatever it just hit. `back` is a unit vector. */
-    start(root: THREE.Object3D, back: { x: number; z: number }) {
+    /**
+     * Take over from the ridden bike, backed out of whatever it just hit. `back` is a unit vector.
+     * `at` is the wheels as they are right now, turned bars and squeezed fork included, in the
+     * bike's own space.
+     */
+    start(root: THREE.Object3D, back: { x: number; z: number }, at?: CrashWheel[]) {
+      if (at) setWheels(at.map((w) => ({ ...w, at: w.at.clone().sub(centre) })));
       quat.copy(root.quaternion);
       pos.copy(centre).applyQuaternion(quat).add(root.position);
       reach();
@@ -146,15 +198,16 @@ export function createCrashBody(T: Three, world: CrashGround) {
           vel.y *= -0.2;
         }
         let deep = 0;
-        for (const [i, a] of arms.entries()) {
-          const under = world.floor(pos.x + a.x, pos.z + a.z, pos.y) - (pos.y + a.y);
+        reach();
+        for (const [i, a] of lows.entries()) {
+          const under = world.floor(pos.x + a.x, pos.z + a.z, pos.y) + SKIN - (pos.y + a.y);
           if (under <= 0 || (under > STEP && !stuck)) continue;
           deep = Math.max(deep, under);
-          const metal = i >= TYRE;
+          const hard = i >= TYRE + wheels.length;
           pointSpeed(a);
           rub.bang = Math.max(rub.bang, -v.y);
           const along = Math.hypot(v.x, v.z);
-          if (metal && along > rub.speed) {
+          if (hard && along > rub.speed) {
             touched = true;
             rub.speed = along;
             rub.x = pos.x + a.x;
@@ -162,7 +215,7 @@ export function createCrashBody(T: Three, world: CrashGround) {
             rub.z = pos.z + a.z;
           }
           n.set(0, 1, 0);
-          knock(a, 0.3, metal ? GRIP.metal : GRIP.tyre);
+          knock(a, 0.3, hard ? GRIP.metal : GRIP.tyre);
         }
         pos.y += deep;
         const calm = Math.exp(-h * (deep > 0 ? 2.4 : 0.15));
@@ -180,10 +233,8 @@ export function createCrashBody(T: Three, world: CrashGround) {
     /** How far the worst part is under the floor or inside a wall, for the checks. */
     depth(): number {
       reach();
-      return arms.reduce((m, a) => {
-        const [x, y, z] = [pos.x + a.x, pos.y + a.y, pos.z + a.z];
-        return Math.max(m, world.solid(x, z, y) ? 1 : 0, world.floor(x, z, pos.y) - y);
-      }, 0);
+      const inside = arms.some((a) => world.solid(pos.x + a.x, pos.z + a.z, pos.y + a.y));
+      return lows.reduce((m, a) => Math.max(m, world.floor(pos.x + a.x, pos.z + a.z, pos.y) - pos.y - a.y), inside ? 1 : 0);
     },
   };
 }

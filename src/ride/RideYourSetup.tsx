@@ -50,6 +50,8 @@ import { headlightBeam } from "../data/cosmetics";
 import {
   BRAKE_SETUP_ORDER,
   BRAKE_SETUPS,
+  BRAKE_GLOW,
+  brakeTempF,
   createRideState,
   createVerticalState,
   MPH_TO_MPS,
@@ -97,7 +99,7 @@ import { Board } from "./course/Board";
 import { bestLap, clockOf, keepBest } from "./course/best";
 import { GATES, START, newRun, pointAt, stepRun } from "./course/layout";
 import { driveCourse } from "./course/physics";
-import { createCrashBody } from "./crashBody";
+import { createCrashBody, type CrashWheel } from "./crashBody";
 import { RIVALS, createRivals, knockDown, playerSpot, rivalPose, stepRivals } from "./course/rivals";
 import { createGhost } from "./course/ghost";
 import { createGuide, type GuideStep } from "./guide";
@@ -614,6 +616,7 @@ function Ride({
   /* Balance meter: DOM refs so the 3D loop can update it every frame without a React render. */
   const wheelieRef = useRef<HTMLDivElement | null>(null);
   const wheelieFillRef = useRef<HTMLElement | null>(null);
+  const brakesRef = useRef<HTMLDivElement | null>(null);
   const trickRef = useRef<HTMLDivElement | null>(null);
   const bigMapRef = useRef<HTMLCanvasElement | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
@@ -1417,10 +1420,22 @@ function Ride({
         const chance = Math.sin(elapsed * 13.7 + 3);
         const flip = chance > 0 ? 1 : -1;
         bikeRoot.updateMatrixWorld(true);
-        /* The crash takes over with the lean and pitch the bike had, not standing up straight. */
-        pitchNode.getWorldQuaternion(bikeRoot.quaternion);
+        /* The crash takes over with the lean, slide and pitch the bike had, not standing up straight:
+           all of it moves onto the root, so the drawn bike and the one that hits things are the same. */
+        const held = tilt.matrixWorld.clone();
         pitchNode.rotation.x = 0;
-        bikeBody.start(bikeRoot, { x: -fx, z: -fz });
+        tilt.rotation.set(0, 0, 0);
+        bikeRoot.updateMatrixWorld(true);
+        held.multiply(tilt.matrixWorld.clone().invert()).multiply(bikeRoot.matrixWorld).decompose(bikeRoot.position, bikeRoot.quaternion, bikeRoot.scale);
+        bikeRoot.updateMatrixWorld(true);
+        const flat = bikeRoot.quaternion.clone().invert();
+        const wheelNow = (node: typeof rearWheel, fit: { radius: number; half: number } | undefined, radius: number): CrashWheel => ({
+          at: bikeRoot.worldToLocal(node.getWorldPosition(new T.Vector3())),
+          axle: new T.Vector3(0, 0, 1).applyQuaternion(node.getWorldQuaternion(new T.Quaternion())).applyQuaternion(flat).normalize(),
+          radius: (fit?.radius ?? radius) + 0.004,
+          half: fit?.half ?? 0.045,
+        });
+        bikeBody.start(bikeRoot, { x: -fx, z: -fz }, [wheelNow(rearWheel, built.fits?.rear, WHEEL_R), wheelNow(frontWheel, built.fits?.front, built.frontRadius)]);
         /* The bike goes down but keeps going: it slides on at the speed it had, to the outside of
            the bend. Whatever it hits takes only the part of the speed that points into it. */
         const carry = Math.min(70, Math.max(2.6, state.speedMps));
@@ -1484,6 +1499,8 @@ function Ride({
         stoppieHoldSpeed = 0;
         stoppieDrive = 1;
         state.brakeBuild = 0;
+        /* The rotors cool while the bike lies there. */
+        state.brakeHeat *= 0.5;
         state.coastBlend = 0;
         state.slideRad = 0;
         nextSlide = 0;
@@ -1518,6 +1535,7 @@ function Ride({
         state.headingRad = 0;
         state.slideRad = 0;
         state.brakeBuild = 0;
+        state.brakeHeat = 0;
         state.coastBlend = 0;
         state.x = x;
         state.z = z;
@@ -1843,6 +1861,9 @@ function Ride({
           damage: damage.counts,
           strike: lightning.now,
           crash: startCrash,
+          heat: (h: number) => {
+            state.brakeHeat = h;
+          },
           pos: () => ({
             x: state.x,
             z: state.z,
@@ -2153,6 +2174,25 @@ function Ride({
         /* Squeeze the silver levers on the real bike with the brake input. */
         built.setBrake(Math.min(1, next.brakeBuild * input.brake));
         built.setDisplay(mphOf(s));
+        /* The end that does more of the braking gets hotter. */
+        const heat = next.brakeHeat;
+        const most = Math.max(setupNow.frontShare, 1 - setupNow.frontShare);
+        built.setHeat(heat * (0.6 + (0.4 * setupNow.frontShare) / most), heat * (0.6 + (0.4 * (1 - setupNow.frontShare)) / most));
+        host.dataset.heat = heat.toFixed(3);
+        const gauge = brakesRef.current;
+        if (gauge) {
+          /* Shown once the brakes are properly warm, and gone when they have cooled right down. */
+          gauge.hidden = heat < (gauge.hidden ? 0.2 : 0.12);
+          if (!gauge.hidden) {
+            const zone = heat > 0.62 ? "fading" : heat > BRAKE_GLOW ? "hot" : "warm";
+            gauge.dataset.zone = zone;
+            const [label, temp, fill] = gauge.querySelectorAll<HTMLElement>("[data-b]");
+            const words = copy.labs.ride.brakes;
+            if (label.textContent !== words[zone]) label.textContent = words[zone];
+            temp.textContent = `${brakeTempF(heat).toLocaleString("en-US")}\u00b0F`;
+            fill.style.transform = `scaleX(${Math.max(0.02, heat).toFixed(3)})`;
+          }
+        }
 
         /* ---------------- wheelie: double-tap throttle at any speed, then balance.
            The faster the bike goes, the harder it is to hold. A weak build barely lifts. */
@@ -2618,7 +2658,8 @@ function Ride({
         const skidTrail = skidding || burnoutNow || slideSkid > 0;
         const skidStrength = burnoutNow ? 0.8 : skidding ? Math.min(1, 0.45 + s / 22) : slideSkid;
         /* Rubber screeches on pavement; on sand and grass it only hisses. */
-        audio.setSkid(skidTrail ? skidStrength * (surface === "road" ? 1 : 0.25) : 0);
+        const lock = skidding && !slideSkid ? clampNum((next.brakeBuild - 0.3) / 0.4, 0, 1) : 1;
+        audio.setSkid(skidTrail ? skidStrength * lock : 0, burnoutNow ? 14 : s, surface === "dirt" || surface === "grass");
         host.dataset.skid = skidTrail ? "1" : "0";
         host.dataset.skidAudioStarts = String(audio.skidStarts);
         host.dataset.skids = String(skidUsed);
@@ -2856,6 +2897,7 @@ function Ride({
           airborne: !vert.grounded,
           paused: false,
           slip: burnoutNow ? 1 : 0,
+          heat: next.brakeHeat,
         });
 
         /* Speed effects: streaks and a small dynamic FOV ease in with speed, and stop
@@ -3728,6 +3770,16 @@ function Ride({
             </span>
             <span className="ride-wheelie-track">
               <i className="ride-wheelie-fill" ref={wheelieFillRef} />
+            </span>
+          </div>
+
+          <div className="ride-wheelie ride-brakes" ref={brakesRef} hidden aria-hidden="true">
+            <span className="ride-wheelie-label">
+              <span data-b="label" />
+              <b data-b="temp" />
+            </span>
+            <span className="ride-wheelie-track">
+              <i className="ride-wheelie-fill" data-b="fill" />
             </span>
           </div>
 
