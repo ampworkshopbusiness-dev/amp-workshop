@@ -19,10 +19,11 @@ export interface Rival {
   lean: number;
   /** Seconds left on the ground after a crash. */
   down: number;
-  /** Where on the lap this racer will slip up: one possible crash, and corners run wide. */
-  crashAt: number | null;
+  /** Where in the race this racer will slip up: crashes, and corners run wide. */
+  crashAt: number[];
   wideAt: number[];
-  /** Lap time once over the line. */
+  /** How far the race is, and its time once there. */
+  goal: number;
   finish: number | null;
 }
 
@@ -49,7 +50,7 @@ const mod = (s: number) => ((s % LAP) + LAP) % LAP;
 const segAt = (s: number) => SEGMENTS.find((g) => s >= g.s0 && s <= g.s0 + g.len) ?? SEGMENTS[0];
 
 /** A fresh field. Everyone makes mistakes: about half of them go down once a lap. */
-export function createRivals(random: () => number = Math.random): Rival[] {
+export function createRivals(random: () => number = Math.random, laps = 1): Rival[] {
   const grid = [...GRID];
   for (let i = grid.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -57,8 +58,9 @@ export function createRivals(random: () => number = Math.random): Rival[] {
   }
   return PACES.map((_, i) => ({
     down: 0,
-    crashAt: random() < 0.5 ? 90 + random() * (LAP - 260) : null,
-    wideAt: [LAP * (0.1 + random() * 0.35), LAP * (0.5 + random() * 0.4)],
+    crashAt: Array.from({ length: laps }, (_, k) => (random() < 0.5 ? k * LAP + 90 + random() * (LAP - 260) : -1)).filter((s) => s > 0),
+    wideAt: Array.from({ length: laps }, (_, k) => [LAP * (k + 0.1 + random() * 0.35), LAP * (k + 0.5 + random() * 0.4)]).flat(),
+    goal: LAP * laps,
     s: grid[i][0],
     d: grid[i][1],
     vd: 0,
@@ -87,8 +89,8 @@ export interface PlayerSpot {
 export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number): void {
   field.forEach((r, i) => {
     const pace = PACES[i];
-    if (r.crashAt !== null && r.s > r.crashAt && r.vert.grounded && r.speed > 6) {
-      r.crashAt = null;
+    if (r.crashAt.length && r.s > r.crashAt[0] && r.vert.grounded && r.speed > 6) {
+      r.crashAt.shift();
       knockDown(r);
     }
     if (r.down > 0) {
@@ -173,7 +175,7 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     }
     const lean = (radiusHere ? -(r.speed ** 2) / (radiusHere * 34) : 0) - r.vd * 0.09;
     r.lean += (Math.max(-0.6, Math.min(0.6, lean)) - r.lean) * Math.min(1, dt * 6);
-    if (r.finish === null && r.s >= LAP) r.finish = time;
+    if (r.finish === null && r.s >= r.goal) r.finish = time;
   });
 }
 
@@ -185,10 +187,11 @@ export function rivalPose(r: Rival): { x: number; y: number; z: number; yaw: num
 }
 
 /** How far round the player is, on the same scale as `Rival.s`. */
-export function playerSpot(x: number, z: number, speed: number, gate: number, done: boolean): PlayerSpot {
+export function playerSpot(x: number, z: number, speed: number, gate: number, done: boolean, lap = 0): PlayerSpot {
   const at = locate(x, z);
   let s = Number.isFinite(at.d) ? at.s : 0;
   if (gate === 0 && s > LAP * 0.6) s -= LAP;
   if (done) s = LAP + Math.min(s, LAP * 0.4);
+  s += lap * LAP;
   return { s, d: Number.isFinite(at.d) ? at.d : 0, speed };
 }

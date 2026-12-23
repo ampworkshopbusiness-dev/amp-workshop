@@ -65,6 +65,8 @@ export interface RideAudio {
   setMuted(m: boolean): void;
   dispose(): void;
   readonly muted: boolean;
+  /** A crashed bike dragging along the ground: 0 to 1, every frame. `loose` is sand or grass. */
+  setGrate(level: number, loose: boolean): void;
   /** How many short skid screeches have been triggered (one per trail event). */
   readonly skidStarts: number;
 }
@@ -276,6 +278,12 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
   }
 
   function teardown(): void {
+    try {
+      grate?.stop();
+    } catch {
+      /* already stopped */
+    }
+    grate = null;
     city?.dispose();
     city = null;
     const stop = (n: AudioScheduledSourceNode | null) => {
@@ -507,6 +515,64 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     playImpact(ctx, master, noiseBuffer, what, clamp(strength, 0.25, 1.4));
   }
 
+  /* Metal over tarmac: a harsh rasp, a high tearing edge and a squeal that wanders with the speed.
+     Made on the first crash and kept. On sand it is only a dull hiss. */
+  let grate: { gain: GainNode; rasp: BiquadFilterNode; edge: GainNode; squeal: OscillatorNode; squealGain: GainNode; stop(): void } | null = null;
+  let grating = false;
+  function setGrate(level: number, loose: boolean): void {
+    const want = clamp(level, 0, 1);
+    if (!want && !grating) return;
+    if (disposed || !ctx || !master || !noiseBuffer) return;
+    if (want && !grate) {
+      const c = ctx;
+      const src = c.createBufferSource();
+      src.buffer = noiseBuffer;
+      src.loop = true;
+      const gain = c.createGain();
+      gain.gain.value = 0;
+      const rasp = c.createBiquadFilter();
+      rasp.type = "bandpass";
+      rasp.Q.value = 1.6;
+      const tear = c.createBiquadFilter();
+      tear.type = "bandpass";
+      tear.frequency.value = 5200;
+      tear.Q.value = 3.5;
+      const edge = c.createGain();
+      const squeal = c.createOscillator();
+      squeal.type = "sawtooth";
+      const thin = c.createBiquadFilter();
+      thin.type = "bandpass";
+      thin.frequency.value = 2400;
+      thin.Q.value = 5;
+      const squealGain = c.createGain();
+      src.connect(rasp).connect(gain);
+      src.connect(tear).connect(edge).connect(gain);
+      squeal.connect(thin).connect(squealGain).connect(gain);
+      gain.connect(master);
+      src.start(0, Math.random());
+      squeal.start();
+      grate = {
+        gain, rasp, edge, squeal, squealGain,
+        stop() {
+          src.stop();
+          squeal.stop();
+          gain.disconnect();
+        },
+      };
+    }
+    if (!grate) return;
+    grating = want > 0;
+    const t = ctx.currentTime;
+    /* Never steady: it catches and skips the way a bar end does. */
+    const catching = 0.55 + Math.random() * 0.45;
+    grate.gain.gain.setTargetAtTime(want ? (0.25 + want * 0.95) * catching * (loose ? 0.6 : 1) : 0, t, want ? 0.02 : 0.07);
+    if (!want) return;
+    grate.rasp.frequency.setTargetAtTime(loose ? 480 + want * 260 : 1050 + want * 1300 + Math.random() * 500, t, 0.03);
+    grate.edge.gain.setTargetAtTime(loose ? 0 : 0.35 + want * 0.5, t, 0.03);
+    grate.squeal.frequency.setTargetAtTime(560 + want * 700 + Math.random() * 180, t, 0.04);
+    grate.squealGain.gain.setTargetAtTime(loose ? 0 : 0.05 + Math.random() * 0.12, t, 0.03);
+  }
+
   /* Skid screech: one looped noise source through a band-pass, created on first use.
      `setSkid(level)` is driven by the skid-trail event: the first frame with a trail
      (level > 0) plays ONE short, subdued burst (peak 0.14, well under the 0.62 crash
@@ -714,6 +780,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       city?.honk(side, gap, big);
     },
     setSkid,
+    setGrate,
     setMuted,
     dispose,
     get muted() {

@@ -158,16 +158,32 @@ for (const u of L.UNDERPASSES) {
     if (body.depth() > 0.3) continue;
     runs++;
     const v = 6 + rand() * 40;
-    const forward = rand() < 0.5 ? 0.6 : -0.18;
-    body.vel.set(fx * v * forward, 3 + rand() * 2.6, fz * v * forward);
-    body.ang.set((rand() - 0.5) * 16, (rand() - 0.5) * 6, (rand() - 0.5) * 16);
-    for (let t = 0; t < 3; t += 1 / 60) {
+    /* The way a crash hands over: most of the speed kept, some of it sideways, and a tumble. */
+    const [keep, side] = [0.85 + rand() * 0.1, (rand() - 0.5) * v * 0.5];
+    body.vel.set(fx * v * keep - fz * side, 1 + rand() * 2.4, fz * v * keep + fx * side);
+    body.ang.set((rand() - 0.5) * 11, (rand() - 0.5) * 6, (rand() - 0.5) * 11);
+    for (let t = 0; t < 3.2; t += 1 / 60) {
       body.step(1 / 60);
       worst = Math.max(worst, body.depth());
     }
     if (body.vel.length() > 2.5) moving++;
   }
   ok(runs > 100 && worst < 0.12 && moving < runs * 0.05, `a crashed bike never goes into a wall or the ground (${runs} crashes, ${worst.toFixed(2)} m at worst, ${moving} still sliding)`);
+}
+/* Down on open road the metal drags along the ground, and it is over before the ride restarts. */
+for (const mph of [15, 28, 45]) {
+  const body = createCrashBody(THREE, { floor: () => 0, solid: () => false });
+  body.start(new THREE.Object3D(), { x: 0, z: 1 });
+  const v = mph * 0.44704;
+  body.vel.set(-v * 0.14, 1 + Math.min(1.6, v * 0.07), -(v * 0.95 + 0.8));
+  body.ang.set(0, -1.6, -4.2);
+  let [drag, last, far] = [0, 0, 0];
+  for (let t = 0; t < 3.2; t += 1 / 60) {
+    body.step(1 / 60);
+    if (body.rub.on && body.rub.speed > 0.7) [drag, last] = [drag + 1 / 60, t];
+    far = -body.pos.z;
+  }
+  ok(drag > 0.5 && body.rub.y < 0.1 && far > v * 0.6, `a crash at ${mph} mph scrapes for ${drag.toFixed(2)} s, the last at ${last.toFixed(2)} s, over ${far.toFixed(1)} m`);
 }
 /* Wheelies. */
 for (const accel of [M.rideSpec(BUILD_DEFAULTS).accelMps2, 6]) {

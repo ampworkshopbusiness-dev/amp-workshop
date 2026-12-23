@@ -1,4 +1,5 @@
 import type { SurfaceKind } from "../city/layout";
+import { growWild } from "./wild";
 
 /**
  * Big Basin Way (Highway 236) from Waterman Gap to the park headquarters, at full size: the road
@@ -25,7 +26,7 @@ export interface Tree {
   /** Size and turn, and what it is. */
   k: number;
   yaw: number;
-  kind: "redwood" | "oak";
+  kind: "redwood" | "oak" | "rock";
   near: boolean;
 }
 
@@ -38,9 +39,13 @@ export const LANE = 1.9;
 /** Gravel beside the pavement. */
 export const SHOULDER = 1.1;
 /** Where the graded roadside has melted into the hill. */
-export const VERGE = 11;
-/** Further from the road than this is off the map. */
-export const LIMIT = 27;
+export const VERGE = 15;
+/** How far off the road the map goes: about 100 m each way. */
+export const LIMIT = 100;
+/** Past either end of the road there is only this much. */
+const PAST_END = 27;
+/** The drawn ground is a mesh of this size, and the bike rides on exactly that mesh. */
+export const GRID = 6;
 export const RAIL_AT = HALF_WIDTH + 0.95;
 export const SECTION = 48;
 const ease = (v: number) => {
@@ -136,7 +141,24 @@ export function readMountain(buffer: ArrayBuffer) {
     }
     return b < 0 ? [project(x, z, a)] : [project(x, z, a), project(x, z, b)];
   };
-  const locate = (x: number, z: number): RoadSpot | null => legs(x, z)[0] ?? null;
+  /** Road points in the squares within `m` metres. */
+  const around = (x: number, z: number, m: number): number[] => {
+    const out: number[] = [];
+    const reach = Math.ceil(m / BOX);
+    for (let p = -reach; p <= reach; p++) for (let q = -reach; q <= reach; q++) out.push(...(boxes.get(boxOf(x + p * BOX, z + q * BOX)) ?? []));
+    return out;
+  };
+  /** The nearest piece of road, up to about 120 m away. */
+  const locate = (x: number, z: number): RoadSpot | null => {
+    const close = legs(x, z)[0];
+    if (close && Math.abs(close.d) <= BOX) return close;
+    let [a, da] = [-1, 1e9];
+    for (const i of around(x, z, LIMIT + 20)) {
+      const d = (X(i) - x) ** 2 + (Z(i) - z) ** 2;
+      if (d < da) [a, da] = [i, d];
+    }
+    return a < 0 ? null : project(x, z, a);
+  };
 
   const raw = (i: number, j: number) => land[Math.min(h - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))] / 10 + low - floor;
   const hill = (x: number, z: number) => {
@@ -144,6 +166,31 @@ export function readMountain(buffer: ArrayBuffer) {
     const [i, j] = [Math.floor(u), Math.floor(v)];
     const [a, b] = [u - i, v - j];
     return (raw(i, j) * (1 - a) + raw(i + 1, j) * a) * (1 - b) + (raw(i, j + 1) * (1 - a) + raw(i + 1, j + 1) * a) * b;
+  };
+  const wild = growWild({ length, pointAt, hill, roadGap: (x, z) => Math.abs(locate(x, z)?.d ?? 99) });
+  /* The land at each corner of the ground mesh, kept because a ride asks for the same few again and again. */
+  const corners = new Map<number, number>();
+  const corner = (i: number, j: number): number => {
+    const key = (i + 32768) * 65536 + j + 32768;
+    let y = corners.get(key);
+    if (y === undefined) {
+      if (corners.size > 60000) corners.clear();
+      corners.set(key, (y = wild.land(i * GRID, j * GRID)));
+    }
+    return y;
+  };
+  /** The ground away from the road, triangle for triangle as it is drawn. */
+  const land2 = (x: number, z: number): number => {
+    const [u, v] = [x / GRID, z / GRID];
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const [a, b] = [u - i, v - j];
+    const [p, q] = [corner(i + 1, j), corner(i, j + 1)];
+    if (a + b <= 1) {
+      const o = corner(i, j);
+      return o + (p - o) * a + (q - o) * b;
+    }
+    const o = corner(i + 1, j + 1);
+    return o + (q - o) * (1 - a) + (p - o) * (1 - b);
   };
   /** Corners lean in, up to 5%. */
   const surfaceAcross = (spot: RoadSpot) => {
@@ -164,9 +211,9 @@ export function readMountain(buffer: ArrayBuffer) {
       weight += k;
       rest *= 1 - k;
     }
-    if (!weight) return hill(x, z);
+    if (!weight) return land2(x, z);
     /* Between two legs, each gets its share and the hill takes what is left. */
-    return (sum / weight) * (1 - rest) + hill(x, z) * rest;
+    return (sum / weight) * (1 - rest) + land2(x, z) * rest;
   };
 
   /* Guard rail where the hill drops away, never across a side road. */
@@ -194,19 +241,20 @@ export function readMountain(buffer: ArrayBuffer) {
     const a = Math.abs(spot.d);
     return a > RAIL_AT - 0.12 - r && a < RAIL_AT + 0.12 + r && railAt(spot.s, spot.d);
   };
-  /** Off the end of the road, or too far down the hill to ride back. */
+  /** Off the end of the road, or further from it than the map goes. */
   const outOfBounds = (x: number, z: number): boolean => {
     const spot = locate(x, z);
-    if (!spot || Math.abs(spot.d) > LIMIT) return true;
+    if (!spot || Math.abs(spot.d) > LIMIT + 8) return true;
     for (const [end, dir] of [[0, -1], [length, 1]] as const) {
       const p = pointAt(end);
-      if (Math.hypot(x - p.x, z - p.z) < LIMIT && ((x - p.x) * Math.sin(p.yaw) - (z - p.z) * Math.cos(p.yaw)) * dir > -1) return true;
+      if (Math.hypot(x - p.x, z - p.z) < PAST_END && ((x - p.x) * Math.sin(p.yaw) - (z - p.z) * Math.cos(p.yaw)) * dir > -1) return true;
     }
     return false;
   };
   const surfaceAt = (x: number, z: number): SurfaceKind => {
     const a = Math.abs(locate(x, z)?.d ?? 99);
-    return a <= HALF_WIDTH + 0.1 ? "road" : a < HALF_WIDTH + SHOULDER + 0.6 ? "dirt" : "grass";
+    if (a <= HALF_WIDTH + 0.1) return "road";
+    return a < HALF_WIDTH + SHOULDER + 0.6 || wild.sandAt(x, z) > 0.5 ? "dirt" : "grass";
   };
 
   /* The forest, worked out one stretch at a time and always the same. */
@@ -224,24 +272,43 @@ export function readMountain(buffer: ArrayBuffer) {
     const out: Tree[] = [];
     /* Oak and redwood mixed on the ridge, then nearly all redwood on the way down into the park. */
     const wet = 0.5 + 0.42 * Math.min(1, (section * SECTION) / length / 0.7);
-    for (let t = 0; t < 46; t++) {
+    for (let t = 0; t < 70; t++) {
       const s = (section + rand()) * SECTION;
       const side = rand() < 0.5 ? -1 : 1;
-      const d = HALF_WIDTH + 3.4 + rand() ** 1.5 * 62;
+      const d = HALF_WIDTH + 3.4 + rand() ** 1.25 * 100;
+      const rock = t % 7 === 3 && d > 9;
       const redwood = rand() < wet;
       const [k, yaw] = [0.7 + rand() * 0.75, rand() * 6.283];
       if (s > length - 4 || s < 4 || sides.some((r) => Math.abs(r.s - s) < 9 && d < 26)) continue;
       if (section < 1 && d < 12) continue;
       const p = pointAt(s, side * d);
       /* Never on the road's other leg. */
-      if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + 2.9)) continue;
-      out.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), k, yaw, kind: redwood ? "redwood" : "oak", near: d < 24 });
+      if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + (rock ? 5 : 2.9)) || wild.bare(p.x, p.z)) continue;
+      out.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), k, yaw, kind: rock ? "rock" : redwood ? "redwood" : "oak", near: d < 24 });
     }
     forest.set(section, out);
-    if (forest.size > 90) forest.delete(forest.keys().next().value as number);
+    if (forest.size > 300) forest.delete(forest.keys().next().value as number);
     return out;
   };
-  const trunkOf = (t: Tree) => (t.kind === "redwood" ? 0.5 * t.k : 0.24 * t.k);
+  const trunkOf = (t: Tree) => (t.kind === "rock" ? 0.85 : t.kind === "redwood" ? 0.5 : 0.24) * t.k;
+  /** Every trunk and boulder that could be within a few metres, whichever stretch of road it belongs to. */
+  const stands = new Map<string, Tree[]>();
+  const PATCH = 16;
+  const standing = (x: number, z: number): Tree[] => {
+    const [i, j] = [Math.floor(x / PATCH), Math.floor(z / PATCH)];
+    const key = `${i},${j}`;
+    let have = stands.get(key);
+    if (!have) {
+      const [cx, cz] = [(i + 0.5) * PATCH, (j + 0.5) * PATCH];
+      const sections = new Set(around(cx, cz, LIMIT + 30).map((k) => Math.floor((k * step) / SECTION)));
+      have = [...sections].flatMap(treesIn).filter((t) => Math.abs(t.x - cx) < PATCH && Math.abs(t.z - cz) < PATCH);
+      if (stands.size > 500) stands.clear();
+      stands.set(key, have);
+    }
+    return have;
+  };
+  /** Stretches of road (`size` metres each) within `m` metres of a point, however far away by road. */
+  const stretchesNear = (x: number, z: number, m: number, size: number) => new Set(around(x, z, m).map((k) => Math.floor((k * step) / size)));
 
   /** A safe speed for the bend at `s`, m/s: what an advisory sign is based on. */
   const bendSpeed = (s: number) => Math.min(20, Math.sqrt(3.1 / Math.max(1e-3, Math.abs(bendAt(s)))));
@@ -255,7 +322,7 @@ export function readMountain(buffer: ArrayBuffer) {
 
   return {
     length, step, count: n, sides, bridges, pointAt, yawAt, bendAt, levelAt, locate, legs, hill, heightAt, railAt, onBridge, collides, outOfBounds, surfaceAt,
-    treesIn, trunkOf, bendSpeed, placeAt, feetAt,
+    treesIn, trunkOf, standing, stretchesNear, wild, inWater: wild.inLake, inCreek: wild.inCreek, bendSpeed, placeAt, feetAt,
     bounds: { minX: x0, maxX: x0 + w * cell, minZ: z0, maxZ: z0 + h * cell },
   };
 }
@@ -263,8 +330,8 @@ export type Mountain = ReturnType<typeof readMountain>;
 export const MOUNTAIN_FILE = "/ride/big-basin.bin";
 
 /**
- * Levels: real stretches of the road, each ridden start to finish without a mistake. Any crash, or
- * a wheel off the road, sends the rider back to 0%.
+ * Levels: real stretches of the road, each ridden start to finish without a crash. The land beside
+ * it is open to ride, but only the road counts: progress stops while the bike is off it.
  */
 export const LEVELS = ["gap", "switchbacks", "china", "drop", "full"] as const;
 export type LevelId = (typeof LEVELS)[number];
@@ -274,8 +341,10 @@ export const spanOf = (id: LevelId) => SPAN[id];
 export function startOf(m: Mountain, id: LevelId) {
   return m.pointAt(SPAN[id][0], LANE);
 }
-/** Far enough off the pavement that the run is over. */
+/** Off the pavement and its gravel. */
 export const OFF_ROAD = HALF_WIDTH + SHOULDER + 0.35;
+/** Coming back onto the road further ahead than this has skipped some of it. */
+const CUT = 30;
 /** The clock runs this many times faster while the bike is out of its lane. */
 export const OUT_OF_LANE = 2;
 
@@ -290,23 +359,30 @@ export interface Run {
   /** 0 to 1 along the level, and the furthest it has been. */
   at: number;
   inLane: boolean;
+  /** Where the bike is, for the bar: in the lane, out of it, off the road, or past a piece it skipped. */
+  where: "lane" | "out" | "off" | "skipped";
+  /** Metres along the road ridden so far. */
+  reach: number;
   topMps: number;
 }
-export const newRun = (level: LevelId): Run => ({ level, phase: "ready", time: 0, ridden: 0, clean: 0, at: 0, inLane: true, topMps: 0 });
-/** The clock starts when the bike does and stops at the arch. "off" means the road was left. */
-export function stepRun(c: Run, m: Mountain, x: number, z: number, speed: number, dt: number): "finish" | "off" | null {
+export const newRun = (level: LevelId): Run => ({ level, phase: "ready", time: 0, ridden: 0, clean: 0, at: 0, inLane: true, where: "lane", reach: SPAN[level][0], topMps: 0 });
+/** The clock starts when the bike does and stops at the arch. */
+export function stepRun(c: Run, m: Mountain, x: number, z: number, speed: number, dt: number): "finish" | null {
   const spot = m.locate(x, z);
   if (c.phase === "ready" && speed > 0.6) c.phase = "run";
   if (!spot || c.phase !== "run") return null;
   const [from, to] = SPAN[c.level];
-  c.at = Math.min(1, Math.max(c.at, (spot.s - from) / (to - from)));
-  c.inLane = spot.d > -0.2 && spot.d < HALF_WIDTH + 0.15;
+  const off = Math.abs(spot.d) > OFF_ROAD;
+  const cut = !off && spot.s > c.reach + CUT;
+  if (!off && !cut) c.reach = Math.max(c.reach, spot.s);
+  c.at = Math.min(1, Math.max(0, (c.reach - from) / (to - from)));
+  c.inLane = spot.d > -0.2 && spot.d < HALF_WIDTH + 0.15 && !cut;
+  c.where = off ? "off" : cut ? "skipped" : c.inLane ? "lane" : "out";
   c.ridden += dt;
   if (c.inLane) c.clean += dt;
   c.time += c.inLane ? dt : dt * OUT_OF_LANE;
   c.topMps = Math.max(c.topMps, speed);
-  if (Math.abs(spot.d) > OFF_ROAD) return "off";
-  if (spot.s < to) return null;
+  if (c.reach < to) return null;
   c.at = 1;
   c.phase = "done";
   return "finish";

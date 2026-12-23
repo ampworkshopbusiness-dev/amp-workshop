@@ -7,7 +7,7 @@ const store = new Map<string, string>();
 Object.assign(globalThis, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } });
 const { LOTS, SLOT_MS, lastResult, lotOf, nextBid, placeBid, saleOf, settleAuction } = await import("../../src/lib/auction");
 const { earnCoins } = await import("../../src/lib/wallet");
-const { RACE_CHANCES, TIERS } = await import("../../src/config/junkyard");
+const { LAP_CHOICES, RACE_CHANCES, TIERS, raceChances } = await import("../../src/config/junkyard");
 const { MYTHIC, partGoal } = await import("../../src/config/parts");
 const { PRIZES, prizesAt, rollPrize } = await import("../../src/lib/junk");
 const { BUILD_DEFAULTS, planBuild } = await import("../../src/lib/buildModel");
@@ -88,6 +88,15 @@ store.delete("amp.auction");
 earnCoins(100 - purse());
 ok(!placeBid(5000, S0 * SLOT_MS + 9000) && purse() === 100, "a bid the purse cannot cover is refused");
 
+for (const place of [1, 2, 3, 4, 5]) {
+  let was = 0;
+  for (const laps of LAP_CHOICES) {
+    const c = raceChances(place, laps);
+    const good = c.rare + c.epic + c.legendary;
+    ok(Math.abs(TIERS.reduce((n, t) => n + c[t.id], 0) - 100) < 1e-6 && Object.values(c).every((v) => v > 0) && good > was, `place ${place}, ${laps} laps: ${TIERS.map((t) => c[t.id].toFixed(1)).join(" / ")}`);
+    was = good;
+  }
+}
 for (const [place, c] of Object.entries(RACE_CHANCES)) ok(Math.abs(TIERS.reduce((n, t) => n + c[t.id], 0) - 100) < 1e-9, `race loot chances for ${place} add up to 100%`);
 const avg = (n: number) => {
   const list = prizesAt(RACE_CHANCES[n as 1]);

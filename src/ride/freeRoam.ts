@@ -35,6 +35,7 @@ import {
   RAMPS,
   ROAD_HALF,
   ROAD_TOP,
+  RAIL_PILLARS,
   SIGNAL_JUNCTIONS,
   SPAWN,
   STADIUM_SPOT,
@@ -87,6 +88,7 @@ import { createCarKit, type CarVariant } from "./city/cars";
 import { createCitySurfaces, FACADE_CELLS, type FacadeStyle } from "./city/surfaces";
 import { createTreeKit, TREE_KINDS, type TreeKind } from "./trees";
 import { BIKE_SLOTS, createTraffic, PALETTE as CAR_PAINT, signalColors, type TrafficHandle } from "./city/traffic";
+import { createAds } from "./city/ads";
 import { NEON, buildUnderpasses, createNeonSigns, type DowntownKit } from "./city/downtown";
 import { buildTransit, createTrains } from "./city/transit";
 import { createPeople } from "./city/people";
@@ -227,6 +229,10 @@ export function createFreeWorld(
   const neonSigns = createNeonSigns(T);
   ownedWorld.push(neonSigns.texture);
   const neonSignMat = tone(basic(0xffffff, { map: neonSigns.texture, toneMapped: false }), 0xc0c0c8, 0xffffff);
+  const ads = createAds(T, cityTime, high);
+  ownedWorld.push(ads.texture);
+  const adMat = tone(basic(0xffffff, { map: ads.texture, toneMapped: false }), 0xd2d2da, 0xffffff);
+  ads.screen(adMat);
   /* Neon breathes along its length, and a few signs have a bad tube. */
   neonMat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = cityTime;
@@ -389,6 +395,12 @@ export function createFreeWorld(
     g.rotateY(ry);
     g.translate(x, y, z);
     queue(neonSignMat, g);
+  };
+  const adScreen = (tall: boolean, pick: number, w: number, x: number, y: number, z: number, ry: number): void => {
+    const g = ads.card(tall, pick, w, tall ? w * 2 : w / 2, 0.4);
+    g.rotateY(ry);
+    g.translate(x, y, z);
+    queue(adMat, g);
   };
   /** Colored light on the street, only at night. */
   const neonPools: { at: Matrix4; color: number }[] = [];
@@ -1510,6 +1522,24 @@ export function createFreeWorld(
     mats: { bike: bikeLaneMat, road: roadMat, paint: paintMat, yellow: yellowMat, wall: tunnelWallMat, slab: tunnelRoofMat, rim: barrierMat, walk: walkMat, pole: poleMat, hazard: hazardYellow, dark: hazardDark, glass: glassMat, window: winLitMat, accent: towerCrown },
   };
   buildUnderpasses(downtownKit);
+  /* Holograms turning slowly over the middle of town, well above anything that drives. */
+  const holos: THREE.Mesh[] = [];
+  {
+    const holoMat = basic(0xffffff, { map: ads.texture, toneMapped: false, transparent: true, opacity: 0.62, blending: T.AdditiveBlending, depthWrite: false, fog: true });
+    ads.screen(holoMat);
+    const spots = SIGNAL_JUNCTIONS.filter((j) => !RAIL_PILLARS.some((p) => Math.hypot(p.x - j.x, p.z - j.z) < 26))
+      .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))
+      .filter((_, i) => i % 3 === 0)
+      .slice(0, high ? 6 : 4);
+    spots.forEach((j, i) => {
+      const geo = ads.card(true, i, 6.5, 13, 0.05);
+      const mesh = new T.Mesh(geo, holoMat);
+      mesh.position.set(j.x, terrainHeight(j.x, j.z) + 19, j.z);
+      mesh.rotation.y = i * 1.1;
+      ownedWorld.push(geo);
+      holos.push(mesh);
+    });
+  }
   buildTransit(downtownKit);
   const wrecks = buildJunkyard(downtownKit, sandSmoothMat);
   {
@@ -1650,6 +1680,17 @@ export function createFreeWorld(
     ["STUDIO", "#4a3a66"], ["GARAGE", "#43372c"], ["BAKERY", "#7a5a1e"], ["OPTICS", "#2a4a5a"],
   ].map(([text, bg]) => makeSignMat([{ text, size: 78 }], { bg, border: "#f4f7fa" }));
 
+  /** A side of a building that looks onto a road, starting from any of the four. */
+  const streetFace = (x: number, z: number, w: number, d: number, from: number): { nx: number; nz: number; ry: number } | null => {
+    for (let k = 0; k < 4; k++) {
+      const f = (from + k) % 4;
+      const [nx, nz] = f === 0 ? [1, 0] : f === 1 ? [-1, 0] : f === 2 ? [0, 1] : [0, -1];
+      const out = (nx ? w : d) / 2;
+      if ([6, 9, 12, 16].some((q) => surfaceAtPoint(x + nx * (out + q), z + nz * (out + q)) === "road")) return { nx, nz, ry: nx ? (nx * Math.PI) / 2 : nz > 0 ? 0 : Math.PI };
+    }
+    return null;
+  };
+
   const addBuilding = (
     px: number,
     pz: number,
@@ -1755,12 +1796,37 @@ export function createFreeWorld(
         }
       }
       batchBox(towerCrown, 0.5, 0.5, 0.5, px, ty + 9.2, pz);
+      if (kind !== "industrial" && kind !== "campus") {
+        const first = streetFace(px, pz, w, d, Math.floor(pick * 577));
+        /* The big ones advertise on two sides when both can be seen from a road. */
+        const second = first && h > 38 ? streetFace(px, pz, w, d, Math.floor(pick * 577) + 2) : null;
+        const sides = first ? (second && second.ry !== first.ry ? [first, second] : [first]) : [];
+        for (const [n, f] of sides.entries()) {
+          const face = f.nx ? d : w;
+          const out = (f.nx ? w : d) / 2 + 0.75;
+          const tall = h > 38 && (pick > 0.3) !== (n === 1);
+          const aw = tall ? Math.min(face * 0.62, h * 0.24, 13) : Math.min(face * (plan ? 0.6 : 0.92), 21);
+          const ay = tall ? Math.max(8 + aw, Math.min(h * 0.4, 30)) : (plan ? 9.4 : 7.4) + aw / 4;
+          /* A tower leans in as it goes up, so its screen hangs on arms. */
+          if (plan) for (const s of [-0.3, 0.3]) batchBox(poleMat, f.nx ? 3 : 0.24, 0.24, f.nx ? 0.24 : 3, px + f.nx * (out - 1.6) + (f.nx ? 0 : s * aw), y0 + ay, pz + f.nz * (out - 1.6) + (f.nx ? s * aw : 0));
+          adScreen(tall, Math.floor(pick * 311) + n, aw, px + f.nx * out, y0 + ay, pz + f.nz * out, f.ry);
+          neonPool(NEON[Math.floor(pick * 311) % NEON.length], px + f.nx * (out + 5), y0 + 0.2, pz + f.nz * (out + 5), 20);
+        }
+      }
     } else if (h > 9) {
       const n = 1 + Math.floor(hash(seed, Math.round(px), Math.round(pz), 61) * 3);
       for (let k = 0; k < n; k++) {
         const ax = px + (hash(seed, k + Math.round(px), Math.round(pz), 62) - 0.5) * w * 0.55;
         const az = pz + (hash(seed, k, Math.round(px + pz), 63) - 0.5) * d * 0.55;
         batchBox(corniceMats[(mi + k) % corniceMats.length], 1.8, 1.0 + hash(seed, k, Math.round(px), 69) * 0.8, 1.5, ax, y0 + h + 0.9, az);
+      }
+      /* A billboard on legs up on the roof, facing the street. */
+      const f = !homes && kind !== "industrial" && pick > 0.45 ? streetFace(px, pz, w, d, Math.floor(pick * 577)) : null;
+      if (f) {
+        const aw = Math.min((f.nx ? d : w) * 0.9, 12);
+        const [ox, oz] = [f.nx * (w / 2 - 0.9), f.nz * (d / 2 - 0.9)];
+        adScreen(false, Math.floor(pick * 311), aw, px + ox, y0 + h + 1.7 + aw / 4, pz + oz, f.ry);
+        for (const s of [-0.36, 0.36]) batchBox(poleMat, 0.22, 2, 0.22, px + ox + (f.nx ? 0 : s * aw), y0 + h + 0.9, pz + oz + (f.nx ? s * aw : 0));
       }
     }
     if (homes && pick < 0.6) batchBox(brickMat, 0.8, 2.6, 0.8, px + w * 0.22, y0 + h + 1.1, pz - d * 0.18);
@@ -2236,6 +2302,7 @@ export function createFreeWorld(
   instanced(shadeMarks, softMat, flat, 1);
   const poolMat = basic(0x6b5836, { map: surfaces.soft, transparent: true, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const night = new T.Group();
+  for (const m of holos) night.add(m);
   staticRoot.add(night);
   nightOnly.push(night);
   for (const im of instanced(poolMarks, poolMat, flat, 2)) night.add(im);
@@ -2436,6 +2503,7 @@ export function createFreeWorld(
       l.light.position.set(q.at.elements[12], q.at.elements[13] + 3.4, q.at.elements[14]);
       l.light.color.copy(lightAim.setHex(q.color));
     }
+    for (const m of holos) m.rotation.y += dt * 0.35;
     updateSignals(now);
   };
 

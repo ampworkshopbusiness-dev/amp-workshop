@@ -9,6 +9,7 @@
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import * as C from "../../src/ride/course/layout";
 import { createRideState, createVerticalState, rideSpec, stepRide } from "../../src/ride/rideModel";
+import { createRivals, playerSpot, stepRivals } from "../../src/ride/course/rivals";
 import { driveCourse } from "../../src/ride/course/physics";
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -99,5 +100,31 @@ for (const [name, spec] of [["default build", base], ["45 mph build", fast]] as 
     else if (Math.abs(r.time - slow.time) > 1) fail(`${name} depends on the frame rate`);
     if (name === "default build" && skill === 1 && (r.time < 112 || r.time > 128)) fail(`default lap is ${r.time.toFixed(1)} s, wanted about 2 minutes`);
   }
+}
+/* More than one lap: every lap is timed on its own, and the field races the same distance. */
+for (const laps of [2, 3, 5]) {
+  const run = C.newRun(laps);
+  const field = createRivals(() => 0.7, laps);
+  let at = 0;
+  let last = "";
+  let rounds = 0;
+  for (let t = 0; t < 1500 && run.phase !== "done"; t += 1 / 30) {
+    if (run.phase === "run") at += base.topSpeedMps * 0.8 / 30;
+    const p = C.pointAt(at % C.LAP);
+    const e = C.stepRun(run, p.x, p.z, 1 / 30);
+    if (e === "lap") rounds++;
+    if (e) last = e;
+    const spot = playerSpot(p.x, p.z, 8, run.next, false, run.lap);
+    if (run.phase === "run") {
+      if (Math.abs(spot.s - at) > 6) fail(`${laps} laps: the place is worked out from ${spot.s.toFixed(0)} m, not ${at.toFixed(0)}`);
+      stepRivals(field, base, spot, run.time, 1 / 30);
+    }
+  }
+  for (let t = run.time; t < 2200 && field.some((r) => r.finish === null); t += 1 / 30) stepRivals(field, base, { s: C.LAP * laps, d: 0, speed: 0 }, t, 1 / 30);
+  const sum = run.lapTimes.reduce((n, x) => n + x, 0);
+  console.log(`${laps} laps: ${run.lapTimes.map((x) => x.toFixed(1)).join(" + ")} = ${run.time.toFixed(1)} s; field ${field.map((r) => r.finish?.toFixed(0) ?? "DNF").join(" ")}`);
+  if (last !== "finish" || rounds !== laps - 1 || run.lapTimes.length !== laps || Math.abs(sum - run.time) > 0.01) fail(`${laps} laps are not counted right`);
+  if (run.splits.length !== C.GATES.length + 1) fail(`${laps} laps: ${run.splits.length} splits in the last one`);
+  if (field.some((r) => r.finish === null || r.finish < run.time * 0.5)) fail(`${laps} laps: a racer did not ride them all`);
 }
 process.exit(bad ? 1 : 0);
