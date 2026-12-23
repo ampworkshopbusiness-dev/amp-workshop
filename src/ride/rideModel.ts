@@ -62,6 +62,8 @@ export interface RideState {
   distanceM: number;
   /** Progressive brake bite, 0 (cold) .. 1 (full bite after about 0.4 s of braking). */
   brakeBuild: number;
+  /** How hot the rotors are, 0 (cold) .. 1 (as hot as they get). Hot brakes stop the bike less. */
+  brakeHeat: number;
   /** Off-throttle slowdown blend, 0..1, eased so releasing the throttle never snaps. */
   coastBlend: number;
   /** Cornering slide, signed radians (same sign as steer): the rear steps out this far
@@ -127,6 +129,19 @@ export const BRAKE_SETUPS: Record<BrakeSetup, BrakeProfile> = {
 
 /** Peak brake deceleration at full bite, m/s² (before the setup strength factor). */
 export const BRAKE_PEAK_MPS2 = 10.5;
+/** Force lost with the rotors as hot as they get. It starts to go once they glow. */
+export const BRAKE_FADE = 0.3;
+export const BRAKE_GLOW = 0.45;
+/** Speed scrubbed off, in m²/s², that takes stock brakes most of the way to red hot. */
+const BRAKE_SOAK = 235;
+/** Stopping force left at this heat, 1 = all of it. */
+export const brakeFade = (heat: number): number => {
+  const k = clamp((heat - BRAKE_GLOW) / 0.4, 0, 1);
+  return 1 - BRAKE_FADE * k * k * (3 - 2 * k);
+};
+/** A game figure for the gauge, scaled so steel starts to glow about where it really does. */
+export const brakeTempF = (heat: number): number => Math.round((70 + heat * 1700) / 10) * 10;
+
 /** Immediate share of the brake force before the bite builds up (progressive pedal/lever). */
 export const BRAKE_INITIAL_SHARE = 0.28;
 
@@ -277,7 +292,7 @@ export function rideSpec(choices: BuildChoices): RideSpec {
 }
 
 export function createRideState(x = 0, z = 0, yaw = 0): RideState {
-  return { speedMps: 0, x, z, yaw, headingRad: 0, leanRad: 0, distanceM: 0, brakeBuild: 0, coastBlend: 0, slideRad: 0 };
+  return { speedMps: 0, x, z, yaw, headingRad: 0, leanRad: 0, distanceM: 0, brakeBuild: 0, brakeHeat: 0, coastBlend: 0, slideRad: 0 };
 }
 
 /**
@@ -322,7 +337,7 @@ export function stepRide(
   const brakeBuild = holding
     ? Math.min(1, (state.brakeBuild ?? 0) + dt * 2.6)
     : Math.max(0, (state.brakeBuild ?? 0) - dt * 5);
-  const bite = brake * (BRAKE_INITIAL_SHARE + (1 - BRAKE_INITIAL_SHARE) * brakeBuild) * profile.strength * (spec.brakePower ?? 1);
+  const bite = brake * (BRAKE_INITIAL_SHARE + (1 - BRAKE_INITIAL_SHARE) * brakeBuild) * profile.strength * (spec.brakePower ?? 1) * brakeFade(state.brakeHeat ?? 0);
 
   /* Off-throttle slowdown: stronger than plain drag, distinct from braking (no brake
      light, much softer than the brakes), eased in so a throttle release never snaps. */
@@ -338,6 +353,11 @@ export function stepRide(
   /* A tyre sliding sideways, and any tyre on sand, stops the bike less than one that grips. */
   const skate = 1 - Math.min(0.38, Math.abs(state.slideRad ?? 0) * 0.5) - (grip.loose ? 0.18 : 0);
   if (bite > 0) accel -= bite * BRAKE_PEAK_MPS2 * skate;
+  /* Every bit of speed the brakes take off turns into heat. Bigger brakes soak up more of it,
+     moving air carries it away, and the hotter they are the faster they shed it. */
+  const hot = state.brakeHeat ?? 0;
+  const work = grip.grounded === false ? 0 : Math.min(bite * BRAKE_PEAK_MPS2 * skate * dt, v) * v;
+  const brakeHeat = clamp(hot + (1 - hot) * (1 - Math.exp(-work / (BRAKE_SOAK * (spec.brakePower ?? 1)))) - hot * (0.026 + 0.001 * v) * dt, 0, 1);
   let speed = Math.max(0, v + accel * dt);
   if (speed > spec.topSpeedMps) speed = spec.topSpeedMps;
 
@@ -402,6 +422,7 @@ export function stepRide(
     leanRad: lean,
     distanceM: state.distanceM + speed * dt,
     brakeBuild,
+    brakeHeat,
     coastBlend,
     slideRad,
   };

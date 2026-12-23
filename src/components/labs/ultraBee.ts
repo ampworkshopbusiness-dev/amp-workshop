@@ -62,6 +62,8 @@ export const framePoint = ([x, y, z]: readonly [number, number, number]): [numbe
 export interface UltraBeeControls {
   /** Brake input 0..1: pulls the levers in and closes the pads. One value works both brakes. */
   setBrake(front: number, rear?: number): void;
+  /** Rotor heat 0..1 at each end: past about half way the steel glows red. */
+  setHeat(front: number, rear: number): void;
   /** Suspension used at each end, in metres: the wheels rise into the bike by this much. */
   setSuspension(front: number, rear: number): void;
   /** Speed on the handlebar display. */
@@ -810,7 +812,47 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     grab.position.set(0.05, -0.005, side * 0.04);
     lever.add(grab);
   }
+  /* Hot rotors. Each gets its own steel to light up, and a soft halo so the glow shows from behind,
+     where the rotor itself is edge on. Made the first time a brake gets hot. */
+  let glows: { steel: THREE.MeshStandardMaterial; halo: THREE.Sprite }[] | null = null;
+  const makeGlows = () => {
+    const px = new Uint8Array(32 * 32 * 4);
+    for (let i = 0; i < 1024; i++) {
+      const r = Math.hypot((i % 32) - 15.5, Math.floor(i / 32) - 15.5) / 15.5;
+      px.set([255, 255, 255, 255 * Math.max(0, 1 - r) ** 1.6], i * 4);
+    }
+    const map = new T.DataTexture(px, 32, 32);
+    map.magFilter = T.LinearFilter;
+    map.needsUpdate = true;
+    target.trackGeometry(map);
+    return (["f", "r"] as const).map((end) => {
+      const [wheel, hub] = end === "f" ? [frontWheel, forkLow] : [rearWheel, swingParts];
+      const disc = wheel.getObjectByName(`ub_disc_${end}`) as THREE.Mesh;
+      const steel = (disc.material as THREE.MeshStandardMaterial).clone();
+      disc.material = steel;
+      const halo = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+      halo.name = `ub_glow_${end}`;
+      halo.position.set(end === "f" ? UB_FRONT_X : UB_REAR_X, UB_WHEEL_Y, ROTOR_Z[end] * 1.5);
+      hub.add(halo);
+      target.trackGeometry(steel);
+      target.trackGeometry(halo.material);
+      return { steel, halo };
+    });
+  };
   target.registerControls?.({
+    setHeat: (front, rear) => {
+      if (!glows && Math.max(front, rear) <= 0.45) return;
+      glows ??= makeGlows();
+      for (const [i, g] of glows.entries()) {
+        const k = clamp(((i ? rear : front) - 0.45) / 0.4, 0, 1);
+        g.steel.emissive.setRGB(1, 0.015 + k * k * 0.045, 0.005);
+        g.steel.emissiveIntensity = k * 1.5;
+        g.halo.visible = k > 0;
+        g.halo.material.color.copy(g.steel.emissive);
+        g.halo.material.opacity = k * 0.8;
+        g.halo.scale.setScalar(0.3 + k * 0.12);
+      }
+    },
     setBrake: (front, rear = front) => {
       const [f, r] = [clamp(front, 0, 1), clamp(rear, 0, 1)];
       /* Rotation about local Y (up) at the perch pivot: the lever tip swings back

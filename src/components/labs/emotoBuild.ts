@@ -78,6 +78,8 @@ export interface BuiltBike {
   shuntMat: THREE.Material;
   /** Brake input 0..1: pulls the levers in and closes the pads. One value works both brakes. */
   setBrake(front: number, rear?: number): void;
+  /** Rotor heat 0..1 at each end. Hot steel glows. */
+  setHeat(front: number, rear: number): void;
   /** Suspension used at each end, metres. False while the real bike is still loading. */
   setSuspension(front: number, rear: number): boolean;
   /** Settles once the real bike is on, or has failed to load. */
@@ -1005,6 +1007,7 @@ export function buildBikeModel(
       controls?.setSuspension(front, rear);
       return controls !== null;
     },
+    setHeat: (front: number, rear: number) => controls?.setHeat(front, rear),
     setDisplay: (mph: number) => controls?.setDisplay(mph),
     /* The fork, wheel, bars and lamp are one piece on the steering stem, so they turn about the
        stem's own slanted line. Turning them about the axle would swing the bars off the frame. */

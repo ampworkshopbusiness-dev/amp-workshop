@@ -22,6 +22,7 @@
  */
 import type { SpinSounds } from "./junkSpin";
 import { getPrefs, subscribe } from "../lib/prefs";
+import { createBikeSounds, type BikeSounds } from "./bikeAudio";
 import { createCityAudio, type CityAudio, type SceneFrame } from "./cityAudio";
 import { playImpact, type Material } from "./impactAudio";
 import type { Genre } from "./score";
@@ -40,6 +41,8 @@ export interface RideAudioFrame {
   silent?: boolean;
   /** Rear tyre slip 0..1 (burnout): raises motor pitch and tyre noise at standstill. */
   slip?: number;
+  /** How hot the brakes are, 0..1. Hot pads squeal. */
+  heat?: number;
 }
 
 export interface RideAudio {
@@ -60,14 +63,14 @@ export interface RideAudio {
   chime(): void;
   /** Junkyard spin, boosts and breaking gold. */
   fx: SpinSounds & { power(): void; smash(big: boolean): void; grind(): void; whip(): void };
-  /** Skid-trail event: level > 0 starts one short screech; 0 eases it out. */
-  setSkid(level: number): void;
+  /** Skid trail, every frame: above 0 the tyre screeches, or scrapes on `loose` ground. */
+  setSkid(level: number, speed?: number, loose?: boolean): void;
   setMuted(m: boolean): void;
   dispose(): void;
   readonly muted: boolean;
   /** A crashed bike dragging along the ground: 0 to 1, every frame. `loose` is sand or grass. */
   setGrate(level: number, loose: boolean): void;
-  /** How many short skid screeches have been triggered (one per trail event). */
+  /** How many skids have been heard (one per trail event). */
   readonly skidStarts: number;
 }
 
@@ -125,6 +128,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
   let ambLfoGain: GainNode | null = null;
 
   let city: CityAudio | null = null;
+  let bike: BikeSounds | null = null;
   let music = true;
   try {
     music = localStorage.getItem(MUSIC_KEY) !== "0";
@@ -269,6 +273,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       ambLfoGain.connect(ambGain.gain);
       ambLfo.start();
       ambSrc.start();
+      bike = createBikeSounds(ctx, master, noiseBuffer);
       city = createCityAudio(ctx, master, noiseBuffer, music, genre);
       return true;
     } catch {
@@ -286,6 +291,8 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     grate = null;
     city?.dispose();
     city = null;
+    bike?.dispose();
+    bike = null;
     const stop = (n: AudioScheduledSourceNode | null) => {
       try {
         n?.stop();
@@ -349,6 +356,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     if (!started || paused || muted) return;
     const amt = clamp(strength, 0, 1);
     if (amt <= 0.02) return;
+    if (amt > 0.12) bike?.slap(amt);
     const c = ctx;
     const t = c.currentTime;
 
@@ -573,70 +581,16 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     grate.squealGain.gain.setTargetAtTime(loose ? 0 : 0.05 + Math.random() * 0.12, t, 0.03);
   }
 
-  /* Skid screech: one looped noise source through a band-pass, created on first use.
-     `setSkid(level)` is driven by the skid-trail event: the first frame with a trail
-     (level > 0) plays ONE short, subdued burst (peak 0.14, well under the 0.62 crash
-     impact); later frames and new trail segments do nothing until the tyres grip again
-     (level 0), which eases the gain out. Pause and mute already drop the master gain
-     to zero, so the screech stays silent then. */
-  let skidSrc: AudioBufferSourceNode | null = null;
-  let skidGain: GainNode | null = null;
+  /* A locked or sliding tyre screeches for as long as it slides. Driven by the same event as the
+     rubber trail, so the two always agree. */
   let skidOn = false;
   let skidStarts = 0;
-  function setSkid(level: number): void {
-    const want = clamp(level, 0, 1);
-    if (want > 0) {
-      if (skidOn) return;
-      if (disposed || !ctx || !master || !noiseBuffer) return;
-      if (!started || ctx.state !== "running") return;
-      if (!skidSrc) {
-        try {
-          const src = ctx.createBufferSource();
-          src.buffer = noiseBuffer;
-          src.loop = true;
-          const bp = ctx.createBiquadFilter();
-          bp.type = "bandpass";
-          bp.frequency.value = 1750;
-          bp.Q.value = 1.4;
-          const g = ctx.createGain();
-          g.gain.value = 0.0001;
-          src.connect(bp);
-          bp.connect(g);
-          g.connect(master);
-          src.start();
-          skidSrc = src;
-          skidGain = g;
-        } catch {
-          return;
-        }
-      }
-      if (!skidGain) return;
-      skidOn = true;
-      skidStarts += 1;
-      const t = ctx.currentTime;
-      const g = skidGain.gain;
-      const peak = 0.03 + want * 0.11;
-      try {
-        g.cancelScheduledValues(t);
-      } catch {
-        /* older engines */
-      }
-      g.setValueAtTime(0.0001, t);
-      g.linearRampToValueAtTime(peak, t + 0.018);
-      g.exponentialRampToValueAtTime(0.0001, t + 0.36);
-      return;
-    }
-    if (!skidOn) return;
-    skidOn = false;
-    if (skidGain && ctx) {
-      const t = ctx.currentTime;
-      try {
-        skidGain.gain.cancelScheduledValues(t);
-      } catch {
-        /* older engines */
-      }
-      skidGain.gain.setTargetAtTime(0.0001, t, 0.045);
-    }
+  function setSkid(level: number, speed = 0, loose = false): void {
+    if (level <= 0 && !skidOn) return;
+    if (disposed || !bike || !started || ctx?.state !== "running") return;
+    if (level > 0 && !skidOn) skidStarts += 1;
+    skidOn = level > 0;
+    bike.skid(level, speed, loose);
   }
 
   function update(f: RideAudioFrame): void {
@@ -655,9 +609,10 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
          cut off the crash cue that startCrash() just fired. */
       skidOn = false;
       city?.hush();
+      bike?.hush();
       if (ctx && started && !paused && !muted) {
         const st = ctx.currentTime;
-        for (const g of [motorGain, tireGain, ambGain, skidGain]) {
+        for (const g of [motorGain, tireGain, ambGain]) {
           if (g) g.gain.setTargetAtTime(0, st, 0.02);
         }
       }
@@ -713,6 +668,8 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     const tireLevel =
       (onPavement ? 0.155 : dirt ? 0.14 : 0.115) * Math.max(speedFactor, slip * 0.9) * (brake > 0.3 ? 1.12 : 1) * ground * (1 + slip * 0.5);
     tireGain.gain.setTargetAtTime(clamp(tireLevel, 0, 0.26), now, 0.06);
+
+    bike?.step({ speed: f.speed, load: Math.max(throttle, slip), brake, heat: f.heat ?? 0, airborne });
 
     /* Quiet city bed whenever the ride is live. */
     ambGain.gain.setTargetAtTime(0.032, now, 0.4);

@@ -360,6 +360,8 @@ export const copy = {
     /** The ride's map picker and the timed obstacle course. */
     ride: {
       musicLabel: "Music",
+      /** The brake temperature gauge. */
+      brakes: { warm: "Brakes warm", hot: "Brakes hot", fading: "Brakes fading" },
       /** The first ride in the city, one small task at a time. */
       guide: {
         skip: "Skip",

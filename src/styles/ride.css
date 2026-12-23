@@ -1362,3 +1362,11 @@
 .ride-laps p { margin: 0; font-size: 13px; color: #aeb9c7; }
 .ride-pause-card .ride-laps { margin-bottom: 14px; text-align: center; }
 .ride-pause-card .ride-laps legend { margin: 0 auto; }
+
+/* ---- brake temperature: sits over the wheelie meter and matches it --------- */
+.ride-brakes { bottom: 352px; }
+.ride-brakes .ride-wheelie-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-variant-numeric: tabular-nums; }
+.ride-brakes .ride-wheelie-track { background: linear-gradient(90deg, rgba(95, 212, 255, 0.45) 0 45%, rgba(255, 178, 62, 0.6) 45% 62%, rgba(255, 90, 54, 0.75) 62%); }
+.ride-brakes[data-zone="hot"] .ride-wheelie-label { color: #ffb23e; }
+.ride-brakes[data-zone="fading"] { border-color: rgba(255, 90, 54, 0.8); box-shadow: 0 0 20px rgba(255, 90, 54, 0.4); }
+.ride-brakes[data-zone="fading"] .ride-wheelie-label { color: #ff8b80; }

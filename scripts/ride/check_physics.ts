@@ -170,6 +170,37 @@ for (const u of L.UNDERPASSES) {
   }
   ok(runs > 100 && worst < 0.12 && moving < runs * 0.05, `a crashed bike never goes into a wall or the ground (${runs} crashes, ${worst.toFixed(2)} m at worst, ${moving} still sliding)`);
 }
+/* No part of either tyre goes under the road, however the bike lands: checked on a dense ring of
+   points the crash itself does not use. */
+{
+  let [worst, seed] = [0, 11];
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const [R, W] = [0.3175, 0.045];
+  const p = new THREE.Vector3();
+  for (let i = 0; i < 60; i++) {
+    const body = createCrashBody(THREE, { floor: () => 0, solid: () => false });
+    const root = new THREE.Object3D();
+    root.rotation.set((rand() - 0.3) * 1.4, rand() * 6.283, (rand() - 0.5) * 1.1);
+    root.position.y = 0.2;
+    body.start(root, { x: 0, z: 1 });
+    body.vel.set((rand() - 0.5) * 8, 1 + rand() * 2, -4 - rand() * 26);
+    body.ang.set((rand() - 0.5) * 11, (rand() - 0.5) * 6, (rand() - 0.5) * 11);
+    for (let t = 0; t < 3; t += 1 / 60) {
+      body.step(1 / 60);
+      if (t < 0.1) continue;
+      body.place(root);
+      root.updateMatrixWorld(true);
+      for (const z of [0, -1.27])
+        for (let a = 0; a < 6.28; a += 0.13)
+          for (let b = 0; b < 6.28; b += 0.7) {
+            const r = R - W + Math.cos(b) * W;
+            p.set(Math.sin(b) * W, R + Math.cos(a) * r, z + Math.sin(a) * r).applyMatrix4(root.matrixWorld);
+            worst = Math.max(worst, -p.y);
+          }
+    }
+  }
+  ok(worst < 0.02, `a crashed bike's tyres stay on top of the road (${(worst * 100).toFixed(1)} cm under at worst)`);
+}
 /* Down on open road the metal drags along the ground, and it is over before the ride restarts. */
 for (const mph of [15, 28, 45]) {
   const body = createCrashBody(THREE, { floor: () => 0, solid: () => false });
@@ -184,6 +215,36 @@ for (const mph of [15, 28, 45]) {
     far = -body.pos.z;
   }
   ok(drag > 0.5 && body.rub.y < 0.1 && far > v * 0.6, `a crash at ${mph} mph scrapes for ${drag.toFixed(2)} s, the last at ${last.toFixed(2)} s, over ${far.toFixed(1)} m`);
+}
+/* Brakes heat up with use, glow and lose some bite, and come back once they cool. */
+{
+  const spec = M.rideSpec(BUILD_DEFAULTS);
+  const stop = (heat: number, mps: number, power = 1) => {
+    let s = { ...M.createRideState(0, 0, 0), speedMps: mps, brakeHeat: heat };
+    let t = 0;
+    for (; s.speedMps > 0.1 && t < 20; t += 1 / 60) s = M.stepRide(s, { throttle: 0, brake: 1, steer: 0 }, { ...spec, topSpeedMps: 80, brakePower: power }, 1 / 60);
+    return { t, heat: s.brakeHeat, dist: s.distanceM };
+  };
+  const one = stop(0, 12.5);
+  ok(one.heat > 0.08 && one.heat < 0.3, `one stop from 28 mph only warms the brakes (${M.brakeTempF(one.heat)} F)`);
+  /* Get back to 28 mph with five seconds between stops, over and over. */
+  let [heat, stops] = [0, 0];
+  while (stops < 40) {
+    heat = stop(heat, 12.5).heat;
+    stops++;
+    if (heat > 0.58) break;
+    let s = { ...M.createRideState(0, 0, 0), speedMps: 8, brakeHeat: heat };
+    for (let t = 0; t < 5; t += 1 / 60) s = M.stepRide(s, { throttle: 1, brake: 0, steer: 0 }, spec, 1 / 60);
+    heat = s.brakeHeat;
+  }
+  ok(stops >= 3 && stops <= 12, `stop after stop from 28 mph gets them red hot (${stops} stops)`);
+  const [cold, hot] = [stop(0, 20), stop(0.95, 20)];
+  ok(hot.dist > cold.dist * 1.12 && hot.dist < cold.dist * 1.5, `red hot brakes stop a little less hard (${cold.dist.toFixed(0)} m cold, ${hot.dist.toFixed(0)} m hot)`);
+  ok(stop(0, 20, 1.6).heat < cold.heat, "big brakes run cooler from the same speed");
+  let s = { ...M.createRideState(0, 0, 0), speedMps: 10, brakeHeat: 0.9 };
+  let t = 0;
+  for (; s.brakeHeat > 0.5 && t < 60; t += 1 / 60) s = M.stepRide(s, { throttle: 0.6, brake: 0, steer: 0 }, spec, 1 / 60);
+  ok(t > 4 && t < 25, `ride on for ${t.toFixed(0)} s and the glow is gone`);
 }
 /* Wheelies. */
 for (const accel of [M.rideSpec(BUILD_DEFAULTS).accelMps2, 6]) {
