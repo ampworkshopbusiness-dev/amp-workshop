@@ -87,7 +87,16 @@ export function StateMap({
   const c = copy.coverage.map;
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const frame = useRef<HTMLDivElement | null>(null);
+  /** Every name on the page. Kept up by the names themselves as they come and go: emptied while
+      rendering instead, it stayed empty whenever React threw that render away, and the names froze. */
   const labels = useRef(new Map<string, HTMLElement>());
+  const keep = (key: string) => (el: HTMLElement | null) => {
+    if (!el) return;
+    labels.current.set(key, el);
+    return () => {
+      if (labels.current.get(key) === el) labels.current.delete(key);
+    };
+  };
   const live = useRef<Live | null>(null);
   const mod = useRef<Mod | null>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
@@ -111,6 +120,7 @@ export function StateMap({
   /* Long enough to get from the track to the card. */
   const fade = useCallback(() => {
     window.clearTimeout(closing.current);
+    if (!offered.current) return;
     closing.current = window.setTimeout(() => setOffer(null), 280);
   }, []);
   useEffect(() => () => window.clearTimeout(closing.current), []);
@@ -133,11 +143,13 @@ export function StateMap({
       const [w, h] = [box.clientWidth, box.clientHeight];
       const mile = scale(w);
       if (mile < PLAY_FROM) return null;
-      const px = (p: LatLng): [number, number] => {
-        const q = onScreen(p);
+      /* A finger gets some room around a ride, but not so much that it takes the next town with it. */
+      const room = Math.min(slack, mile);
+      const px = (p: LatLng, lift = 0): [number, number] => {
+        const q = onScreen(p, lift);
         return q ? [q[0] * w, q[1] * h] : [-9e3, -9e3];
       };
-      return PLAY_SPOTS.find((s) => (s.line ? toLine(x, y, s.line.map(px)) < 12 + slack : toLine(x, y, [px(s.at)]) < (s.miles ?? 3) * mile + slack)) ?? null;
+      return PLAY_SPOTS.find((s) => (s.line ? toLine(x, y, s.line.map((p) => px(p))) < Math.min(12, mile * 1.6) + room : toLine(x, y, [px(s.at), px(s.at, s.tall)]) < (s.miles ?? 3) * mile + room)) ?? null;
     },
     [onScreen, scale],
   );
@@ -185,7 +197,7 @@ export function StateMap({
       /* A ride keeps its whole name inside the frame. */
       const left = play ? Math.min(w - ew - 6, Math.max(6, x - ew * Number(m.lean))) : x - ew / 2;
       if (play) [at[0], at[2]] = [left - 3, left + ew + 3];
-      el.style.transform = `translate(${left}px, ${y - eh / 2 + (play ? mid : 0)}px)`;
+      el.style.transform = `translate(${left}px, ${y - eh / 2 + mid}px)`;
       el.toggleAttribute("data-off", hit);
       if (!hit) taken.push(at);
     }
@@ -274,6 +286,7 @@ export function StateMap({
       if (!from) return;
       const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
       from.far += Math.abs(dx) + Math.abs(dy);
+      if (from.far > 6 && offered.current) show(null);
       if (from.far > 6) live.current?.[e.shiftKey ? "turn" : "pan"](e.shiftKey ? dx * 0.006 : dx, dy);
       from.x = e.clientX;
       from.y = e.clientY;
@@ -334,7 +347,6 @@ export function StateMap({
   /* Placed in this order, so the pin, the shop and the rides always win. */
   const order = useRef<string[]>([]);
   order.current = [...all.slice(0, probe ? 2 : 1).map((m) => m.key), ...PLAY_SPOTS.map((s) => s.map), ...marks.map((m) => m.key)];
-  labels.current = new Map();
   const word = c.play;
 
   return (
@@ -345,9 +357,7 @@ export function StateMap({
           {all.map((m) => (
             <span
               key={m.key}
-              ref={(el) => {
-                if (el) labels.current.set(m.key, el);
-              }}
+              ref={keep(m.key)}
               className={m.cls}
               data-lat={m.at.lat}
               data-lon={m.at.lon}
@@ -373,9 +383,7 @@ export function StateMap({
             <button
               key={s.map}
               type="button"
-              ref={(el) => {
-                if (el) labels.current.set(s.map, el);
-              }}
+              ref={keep(s.map)}
               className={s.named ? "is-play" : "is-play is-quiet"}
               data-lat={s.at.lat}
               data-lon={s.at.lon}
