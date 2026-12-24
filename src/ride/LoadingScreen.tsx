@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { copy } from "../data/copy";
 import type { RideMap } from "./MapPicker";
 
@@ -9,9 +9,7 @@ const STILL: Record<RideMap, string> = {
   drag: "/img/ride/coast.webp",
   course: "/img/ride/dirt.webp",
 };
-const FADE = 900;
-/** When this map's picture first came up, so the camera move carries on from the page into the game. */
-let shot: { map: RideMap; at: number } | null = null;
+const FADE = 500;
 
 /** Fetched while the rider is still reading about the map, so the picture is there on the first frame. */
 export const warmStill = (map: RideMap) => {
@@ -19,20 +17,14 @@ export const warmStill = (map: RideMap) => {
 };
 
 /**
- * The opening shot for each map. It stands in front of the game while it is built and fades into it
- * the moment the first frame is up; nothing here ever makes the rider wait. `stage` counts the parts
+ * The opening picture for each map: a plain image with nothing moving on it, so the phone can spend
+ * everything on building the game behind it. It goes the moment the first frame is up. `stage` counts the parts
  * that have really finished loading.
  */
 export function LoadingScreen({ map, stage, ready }: { map: RideMap; stage: number; ready: boolean }) {
   const [gone, setGone] = useState(false);
-  const [since] = useState(() => {
-    const now = performance.now();
-    if (shot?.map !== map || now - shot.at > 30_000) shot = { map, at: now };
-    return Math.round(now - shot.at);
-  });
   useEffect(() => {
     if (!ready) return;
-    shot = null;
     const t = window.setTimeout(() => setGone(true), FADE);
     return () => window.clearTimeout(t);
   }, [ready]);
@@ -40,11 +32,8 @@ export function LoadingScreen({ map, stage, ready }: { map: RideMap; stage: numb
   const c = copy.labs.ride.opening;
   const done = ready ? c.steps.length : Math.min(stage, c.steps.length - 1);
   return (
-    <div className="ride-open" data-map={map} data-done={ready} style={{ "--since": `${-since}ms` } as CSSProperties} role="status" aria-live="polite">
-      <div className="ride-open-shot">
-        <img src={STILL[map]} alt="" width={1600} height={900} fetchPriority="high" />
-      </div>
-      <i className="ride-open-air" aria-hidden="true" />
+    <div className="ride-open" data-map={map} data-done={ready} role="status" aria-live="polite">
+      <img src={STILL[map]} alt="" width={1600} height={900} fetchPriority="high" />
       <div className="ride-open-text">
         <strong>{c[map].title}</strong>
         <p>{c[map].body}</p>

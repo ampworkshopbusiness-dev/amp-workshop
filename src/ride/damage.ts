@@ -226,14 +226,18 @@ export function createDamage(T: Three, scene: THREE.Scene, skip: THREE.Object3D)
   const crack = (from: THREE.Vector3, dir: THREE.Vector3, speed: number, floor: number): boolean => {
     ray.set(from.clone().addScaledVector(dir, -0.8), dir);
     ray.far = 5;
-    const roots = scene.children.filter((o) => o !== skip && o !== bits && o.visible);
-    const solid = ray.intersectObjects(roots, true).filter((h) => {
-      const o = h.object as THREE.Mesh;
-      const mat = (Array.isArray(o.material) ? o.material[0] : o.material) as THREE.Material | undefined;
-      if (!o.isMesh || !h.face || !mat || mat.transparent) return false;
-      for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
-      return true;
-    });
+    /* Solid shapes only. A sprite in the list (the sun, a lens glare) makes three throw, because
+       it wants a camera to be found with; the street furniture breaks in its own way. */
+    const walls: THREE.Object3D[] = [];
+    const gather = (o: THREE.Object3D) => {
+      if (!o.visible || o === skip || o === bits) return;
+      const mesh = o as THREE.Mesh;
+      const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.Material | undefined;
+      if (mesh.isMesh && mat && !mat.transparent && !(o as THREE.BatchedMesh).isBatchedMesh) walls.push(o);
+      o.children.forEach(gather);
+    };
+    gather(scene);
+    const solid = ray.intersectObjects(walls, false).filter((h) => h.face);
     /* A window bar or a trim strip is too thin to mark: look just behind it for the wall. */
     let done = false;
     for (const hit of solid.slice(0, 4)) {

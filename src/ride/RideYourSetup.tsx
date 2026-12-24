@@ -133,6 +133,7 @@ import { WorthBadge, useNetWorth } from "../components/ui/Rating";
 import { claimHeld, earnCoins, holdPrizes, keepPrize, loseCoins, payRecharge, useWallet } from "../lib/wallet";
 import type { Material as Stuff } from "./impactAudio";
 import type { Genre } from "./score";
+import { hasWebGL } from "../lib/webgl";
 import { LoadingScreen } from "./LoadingScreen";
 import { createSunlight } from "./sunlight";
 import { createGlare } from "./glare";
@@ -291,17 +292,6 @@ interface Touch {
   right: boolean;
 }
 
-/* ------------------------------------------------------------------ webgl */
-
-function webglAvailable(): boolean {
-  try {
-    const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") || c.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
-
 function prefersStill(): boolean {
   try {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
@@ -427,6 +417,8 @@ function Ride({
   const isDrag = map === "drag";
   const isClimb = map === "mountain";
   const inTown = map === "city";
+  /** The two timed runs are ridden on the bike as built: no sandbox. */
+  const isRace = isCourse || isClimb;
   const caps = isDrag ? CAPS.drag : CAPS.city;
   const clampSandboxSpeed = useCallback((mph: number) => clampSpeedTo(mph, caps.mph), [caps]);
   const clampSandboxTorquePct = useCallback((pct: number) => clampTorqueTo(pct, caps.torque), [caps]);
@@ -852,7 +844,7 @@ function Ride({
 
   /* Three.js scene: created only when WebGL exists, torn down completely on exit. */
   useEffect(() => {
-    if (!webglAvailable()) {
+    if (!hasWebGL()) {
       setWebgl("off");
       return;
     }
@@ -2154,8 +2146,21 @@ function Ride({
       if (speedRef.current) speedRef.current.textContent = "0";
       if (!disposed) setReady(true);
 
+      /* One bad frame must never freeze the ride: whatever broke, the bike goes back on the road. */
+      let faultAt = -9e9;
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
+        try {
+          frame(now);
+        } catch (e) {
+          if (now - faultAt < 2000) return;
+          faultAt = now;
+          console.error(e);
+          if (isClimb) startClimb();
+          else respawn();
+        }
+      };
+      const frame = (now: number) => {
         const real = Math.min(0.05, Math.max(0, (now - last) / 1000));
         slowFor = Math.max(0, slowFor - real);
         lateFor = real > 0.024 ? lateFor + real : Math.max(0, lateFor - real * 2);
@@ -2358,8 +2363,8 @@ function Ride({
         const sb = sandboxRef.current;
         const baseSpec = specRef.current;
         /* Clamp even if a stored value bypassed the inputs. */
-        const sbSpeed = sb.speedMph === null ? null : clampSandboxSpeed(sb.speedMph);
-        const sbTorque = clampSandboxTorquePct(sb.torqueScale * 100) / 100;
+        const sbSpeed = isRace || sb.speedMph === null ? null : clampSandboxSpeed(sb.speedMph);
+        const sbTorque = isRace ? 1 : clampSandboxTorquePct(sb.torqueScale * 100) / 100;
         modified = sbSpeed !== null || sbTorque !== 1;
         let specNow: RideSpec =
           !isCourse && (sbSpeed !== null || sbTorque !== 1)
@@ -3445,7 +3450,7 @@ function Ride({
 
         /* Objective checks. */
         if (missions) {
-          const frame = {
+          const heard = {
             dt,
             x: next.x,
             y: vert.y,
@@ -3456,7 +3461,7 @@ function Ride({
             slide: s > 3 && Math.abs(next.slideRad) > 0.12,
             air: !vert.grounded,
           };
-          if (!modified) for (const e of missions.step(frame)) onMission(e);
+          if (!modified) for (const e of missions.step(heard)) onMission(e);
           pickups?.update(missions, next.x, next.z, elapsed);
           if (powers && daily && cityFx) {
             for (const k of powers.step({ dt, x: next.x, y: vert.y, z: next.z, speed: s })) {
@@ -3481,7 +3486,7 @@ function Ride({
             cityFx.update({ powers, daily, x: next.x, z: next.z, time: elapsed, dt });
             /* Sandbox speed and power don't count toward the dailies. */
             if (!modified) {
-              for (const e of daily.step(frame)) {
+              for (const e of daily.step(heard)) {
                 if (e.kind === "done") {
                   earnCoins(e.row.reward);
                   addStat("dailies");
@@ -3609,7 +3614,7 @@ function Ride({
       disposed = true;
       cleanup?.();
     };
-  }, [showToast, choices, isCourse, isDrag, isClimb, inTown, words, clampSandboxSpeed, clampSandboxTorquePct]);
+  }, [showToast, choices, isCourse, isDrag, isClimb, isRace, inTown, words, clampSandboxSpeed, clampSandboxTorquePct]);
 
   const [charging, setCharging] = useState(false);
   const [fill, setFill] = useState<number | null>(null);
@@ -3852,7 +3857,8 @@ function Ride({
                 <button type="button" className="ride-btn" onClick={() => (restartRef.current = true)}>
                   {words.restartCta}
                 </button>
-              ) : (
+              ) : null}
+              {isRace ? null : (
                 <button
                   type="button"
                   className="ride-btn"
@@ -4006,7 +4012,7 @@ function Ride({
             </div>
           )}
 
-          {!isCourse && sandboxOpen && (
+          {!isRace && sandboxOpen && (
             <div className="ride-sandbox" id="ride-sandbox" role="group" aria-label="Sandbox settings (game only)">
               <div className="ride-sandbox-head">
                 <strong>Sandbox</strong>

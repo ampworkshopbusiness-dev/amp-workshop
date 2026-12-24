@@ -3,25 +3,12 @@
  * Nothing here imports `three` at module scope: `three` stays in a lazy chunk.
  */
 
+export { hasWebGL as webglSupported } from "../../lib/webgl";
+
 export type LabQuality = "high" | "low";
 
 export function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
-}
-
-/** True when the browser can give us a WebGL context at all. */
-export function webglSupported(): boolean {
-  if (typeof document === "undefined") return false;
-  try {
-    const c = document.createElement("canvas");
-    const gl =
-      c.getContext("webgl2") ||
-      c.getContext("webgl") ||
-      (c.getContext("experimental-webgl") as WebGLRenderingContext | null);
-    return !!gl;
-  } catch {
-    return false;
-  }
 }
 
 /**

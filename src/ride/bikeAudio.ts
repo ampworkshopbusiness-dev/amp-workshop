@@ -15,6 +15,8 @@ export interface BikeSounds {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+/** Pitch of the tire screech: 1 is where it started out, this is two notes above. */
+const SCREECH = 1.12;
 /** The metal of a chain, a guide and a gear cover: low, uneven notes that die at once. */
 const METAL = [310, 540, 850, 1290, 1930];
 
@@ -45,37 +47,6 @@ export function chainLoop(c: BaseAudioContext, hits: number): AudioBuffer {
     }
   }
   for (let i = 0; i < rate; i++) out[i] = Math.tanh(out[i] * 1.5) * 0.62;
-  return buf;
-}
-
-/**
- * Four seconds of rubber squeaking on a hard floor, like shoes on a basketball court. The tire
- * grips and lets go over and over, so it is a run of short high chirps that each jump up in pitch.
- */
-export function squeakLoop(c: BaseAudioContext): AudioBuffer {
-  const rate = c.sampleRate;
-  const total = rate * 4;
-  const buf = c.createBuffer(1, total, rate);
-  const out = buf.getChannelData(0);
-  let at = 0;
-  while (at < total) {
-    const long = 0.09 + Math.random() ** 1.6 * 0.3;
-    const note = 2150 + Math.random() * 800;
-    const flutter = 90 + Math.random() * 70;
-    const drop = Math.random() * 0.16;
-    let [turn, wobble] = [0, 0];
-    for (let i = 0; i < long * rate; i++) {
-      const t = i / rate;
-      wobble += ((Math.random() * 2 - 1) * 0.05 - wobble) * 0.02;
-      const hz = note * (0.8 + 0.22 * (1 - Math.exp(-t / 0.014)) - drop * (t / long) + wobble);
-      turn += (hz / rate) * 6.283;
-      const shape = Math.min(1, t / 0.005) * Math.min(1, (long - t) / 0.03);
-      const grain = 0.74 + 0.26 * Math.sin(t * flutter * 6.283);
-      out[(at + i) % total] += (Math.sin(turn) + 0.42 * Math.sin(turn * 2 + 0.6) + 0.17 * Math.sin(turn * 3)) * shape * grain * 0.5;
-    }
-    at += Math.floor((long + (Math.random() < 0.25 ? 0.05 + Math.random() * 0.05 : 0.004)) * rate);
-  }
-  for (let i = 0; i < total; i++) out[i] = Math.tanh(out[i] * 1.3) * 0.7;
   return buf;
 }
 
@@ -130,12 +101,14 @@ export function createBikeSounds(c: BaseAudioContext, out: AudioNode, noise: Aud
   const sing = gain(pads);
   const squeal = tone("triangle", 2400, sing);
 
-  /* Squeaks on a hard road, over a dull scrub that is all there is on sand and grass. */
+  /* A screech is a note with a rough edge: two tight bands of noise and a wavering tone between them. */
   const tyre = gain(out);
   const bright = gain(tyre, 1);
-  const squeak = loop(squeakLoop(c), band(bright, 1300, 0.7, "highpass"));
-  const scrub = band(gain(tyre, 0.6), 620, 0.9);
-  loop(noise, scrub);
+  const [low, high] = [band(bright, 1100, 9), band(bright, 2300, 11)];
+  const scrub = band(tyre, 620, 0.9);
+  loop(noise, low, high, scrub);
+  const wail = gain(bright, 0.12);
+  const voice = tone("sawtooth", 1100, band(wail, 1680, 1.2));
   ends.push(chain, pads, tyre);
 
   const quiet = (secs: number) => {
@@ -168,8 +141,11 @@ export function createBikeSounds(c: BaseAudioContext, out: AudioNode, noise: Aud
       tyre.gain.setTargetAtTime(want ? (loose ? 0.4 : 0.3 + want * 0.42) * want * (0.85 + Math.random() * 0.3) : 0, t, want ? 0.03 : 0.06);
       if (!want) return;
       bright.gain.setTargetAtTime(loose ? 0 : 1, t, 0.03);
-      /* Faster is a little higher and tighter, and it sags as the bike stops. */
-      squeak.playbackRate.setTargetAtTime(0.86 + clamp(speed, 0, 28) * 0.009 + want * 0.06, t, 0.05);
+      /* The note rises with speed and slides down as the bike stops. */
+      const f = (760 + clamp(speed, 0, 32) * 17 + want * 90 + Math.random() * 70) * SCREECH;
+      low.frequency.setTargetAtTime(f, t, 0.04);
+      high.frequency.setTargetAtTime(f * 2.06, t, 0.04);
+      voice.frequency.setTargetAtTime(f * (0.99 + Math.random() * 0.03), t, 0.03);
       scrub.frequency.setTargetAtTime(loose ? 420 : 640, t, 0.05);
     },
     slap(strength) {
