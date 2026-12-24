@@ -163,8 +163,43 @@ export function nearestPlace(point: LatLng): { name: string; miles: number } {
 /** The ground the 3D map covers: all of California. Must match the frame in scripts/geo/build_map.py. */
 export const MAP = { west: -124.6, east: -114, south: 32.4, north: 42.1 };
 
-/** Where the little neon city stands on the map: next to San Jose, which the ride game is styled on. */
-export const NEON_CITY: LatLng = { lat: 37.345, lon: -121.83 };
+/**
+ * The rides that can be started from the map, each where it belongs. Big Basin Way is the real road
+ * (© OpenStreetMap contributors, thinned from public/ride/big-basin.bin) and the coast race is a real
+ * stretch of Highway 1. The dirt track is made up, so it sits in the middle of the Santa Cruz
+ * Mountains. The city stands beside San Jose, which it is styled on, and carries no name on the map,
+ * by the owner's choice.
+ */
+export interface PlaySpot {
+  map: "city" | "mountain" | "drag" | "course";
+  at: LatLng;
+  /** The road itself, for the two that follow one. */
+  line?: LatLng[];
+  /** How far around `at` counts as the spot, for the two that do not. */
+  miles?: number;
+  named: boolean;
+  /** How much of the name hangs to the left of the spot, 0 to 1. Half unless it would meet another. */
+  lean?: number;
+}
+const road = (points: [number, number][]): LatLng[] => points.map(([lat, lon]) => ({ lat, lon }));
+export const PLAY_SPOTS: PlaySpot[] = [
+  { map: "city", at: { lat: 37.36, lon: -121.795 }, miles: 4, named: false },
+  {
+    map: "mountain",
+    at: { lat: 37.194, lon: -122.19 },
+    line: road([[37.2116, -122.1567], [37.2077, -122.156], [37.203, -122.1582], [37.2016, -122.157], [37.2024, -122.1599], [37.2014, -122.1628], [37.1991, -122.1646], [37.1956, -122.1629], [37.1947, -122.1683], [37.1931, -122.1693], [37.1927, -122.1749], [37.195, -122.177], [37.1948, -122.1792], [37.2019, -122.1923], [37.2017, -122.1947], [37.1999, -122.1952], [37.2006, -122.1974], [37.1968, -122.1937], [37.196, -122.1944], [37.197, -122.2095], [37.1884, -122.2142], [37.1856, -122.2121], [37.1766, -122.2158], [37.175, -122.217], [37.1752, -122.2204], [37.173, -122.2194], [37.1718, -122.2221]]),
+    named: true,
+    lean: 0.16,
+  },
+  {
+    map: "drag",
+    at: { lat: 37.242, lon: -122.418 },
+    line: road([[37.287, -122.405], [37.242, -122.418], [37.223, -122.406], [37.197, -122.4]]),
+    named: true,
+    lean: 0.62,
+  },
+  { map: "course", at: { lat: 37.085, lon: -121.84 }, miles: 2, named: true, lean: 0.4 },
+];
 
 /** Names on the map that are not towns. Positions are approximate centers. */
 export const MAP_WATERS: { name: string; lat: number; lon: number; rank: number }[] = [

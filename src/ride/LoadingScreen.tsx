@@ -3,7 +3,7 @@ import { copy } from "../data/copy";
 import type { RideMap } from "./MapPicker";
 
 /** Stills taken in the game itself, so the picture is where the ride really starts. */
-const STILL: Record<RideMap, string> = {
+export const STILL: Record<RideMap, string> = {
   city: "/img/ride/city.webp",
   mountain: "/img/ride/mountain.webp",
   drag: "/img/ride/coast.webp",

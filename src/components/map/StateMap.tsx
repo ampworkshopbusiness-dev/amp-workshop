@@ -1,9 +1,10 @@
-import { Link } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Link } from "react-router-dom";
 import { copy } from "../../data/copy";
-import { MAP_WATERS, milesBetween, NEON_CITY, type LatLng, type Place } from "../../data/geo";
+import { MAP_WATERS, milesBetween, PLAY_SPOTS, type LatLng, type Place, type PlaySpot } from "../../data/geo";
 import { hasWebGL } from "../../lib/webgl";
 import { prefersStill } from "../labs/webgl";
+import { STILL } from "../../ride/LoadingScreen";
 import type { MapData } from "./mapScene";
 import "../../styles/baymap.css";
 
@@ -15,8 +16,19 @@ interface Mark {
   text: string;
   at: LatLng;
   rank: number;
-  kind: "town" | "water" | "city" | "I" | "U" | "S";
+  kind: "town" | "water" | "I" | "U" | "S";
 }
+
+/** Below this many pixels to the mile the rides are too small to aim at, so the map is only a map. */
+const PLAY_FROM = 2.6;
+/** Pointer to a stretch of road, in pixels. */
+const toLine = (x: number, y: number, line: [number, number][]) =>
+  line.reduce((least, [bx, by], i) => {
+    const [ax, ay] = line[Math.max(0, i - 1)];
+    const [dx, dy] = [bx - ax, by - ay];
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.min(least, Math.hypot(x - ax - dx * t, y - ay - dy * t));
+  }, Infinity);
 
 /** One number near the shop for each road that passes it, and one out along every long road. */
 function shieldSpots(data: MapData, mod: Mod, base: LatLng): Mark[] {
@@ -48,7 +60,7 @@ function shieldSpots(data: MapData, mod: Mod, base: LatLng): Mark[] {
 /**
  * The service area on a 3D map of California, opened on the Bay Area.
  *
- * Tap anywhere for the drive to that point. The ZIP box beside it does the same job without a
+ * Point at a ride (or tap it) and it offers to start. Tap anywhere else for the drive to that point. The ZIP box beside it does the same job without a
  * pointer. Without 3D the same ground is drawn flat, and everything still works.
  */
 export function StateMap({
@@ -85,37 +97,104 @@ export function StateMap({
   const probeNow = useRef(probe);
   probeNow.current = probe;
 
+  /** The ride being offered. */
+  const [offer, setOffer] = useState<PlaySpot | null>(null);
+  const offered = useRef(offer);
+  offered.current = offer;
+  const card = useRef<HTMLDivElement | null>(null);
+  const rides = useRef<HTMLDivElement | null>(null);
+  const closing = useRef(0);
+  const show = useCallback((s: PlaySpot | null) => {
+    window.clearTimeout(closing.current);
+    setOffer(s);
+  }, []);
+  /* Long enough to get from the track to the card. */
+  const fade = useCallback(() => {
+    window.clearTimeout(closing.current);
+    closing.current = window.setTimeout(() => setOffer(null), 280);
+  }, []);
+  useEffect(() => () => window.clearTimeout(closing.current), []);
+
+  const onScreen = useCallback((p: LatLng, lift = 0) => (live.current ? live.current.screen(p, lift) : (mod.current?.toFlat(p) ?? null)), []);
+  /** Pixels to the mile, right now. */
+  const scale = useCallback(
+    (w: number) => {
+      const p = PLAY_SPOTS[1].at;
+      const [a, b] = [onScreen(p), onScreen({ lat: p.lat, lon: p.lon + 0.1 })];
+      return a && b ? ((b[0] - a[0]) * w) / 5.5 : 0;
+    },
+    [onScreen],
+  );
+  /** Which ride is under this point of the frame. */
+  const rideAt = useCallback(
+    (x: number, y: number, slack: number): PlaySpot | null => {
+      const box = frame.current;
+      if (!box) return null;
+      const [w, h] = [box.clientWidth, box.clientHeight];
+      const mile = scale(w);
+      if (mile < PLAY_FROM) return null;
+      const px = (p: LatLng): [number, number] => {
+        const q = onScreen(p);
+        return q ? [q[0] * w, q[1] * h] : [-9e3, -9e3];
+      };
+      return PLAY_SPOTS.find((s) => (s.line ? toLine(x, y, s.line.map(px)) < 12 + slack : toLine(x, y, [px(s.at)]) < (s.miles ?? 3) * mile + slack)) ?? null;
+    },
+    [onScreen, scale],
+  );
+
   /** Puts every name where its place is, best names first, and hides the ones that would collide. */
   const layout = useCallback(() => {
     const box = frame.current;
     if (!box) return;
     const [w, h] = [box.clientWidth, box.clientHeight];
     const taken: [number, number, number, number][] = [];
-    for (const [key, el] of labels.current) {
+    const mile = scale(w);
+    /* No name is written across the skyline. */
+    const city = onScreen(PLAY_SPOTS[0].at);
+    if (city && mile >= PLAY_FROM) taken.push([city[0] * w - 2.6 * mile, city[1] * h - 5 * mile, city[0] * w + 2.6 * mile, city[1] * h + mile]);
+    const on = offered.current ? onScreen(offered.current.at) : null;
+    if (card.current && on) {
+      const [cw, ch] = [card.current.offsetWidth, card.current.offsetHeight];
+      const [sx, sy] = [on[0] * w, on[1] * h];
+      /* Above the ride, or beside it when there is no room. Never on top of it. */
+      const above = sy - ch - 26 > 14;
+      const beside = sx + 40 + cw < w - 14 ? sx + 40 : sx - 40 - cw;
+      const [x, y] = above ? [sx - cw / 2, sy - ch - 26] : [beside, sy - ch / 2];
+      card.current.style.translate = w < 560 ? "" : `${Math.min(w - cw - 14, Math.max(14, x))}px ${Math.min(h - ch - 14, Math.max(14, y))}px`;
+    }
+    for (const key of order.current) {
+      const el = labels.current.get(key);
+      if (!el) continue;
       const m = el.dataset;
       const p = { lat: Number(m.lat), lon: Number(m.lon) };
-      const spot = live.current ? live.current.screen(p, Number(m.lift) || 0) : mod.current ? mod.current.toFlat(p) : null;
+      const spot = onScreen(p, Number(m.lift) || 0);
       if (!spot) {
         el.hidden = true;
         continue;
       }
       el.hidden = false;
-      /* The city leans its name to the right, clear of the shop's. */
-      const [x, y] = [spot[0] * w + (m.kind === "city" ? 18 : 0), spot[1] * h];
+      const [x, y] = [spot[0] * w, spot[1] * h];
       const [ew, eh] = [el.offsetWidth, el.offsetHeight];
-      const mid = m.kind === "town" ? 8 : 0;
+      const play = m.kind === "play";
+      const mid = m.kind === "town" ? 8 : play ? 22 : 0;
       const at: [number, number, number, number] = [x - ew / 2 - 3, y - eh / 2 + mid - 2, x + ew / 2 + 3, y + eh / 2 + mid + 2];
-      const must = key === "base" || key === "probe";
+      /* San Jose keeps its name next to the skyline, which has none. */
+      const must = key === "base" || key === "probe" || play || (key === "San Jose" && mile >= PLAY_FROM);
       const out = at[0] < 4 || at[2] > w - 4 || at[1] < 4 || at[3] > h - 4;
-      const hit = !must && (out || taken.some((t) => at[0] < t[2] && at[2] > t[0] && at[1] < t[3] && at[3] > t[1]));
-      el.style.transform = `translate(${x - ew / 2}px, ${y - eh / 2}px)`;
+      const hit = (play && (mile < PLAY_FROM || spot[0] < 0 || spot[0] > 1 || spot[1] < 0 || spot[1] > 1)) || (!must && (out || taken.some((t) => at[0] < t[2] && at[2] > t[0] && at[1] < t[3] && at[3] > t[1])));
+      /* A ride keeps its whole name inside the frame. */
+      const left = play ? Math.min(w - ew - 6, Math.max(6, x - ew * Number(m.lean))) : x - ew / 2;
+      if (play) [at[0], at[2]] = [left - 3, left + ew + 3];
+      el.style.transform = `translate(${left}px, ${y - eh / 2 + (play ? mid : 0)}px)`;
       el.toggleAttribute("data-off", hit);
       if (!hit) taken.push(at);
-      /* Nothing is written across the little city, only above it. */
-      const foot = m.kind === "city" ? live.current?.screen(p) : null;
-      if (foot) taken.push([x - 44, y, x + 10, foot[1] * h + 6]);
     }
-  }, []);
+  }, [onScreen, scale]);
+
+  useEffect(() => {
+    live.current?.offer(offer?.map ?? null);
+    layout();
+  }, [offer, layout]);
 
   useEffect(() => {
     const cv = canvas.current;
@@ -151,7 +230,6 @@ export function StateMap({
         [
           ...data.towns.filter((t) => !skip.has(t.n)).map((t): Mark => ({ key: t.n, text: t.n, at: t, rank: t.r, kind: "town" })),
           ...MAP_WATERS.map((f): Mark => ({ key: f.name, text: f.name, at: f, rank: f.rank, kind: "water" })),
-          { key: "neon", text: c.city, at: NEON_CITY, rank: 0.5, kind: "city" as const },
           ...shieldSpots(data, m, base),
         ].sort((a, b) => a.rank - b.rank),
       );
@@ -180,6 +258,18 @@ export function StateMap({
     const down = (e: PointerEvent) => {
       from = { x: e.clientX, y: e.clientY, far: 0 };
     };
+    const within = (e: PointerEvent) => {
+      const r = cv.getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top] as const;
+    };
+    /* A mouse only has to point at a ride. */
+    const hover = (e: PointerEvent) => {
+      if (from || e.pointerType !== "mouse") return;
+      const s = rideAt(...within(e), 0);
+      cv.style.cursor = s ? "pointer" : "";
+      if (s) show(s);
+      else if (offered.current) fade();
+    };
     const move = (e: PointerEvent) => {
       if (!from) return;
       const [dx, dy] = [e.clientX - from.x, e.clientY - from.y];
@@ -195,10 +285,19 @@ export function StateMap({
       const r = cv.getBoundingClientRect();
       const [x, y] = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
       if (x < 0 || x > 1 || y < 0 || y > 1) return;
+      const s = rideAt(...within(e), e.pointerType === "mouse" ? 0 : 12);
+      if (s) return show(s);
+      show(null);
       const hit = live.current ? live.current.pick(x, y) : mod.current?.fromFlat(x, y);
       if (hit) onPick.current(hit);
     };
     cv.addEventListener("pointerdown", down);
+    cv.addEventListener("pointermove", hover);
+    /* A finger "leaves" every time it lifts, so only a mouse can close the offer this way. */
+    const leave = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && !rides.current?.contains(e.relatedTarget as Node | null)) fade();
+    };
+    cv.addEventListener("pointerleave", leave);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
@@ -207,6 +306,8 @@ export function StateMap({
       watch.disconnect();
       size?.disconnect();
       cv.removeEventListener("pointerdown", down);
+      cv.removeEventListener("pointermove", hover);
+      cv.removeEventListener("pointerleave", leave);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
@@ -228,10 +329,13 @@ export function StateMap({
   const all = useMemo(() => {
     const own: (Mark & { cls: string; lift: number })[] = [{ key: "base", text: base.name, at: base, rank: 0, kind: "town", cls: "is-base", lift: 0.68 }];
     if (probe) own.unshift({ key: "probe", text: tag ?? c.here, at: probe, rank: 0, kind: "town", cls: "is-probe", lift: 0.42 });
-    return [...own, ...marks.map((m) => ({ ...m, cls: `is-${m.kind} r${Math.floor(m.rank)}`, lift: m.kind === "city" ? 0.8 : 0 }))];
+    return [...own, ...marks.map((m) => ({ ...m, cls: `is-${m.kind} r${Math.floor(m.rank)}`, lift: 0 }))];
   }, [base, marks, probe, tag, c.here]);
-  /* Placed in this order, so the pin and the shop always win. */
+  /* Placed in this order, so the pin, the shop and the rides always win. */
+  const order = useRef<string[]>([]);
+  order.current = [...all.slice(0, probe ? 2 : 1).map((m) => m.key), ...PLAY_SPOTS.map((s) => s.map), ...marks.map((m) => m.key)];
   labels.current = new Map();
+  const word = c.play;
 
   return (
     <div className="bmap">
@@ -254,6 +358,60 @@ export function StateMap({
               {m.text}
             </span>
           ))}
+        </div>
+        <div
+          className="bmap-play"
+          ref={rides}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") show(null);
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) fade();
+          }}
+        >
+          {PLAY_SPOTS.map((s) => (
+            <button
+              key={s.map}
+              type="button"
+              ref={(el) => {
+                if (el) labels.current.set(s.map, el);
+              }}
+              className={s.named ? "is-play" : "is-play is-quiet"}
+              data-lat={s.at.lat}
+              data-lon={s.at.lon}
+              data-kind="play"
+              data-lean={s.lean ?? 0.5}
+              aria-expanded={offer === s}
+              onPointerEnter={(e) => e.pointerType === "mouse" && show(s)}
+              onPointerLeave={(e) => e.pointerType === "mouse" && fade()}
+              onFocus={() => show(s)}
+              onClick={() => show(s)}
+            >
+              {word[s.map].title}
+            </button>
+          ))}
+          {offer ? (
+            <div key={offer.map} ref={card} className="bmap-card" role="group" aria-label={word[offer.map].title} onPointerEnter={() => show(offer)} onPointerLeave={(e) => e.pointerType === "mouse" && fade()}>
+              <img src={STILL[offer.map]} alt="" width={1600} height={900} />
+              <div>
+                <strong>{word[offer.map].title}</strong>
+                <p>{word[offer.map].body}</p>
+                <Link className="btn btn-primary" to={`/labs?ride=${offer.map}`} state={{ fromMap: true }}>
+                  {word.cta}
+                </Link>
+                <button
+                  type="button"
+                  className="bmap-card-quote"
+                  onClick={() => {
+                    onProbe(offer.at);
+                    show(null);
+                  }}
+                >
+                  {word.quote}
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
         {ready === "3d" ? (
           <div className="bmap-ctl">
@@ -286,18 +444,14 @@ export function StateMap({
             </button>
           </div>
         ) : null}
-        {!probe && ready ? <p className="bmap-hint">{c.hint}</p> : null}
+        {!probe && !offer && ready ? <p className="bmap-hint">{c.hint}</p> : null}
       </div>
       <ul className="bmap-key">
         <li className="k-ring">{`${radiusMiles}${c.keyRadius}`}</li>
         <li className="k-curb">{copy.coverage.legendDropoff}</li>
-        <li className="k-I">{c.keyInterstate}</li>
-        <li className="k-U">{c.keyUs}</li>
-        <li className="k-S">{c.keyState}</li>
+        <li className="k-road">{c.keyRoad}</li>
         <li className="k-water">{c.keyWater}</li>
-        <li className="k-city">
-          {c.city}: <Link to="/labs">{c.cityLink}</Link>
-        </li>
+        <li className="k-play">{c.keyPlay}</li>
       </ul>
     </div>
   );

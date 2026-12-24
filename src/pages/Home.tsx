@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categories, site } from "../data";
 import { copy } from "../data/copy";
 import { suggestFaults, readSentence } from "../engine/nlMatch";
@@ -17,7 +17,7 @@ import "../styles/garage.css";
 
 /**
  * The front page, in the order a stranger needs it: what this is and what is wrong with the
- * bike, what it costs, whether the shop reaches them, who says so, then the garage.
+ * bike, a quote from the map, the plain numbers, the common faults, who says so, then the garage.
  */
 /** The three faults riders bring in most. The rest live on the bike in the symptoms library. */
 const COMMON = ["battery", "motor", "electrical"] as const;
@@ -28,6 +28,15 @@ export function Home() {
   const t = c.sections;
   const s = site.service;
   const { choices } = useSavedBuild();
+  /* Back from a ride that started on the map: land on the map, not at the top. */
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== "#service-area") return;
+    const go = () => document.getElementById("service-area")?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
+    /* Once the page is up, and again if the page change put it back at the top. */
+    const ids = [window.setTimeout(go, 60), window.setTimeout(() => window.scrollY < 40 && go(), 700)];
+    return () => ids.forEach(window.clearTimeout);
+  }, [hash]);
   const facts = [
     { l: c.facts.rate, n: `$${s.hourlyRateUsd}/hr`, note: `+ $${s.calloutUsd} ${c.facts.perVisit}`, hue: "blue" },
     { l: c.facts.radius, n: `${s.radiusMiles} mi`, note: `${c.facts.from} ${s.from}`, hue: "violet" },
@@ -46,6 +55,14 @@ export function Home() {
   return (
     <div className="home">
       <Hero />
+
+      <section className="page home-map" id="service-area">
+        <header className="sec-head">
+          <h2 className="t-h1">{t.reach}</h2>
+          <p>{t.reachNote}</p>
+        </header>
+        <CoveragePanel />
+      </section>
 
       <dl className="page home-facts">
         {facts.map((f) => (
@@ -78,11 +95,6 @@ export function Home() {
         <Link to="/library" className="btn btn-primary home-more">
           {t.faultsMore}
         </Link>
-      </section>
-
-      <section className="page" id="service-area">
-        <h2 className="t-h1">{t.reach}</h2>
-        <CoveragePanel />
       </section>
 
       <AmbientReviews teaser />
@@ -168,7 +180,7 @@ function Hero() {
   const ask = guesses[0] ? `/diagnose?s=${guesses[0].symptom.id}` : text.trim() ? `/diagnose?q=${encodeURIComponent(text.trim())}` : "/diagnose";
   return (
     <section className="home-hero">
-      <div className="home-stage">{bike ? <EMoto3D room quality={prefs.quality} choices={choices} label={copy.labs.build.panel.rigLabel} /> : null}</div>
+      <div className="home-stage">{bike ? <EMoto3D room scrollsPast quality={prefs.quality} choices={choices} label={copy.labs.build.panel.rigLabel} /> : null}</div>
       <div className="home-words">
         <h1>{c.hero.title}</h1>
         <p>

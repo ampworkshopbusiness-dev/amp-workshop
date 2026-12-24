@@ -55,6 +55,8 @@ html body .awsh-main .home > .page > h2 { margin: 0 0 28px; }
 .home-stage { position: absolute; inset: 0; }
 .home-stage .emoto3d { height: 100%; max-width: none; margin: 0; animation: home-lights 1.4s both; }
 .home-stage .emoto3d-stage { --pad-l: 560; --pad-r: 20; --pad-t: 30; --pad-b: 30; position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; min-height: 0; aspect-ratio: auto; border: 0; border-radius: 0; background: none; }
+/* The wheel and a swipe up or down over the bike move the page. Sideways still turns it. */
+html .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: pan-y; overscroll-behavior: auto; }
 .home-stage :is(.emoto3d-status, .emoto3d-ctrls) { display: none; }
 .home-stage .emoto3d-credit { position: absolute; right: 20px; bottom: 8px; z-index: 2; margin: 0; max-width: 60ch; color: #8c9aae; font-size: 11px; text-align: right; }
 .home-stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #070b13 22%, #070b13b0 40%, transparent 58%); pointer-events: none; }

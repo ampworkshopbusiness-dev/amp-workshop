@@ -13,13 +13,26 @@
 .bmap-names .r3.is-town { font-size: 12px; color: #c3d0e4; }
 .bmap-names .is-water { color: #6fd0f7; font-style: italic; }
 .bmap-names .is-water.r1 { font-size: 15px; }
-.bmap-names .is-city { color: #ff9fd0; font: 700 14px/1.2 var(--font-head); text-shadow: 0 0 14px #ff4fa3, 0 0 4px #03060d; }
-.bmap-names :is(.is-I, .is-U, .is-S) { padding: 1px 6px; border-radius: 6px; font: 700 12px/1.35 var(--font-sans); text-shadow: none; }
-.bmap-names .is-I { background: #ff4fa3; color: #25000f; }
-.bmap-names .is-U { background: #ffc53d; color: #221500; }
-.bmap-names .is-S { background: #a293ff; color: #0d0530; }
+.bmap-names :is(.is-I, .is-U, .is-S) { padding: 1px 6px; border-radius: 6px; background: #ffc53d; color: #221500; font: 700 12px/1.35 var(--font-sans); text-shadow: none; }
 .bmap-names .is-base { color: #fff; font: 700 19px/1.1 var(--font-head); text-shadow: 0 0 16px #2f8bff, 0 0 4px #03060d, 0 0 4px #03060d; }
 .bmap-names .is-probe { padding: 4px 12px; border-radius: 10px; background: var(--tone); color: #06120c; font: 700 22px/1.15 var(--font-head); text-shadow: none; box-shadow: 0 0 26px color-mix(in oklab, var(--tone) 60%, transparent); }
+/* The rides. Their names are buttons; the city has one too, but only a keyboard finds it. */
+.bmap-play .is-play { position: absolute; z-index: 1; left: 0; top: 0; min-height: 0; padding: 3px 10px 3px 8px; border: 1px solid rgb(69 255 125 / 0.55); border-radius: 999px; background: rgb(6 22 14 / 0.88); color: #c8ffd9; font: 650 13px/1.35 var(--font-sans); white-space: nowrap; cursor: pointer; transition: background-color 160ms, color 160ms, opacity 220ms; }
+.bmap-play .is-play::before { content: ""; display: inline-block; margin-right: 6px; border: solid transparent; border-width: 4.5px 0 4.5px 7px; border-left-color: #45ff7d; }
+.bmap-play .is-play::after { content: ""; position: absolute; inset: -9px -4px; }
+.bmap-play .is-play:is(:hover, :focus-visible, [aria-expanded="true"]) { background: #45ff7d; color: #032312; }
+.bmap-play .is-play:is(:hover, :focus-visible, [aria-expanded="true"])::before { border-left-color: #032312; }
+.bmap-play .is-play[data-off] { opacity: 0; pointer-events: none; }
+.bmap-play .is-quiet { opacity: 0; pointer-events: none; }
+.bmap-card { position: absolute; z-index: 3; left: 0; top: 0; width: 262px; overflow: hidden; border: 1px solid rgb(69 255 125 / 0.4); border-radius: 16px; background: #0a0f18; color: #f3f7fc; box-shadow: 0 18px 50px rgb(0 0 0 / 0.6), 0 0 34px -12px #45ff7d; animation: bmap-card 180ms var(--move, ease) both; }
+@keyframes bmap-card { from { opacity: 0; scale: 0.97; } }
+.bmap-card img { display: block; width: 100%; height: 104px; object-fit: cover; object-position: 50% 58%; }
+.bmap-card > div { display: grid; gap: 8px; padding: 12px 14px 8px; }
+.bmap-card strong { font: 700 21px/1.1 var(--font-head); }
+.bmap-card p { margin: 0; color: #c7d3e3; font-size: 14px; line-height: 1.4; }
+html body .awsh-main .bmap-card .btn { min-height: 46px; background: #45ff7d; border-color: #45ff7d; color: #032312; }
+.bmap-card-quote { min-height: 40px; padding: 0; border: 0; background: none; color: #a9cbff; font: inherit; font-size: 14px; cursor: pointer; }
+.bmap-card-quote:hover { text-decoration: underline; text-underline-offset: 3px; }
 .bmap-ctl { position: absolute; z-index: 2; right: 14px; top: 14px; display: grid; grid-template-columns: repeat(3, 44px); gap: 6px; }
 .bmap-ctl button { min-height: 44px; padding: 0; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 12px; background: rgb(9 13 21 / 0.8); color: #fff; font: 600 16px var(--font-sans); cursor: pointer; transition: background-color 160ms; }
 .bmap-ctl button:hover { background: rgb(40 58 92 / 0.9); }
@@ -28,16 +41,23 @@
 .bmap-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 14px 20px 4px; list-style: none; color: var(--text-2); font-size: 13.5px; }
 .bmap-key li { display: inline-flex; align-items: center; gap: 7px; }
 .bmap-key li::before { content: ""; width: 18px; height: 4px; border-radius: 2px; background: var(--k); }
-.k-I { --k: #ff4fa3; } .k-U { --k: #ffc53d; } .k-S { --k: #a293ff; } .k-water { --k: #2f9fff; } .k-city { --k: #ff8fc8; }
-.bmap-key .k-city { gap: 5px; } .bmap-key a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .bmap-key .k-city::before { margin-right: 2px; }
+.k-road { --k: #ffc53d; } .k-water { --k: #2f9fff; } .k-play { --k: #45ff7d; }
 .bmap-key :is(.k-ring, .k-curb)::before { width: 13px; height: 13px; border-radius: 50%; background: none; border: 2px solid var(--k); }
-.k-ring { --k: #7cc4ff; } .k-curb { --k: #ffc53d; }
+.k-ring { --k: #7cc4ff; } .k-curb { --k: #ff8a3d; }
 @media (max-width: 700px) {
   .bmap-frame { aspect-ratio: 1 / 1.08; }
   .bmap-names { font-size: 12px; }
   .bmap-names .r1.is-town { font-size: 14px; }
   .bmap-key { padding: 12px 16px 2px; font-size: 13px; }
+  .bmap-play .is-play { font-size: 12px; padding-block: 2px; }
 }
+/* On a phone the offer is a strip along the bottom, clear of the thumb that opened it. */
+@media (max-width: 700px) {
+  .bmap-card { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; display: grid; grid-template-columns: 34% 1fr; }
+  .bmap-card img { height: 100%; min-height: 0; position: absolute; inset: 0 auto 0 0; width: 34%; }
+  .bmap-card > div { grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) { .bmap-card { animation: none; } }
 /* Beside the quote the map grows with it, so there is no gap underneath. */
 @media (min-width: 1000px) {
   .qm-map .bmap { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; }

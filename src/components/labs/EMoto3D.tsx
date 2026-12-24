@@ -112,6 +112,8 @@ export interface EMoto3DProps {
   job?: EMotoJob;
   /** Stand the bike in the 3D garage instead of on a plain backdrop. */
   room?: boolean;
+  /** The viewer sits in a scrolling page: the wheel moves the page, not the zoom. */
+  scrollsPast?: boolean;
   /** A camera position to hold. Wins over `highlight`. */
   view?: Shot | null;
   /** Markers over the bike: any child with `data-at="x,y,z"` follows that point. */
@@ -220,6 +222,7 @@ function mount(
   quality: LabQuality,
   compact: boolean,
   room: boolean,
+  scrollsPast: boolean,
   initial: { view: Shot | null; highlight: EMotoHighlight; spin: number; brake: number; mods: EMotoMods; choices?: BuildChoices },
   handleRef: { current: Handle | null },
   hoverRef: { current: (part: EMotoPart | null) => void },
@@ -1008,7 +1011,7 @@ function mount(
   canvas.addEventListener("pointercancel", onPointerUp);
   canvas.addEventListener("pointerleave", onPointerLeave);
   stage.addEventListener("keydown", onKey);
-  stage.addEventListener("wheel", onWheel, { passive: false });
+  if (!scrollsPast) stage.addEventListener("wheel", onWheel, { passive: false });
 
   const io =
     typeof IntersectionObserver !== "undefined"
@@ -1183,6 +1186,7 @@ export function EMoto3D({
   choices,
   job,
   room = false,
+  scrollsPast = false,
   view = null,
   children,
 }: EMoto3DProps) {
@@ -1279,6 +1283,7 @@ export function EMoto3D({
           quality,
           compact,
           room,
+          scrollsPast,
           { view: viewRef.current, highlight: highlightRef.current, spin: spinRef.current, brake: brakeRef.current, mods: modsRef.current, choices: choicesRef.current },
           handleRef,
           hoverBridgeRef,
@@ -1299,7 +1304,7 @@ export function EMoto3D({
       cancelled = true;
       cleanup?.();
     };
-  }, [quality, compact, room]);
+  }, [quality, compact, room, scrollsPast]);
 
   /* A different part is fitted on the bike that is already there. */
   useEffect(() => {
