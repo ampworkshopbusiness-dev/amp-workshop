@@ -15,7 +15,7 @@
   --tint: 34, 211, 238;
   --at: 56%;
 }
-.ride-open[data-map="mountain"] { --tint: 126, 231, 155; --at: 37%; }
+.ride-open[data-map="mountain"] { --tint: 126, 231, 155; --at: 70%; }
 .ride-open[data-map="drag"] { --tint: 255, 196, 107; --at: 45%; }
 .ride-open[data-map="course"] { --tint: 255, 159, 67; --at: 42%; }
 .ride-open[data-done="true"] { opacity: 0; pointer-events: none; }

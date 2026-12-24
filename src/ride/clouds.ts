@@ -6,7 +6,7 @@ type Three = typeof import("three");
  * Two layers of drifting cloud on a dome that follows the camera. The picture is painted once and
  * then only slides, so it costs next to nothing to draw.
  */
-export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; neon: boolean }) {
+export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; neon: boolean; dark?: boolean }) {
   const W = 512;
   const H = 256;
   /* Smooth noise that repeats, so the seam never shows. */
@@ -75,8 +75,8 @@ export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; 
   return {
     /** Day or night, dry or raining. In the city the glow of the signs reaches the cloud base. */
     set(day: boolean, rain: boolean) {
-      low.mat.color.setHex(day ? (rain ? 0x8d979f : 0xffffff) : o.neon ? 0x4a2f6e : 0x2b3448);
-      high.mat.color.setHex(day ? (rain ? 0x7b868f : 0xf4f8ff) : o.neon ? 0x1d3a5c : 0x1f2738);
+      low.mat.color.setHex(day ? (rain ? 0x8d979f : 0xffffff) : o.neon ? 0x4a2f6e : o.dark ? 0x0b0e15 : 0x2b3448);
+      high.mat.color.setHex(day ? (rain ? 0x7b868f : 0xf4f8ff) : o.neon ? 0x1d3a5c : o.dark ? 0x080a10 : 0x1f2738);
       low.mat.opacity = day ? (rain ? 0.95 : 0.82) : 0.8;
       high.mat.opacity = day ? 0.6 : 0.6;
     },

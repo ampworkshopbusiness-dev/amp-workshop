@@ -23,6 +23,7 @@ export function createRivalMeshes(T: Three, scene: THREE.Scene, count: number) {
   const spin = new Array<number>(count).fill(0);
 
   return {
+    ready: fleet.ready,
     update(field: Rival[], dt: number) {
       field.forEach((r, i) => {
         const p = rivalPose(r);

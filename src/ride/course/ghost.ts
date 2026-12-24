@@ -36,6 +36,7 @@ export function createGhost(T: Three, scene: THREE.Scene, choices: BuildChoices)
   let spin = 0;
   let last = 0;
   return {
+    ready: fleet?.ready,
     restart(): void {
       taping = [];
       spin = last = 0;

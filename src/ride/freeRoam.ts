@@ -2567,6 +2567,7 @@ export function createFreeWorld(
   };
 
   return {
+    ready: bikeFleet.ready,
     spawn: { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw },
     get activeChunks() {
       return detailChunks.size;
