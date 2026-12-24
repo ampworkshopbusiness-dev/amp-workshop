@@ -2129,6 +2129,8 @@ export interface TrafficCounts {
 }
 
 export interface FreeWorld {
+  /** Settles once everything that loads late, like the bikes in traffic, is standing in the world. */
+  readonly ready?: Promise<void>;
   /** Metres to the nearest train, heard through the air rather than a tunnel roof. */
   trainGap?(x: number, z: number, y: number): number;
   readonly spawn: { x: number; z: number; yaw: number };

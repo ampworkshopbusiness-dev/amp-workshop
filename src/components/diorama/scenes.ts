@@ -299,13 +299,36 @@ function drag(T: Three, choices: BuildChoices): Diorama {
   };
 }
 
-/** Two bikes working through the real switchbacks, a bend at a time. */
+/** A soft round light. */
+function lampGlow(T: Three): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  if (g) {
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (const [at, a] of [[0, 1], [0.14, 0.9], [0.3, 0.26], [1, 0]]) grd.addColorStop(at, `rgba(255,255,255,${a})`);
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+  }
+  return new T.CanvasTexture(c);
+}
+
+/** Two bikes working through the real switchbacks after dark, a bend at a time. */
 function mountain(T: Three, choices: BuildChoices): Diorama {
-  const { scene, camera, free } = base(T, 50, 1000);
-  scene.add(new T.HemisphereLight(0xd9e8f2, 0x3a4030, 1.7));
-  const sun = new T.DirectionalLight(0xfff0d9, 2.8);
-  sun.position.set(-20, 40, 18);
-  scene.add(sun);
+  const { scene, camera, own, free } = base(T, 50, 1000);
+  /* After dark, like the ride: a low moon, and the bikes' own lamps on the lines and signs. */
+  scene.add(new T.HemisphereLight(0xd9e8f2, 0x3a4030, 0.5));
+  const moon = new T.DirectionalLight(0x9db4ff, 0.9);
+  moon.position.set(-20, 40, 18);
+  const beam = new T.SpotLight(0xfff1cf, 60, 46, 0.6, 0.6, 1.1);
+  scene.add(moon, beam, beam.target);
+  const shine = own(lampGlow(T));
+  const lamps = [0, 1].map(() => {
+    const s = new T.Sprite(own(new T.SpriteMaterial({ map: shine, color: 0xfff1cf, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false })));
+    s.scale.setScalar(1.1);
+    scene.add(s);
+    return s;
+  });
   const fleet = createBikeFleet(T, scene, [{ choices }, { choices: npcBuilds[1], paint: RACE_PAINT[1] }], 1);
   let world: MountainWorld | null = null;
   let gone = false;
@@ -313,6 +336,7 @@ function mountain(T: Three, choices: BuildChoices): Diorama {
     .then((map) => {
       if (gone) return;
       world = createMountainWorld(T, scene, map, { quality: "low" });
+      world.setDaylight(false);
       world.setTrafficDensity(0);
     })
     .catch(() => {
@@ -344,7 +368,12 @@ function mountain(T: Three, choices: BuildChoices): Diorama {
         const lean = Math.max(-0.6, Math.min(0.6, map.bendAt(at) * 16));
         q.setFromEuler(e.set(lean, Math.PI / 2 - p.yaw, Math.atan2(map.levelAt(at + 2) - map.levelAt(at - 2), 4), "YZX"));
         fleet.place(i, 0, m4.compose(v.set(p.x, y + 0.02, p.z), q, one), s / 0.3175);
+        lamps[i].position.set(0.78, 0.98, 0).applyMatrix4(m4);
+        if (i) return;
+        beam.position.copy(lamps[0].position);
+        beam.target.position.set(9, 0.2, 0).applyMatrix4(m4);
       });
+      world.shine(beam, 1);
       fleet.commit();
       /* The camera rides just ahead, looking back up the road. */
       const c = map.pointAt(s + 7.5, -0.6);

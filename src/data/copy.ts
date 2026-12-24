@@ -599,10 +599,10 @@ export const copy = {
       /** The opening screen for each map, and the steps under its bar. */
       opening: {
         city: { title: "Neon city", body: "Rain on the road and the whole city awake. Go find something to do." },
-        mountain: { title: "Big Basin Way", body: "Tight turns under the redwoods. One crash and you start over." },
+        mountain: { title: "Big Basin Way", body: "Tight turns under the redwoods, in the dark. Follow the lines. One crash and you start over." },
         drag: { title: "Coast drag strip", body: "A dead straight road, the ocean on your right, and one bike to beat." },
         course: { title: "Dirt race", body: "Four racers, big jumps and loose sand. Get to the first turn first." },
-        steps: ["Loading the game", "Building the map", "Getting your bike ready", "Ready to ride"],
+        steps: ["Loading the game", "Building the map", "Getting the bikes ready", "Setting the lights and shadows", "Ready to ride"],
       },
       go: "Go!",
       gateBefore: "Gate ",

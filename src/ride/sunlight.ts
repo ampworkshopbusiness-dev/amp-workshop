@@ -180,8 +180,11 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
   aim(SUN[o.map]);
   reach = FULL;
   look();
+  const lastAt = new T.Vector3();
   return {
     dir,
+    /** Look over the scene again now, for things that have just been added. */
+    look,
     get shining() {
       return shining;
     },
@@ -201,6 +204,9 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
     },
     step(x: number, y: number, z: number, camera: THREE.PerspectiveCamera, dt: number) {
       lookClock -= dt;
+      /* A jump to another place: what is there has only just been built. */
+      if (Math.hypot(x - lastAt.x, z - lastAt.z) > 25) lookClock = 0;
+      lastAt.set(x, y, z);
       if (lookClock <= 0) {
         lookClock = 2;
         look();

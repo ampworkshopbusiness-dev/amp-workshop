@@ -417,6 +417,8 @@ function Ride({
   const isDrag = map === "drag";
   const isClimb = map === "mountain";
   const inTown = map === "city";
+  /** The city and the mountain road are ridden after dark unless the rider picks day. */
+  const usualTime: TimeOfDay = inTown || isClimb ? "night" : "day";
   /** The two timed runs are ridden on the bike as built: no sandbox. */
   const isRace = isCourse || isClimb;
   const caps = isDrag ? CAPS.drag : CAPS.city;
@@ -459,7 +461,7 @@ function Ride({
   const [ready, setReady] = useState(false);
   /** Parts of the ride that have finished loading, for the opening screen. */
   const [stage, setStage] = useState(0);
-  const [sandbox, setSandbox] = useState<SandboxState>(() => (!inTown ? { ...SANDBOX_DEFAULT, time: "day" } : SANDBOX_DEFAULT));
+  const [sandbox, setSandbox] = useState<SandboxState>(() => ({ ...SANDBOX_DEFAULT, time: usualTime }));
   const sandboxRef = useRef(sandbox);
   sandboxRef.current = sandbox;
   const [sandboxOpen, setSandboxOpen] = useState(isDrag);
@@ -470,7 +472,7 @@ function Ride({
   dragRef.current = { distance, opponent };
   const [drag, setDrag] = useState<{ phase: Drag.DragPhase; count: number; result: DragResult | null }>({ phase: "free", count: 0, result: null });
   const sandboxDirty =
-    sandbox.speedMph !== null || sandbox.torqueScale !== 1 || sandbox.density !== 1 || sandbox.time !== (inTown ? "night" : "day");
+    sandbox.speedMph !== null || sandbox.torqueScale !== 1 || sandbox.density !== 1 || sandbox.time !== usualTime;
   /* The mountain road: which level, how the tries are going, and what the last finish came to. */
   const [climbFrom, setClimbFrom] = useState<LevelId>("gap");
   const climbRef = useRef(climbFrom);
@@ -961,7 +963,7 @@ function Ride({
       if (testing) (window as unknown as { rideInfo: unknown }).rideInfo = { info: renderer.info, scene, renderer, camera };
       const weather = createRain(T, scene, renderer, { small: phone, still: prefersStill() });
       const spray = createTireSpray(T, scene, renderer, phone);
-      const clouds = createClouds(T, scene, { still: prefersStill(), neon: inTown });
+      const clouds = createClouds(T, scene, { still: prefersStill(), neon: inTown, dark: isClimb });
       const rush = createRush(T, scene, inTown ? [0x35f0ff, 0xff4fd8, 0xffffff, 0xffc93c] : [0xffffff, 0xcfe8ff]);
       const lightning = createLightning(T, scene, { still: prefersStill() });
       let thunder: number | null = null;
@@ -1260,10 +1262,37 @@ function Ride({
         const { x, y, z } = bikeRoot.position;
         sunlight.step(x, y, z, camera, Math.min(0.1, (at - drawnAt) / 1000));
         drawnAt = at;
+        climbWorld?.shine(headBeam, headBeam.intensity > 0 ? 0.75 + 0.25 * beam.power : 0);
         glare.step(camera, sunlight.shining ? sunlight.dir : null, effectsRef.current, headLight);
         renderer.render(scene, camera);
       };
       if (testing) Object.assign((window as unknown as { rideInfo: object }).rideInfo, { draw });
+      /* With no street lamps the back of the bike would be a black shape, so its own colors carry a little light. */
+      const plain = new Set<import("three").MeshLambertMaterial>();
+      const carryLight = (on: boolean) => {
+        for (const m of gameMats.values())
+          if (m instanceof T.MeshLambertMaterial && !plain.has(m) && !m.emissive.getHex()) {
+            plain.add(m);
+            m.emissiveMap = m.map;
+          }
+        for (const m of plain) m.emissive.setRGB(0.05, 0.056, 0.07).add(m.color).multiplyScalar(on ? 0.2 : 0);
+      };
+      const applySky = (day: boolean, wet: boolean) => {
+        appliedDay = day;
+        appliedRain = wet;
+        if (isClimb) carryLight(!day);
+        /* After dark the moon only takes the edge off: the city lights do the rest, and on the mountain the headlamp does. */
+        hemi.intensity = day ? (wet ? 1.5 : 1.35) : inTown ? 0.36 : isClimb ? 0.17 : 1.5;
+        sun.intensity = day ? (wet ? 0.9 : 3.2) : inTown ? 0.5 : isClimb ? 0.24 : 1.85;
+        sun.color.setHex(day ? (wet ? 0xdfe7ee : 0xfff0d9) : inTown || isClimb ? 0x9db4ff : 0xffffff);
+        scene.background = new T.Color(day ? 0x7fa8cc : 0x0a1016);
+        scene.fog = new T.Fog(day ? 0x8fb2d2 : 0x0a1016, day ? 160 : 125, day ? 415 : 395);
+        world.setDaylight(day, wet);
+        clouds.set(day, wet);
+        sunlight.set(day, wet);
+        glare.set(day, wet);
+        weather.set(wet, day);
+      };
       const damage = createDamage(T, scene, bikeRoot);
       const chargeFx = createChargeFx(T, bikeRoot);
       chargeFxRef.current = () => {
@@ -2144,10 +2173,10 @@ function Ride({
         host.dataset.slide = "0.00";
       }
       if (speedRef.current) speedRef.current.textContent = "0";
-      if (!disposed) setReady(true);
-
       /* One bad frame must never freeze the ride: whatever broke, the bike goes back on the road. */
       let faultAt = -9e9;
+      /** While the opening picture is still up. */
+      let opening = false;
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
         try {
@@ -2176,7 +2205,7 @@ function Ride({
         }
         const dt = slowFor > 0 && !spinRef.current?.prize ? real * slowTo : real;
         last = now;
-        if (pausedRef.current || document.hidden) {
+        if ((pausedRef.current || document.hidden) && !opening) {
           audio.update({
             dt,
             speed: 0,
@@ -3137,28 +3166,14 @@ function Ride({
         }
         const day = sb.time === "day";
         const wet = rainRef.current;
-        if (day !== appliedDay || wet !== appliedRain) {
-          appliedDay = day;
-          appliedRain = wet;
-          /* After dark the moon only takes the edge off: the city lights do the rest. */
-          hemi.intensity = day ? (wet ? 1.5 : 1.35) : inCity ? 0.36 : isClimb ? 0.6 : 1.5;
-          sun.intensity = day ? (wet ? 0.9 : 3.2) : inCity ? 0.5 : isClimb ? 0.7 : 1.85;
-          sun.color.setHex(day ? (wet ? 0xdfe7ee : 0xfff0d9) : inCity || isClimb ? 0x9db4ff : 0xffffff);
-          scene.background = new T.Color(day ? 0x7fa8cc : 0x0a1016);
-          scene.fog = new T.Fog(day ? 0x8fb2d2 : 0x0a1016, day ? 160 : 125, day ? 415 : 395);
-          world.setDaylight(day, wet);
-          clouds.set(day, wet);
-          sunlight.set(day, wet);
-          glare.set(day, wet);
-          weather.set(wet, day);
-        }
+        if (day !== appliedDay || wet !== appliedRain) applySky(day, wet);
         weather.step(dt, elapsed, sheltered);
         if (!prefersStill()) {
           const ground = isClimb && climbWorld?.map.inCreek(next.x, next.z) ? "water" : surface;
           const rain = wet && !sheltered;
           spray.step(dt, {
             x: next.x, y: groundY, z: next.z, fx, fz, speed: s, grounded: vert.grounded, front: !wheelieWasUp, ground, rain,
-            pool: rain ? weather.puddle(next.x, next.z) : 0, throttle: input.throttle, slide: nextSlide, light: day ? (wet ? 0.8 : 1) : inCity ? 0.55 : isClimb ? 0.42 : 0.75,
+            pool: rain ? weather.puddle(next.x, next.z) : 0, throttle: input.throttle, slide: nextSlide, light: day ? (wet ? 0.8 : 1) : inCity ? 0.55 : isClimb ? 0.26 : 0.75,
           });
         }
         clouds.step(camera.position.x, isClimb ? vert.y : 0, camera.position.z, elapsed);
@@ -3545,8 +3560,6 @@ function Ride({
         draw();
       };
 
-      raf = requestAnimationFrame(tick);
-
       cleanup = () => {
         if (inCity) saveCharge(chargeRef.current);
         if (rideTestOn) delete (window as unknown as { __rideTest?: unknown }).__rideTest;
@@ -3608,6 +3621,37 @@ function Ride({
         }
         if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
       };
+
+      /* The opening picture stays up until the ride looks finished behind it: every bike built, every
+         material ready, and a few whole frames drawn with their shadows. The clock starts after that. */
+      const within = (p: Promise<unknown>, ms: number) => Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
+      await within(Promise.all([built.ready, world.ready, rivalMeshes?.ready, ghost?.ready, foeBike?.ready]), 15000);
+      if (disposed) return;
+      setStage(3);
+      await breathe();
+      if (disposed) return;
+      opening = true;
+      const oneFrame = () => {
+        last = performance.now() - 1;
+        frame(last + 1);
+      };
+      try {
+        applySky(sandboxRef.current.time === "day", rainRef.current);
+        sunlight.look();
+        await within(renderer.compileAsync(scene, camera), 10000);
+        for (let i = 0; i < 3 && !disposed; i++) {
+          oneFrame();
+          sunlight.look();
+          await breathe();
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      opening = false;
+      if (disposed) return;
+      last = performance.now();
+      setReady(true);
+      raf = requestAnimationFrame(tick);
     })();
 
     return () => {
@@ -4112,7 +4156,7 @@ function Ride({
               <button
                 type="button"
                 className="ride-btn ride-sandbox-reset"
-                onClick={() => setSandbox(inTown ? SANDBOX_DEFAULT : { ...SANDBOX_DEFAULT, time: "day" })}
+                onClick={() => setSandbox({ ...SANDBOX_DEFAULT, time: usualTime })}
                 disabled={!sandboxDirty}
               >
                 Reset to saved build

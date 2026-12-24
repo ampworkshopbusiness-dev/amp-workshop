@@ -15,6 +15,8 @@ export interface BikeFleet {
   place(design: number, slot: number, at: THREE.Matrix4 | null, spin?: number): void;
   /** Push this frame's positions to the graphics card. */
   commit(): void;
+  /** Settles once every design is built. */
+  readonly ready: Promise<void>;
   dispose(): void;
 }
 
@@ -185,7 +187,7 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
     }
   };
 
-  void (async () => {
+  const ready = (async () => {
     /* One at a time, so building the field never stalls a frame for long. */
     for (const [i, bike] of bikes.entries()) {
       if (gone) return;
@@ -203,6 +205,7 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
   /* Copies placed since the last commit. Parked ones after them are not drawn at all. */
   const used = bikes.map(() => 0);
   return {
+    ready,
     place(design, slot, at, spin = 0) {
       if (at) used[design] = Math.max(used[design], slot + 1);
       for (const { mesh, role } of draws[design]) {

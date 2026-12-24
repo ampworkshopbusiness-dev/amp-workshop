@@ -3,6 +3,7 @@ import type { FreeWorld, Obstacle, TrafficNear } from "../city/layout";
 import { createCarKit, CAR_SPEC, type CarVariant } from "../city/cars";
 import { createTreeKit } from "../trees";
 import { GRID, HALF_WIDTH, LANE, MOUNTAIN_FILE, RAIL_AT, SECTION, SHOULDER, VERGE, readMountain, spanOf, startOf, type LevelId, type Mountain } from "./layout";
+import { createReflectors } from "./reflect";
 import { CREEK_HALF, shoreOf } from "./wild";
 
 type Three = typeof import("three");
@@ -16,6 +17,8 @@ export interface MountainWorld extends FreeWorld {
   map: Mountain;
   /** Stand the start and finish arches at the ends of this level and clear the road ahead. */
   setLevel(id: LevelId): void;
+  /** Where the bike's headlamp points, for the lines and signs that shine back at it. */
+  shine(lamp: THREE.SpotLight, power: number): void;
 }
 
 export async function loadMountain(): Promise<Mountain> {
@@ -127,7 +130,9 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     speckle(g, 256, 256, 2600, ["rgba(0,0,0,.16)", "rgba(255,255,255,.3)", "rgba(80,60,30,.2)", "rgba(60,80,30,.2)"], 4);
   });
   const lambert = (p: THREE.MeshLambertMaterialParameters) => own(new T.MeshLambertMaterial(p));
+  const reflectors = createReflectors(T);
   const roadMat = lambert({ map: roadTex });
+  reflectors.coat(roadMat, false);
   roadMat.userData.wet = 1;
   const vergeMat = lambert({ map: dirtTex, vertexColors: true, side: T.DoubleSide });
   const hillMat = lambert({ map: dirtTex, vertexColors: true });
@@ -186,6 +191,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     }
   }, false);
   const signMat = lambert({ map: signTex });
+  reflectors.coat(signMat, true);
   const backMat = lambert({ color: 0x8b9097 });
   const nameMats = new Map<string, THREE.MeshLambertMaterial>();
   const nameMat = (top: string, sub = "") => {
@@ -207,6 +213,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
         if (sub) g.fillText(sub, 512, 190, 900);
       }, false);
       nameMats.set(key, (m = lambert({ map: tex })));
+      reflectors.coat(m, true);
     }
     return m;
   };
@@ -468,7 +475,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
         const mesh = new T.Mesh(g, back ? backMat : m);
         mesh.position.set(p.x, y + y0 + w / 8, p.z);
         mesh.rotation.y = -face + (back ? Math.PI : 0);
-        mesh.translateZ(back ? 0.02 : 0.04);
+        mesh.translateZ(back ? 0.06 : 0.07);
         group.add(mesh);
       }
       for (const x of [-1, 1]) box([p.x + Math.cos(face) * w * 0.36 * x, y - 0.4, p.z + Math.sin(face) * w * 0.36 * x], face, [0.1, y0 + w / 4 + 0.4, 0.1], [0.33, 0.25, 0.18]);
@@ -716,7 +723,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   root.add(sky);
   const setDaylight = (day: boolean, rain = false) => {
     const g = skyCanvas.getContext("2d");
-    const [top, low, haze, far, near] = day ? (rain ? ["#66727b", "#aab4b9", "#a3adb1", "#7f8c90", "#56645f"] : ["#3f82c6", "#cfe0e6", "#bfd2d6", "#7f9ba4", "#47655a"]) : ["#04060d", "#141a2b", "#0e1420", "#0b101b", "#070b11"];
+    const [top, low, haze, far, near] = day ? (rain ? ["#66727b", "#aab4b9", "#a3adb1", "#7f8c90", "#56645f"] : ["#3f82c6", "#cfe0e6", "#bfd2d6", "#7f9ba4", "#47655a"]) : ["#010207", "#070a14", "#04060a", "#05070d", "#030508"];
     if (g) {
       const grd = g.createLinearGradient(0, 0, 0, 262);
       grd.addColorStop(0, top);
@@ -743,7 +750,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       g.fillRect(0, 238, 1024, 274);
       skyTex.needsUpdate = true;
     }
-    scene.fog = new T.Fog(new T.Color(haze).getHex(), day && !rain ? 70 : 34, high ? 390 : 280);
+    /* No street lamps out here: past the headlamp the forest closes in. */
+    scene.fog = new T.Fog(new T.Color(haze).getHex(), day ? (rain ? 34 : 70) : 18, day ? (high ? 390 : 280) : 230);
     carKit.setNight(!day);
     steelMat.color.setHex(day ? 0xffffff : 0x7d8696);
   };
@@ -809,6 +817,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   return {
     map,
     setLevel,
+    shine: reflectors.aim,
     beam: (id) => cars[id] && (cars[id].beam = 1),
     /* A driver who hits a bike, or is hit by one, brings the car to a stop. */
     ram: (id, _x, _z, _dx, _dz, _speed, roll = 0) => {
