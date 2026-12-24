@@ -901,7 +901,7 @@ function mount(
     for (const hit of hits) {
       if (hit.distance > hits[0].distance + 0.16) break;
       for (let o: THREE.Object3D | null = hit.object; o && o !== bike; o = o.parent) {
-        const m = /^ub_(?:lever_(front|rear)|(?:caliper|disc)_([fr]))/.exec(o.name);
+        const m = /^ub_(?:lever_(front|rear)|(?:caliper|disc|rotor_guard)_([fr]))/.exec(o.name);
         if (m) return m[1] === "front" || m[2] === "f" ? "front" : "rear";
       }
     }

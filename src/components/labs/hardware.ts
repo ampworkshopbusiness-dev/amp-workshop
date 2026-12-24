@@ -59,6 +59,57 @@ export function drawCaliper(
   for (const end of [a, b - spread * 0.24]) set(arcSlab(T, o.rotorR + 0.003, o.rotorR + 0.013, end, end + spread * 0.24, (gap + deep) * 2 - 0.004, 0.0018), m.body, "");
 }
 
+/**
+ * A rotor guard: a billet plate over the low side of the disc, where rocks hit it. It bolts up at
+ * the axle and stays still while the disc turns behind it. Curved blades run from a drilled ring
+ * at the middle out to the rim. `from` and `to` are the ends of its sweep, running clockwise.
+ */
+export function drawRotorGuard(
+  T: Three,
+  o: { rotorR: number; from: number; to: number; at: [number, number, number]; thick: number; name: string },
+  fine: boolean,
+  m: { plate: THREE.Material; bolt: THREE.Material },
+  put: Put,
+  to: THREE.Object3D,
+): void {
+  const [hub, rim] = [0.031, o.rotorR + 0.007];
+  const spot = (r: number, a: number): [number, number] => [Math.cos(a) * r, Math.sin(a) * r];
+  const arc = (r: number, a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => spot(r, a + ((b - a) * i) / n));
+  const n = fine ? 28 : 12;
+  const plate = rounded(new T.Shape(), [...arc(rim, o.from, o.to, n), ...arc(hub, o.to, o.from, 8)], 0.007);
+  /* The openings lean back as they go out, so what is left between them is a set of blades. */
+  const [r0, r1] = [hub + (rim - hub) * 0.27, rim - 0.011];
+  const sweep = o.from - o.to;
+  const count = 4;
+  const [inPitch, outPitch] = [(sweep - 0.2) / count, (sweep - 0.1) / count];
+  for (let i = 0; i < count; i++) {
+    const inside = o.from - 0.17 - i * inPitch;
+    const outside = o.from - 0.09 - i * outPitch;
+    const side = (a: number, b: number) =>
+      Array.from({ length: 6 }, (_, k) => {
+        const t = k / 5;
+        return spot(r0 + (r1 - r0) * t, a + (b - a) * t + 0.12 * Math.sin(Math.PI * t));
+      });
+    const [near, wide] = [inPitch - 0.19, outPitch - 0.085];
+    plate.holes.push(rounded(new T.Path(), [...side(inside, outside), ...arc(r1, outside, outside - wide, 4).slice(1, -1), ...side(inside - near, outside - wide).reverse()], 0.004));
+  }
+  if (fine)
+    for (let i = 0; i < 6; i++) {
+      const [x, y] = spot(hub + (r0 - hub) * 0.5, o.from - 0.22 - (i * (sweep - 0.5)) / 5);
+      const hole = new T.Path();
+      hole.absarc(x, y, 0.0042 - i * 0.0004, 0, Math.PI * 2, true);
+      plate.holes.push(hole);
+    }
+  const place = (g: THREE.BufferGeometry, mat: THREE.Material) => put(g, mat, `rotor_guard_${o.name}`, to).position.set(...o.at);
+  place(slab(T, plate, o.thick, 0.0009, fine), m.plate);
+  const out = Math.sign(o.at[2]);
+  const bolts = [o.from - 0.1, (o.from + o.to) / 2, o.to + 0.1].map((a) => {
+    const [x, y] = spot(hub + 0.005, a);
+    return new T.CylinderGeometry(0.0046, 0.0046, 0.0035, fine ? 12 : 6).rotateX(Math.PI / 2).translate(x, y, (out * (o.thick + 0.003)) / 2);
+  });
+  place(fuse(T, bolts), m.bolt);
+}
+
 /** How a rear shock is drawn. A coil keeps the model's own spring in another color. */
 export interface ShockLook {
   kind: "coil" | "air";
@@ -257,6 +308,37 @@ export function drawPeg(T: Three, side: number, fine: boolean, m: { plate: THREE
   const stud = (r: number, h: number, y: number) => fuse(T, pins.map(([u, v]) => new T.CylinderGeometry(r, r, h, fine ? 8 : 5).translate(u, y, side * v)));
   put(stud(0.0022, 0.005, 0.0085), m.pin, "peg_pin", to);
   put(stud(0.0025, 0.0035, 0.0125), m.tip, "peg_tip", to);
+}
+
+/** Where a foot peg hinges: just under the frame's lug, behind the motor and outside the chain. */
+export const PEG_AT = [-0.166, 0.322, 0.133] as const;
+
+/**
+ * The forged hanger a foot peg folds on. It bolts flat to the frame's own lug under the swingarm
+ * pivot with two bolts, narrows on the way down, and ends in the knuckle the peg's fork closes over.
+ */
+export function drawPegHanger(T: Three, side: number, fine: boolean, m: { plate: THREE.Material; bolt: THREE.Material }, put: Put, to: THREE.Object3D): void {
+  const [x, y, z] = PEG_AT;
+  const [face, thick] = [0.107, 0.012];
+  const shape = rounded(new T.Shape(), [[-0.207, 0.428], [-0.131, 0.428], [-0.133, 0.402], [-0.149, 0.372], [x + 0.019, y + 0.012], [x + 0.016, y - 0.013], [x - 0.016, y - 0.013], [x - 0.019, y + 0.012], [-0.186, 0.37], [-0.206, 0.4]], 0.009);
+  shape.holes.push(rounded(new T.Path(), [[-0.183, 0.396], [-0.153, 0.396], [-0.161, 0.358], [-0.173, 0.358]], 0.005));
+  const z0 = side > 0 ? face + thick / 2 : -face - thick / 2;
+  put(slab(T, shape, thick, 0.0022, fine).translate(0, 0, z0), m.plate, "peg_hanger", to);
+  const out = face + thick;
+  const deep = z - out + 0.006;
+  put(
+    fuse(T, [
+      new T.BoxGeometry(0.0155, 0.02, deep).translate(x, y, side * (out + deep / 2 - 0.002)),
+      /* A rib down the middle, so it reads as a forging and not a flat plate. */
+      new T.CylinderGeometry(0.0045, 0.0065, 0.036, fine ? 10 : 6).translate(x - 0.001, y + 0.022, side * (out - 0.001)),
+    ]),
+    m.plate,
+    "peg_knuckle",
+    to,
+  );
+  const bolt = (bx: number, by: number) => new T.CylinderGeometry(0.0078, 0.0086, 0.007, 6).rotateX(Math.PI / 2).translate(bx, by, side * (out + 0.003));
+  const washer = (bx: number, by: number) => new T.CylinderGeometry(0.0112, 0.0112, 0.002, fine ? 20 : 10).rotateX(Math.PI / 2).translate(bx, by, side * (out + 0.0008));
+  put(fuse(T, [bolt(-0.191, 0.412), washer(-0.191, 0.412), bolt(-0.147, 0.412), washer(-0.147, 0.412)]), m.bolt, "peg_hanger_bolts", to);
 }
 
 /**

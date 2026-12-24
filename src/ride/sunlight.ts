@@ -12,6 +12,8 @@ export const SUN: Record<SunMap, [number, number, number]> = {
 };
 /** The moon stays high, so night shadows are short. */
 const MOON: [number, number, number] = [-8, 16, 6];
+/** How much of its color anything that moves keeps after dark: bikes, cars, trains and people. Lamps stay bright. */
+export const AFTER_DARK = 0.5;
 /** Things shorter than this are too small to be worth a shadow, unless they are part of a bike. */
 const SHORT = 0.9;
 

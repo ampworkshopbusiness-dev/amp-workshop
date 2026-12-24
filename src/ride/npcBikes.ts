@@ -15,6 +15,8 @@ export interface BikeFleet {
   place(design: number, slot: number, at: THREE.Matrix4 | null, spin?: number): void;
   /** Push this frame's positions to the graphics card. */
   commit(): void;
+  /** Share of their color the bikes keep, 0 to 1: less after dark. */
+  dim(k: number): void;
   /** Settles once every design is built. */
   readonly ready: Promise<void>;
   dispose(): void;
@@ -56,6 +58,9 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
     },
   };
 
+  /* Remembered, so a bike built after dark comes out as dark as the rest. */
+  const own = new Map<THREE.MeshLambertMaterial, THREE.Color>();
+  let shade = 1;
   const fold = (built: ReturnType<typeof buildBikeModel>, design: number) => {
     built.root.updateMatrixWorld(true);
     const inv = { body: new T.Matrix4(), front: new T.Matrix4(), rear: new T.Matrix4() };
@@ -139,6 +144,10 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       else for (let i = 0; i < pos.count; i++) out.i.push(from + i);
     };
     const draw = (geo: THREE.BufferGeometry, mat: THREE.Material, role: Role) => {
+      if (mat instanceof T.MeshLambertMaterial && !own.has(mat)) {
+        own.set(mat, mat.color.clone());
+        mat.color.multiplyScalar(shade);
+      }
       const mesh = new T.InstancedMesh(geo, mat, slots);
       mesh.frustumCulled = false;
       for (let i = 0; i < slots; i++) mesh.setMatrixAt(i, off);
@@ -206,6 +215,10 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
   const used = bikes.map(() => 0);
   return {
     ready,
+    dim(k) {
+      shade = k;
+      for (const [m, c] of own) m.color.copy(c).multiplyScalar(k);
+    },
     place(design, slot, at, spin = 0) {
       if (at) used[design] = Math.max(used[design], slot + 1);
       for (const { mesh, role } of draws[design]) {

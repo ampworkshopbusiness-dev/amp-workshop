@@ -307,6 +307,20 @@ export function createRideState(x = 0, z = 0, yaw = 0): RideState {
 }
 
 /**
+ * How far the steering is over, from a button that is only on or off. A tap is a nudge; held, the
+ * bike keeps leaning further until the tire has no more to give. The faster it goes the longer that
+ * takes, and letting go or steering back the other way always answers quickly.
+ */
+export function easeSteer(now: number, want: number, speedMps: number, dt: number): number {
+  const step = (to: number, rate: number) => now + clamp(to - now, -rate * dt, rate * dt);
+  if (want === 0 || now * want < 0) return step(0, 4.5);
+  if (Math.abs(now) < STEER_NUDGE) return step(want * STEER_NUDGE, 3);
+  return step(want, (1 - STEER_NUDGE) / (0.25 + 0.65 * Math.min(1, speedMps / 13)));
+}
+/** What a tap gets at once, as a share of full steering. */
+const STEER_NUDGE = 0.22;
+
+/**
  * One physics step for free roam. Pure, so the same inputs always give the same ride and
  * the model can be checked without a browser.
  *

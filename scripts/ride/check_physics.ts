@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createRiderFall } from "../../src/ride/riderFall";
 import { createCrashBody } from "../../src/ride/crashBody";
 /**
  * Rides the real city height map and course with the real physics.
@@ -142,6 +143,7 @@ for (const u of L.UNDERPASSES) {
   let worst = 0;
   let runs = 0;
   let moving = 0;
+  const fall = { deep: 0, low: 9, over: 0, upside: 0, rolling: 0, bad: 0, spin: 0 };
   for (let i = 0; i < 9000 && runs < 260; i++) {
     const x = L.GRID_MIN + rand() * -2 * L.GRID_MIN;
     const z = L.GRID_MIN + rand() * -2 * L.GRID_MIN;
@@ -167,7 +169,30 @@ for (const u of L.UNDERPASSES) {
       worst = Math.max(worst, body.depth());
     }
     if (body.vel.length() > 2.5) moving++;
+    /* The same crash from the rider's own eyes: thrown off, and never inside anything either. */
+    const rider = createRiderFall(THREE, { floor: (a, b, c) => L.heightAtPoint(a, b, c), solid });
+    const ahead = new THREE.Vector3(fx, 0, fz);
+    const look = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
+    rider.start(new THREE.Vector3(x - fx * 0.4, y + 1.58, z - fz * 0.4), look, ahead, new THREE.Vector3(fx * v * keep - fz * side, 1.5, fz * v * keep + fx * side), 1 + rand() * 4, (rand() - 0.5) * 8);
+    const top = new THREE.Vector3();
+    const last = look.clone();
+    let flat = 1;
+    for (let t = 0; t < 3.2; t += 1 / 60) {
+      rider.step(1 / 60, body.pos);
+      const { head, quat } = rider;
+      if (!Number.isFinite(head.x + head.y + head.z + quat.x + quat.w)) fall.bad++;
+      if (rider.depth() > fall.deep) fall.deep = rider.depth();
+      fall.low = Math.min(fall.low, head.y - L.heightAtPoint(head.x, head.z, head.y));
+      fall.spin = Math.max(fall.spin, last.angleTo(quat) * 60);
+      last.copy(quat);
+      flat = Math.min(flat, top.set(0, 1, 0).applyQuaternion(quat).y);
+    }
+    if (flat < 0.6) fall.over++;
+    if (rider.speed() < 1 && top.y < 0) fall.upside++;
+    if (rider.speed() > 2.5) fall.rolling++;
   }
+  ok(fall.bad === 0 && fall.deep < 0.03 && fall.low > 0.2, `first person: ${runs} falls, never inside a wall or the ground (${f(fall.deep)} m), and the view stays ${f(fall.low)} m off it`);
+  ok(fall.over > runs * 0.8 && fall.rolling < runs * 0.1 && fall.upside < runs * 0.03, `  it tumbles like a body (${fall.over} go right over) and comes to rest (${fall.rolling} still moving, ${fall.upside} left upside down), turning at most ${f(fall.spin)} rad/s`);
   ok(runs > 100 && worst < 0.12 && moving < runs * 0.05, `a crashed bike never goes into a wall or the ground (${runs} crashes, ${worst.toFixed(2)} m at worst, ${moving} still sliding)`);
 }
 /* A crashed bike and traffic hit each other: it bounces off a parked car, and a moving one throws it. */
@@ -366,6 +391,31 @@ for (const loose of [false, true]) {
   for (let i = 0; i < 48; i++) roll = M.stepRide(roll, { throttle: 0, brake: 0, steer: 1 }, spec, 1 / 60, "balanced", { loose });
   ok(st.yaw > roll.yaw * 1.15, `  and turns the path ${f(st.yaw)} rad in 0.8 s, against ${f(roll.yaw)} rolling`);
   ok(out > (loose ? 0.6 : 0.4), `${loose ? "sand" : "road"}: brake and steer swings the tail ${f(out)} rad, still at ${f(st.speedMps)} m/s`);
+}
+/* Steering builds while the button is held: a tap is a nudge, a hold leans further and further. */
+{
+  const spec = M.rideSpec(BUILD_DEFAULTS);
+  const turn = (speed: number, held: number) => {
+    let [st, steer] = [{ ...M.createRideState(), speedMps: speed }, 0];
+    const lean: number[] = [];
+    for (let i = 0; i < 120; i++) {
+      steer = M.easeSteer(steer, i / 60 < held ? 1 : 0, speed, 1 / 60);
+      st = M.stepRide({ ...st, speedMps: speed }, { throttle: 0.2, brake: 0, steer }, spec, 1 / 60);
+      lean.push((Math.abs(st.leanRad) * 180) / Math.PI);
+    }
+    return { yaw: (st.yaw * 180) / Math.PI, lean };
+  };
+  const [tap, hold] = [turn(12, 0.1), turn(12, 2)];
+  const at = (s: number) => hold.lean[Math.round(s * 60)];
+  ok(tap.yaw < 2.5 && Math.max(...tap.lean) < 6, `a tap at 27 mph turns ${f(tap.yaw)} degrees and leans ${f(Math.max(...tap.lean))}`);
+  ok(at(0.25) < at(0.5) && at(0.5) < at(0.8) && at(0.8) < at(1.2), `held, it keeps leaning: ${[0.25, 0.5, 0.8, 1.2].map((s) => f(at(s))).join(", ")} degrees at 0.25, 0.5, 0.8 and 1.2 s`);
+  ok(at(1.9) > 28, `and still gets all the way over: ${f(at(1.9))} degrees`);
+  const quickest = (speed: number) => {
+    let [v, n] = [0, 0];
+    while (v < 0.99 && n < 200) [v, n] = [M.easeSteer(v, 1, speed, 1 / 60), n + 1];
+    return n / 60;
+  };
+  ok(quickest(3) < 0.55 && quickest(13) < 1.1, `full steering takes ${f(quickest(3))} s at walking pace and ${f(quickest(13))} s at road speed`);
 }
 /* Tire treads: each surface has its own best tire, and the smoother the tread the further a bike leans on dry road. */
 {

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import * as M from "../../src/ride/mountain/layout";
-import { createRideState, createVerticalState, rideGround, rideSpec, stepRide, wallAhead } from "../../src/ride/rideModel";
+import { createRideState, createVerticalState, easeSteer, rideGround, rideSpec, stepRide, wallAhead } from "../../src/ride/rideModel";
 
 const raw = gunzipSync(readFileSync("public/ride/big-basin.bin"));
 const map = M.readMountain(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer);
@@ -41,6 +41,7 @@ function ride(level: M.LevelId, spec: typeof base, flatOut = false, wet = false)
   const p = M.startOf(map, level);
   const run = M.newRun(level);
   let st = createRideState(p.x, p.z, p.yaw);
+  let steer = 0;
   for (let i = 0; i < 60 * 2400; i++) {
     const here = map.locate(st.x, st.z);
     if (!here) return { end: "lost", at: run.at, run };
@@ -49,7 +50,8 @@ function ride(level: M.LevelId, spec: typeof base, flatOut = false, wet = false)
     let limit = 99;
     for (let u = 0; u < 32; u += 2) limit = Math.min(limit, Math.sqrt((map.bendSpeed(Math.min(map.length - 20, here.s + u)) * 0.95) ** 2 + 2 * 4 * Math.max(0, u - 2)));
     if (flatOut) limit = 99;
-    st = stepRide(st, { throttle: st.speedMps < limit ? 1 : 0, brake: st.speedMps > limit + 0.5 ? 1 : 0, steer: err > 0.03 ? 1 : err < -0.03 ? -1 : 0 }, spec, dt, "balanced", { sideMps2: M.SIDE_GRIP, steady: true, wet });
+    steer = easeSteer(steer, err > 0.03 ? 1 : err < -0.03 ? -1 : 0, st.speedMps, dt);
+    st = stepRide(st, { throttle: st.speedMps < limit ? 1 : 0, brake: st.speedMps > limit + 0.5 ? 1 : 0, steer }, spec, dt, "balanced", { sideMps2: M.SIDE_GRIP, steady: true, wet });
     const e = M.stepRun(run, map, st.x, st.z, st.speedMps, dt);
     if (run.where === "off" || map.collides(st.x, st.z, 0.3)) return { end: "off", at: run.at, run };
     if (e) return { end: e, at: run.at, run };
