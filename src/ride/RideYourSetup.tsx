@@ -72,6 +72,7 @@ import {
   stepWheelie,
   wheelieKick,
   drainBattery,
+  easeSteer,
   sagSpec,
   flatSpec,
   SELF_CHARGE_S,
@@ -102,7 +103,8 @@ import { Board } from "./course/Board";
 import { bestLap, clockOf, keepBest } from "./course/best";
 import { GATES, START, newRun, pointAt, stepRun } from "./course/layout";
 import { driveCourse } from "./course/physics";
-import { createCrashBody, type CrashWheel } from "./crashBody";
+import { createCrashBody, type CrashMover, type CrashWheel } from "./crashBody";
+import { createRiderFall } from "./riderFall";
 import { RIVALS, createRivals, knockDown, playerSpot, rivalPose, stepRivals } from "./course/rivals";
 import { createGhost } from "./course/ghost";
 import { createGuide, type GuideStep } from "./guide";
@@ -135,7 +137,7 @@ import type { Material as Stuff } from "./impactAudio";
 import type { Genre } from "./score";
 import { hasWebGL } from "../lib/webgl";
 import { LoadingScreen } from "./LoadingScreen";
-import { createSunlight } from "./sunlight";
+import { AFTER_DARK, createSunlight } from "./sunlight";
 import { createGlare } from "./glare";
 import { createClouds } from "./clouds";
 import { createRush } from "./rush";
@@ -1226,6 +1228,8 @@ function Ride({
       const flow = isDrag ? null : createFlow();
       const scrape = createScrape(T, scene);
       let peg = newPeg();
+      /** Steering as the bike feels it: it builds while a button is held. */
+      let steerNow = 0;
       let crankTurn = 0;
       const pegAt = new T.Vector3();
       const pegSpots: Record<string, ReturnType<typeof bikeRoot.getObjectByName>> = {};
@@ -1275,11 +1279,21 @@ function Ride({
             plain.add(m);
             m.emissiveMap = m.map;
           }
-        for (const m of plain) m.emissive.setRGB(0.05, 0.056, 0.07).add(m.color).multiplyScalar(on ? 0.2 : 0);
+        for (const m of plain) m.emissive.setRGB(0.05, 0.056, 0.07).add(m.color).multiplyScalar(on ? 0.05 : 0);
+      };
+      /* Every bike keeps less of its color after dark: this one, the field, and the one in the next lane. */
+      const colors = new Map<import("three").MeshLambertMaterial, import("three").Color>();
+      const dimBikes = (k: number) => {
+        for (const m of gameMats.values())
+          if (m instanceof T.MeshLambertMaterial && !m.emissive.getHex() && !colors.has(m)) colors.set(m, m.color.clone());
+        for (const [m, c] of colors) m.color.copy(c).multiplyScalar(k);
+        rivalMeshes?.dim(k);
+        foeBike?.dim(k);
       };
       const applySky = (day: boolean, wet: boolean) => {
         appliedDay = day;
         appliedRain = wet;
+        dimBikes(day ? 1 : AFTER_DARK);
         if (isClimb) carryLight(!day);
         /* After dark the moon only takes the edge off: the city lights do the rest, and on the mountain the headlamp does. */
         hemi.intensity = day ? (wet ? 1.5 : 1.35) : inTown ? 0.36 : isClimb ? 0.17 : 1.5;
@@ -1341,8 +1355,7 @@ function Ride({
       const crashCamBase = new T.Vector3();
       const crashLook = new T.Vector3();
       /** Everything a tumbling bike has to stay out of: what the ride itself crashes into, and cars. */
-      const crashSolid = (x: number, z: number, y: number): boolean => {
-        const hint = bikeBody.pos.y - 0.4;
+      const crashSolid = (x: number, z: number, y: number, hint = bikeBody.pos.y - 0.4): boolean => {
         if (isDrag && Math.abs(x) > Drag.HALF_WIDTH && y < 1.1) return true;
         if (world.outOfBounds(x, z) || world.collides(x, z, 0.06, hint)) return true;
         if (hint > -1.6)
@@ -1354,17 +1367,18 @@ function Ride({
       };
       /** When each car was last dented, so one long scrape is one hit. */
       const dented = new Map<number, number>();
+      const crashMovers = (x: number, z: number): CrashMover[] =>
+        world.trafficNear(x, z, 5).map((v) => ({
+          ...v,
+          /* The city measures a car to its bumpers, the mountain to the middle of its rounded ends. */
+          halfLen: inTown ? Math.max(0, v.halfLen - v.radius) : v.halfLen,
+          tall: v.kind === "car" ? 1.35 : 1.6,
+          light: v.kind !== "car",
+        }));
       const bikeBody = createCrashBody(T, {
         floor: (x, z, y) => world.heightAt(x, z, y),
-        solid: crashSolid,
-        movers: (x, z) =>
-          world.trafficNear(x, z, 5).map((v) => ({
-            ...v,
-            /* The city measures a car to its bumpers, the mountain to the middle of its rounded ends. */
-            halfLen: inTown ? Math.max(0, v.halfLen - v.radius) : v.halfLen,
-            tall: v.kind === "car" ? 1.35 : 1.6,
-            light: v.kind !== "car",
-          })),
+        solid: (x, z, y) => crashSolid(x, z, y),
+        movers: crashMovers,
         /* A bike that is down still hits traffic, and traffic still hits it: a moving car keeps some
            of its own way on as it slides to a stop. */
         struck: (m, x, y, z, nx, nz, closing) => {
@@ -1379,6 +1393,13 @@ function Ride({
           audio.crash(0.3 + Math.min(0.8, closing / 20), "metal");
         },
       });
+      /* In first person the view comes off the bike with the rider, and stays this side of the drag strip's rail. */
+      const fall = createRiderFall(T, {
+        floor: (x, z, y) => world.heightAt(x, z, y),
+        solid: (x, z, y) => (isDrag && Math.abs(x) > Drag.HALF_WIDTH) || crashSolid(x, z, y, y - 0.4),
+        movers: (x, z) => crashMovers(x, z),
+      });
+      const thrown = { off: false, pitch: 0, roll: 0, eye: new T.Vector3() };
       const camPos = new T.Vector3();
       const camLook = new T.Vector3();
       const fpBar = new T.Vector3();
@@ -1493,6 +1514,8 @@ function Ride({
         bikeRoot.updateMatrixWorld(true);
         /* The crash takes over with the lean, slide and pitch the bike had, not standing up straight:
            all of it moves onto the root, so the drawn bike and the one that hits things are the same. */
+        thrown.off = false;
+        thrown.eye.copy(tilt.localToWorld(new T.Vector3(0, 1.55, 0.36)));
         const held = tilt.matrixWorld.clone();
         pitchNode.rotation.x = 0;
         tilt.rotation.set(0, 0, 0);
@@ -1521,6 +1544,10 @@ function Ride({
           .add(new T.Vector3(0, (struck ? 1.8 : 1) + Math.min(1.6, carry * 0.07), 0));
         if (over) bikeBody.ang.copy(crashRight).multiplyScalar(2.2 + Math.min(1.4, carry * 0.08));
         else bikeBody.ang.set(0, -steerDir * 1.6 - past * 0.12, 0).addScaledVector(crashFw, (steerDir ? Math.sign(steerDir) : flip) * (3.4 + Math.abs(chance) * 1.6)).addScaledVector(crashRight, struck || kind === "endo" || kind === "nosedive" ? -2.4 : 0);
+        /* The rider: over the bars when the front stops, off the back when it loops, and down on the inside when it lets go. */
+        const front = struck || kind === "endo" || kind === "nosedive";
+        thrown.pitch = over ? -2.6 : front ? 3 + Math.min(2, carry * 0.08) : 1.2;
+        thrown.roll = (steerDir ? Math.sign(steerDir) : flip) * (front || over ? 1.4 : 4.2);
         wheeliePitch = 0;
         tip = { angle: 0, rate: 0 };
         wheelieRate = 0;
@@ -1561,6 +1588,7 @@ function Ride({
         tilt.rotation.z = 0;
         tilt.rotation.y = 0;
         peg = newPeg();
+        steerNow = 0;
         wheeliePitch = 0;
         tip = { angle: 0, rate: 0 };
         wheelieRate = 0;
@@ -1627,6 +1655,7 @@ function Ride({
         tilt.rotation.z = 0;
         tilt.rotation.y = 0;
         peg = newPeg();
+        steerNow = 0;
         world.update(x, z, elapsed);
         host.dataset.pos = `${Math.round(x)},${Math.round(z)}`;
         host.dataset.yaw = yaw.toFixed(3);
@@ -2315,8 +2344,28 @@ function Ride({
           setWind(0);
           host.dataset.streaks = "0";
           host.dataset.burnout = "0";
+          if (cameraRef.current === "first" && !still) {
+            /* First person: the view is the rider's own, thrown off and tumbling until it comes to rest. */
+            if (!thrown.off) {
+              thrown.off = true;
+              if (crashT > 0.12) thrown.eye.set(bikeBody.pos.x, bikeBody.pos.y + 1, bikeBody.pos.z);
+              else if (camera.position.distanceTo(thrown.eye) < 1.5) thrown.eye.copy(camera.position);
+              chest.copy(bikeBody.vel).multiplyScalar(1.04);
+              chest.y += 1.1;
+              fall.start(thrown.eye, camera.quaternion, crashFw, chest, thrown.pitch, thrown.roll);
+            }
+            fall.step(dt, bikeBody.pos);
+            camera.position.copy(fall.head);
+            camera.quaternion.copy(fall.quat);
+            host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
+            host.dataset.camClip = "0";
+            camInit = false;
+            draw();
+            crashOver();
+            return;
+          }
           if (cameraRef.current === "first") {
-            /* First person crash: hold a steady low view along the last heading; no swing.
+            /* With reduced motion the view holds steady along the last heading instead, no swing.
                The view point is pulled in front of any wall behind the bike. */
             const fpX = clampNum(bikeBody.pos.x - crashFw.x * 1.2, -bound, bound);
             const fpZ = clampNum(bikeBody.pos.z - crashFw.z * 1.2, -bound, bound);
@@ -2326,7 +2375,7 @@ function Ride({
               bikeBody.pos.z + (fpZ - bikeBody.pos.z) * tClear,
               0.35,
             );
-            camera.position.set(fpSafe.x, Math.max(crashGroundY, 0) + 1.3, fpSafe.z);
+            camera.position.set(fpSafe.x, world.heightAt(fpSafe.x, fpSafe.z, bikeBody.pos.y + 0.6) + 1.3, fpSafe.z);
             host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
             host.dataset.camClip = tClear < 0.999 ? "1" : "0";
             camera.up.set(0, 1, 0);
@@ -2461,11 +2510,13 @@ function Ride({
         const rearRaised = stoppieWasUp || stoppiePitch > 0.015 || stoppieKick;
         if (rearRaised) stoppieDrive = 0;
         else if (stoppieDrive < 1) stoppieDrive = Math.min(1, stoppieDrive + dt * 4);
-        const driveInput = { ...input, throttle: input.throttle * stoppieDrive };
+        /* A peg drag is a trick of its own: the button there works the lean meter. */
+        steerNow = easeSteer(steerNow, peg.dir ? pegSteer(peg, input.steer) : input.steer, state.speedMps, dt);
+        const driveInput = { ...input, steer: steerNow, throttle: input.throttle * stoppieDrive };
         const underfoot = host.dataset.surface;
         if (isDrag) {
           /* Dead straight: the bars do less as speed builds, and the bike lines itself up again. */
-          driveInput.steer = input.steer / (1 + (state.speedMps / 18) ** 2);
+          driveInput.steer = steerNow / (1 + (state.speedMps / 18) ** 2);
           if (!input.steer) state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw)) * Math.exp(-dt * 2.2);
         }
         const loose = underfoot === "dirt" || underfoot === "grass";
@@ -2483,7 +2534,6 @@ function Ride({
           draw();
           return;
         }
-        if (peg.dir) driveInput.steer = pegSteer(peg, input.steer);
         const next = stepRide(state, driveInput, specNow, dt, setupNow.id, {
           loose,
           wet: wetNow,
@@ -3112,7 +3162,7 @@ function Ride({
         frontWheel.rotation.z = frontSpin;
         /* In a slide the front wheel stays pointed where the bike is actually going. */
         /* Bars turn a lot at walking pace and only a few degrees at speed, where the lean does the work. */
-        const barWant = clampNum(-input.steer * (0.05 + 0.4 / (1 + (s / 6) ** 2)) + nextSlide * 0.6, -0.6, 0.6);
+        const barWant = clampNum(-steerNow * (0.05 + 0.4 / (1 + (s / 6) ** 2)) + nextSlide * 0.6, -0.6, 0.6);
         barAngle += (barWant - barAngle) * Math.min(1, dt * 8);
         built.setSteer(barAngle);
         /* Highlights: only numbers are noted here, so it stays cheap on any phone. */

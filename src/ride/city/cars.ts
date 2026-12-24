@@ -1,5 +1,6 @@
 import { dent } from "../damage";
 import type * as THREE from "three";
+import { AFTER_DARK } from "../sunlight";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 type Three = typeof import("three");
@@ -502,7 +503,9 @@ export function createCarKit(
 
   const setNight = (on: boolean) => {
     night = on;
-    paintMat.envMapIntensity = trimMat.envMapIntensity = on ? 0.16 : 0.9;
+    paintMat.envMapIntensity = trimMat.envMapIntensity = on ? 0.08 : 0.9;
+    /* Lamps are their own material, so they stay as bright as ever. */
+    for (const m of [paintMat, trimMat, wheelMat]) m.color.setScalar(on ? AFTER_DARK : 1);
     shadeMat.opacity = on ? 0.4 : 0.62;
     /* The glow layer stays on by day for high beams; it is empty unless someone flashes. */
     for (const h of halos) h.visible = true;
@@ -615,7 +618,7 @@ export function createCarKit(
   const wreck: CarKit["wreck"] = (variant, paint, at, dir, depth) => {
     const body = new T.Group();
     const skin = paintMat.clone();
-    skin.color.copy(paint);
+    skin.color.multiply(paint);
     const shapes = [dent(T, geo[variant].paint, at, dir, depth), dent(T, geo[variant].trim, at, dir, depth)];
     body.add(new T.Mesh(shapes[0], skin), new T.Mesh(shapes[1], trimMat));
     return {

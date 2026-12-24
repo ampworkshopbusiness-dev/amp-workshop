@@ -8,7 +8,7 @@
  */
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import * as C from "../../src/ride/course/layout";
-import { createRideState, createVerticalState, rideSpec, stepRide } from "../../src/ride/rideModel";
+import { createRideState, createVerticalState, easeSteer, rideSpec, stepRide } from "../../src/ride/rideModel";
 import { createRivals, playerSpot, stepRivals } from "../../src/ride/course/rivals";
 import { driveCourse } from "../../src/ride/course/physics";
 
@@ -54,6 +54,7 @@ function lap(spec: ReturnType<typeof rideSpec>, fps: number, skill: number) {
   let air = 0;
   let top = 0;
   let off = 0;
+  let steer = 0;
   for (let i = 0; i < 240 * fps && run.phase !== "done"; i++) {
     const here = C.locate(st.x, st.z);
     const ahead = 3.2 + st.speedMps * 0.42;
@@ -68,10 +69,11 @@ function lap(spec: ReturnType<typeof rideSpec>, fps: number, skill: number) {
       if (seg?.r) limit = Math.min(limit, Math.sqrt((Math.abs(seg.r) * 1.05 * skill) ** 2 + 2 * 6 * Math.max(0, u - 1)));
     }
     const go = run.phase === "run";
+    steer = easeSteer(steer, err > 0.05 ? 1 : err < -0.05 ? -1 : 0, st.speedMps, dt);
     const input = {
       throttle: go && st.speedMps < limit ? 1 : 0,
       brake: st.speedMps > limit + 0.6 ? 1 : 0,
-      steer: err > 0.05 ? 1 : err < -0.05 ? -1 : 0,
+      steer,
     };
     const next = stepRide(st, input, spec, dt, "balanced");
     const v = driveCourse(st, next, vert, dt);

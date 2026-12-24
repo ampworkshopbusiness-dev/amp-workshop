@@ -171,6 +171,9 @@ export function createPeople(T: Three, parent: THREE.Object3D, own: <G extends {
   const scl = new T.Vector3();
 
   return {
+    dim(k: number) {
+      mat.color.setScalar(k);
+    },
     setGold(on: boolean) {
       mat.emissive.setHex(on ? 0xd98200 : 0x000000);
       mat.emissiveIntensity = on ? 0.8 : 1;

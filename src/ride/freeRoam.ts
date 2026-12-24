@@ -10,7 +10,7 @@
  * tufts, benches, bins, planters) streams per 64 m block around the player with a fast-ride
  * look-ahead. Fog and a camera-following skyline ring keep the distance readable.
  */
-import { SUN } from "./sunlight";
+import { AFTER_DARK, SUN } from "./sunlight";
 import type { FelledTree } from "./damage";
 import { createStreetMarks, type Plate, type Word } from "./city/streetMarks";
 import type * as THREE from "three";
@@ -2463,7 +2463,12 @@ export function createFreeWorld(
   let vxS = 0;
   let vzS = 0;
 
-  const trains = createTrains(T, worldRoot, trackGeo, { shell: barrierMat, dark: poleMat, window: winLitMat, neon: neonMat });
+  const trains = createTrains(T, worldRoot, trackGeo, {
+    shell: tone(standard(0x8a8f98, 0.6, 0.06), 0xb8b6b0, null, AFTER_DARK * 0.4),
+    dark: tone(standard(0x343a43, 0.42, 0.5), 0x343a43, null, AFTER_DARK),
+    window: winLitMat,
+    neon: neonMat,
+  });
   const people = createPeople(T, worldRoot, trackGeo, high ? 64 : 34);
   let lightClock = 1;
   const update = (px: number, pz: number, now: number, py = 0): void => {
@@ -2607,7 +2612,12 @@ export function createFreeWorld(
     obstaclesNear,
     trafficNear: (x, z, r) => traffic.near(x, z, r),
     setTrafficDensity: (scale) => traffic.setDensity(scale),
-    setDaylight: (day: boolean, rain?: boolean) => applyDaylight(day, rain),
+    setDaylight: (day: boolean, rain?: boolean) => {
+      applyDaylight(day, rain);
+      const k = day ? 1 : AFTER_DARK;
+      bikeFleet.dim(k);
+      people.dim(k);
+    },
     districtAt,
     dispose,
   };

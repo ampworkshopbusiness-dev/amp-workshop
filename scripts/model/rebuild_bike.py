@@ -24,6 +24,7 @@ import numpy as np
 from mathutils import Vector
 
 import kit
+import swingarm
 from kit import B, apply, bolt, box, circle, cyl, done, frame_of, lathe, plate, solid, sweep, tube, tube_ring
 
 FUSED, CURRENT, OUT = sys.argv[1:4]
@@ -500,46 +501,7 @@ sprocket("sprocket_drive", -0.235, 0.42, 15, 0.040, 0.007, False)
 
 # ================================================================== 5. swingarm
 ZA = 0.101
-H = 0.0165
-
-
-def beam(path, h0, h1, z, th=0.022):
-    """Box-section arm following a side-view path, tapering from h0 to h1."""
-    P = [Vector((x, y)) for x, y in path]
-    up, dn = [], []
-    for i, p in enumerate(P):
-        a, b = P[max(0, i - 1)], P[min(len(P) - 1, i + 1)]
-        d = (b - a).normalized()
-        n = Vector((-d.y, d.x))
-        h = h0 + (h1 - h0) * i / (len(P) - 1)
-        up.append(tuple(p + n * h)); dn.append(tuple(p - n * h))
-    plate(up + dn[::-1], z - th / 2, z + th / 2, 0.005)
-
-
-def curve(pts, n=5):
-    P = [Vector((*p, 0)) for p in pts]
-    out = []
-    for i in range(len(P) - 1):
-        a, b, c, d = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]
-        for s in range(n):
-            t = s / n
-            q = 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t**3)
-            out.append((q.x, q.y))
-    return out + [tuple(pts[-1])]
-
-
-for sd in (-1, 1):
-    z = sd * ZA
-    beam(curve([(-0.180, 0.470), (-0.250, 0.500), (-0.325, 0.519), (-0.385, 0.503), (-0.455, 0.465), (-0.540, 0.415), (-0.625, 0.362)]), 0.019, 0.016, z)
-    beam(curve([(-0.185, 0.452), (-0.260, 0.452), (-0.330, 0.436), (-0.380, 0.425), (-0.430, 0.440), (-0.462, 0.460)]), 0.019, 0.015, z, 0.021)
-    beam([(-0.385, 0.418), (-0.505, 0.375), (-0.625, 0.334)], 0.014, 0.013, z, 0.0205)
-    plate([(-0.600, 0.322), (-0.592, 0.378), (-0.625, 0.382), (-0.690, 0.352), (-0.700, 0.340), (-0.700, 0.300), (-0.690, 0.292), (-0.625, 0.296)], z - 0.012, z + 0.012, 0.004)
-    cyl((-0.178, 0.462, sd * 0.088), (-0.178, 0.462, sd * 0.113), 0.030, bevel=0.003)
-cyl((-0.178, 0.462, -0.09), (-0.178, 0.462, 0.09), 0.019)
-plate([(-0.262, 0.470), (-0.262, 0.500), (-0.292, 0.512), (-0.300, 0.482)], -0.095, 0.095, 0.006)
-plate([(-0.215, 0.455), (-0.200, 0.505), (-0.186, 0.520), (-0.172, 0.505), (-0.186, 0.455)], -0.034, -0.022, 0.003)
-plate([(-0.215, 0.455), (-0.200, 0.505), (-0.186, 0.520), (-0.172, 0.505), (-0.186, 0.455)], 0.022, 0.034, 0.003)
-done("swingarm")
+swingarm.build()
 cyl((RX, WHEEL_Y, -0.118), (RX, WHEEL_Y, 0.118), 0.010, seg=16)
 for sd in (-1, 1):
     bolt(RX, WHEEL_Y, sd * 0.113, sd, 0.016, 0.010)

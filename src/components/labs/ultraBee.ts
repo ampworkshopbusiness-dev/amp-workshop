@@ -32,7 +32,7 @@ import type { BikeMatFactory, BikePalette, BikePart } from "./emotoBuild";
 import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
 import { loadGlbParts } from "./glbParts";
 import { batteryTexture, batteryUv, carbonTexture, plateTexture, plateUv, seatCoverOf, seatTexture, seatUv, skinTexture, skinUv, wrapUv } from "./bikeTextures";
-import { drawCaliper, drawPack, drawSeatRibs, drawShock, drawPedal, drawPeg } from "./hardware";
+import { PEG_AT, drawCaliper, drawPack, drawPedal, drawPeg, drawPegHanger, drawRotorGuard, drawSeatRibs, drawShock } from "./hardware";
 import { drawTire, fitInside, RIM, wheelFit, type WheelFit } from "./wheels";
 import {
   COSMETIC_LISTS, brakeOf, frameFinishes, rearShockOf, headlights, lensColors, resolveCosmetics, rimColors, spokeColors, wheelFinishes, type Cosmetics, type FinishOption, type PartColor,
@@ -127,6 +127,7 @@ const FIXED_PARTS: Record<string, { at: Spot } & Finish> = {
   brackets: { at: "root", part: "frame", ...BLACK_ANODISED },
   mudguard: { at: "root", part: "frame", ...BLACK_PLASTIC },
   swingarm: { at: "root", part: "suspension", hex: 0x343a43, metal: 0.8, rough: 0.42 },
+  swingarm_bolts: { at: "root", part: "suspension", hex: 0xb9c0c8, metal: 0.9, rough: 0.25 },
   chain_guide: { at: "root", part: "wheels", ...RUBBER },
   axle_r: { at: "root", part: "wheels", ...BARE_STEEL },
   gearcase: { at: "root", part: "motor", ...BLACK_ANODISED },
@@ -449,6 +450,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   }
   /* Every caliper but the stock one is drawn, so its piston count is the one on the label. */
   if (drawn) {
+    const guardMetal = finish({ part: "wheels", hex: 0xd3d8de, metal: 0.92, rough: 0.24 });
     const kit = {
       body: finish({ part: "wheels", hex: brakes.caliper ?? BLACK_ANODISED.hex, metal: 0.55, rough: 0.38 }),
       cap: finish({ part: "wheels", ...BARE_STEEL }),
@@ -463,6 +465,16 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
         at: front ? [UB_FRONT_X, UB_WHEEL_Y, ROTOR_Z.f] : [UB_REAR_X, UB_WHEEL_Y, ROTOR_Z.r],
         name: front ? "f" : "r",
       }, kit, put("wheels"), front ? forkLow : swingParts);
+      if (!brakes.moto) continue;
+      /* Moto rotors hang low, so each gets a guard: ahead of and under the front one, and under the
+         rear one, between it and the arm. */
+      drawRotorGuard(T, {
+        rotorR: (front ? 0.12 : 0.11) * growOf(front),
+        from: front ? 0.1 : -0.34, to: front ? -1.98 : -2.3,
+        at: front ? [UB_FRONT_X, UB_WHEEL_Y, -0.0667] : [UB_REAR_X, UB_WHEEL_Y, -0.0862],
+        thick: front ? 0.005 : 0.0045,
+        name: front ? "f" : "r",
+      }, high, { plate: dark ? mHardware : guardMetal, bolt: mHardware }, put("wheels"), front ? forkLow : swingParts);
     }
   }
   /* The shock's own axis, from its top mount down, for the parts the model does not have. */
@@ -663,15 +675,15 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   for (const side of [1, -1]) {
     const spot = new T.Object3D();
     spot.name = side > 0 ? "ub_peg_right" : "ub_peg_left";
-    spot.position.set(foot[0], foot[1] - 0.01, side * 0.205);
+    if (isHub) spot.position.set(foot[0], foot[1] - 0.01, side * 0.205);
+    else spot.position.set(PEG_AT[0], PEG_AT[1] - 0.01, side * (PEG_AT[2] + 0.083));
     root.add(spot);
     if (isHub) continue;
     const peg = new T.Group();
     peg.name = "ub_peg";
-    peg.position.set(foot[0], foot[1], side * 0.122);
+    peg.position.set(PEG_AT[0], PEG_AT[1], side * PEG_AT[2]);
     drawPeg(T, side, high, mFoot, put("frame"), peg);
-    rbox(T, target, peg, 0.013, 0.13, 0.014, mHardware, 0, 0.05, side * -0.008);
-    rbox(T, target, peg, 0.018, 0.018, 0.06, mHardware, 0, 0.1, side * -0.034);
+    drawPegHanger(T, side, high, { plate: mHardware, bolt: mFoot.plate }, put("frame"), root);
     root.add(peg);
   }
   if (isHub) {
