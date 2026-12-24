@@ -131,14 +131,15 @@ export const BRAKE_SETUPS: Record<BrakeSetup, BrakeProfile> = {
 
 /** Peak brake deceleration at full bite, m/s² (before the setup strength factor). */
 export const BRAKE_PEAK_MPS2 = 10.5;
-/** Force lost with the rotors as hot as they get. It starts to go once they glow. */
-export const BRAKE_FADE = 0.3;
+/** Force lost with the rotors as hot as they get. They glow first, which is the warning, and fade later. */
+export const BRAKE_FADE = 0.25;
 export const BRAKE_GLOW = 0.45;
+export const BRAKE_FADES = 0.62;
 /** Speed scrubbed off, in m²/s², that takes stock brakes most of the way to red hot. */
-const BRAKE_SOAK = 235;
+const BRAKE_SOAK = 290;
 /** Stopping force left at this heat, 1 = all of it. */
 export const brakeFade = (heat: number): number => {
-  const k = clamp((heat - BRAKE_GLOW) / 0.4, 0, 1);
+  const k = clamp((heat - BRAKE_FADES) / 0.3, 0, 1);
   return 1 - BRAKE_FADE * k * k * (3 - 2 * k);
 };
 /** A game figure for the gauge, scaled so steel starts to glow about where it really does. */

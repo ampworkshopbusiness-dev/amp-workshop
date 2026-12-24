@@ -8,6 +8,8 @@ export type Held = Record<Exclude<MomentKind, "finish">, boolean>;
 export interface Moment {
   kind: MomentKind;
   secs: number;
+  /** Metres ridden while it was held. */
+  far: number;
   score: number;
   from: number;
   to: number;
@@ -44,13 +46,14 @@ export function createReel() {
   let t = 0;
   let owed = 0;
   let open = true;
-  let live: Partial<Record<keyof Held, { from: number; last: number }>> = {};
-  let waiting: { kind: MomentKind; from: number; end: number; score: number }[] = [];
+  let live: Partial<Record<keyof Held, { from: number; last: number; at: number; far: number }>> = {};
+  let waiting: { kind: MomentKind; from: number; end: number; score: number; far: number }[] = [];
+  let gone = 0;
   const cut = (w: (typeof waiting)[number], to: number) => {
     const from = Math.max(w.from - LEAD_S, w.end - LONGEST_S);
     const frames = tape.filter((s) => s.t >= from && s.t <= to);
     if (frames.length < 12) return;
-    const m: Moment = { kind: w.kind, secs: w.end - w.from, score: w.score, from: frames[0].t, to: frames[frames.length - 1].t, frames };
+    const m: Moment = { kind: w.kind, secs: w.end - w.from, far: w.far, score: w.score, from: frames[0].t, to: frames[frames.length - 1].t, frames };
     /* Two tricks in the same few seconds are one highlight: the better one. */
     const same = best.filter((b) => Math.min(b.to, m.to) - Math.max(b.from, m.from) > 0.5 * Math.min(b.to - b.from, m.to - m.from));
     if (same.some((b) => b.score >= m.score)) return;
@@ -62,7 +65,7 @@ export function createReel() {
     if (!l) return;
     const secs = l.last - l.from;
     const [least, rate] = WORTH[kind];
-    if (secs >= least) waiting.push({ kind, from: l.from, end: l.last, score: secs * rate });
+    if (secs >= least) waiting.push({ kind, from: l.from, end: l.last, score: secs * rate, far: l.far - l.at });
   };
   const settle = (all: boolean) => {
     for (const w of waiting) if (all || t >= w.end + TAIL_S) cut(w, w.end + TAIL_S);
@@ -76,10 +79,11 @@ export function createReel() {
     t += 60;
   };
   return {
-    /** `shot` is only called when a pose is due. */
-    step(dt: number, up: Held, shot: () => Omit<Shot, "t">) {
+    /** `moved` is the metres ridden this frame. `shot` is only called when a pose is due. */
+    step(dt: number, moved: number, up: Held, shot: () => Omit<Shot, "t">) {
       if (!open) return;
       t += dt;
+      gone += moved;
       owed += dt;
       if (owed >= STEP_S) {
         owed = Math.min(STEP_S, owed - STEP_S);
@@ -88,7 +92,7 @@ export function createReel() {
       }
       for (const k of KINDS) {
         const l = live[k];
-        if (up[k]) live[k] = l ? { from: l.from, last: t } : { from: t, last: t };
+        if (up[k]) live[k] = l ? { ...l, last: t, far: gone } : { from: t, last: t, at: gone, far: gone };
         else if (l && t - l.last > (k === "jump" ? 0.08 : GRACE_S)) end(k);
       }
       settle(false);
@@ -99,7 +103,7 @@ export function createReel() {
       const now = t;
       for (const k of KINDS) end(k);
       settle(true);
-      if (!best.length) cut({ kind: "finish", from: now - 5, end: now, score: 0 }, now);
+      if (!best.length) cut({ kind: "finish", from: now - 5, end: now, score: 0, far: 0 }, now);
       open = false;
     },
     reset() {

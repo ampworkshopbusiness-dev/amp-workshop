@@ -1,5 +1,6 @@
 import { copy } from "../data/copy";
-import type { MomentKind, ReplayView } from "./replay";
+import type { MomentKind, ReplayView } from "./replay"
+import { trickText } from "./tricks";;
 
 export interface ReplayState {
   at: number;
@@ -12,10 +13,11 @@ export interface ReplayState {
 export interface MomentCard {
   kind: MomentKind;
   secs: number;
+  far: number;
 }
 
 const words = copy.labs.ride.replay;
-export const momentName = (m: MomentCard): string => (m.kind === "finish" ? words.kinds.finish : `${words.kinds[m.kind]} ${m.secs.toFixed(1)} s`);
+export const momentName = (m: MomentCard): string => (m.kind === "finish" ? words.kinds.finish : `${words.kinds[m.kind]} ${m.kind === "jump" ? `${m.secs.toFixed(1)} s` : trickText(m.kind, m.kind === "peg" ? m.secs : m.far)}`);
 
 /** The controls under a replay: which moment, from where, save it, and out. */
 export default function ReplayBar({

@@ -45,12 +45,14 @@ import { createRain } from "./rain";
 import { createTireSpray } from "./tireSpray";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import type { BufferAttribute, Material, Mesh, Side, Texture, Vector3 as ThreeVector3, WebGLRenderer } from "three";
+import type { Material, Mesh, Side, Texture, Vector3 as ThreeVector3, WebGLRenderer } from "three";
 import type { BuildChoices } from "../lib/buildModel";
+import { DEFAULT_TREAD_ID } from "../data/builds";
 import { headlightBeam } from "../data/cosmetics";
 import {
   BRAKE_SETUP_ORDER,
   BRAKE_SETUPS,
+  BRAKE_FADES,
   BRAKE_GLOW,
   brakeTempF,
   createRideState,
@@ -92,7 +94,7 @@ import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBui
 import { copy } from "../data/copy";
 import { createMinimap, type Blip } from "./minimap";
 import { levelBest, noteTry, type LevelBest } from "./mountain/best";
-import { HALF_WIDTH as ROAD_EDGE, HUG, LANE, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
+import { HALF_WIDTH as ROAD_EDGE, HUG, LANE, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, slipsOf, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
 import type { MountainWorld } from "./mountain/world";
 import { MapPicker, type RideMap } from "./MapPicker";
 import { Drawer } from "../components/ui/Drawer";
@@ -116,6 +118,7 @@ import { GOLD_COINS, POWERS, createPowerups, type Powerups } from "./city/poweru
 import { FLOW_MAX, createFlow, type Flow, type Move } from "./flow";
 import { createScrape } from "./scrape";
 import { F, createPlayer, createReel, keepRecording, readRecording, type Player, type ReplayView } from "./replay";
+import { createSkidTrail } from "./skidTrail";
 import { canSaveClips, startClip, type ClipSaver } from "./clipSaver";
 import ReplayBar, { momentName, type MomentCard, type ReplayState } from "./ReplayBar";
 import { PEG_DOWN, PEG_DRAG, PEG_RISK, TIRE_LIFT, drawnLean, newPeg, pegAngle, pegGap, pegSteer, stepPeg } from "./pegDrag";
@@ -130,9 +133,12 @@ import { WorthBadge, useNetWorth } from "../components/ui/Rating";
 import { claimHeld, earnCoins, holdPrizes, keepPrize, loseCoins, payRecharge, useWallet } from "../lib/wallet";
 import type { Material as Stuff } from "./impactAudio";
 import type { Genre } from "./score";
+import { LoadingScreen } from "./LoadingScreen";
+import { createSunlight } from "./sunlight";
+import { createGlare } from "./glare";
 import { createClouds } from "./clouds";
 import { createRush } from "./rush";
-import { TRICK_MAX, createTricks, keepBests, savedBests } from "./tricks";
+import { TRICK_MAX, createTricks, keepBests, savedBests, trickText } from "./tricks";
 import { RECHARGE_COINS } from "../config/parts";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { SandboxCode } from "./SandboxCode";
@@ -459,6 +465,8 @@ function Ride({
   const speedRef = useRef<HTMLSpanElement | null>(null);
   const [webgl, setWebgl] = useState<"checking" | "ok" | "off">("checking");
   const [ready, setReady] = useState(false);
+  /** Parts of the ride that have finished loading, for the opening screen. */
+  const [stage, setStage] = useState(0);
   const [sandbox, setSandbox] = useState<SandboxState>(() => (!inTown ? { ...SANDBOX_DEFAULT, time: "day" } : SANDBOX_DEFAULT));
   const sandboxRef = useRef(sandbox);
   sandboxRef.current = sandbox;
@@ -478,10 +486,12 @@ function Ride({
   const pctRef = useRef<HTMLElement | null>(null);
   const climbBarRef = useRef<HTMLDivElement | null>(null);
   const laneTitleRef = useRef<HTMLElement>(null);
+  const cleanRef = useRef<HTMLElement>(null);
+  const slipsRef = useRef<HTMLElement>(null);
   const laneNoteRef = useRef<HTMLElement>(null);
   const [tries, setTries] = useState<LevelBest>(() => levelBest("gap"));
   const mapRef = useRef<HTMLCanvasElement | null>(null);
-  const [climbed, setClimbed] = useState<{ time: number; best: number | null; record: boolean; counted: boolean; topMph: number; clean: number } | null>(null);
+  const [climbed, setClimbed] = useState<{ time: number; best: number | null; record: boolean; counted: boolean; topMph: number; clean: number; slips: number } | null>(null);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const [cameraMode, setCameraMode] = useState<"third" | "first">("third");
@@ -875,10 +885,18 @@ function Ride({
         if (!disposed) setWebgl("off");
         return;
       }
+      /* A gap for the opening screen to draw its next step in: building a map holds the page still. */
+      const breathe = () => new Promise((r) => (requestAnimationFrame(() => setTimeout(r, 0)), setTimeout(r, 80)));
+      if (disposed) return;
+      setStage(1);
+      await breathe();
+      if (disposed) return;
       const phone = window.matchMedia("(pointer: coarse)").matches;
       /* Starts sharp and steps down only while the frames keep arriving late. */
-      let sharp = Math.min(window.devicePixelRatio || 1, phone ? 1.6 : 2);
+      /* The city has the most to shade, above all on a big screen, so it starts a little softer. */
+      let sharp = Math.min(window.devicePixelRatio || 1, inTown ? (phone ? 1.4 : 1.5) : phone ? 1.6 : 2);
       let lateFor = 0;
+      let eased = 0;
       renderer.setPixelRatio(sharp);
       const width = host.clientWidth || window.innerWidth;
       const height = host.clientHeight || window.innerHeight;
@@ -922,7 +940,7 @@ function Ride({
         } else if (isDrag) {
           const mod = await import("./drag/world");
           if (disposed) return;
-          world = mod.createDragWorld(T, scene);
+          world = mod.createDragWorld(T, scene, phone);
         } else if (isClimb) {
           const mod = await import("./mountain/world");
           const land = await mod.loadMountain();
@@ -937,12 +955,18 @@ function Ride({
         if (!disposed) setWebgl("off");
         return;
       }
+      if (!disposed) {
+        setStage(2);
+        await breathe();
+      }
       if (disposed) {
         world.dispose();
         return;
       }
 
-      if (location.search.includes("ridetest=1")) (window as unknown as { rideInfo: unknown }).rideInfo = { info: renderer.info, scene, renderer, camera };
+      /* Checks drive the ride on machines with no graphics card, where every frame is late. */
+      const testing = location.search.includes("ridetest=1");
+      if (testing) (window as unknown as { rideInfo: unknown }).rideInfo = { info: renderer.info, scene, renderer, camera };
       const weather = createRain(T, scene, renderer, { small: phone, still: prefersStill() });
       const spray = createTireSpray(T, scene, renderer, phone);
       const clouds = createClouds(T, scene, { still: prefersStill(), neon: inTown });
@@ -1069,6 +1093,7 @@ function Ride({
       };
       const built = buildBikeModel(T, matFactory, choices, { quality: "high" });
       const bikeRoot = new T.Group();
+      bikeRoot.name = "ride-bike";
       scene.add(bikeRoot);
       const pitchNode = new T.Group();
       bikeRoot.add(pitchNode);
@@ -1090,73 +1115,7 @@ function Ride({
       const state: RideState = createRideState(world.spawn.x, world.spawn.z, world.spawn.yaw);
       let vert: VerticalState = createVerticalState(world.heightAt(world.spawn.x, world.spawn.z, 0.5));
 
-      /* Skid marks: a fixed ring of flat dark quads (capped). The oldest mark is
-         overwritten, so skidding never grows memory without bound. */
-      const SKID_N = 260;
-      const skidPos = new Float32Array(SKID_N * 6 * 3);
-      const skidCol = new Float32Array(SKID_N * 6 * 4);
-      const skidGeo = new T.BufferGeometry();
-      skidGeo.setAttribute("position", new T.BufferAttribute(skidPos, 3));
-      skidGeo.setAttribute("color", new T.BufferAttribute(skidCol, 4));
-      skidGeo.setDrawRange(0, 0);
-      const skidMat = new T.MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        depthWrite: false,
-        side: T.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-      });
-      const skidMesh = new T.Mesh(skidGeo, skidMat);
-      skidMesh.frustumCulled = false;
-      skidMesh.renderOrder = 1;
-      skidMesh.visible = false;
-      scene.add(skidMesh);
-      let skidCursor = 0;
-      let skidUsed = 0;
-      let skidHasLast = false;
-      /* The trail is one ribbon through every spot the rear tyre has touched: each piece
-         starts on the exact edge the last one ended on, so curves have no gaps or steps. */
-      const skidEnd = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, rx: 0, ry: 0, rz: 0, a: 0 };
-      const TRAIL: Record<string, [number, number, number, number]> = {
-        road: [0.012, 0.012, 0.016, 0.72],
-        dirt: [0.5, 0.27, 0.02, 0.92],
-        grass: [0.1, 0.045, 0.014, 0.88],
-      };
-      /** `width` is the half-width of the mark; `strength` 0..1 how dark it is laid. */
-      const addSkidMark = (x: number, z: number, hint: number, width: number, strength: number, ground: string) => {
-        const y = world.heightAt(x, z, hint) + 0.035;
-        const dx = x - skidEnd.x;
-        const dz = z - skidEnd.z;
-        const len = Math.hypot(dx, dz);
-        const tone = TRAIL[ground] ?? TRAIL.road;
-        const alpha = tone[3] * Math.min(1, 0.35 + strength * 0.65);
-        if (!skidHasLast || len > 2.5) {
-          Object.assign(skidEnd, { x, y, z, lx: x, ly: y, lz: z, rx: x, ry: y, rz: z, a: 0 });
-          skidHasLast = true;
-          return;
-        }
-        if (len < 0.12) return;
-        const nx = (-dz / len) * width;
-        const nz = (dx / len) * width;
-        const ly = world.heightAt(x - nx, z - nz, hint) + 0.035;
-        const ry = world.heightAt(x + nx, z + nz, hint) + 0.035;
-        /* A mark must not climb a wall: at a sheer edge keep the tyre's own height. */
-        const L = [x - nx, Math.abs(ly - y) > 0.3 ? y : ly, z - nz];
-        const R = [x + nx, Math.abs(ry - y) > 0.3 ? y : ry, z + nz];
-        const e = skidEnd;
-        const o = skidCursor * 18;
-        skidPos.set([e.lx, e.ly, e.lz, e.rx, e.ry, e.rz, ...R, e.lx, e.ly, e.lz, ...R, ...L], o);
-        const c = skidCursor * 24;
-        [e.a, e.a, alpha, e.a, alpha, alpha].forEach((a, k) => skidCol.set([tone[0], tone[1], tone[2], a], c + k * 4));
-        Object.assign(skidEnd, { x, y, z, lx: L[0], ly: L[1], lz: L[2], rx: R[0], ry: R[1], rz: R[2], a: alpha });
-        skidCursor = (skidCursor + 1) % SKID_N;
-        skidUsed = Math.min(SKID_N, skidUsed + 1);
-        skidMesh.visible = true;
-        skidGeo.setDrawRange(0, skidUsed * 6);
-        (skidGeo.getAttribute("position") as BufferAttribute).needsUpdate = true;
-        (skidGeo.getAttribute("color") as BufferAttribute).needsUpdate = true;
-      };
+      const skids = createSkidTrail(T, scene, (x, z, hint) => world.heightAt(x, z, hint), choices.treadId || DEFAULT_TREAD_ID);
       const rearSpot = new T.Vector3();
       /* Burnout smoke: a small pool of billboard puffs recycled oldest-first. */
       const SMOKE_N = 26;
@@ -1300,6 +1259,19 @@ function Ride({
       const daily = missions ? createDaily({ day: dayKey(), save: savedDaily(), topMph: spec.topSpeedMph }) : null;
       const powers = missions ? createPowerups() : null;
       const cityFx = missions ? createCityFx(T, scene) : null;
+      const sunlight = createSunlight(T, scene, renderer, sun, { phone, map: isCourse ? "course" : isDrag ? "drag" : isClimb ? "mountain" : "city" });
+      const glare = createGlare(T, scene, modelRoot, modelRoot.getObjectByName("ub_steer_root"), { glows: world.glows ?? [], lampColor: beam.color });
+      /* Every picture goes through here, so the light, shadows and glare are right in crashes and replays too. */
+      let drawnAt = 0;
+      const draw = () => {
+        const at = performance.now();
+        const { x, y, z } = bikeRoot.position;
+        sunlight.step(x, y, z, camera, Math.min(0.1, (at - drawnAt) / 1000));
+        drawnAt = at;
+        glare.step(camera, sunlight.shining ? sunlight.dir : null, effectsRef.current, headLight);
+        renderer.render(scene, camera);
+      };
+      if (testing) Object.assign((window as unknown as { rideInfo: object }).rideInfo, { draw });
       const damage = createDamage(T, scene, bikeRoot);
       const chargeFx = createChargeFx(T, bikeRoot);
       chargeFxRef.current = () => {
@@ -1322,7 +1294,7 @@ function Ride({
       let wheelieBest = 0;
       let airNow = 0;
       let statClock = 0;
-      const bests = { topMph: 0, wheelieS: 0, airS: 0 };
+      const bests = { topMph: 0, wheelieFt: 0, airS: 0 };
       let spinShown = 0;
       let smashCount = 0;
       let smashAt = -9;
@@ -1357,15 +1329,35 @@ function Ride({
             if (o.h !== undefined && y > crashGroundY + o.h) continue;
             if (Math.hypot(o.x - x, o.z - z) < o.r + 0.05) return true;
           }
-        for (const v of world.trafficNear(x, z, 3)) {
-          if (v.kind !== "car" || y > v.y + 1.35 || y < v.y - 0.5) continue;
-          const [c, n] = [Math.cos(v.yaw), Math.sin(v.yaw)];
-          const along = clampNum((x - v.x) * c + (z - v.z) * n, -v.halfLen, v.halfLen);
-          if (Math.hypot(v.x + c * along - x, v.z + n * along - z) < v.radius * 0.92) return true;
-        }
         return false;
       };
-      const bikeBody = createCrashBody(T, { floor: (x, z, y) => world.heightAt(x, z, y), solid: crashSolid });
+      /** When each car was last dented, so one long scrape is one hit. */
+      const dented = new Map<number, number>();
+      const bikeBody = createCrashBody(T, {
+        floor: (x, z, y) => world.heightAt(x, z, y),
+        solid: crashSolid,
+        movers: (x, z) =>
+          world.trafficNear(x, z, 5).map((v) => ({
+            ...v,
+            /* The city measures a car to its bumpers, the mountain to the middle of its rounded ends. */
+            halfLen: inTown ? Math.max(0, v.halfLen - v.radius) : v.halfLen,
+            tall: v.kind === "car" ? 1.35 : 1.6,
+            light: v.kind !== "car",
+          })),
+        /* A bike that is down still hits traffic, and traffic still hits it: a moving car keeps some
+           of its own way on as it slides to a stop. */
+        struck: (m, x, y, z, nx, nz, closing) => {
+          if (closing < 2 || elapsed - (dented.get(m.id) ?? -9) < 0.7) return;
+          dented.set(m.id, elapsed);
+          if (m.light) world.knock?.(m.id);
+          else {
+            world.ram?.(m.id, x, z, -nx, -nz, closing, 0.45);
+            damage.burst(chest.set(x, Math.max(y, m.y + 0.5), z), heading.set(nx, 0.3, nz), m.y, [0xcfe6f2, 0x20252b, 0xe03a2e, 0xc9ced4], 14, 1.6 + Math.min(4, closing * 0.2));
+            if (closing > 6) audio.crash(0.2 + Math.min(0.5, closing / 36), "glass");
+          }
+          audio.crash(0.3 + Math.min(0.8, closing / 20), "metal");
+        },
+      });
       const camPos = new T.Vector3();
       const camLook = new T.Vector3();
       const fpBar = new T.Vector3();
@@ -1540,7 +1532,7 @@ function Ride({
         state.z = safe.z;
         state.yaw = safe.yaw;
         vert = createVerticalState(world.heightAt(safe.x, safe.z, safeHintY));
-        skidHasLast = false;
+        skids.cut();
         bikeRoot.position.set(safe.x, vert.y + 0.02, safe.z);
         bikeRoot.rotation.set(0, -safe.yaw, 0);
         bikeRoot.quaternion.setFromEuler(bikeRoot.rotation);
@@ -1604,7 +1596,7 @@ function Ride({
         const hint = hintY ?? world.heightAt(x, z);
         vert = createVerticalState(hint);
         safeHintY = hint;
-        skidHasLast = false;
+        skids.cut();
         const sfx = Math.sin(yaw);
         const sfz = -Math.cos(yaw);
         bikeRoot.position.set(x - sfx * REAR_ABS, vert.y + 0.02, z - sfz * REAR_ABS);
@@ -1637,7 +1629,7 @@ function Ride({
       const ghost = isCourse ? createGhost(T, scene, choices) : null;
       /* ---------------- highlights */
       const reel = isCourse || isClimb ? createReel() : null;
-      const listMoments = () => setMoments((reel?.moments() ?? []).map(({ kind, secs }) => ({ kind, secs })));
+      const listMoments = () => setMoments((reel?.moments() ?? []).map(({ kind, secs, far }) => ({ kind, secs, far })));
       let player: Player | null = null;
       let saver: ClipSaver | null = null;
       let savedFor = 0;
@@ -1752,7 +1744,7 @@ function Ride({
         }
         weather.step(dt, elapsed, false);
         clouds.step(camera.position.x, isClimb ? y : 0, camera.position.z, elapsed);
-        renderer.render(scene, camera);
+        draw();
         if (!saver) return;
         saver.draw();
         savedFor += dt;
@@ -1859,6 +1851,8 @@ function Ride({
       let laneSeen = "lane";
       let laneHeld = 0;
       let laneTold = -9;
+      let cleanShown = 100;
+      let slipShown = "";
       const runClimb = (dt: number) => {
         if (!climb || !climbWorld || crashing) return;
         if (climb.phase === "run" && !rolling) setMoving((rolling = true));
@@ -1868,6 +1862,23 @@ function Ride({
         const pct = `${Math.floor(climb.at * 100)}%`;
         if (pctRef.current && pctRef.current.textContent !== pct) pctRef.current.textContent = pct;
         climbBarRef.current?.style.setProperty("--at", climb.at.toFixed(4));
+        const clean = Math.floor(cleanShare(climb) * 100);
+        if (clean !== cleanShown && climbBarRef.current && cleanRef.current) {
+          cleanShown = clean;
+          cleanRef.current.textContent = `${clean}%`;
+          climbBarRef.current.style.setProperty("--clean", String(clean / 100));
+          climbBarRef.current.dataset.clean = clean >= 90 ? "good" : clean >= 70 ? "fair" : "poor";
+        }
+        /* Each time out of the lane leaves its own mark on the progress bar, where it happened. */
+        const slips = slipsOf(climb);
+        const slipKey = slips.length ? `${slips.length}:${slips[slips.length - 1].to.toFixed(3)}` : "";
+        if (slipKey !== slipShown && slipsRef.current) {
+          slipShown = slipKey;
+          const at = (v: number) => `${(v * 100).toFixed(2)}%`;
+          slipsRef.current.style.background = slips.length
+            ? `linear-gradient(90deg, ${slips.map((q) => ((c) => `transparent ${at(q.from)}, ${c} ${at(q.from)} ${at(Math.max(q.to, q.from + 0.006))}, transparent ${at(Math.max(q.to, q.from + 0.006))}`)(q.off ? "#ff4a3d" : "#ffb020")).join(", ")})`
+            : "";
+        }
         const spot = climbWorld.map.locate(state.x, state.z);
         /* The shoulder counts as off the road, whichever side it is on. */
         const seen = climb.phase !== "run" ? "lane" : climb.where === "out" && spot && Math.abs(spot.d) > ROAD_EDGE + 0.15 ? "off" : climb.where;
@@ -1878,6 +1889,8 @@ function Ride({
         if (bar && bar.dataset.lane !== seen && (seen === "lane" || laneHeld > 0.15)) {
           bar.dataset.lane = seen;
           if (seen !== "lane") {
+            /* Stays on after the sign clears, so it fades out in its own color. */
+            bar.dataset.warn = seen === "out" ? "out" : "off";
             if (laneTitleRef.current) laneTitleRef.current.textContent = words.mountain.where[seen].title;
             if (laneNoteRef.current) laneNoteRef.current.textContent = words.mountain.where[seen].note;
             if (elapsed - laneTold > 1.2) {
@@ -1900,7 +1913,7 @@ function Ride({
         const { best, record } = climbCounts ? noteTry(climb.level, 100, climb.time) : { best: old, record: false };
         audio.fx.power();
         setTries(best);
-        setClimbed({ time: climb.time, best: best.time ?? null, record, counted: climbCounts, topMph: mphOf(climb.topMps), clean: Math.round(cleanShare(climb) * 100) });
+        setClimbed({ time: climb.time, best: best.time ?? null, record, counted: climbCounts, topMph: mphOf(climb.topMps), clean: Math.floor(cleanShare(climb) * 100), slips: slipsOf(climb).length });
       };
       /** The tumble is over: back to the start on the mountain, back on the road anywhere else. */
       const crashOver = () => {
@@ -2103,6 +2116,8 @@ function Ride({
           },
           world,
           damage: damage.counts,
+          down: () => startCrash(state.speedMps, 0, "impact"),
+          body: () => ({ x: bikeBody.pos.x, y: bikeBody.pos.y, z: bikeBody.pos.z, v: bikeBody.vel.length() }),
           spray: () => spray.live,
           puddle: weather.puddle,
           strike: lightning.now,
@@ -2144,10 +2159,15 @@ function Ride({
         const real = Math.min(0.05, Math.max(0, (now - last) / 1000));
         slowFor = Math.max(0, slowFor - real);
         lateFor = real > 0.024 ? lateFor + real : Math.max(0, lateFor - real * 2);
-        if (lateFor > 1.4 && sharp > 0.8) {
+        if (lateFor > 0.9 && sharp > 0.75 && !testing) {
           lateFor = 0;
-          sharp = Math.max(0.8, sharp * 0.8);
-          renderer.setPixelRatio(sharp);
+          /* First the picture softens a step, then shadows go, then it softens the rest of the way. */
+          if (eased === 1) sunlight.rest();
+          else {
+            sharp = Math.max(0.75, sharp * 0.8);
+            renderer.setPixelRatio(sharp);
+          }
+          eased++;
         }
         const dt = slowFor > 0 && !spinRef.current?.prize ? real * slowTo : real;
         last = now;
@@ -2256,7 +2276,7 @@ function Ride({
           stepPuffs(dt);
           /* The street carries on, so a shoved car slides and a snapped tree falls while you tumble. */
           damage.step(dt);
-          world.update(state.x, state.z, elapsed, vert.y);
+          world.update(bikeBody.pos.x, bikeBody.pos.z, elapsed, vert.y);
 
           setWind(0);
           host.dataset.streaks = "0";
@@ -2281,7 +2301,7 @@ function Ride({
               camera.position.y - 0.25,
               camera.position.z + crashFw.z * 10,
             );
-            renderer.render(scene, camera);
+            draw();
             crashOver();
             return;
           }
@@ -2318,7 +2338,7 @@ function Ride({
           host.dataset.camClip = crashClear < 0.999 ? "1" : "0";
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
-          renderer.render(scene, camera);
+          draw();
           crashOver();
           return;
         }
@@ -2426,7 +2446,7 @@ function Ride({
         if (peg.dig > 0.1 || input.steer !== pegAskRef.current) pegAskRef.current = 0;
         if (peg.dig >= 1) {
           startCrash(state.speedMps, peg.dir, "lowside");
-          renderer.render(scene, camera);
+          draw();
           return;
         }
         if (peg.dir) driveInput.steer = pegSteer(peg, input.steer);
@@ -2457,7 +2477,7 @@ function Ride({
           /* Shown once the brakes are properly warm, and gone when they have cooled right down. */
           gauge.hidden = heat < (gauge.hidden ? 0.2 : 0.12);
           if (!gauge.hidden) {
-            const zone = heat > 0.62 ? "fading" : heat > BRAKE_GLOW ? "hot" : "warm";
+            const zone = heat > BRAKE_FADES ? "fading" : heat > BRAKE_GLOW ? "hot" : "warm";
             gauge.dataset.zone = zone;
             const [label, temp, fill] = gauge.querySelectorAll<HTMLElement>("[data-b]");
             const words = copy.labs.ride.brakes;
@@ -2510,7 +2530,7 @@ function Ride({
           wheelieRate = w.rate;
           if (wheeliePitch > WHEELIE_LOOP) {
             startCrash(s, input.steer, "loopout");
-            renderer.render(scene, camera);
+            draw();
             return;
           }
           /* Settle only once the lift has stopped rising, so a launch kick is never
@@ -2569,7 +2589,7 @@ function Ride({
           stoppiePitch += stoppieRate * dt;
           if (stoppiePitch > 1.15) {
             startCrash(s, input.steer, "endo");
-            renderer.render(scene, camera);
+            draw();
             return;
           }
           if (stoppiePitch <= 0.015 && stoppieRate <= 0.05) {
@@ -2675,7 +2695,7 @@ function Ride({
             if (invuln <= 0 && into > 5 && fx * next.x > 0) {
               crackAhead(next.x, next.z, fx, fz, s);
               startCrash(Math.min(s, 40), input.steer, "wall");
-              renderer.render(scene, camera);
+              draw();
               return;
             }
             next.x = Math.sign(next.x) * edge;
@@ -2710,13 +2730,13 @@ function Ride({
         if (invuln <= 0) {
           if (s > 1.2 && world.outOfBounds(probeX, probeZ)) {
             startCrash(s, input.steer, "boundary");
-            renderer.render(scene, camera);
+            draw();
             return;
           }
           if (s > 1.2 && world.inWater(probeX, probeZ, layerHint)) {
             damage.burst(chest.set(probeX, vert.y + 0.4, probeZ), heading.set(0, 1, 0), vert.y - 1, [0xd8f0f6, 0x9fd0de, 0x6fb0c4], 26, 3 + Math.min(4, s * 0.2));
             startCrash(s, input.steer, "water");
-            renderer.render(scene, camera);
+            draw();
             return;
           }
           if (s > 0.6) {
@@ -2733,7 +2753,7 @@ function Ride({
               hitWhat = spec.what;
               if (spec.stops && s > spec.stops) {
                 startCrash(s, input.steer, "tree");
-                renderer.render(scene, camera);
+                draw();
                 return;
               }
               audio.crash(0.25 + Math.min(0.7, s / 26), spec.what);
@@ -2757,7 +2777,7 @@ function Ride({
                 heading.set(fx, 0, fz);
                 if (felled) damage.fell(felled, heading, closing);
                 else damage.burst(chest.set(o.x - fx * o.r, vert.y + 0.7, o.z - fz * o.r), heading.negate(), world.heightAt(o.x, o.z, vert.y + 0.6), [0xffc36b, 0x8a9098, 0x5d636b], 12, 2.5);
-                renderer.render(scene, camera);
+                draw();
                 return;
               }
               break;
@@ -2800,11 +2820,12 @@ function Ride({
                   if (isCourse) knockDown(rivals[v.id]);
                   else if (v.kind === "car") {
                     const hit = world.ram?.(v.id, probeX, probeZ, fx, fz, closing);
+                    dented.set(v.id, elapsed);
                     if (hit) damage.burst(chest.set(probeX, v.y + 0.8, probeZ), heading.set(nx, 0.2, nz), v.y, [0xcfe6f2, 0x20252b, 0xe03a2e, 0xc9ced4], 20, 2 + Math.min(4, closing * 0.2));
                   } else world.knock?.(v.id);
                 }
                 if (collideAt(nx, nz, closing, "car", isCourse ? words.riderWord : v.kind === "car" ? "car" : "bike")) {
-                  renderer.render(scene, camera);
+                  draw();
                   return;
                 }
                 break;
@@ -2814,7 +2835,7 @@ function Ride({
           if (s > 1.2 && world.collides(probeX, probeZ, 0.42, layerHint)) {
             crackAhead(next.x, next.z, fx, fz, s);
             startCrash(s, input.steer, "impact");
-            renderer.render(scene, camera);
+            draw();
             return;
           }
         }
@@ -2841,7 +2862,7 @@ function Ride({
             host.dataset.impact = "hard";
             crackAhead(from.x, from.z, fx, fz, closing);
             startCrash(closing, input.steer, "wall");
-            renderer.render(scene, camera);
+            draw();
             return;
           }
           const along = -fx * wall.nz + fz * wall.nx;
@@ -2880,7 +2901,7 @@ function Ride({
             const how = judgeLanding(tip.angle, slope, vr.landing, specNow.suspension?.landing);
             if (how !== "ok" && invuln <= 0) {
               startCrash(s, input.steer, how === "nosedive" ? "nosedive" : how === "hard" ? "hard" : "flipped");
-              renderer.render(scene, camera);
+              draw();
               return;
             }
           }
@@ -2941,7 +2962,7 @@ function Ride({
         audio.setSkid(skidTrail ? skidStrength * lock : 0, burnoutNow ? 14 : s, surface === "dirt" || surface === "grass");
         host.dataset.skid = skidTrail ? "1" : "0";
         host.dataset.skidAudioStarts = String(audio.skidStarts);
-        host.dataset.skids = String(skidUsed);
+        host.dataset.skids = String(skids.count);
         if (burnoutNow) {
           puffClock -= dt;
           if (puffClock <= 0) {
@@ -3062,7 +3083,7 @@ function Ride({
         built.setSteer(barAngle);
         /* Highlights: only numbers are noted here, so it stays cheap on any phone. */
         if (reel && recordingRef.current && invuln <= 0 && (isCourse ? run.phase === "run" : climb?.phase === "run")) {
-          reel.step(dt, { wheelie: wheeliePitch > 0.3, stoppie: stoppiePitch > 0.2, scrape: scraping, peg: pegging, jump: !vert.grounded && s > 4 }, () => {
+          reel.step(dt, s * dt, { wheelie: wheeliePitch > 0.3, stoppie: stoppiePitch > 0.2, scrape: scraping, peg: pegging, jump: !vert.grounded && s > 4 }, () => {
             const { position: p, quaternion: q } = bikeRoot;
             const r = pitchNode.rotation.x;
             const travel = feel ? [fork.x * feel.front, shock.x * feel.rear] : [0, 0];
@@ -3076,10 +3097,9 @@ function Ride({
         if (skidTrail) {
           bikeRoot.updateMatrixWorld(true);
           rearWheel.getWorldPosition(rearSpot);
-          const wide = 0.055 + 0.13 * Math.abs(Math.sin(nextSlide));
           const shake = burnoutNow ? (Math.random() - 0.5) * 0.3 : 0;
-          addSkidMark(rearSpot.x + shake, rearSpot.z + shake * 0.6, vert.y + 0.6, wide, skidStrength, surface);
-          host.dataset.skids = String(skidUsed);
+          skids.add(rearSpot.x + shake, rearSpot.z + shake * 0.6, vert.y + 0.6, nextSlide, skidStrength, surface === "dirt" || surface === "grass" ? surface : "road", rainRef.current && !sheltered);
+          host.dataset.skids = String(skids.count);
           if (!burnoutNow && surface !== "road" && s > 4) {
             puffClock -= dt;
             if (puffClock <= 0) {
@@ -3087,7 +3107,7 @@ function Ride({
               spawnPuff(rearSpot.x, groundY, rearSpot.z, fx, fz, surface);
             }
           }
-        } else skidHasLast = false;
+        } else skids.lift();
 
         /* Chunk streaming around the bike. */
         world.update(next.x, next.z, elapsed, vert.y);
@@ -3116,13 +3136,15 @@ function Ride({
           appliedDay = day;
           appliedRain = wet;
           /* After dark the moon only takes the edge off: the city lights do the rest. */
-          hemi.intensity = day ? (wet ? 1.5 : 1.75) : inCity ? 0.4 : isClimb ? 0.7 : 1.75;
-          sun.intensity = day ? (wet ? 0.9 : 3.2) : inCity ? 0.26 : isClimb ? 0.55 : 1.85;
+          hemi.intensity = day ? (wet ? 1.5 : 1.35) : inCity ? 0.36 : isClimb ? 0.6 : 1.5;
+          sun.intensity = day ? (wet ? 0.9 : 3.2) : inCity ? 0.5 : isClimb ? 0.7 : 1.85;
           sun.color.setHex(day ? (wet ? 0xdfe7ee : 0xfff0d9) : inCity || isClimb ? 0x9db4ff : 0xffffff);
           scene.background = new T.Color(day ? 0x7fa8cc : 0x0a1016);
           scene.fog = new T.Fog(day ? 0x8fb2d2 : 0x0a1016, day ? 160 : 125, day ? 415 : 395);
           world.setDaylight(day, wet);
           clouds.set(day, wet);
+          sunlight.set(day, wet);
+          glare.set(day, wet);
           weather.set(wet, day);
         }
         weather.step(dt, elapsed, sheltered);
@@ -3166,6 +3188,7 @@ function Ride({
             cars,
             covered: sheltered,
             raining: wet,
+            sea: world.roar?.() ?? 0,
             thunder,
             train: world.trainGap?.(next.x, next.z, vert.y) ?? Infinity,
           });
@@ -3361,7 +3384,7 @@ function Ride({
 
         if (speedRef.current) speedRef.current.textContent = String(Math.round(mphOf(s)));
 
-        /* The trick in hand: how long, against the best so far, and what the next second pays. */
+        /* The trick in hand: how far, against the best so far, and what the next second pays. */
         const trick = tricks.state();
         const tEl = trickRef.current;
         if (tEl && (trick || trickOn)) {
@@ -3374,8 +3397,8 @@ function Ride({
               if (el && el.textContent !== v) el.textContent = v;
             };
             put("name", words.flow.moves[trick.trick]);
-            put("time", `${trick.time.toFixed(1)} s`);
-            put("best", trick.record ? words.trickRecord : `${words.mountain.bestMark}${trick.best.toFixed(1)} s`);
+            put("time", trickText(trick.trick, trick.got));
+            put("best", trick.record ? words.trickRecord : `${words.mountain.bestMark}${trickText(trick.trick, trick.best)}`);
             put("mult", `${trick.mult}x`);
             put("earned", `+${boosted(trick.earned)}`);
           } else keepBests(tricks.best());
@@ -3383,10 +3406,10 @@ function Ride({
         trickOn = trick !== null;
         /* The rider's own bests. The strip and sandbox settings don't count. */
         if (!isDrag && !modified && invuln <= 0) {
-          wheelieBest = wheeliePitch > 0.3 ? wheelieBest + dt : 0;
+          wheelieBest = wheeliePitch > 0.3 ? wheelieBest + s * dt * 3.28084 : 0;
           airNow = vert.grounded ? 0 : airNow + dt;
           bests.topMph = Math.max(bests.topMph, mph);
-          bests.wheelieS = Math.max(bests.wheelieS, wheelieBest);
+          bests.wheelieFt = Math.max(bests.wheelieFt, wheelieBest);
           bests.airS = Math.max(bests.airS, airNow);
         }
         statClock += dt;
@@ -3396,9 +3419,9 @@ function Ride({
         keepBests(tricks.best());
         }
 
-        /* Timed on every map. Sandbox speed or power still shows the clock, but pays nothing. */
+        /* Measured on every map. Sandbox speed or power still shows the count, but pays nothing. */
         if (invuln <= 0) {
-          const due = tricks.step(dt, { wheelie: wheeliePitch > 0.3, stoppie: stoppiePitch > 0.2, scrape: scraping, peg: pegging }, !modified);
+          const due = tricks.step(dt, s * dt, { wheelie: wheeliePitch > 0.3, stoppie: stoppiePitch > 0.2, scrape: scraping, peg: pegging }, !modified);
           if (due) {
             audio.combo(due.combo / TRICK_MAX);
             if (due.coins) earnCoins(boosted(due.coins));
@@ -3514,7 +3537,7 @@ function Ride({
           chargeClock += 1;
           if (inCity && chargeClock % 14 === 0) saveCharge(chargeRef.current);
         }
-        renderer.render(scene, camera);
+        draw();
       };
 
       raf = requestAnimationFrame(tick);
@@ -3554,11 +3577,13 @@ function Ride({
         spray.dispose();
         lightning.dispose();
         clouds.dispose();
+        sunlight.dispose();
+        glare.dispose();
         rush.dispose();
         drawMapRef.current = null;
         world.dispose();
         built.dispose();
-        skidMat.dispose();
+        skids.dispose();
         rivalMeshes?.dispose();
         foeBike?.dispose();
         smokeGeo.dispose();
@@ -3666,6 +3691,7 @@ function Ride({
       aria-label={`Ride your setup: ${spec.motorLabel}`}
     >
       <div className="ride-stage" ref={hostRef} />
+      {webgl === "off" ? null : <LoadingScreen map={map} stage={stage} ready={ready} />}
 
       {webgl === "off" ? (
         <div className="ride-fallback" role="alert">
@@ -3678,15 +3704,7 @@ function Ride({
             Back to the build
           </button>
         </div>
-      ) : !ready ? (
-        <div className="ride-loading" role="status" aria-live="polite">
-          <div className="ride-loading-card">
-            <span className="ride-loading-spinner" aria-hidden="true" />
-            <strong>{isCourse ? words.loadingTitle : isDrag ? words.dragLoading : isClimb ? words.mountain.loading : "Building the city…"}</strong>
-            <span>{isCourse ? words.loadingBody : isDrag ? words.dragLoadingBody : isClimb ? words.mountain.loadingBody : "Streets, traffic and your bike are loading."}</span>
-          </div>
-        </div>
-      ) : (
+      ) : !ready ? null : (
         <>
           <div className="ride-hud ride-hud-top">
             <div className="ride-hud-left">
@@ -4239,7 +4257,15 @@ function Ride({
               </div>
               <div className="ride-run-track" aria-hidden="true">
                 <i />
+                <s ref={slipsRef} />
                 {tries.pct > 0 && tries.pct < 100 ? <em style={{ left: `${tries.pct}%` }} /> : null}
+              </div>
+              <div className="ride-run-clean">
+                <span>{words.mountain.accuracy}</span>
+                <div aria-hidden="true">
+                  <i />
+                </div>
+                <b ref={cleanRef}>100%</b>
               </div>
               <div className="ride-run-line ride-run-foot">
                 <span>
@@ -4269,7 +4295,8 @@ function Ride({
                 <p className="ride-result-time">{clockOf(climbed.time)}</p>
                 <p>
                   {words.mountain.laneBefore}
-                  <b>{climbed.clean}%</b>. {words.mountain.topBefore}
+                  <b>{climbed.clean}%</b>. {words.mountain.slipsBefore}
+                  <b>{climbed.slips}</b>. {words.mountain.topBefore}
                   <b>{Math.round(climbed.topMph)} mph</b>.{" "}
                   {climbed.best !== null ? `${words.bestBefore}${clockOf(climbed.best)}.` : null} {climbed.counted ? null : words.mountain.noBest}
                 </p>

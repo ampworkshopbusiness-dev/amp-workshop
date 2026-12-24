@@ -32,11 +32,12 @@ export const placeOf = (worth: number) => ({ place: 1 + racers.filter((r) => r.w
  * A long board cut down to what matters: the top ten, then the rider with whoever is just
  * above and below. The rest is one tap away.
  */
-export function BoardList<R extends { name: string; you: boolean }>({ rows, value }: { rows: R[]; value: (r: R) => ReactNode }) {
+/** `top` keeps the board to that many places for good, with the rider's own under them when it is further down. */
+export function BoardList<R extends { name: string; you: boolean }>({ rows, value, top }: { rows: R[]; value: (r: R) => ReactNode; top?: number }) {
   const c = copy.ranking;
   const [all, setAll] = useState(false);
   const mine = rows.findIndex((r) => r.you);
-  const shown = rows.map((r, i) => ({ r, i })).filter(({ i }) => all || i < 10 || (mine >= 0 && Math.abs(i - mine) <= 1));
+  const shown = rows.map((r, i) => ({ r, i })).filter(({ i }) => top ? i < top || i === mine : all || i < 10 || (mine >= 0 && Math.abs(i - mine) <= 1));
   return (
     <>
       <ol>
@@ -48,9 +49,11 @@ export function BoardList<R extends { name: string; you: boolean }>({ rows, valu
           </li>
         ))}
       </ol>
-      <button type="button" className="btn btn-ghost board-more" onClick={() => setAll((v) => !v)}>
-        {all ? c.showLess : `${c.showAll}${rows.length}`}
-      </button>
+      {top ? null : (
+        <button type="button" className="btn btn-ghost board-more" onClick={() => setAll((v) => !v)}>
+          {all ? c.showLess : `${c.showAll}${rows.length}`}
+        </button>
+      )}
     </>
   );
 }

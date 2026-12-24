@@ -25,7 +25,7 @@ export function Ranking() {
   const { place, of } = placeOf(worth);
   const lines: [string, string][] = [
     [c.topSpeed, stats.topMph ? `${stats.topMph.toFixed(1)} mph` : c.none],
-    [c.wheelie, stats.wheelieS ? `${stats.wheelieS.toFixed(1)} s` : c.none],
+    [c.wheelie, stats.wheelieFt ? `${Math.round(stats.wheelieFt).toLocaleString("en-US")} ft` : c.none],
     [c.air, stats.airS ? `${stats.airS.toFixed(1)} s` : c.none],
     [c.lap, stats.lapS ? clock(stats.lapS) : c.none],
     [c.dailies, show(stats.dailies)],

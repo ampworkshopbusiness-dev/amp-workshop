@@ -1126,7 +1126,7 @@ export function BuildLab() {
       </div>
     ) : null}
     {ridingChoices ? (
-      <Suspense fallback={<div className="ride-loading" role="status">Loading the ride…</div>}>
+      <Suspense fallback={<div className="ride-black" role="status" aria-label={copy.labs.ride.opening.steps[0]} />}>
         <RideYourSetup choices={ridingChoices} onExit={() => setRidingChoices(null)} />
       </Suspense>
     ) : null}

@@ -15,7 +15,7 @@ function ride(reel: ReturnType<typeof createReel>, seconds: number, held: [keyof
     const a = (t * 12) / 60;
     const up = { ...none };
     for (const [k, on, off] of held) if (i * dt >= on && i * dt < off) up[k] = true;
-    reel.step(dt, up, () => {
+    reel.step(dt, 12 * dt, up, () => {
       const pose = new Array<number>(F.size).fill(0);
       pose[F.x] = Math.sin(a) * 60;
       pose[F.z] = -Math.cos(a) * 60;

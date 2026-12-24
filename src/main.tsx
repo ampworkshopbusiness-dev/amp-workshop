@@ -15,6 +15,7 @@ import "./styles/design-system.css";
 import "./styles/refine.css";
 import "./styles/drawer.css";
 import "./styles/rating.css";
+import "./styles/opening.css";
 import "./styles/atelier.css";
 import "./styles/neon.css";
 import "./styles/club.css";

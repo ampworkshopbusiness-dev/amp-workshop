@@ -15,6 +15,8 @@ export interface SceneFrame {
   /** Inside a tunnel. */
   covered: boolean;
   raining: boolean;
+  /** Surf beside the road, 0 to 1. */
+  sea?: number;
   /** Lightning just struck: seconds until the thunder gets here. */
   thunder?: number | null;
   /** Metres to the nearest train, or Infinity. */
@@ -110,6 +112,12 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
   swell.start();
   sources.push(swell);
   let drip = 0;
+
+  /* Surf: a deep push under a long hiss, both rising with every wave that comes down. */
+  const surf = gain(0, fx);
+  loop(filter("lowpass", 380, 0.5, surf), 0.4);
+  const hiss = gain(0.5, surf);
+  loop(filter("bandpass", 2300, 0.4, hiss), 0.8);
 
   /** A crack when it is close, then a long roll that rumbles away. */
   const thunderclap = (delay: number) => {
@@ -208,6 +216,7 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
   return {
     step(f) {
       ease(fx.gain, 1, 0.1);
+      ease(surf.gain, (f.sea ?? 0) * 0.3, 0.3);
       ease(rain.gain, f.raining ? (f.covered ? 0.035 : 0.16) : 0, 0.5);
       if (f.thunder != null) thunderclap(f.thunder);
       /* Single drops on metal and glass near the rider. */

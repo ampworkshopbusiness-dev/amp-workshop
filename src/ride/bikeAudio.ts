@@ -15,28 +15,67 @@ export interface BikeSounds {
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-/** Links in one second of the loop, played faster as the bike speeds up. */
-const LINKS = 20;
+/** The metal of a chain, a guide and a gear cover: low, uneven notes that die at once. */
+const METAL = [310, 540, 850, 1290, 1930];
 
-/** One second of links going by. Wide outer links ring lower and louder than the narrow inner ones. */
-export function chainLoop(c: BaseAudioContext): AudioBuffer {
+/**
+ * One second of a steel chain at work. `hits` is how many links land: few of them is the loose
+ * clatter of rolling slowly, many run together into the whir of a chain under power.
+ */
+export function chainLoop(c: BaseAudioContext, hits: number): AudioBuffer {
   const rate = c.sampleRate;
   const buf = c.createBuffer(1, rate, rate);
   const out = buf.getChannelData(0);
-  for (let k = 0; k < LINKS; k++) {
-    const outer = k % 2 === 0;
-    const at = Math.floor(((k + 0.15 + Math.random() * 0.12) / LINKS) * rate);
-    const tones = (outer ? [1750, 3050, 4700] : [2250, 3900, 6100]).map((hz) => hz * (0.97 + Math.random() * 0.06));
-    const loud = (outer ? 0.5 : 0.34) * (0.8 + Math.random() * 0.4);
-    for (let i = 0; i < rate * 0.045 && at + i < rate; i++) {
+  const crowd = Math.min(1, hits / 60);
+  let hum = 0;
+  for (let k = 0; k < hits; k++) {
+    const at = Math.floor(((k + Math.random() * 0.45) / hits) * rate);
+    /* Every other link is a wide one and lands harder. */
+    const loud = (k % 2 ? 0.55 : 1) * (0.6 + Math.random() * 0.4);
+    const bend = 0.94 + Math.random() * 0.12;
+    const phase = Math.random() * 6.283;
+    hum = 0;
+    for (let i = 0; i < rate * 0.07; i++) {
       const t = i / rate;
-      let v = (Math.random() * 2 - 1) * 0.7 * Math.exp(-t * 900);
-      for (const [n, hz] of tones.entries()) v += Math.sin(t * hz * 6.283) * [0.5, 0.35, 0.2][n] * Math.exp(-t * (85 + n * 70));
-      out[at + i] += v * loud;
+      /* The knock is dull noise, not a click, so it reads as weight. */
+      hum += ((Math.random() * 2 - 1) - hum) * 0.22;
+      let v = hum * 2.4 * Math.exp(-t * 260);
+      for (let n = 0; n < METAL.length; n++) v += Math.sin(phase + t * METAL[n] * bend * 6.283) * [0.5, 0.85, 0.8, 0.5, 0.22][n] * Math.exp(-t * (48 + n * 34));
+      out[(at + i) % rate] += v * loud * (1 - crowd * 0.45);
     }
   }
-  /* Squeezed, so the ring carries over music without the first click jumping out. */
-  for (let i = 0; i < rate; i++) out[i] = Math.tanh(out[i] * 4) * 0.6;
+  for (let i = 0; i < rate; i++) out[i] = Math.tanh(out[i] * 1.5) * 0.62;
+  return buf;
+}
+
+/**
+ * Four seconds of rubber squeaking on a hard floor, like shoes on a basketball court. The tire
+ * grips and lets go over and over, so it is a run of short high chirps that each jump up in pitch.
+ */
+export function squeakLoop(c: BaseAudioContext): AudioBuffer {
+  const rate = c.sampleRate;
+  const total = rate * 4;
+  const buf = c.createBuffer(1, total, rate);
+  const out = buf.getChannelData(0);
+  let at = 0;
+  while (at < total) {
+    const long = 0.09 + Math.random() ** 1.6 * 0.3;
+    const note = 2150 + Math.random() * 800;
+    const flutter = 90 + Math.random() * 70;
+    const drop = Math.random() * 0.16;
+    let [turn, wobble] = [0, 0];
+    for (let i = 0; i < long * rate; i++) {
+      const t = i / rate;
+      wobble += ((Math.random() * 2 - 1) * 0.05 - wobble) * 0.02;
+      const hz = note * (0.8 + 0.22 * (1 - Math.exp(-t / 0.014)) - drop * (t / long) + wobble);
+      turn += (hz / rate) * 6.283;
+      const shape = Math.min(1, t / 0.005) * Math.min(1, (long - t) / 0.03);
+      const grain = 0.74 + 0.26 * Math.sin(t * flutter * 6.283);
+      out[(at + i) % total] += (Math.sin(turn) + 0.42 * Math.sin(turn * 2 + 0.6) + 0.17 * Math.sin(turn * 3)) * shape * grain * 0.5;
+    }
+    at += Math.floor((long + (Math.random() < 0.25 ? 0.05 + Math.random() * 0.05 : 0.004)) * rate);
+  }
+  for (let i = 0; i < total; i++) out[i] = Math.tanh(out[i] * 1.3) * 0.7;
   return buf;
 }
 
@@ -76,9 +115,14 @@ export function createBikeSounds(c: BaseAudioContext, out: AudioNode, noise: Aud
     return o;
   };
 
-  const links = chainLoop(c);
+  /* Two layers: loose links at a crawl, and the whir they run together into at speed. */
+  const links = chainLoop(c, 17);
   const chain = gain(out);
-  const run = loop(links, band(chain, 700, 0.5, "highpass"));
+  const body = band(chain, 2600, 0.5, "lowpass");
+  const slow = gain(body, 1);
+  const fast = gain(body);
+  const clatter = loop(links, slow);
+  const whir = loop(chainLoop(c, 118), fast);
 
   const pads = gain(out);
   const rub = band(pads, 2600, 1.8);
@@ -86,14 +130,12 @@ export function createBikeSounds(c: BaseAudioContext, out: AudioNode, noise: Aud
   const sing = gain(pads);
   const squeal = tone("triangle", 2400, sing);
 
-  /* A screech is a note with a rough edge: two tight bands of noise and a wavering tone between them. */
+  /* Squeaks on a hard road, over a dull scrub that is all there is on sand and grass. */
   const tyre = gain(out);
   const bright = gain(tyre, 1);
-  const [low, high] = [band(bright, 980, 9), band(bright, 2050, 11)];
-  const scrub = band(tyre, 620, 0.9);
-  loop(noise, low, high, scrub);
-  const wail = gain(bright, 0.12);
-  const voice = tone("sawtooth", 980, band(wail, 1500, 1.2));
+  const squeak = loop(squeakLoop(c), band(bright, 1300, 0.7, "highpass"));
+  const scrub = band(gain(tyre, 0.6), 620, 0.9);
+  loop(noise, scrub);
   ends.push(chain, pads, tyre);
 
   const quiet = (secs: number) => {
@@ -103,9 +145,15 @@ export function createBikeSounds(c: BaseAudioContext, out: AudioNode, noise: Aud
   return {
     step({ speed, load, brake, heat, airborne }) {
       const t = c.currentTime;
-      run.playbackRate.setTargetAtTime(clamp(0.25 + speed / 9, 0.3, 3), t, 0.06);
-      /* Under power the chain is tight and loud. Rolling, it only ticks. */
-      chain.gain.setTargetAtTime(clamp(speed / 3, 0, 1) * (0.17 + load * 0.23) * (airborne ? 1.3 : 1), t, 0.05);
+      /* Speeding a loop up also raises its pitch, so neither one moves far: the blend carries the speed. */
+      const pace = clamp(speed / 11, 0, 1);
+      clatter.playbackRate.setTargetAtTime(clamp(0.55 + speed / 12, 0.55, 1.25), t, 0.06);
+      whir.playbackRate.setTargetAtTime(0.72 + clamp(speed / 30, 0, 1) * 0.42, t, 0.08);
+      slow.gain.setTargetAtTime(1 - pace * 0.72, t, 0.08);
+      fast.gain.setTargetAtTime(pace, t, 0.08);
+      /* Under power the chain is tight, louder and brighter. Rolling, it only mutters. */
+      body.frequency.setTargetAtTime(1500 + load * 1100 + pace * 500, t, 0.08);
+      chain.gain.setTargetAtTime(clamp(speed / 3, 0, 1) * (0.26 + load * 0.34) * (airborne ? 1.3 : 1), t, 0.05);
       const press = airborne ? 0 : brake * clamp(speed / 4, 0, 1);
       pads.gain.setTargetAtTime(press * (0.16 + heat * 0.14), t, 0.05);
       if (!press) return;
@@ -120,19 +168,16 @@ export function createBikeSounds(c: BaseAudioContext, out: AudioNode, noise: Aud
       tyre.gain.setTargetAtTime(want ? (loose ? 0.4 : 0.3 + want * 0.42) * want * (0.85 + Math.random() * 0.3) : 0, t, want ? 0.03 : 0.06);
       if (!want) return;
       bright.gain.setTargetAtTime(loose ? 0 : 1, t, 0.03);
-      /* The note rises with speed and slides down as the bike stops. */
-      const f = 760 + clamp(speed, 0, 32) * 17 + want * 90 + Math.random() * 70;
-      low.frequency.setTargetAtTime(f, t, 0.04);
-      high.frequency.setTargetAtTime(f * 2.06, t, 0.04);
-      voice.frequency.setTargetAtTime(f * (0.99 + Math.random() * 0.03), t, 0.03);
+      /* Faster is a little higher and tighter, and it sags as the bike stops. */
+      squeak.playbackRate.setTargetAtTime(0.86 + clamp(speed, 0, 28) * 0.009 + want * 0.06, t, 0.05);
       scrub.frequency.setTargetAtTime(loose ? 420 : 640, t, 0.05);
     },
     slap(strength) {
       const t = c.currentTime;
       const s = c.createBufferSource();
       s.buffer = links;
-      s.playbackRate.setValueAtTime(1.5, t);
-      s.playbackRate.linearRampToValueAtTime(0.7, t + 0.3);
+      s.playbackRate.setValueAtTime(1.15, t);
+      s.playbackRate.linearRampToValueAtTime(0.6, t + 0.3);
       const g = gain(out);
       g.gain.setValueAtTime(clamp(strength, 0, 1) * 0.9, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);

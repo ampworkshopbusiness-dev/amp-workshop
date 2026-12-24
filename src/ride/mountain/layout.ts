@@ -392,11 +392,13 @@ export interface Run {
   inLane: boolean;
   /** Where the bike is, for the bar: in the lane, out of it, off the road, or past a piece it skipped. */
   where: "lane" | "out" | "off" | "skipped";
+  /** Every time the bike left its lane: where along the level, 0 to 1, for how long, and whether it left the road. */
+  slips: { from: number; to: number; secs: number; off: boolean }[];
   /** Metres along the road ridden so far. */
   reach: number;
   topMps: number;
 }
-export const newRun = (level: LevelId): Run => ({ level, phase: "ready", time: 0, ridden: 0, clean: 0, at: 0, inLane: true, where: "lane", reach: SPAN[level][0], topMps: 0 });
+export const newRun = (level: LevelId): Run => ({ level, phase: "ready", time: 0, ridden: 0, clean: 0, at: 0, inLane: true, where: "lane", slips: [], reach: SPAN[level][0], topMps: 0 });
 /** The clock starts when the bike does and stops at the arch. */
 export function stepRun(c: Run, m: Mountain, x: number, z: number, speed: number, dt: number): "finish" | null {
   const spot = m.locate(x, z);
@@ -407,10 +409,19 @@ export function stepRun(c: Run, m: Mountain, x: number, z: number, speed: number
   const cut = !off && spot.s > c.reach + CUT;
   if (!off && !cut) c.reach = Math.max(c.reach, spot.s);
   c.at = Math.min(1, Math.max(0, (c.reach - from) / (to - from)));
+  const wasIn = c.inLane;
   c.inLane = spot.d > -0.2 && spot.d < HALF_WIDTH + 0.15 && !cut;
   c.where = off ? "off" : cut ? "skipped" : c.inLane ? "lane" : "out";
   c.ridden += dt;
   if (c.inLane) c.clean += dt;
+  else {
+    const at = Math.min(1, Math.max(0, (spot.s - from) / (to - from)));
+    if (wasIn || !c.slips.length) c.slips.push({ from: at, to: at, secs: 0, off: false });
+    const slip = c.slips[c.slips.length - 1];
+    slip.to = Math.max(slip.to, at);
+    slip.secs += dt;
+    if (off) slip.off = true;
+  }
   c.time += c.inLane ? dt : dt * OUT_OF_LANE;
   c.topMps = Math.max(c.topMps, speed);
   if (c.reach < to) return null;
@@ -418,4 +429,7 @@ export function stepRun(c: Run, m: Mountain, x: number, z: number, speed: number
   c.phase = "done";
   return "finish";
 }
+/** Accuracy: the share of the ride spent in the lane. */
 export const cleanShare = (c: Run) => (c.ridden > 0.5 ? c.clean / c.ridden : 1);
+/** The times out of the lane that lasted. A wheel over the line for a blink does not count. */
+export const slipsOf = (c: Run) => c.slips.filter((s) => s.secs > 0.15);

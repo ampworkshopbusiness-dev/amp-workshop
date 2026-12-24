@@ -203,3 +203,83 @@ export function drawSeatRibs(T: Three, seat: THREE.BufferGeometry, m: THREE.Mate
   g.computeVertexNormals();
   put(g, m, "seat_ribs", to);
 }
+
+/** A closed outline through these points with its corners rounded off. */
+function rounded<P extends THREE.Path>(path: P, pts: [number, number][], r: number): P {
+  pts.forEach((p, i) => {
+    const [a, b] = [pts[(i + pts.length - 1) % pts.length], pts[(i + 1) % pts.length]];
+    const toward = (q: [number, number]) => {
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const k = Math.min(r, d * 0.45) / d;
+      return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k] as const;
+    };
+    const [from, to] = [toward(a), toward(b)];
+    if (i) path.lineTo(...from);
+    else path.moveTo(...from);
+    path.quadraticCurveTo(p[0], p[1], ...to);
+  });
+  path.closePath();
+  return path;
+}
+/** Several small shapes as one mesh. */
+function fuse(T: Three, list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const flat = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  const out = new T.BufferGeometry();
+  for (const key of ["position", "normal"]) {
+    out.setAttribute(key, new T.Float32BufferAttribute(flat.flatMap((g) => Array.from(g.attributes[key].array)), 3));
+  }
+  for (const g of [...list, ...flat]) g.dispose();
+  return out;
+}
+/** Plates are drawn from above, x forward and y outward from the bike, then laid flat on their side of it. */
+const lay = (g: THREE.BufferGeometry, side: number) => g.rotateX((side * Math.PI) / 2);
+const slab = (T: Three, shape: THREE.Shape, thick: number, bevel: number, fine: boolean) =>
+  new T.ExtrudeGeometry(shape, { depth: thick - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: fine ? 2 : 1, curveSegments: fine ? 5 : 2 }).translate(0, 0, bevel - thick / 2);
+
+/**
+ * A wide billet foot peg: a cut-out plate with chamfered corners and scalloped edges, two-tone
+ * pins standing up all round it, and a forked mount with its pivot bolt. `at` is the pivot.
+ */
+export function drawPeg(T: Three, side: number, fine: boolean, m: { plate: THREE.Material; pin: THREE.Material; tip: THREE.Material; bolt: THREE.Material }, put: Put, to: THREE.Object3D): void {
+  const [half, near, far] = [0.03, 0.014, 0.098];
+  const rows = [0.024, 0.044, 0.064, 0.084];
+  /* The long edges dip between one pin and the next. */
+  const edge: [number, number][] = rows.flatMap((v, i): [number, number][] => (i ? [[half - 0.0035, v - 0.01], [half, v - 0.004], [half, v + 0.004]] : [[half, v + 0.004]]));
+  const right: [number, number][] = [[half - 0.011, near], [half, near + 0.009], ...edge, [half - 0.012, far]];
+  const plate = rounded(new T.Shape(), [...right, ...right.map(([u, v]): [number, number] => [-u, v]).reverse()], 0.003);
+  for (const s of [-1, 1]) plate.holes.push(rounded(new T.Path(), [[s * 0.006, 0.022], [s * 0.017, 0.022], [s * 0.022, 0.028], [s * 0.022, 0.05], [s * 0.006, 0.05]], 0.004));
+  plate.holes.push(rounded(new T.Path(), [[-0.022, 0.06], [0.022, 0.06], [0.022, 0.082], [0.014, 0.09], [-0.014, 0.09], [-0.022, 0.082]], 0.005));
+  put(lay(slab(T, plate, 0.013, 0.0012, fine), side), m.plate, "peg", to);
+  const box = (w: number, h: number, long: number, x: number, v: number) => new T.BoxGeometry(w, h, long).translate(x, 0, side * v);
+  put(fuse(T, [box(0.036, 0.018, 0.012, 0, 0.01), box(0.009, 0.024, 0.024, 0.0125, -0.002), box(0.009, 0.024, 0.024, -0.0125, -0.002)]), m.plate, "peg_mount", to);
+  put(new T.CylinderGeometry(0.0045, 0.0045, 0.044, fine ? 10 : 6).rotateZ(Math.PI / 2).translate(0, 0, side * -0.004), m.bolt, "peg_bolt", to);
+  const pins: [number, number][] = [...rows.flatMap((v): [number, number][] => [[half - 0.004, v], [0.004 - half, v]]), [0, 0.018], [0, 0.094], [0.009, 0.055], [-0.009, 0.055]];
+  const stud = (r: number, h: number, y: number) => fuse(T, pins.map(([u, v]) => new T.CylinderGeometry(r, r, h, fine ? 8 : 5).translate(u, y, side * v)));
+  put(stud(0.0022, 0.005, 0.0085), m.pin, "peg_pin", to);
+  put(stud(0.0025, 0.0035, 0.0125), m.tip, "peg_tip", to);
+}
+
+/**
+ * A thin metal platform pedal: a rounded square frame, four ribs crossing in the middle, a bearing
+ * boss on the crank side, and black pins on both faces. `at` is the inner edge of the platform.
+ */
+export function drawPedal(T: Three, side: number, fine: boolean, m: { body: THREE.Material; axle: THREE.Material; pin: THREE.Material }, put: Put, to: THREE.Object3D): void {
+  const wide = 0.049;
+  const right: [number, number][] = [[0.02, 0], [wide - 0.007, 0.007], [wide, 0.024], [wide - 0.0035, 0.052], [wide, 0.082], [wide - 0.008, 0.096], [0.024, 0.0965]];
+  const frame = rounded(new T.Shape(), [...right, [0, 0.094], ...right.map(([u, v]): [number, number] => [-u, v]).reverse()], 0.009);
+  const cut = (pts: [number, number][], r = 0.004) => frame.holes.push(rounded(new T.Path(), pts, r));
+  cut([[-0.031, 0.0885], [0.031, 0.0885], [0.0015, 0.0575], [-0.0015, 0.0575]]);
+  for (const s of [-1, 1]) cut([[s * 0.0405, 0.081], [s * 0.0385, 0.052], [s * 0.0405, 0.0245], [s * 0.0085, 0.0505], [s * 0.0085, 0.053]]);
+  cut([[-0.0015, 0.0465], [0.0015, 0.0465], [0.029, 0.0235], [0.014, 0.0175], [0.01, 0.0265], [-0.01, 0.0265], [-0.014, 0.0175], [-0.029, 0.0235]], 0.005);
+  const seg = fine ? 18 : 8;
+  const rod = (r: number, from: number, till: number) => new T.CylinderGeometry(r, r, till - from, seg).rotateX(Math.PI / 2).translate(0, 0, (side * (from + till)) / 2);
+  put(lay(slab(T, frame, 0.0095, 0.0012, fine), side), m.body, "pedal", to);
+  put(fuse(T, [rod(0.0105, -0.006, 0.022), rod(0.0085, 0.021, 0.026)]), m.body, "pedal_boss", to);
+  put(rod(0.0068, -0.024, -0.005), m.axle, "pedal_axle", to);
+  const studs: [number, number, number][] = [
+    ...[-1, 1].flatMap((s): [number, number, number][] => [[s * 0.044, 0.018, 1], [s * 0.0425, 0.036, 0], [s * 0.042, 0.052, 1], [s * 0.0425, 0.068, 0], [s * 0.044, 0.084, 1], [s * 0.033, 0.0925, 0], [s * 0.017, 0.0925, 1], [s * 0.032, 0.0075, 1]]),
+    [0, 0.052, 1],
+  ];
+  /* Every other one is a bolt head sitting nearly flush; the rest stand up and grip. */
+  put(fuse(T, studs.map(([u, v, head]) => new T.CylinderGeometry(head ? 0.0036 : 0.002, head ? 0.0036 : 0.002, head ? 0.0115 : 0.0185, fine ? 8 : 5).translate(u, 0, side * v))), m.pin, "pedal_pin", to);
+}

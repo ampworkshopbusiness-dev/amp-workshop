@@ -46,7 +46,7 @@ ok(POWERS.every((_, k) => POWER_SPOTS.filter((s) => s.kind === k).length > 10), 
     };
     for (let i = 0; i < 25; i++) d.note("coin");
     for (let i = 0; i < 9; i++) d.note("miss"), d.note("gold"), d.note("delivered"), d.note("scrap");
-    run({ wheelie: true }, 31);
+    run({ wheelie: true, speed: 12 }, 21);
     run({ stoppie: true, speed: 27 }, 1);
     run({ slide: true }, 5);
     run({ stoppie: true, speed: 27, wheelie: true, slide: true }, 1);

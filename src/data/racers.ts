@@ -2,7 +2,8 @@
  * The made-up riders on both leaderboards: lap times for the dirt race, net worth for the rankings.
  *
  * None of them is a customer or a real account, and both boards say so. `time` is a lap in
- * seconds, `worth` a garage in coins (see config/rating.ts), highest first.
+ * seconds, `worth` a garage in coins (see config/rating.ts), highest first. The quickest lap is about what
+ * the strongest auction parts can do (scripts/ride/check_course.ts rides the track), so no time is out of reach.
  */
 export interface Racer {
   name: string;
@@ -11,16 +12,16 @@ export interface Racer {
 }
 
 export const racers: Racer[] = [
-  { name: "xShadowFang", time: 115.71, worth: 1284500 },
-  { name: "GhostPepper99", time: 116.89, worth: 412300 },
-  { name: "FrostByte_", time: 109.84, worth: 186900 },
+  { name: "xShadowFang", time: 48.21, worth: 1284500 },
+  { name: "GhostPepper99", time: 52.64, worth: 412300 },
+  { name: "FrostByte_", time: 57.18, worth: 186900 },
   { name: "NoScopeNina", time: 123.48, worth: 131750 },
   { name: "SilentReaper7", time: 121.24, worth: 88400 },
   { name: "ItzKairo", time: 118.68, worth: 71250 },
-  { name: "toxic_waffle", time: 110.63, worth: 64800 },
+  { name: "toxic_waffle", time: 66.40, worth: 64800 },
   { name: "NightOwl404", time: 112.91, worth: 52900 },
   { name: "LootGoblinX", time: 124.93, worth: 47100 },
-  { name: "PixelPanda", time: 111.60, worth: 38650 },
+  { name: "PixelPanda", time: 78.26, worth: 38650 },
   { name: "Vortexx", time: 119.95, worth: 31900 },
   { name: "arcticfox_x", time: 134.56, worth: 27400 },
   { name: "lagspike22", time: 114.78, worth: 24150 },

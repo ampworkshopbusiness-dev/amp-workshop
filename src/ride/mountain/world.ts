@@ -663,7 +663,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const fleet = carKit.fleet(root, CARS.length, true);
   let density = 1;
   const cars = CARS.map((variant, id) => ({
-    id, variant, paint: new T.Color(CAR_PAINT[id]), dir: -1 as 1 | -1, beam: 0,
+    id, variant, paint: new T.Color(CAR_PAINT[id]), dir: -1 as 1 | -1, beam: 0, held: 0,
     s: 220 + id * 95, speed: 9, spin: 0, brake: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, on: true,
   }));
   const pose = (c: (typeof cars)[number]) => {
@@ -691,6 +691,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       for (const o of cars) if (o !== c && o.on && o.dir === c.dir) room(o.s, 8);
       if (Math.abs(me.d - c.dir * LANE) < 1.7) room(me.s, 6);
       c.beam = Math.max(0, c.beam - dt);
+      c.held = Math.max(0, c.held - dt);
+      if (c.held > 0) want = 0;
       const was = c.speed;
       c.speed += Math.max(-7 * dt, Math.min(2.4 * dt, want - c.speed));
       c.brake = c.speed < was - 0.5 * dt;
@@ -786,7 +788,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       arches[i].rotation.y = -p.yaw;
     });
     /* Every attempt meets the same cars in the same places. */
-    cars.forEach((c, i) => Object.assign(c, { s: from + 190 + i * 120, speed: 9, beam: 0 }));
+    cars.forEach((c, i) => Object.assign(c, { s: from + 190 + i * 120, speed: 9, beam: 0, held: 0 }));
   };
   const spawn = startOf(map, "gap");
   setLevel("gap");
@@ -808,6 +810,12 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     map,
     setLevel,
     beam: (id) => cars[id] && (cars[id].beam = 1),
+    /* A driver who hits a bike, or is hit by one, brings the car to a stop. */
+    ram: (id, _x, _z, _dx, _dz, _speed, roll = 0) => {
+      if (!cars[id]) return false;
+      Object.assign(cars[id], { speed: cars[id].speed * roll, held: 6 });
+      return true;
+    },
     spawn,
     activeChunks: 1,
     totalChunks: last + 1,

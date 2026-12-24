@@ -1,12 +1,13 @@
 import type * as THREE from "three";
 import type { FreeWorld } from "../city/layout";
+import { createWaves } from "./waves";
 import { DISTANCES, HALF_WIDTH, START, STRIP_LENGTH } from "./layout";
 
 type Three = typeof import("three");
 const BEHIND = 160;
 
 /** The coast strip, drawn with the same world contract as the city, so the ride loop is shared. */
-export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
+export function createDragWorld(T: Three, scene: THREE.Scene, small = false): FreeWorld {
   const root = new T.Group();
   scene.add(root);
   const owned: { dispose(): void }[] = [];
@@ -72,9 +73,16 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   const E = HALF_WIDTH + 0.2;
   const sand = paint(256, 256, grains("#cdb588", ["rgba(120,96,58,.25)", "rgba(244,228,188,.4)", "rgba(96,78,50,.2)"]));
   const sandMat = lambert(0xffffff, { map: sand, side: T.DoubleSide });
-  ribbon([[E, -0.06], [E + 7, -0.5], [E + 22, -1.7], [E + 46, -2.7], [E + 70, -3.3]], sandMat, 0.11, 1);
+  const BEACH: [number, number][] = [[E, -0.06], [E + 6, -0.5], [E + 14, -1.7], [E + 24, -2.7], [E + 48, -3.7]];
+  /** How high the sand is, this far out from the road. */
+  const beach = (x: number) => {
+    const i = Math.max(1, BEACH.findIndex((b) => b[0] >= x));
+    const [[x0, y0], [x1, y1]] = [BEACH[i - 1], BEACH[i]];
+    return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  };
+  ribbon(BEACH, sandMat, 0.11, 1);
   const wetSand = lambert(0x8d7655, { side: T.DoubleSide });
-  ribbon([[E + 40, -2.42], [E + 72, -3.24]], wetSand, 0.1);
+  ribbon([[E + 17, beach(E + 17) + 0.03], [E + 24, -2.66], [E + 48, -3.64]], wetSand, 0.1);
   const turf = paint(256, 256, grains("#6f7a45", ["rgba(52,66,30,.5)", "rgba(168,160,92,.4)", "rgba(120,104,62,.35)", "rgba(178,92,140,.25)"], 2200));
   const cliff = paint(256, 256, (g) => {
     grains("#a98a63", ["rgba(92,70,46,.3)", "rgba(206,178,134,.3)"], 900)(g);
@@ -108,7 +116,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   const seaMat = own(new T.MeshPhongMaterial({ color: 0xffffff, map: ripples, shininess: 70, specular: 0x557788 }));
   const sea = new T.Mesh(own(new T.PlaneGeometry(860, long + 1600).rotateX(-Math.PI / 2)), seaMat);
   ripples.repeat.set(34, (long + 1600) / 25);
-  sea.position.set(E + 60 + 430, -3.05, mid);
+  sea.position.set(E + 40 + 430, -3.7, mid);
+  sea.userData.noShade = true;
   root.add(sea);
   const foamTex = paint(256, 64, (g) => {
     g.clearRect(0, 0, 256, 64);
@@ -120,18 +129,33 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
       g.fill();
     }
   });
-  const foamMat = own(new T.MeshBasicMaterial({ map: foamTex, transparent: true, depthWrite: false, side: T.DoubleSide }));
-  foamTex.repeat.set((long + 900) / 26, 1);
-  const surf = [0, 1, 2].map((i) => {
-    const m = new T.Mesh(own(new T.PlaneGeometry(long + 900, 5 - i)), foamMat.clone());
-    own(m.material as THREE.Material);
-    m.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
-    m.position.set(E + 56 + i * 11, -2.95, mid);
-    m.renderOrder = 1;
-    m.frustumCulled = false;
-    root.add(m);
-    return m;
+  /* Rocks standing in the surf, for the waves to break on. */
+  const stackGeo = [0, 1, 2].map((kind) => {
+    const g = own(new T.CylinderGeometry(0.42, 1, 1, 9, 5));
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      const a = Math.atan2(z, x);
+      const k = Math.hypot(x, z) < 0.01 ? 0 : 0.8 + 0.22 * Math.sin(a * 3 + kind * 2 + y * 5) + 0.12 * Math.sin(a * 7 + y * 13 + kind);
+      p.setXYZ(i, x * k, y + 0.5 + 0.06 * Math.sin(a * 5 + kind), z * k);
+    }
+    g.computeVertexNormals();
+    return g;
   });
+  const stackMat = lambert(0xffffff, { map: cliff, flatShading: true });
+  const stacks: { x: number; z: number; r: number; h: number }[] = [];
+  for (let z = 60; z > -STRIP_LENGTH - 500; z -= 130 + rand() * 210)
+    for (let n = 1 + Math.floor(rand() * 2.4); n > 0; n--) {
+      const k = rand();
+      const s = { x: E + 38 + rand() * 62, z: z + (rand() - 0.5) * 60, r: 3 + k * 5, h: 5 + k * 13 };
+      stacks.push(s);
+      const m = new T.Mesh(stackGeo[stacks.length % 3], stackMat);
+      m.scale.set(s.r, s.h, s.r * (0.8 + rand() * 0.6));
+      m.rotation.y = rand() * 6;
+      m.position.set(s.x, -5, s.z);
+      root.add(m);
+    }
+  const waves = createWaves(T, root, { shore: E + 20, foam: foamTex, stacks, small });
   const road = paint(512, 512, (g) => {
     g.fillStyle = "#35383d";
     g.fillRect(0, 0, 512, 512);
@@ -215,6 +239,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   /* Dune grass, driftwood, sea stacks, wind-bent cypress and palms. */
   const put = (n: number, geo: THREE.BufferGeometry, mat: THREE.Material, place: () => THREE.Matrix4) => scatter(own(geo), mat, Array.from({ length: n }, place));
   const along = () => BEHIND - rand() * long;
+  const onSand = (out: number, up: number, turn: number, ...size: number[]) => at(E + out, beach(E + out) + up, along(), turn, ...size);
   const blade: number[] = [];
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * 6.283;
@@ -224,12 +249,12 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
   const tuft = new T.BufferGeometry();
   tuft.setAttribute("position", new T.Float32BufferAttribute(blade, 3));
   tuft.computeVertexNormals();
-  put(1400, tuft, lambert(0x9aa05a, { side: T.DoubleSide }), () => at(E + 1.5 + rand() ** 1.6 * 15, -0.35 - rand() * 0.5, along(), rand() * 6, 0.7 + rand() * 0.9));
+  put(1400, tuft, lambert(0x9aa05a, { side: T.DoubleSide }), () => onSand(1.5 + rand() ** 1.6 * 12, 0.05, rand() * 6, 0.7 + rand() * 0.9));
   put(900, tuft.clone(), lambert(0x6f7d3c, { side: T.DoubleSide }), () => at(-E - 2 - rand() * 14, 0, along(), rand() * 6, 0.7 + rand() * 1));
   put(420, new T.IcosahedronGeometry(1, 1), lambert(0x4e6a3a, { flatShading: true }), () => at(-E - 8 - rand() * 9, 0.4, along(), rand() * 6, 0.6 + rand() * 1.2, 0.5 + rand() * 0.6));
-  put(70, new T.CylinderGeometry(0.16, 0.24, 1, 6).rotateX(Math.PI / 2), lambert(0xa99a86), () => at(E + 24 + rand() * 24, -2.1, along(), rand() * 6, 1, 1, 2 + rand() * 4));
+  put(70, new T.CylinderGeometry(0.16, 0.24, 1, 6).rotateX(Math.PI / 2), lambert(0xa99a86), () => onSand(13 + rand() * 9, 0.12, rand() * 6, 1, 1, 2 + rand() * 4));
   put(46, new T.DodecahedronGeometry(1, 1), lambert(0x5a4d42, { flatShading: true }), () => at(E + 95 + rand() * 190, -4, along(), rand() * 6, 6 + rand() * 12, 8 + rand() * 24, 6 + rand() * 12));
-  put(260, new T.DodecahedronGeometry(1, 0), lambert(0x6d6155, { flatShading: true }), () => at(E + 48 + rand() * 24, -3.1, along(), rand() * 6, 0.5 + rand() * 1.6, 0.4 + rand() * 1.1));
+  put(260, new T.DodecahedronGeometry(1, 0), lambert(0x6d6155, { flatShading: true }), () => onSand(20 + rand() * 16, 0.05, rand() * 6, 0.5 + rand() * 1.6, 0.4 + rand() * 1.1));
   const cypress: THREE.Matrix4[] = [];
   for (let i = 0; i < 240; i++) {
     const back = rand() * 70;
@@ -332,7 +357,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
       out.set([c.r, c.g, c.b], i * 3);
     }
     skyGeo.setAttribute("color", new T.BufferAttribute(out, 3));
-    seaMat.color.setHex(day ? (rain ? 0x9fb0b6 : 0xffffff) : 0x3a4a60);
+    seaMat.color.setHex(day ? (rain ? 0x8fa0a6 : 0xc4d8dc) : 0x2c3a50);
+    waves.set(day, rain);
     scene.fog = new T.Fog(low.getHex(), day ? 220 : 120, day ? 980 : 760);
   };
   setDaylight(false);
@@ -351,14 +377,9 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
     update: (x, z, now) => {
       sky.position.set(x, 0, z);
       ripples.offset.set(now * 0.02, now * 0.011);
-      /* Each line of surf runs up the sand, thins out and starts again further off. */
-      surf.forEach((m, i) => {
-        const k = (now * 0.085 + i / 3) % 1;
-        m.position.x = E + 80 - k * 24;
-        m.position.y = -3.02 + k * 0.28;
-        (m.material as THREE.MeshBasicMaterial).opacity = Math.sin(k * Math.PI) ** 0.7 * 0.95;
-      });
+      waves.step(z, now);
     },
+    roar: waves.roar,
     collides: () => false,
     inWater: () => false,
     outOfBounds: () => false,
@@ -371,6 +392,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene): FreeWorld {
     setDaylight,
     districtAt: () => "Drag strip",
     dispose() {
+      waves.dispose();
       scene.remove(root);
       for (const o of owned) o.dispose();
     },

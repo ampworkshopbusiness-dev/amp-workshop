@@ -1,5 +1,6 @@
 /**
- * Holding a trick: a timer for each one, the rider's best, and coins that grow by the second.
+ * Holding a trick: how far each one was carried, the rider's best, and coins that grow by the second.
+ * A peg drag is a corner, so that one is timed instead.
  * The first second pays one coin, the second pays two, and so on up to TRICK_MAX.
  */
 export type Trick = "wheelie" | "stoppie" | "scrape" | "peg";
@@ -7,16 +8,23 @@ export type TrickBests = Record<Trick, number>;
 export const TRICK_MAX = 8;
 /** A wobble this short does not end the run. */
 const GRACE_S = 0.35;
-const KEY = "amp.tricks.best.v1";
+const KEY = "amp.tricks.best.v2";
+/** Bests from when every trick was timed. Only the peg drag still is. */
+const TIMED_KEY = "amp.tricks.best.v1";
+const FEET = 3.28084;
+
+/** A trick's score in words: metres carried as feet, a peg drag in seconds. */
+export const trickText = (t: Trick, v: number): string => (t === "peg" ? `${v.toFixed(1)} s` : `${Math.round(v * FEET).toLocaleString("en-US")} ft`);
 
 export function savedBests(): TrickBests {
   let raw: Partial<TrickBests> | null = null;
   try {
     raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<TrickBests> | null;
+    raw ??= { peg: (JSON.parse(localStorage.getItem(TIMED_KEY) ?? "null") as Partial<TrickBests> | null)?.peg };
   } catch {
     /* A torn record starts over. */
   }
-  const n = (v: unknown) => (typeof v === "number" && v > 0 && v < 3600 ? v : 0);
+  const n = (v: unknown) => (typeof v === "number" && v > 0 && v < 100_000 ? v : 0);
   return { wheelie: n(raw?.wheelie), stoppie: n(raw?.stoppie), scrape: n(raw?.scrape), peg: n(raw?.peg) };
 }
 export function keepBests(b: TrickBests): void {
@@ -28,22 +36,22 @@ export function keepBests(b: TrickBests): void {
 }
 
 export function createTricks(best: TrickBests) {
-  const time: TrickBests = { wheelie: 0, stoppie: 0, scrape: 0, peg: 0 };
+  const got: TrickBests = { wheelie: 0, stoppie: 0, scrape: 0, peg: 0 };
   const start = { ...best };
   let held = 0;
   let idle = 0;
   let shown: Trick | null = null;
   let earned = 0;
   return {
-    /** `up` is what is being held right now. Returns the coins due this frame and the combo step, or null. */
-    step(dt: number, up: Record<Trick, boolean>, counts: boolean): { coins: number; combo: number } | null {
+    /** `up` is what is being held right now, `moved` the metres ridden this frame. Returns the coins due this frame and the combo step, or null. */
+    step(dt: number, moved: number, up: Record<Trick, boolean>, counts: boolean): { coins: number; combo: number } | null {
       const now: Trick | null = up.scrape ? "scrape" : up.stoppie ? "stoppie" : up.wheelie ? "wheelie" : up.peg ? "peg" : null;
       if (!now) {
         idle += dt;
         if (idle > GRACE_S) {
           held = earned = 0;
           shown = null;
-          time.wheelie = time.stoppie = time.scrape = time.peg = 0;
+          got.wheelie = got.stoppie = got.scrape = got.peg = 0;
           Object.assign(start, best);
         }
         return null;
@@ -51,8 +59,8 @@ export function createTricks(best: TrickBests) {
       idle = 0;
       if (shown !== now) shown = now;
       for (const t of ["wheelie", "stoppie", "scrape", "peg"] as const) {
-        if (up[t]) time[t] += dt;
-        if (counts && time[t] > best[t]) best[t] = time[t];
+        if (up[t]) got[t] += t === "peg" ? dt : moved;
+        if (counts && got[t] > best[t]) best[t] = got[t];
       }
       const was = Math.floor(held);
       held += dt;
@@ -64,9 +72,9 @@ export function createTricks(best: TrickBests) {
     state: () =>
       shown && {
         trick: shown,
-        time: time[shown],
+        got: got[shown],
         best: best[shown],
-        record: start[shown] > 0.5 && time[shown] > start[shown],
+        record: start[shown] > (shown === "peg" ? 0.5 : 3) && got[shown] > start[shown],
         mult: Math.min(TRICK_MAX, 1 + Math.floor(held)),
         earned,
       },
