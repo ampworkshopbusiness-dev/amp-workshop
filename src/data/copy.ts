@@ -631,6 +631,7 @@ export const copy = {
         record: "Record highlights",
         recordNote: "Saves your best moments in the dirt race and on Big Basin Way to replay. Turn it off if the game runs slowly.",
       },
+      tipping: { going: "Losing grip: ease off the turn", risk: "Falling: let go of the turn" },
       peg: { going: "Leaning in", down: "Peg down: tap to hold it", risk: "Too low: let go" },
       crashRider: "Hit another racer",
       riderWord: "racer",

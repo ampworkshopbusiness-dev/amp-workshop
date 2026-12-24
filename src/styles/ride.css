@@ -1289,6 +1289,8 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 @media (min-width: 821px) and (max-width: 1240px) and (min-height: 481px) { .ride-run { top: calc(max(12px, env(safe-area-inset-top)) + 62px); } }
 @media (pointer: coarse), (max-width: 820px) {
   .ride-run { top: calc(max(12px, env(safe-area-inset-top)) + 58px); width: calc(100vw - 28px); }
+  /* Clear of the map, which steps down under the road sign. */
+  .ride-root:has(.ride-run) .ride-wheelie { bottom: 206px; }
   .ride-root:has(.ride-run) .ride-mini { top: calc(max(14px, env(safe-area-inset-top)) + 188px); transition: margin-top 0.3s ease; }
   .ride-root:has(.ride-run) .ride-build { display: none; }
   .ride-root:has(.ride-run:is([data-lane="out"], [data-lane="off"], [data-lane="skipped"])) .ride-mini { margin-top: 74px; }

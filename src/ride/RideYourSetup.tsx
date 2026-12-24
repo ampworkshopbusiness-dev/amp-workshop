@@ -123,6 +123,7 @@ import { F, createPlayer, createReel, keepRecording, readRecording, type Player,
 import { createSkidTrail } from "./skidTrail";
 import { canSaveClips, startClip, type ClipSaver } from "./clipSaver";
 import ReplayBar, { momentName, type MomentCard, type ReplayState } from "./ReplayBar";
+import { TIP_RISK, newOverlean, overleanAngle, stepOverlean } from "./overlean";
 import { PEG_DOWN, PEG_DRAG, PEG_RISK, TIRE_LIFT, drawnLean, newPeg, pegAngle, pegGap, pegSteer, stepPeg } from "./pegDrag";
 import { TAIL_TIP, tailBend, wheelieLook } from "../components/labs/ultraBee";
 import { createJunkSpin, type JunkSpin } from "./junkSpin";
@@ -1228,6 +1229,8 @@ function Ride({
       const flow = isDrag ? null : createFlow();
       const scrape = createScrape(T, scene);
       let peg = newPeg();
+      let laid = newOverlean();
+      let wasLoose = false;
       /** Steering as the bike feels it: it builds while a button is held. */
       let steerNow = 0;
       let crankTurn = 0;
@@ -1588,6 +1591,8 @@ function Ride({
         tilt.rotation.z = 0;
         tilt.rotation.y = 0;
         peg = newPeg();
+        laid = newOverlean();
+        wasLoose = false;
         steerNow = 0;
         wheeliePitch = 0;
         tip = { angle: 0, rate: 0 };
@@ -1655,6 +1660,8 @@ function Ride({
         tilt.rotation.z = 0;
         tilt.rotation.y = 0;
         peg = newPeg();
+        laid = newOverlean();
+        wasLoose = false;
         steerNow = 0;
         world.update(x, z, elapsed);
         host.dataset.pos = `${Math.round(x)},${Math.round(z)}`;
@@ -2534,6 +2541,20 @@ function Ride({
           draw();
           return;
         }
+        /* Big Basin Way: off the pavement in a lean, the bike goes on falling into it. */
+        if (isClimb) {
+          laid = stepOverlean(laid, {
+            loose, wasLoose, shown: tilt.rotation.z, normal: state.leanRad, steer: input.steer,
+            speed: state.speedMps, grounded: vert.grounded, hold: specNow.tread?.loose.hold ?? 1,
+          }, dt);
+          wasLoose = loose;
+          host.dataset.over = `${laid.dir},${laid.k.toFixed(2)}`;
+          if (laid.k >= 1) {
+            startCrash(state.speedMps, -laid.dir, "lowside");
+            draw();
+            return;
+          }
+        }
         const next = stepRide(state, driveInput, specNow, dt, setupNow.id, {
           loose,
           wet: wetNow,
@@ -2703,10 +2724,16 @@ function Ride({
           const wEl = wheelieRef.current;
           const wOn = wheeliePitch > 0.05 || wheelieRate > 0.05;
           const sOn = !wOn && stoppiePitch > 0.04;
-          const pOn = !wOn && !sOn && peg.dig > 0.06;
-          wEl.hidden = !(wOn || sOn || pOn);
-          if (wOn || sOn || pOn) {
-            if (pOn) {
+          const oOn = !wOn && !sOn && laid.k > 0.04;
+          const pOn = !wOn && !sOn && !oOn && peg.dig > 0.06;
+          wEl.hidden = !(wOn || sOn || pOn || oOn);
+          if (wOn || sOn || pOn || oOn) {
+            if (oOn) {
+              const zone = laid.k > TIP_RISK ? "high" : "rising";
+              wEl.dataset.zone = zone;
+              if (wheelieFillRef.current) wheelieFillRef.current.style.transform = `scaleX(${laid.k.toFixed(3)})`;
+              if (wheelieLabelRef.current) wheelieLabelRef.current.textContent = zone === "high" ? words.tipping.risk : words.tipping.going;
+            } else if (pOn) {
               const zone = peg.dig > PEG_RISK ? "high" : peg.dig >= PEG_DOWN ? "balanced" : "rising";
               wEl.dataset.zone = zone;
               if (wheelieFillRef.current) wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, peg.dig).toFixed(3)})`;
@@ -3103,19 +3130,19 @@ function Ride({
         bikeRoot.rotation.set(0, -next.yaw, 0);
         pitchNode.rotation.x =
           wheelieLook(wheelieAngle) - stoppieAngle + tip.angle + Math.atan2(sinkR - sinkF, WHEELBASE);
-        const inside = peg.dir || -Math.sign(next.leanRad) || 1;
+        const inside = -laid.dir || peg.dir || -Math.sign(next.leanRad) || 1;
         crankTurn += ((inside < 0 && (peg.dir || Math.abs(next.leanRad) > 0.45) ? 1 : 0) - crankTurn) * Math.min(1, dt * 9);
         built.setPeg(crankTurn);
         /* The bike model arrives after the first frames, so keep looking until it is there. */
         const spot = (pegSpots[inside < 0 ? "ub_peg_left" : "ub_peg_right"] ??= bikeRoot.getObjectByName(inside < 0 ? "ub_peg_left" : "ub_peg_right"));
-        let lean = next.leanRad;
+        let lean = laid.dir ? overleanAngle(laid) : next.leanRad;
         tilt.position.y = -WHEEL_R + TIRE_LIFT * (1 - Math.cos(lean));
         if (spot && (peg.dir || Math.abs(lean) > 0.6)) {
           tilt.updateWorldMatrix(true, true);
           tilt.worldToLocal(spot.getWorldPosition(pegAt));
           const [out, up] = [Math.abs(pegAt.x), pegAt.y - sinkR + 0.02];
           const touch = pegAngle(out, up);
-          lean = drawnLean(lean, peg, touch);
+          if (!laid.dir) lean = drawnLean(lean, peg, touch);
           /* Past the touch the bike rides up on its peg instead of sinking into the road. */
           tilt.position.y = -WHEEL_R + TIRE_LIFT * (1 - Math.cos(lean)) + Math.max(0, -pegGap(Math.abs(lean), out, up));
         }
@@ -3391,7 +3418,7 @@ function Ride({
           host.dataset.gaze = gaze.toFixed(2);
           camera.up.set(0, 1, 0);
           camera.lookAt(camTarget);
-          if (!still) camera.rotateZ(next.leanRad * 0.4);
+          if (!still) camera.rotateZ((laid.dir ? tilt.rotation.z : next.leanRad) * 0.4);
           camInit = false;
         } else {
           /* Third person: wheel zoom and right-drag orbit around the bike. */
@@ -3447,7 +3474,7 @@ function Ride({
           jolt *= Math.exp(-real * 7);
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
-          if (!still) camera.rotateZ(-next.leanRad * 0.08);
+          if (!still) camera.rotateZ(-(laid.dir ? tilt.rotation.z : next.leanRad) * 0.08);
           host.dataset.zoom = camZoom.toFixed(2);
           host.dataset.orbit = orbitYaw.toFixed(2);
         }
