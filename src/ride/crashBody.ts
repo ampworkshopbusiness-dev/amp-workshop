@@ -8,6 +8,26 @@ export interface CrashGround {
   floor(x: number, z: number, y: number): number;
   /** Inside something a bike cannot go through: a wall, a trunk, a car, the city limit. */
   solid(x: number, z: number, y: number): boolean;
+  /** Traffic close enough to matter: it moves, so it can drive into a bike that is lying still. */
+  movers?(x: number, z: number): CrashMover[];
+  /** The hardest knock of this step with one of them. `nx, nz` points from it to the bike. */
+  struck?(m: CrashMover, x: number, y: number, z: number, nx: number, nz: number, closing: number): void;
+}
+
+/** A car or a cyclist as a tumbling bike meets it: a capsule along its heading. */
+export interface CrashMover {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  halfLen: number;
+  radius: number;
+  tall: number;
+  vx: number;
+  vz: number;
+  /** About as heavy as the bike, so it takes half the knock. */
+  light: boolean;
 }
 
 /** One wheel as the crashed bike has it: where its hub is, which way its axle points, and its tyre. */
@@ -38,6 +58,8 @@ const MASS_AT: [number, number, number] = [0, 0.56, -0.63];
 const GRAVITY = 21;
 /** Turning inertia over mass, m²: a bike is light but long. */
 const SPIN = 0.34;
+/** How far a car can shove the bike clear in one slice of a step. */
+const SHOVE = 0.12;
 /** A face this much above a point is a wall to it, not a floor. */
 const STEP = 0.4;
 
@@ -127,6 +149,58 @@ export function createCrashBody(T: Three, world: CrashGround) {
     ang.addScaledVector(rn, drag / SPIN);
   };
 
+  /** How deep one part is inside a mover, with the way out left in `n`. */
+  const inside = (m: CrashMover, a: THREE.Vector3): number => {
+    const y = pos.y + a.y - m.y;
+    if (y > m.tall || y < -0.5) return 0;
+    const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];
+    const [dx, dz] = [pos.x + a.x - m.x, pos.z + a.z - m.z];
+    const along = Math.max(-m.halfLen, Math.min(m.halfLen, dx * c + dz * s));
+    n.set(dx - c * along, 0, dz - s * along);
+    const d = n.length();
+    if (d < 0.001) n.set(-s, 0, c);
+    else n.multiplyScalar(1 / d);
+    return m.radius - d;
+  };
+  const deepest = (m: CrashMover): { i: number; deep: number } => {
+    let [at, deep] = [-1, 0];
+    for (const [i, a] of arms.entries()) {
+      const d = inside(m, a);
+      if (d > deep) [at, deep] = [i, d];
+    }
+    return { i: at, deep };
+  };
+  const kept = new T.Vector3();
+  const spun = new T.Vector3();
+  /** Traffic hits back: the bike takes the knock at the car's own speed and is pushed clear of it. */
+  const meet = (m: CrashMover, stuck: boolean): number => {
+    const { i, deep } = deepest(m);
+    if (i < 0) return 0;
+    const a = arms[i];
+    inside(m, a);
+    kept.copy(vel);
+    spun.copy(ang);
+    vel.x -= m.vx;
+    vel.z -= m.vz;
+    const closing = -pointSpeed(a).dot(n);
+    const [nx, nz] = [n.x, n.z];
+    knock(a, 0.35, 0.3);
+    vel.x += m.vx;
+    vel.z += m.vz;
+    if (m.light) {
+      vel.lerp(kept, 0.5);
+      ang.lerp(spun, 0.5);
+    }
+    const [x, z] = [pos.x, pos.z];
+    const out = Math.min(SHOVE, deep);
+    pos.x += nx * out;
+    pos.z += nz * out;
+    /* Never through a wall to get away from a car. */
+    if (!stuck && hit() >= 0) [pos.x, pos.z] = [x, z];
+    n.set(nx, 0, nz);
+    return closing;
+  };
+
   return {
     pos,
     vel,
@@ -149,16 +223,19 @@ export function createCrashBody(T: Three, world: CrashGround) {
       pos.copy(centre).applyQuaternion(quat).add(root.position);
       reach();
       const from = { x: pos.x, z: pos.z };
+      const cars = world.movers?.(pos.x, pos.z) ?? [];
       for (let d = 0; d <= 2.4; d += 0.08) {
         pos.x = from.x + back.x * d;
         pos.z = from.z + back.z * d;
-        if (hit() < 0) return;
+        if (hit() < 0 && cars.every((m) => deepest(m).i < 0)) return;
       }
       pos.x = from.x;
       pos.z = from.z;
     },
     step(dt: number) {
-      const fastest = Math.max(vel.length(), ang.length() * 1.1);
+      const cars = world.movers?.(pos.x, pos.z) ?? [];
+      const fastest = Math.max(vel.length(), ang.length() * 1.1, ...cars.map((m) => Math.hypot(m.vx, m.vz)));
+      let worst: { m: CrashMover; closing: number; x: number; y: number; z: number; nx: number; nz: number } | null = null;
       const slices = Math.min(24, Math.max(2, Math.ceil((fastest * dt) / 0.07)));
       const h = dt / slices;
       const before = rub.speed;
@@ -188,6 +265,13 @@ export function createCrashBody(T: Three, world: CrashGround) {
             quat.copy(was);
             reach();
             ang.multiplyScalar(-0.25);
+          }
+        }
+        for (const m of cars) {
+          const closing = meet(m, stuck);
+          if (closing > (worst?.closing ?? 0.5)) {
+            const a = arms[Math.max(0, deepest(m).i)];
+            worst = { m, closing, x: pos.x + a.x, y: pos.y + a.y, z: pos.z + a.z, nx: n.x, nz: n.z };
           }
         }
         const low = pos.y;
@@ -221,6 +305,7 @@ export function createCrashBody(T: Three, world: CrashGround) {
         const calm = Math.exp(-h * (deep > 0 ? 2.4 : 0.15));
         ang.multiplyScalar(calm);
       }
+      if (worst) world.struck?.(worst.m, worst.x, worst.y, worst.z, worst.nx, worst.nz, worst.closing);
       /* It skips as it slides. A hop shorter than a blink is still the same scrape. */
       since = touched ? 0 : since + dt;
       rub.on = since < 0.1;

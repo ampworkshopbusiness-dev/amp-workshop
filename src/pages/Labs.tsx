@@ -10,6 +10,7 @@ import { copy } from "../data/copy";
 import type { BuildChoices } from "../lib/buildModel";
 import { slotLabel, useSavedBuild, useSavedBuildSlots } from "../lib/savedBuild";
 import { useSeo } from "../lib/useSeo";
+import { LoadingScreen, warmStill } from "../ride/LoadingScreen";
 import type { RideMap } from "../ride/MapPicker";
 import "../styles/garage.css";
 
@@ -53,7 +54,7 @@ function Doors() {
         </header>
         <div className="doors-maps">
           {maps.map((m) => (
-            <button key={m.id} type="button" className="door neon" style={{ "--hue": m.hue } as CSSProperties} onClick={() => setRiding({ choices: saved.choices, map: m.id })}>
+            <button key={m.id} type="button" className="door neon" style={{ "--hue": m.hue } as CSSProperties} onPointerEnter={() => warmStill(m.id)} onFocus={() => warmStill(m.id)} onClick={() => setRiding({ choices: saved.choices, map: m.id })}>
               <Diorama kind={m.id} choices={saved.choices} label={`${m.title}. ${d.look}`} />
               <span className="door-text">
                 <strong>{m.title}</strong>
@@ -90,7 +91,7 @@ function Doors() {
         <AuctionDoor />
       </div>
       {riding ? (
-        <Suspense fallback={<div className="ride-loading" role="status">Loading the ride…</div>}>
+        <Suspense fallback={<div className="ride-black">{riding.map && riding.map !== "course" ? <LoadingScreen map={riding.map} stage={0} ready={false} /> : null}</div>}>
           <RideYourSetup choices={riding.choices} start={riding.map} onExit={() => setRiding(null)} />
         </Suspense>
       ) : null}

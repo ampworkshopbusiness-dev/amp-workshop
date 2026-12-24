@@ -111,15 +111,15 @@ export interface Objective {
 const BASE: [ObjectiveKind, number, number][] = [
   ["dist", 500, 10],
   ["coins", 15, 10],
-  ["wheelie", 2, 15],
+  ["wheelie", 60, 15],
   ["jobs", 1, 20],
   ["tunnels", 2, 20],
   ["air", 0.6, 20],
-  ["stoppie", 1, 20],
+  ["stoppie", 20, 20],
   ["slide", 1, 20],
   ["dist", 3000, 30],
   ["jobs", 3, 50],
-  ["wheelie", 4, 40],
+  ["wheelie", 150, 40],
   ["tunnels", 4, 40],
   ["scrap", 3, 40],
 ];
@@ -229,7 +229,8 @@ export function createMissions(o: { topMps: number; save?: MissionSave; random?:
       clock += f.dt;
       stat.dist += f.speed * f.dt;
       for (const k of ["wheelie", "stoppie", "slide", "air"] as const) {
-        held[k] = f[k] ? held[k] + f.dt : 0;
+        /* Wheelies and stoppies are measured in feet, the rest in seconds. */
+        held[k] = f[k] ? held[k] + (k === "wheelie" || k === "stoppie" ? f.speed * f.dt * 3.28084 : f.dt) : 0;
         stat[k] = Math.max(stat[k], held[k]);
       }
       const tunnel = f.y < -2 ? underpassAt(f.x, f.z) : null;

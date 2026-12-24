@@ -676,59 +676,6 @@
     font-size: calc(13px * var(--text-scale));
   }
 }
-/* ---- loading screen (city module loads on demand) ------------------------ */
-.ride-loading {
-  position: absolute;
-  inset: 0;
-  z-index: 9;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(ellipse at 50% 40%, #131c26 0%, #070b10 70%);
-  color: #e6eef8;
-}
-
-.ride-loading-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 22px 28px;
-  text-align: center;
-  font-size: calc(14px * var(--text-scale));
-}
-
-.ride-loading-card strong {
-  font-size: calc(18px * var(--text-scale));
-  letter-spacing: 0.01em;
-}
-
-.ride-loading-card span:last-child {
-  color: #9fb0c4;
-  font-size: calc(13px * var(--text-scale));
-}
-
-.ride-loading-spinner {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.14);
-  border-top-color: var(--accent, #ff7a1a);
-  animation: ride-spin 0.8s linear infinite;
-}
-
-@keyframes ride-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ride-loading-spinner {
-    animation: none;
-    border-top-color: rgba(255, 255, 255, 0.55);
-  }
-}
-
 /* ---- sandbox panel (game-only overrides) --------------------------------- */
 .ride-sandbox {
   position: absolute;
@@ -1298,7 +1245,7 @@
 
 /* ---- the mountain: one bar, 0 to 100% ------------------------------------- */
 .ride-run { --at: 0; position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); z-index: 4; width: min(560px, 44vw); transform: translateX(-50%); display: grid; gap: 5px; color: #dfe8f2; font-size: calc(13px * var(--text-scale)); padding: 8px 14px 9px; border-radius: 14px; background: rgba(8, 11, 16, 0.66); pointer-events: none; }
-.ride-root:has(.ride-run) .ride-crash { margin-top: 74px; }
+.ride-root:has(.ride-run) .ride-crash { margin-top: 96px; }
 .ride-run-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 10px; }
 .ride-run-line > :last-child { text-align: right; }
 .ride-run-foot > * { white-space: nowrap; }
@@ -1307,32 +1254,42 @@
 .ride-run-track { position: relative; height: 12px; border-radius: 6px; background: rgba(8, 11, 16, 0.72); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.32); }
 .ride-run-track i { position: absolute; inset: 2px; border-radius: 4px; background: linear-gradient(90deg, #2bd98a, #5fd4ff); transform: scaleX(var(--at)); transform-origin: left; box-shadow: 0 0 14px rgba(61, 255, 162, 0.7); }
 .ride-run-track em { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; border-radius: 2px; background: #ffd166; }
+.ride-run-track s { position: absolute; inset: 2px; border-radius: 4px; }
+/* Accuracy: how much of the ride was in the lane. */
+.ride-run-clean { --tone: #2bd98a; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.ride-run[data-clean="fair"] .ride-run-clean { --tone: #ffb020; }
+.ride-run[data-clean="poor"] .ride-run-clean { --tone: #ff5a4d; }
+.ride-run-clean > div { height: 7px; border-radius: 4px; overflow: hidden; background: rgba(8, 11, 16, 0.72); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24); }
+.ride-run-clean i { display: block; height: 100%; background: var(--tone); transform: scaleX(var(--clean, 1)); transform-origin: left; transition: transform 0.25s ease, background-color 0.25s ease; }
+.ride-run-clean b { min-width: 3.2em; color: var(--tone); text-align: right; font-variant-numeric: tabular-nums; }
 html .ride-run-foot { grid-template-columns: 1fr 1fr; }
-.ride-run[data-lane="out"] { --warn: #ffb020; }
-.ride-run:is([data-lane="off"], [data-lane="skipped"]) { --warn: #ff4a3d; }
+.ride-run[data-warn="out"] { --warn: #ffb020; }
+.ride-run[data-warn="off"] { --warn: #ff4a3d; }
 .ride-run:is([data-lane="out"], [data-lane="off"], [data-lane="skipped"]) [role="timer"] b { color: var(--warn); }
 .ride-run:is([data-lane="out"], [data-lane="off"], [data-lane="skipped"]) .ride-run-track i { background: var(--warn); box-shadow: 0 0 14px var(--warn); }
 /* Out of lane or off the road: a road sign with the way back, and the edge you crossed lights up. */
-.ride-lane { position: absolute; left: 50%; top: calc(100% + 12px); display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(440px, calc(100vw - 28px)); padding: 11px 20px 11px 13px; border-radius: 14px; background: var(--warn, #ffb020); color: #14100a; transform: translateX(-50%); visibility: hidden; opacity: 0; box-shadow: 0 0 34px color-mix(in oklab, var(--warn, #ffb020) 65%, transparent); }
-.ride-run:is([data-lane="out"], [data-lane="off"], [data-lane="skipped"]) .ride-lane { visibility: visible; opacity: 1; }
-.ride-root:has(.ride-crash) .ride-lane, .ride-root:has(.ride-crash) .ride-lane-edge { display: none; }
+.ride-lane { position: absolute; left: 50%; top: calc(100% + 12px); display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(440px, calc(100vw - 28px)); padding: 11px 20px 11px 13px; border-radius: 14px; background: var(--warn, #ffb020); color: #14100a; transform: translateX(-50%); visibility: hidden; opacity: 0; transition: opacity 0.35s ease, visibility 0s 0.35s; box-shadow: 0 0 34px color-mix(in oklab, var(--warn, #ffb020) 65%, transparent); }
+.ride-run:is([data-lane="out"], [data-lane="off"], [data-lane="skipped"]) .ride-lane { visibility: visible; opacity: 1; transition: opacity 0.22s ease; }
 .ride-lane svg { flex: none; width: 46px; height: 46px; fill: #14100a; transform: rotate(var(--turn, 0deg)); }
 .ride-lane > span { display: grid; gap: 2px; font-size: calc(15px * var(--text-scale)); line-height: 1.25; font-weight: 600; }
 .ride-lane strong { font-family: var(--font-head); font-size: calc(27px * var(--text-scale)); line-height: 1; }
-.ride-lane-edge { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; }
-.ride-root:has(.ride-run[data-lane="out"]) .ride-lane-edge { --warn: #ffb020; opacity: 1; }
-.ride-root:has(.ride-run:is([data-lane="off"], [data-lane="skipped"])) .ride-lane-edge { --warn: #ff4a3d; opacity: 1; }
-.ride-lane-edge { background: linear-gradient(90deg, color-mix(in oklab, var(--warn, #ffb020) 50%, transparent), transparent 18%); box-shadow: inset 0 0 0 4px var(--warn, #ffb020); }
-.ride-root:has(.ride-run[data-side="right"]) .ride-lane-edge { background: linear-gradient(270deg, color-mix(in oklab, var(--warn, #ffb020) 50%, transparent), transparent 18%); }
+.ride-lane-edge { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.35s ease; }
+.ride-lane-edge::before { content: ""; position: absolute; inset: 0; }
+.ride-root:has(.ride-run[data-warn="off"]) .ride-lane-edge { --warn: #ff4a3d; }
+.ride-root:has(.ride-run:is([data-lane="out"], [data-lane="off"], [data-lane="skipped"])) .ride-lane-edge { opacity: 1; }
+/* A crash has its own message, so the warning fades out of its way. */
+.ride-root:has(.ride-crash) .ride-run .ride-lane, .ride-root:has(.ride-crash):has(.ride-run) .ride-lane-edge { opacity: 0; }
+.ride-lane-edge::before { background: linear-gradient(90deg, color-mix(in oklab, var(--warn, #ffb020) 50%, transparent), transparent 18%); box-shadow: inset 0 0 0 4px var(--warn, #ffb020); }
+.ride-root:has(.ride-run[data-side="right"]) .ride-lane-edge::before { background: linear-gradient(270deg, color-mix(in oklab, var(--warn, #ffb020) 50%, transparent), transparent 18%); }
 @media (prefers-reduced-motion: no-preference) {
-  .ride-root:has(.ride-run:is([data-lane="out"], [data-lane="off"], [data-lane="skipped"])) .ride-lane-edge { animation: ride-warn 0.7s ease-in-out infinite alternate; }
+  .ride-root:has(.ride-run:is([data-lane="out"], [data-lane="off"], [data-lane="skipped"])) .ride-lane-edge::before { animation: ride-warn 0.7s ease-in-out infinite alternate; }
 }
 @keyframes ride-warn { from { opacity: 1; } to { opacity: 0.45; } }
 .ride-root:has(.ride-run:is([data-lane="out"], [data-lane="off"], [data-lane="skipped"])) .ride-trick { margin-top: 90px; }
 @media (min-width: 821px) and (max-width: 1240px) and (min-height: 481px) { .ride-run { top: calc(max(12px, env(safe-area-inset-top)) + 62px); } }
 @media (pointer: coarse), (max-width: 820px) {
   .ride-run { top: calc(max(12px, env(safe-area-inset-top)) + 58px); width: calc(100vw - 28px); }
-  .ride-root:has(.ride-run) .ride-mini { top: calc(max(14px, env(safe-area-inset-top)) + 166px); }
+  .ride-root:has(.ride-run) .ride-mini { top: calc(max(14px, env(safe-area-inset-top)) + 188px); transition: margin-top 0.3s ease; }
   .ride-root:has(.ride-run) .ride-build { display: none; }
   .ride-root:has(.ride-run:is([data-lane="out"], [data-lane="off"], [data-lane="skipped"])) .ride-mini { margin-top: 74px; }
 }
@@ -1357,7 +1314,17 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 .ride-trick[data-record="1"] :is(b, [data-t="best"]) { color: #ffd166; }
 .ride-trick[data-max="1"] .ride-trick-pay strong { color: #ff5ad1; }
 .ride-root:has(.ride-trick:not([hidden])) .ride-flow { top: calc(27% + 122px); }
-@media (max-width: 720px) { .ride-trick { top: 34%; } .ride-root:has(.ride-trick:not([hidden])) .ride-flow { top: calc(34% + 122px); } }
+/* On a phone held upright: one flat card at the left edge, clear of the bike, the minimap and the balance meter. */
+@media (max-width: 720px) and (min-height: 481px) {
+  .ride-trick { top: 29%; left: max(14px, env(safe-area-inset-left)); transform: none; grid-template-columns: auto auto; justify-items: start; align-items: baseline; column-gap: 16px; min-width: 0; padding: 7px 14px 8px; white-space: nowrap; }
+  .ride-trick [data-t="time"] { grid-column: 2; justify-self: end; font-size: calc(28px * var(--text-scale)); }
+  .ride-trick [data-t="best"] { grid-column: 1; }
+  .ride-trick-pay { grid-column: 2; justify-self: end; margin-top: 0; }
+  .ride-root:has(.ride-trick:not([hidden])) .ride-flow { top: calc(29% + 80px); }
+  /* The goals sit right there in the city: they step aside while a trick is held. */
+  .ride-objectives { transition: opacity 0.2s ease; }
+  .ride-root:has(.ride-trick:not([hidden])) .ride-objectives { opacity: 0; pointer-events: none; }
+}
 @media (max-height: 480px) { .ride-trick { top: 24%; padding: 5px 14px 6px; } .ride-trick b { font-size: calc(24px * var(--text-scale)); } }
 .ride-crash .ride-crash-fee { justify-self: center; color: #ffd166; font-weight: 700; }
 

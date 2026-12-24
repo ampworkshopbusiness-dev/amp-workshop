@@ -13,6 +13,9 @@ export interface WindowLook {
   /** Sky overhead and along the horizon, for the reflection. */
   high: { value: THREE.Color };
   low: { value: THREE.Color };
+  /** The way to the sun, for the flash off a pane, and how strong it is: 0 at night and in rain. */
+  sun: { value: THREE.Vector3 };
+  flash: { value: number };
 }
 
 const SHADER = `
@@ -67,6 +70,11 @@ const SHADER = `
     sky = mix(sky, uSkyLow * 0.35, step(bounce.y, 0.05 + 0.3 * winHash(vec2(block, 3.0))) * 0.8);
     float gloss = 0.1 + 0.9 * pow(1.0 - into, 4.0);
     vec3 glass = mix(mix(day, night, uNight), sky, mix(0.28, 0.16, uNight) + gloss * 0.6);
+    /* Every pane sits a hair off true, so a wall flashes window by window as the bike goes by. */
+    float hot = max(0.0, dot(normalize(bounce + side * (a - 0.5) * 0.07 + vec3(0.0, (b - 0.5) * 0.05, 0.0)), uSunDir));
+    glass += uFlash * vec3(1.0, 0.86, 0.62) * (2.6 * pow(hot, 420.0) + 0.32 * pow(hot, 26.0));
+    /* At night the street's neon runs down the glass at a low angle. */
+    glass += uNight * 0.2 * gloss * lamp * smoothstep(9.0, 2.0, vWallAt.y);
     diffuseColor.rgb *= 1.0 - pane;
     totalEmissiveRadiance += glass * pane;
   }
@@ -75,7 +83,7 @@ const SHADER = `
 /** `share` is how many rooms have the light on. */
 export function realWindows<M extends THREE.MeshLambertMaterial | THREE.MeshStandardMaterial>(m: M, look: WindowLook, share: number): M {
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: look.time, uNight: look.night, uSkyHigh: look.high, uSkyLow: look.low, uLitShare: { value: share } });
+    Object.assign(sh.uniforms, { uTime: look.time, uNight: look.night, uSkyHigh: look.high, uSkyLow: look.low, uSunDir: look.sun, uFlash: look.flash, uLitShare: { value: share } });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vWallAt, vWallN;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWallAt = position; vWallN = normal;");
@@ -85,7 +93,8 @@ export function realWindows<M extends THREE.MeshLambertMaterial | THREE.MeshStan
         `#include <common>
 varying vec3 vWallAt, vWallN;
 uniform float uTime, uNight, uLitShare;
-uniform vec3 uSkyHigh, uSkyLow;
+uniform vec3 uSkyHigh, uSkyLow, uSunDir;
+uniform float uFlash;
 float winHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130) + 0.17); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`,
       )
       .replace("#include <map_fragment>", `#include <map_fragment>\n${SHADER}`);

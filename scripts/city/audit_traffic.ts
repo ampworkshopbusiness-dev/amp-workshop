@@ -32,7 +32,7 @@ const traffic = createTraffic(ctx as never, SEED);
 
 const axes = (b: Body) => {
   const hx = Math.cos(b.yaw);
-  const hz = -Math.sin(b.yaw);
+  const hz = Math.sin(b.yaw);
   return { hx, hz, sx: -hz, sz: hx };
 };
 

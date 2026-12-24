@@ -11,7 +11,7 @@ export function Board({ open = false }: { open?: boolean }) {
     <details className="drawer ride-board" open={open}>
       <summary>{c.boardTitle}</summary>
       <div className="drawer-body">
-        <BoardList rows={rows} value={(r) => <time>{clockOf(r.time)}</time>} />
+        <BoardList rows={rows} top={5} value={(r) => <time>{clockOf(r.time)}</time>} />
         <p>{mine === null ? `${c.boardEmpty} ` : ""}{c.boardNote}</p>
       </div>
     </details>

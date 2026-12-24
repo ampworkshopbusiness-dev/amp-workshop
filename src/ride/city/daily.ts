@@ -8,7 +8,7 @@ import { SCRAP, STOPS, type RiderFrame, type Spot } from "./missions";
 export type DailyKind =
   | "coinRush" | "deliver" | "scrap" | "camera" | "gold"
   | "misses" | "clean" | "deep" | "combo" | "hidden"
-  | "wheelie30" | "stoppie60" | "air" | "slide";
+  | "wheelieFar" | "stoppie60" | "air" | "slide";
 interface Row {
   kind: DailyKind;
   goal: number;
@@ -29,7 +29,7 @@ const MEDIUM: Row[] = [
   { kind: "hidden", goal: 1, reward: 80 },
 ];
 const HARD: Row[] = [
-  { kind: "wheelie30", goal: 30, reward: 150 },
+  { kind: "wheelieFar", goal: 800, reward: 150 },
   { kind: "stoppie60", goal: 60, reward: 150 },
   { kind: "air", goal: 1.5, reward: 150 },
   { kind: "slide", goal: 4, reward: 150 },
@@ -123,8 +123,8 @@ export function createDaily(o: { day: string; save?: DailySave; topMph?: number 
       best("clean", clean);
       under = f.y < -2 ? under + f.dt : 0;
       best("deep", under);
-      wheelie = f.wheelie ? wheelie + f.dt : 0;
-      best("wheelie30", wheelie);
+      wheelie = f.wheelie ? wheelie + f.speed * f.dt * 3.28084 : 0;
+      best("wheelieFar", wheelie);
       air = f.air ? air + f.dt : 0;
       best("air", air);
       slide = f.slide ? slide + f.dt : 0;

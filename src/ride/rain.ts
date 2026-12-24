@@ -3,10 +3,10 @@ import type * as THREE from "three";
 type Three = typeof import("three");
 
 /**
- * Rain for the ride: falling drops, a wet sheen on the ground and puddles that mirror the scene.
+ * Rain for the ride: falling drops, damp ground and puddles that mirror the scene.
  *
  * The mirror is the last finished frame, looked up where the reflected ray lands on screen. That
- * costs one copy a frame instead of drawing the whole map a second time, so a phone can run it.
+ * costs a copy every few frames instead of drawing the whole map a second time, so a phone can run it.
  * Ground materials opt in with `userData.wet`: 1 is asphalt, lower is dirt or grass.
  */
 export interface Rain {
@@ -34,48 +34,39 @@ vec2 wetRings(vec2 p) {
   float r = length(d) + 1e-4;
   return d / r * sin((r - t * 0.45) * 60.0) * smoothstep(0.07, 0.0, abs(r - t * 0.45)) * (1.0 - t);
 }
-vec3 wetShot(vec3 ray, float blur) {
+vec3 wetShot(vec3 ray) {
   vec4 c = uShotView * vec4(vWetAt + ray * 42.0, 1.0);
   vec2 at = c.xy / max(c.w, 0.01) * 0.5 + 0.5;
   float seen = smoothstep(0.0, 0.3, 1.0 - at.y) * smoothstep(-0.02, 0.14, at.x) * smoothstep(-0.02, 0.14, 1.0 - at.x) * step(0.0, c.w);
   at = clamp(at, 0.002, 0.998);
-#ifdef WET_LITE
   vec3 s = texture2D(uShot, at).rgb;
-#else
-  vec3 s = (texture2D(uShot, at + vec2(0.0, blur)).rgb + texture2D(uShot, at - vec2(0.0, blur)).rgb) * 0.5;
-#endif
   return mix(uWetSky, s * s, seen);
 }
 `;
 const WET = `
 if (uWet > 0.01) {
-  vec3 wetUp = normalize(cross(dFdx(vWetAt), dFdy(vWetAt)));
-  float flatness = smoothstep(0.9, 0.985, abs(wetUp.y));
-  float n = texture2D(uNoise, vWetAt.xz * 0.0106).r * 0.65 + texture2D(uNoise, vWetAt.xz * 0.0381 + 0.31).r * 0.35;
-  float pool = smoothstep(0.565, 0.615, n) * uPuddle * flatness;
-  vec3 look = normalize(vWetAt - cameraPosition);
   float away = length(vWetAt - cameraPosition);
-  float near = 1.0 - smoothstep(14.0, 34.0, away);
-  vec2 stir = vec2(0.0);
-  /* Drops only show up close and in standing water, so only there are they worked out. */
-  if (near * pool > 0.02) {
-    stir = wetRings(vWetAt.xz * 2.3);
-#ifndef WET_LITE
-    stir += wetRings(vWetAt.xz * 3.1 + 5.3);
-#endif
-    stir *= near * pool * 0.05;
+  /* Damp ground is only darker. Everything that mirrors is worked out inside the puddles, and only the near ones. */
+  outgoingLight *= 1.0 - 0.28 * uPuddle;
+  float n = away > 56.0 ? 0.0 : texture2D(uNoise, vWetAt.xz * 0.0106).r * 0.65 + texture2D(uNoise, vWetAt.xz * 0.0381 + 0.31).r * 0.35;
+  float pool = smoothstep(0.565, 0.6, n) * uPuddle * (1.0 - smoothstep(40.0, 56.0, away));
+  if (pool > 0.01) {
+    pool *= smoothstep(0.9, 0.985, abs(normalize(cross(dFdx(vWetAt), dFdy(vWetAt))).y));
+    vec3 look = (vWetAt - cameraPosition) / away;
+    vec2 stir = (texture2D(uNoise, vWetAt.xz * 0.56).rg - 0.5) * 0.012;
+    float ring = 0.0;
+    /* Drops only show up close. */
+    if (away < 24.0) {
+      vec2 drops = wetRings(vWetAt.xz * 2.3) * (1.0 - smoothstep(12.0, 24.0, away)) * 0.05;
+      ring = length(drops);
+      stir += drops;
+    }
+    vec3 ray = reflect(look, normalize(vec3(stir.x, 1.0, stir.y)));
+    ray.y = abs(ray.y);
+    float graze = pow(1.0 - clamp(-look.y, 0.0, 1.0), 3.0);
+    vec3 pooled = mix(outgoingLight * 0.45, wetShot(ray) * 1.2, min(1.0, 0.3 + 0.75 * graze));
+    outgoingLight = mix(outgoingLight, pooled, pool) + vec3(0.5, 0.6, 0.75) * ring * 1.2 * pool;
   }
-  float ring = length(stir);
-  stir += (texture2D(uNoise, vWetAt.xz * 0.56).rg - 0.5) * mix(0.09, 0.006, pool);
-  vec3 up = normalize(vec3(stir.x, 1.0, stir.y));
-  vec3 ray = reflect(look, up);
-  ray.y = abs(ray.y);
-  float graze = pow(1.0 - clamp(-look.y, 0.0, 1.0), 3.0);
-  float shine = mix(0.05 + 0.42 * graze, 0.24 + 0.7 * graze, pool) * uWet * mix(0.35, 1.0, uPuddle) * flatness;
-  outgoingLight *= mix(1.0, mix(0.66, 0.3, pool), uWet * flatness);
-  /* Damp road seen from above hardly mirrors, so it skips the look-up. */
-  if (shine > 0.05) outgoingLight = mix(outgoingLight, outgoingLight * 0.4 + wetShot(ray, mix(0.035, 0.004, pool)) * 1.15, shine);
-  outgoingLight += vec3(0.5, 0.6, 0.75) * ring * 1.2 * pool * near;
 }
 `;
 
@@ -119,7 +110,7 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
       sh.vertexShader = sh.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vWetAt;")
         .replace("#include <project_vertex>", "#include <project_vertex>\nvec4 wetAt = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwetAt = instanceMatrix * wetAt;\n#endif\nvWetAt = (modelMatrix * wetAt).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${opts.small ? "#define WET_LITE\n" : ""}${NOISE}`).replace("#include <opaque_fragment>", `${WET}\n#include <opaque_fragment>`);
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${NOISE}`).replace("#include <opaque_fragment>", `${WET}\n#include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => `wet${before.toString()}`;
     m.needsUpdate = true;
@@ -178,8 +169,9 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
     last.copy(cam.position);
     seen = true;
     if (!on) return;
-    /* Every other frame is plenty, or every third on a phone: the look-up knows where the camera stood when it was taken. */
-    if (beat++ % (opts.small ? 3 : 2) && shot.value) return;
+    /* Copying the finished picture is the dear part, above all on a phone, so it is done a few times a second.
+       The look-up knows where the camera stood when it was taken, so an old one still lines up. */
+    if (beat++ % (opts.small ? 8 : 5) && shot.value) return;
     renderer.getDrawingBufferSize(size);
     const now = shot.value;
     if (!now || now.image.width !== size.x || now.image.height !== size.y) {

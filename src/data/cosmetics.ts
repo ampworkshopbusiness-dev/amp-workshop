@@ -187,6 +187,7 @@ export const skins: CosmeticOption[] = [
   { id: "pinstripe", label: "Gold pinstripe" },
   { id: "tiger", label: "Tiger" },
   { id: "splatter", label: "Paint splatter" },
+  { id: "carbon", label: "Carbon fiber" },
   { id: "circuit", label: "Live circuit" },
   { id: "sunset", label: "Neon sunset" },
   { id: "holo", label: "Hologram" },

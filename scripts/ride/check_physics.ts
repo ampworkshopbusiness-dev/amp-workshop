@@ -170,6 +170,40 @@ for (const u of L.UNDERPASSES) {
   }
   ok(runs > 100 && worst < 0.12 && moving < runs * 0.05, `a crashed bike never goes into a wall or the ground (${runs} crashes, ${worst.toFixed(2)} m at worst, ${moving} still sliding)`);
 }
+/* A crashed bike and traffic hit each other: it bounces off a parked car, and a moving one throws it. */
+{
+  const crashInto = (car: { v: number; from: number; light?: boolean }, bike: number) => {
+    const m = { id: 1, x: 0, y: 0, z: car.from, yaw: Math.PI / 2, halfLen: 1.3, radius: 0.9, tall: 1.35, vx: 0, vz: car.v, light: !!car.light };
+    let [hits, hardest, deep] = [0, 0, 0];
+    const body = createCrashBody(THREE, {
+      floor: () => 0,
+      solid: () => false,
+      movers: () => [m],
+      struck: (_m, _x, _y, _z, _nx, _nz, closing) => {
+        hits++;
+        hardest = Math.max(hardest, closing);
+      },
+    });
+    const root = new THREE.Object3D();
+    body.start(root, { x: 0, z: 1 });
+    body.vel.set(0, 1, -bike);
+    body.ang.set(0.6, 0.4, 2);
+    let far = 0;
+    for (let t = 0; t < 3; t += 1 / 60) {
+      m.z += m.vz / 60;
+      m.vz *= hits ? 0.95 : 1;
+      body.step(1 / 60);
+      far = Math.max(far, body.pos.z);
+      const d = Math.hypot(body.pos.x - m.x, body.pos.z - Math.max(m.z - 1.3, Math.min(m.z + 1.3, body.pos.z)));
+      deep = Math.max(deep, t > 0.5 ? m.radius - d : 0);
+    }
+    return { hits, hardest, deep, far };
+  };
+  const slid = crashInto({ v: 0, from: -9 }, 14);
+  ok(slid.hits > 0 && slid.hardest > 6 && slid.deep < 0.05, `a sliding bike hits a stopped car and bounces off (${slid.hardest.toFixed(1)} m/s, ${slid.deep.toFixed(2)} m inside)`);
+  const run = crashInto({ v: 11, from: -14 }, 0);
+  ok(run.hits > 0 && run.far > 2 && run.deep < 0.05, `a moving car hits a bike that is down and throws it ${run.far.toFixed(1)} m (${run.deep.toFixed(2)} m inside)`);
+}
 /* No part of either tyre goes under the road, however the bike lands: checked on a dense ring of
    points the crash itself does not use. */
 {

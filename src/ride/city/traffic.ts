@@ -73,8 +73,9 @@ export interface TrafficHandle {
   setDensity(scale: number): void;
   /** Tip an e-bike over (the player rode into it). */
   knock(id: number): void;
-  /** The rider hit this car at (x, z) heading (dx, dz): it is shoved, crumples and stops a while. */
-  ram(id: number, x: number, z: number, dx: number, dz: number, speed: number): boolean;
+  /** The rider hit this car at (x, z) heading (dx, dz): it is shoved, crumples and stops a while.
+      `roll` is how much of its own way it keeps as it slides, 0 to 1. */
+  ram(id: number, x: number, z: number, dx: number, dz: number, speed: number, roll?: number): boolean;
   /** This driver flashes the high beams for a second. */
   beam(id: number): void;
   /** Take a car off the road here; it comes back somewhere out of sight. */
@@ -1476,12 +1477,13 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         x: a.px + (a.shove?.x ?? 0),
         z: a.pz + (a.shove?.z ?? 0),
         y: a.py,
-        yaw: a.yaw,
+        /* The heading as the ride reads it, x toward z. The drawn car turns the other way about. */
+        yaw: Math.atan2(a.hz, a.hx) - (a.shove?.yaw ?? 0),
         speed: a.speed,
         radius: a.radius,
         halfLen: a.halfLen,
-        vx: a.hx * a.speed,
-        vz: a.hz * a.speed,
+        vx: a.hx * a.speed + (a.shove && a.down > 0 ? a.shove.vx : 0),
+        vz: a.hz * a.speed + (a.shove && a.down > 0 ? a.shove.vz : 0),
         lane: a.lane,
         laneId: lanes[a.lane].id,
         laneS: a.s,
@@ -1579,7 +1581,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     if (v) v.beam = lastNow + 1;
   };
 
-  const ram = (id: number, x: number, z: number, dx: number, dz: number, speed: number): boolean => {
+  const ram = (id: number, x: number, z: number, dx: number, dz: number, speed: number, roll = 0): boolean => {
     const v = vehicles.find((o) => o.id === id);
     if (v?.kind !== "car" || !v.variant || !v.paint) return false;
     const old = v.shove;
@@ -1592,7 +1594,12 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     /* A parked-weight car moves a little; the shove is capped so it never lands in the next one. */
     const push = clamp(speed * 0.42, 1.2, 7.5);
     const twist = (at.z * dir.x - at.x * dir.z) * 0.22 * Math.min(1, speed / 12);
-    v.shove = { x: old?.x ?? 0, z: old?.z ?? 0, yaw: old?.yaw ?? 0, vx: dx * push, vz: dz * push, vyaw: twist * 3.2 };
+    v.shove = { x: old?.x ?? 0, z: old?.z ?? 0, yaw: old?.yaw ?? 0, vx: dx * push + v.hx * v.speed * roll, vz: dz * push + v.hz * v.speed * roll, vyaw: twist * 3.2 };
+    const fast = Math.hypot(v.shove.vx, v.shove.vz) / 7.5;
+    if (fast > 1) {
+      v.shove.vx /= fast;
+      v.shove.vz /= fast;
+    }
     v.down = 7;
     v.speed = 0;
     v.wreck?.dispose();

@@ -24,6 +24,7 @@ export const COIN_SKINS: Record<string, number> = {
   pinstripe: 200,
   tiger: 350,
   splatter: 450,
+  carbon: 1000,
   circuit: 600,
   sunset: 800,
   holo: 1200,

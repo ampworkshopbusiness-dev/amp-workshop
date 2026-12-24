@@ -10,6 +10,7 @@
  * tufts, benches, bins, planters) streams per 64 m block around the player with a fast-ride
  * look-ahead. Fog and a camera-following skyline ring keep the distance readable.
  */
+import { SUN } from "./sunlight";
 import type { FelledTree } from "./damage";
 import { createStreetMarks, type Plate, type Word } from "./city/streetMarks";
 import type * as THREE from "three";
@@ -270,7 +271,7 @@ export function createFreeWorld(
     metal: [0xb6c0c4, 0x8aa1b0, 0xc9b897],
     shop: [0xe2dccf, 0xc3bdb2, 0xcdb69c, 0xb4b9bd],
   };
-  const windowLook: WindowLook = { time: cityTime, night: { value: 1 }, high: { value: new T.Color() }, low: { value: new T.Color() } };
+  const windowLook: WindowLook = { time: cityTime, night: { value: 1 }, high: { value: new T.Color() }, low: { value: new T.Color() }, sun: { value: new T.Vector3(...SUN.city).normalize() }, flash: { value: 0 } };
   const LIT: Record<FacadeStyle, number> = { brick: 0.36, concrete: 0.34, glass: 0.4, siding: 0.45, metal: 0.24, shop: 0.8 };
   const facadeMats = {} as Record<FacadeStyle, THREE.MeshLambertMaterial[]>;
   for (const style of Object.keys(WALLS) as FacadeStyle[])
@@ -403,8 +404,10 @@ export function createFreeWorld(
     queue(adMat, g);
   };
   /** Colored light on the street, only at night. */
+  const glows: NonNullable<FreeWorld["glows"]> = [];
   const neonPools: { at: Matrix4; color: number }[] = [];
   const neonPool = (color: number, x: number, y: number, z: number, r: number): void => {
+    glows.push({ x, y: y + 3.4, z, color, size: 0.5 });
     neonPools.push({ at: new T.Matrix4().makeScale(r, 1, r).setPosition(x, y, z), color });
   };
   const planar = new Set<Mat>([walkMat, asphaltMat, ...roofMats]);
@@ -712,7 +715,7 @@ export function createFreeWorld(
         glowColor: { value: new T.Color(0xd9a066) },
         cloudColor: { value: new T.Color(0xffffff) },
         cloudMap: { value: surfaces.clouds },
-        sunDir: { value: new T.Vector3(-8, 16, 6).normalize() },
+        sunDir: windowLook.sun,
         sunAmount: { value: 0 },
         drift: skyDrift,
       },
@@ -855,6 +858,7 @@ export function createFreeWorld(
       for (const l of cityLights) l.visible = night;
       for (const t of tones) t.mat.color.copy(day ? t.day : t.night);
       windowLook.night.value = day ? 0 : 1;
+      windowLook.flash.value = day && !rain ? 1 : 0;
       windowLook.high.value.copy(u.topColor.value);
       windowLook.low.value.copy(u.horizonColor.value).lerp(u.glowColor.value, day ? 0 : 0.18);
       carKit.setNight(!day);
@@ -865,7 +869,7 @@ export function createFreeWorld(
       fillLight.intensity = day ? 0.35 : 0.07;
       bounceLight.intensity = day ? 0.2 : 0.08;
       const f = day ? fogDay : fogNight;
-      scene.fog = new T.Fog(day && rain ? 0x98a2aa : f.color, rain ? f.near * 0.6 : f.near, rain ? f.far * (high ? 0.82 : 0.7) : f.far);
+      scene.fog = new T.Fog(day && rain ? 0x98a2aa : f.color, rain ? f.near * 0.6 : f.near, rain ? f.far * (high ? 0.68 : 0.6) : f.far);
     };
   }
 
@@ -1634,6 +1638,7 @@ export function createFreeWorld(
           batchBox(poleMat, 0.14, 5.4, 0.14, px, base + 2.7, pz);
           batchBox(poleMat, 1.5, 0.08, 0.08, px - s * 0.7, base + 5.35, pz);
           batchBox(lampMat, 0.6, 0.13, 0.3, px - s * 1.35, base + 5.27, pz);
+          glows.push({ x: px - s * 1.35, y: base + 5.16, z: pz, color: 0xffd9a0, size: 1 });
           pushMark(poolMarks, px - s * 2.2, base + ROAD_TOP + 0.09, pz, 19, 1, 19);
         }
       }
@@ -2332,21 +2337,30 @@ export function createFreeWorld(
   interface DetailChunk {
     root: THREE.Group;
     meshes: THREE.InstancedMesh[];
+    /** Its street props: which one, and its place in the shared batch. */
+    props: { id: string; at: number }[];
   }
   const detailChunks = new Map<number, DetailChunk>();
   const chunksRoot = new T.Group();
   worldRoot.add(chunksRoot);
   const tuftGeo = trackGeo(buildTuft(T));
   const furniture = buildFurniture(T).map(trackGeo);
+  /* Everything on the sidewalk that can be knocked over, in one batch: a single draw however many
+     kinds and blocks there are, and it skips whatever is out of view. */
+  const street = new T.BatchedMesh(4096, furniture.reduce((n, g) => n + g.attributes.position.count, 0), furniture.reduce((n, g) => n + (g.index?.count ?? 0), 0), clutterMat);
+  street.sortObjects = false;
+  street.frustumCulled = false;
+  chunksRoot.add(street);
+  ownedWorld.push(street);
+  const propGeo = furniture.map((g) => street.addGeometry(g));
   /** Where each standing prop is drawn, so one can be taken away when it is hit. */
-  const standing = new Map<string, { mesh: THREE.InstancedMesh; at: number }>();
+  const standing = new Map<string, number>();
   mendProps();
   const breakProp = (p: StreetProp) => {
     p.broken = true;
-    const s = standing.get(p.id);
-    if (s) {
-      s.mesh.setMatrixAt(s.at, new T.Matrix4().makeScale(0, 0, 0));
-      s.mesh.instanceMatrix.needsUpdate = true;
+    const at = standing.get(p.id);
+    if (at !== undefined) {
+      street.deleteInstance(at);
       standing.delete(p.id);
     }
     return { geo: furniture[PROP_KINDS.indexOf(p.kind)], mat: clutterMat };
@@ -2371,29 +2385,24 @@ export function createFreeWorld(
     for (let i = 0; i < tuftMarks.length; i++) tufts.setMatrixAt(i, tuftMarks[i]);
     tufts.count = tuftMarks.length;
     tufts.instanceMatrix.needsUpdate = true;
-    tufts.frustumCulled = false;
+    tufts.computeBoundingSphere();
     root.add(tufts);
     meshes.push(tufts);
-    /* Everything on the sidewalk that can be knocked over, one draw for each kind. */
     const col = new T.Color();
-    PROP_KINDS.forEach((kind, type) => {
-      const list = propsOf(bx, bz).filter((q) => q.kind === kind && !q.broken);
-      if (!list.length) return;
-      const cm = new T.InstancedMesh(furniture[type], clutterMat, list.length);
-      list.forEach((q, i) => {
+    const props = propsOf(bx, bz)
+      .filter((q) => !q.broken)
+      .map((q) => {
+        const at = street.addInstance(propGeo[PROP_KINDS.indexOf(q.kind)]);
         dummy.position.set(q.x, q.y, q.z);
         dummy.rotation.set(0, q.yaw, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
-        cm.setMatrixAt(i, dummy.matrix);
-        cm.setColorAt(i, col.setHex(q.color));
-        standing.set(q.id, { mesh: cm, at: i });
+        street.setMatrixAt(at, dummy.matrix);
+        street.setColorAt(at, col.setHex(q.color));
+        standing.set(q.id, at);
+        return { id: q.id, at };
       });
-      cm.frustumCulled = false;
-      root.add(cm);
-      meshes.push(cm);
-    });
-    return { root, meshes };
+    return { root, meshes, props };
   };
   let streamCx = 9999;
   let streamCz = 9999;
@@ -2429,6 +2438,11 @@ export function createFreeWorld(
       if (want.has(key)) continue;
       chunksRoot.remove(c.root);
       for (const m of c.meshes) m.dispose();
+      for (const q of c.props)
+        if (standing.get(q.id) === q.at) {
+          street.deleteInstance(q.at);
+          standing.delete(q.id);
+        }
       c.root.clear();
       detailChunks.delete(key);
     }
@@ -2583,6 +2597,7 @@ export function createFreeWorld(
     smash: (id, px, pz) => traffic.smash(id, px, pz),
     beam: (id) => traffic.beam(id),
     crush: (px, py, pz, r) => people.crush(px, py, pz, r),
+    glows,
     inTunnel,
     trainGap: (x, z) => trains.gap(x, z),
     heightAt: heightAtFn,

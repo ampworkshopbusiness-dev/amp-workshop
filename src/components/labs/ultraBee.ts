@@ -32,7 +32,7 @@ import type { BikeMatFactory, BikePalette, BikePart } from "./emotoBuild";
 import type { BuildChoices, BuildPlan } from "../../lib/buildModel";
 import { loadGlbParts } from "./glbParts";
 import { batteryTexture, batteryUv, carbonTexture, plateTexture, plateUv, seatCoverOf, seatTexture, seatUv, skinTexture, skinUv, wrapUv } from "./bikeTextures";
-import { drawCaliper, drawPack, drawSeatRibs, drawShock } from "./hardware";
+import { drawCaliper, drawPack, drawSeatRibs, drawShock, drawPedal, drawPeg } from "./hardware";
 import { drawTire, fitInside, RIM, wheelFit, type WheelFit } from "./wheels";
 import {
   COSMETIC_LISTS, brakeOf, frameFinishes, rearShockOf, headlights, lensColors, resolveCosmetics, rimColors, spokeColors, wheelFinishes, type Cosmetics, type FinishOption, type PartColor,
@@ -178,8 +178,8 @@ const REQUIRED = [
 /* Centres of the real mountings (metres). Scaling a swapped part about its own centre
    keeps it seated in the frame. */
 const MOTOR_C = [-0.058, 0.393] as const;
-/** Where a mid-drive's output shaft comes out: low on the chain side, so the chain passes under the pivot. */
-const MOTOR_OUT = { x: -0.08, y: 0.347, r: 0.035 };
+/** A mid-drive's output shaft comes out of the middle of its chain side. */
+const MOTOR_OUT = { x: MOTOR_C[0], y: MOTOR_C[1], r: 0.035 };
 /** The motor stops here on the chain side, which leaves room for its gearcase and sprocket. */
 const MOTOR_FACE = 0.054;
 const CONTROLLER_C = [-0.112, 0.762] as const;
@@ -384,6 +384,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const lamp = addons ? (headlights.find((l) => l.id === looks.lightId) ?? headlights[0]).id : "stock";
   for (const [key, spec] of Object.entries(FIXED_PARTS)) {
     if (key === "headlight" && lamp !== "stock") continue;
+    /* Painted with the frame, further down. */
+    if (key === "swingarm") continue;
     if (drawn && key.startsWith("caliper_")) continue;
     /* That casting only held a separate drive sprocket. A mid-drive carries its own. */
     if (key === "gearcase" && plan.kit.kind === "mid") continue;
@@ -510,8 +512,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const screenMesh = meshOf("display_screen", mats.solid("frame", 0x0a2230, { metalness: 0.25, roughness: 0.12, emissive: 0x1e88b8, emissiveIntensity: 0.3 }), steerRoot, "frame");
   const setDisplay = speedScreen(T, target, steerRoot, screenMesh);
 
-  /* 4. Paint: frame and tank cover. A skin is a print laid over the same two parts. */
-  const carbonFrame = frameFinish.id === "carbon" && !choices.skinId;
+  /* 4. Paint: frame, swingarm and tank cover. A skin is a print laid over the same parts. */
+  const carbonFrame = choices.skinId === "carbon" || (frameFinish.id === "carbon" && !choices.skinId);
   const skinMap = carbonFrame ? carbonTexture(T) : skinTexture(T, choices.skinId ?? "");
   if (skinMap) target.trackGeometry(skinMap);
   if (carbonFrame && !mirror) target.trackGeometry((mirror = mirrorTexture(T)));
@@ -523,6 +525,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     return geo;
   };
   meshOf("frame", mPaint, root, "frame", painted("frame"));
+  meshOf("swingarm", mPaint, swingParts, "frame", painted("swingarm"));
   const panel = own("panelColorId");
   if (looks.panelColorId === "carbon") meshOf("fair_medium", carbonSkin(), fairMedium, "frame", wrapped(geos.fair_medium));
   else if (panel === null) meshOf("fair_medium", mPaint, fairMedium, "frame", painted("fair_medium"));
@@ -571,24 +574,18 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       mesh.scale.set(k, k, wide);
       mesh.position.set(MOTOR_C[0] * (1 - k), MOTOR_C[1] * (1 - k), side);
     }
-    /* The reduction gearcase on the chain side, and the output shaft the small sprocket sits on. */
-    const [ax, ay, ar] = [MOTOR_C[0], MOTOR_C[1], 0.062 * k];
-    const [bx, by, br] = [MOTOR_OUT.x, MOTOR_OUT.y, 0.043];
-    const lie = Math.atan2(by - ay, bx - ax);
-    const open = Math.acos(clamp((ar - br) / Math.hypot(bx - ax, by - ay), -1, 1));
-    const pear = new T.Shape();
-    pear.absarc(ax, ay, ar, lie + open, lie - open + Math.PI * 2, false);
-    pear.absarc(bx, by, br, lie - open, lie + open, false);
-    const caseGeo = new T.ExtrudeGeometry(pear, { depth: 0.014, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: high ? 3 : 1, curveSegments: high ? 24 : 10 });
+    /* A round gear cover on the chain side, and the output shaft the small sprocket sits on. */
+    const [ax, ay, ar] = [MOTOR_OUT.x, MOTOR_OUT.y, 0.062 * k];
+    const caseGeo = new T.CylinderGeometry(ar - 0.003, ar, 0.016, high ? 40 : 18).rotateX(Math.PI / 2).translate(0, 0, 0.008);
     const shaftGeo = new T.CylinderGeometry(0.011, 0.011, 0.036, high ? 20 : 10).rotateX(Math.PI / 2);
     const nutGeo = new T.CylinderGeometry(0.0165, 0.0165, 0.007, 6).rotateX(Math.PI / 2);
     const boltGeo = new T.CylinderGeometry(0.0042, 0.0042, 0.006, 6).rotateX(Math.PI / 2);
     for (const g of [caseGeo, shaftGeo, nutGeo, boltGeo]) target.trackGeometry(g);
-    meshOf("motor_gearcase", mCase, root, "motor", caseGeo).position.z = MOTOR_FACE - 0.004;
-    meshOf("motor_shaft", mShaft, root, "motor", shaftGeo).position.set(bx, by, MOTOR_FACE + 0.02);
-    meshOf("motor_nut", mHardware, root, "motor", nutGeo).position.set(bx, by, CHAIN_Z + 0.0065);
-    for (const q of [-1.9, -1.1, 0, 1.1, 1.9]) {
-      const a = lie + Math.PI + q;
+    meshOf("motor_gearcase", mCase, root, "motor", caseGeo).position.set(ax, ay, MOTOR_FACE - 0.003);
+    meshOf("motor_shaft", mShaft, root, "motor", shaftGeo).position.set(ax, ay, MOTOR_FACE + 0.02);
+    meshOf("motor_nut", mHardware, root, "motor", nutGeo).position.set(ax, ay, CHAIN_Z + 0.0065);
+    for (let q = 0; q < 6; q++) {
+      const a = (q / 6) * Math.PI * 2 + 0.3;
       meshOf("motor_casebolt", mHardware, root, "motor", boltGeo).position.set(ax + Math.cos(a) * (ar - 0.008), ay + Math.sin(a) * (ar - 0.008), MOTOR_FACE + 0.014);
     }
     if (strong) {
@@ -655,6 +652,12 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   }
   buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, root, () => rearWheel.rotation.z, slack);
   let crank: THREE.Group | null = null;
+  const mFoot = {
+    plate: dark ? mHardware : finish({ part: "frame", hex: 0xc3c8ce, metal: 0.85, rough: 0.28 }),
+    pin: finish({ part: "frame", hex: 0xa8602c, metal: 0.8, rough: 0.35 }),
+    tip: finish({ part: "frame", hex: 0x2f7fd6, metal: 0.8, rough: 0.28 }),
+    bolt: mHardware,
+  };
   /* Where the rider's feet are lowest: a pedal, or a fixed foot peg on a bike without cranks. */
   const foot = [bb.x + Math.cos(PEDAL_AT) * PEDAL_ARM, bb.y + Math.sin(PEDAL_AT) * PEDAL_ARM];
   for (const side of [1, -1]) {
@@ -665,12 +668,21 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     if (isHub) continue;
     const peg = new T.Group();
     peg.name = "ub_peg";
-    rbox(T, target, peg, 0.05, 0.018, 0.09, mHardware, foot[0], foot[1], side * 0.162);
-    rbox(T, target, peg, 0.026, 0.13, 0.014, mHardware, foot[0], foot[1] + 0.058, side * 0.114);
+    peg.position.set(foot[0], foot[1], side * 0.122);
+    drawPeg(T, side, high, mFoot, put("frame"), peg);
+    rbox(T, target, peg, 0.013, 0.13, 0.014, mHardware, 0, 0.05, side * -0.008);
+    rbox(T, target, peg, 0.018, 0.018, 0.06, mHardware, 0, 0.1, side * -0.034);
     root.add(peg);
   }
   if (isHub) {
-    crank = buildCrank(T, target, bb, CHAIN_Z, mDrive, mShaft, mHardware, root);
+    /* Polished metal, with a reflection of its own like the chrome finishes. */
+    const body = dark ? mHardware : coat("wheels", { id: "pedal", label: "", color: 0xcfccc2, metal: 1, rough: 0.16, shine: 0.9 } as FinishOption, 0xcfccc2, false);
+    crank = buildCrank(T, target, bb, CHAIN_Z, mDrive, mShaft, root, (side, at) => {
+      const pedal = new T.Group();
+      pedal.position.set(...at);
+      drawPedal(T, side, high, { body, axle: mShaft, pin: mHardware }, put("wheels"), pedal);
+      return pedal;
+    });
   } else {
     const spin = new T.Group();
     spin.position.set(drive.x, drive.y, 0);
@@ -1367,8 +1379,8 @@ function buildCrank(
   z: number,
   mRing: THREE.Material,
   mArm: THREE.Material,
-  mPedal: THREE.Material,
   root: THREE.Object3D,
+  pedalAt: (side: number, at: [number, number, number]) => THREE.Object3D,
 ): THREE.Group {
   const g = new T.Group();
   g.name = "ub_crank";
@@ -1408,7 +1420,7 @@ function buildCrank(
     arm.rotation.z = ang;
     const pedX = bb.x + Math.cos(ang) * 0.165;
     const pedY = bb.y + Math.sin(ang) * 0.165;
-    rbox(T, target, g, 0.095, 0.02, 0.075, mPedal, pedX, pedY, zc + side * 0.05);
+    g.add(pedalAt(side, [pedX, pedY, zc + side * 0.028]));
   }
   root.add(g);
   return g;

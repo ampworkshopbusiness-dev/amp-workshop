@@ -3,7 +3,8 @@ import { itemValue } from "./coins";
 /** A rider's bests from the ride game. */
 export interface RideStats {
   topMph: number;
-  wheelieS: number;
+  /** Longest wheelie, in feet. */
+  wheelieFt: number;
   airS: number;
   /** Best race lap in seconds. 0 until one is finished; lower is better. */
   lapS: number;
@@ -11,9 +12,9 @@ export interface RideStats {
   jobs: number;
   parts: number;
 }
-export const NO_STATS: RideStats = { topMph: 0, wheelieS: 0, airS: 0, lapS: 0, dailies: 0, jobs: 0, parts: 0 };
+export const NO_STATS: RideStats = { topMph: 0, wheelieFt: 0, airS: 0, lapS: 0, dailies: 0, jobs: 0, parts: 0 };
 /** The most any one line can be, so a broken or edited number can't travel. */
-export const STAT_MAX: RideStats = { topMph: 500, wheelieS: 3600, airS: 60, lapS: 3600, dailies: 9999, jobs: 9999, parts: 9999 };
+export const STAT_MAX: RideStats = { topMph: 500, wheelieFt: 60000, airS: 60, lapS: 3600, dailies: 9999, jobs: 9999, parts: 9999 };
 
 export function mergeStats(a: unknown, b: unknown): RideStats {
   const out = { ...NO_STATS };

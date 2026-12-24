@@ -6,6 +6,7 @@ import { WorthBadge, WorthBoard, useNetWorth } from "../components/ui/Rating";
 import { Board } from "./course/Board";
 import { BOUNDS, LAP, pointAt } from "./course/layout";
 import { ROAD_ART } from "./mountain/art";
+import { warmStill } from "./LoadingScreen";
 
 export type RideMap = "city" | "course" | "drag" | "mountain";
 
@@ -74,7 +75,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
             <h3>{c.cityTitle}</h3>
             <p>{c.cityBody}</p>
             <p className="ride-map-sky is-wet">{c.cityWeather}</p>
-            <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("city")}>
+            <button type="button" className="ride-btn ride-btn-go" onPointerEnter={() => warmStill("city")} onClick={() => onPick("city")}>
               {c.cityCta}
             </button>
           </article>
@@ -86,7 +87,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
             <h3>{c.mountain.title}</h3>
             <p>{c.mountain.body}</p>
             <p className="ride-map-sky">{c.raceWeather}</p>
-            <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("mountain")}>
+            <button type="button" className="ride-btn ride-btn-go" onPointerEnter={() => warmStill("mountain")} onClick={() => onPick("mountain")}>
               {c.mountain.go}
             </button>
           </article>
@@ -100,7 +101,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
             <h3>{c.dragTitle}</h3>
             <p>{c.dragBody}</p>
             <p className="ride-map-sky">{c.raceWeather}</p>
-            <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("drag")}>
+            <button type="button" className="ride-btn ride-btn-go" onPointerEnter={() => warmStill("drag")} onClick={() => onPick("drag")}>
               {c.dragGo}
             </button>
           </article>
@@ -113,7 +114,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
             <p>{c.courseBody}</p>
             <p className="ride-map-sky">{c.raceWeather}</p>
             {account === "in" ? (
-              <button type="button" className="ride-btn ride-btn-go" onClick={() => onPick("course")}>
+              <button type="button" className="ride-btn ride-btn-go" onPointerEnter={() => warmStill("course")} onClick={() => onPick("course")}>
                 {c.courseCta}
               </button>
             ) : account === "out" ? (

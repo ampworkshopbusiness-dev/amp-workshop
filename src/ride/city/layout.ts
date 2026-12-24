@@ -2158,9 +2158,13 @@ export interface FreeWorld {
   /** Tip over one of the city's e-bikes. */
   knock?(id: number): void;
   /** The rider hit a car: shove it, crumple it. False when there is no such car. */
-  ram?(id: number, x: number, z: number, dx: number, dz: number, speed: number): boolean;
+  ram?(id: number, x: number, z: number, dx: number, dz: number, speed: number, roll?: number): boolean;
   /** Take the tree at this spot out of the forest, so it can be drawn snapping in two. */
   fellTree?(o: Obstacle): FelledTree | null;
+  /** Lamps and signs that flare after dark. */
+  glows?: { x: number; y: number; z: number; color: number; size: number }[];
+  /** How loud the surf is here, 0 to 1. */
+  roar?(): number;
   /** The bin, bench, fence or lamp at a point, and taking it off its spot: its shape is handed over. */
   propAt?(x: number, y: number, z: number, pad: number): StreetProp | null;
   breakProp?(p: StreetProp): { geo: THREE.BufferGeometry; mat: THREE.Material };
