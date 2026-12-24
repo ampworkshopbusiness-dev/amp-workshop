@@ -4,13 +4,15 @@
  * The shapes come from `public/map/`, which scripts/geo/build_map.py makes from US Census data.
  * There are no hills, by the owner's choice: they fought with the roads and the prices. Roads and
  * shores are real lines, not a picture, so they stay sharp at any zoom. The one thing standing up
- * is a small neon city beside San Jose, the one from the ride game.
+ * is the ride game's city, grown into the valley beside San Jose. It carries no name, by the
+ * owner's choice.
  */
 import * as T from "three";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
-import { MAP, NEON_CITY, type LatLng } from "../../data/geo";
+import { MAP, PLAY_SPOTS, type LatLng, type PlaySpot } from "../../data/geo";
+import { LAP, pointAt } from "../../ride/course/layout";
 
 export interface MapData {
   q: number;
@@ -30,7 +32,19 @@ export const WX = ((MAP.east - MAP.west) * COS * MI_LAT) / UNIT_MI;
 export const WZ = ((MAP.north - MAP.south) * MI_LAT) / UNIT_MI;
 /** The land stands this far out of the sea. Nothing on it is taller. */
 const SLAB = 0.07;
-export const ROAD_COLOR = { I: "#ff4fa3", U: "#ffc53d", S: "#8f7bff" } as const;
+/** Two road colors, by the owner's choice: every highway is yellow, and what can be ridden in the game is green. */
+const ROAD_COLOR = "#ffc53d";
+const PLAY_COLOR = "#45ff7d";
+/** The drop-off circle. Orange, so it never reads as a road. */
+const CURB_COLOR = "#ff8a3d";
+
+/** The lap is 130 m across in the game and a few miles across here. */
+const TRACK_MID = (() => {
+  const p = Array.from({ length: 80 }, (_, i) => pointAt((i / 80) * LAP));
+  const mid = (k: "x" | "z") => (Math.min(...p.map((q) => q[k])) + Math.max(...p.map((q) => q[k]))) / 2;
+  return { x: mid("x"), z: mid("z"), wide: Math.max(...p.map((q) => q.x)) - Math.min(...p.map((q) => q.x)) };
+})();
+const TRACK_SIZE = 0.3 / TRACK_MID.wide;
 
 export const toUv = (p: LatLng): [number, number] => [(p.lon - MAP.west) / (MAP.east - MAP.west), (MAP.north - p.lat) / (MAP.north - MAP.south)];
 export const fromUv = (u: number, v: number): LatLng => ({ lon: MAP.west + u * (MAP.east - MAP.west), lat: MAP.north - v * (MAP.north - MAP.south) });
@@ -80,9 +94,15 @@ export function paintFlat(g: CanvasRenderingContext2D, w: number, h: number, dat
   g.fill("evenodd");
   for (const r of data.roads) {
     trace(r.p);
-    line(ROAD_COLOR[r.k], r.k === "S" ? 1.3 : 2.4);
+    line(ROAD_COLOR, r.k === "S" ? 1.3 : 2.4);
   }
-  for (const [c, miles, color] of [[marks.base, marks.radiusMiles, "#7cc4ff"], [marks.curb, marks.curbMiles, "#ffc53d"]] as const) {
+  for (const { line: path } of PLAY_SPOTS) {
+    if (!path) continue;
+    g.beginPath();
+    for (const q of path) g.lineTo(toFlat(q)[0] * w, toFlat(q)[1] * h);
+    line(PLAY_COLOR, 4);
+  }
+  for (const [c, miles, color] of [[marks.base, marks.radiusMiles, "#7cc4ff"], [marks.curb, marks.curbMiles, CURB_COLOR]] as const) {
     const [u, v] = toFlat(c);
     g.beginPath();
     g.ellipse(u * w, v * h, (miles / MI_LAT / COS / (FLAT.east - FLAT.west)) * w, (miles / MI_LAT / (FLAT.north - FLAT.south)) * h, 0, 0, Math.PI * 2);
@@ -150,8 +170,8 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
   drape(data.rivers.flatMap((r) => open(r.p)), "#2f9fff", 1.4, 0.75);
   for (const k of ["S", "U", "I"] as const) {
     const paths = data.roads.filter((r) => r.k === k).flatMap((r) => open(r.p));
-    if (k !== "S") drape(paths, ROAD_COLOR[k], 7, 0.16);
-    drape(paths, ROAD_COLOR[k], k === "S" ? 1.4 : 2.6, k === "S" ? 0.7 : 1);
+    if (k !== "S") drape(paths, ROAD_COLOR, 7, 0.14);
+    drape(paths, ROAD_COLOR, k === "S" ? 1.3 : 2.4, k === "S" ? 0.55 : 1);
   }
 
   /* Rings, true to scale. */
@@ -162,11 +182,24 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
       return [u + (Math.cos(a) * miles) / UNIT_MI / WX, v + (Math.sin(a) * miles) / UNIT_MI / WZ];
     });
   };
+  /* The rides, over the roads they follow. The dirt track is the game's own lap, drawn large enough to see. */
+  const lit = new Map<PlaySpot["map"], LineMaterial[]>();
+  for (const s of PLAY_SPOTS) {
+    const lap = () => {
+      const [u, v] = toUv(s.at);
+      return Array.from({ length: 121 }, (_, i): [number, number] => {
+        const p = pointAt((i / 120) * LAP);
+        return [u + (p.x - TRACK_MID.x) * TRACK_SIZE / WX, v + (p.z - TRACK_MID.z) * TRACK_SIZE / WZ];
+      });
+    };
+    const path = s.line ? s.line.map(toUv) : s.map === "course" ? lap() : null;
+    if (path) lit.set(s.map, (s.line ? [drape([path], PLAY_COLOR, 12, 0.2), drape([path], PLAY_COLOR, 3, 1)] : [drape([path], PLAY_COLOR, 4, 0.14), drape([path], PLAY_COLOR, opts.small ? 1 : 1.3, 1)]).map((o) => o!.material as LineMaterial));
+  }
   drape([ring(marks.base, marks.radiusMiles)], "#4aa8ff", 9, 0.2);
   drape([ring(marks.base, marks.radiusMiles)], "#7cc4ff", 2.4, 1);
-  drape([ring(marks.curb, marks.curbMiles)], "#ffc53d", 1.8, 0.9);
+  drape([ring(marks.curb, marks.curbMiles)], CURB_COLOR, 2.4, 1);
   /* The drop-off circle is filled, since inside it there is a cheaper way to do this. */
-  const drop = own(new T.MeshBasicMaterial({ color: 0xffc53d, transparent: true, opacity: 0.17, blending: T.AdditiveBlending, depthTest: false }));
+  const drop = own(new T.MeshBasicMaterial({ color: CURB_COLOR, transparent: true, opacity: 0.17, blending: T.AdditiveBlending, depthTest: false }));
   const patch = new T.Mesh(own(new T.CircleGeometry(marks.curbMiles / UNIT_MI, 72).rotateX(-Math.PI / 2)), drop);
   patch.position.copy(place(marks.curb));
   patch.renderOrder = layer++;
@@ -190,10 +223,6 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
   const gem = new T.Mesh(own(new T.OctahedronGeometry(0.075)), own(new T.MeshBasicMaterial({ color: 0xbfe2ff, fog: false })));
   gem.position.copy(home);
   scene.add(gem);
-  const city = miniCity(own);
-  city.group.position.copy(place(NEON_CITY));
-  scene.add(city.group);
-
   /* Headlights running along the freeways. */
   const lanes = data.roads
     .filter((r) => r.k !== "S")
@@ -202,11 +231,14 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
         const pts = p.map((q) => at(...q));
         const run = [0];
         for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + pts[i].distanceTo(pts[i - 1]));
-        return { pts, run, long: run[run.length - 1], color: new T.Color(ROAD_COLOR[r.k]).lerp(new T.Color("#fff"), 0.7), near: Math.min(...pts.map((q) => q.distanceTo(home))) < 4 };
+        return { pts, run, long: run[run.length - 1], color: new T.Color(ROAD_COLOR).lerp(new T.Color("#fff"), 0.7), near: Math.min(...pts.map((q) => q.distanceTo(home))) < 4 };
       }),
     )
     .filter((l) => l.long > 0.5);
   const close = lanes.filter((l) => l.near);
+  const town = PLAY_SPOTS.find((s) => s.map === "city")!;
+  const city = valleyCity(own, place(town.at), data.roads.flatMap((r) => open(r.p).map((p) => p.map((q) => at(...q)))));
+  scene.add(city.group);
   const cars = lanes.length
     ? Array.from({ length: opts.small ? 80 : 190 }, (_, i) => {
         const from = i % 3 && close.length ? close : lanes;
@@ -263,7 +295,6 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
   const setCamera = () => {
     const r = now.r * shape;
     look = Math.max(1, (now.r / 7.4) ** 0.72);
-    city.group.scale.setScalar(look);
     mast.scale.setScalar(look);
     gem.scale.setScalar(look);
     camera.near = r * 0.02;
@@ -305,7 +336,6 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
       gem.rotation.y = clock * 1.4;
     }
     gem.position.y = home.y + (0.5 + Math.sin(clock * 2) * 0.03) * look;
-    city.glow(opts.still ? 0 : clock);
     cars.forEach((c, i) => {
       const { pts, run, long } = c.lane;
       c.d = (c.d + dt * 0.22 * c.dir * look + long) % long;
@@ -385,6 +415,15 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
       if (on) aim.yaw = 0;
       wake();
     },
+    /** Brightens the ride being offered. */
+    offer(map: PlaySpot["map"] | null) {
+      for (const [id, [glow, line]] of lit) {
+        glow.opacity = id === map ? 0.55 : 0.2;
+        line.color.set(id === map ? "#d6ffe2" : PLAY_COLOR);
+      }
+      city.lift(map === "city");
+      wake();
+    },
     trip(to: LatLng | null, color: string) {
       for (const p of tripParts) p.dispose();
       tripParts = [];
@@ -430,74 +469,123 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
   };
 }
 
-/** The ride game's city, small enough to stand beside San Jose. */
-function miniCity(own: <O extends { dispose(): void }>(o: O) => O) {
+/**
+ * The ride game's city, grown into the valley beside San Jose. It is tall in the middle and thins out
+ * to scattered lights, the highways run through it, and it keeps the map's own scale and colors, so
+ * nothing marks where it starts.
+ */
+function valleyCity(own: <O extends { dispose(): void }>(o: O) => O, center: T.Vector3, roads: T.Vector3[][]) {
   const group = new T.Group();
-  const box = own(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
-  const COLORS = ["#ff4fa3", "#35f0ff", "#8f7bff", "#ffc53d", "#2ee6a0"].map((c) => new T.Color(c));
-  /* Lit windows: one small picture, shared by every tower. */
+  group.position.copy(center);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  /* Every bit of road close enough to matter, seen from the middle of the city. */
+  const near: [number, number, number, number][] = [];
+  for (const p of roads)
+    for (let i = 1; i < p.length; i++) {
+      const [ax, az, bx, bz] = [p[i - 1].x - center.x, p[i - 1].z - center.z, p[i].x - center.x, p[i].z - center.z];
+      if (Math.min(Math.hypot(ax, az), Math.hypot(bx, bz)) < 1.4) near.push([ax, az, bx, bz]);
+    }
+  const toRoad = (x: number, z: number) =>
+    near.reduce((least, [ax, az, bx, bz]) => {
+      const [dx, dz] = [bx - ax, bz - az];
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.min(least, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    }, 9);
+
+  /* Blocks follow the valley's own slant. */
+  const [cos, sin] = [Math.cos(0.6), Math.sin(0.6)];
+  const lots: { x: number; z: number; w: number; d: number; h: number; c: number }[] = [];
+  for (let i = -13; i <= 13; i++)
+    for (let j = -9; j <= 9; j++) {
+      const [a, b] = [(i + (rnd() - 0.5) * 0.3) * 0.06, (j + (rnd() - 0.5) * 0.3) * 0.06];
+      const mid = Math.exp(-((a / 0.4) ** 2) - (b / 0.27) ** 2);
+      const [keep, tall, wide, deep, c] = [rnd(), rnd(), rnd(), rnd(), rnd()];
+      if (keep > mid * 1.5) continue;
+      const [x, z, w, d] = [a * cos - b * sin, a * sin + b * cos, 0.024 + wide * 0.018, 0.024 + deep * 0.018];
+      if (toRoad(x, z) < 0.026 + Math.max(w, d) / 2) continue;
+      lots.push({ x, z, w, d, h: 0.018 + 0.07 * mid + 0.72 * mid ** 2 * tall ** 1.5, c: Math.floor(c * 4) });
+    }
+
+  /* One picture of lit windows for every building. Its foot is the color of the land. */
   const pic = document.createElement("canvas");
   pic.width = 32;
   pic.height = 96;
   const g = pic.getContext("2d")!;
-  g.fillStyle = "#0b1130";
+  const wall = g.createLinearGradient(0, 0, 0, 96);
+  wall.addColorStop(0, "#2c3d86");
+  wall.addColorStop(1, "#141d3d");
+  g.fillStyle = wall;
   g.fillRect(0, 0, 32, 96);
-  for (let y = 3; y < 94; y += 6)
+  for (let y = 4; y < 88; y += 6)
     for (let x = 3; x < 30; x += 7) {
       const k = (x * 13 + y * 7) % 11;
-      g.fillStyle = k < 4 ? "#ffd58a" : k < 6 ? "#7fe9ff" : "#1a2450";
+      g.globalAlpha = 1 - (y / 96) * 0.4;
+      g.fillStyle = k < 4 ? "#ffe0a0" : k < 7 ? "#8fe4ff" : "#33468f";
       g.fillRect(x, y, 4, 3);
     }
   const windows = own(new T.CanvasTexture(pic));
   windows.colorSpace = T.SRGBColorSpace;
-  windows.magFilter = T.NearestFilter;
-  const lots: { x: number; z: number; w: number; h: number; c: T.Color }[] = [];
-  for (let i = -3; i <= 3; i++)
-    for (let j = -3; j <= 3; j++) {
-      const r = Math.hypot(i, j);
-      if (r > 3.4) continue;
-      const n = Math.abs(Math.sin(i * 12.9 + j * 78.2) * 43758.5) % 1;
-      lots.push({ x: i * 0.085, z: j * 0.085, w: 0.042 + n * 0.018, h: 0.09 + (0.62 * (0.3 + n)) / (0.7 + r * 0.6), c: COLORS[Math.floor(n * 50) % 5] });
-    }
-  const floor = new T.Mesh(own(new T.CircleGeometry(0.36, 48).rotateX(-Math.PI / 2)), own(new T.MeshBasicMaterial({ color: 0x07091a, transparent: true, opacity: 0.92 })));
-  floor.position.y = 0.002;
-  const rim = own(new T.MeshBasicMaterial({ color: 0xff4fa3, transparent: true }));
-  const edge = new T.Mesh(own(new T.RingGeometry(0.355, 0.37, 64).rotateX(-Math.PI / 2)), rim);
-  edge.position.y = 0.004;
-  const towers = new T.InstancedMesh(box, own(new T.MeshBasicMaterial({ map: windows, transparent: true })), lots.length);
-  const caps = new T.InstancedMesh(box, own(new T.MeshBasicMaterial({ transparent: true })), lots.length);
-  const lids = new T.InstancedMesh(box, own(new T.MeshBasicMaterial({ color: 0x0b1130, transparent: true })), lots.length);
+  /* Two walls in shade, so a block reads as a block. */
+  const shaded = (roof: number) => {
+    const box = own(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
+    const tone = [0.6, 0.6, roof, roof, 1, 1];
+    box.setAttribute("color", new T.Float32BufferAttribute(tone.flatMap((v) => Array(12).fill(v) as number[]), 3));
+    return box;
+  };
   const m = new T.Matrix4();
-  lots.forEach((l, i) => {
-    towers.setMatrixAt(i, m.makeScale(l.w, l.h, l.w).setPosition(l.x, 0, l.z));
-    caps.setMatrixAt(i, m.makeScale(l.w * 1.14, 0.009, l.w * 1.14).setPosition(l.x, l.h, l.z));
-    lids.setMatrixAt(i, m.makeScale(l.w * 0.8, 0.013, l.w * 0.8).setPosition(l.x, l.h, l.z));
-    caps.setColorAt(i, l.c);
+  const turn = new T.Matrix4().makeRotationY(-0.6);
+  const blocks = own(new T.InstancedMesh(shaded(0.5), own(new T.MeshBasicMaterial({ map: windows, vertexColors: true, transparent: true })), lots.length));
+  lots.forEach((l, i) => blocks.setMatrixAt(i, m.makeScale(l.w, l.h, l.d).premultiply(turn).setPosition(l.x, 0, l.z)));
+  /* Only the tallest carry neon. */
+  const high = lots.filter((l) => l.h > 0.13);
+  const trims = own(new T.InstancedMesh(shaded(1), own(new T.MeshBasicMaterial({ transparent: true, opacity: 0.85 })), high.length));
+  const neon = ["#ff4fa3", "#8f7bff", "#4aa8ff", "#35f0ff"].map((c) => new T.Color(c));
+  high.forEach((l, i) => {
+    trims.setMatrixAt(i, m.makeScale(l.w * 1.14, 0.012, l.d * 1.14).premultiply(turn).setPosition(l.x, l.h, l.z));
+    trims.setColorAt(i, neon[l.c]);
   });
-  own(towers);
-  own(caps);
-  own(lids);
-  const halo = own(new T.MeshBasicMaterial({ color: 0xff4fa3, transparent: true, opacity: 0.16, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
-  const dome = new T.Mesh(own(new T.CylinderGeometry(0.2, 0.37, 0.5, 40, 1, true).translate(0, 0.25, 0)), halo);
-  /* Above every flat line on the map, and still in front of or behind each other as they should be. */
-  [floor, edge, towers, caps, lids, dome].forEach((o, i) => {
-    o.renderOrder = 60 + i;
-    group.add(o);
-  });
+
+  const round = (stops: [number, string][]) => {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 128;
+    const q = cv.getContext("2d")!;
+    const f = q.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [k, c] of stops) f.addColorStop(k, c);
+    q.fillStyle = f;
+    q.fillRect(0, 0, 128, 128);
+    return own(new T.CanvasTexture(cv));
+  };
+  /* Light spilling over the ground, under the roads. */
+  const spill = new T.Mesh(
+    own(new T.PlaneGeometry(2.5, 1.9).rotateX(-Math.PI / 2).rotateY(-0.6)),
+    own(new T.MeshBasicMaterial({ map: round([[0, "rgba(214,112,255,.62)"], [0.3, "rgba(112,104,245,.34)"], [1, "rgba(60,80,220,0)"]]), transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.72 })),
+  );
+  spill.renderOrder = 1.5;
+
+  /* Past the last buildings only the street lights go on, fewer and fewer. */
+  const at: number[] = [];
+  const ink: number[] = [];
   const tint = new T.Color();
-  let on = -1;
+  while (at.length < 330 * 3) {
+    const [r, a] = [0.12 + Math.sqrt(-Math.log(1 - rnd() * 0.98)) * 0.36, rnd() * Math.PI * 2];
+    const [p, q] = [Math.cos(a) * r * 1.25, Math.sin(a) * r * 0.85];
+    at.push(p * cos - q * sin, 0.004, p * sin + q * cos);
+    tint.set(["#ffd58a", "#ffd58a", "#8fdcff", "#b7a6ff"][Math.floor(rnd() * 4)]).multiplyScalar(Math.max(0.12, 0.8 - r * 0.62));
+    ink.push(tint.r, tint.g, tint.b);
+  }
+  const dots = own(new T.BufferGeometry());
+  dots.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+  dots.setAttribute("color", new T.Float32BufferAttribute(ink, 3));
+  const lights = new T.Points(dots, own(new T.PointsMaterial({ size: 0.024, map: round([[0, "#fff"], [0.4, "rgba(255,255,255,.7)"], [1, "rgba(255,255,255,0)"]]), vertexColors: true, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending })));
+  lights.renderOrder = 58;
+  blocks.renderOrder = 60;
+  trims.renderOrder = 61;
+  group.add(spill, lights, blocks, trims);
   return {
     group,
-    glow(t: number) {
-      rim.opacity = 0.75 + Math.sin(t * 2.2) * 0.25;
-      halo.opacity = 0.13 + Math.sin(t * 1.3) * 0.05;
-      const next = Math.floor(t * 5) % lots.length;
-      if (next === on) return;
-      /* One roof at a time brightens, so the skyline twinkles. */
-      if (on >= 0) caps.setColorAt(on, lots[on].c);
-      caps.setColorAt(next, tint.set("#ffffff"));
-      on = next;
-      if (caps.instanceColor) caps.instanceColor.needsUpdate = true;
+    lift(on: boolean) {
+      spill.material.opacity = on ? 1 : 0.72;
     },
   };
 }
