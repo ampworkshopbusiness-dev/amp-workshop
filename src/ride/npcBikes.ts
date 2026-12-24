@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { BuildChoices } from "../lib/buildModel";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
+import { FORK_UP, STEM } from "../components/labs/ultraBee";
 
 type Three = typeof import("three");
 
@@ -10,9 +11,16 @@ export interface FleetBike {
   paint?: number;
 }
 
+/** How a bike is sitting: bars in radians (left positive), nose down in radians, springs squashed in metres. */
+export interface BikeSet {
+  bars: number;
+  dive: number;
+  sag: number;
+}
+
 export interface BikeFleet {
   /** Put copy `slot` of bike `design` somewhere. `spin` is the wheel angle. Null parks it. */
-  place(design: number, slot: number, at: THREE.Matrix4 | null, spin?: number): void;
+  place(design: number, slot: number, at: THREE.Matrix4 | null, spin?: number, set?: BikeSet): void;
   /** Push this frame's positions to the graphics card. */
   commit(): void;
   /** Share of their color the bikes keep, 0 to 1: less after dark. */
@@ -22,13 +30,13 @@ export interface BikeFleet {
   dispose(): void;
 }
 
-type Role = "body" | "front" | "rear";
+type Role = "body" | "steer" | "front" | "rear";
 /** Parts too small to see from the player's seat. */
 const SKIP = /bolt|nut$|pads|cable|connectors|mount|display|bulb|shunt/;
 
 /**
  * Riderless bikes for the computer. Each design is the build lab's own model with its own
- * parts, folded down to a body and two wheels, so a whole field costs a few draws per bike.
+ * parts, folded down to a body, a front end that steers and two wheels, so a whole field costs a few draws per bike.
  * Dense parts are thinned to `grain` metres: nobody rides close enough to a car-length-away bike
  * to count the facets on its motor.
  */
@@ -41,6 +49,8 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
   const draws: Draw[][] = bikes.map(() => []);
   /* Each design rolls on its own wheel size. */
   const axles = bikes.map(() => ({ front: new T.Vector3(0.635, 0.3175, 0), rear: new T.Vector3(-0.635, 0.3175, 0) }));
+  /* The steering stem of each: a point on it, and its direction. */
+  const stems = bikes.map(() => ({ at: new T.Vector3(...STEM, 0), up: new T.Vector3(...FORK_UP, 0).normalize() }));
   const off = new T.Matrix4().makeScale(0, 0, 0);
 
   const mats = new Set<THREE.Material>();
@@ -63,13 +73,15 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
   let shade = 1;
   const fold = (built: ReturnType<typeof buildBikeModel>, design: number) => {
     built.root.updateMatrixWorld(true);
-    const inv = { body: new T.Matrix4(), front: new T.Matrix4(), rear: new T.Matrix4() };
+    const inv = { body: new T.Matrix4(), steer: new T.Matrix4(), front: new T.Matrix4(), rear: new T.Matrix4() };
     for (const [role, wheel] of [["front", built.frontWheel], ["rear", built.rearWheel]] as const) {
       const hub = axles[design][role].setFromMatrixPosition(wheel.matrixWorld);
       inv[role].makeTranslation(-hub.x, -hub.y, -hub.z);
     }
+    stems[design].at.set(...STEM, 0).applyMatrix4(built.root.matrixWorld);
     const plain: Record<Role, { p: number[]; n: number[]; c: number[]; i: number[] }> = {
       body: { p: [], n: [], c: [], i: [] },
+      steer: { p: [], n: [], c: [], i: [] },
       front: { p: [], n: [], c: [], i: [] },
       rear: { p: [], n: [], c: [], i: [] },
     };
@@ -82,6 +94,7 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
         if (!q.visible) return null;
         if (q === built.frontWheel) role = "front";
         if (q === built.rearWheel) role = "rear";
+        if (q === built.frontSteer && role === "body") role = "steer";
       }
       return role;
     };
@@ -183,7 +196,7 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
     link.dispose();
     const skin = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
     owned.push(skin);
-    for (const role of ["body", "front", "rear"] as const) {
+    for (const role of ["body", "steer", "front", "rear"] as const) {
       const d = plain[role];
       if (!d.p.length) continue;
       const g = new T.BufferGeometry();
@@ -211,6 +224,9 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
 
   const turn = new T.Matrix4();
   const m = new T.Matrix4();
+  const steered = new T.Matrix4();
+  const sprung = new T.Matrix4();
+  const quat = new T.Quaternion();
   /* Copies placed since the last commit. Parked ones after them are not drawn at all. */
   const used = bikes.map(() => 0);
   return {
@@ -219,14 +235,25 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       shade = k;
       for (const [m, c] of own) m.color.copy(c).multiplyScalar(k);
     },
-    place(design, slot, at, spin = 0) {
+    place(design, slot, at, spin = 0, set) {
+      /* The frame moves on its springs while the wheels stay on the ground, and the front end turns on the stem. */
+      sprung.identity();
+      steered.identity();
+      if (set) {
+        const { at: stem, up } = stems[design];
+        sprung.makeRotationZ(-set.dive).setPosition(0, -set.sag, 0);
+        steered.makeRotationFromQuaternion(quat.setFromAxisAngle(up, set.bars));
+        steered.setPosition(new T.Vector3().copy(stem).applyQuaternion(quat).negate().add(stem));
+      }
       if (at) used[design] = Math.max(used[design], slot + 1);
       for (const { mesh, role } of draws[design]) {
         if (!at) mesh.setMatrixAt(slot, off);
-        else if (role === "body") mesh.setMatrixAt(slot, at);
+        else if (role === "body") mesh.setMatrixAt(slot, m.multiplyMatrices(at, sprung));
+        else if (role === "steer") mesh.setMatrixAt(slot, m.multiplyMatrices(at, sprung).multiply(steered));
         else {
           const hub = axles[design][role];
           m.makeTranslation(hub.x, hub.y, hub.z).multiply(turn.makeRotationZ((spin * 0.3175) / hub.y));
+          if (role === "front") m.premultiply(steered);
           mesh.setMatrixAt(slot, m.premultiply(at));
         }
       }

@@ -39,33 +39,6 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
     if (repeat) tex.wrapS = tex.wrapT = T.RepeatWrapping;
     return tex;
   };
-  /** Speckled ground: many soft dabs over a base color, wrapped at the edges. */
-  const speckle = (base: string, dabs: [string, number, number, number][]) =>
-    paint(
-      512,
-      512,
-      (g) => {
-        g.fillStyle = base;
-        g.fillRect(0, 0, 512, 512);
-        for (const [color, count, min, max] of dabs) {
-          g.fillStyle = color;
-          for (let i = 0; i < count; i++) {
-            const x = rand() * 512;
-            const y = rand() * 512;
-            const r = min + rand() * (max - min);
-            for (const ox of [-512, 0, 512])
-              for (const oy of [-512, 0, 512]) {
-                if (x + ox < -r || x + ox > 512 + r || y + oy < -r || y + oy > 512 + r) continue;
-                g.beginPath();
-                g.ellipse(x + ox, y + oy, r, r * (0.5 + rand() * 0.5), rand() * 3, 0, 7);
-                g.fill();
-              }
-          }
-        }
-      },
-      true,
-    );
-
   /** A strip that follows the lap from s0 to s1 across the given offsets. */
   const strip = (stations: number[], offsets: number[], lift: number, scale: number, shade?: (s: number, d: number) => number) => {
     const pos: number[] = [];
@@ -198,7 +171,7 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
   };
 
   return {
-    root, rand, own, lambert, paint, speckle, strip, scatter, place, metal, buildGates, plantTrees, setSky, INNER,
+    root, rand, own, lambert, paint, strip, scatter, place, metal, buildGates, plantTrees, setSky, INNER,
     /** Nothing here moves once it is built. */
     settle() {
       root.updateMatrixWorld(true);

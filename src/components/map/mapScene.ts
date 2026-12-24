@@ -12,7 +12,9 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 import { MAP, PLAY_SPOTS, type LatLng, type PlaySpot } from "../../data/geo";
-import { LAP, pointAt } from "../../ride/course/layout";
+import { CIRCUIT } from "../../ride/circuit/layout";
+import { DIRT } from "../../ride/course/layout";
+import type { Track } from "../../ride/course/track";
 
 export interface MapData {
   q: number;
@@ -38,13 +40,14 @@ const PLAY_COLOR = "#45ff7d";
 /** The drop-off circle. Orange, so it never reads as a road. */
 const CURB_COLOR = "#ff8a3d";
 
-/** The lap is 130 m across in the game and a few miles across here. */
-const TRACK_MID = (() => {
-  const p = Array.from({ length: 80 }, (_, i) => pointAt((i / 80) * LAP));
+/** A made-up track's own lap, centered and scaled: a few hundred meters in the game, a couple of miles here. */
+const lapShape = (track: Track, across: number): [number, number][] => {
+  const p = Array.from({ length: 181 }, (_, i) => track.pointAt((i / 180) * track.LAP));
   const mid = (k: "x" | "z") => (Math.min(...p.map((q) => q[k])) + Math.max(...p.map((q) => q[k]))) / 2;
-  return { x: mid("x"), z: mid("z"), wide: Math.max(...p.map((q) => q.x)) - Math.min(...p.map((q) => q.x)) };
-})();
-const TRACK_SIZE = 0.3 / TRACK_MID.wide;
+  const size = across / (Math.max(...p.map((q) => q.x)) - Math.min(...p.map((q) => q.x)));
+  return p.map((q) => [(q.x - mid("x")) * size, (q.z - mid("z")) * size]);
+};
+const LAPS: Partial<Record<PlaySpot["map"], [number, number][]>> = { course: lapShape(DIRT, 0.19), circuit: lapShape(CIRCUIT, 0.21) };
 
 export const toUv = (p: LatLng): [number, number] => [(p.lon - MAP.west) / (MAP.east - MAP.west), (MAP.north - p.lat) / (MAP.north - MAP.south)];
 export const fromUv = (u: number, v: number): LatLng => ({ lon: MAP.west + u * (MAP.east - MAP.west), lat: MAP.north - v * (MAP.north - MAP.south) });
@@ -182,17 +185,11 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
       return [u + (Math.cos(a) * miles) / UNIT_MI / WX, v + (Math.sin(a) * miles) / UNIT_MI / WZ];
     });
   };
-  /* The rides, over the roads they follow. The dirt track is the game's own lap, drawn large enough to see. */
+  /* The rides, over the roads they follow. The made-up tracks are the game's own laps, drawn large enough to see. */
   const lit = new Map<PlaySpot["map"], LineMaterial[]>();
   for (const s of PLAY_SPOTS) {
-    const lap = () => {
-      const [u, v] = toUv(s.at);
-      return Array.from({ length: 121 }, (_, i): [number, number] => {
-        const p = pointAt((i / 120) * LAP);
-        return [u + (p.x - TRACK_MID.x) * TRACK_SIZE / WX, v + (p.z - TRACK_MID.z) * TRACK_SIZE / WZ];
-      });
-    };
-    const path = s.line ? s.line.map(toUv) : s.map === "course" ? lap() : null;
+    const [u, v] = toUv(s.at);
+    const path = s.line ? s.line.map(toUv) : LAPS[s.map]?.map(([x, z]): [number, number] => [u + x / WX, v + z / WZ]);
     if (path) lit.set(s.map, (s.line ? [drape([path], PLAY_COLOR, 12, 0.2), drape([path], PLAY_COLOR, 3, 1)] : [drape([path], PLAY_COLOR, 4, 0.14), drape([path], PLAY_COLOR, opts.small ? 1 : 1.3, 1)]).map((o) => o!.material as LineMaterial));
   }
   drape([ring(marks.base, marks.radiusMiles)], "#4aa8ff", 9, 0.2);

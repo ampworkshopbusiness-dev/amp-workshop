@@ -1,14 +1,17 @@
 import type { RideSpec, Tip, VerticalState } from "../rideModel";
 import { createVerticalState, stepTip, stepVertical } from "../rideModel";
-import { DIRT, SOLIDS } from "./layout";
+import { DIRT, EXTRAS, SOLIDS, SPLIT } from "./layout";
+import { BOOST, type Spot } from "./extras";
 import type { Track } from "./track";
 
 /**
  * The computer racers. No three.js here, so scripts/ride/check_course.ts can race them.
- * They ride the same ramps with the same vertical physics as the player, on a bike paced
- * from the player's own build, so any build gets a race.
+ * They ride the same ramps with the same vertical physics as the player. How quick a race is comes
+ * from the player's own build, so any build gets one; how each racer rides it comes from RIDERS.
  */
 export interface Rival {
+  /** Which of RIDERS this is. */
+  who: number;
   /** Metres since the line. Starts below zero on the grid. */
   s: number;
   /** Metres right of the centre line, and how fast that is changing. */
@@ -17,67 +20,151 @@ export interface Rival {
   speed: number;
   vert: VerticalState;
   tip: Tip;
+  /** Right is positive, for the lean and the bars. */
   lean: number;
-  /** Seconds left on the ground after a crash. */
+  leanRate: number;
+  bars: number;
+  /** The tail stepping out, radians. */
+  twist: number;
+  /** Nose down under the brakes, up on the throttle. */
+  dive: number;
+  /** How far the suspension is squashed, metres. */
+  sag: number;
+  sagRate: number;
+  /** Front wheel in the air. */
+  nose: number;
+  /** Shaking the bars after a scare, 0 to 1. */
+  shake: number;
+  /** Seconds left on the ground after a crash, and which side it is lying on. */
   down: number;
-  /** Where in the race this racer will slip up: crashes, and corners run wide. */
+  fall: number;
+  /** Seconds of push left from a boost pad. */
+  boost: number;
+  /** Late off the line by this much. */
+  react: number;
+  /** Keeps two racers from ever moving in step. */
+  phase: number;
+  /** Where in the race this racer will slip up or show off. */
   crashAt: number[];
   wideAt: number[];
+  wheelieAt: number[];
   /** How far the race is, and its time once there. */
   goal: number;
   finish: number | null;
 }
 
-interface Pace {
-  /** Share of the player's top speed, and corner nerve. */
+interface Rider {
+  /** Top speed and pull of this bike, against the player's. */
   top: number;
+  torque: number;
+  /** Corner speed, and how late the brakes go on. 1 is sensible. */
   nerve: number;
-  /** Side of the track they like. */
+  late: number;
+  /** Side of the track they like, and how far they drift about on it. */
   line: number;
+  wander: number;
+  /** Chance per lap of a crash, and of each missed corner. */
+  crash: number;
+  wide: number;
+  /** Wheelies per lap. */
+  show: number;
+  /** Moves over in front of whoever is right behind. */
+  blocks?: boolean;
 }
 
-const PACES: Pace[] = [
-  { top: 1.01, nerve: 1.14, line: 0.4 },
-  { top: 0.985, nerve: 1.06, line: -1.2 },
-  { top: 0.96, nerve: 1.0, line: 1.6 },
-  { top: 0.925, nerve: 0.94, line: -2.2 },
+/**
+ * Six riders in the order of `npcBuilds`, so the bike you see is the bike you race: big motors pull,
+ * small ones corner. Four are drawn for each race.
+ */
+export const RIDERS: Rider[] = [
+  /* Guards the inside and never gives up a place for free. */
+  { top: 0.99, torque: 1.08, nerve: 0.99, late: 1.0, line: 0.6, wander: 0.2, crash: 0.15, wide: 0.15, show: 0.3, blocks: true },
+  /* Brakes last of all, and sometimes too late. */
+  { top: 1.0, torque: 1.0, nerve: 1.06, late: 1.4, line: -1.2, wander: 0.4, crash: 0.3, wide: 0.5, show: 0.6 },
+  /* Smooth and careful: gives little away and hardly ever falls. */
+  { top: 0.97, torque: 0.94, nerve: 1.09, late: 0.85, line: 1.5, wander: 0.1, crash: 0.05, wide: 0.08, show: 0 },
+  /* The light bike: slow on the straights, very quick in the corners. */
+  { top: 0.92, torque: 1.12, nerve: 1.12, late: 1.15, line: -2.1, wander: 0.3, crash: 0.15, wide: 0.2, show: 0.5 },
+  /* The big motor: gone on the straights, a handful everywhere else. */
+  { top: 1.08, torque: 1.35, nerve: 0.95, late: 0.86, line: 0.2, wander: 0.3, crash: 0.25, wide: 0.25, show: 2 },
+  /* All or nothing. */
+  { top: 1.03, torque: 1.12, nerve: 1.12, late: 1.25, line: 2.2, wander: 0.8, crash: 0.7, wide: 0.6, show: 1.4 },
 ];
-export const RIVALS = PACES.length;
+export const RIVALS = 4;
 /** Places on the grid, all level with the rider. Drawn at random each race. */
 const GRID: [number, number][] = [[-3, 2.4], [-3, -2.4], [-3, 4.7], [-3, -4.7]];
 
 const drums = SOLIDS.filter((o) => o.kind === "drum").map((o) => DIRT.locate(o.x, o.z));
 
-/** A fresh field. Everyone makes mistakes: about half of them go down once a lap. */
+const shuffled = <V,>(list: V[], random: () => number): V[] => {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+/** A fresh field: four of the six riders, each with their own mistakes waiting for them. */
 export function createRivals(random: () => number = Math.random, laps = 1, track: Track = DIRT): Rival[] {
   const { LAP, heightOn } = track;
   const mod = (s: number) => ((s % LAP) + LAP) % LAP;
-  const grid = [...GRID];
-  for (let i = grid.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [grid[i], grid[j]] = [grid[j], grid[i]];
-  }
-  return PACES.map((_, i) => ({
-    down: 0,
-    crashAt: Array.from({ length: laps }, (_, k) => (random() < 0.5 ? k * LAP + 90 + random() * (LAP - 260) : -1)).filter((s) => s > 0),
-    wideAt: Array.from({ length: laps }, (_, k) => [LAP * (k + 0.1 + random() * 0.35), LAP * (k + 0.5 + random() * 0.4)]).flat(),
-    goal: LAP * laps,
-    s: grid[i][0],
-    d: grid[i][1],
-    vd: 0,
-    speed: 0,
-    vert: createVerticalState(heightOn(mod(grid[i][0]), grid[i][1])),
-    tip: { angle: 0, rate: 0 },
-    lean: 0,
-    finish: null,
-  }));
+  const grid = shuffled(GRID, random);
+  const each = <V,>(make: (lap: number) => V[]) => Array.from({ length: laps }, (_, k) => make(k)).flat();
+  return shuffled(RIDERS.map((_, i) => i), random).slice(0, RIVALS).map((who, i) => {
+    const me = RIDERS[who];
+    return {
+      who,
+      down: 0,
+      fall: 1,
+      crashAt: each((k) => (random() < me.crash ? [k * LAP + 90 + random() * (LAP - 260)] : [])),
+      wideAt: each((k) => [0.1 + random() * 0.35, 0.5 + random() * 0.4].filter(() => random() < me.wide).map((q) => LAP * (k + q))),
+      wheelieAt: each((k) => Array.from({ length: Math.floor(me.show + random()) }, () => LAP * (k + random()))).sort((a, b) => a - b),
+      goal: LAP * laps,
+      s: grid[i][0],
+      d: grid[i][1],
+      vd: 0,
+      speed: 0,
+      vert: createVerticalState(heightOn(mod(grid[i][0]), grid[i][1])),
+      tip: { angle: 0, rate: 0 },
+      lean: 0,
+      leanRate: 0,
+      bars: 0,
+      twist: 0,
+      dive: 0,
+      sag: 0,
+      sagRate: 0,
+      nose: 0,
+      shake: 0,
+      boost: 0,
+      react: 0.05 + random() * 0.4,
+      phase: random() * 50,
+      finish: null,
+    };
+  });
 }
 
+/** Seconds from hitting the ground to riding again. The last part is getting back up. */
+const DOWN_S = 3;
+const UP_S = 1.1;
 /** Knock a racer over: a hard hit, or a mistake of its own. */
-export function knockDown(r: Rival): void {
+function knockDown(r: Rival): void {
   if (r.down > 0 || r.finish !== null) return;
-  r.down = 2.8;
-  r.vd = Math.sign(r.d || 1) * 0.8;
+  r.down = DOWN_S;
+  /* The bike falls the way it was leaning and slides off the other way. */
+  r.fall = Math.sign(r.lean || r.d || 1);
+  r.vd = -r.fall * Math.min(2.4, 0.5 + r.speed * 0.1);
+  r.nose = 0;
+}
+
+/** What a replay notes about each racer, in this order. */
+export const NOTED = ["s", "d", "vd", "speed", "lean", "bars", "twist", "dive", "sag", "nose"] as const;
+export const noteRival = (r: Rival): number[] => [...NOTED.map((k) => r[k]), r.vert.y, r.tip.angle];
+export function readRival(r: Rival, from: number[], i: number): void {
+  const n = NOTED.length + 2;
+  NOTED.forEach((k, j) => (r[k] = from[i * n + j]));
+  r.vert.y = from[i * n + n - 2];
+  r.tip.angle = from[i * n + n - 1];
 }
 
 export interface PlayerSpot {
@@ -87,55 +174,83 @@ export interface PlayerSpot {
 }
 
 /** One step for the whole field. `time` is the race clock. */
-export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number, track: Track = DIRT): void {
+export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number, track: Track = DIRT, pads: Spot[] = []): void {
+  if (dt <= 0) return;
   const { LAP, SEGMENTS, HALF_WIDTH, heightOn } = track;
   const mod = (s: number) => ((s % LAP) + LAP) % LAP;
   const segAt = (s: number) => SEGMENTS.find((g) => s >= g.s0 && s <= g.s0 + g.len) ?? SEGMENTS[0];
+  const ease = (rate: number) => Math.min(1, dt * rate);
   /* On asphalt the tires set the corner speed and the brakes are stronger, so they look further ahead. */
   const grip = track.side ? track.side * (spec.tread?.dry.turn ?? 1) : 0;
-  const [sight, brakes] = grip ? [Math.max(24, (player.speed + 20) * 3), 6.2] : [24, 5];
   field.forEach((r, i) => {
-    const pace = PACES[i];
+    const me = RIDERS[r.who];
+    const brakes = (grip ? 6.2 : 5) * me.late;
+    const sight = grip ? Math.max(24, (player.speed + 20) * 3) : 24;
+    const was = { speed: r.speed, vd: r.vd };
+    /* The suspension is a spring: landings and bumps squash it, and it settles again. */
+    r.sagRate += (-r.sag * 170 - r.sagRate * 15) * dt;
+    r.sag = Math.max(-0.03, Math.min(0.1, r.sag + r.sagRate * dt));
+    r.shake = Math.max(0, r.shake - dt * 1.1);
+    r.boost = Math.max(0, r.boost - dt);
     if (r.crashAt.length && r.s > r.crashAt[0] && r.vert.grounded && r.speed > 6) {
       r.crashAt.shift();
       knockDown(r);
     }
     if (r.down > 0) {
-      /* On its side and sliding, then picked up and away again. */
+      /* On its side and sliding round, then hauled up again, and away with a wobble. */
       r.down = Math.max(0, r.down - dt);
-      r.speed = Math.max(0, r.speed - 9 * dt);
+      const up = r.down < UP_S;
+      r.speed = Math.max(0, r.speed - 8 * dt);
       r.s += r.speed * dt;
       r.d = Math.min(HALF_WIDTH - 0.6, Math.max(0.6 - HALF_WIDTH, r.d + r.vd * dt * Math.min(1, r.speed / 5)));
       r.vert = stepVertical(r.vert, heightOn(mod(r.s), r.d), dt, r.speed, 0).state;
-      const lying = r.down > 0.6 ? 1.3 * Math.sign(r.vd || 1) : 0;
-      r.lean += (lying - r.lean) * Math.min(1, dt * 7);
+      r.lean += ((up ? Math.sin(r.down * 9) * 0.1 * r.down : 1.34 * r.fall) - r.lean) * ease(up ? 3.4 : 8);
+      r.leanRate = 0;
+      r.twist += up ? -r.twist * ease(3.6) : r.fall * 0.35 * r.speed * dt;
+      r.bars += ((up ? 0 : r.fall * 0.5) - r.bars) * ease(6);
+      r.dive -= r.dive * ease(6);
+      r.nose -= r.nose * ease(10);
       r.tip = { angle: r.tip.angle * Math.max(0, 1 - dt * 8), rate: 0 };
+      if (r.down === 0) r.shake = 0.8;
       return;
     }
     /* Gentle rubber band: enough to keep a race together, too little to hand one over. */
     const gap = player.s - r.s;
     const band = r.finish === null ? Math.min(1.05, Math.max(0.93, 1 + gap * 0.0009)) : 0.6;
-    let limit = Math.max(6, spec.topSpeedMps * pace.top * band);
+    const pushed = r.boost > 0 ? BOOST.top : 1;
+    const top = Math.max(6, spec.topSpeedMps * me.top * band * pushed);
+    /* A missed braking point: in too hot, out to the edge and onto the rough, then gathering it up. */
+    const slip = r.wideAt.find((w) => r.s > w && r.s < w + 34);
+    const late = slip !== undefined && r.s < slip + 14;
+    let limit = top;
     for (let u = 0; u < sight; u += grip ? 4 : 2) {
       const g = segAt(mod(r.s + u));
       if (!g.r) continue;
       const radius = Math.max(5, Math.abs(g.r) - Math.sign(g.r) * r.d);
-      const corner = grip ? Math.sqrt(grip * 0.74 * radius) : radius * 1.12;
-      limit = Math.min(limit, Math.sqrt((corner * pace.nerve) ** 2 + 2 * brakes * Math.max(0, u - 2)));
+      const corner = (grip ? Math.sqrt(grip * 0.74 * radius) : radius * 1.12) * me.nerve * (late ? 1.16 : 1);
+      limit = Math.min(limit, Math.sqrt(corner ** 2 + 2 * brakes * Math.max(0, u - 2)));
     }
-    const ratio = Math.min(1, r.speed / Math.max(6, spec.topSpeedMps * 1.06));
+    if (slip !== undefined && !late) limit *= 0.8;
+    if (time < r.react) limit = 0;
+    const ratio = Math.min(1, r.speed / Math.max(6, top * 1.03));
     if (r.vert.grounded) {
-      r.speed += r.speed < limit ? spec.accelMps2 * (1 - ratio ** 4) * dt : -Math.min((grip ? 8 : 6) * dt, r.speed - limit);
+      r.speed += r.speed < limit ? spec.accelMps2 * me.torque * (pushed > 1 ? BOOST.pull : 1) * (1 - ratio ** 4) * dt : -Math.min(Math.max(grip ? 8 : 6, brakes * 1.15) * dt, r.speed - limit);
     }
 
-    /* Where to be: inside for the next corner, else the favorite line. */
+    /* Where to be: inside for the next corner, else the favorite line, never quite the same twice. */
     const next = segAt(mod(r.s + 9 + r.speed * 0.5));
-    let want = next.r ? Math.sign(next.r) * (2.4 + pace.line * 0.25) : pace.line;
-    /* A missed braking point: out to the edge of the track, and slower for it. */
-    if (r.wideAt.some((w) => r.s > w && r.s < w + 26)) {
-      want = next.r ? -Math.sign(next.r) * (HALF_WIDTH - 1.2) : want;
-      r.speed = Math.min(r.speed, limit * 0.86);
+    let want = (next.r ? Math.sign(next.r) * (2.4 + me.line * 0.25) : me.line) + Math.sin(time * 0.6 + r.phase) * me.wander;
+    let edge = HALF_WIDTH - 1;
+    if (slip !== undefined) {
+      const turn = next.r || segAt(mod(r.s)).r;
+      if (turn) want = -Math.sign(turn) * (HALF_WIDTH + (grip ? 1.6 : -1));
+      if (grip) edge = HALF_WIDTH + 1.8;
     }
+    const pad = pads.find((p) => p.s - mod(r.s) > -1 && p.s - mod(r.s) < 26 && me.late >= 1);
+    if (pad && slip === undefined) want = pad.d;
+    for (const p of pads) if (Math.abs(mod(r.s) - p.s) < 1.8 && Math.abs(r.d - p.d) < 1.3 && r.vert.grounded) r.boost = BOOST.secs;
+    /* Guarding: across in front of a rider who is right behind on a straight. */
+    if (me.blocks && !next.r && gap < -1.8 && gap > -9 && Math.abs(player.d - r.d) < 4) want = player.d;
     for (const o of track === DIRT ? drums : []) {
       const ahead = o.s - mod(r.s);
       if (ahead > -1 && ahead < 15 && Math.abs(want - o.d) < 1.5) want = o.d + (r.d >= o.d ? 1.6 : -1.6);
@@ -154,12 +269,25 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
       if (Math.abs(q.s - r.s) > 1.9 || Math.abs(side) > 1.15) continue;
       const away = side === 0 ? (i % 2 ? 1 : -1) : Math.sign(side);
       want = q.d + away * 1.6;
-      r.d += away * (1.15 - Math.abs(side)) * Math.min(1, dt * 5);
+      r.d += away * (1.15 - Math.abs(side)) * ease(5);
     }
-    want = Math.min(HALF_WIDTH - 1, Math.max(1 - HALF_WIDTH, want));
+    want = Math.min(edge, Math.max(-edge, want));
+    /* Where the track splits a racer takes one side of it and stays there. */
+    const at = mod(r.s);
+    const split = track === DIRT && at > SPLIT.s0 - 24 && at < SPLIT.s1 + 1;
+    const high = r.d < SPLIT.d;
+    if (split) want = high ? Math.min(want, SPLIT.d - 1.4) : Math.max(want, SPLIT.d + 1.2);
+    for (const m of track === DIRT ? EXTRAS.mud : []) {
+      if (at > m.s - 18 && at < m.s + m.len && Math.abs(want - m.d) < m.half + 0.3 && !(split && high)) want = m.d - Math.sign(m.d) * (m.half + 0.5);
+      if (at > m.s && at < m.s + m.len && Math.abs(r.d - m.d) < m.half && r.vert.grounded && r.speed > 5) r.speed -= 3 * dt;
+    }
     const reach = Math.min(3.4, r.speed * 0.4);
     const vd = r.vert.grounded ? Math.max(-reach, Math.min(reach, (want - r.d) * 1.5)) : r.vd;
-    r.vd += (vd - r.vd) * Math.min(1, dt * 5);
+    r.vd += (vd - r.vd) * ease(4);
+    if (split && at > SPLIT.s0 - 1 && (high ? r.d + r.vd * dt > SPLIT.d - 0.5 : r.d + r.vd * dt < SPLIT.d + 0.5)) {
+      r.d = SPLIT.d + (high ? -0.5 : 0.5);
+      r.vd = 0;
+    }
 
     const radiusHere = segAt(mod(r.s)).r;
     /* Closer to the inside of a turn, the same speed covers more of the lap. */
@@ -167,23 +295,50 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     const slices = Math.max(1, Math.round(dt * 240));
     const h = dt / slices;
     let last = heightOn(mod(r.s), r.d);
+    let landing = 0;
     for (let k = 0; k < slices; k++) {
       r.s += r.speed * stretch * h;
       r.d += r.vd * h;
       const ground = heightOn(mod(r.s), r.d);
-      r.vert = stepVertical(r.vert, ground, h, r.speed, (ground - last) / h).state;
+      const step = stepVertical(r.vert, ground, h, r.speed, (ground - last) / h);
+      r.vert = step.state;
+      landing = Math.max(landing, step.landing);
       last = ground;
+    }
+    if (landing > 0.5) {
+      r.sagRate += Math.min(2.2, landing * 0.3);
+      if (landing > 4) r.shake = Math.max(r.shake, Math.min(0.7, landing * 0.08));
     }
     if (r.vert.grounded) {
       const slope = Math.atan2(heightOn(mod(r.s + 0.6), r.d) - heightOn(mod(r.s - 0.6), r.d), 1.2);
-      const angle = r.tip.angle + (Math.max(-0.6, Math.min(0.6, slope)) - r.tip.angle) * Math.min(1, dt * 16);
+      const angle = r.tip.angle + (Math.max(-0.6, Math.min(0.6, slope)) - r.tip.angle) * ease(16);
       r.tip = { angle, rate: Math.max(-1.5, Math.min(1.5, (angle - r.tip.angle) / Math.max(dt, 1e-3))) };
     } else {
       r.tip = stepTip(r.tip, 0.5, 0, r.vert.vy, r.speed, dt);
     }
-    const most = grip ? 0.85 : 0.6;
-    const lean = (radiusHere ? -(r.speed ** 2) / (radiusHere * (grip ? 14 : 34)) : 0) - r.vd * 0.09;
-    r.lean += (Math.max(-most, Math.min(most, lean)) - r.lean) * Math.min(1, dt * 6);
+
+    /* The lean holds up the turn it is really riding: the bend, begun a little early, plus any move across
+       the track. It has weight, so it rolls in and out instead of switching. */
+    const bend = (s: number) => ((q) => (q ? 1 / (q - Math.sign(q) * Math.min(Math.abs(q) * 0.5, Math.sign(q) * r.d)) : 0))(segAt(mod(s)).r);
+    const curve = (bend(r.s) + bend(r.s + r.speed * 0.18) + bend(r.s + r.speed * 0.36)) / 3;
+    const across = r.speed ** 2 * curve + ((r.vd - was.vd) / dt) * 0.8;
+    const most = grip ? 0.87 : 0.62;
+    const lean = Math.max(-most, Math.min(most, Math.atan(across / 9.8))) * Math.min(1, r.speed / 4);
+    r.leanRate += ((lean - r.lean) * 46 - r.leanRate * 12.5) * dt;
+    r.lean += r.leanRate * dt;
+    /* Bars: into the bend by the wheelbase, a push the other way to tip in, and a shake after a scare. */
+    const bars = Math.atan(1.27 * curve) * 1.6 - r.leanRate * 0.055 - r.twist * 0.7 + Math.sin(time * 34 + r.phase) * 0.14 * r.shake;
+    r.bars += (Math.max(-0.55, Math.min(0.55, bars)) - r.bars) * ease(14);
+    /* The tail steps out when a corner goes wrong, and on dirt whenever it is ridden hard. */
+    const loose = (slip !== undefined ? 0.34 : grip ? 0.03 : 0.13) * me.late;
+    r.twist += (Math.sign(curve) * Math.min(1, Math.abs(across) / 9) * loose - r.twist) * ease(5);
+    const pull = (r.speed - was.speed) / dt;
+    r.dive += (Math.max(-0.035, Math.min(0.06, -pull * 0.0075)) - r.dive) * ease(7);
+    /* Showing off: the front comes up, hangs there and drops back on its springs. */
+    const showing = r.wheelieAt.some((w) => r.s > w && r.s < w + 9 + r.speed * 1.1) && !curve && r.vert.grounded && r.speed > 3 && r.speed <= limit;
+    const nose = showing ? 0.42 + Math.sin(time * 3 + r.phase) * 0.07 : 0;
+    if (!showing && was.speed && r.nose > 0.03 && r.nose - r.nose * ease(5) <= 0.03) r.sagRate += 0.7;
+    r.nose += (nose - r.nose) * ease(showing ? 3.2 : 5);
     if (r.finish === null && r.s >= r.goal) r.finish = time;
   });
 }
