@@ -1,8 +1,11 @@
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, SurfaceKind } from "../city/layout";
+import { createExtraMeshes } from "../course/extraMeshes";
+import { dressTrack, fringe } from "../course/dressing";
+import { asphaltTile, grassTile, gravelTile } from "../course/ground";
 import { createTrackKit } from "../course/trackKit";
 import type { CourseWorld } from "../course/world";
-import { CIRCUIT, CORNERS, GRAVEL, PIT, PIT_WALL, SOLIDS, STAND, clearOfTrack, hitsBuilding } from "./layout";
+import { CIRCUIT, CORNERS, EXTRAS, GRAVEL, PIT, PIT_WALL, SOLIDS, STAND, clearOfTrack, hitsBuilding } from "./layout";
 
 type Three = typeof import("three");
 const { LAP, HALF_WIDTH: H, START, BOUNDS, pointAt, courseHeight, onTrack, locate } = CIRCUIT;
@@ -10,7 +13,7 @@ const { LAP, HALF_WIDTH: H, START, BOUNDS, pointAt, courseHeight, onTrack, locat
 /** The race circuit: asphalt, kerbs, gravel traps, pits, a grandstand and a start gantry with lights. */
 export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent: number }): CourseWorld {
   const kit = createTrackKit(T, scene, CIRCUIT, opts.accent);
-  const { root, rand, own, lambert, paint, speckle, strip, scatter, place, metal, INNER } = kit;
+  const { root, rand, own, lambert, paint, strip, scatter, place, metal, INNER } = kit;
   const basic = (color: number, extra: THREE.MeshBasicMaterialParameters = {}) => own(new T.MeshBasicMaterial({ color, ...extra }));
   const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], x = 0, y = 0, z = 0, to: THREE.Object3D = root) => {
     const m = new T.Mesh(geo, mat);
@@ -21,12 +24,7 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
   const boxOf = (w: number, h: number, d: number) => own(new T.BoxGeometry(w, h, d));
 
   /* ------------------------------------------------------------- ground */
-  const grassTex = speckle("#4f7a3c", [
-    ["rgba(36,64,28,0.22)", 90, 18, 60],
-    ["rgba(134,164,82,0.18)", 80, 14, 46],
-    ["rgba(28,52,20,0.5)", 1500, 0.8, 2.4],
-    ["rgba(146,178,88,0.42)", 1200, 0.7, 2],
-  ]);
+  const grassTex = grassTile(kit, false);
   const ground = mesh(own(new T.PlaneGeometry(1300, 1300, 70, 70)), lambert(0xffffff, { map: grassTex }));
   {
     const p = ground.geometry.attributes.position;
@@ -44,12 +42,7 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
   }
 
   /* ------------------------------------------------------------- the track */
-  const asphaltTex = speckle("#55595f", [
-    ["rgba(30,32,36,0.035)", 60, 40, 90],
-    ["rgba(120,124,130,0.03)", 60, 40, 90],
-    ["rgba(24,26,30,0.5)", 2600, 0.6, 1.7],
-    ["rgba(150,154,160,0.4)", 1900, 0.5, 1.4],
-  ]);
+  const asphaltTex = asphaltTile(kit);
   const every = (from: number, to: number, step: number) => {
     const n = Math.max(1, Math.ceil((to - from) / step));
     return Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
@@ -85,11 +78,7 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
     g.fillRect(0, 0, 8, 64);
   }, true);
   const kerbMat = lambert(0xffffff, { map: kerbTex });
-  const gravelTex = speckle("#c3a878", [
-    ["rgba(140,112,70,0.2)", 80, 16, 50],
-    ["rgba(120,98,64,0.6)", 2000, 0.8, 2.6],
-    ["rgba(236,220,186,0.6)", 1600, 0.8, 2.4],
-  ]);
+  const gravelTex = gravelTile(kit);
   const gravelMat = lambert(0xffffff, { map: gravelTex });
   for (const q of CORNERS) {
     const inside = Math.sign(q.r);
@@ -322,6 +311,43 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
     floods.push(l);
   }
   kit.plantTrees(300, () => false);
+  const extras = createExtraMeshes(T, kit, CIRCUIT, EXTRAS);
+  fringe(T, kit, CIRCUIT, H + 1.7, H + 2.5, [84, 108]);
+  const dressed = dressTrack(T, kit, CIRCUIT, {
+    bridge: CIRCUIT.at("flat") + 66,
+    screen: { s: CIRCUIT.at("link") + 24, d: H + 14 },
+    taken: (x, z, r) => hitsBuilding(x, z, r + 6) || SOLIDS.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r + 0.6) || masts.some((o) => Math.hypot(o.x - x, o.z - z) < r + 1),
+    count: 46,
+  });
+  /* Tire marks into every braking zone, and painted run-off on the way out. */
+  {
+    const marks = lambert(0x14161a, { transparent: true, opacity: 0.34, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
+    const stripes = paint(64, 64, (g) => {
+      g.fillStyle = "#eef1f4";
+      g.fillRect(0, 0, 64, 64);
+      g.fillStyle = "#1d57c9";
+      g.beginPath();
+      for (const x of [-64, 0]) [[x, 64], [x + 32, 64], [x + 96, 0], [x + 64, 0]].forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b)));
+      g.fill();
+    }, true);
+    const runOff = lambert(0xffffff, { map: stripes, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    CORNERS.forEach((q, i) => {
+      for (let k = 0; k < 4; k++) {
+        const long = 14 + rand() * 20;
+        const from = q.s0 - long - 2 + rand() * 6;
+        const d = lineAt(q.s0 - 10) + (rand() - 0.5) * 3.4;
+        const drift = (rand() - 0.5) * 0.8;
+        const geo = strip(every(from, from + long, 3), [d, d + 0.13], 0.02, 4);
+        const p = geo.attributes.position;
+        for (let j = 0; j < p.count; j++) p.setX(j, p.getX(j) + drift * Math.sin(j * 0.2));
+        root.add(new T.Mesh(geo, marks));
+      }
+      const out = -Math.sign(q.r);
+      if (i % 2) return;
+      const at = every(q.s0 + q.len + 2, q.s0 + q.len + 18, 2);
+      if (at.every((s) => ((p) => clearOfTrack(p.x, p.z, H + 4.4))(pointAt(s, out * (H + 5))))) mesh(strip(at, out < 0 ? [-H - 5, -H - 2] : [H + 2, H + 5], 0.028, 2.4), runOff);
+    });
+  }
 
   const setDaylight = (day: boolean, rain = false) => {
     const lit = kit.setSky(day, rain);
@@ -333,6 +359,7 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
   const obstacles: Obstacle[] = [
     ...SOLIDS.map((o): Obstacle => ({ x: o.x, z: o.z, r: o.r, h: o.h, kind: "prop" })),
     ...masts.map((o): Obstacle => ({ ...o, r: 0.3, h: 18, kind: "prop" })),
+    ...dressed,
   ];
   const box = { x1: BOUNDS.minX, z1: BOUNDS.minZ, x2: BOUNDS.maxX, z2: BOUNDS.maxZ };
   const none = { peds: 0, cyclists: 0, cars: 0 };
@@ -364,6 +391,7 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
     setDaylight,
     districtAt: () => "Circuit",
     setNextGate: setGate,
+    drawExtras: extras.update,
     setLights(left) {
       /* Three, two, one: the reds fill up, and all go out for the start. */
       const on = left <= 0 ? 0 : left >= 3 ? 1 : left === 2 ? 3 : 5;

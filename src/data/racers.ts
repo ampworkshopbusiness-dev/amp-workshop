@@ -71,4 +71,4 @@ const CIRCUIT_ACES: Record<string, number> = { Vortexx: 62.37, NightOwl404: 66.0
 export const circuitLap = (r: Racer): number => CIRCUIT_ACES[r.name] ?? Math.round((92 + Math.abs(r.time - 48) * 0.6) * 100) / 100;
 
 /** Paint for the five bikes that line up in the dirt race. */
-export const RACE_PAINT = [0xe03a2e, 0x2673e0, 0x1f9d55, 0xf08a1c, 0x8b46d6];
+export const RACE_PAINT = [0xe03a2e, 0x2673e0, 0x1f9d55, 0xf08a1c, 0x8b46d6, 0xe9c81f];

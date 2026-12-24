@@ -188,7 +188,7 @@ export function StateMap({
       const [x, y] = [spot[0] * w, spot[1] * h];
       const [ew, eh] = [el.offsetWidth, el.offsetHeight];
       const play = m.kind === "play";
-      const mid = m.kind === "town" ? 8 : play ? 22 : 0;
+      const mid = m.kind === "town" ? 8 : play ? 22 + (Number(m.drop) || 0) * mile : 0;
       const at: [number, number, number, number] = [x - ew / 2 - 3, y - eh / 2 + mid - 2, x + ew / 2 + 3, y + eh / 2 + mid + 2];
       /* San Jose keeps its name next to the skyline, which has none. */
       const must = key === "base" || key === "probe" || play || (key === "San Jose" && mile >= PLAY_FROM);
@@ -389,6 +389,7 @@ export function StateMap({
               data-lon={s.at.lon}
               data-kind="play"
               data-lean={s.lean ?? 0.5}
+              data-drop={s.drop}
               aria-expanded={offer === s}
               onPointerEnter={(e) => e.pointerType === "mouse" && show(s)}
               onPointerLeave={(e) => e.pointerType === "mouse" && fade()}

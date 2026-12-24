@@ -166,12 +166,12 @@ export const MAP = { west: -124.6, east: -114, south: 32.4, north: 42.1 };
 /**
  * The rides that can be started from the map, each where it belongs. Big Basin Way is the real road
  * (© OpenStreetMap contributors, thinned from public/ride/big-basin.bin) and the coast race is a real
- * stretch of Highway 1. The dirt track is made up, so it sits in the middle of the Santa Cruz
- * Mountains. The city stands beside San Jose, which it is styled on, and carries no name on the map,
+ * stretch of Highway 1. The dirt track and the race circuit are made up: one sits in the middle of the
+ * Santa Cruz Mountains, the other in the hills above Davenport. The city stands beside San Jose, which it is styled on, and carries no name on the map,
  * by the owner's choice.
  */
 export interface PlaySpot {
-  map: "city" | "mountain" | "drag" | "course";
+  map: "city" | "mountain" | "drag" | "course" | "circuit";
   at: LatLng;
   /** The road itself, for the two that follow one. */
   line?: LatLng[];
@@ -182,6 +182,8 @@ export interface PlaySpot {
   named: boolean;
   /** How much of the name hangs to the left of the spot, 0 to 1. Half unless it would meet another. */
   lean?: number;
+  /** Miles from the middle of the spot down to its name, for a track the name would cover. */
+  drop?: number;
 }
 const road = (points: [number, number][]): LatLng[] => points.map(([lat, lon]) => ({ lat, lon }));
 export const PLAY_SPOTS: PlaySpot[] = [
@@ -200,7 +202,8 @@ export const PLAY_SPOTS: PlaySpot[] = [
     named: true,
     lean: 0.62,
   },
-  { map: "course", at: { lat: 37.085, lon: -121.84 }, miles: 2, named: true, lean: 0.4 },
+  { map: "course", at: { lat: 37.085, lon: -121.84 }, miles: 1.6, named: true, lean: 0.4 },
+  { map: "circuit", at: { lat: 37.065, lon: -122.16 }, miles: 1.6, named: true, drop: 0.7 },
 ];
 
 /** Names on the map that are not towns. Positions are approximate centers. */

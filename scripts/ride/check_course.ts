@@ -11,7 +11,9 @@ import * as C from "../../src/ride/course/layout";
 import { newRun } from "../../src/ride/course/track";
 import { CIRCUIT, CORNERS, SOLIDS as CIRCUIT_SOLIDS, hitsBuilding } from "../../src/ride/circuit/layout";
 import { createRideState, createVerticalState, easeSteer, rideSpec, stepRide } from "../../src/ride/rideModel";
-import { createRivals, playerSpot, stepRivals } from "../../src/ride/course/rivals";
+import { RIDERS, createRivals, playerSpot, stepRivals } from "../../src/ride/course/rivals";
+import { BOOST, createExtras } from "../../src/ride/course/extras";
+import { EXTRAS as CIRCUIT_EXTRAS } from "../../src/ride/circuit/layout";
 import { driveCourse } from "../../src/ride/course/physics";
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -199,5 +201,49 @@ for (const laps of [2, 3, 5]) {
   const hair = lapOf(80, "knobby", 1.9);
   console.log(`circuit flat out past the grip: ${hair.time.toFixed(1)} s, ${hair.off.toFixed(1)} s off the track`);
   if (hair.off < 1) fail("a corner taken far too fast does not run wide");
+}
+/* The six riders: every one finishes, they lean into the turn they are riding, and no two ride alike. */
+for (const [name, track, set, spec] of [
+  ["dirt", C.DIRT, C.EXTRAS, base],
+  ["circuit", CIRCUIT, CIRCUIT_EXTRAS, { ...base, topSpeedMph: 62, topSpeedMps: 27.7, accelMps2: 6 }],
+] as const) {
+  const times = RIDERS.map(() => [] as number[]);
+  const falls = RIDERS.map(() => 0);
+  const lean = [0, 0];
+  let seed = 7;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  for (let race = 0; race < 45; race++) {
+    const field = createRivals(random, 1, track);
+    for (let t = 0; t < 400 && field.some((r) => r.finish === null); t += 1 / 60) {
+      const was = field.map((r) => r.down);
+      const s = field.reduce((n, r) => n + r.s, 0) / field.length;
+      stepRivals(field, spec, { s, d: 40, speed: 0 }, t, 1 / 60, track, set.pads);
+      field.forEach((r, i) => {
+        if (r.down > was[i]) falls[r.who]++;
+        const at = ((r.s % track.LAP) + track.LAP) % track.LAP;
+        const g = track.SEGMENTS.find((q) => at > q.s0 + q.len * 0.45 && at < q.s0 + q.len * 0.7);
+        if (g?.r && !r.down && r.speed > 6 && r.finish === null) lean[Math.sign(r.lean) === Math.sign(g.r) ? 0 : 1]++;
+        if (![r.s, r.d, r.lean, r.bars, r.sag, r.vert.y].every(Number.isFinite) || Math.abs(r.d) > track.HALF_WIDTH + 2) fail(`${name}: a racer is lost at d=${r.d}`);
+        if (track === C.DIRT && at > C.SPLIT.s0 && at < C.SPLIT.s1 && r.vert.vy > 9) fail(`${name}: a racer was thrown up the side of the split`);
+      });
+    }
+    for (const r of field) times[r.who].push(r.finish ?? Infinity);
+  }
+  const mean = times.map((q) => q.reduce((n, x) => n + x, 0) / q.length);
+  console.log(`${name} racers: average ${mean.map((t) => t.toFixed(1)).join(" ")} s, falls a race ${falls.map((n, i) => (n / times[i].length).toFixed(2)).join(" ")}, leaning in ${((lean[0] / (lean[0] + lean[1])) * 100).toFixed(1)}%`);
+  if (mean.some((t) => !Number.isFinite(t))) fail(`${name}: a racer did not finish`);
+  if (Math.max(...mean) > Math.min(...mean) * 1.14) fail(`${name}: the riders are too far apart to race each other`);
+  if (lean[1] > lean[0] * 0.03) fail(`${name}: racers lean the wrong way`);
+  /* Everything to ride for is on the track, reachable, and worth having. */
+  const extras = createExtras(track, set);
+  for (const q of [...set.pads, ...set.coins, ...set.apexes]) if (!track.onTrack(track.pointAt(q.s, q.d).x, track.pointAt(q.s, q.d).z)) fail(`${name}: something to pick up is off the track at s=${q.s.toFixed(0)}`);
+  for (const q of [...set.pads, ...set.coins]) if (set.mud.some((m) => q.s > m.s && q.s < m.s + m.len && Math.abs(q.d - m.d) < m.half)) fail(`${name}: a coin or pad is in the mud`);
+  const got = { coin: 0, pad: 0, apex: 0 };
+  for (const lane of [...new Set([...set.pads, ...set.coins, ...set.apexes].map((q) => q.d))]) {
+    extras.step(track.LAP - 0.5, lane, 0, true, 1 / 60);
+    for (let s = 0; s < track.LAP; s += 1.4) for (const e of extras.step(s, lane, track.heightOn(s, lane), true, 1 / 60)) got[e.kind]++;
+  }
+  console.log(`${name} extras: ${got.coin}/${set.coins.length} coins from the ground, ${got.pad} pads, ${got.apex} corners; a pad is ${BOOST.secs} s`);
+  if (got.pad < set.pads.length || got.apex < set.apexes.length || got.coin < set.coins.length * 0.6) fail(`${name}: something cannot be reached`);
 }
 process.exit(bad ? 1 : 0);

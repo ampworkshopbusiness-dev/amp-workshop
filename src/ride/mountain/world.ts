@@ -671,7 +671,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   let density = 1;
   const cars = CARS.map((variant, id) => ({
     id, variant, paint: new T.Color(CAR_PAINT[id]), dir: -1 as 1 | -1, beam: 0, held: 0,
-    s: 220 + id * 95, speed: 9, spin: 0, brake: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, on: true,
+    /** How briskly this driver takes the road. */
+    pace: 1, s: 220 + id * 95, speed: 9, spin: 0, brake: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, on: true,
   }));
   const pose = (c: (typeof cars)[number]) => {
     const p = map.pointAt(c.s, c.dir * (LANE + 0.1));
@@ -687,10 +688,10 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       const gap = c.s - me.s;
       if (Math.abs(gap) > 430) {
         /* Back in from round the bends ahead, always coming the other way. */
-        const s = me.s + 300 + rand() * 110;
-        if (s < map.length - 30 && !cars.some((o) => o !== c && Math.abs(o.s - s) < 70)) Object.assign(c, { s, speed: 9 });
+        const s = me.s + 270 + Math.random() * 150;
+        if (s < map.length - 30 && !cars.some((o) => o !== c && Math.abs(o.s - s) < 34)) Object.assign(c, { s, speed: 9, pace: 0.8 + Math.random() * 0.4 });
       }
-      let want = Math.min(11, map.bendSpeed(c.s + c.dir * 14), map.bendSpeed(c.s + c.dir * 4));
+      let want = c.pace * Math.min(11, map.bendSpeed(c.s + c.dir * 14), map.bendSpeed(c.s + c.dir * 4));
       const room = (s: number, len: number) => {
         const ahead = (s - c.s) * c.dir;
         if (ahead > 0 && ahead < 30) want = Math.min(want, Math.max(0, (ahead - len) * 0.6));
@@ -795,8 +796,13 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       arches[i].position.set(p.x, map.heightAt(p.x, p.z), p.z);
       arches[i].rotation.y = -p.yaw;
     });
-    /* Every attempt meets the same cars in the same places. */
-    cars.forEach((c, i) => Object.assign(c, { s: from + 190 + i * 120, speed: 9, beam: 0, held: 0 }));
+    /* Different cars in different places every attempt: some alone, some close together. The first
+       stretch is always clear, so nobody meets one before the first bend. */
+    let s = from + 150 + Math.random() * 90;
+    for (const c of [...cars].sort(() => Math.random() - 0.5)) {
+      Object.assign(c, { s, speed: 9, beam: 0, held: 0, pace: 0.8 + Math.random() * 0.4 });
+      s += Math.random() < 0.3 ? 36 + Math.random() * 20 : 80 + Math.random() * 130;
+    }
   };
   const spawn = startOf(map, "gap");
   setLevel("gap");

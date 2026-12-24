@@ -140,7 +140,7 @@ interface P3 {
 export function createFreeWorld(
   T: typeof import("three"),
   scene: Scene3D,
-  opts: { seed: number; accent: number; quality?: "high" | "low" },
+  opts: { seed: number; /** Where the traffic starts. Its own seed, so the city stays put and the cars do not. */ trafficSeed?: number; accent: number; quality?: "high" | "low" },
 ): FreeWorld {
   const seed = opts.seed;
   const high = opts.quality !== "low";
@@ -2330,7 +2330,7 @@ export function createFreeWorld(
 
   /* ---------------------------------------------------------------- traffic */
   const bikeFleet = createBikeFleet(T, worldRoot, npcBuilds.map((choices) => ({ choices })), BIKE_SLOTS, high ? 0.009 : 0.016);
-  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true), wreck: carKit.wreck, wreckRoot: worldRoot, bikes: { fleet: bikeFleet, designs: npcBuilds.length } }, seed);
+  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true), wreck: carKit.wreck, wreckRoot: worldRoot, bikes: { fleet: bikeFleet, designs: npcBuilds.length } }, opts.trafficSeed ?? seed);
   const minimapCache: MinimapData = minimapData();
 
   /* ---------------------------------------------------------------- streamed local detail with fast-ride look-ahead */

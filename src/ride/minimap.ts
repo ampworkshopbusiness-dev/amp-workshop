@@ -48,6 +48,42 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
     g.clearRect(0, 0, css, css);
     return css;
   };
+  /* The roads around the rider are painted once on a hidden canvas and only turned and moved after
+     that, so the map can keep up with every frame. It is painted again after riding a way. */
+  const REACH = 1.7;
+  const patch = { canvas: document.createElement("canvas"), x: NaN, z: NaN, css: 0 };
+  const near = (at: { x: number; z: number }, k: number, size: number): boolean => {
+    const css = size * REACH;
+    if (patch.css === css && Math.hypot(at.x - patch.x, at.z - patch.z) < o.radius * (REACH - 1) - 4) return true;
+    const p = patch.canvas.getContext("2d");
+    if (!p) return false;
+    const ratio = Math.min(2, devicePixelRatio || 1);
+    patch.canvas.width = patch.canvas.height = Math.round(css * ratio);
+    Object.assign(patch, { x: at.x, z: at.z, css });
+    p.scale(ratio, ratio);
+    p.translate(css / 2, css / 2);
+    p.scale(k, k);
+    p.translate(-at.x, -at.z);
+    p.lineCap = p.lineJoin = "round";
+    p.fillStyle = "rgba(214,176,108,.42)";
+    p.fill(lots);
+    const wide = Math.max(o.road, 3.2 / k);
+    p.setLineDash([8, 7]);
+    p.strokeStyle = "#b06cff";
+    p.lineWidth = Math.max(5, 1.8 / k);
+    p.stroke(tunnels);
+    p.setLineDash([]);
+    for (const [color, w] of [["rgba(255,255,255,.2)", wide + 2.4 / k], ["#7f8da0", wide]] as const) {
+      p.strokeStyle = color;
+      p.lineWidth = w;
+      p.stroke(roads);
+      p.stroke(curves);
+    }
+    p.strokeStyle = "#ffd166";
+    p.lineWidth = Math.max(4, 2 / k);
+    p.stroke(ramps);
+    return true;
+  };
   const dot = (x: number, y: number, r: number, color: string) => {
     if (!g) return;
     g.beginPath();
@@ -70,28 +106,11 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
       g.clip();
       g.fillStyle = "rgba(9,13,20,.86)";
       g.fillRect(0, 0, size, size);
+      if (!near(at, k, size)) return void g.restore();
       g.translate(c, c);
-      g.scale(k, k);
       g.rotate(-at.yaw);
-      g.translate(-at.x, -at.z);
-      g.lineCap = g.lineJoin = "round";
-      g.fillStyle = "rgba(214,176,108,.42)";
-      g.fill(lots);
-      const wide = Math.max(o.road, 3.2 / k);
-      g.setLineDash([8, 7]);
-      g.strokeStyle = "#b06cff";
-      g.lineWidth = Math.max(5, 1.8 / k);
-      g.stroke(tunnels);
-      g.setLineDash([]);
-      for (const [color, w] of [["rgba(255,255,255,.2)", wide + 2.4 / k], ["#7f8da0", wide]] as const) {
-        g.strokeStyle = color;
-        g.lineWidth = w;
-        g.stroke(roads);
-        g.stroke(curves);
-      }
-      g.strokeStyle = "#ffd166";
-      g.lineWidth = Math.max(4, 2 / k);
-      g.stroke(ramps);
+      g.translate((patch.x - at.x) * k, (patch.z - at.z) * k);
+      g.drawImage(patch.canvas, -patch.css / 2, -patch.css / 2, patch.css, patch.css);
       g.restore();
       const [cos, sin] = [Math.cos(-at.yaw), Math.sin(-at.yaw)];
       for (const b of blips) {

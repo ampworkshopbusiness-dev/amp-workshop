@@ -1,6 +1,7 @@
 /**
  * The race circuit: flat asphalt with a front straight, thirteen turns and a hairpin. Made up, not a copy of a real track. The lap engine is the dirt race's own.
  */
+import { coinRow, type ExtrasSpec } from "../course/extras";
 import { createTrack, type Segment, type Solid } from "../course/track";
 
 export const CIRCUIT = createTrack({
@@ -78,3 +79,24 @@ export const STAND = { x1: -37, x2: -23, z1: -146, z2: -36 };
 /** The pit wall, the garages and the grandstand are the only square things a bike can hit. */
 export const hitsBuilding = (x: number, z: number, r: number): boolean =>
   [PIT, PIT_WALL, STAND].some((b) => x > b.x1 - r && x < b.x2 + r && z > b.z1 - r && z < b.z2 + r);
+
+/** Pads off the racing line, coins where the line runs, and a target on the inside of every corner. */
+export const EXTRAS: ExtrasSpec = {
+  pads: [
+    { s: CIRCUIT.at("start") + 96, d: 4.4 },
+    { s: CIRCUIT.at("rise") + 34, d: -4.4 },
+    { s: CIRCUIT.at("flat") + 40, d: 4.4 },
+    { s: CIRCUIT.at("back") + 30, d: 4.4 },
+    { s: CIRCUIT.at("lower") + 40, d: -4.4 },
+    { s: CIRCUIT.at("west") + 40, d: 4.4 },
+  ],
+  coins: [
+    ...coinRow(CIRCUIT.at("start") + 60, -3, 5, 4),
+    ...coinRow(CIRCUIT.at("link") + 14, 3, 5, 5),
+    ...coinRow(CIRCUIT.at("flat") + 14, -3, 5, 5),
+    ...coinRow(CIRCUIT.at("back") + 12, -3, 5, 5),
+    ...coinRow(CIRCUIT.at("west") + 12, -3, 5, 5),
+  ],
+  apexes: CORNERS.map((q) => ({ s: q.s0 + q.len / 2, d: Math.sign(q.r) * (CIRCUIT.HALF_WIDTH - 1.1) })),
+  mud: [],
+};

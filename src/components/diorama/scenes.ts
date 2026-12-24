@@ -12,7 +12,7 @@ import { DIRT } from "../../ride/course/layout";
 import type { Track } from "../../ride/course/track";
 import { CIRCUIT } from "../../ride/circuit/layout";
 import { createCircuitWorld } from "../../ride/circuit/world";
-import { createRivals, RIVALS, stepRivals } from "../../ride/course/rivals";
+import { createRivals, stepRivals } from "../../ride/course/rivals";
 import { createRivalMeshes } from "../../ride/course/rivalMeshes";
 import { createNeonSigns } from "../../ride/city/downtown";
 import { createDragWorld } from "../../ride/drag/world";
@@ -411,7 +411,7 @@ function course(T: Three, track: Track = DIRT): Diorama {
   const { scene, camera, free } = base(T, 48, 700);
   night(T, scene, paved ? 1.7 : 1);
   const world = (paved ? createCircuitWorld : createCourseWorld)(T, scene, { accent: ACCENT });
-  const meshes = createRivalMeshes(T, scene, RIVALS, track);
+  const meshes = createRivalMeshes(T, scene, track);
   const stock = rideSpec(BUILD_DEFAULTS);
   const spec = paved ? { ...stock, topSpeedMph: 62, topSpeedMps: 27.7, accelMps2: 6 } : stock;
   let field = createRivals(Math.random, 1, track);

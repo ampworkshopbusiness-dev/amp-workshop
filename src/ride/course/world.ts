@@ -1,10 +1,16 @@
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, SurfaceKind } from "../city/layout";
 import { evenLight } from "../trees";
+import { createExtraMeshes } from "./extraMeshes";
+import type { Extras } from "./extras";
+import { crowdSheet, digSite } from "./dirtDressing";
+import { dressTrack, fringe } from "./dressing";
+import { dirtTile, grassTile } from "./ground";
 import { createTrackKit } from "./trackKit";
 import {
   BOUNDS,
   DIRT,
+  EXTRAS,
   FOLDS,
   HALF_WIDTH,
   LAP,
@@ -12,6 +18,8 @@ import {
   SEGMENTS,
   SKIRT,
   SOLIDS,
+  SPLIT,
+  STAND_Z,
   START,
   courseHeight,
   heightOn,
@@ -25,6 +33,8 @@ type Three = typeof import("three");
 export interface CourseWorld extends FreeWorld {
   /** Light up the gate the rider must take next (GATES.length = the finish). */
   setNextGate(index: number): void;
+  /** Coins still up, pads running and corner targets lit. */
+  drawExtras(extras: Extras | null, time: number): void;
   /** Start lights, for a track that has them: seconds left on the countdown, 0 to put them out. */
   setLights?(left: number): void;
 }
@@ -32,20 +42,10 @@ export interface CourseWorld extends FreeWorld {
 /** The obstacle course drawn with the same world contract as the city, so the ride loop is shared. */
 export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: number }): CourseWorld {
   const kit = createTrackKit(T, scene, DIRT, opts.accent);
-  const { root, rand, own, lambert, paint, speckle, strip, scatter, place, metal, INNER } = kit;
+  const { root, rand, own, lambert, paint, strip, scatter, place, metal, INNER } = kit;
 
-  const dirtTex = speckle("#b08a58", [
-    ["rgba(116,82,46,0.16)", 90, 20, 60],
-    ["rgba(222,186,134,0.2)", 90, 14, 48],
-    ["rgba(92,64,36,0.4)", 700, 1, 3.4],
-    ["rgba(205,172,132,0.5)", 500, 0.8, 2.6],
-  ]);
-  const grassTex = speckle("#55703a", [
-    ["rgba(40,60,28,0.22)", 90, 18, 60],
-    ["rgba(140,150,78,0.16)", 80, 14, 46],
-    ["rgba(32,50,22,0.55)", 1500, 0.8, 2.4],
-    ["rgba(150,168,88,0.45)", 1200, 0.7, 2],
-  ]);
+  const dirtTex = dirtTile(kit);
+  const grassTex = grassTile(kit, true);
   const plankTex = paint(256, 256, (g) => {
     for (let i = 0; i < 8; i++) {
       const l = 44 + rand() * 12;
@@ -90,7 +90,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   const dirtMat = lambert(0xffffff, { map: dirtTex, vertexColors: true, side: T.DoubleSide });
   const noise = (s: number, d: number) => Math.sin(s * 0.7 + d) * 0.03 + Math.sin(s * 0.23 - d * 2) * 0.04;
   const track = new T.Mesh(
-    strip(stations, [-H - SKIRT, -H - 0.35, -H, -5.1, -4.2, -3.3, -2.4, -1.5, -0.6, 0.3, 1.2, 2.2, 3.2, 4.2, 5.1, H, H + 0.35, H + SKIRT], 0.012, 4, (s, d) => {
+    strip(stations, [-H - SKIRT, -H - 0.35, -H, -5.1, -4.2, -3.3, -2.4, -1.5, SPLIT.d - 0.01, SPLIT.d + 0.01, -0.6, 0.3, 1.2, 2.2, 3.2, 4.2, 5.1, H, H + 0.35, H + SKIRT], 0.012, 4, (s, d) => {
       const rut = Math.abs(d + 0.6) < 0.1 || Math.abs(d - 1.2) < 0.1 ? 0.74 : Math.abs(d) > H - 0.1 ? 1.08 : 0.94;
       return rut + noise(s, d);
     }),
@@ -104,16 +104,17 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   const woodMat = lambert(0xffffff, { map: plankTex, side: T.DoubleSide });
   const sideMat = lambert(0x5b412a, { side: T.DoubleSide });
   const lipMat = lambert(0xf2c230, { side: T.DoubleSide });
-  for (const [a, b] of RAMP_FACES) {
+  for (const { from: a, to: b, left } of RAMP_FACES) {
     const at: number[] = [];
     for (let i = 0; i <= 10; i++) at.push(a + ((b - 0.002 - a) * i) / 10);
     const w = H - 0.25;
-    root.add(new T.Mesh(strip(at, [-w, 0, w], 0.05, 2), woodMat));
-    root.add(new T.Mesh(strip([b - 0.4, b - 0.002], [-w, w], 0.062, 2), lipMat));
+    const right = left ? SPLIT.d - 0.02 : w;
+    root.add(new T.Mesh(strip(at, [-w, (right - w) / 2, right], 0.05, 2), woodMat));
+    root.add(new T.Mesh(strip([b - 0.4, b - 0.002], [-w, right], 0.062, 2), lipMat));
     /* The open back of the ramp. */
-    const top = heightOn(b - 0.002, 0) + 0.05;
-    const p = pointAt(b);
-    const back = new T.Mesh(own(new T.PlaneGeometry(w * 2, top)), sideMat);
+    const top = heightOn(b - 0.002, (right - w) / 2) + 0.05;
+    const p = pointAt(b, (right - w) / 2);
+    const back = new T.Mesh(own(new T.PlaneGeometry(right + w, top)), sideMat);
     back.position.set(p.x, top / 2, p.z);
     back.rotation.y = -p.yaw;
     root.add(back);
@@ -279,10 +280,11 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   scatter(own(new T.BoxGeometry(0.1, 1.2, 0.1)), metal, posts);
 
   {
-    /* Empty stand beside the opening straight. */
+    /* The stand beside the opening straight, full on race day. */
     const steps: THREE.Matrix4[] = [];
     const x0 = BOUNDS.minX - 1.5;
     for (let row = 0; row < 5; row++) steps.push(place(x0 - row * 0.9, 0.35 + row * 0.45, -26));
+    crowdSheet(T, kit, Array.from({ length: 5 }, (_, row) => place(x0 - row * 0.9 - 0.1, 1.15 + row * 0.45, -26, Math.PI / 2)), 24);
     scatter(own(new T.BoxGeometry(0.9, 0.5, 24)), lambert(0x8d949e), steps);
   }
 
@@ -309,7 +311,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   }
 
   /* ------------------------------------------------------------- trees and grass */
-  kit.plantTrees(340, (x, z) => x < BOUNDS.minX && x > BOUNDS.minX - 9 && z > -42 && z < -10);
+  kit.plantTrees(340, (x, z) => x < BOUNDS.minX && x > BOUNDS.minX - 9 && z > STAND_Z[0] && z < STAND_Z[1]);
   {
     const tuftTex = paint(128, 128, (g) => {
       for (let i = 0; i < 46; i++) {
@@ -336,6 +338,16 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
     scatter(blade, evenLight(lambert(0xffffff, { map: tuftTex, alphaTest: 0.4, side: T.DoubleSide })), list);
   }
 
+  const extras = createExtraMeshes(T, kit, DIRT, EXTRAS);
+  fringe(T, kit, DIRT, H + 0.35, H + SKIRT + 0.55, [62, 92]);
+  const dressed = dressTrack(T, kit, DIRT, {
+    bridge: DIRT.at("start") + 104,
+    screen: { s: DIRT.at("start") + 36, d: H + SKIRT + 9 },
+    taken: (x, z, r) => SOLIDS.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r + 0.5),
+    count: 26,
+  });
+  digSite(T, kit, dressed);
+
   /* ------------------------------------------------------------- sky */
   const setDaylight = (day: boolean, rain = false) => {
     const lit = kit.setSky(day, rain);
@@ -345,7 +357,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
 
   kit.settle();
 
-  const obstacles: Obstacle[] = SOLIDS.map((o) => ({ x: o.x, z: o.z, r: o.r, h: o.h, kind: "prop" }));
+  const obstacles: Obstacle[] = [...SOLIDS.map((o): Obstacle => ({ x: o.x, z: o.z, r: o.r, h: o.h, kind: "prop" })), ...dressed];
   const none = { peds: 0, cyclists: 0, cars: 0 };
   const box = { x1: BOUNDS.minX, z1: BOUNDS.minZ, x2: BOUNDS.maxX, z2: BOUNDS.maxZ };
 
@@ -371,6 +383,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
     setDaylight,
     districtAt: () => "Course",
     setNextGate,
+    drawExtras: extras.update,
     dispose: kit.dispose,
   };
 }
