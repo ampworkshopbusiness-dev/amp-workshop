@@ -1,0 +1,220 @@
+import type * as THREE from "three";
+import { createTreeKit, type TreeKind } from "../trees";
+import type { Track } from "./track";
+
+type Three = typeof import("three");
+
+function rng(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+/** The drawing tools both race tracks share: materials, ribbons along the lap, gates, trees and sky. */
+export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accent: number) {
+  const { LAP, HALF_WIDTH: H, GATES, BOUNDS, pointAt, heightOn } = track;
+  const INNER = { x: (BOUNDS.minX + BOUNDS.maxX) / 2, z: (BOUNDS.minZ + BOUNDS.maxZ) / 2 };
+  const root = new T.Group();
+  scene.add(root);
+  const owned: { dispose(): void }[] = [];
+  const own = <O extends { dispose(): void }>(o: O): O => {
+    owned.push(o);
+    return o;
+  };
+  const rand = rng(4711);
+  const lambert = (color: number, extra: THREE.MeshLambertMaterialParameters = {}) =>
+    own(new T.MeshLambertMaterial({ color, ...extra }));
+
+  const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat = false) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const g = canvas.getContext("2d");
+    if (g) draw(g);
+    const tex = own(new T.CanvasTexture(canvas));
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.anisotropy = 8;
+    if (repeat) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    return tex;
+  };
+  /** Speckled ground: many soft dabs over a base color, wrapped at the edges. */
+  const speckle = (base: string, dabs: [string, number, number, number][]) =>
+    paint(
+      512,
+      512,
+      (g) => {
+        g.fillStyle = base;
+        g.fillRect(0, 0, 512, 512);
+        for (const [color, count, min, max] of dabs) {
+          g.fillStyle = color;
+          for (let i = 0; i < count; i++) {
+            const x = rand() * 512;
+            const y = rand() * 512;
+            const r = min + rand() * (max - min);
+            for (const ox of [-512, 0, 512])
+              for (const oy of [-512, 0, 512]) {
+                if (x + ox < -r || x + ox > 512 + r || y + oy < -r || y + oy > 512 + r) continue;
+                g.beginPath();
+                g.ellipse(x + ox, y + oy, r, r * (0.5 + rand() * 0.5), rand() * 3, 0, 7);
+                g.fill();
+              }
+          }
+        }
+      },
+      true,
+    );
+
+  /** A strip that follows the lap from s0 to s1 across the given offsets. */
+  const strip = (stations: number[], offsets: number[], lift: number, scale: number, shade?: (s: number, d: number) => number) => {
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const col: number[] = [];
+    const idx: number[] = [];
+    stations.forEach((s, i) => {
+      for (const d of offsets) {
+        const p = pointAt(s, d);
+        pos.push(p.x, heightOn(((s % LAP) + LAP) % LAP, d) + lift, p.z);
+        uv.push(d / scale, s / scale);
+        const c = shade ? shade(s, d) : 1;
+        col.push(c, c, c);
+      }
+      if (!i) return;
+      const n = offsets.length;
+      for (let k = 0; k < n - 1; k++) {
+        const a = (i - 1) * n + k;
+        const b = i * n + k;
+        idx.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    });
+    const geo = own(new T.BufferGeometry());
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const m4 = new T.Matrix4();
+  const q4 = new T.Quaternion();
+  const e4 = new T.Euler();
+  const one = new T.Vector3(1, 1, 1);
+  const v4 = new T.Vector3();
+  const tint = new T.Color();
+  const scatter = (geo: THREE.BufferGeometry, mat: THREE.Material, list: THREE.Matrix4[], colors?: number[]) => {
+    if (!list.length) return null;
+    const mesh = own(new T.InstancedMesh(geo, mat, list.length));
+    list.forEach((m, i) => {
+      mesh.setMatrixAt(i, m);
+      if (colors) mesh.setColorAt(i, tint.setHex(colors[i % colors.length]));
+    });
+    root.add(mesh);
+    return mesh;
+  };
+  const place = (x: number, y: number, z: number, yaw = 0, scale = 1, pitch = 0, roll = 0) =>
+    m4.compose(v4.set(x, y, z), q4.setFromEuler(e4.set(pitch, yaw, roll, "YXZ")), one.clone().multiplyScalar(scale)).clone();
+
+  const metal = lambert(0x2c323b);
+  /** An arch at every timing gate. The next one to take is green. */
+  const buildGates = () => {
+    const nextMat = own(new T.MeshBasicMaterial({ color: 0x46e08a }));
+    const waitMat = own(new T.MeshBasicMaterial({ color: accent }));
+    const doneMat = own(new T.MeshBasicMaterial({ color: 0x4b5563 }));
+    const post = own(new T.CylinderGeometry(0.09, 0.11, 4.2, 10));
+    const beam = own(new T.BoxGeometry(2 * H + 2.6, 0.34, 0.2));
+    const tubes = GATES.map((s) => {
+      const p = pointAt(s);
+      const g = new T.Group();
+      g.position.set(p.x, 0, p.z);
+      g.rotation.y = -p.yaw;
+      for (const x of [-H - 1.2, H + 1.2]) {
+        const leg = new T.Mesh(post, metal);
+        leg.position.set(x, 2.1, 0);
+        g.add(leg);
+      }
+      const bar = new T.Mesh(beam, waitMat);
+      bar.position.y = 4.2;
+      g.add(bar);
+      root.add(g);
+      return bar;
+    });
+    return (index: number) =>
+      tubes.forEach((bar, i) => {
+        bar.material = i === index ? nextMat : i < index ? doneMat : waitMat;
+      });
+  };
+
+  /** A ring of trees just outside the fence. */
+  const plantTrees = (count: number, keepClear: (x: number, z: number) => boolean) => {
+    const trees = own(createTreeKit(T));
+    const kinds: TreeKind[] = ["oak", "elm", "pine", "pine", "oak"];
+    const byKind = new Map<TreeKind, THREE.Matrix4[]>();
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const out = 1.03 + rand() * 0.5;
+      /* A ring just outside the fence, getting thinner with distance. */
+      const hw = (BOUNDS.maxX - BOUNDS.minX) / 2 + 6;
+      const hd = (BOUNDS.maxZ - BOUNDS.minZ) / 2 + 6;
+      const k = 1 / Math.max(Math.abs(Math.cos(a)) / hw, Math.abs(Math.sin(a)) / hd);
+      const x = INNER.x + Math.cos(a) * k * out;
+      const z = INNER.z + Math.sin(a) * k * out;
+      if (keepClear(x, z)) continue;
+      const kind = kinds[Math.floor(rand() * kinds.length)];
+      const list = byKind.get(kind) ?? [];
+      list.push(place(x, -0.05, z, rand() * 6.28, 0.8 + rand() * 0.6));
+      byKind.set(kind, list);
+    }
+    for (const [kind, list] of byKind) {
+      scatter(trees.parts[kind].bark, trees.bark, list);
+      scatter(trees.parts[kind].leaves, trees.leaves, list, [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4]);
+    }
+  };
+
+  const skyGeo = own(new T.SphereGeometry(600, 24, 12));
+  const skyMat = own(new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }));
+  const sky = new T.Mesh(skyGeo, skyMat);
+  sky.renderOrder = -10;
+  sky.frustumCulled = false;
+  root.add(sky);
+  const paintSky = (low: number, high: number) => {
+    const p = skyGeo.attributes.position;
+    const a = new T.Color(low);
+    const b = new T.Color(high);
+    const c = new T.Color();
+    const out = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      c.copy(a).lerp(b, Math.pow(Math.min(1, Math.max(0, p.getY(i) / 600)), 0.6));
+      out.set([c.r, c.g, c.b], i * 3);
+    }
+    skyGeo.setAttribute("color", new T.BufferAttribute(out, 3));
+  };
+  /** Paints the sky and fog for the hour, and says how bright the floodlights should be. */
+  const setSky = (day: boolean, rain = false): number => {
+    const grey = day && rain;
+    paintSky(grey ? 0xa3acb3 : day ? 0xdce9f2 : 0x1a2436, grey ? 0x5b6671 : day ? 0x3f7fc0 : 0x05080f);
+    scene.fog = new T.Fog(grey ? 0x98a2aa : day ? 0xcfdfe9 : 0x121a28, day ? 90 : 70, day ? 420 : 300);
+    return day ? 0 : 1.05;
+  };
+
+  return {
+    root, rand, own, lambert, paint, speckle, strip, scatter, place, metal, buildGates, plantTrees, setSky, INNER,
+    /** Nothing here moves once it is built. */
+    settle() {
+      root.updateMatrixWorld(true);
+      root.traverse((o) => {
+        o.matrixAutoUpdate = false;
+      });
+    },
+    /** The lap as the minimap draws it. */
+    roads: () =>
+      Array.from({ length: Math.ceil(LAP / 5) }, (_, i) => {
+        const [a, b] = [pointAt(i * 5), pointAt(Math.min(LAP, (i + 1) * 5))];
+        return { x1: a.x, z1: a.z, x2: b.x, z2: b.z };
+      }),
+    dispose() {
+      scene.remove(root);
+      for (const o of owned) o.dispose();
+    },
+  };
+}

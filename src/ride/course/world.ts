@@ -1,10 +1,11 @@
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, SurfaceKind } from "../city/layout";
-import { createTreeKit, evenLight, type TreeKind } from "../trees";
+import { evenLight } from "../trees";
+import { createTrackKit } from "./trackKit";
 import {
   BOUNDS,
+  DIRT,
   FOLDS,
-  GATES,
   HALF_WIDTH,
   LAP,
   RAMP_FACES,
@@ -24,69 +25,14 @@ type Three = typeof import("three");
 export interface CourseWorld extends FreeWorld {
   /** Light up the gate the rider must take next (GATES.length = the finish). */
   setNextGate(index: number): void;
-}
-
-const INNER = { x: (BOUNDS.minX + BOUNDS.maxX) / 2, z: (BOUNDS.minZ + BOUNDS.maxZ) / 2 };
-
-function rng(seed: number) {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
+  /** Start lights, for a track that has them: seconds left on the countdown, 0 to put them out. */
+  setLights?(left: number): void;
 }
 
 /** The obstacle course drawn with the same world contract as the city, so the ride loop is shared. */
 export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: number }): CourseWorld {
-  const root = new T.Group();
-  scene.add(root);
-  const owned: { dispose(): void }[] = [];
-  const own = <O extends { dispose(): void }>(o: O): O => {
-    owned.push(o);
-    return o;
-  };
-  const rand = rng(4711);
-  const lambert = (color: number, extra: THREE.MeshLambertMaterialParameters = {}) =>
-    own(new T.MeshLambertMaterial({ color, ...extra }));
-
-  const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat = false) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const g = canvas.getContext("2d");
-    if (g) draw(g);
-    const tex = own(new T.CanvasTexture(canvas));
-    tex.colorSpace = T.SRGBColorSpace;
-    tex.anisotropy = 8;
-    if (repeat) tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    return tex;
-  };
-  /** Speckled ground: many soft dabs over a base color, wrapped at the edges. */
-  const speckle = (base: string, dabs: [string, number, number, number][]) =>
-    paint(
-      512,
-      512,
-      (g) => {
-        g.fillStyle = base;
-        g.fillRect(0, 0, 512, 512);
-        for (const [color, count, min, max] of dabs) {
-          g.fillStyle = color;
-          for (let i = 0; i < count; i++) {
-            const x = rand() * 512;
-            const y = rand() * 512;
-            const r = min + rand() * (max - min);
-            for (const ox of [-512, 0, 512])
-              for (const oy of [-512, 0, 512]) {
-                if (x + ox < -r || x + ox > 512 + r || y + oy < -r || y + oy > 512 + r) continue;
-                g.beginPath();
-                g.ellipse(x + ox, y + oy, r, r * (0.5 + rand() * 0.5), rand() * 3, 0, 7);
-                g.fill();
-              }
-          }
-        }
-      },
-      true,
-    );
+  const kit = createTrackKit(T, scene, DIRT, opts.accent);
+  const { root, rand, own, lambert, paint, speckle, strip, scatter, place, metal, INNER } = kit;
 
   const dirtTex = speckle("#b08a58", [
     ["rgba(116,82,46,0.16)", 90, 20, 60],
@@ -134,36 +80,6 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   }
   root.add(ground);
 
-  /** A strip that follows the lap from s0 to s1 across the given offsets. */
-  const strip = (stations: number[], offsets: number[], lift: number, scale: number, shade?: (s: number, d: number) => number) => {
-    const pos: number[] = [];
-    const uv: number[] = [];
-    const col: number[] = [];
-    const idx: number[] = [];
-    stations.forEach((s, i) => {
-      for (const d of offsets) {
-        const p = pointAt(s, d);
-        pos.push(p.x, heightOn(((s % LAP) + LAP) % LAP, d) + lift, p.z);
-        uv.push(d / scale, s / scale);
-        const c = shade ? shade(s, d) : 1;
-        col.push(c, c, c);
-      }
-      if (!i) return;
-      const n = offsets.length;
-      for (let k = 0; k < n - 1; k++) {
-        const a = (i - 1) * n + k;
-        const b = i * n + k;
-        idx.push(a, a + 1, b, a + 1, b + 1, b);
-      }
-    });
-    const geo = own(new T.BufferGeometry());
-    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx);
-    geo.computeVertexNormals();
-    return geo;
-  };
   const stations: number[] = [];
   for (let s = 0; s < LAP; s += 0.5) stations.push(s);
   stations.push(LAP);
@@ -204,25 +120,6 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   }
 
   /* ------------------------------------------------------------- solid things */
-  const m4 = new T.Matrix4();
-  const q4 = new T.Quaternion();
-  const e4 = new T.Euler();
-  const one = new T.Vector3(1, 1, 1);
-  const v4 = new T.Vector3();
-  const tint = new T.Color();
-  const scatter = (geo: THREE.BufferGeometry, mat: THREE.Material, list: THREE.Matrix4[], colors?: number[]) => {
-    if (!list.length) return null;
-    const mesh = own(new T.InstancedMesh(geo, mat, list.length));
-    list.forEach((m, i) => {
-      mesh.setMatrixAt(i, m);
-      if (colors) mesh.setColorAt(i, tint.setHex(colors[i % colors.length]));
-    });
-    root.add(mesh);
-    return mesh;
-  };
-  const place = (x: number, y: number, z: number, yaw = 0, scale = 1, pitch = 0, roll = 0) =>
-    m4.compose(v4.set(x, y, z), q4.setFromEuler(e4.set(pitch, yaw, roll, "YXZ")), one.clone().multiplyScalar(scale)).clone();
-
   const strawTex = paint(256, 256, (g) => {
     g.fillStyle = "#c9a552";
     g.fillRect(0, 0, 256, 256);
@@ -257,29 +154,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   scatter(own(new T.CylinderGeometry(0.3, 0.3, 0.17, 20)), lambert(0xf5f7fa), drums.flatMap((o) => [0.3, 0.7].map((y) => place(o.x, y, o.z))));
 
   /* ------------------------------------------------------------- gates */
-  const metal = lambert(0x2c323b);
-  const nextMat = own(new T.MeshBasicMaterial({ color: 0x46e08a }));
-  const waitMat = own(new T.MeshBasicMaterial({ color: opts.accent }));
-  const doneMat = own(new T.MeshBasicMaterial({ color: 0x4b5563 }));
-  const post = own(new T.CylinderGeometry(0.09, 0.11, 4.2, 10));
-  const beam = own(new T.BoxGeometry(2 * H + 2.6, 0.34, 0.2));
-  const tubes = GATES.map((s) => {
-    const p = pointAt(s);
-    const g = new T.Group();
-    g.position.set(p.x, 0, p.z);
-    g.rotation.y = -p.yaw;
-    for (const x of [-H - 1.2, H + 1.2]) {
-      const leg = new T.Mesh(post, metal);
-      leg.position.set(x, 2.1, 0);
-      g.add(leg);
-    }
-    const bar = new T.Mesh(beam, waitMat);
-    bar.position.y = 4.2;
-    g.add(bar);
-    root.add(g);
-    return bar;
-  });
-
+  const setNextGate = kit.buildGates();
   const bannerTex = paint(1024, 192, (g) => {
     g.fillStyle = "#0b1017";
     g.fillRect(0, 0, 1024, 192);
@@ -434,28 +309,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   }
 
   /* ------------------------------------------------------------- trees and grass */
-  const trees = own(createTreeKit(T));
-  const kinds: TreeKind[] = ["oak", "elm", "pine", "pine", "oak"];
-  const byKind = new Map<TreeKind, THREE.Matrix4[]>();
-  for (let i = 0; i < 340; i++) {
-    const a = (i / 340) * Math.PI * 2;
-    const out = 1.03 + rand() * 0.5;
-    /* A ring just outside the fence, getting thinner with distance. */
-    const hw = (BOUNDS.maxX - BOUNDS.minX) / 2 + 6;
-    const hd = (BOUNDS.maxZ - BOUNDS.minZ) / 2 + 6;
-    const k = 1 / Math.max(Math.abs(Math.cos(a)) / hw, Math.abs(Math.sin(a)) / hd);
-    const x = INNER.x + Math.cos(a) * k * out;
-    const z = INNER.z + Math.sin(a) * k * out;
-    if (x < BOUNDS.minX && x > BOUNDS.minX - 9 && z > -42 && z < -10) continue;
-    const kind = kinds[Math.floor(rand() * kinds.length)];
-    const list = byKind.get(kind) ?? [];
-    list.push(place(x, -0.05, z, rand() * 6.28, 0.8 + rand() * 0.6));
-    byKind.set(kind, list);
-  }
-  for (const [kind, list] of byKind) {
-    scatter(trees.parts[kind].bark, trees.bark, list);
-    scatter(trees.parts[kind].leaves, trees.leaves, list, [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4]);
-  }
+  kit.plantTrees(340, (x, z) => x < BOUNDS.minX && x > BOUNDS.minX - 9 && z > -42 && z < -10);
   {
     const tuftTex = paint(128, 128, (g) => {
       for (let i = 0; i < 46; i++) {
@@ -483,36 +337,13 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   }
 
   /* ------------------------------------------------------------- sky */
-  const skyGeo = own(new T.SphereGeometry(600, 24, 12));
-  const skyMat = own(new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }));
-  const sky = new T.Mesh(skyGeo, skyMat);
-  sky.renderOrder = -10;
-  sky.frustumCulled = false;
-  root.add(sky);
-  const paintSky = (low: number, high: number) => {
-    const p = skyGeo.attributes.position;
-    const a = new T.Color(low);
-    const b = new T.Color(high);
-    const c = new T.Color();
-    const out = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      c.copy(a).lerp(b, Math.pow(Math.min(1, Math.max(0, p.getY(i) / 600)), 0.6));
-      out.set([c.r, c.g, c.b], i * 3);
-    }
-    skyGeo.setAttribute("color", new T.BufferAttribute(out, 3));
-  };
   const setDaylight = (day: boolean, rain = false) => {
-    const grey = day && rain;
-    paintSky(grey ? 0xa3acb3 : day ? 0xdce9f2 : 0x1a2436, grey ? 0x5b6671 : day ? 0x3f7fc0 : 0x05080f);
-    scene.fog = new T.Fog(grey ? 0x98a2aa : day ? 0xcfdfe9 : 0x121a28, day ? 90 : 70, day ? 420 : 300);
-    for (const l of floods) l.intensity = day ? 0 : 1.05;
+    const lit = kit.setSky(day, rain);
+    for (const l of floods) l.intensity = lit;
   };
   setDaylight(false);
 
-  root.updateMatrixWorld(true);
-  root.traverse((o) => {
-    o.matrixAutoUpdate = false;
-  });
+  kit.settle();
 
   const obstacles: Obstacle[] = SOLIDS.map((o) => ({ x: o.x, z: o.z, r: o.r, h: o.h, kind: "prop" }));
   const none = { peds: 0, cyclists: 0, cars: 0 };
@@ -533,23 +364,13 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
     outOfBounds: (x, z) => x < BOUNDS.minX + 0.5 || x > BOUNDS.maxX - 0.5 || z < BOUNDS.minZ + 0.5 || z > BOUNDS.maxZ - 0.5,
     heightAt: courseHeight,
     surfaceAt: (x, z): SurfaceKind => (onTrack(x, z) ? "dirt" : "grass"),
-    sampleMinimap: () => ({ roads: Array.from({ length: Math.ceil(LAP / 5) }, (_, i) => {
-      const [a, b] = [pointAt(i * 5), pointAt(Math.min(LAP, (i + 1) * 5))];
-      return { x1: a.x, z1: a.z, x2: b.x, z2: b.z };
-    }), bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
+    sampleMinimap: () => ({ roads: kit.roads(), bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
     obstaclesNear: (x, z, r) => obstacles.filter((o) => Math.abs(o.x - x) < r + o.r && Math.abs(o.z - z) < r + o.r),
     trafficNear: () => [],
     setTrafficDensity: () => {},
     setDaylight,
     districtAt: () => "Course",
-    setNextGate(index) {
-      tubes.forEach((bar, i) => {
-        bar.material = i === index ? nextMat : i < index ? doneMat : waitMat;
-      });
-    },
-    dispose() {
-      scene.remove(root);
-      for (const o of owned) o.dispose();
-    },
+    setNextGate,
+    dispose: kit.dispose,
   };
 }

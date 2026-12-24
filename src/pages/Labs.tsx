@@ -10,7 +10,8 @@ import { copy } from "../data/copy";
 import type { BuildChoices } from "../lib/buildModel";
 import { slotLabel, useSavedBuild, useSavedBuildSlots } from "../lib/savedBuild";
 import { useSeo } from "../lib/useSeo";
-import { LoadingScreen, warmStill } from "../ride/LoadingScreen";
+import { LoadingScreen } from "../ride/LoadingScreen";
+import { MapBanner } from "../ride/MapBanner";
 import type { RideMap } from "../ride/MapPicker";
 import "../styles/garage.css";
 
@@ -32,11 +33,10 @@ export function Labs() {
   return active ? <LabRoom id={active} /> : <Doors />;
 }
 
-const RIDES: readonly string[] = ["city", "mountain", "drag", "course"] satisfies RideMap[];
+const RIDES: readonly string[] = ["city", "mountain", "drag", "course", "circuit"] satisfies RideMap[];
 
 function Doors() {
   const d = copy.labs.doors;
-  const r = copy.labs.ride;
   const saved = useSavedBuild();
   const slots = useSavedBuildSlots();
   const [riding, setRiding] = useState<{ choices: BuildChoices; map?: RideMap } | null>(null);
@@ -57,12 +57,6 @@ function Doors() {
     if (fromMap) navigate("/#service-area", { replace: true });
     else if (asked) setParams({}, { replace: true });
   };
-  const maps: { id: RideMap; title: string; body: string; hue: string }[] = [
-    { id: "city", title: r.cityTitle, body: r.cityBody, hue: "var(--n-pink)" },
-    { id: "mountain", title: r.mountain.title, body: r.mountain.body, hue: "var(--n-blue)" },
-    { id: "drag", title: r.dragTitle, body: r.dragBody, hue: "var(--n-amber)" },
-    { id: "course", title: r.courseTitle, body: r.courseBody, hue: "var(--n-green)" },
-  ];
   return (
     <div className="page lab-page doors">
       <h1 className="t-page">{copy.labs.h1}</h1>
@@ -71,19 +65,7 @@ function Doors() {
           <h2 className="t-h2">{d.rideTitle}</h2>
           <p>{d.rideBody}</p>
         </header>
-        <div className="doors-maps">
-          {maps.map((m) => (
-            <button key={m.id} type="button" className="door neon" style={{ "--hue": m.hue } as CSSProperties} onPointerEnter={() => warmStill(m.id)} onFocus={() => warmStill(m.id)} onClick={() => setRiding({ choices: saved.choices, map: m.id })}>
-              <Diorama kind={m.id} choices={saved.choices} label={`${m.title}. ${d.look}`} />
-              <span className="door-text">
-                <strong>{m.title}</strong>
-                <span>{m.body}</span>
-                <span className={m.id === "city" ? "door-sky is-wet" : "door-sky"}>{m.id === "city" ? r.cityWeather : r.raceWeather}</span>
-                <em>{d.rideCta}</em>
-              </span>
-            </button>
-          ))}
-        </div>
+        <MapBanner live={saved.choices} hold={riding !== null} onRide={(id) => setRiding({ choices: saved.choices, map: id })} />
         {slots.length ? (
           <ul aria-label={d.savedTitle}>
             {slots.map((s) => (

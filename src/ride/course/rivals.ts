@@ -1,6 +1,7 @@
 import type { RideSpec, Tip, VerticalState } from "../rideModel";
 import { createVerticalState, stepTip, stepVertical } from "../rideModel";
-import { HALF_WIDTH, LAP, SEGMENTS, SOLIDS, heightOn, locate, pointAt } from "./layout";
+import { DIRT, SOLIDS } from "./layout";
+import type { Track } from "./track";
 
 /**
  * The computer racers. No three.js here, so scripts/ride/check_course.ts can race them.
@@ -45,12 +46,12 @@ export const RIVALS = PACES.length;
 /** Places on the grid, all level with the rider. Drawn at random each race. */
 const GRID: [number, number][] = [[-3, 2.4], [-3, -2.4], [-3, 4.7], [-3, -4.7]];
 
-const drums = SOLIDS.filter((o) => o.kind === "drum").map((o) => locate(o.x, o.z));
-const mod = (s: number) => ((s % LAP) + LAP) % LAP;
-const segAt = (s: number) => SEGMENTS.find((g) => s >= g.s0 && s <= g.s0 + g.len) ?? SEGMENTS[0];
+const drums = SOLIDS.filter((o) => o.kind === "drum").map((o) => DIRT.locate(o.x, o.z));
 
 /** A fresh field. Everyone makes mistakes: about half of them go down once a lap. */
-export function createRivals(random: () => number = Math.random, laps = 1): Rival[] {
+export function createRivals(random: () => number = Math.random, laps = 1, track: Track = DIRT): Rival[] {
+  const { LAP, heightOn } = track;
+  const mod = (s: number) => ((s % LAP) + LAP) % LAP;
   const grid = [...GRID];
   for (let i = grid.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -86,7 +87,13 @@ export interface PlayerSpot {
 }
 
 /** One step for the whole field. `time` is the race clock. */
-export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number): void {
+export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number, track: Track = DIRT): void {
+  const { LAP, SEGMENTS, HALF_WIDTH, heightOn } = track;
+  const mod = (s: number) => ((s % LAP) + LAP) % LAP;
+  const segAt = (s: number) => SEGMENTS.find((g) => s >= g.s0 && s <= g.s0 + g.len) ?? SEGMENTS[0];
+  /* On asphalt the tires set the corner speed and the brakes are stronger, so they look further ahead. */
+  const grip = track.side ? track.side * (spec.tread?.dry.turn ?? 1) : 0;
+  const [sight, brakes] = grip ? [Math.max(24, (player.speed + 20) * 3), 6.2] : [24, 5];
   field.forEach((r, i) => {
     const pace = PACES[i];
     if (r.crashAt.length && r.s > r.crashAt[0] && r.vert.grounded && r.speed > 6) {
@@ -109,15 +116,16 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     const gap = player.s - r.s;
     const band = r.finish === null ? Math.min(1.05, Math.max(0.93, 1 + gap * 0.0009)) : 0.6;
     let limit = Math.max(6, spec.topSpeedMps * pace.top * band);
-    for (let u = 0; u < 24; u += 2) {
+    for (let u = 0; u < sight; u += grip ? 4 : 2) {
       const g = segAt(mod(r.s + u));
       if (!g.r) continue;
       const radius = Math.max(5, Math.abs(g.r) - Math.sign(g.r) * r.d);
-      limit = Math.min(limit, Math.sqrt((radius * 1.12 * pace.nerve) ** 2 + 2 * 5 * Math.max(0, u - 2)));
+      const corner = grip ? Math.sqrt(grip * 0.74 * radius) : radius * 1.12;
+      limit = Math.min(limit, Math.sqrt((corner * pace.nerve) ** 2 + 2 * brakes * Math.max(0, u - 2)));
     }
     const ratio = Math.min(1, r.speed / Math.max(6, spec.topSpeedMps * 1.06));
     if (r.vert.grounded) {
-      r.speed += r.speed < limit ? spec.accelMps2 * (1 - ratio ** 4) * dt : -Math.min(6 * dt, r.speed - limit);
+      r.speed += r.speed < limit ? spec.accelMps2 * (1 - ratio ** 4) * dt : -Math.min((grip ? 8 : 6) * dt, r.speed - limit);
     }
 
     /* Where to be: inside for the next corner, else the favorite line. */
@@ -128,7 +136,7 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
       want = next.r ? -Math.sign(next.r) * (HALF_WIDTH - 1.2) : want;
       r.speed = Math.min(r.speed, limit * 0.86);
     }
-    for (const o of drums) {
+    for (const o of track === DIRT ? drums : []) {
       const ahead = o.s - mod(r.s);
       if (ahead > -1 && ahead < 15 && Math.abs(want - o.d) < 1.5) want = o.d + (r.d >= o.d ? 1.6 : -1.6);
     }
@@ -173,21 +181,22 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     } else {
       r.tip = stepTip(r.tip, 0.5, 0, r.vert.vy, r.speed, dt);
     }
-    const lean = (radiusHere ? -(r.speed ** 2) / (radiusHere * 34) : 0) - r.vd * 0.09;
-    r.lean += (Math.max(-0.6, Math.min(0.6, lean)) - r.lean) * Math.min(1, dt * 6);
+    const most = grip ? 0.85 : 0.6;
+    const lean = (radiusHere ? -(r.speed ** 2) / (radiusHere * (grip ? 14 : 34)) : 0) - r.vd * 0.09;
+    r.lean += (Math.max(-most, Math.min(most, lean)) - r.lean) * Math.min(1, dt * 6);
     if (r.finish === null && r.s >= r.goal) r.finish = time;
   });
 }
 
 /** World pose of a racer. */
-export function rivalPose(r: Rival): { x: number; y: number; z: number; yaw: number; vx: number; vz: number } {
-  const p = pointAt(r.s, r.d);
+export function rivalPose(r: Rival, track: Track = DIRT): { x: number; y: number; z: number; yaw: number; vx: number; vz: number } {
+  const p = track.pointAt(r.s, r.d);
   const yaw = p.yaw + Math.atan2(r.vd, Math.max(3, r.speed));
   return { x: p.x, y: r.vert.y, z: p.z, yaw, vx: Math.sin(yaw) * r.speed, vz: -Math.cos(yaw) * r.speed };
 }
 
 /** How far round the player is, on the same scale as `Rival.s`. */
-export function playerSpot(x: number, z: number, speed: number, gate: number, done: boolean, lap = 0): PlayerSpot {
+export function playerSpot(x: number, z: number, speed: number, gate: number, done: boolean, lap = 0, { LAP, locate }: Track = DIRT): PlayerSpot {
   const at = locate(x, z);
   let s = Number.isFinite(at.d) ? at.s : 0;
   if (gate === 0 && s > LAP * 0.6) s -= LAP;

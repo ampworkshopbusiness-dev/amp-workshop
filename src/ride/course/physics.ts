@@ -1,15 +1,17 @@
 import { rideGround, type RideState, type VerticalState } from "../rideModel";
-import { GRASS_DRAG, GRASS_SPEED, courseHeight, onTrack } from "./layout";
+import { DIRT } from "./layout";
+import type { Track } from "./track";
 
-/** What the dirt does to one ride step: grass slows the bike, and ramps throw it. */
+/** What the track does to one ride step: leaving it slows the bike, and ramps throw it. */
 export function driveCourse(
   prev: { x: number; z: number },
   next: RideState,
   vert: VerticalState,
   dt: number,
+  track: Track = DIRT,
 ): { state: VerticalState; landing: number } {
-  if (vert.grounded && next.speedMps > GRASS_SPEED && !onTrack(next.x, next.z)) {
-    next.speedMps = Math.max(GRASS_SPEED, next.speedMps - GRASS_DRAG * dt);
+  if (vert.grounded && next.speedMps > track.crawl && !track.onTrack(next.x, next.z)) {
+    next.speedMps = Math.max(track.crawl, next.speedMps - track.drag * dt);
   }
-  return rideGround(prev, next, vert, courseHeight, dt, next.speedMps);
+  return rideGround(prev, next, vert, track.courseHeight, dt, next.speedMps);
 }

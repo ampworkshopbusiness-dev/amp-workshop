@@ -1,12 +1,13 @@
 import type * as THREE from "three";
 
 type Three = typeof import("three");
-export type SunMap = "city" | "course" | "drag" | "mountain";
+export type SunMap = "city" | "circuit" | "course" | "drag" | "mountain";
 
 /** Where the sun stands on each map: ahead of the start line and low enough to see, so shadows fall toward the rider. */
 export const SUN: Record<SunMap, [number, number, number]> = {
   city: [-10, 7.5, 4],
   course: [-5, 4.6, -7.5],
+  circuit: [6, 6.4, -6.5],
   drag: [4.2, 4.6, -8],
   mountain: [4, 8.5, -5],
 };
@@ -223,7 +224,7 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
       if (!shining) return;
       for (const s of sky) s.position.copy(camera.position).addScaledVector(dir, FAR);
       /* Looking into it washes the view out a little. Trees and towers would block that, so only in the open. */
-      const into = o.map === "drag" || o.map === "course" ? Math.max(0, (ahead.dot(dir) - 0.72) / 0.28) : 0;
+      const into = o.map === "drag" || o.map === "course" || o.map === "circuit" ? Math.max(0, (ahead.dot(dir) - 0.72) / 0.28) : 0;
       glare.material.opacity = into * into * 0.34;
       glare.visible = into > 0;
       glare.position.copy(camera.position).addScaledVector(dir, 1);

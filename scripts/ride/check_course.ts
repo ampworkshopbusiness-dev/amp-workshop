@@ -8,6 +8,8 @@
  */
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import * as C from "../../src/ride/course/layout";
+import { newRun } from "../../src/ride/course/track";
+import { CIRCUIT, CORNERS, SOLIDS as CIRCUIT_SOLIDS, hitsBuilding } from "../../src/ride/circuit/layout";
 import { createRideState, createVerticalState, easeSteer, rideSpec, stepRide } from "../../src/ride/rideModel";
 import { createRivals, playerSpot, stepRivals } from "../../src/ride/course/rivals";
 import { driveCourse } from "../../src/ride/course/physics";
@@ -135,5 +137,67 @@ for (const laps of [2, 3, 5]) {
   if (last !== "finish" || rounds !== laps - 1 || run.lapTimes.length !== laps || Math.abs(sum - run.time) > 0.01) fail(`${laps} laps are not counted right`);
   if (run.splits.length !== C.GATES.length + 1) fail(`${laps} laps: ${run.splits.length} splits in the last one`);
   if (field.some((r) => r.finish === null || r.finish < run.time * 0.5)) fail(`${laps} laps: a racer did not ride them all`);
+}
+/* The circuit: the same engine on asphalt, where the tires' real grip decides how fast a corner goes. */
+{
+  const K = CIRCUIT;
+  const end = K.pointAt(K.LAP - 1e-6);
+  if (Math.hypot(end.x, end.z) > 0.01) fail("the circuit does not close");
+  for (let s = 0; s < K.LAP; s += 1)
+    for (const d of [-K.HALF_WIDTH, 0, K.HALF_WIDTH]) {
+      const p = K.pointAt(s, d);
+      const q = K.locate(p.x, p.z);
+      const gap = Math.abs(q.s - s);
+      if (Math.min(gap, K.LAP - gap) > 0.8 || Math.abs(q.d - d) > 0.1) fail(`the circuit overlaps itself at s=${s} d=${d}`);
+      if (hitsBuilding(p.x, p.z, 1)) fail(`a building stands on the circuit at s=${s}`);
+      if (CIRCUIT_SOLIDS.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + 2)) fail(`a tire wall is too close to the circuit at s=${s}`);
+    }
+  const lapOf = (mph: number, treadId: string, skill: number) => {
+    const spec = { ...rideSpec({ ...BUILD_DEFAULTS, treadId }), topSpeedMph: mph, topSpeedMps: mph * 0.44704, accelMps2: 2 + mph / 12 };
+    const hold = (K.side ?? 0) * (spec.tread?.dry.turn ?? 1);
+    const dt = 1 / 60;
+    let st = createRideState(K.START.x, K.START.z, K.START.yaw);
+    let vert = createVerticalState(0.06);
+    const run = newRun();
+    let steer = 0;
+    let off = 0;
+    for (let i = 0; i < 260 * 60 && run.phase !== "done"; i++) {
+      const here = K.locate(st.x, st.z);
+      const aim = K.pointAt(here.s + 4 + st.speedMps * 0.45);
+      const err = wrap(Math.atan2(aim.x - st.x, -(aim.z - st.z)) - st.yaw);
+      let limit = 200;
+      for (let u = 0; u < 120; u += 2) {
+        const s = (here.s + u) % K.LAP;
+        const g = K.SEGMENTS.find((q) => s >= q.s0 && s <= q.s0 + q.len);
+        if (g?.r) limit = Math.min(limit, Math.sqrt((Math.min(Math.sqrt(hold * Math.abs(g.r)) * 0.92, Math.abs(g.r) * 1.6) * skill) ** 2 + 2 * 6.5 * Math.max(0, u - 3)));
+      }
+      const go = run.phase === "run";
+      steer = easeSteer(steer, err > 0.05 ? 1 : err < -0.05 ? -1 : 0, st.speedMps, dt);
+      const next = stepRide(st, { throttle: go && st.speedMps < limit ? 1 : 0, brake: st.speedMps > limit + 0.6 ? 1 : 0, steer }, spec, dt, "balanced", { sideMps2: K.side });
+      vert = driveCourse(st, next, vert, dt, K).state;
+      st = next;
+      if (go && !K.onTrack(st.x, st.z)) off += dt;
+      K.stepRun(run, st.x, st.z, dt);
+    }
+    return { time: run.phase === "done" ? run.time : Infinity, off };
+  };
+  console.log(`circuit ${K.LAP.toFixed(0)} m, ${CORNERS.length} turns, ${K.GATES.length} gates`);
+  for (const mph of [28, 45, 80, 170]) {
+    const laps = ["knobby", "slick"].map((t) => lapOf(mph, t, 0.92));
+    const spec = { ...base, ...{ topSpeedMph: mph, topSpeedMps: mph * 0.44704, accelMps2: 2 + mph / 12 } };
+    const field = createRivals(() => 0.7, 1, K);
+    for (let t = 0; t < 400 && field.some((r) => r.finish === null); t += 1 / 60) stepRivals(field, spec, { s: (t * K.LAP) / laps[0].time, d: 30, speed: K.LAP / laps[0].time }, t, 1 / 60, K);
+    const times = field.map((r) => r.finish ?? Infinity);
+    console.log(`circuit at ${mph} mph: knobby ${laps[0].time.toFixed(1)}, slick ${laps[1].time.toFixed(1)}; field ${times.map((t) => t.toFixed(1)).join(" ")}`);
+    if (laps.some((l) => !Number.isFinite(l.time))) fail(`${mph} mph cannot finish the circuit`);
+    if (laps.some((l) => l.off > 0.5)) fail(`${mph} mph cannot stay on the circuit`);
+    if (laps[1].time > laps[0].time + 0.1) fail("a slick is not the quick tire on asphalt");
+    if (times.some((t) => !Number.isFinite(t))) fail("a racer did not finish the circuit");
+    if (Math.min(...times) < laps[1].time * 0.8 || Math.max(...times) > laps[0].time * 1.4) fail(`the field is out of step at ${mph} mph`);
+  }
+  /* Too fast into the hairpin runs wide, and off the asphalt a bike slows down. */
+  const hair = lapOf(80, "knobby", 1.9);
+  console.log(`circuit flat out past the grip: ${hair.time.toFixed(1)} s, ${hair.off.toFixed(1)} s off the track`);
+  if (hair.off < 1) fail("a corner taken far too fast does not run wide");
 }
 process.exit(bad ? 1 : 0);

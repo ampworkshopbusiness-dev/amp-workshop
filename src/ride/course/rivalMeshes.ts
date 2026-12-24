@@ -3,12 +3,13 @@ import { npcBuilds } from "../../data/npcBuilds";
 import { RACE_PAINT } from "../../data/racers";
 import { createBikeFleet } from "../npcBikes";
 import { type Rival, rivalPose } from "./rivals";
+import type { Track } from "./track";
 
 type Three = typeof import("three");
 const WHEEL_R = 0.3175;
 
 /** Draws the field: a different build for every racer, painted in its own color. */
-export function createRivalMeshes(T: Three, scene: THREE.Scene, count: number) {
+export function createRivalMeshes(T: Three, scene: THREE.Scene, count: number, track?: Track) {
   const fleet = createBikeFleet(
     T,
     scene,
@@ -27,7 +28,7 @@ export function createRivalMeshes(T: Three, scene: THREE.Scene, count: number) {
     dim: fleet.dim,
     update(field: Rival[], dt: number) {
       field.forEach((r, i) => {
-        const p = rivalPose(r);
+        const p = rivalPose(r, track);
         spin[i] -= (r.speed * dt) / WHEEL_R;
         /* Model faces +X. Yaw first, then nose up, then lean. A bike on its side rests on its bars. */
         q.setFromEuler(e.set(r.lean, Math.PI / 2 - p.yaw, r.tip.angle, "YZX"));

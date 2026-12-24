@@ -7,6 +7,7 @@
  * the lane, or when holding the throttle flat out stays on the road. Then it rides off the road
  * every so often: out to 100 m, back again, with nothing in the way that cannot be seen.
  */
+import { newOverlean, overleanAngle, stepOverlean } from "../../src/ride/overlean";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
@@ -32,6 +33,37 @@ for (let s = 20; s < map.length - 40; s += 1) {
   const at = map.locate(p.x, p.z);
   if (!at || Math.abs(at.d - M.LANE) > 0.5) fail(`the lane is lost at ${s}`);
   if (map.collides(p.x, p.z)) fail(`something solid in the lane at ${s}`);
+}
+
+/* Off the pavement in a lean: held it falls, let go it comes back up, upright nothing happens. */
+{
+  const go = (lean: number, holdFor: number, hold: number, back = 99) => {
+    let o = newOverlean();
+    let top = 0;
+    let jump = 0;
+    let was = lean;
+    for (let t = 0; t < 4; t += 1 / 60) {
+      const held = t < holdFor;
+      o = stepOverlean(o, { loose: t < back, wasLoose: t > 0, shown: lean, normal: held ? lean * 0.6 : 0, steer: held ? -Math.sign(lean) : 0, speed: 9, grounded: true, hold }, 1 / 60);
+      if (!o.dir) continue;
+      const a = Math.abs(overleanAngle(o));
+      jump = Math.max(jump, Math.abs(a - Math.abs(was)));
+      was = a;
+      top = Math.max(top, a);
+      if (o.k >= 1) return { fell: t, top, jump };
+    }
+    return { fell: 0, top, jump, left: o.dir };
+  };
+  for (const side of [-1, 1])
+    for (const [lean, hold] of [[0.5, 1], [0.87, 0.55]]) {
+      const [held, saved, road] = [go(side * lean, 9, hold), go(side * lean, 0.6, hold), go(side * lean, 9, hold, 0.6)];
+      if (held.fell < 0.9 || held.fell > 1.6) fail(`held off the road it falls after ${held.fell.toFixed(2)} s`);
+      if (saved.fell || saved.left || saved.top <= lean) fail("letting go off the road does not save it");
+      if (road.fell || road.left) fail("getting back on the road does not save it");
+      if (Math.max(held.jump, saved.jump) > 0.08) fail(`the lean jumps ${held.jump.toFixed(2)} rad in a frame`);
+      if (side > 0) console.log(`off the road at ${((lean * 180) / Math.PI).toFixed(0)} degrees: down in ${held.fell.toFixed(2)} s if held, let go at 0.6 s peaks at ${((saved.top * 180) / Math.PI).toFixed(0)}`);
+    }
+  if (go(0.1, 9, 1).top) fail("leaving the road upright tips the bike");
 }
 
 const base = rideSpec(BUILD_DEFAULTS);

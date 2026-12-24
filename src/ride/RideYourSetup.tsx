@@ -15,6 +15,8 @@
  * The rider picks a map first (MapPicker.tsx): the free-roam city, the drag strip, or the
  * timed dirt race in ./course, which has no sandbox and asks for a free account.
  *
+ * The paved race circuit in ./circuit runs on the dirt race's own lap engine (./course/track.ts).
+ *
  * The city is a finite free-roam world (see freeRoam.ts): a fixed street grid with long
  * tunnels, a dirt practice lot, jobs and coins, and a hard city limit. The drag strip in
  * ./drag is a straight sandbox with a computer bike to race.
@@ -101,7 +103,9 @@ import { MapPicker, type RideMap } from "./MapPicker";
 import { Drawer } from "../components/ui/Drawer";
 import { Board } from "./course/Board";
 import { bestLap, clockOf, keepBest } from "./course/best";
-import { GATES, START, newRun, pointAt, stepRun } from "./course/layout";
+import { DIRT } from "./course/layout";
+import { newRun } from "./course/track";
+import { CIRCUIT } from "./circuit/layout";
 import { driveCourse } from "./course/physics";
 import { createCrashBody, type CrashMover, type CrashWheel } from "./crashBody";
 import { createRiderFall } from "./riderFall";
@@ -123,6 +127,7 @@ import { F, createPlayer, createReel, keepRecording, readRecording, type Player,
 import { createSkidTrail } from "./skidTrail";
 import { canSaveClips, startClip, type ClipSaver } from "./clipSaver";
 import ReplayBar, { momentName, type MomentCard, type ReplayState } from "./ReplayBar";
+import { TIP_RISK, newOverlean, overleanAngle, stepOverlean } from "./overlean";
 import { PEG_DOWN, PEG_DRAG, PEG_RISK, TIRE_LIFT, drawnLean, newPeg, pegAngle, pegGap, pegSteer, stepPeg } from "./pegDrag";
 import { TAIL_TIP, tailBend, wheelieLook } from "../components/labs/ultraBee";
 import { createJunkSpin, type JunkSpin } from "./junkSpin";
@@ -166,7 +171,7 @@ const SANDBOX_SPEED_MIN = 10;
 const SANDBOX_TORQUE_MIN_PCT = 10;
 const CAPS = { city: { mph: 200, torque: 2000 }, drag: { mph: 500, torque: 5000 } };
 /** Every map has its own music. */
-const TRACKS: Record<RideMap, Genre> = { city: "techno", mountain: "ambient", drag: "rally", course: "hiphop" };
+const TRACKS: Record<RideMap, Genre> = { city: "techno", mountain: "ambient", drag: "rally", course: "hiphop", circuit: "dnb" };
 /** Coins a crash costs: more in town, and more the faster it was. */
 const CRASH_COINS = { city: 10, fast: 15, away: 3 };
 const clampNum = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -415,7 +420,10 @@ function Ride({
   onExit: () => void;
   onMaps: () => void;
 }) {
-  const isCourse = map === "course";
+  /** Both lap races run on the same engine: the dirt track and the paved circuit. */
+  const isCircuit = map === "circuit";
+  const isCourse = map === "course" || isCircuit;
+  const track = isCircuit ? CIRCUIT : DIRT;
   const isDrag = map === "drag";
   const isClimb = map === "mountain";
   const inTown = map === "city";
@@ -930,9 +938,9 @@ function Ride({
       let climbWorld: MountainWorld | null = null;
       try {
         if (isCourse) {
-          const mod = await import("./course/world");
+          const make = isCircuit ? (await import("./circuit/world")).createCircuitWorld : (await import("./course/world")).createCourseWorld;
           if (disposed) return;
-          world = courseWorld = mod.createCourseWorld(T, scene, { accent });
+          world = courseWorld = make(T, scene, { accent });
         } else if (isDrag) {
           const mod = await import("./drag/world");
           if (disposed) return;
@@ -1228,6 +1236,8 @@ function Ride({
       const flow = isDrag ? null : createFlow();
       const scrape = createScrape(T, scene);
       let peg = newPeg();
+      let laid = newOverlean();
+      let wasLoose = false;
       /** Steering as the bike feels it: it builds while a button is held. */
       let steerNow = 0;
       let crankTurn = 0;
@@ -1257,7 +1267,7 @@ function Ride({
       const daily = missions ? createDaily({ day: dayKey(), save: savedDaily(), topMph: spec.topSpeedMph }) : null;
       const powers = missions ? createPowerups() : null;
       const cityFx = missions ? createCityFx(T, scene) : null;
-      const sunlight = createSunlight(T, scene, renderer, sun, { phone, map: isCourse ? "course" : isDrag ? "drag" : isClimb ? "mountain" : "city" });
+      const sunlight = createSunlight(T, scene, renderer, sun, { phone, map: isCircuit ? "circuit" : isCourse ? "course" : isDrag ? "drag" : isClimb ? "mountain" : "city" });
       const glare = createGlare(T, scene, modelRoot, modelRoot.getObjectByName("ub_steer_root"), { glows: world.glows ?? [], lampColor: beam.color });
       /* Every picture goes through here, so the light, shadows and glare are right in crashes and replays too. */
       let drawnAt = 0;
@@ -1457,9 +1467,9 @@ function Ride({
       };
 
       const CRASH_COPY: Record<CrashKind, string> = {
-        impact: isClimb ? words.mountain.rail : "Crashed into a building",
+        impact: isCircuit ? words.crashPits : isClimb ? words.mountain.rail : "Crashed into a building",
         car: isCourse ? words.crashRider : "Hit traffic",
-        tree: isCourse ? words.crashBarrier : isClimb ? words.mountain.tree : "Hit a tree or post",
+        tree: isCircuit ? words.crashTires : isCourse ? words.crashBarrier : isClimb ? words.mountain.tree : "Hit a tree or post",
         boundary: isCourse ? words.crashFence : isClimb ? words.mountain.edge : "Hit the city limit barrier",
         water: isClimb ? words.mountain.lake : "Crashed into the canal",
         loopout: "Wheelie looped out backwards",
@@ -1588,6 +1598,8 @@ function Ride({
         tilt.rotation.z = 0;
         tilt.rotation.y = 0;
         peg = newPeg();
+        laid = newOverlean();
+        wasLoose = false;
         steerNow = 0;
         wheeliePitch = 0;
         tip = { angle: 0, rate: 0 };
@@ -1655,6 +1667,8 @@ function Ride({
         tilt.rotation.z = 0;
         tilt.rotation.y = 0;
         peg = newPeg();
+        laid = newOverlean();
+        wasLoose = false;
         steerNow = 0;
         world.update(x, z, elapsed);
         host.dataset.pos = `${Math.round(x)},${Math.round(z)}`;
@@ -1669,14 +1683,14 @@ function Ride({
       };
       /* ---------------- the course clock */
       let run = newRun(lapsRef.current);
-      let best = isCourse ? bestLap() : null;
+      let best = isCourse ? bestLap(track.id) : null;
       let countShown = 3;
       let missedAt = -9;
       let lapRecord = false;
-      let rivals = isCourse ? createRivals(Math.random, run.laps) : [];
-      const rivalMeshes = isCourse ? createRivalMeshes(T, scene, RIVALS) : null;
+      let rivals = isCourse ? createRivals(Math.random, run.laps, track) : [];
+      const rivalMeshes = isCourse ? createRivalMeshes(T, scene, RIVALS, track) : null;
       let place = 1;
-      const ghost = isCourse ? createGhost(T, scene, choices) : null;
+      const ghost = isCourse ? createGhost(T, scene, choices, track.id) : null;
       /* ---------------- highlights */
       const reel = isCourse || isClimb ? createReel() : null;
       const listMoments = () => setMoments((reel?.moments() ?? []).map(({ kind, secs, far }) => ({ kind, secs, far })));
@@ -1828,11 +1842,12 @@ function Ride({
         ghost?.restart();
         lapRecord = false;
         run = newRun(lapsRef.current);
-        rivals = createRivals(Math.random, run.laps);
+        rivals = createRivals(Math.random, run.laps, track);
         countShown = 3;
-        relocate(START.x, START.z, START.yaw);
+        relocate(track.START.x, track.START.z, track.START.yaw);
         testHold = 0;
         courseWorld?.setNextGate(0);
+        courseWorld?.setLights?.(3);
         if (clockRef.current) clockRef.current.textContent = clockOf(0);
         setCourse({ count: 3, gate: 0, lap: 0, laps: run.laps, result: null });
       };
@@ -1869,7 +1884,7 @@ function Ride({
         const canvas = mapRef.current;
         if (cornerClock > 0 || !canvas) return;
         cornerClock = 0.12;
-        corner ??= createMinimap(canvas, world.sampleMinimap(state.x, state.z, 0), isClimb ? { radius: 190, road: 10 } : isCourse ? { radius: 130, road: 11 } : { radius: 150, road: 15 });
+        corner ??= createMinimap(canvas, world.sampleMinimap(state.x, state.z, 0), isClimb ? { radius: 190, road: 10 } : isCourse ? { radius: isCircuit ? 170 : 130, road: isCircuit ? 14 : 11 } : { radius: 150, road: 15 });
         if (isDrag) {
           const long = strip.phase === "free" ? Drag.STRIP_LENGTH - 260 : strip.meters;
           corner.bar([-state.z / long, ...(foe ? [foe.s / long] : [])], strip.phase === "free" ? "" : words.dragDistances[dragRef.current.distance]);
@@ -1880,8 +1895,8 @@ function Ride({
       const blipsNow = (): Blip[] => {
         const blips: Blip[] = [];
         if (isCourse) {
-          for (const q of rivals) blips.push({ ...rivalPose(q), color: "#ff7a6b", r: 3.6 });
-          if (run.next < GATES.length) blips.push({ ...pointAt(GATES[run.next]), color: "#2ee6a0", r: 4, keep: true });
+          for (const q of rivals) blips.push({ ...rivalPose(q, track), color: "#ff7a6b", r: 3.6 });
+          if (run.next < track.GATES.length) blips.push({ ...track.pointAt(track.GATES[run.next]), color: "#2ee6a0", r: 4, keep: true });
         } else for (const v of world.trafficNear(state.x, state.z, 150)) if (v.kind === "car" && Math.abs(v.y - vert.y) < 4) blips.push({ x: v.x, z: v.z, color: "#aeb9c7", r: 2.2 });
         if (missions) {
           const part = missions.scrapTarget({ x: state.x, y: vert.y, z: state.z });
@@ -1978,10 +1993,10 @@ function Ride({
           rivalMeshes?.update(rivals, 0);
           return;
         }
-        const event = stepRun(run, state.x, state.z, dt);
+        const event = track.stepRun(run, state.x, state.z, dt);
         if (run.phase !== "count") {
-          const spot = playerSpot(state.x, state.z, crashing ? 0 : state.speedMps, run.next, run.phase === "done", run.lap);
-          stepRivals(rivals, specRef.current, spot, run.time, dt);
+          const spot = playerSpot(state.x, state.z, crashing ? 0 : state.speedMps, run.next, run.phase === "done", run.lap, track);
+          stepRivals(rivals, specRef.current, spot, run.time, dt, track);
           if (run.phase === "run") {
             const now = 1 + rivals.filter((q) => q.s > spot.s).length;
             if (placeRef.current && (now !== place || !placeRef.current.textContent)) placeRef.current.textContent = `${now}/${RIVALS + 1}`;
@@ -1993,6 +2008,7 @@ function Ride({
           const left = Math.ceil(run.count);
           if (left !== countShown) {
             countShown = left;
+            courseWorld?.setLights?.(left);
             setCourse((c) => ({ ...c, count: left }));
           }
           return;
@@ -2002,10 +2018,11 @@ function Ride({
         if (clockRef.current) clockRef.current.textContent = clockOf(run.time);
         host.dataset.course = `${run.phase},${run.next},${run.time.toFixed(2)}`;
         if (event === "go") {
+          courseWorld?.setLights?.(0);
           setCourse((c) => ({ ...c, count: 0 }));
           showToast(words.go);
         } else if (event === "gate") {
-          const back = pointAt(GATES[run.next - 1]);
+          const back = track.pointAt(track.GATES[run.next - 1]);
           safe = { x: back.x, z: back.z, yaw: back.yaw };
           safeHintY = 0.5;
           courseWorld?.setNextGate(run.next);
@@ -2021,8 +2038,8 @@ function Ride({
         } else if (event === "lap" || event === "finish") {
           /* Every lap can be the best one, however many the race has. */
           const lap = { time: run.lapTimes[run.lapTimes.length - 1], splits: run.splits, topMph: specRef.current.topSpeedMph };
-          const record = keepBest(lap) && (!best || lap.time < best.time);
-          noteStats({ lapS: lap.time });
+          const record = keepBest(lap, track.id) && (!best || lap.time < best.time);
+          if (!isCircuit) noteStats({ lapS: lap.time });
           if (record) {
             best = lap;
             lapRecord = true;
@@ -2030,7 +2047,7 @@ function Ride({
           }
           ghost?.restart();
           if (event === "lap") {
-            safe = { x: START.x, z: START.z, yaw: START.yaw };
+            safe = { x: track.START.x, z: track.START.z, yaw: track.START.yaw };
             safeHintY = 0.5;
             courseWorld?.setNextGate(0);
             setCourse((c) => ({ ...c, gate: 0, lap: run.lap }));
@@ -2042,7 +2059,7 @@ function Ride({
           listMoments();
           spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill());
           giveLootRef.current(place, run.laps);
-          setCourse((c) => ({ ...c, gate: GATES.length, result: { time: run.time, best: best?.time ?? lap.time, record: lapRecord, place, laps: run.laps } }));
+          setCourse((c) => ({ ...c, gate: track.GATES.length, result: { time: run.time, best: best?.time ?? lap.time, record: lapRecord, place, laps: run.laps } }));
         }
       };
       courseWorld?.setNextGate(0);
@@ -2534,12 +2551,26 @@ function Ride({
           draw();
           return;
         }
+        /* Big Basin Way: off the pavement in a lean, the bike goes on falling into it. */
+        if (isClimb) {
+          laid = stepOverlean(laid, {
+            loose, wasLoose, shown: tilt.rotation.z, normal: state.leanRad, steer: input.steer,
+            speed: state.speedMps, grounded: vert.grounded, hold: specNow.tread?.loose.hold ?? 1,
+          }, dt);
+          wasLoose = loose;
+          host.dataset.over = `${laid.dir},${laid.k.toFixed(2)}`;
+          if (laid.k >= 1) {
+            startCrash(state.speedMps, -laid.dir, "lowside");
+            draw();
+            return;
+          }
+        }
         const next = stepRide(state, driveInput, specNow, dt, setupNow.id, {
           loose,
           wet: wetNow,
           tuck: peg.dig,
           /* On the mountain a bend taken too fast runs wide, as it would. */
-          sideMps2: isClimb ? SIDE_GRIP : undefined,
+          sideMps2: isClimb ? SIDE_GRIP : track.side && isCourse ? track.side : undefined,
           steady: isClimb && underfoot === "road",
           grounded: vert.grounded,
         });
@@ -2703,10 +2734,16 @@ function Ride({
           const wEl = wheelieRef.current;
           const wOn = wheeliePitch > 0.05 || wheelieRate > 0.05;
           const sOn = !wOn && stoppiePitch > 0.04;
-          const pOn = !wOn && !sOn && peg.dig > 0.06;
-          wEl.hidden = !(wOn || sOn || pOn);
-          if (wOn || sOn || pOn) {
-            if (pOn) {
+          const oOn = !wOn && !sOn && laid.k > 0.04;
+          const pOn = !wOn && !sOn && !oOn && peg.dig > 0.06;
+          wEl.hidden = !(wOn || sOn || pOn || oOn);
+          if (wOn || sOn || pOn || oOn) {
+            if (oOn) {
+              const zone = laid.k > TIP_RISK ? "high" : "rising";
+              wEl.dataset.zone = zone;
+              if (wheelieFillRef.current) wheelieFillRef.current.style.transform = `scaleX(${laid.k.toFixed(3)})`;
+              if (wheelieLabelRef.current) wheelieLabelRef.current.textContent = zone === "high" ? words.tipping.risk : words.tipping.going;
+            } else if (pOn) {
               const zone = peg.dig > PEG_RISK ? "high" : peg.dig >= PEG_DOWN ? "balanced" : "rising";
               wEl.dataset.zone = zone;
               if (wheelieFillRef.current) wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, peg.dig).toFixed(3)})`;
@@ -2750,7 +2787,7 @@ function Ride({
         const probeZ = next.z + fz * 0.55;
         const layerHint = vert.y + 0.6;
         const rivalsNear = (x: number, z: number) =>
-          rivals.map((q, i) => ({ id: i, kind: "cyclist" as const, ...rivalPose(q) })).flatMap((q) =>
+          rivals.map((q, i) => ({ id: i, kind: "cyclist" as const, ...rivalPose(q, track) })).flatMap((q) =>
             Math.hypot(q.x - x, q.z - z) > 3
               ? []
               : [{ ...q, yaw: Math.PI / 2 - q.yaw, speed: Math.hypot(q.vx, q.vz), radius: 0.34, halfLen: 0.8 }],
@@ -2854,7 +2891,7 @@ function Ride({
               const nx = ox / od;
               const nz = oz / od;
               const closing = -(fx * nx + fz * nz) * s;
-              hitWhat = o.kind === "tree" ? "wood" : isCourse ? "wood" : isClimb ? "stone" : "metal";
+              hitWhat = o.kind === "tree" ? "wood" : isCircuit && o.r > 0.4 ? "wood" : isCircuit ? "metal" : isCourse ? "wood" : isClimb ? "stone" : "metal";
               /* A tree or post stops the bike head-on; a shallow clip only deflects it. */
               if (collideAt(nx, nz, closing, "tree", o.kind === "tree" ? "tree" : isCourse ? "barrier" : isClimb ? "rock" : "post")) {
                 const felled = o.kind === "tree" && closing > 5 ? world.fellTree?.(o) : null;
@@ -2927,7 +2964,7 @@ function Ride({
         const from = { x: state.x, z: state.z };
         /* Shoulder to shoulder with another racer: both give way a little instead of merging. */
         for (const q of rivals) {
-          const at = rivalPose(q);
+          const at = rivalPose(q, track);
           const gx = next.x - at.x;
           const gz = next.z - at.z;
           const gap = Math.hypot(gx, gz);
@@ -2976,7 +3013,7 @@ function Ride({
         /* Terrain: follow sidewalks, dirt mounds and ramp faces; launch from the real
            slope at the lip, then land. */
         const wasUp = !vert.grounded;
-        const vr = isCourse ? driveCourse(from, state, vert, dt) : rideGround(from, state, vert, heightHere, dt, next.speedMps, isClimb ? HUG : 0);
+        const vr = isCourse ? driveCourse(from, state, vert, dt, track) : rideGround(from, state, vert, heightHere, dt, next.speedMps, isClimb ? HUG : 0);
         vert = vr.state;
         const groundY = world.heightAt(next.x, next.z, vert.y + 0.6);
         const slope = groundPitch(next.x, next.z, fx, fz, heightHere);
@@ -3103,19 +3140,19 @@ function Ride({
         bikeRoot.rotation.set(0, -next.yaw, 0);
         pitchNode.rotation.x =
           wheelieLook(wheelieAngle) - stoppieAngle + tip.angle + Math.atan2(sinkR - sinkF, WHEELBASE);
-        const inside = peg.dir || -Math.sign(next.leanRad) || 1;
+        const inside = -laid.dir || peg.dir || -Math.sign(next.leanRad) || 1;
         crankTurn += ((inside < 0 && (peg.dir || Math.abs(next.leanRad) > 0.45) ? 1 : 0) - crankTurn) * Math.min(1, dt * 9);
         built.setPeg(crankTurn);
         /* The bike model arrives after the first frames, so keep looking until it is there. */
         const spot = (pegSpots[inside < 0 ? "ub_peg_left" : "ub_peg_right"] ??= bikeRoot.getObjectByName(inside < 0 ? "ub_peg_left" : "ub_peg_right"));
-        let lean = next.leanRad;
+        let lean = laid.dir ? overleanAngle(laid) : next.leanRad;
         tilt.position.y = -WHEEL_R + TIRE_LIFT * (1 - Math.cos(lean));
         if (spot && (peg.dir || Math.abs(lean) > 0.6)) {
           tilt.updateWorldMatrix(true, true);
           tilt.worldToLocal(spot.getWorldPosition(pegAt));
           const [out, up] = [Math.abs(pegAt.x), pegAt.y - sinkR + 0.02];
           const touch = pegAngle(out, up);
-          lean = drawnLean(lean, peg, touch);
+          if (!laid.dir) lean = drawnLean(lean, peg, touch);
           /* Past the touch the bike rides up on its peg instead of sinking into the road. */
           tilt.position.y = -WHEEL_R + TIRE_LIFT * (1 - Math.cos(lean)) + Math.max(0, -pegGap(Math.abs(lean), out, up));
         }
@@ -3283,7 +3320,7 @@ function Ride({
           /* Close behind something going the same way is out of the wind. */
           towWant = 0;
           if (s > 6)
-            for (const v of isCourse ? rivals.map((q) => { const at = rivalPose(q); return { ...at, yaw: Math.PI / 2 - at.yaw, halfLen: 0.8 }; }) : world.trafficNear(next.x, next.z, 16)) {
+            for (const v of isCourse ? rivals.map((q) => { const at = rivalPose(q, track); return { ...at, yaw: Math.PI / 2 - at.yaw, halfLen: 0.8 }; }) : world.trafficNear(next.x, next.z, 16)) {
               const ahead = (v.x - next.x) * fx + (v.z - next.z) * fz - v.halfLen;
               const side = Math.abs((v.x - next.x) * -fz + (v.z - next.z) * fx);
               if (ahead < 0.8 || ahead > 13 || side > 1.2 || Math.abs(v.y - vert.y) > 1.5) continue;
@@ -3391,7 +3428,7 @@ function Ride({
           host.dataset.gaze = gaze.toFixed(2);
           camera.up.set(0, 1, 0);
           camera.lookAt(camTarget);
-          if (!still) camera.rotateZ(next.leanRad * 0.4);
+          if (!still) camera.rotateZ((laid.dir ? tilt.rotation.z : next.leanRad) * 0.4);
           camInit = false;
         } else {
           /* Third person: wheel zoom and right-drag orbit around the bike. */
@@ -3447,7 +3484,7 @@ function Ride({
           jolt *= Math.exp(-real * 7);
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
-          if (!still) camera.rotateZ(-next.leanRad * 0.08);
+          if (!still) camera.rotateZ(-(laid.dir ? tilt.rotation.z : next.leanRad) * 0.08);
           host.dataset.zoom = camZoom.toFixed(2);
           host.dataset.orbit = orbitYaw.toFixed(2);
         }
@@ -3708,7 +3745,7 @@ function Ride({
       disposed = true;
       cleanup?.();
     };
-  }, [showToast, choices, isCourse, isDrag, isClimb, isRace, inTown, words, clampSandboxSpeed, clampSandboxTorquePct]);
+  }, [showToast, choices, isCourse, isDrag, isClimb, isCircuit, track, isRace, inTown, words, clampSandboxSpeed, clampSandboxTorquePct]);
 
   const [charging, setCharging] = useState(false);
   const [fill, setFill] = useState<number | null>(null);
@@ -4299,7 +4336,7 @@ function Ride({
               ) : null}
               <span>
                 {words.gateBefore}
-                {Math.min(course.gate + (course.gate < GATES.length ? 1 : 0), GATES.length)}/{GATES.length}
+                {Math.min(course.gate + (course.gate < track.GATES.length ? 1 : 0), track.GATES.length)}/{track.GATES.length}
               </span>
             </div>
           )}
@@ -4489,9 +4526,10 @@ function Ride({
             </div>
           )}
           {lineup && (
-            <div className="ride-pause" role="group" aria-label={words.courseTitle}>
+            <div className="ride-pause" role="group" aria-label={isCircuit ? words.circuitTitle : words.courseTitle}>
               <div className="ride-pause-card">
-                <h2>{words.courseTitle}</h2>
+                <h2>{isCircuit ? words.circuitTitle : words.courseTitle}</h2>
+                {isCircuit ? <p>{words.circuitTip}</p> : null}
                 <LapSelect value={laps} onPick={pickLaps} />
                 <div className="ride-pause-actions">
                   <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => setLineup(false)}>
@@ -4521,7 +4559,7 @@ function Ride({
                   {clockOf(course.result.best)}.
                 </p>
                 {watch}
-                <Board open />
+                <Board open track={track.id} />
                 {loot && !spin ? (
                   <button type="button" className="ride-btn ride-loot" onClick={openLoot}>
                     <b>{words.junk.lootCta}</b>
