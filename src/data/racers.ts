@@ -66,5 +66,9 @@ export const racers: Racer[] = [
   { name: "Player_8841", time: 201.32, worth: 25 },
 ];
 
+/** The quickest five on the circuit. Everyone else is worked out from their dirt time, and just as made up. */
+const CIRCUIT_ACES: Record<string, number> = { Vortexx: 62.37, NightOwl404: 66.08, CrimsonAce: 71.91, IronDuckling: 78.44, MochiTheCat: 88.15 };
+export const circuitLap = (r: Racer): number => CIRCUIT_ACES[r.name] ?? Math.round((92 + Math.abs(r.time - 48) * 0.6) * 100) / 100;
+
 /** Paint for the five bikes that line up in the dirt race. */
 export const RACE_PAINT = [0xe03a2e, 0x2673e0, 0x1f9d55, 0xf08a1c, 0x8b46d6];

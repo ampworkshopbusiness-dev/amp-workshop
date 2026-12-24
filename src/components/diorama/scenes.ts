@@ -8,7 +8,10 @@ import { npcBuilds } from "../../data/npcBuilds";
 import { RACE_PAINT } from "../../data/racers";
 import { BUILD_DEFAULTS, type BuildChoices } from "../../lib/buildModel";
 import { createCourseWorld } from "../../ride/course/world";
-import { pointAt, heightOn, LAP } from "../../ride/course/layout";
+import { DIRT } from "../../ride/course/layout";
+import type { Track } from "../../ride/course/track";
+import { CIRCUIT } from "../../ride/circuit/layout";
+import { createCircuitWorld } from "../../ride/circuit/world";
 import { createRivals, RIVALS, stepRivals } from "../../ride/course/rivals";
 import { createRivalMeshes } from "../../ride/course/rivalMeshes";
 import { createNeonSigns } from "../../ride/city/downtown";
@@ -24,7 +27,7 @@ import { createAuction } from "./auction";
 import { createLabRoom } from "./labRoom";
 
 type Three = typeof import("three");
-export type DioramaKind = "garage" | "lab" | "city" | "drag" | "course" | "mountain" | "auction";
+export type DioramaKind = "garage" | "lab" | "city" | "drag" | "course" | "mountain" | "circuit" | "auction";
 
 export interface Diorama {
   scene: THREE.Scene;
@@ -401,13 +404,17 @@ const p2 = (from: { x: number; z: number }, to: { x: number; z: number }, turn: 
   return { x: to.x + dx * Math.cos(turn) - dz * Math.sin(turn), z: to.z + dx * Math.sin(turn) + dz * Math.cos(turn) };
 };
 
-function course(T: Three): Diorama {
+/** Either lap race, watched from just ahead of the pack. */
+function course(T: Three, track: Track = DIRT): Diorama {
+  const { LAP, pointAt, heightOn } = track;
+  const paved = track.id === "circuit";
   const { scene, camera, free } = base(T, 48, 700);
-  night(T, scene);
-  const world = createCourseWorld(T, scene, { accent: ACCENT });
-  const meshes = createRivalMeshes(T, scene, RIVALS);
-  const spec = rideSpec(BUILD_DEFAULTS);
-  let field = createRivals();
+  night(T, scene, paved ? 1.7 : 1);
+  const world = (paved ? createCircuitWorld : createCourseWorld)(T, scene, { accent: ACCENT });
+  const meshes = createRivalMeshes(T, scene, RIVALS, track);
+  const stock = rideSpec(BUILD_DEFAULTS);
+  const spec = paved ? { ...stock, topSpeedMph: 62, topSpeedMps: 27.7, accelMps2: 6 } : stock;
+  let field = createRivals(Math.random, 1, track);
   let clock = 0;
   const look = new T.Vector3();
   const want = new T.Vector3();
@@ -423,11 +430,11 @@ function course(T: Three): Diorama {
         const h = Math.min(left, 1 / 60);
         clock += h;
         const s = field.reduce((n, r) => n + r.s, 0) / field.length;
-        stepRivals(field, spec, { s, d: 40, speed: 0 }, clock, h);
+        stepRivals(field, spec, { s, d: 40, speed: 0 }, clock, h, track);
       }
       const lead = Math.max(...field.map((r) => r.s));
       if (lead > LAP - 6) {
-        field = createRivals();
+        field = createRivals(Math.random, 1, track);
         clock = 0;
         cut = true;
       }
@@ -460,5 +467,5 @@ export function buildDiorama(T: Three, kind: DioramaKind, choices: BuildChoices,
   if (kind === "lab") return createLabRoom(T);
   if (kind === "city") return city(T, choices);
   if (kind === "mountain") return mountain(T, choices);
-  return kind === "drag" ? drag(T, choices) : course(T);
+  return kind === "drag" ? drag(T, choices) : course(T, kind === "circuit" ? CIRCUIT : DIRT);
 }

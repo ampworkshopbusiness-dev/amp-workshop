@@ -1,9 +1,10 @@
 /**
  * The music for each map, written in code and played on the game's own synth: calm ambient on the
- * mountain, dark acid techno in the city, rally house on the strip and hip hop on the dirt track.
- * The three loud ones run through a saturator, so their bass still reads on a phone speaker.
+ * mountain, dark acid techno in the city, rally house on the strip and hip hop on the dirt track
+ * and drum and bass on the circuit.
+ * The loud ones run through a saturator, so their bass still reads on a phone speaker.
  */
-export type Genre = "ambient" | "techno" | "rally" | "hiphop";
+export type Genre = "ambient" | "techno" | "rally" | "hiphop" | "dnb";
 
 export interface Score {
   /** Call often: lays down the next notes a little ahead of time. */
@@ -260,10 +261,49 @@ export function createScore(c: AudioContext, out: AudioNode, noise: AudioBuffer,
     if (bar % 8 === 0 && i === 0) burst("highpass", 4600, at, 1.3, 0.3, 0.2);
   };
 
+  /** Drum and bass at 174: a broken beat, a rolling growl underneath and bright stabs over the top. */
+  const DEEP = [33, 33, 29, 31];
+  const PADS = [
+    [57, 60, 64, 67],
+    [57, 60, 64, 71],
+    [53, 57, 60, 64],
+    [55, 59, 62, 66],
+  ];
+  const RUN = [12, 0, 15, 0, 19, 17, 0, 15, 0, 12, 0, 10, 12, 0, 7, 0];
+  const dnb: Player = (i, bar, at) => {
+    const loop = bar % 16;
+    const lift = loop >= 14;
+    const root = DEEP[Math.floor(bar / 2) % 4];
+    const pad = PADS[Math.floor(bar / 2) % 4];
+    const odd = bar % 2;
+    if ((odd ? [0, 7, 10] : [0, 10]).includes(i) && !(lift && i)) {
+      kick(at, 0.9, 200, 54, 0.15);
+      duck(at, 0.42, 0.1);
+    }
+    if (i === 4 || i === 12) {
+      clap(at, 0.34);
+      burst("bandpass", 1800, at, 0.15, 0.6, 0.12, 0.7);
+      tone({ f: 260, to: 170, at, len: 0.1, level: 0.34, cut: 2200 });
+    }
+    /* Ghost snares and hats keep it running between the big hits. */
+    if ([7, 9, 15].includes(i)) burst("bandpass", 2300, at, 0.05, 0.13, 0, 0.9);
+    burst("highpass", i % 4 === 2 ? 7600 : 9800, at, i % 4 === 2 ? 0.09 : 0.03, i % 2 ? 0.1 : 0.2);
+    if (lift && i % (loop === 15 ? 1 : 2) === 0) burst("bandpass", 1500 + i * 90 + (loop - 14) * 1100, at, 0.06, 0.18 + (loop - 14) * 0.1);
+    if (!lift && [0, 3, 6, 8, 11, 14].includes(i)) {
+      const up = i === 6 || i === 14 ? 12 : i === 11 ? 7 : 0;
+      for (const d of [-14, 14]) tone({ type: "sawtooth", f: hz(root + 12 + up), at, len: 0.17, level: 0.16, cut: 500 + 900 * dice(bar * 16 + i), end: 260, q: 6, detune: d });
+      tone({ type: "sine", f: hz(root + up), at, len: 0.18, level: 0.26, cut: 400 });
+    }
+    if ((odd ? [2, 5, 11] : [0, 6, 13]).includes(i)) for (const m of pad) for (const d of [-9, 9]) tone({ type: "sawtooth", f: hz(m + 12), at, len: 0.13, level: 0.05, cut: 5600, end: 1500, q: 1.6, send: 0.3, detune: d });
+    if (loop >= 4 && !lift && RUN[i]) tone({ type: "square", f: hz(69 + RUN[i]), at, len: 0.1, level: 0.06, cut: 5200, end: 2200, send: 0.45 });
+    if (loop % 8 === 0 && i === 0) burst("highpass", 4400, at, 1.4, 0.32, 0.2);
+  };
+
   const SETUPS: Record<Genre, { play: Player; step: number; swing: number; echo: number; back: number; level: number }> = {
     ambient: { play: ambient, step: 0.62, swing: 0, echo: 0.93, back: 0.55, level: 1.25 },
     techno: { play: techno, step: 60 / 138 / 4, swing: 0, echo: (60 / 138) * 0.75, back: 0.4, level: 0.8 },
     rally: { play: rally, step: 60 / 146 / 4, swing: 0, echo: (60 / 146) * 0.75, back: 0.3, level: 0.75 },
+    dnb: { play: dnb, step: 60 / 174 / 4, swing: 0, echo: (60 / 174) * 0.75, back: 0.35, level: 0.75 },
     hiphop: { play: hiphop, step: 60 / 150 / 4, swing: 0.08, echo: (60 / 150) * 0.75, back: 0.3, level: 0.75 },
   };
   const now = SETUPS[genre];

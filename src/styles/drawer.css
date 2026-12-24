@@ -202,9 +202,6 @@ html body .rd-faq { display: grid; gap: 8px; }
 .ride-root .ride-pause-card:has(.ride-board) { max-height: calc(100dvh - 24px); overflow-y: auto; }
 
 /* The two maps: art, words, button on one line across, extras below. */
-.ride-maps-grid { align-items: start; }
-.ride-map > p { min-height: 4.5em; }
-.ride-map .ride-btn { margin-top: 0; }
 html body .awsh-main .lab-page .lab-list { padding: 0; border: 1px solid var(--quiet-line); background: var(--panel); }
 html body .rd-faq-item:last-of-type { border-bottom: 1px solid var(--quiet-line); }
 html body details.lab-note > :not(summary) { margin-inline: 16px; }

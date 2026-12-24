@@ -1,27 +1,28 @@
 import type * as THREE from "three";
 import type { BuildChoices } from "../../lib/buildModel";
 import { createBikeFleet } from "../npcBikes";
+import type { Track } from "./track";
 
 type Three = typeof import("three");
 
 /** The rider's best lap, replayed as a see-through bike. Kept on this device only. */
-const KEY = "amp.course.ghost.v1";
+const KEYS: Record<Track["id"], string> = { dirt: "amp.course.ghost.v1", circuit: "amp.circuit.ghost.v1" };
 const STEP_S = 0.1;
 const MAX = 6000;
 const WHEEL_R = 0.3175;
 
 /** Five whole numbers a step: x, y and z in centimeters, heading and wheelie angle in thousandths. */
-export function readGhost(): number[] | null {
+export function readGhost(track: Track["id"] = "dirt"): number[] | null {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as unknown;
+    const v = JSON.parse(localStorage.getItem(KEYS[track]) ?? "null") as unknown;
     return Array.isArray(v) && v.length >= 20 && v.length % 5 === 0 && v.length <= MAX * 5 && v.every(Number.isFinite) ? (v as number[]) : null;
   } catch {
     return null;
   }
 }
 
-export function createGhost(T: Three, scene: THREE.Scene, choices: BuildChoices) {
-  let lap = readGhost();
+export function createGhost(T: Three, scene: THREE.Scene, choices: BuildChoices, track: Track["id"] = "dirt") {
+  let lap = readGhost(track);
   let taping: number[] = [];
   const root = new T.Group();
   scene.add(root);
@@ -50,7 +51,7 @@ export function createGhost(T: Three, scene: THREE.Scene, choices: BuildChoices)
       lap = taping;
       fleet ??= createBikeFleet(T, root as unknown as THREE.Scene, [{ choices }], 1);
       try {
-        localStorage.setItem(KEY, JSON.stringify(taping));
+        localStorage.setItem(KEYS[track], JSON.stringify(taping));
       } catch {
         /* Private mode: the ghost lasts for this visit. */
       }

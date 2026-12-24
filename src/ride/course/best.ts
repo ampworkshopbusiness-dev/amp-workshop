@@ -1,4 +1,5 @@
-import { racers } from "../../data/racers";
+import { circuitLap, racers } from "../../data/racers";
+import type { Track } from "./track";
 
 /** Best course time, kept on this device only. */
 export interface BestLap {
@@ -9,11 +10,11 @@ export interface BestLap {
 }
 
 /* The course was rebuilt longer in v2: a best from the old 40-second lap cannot count here. */
-const KEY = "amp.course.best.v2";
+const KEYS: Record<Track["id"], string> = { dirt: "amp.course.best.v2", circuit: "amp.circuit.best.v1" };
 
-export function bestLap(): BestLap | null {
+export function bestLap(track: Track["id"] = "dirt"): BestLap | null {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as BestLap | null;
+    const v = JSON.parse(localStorage.getItem(KEYS[track]) ?? "null") as BestLap | null;
     return v && Number.isFinite(v.time) && v.time > 0 && Array.isArray(v.splits) ? v : null;
   } catch {
     return null;
@@ -21,11 +22,11 @@ export function bestLap(): BestLap | null {
 }
 
 /** Saves the lap when it beats the stored one. Returns whether it did. */
-export function keepBest(lap: BestLap): boolean {
-  const old = bestLap();
+export function keepBest(lap: BestLap, track: Track["id"] = "dirt"): boolean {
+  const old = bestLap(track);
   if (old && old.time <= lap.time) return false;
   try {
-    localStorage.setItem(KEY, JSON.stringify(lap));
+    localStorage.setItem(KEYS[track], JSON.stringify(lap));
   } catch {
     /* Private mode: the lap still counts for this ride. */
   }
@@ -47,8 +48,8 @@ export interface BoardRow {
 }
 
 /** The computer racers' times with the rider's own best slotted in, fastest first. */
-export function leaderboard(you: string, mine: number | null): BoardRow[] {
-  const rows: BoardRow[] = racers.map((r) => ({ name: r.name, time: r.time, you: false }));
+export function leaderboard(you: string, mine: number | null, track: Track["id"] = "dirt"): BoardRow[] {
+  const rows: BoardRow[] = racers.map((r) => ({ name: r.name, time: track === "circuit" ? circuitLap(r) : r.time, you: false }));
   if (mine !== null) rows.push({ name: you, time: mine, you: true });
   return rows.sort((a, b) => a.time - b.time);
 }

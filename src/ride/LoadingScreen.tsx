@@ -8,6 +8,7 @@ export const STILL: Record<RideMap, string> = {
   mountain: "/img/ride/mountain.webp",
   drag: "/img/ride/coast.webp",
   course: "/img/ride/dirt.webp",
+  circuit: "/img/ride/circuit.webp",
 };
 const FADE = 500;
 

@@ -1,0 +1,69 @@
+/* One big banner for every map. The small pictures under it are the menu, and the bar on the one
+   in front is the time left before the next map comes round. */
+.mapb { display: grid; gap: 12px; width: 100%; min-width: 0; color: #fff; }
+html body .mapb-stage {
+  position: relative;
+  height: clamp(420px, 62vh, 600px);
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 20px;
+  border: 1px solid color-mix(in oklab, var(--hue) 45%, transparent);
+  box-shadow: 0 0 46px -18px var(--hue);
+  background: #05070d;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  transition: border-color 600ms, box-shadow 600ms;
+}
+.mapb-stage[data-locked] { cursor: default; }
+.mapb-stage > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; scale: 1.05; transition: opacity 700ms, scale 1400ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.mapb-stage > img[data-on="true"] { opacity: 1; scale: 1; }
+.mapb-live { position: absolute; inset: 0; pointer-events: none; }
+.mapb-live .diorama { --pad-l: 34; --pad-b: 8; }
+.mapb-stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(5 7 13 / 0.72), rgb(5 7 13 / 0.12) 58%, transparent), linear-gradient(transparent 40%, rgb(5 7 13 / 0.82)); pointer-events: none; }
+.mapb-text { position: absolute; z-index: 2; left: 0; bottom: 0; display: grid; justify-items: start; gap: 10px; width: min(560px, 100%); padding: clamp(20px, 3.4vw, 44px); animation: mapb-in 560ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes mapb-in { from { opacity: 0; translate: 0 16px; } }
+html body .mapb-text h3 { margin: 0; color: #fff; font-family: var(--font-head); font-size: clamp(38px, 5.6vw, 72px); font-weight: 700; line-height: 0.98; letter-spacing: -0.02em; text-wrap: balance; }
+html body .mapb-text p { margin: 0; color: #dbe4ef; font-size: calc(17px * var(--text-scale, 1)); line-height: 1.45; }
+html body .mapb-text .mapb-sky { color: #ffd166; font-size: calc(15px * var(--text-scale, 1)); font-weight: 600; }
+html body .mapb-text .mapb-sky.is-wet { color: #7fd0ff; }
+html body .mapb-go { display: inline-grid; place-items: center; min-height: 52px; margin-top: 6px; padding: 0 30px; border: 0; border-radius: 999px; background: var(--hue); color: #0a0d14; font: inherit; font-size: calc(18px * var(--text-scale, 1)); font-weight: 700; text-decoration: none; cursor: pointer; transition: box-shadow 200ms, filter 200ms; }
+html body .mapb-go:hover { filter: brightness(1.1); box-shadow: 0 0 30px -4px var(--hue); }
+.mapb-ctl { position: absolute; z-index: 2; top: 14px; right: 14px; display: flex; gap: 6px; }
+html body .mapb-ctl button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgb(255 255 255 / 0.28); border-radius: 50%; background: rgb(8 11 18 / 0.62); color: #fff; cursor: pointer; }
+html body .mapb-ctl button:hover { border-color: var(--hue); background: rgb(8 11 18 / 0.9); }
+.mapb-ctl svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.mapb-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+html body .mapb-tabs button { position: relative; display: block; height: 76px; padding: 0; overflow: hidden; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 12px; background: #0a0f18; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.mapb-tabs img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.5; transition: opacity 250ms; }
+.mapb-tabs button::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, rgb(5 7 13 / 0.85)); }
+.mapb-tabs button:is(:hover, [aria-current="true"]) img { opacity: 1; }
+html body .mapb-tabs button[aria-current="true"] { border-color: var(--hue); box-shadow: 0 0 22px -8px var(--hue); }
+.mapb-tabs span { position: absolute; z-index: 1; left: 12px; right: 8px; bottom: 11px; font-size: calc(15px * var(--text-scale, 1)); font-weight: 650; line-height: 1.1; }
+.mapb-tabs i { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; }
+.mapb-tabs button[aria-current="true"] i { background: color-mix(in oklab, var(--hue) 40%, transparent); }
+.mapb-tabs b { display: block; height: 100%; background: var(--hue); transform-origin: left; animation: mapb-clock 7s linear both; }
+@keyframes mapb-clock { from { transform: scaleX(0); } }
+.mapb:is(:hover, :focus-within, [data-wait="true"]) .mapb-tabs b { animation-play-state: paused; }
+html body .mapb :is(button, a):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  html body .mapb-stage { height: clamp(400px, 60vh, 500px); border-radius: 16px; }
+  .mapb-live .diorama { --pad-l: 0; --pad-b: 48; }
+  .mapb-tabs { gap: 6px; }
+  html body .mapb-tabs button { height: 52px; border-radius: 9px; }
+  .mapb-tabs span { display: none; }
+  .mapb-stage::after { background: linear-gradient(transparent 18%, rgb(5 7 13 / 0.8) 52%, rgb(5 7 13 / 0.92)); }
+  .mapb-ctl { top: 10px; right: 10px; }
+  html body .mapb-go { width: 100%; }
+}
+/* A phone held sideways: the picture gives way so the button stays on the screen. */
+@media (max-height: 460px) {
+  html body .mapb-stage { height: max(270px, calc(100vh - 96px)); }
+  html body .mapb-text h3 { font-size: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mapb-text { animation: none; }
+  .mapb-stage > img { transition: none; scale: 1; }
+}

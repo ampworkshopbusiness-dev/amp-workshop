@@ -18,6 +18,7 @@
 .ride-open[data-map="mountain"] { --tint: 126, 231, 155; --at: 70%; }
 .ride-open[data-map="drag"] { --tint: 255, 196, 107; --at: 45%; }
 .ride-open[data-map="course"] { --tint: 255, 159, 67; --at: 42%; }
+.ride-open[data-map="circuit"] { --tint: 255, 90, 79; --at: 60%; }
 .ride-open[data-done="true"] { opacity: 0; pointer-events: none; }
 .ride-open img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--at) 50%; }
 .ride-open::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 46%, rgba(5, 7, 11, 0.9) 88%); }

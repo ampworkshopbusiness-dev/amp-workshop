@@ -897,54 +897,6 @@
   text-align: center;
 }
 
-.ride-maps-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-  gap: 14px;
-  width: 100%;
-}
-
-.ride-map {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 16px;
-  background: #0c1017;
-}
-
-.ride-map h3 {
-  font-size: calc(19px * var(--text-scale));
-}
-
-.ride-map p {
-  margin: 0;
-  color: #c3cedb;
-  font-size: calc(15px * var(--text-scale));
-  line-height: 1.5;
-}
-
-.ride-map-art {
-  width: 100%;
-  height: 120px;
-  border-radius: 10px;
-  background: #121924;
-  color: #8fa1b5;
-}
-
-.ride-map .ride-btn {
-  display: grid;
-  place-items: center;
-  margin-top: auto;
-  text-decoration: none;
-}
-
-.ride-map .ride-map-best b {
-  color: #ffffff;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Obstacle course: clock, countdown and result. */
 .ride-clock {
   position: absolute;
@@ -1173,22 +1125,11 @@
 @keyframes ride-spin-in { from { opacity: 0; transform: translateY(24px) scale(0.94); } }
 @media (prefers-reduced-motion: reduce) { .ride-spin-card { animation: none; } }
 
-/* ---- three maps, one row -------------------------------------------------- */
+/* ---- under the map banner -------------------------------------------------- */
 .ride-maps-inner { width: min(1240px, 100%); }
-.ride-maps-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: stretch; }
-@media (max-width: 1040px) { .ride-maps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ride-maps-rank { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 12px; width: min(760px, 100%); }
 .ride-maps-rank .drawer { flex: 1 1 220px; }
 .ride-maps-rank .worth { margin-top: 10px; }
-@media (max-width: 760px) {
-  .ride-maps-grid { grid-template-columns: minmax(0, 1fr); }
-  .ride-map { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 14px; padding: 12px; }
-  .ride-map > * { grid-column: 2; }
-  .ride-map > .ride-map-art { grid-area: 1 / 1 / 5 / 2; height: 100%; min-height: 92px; }
-  .ride-map > p { min-height: 0; }
-  .ride-map > .ride-board { grid-column: 1 / -1; }
-}
-
 /* ---- style run: multiplier, what earned it, what is riding on it ---------- */
 .ride-flow { position: absolute; left: 50%; top: 21%; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 7px 14px 10px; overflow: hidden; transform: translateX(-50%); border-radius: 12px; background: rgba(8, 11, 16, 0.78); color: #ffffff; font-size: calc(14px * var(--text-scale)); font-weight: 600; white-space: nowrap; pointer-events: none; }
 .ride-flow b { color: #4fe3ff; font-size: calc(20px * var(--text-scale)); font-variant-numeric: tabular-nums; }
@@ -1363,10 +1304,6 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 .ride-brakes[data-zone="hot"] .ride-wheelie-label { color: #ffb23e; }
 .ride-brakes[data-zone="fading"] { border-color: rgba(255, 90, 54, 0.8); box-shadow: 0 0 20px rgba(255, 90, 54, 0.4); }
 .ride-brakes[data-zone="fading"] .ride-wheelie-label { color: #ff8b80; }
-
-/* What the weather is like on a map before it is picked. */
-.ride-map .ride-map-sky { color: #ffd166; font-weight: 600; }
-.ride-map .ride-map-sky.is-wet { color: #7fd0ff; }
 
 /* Highlights: the way in, and the controls over a replay. */
 .ride-watch-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; margin: 0 0 14px; border-color: rgba(89, 216, 255, 0.55); background: linear-gradient(90deg, rgba(89, 216, 255, 0.16), rgba(255, 79, 216, 0.16)); }
