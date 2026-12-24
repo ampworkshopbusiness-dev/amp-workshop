@@ -259,26 +259,34 @@ for (const mph of [15, 28, 45]) {
     for (; s.speedMps > 0.1 && t < 20; t += 1 / 60) s = M.stepRide(s, { throttle: 0, brake: 1, steer: 0 }, { ...spec, topSpeedMps: 80, brakePower: power }, 1 / 60);
     return { t, heat: s.brakeHeat, dist: s.distanceM };
   };
-  const one = stop(0, 12.5);
-  ok(one.heat > 0.08 && one.heat < 0.3, `one stop from 28 mph only warms the brakes (${M.brakeTempF(one.heat)} F)`);
-  /* Get back to 28 mph with five seconds between stops, over and over. */
-  let [heat, stops] = [0, 0];
-  while (stops < 40) {
-    heat = stop(heat, 12.5).heat;
-    stops++;
-    if (heat > 0.58) break;
-    let s = { ...M.createRideState(0, 0, 0), speedMps: 8, brakeHeat: heat };
-    for (let t = 0; t < 5; t += 1 / 60) s = M.stepRide(s, { throttle: 1, brake: 0, steer: 0 }, spec, 1 / 60);
-    heat = s.brakeHeat;
-  }
-  ok(stops >= 3 && stops <= 12, `stop after stop from 28 mph gets them red hot (${stops} stops)`);
+  /* The same hard stop over and over, straight back up to speed in between, on builds that fast. */
+  const abuse = (mph: number, accel: number) => {
+    const v = mph * 0.44704;
+    const quick = { ...spec, topSpeedMph: mph * 1.3, topSpeedMps: v * 1.3, accelMps2: accel };
+    let s = { ...M.createRideState(0, 0, 0), speedMps: v };
+    let [first, glow, fade] = [0, 99, 99];
+    for (let k = 1; k <= 20; k++) {
+      for (let t = 0; s.speedMps > 1.5 && t < 20; t += 1 / 60) s = M.stepRide(s, { throttle: 0, brake: 1, steer: 0 }, quick, 1 / 60);
+      if (k === 1) first = s.brakeHeat;
+      if (s.brakeHeat > M.BRAKE_GLOW) glow = Math.min(glow, k);
+      if (s.brakeHeat > M.BRAKE_FADES) fade = Math.min(fade, k);
+      for (let t = 0; s.speedMps < v && t < 40; t += 1 / 60) s = M.stepRide(s, { throttle: 1, brake: 0, steer: 0 }, quick, 1 / 60);
+    }
+    return { first, glow, fade };
+  };
+  const [slow, mid, brisk, fast, wild] = [abuse(28, 3), abuse(45, 5), abuse(60, 6), abuse(100, 8), abuse(170, 12)];
+  ok([slow, mid, brisk].every((r) => r.first < 0.15), `one stop from 28, 45 or 60 mph only warms the brakes (${[slow, mid, brisk].map((r) => M.brakeTempF(r.first)).join(", ")} F)`);
+  ok(slow.glow === 99 && mid.glow === 99, "20 hard stops in a row from 28 or 45 mph never get them glowing");
+  ok(brisk.glow >= 8 && brisk.glow <= 20 && brisk.fade === 99, `from 60 mph they glow after ${brisk.glow} stops in a row and do not fade`);
+  ok(fast.first < M.BRAKE_GLOW && fast.glow >= 3, `from 100 mph they glow after ${fast.glow}`);
+  ok(wild.fade >= 2 && wild.fade < 99, `only a very fast build makes them fade: ${wild.fade} stops from 170 mph`);
   const [cold, hot] = [stop(0, 20), stop(0.95, 20)];
   ok(hot.dist > cold.dist * 1.12 && hot.dist < cold.dist * 1.5, `red hot brakes stop a little less hard (${cold.dist.toFixed(0)} m cold, ${hot.dist.toFixed(0)} m hot)`);
   ok(stop(0, 20, 1.6).heat < cold.heat, "big brakes run cooler from the same speed");
   let s = { ...M.createRideState(0, 0, 0), speedMps: 10, brakeHeat: 0.9 };
   let t = 0;
   for (; s.brakeHeat > 0.5 && t < 60; t += 1 / 60) s = M.stepRide(s, { throttle: 0.6, brake: 0, steer: 0 }, spec, 1 / 60);
-  ok(t > 4 && t < 25, `ride on for ${t.toFixed(0)} s and the glow is gone`);
+  ok(t > 4 && t < 45, `ride on for ${t.toFixed(0)} s and the glow is gone`);
 }
 /* Wheelies. */
 for (const accel of [M.rideSpec(BUILD_DEFAULTS).accelMps2, 6]) {

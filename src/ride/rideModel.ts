@@ -135,8 +135,13 @@ export const BRAKE_PEAK_MPS2 = 10.5;
 export const BRAKE_FADE = 0.25;
 export const BRAKE_GLOW = 0.45;
 export const BRAKE_FADES = 0.62;
-/** Speed scrubbed off, in m²/s², that takes stock brakes most of the way to red hot. */
-const BRAKE_SOAK = 290;
+/**
+ * Speed scrubbed off, in m²/s², that takes stock brakes most of the way to red hot. A stop costs
+ * half its speed squared, so this has to suit a 100 mph build: ordinary riding only ever warms them.
+ */
+const BRAKE_SOAK = 3000;
+/** Share of the heat shed each second: standing still, and extra for each m/s of moving air. */
+const BRAKE_COOL = { still: 0.013, air: 0.0004 };
 /** Stopping force left at this heat, 1 = all of it. */
 export const brakeFade = (heat: number): number => {
   const k = clamp((heat - BRAKE_FADES) / 0.3, 0, 1);
@@ -371,7 +376,7 @@ export function stepRide(
      moving air carries it away, and the hotter they are the faster they shed it. */
   const hot = state.brakeHeat ?? 0;
   const work = grip.grounded === false ? 0 : Math.min(bite * BRAKE_PEAK_MPS2 * skate * dt, v) * v;
-  const brakeHeat = clamp(hot + (1 - hot) * (1 - Math.exp(-work / (BRAKE_SOAK * (spec.brakePower ?? 1)))) - hot * (0.026 + 0.001 * v) * dt, 0, 1);
+  const brakeHeat = clamp(hot + (1 - hot) * (1 - Math.exp(-work / (BRAKE_SOAK * (spec.brakePower ?? 1)))) - hot * (BRAKE_COOL.still + BRAKE_COOL.air * v) * dt, 0, 1);
   let speed = Math.max(0, v + accel * dt);
   if (speed > spec.topSpeedMps) speed = spec.topSpeedMps;
 
