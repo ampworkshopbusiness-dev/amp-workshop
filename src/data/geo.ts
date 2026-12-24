@@ -177,13 +177,15 @@ export interface PlaySpot {
   line?: LatLng[];
   /** How far around `at` counts as the spot, for the two that do not. */
   miles?: number;
+  /** How far it stands up off the map, so its rooftops count too. */
+  tall?: number;
   named: boolean;
   /** How much of the name hangs to the left of the spot, 0 to 1. Half unless it would meet another. */
   lean?: number;
 }
 const road = (points: [number, number][]): LatLng[] => points.map(([lat, lon]) => ({ lat, lon }));
 export const PLAY_SPOTS: PlaySpot[] = [
-  { map: "city", at: { lat: 37.36, lon: -121.795 }, miles: 4, named: false },
+  { map: "city", at: { lat: 37.36, lon: -121.795 }, miles: 1.8, tall: 0.45, named: false },
   {
     map: "mountain",
     at: { lat: 37.194, lon: -122.19 },
