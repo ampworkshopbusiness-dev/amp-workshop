@@ -136,9 +136,8 @@ html body .awsh-main .rq-desk { display: grid; grid-template-columns: minmax(0, 
 .rq-hue { color: color-mix(in oklab, var(--hue) 75%, var(--text)); filter: drop-shadow(0 0 7px color-mix(in oklab, var(--hue) 60%, transparent)); }
 .rq-grid { color: color-mix(in oklab, var(--hue) 28%, transparent); }
 .rq-scene .rq-grid path { stroke-width: 0.6; }
-.rq-scene .rq-wheel > path { stroke-width: 0.9; }
 .rq-scene .rq-rec { fill: #ff4d4d; stroke: none; }
-.rq-scene .rq-part { fill: color-mix(in oklab, var(--hue) 35%, transparent); }
+.rq-shade { fill: rgb(0 0 0 / 0.5); filter: blur(5px); }
 .rq-scene text { fill: currentColor; font: 700 23px var(--font-head); }
 .rq-draw { stroke-dasharray: 1; }
 html body .awsh-main .rq-kinds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -156,18 +155,18 @@ html body .awsh-main .rq-kind[aria-pressed="true"] { background: color-mix(in ok
 .rq-next a { color: var(--accent-hi); text-underline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {
   .rq-draw { animation: rq-draw 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .rq-wheel { animation: rq-roll 9s linear infinite; }
-  .rq-ping { animation: rq-ping 2.4s ease-out infinite; transform-origin: 180px 124px; }
+  .rq-bike { animation: rq-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .rq-ping { animation: rq-ping 2.4s ease-out infinite; transform-origin: 161px 130px; }
   .rq-rec { animation: rq-rec 1.8s steps(2, jump-none) infinite; }
 }
 @keyframes rq-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes rq-roll { to { transform: rotate(360deg); } }
+@keyframes rq-in { from { opacity: 0; transform: translateX(-14px); } }
 @keyframes rq-ping { from { opacity: 0.9; } to { opacity: 0; transform: scale(2.1); } }
 @keyframes rq-rec { from { opacity: 1; } to { opacity: 0.25; } }
 @media (max-width: 900px) {
   html body .awsh-main .rq-desk { grid-template-columns: minmax(0, 1fr); }
   .rq-pick { border-right: 0; border-bottom: 1px solid var(--line); }
-  .rq-scene { height: 168px; padding: 16px 16px 10px; }
+  .rq-scene { height: 200px; padding: 14px 14px 10px; }
   .rq-next .steps { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 620px) {

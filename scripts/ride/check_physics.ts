@@ -485,11 +485,10 @@ for (const loose of [false, true]) {
   };
   const rows = Object.fromEntries(chassisList.map((c) => [c.id, { hold: held(c.id), stop: stop(c.id), strip: strip(c.id), dirt: strip(c.id, true), lean: spec(c.id).tread!.dry.lean, turn: spec(c.id).tread!.dry.turn, land: spec(c.id).suspension!.landing, top: spec(c.id).topSpeedMph }]));
   for (const [id, r] of Object.entries(rows)) console.log(`frame ${id}: ${Object.entries(r).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}`);
-  const { mid, heavy, light, long, short } = rows;
-  ok(heavy.hold > mid.hold * 1.15 && heavy.land > mid.land && heavy.top < mid.top && heavy.stop > mid.stop && heavy.lean < mid.lean && heavy.dirt < Math.min(mid.dirt, light.dirt, long.dirt), "heavy frame: quickest on dirt, holds wheelies and landings better, slower, longer stops, leans less");
-  ok(light.lean > mid.lean && light.turn > mid.turn && light.top > mid.top && light.land < mid.land && light.hold < mid.hold, "light frame: leans, turns and runs faster, worse at landings and wheelies");
-  ok(long.strip < Math.min(mid.strip, heavy.strip, light.strip, short.strip) && long.turn < mid.turn, "long frame: quickest down the strip, slowest to turn");
-  ok(short.turn > light.turn && short.hold > mid.hold && short.top < mid.top, "short frame: turns quickest and holds a wheelie, slower at the top");
+  const { mid, heavy, long, short } = rows;
+  ok(heavy.hold > mid.hold * 1.15 && heavy.land > mid.land && heavy.top < mid.top && heavy.stop > mid.stop && heavy.lean < mid.lean && heavy.dirt < Math.min(mid.dirt, long.dirt, short.dirt), "heavy frame: quickest on dirt, holds wheelies and landings better, slower, longer stops, leans less");
+  ok(long.strip < Math.min(mid.strip, heavy.strip, short.strip) && long.turn < mid.turn, "long frame: quickest down the strip, slowest to turn");
+  ok(short.lean > mid.lean && short.turn > mid.turn && short.top > mid.top && short.stop < mid.stop && short.dirt > mid.dirt && short.land < mid.land && short.hold > mid.hold, "short frame: leans, turns, stops and runs quicker on pavement, holds wheelies better, worse on dirt and landings");
 }
 /* The race. */
 {

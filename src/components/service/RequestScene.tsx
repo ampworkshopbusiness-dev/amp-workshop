@@ -1,8 +1,18 @@
+type Kind = "video" | "custom" | "sponsor";
+/** Where each still sits in the 360 by 190 scene: x, y, width, height. */
+const AT: Record<Kind, [number, number, number, number]> = {
+  video: [66, 32, 220, 143.3],
+  custom: [14, 13, 332, 158],
+  sponsor: [103, 63, 156, 122.4],
+};
+
 /**
- * The drawing on the requests panel: one bike, seen three ways. On a call through a phone, on
- * the drawing board for a custom job, and parked under a billboard for a sponsor.
+ * The picture on the requests panel: the game's own bike, seen three ways. On a call through a
+ * phone, in parts for a custom job, and parked under a billboard for a sponsor. The bikes are
+ * stills of the 3D model, so nothing 3D loads on this page.
  */
-export function RequestScene({ kind, brand }: { kind: "video" | "custom" | "sponsor"; brand: string }) {
+export function RequestScene({ kind, brand }: { kind: Kind; brand: string }) {
+  const [x, y, width, height] = AT[kind];
   return (
     <svg className="rq-scene" viewBox="0 0 360 190" aria-hidden="true" data-kind={kind}>
       {kind === "custom" ? (
@@ -13,39 +23,20 @@ export function RequestScene({ kind, brand }: { kind: "video" | "custom" | "spon
       ) : null}
       {kind === "sponsor" ? (
         <g className="rq-ink rq-hue" key="sponsor">
-          <path className="rq-draw" pathLength={1} d="M70 10H290V52H70Z" />
-          <path className="rq-draw" pathLength={1} d="M92 52V164M268 52V164" />
-          <text x="180" y="39" textAnchor="middle">{brand}</text>
+          <path className="rq-draw" pathLength={1} d="M48 5H312V47H48Z" />
+          <path className="rq-draw" pathLength={1} d="M70 47V180M290 47V180" />
+          <text x="180" y="34" textAnchor="middle">{brand}</text>
         </g>
       ) : null}
-      <g className="rq-ink">
-        <path className="rq-ground" d="M24 165H336" />
-        {[110, 250].map((x) => (
-          <g key={x} className="rq-wheel" style={{ transformOrigin: `${x}px 130px` }}>
-            <circle cx={x} cy="130" r="34" />
-            <circle cx={x} cy="130" r="27" />
-            <path d={`M${x - 27} 130H${x + 27}M${x} 103V157M${x - 19} 111L${x + 19} 149M${x + 19} 111L${x - 19} 149`} />
-          </g>
-        ))}
-        <path d="M110 130L166 116M250 130L221 62M242 131L214 66" />
-        <path d="M166 120L152 82L214 72L206 110Z" />
-        <path d="M100 74L122 80L170 78L208 72M221 62L206 56M232 92L280 88" />
-        <circle cx="180" cy="124" r="12" />
-      </g>
+      {kind === "custom" ? null : <ellipse className="rq-shade" cx={x + width / 2} cy={y + height - 5} rx={width * 0.52} ry="7" />}
+      <image key={`bike-${kind}`} className="rq-bike" href={`/img/requests/${kind}.webp`} x={x} y={y} width={width} height={height} />
       {kind === "video" ? (
         <g className="rq-ink rq-hue" key="video">
           <rect className="rq-draw" pathLength={1} x="42" y="8" width="276" height="174" rx="20" />
-          <path className="rq-draw" pathLength={1} d="M66 44V30H80M294 44V30H280" />
-          <circle className="rq-rec" cx="180" cy="26" r="5" />
-          <circle cx="180" cy="124" r="19" />
-          <circle className="rq-ping" cx="180" cy="124" r="19" />
-        </g>
-      ) : null}
-      {kind === "custom" ? (
-        <g className="rq-ink rq-hue" key="custom">
-          <path className="rq-draw" pathLength={1} d="M110 176H250M110 170V182M250 170V182" />
-          <path className="rq-draw" pathLength={1} d="M312 56V164M306 56H318M306 164H318" />
-          <path className="rq-part" d="M166 88L200 82L196 106L172 110Z" />
+          <path className="rq-draw" pathLength={1} d="M58 44V26H76M302 44V26H284" />
+          <circle className="rq-rec" cx="180" cy="22" r="5" />
+          <circle cx="161" cy="130" r="16" />
+          <circle className="rq-ping" cx="161" cy="130" r="16" />
         </g>
       ) : null}
     </svg>

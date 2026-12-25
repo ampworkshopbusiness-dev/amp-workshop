@@ -165,6 +165,14 @@ function GramMark() {
   );
 }
 
+/** Line icons for the account menu, by address. */
+const CORNER_ICONS: Record<string, string> = {
+  "/account": "M12 4.2a3.6 3.6 0 1 0 .1 0M4.6 20.4c1.7-3.8 4.3-5.6 7.4-5.6s5.7 1.8 7.4 5.6",
+  "/rider": "M12 2l8 3.5v7c0 5-4 7.5-8 9.5-4-2-8-4.5-8-9.5v-7zM8.5 12l2.5 2.5 4.5-5",
+  "/stamps": "M13 2L5 13.5h5.5L9 22l10-12h-6z",
+  "/passes": "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 10h18",
+};
+
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const [editing, setEditing] = useState(devUnlocked);
@@ -325,27 +333,15 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span className="tab-account-label">{copy.nav.account.label}</span>
               </NavLink>
               <div className="awsh-account-menu" role="menu" aria-label="Account menu">
-                <span className="awsh-account-menu-kicker">Your corner</span>
-                <Link to="/account" role="menuitem">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                    <circle cx="12" cy="7.8" r="3.6" />
-                    <path d="M4.6 20.4c1.7-3.8 4.3-5.6 7.4-5.6s5.7 1.8 7.4 5.6" />
-                  </svg>
-                  Account
-                </Link>
-                <Link to="/stamps" role="menuitem">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                    <path d="M34 12 20 36h9l-3 16 18-26h-10l4-14z" transform="scale(.75)" />
-                  </svg>
-                  Stamp card
-                </Link>
-                <Link to="/passes" role="menuitem">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                    <rect x="3" y="6" width="18" height="12" rx="3" />
-                    <path d="M3 10h18" />
-                  </svg>
-                  Membership
-                </Link>
+                <span className="awsh-account-menu-kicker">{copy.nav.corner.title}</span>
+                {copy.nav.corner.items.map((n) => (
+                  <Link key={n.to} to={n.to} role="menuitem">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d={CORNER_ICONS[n.to]} />
+                    </svg>
+                    {n.label}
+                  </Link>
+                ))}
               </div>
             </div>
           </nav>

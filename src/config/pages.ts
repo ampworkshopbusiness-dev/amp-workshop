@@ -317,6 +317,14 @@ const STATIC: Record<string, () => PageMeta> = {
   "/refund": () => LEGAL_META["/refund"],
   "/account": accountMeta,
   "/stamps": stampsMeta,
+  "/rider": () => ({
+    title: `${copy.ranking.editor.title} - ${site.brand}`,
+    description: summarize(copy.ranking.editor.lead),
+    path: "/rider",
+    type: "website",
+    image: "",
+    noindex: true,
+  }),
   "/ranking": () => ({
     title: `${copy.ranking.h1} - ${site.brand}`,
     description: summarize(copy.ranking.lead),

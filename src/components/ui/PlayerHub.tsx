@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { BADGES, badgeTier, extraRollChance } from "../../config/progress";
 import { copy } from "../../data/copy";
 import { progressNow, useMyProfile } from "../../lib/progress";
-import { BadgeMark, BadgeWall, LevelBar } from "./Profile";
+import { Badge, CardSpot, BadgeWall, Face, GearBands, GearScore, LevelBar } from "./Profile";
 import { placeOf } from "./Rating";
 import { racers } from "../../data/racers";
 import { Drawer } from "./Drawer";
@@ -20,19 +20,28 @@ export function PlayerHub({ brief = false }: { brief?: boolean }) {
     <section className="hub" data-theme={me.theme} data-member={me.member || undefined} aria-label={c.title}>
       <div className="hub-top">
         <div className="hub-level">
-          <span className="hub-ring" style={{ "--p": me.need ? me.into / me.need : 1 } as CSSProperties}>
-            <small>{p.level}</small>
-            <b>{me.level}</b>
-          </span>
+          <CardSpot p={me} className="hub-card" label={`${p.level} ${me.level}. ${c.showCard}`}>
+            <span className="hub-ring" style={{ "--p": me.need ? me.into / me.need : 1 } as CSSProperties}>
+              <small>{p.level}</small>
+              <b>{me.level}</b>
+            </span>
+          </CardSpot>
           <div>
-            <h2>{me.name}</h2>
+            <h2>
+              <Link to="/rider">
+                <Face p={me} />
+                <span>{me.name}</span>
+              </Link>
+            </h2>
             <LevelBar p={me} />
           </div>
         </div>
         <dl>
           <div>
             <dt>{p.gear}</dt>
-            <dd>{num(me.gear)}</dd>
+            <dd>
+              <GearScore score={me.gear} size="lg" />
+            </dd>
           </div>
           <Link to="/ranking">
             <dt>{p.rank}</dt>
@@ -56,7 +65,7 @@ export function PlayerHub({ brief = false }: { brief?: boolean }) {
           </Link>
         </dl>
         <div className="hub-worn">
-          {me.worn.length ? me.worn.map((b) => <BadgeMark key={b.id} id={b.id} tier={b.tier} size={46} />) : <span>{p.noBadges}</span>}
+          {me.worn.length ? me.worn.map((b) => <Badge key={b.id} id={b.id} stats={me.stats} size={46} />) : <span>{p.noBadges}</span>}
         </div>
       </div>
       <Drawer title={brief ? c.howShort : c.how}>
@@ -70,9 +79,10 @@ export function PlayerHub({ brief = false }: { brief?: boolean }) {
             {c.rollAfter}
           </li>
         </ul>
+        <GearBands score={me.gear} />
         {brief ? null : <BadgeWall stats={me.stats} />}
         <p className="hub-links">
-          <Link to="/account#card">{c.edit}</Link>
+          <Link to="/rider">{c.edit}</Link>
         </p>
       </Drawer>
     </section>
@@ -93,7 +103,7 @@ export function GearStrip() {
       </span>
       <span>
         <small>{p.gear}</small>
-        <b>{num(me.gear)}</b>
+        <GearScore score={me.gear} />
       </span>
     </Link>
   );

@@ -3,7 +3,7 @@ import { LOW_IS_BEST, type RideStats } from "../../config/rating";
 import { copy } from "../../data/copy";
 import { useMyProfile } from "../../lib/progress";
 import { madeUpRiders, type RiderProfile } from "../../lib/riders";
-import { RiderName, statText } from "./Profile";
+import { GearScore, RiderName, statText } from "./Profile";
 import { BoardList, WorthBadge } from "./Rating";
 
 export type BoardId = "worth" | "level" | keyof RideStats;
@@ -14,6 +14,7 @@ const c = copy.ranking;
 const scoreOf = (p: RiderProfile, id: BoardId): number => (id === "worth" ? p.worth : id === "level" ? p.level + (p.need ? p.into / p.need : 0) : p.stats[id]);
 const shown = (p: RiderProfile, id: BoardId): ReactNode => {
   if (id === "worth") return <WorthBadge worth={p.worth} />;
+  if (id === "gear") return <GearScore score={p.stats.gear} size="sm" />;
   if (id === "level") return <time>{p.level}</time>;
   /* The whole road is a tie at 100%, so the time settles it. */
   if (id === "climbPct" && p.stats.climbS) return <time>{statText("climbS", p.stats)}</time>;

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
-import { BADGES, BADGE_TIERS, TIER_OF, badgeTier } from "../../config/progress";
-import { TIERS } from "../../config/junkyard";
-import type { RideStats } from "../../config/rating";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { BADGES, BADGE_TIERS, GEAR_BANDS, TIER_OF, badgeTier, gearBand } from "../../config/progress";
+import { TIERS, colorOfRank } from "../../config/junkyard";
+import { LOW_IS_BEST, type RideStats } from "../../config/rating";
 import { copy } from "../../data/copy";
-import type { RiderProfile } from "../../lib/riders";
+import { picSrc, type RiderProfile } from "../../lib/riders";
 import { placeOf, WorthBadge } from "./Rating";
 import "../../styles/profile.css";
 
@@ -36,7 +36,6 @@ export function BadgeMark({ id, tier, size = 40 }: { id: string; tier: number; s
   const label = tier ? `${c.badges[id].name}, ${c.tiers[tier - 1]}` : `${c.badges[id].name}, ${c.locked}`;
   return (
     <svg className="badge" viewBox="0 0 48 54" width={size} height={size * 1.125} role="img" aria-label={label} data-tier={tier} style={{ "--tier": tierColor(tier) } as CSSProperties}>
-      <title>{label}</title>
       <path className="badge-plate" d="M24 2l19 8v18c0 12-9 19-19 24C14 47 5 40 5 28V10z" />
       <path className="badge-shine" d="M24 2l19 8v7L5 31V10z" />
       <path className="badge-glyph" d={GLYPH[id]} transform="translate(9.6 8) scale(1.2)" />
@@ -44,6 +43,124 @@ export function BadgeMark({ id, tier, size = 40 }: { id: string; tier: number; s
         <circle key={i} className="badge-pip" data-on={i < tier || undefined} cx={14 + i * 5} cy={40.5} r="1.6" />
       ))}
     </svg>
+  );
+}
+
+/** What a badge is for: every tier, what each takes, and the best so far. */
+export function BadgeInfo({ id, stats, theirs = false }: { id: string; stats: RideStats; theirs?: boolean }) {
+  const rule = BADGES.find((b) => b.id === id)!;
+  const tier = badgeTier(rule, stats);
+  return (
+    <>
+      <strong>{c.badges[id].name}</strong>
+      <span>{c.badges[id].what}</span>
+      <span className="badge-steps">
+        {rule.steps.map((v, i) => (
+          <span key={v} data-on={i < tier || undefined} style={{ "--tier": tierColor(i + 1) } as CSSProperties}>
+            <i aria-hidden="true" />
+            {c.tiers[i]}
+            <b>{statText(rule.stat, { ...stats, [rule.stat]: v })}</b>
+          </span>
+        ))}
+      </span>
+      <small>
+        {theirs ? c.theirBest : c.bestSoFar} {statText(rule.stat, stats)}
+      </small>
+    </>
+  );
+}
+
+/** Pointing at a badge, tabbing to it or tapping it says what it is for. `children` replaces the plain badge when it sits in a button. */
+export function Badge({ id, stats, size, theirs, children }: { id: string; stats: RideStats; size?: number; theirs?: boolean; children?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const mark = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  const tipId = useId();
+  useEffect(() => {
+    const box = tip.current;
+    if (!open || !box || !mark.current) return;
+    box.showPopover?.();
+    const at = mark.current.getBoundingClientRect();
+    const { offsetWidth: w, offsetHeight: h } = box;
+    box.style.left = `${Math.max(8, Math.min(at.left + at.width / 2 - w / 2, innerWidth - w - 8))}px`;
+    box.style.top = `${at.top - h - 8 > 8 ? at.top - h - 8 : Math.min(at.bottom + 8, innerHeight - h - 8)}px`;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !mark.current?.contains(e.target as Node)) setOpen(false);
+    };
+    addEventListener("pointerdown", close);
+    addEventListener("keydown", close);
+    addEventListener("scroll", close, true);
+    return () => {
+      removeEventListener("pointerdown", close);
+      removeEventListener("keydown", close);
+      removeEventListener("scroll", close, true);
+    };
+  }, [open]);
+  const tier = badgeTier(BADGES.find((b) => b.id === id)!, stats);
+  return (
+    <span
+      ref={mark}
+      className="badge-spot"
+      role={children ? undefined : "button"}
+      tabIndex={children ? undefined : 0}
+      aria-describedby={open ? tipId : undefined}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}
+      onClick={() => setOpen(true)}
+      onFocus={(e) => e.target.matches(":focus-visible") && setOpen(true)}
+      onBlur={() => setOpen(false)}
+    >
+      {children ?? <BadgeMark id={id} tier={tier} size={size} />}
+      {open ? (
+        <span ref={tip} id={tipId} role="tooltip" popover="manual" className="badge-tip">
+          <BadgeInfo id={id} stats={stats} theirs={theirs} />
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * Gear score: a cog in the color of its band, with the number in the same color. The ring round
+ * the cog fills up towards the next color.
+ */
+export function GearScore({ score, size = "md" }: { score: number; size?: "sm" | "md" | "lg" }) {
+  const at = gearBand(score);
+  const from = GEAR_BANDS[at].from;
+  const next = GEAR_BANDS[at + 1]?.from;
+  const name = copy.labs.ride.junk.tiers[GEAR_BANDS[at].rank];
+  return (
+    <span className={`gs is-${size}`} data-band={at} style={{ "--gs": colorOfRank(GEAR_BANDS[at].rank) } as CSSProperties} title={next ? `${name}. ${c.nextColor}${num(next)}` : name}>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle className="gs-ring" cx="20" cy="20" r="17.5" pathLength="1" />
+        <circle className="gs-fill" cx="20" cy="20" r="17.5" pathLength="1" strokeDasharray={`${next ? (score - from) / (next - from) : 1} 1`} />
+        <path className="gs-cog" d={COG} />
+      </svg>
+      <b>{num(score)}</b>
+      <span className="sr-only">{name}</span>
+    </span>
+  );
+}
+/** An eight-tooth cog with a hole through the middle, centred on 20, 20. */
+const COG = (() => {
+  const p = (r: number, a: number) => `${(20 + r * Math.cos(a)).toFixed(2)} ${(20 + r * Math.sin(a)).toFixed(2)}`;
+  const teeth = Array.from({ length: 8 }, (_, i) => {
+    const a = (i * Math.PI) / 4;
+    return [p(9, a - 0.27), p(13, a - 0.17), p(13, a + 0.17), p(9, a + 0.27)].join("L");
+  });
+  return `M${teeth.join("L")}ZM24 20a4 4 0 1 0-8 0a4 4 0 1 0 8 0Z`;
+})();
+
+/** The colors gear score climbs through, and where each one starts. */
+export function GearBands({ score }: { score: number }) {
+  return (
+    <ul className="gs-bands">
+      {GEAR_BANDS.map((b, i) => (
+        <li key={b.rank} data-now={i === gearBand(score) || undefined} style={{ "--gs": colorOfRank(b.rank) } as CSSProperties}>
+          <b>{num(b.from)}+</b> {copy.labs.ride.junk.tiers[b.rank]}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -73,6 +190,15 @@ export function statText(k: keyof RideStats, stats: RideStats): string {
   return num(v);
 }
 
+/** Profile picture, or the first letter of the name. */
+export function Face({ p }: { p: Pick<RiderProfile, "name" | "pic" | "theme"> }) {
+  return (
+    <span className="pcard-face" data-theme={p.theme} aria-hidden="true">
+      {p.pic ? <img src={picSrc(p.pic)} alt="" width="64" height="64" /> : [...p.name][0]?.toUpperCase()}
+    </span>
+  );
+}
+
 /** A rider's card. Members' cards have a moving outline and their own backgrounds. */
 export function ProfileCard({ p }: { p: RiderProfile }) {
   const lines: (keyof RideStats)[] = ["topMph", "wheelieFt", "wins", "miles"];
@@ -81,9 +207,7 @@ export function ProfileCard({ p }: { p: RiderProfile }) {
       <div className="pcard-in">
         <div className="pcard-banner" aria-hidden="true" />
         <div className="pcard-head">
-          <span className="pcard-face" aria-hidden="true">
-            {[...p.name][0]?.toUpperCase()}
-          </span>
+          <Face p={p} />
           <span className="pcard-level">
             <small>{c.level}</small>
             <b>{p.level}</b>
@@ -97,7 +221,9 @@ export function ProfileCard({ p }: { p: RiderProfile }) {
         <dl className="pcard-main">
           <div>
             <dt>{c.gear}</dt>
-            <dd>{num(p.gear)}</dd>
+            <dd>
+              <GearScore score={p.gear} />
+            </dd>
           </div>
           <div>
             <dt>{c.rank}</dt>
@@ -114,7 +240,7 @@ export function ProfileCard({ p }: { p: RiderProfile }) {
           <ul className="pcard-badges">
             {p.worn.map((b) => (
               <li key={b.id}>
-                <BadgeMark id={b.id} tier={b.tier} size={44} />
+                <Badge id={b.id} stats={p.stats} size={44} theirs={!p.you} />
                 <span>{c.badges[b.id].name}</span>
               </li>
             ))}
@@ -141,6 +267,21 @@ export function ProfileCard({ p }: { p: RiderProfile }) {
  * opens their card. The card is a popover, so no scrolling box or full-screen game can cut it off.
  */
 export function RiderName({ p }: { p: RiderProfile }) {
+  return (
+    <span className="rider">
+      <CardSpot p={p} className="rider-name">
+        <span>{p.name}</span>
+        <i className="rider-level">{p.level}</i>
+      </CardSpot>
+      {p.worn.map((b) => (
+        <Badge key={b.id} id={b.id} stats={p.stats} size={17} theirs={!p.you} />
+      ))}
+    </span>
+  );
+}
+
+/** A button that opens a rider's card when it is pointed at, tabbed to or tapped. */
+export function CardSpot({ p, className, label, children }: { p: RiderProfile; className: string; label?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -175,15 +316,21 @@ export function RiderName({ p }: { p: RiderProfile }) {
       removeEventListener("scroll", close, true);
     };
   }, [open]);
+  /** Focus moving between the name and the card keeps it open. */
+  const left = (e: React.FocusEvent) => {
+    const to = e.relatedTarget as Node | null;
+    if (!card.current?.contains(to) && !button.current?.contains(to)) later(false, 120);
+  };
   const mouse = (next: boolean, ms: number) => (e: React.PointerEvent) => {
     if (e.pointerType === "mouse") later(next, ms);
   };
   return (
-    <span className="rider">
+    <>
       <button
         ref={button}
         type="button"
-        className="rider-name"
+        className={className}
+        aria-label={label}
         data-member={p.member || undefined}
         data-theme={p.theme}
         aria-expanded={open}
@@ -194,44 +341,80 @@ export function RiderName({ p }: { p: RiderProfile }) {
           window.clearTimeout(wait.current);
           setOpen(true);
         }}
-        onBlur={() => later(false, 120)}
+        onFocus={(e) => e.target.matches(":focus-visible") && setOpen(true)}
+        onBlur={left}
       >
-        <span>{p.name}</span>
-        <i className="rider-level">{p.level}</i>
-        {p.worn.map((b) => (
-          <BadgeMark key={b.id} id={b.id} tier={b.tier} size={17} />
-        ))}
+        {children}
       </button>
       {open ? (
-        <div ref={card} id={id} popover="manual" className="rider-pop" onPointerEnter={mouse(true, 0)} onPointerLeave={mouse(false, 160)}>
+        <div ref={card} id={id} popover="manual" className="rider-pop" onBlur={left} onPointerEnter={mouse(true, 0)} onPointerLeave={mouse(false, 160)}>
           <ProfileCard p={p} />
         </div>
       ) : null}
-    </span>
+    </>
   );
 }
 
-/** Every badge, the tier reached, and what the next one takes. */
+type Show = "all" | "open" | "locked";
+/** How far between the last tier and the next, 0 to 1. Times count down. */
+function towardNext(from: number, to: number, now: number, low: boolean): number {
+  if (!now) return 0;
+  const part = low ? to / now : (now - from) / (to - from);
+  return Math.max(0, Math.min(1, part));
+}
+
+/** Every badge with its five achievements: which are done, which are locked, and how close the next one is. */
 export function BadgeWall({ stats }: { stats: RideStats }) {
+  const [show, setShow] = useState<Show>("all");
+  const all = BADGES.map((b) => ({ b, tier: badgeTier(b, stats) }));
+  const open = all.filter((x) => x.tier > 0).length;
+  const count: Record<Show, number> = { all: all.length, open, locked: all.length - open };
+  const rows = all.filter((x) => show === "all" || (show === "open") === x.tier > 0);
   return (
-    <ul className="badge-wall">
-      {BADGES.map((b) => {
-        const tier = badgeTier(b, stats);
-        const next = b.steps[tier];
-        return (
-          <li key={b.id} data-tier={tier} style={{ "--tier": tierColor(tier) } as CSSProperties}>
-            <BadgeMark id={b.id} tier={tier} size={52} />
-            <div>
-              <strong>{c.badges[b.id].name}</strong>
-              <em>{tier ? c.tiers[tier - 1] : c.locked}</em>
-              <span>{next ? `${c.badges[b.id].how} ${statText(b.stat, { ...stats, [b.stat]: next })}` : c.badgeDone}</span>
-              <small>
-                {c.bestSoFar} {statText(b.stat, stats)}
-              </small>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="badge-box">
+      <div className="boards-pick" role="group" aria-label={copy.ranking.badgesTitle}>
+        {(["all", "open", "locked"] as const).map((k) => (
+          <button key={k} type="button" aria-pressed={k === show} onClick={() => setShow(k)}>
+            {c.show[k]} {count[k]}
+          </button>
+        ))}
+        <span>
+          <b>{all.reduce((n, x) => n + x.tier, 0)}</b>
+          {copy.ranking.of}
+          {all.length * BADGE_TIERS} {c.achievements}
+        </span>
+      </div>
+      {rows.length ? null : <p className="muted">{show === "open" ? c.noBadges : c.badgeDone}</p>}
+      <ul className="badge-wall">
+        {rows.map(({ b, tier }) => {
+          const next = b.steps[tier];
+          return (
+            <li key={b.id} data-tier={tier} style={{ "--tier": tierColor(tier) } as CSSProperties}>
+              <Badge id={b.id} stats={stats} size={52} />
+              <div>
+                <strong>{c.badges[b.id].name}</strong>
+                <em>{tier ? c.tiers[tier - 1] : c.lockedShort}</em>
+                <span>{c.badges[b.id].what}</span>
+                <span className="lvl-track" aria-hidden="true">
+                  <i style={{ transform: `scaleX(${next ? towardNext(tier ? b.steps[tier - 1] : 0, next, stats[b.stat], LOW_IS_BEST.has(b.stat)) : 1})` }} />
+                </span>
+                <small>{next ? `${stats[b.stat] ? `${statText(b.stat, stats)}${c.toNext}` : c.firstNext}${statText(b.stat, { ...stats, [b.stat]: next })}` : `${statText(b.stat, stats)}. ${c.badgeDone}`}</small>
+                <ol>
+                  {b.steps.map((v, i) => (
+                    <li key={v} data-on={i < tier || undefined} style={{ "--tier": tierColor(i + 1) } as CSSProperties}>
+                      <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+                        <path d={i < tier ? "M2 6.5l2.5 2.5L10 3" : "M3 5.5h6v5H3zM4.2 5.5V4a1.8 1.8 0 0 1 3.6 0v1.5"} />
+                      </svg>
+                      {statText(b.stat, { ...stats, [b.stat]: v })}
+                      <span className="sr-only">{i < tier ? c.done : c.lockedShort}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

@@ -3,7 +3,7 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { chassisOf, type ChassisId } from "../../data/chassis";
 
 /**
- * The five frames. Each one is the finished bike bent into another shape, plus the tubes and plates
+ * The four frames. Each one is the finished bike bent into another shape, plus the tubes and plates
  * that make it what it is. All of it is in the model file's own coordinates (x forward, y up), so
  * the forks, swingarm, chain and shock keep working wherever the axles end up.
  */
@@ -24,13 +24,10 @@ interface Shape {
   bar: number;
   fork: number;
   seat: number;
-  /** Parts this frame does without. */
-  without?: RegExp;
 }
 const SHAPES: Record<ChassisId, Shape> = {
   mid: { rear: 0, front: 0, up: 0, wide: 1, thick: 0, tail: 1, tailUp: 0, bar: 0, fork: 0, seat: 0 },
   heavy: { rear: 0.035, front: 0.035, up: 0.04, wide: 1.1, thick: 0.0068, tail: 1, tailUp: 0, bar: 0.02, fork: 0.0055, seat: 0.0127 },
-  light: { rear: -0.02, front: -0.01, up: 0.012, wide: 0.86, thick: -0.005, tail: 0.8, tailUp: 0.05, bar: 0, fork: -0.0027, seat: -0.0055, without: /^ub_(fair_medium|fork_guard)$/ },
   long: { rear: 0.19, front: 0.1, up: -0.055, wide: 0.96, thick: 0.001, tail: 1, tailUp: -0.03, bar: -0.03, fork: 0, seat: 0 },
   short: { rear: -0.06, front: -0.045, up: 0.035, wide: 1, thick: 0.0018, tail: 0.74, tailUp: 0.03, bar: 0.045, fork: 0, seat: 0 },
 };
@@ -87,14 +84,10 @@ export function pointsOf(id: unknown, stem: readonly [number, number], forkUp: r
   };
 }
 
-/** Middles of the drilled holes on one spar: x, y, z, the way the metal faces, and the radius. */
-const HOLES: [number, number, number, number, number, number, number][] = [[0.144, 0.832, 0.109, 0.204, -0.175, 0.963, 0.016], [0.088, 0.8, 0.111, 0.11, -0.179, 0.978, 0.016], [0.024, 0.768, 0.111, -0.148, 0.147, 0.978, 0.016], [0.224, 0.768, 0.123, -0.029, 0.17, 0.985, 0.016], [-0.008, 0.72, 0.111, -0.123, 0.064, 0.99, 0.016], [0.192, 0.72, 0.127, -0.01, 0.021, 1, 0.016], [0.144, 0.68, 0.126, -0.015, 0.021, 1, 0.016], [-0.04, 0.672, 0.11, -0.099, 0.01, 0.995, 0.016], [0.056, 0.648, 0.123, -0.079, -0.003, 0.997, 0.016], [-0.072, 0.624, 0.108, -0.248, 0.484, 0.839, 0.016], [-0.008, 0.624, 0.117, -0.136, 0.054, 0.989, 0.016], [0.136, 0.592, 0.116, 0.027, 0.106, 0.994, 0.016], [-0.096, 0.568, 0.108, -0.128, 0.04, 0.991, 0.016], [-0.128, 0.52, 0.104, -0.046, -0.022, 0.999, 0.016], [0, 0.512, 0.113, -0.067, 0.039, 0.997, 0.016], [-0.064, 0.488, 0.11, -0.062, 0.012, 0.998, 0.016], [-0.152, 0.464, 0.106, -0.05, 0.03, 0.998, 0.016], [0.096, 0.544, 0.118, -0.056, 0.059, 0.997, 0.013], [0.256, 0.88, 0.032, 0.269, 0.091, 0.959, 0.01], [0.312, 0.848, 0.081, -0.084, 0.49, 0.868, 0.01], [0.256, 0.816, 0.107, 0.047, 0.427, 0.903, 0.01], [0.048, 0.528, 0.115, -0.088, 0.083, 0.993, 0.01]];
-
 export interface ChassisPaint {
   paint: THREE.Material;
   black: THREE.Material;
   steel: THREE.Material;
-  dark: THREE.Material;
   /** Lays a frame skin over new metal. */
   wrap: (geo: THREE.BufferGeometry) => THREE.BufferGeometry;
 }
@@ -107,14 +100,12 @@ export function applyChassis(T: Three, id: unknown, root: THREE.Object3D, steerR
   const s = SHAPES[which];
   root.updateMatrixWorld(true);
   const home = new T.Matrix4().copy(root.matrixWorld).invert();
-  const gone: THREE.Object3D[] = [];
   const v = new T.Vector3();
   const move = (at: THREE.Vector3, name: string, steer: boolean) => at.set(...bend(s, [at.x, at.y, at.z], name, steer));
 
   const walk = (o: THREE.Object3D, steer: boolean) => {
     /* Wheels sit on the moved axles already, and the chain is laid out between them. */
     if (/^ub_(wheel_|chain$)/.test(o.name) || o.userData.placed) return;
-    if (s.without?.test(o.name)) return void gone.push(o);
     const turns = steer || o === steerRoot;
     const here = new T.Matrix4().multiplyMatrices(home, o.matrixWorld);
     if (o.userData.whole) {
@@ -160,11 +151,10 @@ export function applyChassis(T: Three, id: unknown, root: THREE.Object3D, steerR
     for (const c of [...o.children]) walk(c, turns);
   };
   for (const c of [...root.children]) walk(c, false);
-  for (const o of gone) o.removeFromParent();
   addMetal(T, which, s, root, swingParts, steerRoot, high, m, track);
 }
 
-/** Grows (or shaves) a shape along its own surface, welded first so no seam opens up. */
+/** Grows a shape along its own surface, welded first so no seam opens up. */
 function thicken(T: Three, geo: THREE.BufferGeometry, by: number): void {
   const bare = new T.BufferGeometry();
   bare.setAttribute("position", geo.getAttribute("position").clone());
@@ -224,22 +214,6 @@ function addMetal(T: Three, which: ChassisId, s: Shape, root: THREE.Object3D, sw
       plate([[0.335, 0.925], [0.2, 0.845], [0.225, 0.735], [0.3, 0.75]], z * 0.118, 0.007, m.paint, [[0.272, 0.842, 0.016], [0.25, 0.79, 0.012]]);
       const bolt = new T.CylinderGeometry(0.0062, 0.0062, 0.011, 6).rotateX(Math.PI / 2);
       for (const [x, y] of [[0.316, 0.9], [0.222, 0.838], [0.238, 0.752], [0.29, 0.764]]) add(bolt, m.steel).position.copy(at([x, y, z * 0.126], "ub_frame_extra"));
-    }
-    if (which === "light") {
-      /* Drilled spars. */
-      for (const [x, y, away, nx, ny, nz, r] of HOLES) {
-        const face = new T.Vector3(nx, ny, nz * z);
-        const spot = at([x, y, away * z], "ub_frame").addScaledVector(face, s.thick);
-        const turn = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), face);
-        const ring = add(new T.TorusGeometry(r, 0.0015, high ? 8 : 5, high ? 26 : 14), m.steel);
-        ring.position.copy(spot).addScaledVector(face, 0.0008);
-        ring.quaternion.copy(turn);
-        const hole = add(new T.CircleGeometry(r, high ? 26 : 14), m.dark);
-        hole.position.copy(spot).addScaledVector(face, 0.0015);
-        hole.quaternion.copy(turn);
-      }
-      tube([[-0.14, 0.79, z * 0.055], [-0.3, 0.82, z * 0.048], [-0.46, 0.862, z * 0.035]], 0.0085, m.paint);
-      tube([[-0.13, 0.62, z * 0.07], [-0.27, 0.73, z * 0.055], [-0.4, 0.845, z * 0.04]], 0.0075, m.paint);
     }
     if (which === "long") {
       /* A braced arm carries the extra length, and a long low pan sits under the motor. */

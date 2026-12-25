@@ -80,13 +80,14 @@ export function Ranking() {
         <section>
           <h2 className="t-h2">{c.ladder}</h2>
           <ul className="ranking-ladder">
+            {/* Highest rank first. */}
             {BANDS.map((b, i) => (
               <li key={b.from} data-now={i === level || undefined} style={{ "--band": b.color } as CSSProperties}>
                 <i aria-hidden="true" />
                 <span>{c.levels[i]}</span>
                 <b>{i ? `${show(b.from)}${c.up}` : `${c.under}${BANDS[1].from}`}</b>
               </li>
-            ))}
+            )).reverse()}
           </ul>
           <p className="muted">{c.lead} {c.howBody}</p>
         </section>
