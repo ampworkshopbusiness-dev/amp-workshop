@@ -1,3 +1,5 @@
+import { DEEDS } from "../../config/deeds";
+import { deedDone, useDeeds } from "../../lib/deeds";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BADGES, badgeTier, extraRollChance, placeBand } from "../../config/progress";
@@ -15,6 +17,7 @@ const num = (n: number) => n.toLocaleString("en-US");
 
 /** Where the rider stands, first thing on the Simulation tab. */
 export function PlayerHub() {
+  const log = useDeeds();
   const me = useMyProfile();
   const have = BADGES.filter((b) => badgeTier(b, me.stats) > 0).length;
   return (
@@ -54,10 +57,10 @@ export function PlayerHub() {
           <Link to="/achievements">
             <dt>{c.badges}</dt>
             <dd>
-              {have}
+              {have + DEEDS.filter((d) => deedDone(log, d)).length}
               <small>
                 {copy.ranking.of}
-                {BADGES.length}
+                {BADGES.length + DEEDS.length}
               </small>
             </dd>
           </Link>

@@ -17,13 +17,13 @@ export function Achievements() {
   const c = copy.ranking.deeds;
   const stats = useMyStats();
   const log = useDeeds();
-  const [tab, setTab] = useState<"game" | "site">("game");
+  const [tab, setTab] = useState<"all" | "game" | "site">("all");
   useEffect(() => void syncStats(), []);
   const tiers = BADGES.map((b) => badgeTier(b, stats));
   const done = DEEDS.filter((d) => deedDone(log, d));
   const sums: [string, number, number][] = [
+    [c.total, tiers.filter((t) => t > 0).length + done.length, BADGES.length + DEEDS.length],
     [c.tiers, tiers.reduce((n, t) => n + t, 0), BADGES.length * BADGE_TIERS],
-    [c.medals, done.length, DEEDS.length],
     [c.rare, tiers.filter((t) => t > 5).length + done.filter((d) => d.tier > 5).length, BADGES.length + DEEDS.filter((d) => d.tier > 5).length],
   ];
   return (
@@ -49,13 +49,14 @@ export function Achievements() {
       </dl>
       <section>
         <div className="boards-tabs" role="group" aria-label={c.h1}>
-          {(["game", "site"] as const).map((k) => (
+          {(["all", "game", "site"] as const).map((k) => (
             <button key={k} type="button" aria-pressed={k === tab} onClick={() => setTab(k)}>
               {c[k]}
             </button>
           ))}
         </div>
-        {tab === "game" ? <BadgeWall stats={stats} /> : <DeedWall />}
+        {tab === "site" ? null : <BadgeWall stats={stats} />}
+        {tab === "game" ? null : <DeedWall />}
       </section>
     </div>
   );

@@ -16,7 +16,7 @@ export function useNetWorth(): number {
 export function WorthBadge({ worth, big = false }: { worth: number; big?: boolean }) {
   const level = levelOf(worth);
   return (
-    <b className={`worth${big ? " is-big" : ""}`} style={{ "--band": BANDS[level].color } as CSSProperties} title={copy.ranking.levels[level]}>
+    <b className={`worth${big ? " is-big" : ""}`} data-level={level} style={{ "--band": BANDS[level].color } as CSSProperties} title={copy.ranking.levels[level]}>
       <i aria-hidden="true">
         {BANDS.map((b, i) => (
           <s key={b.from} data-on={i <= level || undefined} />
