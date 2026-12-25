@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { CornerTabs } from "../components/ui/CornerTabs";
 import { copy } from "../data/copy";
 import { pageMeta } from "../config/pages";
 import { useSeo } from "../lib/useSeo";
@@ -42,6 +43,7 @@ export function Stamps() {
 
   return (
     <div className="page-narrow stamp-page">
+      <CornerTabs />
       <header className="pg-head">
         <h1 className="t-page">{copy.stamps.title}</h1>
         <p className="t-lead">

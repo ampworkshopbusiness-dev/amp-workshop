@@ -36,14 +36,21 @@ export interface Wallet {
 const KEY = "amp.coins";
 const GUEST: Account = { open: false, signedIn: false, google: false, unlimited: false, coins: 0, skins: [] };
 
+/** The Light frame is gone. Whoever bought it has Short instead, and gets back what it cost on top. */
+export function withoutLight(p: Pocket): Pocket {
+  if (!p.skins.includes("frame-light")) return p;
+  const had = p.skins.includes("frame-short");
+  return { earned: p.earned + 2000 - (had ? 0 : COIN_FRAMES["frame-short"]), skins: [...new Set(p.skins.map((s) => (s === "frame-light" ? "frame-short" : s)))] };
+}
+
 function read(): Pocket {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Pocket> | null;
     const earned = Number(raw?.earned);
-    return {
+    return withoutLight({
       earned: Number.isFinite(earned) && earned > 0 ? Math.floor(earned) : 0,
       skins: Array.isArray(raw?.skins) ? raw.skins.filter((s): s is string => typeof s === "string") : [],
-    };
+    });
   } catch {
     return { earned: 0, skins: [] };
   }

@@ -90,7 +90,7 @@ export function decodeBuild(raw: string | null | undefined): SharedBuild | null 
   if (!hasId(suspensions, s)) return null;
   if (!hasId(tireTreads, t)) return null;
   if (!hasId(bikeColors, col)) return null;
-  if (!hasId(chassisList, fr)) return null;
+  if (fr !== "light" && !hasId(chassisList, fr)) return null;
 
   let frontWheelId: string | null;
   if (fw === "") frontWheelId = null;
@@ -133,7 +133,7 @@ export function decodeBuild(raw: string | null | undefined): SharedBuild | null 
     batteryId: pack ? pack.id : null,
     treadId: t,
     colorId: col,
-    chassisId: fr,
+    chassisId: chassisOf(fr).id,
     series,
     ampHours,
     cruiseMph: cr,

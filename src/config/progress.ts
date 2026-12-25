@@ -1,5 +1,5 @@
 import { itemValue } from "./coins";
-import type { Tier } from "./junkyard";
+import type { Rank, Tier } from "./junkyard";
 import { LOW_IS_BEST, type RideStats } from "./rating";
 
 /**
@@ -42,6 +42,17 @@ export function badgeTier(b: BadgeRule, stats: RideStats): number {
   return b.steps.filter((s) => (LOW_IS_BEST.has(b.stat) ? now <= s : now >= s)).length;
 }
 
+/** Gear score bands: the number takes on the next rarity color each time it passes one. */
+export const GEAR_BANDS: { from: number; rank: Rank }[] = [
+  { from: 0, rank: "common" },
+  { from: 500, rank: "uncommon" },
+  { from: 1000, rank: "rare" },
+  { from: 1600, rank: "epic" },
+  { from: 2300, rank: "legendary" },
+  { from: 3000, rank: "mythic" },
+];
+export const gearBand = (score: number): number => GEAR_BANDS.reduce((at, b, i) => (score >= b.from ? i : at), 0);
+
 /** EXP for each thing that gives it. */
 export const EXP = {
   /** Per coin of value of everything unlocked. */
@@ -78,7 +89,7 @@ export function playerLevel(exp: number): { level: number; into: number; need: n
 
 /** Percent chance that a loot roll comes with a second one. One percent a level, half at most. */
 export const extraRollChance = (level: number): number => Math.min(50, Math.max(0, level - 1));
-/** How hard the computer racers push, 1 = their normal pace. New riders get a softer field. */
-export const racerPace = (level: number): number => 0.93 + 0.12 * Math.min(1, (Math.max(1, level) - 1) / 40);
+/** How hard the computer racers push, 1 = their normal pace. A better bike, by gear score, gets a quicker field. */
+export const racerPace = (gear: number): number => 0.93 + 0.12 * Math.min(1, Math.max(0, gear - 300) / 2000);
 /** How many badges a rider can wear by their name. */
 export const WORN = 3;

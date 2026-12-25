@@ -15,6 +15,13 @@ export const THEMES = [
 ] as const;
 export type ThemeId = (typeof THEMES)[number]["id"];
 
+/** Ready-made profile pictures, in public/img/pfp. */
+export const PICS = ["racer", "carbon", "sunny", "stunt", "rotor", "sprocket", "swingarm", "city", "circuit", "mountain", "coast", "dirt"] as const;
+const OWN = "data:image/jpeg;base64,";
+/** A picture this site made or the rider's own shrunk photo. Anything else falls back to their initial. */
+export const picOk = (pic: unknown): pic is string => typeof pic === "string" && ((PICS as readonly string[]).includes(pic) || (pic.startsWith(OWN) && pic.length < 60000));
+export const picSrc = (pic: string): string => (pic.startsWith(OWN) ? pic : `/img/pfp/${pic}.webp`);
+
 /** Everything a profile card shows. */
 export interface RiderProfile {
   name: string;
@@ -28,6 +35,8 @@ export interface RiderProfile {
   need: number;
   theme: ThemeId;
   member: boolean;
+  /** Profile picture, or empty for their initial. */
+  pic: string;
   /** Badges worn by the name, best first. */
   worn: { id: string; tier: number }[];
 }
@@ -78,7 +87,7 @@ function madeUp(r: Racer): RiderProfile {
   const exp = expOf(stats, []) + Math.min(30000, r.worth * 0.6) * 0.5;
   const member = n("member") < 0.28 + rank * 0.3;
   const themes = THEMES.filter((t) => t.member === member);
-  return { name: r.name, you: false, worth: r.worth, stats, gear: stats.gear, ...playerLevel(exp), theme: themes[Math.floor(n("theme") * themes.length)].id, member, worn: topBadges(stats).slice(0, WORN) };
+  return { name: r.name, you: false, worth: r.worth, stats, gear: stats.gear, ...playerLevel(exp), theme: themes[Math.floor(n("theme") * themes.length)].id, member, pic: n("pic") < 0.8 ? PICS[Math.floor(n("which") * PICS.length)] : "", worn: topBadges(stats).slice(0, WORN) };
 }
 let made: RiderProfile[] | null = null;
 export const madeUpRiders = (): RiderProfile[] => (made ??= racers.map(madeUp));

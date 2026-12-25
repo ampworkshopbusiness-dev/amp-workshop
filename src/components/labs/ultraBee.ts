@@ -879,7 +879,6 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     paint: mPaint,
     black: mHardware,
     steel: mSteel,
-    dark: finish({ part: "frame", hex: 0x07090c, metal: 0, rough: 0.9 }),
     wrap: (geo) => {
       if (!skinMap) return geo;
       const out = skinUv(T, geo);

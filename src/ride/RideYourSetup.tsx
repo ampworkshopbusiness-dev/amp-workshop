@@ -1400,7 +1400,8 @@ function Ride({
       let airNow = 0;
       let statClock = 0;
       const bests = { topMph: 0, wheelieFt: 0, airS: 0 };
-      noteStats({ gear: gearScore(choices) });
+      const gearNow = gearScore(choices);
+      noteStats({ gear: gearNow });
       let levelSeen = progressNow().level;
       let milesNew = 0;
       /** Everything measured since the last save, written down together. */
@@ -1410,8 +1411,8 @@ function Ride({
         milesNew = 0;
         keepBests(held);
       };
-      /* Racers keep up with the rider's level, but never change pace in the middle of a race. */
-      const pace = racerPace(levelSeen);
+      /* Racers are matched to the bike being ridden. */
+      const pace = racerPace(gearNow);
       let spinShown = 0;
       let smashCount = 0;
       let smashAt = -9;

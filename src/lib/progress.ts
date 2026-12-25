@@ -5,7 +5,7 @@ import { worthOf } from "../config/rating";
 import { copy } from "../data/copy";
 import { gearScore } from "./gear";
 import { localStats, noteStats, useRideStats } from "./rideStats";
-import { THEMES, topBadges, type RiderProfile, type ThemeId } from "./riders";
+import { THEMES, picOk, topBadges, type RiderProfile, type ThemeId } from "./riders";
 import { useSavedBuild } from "./savedBuild";
 import { useWallet, walletNow } from "./wallet";
 
@@ -13,12 +13,14 @@ import { useWallet, walletNow } from "./wallet";
 export interface Card {
   name: string;
   theme: ThemeId;
+  /** Profile picture: one of ours, their own photo, or empty for the initial. */
+  pic: string;
   /** Badges picked to wear. Empty means the best ones. */
   worn: string[];
 }
 const KEY = "amp.profile";
 export const NAME_MAX = 18;
-const PLAIN: Card = { name: "", theme: "volt", worn: [] };
+const PLAIN: Card = { name: "", theme: "volt", pic: "", worn: [] };
 let card: Card | null = null;
 const listeners = new Set<() => void>();
 
@@ -29,6 +31,7 @@ function readCard(): Card {
     card = {
       name: typeof raw?.name === "string" ? raw.name.slice(0, NAME_MAX) : "",
       theme: THEMES.find((t) => t.id === raw?.theme)?.id ?? "volt",
+      pic: picOk(raw?.pic) ? raw.pic : "",
       worn: Array.isArray(raw?.worn) ? raw.worn.filter((id) => BADGES.some((b) => b.id === id)).slice(0, WORN) : [],
     };
   } catch {
@@ -79,6 +82,7 @@ export function useMyProfile(): RiderProfile {
       ...playerLevel(expOf(stats, wallet.skins)),
       theme: theme.member && !unlocked ? "volt" : theme.id,
       member: unlocked,
+      pic: look.pic,
       worn: picked.length ? picked : topBadges(stats).slice(0, WORN),
     };
   }, [stats, wallet, look, unlocked, gear]);

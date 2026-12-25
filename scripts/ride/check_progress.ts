@@ -1,11 +1,12 @@
 import { itemValue } from "../../src/config/coins";
-import { BADGES, MAX_LEVEL, badgeTier, expFor, expOf, extraRollChance, playerLevel, racerPace } from "../../src/config/progress";
+import { BADGES, MAX_LEVEL, badgeTier, expFor, expOf, extraRollChance, GEAR_BANDS, gearBand, playerLevel, racerPace } from "../../src/config/progress";
 import { LOW_IS_BEST, NO_STATS, STAT_MAX, mergeStats, type RideStats } from "../../src/config/rating";
 import { chassisList, chassisItem } from "../../src/data/chassis";
 import { copy } from "../../src/data/copy";
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import { gearScore } from "../../src/lib/gear";
-import { madeUpRiders, THEMES } from "../../src/lib/riders";
+import { withoutLight } from "../../src/lib/wallet";
+import { madeUpRiders, PICS, picOk, THEMES } from "../../src/lib/riders";
 
 /** Levels, badges, gear score and the made-up riders. Bundled with esbuild and run in Node. */
 let bad = 0;
@@ -34,8 +35,12 @@ ok(expOf(some, ["frame-heavy"]) - expOf(some, []) === itemValue("frame-heavy") /
 ok(expOf(some, ["frame-heavy", "frame-heavy"]) === expOf(some, ["frame-heavy"]), "the same unlock twice counts once");
 ok(mergeStats(some, { lapS: 90, circuitS: 80 }).lapS === 90 && mergeStats({ ...some, circuitS: 70 }, { circuitS: 80 }).circuitS === 70, "times keep the quicker one");
 ok(chassisList.every((c) => c.id === "mid" || (itemValue(chassisItem(c.id)) > 0 && gearScore({ ...BUILD_DEFAULTS, chassisId: c.id }) > gearScore(BUILD_DEFAULTS))), "every frame that costs coins raises the gear score");
+const swapped = [withoutLight({ earned: 10, skins: ["frame-light"] }), withoutLight({ earned: 10, skins: ["frame-short", "frame-light"] })];
+ok(JSON.stringify(swapped) === '[{"earned":410,"skins":["frame-short"]},{"earned":2010,"skins":["frame-short"]}]', "a Light frame turns into Short, and nobody loses coins");
 ok(extraRollChance(1) === 0 && extraRollChance(12) === 11 && extraRollChance(MAX_LEVEL) === 50, "one percent a level for a second roll, half at most");
-ok(racerPace(1) < 1 && racerPace(MAX_LEVEL) <= 1.06, "racers start easier and stay beatable");
+ok(racerPace(gearScore(BUILD_DEFAULTS)) < 0.94 && racerPace(1300) > racerPace(700) && racerPace(9999) <= 1.06, "racers follow gear score: easy against a starter bike, and always beatable");
+ok(PICS.every(picOk) && picOk("data:image/jpeg;base64,AAAA") && ![undefined, "https://example.com/a.jpg", "data:image/svg+xml,<svg/>", "x"].some(picOk), "only our pictures or a shrunk photo can be a profile picture");
+ok(GEAR_BANDS.every((b, i) => gearBand(b.from) === i && (!i || gearBand(b.from - 1) === i - 1)), "gear score changes color right at each band");
 const riders = madeUpRiders();
 ok(riders.length >= 50 && new Set(riders.map((r) => r.name)).size === riders.length, `${riders.length} riders, all different`);
 ok(riders.every((r) => Object.values(r.stats).every(Number.isFinite) && r.worn.length <= 3 && THEMES.find((t) => t.id === r.theme)!.member === r.member), "their cards are complete");
