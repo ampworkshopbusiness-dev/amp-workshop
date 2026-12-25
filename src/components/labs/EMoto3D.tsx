@@ -1202,7 +1202,7 @@ export function EMoto3D({
   const c = choices;
   const buildKey = [
     c?.frameId, c?.wheelId, c?.frontWheelId, c?.treadId, c?.colorId, c?.batteryId,
-    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.sprocketId, c?.suspId, c?.skinId, ...COSMETIC_KEYS.map((k) => c?.[k]),
+    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.sprocketId, c?.suspId, c?.skinId, c?.chassisId, ...COSMETIC_KEYS.map((k) => c?.[k]),
   ].join("|");
   const buildKeyRef = useRef(buildKey);
   buildKeyRef.current = buildKey;

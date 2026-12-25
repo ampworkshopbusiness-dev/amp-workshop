@@ -8,6 +8,7 @@
  * prototype, not a prediction of real-world performance.
  */
 import { brakeOf, rearShockOf, valvingOf } from "../data/cosmetics";
+import { chassisOf, type ChassisRide } from "../data/chassis";
 import { suspensions, treadOf, type TireTreadChoice } from "../data/builds";
 import { motorName } from "../lib/partLabels";
 import { planBuild, type BuildChoices, type BuildPlan } from "../lib/buildModel";
@@ -36,6 +37,8 @@ export interface RideSpec {
   rangeM: number;
   /** Stopping force of the brakes picked in the build lab, 1 = stock. */
   brakePower?: number;
+  /** What the frame picked does. Speed, brakes, lean and landings are already in the figures above. */
+  frame?: ChassisRide;
   /** What the tire tread does on dry road, wet road and loose ground. */
   tread?: TireTreadChoice["grip"];
 }
@@ -212,6 +215,7 @@ export function suspensionFeel(choices: BuildChoices): SuspensionFeel {
   const fork = suspensions.find((q) => q.id === choices.suspId) ?? suspensions[1];
   const valve = valvingOf(choices.valvingId);
   const shock = rearShockOf(choices.rearShockId);
+  const frame = chassisOf(choices.chassisId).ride;
   const travel = fork.travelMm / 200;
   const both = fork.rearMm > 0 ? 0.08 : 0;
   return {
@@ -219,8 +223,8 @@ export function suspensionFeel(choices: BuildChoices): SuspensionFeel {
     front: fork.travelMm > 0 ? Math.min(0.19, 0.11 + fork.travelMm / 2200) : 0,
     /* The model always has a rear shock, so it always moves a little. */
     rear: (fork.rearMm > 0 ? 0.16 : fork.travelMm > 0 ? 0.11 : 0.05) * shock.travel,
-    landing: 0.88 + travel * 0.3 + both + valve.landing + shock.landing,
-    soak: clamp(0.1 + travel * 0.45 + both + valve.soak + shock.soak, 0, 0.95),
+    landing: (0.88 + travel * 0.3 + both + valve.landing + shock.landing) * frame.landing,
+    soak: clamp(0.1 + travel * 0.45 + both + valve.soak + shock.soak + frame.soak, 0, 0.95),
     hold: 1 + (travel - 0.4) * 0.1 + both * 0.4 + valve.hold + shock.hold,
     spring: valve.spring * 0.62,
     damping: valve.damping * 0.8,
@@ -252,8 +256,15 @@ export function stepShock(shock: Shock, load: number, hit: number, feel: Suspens
   return { x, v };
 }
 
+/** A tread's grip on this frame: how far it leans, how quickly it turns and how well it holds. */
+function onFrame(grip: TireTreadChoice["grip"], frame: ChassisRide): TireTreadChoice["grip"] {
+  const on = (g: TireTreadChoice["grip"]["dry"]) => ({ ...g, lean: Math.round(g.lean * frame.lean), turn: g.turn * frame.turn, hold: g.hold * frame.steady });
+  return { dry: on(grip.dry), wet: on(grip.wet), loose: on(grip.loose) };
+}
+
 export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSpec {
-  const topSpeedMph = Math.max(5, plan.top.topMph);
+  const frame = chassisOf(choices.chassisId).ride;
+  const topSpeedMph = Math.max(5, plan.top.topMph * frame.top);
   const topSpeedMps = topSpeedMph * MPH_TO_MPS;
   const weightLb = Math.max(60, choices.weightLb);
   const massKg = weightLb * LB_TO_KG;
@@ -265,15 +276,16 @@ export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSp
      rather than a dragster. */
   const torqueAccel = plan.top.launchTorqueNm / wheelRadiusM / massKg;
   const powerAccel = (plan.top.peakPowerW * 0.55) / massKg / Math.max(2.5, topSpeedMps * 0.35);
-  const accelMps2 = clamp(Math.min(torqueAccel, powerAccel), 0.8, 9.5);
+  const accelMps2 = clamp(Math.min(torqueAccel, powerAccel), 0.8, 9.5) * frame.pull;
 
   const motorLabel = motorName(plan.kit);
   const controllerLabel = `${plan.ctrl.batteryAmps} A controller`;
   const packLabel = `${plan.pack.volts}V ${plan.pack.ampHours.toFixed(1)}Ah pack`;
 
   return {
-    brakePower: brakeOf(choices.brakeId).power,
-    tread: treadOf(choices.treadId).grip,
+    brakePower: brakeOf(choices.brakeId).power * frame.brake,
+    tread: onFrame(treadOf(choices.treadId).grip, frame),
+    frame,
     rangeM: Math.max(800, plan.cruise.rangeMiles * 1609.34),
     suspension: suspensionFeel(choices),
     configKey: [
@@ -283,6 +295,7 @@ export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSp
       choices.ampHours,
       choices.wheelId,
       choices.weightLb,
+      chassisOf(choices.chassisId).id,
     ].join("|"),
     topSpeedMph,
     topSpeedMps,
@@ -345,13 +358,15 @@ export interface Grip {
 export function stepRide(
   state: RideState,
   input: RideInput,
-  spec: RideSpec,
+  specIn: RideSpec,
   dtRaw: number,
   brakeSetup: BrakeSetup = "balanced",
   grip: Grip = {},
 ): RideState {
   const dt = clamp(dtRaw, 0, 0.05);
   if (dt === 0) return state;
+  const off = grip.loose ? (specIn.frame?.dirt ?? 1) : 1;
+  const spec = off === 1 ? specIn : { ...specIn, topSpeedMps: specIn.topSpeedMps * off, accelMps2: specIn.accelMps2 * off };
   const throttle = clamp(input.throttle, 0, 1);
   const brake = clamp(input.brake, 0, 1);
   const steer = clamp(input.steer, -1, 1);
@@ -392,7 +407,8 @@ export function stepRide(
   const work = grip.grounded === false ? 0 : Math.min(bite * BRAKE_PEAK_MPS2 * skate * dt, v) * v;
   const brakeHeat = clamp(hot + (1 - hot) * (1 - Math.exp(-work / (BRAKE_SOAK * (spec.brakePower ?? 1)))) - hot * (BRAKE_COOL.still + BRAKE_COOL.air * v) * dt, 0, 1);
   let speed = Math.max(0, v + accel * dt);
-  if (speed > spec.topSpeedMps) speed = spec.topSpeedMps;
+  /* Riding off the pavement onto slower ground eases the speed down instead of cutting it. */
+  if (speed > spec.topSpeedMps) speed = off < 1 ? Math.max(spec.topSpeedMps, Math.min(speed, v - 2 * dt)) : spec.topSpeedMps;
 
   const authority = clamp(speed / 4, 0, 1);
   /* Turn rate eases in with speed and tightens slightly at low speed, like a real bike. */
@@ -657,7 +673,7 @@ export const SCRAPE_DRAG = 1.6;
  * `share` is speed over top speed. A wheelie can be held at any speed, but the faster the bike
  * goes the quicker it tips away from the balance point, and the more the wind shakes it.
  */
-export function stepWheelie(w: Tip, throttle: number, brake: number, speedMps: number, cap: number, dt: number, share = 0, gust = 0): Tip {
+export function stepWheelie(w: Tip, throttle: number, brake: number, speedMps: number, cap: number, dt: number, share = 0, gust = 0, tippy = 1): Tip {
   const fade = Math.max(0, 1 - speedMps / (12 + cap * 34));
   const fast = clamp((share - 0.35) / 0.55, 0, 1);
   const lift = clamp(throttle, 0, 1) * (0.95 + cap * 0.85) * (0.62 + 0.38 * fade) * (1 + fast * 1.6);
@@ -665,7 +681,9 @@ export function stepWheelie(w: Tip, throttle: number, brake: number, speedMps: n
   const engineDrag = throttle < 0.2 ? 3.4 : 0;
   /* The fender takes some of the weight, so there is a moment to catch it. It does not stop a loop-out. */
   const prop = Math.max(0, w.angle - WHEELIE_SCRAPE) * 5;
-  const rate = w.rate + (lift - prop - weight - engineDrag - w.rate * 1.3 - clamp(brake, 0, 1) * 7) * dt;
+  /* A calm frame answers slower near the balance point, so there is more time to correct. */
+  const calm = 1 + (tippy - 1) * clamp((w.angle - 0.35) / 0.3, 0, 1);
+  const rate = w.rate + ((lift - prop - weight) * calm - engineDrag - w.rate * 1.3 - clamp(brake, 0, 1) * 7) * dt;
   return { angle: w.angle + rate * dt, rate };
 }
 

@@ -37,6 +37,7 @@ import { drawTire, fitInside, RIM, wheelFit, type WheelFit } from "./wheels";
 import {
   COSMETIC_LISTS, brakeOf, frameFinishes, rearShockOf, headlights, lensColors, resolveCosmetics, rimColors, spokeColors, wheelFinishes, type Cosmetics, type FinishOption, type PartColor,
 } from "../../data/cosmetics";
+import { applyChassis, pointsOf } from "./chassis";
 import { DEFAULT_TREAD_ID, sprocketChoices, stockSprocket } from "../../data/builds";
 
 /** Canonical bike space used by the shared builder. */
@@ -225,6 +226,9 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const { root, frontSteer, frontWheel, rearWheel, fairLight, fairMedium, fairHeavy, palette: P } = target;
   const { choices, plan, mats, quality } = target;
   const high = quality === "high";
+  /** Where the axles, pivot and stem sit on the frame picked. */
+  const spot = chassisPoints(choices.chassisId);
+  const pivotY = SWING_PIVOT[1] + spot.up;
 
   /* Materials are created through the caller's factory so highlight, accent and colour
      systems keep tracking every part (partMats in EMoto3D, gameMats in the ride). Body cuts
@@ -328,28 +332,28 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   /* 2. Put the wheel pivots on the real axle height; add a steering root that lets the
      canonical-coordinate steering parts (fork, bars, plate, fender, harness, levers)
      rotate with the bars. */
-  frontSteer.position.set(UB_FRONT_X, UB_WHEEL_Y, 0);
+  frontSteer.position.set(spot.frontX, UB_WHEEL_Y, 0);
   /* The garage takes wheels and the shock off whole, so they need names. */
   frontWheel.name = "ub_wheel_front";
   rearWheel.name = "ub_wheel_rear";
   const shockUnit = new T.Group();
   shockUnit.name = "ub_shock_unit";
   frontWheel.position.set(0, 0, 0);
-  rearWheel.position.set(UB_REAR_X, UB_WHEEL_Y, 0);
+  rearWheel.position.set(spot.rearX, UB_WHEEL_Y, 0);
   const steerRoot = new T.Group();
   steerRoot.name = "ub_steer_root";
-  steerRoot.position.set(-UB_FRONT_X, -UB_WHEEL_Y, 0);
+  steerRoot.position.set(-spot.frontX, -UB_WHEEL_Y, 0);
   frontSteer.add(steerRoot);
   /* Everything that moves with a wheel. The fork legs slide along the fork; the swingarm
      turns about its pivot, so the group sits there and its parts are shifted back. */
   const forkLow = new T.Group();
   steerRoot.add(forkLow);
   const swing = new T.Group();
-  const slack = { sink: 0, kick: 0, x: UB_REAR_X, y: UB_WHEEL_Y };
-  swing.position.set(SWING_PIVOT[0], SWING_PIVOT[1], 0);
+  const slack = { sink: 0, kick: 0, x: spot.rearX, y: UB_WHEEL_Y };
+  swing.position.set(SWING_PIVOT[0], pivotY, 0);
   root.add(swing, shockUnit);
   const swingParts = new T.Group();
-  swingParts.position.set(-SWING_PIVOT[0], -SWING_PIVOT[1], 0);
+  swingParts.position.set(-SWING_PIVOT[0], -pivotY, 0);
   swing.add(swingParts);
   const coils: THREE.Mesh[] = [];
 
@@ -648,13 +652,13 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
 
   /* 9. Chain drive. The chain and the small sprocket follow the rear wheel at the right
      ratio, so the drivetrain visibly works when the wheel turns. */
-  const bb = { x: -0.10, y: 0.40 };
+  const bb = { x: -0.10, y: 0.40 + spot.up };
   const mChain = own("chainColorId") === null ? mShaft : finish({ part: "wheels", hex: own("chainColorId")!, metal: 0.75, rough: 0.32 });
   const mDrive = own("sprocketColorId") === null ? mAlloy : finish({ part: "wheels", hex: own("sprocketColorId")!, metal: 0.8, rough: 0.32 });
   /* The rear sprocket is drawn at the size picked, against the 44-tooth original. */
   const teeth = sprocketChoices.find((q) => q.id === choices.sprocketId)?.teeth ?? stockSprocket.rear;
   const gear = isHub ? 1 : clamp(teeth / stockSprocket.rear, 0.85, 1.3);
-  const drive = isHub ? { x: bb.x, y: bb.y, r: 0.084 } : MOTOR_OUT;
+  const drive = isHub ? { x: bb.x, y: bb.y, r: 0.084 } : { ...MOTOR_OUT, y: MOTOR_OUT.y + spot.up };
   /* Whatever the tooth count, it has to clear the road on a small wheel. */
   const ring = gear * Math.min(1, (fits[1].radius - 0.03) / (0.115 * FRAME_SCALE * gear));
   const rearR = 0.110 * ring;
@@ -662,7 +666,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     o.scale.set(ring, ring, 1);
     o.position.set(-UB_REAR_X * ring, -UB_WHEEL_Y * ring, 0);
   }
-  buildChain(T, target, drive, { x: UB_REAR_X, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, root, () => rearWheel.rotation.z, slack);
+  buildChain(T, target, drive, { x: spot.rearX, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, root, () => rearWheel.rotation.z, slack);
   let crank: THREE.Group | null = null;
   const mFoot = {
     plate: dark ? mHardware : finish({ part: "frame", hex: 0xc3c8ce, metal: 0.85, rough: 0.28 }),
@@ -673,14 +677,16 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   /* Where the rider's feet are lowest: a pedal, or a fixed foot peg on a bike without cranks. */
   const foot = [bb.x + Math.cos(PEDAL_AT) * PEDAL_ARM, bb.y + Math.sin(PEDAL_AT) * PEDAL_ARM];
   for (const side of [1, -1]) {
-    const spot = new T.Object3D();
-    spot.name = side > 0 ? "ub_peg_right" : "ub_peg_left";
-    if (isHub) spot.position.set(foot[0], foot[1] - 0.01, side * 0.205);
-    else spot.position.set(PEG_AT[0], PEG_AT[1] - 0.01, side * (PEG_AT[2] + 0.083));
-    root.add(spot);
+    const sole = new T.Object3D();
+    sole.name = side > 0 ? "ub_peg_right" : "ub_peg_left";
+    if (isHub) sole.position.set(foot[0], foot[1] - 0.01, side * 0.205);
+    else sole.position.set(PEG_AT[0], PEG_AT[1] + spot.up - 0.01, side * (PEG_AT[2] + 0.083));
+    sole.userData.placed = true;
+    root.add(sole);
     if (isHub) continue;
     const peg = new T.Group();
     peg.name = "ub_peg";
+    peg.userData.whole = true;
     peg.position.set(PEG_AT[0], PEG_AT[1], side * PEG_AT[2]);
     drawPeg(T, side, high, mFoot, put("frame"), peg);
     drawPegHanger(T, side, high, { plate: mHardware, bolt: mFoot.plate }, put("frame"), root);
@@ -698,6 +704,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   } else {
     const spin = new T.Group();
     spin.position.set(drive.x, drive.y, 0);
+    spin.userData.placed = true;
     root.add(spin);
     const small = meshOf("sprocket_drive", mDrive, spin, "motor");
     /* The model's own sprocket is drawn at (-0.235, 0.42) with a 40 mm pitch radius. */
@@ -808,6 +815,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const buildLever = (side: 1 | -1, name: string) => {
     const pivot = new T.Group();
     pivot.name = name;
+    pivot.userData.whole = true;
     pivot.position.set(0.303, 1.070, side * 0.205);
     pivot.userData.part = "frame";
     const clampGeo = new T.CylinderGeometry(0.016, 0.016, 0.024, 12);
@@ -846,11 +854,11 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   };
   const leverR = buildLever(1, "ub_lever_front");
   const leverL = buildLever(-1, "ub_lever_rear");
-  const reach = Math.hypot(UB_REAR_X - SWING_PIVOT[0], UB_WHEEL_Y - SWING_PIVOT[1]);
-  const rest = Math.atan2(UB_WHEEL_Y - SWING_PIVOT[1], UB_REAR_X - SWING_PIVOT[0]);
+  const reach = Math.hypot(spot.rearX - SWING_PIVOT[0], UB_WHEEL_Y - pivotY);
+  const rest = Math.atan2(UB_WHEEL_Y - pivotY, spot.rearX - SWING_PIVOT[0]);
   /* Spring and shaft shorten along the shock, from its top mount down. */
   const squash = new T.Matrix4();
-  const tilt = new T.Matrix4().makeTranslation(SHOCK_TOP[0], SHOCK_TOP[1], 0).multiply(new T.Matrix4().makeRotationZ(SHOCK_TILT));
+  const tilt = new T.Matrix4().makeTranslation(SHOCK_TOP[0], SHOCK_TOP[1] + spot.up, 0).multiply(new T.Matrix4().makeRotationZ(SHOCK_TILT));
   const untilt = tilt.clone().invert();
   for (const c of coils) c.matrixAutoUpdate = false;
   /* The pads close on the rotor. A drawn caliper has two of them, the model's own are one piece. */
@@ -866,6 +874,19 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
         else o.position.z = z - Math.sign(z - rotor) * k * 0.0027;
       } });
     });
+  /* The frame picked: everything above is drawn on the midsize one, then bent onto it. */
+  applyChassis(T, choices.chassisId, root, steerRoot, swingParts, high, {
+    paint: mPaint,
+    black: mHardware,
+    steel: mSteel,
+    dark: finish({ part: "frame", hex: 0x07090c, metal: 0, rough: 0.9 }),
+    wrap: (geo) => {
+      if (!skinMap) return geo;
+      const out = skinUv(T, geo);
+      target.trackGeometry(out);
+      return out;
+    },
+  }, target.trackGeometry);
   /* The levers are thin, so a finger gets a bigger target than the metal. */
   const grabGeo = new T.BoxGeometry(0.15, 0.09, 0.13);
   target.trackGeometry(grabGeo);
@@ -895,7 +916,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       disc.material = steel;
       const halo = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
       halo.name = `ub_glow_${end}`;
-      halo.position.set(end === "f" ? UB_FRONT_X : UB_REAR_X, UB_WHEEL_Y, ROTOR_Z[end] * 1.5);
+      halo.position.set(end === "f" ? spot.frontX : spot.rearX, UB_WHEEL_Y, ROTOR_Z[end] * 1.5);
       hub.add(halo);
       target.trackGeometry(steel);
       target.trackGeometry(halo.material);
@@ -927,12 +948,12 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     setSuspension: (front, rear) => {
       slack.kick += rear - slack.sink;
       slack.sink = rear;
-      forkLow.position.set(FORK_UP[0] * front, FORK_UP[1] * front, 0);
+      forkLow.position.set(spot.forkUp[0] * front, spot.forkUp[1] * front, 0);
       frontWheel.position.copy(forkLow.position);
       const turn = -Math.asin(clamp(rear / reach, 0, 0.5));
       swing.rotation.z = turn;
       slack.x = SWING_PIVOT[0] + Math.cos(rest + turn) * reach;
-      slack.y = SWING_PIVOT[1] + Math.sin(rest + turn) * reach;
+      slack.y = pivotY + Math.sin(rest + turn) * reach;
       rearWheel.position.set(slack.x, slack.y, 0);
       squash.copy(tilt).multiply(new T.Matrix4().makeScale(1 - rear * 1.5, 1, 1)).multiply(untilt);
       for (const c of coils) c.matrix.copy(squash);
@@ -1046,6 +1067,8 @@ export const TAIL_ROOT = [-0.48, 0.86] as const;
 export const TAIL_TIP = [-0.25, 0.083] as const;
 /** The fender is short, so it slides out this much to meet the road in a scrape. */
 export const TAIL_REACH = 2.05;
+/** Axles, stem and tail hinge of the frame a build is on, in model-file coordinates. */
+export const chassisPoints = (id: unknown) => pointsOf(id, STEM, FORK_UP, TAIL_ROOT);
 /**
  * How far up the bike is drawn for a given wheelie. Near the scrape it stands almost upright, which
  * brings a short fender down to the road. The riding physics keep the real angle.
@@ -1075,6 +1098,8 @@ function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, st
   geo.computeVertexNormals();
   target.trackGeometry(geo);
   const hinge = new T.Group();
+  hinge.name = "ub_tail";
+  hinge.userData.whole = true;
   hinge.position.set(TAIL_ROOT[0], TAIL_ROOT[1], 0);
   const mesh = new T.Mesh(wrap ? wrap(geo) : geo, mat);
   mesh.name = "ub_rear_fender";
@@ -1090,8 +1115,9 @@ function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, st
  * How far the rear fender has to bend for its tip to rest on the road, with the front wheel up
  * by `pitch`. `ground` is the road's height in the bike's own frame.
  */
-export function tailBend(pitch: number, ground: number, axle = UB_WHEEL_Y): number {
-  const [px, py] = [TAIL_ROOT[0] - UB_REAR_X, TAIL_ROOT[1] - UB_WHEEL_Y];
+export function tailBend(pitch: number, ground: number, axle = UB_WHEEL_Y, chassis?: string): number {
+  const spot = chassisPoints(chassis);
+  const [px, py] = [spot.tail[0] - spot.rearX, spot.tail[1] - UB_WHEEL_Y];
   const root = axle + FRAME_SCALE * (px * Math.sin(pitch) + py * Math.cos(pitch));
   const long = TAIL_TIP[0] * TAIL_REACH;
   const down = clamp((root - ground) / (FRAME_SCALE * Math.hypot(long, TAIL_TIP[1])), 0, 1);
@@ -1396,6 +1422,7 @@ function buildCrank(
 ): THREE.Group {
   const g = new T.Group();
   g.name = "ub_crank";
+  g.userData.placed = true;
   g.userData.part = "wheels";
   /* Chainring: ring plus five spider arms. */
   const ringGeo = new T.TorusGeometry(0.084, 0.011, 8, 28);

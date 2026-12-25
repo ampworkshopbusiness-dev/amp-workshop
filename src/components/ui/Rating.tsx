@@ -33,7 +33,7 @@ export const placeOf = (worth: number) => ({ place: 1 + racers.filter((r) => r.w
  * above and below. The rest is one tap away.
  */
 /** `top` keeps the board to that many places for good, with the rider's own under them when it is further down. */
-export function BoardList<R extends { name: string; you: boolean }>({ rows, value, top }: { rows: R[]; value: (r: R) => ReactNode; top?: number }) {
+export function BoardList<R extends { name: string; you: boolean }>({ rows, value, label, top }: { rows: R[]; value: (r: R) => ReactNode; label?: (r: R) => ReactNode; top?: number }) {
   const c = copy.ranking;
   const [all, setAll] = useState(false);
   const mine = rows.findIndex((r) => r.you);
@@ -44,7 +44,7 @@ export function BoardList<R extends { name: string; you: boolean }>({ rows, valu
         {shown.map(({ r, i }, n) => (
           <li key={r.name} value={i + 1} data-you={r.you || undefined} data-gap={(n > 0 && shown[n - 1].i !== i - 1) || undefined}>
             <b>{i + 1}</b>
-            <span>{r.name}</span>
+            {label ? label(r) : <span>{r.name}</span>}
             {value(r)}
           </li>
         ))}
@@ -55,18 +55,5 @@ export function BoardList<R extends { name: string; you: boolean }>({ rows, valu
         </button>
       )}
     </>
-  );
-}
-
-/** Everyone's net worth, highest first, with the rider slotted in. */
-export function WorthBoard() {
-  const c = copy.ranking;
-  const mine = useNetWorth();
-  const rows = [...racers.map((r) => ({ name: r.name, worth: r.worth, you: false })), { name: c.you, worth: mine, you: true }].sort((a, b) => b.worth - a.worth);
-  return (
-    <div className="ride-board worth-board">
-      <BoardList rows={rows} value={(r) => <WorthBadge worth={r.worth} />} />
-      <p>{c.note}</p>
-    </div>
   );
 }

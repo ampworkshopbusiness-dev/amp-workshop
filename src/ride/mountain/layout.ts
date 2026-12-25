@@ -368,6 +368,8 @@ export const LEVELS = ["gap", "switchbacks", "china", "drop", "full"] as const;
 export type LevelId = (typeof LEVELS)[number];
 const SPAN: Record<LevelId, [number, number]> = { gap: [1990, 2960], switchbacks: [4080, 5060], china: [6830, 7830], drop: [12290, 13290], full: [16, 13340] };
 export const spanOf = (id: LevelId) => SPAN[id];
+/** How much of the whole road a try covered, in percent. `at` is how far through the level it got. */
+export const roadShare = (id: LevelId, at: number): number => (Math.min(1, Math.max(0, at)) * (SPAN[id][1] - SPAN[id][0]) * 100) / (SPAN.full[1] - SPAN.full[0]);
 /** In the right-hand lane, pointing down the road. */
 export function startOf(m: Mountain, id: LevelId) {
   return m.pointAt(SPAN[id][0], LANE);

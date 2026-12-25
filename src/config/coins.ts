@@ -42,5 +42,11 @@ export const COIN_SKINS: Record<string, number> = {
 /** Coin price of anything coins can buy, which is looks only. Undefined for everything else. */
 export const unlockPrice = (id: string): number | undefined => (Object.hasOwn(COIN_SKINS, id) ? COIN_SKINS[id] : undefined);
 
-/** What an owned skin or part adds to net worth. */
-export const itemValue = (id: string): number => unlockPrice(id) ?? partPrice(id) ?? 0;
+/**
+ * Coin price per frame. A frame changes how the bike rides, so like the auction it only takes coins
+ * picked up in the ride, never bought ones.
+ */
+export const COIN_FRAMES: Record<string, number> = { "frame-heavy": 1800, "frame-light": 2000, "frame-long": 2200, "frame-short": 1600 };
+
+/** What an owned skin, frame or part adds to net worth. */
+export const itemValue = (id: string): number => unlockPrice(id) ?? (Object.hasOwn(COIN_FRAMES, id) ? COIN_FRAMES[id] : undefined) ?? partPrice(id) ?? 0;

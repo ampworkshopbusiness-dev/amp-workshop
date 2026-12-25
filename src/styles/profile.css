@@ -1,0 +1,192 @@
+/* Levels, badges and rider cards. Used on the Simulation tab, the leaderboard, the account and in the game. */
+@property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+/* Card backgrounds: two colors each. */
+[data-theme="steel"] { --c1: #6f8096; --c2: #2b3748; }
+[data-theme="volt"] { --c1: #3f8cff; --c2: #173a86; }
+[data-theme="ocean"] { --c1: #19c3c9; --c2: #0b4a6e; }
+[data-theme="ember"] { --c1: #ff7a3c; --c2: #7a1f2b; }
+[data-theme="aurora"] { --c1: #36f0a1; --c2: #6a3cff; }
+[data-theme="sunset"] { --c1: #ffb03a; --c2: #ff2f7e; }
+[data-theme="neon"] { --c1: #ff4fd8; --c2: #22d3ff; }
+[data-theme="gold"] { --c1: #fff0c2; --c2: #c08a2c; }
+
+/* ---- badges */
+.badge { display: block; flex: none; overflow: visible; }
+.badge-plate { fill: color-mix(in oklab, var(--tier) 26%, #0d131d); stroke: var(--tier); stroke-width: 2; stroke-linejoin: round; }
+.badge-shine { fill: #fff; opacity: 0.09; }
+.badge-glyph { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.badge-pip { fill: rgb(255 255 255 / 0.22); }
+.badge-pip[data-on] { fill: var(--tier); }
+.badge[data-tier="0"] { opacity: 0.45; }
+.badge[data-tier="5"] { filter: drop-shadow(0 0 5px color-mix(in oklab, var(--tier) 70%, transparent)); }
+
+/* ---- level bar */
+.lvl { display: grid; gap: 5px; }
+.lvl small { color: var(--pc-soft, var(--muted)); font-size: 13px; font-variant-numeric: tabular-nums; }
+.lvl-track { display: block; height: 8px; overflow: hidden; border-radius: 4px; background: rgb(127 140 160 / 0.28); }
+.lvl-track i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--c2, var(--n-blue)), var(--c1, var(--n-green))); transform-origin: left; transition: transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* ---- the card, always dark */
+.pcard { --pc-soft: #a9b7c7; position: relative; width: 292px; max-width: 100%; padding: 2px; border-radius: 20px; background: linear-gradient(160deg, color-mix(in oklab, var(--c1) 55%, #1b2432), #1b2432 60%); color: #f2f6fb; text-align: left; font-size: 15px; font-weight: 400; }
+.pcard[data-member] { background: conic-gradient(from var(--spin), var(--c1), var(--c2), var(--c1), var(--c2), var(--c1)); box-shadow: 0 0 26px -4px color-mix(in oklab, var(--c1) 60%, transparent); animation: pcard-spin 6s linear infinite; }
+@keyframes pcard-spin { to { --spin: 360deg; } }
+.pcard-in { position: relative; display: grid; gap: 12px; overflow: hidden; padding: 0 16px 16px; border-radius: 18px; background: #0f1622; }
+.pcard[data-member] .pcard-in { background: linear-gradient(170deg, color-mix(in oklab, var(--c2) 24%, #0f1622), #0f1622 62%); }
+.pcard-banner { height: 62px; margin: 0 -16px; background: linear-gradient(120deg, var(--c1), var(--c2)); }
+.pcard[data-member] .pcard-banner { background: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.14) 0 2px, transparent 2px 13px), linear-gradient(100deg, var(--c1), var(--c2), var(--c1)) 0 0 / 200% 100%; animation: pcard-slide 7s ease-in-out infinite alternate; }
+@keyframes pcard-slide { to { background-position: 0 0, 100% 0; } }
+.pcard-head { display: flex; align-items: end; justify-content: space-between; margin-top: -44px; }
+.pcard-face { display: grid; place-items: center; width: 64px; height: 64px; border: 4px solid #0f1622; border-radius: 50%; background: linear-gradient(140deg, var(--c1), var(--c2)); color: #fff; font-family: var(--font-head); font-size: 30px; font-weight: 700; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
+.pcard-level { display: flex; align-items: baseline; gap: 6px; }
+.pcard-level small { color: var(--pc-soft); font-size: 14px; }
+.pcard-level b { font-family: var(--font-head); font-size: 30px; line-height: 1; }
+.pcard p, .pcard dl, .pcard ul { margin: 0; padding: 0; list-style: none; }
+.pcard .pcard-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 20px; }
+.pcard-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard-name em { padding: 2px 8px; border-radius: 99px; background: linear-gradient(100deg, #fff0c2, #e3bc6a); color: #241806; font-size: 12px; font-style: normal; font-weight: 700; }
+.pcard dt { color: var(--pc-soft); font-size: 13px; }
+.pcard dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pcard-main { display: flex; justify-content: space-between; gap: 10px; }
+.pcard-main dd { font-size: 19px; }
+.pcard-main .worth { font-size: 15px; color: #f2f6fb; }
+.pcard .pcard-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 12px 6px; border-radius: 12px; background: rgb(255 255 255 / 0.05); }
+.pcard-badges li { display: grid; justify-items: center; gap: 5px; color: #d5deea; font-size: 12px; text-align: center; }
+.pcard .pcard-empty { color: var(--pc-soft); font-size: 14px; }
+.pcard-lines { display: grid; gap: 5px; }
+.pcard-lines div { display: flex; justify-content: space-between; }
+.pcard .pcard-note { color: var(--pc-soft); font-size: 12px; }
+
+/* ---- a name on a board */
+.rider { display: block; min-width: 0; }
+.rider-name { display: flex; align-items: center; gap: 6px; max-width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.rider-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rider-name[data-member] > span { background: linear-gradient(90deg, color-mix(in oklab, var(--c1) 75%, var(--text)), color-mix(in oklab, var(--c2) 45%, var(--text))); background-clip: text; -webkit-background-clip: text; color: transparent; font-weight: 700; }
+.rider-name:hover > span { text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 3px; }
+.rider-level { flex: none; min-width: 22px; padding: 1px 5px; border-radius: 6px; background: rgb(127 140 160 / 0.25); font-size: 12px; font-style: normal; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.ride-board ol > li[data-you] .rider-name > span { background: none; color: inherit; font-weight: 700; }
+.rider-pop { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; border-radius: 20px; background: none; overflow: visible; z-index: 90; animation: pcard-in 180ms ease-out; }
+@keyframes pcard-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---- the boards */
+.boards { display: grid; gap: 14px; min-width: 0; }
+.boards-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.boards-pick button { min-height: 40px; padding: 0 13px; border: 1px solid var(--quiet-line); border-radius: 99px; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.boards-pick button:hover { background: var(--quiet-fill); }
+.boards-pick button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #06101f; }
+
+/* ---- every badge */
+.badge-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.badge-wall li { display: flex; gap: 14px; align-items: center; padding: 12px 14px; border: 1px solid color-mix(in oklab, var(--tier) 40%, transparent); border-radius: 14px; background: color-mix(in oklab, var(--tier) 7%, transparent); }
+.badge-wall li[data-tier="0"] { border-color: var(--line); background: none; }
+.badge-wall li > div { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; flex: 1; min-width: 0; text-align: left; }
+.badge-wall em { color: var(--muted); font-size: 13px; font-style: normal; }
+.badge-wall span, .badge-wall small { grid-column: 1 / -1; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.badge-wall small { font-size: 13px; }
+
+/* ---- the rider, first on the Simulation tab */
+.hub { display: grid; gap: 14px; padding: 20px 24px; border: 1px solid color-mix(in oklab, var(--c1) 45%, transparent); border-radius: 22px; background: radial-gradient(120% 160% at 0 0, color-mix(in oklab, var(--c1) 20%, transparent), transparent 55%), radial-gradient(90% 140% at 100% 0, color-mix(in oklab, var(--c2) 26%, transparent), transparent 60%), var(--panel); }
+.hub-top { display: grid; grid-template-columns: minmax(230px, 1.1fr) auto auto; gap: 20px 40px; align-items: center; }
+.hub-level { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
+.hub-level > div { display: grid; gap: 8px; }
+.hub h2 { margin: 0; overflow: hidden; font-size: 24px; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+.hub-ring { display: grid; place-content: center; justify-items: center; width: 82px; height: 82px; border-radius: 50%; background: radial-gradient(closest-side, var(--panel) 84%, transparent 85%), conic-gradient(var(--c1) calc(var(--p) * 1turn), rgb(127 140 160 / 0.28) 0); }
+.hub-ring small { color: var(--muted); font-size: 12px; line-height: 1; }
+.hub-ring b { font-family: var(--font-head); font-size: 34px; line-height: 1; }
+.hub dl { display: flex; gap: 32px; margin: 0; }
+.hub dl > * { color: inherit; text-decoration: none; }
+.hub dt { color: var(--muted); font-size: 14px; }
+.hub dd { margin: 2px 0 0; font-family: var(--font-head); font-size: 30px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.hub dd small { color: var(--muted); font-size: 16px; font-weight: 400; }
+.hub dl a:hover dt { text-decoration: underline; }
+.hub-worn { display: flex; gap: 8px; color: var(--muted); font-size: 14px; }
+.hub-worn > span { max-width: 20ch; }
+.hub-how { display: grid; gap: 6px; margin: 0; padding-left: 20px; max-width: 72ch; line-height: 1.5; }
+.hub-links { margin: 0; }
+
+/* ---- one line of it in the garage */
+.gar-left { display: flex; align-items: center; gap: 18px; }
+.gear-strip { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; color: #fff; text-decoration: none; white-space: nowrap; }
+.gear-strip small { margin-right: 5px; color: #a9b7c7; font-size: 13px; }
+.gear-strip b { font-variant-numeric: tabular-nums; }
+.gear-strip .lvl-track { width: 74px; height: 6px; --c1: var(--n-green); --c2: var(--n-blue); }
+
+/* ---- what a ride added */
+.exp-gain { display: grid; gap: 7px; width: 100%; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: rgb(255 255 255 / 0.06); text-align: left; --c1: var(--n-green, #5fe08f); --c2: var(--n-blue, #3f8cff); }
+.exp-gain > span { display: flex; justify-content: space-between; }
+.exp-gain em { color: #7fe8a6; font-style: normal; font-weight: 700; }
+.exp-gain[data-up] { background: linear-gradient(100deg, rgb(95 224 143 / 0.28), rgb(63 140 255 / 0.24)); }
+
+/* After a race: the board sits beside the result where there is room, and under the buttons where there isn't. */
+.ride-root .race-board { margin: 14px 0 0; text-align: left; }
+.ride-root .race-board .ride-board ol > li { min-height: 36px; padding: 0 8px; }
+.ride-root .ride-board > p { margin: 10px 0 0; }
+.ride-root .race-board .rider-name { min-height: 36px; }
+@media (min-width: 640px) and (min-height: 540px) {
+  .ride-root .ride-pause-card:has(> .race-board) { position: relative; width: min(860px, calc(100vw - 32px)); max-width: none; min-height: min(330px, calc(100dvh - 24px)); padding-right: calc(50% + 12px); }
+  .ride-root .race-board { position: absolute; top: 16px; right: 16px; width: calc(50% - 22px); margin: 0; }
+}
+
+/* Sideways phones: everything a little flatter. */
+@media (max-height: 540px) {
+  .ride-root .ride-result .ride-pause-card > .exp-gain { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 6px 12px; }
+  .exp-gain > span { flex: none; gap: 10px; }
+  .exp-gain .lvl { flex: 1; }
+  .exp-gain .lvl small { display: none; }
+  .pcard-in { gap: 8px; padding-bottom: 10px; }
+  .pcard-banner { height: 40px; }
+  .pcard-head { margin-top: -30px; }
+  .pcard-face { width: 48px; height: 48px; font-size: 22px; }
+  .pcard-lines { display: none; }
+  .pcard .pcard-badges { padding: 8px 4px; }
+}
+
+/* ---- changing your card */
+.card-edit { display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: 28px; align-items: start; }
+.card-edit-form { display: grid; gap: 18px; }
+.card-edit-form :is(label, fieldset) { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.card-edit-form :is(label > span, legend) { padding: 0; font-weight: 600; }
+.card-edit-form input { min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); font: inherit; font-size: 16px; }
+.card-edit-form p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.card-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.card-theme { display: grid; gap: 6px; padding: 6px 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.card-theme i { height: 34px; border-radius: 8px; background: linear-gradient(120deg, var(--c1), var(--c2)); }
+.card-theme[data-member] { border-color: var(--gold); }
+.card-theme[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.card-theme:disabled { opacity: 0.55; cursor: not-allowed; }
+.card-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-badges button { padding: 7px; border: 1px solid transparent; border-radius: 12px; background: none; cursor: pointer; }
+.card-badges button[aria-pressed="true"] { border-color: var(--accent); background: var(--quiet-fill); }
+
+.ranking-badges { display: grid; gap: 16px; scroll-margin-top: 90px; }
+
+@media (max-width: 1080px) {
+  .hub-top { grid-template-columns: minmax(0, 1fr) auto; }
+  .hub-level { grid-column: 1 / -1; }
+  .gear-strip .lvl-track { display: none; }
+}
+@media (max-width: 900px) {
+  .gear-strip { position: absolute; left: 118px; top: 54px; min-height: 40px; padding: 0; }
+}
+@media (max-width: 720px) {
+  .card-edit { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .card-edit-form { width: 100%; }
+  .boards-pick { flex-wrap: nowrap; margin: 0 -4px; padding: 2px 4px 6px; overflow-x: auto; scrollbar-width: thin; }
+  .boards-pick button { flex: none; }
+}
+@media (max-width: 560px) {
+  .hub { padding: 16px; }
+  .hub-top { gap: 16px; }
+  .hub-level { gap: 14px; }
+  .hub-ring { width: 70px; height: 70px; }
+  .hub-ring b { font-size: 28px; }
+  .hub dl { grid-column: 1 / -1; justify-content: space-between; gap: 12px; }
+  .hub dd { font-size: 25px; }
+  .hub-worn { grid-column: 1 / -1; }
+  .hub-worn .badge { width: 34px; height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pcard[data-member], .pcard[data-member] .pcard-banner, .rider-pop { animation: none; }
+  .lvl-track i { transition: none; }
+}
+[data-motion="off"] :is(.pcard[data-member], .pcard-banner) { animation: none; }

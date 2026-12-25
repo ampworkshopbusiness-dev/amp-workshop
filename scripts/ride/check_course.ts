@@ -6,6 +6,7 @@
  * Fails when the lap does not close, when a gate is unreachable, when the default build
  * cannot finish in about two minutes, or when 30 and 60 frames a second disagree.
  */
+import { chassisList } from "../../src/data/chassis";
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import * as C from "../../src/ride/course/layout";
 import { newRun } from "../../src/ride/course/track";
@@ -48,7 +49,7 @@ function lineAt(s: number): number {
   return 0;
 }
 
-function lap(spec: ReturnType<typeof rideSpec>, fps: number, skill: number) {
+function lap(spec: ReturnType<typeof rideSpec>, fps: number, skill: number, loose = false) {
   const dt = 1 / fps;
   const p0 = C.START;
   let st = createRideState(p0.x, p0.z, p0.yaw);
@@ -79,7 +80,7 @@ function lap(spec: ReturnType<typeof rideSpec>, fps: number, skill: number) {
       brake: st.speedMps > limit + 0.6 ? 1 : 0,
       steer,
     };
-    const next = stepRide(st, input, spec, dt, "balanced");
+    const next = stepRide(st, input, spec, dt, "balanced", { loose });
     const v = driveCourse(st, next, vert, dt);
     vert = v.state;
     if (!vert.grounded) air += dt;
@@ -115,6 +116,17 @@ for (const [name, spec] of [["default build", base], ["45 mph build", fast]] as 
   if (times[0].time > Math.min(...times.map((r) => r.time)) + 0.01) fail("a knobby is not the quickest on dirt");
 }
 /* More than one lap: every lap is timed on its own, and the field races the same distance. */
+/* Every frame has to be able to finish. */
+const dirt: Record<string, number> = {};
+for (const c of chassisList) {
+  const own = rideSpec({ ...BUILD_DEFAULTS, chassisId: c.id });
+  const r = lap(own, 60, 1, true);
+  const quick = lap({ ...own, topSpeedMph: 45 * c.ride.top, topSpeedMps: 45 * 0.44704 * c.ride.top, accelMps2: 5 * c.ride.pull }, 60, 1, true);
+  dirt[c.id] = r.time;
+  console.log(`dirt race on the ${c.id} frame: ${r.done ? r.time.toFixed(1) : "DNF"}, 45 mph build ${quick.done ? quick.time.toFixed(1) : "DNF"}`);
+  if (!r.done || !quick.done) fail(`the ${c.id} frame cannot finish the dirt race`);
+}
+if (Object.values(dirt).some((t) => t < dirt.heavy)) fail("the heavy frame should be the quickest in the dirt race");
 for (const laps of [2, 3, 5]) {
   const run = C.newRun(laps);
   const field = createRivals(() => 0.7, laps);

@@ -11,6 +11,7 @@ import type { BuildChoices } from "../lib/buildModel";
 import { slotLabel, useSavedBuild, useSavedBuildSlots } from "../lib/savedBuild";
 import { useSeo } from "../lib/useSeo";
 import { LoadingScreen } from "../ride/LoadingScreen";
+import { PlayerHub } from "../components/ui/PlayerHub";
 import { MapBanner } from "../ride/MapBanner";
 import type { RideMap } from "../ride/MapPicker";
 import "../styles/garage.css";
@@ -60,6 +61,7 @@ function Doors() {
   return (
     <div className="page lab-page doors">
       <h1 className="t-page">{copy.labs.h1}</h1>
+      <PlayerHub />
       <section className="doors-ride">
         <header className="sec-head">
           <h2 className="t-h2">{d.rideTitle}</h2>

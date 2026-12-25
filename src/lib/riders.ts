@@ -1,0 +1,84 @@
+import { BADGES, badgeTier, expOf, playerLevel, WORN } from "../config/progress";
+import { NO_STATS, type RideStats } from "../config/rating";
+import { circuitLap, racers, type Racer } from "../data/racers";
+
+/** Card backgrounds. The first four are everyone's; the rest come with membership. */
+export const THEMES = [
+  { id: "steel", member: false },
+  { id: "volt", member: false },
+  { id: "ocean", member: false },
+  { id: "ember", member: false },
+  { id: "aurora", member: true },
+  { id: "sunset", member: true },
+  { id: "neon", member: true },
+  { id: "gold", member: true },
+] as const;
+export type ThemeId = (typeof THEMES)[number]["id"];
+
+/** Everything a profile card shows. */
+export interface RiderProfile {
+  name: string;
+  you: boolean;
+  worth: number;
+  stats: RideStats;
+  /** Gear score of the bike they ride now. */
+  gear: number;
+  level: number;
+  into: number;
+  need: number;
+  theme: ThemeId;
+  member: boolean;
+  /** Badges worn by the name, best first. */
+  worn: { id: string; tier: number }[];
+}
+
+const hash = (text: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+};
+
+export const topBadges = (stats: RideStats): { id: string; tier: number }[] =>
+  BADGES.map((b) => ({ id: b.id, tier: badgeTier(b, stats) }))
+    .filter((b) => b.tier > 0)
+    .sort((a, b) => b.tier - a.tier);
+
+/**
+ * A made-up rider's numbers, worked out from their name and net worth so they are the same on every
+ * visit and every device. None of it belongs to a real person, and every card says so.
+ */
+function madeUp(r: Racer): RiderProfile {
+  const n = (key: string) => hash(`${r.name}:${key}`);
+  /* 0 for the bottom of the board, 1 for the top. */
+  const rank = Math.min(1, Math.log10(r.worth + 10) / 6.1);
+  const of = (key: string, low: number, high: number, bend = 2) => low + (high - low) * rank ** bend * (0.55 + 0.45 * n(key));
+  const whole = (key: string, low: number, high: number, bend = 2) => Math.round(of(key, low, high, bend));
+  const races = whole("races", 2, 900, 3);
+  const stats: RideStats = {
+    ...NO_STATS,
+    topMph: Math.round(of("mph", 24, 178) * 10) / 10,
+    wheelieFt: whole("wheelie", 40, 7400, 3),
+    stoppieFt: whole("stoppie", 8, 520),
+    scrapeFt: whole("scrape", 10, 2900, 3),
+    airS: Math.round(of("air", 0.6, 4.9, 1.5) * 10) / 10,
+    lapS: r.time,
+    circuitS: circuitLap(r),
+    dragS: Math.round((34 - of("drag", 0, 26, 1.5)) * 100) / 100,
+    climbPct: Math.min(100, whole("climb", 4, 118, 1.5)),
+    miles: whole("miles", 3, 1500, 3),
+    races,
+    wins: Math.round(races * (0.08 + 0.4 * rank * n("wins"))),
+    dailies: whole("daily", 0, 190, 3),
+    jobs: whole("jobs", 1, 420, 3),
+    parts: whole("parts", 1, 460, 3),
+    gear: whole("gear", 275, 3400, 2),
+  };
+  if (stats.climbPct === 100) stats.climbS = Math.round((1080 - 330 * n("climbS")) * 100) / 100;
+  /* Their unlocks are not listed one by one, so the part of their worth that would be gear counts. */
+  const exp = expOf(stats, []) + Math.min(30000, r.worth * 0.6) * 0.5;
+  const member = n("member") < 0.28 + rank * 0.3;
+  const themes = THEMES.filter((t) => t.member === member);
+  return { name: r.name, you: false, worth: r.worth, stats, gear: stats.gear, ...playerLevel(exp), theme: themes[Math.floor(n("theme") * themes.length)].id, member, worn: topBadges(stats).slice(0, WORN) };
+}
+let made: RiderProfile[] | null = null;
+export const madeUpRiders = (): RiderProfile[] => (made ??= racers.map(madeUp));

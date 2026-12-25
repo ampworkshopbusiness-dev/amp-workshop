@@ -1,0 +1,91 @@
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useEntitlement } from "../components/money/PremiumGate";
+import { BADGES, WORN, badgeTier, expOf, playerLevel } from "../config/progress";
+import { worthOf } from "../config/rating";
+import { copy } from "../data/copy";
+import { gearScore } from "./gear";
+import { localStats, noteStats, useRideStats } from "./rideStats";
+import { THEMES, topBadges, type RiderProfile, type ThemeId } from "./riders";
+import { useSavedBuild } from "./savedBuild";
+import { useWallet, walletNow } from "./wallet";
+
+/** How the rider wants their own card to look. Kept on this device. */
+export interface Card {
+  name: string;
+  theme: ThemeId;
+  /** Badges picked to wear. Empty means the best ones. */
+  worn: string[];
+}
+const KEY = "amp.profile";
+export const NAME_MAX = 18;
+const PLAIN: Card = { name: "", theme: "volt", worn: [] };
+let card: Card | null = null;
+const listeners = new Set<() => void>();
+
+function readCard(): Card {
+  if (card) return card;
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Card> | null;
+    card = {
+      name: typeof raw?.name === "string" ? raw.name.slice(0, NAME_MAX) : "",
+      theme: THEMES.find((t) => t.id === raw?.theme)?.id ?? "volt",
+      worn: Array.isArray(raw?.worn) ? raw.worn.filter((id) => BADGES.some((b) => b.id === id)).slice(0, WORN) : [],
+    };
+  } catch {
+    card = PLAIN;
+  }
+  return card;
+}
+export function saveCard(next: Partial<Card>): void {
+  card = { ...readCard(), ...next };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(card));
+  } catch {
+    /* Private mode: it lasts until the tab closes. */
+  }
+  for (const l of listeners) l();
+}
+export const useCard = (): Card =>
+  useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    readCard,
+    () => PLAIN,
+  );
+
+/** The rider's own profile: level, gear score, badges and the card they picked. */
+export function useMyProfile(): RiderProfile {
+  const stats = useRideStats();
+  const wallet = useWallet();
+  const look = useCard();
+  const { unlocked } = useEntitlement();
+  const build = useSavedBuild().choices;
+  const gear = useMemo(() => gearScore(build), [build]);
+  /* A better bike than before counts from the moment it is built. */
+  useEffect(() => {
+    if (gear > localStats().gear) noteStats({ gear });
+  }, [gear]);
+  return useMemo(() => {
+    const theme = THEMES.find((t) => t.id === look.theme)!;
+    const picked = look.worn.map((id) => ({ id, tier: badgeTier(BADGES.find((b) => b.id === id)!, stats) })).filter((b) => b.tier > 0);
+    return {
+      name: look.name.trim() || copy.ranking.you,
+      you: true,
+      worth: worthOf(wallet.earned, wallet.skins),
+      stats,
+      gear,
+      ...playerLevel(expOf(stats, wallet.skins)),
+      theme: theme.member && !unlocked ? "volt" : theme.id,
+      member: unlocked,
+      worn: picked.length ? picked : topBadges(stats).slice(0, WORN),
+    };
+  }, [stats, wallet, look, unlocked, gear]);
+}
+
+/** EXP and level right now, for the ride loop. */
+export function progressNow(): { exp: number; level: number } {
+  const exp = expOf(localStats(), walletNow().skins);
+  return { exp, level: playerLevel(exp).level };
+}

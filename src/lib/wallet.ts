@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { unlockPrice, type CoinPackId } from "../config/coins";
+import { COIN_FRAMES, unlockPrice, type CoinPackId } from "../config/coins";
 import { RECHARGE_COINS, batteryPart, controllerPart, motorPart, partGoal, partPrice } from "../config/parts";
 import { localStats } from "./rideStats";
 
@@ -208,6 +208,21 @@ export async function payRecharge(): Promise<void> {
   account = await call({ method: "POST", body: JSON.stringify({ action: "recharge", earned: p.earned }) });
   store({ ...p, earned: 0 });
 }
+
+/** Buys a frame with coins picked up in the ride. False when there are not enough. */
+export function unlockFrame(item: string): boolean {
+  const price = COIN_FRAMES[item];
+  if (!price || shown.unlimited || shown.skins.includes(item)) return true;
+  if (!spendEarned(price)) return false;
+  keepPrize(item);
+  return true;
+}
+/** The wallet right now, for code outside React. */
+export function walletNow(): Wallet {
+  if (!pocket) publish();
+  return shown;
+}
+export const ownsFrame = (w: Wallet, item: string) => !item || w.unlimited || w.skins.includes(item);
 
 export const ownsSkin = (w: Wallet, id: string) => unlockPrice(id) === undefined || w.unlimited || w.skins.includes(id);
 

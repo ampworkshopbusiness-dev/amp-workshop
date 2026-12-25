@@ -13,14 +13,16 @@ export function localStats(): RideStats {
   if (known) return known;
   let kept: unknown = null;
   let lap = 0;
+  let circuit = 0;
   try {
     kept = JSON.parse(localStorage.getItem(KEY) ?? "null");
     /* Laps were saved before this board existed. */
+    circuit = Number((JSON.parse(localStorage.getItem("amp.circuit.best.v1") ?? "null") as { time?: number } | null)?.time) || 0;
     lap = Number((JSON.parse(localStorage.getItem("amp.course.best.v2") ?? "null") as { time?: number } | null)?.time) || 0;
   } catch {
     /* Private mode or a torn record: start from nothing. */
   }
-  return (known = mergeStats(kept, { lapS: lap }));
+  return (known = mergeStats(kept, { lapS: lap, circuitS: circuit }));
 }
 
 export function noteStats(now: Partial<RideStats>): void {
@@ -34,7 +36,7 @@ export function noteStats(now: Partial<RideStats>): void {
   }
   for (const l of listeners) l();
 }
-export const addStat = (k: "dailies" | "jobs" | "parts", n = 1) => noteStats({ [k]: localStats()[k] + n });
+export const addStat = (k: "dailies" | "jobs" | "parts" | "races" | "wins" | "miles", n = 1) => noteStats({ [k]: localStats()[k] + n });
 
 /** Sends this device's bests up and takes back the best of both. Quietly local when signed out. */
 export async function syncStats(): Promise<void> {

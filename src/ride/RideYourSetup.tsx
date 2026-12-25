@@ -97,7 +97,7 @@ import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBui
 import { copy } from "../data/copy";
 import { createMinimap, type Blip } from "./minimap";
 import { levelBest, noteTry, type LevelBest } from "./mountain/best";
-import { HALF_WIDTH as ROAD_EDGE, HUG, LANE, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, slipsOf, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
+import { HALF_WIDTH as ROAD_EDGE, HUG, LANE, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, roadShare, slipsOf, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
 import type { MountainWorld } from "./mountain/world";
 import { MapPicker, type RideMap } from "./MapPicker";
 import { Drawer } from "../components/ui/Drawer";
@@ -140,7 +140,11 @@ import JunkResult from "./JunkResult";
 import { prizesAt, rollPrize, type Prize } from "../lib/junk";
 import { BAG, raceChances, type Laps } from "../config/junkyard";
 import { LapSelect, readLaps } from "./course/LapSelect";
-import { addStat, noteStats, syncStats } from "../lib/rideStats";
+import { addStat, localStats, noteStats, syncStats } from "../lib/rideStats";
+import { ExpGain } from "../components/ui/PlayerHub";
+import { extraRollChance, racerPace } from "../config/progress";
+import { gearScore } from "../lib/gear";
+import { progressNow } from "../lib/progress";
 import { WorthBadge, useNetWorth } from "../components/ui/Rating";
 import { claimHeld, earnCoins, holdPrizes, keepPrize, loseCoins, payRecharge, useWallet } from "../lib/wallet";
 import type { Material as Stuff } from "./impactAudio";
@@ -407,6 +411,8 @@ function saveCharge(level: number) {
 /* ------------------------------------------------------------------ component */
 
 /** `start` skips the map picker. The race still stops there when nobody is signed in. */
+const FEET_PER_M = 3.28084;
+
 export default function RideYourSetup({ choices, onExit, start }: { choices: BuildChoices; onExit: () => void; start?: RideMap }) {
   const [map, setMap] = useState<RideMap | null>(start && start !== "course" ? start : null);
   const [auto, setAuto] = useState(start === "course");
@@ -692,14 +698,26 @@ function Ride({
   }, []);
   /** A finished race is worth one roll, at the odds for where you came. It waits for the button. */
   const [loot, setLoot] = useState(false);
-  const giveLoot = (place: number, rounds = 1) => {
-    queueRef.current.push(rollPrize(Math.random, prizesAt(raceChances(place, rounds))));
+  /** One roll, and sometimes a second one: each level adds a percent to the chance. */
+  const rollLoot = (odds?: ReturnType<typeof prizesAt>) => {
+    const roll = () => queueRef.current.push(rollPrize(Math.random, odds));
+    roll();
+    if (Math.random() * 100 < extraRollChance(progressNow().level)) {
+      roll();
+      showToast(copy.ranking.ride.bonus);
+    }
     holdPrizes(queueRef.current);
+  };
+  const rollLootRef = useRef(rollLoot);
+  rollLootRef.current = rollLoot;
+  /** EXP when this map was opened, so a result can say what the ride added. */
+  const [expFrom] = useState(progressNow);
+  const giveLoot = (place: number, rounds = 1) => {
+    rollLoot(prizesAt(raceChances(place, rounds)));
     setLoot(true);
   };
   const climbLoot = (level: LevelId, clean: number) => {
-    queueRef.current.push(rollPrize(Math.random, prizesAt(finishChances(level, clean))));
-    holdPrizes(queueRef.current);
+    rollLoot(prizesAt(finishChances(level, clean)));
     setLoot(true);
   };
   const climbLootRef = useRef(climbLoot);
@@ -1382,6 +1400,18 @@ function Ride({
       let airNow = 0;
       let statClock = 0;
       const bests = { topMph: 0, wheelieFt: 0, airS: 0 };
+      noteStats({ gear: gearScore(choices) });
+      let levelSeen = progressNow().level;
+      let milesNew = 0;
+      /** Everything measured since the last save, written down together. */
+      const saveStats = () => {
+        const held = tricks.best();
+        noteStats({ ...bests, stoppieFt: held.stoppie * FEET_PER_M, scrapeFt: held.scrape * FEET_PER_M, miles: localStats().miles + milesNew });
+        milesNew = 0;
+        keepBests(held);
+      };
+      /* Racers keep up with the rider's level, but never change pace in the middle of a race. */
+      const pace = racerPace(levelSeen);
       let spinShown = 0;
       let smashCount = 0;
       let smashAt = -9;
@@ -1498,8 +1528,8 @@ function Ride({
           addStat("parts", e.parts);
           if (missions) keep(MISSION_KEY, missions.save());
           /* One spin a part, decided here and now. The show only plays it out. */
-          queueRef.current = Array.from({ length: e.parts }, () => rollPrize());
-          holdPrizes(queueRef.current);
+          queueRef.current = Array.from({ length: e.parts - 1 }, () => rollPrize());
+          rollLootRef.current();
           spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill());
           state.speedMps = 0;
           setOptionsOpen(false);
@@ -1539,7 +1569,10 @@ function Ride({
         /* Every crash costs a little, the city most. A sandbox ride pays nothing and costs nothing. */
         const fee = modified ? 0 : loseCoins(inTown ? CRASH_COINS.city + Math.min(CRASH_COINS.fast, speed * 0.6) : CRASH_COINS.away);
         setCrashFee(fee);
-        if (isClimb && climb && climb.phase === "run" && climbCounts) noteTry(climb.level, climb.at * 100);
+        if (isClimb && climb && climb.phase === "run" && climbCounts) {
+          noteTry(climb.level, climb.at * 100);
+          noteStats({ climbPct: roadShare(climb.level, climb.at) });
+        }
         jolt = 0;
         towWant = tow = 0;
         wheelieBest = 0;
@@ -2059,6 +2092,8 @@ function Ride({
           const pay = boosted(markPay(climb.level, MARKS) + finishPay(climb.level, cleanShare(climb)));
           earnCoins(pay);
           climbPaid += pay;
+          noteStats({ climbPct: roadShare(climb.level, 1), ...(climb.level === "full" ? { climbS: climb.time } : null) });
+          addStat("races");
           climbLootRef.current(climb.level, cleanShare(climb));
         }
         setClimbed({ paid: climbPaid, time: climb.time, best: best.time ?? null, record, counted: climbCounts, topMph: mphOf(climb.topMps), clean: Math.floor(cleanShare(climb) * 100), slips: slipsOf(climb).length });
@@ -2079,7 +2114,7 @@ function Ride({
         const event = track.stepRun(run, state.x, state.z, dt);
         if (run.phase !== "count") {
           const spot = playerSpot(state.x, state.z, crashing ? 0 : state.speedMps, run.next, run.phase === "done", run.lap, track);
-          stepRivals(rivals, specRef.current, spot, run.time, dt, track, extras?.set.pads);
+          stepRivals(rivals, specRef.current, spot, run.time, dt, track, extras?.set.pads, pace);
           if (extras && !crashing) {
             const at = track.locate(state.x, state.z);
             inMud = vert.grounded && extras.inMud(at.s, at.d);
@@ -2143,7 +2178,7 @@ function Ride({
           /* Every lap can be the best one, however many the race has. */
           const lap = { time: run.lapTimes[run.lapTimes.length - 1], splits: run.splits, topMph: specRef.current.topSpeedMph };
           const record = keepBest(lap, track.id) && (!best || lap.time < best.time);
-          if (!isCircuit) noteStats({ lapS: lap.time });
+          noteStats(isCircuit ? { circuitS: lap.time } : { lapS: lap.time });
           if (record) {
             best = lap;
             lapRecord = true;
@@ -2160,6 +2195,8 @@ function Ride({
             return;
           }
           place = 1 + rivals.filter((q) => q.finish !== null).length;
+          addStat("races");
+          if (place === 1) addStat("wins");
           if (recordingRef.current) reel?.finish();
           listMoments();
           spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill());
@@ -2174,6 +2211,8 @@ function Ride({
       let foe: Drag.DragRival | null = null;
       /* A different bike lines up each race, so every design is loaded and one is shown. */
       let foeDesign = Math.floor(Math.random() * npcBuilds.length);
+      /** Sandbox speed or power was used at any point of this run. */
+      let stripMod = false;
       let raceOpened = false;
       const foeBike = isDrag ? createBikeFleet(T, scene, npcBuilds.map((choices) => ({ choices })), 1) : null;
       const foeAt = new T.Matrix4();
@@ -2181,6 +2220,7 @@ function Ride({
       const startDrag = () => {
         const pick = dragRef.current;
         strip = Drag.newDragRun(Drag.metersOf(pick.distance), "count");
+        stripMod = false;
         foe = pick.opponent ? Drag.newDragRival(strip.meters) : null;
         foeBike?.place(foeDesign, 0, null);
         foeDesign = (foeDesign + 1 + Math.floor(Math.random() * (npcBuilds.length - 1))) % npcBuilds.length;
@@ -2257,9 +2297,14 @@ function Ride({
         host.dataset.drag = `${strip.phase},${s.toFixed(0)},${strip.time.toFixed(2)}`;
         if (event === "finish") {
           const rival = foe ? { topMph: foe.topMph, time: foe.finish } : null;
+          if (!stripMod) {
+            if (strip.meters === Drag.metersOf("quarter")) noteStats({ dragS: strip.time });
+            addStat("races");
+            if (foe && (foe.finish === null || strip.time < foe.finish)) addStat("wins");
+          }
           setDrag({ phase: "done", count: 0, result: { time: strip.time, trapMph: mphOf(strip.trap), rival } });
           /* Two bikes and a few seconds: a win here rolls like fourth in the dirt, a loss like last. */
-          if (foe && !modified) {
+          if (foe && !stripMod) {
             spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill());
             giveLootRef.current(foe.finish === null || strip.time < foe.finish ? 4 : 5);
           }
@@ -2569,6 +2614,7 @@ function Ride({
         const sbSpeed = isRace || sb.speedMph === null ? null : clampSandboxSpeed(sb.speedMph);
         const sbTorque = isRace ? 1 : clampSandboxTorquePct(sb.torqueScale * 100) / 100;
         modified = sbSpeed !== null || sbTorque !== 1;
+        stripMod ||= modified;
         let specNow: RideSpec =
           !isCourse && (sbSpeed !== null || sbTorque !== 1)
             ? {
@@ -2740,7 +2786,7 @@ function Ride({
           if ((wheeliePitch < 0.06 || powerUp) && vert.grounded && !crashing) {
             if (capNow > 0.18) {
               /* Enough effective launch torque at this speed: kick the front wheel up. */
-              wheelieRate = Math.max(0, wheelieRate) + wheelieKick(capNow, s, s / specNow.topSpeedMps);
+              wheelieRate = Math.max(0, wheelieRate) + wheelieKick(capNow, s, s / specNow.topSpeedMps) * (specNow.frame?.kick ?? 1);
               wheelieWasUp = true;
               powerUp = false;
               host.dataset.launch = "up";
@@ -2759,7 +2805,7 @@ function Ride({
            throttle or touching the brake hands it back to the normal, fast drop. */
         const float =
           vert.grounded && input.throttle > 0.9 && input.brake < 0.1 && stoppiePitch < 0.05
-            ? powerLift(aNow, s, specNow.topSpeedMps)
+            ? powerLift(aNow, s, specNow.topSpeedMps) * Math.min(1.1, specNow.frame?.kick ?? 1)
             : 0;
         if (float > 0.03 && (powerUp || wheeliePitch < 0.06) && !(wheelieRate > 0.1 && !powerUp)) {
           powerUp = true;
@@ -2771,7 +2817,7 @@ function Ride({
           if (powerUp) wheelieDrop = true;
           powerUp = false;
           /* A balancing act, not a pose: see stepWheelie. */
-          const w = stepWheelie({ angle: wheeliePitch, rate: wheelieRate }, wheelieDrop ? 0 : input.throttle, input.brake, s, capNow, dt, s / lift.topSpeedMps, Math.sin(elapsed * 5.1) * 0.6 + Math.sin(elapsed * 11.3) * 0.4);
+          const w = stepWheelie({ angle: wheeliePitch, rate: wheelieRate }, wheelieDrop ? 0 : input.throttle, input.brake, s, capNow, dt, s / lift.topSpeedMps, Math.sin(elapsed * 5.1) * 0.6 + Math.sin(elapsed * 11.3) * 0.4, specNow.frame?.tippy);
           wheeliePitch = w.angle;
           wheelieRate = w.rate;
           if (wheeliePitch > WHEELIE_LOOP) {
@@ -2811,7 +2857,7 @@ function Ride({
               host.dataset.stoppieLaunch = "missed";
               showToast("Hold the brake after the second tap to lift the rear");
             } else {
-              stoppieRate += (0.95 + setupNow.stoppie * 0.9) * (0.35 + 0.65 * clampNum((s - 4) / 12, 0, 1));
+              stoppieRate += (0.95 + setupNow.stoppie * (specNow.frame?.stoppie ?? 1) * 0.9) * (0.35 + 0.65 * clampNum((s - 4) / 12, 0, 1));
               stoppieHoldSpeed = s;
               stoppieWasUp = true;
               host.dataset.stoppieLaunch = "up";
@@ -2829,7 +2875,7 @@ function Ride({
           /* Nothing holds the rear up once the bike has stopped: it falls back onto both
              wheels, brake held or not. */
           const rolling = clampNum((s - 0.4) / 2.2, 0, 1);
-          const rise = rearFirst ? 0 : input.brake * (0.85 + setupNow.stoppie * 0.8) * (0.3 + 0.7 * spd) * rolling;
+          const rise = rearFirst ? 0 : input.brake * (0.85 + setupNow.stoppie * (specNow.frame?.stoppie ?? 1) * 0.8) * (0.3 + 0.7 * spd) * rolling;
           const drop = (1 - input.brake) * 2.8 + 1.0 - 0.3 * (1 - spd) + (1 - rolling) * 7 + (rearFirst ? 12 : 0);
           stoppieRate += (rise - drop - stoppiePitch * 1.1 - stoppieRate * 2.6) * dt;
           stoppiePitch += stoppieRate * dt;
@@ -2919,7 +2965,9 @@ function Ride({
         const layerHint = vert.y + 0.6;
         const collideAt = (nx: number, nz: number, closing: number, kind: CrashKind, label: string) => {
           if (closing < 1.1) return false;
-          const glancing = closing < 3.4 || closing < s * 0.55;
+          /* A tough frame bounces off what would drop a light one. */
+          const tough = specNow.frame?.tough ?? 1;
+          const glancing = closing < 3.4 * tough || closing < s * Math.min(0.75, 0.55 * tough);
           if (glancing && s > 3.5) {
             next.x += nx * 0.24;
             next.z += nz * 0.24;
@@ -3090,7 +3138,7 @@ function Ride({
         const wall = s > 0.4 ? wallAhead(from, fx, fz, s * dt + 0.45, vert.y, heightHere) : null;
         if (wall) {
           const closing = -(fx * wall.nx + fz * wall.nz) * s;
-          if (invuln <= 0 && closing > 3.4 && closing > s * 0.5) {
+          if (invuln <= 0 && closing > 3.4 * (specNow.frame?.tough ?? 1) && closing > s * Math.min(0.7, 0.5 * (specNow.frame?.tough ?? 1))) {
             host.dataset.impact = "hard";
             crackAhead(from.x, from.z, fx, fz, closing);
             startCrash(closing, input.steer, "wall");
@@ -3274,7 +3322,7 @@ function Ride({
         /* Red on the meter: the fender comes down and drags, and the road sets it alight. */
         const scraping = wheeliePitch > WHEELIE_SCRAPE && vert.grounded && !crashing;
         const reach = clampNum((wheeliePitch - WHEELIE_SCRAPE + 0.1) / 0.1, 0, 1);
-        const bend = reach > 0 ? reach * tailBend(pitchNode.rotation.x, sinkR - 0.02, WHEEL_R) : 0;
+        const bend = reach > 0 ? reach * tailBend(pitchNode.rotation.x, sinkR - 0.02, WHEEL_R, choices.chassisId) : 0;
         built.setTail(bend, reach);
         if (scraping) {
           state.speedMps = Math.max(0, state.speedMps - SCRAPE_DRAG * dt);
@@ -3632,11 +3680,17 @@ function Ride({
           bests.wheelieFt = Math.max(bests.wheelieFt, wheelieBest);
           bests.airS = Math.max(bests.airS, airNow);
         }
+        if (!modified && !crashing) milesNew += (s * dt) / 1609.34;
         statClock += dt;
         if (statClock > 2) {
           statClock = 0;
-          noteStats(bests);
-        keepBests(tricks.best());
+          saveStats();
+          const lv = progressNow().level;
+          if (lv > levelSeen) {
+            levelSeen = lv;
+            audio.fx.power();
+            showToast(`${copy.ranking.ride.levelUp}${lv}.`);
+          }
         }
 
         /* Measured on every map. Sandbox speed or power still shows the count, but pays nothing. */
@@ -3788,8 +3842,7 @@ function Ride({
         claimHeld();
         queueRef.current = [];
         spinRef.current = null;
-        noteStats(bests);
-        keepBests(tricks.best());
+        saveStats();
         void syncStats();
         weather.dispose();
         spray.dispose();
@@ -4550,6 +4603,7 @@ function Ride({
                   <b>{Math.round(climbed.topMph)} mph</b>.{" "}
                   {climbed.best !== null ? `${words.bestBefore}${clockOf(climbed.best)}.` : null} {climbed.counted ? null : words.mountain.noBest}
                 </p>
+                <ExpGain from={expFrom} />
                 {climbed.paid ? (
                   <p>
                     {words.mountain.paidBefore}
@@ -4602,6 +4656,7 @@ function Ride({
                     {words.backCta}
                   </button>
                 </div>
+                <Board race="climb" />
               </div>
             </div>
           )}
@@ -4639,6 +4694,7 @@ function Ride({
                     <span>{words.junk.lootDrag}</span>
                   </button>
                 ) : null}
+                <ExpGain from={expFrom} />
                 <div className="ride-pause-actions">
                   <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => (restartRef.current = true)}>
                     {words.dragAgain}
@@ -4650,6 +4706,7 @@ function Ride({
                     {words.mapsCta}
                   </button>
                 </div>
+                <Board race="strip" />
               </div>
             </div>
           )}
@@ -4687,7 +4744,7 @@ function Ride({
                   {clockOf(course.result.best)}.
                 </p>
                 {watch}
-                <Board open track={track.id} />
+                <ExpGain from={expFrom} />
                 {loot && !spin ? (
                   <button type="button" className="ride-btn ride-loot" onClick={openLoot}>
                     <b>{words.junk.lootCta}</b>
@@ -4706,6 +4763,7 @@ function Ride({
                     {words.backCta}
                   </button>
                 </div>
+                <Board race={track.id} />
               </div>
             </div>
           )}

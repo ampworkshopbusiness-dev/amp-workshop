@@ -10,6 +10,7 @@ const g = copy.labs.garage;
 
 /** Line icons for the part rail, all drawn on the same 24-unit grid. */
 const ICONS = {
+  frame: "M4 16 9 7h8l3 4-6 6H8zM9 7l5 10M17 7l-3 10M20 11l1-5",
   motor: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM12 4v5M12 15v5M4 12h5M15 12h5",
   controller: "M6 6h12v12H6zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4M10 10h4v4h-4z",
   battery: "M4 8h14v9H4zM18 11h2v3h-2M8 12.5h5M10.5 10v5",

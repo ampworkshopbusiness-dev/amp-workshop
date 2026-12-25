@@ -9,10 +9,10 @@
 .worth.is-big s { width: 10px; height: 38px; border-radius: 3px; }
 .awsh-rating { display: inline-flex; align-items: center; flex: 0 0 auto; min-height: 44px; margin-left: 8px; padding: 0 4px; text-decoration: none; }
 .worth-board ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.ride-board.worth-board li { min-height: 40px; }
-.ride-board.worth-board li b.worth { color: inherit; justify-self: end; }
-.worth-board p { margin-top: 10px; }
-.ride-board li[data-gap] { margin-top: 14px; }
+.ride-board.worth-board ol > li { min-height: 40px; }
+.ride-board.worth-board ol > li > b.worth { color: inherit; justify-self: end; }
+.worth-board > p { margin-top: 10px; }
+.ride-board ol > li[data-gap] { margin-top: 14px; }
 .ride-board .board-more { justify-self: start; margin-top: 10px; }
 .ranking { display: grid; gap: 40px; }
 .ranking h1, .ranking h2, .ranking p { margin: 0; }

@@ -9,13 +9,14 @@
  * part is off, so nothing here needs to know how a motor or a tire is built.
  */
 import type * as THREE from "three";
+import { bend, shapeOf } from "./chassis";
 import { onFrame } from "./ultraBee";
 import type { BuildChoices } from "../../lib/buildModel";
 
 type Three = typeof import("three");
 
 export type SwapKind =
-  | "motor" | "controller" | "battery" | "sprocket" | "tires" | "light" | "plate" | "seat" | "brakes" | "suspension" | "shock" | "paint";
+  | "motor" | "controller" | "battery" | "sprocket" | "tires" | "light" | "plate" | "seat" | "brakes" | "suspension" | "shock" | "frame" | "paint";
 export type SwapStep = "loosen" | "remove" | "scan" | "fit" | "lock";
 export const SWAP_STEPS: SwapStep[] = ["loosen", "remove", "scan", "fit", "lock"];
 
@@ -41,6 +42,7 @@ const FIELDS: [SwapKind, (keyof BuildChoices)[]][] = [
   ["brakes", ["brakeId"]],
   ["suspension", ["suspId", "valvingId"]],
   ["shock", ["rearShockId"]],
+  ["frame", ["chassisId"]],
   ["paint", ["colorId", "skinId", "frameFinishId", "wheelFinishId", "rimColorId", "spokeColorId", "sprocketColorId", "chainColorId", "barColorId", "gripColorId", "frontFenderColorId", "rearFenderColorId", "panelColorId"]],
 ];
 
@@ -555,8 +557,10 @@ export function createGarage(T: Three, scene: THREE.Scene, renderer: THREE.WebGL
   };
 
   const placeBolts = (r: Recipe, outK: number, visible: boolean) => {
+    /* The screws are listed for the midsize frame. */
+    const shape = shapeOf((prev?.visible ? prev : (next ?? prev))?.userData.chassis);
     bolts.forEach((b, i) => {
-      const s = r.screws[i];
+      const s = r.screws[i] && bend(shape, r.screws[i], r.screws[i][0] < -0.5 ? "ub_axle_r" : r.screws[i][0] > 0.5 && r.screws[i][1] < 0.5 ? "ub_axle_f" : "", r.screws[i][0] > 0.3);
       b.visible = visible && !!s;
       if (!s) return;
       const k = clamp01(outK * 1.5 - (i / r.screws.length) * 0.5);
