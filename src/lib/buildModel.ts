@@ -191,7 +191,7 @@ export interface BuildPlan {
   issues: BuildIssue[];
 }
 
-/** Every part a build can name: what a shop sells, then what the game's auction does. */
+/** Every part a build can name: what a shop sells, then the game's mythic ones. */
 export const allMotors: MotorKit[] = [...motorKits, ...mythicMotors];
 export const allControllers: Controller[] = [...controllers, ...mythicControllers];
 export const allPacks: BatteryPack[] = [...batteryPacks, ...mythicPacks];
@@ -332,7 +332,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
    * saying which builder quotes it is the difference between a figure and a promise. An
    * un-named pack is the per-watt-hour rate, unless it is small enough to hit the floor.
    */
-  const game = "an auction part, priced like the closest real one in December 2026";
+  const game = "a mythic part, priced like the closest real one in December 2026";
   const packNote = matches && isMythicId(c.batteryId)
     ? game
     : !pack.priceEstimated

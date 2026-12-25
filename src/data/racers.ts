@@ -3,7 +3,7 @@
  *
  * None of them is a customer or a real account, and both boards say so. `time` is a lap in
  * seconds, `worth` a garage in coins (see config/rating.ts), highest first. The quickest lap is about what
- * the strongest auction parts can do (scripts/ride/check_course.ts rides the track), so no time is out of reach.
+ * the strongest mythic parts can do (scripts/ride/check_course.ts rides the track), so no time is out of reach.
  */
 export interface Racer {
   name: string;

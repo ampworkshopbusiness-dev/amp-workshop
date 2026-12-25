@@ -143,6 +143,8 @@ import { LapSelect, readLaps } from "./course/LapSelect";
 import { addStat, localStats, noteStats, syncStats } from "../lib/rideStats";
 import { ExpGain } from "../components/ui/PlayerHub";
 import { extraRollChance, foeGear, racerPace } from "../config/progress";
+import { DRAG_GEAR, LONG_RACE } from "../config/blueprints";
+import { beatBoss, bossBeaten, bossOf, earnPrints, streakPrints } from "../lib/blueprints";
 import { gearScore } from "../lib/gear";
 import { progressNow } from "../lib/progress";
 import { WorthBadge, useNetWorth } from "../components/ui/Rating";
@@ -459,6 +461,25 @@ function Ride({
   const [lineup, setLineup] = useState(isCourse);
   const lineupRef = useRef(lineup);
   lineupRef.current = lineup;
+  /* The boss of the day waits on one map until it is beaten. The builder links straight to it. */
+  const bossWords = copy.labs.builder.boss;
+  const [bossDay] = useState(() => bossOf());
+  const bossHere = bossDay.map === map;
+  const bossName = bossWords.names[bossDay.who % bossWords.names.length];
+  const [boss, setBoss] = useState(() => new URLSearchParams(window.location.search).get("boss") === "1");
+  const bossRef = useRef(false);
+  bossRef.current = boss && bossHere;
+  const pickBoss = () => {
+    bossRef.current = !boss;
+    setBoss(!boss);
+    if (isCourse) restartRef.current = true;
+  };
+  const bossSwitch = bossHere && !bossBeaten() ? (
+    <div className="ride-select-row">
+      <span id="ride-boss">{bossWords.toggle}</span>
+      <button type="button" role="switch" className="ride-switch" aria-labelledby="ride-boss" aria-checked={boss} onClick={pickBoss} />
+    </div>
+  ) : null;
   const pickLaps = (n: Laps) => {
     lapsRef.current = n;
     setLaps(n);
@@ -698,6 +719,9 @@ function Ride({
   }, []);
   /** A finished race is worth one roll, at the odds for where you came. It waits for the button. */
   const [loot, setLoot] = useState(false);
+  /** Blueprints the ride just finished paid, for the finish card. */
+  const [paidPrints, setPaidPrints] = useState("");
+  const printsLine = paidPrints ? <p className="ride-prints">{paidPrints}</p> : null;
   /** One roll, and sometimes a second one: each level adds a percent to the chance. */
   const rollLoot = (odds?: ReturnType<typeof prizesAt>) => {
     const roll = () => queueRef.current.push(rollPrize(Math.random, odds));
@@ -1761,7 +1785,23 @@ function Ride({
       let countShown = 3;
       let missedAt = -9;
       let lapRecord = false;
-      let rivals = isCourse ? createRivals(Math.random, run.laps, track) : [];
+      const bossOn = () => bossRef.current && !bossBeaten();
+      const tellPrints = (n: number, lead = "") => {
+        setPaidPrints(n ? `${lead}+${n}${n === 1 ? copy.labs.builder.toastOne : copy.labs.builder.toast}` : "");
+      };
+      let rivals = isCourse ? createRivals(Math.random, run.laps, track, bossOn()) : [];
+      /* A red marker over the boss, so nobody has to guess which one it is. */
+      const bossMark = isCourse ? new T.Mesh(new T.ConeGeometry(0.24, 0.5, 4).rotateX(Math.PI), new T.MeshBasicMaterial({ color: 0xff3b6b })) : null;
+      if (bossMark) scene.add(bossMark);
+      const markBoss = () => {
+        const chief = rivals.find((r) => r.boss);
+        if (!bossMark) return;
+        bossMark.visible = !!chief;
+        if (!chief) return;
+        const at = rivalPose(chief, track);
+        bossMark.position.set(at.x, at.y + 2.1, at.z);
+        bossMark.rotation.y = performance.now() / 500;
+      };
       const rivalMeshes = isCourse ? createRivalMeshes(T, scene, track) : null;
       let place = 1;
       /* Coins, boost pads and corner targets, and a shove for getting the start just right. */
@@ -1940,7 +1980,7 @@ function Ride({
         extras?.reset();
         goAt = Number.NaN;
         launch = 0;
-        rivals = createRivals(Math.random, run.laps, track);
+        rivals = createRivals(Math.random, run.laps, track, bossOn());
         countShown = 3;
         relocate(track.START.x, track.START.z, track.START.yaw);
         testHold = 0;
@@ -2093,6 +2133,7 @@ function Ride({
           climbPaid += pay;
           noteStats({ climbPct: roadShare(climb.level, 1), ...(climb.level === "full" ? { climbS: climb.time } : null) });
           addStat("races");
+          tellPrints(climb.level === "full" && slipsOf(climb).length === 0 ? earnPrints("road") : 0);
           climbLootRef.current(climb.level, cleanShare(climb));
         }
         setClimbed({ paid: climbPaid, time: climb.time, best: best.time ?? null, record, counted: climbCounts, topMph: mphOf(climb.topMps), clean: Math.floor(cleanShare(climb) * 100), slips: slipsOf(climb).length });
@@ -2108,6 +2149,7 @@ function Ride({
       const runCourse = (dt: number) => {
         if (lineupRef.current) {
           rivalMeshes?.update(rivals, 0);
+          markBoss();
           return;
         }
         const event = track.stepRun(run, state.x, state.z, dt);
@@ -2140,6 +2182,7 @@ function Ride({
           }
         }
         rivalMeshes?.update(rivals, run.phase === "count" ? 0 : dt);
+        markBoss();
         courseWorld?.drawExtras(extras, elapsed);
         if (run.phase === "count") {
           const left = Math.ceil(run.count);
@@ -2158,7 +2201,7 @@ function Ride({
           courseWorld?.setLights?.(0);
           goAt = elapsed;
           setCourse((c) => ({ ...c, count: 0 }));
-          showToast(words.go);
+          showToast(rivals.some((r) => r.boss) ? `${bossName}${bossWords.here}` : words.go);
         } else if (event === "gate") {
           const back = track.pointAt(track.GATES[run.next - 1]);
           safe = { x: back.x, z: back.z, yaw: back.yaw };
@@ -2195,7 +2238,12 @@ function Ride({
           }
           place = 1 + rivals.filter((q) => q.finish !== null).length;
           addStat("races");
-          if (place === 1) addStat("wins");
+          tellPrints(0);
+          if (place === 1) {
+            addStat("wins");
+            const chief = rivals.some((r) => r.boss) ? beatBoss() : 0;
+            tellPrints(chief + (run.laps >= LONG_RACE ? earnPrints("laps") : 0), chief ? bossWords.won : "");
+          }
           if (recordingRef.current) reel?.finish();
           listMoments();
           spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill());
@@ -2208,6 +2256,7 @@ function Ride({
       /* ---------------- the drag strip */
       let strip = Drag.newDragRun(Drag.metersOf("quarter"));
       let foe: Drag.DragRival | null = null;
+      let foeBoss = false;
       /* A different bike lines up each race, so every design is loaded and one is shown. */
       let foeDesign = Math.floor(Math.random() * npcBuilds.length);
       /** Sandbox speed or power was used at any point of this run. */
@@ -2220,7 +2269,8 @@ function Ride({
         const pick = dragRef.current;
         strip = Drag.newDragRun(Drag.metersOf(pick.distance), "count");
         stripMod = false;
-        foe = pick.opponent ? Drag.newDragRival(strip.meters) : null;
+        foeBoss = bossOn();
+        foe = foeBoss ? Drag.newDragBoss(strip.meters, specRef.current) : pick.opponent ? Drag.newDragRival(strip.meters) : null;
         foeBike?.place(foeDesign, 0, null);
         foeDesign = (foeDesign + 1 + Math.floor(Math.random() * (npcBuilds.length - 1))) % npcBuilds.length;
         countShown = 3;
@@ -2229,7 +2279,8 @@ function Ride({
         if (clockRef.current) clockRef.current.textContent = clockOf(0);
         setSandboxOpen(false);
         setDrag({ phase: "count", count: 3, result: null });
-        if (foe) showToast(`${words.dragRivalBefore}${words.dragGear} ${foeGear(foe.topMph).toLocaleString("en-US")}`);
+        if (foeBoss) showToast(`${bossName}${bossWords.hereDrag}`);
+        else if (foe) showToast(`${words.dragRivalBefore}${words.dragGear} ${foeGear(foe.topMph).toLocaleString("en-US")}`);
       };
       /* Back to the line with no clock, no opponent and the controls live. */
       const freeDrag = () => {
@@ -2287,7 +2338,7 @@ function Ride({
         if (event === "go") {
           foeTold = false;
           setDrag((d) => ({ ...d, phase: "run", count: 0 }));
-          showToast(words.go);
+          showToast(foeBoss ? `${bossName}${bossWords.hereDrag}` : words.go);
         }
         if (foe && foe.down > 0 && !foeTold && strip.phase === "run") {
           foeTold = true;
@@ -2296,10 +2347,15 @@ function Ride({
         host.dataset.drag = `${strip.phase},${s.toFixed(0)},${strip.time.toFixed(2)}`;
         if (event === "finish") {
           const rival = foe ? { topMph: foe.topMph, time: foe.finish } : null;
+          tellPrints(0);
           if (!stripMod) {
             if (strip.meters === Drag.metersOf("quarter")) noteStats({ dragS: strip.time });
             addStat("races");
-            if (foe && (foe.finish === null || strip.time < foe.finish)) addStat("wins");
+            if (foe && (foe.finish === null || strip.time < foe.finish)) {
+              addStat("wins");
+              if (foeBoss) tellPrints(beatBoss(), bossWords.won);
+              else if (foeGear(foe.topMph) >= DRAG_GEAR) tellPrints(earnPrints("drag"));
+            }
           }
           setDrag({ phase: "done", count: 0, result: { time: strip.time, trapMph: mphOf(strip.trap), rival } });
           /* Two bikes and a few seconds: a win here rolls like fourth in the dirt, a loss like last. */
@@ -3764,7 +3820,8 @@ function Ride({
                 } else {
                   earnCoins(e.reward);
                   audio.fx.reveal(4);
-                  showToast(`${words.daily.allDone}. +${e.reward}${words.city.coinsTail}`);
+                  const week = streakPrints(e.streak);
+                  showToast(`${words.daily.allDone}. +${e.reward}${words.city.coinsTail}${week ? `, +${week}${copy.labs.builder.toast}` : ""}`);
                 }
                 keep(DAILY_KEY, daily.save());
               }
@@ -4392,6 +4449,7 @@ function Ride({
                     <button type="button" role="switch" className="ride-switch" aria-labelledby="ride-foe" aria-checked={opponent} onClick={() => setOpponent((v) => !v)} />
                   </div>
                   <p className="ride-select-note">{words.dragOpponentNote}</p>
+                  {bossSwitch}
                 </>
               ) : null}
               {isDrag ? (
@@ -4613,6 +4671,7 @@ function Ride({
                     </span>
                   </p>
                 ) : null}
+                {printsLine}
                 {loot && !spin ? (
                   <button type="button" className="ride-btn ride-loot" onClick={openLoot}>
                     <b>{words.junk.lootCta}</b>
@@ -4688,6 +4747,7 @@ function Ride({
                     </>
                   ) : null}
                 </p>
+                {printsLine}
                 {loot && !spin ? (
                   <button type="button" className="ride-btn ride-loot" onClick={openLoot}>
                     <b>{words.junk.lootCta}</b>
@@ -4716,6 +4776,7 @@ function Ride({
                 <h2>{isCircuit ? words.circuitTitle : words.courseTitle}</h2>
                 {isCircuit ? <p>{words.circuitTip}</p> : null}
                 <LapSelect value={laps} onPick={pickLaps} />
+                {bossSwitch}
                 <div className="ride-pause-actions">
                   <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => setLineup(false)}>
                     {words.courseCta}
@@ -4745,6 +4806,7 @@ function Ride({
                 </p>
                 {watch}
                 <ExpGain from={expFrom} />
+                {printsLine}
                 {loot && !spin ? (
                   <button type="button" className="ride-btn ride-loot" onClick={openLoot}>
                     <b>{words.junk.lootCta}</b>
@@ -4752,6 +4814,7 @@ function Ride({
                   </button>
                 ) : null}
                 <LapSelect value={laps} onPick={pickLaps} />
+                {bossSwitch}
                 <div className="ride-pause-actions">
                   <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => (restartRef.current = true)}>
                     {words.againCta}

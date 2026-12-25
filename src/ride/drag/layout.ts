@@ -54,6 +54,11 @@ export function newDragRival(meters: number, random: () => number = Math.random)
   };
 }
 
+/** The boss of the day: your own bike's pace and a touch more, a quick start and no mistakes. */
+export function newDragBoss(meters: number, spec: { topSpeedMph: number; accelMps2: number }): DragRival {
+  return { ...newDragRival(meters), topMph: Math.min(RIVAL_MAX_MPH, Math.round(spec.topSpeedMph * 1.02)), accel: spec.accelMps2 * 1.02, reaction: 0.16, mistake: "none" };
+}
+
 export function stepDragRival(r: DragRival, meters: number, time: number, dt: number): void {
   const top = r.topMph * MPH_TO_MPS;
   if (time < r.reaction) return;

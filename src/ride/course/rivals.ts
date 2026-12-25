@@ -12,6 +12,8 @@ import type { Track } from "./track";
 export interface Rival {
   /** Which of RIDERS this is. */
   who: number;
+  /** The boss of the day: quicker, and it makes no mistakes. */
+  boss?: boolean;
   /** Metres since the line. Starts below zero on the grid. */
   s: number;
   /** Metres right of the centre line, and how fast that is changing. */
@@ -91,6 +93,8 @@ export const RIDERS: Rider[] = [
   { top: 1.03, torque: 1.12, nerve: 1.12, late: 1.25, line: 2.2, wander: 0.8, crash: 0.7, wide: 0.6, show: 1.4 },
 ];
 export const RIVALS = 4;
+/** How much quicker the boss is than the rider it is drawn from. */
+export const BOSS_PACE = 1.05;
 /** Places on the grid, all level with the rider. Drawn at random each race. */
 const GRID: [number, number][] = [[-3, 2.4], [-3, -2.4], [-3, 4.7], [-3, -4.7]];
 
@@ -106,19 +110,21 @@ const shuffled = <V,>(list: V[], random: () => number): V[] => {
 };
 
 /** A fresh field: four of the six riders, each with their own mistakes waiting for them. */
-export function createRivals(random: () => number = Math.random, laps = 1, track: Track = DIRT): Rival[] {
+export function createRivals(random: () => number = Math.random, laps = 1, track: Track = DIRT, boss = false): Rival[] {
   const { LAP, heightOn } = track;
   const mod = (s: number) => ((s % LAP) + LAP) % LAP;
   const grid = shuffled(GRID, random);
   const each = <V,>(make: (lap: number) => V[]) => Array.from({ length: laps }, (_, k) => make(k)).flat();
   return shuffled(RIDERS.map((_, i) => i), random).slice(0, RIVALS).map((who, i) => {
     const me = RIDERS[who];
+    const chief = boss && i === 0;
     return {
       who,
+      boss: chief,
       down: 0,
       fall: 1,
-      crashAt: each((k) => (random() < me.crash ? [k * LAP + 90 + random() * (LAP - 260)] : [])),
-      wideAt: each((k) => [0.1 + random() * 0.35, 0.5 + random() * 0.4].filter(() => random() < me.wide).map((q) => LAP * (k + q))),
+      crashAt: each((k) => (!chief && random() < me.crash ? [k * LAP + 90 + random() * (LAP - 260)] : [])),
+      wideAt: each((k) => [0.1 + random() * 0.35, 0.5 + random() * 0.4].filter(() => !chief && random() < me.wide).map((q) => LAP * (k + q))),
       wheelieAt: each((k) => Array.from({ length: Math.floor(me.show + random()) }, () => LAP * (k + random()))).sort((a, b) => a - b),
       goal: LAP * laps,
       s: grid[i][0],
@@ -174,7 +180,7 @@ export interface PlayerSpot {
 }
 
 /** One step for the whole field. `time` is the race clock. */
-export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number, track: Track = DIRT, pads: Spot[] = [], pace = 1): void {
+export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number, track: Track = DIRT, pads: Spot[] = [], basePace = 1): void {
   if (dt <= 0) return;
   const { LAP, SEGMENTS, HALF_WIDTH, heightOn } = track;
   const mod = (s: number) => ((s % LAP) + LAP) % LAP;
@@ -184,6 +190,7 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
   const grip = track.side ? track.side * (spec.tread?.dry.turn ?? 1) : 0;
   field.forEach((r, i) => {
     const me = RIDERS[r.who];
+    const pace = basePace * (r.boss ? BOSS_PACE : 1);
     const brakes = (grip ? 6.2 : 5) * me.late;
     const sight = grip ? Math.max(24, (player.speed + 20) * 3) : 24;
     const was = { speed: r.speed, vd: r.vd };

@@ -1,4 +1,4 @@
-/** The auction stage: one mythic part turning on a lit plinth, drawn from what it is. */
+/** The builder stage: one mythic part turning on a lit plinth. What is not built yet shows as a blueprint. */
 import type * as THREE from "three";
 import { mythicControllers, mythicMotors, mythicPacks } from "../../data/mythics";
 import type { Diorama } from "./scenes";
@@ -6,7 +6,9 @@ import type { Diorama } from "./scenes";
 type Three = typeof import("three");
 const RED = 0xff3b6b;
 
-export function createAuction(T: Three, id: string): Diorama {
+/** `item` is a part id, then what to show: nothing for the finished part, `~40` for 40% built, `~build` to put it together. */
+export function createBuilder(T: Three, item: string): Diorama {
+  const [id, mode = ""] = item.split("~");
   const scene = new T.Scene();
   scene.background = new T.Color(0x07060c);
   scene.fog = new T.Fog(0x07060c, 7, 16);
@@ -130,6 +132,15 @@ export function createAuction(T: Three, id: string): Diorama {
     for (let i = 0; i < 6; i++) add(box(0.05, 0.02, 0.012), glow, -0.2 + i * 0.08, 0.06, 0.258, part);
   }
 
+  /* ---- how much of it is real yet */
+  const pieces = [...part.children];
+  const plan = own(new T.MeshBasicMaterial({ color: 0x4fb4ff, wireframe: true, transparent: true, opacity: 0.32, depthWrite: false }));
+  if (/^\d+$/.test(mode))
+    pieces.slice(Math.floor((pieces.length * Number(mode)) / 100)).forEach((o) => o.traverse((m) => ((m as THREE.Mesh).isMesh ? ((m as THREE.Mesh).material = plan) : null)));
+  const homes = pieces.map((o) => o.position.clone());
+  const from = pieces.map((_, i) => new T.Vector3(Math.sin(i * 2.4) * 2.6, 1.2 + (i % 5) * 0.35, Math.cos(i * 2.4) * 2.2));
+  const building = mode === "build";
+
   /* ---- the hall */
   add(new T.CircleGeometry(9, 48).rotateX(-Math.PI / 2), mat(0x0d0c14, 0.3, 0.62), 0, 0, 0, scene);
   add(new T.CylinderGeometry(0.95, 1.05, 0.34, 64), mat(0x14131d, 0.8, 0.3), 0, 0.17, 0, scene);
@@ -163,6 +174,17 @@ export function createAuction(T: Three, id: string): Diorama {
       part.rotation.y = time * 0.35 - yaw + 0.5;
       part.position.y = 1.02 + Math.sin(time * 1.3) * 0.025;
       spin.rotation.z -= dt * 1.4;
+      if (building) {
+        /* Every piece flies in, one after the other, and the rim flares when the last one seats. */
+        pieces.forEach((o, i) => {
+          const p = Math.min(1, Math.max(0, (time - 0.3 - (i / pieces.length) * 2.1) / 0.5));
+          o.visible = p > 0;
+          o.position.copy(homes[i]).addScaledVector(from[i], (1 - p) ** 3);
+        });
+        const flare = Math.max(0, 1 - Math.abs(time - 3.05) * 1.6);
+        left.intensity = 26 + flare * 160;
+        right.intensity = 26 + flare * 160;
+      }
       rim.scale.setScalar(1 + Math.sin(time * 2.2) * 0.004);
       rings.forEach((r, i) => (r.rotation.y += dt * (i ? -0.3 : 0.42)));
       camera.position.set(0, 1.5, 4.3);

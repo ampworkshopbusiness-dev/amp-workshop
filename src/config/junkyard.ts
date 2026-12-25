@@ -3,7 +3,7 @@
  * exactly these numbers and the roll uses exactly these numbers. Spins are only ever earned by
  * bringing parts in; they are never sold.
  */
-/** Above every tier the spin can land on: only the auction has these. */
+/** Above every tier the spin can land on: these are only built from blueprints. */
 export const MYTHIC_COLOR = "#ff3b6b";
 export type Rank = Tier | "mythic";
 export type Tier = "common" | "uncommon" | "rare" | "epic" | "legendary";

@@ -3,7 +3,7 @@
  *
  * Parts that change how a bike rides are never sold for money and never part of membership: they
  * are won at the junkyard, won in a race or earned by riding. Mythic parts are the one kind that
- * costs coins, in the auction, and only coins picked up in the ride count there. The coin number
+ * is built, from blueprints earned by riding plus a few coins picked up in the ride. The coin number
  * is what a part adds to net worth.
  *
  * Shared by the page and the server so they cannot disagree. Numbers and ids only. An unlock
@@ -21,7 +21,7 @@ const CONTROLLER: [number, number][] = [[STARTER.batteryAmps, 0], [100, 300], [1
 const BATTERY: [number, number][] = [[STARTER.series, 0], [16, 400], [20, 700], [24, 1000], [Infinity, 1400]];
 const tier = (table: [number, number][], size: number) => table.find(([max]) => size <= max)![1];
 
-/** Auction-only parts and what each is worth in coins. Bidding starts well below and often ends above. */
+/** Parts built from blueprints, and what each is worth in coins. That sets how many blueprints it takes. */
 export const MYTHIC: Record<string, number> = {
   "c-350-1000": 2500,
   "b-32": 2500,

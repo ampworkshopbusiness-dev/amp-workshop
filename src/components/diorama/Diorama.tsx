@@ -8,7 +8,7 @@ import type { DioramaKind } from "./scenes";
  * A live 3D picture that fills its card. Nothing loads until the card is close to the screen,
  * and dragging sideways looks around. Without 3D the card keeps its plain glow.
  */
-export function Diorama({ kind, choices, label, item = "" }: { kind: DioramaKind; choices: BuildChoices; label: string; /** Which part is on the auction stage. */ item?: string }) {
+export function Diorama({ kind, choices, label, item = "" }: { kind: DioramaKind; choices: BuildChoices; label: string; /** Which part is on the builder stage. */ item?: string }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const [on, setOn] = useState(false);
   const build = useRef(choices);

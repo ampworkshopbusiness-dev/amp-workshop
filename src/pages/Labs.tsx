@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Auction, AuctionDoor } from "../components/garage/Auction";
+import { Builder, BuilderDoor } from "../components/garage/Builder";
 import { Garage } from "../components/garage/Garage";
 import { LabRoom } from "../components/garage/LabRoom";
 import { Diorama } from "../components/diorama/Diorama";
@@ -28,7 +28,7 @@ const RideYourSetup = lazy(() => import("../ride/RideYourSetup"));
 export function Labs() {
   useSeo(pageMeta("/labs"));
   const [params] = useSearchParams();
-  if (params.get("lab") === "auction") return <Auction />;
+  if (params.get("lab") === "builder" || params.get("lab") === "auction") return <Builder />;
   const active = labId(params.get("lab"));
   if (active && isGarage(active)) return <Garage tab={active} />;
   return active ? <LabRoom id={active} /> : <Doors />;
@@ -91,7 +91,7 @@ function Doors() {
             </span>
           </Link>
         ))}
-        <AuctionDoor />
+        <BuilderDoor />
       </div>
       {riding ? (
         <Suspense fallback={<div className="ride-black">{riding.map && riding.map !== "course" ? <LoadingScreen map={riding.map} stage={0} ready={false} /> : null}</div>}>

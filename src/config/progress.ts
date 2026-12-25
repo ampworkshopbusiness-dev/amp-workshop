@@ -108,6 +108,6 @@ export const extraRollChance = (level: number): number => Math.min(50, Math.max(
 /** How hard the computer racers push, 1 = their normal pace. More hardware collected, by gear score, gets a quicker field. */
 export const racerPace = (gear: number): number => 0.93 + 0.12 * Math.min(1, Math.max(0, gear - 200) / 2800);
 /** The drag opponent's gear score: the quicker its bike (100 to 170 mph), the higher. */
-export const foeGear = (topMph: number): number => Math.round(1700 + ((topMph - 100) / 70) * 3300);
+export const foeGear = (topMph: number): number => Math.max(200, Math.round(1700 + ((topMph - 100) / 70) * 3300));
 /** How many badges a rider can wear by their name. */
 export const WORN = 3;
