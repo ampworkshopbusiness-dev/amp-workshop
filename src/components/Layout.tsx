@@ -1,6 +1,6 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { WorthBadge, useNetWorth } from "./ui/Rating";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { SettingsDock } from "./ui/SettingsDock";
 import { MessageDock } from "./ui/MessageDock";
 import { FxLayer } from "./ui/FxLayer";
@@ -169,6 +169,7 @@ function GramMark() {
 const CORNER_ICONS: Record<string, string> = {
   "/account": "M12 4.2a3.6 3.6 0 1 0 .1 0M4.6 20.4c1.7-3.8 4.3-5.6 7.4-5.6s5.7 1.8 7.4 5.6",
   "/rider": "M12 2l8 3.5v7c0 5-4 7.5-8 9.5-4-2-8-4.5-8-9.5v-7zM8.5 12l2.5 2.5 4.5-5",
+  "/achievements": "M12 3a5.5 5.5 0 1 0 .1 0M8.5 13.5L7 21.5l5-2.5 5 2.5-1.5-8",
   "/stamps": "M13 2L5 13.5h5.5L9 22l10-12h-6z",
   "/passes": "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 10h18",
 };
@@ -182,6 +183,13 @@ export function Layout({ children }: { children: ReactNode }) {
   useScrollFade(pathname);
   /* Applies the language picked in Settings through the browser's own translator. */
   useSiteTranslation();
+
+  /* Site achievements need the bike's data, so they load once the page is up and never slow it down. */
+  const [Watch, setWatch] = useState<ComponentType | null>(null);
+  useEffect(() => {
+    const t = window.setTimeout(() => void import("./ui/DeedWatch").then((m) => setWatch(() => m.DeedWatch)).catch(() => {}), 1200);
+    return () => window.clearTimeout(t);
+  }, []);
 
   /* An auction this device bid in may have ended since: hand over the part, or the coins. */
   useEffect(() => {
@@ -368,6 +376,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
+      {Watch && pathname !== "/dev" ? <Watch /> : null}
       <main id="main" tabIndex={-1} className="fx-page amp-main awsh-main">
         {children}
         {booking || pathname === "/" ? null : (

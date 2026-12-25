@@ -2744,6 +2744,7 @@ function Ride({
           tuck: peg.dig,
           /* On the mountain a bend taken too fast runs wide, as it would. */
           sideMps2: isClimb ? SIDE_GRIP : track.side && isCourse ? track.side : undefined,
+          brakes: isCourse ? track.brakes : undefined,
           steady: isClimb && underfoot === "road",
           grounded: vert.grounded,
         });

@@ -1,3 +1,4 @@
+import { noteDeed } from "../../lib/deeds";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { StateMap } from "../map/StateMap";
@@ -148,6 +149,7 @@ export function CoveragePanel() {
 
   function fromMap(p: LatLng) {
     const n = nearestPlace(p);
+    noteDeed("map");
     setProbe({
       ...p,
       label: n.miles <= 12 ? `${copy.coverage.mapNear} ${n.name}` : copy.coverage.mapPoint,

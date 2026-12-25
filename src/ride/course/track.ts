@@ -120,6 +120,8 @@ export interface TrackSpec {
   kerb?: number;
   /** Sideways grip that limits a corner, m/s^2, for tracks where it does. */
   side?: number;
+  /** How much quicker brakes heat up here, and the bite lost once they fade. */
+  brakes?: { heat: number; fade: number };
 }
 
 export function createTrack(o: TrackSpec) {
@@ -244,7 +246,7 @@ export function createTrack(o: TrackSpec) {
   }
 
   return {
-    id: o.id, HALF_WIDTH, SKIRT: o.skirt, SEGMENTS, LAP, GATES, BOUNDS, drag: o.drag, crawl: o.crawl, side: o.side,
+    id: o.id, HALF_WIDTH, SKIRT: o.skirt, SEGMENTS, LAP, GATES, BOUNDS, drag: o.drag, crawl: o.crawl, side: o.side, brakes: o.brakes,
     /** The rider starts in the middle of the row; the others line up around them. */
     START: pointAt(-3),
     at, lenOf, heightOn, pointAt, locate, courseHeight, onTrack, stepRun,

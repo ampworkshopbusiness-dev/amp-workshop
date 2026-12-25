@@ -1,4 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { placeBand } from "../../config/progress";
+import { Rk } from "./Medal";
 import { BANDS, levelOf, worthOf } from "../../config/rating";
 import { copy } from "../../data/copy";
 import { racers } from "../../data/racers";
@@ -20,7 +22,7 @@ export function WorthBadge({ worth, big = false }: { worth: number; big?: boolea
           <s key={b.from} data-on={i <= level || undefined} />
         ))}
       </i>
-      <span>{worth.toLocaleString("en-US")}</span>
+      <span data-long={worth >= 1e7 || undefined}>{worth.toLocaleString("en-US")}</span>
     </b>
   );
 }
@@ -29,7 +31,7 @@ export function WorthBadge({ worth, big = false }: { worth: number; big?: boolea
 export const placeOf = (worth: number) => ({ place: 1 + racers.filter((r) => r.worth > worth).length, of: racers.length + 1 });
 
 /**
- * A long board cut down to what matters: the top ten, then the rider with whoever is just
+ * A long board cut down to what matters: the top five, then the rider with whoever is just
  * above and below. The rest is one tap away.
  */
 /** `top` keeps the board to that many places for good, with the rider's own under them when it is further down. */
@@ -37,13 +39,13 @@ export function BoardList<R extends { name: string; you: boolean }>({ rows, valu
   const c = copy.ranking;
   const [all, setAll] = useState(false);
   const mine = rows.findIndex((r) => r.you);
-  const shown = rows.map((r, i) => ({ r, i })).filter(({ i }) => top ? i < top || i === mine : all || i < 10 || (mine >= 0 && Math.abs(i - mine) <= 1));
+  const shown = rows.map((r, i) => ({ r, i })).filter(({ i }) => top ? i < top || i === mine : all || i < 5 || (mine >= 0 && Math.abs(i - mine) <= 1));
   return (
     <>
       <ol>
         {shown.map(({ r, i }, n) => (
           <li key={r.name} value={i + 1} data-you={r.you || undefined} data-gap={(n > 0 && shown[n - 1].i !== i - 1) || undefined}>
-            <b>{i + 1}</b>
+            <Rk at={placeBand(i + 1, rows.length)}>{i + 1}</Rk>
             {label ? label(r) : <span>{r.name}</span>}
             {value(r)}
           </li>

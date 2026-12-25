@@ -77,7 +77,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
         <div className="ride-maps-rank">
           <WorthBadge worth={rating} />
           <Drawer title={copy.ranking.board}>
-            <StatBoards top={5} />
+            <StatBoards />
           </Drawer>
         </div>
         <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>

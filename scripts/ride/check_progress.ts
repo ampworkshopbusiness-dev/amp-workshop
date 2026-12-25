@@ -1,9 +1,13 @@
-import { itemValue } from "../../src/config/coins";
-import { BADGES, MAX_LEVEL, badgeTier, expFor, expOf, extraRollChance, GEAR_BANDS, gearBand, playerLevel, racerPace } from "../../src/config/progress";
+import { COIN_SKINS, itemValue } from "../../src/config/coins";
+import { DEEDS, deedExp } from "../../src/config/deeds";
+import { BADGES, BADGE_TIERS, BAND_COLORS, LEVEL_BANDS, MAX_LEVEL, badgeSteps, badgeTier, placeBand, topShare, expFor, expOf, extraRollChance, GEAR_BANDS, gearBand, playerLevel, racerPace } from "../../src/config/progress";
 import { LOW_IS_BEST, NO_STATS, STAT_MAX, mergeStats, type RideStats } from "../../src/config/rating";
 import { chassisList, chassisItem } from "../../src/data/chassis";
 import { copy } from "../../src/data/copy";
-import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
+import { DEED_GLYPH } from "../../src/components/ui/DeedWall";
+import { suspensions, tireTreads } from "../../src/data/builds";
+import { brakeSets, rearShocks } from "../../src/data/cosmetics";
+import { allControllers, allMotors, BUILD_DEFAULTS, type BuildChoices } from "../../src/lib/buildModel";
 import { gearScore } from "../../src/lib/gear";
 import { withoutLight } from "../../src/lib/wallet";
 import { madeUpRiders, PICS, picOk, THEMES } from "../../src/lib/riders";
@@ -19,12 +23,38 @@ ok(playerLevel(expOf(NO_STATS, [])).level === 1, "a new rider starts at level 1"
 ok(Array.from({ length: MAX_LEVEL - 1 }, (_, i) => expFor(i + 2) - expFor(i + 1)).every((n, i, all) => n > 0 && (!i || n >= all[i - 1])), "every level takes at least as much as the last");
 ok(playerLevel(1e9).level === MAX_LEVEL && playerLevel(1e9).need === 0, "levels stop at the top");
 for (const b of BADGES) {
-  const low = LOW_IS_BEST.has(b.stat);
-  const tiers = b.steps.map((v) => badgeTier(b, { ...NO_STATS, [b.stat]: v }));
-  ok(tiers.join() === "1,2,3,4,5" && badgeTier(b, NO_STATS) === 0, `${b.id}: five tiers in order`);
-  ok(low || b.steps[4] <= STAT_MAX[b.stat], `${b.id}: the last tier fits what is saved`);
+  /* Reached one after the other, the way a rider would. */
+  let have: RideStats = NO_STATS;
+  const steps = badgeSteps(b);
+  const tiers = steps.map(({ stat, v }) => badgeTier(b, (have = { ...have, [stat]: v })));
+  ok(tiers.join() === "1,2,3,4,5,6,7" && steps.length === BADGE_TIERS && badgeTier(b, NO_STATS) === 0, `${b.id}: seven tiers in order`);
+  ok(steps.every(({ stat, v }) => LOW_IS_BEST.has(stat) || v <= STAT_MAX[stat]), `${b.id}: every tier fits what is saved`);
   ok(!!copy.ranking.profile.badges[b.id], `${b.id}: has its words`);
 }
+ok(copy.ranking.profile.tiers.length === BADGE_TIERS && BAND_COLORS.length === BADGE_TIERS, "seven names for seven colors");
+ok([GEAR_BANDS, LEVEL_BANDS].every((l) => l.length === BADGE_TIERS && l.every((v, i) => !i || v > l[i - 1])) && LEVEL_BANDS[6] <= MAX_LEVEL, "gear score and level climb through all seven");
+ok(placeBand(1, 153) === "gold" && placeBand(2, 153) === "silver" && placeBand(3, 153) === "bronze" && placeBand(7, 153) === 5 && placeBand(15, 153) === 4 && placeBand(153, 153) === 0, "gold, silver, bronze, then red for the top 5% and gold-yellow for the top 10%");
+ok(topShare(1, 153) === 1 && topShare(153, 153) === 100, "top 1% to top 100%");
+ok(DEEDS.every((d) => copy.ranking.deeds.list[d.id] && DEED_GLYPH[d.id] && d.tier >= 1 && d.tier <= BADGE_TIERS && d.goal > 0) && new Set(DEEDS.map((d) => d.id)).size === DEEDS.length, `${DEEDS.length} site achievements, each with words and a medal`);
+ok(deedExp(DEEDS.find((d) => d.on === "member")!) === 0, "membership gives no EXP");
+/* The best score there is, one part at a time: every kind of part only ever adds. */
+const ids = (list: readonly { id: string }[]) => list.map((x) => x.id);
+const GEAR_CHOICES: Partial<Record<keyof BuildChoices, (string | number)[]>> = {
+  motorId: ids(allMotors),
+  controllerId: ids(allControllers),
+  series: Array.from({ length: 80 }, (_, i) => i + 8),
+  chassisId: ids(chassisList),
+  brakeId: ids(brakeSets),
+  suspId: ids(suspensions),
+  rearShockId: ids(rearShocks),
+  treadId: ids(tireTreads),
+  skinId: Object.keys(COIN_SKINS),
+};
+let best: BuildChoices = { ...BUILD_DEFAULTS };
+for (let pass = 0; pass < 2; pass++)
+  for (const [key, all] of Object.entries(GEAR_CHOICES)) for (const id of all) if (gearScore({ ...best, [key]: id }) > gearScore(best)) best = { ...best, [key]: id };
+console.log(`     best gear score ${gearScore(best)}`);
+ok(gearScore(best) >= GEAR_BANDS[6] && gearScore(best) < GEAR_BANDS[6] * 1.12, "black gear score takes close to the best of everything");
 /* Getting better at anything never takes EXP away. */
 const some: RideStats = { ...NO_STATS, topMph: 40, lapS: 120, races: 3, gear: 500 };
 ok((Object.keys(NO_STATS) as (keyof RideStats)[]).every((k) => {
@@ -40,9 +70,9 @@ ok(JSON.stringify(swapped) === '[{"earned":410,"skins":["frame-short"]},{"earned
 ok(extraRollChance(1) === 0 && extraRollChance(12) === 11 && extraRollChance(MAX_LEVEL) === 50, "one percent a level for a second roll, half at most");
 ok(racerPace(gearScore(BUILD_DEFAULTS)) < 0.94 && racerPace(1300) > racerPace(700) && racerPace(9999) <= 1.06, "racers follow gear score: easy against a starter bike, and always beatable");
 ok(PICS.every(picOk) && picOk("data:image/jpeg;base64,AAAA") && ![undefined, "https://example.com/a.jpg", "data:image/svg+xml,<svg/>", "x"].some(picOk), "only our pictures or a shrunk photo can be a profile picture");
-ok(GEAR_BANDS.every((b, i) => gearBand(b.from) === i && (!i || gearBand(b.from - 1) === i - 1)), "gear score changes color right at each band");
+ok(GEAR_BANDS.every((b, i) => gearBand(b) === i && (!i || gearBand(b - 1) === i - 1)), "gear score changes color right at each band");
 const riders = madeUpRiders();
-ok(riders.length >= 50 && new Set(riders.map((r) => r.name)).size === riders.length, `${riders.length} riders, all different`);
+ok(riders.length >= 150 && new Set(riders.map((r) => r.name)).size === riders.length, `${riders.length} riders, all different`);
 ok(riders.every((r) => Object.values(r.stats).every(Number.isFinite) && r.worn.length <= 3 && THEMES.find((t) => t.id === r.theme)!.member === r.member), "their cards are complete");
 ok(riders.every((r) => (Object.keys(r.stats) as (keyof RideStats)[]).every((k) => r.stats[k] >= 0 && r.stats[k] <= STAT_MAX[k])), "their numbers are ones a real rider could have");
 console.log(bad ? `PROGRESS CHECK: ${bad} failed` : "PROGRESS CHECK OK");

@@ -146,9 +146,9 @@ const BRAKE_SOAK = 3000;
 /** Share of the heat shed each second: standing still, and extra for each m/s of moving air. */
 const BRAKE_COOL = { still: 0.013, air: 0.0004 };
 /** Stopping force left at this heat, 1 = all of it. */
-export const brakeFade = (heat: number): number => {
+export const brakeFade = (heat: number, most = BRAKE_FADE): number => {
   const k = clamp((heat - BRAKE_FADES) / 0.3, 0, 1);
-  return 1 - BRAKE_FADE * k * k * (3 - 2 * k);
+  return 1 - most * k * k * (3 - 2 * k);
 };
 /** A game figure for the gauge, scaled so steel starts to glow about where it really does. */
 export const brakeTempF = (heat: number): number => Math.round((70 + heat * 1700) / 10) * 10;
@@ -351,6 +351,8 @@ export interface Grip {
   tuck?: number;
   /** Sideways grip in m/s². Leave out for easy handling with no limit. */
   sideMps2?: number;
+  /** Brakes on this course: how many times quicker they heat up, and the bite lost once they fade. */
+  brakes?: { heat: number; fade: number };
   /** On a narrow road the back stays closer to in line under the brakes. */
   steady?: boolean;
 }
@@ -383,7 +385,7 @@ export function stepRide(
   const brakeBuild = holding
     ? Math.min(1, (state.brakeBuild ?? 0) + dt * 2.6)
     : Math.max(0, (state.brakeBuild ?? 0) - dt * 5);
-  const bite = brake * (BRAKE_INITIAL_SHARE + (1 - BRAKE_INITIAL_SHARE) * brakeBuild) * profile.strength * (spec.brakePower ?? 1) * brakeFade(state.brakeHeat ?? 0);
+  const bite = brake * (BRAKE_INITIAL_SHARE + (1 - BRAKE_INITIAL_SHARE) * brakeBuild) * profile.strength * (spec.brakePower ?? 1) * brakeFade(state.brakeHeat ?? 0, grip.brakes?.fade);
 
   /* Off-throttle slowdown: stronger than plain drag, distinct from braking (no brake
      light, much softer than the brakes), eased in so a throttle release never snaps. */
@@ -405,7 +407,7 @@ export function stepRide(
      moving air carries it away, and the hotter they are the faster they shed it. */
   const hot = state.brakeHeat ?? 0;
   const work = grip.grounded === false ? 0 : Math.min(bite * BRAKE_PEAK_MPS2 * skate * dt, v) * v;
-  const brakeHeat = clamp(hot + (1 - hot) * (1 - Math.exp(-work / (BRAKE_SOAK * (spec.brakePower ?? 1)))) - hot * (BRAKE_COOL.still + BRAKE_COOL.air * v) * dt, 0, 1);
+  const brakeHeat = clamp(hot + (1 - hot) * (1 - Math.exp(-work / ((BRAKE_SOAK / (grip.brakes?.heat ?? 1)) * (spec.brakePower ?? 1)))) - hot * (BRAKE_COOL.still + BRAKE_COOL.air * v) * dt, 0, 1);
   let speed = Math.max(0, v + accel * dt);
   /* Riding off the pavement onto slower ground eases the speed down instead of cutting it. */
   if (speed > spec.topSpeedMps) speed = off < 1 ? Math.max(spec.topSpeedMps, Math.min(speed, v - 2 * dt)) : spec.topSpeedMps;

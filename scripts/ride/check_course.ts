@@ -175,6 +175,8 @@ for (const laps of [2, 3, 5]) {
     const run = newRun();
     let steer = 0;
     let off = 0;
+    let heat = 0;
+    let hotAt = 0;
     for (let i = 0; i < 260 * 60 && run.phase !== "done"; i++) {
       const here = K.locate(st.x, st.z);
       const aim = K.pointAt(here.s + 4 + st.speedMps * 0.45);
@@ -187,13 +189,15 @@ for (const laps of [2, 3, 5]) {
       }
       const go = run.phase === "run";
       steer = easeSteer(steer, err > 0.05 ? 1 : err < -0.05 ? -1 : 0, st.speedMps, dt);
-      const next = stepRide(st, { throttle: go && st.speedMps < limit ? 1 : 0, brake: st.speedMps > limit + 0.6 ? 1 : 0, steer }, spec, dt, "balanced", { sideMps2: K.side });
+      const next = stepRide(st, { throttle: go && st.speedMps < limit ? 1 : 0, brake: st.speedMps > limit + 0.6 ? 1 : 0, steer }, spec, dt, "balanced", { sideMps2: K.side, brakes: K.brakes });
       vert = driveCourse(st, next, vert, dt, K).state;
       st = next;
+      heat = Math.max(heat, st.brakeHeat ?? 0);
+      if (heat > 0.95 && !hotAt) hotAt = run.time;
       if (go && !K.onTrack(st.x, st.z)) off += dt;
       K.stepRun(run, st.x, st.z, dt);
     }
-    return { time: run.phase === "done" ? run.time : Infinity, off };
+    return { time: run.phase === "done" ? run.time : Infinity, off, heat, hotAt };
   };
   console.log(`circuit ${K.LAP.toFixed(0)} m, ${CORNERS.length} turns, ${K.GATES.length} gates`);
   for (const mph of [28, 45, 80, 170]) {
@@ -202,7 +206,7 @@ for (const laps of [2, 3, 5]) {
     const field = createRivals(() => 0.7, 1, K);
     for (let t = 0; t < 400 && field.some((r) => r.finish === null); t += 1 / 60) stepRivals(field, spec, { s: (t * K.LAP) / laps[0].time, d: 30, speed: K.LAP / laps[0].time }, t, 1 / 60, K);
     const times = field.map((r) => r.finish ?? Infinity);
-    console.log(`circuit at ${mph} mph: knobby ${laps[0].time.toFixed(1)}, slick ${laps[1].time.toFixed(1)}; field ${times.map((t) => t.toFixed(1)).join(" ")}`);
+    console.log(`circuit at ${mph} mph: knobby ${laps[0].time.toFixed(1)}, slick ${laps[1].time.toFixed(1)}; field ${times.map((t) => t.toFixed(1)).join(" ")}; brakes reach ${Math.round(laps[0].heat * 100)}%${laps[0].hotAt ? `, cooked at ${laps[0].hotAt.toFixed(0)} s` : ""}`);
     if (laps.some((l) => !Number.isFinite(l.time))) fail(`${mph} mph cannot finish the circuit`);
     if (laps.some((l) => l.off > 0.5)) fail(`${mph} mph cannot stay on the circuit`);
     if (laps[1].time > laps[0].time + 0.1) fail("a slick is not the quick tire on asphalt");

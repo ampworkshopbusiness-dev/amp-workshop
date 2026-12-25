@@ -19,6 +19,7 @@ import { Account } from "../pages/Account";
 import { Stamps } from "../pages/Stamps";
 import { Ranking } from "../pages/Ranking";
 import { Rider } from "../pages/Rider";
+import { Achievements } from "../pages/Achievements";
 import { Legal } from "../pages/Legal";
 
 /**
@@ -49,6 +50,7 @@ const PAGES: Record<PageName, ComponentType> = {
   stamps: Stamps,
   ranking: Ranking,
   rider: Rider,
+  achievements: Achievements,
   service: Service,
   requests: Requests,
   reviews: Reviews,
