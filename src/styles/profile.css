@@ -12,18 +12,10 @@
 [data-theme="gold"] { --c1: #fff0c2; --c2: #c08a2c; }
 
 /* ---- badges */
-.badge { display: block; flex: none; overflow: visible; }
-.badge-plate { fill: color-mix(in oklab, var(--tier) 26%, #0d131d); stroke: var(--tier); stroke-width: 2; stroke-linejoin: round; }
-.badge-shine { fill: #fff; opacity: 0.09; }
-.badge-glyph { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.badge-pip { fill: rgb(255 255 255 / 0.22); }
-.badge-pip[data-on] { fill: var(--tier); }
-.badge[data-tier="0"] { opacity: 0.45; }
-.badge[data-tier="5"] { filter: drop-shadow(0 0 5px color-mix(in oklab, var(--tier) 70%, transparent)); }
 
 .badge-spot { display: inline-grid; place-items: center; flex: none; border-radius: 8px; cursor: help; }
-.badge-spot .badge { transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-.badge-spot:hover .badge { transform: scale(1.1); }
+.badge-spot .medal { transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.badge-spot:hover .medal { transform: scale(1.1); }
 .rider .badge-spot { min-height: 36px; }
 .badge-tip { position: fixed; inset: auto; width: 236px; margin: 0; padding: 12px 14px; border: 1px solid #33425a; border-radius: 14px; background: #0c121c; color: #f2f6fb; box-shadow: 0 16px 40px -12px #000; font-size: 14px; font-weight: 400; line-height: 1.4; text-align: left; white-space: normal; pointer-events: none; z-index: 95; animation: pcard-in 140ms ease-out; }
 .badge-tip strong { display: block; font-size: 16px; }
@@ -71,10 +63,6 @@
 @keyframes gs-turn { to { transform: rotate(360deg); } }
 .ride-board ol > li[data-you] .gs > b { background: none; color: inherit; }
 .ride-board ol > li[data-you] .gs { --gs: #06101f; filter: none; }
-.gs-bands { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.gs-bands li { padding: 4px 11px; border: 1px solid color-mix(in oklab, var(--gs) 45%, transparent); border-radius: 99px; color: var(--muted); font-size: 14px; }
-.gs-bands b { color: var(--gs); font-variant-numeric: tabular-nums; }
-.gs-bands li[data-now] { background: color-mix(in oklab, var(--gs) 20%, transparent); color: var(--text); }
 
 /* ---- the card, always dark */
 .pcard { --pc-soft: #a9b7c7; position: relative; width: 292px; max-width: 100%; padding: 2px; border-radius: 20px; background: linear-gradient(160deg, color-mix(in oklab, var(--c1) 55%, #1b2432), #1b2432 60%); color: #f2f6fb; text-align: left; font-size: 15px; font-weight: 400; }
@@ -89,9 +77,6 @@
 .pcard-face { display: grid; place-items: center; width: 64px; height: 64px; border: 4px solid #0f1622; border-radius: 50%; background: linear-gradient(140deg, var(--c1), var(--c2)); color: #fff; font-family: var(--font-head); font-size: 30px; font-weight: 700; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
 .pcard-face { flex: none; overflow: hidden; }
 .pcard-face img { width: 100%; height: 100%; object-fit: cover; }
-.pcard-level { display: flex; align-items: baseline; gap: 6px; }
-.pcard-level small { color: var(--pc-soft); font-size: 14px; }
-.pcard-level b { font-family: var(--font-head); font-size: 30px; line-height: 1; }
 .pcard p, .pcard dl, .pcard ul { margin: 0; padding: 0; list-style: none; }
 .pcard .pcard-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 20px; }
 .pcard-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -106,7 +91,6 @@
 .pcard .pcard-empty { color: var(--pc-soft); font-size: 14px; }
 .pcard-lines { display: grid; gap: 5px; }
 .pcard-lines div { display: flex; justify-content: space-between; }
-.pcard .pcard-note { color: var(--pc-soft); font-size: 12px; }
 
 /* ---- a name on a board */
 .rider { display: flex; align-items: center; gap: 5px; min-width: 0; }
@@ -132,20 +116,11 @@
 .badge-wall > li[data-tier="0"] { border-color: var(--line); background: none; }
 .badge-wall > li > div { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; flex: 1; min-width: 0; text-align: left; }
 .badge-wall em { color: var(--muted); font-size: 13px; font-style: normal; }
-.badge-wall > li > div > :is(span, small, ol) { grid-column: 1 / -1; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.badge-wall > li > div > :is(span, small) { grid-column: 1 / -1; color: var(--muted); font-size: 14px; line-height: 1.4; }
 .badge-wall small { font-size: 13px; }
 
 .badge-box { display: grid; gap: 14px; }
 .badge-box .boards-pick { align-items: center; }
-.badge-box .boards-pick > span { margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 14px; white-space: nowrap; }
-.badge-box .boards-pick b { color: var(--text); }
-.badge-wall > li > div > .lvl-track { height: 6px; margin: 5px 0 3px; }
-.badge-wall > li > div > .lvl-track i { background: var(--tier); }
-.badge-wall ol { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
-.badge-wall ol li { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.badge-wall ol li[data-on] { border-color: color-mix(in oklab, var(--tier) 70%, transparent); background: color-mix(in oklab, var(--tier) 18%, transparent); color: var(--text); }
-.badge-wall ol svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.badge-wall ol li[data-on] svg { stroke: var(--tier); stroke-width: 2; }
 
 /* ---- the rider, first on the Simulation tab */
 .hub { display: grid; gap: 14px; padding: 20px 24px; border: 1px solid color-mix(in oklab, var(--c1) 45%, transparent); border-radius: 22px; background: radial-gradient(120% 160% at 0 0, color-mix(in oklab, var(--c1) 20%, transparent), transparent 55%), radial-gradient(90% 140% at 100% 0, color-mix(in oklab, var(--c2) 26%, transparent), transparent 60%), var(--panel); }
@@ -157,11 +132,8 @@
 .hub h2 a > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .hub h2 a:hover > span:last-child { text-decoration: underline; }
 .hub h2 .pcard-face { width: 38px; height: 38px; border: 0; font-size: 19px; }
-.hub-card { padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.hub-card { display: block; padding: 0; border: 0; border-radius: 24px; background: none; color: inherit; font: inherit; cursor: pointer; transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .hub-card:hover { transform: scale(1.05); }
-.hub-ring { display: grid; place-content: center; justify-items: center; width: 82px; height: 82px; border-radius: 50%; background: radial-gradient(closest-side, var(--panel) 84%, transparent 85%), conic-gradient(var(--c1) calc(var(--p) * 1turn), rgb(127 140 160 / 0.28) 0); }
-.hub-ring small { color: var(--muted); font-size: 12px; line-height: 1; }
-.hub-ring b { font-family: var(--font-head); font-size: 34px; line-height: 1; }
 .hub-top > dl { display: flex; gap: 32px; margin: 0; }
 .hub-top > dl > * { color: inherit; text-decoration: none; }
 .hub-top > dl dt { color: var(--muted); font-size: 14px; }
@@ -176,9 +148,8 @@
 /* ---- one line of it in the garage */
 .gar-left { display: flex; align-items: center; gap: 18px; }
 .gear-strip { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; color: #fff; text-decoration: none; white-space: nowrap; }
-.gear-strip small { margin-right: 5px; color: #a9b7c7; font-size: 13px; }
+.gear-strip small { margin-left: -4px; color: #a9b7c7; font-size: 13px; }
 .gear-strip b { font-variant-numeric: tabular-nums; }
-.gear-strip .lvl-track { width: 74px; height: 6px; --c1: var(--n-green); --c2: var(--n-blue); }
 
 /* ---- what a ride added */
 .exp-gain { display: grid; gap: 7px; width: 100%; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: rgb(255 255 255 / 0.06); text-align: left; --c1: var(--n-green, #5fe08f); --c2: var(--n-blue, #3f8cff); }
@@ -236,12 +207,10 @@
 .card-badges button { padding: 7px; border: 1px solid transparent; border-radius: 12px; background: none; cursor: pointer; }
 .card-badges button[aria-pressed="true"] { border-color: var(--accent); background: var(--quiet-fill); }
 
-.ranking-badges { display: grid; gap: 16px; scroll-margin-top: 90px; }
 
 @media (max-width: 1080px) {
   .hub-top { grid-template-columns: minmax(0, 1fr) auto; }
   .hub-level { grid-column: 1 / -1; }
-  .gear-strip .lvl-track { display: none; }
 }
 @media (max-width: 900px) {
   .gear-strip { position: absolute; left: 118px; top: 54px; min-height: 40px; padding: 0; }
@@ -256,12 +225,10 @@
   .hub { padding: 16px; }
   .hub-top { gap: 16px; }
   .hub-level { gap: 14px; }
-  .hub-ring { width: 70px; height: 70px; }
-  .hub-ring b { font-size: 28px; }
   .hub-top > dl { grid-column: 1 / -1; justify-content: space-between; gap: 12px; }
   .hub-top > dl dd { font-size: 25px; }
   .hub-worn { grid-column: 1 / -1; }
-  .hub-worn .badge { width: 34px; height: 38px; }
+  .hub-worn .medal { width: 40px; height: 50px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pcard[data-member], .pcard[data-member] .pcard-banner, .rider-pop, .badge-tip, .gs-cog { animation: none !important; }
@@ -272,3 +239,132 @@
   .corner-tabs { gap: 4px; }
   .corner-tabs a { padding: 0 9px; font-size: 13.5px; }
 }
+
+/* ==== one ladder of seven colors, and three podium metals ==== */
+.rk { --rk: var(--tier); color: var(--rk); font-weight: 700; font-variant-numeric: tabular-nums; }
+.rk:is([data-band="4"], [data-band="5"], [data-band="gold"], [data-band="silver"], [data-band="bronze"]) {
+  background: linear-gradient(105deg, var(--rk) 0 42%, color-mix(in oklab, var(--rk) 12%, #fff) 50%, var(--rk) 58% 100%) 100% 0 / 260% 100%;
+  background-clip: text; -webkit-background-clip: text; color: transparent; animation: rk-glint 3.6s ease-in-out infinite;
+}
+.rk:is([data-band="gold"], [data-band="silver"], [data-band="bronze"]) { font-weight: 800; filter: drop-shadow(0 0 6px color-mix(in oklab, var(--tier) 55%, transparent)); animation-duration: 2.6s; }
+@keyframes rk-glint { 0%, 35% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+.rk[data-band="6"], .rider-level[data-band="6"] {
+  padding: 0.06em 0.38em; border: 1px solid transparent; border-radius: 0.4em; color: transparent;
+  background: linear-gradient(90deg, #ff3b6b, #ffb02e, #f4ff5a, #3ddc84, #22d3ff, #a06bff, #ff4fd8, #ff3b6b) 0 0 / 200% 100% text, linear-gradient(#07090e, #07090e) padding-box, linear-gradient(90deg, #ff3b6b, #ffb02e, #f4ff5a, #3ddc84, #22d3ff, #a06bff, #ff4fd8, #ff3b6b) 0 0 / 200% 100% border-box;
+  animation: rk-rainbow 4s linear infinite;
+}
+@keyframes rk-rainbow { to { background-position: -200% 0, 0 0, -200% 0; } }
+.ride-board ol > li > .rk { font-weight: 700; }
+.ride-board ol > li > .rk:not([data-band="4"], [data-band="5"], [data-band="6"], [data-band="gold"], [data-band="silver"], [data-band="bronze"]) { color: var(--rk); }
+.ride-board ol > li > .rk:is([data-band="4"], [data-band="5"], [data-band="6"], [data-band="gold"], [data-band="silver"], [data-band="bronze"]) { color: transparent; }
+.ride-board.ride-board ol > li[data-you] { background: color-mix(in oklab, var(--accent) 20%, transparent); box-shadow: inset 0 0 0 1px var(--accent); color: inherit; }
+.ride-board ol > li > .rk:first-child { justify-self: start; }
+/* A podium place is a coin of its metal, so first never reads as just another yellow number. */
+.ride-board ol > li > .rk:first-child:is([data-band="gold"], [data-band="silver"], [data-band="bronze"]) {
+  display: grid; place-items: center; width: 24px; height: 24px; margin-left: -6px; border-radius: 50%; color: #1a1206; font-weight: 800;
+  background: linear-gradient(115deg, transparent 42%, rgb(255 255 255 / 0.95) 50%, transparent 58%) 100% 0 / 260% 100%, linear-gradient(160deg, color-mix(in oklab, var(--tier) 60%, #fff), var(--tier) 45%, color-mix(in oklab, var(--tier) 60%, #2a1604));
+}
+.stat-v { display: inline-flex; align-items: baseline; justify-content: end; gap: 8px; white-space: nowrap; }
+.stat-v small { color: var(--pc-soft, var(--muted)); font-size: 12.5px; font-weight: 500; }
+
+/* ---- medals */
+.medal { display: block; flex: none; overflow: visible; }
+.medal .m-hi { stop-color: color-mix(in oklab, var(--tier) 45%, #fff); }
+.medal .m-mid { stop-color: var(--tier); }
+.medal .m-lo { stop-color: color-mix(in oklab, var(--tier) 55%, #05070c); }
+:is(.medal, .lvm) .m-face { stop-color: color-mix(in oklab, var(--tier) 52%, #0a0f18); }
+:is(.medal, .lvm) .m-deep { stop-color: color-mix(in oklab, var(--tier) 16%, #070a11); }
+.medal-ribbon path { fill: color-mix(in oklab, var(--tier) 62%, #0a0f18); }
+.medal-ribbon .is-over { fill: color-mix(in oklab, var(--tier) 80%, #0a0f18); }
+.medal-ribbon .is-line { fill: none; stroke: rgb(255 255 255 / 0.55); stroke-width: 2.5; }
+.medal-rim { stroke: color-mix(in oklab, var(--tier) 40%, #05070c); stroke-width: 1; stroke-linejoin: round; }
+.medal-face { stroke: rgb(255 255 255 / 0.35); stroke-width: 1; }
+.medal-glyph { fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.medal-star { fill: #fff; stroke: #0a0f18; stroke-width: 0.8; }
+.medal-glint { mix-blend-mode: screen; opacity: 0.85; animation: medal-glint 3.4s ease-in-out infinite; }
+.medal-glint.is-rainbow { opacity: 0.6; animation-delay: -0.35s; }
+@keyframes medal-glint { 0%, 30% { transform: translateX(-10px) skewX(-18deg); } 100% { transform: translateX(150px) skewX(-18deg); } }
+.medal:is([data-tier="5"], [data-tier="6"], [data-tier="7"]) { filter: drop-shadow(0 0 5px color-mix(in oklab, var(--tier) 60%, transparent)); }
+.medal[data-tier="7"] :is(.m-hi, .m-mid) { stop-color: #1b202b; }
+.medal[data-tier="7"] :is(.m-lo, .m-deep, .m-face) { stop-color: #05070b; }
+.medal[data-tier="7"] .medal-rim { stroke-width: 2.4; }
+.medal[data-tier="7"] .medal-ribbon path { fill: #0b0e15; }
+.medal[data-tier="7"] .medal-ribbon .is-line { fill: none; }
+.medal[data-tier="0"] { opacity: 0.5; filter: grayscale(1); }
+
+/* ---- level emblem */
+.lvm { display: block; flex: none; overflow: visible; }
+.lvm-track { fill: #070a11; stroke: color-mix(in oklab, var(--tier) 24%, #1a2130); stroke-width: 4; stroke-linejoin: round; }
+.lvm-fill { fill: none; stroke: var(--tier); stroke-width: 4; stroke-linejoin: round; transition: stroke-dasharray 700ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lvm-plate { stroke: color-mix(in oklab, var(--tier) 60%, transparent); stroke-width: 1; }
+.lvm-wing { fill: none; stroke: var(--tier); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.lvm text { fill: #fff; font-family: var(--font-head); font-weight: 700; paint-order: stroke; stroke: rgb(0 0 0 / 0.35); stroke-width: 2px; }
+.lvm .lvm-word { font-size: 11px; font-weight: 600; }
+.lvm[data-band="6"] :is(.m-face, .m-deep) { stop-color: #07090e; }
+.lvm:is([data-band="4"], [data-band="5"], [data-band="6"]) { filter: drop-shadow(0 0 8px color-mix(in oklab, var(--tier) 45%, transparent)); }
+.lvl .lvl-track i { background: linear-gradient(90deg, color-mix(in oklab, var(--lv) 55%, #0a0f18), var(--lv)); }
+.rider-level { border: 1px solid color-mix(in oklab, var(--tier) 65%, transparent); background: color-mix(in oklab, var(--tier) 22%, #0a0f18); color: color-mix(in oklab, var(--tier) 45%, #fff); }
+
+/* ---- number first, what it is under it */
+.hub-top > dl > *, .pcard-main > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 5px; }
+.hub-top > dl dd { margin: 0; }
+.pcard-main > div { min-width: 0; }
+.pcard-main dd { display: flex; align-items: center; min-height: 28px; }
+
+/* ---- achievements */
+.badge-wall > li { padding: 14px 16px; }
+.badge-wall em { color: color-mix(in oklab, var(--tier) 70%, var(--text)); font-weight: 600; }
+.badge-wall > li[data-tier="0"] em { color: var(--muted); font-weight: 400; }
+.badge-wall > li:is([data-tier="5"], [data-tier="6"]) { background: radial-gradient(130% 150% at 0 0, color-mix(in oklab, var(--tier) 20%, transparent), transparent 70%); }
+.badge-wall > li[data-tier="7"] { border-color: transparent; background: linear-gradient(#07090e, #07090e) padding-box, linear-gradient(90deg, #ff3b6b, #ffb02e, #3ddc84, #22d3ff, #a06bff, #ff3b6b) 0 0 / 200% 100% border-box; color: #f2f6fb; animation: wall-rainbow 5s linear infinite; }
+.badge-wall > li[data-tier="7"] > div > :is(span, small), .badge-wall > li[data-tier="7"] em { color: #b9c5d5; }
+@keyframes wall-rainbow { to { background-position: 0 0, -200% 0; } }
+.badge-wall > li > div > .tier-bar { display: flex; gap: 3px; height: 7px; margin: 7px 0 4px; }
+.tier-bar i { position: relative; flex: 1; overflow: hidden; border-radius: 3px; background: color-mix(in oklab, var(--tier) 20%, transparent); }
+.tier-bar i::after { content: ""; position: absolute; inset: 0; background: var(--tier); transform: scaleX(var(--p)); transform-origin: left; }
+.deed-sums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.deed-sums > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--quiet-fill); }
+.deed-sums dt { color: var(--muted); font-size: 14px; }
+.deed-sums dd { margin: 0; font-family: var(--font-head); font-size: 28px; font-weight: 700; line-height: 1; }
+.deed-sums small { color: var(--muted); font-size: 15px; font-weight: 400; }
+.rider-page .boards-tabs button { white-space: nowrap; }
+.rider-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.bands { width: 100%; max-width: 440px; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.bands :is(th, td) { padding: 6px 10px 6px 0; border-top: 1px solid var(--line); font-weight: 500; text-align: left; }
+.bands thead th { border: 0; color: var(--muted); font-size: 13px; }
+.bands td[data-now] { font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
+.deed-news { position: fixed; left: 16px; bottom: 16px; z-index: 70; pointer-events: none; }
+.deed-toast { display: flex; align-items: center; gap: 12px; max-width: min(340px, calc(100vw - 32px)); padding: 10px 18px 10px 12px; border: 1px solid color-mix(in oklab, var(--tier) 60%, transparent); border-radius: 16px; background: radial-gradient(130% 160% at 0 0, color-mix(in oklab, var(--tier) 26%, #0c121c), #0c121c 70%); color: #f2f6fb; text-decoration: none; box-shadow: 0 16px 40px -12px #000; pointer-events: auto; animation: deed-in 420ms cubic-bezier(0.2, 0.9, 0.2, 1.1); }
+.deed-toast small { display: block; color: #b9c5d5; font-size: 13px; }
+.deed-toast strong { font-size: 16px; }
+.deed-toast em { color: #b9c5d5; font-size: 13px; font-style: normal; }
+@keyframes deed-in { from { opacity: 0; transform: translateY(16px) scale(0.96); } }
+
+/* ---- boards: a group, a pick, a short list */
+.boards-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.boards-tabs { display: inline-flex; gap: 3px; padding: 3px; border-radius: 12px; background: var(--quiet-fill); justify-self: start; }
+.boards-tabs button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.boards-tabs button:hover { color: var(--text); }
+.boards-tabs button[aria-pressed="true"] { background: var(--accent); color: #06101f; }
+.boards-head .field { flex: 0 1 220px; min-height: 44px; }
+@media (max-width: 560px) {
+  .hub .lvm { width: 88px; height: auto; }
+  .deed-sums > div { padding: 12px; }
+  .deed-sums dt { font-size: 13px; }
+  .deed-sums dd { font-size: 23px; }
+  .boards-tabs { display: flex; flex: 1 1 100%; }
+  .boards-tabs button { flex: 1; padding: 0 8px; }
+  .boards-head .field { flex: 1 1 100%; }
+  .rider-page .boards-tabs { justify-self: stretch; }
+  .worth-board .badge-spot ~ .badge-spot { display: none; }
+  .corner-tabs { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rk, .rider-level, .badge-wall > li, .deed-toast { animation: none !important; }
+  .medal-glint { animation: none !important; transform: translateX(62px) skewX(-18deg); }
+}
+[data-motion="off"] :is(.rk, .rider-level, .badge-wall > li, .deed-toast) { animation: none !important; }
+[data-motion="off"] .medal-glint { animation: none !important; transform: translateX(62px) skewX(-18deg); }
+
+.ranking-you .worth > span[data-long] { font-size: 0.68em; }
+.ranking-stats .stat-v { display: flex; flex-wrap: wrap; justify-content: start; gap: 0 8px; }

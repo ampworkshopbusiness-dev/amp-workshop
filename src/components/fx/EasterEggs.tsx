@@ -1,3 +1,4 @@
+import { noteDeed } from "../../lib/deeds";
 import { useEffect, useRef } from "react";
 import { mayMove } from "../../lib/motion";
 import "../../styles/eggs.css";
@@ -244,6 +245,7 @@ export function EasterEggs() {
     const spawn = (cls: string, html: string, box: Box, ink: string) => {
       const host = layer.current;
       if (!host || live.size >= MAX_LIVE) return;
+      noteDeed("egg");
       const vw = window.innerWidth || 1;
       const vh = window.innerHeight || 1;
       const w = Math.min(box.w, vw - 12);

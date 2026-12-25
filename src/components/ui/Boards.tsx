@@ -1,24 +1,30 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { levelBand } from "../../config/progress";
 import { LOW_IS_BEST, type RideStats } from "../../config/rating";
 import { copy } from "../../data/copy";
 import { useMyProfile } from "../../lib/progress";
 import { madeUpRiders, type RiderProfile } from "../../lib/riders";
-import { GearScore, RiderName, statText } from "./Profile";
+import { Rk } from "./Medal";
+import { GearScore, RiderName, StatValue } from "./Profile";
 import { BoardList, WorthBadge } from "./Rating";
 
 export type BoardId = "worth" | "level" | keyof RideStats;
-/** The boards on offer, in the order they are listed. */
-export const BOARDS: BoardId[] = ["worth", "level", "gear", "topMph", "wheelieFt", "stoppieFt", "scrapeFt", "airS", "lapS", "circuitS", "dragS", "climbPct", "wins", "miles"];
+/** The boards on offer, a few to a group. */
+const GROUPS: { id: string; boards: BoardId[] }[] = [
+  { id: "all", boards: ["worth", "level", "gear", "miles"] },
+  { id: "tricks", boards: ["wheelieFt", "stoppieFt", "scrapeFt", "airS", "topMph"] },
+  { id: "races", boards: ["lapS", "circuitS", "dragS", "climbPct", "wins"] },
+];
 const c = copy.ranking;
 
 const scoreOf = (p: RiderProfile, id: BoardId): number => (id === "worth" ? p.worth : id === "level" ? p.level + (p.need ? p.into / p.need : 0) : p.stats[id]);
 const shown = (p: RiderProfile, id: BoardId): ReactNode => {
   if (id === "worth") return <WorthBadge worth={p.worth} />;
   if (id === "gear") return <GearScore score={p.stats.gear} size="sm" />;
-  if (id === "level") return <time>{p.level}</time>;
+  if (id === "level") return <Rk at={levelBand(p.level)}>{p.level}</Rk>;
   /* The whole road is a tie at 100%, so the time settles it. */
-  if (id === "climbPct" && p.stats.climbS) return <time>{statText("climbS", p.stats)}</time>;
-  return <time>{statText(id, p.stats)}</time>;
+  if (id === "climbPct" && p.stats.climbS) return <StatValue stat="climbS" stats={p.stats} share={false} />;
+  return <StatValue stat={id} stats={p.stats} share={false} />;
 };
 
 /** Riders in order on one board, with this rider slotted in once they have a number for it. */
@@ -48,19 +54,37 @@ export function StatBoard({ id, top }: { id: BoardId; top?: number }) {
   );
 }
 
-/** Every board behind one row of buttons. */
-export function StatBoards({ top }: { top?: number }) {
+/** Every board: a group, then which one, then the top five and this rider. */
+export function StatBoards() {
+  const [group, setGroup] = useState(GROUPS[0]);
   const [id, setId] = useState<BoardId>("worth");
   return (
     <div className="boards">
-      <div className="boards-pick" role="group" aria-label={c.board}>
-        {BOARDS.map((b) => (
-          <button key={b} type="button" aria-pressed={b === id} onClick={() => setId(b)}>
-            {c.boards[b]}
-          </button>
-        ))}
+      <div className="boards-head">
+        <div className="boards-tabs" role="group" aria-label={c.board}>
+          {GROUPS.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              aria-pressed={g === group}
+              onClick={() => {
+                setGroup(g);
+                setId(g.boards[0]);
+              }}
+            >
+              {c.groups[g.id]}
+            </button>
+          ))}
+        </div>
+        <select className="field" aria-label={c.pickBoard} value={id} onChange={(e) => setId(e.target.value as BoardId)}>
+          {group.boards.map((b) => (
+            <option key={b} value={b}>
+              {c.boards[b]}
+            </option>
+          ))}
+        </select>
       </div>
-      <StatBoard id={id} top={top} />
+      <StatBoard id={id} />
     </div>
   );
 }

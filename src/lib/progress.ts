@@ -3,6 +3,7 @@ import { useEntitlement } from "../components/money/PremiumGate";
 import { BADGES, WORN, badgeTier, expOf, playerLevel } from "../config/progress";
 import { worthOf } from "../config/rating";
 import { copy } from "../data/copy";
+import { deedsNow, expOfDeeds, useDeeds } from "./deeds";
 import { gearScore } from "./gear";
 import { localStats, noteStats, useRideStats } from "./rideStats";
 import { THEMES, picOk, topBadges, type RiderProfile, type ThemeId } from "./riders";
@@ -63,6 +64,7 @@ export function useMyProfile(): RiderProfile {
   const stats = useRideStats();
   const wallet = useWallet();
   const look = useCard();
+  const deeds = useDeeds();
   const { unlocked } = useEntitlement();
   const build = useSavedBuild().choices;
   const gear = useMemo(() => gearScore(build), [build]);
@@ -79,17 +81,17 @@ export function useMyProfile(): RiderProfile {
       worth: worthOf(wallet.earned, wallet.skins),
       stats,
       gear,
-      ...playerLevel(expOf(stats, wallet.skins)),
+      ...playerLevel(expOf(stats, wallet.skins) + expOfDeeds(deeds)),
       theme: theme.member && !unlocked ? "volt" : theme.id,
       member: unlocked,
       pic: look.pic,
       worn: picked.length ? picked : topBadges(stats).slice(0, WORN),
     };
-  }, [stats, wallet, look, unlocked, gear]);
+  }, [stats, wallet, look, unlocked, gear, deeds]);
 }
 
 /** EXP and level right now, for the ride loop. */
 export function progressNow(): { exp: number; level: number } {
-  const exp = expOf(localStats(), walletNow().skins);
+  const exp = expOf(localStats(), walletNow().skins) + expOfDeeds(deedsNow());
   return { exp, level: playerLevel(exp).level };
 }

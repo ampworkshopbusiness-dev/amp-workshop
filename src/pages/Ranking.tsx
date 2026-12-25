@@ -2,9 +2,11 @@ import { useEffect, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { StatBoards } from "../components/ui/Boards";
 import { PlayerHub } from "../components/ui/PlayerHub";
-import { BadgeWall } from "../components/ui/Profile";
+import { Rk } from "../components/ui/Medal";
+import { StatValue } from "../components/ui/Profile";
 import { WorthBadge, placeOf, useNetWorth } from "../components/ui/Rating";
-import { BANDS, levelOf } from "../config/rating";
+import { placeBand } from "../config/progress";
+import { BANDS, levelOf, type RideStats } from "../config/rating";
 import { pageMeta } from "../config/pages";
 import { copy } from "../data/copy";
 import { syncStats, useRideStats } from "../lib/rideStats";
@@ -26,19 +28,19 @@ export function Ranking() {
   const next = BANDS[level + 1];
   const from = BANDS[level].from;
   const { place, of } = placeOf(worth);
-  const lines: [string, string][] = [
-    [c.topSpeed, stats.topMph ? `${stats.topMph.toFixed(1)} mph` : c.none],
-    [c.wheelie, stats.wheelieFt ? `${Math.round(stats.wheelieFt).toLocaleString("en-US")} ft` : c.none],
-    [c.air, stats.airS ? `${stats.airS.toFixed(1)} s` : c.none],
-    [c.lap, stats.lapS ? clock(stats.lapS) : c.none],
-    [c.dailies, show(stats.dailies)],
-    [c.earned, show(earned)],
-    [c.owned, show(worth - earned)],
+  const lines: [string, string, keyof RideStats | null][] = [
+    [c.topSpeed, stats.topMph ? `${stats.topMph.toFixed(1)} mph` : c.none, "topMph"],
+    [c.wheelie, stats.wheelieFt ? `${Math.round(stats.wheelieFt).toLocaleString("en-US")} ft` : c.none, "wheelieFt"],
+    [c.air, stats.airS ? `${stats.airS.toFixed(1)} s` : c.none, "airS"],
+    [c.lap, stats.lapS ? clock(stats.lapS) : c.none, "lapS"],
+    [c.dailies, show(stats.dailies), "dailies"],
+    [c.earned, show(earned), null],
+    [c.owned, show(worth - earned), null],
   ];
   return (
     <div className="page ranking">
       <h1 className="t-page">{c.h1}</h1>
-      <PlayerHub brief />
+      <PlayerHub />
       <section className="ranking-you" style={{ "--band": BANDS[level].color } as CSSProperties}>
         <div className="ranking-worth">
           <h2 className="t-h3">{c.yours}</h2>
@@ -54,17 +56,17 @@ export function Ranking() {
           <div className="is-rank">
             <dt>{c.rank}</dt>
             <dd>
-              {place}
+              <Rk at={placeBand(place, of)}>#{place}</Rk>
               <small>
                 {c.of}
                 {of}
               </small>
             </dd>
           </div>
-          {lines.map(([k, v]) => (
+          {lines.map(([k, v, stat]) => (
             <div key={k}>
               <dt>{k}</dt>
-              <dd>{v}</dd>
+              <dd>{stat ? <StatValue stat={stat} stats={stats} /> : v}</dd>
             </div>
           ))}
         </dl>
@@ -92,10 +94,6 @@ export function Ranking() {
           <p className="muted">{c.lead} {c.howBody}</p>
         </section>
       </div>
-      <section id="badges" className="ranking-badges">
-        <h2 className="t-h2">{c.badgesTitle}</h2>
-        <BadgeWall stats={stats} />
-      </section>
     </div>
   );
 }

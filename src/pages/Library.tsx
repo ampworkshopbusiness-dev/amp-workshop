@@ -1,3 +1,4 @@
+import { noteDeed } from "../lib/deeds";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { categories, symptomsOf } from "../data";
@@ -174,7 +175,10 @@ export function Library() {
                   return (
                     <article key={s.id} className="symp-item" data-open={open || undefined} style={{ "--sev": worst ? severityOf(top ?? worst) : "var(--line)" } as CSSProperties}>
                       <h3 data-morph={s.slug}>
-                        <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : s.id)}>
+                        <button type="button" aria-expanded={open} onClick={() => {
+                            setOpenId(open ? null : s.id);
+                            noteDeed("faults", s.id);
+                          }}>
                           <span>{SHORT[s.slug] ?? s.title}</span>
                           {worst ? <small>{copy.labels.severity[(top ?? worst).severity]}</small> : null}
                         </button>

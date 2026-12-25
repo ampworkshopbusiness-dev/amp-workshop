@@ -1,5 +1,5 @@
 import { BADGES, badgeTier, expOf, playerLevel, WORN } from "../config/progress";
-import { NO_STATS, type RideStats } from "../config/rating";
+import { LOW_IS_BEST, NO_STATS, type RideStats } from "../config/rating";
 import { circuitLap, racers, type Racer } from "../data/racers";
 
 /** Card backgrounds. The first four are everyone's; the rest come with membership. */
@@ -66,21 +66,21 @@ function madeUp(r: Racer): RiderProfile {
   const stats: RideStats = {
     ...NO_STATS,
     topMph: Math.round(of("mph", 24, 178) * 10) / 10,
-    wheelieFt: whole("wheelie", 40, 7400, 3),
+    wheelieFt: whole("wheelie", 40, 15000, 4),
     stoppieFt: whole("stoppie", 8, 520),
-    scrapeFt: whole("scrape", 10, 2900, 3),
+    scrapeFt: whole("scrape", 10, 7000, 4),
     airS: Math.round(of("air", 0.6, 4.9, 1.5) * 10) / 10,
     lapS: r.time,
     circuitS: circuitLap(r),
-    dragS: Math.round((34 - of("drag", 0, 26, 1.5)) * 100) / 100,
+    dragS: Math.round((34 - of("drag", 0, 24.2, 1.5)) * 100) / 100,
     climbPct: Math.min(100, whole("climb", 4, 118, 1.5)),
-    miles: whole("miles", 3, 1500, 3),
+    miles: whole("miles", 3, 3400, 4),
     races,
     wins: Math.round(races * (0.08 + 0.4 * rank * n("wins"))),
     dailies: whole("daily", 0, 190, 3),
-    jobs: whole("jobs", 1, 420, 3),
-    parts: whole("parts", 1, 460, 3),
-    gear: whole("gear", 275, 3400, 2),
+    jobs: whole("jobs", 1, 1300, 4),
+    parts: whole("parts", 1, 1200, 4),
+    gear: whole("gear", 275, 3540, 2),
   };
   if (stats.climbPct === 100) stats.climbS = Math.round((1080 - 330 * n("climbS")) * 100) / 100;
   /* Their unlocks are not listed one by one, so the part of their worth that would be gear counts. */
@@ -91,3 +91,12 @@ function madeUp(r: Racer): RiderProfile {
 }
 let made: RiderProfile[] | null = null;
 export const madeUpRiders = (): RiderProfile[] => (made ??= racers.map(madeUp));
+
+/** Where one number stands among everyone on that board, this rider included, or null without one yet. */
+export function standing(stat: keyof RideStats, stats: RideStats): { place: number; of: number } | null {
+  const v = stats[stat];
+  if (!v) return null;
+  const low = LOW_IS_BEST.has(stat);
+  const better = madeUpRiders().filter((p) => p.stats[stat] && (low ? p.stats[stat] < v : p.stats[stat] > v)).length;
+  return { place: better + 1, of: racers.length + 1 };
+}

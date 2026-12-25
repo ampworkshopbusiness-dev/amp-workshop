@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { BADGES, BADGE_TIERS, GEAR_BANDS, TIER_OF, badgeTier, gearBand } from "../../config/progress";
-import { TIERS, colorOfRank } from "../../config/junkyard";
+import { BADGES, BADGE_TIERS, BAND_COLORS, GEAR_BANDS, LEVEL_BANDS, badgeSteps, badgeTier, gearBand, levelBand, placeBand, topShare } from "../../config/progress";
 import { LOW_IS_BEST, type RideStats } from "../../config/rating";
 import { copy } from "../../data/copy";
-import { picSrc, type RiderProfile } from "../../lib/riders";
+import { picSrc, standing, type RiderProfile } from "../../lib/riders";
+import { LevelMark, Medal, Rk, tierColor } from "./Medal";
 import { placeOf, WorthBadge } from "./Rating";
 import "../../styles/profile.css";
 
 const c = copy.ranking.profile;
 const num = (n: number) => Math.round(n).toLocaleString("en-US");
-/** The color of a badge tier, 1 to 5. */
-export const tierColor = (tier: number): string => TIERS.find((t) => t.id === TIER_OF[tier - 1])?.color ?? "#5b6675";
-
 /** One small line drawing per badge, on a 24 by 24 grid. */
 const GLYPH: Record<string, string> = {
   wheelie: "M6 17a3 3 0 1 0 .1 0M16 7a3 3 0 1 0 .1 0M8 18l7-9M4 21h16",
@@ -31,18 +28,20 @@ const GLYPH: Record<string, string> = {
   gear: "M12 8.500a3.5 3.5 0 1 0 .1 0M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.600l2 2M16.4 16.400l2 2M5.6 18.400l2-2M16.4 7.600l2-2",
 };
 
-/** A badge: a shield in its tier's color, with one mark lit for each tier reached. */
+/** One of the game's badges, as a medal in its tier's color. */
 export function BadgeMark({ id, tier, size = 40 }: { id: string; tier: number; size?: number }) {
-  const label = tier ? `${c.badges[id].name}, ${c.tiers[tier - 1]}` : `${c.badges[id].name}, ${c.locked}`;
+  return <Medal glyph={GLYPH[id]} tier={tier} size={size} label={`${c.badges[id].name}, ${tier ? c.tiers[tier - 1] : c.locked}`} />;
+}
+
+/** A stat in the color of its place on the leaderboard, with the top percent it falls in. */
+export function StatValue({ stat, stats, share = true }: { stat: keyof RideStats; stats: RideStats; share?: boolean }) {
+  const at = standing(stat, stats);
+  if (!at) return <>{statText(stat, stats)}</>;
   return (
-    <svg className="badge" viewBox="0 0 48 54" width={size} height={size * 1.125} role="img" aria-label={label} data-tier={tier} style={{ "--tier": tierColor(tier) } as CSSProperties}>
-      <path className="badge-plate" d="M24 2l19 8v18c0 12-9 19-19 24C14 47 5 40 5 28V10z" />
-      <path className="badge-shine" d="M24 2l19 8v7L5 31V10z" />
-      <path className="badge-glyph" d={GLYPH[id]} transform="translate(9.6 8) scale(1.2)" />
-      {Array.from({ length: BADGE_TIERS }, (_, i) => (
-        <circle key={i} className="badge-pip" data-on={i < tier || undefined} cx={14 + i * 5} cy={40.5} r="1.6" />
-      ))}
-    </svg>
+    <span className="stat-v">
+      <Rk at={placeBand(at.place, at.of)}>{statText(stat, stats)}</Rk>
+      {share ? <small>{`${at.place <= 3 ? `#${at.place}, ` : ""}${at.place <= 3 ? c.topLow : c.top}${topShare(at.place, at.of)}%`}</small> : null}
+    </span>
   );
 }
 
@@ -55,11 +54,11 @@ export function BadgeInfo({ id, stats, theirs = false }: { id: string; stats: Ri
       <strong>{c.badges[id].name}</strong>
       <span>{c.badges[id].what}</span>
       <span className="badge-steps">
-        {rule.steps.map((v, i) => (
-          <span key={v} data-on={i < tier || undefined} style={{ "--tier": tierColor(i + 1) } as CSSProperties}>
+        {badgeSteps(rule).map(({ stat, v }, i) => (
+          <span key={i} data-on={i < tier || undefined} style={{ "--tier": tierColor(i + 1) } as CSSProperties}>
             <i aria-hidden="true" />
             {c.tiers[i]}
-            <b>{statText(rule.stat, { ...stats, [rule.stat]: v })}</b>
+            <b>{statText(stat, { ...stats, [stat]: v })}</b>
           </span>
         ))}
       </span>
@@ -126,17 +125,17 @@ export function Badge({ id, stats, size, theirs, children }: { id: string; stats
  */
 export function GearScore({ score, size = "md" }: { score: number; size?: "sm" | "md" | "lg" }) {
   const at = gearBand(score);
-  const from = GEAR_BANDS[at].from;
-  const next = GEAR_BANDS[at + 1]?.from;
-  const name = copy.labs.ride.junk.tiers[GEAR_BANDS[at].rank];
+  const from = GEAR_BANDS[at];
+  const next = GEAR_BANDS[at + 1];
+  const name = c.tiers[at];
   return (
-    <span className={`gs is-${size}`} data-band={at} style={{ "--gs": colorOfRank(GEAR_BANDS[at].rank) } as CSSProperties} title={next ? `${name}. ${c.nextColor}${num(next)}` : name}>
+    <span className={`gs is-${size}`} data-band={at} style={{ "--gs": BAND_COLORS[at] } as CSSProperties} title={next ? `${name}. ${c.nextColor}${num(next)}` : name}>
       <svg viewBox="0 0 40 40" aria-hidden="true">
         <circle className="gs-ring" cx="20" cy="20" r="17.5" pathLength="1" />
         <circle className="gs-fill" cx="20" cy="20" r="17.5" pathLength="1" strokeDasharray={`${next ? (score - from) / (next - from) : 1} 1`} />
         <path className="gs-cog" d={COG} />
       </svg>
-      <b>{num(score)}</b>
+      <Rk at={at}>{num(score)}</Rk>
       <span className="sr-only">{name}</span>
     </span>
   );
@@ -151,23 +150,36 @@ const COG = (() => {
   return `M${teeth.join("L")}ZM24 20a4 4 0 1 0-8 0a4 4 0 1 0 8 0Z`;
 })();
 
-/** The colors gear score climbs through, and where each one starts. */
-export function GearBands({ score }: { score: number }) {
+/** The seven colors, and where each one starts for gear score and level. */
+export function Bands({ p }: { p: Pick<RiderProfile, "gear" | "level"> }) {
   return (
-    <ul className="gs-bands">
-      {GEAR_BANDS.map((b, i) => (
-        <li key={b.rank} data-now={i === gearBand(score) || undefined} style={{ "--gs": colorOfRank(b.rank) } as CSSProperties}>
-          <b>{num(b.from)}+</b> {copy.labs.ride.junk.tiers[b.rank]}
-        </li>
-      ))}
-    </ul>
+    <table className="bands">
+      <thead>
+        <tr>
+          <th scope="col">{c.color}</th>
+          <th scope="col">{c.level}</th>
+          <th scope="col">{c.gear}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {BAND_COLORS.map((_, i) => (
+          <tr key={i}>
+            <th scope="row">
+              <Rk at={i}>{c.tiers[i]}</Rk>
+            </th>
+            <td data-now={levelBand(p.level) === i || undefined}>{LEVEL_BANDS[i]}+</td>
+            <td data-now={gearBand(p.gear) === i || undefined}>{num(GEAR_BANDS[i])}+</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 /** Level and how far into it, as a bar. */
 export function LevelBar({ p }: { p: Pick<RiderProfile, "level" | "into" | "need"> }) {
   return (
-    <div className="lvl">
+    <div className="lvl" data-band={levelBand(p.level)} style={{ "--lv": BAND_COLORS[levelBand(p.level)] } as CSSProperties}>
       <span className="lvl-track" role="progressbar" aria-label={`${c.level} ${p.level}`} aria-valuemin={0} aria-valuemax={p.need || 1} aria-valuenow={p.need ? p.into : 1}>
         <i style={{ transform: `scaleX(${p.need ? p.into / p.need : 1})` }} />
       </span>
@@ -202,16 +214,14 @@ export function Face({ p }: { p: Pick<RiderProfile, "name" | "pic" | "theme"> })
 /** A rider's card. Members' cards have a moving outline and their own backgrounds. */
 export function ProfileCard({ p }: { p: RiderProfile }) {
   const lines: (keyof RideStats)[] = ["topMph", "wheelieFt", "wins", "miles"];
+  const rank = placeOf(p.worth);
   return (
     <div className="pcard" data-theme={p.theme} data-member={p.member || undefined}>
       <div className="pcard-in">
         <div className="pcard-banner" aria-hidden="true" />
         <div className="pcard-head">
           <Face p={p} />
-          <span className="pcard-level">
-            <small>{c.level}</small>
-            <b>{p.level}</b>
-          </span>
+          <LevelMark level={p.level} part={p.need ? p.into / p.need : 1} size={66} />
         </div>
         <p className="pcard-name">
           <strong>{p.name}</strong>
@@ -227,7 +237,9 @@ export function ProfileCard({ p }: { p: RiderProfile }) {
           </div>
           <div>
             <dt>{c.rank}</dt>
-            <dd>#{placeOf(p.worth).place}</dd>
+            <dd>
+              <Rk at={placeBand(rank.place, rank.of)}>#{rank.place}</Rk>
+            </dd>
           </div>
           <div>
             <dt>{c.worth}</dt>
@@ -252,11 +264,12 @@ export function ProfileCard({ p }: { p: RiderProfile }) {
           {lines.map((k) => (
             <div key={k}>
               <dt>{c.stats[k]}</dt>
-              <dd>{statText(k, p.stats)}</dd>
+              <dd>
+                <StatValue stat={k} stats={p.stats} />
+              </dd>
             </div>
           ))}
         </dl>
-        {p.you ? null : <p className="pcard-note">{c.madeUp}</p>}
       </div>
     </div>
   );
@@ -271,7 +284,9 @@ export function RiderName({ p }: { p: RiderProfile }) {
     <span className="rider">
       <CardSpot p={p} className="rider-name">
         <span>{p.name}</span>
-        <i className="rider-level">{p.level}</i>
+        <i className="rider-level" data-band={levelBand(p.level)} style={{ "--tier": BAND_COLORS[levelBand(p.level)] } as CSSProperties}>
+          {p.level}
+        </i>
       </CardSpot>
       {p.worn.map((b) => (
         <Badge key={b.id} id={b.id} stats={p.stats} size={17} theirs={!p.you} />
@@ -355,7 +370,7 @@ export function CardSpot({ p, className, label, children }: { p: RiderProfile; c
   );
 }
 
-type Show = "all" | "open" | "locked";
+export type Show = "all" | "open" | "locked";
 /** How far between the last tier and the next, 0 to 1. Times count down. */
 function towardNext(from: number, to: number, now: number, low: boolean): number {
   if (!now) return 0;
@@ -363,55 +378,66 @@ function towardNext(from: number, to: number, now: number, low: boolean): number
   return Math.max(0, Math.min(1, part));
 }
 
-/** Every badge with its five achievements: which are done, which are locked, and how close the next one is. */
+/** One achievement: its medal, what it is for, how to get the next tier and how close that is. */
+export function MedalCard({ tier, mark, name, what, sub, note, children }: { tier: number; mark: ReactNode; name: string; what: string; sub: string; note: string; children?: ReactNode }) {
+  return (
+    <li data-tier={tier} style={{ "--tier": tierColor(tier) } as CSSProperties}>
+      {mark}
+      <div>
+        <strong>{name}</strong>
+        <em>{sub}</em>
+        <span>{what}</span>
+        {children}
+        <small>{note}</small>
+      </div>
+    </li>
+  );
+}
+
+/** Buttons for all, unlocked and locked, with how many are in each. */
+export function ShowPick({ show, count, onPick, label }: { show: Show; count: Record<Show, number>; onPick: (s: Show) => void; label: string }) {
+  return (
+    <div className="boards-pick" role="group" aria-label={label}>
+      {(["all", "open", "locked"] as const).map((k) => (
+        <button key={k} type="button" aria-pressed={k === show} onClick={() => onPick(k)}>
+          {c.show[k]} {count[k]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Every badge from the game. Seven tiers each, shown as one bar in seven parts. */
 export function BadgeWall({ stats }: { stats: RideStats }) {
   const [show, setShow] = useState<Show>("all");
-  const all = BADGES.map((b) => ({ b, tier: badgeTier(b, stats) }));
+  const all = BADGES.map((b) => ({ b, tier: badgeTier(b, stats), steps: badgeSteps(b) }));
   const open = all.filter((x) => x.tier > 0).length;
-  const count: Record<Show, number> = { all: all.length, open, locked: all.length - open };
   const rows = all.filter((x) => show === "all" || (show === "open") === x.tier > 0);
   return (
     <div className="badge-box">
-      <div className="boards-pick" role="group" aria-label={copy.ranking.badgesTitle}>
-        {(["all", "open", "locked"] as const).map((k) => (
-          <button key={k} type="button" aria-pressed={k === show} onClick={() => setShow(k)}>
-            {c.show[k]} {count[k]}
-          </button>
-        ))}
-        <span>
-          <b>{all.reduce((n, x) => n + x.tier, 0)}</b>
-          {copy.ranking.of}
-          {all.length * BADGE_TIERS} {c.achievements}
-        </span>
-      </div>
+      <ShowPick show={show} count={{ all: all.length, open, locked: all.length - open }} onPick={setShow} label={copy.ranking.badgesTitle} />
       {rows.length ? null : <p className="muted">{show === "open" ? c.noBadges : c.badgeDone}</p>}
       <ul className="badge-wall">
-        {rows.map(({ b, tier }) => {
-          const next = b.steps[tier];
+        {rows.map(({ b, tier, steps }) => {
+          const next = steps[tier];
+          const from = tier && steps[tier - 1].stat === next?.stat ? steps[tier - 1].v : 0;
+          const now = next ? stats[next.stat] : 0;
           return (
-            <li key={b.id} data-tier={tier} style={{ "--tier": tierColor(tier) } as CSSProperties}>
-              <Badge id={b.id} stats={stats} size={52} />
-              <div>
-                <strong>{c.badges[b.id].name}</strong>
-                <em>{tier ? c.tiers[tier - 1] : c.lockedShort}</em>
-                <span>{c.badges[b.id].what}</span>
-                <span className="lvl-track" aria-hidden="true">
-                  <i style={{ transform: `scaleX(${next ? towardNext(tier ? b.steps[tier - 1] : 0, next, stats[b.stat], LOW_IS_BEST.has(b.stat)) : 1})` }} />
-                </span>
-                <small>{next ? `${stats[b.stat] ? `${statText(b.stat, stats)}${c.toNext}` : c.firstNext}${statText(b.stat, { ...stats, [b.stat]: next })}` : `${statText(b.stat, stats)}. ${c.badgeDone}`}</small>
-                <ol>
-                  {b.steps.map((v, i) => (
-                    <li key={v} data-on={i < tier || undefined} style={{ "--tier": tierColor(i + 1) } as CSSProperties}>
-                      <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
-                        <path d={i < tier ? "M2 6.5l2.5 2.5L10 3" : "M3 5.5h6v5H3zM4.2 5.5V4a1.8 1.8 0 0 1 3.6 0v1.5"} />
-                      </svg>
-                      {statText(b.stat, { ...stats, [b.stat]: v })}
-                      <span className="sr-only">{i < tier ? c.done : c.lockedShort}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </li>
+            <MedalCard
+              key={b.id}
+              tier={tier}
+              mark={<Badge id={b.id} stats={stats} size={58} />}
+              name={c.badges[b.id].name}
+              what={c.badges[b.id].what}
+              sub={tier ? c.tiers[tier - 1] : c.lockedShort}
+              note={next ? `${now ? `${statText(next.stat, stats)}${c.toNext}` : c.firstNext}${statText(next.stat, { ...stats, [next.stat]: next.v })}` : `${statText(steps[tier - 1].stat, stats)}. ${c.badgeDone}`}
+            >
+              <span className="tier-bar" role="img" aria-label={`${tier}${copy.ranking.of}${BADGE_TIERS}`}>
+                {steps.map((_, i) => (
+                  <i key={i} style={{ "--tier": tierColor(i + 1), "--p": i < tier ? 1 : i === tier && next ? towardNext(from, next.v, now, LOW_IS_BEST.has(next.stat)) : 0 } as CSSProperties} />
+                ))}
+              </span>
+            </MedalCard>
           );
         })}
       </ul>

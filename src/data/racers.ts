@@ -11,7 +11,7 @@ export interface Racer {
   worth: number;
 }
 
-export const racers: Racer[] = [
+const known: Racer[] = [
   { name: "xShadowFang", time: 48.21, worth: 1284500 },
   { name: "GhostPepper99", time: 52.64, worth: 412300 },
   { name: "FrostByte_", time: 57.18, worth: 186900 },
@@ -65,6 +65,28 @@ export const racers: Racer[] = [
   { name: "noobmaster_jr", time: 206.92, worth: 60 },
   { name: "Player_8841", time: 201.32, worth: 25 },
 ];
+
+/** A hundred more, whose numbers are worked out from where they come in this list. */
+const more = (
+  "AceOfSpudz AfkInSpace AlmondMilkd angrytoaster AquaPhantom astro_benny BackspaceBen BagelBandit BeanWizard BigTimeLag bl1zzardbri BlinkTwiceBro " +
+  "blueberry_kai BoomerangBo bot_whisperer BrainLagBrady ByteMeBella CactusJuiced captain_nap CerealKillah ChaosNugget chilltoadd CloudNineCam " +
+  "CouchCommander cr1tical_miss CrumbCollector CyberSloth DawnBreaker_ derpy_dolphin DinoNuggies4 DizzyComet DoubleTapDre DuskWalker77 EchoFalcon " +
+  "EggrollElite ElectricMoth_ FinalBossFinn FluffyMenace fr0stbitten_ FunkyFerret GalaxyBrainGus GhostedAgain GravyTrain88 grumpy_gecko HadesHotline " +
+  "HexedHollow HyperNovaH icedlattelexi InfiniteIzzy JadeViper_ jellybean_jin JoltCrow KarmaKraken KiwiKnockout lazylemur_ LobbyLegendLee LowPingLuna " +
+  "LunarLynx_ MagicMuffin maple_mayhem MeteorMax MilkshakeMel MuteCityMo NachoAverage NeonNarwhal ninja_nugget NullPointerNat OctoPunch oops_all_crits " +
+  "OverTimeOz PancakePilot ParadoxPaz pickle_rickety PlasmaPug PogoPenguin QuantumQuokka QuietStorm_ RainbowRiot RetroRaptor RocketRamen RogueBiscuit " +
+  "sadtrombone SirNapsALot SkyboundSol SnackAttackz SonicSnail SourPatchSam SpicyRamenz StaticShade sudden_lee_afk SushiSamuri TacoTornado ThunderBunn " +
+  "tiltedtoby TurboTurnip UltraVioletV VelvetViper WanderingWok WiFiWarlock YetiSpaghetti"
+).split(" ");
+const spread = (i: number, by: number) => (i * by) % 1;
+/** Everyone, highest net worth first. */
+export const racers: Racer[] = [
+  ...known,
+  ...more.map((name, i) => {
+    const up = spread(i + 1, 0.6180339887);
+    return { name, worth: Math.round(30 * 2600 ** up), time: Math.round((214 - 78 * up + 24 * (spread(i + 1, 0.7548776662) - 0.5)) * 100) / 100 };
+  }),
+].sort((a, b) => b.worth - a.worth);
 
 /** The quickest five on the circuit. Everyone else is worked out from their dirt time, and just as made up. */
 const CIRCUIT_ACES: Record<string, number> = { Vortexx: 62.37, NightOwl404: 66.08, CrimsonAce: 71.91, IronDuckling: 78.44, MochiTheCat: 88.15 };

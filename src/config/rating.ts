@@ -63,6 +63,7 @@ export const BANDS = [
   { from: 1000, color: "#5a9dff" },
   { from: 10000, color: "#b277ff" },
   { from: 100000, color: "#ffd02e" },
-  { from: 1000000, color: "#ff7a45" },
+  { from: 1000000, color: "#ff3b6b" },
+  { from: 10000000, color: "#e8ecf5" },
 ] as const;
 export const levelOf = (worth: number) => BANDS.filter((b) => worth >= b.from).length - 1;

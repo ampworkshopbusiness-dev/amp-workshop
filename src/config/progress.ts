@@ -1,5 +1,5 @@
 import { itemValue } from "./coins";
-import type { Rank, Tier } from "./junkyard";
+import { MYTHIC_COLOR, TIERS } from "./junkyard";
 import { LOW_IS_BEST, type RideStats } from "./rating";
 
 /**
@@ -8,50 +8,63 @@ import { LOW_IS_BEST, type RideStats } from "./rating";
  * EXP is never stored. It is added up from things that only ever grow (what has been unlocked, the
  * best gear score, goals, races, badges), so it can't be lost, spent or handed out twice.
  */
-export const BADGE_TIERS = 5;
-/** What each badge tier is colored: the same five rarities as everything else. */
-export const TIER_OF: Tier[] = ["common", "uncommon", "rare", "epic", "legendary"];
+/**
+ * One ladder of seven colors for everything a rider can climb: the five rarities, red for extremely
+ * hard, and black with a rainbow for as far as it goes. A band is a place on it, 0 to 6.
+ */
+export const BAND_COLORS: string[] = [...TIERS.map((t) => t.color), MYTHIC_COLOR, "#e8ecf5"];
+const bandOf = (froms: readonly number[], n: number): number => froms.reduce((at, from, i) => (n >= from ? i : at), 0);
 
+export const BADGE_TIERS = 7;
 export interface BadgeRule {
   id: string;
   stat: keyof RideStats;
-  /** What each of the five tiers takes. Times count down. */
-  steps: [number, number, number, number, number];
+  /** What each tier takes. Times count down. */
+  steps: number[];
+  /** Where a stat runs out before the tiers do, the last ones are measured on another. */
+  then?: { stat: keyof RideStats; steps: number[] };
 }
+/* The last tier is as far as the game goes, or close to it: scripts/ride/check_progress.ts and
+   check_course.ts work out what the best builds can do. */
 export const BADGES: BadgeRule[] = [
-  { id: "wheelie", stat: "wheelieFt", steps: [150, 400, 1000, 2500, 6000] },
-  { id: "stoppie", stat: "stoppieFt", steps: [30, 80, 160, 300, 500] },
-  { id: "sparks", stat: "scrapeFt", steps: [50, 150, 400, 1000, 2500] },
-  { id: "air", stat: "airS", steps: [1, 1.6, 2.3, 3.2, 4.5] },
-  { id: "speed", stat: "topMph", steps: [35, 60, 90, 130, 180] },
-  { id: "dirt", stat: "lapS", steps: [150, 110, 85, 65, 52] },
-  { id: "circuit", stat: "circuitS", steps: [150, 110, 85, 72, 62] },
-  { id: "strip", stat: "dragS", steps: [32, 22, 16, 11, 8] },
-  { id: "climb", stat: "climbPct", steps: [10, 25, 50, 75, 100] },
-  { id: "wins", stat: "wins", steps: [1, 5, 15, 40, 100] },
-  { id: "miles", stat: "miles", steps: [5, 25, 100, 300, 1000] },
-  { id: "daily", stat: "dailies", steps: [3, 10, 30, 75, 150] },
-  { id: "courier", stat: "jobs", steps: [3, 15, 50, 150, 400] },
-  { id: "scrap", stat: "parts", steps: [3, 15, 50, 150, 400] },
-  { id: "gear", stat: "gear", steps: [500, 900, 1400, 2100, 3000] },
+  { id: "wheelie", stat: "wheelieFt", steps: [150, 400, 1000, 2500, 6000, 10000, 20000] },
+  { id: "stoppie", stat: "stoppieFt", steps: [30, 80, 160, 300, 420, 560, 700] },
+  { id: "sparks", stat: "scrapeFt", steps: [50, 150, 400, 1000, 2500, 5000, 10000] },
+  { id: "air", stat: "airS", steps: [1, 1.6, 2.3, 3, 3.8, 4.5, 5.2] },
+  { id: "speed", stat: "topMph", steps: [35, 60, 90, 120, 150, 180, 220] },
+  { id: "dirt", stat: "lapS", steps: [150, 110, 85, 65, 54, 50, 48.2] },
+  { id: "circuit", stat: "circuitS", steps: [150, 110, 88, 78, 71, 66, 62.3] },
+  { id: "strip", stat: "dragS", steps: [32, 22, 16, 13, 11.5, 10.2, 9.6] },
+  { id: "climb", stat: "climbPct", steps: [10, 25, 50, 75, 100], then: { stat: "climbS", steps: [900, 760] } },
+  { id: "wins", stat: "wins", steps: [1, 5, 15, 40, 100, 250, 500] },
+  { id: "miles", stat: "miles", steps: [5, 25, 100, 300, 1000, 2500, 5000] },
+  { id: "daily", stat: "dailies", steps: [3, 10, 30, 75, 150, 300, 500] },
+  { id: "courier", stat: "jobs", steps: [3, 15, 50, 150, 400, 1000, 2000] },
+  { id: "scrap", stat: "parts", steps: [3, 15, 50, 150, 400, 1000, 2000] },
+  { id: "gear", stat: "gear", steps: [500, 900, 1400, 2100, 2700, 3000, 3500] },
 ];
-/** Tier reached, 0 for none yet and 5 for the last. */
+/** Every tier of a badge, with the stat it is measured on. */
+export const badgeSteps = (b: BadgeRule): { stat: keyof RideStats; v: number }[] => [...b.steps.map((v) => ({ stat: b.stat, v })), ...(b.then?.steps ?? []).map((v) => ({ stat: b.then!.stat, v }))];
+/** Tier reached, 0 for none yet and 7 for the last. */
 export function badgeTier(b: BadgeRule, stats: RideStats): number {
-  const now = stats[b.stat];
-  if (!now) return 0;
-  return b.steps.filter((s) => (LOW_IS_BEST.has(b.stat) ? now <= s : now >= s)).length;
+  const miss = badgeSteps(b).findIndex(({ stat, v }) => !stats[stat] || (LOW_IS_BEST.has(stat) ? stats[stat] > v : stats[stat] < v));
+  return miss < 0 ? BADGE_TIERS : miss;
 }
-
-/** Gear score bands: the number takes on the next rarity color each time it passes one. */
-export const GEAR_BANDS: { from: number; rank: Rank }[] = [
-  { from: 0, rank: "common" },
-  { from: 500, rank: "uncommon" },
-  { from: 1000, rank: "rare" },
-  { from: 1600, rank: "epic" },
-  { from: 2300, rank: "legendary" },
-  { from: 3000, rank: "mythic" },
-];
-export const gearBand = (score: number): number => GEAR_BANDS.reduce((at, b, i) => (score >= b.from ? i : at), 0);
+/** Where each color starts: gear score, level, and place on the board. */
+export const GEAR_BANDS = [0, 500, 1000, 1600, 2300, 3000, 3500];
+export const gearBand = (score: number): number => bandOf(GEAR_BANDS, score);
+export const LEVEL_BANDS = [1, 10, 20, 35, 50, 70, 90];
+export const levelBand = (level: number): number => bandOf(LEVEL_BANDS, level);
+/** The podium has its own metals, on every board. */
+export const METALS: Record<string, string> = { gold: "#ffcf4a", silver: "#d6dee9", bronze: "#e0935a" };
+export type Band = number | "gold" | "silver" | "bronze";
+/** The color of a place on a board: a metal for the first three, then by the share of riders it is ahead of. */
+export function placeBand(place: number, of: number): Band {
+  if (place <= 3) return (["gold", "silver", "bronze"] as const)[place - 1];
+  return [75, 50, 25, 10, 5].filter((top) => topShare(place, of) <= top).length;
+}
+/** "Top this many percent", 1 at best. */
+export const topShare = (place: number, of: number): number => Math.max(1, Math.ceil((place / of) * 100));
 
 /** EXP for each thing that gives it. */
 export const EXP = {
