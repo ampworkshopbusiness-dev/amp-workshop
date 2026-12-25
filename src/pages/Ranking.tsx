@@ -1,3 +1,4 @@
+import { CornerTabs } from "../components/ui/CornerTabs";
 import { useEffect, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { StatBoards } from "../components/ui/Boards";
@@ -40,6 +41,7 @@ export function Ranking() {
   ];
   return (
     <div className="page ranking">
+      <CornerTabs />
       <h1 className="t-page">{c.h1}</h1>
       <PlayerHub />
       <section className="ranking-you" style={{ "--band": BANDS[level].color } as CSSProperties}>
