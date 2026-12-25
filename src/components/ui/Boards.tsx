@@ -11,7 +11,7 @@ import { BoardList, WorthBadge } from "./Rating";
 export type BoardId = "worth" | "level" | keyof RideStats;
 /** The boards on offer, a few to a group. */
 const GROUPS: { id: string; boards: BoardId[] }[] = [
-  { id: "all", boards: ["worth", "level", "gear", "miles"] },
+  { id: "all", boards: ["worth", "level", "gear", "topMph", "wheelieFt", "stoppieFt", "scrapeFt", "airS", "wins", "miles", "lapS", "circuitS", "dragS", "climbPct"] },
   { id: "tricks", boards: ["wheelieFt", "stoppieFt", "scrapeFt", "airS", "topMph"] },
   { id: "races", boards: ["lapS", "circuitS", "dragS", "climbPct", "wins"] },
 ];
@@ -56,6 +56,7 @@ export function StatBoard({ id, top }: { id: BoardId; top?: number }) {
 
 /** Every board: a group, then which one, then the top five and this rider. */
 export function StatBoards() {
+  const me = useMyProfile();
   const [group, setGroup] = useState(GROUPS[0]);
   const [id, setId] = useState<BoardId>("worth");
   return (
@@ -84,6 +85,16 @@ export function StatBoards() {
           ))}
         </select>
       </div>
+      <dl className="boards-mine">
+        {(["topMph", "wheelieFt", "wins", "miles"] as const).map((k) => (
+          <div key={k}>
+            <dt>{copy.ranking.profile.stats[k]}</dt>
+            <dd>
+              <StatValue stat={k} stats={me.stats} />
+            </dd>
+          </div>
+        ))}
+      </dl>
       <StatBoard id={id} />
     </div>
   );

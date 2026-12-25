@@ -371,3 +371,17 @@
 /* Room for a three-digit place. */
 .ride-board.worth-board ol > li { grid-template-columns: 40px minmax(0, 1fr) auto; }
 @media (max-width: 560px) { .ride-board.worth-board ol > li > b.worth i { display: none; } }
+
+/* ---- the top three ranks: gold glint, fire, rainbow. First in the list is the highest. */
+.boards-mine { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 20px; margin: 14px 0; }
+.boards-mine dt { color: var(--muted); font-size: 13px; }
+.boards-mine dd { margin: 0; }
+.ranking-ladder li:nth-child(-n+3) { margin: 4px 0; padding: 0 12px; border: 2px solid transparent; border-radius: 12px; background: linear-gradient(#0a0e16, #0a0e16) padding-box, var(--edge) 0 0 / 200% 100% border-box; animation: rank-edge 4s linear infinite; }
+.ranking-ladder li:nth-child(1), .worth[data-level="6"] { --edge: linear-gradient(90deg, #ff3b6b, #ffb02e, #3ddc84, #22d3ff, #a06bff, #ff3b6b); }
+.ranking-ladder li:nth-child(2), .worth[data-level="5"] { --edge: linear-gradient(90deg, #ff2a00, #ff8a00, #ffd23c, #ff5a00, #d81400, #ff2a00); }
+.ranking-ladder li:nth-child(3), .worth[data-level="4"] { --edge: linear-gradient(90deg, #a87412, #ffcf4a 40%, #fff8dc 50%, #ffcf4a 60%, #a87412); }
+.ranking-ladder li:nth-child(2) { box-shadow: 0 0 16px rgb(255 90 0 / 0.5); animation-duration: 1.8s; }
+.worth:is([data-level="4"], [data-level="5"], [data-level="6"]) > i { border: 1.5px solid transparent; box-shadow: none; background: linear-gradient(#0a0e16, #0a0e16) padding-box, var(--edge) 0 0 / 200% 100% border-box; animation: rank-edge 3s linear infinite; }
+@keyframes rank-edge { to { background-position: 0 0, -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ranking-ladder li, .worth > i { animation: none !important; } }
+[data-motion="off"] :is(.ranking-ladder li, .worth > i) { animation: none !important; }
