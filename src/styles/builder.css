@@ -52,3 +52,13 @@
 .door .door-text .bp-door-live { display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: none; }
 .bp-door-live b { color: #fff; }
 @media (max-width: 820px) { .bp-have { gap: 12px; font-size: 15px; } }
+.bp-reveal { position: absolute; left: 0; right: min(34%, 440px); bottom: clamp(20px, 6vh, 64px); display: grid; justify-items: center; pointer-events: none; text-align: center; }
+.bp-reveal i { position: fixed; inset: 0; background: #fff; opacity: 0; animation: bp-flash 900ms ease-out; }
+.bp-reveal span { color: #ffd0dc; font-size: 20px; font-weight: 600; animation: bp-rise 700ms 260ms backwards cubic-bezier(0.2, 0.9, 0.2, 1); }
+.bp-reveal b { font-family: var(--font-head); font-size: clamp(56px, 8vw, 116px); line-height: 0.95; color: #fff; text-shadow: 0 0 34px var(--hue), 0 0 90px var(--hue); animation: bp-slam 620ms backwards cubic-bezier(0.2, 0.9, 0.2, 1); }
+@keyframes bp-flash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+@keyframes bp-slam { 0% { opacity: 0; transform: scale(2.2); filter: blur(12px); } }
+@keyframes bp-rise { 0% { opacity: 0; transform: translateY(16px); } }
+@media (max-width: 820px) { .bp-reveal { right: 0; bottom: 14px; } .bp-reveal b { font-size: 46px; } .bp-reveal span { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .bp-reveal * { animation: none; } }
+html[data-motion="off"] .bp-reveal * { animation: none; }

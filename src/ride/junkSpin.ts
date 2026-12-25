@@ -232,6 +232,7 @@ export function createJunkSpin(T: Three, sounds: SpinSounds, calm: boolean) {
   };
 
   let phase: SpinPhase = "idle";
+  let rush = 1;
   let t = 0;
   let prize: Prize | null = null;
   let ring = 0;
@@ -271,7 +272,12 @@ export function createJunkSpin(T: Three, sounds: SpinSounds, calm: boolean) {
     get prize() {
       return prize;
     },
+    /** Each tap runs the show quicker, up to six times. What it lands on was settled before it began. */
+    hurry() {
+      rush = Math.min(6, rush + 1.5);
+    },
     start(p: Prize) {
+      rush = 1;
       prize = p;
       ring = 0;
       lastTick = 0;
@@ -297,6 +303,7 @@ export function createJunkSpin(T: Three, sounds: SpinSounds, calm: boolean) {
     /** Moves everything on by `dt` seconds. `aspect` is the canvas's width over its height. */
     step(dt: number, aspect: number) {
       if (phase === "idle" || !prize) return;
+      if (phase !== "show") dt *= rush;
       t += dt;
       const rank = RANK[prize.tier];
       /* A phone held upright sees a narrow slice, so it stands further back. */

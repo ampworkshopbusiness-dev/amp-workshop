@@ -147,6 +147,7 @@ import { DRAG_GEAR, LONG_RACE } from "../config/blueprints";
 import { beatBoss, bossBeaten, bossOf, earnPrints, streakPrints } from "../lib/blueprints";
 import { gearScore } from "../lib/gear";
 import { progressNow } from "../lib/progress";
+import { GearScore } from "../components/ui/Profile";
 import { WorthBadge, useNetWorth } from "../components/ui/Rating";
 import { claimHeld, earnCoins, holdPrizes, keepPrize, loseCoins, payRecharge, useWallet, walletNow } from "../lib/wallet";
 import type { Material as Stuff } from "./impactAudio";
@@ -338,6 +339,8 @@ function accentColor(): number {
 
 /* ------------------------------------------------------------------ hud */
 
+/** Losing to the boss is second of two, so it rolls like fourth in a full race. */
+const lootPlace = (place: number, duel: boolean) => (duel && place > 1 ? 4 : place);
 interface DragResult {
   time: number;
   trapMph: number;
@@ -485,7 +488,7 @@ function Ride({
     setLaps(n);
     restartRef.current = true;
   };
-  const [course, setCourse] = useState<{ count: number; gate: number; lap: number; laps: number; result: { time: number; best: number; record: boolean; place: number; laps: number } | null }>({
+  const [course, setCourse] = useState<{ count: number; gate: number; lap: number; laps: number; result: { time: number; best: number; record: boolean; place: number; laps: number; duel: boolean } | null }>({
     count: 3,
     gate: 0,
     lap: 0,
@@ -720,6 +723,8 @@ function Ride({
   /** A finished race is worth one roll, at the odds for where you came. It waits for the button. */
   const [loot, setLoot] = useState(false);
   /** Blueprints the ride just finished paid, for the finish card. */
+  /** Who is in the other lane of the drag strip. */
+  const [foeTag, setFoeTag] = useState<{ name: string; gear: number } | null>(null);
   const [paidPrints, setPaidPrints] = useState("");
   const printsLine = paidPrints ? <p className="ride-prints">{paidPrints}</p> : null;
   /** One roll, and sometimes a second one: each level adds a percent to the chance. */
@@ -2177,7 +2182,7 @@ function Ride({
           }
           if (run.phase === "run") {
             const now = 1 + rivals.filter((q) => q.s > spot.s).length;
-            if (placeRef.current && (now !== place || !placeRef.current.textContent)) placeRef.current.textContent = `${now}/${RIVALS + 1}`;
+            if (placeRef.current && (now !== place || !placeRef.current.textContent)) placeRef.current.textContent = `${now}/${rivals.length + 1}`;
             place = now;
           }
         }
@@ -2247,8 +2252,8 @@ function Ride({
           if (recordingRef.current) reel?.finish();
           listMoments();
           spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill());
-          giveLootRef.current(place, run.laps);
-          setCourse((c) => ({ ...c, gate: track.GATES.length, result: { time: run.time, best: best?.time ?? lap.time, record: lapRecord, place, laps: run.laps } }));
+          giveLootRef.current(lootPlace(place, rivals.length === 1), run.laps);
+          setCourse((c) => ({ ...c, gate: track.GATES.length, result: { time: run.time, best: best?.time ?? lap.time, record: lapRecord, place, laps: run.laps, duel: rivals.length === 1 } }));
         }
       };
       courseWorld?.setNextGate(0);
@@ -2279,11 +2284,12 @@ function Ride({
         if (clockRef.current) clockRef.current.textContent = clockOf(0);
         setSandboxOpen(false);
         setDrag({ phase: "count", count: 3, result: null });
+        setFoeTag(foe ? { name: foeBoss ? bossName : words.dragFoe, gear: foeGear(foe.topMph) } : null);
         if (foeBoss) showToast(`${bossName}${bossWords.hereDrag}`);
-        else if (foe) showToast(`${words.dragRivalBefore}${words.dragGear} ${foeGear(foe.topMph).toLocaleString("en-US")}`);
       };
       /* Back to the line with no clock, no opponent and the controls live. */
       const freeDrag = () => {
+        setFoeTag(null);
         raceOpened = true;
         strip = Drag.newDragRun(strip.meters);
         foe = null;
@@ -4742,7 +4748,7 @@ function Ride({
                     <>
                       {" "}
                       {words.dragFoeBefore}
-                      {words.dragGear} {foeGear(drag.result.rival.topMph).toLocaleString("en-US")}{" "}
+                      <GearScore score={foeGear(drag.result.rival.topMph)} size="sm" />.{" "}
                       {drag.result.rival.time === null ? words.dragFoeOut : `${words.dragFoeTime}${clockOf(drag.result.rival.time)}.`}
                     </>
                   ) : null}
@@ -4799,9 +4805,16 @@ function Ride({
                 <h2>{course.result.record ? (course.result.laps > 1 ? words.recordLap : words.recordTitle) : words.resultTitle}</h2>
                 <p className="ride-result-time">{clockOf(course.result.time)}</p>
                 <p>
-                  {words.finishedBefore}
-                  <b>{words.places[course.result.place - 1]}</b>
-                  {words.finishedAfter} {words.bestBefore}
+                  {course.result.duel ? (
+                    course.result.place === 1 ? bossWords.beat : bossWords.lost
+                  ) : (
+                    <>
+                      {words.finishedBefore}
+                      <b>{words.places[course.result.place - 1]}</b>
+                      {words.finishedAfter}
+                    </>
+                  )}{" "}
+                  {words.bestBefore}
                   {clockOf(course.result.best)}.
                 </p>
                 {watch}
@@ -4810,7 +4823,7 @@ function Ride({
                 {loot && !spin ? (
                   <button type="button" className="ride-btn ride-loot" onClick={openLoot}>
                     <b>{words.junk.lootCta}</b>
-                    <span>{`${words.junk.lootBefore}${words.places[course.result.place - 1]}${words.junk.lootAfter}${course.result.laps > 1 ? `${words.junk.lootLaps}${course.result.laps}${words.junk.lootLapsAfter}` : ""}`}</span>
+                    <span>{`${words.junk.lootBefore}${words.places[lootPlace(course.result.place, course.result.duel) - 1]}${words.junk.lootAfter}${course.result.laps > 1 ? `${words.junk.lootLaps}${course.result.laps}${words.junk.lootLapsAfter}` : ""}`}</span>
                   </button>
                 ) : null}
                 <LapSelect value={laps} onPick={pickLaps} />
@@ -4859,6 +4872,12 @@ function Ride({
               </button>
             </div>
           )}
+          {foeTag && isDrag && !drag.result && (drag.phase === "count" || drag.phase === "run") ? (
+            <div className="ride-foe">
+              <span>{foeTag.name}</span>
+              <GearScore score={foeTag.gear} />
+            </div>
+          ) : null}
           {toast && (
             <div className="ride-toast" role="status">
               {toast}
@@ -4940,6 +4959,7 @@ function Ride({
               left={spin.left}
               odds={spin.odds}
               onSkip={() => spinRef.current?.skip()}
+              onHurry={() => spinRef.current?.hurry()}
               onKeep={() => spin.prize && settle(spin.prize, true)}
               onSalvage={() => spin.prize && settle(spin.prize, false)}
             />

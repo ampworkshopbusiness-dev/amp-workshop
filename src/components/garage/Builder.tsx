@@ -9,6 +9,7 @@ import { BUILD_DEFAULTS } from "../../lib/buildModel";
 import { fx } from "../../lib/fx";
 import { useRideStats } from "../../lib/rideStats";
 import { ownsPart, useWallet, type Wallet } from "../../lib/wallet";
+import { FIRST, FLASH, LAST } from "../diorama/buildTimes";
 import { Diorama } from "../diorama/Diorama";
 import { prefersStill } from "../labs/webgl";
 import { Rarity } from "../ui/Rarity";
@@ -87,6 +88,8 @@ export function Builder() {
   useBadgePay();
   /** Just put together, so the stage shows it happening. */
   const [fresh, setFresh] = useState("");
+  /** The flash has gone off, so it can be called built. */
+  const [shown, setShown] = useState(false);
   const lot = aimOf(prints, wallet);
   const owned = ownsPart(wallet, lot.part);
   const text = lotText(lot);
@@ -101,18 +104,28 @@ export function Builder() {
     document.documentElement.classList.add("in-garage");
     return () => document.documentElement.classList.remove("in-garage");
   }, []);
-  /* One clunk per wave of pieces, for as long as they fly in. */
+  /* Clunks that come quicker and quicker, then the big one. */
   useEffect(() => {
     if (!fresh) return;
-    const ids = [350, 900, 1450, 2000, 2550].map((ms) => window.setTimeout(() => fx("partOn"), ms));
+    if (prefersStill()) return setShown(true);
+    const ids = Array.from({ length: 11 }, (_, i) => window.setTimeout(() => fx(i % 3 === 2 ? "torque" : "partOn"), (FIRST + (LAST - FIRST) * Math.sqrt(i / 10)) * 1000));
+    ids.push(
+      window.setTimeout(() => {
+        setShown(true);
+        fx("thud");
+        fx("good");
+      }, FLASH * 1000),
+    );
     return () => ids.forEach((id) => window.clearTimeout(id));
   }, [fresh]);
 
   const build = () => {
     if (!buildPart(lot)) return;
     aimAt(lot.part);
+    setShown(false);
     setFresh(lot.id);
   };
+  const busy = fresh === lot.id && !shown;
   const missing = [needPrints ? `${needPrints}${a.shortPrints}` : "", needCoins ? `${n(needCoins)}${a.shortCoins}` : ""].filter(Boolean).join(a.shortAnd);
 
   return (
@@ -120,6 +133,13 @@ export function Builder() {
       <h1 className="sr-only">{a.title}</h1>
       <div className="bp-stage">
         {prints.live ? <Diorama kind="builder" item={fresh === lot.id && !prefersStill() ? `${lot.id}~build` : stageOf(lot, prints.have, owned)} choices={BUILD_DEFAULTS} label={`${text.name}. ${copy.labs.doors.look}`} /> : null}
+        {fresh === lot.id && shown ? (
+          <div className="bp-reveal" aria-hidden="true">
+            <i />
+            <span>{a.yours}</span>
+            <b>{text.name}</b>
+          </div>
+        ) : null}
       </div>
       <header className="gar-top">
         <Link to="/labs" className="gar-exit">
@@ -154,11 +174,13 @@ export function Builder() {
         {owned ? (
           <>
             <p className="bp-note" role="status">
-              {fresh === lot.id ? a.built : a.owned}
+              {busy ? a.building : fresh === lot.id ? a.built : a.owned}
             </p>
-            <Link className="bp-go" to="/labs?lab=build">
-              {a.toGarage}
-            </Link>
+            {busy ? null : (
+              <Link className="bp-go" to="/labs?lab=build">
+                {a.toGarage}
+              </Link>
+            )}
           </>
         ) : (
           <>

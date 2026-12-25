@@ -1,12 +1,17 @@
 /** The builder stage: one mythic part turning on a lit plinth. What is not built yet shows as a blueprint. */
 import type * as THREE from "three";
 import { mythicControllers, mythicMotors, mythicPacks } from "../../data/mythics";
+import { FIRST, FLASH, LAST } from "./buildTimes";
 import type { Diorama } from "./scenes";
 
 type Three = typeof import("three");
 const RED = 0xff3b6b;
+const ease = (v: number) => {
+  const x = Math.min(1, Math.max(0, v));
+  return x * x * (3 - 2 * x);
+};
 
-/** `item` is a part id, then what to show: nothing for the finished part, `~40` for 40% built, `~build` to put it together. */
+/** `item` is a part id, then what to show: nothing for the finished part, `~40` for 40% of its blueprints, `~build` to put it together. */
 export function createBuilder(T: Three, item: string): Diorama {
   const [id, mode = ""] = item.split("~");
   const scene = new T.Scene();
@@ -132,14 +137,51 @@ export function createBuilder(T: Three, item: string): Diorama {
     for (let i = 0; i < 6; i++) add(box(0.05, 0.02, 0.012), glow, -0.2 + i * 0.08, 0.06, 0.258, part);
   }
 
-  /* ---- how much of it is real yet */
+  /* ---- a glowing outline until it is built, brighter with every blueprint */
   const pieces = [...part.children];
-  const plan = own(new T.MeshBasicMaterial({ color: 0x4fb4ff, wireframe: true, transparent: true, opacity: 0.32, depthWrite: false }));
-  if (/^\d+$/.test(mode))
-    pieces.slice(Math.floor((pieces.length * Number(mode)) / 100)).forEach((o) => o.traverse((m) => ((m as THREE.Mesh).isMesh ? ((m as THREE.Mesh).material = plan) : null)));
-  const homes = pieces.map((o) => o.position.clone());
-  const from = pieces.map((_, i) => new T.Vector3(Math.sin(i * 2.4) * 2.6, 1.2 + (i % 5) * 0.35, Math.cos(i * 2.4) * 2.2));
+  const planned = /^\d+$/.test(mode);
   const building = mode === "build";
+  const bright = planned ? 0.1 + Number(mode) * 0.0022 : 0.32;
+  const plan = own(new T.MeshBasicMaterial({ color: 0x1f8bff, wireframe: true, transparent: true, opacity: bright, depthWrite: false }));
+  const asPlan = (o: THREE.Object3D) => o.traverse((m) => ((m as THREE.Mesh).isMesh ? ((m as THREE.Mesh).material = plan) : null));
+  if (planned) pieces.forEach(asPlan);
+  /* While it goes together, the outline of each piece waits until the real one lands on it. */
+  const ghosts = building
+    ? pieces.map((o) => {
+        const g = o.clone();
+        asPlan(g);
+        part.add(g);
+        return g;
+      })
+    : [];
+  const homes = pieces.map((o) => o.position.clone());
+  const turns = pieces.map((o) => o.rotation.clone());
+  const from = pieces.map((_, i) => new T.Vector3(Math.sin(i * 2.4) * 2.6, 1.1 + (i % 5) * 0.4, Math.cos(i * 2.4) * 1.9));
+  const landAt = pieces.map((_, i) => FIRST + (i / Math.max(1, pieces.length - 1)) * (LAST - FIRST));
+  const landed = pieces.map(() => false);
+  /* Sparks off every landing, kept in one buffer. */
+  const SPARKS = 420;
+  const dots = own(new T.BufferGeometry());
+  const at = new Float32Array(SPARKS * 3).fill(-50);
+  const fly = new Float32Array(SPARKS * 4);
+  dots.setAttribute("position", new T.BufferAttribute(at, 3));
+  const sparks = new T.Points(dots, own(new T.PointsMaterial({ color: 0xffc27a, size: 0.035, transparent: true, blending: T.AdditiveBlending, depthWrite: false })));
+  sparks.frustumCulled = false;
+  if (building) scene.add(sparks);
+  let nextSpark = 0;
+  const burst = (p: THREE.Vector3, n: number, power: number) => {
+    for (let k = 0; k < n; k++) {
+      const i = nextSpark++ % SPARKS;
+      at.set([p.x, p.y, p.z], i * 3);
+      const a = Math.random() * Math.PI * 2;
+      const v = power * (0.4 + Math.random());
+      fly.set([Math.cos(a) * v, Math.random() * v * 1.3, Math.sin(a) * v, 0.35 + Math.random() * 0.5], i * 4);
+    }
+  };
+  const spot = new T.Vector3();
+  let jolt = 0;
+  let flashed = false;
+  const wave = add(new T.RingGeometry(0.9, 1, 80).rotateX(-Math.PI / 2), own(new T.MeshBasicMaterial({ color: 0xffd9e4, transparent: true, opacity: 0, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })), 0, 0.37, 0, scene);
 
   /* ---- the hall */
   add(new T.CircleGeometry(9, 48).rotateX(-Math.PI / 2), mat(0x0d0c14, 0.3, 0.62), 0, 0, 0, scene);
@@ -171,24 +213,59 @@ export function createBuilder(T: Three, item: string): Diorama {
     camera,
     film: true,
     step(dt, time, yaw) {
-      part.rotation.y = time * 0.35 - yaw + 0.5;
+      /* A build turns so its good side meets the camera at the flash. */
+      part.rotation.y = building ? (time - FLASH) * 0.3 + 0.35 - yaw : time * 0.35 - yaw + 0.5;
       part.position.y = 1.02 + Math.sin(time * 1.3) * 0.025;
       spin.rotation.z -= dt * 1.4;
+      if (planned) plan.opacity = bright * (mode === "100" ? 0.8 + Math.sin(time * 4) * 0.35 : 1);
       if (building) {
-        /* Every piece flies in, one after the other, and the rim flares when the last one seats. */
         pieces.forEach((o, i) => {
-          const p = Math.min(1, Math.max(0, (time - 0.3 - (i / pieces.length) * 2.1) / 0.5));
+          const p = Math.min(1, Math.max(0, 1 - (landAt[i] - time) / 0.55));
           o.visible = p > 0;
-          o.position.copy(homes[i]).addScaledVector(from[i], (1 - p) ** 3);
+          ghosts[i].visible = p < 1;
+          o.position.copy(homes[i]).addScaledVector(from[i], 1 - p * p * p);
+          if (o !== spin) o.rotation.set(turns[i].x + (1 - p) * 3, turns[i].y + (1 - p) * 4, turns[i].z);
+          if (p < 1 || landed[i]) return;
+          landed[i] = true;
+          jolt = 1;
+          part.localToWorld(spot.copy(homes[i]));
+          burst(spot, 9, 1.5);
         });
-        const flare = Math.max(0, 1 - Math.abs(time - 3.05) * 1.6);
-        left.intensity = 26 + flare * 160;
-        right.intensity = 26 + flare * 160;
+        if (time > FLASH && !flashed) {
+          flashed = true;
+          jolt = 3;
+          burst(part.position, 170, 3.4);
+        }
+        for (let i = 0; i < SPARKS; i++) {
+          if (fly[i * 4 + 3] <= 0) continue;
+          fly[i * 4 + 3] -= dt;
+          fly[i * 4 + 1] -= 4.5 * dt;
+          for (let k = 0; k < 3; k++) at[i * 3 + k] = fly[i * 4 + 3] <= 0 ? -50 : at[i * 3 + k] + fly[i * 4 + k] * dt;
+        }
+        dots.attributes.position.needsUpdate = true;
+        jolt *= Math.exp(-dt * 9);
+        const flare = Math.max(0, 1 - Math.abs(time - FLASH - 0.08) * (time > FLASH ? 1 : 6));
+        left.intensity = 26 + flare * 260 + jolt * 14;
+        right.intensity = 26 + flare * 260;
+        fill.intensity = 2.6 + flare * 7;
+        const out = Math.max(0, time - FLASH);
+        wave.scale.setScalar(1 + out * 5);
+        (wave.material as THREE.MeshBasicMaterial).opacity = out > 0 ? Math.max(0, 0.9 - out * 0.9) : 0;
       }
       rim.scale.setScalar(1 + Math.sin(time * 2.2) * 0.004);
       rings.forEach((r, i) => (r.rotation.y += dt * (i ? -0.3 : 0.42)));
-      camera.position.set(0, 1.5, 4.3);
-      camera.lookAt(0, 0.86, 0);
+      if (building) {
+        /* Creeps in and round while the pieces land, then falls back for the flash. */
+        const near = ease(time / 3.6) * (1 - ease((time - FLASH + 0.35) / 0.8));
+        const r = 4.3 - near * 1.55;
+        const a = near * 0.55;
+        const shake = jolt * 0.012;
+        camera.position.set(Math.sin(a) * r + Math.sin(time * 91) * shake, 1.5 - near * 0.2 + Math.sin(time * 73) * shake, Math.cos(a) * r);
+        camera.lookAt(0, 0.86 + near * 0.14, 0);
+      } else {
+        camera.position.set(0, 1.5, 4.3);
+        camera.lookAt(0, 0.86, 0);
+      }
       return Math.min(1, time * 2.4);
     },
     dispose() {
