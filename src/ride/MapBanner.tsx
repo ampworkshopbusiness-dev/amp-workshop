@@ -5,6 +5,9 @@ import { copy } from "../data/copy";
 import type { BuildChoices } from "../lib/buildModel";
 import { STILL, warmStill } from "./LoadingScreen";
 import type { RideMap } from "./MapPicker";
+
+/** How much skill each map takes, 1 to 5. */
+const STARS: Record<RideMap, number> = { city: 1, drag: 2, course: 3, circuit: 4, mountain: 5 };
 import "../styles/map-banner.css";
 
 const c = copy.labs.ride;
@@ -94,6 +97,11 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
         <div className="mapb-text" key={`${map.id}-text`} aria-live={turning ? "off" : "polite"}>
           <h3>{map.title}</h3>
           <p>{map.body}</p>
+          <p className="mapb-stars" role="img" aria-label={`${copy.labs.ride.difficulty}: ${STARS[map.id]}/5`}>
+            <span>{copy.labs.ride.difficulty}</span>
+            {"★".repeat(STARS[map.id])}
+            <i>{"★".repeat(5 - STARS[map.id])}</i>
+          </p>
           <p className={map.id === "city" ? "mapb-sky is-wet" : "mapb-sky"}>{map.sky}</p>
           {lock ?? (
             <button type="button" className="mapb-go" onClick={ride}>

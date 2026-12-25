@@ -43,6 +43,10 @@ export function Medal({ glyph, tier, size = 44, label }: { glyph: string; tier: 
           <stop className="m-mid" offset="0.8" />
           <stop className="m-hi" offset="1" />
         </linearGradient>
+        <linearGradient id={`${id}h`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" />
+          <stop className="m-pic" offset="1" />
+        </linearGradient>
         <radialGradient id={`${id}f`} cx="0.38" cy="0.28" r="0.9">
           <stop className="m-face" offset="0" />
           <stop className="m-deep" offset="1" />
@@ -74,7 +78,11 @@ export function Medal({ glyph, tier, size = 44, label }: { glyph: string; tier: 
       )}
       <path className="medal-rim" d={EDGE[tier]} fill={`url(#${id}m)`} style={tier === 7 ? { stroke: `url(#${id}r)` } : undefined} />
       <circle className="medal-face" cx="32" cy="50" r="18.5" fill={`url(#${id}f)`} />
-      <path className="medal-glyph" d={glyph} transform="translate(18.2 36.2) scale(1.15)" />
+      <circle className="medal-beads" cx="32" cy="50" r="16.6" />
+      {/* Struck into the metal: a shadow under it, then the raised picture. */}
+      {[0.9, 0].map((down) => (
+        <path key={down} className={`medal-glyph${glyph[0] === "S" ? " is-solid" : ""}${down ? " is-under" : ""}`} d={glyph.replace(/^S/, "")} transform={`translate(19.6 ${37.6 + down}) scale(1.03)`} fill={`url(#${id}h)`} />
+      ))}
       {Array.from({ length: stars }, (_, i) => (
         <path key={i} className="medal-star" d={STAR(32 + (i - (stars - 1) / 2) * 9)} />
       ))}

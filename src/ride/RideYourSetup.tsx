@@ -142,7 +142,7 @@ import { BAG, raceChances, type Laps } from "../config/junkyard";
 import { LapSelect, readLaps } from "./course/LapSelect";
 import { addStat, localStats, noteStats, syncStats } from "../lib/rideStats";
 import { ExpGain } from "../components/ui/PlayerHub";
-import { extraRollChance, racerPace } from "../config/progress";
+import { extraRollChance, foeGear, racerPace } from "../config/progress";
 import { gearScore } from "../lib/gear";
 import { progressNow } from "../lib/progress";
 import { WorthBadge, useNetWorth } from "../components/ui/Rating";
@@ -2229,7 +2229,7 @@ function Ride({
         if (clockRef.current) clockRef.current.textContent = clockOf(0);
         setSandboxOpen(false);
         setDrag({ phase: "count", count: 3, result: null });
-        if (foe) showToast(`${words.dragRivalBefore}${foe.topMph} mph`);
+        if (foe) showToast(`${words.dragRivalBefore}${words.dragGear} ${foeGear(foe.topMph).toLocaleString("en-US")}`);
       };
       /* Back to the line with no clock, no opponent and the controls live. */
       const freeDrag = () => {
@@ -4683,7 +4683,7 @@ function Ride({
                     <>
                       {" "}
                       {words.dragFoeBefore}
-                      {drag.result.rival.topMph} mph{" "}
+                      {words.dragGear} {foeGear(drag.result.rival.topMph).toLocaleString("en-US")}{" "}
                       {drag.result.rival.time === null ? words.dragFoeOut : `${words.dragFoeTime}${clockOf(drag.result.rival.time)}.`}
                     </>
                   ) : null}
