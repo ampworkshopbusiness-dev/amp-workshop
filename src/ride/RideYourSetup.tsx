@@ -112,7 +112,7 @@ import { createRiderFall } from "./riderFall";
 import { BOOST, createExtras } from "./course/extras";
 import { EXTRAS as DIRT_EXTRAS } from "./course/layout";
 import { EXTRAS as CIRCUIT_EXTRAS } from "./circuit/layout";
-import { RIVALS, createRivals, noteRival, playerSpot, readRival, rivalPose, stepRivals } from "./course/rivals";
+import { createRivals, noteRival, playerSpot, readRival, rivalPose, stepRivals } from "./course/rivals";
 import { createGhost } from "./course/ghost";
 import { createGuide, type GuideStep } from "./guide";
 import { createRivalMeshes } from "./course/rivalMeshes";
@@ -2151,7 +2151,13 @@ function Ride({
         if (isClimb) startClimb();
         else respawn();
       };
+      /** Your place out of everyone here: two against the boss, five in a normal race. */
+      const showPlace = (now: number) => {
+        const label = `${now}/${rivals.length + 1}`;
+        if (placeRef.current && placeRef.current.textContent !== label) placeRef.current.textContent = label;
+      };
       const runCourse = (dt: number) => {
+        if (run.phase === "count") showPlace(1);
         if (lineupRef.current) {
           rivalMeshes?.update(rivals, 0);
           markBoss();
@@ -2182,7 +2188,7 @@ function Ride({
           }
           if (run.phase === "run") {
             const now = 1 + rivals.filter((q) => q.s > spot.s).length;
-            if (placeRef.current && (now !== place || !placeRef.current.textContent)) placeRef.current.textContent = `${now}/${rivals.length + 1}`;
+            showPlace(now);
             place = now;
           }
         }
@@ -4556,7 +4562,7 @@ function Ride({
             <div className="ride-clock" role="timer" aria-label={words.clockLabel}>
               <b ref={clockRef}>0.00</b>
               <span className="ride-place">
-                {words.placeLabel} <strong ref={placeRef}>{`1/${RIVALS + 1}`}</strong>
+                {words.placeLabel} <strong ref={placeRef} />
               </span>
               {course.laps > 1 ? (
                 <span>
