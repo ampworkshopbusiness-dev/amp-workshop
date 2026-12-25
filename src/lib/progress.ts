@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { BADGES, WORN, badgeTier, expOf, playerLevel } from "../config/progress";
-import { worthOf } from "../config/rating";
+import { worthOf, type RideStats } from "../config/rating";
 import { copy } from "../data/copy";
 import { deedsNow, expOfDeeds, useDeeds } from "./deeds";
 import { gearScore } from "./gear";
-import { localStats, noteStats, useRideStats } from "./rideStats";
+import { localStats, useRideStats } from "./rideStats";
 import { THEMES, picOk, topBadges, type RiderProfile, type ThemeId } from "./riders";
-import { useSavedBuild } from "./savedBuild";
 import { useWallet, walletNow } from "./wallet";
 
 /** How the rider wants their own card to look. Kept on this device. */
@@ -59,19 +58,21 @@ export const useCard = (): Card =>
     () => PLAIN,
   );
 
-/** The rider's own profile: level, gear score, badges and the card they picked. */
-export function useMyProfile(): RiderProfile {
+/** The rider's bests, with gear score worked out from what they have collected rather than anything saved. */
+export function useMyStats(): RideStats {
   const stats = useRideStats();
   const wallet = useWallet();
+  /* City goals unlock parts too, so a new best can raise it as well. */
+  return useMemo(() => ({ ...stats, gear: gearScore(wallet) }), [stats, wallet]);
+}
+
+/** The rider's own profile: level, gear score, badges and the card they picked. */
+export function useMyProfile(): RiderProfile {
+  const wallet = useWallet();
+  const stats = useMyStats();
   const look = useCard();
   const deeds = useDeeds();
   const { unlocked } = useEntitlement();
-  const build = useSavedBuild().choices;
-  const gear = useMemo(() => gearScore(build), [build]);
-  /* A better bike than before counts from the moment it is built. */
-  useEffect(() => {
-    if (gear > localStats().gear) noteStats({ gear });
-  }, [gear]);
   return useMemo(() => {
     const theme = THEMES.find((t) => t.id === look.theme)!;
     const picked = look.worn.map((id) => ({ id, tier: badgeTier(BADGES.find((b) => b.id === id)!, stats) })).filter((b) => b.tier > 0);
@@ -80,18 +81,18 @@ export function useMyProfile(): RiderProfile {
       you: true,
       worth: worthOf(wallet.earned, wallet.skins),
       stats,
-      gear,
+      gear: stats.gear,
       ...playerLevel(expOf(stats, wallet.skins) + expOfDeeds(deeds)),
       theme: theme.member && !unlocked ? "volt" : theme.id,
       member: unlocked,
       pic: look.pic,
       worn: picked.length ? picked : topBadges(stats).slice(0, WORN),
     };
-  }, [stats, wallet, look, unlocked, gear, deeds]);
+  }, [stats, wallet, look, unlocked, deeds]);
 }
 
 /** EXP and level right now, for the ride loop. */
 export function progressNow(): { exp: number; level: number } {
-  const exp = expOf(localStats(), walletNow().skins) + expOfDeeds(deedsNow());
+  const exp = expOf({ ...localStats(), gear: gearScore(walletNow()) }, walletNow().skins) + expOfDeeds(deedsNow());
   return { exp, level: playerLevel(exp).level };
 }

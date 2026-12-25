@@ -7,14 +7,15 @@ import { pageMeta } from "../config/pages";
 import { BADGES, BADGE_TIERS, badgeTier } from "../config/progress";
 import { copy } from "../data/copy";
 import { deedDone, useDeeds } from "../lib/deeds";
-import { syncStats, useRideStats } from "../lib/rideStats";
+import { useMyStats } from "../lib/progress";
+import { syncStats } from "../lib/rideStats";
 import { useSeo } from "../lib/useSeo";
 
 /** Every medal there is: seven tiers of each badge from the game, and the ones earned around the site. */
 export function Achievements() {
   useSeo(pageMeta("/achievements"));
   const c = copy.ranking.deeds;
-  const stats = useRideStats();
+  const stats = useMyStats();
   const log = useDeeds();
   const [tab, setTab] = useState<"game" | "site">("game");
   useEffect(() => void syncStats(), []);

@@ -41,7 +41,7 @@ export const BADGES: BadgeRule[] = [
   { id: "daily", stat: "dailies", steps: [3, 10, 30, 75, 150, 300, 500] },
   { id: "courier", stat: "jobs", steps: [3, 15, 50, 150, 400, 1000, 2000] },
   { id: "scrap", stat: "parts", steps: [3, 15, 50, 150, 400, 1000, 2000] },
-  { id: "gear", stat: "gear", steps: [500, 900, 1400, 2100, 2700, 3000, 3500] },
+  { id: "gear", stat: "gear", steps: [400, 900, 1600, 2600, 3300, 4000, 5000] },
 ];
 /** Every tier of a badge, with the stat it is measured on. */
 export const badgeSteps = (b: BadgeRule): { stat: keyof RideStats; v: number }[] => [...b.steps.map((v) => ({ stat: b.stat, v })), ...(b.then?.steps ?? []).map((v) => ({ stat: b.then!.stat, v }))];
@@ -51,7 +51,7 @@ export function badgeTier(b: BadgeRule, stats: RideStats): number {
   return miss < 0 ? BADGE_TIERS : miss;
 }
 /** Where each color starts: gear score, level, and place on the board. */
-export const GEAR_BANDS = [0, 500, 1000, 1600, 2300, 3000, 3500];
+export const GEAR_BANDS = [0, 400, 900, 1600, 2600, 4000, 5000];
 export const gearBand = (score: number): number => bandOf(GEAR_BANDS, score);
 export const LEVEL_BANDS = [1, 10, 20, 35, 50, 70, 90];
 export const levelBand = (level: number): number => bandOf(LEVEL_BANDS, level);
@@ -63,6 +63,8 @@ export function placeBand(place: number, of: number): Band {
   if (place <= 3) return (["gold", "silver", "bronze"] as const)[place - 1];
   return [75, 50, 25, 10, 5].filter((top) => topShare(place, of) <= top).length;
 }
+/** Places that show as a number. Below them it is a "top this many percent". */
+export const TOP_PLACES = 5;
 /** "Top this many percent", 1 at best. */
 export const topShare = (place: number, of: number): number => Math.max(1, Math.ceil((place / of) * 100));
 
@@ -102,7 +104,7 @@ export function playerLevel(exp: number): { level: number; into: number; need: n
 
 /** Percent chance that a loot roll comes with a second one. One percent a level, half at most. */
 export const extraRollChance = (level: number): number => Math.min(50, Math.max(0, level - 1));
-/** How hard the computer racers push, 1 = their normal pace. A better bike, by gear score, gets a quicker field. */
-export const racerPace = (gear: number): number => 0.93 + 0.12 * Math.min(1, Math.max(0, gear - 300) / 2000);
+/** How hard the computer racers push, 1 = their normal pace. More hardware collected, by gear score, gets a quicker field. */
+export const racerPace = (gear: number): number => 0.93 + 0.12 * Math.min(1, Math.max(0, gear - 200) / 2800);
 /** How many badges a rider can wear by their name. */
 export const WORN = 3;

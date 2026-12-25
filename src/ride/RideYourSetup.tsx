@@ -146,7 +146,7 @@ import { extraRollChance, racerPace } from "../config/progress";
 import { gearScore } from "../lib/gear";
 import { progressNow } from "../lib/progress";
 import { WorthBadge, useNetWorth } from "../components/ui/Rating";
-import { claimHeld, earnCoins, holdPrizes, keepPrize, loseCoins, payRecharge, useWallet } from "../lib/wallet";
+import { claimHeld, earnCoins, holdPrizes, keepPrize, loseCoins, payRecharge, useWallet, walletNow } from "../lib/wallet";
 import type { Material as Stuff } from "./impactAudio";
 import type { Genre } from "./score";
 import { hasWebGL } from "../lib/webgl";
@@ -1400,8 +1400,6 @@ function Ride({
       let airNow = 0;
       let statClock = 0;
       const bests = { topMph: 0, wheelieFt: 0, airS: 0 };
-      const gearNow = gearScore(choices);
-      noteStats({ gear: gearNow });
       let levelSeen = progressNow().level;
       let milesNew = 0;
       /** Everything measured since the last save, written down together. */
@@ -1411,8 +1409,8 @@ function Ride({
         milesNew = 0;
         keepBests(held);
       };
-      /* Racers are matched to the bike being ridden. */
-      const pace = racerPace(gearNow);
+      /* Racers are matched to the hardware collected so far. */
+      const pace = racerPace(gearScore(walletNow()));
       let spinShown = 0;
       let smashCount = 0;
       let smashAt = -9;

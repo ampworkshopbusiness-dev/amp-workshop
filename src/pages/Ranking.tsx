@@ -9,7 +9,8 @@ import { placeBand } from "../config/progress";
 import { BANDS, levelOf, type RideStats } from "../config/rating";
 import { pageMeta } from "../config/pages";
 import { copy } from "../data/copy";
-import { syncStats, useRideStats } from "../lib/rideStats";
+import { useMyStats } from "../lib/progress";
+import { syncStats } from "../lib/rideStats";
 import { useWallet } from "../lib/wallet";
 import { useSeo } from "../lib/useSeo";
 
@@ -21,7 +22,7 @@ export function Ranking() {
   useSeo(pageMeta("/ranking"));
   const c = copy.ranking;
   const { earned } = useWallet();
-  const stats = useRideStats();
+  const stats = useMyStats();
   useEffect(() => void syncStats(), []);
   const worth = useNetWorth();
   const level = levelOf(worth);
