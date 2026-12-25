@@ -5,6 +5,7 @@ import { copy } from "../data/copy";
 import { useSeo } from "../lib/useSeo";
 import { syncStats, useRideStats } from "../lib/rideStats";
 import { useWallet } from "../lib/wallet";
+import { CardEditor } from "../components/ui/CardEditor";
 import { WorthBadge, useNetWorth } from "../components/ui/Rating";
 import { pageMeta } from "../config/pages";
 import { visitFeeDiscount } from "../config/benefits";
@@ -745,6 +746,11 @@ export function Account() {
       <p className="muted" style={{ ...noteText, marginTop: 18 }}>{copy.account.stripeNote}</p>
 
       {showTour ? <Tour onClose={() => setShowTour(false)} /> : null}
+      <div id="card">
+        <Block title={copy.ranking.editor.title} index={1}>
+          <CardEditor />
+        </Block>
+      </div>
       <Block title={c.title} index={1}>
         <p className="muted" style={bodyText}>{c.lead}</p>
         <dl className="ride-stats">

@@ -21,6 +21,7 @@ import { DEFAULT_TREAD_ID,
   wheelChoices,
 } from "../data/builds";
 import { COSMETIC_KEYS, COSMETIC_LISTS, resolveCosmetics } from "../data/cosmetics";
+import { chassisList, chassisOf } from "../data/chassis";
 import { allControllers, allMotors, allPacks, type BuildChoices } from "./buildModel";
 
 /** A whole build as it travels in a link: every field except the fixed frame. */
@@ -52,6 +53,8 @@ export function encodeBuild(c: BuildChoices): string {
     wt: c.weightLb,
     bu: c.budgetUsd,
     /* Looks-only ids in COSMETIC_KEYS order. Links made before they existed have no `x`. */
+    /* Links made before there was a choice of frame have no `fr`, and open on the midsize one. */
+    fr: chassisOf(c.chassisId).id,
     x: COSMETIC_KEYS.map((k) => resolveCosmetics(c)[k]),
   };
   return toBase64Url(JSON.stringify(packed));
@@ -78,7 +81,7 @@ export function decodeBuild(raw: string | null | undefined): SharedBuild | null 
     return null;
   }
 
-  const { m, c, w, fw, s, sp, b, col, se, ah, cr, wt, bu, x } = packed;
+  const { m, c, w, fw, s, sp, b, col, se, ah, cr, wt, bu, x, fr = "mid" } = packed;
   /* The Moto tread was retired: links made with it open on the default tread. */
   const t = packed.t === "moto" ? DEFAULT_TREAD_ID : packed.t;
   if (!hasId(allMotors, m)) return null;
@@ -87,6 +90,7 @@ export function decodeBuild(raw: string | null | undefined): SharedBuild | null 
   if (!hasId(suspensions, s)) return null;
   if (!hasId(tireTreads, t)) return null;
   if (!hasId(bikeColors, col)) return null;
+  if (!hasId(chassisList, fr)) return null;
 
   let frontWheelId: string | null;
   if (fw === "") frontWheelId = null;
@@ -129,6 +133,7 @@ export function decodeBuild(raw: string | null | undefined): SharedBuild | null 
     batteryId: pack ? pack.id : null,
     treadId: t,
     colorId: col,
+    chassisId: fr,
     series,
     ampHours,
     cruiseMph: cr,

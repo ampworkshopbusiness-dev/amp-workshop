@@ -1,6 +1,9 @@
 import { useEffect, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { WorthBadge, WorthBoard, placeOf, useNetWorth } from "../components/ui/Rating";
+import { StatBoards } from "../components/ui/Boards";
+import { PlayerHub } from "../components/ui/PlayerHub";
+import { BadgeWall } from "../components/ui/Profile";
+import { WorthBadge, placeOf, useNetWorth } from "../components/ui/Rating";
 import { BANDS, levelOf } from "../config/rating";
 import { pageMeta } from "../config/pages";
 import { copy } from "../data/copy";
@@ -35,6 +38,7 @@ export function Ranking() {
   return (
     <div className="page ranking">
       <h1 className="t-page">{c.h1}</h1>
+      <PlayerHub brief />
       <section className="ranking-you" style={{ "--band": BANDS[level].color } as CSSProperties}>
         <div className="ranking-worth">
           <h2 className="t-h3">{c.yours}</h2>
@@ -71,7 +75,7 @@ export function Ranking() {
       <div className="ranking-rest">
         <section>
           <h2 className="t-h2">{c.board}</h2>
-          <WorthBoard />
+          <StatBoards />
         </section>
         <section>
           <h2 className="t-h2">{c.ladder}</h2>
@@ -87,6 +91,10 @@ export function Ranking() {
           <p className="muted">{c.lead} {c.howBody}</p>
         </section>
       </div>
+      <section id="badges" className="ranking-badges">
+        <h2 className="t-h2">{c.badgesTitle}</h2>
+        <BadgeWall stats={stats} />
+      </section>
     </div>
   );
 }

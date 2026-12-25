@@ -174,7 +174,7 @@ export interface PlayerSpot {
 }
 
 /** One step for the whole field. `time` is the race clock. */
-export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number, track: Track = DIRT, pads: Spot[] = []): void {
+export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number, track: Track = DIRT, pads: Spot[] = [], pace = 1): void {
   if (dt <= 0) return;
   const { LAP, SEGMENTS, HALF_WIDTH, heightOn } = track;
   const mod = (s: number) => ((s % LAP) + LAP) % LAP;
@@ -218,7 +218,7 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     const gap = player.s - r.s;
     const band = r.finish === null ? Math.min(1.05, Math.max(0.93, 1 + gap * 0.0009)) : 0.6;
     const pushed = r.boost > 0 ? BOOST.top : 1;
-    const top = Math.max(6, spec.topSpeedMps * me.top * band * pushed);
+    const top = Math.max(6, spec.topSpeedMps * me.top * band * pushed * pace);
     /* A missed braking point: in too hot, out to the edge and onto the rough, then gathering it up. */
     const slip = r.wideAt.find((w) => r.s > w && r.s < w + 34);
     const late = slip !== undefined && r.s < slip + 14;
@@ -227,14 +227,14 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
       const g = segAt(mod(r.s + u));
       if (!g.r) continue;
       const radius = Math.max(5, Math.abs(g.r) - Math.sign(g.r) * r.d);
-      const corner = (grip ? Math.sqrt(grip * 0.74 * radius) : radius * 1.12) * me.nerve * (late ? 1.16 : 1);
+      const corner = (grip ? Math.sqrt(grip * 0.74 * radius) : radius * 1.12) * me.nerve * pace * (late ? 1.16 : 1);
       limit = Math.min(limit, Math.sqrt(corner ** 2 + 2 * brakes * Math.max(0, u - 2)));
     }
     if (slip !== undefined && !late) limit *= 0.8;
     if (time < r.react) limit = 0;
     const ratio = Math.min(1, r.speed / Math.max(6, top * 1.03));
     if (r.vert.grounded) {
-      r.speed += r.speed < limit ? spec.accelMps2 * me.torque * (pushed > 1 ? BOOST.pull : 1) * (1 - ratio ** 4) * dt : -Math.min(Math.max(grip ? 8 : 6, brakes * 1.15) * dt, r.speed - limit);
+      r.speed += r.speed < limit ? spec.accelMps2 * me.torque * pace * (pushed > 1 ? BOOST.pull : 1) * (1 - ratio ** 4) * dt : -Math.min(Math.max(grip ? 8 : 6, brakes * 1.15) * dt, r.speed - limit);
     }
 
     /* Where to be: inside for the next corner, else the favorite line, never quite the same twice. */

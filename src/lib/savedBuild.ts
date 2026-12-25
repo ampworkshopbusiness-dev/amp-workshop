@@ -12,7 +12,8 @@ import {
 import { packOf } from "../data/packs";
 import { COSMETIC_KEYS, resolveCosmetics, skins } from "../data/cosmetics";
 import { motorName, packName } from "./partLabels";
-import { batteryPart, controllerPart, motorPart, ownsPart, ownsSkin, useWallet, type Wallet } from "./wallet";
+import { chassisItem, chassisOf } from "../data/chassis";
+import { batteryPart, controllerPart, motorPart, ownsFrame, ownsPart, ownsSkin, useWallet, type Wallet } from "./wallet";
 
 /**
  * The build a reader has already set up in Build a Bike.
@@ -97,6 +98,7 @@ export function choicesFromRecord(raw: LabRecord): BuildChoices {
     cruiseMph: num(raw, "cruiseMph", BUILD_DEFAULTS.cruiseMph),
     weightLb: num(raw, "weightLb", BUILD_DEFAULTS.weightLb),
     budgetUsd: num(raw, "budgetUsd", BUILD_DEFAULTS.budgetUsd),
+    chassisId: chassisOf(raw?.chassisId).id,
     skinId: skins.some((s) => s.id === raw?.skinId) ? String(raw?.skinId) : "",
     ...resolveCosmetics(raw),
   };
@@ -134,6 +136,7 @@ export function rideableChoices(c: BuildChoices, wallet: Wallet): BuildChoices {
   const kit = allMotors.find((m) => m.id === c.motorId);
   const ctrl = allControllers.find((k) => k.id === c.controllerId);
   const out = { ...c };
+  if (!ownsFrame(wallet, chassisItem(chassisOf(c.chassisId).id))) out.chassisId = "mid";
   if (kit && !owns(motorPart(kit))) out.motorId = STARTER_PARTS.motorId;
   if (ctrl && !owns(controllerPart(ctrl))) out.controllerId = STARTER_PARTS.controllerId;
   if (!owns(batteryPart(c.series))) {
@@ -141,7 +144,7 @@ export function rideableChoices(c: BuildChoices, wallet: Wallet): BuildChoices {
     out.series = STARTER_PARTS.series;
     out.ampHours = Math.min(c.ampHours, STARTER_PARTS.maxAmpHours);
   }
-  const same = out.motorId === c.motorId && out.controllerId === c.controllerId && out.series === c.series;
+  const same = out.motorId === c.motorId && out.controllerId === c.controllerId && out.series === c.series && out.chassisId === c.chassisId;
   return same ? c : out;
 }
 
@@ -170,8 +173,8 @@ export function usePlannedBuild(): BuildChoices {
   const { labs } = useBike();
   const looks = useSavedBuild().choices;
   return useMemo(() => {
-    const { motorId, controllerId, batteryId, series, ampHours } = choicesFromRecord(labs.build);
-    return { ...looks, motorId, controllerId, batteryId, series, ampHours };
+    const { motorId, controllerId, batteryId, series, ampHours, chassisId } = choicesFromRecord(labs.build);
+    return { ...looks, motorId, controllerId, batteryId, series, ampHours, chassisId };
   }, [labs, looks]);
 }
 

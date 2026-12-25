@@ -78,7 +78,8 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       const hub = axles[design][role].setFromMatrixPosition(wheel.matrixWorld);
       inv[role].makeTranslation(-hub.x, -hub.y, -hub.z);
     }
-    stems[design].at.set(...STEM, 0).applyMatrix4(built.root.matrixWorld);
+    stems[design].at.set(...built.stem.at, 0).applyMatrix4(built.root.matrixWorld);
+    stems[design].up.set(...built.stem.up, 0).normalize();
     const plain: Record<Role, { p: number[]; n: number[]; c: number[]; i: number[] }> = {
       body: { p: [], n: [], c: [], i: [] },
       steer: { p: [], n: [], c: [], i: [] },

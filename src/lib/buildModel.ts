@@ -86,6 +86,8 @@ export interface BuildChoices {
   frontFenderColorId?: string;
   rearFenderColorId?: string;
   panelColorId?: string;
+  /** Frame shape (`src/data/chassis.ts`). Only the look and the ride game use it. */
+  chassisId?: string;
   /** Frame skin. Not part of a shared link: the person opening it may not own it. */
   skinId?: string;
   series: number;

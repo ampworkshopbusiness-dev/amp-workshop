@@ -5,6 +5,7 @@ import { BuildLab } from "../interactive/BuildLab";
 import { GARAGE_TABS, type GarageTab } from "../interactive/LabTabs";
 import { ModsLab } from "../interactive/ModsLab";
 import { TuningLab } from "../interactive/TuningLab";
+import { GearStrip } from "../ui/PlayerHub";
 import { SoundToggle } from "./SoundToggle";
 import { StageProvider } from "./stage";
 
@@ -23,9 +24,12 @@ export function Garage({ tab }: { tab: GarageTab }) {
       <h1 className="sr-only">{copy.labs.doors.garage.title}</h1>
       <StageProvider>
         <header className="gar-top">
-          <Link to="/labs" className="gar-exit">
-            {g.exit}
-          </Link>
+          <span className="gar-left">
+            <Link to="/labs" className="gar-exit">
+              {g.exit}
+            </Link>
+            <GearStrip />
+          </span>
           <nav className="gar-tabs" aria-label={g.tabsLabel}>
             {GARAGE_TABS.map((id) => (
               <Link key={id} to={`/labs?lab=${id}`} replace aria-current={id === tab ? "page" : undefined}>

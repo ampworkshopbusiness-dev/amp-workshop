@@ -11,10 +11,27 @@ export interface RideStats {
   dailies: number;
   jobs: number;
   parts: number;
+  /** Longest stoppie and fender scrape, in feet. */
+  stoppieFt: number;
+  scrapeFt: number;
+  miles: number;
+  /** Races and strip runs finished, and how many of them were won. */
+  races: number;
+  wins: number;
+  /** Best circuit lap, quarter mile and whole ride up Big Basin Way, in seconds. Lower is better. */
+  circuitS: number;
+  dragS: number;
+  climbS: number;
+  /** Furthest up Big Basin Way in one go, percent of the whole road. */
+  climbPct: number;
+  /** Best gear score ridden. */
+  gear: number;
 }
-export const NO_STATS: RideStats = { topMph: 0, wheelieFt: 0, airS: 0, lapS: 0, dailies: 0, jobs: 0, parts: 0 };
+export const NO_STATS: RideStats = { topMph: 0, wheelieFt: 0, airS: 0, lapS: 0, dailies: 0, jobs: 0, parts: 0, stoppieFt: 0, scrapeFt: 0, miles: 0, races: 0, wins: 0, circuitS: 0, dragS: 0, climbS: 0, climbPct: 0, gear: 0 };
+/** Times: the smaller one is kept. */
+export const LOW_IS_BEST: ReadonlySet<keyof RideStats> = new Set(["lapS", "circuitS", "dragS", "climbS"]);
 /** The most any one line can be, so a broken or edited number can't travel. */
-export const STAT_MAX: RideStats = { topMph: 500, wheelieFt: 60000, airS: 60, lapS: 3600, dailies: 9999, jobs: 9999, parts: 9999 };
+export const STAT_MAX: RideStats = { topMph: 500, wheelieFt: 60000, airS: 60, lapS: 3600, dailies: 9999, jobs: 9999, parts: 9999, stoppieFt: 9999, scrapeFt: 60000, miles: 99999, races: 99999, wins: 99999, circuitS: 3600, dragS: 600, climbS: 7200, climbPct: 100, gear: 9999 };
 
 export function mergeStats(a: unknown, b: unknown): RideStats {
   const out = { ...NO_STATS };
@@ -24,7 +41,7 @@ export function mergeStats(a: unknown, b: unknown): RideStats {
       const n = Number(row[k]);
       if (!Number.isFinite(n) || n <= 0) continue;
       const v = Math.round(Math.min(STAT_MAX[k], n) * 100) / 100;
-      out[k] = k === "lapS" ? (out.lapS ? Math.min(out.lapS, v) : v) : Math.max(out[k], v);
+      out[k] = LOW_IS_BEST.has(k) ? (out[k] ? Math.min(out[k], v) : v) : Math.max(out[k], v);
     }
   }
   return out;

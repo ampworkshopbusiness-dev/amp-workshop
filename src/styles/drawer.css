@@ -94,21 +94,21 @@ html body .rd-faq { display: grid; gap: 8px; }
 
 /* ---- leaderboard ----------------------------------------------------------- */
 .ride-board ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.ride-board li {
+.ride-board ol > li {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
   min-height: 32px;
   padding: 0 10px;
   border-radius: 8px;
   text-align: left;
 }
-.ride-board li:nth-child(odd) { background: var(--quiet-fill); }
-.ride-board li b { color: var(--muted); font-weight: 600; }
-.ride-board li time { font-weight: 700; font-variant-numeric: tabular-nums; }
-.ride-board li[data-you] { background: var(--accent); color: #06101f; font-weight: 700; }
-.ride-board li[data-you] b { color: inherit; }
-.ride-board p { margin: 0; font-size: calc(13px * var(--text-scale)); line-height: 1.45; text-align: left; color: var(--muted); }
+.ride-board ol > li:nth-child(odd) { background: var(--quiet-fill); }
+.ride-board ol > li > b { color: var(--muted); font-weight: 600; }
+.ride-board ol > li > time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ride-board ol > li[data-you] { background: var(--accent); color: #06101f; font-weight: 700; }
+.ride-board ol > li[data-you] > b { color: inherit; }
+.ride-board > p, .ride-board .drawer-body > p { margin: 0; font-size: calc(13px * var(--text-scale)); line-height: 1.45; text-align: left; color: var(--muted); }
 
 /* ---- the same boxes inside the game, always dark --------------------------- */
 .ride-root {

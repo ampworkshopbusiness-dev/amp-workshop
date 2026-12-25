@@ -17,6 +17,7 @@ const LISTED: Record<string, Partial<Record<Tier, string>>> = {
   plateDesignId: { uncommon: "number", rare: "slash stripes", epic: "camo", legendary: "carbon" },
   seatId: { uncommon: "ribbed", rare: "red redrib blue tan", epic: "white camo checker" },
   caseId: { legendary: "carbon" },
+  chassisId: { legendary: "heavy light long short" },
   brakeId: { uncommon: "mtb180", rare: "four big moto2", epic: "six moto4", legendary: "moto6" },
   rearShockId: { uncommon: "air", rare: "piggyback", epic: "remote" },
   valvingId: { uncommon: "plush", epic: "race" },

@@ -21,6 +21,7 @@ import {
 import { MemberBar, MemberLock } from "../money/MemberBar";
 import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
+import { fx } from "../../lib/fx";
 import { packOf } from "../../data/packs";
 import { allPacks, planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue, type BuildChoices } from "../../lib/buildModel";
 import { Slider, Tiles } from "./LabControls";
@@ -58,6 +59,8 @@ import {
   wheelFinishes,
 } from "../../data/cosmetics";
 import type { Rank } from "../../config/junkyard";
+import { COIN_FRAMES } from "../../config/coins";
+import { chassisItem, chassisList, chassisOf } from "../../data/chassis";
 import { rarityByCost, rarityOf, rarityOfPart } from "../../data/rarity";
 import { Rarity } from "../ui/Rarity";
 import { SkinShop } from "./SkinShop";
@@ -65,7 +68,7 @@ import { isMythic, partGoal } from "../../config/parts";
 import { mythicControllers, mythicMotors, mythicPacks } from "../../data/mythics";
 import { useRideStats } from "../../lib/rideStats";
 import { controllerName, motorName, oneEach, packName } from "../../lib/partLabels";
-import { batteryPart, controllerPart, motorPart, goalsDone, ownsPart, ownsSkin, useWallet } from "../../lib/wallet";
+import { batteryPart, controllerPart, motorPart, goalsDone, ownsFrame, ownsPart, ownsSkin, unlockFrame, useWallet } from "../../lib/wallet";
 
 const VOLT = "var(--volt)";
 const WARN = "var(--warn)";
@@ -237,6 +240,34 @@ function PartLock({ part }: { part: string }) {
   );
 }
 
+/** The coin price of a frame, under its card. Trying one on in the garage is free. */
+function FrameLock({ id }: { id: string }) {
+  const t = p.chassis;
+  const wallet = useWallet();
+  const [short, setShort] = useState(0);
+  const item = chassisItem(id);
+  if (ownsFrame(wallet, item)) return null;
+  const price = COIN_FRAMES[item];
+  return (
+    <div className="part-lock">
+      <p>{t.locked}</p>
+      <button
+        type="button"
+        className="btn"
+        onClick={() => {
+          if (unlockFrame(item)) fx("partOn");
+          else setShort(price - wallet.earned);
+        }}
+      >
+        {t.unlockBefore}
+        {price.toLocaleString("en-US")}
+        {t.unlockAfter}
+      </button>
+      <p role="status">{short > 0 ? `${t.shortBefore}${short.toLocaleString("en-US")}${t.shortAfter}` : `${t.haveBefore}${wallet.earned.toLocaleString("en-US")}${t.haveAfter}`}</p>
+    </div>
+  );
+}
+
 /**
  * One card, one problem.
  *
@@ -311,6 +342,7 @@ export function BuildLab() {
   const [wheelId, setWheelId] = useLabField("build", "wheelId", BUILD_DEFAULTS.wheelId);
   const [frontWheelId, setFrontWheelId] = useLabField("build", "frontWheelId", BUILD_DEFAULTS.frontWheelId ?? "");
   const [frameId, setFrameId] = useLabField("build", "frameId", "dirt");
+  const [chassisId, setChassisId] = useLabField<string>("build", "chassisId", chassisList[0].id);
   const [treadId, setTreadId] = useLabField("build", "treadId", DEFAULT_TREAD_ID);
   const [colorId, setColorId] = useLabField("build", "colorId", DEFAULT_BIKE_COLOR_ID);
   /* Looks-only parts. Stored one field each, like every other pick. */
@@ -391,6 +423,7 @@ export function BuildLab() {
     setBatteryId(shared.batteryId ?? "");
     setTreadId(shared.treadId);
     setColorId(shared.colorId);
+    setChassisId(shared.chassisId);
     for (const k of COSMETIC_KEYS) setLook[k](shared[k]);
     setSeries(shared.series);
     setAmpHours(shared.ampHours);
@@ -451,9 +484,10 @@ export function BuildLab() {
       weightLb,
       budgetUsd,
       skinId: skinEff,
+      chassisId: chassisOf(chassisId).id,
       ...looks,
     }),
-    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, skinEff, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, skinEff, chassisId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   const plan = useMemo(() => planBuild(choices), [choices]);
   const rideable = useMemo(() => rideableChoices(choices, wallet), [choices, unlocked, wallet]);
@@ -488,6 +522,7 @@ export function BuildLab() {
     setWheelId(BUILD_DEFAULTS.wheelId);
     setFrontWheelId(BUILD_DEFAULTS.frontWheelId ?? "");
     setFrameId("dirt");
+    setChassisId(chassisList[0].id);
     setTreadId(DEFAULT_TREAD_ID);
     setColorId(DEFAULT_BIKE_COLOR_ID);
     for (const k of COSMETIC_KEYS) setLook[k](COSMETIC_LISTS[k][0].id);
@@ -612,6 +647,32 @@ export function BuildLab() {
   });
 
   const bays: Bay[] = [
+    {
+      id: "frame",
+      icon: "frame",
+      label: g.bays.frame,
+      value: chassisOf(chassisId).label,
+      body: (
+        <>
+          <Pick
+            label={p.chassis.label}
+            items={chassisList.map((c) => ({ id: c.id, label: c.label, tier: rarityOf("chassisId", c.id) }))}
+            value={chassisOf(chassisId).id}
+            onPick={(id) => {
+              setChassisId(id);
+              setRigHighlight(null);
+            }}
+            rows={[
+              { label: p.chassis.good, value: chassisOf(chassisId).good },
+              { label: p.chassis.weak, value: chassisOf(chassisId).weak },
+            ]}
+            spec={chassisOf(chassisId).note}
+            hint={p.chassis.hint}
+          />
+          <FrameLock key={chassisId} id={chassisOf(chassisId).id} />
+        </>
+      ),
+    },
     {
       id: "motor",
       icon: "motor",

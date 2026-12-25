@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { copy } from "../data/copy";
 import { fetchMembership } from "../lib/membership";
 import { Drawer } from "../components/ui/Drawer";
-import { WorthBadge, WorthBoard, useNetWorth } from "../components/ui/Rating";
-import { Board } from "./course/Board";
+import { StatBoards } from "../components/ui/Boards";
+import { WorthBadge, useNetWorth } from "../components/ui/Rating";
 import { MapBanner } from "./MapBanner";
 
 export type RideMap = "city" | "course" | "drag" | "mountain" | "circuit";
@@ -77,10 +77,8 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
         <div className="ride-maps-rank">
           <WorthBadge worth={rating} />
           <Drawer title={copy.ranking.board}>
-            <WorthBoard />
+            <StatBoards top={5} />
           </Drawer>
-          <Board />
-          <Board track="circuit" />
         </div>
         <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>
           {c.backCta}

@@ -16,7 +16,7 @@
  * the front end turns on the steering stem through `setSteer`.
  */
 import type * as THREE from "three";
-import { FRAME_SCALE, onFrame, startUltraBeeUpgrade, UB_WHEEL_Y, UB_FRONT_X, FORK_UP, STEM, type UltraBeeControls } from "./ultraBee";
+import { FRAME_SCALE, onFrame, startUltraBeeUpgrade, UB_WHEEL_Y, chassisPoints, type UltraBeeControls } from "./ultraBee";
 import { wheelFit, type WheelFit } from "./wheels";
 import { BUILD_DEFAULTS, planBuild, type BuildChoices, type BuildPlan } from "../../lib/buildModel";
 import {
@@ -94,6 +94,8 @@ export interface BuiltBike {
   /** Rear axle x in canonical units (negative). Ride uses this for its pivot offset. */
   rearAxleX: number;
   frontAxleX: number;
+  /** A point on the steering stem and its direction, in the bike's own frame. */
+  stem: { at: [number, number]; up: [number, number] };
   /** Rolling radius of the tires in metres. */
   wheelRadius: number;
   frontRadius: number;
@@ -948,15 +950,16 @@ export function buildBikeModel(
      ultraBee.ts) once its GLB arrives. The other frames stay distinct builds. */
   let ready: Promise<void> = Promise.resolve();
   const size = frame.id === "dirt" ? FRAME_SCALE : 1;
+  /* The drawn frames keep their own axles. */
+  const points = frame.id === "dirt" ? chassisPoints(choices.chassisId) : { ...chassisPoints("mid"), rearX, frontX };
   let fits: { front: WheelFit; rear: WheelFit } | null = null;
   if (frame.id === "dirt") {
     onFrame(root);
     /* The bike sits on its wheels: small ones drop it, different ones tip it. */
     const [front, rear] = [wheelFit(plan.frontWheel ?? plan.wheel), wheelFit(plan.wheel)];
-    const half = frontX * size;
     const hub = UB_WHEEL_Y * FRAME_SCALE;
-    const turn = Math.asin(clamp((front.radius - rear.radius) / (2 * half), -0.3, 0.3));
-    root.userData.stance = { y: (front.radius + rear.radius) / 2 - Math.cos(turn) * hub, turn, flat: root.position.y };
+    const turn = Math.asin(clamp((front.radius - rear.radius) / ((points.frontX - points.rearX) * size), -0.3, 0.3));
+    root.userData.stance = { y: rear.radius - points.rearX * size * Math.sin(turn) - Math.cos(turn) * hub, turn, flat: root.position.y };
     root.position.y = root.userData.stance.y;
     root.rotation.z = turn;
     fits = { front, rear };
@@ -989,7 +992,7 @@ export function buildBikeModel(
     });
   }
 
-  const stemLine = new T.Vector3(...FORK_UP, 0).normalize();
+  const stemLine = new T.Vector3(...points.forkUp, 0).normalize();
   return {
     ready,
     root,
@@ -1013,8 +1016,8 @@ export function buildBikeModel(
     /* The fork, wheel, bars and lamp are one piece on the steering stem, so they turn about the
        stem's own slanted line. Turning them about the axle would swing the bars off the frame. */
     setSteer: (angle: number) => {
-      const [hx, hy] = controls ? [UB_FRONT_X, UB_WHEEL_Y] : [frontX, wheelY];
-      const [px, py] = controls ? STEM : [frontX - 0.33, wheelY + 0.67];
+      const [hx, hy] = controls ? [points.frontX, UB_WHEEL_Y] : [frontX, wheelY];
+      const [px, py] = controls ? points.stem : [frontX - 0.33, wheelY + 0.67];
       frontSteer.quaternion.setFromAxisAngle(stemLine, angle);
       frontSteer.position.set(hx - px, hy - py, 0).applyQuaternion(frontSteer.quaternion);
       frontSteer.position.x += px;
@@ -1023,8 +1026,9 @@ export function buildBikeModel(
     setTail: (bend: number, reach: number) => controls?.setTail(bend, reach),
     setPeg: (left: number) => controls?.setPeg(left),
     /* Tipping onto a different front wheel carries both axles along a little. */
-    rearAxleX: rearX * size * Math.cos(root.rotation.z) - (fits ? UB_WHEEL_Y * FRAME_SCALE * Math.sin(root.rotation.z) : 0),
-    frontAxleX: frontX * size * Math.cos(root.rotation.z) - (fits ? UB_WHEEL_Y * FRAME_SCALE * Math.sin(root.rotation.z) : 0),
+    stem: { at: points.stem, up: points.forkUp },
+    rearAxleX: points.rearX * size * Math.cos(root.rotation.z) - (fits ? UB_WHEEL_Y * FRAME_SCALE * Math.sin(root.rotation.z) : 0),
+    frontAxleX: points.frontX * size * Math.cos(root.rotation.z) - (fits ? UB_WHEEL_Y * FRAME_SCALE * Math.sin(root.rotation.z) : 0),
     wheelRadius: fits?.rear.radius ?? wheelY,
     frontRadius: fits?.front.radius ?? wheelY,
     fits,

@@ -10,6 +10,7 @@ import { createCrashBody } from "../../src/ride/crashBody";
  * side, when holding the throttle holds a wheelie, when a tunnel is blocked, when open
  * road crashes a bike.
  */
+import { chassisList } from "../../src/data/chassis";
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import * as L from "../../src/ride/city/layout";
 import * as C from "../../src/ride/course/layout";
@@ -452,6 +453,43 @@ for (const loose of [false, true]) {
   ok(up("loose", (r) => r.radius) && up("loose", (r) => r.stop), "dirt: the more tread, the tighter it turns and the shorter it stops");
   ok(table.wet[3].stop > Math.max(...table.wet.slice(0, 3).map((r) => r.stop)) && table.wet[3].slide > table.wet[1].slide, "wet road: a slick stops longest and slides most");
   ok(Math.abs(table.wet[0].stop / table.dry[0].stop - 1) < 0.08, "the default knobby hardly notices the rain");
+}
+/* Frames. Each one has to be better and worse at what its card in the garage says. */
+{
+  const spec = (id: string) => M.rideSpec({ ...BUILD_DEFAULTS, chassisId: id });
+  /** Feet of front wheel held up by someone who only corrects twice a second. */
+  const held = (id: string) => {
+    let total = 0;
+    for (let n = 0; n < 12; n++) {
+      let w: M.Tip = { angle: 0.8, rate: 0 };
+      let on = true;
+      let t = 0;
+      for (let i = 0; t < 30 && w.angle > 0.25 && w.angle < M.WHEELIE_LOOP; i++, t += 1 / 60) {
+        if ((i + n) % 31 === 0) on = w.angle + w.rate * 0.2 < 0.88;
+        w = M.stepWheelie(w, on ? 1 : 0, 0, 9, 1, 1 / 60, 0.45, Math.sin((t + n) * 5.1) * 0.6 + Math.sin((t + n) * 11.3) * 0.4, spec(id).frame?.tippy);
+      }
+      total += t;
+    }
+    return total / 12;
+  };
+  const stop = (id: string) => {
+    let st = { ...M.createRideState(0, 0, 0), speedMps: 11 };
+    while (st.speedMps > 0.1 && st.distanceM < 200) st = M.stepRide(st, { throttle: 0, brake: 1, steer: 0 }, spec(id), 1 / 60);
+    return st.distanceM;
+  };
+  const strip = (id: string, loose = false) => {
+    let st = M.createRideState(0, 0, 0);
+    let t = 0;
+    for (; st.distanceM < 402 && t < 90; t += 1 / 60) st = M.stepRide(st, { throttle: 1, brake: 0, steer: 0 }, spec(id), 1 / 60, "balanced", { loose });
+    return t;
+  };
+  const rows = Object.fromEntries(chassisList.map((c) => [c.id, { hold: held(c.id), stop: stop(c.id), strip: strip(c.id), dirt: strip(c.id, true), lean: spec(c.id).tread!.dry.lean, turn: spec(c.id).tread!.dry.turn, land: spec(c.id).suspension!.landing, top: spec(c.id).topSpeedMph }]));
+  for (const [id, r] of Object.entries(rows)) console.log(`frame ${id}: ${Object.entries(r).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ")}`);
+  const { mid, heavy, light, long, short } = rows;
+  ok(heavy.hold > mid.hold * 1.15 && heavy.land > mid.land && heavy.top < mid.top && heavy.stop > mid.stop && heavy.lean < mid.lean && heavy.dirt < Math.min(mid.dirt, light.dirt, long.dirt), "heavy frame: quickest on dirt, holds wheelies and landings better, slower, longer stops, leans less");
+  ok(light.lean > mid.lean && light.turn > mid.turn && light.top > mid.top && light.land < mid.land && light.hold < mid.hold, "light frame: leans, turns and runs faster, worse at landings and wheelies");
+  ok(long.strip < Math.min(mid.strip, heavy.strip, light.strip, short.strip) && long.turn < mid.turn, "long frame: quickest down the strip, slowest to turn");
+  ok(short.turn > light.turn && short.hold > mid.hold && short.top < mid.top, "short frame: turns quickest and holds a wheelie, slower at the top");
 }
 /* The race. */
 {
