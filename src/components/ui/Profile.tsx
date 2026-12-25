@@ -13,6 +13,7 @@ const num = (n: number) => Math.round(n).toLocaleString("en-US");
 const GLYPH: Record<string, string> = {
   wheelie: "M6 17a3 3 0 1 0 .1 0M16 7a3 3 0 1 0 .1 0M8 18l7-9M4 21h16",
   stoppie: "M18 15a3 3 0 1 0 .1 0M8 5a3 3 0 1 0 .1 0M16 16L9 9M4 21h16",
+  peg: "M4 20h16M9 20l5-13M12 5h5M11 14h6M17 14l2 3M19 20l1-2",
   sparks: "M4 18h9M14 18l5-5M15 18l5-2M13 16l3-7M6 14a4 4 0 0 1 7 0",
   air: "M3 19c4-9 9-12 18-13M16 4l5 2-3 5M4 21h5",
   speed: "M4 17a8 8 0 1 1 16 0M12 17l4-6M7 17h.1M17 17h.1",
@@ -195,6 +196,7 @@ export function statText(k: keyof RideStats, stats: RideStats): string {
   const v = stats[k];
   if (!v) return c.none;
   if (k === "topMph") return `${v.toFixed(1)} mph`;
+  if (k === "pegS") return `${v.toFixed(1)} s`;
   if (k === "wheelieFt" || k === "stoppieFt" || k === "scrapeFt") return `${num(v)} ft`;
   if (k === "airS") return `${v.toFixed(1)} s`;
   if (k === "lapS" || k === "circuitS" || k === "dragS" || k === "climbS") return clock(v);

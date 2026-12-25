@@ -70,6 +70,7 @@ function madeUp(r: Racer): RiderProfile {
     topMph: Math.round(of("mph", 24, 178) * 10) / 10,
     wheelieFt: whole("wheelie", 40, 15000, 4),
     stoppieFt: whole("stoppie", 8, 520),
+    pegS: Math.round(of("peg", 0.4, 12, 3) * 10) / 10,
     scrapeFt: whole("scrape", 10, 7000, 4),
     airS: Math.round(of("air", 0.6, 4.9, 1.5) * 10) / 10,
     lapS: r.time,

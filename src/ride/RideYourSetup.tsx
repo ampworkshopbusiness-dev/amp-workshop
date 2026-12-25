@@ -1405,7 +1405,7 @@ function Ride({
       /** Everything measured since the last save, written down together. */
       const saveStats = () => {
         const held = tricks.best();
-        noteStats({ ...bests, stoppieFt: held.stoppie * FEET_PER_M, scrapeFt: held.scrape * FEET_PER_M, miles: localStats().miles + milesNew });
+        noteStats({ ...bests, stoppieFt: held.stoppie * FEET_PER_M, scrapeFt: held.scrape * FEET_PER_M, pegS: held.peg, miles: localStats().miles + milesNew });
         milesNew = 0;
         keepBests(held);
       };

@@ -30,6 +30,7 @@ export const BADGES: BadgeRule[] = [
   { id: "wheelie", stat: "wheelieFt", steps: [150, 400, 1000, 2500, 6000, 10000, 20000] },
   { id: "stoppie", stat: "stoppieFt", steps: [30, 80, 160, 300, 420, 560, 700] },
   { id: "sparks", stat: "scrapeFt", steps: [50, 150, 400, 1000, 2500, 5000, 10000] },
+  { id: "peg", stat: "pegS", steps: [1, 2, 3.5, 5, 7.5, 10, 15] },
   { id: "air", stat: "airS", steps: [1, 1.6, 2.3, 3, 3.8, 4.5, 5.2] },
   { id: "speed", stat: "topMph", steps: [35, 60, 90, 120, 150, 180, 220] },
   { id: "dirt", stat: "lapS", steps: [150, 110, 85, 65, 54, 50, 48.2] },

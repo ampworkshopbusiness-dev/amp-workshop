@@ -2316,6 +2316,7 @@ export const copy = {
       wheelieFt: "Wheelie",
       stoppieFt: "Stoppie",
       scrapeFt: "Fender scrape",
+      pegS: "Peg scrape",
       airS: "Air time",
       lapS: "Dirt race lap",
       circuitS: "Circuit lap",
@@ -2374,6 +2375,7 @@ export const copy = {
       badges: {
         wheelie: { name: "One wheel", what: "Longest wheelie in one go." },
         stoppie: { name: "Nose stand", what: "Longest stoppie in one go." },
+        peg: { name: "Peg dragger", what: "Longest peg scrape in one corner." },
         sparks: { name: "Spark plug", what: "Longest rear fender scrape in one go." },
         air: { name: "Hang time", what: "Longest jump." },
         speed: { name: "Flat out", what: "Highest speed. The drag strip and sandbox don't count." },
