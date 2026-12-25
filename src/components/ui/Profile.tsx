@@ -9,24 +9,36 @@ import "../../styles/profile.css";
 
 const c = copy.ranking.profile;
 const num = (n: number) => Math.round(n).toLocaleString("en-US");
-/** One small line drawing per badge, on a 24 by 24 grid. */
+type Pt = [number, number];
+const line = (pts: Pt[]) => `M${pts.map((p) => p.map((n) => n.toFixed(1)).join(" ")).join("L")}Z`;
+const ring = (x: number, y: number, r: number, way = 1): Pt[] => Array.from({ length: 18 }, (_, i) => [x + r * Math.cos((way * i * Math.PI) / 9), y + r * Math.sin((way * i * Math.PI) / 9)]);
+const BODY: Pt[] = [[3, 7.6], [10, 8.8], [13, 6.6], [15, 6.2], [13.9, 3.8], [15.3, 3.1], [17, 6.4], [19.4, 15.2], [17.7, 15.8], [15.4, 9.8], [13.8, 14.6], [9.6, 15.2], [5.7, 16.4], [5.3, 14.7], [8.6, 12.8], [8, 10.6], [3, 9.4]];
+/** A solid dirt bike, tipped `deg` degrees about a point (nose up is negative) and shrunk to leave room for the scene. */
+const bike = (deg: number, about: Pt, to: Pt, size = 0.86): string => {
+  const [c1, s1] = [Math.cos((deg * Math.PI) / 180) * size, Math.sin((deg * Math.PI) / 180) * size];
+  const turn = (pts: Pt[]) => line(pts.map(([x, y]) => [to[0] + (x - about[0]) * c1 - (y - about[1]) * s1, to[1] + (x - about[0]) * s1 + (y - about[1]) * c1]));
+  return [BODY, ring(5.5, 15.5, 4.2), ring(5.5, 15.5, 2.2, -1), ring(18.5, 15.5, 4.2), ring(18.5, 15.5, 2.2, -1)].map(turn).join("");
+};
+const ROAD = "M2 20.5h20v1.8H2z";
+const spark = (x: number, y: number, r: number) => line(Array.from({ length: 8 }, (_, i) => [x + (i % 2 ? r * 0.35 : r) * Math.cos((i * Math.PI) / 4), y + (i % 2 ? r * 0.35 : r) * Math.sin((i * Math.PI) / 4)]));
+/** One picture per badge, on a 24 by 24 grid. Those that start with S are solid shapes. */
 const GLYPH: Record<string, string> = {
-  wheelie: "M6 17a3 3 0 1 0 .1 0M16 7a3 3 0 1 0 .1 0M8 18l7-9M4 21h16",
-  stoppie: "M18 15a3 3 0 1 0 .1 0M8 5a3 3 0 1 0 .1 0M16 16L9 9M4 21h16",
-  peg: "M4 20h16M9 20l5-13M12 5h5M11 14h6M17 14l2 3M19 20l1-2",
-  sparks: "M4 18h9M14 18l5-5M15 18l5-2M13 16l3-7M6 14a4 4 0 0 1 7 0",
-  air: "M3 19c4-9 9-12 18-13M16 4l5 2-3 5M4 21h5",
-  speed: "M4 17a8 8 0 1 1 16 0M12 17l4-6M7 17h.1M17 17h.1",
-  dirt: "M2 18c3-6 6-6 8 0s5 6 8-2l4-3M6 8h.1M11 6h.1M16 9h.1",
+  wheelie: `S${bike(-38, [5.5, 19.7], [7.5, 20.2])}${ROAD}`,
+  stoppie: `S${bike(34, [18.5, 19.7], [16.5, 20.2])}${ROAD}`,
+  peg: `S${bike(0, [12, 12], [12, 9.5])}${spark(9, 20, 3)}${spark(15.5, 20.5, 2.2)}`,
+  sparks: `S${bike(-62, [5.5, 19.7], [10, 20], 0.8)}${spark(4.5, 19, 3.2)}${ROAD}`,
+  air: `S${bike(-16, [12, 12], [12.5, 8.5], 0.8)}M2 22L15 22L15 17.5z`,
+  speed: "SM12 4a10 10 0 0 0-9.5 13h4a6.2 6.2 0 0 1 11 0h4A10 10 0 0 0 12 4zM10.6 19.5L18 9l-4.3 12a1.8 1.8 0 0 1-3.1-1.5z",
+  dirt: `S${bike(-8, [12, 12], [12, 8.5], 0.82)}M1 22c3-6 6-6 8-2 3-3 5-3 7 0 2-3 4-3 7 2z`,
   circuit: "M7 5h8a4 4 0 0 1 0 8h-4a3 3 0 0 0 0 6h7M5 3v18",
-  strip: "M9 3L6 21M15 3l3 18M12 5v3M12 11v3M12 17v3",
-  climb: "M3 20l6-11 4 6 3-5 5 10zM9 9V4l4 1.500L9 7",
-  wins: "M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 4 3 4M17 6h3c0 3-1 4-3 4M12 14v4M8 20h8",
-  miles: "M12 21s6-6.5 6-11a6 6 0 0 0-12 0c0 4.5 6 11 6 11M12 8.500a1.8 1.8 0 1 0 .1 0",
-  daily: "M5 6h14v14H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4",
-  courier: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8",
-  scrap: "M14 5a4 4 0 0 0-5 5l-5 5 3 4 6-6a4 4 0 0 0 6-5l-3 2-3-2z",
-  gear: "M12 8.500a3.5 3.5 0 1 0 .1 0M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.600l2 2M16.4 16.400l2 2M5.6 18.400l2-2M16.4 7.600l2-2",
+  strip: "SM4 2h2v20H4zM7 3h4v4H7zM15 3h4v4h-4zM11 7h4v4h-4zM19 7h3v4h-3zM7 11h4v4H7zM15 11h4v4h-4z",
+  climb: "SM1 21L9 6l4 7 2.5-4L23 21zM9 1.5l5 2-5 2z",
+  wins: "SM6 3h12v2h4c0 4-2 6-5 6.3A6 6 0 0 1 13.2 14v3H17v4H7v-4h3.8v-3A6 6 0 0 1 7 11.3C4 11 2 9 2 5h4z",
+  miles: `SM12 22S4.5 14 4.5 9a7.5 7.5 0 0 1 15 0c0 5-7.5 13-7.5 13z${line(ring(12, 9, 3, -1))}`,
+  daily: "SM4 4h3V2h2v2h6V2h2v2h3v4H4zM4 9.5h16V21H4zM10.5 18.8l6-6-1.3-1.3-4.7 4.7-2-2L7.2 15.5z",
+  courier: "SM12 2l9 4.3-9 4.3-9-4.3zM2.5 8l8.7 4.2V22L2.5 17.8zM21.5 8v9.8L12.8 22v-9.8z",
+  scrap: "SM14.5 3a5.5 5.5 0 0 0-5.8 7.3L2.5 16.5l5 5 6.2-6.2A5.5 5.5 0 0 0 21 9.5l-3.5 3-4-1-1-4z",
+  gear: `S${line(Array.from({ length: 32 }, (_, i): Pt => { const r = i % 4 < 2 ? 10.5 : 7.8; const a = (i * Math.PI) / 16; return [12 + r * Math.cos(a), 12 + r * Math.sin(a)]; }))}${line(ring(12, 12, 3.6, -1))}`,
 };
 
 /** One of the game's badges, as a medal in its tier's color. */

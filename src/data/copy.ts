@@ -526,7 +526,10 @@ export const copy = {
       dragDistance: "Race distance",
       dragDistances: { eighth: "1/8 mile", quarter: "1/4 mile", mile: "1 mile" },
       dragOpponent: "Computer opponent",
-      dragOpponentNote: "Its top speed is picked at random from 100 to 170 mph. It can spin or crash, too.",
+      dragGear: "Gear score",
+      /** Read out with the stars under each map. */
+      difficulty: "Difficulty",
+      dragOpponentNote: "Its gear score is picked at random. The higher it is, the faster the bike. It can spin or crash, too.",
       dragRivalBefore: "In the other lane: ",
       dragAhead: " m ahead of you",
       dragBehind: " m behind you",

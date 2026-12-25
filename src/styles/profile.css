@@ -279,7 +279,10 @@
 .medal-ribbon .is-line { fill: none; stroke: rgb(255 255 255 / 0.55); stroke-width: 2.5; }
 .medal-rim { stroke: color-mix(in oklab, var(--tier) 40%, #05070c); stroke-width: 1; stroke-linejoin: round; }
 .medal-face { stroke: rgb(255 255 255 / 0.35); stroke-width: 1; }
-.medal-glyph { fill: none; stroke: #fff; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.medal .m-pic { stop-color: color-mix(in oklab, var(--tier) 45%, #fff); }
+.medal-beads { fill: none; stroke: color-mix(in oklab, var(--tier) 55%, #fff); stroke-width: 1.1; stroke-dasharray: 0.1 2.6; stroke-linecap: round; opacity: 0.75; }
+.medal-glyph.is-solid { stroke: none; }
+.medal-glyph:not(.is-solid) { fill: rgb(255 255 255 / 0.28); stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .medal-star { fill: #fff; stroke: #0a0f18; stroke-width: 0.8; }
 .medal-glint { mix-blend-mode: screen; opacity: 0.85; animation: medal-glint 3.4s ease-in-out infinite; }
 .medal-glint.is-rainbow { opacity: 0.6; animation-delay: -0.35s; }
@@ -385,3 +388,8 @@
 @keyframes rank-edge { to { background-position: 0 0, -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .ranking-ladder li, .worth > i { animation: none !important; } }
 [data-motion="off"] :is(.ranking-ladder li, .worth > i) { animation: none !important; }
+.medal-glyph.is-under { fill: #04060b; opacity: 0.6; }
+.medal-glyph.is-under:not(.is-solid) { fill: none; stroke: #04060b; }
+.mapb-text p.mapb-stars { color: #ffcf4a; letter-spacing: 2px; }
+.mapb-stars span { margin-right: 8px; color: #dbe4f0; letter-spacing: 0; }
+.mapb-stars i { color: rgb(255 255 255 / 0.28); font-style: normal; }
