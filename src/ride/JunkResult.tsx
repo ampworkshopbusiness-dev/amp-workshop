@@ -14,6 +14,7 @@ export default function JunkResult(props: {
   /** Tier chances of the roll on screen, when it came from a race. */
   odds?: Prize["odds"];
   onSkip: () => void;
+  onHurry: () => void;
   onKeep: () => void;
   onSalvage: () => void;
 }) {
@@ -25,6 +26,18 @@ export default function JunkResult(props: {
   const odds = prize?.odds ?? props.odds;
   const list = odds ? prizesAt(odds) : PRIZES;
   const coins = prize?.kind === "coins";
+  /* A tap anywhere but on a button hurries it along. */
+  const hurry = useRef(props.onHurry);
+  hurry.current = props.onHurry;
+  const rolling = prize === null;
+  useEffect(() => {
+    if (!rolling) return;
+    const tap = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.("button, a, details")) hurry.current();
+    };
+    window.addEventListener("pointerdown", tap);
+    return () => window.removeEventListener("pointerdown", tap);
+  }, [rolling]);
   return (
     <div className="ride-spin" role="group" aria-label={odds ? w.raceTitle : w.title}>
       {left > 0 ? <p className="ride-spin-left">{left === 1 ? w.leftOne : `${left}${w.leftMany}`}</p> : null}
@@ -52,9 +65,12 @@ export default function JunkResult(props: {
           </div>
         </div>
       ) : (
-        <button ref={first} type="button" className="ride-btn ride-spin-skip" onClick={props.onSkip}>
-          {w.skip}
-        </button>
+        <div className="ride-spin-wait">
+          <span>{w.hurry}</span>
+          <button ref={first} type="button" className="ride-btn ride-spin-skip" onClick={props.onSkip}>
+            {w.skip}
+          </button>
+        </div>
       )}
       <div className="ride-spin-odds">
         <Drawer title={w.odds}>

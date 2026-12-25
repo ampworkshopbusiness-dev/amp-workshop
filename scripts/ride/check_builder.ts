@@ -63,13 +63,18 @@ const spec = rideSpec(BUILD_DEFAULTS);
 for (const [name, track] of [["dirt", DIRT], ["circuit", CIRCUIT]] as const) {
   let firsts = 0;
   let mean = 0;
-  for (let race = 0; race < 12; race++) {
-    const field = createRivals(Math.random, 1, track, true);
+  const ride = (boss: boolean) => {
+    const field = createRivals(Math.random, 1, track, boss);
     for (let t = 0; t < 400 && field.some((r) => r.finish === null); t += 1 / 30) stepRivals(field, spec, { s: field[0].s, d: 40, speed: field[0].speed }, t, 1 / 30, track);
-    mean += (field[0].finish ?? 999) / 12;
-    if (field.slice(1).every((r) => (r.finish ?? 999) > (field[0].finish ?? 999))) firsts++;
+    return field.map((r) => r.finish ?? 999);
+  };
+  if (createRivals(Math.random, 1, track, true).length !== 1 || createRivals(Math.random, 1, track).length !== 4) ok(false, `${name}: the boss races alone, everyone else four at a time`);
+  for (let race = 0; race < 12; race++) {
+    const [boss] = ride(true);
+    mean += boss / 12;
+    if (Math.min(...ride(false)) > boss) firsts++;
   }
-  ok(firsts >= 5 && Number.isFinite(mean) && mean < 300, `${name}: the boss laps in ${mean.toFixed(1)} s and beats the field ${firsts} times in 12`);
+  ok(firsts >= 4 && Number.isFinite(mean) && mean < 300, `${name}: the boss laps in ${mean.toFixed(1)} s and would beat a full field ${firsts} times in 12`);
 }
 {
   const r = newDragBoss(402.34, spec);

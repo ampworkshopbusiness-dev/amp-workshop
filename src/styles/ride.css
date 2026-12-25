@@ -1346,3 +1346,11 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 }
 
 .ride-pause-card .ride-prints { margin: 0; padding: 10px 14px; border: 1px solid #4fb4ff; border-radius: 10px; background: rgb(79 180 255 / 0.14); color: #bfe3ff; font-weight: 700; text-align: center; }
+.ride-foe { position: absolute; z-index: 4; left: 50%; top: 104px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 14px; border-radius: 12px; background: rgb(6 10 18 / 0.78); color: #dbe4f0; font-size: 15px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.ride-foe .gs { font-size: 24px; }
+.ride-foe + .ride-toast { top: 160px; }
+.ride-pause-card p .gs { vertical-align: -0.2em; }
+.ride-spin-wait { grid-row: 3; display: grid; justify-items: center; gap: 8px; }
+.ride-spin-wait span { color: #dbe4f0; font-size: 15px; text-shadow: 0 1px 8px #000; }
+@media (max-width: 700px) { .ride-foe { top: 156px; } .ride-foe + .ride-toast { top: 212px; } }
+@media (max-height: 500px) { .ride-foe { top: 64px; } .ride-foe + .ride-toast { top: 116px; } }
