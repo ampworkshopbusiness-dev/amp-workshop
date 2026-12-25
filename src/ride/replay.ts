@@ -22,7 +22,9 @@ export interface Shot {
   field: number[];
 }
 /** Where things sit in a pose. */
-export const F = { px: 0, qx: 3, pitch: 7, lean: 8, twist: 9, tiltY: 10, rear: 11, front: 12, bar: 13, fork: 14, shock: 15, tail: 16, reach: 17, crank: 18, x: 19, y: 20, z: 21, yaw: 22, speed: 23, throttle: 24, brake: 25, fire: 26, sx: 27, air: 30, soft: 31, size: 32 } as const;
+export const F = { px: 0, qx: 3, pitch: 7, lean: 8, twist: 9, tiltY: 10, rear: 11, front: 12, bar: 13, fork: 14, shock: 15, tail: 16, reach: 17, crank: 18, x: 19, y: 20, z: 21, yaw: 22, speed: 23, throttle: 24, brake: 25, fire: 26, sx: 27, air: 30, soft: 31, ground: 32, nose: 33, wet: 34, pool: 35, slide: 36, puff: 37, size: 38 } as const;
+/** What `ground` in a pose stands for. */
+export const GROUNDS = ["road", "dirt", "grass", "walk", "water"] as const;
 
 const STEP_S = 1 / 30;
 const LEAD_S = 1.2;
@@ -124,6 +126,8 @@ export function poseAt(m: Moment, t: number): { pose: number[]; field: number[] 
   const k = b.t > a.t ? (at - a.t) / (b.t - a.t) : 0;
   const mix = (p: number[], q: number[]) => p.map((v, j) => v + ((q[j] ?? v) - v) * k);
   const pose = mix(a.pose, b.pose);
+  /* A kind of ground is one or the other, never halfway. */
+  pose[F.ground] = (k < 0.5 ? a : b).pose[F.ground];
   /* A turn is mixed the short way round. */
   const dot = [0, 1, 2, 3].reduce((n, j) => n + a.pose[F.qx + j] * b.pose[F.qx + j], 0);
   const q = [0, 1, 2, 3].map((j) => a.pose[F.qx + j] * (1 - k) + b.pose[F.qx + j] * k * (dot < 0 ? -1 : 1));
@@ -134,7 +138,8 @@ export function poseAt(m: Moment, t: number): { pose: number[]; field: number[] 
   return { pose, field: mix(a.field, b.field) };
 }
 
-export type ReplayView = "facing" | "trackside";
+export const VIEWS = ["facing", "trackside", "free"] as const;
+export type ReplayView = (typeof VIEWS)[number];
 interface Point {
   x: number;
   y: number;
@@ -170,6 +175,10 @@ export function createPlayer(m: Moment, ground: (x: number, z: number, y: number
   let spot: Point | null = null;
   let eye: Point | null = null;
   let view: ReplayView = "facing";
+  /* The free view: around the bike, up and down, near and far. Behind and to one side to begin with. */
+  let round = 0.7;
+  let up = 0.22;
+  let far = 4.6;
   return {
     moment: m,
     long,
@@ -184,6 +193,15 @@ export function createPlayer(m: Moment, ground: (x: number, z: number, y: number
     look(v: ReplayView) {
       view = v;
       eye = spot = null;
+    },
+    /** Turning the camera by hand always means the free view. */
+    turn(dx: number, dy: number) {
+      if (view !== "free") this.look("free");
+      round -= dx;
+      up = Math.max(0.04, Math.min(1.2, up + dy));
+    },
+    zoom(by: number) {
+      far = Math.max(2.4, Math.min(12, far * by));
     },
     rewind() {
       t = rest = 0;
@@ -206,7 +224,11 @@ export function createPlayer(m: Moment, ground: (x: number, z: number, y: number
       const { pose } = poseAt(m, t);
       const bike = { x: pose[F.x], y: pose[F.y] + 0.65, z: pose[F.z] };
       let want: Point;
-      if (view === "facing") {
+      if (view === "free") {
+        const a = pose[F.yaw] + Math.PI + round;
+        const [x, z] = [bike.x + Math.sin(a) * Math.cos(up) * far, bike.z - Math.cos(a) * Math.cos(up) * far];
+        want = { x, z, y: Math.max(ground(x, z, bike.y) + 0.4, bike.y + Math.sin(up) * far) };
+      } else if (view === "facing") {
         const p = ahead(m, t, 5.2);
         const [x, z] = [p.x - p.fz * 1.2, p.z + p.fx * 1.2];
         want = { x, z, y: Math.max(ground(x, z, bike.y) + 1.1, bike.y - 0.2) };
@@ -222,8 +244,8 @@ export function createPlayer(m: Moment, ground: (x: number, z: number, y: number
         want = spot;
       }
       eye = want;
-      const far = Math.hypot(want.x - bike.x, want.y - bike.y, want.z - bike.z);
-      return { eye: want, at: bike, fov: view === "facing" ? 52 : Math.max(20, Math.min(62, (2 * Math.atan(2.3 / far) * 180) / Math.PI)) };
+      const gap = Math.hypot(want.x - bike.x, want.y - bike.y, want.z - bike.z);
+      return { eye: want, at: bike, fov: view !== "trackside" ? 52 : Math.max(20, Math.min(62, (2 * Math.atan(2.3 / gap) * 180) / Math.PI)) };
     },
   };
 }

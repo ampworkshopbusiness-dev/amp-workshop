@@ -7,6 +7,7 @@
  * the lane, or when holding the throttle flat out stays on the road. Then it rides off the road
  * every so often: out to 100 m, back again, with nothing in the way that cannot be seen.
  */
+import { MARKS, finishChances, finishPay, markPay } from "../../src/ride/mountain/rewards";
 import { newOverlean, overleanAngle, stepOverlean } from "../../src/ride/overlean";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -199,6 +200,15 @@ for (const mps of [8, 12.5, 20, 30]) {
   const at = (s: number, d: number) => map.pointAt(s, d);
   for (const [s, d] of [[from, 2], [from + 5, 2], [from + 60, 40], [from + 300, 2], [from + 301, 2]] as const) M.stepRun(run, map, at(s, d).x, at(s, d).z, 8, 0.1);
   if (run.at > 0.02 || run.where !== "skipped") fail(`skipping road still counts (${run.at.toFixed(2)}, ${run.where})`);
+}
+{
+  const total = (id: M.LevelId, clean: number) => Array.from({ length: MARKS }, (_, i) => markPay(id, i + 1)).reduce((n, v) => n + v, 0) + finishPay(id, clean);
+  console.log(`rewards:  ${M.LEVELS.map((id) => `${id} ${total(id, 0.6)} to ${total(id, 1)}`).join(", ")} coins`);
+  const short = Math.max(...M.LEVELS.filter((id) => id !== "full").map((id) => total(id, 1)));
+  if (total("full", 0.5) < short * 6) fail("the whole road should pay far more than one level");
+  const good = (id: M.LevelId, clean: number) => 100 - finishChances(id, clean).common - finishChances(id, clean).uncommon;
+  if (!(good("full", 1) > good("full", 0.7) && good("full", 0.7) > good("gap", 1) && good("gap", 1) > good("gap", 0.7))) fail("the odds are in the wrong order");
+  for (const id of M.LEVELS) if (Math.abs(Object.values(finishChances(id, 1)).reduce((n, v) => n + v, 0) - 100) > 0.11) fail("the odds do not add up to 100");
 }
 console.log(bad ? `${bad} FAILED` : "ALL OK");
 process.exit(bad ? 1 : 0);

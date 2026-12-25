@@ -41,3 +41,10 @@
   .ride-open-text strong { font-size: clamp(28px, 8vh, 40px); }
   .ride-open-text p { margin: 6px 0 10px; }
 }
+
+/* A phone held upright. The request sits above the title, in the empty half of the picture. */
+.ride-turn { position: absolute; z-index: 2; inset: 0 0 auto; display: grid; justify-items: center; gap: 10px; padding: max(15vh, env(safe-area-inset-top)) 24px 60px; background: linear-gradient(180deg, rgba(5, 7, 11, 0.88) 70%, transparent); text-align: center; }
+.ride-turn svg { fill: none; stroke: rgb(var(--tint)); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.ride-turn strong { font-size: calc(24px * var(--text-scale, 1)); line-height: 1.15; }
+.ride-turn p { margin: 0 0 6px; color: #d3dde9; font-size: calc(16px * var(--text-scale, 1)); line-height: 1.45; }
+.ride-turn .ride-btn { min-width: 12rem; min-height: 48px; }

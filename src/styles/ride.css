@@ -4,7 +4,9 @@
   position: fixed;
   inset: 0;
   z-index: 1200;
+  /* Clip, not hidden: focusing a button low on a card must never scroll the game itself. */
   overflow: hidden;
+  overflow: clip;
   background: #070a0f;
   color: #eef3f9;
   font-family: var(--font-sans, "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
@@ -1326,3 +1328,19 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 .ride-replay .ride-btn-go:disabled { opacity: 1; font-variant-numeric: tabular-nums; }
 .ride-replay-file { display: inline-flex; align-items: center; text-decoration: none; }
 .ride-replay-bar p { margin: 0; padding: 7px 12px; border-radius: 8px; background: rgba(10, 14, 20, 0.86); font-size: calc(13px * var(--text-scale)); text-align: center; }
+
+/* Every card fits the screen, and scrolls inside itself if it can't. On a phone held sideways it gets
+   wider and tighter instead of taller. */
+.ride-root .ride-pause-card { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-height: 480px) {
+  .ride-root .ride-pause-card { width: min(640px, calc(100vw - 40px)); max-width: none; padding: 14px 20px; }
+  .ride-root .ride-pause-card h2 { font-size: calc(20px * var(--text-scale)); margin-bottom: 2px; }
+  .ride-root .ride-pause-card p { margin-bottom: 8px; }
+  .ride-root .ride-pause-card .ride-result-time { font-size: calc(30px * var(--text-scale)); margin: 0 0 4px; }
+  .ride-root .ride-loot { margin: 2px 0 8px; padding: 7px 14px; }
+  .ride-root .ride-pause-actions { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+  /* Loot and highlights sit side by side. */
+  .ride-root .ride-result .ride-pause-card { display: flex; flex-wrap: wrap; column-gap: 10px; }
+  .ride-root .ride-result .ride-pause-card > * { flex: 1 1 100%; }
+  .ride-root .ride-result .ride-pause-card > :is(.ride-loot, .ride-watch-btn) { flex: 1 1 40%; width: auto; margin: 0 0 8px; }
+}
