@@ -1528,6 +1528,10 @@ function Ride({
         renderer.setSize(w, h);
       };
       window.addEventListener("resize", onResize);
+      /* Opened straight from a link, the page can still be settling when the size is first read.
+         Watching the stage itself puts the picture right the moment it does. */
+      const fit = new ResizeObserver(onResize);
+      fit.observe(host);
 
       const onMission = (e: MissionEvent) => {
         const c = words.city;
@@ -3888,6 +3892,7 @@ function Ride({
         if (rideTestOn) delete (window as unknown as { __rideTest?: unknown }).__rideTest;
         cancelAnimationFrame(raf);
         window.removeEventListener("resize", onResize);
+        fit.disconnect();
         host.removeEventListener("wheel", onWheel);
         host.removeEventListener("contextmenu", onContextMenu);
         host.removeEventListener("pointerdown", onOrbitDown);
