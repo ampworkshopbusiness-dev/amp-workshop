@@ -51,11 +51,11 @@ export const copy = {
       title: "Your corner",
       items: [
         { to: "/account", label: "Account" },
+        { to: "/passes", label: "Membership" },
+        { to: "/stamps", label: "Stamp card" },
         { to: "/rider", label: "Rider card" },
         { to: "/achievements", label: "Achievements" },
         { to: "/ranking", label: "Leaderboard" },
-        { to: "/stamps", label: "Stamp card" },
-        { to: "/passes", label: "Membership" },
       ],
     },
   },
