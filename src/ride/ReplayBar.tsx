@@ -1,6 +1,6 @@
 import { copy } from "../data/copy";
-import type { MomentKind, ReplayView } from "./replay"
-import { trickText } from "./tricks";;
+import { VIEWS, type MomentKind, type ReplayView } from "./replay";
+import { trickText } from "./tricks";
 
 export interface ReplayState {
   at: number;
@@ -62,7 +62,7 @@ export default function ReplayBar({
           <b className="ride-replay-name">{momentName(moments[0])}</b>
         )}
         <div className="ride-replay-row">
-          {(["facing", "trackside"] as const).map((v) => (
+          {VIEWS.map((v) => (
             <button key={v} type="button" className="ride-btn" aria-pressed={v === state.view} disabled={busy} onClick={() => onView(v)}>
               {words.views[v]}
             </button>
@@ -79,9 +79,7 @@ export default function ReplayBar({
             )
           ) : null}
         </div>
-        {!canSave || state.failed || state.file ? (
-          <p role="status">{!canSave ? words.cannot : state.failed ? words.failed : words.saved}</p>
-        ) : null}
+        <p role="status">{!canSave ? words.cannot : state.failed ? words.failed : state.file ? words.saved : matchMedia("(pointer: coarse)").matches ? words.turnTouch : words.turnMouse}</p>
       </div>
     </div>
   );

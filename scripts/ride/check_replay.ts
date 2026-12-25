@@ -98,6 +98,15 @@ function ride(reel: ReturnType<typeof createReel>, seconds: number, held: [keyof
     was = { x: c.eye.x, z: c.eye.z };
   }
   ok(cuts <= 3 && closest > 2, `trackside: stands still, ${cuts} cuts, never closer than ${closest.toFixed(1)} m`);
+  /* Turned by hand: always the free view, always the bike in the middle, never under the ground. */
+  p.turn(1.2, -9);
+  p.zoom(0.01);
+  const low = p.camera(dt);
+  p.turn(-4, 9);
+  p.zoom(99);
+  const high = p.camera(dt);
+  const gap = (c: typeof low) => Math.hypot(c.eye.x - c.at.x, c.eye.y - c.at.y, c.eye.z - c.at.z);
+  ok(p.view === "free" && low.eye.y >= 0.4 && gap(low) > 2 && gap(high) < 13, `look around: ${gap(low).toFixed(1)} to ${gap(high).toFixed(1)} m away, never lower than ${low.eye.y.toFixed(1)} m`);
   ok(Math.abs(Math.hypot(...poseAt(m, 1.234).pose.slice(3, 7)) - 1) < 1e-9, "a pose between two notes is a clean one");
 }
 console.log(bad ? `\n${bad} FAILED` : "\nALL OK");
