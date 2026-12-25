@@ -43,7 +43,7 @@ export const COIN_SKINS: Record<string, number> = {
 export const unlockPrice = (id: string): number | undefined => (Object.hasOwn(COIN_SKINS, id) ? COIN_SKINS[id] : undefined);
 
 /**
- * Coin price per frame. A frame changes how the bike rides, so like the auction it only takes coins
+ * Coin price per frame. A frame changes how the bike rides, so like a mythic part it only takes coins
  * picked up in the ride, never bought ones.
  */
 export const COIN_FRAMES: Record<string, number> = { "frame-heavy": 1800, "frame-long": 2200, "frame-short": 1600 };

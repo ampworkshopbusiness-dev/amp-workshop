@@ -2,7 +2,7 @@ import type { BatteryPack, Controller, MotorKit } from "./builds";
 
 /**
  * Mythic parts. They exist only in the game: no maker sells one, so there is no measured figure
- * behind any number here. They come from the auction (`src/lib/auction.ts`) and nowhere else.
+ * behind any number here. They are built from blueprints (`src/lib/blueprints.ts`) and nowhere else.
  * What each is worth in coins is in `src/config/parts.ts`.
  *
  * `priceUsd` is an estimate of what a real part of that size lists for, so a build adds up to
@@ -27,7 +27,7 @@ const motor = (watts: number, priceUsd: number, kv: number, ratio: number, windi
   sMin,
   sMax: 66,
   stockControllerId: null,
-  note: "Auction part. It only exists in the game.",
+  note: "Mythic part. It only exists in the game.",
 });
 export const mythicMotors: MotorKit[] = [
   motor(40000, 1280, 50, 4.6, 0.006, 26, 20),
@@ -47,7 +47,7 @@ const controller = (phaseAmps: number, priceUsd: number, batteryAmps: number, ad
   voltMax: 300,
   app: true,
   limiterMph: 0,
-  note: "Auction part. It only exists in the game.",
+  note: "Mythic part. It only exists in the game.",
 });
 export const mythicControllers: Controller[] = [controller(1000, 1150, 350, 5), controller(1500, 2334, 420, 6.5), controller(2000, 4200, 500, 8), controller(3000, 6240, 600, 11)];
 
@@ -61,7 +61,7 @@ const pack = (series: number, volts: number, ampHours: number): BatteryPack => (
   voltsLabel: `${volts} V`,
   ampHours,
   priceUsd: Math.round((series * 3.6 * ampHours * PACK_USD_PER_WH) / 100) * 100,
-  note: "Auction part. It only exists in the game.",
+  note: "Mythic part. It only exists in the game.",
 });
 export const mythicPacks: BatteryPack[] = [pack(32, 120, 40), pack(40, 144, 42), pack(50, 180, 45), pack(66, 240, 50)];
 

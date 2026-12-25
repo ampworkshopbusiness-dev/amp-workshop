@@ -218,7 +218,7 @@ function PartLock({ part }: { part: string }) {
     return (
       <div className="part-lock">
         <p>{t.mythic}</p>
-        <Link className="btn btn-ghost" to="/labs?lab=auction">
+        <Link className="btn btn-ghost" to="/labs?lab=builder">
           {t.mythicCta}
         </Link>
       </div>

@@ -39,9 +39,9 @@ ok(deedExp(DEEDS.find((d) => d.on === "member")!) === 0, "membership gives no EX
 const all = gearScoreOf(() => true);
 const free = gearScoreOf((id) => !isMythic(id));
 const walletOf = (skins: string[]): Wallet => ({ coins: 0, earned: 0, unlimited: false, skins, account: null });
-console.log(`     gear score: ${gearScore(walletOf([]))} to start, ${free} with everything but auction parts, ${all} with it all`);
+console.log(`     gear score: ${gearScore(walletOf([]))} to start, ${free} with everything but mythic parts, ${all} with it all`);
 ok(all >= GEAR_BANDS[6] && all < GEAR_BANDS[6] * 1.12, "black gear score takes nearly every part there is");
-ok(gearBand(free) === 4, "red gear score takes auction parts");
+ok(gearBand(free) === 4, "red gear score takes mythic parts");
 ok(gearScore(walletOf(Object.keys(COIN_SKINS))) === gearScore(walletOf([])), "skins never change gear score");
 ok(gearScore(walletOf(["m-5000", "frame-long"])) > gearScore(walletOf(["m-5000"])) && gearScore(walletOf(["m-5000", "m-3000"])) > gearScore(walletOf(["m-5000"])), "every part collected raises it, a smaller one too");
 /* Getting better at anything never takes EXP away. */

@@ -1344,3 +1344,5 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
   .ride-root .ride-result .ride-pause-card > * { flex: 1 1 100%; }
   .ride-root .ride-result .ride-pause-card > :is(.ride-loot, .ride-watch-btn) { flex: 1 1 40%; width: auto; margin: 0 0 8px; }
 }
+
+.ride-pause-card .ride-prints { margin: 0; padding: 10px 14px; border: 1px solid #4fb4ff; border-radius: 10px; background: rgb(79 180 255 / 0.14); color: #bfe3ff; font-weight: 700; text-align: center; }

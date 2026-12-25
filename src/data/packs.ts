@@ -43,7 +43,7 @@ export const packSizes: PackSize[] = [
  * numbers back from storage, so an unlisted value has to land somewhere rather
  * than crash the panel.
  */
-/** Sizes above the ladder, for the game's auction packs. Matched exactly, never offered as a rung. */
+/** Sizes above the ladder, for the game's mythic packs. Matched exactly, never offered as a rung. */
 const GAME_SIZES: PackSize[] = [
   { series: 40, volts: 144 },
   { series: 50, volts: 180 },

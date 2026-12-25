@@ -107,7 +107,7 @@ export function spendEarned(n: number): boolean {
   return true;
 }
 
-/** Keeps something won at the junkyard, in a race or at auction. It lives on this device, like earned coins. */
+/** Keeps something won at the junkyard, in a race or built from blueprints. It lives on this device, like earned coins. */
 export function keepPrize(id: string) {
   const p = (pocket ??= read());
   if (!p.skins.includes(id)) store({ ...p, skins: [...p.skins, id] });
