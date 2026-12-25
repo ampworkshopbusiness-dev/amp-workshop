@@ -265,7 +265,7 @@
   background: linear-gradient(115deg, transparent 42%, rgb(255 255 255 / 0.95) 50%, transparent 58%) 100% 0 / 260% 100%, linear-gradient(160deg, color-mix(in oklab, var(--tier) 60%, #fff), var(--tier) 45%, color-mix(in oklab, var(--tier) 60%, #2a1604));
 }
 .stat-v { display: inline-flex; align-items: baseline; justify-content: end; gap: 8px; white-space: nowrap; }
-.stat-v small { color: var(--pc-soft, var(--muted)); font-size: 12.5px; font-weight: 500; }
+.stat-v small { color: var(--tier); font-size: 12.5px; font-weight: 600; }
 
 /* ---- medals */
 .medal { display: block; flex: none; overflow: visible; }
@@ -368,3 +368,6 @@
 
 .ranking-you .worth > span[data-long] { font-size: 0.68em; }
 .ranking-stats .stat-v { display: flex; flex-wrap: wrap; justify-content: start; gap: 0 8px; }
+/* Room for a three-digit place. */
+.ride-board.worth-board ol > li { grid-template-columns: 40px minmax(0, 1fr) auto; }
+@media (max-width: 560px) { .ride-board.worth-board ol > li > b.worth i { display: none; } }

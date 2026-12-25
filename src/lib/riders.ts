@@ -28,7 +28,7 @@ export interface RiderProfile {
   you: boolean;
   worth: number;
   stats: RideStats;
-  /** Gear score of the bike they ride now. */
+  /** Gear score: the hardware they have collected. */
   gear: number;
   level: number;
   into: number;
@@ -60,9 +60,11 @@ function madeUp(r: Racer): RiderProfile {
   const n = (key: string) => hash(`${r.name}:${key}`);
   /* 0 for the bottom of the board, 1 for the top. */
   const rank = Math.min(1, Math.log10(r.worth + 10) / 6.1);
-  const of = (key: string, low: number, high: number, bend = 2) => low + (high - low) * rank ** bend * (0.55 + 0.45 * n(key));
-  const whole = (key: string, low: number, high: number, bend = 2) => Math.round(of(key, low, high, bend));
-  const races = whole("races", 2, 900, 3);
+  /* The same for what takes time rather than skill, so the richest few stay well ahead there. */
+  const time = Math.min(1, Math.log10(r.worth + 10) / 7.2);
+  const of = (key: string, low: number, high: number, bend = 2, up = rank) => low + (high - low) * up ** bend * (0.55 + 0.45 * n(key));
+  const whole = (key: string, low: number, high: number, bend = 2, up = rank) => Math.round(of(key, low, high, bend, up));
+  const races = whole("races", 2, 900, 3, time);
   const stats: RideStats = {
     ...NO_STATS,
     topMph: Math.round(of("mph", 24, 178) * 10) / 10,
@@ -74,13 +76,13 @@ function madeUp(r: Racer): RiderProfile {
     circuitS: circuitLap(r),
     dragS: Math.round((34 - of("drag", 0, 24.2, 1.5)) * 100) / 100,
     climbPct: Math.min(100, whole("climb", 4, 118, 1.5)),
-    miles: whole("miles", 3, 3400, 4),
+    miles: whole("miles", 3, 3400, 4, time),
     races,
     wins: Math.round(races * (0.08 + 0.4 * rank * n("wins"))),
-    dailies: whole("daily", 0, 190, 3),
-    jobs: whole("jobs", 1, 1300, 4),
-    parts: whole("parts", 1, 1200, 4),
-    gear: whole("gear", 275, 3540, 2),
+    dailies: whole("daily", 0, 190, 3, time),
+    jobs: whole("jobs", 1, 1300, 4, time),
+    parts: whole("parts", 1, 1200, 4, time),
+    gear: whole("gear", 200, 5300, 2, time),
   };
   if (stats.climbPct === 100) stats.climbS = Math.round((1080 - 330 * n("climbS")) * 100) / 100;
   /* Their unlocks are not listed one by one, so the part of their worth that would be gear counts. */

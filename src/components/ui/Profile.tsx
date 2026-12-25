@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { BADGES, BADGE_TIERS, BAND_COLORS, GEAR_BANDS, LEVEL_BANDS, badgeSteps, badgeTier, gearBand, levelBand, placeBand, topShare } from "../../config/progress";
+import { BADGES, BADGE_TIERS, BAND_COLORS, GEAR_BANDS, LEVEL_BANDS, TOP_PLACES, badgeSteps, badgeTier, gearBand, levelBand, placeBand, topShare } from "../../config/progress";
 import { LOW_IS_BEST, type RideStats } from "../../config/rating";
 import { copy } from "../../data/copy";
 import { picSrc, standing, type RiderProfile } from "../../lib/riders";
-import { LevelMark, Medal, Rk, tierColor } from "./Medal";
+import { LevelMark, Medal, Rk, bandColor, tierColor } from "./Medal";
 import { placeOf, WorthBadge } from "./Rating";
 import "../../styles/profile.css";
 
@@ -33,14 +33,15 @@ export function BadgeMark({ id, tier, size = 40 }: { id: string; tier: number; s
   return <Medal glyph={GLYPH[id]} tier={tier} size={size} label={`${c.badges[id].name}, ${tier ? c.tiers[tier - 1] : c.locked}`} />;
 }
 
-/** A stat in the color of its place on the leaderboard, with the top percent it falls in. */
+/** A stat in the color of its place on the leaderboard: the place itself in the top five, a top percent below that. */
 export function StatValue({ stat, stats, share = true }: { stat: keyof RideStats; stats: RideStats; share?: boolean }) {
   const at = standing(stat, stats);
   if (!at) return <>{statText(stat, stats)}</>;
+  const band = placeBand(at.place, at.of);
   return (
-    <span className="stat-v">
-      <Rk at={placeBand(at.place, at.of)}>{statText(stat, stats)}</Rk>
-      {share ? <small>{`${at.place <= 3 ? `#${at.place}, ` : ""}${at.place <= 3 ? c.topLow : c.top}${topShare(at.place, at.of)}%`}</small> : null}
+    <span className="stat-v" style={{ "--tier": bandColor(band) } as CSSProperties}>
+      <Rk at={band}>{statText(stat, stats)}</Rk>
+      {share ? <small>{at.place <= TOP_PLACES ? `#${at.place}` : `${c.top}${topShare(at.place, at.of)}%`}</small> : null}
     </span>
   );
 }

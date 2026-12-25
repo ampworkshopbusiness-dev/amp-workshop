@@ -78,6 +78,15 @@ const more = (
   "sadtrombone SirNapsALot SkyboundSol SnackAttackz SonicSnail SourPatchSam SpicyRamenz StaticShade sudden_lee_afk SushiSamuri TacoTornado ThunderBunn " +
   "tiltedtoby TurboTurnip UltraVioletV VelvetViper WanderingWok WiFiWarlock YetiSpaghetti"
 ).split(" ");
+/** The upper ranks: Pro, Legend and a few Icons. */
+const high = (
+  "KingKoopaKev VoidWalkerZ OmegaOtter SaffronStrike Hyperion_X ApexArmadillo DrDoomscroll NitroNebula CelestialCid MidasTouchd TheRealGoldie " +
+  "BaronVonByte ObsidianOwl zenith_zoe DiamondHandsDan LordOfTheLoot CaptainCrit EmperorPenguino VaultHunterVee xX_Zephyr_Xx PrestigePat BigBrainBea " +
+  "TripleKillTrish DragonBoba SovereignSky lunchbox_legend KrakenKween AtomicAlpaca GrandmasterGabe CoinflipCarl NeverMissMika RiftRaider_ " +
+  "SilverSurge7 ImmortalIvy TurboTanuki QueenOfClutch PhoenixDown_ grindset_greg WarpDriveWes SneakyBiscotti FeverDreamz OneMoreGameOmar BossRushBri " +
+  "MaxedOutMax ElixirElena StarlitStag HighRollerHugo LegendaryLint CosmicCactus sweatlord_sam HoloHamster PlatinumPlum NoSleepNoor RiskyRamenRon " +
+  "SpeedrunSuki CritterCrusher DuchessDamage TopFragTheo ChromaChameleon endgame_eddie"
+).split(" ");
 const spread = (i: number, by: number) => (i * by) % 1;
 /** Everyone, highest net worth first. */
 export const racers: Racer[] = [
@@ -86,11 +95,16 @@ export const racers: Racer[] = [
     const up = spread(i + 1, 0.6180339887);
     return { name, worth: Math.round(30 * 2600 ** up), time: Math.round((214 - 78 * up + 24 * (spread(i + 1, 0.7548776662) - 0.5)) * 100) / 100 };
   }),
+  ...high.map((name, i) => {
+    /* 1 for the richest: ten Icons, twenty Legends, thirty Pros. */
+    const up = 1 - (i + spread(i + 1, 0.6180339887)) / high.length;
+    return { name, worth: Math.round(105000 * 10 ** (2.35 * up ** 1.15)), time: Math.round((61 + 70 * spread(i + 1, 0.7548776662) * (1.25 - up / 2)) * 100) / 100 };
+  }),
 ].sort((a, b) => b.worth - a.worth);
 
 /** The quickest five on the circuit. Everyone else is worked out from their dirt time, and just as made up. */
 const CIRCUIT_ACES: Record<string, number> = { Vortexx: 62.37, NightOwl404: 66.08, CrimsonAce: 71.91, IronDuckling: 78.44, MochiTheCat: 88.15 };
-export const circuitLap = (r: Racer): number => CIRCUIT_ACES[r.name] ?? Math.round((92 + Math.abs(r.time - 48) * 0.6) * 100) / 100;
+export const circuitLap = (r: Racer): number => CIRCUIT_ACES[r.name] ?? Math.round((r.time < 100 ? 72 + (r.time - 48) * 0.5 : 98 + (r.time - 100) * 0.55) * 100) / 100;
 
 /** Paint for the five bikes that line up in the dirt race. */
 export const RACE_PAINT = [0xe03a2e, 0x2673e0, 0x1f9d55, 0xf08a1c, 0x8b46d6, 0xe9c81f];
