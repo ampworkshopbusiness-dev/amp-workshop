@@ -169,6 +169,7 @@ function GramMark() {
 const CORNER_ICONS: Record<string, string> = {
   "/account": "M12 4.2a3.6 3.6 0 1 0 .1 0M4.6 20.4c1.7-3.8 4.3-5.6 7.4-5.6s5.7 1.8 7.4 5.6",
   "/rider": "M12 2l8 3.5v7c0 5-4 7.5-8 9.5-4-2-8-4.5-8-9.5v-7zM8.5 12l2.5 2.5 4.5-5",
+  "/ranking": "M4 20V12h5v8M9 20V5h6v15M15 20v-6h5v6M3 20h18",
   "/achievements": "M12 3a5.5 5.5 0 1 0 .1 0M8.5 13.5L7 21.5l5-2.5 5 2.5-1.5-8",
   "/stamps": "M13 2L5 13.5h5.5L9 22l10-12h-6z",
   "/passes": "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 10h18",
