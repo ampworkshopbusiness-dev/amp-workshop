@@ -356,6 +356,14 @@ export function useLabField<T>(
   return [value, setValue];
 }
 
+/** Saves several of a lab's fields as one change. */
+export function useLabFields(lab: string): (fields: Record<string, LabValue>) => void {
+  return (fields) => {
+    set({ labs: { ...state.labs, [lab]: { ...state.labs[lab], ...fields } } });
+    queueSync();
+  };
+}
+
 export function setContact(next: Partial<State["contact"]>) {
   set({ contact: { ...state.contact, ...next } });
   queueSync();

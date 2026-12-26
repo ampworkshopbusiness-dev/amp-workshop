@@ -8,6 +8,7 @@
  * complete bikes are used, the one before and the one after, and they trade places while the
  * part is off, so nothing here needs to know how a motor or a tire is built.
  */
+import { MOD_LIST, modLevel, type ModId } from "../../data/mods";
 import type * as THREE from "three";
 import { bend, shapeOf } from "./chassis";
 import { onFrame } from "./ultraBee";
@@ -46,10 +47,20 @@ const FIELDS: [SwapKind, (keyof BuildChoices)[]][] = [
   ["paint", ["colorId", "skinId", "frameFinishId", "wheelFinishId", "rimColorId", "spokeColorId", "sprocketColorId", "chainColorId", "barColorId", "gripColorId", "frontFenderColorId", "rearFenderColorId", "panelColorId", "pegColorId"]],
 ];
 
+/** Where each mod is fitted, so the bike can act it out. */
+const MOD_AT: Record<ModId, SwapKind> = { fairing: "paint", discs: "tires", lighten: "paint", winding: "motor", second: "tires", cells: "battery", wiring: "controller", bearings: "tires" };
+
+/** The one mod two builds differ by, with its name and level for the caption. */
+export function modChange(a: BuildChoices, b: BuildChoices): { kind: SwapKind; title: string; detail: string } | null {
+  const hit = MOD_LIST.filter((m) => (a.mods?.[m.id] ?? 0) !== (b.mods?.[m.id] ?? 0));
+  if (!hit.length) return null;
+  return { kind: hit.length > 1 ? "paint" : MOD_AT[hit[0].id], title: hit.length > 1 ? "" : hit[0].label, detail: hit.length > 1 ? "" : modLevel(hit[0].id, b.mods).label };
+}
+
 /** The part a new build differs by. More than two at once is a whole new bike: scan it all. */
 export function swapKind(a: BuildChoices, b: BuildChoices): SwapKind | null {
   const hit = FIELDS.filter(([, keys]) => keys.some((k) => (a[k] ?? null) !== (b[k] ?? null))).map(([k]) => k);
-  return hit.length > 2 ? "paint" : (hit[0] ?? null);
+  return hit.length > 2 ? "paint" : (hit[0] ?? modChange(a, b)?.kind ?? null);
 }
 
 export function shotOf(kind: SwapKind, hub: boolean): Shot {

@@ -11,6 +11,7 @@ export interface BikeSpot {
 const SPOTS: [RegExp, string, string][] = [
   [/^ub_(seat|rib)/, "looks", "seatId"],
   [/^ub_(peg|crank|pedal)/, "looks", "pegColorId"],
+  [/^ub_disc_cover/, "wheels", "wheelId"],
   [/^ub_plate/, "looks", "plateId"],
   [/^ub_(headlight|baja_|bar_(body|bezel|optic|led|lens))/, "looks", "lightId"],
   [/^ub_(lever|caliper|disc_|rotor_guard|brake_line|glow_)/, "brakes", "brakeId"],
@@ -21,7 +22,7 @@ const SPOTS: [RegExp, string, string][] = [
   [/^ub_(fork_guard|fair_)/, "looks", "panelColorId"],
   [/^ub_chain$/, "looks", "chainColorId"],
   [/^ub_sprocket_r/, "wheels", "sprocketId"],
-  [/^ub_(motor|hub_motor|gearcase|sprocket_drive)/, "motor", "motorId"],
+  [/^ub_(motor|front_motor|hub_motor|gearcase|sprocket_drive)/, "motor", "motorId"],
   [/^ub_battery/, "battery", "batteryId"],
   [/^ub_(controller|shunt_plate|cable)/, "controller", "controllerId"],
   [/^ub_shock/, "suspension", "rearShockId"],

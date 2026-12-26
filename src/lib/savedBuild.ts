@@ -12,6 +12,8 @@ import {
 import { packOf } from "../data/packs";
 import { COSMETIC_KEYS, resolveCosmetics, skins } from "../data/cosmetics";
 import { motorName, packName } from "./partLabels";
+import { gearScore } from "./gear";
+import { modsFromRecord, rideableMods, tuneFromRecord } from "./setup";
 import { chassisItem, chassisOf } from "../data/chassis";
 import { batteryPart, controllerPart, motorPart, ownsFrame, ownsPart, ownsSkin, useWallet, type Wallet } from "./wallet";
 
@@ -104,6 +106,16 @@ export function choicesFromRecord(raw: LabRecord): BuildChoices {
   };
 }
 
+/** The tune and mods on this device. They stay with the garage, whichever saved build is on the stand. */
+export const setupFromLabs = (labs: Record<string, LabRecord> | undefined) => ({
+  tune: tuneFromRecord(labs?.tuning, labs?.build?.valvingId),
+  mods: modsFromRecord(labs?.mods),
+});
+export function useSetup(): Required<Pick<BuildChoices, "tune" | "mods">> {
+  const { labs } = useBike();
+  return useMemo(() => setupFromLabs(labs), [labs]);
+}
+
 export function savedBuildFromChoices(choices: BuildChoices, hasBuild: boolean): SavedBuild {
   const kit = allMotors.find((m) => m.id === choices.motorId);
   const motorLabel = kit ? motorName(kit) : choices.motorId;
@@ -124,7 +136,7 @@ export function savedBuildFromChoices(choices: BuildChoices, hasBuild: boolean):
 export function buildFromLabs(labs: Record<string, Record<string, string | number | boolean>> | undefined): SavedBuild {
   const raw = labs?.build;
   const hasBuild = !!raw && Object.keys(raw).length > 0;
-  return savedBuildFromChoices(choicesFromRecord(raw), hasBuild);
+  return savedBuildFromChoices({ ...choicesFromRecord(raw), ...setupFromLabs(labs) }, hasBuild);
 }
 
 /** What each locked part is swapped for in the ride. */
@@ -144,7 +156,9 @@ export function rideableChoices(c: BuildChoices, wallet: Wallet): BuildChoices {
     out.series = STARTER_PARTS.series;
     out.ampHours = Math.min(c.ampHours, STARTER_PARTS.maxAmpHours);
   }
-  const same = out.motorId === c.motorId && out.controllerId === c.controllerId && out.series === c.series && out.chassisId === c.chassisId;
+  out.mods = rideableMods(c.mods, gearScore(wallet));
+  const held = JSON.stringify(out.mods) === JSON.stringify({ ...rideableMods(c.mods, Infinity) });
+  const same = held && out.motorId === c.motorId && out.controllerId === c.controllerId && out.series === c.series && out.chassisId === c.chassisId;
   return same ? c : out;
 }
 
@@ -173,8 +187,9 @@ export function usePlannedBuild(): BuildChoices {
   const { labs } = useBike();
   const looks = useSavedBuild().choices;
   return useMemo(() => {
+    const { mods } = setupFromLabs(labs);
     const { motorId, controllerId, batteryId, series, ampHours, chassisId } = choicesFromRecord(labs.build);
-    return { ...looks, motorId, controllerId, batteryId, series, ampHours, chassisId };
+    return { ...looks, motorId, controllerId, batteryId, series, ampHours, chassisId, mods };
   }, [labs, looks]);
 }
 
@@ -195,7 +210,7 @@ export function slotsFromLabs(
       out.push({
         slot,
         savedAt: typeof parsed.at === "number" ? parsed.at : 0,
-        build: savedBuildFromChoices(choicesFromRecord(parsed.choices), true),
+        build: savedBuildFromChoices({ ...choicesFromRecord(parsed.choices), ...setupFromLabs(labs) }, true),
       });
     } catch {
       /* A torn or hand-edited slot is ignored, never allowed to break the list. */

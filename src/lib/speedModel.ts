@@ -71,6 +71,10 @@ export interface SpeedSetup {
   cda: number;
   /** Road grade, percent. */
   grade: number;
+  /** Motors driving, each with its own controller on the same pack: 1.5 is a second one half the size. */
+  motors?: number;
+  /** Drivetrain efficiency against the usual one. 1 is stock. */
+  gain?: number;
 }
 
 export type LimitReason = "limiter" | "voltage" | "power" | "torque" | "stalled";
@@ -155,7 +159,9 @@ interface At {
  */
 function at(s: SpeedSetup, v: number, mass: number, radius: number, packVolts: number): At {
   const kt = 9.5493 / s.kv;
-  const phase = (kt * s.phaseAmps * s.ratio * DRIVE_EFF) / radius;
+  const eff = DRIVE_EFF * (s.gain ?? 1);
+  const motors = s.motors ?? 1;
+  const phase = (motors * kt * s.phaseAmps * s.ratio * eff) / radius;
   const gradeRad = Math.atan(s.grade / 100);
   const resist =
     s.crr * mass * G * Math.cos(gradeRad) + mass * G * Math.sin(gradeRad) + 0.5 * RHO_AIR * s.cda * v * v;
@@ -169,10 +175,10 @@ function at(s: SpeedSetup, v: number, mass: number, radius: number, packVolts: n
   for (let pass = 0; pass < 2; pass++) {
     const bemf = (v / radius) * s.ratio * kt;
     const fromVolts = Math.max(0, (vTerm - bemf) / s.windingOhm);
-    voltage = (kt * fromVolts * s.ratio * DRIVE_EFF) / radius;
-    power = v > 0.2 ? (vTerm * s.batteryAmps * DRIVE_EFF) / v : Infinity;
+    voltage = (motors * kt * fromVolts * s.ratio * eff) / radius;
+    power = v > 0.2 ? (motors * vTerm * s.batteryAmps * eff) / v : Infinity;
     const raw = Math.min(phase, power, voltage);
-    iBatt = (raw * v) / (DRIVE_EFF * vTerm);
+    iBatt = (raw * v) / (eff * vTerm);
     vTerm = packVolts - iBatt * s.packOhm;
     const limit = s.limiterMph > 0 ? s.limiterMph * MPH : Infinity;
     const taper = limit === Infinity ? 1 : Math.min(1, Math.max(0, (limit - v) / (TAPER_MPH * MPH)));
@@ -274,7 +280,7 @@ export function cruiseDraw(s: SpeedSetup, mph: number) {
   const f = at(s, v, mass, radius, packVolts);
 
   const mechNeededW = f.resist * v;
-  const atController = mechNeededW / DRIVE_EFF;
+  const atController = mechNeededW / (DRIVE_EFF * (s.gain ?? 1));
   /** I·V = W with V falling as I rises: the same quadratic as the limits lab, one layer down. */
   const disc = packVolts * packVolts - 4 * s.packOhm * atController;
   const amps = disc <= 0 ? packVolts / (2 * s.packOhm) : (packVolts - Math.sqrt(disc)) / (2 * s.packOhm);
@@ -294,7 +300,7 @@ export function cruiseDraw(s: SpeedSetup, mph: number) {
     /** The motor on its own cannot hold this speed, so the range figure is empty. */
     holds: f.drive >= f.resist - 0.5,
     /** More current than the battery limit allows, so this cruise is not really available. */
-    starved: disc <= 0 || amps > s.batteryAmps,
+    starved: disc <= 0 || amps > s.batteryAmps * (s.motors ?? 1),
   };
 }
 

@@ -1,146 +1,81 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { copy } from "../../data/copy";
-import { MOD_LIST, MODS_STOCK, type ModId } from "../../data/mods";
-import { useLabField } from "../../lib/customer";
+import { MOD_LIST, NO_MODS, modLevel, type ModId } from "../../data/mods";
+import { planBuild } from "../../lib/buildModel";
+import { useLabField, useLabFields } from "../../lib/customer";
+import { gearScore } from "../../lib/gear";
 import { usePlannedBuild } from "../../lib/savedBuild";
-import { planMods, type ModsConfig } from "../../lib/modsModel";
-import type { SwapKind } from "../labs/garage";
+import { modCount } from "../../lib/setup";
+import { useWallet } from "../../lib/wallet";
 import { Bays, PartCards, Vitals, type Bay, type BayIcon } from "../garage/Bays";
+import { Gains } from "../garage/Gains";
 import { LabAbout } from "../garage/LabAbout";
-import { useJob, useStage } from "../garage/stage";
+import { useStage } from "../garage/stage";
 import { ThrottleSticker } from "./ThrottleSticker";
+import { speedRows } from "./TuningLab";
 
 const p = copy.labs.mods;
-
-const WARN = "var(--warn)";
-const DANGER = "var(--danger)";
-
 const g = copy.labs.garage;
-/** Where each mod is fitted, so the bike can act it out. */
-const MOD_AT: Record<ModId, SwapKind> = {
-  weight: "paint",
-  cooling: "motor",
-  aero: "tires",
-  field: "motor",
-  battery: "battery",
-  drivetrain: "sprocket",
-};
+
 const MOD_ICON: Record<ModId, BayIcon> = {
-  weight: "weight",
-  cooling: "cooling",
-  aero: "aero",
-  field: "motor",
-  battery: "battery",
-  drivetrain: "wheels",
+  fairing: "aero",
+  discs: "wheels",
+  lighten: "weight",
+  winding: "motor",
+  second: "drive",
+  cells: "battery",
+  wiring: "moves",
+  bearings: "goal",
 };
+const usd = (r?: { min: number; max: number }) => (r ? `$${r.min}–${r.max}` : undefined);
 
-/** The visible level name for a mod's current numeric value, e.g. 50 -> "Medium". */
-function levelName(mod: ModId, value: number): string | null {
-  const item = MOD_LIST.find((m) => m.id === mod);
-  if (!item) return null;
-  const level = item.levels.find((l) => l.value === value);
-  return level ? level.label : null;
-}
-
+/** Hardware bolted on for speed and power. It is part of the saved bike: Build and the ride use it too. */
 export function ModsLab() {
-  const [bay, setBay] = useState<string>(MOD_LIST[0].id);
-  const [job, act] = useJob();
+  const [bay, setBay] = useState<string>("fairing");
   /* The side sticker writes this field; the 3D preview below reads it for wheel spin and wind. */
   const [throttle] = useLabField("mods", "throttle", 0);
-  const [weight, setWeight] = useLabField("mods", "weight", MODS_STOCK.weight);
-  const [cooling, setCooling] = useLabField("mods", "cooling", MODS_STOCK.cooling);
-  const [aero, setAero] = useLabField("mods", "aero", MODS_STOCK.aero);
-  const [field, setField] = useLabField("mods", "field", MODS_STOCK.field);
-  const [battery, setBattery] = useLabField("mods", "battery", MODS_STOCK.battery);
-  const [drivetrain, setDrivetrain] = useLabField("mods", "drivetrain", MODS_STOCK.drivetrain);
-
-  /* The mods sit on the build from the Build tab, and never change it. */
+  const save = useLabFields("mods");
+  const gear = gearScore(useWallet());
   const build = usePlannedBuild();
+  const mods = build.mods ?? NO_MODS;
+  const now = useMemo(() => planBuild(build), [build]);
+  const bare = useMemo(() => planBuild({ ...build, mods: NO_MODS }), [build]);
+  /** The open mod taken off, with every other one left on. */
+  const without = useMemo(() => (bay in mods ? planBuild({ ...build, mods: { ...mods, [bay]: 0 } }) : now), [build, mods, bay, now]);
+  const fitted = MOD_LIST.filter((m) => mods[m.id] > 0);
+  const prices = fitted.map((m) => modLevel(m.id, mods).price);
+  const cost = prices.reduce<{ min: number; max: number }>((n, r) => ({ min: n.min + (r?.min ?? 0), max: n.max + (r?.max ?? 0) }), { min: 0, max: 0 });
 
-  const setters: Record<ModId, (v: number) => void> = {
-    weight: setWeight,
-    cooling: setCooling,
-    aero: setAero,
-    field: setField,
-    battery: setBattery,
-    drivetrain: setDrivetrain,
-  };
-
-  const cfg = useMemo<ModsConfig>(
-    () => ({
-      base: { ...build },
-      weight,
-      cooling,
-      aero,
-      field,
-      battery,
-      drivetrain,
-    }),
-    [build, weight, cooling, aero, field, battery, drivetrain],
-  );
-
-  const result = planMods(cfg);
-  const activeMods = MOD_LIST.filter((m) => {
-    const val = cfg[m.id as keyof typeof cfg];
-    return typeof val === "number" && val > 0;
-  });
-
-  // Calculate total cost range of active mods
-  const totalCostRange = activeMods.reduce(
-    (acc, mod) => {
-      const val = cfg[mod.id as keyof typeof cfg] as number;
-      const level = mod.levels.find((l) => l.value === val);
-      return {
-        min: acc.min + (level?.costRange?.min ?? 0),
-        max: acc.max + (level?.costRange?.max ?? 0),
-      };
-    },
-    { min: 0, max: 0 },
-  );
-
-  const reset = () => {
-    setWeight(0);
-    setCooling(0);
-    setAero(0);
-    setField(0);
-    setBattery(0);
-    setDrivetrain(0);
-  };
-
-  useStage({
-    spin: Number(throttle) || 0,
-    label: p.sceneLabel,
-    choices: build,
-    mods: { weight, cooling, aero },
-    job,
-  });
-  const usd = (r?: { min: number; max: number }) => (r && r.max > 0 ? `$${r.min}–${r.max}` : undefined);
+  useStage({ spin: Number(throttle) || 0, label: p.sceneLabel, choices: build });
 
   const bays: Bay[] = MOD_LIST.map((mod) => {
-    const val = cfg[mod.id as keyof typeof cfg] as number;
-    const level = mod.levels.find((l) => l.value === val) ?? mod.levels[0];
+    const level = modLevel(mod.id, mods);
+    const short = level.gear !== undefined && level.gear > gear;
     return {
       id: mod.id,
       icon: MOD_ICON[mod.id],
-      label: mod.id === "battery" ? g.bays.modBattery : g.bays[mod.id],
-      badge: val > 0 ? 1 : 0,
-      value: levelName(mod.id, val) ?? g.stock,
+      label: mod.label,
+      badge: mods[mod.id] ? 1 : 0,
+      value: level.label,
       body: (
         <>
           <p>{mod.does}</p>
           <PartCards
             label={g.modLevel}
-            value={String(level.value)}
-            items={mod.levels.map((l) => ({ id: String(l.value), label: l.label, sub: l.includes, price: usd(l.costRange) }))}
-            onPick={(id) => {
-              const next = mod.levels.find((l) => String(l.value) === id);
-              setters[mod.id](Number(id));
-              act(MOD_AT[mod.id], true, mod.label, next?.label ?? "");
-            }}
+            value={String(mods[mod.id])}
+            items={mod.levels.map((l, i) => ({
+              id: String(i),
+              label: l.label,
+              sub: l.gear && l.gear > gear ? `${l.includes}. ${p.gearBefore}${l.gear}` : l.includes,
+              price: usd(l.price),
+            }))}
+            onPick={(id) => save({ [mod.id]: Number(id) })}
           />
+          {short ? <p className="gar-applies">{`${p.gearNote}${level.gear}. ${p.gearHave}${gear}.`}</p> : null}
+          {mods[mod.id] ? <Gains title={p.worth} rows={[...speedRows(without.top, now.top), { label: g.range, delta: now.cruise.rangeMiles - without.cruise.rangeMiles, unit: "mi", digits: 1 }]} /> : null}
           <div
             className="lab-reading"
-            style={{ "--lab-status": mod.severity === "danger" ? DANGER : WARN, "--lab-ink": mod.severity === "danger" ? "var(--danger-soft)" : "var(--warn-soft)" } as CSSProperties}
+            style={(mod.severity === "danger" ? { "--lab-status": "var(--danger)", "--lab-ink": "var(--danger-soft)" } : { "--lab-status": "var(--warn)", "--lab-ink": "var(--warn-soft)" }) as CSSProperties}
           >
             <span>
               <b>{mod.severity === "danger" ? p.dangerPrefix : p.cautionPrefix}</b> {mod.warning}
@@ -155,21 +90,22 @@ export function ModsLab() {
       id: "safety",
       icon: "safety",
       label: g.bays.safety,
-      badge: activeMods.length,
+      badge: fitted.length,
+      value: fitted.length ? `${fitted.length} ${p.fittedTail}` : undefined,
       body: (
         <>
-          <p>{activeMods.length ? p.safetyBody : g.safetyEmpty}</p>
-          {activeMods.map((mod) => (
-            <p key={mod.id} className="lab-reading" style={{ "--lab-status": DANGER, "--lab-ink": "var(--danger-soft)" } as CSSProperties}>
+          <p>{fitted.length ? p.safetyBody : g.safetyEmpty}</p>
+          {fitted.length ? <Gains title={p.allTitle} rows={speedRows(bare.top, now.top)} /> : null}
+          {fitted.map((mod) => (
+            <p key={mod.id} className="lab-reading" style={{ "--lab-status": "var(--danger)", "--lab-ink": "var(--danger-soft)" } as CSSProperties}>
               <span>
                 <b>{mod.label}:</b> {mod.warning}
               </span>
             </p>
           ))}
-          <button type="button" className="btn btn-ghost" onClick={reset}>
+          <button type="button" className="btn btn-ghost" onClick={() => save({ ...NO_MODS })} disabled={!fitted.length}>
             {p.reset}
           </button>
-          <p className="t-meta">{p.buildNote}</p>
         </>
       ),
     },
@@ -178,19 +114,19 @@ export function ModsLab() {
 
   return (
     <>
-      <Bays bays={bays} open={bay} onOpen={setBay} label={g.railMods} />
+      <Bays bays={bays} open={bay} onOpen={setBay} label={g.railMods} top={<p className="gar-applies">{modCount(mods) ? p.applies : p.appliesNone}</p>} />
       <Vitals
         items={[
-          { label: g.top, value: result.topMph, unit: "mph", digits: 1, full: 90 },
-          { label: g.sustained, value: result.sustainedW, unit: "W", full: 12000 },
-          { label: g.range, value: result.rangeMiles, unit: "mi", full: 120 },
-          { label: g.price, value: totalCostRange.max, unit: "", full: 3000, text: totalCostRange.max ? `$${totalCostRange.min}–${totalCostRange.max}` : "$0" },
+          { label: g.top, value: now.top.topMph, unit: "mph", digits: 1, full: 90 },
+          { label: g.peak, value: now.top.peakPowerW / 745.7, unit: "hp", digits: 1, full: 30 },
+          { label: g.range, value: now.cruise.rangeMiles, unit: "mi", full: 120 },
+          { label: p.cost, value: cost.max, unit: "", full: 3000, text: cost.max ? `$${cost.min}–${cost.max}${prices.some((r) => !r) ? "+" : ""}` : fitted.length ? p.noPrice : "$0" },
         ]}
-        alert={activeMods.find((m) => m.severity === "danger")?.label}
+        alert={fitted.find((m) => m.severity === "danger")?.label}
         onAlert={() => setBay("safety")}
       />
       <div className="gar-side">
-        <ThrottleSticker lab="mods" topMph={result.topMph} compact />
+        <ThrottleSticker lab="mods" topMph={now.top.topMph} compact />
       </div>
     </>
   );

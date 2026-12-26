@@ -8,7 +8,7 @@ your host's dashboard for production.
 | Variable | Purpose |
 | --- | --- |
 | `VITE_SITE_URL` | Public origin without trailing slash, e.g. `https://example.com`. Drives canonical tags, Open Graph URLs, `robots.txt`'s Sitemap line, and the generated `sitemap.xml`. Empty until the domain is set, in which case canonical/OG emission is skipped rather than leaking a localhost URL. |
-| `VITE_LEAD_ENDPOINT` | Where `LeadForm` POSTs. Empty posts to this site's own `/api/lead`, which stores the enquiry for the `/dev` Log tab; set it only to send leads to a CRM instead. The form never falls back to `mailto:`. |
+| `VITE_LEAD_ENDPOINT` | Where `LeadForm` POSTs. Empty posts to this site's own `/api/lead`, which stores the enquiry for the `/dev` What's new list; set it only to send leads to a CRM instead. The form never falls back to `mailto:`. |
 | `VITE_TURNSTILE_SITE_KEY` | The browser half of the bot check. Inlined into the bundle like any `VITE_` value, which is fine because a site key is public by design. Set it **with** `TURNSTILE_SECRET_KEY`, not instead of it: the server refuses a submit it cannot verify, so a site key with no secret is a form nobody can send. |
 | `DEV_TOKEN` | **Not a `VITE_` variable, and not a build var.** Two jobs: it signs the panel's session cookie (HMAC-SHA256 over the cookie's own expiry, so validation needs no server-side state) and it is the fallback `x-dev-token` header for non-browser callers. Set as a Pages *secret*. Changing it invalidates every cookie handed out, which is the quickest way to end all panel sessions. |
 | `DEV_PASSCODE` | The panel sign-in string, compared **on the server**. Unset, `/api/session` answers **503 to every sign-in** and `/dev` cannot be opened at all - there is no built-in fallback, so set it on any deployment you intend to edit. |
@@ -171,8 +171,8 @@ before the check existed, or edited straight into the namespace, would land.
 | `GET /api/membership` | member cookie | Plan, status, renewal date and days left, read live from Stripe with the KV webhook record as fallback |
 | `POST /api/membership` | member cookie + same-origin | `cancel` (at period end), `resume`, or `change` plan (prorated on the next invoice) |
 | `POST /api/track` | public, rate-limited | Anonymous page-view / parts-click / form-start counters, deduped client-side per browser per page per day before sending |
-| `POST /api/lead` | public, rate-limited + bot check | Stores a repair enquiry for the Log tab and the `/dev` inbox; `VITE_LEAD_ENDPOINT` can redirect it to a CRM |
-| `GET /api/log` | session cookie *or* header | The Log tab's aggregate: views, parts clicks, form starts, checkout attempts, subscriptions, leads and Stripe-charged MRR |
+| `POST /api/lead` | public, rate-limited + bot check | Stores a repair enquiry for the What's new list and the `/dev` inbox; `VITE_LEAD_ENDPOINT` can redirect it to a CRM |
+| `GET /api/log` | session cookie *or* header | What the `/dev` panel reads: events (new accounts, messages, reviews), views, parts clicks, form starts, checkout attempts, subscriptions, leads and Stripe-charged MRR |
 | `GET /api/auth/google` | public | Starts the Google sign-in: a signed one-use state, then Google's consent screen |
 | `GET /api/auth/google/callback` | state cookie + Google | Exchanges the code server-side, verifies the id_token against Google's keys, finds the Stripe subscription for that email, mints the same member cookie checkout would have |
 | `GET /api/customer/lookup` | member cookie | Finds the saved bike and message thread by the email Stripe charged, so they follow a sign-in to a new computer |

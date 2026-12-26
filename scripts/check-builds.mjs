@@ -29,16 +29,16 @@ const server = await createServer({
 
 let mods;
 try {
-  const [builds, model, copy, packs, tunes, tuneModel, speed] = await Promise.all([
+  const [builds, model, copy, packs, tunes, modsData, speed] = await Promise.all([
     server.ssrLoadModule("/src/data/builds.ts"),
     server.ssrLoadModule("/src/lib/buildModel.ts"),
     server.ssrLoadModule("/src/data/copy.ts"),
     server.ssrLoadModule("/src/data/packs.ts"),
     server.ssrLoadModule("/src/data/tunes.ts"),
-    server.ssrLoadModule("/src/lib/tuneModel.ts"),
+    server.ssrLoadModule("/src/data/mods.ts"),
     server.ssrLoadModule("/src/lib/speedModel.ts"),
   ]);
-  mods = { builds, model, copy, packs, tunes, tuneModel, speed };
+  mods = { builds, model, copy, packs, tunes, modsData, speed };
 } finally {
   await server.close();
 }
@@ -426,19 +426,9 @@ if (!pinned) fail("battery: no named pack was gated at all");
 
 /* ---- the tuning lab: controls, searches, warnings and measured walls ---- */
 
-const {
-  TUNE_CONTROLS,
-  TUNE_CONTROL_LIST,
-  TUNE_LIMITS,
-  TUNE_OBJECTIVES,
-  TUNE_POSTURES,
-  TUNE_SERIES,
-  TUNE_STOCK,
-  TUNE_TEXTURES,
-} = mods.tunes;
-const { planTune, TUNE_DEFAULTS, controlValue, withControl, applyTuneChanges } = mods.tuneModel;
-const { simulate, cruiseDraw, SETUP_LIMITS } = mods.speed;
-const tuneIssueCopy = mods.copy.copy.labs.tuning.panel.issues;
+const { TUNE_STOCK, TUNE_DIALS, LUBES, SUSPENSION_PRESETS } = mods.tunes;
+const { MOD_LIST, NO_MODS } = mods.modsData;
+const { SETUP_LIMITS } = mods.speed;
 
 /*
  * The speed lab names packs as well, and it has its own envelopes rather than the build lab's.
@@ -456,299 +446,50 @@ for (const pack of batteryPacks) {
   }
 }
 
-const TUNE_FIGURE_KEYS = {
-  overvolt: ["overvoltLead", "overvoltBody", "overvoltFig", "overvoltFig2"],
-  wound: ["woundLead", "woundBody", "woundFig", "woundFig2"],
-  harsh: ["harshLead", "harshBody", "harshFig", "harshFig2"],
-  rating: ["ratingLead", "ratingBody", "ratingFig", "ratingFig2"],
-  class: ["classLead", "classBody", "classFig", "classFig2"],
-  speedo: ["speedoLead", "speedoBody", "speedoFig", "speedoFig2"],
-  nochange: ["nochangeLead", "nochangeBody", "nochangeFig", "nochangeFig2"],
-  cruise: ["cruiseLead", "cruiseBody", "cruiseFig", "cruiseFig2"],
-  wall: ["wallLead", "wallBody", "wallFig", "wallFig2", "wallFig3", "wallFig4", "wallHpTail"],
-};
-
-const EXPECTED_CONTROLS = [
-  "series", "battery", "ampHours", "batteryAmps", "motor", "controller", "phaseAmps", "gear", "limiter",
-  "wheel", "pressure", "texture", "frame", "posture", "weight", "cruiseMph",
-];
-const controlIds = TUNE_CONTROL_LIST.map((control) => control.id);
-if (TUNE_CONTROL_LIST.length !== EXPECTED_CONTROLS.length) fail(`tuning: expected ${EXPECTED_CONTROLS.length} controls, got ${TUNE_CONTROL_LIST.length}`);
-if (new Set(controlIds).size !== controlIds.length) fail("tuning: duplicate control id");
-for (const id of EXPECTED_CONTROLS) {
-  if (!controlIds.includes(id)) fail(`tuning: missing control "${id}"`);
-}
-for (const control of TUNE_CONTROL_LIST) {
-  for (const field of ["label", "does", "verdict", "source"]) {
-    if (!control[field] || typeof control[field] !== "string") fail(`tunes.controls/${control.id}: no ${field}`);
-  }
-  if (!["setting", "part"].includes(control.tier)) fail(`tunes.controls/${control.id}: tier "${control.tier}" is invalid`);
-  if (!["pick", "drag"].includes(control.kind)) fail(`tunes.controls/${control.id}: kind "${control.kind}" is invalid`);
-}
-if (TUNE_OBJECTIVES.speed.max !== 150) fail(`tuning: speed dial max is ${TUNE_OBJECTIVES.speed.max}, not 150`);
-for (const [id, objective] of Object.entries(TUNE_OBJECTIVES)) {
-  if (!(objective.min < objective.start && objective.start < objective.max)) fail(`tuning: ${id} target start is outside its dial`);
-  if (!(objective.step > 0)) fail(`tuning: ${id} target step is not positive`);
-  if (!(objective.wall > 0)) fail(`tuning: ${id} has no measured wall`);
-  if (objective.max <= objective.wall) fail(`tuning: ${id} dial stops at ${objective.max}, at or below its ${objective.wall} wall, so the wall card can never fire`);
-}
-
-const CONTROL_KEY = {
-  motor: "motorId", controller: "controllerId", wheel: "wheelId", frame: "frameId",
-  posture: "postureId", gear: "ratioMult", pressure: "pressurePsi", weight: "weightLb", limiter: "limiterMph",
-  series: "series", ampHours: "ampHours", battery: "batteryId", batteryAmps: "batteryAmps", phaseAmps: "phaseAmps", cruiseMph: "cruiseMph",
-};
-
-function cleanCfg(cfg) {
-  const kit = motorKits.find((item) => item.id === cfg.motorId);
-  const ctrl = controllers.find((item) => item.id === cfg.controllerId);
-  const wheel = wheelChoices.find((item) => item.id === cfg.wheelId);
-  const frame = frames.find((item) => item.id === cfg.frameId);
-  if (!kit || !ctrl || !wheel || !frame) return false;
-  /* A stale pin is not itself unclean - the model drops the name on its own - but a dangling
-     id names a pack that left the table, which no page can render. */
-  if (cfg.batteryId && !batteryPacks.some((item) => item.id === cfg.batteryId)) return false;
-  return cfg.series >= kit.sMin && cfg.series <= kit.sMax &&
-    cfg.series * buildEstimates.cellFullVolts <= ctrl.voltMax + 1e-9 &&
-    wheel.tireDiameterIn <= frame.maxTireIn + 0.01;
-}
-
-function currentClean(cfg) {
-  const ctrl = controllers.find((item) => item.id === cfg.controllerId);
-  return cfg.batteryAmps <= ctrl.batteryAmps + 1e-9 && cfg.phaseAmps <= ctrl.phaseAmps + 1e-9;
-}
-
-function sameConfig(a, b) {
-  return Object.values(CONTROL_KEY).every((key) => a[key] === b[key]);
-}
-
-let tunePlans = 0;
-const tuneCounts = {};
-
-function checkTunePlan(cfg, objective, target, tag) {
-  tunePlans += 1;
-  const plan = planTune(cfg, objective, target);
-  const bad = [
-    ...nonFinite(plan.now, "now"),
-    ...nonFinite(plan.bench.now, "bench"),
-    ...nonFinite(plan.parts.now, "parts"),
-    ...nonFinite(plan.potential ?? {}, "potential"),
-    ...nonFinite(plan.hints, "hints"),
-    ...nonFinite(plan.changes, "changes"),
-    ...nonFinite(plan.parts.steps, "steps"),
-  ];
-  if (bad.length) {
-    fail(`${tag}: non-finite ${bad.join(", ")}`);
-    return plan;
-  }
-
-  if (plan.now.rangeMph !== Math.max(5, cfg.cruiseMph)) fail(`${tag}: range speed moved away from the reader's cruise`);
-  if (!plan.now.rangeHeld && plan.now.rangeMiles !== 0) fail(`${tag}: an unavailable cruise still has a range figure`);
-  if (plan.now.mph > plan.now.freeMph + 0.01) fail(`${tag}: the limiter-on speed exceeds the limiter-off ceiling`);
-
-  if (cleanCfg(cfg) && !plan.potential) fail(`${tag}: a physically clean sheet has no potential`);
-  if (!cleanCfg(cfg) && plan.potential) fail(`${tag}: an invalid sheet promised a potential`);
-  if (!cleanCfg(cfg) && plan.hints.length) fail(`${tag}: an invalid sheet still offers hints`);
-
-  if (plan.potential) {
-    if (!cleanCfg(plan.parts.cfg)) fail(`${tag}: potential ends outside winding, controller or frame ratings`);
-    if (!currentClean(plan.parts.cfg)) fail(`${tag}: potential asks more current than its controller listing`);
-    let replay = { ...cfg };
-    let partSeen = false;
-    for (const [index, step] of plan.parts.steps.entries()) {
-      if (step.tier === "part") partSeen = true;
-      if (step.tier === "setting" && partSeen) fail(`${tag}: a setting appears after the parts search started`);
-      replay = applyTuneChanges(replay, [{ controlId: step.controlId, to: step.to }, ...step.coupled]);
-      if (!cleanCfg(replay)) fail(`${tag}: recipe step ${index + 1} is not physically clean`);
-      if (!currentClean(replay)) fail(`${tag}: recipe step ${index + 1} exceeds a controller current listing`);
-    }
-    if (!sameConfig(replay, plan.parts.cfg)) fail(`${tag}: the recipe does not replay to the potential it claims`);
-  }
-
-  for (const [index, hint] of plan.hints.entries()) {
-    const next = applyTuneChanges(cfg, [{ controlId: hint.controlId, to: hint.to }, ...hint.coupled]);
-    if (!cleanCfg(next)) fail(`${tag}: hint ${index + 1} is not physically clean`);
-    if (!currentClean(next)) fail(`${tag}: hint ${index + 1} exceeds a controller current listing`);
-    if (index && plan.hints[index - 1].gain < hint.gain) fail(`${tag}: hints are not ranked by gain`);
-  }
-
-  const kinds = new Set(plan.issues.map((issue) => issue.kind));
-  for (const kind of kinds) {
-    tuneCounts[kind] = (tuneCounts[kind] ?? 0) + 1;
-    const keys = TUNE_FIGURE_KEYS[kind];
-    if (!keys) {
-      fail(`${tag}: tuning issue "${kind}" has no entry in this gate`);
-      continue;
-    }
-    const missing = keys.filter((key) => !tuneIssueCopy[key]);
-    if (missing.length) fail(`${tag}: tuning issue "${kind}" has no copy for ${missing.join(", ")}`);
-  }
-  return plan;
-}
-
-const stock24 = checkTunePlan(TUNE_DEFAULTS, "speed", 24, "stock @24");
-if (stock24.issues.length) fail(`tuning: the stock bike raises ${stock24.issues.map((issue) => issue.kind).join(", ")} at 24 mph`);
-if (!stock24.reached) fail(`tuning: the stock bike cannot reach 24 mph (${stock24.now.mph})`);
-if (!(stock24.now.freeMph > stock24.now.mph + 0.5)) fail("tuning: the stock bike opens with no limiter headroom");
-
-const loud = checkTunePlan(TUNE_DEFAULTS, "speed", 45, "stock @45");
-for (const kind of ["rating", "class", "nochange"]) {
-  if (!loud.issues.some((issue) => issue.kind === kind)) fail(`tuning: a 45 mph ask did not raise the ${kind} card`);
-}
-
-const invalid = checkTunePlan({ ...TUNE_DEFAULTS, series: 20 }, "speed", 45, "BBS02 @20S");
-for (const kind of ["overvolt", "wound"]) {
-  if (!invalid.issues.some((issue) => issue.kind === kind)) fail(`tuning: the invalid 20S BBS02 did not raise ${kind}`);
-}
-
-const noCruise = checkTunePlan({ ...TUNE_DEFAULTS, cruiseMph: 55 }, "range", 100, "range @55mph");
-if (!noCruise.issues.some((issue) => issue.kind === "cruise")) fail("tuning: an unavailable range cruise has no card");
-if (noCruise.now.rangeMiles !== 0) fail("tuning: an unavailable range cruise is not empty");
-
-const wallAsk = checkTunePlan(TUNE_DEFAULTS, "speed", 150, "speed @150");
-if (!wallAsk.issues.some((issue) => issue.kind === "wall")) fail("tuning: a 150 mph ask did not raise the wall card");
-const wallIssue = wallAsk.issues.find((issue) => issue.kind === "wall");
-if (!wallIssue || !(wallIssue.numbers[3] >= 80 && wallIssue.numbers[3] <= 100)) fail("tuning: the 150 mph wall card does not report the measured wheel-power demand");
-
-checkTunePlan({ ...TUNE_DEFAULTS, pressurePsi: TUNE_LIMITS.pressureMaxPsi }, "range", 100, "pressure @75psi");
-checkTunePlan({ ...TUNE_DEFAULTS, ratioMult: 1.2 }, "speed", 45, "gear @1.20");
-checkTunePlan({ ...TUNE_DEFAULTS, batteryAmps: 200, phaseAmps: 300 }, "power", 5, "manual over-current");
-
-const extremes = {
-  series: TUNE_SERIES,
-  ampHours: [4, 84],
-  /* The biggest case on each rung, plus the smallest overall - a 44-row sweep of this one control
-     costs more wall time than every other control put together and proves nothing extra. */
-  battery: [
-    ...new Set([
-      ...Object.values(
-        batteryPacks.reduce((acc, b) => {
-          if (!acc[b.series] || b.ampHours > acc[b.series].ampHours) acc[b.series] = b;
-          return acc;
-        }, {}),
-      ).map((b) => b.id),
-      batteryPacks.reduce((a, b) => (b.ampHours < a.ampHours ? b : a)).id,
-    ]),
-  ],
-  batteryAmps: [5, 200],
-  motor: motorKits.map((item) => item.id),
-  controller: controllers.map((item) => item.id),
-  phaseAmps: [5, 300],
-  gear: [TUNE_LIMITS.gearMinMult, TUNE_LIMITS.gearMaxMult],
-  limiter: [0, 60],
-  wheel: wheelChoices.map((item) => item.id),
-  pressure: [TUNE_LIMITS.pressureMinPsi, TUNE_LIMITS.pressureMaxPsi],
-  texture: TUNE_TEXTURES.map((item) => item.id),
-  frame: frames.map((item) => item.id),
-  posture: TUNE_POSTURES.map((item) => item.id),
-  weight: [SETUP_LIMITS.weightLb[0], SETUP_LIMITS.weightLb[1]],
-  cruiseMph: [8, 55],
-};
-const objectiveIds = Object.keys(TUNE_OBJECTIVES);
-let extremeIndex = 0;
-for (const control of TUNE_CONTROL_LIST) {
-  for (const value of extremes[control.id]) {
-    const objective = objectiveIds[extremeIndex++ % objectiveIds.length];
-    const cfg = withControl(TUNE_DEFAULTS, control.id, value);
-    checkTunePlan(cfg, objective, TUNE_OBJECTIVES[objective].start, `control ${control.id}=${value}`);
-  }
-}
-
-/* Re-derive the four walls independently through speedModel, not through planTune. */
-const packOhmOf = (ah) => Math.min(0.14, Math.max(0.015, 0.6 / Math.max(1, ah)));
 /*
- * The wall is measured at the top of every drag the labs offer, which is what the card claims:
- * "the whole list has reached". Capacity comes from `buildEstimates.packAhMax`, the same number
- * the sliders stop at, so the page can never advertise a figure it cannot be driven to. The
- * biggest pack on the shelf is 80Ah, inside that ceiling.
+ * Tunes and mods. Stock has to be exactly the bike Build prints, every dial has to give real
+ * numbers at both ends, and a mod that claims speed or power has to add some.
  */
-const wallAh = buildEstimates.packAhMax;
-const bestWall = { mph: 0, nm: 0, hp: 0, range: 0 };
-let wallConfigs = 0;
-for (const motor of motorKits) {
-  for (const ctrl of controllers) {
-    for (const series of buildSeries) {
-      if (series < motor.sMin || series > motor.sMax) continue;
-      if (series * buildEstimates.cellFullVolts > ctrl.voltMax + 1e-9) continue;
-      for (const wheel of wheelChoices) {
-        for (const frame of frames) {
-          if (wheel.tireDiameterIn > frame.maxTireIn + 0.01) continue;
-          for (const gear of motor.kind === "mid" ? [TUNE_LIMITS.gearMinMult, TUNE_LIMITS.gearMaxMult] : [1]) {
-            wallConfigs += 1;
-            const setup = {
-              batteryAmps: ctrl.batteryAmps,
-              phaseAmps: ctrl.phaseAmps,
-              limiterMph: 0,
-              kv: motor.kv,
-              ratio: motor.ratio * gear,
-              windingOhm: motor.windingOhm,
-              cellsSeries: series,
-              cellVolts: buildEstimates.cellRideVolts,
-              packOhm: packOhmOf(wallAh),
-              tireDiameterIn: wheel.tireDiameterIn,
-              crr: wheel.crr * TUNE_LIMITS.pressureBestFactor,
-              weightLb: SETUP_LIMITS.weightLb[0],
-              cda: Math.min(...TUNE_POSTURES.map((item) => item.cda)),
-              grade: 0,
-            };
-            const top = simulate(setup);
-            const cruise = 20;
-            const draw = cruiseDraw(setup, cruise);
-            const wh = series * buildEstimates.cellNomVolts * wallAh * buildEstimates.usableShare;
-            const range = top.topMph >= cruise && draw.holds && !draw.starved && draw.packW > 0
-              ? wh / (draw.packW / cruise)
-              : 0;
-            bestWall.mph = Math.max(bestWall.mph, top.topMph);
-            bestWall.nm = Math.max(bestWall.nm, top.launchTorqueNm);
-            bestWall.hp = Math.max(bestWall.hp, top.peakPowerW / 745.7);
-            bestWall.range = Math.max(bestWall.range, range);
-          }
-        }
-      }
-    }
-  }
-}
-const measured = {
-  mph: Math.round(bestWall.mph * 10) / 10,
-  nm: Math.round(bestWall.nm),
-  hp: Math.round(bestWall.hp * 10) / 10,
-  range: Math.round(bestWall.range),
-};
-const listed = { mph: TUNE_LIMITS.wallMph, nm: TUNE_LIMITS.wallNm, hp: TUNE_LIMITS.wallHp, range: TUNE_LIMITS.wallMiles };
-for (const key of Object.keys(measured)) {
-  if (measured[key] !== listed[key]) fail(`tuning: measured ${key} wall ${measured[key]} does not match listed ${listed[key]}`);
-}
-
-const potentialChecks = [
-  ["speed", "mph", { within: 0.2 }],
-  ["torque", "launchNm", { within: 0.5 }],
-  /*
-   * Speed and torque the climb reaches exactly: one control at a time gets a bike to the top of the
-   * list. Power and range it does not, because the largest case in the pack table sits on a rung no
-   * single part swap can afford on its own - a 30S bike wants the motor and the box moved together,
-   * and a greedy search refuses the neutral step that gets there. That gap is on the page rather than
-   * hidden from it: the wall card prints "this sheet can reach" beside "the whole list has reached".
-   * So these two are floored, not equalled. Under four fifths of the wall means the climb broke,
-   * rather than merely being short by one coupled step.
-   */
-  ["power", "peakHp", { floor: 0.8 }],
-  ["range", "rangeMiles", { floor: 0.8 }],
+let setups = 0;
+const same = (a, b) => Math.abs(a - b) < 1e-9;
+const RIGS = [
+  { ...BUILD_DEFAULTS },
+  { ...BUILD_DEFAULTS, motorId: gearedKit.id, controllerId: stockControllerOf(gearedKit.id) ?? BUILD_DEFAULTS.controllerId, series: gearedKit.sMin },
 ];
-const reach = [];
-for (const [objective, figure, rule] of potentialChecks) {
-  const plan = checkTunePlan(TUNE_DEFAULTS, objective, TUNE_OBJECTIVES[objective].start, `potential ${objective}`);
-  if (!plan.potential) continue;
-  const wall = TUNE_OBJECTIVES[objective].wall;
-  const got = plan.potential[figure];
-  if (rule.within !== undefined && wall - got > rule.within) fail(`tuning: ${objective} potential ${got} does not approach wall ${wall}`);
-  if (rule.floor !== undefined && got < wall * rule.floor) fail(`tuning: ${objective} potential ${got} falls under ${Math.round(rule.floor * 100)}% of the ${wall} wall`);
-  reach.push(`${objective} ${Math.round((got / wall) * 100)}%`);
-  if (plan.bench.now[figure] > plan.potential[figure] + 0.001) fail(`tuning: ${objective} settings-only result exceeds parts potential`);
+for (const rig of RIGS) {
+  const base = planBuild(rig);
+  const go = (tag, extra) => {
+    setups += 1;
+    const plan = planBuild({ ...rig, ...extra });
+    for (const [k, v] of Object.entries({ top: plan.top.topMph, power: plan.top.peakPowerW, pull: plan.top.launchTorqueNm, range: plan.cruise.rangeMiles })) {
+      if (!Number.isFinite(v) || v <= 0) fail(`${tag}: ${k} is ${v}`);
+    }
+    return plan;
+  };
+  const stock = go("stock setup", { tune: TUNE_STOCK, mods: NO_MODS });
+  if (!same(stock.top.topMph, base.top.topMph) || !same(stock.cruise.rangeMiles, base.cruise.rangeMiles)) fail("a stock tune with no mods changed the bike");
+  for (const [key, d] of Object.entries(TUNE_DIALS)) {
+    if (!(d.min < d.max && d.step > 0)) fail(`tunes.dials/${key}: bad range`);
+    if (TUNE_STOCK[key] >= 0 && (TUNE_STOCK[key] < d.min || TUNE_STOCK[key] > d.max)) fail(`tunes.dials/${key}: stock is off the dial`);
+    for (const v of [d.min, d.max]) go(`${key} ${v}`, { tune: { ...TUNE_STOCK, [key]: v } });
+  }
+  for (const l of LUBES) go(`lube ${l.id}`, { tune: { ...TUNE_STOCK, lube: l.id } });
+  if (go("launch 100", { tune: { ...TUNE_STOCK, launch: 100 } }).setup.phaseAmps > base.ctrl.phaseAmps) fail("a tune asks the controller for more than its rating");
+  const best = go("best chain", { tune: { ...TUNE_STOCK, slackMm: 30, alignMm: 0, lube: "fresh" } });
+  if (rig === RIGS[0] ? !same(best.top.topMph, base.top.topMph) : best.top.peakPowerW <= base.top.peakPowerW) fail("chain tuning has to help a mid drive and leave a hub motor alone");
+  for (const m of MOD_LIST) {
+    let last = { top: 0, hp: 0, pull: 0 };
+    m.levels.forEach((l, i) => {
+      const plan = go(`${m.id} ${i}`, { mods: { ...NO_MODS, [m.id]: i } });
+      const got = { top: plan.top.topMph, hp: plan.top.peakPowerW, pull: plan.top.launchTorqueNm / plan.setup.weightLb };
+      if (i && got.top <= last.top + 0.001 && got.hp <= last.hp + 0.1 && got.pull <= last.pull) fail(`mods/${m.id}: level ${i} (${l.label}) adds nothing`);
+      last = got;
+    });
+  }
+  const all = go("every mod", { mods: Object.fromEntries(MOD_LIST.map((m) => [m.id, m.levels.length - 1])) });
+  console.log(`  every mod on ${base.kit.watts} W: ${base.top.topMph.toFixed(1)} to ${all.top.topMph.toFixed(1)} mph, ${(base.top.peakPowerW / 745.7).toFixed(1)} to ${(all.top.peakPowerW / 745.7).toFixed(1)} hp`);
 }
-
-for (const kind of Object.keys(TUNE_FIGURE_KEYS)) {
-  if (!tuneCounts[kind]) fail(`tuning: the "${kind}" card is unreachable in ${tunePlans} plans`);
-}
+if (!SUSPENSION_PRESETS.some((s) => s.preload === TUNE_STOCK.preload && s.compression === TUNE_STOCK.compression && s.rebound === TUNE_STOCK.rebound)) fail("no suspension preset matches stock");
 
 /*
  * The silent omission this gate exists to catch: a fifth tab is only a fifth tab if the
@@ -770,7 +511,7 @@ if (fourWords.length) fail(`labs copy still counts the old tabs: ${fourWords.joi
 
 console.log("");
 console.log(
-  `  ${combos.toLocaleString("en-US")} build combinations · ${pinned}/${batteryPacks.length} named packs gated · ${TUNE_CONTROL_LIST.length} tuning controls · ${tunePlans.toLocaleString("en-US")} tune plans · ${wallConfigs.toLocaleString("en-US")} wall configurations`,
+  `  ${combos.toLocaleString("en-US")} build combinations · ${pinned}/${batteryPacks.length} named packs gated · ${setups} tunes and mods`,
 );
 console.log("");
 const order = Object.keys(FIGURE_KEYS);
@@ -778,13 +519,6 @@ for (const kind of order) {
   console.log(`   ${(issueCounts[kind] ?? 0).toString().padStart(6)}  ${kind}`);
 }
 console.log("");
-console.log(`  wall reach from the default sheet: ${reach.join(" · ")}`);
-console.log("   ------");
-for (const kind of Object.keys(TUNE_FIGURE_KEYS)) {
-  console.log(`   ${(tuneCounts[kind] ?? 0).toString().padStart(6)}  tuning:${kind}`);
-}
-console.log("");
-
 if (fails.length) {
   for (const f of fails) console.log(`   FAIL  ${f}`);
   if (fails.length >= 40) console.log(`   ... stopped reporting after ${fails.length}`);

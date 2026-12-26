@@ -263,7 +263,7 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
   next.lastWrite = now;
 
   await save(env, next);
-  if (text || !rec) tellOwner(ctx, text ? "New message from a rider" : "A rider saved their bike", [["Message", text], ["Email", next.contact.email], ["Place", next.contact.place]]);
+  if (text || !rec) tellOwner(ctx, text ? "message" : "bike", text ? "New message from a rider" : "A rider saved their bike", [["Message", text], ["Email", next.contact.email], ["Place", next.contact.place]]);
   return json({ ...publicView(next), created: !rec }, 200, { "cache-control": "no-store" });
 };
 

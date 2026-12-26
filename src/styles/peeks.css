@@ -38,3 +38,13 @@ html body .look-locked .look-opt[aria-pressed="true"] em, .gar-card[aria-pressed
 /* The garage panel is narrow: the button goes under the words. */
 html body .gar-panel .member-bar { grid-template-columns: auto minmax(0, 1fr); row-gap: 12px; }
 html body .gar-panel .member-bar-cta { grid-column: 1 / -1; text-align: center; justify-content: center; }
+
+/* What a setting or a mod is worth, and the line that says it is on the bike. */
+.gar-gains { display: grid; gap: 1px; margin: 0; border-radius: 12px; overflow: hidden; }
+.gar-gains dt { padding: 9px 12px; background: rgba(103, 232, 249, 0.14); color: #d9f8ff; font-size: calc(13px * var(--text-scale)); font-weight: 650; }
+.gar-gains dd { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 8px 12px; background: rgba(255, 255, 255, 0.05); font-size: calc(14px * var(--text-scale)); }
+.gar-gains b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gar-gains [data-way="up"] b { color: #6ee7a8; }
+.gar-gains [data-way="down"] b { color: #ffb37a; }
+.gar-gains [data-way="none"] b { color: #9fb0c4; font-weight: 500; }
+html body .gar-panel .gar-applies { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid #67e8f9; background: rgba(103, 232, 249, 0.08); color: #d7e6f2; font-size: calc(13px * var(--text-scale)); line-height: 1.45; }

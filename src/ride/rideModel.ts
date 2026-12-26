@@ -7,7 +7,8 @@
  * different builds feel different from a stop and at speed. It is a simulation
  * prototype, not a prediction of real-world performance.
  */
-import { brakeOf, rearShockOf, valvingOf } from "../data/cosmetics";
+import { PRESSURE, TUNE_STOCK, type Tune } from "../data/tunes";
+import { brakeOf, rearShockOf } from "../data/cosmetics";
 import { chassisOf, type ChassisRide } from "../data/chassis";
 import { suspensions, treadOf, type TireTreadChoice } from "../data/builds";
 import { motorName } from "../lib/partLabels";
@@ -192,8 +193,8 @@ export const LANE_LIMIT_M = 8.6;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /**
- * What the fork, shock and valving do in the ride. A game setting, not a measured figure:
- * more travel and better valving forgive harder landings, keep more speed over them and hold
+ * What the fork, shock and suspension tune do in the ride. A game setting, not a measured figure:
+ * more travel and a better setup forgive harder landings, keep more speed over them and hold
  * a tighter line on dirt. The 80 mm stock fork is the baseline.
  */
 export interface SuspensionFeel {
@@ -213,7 +214,9 @@ export interface SuspensionFeel {
 
 export function suspensionFeel(choices: BuildChoices): SuspensionFeel {
   const fork = suspensions.find((q) => q.id === choices.suspId) ?? suspensions[1];
-  const valve = valvingOf(choices.valvingId);
+  /* Clicks either side of the middle, -1..1. */
+  const t = choices.tune ?? TUNE_STOCK;
+  const [preload, comp, rebound] = [t.preload, t.compression, t.rebound].map((n) => (n - 10) / 10);
   const shock = rearShockOf(choices.rearShockId);
   const frame = chassisOf(choices.chassisId).ride;
   const travel = fork.travelMm / 200;
@@ -223,11 +226,11 @@ export function suspensionFeel(choices: BuildChoices): SuspensionFeel {
     front: fork.travelMm > 0 ? Math.min(0.19, 0.11 + fork.travelMm / 2200) : 0,
     /* The model always has a rear shock, so it always moves a little. */
     rear: (fork.rearMm > 0 ? 0.16 : fork.travelMm > 0 ? 0.11 : 0.05) * shock.travel,
-    landing: (0.88 + travel * 0.3 + both + valve.landing + shock.landing) * frame.landing,
-    soak: clamp(0.1 + travel * 0.45 + both + valve.soak + shock.soak + frame.soak, 0, 0.95),
-    hold: 1 + (travel - 0.4) * 0.1 + both * 0.4 + valve.hold + shock.hold,
-    spring: valve.spring * 0.62,
-    damping: valve.damping * 0.8,
+    landing: (0.88 + travel * 0.3 + both + preload * 0.1 + Math.max(0, rebound) * 0.05 + shock.landing) * frame.landing,
+    soak: clamp(0.1 + travel * 0.45 + both - comp * 0.16 - preload * 0.06 + rebound * 0.05 + shock.soak + frame.soak, 0, 0.95),
+    hold: 1 + (travel - 0.4) * 0.1 + both * 0.4 + comp * 0.07 + shock.hold,
+    spring: 150 * 0.62 * (1 + preload * 0.3 + comp * 0.3),
+    damping: 13 * 0.8 * (1 + rebound * 0.5 + comp * 0.2),
   };
 }
 
@@ -262,11 +265,26 @@ function onFrame(grip: TireTreadChoice["grip"], frame: ChassisRide): TireTreadCh
   return { dry: on(grip.dry), wet: on(grip.wet), loose: on(grip.loose) };
 }
 
+/** Grip on loose and wet ground at this tire pressure, against stock. */
+export const softGrip = (psi: number): number => clamp(1 - (psi - PRESSURE.refPsi) * 0.005, 0.85, 1.05);
+
+/** Softer tires grip loose and wet ground better, and firm suspension turns quicker on a dry road. */
+function tunedGrip(grip: TireTreadChoice["grip"], tune: Tune): TireTreadChoice["grip"] {
+  const soft = softGrip(tune.psi);
+  const firm = 1 + (tune.compression - 10) * 0.004;
+  return {
+    dry: { ...grip.dry, turn: grip.dry.turn * firm },
+    wet: { ...grip.wet, turn: grip.wet.turn * soft, hold: grip.wet.hold * soft },
+    loose: { ...grip.loose, turn: grip.loose.turn * soft, hold: grip.loose.hold * soft },
+  };
+}
+
 export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSpec {
   const frame = chassisOf(choices.chassisId).ride;
   const topSpeedMph = Math.max(5, plan.top.topMph * frame.top);
   const topSpeedMps = topSpeedMph * MPH_TO_MPS;
-  const weightLb = Math.max(60, choices.weightLb);
+  const weightLb = Math.max(60, plan.setup.weightLb);
+  const tune = choices.tune ?? TUNE_STOCK;
   const massKg = weightLb * LB_TO_KG;
   const wheelRadiusM = Math.max(0.18, (plan.wheel.tireDiameterIn * IN_TO_M) / 2);
 
@@ -284,7 +302,7 @@ export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSp
 
   return {
     brakePower: brakeOf(choices.brakeId).power * frame.brake,
-    tread: onFrame(treadOf(choices.treadId).grip, frame),
+    tread: tunedGrip(onFrame(treadOf(choices.treadId).grip, frame), tune),
     frame,
     rangeM: Math.max(800, plan.cruise.rangeMiles * 1609.34),
     suspension: suspensionFeel(choices),
@@ -296,6 +314,7 @@ export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSp
       choices.wheelId,
       choices.weightLb,
       chassisOf(choices.chassisId).id,
+      JSON.stringify([choices.tune, choices.mods]),
     ].join("|"),
     topSpeedMph,
     topSpeedMps,

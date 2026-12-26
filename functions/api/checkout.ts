@@ -179,7 +179,7 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
     { expirationTtl: PAY_TTL_S },
   );
 
-  tellOwner(ctx, `Someone started a ${body.plan} membership checkout`, [["Note", "Not paid yet. You get another email if they pay."]]);
+  tellOwner(ctx, "", `Someone started a ${body.plan} membership checkout`, [["Note", "Not paid yet. You get another email if they pay."]]);
 
   return json({ url: out.url }, 200, {
     "cache-control": "no-store",

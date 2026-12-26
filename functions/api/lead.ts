@@ -95,6 +95,6 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
   };
 
   await env.AMP_DEV.put(LEAD_PREFIX + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL_S });
-  tellOwner(ctx, "New request", [["Contact", lead.contact], ["Bike", lead.bike], ["ZIP", lead.zip], ["Message", lead.message], ["About", lead.context]]);
+  tellOwner(ctx, "", "New request", [["Contact", lead.contact], ["Bike", lead.bike], ["ZIP", lead.zip], ["Message", lead.message], ["About", lead.context]]);
   return json({ ok: true, id }, 200, { "cache-control": "no-store" });
 };

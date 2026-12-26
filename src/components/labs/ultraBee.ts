@@ -37,6 +37,9 @@ import { drawTire, fitInside, RIM, wheelFit, type WheelFit } from "./wheels";
 import {
   COSMETIC_LISTS, brakeOf, frameFinishes, rearShockOf, headlights, lensColors, resolveCosmetics, rimColors, spokeColors, wheelFinishes, type Cosmetics, type FinishOption, type PartColor,
 } from "../../data/cosmetics";
+import { NO_MODS } from "../../data/mods";
+import { TUNE_STOCK } from "../../data/tunes";
+import { addRaceKit } from "./raceKit";
 import { applyChassis, pointsOf } from "./chassis";
 import { DEFAULT_TREAD_ID, sprocketChoices, stockSprocket } from "../../data/builds";
 
@@ -71,6 +74,8 @@ export interface UltraBeeControls {
   setDisplay(mph: number): void;
   /** Bends the rear fender down by this many radians. Negative is pushed up by the road. `reach` 0..1 draws it out to the road. */
   setTail(bend: number, reach: number): void;
+  /** Chain slack, millimetres of play in the middle. */
+  setSlack(mm: number): void;
   /** Turns the cranks half way round, 0..1, so the left pedal is the low one. */
   setPeg(left: number): void;
 }
@@ -349,7 +354,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   const forkLow = new T.Group();
   steerRoot.add(forkLow);
   const swing = new T.Group();
-  const slack = { sink: 0, kick: 0, x: spot.rearX, y: UB_WHEEL_Y };
+  const slack = { sink: 0, kick: 0, x: spot.rearX, y: UB_WHEEL_Y, rest: chainHang((choices.tune ?? TUNE_STOCK).slackMm) };
   swing.position.set(SWING_PIVOT[0], pivotY, 0);
   root.add(swing, shockUnit);
   const swingParts = new T.Group();
@@ -543,9 +548,8 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   meshOf("frame", mPaint, root, "frame", painted("frame"));
   meshOf("swingarm", mPaint, swingParts, "frame", painted("swingarm"));
   const panel = own("panelColorId");
-  if (looks.panelColorId === "carbon") meshOf("fair_medium", carbonSkin(), fairMedium, "frame", wrapped(geos.fair_medium));
-  else if (panel === null) meshOf("fair_medium", mPaint, fairMedium, "frame", painted("fair_medium"));
-  else meshOf("fair_medium", coat("frame", frameFinish.id === "powder" ? frameFinish : frameFinishes[0], panel, true), fairMedium, "frame");
+  const panelPaint = looks.panelColorId === "carbon" ? carbonSkin() : panel === null ? mPaint : coat("frame", frameFinish.id === "powder" ? frameFinish : frameFinishes[0], panel, true);
+  meshOf("fair_medium", panelPaint, fairMedium, "frame", looks.panelColorId === "carbon" ? wrapped(geos.fair_medium) : panel === null ? painted("fair_medium") : geos.fair_medium);
   const tail = rearFender(T, target, fairHeavy, geos.fair_heavy, inCarbon("mudguard") ? carbonSkin() : finish(recolor("mudguard", { part: "frame", ...BLACK_PLASTIC }) ?? { part: "frame", ...BLACK_PLASTIC }, true), inCarbon("mudguard") ? wrapped : undefined);
 
   /* 5. Battery: a bigger pack fills more of the space between the frame spars. It only grows
@@ -875,6 +879,27 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
         else o.position.z = z - Math.sign(z - rotor) * k * 0.0027;
       } });
     });
+  /* Bolt-on mods, in the panels' own finish. */
+  const mods = choices.mods ?? NO_MODS;
+  addRaceKit(T, mods, {
+    root, forkLow, wheels: [frontWheel, rearWheel],
+    rims: [fits[0].rimInner / FRAME_SCALE, fits[1].rimInner / FRAME_SCALE],
+    paint: panelPaint, black: mHardware, metal: mAlloy,
+    screen: mats.solid("frame", 0x9fc4e8, { metalness: 0.1, roughness: 0.08, transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false }),
+    glow: mats.solid("frame", 0xffffff, { emissive: 0xdcefff, emissiveIntensity: 1.6, roughness: 0.4 }),
+    wrap: (geo) => (looks.panelColorId === "carbon" ? wrapUv(T, geo) : panel === null && skinMap ? skinUv(T, geo) : geo),
+    track: target.trackGeometry, high, scale: FRAME_SCALE,
+  });
+  /* Weight cut takes the bodywork off in stages: fork guards, side covers, then fenders. */
+  fairLight.visible = mods.lighten < 1;
+  fairMedium.visible = mods.lighten < 2;
+  fairHeavy.visible = mods.lighten < 3;
+  for (const name of ["ub_front_fender", "ub_mudguard"]) {
+    const fender = root.getObjectByName(name);
+    /* A fairing runs with no front fender: the nose sits where it was. */
+    if (fender) fender.visible = mods.lighten < 3 && !(mods.fairing && name === "ub_front_fender");
+  }
+  for (const o of (fairLight.userData.follows as THREE.Object3D[] | undefined) ?? []) o.visible = fairLight.visible;
   /* The frame picked: everything above is drawn on the midsize one, then bent onto it. */
   applyChassis(T, choices.chassisId, root, steerRoot, swingParts, forkLow, high, {
     paint: mPaint,
@@ -924,6 +949,9 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     });
   };
   target.registerControls?.({
+    setSlack: (mm) => {
+      slack.rest = chainHang(mm);
+    },
     setHeat: (front, rear) => {
       if (!glows && Math.max(front, rear) <= 0.45) return;
       glows ??= makeGlows();
@@ -1038,6 +1066,9 @@ function cutOpening(T: Three, geo: THREE.BufferGeometry, outline: [number, numbe
   g.computeBoundingSphere();
   return g;
 }
+
+/** How far the lower run hangs for this much play, in metres. */
+const chainHang = (mm: number) => 0.017 * (mm / TUNE_STOCK.slackMm);
 
 /** A small painted sky and floor for chrome to mirror. */
 function mirrorTexture(T: Three): THREE.CanvasTexture {
@@ -1281,8 +1312,8 @@ function buildChain(
   m: THREE.Material,
   root: THREE.Object3D,
   wheelAngle: () => number,
-  /** What the suspension is doing, and where it has carried the rear axle. */
-  slack: { sink: number; kick: number; x: number; y: number },
+  /** What the suspension is doing, where it has carried the rear axle, and how much the chain hangs. */
+  slack: { sink: number; kick: number; x: number; y: number; rest: number },
 ): void {
   /* The motor stays put while the rear sprocket swings up with the wheel, so the loop is laid
      out again between the two each time the axle moves. */
@@ -1308,8 +1339,8 @@ function buildChain(
   const pos = new T.Vector3();
   const wide = new T.Vector3(1, 1, 1);
   const narrow = new T.Vector3(1, 0.8, 0.62);
-  const REST = 0.017;
-  let sag = REST;
+  let sag = slack.rest;
+  let rested = slack.rest;
   let whip = 0;
   /** Where every link sits along a path. `runs` adds the small moving sag of the two long runs. */
   const lay = (p: Path, shift: number, runs: boolean): [number, number, number][] => {
@@ -1387,7 +1418,8 @@ function buildChain(
     if (Math.abs(goal - drop.at) + Math.abs(drop.v) + Math.abs(drop.rock) + Math.abs(drop.rockV) < 0.004) (drop.at = goal), (drop.v = drop.rock = drop.rockV = 0);
     const off = Math.max(0, drop.at);
     const key = off + drop.rock * 3;
-    if (now === shown && slack.sink === sunk && whip === 0 && sag === REST && key === drop.shown) return;
+    if (now === shown && slack.sink === sunk && whip === 0 && sag === slack.rest && rested === slack.rest && key === drop.shown) return;
+    rested = slack.rest;
     /* The chain hangs loosest with the wheel at rest and pulls tight as the suspension sinks. */
     const spin = Math.min(1, Math.abs(now - shown) * 3);
     if (slack.x !== b.x || slack.y !== b.y) {
@@ -1397,7 +1429,7 @@ function buildChain(
       loose = {};
     }
     sunk = slack.sink;
-    sag = REST - Math.min(REST * 0.75, sunk * 0.14) + whip + spin * 0.0025 * Math.sin(t * 46);
+    sag = slack.rest - Math.min(slack.rest * 0.75, sunk * 0.14) + whip + spin * 0.0025 * Math.sin(t * 46);
     shown = now;
     drop.shown = key;
     place(CHAIN_DIR * now * b.r, off, drop.rock * Math.min(1, off * 2));

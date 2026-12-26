@@ -2,7 +2,8 @@ import { categories, site, symptoms } from "./index";
 import { GLOSSARY } from "./glossary";
 import { codeGroups, faultClasses } from "./codes";
 import { packSizes } from "./packs";
-import { TUNE_CONTROLS, TUNE_LIMITS, TUNE_OBJECTIVES, TUNE_POSTURES } from "./tunes";
+import { MODS } from "./mods";
+import { LUBES, SUSPENSION_PRESETS, TUNE_DIALS } from "./tunes";
 import { batteryPacks, buildEstimates, controllers, frames, motorKits, sprocketChoices, suspensions, wheelChoices } from "./builds";
 import { copy } from "./copy";
 
@@ -29,23 +30,15 @@ export interface ContentGraph {
   /** The pack ladder the labs snap to, so a wrong S pairing is fixable here. */
   packSizes: typeof packSizes;
   /**
-   * The tuning lab's chips, and the two ceilings a chip has to clear.
-   *
-   * The chip's `label`, `does`, `verdict` and `source` are bench sentences the shop may well
-   * reword, and the multipliers are part numbers - a 52T ring rather than 50T. What the panel
-   * will not do is move a chip onto an input the model never reads, or add a tenth chip: an
-   * entry has to exist in the bundle for the overlay to have anything to attach to.
-   *
-   * `TUNE_STOCK` stays out of the graph. It is a parts selection rather than wording, and an
-   * id edited from a phone would silently fall back to a different motor while every sentence
-   * on the page kept describing the one it replaced.
+   * The Tune tab's dials and quick setups. `TUNE_STOCK` stays out: every printed figure is measured at it.
    */
   tunes: {
-    controls: typeof TUNE_CONTROLS;
-    objectives: typeof TUNE_OBJECTIVES;
-    postures: typeof TUNE_POSTURES;
-    limits: typeof TUNE_LIMITS;
+    dials: typeof TUNE_DIALS;
+    lubes: typeof LUBES;
+    suspension: typeof SUSPENSION_PRESETS;
   };
+  /** The bolt-on mods: names, what each does, its warning and its levels. */
+  mods: typeof MODS;
   /**
    * The build lab's parts list: typical street prices and typical specs. These are
    * estimates by admission, which is exactly why they belong here - a wrong price is
@@ -79,7 +72,8 @@ export const content: ContentGraph = {
   glossary: GLOSSARY,
   codes: { faultClasses, codeGroups },
   packSizes,
-  tunes: { controls: TUNE_CONTROLS, objectives: TUNE_OBJECTIVES, postures: TUNE_POSTURES, limits: TUNE_LIMITS },
+  tunes: { dials: TUNE_DIALS, lubes: LUBES, suspension: SUSPENSION_PRESETS },
+  mods: MODS,
   builds: {
     estimates: buildEstimates,
     motors: motorKits,
@@ -295,7 +289,8 @@ export function leafPages(path: string): string[] {
   if (path.startsWith("codes.faultClasses.")) pages.add("/codes");
   if (path.startsWith("codes.codeGroups.")) pages.add("/codes");
   if (path.startsWith("packSizes.")) pages.add("/labs - the pack size ladder");
-  if (path.startsWith("tunes.")) pages.add("/labs - the tuning bench");
+  if (path.startsWith("tunes.")) pages.add("/labs - Tune");
+  if (path.startsWith("mods.")) pages.add("/labs - Mods");
   const section = /^copy\.(\w+)/.exec(path)?.[1];
   if (section) pages.add(COPY_PAGES[section] ?? "every page");
   return [...pages];

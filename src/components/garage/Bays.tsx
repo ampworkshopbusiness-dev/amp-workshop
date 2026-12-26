@@ -27,8 +27,9 @@ const ICONS = {
   plan: "M5 6h2M5 12h2M5 18h2M10 6h9M10 12h9M10 18h9",
   about: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v6M12 7.5v.5",
   weight: "M6 9h12l2 11H4zM9 9a3 3 0 1 1 6 0",
-  cooling: "M12 2v20M3.5 7l17 10M20.5 7l-17 10",
   aero: "M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7",
+  chain: "M8 9a3 3 0 0 0 0 6h3M16 15a3 3 0 0 0 0-6h-3M9 12h6",
+  drive: "M6.5 12a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM17.5 12a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM6.5 16 10 7h4l3.5 9M9 4h6",
   safety: "M12 3 21 19H3zM12 9v5M12 16.5v.5",
 } as const;
 export type BayIcon = keyof typeof ICONS;

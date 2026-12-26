@@ -443,6 +443,8 @@ export const SUB_PREFIX = "pay:sub:";
 export const COINS_PREFIX = "coins:";
 export const PAY_EVENT_PREFIX = "pay:evt:";
 export const LEAD_PREFIX = "lead:";
+/** What riders did, newest key first, for the owner's "What's new" list. */
+export const EVENT_PREFIX = "event:";
 export const STATS_PREFIX = "stat:";
 export const LEAD_TTL_S = 60 * 60 * 24 * 180;
 /** A payment record outlives the subscription it describes, so a refund is traceable. */

@@ -12,6 +12,8 @@ import {
   type Leaf,
   type Patches,
 } from "../data/content";
+import { NewsTab } from "../dev/NewsTab";
+import "../styles/dev.css";
 import type { InboxSummary, InboxThread, DevLog } from "../dev/store";
 import { HandoffTab } from "../dev/HandoffTab";
 import { StampCardsTab } from "../dev/StampCardsTab";
@@ -68,36 +70,61 @@ import {
  * publishing writes the patch document to KV, which the site reads at boot. That
  * is the loop: edit on a phone, publish, reload, a visitor sees it - no build, no
  * deploy, no git. The trade-off is stated on the page: the repo does not learn
- * about these edits until they are folded back in from the Sync tab.
+ * about these edits until they are folded back in from "Save edits into the code".
  */
 
 const KEEP_REVISIONS = 30;
 
-type Tab =
+type View =
+  | "news"
+  | "messages"
+  | "people"
+  | "stamps"
+  | "reviews"
+  | "suggestions"
   | "content"
   | "photos"
-  | "inbox"
-  | "stamps"
-  | "log"
-  | "suggestions"
-  | "reviews"
+  | "history"
+  | "visitors"
   | "tasks"
   | "handoff"
-  | "history"
   | "sync";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "content", label: "Content" },
-  { id: "photos", label: "Photos" },
-  { id: "inbox", label: "Customers" },
-  { id: "stamps", label: siteCopy.stamps.ownerTab },
-  { id: "log", label: "Log" },
-  { id: "suggestions", label: "Suggestions" },
-  { id: "reviews", label: "Reviews" },
-  { id: "tasks", label: "Ask Qoder" },
-  { id: "handoff", label: "Handoff" },
-  { id: "history", label: "History" },
-  { id: "sync", label: "Sync" },
+/** Five places to go. A place with more than one page shows them as a second row. */
+const PLACES: { label: string; views: { id: View; label: string }[] }[] = [
+  { label: "What's new", views: [{ id: "news", label: "What's new" }] },
+  {
+    label: "Customers",
+    views: [
+      { id: "messages", label: "Messages" },
+      { id: "people", label: "Payments and requests" },
+      { id: "stamps", label: siteCopy.stamps.ownerTab },
+    ],
+  },
+  {
+    label: "Reviews",
+    views: [
+      { id: "reviews", label: "Reviews" },
+      { id: "suggestions", label: "Suggestions" },
+    ],
+  },
+  {
+    label: "Edit site",
+    views: [
+      { id: "content", label: "Words" },
+      { id: "photos", label: "Photos" },
+      { id: "history", label: "Past versions" },
+    ],
+  },
+  {
+    label: "More",
+    views: [
+      { id: "visitors", label: "Visitors" },
+      { id: "tasks", label: "To-do for the coder" },
+      { id: "handoff", label: "Handoff file" },
+      { id: "sync", label: "Save edits into the code" },
+    ],
+  },
 ];
 
 function Notice({ msg }: { msg: { tone: "ok" | "bad" | "muted"; text: string } | null }) {
@@ -286,7 +313,7 @@ function Gate({ onOpen, note }: { onOpen: () => void; note: string }) {
   return (
     <div className="page-narrow">
       <form onSubmit={submit} className="panel" style={{ padding: 22, display: "grid", gap: 12 }}>
-        <h1 style={{ fontSize: "calc(24px * var(--text-scale))", fontWeight: 760, margin: 0, letterSpacing: "-0.025em" }}>Developer panel</h1>
+        <h1 style={{ fontSize: "calc(24px * var(--text-scale))", fontWeight: 760, margin: 0, letterSpacing: "-0.025em" }}>Your shop</h1>
         <p className="muted" style={{ fontSize: "calc(14px * var(--text-scale))", lineHeight: 1.65, margin: 0 }}>
           Edit live text, add photos, and queue changes for Qoder from anywhere. Enter the passcode below to open
           the panel.
@@ -329,8 +356,8 @@ function Gate({ onOpen, note }: { onOpen: () => void; note: string }) {
 function Studio({ onLock }: { onLock: () => void }) {
   /** Bumped by every staged edit so open pages re-read the mutated graph. */
   const [, setTick] = useState(0);
-  const { pathname } = useLocation();
-  const [tab, setTab] = useState<Tab>("content");
+  const [tab, setTab] = useState<View>("news");
+  const place = PLACES.find((x) => x.views.some((v) => v.id === tab)) ?? PLACES[0];
   const [live, setLive] = useState<LiveDoc | null>(null);
   const [draft, setDraftState] = useState<Patches>(() => getDraft());
   const [query, setQuery] = useState("");
@@ -401,81 +428,75 @@ function Studio({ onLock }: { onLock: () => void }) {
 
   return (
     <div className="page">
-      <header style={{ display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap", marginBottom: 14 }}>
-        <h1 style={{ fontSize: "calc(25px * var(--text-scale))", fontWeight: 770, margin: 0, letterSpacing: "-0.025em" }}>Developer panel</h1>
-        <span className="chip" style={{ color: live && live.rev ? "var(--volt)" : "var(--muted)" }}>
-          live r{live?.rev ?? 0}
-        </span>
-        {draftCount ? (
-          <span className="chip" style={{ color: "var(--warn)" }}>
-            {draftCount} in draft
-          </span>
-        ) : null}
-        <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", fontFamily: "var(--font-mono)", marginLeft: "auto" }}>
-          {pathname}
-        </span>
+      <header className="dv-head">
+        <h1>Your shop</h1>
+        <button type="button" className="btn btn-ghost" onClick={onLock}>
+          Sign out
+        </button>
       </header>
 
-      <div className="panel" style={{ padding: 14, display: "grid", gap: 10 }}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <button type="button" className="btn btn-primary" onClick={doPublish} disabled={busy || !draftCount}>
-            {busy ? "Publishing…" : "Publish to live site"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={!undoDepth()}
-            onClick={() => {
-              const path = undoEdit();
-              refreshed();
-              setMsg({ tone: "muted", text: path ? `Undid ${path}.` : "Nothing left to undo." });
-            }}
-          >
-            Undo last edit
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={!draftCount}
-            onClick={() => {
-              dropDraft();
-              setDraftState({});
-              setMsg({ tone: "muted", text: "Draft list cleared. The published site never changed." });
-            }}
-          >
-            Clear draft list
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => location.reload()}>
-            Reload
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={onLock} style={{ marginLeft: "auto" }}>
-            Lock
-          </button>
-        </div>
-        <SessionRow session={session} />
-        <Notice msg={msg} />
-      </div>
-
-      <nav style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "16px 0 14px" }}>
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className="btn"
-            style={{
-              padding: "8px 13px",
-              fontSize: "calc(13px * var(--text-scale))",
-              background: tab === t.id ? "var(--raise)" : "transparent",
-              border: `1px solid ${tab === t.id ? "var(--volt)" : "var(--line)"}`,
-              color: tab === t.id ? "var(--text)" : "var(--muted)",
-            }}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
+      <nav className="dv-tabs" aria-label="Panel">
+        {PLACES.map((x) => (
+          <button key={x.label} type="button" aria-current={x === place ? "page" : undefined} onClick={() => setTab(x.views[0].id)}>
+            {x.label}
           </button>
         ))}
       </nav>
+      {place.views.length > 1 ? (
+        <nav className="dv-sub" aria-label={place.label}>
+          {place.views.map((v) => (
+            <button key={v.id} type="button" aria-current={v.id === tab ? "page" : undefined} onClick={() => setTab(v.id)}>
+              {v.label}
+            </button>
+          ))}
+        </nav>
+      ) : null}
 
+      {session && !session.signedIn ? <p className="dv-warn">You are signed out on this browser. Sign out here, then sign in again to save anything.</p> : null}
+
+      {/* Publishing sits with the editing, and follows along while an edit is waiting. */}
+      {place.label === "Edit site" || draftCount ? (
+        <div className="dv-publish">
+          <p>
+            {draftCount
+              ? `${draftCount} ${draftCount === 1 ? "edit is" : "edits are"} waiting. Only you can see ${draftCount === 1 ? "it" : "them"} until you publish.`
+              : "Change any words or photos, then publish them from here."}
+          </p>
+          {draftCount ? (
+            <div>
+              <button type="button" className="btn btn-primary" onClick={doPublish} disabled={busy}>
+                {busy ? "Publishing…" : "Publish to live site"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={!undoDepth()}
+                onClick={() => {
+                  const path = undoEdit();
+                  refreshed();
+                  setMsg({ tone: "muted", text: path ? `Undid ${path}.` : "Nothing left to undo." });
+                }}
+              >
+                Undo last edit
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  dropDraft();
+                  setDraftState({});
+                  setMsg({ tone: "muted", text: "Waiting edits thrown away. The live site never changed." });
+                }}
+              >
+                Throw away edits
+              </button>
+            </div>
+          ) : null}
+          <Notice msg={msg} />
+        </div>
+      ) : null}
+
+      {tab === "news" ? <NewsTab onGo={setTab} /> : null}
       {tab === "content" ? (
         <ContentTab
           shown={shown}
@@ -498,9 +519,9 @@ function Studio({ onLock }: { onLock: () => void }) {
           }}
         />
       ) : null}
-      {tab === "inbox" ? <InboxTab /> : null}
+      {tab === "messages" ? <InboxTab /> : null}
       {tab === "stamps" ? <StampCardsTab /> : null}
-      {tab === "log" ? <LogTab /> : null}
+      {tab === "people" || tab === "visitors" ? <LogTab key={tab} view={tab} /> : null}
       {tab === "suggestions" ? <SuggestionsTab /> : null}
       {tab === "reviews" ? <ReviewsTab /> : null}
       {tab === "tasks" ? <TasksTab /> : null}
@@ -516,11 +537,6 @@ function Studio({ onLock }: { onLock: () => void }) {
       ) : null}
       {tab === "sync" ? <SyncTab live={live} draft={draft} /> : null}
 
-      <hr style={{ border: 0, borderTop: "1px solid var(--line-soft)", margin: "28px 0 16px" }} />
-      <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.65, margin: 0 }}>
-        Published edits live in KV, not in the repository. The code is the fallback whenever the store is
-        empty or unreachable, so keep the two in step from the Sync tab.
-      </p>
     </div>
   );
 }
@@ -529,28 +545,6 @@ function Studio({ onLock }: { onLock: () => void }) {
  * Where the credential lives, stated plainly, because the honest answer is the useful one:
  * nothing here can be copied out of the browser and replayed elsewhere.
  */
-function SessionRow({ session }: { session: SessionStatus | null }) {
-  if (!session) {
-    return (
-      <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
-        Can&apos;t reach the session endpoint, so this browser can&apos;t tell whether writes are
-        authorised. Editing and preview still work locally.
-      </p>
-    );
-  }
-  const left = session.expiresAt ? Math.max(0, Math.round((session.expiresAt - Date.now()) / 60_000)) : 0;
-  return (
-    <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: 0 }}>
-      {session.signedIn
-        ? `Signed in for about ${left >= 60 ? `${Math.round(left / 60)} hours` : `${left} minutes`}. The credential is an ` +
-          "httpOnly cookie the page can't read, so there is nothing here to copy out."
-        : "No valid session on this browser. Saving will ask you to sign in again."}
-    </p>
-  );
-}
-
-/* ------------------------------------------------------------- content */
-
 function ContentTab({
   shown,
   total,
@@ -989,7 +983,7 @@ function RankList({
  * real charge and the mismatch becomes visible. The view counts are deduped per browser
  * per day in the client and are a reach estimate, not billing data.
  */
-function LogTab() {
+function LogTab({ view }: { view: "people" | "visitors" }) {
   const [data, setData] = useState<DevLog | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1021,7 +1015,7 @@ function LogTab() {
   if (!data) {
     return (
       <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
-        <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>Activity log</h2>
+        <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>{view === "people" ? "Payments and requests" : "Visitors"}</h2>
         {err ? (
           <>
             <p style={{ color: "var(--danger)", fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>{err}</p>
@@ -1044,7 +1038,7 @@ function LogTab() {
     <div style={{ display: "grid", gap: 12 }}>
       <div className="panel" style={{ padding: 16, display: "grid", gap: 10 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>Activity log</h2>
+          <h2 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: 0 }}>{view === "people" ? "Payments and requests" : "Visitors"}</h2>
           <button
             type="button"
             className="btn btn-ghost"
@@ -1065,19 +1059,24 @@ function LogTab() {
           </p>
         )}
         <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.62, margin: 0 }}>
-          Views are counted once per browser per page per day, so this is reach rather than a hit counter. KV is
-          eventually consistent: two simultaneous views can lose one. Stripe is the record for money.
+          {view === "people" ? "Stripe has the final word on money." : "Each person counts once per page per day."}
         </p>
       </div>
 
       <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(132px, 1fr))" }}>
         {[
-          { label: "Views · 30d", value: fmt(data.stats.totals.views) },
-          { label: "Parts clicks · 30d", value: fmt(data.stats.totals.parts) },
-          { label: "Forms started · 30d", value: fmt(data.stats.totals.starts) },
-          { label: "Checkouts opened", value: fmt(data.checkouts.length) },
-          { label: "Paid members", value: fmt(live.length) },
-          { label: "MRR", value: fmtMoney(data.mrr) },
+          ...(view === "visitors"
+            ? [
+                { label: "Page views, 30 days", value: fmt(data.stats.totals.views) },
+                { label: "Parts links clicked", value: fmt(data.stats.totals.parts) },
+                { label: "Forms started", value: fmt(data.stats.totals.starts) },
+              ]
+            : [
+                { label: "Members now", value: fmt(live.length) },
+                { label: "From members a month", value: fmtMoney(data.mrr) },
+                { label: "Checkouts started", value: fmt(data.checkouts.length) },
+                { label: "Checkouts paid", value: fmt(paid.length) },
+              ]),
         ].map((s) => (
           <div key={s.label} className="panel-flat" style={{ padding: "12px 14px" }}>
             <div style={{ fontSize: "calc(20px * var(--text-scale))", fontWeight: 750, letterSpacing: "-0.02em", color: "var(--volt)" }}>{s.value}</div>
@@ -1086,6 +1085,8 @@ function LogTab() {
         ))}
       </div>
 
+      {view === "visitors" ? (
+        <>
       <div className="panel" style={{ padding: 16 }}>
         <h3
           style={{
@@ -1117,13 +1118,15 @@ function LogTab() {
         <RankList title="Where visitors came from · 30d" rows={data.stats.sources} empty="No tagged links yet - add ?utm_source=facebook to a link you post." />
       </div>
 
+        </>
+      ) : (
+        <>
       <div className="panel" style={{ padding: 16 }}>
         <h3 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: "0 0 6px" }}>
           Checkouts ({paid.length} paid of {data.checkouts.length})
         </h3>
         <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "0 0 10px" }}>
-          A row appears when a Stripe Checkout page is opened, before any card is entered. "Abandoned" means the
-          session expired without a payment; those are the people who nearly bought.
+          Someone is listed as soon as they open the payment page. "Left" means they never paid.
         </p>
         {!data.checkouts.length ? (
           <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>No checkout has been opened yet.</p>
@@ -1141,7 +1144,7 @@ function LogTab() {
                         color: c.status === "paid" ? "var(--volt)" : abandoned ? "var(--warn)" : "var(--muted)",
                       }}
                     >
-                      {c.status === "paid" ? "paid" : abandoned ? "abandoned" : "opened"}
+                      {c.status === "paid" ? "Paid" : abandoned ? "Left" : "Started"}
                     </span>
                     <strong style={{ fontSize: "calc(13.5px * var(--text-scale))" }}>{c.email || "no email yet"}</strong>
                     <span className="muted" style={{ fontSize: "calc(13px * var(--text-scale))" }}>
@@ -1164,14 +1167,13 @@ function LogTab() {
 
       <div className="panel" style={{ padding: 16 }}>
         <h3 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: "0 0 6px" }}>
-          Subscriptions ({live.length} active)
+          Members ({live.length} now)
         </h3>
         <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "0 0 10px" }}>
-          Written by the Stripe webhook, so a cancellation or a failed payment appears here even if the member never
-          opens the site again.
+          Comes straight from Stripe, so cancellations and failed payments show here too.
         </p>
         {!data.subs.length ? (
-          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>No subscriptions recorded yet.</p>
+          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>No members yet.</p>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
             {data.subs.map((s) => (
@@ -1203,14 +1205,13 @@ function LogTab() {
 
       <div className="panel" style={{ padding: 16 }}>
         <h3 style={{ fontSize: "calc(15.5px * var(--text-scale))", fontWeight: 720, margin: "0 0 6px" }}>
-          Repair enquiries ({data.leads.length})
+          Requests ({data.leads.length})
         </h3>
         <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", lineHeight: 1.6, margin: "0 0 10px" }}>
-          Someone who described a bike and left a way to reply. These are the closest thing to an order that has not
-          happened yet.
+          People who described their bike and left a way to reach them.
         </p>
         {!data.leads.length ? (
-          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>No enquiries yet.</p>
+          <p className="muted" style={{ fontSize: "calc(13px * var(--text-scale))", margin: 0 }}>No requests yet.</p>
         ) : (
           <div style={{ display: "grid", gap: 8 }}>
             {data.leads.map((lead) => (
@@ -1249,6 +1250,8 @@ function LogTab() {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }
@@ -1308,7 +1311,7 @@ function TasksTab() {
           <button
             type="button"
             className="btn btn-ghost"
-            onClick={async () => setMsg({ tone: "muted", text: (await copy(brief(tasks, getDraft(), pathname))) ? "Brief copied." : "Clipboard blocked - use the Sync tab." })}
+            onClick={async () => setMsg({ tone: "muted", text: (await copy(brief(tasks, getDraft(), pathname))) ? "Brief copied." : 'Could not copy. Use "Save edits into the code" instead.' })}
           >
             Copy brief for Qoder
           </button>

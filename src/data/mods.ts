@@ -1,143 +1,144 @@
 /**
- * The mods lab's vocabulary: what the visitor can tweak without replacing a part,
- * and the safety warnings each one carries.
+ * Bolt-on mods: extra hardware for speed and power, on top of the parts picked in Build.
+ * Settings that need no hardware live in `tunes.ts`.
  *
- * Every mod is a hypothetical. The numbers are teaching models, not promises.
- * Bypassing a controller's current limit is left out on purpose (owner's decision):
+ * What each one gives is a game figure, not a dyno sheet. A price is printed only where there
+ * was a listing to take it from.
+ *
+ * Raising a controller past its rated current is left out on purpose (owner's decision):
  * it can burn up a controller or a pack, and the terms say nothing here authorizes it.
  */
-
-export type ModId =
-  | "weight"
-  | "cooling"
-  | "aero"
-  | "field"
-  | "battery"
-  | "drivetrain";
+export type ModId = "fairing" | "discs" | "lighten" | "winding" | "second" | "cells" | "wiring" | "bearings";
+/** Level fitted for each mod. 0 is none. */
+export type Mods = Record<ModId, number>;
 
 export interface ModLevel {
-  id: string;
   label: string;
-  /** The numeric value this level represents for the model. */
-  value: number;
-  /** What's physically included at this level. */
   includes: string;
-  /** Estimated cost range for this level in USD (used/aftermarket). */
-  costRange?: { min: number; max: number };
+  price?: { min: number; max: number };
+  /** Share of the air drag it takes away. */
+  air?: number;
+  /** Pounds added, or taken off when negative. */
+  lb?: number;
+  /** Motor turns faster per volt, by this share. */
+  kv?: number;
+  /** A second motor and controller, as a share of the first. */
+  motor?: number;
+  /** Shares of the pack's, the motor wiring's and the wheels' losses taken away. */
+  pack?: number;
+  wire?: number;
+  roll?: number;
+  /** Gear score the ride asks for. The garage shows it either way. */
+  gear?: number;
 }
 
 export interface Mod {
   id: ModId;
   label: string;
   does: string;
-  /** The discrete levels available for this mod. First is always "off" (value 0). */
-  levels: ModLevel[];
-  /** What the mod costs in safety, reliability or legality. */
   warning: string;
-  /** The severity of the warning: "caution" | "danger". */
   severity: "caution" | "danger";
+  /** Level 0 is stock. */
+  levels: ModLevel[];
 }
 
 export const MODS: Record<ModId, Mod> = {
-  weight: {
-    id: "weight",
-    label: "Weight reduction",
-    does: "Strip non-essentials: racks, fenders, kickstand, heavy seat. Swap to lighter components where the budget allows.",
-    levels: [
-      { id: "off", label: "Stock", value: 0, includes: "All original equipment", costRange: { min: 0, max: 0 } },
-      { id: "light", label: "Light", value: 10, includes: "Kickstand, rack removed (-10 lb)", costRange: { min: 0, max: 0 } },
-      { id: "medium", label: "Medium", value: 20, includes: "Fenders, heavy seat swapped (-20 lb)", costRange: { min: 15, max: 35 } },
-      { id: "extreme", label: "Extreme", value: 30, includes: "Everything non-essential gone (-30 lb)", costRange: { min: 30, max: 80 } },
-    ],
-    warning: "Every pound you remove is a pound that was doing a job. The kickstand keeps the bike upright, the fender keeps water out of the motor, the rack keeps your hands free. Strip too much and the bike becomes harder to live with, not faster.",
+  fairing: {
+    id: "fairing",
+    label: "Fairings",
+    does: "Bodywork that cuts through the air. The faster you go, the more it helps.",
+    warning: "A side wind pushes on bodywork. A loose panel at speed can jam the bars or a wheel.",
     severity: "caution",
-  },
-  cooling: {
-    id: "cooling",
-    label: "Motor/controller cooling",
-    does: "Add heat sinks to the motor casing and the controller box. More surface area means more heat leaves the box per degree of temperature difference.",
     levels: [
-      { id: "off", label: "Stock", value: 0, includes: "Bare motor and controller casings", costRange: { min: 0, max: 0 } },
-      { id: "fins", label: "Cooling fins", value: 30, includes: "Aluminum fins on motor and controller", costRange: { min: 10, max: 25 } },
-      { id: "fins-fan", label: "Fins + fan", value: 55, includes: "Fins with active airflow from a small fan", costRange: { min: 20, max: 45 } },
-      { id: "active", label: "Active cooling", value: 80, includes: "Water-cooled cold plate or forced-air duct", costRange: { min: 50, max: 120 } },
+      { label: "None", includes: "Open bike" },
+      { label: "Nose and screen", includes: "Air ducts, winglets and a clear screen. The front fender comes off", air: 0.09, lb: 3 },
+      { label: "Nose, sides and belly", includes: "Adds vented side panels with gills and a belly pan", air: 0.19, lb: 7 },
+      { label: "Full race kit", includes: "Adds a race tail", air: 0.28, lb: 10 },
     ],
-    warning: "Exposed fins are sharp, collect grit, and change the bike's silhouette. A fin that snaps off at speed becomes a projectile. The motor's own casing is already a heat sink; adding more only helps if the bottleneck is surface area, not internal conduction.",
+  },
+  discs: {
+    id: "discs",
+    label: "Wheel discs",
+    does: "Smooth covers over the spokes. A small gain that only shows at speed.",
+    warning: "A front disc catches side wind and pulls at the bars. A loose one can take spokes with it.",
     severity: "caution",
-  },
-  aero: {
-    id: "aero",
-    label: "Wheel aero discs",
-    does: "Mount a disc on both wheels. Drag grows with the square of speed, so a covered wheel is a small gain at the rim that only matters at speed. Normal bodywork stays unchanged.",
     levels: [
-      { id: "off", label: "Stock wheels", value: 0, includes: "Stock wheels, no covers", costRange: { min: 0, max: 0 } },
-      { id: "discs", label: "Aero discs", value: 15, includes: "Discs on both wheels, clear of the fork, swingarm, brakes and tire", costRange: { min: 50, max: 110 } },
+      { label: "None", includes: "Open spokes" },
+      { label: "Rear disc", includes: "Safer in side wind", air: 0.02, lb: 1 },
+      { label: "Both wheels", includes: "Front and rear", price: { min: 50, max: 110 }, air: 0.045, lb: 2 },
     ],
-    warning: "Wheel discs add weight at the rim and catch crosswinds. A disc that comes loose at speed can jam the wheel or take spokes with it. Every aero gain here assumes the discs stay attached.",
+  },
+  lighten: {
+    id: "lighten",
+    label: "Weight cut",
+    does: "Take off what a race bike does not need. Quicker off the line and up hills.",
+    warning: "Each part was doing a job. With no fenders, water and stones reach the motor and you.",
     severity: "caution",
-  },
-  field: {
-    id: "field",
-    label: "Field weakening",
-    does: "Reprogram the controller to push current into the windings even after the back-EMF matches the pack voltage. The motor spins faster than its voltage would normally allow, at the cost of torque and efficiency.",
     levels: [
-      { id: "off", label: "Off", value: 0, includes: "Stock controller mapping", costRange: { min: 0, max: 0 } },
-      { id: "mild", label: "Mild", value: 10, includes: "~10% field weakening, slight top speed gain", costRange: { min: 0, max: 0 } },
-      { id: "medium", label: "Medium", value: 20, includes: "~20% field weakening, noticeable heat", costRange: { min: 0, max: 0 } },
-      { id: "aggressive", label: "Aggressive", value: 30, includes: "~30% field weakening, mostly heat", costRange: { min: 0, max: 0 } },
+      { label: "None", includes: "Everything on" },
+      { label: "Light", includes: "Fork guards off, 10 lb less", lb: -10 },
+      { label: "Medium", includes: "Side covers off too, 20 lb less", price: { min: 15, max: 35 }, lb: -20 },
+      { label: "Extreme", includes: "Fenders off too, 30 lb less", price: { min: 30, max: 80 }, lb: -30 },
     ],
-    warning: "Field weakening is where the motor stops being a motor and starts being a generator in reverse. Efficiency drops, heat rises, and the range figure the build lab printed becomes optimistic. Past 20% most motors are making more heat than torque.",
+  },
+  winding: {
+    id: "winding",
+    label: "Speed winding",
+    does: "A motor rewound with fewer turns spins faster on the same battery. It pulls less from a stop.",
+    warning: "Rewinding opens the motor and ends its warranty. More speed also means longer stops.",
+    severity: "caution",
+    levels: [
+      { label: "None", includes: "Factory winding" },
+      { label: "Fast", includes: "12% more motor speed", kv: 0.12 },
+      { label: "Race", includes: "25% more motor speed", kv: 0.25 },
+    ],
+  },
+  second: {
+    id: "second",
+    label: "Front motor",
+    does: "A second motor in the front wheel with its own controller. Both wheels drive, for the biggest jump in horsepower.",
+    warning: "It can spin or pull the front wheel mid corner, and it draws far more from the pack. The pack's own rating has to cover both motors.",
     severity: "danger",
-  },
-  battery: {
-    id: "battery",
-    label: "Battery cooling",
-    does: "Active or passive cooling for the pack: a fan, a heat sink, or just better ventilation. A cool pack sustains its voltage under load; a hot one sags and trips its BMS.",
     levels: [
-      { id: "off", label: "Stock", value: 0, includes: "Sealed battery case", costRange: { min: 0, max: 0 } },
-      { id: "vents", label: "Passive vents", value: 8, includes: "Ventilation slots in battery case", costRange: { min: 0, max: 10 } },
-      { id: "fan", label: "Fan cooling", value: 18, includes: "Small fan blowing across the pack", costRange: { min: 10, max: 25 } },
-      { id: "active", label: "Active cooling", value: 25, includes: "Dedicated fan duct or thermal management", costRange: { min: 25, max: 55 } },
+      { label: "None", includes: "Rear drive" },
+      { label: "Half size", includes: "Half the power of your main motor", motor: 0.5, lb: 9, gear: 400 },
+      { label: "Matched", includes: "As strong as your main motor", motor: 1, lb: 16, gear: 800 },
     ],
-    warning: "Lithium cells do not like being cold either. Below 50°F the pack's internal resistance rises and the BMS may refuse to discharge. Cooling is only useful if the pack is actually getting hot, which most commuter packs do not on a 10-mile ride.",
-    severity: "caution",
   },
-  drivetrain: {
-    id: "drivetrain",
-    label: "Drivetrain efficiency",
-    does: "Ceramic bearings, fresh lubrication, belt instead of chain. Every watt the drivetrain wastes is a watt the motor has to replace.",
+  cells: {
+    id: "cells",
+    label: "High-output cells",
+    does: "Cells that hold their voltage when you pin it, so power does not fade.",
+    warning: "Pack work is for a battery specialist. A mistake inside a pack can start a fire.",
+    severity: "danger",
     levels: [
-      { id: "stock", label: "Stock", value: 0, includes: "Standard chain, basic lube", costRange: { min: 0, max: 0 } },
-      { id: "lube", label: "Better lube", value: 4, includes: "Premium synthetic lubricant", costRange: { min: 5, max: 12 } },
-      { id: "ceramic", label: "Ceramic bearings", value: 9, includes: "Ceramic bearing upgrade in hubs and BB", costRange: { min: 40, max: 85 } },
-      { id: "belt", label: "Belt drive", value: 15, includes: "Belt drive replacing chain", costRange: { min: 70, max: 140 } },
+      { label: "None", includes: "Standard cells" },
+      { label: "High output", includes: "Loses 40% less voltage under load", pack: 0.4 },
     ],
-    warning: "Ceramic bearings are brittle and expensive. A contaminated belt slips and wears faster than a chain. The gains here are real but small: a well-maintained chain is already 95% efficient, so the most you can buy is 5%.",
+  },
+  wiring: {
+    id: "wiring",
+    label: "Heavy wiring",
+    does: "Thicker battery and motor leads waste less power as heat.",
+    warning: "A bad crimp gets hotter than thin wire ever did. Fuse it for the wire you use.",
     severity: "caution",
+    levels: [
+      { label: "None", includes: "Stock leads" },
+      { label: "Thick leads", includes: "Battery and motor leads", wire: 0.12, pack: 0.15 },
+    ],
+  },
+  bearings: {
+    id: "bearings",
+    label: "Low-drag bearings",
+    does: "Ceramic bearings in both wheels roll a little easier.",
+    warning: "Ceramic chips if it is pressed in crooked, and it costs a lot for a small gain.",
+    severity: "caution",
+    levels: [
+      { label: "None", includes: "Steel bearings" },
+      { label: "Ceramic", includes: "Both wheels", price: { min: 40, max: 85 }, roll: 0.09 },
+    ],
   },
 };
-
 export const MOD_LIST: Mod[] = Object.values(MODS);
-
-/** The bike the mods lab opens with: a mid-kit commuter on a 48V pack. */
-export const MODS_STOCK = {
-  motorId: "bafang-bbs02",
-  controllerId: "bbs02-stock",
-  wheelId: "w26",
-  frameId: "fat-tire",
-  suspId: "f80",
-  series: 13,
-  ampHours: 12.8,
-  cruiseMph: 20,
-  weightLb: 205,
-  pressurePsi: 30,
-  postureId: "upright",
-  ratioMult: 1,
-  textureId: "slick",
-  weight: 0,
-  cooling: 0,
-  aero: 0,
-  field: 0,
-  battery: 0,
-  drivetrain: 0,
-};
+export const NO_MODS: Mods = { fairing: 0, discs: 0, lighten: 0, winding: 0, second: 0, cells: 0, wiring: 0, bearings: 0 };
+export const modLevel = (id: ModId, mods: Mods | undefined): ModLevel => MODS[id].levels[mods?.[id] ?? 0] ?? MODS[id].levels[0];

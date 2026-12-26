@@ -90,6 +90,8 @@ export interface BuiltBike {
   setSteer(angle: number): void;
   /** Bends the rear fender down, radians. */
   setTail(bend: number, reach: number): void;
+  /** Chain slack, millimetres. */
+  setSlack(mm: number): void;
   setPeg(left: number): void;
   /** Whether the real model arrived. False means only the drawn stand-in is there. */
   isReal: () => boolean;
@@ -1032,6 +1034,7 @@ export function buildBikeModel(
     },
     setTail: (bend: number, reach: number) => controls?.setTail(bend, reach),
     setPeg: (left: number) => controls?.setPeg(left),
+    setSlack: (mm: number) => controls?.setSlack(mm),
     /* Tipping onto a different front wheel carries both axles along a little. */
     stem: { at: points.stem, up: points.forkUp },
     rearAxleX: points.rearX * size * Math.cos(root.rotation.z) - (fits ? UB_WHEEL_Y * FRAME_SCALE * Math.sin(root.rotation.z) : 0),

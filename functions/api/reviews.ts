@@ -148,7 +148,7 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
     status: "new",
   };
   await save(env, [review, ...(await all(env))]);
-  tellOwner(ctx, `New ${rating}-star review from ${name}`, [["Review", text], ["About", review.subject], ["Email", email]]);
+  tellOwner(ctx, "review", `New ${rating}-star review from ${name}`, [["Review", text], ["About", review.subject], ["Email", email]]);
   return json({ ok: true, id: review.id }, 200, { "cache-control": "no-store" });
 };
 

@@ -38,12 +38,11 @@ import type { BikeSpot } from "../labs/bikeSpots";
 import { usdRangeText, usdSumText } from "../../lib/priceRange";
 import { FEATURES } from "../../config/features";
 import { PartCompare, PartDetails } from "./PartSelect";
-import { rideableChoices, slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
+import { rideableChoices, slotKey, slotLabel, useSavedBuildSlots, useSetup } from "../../lib/savedBuild";
 import { decodeBuild, encodeBuild } from "../../lib/buildShare";
 import {
   batteryCases,
   brakeSets,
-  valvings,
   COSMETIC_KEYS,
   COSMETIC_LISTS,
   forkPlates,
@@ -379,7 +378,7 @@ export function BuildLab() {
   const [seatId, setSeatId] = useLabField("build", "seatId", seatCovers[0].id);
   const [caseId, setCaseId] = useLabField("build", "caseId", batteryCases[0].id);
   const [brakeId, setBrakeId] = useLabField("build", "brakeId", brakeSets[0].id);
-  const [valvingId, setValvingId] = useLabField("build", "valvingId", valvings[0].id);
+  const [valvingId, setValvingId] = useLabField("build", "valvingId", "stock");
   const [skinId, setSkinId] = useLabField("build", "skinId", "");
   const [frameFinishId, setFrameFinishId] = useLabField("build", "frameFinishId", frameFinishes[0].id);
   const [wheelFinishId, setWheelFinishId] = useLabField("build", "wheelFinishId", wheelFinishes[0].id);
@@ -428,7 +427,6 @@ export function BuildLab() {
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
   const [ampHours, setAmpHours] = useLabField("build", "ampHours", BUILD_DEFAULTS.ampHours);
   const [batteryId, setBatteryId] = useLabField("build", "batteryId", BUILD_DEFAULTS.batteryId ?? "");
-  const [fansOn, setFansOn] = useLabField("build", "fans", 0);
   const [cruiseMph, setCruiseMph] = useLabField("build", "cruiseMph", BUILD_DEFAULTS.cruiseMph);
   const [weightLb, setWeightLb] = useLabField("build", "weightLb", BUILD_DEFAULTS.weightLb);
   const [budgetUsd, setBudgetUsd] = useLabField("build", "budgetUsd", BUILD_DEFAULTS.budgetUsd);
@@ -494,6 +492,8 @@ export function BuildLab() {
   const retiredFrame = frameId !== "dirt" ? frames.find((f) => f.id === frameId) : null;
 
   /* One exact BuildChoices object feeds the plan, the 3D preview and the ride. */
+  /* The tune and the mods sit on every build, so these numbers match the ride. */
+  const setup = useSetup();
   const choices = useMemo<BuildChoices>(
     () => ({
       motorId,
@@ -514,8 +514,9 @@ export function BuildLab() {
       skinId: skinEff,
       chassisId: chassisOf(chassisId).id,
       ...looks,
+      ...setup,
     }),
-    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, skinEff, chassisId, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [setup, motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, skinEff, chassisId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
   /* Looks the rider has not unlocked, put on the bike to look at. They live only on the bike in
      front of you: never in the saved build, the share link or the ride. */
@@ -583,7 +584,6 @@ export function BuildLab() {
     setSeries(BUILD_DEFAULTS.series);
     setAmpHours(BUILD_DEFAULTS.ampHours);
     setBatteryId(BUILD_DEFAULTS.batteryId ?? "");
-    setFansOn(0);
     setCruiseMph(BUILD_DEFAULTS.cruiseMph);
     setWeightLb(BUILD_DEFAULTS.weightLb);
     setBudgetUsd(BUILD_DEFAULTS.budgetUsd);
@@ -733,7 +733,6 @@ export function BuildLab() {
     label: p.rigLabel,
     choices: shown,
     onSpot: openSpot,
-    mods: { cooling: fansOn > 0 ? 1 : 0 },
     onSettled: () => setRigHighlight(null),
   });
 
@@ -854,22 +853,6 @@ export function BuildLab() {
               hint={p.packRows.hint}
             />
           <PartLock key={batteryPart(series)} part={batteryPart(series)} />
-          <div className="lab-fieldgroup lab-fans">
-              <div className="lab-slider-top">
-                <span className="t-kicker lab-fieldgroup-label">{p.batteryPick.fansLabel}</span>
-              </div>
-              <div className="lab-battery-row">
-                <span className="muted lab-setnote">{p.batteryPick.fansHint}</span>
-                <button
-                  type="button"
-                  className="btn btn-ghost lab-miniact"
-                  aria-pressed={fansOn > 0}
-                  onClick={() => setFansOn(fansOn > 0 ? 0 : 1)}
-                >
-                  {fansOn > 0 ? p.batteryPick.fansOn : p.batteryPick.fansOff}
-                </button>
-              </div>
-            </div>
         </>
       ),
     },
@@ -1000,16 +983,6 @@ export function BuildLab() {
               }}
               note={suspensions.find((q) => q.id === suspId)?.note}
               hint={p.suspHint}
-            />
-          <Pick
-              label={p.looks.labels.valvingId}
-              items={valvings.map((v) => ({ id: v.id, label: v.label, tier: rarityOf("valvingId", v.id) }))}
-              value={looks.valvingId}
-              onPick={(id) => {
-                setValvingId(id);
-                setRigHighlight("suspension");
-              }}
-              hint={p.looks.hints.valvingId}
             />
           <Pick
               label={p.looks.labels.rearShockId}
