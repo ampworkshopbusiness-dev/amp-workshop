@@ -12,7 +12,7 @@ import { googleAuthUrl, mintState } from "../../google";
  */
 const STATE_COOKIE = "ampgstate";
 const STATE_TTL_S = 600;
-/** Remembers which page asked for the sign-in. Only "course" and "build" are ever acted on. */
+/** Remembers which page asked for the sign-in. Only "course", "build" and "friends" are ever acted on. */
 const BACK_COOKIE = "ampgback";
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
@@ -40,7 +40,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     `${STATE_COOKIE}=${encodeURIComponent(state)}; Path=/api/auth/google; HttpOnly;${secure ? " Secure;" : ""} SameSite=Lax; Max-Age=${STATE_TTL_S}`,
   );
   const to = url.searchParams.get("to");
-  const back = to === "course" || to === "build" ? to : "";
+  const back = to === "course" || to === "build" || to === "friends" ? to : "";
   headers.append(
     "set-cookie",
     `${BACK_COOKIE}=${back}; Path=/api/auth/google; HttpOnly;${secure ? " Secure;" : ""} SameSite=Lax; Max-Age=${back ? STATE_TTL_S : 0}`,

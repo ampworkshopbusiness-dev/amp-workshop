@@ -81,7 +81,7 @@ export const onRequestGet: PagesFunction<Env> = async (ctx) => {
   /* A sign-in started from the race or the coin shop goes back to it. The addresses are fixed
      here; the cookie only picks between them, so it can never send anyone somewhere else. */
   const from = (request.headers.get("cookie") ?? "").split(/;\s*/);
-  const back = from.includes(`${BACK_COOKIE}=course`) ? "/labs/?lab=build&ride=course" : from.includes(`${BACK_COOKIE}=build`) ? "/labs/?lab=build" : "";
+  const back = from.includes(`${BACK_COOKIE}=course`) ? "/labs/?lab=build&ride=course" : from.includes(`${BACK_COOKIE}=build`) ? "/labs/?lab=build" : from.includes(`${BACK_COOKIE}=friends`) ? "/friends" : "";
   const landing = (result: string) => `${url.origin}${back || `/account?google=${result}`}`;
 
   const found = await subscriptionByEmail(env, identity.email);

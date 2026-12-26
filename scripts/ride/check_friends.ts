@@ -8,7 +8,7 @@ import { gunzipSync } from "node:zlib";
 import { CODE, cleanName, cleanSetup, cleanTape, isPose, newCode } from "../../src/config/rooms";
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import { collidesAt, openCutAt, surfaceAtPoint } from "../../src/ride/city/layout";
-import { STREET, STREET_M, STREET_START, newSprint, sprintAt, stepSprint } from "../../src/ride/city/sprint";
+import { STREET, STREET_M, STREET_START, newSprint, sprintAt, stepSprint, streetWay } from "../../src/ride/city/sprint";
 import { createTape, tapeAt } from "../../src/ride/live";
 import { PACK, newPack, stepPack } from "../../src/ride/mountain/pack";
 import { readMountain, spanOf } from "../../src/ride/mountain/layout";
@@ -47,6 +47,35 @@ const check = (ok: boolean, what: string) => {
   check(s.phase === "done", `the street race finishes: ${(STREET_M / 1609.34).toFixed(2)} miles in ${s.time.toFixed(1)} s at 45 mph`);
   check(blocked === 0, `it is open road all the way (${blocked} blocked spots)`);
   check(back === 0, "progress never jumps back");
+}
+
+/* The same race by someone who has never seen it: they only ride where the arrow points. */
+for (const mph of [28, 45, 60]) {
+  const s = newSprint();
+  let { x, z, yaw } = STREET_START;
+  let off = 0;
+  const v = mph * 0.44704;
+  for (let i = 0; i < 60 * 260 && s.phase !== "done"; i++) {
+    stepSprint(s, x, z, 1 / 60);
+    if (s.phase !== "run") continue;
+    const way = streetWay(s, x, z, v);
+    const turn = Math.atan2(Math.sin(way - yaw), Math.cos(way - yaw));
+    const slow = Math.min(1, 1 - Math.min(0.6, Math.abs(turn) * 0.9));
+    yaw += Math.max(-2, Math.min(2, turn * 4)) / 60;
+    x += Math.sin(yaw) * v * slow / 60;
+    z -= Math.cos(yaw) * v * slow / 60;
+    if (surfaceAtPoint(x, z, 1) !== "road" || collidesAt(x, z, 0.5, 1)) off++;
+  }
+  check(s.phase === "done" && off === 0, `following only the arrow at ${mph} mph finishes in ${s.time.toFixed(1)} s (${off} spots off the road)`);
+  /* Ten meters short of the first corner it already leans into the turn. */
+  const t = newSprint();
+  while (t.phase !== "run") stepSprint(t, STREET_START.x, STREET_START.z, 0.1);
+  check(streetWay(t, STREET[0][0] + 10, STREET[0][1], v) + Math.PI / 2 > 0.3, `at ${mph} mph the arrow swings before the corner`);
+}
+{
+  const s = newSprint();
+  while (s.phase !== "run") stepSprint(s, STREET_START.x, STREET_START.z, 0.1);
+  check(Math.abs(streetWay(s, STREET_START.x + 60, STREET_START.z) + Math.PI / 2) < 0.2, "it points back at the route for a rider who went the wrong way");
 }
 
 /* The mountain riders on a slow and a fast bike. */

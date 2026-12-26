@@ -12,7 +12,6 @@
 .live-place { width: 1.2em; color: #23e6ff; font-size: calc(18px * var(--text-scale)); }
 .live-time { font-variant-numeric: tabular-nums; }
 .live-link { width: 100%; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 8px; background: #05070b; color: #fff; }
-.live-count { margin-left: 6px; color: #23e6ff; }
 @media (max-height: 460px) {
   .live .ride-pause-card { width: min(620px, 100%); padding: 12px 16px; }
   .live-list { grid-template-columns: 1fr 1fr; }
@@ -21,7 +20,3 @@
 .ride-run-foot strong:empty { display: none; }
 .ride-fps { position: absolute; top: max(2px, env(safe-area-inset-top)); left: 50%; z-index: 5; padding: 1px 8px; border-radius: 0 0 8px 8px; background: rgba(0, 0, 0, 0.6); color: #7dff8a; font-size: 12px; font-variant-numeric: tabular-nums; transform: translateX(-50%); pointer-events: none; }
 .ride-fps:empty { display: none; }
-@media (max-width: 560px) {
-  /* Seven buttons on a phone: tighter, so Exit stays on the screen. */
-  .ride-root .ride-actions:has(> .ride-btn:nth-child(7)) .ride-btn { flex: 1 1 auto; min-width: 0; padding: 0 3px; font-size: 12.5px; }
-}

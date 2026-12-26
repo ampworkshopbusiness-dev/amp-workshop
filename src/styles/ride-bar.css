@@ -1,0 +1,30 @@
+/* The top of the ride: what you can do here on the left, the four tools that never move on the right. */
+.ride-root .ride-actions { flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 12px; overflow: visible; border-radius: 0; background: none; }
+.ride-modes, .ride-tools { display: flex; align-items: center; }
+.ride-modes { gap: 6px; }
+.ride-tools { padding: 3px; border-radius: 14px; background: rgb(7 11 18 / 0.82); }
+.ride-mode, .ride-tool { position: relative; display: inline-flex; align-items: center; justify-content: center; border: 0; color: #eaf1fb; font: inherit; cursor: pointer; }
+.ride-mode { gap: 8px; min-height: 48px; padding: 0 16px 0 13px; border-radius: 14px; background: rgb(7 11 18 / 0.82); font-size: calc(14.5px * var(--text-scale, 1)); font-weight: 650; white-space: nowrap; }
+.ride-mode[data-lit] { background: #23e0ff; color: #03141b; box-shadow: 0 0 22px -6px #23e0ff; }
+.ride-tool { width: 44px; height: 44px; border-radius: 11px; background: none; }
+.ride-actions svg { flex: none; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ride-mode:hover, .ride-tool:hover { background: rgb(38 50 70 / 0.95); }
+.ride-mode[data-lit]:hover { background: #7cedff; }
+.ride-mode[aria-expanded="true"], .ride-tool:is([aria-expanded="true"], [aria-pressed="true"]) { background: #e8f1ff; color: #07101d; }
+.ride-tool[data-icon="exit"]:hover { background: #e5484d; color: #fff; }
+.ride-actions button:active { transform: scale(0.95); }
+.ride-actions button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.ride-tool b { position: absolute; top: 2px; right: 1px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: #23e0ff; color: #03141b; font-size: 11.5px; line-height: 17px; }
+.ride-actions .ride-dot { position: absolute; top: 7px; right: 7px; margin: 0; }
+@media (max-width: 560px) {
+  .ride-root .ride-actions { justify-content: space-between; gap: 6px; }
+  .ride-mode { gap: 6px; min-height: 46px; padding: 0 11px 0 9px; font-size: 13.5px; }
+  .ride-mode svg { width: 18px; height: 18px; }
+  .ride-modes { gap: 5px; }
+  .ride-tool { width: 41px; }
+}
+@media (max-width: 900px) {
+  /* Two or more modes on a phone: only the lit one keeps its word. */
+  .ride-modes:has(> :nth-child(2)) .ride-mode:not([data-lit]) { width: 48px; padding: 0; }
+  .ride-modes:has(> [data-lit]):has(> :nth-child(2)) .ride-mode:not([data-lit]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

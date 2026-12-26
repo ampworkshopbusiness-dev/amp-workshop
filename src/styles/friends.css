@@ -1,0 +1,29 @@
+/* The friends list, on its own page and in the ride's friends panel. */
+.fr { display: grid; gap: 18px; }
+.fr-page > .pg-head { margin-bottom: 26px; }
+.fr-note { margin: 0; color: var(--text-2); }
+.fr-error { margin: 0; color: #ff9a8f; }
+.fr-out { display: grid; justify-items: start; gap: 14px; }
+.fr-out p { margin: 0; }
+.fr-link { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fr-link p { flex: 1 1 220px; margin: 0; color: var(--text-2); font-size: calc(14px * var(--text-scale, 1)); }
+.fr-list, .fr-asks { display: grid; margin: 0; padding: 0; list-style: none; }
+.fr-list { border-top: 1px solid var(--quiet-line); }
+.fr-list li { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 10px 0; border-bottom: 1px solid var(--quiet-line); }
+.fr-list .pcard-face { flex: none; width: 44px; height: 44px; margin: 0; border-width: 0; font-size: 18px; }
+.fr-who { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.fr-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.fr-who small { color: var(--text-2); font-size: calc(13px * var(--text-scale, 1)); }
+.fr-asks { gap: 8px; }
+.fr-asks li, .fr-add { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid color-mix(in oklab, var(--accent) 60%, transparent); border-radius: 14px; background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.fr-asks li > span { flex: 1; min-width: 0; }
+.fr-add { margin-bottom: 22px; }
+.fr-add p { flex: 1 1 220px; margin: 0; }
+@media (max-width: 480px) { .fr-list li { gap: 10px; } .fr-list .btn { padding-inline: 12px; } }
+/* In the ride the panel is always dark, whatever the page's own theme. */
+.live .fr, .live .fr-out, .live .fr-note { --text-2: #b6c4d6; --quiet-line: rgb(255 255 255 / 0.14); color: #e8eef6; text-align: left; }
+.live .fr-list { max-height: min(300px, 34vh); overflow-y: auto; }
+.live-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 16px; padding: 4px; border-radius: 12px; background: rgb(255 255 255 / 0.07); }
+.live-tabs button { min-height: 44px; border: 0; border-radius: 9px; background: none; color: #c6d3e3; font: inherit; font-weight: 650; cursor: pointer; }
+.live-tabs button[aria-pressed="true"] { background: #e8f1ff; color: #07101d; }
+.live-tabs button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }

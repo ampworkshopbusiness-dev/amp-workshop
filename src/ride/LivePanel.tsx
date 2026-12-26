@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ROOM_MAX, type Setup, type Tape } from "../config/rooms";
+import { FriendsList } from "../components/ui/FriendsList";
 import { GearScore } from "../components/ui/Profile";
+import { inviteFriend } from "../lib/friends";
 import { copy } from "../data/copy";
 import { clockOf } from "./course/best";
 import { leave, open, roomLink, sendTape, setRoom, shareLink, startRoom, useLive } from "./live";
@@ -34,7 +36,22 @@ export function RoomList({ times = false }: { times?: boolean }) {
 export function LivePanel({ setup, who, onClose }: { setup: Setup; who: { name: string; gear: number; build: string }; onClose: () => void }) {
   const live = useLive();
   const [note, setNote] = useState("");
+  const [tab, setTab] = useState<"race" | "friends">("race");
+  /* Friends asked to this room. Asking the first one opens it. */
+  const [wanted, setWanted] = useState("");
+  const [asked, setAsked] = useState<string[]>([]);
   const { room } = live;
+  const inRoom = room !== null;
+  useEffect(() => {
+    if (!wanted || !inRoom) return;
+    setWanted("");
+    void inviteFriend(wanted, setup.map, live.code).then((ok) => ok && setAsked((l) => [...l, wanted]));
+  }, [wanted, inRoom, live.code, setup.map]);
+  useEffect(() => setAsked([]), [live.code]);
+  const ask = (id: string) => {
+    setWanted(id);
+    if (!inRoom && !live.joining) void open(setup, who);
+  };
   const host = room !== null && room.you === room.host;
   const invite = async () => {
     const did = await shareLink(roomLink(setup.map, live.code), c.inviteText);
@@ -44,7 +61,25 @@ export function LivePanel({ setup, who, onClose }: { setup: Setup; who: { name: 
     <div className="ride-pause live" role="dialog" aria-label={c.title}>
       <div className="ride-pause-card">
         <h2>{c.title}</h2>
-        {!room ? (
+        <div className="live-tabs" role="group" aria-label={c.title}>
+          {(["race", "friends"] as const).map((t) => (
+            <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>
+              {c.tabs[t]}
+            </button>
+          ))}
+        </div>
+        {tab === "friends" ? (
+          <>
+            <FriendsList onInvite={ask} invited={asked} />
+            {asked.length ? <p className="live-note" role="status">{copy.friends.inviteNote}</p> : null}
+            {live.error ? <p className="live-error" role="alert">{c.errors[live.error]}</p> : null}
+            <div className="ride-pause-actions">
+              <button type="button" className="ride-btn" onClick={onClose}>
+                {copy.friends.close}
+              </button>
+            </div>
+          </>
+        ) : !room ? (
           <>
             <p>{c.body}</p>
             {live.error ? <p className="live-error" role="alert">{c.errors[live.error]}</p> : null}
