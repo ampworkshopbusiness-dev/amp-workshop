@@ -23,12 +23,14 @@ const BAY_AT: Record<string, { look: EMotoHighlight; kind: SwapKind }> = {
   chain: { look: "wheels", kind: "sprocket" },
   tires: { look: "wheels", kind: "tires" },
   controller: { look: "controller", kind: "controller" },
+  battery: { look: "battery", kind: "battery" },
 };
 const KEYS: Record<string, (keyof Tune)[]> = {
   suspension: ["preload", "compression", "rebound"],
   chain: ["slackMm", "alignMm", "lube"],
   tires: ["psi"],
-  controller: ["launch", "limitMph", "field"],
+  controller: ["launch", "power", "ramp", "regen", "limitMph", "field"],
+  battery: ["chargePct", "cutoffV", "balanceMv", "packF"],
 };
 
 /**
@@ -65,7 +67,7 @@ export function TuningLab() {
         min={d.min}
         max={extra.max ?? d.max}
         step={d.step}
-        digits={d.step < 1 ? 1 : 0}
+        digits={d.step < 0.1 ? 2 : d.step < 1 ? 1 : 0}
         unit={unit}
         shown={extra.shown}
         onChange={(v) => set({ [key]: v }, `${d.label}: ${v} ${unit}`)}
@@ -183,10 +185,30 @@ export function TuningLab() {
         <>
           <Gains title={p.gainTitle} rows={speedRows(before.top, now.top)} />
           {dial("launch", "%")}
+          {dial("power", "%")}
+          {dial("ramp", "s")}
+          {dial("regen", "%")}
           {dial("limitMph", limit ? "mph" : "", { value: limit, shown: limit ? undefined : p.off })}
           {dial("field", "%")}
           <p className="t-meta">{p.ratingNote}</p>
           {foot("controller")}
+        </>
+      ),
+    },
+    {
+      id: "battery",
+      icon: "battery",
+      label: g.bays.battery,
+      value: `${p.chargedTo} ${tune.chargePct}%`,
+      badge: changed("battery"),
+      body: (
+        <>
+          <Gains title={p.gainTitle} rows={[{ label: g.range, delta: now.cruise.rangeMiles - before.cruise.rangeMiles, unit: "mi", digits: 1 }, ...speedRows(before.top, now.top)]} />
+          {dial("chargePct", "%")}
+          {dial("cutoffV", "V")}
+          {dial("balanceMv", "mV")}
+          {dial("packF", "°F")}
+          {foot("battery")}
         </>
       ),
     },
@@ -224,7 +246,7 @@ export function TuningLab() {
   );
 }
 
-const TUNE_LABEL: Record<string, string> = { suspension: g.bays.suspension, chain: g.bays.chain, tires: g.bays.tires, controller: g.bays.controller };
+const TUNE_LABEL: Record<string, string> = { suspension: g.bays.suspension, chain: g.bays.chain, tires: g.bays.tires, controller: g.bays.controller, battery: g.bays.battery };
 type Figures = { topMph: number; peakPowerW: number; launchTorqueNm: number };
 /** Speed, power and pull against the same bike before. */
 export const speedRows = (a: Figures, b: Figures) => [

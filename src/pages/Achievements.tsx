@@ -17,7 +17,7 @@ export function Achievements() {
   const c = copy.ranking.deeds;
   const stats = useMyStats();
   const log = useDeeds();
-  const [tab, setTab] = useState<"all" | "game" | "site">("all");
+  const [tab, setTab] = useState<"all" | "game" | "feats" | "site">("all");
   useEffect(() => void syncStats(), []);
   const tiers = BADGES.map((b) => badgeTier(b, stats));
   const done = DEEDS.filter((d) => deedDone(log, d));
@@ -49,14 +49,15 @@ export function Achievements() {
       </dl>
       <section>
         <div className="boards-tabs" role="group" aria-label={c.h1}>
-          {(["all", "game", "site"] as const).map((k) => (
+          {(["all", "game", "feats", "site"] as const).map((k) => (
             <button key={k} type="button" aria-pressed={k === tab} onClick={() => setTab(k)}>
               {c[k]}
             </button>
           ))}
         </div>
-        {tab === "site" ? null : <BadgeWall stats={stats} />}
-        {tab === "game" ? null : <DeedWall />}
+        {tab === "all" || tab === "game" ? <BadgeWall stats={stats} /> : null}
+        {tab === "all" || tab === "feats" ? <DeedWall feats /> : null}
+        {tab === "all" || tab === "site" ? <DeedWall /> : null}
       </section>
     </div>
   );

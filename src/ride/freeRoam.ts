@@ -95,7 +95,7 @@ import { buildTransit, createTrains } from "./city/transit";
 import { createPeople } from "./city/people";
 import { buildJunkyard } from "./city/junkyard";
 import { createBikeFleet } from "./npcBikes";
-import { npcBuilds } from "../data/npcBuilds";
+import { streetBuilds } from "../data/npcBuilds";
 import { realWindows, type WindowLook } from "./city/windows";
 import { BUILDING_KIT, type KitGeo } from "./city/buildingKit";
 
@@ -2329,8 +2329,8 @@ export function createFreeWorld(
   instanced(dashMarks, yellowMat, flat);
 
   /* ---------------------------------------------------------------- traffic */
-  const bikeFleet = createBikeFleet(T, worldRoot, npcBuilds.map((choices) => ({ choices })), BIKE_SLOTS, high ? 0.009 : 0.016);
-  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true), wreck: carKit.wreck, wreckRoot: worldRoot, bikes: { fleet: bikeFleet, designs: npcBuilds.length } }, opts.trafficSeed ?? seed);
+  const bikeFleet = createBikeFleet(T, worldRoot, streetBuilds.map((choices) => ({ choices })), BIKE_SLOTS, high ? 0.009 : 0.016);
+  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true), wreck: carKit.wreck, wreckRoot: worldRoot, bikes: { fleet: bikeFleet, designs: streetBuilds.length } }, opts.trafficSeed ?? seed);
   const minimapCache: MinimapData = minimapData();
 
   /* ---------------------------------------------------------------- streamed local detail with fast-ride look-ahead */

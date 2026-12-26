@@ -154,13 +154,16 @@ import { prizesAt, rollPrize, type Prize } from "../lib/junk";
 import { BAG, raceChances, type Laps } from "../config/junkyard";
 import { LapSelect, readLaps } from "./course/LapSelect";
 import { LAP_CHOICES } from "../config/junkyard";
+import { choicesOf, isStockSettings, keepSettings, readSettings, settingOf, type SettingId } from "./settings";
 import { FPS_LIMITS, autoDetail, createDetail, createPacer, isLow, keepDetail, keepFpsLimit, readDetail, readFpsLimit, type DetailMode } from "./detail";
 import { addStat, localStats, noteStats, syncStats } from "../lib/rideStats";
 import { ExpGain } from "../components/ui/PlayerHub";
-import { extraRollChance, racerPace } from "../config/progress";
+import { extraRollChance } from "../config/progress";
 import { DRAG_GEAR, LONG_RACE } from "../config/blueprints";
 import { beatBoss, bossBeaten, bossOf, earnPrints, streakPrints } from "../lib/blueprints";
 import { gearScore } from "../lib/gear";
+import { noteFeat } from "../lib/deeds";
+import { BUILD_DEFAULTS } from "../lib/buildModel";
 import { progressNow } from "../lib/progress";
 import { GearScore } from "../components/ui/Profile";
 import { WorthBadge, useNetWorth } from "../components/ui/Rating";
@@ -177,7 +180,7 @@ import { TRICK_MAX, createTricks, keepBests, savedBests, trickText } from "./tri
 import { RECHARGE_COINS } from "../config/parts";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { SandboxCode } from "./SandboxCode";
-import { npcBuilds } from "../data/npcBuilds";
+import { streetBuilds } from "../data/npcBuilds";
 import "../styles/ride.css";
 
 type Three = typeof import("three");
@@ -454,6 +457,8 @@ type Friendly = "room" | "vs" | null;
 
 /** `start` skips the map picker. The race still stops there when nobody is signed in. */
 const FEET_PER_M = 3.28084;
+/** Past this a burnout has cooked the tire. */
+const TOO_HOT = 1.25;
 
 export default function RideYourSetup({ choices, onExit, start, how }: { choices: BuildChoices; onExit: () => void; start?: RideMap; how?: RideHow }) {
   const [map, setMap] = useState<RideMap | null>(start && start !== "course" ? start : null);
@@ -662,6 +667,12 @@ function Ride({
   const fpsLimitRef = useRef(fpsLimit);
   fpsLimitRef.current = fpsLimit;
   const [detail, setDetail] = useState<DetailMode>(readDetail);
+  const [settings, setSettings] = useState(readSettings);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  /** The burnout button on the start line is held down, and its meter. */
+  const burnRef = useRef(false);
+  const burnBoxRef = useRef<HTMLDivElement | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [crash, setCrash] = useState<string | null>(null);
   const [crashFee, setCrashFee] = useState(0);
@@ -1092,7 +1103,8 @@ function Ride({
       let sharp = Math.min(window.devicePixelRatio || 1, inTown ? (phone ? 1.4 : 1.5) : phone ? 1.6 : 2);
       let lateFor = 0;
       let eased = 0;
-      renderer.setPixelRatio(sharp);
+      let picture = settingOf(settingsRef.current, "picture");
+      renderer.setPixelRatio(sharp * picture);
       const width = host.clientWidth || window.innerWidth;
       const height = host.clientHeight || window.innerHeight;
       renderer.setSize(width, height);
@@ -1433,6 +1445,10 @@ function Ride({
       let bumpClock = 0;
       let puffClock = 0;
       let burnoutNow = false;
+      /* Tires warmed on the start line: 1 is just right, past `TOO_HOT` they are greasy. */
+      let warm = 0;
+      let warmFor = 0;
+      let wasLining = false;
       const WHEELBASE = Math.abs(built.frontAxleX - built.rearAxleX) || 1.27;
       /* Front-lift capability is recomputed per frame from the effective build or
          sandbox torque, so a sandbox torque change lifts like the matching build. */
@@ -1447,7 +1463,7 @@ function Ride({
       let nextSlide = 0;
       /* Style coins, everywhere but the strip. */
       const flow = isDrag ? null : createFlow();
-      const scrape = createScrape(T, scene);
+      const scrape = createScrape(T, scene, phone);
       let peg = newPeg();
       let laid = newOverlean();
       let wasLoose = false;
@@ -1489,7 +1505,7 @@ function Ride({
         const { x, y, z } = bikeRoot.position;
         sunlight.step(x, y, z, camera, Math.min(0.1, (at - drawnAt) / 1000));
         drawnAt = at;
-        climbWorld?.shine(headBeam, headBeam.intensity > 0 ? 0.75 + 0.25 * beam.power : 0);
+        climbWorld?.shine(headBeam, headBeam.intensity > 0 && beam.power ? 0.75 + 0.25 * beam.power : 0);
         glare.step(camera, sunlight.shining ? sunlight.dir : null, effectsRef.current, headLight);
         renderer.render(scene, camera);
       };
@@ -1558,6 +1574,15 @@ function Ride({
       const bests = { topMph: 0, wheelieFt: 0, airS: 0 };
       let levelSeen = progressNow().level;
       let milesNew = 0;
+      /* What the one-off challenges ask about: how this run has gone so far. */
+      const newTrial = () => ({ braked: false, crashed: false, eyes: true, warm: false, last: false });
+      let trial = newTrial();
+      let streak = 0;
+      const wonRace = () => {
+        if (++streak >= 3) noteFeat("streak");
+        if (choices.motorId === BUILD_DEFAULTS.motorId) noteFeat("stock");
+        if (trial.eyes) noteFeat("eyes");
+      };
       /** Everything measured since the last save, written down together. */
       const saveStats = () => {
         const held = tricks.best();
@@ -1566,7 +1591,6 @@ function Ride({
         keepBests(held);
       };
       /* Racers are matched to the hardware collected so far. */
-      const pace = racerPace(gearScore(walletNow()));
       let spinShown = 0;
       let smashCount = 0;
       let smashAt = -9;
@@ -1720,6 +1744,7 @@ function Ride({
       ) => {
         if (crashing) return;
         crashing = true;
+        trial.crashed = true;
         reel?.stop();
         crashT = 0;
         daily?.note("crash");
@@ -1731,6 +1756,7 @@ function Ride({
         if (isClimb && climb && climb.phase === "run" && climbCounts) {
           noteTry(climb.level, climb.at * 100);
           noteStats({ climbPct: roadShare(climb.level, climb.at) });
+          if (!beam.power && !appliedDay && roadShare(climb.level, climb.at) >= 50) noteFeat("dark");
         }
         jolt = 0;
         towWant = tow = 0;
@@ -2038,8 +2064,9 @@ function Ride({
         const fire = pose[F.fire];
         scrape.step(dt, effectsRef.current && fire > 0.3 ? fire : 0, pose[F.sx], pose[F.sx + 1], pose[F.sx + 2], fx, fz, s);
         scrapeClock -= dt;
+        audio.setGrate(fire > 0.3 ? fire : 0, pose[F.soft] > 0.5);
         if (fire > 0.3 && scrapeClock <= 0) {
-          scrapeClock = 0.11;
+          scrapeClock = 0.14 + Math.random() * 0.12;
           audio.fx.grind();
         }
         const ground = GROUNDS[pose[F.ground]] ?? "road";
@@ -2276,6 +2303,7 @@ function Ride({
           const pay = boosted(markPay(climb.level, MARKS) + finishPay(climb.level, cleanShare(climb)));
           earnCoins(pay);
           climbPaid += pay;
+          if (climb.level === "full" && !beam.power && !appliedDay) noteFeat("blind");
           noteStats({ climbPct: roadShare(climb.level, 1), ...(climb.level === "full" ? { climbS: climb.time } : null) });
           addStat("races");
           tellPrints(climb.level === "full" && slipsOf(climb).length === 0 ? earnPrints("road") : 0);
@@ -2308,7 +2336,7 @@ function Ride({
         const event = track.stepRun(run, state.x, state.z, dt);
         if (run.phase !== "count") {
           const spot = playerSpot(state.x, state.z, crashing ? 0 : state.speedMps, run.next, run.phase === "done", run.lap, track);
-          stepRivals(rivals, specRef.current, spot, run.time, dt, track, extras?.set.pads, pace);
+          stepRivals(rivals, specRef.current, spot, run.time, dt, track, extras?.set.pads);
           if (extras && !crashing) {
             const at = track.locate(state.x, state.z);
             inMud = vert.grounded && extras.inMud(at.s, at.d);
@@ -2381,6 +2409,7 @@ function Ride({
           }
           ghost?.restart();
           if (event === "lap") {
+            if (run.lap === run.laps - 1) trial.last = place === rivals.length + 1;
             safe = { x: track.START.x, z: track.START.z, yaw: track.START.yaw };
             safeHintY = 0.5;
             extras?.refill();
@@ -2396,8 +2425,15 @@ function Ride({
           place = 1 + rivals.filter((q) => q.finish !== null).length;
           addStat("races");
           tellPrints(0);
+          if (isCircuit && !trial.braked) noteFeat("coast");
+          if (state.brakeHeat > BRAKE_FADES) noteFeat("redhot");
+          if (place !== 1) streak = 0;
           if (place === 1) {
             addStat("wins");
+            wonRace();
+            if (isCircuit && appliedRain) noteFeat("rain");
+            if (trial.last && rivals.length > 1) noteFeat("comeback");
+            if (run.laps >= 5 && !trial.crashed) noteFeat("clean");
             const chief = rivals.some((r) => r.boss) ? beatBoss() : 0;
             tellPrints(chief + (run.laps >= LONG_RACE ? earnPrints("laps") : 0), chief ? bossWords.won : "");
           }
@@ -2415,11 +2451,11 @@ function Ride({
       let foe: Drag.DragRival | null = null;
       let foeBoss = false;
       /* A different bike lines up each race, so every design is loaded and one is shown. */
-      let foeDesign = Math.floor(Math.random() * npcBuilds.length);
+      let foeDesign = Math.floor(Math.random() * streetBuilds.length);
       /** Sandbox speed or power was used at any point of this run. */
       let stripMod = false;
       let raceOpened = false;
-      const foeBike = isDrag ? createBikeFleet(T, scene, npcBuilds.map((choices) => ({ choices })), 1) : null;
+      const foeBike = isDrag ? createBikeFleet(T, scene, streetBuilds.map((choices) => ({ choices })), 1) : null;
       const foeAt = new T.Matrix4();
       /* ---------------- racing friends, a run they sent, and riders on the mountain */
       const riders = createRiders(T, scene);
@@ -2443,7 +2479,7 @@ function Ride({
       const builds = new Map<string, BuildChoices>();
       const buildOf = (raw: string, i: number): BuildChoices => {
         let b = builds.get(raw);
-        if (!b) builds.set(raw, (b = (decodeBuild(raw) as BuildChoices | null) ?? npcBuilds[i % npcBuilds.length]));
+        if (!b) builds.set(raw, (b = (decodeBuild(raw) as BuildChoices | null) ?? streetBuilds[i % streetBuilds.length]));
         return b;
       };
       const setFriendlyNow = (kind: Friendly) => {
@@ -2460,7 +2496,7 @@ function Ride({
       const beginPack = () => {
         if (!climbWorld) return;
         const count = friendlyRef.current === "room" ? botsHere() : friendlyRef.current === "vs" || !packRef.current ? 0 : PACK;
-        pack = newPack(climbRef.current, gearScore(walletNow()), npcBuilds.length, racers.length, count);
+        pack = newPack(climbRef.current, gearScore(walletNow()), streetBuilds.length, racers.length, count);
         packClock = 0;
         setPackPlace(null);
         if (pack.length && !friendlyRef.current) {
@@ -2603,7 +2639,7 @@ function Ride({
             total++;
             if (r.finish !== null || r.s > at) ahead++;
             const pose = packPose(r);
-            if (Math.hypot(pose[0] - state.x, pose[2] - state.z) < 340) list.push({ key: `m${i}`, name: racers[r.who].name, choices: npcBuilds[r.design], pose, color: "#ffffff" });
+            if (Math.hypot(pose[0] - state.x, pose[2] - state.z) < 340) list.push({ key: `m${i}`, name: racers[r.who].name, choices: streetBuilds[r.design], pose, color: "#ffffff" });
           }
         }
         if (room) {
@@ -2612,11 +2648,11 @@ function Ride({
             /* The host already draws the computer riders it looks after. */
             if (o.bot === null ? !p : isHost()) continue;
             const slot = p ? room.players.indexOf(p) : 0;
-            const design = Math.abs(Math.round(o.bot ?? 0)) % npcBuilds.length;
+            const design = Math.abs(Math.round(o.bot ?? 0)) % streetBuilds.length;
             list.push({
               key: o.key,
               name: p ? p.name : `${liveWords.rider}${Number(o.key.slice(1)) + 1}`,
-              choices: p ? buildOf(p.build, slot) : npcBuilds[design],
+              choices: p ? buildOf(p.build, slot) : streetBuilds[design],
               pose: o.pose,
               color: p ? FRIEND_COLORS[slot % FRIEND_COLORS.length] : "#ffffff",
             });
@@ -2710,9 +2746,9 @@ function Ride({
         foeX = friendlyRef.current === "room" ? [-Drag.LANE_X, -Drag.LANE_X, 4.8, -4.8, 0][Math.min(4, liveNow().room?.players.length ?? 1)] : -Drag.LANE_X;
         const me = Drag.dragPlayer(gearScore(walletNow()), specRef.current, rainRef.current);
         split = false;
-        foe = foeBoss ? Drag.newDragBoss(strip.meters, me) : friendlyRef.current === "vs" ? null : (friendlyRef.current === "room" ? botsHere() > 0 : pick.opponent) ? Drag.newDragRival(strip.meters, Math.random, me) : null;
+        foe = foeBoss ? Drag.newDragBoss(strip.meters, me) : friendlyRef.current === "vs" ? null : (friendlyRef.current === "room" ? botsHere() > 0 : pick.opponent) ? Drag.newDragRival(strip.meters, me) : null;
         foeBike?.place(foeDesign, 0, null);
-        foeDesign = (foeDesign + 1 + Math.floor(Math.random() * (npcBuilds.length - 1))) % npcBuilds.length;
+        foeDesign = (foeDesign + 1 + Math.floor(Math.random() * (streetBuilds.length - 1))) % streetBuilds.length;
         countShown = 3;
         relocate(Drag.START.x, Drag.START.z, Drag.START.yaw);
         testHold = 0;
@@ -2803,8 +2839,13 @@ function Ride({
           if (!stripMod) {
             if (strip.meters === Drag.metersOf("quarter")) noteStats({ dragS: strip.time });
             addStat("races");
+            if (wheeliePitch > 0.12) noteFeat("onewheel");
+            if (foe && foe.finish !== null && foe.finish <= strip.time) streak = 0;
             if (foe && (foe.finish === null || strip.time < foe.finish)) {
               addStat("wins");
+              wonRace();
+              if (trial.warm) noteFeat("warm");
+              if (foe.speed > 1 && (strip.meters - foe.s) / foe.speed < 0.1) noteFeat("photo");
               if (foeBoss) tellPrints(beatBoss(), bossWords.won);
               else if (foe.gear >= DRAG_GEAR) tellPrints(earnPrints("drag"));
             }
@@ -2920,10 +2961,13 @@ function Ride({
           if (eased === 1) sunlight.rest();
           else {
             sharp = Math.max(0.75, sharp * 0.8);
-            renderer.setPixelRatio(sharp);
+            renderer.setPixelRatio(sharp * picture);
           }
           eased++;
         }
+        const mine = settingsRef.current;
+        if (settingOf(mine, "picture") !== picture) renderer.setPixelRatio(sharp * (picture = settingOf(mine, "picture")));
+        audio.setMix(settingOf(mine, "motor"), settingOf(mine, "music"));
         const dt = slowFor > 0 && !spinRef.current?.prize ? real * slowTo : real;
         last = now;
         /* A race with friends can't be stopped for one of them. */
@@ -3159,6 +3203,37 @@ function Ride({
           brake: finished || (!holdControls && (keys.down || touch.brake)) ? 1 : 0,
           steer: holdControls ? 0 : (keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0),
         };
+        /* On the start line: hold the button, or throttle and brake, to spin the rear tire warm. The
+           lights wait for it, unless friends are on the grid too. */
+        const lining = testHold <= 0 && !crashing && ((isCourse && run.phase === "count") || (isDrag && strip.phase === "count") || sprint?.phase === "count");
+        const burning = lining && (burnRef.current || ((keys.up || touch.throttle) && (keys.down || touch.brake)));
+        if (lining && !wasLining) {
+          warm = warmFor = 0;
+          trial = newTrial();
+        }
+        if ((isCourse && run.phase === "run") || (isDrag && strip.phase === "run")) {
+          if (input.brake > 0.1) trial.braked = true;
+          if (cameraRef.current !== "first") trial.eyes = false;
+        }
+        if (!lining && wasLining) {
+          burnRef.current = false;
+          if (warm > 0.25) {
+            warmFor = 4;
+            trial.warm = warm > 0.7 && warm <= TOO_HOT;
+            if (warm > TOO_HOT) noteFeat("cooked");
+            showToast(warm > TOO_HOT ? words.burnout.hot : words.burnout.warm);
+          }
+        }
+        wasLining = lining;
+        if (burning && warm < 1.6) {
+          warm += dt / 1.6;
+          if (!friendlyRef.current && isCourse) run.count += dt;
+          if (!friendlyRef.current && isDrag) strip.count += dt;
+        }
+        if (lining && burnBoxRef.current) {
+          burnBoxRef.current.style.setProperty("--warm", String(Math.min(1, warm / 1.6)));
+          burnBoxRef.current.dataset.zone = warm > TOO_HOT ? "hot" : warm > 0.7 ? "warm" : "cold";
+        }
         /* Sandbox overrides are game-only: they never touch the saved build. */
         const sb = friendlyRef.current ? SANDBOX_DEFAULT : sandboxRef.current;
         const baseSpec = specRef.current;
@@ -3217,6 +3292,11 @@ function Ride({
           if (launch > 0 || extras.boosting())
             specNow = { ...specNow, topSpeedMph: specNow.topSpeedMph * BOOST.top, topSpeedMps: specNow.topSpeedMps * BOOST.top, accelMps2: specNow.accelMps2 * BOOST.pull };
         }
+        /* A burnout on the line pays off in the first few seconds. */
+        if (warmFor > 0) {
+          warmFor -= dt;
+          specNow = { ...specNow, accelMps2: specNow.accelMps2 * (warm > TOO_HOT ? 0.94 : 1 + 0.08 * Math.min(1, warm)) };
+        }
         /* Tucked in behind a vehicle the air is already moving, so the bike runs on past its own top speed. */
         tow += (towWant - tow) * Math.min(1, dt * 1.8);
         if (tow > 0.02) specNow = { ...specNow, topSpeedMph: specNow.topSpeedMph * (1 + 0.12 * tow), topSpeedMps: specNow.topSpeedMps * (1 + 0.12 * tow), accelMps2: specNow.accelMps2 * (1 + 0.25 * tow) };
@@ -3228,6 +3308,7 @@ function Ride({
         /* A tired pack is a slower bike. The strip and the mountain always run on a full one. */
         if ((inTown && !streetRace) || isCourse) specNow = sagSpec(specNow, chargeRef.current);
         if (flat) specNow = flatSpec(specNow);
+        if (flat) noteFeat("empty");
         host.dataset.charge = chargeRef.current.toFixed(3);
         /* Wheelie capability from the effective launch acceleration (the build's own plus
            sandbox torque). A logarithmic curve keeps responding across the whole
@@ -3253,7 +3334,7 @@ function Ride({
         if (rearRaised) stoppieDrive = 0;
         else if (stoppieDrive < 1) stoppieDrive = Math.min(1, stoppieDrive + dt * 4);
         /* A peg drag is a trick of its own: the button there works the lean meter. */
-        steerNow = easeSteer(steerNow, peg.dir ? pegSteer(peg, input.steer) : input.steer, state.speedMps, dt);
+        steerNow = easeSteer(steerNow, peg.dir ? pegSteer(peg, input.steer) : input.steer, state.speedMps, dt * settingOf(mine, "steering"));
         const driveInput = { ...input, steer: steerNow, throttle: input.throttle * stoppieDrive };
         const underfoot = host.dataset.surface;
         if (isDrag) {
@@ -3775,8 +3856,7 @@ function Ride({
           vert.grounded &&
           wheeliePitch < 0.05 &&
           stoppiePitch < 0.05 &&
-          input.throttle > 0.7 &&
-          input.brake > 0.7 &&
+          (burning || (input.throttle > 0.7 && input.brake > 0.7)) &&
           s < 2.5;
         host.dataset.burnout = burnoutNow ? "1" : "0";
 
@@ -3885,31 +3965,32 @@ function Ride({
           bikeRoot.updateMatrixWorld(true);
           tail ??= bikeRoot.getObjectByName("ub_rear_fender") ?? null;
           if (tail) tail.localToWorld(tailAt.set(TAIL_TIP[0], TAIL_TIP[1], 0));
-          jolt = Math.max(jolt, 0.05);
+          jolt = Math.max(jolt, 0.09);
           scrapeClock -= dt;
           if (scrapeClock <= 0) {
-            scrapeClock = 0.11;
+            scrapeClock = 0.14 + Math.random() * 0.12;
             audio.fx.grind();
           }
         }
-        audio.setGrate(0, false);
         const pegging = peg.dig >= PEG_DOWN && !!spot && !scraping && !crashing;
         if (pegging) {
           bikeRoot.updateMatrixWorld(true);
           spot.getWorldPosition(tailAt);
           state.speedMps = Math.max(0, state.speedMps - PEG_DRAG * dt);
-          jolt = Math.max(jolt, 0.03);
+          jolt = Math.max(jolt, 0.06);
           scrapeClock -= dt;
           if (scrapeClock <= 0) {
-            scrapeClock = 0.11;
+            scrapeClock = 0.14 + Math.random() * 0.12;
             audio.fx.grind();
           }
         }
-        const fire = s <= 2 ? 0 : pegging ? clampNum(0.45 + (peg.dig - PEG_DOWN), 0, 1) : scraping && tail ? clampNum(0.45 + (wheeliePitch - WHEELIE_SCRAPE) * 4, 0, 1) : 0;
+        const fire = s <= 2 ? 0 : pegging ? clampNum(0.62 + (peg.dig - PEG_DOWN), 0, 1) : scraping && tail ? clampNum(0.62 + (wheeliePitch - WHEELIE_SCRAPE) * 4, 0, 1) : 0;
+        const onLoose = surface === "dirt" || surface === "grass";
+        audio.setGrate(fire, onLoose);
         /* One set of sparks: the player's own first, else the nearest rider with a peg down. */
         const rubbing = fire ? null : nearestPeg();
         if (rubbing) scrape.step(dt, rubbing[0], rubbing[1], rubbing[2], rubbing[3], Math.sin(rubbing[4]), -Math.cos(rubbing[4]), rubbing[5]);
-        else scrape.step(dt, fire, tailAt.x, vert.y, tailAt.z, fx, fz, s);
+        else scrape.step(dt, onLoose ? fire * 0.25 : fire, tailAt.x, vert.y, tailAt.z, fx, fz, s);
         host.dataset.peg = `${peg.dir},${peg.dig.toFixed(2)}`;
         host.dataset.scrape = scraping ? "1" : "0";
         /* A locked wheel does not turn. */
@@ -3987,7 +4068,7 @@ function Ride({
         rush.step(dt, prefersStill() || !effectsRef.current || sheltered ? 0 : clampNum((mphOf(s) - 38) / 70, 0, 1), s, next.x, vert.y, next.z, next.yaw);
         thunder = lightning.step(dt, wet && !sheltered, camera) ?? thunder;
         headLight.position.set(next.x + fx * 3.4, vert.y + 1.35, next.z + fz * 3.4);
-        headLight.intensity = day ? 0 : 1.6;
+        headLight.intensity = day || !beam.power ? 0 : 1.6;
         headBeam.position.set(next.x + fx * 0.9, vert.y + 1.25, next.z + fz * 0.9);
         headBeam.target.position.set(next.x + fx * 13, vert.y, next.z + fz * 13);
         headBeam.intensity = day ? 0 : 230 * beam.power;
@@ -4070,7 +4151,7 @@ function Ride({
           dt,
           speed: s,
           topSpeed: specNow.topSpeedMps,
-          throttle: input.throttle,
+          throttle: burning ? 1 : input.throttle,
           brake: input.brake,
           surface,
           wheelie: wheeliePitch > 0.12,
@@ -4101,7 +4182,7 @@ function Ride({
         }
         /* Flat out, the whole view trembles. */
         if (fxOn && vert.grounded) jolt = Math.max(jolt, fast * 0.035 + 0.04 * clampNum((mph - 120) / 180, 0, 1));
-        const fovTarget = (cameraRef.current === "first" ? 70 : 62) + fovBoost * (cameraRef.current === "first" ? 0.6 : 1);
+        const fovTarget = (cameraRef.current === "first" ? 70 : 62) + settingOf(mine, "view") + fovBoost * (cameraRef.current === "first" ? 0.6 : 1);
         if (Math.abs(camera.fov - fovTarget) > 0.02) {
           camera.fov += (fovTarget - camera.fov) * Math.min(1, dt * 3.2);
           camera.updateProjectionMatrix();
@@ -4155,7 +4236,7 @@ function Ride({
           camZoom += (camZoomTarget - camZoom) * Math.min(1, dt * 9);
           orbitYaw += (orbitYawTarget - orbitYaw) * Math.min(1, dt * 10);
           orbitPitch += (orbitPitchTarget - orbitPitch) * Math.min(1, dt * 10);
-          const dist = 4.5 * camZoom;
+          const dist = 4.5 * camZoom * settingOf(mine, "distance");
           const ang = next.yaw + orbitYaw;
           const ox = Math.sin(ang);
           const oz = -Math.cos(ang);
@@ -4197,7 +4278,7 @@ function Ride({
           if (inCity) keepCameraInTunnel(next.x, next.z, vert.y, camera.position);
           host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
           host.dataset.camClip = tClear < 0.999 ? "1" : "0";
-          if (!still && effectsRef.current && jolt > 0.004) {
+          if (!still && effectsRef.current && settingOf(mine, "shake") && jolt > 0.004) {
             camera.position.y += Math.sin(elapsed * 47) * jolt * 0.5;
             camera.position.x += Math.sin(elapsed * 61 + 1) * jolt * 0.3;
           }
@@ -4562,7 +4643,27 @@ function Ride({
       }}
     />
   );
-  const optionsDirty = cameraMode !== "third" || brakeSetup !== "balanced" || muted || !effects;
+  const pick = (id: SettingId) => (
+    <label className="ride-select-row">
+      <span>{words.settings[id].label}</span>
+      <select
+        className="ride-select"
+        value={settings[id]}
+        onChange={(e) => {
+          const next = { ...settings, [id]: e.target.value };
+          keepSettings(next);
+          setSettings(next);
+        }}
+      >
+        {choicesOf(id).map((v) => (
+          <option key={v} value={v}>
+            {(words.settings[id].options as Record<string, string>)[v]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const optionsDirty = cameraMode !== "third" || brakeSetup !== "balanced" || muted || !effects || !isStockSettings(settings);
 
   return (
     <div
@@ -4767,44 +4868,7 @@ function Ride({
                   ×
                 </button>
               </div>
-              <Drawer title={words.options.ride} open>
-              <label className="ride-select-row">
-                <span>Camera view</span>
-                <select
-                  className="ride-select"
-                  value={cameraMode}
-                  onChange={(e) => setCameraMode(e.target.value as "third" | "first")}
-                >
-                  <option value="third">Third person</option>
-                  <option value="first">First person</option>
-                </select>
-              </label>
-              <label className="ride-select-row">
-                <span>Brakes</span>
-                <select
-                  className="ride-select"
-                  value={brakeSetup}
-                  onChange={(e) => setBrakeSetup(e.target.value as BrakeSetup)}
-                  aria-label="Brake setup"
-                >
-                  {BRAKE_SETUP_ORDER.map((id) => (
-                    <option key={id} value={id}>
-                      {BRAKE_SETUPS[id].label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="ride-select-note">{BRAKE_SETUPS[brakeSetup].blurb}</p>
-              </Drawer>
-              <Drawer title={words.options.world} value={`${sandbox.time === "day" ? "Day" : "Night"}, ${(rain ? words.options.rain : words.options.clear).toLowerCase()}`}>
-              <label className="ride-select-row">
-                <span>{words.options.weather}</span>
-                <select className="ride-select" value={rain ? "rain" : "clear"} onChange={(e) => pickRain(e.target.value === "rain")}>
-                  <option value="rain">{words.options.rain}</option>
-                  <option value="clear">{words.options.clear}</option>
-                </select>
-              </label>
-              <p className="ride-select-note">{words.options.rainNote}</p>
+              <Drawer title={words.options.graphics} value={fpsLimit ? `${fpsLimit} FPS` : undefined} open>
               <label className="ride-select-row">
                 <span>{words.options.detail}</span>
                 <select
@@ -4839,6 +4903,73 @@ function Ride({
                 </select>
               </label>
               <p className="ride-select-note">{words.options.fpsLimitNote}</p>
+              <div className="ride-select-row">
+                <span id="ride-fps">{words.options.fps}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  className="ride-switch"
+                  aria-labelledby="ride-fps"
+                  aria-checked={fpsOn}
+                  onClick={() => {
+                    setFpsOn(!fpsOn);
+                    try {
+                      localStorage.setItem("amp.ride.fps", fpsOn ? "0" : "1");
+                    } catch {
+                      /* Private mode: it lasts for this ride. */
+                    }
+                  }}
+                />
+              </div>
+              {pick("picture")}
+              <div className="ride-select-row">
+                <span id="ride-fx">Speed effects</span>
+                <button type="button" role="switch" className="ride-switch" aria-labelledby="ride-fx" aria-checked={effects} onClick={toggleEffects} />
+              </div>
+              {pick("shake")}
+              </Drawer>
+              <Drawer title={words.options.ride}>
+              <label className="ride-select-row">
+                <span>Camera view</span>
+                <select
+                  className="ride-select"
+                  value={cameraMode}
+                  onChange={(e) => setCameraMode(e.target.value as "third" | "first")}
+                >
+                  <option value="third">Third person</option>
+                  <option value="first">First person</option>
+                </select>
+              </label>
+              {pick("distance")}
+              {pick("view")}
+              {pick("steering")}
+              {pick("touch")}
+              <label className="ride-select-row">
+                <span>Brakes</span>
+                <select
+                  className="ride-select"
+                  value={brakeSetup}
+                  onChange={(e) => setBrakeSetup(e.target.value as BrakeSetup)}
+                  aria-label="Brake setup"
+                >
+                  {BRAKE_SETUP_ORDER.map((id) => (
+                    <option key={id} value={id}>
+                      {BRAKE_SETUPS[id].label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="ride-select-note">{BRAKE_SETUPS[brakeSetup].blurb}</p>
+              </Drawer>
+              <Drawer title={words.options.world} value={`${sandbox.time === "day" ? "Day" : "Night"}, ${(rain ? words.options.rain : words.options.clear).toLowerCase()}`}>
+              <label className="ride-select-row">
+                <span>{words.options.weather}</span>
+                <select className="ride-select" value={rain ? "rain" : "clear"} onChange={(e) => pickRain(e.target.value === "rain")}>
+                  <option value="rain">{words.options.rain}</option>
+                  <option value="clear">{words.options.clear}</option>
+                </select>
+              </label>
+              <p className="ride-select-note">{words.options.rainNote}</p>
               <label className="ride-select-row">
                 <span>Time of day</span>
                 <select
@@ -4885,24 +5016,6 @@ function Ride({
                   <option value="1">Normal</option>
                 </select>
               </label>}
-              <div className="ride-select-row">
-                <span id="ride-fps">{words.options.fps}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  className="ride-switch"
-                  aria-labelledby="ride-fps"
-                  aria-checked={fpsOn}
-                  onClick={() => {
-                    setFpsOn(!fpsOn);
-                    try {
-                      localStorage.setItem("amp.ride.fps", fpsOn ? "0" : "1");
-                    } catch {
-                      /* Private mode: it lasts for this ride. */
-                    }
-                  }}
-                />
-              </div>
               </Drawer>
               <Drawer title={words.options.feel}>
               {isCourse || isClimb ? (
@@ -4928,6 +5041,7 @@ function Ride({
                 <span id="ride-sound">Sound</span>
                 <button type="button" role="switch" className="ride-switch" aria-labelledby="ride-sound" aria-checked={!muted} onClick={toggleMute} />
               </div>
+              {pick("motor")}
               <div className="ride-select-row">
                 <span id="ride-music">{words.musicLabel}</span>
                 <button
@@ -4942,10 +5056,7 @@ function Ride({
                   }}
                 />
               </div>
-              <div className="ride-select-row">
-                <span id="ride-fx">Speed effects</span>
-                <button type="button" role="switch" className="ride-switch" aria-labelledby="ride-fx" aria-checked={effects} onClick={toggleEffects} />
-              </div>
+              {pick("music")}
               </Drawer>
               <button type="button" className="ride-btn ride-sandbox-reset" onClick={onMaps}>
                 {words.mapsCta}
@@ -5397,6 +5508,26 @@ function Ride({
               </div>
             </div>
           )}
+          {(isDrag && drag.count > 0) || (isCourse && !lineup && course.count > 0) ? (
+            <div className="ride-burn" ref={burnBoxRef}>
+              <button
+                type="button"
+                onPointerDown={() => (burnRef.current = true)}
+                onPointerUp={() => (burnRef.current = false)}
+                onPointerLeave={() => (burnRef.current = false)}
+                onPointerCancel={() => (burnRef.current = false)}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <b>{words.burnout.cta}</b>
+                <i aria-hidden="true">
+                  <u />
+                </i>
+                <span>
+                  {words.burnout.how} <em>{words.burnout.keys}</em>
+                </span>
+              </button>
+            </div>
+          ) : null}
           {isDrag && drag.count > 0 && (
             <div className="ride-count" key={`d${drag.count}`} role="status">
               {drag.count}
@@ -5575,7 +5706,6 @@ function Ride({
           ) : null}
 
           {fpsOn ? <b className="ride-fps" ref={fpsRef} aria-hidden="true" /> : null}
-          <p className="ride-disclaimer">{words.disclaimer}</p>
 
           <div className="ride-rush" aria-hidden="true" />
           {isClimb && <div className="ride-lane-edge" aria-hidden="true" />}
@@ -5606,7 +5736,7 @@ function Ride({
             </div>
           </details>
 
-          <div className="ride-touch" aria-label="Touch controls">
+          <div className="ride-touch" data-size={settings.touch} aria-label="Touch controls">
             <div className="ride-touch-group ride-touch-steer">
               <button type="button" className="ride-touch-btn" aria-label="Steer left" {...hold("left")}>
                 ◀

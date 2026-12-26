@@ -215,7 +215,10 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       if (!mesh.isMesh || SKIP.test(mesh.name)) return;
       const role = roleOf(mesh);
       const mat = mesh.material as THREE.MeshLambertMaterial;
-      if (!role || Array.isArray(mesh.material) || mat.transparent) return;
+      /* Clear parts are left off, except a fairing's screen, which is drawn smoked. */
+      const screen = /screen$/.test(mesh.name);
+      if (!role || Array.isArray(mesh.material) || (mat.transparent && !screen)) return;
+      if (screen) mat.color.setHex(0x1b2531);
       const at = inv[role].clone().multiply(mesh.matrixWorld);
       const many = mesh as THREE.InstancedMesh;
       if (many.isInstancedMesh) {

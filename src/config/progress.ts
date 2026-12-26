@@ -105,10 +105,5 @@ export function playerLevel(exp: number): { level: number; into: number; need: n
 
 /** Percent chance that a loot roll comes with a second one. One percent a level, half at most. */
 export const extraRollChance = (level: number): number => Math.min(50, Math.max(0, level - 1));
-/** How hard the computer racers push, 1 = their normal pace. More hardware collected, by gear score, gets a quicker field, but
- * never one on better bikes than the player's own: that would punish a high gear score. */
-export const racerPace = (gear: number): number => 0.93 + 0.07 * Math.min(1, Math.max(0, gear - 200) / 2800);
-/** The drag opponent's gear score: the quicker its bike (100 to 170 mph), the higher. */
-export const foeGear = (topMph: number): number => Math.max(200, Math.round(1700 + ((topMph - 100) / 70) * 3300));
 /** How many badges a rider can wear by their name. */
 export const WORN = 3;

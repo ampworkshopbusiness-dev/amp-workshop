@@ -5,11 +5,8 @@ import { copy } from "../data/copy";
 import { bossBeaten, bossOf } from "../lib/blueprints";
 import type { BuildChoices } from "../lib/buildModel";
 import { STILL, warmStill } from "./LoadingScreen";
-import { racerPace } from "../config/progress";
-import { gearScore } from "../lib/gear";
-import { walletNow } from "../lib/wallet";
 import type { RideHow, RideMap } from "./MapPicker";
-import { BOSS_PACE, RIDERS, bossRider } from "./course/rivals";
+import { bossRider, statsOf } from "./course/rivals";
 
 /** How much skill each map takes, 1 to 5. */
 const STARS: Record<RideMap, number> = { city: 1, drag: 2, course: 3, circuit: 4, mountain: 5 };
@@ -157,20 +154,13 @@ function BossCard({ day, onGo }: { day: ReturnType<typeof bossOf>; onGo?: () => 
   const b = copy.labs.builder.boss;
   const name = b.names[day.who % b.names.length];
   /* The drag boss is the player's own bike with a bit more, not one of the riders. */
-  const bike = day.map === "drag" ? null : RIDERS[bossRider(day.who)];
-  const pace = BOSS_PACE * racerPace(gearScore(walletNow()));
+  const bike = day.map === "drag" ? null : statsOf(bossRider(day.who), true);
   const against = (k: number) => {
-    const more = Math.round((k * pace - 1) * 100);
+    const more = Math.round((k - 1) * 100);
     return more ? `${more > 0 ? "+" : "\u2212"}${Math.abs(more)}%` : w.same;
   };
-  const word = (k: number, words: readonly string[]) => words[k >= 1.1 ? 2 : k >= 0.98 ? 1 : 0];
   const rows: [string, number, string][] = bike
-    ? [
-        [w.top, bike.top, against(bike.top)],
-        [w.pull, bike.torque, against(bike.torque)],
-        [w.corner, bike.nerve, word(bike.nerve, w.corners)],
-        [w.brakes, bike.late, word(bike.late, w.braking)],
-      ]
+    ? ([[w.top, bike.top], [w.pull, bike.torque], [w.corner, bike.nerve], [w.brakes, bike.late]] as [string, number][]).map(([label, k]) => [label, k, against(k)])
     : [];
   const order = [...rows].sort((x, y) => y[1] - x[1]);
   return (

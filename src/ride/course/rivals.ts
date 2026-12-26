@@ -58,12 +58,19 @@ export interface Rival {
 }
 
 interface Rider {
-  /** Top speed and pull of this bike, against the player's. */
+  /** Top speed, pull, corner speed and brakes against the player's bike. Never more than `CLOSE` apart. */
   top: number;
   torque: number;
-  /** Corner speed, and how late the brakes go on. 1 is sensible. */
   nerve: number;
   late: number;
+  /** The rest is riding style. How much the tail hangs out, 1 is normal. */
+  slide: number;
+  /** Goes hard early (1) or saves it for the end (-1). */
+  surge: number;
+  /** Slowest it gets away from the line, seconds. */
+  react: number;
+  /** Goes out of its way for boost pads. */
+  pads?: boolean;
   /** Side of the track they like, and how far they drift about on it. */
   line: number;
   wander: number;
@@ -77,26 +84,33 @@ interface Rider {
 }
 
 /**
- * Six riders in the order of `npcBuilds`, so the bike you see is the bike you race: big motors pull,
- * small ones corner. Four are drawn for each race.
+ * Six riders in the order of `npcBuilds`. Their bikes are all but level with the player's, so what
+ * tells them apart is how they ride. Four are drawn for each race.
  */
 export const RIDERS: Rider[] = [
-  /* Guards the inside and never gives up a place for free. */
-  { top: 0.99, torque: 1.08, nerve: 0.99, late: 1.0, line: 0.6, wander: 0.2, crash: 0.15, wide: 0.15, show: 1, blocks: true },
-  /* Brakes last of all, and sometimes too late. */
-  { top: 1.0, torque: 1.0, nerve: 1.06, late: 1.4, line: -1.2, wander: 0.4, crash: 0.3, wide: 0.5, show: 1.4 },
-  /* Smooth and careful: gives little away and hardly ever falls. */
-  { top: 0.97, torque: 0.94, nerve: 1.09, late: 0.85, line: 1.5, wander: 0.1, crash: 0.05, wide: 0.08, show: 0.5 },
-  /* The light bike: slow on the straights, very quick in the corners. */
-  { top: 0.92, torque: 1.12, nerve: 1.12, late: 1.15, line: -2.1, wander: 0.3, crash: 0.15, wide: 0.2, show: 1.2 },
-  /* The big motor: gone on the straights, a handful everywhere else. */
-  { top: 1.08, torque: 1.35, nerve: 0.95, late: 0.86, line: 0.2, wander: 0.3, crash: 0.25, wide: 0.25, show: 3 },
+  /* The blocker: guards the inside and never gives up a place for free. */
+  { top: 0.99, torque: 1.01, nerve: 0.99, late: 1.0, slide: 1, surge: 0, react: 0.3, line: 0.6, wander: 0.2, crash: 0.15, wide: 0.15, show: 1, blocks: true },
+  /* The late braker: last on the brakes, and sometimes too late. */
+  { top: 1.0, torque: 1.0, nerve: 1.0, late: 1.03, slide: 1.4, surge: 0, react: 0.35, pads: true, line: -1.2, wander: 0.4, crash: 0.25, wide: 0.5, show: 1.4 },
+  /* The smooth one: gives little away early, comes on strong at the end, hardly ever falls. */
+  { top: 0.98, torque: 0.98, nerve: 1.02, late: 0.98, slide: 0.6, surge: -1, react: 0.45, line: 1.5, wander: 0.1, crash: 0.05, wide: 0.08, show: 0.5 },
+  /* The corner rider: slow on the straights, quick through the bends. */
+  { top: 0.97, torque: 1.02, nerve: 1.03, late: 1.01, slide: 1, surge: 0, react: 0.3, pads: true, line: -2.1, wander: 0.3, crash: 0.15, wide: 0.2, show: 1.2 },
+  /* The drag racer: first off the line and gone on the straights, careful everywhere else. */
+  { top: 1.03, torque: 1.03, nerve: 0.97, late: 0.97, slide: 0.9, surge: 1, react: 0.12, line: 0.2, wander: 0.3, crash: 0.25, wide: 0.25, show: 3 },
   /* All or nothing. */
-  { top: 1.03, torque: 1.12, nerve: 1.12, late: 1.25, line: 2.2, wander: 0.8, crash: 0.7, wide: 0.6, show: 2.4 },
+  { top: 1.02, torque: 1.02, nerve: 1.01, late: 1.02, slide: 1.5, surge: 1, react: 0.2, pads: true, line: 2.2, wander: 0.8, crash: 0.7, wide: 0.6, show: 2.4 },
 ];
 export const RIVALS = 4;
-/** How much quicker the boss is than the rider it is drawn from. */
-export const BOSS_PACE = 1.05;
+/** The most any racer's bike differs from the player's, the boss included (owner's rule). */
+export const CLOSE = 0.03;
+const near = (k: number): number => Math.min(1 + CLOSE, Math.max(1 - CLOSE, k));
+/** A rider's bike against the player's. The boss has a little more of everything. */
+export function statsOf(who: number, boss = false): { top: number; torque: number; nerve: number; late: number } {
+  const { top, torque, nerve, late } = RIDERS[who];
+  const k = boss ? 0.02 : 0;
+  return { top: near(top + k), torque: near(torque + k), nerve: near(nerve + k), late: near(late + k) };
+}
 export const SLOTS = [0, 2.4, -2.4, 4.7, -4.7];
 /** Which rider the boss is. The same all day, so a rematch is against the same bike. */
 export const bossRider = (day: number): number => ((day % RIDERS.length) + RIDERS.length) % RIDERS.length;
@@ -152,7 +166,7 @@ export function createRivals(random: () => number = Math.random, laps = 1, track
       shake: 0,
       peg: 0,
       boost: 0,
-      react: 0.05 + random() * 0.4,
+      react: 0.05 + random() * me.react,
       phase: random() * 50,
       finish: null,
     };
@@ -189,7 +203,7 @@ export interface PlayerSpot {
 }
 
 /** One step for the whole field. `time` is the race clock. */
-export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number, track: Track = DIRT, pads: Spot[] = [], basePace = 1): void {
+export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, time: number, dt: number, track: Track = DIRT, pads: Spot[] = []): void {
   if (dt <= 0) return;
   const { LAP, SEGMENTS, HALF_WIDTH, heightOn } = track;
   const mod = (s: number) => ((s % LAP) + LAP) % LAP;
@@ -199,9 +213,9 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
   const grip = track.side ? track.side * (spec.tread?.dry.turn ?? 1) : 0;
   field.forEach((r, i) => {
     const me = RIDERS[r.who];
-    const pace = basePace * (r.boss ? BOSS_PACE : 1);
+    const bike = statsOf(r.who, r.boss);
     /* Hard on the brakes, but never past what a tire can do. */
-    const brakes = Math.min(grip ? 9.5 : 7, (grip ? 7.4 : 5.8) * me.late);
+    const brakes = Math.min(grip ? 9.5 : 7, (grip ? 7.4 : 5.8) * bike.late);
     /* On asphalt the good corner riders drag a peg, which lets the bike turn a little tighter. */
     const pegs = grip > 0 && me.nerve >= 0.98;
     const sight = grip ? Math.max(24, (player.speed + 20) * 3) : 24;
@@ -233,11 +247,11 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
       if (r.down === 0) r.shake = 0.8;
       return;
     }
-    /* Gentle rubber band: enough to keep a race together, too little to hand one over. */
+    /* Pushes a little when behind and by its own style, but the bike is never more than `CLOSE` off the player's. */
     const gap = player.s - r.s;
-    const band = r.finish === null ? Math.min(1.05, Math.max(0.93, 1 + gap * 0.0009)) : 0.6;
+    const push = Math.min(0.02, Math.max(-0.02, gap * 0.0006)) + me.surge * 0.015 * (1 - (2 * r.s) / r.goal);
     const pushed = r.boost > 0 ? BOOST.top : 1;
-    const top = Math.max(6, spec.topSpeedMps * me.top * band * pushed * pace);
+    const top = Math.max(6, spec.topSpeedMps * (r.finish === null ? near(bike.top + push) : 0.6) * pushed);
     /* A missed braking point: in too hot, out to the edge and onto the rough, then gathering it up. */
     const slip = r.wideAt.find((w) => r.s > w && r.s < w + 34);
     const late = slip !== undefined && r.s < slip + 14;
@@ -247,14 +261,14 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
       if (!g.r) continue;
       /* Wide in, over the inside, wide out: that line is a bigger circle than the middle of the track. */
       const radius = Math.max(5, Math.abs(g.r) + HALF_WIDTH * (grip ? 0.3 : 0.1));
-      const corner = (grip ? Math.sqrt(grip * 0.74 * radius) : radius * 1.12) * me.nerve * pace * (pegs ? 1.04 : 1) * (late ? 1.16 : 1);
+      const corner = (grip ? Math.sqrt(grip * 0.74 * radius) : radius * 1.12) * near(bike.nerve + (pegs ? 0.02 : 0)) * (late ? 1.16 : 1);
       limit = Math.min(limit, Math.sqrt(corner ** 2 + 2 * brakes * Math.max(0, u - 2)));
     }
     if (slip !== undefined && !late) limit *= 0.8;
     if (time < r.react) limit = 0;
     const ratio = Math.min(1, r.speed / Math.max(6, top * 1.03));
     if (r.vert.grounded) {
-      r.speed += r.speed < limit ? spec.accelMps2 * me.torque * pace * (pushed > 1 ? BOOST.pull : 1) * (1 - ratio ** 4) * dt : -Math.min(Math.max(grip ? 8 : 6, brakes * 1.1) * dt, r.speed - limit);
+      r.speed += r.speed < limit ? spec.accelMps2 * near(bike.torque + push) * (pushed > 1 ? BOOST.pull : 1) * (1 - ratio ** 4) * dt : -Math.min(Math.max(grip ? 8 : 6, brakes * 1.1) * dt, r.speed - limit);
     }
 
     /* Where to be: inside for the next corner, else the favorite line, never quite the same twice. */
@@ -272,7 +286,7 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
       if (turn) want = -Math.sign(turn) * (HALF_WIDTH + (grip ? 1.6 : -1));
       if (grip) edge = HALF_WIDTH + 1.8;
     }
-    const pad = pads.find((p) => p.s - mod(r.s) > -1 && p.s - mod(r.s) < 26 && me.late >= 1);
+    const pad = pads.find((p) => p.s - mod(r.s) > -1 && p.s - mod(r.s) < 26 && me.pads);
     if (pad && slip === undefined) want = pad.d;
     for (const p of pads) if (Math.abs(mod(r.s) - p.s) < 1.8 && Math.abs(r.d - p.d) < 1.3 && r.vert.grounded) r.boost = BOOST.secs;
     /* Guarding: across in front of a rider who is right behind on a straight. */
@@ -358,7 +372,7 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     const bars = Math.atan(1.27 * curve) * 1.6 - r.leanRate * 0.055 - r.twist * 0.7 + Math.sin(time * 34 + r.phase) * 0.14 * r.shake;
     r.bars += (Math.max(-0.55, Math.min(0.55, bars)) - r.bars) * ease(14);
     /* The tail steps out when a corner goes wrong, and on dirt whenever it is ridden hard. */
-    const loose = (slip !== undefined ? 0.34 : grip ? 0.03 : 0.13) * me.late;
+    const loose = (slip !== undefined ? 0.34 : grip ? 0.03 : 0.13) * me.slide;
     if (r.vert.grounded) r.twist += (Math.sign(curve) * Math.min(1, Math.abs(across) / 9) * loose - r.twist) * ease(5);
     const pull = (r.speed - was.speed) / dt;
     r.dive += (Math.max(-0.035, Math.min(0.06, -pull * 0.0075)) - r.dive) * ease(7);

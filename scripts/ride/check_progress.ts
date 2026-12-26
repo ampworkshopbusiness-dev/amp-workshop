@@ -1,6 +1,6 @@
 import { COIN_SKINS, itemValue } from "../../src/config/coins";
 import { DEEDS, deedExp } from "../../src/config/deeds";
-import { BADGES, BADGE_TIERS, BAND_COLORS, LEVEL_BANDS, MAX_LEVEL, badgeSteps, badgeTier, placeBand, topShare, expFor, expOf, extraRollChance, GEAR_BANDS, gearBand, playerLevel, racerPace } from "../../src/config/progress";
+import { BADGES, BADGE_TIERS, BAND_COLORS, LEVEL_BANDS, MAX_LEVEL, badgeSteps, badgeTier, placeBand, topShare, expFor, expOf, extraRollChance, GEAR_BANDS, gearBand, playerLevel } from "../../src/config/progress";
 import { LOW_IS_BEST, NO_STATS, STAT_MAX, mergeStats, type RideStats } from "../../src/config/rating";
 import { chassisList, chassisItem } from "../../src/data/chassis";
 import { copy } from "../../src/data/copy";
@@ -57,7 +57,6 @@ ok(chassisList.every((c) => c.id === "mid" || (itemValue(chassisItem(c.id)) > 0 
 const swapped = [withoutLight({ earned: 10, skins: ["frame-light"] }), withoutLight({ earned: 10, skins: ["frame-short", "frame-light"] })];
 ok(JSON.stringify(swapped) === '[{"earned":410,"skins":["frame-short"]},{"earned":2010,"skins":["frame-short"]}]', "a Light frame turns into Short, and nobody loses coins");
 ok(extraRollChance(1) === 0 && extraRollChance(12) === 11 && extraRollChance(MAX_LEVEL) === 50, "one percent a level for a second roll, half at most");
-ok(racerPace(gearScore(walletOf([]))) < 0.94 && racerPace(1300) > racerPace(700) && racerPace(9999) <= 1.06, "racers follow gear score: easy against a starter bike, and always beatable");
 ok(PICS.every(picOk) && picOk("data:image/jpeg;base64,AAAA") && ![undefined, "https://example.com/a.jpg", "data:image/svg+xml,<svg/>", "x"].some(picOk), "only our pictures or a shrunk photo can be a profile picture");
 ok(GEAR_BANDS.every((b, i) => gearBand(b) === i && (!i || gearBand(b - 1) === i - 1)), "gear score changes color right at each band");
 const riders = madeUpRiders();

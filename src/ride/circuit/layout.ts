@@ -47,7 +47,7 @@ export const CIRCUIT = createTrack({
   crawl: 6,
   side: 15,
   /* Braking is the slow way round: dragging them from corner to corner cooks them. */
-  brakes: { heat: 9, fade: 0.55 },
+  brakes: { heat: 9, fade: 0.8 },
 });
 
 /** Where each corner starts and which way it goes, for the kerbs, the gravel and the brake boards. */

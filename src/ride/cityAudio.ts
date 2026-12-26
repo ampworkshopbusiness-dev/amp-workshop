@@ -26,7 +26,7 @@ export interface SceneFrame {
 export interface CityAudio {
   step(f: SceneFrame): void;
   hush(): void;
-  setMusic(on: boolean): void;
+  setMusic(on: boolean, level?: number): void;
   honk(side: number, gap: number, big: boolean): void;
   dispose(): void;
 }
@@ -266,9 +266,9 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
     hush() {
       ease(fx.gain, 0, 0.03);
     },
-    setMusic(on) {
+    setMusic(on, level = 1) {
       music = on;
-      ease(bed.gain, on ? 0.5 : 0, 0.3);
+      ease(bed.gain, on ? 0.5 * level : 0, 0.3);
     },
     honk,
     dispose() {

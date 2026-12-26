@@ -42,6 +42,9 @@ export interface RideSpec {
   frame?: ChassisRide;
   /** What the tire tread does on dry road, wet road and loose ground. */
   tread?: TireTreadChoice["grip"];
+  /** Motor braking off the throttle, 0..1, and seconds from opening it to full power. */
+  regen?: number;
+  ramp?: number;
 }
 
 export interface RideInput {
@@ -77,6 +80,8 @@ export interface RideState {
    *  always recovers on its own as the brake eases or the bars straighten; it never
    *  drops the bike. */
   slideRad: number;
+  /** Share of full throttle let in so far, for a soft start. */
+  open?: number;
 }
 
 /* ------------------------------------------------------------------ brake setups */
@@ -136,7 +141,7 @@ export const BRAKE_SETUPS: Record<BrakeSetup, BrakeProfile> = {
 /** Peak brake deceleration at full bite, m/s² (before the setup strength factor). */
 export const BRAKE_PEAK_MPS2 = 10.5;
 /** Force lost with the rotors as hot as they get. They glow first, which is the warning, and fade later. */
-export const BRAKE_FADE = 0.25;
+export const BRAKE_FADE = 0.62;
 export const BRAKE_GLOW = 0.45;
 export const BRAKE_FADES = 0.62;
 /**
@@ -148,7 +153,8 @@ const BRAKE_SOAK = 3000;
 const BRAKE_COOL = { still: 0.013, air: 0.0004 };
 /** Stopping force left at this heat, 1 = all of it. */
 export const brakeFade = (heat: number, most = BRAKE_FADE): number => {
-  const k = clamp((heat - BRAKE_FADES) / 0.3, 0, 1);
+  /* They start going soft as they glow, and most of the bite is gone well before the top of the gauge. */
+  const k = clamp((heat - BRAKE_GLOW) / (0.85 - BRAKE_GLOW), 0, 1);
   return 1 - most * k * k * (3 - 2 * k);
 };
 /** A game figure for the gauge, scaled so steel starts to glow about where it really does. */
@@ -306,6 +312,8 @@ export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSp
     frame,
     rangeM: Math.max(800, plan.cruise.rangeMiles * 1609.34),
     suspension: suspensionFeel(choices),
+    regen: tune.regen / 100,
+    ramp: tune.ramp,
     configKey: [
       choices.motorId,
       choices.controllerId,
@@ -390,7 +398,10 @@ export function stepRide(
   if (dt === 0) return state;
   const off = grip.loose ? (specIn.frame?.dirt ?? 1) : 1;
   const spec = off === 1 ? specIn : { ...specIn, topSpeedMps: specIn.topSpeedMps * off, accelMps2: specIn.accelMps2 * off };
-  const throttle = clamp(input.throttle, 0, 1);
+  const asked = clamp(input.throttle, 0, 1);
+  /* A soft start lets the power in over a moment. */
+  const ramp = spec.ramp ?? 0;
+  const throttle = ramp > 0 ? Math.min(asked, (state.open ?? 0) + dt / ramp) : asked;
   const brake = clamp(input.brake, 0, 1);
   const steer = clamp(input.steer, -1, 1);
   const profile = BRAKE_SETUPS[brakeSetup] ?? BRAKE_SETUPS.balanced;
@@ -410,16 +421,16 @@ export function stepRide(
 
   /* Off-throttle slowdown: stronger than plain drag, distinct from braking (no brake
      light, much softer than the brakes), eased in so a throttle release never snaps. */
-  const coastTarget = throttle < 0.05 && brake <= 0.02 ? 1 : 0;
+  const coastTarget = asked < 0.05 && brake <= 0.02 ? 1 : 0;
   const coastBlend = (state.coastBlend ?? 0) + (coastTarget - (state.coastBlend ?? 0)) * Math.min(1, dt * 6);
-  const coastDecel = coastBlend * (1.1 + 0.055 * v);
+  const coastDecel = coastBlend * (1.1 + 0.055 * v) * (1 + (spec.regen ?? 0) * 1.4);
 
   /* Drive tapers to zero at the top speed. The drag term is added back into full
      throttle so the bike actually reaches the set top speed (including a sandbox
      override up to 200 mph), while coasting still slows down by drag. */
   const drag = 0.12 + 0.0018 * v * v;
   /* A tire that cannot hold the ground wastes some of the pull. */
-  const drive = pullOf(tire.hold);
+  const drive = pullOf(Math.min(Math.max(1, tire.hold), tire.hold + ramp * 0.12));
   let accel = throttle * (spec.accelMps2 * drive * (1 - Math.pow(ratio, 4)) + drag) - drag - coastDecel;
   /* A tyre sliding sideways, and any tyre on sand, stops the bike less than one that grips. */
   const skate = (1 - Math.min(0.38, Math.abs(state.slideRad ?? 0) * 0.5) - (grip.loose ? 0.18 : 0)) * tire.hold;
@@ -499,6 +510,7 @@ export function stepRide(
     brakeHeat,
     coastBlend,
     slideRad,
+    open: throttle,
   };
 }
 
@@ -748,7 +760,8 @@ export const SELF_CHARGE_S = 900;
 
 /** Battery left after a step, 0..1. Speed and throttle cost range; coasting is nearly free. */
 export function drainBattery(charge: number, spec: RideSpec, speedMps: number, throttle: number, dt: number): number {
-  const effort = throttle > 0.05 ? 0.75 + 0.9 * clamp(speedMps / spec.topSpeedMps, 0, 1) ** 2 : 0.08;
+  /* Motor braking puts a little back, never as much as getting up to speed took. */
+  const effort = throttle > 0.05 ? 0.75 + 0.9 * clamp(speedMps / spec.topSpeedMps, 0, 1) ** 2 : 0.08 - 0.35 * (spec.regen ?? 0);
   const metres = Math.max(speedMps, throttle * 3) * dt;
   return clamp(charge - (metres * effort * DRAIN_BOOST) / spec.rangeM, 0, 1);
 }

@@ -375,7 +375,7 @@ export const copy = {
     ride: {
       musicLabel: "Music",
       /** The brake temperature gauge. */
-      brakes: { warm: "Brakes warm", hot: "Brakes hot", fading: "Brakes fading" },
+      brakes: { warm: "Brakes warm", hot: "Brakes hot, getting weak", fading: "Brakes fading, let them cool" },
       /** The first ride in the city, one small task at a time. */
       guide: {
         skip: "Skip",
@@ -559,12 +559,10 @@ export const copy = {
         corner: "Corners",
         brakes: "Braking",
         same: "Same as you",
-        corners: ["Careful", "Solid", "Fast"],
-        braking: ["Early", "Normal", "Very late"],
         edge: "Best at: ",
         soft: "Weakest at: ",
         note: "Never crashes or misses a corner.",
-        dragNote: "Rides your bike with a bit more power.",
+        dragNote: "Rides your bike with 2% more speed and pull.",
       },
       bigMap: "Open the full map",
       mapYou: "You",
@@ -634,7 +632,24 @@ export const copy = {
       unavailable: "Sign-in can't be reached right now, so the dirt race is closed. Every other map is open.",
       backCta: "Back to the build",
       mapsCta: "Change map",
-      options: { ride: "Camera and brakes", world: "World", weather: "Weather", rain: "Rain (harder)", clear: "Dry", fpsLimit: "FPS limit", fpsNoLimit: "No limit", fpsLimitNote: "A limit saves battery and heat. To run faster, set Detail to low.", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, detailLow: "Low", detailHigh: "High", detailNote: "Used the next time a map loads." },
+      burnout: {
+        cta: "Hold for a burnout",
+        how: "Fill it to the green, then let go.",
+        keys: "Keys: hold W and S.",
+        warm: "Warm tires. Quicker off the line.",
+        hot: "Tires too hot. Slower off the line.",
+      },
+      settings: {
+        picture: { label: "Picture sharpness", options: { full: "Full", medium: "Medium (faster)", low: "Low (fastest)" } },
+        shake: { label: "Camera shake", options: { on: "On", off: "Off" } },
+        distance: { label: "Camera distance", options: { close: "Close", normal: "Normal", far: "Far" } },
+        view: { label: "Field of view", options: { narrow: "Narrow", normal: "Normal", wide: "Wide" } },
+        steering: { label: "Steering", options: { calm: "Calm", normal: "Normal", quick: "Quick" } },
+        touch: { label: "Touch buttons", options: { normal: "Normal", large: "Large" } },
+        motor: { label: "Motor volume", options: { off: "Off", low: "Low", normal: "Normal", high: "High" } },
+        music: { label: "Music volume", options: { low: "Low", normal: "Normal", high: "High" } },
+      },
+      options: { graphics: "Graphics and FPS", ride: "Camera and controls", world: "World", weather: "Weather", rain: "Rain (harder)", clear: "Dry", fpsLimit: "FPS limit", fpsNoLimit: "No limit", fpsLimitNote: "A limit saves battery and heat. To run faster, set Detail to low.", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, detailLow: "Low", detailHigh: "High", detailNote: "Used the next time a map loads." },
       /** The opening screen for each map, and the steps under its bar. */
       opening: {
         city: { title: "Neon city", body: "Rain on the road and the whole city awake. Go find something to do." },
@@ -765,7 +780,6 @@ export const copy = {
       restartKey: "restart the lap",
       topSpeedTail: " mph top speed",
       detailsCta: "Build details",
-      disclaimer: "Simulation prototype, not real riding guidance",
     },
     h1: "Simulation",
     lead:
@@ -1134,7 +1148,7 @@ export const copy = {
       tuning: {
         label: "Tune",
         name: "Dial in the bike you have",
-        blurb: "Suspension, chain, tire pressure and controller settings. Nothing to buy.",
+        blurb: "Suspension, chain, tire pressure, controller and battery settings. Nothing to buy.",
       },
       mods: {
         label: "Mods and safety",
@@ -1548,7 +1562,7 @@ export const copy = {
           custom: "Your own mix",
           setupsHint: "Sets the frame, rims and spokes together.",
           hints: {
-            lightId: "The ride lights the road with the light you pick here.",
+            lightId: "The ride lights the road with the light you pick here. With no headlight, night rides get very dark.",
             lensId: "The lens color is also the color of the beam in the ride.",
             plateId: "The plate bolts to the fork, around the light.",
             plateDesignId: "Printed designs go on whichever plate you picked.",
@@ -1872,7 +1886,7 @@ export const copy = {
     },
     tuning: {
       h2: "Free speed, before you buy a part",
-      body: "Everything here is a setting: suspension clicks, chain, tire pressure and the controller. It changes the bike you built, so you feel it in the ride.",
+      body: "Everything here is a setting: suspension clicks, chain, tire pressure, the controller and the battery. It changes the bike you built, so you feel it in the ride.",
       ctaPrimary: "Diagnose a controller fault",
       ctaGhost: "See how the limits are set",
       disclaimer: [
@@ -1892,6 +1906,7 @@ export const copy = {
         limited: "Limited to",
         unlimited: "No speed limit",
         off: "Off",
+        chargedTo: "Charged to",
         ratingNote: "Nothing here goes past the current your controller is rated for.",
         reset: "Back to stock",
         applies: "Your tune is on the bike. Build and the ride use it.",
@@ -2380,8 +2395,9 @@ export const copy = {
     /** Earned around the site, outside the game. */
     deeds: {
       h1: "Achievements",
-      lead: "Medals from the ride game and from around the site. Point at a game medal, or tap it, to see all seven tiers.",
+      lead: "Medals from the ride game, one-off challenges, and things to do around the site. Point at a game medal, or tap it, to see all seven tiers.",
       game: "In the game",
+      feats: "Challenges",
       site: "Around the site",
       tiers: "tiers reached",
       all: "All",
@@ -2390,7 +2406,7 @@ export const copy = {
       unlocked: "Achievement unlocked",
       more: " more",
       done: "Unlocked",
-      note: "Site achievements are kept on this device. Each one gives EXP, except membership.",
+      note: "Challenges and site achievements are kept on this device. Each one gives EXP, except membership.",
       list: {
         map: { name: "On the map", what: "Tap the quote map to get a price for your spot." },
         card: { name: "That's me", what: "Give your rider card a name and a picture." },
@@ -2407,6 +2423,21 @@ export const copy = {
         member: { name: "Club member", what: "Join the membership. Thank you!" },
         days100: { name: "Hundred days", what: "Visit on 100 different days." },
         days365: { name: "Whole year", what: "Visit on 365 different days." },
+        cooked: { name: "Overcooked", what: "Burn out on the start line until the tire is too hot." },
+        empty: { name: "Running on empty", what: "Ride the battery flat in the city." },
+        stock: { name: "Stock hero", what: "Win a race on the motor every bike starts with." },
+        rain: { name: "Rain master", what: "Win on the race circuit in the rain." },
+        redhot: { name: "Red hot", what: "Finish a lap race with the brakes fading." },
+        warm: { name: "Warmed up", what: "Get a burnout into the green, then win that drag race." },
+        eyes: { name: "Rider's view", what: "Win a race without leaving the first person camera." },
+        onewheel: { name: "Show off", what: "Cross the drag strip finish on the back wheel." },
+        photo: { name: "Photo finish", what: "Win a drag race by less than a tenth of a second." },
+        streak: { name: "Hat trick", what: "Win three races in a row without leaving the map." },
+        comeback: { name: "Last to first", what: "Be last when the final lap starts, and win." },
+        coast: { name: "No brakes", what: "Finish a circuit race without touching the brakes." },
+        clean: { name: "Untouchable", what: "Win a 5-lap race without crashing." },
+        dark: { name: "Lights out", what: "Get halfway up Big Basin Way at night with no headlight." },
+        blind: { name: "Pure memory", what: "Ride all of Big Basin Way at night with no headlight." },
       } as Record<string, { name: string; what: string }>,
     },
     editor: {

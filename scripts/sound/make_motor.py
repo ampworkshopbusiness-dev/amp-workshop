@@ -107,7 +107,7 @@ for name, a, b, when, known, secs in CUTS:
     t, f0 = pitch(x, a, b, when, known)
     note = float(np.median(f0))
     y = straighten(x, t, f0, note)
-    y, match = loop(clean(y, 0.1), secs, note)
+    y, match = loop(clean(y, 0.03), secs, note)
     pad = int(PAD * SR)
     parts.append(np.concatenate([y[-pad:], y, y[:pad]]))
     print(f"  {name}: {{ at: {at + PAD:.4f}, secs: {len(y) / SR:.4f}, note: {note:.1f} }},  // {f0[0]:.0f} to {f0[-1]:.0f} Hz, ends match {match:.2f}")

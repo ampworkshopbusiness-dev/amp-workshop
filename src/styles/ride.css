@@ -158,22 +158,6 @@
   color: #b9c5d3;
 }
 
-.ride-disclaimer {
-  position: absolute;
-  left: 50%;
-  top: max(14px, env(safe-area-inset-top));
-  z-index: 2;
-  margin: 0;
-  transform: translateX(-50%);
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(8, 11, 16, 0.72);
-  color: #c3cedb;
-  font-size: calc(13px * var(--text-scale));
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  pointer-events: none;
-}
 
 /* Controls help: a collapsible box so the HUD stays quiet by default. */
 .ride-help {
@@ -1344,3 +1328,18 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 .ride-spin-wait span { color: #dbe4f0; font-size: 15px; text-shadow: 0 1px 8px #000; }
 @media (max-width: 700px) { .ride-foe { top: 178px; } .ride-foe + .ride-toast { top: 234px; } }
 @media (max-height: 500px) { .ride-foe { top: 64px; } .ride-foe + .ride-toast { top: 116px; } }
+
+/* Burnout on the start line: hold it, fill to the green, let go. */
+.ride-burn { --warm: 0; position: absolute; right: 16px; top: 50%; z-index: 5; width: 190px; transform: translateY(-50%); }
+.ride-burn button { display: grid; gap: 8px; width: 100%; padding: 14px; border: 1px solid rgba(255, 178, 62, 0.7); border-radius: 16px; background: rgba(10, 14, 20, 0.88); color: #ffffff; text-align: left; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ride-burn button:active { background: rgba(70, 34, 8, 0.92); }
+.ride-burn b { font-size: 16px; }
+.ride-burn span { color: #cdd7e4; font-size: 13px; line-height: 1.35; }
+.ride-burn i { display: block; height: 12px; overflow: hidden; border-radius: 6px; background: linear-gradient(90deg, rgba(255, 178, 62, 0.35) 0 44%, rgba(61, 255, 154, 0.55) 44% 78%, rgba(255, 70, 54, 0.6) 78%); }
+.ride-burn u { display: block; width: 4px; height: 100%; margin-left: calc((100% - 4px) * var(--warm)); background: #ffffff; box-shadow: 0 0 8px #ffffff; }
+.ride-burn[data-zone="warm"] button { border-color: #3dff9a; box-shadow: 0 0 22px rgba(61, 255, 154, 0.4); }
+.ride-burn[data-zone="hot"] button { border-color: #ff4636; box-shadow: 0 0 22px rgba(255, 70, 54, 0.5); }
+.ride-burn em { font-style: normal; }
+@media (max-width: 700px) { .ride-burn { right: 10px; top: 61%; width: 150px; transform: none; } .ride-burn button { padding: 11px; } .ride-burn em { display: none; } }
+.ride-touch[data-size="large"] .ride-touch-btn { zoom: 1.25; }
+@media (max-height: 480px) { .ride-burn { right: auto; left: 16px; top: 116px; transform: none; } }

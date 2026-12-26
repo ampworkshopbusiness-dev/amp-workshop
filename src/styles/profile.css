@@ -393,3 +393,9 @@
 .mapb-text p.mapb-stars { color: #ffcf4a; letter-spacing: 2px; }
 .mapb-stars span { margin-right: 8px; color: #dbe4f0; letter-spacing: 0; }
 .mapb-stars i { color: rgb(255 255 255 / 0.28); font-style: normal; }
+
+/* Four tabs on a narrow phone: they shrink to fit instead of pushing the page wide. */
+@media (max-width: 480px) { .rider-page .boards-tabs { display: flex; flex-wrap: wrap; max-width: 100%; } }
+
+/* During a ride the medal comes up over the game, clear of the steering buttons. */
+body:has(.ride-root) .deed-news { z-index: 1201; left: 50%; bottom: auto; top: 35%; transform: translateX(-50%); }

@@ -46,6 +46,17 @@ export const chainGain = (t: Tune): number => (1 - chainLoss(t)) / (1 - chainLos
 export const pressureDrag = (psi: number): number =>
   1 - ((psi - PRESSURE.refPsi) / (PRESSURE.testPsi - PRESSURE.refPsi)) * (1 - PRESSURE.testFactor);
 
+/** What a cold or hot pack does to its resistance. 1 at 75 F. */
+const packHeat = (f: number): number => (f < 75 ? 1 + (75 - f) * 0.017 : f <= 95 ? 1 - (f - 75) * 0.006 : 0.88 + (f - 95) * 0.01);
+/** Share of the pack between where it is charged to and where it stops. */
+const packShare = (t: Tune): number => {
+  const left = 1 + 10 * ((t.cutoffV - 3) / 0.5) ** 1.5 + t.balanceMv * 0.05;
+  const warm = t.packF < 75 ? 1 - (75 - t.packF) * 0.005 : 1 + Math.min(15, t.packF - 75) * 0.001;
+  return Math.min(98, (t.chargePct - left) * warm);
+};
+/** Range the battery settings add or take, against the pack as it arrives. 1 is stock. */
+export const packGain = (t: Tune = TUNE_STOCK): number => packShare(t) / packShare(TUNE_STOCK);
+
 /** Pounds the mods add or take off. */
 export const modWeight = (mods: Mods | undefined): number => MOD_LIST.reduce((n, m) => n + (modLevel(m.id, mods).lb ?? 0), 0);
 
@@ -59,10 +70,13 @@ export function applySetup(s: SpeedSetup, chain: boolean, tune: Tune = TUNE_STOC
     ...s,
     limiterMph: tune.limitMph < 0 ? s.limiterMph : tune.limitMph,
     phaseAmps: (s.phaseAmps * tune.launch) / 100,
+    batteryAmps: (s.batteryAmps * tune.power) / 100,
+    /* A fuller pack sits a little higher in volts for the whole ride. */
+    cellVolts: s.cellVolts + (tune.chargePct - TUNE_STOCK.chargePct) * 0.004,
     /* Fewer turns: faster per volt, and less copper to push through. */
     kv: s.kv * wound * (1 + tune.field / 100),
     windingOhm: ((s.windingOhm * left("wire")) / (wound * wound)) * (1 + tune.field / 50),
-    packOhm: s.packOhm * left("pack"),
+    packOhm: s.packOhm * left("pack") * packHeat(tune.packF),
     crr: s.crr * pressureDrag(tune.psi) * left("roll"),
     cda: s.cda * left("air"),
     weightLb: Math.max(100, s.weightLb + modWeight(mods)),

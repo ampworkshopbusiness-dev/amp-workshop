@@ -475,6 +475,16 @@ for (const rig of RIGS) {
   }
   for (const l of LUBES) go(`lube ${l.id}`, { tune: { ...TUNE_STOCK, lube: l.id } });
   if (go("launch 100", { tune: { ...TUNE_STOCK, launch: 100 } }).setup.phaseAmps > base.ctrl.phaseAmps) fail("a tune asks the controller for more than its rating");
+  for (const [key, d] of Object.entries(TUNE_DIALS))
+    for (const v of [d.min, d.max]) {
+      const s = planBuild({ ...rig, tune: { ...TUNE_STOCK, [key]: v } }).setup;
+      if (s.phaseAmps > base.setup.phaseAmps || s.batteryAmps > base.setup.batteryAmps) fail(`tunes.dials/${key}: asks the controller for more than its rating`);
+    }
+  const full = go("full, balanced, warm pack", { tune: { ...TUNE_STOCK, chargePct: 100, cutoffV: 3, balanceMv: 0, packF: 90 } });
+  const worn = go("short, uneven, cold pack", { tune: { ...TUNE_STOCK, chargePct: 60, cutoffV: 3.5, balanceMv: 100, packF: 40 } });
+  if (full.cruise.rangeMiles <= base.cruise.rangeMiles || worn.cruise.rangeMiles >= base.cruise.rangeMiles) fail("battery tuning moves range the wrong way");
+  if (full.pack.usableWh > full.pack.wattHours) fail("a tuned pack gives more than it holds");
+  console.log(`  battery tuning on ${base.kit.watts} W: ${worn.cruise.rangeMiles.toFixed(1)} to ${full.cruise.rangeMiles.toFixed(1)} mi, stock ${base.cruise.rangeMiles.toFixed(1)}`);
   const best = go("best chain", { tune: { ...TUNE_STOCK, slackMm: 30, alignMm: 0, lube: "fresh" } });
   if (rig === RIGS[0] ? !same(best.top.topMph, base.top.topMph) : best.top.peakPowerW <= base.top.peakPowerW) fail("chain tuning has to help a mid drive and leave a hub motor alone");
   for (const m of MOD_LIST) {
