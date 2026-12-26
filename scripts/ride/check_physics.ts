@@ -308,7 +308,7 @@ for (const mph of [15, 28, 45]) {
   ok(fast.first < M.BRAKE_GLOW && fast.glow >= 3, `from 100 mph they glow after ${fast.glow}`);
   ok(wild.fade >= 2 && wild.fade < 99, `only a very fast build makes them fade: ${wild.fade} stops from 170 mph`);
   const [cold, hot] = [stop(0, 20), stop(0.95, 20)];
-  ok(hot.dist > cold.dist * 1.12 && hot.dist < cold.dist * 1.5, `red hot brakes stop a little less hard (${cold.dist.toFixed(0)} m cold, ${hot.dist.toFixed(0)} m hot)`);
+  ok(hot.dist > cold.dist * 1.8 && hot.dist < cold.dist * 4, `red hot brakes are much weaker (${cold.dist.toFixed(0)} m cold, ${hot.dist.toFixed(0)} m hot)`);
   ok(stop(0, 20, 1.6).heat < cold.heat, "big brakes run cooler from the same speed");
   let s = { ...M.createRideState(0, 0, 0), speedMps: 10, brakeHeat: 0.9 };
   let t = 0;

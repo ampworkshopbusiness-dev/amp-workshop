@@ -1,0 +1,43 @@
+/**
+ * The player's own ride settings: picture, camera, steering and sound levels. Kept on this device.
+ * None of them make the bike faster. Detail and the FPS limit live in `detail.ts`.
+ */
+export const SETTING_CHOICES = {
+  picture: { full: 1, medium: 0.75, low: 0.5 },
+  shake: { on: 1, off: 0 },
+  distance: { close: 0.8, normal: 1, far: 1.35 },
+  view: { narrow: -8, normal: 0, wide: 10 },
+  steering: { calm: 0.7, normal: 1, quick: 1.4 },
+  touch: { normal: 1, large: 1.25 },
+  motor: { off: 0, low: 0.5, normal: 1, high: 1.5 },
+  music: { low: 0.5, normal: 1, high: 1.6 },
+} as const;
+export type SettingId = keyof typeof SETTING_CHOICES;
+export type RideSettings = { [K in SettingId]: string };
+
+export const SETTINGS_STOCK: RideSettings = { picture: "full", shake: "on", distance: "normal", view: "normal", steering: "normal", touch: "normal", motor: "normal", music: "normal" };
+const IDS = Object.keys(SETTINGS_STOCK) as SettingId[];
+const KEY = "amp.ride.settings";
+
+export const choicesOf = (id: SettingId): string[] => Object.keys(SETTING_CHOICES[id]);
+/** The number a setting stands for. */
+export const settingOf = (s: RideSettings, id: SettingId): number => (SETTING_CHOICES[id] as Record<string, number>)[s[id]];
+export const isStockSettings = (s: RideSettings): boolean => IDS.every((id) => s[id] === SETTINGS_STOCK[id]);
+
+export function readSettings(): RideSettings {
+  const out = { ...SETTINGS_STOCK };
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, unknown> | null;
+    for (const id of IDS) if (typeof raw?.[id] === "string" && choicesOf(id).includes(raw[id])) out[id] = raw[id];
+  } catch {
+    /* Nothing saved, or private mode. */
+  }
+  return out;
+}
+export function keepSettings(s: RideSettings): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    /* Private mode: it lasts for this ride. */
+  }
+}

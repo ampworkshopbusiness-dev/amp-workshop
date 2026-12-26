@@ -32,7 +32,7 @@ const watch = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-export const deedCount = (all: Log, d: Deed): number => Math.min(d.goal, all[d.on]?.length ?? 0);
+export const deedCount = (all: Log, d: Deed): number => d.mark ? Number(all[d.on]?.includes(d.mark) ?? false) : Math.min(d.goal, all[d.on]?.length ?? 0);
 export const deedDone = (all: Log, d: Deed): boolean => deedCount(all, d) >= d.goal;
 
 /** Marks one thing as done. Doing it again changes nothing. */
@@ -50,6 +50,8 @@ export function noteDeed(on: DeedLog, what = "yes"): void {
   }
   tell();
 }
+/** A challenge from the ride game, done for the first time. */
+export const noteFeat = (id: string): void => noteDeed("feat", id);
 export const useDeeds = (): Log => useSyncExternalStore(watch, read, () => NONE);
 export const deedsNow = read;
 export const expOfDeeds = (all: Log): number => DEEDS.reduce((n, d) => n + (deedDone(all, d) ? deedExp(d) : 0), 0);

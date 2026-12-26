@@ -51,6 +51,8 @@ export interface RideAudio {
   /** Traffic, train, tunnel and terrain around the bike, plus the score. */
   scene(f: SceneFrame): void;
   setMusic(on: boolean): void;
+  /** The player's own levels for the motor and the music, 1 is normal. */
+  setMix(motor: number, music: number): void;
   readonly music: boolean;
   landing(strength: number): void;
   /** One-shot crash impact, separate from the jump-landing thud. */
@@ -136,6 +138,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
   let city: CityAudio | null = null;
   let bike: BikeSounds | null = null;
   let music = true;
+  let mix = { motor: 1, music: 1 };
   try {
     music = localStorage.getItem(MUSIC_KEY) !== "0";
   } catch {
@@ -290,6 +293,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       ambSrc.start();
       bike = createBikeSounds(ctx, master, noiseBuffer);
       city = createCityAudio(ctx, master, noiseBuffer, music, genre);
+      city.setMusic(music, mix.music);
       return true;
     } catch {
       teardown();
@@ -687,9 +691,9 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       const turn = clamp(ratio + slip * (0.75 - Math.min(0.75, ratio)) + (airborne ? throttle * 0.08 : 0), 0, 1.25);
       motorLoops.set(turn, Math.max(throttle, slip) * (airborne ? 0.6 : 1), now);
       const awake = clamp(turn * 14, 0, 1);
-      motorGain.gain.setTargetAtTime(clamp(motorLevel * 1.7 + 0.04, 0, 0.62) * awake, now, 0.045);
+      motorGain.gain.setTargetAtTime(clamp(motorLevel * 1.7 + 0.04, 0, 0.62) * awake * mix.motor, now, 0.045);
     } else {
-      motorGain.gain.setTargetAtTime(clamp(motorLevel, 0, 0.42), now, 0.045);
+      motorGain.gain.setTargetAtTime(clamp(motorLevel, 0, 0.42) * mix.motor, now, 0.045);
     }
 
     /* Tire noise character by surface and speed. */
@@ -723,9 +727,15 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     city?.step(f);
   }
 
+  function setMix(motor: number, level: number): void {
+    if (mix.motor === motor && mix.music === level) return;
+    mix = { motor, music: level };
+    city?.setMusic(music, level);
+  }
+
   function setMusic(on: boolean): void {
     music = on;
-    city?.setMusic(on);
+    city?.setMusic(on, mix.music);
     try {
       localStorage.setItem(MUSIC_KEY, on ? "1" : "0");
     } catch {
@@ -762,6 +772,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     update,
     scene,
     setMusic,
+    setMix,
     get music() {
       return music;
     },

@@ -27,6 +27,7 @@ export const headlights: HeadlightOption[] = [
   { id: "stock", label: "Stock round light", beam: { power: 1, reach: 46, angle: 0.42 } },
   { id: "baja", label: "Baja-style light", beam: { power: 1.7, reach: 78, angle: 0.36 } },
   { id: "bar", label: "Light bar", beam: { power: 1.5, reach: 54, angle: 0.74 } },
+  { id: "none", label: "No headlight", beam: { power: 0, reach: 1, angle: 0.4 } },
 ];
 
 export const lensColors: LensOption[] = [

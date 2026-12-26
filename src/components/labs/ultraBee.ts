@@ -506,7 +506,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   if (lamp === "stock" || !addons) {
     meshOf("headlight_lens", lensMat(0xcfeaff, 0.3), steerRoot, "frame").position.x = LAMP_BACK;
     meshOf("headlight_bulb", glowMat(0xfff0c0), steerRoot, "frame").position.x = LAMP_BACK;
-  } else {
+  } else if (lamp !== "none") {
     const add = (key: string, m: THREE.Material) => {
       if (addons[key]) meshOf(key, m, steerRoot, "frame", addons[key]);
     };
@@ -886,7 +886,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     rims: [fits[0].rimInner / FRAME_SCALE, fits[1].rimInner / FRAME_SCALE],
     paint: panelPaint, black: mHardware, metal: mAlloy,
     screen: mats.solid("frame", 0x9fc4e8, { metalness: 0.1, roughness: 0.08, transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false }),
-    glow: mats.solid("frame", 0xffffff, { emissive: 0xdcefff, emissiveIntensity: 1.6, roughness: 0.4 }),
+    glow: lamp === "none" ? mHardware : mats.solid("frame", 0xffffff, { emissive: 0xdcefff, emissiveIntensity: 1.6, roughness: 0.4 }),
     wrap: (geo) => (looks.panelColorId === "carbon" ? wrapUv(T, geo) : panel === null && skinMap ? skinUv(T, geo) : geo),
     track: target.trackGeometry, high, scale: FRAME_SCALE,
   });
