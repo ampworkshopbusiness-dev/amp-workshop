@@ -8,5 +8,6 @@ export const DRAG_GEAR = 4000;
 export const PRINT_COINS = 250;
 /** Share of a part's value it costs in coins to put together. */
 export const BUILD_FEE = 0.1;
-export const BOSS_MAPS = ["circuit", "drag", "course"] as const;
-export type BossMap = (typeof BOSS_MAPS)[number];
+/** Where a boss can race, and where it waits every day. */
+export type BossMap = "circuit" | "drag" | "course";
+export const BOSS_MAP: BossMap = "circuit";

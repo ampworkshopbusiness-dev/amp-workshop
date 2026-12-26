@@ -99,7 +99,7 @@ import { createMinimap, type Blip } from "./minimap";
 import { levelBest, noteTry, type LevelBest } from "./mountain/best";
 import { HALF_WIDTH as ROAD_EDGE, HUG, LANE, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, roadShare, slipsOf, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
 import type { MountainWorld } from "./mountain/world";
-import { MapPicker, type RideMap } from "./MapPicker";
+import { MapPicker, type RideHow, type RideMap } from "./MapPicker";
 import { Drawer } from "../components/ui/Drawer";
 import { Board } from "./course/Board";
 import { bestLap, clockOf, keepBest } from "./course/best";
@@ -121,7 +121,7 @@ import { createTape, fetchTape, hearGo, join, leave, linkFor, liveNow, others, t
 import { createBeacon, createRiders, type Shown } from "./riders";
 import { ChallengeButton, LivePanel, RoomList } from "./LivePanel";
 import { STREET, STREET_START, newSprint, sprintAt, stepSprint, type Sprint } from "./city/sprint";
-import { newPack, stepPack, type PackRider } from "./mountain/pack";
+import { PACK, newPack, stepPack, type PackRider } from "./mountain/pack";
 import { spanOf } from "./mountain/layout";
 import { SLOTS, createRivals, noteRival, playerSpot, readRival, rivalPose, stepRivals } from "./course/rivals";
 import { createGhost } from "./course/ghost";
@@ -152,10 +152,10 @@ import { prizesAt, rollPrize, type Prize } from "../lib/junk";
 import { BAG, raceChances, type Laps } from "../config/junkyard";
 import { LapSelect, readLaps } from "./course/LapSelect";
 import { LAP_CHOICES } from "../config/junkyard";
-import { autoDetail, createDetail, isLow, keepDetail, readDetail, type DetailMode } from "./detail";
+import { FPS_LIMITS, autoDetail, createDetail, createPacer, isLow, keepDetail, keepFpsLimit, readDetail, readFpsLimit, type DetailMode } from "./detail";
 import { addStat, localStats, noteStats, syncStats } from "../lib/rideStats";
 import { ExpGain } from "../components/ui/PlayerHub";
-import { extraRollChance, foeGear, racerPace } from "../config/progress";
+import { extraRollChance, racerPace } from "../config/progress";
 import { DRAG_GEAR, LONG_RACE } from "../config/blueprints";
 import { beatBoss, bossBeaten, bossOf, earnPrints, streakPrints } from "../lib/blueprints";
 import { gearScore } from "../lib/gear";
@@ -357,7 +357,7 @@ const lootPlace = (place: number, duel: boolean) => (duel && place > 1 ? 4 : pla
 interface DragResult {
   time: number;
   trapMph: number;
-  rival: { topMph: number; time: number | null } | null;
+  rival: { gear: number; time: number | null } | null;
 }
 
 /** The city's running jobs, as the panel shows them. */
@@ -453,21 +453,27 @@ type Friendly = "room" | "vs" | null;
 /** `start` skips the map picker. The race still stops there when nobody is signed in. */
 const FEET_PER_M = 3.28084;
 
-export default function RideYourSetup({ choices, onExit, start }: { choices: BuildChoices; onExit: () => void; start?: RideMap }) {
+export default function RideYourSetup({ choices, onExit, start, how }: { choices: BuildChoices; onExit: () => void; start?: RideMap; how?: RideHow }) {
   const [map, setMap] = useState<RideMap | null>(start && start !== "course" ? start : null);
   const [auto, setAuto] = useState(start === "course");
-  if (!map) return <MapPicker auto={auto} onPick={(m) => (setAuto(false), setMap(m))} onExit={onExit} />;
-  return <Ride key={map} map={map} choices={choices} onExit={onExit} onMaps={() => setMap(null)} />;
+  /* The map banner can ask for the boss race, or for friends. */
+  const [ask, setAsk] = useState(how);
+  if (!map) return <MapPicker auto={auto} onPick={(m, h) => (setAuto(false), setAsk(auto ? ask : h), setMap(m))} onExit={onExit} />;
+  return <Ride key={map} map={map} choices={choices} startBoss={ask === "boss"} startFriends={ask === "friends"} onExit={onExit} onMaps={() => (setAsk(undefined), setMap(null))} />;
 }
 
 function Ride({
   map,
   choices,
+  startBoss,
+  startFriends,
   onExit,
   onMaps,
 }: {
   map: RideMap;
   choices: BuildChoices;
+  startBoss: boolean;
+  startFriends: boolean;
   onExit: () => void;
   onMaps: () => void;
 }) {
@@ -504,7 +510,7 @@ function Ride({
   const [bossDay] = useState(() => bossOf());
   const bossHere = bossDay.map === map;
   const bossName = bossWords.names[bossDay.who % bossWords.names.length];
-  const [boss, setBoss] = useState(() => new URLSearchParams(window.location.search).get("boss") === "1");
+  const [boss, setBoss] = useState(() => startBoss || new URLSearchParams(window.location.search).get("boss") === "1");
   const bossRef = useRef(false);
   bossRef.current = boss && bossHere;
   const pickBoss = () => {
@@ -527,7 +533,7 @@ function Ride({
   const live = useLive();
   const mine = useMyProfile();
   const liveWords = words.live;
-  const [friendsOpen, setFriendsOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(startFriends);
   const [link] = useState(() => linkFor(map));
   const [vs, setVs] = useState<Tape | null>(null);
   const vsRef = useRef<Tape | null>(null);
@@ -571,7 +577,7 @@ function Ride({
   sandboxRef.current = sandbox;
   const [sandboxOpen, setSandboxOpen] = useState(isDrag);
   /* The strip: what the rider picked, and what the last race came to. */
-  const [distance, setDistance] = useState<Drag.DistanceId>("quarter");
+  const [distance, setDistance] = useState<Drag.DistanceId>("mile");
   const [opponent, setOpponent] = useState(true);
   const dragRef = useRef({ distance, opponent });
   dragRef.current = { distance, opponent };
@@ -650,6 +656,9 @@ function Ride({
     }
   });
   const fpsRef = useRef<HTMLElement | null>(null);
+  const [fpsLimit, setFpsLimit] = useState(readFpsLimit);
+  const fpsLimitRef = useRef(fpsLimit);
+  fpsLimitRef.current = fpsLimit;
   const [detail, setDetail] = useState<DetailMode>(readDetail);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [crash, setCrash] = useState<string | null>(null);
@@ -1914,7 +1923,7 @@ function Ride({
       const tellPrints = (n: number, lead = "") => {
         setPaidPrints(n ? `${lead}+${n}${n === 1 ? copy.labs.builder.toastOne : copy.labs.builder.toast}` : "");
       };
-      let rivals = isCourse ? createRivals(Math.random, run.laps, track, bossOn()) : [];
+      let rivals = isCourse ? createRivals(Math.random, run.laps, track, bossOn(), 0, bossDay.who) : [];
       /* A red marker over the boss, so nobody has to guess which one it is. */
       const bossMark = isCourse ? new T.Mesh(new T.ConeGeometry(0.24, 0.5, 4).rotateX(Math.PI), new T.MeshBasicMaterial({ color: 0xff3b6b })) : null;
       if (bossMark) scene.add(bossMark);
@@ -2109,7 +2118,7 @@ function Ride({
         goAt = Number.NaN;
         launch = 0;
         freshStart();
-        rivals = friendlyRef.current === "vs" ? [] : friendlyRef.current === "room" ? (botsHere() ? createRivals(Math.random, run.laps, track, false, 4 - botsHere()) : []) : createRivals(Math.random, run.laps, track, bossOn());
+        rivals = friendlyRef.current === "vs" ? [] : friendlyRef.current === "room" ? (botsHere() ? createRivals(Math.random, run.laps, track, false, 4 - botsHere()) : []) : createRivals(Math.random, run.laps, track, bossOn(), 0, bossDay.who);
         countShown = 3;
         relocate(track.START.x, track.START.z, track.START.yaw);
         testHold = 0;
@@ -2400,7 +2409,7 @@ function Ride({
       courseWorld?.setNextGate(0);
 
       /* ---------------- the drag strip */
-      let strip = Drag.newDragRun(Drag.metersOf("quarter"));
+      let strip = Drag.newDragRun(Drag.metersOf("mile"));
       let foe: Drag.DragRival | null = null;
       let foeBoss = false;
       /* A different bike lines up each race, so every design is loaded and one is shown. */
@@ -2447,7 +2456,7 @@ function Ride({
       const botsHere = () => (isHost() && liveNow().room!.setup.bots ? Math.max(0, 5 - liveNow().room!.players.length) : 0);
       const beginPack = () => {
         if (!climbWorld) return;
-        const count = friendlyRef.current === "room" ? botsHere() : friendlyRef.current === "vs" || !packRef.current ? 0 : 4;
+        const count = friendlyRef.current === "room" ? botsHere() : friendlyRef.current === "vs" || !packRef.current ? 0 : PACK;
         pack = newPack(climbRef.current, gearScore(walletNow()), npcBuilds.length, racers.length, count);
         packClock = 0;
         setPackPlace(null);
@@ -2528,7 +2537,32 @@ function Ride({
       const packPose = (r: PackRider): number[] => {
         const m = climbWorld!.map;
         const p = m.pointAt(r.s, r.d);
-        return [p.x, m.heightAt(p.x, p.z), p.z, p.yaw + Math.atan2(r.vd, Math.max(3, r.speed)), r.lean, 0, r.speed, -r.bars, r.s];
+        return [p.x, m.heightAt(p.x, p.z), p.z, p.yaw + Math.atan2(r.vd, Math.max(3, r.speed)), r.lean, r.nose, r.speed, -r.bars, r.s];
+      };
+      /** The closest computer rider dragging a peg: heat, where it touches, its heading and speed. */
+      const nearestPeg = (): number[] | null => {
+        if (!effectsRef.current) return null;
+        let best: number[] | null = null;
+        let near = 45;
+        const look = (heat: number, lean: number, x: number, y: number, z: number, yaw: number, speed: number) => {
+          const far = Math.hypot(x - state.x, z - state.z);
+          if (heat < 0.6 || far > near) return;
+          near = far;
+          const side = Math.sign(lean) * 0.42;
+          best = [0.35 + heat * 0.3, x + Math.cos(yaw) * side, y, z + Math.sin(yaw) * side, yaw, speed];
+        };
+        if (isCourse)
+          for (const r of rivals) {
+            if (r.peg < 0.6) continue;
+            const p = rivalPose(r, track);
+            look(r.peg, r.lean, p.x, p.y, p.z, p.yaw, r.speed);
+          }
+        for (const r of pack) {
+          if (r.peg < 0.6) continue;
+          const p = packPose(r);
+          look(r.peg, r.lean, p[0], p[1], p[2], p[3], r.speed);
+        }
+        return best;
       };
       const botPoses = (): number[][] =>
         isCourse
@@ -2554,7 +2588,7 @@ function Ride({
           const rolling = climb?.phase === "run" || climb?.phase === "done";
           if (rolling && climbWorld) {
             packClock += dt;
-            stepPack(pack, climbWorld.map, specRef.current, climbRef.current, { s: at, d: climbWorld.map.locate(state.x, state.z)?.d ?? 0, speed: state.speedMps }, packClock, dt);
+            stepPack(pack, climbWorld.map, specRef.current, climbRef.current, { s: at, d: climbWorld.map.locate(state.x, state.z)?.d ?? 0, speed: state.speedMps }, packClock, dt, climbWorld.roadCars());
           }
           for (const [i, r] of pack.entries()) {
             total++;
@@ -2655,6 +2689,8 @@ function Ride({
       let foeX = -Drag.LANE_X;
       if (isClimb) beginPack();
       const foeTurn = new T.Quaternion();
+      /** The quarter mile has been timed on the way down a longer strip. */
+      let split = true;
       const startDrag = () => {
         const pick = dragRef.current;
         strip = Drag.newDragRun(Drag.metersOf(pick.distance), "count");
@@ -2662,7 +2698,9 @@ function Ride({
         freshStart();
         foeBoss = !friendlyRef.current && bossOn();
         foeX = friendlyRef.current === "room" ? [-Drag.LANE_X, -Drag.LANE_X, 4.8, -4.8, 0][Math.min(4, liveNow().room?.players.length ?? 1)] : -Drag.LANE_X;
-        foe = foeBoss ? Drag.newDragBoss(strip.meters, specRef.current) : friendlyRef.current === "vs" ? null : (friendlyRef.current === "room" ? botsHere() > 0 : pick.opponent) ? Drag.newDragRival(strip.meters) : null;
+        const me = Drag.dragPlayer(gearScore(walletNow()), specRef.current, rainRef.current);
+        split = false;
+        foe = foeBoss ? Drag.newDragBoss(strip.meters, me) : friendlyRef.current === "vs" ? null : (friendlyRef.current === "room" ? botsHere() > 0 : pick.opponent) ? Drag.newDragRival(strip.meters, Math.random, me) : null;
         foeBike?.place(foeDesign, 0, null);
         foeDesign = (foeDesign + 1 + Math.floor(Math.random() * (npcBuilds.length - 1))) % npcBuilds.length;
         countShown = 3;
@@ -2671,7 +2709,7 @@ function Ride({
         if (clockRef.current) clockRef.current.textContent = clockOf(0);
         setSandboxOpen(false);
         setDrag({ phase: "count", count: 3, result: null });
-        setFoeTag(foe ? { name: foeBoss ? bossName : words.dragFoe, gear: foeGear(foe.topMph) } : null);
+        setFoeTag(foe ? { name: foeBoss ? bossName : words.dragFoe, gear: foe.gear } : null);
         if (foeBoss) showToast(`${bossName}${bossWords.hereDrag}`);
       };
       /* Back to the line with no clock, no opponent and the controls live. */
@@ -2694,7 +2732,9 @@ function Ride({
           return;
         }
         const over = Math.min(1.25, foe.down * 5);
-        const nose = foe.down || foe.finish !== null ? 0 : Math.min(0.5, powerLift(foe.accel, foe.speed, foe.topMph * MPH_TO_MPS));
+        /* Off the line under power, and one more for the crowd after the finish. */
+        const lift = foe.down || strip.phase === "count" ? 0 : foe.finish !== null ? (foe.speed > 9 ? 0.4 : 0) : Math.min(0.5, powerLift(foe.accel, foe.speed, foe.topMph * MPH_TO_MPS));
+        const nose = (foeNose += (lift - foeNose) * Math.min(1, dt * 5));
         foeSpin -= (foe.speed * dt) / WHEEL_R;
         foeTurn.setFromEuler(new T.Euler(over, Math.PI / 2, 0, "YZX"));
         /* The nose comes up about the rear axle, not the middle of the bike. */
@@ -2705,6 +2745,7 @@ function Ride({
         aura?.step(dt, foeBoss ? { x: -Drag.LANE_X, y: 0.02, z: -foe.s, yaw: 0, speed: foe.speed } : null);
       };
       let foeSpin = 0;
+      let foeNose = 0;
       let foeTold = false;
       const runDrag = (dt: number) => {
         /* The strip opens on a race, like the dirt track. Free ride is one tap away afterwards. */
@@ -2714,6 +2755,11 @@ function Ride({
         }
         const s = -state.z;
         const event = Drag.stepDrag(strip, s, state.speedMps, dt);
+        const quarter = Drag.metersOf("quarter");
+        if (!split && strip.phase === "run" && strip.meters > quarter && s >= quarter) {
+          split = true;
+          if (!stripMod) noteStats({ dragS: strip.time - (s - quarter) / Math.max(1, state.speedMps) });
+        }
         if (strip.phase === "count") {
           const left = Math.ceil(strip.count);
           if (left !== countShown) {
@@ -2742,7 +2788,7 @@ function Ride({
         host.dataset.drag = `${strip.phase},${s.toFixed(0)},${strip.time.toFixed(2)}`;
         if (event === "finish" && finishFriendly(strip.time)) setDrag({ phase: "done", count: 0, result: null });
         else if (event === "finish") {
-          const rival = foe ? { topMph: foe.topMph, time: foe.finish } : null;
+          const rival = foe ? { gear: foe.gear, time: foe.finish } : null;
           tellPrints(0);
           if (!stripMod) {
             if (strip.meters === Drag.metersOf("quarter")) noteStats({ dragS: strip.time });
@@ -2750,7 +2796,7 @@ function Ride({
             if (foe && (foe.finish === null || strip.time < foe.finish)) {
               addStat("wins");
               if (foeBoss) tellPrints(beatBoss(), bossWords.won);
-              else if (foeGear(foe.topMph) >= DRAG_GEAR) tellPrints(earnPrints("drag"));
+              else if (foe.gear >= DRAG_GEAR) tellPrints(earnPrints("drag"));
             }
           }
           setDrag({ phase: "done", count: 0, result: { time: strip.time, trapMph: mphOf(strip.trap), rival } });
@@ -2829,8 +2875,10 @@ function Ride({
       let faultAt = -9e9;
       /** While the opening picture is still up. */
       let opening = false;
+      const onTime = createPacer();
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
+        if (!onTime(now, fpsLimitRef.current)) return;
         try {
           frame(now);
         } catch (e) {
@@ -2853,7 +2901,9 @@ function Ride({
         }
         const real = Math.min(0.05, Math.max(0, (now - last) / 1000));
         slowFor = Math.max(0, slowFor - real);
-        lateFor = real > 0.024 ? lateFor + real : Math.max(0, lateFor - real * 2);
+        /* Slow against what was asked for: a 30 limit is not a struggling machine. */
+        const late = Math.max(0.024, fpsLimitRef.current ? 1.4 / fpsLimitRef.current : 0);
+        lateFor = real > late ? lateFor + real : Math.max(0, lateFor - real * 2);
         if (lateFor > 0.9 && sharp > 0.75 && !testing) {
           lateFor = 0;
           /* First the picture softens a step, then shadows go, then it softens the rest of the way. */
@@ -3846,7 +3896,10 @@ function Ride({
           }
         }
         const fire = s <= 2 ? 0 : pegging ? clampNum(0.45 + (peg.dig - PEG_DOWN), 0, 1) : scraping && tail ? clampNum(0.45 + (wheeliePitch - WHEELIE_SCRAPE) * 4, 0, 1) : 0;
-        scrape.step(dt, fire, tailAt.x, vert.y, tailAt.z, fx, fz, s);
+        /* One set of sparks: the player's own first, else the nearest rider with a peg down. */
+        const rubbing = fire ? null : nearestPeg();
+        if (rubbing) scrape.step(dt, rubbing[0], rubbing[1], rubbing[2], rubbing[3], Math.sin(rubbing[4]), -Math.cos(rubbing[4]), rubbing[5]);
+        else scrape.step(dt, fire, tailAt.x, vert.y, tailAt.z, fx, fz, s);
         host.dataset.peg = `${peg.dir},${peg.dig.toFixed(2)}`;
         host.dataset.scrape = scraping ? "1" : "0";
         /* A locked wheel does not turn. */
@@ -4377,7 +4430,8 @@ function Ride({
       /* The opening picture stays up until the ride looks finished behind it: every bike built, every
          material ready, and a few whole frames drawn with their shadows. The clock starts after that. */
       const within = (p: Promise<unknown>, ms: number) => Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
-      await within(Promise.all([built.ready, world.ready, rivalMeshes?.ready, ghost?.ready, foeBike?.ready]), 15000);
+      /* Your own bike is worth a longer wait on a slow connection than the rest of the scenery. */
+      await Promise.all([within(built.ready, 60000), within(Promise.all([world.ready, rivalMeshes?.ready, ghost?.ready, foeBike?.ready]), 15000)]);
       if (disposed) return;
       setStage(3);
       await breathe();
@@ -4768,6 +4822,24 @@ function Ride({
                   <option value="high">{words.options.detailHigh}</option>
                 </select>
               </label>
+              <label className="ride-select-row">
+                <span>{words.options.fpsLimit}</span>
+                <select
+                  className="ride-select"
+                  value={fpsLimit}
+                  onChange={(e) => {
+                    keepFpsLimit(Number(e.target.value));
+                    setFpsLimit(Number(e.target.value));
+                  }}
+                >
+                  {FPS_LIMITS.map((n) => (
+                    <option key={n} value={n}>
+                      {n ? `${n} FPS` : words.options.fpsNoLimit}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="ride-select-note">{words.options.fpsLimitNote}</p>
               <label className="ride-select-row">
                 <span>Time of day</span>
                 <select
@@ -5349,7 +5421,7 @@ function Ride({
                     <>
                       {" "}
                       {words.dragFoeBefore}
-                      <GearScore score={foeGear(drag.result.rival.topMph)} size="sm" />.{" "}
+                      <GearScore score={drag.result.rival.gear} size="sm" />.{" "}
                       {drag.result.rival.time === null ? words.dragFoeOut : `${words.dragFoeTime}${clockOf(drag.result.rival.time)}.`}
                     </>
                   ) : null}

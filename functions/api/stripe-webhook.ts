@@ -1,3 +1,4 @@
+import { tellOwner } from "../alert";
 import {
   CHECKOUT_PREFIX,
   PAY_EVENT_PREFIX,
@@ -122,7 +123,8 @@ async function markCheckout(
   await env.AMP_DEV.put(CHECKOUT_PREFIX + id, JSON.stringify(record), { expirationTtl: PAY_TTL_S });
 }
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = async (ctx) => {
+  const { request, env } = ctx;
   if (!env.STRIPE_WEBHOOK_SECRET) {
     return json(
       { error: "STRIPE_WEBHOOK_SECRET is not configured on this deployment." },
@@ -139,7 +141,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   let event: {
     id?: string;
     type?: string;
-    data?: { object?: Record<string, unknown> };
+    data?: { object?: Record<string, unknown>; previous_attributes?: Record<string, unknown> };
   } = {};
   try {
     event = JSON.parse(payload) as typeof event;
@@ -162,7 +164,14 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       const sessionId = str(object.id);
       /* Coin packs and video calls are one-time payments: no subscription, and no membership email. */
       if (str(object.mode) === "payment") {
-        if (!(await recordVideoCall(env, object))) await creditCoins(env, object);
+        const buyer = str((object.customer_details as { email?: unknown } | null)?.email);
+        const paid = `$${(num(object.amount_total) / 100).toFixed(2)}`;
+        if (await recordVideoCall(env, object)) {
+          tellOwner(ctx, `Paid: video diagnosis call, ${paid}`, [["Email", buyer]]);
+        } else {
+          const coins = await creditCoins(env, object);
+          if (coins) tellOwner(ctx, `Paid: ${coins.toLocaleString("en-US")} coins, ${paid}`, [["Email", buyer]]);
+        }
         break;
       }
       const subId =
@@ -203,6 +212,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
        * the one a transient drop eats. The welcome goes once per customer, not once
        * per renewal: the key is remembered alongside the payment records.
        */
+      tellOwner(ctx, `New member: ${plan} plan, $${(amount / 100).toFixed(2)}`, [["Email", email]]);
       if (mailConfigured(env) && email) {
         const origin = new URL(request.url).origin;
         const planName = plan === "yearly" ? "yearly" : "monthly";
@@ -258,6 +268,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           ? object.subscription
           : str((object.subscription as { id?: unknown } | null)?.id);
       await patchSub(env, subId, { status: "past_due" });
+      tellOwner(ctx, "A membership payment failed", [["Email", str(object.customer_email)], ["Note", "Stripe tries the card again by itself."]]);
       break;
     }
 
@@ -285,6 +296,11 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         periodEnd: periodEnd * 1000,
         cancelAtPeriodEnd: deleted ? false : object.cancel_at_period_end === true,
       });
+      const before = event.data.previous_attributes?.cancel_at_period_end;
+      if (deleted || (object.cancel_at_period_end === true && before === false)) {
+        const email = (await read<SubRecord>(env, SUB_PREFIX + subId))?.email ?? "";
+        tellOwner(ctx, deleted ? "A membership ended" : "A member canceled", [["Email", email], ["Note", deleted ? "" : "They keep it until the end of what they paid for."]]);
+      }
       break;
     }
 

@@ -71,7 +71,7 @@ const word = (v: unknown, or: string) => (typeof v === "string" && /^[a-z]{1,12}
 export function cleanSetup(v: unknown): Setup | null {
   const s = v as Partial<Setup> | null;
   if (!s || !ROOM_MAPS.includes(s.map as RoomMap)) return null;
-  return { map: s.map as RoomMap, laps: [1, 2, 3, 5].includes(s.laps as number) ? (s.laps as number) : 1, level: word(s.level, "gap"), distance: word(s.distance, "quarter"), bots: s.bots === true };
+  return { map: s.map as RoomMap, laps: [1, 2, 3, 5].includes(s.laps as number) ? (s.laps as number) : 1, level: word(s.level, "gap"), distance: word(s.distance, "mile"), bots: s.bots === true };
 }
 
 /** A run sent to a friend: five whole numbers a step, the same as the ghost bike. */

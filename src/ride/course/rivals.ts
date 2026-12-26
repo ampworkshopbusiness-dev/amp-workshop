@@ -37,6 +37,8 @@ export interface Rival {
   nose: number;
   /** Shaking the bars after a scare, 0 to 1. */
   shake: number;
+  /** How hard a peg is on the road, 0..1. */
+  peg: number;
   /** Seconds left on the ground after a crash, and which side it is lying on. */
   down: number;
   fall: number;
@@ -80,22 +82,24 @@ interface Rider {
  */
 export const RIDERS: Rider[] = [
   /* Guards the inside and never gives up a place for free. */
-  { top: 0.99, torque: 1.08, nerve: 0.99, late: 1.0, line: 0.6, wander: 0.2, crash: 0.15, wide: 0.15, show: 0.3, blocks: true },
+  { top: 0.99, torque: 1.08, nerve: 0.99, late: 1.0, line: 0.6, wander: 0.2, crash: 0.15, wide: 0.15, show: 1, blocks: true },
   /* Brakes last of all, and sometimes too late. */
-  { top: 1.0, torque: 1.0, nerve: 1.06, late: 1.4, line: -1.2, wander: 0.4, crash: 0.3, wide: 0.5, show: 0.6 },
+  { top: 1.0, torque: 1.0, nerve: 1.06, late: 1.4, line: -1.2, wander: 0.4, crash: 0.3, wide: 0.5, show: 1.4 },
   /* Smooth and careful: gives little away and hardly ever falls. */
-  { top: 0.97, torque: 0.94, nerve: 1.09, late: 0.85, line: 1.5, wander: 0.1, crash: 0.05, wide: 0.08, show: 0 },
+  { top: 0.97, torque: 0.94, nerve: 1.09, late: 0.85, line: 1.5, wander: 0.1, crash: 0.05, wide: 0.08, show: 0.5 },
   /* The light bike: slow on the straights, very quick in the corners. */
-  { top: 0.92, torque: 1.12, nerve: 1.12, late: 1.15, line: -2.1, wander: 0.3, crash: 0.15, wide: 0.2, show: 0.5 },
+  { top: 0.92, torque: 1.12, nerve: 1.12, late: 1.15, line: -2.1, wander: 0.3, crash: 0.15, wide: 0.2, show: 1.2 },
   /* The big motor: gone on the straights, a handful everywhere else. */
-  { top: 1.08, torque: 1.35, nerve: 0.95, late: 0.86, line: 0.2, wander: 0.3, crash: 0.25, wide: 0.25, show: 2 },
+  { top: 1.08, torque: 1.35, nerve: 0.95, late: 0.86, line: 0.2, wander: 0.3, crash: 0.25, wide: 0.25, show: 3 },
   /* All or nothing. */
-  { top: 1.03, torque: 1.12, nerve: 1.12, late: 1.25, line: 2.2, wander: 0.8, crash: 0.7, wide: 0.6, show: 1.4 },
+  { top: 1.03, torque: 1.12, nerve: 1.12, late: 1.25, line: 2.2, wander: 0.8, crash: 0.7, wide: 0.6, show: 2.4 },
 ];
 export const RIVALS = 4;
 /** How much quicker the boss is than the rider it is drawn from. */
 export const BOSS_PACE = 1.05;
 export const SLOTS = [0, 2.4, -2.4, 4.7, -4.7];
+/** Which rider the boss is. The same all day, so a rematch is against the same bike. */
+export const bossRider = (day: number): number => ((day % RIDERS.length) + RIDERS.length) % RIDERS.length;
 /** Places on the grid, all level with the rider. Drawn at random each race. */
 const GRID: [number, number][] = [[-3, 2.4], [-3, -2.4], [-3, 4.7], [-3, -4.7]];
 
@@ -111,14 +115,15 @@ const shuffled = <V,>(list: V[], random: () => number): V[] => {
 };
 
 /** A fresh field: four of the six riders, each with their own mistakes waiting for them. The boss races alone. */
-export function createRivals(random: () => number = Math.random, laps = 1, track: Track = DIRT, boss = false, friends = 0): Rival[] {
+export function createRivals(random: () => number = Math.random, laps = 1, track: Track = DIRT, boss = false, friends = 0, day = 0): Rival[] {
   const { LAP, heightOn } = track;
   const mod = (s: number) => ((s % LAP) + LAP) % LAP;
   /* The boss lines up right beside you. */
   /* Friends take the first places on the grid, and computer riders the ones left over. */
   const grid = boss ? GRID : friends ? GRID.slice(friends) : shuffled(GRID, random);
   const each = <V,>(make: (lap: number) => V[]) => Array.from({ length: laps }, (_, k) => make(k)).flat();
-  return shuffled(RIDERS.map((_, i) => i), random).slice(0, boss ? 1 : RIVALS - friends).map((who, i) => {
+  const order = boss ? [bossRider(day)] : shuffled(RIDERS.map((_, i) => i), random).slice(0, RIVALS - friends);
+  return order.map((who, i) => {
     const me = RIDERS[who];
     const chief = boss && i === 0;
     return {
@@ -145,6 +150,7 @@ export function createRivals(random: () => number = Math.random, laps = 1, track
       sagRate: 0,
       nose: 0,
       shake: 0,
+      peg: 0,
       boost: 0,
       react: 0.05 + random() * 0.4,
       phase: random() * 50,
@@ -194,7 +200,10 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
   field.forEach((r, i) => {
     const me = RIDERS[r.who];
     const pace = basePace * (r.boss ? BOSS_PACE : 1);
-    const brakes = (grip ? 6.2 : 5) * me.late;
+    /* Hard on the brakes, but never past what a tire can do. */
+    const brakes = Math.min(grip ? 9.5 : 7, (grip ? 7.4 : 5.8) * me.late);
+    /* On asphalt the good corner riders drag a peg, which lets the bike turn a little tighter. */
+    const pegs = grip > 0 && me.nerve >= 0.98;
     const sight = grip ? Math.max(24, (player.speed + 20) * 3) : 24;
     const was = { speed: r.speed, vd: r.vd };
     /* The suspension is a spring: landings and bumps squash it, and it settles again. */
@@ -236,20 +245,27 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     for (let u = 0; u < sight; u += grip ? 4 : 2) {
       const g = segAt(mod(r.s + u));
       if (!g.r) continue;
-      const radius = Math.max(5, Math.abs(g.r) - Math.sign(g.r) * r.d);
-      const corner = (grip ? Math.sqrt(grip * 0.74 * radius) : radius * 1.12) * me.nerve * pace * (late ? 1.16 : 1);
+      /* Wide in, over the inside, wide out: that line is a bigger circle than the middle of the track. */
+      const radius = Math.max(5, Math.abs(g.r) + HALF_WIDTH * (grip ? 0.3 : 0.1));
+      const corner = (grip ? Math.sqrt(grip * 0.74 * radius) : radius * 1.12) * me.nerve * pace * (pegs ? 1.04 : 1) * (late ? 1.16 : 1);
       limit = Math.min(limit, Math.sqrt(corner ** 2 + 2 * brakes * Math.max(0, u - 2)));
     }
     if (slip !== undefined && !late) limit *= 0.8;
     if (time < r.react) limit = 0;
     const ratio = Math.min(1, r.speed / Math.max(6, top * 1.03));
     if (r.vert.grounded) {
-      r.speed += r.speed < limit ? spec.accelMps2 * me.torque * pace * (pushed > 1 ? BOOST.pull : 1) * (1 - ratio ** 4) * dt : -Math.min(Math.max(grip ? 8 : 6, brakes * 1.15) * dt, r.speed - limit);
+      r.speed += r.speed < limit ? spec.accelMps2 * me.torque * pace * (pushed > 1 ? BOOST.pull : 1) * (1 - ratio ** 4) * dt : -Math.min(Math.max(grip ? 8 : 6, brakes * 1.1) * dt, r.speed - limit);
     }
 
     /* Where to be: inside for the next corner, else the favorite line, never quite the same twice. */
     const next = segAt(mod(r.s + 9 + r.speed * 0.5));
     let want = (next.r ? Math.sign(next.r) * (2.4 + me.line * 0.25) : me.line) + Math.sin(time * 0.6 + r.phase) * me.wander;
+    const here = segAt(mod(r.s));
+    const out = HALF_WIDTH - 1.7;
+    const soon = segAt(mod(r.s + 14 + r.speed * 1.5));
+    /* Past the middle of a corner, let it run out; before one, set up on the far side. */
+    if (here.r && mod(r.s) > here.s0 + here.len * 0.62 && !(next.r && next !== here)) want = -Math.sign(here.r) * out;
+    else if (!here.r && !next.r && soon.r) want = -Math.sign(soon.r) * out;
     let edge = HALF_WIDTH - 1;
     if (slip !== undefined) {
       const turn = next.r || segAt(mod(r.s)).r;
@@ -333,7 +349,9 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     const curve = (bend(r.s) + bend(r.s + r.speed * 0.18) + bend(r.s + r.speed * 0.36)) / 3;
     const across = r.speed ** 2 * curve + ((r.vd - was.vd) / dt) * 0.8;
     const most = grip ? 0.87 : 0.62;
-    const lean = Math.max(-most, Math.min(most, Math.atan(across / 9.8))) * Math.min(1, r.speed / 4);
+    const down = pegs && r.vert.grounded && r.speed > 7 && Math.abs(across) > 9.8 && slip === undefined && r.finish === null;
+    r.peg += ((down ? 1 : 0) - r.peg) * ease(down ? 4 : 8);
+    const lean = Math.sign(across) * 0.1 * r.peg + Math.max(-most, Math.min(most, Math.atan(across / 9.8))) * Math.min(1, r.speed / 4);
     r.leanRate += ((lean - r.lean) * 46 - r.leanRate * 12.5) * dt;
     r.lean += r.leanRate * dt;
     /* Bars: into the bend by the wheelbase, a push the other way to tip in, and a shake after a scare. */
@@ -341,14 +359,25 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     r.bars += (Math.max(-0.55, Math.min(0.55, bars)) - r.bars) * ease(14);
     /* The tail steps out when a corner goes wrong, and on dirt whenever it is ridden hard. */
     const loose = (slip !== undefined ? 0.34 : grip ? 0.03 : 0.13) * me.late;
-    r.twist += (Math.sign(curve) * Math.min(1, Math.abs(across) / 9) * loose - r.twist) * ease(5);
+    if (r.vert.grounded) r.twist += (Math.sign(curve) * Math.min(1, Math.abs(across) / 9) * loose - r.twist) * ease(5);
     const pull = (r.speed - was.speed) / dt;
     r.dive += (Math.max(-0.035, Math.min(0.06, -pull * 0.0075)) - r.dive) * ease(7);
     /* Showing off: the front comes up, hangs there and drops back on its springs. */
-    const showing = r.wheelieAt.some((w) => r.s > w && r.s < w + 9 + r.speed * 1.1) && !curve && r.vert.grounded && r.speed > 3 && r.speed <= limit;
-    const nose = showing ? 0.42 + Math.sin(time * 3 + r.phase) * 0.07 : 0;
+    const home = r.finish !== null && r.s < r.goal + 50;
+    const showing = (home || r.wheelieAt.some((w) => r.s > w && r.s < w + 14 + r.speed * 1.5)) && !curve && r.vert.grounded && r.speed > 3 && (home || r.speed <= limit);
+    /* The late brakers ride the front wheel into some corners. */
+    const stoppie = !showing && r.vert.grounded && !curve && me.late >= 1 && pull < -4.5 && r.speed > 5 && Math.sin(r.phase + Math.floor(r.s / 110) * 2.4) > 0.1;
+    const nose = showing ? 0.42 + Math.sin(time * 3 + r.phase) * 0.07 : stoppie ? -0.24 : 0;
+    /* A whip: the bike thrown sideways over a big jump and brought back straight to land. */
+    const air = r.vert.y - heightOn(mod(r.s), r.d);
+    if (!r.vert.grounded && air > 0.5 && me.show >= 1) {
+      const side = Math.sin(r.phase + Math.floor(r.s / 60)) > 0 ? 1 : -1;
+      const flat = r.vert.vy > -1.5 ? side : 0;
+      r.twist += (flat * 0.5 - r.twist) * ease(6);
+      r.lean += (flat * 0.4 - r.lean) * ease(12);
+    }
     if (!showing && was.speed && r.nose > 0.03 && r.nose - r.nose * ease(5) <= 0.03) r.sagRate += 0.7;
-    r.nose += (nose - r.nose) * ease(showing ? 3.2 : 5);
+    r.nose += (nose - r.nose) * ease(showing ? 3.2 : 6);
     if (r.finish === null && r.s >= r.goal) r.finish = time;
   });
 }

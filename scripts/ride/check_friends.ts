@@ -61,15 +61,26 @@ const check = (ok: boolean, what: string) => {
     let out = 0;
     let steps = 0;
     let me = from;
+    /* Cars both ways, as on the road: a rider over the line must never meet one. */
+    const cars = [0, 1, 2, 3, 4, 5].map((i) => ({ s: from + 60 + i * 130, dir: (i % 3 === 2 ? 1 : -1) as 1 | -1, speed: 9 }));
+    let [hits, over, pegs, up, down] = [0, 0, 0, 0, 0];
     for (let t = 0; t < 400 && pack.some((r) => r.finish === null); t += 1 / 60) {
       me += Math.min(spec.topSpeedMps * 0.9, 13) / 60;
-      stepPack(pack, m, spec, "gap", { s: me, d: 1.9, speed: 10 }, t, 1 / 60);
-      for (const r of pack) if (r.finish === null) (steps++, (r.d < 0 || r.d > 3.9) && out++);
+      stepPack(pack, m, spec, "gap", { s: me, d: 1.9, speed: 10 }, t, 1 / 60, cars);
+      for (const c of cars) {
+        c.s += (c.speed * c.dir) / 60;
+        if (c.s < me - 60) c.s = Math.max(...pack.map((r) => r.s)) + 300 + (c.s % 90);
+        for (const r of pack) if (r.finish === null && Math.abs(c.s - r.s) < 2.8 && Math.abs(r.d - c.dir * 2) < 1.2) hits++;
+      }
+      for (const r of pack) if (r.finish === null) (r.d < 0 && over++, r.peg > 0.6 && pegs++, r.nose > 0.3 && up++, r.nose < -0.15 && down++);
+      for (const r of pack) if (r.finish === null) (steps++, ((r.d < 0 && !r.over && r.vd <= 0) || r.d > 3.9) && out++);
     }
     const times = pack.map((r) => r.finish ?? Infinity);
     check(times.every(Number.isFinite), `${name}: all ${PACK} riders finish level 1, in ${times.map((t) => t.toFixed(0)).join(", ")} s`);
+    check(up > 30, `${name}: ${(up / 60).toFixed(1)} s of wheelies and ${(down / 60).toFixed(1)} s of stoppies`);
+    check(hits === 0, `${name}: no rider touches a car (${hits} frames), over the yellow ${((over / steps) * 100).toFixed(1)}% and on a peg ${((pegs / steps) * 100).toFixed(1)}% of the way`);
     check(out / steps < 0.09, `${name}: in their lane ${(100 - (out / steps) * 100).toFixed(1)}% of the way`);
-    check(pack.every((r) => Math.abs(r.gear - 1200) < 260 && Number.isFinite(r.lean)), `${name}: gear scores near 1,200: ${pack.map((r) => r.gear).join(", ")}`);
+    check(pack.every((r) => Math.abs(r.gear - 1200) < 260 && r.under === r.gear < 1200 && (r.top < 1) === r.under && Number.isFinite(r.lean)), `${name}: gear scores near 1,200: ${pack.map((r) => r.gear).join(", ")}`);
     check((to - from) / Math.min(...times) < spec.topSpeedMps * 1.1, `${name}: nobody is quicker than the bike could be`);
   }
 }

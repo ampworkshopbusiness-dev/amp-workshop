@@ -378,3 +378,15 @@ html[data-motion="calm"] .emoto3d-wind {
   /* The builder is wider than the page column, and nearly all of the extra goes to the bike. */
   .build-wrap { --wide: min(1400px, calc(100vw - 56px)); width: var(--wide); margin-left: calc(50% - var(--wide) / 2); }
 }
+
+/* While the bike is on its way: a blueprint of it, exactly where it will stand, with a scan passing over. */
+.emoto3d-load { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.emoto3d-load i, .emoto3d-load p { position: absolute; left: var(--shape-x, 50%); top: var(--shape-y, 50%); transform: translate(-50%, -50%); }
+.emoto3d-load i { height: var(--shape-h, 0px); aspect-ratio: 4 / 3; background: url("/img/bike-shape.webp") center / 100% 100% no-repeat; }
+.emoto3d-load i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, rgb(96 180 255 / 0.6) 50%, transparent 58%) 100% 0 / 300% 100%; -webkit-mask: url("/img/bike-shape.webp") center / 100% 100% no-repeat; mask: url("/img/bike-shape.webp") center / 100% 100% no-repeat; animation: emoto-load 1.8s linear infinite; }
+html body .emoto3d-load p { margin: 0; padding: 6px 16px; border: 1px solid #2f6db5; border-radius: 999px; background: #050d1ee6; color: #a9d6ff; font-size: calc(16px * var(--text-scale, 1)); font-weight: 600; line-height: 1.35; text-align: center; }
+.emoto3d-load[data-load="failed"] i::after { animation: none; }
+html body .emoto3d-load[data-load="failed"] p { width: max-content; max-width: min(300px, 80%); border-radius: 14px; }
+@keyframes emoto-load { to { background-position: 0 0; } }
+html[data-motion="off"] .emoto3d-load i::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .emoto3d-load i::after { animation: none; } }

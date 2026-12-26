@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { BADGES, badgeTier } from "../config/progress";
-import { BOSS_MAPS, BUILD_FEE, DAY_CAP, EARN, PRINT_COINS, type BossMap } from "../config/blueprints";
+import { BOSS_MAP, BUILD_FEE, DAY_CAP, EARN, PRINT_COINS, type BossMap } from "../config/blueprints";
 import { MYTHIC, batteryPart, controllerPart, motorPart } from "../config/parts";
 import type { RideStats } from "../config/rating";
 import { mythicControllers, mythicMotors, mythicPacks } from "../data/mythics";
@@ -94,10 +94,10 @@ export function badgePrints(stats: RideStats): number {
   return EARN.badge * fresh.length;
 }
 
-/** Today's boss: the same one for everyone, on a different track each day. */
+/** Today's boss: the same one for everyone, a new one each day, always on the race circuit. */
 export function bossOf(day = today()): { map: BossMap; who: number } {
   const n = Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
-  return { map: BOSS_MAPS[n % BOSS_MAPS.length], who: n };
+  return { map: BOSS_MAP, who: n };
 }
 export const bossBeaten = (day = today()): boolean => read().boss === day;
 export function beatBoss(day = today()): number {

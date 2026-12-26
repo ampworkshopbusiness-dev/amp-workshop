@@ -1,3 +1,4 @@
+import { tellOwner } from "../alert";
 import {
   REVIEW_KEY,
   allowed,
@@ -83,7 +84,8 @@ const save = (env: Env, list: Review[]) =>
     expirationTtl: LEAD_TTL_S,
   });
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = async (ctx) => {
+  const { request, env } = ctx;
   interface Post {
     name?: string;
     rating?: unknown;
@@ -146,6 +148,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     status: "new",
   };
   await save(env, [review, ...(await all(env))]);
+  tellOwner(ctx, `New ${rating}-star review from ${name}`, [["Review", text], ["About", review.subject], ["Email", email]]);
   return json({ ok: true, id: review.id }, 200, { "cache-control": "no-store" });
 };
 

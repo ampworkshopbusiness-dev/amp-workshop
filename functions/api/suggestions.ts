@@ -1,3 +1,4 @@
+import { tellOwner } from "../alert";
 import {
   SUGGEST_KEY,
   allowed,
@@ -90,7 +91,8 @@ const save = (env: Env, list: Suggestion[]) =>
     expirationTtl: LEAD_TTL_S,
   });
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = async (ctx) => {
+  const { request, env } = ctx;
   interface Post {
     kind?: string;
     page?: string;
@@ -141,6 +143,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     status: "new",
   };
   await save(env, [suggestion, ...(await all(env))]);
+  tellOwner(ctx, "New suggestion", [["Suggestion", text], ["Page", suggestion.page], ["Email", email]]);
   return json({ ok: true, id: suggestion.id }, 200, { "cache-control": "no-store" });
 };
 

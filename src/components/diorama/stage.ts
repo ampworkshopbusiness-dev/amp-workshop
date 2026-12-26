@@ -18,6 +18,8 @@ interface Card {
   seen: boolean;
   still: boolean;
   drawn: boolean;
+  /** Something in the picture is still loading. */
+  waiting: boolean;
   time: number;
   born: number;
   onReady: () => void;
@@ -33,6 +35,7 @@ let scale = 1;
 let pace = 14;
 
 function draw(card: Card, dt: number) {
+  if (card.waiting) return;
   if (!renderer) return;
   const box = card.canvas.getBoundingClientRect();
   const dpr = Math.min(2, Math.max(1.35, devicePixelRatio || 1)) * scale;
@@ -102,8 +105,11 @@ export function mountDiorama(o: { canvas: HTMLCanvasElement; kind: DioramaKind; 
   renderer.setPixelRatio(1);
   renderer.setScissorTest(true);
   const world = buildDiorama(T, o.kind, o.choices, o.item);
-  const card: Card = { canvas: o.canvas, world, fov: world.camera.fov, yaw: 0, pad: { l: 0, r: 0, t: 0, b: 0 }, tick: 0, seen: true, still: o.still, drawn: false, time: o.still ? 5 : 0, born: performance.now(), onReady: o.onReady };
+  const card: Card = { canvas: o.canvas, world, fov: world.camera.fov, yaw: 0, pad: { l: 0, r: 0, t: 0, b: 0 }, tick: 0, seen: true, still: o.still, drawn: false, waiting: !!world.ready, time: o.still ? 5 : 0, born: performance.now(), onReady: o.onReady };
   if (o.still) world.step(3.2, 5, 0);
+  void world.ready?.finally(() => {
+    card.waiting = false;
+  });
   cards.add(card);
   if (!frame) {
     last = performance.now();

@@ -394,6 +394,8 @@ interface Vehicle {
   lean: number;
   bars: number;
   dive: number;
+  /** An e-bike's front wheel, up in a wheelie, radians. */
+  nose: number;
   /** Car: how far the rider shoved it, how fast it is still sliding, and its crumpled body. */
   shove?: { x: number; z: number; yaw: number; vx: number; vz: number; vyaw: number };
   wreck?: { body: THREE.Group; dispose(): void };
@@ -894,7 +896,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       id: nextId++, kind: "car", variant, group: g, lane: 0, s: 0, next: -1, turn: null,
       sharp: 1, extraLane: 0, speed: 0, baseSpeed: 0, sf: spec.sf * (0.9 + temper * 0.2), length: spec.len, radius: spec.wid / 2,
       halfLen: spec.len / 2, px: 0, pz: 0, py: 0, hx: 1, hz: 0, yaw: 0, spin: 0, parked: false,
-      stopWait: 0, stopCleared: false, trip: 0, picks: 0, beam: 0, down: 0, tilt: 0, lean: 0, bars: 0, dive: 0, stopped: 0,
+      stopWait: 0, stopCleared: false, trip: 0, picks: 0, beam: 0, down: 0, tilt: 0, lean: 0, bars: 0, dive: 0, nose: 0, stopped: 0,
       dwell: 0, served: -1, temper, pull: 0, brakeHold: 0, signal: 0, pitch: 0, paint: new T.Color(paint),
     };
   };
@@ -906,7 +908,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       id: nextId++, kind: "cyclist", group: g, lane: 0, s: 0, next: -1, turn: null, sharp: 1,
       extraLane: CYCLE_LANE, speed: 0, baseSpeed: 4.6, sf: 1, length: 1.8, radius: 0.35, halfLen: 0.9,
       px: 0, pz: 0, py: 0, hx: 1, hz: 0, yaw: 0, spin: 0, parked: false, stopWait: 0, stopCleared: false,
-      trip: 0, picks: 0, beam: 0, down: 0, tilt: 0, lean: 0, bars: 0, dive: 0, stopped: 0,
+      trip: 0, picks: 0, beam: 0, down: 0, tilt: 0, lean: 0, bars: 0, dive: 0, nose: 0, stopped: 0,
       dwell: 0, served: -1, temper: 0.5, pull: 0, brakeHold: 0, signal: 0, pitch: 0,
     };
   };
@@ -1331,6 +1333,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
 
   const bikeUsed = new Array<number>(ctx.bikes?.designs ?? 0).fill(0);
   const bikeAt = new T.Matrix4();
+  const bikeTip = new T.Matrix4();
   const bikeTurn = new T.Quaternion();
   const bikeEuler = new T.Euler();
   const bikePos = new T.Vector3();
@@ -1386,6 +1389,9 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
           v.lean += (clamp(Math.atan((v.speed * turning) / 9.8) * 1.25, -0.6, 0.6) + sway - v.lean) * Math.min(1, dt * 5);
           v.bars += (clamp(Math.atan((1.27 * turning) / Math.max(1.5, v.speed)), -0.5, 0.5) + sway * 1.6 - v.bars) * Math.min(1, dt * 8);
           v.dive += (clamp(((speed - v.speed) / Math.max(dt, 1e-3)) * 0.009, -0.03, 0.06) - v.dive) * Math.min(1, dt * 6);
+          /* One rider in three shows off now and then, on a straight with some speed up. */
+          const show = v.id % 3 === 0 && v.speed > 3.2 && !v.down && Math.abs(turning) < 0.12 && Math.sin(now * 0.4 + v.id * 1.9) > 0.45;
+          v.nose += ((show ? 0.4 + Math.sin(now * 3 + v.id) * 0.06 : 0) - v.nose) * Math.min(1, dt * (show ? 3 : 6));
         }
       }
       for (const v of vehicles) {
@@ -1406,6 +1412,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         if (bikeUsed[design] >= BIKE_SLOTS) continue;
         bikeTurn.setFromEuler(bikeEuler.set(v.tilt + v.lean * (1 - Math.min(1, v.tilt)), v.yaw, 0, "YZX"));
         bikeAt.compose(bikePos.set(v.px, v.py + 0.02 + Math.max(0, v.tilt - 0.7) * 0.25, v.pz), bikeTurn, bikeOne);
+        /* About the rear axle, so the back tire stays on the road. */
+        if (v.nose > 0.01) bikeAt.multiply(bikeTip.makeRotationZ(v.nose).setPosition(-0.635 * (1 - Math.cos(v.nose)) + 0.3175 * Math.sin(v.nose), 0.3175 * (1 - Math.cos(v.nose)) + 0.635 * Math.sin(v.nose), 0));
         fleet.place(design, bikeUsed[design]++, bikeAt, -v.spin / 0.3175, { bars: -v.bars, dive: v.dive, sag: 0 });
       }
       for (let d = 0; d < designs; d++) for (let k = bikeUsed[d]; k < BIKE_SLOTS; k++) fleet.place(d, k, null);

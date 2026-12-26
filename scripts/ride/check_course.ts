@@ -226,6 +226,8 @@ for (const [name, track, set, spec] of [
   const times = RIDERS.map(() => [] as number[]);
   const falls = RIDERS.map(() => 0);
   const lean = [0, 0];
+  const pegged = RIDERS.map(() => 0);
+  const stunts = [0, 0, 0];
   let seed = 7;
   const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   for (let race = 0; race < 45; race++) {
@@ -236,6 +238,8 @@ for (const [name, track, set, spec] of [
       stepRivals(field, spec, { s, d: 40, speed: 0 }, t, 1 / 60, track, set.pads);
       field.forEach((r, i) => {
         if (r.down > was[i]) falls[r.who]++;
+        if (r.peg > 0.6) pegged[r.who]++;
+        if (r.finish === null) (r.nose > 0.3 && stunts[0]++, r.nose < -0.15 && stunts[1]++, Math.abs(r.twist) > 0.3 && !r.vert.grounded && stunts[2]++);
         const at = ((r.s % track.LAP) + track.LAP) % track.LAP;
         const g = track.SEGMENTS.find((q) => at > q.s0 + q.len * 0.45 && at < q.s0 + q.len * 0.7);
         if (g?.r && !r.down && r.speed > 6 && r.finish === null) lean[Math.sign(r.lean) === Math.sign(g.r) ? 0 : 1]++;
@@ -247,6 +251,10 @@ for (const [name, track, set, spec] of [
   }
   const mean = times.map((q) => q.reduce((n, x) => n + x, 0) / q.length);
   console.log(`${name} racers: average ${mean.map((t) => t.toFixed(1)).join(" ")} s, falls a race ${falls.map((n, i) => (n / times[i].length).toFixed(2)).join(" ")}, leaning in ${((lean[0] / (lean[0] + lean[1])) * 100).toFixed(1)}%`);
+  console.log(`${name} racers: seconds on a peg a race ${pegged.map((n, i) => (n / 60 / times[i].length).toFixed(1)).join(" ")}`);
+  console.log(`${name} racers: ${stunts.map((n) => (n / 60 / 45).toFixed(1)).join(" / ")} s a race of wheelies / stoppies / whips`);
+  if (!stunts[0]) fail(`${name}: nobody pops a wheelie`);
+  if (name === "circuit" ? pegged.filter((n) => n > 0).length < 4 : pegged.some((n) => n)) fail(`${name}: pegs are dragged on asphalt only`);
   if (mean.some((t) => !Number.isFinite(t))) fail(`${name}: a racer did not finish`);
   if (Math.max(...mean) > Math.min(...mean) * 1.14) fail(`${name}: the riders are too far apart to race each other`);
   if (lean[1] > lean[0] * 0.03) fail(`${name}: racers lean the wrong way`);

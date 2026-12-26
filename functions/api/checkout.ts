@@ -1,3 +1,4 @@
+import { tellOwner } from "../alert";
 import {
   CHECKOUT_PREFIX,
   PAY_TTL_S,
@@ -88,7 +89,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) =>
     { "cache-control": "no-store" },
   );
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = async (ctx) => {
+  const { request, env } = ctx;
   if (!checkoutConfigured(env)) return json({ error: NOT_OPEN, configured: false }, 503);
 
   let body: { plan?: unknown; turnstile?: unknown; consent?: unknown } = {};
@@ -176,6 +178,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     }),
     { expirationTtl: PAY_TTL_S },
   );
+
+  tellOwner(ctx, `Someone started a ${body.plan} membership checkout`, [["Note", "Not paid yet. You get another email if they pay."]]);
 
   return json({ url: out.url }, 200, {
     "cache-control": "no-store",

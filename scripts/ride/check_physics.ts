@@ -378,6 +378,32 @@ for (let i = 0; i < 40; i++) {
   if (foe.topMph < 100 || foe.topMph > 170 || t >= 60) ok(false, `strip opponent ${foe.topMph} mph ${foe.mistake} got stuck`);
 }
 ok(true, "40 strip opponents finish or crash");
+/* Gear score decides: a player who holds the throttle never loses to a lower one, on any bike or distance. */
+for (const { id, meters } of D.DISTANCES) {
+  for (const [bike, choices] of [["starter", BUILD_DEFAULTS], ["strong", { ...BUILD_DEFAULTS, motorId: "qs200-90h", controllerId: "fardriver-nd72360", series: 20, ampHours: 40 }]] as const) {
+    const spec = M.rideSpec(choices);
+    /* A quarter of a second to see the light, like a person. */
+    let mine = 0.25;
+    let run = M.createRideState(0, 0, 0);
+    const wet = bike === "strong";
+    for (; -run.z < meters && mine < 400; mine += 1 / 60) run = M.stepRide(run, { throttle: 1, brake: 0, steer: 0 }, spec, 1 / 60, "balanced", { wet });
+    for (const gear of [2600, 5343]) {
+      let lost = 0;
+      let under = 0;
+      let closest = Infinity;
+      for (let i = 0; i < 60; i++) {
+        const foe = D.newDragRival(meters, Math.random, D.dragPlayer(gear, spec, wet));
+        if (foe.gear >= gear) continue;
+        under++;
+        foe.mistake = "none";
+        for (let t = 0; t < 600 && foe.finish === null; ) D.stepDragRival(foe, meters, (t += 1 / 60), 1 / 60);
+        closest = Math.min(closest, (foe.finish ?? 999) - mine);
+        if ((foe.finish ?? 999) <= mine) lost++;
+      }
+      ok(under > 0 && lost === 0, `${id}, ${bike} bike, gear ${gear}: beats all ${under} lower opponents, by ${f(closest)} s at least`);
+    }
+  }
+}
 /* Locked-wheel slide. */
 for (const loose of [false, true]) {
   let st = { ...M.createRideState(0, 0, 0), speedMps: V };

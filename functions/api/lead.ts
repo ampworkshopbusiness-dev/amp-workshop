@@ -1,3 +1,4 @@
+import { tellOwner } from "../alert";
 import {
   LEAD_PREFIX,
   LEAD_TTL_S,
@@ -48,7 +49,8 @@ interface Lead {
 const clean = (value: unknown, max: number) => clipText(value, max).trim();
 const emailish = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = async (ctx) => {
+  const { request, env } = ctx;
   let body: {
     contact?: unknown;
     bike?: unknown;
@@ -93,5 +95,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   };
 
   await env.AMP_DEV.put(LEAD_PREFIX + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL_S });
+  tellOwner(ctx, "New request", [["Contact", lead.contact], ["Bike", lead.bike], ["ZIP", lead.zip], ["Message", lead.message], ["About", lead.context]]);
   return json({ ok: true, id }, 200, { "cache-control": "no-store" });
 };

@@ -42,7 +42,10 @@ ok([1, 2, 3, 4].map(() => earnPrints("road", "2027-01-01")).join() === "2,2,1,0"
 ok(beatBoss("2027-01-01") === 3 && beatBoss("2027-01-01") === 0 && bossBeaten("2027-01-01") && !bossBeaten("2027-01-02"), "the boss pays once a day");
 ok(streakPrints(6, "2027-01-06") === 0 && streakPrints(7, "2027-01-07") === 3 && streakPrints(7, "2027-01-07") === 0 && streakPrints(14, "2027-01-14") === 3, "a streak pays every seventh day, once");
 ok(badgePrints(NO_STATS) === 0 && badgePrints({ ...NO_STATS, wins: 1e6 }) === 2 && badgePrints({ ...NO_STATS, wins: 1e6 }) === 0, "a red badge pays once");
-ok(new Set(["2027-01-01", "2027-01-02", "2027-01-03"].map((d) => bossOf(d).map)).size === 3, "the boss moves to another track each day");
+{
+  const week = ["2027-01-01", "2027-01-02", "2027-01-03"].map((d) => bossOf(d));
+  ok(week.every((b) => b.map === "circuit") && new Set(week.map((b) => b.who)).size === 3, "a new boss each day, always on the race circuit");
+}
 while (prints() < LOTS[0].prints) beatBoss(`d${prints()}`);
 const had = prints();
 ok(!buildPart(LOTS[0]) && prints() === had, "short on coins keeps the blueprints");
@@ -64,11 +67,12 @@ for (const [name, track] of [["dirt", DIRT], ["circuit", CIRCUIT]] as const) {
   let firsts = 0;
   let mean = 0;
   const ride = (boss: boolean) => {
-    const field = createRivals(Math.random, 1, track, boss);
+    const field = createRivals(Math.random, 1, track, boss, 0, Math.floor(Math.random() * 6));
     for (let t = 0; t < 400 && field.some((r) => r.finish === null); t += 1 / 30) stepRivals(field, spec, { s: field[0].s, d: 40, speed: field[0].speed }, t, 1 / 30, track);
     return field.map((r) => r.finish ?? 999);
   };
   if (createRivals(Math.random, 1, track, true).length !== 1 || createRivals(Math.random, 1, track).length !== 4) ok(false, `${name}: the boss races alone, everyone else four at a time`);
+  if (new Set(Array.from({ length: 9 }, () => createRivals(Math.random, 1, track, true, 0, 20813)[0].who)).size !== 1) ok(false, `${name}: a rematch is against the same bike`);
   for (let race = 0; race < 12; race++) {
     const [boss] = ride(true);
     mean += boss / 12;
@@ -77,7 +81,7 @@ for (const [name, track] of [["dirt", DIRT], ["circuit", CIRCUIT]] as const) {
   ok(firsts >= 4 && Number.isFinite(mean) && mean < 300, `${name}: the boss laps in ${mean.toFixed(1)} s and would beat a full field ${firsts} times in 12`);
 }
 {
-  const r = newDragBoss(402.34, spec);
+  const r = newDragBoss(402.34, { ...spec, gear: 200 });
   for (let t = 0; t < 120 && r.finish === null; t += 1 / 60) stepDragRival(r, 402.34, t, 1 / 60);
   ok(r.finish !== null, `drag boss on the starter bike's pace: ${r.finish?.toFixed(2)} s, ${r.topMph} mph`);
 }

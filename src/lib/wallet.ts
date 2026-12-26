@@ -102,6 +102,7 @@ export function loseCoins(n: number): number {
 /** Takes coins that were picked up in the ride, never bought ones. False when there are not enough. */
 export function spendEarned(n: number): boolean {
   const p = (pocket ??= read());
+  if (shown.unlimited) return true;
   if (p.earned < n) return false;
   store({ ...p, earned: p.earned - n });
   return true;
@@ -238,4 +239,6 @@ export const goalsDone = (s = localStats()) => s.jobs + s.parts + s.dailies;
 /** Starter parts are everyone's. The rest are won at the junkyard or earned by riding, never bought. */
 export const ownsPart = (w: Wallet, part: string) =>
   !partPrice(part) || w.unlimited || w.skins.includes(part) || goalsDone() >= partGoal(part);
+/** Really built from blueprints. The shop account can fit any part, but it has only built the ones it paid for. */
+export const hasBuilt = (w: Wallet, part: string) => w.skins.includes(part);
 export { batteryPart, controllerPart, motorPart };

@@ -530,7 +530,7 @@ export const copy = {
       dragGear: "Gear score",
       /** Read out with the stars under each map. */
       difficulty: "Difficulty",
-      dragOpponentNote: "Its gear score is picked at random. The higher it is, the faster the bike. It can spin or crash, too.",
+      dragOpponentNote: "Picked at random. A lower gear score than yours means a slower bike than yours, and a higher one can beat you.",
       dragFoe: "Opponent",
       dragAhead: " m ahead of you",
       dragBehind: " m behind you",
@@ -550,8 +550,21 @@ export const copy = {
       rainOff: "Dry road: full grip.",
       cityWeather: "Starts in the rain: harder, with less grip",
       raceWeather: "Starts dry: full grip",
-      cityTitle: "City free roam",
+      cityTitle: "Neon City",
       cityBody: "Avenues, tunnels and traffic. Find parts, run jobs and finish the dailies.",
+      bossCard: {
+        top: "Top speed",
+        pull: "Pull",
+        corner: "Corners",
+        brakes: "Braking",
+        same: "Same as you",
+        corners: ["Careful", "Solid", "Fast"],
+        braking: ["Early", "Normal", "Very late"],
+        edge: "Best at: ",
+        soft: "Weakest at: ",
+        note: "Never crashes or misses a corner.",
+        dragNote: "Rides your bike with a bit more power.",
+      },
       bigMap: "Open the full map",
       mapYou: "You",
       mapPart: "Lost part",
@@ -595,7 +608,7 @@ export const copy = {
         nextLevel: "Next level",
         noBest: "Sandbox power was on, so this run isn't saved.",
         pack: "Computer riders",
-        packNote: "Four riders with a gear score close to yours.",
+        packNote: "Two riders with a gear score close to yours. They only cross the yellow line when nothing is coming.",
         packHere: " riders with you. Gear score ",
         packTo: " to ",
         packPlace: "You finished ",
@@ -620,7 +633,7 @@ export const copy = {
       unavailable: "Sign-in can't be reached right now, so the dirt race is closed. Every other map is open.",
       backCta: "Back to the build",
       mapsCta: "Change map",
-      options: { ride: "Camera and brakes", world: "World", weather: "Weather", rain: "Rain (harder)", clear: "Dry", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, detailLow: "Low", detailHigh: "High", detailNote: "Used the next time a map loads." },
+      options: { ride: "Camera and brakes", world: "World", weather: "Weather", rain: "Rain (harder)", clear: "Dry", fpsLimit: "FPS limit", fpsNoLimit: "No limit", fpsLimitNote: "A limit saves battery and heat. To run faster, set Detail to low.", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, detailLow: "Low", detailHigh: "High", detailNote: "Used the next time a map loads." },
       /** The opening screen for each map, and the steps under its bar. */
       opening: {
         city: { title: "Neon city", body: "Rain on the road and the whole city awake. Go find something to do." },
@@ -983,6 +996,7 @@ export const copy = {
       rideBody: "Pick a map. Your saved bike loads with it.",
       look: "Live 3D view. Drag sideways to look around.",
       rideCta: "Ride now",
+      friendsCta: "Multiplayer",
       savedTitle: "Saved builds",
     },
     builder: {
@@ -1644,6 +1658,8 @@ export const copy = {
         rigLabel:
           "Side view of the build: the wheel is the tire you picked, the pack is the battery, the motor carries the motor finish, the controller sits under the seat, and the fork carries the travel you picked.",
         garage: {
+          bikeLoading: "Loading…",
+          bikeFailed: "The bike didn't load. Refresh the page to try again.",
           steps: { loosen: "Loosening", remove: "Removing", scan: "Scanning", fit: "Fitting", lock: "Locked in" },
           parts: {
             motor: "Motor",
@@ -2456,7 +2472,7 @@ export const copy = {
         speed: { name: "Flat out", what: "Highest speed. The drag strip and sandbox don't count." },
         dirt: { name: "Mud runner", what: "Quickest dirt race lap." },
         circuit: { name: "Apex hunter", what: "Quickest circuit lap." },
-        strip: { name: "Quarter king", what: "Quickest quarter mile on the drag strip." },
+        strip: { name: "Quarter king", what: "Quickest quarter mile on the drag strip. Mile runs count too." },
         climb: { name: "Redwood", what: "How much of Big Basin Way you ride in one go. The last two tiers are for finishing it fast." },
         wins: { name: "Front runner", what: "Races won." },
         miles: { name: "Long hauler", what: "Miles ridden, all together." },
