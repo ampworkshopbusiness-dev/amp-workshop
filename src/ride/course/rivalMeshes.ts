@@ -38,7 +38,9 @@ export function createRivalMeshes(T: Three, scene: THREE.Scene, track?: Track) {
         /* Model faces +X. Yaw first, then nose up, then lean to the right. A bike on its side rests on its bars. */
         q.setFromEuler(e.set(r.lean, Math.PI / 2 - p.yaw - r.twist, r.tip.angle, "YZX"));
         at.compose(v.set(p.x, p.y + 0.02 + Math.max(0, Math.abs(r.lean) - 0.9) * 0.36, p.z), q, one);
-        if (r.nose > 0.005) at.multiply(up.makeRotationZ(r.nose).setPosition(REAR_X * (1 - Math.cos(r.nose)) + WHEEL_R * Math.sin(r.nose), WHEEL_R * (1 - Math.cos(r.nose)) - REAR_X * Math.sin(r.nose), 0));
+        /* Up about the rear axle, or down over the front one for a stoppie. */
+        const X = r.nose > 0 ? REAR_X : -REAR_X;
+        if (Math.abs(r.nose) > 0.005) at.multiply(up.makeRotationZ(r.nose).setPosition(X * (1 - Math.cos(r.nose)) + WHEEL_R * Math.sin(r.nose), WHEEL_R * (1 - Math.cos(r.nose)) - X * Math.sin(r.nose), 0));
         fleet.place(r.who, 0, at, spin[r.who], { bars: -r.bars, dive: r.dive, sag: r.sag });
       }
       fleet.commit();

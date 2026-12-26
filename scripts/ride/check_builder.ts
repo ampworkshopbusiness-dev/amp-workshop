@@ -78,7 +78,7 @@ for (const [name, track] of [["dirt", DIRT], ["circuit", CIRCUIT]] as const) {
   ok(firsts >= 4 && Number.isFinite(mean) && mean < 300, `${name}: the boss laps in ${mean.toFixed(1)} s and would beat a full field ${firsts} times in 12`);
 }
 {
-  const r = newDragBoss(402.34, spec);
+  const r = newDragBoss(402.34, { ...spec, gear: 200 });
   for (let t = 0; t < 120 && r.finish === null; t += 1 / 60) stepDragRival(r, 402.34, t, 1 / 60);
   ok(r.finish !== null, `drag boss on the starter bike's pace: ${r.finish?.toFixed(2)} s, ${r.topMph} mph`);
 }

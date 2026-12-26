@@ -8,7 +8,7 @@ import { aimAt, badgePrints, bossOf, buildPart, LOTS, today, usePrints, type Lot
 import { BUILD_DEFAULTS } from "../../lib/buildModel";
 import { fx } from "../../lib/fx";
 import { useRideStats } from "../../lib/rideStats";
-import { ownsPart, useWallet, type Wallet } from "../../lib/wallet";
+import { hasBuilt, useWallet, type Wallet } from "../../lib/wallet";
 import { FIRST, FLASH, LAST } from "../diorama/buildTimes";
 import { Diorama } from "../diorama/Diorama";
 import { prefersStill } from "../labs/webgl";
@@ -49,7 +49,7 @@ const PrintCount = ({ value }: { value: string | number }) => (
 );
 
 /** The part being worked toward, or the first one not owned yet. */
-const aimOf = (p: Prints, w: Wallet): Lot => LOTS.find((l) => l.part === p.aim) ?? LOTS.find((l) => !ownsPart(w, l.part)) ?? LOTS[0];
+const aimOf = (p: Prints, w: Wallet): Lot => LOTS.find((l) => l.part === p.aim) ?? LOTS.find((l) => !hasBuilt(w, l.part)) ?? LOTS[0];
 /** Red badges pay out wherever the blueprints are shown. */
 function useBadgePay() {
   const stats = useRideStats();
@@ -66,7 +66,7 @@ export function BuilderDoor() {
   const lot = aimOf(prints, wallet);
   return (
     <Link to="/labs?lab=builder" className="door neon bp-door" style={{ "--hue": MYTHIC_COLOR } as CSSProperties} draggable={false}>
-      {prints.live ? <Diorama kind="builder" item={stageOf(lot, prints.have, ownsPart(wallet, lot.part))} choices={BUILD_DEFAULTS} label={`${a.title}. ${lotText(lot).name}`} /> : null}
+      {prints.live ? <Diorama kind="builder" item={stageOf(lot, prints.have, hasBuilt(wallet, lot.part))} choices={BUILD_DEFAULTS} label={`${a.title}. ${lotText(lot).name}`} /> : null}
       <span className="door-text">
         <strong>{a.title}</strong>
         <span>{a.doorBody}</span>
@@ -91,10 +91,11 @@ export function Builder() {
   /** The flash has gone off, so it can be called built. */
   const [shown, setShown] = useState(false);
   const lot = aimOf(prints, wallet);
-  const owned = ownsPart(wallet, lot.part);
+  const owned = hasBuilt(wallet, lot.part);
   const text = lotText(lot);
   const needPrints = Math.max(0, lot.prints - prints.have);
-  const needCoins = Math.max(0, lot.fee - wallet.earned);
+  const purse = wallet.unlimited ? Math.max(wallet.earned, lot.fee) : wallet.earned;
+  const needCoins = Math.max(0, lot.fee - purse);
   const ready = prints.live && !needPrints && !needCoins;
   const boss = bossOf();
   const beaten = prints.boss === today();
@@ -154,7 +155,7 @@ export function Builder() {
         </nav>
         <span className="bp-have">
           <PrintCount value={prints.have} />
-          <Coins value={wallet.earned} />
+          {wallet.unlimited ? null : <Coins value={wallet.earned} />}
         </span>
       </header>
       <SoundToggle />
@@ -185,7 +186,7 @@ export function Builder() {
         ) : (
           <>
             <div className="bp-bars">
-              {([[a.prints, prints.have, lot.prints, "#4fb4ff"], [a.coins, wallet.earned, lot.fee, "#ffc93c"]] as const).map(([label, have, need, fill]) => (
+              {([[a.prints, prints.have, lot.prints, "#4fb4ff"], [a.coins, purse, lot.fee, "#ffc93c"]] as const).map(([label, have, need, fill]) => (
                 <div key={label} style={{ "--part": `${Math.min(100, (have / need) * 100)}%`, "--fill": fill } as CSSProperties}>
                   <span>{label}</span>
                   <b>
@@ -218,7 +219,7 @@ export function Builder() {
               .map((l) => (
                 <button key={l.id} type="button" aria-pressed={l.id === lot.id} onClick={() => aimAt(l.part)}>
                   {lotText(l).name.replace(` ${a.kinds[kind]}`, "")}
-                  {ownsPart(wallet, l.part) ? <small>{a.ownedShort}</small> : <PrintCount value={l.prints} />}
+                  {hasBuilt(wallet, l.part) ? <small>{a.ownedShort}</small> : <PrintCount value={l.prints} />}
                 </button>
               )),
           ])}

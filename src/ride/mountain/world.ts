@@ -1,3 +1,4 @@
+import type { RoadCar } from "./pack";
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, TrafficNear } from "../city/layout";
 import { createCarKit, CAR_SPEC, type CarVariant } from "../city/cars";
@@ -15,6 +16,8 @@ const CAR_PAINT = [0xc9ced6, 0x20262e, 0x8c1f22, 0x24466f, 0xe9ebee, 0x4b5a48, 0
 
 export interface MountainWorld extends FreeWorld {
   map: Mountain;
+  /** Where the cars are along the road, for the computer riders to look out for. */
+  roadCars(): RoadCar[];
   /** Stand the start and finish arches at the ends of this level and clear the road ahead. */
   setLevel(id: LevelId): void;
   /** Where the bike's headlamp points, for the lines and signs that shine back at it. */
@@ -835,6 +838,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     activeChunks: 1,
     totalChunks: last + 1,
     trafficCounts: { cyclists: 0, cars: CARS.length },
+    roadCars: () => cars.filter((c) => c.on),
     roadHalf: HALF_WIDTH,
     bounds: b,
     ramps: [],

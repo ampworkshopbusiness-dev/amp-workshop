@@ -330,6 +330,8 @@ export function easeSteer(now: number, want: number, speedMps: number, dt: numbe
   if (Math.abs(now) < STEER_NUDGE) return step(want * STEER_NUDGE, 3);
   return step(want, (1 - STEER_NUDGE) / (0.25 + 0.65 * Math.min(1, speedMps / 13)));
 }
+/** The share of the motor's pull that a tire with this much hold puts down. */
+export const pullOf = (hold: number): number => 1 - Math.max(0, 1 - hold) * 0.55;
 /** What a tap gets at once, as a share of full steering. */
 const STEER_NUDGE = 0.22;
 
@@ -398,7 +400,7 @@ export function stepRide(
      override up to 200 mph), while coasting still slows down by drag. */
   const drag = 0.12 + 0.0018 * v * v;
   /* A tire that cannot hold the ground wastes some of the pull. */
-  const drive = 1 - Math.max(0, 1 - tire.hold) * 0.55;
+  const drive = pullOf(tire.hold);
   let accel = throttle * (spec.accelMps2 * drive * (1 - Math.pow(ratio, 4)) + drag) - drag - coastDecel;
   /* A tyre sliding sideways, and any tyre on sand, stops the bike less than one that grips. */
   const skate = (1 - Math.min(0.38, Math.abs(state.slideRad ?? 0) * 0.5) - (grip.loose ? 0.18 : 0)) * tire.hold;
