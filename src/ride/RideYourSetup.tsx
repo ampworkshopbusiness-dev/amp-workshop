@@ -112,6 +112,7 @@ import { createRiderFall } from "./riderFall";
 import { BOOST, createExtras } from "./course/extras";
 import { EXTRAS as DIRT_EXTRAS } from "./course/layout";
 import { EXTRAS as CIRCUIT_EXTRAS } from "./circuit/layout";
+import { createBossAura } from "./bossAura";
 import { createRivals, noteRival, playerSpot, readRival, rivalPose, stepRivals } from "./course/rivals";
 import { createGhost } from "./course/ghost";
 import { createGuide, type GuideStep } from "./guide";
@@ -1802,14 +1803,17 @@ function Ride({
       /* A red marker over the boss, so nobody has to guess which one it is. */
       const bossMark = isCourse ? new T.Mesh(new T.ConeGeometry(0.24, 0.5, 4).rotateX(Math.PI), new T.MeshBasicMaterial({ color: 0xff3b6b })) : null;
       if (bossMark) scene.add(bossMark);
-      const markBoss = () => {
+      /* And an aura to suit the name. Only made when the boss is on this map today. */
+      const aura = bossHere ? createBossAura(T, scene, bossDay.who, still) : null;
+      const markBoss = (dt: number) => {
         const chief = rivals.find((r) => r.boss);
         if (!bossMark) return;
         bossMark.visible = !!chief;
-        if (!chief) return;
+        if (!chief) return aura?.step(dt, null);
         const at = rivalPose(chief, track);
         bossMark.position.set(at.x, at.y + 2.1, at.z);
         bossMark.rotation.y = performance.now() / 500;
+        aura?.step(dt, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, speed: chief.down > 0 ? 0 : chief.speed });
       };
       const rivalMeshes = isCourse ? createRivalMeshes(T, scene, track) : null;
       let place = 1;
@@ -2164,7 +2168,7 @@ function Ride({
         if (run.phase === "count") showPlace(1);
         if (lineupRef.current) {
           rivalMeshes?.update(rivals, 0);
-          markBoss();
+          markBoss(dt);
           return;
         }
         const event = track.stepRun(run, state.x, state.z, dt);
@@ -2197,7 +2201,7 @@ function Ride({
           }
         }
         rivalMeshes?.update(rivals, run.phase === "count" ? 0 : dt);
-        markBoss();
+        markBoss(dt);
         courseWorld?.drawExtras(extras, elapsed);
         if (run.phase === "count") {
           const left = Math.ceil(run.count);
@@ -2313,6 +2317,7 @@ function Ride({
         if (!foe) {
           foeBike.place(foeDesign, 0, null);
           foeBike.commit();
+          aura?.step(dt, null);
           return;
         }
         const over = Math.min(1.25, foe.down * 5);
@@ -2324,6 +2329,7 @@ function Ride({
         foeAt.multiply(new T.Matrix4().makeTranslation(-0.635, 0, 0)).multiply(new T.Matrix4().makeRotationZ(nose)).multiply(new T.Matrix4().makeTranslation(0.635, 0, 0));
         foeBike.place(foeDesign, 0, foeAt, foeSpin);
         foeBike.commit();
+        aura?.step(dt, foeBoss ? { x: -Drag.LANE_X, y: 0.02, z: -foe.s, yaw: 0, speed: foe.speed } : null);
       };
       let foeSpin = 0;
       let foeTold = false;
