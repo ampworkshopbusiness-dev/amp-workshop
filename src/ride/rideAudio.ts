@@ -1,12 +1,11 @@
 /**
- * Ride Your Setup game audio — synthesized live with the Web Audio API.
+ * Ride Your Setup game audio, mixed live with the Web Audio API.
  *
- * No audio files are shipped. Every cue is built from oscillators and one shared
- * noise buffer:
+ * The motor is a real recording (motorLoops.ts). Every other cue is built from oscillators
+ * and one shared noise buffer:
  *
- *   - Motor: an inverter-like electric whine (sawtooth core plus a quiet sine
- *     harmonic) whose pitch and gain follow speed, throttle and load. No low
- *     combustion rumble.
+ *   - Motor: loops cut from an electric motorcycle, whose pitch and mix follow speed and
+ *     throttle. If the file cannot load, a plain synthesized whine stands in.
  *   - Tires: filtered noise that switches character between bright pavement hiss
  *     and a lower, crunchier dirt/grass wash.
  *   - Landing: a short low thump plus a soft noise burst, triggered by the ride's
@@ -25,6 +24,7 @@ import { getPrefs, subscribe } from "../lib/prefs";
 import { createBikeSounds, type BikeSounds } from "./bikeAudio";
 import { createCityAudio, type CityAudio, type SceneFrame } from "./cityAudio";
 import { playImpact, type Material } from "./impactAudio";
+import { createMotorLoops, loadMotor, type MotorLoops } from "./motorLoops";
 import type { Genre } from "./score";
 
 export interface RideAudioFrame {
@@ -120,6 +120,8 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
   let whineOsc: OscillatorNode | null = null;
   let motorGain: GainNode | null = null;
   let motorCore: BiquadFilterNode | null = null;
+  /** The recording, once it has loaded. Until then the synthesized motor plays. */
+  let motorLoops: MotorLoops | null = null;
 
   let tireSrc: AudioBufferSourceNode | null = null;
   let tireFilter: BiquadFilterNode | null = null;
@@ -212,7 +214,15 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       master.connect(ctx.destination);
       noiseBuffer = makeNoise(ctx);
 
-      /* ---------------- electric motor: saw core + sine whine, low-passed ---------------- */
+      /* ---------------- electric motor: the recording, over a synthesized stand-in ---------------- */
+      const c = ctx;
+      void loadMotor(c)
+        .then((buffer) => {
+          if (ctx !== c || !motorGain || !motorCore) return;
+          motorCore.disconnect();
+          motorLoops = createMotorLoops(c, motorGain, buffer);
+        })
+        .catch(() => undefined);
       motorCore = ctx.createBiquadFilter();
       motorCore.type = "lowpass";
       motorCore.frequency.value = 2400;
@@ -309,6 +319,8 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
         /* already disconnected */
       }
     };
+    motorLoops?.stop();
+    motorLoops = null;
     stop(motorOsc);
     stop(whineOsc);
     stop(tireSrc);
@@ -651,7 +663,15 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     motorCore.frequency.setTargetAtTime(1300 + freq * 1.15, now, 0.08);
 
     const motorLevel = (0.055 + load * 0.21 + Math.min(1, ratio) * 0.05) * airMul * (brake > 0.2 && slip < 0.5 ? 0.75 : 1);
-    motorGain.gain.setTargetAtTime(clamp(motorLevel, 0, 0.42), now, 0.045);
+    if (motorLoops) {
+      /* A real motor is silent standing still, and turns exactly as fast as the wheel does. */
+      const turn = clamp(ratio + slip * (0.75 - Math.min(0.75, ratio)) + (airborne ? throttle * 0.08 : 0), 0, 1.25);
+      motorLoops.set(turn, Math.max(throttle, slip) * (airborne ? 0.6 : 1), now);
+      const awake = clamp(turn * 14, 0, 1);
+      motorGain.gain.setTargetAtTime(clamp(motorLevel * 1.7 + 0.04, 0, 0.62) * awake, now, 0.045);
+    } else {
+      motorGain.gain.setTargetAtTime(clamp(motorLevel, 0, 0.42), now, 0.045);
+    }
 
     /* Tire noise character by surface and speed. */
     const onPavement = f.surface === "road" || f.surface === "walk";
