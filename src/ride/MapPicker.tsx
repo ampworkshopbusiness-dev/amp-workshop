@@ -12,7 +12,7 @@ export type RideMap = "city" | "course" | "drag" | "mountain" | "circuit";
 type Account = "checking" | "in" | "out" | "unavailable";
 
 /** Chosen before anything 3D loads, so only the picked map is ever downloaded. `auto` goes straight to the race once the rider turns out to be signed in. */
-export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: RideMap) => void; onExit: () => void; auto?: boolean }) {
+export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: RideMap, boss?: boolean) => void; onExit: () => void; auto?: boolean }) {
   const c = copy.labs.ride;
   const [account, setAccount] = useState<Account>("checking");
   const rating = useNetWorth();

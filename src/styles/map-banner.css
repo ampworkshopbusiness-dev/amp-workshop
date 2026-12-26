@@ -3,7 +3,7 @@
 .mapb { display: grid; gap: 12px; width: 100%; min-width: 0; color: #fff; }
 html body .mapb-stage {
   position: relative;
-  height: clamp(420px, 62vh, 600px);
+  height: clamp(480px, 62vh, 600px);
   overflow: hidden;
   isolation: isolate;
   border-radius: 20px;
@@ -66,4 +66,26 @@ html body .mapb :is(button, a):focus-visible { outline: 3px solid #fff; outline-
 @media (prefers-reduced-motion: reduce) {
   .mapb-text { animation: none; }
   .mapb-stage > img { transition: none; scale: 1; }
+}
+
+/* Today's boss, on the one map it is waiting at, and a red dot on that map's tab. */
+.mapb-boss { display: grid; gap: 6px; width: 100%; padding: 12px 14px; border: 1px solid rgb(255 59 107 / 0.55); border-radius: 14px; background: rgb(50 7 18 / 0.9); }
+html body .mapb-boss p { color: #ffe3e9; font-size: calc(14px * var(--text-scale, 1)); line-height: 1.35; }
+html body .mapb-boss .mapb-boss-name { color: #ff9db4; font-weight: 650; }
+.mapb-boss-name strong { color: #fff; font-size: calc(19px * var(--text-scale, 1)); }
+.mapb-boss dl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; margin: 0; }
+.mapb-boss dl div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid rgb(255 255 255 / 0.14); font-size: calc(14px * var(--text-scale, 1)); }
+.mapb-boss :is(dt, dd) { margin: 0; color: #ffd6df; }
+.mapb-boss dd { color: #fff; font-weight: 700; white-space: nowrap; }
+html body .mapb-boss .mapb-go { min-height: 44px; width: 100%; margin-top: 2px; background: #ff3b6b; color: #fff; }
+/* The boss comes first: the map's own lines give way so both buttons fit. */
+.mapb-stage[data-boss] .mapb-text { gap: 8px; padding-block: 20px; }
+.mapb-stage[data-boss] .mapb-text > p:not(.mapb-stars, .mapb-lock) { display: none; }
+html body .mapb-stage[data-boss] h3 { font-size: clamp(32px, 4vw, 52px); }
+.mapb-tabs button[data-boss]::before { content: ""; position: absolute; z-index: 2; top: 7px; right: 7px; width: 10px; height: 10px; border-radius: 50%; background: #ff3b6b; box-shadow: 0 0 10px #ff3b6b; }
+@media (max-width: 760px) {
+  .mapb-stage[data-boss] .mapb-text { padding: 14px; }
+}
+@media (max-height: 460px) {
+  .mapb-boss dl, .mapb-boss .mapb-boss-more, .mapb-stage[data-boss] .mapb-text > p:not(.mapb-lock) { display: none; }
 }

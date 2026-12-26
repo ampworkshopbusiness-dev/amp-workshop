@@ -2,9 +2,14 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Diorama } from "../components/diorama/Diorama";
 import { prefersStill } from "../components/labs/webgl";
 import { copy } from "../data/copy";
+import { bossBeaten, bossOf } from "../lib/blueprints";
 import type { BuildChoices } from "../lib/buildModel";
 import { STILL, warmStill } from "./LoadingScreen";
+import { racerPace } from "../config/progress";
+import { gearScore } from "../lib/gear";
+import { walletNow } from "../lib/wallet";
 import type { RideMap } from "./MapPicker";
+import { BOSS_PACE, RIDERS, bossRider } from "./course/rivals";
 
 /** How much skill each map takes, 1 to 5. */
 const STARS: Record<RideMap, number> = { city: 1, drag: 2, course: 3, circuit: 4, mountain: 5 };
@@ -25,7 +30,7 @@ const MAPS: { id: RideMap; title: string; body: string; sky: string; hue: string
  * tabs into it, and stops for good once they pick a map themselves. `live` puts the moving 3D scene
  * on top of the still, and only ever for the map on show. `locked` replaces the ride button.
  */
-export function MapBanner({ onRide, live, hold = false, first, locked }: { onRide: (id: RideMap) => void; live?: BuildChoices; hold?: boolean; first?: RideMap; locked?: (id: RideMap) => ReactNode }) {
+export function MapBanner({ onRide, live, hold = false, first, locked }: { onRide: (id: RideMap, boss?: boolean) => void; live?: BuildChoices; hold?: boolean; first?: RideMap; locked?: (id: RideMap) => ReactNode }) {
   const [at, setAt] = useState(() => Math.max(0, MAPS.findIndex((m) => m.id === first)));
   const [turning, setTurning] = useState(() => !first && !prefersStill());
   const [inView, setInView] = useState(true);
@@ -34,6 +39,11 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
   const swiped = useRef(false);
   const map = MAPS[at];
   const lock = locked?.(map.id) ?? null;
+  /* Worked out in the browser: this page is built ahead of time, and the boss changes at midnight. */
+  const [boss, setBoss] = useState<ReturnType<typeof bossOf> | null>(null);
+  useEffect(() => {
+    if (!hold) setBoss(bossBeaten() ? null : bossOf());
+  }, [hold]);
 
   useEffect(() => {
     if (!root.current) return;
@@ -47,8 +57,8 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
     setTurning(false);
     go(to);
   };
-  const ride = () => {
-    if (!lock) onRide(map.id);
+  const ride = (withBoss = false) => {
+    if (!lock) onRide(map.id, withBoss);
   };
 
   return (
@@ -66,6 +76,7 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
     >
       <div
         className="mapb-stage"
+        data-boss={boss?.map === map.id || undefined}
         data-locked={lock ? "true" : undefined}
         onPointerDown={(e) => {
           from.current = { x: e.clientX, y: e.clientY };
@@ -103,8 +114,9 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
             <i>{"★".repeat(5 - STARS[map.id])}</i>
           </p>
           <p className={map.id === "city" ? "mapb-sky is-wet" : "mapb-sky"}>{map.sky}</p>
+          {boss?.map === map.id ? <BossCard day={boss} onGo={lock ? undefined : () => ride(true)} /> : null}
           {lock ?? (
-            <button type="button" className="mapb-go" onClick={ride}>
+            <button type="button" className="mapb-go" onClick={() => ride()}>
               {copy.labs.doors.rideCta}
             </button>
           )}
@@ -123,7 +135,7 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
       </div>
       <div className="mapb-tabs">
         {MAPS.map((m, i) => (
-          <button key={m.id} type="button" aria-current={i === at} aria-label={`${c.banner.show}${m.title}`} style={{ "--hue": m.hue } as CSSProperties} onClick={() => pick(i)}>
+          <button key={m.id} type="button" aria-current={i === at} aria-label={`${c.banner.show}${m.title}${boss?.map === m.id ? `. ${copy.labs.builder.boss.title}` : ""}`} data-boss={boss?.map === m.id || undefined} style={{ "--hue": m.hue } as CSSProperties} onClick={() => pick(i)}>
             <img src={STILL[m.id].replace("/ride/", "/ride/small/")} alt="" draggable={false} loading="lazy" />
             <span>{m.title}</span>
             <i>{i === at && turning ? <b onAnimationEnd={() => go(at + 1)} /> : null}</i>
@@ -131,5 +143,64 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
         ))}
       </div>
     </section>
+  );
+}
+
+/** Today's boss on the map it is waiting at. Speed and pull are worked out the way the race does it. */
+function BossCard({ day, onGo }: { day: ReturnType<typeof bossOf>; onGo?: () => void }) {
+  const w = c.bossCard;
+  const b = copy.labs.builder.boss;
+  const name = b.names[day.who % b.names.length];
+  /* The drag boss is the player's own bike with a bit more, not one of the riders. */
+  const bike = day.map === "drag" ? null : RIDERS[bossRider(day.who)];
+  const pace = BOSS_PACE * racerPace(gearScore(walletNow()));
+  const against = (k: number) => {
+    const more = Math.round((k * pace - 1) * 100);
+    return more ? `${more > 0 ? "+" : "\u2212"}${Math.abs(more)}%` : w.same;
+  };
+  const word = (k: number, words: readonly string[]) => words[k >= 1.1 ? 2 : k >= 0.98 ? 1 : 0];
+  const rows: [string, number, string][] = bike
+    ? [
+        [w.top, bike.top, against(bike.top)],
+        [w.pull, bike.torque, against(bike.torque)],
+        [w.corner, bike.nerve, word(bike.nerve, w.corners)],
+        [w.brakes, bike.late, word(bike.late, w.braking)],
+      ]
+    : [];
+  const order = [...rows].sort((x, y) => y[1] - x[1]);
+  return (
+    <div className="mapb-boss">
+      <p className="mapb-boss-name">
+        {b.title}: <strong>{name}</strong>
+      </p>
+      <p>
+        {name}
+        {bike ? b.here : b.hereDrag}
+      </p>
+      {bike ? (
+        <>
+          <dl>
+            {rows.map(([label, , value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mapb-boss-more">
+            {w.edge}
+            {order[0][0].toLowerCase()}. {w.soft}
+            {order[3][0].toLowerCase()}. {w.note}
+          </p>
+        </>
+      ) : (
+        <p className="mapb-boss-more">{w.dragNote}</p>
+      )}
+      {onGo ? (
+        <button type="button" className="mapb-go" onClick={onGo}>
+          {b.cta}
+        </button>
+      ) : null}
+    </div>
   );
 }

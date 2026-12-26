@@ -64,11 +64,12 @@ for (const [name, track] of [["dirt", DIRT], ["circuit", CIRCUIT]] as const) {
   let firsts = 0;
   let mean = 0;
   const ride = (boss: boolean) => {
-    const field = createRivals(Math.random, 1, track, boss);
+    const field = createRivals(Math.random, 1, track, boss, 0, Math.floor(Math.random() * 6));
     for (let t = 0; t < 400 && field.some((r) => r.finish === null); t += 1 / 30) stepRivals(field, spec, { s: field[0].s, d: 40, speed: field[0].speed }, t, 1 / 30, track);
     return field.map((r) => r.finish ?? 999);
   };
   if (createRivals(Math.random, 1, track, true).length !== 1 || createRivals(Math.random, 1, track).length !== 4) ok(false, `${name}: the boss races alone, everyone else four at a time`);
+  if (new Set(Array.from({ length: 9 }, () => createRivals(Math.random, 1, track, true, 0, 20813)[0].who)).size !== 1) ok(false, `${name}: a rematch is against the same bike`);
   for (let race = 0; race < 12; race++) {
     const [boss] = ride(true);
     mean += boss / 12;

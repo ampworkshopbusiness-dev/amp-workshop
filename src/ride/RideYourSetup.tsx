@@ -453,21 +453,25 @@ type Friendly = "room" | "vs" | null;
 /** `start` skips the map picker. The race still stops there when nobody is signed in. */
 const FEET_PER_M = 3.28084;
 
-export default function RideYourSetup({ choices, onExit, start }: { choices: BuildChoices; onExit: () => void; start?: RideMap }) {
+export default function RideYourSetup({ choices, onExit, start, boss = false }: { choices: BuildChoices; onExit: () => void; start?: RideMap; boss?: boolean }) {
   const [map, setMap] = useState<RideMap | null>(start && start !== "course" ? start : null);
   const [auto, setAuto] = useState(start === "course");
-  if (!map) return <MapPicker auto={auto} onPick={(m) => (setAuto(false), setMap(m))} onExit={onExit} />;
-  return <Ride key={map} map={map} choices={choices} onExit={onExit} onMaps={() => setMap(null)} />;
+  /* The boss card on the map banner asks for the boss race by name. */
+  const [bossAsk, setBossAsk] = useState(boss);
+  if (!map) return <MapPicker auto={auto} onPick={(m, b) => (setAuto(false), setBossAsk(auto ? bossAsk : !!b), setMap(m))} onExit={onExit} />;
+  return <Ride key={map} map={map} choices={choices} startBoss={bossAsk} onExit={onExit} onMaps={() => (setBossAsk(false), setMap(null))} />;
 }
 
 function Ride({
   map,
   choices,
+  startBoss,
   onExit,
   onMaps,
 }: {
   map: RideMap;
   choices: BuildChoices;
+  startBoss: boolean;
   onExit: () => void;
   onMaps: () => void;
 }) {
@@ -504,7 +508,7 @@ function Ride({
   const [bossDay] = useState(() => bossOf());
   const bossHere = bossDay.map === map;
   const bossName = bossWords.names[bossDay.who % bossWords.names.length];
-  const [boss, setBoss] = useState(() => new URLSearchParams(window.location.search).get("boss") === "1");
+  const [boss, setBoss] = useState(() => startBoss || new URLSearchParams(window.location.search).get("boss") === "1");
   const bossRef = useRef(false);
   bossRef.current = boss && bossHere;
   const pickBoss = () => {
@@ -1914,7 +1918,7 @@ function Ride({
       const tellPrints = (n: number, lead = "") => {
         setPaidPrints(n ? `${lead}+${n}${n === 1 ? copy.labs.builder.toastOne : copy.labs.builder.toast}` : "");
       };
-      let rivals = isCourse ? createRivals(Math.random, run.laps, track, bossOn()) : [];
+      let rivals = isCourse ? createRivals(Math.random, run.laps, track, bossOn(), 0, bossDay.who) : [];
       /* A red marker over the boss, so nobody has to guess which one it is. */
       const bossMark = isCourse ? new T.Mesh(new T.ConeGeometry(0.24, 0.5, 4).rotateX(Math.PI), new T.MeshBasicMaterial({ color: 0xff3b6b })) : null;
       if (bossMark) scene.add(bossMark);
@@ -2109,7 +2113,7 @@ function Ride({
         goAt = Number.NaN;
         launch = 0;
         freshStart();
-        rivals = friendlyRef.current === "vs" ? [] : friendlyRef.current === "room" ? (botsHere() ? createRivals(Math.random, run.laps, track, false, 4 - botsHere()) : []) : createRivals(Math.random, run.laps, track, bossOn());
+        rivals = friendlyRef.current === "vs" ? [] : friendlyRef.current === "room" ? (botsHere() ? createRivals(Math.random, run.laps, track, false, 4 - botsHere()) : []) : createRivals(Math.random, run.laps, track, bossOn(), 0, bossDay.who);
         countShown = 3;
         relocate(track.START.x, track.START.z, track.START.yaw);
         testHold = 0;
