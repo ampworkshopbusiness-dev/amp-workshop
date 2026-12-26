@@ -177,6 +177,9 @@ export const driveColors: PartColor[] = [{ id: "stock", label: "Stock silver" },
 export const barColors: PartColor[] = [{ id: "stock", label: "Black" }, COLORS.silver, WHITE, GOLD, ...OTHERS];
 export const panelColors: PartColor[] = [{ id: "stock", label: "Match the frame" }, COLORS.black, WHITE, GOLD, ...OTHERS];
 
+/** Foot pegs and pedals come polished. */
+export const pegColors: PartColor[] = [{ id: "stock", label: "Polished" }, COLORS.black, WHITE, GOLD, ...OTHERS];
+
 /** Plastics also come in woven carbon. It goes last: share links store the position. */
 const CARBON: PartColor = { id: "carbon", label: "Carbon fiber", member: true };
 export const fenderColors: PartColor[] = [...barColors, CARBON];
@@ -224,6 +227,7 @@ export interface Cosmetics {
   frontFenderColorId?: string;
   rearFenderColorId?: string;
   panelColorId?: string;
+  pegColorId?: string;
 }
 
 export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
@@ -248,6 +252,7 @@ export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
   frontFenderColorId: fenderColors,
   rearFenderColorId: fenderColors,
   panelColorId: [...panelColors, CARBON],
+  pegColorId: pegColors,
 };
 export const COSMETIC_KEYS = Object.keys(COSMETIC_LISTS) as (keyof Cosmetics)[];
 

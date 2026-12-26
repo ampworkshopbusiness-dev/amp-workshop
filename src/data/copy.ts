@@ -1528,6 +1528,7 @@ export const copy = {
           note: "These change how the bike looks, never its numbers.",
           /** Read out after a locked finish, where the eye sees a gold lock. */
           memberTail: "members only",
+          unlockOne: "Unlock with membership",
           unlockTitle: "Unlock every finish",
           unlockNote: "Lens colors, printed plates, seat covers and carbon fiber.",
           unlockCta: "See membership",
@@ -1552,6 +1553,7 @@ export const copy = {
             frontFenderColorId: "Front fender color",
             rearFenderColorId: "Rear fender color",
             panelColorId: "Side panel color",
+            pegColorId: "Peg and pedal color",
           },
           setups: "One-tap setups",
           /** Shown when the finishes on the bike match no one-tap setup. */
@@ -1577,6 +1579,7 @@ export const copy = {
             gripColorId: "",
             frontFenderColorId: "",
             rearFenderColorId: "",
+            pegColorId: "",
             panelColorId: "The plastics that come off for weight: side panels, tank cover and fork guards.",
           },
         },
@@ -1588,6 +1591,17 @@ export const copy = {
           progress: "City goals finished",
           goals: "city goals. Jobs, parts brought to the junkyard and daily challenges all count.",
           rideNote: "Locked parts ride as starter parts: up to 1,000 W and 48 V.",
+        },
+        /** Trying something on without owning it. */
+        preview: {
+          cta: "Preview",
+          on: "Previewing",
+          barBefore: "Previewing ",
+          and: " and ",
+          more: " more",
+          barAfter: ". It won't be on your ride.",
+          stop: "Stop preview",
+          tip: "Double-tap or hold a part to change it.",
         },
         packRows: {
           volts: "Voltage",

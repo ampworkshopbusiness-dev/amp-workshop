@@ -87,6 +87,9 @@ of merged `main`, never from a feature branch.
   `MAX_LABS` in `functions/api/customer.ts` is a bare number: raise it with the count, or a saved experiment
   list quietly loses the newest lab.
 - `functions/` runs on Workers, not Node: no Node builtins. `npm run typecheck` covers it.
+- **The garage's hover pictures are shots of the 3D bike**, in `public/img/peeks`. After changing the bike or adding a
+  finish listed in `src/data/peeks.ts`, run `npm run peeks`; `content:check` fails when one is missing. A new piece of the
+  bike also needs a line in `src/components/labs/bikeSpots.ts`, or a double-tap on it opens the wrong setting.
 - New routes must be added to `src/config/pages.ts` or they are not pre-rendered and crawl badly.
 - American spelling is house style. AI images are `kind: "illustrative"` and never `photo`.
 

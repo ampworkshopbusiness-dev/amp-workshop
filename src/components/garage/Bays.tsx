@@ -3,6 +3,7 @@ import { copy } from "../../data/copy";
 import { fx } from "../../lib/fx";
 import type { Rank } from "../../config/junkyard";
 import { Rarity } from "../ui/Rarity";
+import { peekProps } from "./PeekBox";
 import { Roll } from "../ui/Roll";
 import { PartDetails } from "../interactive/PartSelect";
 
@@ -44,7 +45,7 @@ export interface Bay {
 }
 
 /** The rail of parts, and the panel for the one that is open. */
-export function Bays({ bays, open, onOpen, label }: { bays: Bay[]; open: string; onOpen: (id: string) => void; label: string }) {
+export function Bays({ bays, open, onOpen, label, top }: { bays: Bay[]; open: string; onOpen: (id: string) => void; label: string; /** Stays in view above the panel. */ top?: ReactNode }) {
   const now = bays.find((b) => b.id === open) ?? bays[0];
   return (
     <div className="gar-dock">
@@ -70,6 +71,7 @@ export function Bays({ bays, open, onOpen, label }: { bays: Bay[]; open: string;
       </nav>
       {/* Keyed by part, so a newly opened panel starts at its top. */}
       <section className="gar-panel" aria-label={now.label} key={now.id}>
+        {top}
         <header className="gar-panel-head">
           <h2>{now.label}</h2>
           {now.value ? <p>{now.value}</p> : null}
@@ -87,6 +89,8 @@ export interface PartOption {
   price?: string;
   tier?: Rank;
   disabled?: boolean;
+  /** Not owned yet. Tapping it still puts it on the bike, to look at. */
+  locked?: boolean;
 }
 
 /** Parts as cards to tap. The fitted one is marked, and tapping another fits it. */
@@ -97,6 +101,8 @@ export function PartCards({
   onPick,
   note,
   children,
+  field,
+  peek,
 }: {
   label: string;
   items: PartOption[];
@@ -104,9 +110,14 @@ export function PartCards({
   onPick: (id: string) => void;
   note?: ReactNode;
   children?: ReactNode;
+  /** The build choice this list sets, so a double-tap on the bike can find it. */
+  field?: string;
+  /** The list of pictures that shows its options. */
+  peek?: string;
 }) {
+  const t = copy.labs.build.panel.preview;
   return (
-    <fieldset className="gar-cards">
+    <fieldset className="gar-cards" data-field={field}>
       <legend>{label}</legend>
       <div className="gar-cards-list">
         {items.map((o) => (
@@ -117,11 +128,13 @@ export function PartCards({
             aria-pressed={o.id === value}
             disabled={o.disabled}
             onClick={() => o.id !== value && onPick(o.id)}
+            {...peekProps(peek, o.id, o.label)}
           >
             <b>{o.label}</b>
             {o.disabled ? <small>{g.wontFit}</small> : o.sub ? <small>{o.sub}</small> : null}
             {o.tier ? <Rarity tier={o.tier} /> : null}
-            <span>{o.id === value ? g.fitted : (o.price ?? "")}</span>
+            {o.locked && !o.disabled ? <em>{o.id === value ? t.on : t.cta}</em> : null}
+            <span>{o.id === value && !o.locked ? g.fitted : (o.price ?? "")}</span>
           </button>
         ))}
       </div>

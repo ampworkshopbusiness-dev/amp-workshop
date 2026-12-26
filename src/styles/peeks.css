@@ -1,0 +1,40 @@
+/* The picture above the cursor, preview buttons, and the marks a double-tap on the bike leaves. */
+.peek { position: fixed; z-index: 60; translate: -50% -100%; overflow: hidden; border-radius: 14px; border: 1px solid color-mix(in oklab, var(--accent-hi, #93c5fd) 45%, transparent); background: #0b111c; color: #eef4fc; box-shadow: 0 18px 44px #000c; pointer-events: none; animation: peek-in 130ms ease-out both; }
+.peek[data-below] { translate: -50% 0; }
+.peek img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.peek img[hidden] { display: none; }
+.peek > i { display: block; height: 72px; }
+.peek span { display: block; padding: 8px 12px 10px; font-size: 14px; font-weight: 600; line-height: 1.3; }
+@keyframes peek-in { from { opacity: 0; scale: 0.94; } }
+[data-peek] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+.look-locked { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.look-locked > .look-opt { flex: 1; }
+/* Name on top, rarity under it, Preview at the end of the row. */
+html body .look-locked .look-opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; }
+.look-locked .look-dot { grid-row: 1 / 3; }
+html body .look-locked .look-opt > span:first-of-type { grid-area: 1 / 2; }
+.look-locked .rarity { grid-area: 2 / 2; justify-self: start; }
+html body .look-locked .look-opt em { grid-area: 1 / 3 / 3; }
+html body .look-locked .look-opt em { flex: none; padding: 4px 9px; border-radius: 999px; background: color-mix(in oklab, var(--text) 11%, transparent); color: var(--text); font-size: 13px; font-style: normal; font-weight: 600; }
+html body .look-locked .look-opt[aria-pressed="true"] em, .gar-card[aria-pressed="true"] em { background: #23e0ff; color: #03141b; }
+.look-key { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 10px; color: var(--gold); }
+.look-key:hover { background: color-mix(in oklab, var(--gold) 14%, transparent); }
+.look-key:focus-visible { outline: 2px solid var(--gold); }
+.gar-card em { grid-area: 2 / 2; justify-self: end; padding: 2px 9px; border-radius: 999px; background: rgb(255 255 255 / 0.11); color: #dbe4ef; font-size: 13px; font-style: normal; font-weight: 600; }
+.skin-try { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+.try-bar { position: sticky; top: -18px; z-index: 3; display: flex; align-items: center; gap: 12px; margin: -6px; padding: 10px 12px; border-radius: 12px; background: #0d2a36; box-shadow: inset 0 0 0 1px #23e0ff88; }
+.gar-panel .try-bar p { flex: 1; min-width: 0; color: #e6faff; font-size: 14px; line-height: 1.4; }
+.try-bar button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: #23e0ff; color: #03141b; font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.try-bar button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* The setting a double-tap opened. */
+.look-drop[data-spot="on"], .gar-cards[data-spot="on"] > .gar-cards-list { border-radius: 12px; animation: spot-on 1.9s ease-out both; }
+@keyframes spot-on { 0%, 45% { box-shadow: 0 0 0 2px #23e0ff, 0 0 30px -4px #23e0ff; } 100% { box-shadow: 0 0 0 2px transparent, 0 0 30px -4px transparent; } }
+.gar-tip { position: absolute; left: 460px; right: 260px; bottom: 34px; z-index: 4; margin: 0 auto; width: fit-content; padding: 9px 15px; border-radius: 999px; background: var(--glass); color: #e8eef6; font-size: 14px; text-align: center; pointer-events: none; }
+@media (max-width: 900px) { .try-bar { top: -12px; } .gar-tip { left: 12px; right: 60px; bottom: calc(50svh + 62px); font-size: 13px; } .gar-stage:has([data-swap]) ~ * .gar-tip, .gar-stage:has([data-swap]) ~ .gar-tip { display: none; } }
+@media (prefers-reduced-motion: reduce) { .peek { animation: none; } .look-drop[data-spot="on"], .gar-cards[data-spot="on"] > .gar-cards-list { animation: none; box-shadow: 0 0 0 2px #23e0ff; } }
+/* The garage panel is narrow: the button goes under the words. */
+html body .gar-panel .member-bar { grid-template-columns: auto minmax(0, 1fr); row-gap: 12px; }
+html body .gar-panel .member-bar-cta { grid-column: 1 / -1; text-align: center; justify-content: center; }

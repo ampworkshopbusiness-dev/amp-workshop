@@ -668,8 +668,9 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   }
   buildChain(T, target, drive, { x: spot.rearX, y: UB_WHEEL_Y, r: rearR }, CHAIN_Z, mChain, root, () => rearWheel.rotation.z, slack);
   let crank: THREE.Group | null = null;
+  const footHex = own("pegColorId");
   const mFoot = {
-    plate: dark ? mHardware : finish({ part: "frame", hex: 0xc3c8ce, metal: 0.85, rough: 0.28 }),
+    plate: footHex === null && dark ? mHardware : finish({ part: "frame", hex: footHex ?? 0xc3c8ce, metal: 0.85, rough: 0.28 }),
     pin: finish({ part: "frame", hex: 0xa8602c, metal: 0.8, rough: 0.35 }),
     tip: finish({ part: "frame", hex: 0x2f7fd6, metal: 0.8, rough: 0.28 }),
     bolt: mHardware,
@@ -694,7 +695,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
   }
   if (isHub) {
     /* Polished metal, with a reflection of its own like the chrome finishes. */
-    const body = dark ? mHardware : coat("wheels", { id: "pedal", label: "", color: 0xcfccc2, metal: 1, rough: 0.16, shine: 0.9 } as FinishOption, 0xcfccc2, false);
+    const body = footHex !== null ? finish({ part: "wheels", hex: footHex, metal: 0.8, rough: 0.3 }) : dark ? mHardware : coat("wheels", { id: "pedal", label: "", color: 0xcfccc2, metal: 1, rough: 0.16, shine: 0.9 } as FinishOption, 0xcfccc2, false);
     crank = buildCrank(T, target, bb, CHAIN_Z, mDrive, mShaft, root, (side, at) => {
       const pedal = new T.Group();
       pedal.position.set(...at);

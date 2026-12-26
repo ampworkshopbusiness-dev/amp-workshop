@@ -13,6 +13,7 @@
     "builds:check": "node scripts/check-builds.mjs",
     "diagnosis:check": "node scripts/check-diagnosis.mjs",
     "bake": "node scripts/bake.mjs",
+    "peeks": "node scripts/make-peeks.mjs",
     "hero:art": "node scripts/make-hero-art.mjs",
     "prerender": "node scripts/prerender.mjs",
     "seo": "node scripts/generate-seo.mjs",

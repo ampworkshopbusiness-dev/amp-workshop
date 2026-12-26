@@ -23,8 +23,10 @@ const server = await createServer({
 });
 
 let data;
+let peeks;
 try {
   data = await server.ssrLoadModule("/src/data/index.ts");
+  peeks = await server.ssrLoadModule("/src/data/peeks.ts");
 } finally {
   await server.close();
 }
@@ -32,6 +34,10 @@ try {
 const { symptoms, coverage, validateContent } = data;
 
 const problems = validateContent(symptoms);
+/* Every option that promises a picture on hover has one. */
+for (const [kind, list] of Object.entries(peeks.PEEKS))
+  for (const o of list)
+    if (!existsSync(resolve(`public${peeks.peekFile(kind, o.id)}`))) problems.push(`no picture for ${kind} "${o.id}": run npm run peeks`);
 
 console.log("");
 console.log(

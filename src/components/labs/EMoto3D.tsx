@@ -37,6 +37,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "../../styles/emoto.css";
 import { COSMETIC_KEYS } from "../../data/cosmetics";
+import { spotOf, type BikeSpot } from "./bikeSpots";
 import type { BuildChoices } from "../../lib/buildModel";
 import { copy } from "../../data/copy";
 import { stepShock, suspensionFeel, type Shock, type SuspensionFeel } from "../../ride/rideModel";
@@ -118,6 +119,8 @@ export interface EMoto3DProps {
   view?: Shot | null;
   /** Markers over the bike: any child with `data-at="x,y,z"` follows that point. */
   children?: ReactNode;
+  /** Called when a piece is double-tapped or held, with the setting that changes it. */
+  onSpot?: (spot: BikeSpot) => void;
   /** Called when the pointer enters or leaves a 3D part (hover highlight). */
   onPartHover?: (part: EMotoPart | null) => void;
   /** Called once a part swap has finished and the camera is on its way home. */
@@ -226,6 +229,7 @@ function mount(
   initial: { view: Shot | null; highlight: EMotoHighlight; spin: number; brake: number; mods: EMotoMods; choices?: BuildChoices },
   handleRef: { current: Handle | null },
   hoverRef: { current: (part: EMotoPart | null) => void },
+  spotRef: { current: ((spot: BikeSpot) => void) | undefined },
   onSwap: { current: (s: SwapNews | null) => void },
   onLoad: (ok: boolean) => void,
 ): () => void {
@@ -730,6 +734,7 @@ function mount(
     /* Eased acceleration: the wheels take a moment to pick up and to coast down. */
     spinCur += (want - spinCur) * Math.min(1, dt * (grip.f + grip.r > 0.3 ? 7 : 2.8));
     stepBrakes(dt);
+    stepGlow(dt);
     wheelAngle -= spinCur * dt * 15;
     if (fans.visible) {
       for (const blades of fanBlades) blades.rotation.z += dt * (3 + spinCur * 24);
@@ -803,6 +808,7 @@ function mount(
     const choices = resolveBikeParts(raw).choices;
     const mine = ++ticket;
     settleNow();
+    endGlow();
     const kind = job?.kind ?? swapKind(choicesNow, choices);
     if (!kind) return;
     const made = assemble(choices);
@@ -882,13 +888,20 @@ function mount(
   const raycaster = new T.Raycaster();
   const ndc = new T.Vector2();
 
+  /** What the ray meets, nearest first. Hidden pieces, like wheel covers that are not fitted, do not count. */
+  const hitsOnBike = () =>
+    raycaster.intersectObject(bike, true).filter((hit) => {
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (!o.visible) return false;
+      return true;
+    });
+
   const pickPart = (clientX: number, clientY: number): EMotoPart | null => {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObject(bike, true);
+    const hits = hitsOnBike();
     for (const hit of hits) {
       let o: THREE.Object3D | null = hit.object;
       while (o) {
@@ -903,7 +916,7 @@ function mount(
   /** The brake under the pointer. Spokes and fork legs in front of a rotor do not block it. */
   const brakeAt = (clientX: number, clientY: number): "front" | "rear" | null => {
     if (swapping || !pickPart(clientX, clientY)) return null;
-    const hits = raycaster.intersectObject(bike, true);
+    const hits = hitsOnBike();
     for (const hit of hits) {
       if (hit.distance > hits[0].distance + 0.16) break;
       for (let o: THREE.Object3D | null = hit.object; o && o !== bike; o = o.parent) {
@@ -918,11 +931,107 @@ function mount(
   let gripAt = 0;
   const gripOf = (clientX: number, clientY: number): number | null => {
     if (!pickPart(clientX, clientY)) return null;
-    const hit = raycaster.intersectObject(bike, true)[0];
+    const hit = hitsOnBike()[0];
     return hit ? hit.point.x : null;
   };
 
+  const GLOW_S = 1.7;
+  /* ------------------------------------------- double-tap or hold to open a setting */
+  let glows: THREE.Mesh[] = [];
+  let glowLeft = 0;
+  let glowTimer = 0;
+  const glowMat = new T.MeshBasicMaterial({ color: 0x23e0ff, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const endGlow = () => {
+    for (const g of glows) g.removeFromParent();
+    glows = [];
+    glowLeft = 0;
+  };
+  /** Lights up every piece the same setting changes. */
+  const glowOn = (field: string) => {
+    endGlow();
+    const pieces: THREE.Mesh[] = [];
+    bike.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && !o.name.startsWith("ub_glow") && spotOf(o)?.field === field) pieces.push(o as THREE.Mesh);
+    });
+    for (const piece of pieces) {
+      const many = piece as THREE.InstancedMesh;
+      let g: THREE.Mesh;
+      if (many.isInstancedMesh) {
+        const copy = new T.InstancedMesh(many.geometry, glowMat, many.count);
+        copy.instanceMatrix = many.instanceMatrix;
+        copy.frustumCulled = false;
+        g = copy;
+      } else g = new T.Mesh(piece.geometry, glowMat);
+      g.raycast = () => {};
+      g.renderOrder = 3;
+      piece.add(g);
+      glows.push(g);
+    }
+    glowLeft = GLOW_S;
+    glowMat.opacity = 0.5;
+    if (!still) return;
+    window.clearTimeout(glowTimer);
+    glowTimer = window.setTimeout(() => (endGlow(), paint()), GLOW_S * 1000);
+  };
+  const stepGlow = (dt: number) => {
+    if (!glows.length) return;
+    glowLeft -= dt;
+    if (glowLeft <= 0) return endGlow();
+    /* Three soft pulses. */
+    glowMat.opacity = 0.62 * Math.sin((1 - glowLeft / GLOW_S) * Math.PI * 3) ** 2;
+  };
+  const openSpot = (clientX: number, clientY: number): boolean => {
+    if (swapping || !spotRef.current || !pickPart(clientX, clientY)) return false;
+    const hit = hitsOnBike().find((h) => spotOf(h.object));
+    /* A rotor shows between the spokes in front of it, so a tap there means the brake. */
+    const spot = brakeAt(clientX, clientY) ? { bay: "brakes", field: "brakeId" } : hit && spotOf(hit.object);
+    if (!hit || !spot) return false;
+    glowOn(spot.field);
+    /* A step closer, from wherever the rider is looking. */
+    goTo({ at: hit.point.toArray() as Shot["at"], yaw, pitch, zoom: Math.min(zoom, 0.62) });
+    dragged = true;
+    paint();
+    kick();
+    spotRef.current(spot);
+    return true;
+  };
+  let tapAt = { x: 0, y: 0, t: 0 };
+  let downAt = { x: 0, y: 0, t: 0 };
+  let holdTimer = 0;
+  const near = (a: { x: number; y: number }, e: PointerEvent, px: number) => Math.hypot(a.x - e.clientX, a.y - e.clientY) < px;
+  const tapDown = (e: PointerEvent) => {
+    window.clearTimeout(holdTimer);
+    if (!e.isPrimary) return void (tapAt.t = downAt.t = 0);
+    downAt = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    if (e.pointerType === "mouse" || !spotRef.current) return;
+    holdTimer = window.setTimeout(() => {
+      downAt.t = tapAt.t = 0;
+      if (!openSpot(downAt.x, downAt.y)) return;
+      /* The finger is still down: let go of the bike, so it does not swing or squash. */
+      dragging = braking = false;
+      press = null;
+      navigator.vibrate?.(12);
+    }, 460);
+  };
+  const tapMove = (e: PointerEvent) => {
+    if (downAt.t && !near(downAt, e, 9)) {
+      window.clearTimeout(holdTimer);
+      downAt.t = 0;
+    }
+  };
+  const tapUp = (e: PointerEvent) => {
+    window.clearTimeout(holdTimer);
+    if (e.type === "pointercancel" || !downAt.t || e.timeStamp - downAt.t > 420) return;
+    const second = tapAt.t > 0 && e.timeStamp - tapAt.t < 380 && near(tapAt, e, 26);
+    tapAt = second ? { x: 0, y: 0, t: 0 } : { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    if (second) openSpot(e.clientX, e.clientY);
+  };
+  const noMenu = (e: Event) => {
+    if (spotRef.current && downAt.t === 0) e.preventDefault();
+  };
+
   const onPointerDown = (e: PointerEvent) => {
+    tapDown(e);
     const brake = brakeAt(e.clientX, e.clientY);
     if (brake) {
       braking = true;
@@ -949,6 +1058,7 @@ function mount(
   /** The garage can be looked at all the way round; the small viewers stay on the good side. */
   const turn = (to: number) => (room ? to : clamp(to, 0.1, 3.05));
   const onPointerMove = (e: PointerEvent) => {
+    tapMove(e);
     if (dragging) {
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
@@ -979,6 +1089,7 @@ function mount(
     } catch {
       /* already released */
     }
+    tapUp(e);
   };
   const onPointerLeave = () => {
     if (!dragging) setHover(null);
@@ -1016,6 +1127,7 @@ function mount(
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("pointercancel", onPointerUp);
   canvas.addEventListener("pointerleave", onPointerLeave);
+  canvas.addEventListener("contextmenu", noMenu);
   stage.addEventListener("keydown", onKey);
   if (!scrollsPast) stage.addEventListener("wheel", onWheel, { passive: false });
 
@@ -1151,6 +1263,11 @@ function mount(
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);
+    canvas.removeEventListener("contextmenu", noMenu);
+    window.clearTimeout(holdTimer);
+    window.clearTimeout(glowTimer);
+    endGlow();
+    glowMat.dispose();
     canvas.removeEventListener("pointercancel", onPointerUp);
     canvas.removeEventListener("pointerleave", onPointerLeave);
     stage.removeEventListener("keydown", onKey);
@@ -1194,6 +1311,7 @@ export function EMoto3D({
   className,
   mods,
   onPartHover,
+  onSpot,
   onSettled,
   choices,
   job,
@@ -1209,6 +1327,8 @@ export function EMoto3D({
   const spinRef = useRef(clamp(Number(spin) || 0, 0, 100));
   const modsRef = useRef<EMotoMods>({ ...NO_MODS, ...mods });
   const hoverCbRef = useRef(onPartHover);
+  const spotRef = useRef(onSpot);
+  spotRef.current = onSpot;
   const choicesRef = useRef<BuildChoices | undefined>(choices);
   choicesRef.current = choices;
   const c = choices;
@@ -1302,6 +1422,7 @@ export function EMoto3D({
           { view: viewRef.current, highlight: highlightRef.current, spin: spinRef.current, brake: brakeRef.current, mods: modsRef.current, choices: choicesRef.current },
           handleRef,
           hoverBridgeRef,
+          spotRef,
           swapRef,
           (ok) => !cancelled && setLoad(ok ? "ready" : "failed"),
         );
