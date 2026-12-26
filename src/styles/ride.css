@@ -1352,5 +1352,5 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 .ride-pause-card p .gs { vertical-align: -0.2em; }
 .ride-spin-wait { grid-row: 3; display: grid; justify-items: center; gap: 8px; }
 .ride-spin-wait span { color: #dbe4f0; font-size: 15px; text-shadow: 0 1px 8px #000; }
-@media (max-width: 700px) { .ride-foe { top: 178px; } .ride-foe + .ride-toast { top: 212px; } }
+@media (max-width: 700px) { .ride-foe { top: 178px; } .ride-foe + .ride-toast { top: 234px; } }
 @media (max-height: 500px) { .ride-foe { top: 64px; } .ride-foe + .ride-toast { top: 116px; } }
