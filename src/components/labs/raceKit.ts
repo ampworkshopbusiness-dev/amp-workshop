@@ -92,15 +92,6 @@ const BELLY: P3[][] = [
   [[0.225, 0.292, 0.07], [0.1, 0.266, 0.088], [-0.05, 0.258, 0.09], [-0.225, 0.276, 0.085]],
   [[0.215, 0.28, 0], [0.09, 0.257, 0], [-0.06, 0.25, 0], [-0.22, 0.268, 0]],
 ];
-const TAIL_TOP: P3[][] = [
-  [[-0.41, 0.94, 0], [-0.475, 1.045, 0], [-0.6, 1.07, 0], [-0.79, 1.075, 0]],
-  [[-0.395, 0.935, 0.066], [-0.468, 1.03, 0.062], [-0.6, 1.05, 0.056], [-0.785, 1.066, 0.026]],
-];
-const TAIL_SIDE: P3[][] = [
-  [[-0.395, 0.935, 0.066], [-0.468, 1.03, 0.062], [-0.6, 1.05, 0.056], [-0.785, 1.066, 0.026]],
-  [[-0.35, 0.91, 0.118], [-0.47, 0.95, 0.114], [-0.6, 0.992, 0.088], [-0.775, 1.05, 0.03]],
-  [[-0.32, 0.845, 0.112], [-0.45, 0.872, 0.096], [-0.585, 0.935, 0.062], [-0.765, 1.04, 0.014]],
-];
 /** Four corners on a panel, as shares of it: front top, back top, back bottom, front bottom. */
 type Quad = [[number, number], [number, number], [number, number], [number, number]];
 /** Shapes pressed into the panels, and how far each stands out. */
@@ -110,13 +101,11 @@ const RAISED: { level: number; grid: P3[][]; quad: Quad; h: number }[] = [
   { level: 2, grid: SIDE_TOP, quad: [[0.08, 0.38], [0.97, 0.5], [0.88, 0.86], [0.12, 0.84]], h: 0.01 },
   { level: 2, grid: SIDE_LOW, quad: [[0.22, 0.7], [0.97, 0.6], [0.9, 0.8], [0.1, 0.93]], h: 0.012 },
   { level: 2, grid: BELLY, quad: [[0.1, 0.16], [0.52, 0.2], [0.46, 0.5], [0.16, 0.56]], h: 0.011 },
-  { level: 3, grid: TAIL_SIDE, quad: [[0.2, 0.55], [0.86, 0.5], [0.84, 0.72], [0.26, 0.86]], h: 0.008 },
 ];
-/** Dark openings: gills behind the vents, the belly outlet and the tail outlet. */
+/** Dark openings: gills behind the vents and the belly outlet. */
 const OPENINGS: { level: number; grid: P3[][]; quad: Quad }[] = [
   ...[0, 1, 2].map((i) => ({ level: 2, grid: SIDE_LOW, quad: [[0.62 + i * 0.02, 0.37 + i * 0.062], [0.92, 0.36 + i * 0.062], [0.9, 0.39 + i * 0.062], [0.64 + i * 0.02, 0.4 + i * 0.062]] as Quad })),
   { level: 2, grid: BELLY, quad: [[0.6, 0.2], [0.8, 0.2], [0.76, 0.48], [0.63, 0.44]] },
-  { level: 3, grid: TAIL_SIDE, quad: [[0.36, 0.2], [0.8, 0.22], [0.74, 0.4], [0.42, 0.42]] },
 ];
 /** Vent openings on the lower side panel: corners as shares of the panel, front to back and down. */
 const VENTS: [number, number][][] = [
@@ -184,7 +173,7 @@ export function addRaceKit(T: Three, mods: Mods, k: RaceKitTarget): void {
     const [p, a, b] = [on(grid, u, v), on(grid, u + (u > 0.5 ? -e : e), v), on(grid, u, v + (v > 0.5 ? -e : e))].map((q) => new T.Vector3(...q));
     const n = a.sub(p).cross(b.sub(p)).normalize();
     /* Outward is away from the middle of the bike. */
-    if (n.dot(new T.Vector3(p.x - (p.x < -0.3 ? p.x : 0.2), p.y - (p.y < 0.45 ? 0.45 : p.y > 0.86 ? 0.8 : p.y), p.z)) < 0) n.negate();
+    if (n.dot(new T.Vector3(p.x - 0.2, p.y - (p.y < 0.45 ? 0.45 : p.y > 0.86 ? 0.8 : p.y), p.z)) < 0) n.negate();
     p.addScaledVector(n, h);
     return [p.x, p.y, p.z];
   };
@@ -265,11 +254,6 @@ export function addRaceKit(T: Three, mods: Mods, k: RaceKitTarget): void {
         add("fair_kit_lip", lip, k.paint, k.root);
       }
     }
-  }
-
-  if (mods.fairing >= 3) {
-    panel("fair_kit_tail", TAIL_TOP, k.paint);
-    panel("fair_kit_tail", TAIL_SIDE, k.paint);
   }
 
   for (const [m, list] of joined) {

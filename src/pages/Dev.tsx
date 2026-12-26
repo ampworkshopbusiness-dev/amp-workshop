@@ -92,7 +92,7 @@ type View =
 
 /** Five places to go. A place with more than one page shows them as a second row. */
 const PLACES: { label: string; views: { id: View; label: string }[] }[] = [
-  { label: "What's new", views: [{ id: "news", label: "What's new" }] },
+  { label: "New", views: [{ id: "news", label: "What's new" }] },
   {
     label: "Customers",
     views: [

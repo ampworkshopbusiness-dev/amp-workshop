@@ -131,9 +131,9 @@ export function NewsTab({ onGo }: { onGo: (to: Place) => void }) {
   const count = (test: (r: Row) => boolean) => recent.filter(test).length;
   const tiles = [
     { n: count((r) => r.tag === "New account"), label: "New accounts", to: "account" as const },
-    { n: count((r) => r.tag === "Checkout started" || r.tag === "Left checkout"), label: "Opened checkout, not paid", to: "money" as const },
+    { n: count((r) => r.tag === "Checkout started" || r.tag === "Left checkout"), label: "Not paid yet", to: "money" as const },
     { n: count((r) => r.tag === "Paid"), label: "Paid", to: "money" as const },
-    { n: count((r) => r.group === "request"), label: "Repair and other requests", to: "request" as const },
+    { n: count((r) => r.group === "request"), label: "Requests", to: "request" as const },
     { n: count((r) => r.group === "message"), label: "Messages", to: "message" as const },
   ];
   const list = filter === "all" ? rows : rows.filter((r) => r.group === filter);

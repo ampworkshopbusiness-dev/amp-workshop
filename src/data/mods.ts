@@ -52,8 +52,7 @@ export const MODS: Record<ModId, Mod> = {
     levels: [
       { label: "None", includes: "Open bike" },
       { label: "Nose and screen", includes: "Air ducts, winglets and a clear screen. The front fender comes off", air: 0.09, lb: 3 },
-      { label: "Nose, sides and belly", includes: "Adds vented side panels with gills and a belly pan", air: 0.19, lb: 7 },
-      { label: "Full race kit", includes: "Adds a race tail", air: 0.28, lb: 10 },
+      { label: "Full race kit", includes: "Adds vented side panels with gills and a belly pan", air: 0.26, lb: 8 },
     ],
   },
   discs: {
