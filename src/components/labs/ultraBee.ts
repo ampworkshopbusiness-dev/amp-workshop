@@ -1127,6 +1127,9 @@ function rearFender(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, st
     pos.setXYZ(i, (k > 0 ? from + (long - from) * k : x) - TAIL_ROOT[0], pos.getY(i) - 0.012 * k * k - TAIL_ROOT[1], pos.getZ(i) * (1 - 0.18 * k));
   }
   geo.computeVertexNormals();
+  /* Measured again now it has moved, or a tap on it is tested against where it used to be. */
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
   target.trackGeometry(geo);
   const hinge = new T.Group();
   hinge.name = "ub_tail";

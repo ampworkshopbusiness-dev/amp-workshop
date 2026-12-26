@@ -16,10 +16,10 @@ interface Cut {
   note: number;
 }
 export const CUTS: Record<"low" | "mid" | "high" | "coast", Cut> = {
-  low: { at: 0.2, secs: 0.9972, note: 178.4 },
-  mid: { at: 1.5972, secs: 2.1997, note: 492.5 },
-  high: { at: 4.1969, secs: 2.9986, note: 590.1 },
-  coast: { at: 7.5955, secs: 2.5984, note: 378.9 },
+  low: { at: 0.2, secs: 0.9973, note: 178.4 },
+  mid: { at: 1.5973, secs: 2.1997, note: 492.5 },
+  high: { at: 4.197, secs: 2.9986, note: 590.1 },
+  coast: { at: 7.5956, secs: 2.5984, note: 378.9 },
 };
 type Name = keyof typeof CUTS;
 const NAMES = Object.keys(CUTS) as Name[];
@@ -32,8 +32,9 @@ const ramp = (v: number, from: number, to: number) => Math.min(1, Math.max(0, (v
 
 /** How loud each stretch is at this note and throttle. The squares add up to 1, so the level holds. */
 export function motorMix(note: number, power: number): Record<Name, number> {
-  const [toMid, toHigh] = [ramp(note, 230, 380), ramp(note, 500, 575)];
-  const on = Math.sqrt(ramp(power, 0, 0.35));
+  /* Short handovers: two stretches at once sound like two bikes. */
+  const [toMid, toHigh] = [ramp(note, 270, 320), ramp(note, 520, 552)];
+  const on = Math.sqrt(ramp(power, 0.05, 0.25));
   return {
     low: on * Math.sqrt(1 - toMid),
     mid: on * Math.sqrt(toMid * (1 - toHigh)),

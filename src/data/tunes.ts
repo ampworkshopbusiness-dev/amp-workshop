@@ -1,6 +1,6 @@
 /**
  * What can be tuned on the bike as it stands, with nothing bought: suspension clicks, chain,
- * tire pressure and the controller's own settings. Parts are picked in Build, add-ons in Mods.
+ * tire pressure, and the controller's and the battery's own settings. Parts are picked in Build, add-ons in Mods.
  *
  * The tire pressure figures are a published bench test. Everything else is a game setting:
  * the direction is right, the size of it is not a measurement.
@@ -22,6 +22,20 @@ export interface Tune {
   limitMph: number;
   /** Field weakening, percent. */
   field: number;
+  /** Share of the controller's battery current that is used, percent. Never above its rating. */
+  power: number;
+  /** Slowing on the motor when the throttle is let go, percent. */
+  regen: number;
+  /** Seconds from opening the throttle to full power. */
+  ramp: number;
+  /** How full the pack is charged, percent. */
+  chargePct: number;
+  /** Where the pack stops, volts per cell. The dial does not go under 3.0. */
+  cutoffV: number;
+  /** Between the strongest and the weakest cells, millivolts. */
+  balanceMv: number;
+  /** How warm the pack is at the start, Fahrenheit. */
+  packF: number;
 }
 export type LubeId = "dry" | "oiled" | "fresh";
 export type TuneNumber = Exclude<keyof Tune, "lube">;
@@ -38,6 +52,13 @@ export const TUNE_STOCK: Tune = {
   launch: 100,
   limitMph: -1,
   field: 0,
+  power: 100,
+  regen: 0,
+  ramp: 0,
+  chargePct: 90,
+  cutoffV: 3.2,
+  balanceMv: 30,
+  packF: 75,
 };
 
 export interface TuneDial {
@@ -58,6 +79,13 @@ export const TUNE_DIALS: Record<TuneNumber, TuneDial> = {
   launch: { label: "Launch strength", does: "Share of the controller's launch current. Less is easier to hold off the line.", min: 40, max: 100, step: 5 },
   limitMph: { label: "Speed limit", does: "0 turns it off. Legal limits depend on where you ride.", min: 0, max: 120, step: 5 },
   field: { label: "Field weakening", does: "Spins the motor past its normal top speed. Adds heat and gives up some pull.", min: 0, max: 30, step: 1 },
+  power: { label: "Power limit", does: "Share of the controller's battery current. Less is calmer at speed and easier on the pack.", min: 40, max: 100, step: 5 },
+  regen: { label: "Motor braking", does: "Slows the bike when you let go of the throttle, and puts a little charge back.", min: 0, max: 100, step: 10 },
+  ramp: { label: "Soft start", does: "Seconds until full power. Longer spins the tire less on dirt and wet roads.", min: 0, max: 1, step: 0.1 },
+  chargePct: { label: "Charge to", does: "100 goes fastest and farthest. Stopping at 80 or 90 day to day is easier on the cells.", min: 60, max: 100, step: 5 },
+  cutoffV: { label: "Low cutoff per cell", does: "Lower rides farther. Higher stops sooner and is easier on the cells. On a real pack, use the cell maker's number.", min: 3, max: 3.5, step: 0.05 },
+  balanceMv: { label: "Cell difference", does: "The gap between the strongest and weakest cells. A long balance charge closes it. 0 is best.", min: 0, max: 100, step: 5 },
+  packF: { label: "Battery temperature", does: "A cold pack is weak and runs out sooner. Around 90 is best. Stay inside the range your pack's maker prints.", min: 40, max: 110, step: 5 },
 };
 
 export const LUBES: { id: LubeId; label: string; note: string; loss: number }[] = [

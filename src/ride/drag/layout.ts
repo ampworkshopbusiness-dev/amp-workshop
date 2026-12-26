@@ -1,4 +1,3 @@
-import { foeGear } from "../../config/progress";
 import { MPH_TO_MPS, pullOf, type RideSpec } from "../rideModel";
 
 /**
@@ -20,11 +19,11 @@ export const DISTANCES = [
 export type DistanceId = (typeof DISTANCES)[number]["id"];
 export const metersOf = (id: DistanceId): number => (DISTANCES.find((d) => d.id === id) ?? DISTANCES[1]).meters;
 
-export const RIVAL_MIN_MPH = 100;
-export const RIVAL_MAX_MPH = 170;
+/** The most an opponent's bike differs from the player's (owner's rule). */
+export const CLOSE = 0.03;
 
 export interface DragRival {
-  /** Its gear score, which its speed and pull come from. */
+  /** Its gear score, just above or below the player's. */
   gear: number;
   topMph: number;
   accel: number;
@@ -48,30 +47,35 @@ export interface DragPlayer {
 }
 /** The pull is what really reaches the road: some treads waste a little, more in the rain. */
 export const dragPlayer = (gear: number, spec: RideSpec, wet: boolean): DragPlayer => ({ gear, topSpeedMph: spec.topSpeedMph, accelMps2: spec.accelMps2 * pullOf(spec.tread?.[wet ? "wet" : "dry"].hold ?? 1) });
-/** Off the line, a player's best bike pulls 9.5 m/s2 (`rideSpec`). No opponent pulls harder. */
-const PULL = [5.5, 9.5];
-
 /**
- * A new opponent every race: any gear score, with a top speed from 100 to 170 mph and the pull to go
- * with it, and now and then a mistake. One with a lower gear score than the player is always on a
- * slower bike than the player's, and slower still the further behind it is.
+ * How drag opponents ride: how much of the gap shows in top speed and in pull, the quickest they
+ * leave the line, and how often they spin the tire or crash.
  */
-export function newDragRival(meters: number, random: () => number = Math.random, me?: DragPlayer): DragRival {
-  const topMph = Math.round(RIVAL_MIN_MPH + random() * (RIVAL_MAX_MPH - RIVAL_MIN_MPH));
+const STYLES = [
+  { top: 1, pull: 0.2, react: 0.18, spin: 0.15, crash: 0.05 },
+  { top: 0.2, pull: 1, react: 0.12, spin: 0.35, crash: 0.1 },
+  { top: 0.6, pull: 0.6, react: 0.05, spin: 0.1, crash: 0.3 },
+  { top: 0.8, pull: 0.8, react: 0.3, spin: 0.04, crash: 0.02 },
+];
+/**
+ * A new opponent every race, on a bike within `CLOSE` of the player's. Its gear score says which side
+ * of the player it is on: a lower one is always the slower bike, and never first away.
+ */
+export function newDragRival(meters: number, me: DragPlayer, random: () => number = Math.random): DragRival {
+  const how = STYLES[Math.floor(random() * STYLES.length)];
+  const under = random() < 0.5;
+  const gap = (0.3 + random() * 0.7) * CLOSE * (under ? -1 : 1);
   const luck = random();
-  const gear = foeGear(topMph);
-  const share = (topMph - RIVAL_MIN_MPH) / (RIVAL_MAX_MPH - RIVAL_MIN_MPH);
-  const behind = me ? 1 - gear / Math.max(1, me.gear) : 0;
-  const cap = behind > 0 ? Math.max(0.75, 0.96 - behind * 0.25) : Infinity;
   return {
-    gear,
-    topMph: Math.min(topMph, me ? me.topSpeedMph * cap : Infinity),
-    accel: Math.min(PULL[0] + share * (PULL[1] - PULL[0]), me ? me.accelMps2 * cap : Infinity),
+    /* Always a different number from the player's, however small theirs is. */
+    gear: under ? Math.max(0, Math.min(me.gear - 1, Math.round(me.gear * (1 + gap)))) : Math.max(me.gear + 1, Math.round(me.gear * (1 + gap))),
+    topMph: me.topSpeedMph * (1 + gap * how.top),
+    accel: me.accelMps2 * (1 + gap * how.pull),
     s: 0,
     speed: 0,
     finish: null,
-    reaction: (behind > 0 ? 0.25 : 0.12) + random() * 0.35,
-    mistake: luck < 0.12 ? "crash" : luck < 0.36 ? "spin" : "none",
+    reaction: (under ? 0.22 : 0) + how.react + random() * 0.2,
+    mistake: luck < how.crash ? "crash" : luck < how.crash + how.spin ? "spin" : "none",
     at: meters * (0.15 + random() * 0.55),
     down: 0,
   };
@@ -79,7 +83,7 @@ export function newDragRival(meters: number, random: () => number = Math.random,
 
 /** The boss of the day: your own bike's pace and a touch more, a quick start and no mistakes. */
 export function newDragBoss(meters: number, me: DragPlayer): DragRival {
-  return { ...newDragRival(meters), gear: Math.round(me.gear * 1.02), topMph: Math.min(RIVAL_MAX_MPH, me.topSpeedMph * 1.02), accel: me.accelMps2 * 1.02, reaction: 0.16, mistake: "none" };
+  return { ...newDragRival(meters, me), gear: Math.round(me.gear * 1.02), topMph: me.topSpeedMph * 1.02, accel: me.accelMps2 * 1.02, reaction: 0.16, mistake: "none" };
 }
 
 export function stepDragRival(r: DragRival, meters: number, time: number, dt: number): void {

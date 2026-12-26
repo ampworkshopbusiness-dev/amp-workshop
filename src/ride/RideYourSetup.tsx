@@ -157,7 +157,7 @@ import { LAP_CHOICES } from "../config/junkyard";
 import { FPS_LIMITS, autoDetail, createDetail, createPacer, isLow, keepDetail, keepFpsLimit, readDetail, readFpsLimit, type DetailMode } from "./detail";
 import { addStat, localStats, noteStats, syncStats } from "../lib/rideStats";
 import { ExpGain } from "../components/ui/PlayerHub";
-import { extraRollChance, racerPace } from "../config/progress";
+import { extraRollChance } from "../config/progress";
 import { DRAG_GEAR, LONG_RACE } from "../config/blueprints";
 import { beatBoss, bossBeaten, bossOf, earnPrints, streakPrints } from "../lib/blueprints";
 import { gearScore } from "../lib/gear";
@@ -177,7 +177,7 @@ import { TRICK_MAX, createTricks, keepBests, savedBests, trickText } from "./tri
 import { RECHARGE_COINS } from "../config/parts";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { SandboxCode } from "./SandboxCode";
-import { npcBuilds } from "../data/npcBuilds";
+import { streetBuilds } from "../data/npcBuilds";
 import "../styles/ride.css";
 
 type Three = typeof import("three");
@@ -1447,7 +1447,7 @@ function Ride({
       let nextSlide = 0;
       /* Style coins, everywhere but the strip. */
       const flow = isDrag ? null : createFlow();
-      const scrape = createScrape(T, scene);
+      const scrape = createScrape(T, scene, phone);
       let peg = newPeg();
       let laid = newOverlean();
       let wasLoose = false;
@@ -1566,7 +1566,6 @@ function Ride({
         keepBests(held);
       };
       /* Racers are matched to the hardware collected so far. */
-      const pace = racerPace(gearScore(walletNow()));
       let spinShown = 0;
       let smashCount = 0;
       let smashAt = -9;
@@ -2038,8 +2037,9 @@ function Ride({
         const fire = pose[F.fire];
         scrape.step(dt, effectsRef.current && fire > 0.3 ? fire : 0, pose[F.sx], pose[F.sx + 1], pose[F.sx + 2], fx, fz, s);
         scrapeClock -= dt;
+        audio.setGrate(fire > 0.3 ? fire : 0, pose[F.soft] > 0.5);
         if (fire > 0.3 && scrapeClock <= 0) {
-          scrapeClock = 0.11;
+          scrapeClock = 0.14 + Math.random() * 0.12;
           audio.fx.grind();
         }
         const ground = GROUNDS[pose[F.ground]] ?? "road";
@@ -2308,7 +2308,7 @@ function Ride({
         const event = track.stepRun(run, state.x, state.z, dt);
         if (run.phase !== "count") {
           const spot = playerSpot(state.x, state.z, crashing ? 0 : state.speedMps, run.next, run.phase === "done", run.lap, track);
-          stepRivals(rivals, specRef.current, spot, run.time, dt, track, extras?.set.pads, pace);
+          stepRivals(rivals, specRef.current, spot, run.time, dt, track, extras?.set.pads);
           if (extras && !crashing) {
             const at = track.locate(state.x, state.z);
             inMud = vert.grounded && extras.inMud(at.s, at.d);
@@ -2415,11 +2415,11 @@ function Ride({
       let foe: Drag.DragRival | null = null;
       let foeBoss = false;
       /* A different bike lines up each race, so every design is loaded and one is shown. */
-      let foeDesign = Math.floor(Math.random() * npcBuilds.length);
+      let foeDesign = Math.floor(Math.random() * streetBuilds.length);
       /** Sandbox speed or power was used at any point of this run. */
       let stripMod = false;
       let raceOpened = false;
-      const foeBike = isDrag ? createBikeFleet(T, scene, npcBuilds.map((choices) => ({ choices })), 1) : null;
+      const foeBike = isDrag ? createBikeFleet(T, scene, streetBuilds.map((choices) => ({ choices })), 1) : null;
       const foeAt = new T.Matrix4();
       /* ---------------- racing friends, a run they sent, and riders on the mountain */
       const riders = createRiders(T, scene);
@@ -2443,7 +2443,7 @@ function Ride({
       const builds = new Map<string, BuildChoices>();
       const buildOf = (raw: string, i: number): BuildChoices => {
         let b = builds.get(raw);
-        if (!b) builds.set(raw, (b = (decodeBuild(raw) as BuildChoices | null) ?? npcBuilds[i % npcBuilds.length]));
+        if (!b) builds.set(raw, (b = (decodeBuild(raw) as BuildChoices | null) ?? streetBuilds[i % streetBuilds.length]));
         return b;
       };
       const setFriendlyNow = (kind: Friendly) => {
@@ -2460,7 +2460,7 @@ function Ride({
       const beginPack = () => {
         if (!climbWorld) return;
         const count = friendlyRef.current === "room" ? botsHere() : friendlyRef.current === "vs" || !packRef.current ? 0 : PACK;
-        pack = newPack(climbRef.current, gearScore(walletNow()), npcBuilds.length, racers.length, count);
+        pack = newPack(climbRef.current, gearScore(walletNow()), streetBuilds.length, racers.length, count);
         packClock = 0;
         setPackPlace(null);
         if (pack.length && !friendlyRef.current) {
@@ -2603,7 +2603,7 @@ function Ride({
             total++;
             if (r.finish !== null || r.s > at) ahead++;
             const pose = packPose(r);
-            if (Math.hypot(pose[0] - state.x, pose[2] - state.z) < 340) list.push({ key: `m${i}`, name: racers[r.who].name, choices: npcBuilds[r.design], pose, color: "#ffffff" });
+            if (Math.hypot(pose[0] - state.x, pose[2] - state.z) < 340) list.push({ key: `m${i}`, name: racers[r.who].name, choices: streetBuilds[r.design], pose, color: "#ffffff" });
           }
         }
         if (room) {
@@ -2612,11 +2612,11 @@ function Ride({
             /* The host already draws the computer riders it looks after. */
             if (o.bot === null ? !p : isHost()) continue;
             const slot = p ? room.players.indexOf(p) : 0;
-            const design = Math.abs(Math.round(o.bot ?? 0)) % npcBuilds.length;
+            const design = Math.abs(Math.round(o.bot ?? 0)) % streetBuilds.length;
             list.push({
               key: o.key,
               name: p ? p.name : `${liveWords.rider}${Number(o.key.slice(1)) + 1}`,
-              choices: p ? buildOf(p.build, slot) : npcBuilds[design],
+              choices: p ? buildOf(p.build, slot) : streetBuilds[design],
               pose: o.pose,
               color: p ? FRIEND_COLORS[slot % FRIEND_COLORS.length] : "#ffffff",
             });
@@ -2710,9 +2710,9 @@ function Ride({
         foeX = friendlyRef.current === "room" ? [-Drag.LANE_X, -Drag.LANE_X, 4.8, -4.8, 0][Math.min(4, liveNow().room?.players.length ?? 1)] : -Drag.LANE_X;
         const me = Drag.dragPlayer(gearScore(walletNow()), specRef.current, rainRef.current);
         split = false;
-        foe = foeBoss ? Drag.newDragBoss(strip.meters, me) : friendlyRef.current === "vs" ? null : (friendlyRef.current === "room" ? botsHere() > 0 : pick.opponent) ? Drag.newDragRival(strip.meters, Math.random, me) : null;
+        foe = foeBoss ? Drag.newDragBoss(strip.meters, me) : friendlyRef.current === "vs" ? null : (friendlyRef.current === "room" ? botsHere() > 0 : pick.opponent) ? Drag.newDragRival(strip.meters, me) : null;
         foeBike?.place(foeDesign, 0, null);
-        foeDesign = (foeDesign + 1 + Math.floor(Math.random() * (npcBuilds.length - 1))) % npcBuilds.length;
+        foeDesign = (foeDesign + 1 + Math.floor(Math.random() * (streetBuilds.length - 1))) % streetBuilds.length;
         countShown = 3;
         relocate(Drag.START.x, Drag.START.z, Drag.START.yaw);
         testHold = 0;
@@ -3885,31 +3885,32 @@ function Ride({
           bikeRoot.updateMatrixWorld(true);
           tail ??= bikeRoot.getObjectByName("ub_rear_fender") ?? null;
           if (tail) tail.localToWorld(tailAt.set(TAIL_TIP[0], TAIL_TIP[1], 0));
-          jolt = Math.max(jolt, 0.05);
+          jolt = Math.max(jolt, 0.09);
           scrapeClock -= dt;
           if (scrapeClock <= 0) {
-            scrapeClock = 0.11;
+            scrapeClock = 0.14 + Math.random() * 0.12;
             audio.fx.grind();
           }
         }
-        audio.setGrate(0, false);
         const pegging = peg.dig >= PEG_DOWN && !!spot && !scraping && !crashing;
         if (pegging) {
           bikeRoot.updateMatrixWorld(true);
           spot.getWorldPosition(tailAt);
           state.speedMps = Math.max(0, state.speedMps - PEG_DRAG * dt);
-          jolt = Math.max(jolt, 0.03);
+          jolt = Math.max(jolt, 0.06);
           scrapeClock -= dt;
           if (scrapeClock <= 0) {
-            scrapeClock = 0.11;
+            scrapeClock = 0.14 + Math.random() * 0.12;
             audio.fx.grind();
           }
         }
-        const fire = s <= 2 ? 0 : pegging ? clampNum(0.45 + (peg.dig - PEG_DOWN), 0, 1) : scraping && tail ? clampNum(0.45 + (wheeliePitch - WHEELIE_SCRAPE) * 4, 0, 1) : 0;
+        const fire = s <= 2 ? 0 : pegging ? clampNum(0.62 + (peg.dig - PEG_DOWN), 0, 1) : scraping && tail ? clampNum(0.62 + (wheeliePitch - WHEELIE_SCRAPE) * 4, 0, 1) : 0;
+        const onLoose = surface === "dirt" || surface === "grass";
+        audio.setGrate(fire, onLoose);
         /* One set of sparks: the player's own first, else the nearest rider with a peg down. */
         const rubbing = fire ? null : nearestPeg();
         if (rubbing) scrape.step(dt, rubbing[0], rubbing[1], rubbing[2], rubbing[3], Math.sin(rubbing[4]), -Math.cos(rubbing[4]), rubbing[5]);
-        else scrape.step(dt, fire, tailAt.x, vert.y, tailAt.z, fx, fz, s);
+        else scrape.step(dt, onLoose ? fire * 0.25 : fire, tailAt.x, vert.y, tailAt.z, fx, fz, s);
         host.dataset.peg = `${peg.dir},${peg.dig.toFixed(2)}`;
         host.dataset.scrape = scraping ? "1" : "0";
         /* A locked wheel does not turn. */

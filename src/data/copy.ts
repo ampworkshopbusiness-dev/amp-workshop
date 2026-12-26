@@ -559,12 +559,10 @@ export const copy = {
         corner: "Corners",
         brakes: "Braking",
         same: "Same as you",
-        corners: ["Careful", "Solid", "Fast"],
-        braking: ["Early", "Normal", "Very late"],
         edge: "Best at: ",
         soft: "Weakest at: ",
         note: "Never crashes or misses a corner.",
-        dragNote: "Rides your bike with a bit more power.",
+        dragNote: "Rides your bike with 2% more speed and pull.",
       },
       bigMap: "Open the full map",
       mapYou: "You",
@@ -1134,7 +1132,7 @@ export const copy = {
       tuning: {
         label: "Tune",
         name: "Dial in the bike you have",
-        blurb: "Suspension, chain, tire pressure and controller settings. Nothing to buy.",
+        blurb: "Suspension, chain, tire pressure, controller and battery settings. Nothing to buy.",
       },
       mods: {
         label: "Mods and safety",
@@ -1872,7 +1870,7 @@ export const copy = {
     },
     tuning: {
       h2: "Free speed, before you buy a part",
-      body: "Everything here is a setting: suspension clicks, chain, tire pressure and the controller. It changes the bike you built, so you feel it in the ride.",
+      body: "Everything here is a setting: suspension clicks, chain, tire pressure, the controller and the battery. It changes the bike you built, so you feel it in the ride.",
       ctaPrimary: "Diagnose a controller fault",
       ctaGhost: "See how the limits are set",
       disclaimer: [
@@ -1892,6 +1890,7 @@ export const copy = {
         limited: "Limited to",
         unlimited: "No speed limit",
         off: "Off",
+        chargedTo: "Charged to",
         ratingNote: "Nothing here goes past the current your controller is rated for.",
         reset: "Back to stock",
         applies: "Your tune is on the bike. Build and the ride use it.",

@@ -373,12 +373,14 @@ ok(M.powerLift(9.5, 2, 30) > 0.15 && M.powerLift(400, 40, 220) < M.WHEELIE_BALAN
 for (let i = 0; i < 40; i++) {
   let seed = i * 7919 + 1;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const foe = D.newDragRival(402.34, rnd);
+  const me = { gear: 900, topSpeedMph: 20 + i * 5, accelMps2: 4 };
+  const foe = D.newDragRival(402.34, me, rnd);
   let t = 0;
-  while (t < 60 && foe.finish === null && !(foe.down && foe.speed === 0)) D.stepDragRival(foe, 402.34, (t += 1 / 60), 1 / 60);
-  if (foe.topMph < 100 || foe.topMph > 170 || t >= 60) ok(false, `strip opponent ${foe.topMph} mph ${foe.mistake} got stuck`);
+  while (t < 90 && foe.finish === null && !(foe.down && foe.speed === 0)) D.stepDragRival(foe, 402.34, (t += 1 / 60), 1 / 60);
+  const apart = Math.max(Math.abs(foe.topMph / me.topSpeedMph - 1), Math.abs(foe.accel / me.accelMps2 - 1), Math.abs(foe.gear / me.gear - 1));
+  if (apart > 0.0301 || t >= 90) ok(false, `strip opponent ${foe.topMph} mph ${foe.mistake} got stuck`);
 }
-ok(true, "40 strip opponents finish or crash");
+ok(true, "40 strip opponents are within 3% of the player and finish or crash");
 /* Gear score decides: a player who holds the throttle never loses to a lower one, on any bike or distance. */
 for (const { id, meters } of D.DISTANCES) {
   for (const [bike, choices] of [["starter", BUILD_DEFAULTS], ["strong", { ...BUILD_DEFAULTS, motorId: "qs200-90h", controllerId: "fardriver-nd72360", series: 20, ampHours: 40 }]] as const) {
@@ -393,7 +395,7 @@ for (const { id, meters } of D.DISTANCES) {
       let under = 0;
       let closest = Infinity;
       for (let i = 0; i < 60; i++) {
-        const foe = D.newDragRival(meters, Math.random, D.dragPlayer(gear, spec, wet));
+        const foe = D.newDragRival(meters, D.dragPlayer(gear, spec, wet));
         if (foe.gear >= gear) continue;
         under++;
         foe.mistake = "none";

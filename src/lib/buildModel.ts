@@ -39,7 +39,7 @@ import {
 } from "../data/builds";
 import { isMythicId, mythicControllers, mythicMotors, mythicPacks } from "../data/mythics";
 import { packOf } from "../data/packs";
-import { applySetup } from "./setup";
+import { applySetup, packGain } from "./setup";
 import type { Mods } from "../data/mods";
 import type { Tune } from "../data/tunes";
 import { cruiseDraw, simulate, type SpeedResult, type SpeedSetup } from "./speedModel";
@@ -268,7 +268,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
     volts: size.volts,
     ampHours: c.ampHours,
     wattHours: wh,
-    usableWh: wh * e.usableShare,
+    usableWh: wh * Math.min(0.98, e.usableShare * packGain(c.tune)),
     priceUsd: listedUsd ?? estimatedUsd,
     name: matches && choice ? packName(size.volts, choice.ampHours) : null,
     priceEstimated: listedUsd === null,

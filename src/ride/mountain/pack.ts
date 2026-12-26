@@ -29,7 +29,7 @@ export interface PackRider {
   /** Where it will run wide. */
   wide: number[];
   react: number;
-  /** How good a rider, 0..1, from its gear score against the player's. */
+  /** How hard it uses the tires, 0..1. Part of its style. */
   craft: number;
   /** How hard a peg is on the road, 0..1. */
   peg: number;
@@ -41,6 +41,18 @@ export interface PackRider {
   over: boolean;
   finish: number | null;
 }
+/** The most a companion's bike differs from the player's (owner's rule). */
+const CLOSE = 0.03;
+/**
+ * Four ways to ride the road: smooth and tidy, hard and wild, a corner cutter, and a show-off.
+ * `craft` is how much of the tire it uses in a bend, `wide` how often it runs wide, `pops` its wheelies.
+ */
+const STYLES = [
+  { craft: 0.6, line: 1.9, wide: 0.4, pops: 1.3, react: 0.5 },
+  { craft: 0.95, line: 1.3, wide: 1.5, pops: 1.6, react: 0.15 },
+  { craft: 0.8, line: 1.2, wide: 0.8, pops: 1.3, react: 0.3 },
+  { craft: 0.5, line: 2.2, wide: 1, pops: 2.6, react: 0.25 },
+];
 /** Riders who come along on a normal run. A room can have more. */
 export const PACK = 2;
 /** One just ahead to catch and one just behind to hold off, then two more for a room. */
@@ -57,11 +69,13 @@ export function newPack(level: LevelId, gear: number, designs: number, names: nu
   const to = spanOf(level)[1];
   const first = Math.floor(random() * designs);
   const name = Math.floor(random() * names);
+  const style = Math.floor(random() * STYLES.length);
   return SPOTS.slice(0, count).map(([ahead, d], i) => {
-    /* From 14% under the player's gear score to 10% over, and the bike and rider are as good as that says. */
-    const share = Math.min(1.1, 0.88 + (i / count) * 0.28 + random() * 0.08);
-    const theirs = Math.max(200, Math.round(gear * share));
-    const skill = 1 + (theirs / gear - 1) * 0.5;
+    /* One a little under the player's gear score, the next a little over, and the bike is as good as that says. */
+    const gap = (i % 2 ? 1 : -1) * (0.3 + random() * 0.7) * CLOSE;
+    const skill = 1 + gap;
+    const theirs = i % 2 ? Math.max(gear + 1, Math.round(gear * skill)) : Math.max(0, Math.min(gear - 1, Math.round(gear * skill)));
+    const how = STYLES[(style + i) % STYLES.length];
     return {
       design: (first + i) % designs,
       who: (name + i * 7) % names,
@@ -76,14 +90,14 @@ export function newPack(level: LevelId, gear: number, designs: number, names: nu
       top: skill,
       pull: skill,
       nerve: skill,
-      line: 1.2 + random() * 1.1,
+      line: how.line + random() * 0.3,
       phase: random() * 60,
-      wide: Array.from({ length: Math.ceil((to - from) / 900) }, () => from + 60 + random() * (to - from)),
-      react: 0.1 + random() * 0.6,
-      craft: Math.min(1, Math.max(0, (theirs / gear - 0.8) / 0.3)),
+      wide: Array.from({ length: Math.round(((to - from) / 900) * how.wide) }, () => from + 60 + random() * (to - from)),
+      react: how.react + random() * 0.3,
+      craft: how.craft,
       peg: 0,
       nose: 0,
-      pops: Array.from({ length: Math.ceil((to - from) / 220) }, () => from + 40 + random() * (to - from)),
+      pops: Array.from({ length: Math.ceil(((to - from) / 220) * how.pops) }, () => from + 40 + random() * (to - from)),
       over: false,
       finish: null,
     };
@@ -98,8 +112,9 @@ export function stepPack(pack: PackRider[], m: Mountain, spec: RideSpec, level: 
   for (const r of pack) {
     if (time < r.react) continue;
     /* Enough give to keep company, too little to hand a place over. */
-    const band = r.finish === null ? Math.min(r.under ? 1 : 1.06, Math.max(0.9, 1 + (me.s - r.s) * 0.0012)) : 0.5;
-    const top = Math.max(7, Math.min(38, spec.topSpeedMps) * r.top * band);
+    const band = r.finish === null ? Math.min(r.under ? 1 : 1.02, Math.max(0.98, 1 + (me.s - r.s) * 0.0006)) : 0.5;
+    const near = (k: number) => (r.finish === null ? Math.min(1 + CLOSE, Math.max(1 - CLOSE, k * band)) : band);
+    const top = Math.max(7, Math.min(38, spec.topSpeedMps) * near(r.top));
     let limit = top;
     /* Nothing coming for as long as it takes to be back in lane, with room to spare, and nobody level on that side. */
     const clear = !cars.some((c) => c.dir < 0 && c.s > r.s - 9 && c.s - r.s < 25 + (r.speed + c.speed) * 3.5);
@@ -108,7 +123,7 @@ export function stepPack(pack: PackRider[], m: Mountain, spec: RideSpec, level: 
     const sight = 12 + r.speed * r.speed * 0.09;
     for (let u = 0; u <= sight; u += 5) {
       const bend = Math.abs(m.bendAt(Math.min(m.length - 2, r.s + u)));
-      const corner = Math.sqrt((SIDE_GRIP * (0.5 + 0.12 * r.craft)) / Math.max(1e-3, bend)) * r.nerve * band * (r.over ? 1.05 : 1);
+      const corner = Math.sqrt((SIDE_GRIP * (0.5 + 0.12 * r.craft)) / Math.max(1e-3, bend)) * near(r.nerve) * (r.over ? 1.05 : 1);
       limit = Math.min(limit, Math.sqrt(corner ** 2 + 2 * brakes * Math.max(0, u - 3)));
     }
     /* A car in the lane ahead: sit behind it until there is a way past. */

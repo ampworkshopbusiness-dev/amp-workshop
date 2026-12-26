@@ -109,7 +109,7 @@ for (const mph of [28, 45, 60]) {
     check(up > 30, `${name}: ${(up / 60).toFixed(1)} s of wheelies and ${(down / 60).toFixed(1)} s of stoppies`);
     check(hits === 0, `${name}: no rider touches a car (${hits} frames), over the yellow ${((over / steps) * 100).toFixed(1)}% and on a peg ${((pegs / steps) * 100).toFixed(1)}% of the way`);
     check(out / steps < 0.09, `${name}: in their lane ${(100 - (out / steps) * 100).toFixed(1)}% of the way`);
-    check(pack.every((r) => Math.abs(r.gear - 1200) < 260 && r.under === r.gear < 1200 && (r.top < 1) === r.under && Number.isFinite(r.lean)), `${name}: gear scores near 1,200: ${pack.map((r) => r.gear).join(", ")}`);
+    check(pack.every((r) => Math.abs(r.gear - 1200) <= 36 && Math.abs(r.top - 1) <= 0.03 && r.under === r.gear < 1200 && (r.top < 1) === r.under && Number.isFinite(r.lean)), `${name}: gear scores near 1,200: ${pack.map((r) => r.gear).join(", ")}`);
     check((to - from) / Math.min(...times) < spec.topSpeedMps * 1.1, `${name}: nobody is quicker than the bike could be`);
   }
 }

@@ -120,7 +120,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
   let whineOsc: OscillatorNode | null = null;
   let motorGain: GainNode | null = null;
   let motorCore: BiquadFilterNode | null = null;
-  /** The recording, once it has loaded. Until then the synthesized motor plays. */
+  /** The recording, once it has loaded. The synthesized motor plays only if it cannot. */
   let motorLoops: MotorLoops | null = null;
 
   let tireSrc: AudioBufferSourceNode | null = null;
@@ -219,17 +219,18 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       void loadMotor(c)
         .then((buffer) => {
           if (ctx !== c || !motorGain || !motorCore) return;
-          motorCore.disconnect();
           motorLoops = createMotorLoops(c, motorGain, buffer);
         })
-        .catch(() => undefined);
+        .catch(() => {
+          /* No recording: the stand-in is only ever heard now, never under the real one. */
+          if (ctx === c && motorCore && motorGain) motorCore.connect(motorGain);
+        });
       motorCore = ctx.createBiquadFilter();
       motorCore.type = "lowpass";
       motorCore.frequency.value = 2400;
       motorCore.Q.value = 0.4;
       motorGain = ctx.createGain();
       motorGain.gain.value = 0;
-      motorCore.connect(motorGain);
       motorGain.connect(master);
 
       motorOsc = ctx.createOscillator();
@@ -520,8 +521,10 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       hiss(0, 0.35, 4200, 0.25, true);
     },
     grind() {
-      hiss(0, 0.17, 4600 + Math.random() * 1600, 0.26);
-      note("sawtooth", 150 + Math.random() * 60, 95, 0, 0.14, 0.07);
+      /* A hard edge catching: a crack, a low thump and a short clang. */
+      hiss(0, 0.13, 3600 + Math.random() * 2600, 0.4);
+      note("sawtooth", 120 + Math.random() * 60, 60, 0, 0.16, 0.2);
+      note("triangle", 900 + Math.random() * 900, 700, 0.01, 0.12, 0.1);
     },
     whip() {
       hiss(0, 0.28, 2400, 0.4);
@@ -539,9 +542,9 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     playImpact(ctx, master, noiseBuffer, what, clamp(strength, 0.25, 1.4));
   }
 
-  /* Metal over tarmac: a harsh rasp, a high tearing edge and a squeal that wanders with the speed.
-     Made on the first crash and kept. On sand it is only a dull hiss. */
-  let grate: { gain: GainNode; rasp: BiquadFilterNode; edge: GainNode; squeal: OscillatorNode; squealGain: GainNode; stop(): void } | null = null;
+  /* Metal over tarmac: a deep growl, a harsh rasp, two notes the metal rings at, a high tearing edge
+     and a squeal that wanders with the speed. Loud on purpose (owner's call). Made on the first scrape and kept. On sand it is only a dull hiss. */
+  let grate: { gain: GainNode; rasp: BiquadFilterNode; growl: GainNode; ring: GainNode; edge: GainNode; squeal: OscillatorNode; squealGain: GainNode; stop(): void } | null = null;
   let grating = false;
   function setGrate(level: number, loose: boolean): void {
     const want = clamp(level, 0, 1);
@@ -570,13 +573,27 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       thin.Q.value = 5;
       const squealGain = c.createGain();
       src.connect(rasp).connect(gain);
+      const deep = c.createBiquadFilter();
+      deep.type = "lowpass";
+      deep.frequency.value = 210;
+      const growl = c.createGain();
+      src.connect(deep).connect(growl).connect(gain);
+      const ring = c.createGain();
+      for (const hz of [1870, 3140]) {
+        const bell = c.createBiquadFilter();
+        bell.type = "bandpass";
+        bell.frequency.value = hz;
+        bell.Q.value = 22;
+        src.connect(bell).connect(ring);
+      }
+      ring.connect(gain);
       src.connect(tear).connect(edge).connect(gain);
       squeal.connect(thin).connect(squealGain).connect(gain);
       gain.connect(master);
       src.start(0, Math.random());
       squeal.start();
       grate = {
-        gain, rasp, edge, squeal, squealGain,
+        gain, rasp, growl, ring, edge, squeal, squealGain,
         stop() {
           src.stop();
           squeal.stop();
@@ -589,9 +606,11 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     const t = ctx.currentTime;
     /* Never steady: it catches and skips the way a bar end does. */
     const catching = 0.55 + Math.random() * 0.45;
-    grate.gain.gain.setTargetAtTime(want ? (0.25 + want * 0.95) * catching * (loose ? 0.6 : 1) : 0, t, want ? 0.02 : 0.07);
+    grate.gain.gain.setTargetAtTime(want ? (0.45 + want * 0.95) * catching * (loose ? 0.5 : 1) : 0, t, want ? 0.02 : 0.07);
     if (!want) return;
     grate.rasp.frequency.setTargetAtTime(loose ? 480 + want * 260 : 1050 + want * 1300 + Math.random() * 500, t, 0.03);
+    grate.growl.gain.setTargetAtTime(0.35 + want * 0.4, t, 0.03);
+    grate.ring.gain.setTargetAtTime(loose ? 0 : (1.6 + want * 2.4) * (0.4 + Math.random() * 0.6), t, 0.02);
     grate.edge.gain.setTargetAtTime(loose ? 0 : 0.35 + want * 0.5, t, 0.03);
     grate.squeal.frequency.setTargetAtTime(560 + want * 700 + Math.random() * 180, t, 0.04);
     grate.squealGain.gain.setTargetAtTime(loose ? 0 : 0.05 + Math.random() * 0.12, t, 0.03);

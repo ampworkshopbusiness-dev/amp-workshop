@@ -12,7 +12,7 @@ import * as C from "../../src/ride/course/layout";
 import { newRun } from "../../src/ride/course/track";
 import { CIRCUIT, CORNERS, SOLIDS as CIRCUIT_SOLIDS, hitsBuilding } from "../../src/ride/circuit/layout";
 import { createRideState, createVerticalState, easeSteer, rideSpec, stepRide } from "../../src/ride/rideModel";
-import { RIDERS, createRivals, playerSpot, stepRivals } from "../../src/ride/course/rivals";
+import { CLOSE, RIDERS, createRivals, statsOf, playerSpot, stepRivals } from "../../src/ride/course/rivals";
 import { BOOST, createExtras } from "../../src/ride/course/extras";
 import { EXTRAS as CIRCUIT_EXTRAS } from "../../src/ride/circuit/layout";
 import { driveCourse } from "../../src/ride/course/physics";
@@ -218,6 +218,8 @@ for (const laps of [2, 3, 5]) {
   console.log(`circuit flat out past the grip: ${hair.time.toFixed(1)} s, ${hair.off.toFixed(1)} s off the track`);
   if (hair.off < 1) fail("a corner taken far too fast does not run wide");
 }
+for (let who = 0; who < RIDERS.length; who++)
+  for (const boss of [false, true]) if (Object.values(statsOf(who, boss)).some((k) => Math.abs(k - 1) > CLOSE + 1e-9)) fail(`racer ${who} is more than 3% off the player's bike`);
 /* The six riders: every one finishes, they lean into the turn they are riding, and no two ride alike. */
 for (const [name, track, set, spec] of [
   ["dirt", C.DIRT, C.EXTRAS, base],
