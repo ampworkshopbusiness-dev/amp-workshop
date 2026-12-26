@@ -1,0 +1,96 @@
+/**
+ * Racing friends: what the page and the room server say to each other. Shared by src/, functions/
+ * and rooms/, so there is one place that knows the limits. No chat: names, builds and positions only.
+ */
+export const ROOM_MAX = 5;
+export const ROOM_MAPS = ["city", "course", "drag", "mountain", "circuit"] as const;
+export type RoomMap = (typeof ROOM_MAPS)[number];
+
+/** Letters and digits nobody mixes up when reading a code out loud. */
+const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export const CODE = new RegExp(`^[${ALPHABET}]{6}$`);
+export const TAPE_ID = /^[a-z0-9]{16}$/;
+export function newCode(): string {
+  /* 248 is the last multiple of 31 in a byte, so every letter is as likely as the next. */
+  let out = "";
+  while (out.length < 6) for (const b of crypto.getRandomValues(new Uint8Array(12))) if (b < 248 && out.length < 6) out += ALPHABET[b % 31];
+  return out;
+}
+
+/** Positions sent a second, and seconds from Start to "go". */
+export const SEND_HZ = 10;
+export const COUNTDOWN = 3;
+
+export interface Setup {
+  map: RoomMap;
+  /** Lap races. */
+  laps: number;
+  /** Mountain level, drag distance. */
+  level: string;
+  distance: string;
+  /** Empty places filled with computer riders. */
+  bots: boolean;
+}
+export interface Player {
+  id: number;
+  name: string;
+  gear: number;
+  /** A build as it travels in a share link. */
+  build: string;
+  /** Seconds, once across the line. */
+  time: number | null;
+}
+export interface RoomState {
+  t: "room";
+  you: number;
+  host: number;
+  racing: boolean;
+  players: Player[];
+  setup: Setup;
+}
+/** x, y, z, heading, lean, nose up, speed, bars, race progress. */
+export const POSE = 9;
+export type Pose = number[];
+/** A computer rider: which bike, its time (0 until it finishes), then the pose. */
+export const BOT = POSE + 2;
+
+export type FromServer = RoomState | { t: "go" } | { t: "p"; i: number; p: Pose; b?: number[][] };
+
+const LIMIT = 1e6;
+const numbers = (v: unknown, n: number): v is number[] => Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < LIMIT);
+export const isPose = (v: unknown): v is Pose => numbers(v, POSE);
+export const areBots = (v: unknown): v is number[][] => Array.isArray(v) && v.length < ROOM_MAX && v.every((b) => numbers(b, BOT));
+
+export function cleanName(v: unknown): string {
+  const s = typeof v === "string" ? v.replace(/[^\p{L}\p{N} _.-]/gu, "").replace(/\s+/g, " ").trim() : "";
+  return [...s].slice(0, 20).join("") || "Rider";
+}
+export const cleanBuild = (v: unknown): string => (typeof v === "string" && /^[\w-]{0,900}$/.test(v) ? v : "");
+export const cleanGear = (v: unknown): number => (typeof v === "number" && v >= 0 && v < 20000 ? Math.round(v) : 0);
+const word = (v: unknown, or: string) => (typeof v === "string" && /^[a-z]{1,12}$/.test(v) ? v : or);
+export function cleanSetup(v: unknown): Setup | null {
+  const s = v as Partial<Setup> | null;
+  if (!s || !ROOM_MAPS.includes(s.map as RoomMap)) return null;
+  return { map: s.map as RoomMap, laps: [1, 2, 3, 5].includes(s.laps as number) ? (s.laps as number) : 1, level: word(s.level, "gap"), distance: word(s.distance, "quarter"), bots: s.bots === true };
+}
+
+/** A run sent to a friend: five whole numbers a step, the same as the ghost bike. */
+export interface Tape {
+  setup: Setup;
+  name: string;
+  gear: number;
+  build: string;
+  time: number;
+  /** Seconds between steps. */
+  step: number;
+  path: number[];
+}
+export const TAPE_STEPS = 4000;
+export function cleanTape(v: unknown): Tape | null {
+  const t = v as Partial<Tape> | null;
+  const setup = cleanSetup(t?.setup);
+  if (!t || !setup || typeof t.time !== "number" || !(t.time > 1 && t.time < 7200) || typeof t.step !== "number" || !(t.step >= 0.05 && t.step <= 3.2)) return null;
+  const p = t.path;
+  if (!Array.isArray(p) || p.length < 20 || p.length % 5 || p.length > TAPE_STEPS * 5 || !p.every((n) => Number.isInteger(n) && Math.abs(n) < 5e6)) return null;
+  return { setup, name: cleanName(t.name), gear: cleanGear(t.gear), build: cleanBuild(t.build), time: t.time, step: t.step, path: p };
+}

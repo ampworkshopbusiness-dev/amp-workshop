@@ -30,6 +30,9 @@ export interface BikeFleet {
   dispose(): void;
 }
 
+/** How far off a bike turns into its simple version, in meters. */
+const FAR_BIKE = 17;
+
 type Role = "body" | "steer" | "front" | "rear";
 /** Parts too small to see from the player's seat. */
 const SKIP = /bolt|nut$|pads|cable|connectors|mount|display|bulb|shunt/;
@@ -157,7 +160,44 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       if (idx) for (let i = 0; i < idx.count; i++) out.i.push(from + idx.getX(i));
       else for (let i = 0; i < pos.count; i++) out.i.push(from + i);
     };
-    const draw = (geo: THREE.BufferGeometry, mat: THREE.Material, role: Role) => {
+    /** The same corners joined up more simply: every one within `cell` meters of another shares its place. */
+    const simpler = (d: { p: number[]; i: number[] }, g: THREE.BufferGeometry, cell: number): THREE.BufferGeometry => {
+      const first = new Map<string, number>();
+      const to = new Uint32Array(d.p.length / 3);
+      for (let k = 0; k < to.length; k++) {
+        const key = `${Math.round(d.p[k * 3] / cell)},${Math.round(d.p[k * 3 + 1] / cell)},${Math.round(d.p[k * 3 + 2] / cell)}`;
+        const at = first.get(key);
+        if (at === undefined) first.set(key, (to[k] = k));
+        else to[k] = at;
+      }
+      const seen = new Set<string>();
+      const index: number[] = [];
+      for (let k = 0; k < d.i.length; k += 3) {
+        const [a, b, c] = [to[d.i[k]], to[d.i[k + 1]], to[d.i[k + 2]]];
+        if (a === b || b === c || a === c) continue;
+        const key = [a, b, c].sort((x, y) => x - y).join();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        index.push(a, b, c);
+      }
+      const far = new T.BufferGeometry();
+      for (const name of ["position", "normal", "color"]) far.setAttribute(name, g.getAttribute(name));
+      far.setIndex(index);
+      owned.push(far);
+      return far;
+    };
+    const eye = new T.Vector3();
+    /** From `FAR_BIKE` meters on, the simple version is drawn. Picked for the next frame as this one is drawn. */
+    const byDistance = (mesh: THREE.InstancedMesh, near: THREE.BufferGeometry, far: THREE.BufferGeometry) => {
+      mesh.onBeforeRender = (_r, _s, camera) => {
+        eye.setFromMatrixPosition(camera.matrixWorld);
+        const at = mesh.instanceMatrix.array;
+        let best = Infinity;
+        for (let k = 0; k < mesh.count; k++) best = Math.min(best, (at[k * 16 + 12] - eye.x) ** 2 + (at[k * 16 + 13] - eye.y) ** 2 + (at[k * 16 + 14] - eye.z) ** 2);
+        mesh.geometry = best > (mesh.geometry === far ? FAR_BIKE - 2 : FAR_BIKE) ** 2 ? far : near;
+      };
+    };
+    const draw = (geo: THREE.BufferGeometry, mat: THREE.Material, role: Role): THREE.InstancedMesh => {
       if (mat instanceof T.MeshLambertMaterial && !own.has(mat)) {
         own.set(mat, mat.color.clone());
         mat.color.multiplyScalar(shade);
@@ -168,6 +208,7 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       owned.push(mesh);
       root.add(mesh);
       draws[design].push({ mesh, role });
+      return mesh;
     };
     built.root.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -206,7 +247,7 @@ export function createBikeFleet(T: Three, parent: THREE.Object3D, bikes: FleetBi
       g.setAttribute("color", new T.Float32BufferAttribute(d.c, 3));
       g.setIndex(d.i);
       owned.push(g);
-      draw(g, skin, role);
+      byDistance(draw(g, skin, role), g, simpler(d, g, 0.034));
     }
   };
 

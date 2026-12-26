@@ -25,6 +25,11 @@ export interface KV {
 
 export interface Env {
   AMP_DEV: KV;
+  /** Live rooms for racing friends, held by the Worker in rooms/. Missing means rooms answer 503. */
+  ROOMS?: {
+    idFromName(name: string): unknown;
+    get(id: unknown): { fetch(input: Request | string, init?: { method: string; body: string }): Promise<Response> };
+  };
   /**
    * Set with `wrangler pages secret put DEV_TOKEN`. Never shipped in the bundle.
    *

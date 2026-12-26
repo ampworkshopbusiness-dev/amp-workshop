@@ -95,6 +95,7 @@ export const RIDERS: Rider[] = [
 export const RIVALS = 4;
 /** How much quicker the boss is than the rider it is drawn from. */
 export const BOSS_PACE = 1.05;
+export const SLOTS = [0, 2.4, -2.4, 4.7, -4.7];
 /** Places on the grid, all level with the rider. Drawn at random each race. */
 const GRID: [number, number][] = [[-3, 2.4], [-3, -2.4], [-3, 4.7], [-3, -4.7]];
 
@@ -110,13 +111,14 @@ const shuffled = <V,>(list: V[], random: () => number): V[] => {
 };
 
 /** A fresh field: four of the six riders, each with their own mistakes waiting for them. The boss races alone. */
-export function createRivals(random: () => number = Math.random, laps = 1, track: Track = DIRT, boss = false): Rival[] {
+export function createRivals(random: () => number = Math.random, laps = 1, track: Track = DIRT, boss = false, friends = 0): Rival[] {
   const { LAP, heightOn } = track;
   const mod = (s: number) => ((s % LAP) + LAP) % LAP;
   /* The boss lines up right beside you. */
-  const grid = boss ? GRID : shuffled(GRID, random);
+  /* Friends take the first places on the grid, and computer riders the ones left over. */
+  const grid = boss ? GRID : friends ? GRID.slice(friends) : shuffled(GRID, random);
   const each = <V,>(make: (lap: number) => V[]) => Array.from({ length: laps }, (_, k) => make(k)).flat();
-  return shuffled(RIDERS.map((_, i) => i), random).slice(0, boss ? 1 : RIVALS).map((who, i) => {
+  return shuffled(RIDERS.map((_, i) => i), random).slice(0, boss ? 1 : RIVALS - friends).map((who, i) => {
     const me = RIDERS[who];
     const chief = boss && i === 0;
     return {
