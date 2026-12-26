@@ -152,7 +152,7 @@ import { prizesAt, rollPrize, type Prize } from "../lib/junk";
 import { BAG, raceChances, type Laps } from "../config/junkyard";
 import { LapSelect, readLaps } from "./course/LapSelect";
 import { LAP_CHOICES } from "../config/junkyard";
-import { autoDetail, createDetail, isLow, keepDetail, readDetail, type DetailMode } from "./detail";
+import { FPS_LIMITS, autoDetail, createDetail, createPacer, isLow, keepDetail, keepFpsLimit, readDetail, readFpsLimit, type DetailMode } from "./detail";
 import { addStat, localStats, noteStats, syncStats } from "../lib/rideStats";
 import { ExpGain } from "../components/ui/PlayerHub";
 import { extraRollChance, racerPace } from "../config/progress";
@@ -656,6 +656,9 @@ function Ride({
     }
   });
   const fpsRef = useRef<HTMLElement | null>(null);
+  const [fpsLimit, setFpsLimit] = useState(readFpsLimit);
+  const fpsLimitRef = useRef(fpsLimit);
+  fpsLimitRef.current = fpsLimit;
   const [detail, setDetail] = useState<DetailMode>(readDetail);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [crash, setCrash] = useState<string | null>(null);
@@ -2872,8 +2875,10 @@ function Ride({
       let faultAt = -9e9;
       /** While the opening picture is still up. */
       let opening = false;
+      const onTime = createPacer();
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
+        if (!onTime(now, fpsLimitRef.current)) return;
         try {
           frame(now);
         } catch (e) {
@@ -2896,7 +2901,9 @@ function Ride({
         }
         const real = Math.min(0.05, Math.max(0, (now - last) / 1000));
         slowFor = Math.max(0, slowFor - real);
-        lateFor = real > 0.024 ? lateFor + real : Math.max(0, lateFor - real * 2);
+        /* Slow against what was asked for: a 30 limit is not a struggling machine. */
+        const late = Math.max(0.024, fpsLimitRef.current ? 1.4 / fpsLimitRef.current : 0);
+        lateFor = real > late ? lateFor + real : Math.max(0, lateFor - real * 2);
         if (lateFor > 0.9 && sharp > 0.75 && !testing) {
           lateFor = 0;
           /* First the picture softens a step, then shadows go, then it softens the rest of the way. */
@@ -4815,6 +4822,24 @@ function Ride({
                   <option value="high">{words.options.detailHigh}</option>
                 </select>
               </label>
+              <label className="ride-select-row">
+                <span>{words.options.fpsLimit}</span>
+                <select
+                  className="ride-select"
+                  value={fpsLimit}
+                  onChange={(e) => {
+                    keepFpsLimit(Number(e.target.value));
+                    setFpsLimit(Number(e.target.value));
+                  }}
+                >
+                  {FPS_LIMITS.map((n) => (
+                    <option key={n} value={n}>
+                      {n ? `${n} FPS` : words.options.fpsNoLimit}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="ride-select-note">{words.options.fpsLimitNote}</p>
               <label className="ride-select-row">
                 <span>Time of day</span>
                 <select

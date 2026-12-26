@@ -20,6 +20,37 @@ export function keepDetail(mode: DetailMode): void {
     /* Private mode: it lasts for this ride. */
   }
 }
+/** The most pictures a second the ride draws. 0 is no limit: as many as the screen shows. */
+export const FPS_LIMITS = [30, 60, 0] as const;
+const FPS_KEY = "amp.ride.fpsLimit";
+export function readFpsLimit(): number {
+  try {
+    const v = Number(localStorage.getItem(FPS_KEY));
+    return FPS_LIMITS.some((n) => n === v) ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+export function keepFpsLimit(limit: number): void {
+  try {
+    localStorage.setItem(FPS_KEY, String(limit));
+  } catch {
+    /* Private mode: it lasts for this ride. */
+  }
+}
+/**
+ * Says when the next picture is due. A screen's own beat wobbles a little, so one that comes 2 ms
+ * early still counts, or a 60 limit on a 60 Hz screen would drop every other picture.
+ */
+export function createPacer(): (now: number, limit: number) => boolean {
+  let due = 0;
+  return (now, limit) => {
+    if (!limit) return true;
+    if (now < due - 2) return false;
+    due = Math.max(due + 1000 / limit, now + 500 / limit);
+    return true;
+  };
+}
 export function autoDetail(): "low" | "high" {
   const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
   return matchMedia("(pointer: coarse)").matches || memory < 4 || (navigator.hardwareConcurrency || 8) < 4 ? "low" : "high";

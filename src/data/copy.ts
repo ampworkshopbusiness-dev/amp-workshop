@@ -633,7 +633,7 @@ export const copy = {
       unavailable: "Sign-in can't be reached right now, so the dirt race is closed. Every other map is open.",
       backCta: "Back to the build",
       mapsCta: "Change map",
-      options: { ride: "Camera and brakes", world: "World", weather: "Weather", rain: "Rain (harder)", clear: "Dry", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, detailLow: "Low", detailHigh: "High", detailNote: "Used the next time a map loads." },
+      options: { ride: "Camera and brakes", world: "World", weather: "Weather", rain: "Rain (harder)", clear: "Dry", fpsLimit: "FPS limit", fpsNoLimit: "No limit", fpsLimitNote: "A limit saves battery and heat. To run faster, set Detail to low.", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, detailLow: "Low", detailHigh: "High", detailNote: "Used the next time a map loads." },
       /** The opening screen for each map, and the steps under its bar. */
       opening: {
         city: { title: "Neon city", body: "Rain on the road and the whole city awake. Go find something to do." },
