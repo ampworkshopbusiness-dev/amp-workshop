@@ -998,13 +998,6 @@
 .ride-details summary::-webkit-details-marker { display: none; }
 .ride-details summary:focus-visible { outline: 3px solid var(--accent-hi, #93c5fd); outline-offset: 2px; }
 .ride-root .ride-obj-head { letter-spacing: 0; text-transform: none; font-size: calc(13px * var(--text-scale)); font-weight: 600; color: #a9b7c7; }
-/* One toolbar instead of four loose boxes. */
-.ride-root .ride-actions { flex-wrap: nowrap; gap: 0; border-radius: 12px; overflow: hidden; background: rgba(8, 11, 16, 0.78); }
-.ride-root .ride-actions .ride-btn { position: relative; border: 0; border-radius: 0; background: none; }
-.ride-root .ride-actions .ride-btn + .ride-btn { box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.12); }
-.ride-root .ride-actions .ride-btn:hover,
-.ride-root .ride-actions .ride-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.12); }
-.ride-root .ride-actions .ride-btn:focus-visible { outline-offset: -3px; }
 .ride-dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent, #60a5fa); vertical-align: middle; }
 /* The speed is the one big thing on the screen. */
 .ride-root .ride-speed { flex-wrap: wrap; justify-content: center; gap: 0 6px; padding: 0; border: 0; background: none; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9); }
@@ -1019,8 +1012,6 @@
 }
 @media (max-width: 560px) {
   .ride-root .ride-hud { flex-direction: column-reverse; }
-  .ride-root .ride-actions { justify-content: stretch; }
-  .ride-root .ride-actions .ride-btn { flex: 1 1 0; padding: 0 6px; }
   .ride-root .ride-hud-left { max-width: none; }
   .ride-root :is(.ride-card, .ride-objectives) { width: min(230px, 66vw); }
 }
@@ -1068,7 +1059,6 @@
   .ride-job { left: 14px; right: 14px; max-width: none; }
   .ride-root:has(.ride-job) .ride-objectives { margin-top: 158px; }
 }
-.ride-root .ride-actions .ride-btn-go { background: var(--accent, #60a5fa); color: var(--on-accent, #05070a); }
 
 /* Battery left, with the recharge beside it. Sits above the speed. */
 .ride-charge { position: absolute; left: 50%; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 104px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; z-index: 6; color: #eafff2; font-variant-numeric: tabular-nums; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); white-space: nowrap; }

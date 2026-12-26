@@ -120,7 +120,9 @@ import { racers } from "../data/racers";
 import { createTape, fetchTape, hearGo, join, leave, linkFor, liveNow, others, tapeAt, tellDone, tellPose, useLive } from "./live";
 import { createBeacon, createRiders, type Shown } from "./riders";
 import { ChallengeButton, LivePanel, RoomList } from "./LivePanel";
-import { STREET, STREET_START, newSprint, sprintAt, stepSprint, type Sprint } from "./city/sprint";
+import { RideMode, RideTool } from "./RideBar";
+import { STREET, STREET_START, newSprint, sprintAt, stepSprint, streetWay, type Sprint } from "./city/sprint";
+import { createWayArrow } from "./city/wayArrow";
 import { PACK, newPack, stepPack, type PackRider } from "./mountain/pack";
 import { spanOf } from "./mountain/layout";
 import { SLOTS, createRivals, noteRival, playerSpot, readRival, rivalPose, stepRivals } from "./course/rivals";
@@ -2422,10 +2424,10 @@ function Ride({
       /* ---------------- racing friends, a run they sent, and riders on the mountain */
       const riders = createRiders(T, scene);
       const fine = createDetail(T, scene, phone);
-      const moves = (o: import("three").Object3D) => o === bikeRoot || o === riders.root;
+      const moves = (o: import("three").Object3D) => o === bikeRoot || o === riders.root || o === wayArrow?.root;
       let fineAt = 0;
       let scanAt = 0;
-      disposeRiders = () => (fine.dispose(), riders.dispose());
+      disposeRiders = () => (fine.dispose(), riders.dispose(), wayArrow?.dispose());
       riders.dim(appliedDay ? 1 : AFTER_DARK);
       dimRiders = riders.dim;
       const tape = createTape();
@@ -2433,6 +2435,7 @@ function Ride({
       let packClock = 0;
       let sprint: Sprint | null = null;
       const beacon = inTown ? createBeacon(T, scene) : null;
+      const wayArrow = inTown ? createWayArrow(T, scene) : null;
       /** Three, two, one on maps that have no countdown of their own. */
       let hold = 0;
       let holdShown = 0;
@@ -2465,6 +2468,11 @@ function Ride({
           showToast(`${pack.length}${words.mountain.packHere}${Math.min(...gears).toLocaleString("en-US")}${words.mountain.packTo}${Math.max(...gears).toLocaleString("en-US")}.`);
         }
       };
+      /** Turns the street race arrow, or puts it away when no race is on. */
+      const pointWay = (dt: number) => {
+        const on = sprint !== null && sprint.phase !== "done";
+        wayArrow?.set(on && sprint ? streetWay(sprint, state.x, state.z, Math.abs(state.speedMps)) : null, { x: state.x, y: vert.y, z: state.z, yaw: state.yaw }, dt);
+      };
       const startStreet = () => {
         sprint = newSprint();
         const side = SLOTS[friendlyRef.current === "room" ? mySlot() : 0];
@@ -2472,12 +2480,13 @@ function Ride({
         testHold = 0;
         countShown = 0;
         setStreet(0);
-        beacon?.set(STREET[0], STREET[1], world.heightAt(...STREET[0]));
+        beacon?.set(STREET[0], undefined, world.heightAt(...STREET[0]));
         if (clockRef.current) clockRef.current.textContent = clockOf(0);
       };
       const endStreet = () => {
         sprint = null;
         beacon?.set(null);
+        pointWay(0);
         setStreet(null);
         setLiveCount(0);
       };
@@ -2668,9 +2677,10 @@ function Ride({
         } else if (event === "gate") {
           audio.chime();
           setStreet(sprint.next);
-          beacon?.set(STREET[sprint.next], STREET[sprint.next + 1], world.heightAt(...STREET[sprint.next]));
+          beacon?.set(STREET[sprint.next], undefined, world.heightAt(...STREET[sprint.next]));
         } else if (event === "finish") {
           beacon?.set(null);
+          pointWay(0);
           setStreet(sprint.next);
           const time = sprint.time;
           const old = readNumber(STREET_KEY);
@@ -4199,6 +4209,7 @@ function Ride({
           host.dataset.orbit = orbitYaw.toFixed(2);
         }
 
+        pointWay(dt);
         if (speedRef.current) speedRef.current.textContent = String(Math.round(mphOf(s)));
 
         /* The trick in hand: how far, against the best so far, and what the next second pays. */
@@ -4687,75 +4698,63 @@ function Ride({
               ) : null}
             </div>
             <div className="ride-actions">
-              <button
-                type="button"
-                className="ride-btn"
-                onClick={togglePause}
-                aria-pressed={paused}
-                aria-label={paused ? "Resume ride" : "Pause ride"}
-              >
-                {paused ? "Resume" : "Pause"}
-              </button>
-              <button
-                type="button"
-                className="ride-btn"
-                onClick={() => {
-                  setSandboxOpen(false);
-                  setOptionsOpen((v) => !v);
-                }}
-                aria-expanded={optionsOpen}
-                aria-controls="ride-options"
-              >
-                Options{optionsDirty ? <i className="ride-dot" aria-label="changed" /> : null}
-              </button>
-              <button type="button" className="ride-btn" onClick={() => setFriendsOpen(true)}>
-                {liveWords.button}
-                {live.room ? <b className="live-count">{live.room.players.length}</b> : null}
-              </button>
-              {inTown ? (
-                <button type="button" className={`ride-btn${street === null ? " ride-btn-go" : ""}`} onClick={() => (street === null ? (streetRef.current = true) : (freeRef.current = true))}>
-                  {street === null ? words.street.cta : words.dragFree}
-                </button>
-              ) : null}
-              {isDrag ? (
-                <>
-                  <button type="button" className="ride-btn ride-btn-go" onClick={() => (restartRef.current = true)}>
-                    {words.dragCta}
-                  </button>
-                  {drag.phase === "count" || drag.phase === "run" ? (
-                    <button type="button" className="ride-btn" onClick={() => (freeRef.current = true)}>
-                      {words.dragFree}
-                    </button>
-                  ) : null}
-                </>
-              ) : null}
-              {isClimb ? (
-                <button type="button" className="ride-btn ride-btn-go" onClick={() => (restartRef.current = true)}>
-                  {words.restartCta}
-                </button>
-              ) : null}
-              {isCourse ? (
-                <button type="button" className="ride-btn" onClick={() => (restartRef.current = true)}>
-                  {words.restartCta}
-                </button>
-              ) : null}
-              {isRace || live.room ? null : (
-                <button
-                  type="button"
-                  className="ride-btn"
+              <div className="ride-modes">
+                {inTown ? (
+                  street === null ? (
+                    <RideMode icon="flag" lit onClick={() => (streetRef.current = true)}>
+                      {words.street.cta}
+                    </RideMode>
+                  ) : (
+                    <>
+                      <RideMode icon="again" lit onClick={() => (streetRef.current = true)}>
+                        {words.restartCta}
+                      </RideMode>
+                      <RideMode icon="road" onClick={() => (freeRef.current = true)}>
+                        {words.dragFree}
+                      </RideMode>
+                    </>
+                  )
+                ) : (
+                  <RideMode icon={isDrag && drag.phase === "free" ? "flag" : "again"} lit onClick={() => (restartRef.current = true)}>
+                    {isDrag && drag.phase === "free" ? words.dragCta : words.restartCta}
+                  </RideMode>
+                )}
+                {isDrag && (drag.phase === "count" || drag.phase === "run") ? (
+                  <RideMode icon="road" onClick={() => (freeRef.current = true)}>
+                    {words.dragFree}
+                  </RideMode>
+                ) : null}
+                {isRace || live.room ? null : (
+                  <RideMode
+                    icon="sliders"
+                    open={sandboxOpen}
+                    controls="ride-sandbox"
+                    dot={sandboxDirty}
+                    onClick={() => {
+                      setOptionsOpen(false);
+                      setSandboxOpen((v) => !v);
+                    }}
+                  >
+                    {words.bar.sandbox}
+                  </RideMode>
+                )}
+              </div>
+              <div className="ride-tools">
+                <RideTool icon="friends" label={liveWords.button} count={live.room?.players.length} onClick={() => setFriendsOpen(true)} />
+                <RideTool
+                  icon="gear"
+                  label={words.bar.options}
+                  open={optionsOpen}
+                  controls="ride-options"
+                  dot={optionsDirty}
                   onClick={() => {
-                    setOptionsOpen(false);
-                    setSandboxOpen((v) => !v);
+                    setSandboxOpen(false);
+                    setOptionsOpen((v) => !v);
                   }}
-                  aria-expanded={sandboxOpen}
-                  aria-controls="ride-sandbox"
-                >
-                  Sandbox{sandboxDirty ? <i className="ride-dot" aria-label="changed" /> : null}
-                </button>
-              )}
-              <button type="button" className="ride-btn ride-btn-exit" onClick={onExit}>
-                Exit ride
-              </button>
+                />
+                <RideTool icon={paused ? "play" : "pause"} label={paused ? words.bar.resume : words.bar.pause} pressed={paused} onClick={togglePause} />
+                <RideTool icon="exit" label={words.bar.exit} onClick={onExit} />
+              </div>
             </div>
           </div>
 

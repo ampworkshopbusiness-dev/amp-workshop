@@ -30,6 +30,29 @@ export function sprintAt(s: Sprint, x: number, z: number): number {
   const [gx, gz] = STREET[s.next];
   return done + Math.max(-20, legs[s.next] - Math.hypot(x - gx, z - gz));
 }
+/**
+ * Which way to ride right now, as a heading. It looks a little way down the route from the nearest
+ * point on this street, so it swings toward the next street before the corner arrives, and it points
+ * back to the route for anyone who has left it.
+ */
+export function streetWay(s: Sprint, x: number, z: number, mps = 20): number {
+  const from = (i: number) => (i ? STREET[i - 1] : [STREET_START.x, STREET_START.z]);
+  /** Meters down one street of the route, from its start. */
+  const along = (i: number) => {
+    const [[ax, az], [bx, bz]] = [from(i), STREET[i]];
+    return ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / legs[i];
+  };
+  let i = Math.min(s.next, STREET.length - 1);
+  /* A corner counts a little before it is reached. Until the bike is in the crossing it is still on the old street. */
+  if (i && along(i) < 6 && along(i - 1) > legs[i - 1] - 20 && along(i - 1) < legs[i - 1]) i--;
+  /* Faster riders are told sooner. */
+  let to = Math.min(legs[i], Math.max(0, along(i))) + Math.min(25, 12 + mps * 0.45);
+  while (to > legs[i] && i < STREET.length - 1) to -= legs[i++];
+  /* Past the last corner it carries on straight through the finish. */
+  const [[ax, az], [bx, bz]] = [from(i), STREET[i]];
+  const k = to / legs[i];
+  return Math.atan2(ax + (bx - ax) * k - x, z - (az + (bz - az) * k));
+}
 export function stepSprint(s: Sprint, x: number, z: number, dt: number): "go" | "gate" | "finish" | null {
   if (s.phase === "count") {
     s.count -= dt;

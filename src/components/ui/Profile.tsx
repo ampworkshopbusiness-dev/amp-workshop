@@ -294,10 +294,10 @@ export function ProfileCard({ p }: { p: RiderProfile }) {
  * A name on a board, with the badges that rider wears. Pointing at it, tabbing to it or tapping it
  * opens their card. The card is a popover, so no scrolling box or full-screen game can cut it off.
  */
-export function RiderName({ p }: { p: RiderProfile }) {
+export function RiderName({ p, card = p }: { p: RiderProfile; /** The card to open, when it says more than the row does. */ card?: RiderProfile }) {
   return (
     <span className="rider">
-      <CardSpot p={p} className="rider-name">
+      <CardSpot p={card} className="rider-name">
         <span>{p.name}</span>
         <i className="rider-level" data-band={levelBand(p.level)} style={{ "--tier": BAND_COLORS[levelBand(p.level)] } as CSSProperties}>
           {p.level}
