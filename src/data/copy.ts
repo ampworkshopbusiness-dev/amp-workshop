@@ -996,6 +996,7 @@ export const copy = {
       rideBody: "Pick a map. Your saved bike loads with it.",
       look: "Live 3D view. Drag sideways to look around.",
       rideCta: "Ride now",
+      friendsCta: "Multiplayer",
       savedTitle: "Saved builds",
     },
     builder: {
@@ -1657,6 +1658,8 @@ export const copy = {
         rigLabel:
           "Side view of the build: the wheel is the tire you picked, the pack is the battery, the motor carries the motor finish, the controller sits under the seat, and the fork carries the travel you picked.",
         garage: {
+          bikeLoading: "Loading…",
+          bikeFailed: "The bike didn't load. Refresh the page to try again.",
           steps: { loosen: "Loosening", remove: "Removing", scan: "Scanning", fit: "Fitting", lock: "Locked in" },
           parts: {
             motor: "Motor",

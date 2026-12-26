@@ -13,7 +13,7 @@ import { useSeo } from "../lib/useSeo";
 import { LoadingScreen } from "../ride/LoadingScreen";
 import { PlayerHub } from "../components/ui/PlayerHub";
 import { MapBanner } from "../ride/MapBanner";
-import type { RideMap } from "../ride/MapPicker";
+import type { RideHow, RideMap } from "../ride/MapPicker";
 import "../styles/garage.css";
 
 const RideYourSetup = lazy(() => import("../ride/RideYourSetup"));
@@ -40,7 +40,7 @@ function Doors() {
   const d = copy.labs.doors;
   const saved = useSavedBuild();
   const slots = useSavedBuildSlots();
-  const [riding, setRiding] = useState<{ choices: BuildChoices; map?: RideMap; boss?: boolean } | null>(null);
+  const [riding, setRiding] = useState<{ choices: BuildChoices; map?: RideMap; how?: RideHow } | null>(null);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const fromMap = (useLocation().state as { fromMap?: boolean } | null)?.fromMap === true;
@@ -67,7 +67,7 @@ function Doors() {
           <h2 className="t-h2">{d.rideTitle}</h2>
           <p>{d.rideBody}</p>
         </header>
-        <MapBanner live={saved.choices} hold={riding !== null} onRide={(id, boss) => setRiding({ choices: saved.choices, map: id, boss })} />
+        <MapBanner live={saved.choices} hold={riding !== null} onRide={(id, how) => setRiding({ choices: saved.choices, map: id, how })} />
         {slots.length ? (
           <ul aria-label={d.savedTitle}>
             {slots.map((s) => (
@@ -95,7 +95,7 @@ function Doors() {
       </div>
       {riding ? (
         <Suspense fallback={<div className="ride-black">{riding.map && riding.map !== "course" ? <LoadingScreen map={riding.map} stage={0} ready={false} /> : null}</div>}>
-          <RideYourSetup choices={riding.choices} start={riding.map} boss={riding.boss} onExit={leave} />
+          <RideYourSetup choices={riding.choices} start={riding.map} how={riding.how} onExit={leave} />
         </Suspense>
       ) : null}
     </div>

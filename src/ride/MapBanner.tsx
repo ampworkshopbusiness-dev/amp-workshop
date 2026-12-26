@@ -8,7 +8,7 @@ import { STILL, warmStill } from "./LoadingScreen";
 import { racerPace } from "../config/progress";
 import { gearScore } from "../lib/gear";
 import { walletNow } from "../lib/wallet";
-import type { RideMap } from "./MapPicker";
+import type { RideHow, RideMap } from "./MapPicker";
 import { BOSS_PACE, RIDERS, bossRider } from "./course/rivals";
 
 /** How much skill each map takes, 1 to 5. */
@@ -30,7 +30,7 @@ const MAPS: { id: RideMap; title: string; body: string; sky: string; hue: string
  * tabs into it, and stops for good once they pick a map themselves. `live` puts the moving 3D scene
  * on top of the still, and only ever for the map on show. `locked` replaces the ride button.
  */
-export function MapBanner({ onRide, live, hold = false, first, locked }: { onRide: (id: RideMap, boss?: boolean) => void; live?: BuildChoices; hold?: boolean; first?: RideMap; locked?: (id: RideMap) => ReactNode }) {
+export function MapBanner({ onRide, live, hold = false, first, locked }: { onRide: (id: RideMap, how?: RideHow) => void; live?: BuildChoices; hold?: boolean; first?: RideMap; locked?: (id: RideMap) => ReactNode }) {
   const [at, setAt] = useState(() => Math.max(0, MAPS.findIndex((m) => m.id === first)));
   const [turning, setTurning] = useState(() => !first && !prefersStill());
   const [inView, setInView] = useState(true);
@@ -57,8 +57,8 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
     setTurning(false);
     go(to);
   };
-  const ride = (withBoss = false) => {
-    if (!lock) onRide(map.id, withBoss);
+  const ride = (how?: RideHow) => {
+    if (!lock) onRide(map.id, how);
   };
 
   return (
@@ -114,11 +114,16 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
             <i>{"★".repeat(5 - STARS[map.id])}</i>
           </p>
           <p className={map.id === "city" ? "mapb-sky is-wet" : "mapb-sky"}>{map.sky}</p>
-          {boss?.map === map.id ? <BossCard day={boss} onGo={lock ? undefined : () => ride(true)} /> : null}
+          {boss?.map === map.id ? <BossCard day={boss} onGo={lock ? undefined : () => ride("boss")} /> : null}
           {lock ?? (
-            <button type="button" className="mapb-go" onClick={() => ride()}>
-              {copy.labs.doors.rideCta}
-            </button>
+            <div className="mapb-ways">
+              <button type="button" className="mapb-go" onClick={() => ride()}>
+                {copy.labs.doors.rideCta}
+              </button>
+              <button type="button" className="mapb-go mapb-friends" onClick={() => ride("friends")}>
+                {copy.labs.doors.friendsCta}
+              </button>
+            </div>
           )}
         </div>
         <div className="mapb-ctl">

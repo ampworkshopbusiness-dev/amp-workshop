@@ -99,7 +99,7 @@ import { createMinimap, type Blip } from "./minimap";
 import { levelBest, noteTry, type LevelBest } from "./mountain/best";
 import { HALF_WIDTH as ROAD_EDGE, HUG, LANE, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, roadShare, slipsOf, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
 import type { MountainWorld } from "./mountain/world";
-import { MapPicker, type RideMap } from "./MapPicker";
+import { MapPicker, type RideHow, type RideMap } from "./MapPicker";
 import { Drawer } from "../components/ui/Drawer";
 import { Board } from "./course/Board";
 import { bestLap, clockOf, keepBest } from "./course/best";
@@ -453,25 +453,27 @@ type Friendly = "room" | "vs" | null;
 /** `start` skips the map picker. The race still stops there when nobody is signed in. */
 const FEET_PER_M = 3.28084;
 
-export default function RideYourSetup({ choices, onExit, start, boss = false }: { choices: BuildChoices; onExit: () => void; start?: RideMap; boss?: boolean }) {
+export default function RideYourSetup({ choices, onExit, start, how }: { choices: BuildChoices; onExit: () => void; start?: RideMap; how?: RideHow }) {
   const [map, setMap] = useState<RideMap | null>(start && start !== "course" ? start : null);
   const [auto, setAuto] = useState(start === "course");
-  /* The boss card on the map banner asks for the boss race by name. */
-  const [bossAsk, setBossAsk] = useState(boss);
-  if (!map) return <MapPicker auto={auto} onPick={(m, b) => (setAuto(false), setBossAsk(auto ? bossAsk : !!b), setMap(m))} onExit={onExit} />;
-  return <Ride key={map} map={map} choices={choices} startBoss={bossAsk} onExit={onExit} onMaps={() => (setBossAsk(false), setMap(null))} />;
+  /* The map banner can ask for the boss race, or for friends. */
+  const [ask, setAsk] = useState(how);
+  if (!map) return <MapPicker auto={auto} onPick={(m, h) => (setAuto(false), setAsk(auto ? ask : h), setMap(m))} onExit={onExit} />;
+  return <Ride key={map} map={map} choices={choices} startBoss={ask === "boss"} startFriends={ask === "friends"} onExit={onExit} onMaps={() => (setAsk(undefined), setMap(null))} />;
 }
 
 function Ride({
   map,
   choices,
   startBoss,
+  startFriends,
   onExit,
   onMaps,
 }: {
   map: RideMap;
   choices: BuildChoices;
   startBoss: boolean;
+  startFriends: boolean;
   onExit: () => void;
   onMaps: () => void;
 }) {
@@ -531,7 +533,7 @@ function Ride({
   const live = useLive();
   const mine = useMyProfile();
   const liveWords = words.live;
-  const [friendsOpen, setFriendsOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(startFriends);
   const [link] = useState(() => linkFor(map));
   const [vs, setVs] = useState<Tape | null>(null);
   const vsRef = useRef<Tape | null>(null);
@@ -4421,7 +4423,8 @@ function Ride({
       /* The opening picture stays up until the ride looks finished behind it: every bike built, every
          material ready, and a few whole frames drawn with their shadows. The clock starts after that. */
       const within = (p: Promise<unknown>, ms: number) => Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
-      await within(Promise.all([built.ready, world.ready, rivalMeshes?.ready, ghost?.ready, foeBike?.ready]), 15000);
+      /* Your own bike is worth a longer wait on a slow connection than the rest of the scenery. */
+      await Promise.all([within(built.ready, 60000), within(Promise.all([world.ready, rivalMeshes?.ready, ghost?.ready, foeBike?.ready]), 15000)]);
       if (disposed) return;
       setStage(3);
       await breathe();

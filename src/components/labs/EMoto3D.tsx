@@ -227,6 +227,7 @@ function mount(
   handleRef: { current: Handle | null },
   hoverRef: { current: (part: EMotoPart | null) => void },
   onSwap: { current: (s: SwapNews | null) => void },
+  onLoad: (ok: boolean) => void,
 ): () => void {
   const high = quality === "high";
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2.5 : 1.5));
@@ -671,6 +672,10 @@ function mount(
     fit = (h / free) * Math.max(1, 1.5 / (Math.max(80, w - l - r) / free));
     camera.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h);
     camera.updateProjectionMatrix();
+    /* The loading outline was drawn from this same spot, 2.85 m back, so it sits where the bike will. */
+    stage.style.setProperty("--shape-x", `${(w + l - r) / 2}px`);
+    stage.style.setProperty("--shape-y", `${(h + t - b) / 2}px`);
+    stage.style.setProperty("--shape-h", `${(h * 2.85) / (baseRadius * fit)}px`);
     paint();
   };
 
@@ -801,9 +806,10 @@ function mount(
     const kind = job?.kind ?? swapKind(choicesNow, choices);
     if (!kind) return;
     const made = assemble(choices);
-    made.built.root.visible = false;
     await made.built.ready;
-    if (mine !== ticket || dead) return scrapBike(made);
+    made.built.root.visible = false;
+    if (mine !== ticket || dead || !made.built.isReal()) return scrapBike(made);
+    onLoad(true);
     const worn = mods;
     if (modsNext) mods = modsNext;
     dress(made.built);
@@ -1061,7 +1067,13 @@ function mount(
 
   applyMods();
   goTo(heldShot(), true);
-  void machine.built.ready.then(() => !dead && paint());
+  const first = machine.built;
+  void first.ready.then(() => {
+    if (dead) return;
+    if (!first.isReal()) first.root.visible = false;
+    onLoad(first.isReal());
+    paint();
+  });
   const dropStudio = addStudio(T, renderer, scene, 0.6, () => paint());
 
   resize();
@@ -1223,6 +1235,8 @@ export function EMoto3D({
   const [fallback, setFallback] = useState(false);
   const [hovered, setHovered] = useState<EMotoPart | null>(null);
 
+  /** The bike itself: on its way, on show, or not coming. */
+  const [load, setLoad] = useState<"loading" | "ready" | "failed">("loading");
   const brakeRef = useRef(clamp(Number(brake) || 0, 0, 100));
   highlightRef.current = highlight;
   spinRef.current = clamp(Number(spin) || 0, 0, 100);
@@ -1247,6 +1261,7 @@ export function EMoto3D({
 
     let cancelled = false;
     let cleanup: (() => void) | null = null;
+    setLoad("loading");
 
     void (async () => {
       let T: Three;
@@ -1288,6 +1303,7 @@ export function EMoto3D({
           handleRef,
           hoverBridgeRef,
           swapRef,
+          (ok) => !cancelled && setLoad(ok ? "ready" : "failed"),
         );
         shownKey.current = buildKeyRef.current;
       } catch {
@@ -1375,6 +1391,12 @@ export function EMoto3D({
               <i />
             </div>
             )}
+            {load === "ready" ? null : (
+              <div className="emoto3d-load" role="status" data-load={load}>
+                {view ? null : <i aria-hidden="true" />}
+                <p>{load === "failed" ? garageCopy.bikeFailed : garageCopy.bikeLoading}</p>
+              </div>
+            )}
             {swap ? (
               <div className="emoto3d-swap" role="status">
                 <span>{garageCopy.steps[swap.step]}</span>
@@ -1384,7 +1406,7 @@ export function EMoto3D({
               </div>
             ) : null}
             {children}
-            <span className="emoto3d-status" hidden={!!swap} aria-hidden="true">
+            <span className="emoto3d-status" hidden={!!swap || load !== "ready"} aria-hidden="true">
               {lit ? (
                 <b>{EMOTO_PART_LABELS[lit]}</b>
               ) : (

@@ -34,6 +34,8 @@ export interface Diorama {
   camera: THREE.PerspectiveCamera;
   /** Filmic color for rooms lit by lamps; the ride worlds are drawn as the ride draws them. */
   film: boolean;
+  /** Settles once everything worth seeing is in. The card stays blank until then. */
+  ready?: Promise<unknown>;
   /** `yaw` is how far the visitor has dragged the view round. Returns a fade, 0 to 1. */
   step(dt: number, time: number, yaw: number): number;
   dispose(): void;
@@ -76,6 +78,9 @@ function garage(T: Three, choices: BuildChoices): Diorama {
     scene,
     camera,
     film: true,
+    ready: bike.ready.then(() => {
+      bike.root.visible = bike.isReal();
+    }),
     step(dt, time, yaw) {
       const a = 0.72 + time * 0.11 - yaw;
       camera.position.set(Math.cos(a) * 3.15, 1.25 + Math.sin(time * 0.21) * 0.16, Math.sin(a) * 3.15);

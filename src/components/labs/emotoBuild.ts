@@ -91,6 +91,8 @@ export interface BuiltBike {
   /** Bends the rear fender down, radians. */
   setTail(bend: number, reach: number): void;
   setPeg(left: number): void;
+  /** Whether the real model arrived. False means only the drawn stand-in is there. */
+  isReal: () => boolean;
   /** Rear axle x in canonical units (negative). Ride uses this for its pivot offset. */
   rearAxleX: number;
   frontAxleX: number;
@@ -954,6 +956,8 @@ export function buildBikeModel(
   const points = frame.id === "dirt" ? chassisPoints(choices.chassisId) : { ...chassisPoints("mid"), rearX, frontX };
   let fits: { front: WheelFit; rear: WheelFit } | null = null;
   if (frame.id === "dirt") {
+    /* Nobody sees the drawn stand-in while the real bike is on its way. */
+    root.visible = false;
     onFrame(root);
     /* The bike sits on its wheels: small ones drop it, different ones tip it. */
     const [front, rear] = [wheelFit(plan.frontWheel ?? plan.wheel), wheelFit(plan.wheel)];
@@ -988,13 +992,16 @@ export function buildBikeModel(
         c.setBrake(...brakeValue);
       },
     }).catch(() => {
-      /* keep the procedural bike if the real asset cannot be attached */
+      /* `isReal` says so, and whoever asked for the bike decides what to show */
+    }).then(() => {
+      root.visible = true;
     });
   }
 
   const stemLine = new T.Vector3(...points.forkUp, 0).normalize();
   return {
     ready,
+    isReal: () => frame.id !== "dirt" || controls !== null,
     root,
     frontSteer,
     frontWheel,
