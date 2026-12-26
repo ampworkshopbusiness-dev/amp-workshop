@@ -13,17 +13,8 @@
  *   - NO exhaust pipe, NO combustion engine block, NO fuel tank: it is an e-moto
  *
  * The lab passes `highlight` (an explicitly selected part), `spin` (the
- * throttle grip, 0-100) and `brake` (brake lever input, 0-100). The Mods lab also
- * passes `mods` so each selected mod changes the model itself: weight
- * reduction removes stock removable
- * parts, cooling adds visible fans, aero adds wheel discs on both wheels.
- *
- * Aero + weight reduction rule: weight reduction removes the STOCK removable
- * parts (fork guards and tail tip, then shrouds, then fenders);
- * aero is a recessed disc insert on each side of both wheels, inside the rim and
- * inside the tyre width, clear of the brake rotor, sprocket, fork and swingarm (the
- * exact radii and offsets are measured with scripts/model/solve_aero_disc.py). Off
- * restores stock wheels.
+ * throttle grip, 0-100) and `brake` (brake lever input, 0-100). Mods and the tune
+ * travel inside `choices`, like any part (raceKit.ts draws the mods).
  *
  * `highlight` sends the camera to a part; nothing changes color. A new part in
  * `choices` is fitted on the bike that is already there (garage.ts). Hovering a part
@@ -37,14 +28,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "../../styles/emoto.css";
 import { COSMETIC_KEYS } from "../../data/cosmetics";
+import { spotOf, type BikeSpot } from "./bikeSpots";
 import type { BuildChoices } from "../../lib/buildModel";
 import { copy } from "../../data/copy";
 import { stepShock, suspensionFeel, type Shock, type SuspensionFeel } from "../../ride/rideModel";
 import { fx } from "../../lib/fx";
 import { addStudio } from "./glbParts";
 import { buildBikeModel, resolveBikeParts, type BikeMatFactory, type BuiltBike } from "./emotoBuild";
-import { framePoint, onFrame } from "./ultraBee";
-import { HOME, SWAP_STEPS, createGarage, shotOf, swapKind, type Shot, type SwapKind, type SwapStep } from "./garage";
+import { TUNE_STOCK } from "../../data/tunes";
+import { framePoint } from "./ultraBee";
+import { HOME, SWAP_STEPS, createGarage, shotOf, modChange, swapKind, type Shot, type SwapKind, type SwapStep } from "./garage";
 import { createGarageRoom } from "./garageRoom";
 import { swapLabel } from "./swapLabel";
 import {
@@ -63,29 +56,18 @@ import type * as THREE from "three";
 export type EMotoHighlight = "battery" | "motor" | "controller" | "frame" | "suspension" | "wheels" | null;
 export type EMotoPart = Exclude<EMotoHighlight, null>;
 
-export interface EMotoMods {
-  /** Weight reduction level value (0 = stock, 10 light, 20 medium, 30 extreme). */
-  weight: number;
-  /** Motor/controller cooling level value (0 = off, 30, 55, 80). */
-  cooling: number;
-  /** Aerodynamic mods level value (0 = stock, 15, 28, 40). */
-  aero: number;
-}
-
-/** Work shown on the bike that is not a new catalog part: a mod being fitted, or a setting. */
+/** A setting shown on the bike: nothing comes off, the place it is made gets scanned. */
 export interface EMotoJob {
   /** Goes up by one per job, so the same job can be shown twice. */
   n: number;
   kind: SwapKind;
-  /** True takes the part off and refits it; false only scans it where it sits. */
-  refit: boolean;
   title: string;
   detail: string;
 }
 
+/** A build with its mods and tune left out, to tell a new part from a new mod. */
+const PARTS_ONLY = ({ mods: _m, tune: _t, ...parts }: BuildChoices) => JSON.stringify(parts);
 const isHub = (c: BuildChoices) => resolveBikeParts(c).plan.kit.kind !== "mid";
-
-const NO_MODS: EMotoMods = { weight: 0, cooling: 0, aero: 0 };
 
 export const EMOTO_PART_LABELS: Record<EMotoPart, string> = {
   battery: "Battery pack",
@@ -106,9 +88,7 @@ export interface EMoto3DProps {
   compact?: boolean;
   label?: string;
   className?: string;
-  /** Mods and Safety state: each enabled mod visibly changes the model. */
-  mods?: Partial<EMotoMods>;
-  /** Latest mod or setting to act out. */
+  /** Latest setting to act out. */
   job?: EMotoJob;
   /** Stand the bike in the 3D garage instead of on a plain backdrop. */
   room?: boolean;
@@ -118,6 +98,8 @@ export interface EMoto3DProps {
   view?: Shot | null;
   /** Markers over the bike: any child with `data-at="x,y,z"` follows that point. */
   children?: ReactNode;
+  /** Called when a piece is double-tapped or held, with the setting that changes it. */
+  onSpot?: (spot: BikeSpot) => void;
   /** Called when the pointer enters or leaves a 3D part (hover highlight). */
   onPartHover?: (part: EMotoPart | null) => void;
   /** Called once a part swap has finished and the camera is on its way home. */
@@ -201,12 +183,12 @@ interface SwapNews {
 
 interface Handle {
   setView(v: Shot | null): void;
-  work(job: EMotoJob, mods: Partial<EMotoMods>): void;
+  work(job: EMotoJob): void;
   setChoices(c: BuildChoices): void;
   setHighlight(h: EMotoHighlight): void;
   setSpin(v: number): void;
   setBrake(v: number): void;
-  setMods(m: Partial<EMotoMods>): void;
+  setSlack(mm: number): void;
   zoomBy(factor: number): void;
   resetView(): void;
   /** Push the bike down once and let it spring back. */
@@ -223,9 +205,10 @@ function mount(
   compact: boolean,
   room: boolean,
   scrollsPast: boolean,
-  initial: { view: Shot | null; highlight: EMotoHighlight; spin: number; brake: number; mods: EMotoMods; choices?: BuildChoices },
+  initial: { view: Shot | null; highlight: EMotoHighlight; spin: number; brake: number; choices?: BuildChoices },
   handleRef: { current: Handle | null },
   hoverRef: { current: (part: EMotoPart | null) => void },
+  spotRef: { current: ((spot: BikeSpot) => void) | undefined },
   onSwap: { current: (s: SwapNews | null) => void },
   onLoad: (ok: boolean) => void,
 ): () => void {
@@ -299,29 +282,6 @@ function mount(
     return m;
   };
 
-  /* Aero disc material: a glossier, darker blue so the discs read as added parts. */
-  const aeroMat = mk(0x2f4d70, "frame", { metalness: 0.55, roughness: 0.28, emissiveIntensity: 0.06 });
-  const fanMat = mk(0x1c232d, "motor", { metalness: 0.4, roughness: 0.55 });
-  /* Fan blades keep their own fixed finish on the fan assembly: theme accent and frame
-     paint never move onto a fan, and a fan never reads as part of the seat beside it. */
-  const fanBladeMat = mk(0x5b7184, "motor", { metalness: 0.35, roughness: 0.42 });
-
-  /* ---------------------------------------------------------------- helpers */
-  const box = (
-    w: number,
-    h: number,
-    d: number,
-    m: THREE.Material,
-    x: number,
-    y: number,
-    z: number,
-    parent: THREE.Object3D,
-  ) => {
-    const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), m);
-    mesh.position.set(x, y, z);
-    parent.add(mesh);
-    return mesh;
-  };
   const bike = new T.Group();
   scene.add(bike);
   const garageRoom = room ? createGarageRoom(T, scene, accentColor("accent")) : null;
@@ -356,131 +316,6 @@ function mount(
   let machine = assemble(initial.choices);
   let built = machine.built;
   built.setBrake(clamp(initial.brake, 0, 100) / 100);
-  /* The dirt frame swaps to the real Ultra Bee assembly (wheel centres sit at y=0.3175
-     with a 0.3175 m tyre radius); other frames keep the procedural dimensions. */
-  const realDirt = !!built.root.userData.realDirt;
-  const headMat = mkAccent("hi", "frame", { emissiveIntensity: 0.45 });
-
-  /* ---------------------------------------------------------------- cooling fans */
-  /* Each fan is bolted to the part it cools: a short ducted shroud sits against the casing and
-     two bracket arms tie the shroud to the part. Nothing floats and nothing sits on the battery lid. */
-  const fans = new T.Group();
-  fans.userData.part = "motor";
-  fans.visible = false;
-  bike.add(fans);
-  if (realDirt) onFrame(fans);
-  const fanBlades: THREE.Object3D[] = [];
-  const shroudMat = mk(0x2a323d, "motor", { metalness: 0.5, roughness: 0.45, side: T.DoubleSide });
-  const mountMat = mk(0x3a4452, "motor", { metalness: 0.55, roughness: 0.42 });
-  /** One side-mounted fan facing +Z (mirrored for the other side), with its own shroud and bracket. */
-  const addSideFan = (
-    cx: number,
-    cy: number,
-    z: number,
-    r: number,
-    gap: number,
-    parent: THREE.Group,
-    part: "motor" | "controller",
-  ) => {
-    const g = new T.Group();
-    g.userData.part = part;
-    g.position.set(cx, cy, z);
-    const side = z >= 0 ? 1 : -1;
-    if (side < 0) g.rotation.y = Math.PI;
-    const duct = Math.min(0.035, gap);
-    const shroud = new T.Mesh(new T.CylinderGeometry(r + 0.012, r + 0.016, duct, 20, 1, true), shroudMat);
-    shroud.rotation.x = Math.PI / 2;
-    shroud.position.z = -duct / 2;
-    g.add(shroud);
-    const rim = new T.Mesh(new T.TorusGeometry(r + 0.01, 0.009, 6, 20), fanMat);
-    g.add(rim);
-    const hub = new T.Mesh(new T.CylinderGeometry(0.026, 0.026, 0.03, 10), fanMat);
-    hub.rotation.x = Math.PI / 2;
-    g.add(hub);
-    const blades = new T.Group();
-    blades.position.z = 0.004;
-    for (let i = 0; i < 5; i++) {
-      const b = new T.Mesh(new T.BoxGeometry(r - 0.022, 0.028, 0.008), fanBladeMat);
-      const half = (r - 0.022) / 2 + 0.02;
-      const a = (i / 5) * Math.PI * 2;
-      b.position.set(Math.cos(a) * half, Math.sin(a) * half, 0);
-      b.rotation.z = a + 0.45;
-      blades.add(b);
-    }
-    g.add(blades);
-    fanBlades.push(blades);
-    /* Bracket: two arms from the shroud back to the part casing, plus a strap across the duct. */
-    const armLen = Math.max(0.03, gap + 0.012);
-    for (const sy of [-1, 1]) {
-      box(0.022, 0.026, armLen, mountMat, 0, sy * (r + 0.006), -armLen / 2 - 0.004, g);
-    }
-    box(2 * (r + 0.02), 0.018, 0.012, mountMat, 0, r + 0.012, -duct * 0.6, g);
-    parent.add(g);
-  };
-  const motorX = realDirt ? -0.058 : -0.085;
-  const motorY = realDirt ? 0.393 : 0.45;
-  const ctrlX = realDirt ? -0.112 : 0.055;
-  const ctrlY = realDirt ? 0.755 : 0.905;
-  /* Two fans on the motor case, one on each side. */
-  addSideFan(motorX, motorY, realDirt ? 0.178 : 0.2, 0.1, 0.04, fans, "motor");
-  addSideFan(motorX, motorY, realDirt ? -0.178 : -0.2, 0.1, 0.04, fans, "motor");
-  /* One smaller fan on the controller case, on the side facing the default camera. */
-  addSideFan(ctrlX, ctrlY, realDirt ? 0.168 : 0.19, 0.066, 0.04, fans, "controller");
-
-  /* ---------------------------------------------------------------- aero wheel discs */
-  /* Aero is a disc insert on each side of both wheels, sized to sit inside the rim (inner
-     edge 0.234 m) and between the spokes and the brake disc: front |z| 0.040 (brake disc at
-     0.052), rear |z| 0.056 (brake disc at 0.074, sprocket at 0.079). */
-  const discT = 0.006;
-  const axleY = realDirt ? 0.3175 : built.wheelRadius;
-  const aeroDiscGroups: THREE.Group[] = [];
-  const makeDiscGeo = (rOut: number, rIn: number) => {
-    const shape = new T.Shape();
-    shape.absarc(0, 0, rOut, 0, Math.PI * 2, false);
-    if (rIn > 0.001) {
-      const hole = new T.Path();
-      hole.absarc(0, 0, rIn, 0, Math.PI * 2, true);
-      shape.holes.push(hole);
-    }
-    const geo = new T.ExtrudeGeometry(shape, { depth: discT, bevelEnabled: false, curveSegments: 36 });
-    geo.translate(0, 0, -discT / 2);
-    return geo;
-  };
-  /* The discs hang off the outer bike group, not the model root or the wheel pivots: the
-     shared GLB upgrade clears those when it swaps in, and a disc is round, so it reads the
-     same whether it turns with the wheel or sits on the axle. */
-  const addWheelDiscs = (wheelX: number, rOut: number, rIn: number, zCentre: number) => {
-    const g = new T.Group();
-    g.userData.part = "frame";
-    g.visible = false;
-    g.position.set(wheelX, axleY, 0);
-    g.userData.rear = wheelX < 0;
-    const discGeo = makeDiscGeo(rOut, rIn);
-    const ringGeo = new T.TorusGeometry(rOut * 0.86, 0.0035, 6, 36);
-    for (const side of [-1, 1]) {
-      /* Shape XY is already the wheel plane (X forward, Y up) and ExtrudeGeometry runs
-         along Z, so the plate needs no rotation: it faces out of the wheel side. */
-      const disc = new T.Mesh(discGeo, aeroMat);
-      disc.position.set(0, 0, side * zCentre);
-      disc.userData.part = "frame";
-      g.add(disc);
-      const ring = new T.Mesh(ringGeo, headMat);
-      ring.position.set(0, 0, side * (zCentre + discT / 2 + 0.002));
-      ring.userData.part = "frame";
-      g.add(ring);
-    }
-    bike.add(g);
-    aeroDiscGroups.push(g);
-  };
-  if (realDirt) {
-    addWheelDiscs(built.rearAxleX, 0.23, 0.045, 0.056);
-    addWheelDiscs(built.frontAxleX, 0.23, 0.045, 0.04);
-  } else {
-    const rOut = Math.min(0.19, built.wheelRadius * 0.6);
-    addWheelDiscs(built.rearAxleX, rOut, rOut * 0.3, 0.045);
-    addWheelDiscs(built.frontAxleX, rOut, rOut * 0.3, 0.035);
-  }
-
   /* A soft shadow under the wheels, so the bike stands on the garage floor. */
   const shade = document.createElement("canvas");
   shade.width = shade.height = 128;
@@ -506,7 +341,6 @@ function mount(
   type Highlight = EMotoHighlight;
   let hoverPart: Highlight = null;
   let choicesNow = resolveBikeParts(initial.choices).choices;
-  let mods: EMotoMods = { ...NO_MODS, ...initial.mods };
   let spinTarget = clamp(initial.spin, 0, 100);
   let spinCur = spinTarget / 100;
   let wheelAngle = -spinCur * 0.6;
@@ -544,37 +378,6 @@ function mount(
     hoverPart = part;
     hoverRef.current(part);
     stage.classList.toggle("is-hot", !!part);
-    if (still) paint();
-  };
-
-  /** Each enabled mod changes the model itself. */
-  const dress = (b: BuiltBike) => {
-    /* Weight reduction: only the removable bodywork groups step aside in stages - fork guards
-       (10), shrouds (20), fenders (30). Frame, motor, suspension,
-       swingarm, wheels, bars and controls are never in these groups and stay visible. */
-    const { fairLight, fairMedium, fairHeavy } = b;
-    fairLight.visible = !(mods.weight >= 10);
-    fairMedium.visible = !(mods.weight >= 20);
-    fairHeavy.visible = !(mods.weight >= 30);
-    for (const o of (fairLight.userData.follows as THREE.Object3D[] | undefined) ?? []) o.visible = fairLight.visible;
-  };
-  const applyMods = () => {
-    dress(built);
-    /* Cooling: fans appear at the motor / controller. */
-    fans.visible = mods.cooling > 0;
-    /* Aero: wheel discs on both wheels; bodywork stays stock. */
-    for (const g of aeroDiscGroups) {
-      g.visible = mods.aero > 0;
-      const fit = built.fits?.[g.userData.rear ? "rear" : "front"];
-      if (!fit) continue;
-      /* On the axle of the wheel it covers, inside that wheel's own rim. */
-      g.position.set(g.userData.rear ? built.rearAxleX : built.frontAxleX, fit.radius, 0);
-      g.scale.set(fit.rimInner / 0.236, fit.rimInner / 0.236, 1);
-    }
-    if (built.fits) {
-      fans.position.y = built.root.position.y;
-      fans.rotation.z = built.root.rotation.z;
-    }
     if (still) paint();
   };
 
@@ -730,10 +533,8 @@ function mount(
     /* Eased acceleration: the wheels take a moment to pick up and to coast down. */
     spinCur += (want - spinCur) * Math.min(1, dt * (grip.f + grip.r > 0.3 ? 7 : 2.8));
     stepBrakes(dt);
+    stepGlow(dt);
     wheelAngle -= spinCur * dt * 15;
-    if (fans.visible) {
-      for (const blades of fanBlades) blades.rotation.z += dt * (3 + spinCur * 24);
-    }
     const step = garage.busy() ? garage.step(dt, camera) : null;
     if (garage.traded()) adopt();
     if (swapping && step === null) finishSwap();
@@ -778,9 +579,7 @@ function mount(
     built = coming.built;
     coming = null;
     built.setBrake(Math.max(brakeNow, grip.f), Math.max(brakeNow, grip.r));
-    if (modsNext) mods = modsNext;
-    modsNext = null;
-    applyMods();
+    built.setSlack(slackNow);
     if (shotAfter) goTo(shotAfter);
   };
   const finishSwap = () => {
@@ -799,21 +598,18 @@ function mount(
     if (garage.traded()) adopt();
     finishSwap();
   };
-  const swapTo = async (raw: BuildChoices, job?: EMotoJob) => {
+  const swapTo = async (raw: BuildChoices) => {
     const choices = resolveBikeParts(raw).choices;
     const mine = ++ticket;
     settleNow();
-    const kind = job?.kind ?? swapKind(choicesNow, choices);
+    endGlow();
+    const kind = swapKind(choicesNow, choices);
     if (!kind) return;
     const made = assemble(choices);
     await made.built.ready;
     made.built.root.visible = false;
     if (mine !== ticket || dead || !made.built.isReal()) return scrapBike(made);
     onLoad(true);
-    const worn = mods;
-    if (modsNext) mods = modsNext;
-    dress(made.built);
-    mods = worn;
     const before = choicesNow;
     choicesNow = choices;
     coming = made;
@@ -826,28 +622,22 @@ function mount(
       paint();
       return;
     }
+    /* A mod on its own is named by the mod, not by the part it goes on. */
+    const mod = PARTS_ONLY(before) === PARTS_ONLY(choices) ? modChange(before, choices) : null;
     const [wasHub, nowHub] = [isHub(before), isHub(choices)];
     goTo(shotOf(kind, wasHub));
     shotAfter = kind === "motor" && wasHub !== nowHub ? shotOf(kind, nowHub) : null;
-    onSwap.current({ kind, choices, step: "loosen", title: job?.title ?? "", detail: job?.detail ?? "" });
+    onSwap.current({ kind, choices, step: "loosen", title: mod?.title ?? "", detail: mod?.detail ?? "" });
     garage.start(machine.built.root, made.built.root, kind, wasHub, nowHub, choices.lightId === "stock" || before.lightId === "stock", choices.wheelId !== before.wheelId || choices.frontWheelId !== before.frontWheelId);
     kick();
   };
-  let modsNext: EMotoMods | null = null;
   let view = initial.view;
   let lookAt: Highlight = initial.highlight;
   const heldShot = () => view ?? shotFor(lookAt);
-  const work = (job: EMotoJob, next: Partial<EMotoMods>) => {
+  const work = (job: EMotoJob) => {
     window.clearTimeout(timer);
-    if (job.refit) {
-      modsNext = { ...NO_MODS, ...next };
-      void swapTo(choicesNow, job);
-      return;
-    }
     ticket++;
     settleNow();
-    mods = { ...NO_MODS, ...next };
-    applyMods();
     if (still || !visible || document.hidden) return;
     dragged = false;
     swapping = true;
@@ -858,6 +648,7 @@ function mount(
     kick();
   };
   let brakeNow = clamp(initial.brake, 0, 100) / 100;
+  let slackNow = initial.choices?.tune?.slackMm ?? TUNE_STOCK.slackMm;
   let dragged = false;
   let dead = false;
 
@@ -882,13 +673,20 @@ function mount(
   const raycaster = new T.Raycaster();
   const ndc = new T.Vector2();
 
+  /** What the ray meets, nearest first. Hidden pieces, like wheel covers that are not fitted, do not count. */
+  const hitsOnBike = () =>
+    raycaster.intersectObject(bike, true).filter((hit) => {
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) if (!o.visible) return false;
+      return true;
+    });
+
   const pickPart = (clientX: number, clientY: number): EMotoPart | null => {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
     ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObject(bike, true);
+    const hits = hitsOnBike();
     for (const hit of hits) {
       let o: THREE.Object3D | null = hit.object;
       while (o) {
@@ -903,7 +701,7 @@ function mount(
   /** The brake under the pointer. Spokes and fork legs in front of a rotor do not block it. */
   const brakeAt = (clientX: number, clientY: number): "front" | "rear" | null => {
     if (swapping || !pickPart(clientX, clientY)) return null;
-    const hits = raycaster.intersectObject(bike, true);
+    const hits = hitsOnBike();
     for (const hit of hits) {
       if (hit.distance > hits[0].distance + 0.16) break;
       for (let o: THREE.Object3D | null = hit.object; o && o !== bike; o = o.parent) {
@@ -918,11 +716,107 @@ function mount(
   let gripAt = 0;
   const gripOf = (clientX: number, clientY: number): number | null => {
     if (!pickPart(clientX, clientY)) return null;
-    const hit = raycaster.intersectObject(bike, true)[0];
+    const hit = hitsOnBike()[0];
     return hit ? hit.point.x : null;
   };
 
+  const GLOW_S = 1.7;
+  /* ------------------------------------------- double-tap or hold to open a setting */
+  let glows: THREE.Mesh[] = [];
+  let glowLeft = 0;
+  let glowTimer = 0;
+  const glowMat = new T.MeshBasicMaterial({ color: 0x23e0ff, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const endGlow = () => {
+    for (const g of glows) g.removeFromParent();
+    glows = [];
+    glowLeft = 0;
+  };
+  /** Lights up every piece the same setting changes. */
+  const glowOn = (field: string) => {
+    endGlow();
+    const pieces: THREE.Mesh[] = [];
+    bike.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && !o.name.startsWith("ub_glow") && spotOf(o)?.field === field) pieces.push(o as THREE.Mesh);
+    });
+    for (const piece of pieces) {
+      const many = piece as THREE.InstancedMesh;
+      let g: THREE.Mesh;
+      if (many.isInstancedMesh) {
+        const copy = new T.InstancedMesh(many.geometry, glowMat, many.count);
+        copy.instanceMatrix = many.instanceMatrix;
+        copy.frustumCulled = false;
+        g = copy;
+      } else g = new T.Mesh(piece.geometry, glowMat);
+      g.raycast = () => {};
+      g.renderOrder = 3;
+      piece.add(g);
+      glows.push(g);
+    }
+    glowLeft = GLOW_S;
+    glowMat.opacity = 0.5;
+    if (!still) return;
+    window.clearTimeout(glowTimer);
+    glowTimer = window.setTimeout(() => (endGlow(), paint()), GLOW_S * 1000);
+  };
+  const stepGlow = (dt: number) => {
+    if (!glows.length) return;
+    glowLeft -= dt;
+    if (glowLeft <= 0) return endGlow();
+    /* Three soft pulses. */
+    glowMat.opacity = 0.62 * Math.sin((1 - glowLeft / GLOW_S) * Math.PI * 3) ** 2;
+  };
+  const openSpot = (clientX: number, clientY: number): boolean => {
+    if (swapping || !spotRef.current || !pickPart(clientX, clientY)) return false;
+    const hit = hitsOnBike().find((h) => spotOf(h.object));
+    /* A rotor shows between the spokes in front of it, so a tap there means the brake. */
+    const spot = brakeAt(clientX, clientY) ? { bay: "brakes", field: "brakeId" } : hit && spotOf(hit.object);
+    if (!hit || !spot) return false;
+    glowOn(spot.field);
+    /* A step closer, from wherever the rider is looking. */
+    goTo({ at: hit.point.toArray() as Shot["at"], yaw, pitch, zoom: Math.min(zoom, 0.62) });
+    dragged = true;
+    paint();
+    kick();
+    spotRef.current(spot);
+    return true;
+  };
+  let tapAt = { x: 0, y: 0, t: 0 };
+  let downAt = { x: 0, y: 0, t: 0 };
+  let holdTimer = 0;
+  const near = (a: { x: number; y: number }, e: PointerEvent, px: number) => Math.hypot(a.x - e.clientX, a.y - e.clientY) < px;
+  const tapDown = (e: PointerEvent) => {
+    window.clearTimeout(holdTimer);
+    if (!e.isPrimary) return void (tapAt.t = downAt.t = 0);
+    downAt = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    if (e.pointerType === "mouse" || !spotRef.current) return;
+    holdTimer = window.setTimeout(() => {
+      downAt.t = tapAt.t = 0;
+      if (!openSpot(downAt.x, downAt.y)) return;
+      /* The finger is still down: let go of the bike, so it does not swing or squash. */
+      dragging = braking = false;
+      press = null;
+      navigator.vibrate?.(12);
+    }, 460);
+  };
+  const tapMove = (e: PointerEvent) => {
+    if (downAt.t && !near(downAt, e, 9)) {
+      window.clearTimeout(holdTimer);
+      downAt.t = 0;
+    }
+  };
+  const tapUp = (e: PointerEvent) => {
+    window.clearTimeout(holdTimer);
+    if (e.type === "pointercancel" || !downAt.t || e.timeStamp - downAt.t > 420) return;
+    const second = tapAt.t > 0 && e.timeStamp - tapAt.t < 380 && near(tapAt, e, 26);
+    tapAt = second ? { x: 0, y: 0, t: 0 } : { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    if (second) openSpot(e.clientX, e.clientY);
+  };
+  const noMenu = (e: Event) => {
+    if (spotRef.current && downAt.t === 0) e.preventDefault();
+  };
+
   const onPointerDown = (e: PointerEvent) => {
+    tapDown(e);
     const brake = brakeAt(e.clientX, e.clientY);
     if (brake) {
       braking = true;
@@ -949,6 +843,7 @@ function mount(
   /** The garage can be looked at all the way round; the small viewers stay on the good side. */
   const turn = (to: number) => (room ? to : clamp(to, 0.1, 3.05));
   const onPointerMove = (e: PointerEvent) => {
+    tapMove(e);
     if (dragging) {
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
@@ -979,6 +874,7 @@ function mount(
     } catch {
       /* already released */
     }
+    tapUp(e);
   };
   const onPointerLeave = () => {
     if (!dragging) setHover(null);
@@ -1016,6 +912,7 @@ function mount(
   canvas.addEventListener("pointerup", onPointerUp);
   canvas.addEventListener("pointercancel", onPointerUp);
   canvas.addEventListener("pointerleave", onPointerLeave);
+  canvas.addEventListener("contextmenu", noMenu);
   stage.addEventListener("keydown", onKey);
   if (!scrollsPast) stage.addEventListener("wheel", onWheel, { passive: false });
 
@@ -1065,7 +962,6 @@ function mount(
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => resize()) : null;
   ro?.observe(stage);
 
-  applyMods();
   goTo(heldShot(), true);
   const first = machine.built;
   void first.ready.then(() => {
@@ -1111,10 +1007,10 @@ function mount(
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void swapTo(next), 160);
     },
-    setMods: (next) => {
-      if (modsNext) return;
-      mods = { ...NO_MODS, ...next };
-      applyMods();
+    setSlack: (mm) => {
+      slackNow = mm;
+      built.setSlack(mm);
+      if (still) paint();
     },
     zoomBy: (factor) => {
       settle = 1;
@@ -1151,6 +1047,11 @@ function mount(
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);
+    canvas.removeEventListener("contextmenu", noMenu);
+    window.clearTimeout(holdTimer);
+    window.clearTimeout(glowTimer);
+    endGlow();
+    glowMat.dispose();
     canvas.removeEventListener("pointercancel", onPointerUp);
     canvas.removeEventListener("pointerleave", onPointerLeave);
     stage.removeEventListener("keydown", onKey);
@@ -1192,8 +1093,8 @@ export function EMoto3D({
   compact = false,
   label = "3D electric dirt bike",
   className,
-  mods,
   onPartHover,
+  onSpot,
   onSettled,
   choices,
   job,
@@ -1207,14 +1108,15 @@ export function EMoto3D({
   const handleRef = useRef<Handle | null>(null);
   const highlightRef = useRef<EMotoHighlight>(highlight);
   const spinRef = useRef(clamp(Number(spin) || 0, 0, 100));
-  const modsRef = useRef<EMotoMods>({ ...NO_MODS, ...mods });
   const hoverCbRef = useRef(onPartHover);
+  const spotRef = useRef(onSpot);
+  spotRef.current = onSpot;
   const choicesRef = useRef<BuildChoices | undefined>(choices);
   choicesRef.current = choices;
   const c = choices;
   const buildKey = [
     c?.frameId, c?.wheelId, c?.frontWheelId, c?.treadId, c?.colorId, c?.batteryId,
-    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.sprocketId, c?.suspId, c?.skinId, c?.chassisId, ...COSMETIC_KEYS.map((k) => c?.[k]),
+    c?.series, c?.ampHours, c?.motorId, c?.controllerId, c?.sprocketId, c?.suspId, c?.skinId, c?.chassisId, JSON.stringify(c?.mods), ...COSMETIC_KEYS.map((k) => c?.[k]),
   ].join("|");
   const buildKeyRef = useRef(buildKey);
   buildKeyRef.current = buildKey;
@@ -1241,7 +1143,6 @@ export function EMoto3D({
   highlightRef.current = highlight;
   spinRef.current = clamp(Number(spin) || 0, 0, 100);
   brakeRef.current = clamp(Number(brake) || 0, 0, 100);
-  modsRef.current = { ...NO_MODS, ...mods };
   hoverCbRef.current = onPartHover;
 
   const hoverBridgeRef = useRef<(part: EMotoPart | null) => void>(() => {});
@@ -1299,9 +1200,10 @@ export function EMoto3D({
           compact,
           room,
           scrollsPast,
-          { view: viewRef.current, highlight: highlightRef.current, spin: spinRef.current, brake: brakeRef.current, mods: modsRef.current, choices: choicesRef.current },
+          { view: viewRef.current, highlight: highlightRef.current, spin: spinRef.current, brake: brakeRef.current, choices: choicesRef.current },
           handleRef,
           hoverBridgeRef,
+          spotRef,
           swapRef,
           (ok) => !cancelled && setLoad(ok ? "ready" : "failed"),
         );
@@ -1338,11 +1240,10 @@ export function EMoto3D({
     handleRef.current?.setView(viewRef.current);
   }, [viewKey]);
 
-  /* Before the plain mods effect: a refit holds the new look back until the part is off. */
   useEffect(() => {
     if (!job || job.n === jobSeen.current) return;
     jobSeen.current = job.n;
-    handleRef.current?.work(job, modsRef.current);
+    handleRef.current?.work(job);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.n]);
 
@@ -1354,12 +1255,10 @@ export function EMoto3D({
     handleRef.current?.setBrake(clamp(Number(brake) || 0, 0, 100));
   }, [brake]);
 
-  const modsKey = `${mods?.weight ?? 0}|${mods?.cooling ?? 0}|${mods?.aero ?? 0}`;
+  const slackMm = choices?.tune?.slackMm ?? TUNE_STOCK.slackMm;
   useEffect(() => {
-    handleRef.current?.setMods(modsRef.current);
-    // Deliberately keyed on the four numbers so a new object literal with equal
-    // values does not rebuild materials on every render.
-  }, [modsKey]);
+    handleRef.current?.setSlack(slackMm);
+  }, [slackMm]);
 
   const pct = Math.round(clamp(Number(spin) || 0, 0, 100));
   const windOn = pct > 2;

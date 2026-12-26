@@ -3,6 +3,7 @@ import { COIN_PACKS, COIN_SKINS, type CoinPackId } from "../../config/coins";
 import { copy } from "../../data/copy";
 import { skins } from "../../data/cosmetics";
 import { rarityOfSkin } from "../../data/rarity";
+import { peekProps } from "../garage/PeekBox";
 import { Rarity } from "../ui/Rarity";
 import { captchaConfigured, solve } from "../../lib/captcha";
 import { buyCoins, ownsSkin, refreshWallet, unlockItem, useWallet } from "../../lib/wallet";
@@ -10,8 +11,9 @@ import { buyCoins, ownsSkin, refreshWallet, unlockItem, useWallet } from "../../
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 /** The coin balance, the frame skins it buys, and the packs that top it up. */
-export function SkinShop({ value, onPick }: { value: string; onPick: (id: string) => void }) {
+export function SkinShop({ value, onPick, trying, onTry }: { value: string; onPick: (id: string) => void; /** The skin being looked at without owning it. */ trying?: string; onTry: (id: string) => void }) {
   const c = copy.labs.build.panel.skins;
+  const t = copy.labs.build.panel.preview;
   const wallet = useWallet();
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
@@ -66,7 +68,7 @@ export function SkinShop({ value, onPick }: { value: string; onPick: (id: string
           const mine = ownsSkin(wallet, s.id);
           const on = value === s.id;
           return (
-            <li key={s.id || "none"} className="skin-row">
+            <li key={s.id || "none"} className="skin-row" {...peekProps("skin", s.id, s.label)}>
               <i className={`skin-swatch is-${s.id || "none"}`} aria-hidden="true" />
               <span>
                 <strong>{s.label}</strong>
@@ -78,10 +80,15 @@ export function SkinShop({ value, onPick }: { value: string; onPick: (id: string
                   {on ? c.wearing : c.wear}
                 </button>
               ) : (
-                <button type="button" className="look-chip" disabled={busy !== ""} onClick={() => unlock(s.id)}>
-                  {c.unlockBefore}
-                  {COIN_SKINS[s.id].toLocaleString("en-US")}
-                </button>
+                <div className="skin-try">
+                  <button type="button" className="look-chip" aria-pressed={trying === s.id} onClick={() => onTry(s.id)}>
+                    {trying === s.id ? t.on : t.cta}
+                  </button>
+                  <button type="button" className="look-chip" disabled={busy !== ""} onClick={() => unlock(s.id)}>
+                    {c.unlockBefore}
+                    {COIN_SKINS[s.id].toLocaleString("en-US")}
+                  </button>
+                </div>
               )}
             </li>
           );

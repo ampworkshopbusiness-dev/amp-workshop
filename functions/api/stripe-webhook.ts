@@ -167,10 +167,10 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
         const buyer = str((object.customer_details as { email?: unknown } | null)?.email);
         const paid = `$${(num(object.amount_total) / 100).toFixed(2)}`;
         if (await recordVideoCall(env, object)) {
-          tellOwner(ctx, `Paid: video diagnosis call, ${paid}`, [["Email", buyer]]);
+          tellOwner(ctx, "paid", `Paid: video diagnosis call, ${paid}`, [["Email", buyer]]);
         } else {
           const coins = await creditCoins(env, object);
-          if (coins) tellOwner(ctx, `Paid: ${coins.toLocaleString("en-US")} coins, ${paid}`, [["Email", buyer]]);
+          if (coins) tellOwner(ctx, "paid", `Paid: ${coins.toLocaleString("en-US")} coins, ${paid}`, [["Email", buyer]]);
         }
         break;
       }
@@ -212,7 +212,7 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
        * the one a transient drop eats. The welcome goes once per customer, not once
        * per renewal: the key is remembered alongside the payment records.
        */
-      tellOwner(ctx, `New member: ${plan} plan, $${(amount / 100).toFixed(2)}`, [["Email", email]]);
+      tellOwner(ctx, "", `New member: ${plan} plan, $${(amount / 100).toFixed(2)}`, [["Email", email]]);
       if (mailConfigured(env) && email) {
         const origin = new URL(request.url).origin;
         const planName = plan === "yearly" ? "yearly" : "monthly";
@@ -268,7 +268,7 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
           ? object.subscription
           : str((object.subscription as { id?: unknown } | null)?.id);
       await patchSub(env, subId, { status: "past_due" });
-      tellOwner(ctx, "A membership payment failed", [["Email", str(object.customer_email)], ["Note", "Stripe tries the card again by itself."]]);
+      tellOwner(ctx, "trouble", "A membership payment failed", [["Email", str(object.customer_email)], ["Note", "Stripe tries the card again by itself."]]);
       break;
     }
 
@@ -299,7 +299,7 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
       const before = event.data.previous_attributes?.cancel_at_period_end;
       if (deleted || (object.cancel_at_period_end === true && before === false)) {
         const email = (await read<SubRecord>(env, SUB_PREFIX + subId))?.email ?? "";
-        tellOwner(ctx, deleted ? "A membership ended" : "A member canceled", [["Email", email], ["Note", deleted ? "" : "They keep it until the end of what they paid for."]]);
+        tellOwner(ctx, "trouble", deleted ? "A membership ended" : "A member canceled", [["Email", email], ["Note", deleted ? "" : "They keep it until the end of what they paid for."]]);
       }
       break;
     }

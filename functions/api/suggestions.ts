@@ -143,7 +143,7 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
     status: "new",
   };
   await save(env, [suggestion, ...(await all(env))]);
-  tellOwner(ctx, "New suggestion", [["Suggestion", text], ["Page", suggestion.page], ["Email", email]]);
+  tellOwner(ctx, "suggestion", "New suggestion", [["Suggestion", text], ["Page", suggestion.page], ["Email", email]]);
   return json({ ok: true, id: suggestion.id }, 200, { "cache-control": "no-store" });
 };
 

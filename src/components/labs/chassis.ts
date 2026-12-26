@@ -63,7 +63,7 @@ export function bend(s: Shape, [x0, y0, z0]: readonly [number, number, number], 
       y += s.tailUp * clamp01((-0.15 - x) / 0.35);
     }
   }
-  if (/^ub_(frame|subframe|brackets|fair_medium|seat|trim)/.test(name)) z *= s.wide;
+  if (/^ub_(frame|subframe|brackets|fair_medium|fair_kit|seat|trim)/.test(name)) z *= s.wide;
   return [x, y, z];
 }
 

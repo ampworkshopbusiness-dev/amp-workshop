@@ -1171,7 +1171,7 @@ function Ride({
       let appliedRain: boolean | null = null;
       let sheltered = false;
 
-      /* Game audio: synthesized, starts from this launch gesture, muted state remembered. */
+      /* Game audio: starts from this launch gesture, muted state remembered. */
       /* Only the city has buildings for the camera to stay out of. */
       const inCity = inTown;
       const clearT: typeof camClearT = inCity ? camClearT : () => 1;

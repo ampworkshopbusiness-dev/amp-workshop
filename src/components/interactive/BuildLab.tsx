@@ -32,16 +32,17 @@ import { ThrottleSticker } from "./ThrottleSticker";
 import type { EMotoHighlight } from "../labs/EMoto3D";
 import { Bays, PartCards, Vitals, type Bay } from "../garage/Bays";
 import { LabAbout } from "../garage/LabAbout";
+import { PeekBox, peekProps } from "../garage/PeekBox";
 import { useStage } from "../garage/stage";
+import type { BikeSpot } from "../labs/bikeSpots";
 import { usdRangeText, usdSumText } from "../../lib/priceRange";
 import { FEATURES } from "../../config/features";
 import { PartCompare, PartDetails } from "./PartSelect";
-import { rideableChoices, slotKey, slotLabel, useSavedBuildSlots } from "../../lib/savedBuild";
+import { rideableChoices, slotKey, slotLabel, useSavedBuildSlots, useSetup } from "../../lib/savedBuild";
 import { decodeBuild, encodeBuild } from "../../lib/buildShare";
 import {
   batteryCases,
   brakeSets,
-  valvings,
   COSMETIC_KEYS,
   COSMETIC_LISTS,
   forkPlates,
@@ -55,6 +56,7 @@ import {
   looksSetups,
   rearShocks,
   rimColors,
+  skins,
   spokeColors,
   wheelFinishes,
 } from "../../data/cosmetics";
@@ -79,6 +81,8 @@ const RideYourSetup = lazy(() => import("../../ride/RideYourSetup"));
 
 const p = copy.labs.build.panel;
 const g = copy.labs.garage;
+/** Set once the rider has opened a setting from the bike, so the tip stops showing. */
+const TIP_KEY = "amp.garage.tapped";
 /** Where the camera goes when a part's panel opens. */
 const BAY_LOOK: Record<string, EMotoHighlight> = { motor: "motor", controller: "controller", battery: "battery", wheels: "wheels", suspension: "suspension" };
 /* The long current explanation from the limits lab: battery current vs phase current. */
@@ -100,7 +104,7 @@ const limitPanel = copy.labs.limits.panel;
 /** Finishes first, then the bolt-on parts. */
 const LOOK_ORDER: (keyof Cosmetics)[] = [
   "frameFinishId", "wheelFinishId", "rimColorId", "spokeColorId",
-  "frontFenderColorId", "rearFenderColorId", "panelColorId", "barColorId", "gripColorId", "sprocketColorId", "chainColorId",
+  "frontFenderColorId", "rearFenderColorId", "panelColorId", "barColorId", "gripColorId", "pegColorId", "sprocketColorId", "chainColorId",
   "lightId", "lensId", "plateId", "plateDesignId", "seatId", "caseId",
 ];
 
@@ -116,6 +120,9 @@ function LookPick({
   value,
   unlocked,
   onPick,
+  field,
+  trying,
+  onTry,
 }: {
   /** Which rarity list these belong to. */
   kind: string;
@@ -125,13 +132,19 @@ function LookPick({
   value: string;
   unlocked: boolean;
   onPick: (id: string) => void;
+  /** The build choice this row sets. */
+  field?: string;
+  /** A members-only option being looked at without a membership. */
+  trying?: string;
+  onTry?: (id: string) => void;
 }) {
+  const t = copy.labs.build.panel.preview;
   const now = items.find((o) => o.id === value);
   const dot = (color: number | undefined) =>
     color === undefined ? null : <i className="look-dot" style={{ background: `#${color.toString(16).padStart(6, "0")}` }} aria-hidden="true" />;
   return (
-    <details className="look-drop" name="looks">
-      <summary>
+    <details className="look-drop" name="looks" data-field={field}>
+      <summary {...(now ? peekProps(kind, now.id, now.label, now.color) : null)}>
         <span className="look-drop-label">{label}</span>
         <span className="look-drop-value">
           {dot(now?.color)}
@@ -143,13 +156,19 @@ function LookPick({
         {hint ? <p className="look-pick-hint">{hint}</p> : null}
         {items.map((o) =>
           o.member && !unlocked ? (
-            <Link key={o.id} to="/passes" className="look-opt is-member" aria-label={`${o.label}, ${copy.labs.build.panel.looks.memberTail}`}>
-              <MemberLock size={13} />
-              <span>{o.label}</span>
-              <Rarity tier={rarityOf(kind, o.id)} />
-            </Link>
+            <div key={o.id} className="look-locked">
+              <button type="button" className="look-opt is-member" aria-pressed={trying === o.id} onClick={() => onTry?.(o.id)} {...peekProps(kind, o.id, o.label, o.color)}>
+                {dot(o.color)}
+                <span>{o.label}</span>
+                <Rarity tier={rarityOf(kind, o.id)} />
+                <em>{trying === o.id ? t.on : t.cta}</em>
+              </button>
+              <Link to="/passes" className="look-key" title={copy.labs.build.panel.looks.unlockOne} aria-label={`${o.label}: ${copy.labs.build.panel.looks.unlockOne}`}>
+                <MemberLock size={15} />
+              </Link>
+            </div>
           ) : (
-            <button key={o.id} type="button" className="look-opt" aria-pressed={o.id === value} onClick={() => onPick(o.id)}>
+            <button key={o.id} type="button" className="look-opt" aria-pressed={o.id === value} onClick={() => onPick(o.id)} {...peekProps(kind, o.id, o.label, o.color)}>
               {dot(o.color)}
               <span>{o.label}</span>
               <Rarity tier={rarityOf(kind, o.id)} />
@@ -171,9 +190,11 @@ function Pick({
   note,
   hint,
   details,
+  field,
+  peek,
 }: {
   label: string;
-  items: { id: string; label: string; priceUsd?: number; disabled?: boolean; tier?: Rank }[];
+  items: { id: string; label: string; priceUsd?: number; disabled?: boolean; tier?: Rank; locked?: boolean }[];
   value: string;
   onPick: (id: string) => void;
   spec?: string;
@@ -181,6 +202,8 @@ function Pick({
   note?: string;
   hint?: string;
   details?: ReactNode;
+  field?: string;
+  peek?: string;
 }) {
   const hasMore = !!(note || hint || details);
   return (
@@ -188,6 +211,8 @@ function Pick({
       label={label}
       value={value}
       onPick={onPick}
+      field={field}
+      peek={peek}
       items={items.map((i) => ({ ...i, price: i.priceUsd !== undefined ? usdRangeText(i.priceUsd) : undefined }))}
       note={
         hasMore ? (
@@ -353,7 +378,7 @@ export function BuildLab() {
   const [seatId, setSeatId] = useLabField("build", "seatId", seatCovers[0].id);
   const [caseId, setCaseId] = useLabField("build", "caseId", batteryCases[0].id);
   const [brakeId, setBrakeId] = useLabField("build", "brakeId", brakeSets[0].id);
-  const [valvingId, setValvingId] = useLabField("build", "valvingId", valvings[0].id);
+  const [valvingId, setValvingId] = useLabField("build", "valvingId", "stock");
   const [skinId, setSkinId] = useLabField("build", "skinId", "");
   const [frameFinishId, setFrameFinishId] = useLabField("build", "frameFinishId", frameFinishes[0].id);
   const [wheelFinishId, setWheelFinishId] = useLabField("build", "wheelFinishId", wheelFinishes[0].id);
@@ -367,6 +392,7 @@ export function BuildLab() {
   const [frontFenderColorId, setFrontFenderColorId] = useLabField("build", "frontFenderColorId", COSMETIC_LISTS.frontFenderColorId[0].id);
   const [rearFenderColorId, setRearFenderColorId] = useLabField("build", "rearFenderColorId", COSMETIC_LISTS.rearFenderColorId[0].id);
   const [panelColorId, setPanelColorId] = useLabField("build", "panelColorId", COSMETIC_LISTS.panelColorId[0].id);
+  const [pegColorId, setPegColorId] = useLabField("build", "pegColorId", COSMETIC_LISTS.pegColorId[0].id);
   const wallet = useWallet();
   const skinEff = ownsSkin(wallet, skinId) ? skinId : "";
   const setLook: Record<keyof Cosmetics, (id: string) => void> = {
@@ -390,17 +416,17 @@ export function BuildLab() {
     frontFenderColorId: setFrontFenderColorId,
     rearFenderColorId: setRearFenderColorId,
     panelColorId: setPanelColorId,
+    pegColorId: setPegColorId,
   };
   const looks = useMemo(
-    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, rearShockId, sprocketColorId, chainColorId, barColorId, gripColorId, frontFenderColorId, rearFenderColorId, panelColorId }, unlocked),
-    [lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, rearShockId, sprocketColorId, chainColorId, barColorId, gripColorId, frontFenderColorId, rearFenderColorId, panelColorId, unlocked],
+    () => resolveCosmetics({ lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, rearShockId, sprocketColorId, chainColorId, barColorId, gripColorId, frontFenderColorId, rearFenderColorId, panelColorId, pegColorId }, unlocked),
+    [lightId, lensId, plateId, plateDesignId, seatId, caseId, brakeId, valvingId, frameFinishId, wheelFinishId, rimColorId, spokeColorId, rearShockId, sprocketColorId, chainColorId, barColorId, gripColorId, frontFenderColorId, rearFenderColorId, panelColorId, pegColorId, unlocked],
   );
   const [suspId, setSuspId] = useLabField("build", "suspId", BUILD_DEFAULTS.suspId);
   const [sprocketId, setSprocketId] = useLabField("build", "sprocketId", BUILD_DEFAULTS.sprocketId ?? "");
   const [series, setSeries] = useLabField("build", "series", BUILD_DEFAULTS.series);
   const [ampHours, setAmpHours] = useLabField("build", "ampHours", BUILD_DEFAULTS.ampHours);
   const [batteryId, setBatteryId] = useLabField("build", "batteryId", BUILD_DEFAULTS.batteryId ?? "");
-  const [fansOn, setFansOn] = useLabField("build", "fans", 0);
   const [cruiseMph, setCruiseMph] = useLabField("build", "cruiseMph", BUILD_DEFAULTS.cruiseMph);
   const [weightLb, setWeightLb] = useLabField("build", "weightLb", BUILD_DEFAULTS.weightLb);
   const [budgetUsd, setBudgetUsd] = useLabField("build", "budgetUsd", BUILD_DEFAULTS.budgetUsd);
@@ -466,6 +492,8 @@ export function BuildLab() {
   const retiredFrame = frameId !== "dirt" ? frames.find((f) => f.id === frameId) : null;
 
   /* One exact BuildChoices object feeds the plan, the 3D preview and the ride. */
+  /* The tune and the mods sit on every build, so these numbers match the ride. */
+  const setup = useSetup();
   const choices = useMemo<BuildChoices>(
     () => ({
       motorId,
@@ -486,9 +514,32 @@ export function BuildLab() {
       skinId: skinEff,
       chassisId: chassisOf(chassisId).id,
       ...looks,
+      ...setup,
     }),
-    [motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, skinEff, chassisId, series, ampHours, cruiseMph, weightLb, budgetUsd],
+    [setup, motorId, controllerId, wheelId, frontWheelId, suspId, sprocketId, batteryId, treadId, colorEff, looks, skinEff, chassisId, series, ampHours, cruiseMph, weightLb, budgetUsd],
   );
+  /* Looks the rider has not unlocked, put on the bike to look at. They live only on the bike in
+     front of you: never in the saved build, the share link or the ride. */
+  const [tryOn, setTryOn] = useState<Partial<BuildChoices>>({});
+  const tryLook = (key: keyof BuildChoices, id: string) => {
+    setRigHighlight(null);
+    setTryOn((was) => {
+      const { [key]: now, ...rest } = was;
+      return now === id ? rest : { ...rest, [key]: id };
+    });
+  };
+  const dropTry = (key: keyof BuildChoices) => setTryOn(({ [key]: _, ...rest }) => rest);
+  const shown = useMemo<BuildChoices>(() => {
+    const out = { ...choices, ...tryOn };
+    /* A skin covers the paint, so looking at paint takes the skin off. */
+    if ((tryOn.colorId || tryOn.frameFinishId) && !tryOn.skinId) out.skinId = "";
+    return out;
+  }, [choices, tryOn]);
+  const tryNames = [
+    tryOn.skinId && skins.find((o) => o.id === tryOn.skinId)?.label,
+    tryOn.colorId && bikeColors.find((o) => o.id === tryOn.colorId)?.label,
+    ...COSMETIC_KEYS.map((k) => tryOn[k] && COSMETIC_LISTS[k].find((o) => o.id === tryOn[k])?.label),
+  ].filter((n): n is string => !!n);
   const plan = useMemo(() => planBuild(choices), [choices]);
   const rideable = useMemo(() => rideableChoices(choices, wallet), [choices, unlocked, wallet]);
 
@@ -499,11 +550,12 @@ export function BuildLab() {
   const sized = { series: batteryId ? BUILD_DEFAULTS.series : series, ampHours: batteryId ? BUILD_DEFAULTS.ampHours : ampHours };
   const packLabelOf = (b: { series: number; ampHours: number }) => packName(packOf(b.series).size.volts, b.ampHours);
   const packItems = [
-    { id: "", label: packLabelOf(sized), tier: rarityOfPart(batteryPart(sized.series)) },
+    { id: "", label: packLabelOf(sized), tier: rarityOfPart(batteryPart(sized.series)), locked: !ownsPart(wallet, batteryPart(sized.series)) },
     ...[...oneEach([...batteryPacks].sort((a, b) => a.series - b.series || a.ampHours - b.ampHours), packLabelOf, batteryId), ...mythicPacks].map((b) => ({
       id: b.id,
       label: packLabelOf(b),
       tier: rarityOfPart(batteryPart(b.series)),
+      locked: !ownsPart(wallet, batteryPart(b.series)),
       priceUsd: b.priceUsd || undefined,
       disabled: b.series * buildEstimates.cellFullVolts > ctrl.voltMax + 0.05,
     })),
@@ -517,6 +569,7 @@ export function BuildLab() {
   };
 
   const reset = () => {
+    setTryOn({});
     setMotorId(BUILD_DEFAULTS.motorId);
     setControllerId(BUILD_DEFAULTS.controllerId);
     setWheelId(BUILD_DEFAULTS.wheelId);
@@ -531,7 +584,6 @@ export function BuildLab() {
     setSeries(BUILD_DEFAULTS.series);
     setAmpHours(BUILD_DEFAULTS.ampHours);
     setBatteryId(BUILD_DEFAULTS.batteryId ?? "");
-    setFansOn(0);
     setCruiseMph(BUILD_DEFAULTS.cruiseMph);
     setWeightLb(BUILD_DEFAULTS.weightLb);
     setBudgetUsd(BUILD_DEFAULTS.budgetUsd);
@@ -635,14 +687,52 @@ export function BuildLab() {
     setBay(id);
     setRigHighlight(BAY_LOOK[id] ?? null);
   };
+  /* A double-tap on the bike opens the setting for that piece, and lights it up. */
+  const [spot, setSpot] = useState<(BikeSpot & { n: number }) | null>(null);
+  const [tipOn, setTipOn] = useState(false);
+  useEffect(() => {
+    try {
+      setTipOn(localStorage.getItem(TIP_KEY) !== "1");
+    } catch {
+      setTipOn(true);
+    }
+  }, []);
+  const openSpot = (hit: BikeSpot) => {
+    /* A hub motor has no swappable sprocket, so its color is the setting to show. */
+    const to = hit.field === "sprocketId" && kit.kind !== "mid" ? { bay: "looks", field: "sprocketColorId" } : hit;
+    fx("slide");
+    setBay(to.bay);
+    setSpot((was) => ({ ...to, n: (was?.n ?? 0) + 1 }));
+    setTipOn(false);
+    try {
+      localStorage.setItem(TIP_KEY, "1");
+    } catch {
+      /* Private mode: the tip shows again next time. */
+    }
+  };
+  useEffect(() => {
+    if (!spot) return;
+    const panel = document.querySelector(".gar-panel");
+    const row = panel?.querySelector<HTMLElement>(`[data-field="${spot.field}"]`) ?? null;
+    if (!panel || !row) return;
+    if (row instanceof HTMLDetailsElement) row.open = true;
+    row.removeAttribute("data-spot");
+    void row.offsetWidth;
+    row.setAttribute("data-spot", "on");
+    const top = panel.scrollTop + row.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    panel.scrollTo({ top: Math.max(0, top - 64), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    row.querySelector<HTMLElement>("summary, button")?.focus({ preventScroll: true });
+    const id = window.setTimeout(() => row.removeAttribute("data-spot"), 2000);
+    return () => window.clearTimeout(id);
+  }, [spot]);
   const serious = plan.issues.filter((i) => i.kind !== "light" && i.kind !== "clamped" && i.kind !== "rough");
 
   useStage({
     highlight: rigHighlight,
     spin: Number(throttle) || 0,
     label: p.rigLabel,
-    choices,
-    mods: { cooling: fansOn > 0 ? 1 : 0 },
+    choices: shown,
+    onSpot: openSpot,
     onSettled: () => setRigHighlight(null),
   });
 
@@ -656,7 +746,9 @@ export function BuildLab() {
         <>
           <Pick
             label={p.chassis.label}
-            items={chassisList.map((c) => ({ id: c.id, label: c.label, tier: rarityOf("chassisId", c.id) }))}
+            field="chassisId"
+            peek="chassisId"
+            items={chassisList.map((c) => ({ id: c.id, label: c.label, tier: rarityOf("chassisId", c.id), locked: !ownsFrame(wallet, chassisItem(c.id)) }))}
             value={chassisOf(chassisId).id}
             onPick={(id) => {
               setChassisId(id);
@@ -682,7 +774,8 @@ export function BuildLab() {
         <>
           <Pick
               label={p.pickers.motor}
-              items={[...oneEach([...motorKits].sort((a, b) => a.watts - b.watts), motorName, motorId, BUILD_DEFAULTS.motorId), ...mythicMotors].map((k) => ({ id: k.id, label: motorName(k), priceUsd: k.priceUsd || undefined, tier: rarityOfPart(motorPart(k)) }))}
+              field="motorId"
+              items={[...oneEach([...motorKits].sort((a, b) => a.watts - b.watts), motorName, motorId, BUILD_DEFAULTS.motorId), ...mythicMotors].map((k) => ({ id: k.id, label: motorName(k), priceUsd: k.priceUsd || undefined, tier: rarityOfPart(motorPart(k)), locked: !ownsPart(wallet, motorPart(k)) }))}
               value={motorId}
               onPick={pickMotor}
               rows={[
@@ -706,7 +799,8 @@ export function BuildLab() {
         <>
           <Pick
               label={p.pickers.controller}
-              items={[...oneEach([...controllers].sort((a, b) => a.batteryAmps - b.batteryAmps || a.phaseAmps - b.phaseAmps), controllerName, controllerId, BUILD_DEFAULTS.controllerId), ...mythicControllers].map((c) => ({ id: c.id, label: controllerName(c), priceUsd: c.priceUsd || undefined, tier: rarityOfPart(controllerPart(c)) }))}
+              field="controllerId"
+              items={[...oneEach([...controllers].sort((a, b) => a.batteryAmps - b.batteryAmps || a.phaseAmps - b.phaseAmps), controllerName, controllerId, BUILD_DEFAULTS.controllerId), ...mythicControllers].map((c) => ({ id: c.id, label: controllerName(c), priceUsd: c.priceUsd || undefined, tier: rarityOfPart(controllerPart(c)), locked: !ownsPart(wallet, controllerPart(c)) }))}
               value={controllerId}
               onPick={(id) => {
                 setControllerId(id);
@@ -747,6 +841,7 @@ export function BuildLab() {
         <>
           <Pick
               label={p.pickers.battery}
+              field="batteryId"
               items={packItems}
               value={batteryId}
               onPick={pickBattery}
@@ -758,22 +853,6 @@ export function BuildLab() {
               hint={p.packRows.hint}
             />
           <PartLock key={batteryPart(series)} part={batteryPart(series)} />
-          <div className="lab-fieldgroup lab-fans">
-              <div className="lab-slider-top">
-                <span className="t-kicker lab-fieldgroup-label">{p.batteryPick.fansLabel}</span>
-              </div>
-              <div className="lab-battery-row">
-                <span className="muted lab-setnote">{p.batteryPick.fansHint}</span>
-                <button
-                  type="button"
-                  className="btn btn-ghost lab-miniact"
-                  aria-pressed={fansOn > 0}
-                  onClick={() => setFansOn(fansOn > 0 ? 0 : 1)}
-                >
-                  {fansOn > 0 ? p.batteryPick.fansOn : p.batteryPick.fansOff}
-                </button>
-              </div>
-            </div>
         </>
       ),
     },
@@ -786,6 +865,8 @@ export function BuildLab() {
         <>
           <Pick
               label={p.tread.label}
+              field="treadId"
+              peek="tread"
               items={tireTreads.map((t) => ({ id: t.id, label: t.label, tier: rarityOf("tread", t.id) }))}
               value={treadId}
               onPick={(id) => {
@@ -821,6 +902,7 @@ export function BuildLab() {
           </div>
           <Pick
               label={p.pickers.tire}
+              field="wheelId"
               items={wheelChoices.map((w) => ({ id: w.id, label: w.label, priceUsd: w.priceUsd, tier: rarityByCost(wheelChoices, w.id) }))}
               value={wheelId}
               onPick={(id) => {
@@ -846,6 +928,7 @@ export function BuildLab() {
           {kit.kind === "mid" ? (
               <Pick
                 label={p.pickers.sprocket}
+                field="sprocketId"
                 items={sprocketChoices.map((s) => ({ id: s.id, label: s.label, priceUsd: s.priceUsd, tier: rarityByCost(sprocketChoices, s.id) }))}
                 value={sprocketId || stockSprocketId}
                 onPick={(id) => {
@@ -870,6 +953,8 @@ export function BuildLab() {
       body: (
         <Pick
               label={p.looks.labels.brakeId}
+              field="brakeId"
+              peek="brakeId"
               items={brakeSets.map((b) => ({ id: b.id, label: b.label, tier: rarityOf("brakeId", b.id) }))}
               value={looks.brakeId}
               onPick={(id) => {
@@ -889,6 +974,7 @@ export function BuildLab() {
         <>
           <Pick
               label={p.pickers.suspension}
+              field="suspId"
               items={suspensions.map((q) => ({ id: q.id, label: q.label, priceUsd: q.priceUsd, tier: rarityByCost(suspensions, q.id) }))}
               value={suspId}
               onPick={(id) => {
@@ -899,17 +985,9 @@ export function BuildLab() {
               hint={p.suspHint}
             />
           <Pick
-              label={p.looks.labels.valvingId}
-              items={valvings.map((v) => ({ id: v.id, label: v.label, tier: rarityOf("valvingId", v.id) }))}
-              value={looks.valvingId}
-              onPick={(id) => {
-                setValvingId(id);
-                setRigHighlight("suspension");
-              }}
-              hint={p.looks.hints.valvingId}
-            />
-          <Pick
               label={p.looks.labels.rearShockId}
+              field="rearShockId"
+              peek="rearShockId"
               items={rearShocks.map((r) => ({ id: r.id, label: r.label, tier: rarityOf("rearShockId", r.id) }))}
               value={looks.rearShockId}
               onPick={(id) => {
@@ -936,7 +1014,13 @@ export function BuildLab() {
               items={bikeColors.map((c) => ({ id: c.id, label: c.label, color: c.frame, member: c.id !== DEFAULT_BIKE_COLOR_ID }))}
               value={colorEff}
               unlocked={unlocked}
-              onPick={setColorId}
+              field="colorId"
+              trying={tryOn.colorId}
+              onTry={(id) => tryLook("colorId", id)}
+              onPick={(id) => {
+                dropTry("colorId");
+                setColorId(id);
+              }}
             />
             <LookPick
               kind="setup"
@@ -946,6 +1030,7 @@ export function BuildLab() {
               value={looksSetups.find((o) => Object.entries(o.set).every(([k, v]) => looks[k as keyof Cosmetics] === v))?.id ?? ""}
               unlocked={unlocked}
               onPick={(id) => {
+                setTryOn({});
                 for (const [k, v] of Object.entries(looksSetups.find((o) => o.id === id)?.set ?? {})) setLook[k as keyof Cosmetics](v);
                 /* A coin skin would cover the new finish. */
                 setSkinId("");
@@ -965,7 +1050,11 @@ export function BuildLab() {
                   items={COSMETIC_LISTS[key]}
                   value={looks[key]}
                   unlocked={unlocked}
+                  field={key}
+                  trying={tryOn[key]}
+                  onTry={(id) => tryLook(key, id)}
                   onPick={(id) => {
+                    dropTry(key);
                     setLook[key](id);
                     setRigHighlight(null);
                   }}
@@ -984,7 +1073,8 @@ export function BuildLab() {
       icon: "skins",
       label: g.bays.skins,
       body: (
-          <SkinShop value={skinEff} onPick={(id) => {
+          <SkinShop value={skinEff} trying={tryOn.skinId} onTry={(id) => tryLook("skinId", id)} onPick={(id) => {
+            dropTry("skinId");
             setSkinId(id);
             setRigHighlight(null);
           }} />
@@ -1122,7 +1212,29 @@ export function BuildLab() {
 
   return (
     <>
-    <Bays bays={bays} open={bay} onOpen={openBay} label={g.railBuild} />
+    <Bays
+      bays={bays}
+      open={bay}
+      onOpen={openBay}
+      label={g.railBuild}
+      top={
+        tryNames.length ? (
+          <div className="try-bar">
+            <p role="status">
+              {p.preview.barBefore}
+              <b>{tryNames[0]}</b>
+              {tryNames.length > 1 ? `${p.preview.and}${tryNames.length === 2 ? tryNames[1] : `${tryNames.length - 1}${p.preview.more}`}` : ""}
+              {p.preview.barAfter}
+            </p>
+            <button type="button" onClick={() => setTryOn({})}>
+              {p.preview.stop}
+            </button>
+          </div>
+        ) : null
+      }
+    />
+    <PeekBox />
+    {tipOn ? <p className="gar-tip">{p.preview.tip}</p> : null}
     <Vitals
       items={[
         { label: g.top, value: plan.top.topMph, unit: "mph", digits: 1, full: 90 },

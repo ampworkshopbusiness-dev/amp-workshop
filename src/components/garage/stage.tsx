@@ -28,18 +28,16 @@ export function useStage(props: StageProps) {
 
 let jobs = 0;
 
-/** Acts a mod or a setting out on the bike. A slider's stream of values becomes one job. */
-export function useJob(): [EMotoJob | undefined, (kind: SwapKind, refit: boolean, title: string, detail: string) => void] {
+/** Acts a setting out on the bike. A slider's stream of values becomes one job. */
+export function useJob(): [EMotoJob | undefined, (kind: SwapKind, title: string, detail: string) => void] {
   const [job, setJob] = useState<EMotoJob>();
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return [
     job,
-    (kind, refit, title, detail) => {
+    (kind, title, detail) => {
       window.clearTimeout(timer.current);
-      const go = () => setJob({ n: ++jobs, kind, refit, title, detail });
-      if (refit) go();
-      else timer.current = window.setTimeout(go, 380);
+      timer.current = window.setTimeout(() => setJob({ n: ++jobs, kind, title, detail }), 380);
     },
   ];
 }

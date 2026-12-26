@@ -39,6 +39,9 @@ import {
 } from "../data/builds";
 import { isMythicId, mythicControllers, mythicMotors, mythicPacks } from "../data/mythics";
 import { packOf } from "../data/packs";
+import { applySetup } from "./setup";
+import type { Mods } from "../data/mods";
+import type { Tune } from "../data/tunes";
 import { cruiseDraw, simulate, type SpeedResult, type SpeedSetup } from "./speedModel";
 
 /** Past this many times its continuous rating, a motor is being fed far more than it can shed. */
@@ -86,10 +89,14 @@ export interface BuildChoices {
   frontFenderColorId?: string;
   rearFenderColorId?: string;
   panelColorId?: string;
+  pegColorId?: string;
   /** Frame shape (`src/data/chassis.ts`). Only the look and the ride game use it. */
   chassisId?: string;
   /** Frame skin. Not part of a shared link: the person opening it may not own it. */
   skinId?: string;
+  /** How it is set up and what is bolted on, from the garage. Left out is stock. */
+  tune?: Tune;
+  mods?: Mods;
   series: number;
   ampHours: number;
   cruiseMph: number;
@@ -269,7 +276,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
     weightLb: (wh / 100) * e.lbPer100Wh,
   };
 
-  const setup: SpeedSetup = {
+  const stock: SpeedSetup = {
     batteryAmps: ctrl.batteryAmps,
     phaseAmps: ctrl.phaseAmps,
     limiterMph: ctrl.limiterMph,
@@ -286,6 +293,9 @@ export function planBuild(c: BuildChoices): BuildPlan {
     cda: e.cda,
     grade: 0,
   };
+  const setup = applySetup(stock, kit.kind === "mid", c.tune, c.mods);
+  /** The most the pack is asked for, with every motor pulling. */
+  const packAmps = setup.batteryAmps * (setup.motors ?? 1);
 
   const top = simulate(setup);
   const wanted = Math.max(5, c.cruiseMph);
@@ -302,7 +312,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
    * a separate card instead of a second sentence on the same one. A phase-limit refusal
    * stays generic, because the honest number there is winding current, not pack current.
    */
-  const starved = clamped && top.limitReason === "power" && wish.amps > ctrl.batteryAmps;
+  const starved = clamped && top.limitReason === "power" && wish.amps > packAmps;
   const whPerMile = d.packW / Math.max(1, mph);
   const cruise: CruiseSpec = {
     mph,
@@ -410,7 +420,7 @@ export function planBuild(c: BuildChoices): BuildPlan {
     issues.push({ kind: "light", numbers: [Math.round(partsWeightLb), Math.round(c.weightLb)] });
   }
   if (cruise.starved) {
-    issues.push({ kind: "starved", numbers: [wish.amps, ctrl.batteryAmps] });
+    issues.push({ kind: "starved", numbers: [wish.amps, packAmps] });
   }
   if (cruise.clamped && !cruise.starved) {
     issues.push({ kind: "clamped", numbers: [wanted, mph] });

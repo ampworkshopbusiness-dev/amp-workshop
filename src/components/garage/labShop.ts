@@ -90,7 +90,7 @@ export const LAB_SHOP: Record<LabId, { category: string; part: PartRef }[]> = {
       category: "electrical",
       part: {
         name: "Infrared thermometer",
-        why: "The mods lab argues in temperature rise; the thermometer is how you check whether the motor is actually running hotter.",
+        why: "More power means more heat. This shows whether the motor is really running hotter.",
         beforeBuying: "Emissivity adjustable, -50 to 380 C range, and a laser pointer that shows where you are aiming.",
         search: "infrared thermometer gun non contact adjustable emissivity",
         estCostUsd: [15, 40],

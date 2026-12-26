@@ -18,7 +18,7 @@ replace generic `search` strings with the specific parts you actually use as you
 
 ## 2. Lead-gen for the repair service (live, needs an inbox)
 
-`LeadForm` posts JSON to `/api/lead` by default, which stores the enquiry for the `/dev` Log tab and
+`LeadForm` posts JSON to `/api/lead` by default, which stores the enquiry for the `/dev` What's new list and
 the customer thread and applies the bot check and per-address throttle. Set `VITE_LEAD_ENDPOINT` only
 to send it to Formspree/Basin/a CRM instead. The form carries `symptomId`, `suspectId` and the page it
 was sent from, so a lead arrives pre-triaged: you know what they already ruled out and where they gave

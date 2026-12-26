@@ -58,16 +58,17 @@ of merged `main`, never from a feature branch.
 - **The KV overlay outranks the bundle.** A merged copy change can deploy and still be invisible. The
   fix is `npm run bake` (folds published patches into `src/data`, refuses ambiguity) followed by the
   owner emptying the overlay in `/dev`. A contribution must never write to KV.
-- **Physics lives in `src/lib/speedModel.ts` and nowhere else.** `buildModel.ts` and `tuneModel.ts` only
-  choose inputs. A second model makes the speed lab, the build lab and the tuning lab disagree about one
-  bike.
+- **Physics lives in `src/lib/speedModel.ts` and nowhere else.** `buildModel.ts` chooses the inputs and
+  `src/lib/setup.ts` adjusts them for the tune and the mods. A second model makes the speed lab, the build
+  lab and the ride disagree about one bike. Tune is settings only, Mods is hardware, and neither may push a
+  controller past its rating.
 - **EXP is added up, never stored.** `src/config/progress.ts` works out levels and badges from `RideStats` and what is
   unlocked, so a new source of EXP must be a number that only grows. `scripts/ride/check_progress.ts` checks it.
 - **Visible strings live in `src/data`.** A literal typed into JSX cannot be edited from a phone. A leaf
   must be registered in `src/data/content.ts` to be editable at all, and the panel edits an existing
   entry — it can never add one, so a new list needs its own content root.
-- **`BuildIssue` and `TuneIssue` carry `kind` + `numbers`, never sentences.** Wording belongs in
-  `copy.labs.build.panel.issues` and `copy.labs.tuning.panel.issues`. A new warning kind must also be
+- **`BuildIssue` carries `kind` + `numbers`, never sentences.** Wording belongs in
+  `copy.labs.build.panel.issues`. A new warning kind must also be
   added to `FIGURE_KEYS` in `scripts/check-builds.mjs`, which fails on purpose when it is missing.
 - **Scenes are hand-written SVG** in `src/components/anim/`, SMIL-driven so reduced-motion works
   (`Scene.tsx` explains why not CSS). No animation library, no Lottie. The one exception is the home
@@ -87,6 +88,9 @@ of merged `main`, never from a feature branch.
   `MAX_LABS` in `functions/api/customer.ts` is a bare number: raise it with the count, or a saved experiment
   list quietly loses the newest lab.
 - `functions/` runs on Workers, not Node: no Node builtins. `npm run typecheck` covers it.
+- **The garage's hover pictures are shots of the 3D bike**, in `public/img/peeks`. After changing the bike or adding a
+  finish listed in `src/data/peeks.ts`, run `npm run peeks`; `content:check` fails when one is missing. A new piece of the
+  bike also needs a line in `src/components/labs/bikeSpots.ts`, or a double-tap on it opens the wrong setting.
 - New routes must be added to `src/config/pages.ts` or they are not pre-rendered and crawl badly.
 - American spelling is house style. AI images are `kind: "illustrative"` and never `photo`.
 

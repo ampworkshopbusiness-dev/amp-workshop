@@ -1,0 +1,38 @@
+/* The owner's panel: five places, big targets, plain lists. */
+.dv-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.dv-head h1 { margin: 0; font-size: calc(28px * var(--text-scale)); font-weight: 760; letter-spacing: -0.025em; }
+.dv-tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.dv-tabs button { flex: none; min-height: 48px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: inherit; font-size: calc(16px * var(--text-scale)); font-weight: 650; cursor: pointer; }
+.dv-tabs [aria-current] { border-color: var(--volt); color: var(--text); }
+:is(.dv-sub, .dv-chips, .dv-pick) { display: flex; flex-wrap: wrap; gap: 8px; }
+.dv-sub { margin-bottom: 14px; }
+:is(.dv-sub, .dv-chips, .dv-pick) button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: calc(14px * var(--text-scale)); cursor: pointer; }
+:is(.dv-sub [aria-current], .dv-chips [aria-pressed="true"], .dv-pick [aria-pressed="true"]) { border-color: var(--volt); background: var(--raise); color: var(--text); }
+.dv-publish { position: sticky; top: 8px; z-index: 5; display: grid; gap: 10px; margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--raise); }
+.dv-publish > div { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(.dv-publish, .dv-card) p { margin: 0; line-height: 1.55; }
+.dv-news { display: grid; gap: 14px; }
+.dv-card { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel, var(--raise)); }
+.dv-card h2 { margin: 0; font-size: calc(19px * var(--text-scale)); font-weight: 700; }
+.dv-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.dv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.dv-tiles button { display: grid; align-content: start; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
+.dv-tiles b { font-size: calc(28px * var(--text-scale)); font-weight: 760; font-variant-numeric: tabular-nums; }
+.dv-tiles [data-some] b { color: var(--volt); }
+.dv-tiles span { font-size: calc(14px * var(--text-scale)); }
+:is(.dv-todo, .dv-feed) { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dv-todo button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 14px; border: 1px solid var(--warn); border-radius: 12px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dv-todo span { margin-left: auto; color: var(--volt); font-weight: 650; }
+.dv-feed li { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line-soft, var(--line)); border-radius: 12px; overflow-wrap: anywhere; }
+.dv-feed [data-new] { border-color: var(--volt); }
+.dv-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: calc(13px * var(--text-scale)); }
+.dv-meta span { font-weight: 650; }
+.dv-meta [data-tone="good"] { color: var(--ok, var(--volt)); }
+.dv-meta [data-tone="bad"] { color: var(--warn); }
+.dv-title { font-weight: 650; font-size: calc(16px * var(--text-scale)); }
+.dv-line { color: var(--muted); font-size: calc(14px * var(--text-scale)); }
+.dv-feed a { justify-self: start; padding: 6px 0; color: var(--volt); font-weight: 600; }
+.dv-fresh { color: var(--volt); font-weight: 650; }
+.dv-warn { margin: 0; color: var(--warn); }
+.dv-card > .btn { justify-self: start; }
+@media (max-width: 560px) { .dv-tabs { gap: 0; justify-content: space-between; } .dv-tabs button { padding: 0 6px; font-size: calc(14px * var(--text-scale)); } .dv-tiles { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); } .dv-publish { position: static; } }

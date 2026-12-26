@@ -93,12 +93,18 @@ export const onRequestGet: PagesFunction<Env> = async (ctx) => {
    * signed up first is not welcomed twice when the payment lands.
    */
   const welcomeKey = `pay:welcomed:email:${identity.email}`;
-  if (mailConfigured(env) && !(await env.AMP_DEV.get(welcomeKey, "text"))) {
+  const joinedKey = `pay:joined:email:${identity.email}`;
+  const [welcomed, joined] = await Promise.all([welcomeKey, joinedKey].map((k) => env.AMP_DEV.get(k, "text")));
+  /* Someone welcomed before this list existed is not new. */
+  if (!welcomed && !joined && !isOwner(env, identity.email)) {
+    await env.AMP_DEV.put(joinedKey, "1", { expirationTtl: PAY_TTL_S });
+    tellOwner(ctx, "signup", "New account", [["Name", identity.name], ["Email", identity.email], ["Member", found.ok ? "Yes" : "Not yet"]]);
+  }
+  if (mailConfigured(env) && !welcomed) {
     await env.AMP_DEV.put(welcomeKey, "1", { expirationTtl: PAY_TTL_S });
     const welcome = welcomeEmail(url.origin, found.ok);
     const mail: ShopEmail = { to: identity.email, subject: "Welcome to the bench", text: welcome.text, html: welcome.html };
     if (!(await sendMail(env, mail))) await sendMail(env, mail);
-    if (!isOwner(env, identity.email)) tellOwner(ctx, "New sign-up", [["Name", identity.name], ["Email", identity.email], ["Member", found.ok ? "Yes" : "Not yet"]]);
   }
 
   if (!found.ok) {

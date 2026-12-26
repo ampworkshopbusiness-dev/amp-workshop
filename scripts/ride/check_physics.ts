@@ -1,3 +1,4 @@
+import { TUNE_STOCK } from "../../src/data/tunes";
 import * as THREE from "three";
 import { createRiderFall } from "../../src/ride/riderFall";
 import { createCrashBody } from "../../src/ride/crashBody";
@@ -361,7 +362,7 @@ ok(M.powerLift(9.5, 2, 30) > 0.15 && M.powerLift(400, 40, 220) < M.WHEELIE_BALAN
 {
   /* Suspension: better parts take a harder landing and keep more speed. */
   const stock = M.suspensionFeel(BUILD_DEFAULTS);
-  const race = M.suspensionFeel({ ...BUILD_DEFAULTS, suspId: "emoto200", valvingId: "race" });
+  const race = M.suspensionFeel({ ...BUILD_DEFAULTS, suspId: "emoto200", tune: { ...TUNE_STOCK, preload: 17, compression: 14, rebound: 14 } });
   ok(race.landing > stock.landing && M.landingScrub(9, race) < M.landingScrub(9, stock) && race.hold > stock.hold, `race suspension: ${f(M.landingScrub(9, stock))} -> ${f(M.landingScrub(9, race))} m/s lost per hard landing`);
   let sh: M.Shock = { x: 0.24, v: 0 };
   let max = 0;

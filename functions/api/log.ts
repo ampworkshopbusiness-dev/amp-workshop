@@ -1,5 +1,6 @@
 import {
   CHECKOUT_PREFIX,
+  EVENT_PREFIX,
   LEAD_PREFIX,
   STATS_PREFIX,
   SUB_PREFIX,
@@ -10,6 +11,7 @@ import {
   noToken,
   type Env,
 } from "../lib";
+import type { OwnerEvent } from "../alert";
 
 /**
  * The owner's read of everything the public side wrote down.
@@ -117,6 +119,20 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   );
   const leads = (await scan<Lead>(env, LEAD_PREFIX)).sort((a, b) => b.at - a.at);
 
+  /* Keys count down, so the first page is the newest. */
+  const newest = await env.AMP_DEV.list({ prefix: EVENT_PREFIX, limit: 150 });
+  const events = (
+    await Promise.all(
+      newest.keys.map(async (key) => {
+        try {
+          return JSON.parse((await env.AMP_DEV.get(key.name, "text")) ?? "null") as OwnerEvent | null;
+        } catch {
+          return null;
+        }
+      }),
+    )
+  ).filter((e): e is OwnerEvent => e !== null);
+
   const draw = (record: Record<string, number> | undefined) =>
     Object.entries(record ?? {})
       .filter(([, n]) => typeof n === "number" && n > 0)
@@ -178,6 +194,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       checkouts: checkouts.slice(0, 200),
       subs: subscriptions.slice(0, 200),
       leads: leads.slice(0, 200),
+      events,
       mrr,
     },
     200,

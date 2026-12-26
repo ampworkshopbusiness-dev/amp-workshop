@@ -576,6 +576,14 @@ export interface LogLead {
   context?: string;
 }
 
+/** Something a rider did that has no list of its own: a new account, a message, a review. */
+export interface LogEvent {
+  at: number;
+  kind: string;
+  title: string;
+  lines: [string, string][];
+}
+
 export interface DevLog {
   configured: boolean;
   now: number;
@@ -590,6 +598,7 @@ export interface DevLog {
   checkouts: LogCheckout[];
   subs: LogSubscription[];
   leads: LogLead[];
+  events?: LogEvent[];
   /** Monthly recurring revenue in the currency's smallest unit, from Stripe's amounts. */
   mrr: number;
 }

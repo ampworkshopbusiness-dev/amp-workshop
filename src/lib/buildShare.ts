@@ -25,7 +25,7 @@ import { chassisList, chassisOf } from "../data/chassis";
 import { allControllers, allMotors, allPacks, type BuildChoices } from "./buildModel";
 
 /** A whole build as it travels in a link: every field except the fixed frame. */
-export type SharedBuild = Required<Omit<BuildChoices, "frameId" | "skinId">>;
+export type SharedBuild = Required<Omit<BuildChoices, "frameId" | "skinId" | "tune" | "mods">>;
 
 const toBase64Url = (text: string) =>
   btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
