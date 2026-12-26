@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build && node scripts/prerender.mjs && node scripts/generate-seo.mjs",
     "preview": "vite preview",
     "serve": "wrangler pages dev dist",
-    "typecheck": "tsc -b --noEmit",
+    "typecheck": "tsc -b --noEmit && tsc -p rooms/tsconfig.json",
     "content:check": "node scripts/check-content.mjs",
     "builds:check": "node scripts/check-builds.mjs",
     "diagnosis:check": "node scripts/check-diagnosis.mjs",
@@ -16,7 +16,8 @@
     "hero:art": "node scripts/make-hero-art.mjs",
     "prerender": "node scripts/prerender.mjs",
     "seo": "node scripts/generate-seo.mjs",
-    "deploy": "VITE_SITE_URL=https://ampworkshop.pages.dev npm run build && wrangler pages deploy dist --project-name ampworkshop --branch main --commit-dirty=true",
+    "deploy": "VITE_SITE_URL=https://ampworkshop.pages.dev npm run build && npm run deploy:rooms && wrangler pages deploy dist --project-name ampworkshop --branch main --commit-dirty=true",
+    "deploy:rooms": "wrangler deploy --config rooms/wrangler.toml",
     "deploy:watch": "node scripts/auto-deploy.mjs",
     "domains": "bash scripts/domains.sh",
     "handoff": "node scripts/handoff.mjs"

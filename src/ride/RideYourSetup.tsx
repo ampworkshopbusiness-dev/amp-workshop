@@ -113,7 +113,17 @@ import { BOOST, createExtras } from "./course/extras";
 import { EXTRAS as DIRT_EXTRAS } from "./course/layout";
 import { EXTRAS as CIRCUIT_EXTRAS } from "./circuit/layout";
 import { createBossAura } from "./bossAura";
-import { createRivals, noteRival, playerSpot, readRival, rivalPose, stepRivals } from "./course/rivals";
+import { COUNTDOWN, type Setup, type Tape } from "../config/rooms";
+import { decodeBuild, encodeBuild } from "../lib/buildShare";
+import { useMyProfile } from "../lib/progress";
+import { racers } from "../data/racers";
+import { createTape, fetchTape, hearGo, join, leave, linkFor, liveNow, others, tapeAt, tellDone, tellPose, useLive } from "./live";
+import { createBeacon, createRiders, type Shown } from "./riders";
+import { ChallengeButton, LivePanel, RoomList } from "./LivePanel";
+import { STREET, STREET_START, newSprint, sprintAt, stepSprint, type Sprint } from "./city/sprint";
+import { newPack, stepPack, type PackRider } from "./mountain/pack";
+import { spanOf } from "./mountain/layout";
+import { SLOTS, createRivals, noteRival, playerSpot, readRival, rivalPose, stepRivals } from "./course/rivals";
 import { createGhost } from "./course/ghost";
 import { createGuide, type GuideStep } from "./guide";
 import { createRivalMeshes } from "./course/rivalMeshes";
@@ -141,6 +151,8 @@ import JunkResult from "./JunkResult";
 import { prizesAt, rollPrize, type Prize } from "../lib/junk";
 import { BAG, raceChances, type Laps } from "../config/junkyard";
 import { LapSelect, readLaps } from "./course/LapSelect";
+import { LAP_CHOICES } from "../config/junkyard";
+import { autoDetail, createDetail, isLow, keepDetail, readDetail, type DetailMode } from "./detail";
 import { addStat, localStats, noteStats, syncStats } from "../lib/rideStats";
 import { ExpGain } from "../components/ui/PlayerHub";
 import { extraRollChance, foeGear, racerPace } from "../config/progress";
@@ -416,6 +428,28 @@ function saveCharge(level: number) {
 
 /* ------------------------------------------------------------------ component */
 
+/** The rider's own street race time, and whether computer riders join on the mountain. */
+const STREET_KEY = "amp.ride.street";
+const PACK_KEY = "amp.ride.pack";
+const readNumber = (key: string): number | null => {
+  try {
+    const n = Number(localStorage.getItem(key));
+    return n > 0 && Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+};
+const readPack = (): boolean => {
+  try {
+    return localStorage.getItem(PACK_KEY) !== "0";
+  } catch {
+    return true;
+  }
+};
+const FRIEND_COLORS = ["#ff6bd6", "#ffd24a", "#7dff8a", "#7ab8ff"];
+/** A race on the clock with a friend: in the same room right now, or against a run they sent. */
+type Friendly = "room" | "vs" | null;
+
 /** `start` skips the map picker. The race still stops there when nobody is signed in. */
 const FEET_PER_M = 3.28084;
 
@@ -489,6 +523,31 @@ function Ride({
     setLaps(n);
     restartRef.current = true;
   };
+  /* Friends: the room, a run someone sent, and the card at the end. */
+  const live = useLive();
+  const mine = useMyProfile();
+  const liveWords = words.live;
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const [link] = useState(() => linkFor(map));
+  const [vs, setVs] = useState<Tape | null>(null);
+  const vsRef = useRef<Tape | null>(null);
+  vsRef.current = vs;
+  const goRef = useRef(false);
+  const streetRef = useRef(false);
+  const friendlyRef = useRef<Friendly>(null);
+  const [friendly, setFriendly] = useState<Friendly>(null);
+  /** The finish card for a race with friends, and for the street race. */
+  const [met, setMet] = useState<{ kind: Friendly; time: number; best: number | null } | null>(null);
+  const [liveCount, setLiveCount] = useState(0);
+  const [street, setStreet] = useState<number | null>(null);
+  const lastRunRef = useRef<{ time: number; step: number; path: number[] } | null>(null);
+  const [packOn, setPackOn] = useState(readPack);
+  const packRef = useRef(packOn);
+  packRef.current = packOn;
+  const [packPlace, setPackPlace] = useState<[number, number] | null>(null);
+  const who = useMemo(() => ({ name: mine.name === copy.ranking.you ? "Rider" : mine.name, gear: mine.gear, build: encodeBuild(choices) }), [mine.name, mine.gear, choices]);
+  const whoRef = useRef(who);
+  whoRef.current = who;
   const [course, setCourse] = useState<{ count: number; gate: number; lap: number; laps: number; result: { time: number; best: number; record: boolean; place: number; laps: number; duel: boolean } | null }>({
     count: 3,
     gate: 0,
@@ -532,6 +591,49 @@ function Ride({
   const [tries, setTries] = useState<LevelBest>(() => levelBest("gap"));
   const mapRef = useRef<HTMLCanvasElement | null>(null);
   const [climbed, setClimbed] = useState<{ paid: number; time: number; best: number | null; record: boolean; counted: boolean; topMph: number; clean: number; slips: number } | null>(null);
+  const setup: Setup = { map, laps, level: climbFrom, distance, bots: live.room?.setup.bots ?? false };
+  const setupRef = useRef(setup);
+  setupRef.current = setup;
+  const takeTape = (): Tape | null => (lastRunRef.current ? { setup, ...who, ...lastRunRef.current } : null);
+  useEffect(() => {
+    if (link.room) {
+      join(link.room, whoRef.current);
+      setFriendsOpen(true);
+    }
+    let gone = false;
+    if (link.vs)
+      void fetchTape(link.vs).then((t) => {
+        if (gone) return;
+        if (!t || t.setup.map !== map) return showToast(liveWords.vsGone);
+        /* Set up the same race they rode. */
+        if (LAP_CHOICES.includes(t.setup.laps as Laps)) setLaps((lapsRef.current = t.setup.laps as Laps));
+        if (LEVELS.includes(t.setup.level as LevelId)) setClimbFrom((climbRef.current = t.setup.level as LevelId));
+        if (Drag.DISTANCES.some((d) => d.id === t.setup.distance)) {
+          setDistance(t.setup.distance as Drag.DistanceId);
+          dragRef.current = { ...dragRef.current, distance: t.setup.distance as Drag.DistanceId };
+        }
+        vsRef.current = t;
+        setVs(t);
+        restartRef.current = true;
+        if (inTown) streetRef.current = true;
+      });
+    hearGo(() => (goRef.current = true));
+    return () => {
+      gone = true;
+      hearGo(null);
+      leave();
+    };
+    // Once per map: the link and the room belong to this ride.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /* The room's host picks the race, so everyone's screen shows the same one. */
+  const roomSetup = live.room?.setup;
+  useEffect(() => {
+    if (!roomSetup) return;
+    if (LAP_CHOICES.includes(roomSetup.laps as Laps)) setLaps((lapsRef.current = roomSetup.laps as Laps));
+    if (LEVELS.includes(roomSetup.level as LevelId)) setClimbFrom((climbRef.current = roomSetup.level as LevelId));
+    if (Drag.DISTANCES.some((d) => d.id === roomSetup.distance)) setDistance(roomSetup.distance as Drag.DistanceId);
+  }, [roomSetup]);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const [cameraMode, setCameraMode] = useState<"third" | "first">("third");
@@ -540,6 +642,15 @@ function Ride({
   const [brakeSetup, setBrakeSetup] = useState<BrakeSetup>("balanced");
   const brakeSetupRef = useRef<BrakeSetup>("balanced");
   brakeSetupRef.current = brakeSetup;
+  const [fpsOn, setFpsOn] = useState(() => {
+    try {
+      return localStorage.getItem("amp.ride.fps") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const fpsRef = useRef<HTMLElement | null>(null);
+  const [detail, setDetail] = useState<DetailMode>(readDetail);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [crash, setCrash] = useState<string | null>(null);
   const [crashFee, setCrashFee] = useState(0);
@@ -963,7 +1074,8 @@ function Ride({
       setStage(1);
       await breathe();
       if (disposed) return;
-      const phone = window.matchMedia("(pointer: coarse)").matches;
+      /* Phones and small machines get the light version of every map, computers the full one. */
+      const phone = isLow();
       /* Starts sharp and steps down only while the frames keep arriving late. */
       /* The city has the most to shade, above all on a big screen, so it starts a little softer. */
       let sharp = Math.min(window.devicePixelRatio || 1, inTown ? (phone ? 1.4 : 1.5) : phone ? 1.6 : 2);
@@ -1383,7 +1495,10 @@ function Ride({
       };
       /* Every bike keeps less of its color after dark: this one, the field, and the one in the next lane. */
       const colors = new Map<import("three").MeshLambertMaterial, import("three").Color>();
+      let disposeRiders: (() => void) | null = null;
+      let dimRiders: ((k: number) => void) | null = null;
       const dimBikes = (k: number) => {
+        dimRiders?.(k);
         for (const m of gameMats.values())
           if (m instanceof T.MeshLambertMaterial && !m.emissive.getHex() && !colors.has(m)) colors.set(m, m.color.clone());
         for (const [m, c] of colors) m.color.copy(c).multiplyScalar(k);
@@ -1993,7 +2108,8 @@ function Ride({
         extras?.reset();
         goAt = Number.NaN;
         launch = 0;
-        rivals = createRivals(Math.random, run.laps, track, bossOn());
+        freshStart();
+        rivals = friendlyRef.current === "vs" ? [] : friendlyRef.current === "room" ? (botsHere() ? createRivals(Math.random, run.laps, track, false, 4 - botsHere()) : []) : createRivals(Math.random, run.laps, track, bossOn());
         countShown = 3;
         relocate(track.START.x, track.START.z, track.START.yaw);
         testHold = 0;
@@ -2014,8 +2130,10 @@ function Ride({
         if (climb?.phase === "done") reel?.reset();
         else reel?.stop();
         listMoments();
+        freshStart();
         climb = newClimb(climbRef.current);
-        climbCounts = true;
+        climbCounts = !friendlyRef.current;
+        beginPack();
         marks = climbPaid = 0;
         setMoving((rolling = false));
         climbWorld.setLevel(climbRef.current);
@@ -2044,7 +2162,8 @@ function Ride({
         corner.draw(state, blipsNow());
       };
       const blipsNow = (): Blip[] => {
-        const blips: Blip[] = [];
+        const blips: Blip[] = [...blipOthers];
+        if (sprint && sprint.next < STREET.length) blips.push({ x: STREET[sprint.next][0], z: STREET[sprint.next][1], color: "#ffffff", r: 5, keep: true });
         if (isCourse) {
           for (const q of rivals) blips.push({ ...rivalPose(q, track), color: "#ff7a6b", r: 3.6 });
           if (run.next < track.GATES.length) blips.push({ ...track.pointAt(track.GATES[run.next]), color: "#2ee6a0", r: 4, keep: true });
@@ -2136,6 +2255,8 @@ function Ride({
         if (event !== "finish") return;
         if (recordingRef.current) reel?.finish();
         listMoments();
+        if (finishFriendly(climb.time)) return;
+        if (pack.length) setPackPlace([1 + pack.filter((r) => r.finish !== null || r.s >= spanOf(climb!.level)[1]).length, pack.length + 1]);
         const old = levelBest(climb.level);
         const { best, record } = climbCounts ? noteTry(climb.level, 100, climb.time) : { best: old, record: false };
         audio.fx.power();
@@ -2156,11 +2277,13 @@ function Ride({
         /* Long enough to watch it slide to a stop, but never a long wait. */
         const [least, most] = isClimb ? [1, 1.9] : isCourse ? [1.6, 2.2] : [1.75, 3.2];
         if (crashT < least || (crashT < most && bikeBody.vel.length() > 1)) return;
-        if (isClimb) startClimb();
+        /* Against friends a crash costs its time, not the whole road. */
+        if (isClimb && friendlyRef.current !== "room") startClimb();
         else respawn();
       };
       /** Your place out of everyone here: two against the boss, five in a normal race. */
       const showPlace = (now: number) => {
+        if (friendlyRef.current === "room") return;
         const label = `${now}/${rivals.length + 1}`;
         if (placeRef.current && placeRef.current.textContent !== label) placeRef.current.textContent = label;
       };
@@ -2255,6 +2378,10 @@ function Ride({
             showToast(`${words.lapBefore}${run.lap + 1}${words.lapMiddle}${run.laps}. ${words.lapLast}${clockOf(lap.time)}`);
             return;
           }
+          if (finishFriendly(run.time)) {
+            setCourse((c) => ({ ...c, gate: track.GATES.length }));
+            return;
+          }
           place = 1 + rivals.filter((q) => q.finish !== null).length;
           addStat("races");
           tellPrints(0);
@@ -2283,13 +2410,259 @@ function Ride({
       let raceOpened = false;
       const foeBike = isDrag ? createBikeFleet(T, scene, npcBuilds.map((choices) => ({ choices })), 1) : null;
       const foeAt = new T.Matrix4();
+      /* ---------------- racing friends, a run they sent, and riders on the mountain */
+      const riders = createRiders(T, scene);
+      const fine = createDetail(T, scene, phone);
+      const moves = (o: import("three").Object3D) => o === bikeRoot || o === riders.root;
+      let fineAt = 0;
+      let scanAt = 0;
+      disposeRiders = () => (fine.dispose(), riders.dispose());
+      riders.dim(appliedDay ? 1 : AFTER_DARK);
+      dimRiders = riders.dim;
+      const tape = createTape();
+      let pack: PackRider[] = [];
+      let packClock = 0;
+      let sprint: Sprint | null = null;
+      const beacon = inTown ? createBeacon(T, scene) : null;
+      /** Three, two, one on maps that have no countdown of their own. */
+      let hold = 0;
+      let holdShown = 0;
+      let friendsShown = "";
+      const builds = new Map<string, BuildChoices>();
+      const buildOf = (raw: string, i: number): BuildChoices => {
+        let b = builds.get(raw);
+        if (!b) builds.set(raw, (b = (decodeBuild(raw) as BuildChoices | null) ?? npcBuilds[i % npcBuilds.length]));
+        return b;
+      };
+      const setFriendlyNow = (kind: Friendly) => {
+        friendlyRef.current = kind;
+        setFriendly(kind);
+        setMet(null);
+        lastRunRef.current = null;
+        tape.reset();
+      };
+      const mySlot = () => Math.max(0, liveNow().room?.players.findIndex((p) => p.id === liveNow().room?.you) ?? 0);
+      const isHost = () => liveNow().room !== null && liveNow().room!.host === liveNow().room!.you;
+      /** How many computer riders this page looks after in a room race. */
+      const botsHere = () => (isHost() && liveNow().room!.setup.bots ? Math.max(0, 5 - liveNow().room!.players.length) : 0);
+      const beginPack = () => {
+        if (!climbWorld) return;
+        const count = friendlyRef.current === "room" ? botsHere() : friendlyRef.current === "vs" || !packRef.current ? 0 : 4;
+        pack = newPack(climbRef.current, gearScore(walletNow()), npcBuilds.length, racers.length, count);
+        packClock = 0;
+        setPackPlace(null);
+        if (pack.length && !friendlyRef.current) {
+          const gears = pack.map((r) => r.gear);
+          showToast(`${pack.length}${words.mountain.packHere}${Math.min(...gears).toLocaleString("en-US")}${words.mountain.packTo}${Math.max(...gears).toLocaleString("en-US")}.`);
+        }
+      };
+      const startStreet = () => {
+        sprint = newSprint();
+        const side = SLOTS[friendlyRef.current === "room" ? mySlot() : 0];
+        relocate(STREET_START.x, STREET_START.z + side, STREET_START.yaw);
+        testHold = 0;
+        countShown = 0;
+        setStreet(0);
+        beacon?.set(STREET[0], STREET[1], world.heightAt(...STREET[0]));
+        if (clockRef.current) clockRef.current.textContent = clockOf(0);
+      };
+      const endStreet = () => {
+        sprint = null;
+        beacon?.set(null);
+        setStreet(null);
+        setLiveCount(0);
+      };
+      /** The host pressed start: everyone lines up side by side. */
+      const startLive = () => {
+        const room = liveNow().room;
+        if (!room) return;
+        endReplay();
+        setFriendsOpen(false);
+        setOptionsOpen(false);
+        setSandboxOpen(false);
+        if (pausedRef.current) setPause(false);
+        setFriendlyNow("room");
+        const side = SLOTS[mySlot()];
+        if (isCourse) {
+          lineupRef.current = false;
+          setLineup(false);
+          restartCourse();
+          const at = track.pointAt(track.locate(track.START.x, track.START.z).s, side);
+          relocate(at.x, at.z, at.yaw);
+        } else if (isDrag) {
+          dragRef.current = { ...dragRef.current, distance: room.setup.distance as Drag.DistanceId };
+          startDrag();
+          relocate([Drag.LANE_X, -Drag.LANE_X, 4.8, -4.8, 0][mySlot()], 0, 0);
+        } else if (isClimb && climbWorld) {
+          startClimb();
+          const [ahead, right] = [[0, LANE], [0, 3], [-3, 0.9], [-3, 2.4], [-6, LANE]][mySlot()];
+          const at = climbWorld.map.pointAt(Math.max(3, spanOf(climbRef.current)[0] + ahead), right);
+          relocate(at.x, at.z, at.yaw);
+          hold = COUNTDOWN;
+        } else if (inTown) startStreet();
+        testHold = 0;
+      };
+      /** Across the line in a race with a friend. True when it was one, so nothing else is paid. */
+      const finishFriendly = (time: number): boolean => {
+        const kind = friendlyRef.current;
+        lastRunRef.current = modified || stripMod ? null : { time, ...tape.take() };
+        if (!kind) return false;
+        if (kind === "room") tellDone(time);
+        setMet({ kind, time, best: null });
+        audio.fx.power();
+        return true;
+      };
+      /** Seconds on the race clock while a race is on, for the tape and for a run that was sent. */
+      const raceClock = (): number | null =>
+        isCourse ? (run.phase === "run" ? run.time : null) : isDrag ? (strip.phase === "run" ? strip.time : null) : climb ? (climb.phase === "run" ? climb.ridden : null) : sprint?.phase === "run" ? sprint.time : null;
+      const progress = (): number =>
+        isCourse
+          ? playerSpot(state.x, state.z, state.speedMps, run.next, run.phase === "done", run.lap, track).s
+          : isDrag
+            ? -state.z
+            : climb && climbWorld
+              ? climbWorld.map.locate(state.x, state.z)?.s ?? 0
+              : sprint
+                ? sprintAt(sprint, state.x, state.z)
+                : 0;
+      const packPose = (r: PackRider): number[] => {
+        const m = climbWorld!.map;
+        const p = m.pointAt(r.s, r.d);
+        return [p.x, m.heightAt(p.x, p.z), p.z, p.yaw + Math.atan2(r.vd, Math.max(3, r.speed)), r.lean, 0, r.speed, -r.bars, r.s];
+      };
+      const botPoses = (): number[][] =>
+        isCourse
+          ? rivals.map((r) => {
+              const p = rivalPose(r, track);
+              return [r.who, r.finish ?? 0, p.x, p.y, p.z, p.yaw - r.twist, r.lean, r.nose + r.tip.angle, r.speed, -r.bars, r.s];
+            })
+          : isDrag
+            ? foe
+              ? [[foeDesign, foe.finish ?? 0, foeX, 0, -foe.s, 0, 0, 0, foe.speed, 0, foe.s]]
+              : []
+            : pack.map((r) => [r.design, r.finish ?? 0, ...packPose(r)]);
+      let blipOthers: Blip[] = [];
+      const stepFriends = (dt: number) => {
+        const list: Shown[] = [];
+        const room = liveNow().room;
+        const clock = raceClock();
+        if (clock !== null) tape.add(clock, state.x, vert.y, state.z, state.yaw, wheeliePitch);
+        const at = progress();
+        let ahead = 0;
+        let total = 1;
+        if (pack.length) {
+          const rolling = climb?.phase === "run" || climb?.phase === "done";
+          if (rolling && climbWorld) {
+            packClock += dt;
+            stepPack(pack, climbWorld.map, specRef.current, climbRef.current, { s: at, d: climbWorld.map.locate(state.x, state.z)?.d ?? 0, speed: state.speedMps }, packClock, dt);
+          }
+          for (const [i, r] of pack.entries()) {
+            total++;
+            if (r.finish !== null || r.s > at) ahead++;
+            const pose = packPose(r);
+            if (Math.hypot(pose[0] - state.x, pose[2] - state.z) < 340) list.push({ key: `m${i}`, name: racers[r.who].name, choices: npcBuilds[r.design], pose, color: "#ffffff" });
+          }
+        }
+        if (room) {
+          for (const o of others()) {
+            const p = room.players.find((q) => q.id === o.id);
+            /* The host already draws the computer riders it looks after. */
+            if (o.bot === null ? !p : isHost()) continue;
+            const slot = p ? room.players.indexOf(p) : 0;
+            const design = Math.abs(Math.round(o.bot ?? 0)) % npcBuilds.length;
+            list.push({
+              key: o.key,
+              name: p ? p.name : `${liveWords.rider}${Number(o.key.slice(1)) + 1}`,
+              choices: p ? buildOf(p.build, slot) : npcBuilds[design],
+              pose: o.pose,
+              color: p ? FRIEND_COLORS[slot % FRIEND_COLORS.length] : "#ffffff",
+            });
+            total++;
+            if (o.time !== null || (p && p.time !== null) || o.pose[8] > at + 0.3) ahead++;
+          }
+          tellPose(() => ({
+            p: [state.x, vert.y, state.z, state.yaw, -tilt.rotation.z, wheeliePitch - stoppiePitch, crashing ? 0 : state.speedMps, barAngle, at],
+            b: friendlyRef.current === "room" && isHost() ? botPoses() : undefined,
+          }));
+        }
+        const sent = friendlyRef.current === "vs" ? vsRef.current : null;
+        if (sent) {
+          const pose = tapeAt(sent, clock ?? (run.phase === "done" || strip.phase === "done" || climb?.phase === "done" || sprint?.phase === "done" ? 1e9 : 0));
+          if (pose && isDrag) pose[0] = foeX;
+          /* Side by side or not drawn: two bikes in one spot hide each other. */
+          if (pose && Math.hypot(pose[0] - state.x, pose[2] - state.z) > 1.3) list.push({ key: "vs", name: sent.name, choices: buildOf(sent.build, 0), pose, color: "#59d8ff" });
+        }
+        riders.show(list, dt, camera.position);
+        fine.reach(camera.position.x, camera.position.z);
+        if (elapsed - fineAt > 0.35) {
+          fineAt = elapsed;
+          /* New streets and trees arrive as the bike moves on. */
+          if (elapsed - scanAt > 1.4) {
+            scanAt = elapsed;
+            fine.scan(moves);
+          }
+          fine.trim(camera.position);
+        }
+        blipOthers = list.map((s) => ({ x: s.pose[0], z: s.pose[2], color: s.color === "#ffffff" ? "#ff7a6b" : s.color, r: 3.6, keep: s.color !== "#ffffff" }));
+        if (!isCourse || friendlyRef.current === "room") {
+          const label = total > 1 && (!inTown || sprint) ? `${ahead + 1 + (isCourse ? rivals.filter((r) => r.s > at).length : 0)}/${total + (isCourse ? rivals.length : 0)}` : "";
+          if (label !== friendsShown && placeRef.current && !(sprint?.phase === "done" || climb?.phase === "done")) {
+            friendsShown = label;
+            placeRef.current.textContent = label;
+          }
+        }
+        if (hold > 0 || holdShown) {
+          hold = Math.max(0, hold - dt);
+          const left = Math.ceil(hold);
+          if (left !== holdShown) setLiveCount((holdShown = left));
+          /* The clock starts for everyone at once, not when each bike first moves. */
+          if (!left && climb?.phase === "ready") climb.phase = "run";
+        }
+      };
+      const runStreet = (dt: number) => {
+        if (!sprint) return;
+        const event = stepSprint(sprint, state.x, state.z, dt);
+        if (sprint.phase === "count") {
+          const left = Math.ceil(sprint.count);
+          if (left !== countShown) setLiveCount((countShown = left));
+          return;
+        }
+        if (clockRef.current) clockRef.current.textContent = clockOf(sprint.time);
+        if (event === "go") {
+          setLiveCount(0);
+          showToast(words.street.hint);
+        } else if (event === "gate") {
+          audio.chime();
+          setStreet(sprint.next);
+          beacon?.set(STREET[sprint.next], STREET[sprint.next + 1], world.heightAt(...STREET[sprint.next]));
+        } else if (event === "finish") {
+          beacon?.set(null);
+          setStreet(sprint.next);
+          const time = sprint.time;
+          const old = readNumber(STREET_KEY);
+          const clean = !modified;
+          if (clean && (!old || time < old)) keep(STREET_KEY, time);
+          if (!finishFriendly(time)) {
+            setMet({ kind: null, time, best: clean ? Math.min(old ?? time, time) : old });
+            audio.fx.power();
+          }
+        }
+      };
+      /** Off the line on any map: nothing left over from the last one. */
+      const freshStart = () => {
+        if (friendlyRef.current !== "room") setFriendlyNow(vsRef.current ? "vs" : null);
+      };
+      let foeX = -Drag.LANE_X;
+      if (isClimb) beginPack();
       const foeTurn = new T.Quaternion();
       const startDrag = () => {
         const pick = dragRef.current;
         strip = Drag.newDragRun(Drag.metersOf(pick.distance), "count");
         stripMod = false;
-        foeBoss = bossOn();
-        foe = foeBoss ? Drag.newDragBoss(strip.meters, specRef.current) : pick.opponent ? Drag.newDragRival(strip.meters) : null;
+        freshStart();
+        foeBoss = !friendlyRef.current && bossOn();
+        foeX = friendlyRef.current === "room" ? [-Drag.LANE_X, -Drag.LANE_X, 4.8, -4.8, 0][Math.min(4, liveNow().room?.players.length ?? 1)] : -Drag.LANE_X;
+        foe = foeBoss ? Drag.newDragBoss(strip.meters, specRef.current) : friendlyRef.current === "vs" ? null : (friendlyRef.current === "room" ? botsHere() > 0 : pick.opponent) ? Drag.newDragRival(strip.meters) : null;
         foeBike?.place(foeDesign, 0, null);
         foeDesign = (foeDesign + 1 + Math.floor(Math.random() * (npcBuilds.length - 1))) % npcBuilds.length;
         countShown = 3;
@@ -2325,7 +2698,7 @@ function Ride({
         foeSpin -= (foe.speed * dt) / WHEEL_R;
         foeTurn.setFromEuler(new T.Euler(over, Math.PI / 2, 0, "YZX"));
         /* The nose comes up about the rear axle, not the middle of the bike. */
-        foeAt.makeTranslation(-Drag.LANE_X, 0.02 + over * 0.14, -foe.s).multiply(new T.Matrix4().makeRotationFromQuaternion(foeTurn));
+        foeAt.makeTranslation(foeX, 0.02 + over * 0.14, -foe.s).multiply(new T.Matrix4().makeRotationFromQuaternion(foeTurn));
         foeAt.multiply(new T.Matrix4().makeTranslation(-0.635, 0, 0)).multiply(new T.Matrix4().makeRotationZ(nose)).multiply(new T.Matrix4().makeTranslation(0.635, 0, 0));
         foeBike.place(foeDesign, 0, foeAt, foeSpin);
         foeBike.commit();
@@ -2367,7 +2740,8 @@ function Ride({
           showToast(words.dragRivalDown);
         }
         host.dataset.drag = `${strip.phase},${s.toFixed(0)},${strip.time.toFixed(2)}`;
-        if (event === "finish") {
+        if (event === "finish" && finishFriendly(strip.time)) setDrag({ phase: "done", count: 0, result: null });
+        else if (event === "finish") {
           const rival = foe ? { topMph: foe.topMph, time: foe.finish } : null;
           tellPrints(0);
           if (!stripMod) {
@@ -2397,7 +2771,9 @@ function Ride({
 
       if (rideTestOn) {
         (window as unknown as { __rideTest?: unknown }).__rideTest = {
+          left: () => fine.left(),
           race: () => run,
+          friends: () => ({ kind: friendlyRef.current, others: others(), pack, sprint, hold, place: placeRef.current?.textContent, tape: tape.take().path.length }),
           rivals: () => rivals.map((r) => ({ ...r, at: rivalPose(r, track) })),
           pack: (s: number, speed: number) => rivals.forEach((r, i) => Object.assign(r, { s: s - i * 4, speed })),
           extras: () => extras && { coins: extras.set.coins.filter((_, i) => !extras.coinUp(i)).length, pushed: extras.boosting(), mud: inMud, at: track.locate(state.x, state.z), mph: mphOf(state.speedMps) },
@@ -2465,7 +2841,16 @@ function Ride({
           else respawn();
         }
       };
+      let fpsCount = 0;
+      let fpsFrom = performance.now();
       const frame = (now: number) => {
+        /* Pictures drawn over the last half second, for the counter in the corner. */
+        fpsCount++;
+        if (now - fpsFrom >= 500) {
+          if (fpsRef.current) fpsRef.current.textContent = `${Math.round((fpsCount * 1000) / (now - fpsFrom))} FPS`;
+          fpsCount = 0;
+          fpsFrom = now;
+        }
         const real = Math.min(0.05, Math.max(0, (now - last) / 1000));
         slowFor = Math.max(0, slowFor - real);
         lateFor = real > 0.024 ? lateFor + real : Math.max(0, lateFor - real * 2);
@@ -2481,7 +2866,9 @@ function Ride({
         }
         const dt = slowFor > 0 && !spinRef.current?.prize ? real * slowTo : real;
         last = now;
-        if ((pausedRef.current || document.hidden) && !opening) {
+        /* A race with friends can't be stopped for one of them. */
+        const racingFriends = friendlyRef.current === "room" && raceClock() !== null;
+        if (((pausedRef.current && !racingFriends) || document.hidden) && !opening) {
           audio.update({
             dt,
             speed: 0,
@@ -2528,6 +2915,31 @@ function Ride({
           if (testHold <= 0) host.dataset.spawnReady = "1";
         }
 
+        if (goRef.current) {
+          goRef.current = false;
+          startLive();
+        }
+        if (friendlyRef.current === "room" && !liveNow().room) setFriendlyNow(null);
+        if (streetRef.current || (restartRef.current && sprint)) {
+          streetRef.current = restartRef.current = false;
+          if (friendlyRef.current === "room" && raceClock() !== null) showToast(liveWords.blocked);
+          else {
+            friendlyRef.current = null;
+            freshStart();
+            startStreet();
+          }
+        }
+        if (freeRef.current && inTown) {
+          freeRef.current = false;
+          endStreet();
+          setFriendlyNow(null);
+        }
+        if (restartRef.current && friendlyRef.current === "room") {
+          if (raceClock() !== null) {
+            restartRef.current = false;
+            showToast(liveWords.blocked);
+          } else friendlyRef.current = null;
+        }
         if (restartRef.current) {
           restartRef.current = false;
           if (isCourse) restartCourse();
@@ -2558,6 +2970,9 @@ function Ride({
           /* A crash costs its time: the clock keeps going. */
           if (isCourse) runCourse(dt);
           if (isDrag) runDrag(dt);
+          if (climb?.phase === "run" && friendlyRef.current === "room") climb.time += dt;
+          runStreet(dt);
+          stepFriends(dt);
           bikeBody.step(dt);
           bikeBody.place(bikeRoot);
           audio.setSkid(0);
@@ -2677,15 +3092,15 @@ function Ride({
         const keys = keysRef.current;
         const touch = touchRef.current;
         /* Controls stay locked while a spawn is handing over the road. */
-        const finished = (isCourse && run.phase === "done") || (isDrag && strip.phase === "done") || (isClimb && climb?.phase === "done");
-        const holdControls = testHold > 0 || (isCourse && run.phase === "count") || (isDrag && strip.phase === "count");
+        const finished = (isCourse && run.phase === "done") || (isDrag && strip.phase === "done") || (isClimb && climb?.phase === "done") || sprint?.phase === "done";
+        const holdControls = testHold > 0 || hold > 0 || sprint?.phase === "count" || (isCourse && run.phase === "count") || (isDrag && strip.phase === "count");
         const input = {
           throttle: !holdControls && !finished && (keys.up || touch.throttle) ? 1 : 0,
           brake: finished || (!holdControls && (keys.down || touch.brake)) ? 1 : 0,
           steer: holdControls ? 0 : (keys.right || touch.right ? 1 : 0) - (keys.left || touch.left ? 1 : 0),
         };
         /* Sandbox overrides are game-only: they never touch the saved build. */
-        const sb = sandboxRef.current;
+        const sb = friendlyRef.current ? SANDBOX_DEFAULT : sandboxRef.current;
         const baseSpec = specRef.current;
         /* Clamp even if a stored value bypassed the inputs. */
         const sbSpeed = isRace || sb.speedMph === null ? null : clampSandboxSpeed(sb.speedMph);
@@ -2747,10 +3162,11 @@ function Ride({
         if (tow > 0.02) specNow = { ...specNow, topSpeedMph: specNow.topSpeedMph * (1 + 0.12 * tow), topSpeedMps: specNow.topSpeedMps * (1 + 0.12 * tow), accelMps2: specNow.accelMps2 * (1 + 0.25 * tow) };
         /* The pack empties as you ride. A flat one still limps along to earn a recharge; races
            always start full and never cut out half way round. */
-        if (!isClimb) chargeRef.current = drainBattery(chargeRef.current, baseSpec, state.speedMps, input.throttle, dt);
-        const flat = chargeRef.current <= 0 && inTown;
+        const streetRace = sprint !== null && sprint.phase !== "done";
+        if (!isClimb && !streetRace) chargeRef.current = drainBattery(chargeRef.current, baseSpec, state.speedMps, input.throttle, dt);
+        const flat = chargeRef.current <= 0 && inTown && !streetRace;
         /* A tired pack is a slower bike. The strip and the mountain always run on a full one. */
-        if (inTown || isCourse) specNow = sagSpec(specNow, chargeRef.current);
+        if ((inTown && !streetRace) || isCourse) specNow = sagSpec(specNow, chargeRef.current);
         if (flat) specNow = flatSpec(specNow);
         host.dataset.charge = chargeRef.current.toFixed(3);
         /* Wheelie capability from the effective launch acceleration (the build's own plus
@@ -3237,6 +3653,8 @@ function Ride({
         if (isCourse) runCourse(dt);
         if (isDrag) runDrag(dt);
         if (isClimb) runClimb(dt);
+        runStreet(dt);
+        stepFriends(dt);
         drawCorner();
         traveled += s * dt;
         safeClock += dt;
@@ -3935,6 +4353,7 @@ function Ride({
         world.dispose();
         built.dispose();
         skids.dispose();
+        disposeRiders?.();
         rivalMeshes?.dispose();
         foeBike?.dispose();
         smokeGeo.dispose();
@@ -3971,7 +4390,10 @@ function Ride({
       try {
         applySky(sandboxRef.current.time === "day", rainRef.current);
         sunlight.look();
+        fine.scan(moves);
         await within(renderer.compileAsync(scene, camera), 10000);
+        fine.trim(camera.position);
+        fine.reach(camera.position.x, camera.position.z, true);
         for (let i = 0; i < 3 && !disposed; i++) {
           oneFrame();
           sunlight.look();
@@ -4056,6 +4478,25 @@ function Ride({
       <span>{momentName(moments[0])}</span>
     </button>
   ) : null;
+  const packSwitch = (
+    <button
+      type="button"
+      role="switch"
+      className="ride-switch"
+      aria-label={words.mountain.pack}
+      aria-checked={packOn}
+      onClick={() => {
+        packRef.current = !packOn;
+        setPackOn(!packOn);
+        restartRef.current = true;
+        try {
+          localStorage.setItem(PACK_KEY, packOn ? "0" : "1");
+        } catch {
+          /* Private mode: it lasts for this ride. */
+        }
+      }}
+    />
+  );
   const optionsDirty = cameraMode !== "third" || brakeSetup !== "balanced" || muted || !effects;
 
   return (
@@ -4115,7 +4556,7 @@ function Ride({
                   </span>
                 </details>
               </div>
-              {!inTown ? null : (
+              {!inTown || street !== null ? null : (
                 <div className="ride-objectives" aria-label={words.city.goalsTitle}>
                   <span className="ride-obj-head">
                     {words.city.goalsTitle}
@@ -4213,6 +4654,15 @@ function Ride({
               >
                 Options{optionsDirty ? <i className="ride-dot" aria-label="changed" /> : null}
               </button>
+              <button type="button" className="ride-btn" onClick={() => setFriendsOpen(true)}>
+                {liveWords.button}
+                {live.room ? <b className="live-count">{live.room.players.length}</b> : null}
+              </button>
+              {inTown ? (
+                <button type="button" className={`ride-btn${street === null ? " ride-btn-go" : ""}`} onClick={() => (street === null ? (streetRef.current = true) : (freeRef.current = true))}>
+                  {street === null ? words.street.cta : words.dragFree}
+                </button>
+              ) : null}
               {isDrag ? (
                 <>
                   <button type="button" className="ride-btn ride-btn-go" onClick={() => (restartRef.current = true)}>
@@ -4235,7 +4685,7 @@ function Ride({
                   {words.restartCta}
                 </button>
               ) : null}
-              {isRace ? null : (
+              {isRace || live.room ? null : (
                 <button
                   type="button"
                   className="ride-btn"
@@ -4303,6 +4753,22 @@ function Ride({
               </label>
               <p className="ride-select-note">{words.options.rainNote}</p>
               <label className="ride-select-row">
+                <span>{words.options.detail}</span>
+                <select
+                  className="ride-select"
+                  value={detail}
+                  onChange={(e) => {
+                    keepDetail(e.target.value as DetailMode);
+                    setDetail(e.target.value as DetailMode);
+                    showToast(words.options.detailNote);
+                  }}
+                >
+                  <option value="auto">{words.options.detailAuto[autoDetail()]}</option>
+                  <option value="low">{words.options.detailLow}</option>
+                  <option value="high">{words.options.detailHigh}</option>
+                </select>
+              </label>
+              <label className="ride-select-row">
                 <span>Time of day</span>
                 <select
                   className="ride-select"
@@ -4326,6 +4792,15 @@ function Ride({
                   />
                 </label>
               ) : null}
+              {isClimb ? (
+                <>
+                  <div className="ride-select-row">
+                    <span id="ride-pack">{words.mountain.pack}</span>
+                    {packSwitch}
+                  </div>
+                  <p className="ride-select-note">{words.mountain.packNote}</p>
+                </>
+              ) : null}
               {isCourse ? <LapSelect value={laps} onPick={pickLaps} /> : null}
               {isCourse || isDrag ? null : <label className="ride-select-row">
                 <span>Traffic</span>
@@ -4339,6 +4814,24 @@ function Ride({
                   <option value="1">Normal</option>
                 </select>
               </label>}
+              <div className="ride-select-row">
+                <span id="ride-fps">{words.options.fps}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  className="ride-switch"
+                  aria-labelledby="ride-fps"
+                  aria-checked={fpsOn}
+                  onClick={() => {
+                    setFpsOn(!fpsOn);
+                    try {
+                      localStorage.setItem("amp.ride.fps", fpsOn ? "0" : "1");
+                    } catch {
+                      /* Private mode: it lasts for this ride. */
+                    }
+                  }}
+                />
+              </div>
               </Drawer>
               <Drawer title={words.options.feel}>
               {isCourse || isClimb ? (
@@ -4587,7 +5080,7 @@ function Ride({
               </span>
             </div>
           )}
-          {hud.job && (
+          {hud.job && street === null && (
             <div className={`ride-job${hud.job.run ? " is-run" : ""}`} aria-label={words.city.jobLabel}>
               <i className="ride-job-arrow" ref={arrowRef} aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="22" height="22">
@@ -4627,6 +5120,18 @@ function Ride({
               <span ref={gapRef} />
             </div>
           )}
+          {street !== null && (
+            <div className="ride-clock" role="timer" aria-label={words.clockLabel}>
+              <b ref={clockRef}>0.00</b>
+              <span className="ride-place">
+                <strong ref={placeRef} />
+              </span>
+              <span>
+                {words.street.gateBefore}
+                {Math.min(street + 1, STREET.length)}/{STREET.length}
+              </span>
+            </div>
+          )}
           <button type="button" className={`ride-mini-tap${inTown ? " is-town" : ""}`} onClick={toggleMap} aria-label={words.bigMap}>
             <canvas ref={mapRef} className={`ride-mini${inTown ? " is-town" : ""}`} />
           </button>
@@ -4656,6 +5161,7 @@ function Ride({
                   {words.mountain.attempt}
                   {tries.tries + 1}
                 </span>
+                <strong ref={placeRef} />
                 <span>
                   {words.mountain.bestMark}
                   {tries.time ? clockOf(tries.time) : `${tries.pct}%`}
@@ -4672,6 +5178,71 @@ function Ride({
               </div>
             </div>
           )}
+          {vs && friendly === "vs" && !met ? (
+            <div className="ride-foe">
+              <span>
+                {liveWords.vsBefore}
+                {vs.name}
+                {liveWords.vsAfter}
+                {clockOf(vs.time)}
+              </span>
+            </div>
+          ) : null}
+          {liveCount > 0 && (
+            <div className="ride-count" key={`l${liveCount}`} role="status">
+              {liveCount}
+            </div>
+          )}
+          {met && (
+            <div className="ride-pause ride-result" role="group" aria-label={words.resultTitle}>
+              <div className="ride-pause-card">
+                <h2>
+                  {met.kind === "vs" && vs
+                    ? met.time < vs.time ? liveWords.won : liveWords.lost
+                    : met.kind === "room" && live.room && live.room.players.length > 1 && live.room.players.every((p) => p.time !== null) && live.room.players.every((p) => p.id === live.room!.you || p.time! > live.room!.players.find((q) => q.id === live.room!.you)!.time!)
+                      ? liveWords.won
+                      : liveWords.doneTitle}
+                </h2>
+                <p className="ride-result-time">{clockOf((met.kind === "room" ? live.room?.players.find((p) => p.id === live.room?.you)?.time : null) ?? met.time)}</p>
+                {met.kind === "vs" && vs ? (
+                  <p>
+                    {vs.name}
+                    {liveWords.theirs}: <b>{clockOf(vs.time)}</b>
+                  </p>
+                ) : null}
+                {met.kind === null && met.best !== null ? (
+                  <p>
+                    {words.street.bestBefore}
+                    <b>{clockOf(met.best)}</b>
+                  </p>
+                ) : null}
+                {met.kind === "room" ? <RoomList times /> : null}
+                {met.kind ? <p className="live-note">{liveWords.noPay}</p> : null}
+                {watch}
+                <div className="ride-pause-actions">
+                  {met.kind === "room" ? (
+                    <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => setFriendsOpen(true)}>
+                      {live.room && live.room.you === live.room.host ? liveWords.again : liveWords.button}
+                    </button>
+                  ) : (
+                    <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => (restartRef.current = true)}>
+                      {words.againCta}
+                    </button>
+                  )}
+                  {lastRunRef.current ? <ChallengeButton take={takeTape} /> : null}
+                  {inTown ? (
+                    <button type="button" className="ride-btn" onClick={() => (freeRef.current = true)}>
+                      {words.dragFree}
+                    </button>
+                  ) : null}
+                  <button type="button" className="ride-btn ride-btn-exit" onClick={onMaps}>
+                    {words.mapsCta}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          {friendsOpen && <LivePanel setup={setup} who={who} onClose={() => setFriendsOpen(false)} />}
           {climbed && !spin && (
             <div className="ride-pause ride-result" role="group" aria-label={words.resultTitle}>
               <div className="ride-pause-card">
@@ -4684,6 +5255,14 @@ function Ride({
                   <b>{Math.round(climbed.topMph)} mph</b>.{" "}
                   {climbed.best !== null ? `${words.bestBefore}${clockOf(climbed.best)}.` : null} {climbed.counted ? null : words.mountain.noBest}
                 </p>
+                {packPlace ? (
+                  <p>
+                    {words.mountain.packPlace}
+                    <b>{packPlace[0]}</b>
+                    {words.mountain.packOf}
+                    {packPlace[1]}.
+                  </p>
+                ) : null}
                 <ExpGain from={expFrom} />
                 {climbed.paid ? (
                   <p>
@@ -4713,7 +5292,12 @@ function Ride({
                     }}
                   />
                 </label>
+                <div className="ride-select-row">
+                  <span>{words.mountain.pack}</span>
+                  {packSwitch}
+                </div>
                 <div className="ride-pause-actions">
+                  <ChallengeButton take={takeTape} />
                   {climbFrom !== "full" ? (
                     <button
                       type="button"
@@ -4785,6 +5369,7 @@ function Ride({
                   <button type="button" className="ride-btn" onClick={() => (freeRef.current = true)}>
                     {words.dragFree}
                   </button>
+                  {lastRunRef.current ? <ChallengeButton take={takeTape} /> : null}
                   <button type="button" className="ride-btn ride-btn-exit" onClick={onMaps}>
                     {words.mapsCta}
                   </button>
@@ -4793,7 +5378,7 @@ function Ride({
               </div>
             </div>
           )}
-          {lineup && (
+          {lineup && !friendsOpen && (
             <div className="ride-pause" role="group" aria-label={isCircuit ? words.circuitTitle : words.courseTitle}>
               <div className="ride-pause-card">
                 <h2>{isCircuit ? words.circuitTitle : words.courseTitle}</h2>
@@ -4803,6 +5388,9 @@ function Ride({
                 <div className="ride-pause-actions">
                   <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => setLineup(false)}>
                     {words.courseCta}
+                  </button>
+                  <button type="button" className="ride-btn" onClick={() => setFriendsOpen(true)}>
+                    {liveWords.title}
                   </button>
                   <button type="button" className="ride-btn ride-btn-exit" onClick={onMaps}>
                     {words.mapsCta}
@@ -4816,7 +5404,7 @@ function Ride({
               {course.count}
             </div>
           )}
-          {course.result && !spin && (
+          {course.result && !friendly && !spin && (
             <div className="ride-pause ride-result" role="group" aria-label={words.resultTitle}>
               <div className="ride-pause-card">
                 <h2>{course.result.record ? (course.result.laps > 1 ? words.recordLap : words.recordTitle) : words.resultTitle}</h2>
@@ -4849,6 +5437,7 @@ function Ride({
                   <button type="button" className="ride-btn ride-btn-go" autoFocus onClick={() => (restartRef.current = true)}>
                     {words.againCta}
                   </button>
+                  <ChallengeButton take={takeTape} />
                   <button type="button" className="ride-btn" onClick={onMaps}>
                     {words.mapsCta}
                   </button>
@@ -4914,6 +5503,7 @@ function Ride({
             />
           ) : null}
 
+          {fpsOn ? <b className="ride-fps" ref={fpsRef} aria-hidden="true" /> : null}
           <p className="ride-disclaimer">{words.disclaimer}</p>
 
           <div className="ride-rush" aria-hidden="true" />

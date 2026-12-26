@@ -5,6 +5,7 @@ import { Drawer } from "../components/ui/Drawer";
 import { StatBoards } from "../components/ui/Boards";
 import { WorthBadge, useNetWorth } from "../components/ui/Rating";
 import { MapBanner } from "./MapBanner";
+import { keepLink } from "./live";
 
 export type RideMap = "city" | "course" | "drag" | "mountain" | "circuit";
 
@@ -63,7 +64,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
             id !== "course" || account === "in" ? null : account === "out" ? (
               <>
                 <p className="mapb-lock">{c.lockNote}</p>
-                <a className="mapb-go" href="/api/auth/google?to=course">
+                <a className="mapb-go" href="/api/auth/google?to=course" onClick={keepLink}>
                   {c.signInCta}
                 </a>
               </>

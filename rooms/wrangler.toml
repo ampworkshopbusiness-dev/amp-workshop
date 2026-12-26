@@ -1,0 +1,17 @@
+# The live rooms for racing friends. Cloudflare Pages can use a room (a "Durable Object") but can't
+# hold one, so it lives in this small Worker. `npm run deploy` publishes it just before the site.
+# Nothing here is on the open internet by itself: only the site's own /api/room can reach it.
+name = "ampworkshop-rooms"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# SQLite-backed rooms are the kind Cloudflare's free plan includes.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

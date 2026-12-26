@@ -75,6 +75,13 @@ not a penalty: the canonical tag on the shell points at the home page, so the du
 away. Dropping the `/*` line in favor of per-route entries would return genuine 404s at the cost of
 breaking any deep link that hasn't been pre-rendered - worth doing only once the URL is public.
 
+## The rooms Worker
+
+`npm run deploy` puts up `ampworkshop-rooms` first, then the site, because the site's `ROOMS` binding points at it.
+`npm run deploy:rooms` does that part alone. On Cloudflare's free plan rooms stop opening once the day's
+free requests are used, rather than billing. To try rooms locally, run
+`npx wrangler dev --config rooms/wrangler.toml --port 8790` beside `npm run serve`.
+
 ## Sitemap, robots and the OG image
 
 `npm run build` is `tsc -b && vite build && node scripts/prerender.mjs && node scripts/generate-seo.mjs`.
@@ -157,6 +164,8 @@ before the check existed, or edited straight into the namespace, would land.
 | `DELETE /api/entitlement` | member cookie | Clears `ampmember` from this browser. Does **not** cancel the subscription |
 | `POST /api/video-call` | Turnstile + rate limit | Opens Stripe Checkout for a video diagnosis call at the hourly price in `src/config/videoCall.ts`. The owner sends the rider `/requests/?pay=video` once a time is agreed; the webhook files the payment in the Log |
 | `POST /api/ride-stats` | Signed-in riders only. Keeps the better of the saved and sent ride bests under a hash of the email. Needs no secret beyond the Google sign-in ones. |
+| `POST /api/room` | public, same-origin, 20 an hour per address | Opens a room for racing friends and returns its code. `GET ?code=` joins it over a WebSocket. Rooms live in the `ampworkshop-rooms` Worker (`rooms/`, a SQLite Durable Object), because Pages cannot host one itself. Nothing in a room is stored |
+| `GET`/`POST /api/challenge` | public, same-origin to post, 12 an hour per address | A run sent as a link: the race, rider name, gear score, bike and path. Kept in KV as `challenge:<id>` for 30 days, then it deletes itself |
 | `GET /api/coins` | Google sign-in cookie | Coin balance and unlocked frame skins. With `?session_id=` it also confirms a coin purchase with Stripe |
 | `POST /api/coins` | Google sign-in cookie | `buy` opens Stripe Checkout for a coin pack (prices in `src/config/coins.ts`), `unlock` spends coins on a skin. Packs stay closed until `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are both set |
 | `GET /api/membership` | member cookie | Plan, status, renewal date and days left, read live from Stripe with the KV webhook record as fallback |

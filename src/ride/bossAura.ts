@@ -28,19 +28,19 @@ interface Aura {
 
 /** In the order of `copy.labs.builder.boss.names`, each to suit its name. */
 export const AURAS: Aura[] = [
-  /* NightmareNova: a violet star, bits circling it. */
+  /* Eclipse: a violet star, bits circling it. */
   { from: 0xff8cf5, to: 0x5a1cff, rate: 100, life: 1, size: 0.34, rise: 0.5, carry: 0.8, swirl: 1.1, glint: true, cover: 0.3 },
-  /* IronWidow: molten metal, spat out in heavy crimson sparks. */
+  /* Havoc: molten metal, spat out in heavy crimson sparks. */
   { from: 0xffb08a, to: 0xb3001e, rate: 130, life: 0.6, size: 0.2, rise: 1.8, carry: 0.5, glint: true, cover: 0.45 },
-  /* ColdSnap: frost falling off it. */
+  /* Glacier: frost falling off it. */
   { from: 0xffffff, to: 0x39b8ff, rate: 110, life: 1.1, size: 0.3, rise: -0.7, carry: 0.55, glint: true, cover: 0.4 },
-  /* Voltzilla: a storm with a bike in it. */
+  /* Voltage: a storm with a bike in it. */
   { from: 0xf6ffb0, to: 0x3dff5a, rate: 70, life: 0.45, size: 0.3, rise: 0.6, carry: 0.8, bolts: true, glow: 0.4, cover: 0.5 },
-  /* TheLastLap: a champion's gold. */
+  /* Midas: a champion's gold. */
   { from: 0xfff3c0, to: 0xffa51e, rate: 100, life: 0.95, size: 0.3, rise: 0.9, carry: 0.6, swirl: 0.5, glint: true, cover: 0.4 },
-  /* GhostKing: slow green mist that hangs about. */
+  /* Phantom: slow green mist that hangs about. */
   { from: 0x8dffc9, to: 0x1fcf8b, rate: 60, life: 1.5, size: 0.85, rise: 0.35, carry: 0.35, glow: 0.11, cover: 0.7 },
-  /* RedlineRuin: on fire. */
+  /* Inferno: on fire. */
   { from: 0xffb52e, to: 0xff2a00, rate: 170, life: 0.62, size: 0.55, rise: 2.1, carry: 0.6, glow: 0.26, cover: 0.7 },
 ];
 

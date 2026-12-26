@@ -36,3 +36,10 @@ compatibility_date = "2026-12-01"
 [[kv_namespaces]]
 binding = "AMP_DEV"
 id = "44cefa36fb6b406889ffbd19bfd4fa5e"
+
+# Rooms for racing friends live in their own Worker (rooms/wrangler.toml), which has to be published
+# first. `npm run deploy` does both, in that order.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+script_name = "ampworkshop-rooms"
