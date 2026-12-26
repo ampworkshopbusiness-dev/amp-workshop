@@ -1,3 +1,4 @@
+import { tellOwner } from "../alert";
 import {
   CUST_PREFIX,
   CUST_TTL_S,
@@ -181,7 +182,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   return json(publicView(rec), 200, { "cache-control": "no-store" });
 };
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = async (ctx) => {
+  const { request, env } = ctx;
   interface Post {
     code?: string;
     bike?: unknown;
@@ -261,6 +263,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   next.lastWrite = now;
 
   await save(env, next);
+  if (text || !rec) tellOwner(ctx, text ? "New message from a rider" : "A rider saved their bike", [["Message", text], ["Email", next.contact.email], ["Place", next.contact.place]]);
   return json({ ...publicView(next), created: !rec }, 200, { "cache-control": "no-store" });
 };
 

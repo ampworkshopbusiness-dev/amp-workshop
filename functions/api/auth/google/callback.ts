@@ -1,8 +1,10 @@
+import { tellOwner } from "../../../alert";
 import { BACK_COOKIE, STATE_COOKIE } from "../google";
 import {
   PAY_TTL_S,
   googleConfigured,
   guserCookie,
+  isOwner,
   mailConfigured,
   memberCookie,
   mintGUser,
@@ -34,7 +36,8 @@ const redirect = (location: string, cookies: string[]) => {
   return new Response(null, { status: 302, headers });
 };
 
-export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestGet: PagesFunction<Env> = async (ctx) => {
+  const { request, env } = ctx;
   const url = new URL(request.url);
   if (!googleConfigured(env) || !env.MEMBER_TOKEN) {
     return redirect(`${url.origin}/account?google=unconfigured`, [
@@ -95,6 +98,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     const welcome = welcomeEmail(url.origin, found.ok);
     const mail: ShopEmail = { to: identity.email, subject: "Welcome to the bench", text: welcome.text, html: welcome.html };
     if (!(await sendMail(env, mail))) await sendMail(env, mail);
+    if (!isOwner(env, identity.email)) tellOwner(ctx, "New sign-up", [["Name", identity.name], ["Email", identity.email], ["Member", found.ok ? "Yes" : "Not yet"]]);
   }
 
   if (!found.ok) {
