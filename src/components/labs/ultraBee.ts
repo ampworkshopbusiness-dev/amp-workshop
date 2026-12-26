@@ -875,7 +875,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       } });
     });
   /* The frame picked: everything above is drawn on the midsize one, then bent onto it. */
-  applyChassis(T, choices.chassisId, root, steerRoot, swingParts, high, {
+  applyChassis(T, choices.chassisId, root, steerRoot, swingParts, forkLow, high, {
     paint: mPaint,
     black: mHardware,
     steel: mSteel,

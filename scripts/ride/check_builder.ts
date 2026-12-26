@@ -42,7 +42,10 @@ ok([1, 2, 3, 4].map(() => earnPrints("road", "2027-01-01")).join() === "2,2,1,0"
 ok(beatBoss("2027-01-01") === 3 && beatBoss("2027-01-01") === 0 && bossBeaten("2027-01-01") && !bossBeaten("2027-01-02"), "the boss pays once a day");
 ok(streakPrints(6, "2027-01-06") === 0 && streakPrints(7, "2027-01-07") === 3 && streakPrints(7, "2027-01-07") === 0 && streakPrints(14, "2027-01-14") === 3, "a streak pays every seventh day, once");
 ok(badgePrints(NO_STATS) === 0 && badgePrints({ ...NO_STATS, wins: 1e6 }) === 2 && badgePrints({ ...NO_STATS, wins: 1e6 }) === 0, "a red badge pays once");
-ok(new Set(["2027-01-01", "2027-01-02", "2027-01-03"].map((d) => bossOf(d).map)).size === 3, "the boss moves to another track each day");
+{
+  const week = ["2027-01-01", "2027-01-02", "2027-01-03"].map((d) => bossOf(d));
+  ok(week.every((b) => b.map === "circuit") && new Set(week.map((b) => b.who)).size === 3, "a new boss each day, always on the race circuit");
+}
 while (prints() < LOTS[0].prints) beatBoss(`d${prints()}`);
 const had = prints();
 ok(!buildPart(LOTS[0]) && prints() === had, "short on coins keeps the blueprints");

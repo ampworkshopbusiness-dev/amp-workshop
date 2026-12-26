@@ -93,7 +93,7 @@ export interface ChassisPaint {
 }
 
 /** Bends the finished bike into the frame picked and bolts on what that frame adds. */
-export function applyChassis(T: Three, id: unknown, root: THREE.Object3D, steerRoot: THREE.Object3D, swingParts: THREE.Object3D, high: boolean, m: ChassisPaint, track: (g: { dispose(): void }) => void): void {
+export function applyChassis(T: Three, id: unknown, root: THREE.Object3D, steerRoot: THREE.Object3D, swingParts: THREE.Object3D, forkLow: THREE.Object3D, high: boolean, m: ChassisPaint, track: (g: { dispose(): void }) => void): void {
   const which = chassisOf(id).id;
   root.userData.chassis = which;
   if (which === "mid") return;
@@ -151,7 +151,7 @@ export function applyChassis(T: Three, id: unknown, root: THREE.Object3D, steerR
     for (const c of [...o.children]) walk(c, turns);
   };
   for (const c of [...root.children]) walk(c, false);
-  addMetal(T, which, s, root, swingParts, steerRoot, high, m, track);
+  addMetal(T, which, s, root, swingParts, forkLow, high, m, track);
 }
 
 /** Grows a shape along its own surface, welded first so no seam opens up. */
@@ -175,7 +175,7 @@ function thicken(T: Three, geo: THREE.BufferGeometry, by: number): void {
   solid.dispose();
 }
 
-function addMetal(T: Three, which: ChassisId, s: Shape, root: THREE.Object3D, swingParts: THREE.Object3D, steerRoot: THREE.Object3D, high: boolean, m: ChassisPaint, track: (g: { dispose(): void }) => void): void {
+function addMetal(T: Three, which: ChassisId, s: Shape, root: THREE.Object3D, swingParts: THREE.Object3D, forkLow: THREE.Object3D, high: boolean, m: ChassisPaint, track: (g: { dispose(): void }) => void): void {
   const at = (p: P3, name: string) => new T.Vector3(...bend(s, p, name));
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, to: THREE.Object3D = root, name = "ub_frame_extra") => {
     const g = mat === m.paint ? m.wrap(geo) : geo;
@@ -227,8 +227,8 @@ function addMetal(T: Three, which: ChassisId, s: Shape, root: THREE.Object3D, sw
       tube([[-0.165, 0.47, z * 0.125], [-0.235, 0.62, z * 0.095], [-0.33, 0.795, z * 0.066]], 0.0115, m.paint);
       tube([[-0.1, 0.7, z * 0.115], [-0.235, 0.62, z * 0.095]], 0.009, m.paint);
       tube([[0.185, 0.7, z * 0.118], [0.13, 0.5, z * 0.127], [0.02, 0.35, z * 0.12], [-0.1, 0.285, z * 0.118], [-0.165, 0.33, z * 0.125], [-0.17, 0.43, z * 0.128]], 0.0115, m.paint);
-      /* Stunt pegs on both axles. */
-      for (const [x, away, to] of [[REAR_X - s.rear, 0.161, swingParts], [FRONT_X + s.front, 0.151, steerRoot]] as const) {
+      /* Stunt pegs on both axles, on the parts that travel with the wheels. */
+      for (const [x, away, to] of [[REAR_X - s.rear, 0.161, swingParts], [FRONT_X + s.front, 0.151, forkLow]] as const) {
         add(new T.CylinderGeometry(0.0175, 0.0175, 0.068, high ? 20 : 10).rotateX(Math.PI / 2), m.paint, to).position.set(x, WHEEL_Y, z * away);
         for (const q of [-0.018, 0, 0.018]) add(new T.TorusGeometry(0.0177, 0.0015, 6, high ? 22 : 12), m.black, to).position.set(x, WHEEL_Y, z * away + q);
       }
