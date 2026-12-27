@@ -107,6 +107,32 @@ const TREADS: Record<string, { pitch: number; rows: Row[] }> = {
   slick: { pitch: 1, rows: [] },
 };
 
+/** A tire's cross-section: `s` runs from -1 (one bead) over 0 (the crown) to 1 (the other bead). */
+const sectionOf = (fit: WheelFit, crown: number) => {
+  const bead = fit.rim - 0.008;
+  const mid = bead + (crown - bead) * 0.5;
+  return (s: number): [number, number] => {
+    const a = Math.abs(s);
+    const side = Math.sign(s);
+    if (a > 0.62) {
+      /* Sidewall: from its widest point in to the rim. */
+      const k = (a - 0.62) / 0.38;
+      return [mid - (mid - bead) * Math.sin((k * Math.PI) / 2), side * (fit.half - (fit.half - fit.rimHalf * 0.95) * (1 - Math.cos((k * Math.PI) / 2)))];
+    }
+    const t = ((a / 0.62) * Math.PI) / 2;
+    return [mid + (crown - mid) * Math.cos(t) ** 0.8, side * fit.half * Math.sin(t) ** 0.95];
+  };
+};
+
+/** The strip down the middle of the tread, between the blocks: where dirt packs in. */
+export function crownBand(T: Three, fit: WheelFit, treadId: string): THREE.BufferGeometry {
+  const tall = Math.max(0, ...(TREADS[treadId] ?? TREADS.knobby).rows.map((r) => r.tall));
+  /* It fills most of the gaps, and lies just on top of a tire that has none. */
+  const section = sectionOf(fit, fit.radius - tall + Math.max(0.0015, tall * 0.8));
+  const profile = Array.from({ length: 9 }, (_, i) => new T.Vector2(...section(-0.4 + i * 0.1)));
+  return new T.LatheGeometry(profile, 60).rotateX(Math.PI / 2);
+}
+
 /**
  * A tire on its own axle (along Z). The carcass starts tucked under one edge of the rim, bulges
  * out, rounds over the crown and tucks under the other edge, so there is never a gap.
@@ -123,22 +149,11 @@ export function drawTire(
   const { pitch, rows } = TREADS[treadId] ?? TREADS.knobby;
   const tall = Math.max(0, ...rows.map((r) => r.tall));
   const crown = fit.radius - tall;
-  const bead = fit.rim - 0.008;
-  const mid = bead + (crown - bead) * 0.5;
-  /** The cross-section: `s` runs from -1 (one bead) over 0 (the crown) to 1 (the other bead). */
-  const section = (s: number): [number, number] => {
-    const a = Math.abs(s);
-    const side = Math.sign(s);
-    if (a > 0.62) {
-      /* Sidewall: from its widest point in to the rim. */
-      const k = (a - 0.62) / 0.38;
-      return [mid - (mid - bead) * Math.sin((k * Math.PI) / 2), side * (fit.half - (fit.half - fit.rimHalf * 0.95) * (1 - Math.cos((k * Math.PI) / 2)))];
-    }
-    const t = ((a / 0.62) * Math.PI) / 2;
-    return [mid + (crown - mid) * Math.cos(t) ** 0.8, side * fit.half * Math.sin(t) ** 0.95];
-  };
+  const section = sectionOf(fit, crown);
   const group = new T.Group();
   group.name = "ub_tire";
+  group.userData.fit = fit;
+  group.userData.tread = treadId;
   group.userData.part = "wheels";
   const add = (geo: THREE.BufferGeometry, m: THREE.Material) => {
     track(geo);

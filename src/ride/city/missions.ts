@@ -1,4 +1,5 @@
 import { BAG, SCRAP_COINS } from "../../config/junkyard";
+import { DECKS } from "./skyway";
 import {
   JUNKYARD,
   LANDMARKS,
@@ -38,7 +39,7 @@ const mix = (n: number) => {
 export const COINS: Spot[] = (() => {
   const out: Spot[] = [];
   const add = (x: number, z: number, hint?: number) => {
-    if (surfaceAtPoint(x, z, hint) !== "road" || collidesAt(x, z, 0.8, hint)) return;
+    if (surfaceAtPoint(x, z, hint) !== "road" || collidesAt(x, z, 0.8, hint ?? 0.6)) return;
     out.push({ x, y: heightAtPoint(x, z, hint), z });
   };
   OPEN_STREET_EDGES.forEach((e, i) => {
@@ -58,6 +59,17 @@ export const COINS: Spot[] = (() => {
       else add(u.at + side, s, -u.depth);
     }
   }
+  /* Along the skyway, six in a row and then a gap, first on one side and then the other. */
+  for (const d of DECKS)
+    d.pts.forEach((p, i) => {
+      if (i % 12 < 6 && p.y > 1.5) {
+        const q = d.pts[Math.min(i + 1, d.pts.length - 1)];
+        const b = q === p ? d.pts[i - 1] : p;
+        const side = ((Math.floor(i / 12) % 2 ? 1 : -1) * d.halfW) / 2;
+        const l = Math.hypot(q.x - b.x, q.z - b.z);
+        add(p.x - ((q.z - b.z) / l) * side, p.z + ((q.x - b.x) / l) * side, p.y + 0.6);
+      }
+    });
   return out;
 })();
 
@@ -65,7 +77,7 @@ export const COINS: Spot[] = (() => {
 export const SCRAP: Spot[] = (() => {
   const out: Spot[] = [];
   const add = (x: number, z: number, hint?: number) => {
-    if (surfaceAtPoint(x, z, hint) !== "road" || collidesAt(x, z, 0.9, hint)) return;
+    if (surfaceAtPoint(x, z, hint) !== "road" || collidesAt(x, z, 0.9, hint ?? 0.6)) return;
     if (out.some((s) => Math.hypot(s.x - x, s.z - z) < 70)) return;
     out.push({ x, y: heightAtPoint(x, z, hint), z });
   };
@@ -74,6 +86,8 @@ export const SCRAP: Spot[] = (() => {
     if (u.b - u.a > 150) for (const s of [mid - 60, mid + 85]) if (u.axis === "x") add(s, u.at + 6, -u.depth);
       else add(u.at + 6, s, -u.depth);
   }
+  /* Worth the climb: parts up on the skyway. */
+  for (const [x, z, y] of [[-128, 160, 14], [104, -64, 14], [448, 224, 9], [-448, -256, 9], [0, -320, 13]]) add(x + 2, z, y + 0.6);
   OPEN_STREET_EDGES.forEach((e, i) => {
     if (mix(i + 0.27) > 0.5) return;
     const t = 0.25 + mix(i + 0.61) * 0.5;

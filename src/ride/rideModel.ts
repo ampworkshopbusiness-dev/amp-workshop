@@ -375,6 +375,8 @@ const STEER_NUDGE = 0.22;
 /** What the tyres are on. `loose` is dirt, sand or grass. */
 export interface Grip {
   loose?: boolean;
+  /** Share of the grip lost to what is stuck to the tread, see tireGrime.ts. */
+  dirty?: number;
   /** Rain on the road. Loose ground is loose either way. */
   wet?: boolean;
   grounded?: boolean;
@@ -408,7 +410,10 @@ export function stepRide(
   const steer = clamp(input.steer, -1, 1);
   const profile = BRAKE_SETUPS[brakeSetup] ?? BRAKE_SETUPS.balanced;
 
-  const tire = spec.tread?.[grip.loose ? "loose" : grip.wet ? "wet" : "dry"] ?? { lean: 30, turn: 1, hold: 1 };
+  const rubber = spec.tread?.[grip.loose ? "loose" : grip.wet ? "wet" : "dry"] ?? { lean: 30, turn: 1, hold: 1 };
+  /* Dirt, mud or water stuck to the tread takes some of all three. */
+  const clean = 1 - clamp(grip.dirty ?? 0, 0, 0.5);
+  const tire = clean < 1 ? { lean: rubber.lean * (1 - (1 - clean) * 0.6), turn: rubber.turn * (1 - (1 - clean) * 0.5), hold: rubber.hold * clean } : rubber;
 
   const v = state.speedMps;
   const ratio = clamp(v / spec.topSpeedMps, 0, 1);

@@ -1,5 +1,5 @@
 /** What the bike ran into, by sound: each one is built from scratch, so no two hits are quite the same. */
-export type Material = "metal" | "wood" | "glass" | "stone" | "ground";
+export type Material = "metal" | "wood" | "glass" | "stone" | "ground" | "rubber";
 
 const rnd = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
@@ -59,6 +59,11 @@ export function playImpact(c: AudioContext, out: AudioNode, noise: AudioBuffer, 
       const f = rnd(2300, 7600);
       ping("sine", f, f * 0.99, 0.02 + Math.random() ** 1.7 * 0.95, rnd(0.05, 0.22), rnd(0.03, 0.12));
     }
+  } else if (what === "rubber") {
+    /* A tire stack: soft and hollow, then the loose ones bounce. */
+    ping("sine", 120, 62, 0, 0.2, 0.7);
+    for (let i = 0; i < 5; i++) ping("sine", rnd(135, 190), 78, 0.16 + i * rnd(0.13, 0.2), 0.11, 0.3 - i * 0.05);
+    grit("lowpass", 620, 260, 0, 0.16, 0.35, 0.8);
   } else if (what === "stone") {
     /* Dead weight: a dull thud, grinding, then crumbs. */
     ping("sine", 105, 30, 0, 0.42, 0.9);

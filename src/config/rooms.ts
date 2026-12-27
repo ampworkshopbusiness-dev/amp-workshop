@@ -3,7 +3,7 @@
  * and rooms/, so there is one place that knows the limits. No chat: names, builds and positions only.
  */
 export const ROOM_MAX = 5;
-export const ROOM_MAPS = ["city", "course", "drag", "mountain", "circuit"] as const;
+export const ROOM_MAPS = ["city", "course", "drag", "mountain", "circuit", "serpent", "needle"] as const;
 export type RoomMap = (typeof ROOM_MAPS)[number];
 
 /** Letters and digits nobody mixes up when reading a code out loud. */

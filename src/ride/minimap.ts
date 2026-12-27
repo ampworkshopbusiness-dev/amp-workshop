@@ -12,6 +12,8 @@ export interface Blip {
 }
 export interface Minimap {
   draw(at: { x: number; z: number; yaw: number }, blips: Blip[]): void;
+  /** Paints the way to ride over the roads. Null takes it off again. */
+  route(way: [number, number][] | null): void;
   /** The whole map at once, north up. */
   full(at: { x: number; z: number; yaw: number }, blips: Blip[], names: { x: number; z: number; text: string }[]): void;
   /** The strip: how far along each bike is, 0 to 1. The rider is first. */
@@ -36,6 +38,7 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
   const curves = lines(data.bridges);
   const tunnels = lines(data.tunnels);
   const ramps = lines(data.ramps ?? []);
+  const decks = lines(data.decks ?? []);
   const lots = new Path2D();
   for (const l of data.lots) lots.rect(l.x1, l.z1, l.x2 - l.x1, l.z2 - l.z1);
   /** Sizes the canvas to its box and clears it. Null while it is hidden. */
@@ -52,6 +55,7 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
      that, so the map can keep up with every frame. It is painted again after riding a way. */
   const REACH = 1.7;
   const patch = { canvas: document.createElement("canvas"), x: NaN, z: NaN, css: 0 };
+  let route: Path2D | null = null;
   const near = (at: { x: number; z: number }, k: number, size: number): boolean => {
     const css = size * REACH;
     if (patch.css === css && Math.hypot(at.x - patch.x, at.z - patch.z) < o.radius * (REACH - 1) - 4) return true;
@@ -79,9 +83,17 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
       p.stroke(roads);
       p.stroke(curves);
     }
+    p.strokeStyle = "rgba(255,79,216,.85)";
+    p.lineWidth = Math.max(6, 2 / k);
+    p.stroke(decks);
     p.strokeStyle = "#ffd166";
     p.lineWidth = Math.max(4, 2 / k);
     p.stroke(ramps);
+    if (route) {
+      p.strokeStyle = "#19e3ff";
+      p.lineWidth = Math.max(9, 4 / k);
+      p.stroke(route);
+    }
     return true;
   };
   const dot = (x: number, y: number, r: number, color: string) => {
@@ -94,7 +106,15 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
     g.strokeStyle = "rgba(4,7,12,.9)";
     g.stroke();
   };
+  let shownWay: [number, number][] | null = null;
   return {
+    route(way) {
+      if (way === shownWay) return;
+      shownWay = way;
+      route = way && new Path2D();
+      way?.forEach(([x, z], i) => (i ? route?.lineTo(x, z) : route?.moveTo(x, z)));
+      patch.css = 0;
+    },
     draw(at, blips) {
       const size = open();
       if (!g || !size) return;
@@ -171,9 +191,17 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
       g.lineWidth = wide;
       g.stroke(roads);
       g.stroke(curves);
+      g.strokeStyle = "rgba(255,79,216,.85)";
+      g.lineWidth = Math.max(7, 2 / k);
+      g.stroke(decks);
       g.strokeStyle = "#ffd166";
       g.lineWidth = Math.max(5, 2 / k);
       g.stroke(ramps);
+      if (route) {
+        g.strokeStyle = "#19e3ff";
+        g.lineWidth = Math.max(10, 4 / k);
+        g.stroke(route);
+      }
       g.restore();
       const put = (x: number, z: number): [number, number] => [ox + x * k, oy + z * k];
       g.font = "600 12px Inter, sans-serif";

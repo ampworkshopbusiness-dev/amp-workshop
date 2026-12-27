@@ -10,7 +10,7 @@ import { BUILD_DEFAULTS, type BuildChoices } from "../../lib/buildModel";
 import { createCourseWorld } from "../../ride/course/world";
 import { DIRT } from "../../ride/course/layout";
 import type { Track } from "../../ride/course/track";
-import { CIRCUIT } from "../../ride/circuit/layout";
+import { CIRCUITS, isCircuitId } from "../../ride/circuit/layout";
 import { createCircuitWorld } from "../../ride/circuit/world";
 import { createRivals, stepRivals } from "../../ride/course/rivals";
 import { createRivalMeshes } from "../../ride/course/rivalMeshes";
@@ -24,10 +24,11 @@ import { rideSpec } from "../../ride/rideModel";
 import { buildBikeModel, type BikeMatFactory } from "../labs/emotoBuild";
 import { createGarageRoom } from "../labs/garageRoom";
 import { createBuilder } from "./builder";
+import { createItem } from "./item";
 import { createLabRoom } from "./labRoom";
 
 type Three = typeof import("three");
-export type DioramaKind = "garage" | "lab" | "city" | "drag" | "course" | "mountain" | "circuit" | "builder";
+export type DioramaKind = "garage" | "lab" | "city" | "drag" | "course" | "mountain" | "circuit" | "serpent" | "needle" | "builder" | "item";
 
 export interface Diorama {
   scene: THREE.Scene;
@@ -410,12 +411,14 @@ const p2 = (from: { x: number; z: number }, to: { x: number; z: number }, turn: 
 };
 
 /** Either lap race, watched from just ahead of the pack. */
-function course(T: Three, track: Track = DIRT): Diorama {
+function course(T: Three, kind: DioramaKind): Diorama {
+  const plan = isCircuitId(kind) ? CIRCUITS[kind] : null;
+  const track: Track = plan?.track ?? DIRT;
   const { LAP, pointAt, heightOn } = track;
-  const paved = track.id === "circuit";
+  const paved = plan !== null;
   const { scene, camera, free } = base(T, 48, 700);
   night(T, scene, paved ? 1.7 : 1);
-  const world = (paved ? createCircuitWorld : createCourseWorld)(T, scene, { accent: ACCENT });
+  const world = plan ? createCircuitWorld(T, scene, { accent: ACCENT }, plan) : createCourseWorld(T, scene, { accent: ACCENT });
   const meshes = createRivalMeshes(T, scene, track);
   const stock = rideSpec(BUILD_DEFAULTS);
   const spec = paved ? { ...stock, topSpeedMph: 62, topSpeedMps: 27.7, accelMps2: 6 } : stock;
@@ -468,9 +471,10 @@ function course(T: Three, track: Track = DIRT): Diorama {
 
 export function buildDiorama(T: Three, kind: DioramaKind, choices: BuildChoices, item = ""): Diorama {
   if (kind === "builder") return createBuilder(T, item);
+  if (kind === "item") return createItem(T, item);
   if (kind === "garage") return garage(T, choices);
   if (kind === "lab") return createLabRoom(T);
   if (kind === "city") return city(T, choices);
   if (kind === "mountain") return mountain(T, choices);
-  return kind === "drag" ? drag(T, choices) : course(T, kind === "circuit" ? CIRCUIT : DIRT);
+  return kind === "drag" ? drag(T, choices) : course(T, kind);
 }

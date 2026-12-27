@@ -10,6 +10,8 @@ export const STILL: Record<RideMap, string> = {
   drag: "/img/ride/coast.webp",
   course: "/img/ride/dirt.webp",
   circuit: "/img/ride/circuit.webp",
+  serpent: "/img/ride/serpent.webp",
+  needle: "/img/ride/needle.webp",
 };
 const FADE = 500;
 /* Asked once a visit: a rider who wants to play upright isn't asked again. */

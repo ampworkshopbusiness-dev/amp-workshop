@@ -1,6 +1,7 @@
 import { packOfCoins, unlockPrice } from "../../src/config/coins";
 import { RECHARGE_COINS } from "../../src/config/parts";
 import { accountKey, creditCoins, readCoins, recordSkin, recordSpend, type CoinAccount } from "../coins";
+import { DEVICE_RE, syncPocket } from "../pocket";
 import {
   MEMBER_SESSION_RE,
   captchaConfigured,
@@ -50,22 +51,29 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       if (!seen.keys.length) out.coins += added;
     }
   }
-  return json({ ...base, signedIn: true, unlimited: dev || isOwner(env, user.email), ...out }, 200, NO_STORE);
+  /* `who` tells the page whose coins these are. It is a one-way code, not an address. */
+  return json({ ...base, signedIn: true, who: account.slice(0, 12), unlimited: dev || isOwner(env, user.email), ...out }, 200, NO_STORE);
 };
 
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const user = await readGUser(request, env);
   if (!user) return json({ error: SIGN_IN }, 401, NO_STORE);
-  const room = await throttle(env, `coins:${await clientKey(request, "coins")}`, 40, 60 * 60);
-  if (!room.allowed) return gated(room.retryAfter);
-
-  let body: { action?: unknown; pack?: unknown; skin?: unknown; earned?: unknown; turnstile?: unknown } = {};
+  let body: { action?: unknown; pack?: unknown; skin?: unknown; earned?: unknown; turnstile?: unknown; device?: unknown; pocket?: unknown } = {};
   try {
     body = await readJson<typeof body>(request);
   } catch {
     return json({ error: "Send a JSON body." }, 400);
   }
+  /* Keeping the pocket in step happens in the background, so it has its own allowance. */
+  const what = body.action === "sync" ? "pocket" : "coins";
+  const room = await throttle(env, `${what}:${await clientKey(request, what)}`, body.action === "sync" ? 80 : 40, 60 * 60);
+  if (!room.allowed) return gated(room.retryAfter);
   const account = await accountKey(user.email);
+  if (body.action === "sync") {
+    if (typeof body.device !== "string" || !DEVICE_RE.test(body.device)) return json({ error: "Unknown device." }, 400);
+    const total = await syncPocket(env, account, body.device, body.pocket);
+    return total ? json(total, 200, NO_STORE) : json({ error: "Too many devices." }, 409, NO_STORE);
+  }
   const unlimited = isOwner(env, user.email) || (await validSession(request, env));
   const open = Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET);
   /** Coins the rider says they picked up on the road, up to the price. */

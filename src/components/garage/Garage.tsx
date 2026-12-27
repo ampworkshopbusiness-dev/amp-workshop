@@ -37,6 +37,9 @@ export function Garage({ tab }: { tab: GarageTab }) {
               </Link>
             ))}
             <Link to="/labs?lab=builder">{copy.labs.builder.tab}</Link>
+            <Link to="/inventory" className="gar-inv">
+              {copy.inventory.title}
+            </Link>
           </nav>
           <Link to="/labs?lab=packs" className="gar-exit">
             {g.toLab}

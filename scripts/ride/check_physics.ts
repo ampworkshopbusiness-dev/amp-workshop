@@ -1,3 +1,5 @@
+import { BRIDGE, COLUMNS, skywayAt } from "../../src/ride/city/skyway";
+import { cleanTires, grimeLoss, stepGrime } from "../../src/ride/tireGrime";
 import { TUNE_STOCK } from "../../src/data/tunes";
 import * as THREE from "three";
 import { createRiderFall } from "../../src/ride/riderFall";
@@ -131,6 +133,9 @@ for (const u of L.UNDERPASSES) {
     for (let z = L.GRID_MIN; z <= -L.GRID_MIN; z += 2) {
       if (L.surfaceAtPoint(x, z) !== "road") continue;
       if (L.openCutAt(x, z, 1) || L.RAIL_PILLARS.some((p) => Math.hypot(p.x - x, p.z - z) < 2)) continue;
+      /* Skyway ramps and columns stand in plain sight, and check_skyway.ts rides them. */
+      if (Math.abs(x - BRIDGE.x) < 9 && [96, 224].some((t) => Math.abs(z - t) < 3)) continue;
+      if (COLUMNS.some((c) => Math.hypot(c.x - x, c.z - z) < 2.5) || [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => (skywayAt(x + a, z + b, 40) ?? 9) < 3)) continue;
       if (L.collidesAt(x, z, 0.42, 0.6)) hits++;
       if (L.obstaclesNear(x, z, 0.4).some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.4)) walls++;
     }
@@ -540,5 +545,20 @@ for (const loose of [false, true]) {
   ok(field.every((r) => r.finish !== null), `racers finish: ${field.map((r) => r.finish?.toFixed(1)).join(", ")} s`);
   ok(clash < 120, `racers keep out of each other (${clash} overlapping frames)`);
 }
+/* Dirt on the tread: picked up off road, felt on the road, gone again after a while. */
+{
+  const roll = (g: ReturnType<typeof cleanTires>, on: "road" | "loose" | "mud" | "puddle", wet: boolean, m: number) => {
+    let out = g;
+    for (let i = 0; i < m; i++) out = stepGrime(out, on, wet, 1);
+    return out;
+  };
+  const dusty = roll(cleanTires(), "loose", false, 60);
+  const muddy = roll(cleanTires(), "loose", true, 60);
+  const loss = (g: ReturnType<typeof cleanTires>, wet = false) => grimeLoss(g, "road", wet);
+  ok(loss(cleanTires()) === 0 && loss(dusty) > 0.08 && loss(muddy) > loss(dusty), `off road the tires pick it up: dirt costs ${Math.round(loss(dusty) * 100)}% of the grip, mud ${Math.round(loss(muddy) * 100)}%`);
+  ok(loss(roll(dusty, "road", false, 120)) < 0.01 && loss(roll(muddy, "road", false, 60)) > 0.08 && loss(roll(muddy, "road", false, 200)) < 0.01, "they roll clean again on the road, mud slowest");
+  ok(loss(roll(cleanTires(), "puddle", true, 10)) > 0.05 && loss(roll(cleanTires(), "puddle", true, 10), true) === 0, "a puddle leaves them wet, which only counts on a dry road");
+}
+
 console.log(bad ? `PHYSICS CHECK: ${bad} FAILURES` : "PHYSICS CHECK: PASS");
 process.exit(bad ? 1 : 0);

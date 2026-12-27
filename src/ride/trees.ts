@@ -34,6 +34,9 @@ function rng(seed: number) {
   };
 }
 
+/** Metres of trunk one bark picture covers. */
+const BARK_M = 1.5;
+
 class Mesher {
   pos: number[] = [];
   nor: number[] = [];
@@ -48,7 +51,7 @@ class Mesher {
   }
 
   /** Tapered limb from a to b. */
-  limb(a: V3, b: V3, ra: number, rb: number, sides: number, color: V3) {
+  limb(a: V3, b: V3, ra: number, rb: number, sides: number, color: V3, wraps = Math.max(1, Math.round((Math.max(ra, rb) * 6.28) / BARK_M)), rise = 0) {
     const dir = unit(add(b, a, -1));
     const side = unit(cross(dir, Math.abs(dir[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
     const up = cross(side, dir);
@@ -59,15 +62,18 @@ class Mesher {
     for (let i = 0; i < sides; i++) {
       const n0 = ring(i);
       const n1 = ring(i + 1);
-      const quad: [V3, V3][] = [
-        [add(a, n0, ra), n0],
-        [add(b, n0, rb), n0],
-        [add(b, n1, rb), n1],
-        [add(a, n0, ra), n0],
-        [add(b, n1, rb), n1],
-        [add(a, n1, ra), n1],
+      /* Bark runs round the trunk a whole number of times, so there is no seam. */
+      const [u0, u1] = [(i / sides) * wraps, ((i + 1) / sides) * wraps];
+      const [v0, v1] = [rise, rise + Math.hypot(...add(b, a, -1)) / BARK_M];
+      const quad: [V3, V3, number, number][] = [
+        [add(a, n0, ra), n0, u0, v0],
+        [add(b, n0, rb), n0, u0, v1],
+        [add(b, n1, rb), n1, u1, v1],
+        [add(a, n0, ra), n0, u0, v0],
+        [add(b, n1, rb), n1, u1, v1],
+        [add(a, n1, ra), n1, u1, v0],
       ];
-      for (const [p, n] of quad) this.vert(p, n, 0, 0, color);
+      for (const [p, n, u, v] of quad) this.vert(p, n, u, v, color);
     }
   }
 
@@ -159,16 +165,70 @@ function leafSheet(T: Three): THREE.CanvasTexture {
   return tex;
 }
 
+/** Bark: deep upright cracks between raised plates, drawn once and wrapped round every trunk. */
+function barkSheet(T: Three): THREE.CanvasTexture {
+  const N = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = N;
+  const g = canvas.getContext("2d");
+  if (g) {
+    const r = rng(41);
+    g.fillStyle = "#d6d0c8";
+    g.fillRect(0, 0, N, N);
+    g.lineCap = "round";
+    /** Drawn three times across so both edges meet. */
+    const crack = (x: number, y: number, len: number, w: number, tone: string) => {
+      const path: [number, number][] = [[x, y]];
+      for (let d = 0; d < len; d += 9) path.push([(x += (r() - 0.5) * 6), y + d + 9]);
+      g.strokeStyle = tone;
+      g.lineWidth = w;
+      for (const ox of [-N, 0, N])
+        for (const oy of [-N, 0, N]) {
+          g.beginPath();
+          path.forEach(([px, py], i) => (i ? g.lineTo(px + ox, py + oy) : g.moveTo(px + ox, py + oy)));
+          g.stroke();
+        }
+    };
+    for (let i = 0; i < 70; i++) crack(r() * N, r() * N, 40 + r() * 90, 6 + r() * 9, r() < 0.5 ? "rgba(255,250,240,0.32)" : "rgba(120,104,90,0.25)");
+    for (let i = 0; i < 24; i++) {
+      const [x, y, len] = [(i / 24) * N + r() * 6, r() * N, 90 + r() * 150];
+      crack(x, y, len, 5.5, "rgba(48,36,28,0.55)");
+      crack(x, y, len, 2.4, "rgba(16,10,7,0.85)");
+    }
+    for (let i = 0; i < 60; i++) crack(r() * N, r() * N, 14 + r() * 26, 1.6, "rgba(20,13,9,0.7)");
+  }
+  const tex = new T.CanvasTexture(canvas);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** A tall bare conifer trunk: buttressed at the foot, then a long slow taper. */
+export function tallTrunk(T: Three, radius: number, height: number, sides: number): THREE.BufferGeometry {
+  const m = new Mesher();
+  const steps: [number, number][] = [[-1.5, 1.95], [0.1, 1.5], [1.1, 1.14], [3, 1], [height * 0.45, 0.76], [height, 0.4]];
+  for (let i = 0; i + 1 < steps.length; i++) {
+    const [[y0, r0], [y1, r1]] = [steps[i], steps[i + 1]];
+    const k = Math.min(1, 0.62 + i * 0.12);
+    m.limb([0, y0, 0], [0, y1, 0], radius * r0, radius * r1, sides, [0.36 * k, 0.2 * k, 0.135 * k], 2, y0 / BARK_M);
+  }
+  return m.build(T);
+}
+
 const shadeOf = (k: number, warm = 0): V3 => [k * (1 + warm), k, k * (1 - warm)];
 
 function broadleaf(T: Three, seed: number, o: { trunk: number; crown: V3; radius: V3; cards: number; size: number; cell: number }) {
   const r = rng(seed);
   const wood = new Mesher();
   const leaf = new Mesher();
-  const bark: V3 = [0.36, 0.28, 0.21];
+  const bark: V3 = [0.5, 0.4, 0.31];
   const bend: V3 = [(r() - 0.5) * 0.4, o.trunk, (r() - 0.5) * 0.4];
-  wood.limb([0, -0.2, 0], [bend[0] * 0.4, o.trunk * 0.18, bend[2] * 0.4], 0.25, 0.16, 7, bark);
-  wood.limb([bend[0] * 0.4, o.trunk * 0.18, bend[2] * 0.4], bend, 0.16, 0.12, 7, bark);
+  /* Round enough to look round, with roots that spread at the foot. */
+  const knee: V3 = [bend[0] * 0.4, o.trunk * 0.3, bend[2] * 0.4];
+  wood.limb([0, -0.25, 0], [0, 0.14, 0], 0.38, 0.255, 12, bark, 1);
+  wood.limb([0, 0.14, 0], knee, 0.255, 0.185, 12, bark, 1, 0.26);
+  wood.limb(knee, bend, 0.185, 0.14, 12, bark, 1, 0.26 + (o.trunk * 0.3) / BARK_M);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + r();
     const from = add([0, 0, 0], bend, 0.78 + r() * 0.22);
@@ -177,7 +237,7 @@ function broadleaf(T: Three, seed: number, o: { trunk: number; crown: V3; radius
       o.crown[1] + (r() - 0.35) * o.radius[1] * 0.9,
       o.crown[2] + Math.sin(a) * o.radius[2] * 0.62,
     ];
-    wood.limb(from, to, 0.1, 0.03, 4, bark);
+    wood.limb(from, to, 0.1, 0.03, 6, bark, 1);
   }
   for (let i = 0; i < o.cards; i++) {
     /* Even spread over a lumpy ball, denser on the outside, like a real crown. */
@@ -206,7 +266,8 @@ function pine(T: Three) {
   const wood = new Mesher();
   const leaf = new Mesher();
   const H = 9.4;
-  wood.limb([0, -0.2, 0], [0, H * 0.96, 0], 0.22, 0.03, 7, [0.33, 0.24, 0.18]);
+  wood.limb([0, -0.25, 0], [0, 0.2, 0], 0.36, 0.23, 12, [0.44, 0.33, 0.25], 1);
+  wood.limb([0, 0.2, 0], [0, H * 0.96, 0], 0.23, 0.03, 12, [0.46, 0.34, 0.26], 1, 0.3);
   const rows = 13;
   for (let i = 0; i < rows; i++) {
     const t = i / (rows - 1);
@@ -241,7 +302,7 @@ function palm(T: Three) {
     const t0 = i / steps;
     const rad = 0.17 + 0.13 * Math.pow(1 - t0, 5);
     const c = i % 2 ? 0.46 : 0.53;
-    wood.limb(i ? at(t0) : [0, -0.2, 0], at((i + 1) / steps), rad + 0.02, rad - 0.015, 7, [c, c * 0.82, c * 0.64]);
+    wood.limb(i ? at(t0) : [0, -0.2, 0], at((i + 1) / steps), rad + 0.02, rad - 0.015, 10, [c * 1.2, c, c * 0.8], 1, (t0 * H) / BARK_M);
   }
   const top = at(1);
   const n = 17;
@@ -283,7 +344,8 @@ export function evenLight(mat: THREE.MeshLambertMaterial): THREE.MeshLambertMate
 
 export function createTreeKit(T: Three): TreeKit {
   const sheet = leafSheet(T);
-  const bark = new T.MeshLambertMaterial({ vertexColors: true });
+  const skin = barkSheet(T);
+  const bark = new T.MeshLambertMaterial({ map: skin, vertexColors: true });
   const leaves = new T.MeshLambertMaterial({ map: sheet, vertexColors: true, alphaTest: 0.42, side: T.DoubleSide });
   /* Leaves keep the crown's round shading from both sides; a flipped normal turns half the
      cards black. */
@@ -300,6 +362,7 @@ export function createTreeKit(T: Three): TreeKit {
     parts,
     dispose() {
       sheet.dispose();
+      skin.dispose();
       bark.dispose();
       leaves.dispose();
       for (const k of TREE_KINDS) {

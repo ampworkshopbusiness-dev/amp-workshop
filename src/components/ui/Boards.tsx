@@ -11,9 +11,9 @@ import { BoardList, WorthBadge } from "./Rating";
 export type BoardId = "worth" | "level" | keyof RideStats;
 /** The boards on offer, a few to a group. */
 const GROUPS: { id: string; boards: BoardId[] }[] = [
-  { id: "all", boards: ["worth", "level", "gear", "topMph", "wheelieFt", "stoppieFt", "scrapeFt", "pegS", "airS", "wins", "miles", "lapS", "circuitS", "dragS", "climbPct"] },
+  { id: "all", boards: ["worth", "level", "gear", "topMph", "wheelieFt", "stoppieFt", "scrapeFt", "pegS", "airS", "wins", "miles", "lapS", "circuitS", "serpentS", "needleS", "dragS", "climbPct"] },
   { id: "tricks", boards: ["wheelieFt", "stoppieFt", "scrapeFt", "pegS", "airS", "topMph"] },
-  { id: "races", boards: ["lapS", "circuitS", "dragS", "climbPct", "wins"] },
+  { id: "races", boards: ["lapS", "circuitS", "serpentS", "needleS", "dragS", "climbPct", "wins"] },
 ];
 const c = copy.ranking;
 

@@ -20,6 +20,9 @@ import type * as THREE from "three";
 import type { StreetProp } from "./street";
 import type { FelledTree } from "../damage";
 
+import type { ChaseUnit } from "./police";
+import { COLUMNS, BRIDGE, DECKS, HELIX, skywayAt, skywayBlocks } from "./skyway";
+
 export const CHUNK_SIZE = 64;
 export const ROAD_HALF = 8;
 export const WALK_W = 2.0;
@@ -1160,11 +1163,17 @@ export function baseHeightAt(x: number, z: number, hintY?: number): number {
 /** Height at (x, z). With `hintY` (the rider's height) a rider in a tunnel gets its floor and
  * a rider on the street above gets the street; without it the answer is always the street. */
 export function heightAtPoint(x: number, z: number, hintY?: number): number {
-  return baseHeightAt(x, z, hintY);
+  const base = baseHeightAt(x, z, hintY);
+  const deck = hintY === undefined ? null : skywayAt(x, z, hintY);
+  return deck !== null && deck > base ? deck : base;
 }
 
 export function surfaceAtPoint(x: number, z: number, hintY?: number): SurfaceKind {
   if (hintY !== undefined && hintY < UNDER_Y && underpassAt(x, z)) return tunnelWalkAt(x, z) ? "walk" : "road";
+  if (hintY !== undefined) {
+    const deck = skywayAt(x, z, hintY);
+    if (deck !== null && deck > terrainHeight(x, z) - 0.1) return "road";
+  }
   if (rampLift(x, z) > 0.001) return "dirt";
   return baseSurface(x, z);
 }
@@ -1554,7 +1563,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     const x1 = CITY_LINES[grp.bx1 + 1] - ROAD_HALF - WALK_W - 0.9;
     const z0 = CITY_LINES[grp.bz0] + ROAD_HALF + WALK_W + 0.9;
     const z1 = CITY_LINES[grp.bz1 + 1] - ROAD_HALF - WALK_W - 0.9;
-    const step = 15;
+    const step = 10;
     const add = (tx: number, tz: number, salt: number) => {
       if (hash(7, Math.round(tx), Math.round(tz), 395 + salt) > chance) return;
       if (inRampPad(tx, tz, 1)) return;
@@ -1601,7 +1610,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
         const street = face < 0 ? wz0 + ROAD_HALF + WALK_W : wz0 + CHUNK_SIZE - ROAD_HALF - WALK_W;
         const door = garage.z + (face * garage.d) / 2;
         drives.push({ x: garage.x, z: (street + door) / 2, w: 3.3, d: Math.abs(door - street) });
-        if (hash(7, bx * 3 + i, bz + face, 405) < 0.5) {
+        if (hash(7, bx * 3 + i, bz + face, 405) < 0.78) {
           const cz = door + face * 2.7;
           parkedCars.push({ x: garage.x, z: cz, yaw: (face * Math.PI) / 2, color: Math.floor(r * 97) % 8, variant: [0, 1, 5][Math.floor(r * 53) % 3] });
           colliders.push({ x: garage.x, z: cz, hx: 1.05, hz: 2.2 });
@@ -1617,10 +1626,8 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     rocks.push({ x: -98, z: 79, scale: 0.9 });
     rocks.push({ x: 50, z: 241, scale: 1.05 });
   } else if (kind === "racetrack") {
-    /* Grandstand and pit garage stand on the infield, clear of the oval band.
-       The grass around them is open: riders can cut across it. */
-    parcels.push({ x: -352, z: -181, w: 46, d: 8, h: 10, mat: 61 });
-    colliders.push({ x: -352, z: -181, hx: 23, hz: 4 });
+    /* The pit garage stands on the infield, clear of the oval band.
+       The grass around it is open: riders can cut across it. */
     parcels.push({ x: -352, z: -204, w: 34, d: 7, h: 7, mat: 62 });
     colliders.push({ x: -352, z: -204, hx: 17, hz: 3.5 });
     /* A ring of trees around the outside of the oval, inside the site's corners. */
@@ -1719,7 +1726,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
         if (Math.abs(t.x - tx) < 3 && Math.abs(t.z - tz) < 3) clash = true;
       }
       if (clash) continue;
-      trees.push({ x: tx, z: tz, scale: 0.8 + hash(7, kx + placed, kz + tries, 313) * 0.55, salt: placed + tries });
+      trees.push({ x: tx, z: tz, scale: 0.85 + hash(7, kx + placed, kz + tries, 313) * 0.7, salt: placed + tries });
       placed += 1;
     }
   } else if (kind === "tower") {
@@ -1773,7 +1780,7 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
       const yaw = r % 2 === 0 ? Math.PI / 2 : -Math.PI / 2;
       for (let sx = lotX0 + 2.4; sx <= lotX1 - 2.4; sx += 2.9) {
         bays.push({ x: sx, z: rz, yaw });
-        if (hash(7, kx * 31 + Math.round(sx * 10), kz * 17 + r, 352) < 0.7) {
+        if (hash(7, kx * 31 + Math.round(sx * 10), kz * 17 + r, 352) < 0.93) {
           parkedCars.push({
             x: sx,
             z: rz,
@@ -1852,15 +1859,17 @@ export function blockPlan(bxIn: number, bzIn: number): BlockPlan {
     }
   }
 
-  const cleanTrees = trees.filter((t) => pointClear(t.x, t.z, 1.8) && !inRampPad(t.x, t.z, 0.8));
+  /* Nothing grows up through the corkscrew. */
+  const offHelix = (t: { x: number; z: number }) => Math.abs(Math.hypot(t.x - HELIX.x, t.z - HELIX.z) - HELIX.r) > HELIX.halfW + 2.5;
+  const cleanTrees = trees.filter((t) => pointClear(t.x, t.z, 1.8) && !inRampPad(t.x, t.z, 0.8) && offHelix(t));
   const plan: BlockPlan = {
     bx,
     bz,
     kind,
     parcels,
     trees: cleanTrees,
-    lamps,
-    rocks,
+    lamps: lamps.filter(offHelix),
+    rocks: rocks.filter(offHelix),
     colliders,
     parking,
     bays,
@@ -2018,6 +2027,9 @@ function solidAt(x: number, z: number, radius: number): boolean {
 export function collidesAt(x: number, z: number, radius: number, hintY?: number): boolean {
   if (outOfBounds(x, z)) return true;
   if (inWaterAt(x, z, hintY)) return true;
+  /* Up on the skyway there is nothing but its own parapets; below, its ramps stand in the way. */
+  if (hintY !== undefined && hintY > 1.6 && (skywayAt(x, z, hintY) ?? 0) > 1) return false;
+  if (skywayBlocks(x, z, radius, hintY ?? 0.6)) return true;
   if (underpassWallAt(x, z, radius, hintY ?? 0)) return true;
   if (hintY !== undefined && hintY < UNDER_Y && underpassAt(x, z)) return false;
   if (Math.abs(x - TRAM.x) < TRAM.hx + radius && Math.abs(z - TRAM.z) < TRAM.hz + radius) return true;
@@ -2057,6 +2069,8 @@ function ensureObstacles(): Obstacle[] {
       }
   for (const b of BUS_STOPS) for (const k of [-1.9, 1.9]) addObstacle(b.x + Math.cos(b.yaw) * k, b.z - Math.sin(b.yaw) * k, 0.4, "prop", 2.6);
   for (const p of RAIL_PILLARS) addObstacle(p.x, p.z, 0.6, "prop", 7);
+  for (const c of COLUMNS) addObstacle(c.x, c.z, 0.85, "prop", c.y - 1.4);
+  for (const z of BRIDGE.towers) for (const side of [-1, 1]) addObstacle(BRIDGE.x + side * 8.7, z, 1.1, "prop", 12.5);
   /* Signalised junction lamp posts. */
   for (const j of SIGNAL_JUNCTIONS) {
     for (const l of coreJunctionLamps(j.ix, j.iz)) addObstacle(l.x, l.z, 0.18, "prop", 5.2);
@@ -2101,11 +2115,15 @@ export interface Obstacle {
   r: number;
   kind: "tree" | "prop" | "building";
   h?: number;
+  /** A parked car, or a tire wall that gives. */
+  what?: "car" | "tires";
 }
 
 export interface TrafficNear {
   id: number;
   kind: "car" | "cyclist";
+  /** "police" is a patrol car, "chase" is one that is after the rider. */
+  variant?: string;
   x: number;
   z: number;
   /** Road height of the vehicle: street level, hills included. */
@@ -2141,8 +2159,8 @@ export interface FreeWorld {
   readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   readonly ramps: SandRamp[];
   readonly obstacles: Obstacle[];
-  /** `py` is the rider's height, so the lights know which level to keep to. */
-  update(px: number, pz: number, now: number, py?: number): void;
+  /** `py` is the rider's height, so the lights know which level to keep to. `eye` is the camera. */
+  update(px: number, pz: number, now: number, py?: number, eye?: { x: number; y: number; z: number }): void;
   /** `hintY` (optional) selects the layer: the street, or the tunnel under it. */
   collides(x: number, z: number, radius: number, hintY?: number): boolean;
   /** True when (x, z) is in water (always false in revision 2). */
@@ -2173,12 +2191,20 @@ export interface FreeWorld {
   /** Gold rush: cars turn to gold and break when the bike hits them. */
   setGold?(on: boolean): void;
   smash?(id: number, px: number, pz: number): void;
+  /** The bike ran into a tire wall at (x, z), heading (dx, dz). */
+  hitTires?(x: number, z: number, dx: number, dz: number, speed: number): void;
   /** This driver flashes the high beams. */
   beam?(id: number): void;
   /** Moving traffic near (x, z) for vehicle collisions and deflection. */
   trafficNear(x: number, z: number, r: number): TrafficNear[];
   /** Scale the moving population 0..1: actors in front of the player are never hidden. */
   setTrafficDensity(scale: number): void;
+  /** Clears the streets for a race, and gives them back. */
+  holdTraffic?(on: boolean): void;
+  /** Police cars after the rider this frame. */
+  setChase?(units: ChaseUnit[]): void;
+  /** Metres to the nearest plane and helicopter. */
+  aircraft?(): { plane: number; heli: number };
   /** Switch the sky between the default night look and a readable day look. */
   setDaylight(day: boolean, rain?: boolean): void;
   districtAt(x: number, z: number): string;
@@ -2209,6 +2235,8 @@ export interface MinimapData {
   mounds: DirtMound[];
   water: { x1: number; z1: number; x2: number; z2: number };
   bounds: { x1: number; z1: number; x2: number; z2: number };
+  /** The raised roads. */
+  decks?: MinimapRoad[];
   /** Sand ramps, one short line each pointing up the ramp. */
   ramps?: MinimapRoad[];
 }
@@ -2261,6 +2289,7 @@ export function minimapData(): MinimapData {
     water: { x1: 0, z1: 0, x2: 0, z2: 0 },
     bounds: { x1: -CITY_BOUND, z1: -CITY_BOUND, x2: CITY_BOUND, z2: CITY_BOUND },
     ramps,
+    decks: DECKS.flatMap((d) => d.pts.slice(1).map((p, i) => ({ x1: d.pts[i].x, z1: d.pts[i].z, x2: p.x, z2: p.z }))),
   };
   return minimapCache;
 }

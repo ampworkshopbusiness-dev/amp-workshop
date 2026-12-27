@@ -34,7 +34,7 @@ export function Labs() {
   return active ? <LabRoom id={active} /> : <Doors />;
 }
 
-const RIDES: readonly string[] = ["city", "mountain", "drag", "course", "circuit"] satisfies RideMap[];
+const RIDES: readonly string[] = ["city", "mountain", "drag", "course", "circuit", "serpent", "needle"] satisfies RideMap[];
 
 function Doors() {
   const d = copy.labs.doors;
@@ -94,7 +94,7 @@ function Doors() {
         <BuilderDoor />
       </div>
       {riding ? (
-        <Suspense fallback={<div className="ride-black">{riding.map && riding.map !== "course" ? <LoadingScreen map={riding.map} stage={0} ready={false} /> : null}</div>}>
+        <Suspense fallback={<div className="ride-black">{riding.map && (riding.how === "boss" || riding.map === "city" || riding.map === "drag") ? <LoadingScreen map={riding.map} stage={0} ready={false} /> : null}</div>}>
           <RideYourSetup choices={riding.choices} start={riding.map} how={riding.how} onExit={leave} />
         </Suspense>
       ) : null}

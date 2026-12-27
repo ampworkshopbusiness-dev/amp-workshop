@@ -5,17 +5,15 @@ import { copy } from "../data/copy";
 import { bossBeaten, bossOf } from "../lib/blueprints";
 import type { BuildChoices } from "../lib/buildModel";
 import { STILL, warmStill } from "./LoadingScreen";
-import type { RideHow, RideMap } from "./MapPicker";
+import { STARS, type RideHow, type RideMap } from "./MapPicker";
 import { bossRider, statsOf } from "./course/rivals";
 
-/** How much skill each map takes, 1 to 5. */
-const STARS: Record<RideMap, number> = { city: 1, drag: 2, course: 3, circuit: 4, mountain: 5 };
 import "../styles/map-banner.css";
 
 const c = copy.labs.ride;
 const MAPS: { id: RideMap; title: string; body: string; sky: string; hue: string }[] = [
   { id: "city", title: c.cityTitle, body: c.cityBody, sky: c.cityWeather, hue: "#ff4fd8" },
-  { id: "circuit", title: c.circuitTitle, body: c.circuitBody, sky: c.raceWeather, hue: "#ff5a4f" },
+  { id: "circuit", title: c.tracksTitle, body: c.tracksBody, sky: c.raceWeather, hue: "#ff5a4f" },
   { id: "mountain", title: c.mountain.title, body: c.mountain.body, sky: c.raceWeather, hue: "#59b8ff" },
   { id: "drag", title: c.dragTitle, body: c.dragBody, sky: c.raceWeather, hue: "#ffc46b" },
   { id: "course", title: c.courseTitle, body: c.courseBody, sky: c.raceWeather, hue: "#5fe08f" },
@@ -105,10 +103,11 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
         <div className="mapb-text" key={`${map.id}-text`} aria-live={turning ? "off" : "polite"}>
           <h3>{map.title}</h3>
           <p>{map.body}</p>
-          <p className="mapb-stars" role="img" aria-label={`${copy.labs.ride.difficulty}: ${STARS[map.id]}/5`}>
+          <p className="mapb-stars" role="img" aria-label={`${c.difficulty}: ${STARS[map.id]}${map.id === "circuit" ? c.starsUpTo : ""}/5`}>
             <span>{copy.labs.ride.difficulty}</span>
             {"★".repeat(STARS[map.id])}
             <i>{"★".repeat(5 - STARS[map.id])}</i>
+            {map.id === "circuit" ? <span>{c.starsUpTo}</span> : null}
           </p>
           <p className={map.id === "city" ? "mapb-sky is-wet" : "mapb-sky"}>{map.sky}</p>
           {boss?.map === map.id ? <BossCard day={boss} onGo={lock ? undefined : () => ride("boss")} /> : null}

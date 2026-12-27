@@ -16,7 +16,7 @@ export function createRivalMeshes(T: Three, scene: THREE.Scene, track?: Track) {
   const fleet = createBikeFleet(
     T,
     scene,
-    RIDERS.map((_, i) => ({ choices: (track?.id === "circuit" ? raceBuilds : npcBuilds)[i], paint: RACE_PAINT[i % RACE_PAINT.length] })),
+    RIDERS.map((_, i) => ({ choices: (track && track.id !== "dirt" ? raceBuilds : npcBuilds)[i], paint: RACE_PAINT[i % RACE_PAINT.length] })),
     1,
   );
   const at = new T.Matrix4();

@@ -3,18 +3,14 @@
  * tunnel, what the tyres are rolling over, and the music for the map. All of it is synthesized
  * into the same master as the motor, so mute, pause and volume cover it too.
  */
+import { createAmbience, type PlaceFrame } from "./ambience";
 import { createScore, type Genre } from "./score";
 
-export interface SceneFrame {
-  dt: number;
-  speed: number;
+export interface SceneFrame extends PlaceFrame {
   grounded: boolean;
   surface: "road" | "dirt" | "walk" | "grass";
   /** Nearest vehicles: metres away, -1 (left) to 1 (right), closing speed in m/s, long vehicle. */
   cars: { gap: number; side: number; closing: number; speed: number; big: boolean }[];
-  /** Inside a tunnel. */
-  covered: boolean;
-  raining: boolean;
   /** Surf beside the road, 0 to 1. */
   sea?: number;
   /** Lightning just struck: seconds until the thunder gets here. */
@@ -27,6 +23,8 @@ export interface CityAudio {
   step(f: SceneFrame): void;
   hush(): void;
   setMusic(on: boolean, level?: number): void;
+  /** The player's own levels for the place and the wind, 1 is normal. */
+  setLevels(ambience: number, wind: number): void;
   honk(side: number, gap: number, big: boolean): void;
   dispose(): void;
 }
@@ -179,6 +177,7 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
 
   /* The score, on its own fader. */
   const bed = gain(musicOn ? 0.5 : 0, master);
+  const around = createAmbience(c, fx, noise, genre);
   const score = createScore(c, bed, noise, genre);
   let music = musicOn;
 
@@ -219,6 +218,7 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
       ease(surf.gain, (f.sea ?? 0) * 0.3, 0.3);
       ease(rain.gain, f.raining ? (f.covered ? 0.035 : 0.16) : 0, 0.5);
       if (f.thunder != null) thunderclap(f.thunder);
+      around.step(f);
       /* Single drops on metal and glass near the rider. */
       if (f.raining && !f.covered && (drip -= f.dt) < 0) {
         drip = 0.06 + Math.random() * 0.22;
@@ -270,8 +270,10 @@ export function createCityAudio(c: AudioContext, master: AudioNode, noise: Audio
       music = on;
       ease(bed.gain, on ? 0.5 * level : 0, 0.3);
     },
+    setLevels: around.setLevels,
     honk,
     dispose() {
+      around.dispose();
       score.dispose();
       for (const s of sources) {
         try {

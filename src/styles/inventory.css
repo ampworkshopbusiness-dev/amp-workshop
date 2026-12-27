@@ -1,0 +1,57 @@
+/* The inventory: what a rider owns, in the color of how rare it is. */
+.inv-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 26px 0 0; border-block: 1px solid var(--quiet-line); }
+.inv-sum div { padding: 14px 0; }
+.inv-sum div + div { padding-left: 18px; border-left: 1px solid var(--quiet-line); }
+.inv-sum dt { color: var(--text-2); font-size: calc(14px * var(--text-scale, 1)); }
+.inv-sum dd { margin: 2px 0 0; font-size: calc(26px * var(--text-scale, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
+.inv-kept, .inv-note { margin: 12px 0 0; color: var(--text-2); font-size: calc(14px * var(--text-scale, 1)); }
+.inv-kept a { text-decoration: underline; text-underline-offset: 3px; }
+.inv-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 26px; }
+.inv-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.inv-kinds button { min-height: 44px; padding: 0 14px; border: 1px solid var(--quiet-line); border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.inv-kinds button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 16%, transparent); }
+.inv-say { min-height: 1.5em; margin: 10px 0; }
+.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.inv-item > * { display: grid; align-content: start; justify-items: start; gap: 3px; width: 100%; height: 100%; min-height: 176px; padding: 14px; border: 1px solid color-mix(in oklab, var(--tier) 45%, transparent); border-radius: 14px; background: linear-gradient(180deg, color-mix(in oklab, var(--tier) 15%, transparent), transparent 62%); color: inherit; font: inherit; text-align: left; }
+.inv-item button { cursor: pointer; transition: border-color 0.16s, box-shadow 0.16s, transform 0.16s; }
+.inv-item button:hover:not(:disabled) { border-color: var(--tier); transform: translateY(-2px); }
+.inv-item button[aria-pressed="true"] { border-color: var(--tier); box-shadow: 0 0 0 2px var(--tier), 0 0 24px color-mix(in oklab, var(--tier) 35%, transparent); }
+.inv-item button:disabled { cursor: not-allowed; filter: saturate(0.3); }
+.inv-pic { position: relative; display: grid; place-items: center; width: calc(100% + 28px); aspect-ratio: 1.4; margin: -14px -14px 8px; overflow: hidden; border-radius: 13px 13px 0 0; background: color-mix(in oklab, var(--tier) 10%, #0a101b); }
+.inv-pic svg { width: 44px; height: 44px; fill: none; stroke: var(--tier); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.inv-pic .diorama { position: absolute; inset: 0; }
+.inv-item b { line-height: 1.25; }
+.inv-worth, .inv-sells { color: var(--text-2); font-size: calc(14px * var(--text-scale, 1)); font-variant-numeric: tabular-nums; }
+.inv-sells { color: inherit; font-weight: 700; }
+.inv-item em { margin-top: 4px; color: var(--accent); font-size: calc(13px * var(--text-scale, 1)); font-style: normal; font-weight: 650; }
+.inv-till { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; padding: 12px; border: 1px solid var(--quiet-line); border-radius: 16px; background: color-mix(in oklab, var(--bg, #0a0f18) 92%, transparent); backdrop-filter: blur(10px); }
+.inv-till .btn:first-child { margin-right: auto; }
+.inv-empty { display: grid; justify-items: start; gap: 14px; margin-top: 26px; }
+.inv-empty p { margin: 0; max-width: 60ch; }
+/* The rarer it is, the more it moves: rare glints now and then, epic breathes, legendary has light
+   running round its edge, and mythic does all of it in red. */
+@property --inv-turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.inv-item { position: relative; animation: inv-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--at) * 45ms) backwards; }
+@keyframes inv-in { from { opacity: 0; translate: 0 18px; scale: 0.96; } }
+.inv-item[data-going] { animation: inv-out 420ms cubic-bezier(0.6, 0, 0.9, 0.4) both; }
+@keyframes inv-out { 25% { opacity: 1; scale: 1.05; } to { opacity: 0; translate: 0 -46px; scale: 0.7; filter: brightness(2.4); } }
+.inv-pic .diorama { transition: opacity 900ms, scale 320ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.inv-item:hover .inv-pic .diorama { scale: 1.14; }
+.inv-item:not([data-tier="common"], [data-tier="uncommon"]) .inv-pic::after { content: ""; position: absolute; z-index: 1; inset: -20% 0; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.1) 46%, rgb(255 255 255 / 0.42) 50%, color-mix(in oklab, var(--tier) 40%, transparent) 54%, transparent 60%); translate: -110% 0; animation: inv-glint var(--every, 7s) ease-in-out calc(var(--at) * 0.35s) infinite; pointer-events: none; }
+.inv-item[data-tier="epic"] { --every: 5.5s; }
+.inv-item[data-tier="legendary"] { --every: 4.2s; }
+.inv-item[data-tier="mythic"] { --every: 3.2s; }
+@keyframes inv-glint { 0%, 55% { translate: -110% 0; } 85%, 100% { translate: 110% 0; } }
+.inv-item:hover .inv-pic::after { animation: inv-glint-now 700ms ease-out; }
+@keyframes inv-glint-now { from { translate: -110% 0; } to { translate: 110% 0; } }
+.inv-item[data-tier="epic"] > * { animation: inv-breathe 3.6s ease-in-out calc(var(--at) * 0.3s) infinite alternate; }
+@keyframes inv-breathe { to { box-shadow: 0 0 26px -6px color-mix(in oklab, var(--tier) 70%, transparent); } }
+.inv-item:is([data-tier="legendary"], [data-tier="mythic"]) > * { border-color: transparent; background: linear-gradient(180deg, color-mix(in oklab, var(--tier) 20%, #0a101b), #0a101b 62%) padding-box, conic-gradient(from var(--inv-turn), color-mix(in oklab, var(--tier) 30%, transparent) 0 55%, var(--tier) 78%, #fff 86%, var(--tier) 92%, color-mix(in oklab, var(--tier) 30%, transparent)) border-box; box-shadow: 0 0 28px -8px color-mix(in oklab, var(--tier) 75%, transparent); animation: inv-run 4.5s linear infinite; }
+.inv-item[data-tier="mythic"] > * { box-shadow: 0 0 36px -6px var(--tier); animation-duration: 2.8s; }
+@keyframes inv-run { to { --inv-turn: 360deg; } }
+@media (max-width: 520px) {
+  .inv-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .inv-till .btn { flex: 1 1 100%; }
+  .inv-till .btn-ghost { flex: 1 1 40%; }
+}
+@media (prefers-reduced-motion: reduce) { .inv-item, .inv-item > *, .inv-item .inv-pic::after { animation: none !important; } .inv-item:hover .inv-pic .diorama { scale: 1; } .inv-item button { transition: none; } .inv-item button:hover:not(:disabled) { transform: none; } }

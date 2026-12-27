@@ -2,7 +2,7 @@ import type { RoadCar } from "./pack";
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, TrafficNear } from "../city/layout";
 import { createCarKit, CAR_SPEC, type CarVariant } from "../city/cars";
-import { createTreeKit } from "../trees";
+import { createTreeKit, tallTrunk } from "../trees";
 import { GRID, HALF_WIDTH, LANE, MOUNTAIN_FILE, RAIL_AT, SECTION, SHOULDER, VERGE, readMountain, spanOf, startOf, type LevelId, type Mountain } from "./layout";
 import { createReflectors } from "./reflect";
 import { CREEK_HALF, shoreOf } from "./wild";
@@ -13,6 +13,7 @@ const CHUNK = SECTION * 2;
 const TILE = 192;
 const CARS: CarVariant[] = ["sedan", "suv", "pickup", "sedan"];
 const CAR_PAINT = [0xc9ced6, 0x20262e, 0x8c1f22, 0x24466f, 0xe9ebee, 0x4b5a48, 0x6d7178];
+const PARKED: CarVariant[] = ["suv", "pickup", "sedan", "van", "sports"];
 
 export interface MountainWorld extends FreeWorld {
   map: Mountain;
@@ -246,7 +247,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   /* Close up: a tall bare trunk with feathered boughs from a third of the way up. */
   const boughs = own(kit.parts.pine.leaves.clone().scale(1.7, 2.35, 1.7).translate(0, 5.4, 0));
   const lower = own(kit.parts.pine.leaves.clone().rotateY(1.3).scale(1.45, 1.1, 1.45).translate(0, 3.6, 0));
-  const trunk = cone([], [0.52, 25], [0, 0, 0]);
+  const trunk = own(tallTrunk(T, 0.52, 25, high ? 14 : 10));
   /* The roadside giants: tiers of long boughs that reach right over the road, cut from the widest
      rows of the pine. Few big leaves, so a whole avenue of them stays cheap. */
   const canopy = (() => {
@@ -517,18 +518,18 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     stand(near, kit.parts.oak.leaves, kit.leaves, 1.2);
     /* On a phone only the front row gets the long boughs. What stands behind it is plain. */
     const giants = trees.filter((t) => t.wide && (high || Math.abs(map.locate(t.x, t.z)?.d ?? 99) < 12));
-    stand(giants, trunk, farMat, 1);
+    stand(giants, trunk, kit.bark, 1);
     stand(giants, canopy, kit.leaves, 1);
     const tall = trees.filter((t) => t.kind === "redwood" && !giants.includes(t));
     const close = tall.filter((t) => t.near && kitTall);
-    stand(close, trunk, farMat, 1);
+    stand(close, trunk, kit.bark, 1);
     stand(close, boughs, kit.leaves, 1);
     stand(close, lower, kit.leaves, 1);
     stand(tall.filter((t) => !close.includes(t)), redwood, farMat, 1);
     stand(trees.filter((t) => t.kind === "rock"), boulder, farMat, 1);
     /* Ferns under the trees. */
     const ferns: typeof trees = [];
-    for (let k = 0; k < (high ? 190 : 80) ; k++) {
+    for (let k = 0; k < (high ? 320 : 120); k++) {
       const n = (index * 977 + k * 131) % 10007;
       const u = (n * 0.6180339) % 1;
       const w = (n * 0.7548776) % 1;
@@ -671,6 +672,20 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   reflection.mapping = T.EquirectangularReflectionMapping;
   const carKit = createCarKit(T, own, { soft, reflection });
   const fleet = carKit.fleet(root, CARS.length, true);
+  /* The parked ones, in groups of half a mile so only those nearby are drawn. */
+  const LAYBY = 800;
+  const laybys = new Map<number, { group: THREE.Group; x: number; z: number }>();
+  for (const at of new Set(map.parked.map((c) => Math.floor(c.s / LAYBY)))) {
+    const here = map.parked.filter((c) => Math.floor(c.s / LAYBY) === at);
+    const group = new T.Group();
+    root.add(group);
+    const lot = carKit.fleet(group, here.length, false, true);
+    lot.begin();
+    here.forEach((c, i) => lot.add({ variant: PARKED[(at * 3 + i) % PARKED.length], x: c.x, y: c.y, z: c.z, yaw: Math.PI / 2 - c.yaw, pitch: c.pitch, paint: new T.Color(CAR_PAINT[(at + i * 3) % CAR_PAINT.length]), spin: i }, null, true));
+    lot.end();
+    const mid = here[Math.floor(here.length / 2)];
+    laybys.set(at, { group, x: mid.x, z: mid.z });
+  }
   let density = 1;
   const cars = CARS.map((variant, id) => ({
     id, variant, paint: new T.Color(CAR_PAINT[id]), dir: -1 as 1 | -1, beam: 0, held: 0,
@@ -819,8 +834,10 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const p = map.pointAt(r.s);
     return { x1: p.x, z1: p.z, x2: p.x + Math.sin(r.yaw) * 34, z2: p.z - Math.cos(r.yaw) * 34 };
   });
+  /** A parked car as three rounds along its length. */
+  const carsBeside: Obstacle[] = map.parked.flatMap((c) => [-1.5, 0, 1.5].map((k): Obstacle => ({ x: c.x + Math.sin(c.yaw) * k, z: c.z - Math.cos(c.yaw) * k, r: 0.86, kind: "prop", what: "car", h: c.y + 1.4 })));
   const near = (x: number, z: number): Obstacle[] =>
-    map.standing(x, z).map((t) => (t.kind === "rock" ? { x: t.x, z: t.z, r: map.trunkOf(t), kind: "prop" as const, h: t.y + t.k * 0.7 } : { x: t.x, z: t.z, r: map.trunkOf(t), kind: "tree" as const }));
+    [...carsBeside.filter((o) => Math.abs(o.x - x) < 12 && Math.abs(o.z - z) < 12), ...map.standing(x, z).map((t) => (t.kind === "rock" ? { x: t.x, z: t.z, r: map.trunkOf(t), kind: "prop" as const, h: t.y + t.k * 0.7 } : { x: t.x, z: t.z, r: map.trunkOf(t), kind: "tree" as const }))];
   const b = map.bounds;
   const box = { x1: b.minX, z1: b.minZ, x2: b.maxX, z2: b.maxZ };
   return {
@@ -851,6 +868,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       /* A jump to the other end of the road has nothing around it yet. */
       stream(x, z, !chunks.has(Math.min(last, Math.max(0, Math.floor((map.locate(x, z)?.s ?? 0) / CHUNK)))));
       drive(x, z, dt);
+      for (const l of laybys.values()) l.group.visible = Math.hypot(l.x - x, l.z - z) < LAYBY * 0.6 + 300;
       rippleTex.offset.set(now * 0.02, now * 0.05);
     },
     collides: (x, z, r) => map.collides(x, z, r),

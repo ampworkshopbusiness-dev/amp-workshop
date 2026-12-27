@@ -1,0 +1,23 @@
+/* The step between a map and the ride: which track, or which part of the road. */
+.tpick ul { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+html body .tpick li button { display: grid; align-content: start; justify-items: start; gap: 5px; width: 100%; height: 100%; padding: 12px 12px 16px; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 16px; background: #0b111c; color: #dbe4ef; font: inherit; font-size: calc(15px * var(--text-scale, 1)); line-height: 1.4; text-align: left; cursor: pointer; transition: border-color 180ms, box-shadow 180ms, translate 180ms; }
+html body .tpick li button:hover { border-color: #59b8ff; box-shadow: 0 0 30px -10px #59b8ff; translate: 0 -2px; }
+html body .tpick li button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.tpick li :is(img, svg) { display: block; width: 100%; height: auto; margin-bottom: 8px; border-radius: 9px; }
+.tpick li svg { aspect-ratio: 316 / 240; background: #0f2219; }
+.tpick li polyline { fill: none; stroke: #4c6a5b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.tpick li polyline[data-on] { stroke: #ffd24a; stroke-width: 6; }
+.tpick li b { color: #fff; font-size: calc(20px * var(--text-scale, 1)); line-height: 1.2; }
+.tpick li em { color: #8fe0ff; font-style: normal; font-weight: 650; }
+.tpick-stars { color: #ffd24a; letter-spacing: 0.1em; }
+.tpick-stars i { color: rgb(255 255 255 / 0.26); font-style: normal; }
+/* On a phone each choice is a row, so all of them fit without much scrolling. */
+@media (max-width: 620px) {
+  .tpick ul { grid-template-columns: 1fr; gap: 10px; }
+  html body .tpick li button { grid-template-columns: 116px 1fr; column-gap: 14px; row-gap: 2px; padding: 10px; }
+  .tpick li :is(img, svg) { grid-row: 1 / span 6; align-self: center; margin: 0; }
+  .tpick li button > :not(img, svg) { grid-column: 2; }
+  .tpick li b { font-size: calc(18px * var(--text-scale, 1)); }
+}
+@media (prefers-reduced-motion: reduce) { html body .tpick li button { transition: none; } html body .tpick li button:hover { translate: none; } }
+html body .ride-maps-inner.tpick { width: min(1180px, 100%); max-width: none; }

@@ -13,13 +13,13 @@ export function readLaps(): Laps {
 }
 
 /** The chance of something rare or better for a win over this many laps, in percent. */
-const good = (laps: number) => {
-  const c = raceChances(1, laps);
+const good = (laps: number, hard: number) => {
+  const c = raceChances(1, laps, hard);
   return Math.round(c.rare + c.epic + c.legendary);
 };
 
 /** How long the next dirt race is, with what a longer one is worth next to it. */
-export function LapSelect({ value, onPick }: { value: Laps; onPick: (n: Laps) => void }) {
+export function LapSelect({ value, hard = 0, onPick }: { value: Laps; hard?: number; onPick: (n: Laps) => void }) {
   const c = copy.labs.ride;
   return (
     <fieldset className="ride-laps">
@@ -43,7 +43,7 @@ export function LapSelect({ value, onPick }: { value: Laps; onPick: (n: Laps) =>
           </button>
         ))}
       </div>
-      <p>{`${c.lapsOdds}${good(value)}%`}</p>
+      <p>{`${c.lapsOdds}${good(value, hard)}%`}</p>
     </fieldset>
   );
 }

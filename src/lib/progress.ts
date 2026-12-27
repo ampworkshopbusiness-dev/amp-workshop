@@ -82,7 +82,7 @@ export function useMyProfile(): RiderProfile {
       worth: worthOf(wallet.earned, wallet.skins),
       stats,
       gear: stats.gear,
-      ...playerLevel(expOf(stats, wallet.skins) + expOfDeeds(deeds)),
+      ...playerLevel(expOf(stats, wallet.ever) + expOfDeeds(deeds)),
       theme: theme.member && !unlocked ? "volt" : theme.id,
       member: unlocked,
       pic: look.pic,
@@ -93,6 +93,6 @@ export function useMyProfile(): RiderProfile {
 
 /** EXP and level right now, for the ride loop. */
 export function progressNow(): { exp: number; level: number } {
-  const exp = expOf({ ...localStats(), gear: gearScore(walletNow()) }, walletNow().skins) + expOfDeeds(deedsNow());
+  const exp = expOf({ ...localStats(), gear: gearScore(walletNow()) }, walletNow().ever) + expOfDeeds(deedsNow());
   return { exp, level: playerLevel(exp).level };
 }

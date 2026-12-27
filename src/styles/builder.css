@@ -63,3 +63,4 @@
 @media (max-width: 820px) { .bp-reveal { right: 0; bottom: 14px; } .bp-reveal b { font-size: 46px; } .bp-reveal span { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .bp-reveal * { animation: none; } }
 html[data-motion="off"] .bp-reveal * { animation: none; }
+@media (max-width: 760px) { .gar-tabs .gar-inv { display: none; } }

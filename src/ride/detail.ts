@@ -161,12 +161,15 @@ type Drawn = THREE.Mesh & { isInstancedMesh?: boolean; instanceMatrix?: THREE.In
 /**
  * Two things for every map, worked out from the finished scene so no map has to know about them.
  *
- * High detail lays fine grain over roads, ground and walls, only near the camera: one small shared
+ * Fine grain lies over roads, ground and walls, as strong as the player asks, only near the camera: one small shared
  * texture, fading to nothing by 46 meters. And on both settings, whatever has become too small on the
  * screen to matter is left out until the bike comes nearer.
  */
 export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
-  const tile = low ? null : grainTile(T);
+  let tile: THREE.CanvasTexture | null = null;
+  const strength = { value: 0 };
+  /** Everything that can take the grain, for when it is switched on in the middle of a ride. */
+  const rough = new Set<THREE.Material>();
   const grained = new WeakSet<THREE.Material>();
   const sorted = new WeakSet<THREE.BufferGeometry>();
   const looked = new WeakSet<object>();
@@ -180,6 +183,7 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
   const least = low ? 0.011 : 0.0055;
 
   const grain = (m: THREE.Material) => {
+    rough.add(m);
     if (!tile || grained.has(m)) return;
     grained.add(m);
     const before = m.onBeforeCompile;
@@ -188,11 +192,12 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
       before.call(m, shader, renderer);
       if (!shader.fragmentShader.includes("#include <map_fragment>")) return;
       shader.uniforms.grainTile = { value: tile };
+      shader.uniforms.grainStrength = strength;
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vGrain; varying float vGrainFar;")
         .replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 gp = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ngp = instanceMatrix * gp;\n#endif\nvGrain = (modelMatrix * gp).xyz; vGrainFar = -mvPosition.z; }");
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform sampler2D grainTile; varying vec3 vGrain; varying float vGrainFar;")
+        .replace("#include <common>", "#include <common>\nuniform sampler2D grainTile; uniform float grainStrength; varying vec3 vGrain; varying float vGrainFar;")
         .replace(
           "#include <map_fragment>",
           `#include <map_fragment>
@@ -201,7 +206,9 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
             vec2 gu = gn.y >= max(gn.x, gn.z) ? vGrain.xz : gn.x > gn.z ? vGrain.zy : vGrain.xy;
             float gk = 1.0 - smoothstep(${NEAR.toFixed(1)}, ${FAR.toFixed(1)}, vGrainFar);
             float gd = textureLod(grainTile, gu * 0.62, vGrainFar * 0.11).r * 0.6 + textureLod(grainTile, gu.yx * 0.17, vGrainFar * 0.05).r * 0.4;
-            diffuseColor.rgb *= 1.0 + (gd - 0.5) * 1.5 * gk;
+            diffuseColor.rgb *= 1.0 + (gd - 0.5) * grainStrength * gk;
+            /* Close up, each pebble gets a lit side and a shaded side. */
+            if (vGrainFar < 14.0) diffuseColor.rgb *= 1.0 + (textureLod(grainTile, gu * 0.62, vGrainFar * 0.11).r - textureLod(grainTile, gu * 0.62 + vec2(0.006, 0.008), vGrainFar * 0.11).r) * grainStrength * (1.0 - vGrainFar / 14.0);
           }`,
         );
     };
@@ -251,6 +258,15 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
 
   return {
     scan,
+    /** How strong the grain is. -1 follows the detail setting. */
+    texture(k: number): void {
+      const want = k < 0 ? (low ? 0 : 1.5) : k;
+      if (want === strength.value) return;
+      strength.value = want;
+      if (tile || !want) return;
+      tile = grainTile(T);
+      for (const m of rough) grain(m);
+    },
     /** Call every frame: relists a few meshes at a time once the bike has moved on. `all` does the lot. */
     reach(x: number, z: number, all = false): void {
       const far = sight();

@@ -1,5 +1,6 @@
 import type * as THREE from "three";
-import { createTreeKit, type TreeKind } from "../trees";
+import { isLow } from "../detail";
+import { createTreeKit, evenLight, type TreeKind } from "../trees";
 import type { Track } from "./track";
 
 type Three = typeof import("three");
@@ -118,31 +119,66 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
       });
   };
 
-  /** A ring of trees just outside the fence. */
-  const plantTrees = (count: number, keepClear: (x: number, z: number) => boolean) => {
+  /** Trees planted inside the fence, so the bike can hit them. */
+  const planted: { x: number; z: number }[] = [];
+  /** A wood round the track, thinner with distance. `inside` says where trees may stand within the fence. */
+  const plantTrees = (count: number, small: number, tall: number, inside?: (x: number, z: number) => boolean) => {
     const trees = own(createTreeKit(T));
     const kinds: TreeKind[] = ["oak", "elm", "pine", "pine", "oak"];
     const byKind = new Map<TreeKind, THREE.Matrix4[]>();
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2;
-      const out = 1.03 + rand() * 0.5;
-      /* A ring just outside the fence, getting thinner with distance. */
-      const hw = (BOUNDS.maxX - BOUNDS.minX) / 2 + 6;
-      const hd = (BOUNDS.maxZ - BOUNDS.minZ) / 2 + 6;
-      const k = 1 / Math.max(Math.abs(Math.cos(a)) / hw, Math.abs(Math.sin(a)) / hd);
-      const x = INNER.x + Math.cos(a) * k * out;
-      const z = INNER.z + Math.sin(a) * k * out;
-      if (keepClear(x, z)) continue;
-      const kind = kinds[Math.floor(rand() * kinds.length)];
+    const plant = (kind: TreeKind, x: number, z: number, size: number) => {
       const list = byKind.get(kind) ?? [];
-      list.push(place(x, -0.05, z, rand() * 6.28, 0.8 + rand() * 0.6));
+      list.push(place(x, -0.05, z, rand() * 6.28, size));
       byKind.set(kind, list);
+    };
+    const total = isLow() ? count * 0.55 : count;
+    const hw = (BOUNDS.maxX - BOUNDS.minX) / 2 + 6;
+    const hd = (BOUNDS.maxZ - BOUNDS.minZ) / 2 + 6;
+    for (let i = 0; i < total; i++) {
+      const a = (i / total) * Math.PI * 2;
+      const deep = rand();
+      const k = (1.03 + deep * 0.5) / Math.max(Math.abs(Math.cos(a)) / hw, Math.abs(Math.sin(a)) / hd);
+      /* Taller toward the back, so the wood rises behind itself. */
+      plant(kinds[Math.floor(rand() * kinds.length)], INNER.x + Math.cos(a) * k, INNER.z + Math.sin(a) * k, small + (tall - small) * (deep * 0.7 + rand() * 0.3));
     }
+    if (inside)
+      for (let i = 0; i < total * 0.5; i++) {
+        const [x, z] = [BOUNDS.minX + 4 + rand() * (BOUNDS.maxX - BOUNDS.minX - 8), BOUNDS.minZ + 4 + rand() * (BOUNDS.maxZ - BOUNDS.minZ - 8)];
+        if (!inside(x, z) || planted.some((o) => Math.hypot(o.x - x, o.z - z) < 4)) continue;
+        planted.push({ x, z });
+        plant(kinds[Math.floor(rand() * kinds.length)], x, z, small + rand() * 0.6);
+      }
     for (const [kind, list] of byKind) {
       scatter(trees.parts[kind].bark, trees.bark, list);
       scatter(trees.parts[kind].leaves, trees.leaves, list, [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4]);
     }
   };
+  /** Tufts of grass wherever `free` says there is nothing else. */
+  const plantGrass = (count: number, free: (x: number, z: number) => boolean) => {
+    const tuftTex = paint(128, 128, (g) => {
+      for (let i = 0; i < 46; i++) {
+        const x = 24 + rand() * 80;
+        g.strokeStyle = `hsl(${78 + rand() * 22} 38% ${24 + rand() * 22}%)`;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(x, 128);
+        g.quadraticCurveTo(x, 80, x + (rand() - 0.5) * 60, 24 + rand() * 60);
+        g.stroke();
+      }
+    });
+    const blade = own(new T.PlaneGeometry(0.7, 0.45));
+    blade.translate(0, 0.2, 0);
+    const n = blade.attributes.normal;
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
+    const list: THREE.Matrix4[] = [];
+    for (let i = 0; i < (isLow() ? count * 0.4 : count); i++) {
+      const x = BOUNDS.minX + rand() * (BOUNDS.maxX - BOUNDS.minX);
+      const z = BOUNDS.minZ + rand() * (BOUNDS.maxZ - BOUNDS.minZ);
+      if (!free(x, z)) continue;
+      list.push(place(x, 0, z, rand() * 3.14, 0.7 + rand() * 0.8));
+    }
+    scatter(blade, evenLight(lambert(0xffffff, { map: tuftTex, alphaTest: 0.4, side: T.DoubleSide })), list);
+  }
 
   const skyGeo = own(new T.SphereGeometry(600, 24, 12));
   const skyMat = own(new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }));
@@ -171,7 +207,7 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
   };
 
   return {
-    root, rand, own, lambert, paint, strip, scatter, place, metal, buildGates, plantTrees, setSky, INNER,
+    root, rand, own, lambert, paint, strip, scatter, place, metal, buildGates, plantTrees, plantGrass, planted, setSky, INNER,
     /** Nothing here moves once it is built. */
     settle() {
       root.updateMatrixWorld(true);

@@ -12,6 +12,9 @@ const dir = mkdtempSync(join(tmpdir(), "amplayout-"));
 const out = join(dir, "layout.mjs");
 await build({ entryPoints: [join(root, "src/ride/city/layout.ts")], bundle: true, format: "esm", platform: "neutral", outfile: out, logLevel: "silent" });
 const L = await import(pathToFileURL(out).href);
+const sky = join(dir, "skyway.mjs");
+await build({ entryPoints: [join(root, "src/ride/city/skyway.ts")], bundle: true, format: "esm", platform: "neutral", outfile: sky, logLevel: "silent" });
+const { COLUMNS } = await import(pathToFileURL(sky).href);
 rmSync(dir, { recursive: true, force: true });
 
 let fails = 0;
@@ -57,7 +60,8 @@ ok(onRoad === 0, `${count} buildings, ${tall} over 60 m, ${onRoad} on a road`);
 const pillars = L.RAIL_PILLARS;
 const offLine = pillars.filter((p) => Math.min(L.nearestLine(p.x).dist, L.nearestLine(p.z).dist) > 0.1);
 ok(offLine.length === 0, `${pillars.length} train pillars, ${offLine.length} off the median`);
-const isPillar = (o) => pillars.some((p) => Math.hypot(p.x - o.x, p.z - o.z) < 0.01);
+/* The raised roads stand on columns in the road below. scripts/ride/check_skyway.ts checks those. */
+const isPillar = (o) => [...pillars, ...COLUMNS].some((p) => Math.hypot(p.x - o.x, p.z - o.z) < 0.01);
 const blocked = L.allObstacles().filter((o) => L.surfaceAtPoint(o.x, o.z) === "road" && !isPillar(o));
 ok(blocked.length === 0, `${L.allObstacles().length} posts and trees, ${blocked.length} on a road`);
 ok(L.surfaceAtPoint(L.SPAWN.x, L.SPAWN.z) === "road" && !L.collidesAt(L.SPAWN.x, L.SPAWN.z, 0.5, 0), "start is on a clear road");

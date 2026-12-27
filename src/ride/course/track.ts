@@ -102,7 +102,7 @@ export interface Solid {
 }
 
 export interface TrackSpec {
-  id: "dirt" | "circuit";
+  id: "dirt" | "circuit" | "serpent" | "needle";
   pieces: Piece[];
   half: number;
   /** The surface slopes back to the grass over this much beyond the edge. */

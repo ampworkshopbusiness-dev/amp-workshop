@@ -10,7 +10,7 @@ export interface BestLap {
 }
 
 /* The course was rebuilt longer in v2: a best from the old 40-second lap cannot count here. */
-const KEYS: Record<Track["id"], string> = { dirt: "amp.course.best.v2", circuit: "amp.circuit.best.v1" };
+const KEYS: Record<Track["id"], string> = { dirt: "amp.course.best.v2", circuit: "amp.circuit.best.v1", serpent: "amp.serpent.best.v1", needle: "amp.needle.best.v1" };
 
 export function bestLap(track: Track["id"] = "dirt"): BestLap | null {
   try {
@@ -49,7 +49,7 @@ export interface BoardRow {
 
 /** The computer racers' times with the rider's own best slotted in, fastest first. */
 export function leaderboard(you: string, mine: number | null, track: Track["id"] = "dirt"): BoardRow[] {
-  const rows: BoardRow[] = racers.map((r) => ({ name: r.name, time: track === "circuit" ? circuitLap(r) : r.time, you: false }));
+  const rows: BoardRow[] = racers.map((r) => ({ name: r.name, time: track === "dirt" ? r.time : circuitLap(r, track), you: false }));
   if (mine !== null) rows.push({ name: you, time: mine, you: true });
   return rows.sort((a, b) => a.time - b.time);
 }

@@ -6,7 +6,7 @@ import type { Track } from "./track";
 type Three = typeof import("three");
 
 /** The rider's best lap, replayed as a see-through bike. Kept on this device only. */
-const KEYS: Record<Track["id"], string> = { dirt: "amp.course.ghost.v1", circuit: "amp.circuit.ghost.v1" };
+const KEYS: Record<Track["id"], string> = { dirt: "amp.course.ghost.v1", circuit: "amp.circuit.ghost.v1", serpent: "amp.serpent.ghost.v1", needle: "amp.needle.ghost.v1" };
 const STEP_S = 0.1;
 const MAX = 6000;
 const WHEEL_R = 0.3175;
