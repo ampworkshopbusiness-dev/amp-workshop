@@ -280,14 +280,14 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const tuft = new T.BufferGeometry();
   tuft.setAttribute("position", new T.Float32BufferAttribute(blade, 3));
   tuft.computeVertexNormals();
-  put(1400, tuft, lambert(0x9aa05a, { side: T.DoubleSide }), () => at(E + 0.5 + rand() * 2.9, -0.35, along(), rand() * 6, 0.6 + rand() * 0.8));
-  put(900, tuft.clone(), lambert(0x6f7d3c, { side: T.DoubleSide }), () => at(-E - 2 - rand() * 14, 0, along(), rand() * 6, 0.7 + rand() * 1));
-  put(420, new T.IcosahedronGeometry(1, 1), lambert(0x4e6a3a, { flatShading: true }), () => at(-E - 8 - rand() * 9, 0.4, along(), rand() * 6, 0.6 + rand() * 1.2, 0.5 + rand() * 0.6));
+  put(2600, tuft, lambert(0x9aa05a, { side: T.DoubleSide }), () => at(E + 0.5 + rand() * 2.9, -0.35, along(), rand() * 6, 0.6 + rand() * 0.8));
+  put(2200, tuft.clone(), lambert(0x6f7d3c, { side: T.DoubleSide }), () => at(-E - 2 - rand() * 14, 0, along(), rand() * 6, 0.7 + rand() * 1));
+  put(760, new T.IcosahedronGeometry(1, 1), lambert(0x4e6a3a, { flatShading: true }), () => at(-E - 8 - rand() * 9, 0.4, along(), rand() * 6, 0.6 + rand() * 1.2, 0.5 + rand() * 0.6));
   put(70, new T.CylinderGeometry(0.16, 0.24, 1, 6).rotateX(Math.PI / 2), lambert(0xa99a86), () => onSand(13 + rand() * 9, 0.12, rand() * 6, 1, 1, 2 + rand() * 4), shore);
   put(46, new T.DodecahedronGeometry(1, 1), lambert(0x5a4d42, { flatShading: true }), () => at(E + 95 + rand() * 190, -4, along(), rand() * 6, 6 + rand() * 12, 8 + rand() * 24, 6 + rand() * 12), shore);
   put(260, new T.DodecahedronGeometry(1, 0), lambert(0x6d6155, { flatShading: true }), () => onSand(20 + rand() * 16, 0.05, rand() * 6, 0.5 + rand() * 1.6, 0.4 + rand() * 1.1), shore);
   const cypress: THREE.Matrix4[] = [];
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < 420; i++) {
     const back = rand() * 70;
     cypress.push(at(-E - 36 - back, 16.6 + back * 0.21, along(), -0.4 + rand() * 0.8, 0.8 + rand() * 0.9));
   }
@@ -297,7 +297,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   crown.scale(3.6, 1, 2.6).translate(-1.7, 5.2, 0);
   scatter(own(crown), lambert(0x2f4a30, { flatShading: true }), cypress);
   const palms: THREE.Matrix4[] = [];
-  for (let z = 40; z > -STRIP_LENGTH; z -= 62) palms.push(at(-E - 5 - rand() * 2, 0, z, rand() * 6, 0.9 + rand() * 0.35));
+  for (let z = 40; z > -STRIP_LENGTH; z -= 40) palms.push(at(-E - 5 - rand() * 2, 0, z, rand() * 6, 0.9 + rand() * 0.35));
   scatter(own(new T.CylinderGeometry(0.15, 0.27, 9.4, 7).translate(0, 4.7, 0)), lambert(0x8a7256), palms);
   const frond: number[] = [];
   for (let i = 0; i < 13; i++) {

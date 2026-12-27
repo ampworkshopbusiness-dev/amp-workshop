@@ -2,16 +2,18 @@ import type * as THREE from "three";
 import type { FreeWorld, Obstacle, SurfaceKind } from "../city/layout";
 import { createExtraMeshes } from "../course/extraMeshes";
 import { dressTrack, fringe } from "../course/dressing";
+import { createTireWall } from "../course/tireWall";
 import { asphaltTile, grassTile, gravelTile } from "../course/ground";
 import { createTrackKit } from "../course/trackKit";
 import type { CourseWorld } from "../course/world";
-import { CIRCUIT, CORNERS, EXTRAS, GRAVEL, PIT, PIT_WALL, SOLIDS, STAND, clearOfTrack, hitsBuilding } from "./layout";
+import { CIRCUITS, PIT, PIT_WALL, hitsBuilding, type Circuit } from "./layout";
 
 type Three = typeof import("three");
-const { LAP, HALF_WIDTH: H, START, BOUNDS, pointAt, courseHeight, onTrack, locate } = CIRCUIT;
 
-/** The race circuit: asphalt, kerbs, gravel traps, pits, a grandstand and a start gantry with lights. */
-export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent: number }): CourseWorld {
+/** The race circuit: asphalt, kerbs, gravel traps, pits and a start gantry with lights. */
+export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent: number }, plan: Circuit = CIRCUITS.circuit): CourseWorld {
+  const { track: CIRCUIT, corners: CORNERS, extras: EXTRAS, gravel: GRAVEL, solids: SOLIDS, clearOfTrack } = plan;
+  const { LAP, HALF_WIDTH: H, START, BOUNDS, pointAt, courseHeight, onTrack, locate } = CIRCUIT;
   const kit = createTrackKit(T, scene, CIRCUIT, opts.accent);
   const { root, rand, own, lambert, paint, strip, scatter, place, metal, INNER } = kit;
   const basic = (color: number, extra: THREE.MeshBasicMaterialParameters = {}) => own(new T.MeshBasicMaterial({ color, ...extra }));
@@ -148,13 +150,15 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
   });
   const top = lambert(0xffffff, { map: holeTex });
   const stack = own(new T.CylinderGeometry(0.46, 0.46, 1.1, 12, 1));
+  const tireColors = [0x2a2d32, 0x2a2d32, 0x2a2d32, 0x2a2d32, 0xe7eaee, 0xe7eaee, 0xc9283a, 0xc9283a];
   const stackMats = [lambert(0xffffff, { map: stackTex }), top, top];
-  scatter(
+  const standing = scatter(
     stack,
     stackMats as unknown as THREE.Material,
     SOLIDS.flatMap((o) => [-0.32, 0.32].map((a) => place(o.x + Math.sin(o.yaw) * a, 0.55, o.z - Math.cos(o.yaw) * a))),
-    [0x2a2d32, 0x2a2d32, 0x2a2d32, 0x2a2d32, 0xe7eaee, 0xe7eaee, 0xc9283a, 0xc9283a],
-  );
+    tireColors,
+  )!;
+  const wall = createTireWall(T, kit, SOLIDS, courseHeight, standing, 2, tireColors);
 
   /* ------------------------------------------------------------- fence with our own boards */
   const board = (words: string, back: string, ink: string) =>
@@ -220,38 +224,6 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
     name.rotation.y = -Math.PI / 2;
   }
 
-  /* ------------------------------------------------------------- grandstand, a full house */
-  {
-    const long = STAND.z2 - STAND.z1;
-    const x0 = STAND.x2 - 0.6;
-    const z0 = (STAND.z1 + STAND.z2) / 2;
-    const rows = 12;
-    const steps: THREE.Matrix4[] = [];
-    for (let i = 0; i < rows; i++) steps.push(place(x0 - i * 1.05, 0.8 + i * 0.55, z0));
-    scatter(boxOf(1.05, 1.6, long), lambert(0x8d949e), steps);
-    const crowdTex = paint(1024, 64, (g) => {
-      const shirts = ["#c9283a", "#f4f6f8", "#1c4fb8", "#f0b429", "#2f9e62", "#20262e", "#e8792b", "#7d8794"];
-      for (let i = 0; i < 128; i++) {
-        if (rand() < 0.12) continue;
-        const x = i * 8 + 4;
-        const y = 22 + rand() * 8;
-        g.fillStyle = shirts[Math.floor(rand() * shirts.length)];
-        g.fillRect(x - 3.4, y, 6.8, 64 - y);
-        g.fillStyle = ["#e3b591", "#8d5a3b", "#c98e67", "#5b3a26"][Math.floor(rand() * 4)];
-        g.beginPath();
-        g.arc(x, y - 5, 4, 0, 7);
-        g.fill();
-      }
-    }, true);
-    const crowd = own(new T.PlaneGeometry(long, 1.15));
-    const uv = crowd.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 1.6);
-    scatter(crowd, lambert(0xffffff, { map: crowdTex, alphaTest: 0.5 }), Array.from({ length: rows }, (_, i) => place(x0 - i * 1.05 - 0.1, 2.1 + i * 0.55, z0, Math.PI / 2)));
-    const roof = mesh(boxOf(rows * 1.05 + 5, 0.3, long + 2), lambert(0xeef1f4), x0 - 4.6, 11.8, z0);
-    roof.rotation.z = -0.07;
-    scatter(boxOf(0.4, 12, 0.4), metal, Array.from({ length: 8 }, (_, i) => place(x0 - rows * 1.05, 6, z0 - long / 2 + (long * i) / 7)));
-  }
-
   /* ------------------------------------------------------------- start line */
   const setGate = kit.buildGates();
   const lamps: THREE.Mesh[] = [];
@@ -310,12 +282,14 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
     root.add(l);
     floods.push(l);
   }
-  kit.plantTrees(300, () => false);
+  /* A tall wood all the way round, and more of it on the old infield. */
+  kit.plantTrees(620, 1.05, 2.6, (x, z) => clearOfTrack(x, z, H + 19) && !hitsBuilding(x, z, 9));
+  kit.plantGrass(6400, (x, z) => clearOfTrack(x, z, GRAVEL.to + 0.8) && !hitsBuilding(x, z, 1));
   const extras = createExtraMeshes(T, kit, CIRCUIT, EXTRAS);
   fringe(T, kit, CIRCUIT, H + 1.7, H + 2.5, [84, 108]);
   const dressed = dressTrack(T, kit, CIRCUIT, {
-    bridge: CIRCUIT.at("flat") + 66,
-    screen: { s: CIRCUIT.at("link") + 24, d: H + 14 },
+    bridge: plan.bridge,
+    screen: { s: plan.screen, d: H + 14 },
     taken: (x, z, r) => hitsBuilding(x, z, r + 6) || SOLIDS.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r + 0.6) || masts.some((o) => Math.hypot(o.x - x, o.z - z) < r + 1),
     count: 46,
   });
@@ -356,8 +330,8 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
   setDaylight(true);
   kit.settle();
 
-  const obstacles: Obstacle[] = [
-    ...SOLIDS.map((o): Obstacle => ({ x: o.x, z: o.z, r: o.r, h: o.h, kind: "prop" })),
+  const firm: Obstacle[] = [
+    ...kit.planted.map((o): Obstacle => ({ ...o, r: 0.35, kind: "tree" })),
     ...masts.map((o): Obstacle => ({ ...o, r: 0.3, h: 18, kind: "prop" })),
     ...dressed,
   ];
@@ -372,8 +346,9 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
     roadHalf: H,
     bounds: BOUNDS,
     ramps: [],
-    obstacles,
-    update: () => {},
+    obstacles: [...firm, ...wall.obstacles],
+    hitTires: wall.hit,
+    update: wall.update,
     collides: (x, z, r) => hitsBuilding(x, z, r),
     inWater: () => false,
     outOfBounds: (x, z) => x < BOUNDS.minX + 0.5 || x > BOUNDS.maxX - 0.5 || z < BOUNDS.minZ + 0.5 || z > BOUNDS.maxZ - 0.5,
@@ -385,12 +360,15 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
       return q && Math.abs(p.d) < GRAVEL.to ? "dirt" : "grass";
     },
     sampleMinimap: () => ({ roads: kit.roads(), bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
-    obstaclesNear: (x, z, r) => obstacles.filter((o) => Math.abs(o.x - x) < r + o.r && Math.abs(o.z - z) < r + o.r),
+    obstaclesNear: (x, z, r) => [...firm, ...wall.obstacles].filter((o) => Math.abs(o.x - x) < r + o.r && Math.abs(o.z - z) < r + o.r),
     trafficNear: () => [],
     setTrafficDensity: () => {},
     setDaylight,
     districtAt: () => "Circuit",
-    setNextGate: setGate,
+    setNextGate(index) {
+      if (index === 0) wall.reset();
+      setGate(index);
+    },
     drawExtras: extras.update,
     setLights(left) {
       /* Three, two, one: the reds fill up, and all go out for the start. */

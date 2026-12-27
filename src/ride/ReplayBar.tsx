@@ -5,6 +5,8 @@ import { trickText } from "./tricks";
 export interface ReplayState {
   at: number;
   view: ReplayView;
+  /** How fast it plays: 1 is as it was ridden. */
+  rate: number;
   /** Share of the video made so far, while one is being saved. */
   saving: number | null;
   file: { url: string; name: string } | null;
@@ -16,6 +18,7 @@ export interface MomentCard {
   far: number;
 }
 
+const RATES = [0.25, 0.5, 1, 2];
 const words = copy.labs.ride.replay;
 export const momentName = (m: MomentCard): string => (m.kind === "finish" ? words.kinds.finish : `${words.kinds[m.kind]} ${m.kind === "jump" ? `${m.secs.toFixed(1)} s` : trickText(m.kind, m.kind === "peg" ? m.secs : m.far)}`);
 
@@ -26,6 +29,7 @@ export default function ReplayBar({
   canSave,
   onPick,
   onView,
+  onRate,
   onSave,
   onExit,
 }: {
@@ -34,6 +38,7 @@ export default function ReplayBar({
   canSave: boolean;
   onPick: (i: number) => void;
   onView: (v: ReplayView) => void;
+  onRate: (rate: number) => void;
   onSave: () => void;
   onExit: () => void;
 }) {
@@ -67,6 +72,15 @@ export default function ReplayBar({
               {words.views[v]}
             </button>
           ))}
+        </div>
+        <div className="ride-replay-row">
+          <span className="ride-replay-rates" role="group" aria-label={words.speed}>
+            {RATES.map((r) => (
+              <button key={r} type="button" className="ride-btn" aria-pressed={r === state.rate} disabled={busy} onClick={() => onRate(r)}>
+                {r}×
+              </button>
+            ))}
+          </span>
           {canSave ? (
             state.file ? (
               <a className="ride-btn ride-btn-go ride-replay-file" href={state.file.url} download={state.file.name}>

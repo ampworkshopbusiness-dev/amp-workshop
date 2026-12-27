@@ -51,8 +51,8 @@ export interface RideAudio {
   /** Traffic, train, tunnel and terrain around the bike, plus the score. */
   scene(f: SceneFrame): void;
   setMusic(on: boolean): void;
-  /** The player's own levels for the motor and the music, 1 is normal. */
-  setMix(motor: number, music: number): void;
+  /** The player's own levels, 1 is normal. */
+  setMix(motor: number, music: number, ambience: number, wind: number): void;
   readonly music: boolean;
   landing(strength: number): void;
   /** One-shot crash impact, separate from the jump-landing thud. */
@@ -138,7 +138,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
   let city: CityAudio | null = null;
   let bike: BikeSounds | null = null;
   let music = true;
-  let mix = { motor: 1, music: 1 };
+  let mix = { motor: 1, music: 1, ambience: 1, wind: 1 };
   try {
     music = localStorage.getItem(MUSIC_KEY) !== "0";
   } catch {
@@ -727,10 +727,11 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     city?.step(f);
   }
 
-  function setMix(motor: number, level: number): void {
-    if (mix.motor === motor && mix.music === level) return;
-    mix = { motor, music: level };
+  function setMix(motor: number, level: number, ambience: number, wind: number): void {
+    if (mix.motor === motor && mix.music === level && mix.ambience === ambience && mix.wind === wind) return;
+    mix = { motor, music: level, ambience, wind };
     city?.setMusic(music, level);
+    city?.setLevels(ambience, wind);
   }
 
   function setMusic(on: boolean): void {

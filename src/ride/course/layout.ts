@@ -178,9 +178,6 @@ export const SOLIDS: Solid[] = (() => {
   return out;
 })();
 
-/** The grandstand, just outside the fence beside the opening straight. */
-export const STAND_Z = [-42, -10];
-
 /** Coins over the jumps and up on the banks, pads off the straight line, and mud where it is easy to end up. */
 export const EXTRAS: ExtrasSpec = {
   pads: [

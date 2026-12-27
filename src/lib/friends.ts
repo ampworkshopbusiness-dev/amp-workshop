@@ -53,7 +53,7 @@ export function useFriendCard(): FriendCard {
   const wallet = useWallet();
   const deeds = useDeeds();
   return useMemo(
-    () => ({ name: me.name, gear: me.gear, exp: expOf(me.stats, wallet.skins) + expOfDeeds(deeds), worth: me.worth, theme: me.theme, pic: (PICS as readonly string[]).includes(me.pic) ? me.pic : "", member: me.member, stats: me.stats }),
+    () => ({ name: me.name, gear: me.gear, exp: expOf(me.stats, wallet.ever) + expOfDeeds(deeds), worth: me.worth, theme: me.theme, pic: (PICS as readonly string[]).includes(me.pic) ? me.pic : "", member: me.member, stats: me.stats }),
     [me, wallet, deeds],
   );
 }

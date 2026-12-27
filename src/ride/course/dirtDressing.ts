@@ -6,25 +6,6 @@ import type { createTrackKit } from "./trackKit";
 type Three = typeof import("three");
 type Kit = ReturnType<typeof createTrackKit>;
 
-/** Rows of people as one painted strip each. */
-export function crowdSheet(T: Three, kit: Kit, rows: THREE.Matrix4[], long: number) {
-  const { rand, paint, own, lambert, scatter } = kit;
-  const tex = paint(512, 64, (g) => {
-    const shirts = ["#c9283a", "#f4f6f8", "#1c4fb8", "#f0b429", "#2f9e62", "#20262e", "#e8792b"];
-    for (let i = 0; i < 64; i++) {
-      if (rand() < 0.14) continue;
-      const y = 22 + rand() * 9;
-      g.fillStyle = shirts[Math.floor(rand() * shirts.length)];
-      g.fillRect(i * 8 + 0.6, y, 6.8, 64 - y);
-      g.fillStyle = ["#e3b591", "#8d5a3b", "#c98e67", "#5b3a26"][Math.floor(rand() * 4)];
-      g.beginPath();
-      g.arc(i * 8 + 4, y - 5, 4, 0, 7);
-      g.fill();
-    }
-  });
-  scatter(own(new T.PlaneGeometry(long, 1.15)), lambert(0xffffff, { map: tex, alphaTest: 0.5 }), rows);
-}
-
 /** What only a dirt track has: spoil heaps, boulders, log piles and the digger that built it. */
 export function digSite(T: Three, kit: Kit, solid: Obstacle[]) {
   const { rand, own, lambert, scatter, place, root } = kit;

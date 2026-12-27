@@ -445,6 +445,8 @@ export interface CarLights {
   blink: boolean;
   /** Flashing the high beams. */
   beam?: boolean;
+  /** Police lights: which side is lit right now, -1 red or 1 blue. */
+  siren?: number;
 }
 
 export interface CarFleet {
@@ -500,6 +502,10 @@ export function createCarKit(
   const GLOW_BRAKE = new T.Color(0.85, 0.08, 0.05);
   const GLOW_AMBER = new T.Color(0.7, 0.36, 0.03);
   const POOL = new T.Color(0.2, 0.18, 0.13);
+  const SIREN_RED = new T.Color(1, 0.12, 0.1);
+  const SIREN_BLUE = new T.Color(0.15, 0.35, 1);
+  const GLOW_RED = new T.Color(0.95, 0.06, 0.05);
+  const GLOW_BLUE = new T.Color(0.08, 0.22, 1.1);
 
   const setNight = (on: boolean) => {
     night = on;
@@ -580,6 +586,12 @@ export function createCarKit(
         for (const ax of s.axles)
           for (const side of [-1, 1]) put(wheels, ax, s.wheel, side * (half - 0.12), s.wheel, s.wheel, 0.38, -car.spin / s.wheel);
         if (!lights || !lamps || !glow || !pools) return;
+        if (lights.siren) {
+          const red = lights.siren < 0;
+          put(lamps, -0.25, 1.55, lights.siren * 0.3, 0.28, 0.13, 0.5, 0, red ? SIREN_RED : SIREN_BLUE);
+          put(glow, -0.05, 1.62, lights.siren * 0.3, 1, 3.6, 3.6, 0, red ? GLOW_RED : GLOW_BLUE);
+          put(pools, 0, 0.09, 0, 11, 1, 11, 0, red ? GLOW_RED : GLOW_BLUE);
+        }
         const nose = spec.len / 2;
         const { front, rear, z } = s.lamp;
         for (const side of [-1, 1]) {

@@ -75,6 +75,8 @@ function madeUp(r: Racer): RiderProfile {
     airS: Math.round(of("air", 0.6, 4.9, 1.5) * 10) / 10,
     lapS: r.time,
     circuitS: circuitLap(r),
+    serpentS: circuitLap(r, "serpent"),
+    needleS: circuitLap(r, "needle"),
     dragS: Math.round((34 - of("drag", 0, 24.2, 1.5)) * 100) / 100,
     climbPct: Math.min(100, whole("climb", 4, 118, 1.5)),
     miles: whole("miles", 3, 3400, 4, time),

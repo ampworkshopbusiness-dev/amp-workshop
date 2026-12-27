@@ -351,7 +351,20 @@ export function readMountain(buffer: ArrayBuffer) {
   /** Feet above the sea. */
   const feetAt = (s: number) => (head.sea + levelAt(s) + floor) * 3.28084;
 
+  /* Cars left on the gravel beside the straighter stretches. Always the same ones. */
+  const parked: { x: number; z: number; y: number; yaw: number; pitch: number; s: number; d: number }[] = [];
+  for (let s = 90, k = 0; s < length - 60; k++, s += 95 + ((k * 7919) % 150)) {
+    const side = (k * 31) % 5 < 2 ? -1 : 1;
+    const d = side * (HALF_WIDTH + 1.55);
+    const near = Array.from({ length: 9 }, (_, i) => s - 12 + i * 3);
+    if (near.some((q) => Math.abs(bendAt(q)) > 0.022 || railAt(q, side) || onBridge(q)) || sides.some((r) => Math.abs(r.s - s) < 22)) continue;
+    const p = pointAt(s, d);
+    if (legs(p.x, p.z).some((q) => Math.abs(q.s - s) > 30 && Math.abs(q.d) < HALF_WIDTH + 4) || wild.bare(p.x, p.z)) continue;
+    parked.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), yaw: p.yaw + (side < 0 ? Math.PI : 0) + (((k * 13) % 7) - 3) * 0.012, pitch: Math.atan2(levelAt(s + 2) - levelAt(s - 2), 4) * side, s, d });
+  }
+
   return {
+    parked,
     length, step, count: n, sides, bridges, pointAt, yawAt, bendAt, levelAt, locate, legs, hill, heightAt, railAt, onBridge, collides, outOfBounds, surfaceAt,
     treesIn, trunkOf, standing, stretchesNear, wild, inWater: wild.inLake, inCreek: wild.inCreek, bendSpeed, placeAt, feetAt,
     bounds: { minX: x0, maxX: x0 + w * cell, minZ: z0, maxZ: z0 + h * cell },

@@ -15,7 +15,7 @@ const check = (name: string, ok: boolean, note = "") => {
 };
 const under = COINS.filter((c) => c.y < -3).length;
 check("coins on the streets and in the tunnels", COINS.length > 300 && under > 60, `${COINS.length}, ${under} underground`);
-check("every coin can be reached", COINS.every((c) => Math.abs(c.x) < CITY_BOUND && Math.abs(c.z) < CITY_BOUND && !collidesAt(c.x, c.z, 0.8, c.y)));
+check("every coin can be reached", COINS.every((c) => Math.abs(c.x) < CITY_BOUND && Math.abs(c.z) < CITY_BOUND && !collidesAt(c.x, c.z, 0.8, c.y + 0.6)));
 check("a stop for every landmark", STOPS.length === 11, STOPS.map((s) => s.name).join(", "));
 
 /* Rides straight along the streets to each stop at a steady share of the bike's top speed. */
@@ -43,7 +43,7 @@ check("objectives pay out", quick.objective >= 8);
 check("goals grow each round", objectivesFor(1)[0].goal > objectivesFor(0)[0].goal);
 /* Parts and the junkyard. */
 check("parts all over the map, some underground", SCRAP.length > 40 && SCRAP.filter((c) => c.y < -3).length >= 5, `${SCRAP.length}, ${SCRAP.filter((c) => c.y < -3).length} underground`);
-check("every part can be reached", SCRAP.every((c) => !collidesAt(c.x, c.z, 0.8, c.y)));
+check("every part can be reached", SCRAP.every((c) => !collidesAt(c.x, c.z, 0.8, c.y + 0.6)));
 {
   let open = true;
   for (let z = 64; z >= JUNKYARD.drop.z; z -= 0.5) if (collidesAt(JUNKYARD.x, z, 0.6, 0)) open = false;

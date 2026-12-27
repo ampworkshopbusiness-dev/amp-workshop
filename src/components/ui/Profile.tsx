@@ -211,7 +211,7 @@ export function statText(k: keyof RideStats, stats: RideStats): string {
   if (k === "pegS") return `${v.toFixed(1)} s`;
   if (k === "wheelieFt" || k === "stoppieFt" || k === "scrapeFt") return `${num(v)} ft`;
   if (k === "airS") return `${v.toFixed(1)} s`;
-  if (k === "lapS" || k === "circuitS" || k === "dragS" || k === "climbS") return clock(v);
+  if (k === "lapS" || k === "circuitS" || k === "serpentS" || k === "needleS" || k === "dragS" || k === "climbS") return clock(v);
   if (k === "miles") return `${v < 10 ? v.toFixed(1) : num(v)} mi`;
   if (k === "climbPct") return `${Math.floor(v)}%`;
   return num(v);

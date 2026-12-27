@@ -1,9 +1,9 @@
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, SurfaceKind } from "../city/layout";
-import { evenLight } from "../trees";
 import { createExtraMeshes } from "./extraMeshes";
 import type { Extras } from "./extras";
-import { crowdSheet, digSite } from "./dirtDressing";
+import { createTireWall } from "./tireWall";
+import { digSite } from "./dirtDressing";
 import { dressTrack, fringe } from "./dressing";
 import { dirtTile, grassTile } from "./ground";
 import { createTrackKit } from "./trackKit";
@@ -19,7 +19,6 @@ import {
   SKIRT,
   SOLIDS,
   SPLIT,
-  STAND_Z,
   START,
   courseHeight,
   heightOn,
@@ -71,9 +70,9 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + INNER.x;
       const z = -p.getY(i) + INNER.z;
-      /* Low hills well outside the fence close off the horizon. */
+      /* Low hills well outside the fence, with mountains behind them, close off the horizon. */
       const far = Math.max(0, Math.hypot(Math.max(0, Math.abs(x - INNER.x) - (BOUNDS.maxX - BOUNDS.minX) / 2), Math.max(0, Math.abs(z - INNER.z) - (BOUNDS.maxZ - BOUNDS.minZ) / 2)) - 28);
-      p.setXYZ(i, x, Math.min(26, far * 0.22 * (0.7 + 0.6 * Math.sin(x * 0.045) * Math.cos(z * 0.06))), z);
+      p.setXYZ(i, x, Math.min(26, far * 0.22 * (0.7 + 0.6 * Math.sin(x * 0.045) * Math.cos(z * 0.06))) + Math.max(0, far - 70) * 0.42 * (0.75 + 0.45 * Math.sin(x * 0.021 + 1) * Math.cos(z * 0.027) + 0.2 * Math.sin(x * 0.07 + z * 0.05)), z);
       uv.setXY(i, x / 6, z / 6);
     }
     ground.geometry.computeVertexNormals();
@@ -149,7 +148,8 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   const tireStacks = SOLIDS.filter((o) => o.kind === "tires").flatMap((o) =>
     [0, 1, 2].flatMap((k) => [-0.36, 0.36].map((dx) => place(o.x + Math.cos(o.yaw) * 0 + Math.sin(o.yaw) * dx, 0.14 + k * 0.27, o.z - Math.cos(o.yaw) * dx, 0, 1, Math.PI / 2))),
   );
-  scatter(tireGeo, lambert(0xffffff), tireStacks, [0x1b1d21, 0x1b1d21, 0xd9dde2, 0x1b1d21, 0xc23a30]);
+  const tireColors = [0x1b1d21, 0x1b1d21, 0xd9dde2, 0x1b1d21, 0xc23a30];
+  const wall = createTireWall(T, kit, SOLIDS.filter((o) => o.kind === "tires"), courseHeight, scatter(tireGeo, lambert(0xffffff), tireStacks, tireColors)!, 6, tireColors);
   const drums = SOLIDS.filter((o) => o.kind === "drum");
   scatter(own(new T.CylinderGeometry(0.29, 0.29, 0.9, 20)), lambert(0xe8641e), drums.map((o) => place(o.x, 0.5, o.z)));
   scatter(own(new T.CylinderGeometry(0.3, 0.3, 0.17, 20)), lambert(0xf5f7fa), drums.flatMap((o) => [0.3, 0.7].map((y) => place(o.x, y, o.z))));
@@ -279,15 +279,6 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   });
   scatter(own(new T.BoxGeometry(0.1, 1.2, 0.1)), metal, posts);
 
-  {
-    /* The stand beside the opening straight, full on race day. */
-    const steps: THREE.Matrix4[] = [];
-    const x0 = BOUNDS.minX - 1.5;
-    for (let row = 0; row < 5; row++) steps.push(place(x0 - row * 0.9, 0.35 + row * 0.45, -26));
-    crowdSheet(T, kit, Array.from({ length: 5 }, (_, row) => place(x0 - row * 0.9 - 0.1, 1.15 + row * 0.45, -26, Math.PI / 2)), 24);
-    scatter(own(new T.BoxGeometry(0.9, 0.5, 24)), lambert(0x8d949e), steps);
-  }
-
   const lampMat = own(new T.MeshBasicMaterial({ color: 0xfff6dc }));
   const pole = own(new T.CylinderGeometry(0.14, 0.22, 13, 8));
   const head = own(new T.BoxGeometry(2.6, 1.1, 0.4));
@@ -311,32 +302,8 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   }
 
   /* ------------------------------------------------------------- trees and grass */
-  kit.plantTrees(340, (x, z) => x < BOUNDS.minX && x > BOUNDS.minX - 9 && z > STAND_Z[0] && z < STAND_Z[1]);
-  {
-    const tuftTex = paint(128, 128, (g) => {
-      for (let i = 0; i < 46; i++) {
-        const x = 24 + rand() * 80;
-        g.strokeStyle = `hsl(${78 + rand() * 22} 38% ${24 + rand() * 22}%)`;
-        g.lineWidth = 3;
-        g.beginPath();
-        g.moveTo(x, 128);
-        g.quadraticCurveTo(x, 80, x + (rand() - 0.5) * 60, 24 + rand() * 60);
-        g.stroke();
-      }
-    });
-    const blade = own(new T.PlaneGeometry(0.7, 0.45));
-    blade.translate(0, 0.2, 0);
-    const n = blade.attributes.normal;
-    for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0);
-    const list: THREE.Matrix4[] = [];
-    for (let i = 0; i < 3200; i++) {
-      const x = BOUNDS.minX + rand() * (BOUNDS.maxX - BOUNDS.minX);
-      const z = BOUNDS.minZ + rand() * (BOUNDS.maxZ - BOUNDS.minZ);
-      if (Math.abs(locate(x, z).d) < H + SKIRT + 0.2) continue;
-      list.push(place(x, 0, z, rand() * 3.14, 0.7 + rand() * 0.8));
-    }
-    scatter(blade, evenLight(lambert(0xffffff, { map: tuftTex, alphaTest: 0.4, side: T.DoubleSide })), list);
-  }
+  kit.plantTrees(470, 0.8, 1.7);
+  kit.plantGrass(5600, (x, z) => Math.abs(locate(x, z).d) >= H + SKIRT + 0.2);
 
   const extras = createExtraMeshes(T, kit, DIRT, EXTRAS);
   fringe(T, kit, DIRT, H + 0.35, H + SKIRT + 0.55, [62, 92]);
@@ -357,7 +324,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
 
   kit.settle();
 
-  const obstacles: Obstacle[] = [...SOLIDS.map((o): Obstacle => ({ x: o.x, z: o.z, r: o.r, h: o.h, kind: "prop" })), ...dressed];
+  const firm: Obstacle[] = [...SOLIDS.filter((o) => o.kind !== "tires").map((o): Obstacle => ({ x: o.x, z: o.z, r: o.r, h: o.h, kind: "prop" })), ...dressed];
   const none = { peds: 0, cyclists: 0, cars: 0 };
   const box = { x1: BOUNDS.minX, z1: BOUNDS.minZ, x2: BOUNDS.maxX, z2: BOUNDS.maxZ };
 
@@ -369,20 +336,24 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
     roadHalf: H,
     bounds: BOUNDS,
     ramps: [],
-    obstacles,
-    update: () => {},
+    obstacles: [...firm, ...wall.obstacles],
+    hitTires: wall.hit,
+    update: wall.update,
     collides: () => false,
     inWater: () => false,
     outOfBounds: (x, z) => x < BOUNDS.minX + 0.5 || x > BOUNDS.maxX - 0.5 || z < BOUNDS.minZ + 0.5 || z > BOUNDS.maxZ - 0.5,
     heightAt: courseHeight,
     surfaceAt: (x, z): SurfaceKind => (onTrack(x, z) ? "dirt" : "grass"),
     sampleMinimap: () => ({ roads: kit.roads(), bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
-    obstaclesNear: (x, z, r) => obstacles.filter((o) => Math.abs(o.x - x) < r + o.r && Math.abs(o.z - z) < r + o.r),
+    obstaclesNear: (x, z, r) => [...firm, ...wall.obstacles].filter((o) => Math.abs(o.x - x) < r + o.r && Math.abs(o.z - z) < r + o.r),
     trafficNear: () => [],
     setTrafficDensity: () => {},
     setDaylight,
     districtAt: () => "Course",
-    setNextGate,
+    setNextGate(index) {
+      if (index === 0) wall.reset();
+      setNextGate(index);
+    },
     drawExtras: extras.update,
     dispose: kit.dispose,
   };

@@ -36,6 +36,8 @@ import {
 
 import { type CarKit, CAR_SPEC, type CarFleet, type CarVariant } from "./cars";
 import type { BikeFleet } from "../npcBikes";
+import type { ChaseUnit } from "./police";
+import { RAMP_EDGES } from "./skyway";
 
 export interface TrafficCtx {
   T: typeof import("three");
@@ -71,6 +73,10 @@ export interface TrafficHandle {
   shareLayer(a: TrafficNear, b: TrafficNear): boolean;
   counts(): TrafficCounts;
   setDensity(scale: number): void;
+  /** Every vehicle off the streets, for a race. They are back where they were when it is over. */
+  hold(on: boolean): void;
+  /** Police cars after the rider, drawn and solid like any other car. `yaw` 0 faces -z. */
+  chase(units: ChaseUnit[]): void;
   /** Tip an e-bike over (the player rode into it). */
   knock(id: number): void;
   /** The rider hit this car at (x, z) heading (dx, dz): it is shoved, crumples and stops a while.
@@ -226,12 +232,13 @@ function offsetSurface(pts: { x: number; z: number }[], d: number): P[] {
 }
 
 /** Build every drivable lane: open grid streets and the extra surface roads. */
+const drives = (key: string, open: boolean) => open && !RAMP_EDGES.has(key);
 function buildLanes(): Lane[] {
   const lanes: Lane[] = [];
   /* Horizontal grid edges: eastbound lane on the +z side, westbound on the -z side. */
   for (let j = 0; j < GRID_N; j++) {
     for (let i = 0; i < BLOCKS; i++) {
-      if (!hEdgeOpen(i, j)) continue;
+      if (!drives(`h:${i}:${j}`, hEdgeOpen(i, j))) continue;
       const x0 = CITY_LINES[i];
       const x1 = CITY_LINES[i + 1];
       const z = CITY_LINES[j];
@@ -252,7 +259,7 @@ function buildLanes(): Lane[] {
   /* Vertical grid edges: southbound (+z) on the -x side, northbound (-z) on the +x side. */
   for (let i = 0; i < GRID_N; i++) {
     for (let j = 0; j < BLOCKS; j++) {
-      if (!vEdgeOpen(i, j)) continue;
+      if (!drives(`v:${i}:${j}`, vEdgeOpen(i, j))) continue;
       const x = CITY_LINES[i];
       const z0 = CITY_LINES[j];
       const z1 = CITY_LINES[j + 1];
@@ -406,13 +413,18 @@ interface Vehicle {
 }
 
 const CAR_COUNTS: [CarVariant, number][] = [
-  ["sedan", 72], ["suv", 48], ["taxi", 20], ["sports", 24], ["pickup", 22],
-  ["van", 20], ["truck", 16], ["police", 10], ["ambulance", 8], ["bus", 16],
+  ["sedan", 12], ["suv", 8], ["taxi", 4], ["sports", 4], ["pickup", 4],
+  ["van", 3], ["truck", 2], ["police", 5], ["ambulance", 1], ["bus", 5],
 ];
-const CYC_COUNT = 30;
-const RECYCLE_CAR = 470;
+const CYC_COUNT = 12;
+/** Only what is near the rider drives. Left behind by this much, a car moves to a street up ahead. */
+const RECYCLE_CAR = 290;
+/** How near a car may appear, and how far off. In between it has to be out of sight. */
+const ENTER_MIN = 120;
+const ENTER_MAX = 270;
+const ENTER_OPEN = 215;
 /** Fog hides everything past this; inside NEAR_CAR a car also gets wheels and lamps. */
-const DRAW_CAR = 410;
+const DRAW_CAR = 300;
 const NEAR_CAR = 190;
 const DRAW_BIKE = 120;
 const PARK_MIN_DIST = 130;
@@ -480,7 +492,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   const file = (v: Vehicle) => squares[squareOf(v.px) * WIDE + squareOf(v.pz)].push(v);
   let nextId = 1;
   const carPose = { variant: "sedan" as CarVariant, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, paint: new T.Color(), spin: 0 };
-  const carLights = { brake: false, signal: 0, blink: false, beam: false };
+  const carLights = { brake: false, signal: 0, blink: false, beam: false, siren: 0 };
 
   /* Footprint clearance: oriented-box test used for queueing, merges and a hard no-overlap
      constraint on every movement step. Two vehicles keep at least 2 x POSE_MARGIN apart. */
@@ -935,13 +947,14 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     return true;
   };
   const placeInitial = (v: Vehicle, salt: number): void => {
-    for (let attempt = 0; attempt < 140; attempt++) {
+    for (let attempt = 0; attempt < 900; attempt++) {
       const laneIdx = pickWeighted(surfaceIdx, surfaceCum, hash(seed, salt, attempt, 811));
       const lane = lanes[laneIdx];
       const s = 8 + hash(seed, salt, attempt, 843) * (lane.length - 16);
       if (!sClearOfBoxes(lane, s, v)) continue;
       lanePose(lane, s, v.extraLane, tmpPose);
-      if (Math.hypot(tmpPose.x - SPAWN.x, tmpPose.z - SPAWN.z) < 16) continue;
+      const d = Math.hypot(tmpPose.x - SPAWN.x, tmpPose.z - SPAWN.z);
+      if (d < 16 || d > ENTER_MAX) continue;
       if (!slotFree(v, tmpPose.x, tmpPose.y, tmpPose.z, tmpPose.yaw, v.halfLen, v.radius, v.kind === "cyclist" ? 1.0 : 1.5)) continue;
       v.lane = laneIdx;
       v.s = s;
@@ -1233,6 +1246,10 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   const carTotal = CAR_COUNTS.reduce((n, [, c]) => n + c, 0);
   let density = 1;
   let lastNow = Number.NaN;
+  let held = false;
+  let units: ChaseUnit[] = [];
+  const unitRoll: number[] = [];
+  const white = new T.Color(0xf2f4f8);
   const targetFor = (total: number) => Math.max(0, Math.min(total, Math.round(total * density)));
 
   const resetLane = (v: Vehicle, to: number, s: number, speed: number): void => {
@@ -1324,14 +1341,16 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     else v.stopped = 0;
   }
   const relocateVehicle = (v: Vehicle, px: number, pz: number): boolean => {
-    for (let attempt = 0; attempt < 120; attempt++) {
+    for (let attempt = 0; attempt < 240; attempt++) {
       const laneIdx = pickWeighted(surfaceIdx, surfaceCum, hash(seed, v.id + v.trip * 61, attempt, 853));
       const lane = lanes[laneIdx];
       const s = 8 + hash(seed, v.id + v.trip * 61, attempt, 854) * (lane.length - 16);
       if (!sClearOfBoxes(lane, s, v)) continue;
       lanePose(lane, s, v.extraLane, tmpPose);
       const d = Math.hypot(tmpPose.x - px, tmpPose.z - pz);
-      if (d < 210 || d > 390) continue;
+      if (d < ENTER_MIN || d > ENTER_MAX) continue;
+      /* On the rider's own street nothing hides it, so it has to be further off. */
+      if (d < ENTER_OPEN && Math.min(Math.abs(tmpPose.x - px), Math.abs(tmpPose.z - pz)) < 22) continue;
       if (!slotFree(v, tmpPose.x, tmpPose.y, tmpPose.z, tmpPose.yaw, v.halfLen, v.radius, v.kind === "cyclist" ? 1.2 : 1.8)) continue;
       const sp = v.kind === "cyclist" ? v.baseSpeed : lane.speed * v.sf;
       resetLane(v, laneIdx, s, sp);
@@ -1359,6 +1378,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   const step = (now: number, px: number, pz: number): void => {
     const dt = Number.isNaN(lastNow) ? 0 : clamp(now - lastNow, 0, 0.05);
     lastNow = now;
+    if (held) return;
     if (dt > 0) {
       for (const arr of carsByLane) arr.length = 0;
       for (const arr of squares) arr.length = 0;
@@ -1466,6 +1486,14 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         }
         ctx.cars.add(carPose, carLights, far < NEAR_CAR, !!v.wreck);
       }
+      for (const [i, u] of units.entries()) {
+        unitRoll[i] = ((unitRoll[i] ?? 0) + u.speed * dt) % 1000;
+        Object.assign(carPose, { variant: "police", x: u.x, y: u.y + 0.012, z: u.z, yaw: Math.PI / 2 - u.yaw, pitch: 0, paint: white, spin: unitRoll[i] });
+        const flash = Math.floor(now * 7 + i * 0.5) % 2 ? 1 : -1;
+        Object.assign(carLights, { brake: false, beam: false, signal: 0, blink: false, siren: flash });
+        ctx.cars.add(carPose, carLights, true);
+      }
+      carLights.siren = 0;
       ctx.cars.end();
     }
 
@@ -1507,6 +1535,12 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
 
   const near = (x: number, z: number, r: number): TrafficNear[] => {
     const out: TrafficNear[] = [];
+    if (held) return out;
+    units.forEach((u, i) => {
+      if (Math.hypot(u.x - x, u.z - z) > r + 2.2) return;
+      const [hx, hz] = [Math.sin(u.yaw), -Math.cos(u.yaw)];
+      out.push({ id: -1 - i, kind: "car", variant: "chase", x: u.x, y: u.y, z: u.z, yaw: u.yaw - Math.PI / 2, speed: u.speed, radius: 0.9, halfLen: 2.15, vx: hx * u.speed, vz: hz * u.speed });
+    });
     for (const a of vehicles) {
       if (a.parked) continue;
       const dx = a.px - x;
@@ -1516,6 +1550,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       const item = {
         id: a.id,
         kind: a.kind,
+        variant: a.variant,
         x: a.px + (a.shove?.x ?? 0),
         z: a.pz + (a.shove?.z ?? 0),
         y: a.py,
@@ -1598,6 +1633,24 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     };
   };
 
+  const hold = (on: boolean) => {
+    if (on === held) return;
+    held = on;
+    for (const v of vehicles) if (v.wreck) v.wreck.body.visible = false;
+    if (on) {
+      units = [];
+      ctx.cars?.begin();
+      ctx.cars?.end();
+      if (ctx.bikes) {
+        for (let d = 0; d < ctx.bikes.designs; d++) for (let k = 0; k < BIKE_SLOTS; k++) ctx.bikes.fleet.place(d, k, null);
+        ctx.bikes.fleet.commit();
+      }
+    }
+  };
+  const chase = (list: ChaseUnit[]) => {
+    units = list;
+  };
+
   const setDensity = (scale: number) => {
     density = clamp(Number.isFinite(scale) ? scale : 1, 0, 1);
   };
@@ -1652,5 +1705,5 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     return true;
   };
 
-  return { ram, beam, knock, smash, step, near, shareLayer, counts, setDensity, clear, debug };
+  return { ram, beam, knock, smash, step, near, shareLayer, counts, setDensity, hold, chase, clear, debug };
 }

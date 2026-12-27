@@ -22,6 +22,9 @@ export interface RideStats {
   wins: number;
   /** Best circuit lap, quarter mile and whole ride up Big Basin Way, in seconds. Lower is better. */
   circuitS: number;
+  /** The same for the two harder circuits. */
+  serpentS: number;
+  needleS: number;
   dragS: number;
   climbS: number;
   /** Furthest up Big Basin Way in one go, percent of the whole road. */
@@ -29,11 +32,11 @@ export interface RideStats {
   /** Best gear score ridden. */
   gear: number;
 }
-export const NO_STATS: RideStats = { topMph: 0, wheelieFt: 0, airS: 0, lapS: 0, dailies: 0, jobs: 0, parts: 0, stoppieFt: 0, scrapeFt: 0, pegS: 0, miles: 0, races: 0, wins: 0, circuitS: 0, dragS: 0, climbS: 0, climbPct: 0, gear: 0 };
+export const NO_STATS: RideStats = { topMph: 0, wheelieFt: 0, airS: 0, lapS: 0, dailies: 0, jobs: 0, parts: 0, stoppieFt: 0, scrapeFt: 0, pegS: 0, miles: 0, races: 0, wins: 0, circuitS: 0, serpentS: 0, needleS: 0, dragS: 0, climbS: 0, climbPct: 0, gear: 0 };
 /** Times: the smaller one is kept. */
-export const LOW_IS_BEST: ReadonlySet<keyof RideStats> = new Set(["lapS", "circuitS", "dragS", "climbS"]);
+export const LOW_IS_BEST: ReadonlySet<keyof RideStats> = new Set(["lapS", "circuitS", "serpentS", "needleS", "dragS", "climbS"]);
 /** The most any one line can be, so a broken or edited number can't travel. */
-export const STAT_MAX: RideStats = { topMph: 500, wheelieFt: 60000, airS: 60, lapS: 3600, dailies: 9999, jobs: 9999, parts: 9999, stoppieFt: 9999, scrapeFt: 60000, pegS: 600, miles: 99999, races: 99999, wins: 99999, circuitS: 3600, dragS: 600, climbS: 7200, climbPct: 100, gear: 9999 };
+export const STAT_MAX: RideStats = { topMph: 500, wheelieFt: 60000, airS: 60, lapS: 3600, dailies: 9999, jobs: 9999, parts: 9999, stoppieFt: 9999, scrapeFt: 60000, pegS: 600, miles: 99999, races: 99999, wins: 99999, circuitS: 3600, serpentS: 3600, needleS: 3600, dragS: 600, climbS: 7200, climbPct: 100, gear: 9999 };
 
 export function mergeStats(a: unknown, b: unknown): RideStats {
   const out = { ...NO_STATS };

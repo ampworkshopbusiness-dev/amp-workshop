@@ -11,11 +11,19 @@ export const SETTING_CHOICES = {
   touch: { normal: 1, large: 1.25 },
   motor: { off: 0, low: 0.5, normal: 1, high: 1.5 },
   music: { low: 0.5, normal: 1, high: 1.6 },
+  ambience: { off: 0, low: 0.5, normal: 1, high: 1.6 },
+  wind: { off: 0, low: 0.5, normal: 1, high: 1.5 },
+  /** Automatic is on where detail is high. */
+  blur: { auto: 1, on: 2, off: 0 },
+  police: { on: 1, off: 0 },
+  /** How strong the grain on roads, walls and ground is. Automatic follows Detail. */
+  texture: { auto: -1, off: 0, soft: 0.8, normal: 1.5, strong: 2.4 },
+  launch: { on: 1, off: 0 },
 } as const;
 export type SettingId = keyof typeof SETTING_CHOICES;
 export type RideSettings = { [K in SettingId]: string };
 
-export const SETTINGS_STOCK: RideSettings = { picture: "full", shake: "on", distance: "normal", view: "normal", steering: "normal", touch: "normal", motor: "normal", music: "normal" };
+export const SETTINGS_STOCK: RideSettings = { picture: "full", shake: "on", distance: "normal", view: "normal", steering: "normal", touch: "normal", motor: "normal", music: "normal", ambience: "normal", wind: "normal", blur: "auto", police: "on", texture: "auto", launch: "on" };
 const IDS = Object.keys(SETTINGS_STOCK) as SettingId[];
 const KEY = "amp.ride.settings";
 

@@ -86,12 +86,12 @@ for (const [name, track] of [["dirt", DIRT], ["circuit", CIRCUIT]] as const) {
   ok(r.finish !== null, `drag boss on the starter bike's pace: ${r.finish?.toFixed(2)} s, ${r.topMph} mph`);
 }
 
-for (const place of [1, 2, 3, 4, 5]) {
-  let was = 0;
+for (const hard of [0, 1, 2]) for (const place of [1, 2, 3, 4, 5]) {
+  let was = hard ? (({ rare, epic, legendary }) => rare + epic + legendary)(raceChances(place, 1, hard - 1)) : 0;
   for (const laps of LAP_CHOICES) {
-    const c = raceChances(place, laps);
+    const c = raceChances(place, laps, hard);
     const good = c.rare + c.epic + c.legendary;
-    ok(Math.abs(TIERS.reduce((n, t) => n + c[t.id], 0) - 100) < 1e-6 && Object.values(c).every((v) => v > 0) && good > was, `place ${place}, ${laps} laps: ${TIERS.map((t) => c[t.id].toFixed(1)).join(" / ")}`);
+    ok(Math.abs(TIERS.reduce((n, t) => n + c[t.id], 0) - 100) < 1e-6 && Object.values(c).every((v) => v > 0) && good > was, `difficulty ${hard}, place ${place}, ${laps} laps: ${TIERS.map((t) => c[t.id].toFixed(1)).join(" / ")}`);
     was = good;
   }
 }

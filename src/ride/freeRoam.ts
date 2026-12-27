@@ -92,6 +92,10 @@ import { BIKE_SLOTS, createTraffic, PALETTE as CAR_PAINT, signalColors, type Tra
 import { createAds } from "./city/ads";
 import { NEON, buildUnderpasses, createNeonSigns, type DowntownKit } from "./city/downtown";
 import { buildTransit, createTrains } from "./city/transit";
+import { skywayOver } from "./city/skyway";
+import { createAircraft } from "./city/aircraft";
+import { createSight, type Eye } from "./city/occlude";
+import { buildSkyway } from "./city/skywayMesh";
 import { buildJunkyard } from "./city/junkyard";
 import { createBikeFleet } from "./npcBikes";
 import { streetBuilds } from "../data/npcBuilds";
@@ -123,7 +127,7 @@ type Mat = THREE.Material;
 
 const DETAIL_RADIUS = 3;
 /** Merged meshes are cut into squares this wide, so only the ones in view are drawn. */
-const SECTOR = 328;
+const SECTOR = 164;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const hash = (seed: number, a: number, b: number, salt: number): number => {
   const x = Math.sin(seed * 0.001 + a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453;
@@ -637,16 +641,17 @@ export function createFreeWorld(
     return m;
   };
   /** Meshes hidden once they are wholly past the fog. */
-  const sectors: { mesh: THREE.Object3D; x: number; z: number; r: number; near: number }[] = [];
+  const sight = createSight();
+  const sectors: { mesh: THREE.Object3D; x: number; z: number; r: number; near: number; box: [number, number, number, number] }[] = [];
   const inSector = (mesh: THREE.Mesh | THREE.InstancedMesh, bounds: THREE.Sphere | null): void => {
-    if (bounds) sectors.push({ mesh, x: bounds.center.x, z: bounds.center.z, r: bounds.radius, near: nearOf(mesh.material as Mat) });
+    const whole = mesh instanceof T.InstancedMesh ? (mesh.computeBoundingBox(), mesh.boundingBox!) : (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox!);
+    /* A little inside its edges, so a kerb on the line does not count as the block next door. */
+    const box: [number, number, number, number] = [whole.min.x + 3, whole.max.x - 3, whole.min.z + 3, whole.max.z - 3];
+    if (bounds) sectors.push({ mesh, x: bounds.center.x, z: bounds.center.z, r: bounds.radius, near: nearOf(mesh.material as Mat), box });
   };
   /** Small detail is cut finer and drawn only this close: `userData.near`, in metres. */
   const nearOf = (mat: Mat): number => (mat.userData.near as number | undefined) ?? Infinity;
-  const sectorOf = (x: number, z: number, mat: Mat): number => {
-    const size = nearOf(mat) < Infinity ? SECTOR / 2 : SECTOR;
-    return Math.floor((x + SECTOR * 3) / size) * 100 + Math.floor((z + SECTOR * 3) / size);
-  };
+  const sectorOf = (x: number, z: number): number => Math.floor((x + SECTOR * 6) / SECTOR) * 100 + Math.floor((z + SECTOR * 6) / SECTOR);
   const flush = (from: Map<Mat, THREE.BufferGeometry[]>, root: THREE.Object3D): void => {
     for (const [mat, parts] of from) {
       const bySector = new Map<number, THREE.BufferGeometry[]>();
@@ -654,7 +659,7 @@ export function createFreeWorld(
       const small = parts.reduce((n, g) => n + (g.index ? g.index.count : g.attributes.position.count), 0) < (high ? 60_000 : 15_000);
       for (const g of parts) {
         const at = g.attributes.position;
-        const key = small ? 0 : sectorOf(at.getX(0), at.getZ(0), mat);
+        const key = small ? 0 : sectorOf(at.getX(0), at.getZ(0));
         const list = bySector.get(key);
         if (list) list.push(g);
         else bySector.set(key, [g]);
@@ -779,6 +784,35 @@ export function createFreeWorld(
     const far = addMesh(skyRoot, farGeo, tone(basic(0x101713, { fog: false, depthWrite: false }), 0xa9bcb4, 0x0b1114), 0, -0.34, 0);
     far.renderOrder = -7;
 
+    /* The coast range: tall ridges behind everything, lit along the tops. */
+    {
+      const n = 300;
+      const pos: number[] = [];
+      const col: number[] = [];
+      /** Sharp crests: the folds of a few waves, stacked. */
+      const crest = (i: number): number => {
+        const a = ((i % n) / n) * Math.PI * 2;
+        const fold = (f: number, p: number) => 1 - Math.abs(Math.sin(a * f + p));
+        return 58 + 52 * fold(2.5, 0.4) * (0.55 + 0.45 * Math.sin(a + 0.6)) + 26 * fold(9, 1.1) + 11 * fold(23.5, 2) + 5 * fold(57, 0.3);
+      };
+      for (let i = 0; i < n; i++) {
+        const [a0, a1] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
+        const [h0, h1] = [crest(i), crest(i + 1)];
+        const at = (a: number, h: number): [number, number, number] => [Math.cos(a) * 386, h, Math.sin(a) * 386];
+        /* Slopes that face one way catch the light, which is what makes a ridge read as solid. */
+        const lit = 0.72 + Math.max(-0.22, Math.min(0.28, (h1 - h0) * 0.06));
+        for (const [p, k] of [[at(a0, -1), 0.42], [at(a1, -1), 0.42], [at(a1, h1), lit], [at(a0, -1), 0.42], [at(a1, h1), lit], [at(a0, h0), lit]] as const) {
+          pos.push(...p);
+          col.push(k, k, k);
+        }
+      }
+      const g = trackGeo(new T.BufferGeometry());
+      g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+      g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+      const range = addMesh(skyRoot, g, tone(basic(0xffffff, { fog: false, depthWrite: false, side: T.DoubleSide, vertexColors: true }), 0xa7bccd, 0x33225c));
+      range.frustumCulled = false;
+      range.renderOrder = -6.9;
+    }
     /* Two rows of distant hills, paler with distance. They and the skyline are painted before
        the city without depth, so a real building always stands in front of them. */
     const hillMats = [basic(0xffffff, { fog: false, depthWrite: false, side: T.DoubleSide }), basic(0xffffff, { fog: false, depthWrite: false, side: T.DoubleSide })];
@@ -1530,7 +1564,7 @@ export function createFreeWorld(
   {
     const holoMat = basic(0xffffff, { map: ads.texture, toneMapped: false, transparent: true, opacity: 0.62, blending: T.AdditiveBlending, depthWrite: false, fog: true });
     ads.screen(holoMat);
-    const spots = SIGNAL_JUNCTIONS.filter((j) => !RAIL_PILLARS.some((p) => Math.hypot(p.x - j.x, p.z - j.z) < 26))
+    const spots = SIGNAL_JUNCTIONS.filter((j) => !skywayOver(j.x, j.z, 1.5) && !RAIL_PILLARS.some((p) => Math.hypot(p.x - j.x, p.z - j.z) < 26))
       .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))
       .filter((_, i) => i % 3 === 0)
       .slice(0, high ? 6 : 4);
@@ -1544,6 +1578,7 @@ export function createFreeWorld(
     });
   }
   buildTransit(downtownKit);
+  buildSkyway(downtownKit);
   const wrecks = buildJunkyard(downtownKit, sandSmoothMat);
   {
     const board = (x: number, z: number, w: number, h: number, lines: { text: string; size?: number }[], ry: number, bg: string, fg = "#f4f7fa") =>
@@ -2235,7 +2270,7 @@ export function createFreeWorld(
     const bySector = new Map<number, number[]>();
     const small = list.length * ((geo.index ?? geo.attributes.position).count / 3) < 20_000;
     list.forEach((m, i) => {
-      const key = small ? 0 : sectorOf(m.elements[12], m.elements[14], mat);
+      const key = small ? 0 : sectorOf(m.elements[12], m.elements[14]);
       const at = bySector.get(key);
       if (at) at.push(i);
       else bySector.set(key, [i]);
@@ -2284,7 +2319,7 @@ export function createFreeWorld(
       lot.begin();
       for (const put of q.put) put(lot);
       lot.end();
-      sectors.push({ mesh: group, x: q.x, z: q.z, r: BLOCK * 0.71, near: high ? 240 : 160 });
+      sectors.push({ mesh: group, x: q.x, z: q.z, r: BLOCK * 0.71, near: high ? 240 : 160, box: [q.x - 20, q.x + 20, q.z - 20, q.z + 20] });
     }
   }
 
@@ -2329,7 +2364,7 @@ export function createFreeWorld(
 
   /* ---------------------------------------------------------------- traffic */
   const bikeFleet = createBikeFleet(T, worldRoot, streetBuilds.map((choices) => ({ choices })), BIKE_SLOTS, high ? 0.009 : 0.016);
-  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 240, true), wreck: carKit.wreck, wreckRoot: worldRoot, bikes: { fleet: bikeFleet, designs: streetBuilds.length } }, opts.trafficSeed ?? seed);
+  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 72, true), wreck: carKit.wreck, wreckRoot: worldRoot, bikes: { fleet: bikeFleet, designs: streetBuilds.length } }, opts.trafficSeed ?? seed);
   const minimapCache: MinimapData = minimapData();
 
   /* ---------------------------------------------------------------- streamed local detail with fast-ride look-ahead */
@@ -2373,7 +2408,7 @@ export function createFreeWorld(
     const tuftMarks: Matrix4[] = [];
     const blockKind = blockPlan(bx, bz).kind;
     const pavedBlock = blockKind === "core" || blockKind === "mid";
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < (high ? 64 : 24); i++) {
       const tx = wx0 + 1.0 + hash(seed, bx * 17 + i, bz, 53) * (CHUNK_SIZE - 2.0);
       const tz = wz0 + 1.0 + hash(seed, 7 + i, bz * 19, 54) * (CHUNK_SIZE - 2.0);
       if (surfaceAtPoint(tx, tz) !== "grass" || pavedBlock) continue;
@@ -2468,8 +2503,11 @@ export function createFreeWorld(
     window: winLitMat,
     neon: neonMat,
   });
+  const aircraft = createAircraft(T, worldRoot, trackGeo, surfaces);
+  let airGap = { plane: Infinity, heli: Infinity };
+  let hunted = false;
   let lightClock = 1;
-  const update = (px: number, pz: number, now: number, py = 0): void => {
+  const update = (px: number, pz: number, now: number, py = 0, eye?: Eye): void => {
     const dt = Number.isNaN(prevNow) ? 0 : clamp(now - prevNow, 0, 0.1);
     prevNow = now;
     if (dt > 0) {
@@ -2496,10 +2534,13 @@ export function createFreeWorld(
     ensureDetail(clamp(tbx, pbx - 2, pbx + 2), clamp(tbz, pbz - 2, pbz + 2));
     furnish();
     const reach = (scene.fog as THREE.Fog | null)?.far ?? 430;
-    for (const q of sectors) q.mesh.visible = Math.hypot(q.x - px, q.z - pz) - q.r < Math.min(reach, q.near);
+    /* Only what is near enough, and not behind other buildings. */
+    sight.step(dt, eye ?? { x: px, y: py + 2.5, z: pz }, reach);
+    for (const q of sectors) q.mesh.visible = Math.hypot(q.x - px, q.z - pz) - q.r < Math.min(reach, q.near) && sight.any(...q.box);
     traffic.step(now, px, pz);
     cityTime.value = now;
     trains.step(dt);
+    airGap = aircraft.step(dt, now, px, py, pz, hunted);
     lightClock += dt;
     if (lightClock > 0.25) {
       lightClock = 0;
@@ -2601,6 +2642,12 @@ export function createFreeWorld(
     glows,
     inTunnel,
     trainGap: (x, z) => trains.gap(x, z),
+    aircraft: () => airGap,
+    holdTraffic: (on) => traffic.hold(on),
+    setChase: (units) => {
+      hunted = units.length > 0;
+      traffic.chase(units);
+    },
     heightAt: heightAtFn,
     surfaceAt: surfaceAtFn,
     sampleMinimap,

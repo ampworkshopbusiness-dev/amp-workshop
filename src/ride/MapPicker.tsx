@@ -4,12 +4,15 @@ import { fetchMembership } from "../lib/membership";
 import { Drawer } from "../components/ui/Drawer";
 import { StatBoards } from "../components/ui/Boards";
 import { WorthBadge, useNetWorth } from "../components/ui/Rating";
+import { useStep } from "./dialog";
 import { MapBanner } from "./MapBanner";
 import { keepLink } from "./live";
 
 /** What a map opens on: today's boss, or the panel for racing friends. */
 export type RideHow = "boss" | "friends";
-export type RideMap = "city" | "course" | "drag" | "mountain" | "circuit";
+export type RideMap = "city" | "course" | "drag" | "mountain" | "circuit" | "serpent" | "needle";
+/** How much skill each map takes, 1 to 5. */
+export const STARS: Record<RideMap, number> = { city: 1, drag: 2, course: 3, circuit: 3, serpent: 4, needle: 5, mountain: 5 };
 
 type Account = "checking" | "in" | "out" | "unavailable";
 
@@ -37,23 +40,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    card.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onExit();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener("keydown", onKey);
-      before?.focus?.({ preventScroll: true });
-    };
-    // The picker mounts once per launch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useStep(card, onExit);
 
   return (
     <div className="ride-root ride-maps" role="dialog" aria-modal="true" aria-label={c.pickTitle} tabIndex={-1} ref={card}>

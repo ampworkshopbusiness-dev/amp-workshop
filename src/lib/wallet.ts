@@ -1,23 +1,23 @@
 import { useSyncExternalStore } from "react";
-import { COIN_FRAMES, unlockPrice, type CoinPackId } from "../config/coins";
-import { RECHARGE_COINS, batteryPart, controllerPart, motorPart, partGoal, partPrice } from "../config/parts";
+import { COIN_FRAMES, itemValue, unlockPrice, type CoinPackId } from "../config/coins";
+import { salvageValue } from "../config/junkyard";
+import { RECHARGE_COINS, batteryPart, controllerPart, isMythic, motorPart, partGoal, partPrice } from "../config/parts";
+import { NO_LINKS, linkUp, takeIn, type Links, type Pocket } from "./pocketSync";
 import { localStats } from "./rideStats";
 
 /**
  * Coins and what they unlocked. `skins` holds every unlock, skins and parts alike.
  *
- * Coins picked up in the ride live on this device. Coins that were bought live on the
- * server, tied to the Google account that bought them, so they follow the rider to a new
- * phone. Earned coins are always spent first.
+ * Coins picked up in the ride live on this device, and are copied to the Google account when there
+ * is one, so net worth is the same on every phone. Coins that were bought live on the server only.
+ * Earned coins are always spent first.
  */
-interface Pocket {
-  earned: number;
-  skins: string[];
-}
 export interface Account {
   /** Checkout is open on this deployment. */
   open: boolean;
   signedIn: boolean;
+  /** Which account this is, as a one-way code. */
+  who?: string;
   google: boolean;
   /** The shop owner's own account: never runs out. */
   unlimited: boolean;
@@ -30,6 +30,8 @@ export interface Wallet {
   earned: number;
   unlimited: boolean;
   skins: string[];
+  /** Everything ever owned, sold or not: what EXP counts. */
+  ever: string[];
   account: Account | null;
 }
 
@@ -40,23 +42,25 @@ const GUEST: Account = { open: false, signedIn: false, google: false, unlimited:
 export function withoutLight(p: Pocket): Pocket {
   if (!p.skins.includes("frame-light")) return p;
   const had = p.skins.includes("frame-short");
-  return { earned: p.earned + 2000 - (had ? 0 : COIN_FRAMES["frame-short"]), skins: [...new Set(p.skins.map((s) => (s === "frame-light" ? "frame-short" : s)))] };
+  return { ...p, earned: p.earned + 2000 - (had ? 0 : COIN_FRAMES["frame-short"]), skins: [...new Set(p.skins.map((s) => (s === "frame-light" ? "frame-short" : s)))] };
 }
 
+const words = (v: unknown): string[] => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : []);
 function read(): Pocket {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Pocket> | null;
     const earned = Number(raw?.earned);
     return withoutLight({
       earned: Number.isFinite(earned) && earned > 0 ? Math.floor(earned) : 0,
-      skins: Array.isArray(raw?.skins) ? raw.skins.filter((s): s is string => typeof s === "string") : [],
+      skins: words(raw?.skins),
+      sold: words(raw?.sold),
     });
   } catch {
-    return { earned: 0, skins: [] };
+    return { earned: 0, skins: [], sold: [] };
   }
 }
 
-const EMPTY: Wallet = { coins: 0, earned: 0, unlimited: false, skins: [], account: null };
+const EMPTY: Wallet = { coins: 0, earned: 0, unlimited: false, skins: [], ever: [], account: null };
 let pocket: Pocket | null = null;
 let account: Account | null = null;
 let shown = EMPTY;
@@ -70,6 +74,7 @@ function publish() {
     earned: p.earned,
     unlimited: account?.unlimited === true,
     skins: [...new Set([...p.skins, ...(account?.skins ?? [])])],
+    ever: [...new Set([...p.skins, ...p.sold, ...(account?.skins ?? [])])],
     account,
   };
   for (const l of listeners) l();
@@ -168,6 +173,62 @@ export async function refreshWallet(session = ""): Promise<void> {
   } finally {
     publish();
   }
+  await syncPocket();
+}
+
+const LINK_KEY = "amp.coins.link";
+function readLinks(): Links {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LINK_KEY) ?? "null") as Links | null;
+    if (raw && typeof raw.who === "string" && Number.isFinite(raw.base) && Array.isArray(raw.known) && raw.of && typeof raw.of === "object") return raw;
+  } catch {
+    /* Torn or private: start again. */
+  }
+  return NO_LINKS;
+}
+let syncing = false;
+/**
+ * Tells the account what was earned, won and sold here, and takes back the total of every device.
+ * Quietly does nothing when signed out: the coins stay on this device and go up at the next sign-in.
+ */
+export async function syncPocket(): Promise<void> {
+  const who = account?.signedIn ? account.who : undefined;
+  if (!who || syncing) return;
+  syncing = true;
+  try {
+    const sent = (pocket ??= read());
+    const links = linkUp(readLinks(), sent, who, Date.now(), () => crypto.randomUUID().replace(/-/g, "").slice(0, 20));
+    /* Written down first. If the answer never comes, nothing is counted twice next time. */
+    localStorage.setItem(LINK_KEY, JSON.stringify(links));
+    const { device, n, log } = links.of[who];
+    const res = await fetch("/api/coins", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "sync", device, pocket: { n, log } }) });
+    const total = res.ok ? ((await res.json()) as Pocket) : null;
+    if (!total || !Number.isFinite(total.earned)) return;
+    const next = takeIn(links, pocket ?? sent, sent, { earned: total.earned, skins: words(total.skins), sold: words(total.sold) });
+    localStorage.setItem(LINK_KEY, JSON.stringify(next.links));
+    store(next.pocket);
+  } catch {
+    /* Offline or private: it stays here and goes up next time. */
+  } finally {
+    syncing = false;
+  }
+}
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => void (document.visibilityState === "hidden" && syncPocket()));
+
+/** What selling something pays. 0 when it can't be sold: starter parts, mythics and anything not won or bought with ride coins. */
+export function sellPrice(id: string): number {
+  const p = (pocket ??= read());
+  return p.skins.includes(id) && !isMythic(id) ? Math.max(5, salvageValue(itemValue(id))) : 0;
+}
+/** Sells items won in the ride for ride coins. Returns what they paid. */
+export function sellItems(ids: string[]): number {
+  const p = (pocket ??= read());
+  const out = [...new Set(ids)].filter((id) => sellPrice(id) > 0);
+  const paid = out.reduce((sum, id) => sum + sellPrice(id), 0);
+  if (!out.length) return 0;
+  store({ earned: p.earned + paid, skins: p.skins.filter((id) => !out.includes(id)), sold: [...new Set([...p.sold, ...out])] });
+  void syncPocket();
+  return paid;
 }
 
 /** Spends earned coins first, then bought ones. Throws with a message when it can't. */
@@ -176,7 +237,7 @@ export async function unlockItem(id: string): Promise<void> {
   const p = (pocket ??= read());
   if (price === undefined || shown.unlimited || shown.skins.includes(id)) return;
   if (p.earned >= price) {
-    store({ earned: p.earned - price, skins: [...p.skins, id] });
+    store({ ...p, earned: p.earned - price, skins: [...p.skins, id] });
     return;
   }
   account = await call({ method: "POST", body: JSON.stringify({ action: "unlock", skin: id, earned: p.earned }) });

@@ -5,6 +5,8 @@ const c = copy.labs.ride;
 const BOARD = {
   dirt: { id: "lapS", title: c.boardTitle },
   circuit: { id: "circuitS", title: c.boardCircuit },
+  serpent: { id: "serpentS", title: c.boardSerpent },
+  needle: { id: "needleS", title: c.boardNeedle },
   climb: { id: "climbPct", title: copy.ranking.ride.boardClimb },
   strip: { id: "dragS", title: copy.ranking.ride.boardStrip },
 } as const;

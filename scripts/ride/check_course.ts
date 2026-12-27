@@ -3,6 +3,8 @@
  *
  *   npx esbuild scripts/ride/check_course.ts --bundle --platform=node --format=esm --outfile=<tmp>/course.mjs && node <tmp>/course.mjs
  *
+ * Add a track name (dirt, circuit, serpent, needle) to check that one only.
+ *
  * Fails when the lap does not close, when a gate is unreachable, when the default build
  * cannot finish in about two minutes, or when 30 and 60 frames a second disagree.
  */
@@ -10,14 +12,15 @@ import { chassisList } from "../../src/data/chassis";
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import * as C from "../../src/ride/course/layout";
 import { newRun } from "../../src/ride/course/track";
-import { CIRCUIT, CORNERS, SOLIDS as CIRCUIT_SOLIDS, hitsBuilding } from "../../src/ride/circuit/layout";
+import { CIRCUITS, hitsBuilding } from "../../src/ride/circuit/layout";
 import { createRideState, createVerticalState, easeSteer, rideSpec, stepRide } from "../../src/ride/rideModel";
 import { CLOSE, RIDERS, createRivals, statsOf, playerSpot, stepRivals } from "../../src/ride/course/rivals";
 import { BOOST, createExtras } from "../../src/ride/course/extras";
-import { EXTRAS as CIRCUIT_EXTRAS } from "../../src/ride/circuit/layout";
 import { driveCourse } from "../../src/ride/course/physics";
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const only = process.argv[2];
+const on = (id: string) => !only || only === id;
 let bad = 0;
 const fail = (m: string) => {
   bad++;
@@ -153,8 +156,9 @@ for (const laps of [2, 3, 5]) {
   if (field.some((r) => r.finish === null || r.finish < run.time * 0.5)) fail(`${laps} laps: a racer did not ride them all`);
 }
 /* The circuit: the same engine on asphalt, where the tires' real grip decides how fast a corner goes. */
-{
-  const K = CIRCUIT;
+for (const [id, { track: K, corners: CORNERS, solids: CIRCUIT_SOLIDS }] of Object.entries(CIRCUITS)) {
+  if (!on(id)) continue;
+  console.log(`--- ${id}`);
   const end = K.pointAt(K.LAP - 1e-6);
   if (Math.hypot(end.x, end.z) > 0.01) fail("the circuit does not close");
   for (let s = 0; s < K.LAP; s += 1)
@@ -201,7 +205,7 @@ for (const laps of [2, 3, 5]) {
   };
   console.log(`circuit ${K.LAP.toFixed(0)} m, ${CORNERS.length} turns, ${K.GATES.length} gates`);
   for (const mph of [28, 45, 80, 170]) {
-    const laps = ["knobby", "slick"].map((t) => lapOf(mph, t, 0.92));
+    const laps = ["knobby", "slick"].map((t) => lapOf(mph, t, id === "needle" ? 0.84 : 0.92));
     const spec = { ...base, ...{ topSpeedMph: mph, topSpeedMps: mph * 0.44704, accelMps2: 2 + mph / 12 } };
     const field = createRivals(() => 0.7, 1, K);
     for (let t = 0; t < 400 && field.some((r) => r.finish === null); t += 1 / 60) stepRivals(field, spec, { s: (t * K.LAP) / laps[0].time, d: 30, speed: K.LAP / laps[0].time }, t, 1 / 60, K);
@@ -223,8 +227,9 @@ for (let who = 0; who < RIDERS.length; who++)
 /* The six riders: every one finishes, they lean into the turn they are riding, and no two ride alike. */
 for (const [name, track, set, spec] of [
   ["dirt", C.DIRT, C.EXTRAS, base],
-  ["circuit", CIRCUIT, CIRCUIT_EXTRAS, { ...base, topSpeedMph: 62, topSpeedMps: 27.7, accelMps2: 6 }],
+  ...Object.entries(CIRCUITS).map(([id, q]) => [id, q.track, q.extras, { ...base, topSpeedMph: 62, topSpeedMps: 27.7, accelMps2: 6 }] as const),
 ] as const) {
+  if (!on(name)) continue;
   const times = RIDERS.map(() => [] as number[]);
   const falls = RIDERS.map(() => 0);
   const lean = [0, 0];
@@ -256,7 +261,7 @@ for (const [name, track, set, spec] of [
   console.log(`${name} racers: seconds on a peg a race ${pegged.map((n, i) => (n / 60 / times[i].length).toFixed(1)).join(" ")}`);
   console.log(`${name} racers: ${stunts.map((n) => (n / 60 / 45).toFixed(1)).join(" / ")} s a race of wheelies / stoppies / whips`);
   if (!stunts[0]) fail(`${name}: nobody pops a wheelie`);
-  if (name === "circuit" ? pegged.filter((n) => n > 0).length < 4 : pegged.some((n) => n)) fail(`${name}: pegs are dragged on asphalt only`);
+  if (name !== "dirt" ? pegged.filter((n) => n > 0).length < 4 : pegged.some((n) => n)) fail(`${name}: pegs are dragged on asphalt only`);
   if (mean.some((t) => !Number.isFinite(t))) fail(`${name}: a racer did not finish`);
   if (Math.max(...mean) > Math.min(...mean) * 1.14) fail(`${name}: the riders are too far apart to race each other`);
   if (lean[1] > lean[0] * 0.03) fail(`${name}: racers lean the wrong way`);

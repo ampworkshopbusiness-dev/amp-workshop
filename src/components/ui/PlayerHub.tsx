@@ -38,12 +38,12 @@ export function PlayerHub() {
           </div>
         </div>
         <dl>
-          <div>
+          <Link to="/inventory">
             <dt>{p.gear}</dt>
             <dd>
               <GearScore score={me.gear} size="lg" />
             </dd>
-          </div>
+          </Link>
           <Link to="/ranking">
             <dt>{p.rank}</dt>
             <dd>

@@ -325,6 +325,14 @@ const STATIC: Record<string, () => PageMeta> = {
     image: "",
     noindex: true,
   }),
+  "/inventory": () => ({
+    title: `${copy.inventory.title} - ${site.brand}`,
+    description: summarize(copy.inventory.lead),
+    path: "/inventory",
+    type: "website",
+    image: "",
+    noindex: true,
+  }),
   "/friends": () => ({
     title: `${copy.friends.title} - ${site.brand}`,
     description: summarize(copy.friends.lead),
