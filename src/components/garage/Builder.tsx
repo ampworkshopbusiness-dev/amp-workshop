@@ -4,6 +4,7 @@ import { DAY_CAP, EARN } from "../../config/blueprints";
 import { MYTHIC_COLOR } from "../../config/junkyard";
 import { copy } from "../../data/copy";
 import { mythicControllers, mythicMotors, mythicPacks } from "../../data/mythics";
+import { motorKind } from "../../lib/partLabels";
 import { aimAt, badgePrints, bossOf, buildPart, LOTS, today, usePrints, type Lot, type Prints } from "../../lib/blueprints";
 import { BUILD_DEFAULTS } from "../../lib/buildModel";
 import { fx } from "../../lib/fx";
@@ -24,7 +25,7 @@ const trackName = { circuit: copy.labs.ride.circuitTitle, drag: copy.labs.ride.d
 export function lotText(lot: Lot): { name: string; specs: [string, string][] } {
   if (lot.kind === "motor") {
     const m = mythicMotors.find((x) => x.id === lot.id)!;
-    return { name: `${m.watts / 1000} kW ${a.kinds.motor}`, specs: [[a.specs.power, `${n(m.watts)} W`], ["KV", `${m.kv}`], [a.specs.weight, `${m.addedWeightLb} lb`]] };
+    return { name: `${m.watts / 1000} kW ${motorKind(m)}`, specs: [[a.specs.power, `${n(m.watts)} W`], ["KV", `${m.kv}`], [a.specs.weight, `${m.addedWeightLb} lb`]] };
   }
   if (lot.kind === "controller") {
     const c = mythicControllers.find((x) => x.id === lot.id)!;

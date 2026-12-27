@@ -185,7 +185,7 @@ import { createClouds } from "./clouds";
 import { createFinish } from "./finish";
 import { createRush } from "./rush";
 import { TRICK_MAX, createTricks, keepBests, savedBests, trickText } from "./tricks";
-import { RECHARGE_COINS } from "../config/parts";
+import { RECHARGE_COINS, holds } from "../config/parts";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { SandboxCode } from "./SandboxCode";
 import { streetBuilds } from "../data/npcBuilds";
@@ -5943,7 +5943,7 @@ function Ride({
           {spin ? (
             <JunkResult
               prize={spin.prize}
-              owned={spin.prize !== null && wallet.skins.includes(spin.prize.id)}
+              owned={spin.prize !== null && holds(wallet.skins, spin.prize.id)}
               left={spin.left}
               odds={spin.odds}
               onSkip={() => spinRef.current?.skip()}

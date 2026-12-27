@@ -6,7 +6,11 @@
  */
 const n = (v: number) => v.toLocaleString("en-US");
 
-export const motorName = (k: { kind: string; watts: number }) => `${n(k.watts)} W ${k.kind === "mid" ? "mid drive" : "hub motor"}`;
+export const motorKind = (k: { kind: string }) => (k.kind === "mid" ? "mid drive" : "hub motor");
+export const motorName = (k: { kind: string; watts: number }) => `${n(k.watts)} W ${motorKind(k)}`;
+/** An unlock from before hub motors and mid drives were split. It covers both. */
+export const motorUnlockName = (watts: number, kinds: string[]) =>
+  kinds.includes("mid") && kinds.some((k) => k !== "mid") ? `${n(watts)} W hub motor and mid drive` : motorName({ watts, kind: kinds[0] ?? "" });
 export const controllerName = (c: { batteryAmps: number; phaseAmps: number; voltMax: number }) =>
   `${c.batteryAmps} A battery · ${n(c.phaseAmps)} A phase · ${c.voltMax} V`;
 export const packName = (volts: number, ampHours: number) => `${volts} V · ${Number(ampHours.toFixed(1))} Ah`;

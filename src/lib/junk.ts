@@ -3,7 +3,7 @@ import { COIN_PRIZES, TIERS, salvageValue, tierOfPrice, type Tier } from "../con
 import { batteryPart, controllerPart, isMythic, motorPart, partPrice } from "../config/parts";
 import { skins } from "../data/cosmetics";
 import { batteryPacks, controllers, motorKits } from "../data/builds";
-import { controllerName } from "./partLabels";
+import { controllerName, motorName } from "./partLabels";
 
 export type PrizeKind = "coins" | "motor" | "controller" | "battery" | "skin";
 export interface Prize {
@@ -27,7 +27,7 @@ export const PRIZES: Prize[] = (() => {
     if (price && !isMythic(id) && !found.has(id)) found.set(id, { id, kind, name, tier: tierOfPrice(price), coins: salvageValue(price) });
   };
   for (const t of TIERS) for (const n of COIN_PRIZES[t.id]) found.set(`coins-${n}`, { id: `coins-${n}`, kind: "coins", name: `${n.toLocaleString("en-US")} coins`, tier: t.id, coins: n });
-  for (const m of motorKits) part(motorPart(m), "motor", `${m.watts.toLocaleString("en-US")} W motor`);
+  for (const m of motorKits) part(motorPart(m), "motor", motorName(m));
   for (const c of controllers) part(controllerPart(c), "controller", `Controller: ${controllerName(c)}`);
   for (const b of batteryPacks) part(batteryPart(b.series), "battery", `${b.voltsLabel.replace(/\s*V$/, " V")} battery`);
   for (const s of skins) if (s.id) part(s.id, "skin", `${s.label} frame skin`);

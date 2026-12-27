@@ -92,11 +92,6 @@ export function createBuilder(T: Three, item: string): Diorama {
       add(can(0.026, 0.05, 6), steel, Math.cos(a + 0.52) * 0.44, Math.sin(a + 0.52) * 0.44, 0.37, part);
     }
     add(can(0.05, 0.3, 24), steel, 0, 0, 0.46, spin);
-    add(can(0.14, 0.035, 36), gold, 0, 0, 0.53, spin);
-    for (let i = 0; i < 15; i++) {
-      const a = (i / 15) * Math.PI * 2;
-      add(box(0.045, 0.03, 0.03), gold, Math.cos(a) * 0.155, Math.sin(a) * 0.155, 0.53, spin).rotation.z = a;
-    }
     add(can(0.055, 0.05, 6), steel, 0, 0, 0.58, spin);
     add(box(0.34, 0.12, 0.24), black, 0, 0.55, -0.05, part);
     for (const x of [-0.1, 0, 0.1]) cable([[x, 0.58, -0.05], [x * 1.1, 0.72, -0.16], [x * 1.4, 0.7, -0.4], [x * 1.8, 0.42, -0.56]], 0.034, orange);

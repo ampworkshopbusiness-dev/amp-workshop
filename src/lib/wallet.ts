@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { COIN_FRAMES, itemValue, unlockPrice, type CoinPackId } from "../config/coins";
 import { salvageValue } from "../config/junkyard";
-import { RECHARGE_COINS, batteryPart, controllerPart, isMythic, motorPart, partGoal, partPrice } from "../config/parts";
+import { RECHARGE_COINS, batteryPart, controllerPart, holds, isMythic, motorPart, partGoal, partPrice } from "../config/parts";
 import { NO_LINKS, linkUp, takeIn, type Links, type Pocket } from "./pocketSync";
 import { localStats } from "./rideStats";
 
@@ -150,7 +150,7 @@ export function claimHeld() {
   if (shown === EMPTY) publish();
   for (const p of list) {
     if (typeof p?.id !== "string" || !Number.isFinite(p.coins)) continue;
-    if (p.kind === "coins" || shown.skins.includes(p.id)) earnCoins(Math.max(0, p.coins));
+    if (p.kind === "coins" || holds(shown.skins, p.id)) earnCoins(Math.max(0, p.coins));
     else keepPrize(p.id);
   }
 }
@@ -299,7 +299,7 @@ export const ownsSkin = (w: Wallet, id: string) => unlockPrice(id) === undefined
 export const goalsDone = (s = localStats()) => s.jobs + s.parts + s.dailies;
 /** Starter parts are everyone's. The rest are won at the junkyard or earned by riding, never bought. */
 export const ownsPart = (w: Wallet, part: string) =>
-  !partPrice(part) || w.unlimited || w.skins.includes(part) || goalsDone() >= partGoal(part);
+  !partPrice(part) || w.unlimited || holds(w.skins, part) || goalsDone() >= partGoal(part);
 /** Really built from blueprints. The shop account can fit any part, but it has only built the ones it paid for. */
 export const hasBuilt = (w: Wallet, part: string) => w.skins.includes(part);
 export { batteryPart, controllerPart, motorPart };

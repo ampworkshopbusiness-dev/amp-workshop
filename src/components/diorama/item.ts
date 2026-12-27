@@ -1,6 +1,6 @@
 /** One thing from the inventory, turning on its own: the same model the garage bolts onto the bike. */
 import type * as THREE from "three";
-import { batteryPart, controllerPart, motorPart, partPrice } from "../../config/parts";
+import { batteryPart, controllerPart, holds, motorPart, partPrice } from "../../config/parts";
 import { colorOfRank, tierOfPrice } from "../../config/junkyard";
 import { itemValue } from "../../config/coins";
 import { chassisItem, chassisList } from "../../data/chassis";
@@ -12,8 +12,9 @@ import type { Diorama } from "./scenes";
 
 /** Which build has the item on it, and which of its pieces are the item. */
 function planOf(id: string): { choices: BuildChoices; pieces: RegExp } {
-  const motor = allMotors.find((m) => motorPart(m) === id);
-  if (motor) return { choices: { ...BUILD_DEFAULTS, motorId: motor.id }, pieces: motor.kind === "mid" ? /^ub_(motor|sprocket_drive)/ : /^ub_(hub_motor|hub_r|sprocket_r|disc_r)/ };
+  const motor = allMotors.find((m) => holds([id], motorPart(m)));
+  /* Only the motor. The brake rotor and the sprocket are parts of their own. */
+  if (motor) return { choices: { ...BUILD_DEFAULTS, motorId: motor.id }, pieces: motor.kind === "mid" ? /^ub_motor/ : /^ub_hub_motor/ };
   const ctrl = allControllers.find((c) => controllerPart(c) === id);
   if (ctrl) return { choices: { ...BUILD_DEFAULTS, controllerId: ctrl.id }, pieces: /^ub_controller/ };
   const pack = packSizes.find((p) => batteryPart(p.series) === id);
@@ -27,8 +28,17 @@ export function itemModel(T: typeof import("three"), id: string, quality: "high"
   const { choices, pieces } = planOf(id);
   const owned: { dispose(): void }[] = [];
   const own = <O extends { dispose(): void }>(o: O): O => (owned.push(o), o);
+  const LIFT = new T.Color(0x5a6270);
   const mats: BikeMatFactory = {
-    solid: (_part, hex, o) => own(new T.MeshStandardMaterial({ color: hex, roughness: 0.5, metalness: 0.25, ...(o as THREE.MeshStandardMaterialParameters) })),
+    solid: (_part, hex, o) => {
+      const m = own(new T.MeshStandardMaterial({ color: hex, roughness: 0.5, metalness: 0.25, ...(o as THREE.MeshStandardMaterialParameters) }));
+      /* Black metal has nothing to reflect here and would show as a hole, so it is shown as dark gray paint. */
+      if (Math.max(m.color.r, m.color.g, m.color.b) < 0.06) {
+        m.color.lerp(LIFT, 0.5);
+        m.metalness = Math.min(m.metalness, 0.3);
+      }
+      return m;
+    },
     accent: (_kind, _part, o) => own(new T.MeshStandardMaterial({ color: 0x60a5fa, ...(o as THREE.MeshStandardMaterialParameters) })),
   };
   const bike = buildBikeModel(T, mats, choices, { quality });

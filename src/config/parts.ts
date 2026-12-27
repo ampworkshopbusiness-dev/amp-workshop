@@ -7,11 +7,16 @@
  * is what a part adds to net worth.
  *
  * Shared by the page and the server so they cannot disagree. Numbers and ids only. An unlock
- * covers a size, not one product: "m-5000" is every 5,000 W motor, "b-20" every 72 V battery.
+ * covers a size, not one product: "b-20" is every 72 V battery. Motor sizes that come both ways
+ * have one unlock for each: "m-5000-hub" and "m-5000-mid".
  */
 export const STARTER = { watts: 1000, series: 13, batteryAmps: 45 };
 
-export const motorPart = (m: { watts: number }) => `m-${m.watts}`;
+/** Sizes sold both as a hub motor and as a mid drive. `check_progress.ts` holds this to the motor list. */
+export const TWO_KINDS = [3000, 5000, 10000];
+export const motorPart = (m: { watts: number; kind: string }) => `m-${m.watts}${TWO_KINDS.includes(m.watts) ? (m.kind === "mid" ? "-mid" : "-hub") : ""}`;
+/** Whether an unlock is in the list. A plain "m-5000" is from before the split, when it meant both kinds, and still does. */
+export const holds = (owned: string[], part: string) => owned.includes(part) || (/-(hub|mid)$/.test(part) && owned.includes(part.slice(0, -4)));
 export const controllerPart = (c: { batteryAmps: number; phaseAmps: number }) => `c-${c.batteryAmps}-${c.phaseAmps}`;
 export const batteryPart = (series: number) => `b-${series}`;
 
@@ -44,6 +49,8 @@ export const partGoal = (id: string): number => (isMythic(id) ? Infinity : Math.
 /** Coin value of a part id, 0 when it is a starter part, undefined when it is not a part. */
 export function partPrice(id: string): number | undefined {
   if (isMythic(id)) return MYTHIC[id];
+  const kind = /^m-(\d{1,5})-(?:hub|mid)$/.exec(id);
+  if (kind) return TWO_KINDS.includes(Number(kind[1])) ? tier(MOTOR, Number(kind[1])) : undefined;
   const m = /^([mcb])-(\d{1,5})(?:-(\d{1,4}))?$/.exec(id);
   if (!m || (m[1] === "c") !== (m[3] !== undefined)) return undefined;
   return tier(m[1] === "m" ? MOTOR : m[1] === "c" ? CONTROLLER : BATTERY, Number(m[2]));
