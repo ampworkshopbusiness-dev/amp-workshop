@@ -92,7 +92,6 @@ import { BIKE_SLOTS, createTraffic, PALETTE as CAR_PAINT, signalColors, type Tra
 import { createAds } from "./city/ads";
 import { NEON, buildUnderpasses, createNeonSigns, type DowntownKit } from "./city/downtown";
 import { buildTransit, createTrains } from "./city/transit";
-import { createPeople } from "./city/people";
 import { buildJunkyard } from "./city/junkyard";
 import { createBikeFleet } from "./npcBikes";
 import { streetBuilds } from "../data/npcBuilds";
@@ -2469,7 +2468,6 @@ export function createFreeWorld(
     window: winLitMat,
     neon: neonMat,
   });
-  const people = createPeople(T, worldRoot, trackGeo, high ? 64 : 34);
   let lightClock = 1;
   const update = (px: number, pz: number, now: number, py = 0): void => {
     const dt = Number.isNaN(prevNow) ? 0 : clamp(now - prevNow, 0, 0.1);
@@ -2502,7 +2500,6 @@ export function createFreeWorld(
     traffic.step(now, px, pz);
     cityTime.value = now;
     trains.step(dt);
-    people.step(Math.min(dt, 0.05), px, py, pz);
     lightClock += dt;
     if (lightClock > 0.25) {
       lightClock = 0;
@@ -2598,11 +2595,9 @@ export function createFreeWorld(
     breakProp,
     setGold: (on) => {
       carKit.setGold(on);
-      people.setGold(on);
     },
     smash: (id, px, pz) => traffic.smash(id, px, pz),
     beam: (id) => traffic.beam(id),
-    crush: (px, py, pz, r) => people.crush(px, py, pz, r),
     glows,
     inTunnel,
     trainGap: (x, z) => trains.gap(x, z),
@@ -2616,7 +2611,6 @@ export function createFreeWorld(
       applyDaylight(day, rain);
       const k = day ? 1 : AFTER_DARK;
       bikeFleet.dim(k);
-      people.dim(k);
     },
     districtAt,
     dispose,

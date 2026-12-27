@@ -1102,6 +1102,7 @@ function Ride({
       /* The city has the most to shade, above all on a big screen, so it starts a little softer. */
       let sharp = Math.min(window.devicePixelRatio || 1, inTown ? (phone ? 1.4 : 1.5) : phone ? 1.6 : 2);
       let lateFor = 0;
+      let pace = 1 / 60;
       let eased = 0;
       let picture = settingOf(settingsRef.current, "picture");
       renderer.setPixelRatio(sharp * picture);
@@ -2953,8 +2954,11 @@ function Ride({
         const real = Math.min(0.05, Math.max(0, (now - last) / 1000));
         slowFor = Math.max(0, slowFor - real);
         /* Slow against what was asked for: a 30 limit is not a struggling machine. */
-        const late = Math.max(0.024, fpsLimitRef.current ? 1.4 / fpsLimitRef.current : 0);
-        lateFor = real > late ? lateFor + real : Math.max(0, lateFor - real * 2);
+        const late = 1.12 / Math.min(60, fpsLimitRef.current || 60);
+        /* Judged on the average, not on single late frames: every other frame late is 40 a second,
+           and the good ones in between used to cancel the bad ones out, so it stayed there. */
+        pace += (Math.min(real, 0.1) - pace) * 0.06;
+        lateFor = pace > late ? lateFor + real : 0;
         if (lateFor > 0.9 && sharp > 0.75 && !testing) {
           lateFor = 0;
           /* First the picture softens a step, then shadows go, then it softens the rest of the way. */
@@ -4203,7 +4207,7 @@ function Ride({
           const back = clampNum(fpPitch, 0, 1);
           const over = clampNum(-fpPitch, 0, 1);
           bikeRoot.updateMatrixWorld(true);
-          fpBar.set(0, 1.167, -0.363);
+          fpBar.set(0, 1.167 + ((choices.tune?.barMm ?? 0) / 1000) * 1.1, -0.363);
           tilt.localToWorld(fpBar);
           camDesired.set(0, 1.585 - back * 0.1 + over * 0.12, (camera.aspect < 0.8 ? 0.52 : 0.36) + back * 0.3 - over * 0.24);
           tilt.localToWorld(camDesired);
@@ -4383,16 +4387,6 @@ function Ride({
               golden = !golden;
               world.setGold?.(golden);
             }
-            if (golden)
-              for (const h of world.crush?.(next.x, vert.y, next.z, 1.3) ?? []) {
-                cityFx.smash(h.x, h.y, h.z, fx * s, fz * s, false);
-                audio.fx.smash(false);
-                if (!modified) {
-                  earnCoins(goldPay(GOLD_COINS.person));
-                  daily.note("gold");
-                }
-                smashed(goldPay(GOLD_COINS.person));
-              }
             cityFx.update({ powers, daily, x: next.x, z: next.z, time: elapsed, dt });
             /* Sandbox speed and power don't count toward the dailies. */
             if (!modified) {

@@ -274,15 +274,17 @@ function onFrame(grip: TireTreadChoice["grip"], frame: ChassisRide): TireTreadCh
 /** Grip on loose and wet ground at this tire pressure, against stock. */
 export const softGrip = (psi: number): number => clamp(1 - (psi - PRESSURE.refPsi) * 0.005, 0.85, 1.05);
 
-/** Softer tires grip loose and wet ground better, and firm suspension turns quicker on a dry road. */
+/** What the handlebar height does to how far the bike leans and how fast it turns. 1 is stock. */
+export const barLean = (mm: number): number => 1 + mm * 0.001;
+export const barTurn = (mm: number): number => 1 + mm * 0.0018;
+
+/** Softer tires grip loose and wet ground better, firm suspension turns quicker on a dry road, and
+    a taller bar gives more leverage everywhere. */
 function tunedGrip(grip: TireTreadChoice["grip"], tune: Tune): TireTreadChoice["grip"] {
   const soft = softGrip(tune.psi);
   const firm = 1 + (tune.compression - 10) * 0.004;
-  return {
-    dry: { ...grip.dry, turn: grip.dry.turn * firm },
-    wet: { ...grip.wet, turn: grip.wet.turn * soft, hold: grip.wet.hold * soft },
-    loose: { ...grip.loose, turn: grip.loose.turn * soft, hold: grip.loose.hold * soft },
-  };
+  const on = (g: TireTreadChoice["grip"]["dry"], turn: number, hold: number) => ({ ...g, lean: Math.round(g.lean * barLean(tune.barMm)), turn: g.turn * turn * barTurn(tune.barMm), hold: g.hold * hold });
+  return { dry: on(grip.dry, firm, 1), wet: on(grip.wet, soft, soft), loose: on(grip.loose, soft, soft) };
 }
 
 export function rideSpecFromPlan(plan: BuildPlan, choices: BuildChoices): RideSpec {

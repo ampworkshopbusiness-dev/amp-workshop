@@ -16,7 +16,7 @@ export const MAX_LEVEL = 3;
 export const MEMBER_BUFF = 1.5;
 const REACH = 2.3;
 /** What a gold statue pays when it breaks. */
-export const GOLD_COINS = { car: 5, person: 2 };
+export const GOLD_COINS = { car: 5 };
 
 export const POWER_SPOTS: (Spot & { kind: number })[] = (() => {
   const out: (Spot & { kind: number })[] = [];

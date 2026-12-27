@@ -10,7 +10,7 @@ import { isMythic, partPrice } from "../config/parts";
  */
 const LISTED: Record<string, Partial<Record<Tier, string>>> = {
   color: { uncommon: "racing ice forest", rare: "volt white orange", epic: "purple pink" },
-  setup: { uncommon: "powder", epic: "blackout", legendary: "chrome" },
+  setup: { uncommon: "powder", epic: "blackout", legendary: "chrome carbon" },
   lightId: { rare: "baja", uncommon: "bar" },
   lensId: { uncommon: "yellow", rare: "blue red", epic: "purple" },
   plateId: { uncommon: "shield", rare: "vented" },

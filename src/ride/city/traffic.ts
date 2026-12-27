@@ -471,6 +471,13 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
 
   const actors: Vehicle[] = [];
   const vehicles: Vehicle[] = [];
+  /* Who is in which 32 m square, so a bumper check only looks around itself. Sorted once a step:
+     nobody covers a square's width in one, and a car that jumps is filed again where it lands. */
+  const SQUARE = 32;
+  const WIDE = 80;
+  const squares: Vehicle[][] = Array.from({ length: WIDE * WIDE }, () => []);
+  const squareOf = (v: number) => clamp(Math.floor(v / SQUARE) + WIDE / 2, 1, WIDE - 2);
+  const file = (v: Vehicle) => squares[squareOf(v.px) * WIDE + squareOf(v.pz)].push(v);
   let nextId = 1;
   const carPose = { variant: "sedan" as CarVariant, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, paint: new T.Color(), spin: 0 };
   const carLights = { brake: false, signal: 0, blink: false, beam: false };
@@ -541,16 +548,18 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     const ahx = Math.cos(yaw);
     const ahz = -Math.sin(yaw);
     const reach = hl + hw + margin;
-    for (let i = 0; i < vehicles.length; i++) {
-      const o = vehicles[i];
-      if (o === self || o.parked) continue;
-      if (Math.abs(o.py - y) > LAYER_SEP) continue;
-      const dx = o.px - x;
-      const dz = o.pz - z;
-      const rr = reach + o.halfLen + o.radius;
-      if (dx * dx + dz * dz > rr * rr) continue;
-      if (obbHitAxes(x, z, ahx, ahz, hl, hw, o.px, o.pz, o.hx, o.hz, o.halfLen, o.radius, margin)) return false;
-    }
+    const [ci, cj] = [squareOf(x), squareOf(z)];
+    for (let i = ci - 1; i <= ci + 1; i++)
+      for (let j = cj - 1; j <= cj + 1; j++)
+        for (const o of squares[i * WIDE + j]) {
+          if (o === self || o.parked) continue;
+          if (Math.abs(o.py - y) > LAYER_SEP) continue;
+          const dx = o.px - x;
+          const dz = o.pz - z;
+          const rr = reach + o.halfLen + o.radius;
+          if (dx * dx + dz * dz > rr * rr) continue;
+          if (obbHitAxes(x, z, ahx, ahz, hl, hw, o.px, o.pz, o.hx, o.hz, o.halfLen, o.radius, margin)) return false;
+        }
     return true;
   };
   const lanePose = (lane: Lane, s: number, extraLane: number, out: { x: number; y: number; z: number; yaw: number }): void => {
@@ -776,8 +785,13 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     prio: boolean;
   }
   const crossGroups: { stopS: number; refs: CrossRef[] }[][] = lanes.map(() => []);
-  /* Per-tick vehicles on each lane, so the crossing rule only looks at the partner lane. */
+  /* Who is on each lane, and which lanes meet at each junction. A driver only ever looks at those:
+     having all of them look at all of them was the dearest thing in the city. */
   const carsByLane: Vehicle[][] = lanes.map(() => []);
+  const lanesAt = new Map<string, number[]>();
+  for (const l of lanes)
+    for (const n of new Set([l.fromNode, l.toNode]))
+      if (n) lanesAt.set(n, [...(lanesAt.get(n) ?? []), l.index]);
   {
     const HL = 3.4;
     const HW = 1.15;
@@ -954,6 +968,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       placeInitial(v, carSalt);
       actors.push(v);
       vehicles.push(v);
+      file(v);
       carSalt += 1;
     }
   }
@@ -963,6 +978,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     placeInitial(v, 3000 + i);
     actors.push(v);
     vehicles.push(v);
+    file(v);
   }
 
   /* ---------------------------------------------------------------- position + lane choice */
@@ -1075,15 +1091,13 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   /** True when another vehicle already occupies this junction box (one clearance at a time). */
   function boxConflict(v: Vehicle, lane: Lane): boolean {
     if (!lane.toNode) return false;
-    for (const o of vehicles) {
-      if (o.id === v.id || o.parked) continue;
-      if (Math.abs(o.py - v.py) > LAYER_SEP) continue;
-      const ol = lanes[o.lane];
-      let inBox = false;
-      if (ol.toNode === lane.toNode) inBox = o.s > stopLineFor(o, ol);
-      else if (ol.fromNode === lane.toNode) inBox = o.s < Math.max(JUNCTION_C + 0.5, exitClear[ol.index]) + o.halfLen + 0.5;
-      if (!inBox) continue;
-      return true;
+    for (const at of lanesAt.get(lane.toNode) ?? []) {
+      const ol = lanes[at];
+      for (const o of carsByLane[at]) {
+        if (o.id === v.id || o.parked) continue;
+        if (Math.abs(o.py - v.py) > LAYER_SEP) continue;
+        if (ol.toNode === lane.toNode ? o.s > stopLineFor(o, ol) : o.s < Math.max(JUNCTION_C + 0.5, exitClear[at]) + o.halfLen + 0.5) return true;
+      }
     }
     return false;
   }
@@ -1167,8 +1181,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         /* Do not block the box: wait at the line unless the exit lane has room to clear it. */
         if (!mustStop && v.next >= 0) {
           const need = JUNCTION_C + v.length + 2.6 + v.speed * 0.6;
-          for (const o of vehicles) {
-            if (o.id === v.id || o.parked || o.lane !== v.next) continue;
+          for (const o of carsByLane[v.next]) {
+            if (o.id === v.id || o.parked) continue;
             if (o.s >= JUNCTION_C - 1 && o.s < need) {
               mustStop = true;
               break;
@@ -1183,7 +1197,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       }
     }
     /* Leaders: same lane (tailgating gap) and a forward cone for turn curves. */
-    for (const o of vehicles) {
+    const into = v.turn && v.turn.to !== v.lane ? v.turn.to : -1;
+    for (const at of into < 0 ? [v.lane] : [v.lane, into]) for (const o of carsByLane[at]) {
       if (o.id === v.id || o.parked) continue;
       if (Math.abs(o.py - v.py) > LAYER_SEP) continue;
       if (o.lane === v.lane) {
@@ -1198,8 +1213,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
           }
         }
       }
-      /* Forward cone only for vehicles sharing our path (same lane or turn target). Crossing traffic waiting at other stop lines must not read as a leader. */
-      if (o.lane !== v.lane && !(v.turn && o.lane === v.turn.to)) continue;
+      /* Forward cone, only for vehicles sharing our path: crossing traffic waiting at other stop lines must not read as a leader. */
       const dx = o.px - v.px;
       const dz = o.pz - v.pz;
       const ahead = dx * v.hx + dz * v.hz;
@@ -1222,6 +1236,9 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   const targetFor = (total: number) => Math.max(0, Math.min(total, Math.round(total * density)));
 
   const resetLane = (v: Vehicle, to: number, s: number, speed: number): void => {
+    const was = carsByLane[v.lane].indexOf(v);
+    if (was >= 0) carsByLane[v.lane].splice(was, 1);
+    carsByLane[to].push(v);
     v.lane = to;
     v.s = s;
     v.next = -1;
@@ -1326,6 +1343,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       v.wreck = undefined;
       v.shove = undefined;
       computePos(v);
+      file(v);
       return true;
     }
     return false;
@@ -1343,9 +1361,11 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     lastNow = now;
     if (dt > 0) {
       for (const arr of carsByLane) arr.length = 0;
+      for (const arr of squares) arr.length = 0;
       for (const v of vehicles) {
         if (v.parked) continue;
         carsByLane[v.lane].push(v);
+        file(v);
       }
       for (const v of vehicles) {
         if (v.parked) continue;

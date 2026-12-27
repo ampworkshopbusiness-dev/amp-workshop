@@ -1029,6 +1029,11 @@ export function BuildLab() {
               items={looksSetups}
               value={looksSetups.find((o) => Object.entries(o.set).every(([k, v]) => looks[k as keyof Cosmetics] === v))?.id ?? ""}
               unlocked={unlocked}
+              trying={looksSetups.find((o) => o.member && Object.entries(o.set).every(([k, v]) => tryOn[k as keyof Cosmetics] === v))?.id}
+              onTry={(id) => {
+                const set = looksSetups.find((o) => o.id === id)?.set ?? {};
+                setTryOn(Object.entries(set).every(([k, v]) => tryOn[k as keyof Cosmetics] === v) ? {} : set);
+              }}
               onPick={(id) => {
                 setTryOn({});
                 for (const [k, v] of Object.entries(looksSetups.find((o) => o.id === id)?.set ?? {})) setLook[k as keyof Cosmetics](v);
