@@ -54,8 +54,9 @@ export function pegAngle(out: number, up: number): number {
 }
 /** How far the bike is drawn leaning. Normal riding stops just short of the peg. */
 export function drawnLean(lean: number, p: PegState, touch: number): number {
-  const base = Math.min(Math.abs(lean), touch - 0.03);
-  if (!p.dir) return Math.sign(lean) * base;
+  const base = Math.sign(lean) * Math.min(Math.abs(lean), touch - 0.03);
+  if (!p.dir) return base;
+  /* From wherever the bike is leaning now, even if that is the other way, so nothing ever snaps over. */
   const k = Math.min(1, p.dig / PEG_DOWN);
-  return -p.dir * (base + (touch - base) * k * k * (3 - 2 * k) + 0.06 * Math.max(0, (p.dig - PEG_DOWN) / (1 - PEG_DOWN)));
+  return base + (-p.dir * touch - base) * k * k * (3 - 2 * k) - p.dir * 0.06 * Math.max(0, (p.dig - PEG_DOWN) / (1 - PEG_DOWN));
 }

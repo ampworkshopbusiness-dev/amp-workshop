@@ -9,6 +9,8 @@ export interface PlaceFrame {
   raining: boolean;
   covered: boolean;
   /** A police car after the rider, metres away and which side. Null when nobody is. */
+  /** How far the bike is leaned, radians. Turns one ear into the wind. */
+  lean?: number;
   siren?: { gap: number; side: number } | null;
   plane: number;
   heli: number;
@@ -154,8 +156,50 @@ export function createAmbience(c: AudioContext, out: AudioNode, noise: AudioBuff
   const leaves = bed("bandpass", 3600, 0.5, 0.9);
   const low = bed("lowpass", 210, 0.5, 0.5);
   const crowd = bed("bandpass", 620, 0.9, 0.7);
-  const wind = bed("bandpass", 420, 0.55, 0.7, air);
-  const whistle = bed("bandpass", 1700, 3.2, 1, air);
+
+  /*
+   * Wind the way it sounds inside a helmet. The shell lets the low end through and dulls the rest, so it
+   * is mostly rumble and a hollow roar, with the air thumping at the shell many times a second. Each ear
+   * gets its own noise, which is what makes it sit around the head and not in front of it. The visor's
+   * edge hisses at speed, and whistles a little.
+   */
+  const buffets: GainNode[] = [];
+  const ear = (side: number) => {
+    const pan = keep(c.createStereoPanner());
+    pan.pan.value = side * 0.85;
+    pan.connect(air);
+    const shell = keep(c.createBiquadFilter());
+    shell.type = "lowpass";
+    shell.frequency.value = 900;
+    shell.Q.value = 0.4;
+    shell.connect(pan);
+    const thump = gain(0.75, shell);
+    const flutter = keep(c.createGain());
+    flutter.gain.value = 0;
+    flutter.connect(thump.gain);
+    /* Noise slowed down until all that is left is its uneven wobble. */
+    const slow = keep(c.createBiquadFilter());
+    slow.type = "lowpass";
+    slow.frequency.value = 11;
+    slow.connect(flutter);
+    const s = keep(c.createBufferSource());
+    s.buffer = noise;
+    s.loop = true;
+    s.playbackRate.value = 0.31 + side * 0.043;
+    s.connect(slow);
+    s.start(0, 0.4 + side * 0.3);
+    sources.push(s);
+    buffets.push(flutter);
+    const k = 1 + side * 0.06;
+    return {
+      side,
+      rumble: bed("lowpass", 130 * k, 0.9, 0.5 * k, thump),
+      roar: bed("bandpass", 340 * k, 0.6, 0.72 * k, thump),
+      hiss: bed("bandpass", 3400 * k, 0.8, 1, pan),
+    };
+  };
+  const ears = [ear(-1), ear(1)];
+  const whistle = bed("bandpass", 1250, 14, 0.9, air);
 
   /* A siren that wails up and down. The same one plays far off in the city at random. */
   const sirenPan = keep(c.createStereoPanner());
@@ -204,10 +248,22 @@ export function createAmbience(c: AudioContext, out: AudioNode, noise: AudioBuff
       const gust = 0.55 + 0.3 * Math.sin(clock * 0.37) + 0.15 * Math.sin(clock * 0.93 + 1);
       /* Wind in the ears: from a jog up it grows with the square of the speed, and it brightens. */
       const v = clamp(f.speed / 38, 0, 1.4);
-      ease(wind.level, 0.5 * Math.min(1, v * v * 1.1 + v * 0.18) * (0.85 + 0.25 * gust), 0.18);
-      ease(wind.tone, 300 + 950 * v, 0.2);
-      ease(whistle.level, 0.11 * clamp((f.speed - 20) / 30, 0, 1) * gust, 0.25);
-      ease(whistle.tone, 1300 + 900 * v, 0.3);
+      const push = Math.min(1.15, v * v * 1.05 + v * 0.16);
+      /* The air is never even: a slow swell, a different one for each ear, and the leaned-into side louder. */
+      for (const e of ears) {
+        const swirl = 0.86 + 0.16 * Math.sin(clock * (1.7 + e.side * 0.31) + e.side) + 0.12 * Math.sin(clock * 4.3 + e.side * 2);
+        const turned = 1 + 0.4 * clamp((f.lean ?? 0) * e.side, -1, 1);
+        const on = push * swirl * turned * (0.85 + 0.25 * gust);
+        ease(e.rumble.level, 1.15 * on, 0.09);
+        ease(e.rumble.tone, 95 + 95 * v, 0.2);
+        ease(e.roar.level, 0.62 * on, 0.09);
+        ease(e.roar.tone, 250 + 330 * v, 0.2);
+        ease(e.hiss.level, 0.055 * clamp((f.speed - 13) / 28, 0, 1.2) * swirl * turned, 0.14);
+      }
+      /* The thumping: gentle at 30 mph, hard past 60. */
+      for (const b of buffets) ease(b.gain, 13 * clamp((f.speed - 7) / 26, 0, 1), 0.2);
+      ease(whistle.level, 0.075 * clamp((f.speed - 24) / 22, 0, 1) * clamp(gust * 1.7 - 0.75, 0, 1), 0.3);
+      ease(whistle.tone, 1080 + 420 * v + 70 * Math.sin(clock * 1.1), 0.25);
 
       const calm = open * (f.raining ? 0.45 : 1);
       if (place === "forest") {

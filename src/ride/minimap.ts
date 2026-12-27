@@ -9,6 +9,8 @@ export interface Blip {
   r?: number;
   /** Things worth riding to stay on the rim when they are off the map. */
   keep?: boolean;
+  /** Drawn as a badge with an arrow: a ramp up to the highway, or one back down. */
+  ramp?: "up" | "down";
 }
 export interface Minimap {
   draw(at: { x: number; z: number; yaw: number }, blips: Blip[]): void;
@@ -39,6 +41,7 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
   const tunnels = lines(data.tunnels);
   const ramps = lines(data.ramps ?? []);
   const decks = lines(data.decks ?? []);
+  const slips = lines(data.slips ?? []);
   const lots = new Path2D();
   for (const l of data.lots) lots.rect(l.x1, l.z1, l.x2 - l.x1, l.z2 - l.z1);
   /** Sizes the canvas to its box and clears it. Null while it is hidden. */
@@ -86,6 +89,9 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
     p.strokeStyle = "rgba(255,79,216,.85)";
     p.lineWidth = Math.max(6, 2 / k);
     p.stroke(decks);
+    p.strokeStyle = "#3dffa2";
+    p.lineWidth = Math.max(5, 2 / k);
+    p.stroke(slips);
     p.strokeStyle = "#ffd166";
     p.lineWidth = Math.max(4, 2 / k);
     p.stroke(ramps);
@@ -104,6 +110,27 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
     g.fill();
     g.lineWidth = 1.5;
     g.strokeStyle = "rgba(4,7,12,.9)";
+    g.stroke();
+  };
+  const badge = (x: number, y: number, way: "up" | "down", s: number) => {
+    if (!g) return;
+    const d = way === "up" ? -1 : 1;
+    g.beginPath();
+    g.roundRect(x - s, y - s, s * 2, s * 2, s * 0.45);
+    g.fillStyle = way === "up" ? "#3dffa2" : "#ffb11f";
+    g.fill();
+    g.lineWidth = 1.5;
+    g.strokeStyle = "rgba(4,7,12,.95)";
+    g.stroke();
+    g.beginPath();
+    g.moveTo(x, y + d * s * 0.62);
+    g.lineTo(x + s * 0.62, y - d * s * 0.02);
+    g.moveTo(x, y + d * s * 0.62);
+    g.lineTo(x - s * 0.62, y - d * s * 0.02);
+    g.moveTo(x, y + d * s * 0.5);
+    g.lineTo(x, y - d * s * 0.62);
+    g.lineWidth = Math.max(1.6, s * 0.3);
+    g.strokeStyle = "#06101f";
     g.stroke();
   };
   let shownWay: [number, number][] | null = null;
@@ -143,7 +170,8 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
           x *= rim / far;
           y *= rim / far;
         }
-        dot(c + x, c + y, b.r ?? 3.4, b.color);
+        if (b.ramp) badge(c + x, c + y, b.ramp, 6.5);
+        else dot(c + x, c + y, b.r ?? 3.4, b.color);
       }
       g.beginPath();
       g.moveTo(c, c - 8);
@@ -194,6 +222,9 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
       g.strokeStyle = "rgba(255,79,216,.85)";
       g.lineWidth = Math.max(7, 2 / k);
       g.stroke(decks);
+      g.strokeStyle = "#3dffa2";
+      g.lineWidth = Math.max(6, 2 / k);
+      g.stroke(slips);
       g.strokeStyle = "#ffd166";
       g.lineWidth = Math.max(5, 2 / k);
       g.stroke(ramps);
@@ -221,7 +252,10 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
         g.fillStyle = "#f2f6fb";
         g.fillText(n.text, x, y);
       }
-      for (const q of blips) dot(...put(q.x, q.z), (q.r ?? 3.4) + 1.6, q.color);
+      for (const q of blips) {
+        if (q.ramp) badge(...put(q.x, q.z), q.ramp, 8);
+        else dot(...put(q.x, q.z), (q.r ?? 3.4) + 1.6, q.color);
+      }
       const [x, y] = put(at.x, at.z);
       g.save();
       g.translate(x, y);

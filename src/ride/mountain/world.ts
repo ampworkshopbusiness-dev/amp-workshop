@@ -1,6 +1,7 @@
 import type { RoadCar } from "./pack";
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, TrafficNear } from "../city/layout";
+import { createRanges } from "../ranges";
 import { createCarKit, CAR_SPEC, type CarVariant } from "../city/cars";
 import { createTreeKit, tallTrunk } from "../trees";
 import { GRID, HALF_WIDTH, LANE, MOUNTAIN_FILE, RAIL_AT, SECTION, SHOULDER, VERGE, readMountain, spanOf, startOf, type LevelId, type Mountain } from "./layout";
@@ -740,6 +741,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   root.add(sky);
+  const ranges = own(createRanges(T, sky, { map: "mountain", small: !high, tall: 300, mist: 1 }));
   const setDaylight = (day: boolean, rain = false) => {
     const g = skyCanvas.getContext("2d");
     const [top, low, haze, far, near] = day ? (rain ? ["#66727b", "#aab4b9", "#a3adb1", "#7f8c90", "#56645f"] : ["#3f82c6", "#cfe0e6", "#bfd2d6", "#7f9ba4", "#47655a"]) : ["#010207", "#070a14", "#04060a", "#05070d", "#030508"];
@@ -771,6 +773,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     }
     /* No street lamps out here: past the headlamp the forest closes in. */
     scene.fog = new T.Fog(new T.Color(haze).getHex(), day ? (rain ? 34 : 70) : 18, day ? (high ? 390 : 280) : 230);
+    ranges.set(day, rain, new T.Color(haze).getHex());
     carKit.setNight(!day);
     steelMat.color.setHex(day ? 0xffffff : 0x7d8696);
   };

@@ -42,6 +42,8 @@ export function createRiderFall(T: Three, world: CrashGround) {
   const basis = new T.Matrix4();
   const goal = new T.Quaternion();
   let [left, age, lying] = [0, 0, 0];
+  /** The hardest any joint has met the road or a wall since it was last asked for, m/s. */
+  let knock = 0;
 
   /** Which level the body is on, a tunnel or the street over it, goes by the hips as well as the joint. */
   const level = (y: number) => Math.min(y, at[HIPS].y) + 0.35;
@@ -58,6 +60,7 @@ export function createRiderFall(T: Three, world: CrashGround) {
     if (blocked(i, p.x, p.z, p.y)) {
       /* Slide along whatever is there; bounce a little off the side that is shut. */
       const [vx, vz] = [p.x - q.x, p.z - q.z];
+      knock = Math.max(knock, Math.hypot(vx, vz) / SLICE);
       const alongX = !blocked(i, p.x, s.z, p.y);
       const alongZ = !alongX && !blocked(i, s.x, p.z, p.y);
       if (!alongX) [p.x, q.x] = [s.x, s.x + vx * 0.25];
@@ -70,6 +73,7 @@ export function createRiderFall(T: Three, world: CrashGround) {
     const low = world.floor(p.x, p.z, level(p.y)) + ROOM[i];
     if (p.y < low) {
       const vy = p.y - q.y;
+      knock = Math.max(knock, -vy / h);
       p.y = low;
       q.y = low + (vy < -1.1 * h ? vy * 0.28 : 0);
       const [vx, vz] = [p.x - q.x, p.z - q.z];
@@ -90,7 +94,7 @@ export function createRiderFall(T: Three, world: CrashGround) {
      */
     start(eye: THREE.Vector3, look: THREE.Quaternion, ahead: THREE.Vector3, velocity: THREE.Vector3, pitch: number, roll: number) {
       quat.copy(look);
-      [left, age, lying] = [0, 0, 0];
+      [left, age, lying, knock] = [0, 0, 0, 0];
       up.set(0, 1, 0);
       side.copy(ahead).cross(up).normalize();
       for (const [i, [r, u, f]] of SEATED.entries()) {
@@ -179,6 +183,12 @@ export function createRiderFall(T: Three, world: CrashGround) {
       basis.lookAt(head, d.copy(head).add(gaze), up);
       goal.setFromRotationMatrix(basis);
       quat.rotateTowards(goal, Math.min(TURN * dt, quat.angleTo(goal) * (1 - Math.exp(-dt * 11))));
+    },
+    /** How hard the body has just hit something, m/s. Asking clears it. */
+    hit(): number {
+      const k = knock;
+      knock = 0;
+      return k;
     },
     /** How far any joint is inside the floor or a wall, for the checks. */
     depth(): number {

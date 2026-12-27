@@ -5,6 +5,7 @@ import { FLOW_LINGER_S, FLOW_MAX, createFlow } from "../../src/ride/flow";
 import { NO_STATS, mergeStats, levelOf, worthOf } from "../../src/config/rating";
 import { FRAME_SCALE, TAIL_REACH, TAIL_ROOT, TAIL_TIP, UB_REAR_X, UB_WHEEL_Y, tailBend, wheelieLook } from "../../src/components/labs/ultraBee";
 
+import { easeSteer } from "../../src/ride/rideModel";
 import { PEG_DOWN, drawnLean, newPeg, pegAngle, pegGap, pegSteer, stepPeg } from "../../src/ride/pegDrag";
 
 let bad = 0;
@@ -130,6 +131,22 @@ ok(mergeStats({ lapS: 120, topMph: 30 }, { lapS: 100, topMph: 20 }).lapS === 100
   ok(q.dir === 0, "letting go stands the bike back up");
   const touch = pegAngle(0.22, 0.33);
   ok(Math.abs(pegGap(touch, 0.22, 0.33)) < 0.002, `the peg meets the road at ${((touch * 180) / Math.PI).toFixed(0)} degrees`);
+  /* Quick taps to one side, and from one side to the other: the bike never snaps over. */
+  let worst = 0;
+  for (const keys of [(t: number) => (t % 0.18 < 0.09 ? 1 : 0), (t: number) => (t % 0.18 < 0.09 ? (t % 0.36 < 0.18 ? 1 : -1) : 0), (t: number) => (t < 0.1 ? 1 : t < 0.18 ? 0 : t < 1.2 ? 1 : -1)]) {
+    let [steer, lean, last, p] = [0, 0, 0, newPeg()];
+    for (let i = 0, before = 0; i < 180; i++) {
+      const k = keys(i / 60);
+      steer = easeSteer(steer, p.dir ? pegSteer(p, k) : k, 13, 1 / 60);
+      p = stepPeg(p, { ask: k && !before ? k : 0, steer: k, speed: 13, able: true, lean: 44 }, 1 / 60);
+      before = k;
+      lean += (-steer * 0.75 - lean) * (8 / 60);
+      const now = drawnLean(lean, p, touch);
+      worst = Math.max(worst, Math.abs(now - last) * 57.3);
+      last = now;
+    }
+  }
+  ok(worst < 5, `double taps move the bike ${worst.toFixed(1)} degrees a frame at most`);
   ok(drawnLean(-0.87, newPeg(), touch) > -touch && drawnLean(-0.87, { dir: 1, dig: PEG_DOWN }, touch) <= -touch + 1e-6, "a plain full lean stays just clear of it");
 }
 console.log(bad ? `\n${bad} FAILED` : "\nALL OK");

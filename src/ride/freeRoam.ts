@@ -10,6 +10,7 @@
  * tufts, benches, bins, planters) streams per 64 m block around the player with a fast-ride
  * look-ahead. Fog and a camera-following skyline ring keep the distance readable.
  */
+import { createRanges } from "./ranges";
 import { AFTER_DARK, SUN } from "./sunlight";
 import type { FelledTree } from "./damage";
 import { createStreetMarks, type Plate, type Word } from "./city/streetMarks";
@@ -784,62 +785,10 @@ export function createFreeWorld(
     const far = addMesh(skyRoot, farGeo, tone(basic(0x101713, { fog: false, depthWrite: false }), 0xa9bcb4, 0x0b1114), 0, -0.34, 0);
     far.renderOrder = -7;
 
-    /* The coast range: tall ridges behind everything, lit along the tops. */
-    {
-      const n = 300;
-      const pos: number[] = [];
-      const col: number[] = [];
-      /** Sharp crests: the folds of a few waves, stacked. */
-      const crest = (i: number): number => {
-        const a = ((i % n) / n) * Math.PI * 2;
-        const fold = (f: number, p: number) => 1 - Math.abs(Math.sin(a * f + p));
-        return 58 + 52 * fold(2.5, 0.4) * (0.55 + 0.45 * Math.sin(a + 0.6)) + 26 * fold(9, 1.1) + 11 * fold(23.5, 2) + 5 * fold(57, 0.3);
-      };
-      for (let i = 0; i < n; i++) {
-        const [a0, a1] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
-        const [h0, h1] = [crest(i), crest(i + 1)];
-        const at = (a: number, h: number): [number, number, number] => [Math.cos(a) * 386, h, Math.sin(a) * 386];
-        /* Slopes that face one way catch the light, which is what makes a ridge read as solid. */
-        const lit = 0.72 + Math.max(-0.22, Math.min(0.28, (h1 - h0) * 0.06));
-        for (const [p, k] of [[at(a0, -1), 0.42], [at(a1, -1), 0.42], [at(a1, h1), lit], [at(a0, -1), 0.42], [at(a1, h1), lit], [at(a0, h0), lit]] as const) {
-          pos.push(...p);
-          col.push(k, k, k);
-        }
-      }
-      const g = trackGeo(new T.BufferGeometry());
-      g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-      g.setAttribute("color", new T.Float32BufferAttribute(col, 3));
-      const range = addMesh(skyRoot, g, tone(basic(0xffffff, { fog: false, depthWrite: false, side: T.DoubleSide, vertexColors: true }), 0xa7bccd, 0x33225c));
-      range.frustumCulled = false;
-      range.renderOrder = -6.9;
-    }
-    /* Two rows of distant hills, paler with distance. They and the skyline are painted before
-       the city without depth, so a real building always stands in front of them. */
-    const hillMats = [basic(0xffffff, { fog: false, depthWrite: false, side: T.DoubleSide }), basic(0xffffff, { fog: false, depthWrite: false, side: T.DoubleSide })];
-    tone(hillMats[0], 0x93acbf, 0x1a1030);
-    tone(hillMats[1], 0x7a9389, 0x130c24);
-    hillMats.forEach((mat, row) => {
-      const n = 220;
-      const pos: number[] = [];
-      const top = (i: number): number => {
-        const a = ((i % n) / n) * Math.PI * 2;
-        const w = Math.sin(a * 3 + row * 2.1) * 0.5 + Math.sin(a * 7 + 1.3 + row) * 0.28 + Math.sin(a * 17 + row * 4) * 0.13 + Math.sin(a * 41) * 0.05;
-        return (row ? 13 : 30) + w * (row ? 13 : 24);
-      };
-      for (let i = 0; i < n; i++) {
-        const r = row ? 345 : 368;
-        const a0 = (i / n) * Math.PI * 2;
-        const a1 = ((i + 1) / n) * Math.PI * 2;
-        const p0 = [Math.cos(a0) * r, Math.sin(a0) * r];
-        const p1 = [Math.cos(a1) * r, Math.sin(a1) * r];
-        pos.push(p0[0], -1, p0[1], p1[0], -1, p1[1], p1[0], top(i + 1), p1[1], p0[0], -1, p0[1], p1[0], top(i + 1), p1[1], p0[0], top(i), p0[1]);
-      }
-      const g = trackGeo(new T.BufferGeometry());
-      g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-      const hill = addMesh(skyRoot, g, mat);
-      hill.frustumCulled = false;
-      hill.renderOrder = -6.8 + row * 0.1;
-    });
+    /* The mountains round the valley. They and the skyline are painted before the city, so a real building always stands in front. */
+    const ranges = createRanges(T, skyRoot, { map: "city", small: !high, tall: 360, mist: 0.7 });
+    ranges.root.position.y = -4;
+    trackGeo(ranges);
     /* Far skyline ring: a taller cluster toward the east and south so the city reads from afar. */
     {
       const n = 130;
@@ -902,6 +851,7 @@ export function createFreeWorld(
       fillLight.intensity = day ? 0.35 : 0.07;
       bounceLight.intensity = day ? 0.2 : 0.08;
       const f = day ? fogDay : fogNight;
+      ranges.set(day, rain, u.horizonColor.value.getHex());
       scene.fog = new T.Fog(day && rain ? 0x98a2aa : f.color, rain ? f.near * 0.6 : f.near, rain ? f.far * (high ? 0.68 : 0.6) : f.far);
     };
   }

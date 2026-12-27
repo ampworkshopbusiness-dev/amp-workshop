@@ -66,7 +66,7 @@ export interface RideAudio {
   /** Two short beeps: out of lane. Lower and rougher for off the road. */
   warn(off: boolean): void;
   /** Junkyard spin, boosts and breaking gold. */
-  fx: SpinSounds & { power(): void; smash(big: boolean): void; grind(): void; whip(): void };
+  fx: SpinSounds & { power(): void; smash(big: boolean): void; down(caught: boolean): void; grind(): void; whip(): void; thud(level: number): void };
   /** Skid trail, every frame: above 0 the tyre screeches, or scrapes on `loose` ground. */
   setSkid(level: number, speed?: number, loose?: boolean): void;
   setMuted(m: boolean): void;
@@ -524,11 +524,26 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       for (const [i, hz] of [523, 659, 784, 1047].entries()) note("square", hz, hz, i * 0.05, 0.14, 0.1);
       hiss(0, 0.35, 4200, 0.25, true);
     },
+    /** The end of a ride: everything drops out from under it. */
+    down(caught) {
+      note("sine", 150, 31, 0.06, 1.9, 0.75);
+      note("triangle", 92, 28, 0.06, 1.5, 0.35);
+      hiss(0.05, 1.3, 420, 0.35);
+      if (caught) for (const i of [0, 1]) note("sawtooth", 620, 1250, 0.35 + i * 0.42, 0.36, 0.07);
+    },
     grind() {
       /* A hard edge catching: a crack, a low thump and a short clang. */
       hiss(0, 0.13, 3600 + Math.random() * 2600, 0.4);
       note("sawtooth", 120 + Math.random() * 60, 60, 0, 0.16, 0.2);
       note("triangle", 900 + Math.random() * 900, 700, 0.01, 0.12, 0.1);
+    },
+    /** A body landing: a low, dull thump, the slap of a jacket, and a knock inside the helmet. */
+    thud(level) {
+      const v = Math.min(1, Math.max(0.15, level));
+      note("sine", 96 + Math.random() * 18, 34, 0, 0.26 + v * 0.16, 0.95 * v);
+      note("triangle", 170, 58, 0, 0.1, 0.4 * v);
+      hiss(0, 0.09 + v * 0.05, 520, 0.7 * v);
+      if (v > 0.55) note("sine", 340, 190, 0.012, 0.07, 0.2 * v);
     },
     whip() {
       hiss(0, 0.28, 2400, 0.4);

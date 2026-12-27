@@ -21,6 +21,25 @@ export function readGhost(track: Track["id"] = "dirt"): number[] | null {
   }
 }
 
+/**
+ * How far the ghost is leaned over, right positive, `k` steps into the lap. Worked out from how fast
+ * it was going and how quickly it was turning, so laps saved before this lean too.
+ */
+export function ghostLean(lap: number[], k: number): number {
+  const last = lap.length / 5 - 1;
+  const at = (n: number) => Math.min(last, Math.max(0, n)) * 5;
+  /** Over four tenths of a second, which is about how long a bike takes to tip in. */
+  const lean = (n: number) => {
+    const [a, b] = [at(n - 2), at(n + 2)];
+    const secs = ((b - a) / 5) * STEP_S || 1;
+    const d = (lap[b + 3] - lap[a + 3]) / 1000;
+    const speed = Math.hypot(lap[b] - lap[a], lap[b + 2] - lap[a + 2]) / 100 / secs;
+    return Math.max(-0.87, Math.min(0.87, Math.atan((speed * Math.atan2(Math.sin(d), Math.cos(d))) / secs / 9.8)));
+  };
+  const i = Math.floor(k);
+  return lean(i) + (lean(i + 1) - lean(i)) * (k - i);
+}
+
 export function createGhost(T: Three, scene: THREE.Scene, choices: BuildChoices, track: Track["id"] = "dirt") {
   let lap = readGhost(track);
   let taping: number[] = [];
@@ -73,7 +92,7 @@ export function createGhost(T: Three, scene: THREE.Scene, choices: BuildChoices,
       const step = Math.hypot(lap[i + 5] - lap[i], lap[i + 7] - lap[i + 2]) / 100 / STEP_S;
       spin -= (step * Math.max(0, time - last)) / WHEEL_R;
       last = time;
-      q.setFromEuler(e.set(0, Math.PI / 2 - (a + turn * f), v(4) / 1000, "YZX"));
+      q.setFromEuler(e.set(ghostLean(lap, k), Math.PI / 2 - (a + turn * f), v(4) / 1000, "YZX"));
       fleet.place(0, 0, at.compose(p.set(v(0) / 100, v(1) / 100 + 0.02, v(2) / 100), q, one), spin);
       fleet.commit();
       root.traverse((o) => {

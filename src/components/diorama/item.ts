@@ -22,8 +22,48 @@ function planOf(id: string): { choices: BuildChoices; pieces: RegExp } {
   return { choices: frame ? { ...BUILD_DEFAULTS, chassisId: frame.id } : { ...BUILD_DEFAULTS, skinId: id }, pieces: /^ub_(frame|swingarm|subframe|brackets)$/ };
 }
 
-export function createItem(T: typeof import("three"), id: string): Diorama {
+/** Just the item, centered on nothing else: `ready` says whether there is a model to show. */
+export function itemModel(T: typeof import("three"), id: string, quality: "high" | "low" = "low") {
   const { choices, pieces } = planOf(id);
+  const owned: { dispose(): void }[] = [];
+  const own = <O extends { dispose(): void }>(o: O): O => (owned.push(o), o);
+  const mats: BikeMatFactory = {
+    solid: (_part, hex, o) => own(new T.MeshStandardMaterial({ color: hex, roughness: 0.5, metalness: 0.25, ...(o as THREE.MeshStandardMaterialParameters) })),
+    accent: (_kind, _part, o) => own(new T.MeshStandardMaterial({ color: 0x60a5fa, ...(o as THREE.MeshStandardMaterialParameters) })),
+  };
+  const bike = buildBikeModel(T, mats, choices, { quality });
+  const root = new T.Group();
+  root.add(bike.root);
+  const ball = new T.Sphere();
+  const out = {
+    root,
+    radius: 1,
+    /** Its lowest point, from the middle. */
+    low: -1,
+    ready: bike.ready.then((): boolean => {
+      const box = new T.Box3();
+      bike.root.updateMatrixWorld(true);
+      bike.root.traverse((o) => {
+        if (!(o as THREE.Mesh).isMesh) return;
+        if (pieces.test(o.name)) box.expandByObject(o);
+        else o.layers.disableAll();
+      });
+      if (!bike.isReal() || box.isEmpty()) return (root.visible = false);
+      box.getBoundingSphere(ball);
+      bike.root.position.sub(ball.center);
+      out.radius = ball.radius;
+      out.low = box.min.y - ball.center.y;
+      return true;
+    }),
+    dispose() {
+      bike.dispose();
+      for (const o of owned) o.dispose();
+    },
+  };
+  return out;
+}
+
+export function createItem(T: typeof import("three"), id: string): Diorama {
   const owned: { dispose(): void }[] = [];
   const own = <O extends { dispose(): void }>(o: O): O => (owned.push(o), o);
   const glow = new T.Color(colorOfRank(partPrice(id) ? rarityOfPart(id) : tierOfPrice(itemValue(id))));
@@ -36,40 +76,38 @@ export function createItem(T: typeof import("three"), id: string): Diorama {
   const rim = new T.DirectionalLight(glow, 5);
   rim.position.set(-2, 1, -2.2);
   scene.add(key, rim);
-  const mats: BikeMatFactory = {
-    solid: (_part, hex, o) => own(new T.MeshStandardMaterial({ color: hex, roughness: 0.5, metalness: 0.25, ...(o as THREE.MeshStandardMaterialParameters) })),
-    accent: (_kind, _part, o) => own(new T.MeshStandardMaterial({ color: 0x60a5fa, ...(o as THREE.MeshStandardMaterialParameters) })),
-  };
-  const bike = buildBikeModel(T, mats, choices, { quality: "low" });
+  const item = itemModel(T, id);
   const table = new T.Group();
-  table.add(bike.root);
+  table.add(item.root);
   scene.add(table);
-  const ball = new T.Sphere();
+  /* The lit ring it floats over, in the color of how rare it is. */
+  const ring = new T.Group();
+  const lit = own(new T.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.9 }));
+  const dim = own(new T.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.1 }));
+  ring.add(new T.Mesh(own(new T.TorusGeometry(0.92, 0.014, 6, 64)), lit), new T.Mesh(own(new T.TorusGeometry(0.72, 0.006, 6, 64)), lit), new T.Mesh(own(new T.CircleGeometry(0.92, 48)), dim));
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  scene.add(ring);
   return {
     scene,
     camera,
     film: true,
-    ready: bike.ready.then(() => {
-      const box = new T.Box3();
-      bike.root.updateMatrixWorld(true);
-      bike.root.traverse((o) => {
-        if (!(o as THREE.Mesh).isMesh) return;
-        if (pieces.test(o.name)) box.expandByObject(o);
-        else o.layers.disableAll();
-      });
-      if (!bike.isReal() || box.isEmpty()) bike.root.visible = false;
-      else box.getBoundingSphere(ball);
-      bike.root.position.sub(ball.center);
+    ready: item.ready.then((there) => {
+      if (!there) return;
+      ring.visible = true;
+      ring.scale.setScalar(item.radius);
+      ring.position.y = item.low - item.radius * 0.12;
     }),
     step(_dt, time, yaw) {
       table.rotation.y = 0.55 + time * 0.45 - yaw;
-      const r = ball.radius * 3;
+      table.position.y = item.radius * 0.035 * Math.sin(time * 1.6);
+      const r = item.radius * 3;
       camera.position.set(0, r * 0.3, r);
       camera.lookAt(0, 0, 0);
       return Math.min(1, time * 3);
     },
     dispose() {
-      bike.dispose();
+      item.dispose();
       for (const o of owned) o.dispose();
     },
   };

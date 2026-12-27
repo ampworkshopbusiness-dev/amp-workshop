@@ -1,5 +1,7 @@
 import type * as THREE from "three";
 import type { FreeWorld } from "../city/layout";
+import { createRanges } from "../ranges";
+import { createScenery } from "./scenery";
 import { createWaves } from "./waves";
 import { DISTANCES, HALF_WIDTH, START, STRIP_LENGTH } from "./layout";
 
@@ -92,7 +94,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   shore.add(ribbon([[E + 17, beach(E + 17) + 0.03], [E + 24, -2.66], [E + 48, -3.64]], wetSand, 0.1));
   const turf = paint(256, 256, grains("#6f7a45", ["rgba(52,66,30,.5)", "rgba(168,160,92,.4)", "rgba(120,104,62,.35)", "rgba(178,92,140,.25)"], 2200));
   const cliff = paint(256, 256, (g) => {
-    grains("#a98a63", ["rgba(92,70,46,.3)", "rgba(206,178,134,.3)"], 900)(g);
+    grains("#978772", ["rgba(70,60,50,.34)", "rgba(206,194,170,.34)", "rgba(92,104,62,.3)"], 1500)(g);
     for (let y = 0; y < 256; y += 12 + rand() * 16) {
       g.fillStyle = `rgba(84,62,40,${0.16 + rand() * 0.26})`;
       g.fillRect(0, y, 256, 2 + rand() * 5);
@@ -104,7 +106,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   /* The ocean side: a strip of turf behind the rail, then straight down. */
   ribbon([[E, -0.06], [E + 1.6, -0.12], [E + 3.4, -0.5]], turfMat, 0.09);
   ribbon([[E + 3.2, -0.42], [E + 5, -4.5], [E + 8.5, -10], [E + 12, -13.6], [E + OUT + 2, -DROP - 0.2]], cliffMat, 0.06, 1, true);
-  ribbon([[-E - 19, 1.3], [-E - 23, 6], [-E - 28, 12.5], [-E - 33, 17]], cliffMat, 0.06, 1);
+  ribbon([[-E - 19, 1.3], [-E - 23, 6], [-E - 28, 12.5], [-E - 33, 17]], cliffMat, 0.06, 1.7);
   ribbon([[-E - 32, 16.2], [-E - 52, 21], [-E - 95, 31], [-E - 170, 52], [-E - 300, 74], [-E - 420, 66]], turfMat, 0.03, 1);
 
   /* The sea: one sheet of ripples sliding under another, and lines of surf coming in. */
@@ -361,14 +363,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   for (const d of DISTANCES) arch(-d.meters, LABEL[d.id], "#c2342a");
   arch(-STRIP_LENGTH + 700, "BRAKE", "#f2c230", "#14181f");
 
-  /* Empty stands beside the start, on the land side. */
-  const seat = own(new T.BoxGeometry(1, 0.5, 60));
-  const seatMat = lambert(0x8d949e);
-  for (let r = 0; r < 6; r++) {
-    const m = new T.Mesh(seat, seatMat);
-    m.position.set(-(HALF_WIDTH + 4 + r), 0.4 + r * 0.5, -40);
-    root.add(m);
-  }
+  const scenery = createScenery(T, root, { small, rand, along, dropTo: -DROP });
 
   /* A sky that travels with the bike. */
   const skyGeo = own(new T.SphereGeometry(900, 24, 12));
@@ -376,6 +371,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   root.add(sky);
+  /* Mountains on the land side, coming down to the sea in capes far ahead. */
+  const ranges = createRanges(T, sky, { map: "drag", small, tall: 300, mask: (dx) => Math.min(1, Math.max(0, (0.34 - dx) / 0.5)) });
   const setDaylight = (day: boolean, rain = false) => {
     const grey = day && rain;
     const p = skyGeo.attributes.position;
@@ -390,6 +387,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     skyGeo.setAttribute("color", new T.BufferAttribute(out, 3));
     seaMat.color.setHex(day ? (rain ? 0x8fa0a6 : 0xc4d8dc) : 0x2c3a50);
     waves.set(day, rain);
+    scenery.set(day, rain);
+    ranges.set(day, rain, low.getHex());
     scene.fog = new T.Fog(low.getHex(), day ? 220 : 120, day ? 980 : 760);
   };
   setDaylight(false);
@@ -409,6 +408,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       sky.position.set(x, 0, z);
       ripples.offset.set(now * 0.02, now * 0.011);
       waves.step(z, now);
+      scenery.step(x, z, now);
     },
     roar: waves.roar,
     collides: () => false,
@@ -424,6 +424,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     districtAt: () => "Drag strip",
     dispose() {
       waves.dispose();
+      scenery.dispose();
+      ranges.dispose();
       scene.remove(root);
       for (const o of owned) o.dispose();
     },

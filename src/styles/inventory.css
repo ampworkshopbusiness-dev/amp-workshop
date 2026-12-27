@@ -1,57 +1,112 @@
-/* The inventory: what a rider owns, in the color of how rare it is. */
-.inv-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 26px 0 0; border-block: 1px solid var(--quiet-line); }
-.inv-sum div { padding: 14px 0; }
-.inv-sum div + div { padding-left: 18px; border-left: 1px solid var(--quiet-line); }
-.inv-sum dt { color: var(--text-2); font-size: calc(14px * var(--text-scale, 1)); }
-.inv-sum dd { margin: 2px 0 0; font-size: calc(26px * var(--text-scale, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
-.inv-kept, .inv-note { margin: 12px 0 0; color: var(--text-2); font-size: calc(14px * var(--text-scale, 1)); }
-.inv-kept a { text-decoration: underline; text-underline-offset: 3px; }
-.inv-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 26px; }
-.inv-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
-.inv-kinds button { min-height: 44px; padding: 0 14px; border: 1px solid var(--quiet-line); border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
-.inv-kinds button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 16%, transparent); }
-.inv-say { min-height: 1.5em; margin: 10px 0; }
-.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.inv-item > * { display: grid; align-content: start; justify-items: start; gap: 3px; width: 100%; height: 100%; min-height: 176px; padding: 14px; border: 1px solid color-mix(in oklab, var(--tier) 45%, transparent); border-radius: 14px; background: linear-gradient(180deg, color-mix(in oklab, var(--tier) 15%, transparent), transparent 62%); color: inherit; font: inherit; text-align: left; }
-.inv-item button { cursor: pointer; transition: border-color 0.16s, box-shadow 0.16s, transform 0.16s; }
-.inv-item button:hover:not(:disabled) { border-color: var(--tier); transform: translateY(-2px); }
-.inv-item button[aria-pressed="true"] { border-color: var(--tier); box-shadow: 0 0 0 2px var(--tier), 0 0 24px color-mix(in oklab, var(--tier) 35%, transparent); }
-.inv-item button:disabled { cursor: not-allowed; filter: saturate(0.3); }
-.inv-pic { position: relative; display: grid; place-items: center; width: calc(100% + 28px); aspect-ratio: 1.4; margin: -14px -14px 8px; overflow: hidden; border-radius: 13px 13px 0 0; background: color-mix(in oklab, var(--tier) 10%, #0a101b); }
-.inv-pic svg { width: 44px; height: 44px; fill: none; stroke: var(--tier); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.inv-pic .diorama { position: absolute; inset: 0; }
-.inv-item b { line-height: 1.25; }
-.inv-worth, .inv-sells { color: var(--text-2); font-size: calc(14px * var(--text-scale, 1)); font-variant-numeric: tabular-nums; }
-.inv-sells { color: inherit; font-weight: 700; }
-.inv-item em { margin-top: 4px; color: var(--accent); font-size: calc(13px * var(--text-scale, 1)); font-style: normal; font-weight: 650; }
-.inv-till { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; padding: 12px; border: 1px solid var(--quiet-line); border-radius: 16px; background: color-mix(in oklab, var(--bg, #0a0f18) 92%, transparent); backdrop-filter: blur(10px); }
-.inv-till .btn:first-child { margin-right: auto; }
-.inv-empty { display: grid; justify-items: start; gap: 14px; margin-top: 26px; }
-.inv-empty p { margin: 0; max-width: 60ch; }
-/* The rarer it is, the more it moves: rare glints now and then, epic breathes, legendary has light
-   running round its edge, and mythic does all of it in red. */
+/* The inventory as an arcade select screen: a lit stage for the picked item, and a rack of slots.
+   Everything glows in the color of how rare it is. */
 @property --inv-turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+html body .awsh-main .page-narrow.inv { max-width: 1180px; }
+.inv { --cut: 14px; }
+.inv-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px 40px; }
+.inv-head h1, .inv-head p { margin: 0; }
+.inv-head p { margin-top: 10px; color: var(--text-2); font-size: calc(17px * var(--text-scale, 1)); }
+
+/* the scoreboard */
+.inv-sum { display: flex; gap: 0; margin: 0; padding: 10px 6px; border-radius: 14px; background: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px), #05080f; box-shadow: inset 0 0 0 1px var(--quiet-line), inset 0 0 26px -8px var(--accent); }
+.inv-sum div { min-width: 104px; padding: 2px 16px; }
+.inv-sum div + div { border-left: 1px solid var(--quiet-line); }
+.inv-sum dt { color: var(--text-2); font-size: calc(13.5px * var(--text-scale, 1)); }
+.inv-sum dd { margin: 0; font-family: var(--font-head); font-size: calc(32px * var(--text-scale, 1)); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.inv-sum div:first-child dd { color: #ffd35c; text-shadow: 0 0 18px rgb(255 200 60 / 0.55); }
+
+/* the cabinet */
+.inv-cab { display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; gap: 26px; align-items: start; margin-top: 26px; }
+.inv-stage { --tier: var(--accent); position: sticky; top: 92px; overflow: hidden; border: 2px solid transparent; border-radius: 22px; background: linear-gradient(#070b14, #070b14) padding-box, conic-gradient(from var(--inv-turn), color-mix(in oklab, var(--tier) 25%, #0a101b) 0 60%, var(--tier) 80%, #fff 87%, var(--tier) 93%, color-mix(in oklab, var(--tier) 25%, #0a101b)) border-box; box-shadow: 0 0 70px -24px var(--tier); animation: inv-run 5s linear infinite; scroll-margin-top: 84px; }
+@keyframes inv-run { to { --inv-turn: 360deg; } }
+.inv-show { position: relative; display: grid; place-items: center; aspect-ratio: 1.12; overflow: hidden; background: radial-gradient(circle at 50% 45%, color-mix(in oklab, var(--tier) 34%, transparent), transparent 62%); animation: inv-drop 460ms cubic-bezier(0.2, 1.3, 0.4, 1) both; cursor: grab; }
+.inv-show svg { width: 92px; height: 92px; fill: none; stroke: var(--tier); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.inv-show .diorama { position: absolute; inset: 0; }
+/* Screen lines, and one sweep of light when a new item lands. */
+.inv-show::before { content: ""; position: absolute; inset: 0; z-index: 2; background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px); pointer-events: none; }
+.inv-show::after { content: ""; position: absolute; inset: 0; z-index: 3; background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.5) 50%, color-mix(in oklab, var(--tier) 55%, transparent) 55%, transparent 64%); translate: 110% 0; animation: inv-glint-now 900ms 160ms ease-out backwards; pointer-events: none; }
+@keyframes inv-drop { from { opacity: 0; scale: 0.86; filter: brightness(2.6); } }
+@keyframes inv-glint-now { from { translate: -110% 0; } to { translate: 110% 0; } }
+.inv-stage[data-going] .inv-show { animation: inv-out 420ms cubic-bezier(0.6, 0, 0.9, 0.4) both; }
+.inv-plate { position: relative; display: grid; justify-items: start; gap: 4px; padding: 18px 20px 20px; border-top: 1px solid color-mix(in oklab, var(--tier) 55%, transparent); background: linear-gradient(180deg, color-mix(in oklab, var(--tier) 18%, transparent), transparent); }
+.inv-plate h2 { margin: 0; font-family: var(--font-head); font-size: calc(34px * var(--text-scale, 1)); font-weight: 700; line-height: 1; text-shadow: 0 0 26px color-mix(in oklab, var(--tier) 80%, transparent); }
+.inv-plate .rarity { font-size: calc(16px * var(--text-scale, 1)); font-weight: 700; }
+.inv-plate em { position: absolute; top: 18px; right: 20px; color: var(--accent); font-size: calc(14px * var(--text-scale, 1)); font-style: normal; font-weight: 650; }
+.inv-plate dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin: 12px 0; }
+.inv-plate dl div { padding: 8px 12px; border-radius: 10px; background: rgb(0 0 0 / 0.38); }
+.inv-plate dt { color: var(--text-2); font-size: calc(13.5px * var(--text-scale, 1)); }
+.inv-plate dd { margin: 0; font-family: var(--font-head); font-size: calc(24px * var(--text-scale, 1)); font-weight: 700; font-variant-numeric: tabular-nums; }
+.inv-fixed { margin: 0; color: var(--text-2); }
+/* Chunky machine buttons that press down. */
+.inv-cash, .inv-quick { min-height: 48px; padding: 0 20px; border: 0; border-radius: 12px; background: linear-gradient(180deg, #ffe08a, #ffc02e); box-shadow: 0 5px 0 #a86f00, 0 12px 26px -10px rgb(255 190 40 / 0.7); color: #2a1a00; font: inherit; font-weight: 750; cursor: pointer; transition: translate 90ms, box-shadow 90ms, filter 160ms; }
+.inv-cash { width: 100%; margin-bottom: 5px; }
+.inv-cash:hover, .inv-quick:hover { filter: brightness(1.07); }
+.inv-cash:active, .inv-quick:active { translate: 0 4px; box-shadow: 0 1px 0 #a86f00; }
+.inv-quick { min-height: 44px; }
+
+/* the rack */
+.inv-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.inv-kinds { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.inv-kinds button { min-height: 44px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
+.inv-kinds button:hover { color: var(--text); }
+.inv-kinds button[aria-pressed="true"] { border-color: var(--accent); color: var(--text); text-shadow: 0 0 16px var(--accent); }
+.inv-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin: 8px 0 14px; }
+.inv-say { margin: 0; }
+.inv-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .inv-item { position: relative; animation: inv-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--at) * 45ms) backwards; }
 @keyframes inv-in { from { opacity: 0; translate: 0 18px; scale: 0.96; } }
 .inv-item[data-going] { animation: inv-out 420ms cubic-bezier(0.6, 0, 0.9, 0.4) both; }
 @keyframes inv-out { 25% { opacity: 1; scale: 1.05; } to { opacity: 0; translate: 0 -46px; scale: 0.7; filter: brightness(2.4); } }
-.inv-pic .diorama { transition: opacity 900ms, scale 320ms cubic-bezier(0.2, 0.7, 0.2, 1); }
-.inv-item:hover .inv-pic .diorama { scale: 1.14; }
+/* Cut corners: the tier color is the outer shape, the slot sits two pixels inside it. */
+.inv-item button, .inv-socket { clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.inv-item button { position: relative; display: grid; align-content: start; justify-items: start; width: 100%; height: 100%; padding: 2px 2px 10px; border: 0; background: color-mix(in oklab, var(--tier) 55%, #0a101b); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.inv-item button::before { content: ""; position: absolute; inset: 2px; clip-path: inherit; background: linear-gradient(180deg, color-mix(in oklab, var(--tier) 26%, #0a101b), #0a101b 80%); }
+.inv-item button > * { position: relative; }
+.inv-item b { padding: 8px 11px 0; font-size: calc(14.5px * var(--text-scale, 1)); line-height: 1.2; }
+.inv-worth { padding: 2px 11px 0; color: var(--tier); font-size: calc(13px * var(--text-scale, 1)); font-weight: 650; font-variant-numeric: tabular-nums; }
+.inv-pic { display: grid; place-items: center; width: 100%; aspect-ratio: 1.2; overflow: hidden; clip-path: polygon(calc(var(--cut) - 1px) 0, 100% 0, 100% 100%, 0 100%, 0 calc(var(--cut) - 1px)); background: color-mix(in oklab, var(--tier) 10%, #0a101b); }
+.inv-pic svg { width: 40px; height: 40px; fill: none; stroke: var(--tier); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.inv-pic .diorama { position: absolute; inset: 0; transition: opacity 900ms, scale 320ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.inv-item button:hover .diorama { scale: 1.14; }
+.inv-item button:disabled { cursor: not-allowed; filter: saturate(0.25) brightness(0.7); }
+.inv-item button:focus-visible { outline: none; background: #fff; }
+/* Which one is on the stage: four blinking corners, like a player's cursor. */
+.inv-item::after { content: ""; position: absolute; inset: -5px; z-index: 2; opacity: 0; --c: #fff; background: linear-gradient(var(--c) 0 0) 0 0 / 18px 3px, linear-gradient(var(--c) 0 0) 0 0 / 3px 18px, linear-gradient(var(--c) 0 0) 100% 0 / 18px 3px, linear-gradient(var(--c) 0 0) 100% 0 / 3px 18px, linear-gradient(var(--c) 0 0) 0 100% / 18px 3px, linear-gradient(var(--c) 0 0) 0 100% / 3px 18px, linear-gradient(var(--c) 0 0) 100% 100% / 18px 3px, linear-gradient(var(--c) 0 0) 100% 100% / 3px 18px; background-repeat: no-repeat; pointer-events: none; }
+.inv-item[data-star]::after { opacity: 1; animation: inv-blink 1s steps(1) infinite; }
+@keyframes inv-blink { 60% { opacity: 0.25; } }
+.inv-grid[data-selling] .inv-item:has([aria-pressed="true"])::after { --c: #ffd35c; opacity: 1; }
+.inv-grid[data-selling] .inv-item [aria-pressed="true"] { background: #ffc02e; }
+/* The rarer it is, the more it moves. */
 .inv-item:not([data-tier="common"], [data-tier="uncommon"]) .inv-pic::after { content: ""; position: absolute; z-index: 1; inset: -20% 0; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.1) 46%, rgb(255 255 255 / 0.42) 50%, color-mix(in oklab, var(--tier) 40%, transparent) 54%, transparent 60%); translate: -110% 0; animation: inv-glint var(--every, 7s) ease-in-out calc(var(--at) * 0.35s) infinite; pointer-events: none; }
-.inv-item[data-tier="epic"] { --every: 5.5s; }
-.inv-item[data-tier="legendary"] { --every: 4.2s; }
-.inv-item[data-tier="mythic"] { --every: 3.2s; }
 @keyframes inv-glint { 0%, 55% { translate: -110% 0; } 85%, 100% { translate: 110% 0; } }
-.inv-item:hover .inv-pic::after { animation: inv-glint-now 700ms ease-out; }
-@keyframes inv-glint-now { from { translate: -110% 0; } to { translate: 110% 0; } }
-.inv-item[data-tier="epic"] > * { animation: inv-breathe 3.6s ease-in-out calc(var(--at) * 0.3s) infinite alternate; }
-@keyframes inv-breathe { to { box-shadow: 0 0 26px -6px color-mix(in oklab, var(--tier) 70%, transparent); } }
-.inv-item:is([data-tier="legendary"], [data-tier="mythic"]) > * { border-color: transparent; background: linear-gradient(180deg, color-mix(in oklab, var(--tier) 20%, #0a101b), #0a101b 62%) padding-box, conic-gradient(from var(--inv-turn), color-mix(in oklab, var(--tier) 30%, transparent) 0 55%, var(--tier) 78%, #fff 86%, var(--tier) 92%, color-mix(in oklab, var(--tier) 30%, transparent)) border-box; box-shadow: 0 0 28px -8px color-mix(in oklab, var(--tier) 75%, transparent); animation: inv-run 4.5s linear infinite; }
-.inv-item[data-tier="mythic"] > * { box-shadow: 0 0 36px -6px var(--tier); animation-duration: 2.8s; }
-@keyframes inv-run { to { --inv-turn: 360deg; } }
-@media (max-width: 520px) {
-  .inv-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+.inv-item[data-tier="epic"] { --every: 5.5s; }
+.inv-item[data-tier="legendary"] { --every: 4.2s; filter: drop-shadow(0 0 9px color-mix(in oklab, var(--tier) 45%, transparent)); }
+.inv-item[data-tier="mythic"] { --every: 3.2s; filter: drop-shadow(0 0 13px color-mix(in oklab, var(--tier) 75%, transparent)); }
+.inv-item:is([data-tier="legendary"], [data-tier="mythic"]) button:not([aria-pressed="true"]:is([data-selling] *)) { background: conic-gradient(from var(--inv-turn), color-mix(in oklab, var(--tier) 40%, #0a101b) 0 55%, var(--tier) 78%, #fff 86%, var(--tier) 92%, color-mix(in oklab, var(--tier) 40%, #0a101b)); animation: inv-run 4.5s linear infinite; }
+.inv-socket { min-height: 150px; background: linear-gradient(135deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.015)); }
+
+.inv-till { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 16px; padding: 12px; border: 1px solid var(--quiet-line); border-radius: 16px; background: color-mix(in oklab, var(--bg, #070b14) 92%, transparent); }
+.inv-till .btn:first-child { margin-right: auto; }
+.inv-empty { display: grid; justify-items: start; gap: 14px; margin-top: 26px; }
+.inv-empty p { margin: 0; max-width: 60ch; }
+.inv-kept, .inv-note { margin: 18px 0 0; color: var(--text-2); font-size: calc(14px * var(--text-scale, 1)); }
+.inv-kept { margin-top: 6px; }
+.inv-kept a { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 860px) {
+  .inv { --cut: 11px; }
+  .inv-cab { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .inv-stage { position: relative; top: auto; scroll-margin-top: 124px; }
+  .inv-show { aspect-ratio: 1.5; }
+  .inv-sum { width: 100%; }
+  .inv-sum div { flex: 1; min-width: 0; padding: 2px 10px; }
+  .inv-sum dd { font-size: calc(26px * var(--text-scale, 1)); }
+  .inv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .inv-item b, .inv-worth { padding-inline: 8px; }
+  .inv-item b { font-size: calc(13.5px * var(--text-scale, 1)); }
+  .inv-socket { min-height: 124px; }
   .inv-till .btn { flex: 1 1 100%; }
   .inv-till .btn-ghost { flex: 1 1 40%; }
 }
-@media (prefers-reduced-motion: reduce) { .inv-item, .inv-item > *, .inv-item .inv-pic::after { animation: none !important; } .inv-item:hover .inv-pic .diorama { scale: 1; } .inv-item button { transition: none; } .inv-item button:hover:not(:disabled) { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .inv *, .inv *::before, .inv *::after { animation: none !important; transition: none !important; } }
+[data-motion="off"] :is(.inv *, .inv *::before, .inv *::after) { animation: none !important; transition: none !important; }

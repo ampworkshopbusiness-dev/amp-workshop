@@ -1,6 +1,6 @@
 import { terrainHeight } from "./layout";
 import { NEON, type DowntownKit } from "./downtown";
-import { ARCH, BRIDGE, COLUMNS, DECKS, PARAPET, RAMP_FEET, edgeOpen, type Deck } from "./skyway";
+import { ARCH, BRIDGE, COLUMNS, CROSS_Y, DECKS, PARAPET, RAMP_FEET, edgeOpen, type Deck } from "./skyway";
 
 /** The raised roads as they are drawn: decks, parapets, columns, the cable-stayed bridge and the arch. */
 export function buildSkyway(k: DowntownKit): void {
@@ -71,7 +71,7 @@ export function buildSkyway(k: DowntownKit): void {
     if (color === null) k.box(m.rim, len, thick, thick, ...mid, 0, yaw, pitch);
     else k.glow(color, len, thick, thick, ...mid, pitch, yaw);
   };
-  const deckY = 14;
+  const deckY = CROSS_Y;
   for (const z of BRIDGE.towers) {
     for (const side of [-1, 1]) {
       const x = BRIDGE.x + side * 8.7;

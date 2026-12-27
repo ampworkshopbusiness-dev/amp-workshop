@@ -1,3 +1,5 @@
+import { dressHill } from "../ranges";
+import { isLow } from "../detail";
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, SurfaceKind } from "../city/layout";
 import { createExtraMeshes } from "../course/extraMeshes";
@@ -27,6 +29,11 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
 
   /* ------------------------------------------------------------- ground */
   const grassTex = grassTile(kit, false);
+  /* Rolling hills outside the fence. */
+  const hillAt = (x: number, z: number) => {
+    const far = Math.max(0, Math.hypot(Math.max(0, Math.abs(x - INNER.x) - (BOUNDS.maxX - BOUNDS.minX) / 2), Math.max(0, Math.abs(z - INNER.z) - (BOUNDS.maxZ - BOUNDS.minZ) / 2)) - 46);
+    return Math.min(38, far * 0.2 * (0.7 + 0.6 * Math.sin(x * 0.03) * Math.cos(z * 0.04)));
+  };
   const ground = mesh(own(new T.PlaneGeometry(1300, 1300, 70, 70)), lambert(0xffffff, { map: grassTex }));
   {
     const p = ground.geometry.attributes.position;
@@ -34,12 +41,16 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + INNER.x;
       const z = -p.getY(i) + INNER.z;
-      /* Rolling hills outside the fence. */
-      const far = Math.max(0, Math.hypot(Math.max(0, Math.abs(x - INNER.x) - (BOUNDS.maxX - BOUNDS.minX) / 2), Math.max(0, Math.abs(z - INNER.z) - (BOUNDS.maxZ - BOUNDS.minZ) / 2)) - 46);
-      p.setXYZ(i, x, Math.min(38, far * 0.2 * (0.7 + 0.6 * Math.sin(x * 0.03) * Math.cos(z * 0.04))), z);
+      p.setXYZ(i, x, hillAt(x, z), z);
       uv.setXY(i, x / 6, z / 6);
     }
     ground.geometry.computeVertexNormals();
+    /* Forest and bare rock on those hills. */
+    dressHill(T, root, own, { pines: isLow() ? 350 : 1100, rocks: isLow() ? 70 : 240 }, () => {
+      const [x, z] = [INNER.x + (rand() - 0.5) * 1120, INNER.z + (rand() - 0.5) * 1120];
+      const y = hillAt(x, z);
+      return y > 3 ? { x, y, z } : null;
+    }, 10);
     (ground.material as THREE.Material).userData.wet = 0.25;
   }
 
