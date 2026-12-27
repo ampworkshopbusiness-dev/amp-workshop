@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------------------------
  * Home surface — front page, hero slip, review sheet, coverage panel.
  *
- * Everything here belongs to `src/pages/Home.tsx`, `src/components/anim/hero.tsx`,
+ * Everything here belongs to `src/pages/Home.tsx`,
  * `src/components/money/AmbientReviews.tsx` and `src/components/ui/CoveragePanel.tsx`.
  * It exists so those files stop carrying `style={{}}` payloads: an inline size is the
  * reason the page ended up with eleven body sizes, and none of them can be reached by

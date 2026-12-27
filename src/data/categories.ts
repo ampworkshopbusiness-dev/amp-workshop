@@ -153,6 +153,13 @@ export const categories: Category[] = [
     animation: "sensor-ring",
     accent: "var(--cyan)",
   },
+  {
+    id: "wheels",
+    name: "Tires & wheels",
+    tagline: "Flats, slow leaks, broken spokes, a wheel that wobbles",
+    animation: "tire-air",
+    accent: "var(--warn)",
+  },
 ];
 
 export const categoryById = new Map(categories.map((c) => [c.id, c]));

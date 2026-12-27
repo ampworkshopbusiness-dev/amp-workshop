@@ -692,20 +692,6 @@ svg text {
     stroke-dashoffset: -40;
   }
 }
-@keyframes vw-pulse {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-@keyframes vw-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @keyframes vw-rise {
   from {
     opacity: 0;
@@ -716,35 +702,12 @@ svg text {
     transform: none;
   }
 }
-@keyframes vw-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-1.5px);
-  }
-  75% {
-    transform: translateX(1.5px);
-  }
-}
 .vw-rise {
   animation: vw-rise var(--dur-slow) var(--ease-out-soft) both;
-}
-.vw-spin {
-  animation: vw-spin 3.2s linear infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.vw-pulse {
-  animation: vw-pulse 1.5s ease-in-out infinite;
 }
 .vw-dash {
   stroke-dasharray: 5 6;
   animation: vw-dash 1.1s linear infinite;
-}
-.vw-shake {
-  animation: vw-shake 0.5s ease-in-out infinite;
 }
 
 /*
@@ -783,30 +746,6 @@ svg text {
   animation: vw-streak 0.9s linear infinite;
 }
 
-/* Draw-on traces: write themselves, hold long enough to be read, then replay. */
-@keyframes vw-draw {
-  0% {
-    stroke-dashoffset: 100;
-  }
-  50% {
-    stroke-dashoffset: 0;
-  }
-  88% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  96% {
-    stroke-dashoffset: 0;
-    opacity: 0;
-  }
-  100% {
-    stroke-dashoffset: 100;
-    opacity: 0;
-  }
-}
-.vw-draw {
-  animation: vw-draw 4.6s ease-in-out infinite;
-}
 
 /* The service radius: draws itself in, then the dashes creep around the circle. */
 @keyframes map-ring-draw {
@@ -1025,56 +964,16 @@ svg text {
     background: var(--panel-2);
   }
 }
-/*
- * A home-page art strip: the drawing cropped to a band, no panel of its own.
- *
- * The crop is set by aspect ratio, not by a pixel height, because the band a strip
- * reveals depends only on ratio: a scene is 320x200, so 16/5 shows the middle 100
- * units of 200 at any card width. A fixed height instead would show half the drawing
- * in a narrow column and a third of it in a wide one.
- *
- * The drawing is taken out of the flow on purpose. A scene is an <svg> with a
- * `viewBox` and no width or height, so it has an intrinsic size, and in flow that
- * size becomes the strip's minimum width: a card in a 341px column demanded 735px
- * and drew its mechanism over the card border and into the next one. Absolute on a
- * clipped box, the strip can only ever be as wide as the card that holds it.
- */
-.amp-thumb {
-  /* 16/6 rather than 16/5: a taller band keeps more of a scene's mechanism and its
-     drawn-in labels, where 16/5 used to slice labels mid-character at the band edge.
-     Captions (y≈166+ in the 320x200 authoring box) still fall outside the window. */
-  aspect-ratio: 16 / 6;
-  position: relative;
-  overflow: hidden;
-  min-width: 0;
-}
-.amp-thumb > svg {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
+
 /* Opened previews are the same problem one level up: art must not outgrow its panel. */
 .amp-bare {
   overflow: hidden;
   min-width: 0;
 }
 
-/*
- * SMIL is not the whole of a scene.
- *
- * A preview is stilled with `pauseAnimations()`, which only reaches <animate>
- * elements. The parts drawn from these shared keyframes - a hub can turning, a danger
- * pulse, a creeping dash - are CSS and ignore that call, so a thumbnail scrolled off
- * screen kept spinning on a phone and the motion switch never reached it either.
- * `Scene` now hands its verdict down as `data-run` and these rules finish the job.
- *
- * `animation: none` rather than pausing on purpose: paused freezes a drawn-on trace
- * at its undrawn frame, which reads as a broken picture rather than a still one.
- */
-.amp-bare[data-run="off"] :is(.vw-spin, .vw-pulse, .vw-dash, .vw-shake, .vw-draw, .vw-rise, .vw-wind, .vw-streak),
-[data-motion="off"] :is(.vw-spin, .vw-pulse, .vw-dash, .vw-shake, .vw-draw, .vw-rise, .vw-wind, .vw-streak) {
+/* Motion switched off: these clocks stop too. `none`, not paused, so nothing freezes half drawn. */
+.amp-bare[data-run="off"] :is(.vw-dash, .vw-rise, .vw-wind, .vw-streak),
+[data-motion="off"] :is(.vw-dash, .vw-rise, .vw-wind, .vw-streak) {
   animation: none;
 }
 

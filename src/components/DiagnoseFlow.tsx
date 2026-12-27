@@ -7,9 +7,9 @@ import type { Cause, Question, Symptom } from "../data/types";
 import { choose, initState, nextQuestion, replay, rank, trail } from "../engine/diagnose";
 import type { EngineState, Ranked } from "../engine/diagnose";
 import { fx, spark } from "../lib/fx";
-import { readSentence, urgentIn } from "../engine/nlMatch";
+import { completions, readSentence, urgentIn } from "../engine/nlMatch";
 import { aiGuess } from "../lib/aiGuess";
-import { Scene, sceneFault } from "./anim/Scene";
+import { FaultScene } from "./FaultScene";
 import { CategoryIcon } from "./ui/CategoryIcon";
 import { ConfidenceBar, Chip, DiyChip, KindBadge, SeverityChip, severityOf } from "./ui/Badge";
 import { rich } from "./ui/Rich";
@@ -119,7 +119,7 @@ function PickGroups({ list, onPick }: { list: Symptom[]; onPick: (s: Symptom) =>
   );
 }
 
-function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
+function SymptomPicker({ onPick }: { onPick: (s: Symptom, answers?: Record<string, string>) => void }) {
   const [sent] = useSearchParams();
   const [query, setQuery] = useState(() => (sent.get("q") ?? "").slice(0, 300));
   const q = query.trim();
@@ -136,6 +136,7 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
    */
   const read = useMemo(() => (q ? readSentence(q, site.brands) : null), [q]);
   const sentence = asSentence(query);
+  const more = useMemo(() => completions(q), [q]);
 
   /*
    * The one place a model is allowed to speak: the bench's own words found nothing to say.
@@ -208,6 +209,16 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
           onChange={(e) => setQuery(e.target.value)}
           autoFocus
         />
+        {more.length > 0 ? (
+          <div className="dx-typing" role="group" aria-label={copy.diagnose.typingLead}>
+            <span>{copy.diagnose.typingLead}</span>
+            {more.map((m) => (
+              <button key={m} type="button" onClick={() => setQuery(m)}>
+                {m}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <p className="dx-search-hint dx-possible-note">{copy.diagnose.possibleNote}</p>
         <p className="muted dx-search-hint">
           {copy.diagnose.noMatchBefore}{" "}
@@ -246,7 +257,7 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
             <h2 className="t-h2">{copy.diagnose.libTitle}</h2>
             <p className="muted dx-line">{copy.diagnose.libNote}</p>
           </div>
-          <PickGroups list={read.paths.map((p) => p.symptom)} onPick={onPick} />
+          <PickGroups list={read.paths.map((p) => p.symptom)} onPick={(s) => onPick(s)} />
           <p className="muted dx-browse dx-lib-browse">
             <Link to="/library">{copy.diagnose.browseCta}</Link>
           </p>
@@ -274,7 +285,7 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom) => void }) {
         <div className="dx-extra">
           <GuessKicker text={copy.diagnose.guess.modelLabel} tone="var(--muted)" />
           <p className="muted dx-line">{copy.diagnose.guess.modelNote}</p>
-          <PickGroups list={extra} onPick={onPick} />
+          <PickGroups list={extra} onPick={(s) => onPick(s)} />
         </div>
       )}
     </div>
@@ -318,7 +329,7 @@ function QuestionCard({
       <h2 className="t-h2 dx-qtitle">{question.prompt}</h2>
 
       <div className={`dx-qmedia${question.image && question.animation ? " dx-qmedia--pair" : ""}`}>
-        {question.animation && <Scene animation={question.animation} label={question.prompt} compact />}
+        {question.animation && <FaultScene animation={question.animation} label={question.prompt} />}
         {question.image && <Photo image={question.image} />}
       </div>
 
@@ -445,7 +456,7 @@ function CauseDetail({ cause, confidence }: { cause: Cause; confidence: number }
           <SeverityChip severity={cause.severity} />
           <DiyChip level={cause.diyLevel} />
           <Chip>{cause.timeEst}</Chip>
-          <Chip color={accent}>{rangeText(cause.costEstUsd)} {copy.diagnose.inParts}</Chip>
+          {cause.costEstUsd ? <Chip color={accent}>{rangeText(cause.costEstUsd)} {copy.diagnose.inParts}</Chip> : null}
         </div>
         <h3 className="dx-cause-title">{cause.name}</h3>
         <p className="dx-cause-sub">{rich(cause.summary)}</p>
@@ -454,9 +465,9 @@ function CauseDetail({ cause, confidence }: { cause: Cause; confidence: number }
 
       {cause.animation && (
         <div className={`dx-detail-media${cause.image ? " dx-detail-media--pair" : ""}`}>
-          <Scene
+          <FaultScene
             animation={cause.animation}
-            fault={sceneFault(cause.id)}
+            fault={cause.id}
             label={cause.name}
           />
           {cause.image && <Photo image={cause.image} />}
@@ -592,7 +603,7 @@ function ResultPanel({
           )}
           {top && (
             <span className="dx-chip-num">
-              <Chip color={sev}>{rangeText(top.cause.costEstUsd)} {copy.diagnose.inParts}</Chip>
+              {top.cause.costEstUsd ? <Chip color={sev}>{rangeText(top.cause.costEstUsd)} {copy.diagnose.inParts}</Chip> : null}
             </span>
           )}
         </div>
@@ -783,8 +794,8 @@ export function DiagnoseFlow() {
     setState(next);
   }
 
-  function pick(s: Symptom) {
-    restore(null, s, {});
+  function pick(s: Symptom, answers: Record<string, string> = {}) {
+    restore(null, s, answers);
   }
 
   /** Starting over has to clear the answers from the address too, or a reload replays them. */

@@ -92,6 +92,95 @@ function tokens(text: string): string[] {
   return found.filter((w) => w.length > 2 && !STOP.has(w)).map(canon);
 }
 
+/* ------------------------------------------------------------ typos and slang */
+
+/** Spellings that are real words, so a typo check can never catch them. */
+const SLANG: [RegExp, string][] = [
+  [/\bbreaks?\b(?=\s+(?:lever|pads?|fluid|rotor|disc|line|light|dont|doesnt|wont|are|is|squeal|squeak|squeek|feel|rub|grind|make|not|stopped|cable)\w*)/g, "brakes"],
+  [/\b(?<=(?:my|front|rear|back|the) )breaks?\b(?!\s+(?:off|down|in|when))/g, "brakes"],
+  [/\btyre(s?)\b/g, "tire$1"],
+  [/\bpeddle|\bpeddal/g, "pedal"],
+  [/\bbatts?\b/g, "battery"],
+  [/\bspeedo\b/g, "speedometer"],
+  [/\bderailer\b/g, "derailleur"],
+  [/\b(?:km ?h|kph|kmh|kms?|kilometers?|kilometres?)\b/g, "kilometers"],
+];
+
+/** Every word the guides use, and the shorter list a typo may be corrected to. Read once: a word is only ever added by a new guide. */
+let words: { known: Set<string>; targets: Map<string, number> } | null = null;
+function vocabulary() {
+  if (words) return words;
+  const known = new Set<string>();
+  const targets = new Map<string, number>();
+  const read = (text: string, target: boolean) => {
+    for (const w of text.toLowerCase().replace(/['’]/g, "").match(/[a-z]{3,}/g) ?? []) {
+      known.add(canon(w));
+      if (target && w.length > 3 && !STOP.has(w)) targets.set(w, (targets.get(w) ?? 0) + 1);
+    }
+  };
+  for (const s of symptoms) {
+    read([s.title, ...(s.say ?? []), ...s.causes.flatMap((c) => [c.name, ...(c.say ?? [])])].join(" "), true);
+    read([s.blurb, s.guideTitle, s.guideIntro, ...s.causes.flatMap((c) => [c.summary, c.explanation]), ...s.questions.flatMap((q) => [q.prompt, q.why, ...q.answers.map((a) => a.label)])].join(" "), false);
+  }
+  for (const w of [...Object.keys(BRIDGE), ...Object.keys(PART_TO_CATEGORY), ...STOP]) known.add(canon(w));
+  return (words = { known, targets });
+}
+
+/** How many single-letter slips apart two words are, swapped neighbors counting as one. Stops caring past `max`. */
+function slips(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let [prev, row] = [[] as number[], Array.from({ length: b.length + 1 }, (_, j) => j)];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      const same = a[i - 1] === b[j - 1] ? 0 : 1;
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + same);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j], prev[j - 2] + 1);
+    }
+    [prev, row] = [row, next];
+  }
+  return row[b.length];
+}
+
+/** The sentence with its slang and typos put right. A word the guides already use is never touched. */
+export function tidy(text: string): string {
+  const { known, targets } = vocabulary();
+  let out = text.toLowerCase().replace(/['’]/g, "");
+  for (const [re, to] of SLANG) out = out.replace(re, to);
+  return out.replace(/[a-z]{4,}/g, (w) => {
+    if (known.has(canon(w))) return w;
+    const max = w.length > 6 ? 2 : 1;
+    let [best, score] = [w, max + 1];
+    for (const [t, n] of targets) {
+      if (t[0] !== w[0]) continue;
+      const d = slips(w, t, max) - Math.min(n, 9) / 100;
+      if (d < score && d <= max) [best, score] = [t, d];
+    }
+    return best;
+  });
+}
+
+/** Tokens of each thing riders say, kept with the list they came from so an edited guide is read again. */
+const spoken = new WeakMap<string[], string[][]>();
+function phrasesOf(say: string[] | undefined): string[][] {
+  if (!say) return [];
+  let out = spoken.get(say);
+  if (!out) spoken.set(say, (out = say.map((p) => [...new Set(tokens(p))]).filter((t) => t.length > 0)));
+  return out;
+}
+/** What a sentence scores for containing one of those phrases, in any word order. Longer phrases say more. */
+const PHRASE_PAY = [0, 5, 13, 18, 22];
+function saidScore(say: string[] | undefined, heard: Set<string>): number {
+  let best = 0;
+  let hits = 0;
+  for (const p of phrasesOf(say)) {
+    if (!p.every((w) => heard.has(w))) continue;
+    hits++;
+    best = Math.max(best, PHRASE_PAY[Math.min(4, p.length)]);
+  }
+  return best + Math.min(3, Math.max(0, hits - 1)) * 1.5;
+}
+
 /** term -> times it appears, which is how a repeated word earns a little more. */
 function lex(text: string): Map<string, number> {
   const out = new Map<string, number>();
@@ -216,8 +305,13 @@ const PART_TO_CATEGORY: Record<string, CategoryId[]> = {
   throttle: ["controller", "motor"],
   bms: ["battery"],
   cell: ["battery"],
-  tire: ["drivetrain", "suspension"],
-  tube: ["drivetrain"],
+  tire: ["wheels"],
+  tube: ["wheels"],
+  spoke: ["wheels"],
+  rim: ["wheels"],
+  derailleur: ["drivetrain"],
+  headlight: ["electrical"],
+  horn: ["electrical"],
   chain: ["drivetrain"],
   cassette: ["drivetrain"],
   pedal: ["drivetrain"],
@@ -493,6 +587,7 @@ function fields(s: Symptom): Field[] {
   return [
     { weight: 3, terms: lex(s.title) },
     { weight: 2.2, terms: lex(s.guideTitle) },
+    { weight: 1.6, terms: lex((s.say ?? []).join(" ")) },
     { weight: 2, terms: lex(s.causes.map((c) => c.name).join(" ")) },
     { weight: 1.5, terms: lex(s.blurb) },
     { weight: 0.9, terms: lex(s.causes.map((c) => c.summary).join(" ")) },
@@ -506,6 +601,7 @@ function fields(s: Symptom): Field[] {
 function causeFields(c: Cause): Field[] {
   return [
     { weight: 2.4, terms: lex(c.name) },
+    { weight: 2.4, terms: lex((c.say ?? []).join(" ")) },
     { weight: 1.2, terms: lex(c.summary) },
     { weight: 0.5, terms: lex(c.explanation.slice(0, 400)) },
     { weight: 0.4, terms: lex((c.fix?.parts ?? []).map((p) => p.name).join(" ")) },
@@ -562,6 +658,8 @@ export interface NlRead {
   urgent: boolean;
   /** The words this reading actually used, for the "I heard you" line. */
   heard: string[];
+  /** Typos put right before reading, as [typed, read as]. */
+  fixed: [string, string][];
 }
 
 /** Under this much overlap a "guess" is a coin flip dressed up as an answer. */
@@ -583,21 +681,33 @@ const WEAK_LEADER = 3.6;
 const TITLE_PHRASE_BONUS = 12;
 
 export function readSentence(
-  text: string,
+  typed: string,
   brands: { id: string; name: string }[] = [],
 ): NlRead {
+  const text = tidy(typed);
+  const said = new Set(tokens(text));
+  const before = typed.toLowerCase().replace(/['’]/g, "").split(/\s+/);
+  const after = text.split(/\s+/);
+  const fixed = before.length === after.length ? before.flatMap((w, i): [string, string][] => (w !== after[i] ? [[w, after[i]]] : [])) : [];
   const neg = negated(text);
   const heard = tokens(text).filter((w) => !neg.has(w));
   const terms = queryTerms(text, neg);
-  const clean = text.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const clean = typed.toLowerCase().replace(/[^a-z0-9]/g, "");
   const brandHits = brands.filter((b) => clean.includes(b.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
 
-  if (!terms.size) return { paths: [], best: null, brands: brandHits.map((b) => b.name), urgent: false, heard };
-  const scored = symptoms
-    .map((s) => {
-      const fs = fields(s);
+  if (!terms.size) return { paths: [], best: null, brands: brandHits.map((b) => b.name), urgent: false, heard, fixed };
+  /* A word most guides use ("battery", "power") says less about which one fits than a rare one does. */
+  const sheets = symptoms.map((s) => ({ s, fs: fields(s) }));
+  const rarity = new Map<string, number>();
+  for (const term of terms.keys()) {
+    const n = sheets.filter(({ fs }) => fs.some((f) => f.weight >= 2 && f.terms.has(term))).length;
+    rarity.set(term, n <= 3 ? 1 : Math.max(0.4, 1 - (n - 3) * 0.07));
+  }
+  const scored = sheets
+    .map(({ s, fs }) => {
       let score = 0;
       const touched: string[] = [];
+      score += saidScore(s.say, said);
       /* The rider's words as a run in the guide's title, in the order they typed them. */
       if (heard.length >= 2) {
         const titleRun = ` ${tokens(s.title).join(" ")} `;
@@ -606,6 +716,7 @@ export function readSentence(
       for (const [term, w] of terms) {
         let got = 0;
         for (const f of fs) got += hit(f, term, w);
+        got *= rarity.get(term) ?? 1;
         if (got > 0) {
           score += got;
           if (w >= 1) touched.push(term);
@@ -634,7 +745,7 @@ export function readSentence(
   const urgent = isUrgent(terms.keys());
   /* No part named and nothing observed: the words are a shrug, not a symptom. Every path
      is weak so the card asks for one more detail instead of showing a firm percentage. */
-  const vague = heard.length > 0 && !hasConcreteSignal(heard);
+  const vague = heard.length > 0 && !hasConcreteSignal(heard) && !symptoms.some((s) => saidScore(s.say, said) > 5);
   const paths: NlPath[] = shown.map(({ symptom, score, touched }, i) => {
     /* `PART_TO_CATEGORY` exists because naming a part is not naming a fault, and the path
        scorer honours it - a part word adds 1.4 to a category and never picks a cause. The cause
@@ -647,7 +758,7 @@ export function readSentence(
        part words even when urgent cost five of the 22 hazard rows their severe headline. */
     const raw = symptom.causes.map((c) => {
       const cs = causeFields(c);
-      let boost = 0;
+      let boost = saidScore(c.say, said) * 0.6;
       const words: string[] = [];
       for (const [term, w] of terms) {
         if (partMap.has(term) && !urgent) continue;
@@ -684,7 +795,25 @@ export function readSentence(
     };
   });
 
-  return { paths, best: paths[0] ?? null, brands: brandHits.map((b) => b.name), urgent, heard };
+  return { paths, best: paths[0] ?? null, brands: brandHits.map((b) => b.name), urgent, heard, fixed };
+}
+
+/**
+ * Things riders say that start with, or go on from, what is in the box, so a phone needs one tap
+ * instead of a sentence. The last word may be half typed.
+ */
+export function completions(typed: string, limit = 5): string[] {
+  const parts = typed.toLowerCase().replace(/['’]/g, "").split(/\s+/).filter(Boolean);
+  if (!parts.length || typed.trim().length < 3) return [];
+  const found: { say: string; score: number }[] = [];
+  for (const s of symptoms)
+    for (const say of s.say ?? []) {
+      const ws = say.split(" ");
+      if (ws.length < 2 || say === parts.join(" ")) continue;
+      if (!parts.every((p, i) => ws.some((w) => (i === parts.length - 1 ? w.startsWith(p) : w === p)))) continue;
+      found.push({ say, score: (say.startsWith(parts.join(" ")) ? 10 : 0) + (s.common ? 2 : 0) - ws.length * 0.1 });
+    }
+  return [...new Set(found.sort((a, b) => b.score - a.score).map((f) => f.say))].slice(0, limit);
 }
 
 export interface NlSuggestion extends NlCause {
@@ -722,7 +851,8 @@ export function suggestFaults(read: NlRead, limit = 3): NlSuggestion[] {
  * stop riding should not depend on them typing a second word.
  */
 export function urgentIn(text: string): boolean {
-  return isUrgent(queryTerms(text, negated(text)).keys());
+  const t = tidy(text);
+  return isUrgent(queryTerms(t, negated(t)).keys());
 }
 
 /* ------------------------------------------------ what to do about it, honestly */

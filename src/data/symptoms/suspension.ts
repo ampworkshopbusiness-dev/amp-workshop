@@ -20,6 +20,7 @@ export const suspensionSymptoms: Symptom[] = [
     title: "The front end dives, then the bike wanders on the brakes",
     blurb: "It feels like the bars go light, and the bike wanders or clunks when I brake hard or hit a bump.",
     common: true,
+    say: ["fork leaking", "fork seal", "fork oil", "fork too soft", "fork stiff", "front suspension", "front end dives", "forks bottom out"],
     animation: "fork-damping",
     guideTitle: "Front fork dives and the bike feels unstable under braking",
     guideIntro:
@@ -345,7 +346,8 @@ export const suspensionSymptoms: Symptom[] = [
     slug: "ebike-rear-suspension-bottoming-out",
     title: "The rear suspension bottoms out over small bumps",
     blurb: "A hard clunk from the back over things that should not be big hits, and the bike feels kicked around.",
-    animation: "fork-damping",
+    say: ["rear shock", "shock leaking", "back suspension", "rear suspension", "bottoms out", "too bouncy", "rear end sags"],
+    animation: "rear-shock",
     guideTitle: "Rear suspension bottoms out with a clunk over small bumps",
     guideIntro:
       "Bottoming is almost always a setting that drifted rather than a part that failed. Measuring sag takes ten minutes and answers most of it; the rest is a shock that has lost its damping, or linkage bearings with play in them.",
@@ -355,7 +357,7 @@ export const suspensionSymptoms: Symptom[] = [
         kind: "feel",
         prompt: "When does it bottom?",
         why: "Bottoming with a passenger or cargo is a spring-rate or preload question. Bottoming with the rider alone means the shock is nowhere near its intended ride height, which is a setting, a sag, or a tired damper.",
-        animation: "fork-damping",
+        animation: "rear-shock",
         answers: [
           {
             id: "loaded-only",
@@ -433,7 +435,7 @@ export const suspensionSymptoms: Symptom[] = [
           "Hold the bars, push the seat down hard and release.",
           "Do it three times and watch the tail of the bike.",
         ],
-        animation: "fork-damping",
+        animation: "rear-shock",
         answers: [
           {
             id: "settles-once",
@@ -510,7 +512,7 @@ export const suspensionSymptoms: Symptom[] = [
         diyLevel: "basic",
         timeEst: "20-40 min",
         costEstUsd: [0, 40],
-        animation: "fork-damping",
+        animation: "rear-shock",
         explanation:
           "Rear travel is split: some of it is left for the bump to use, some is already taken by the rider's weight. Sag is that second number, and if it is too big there is nothing left when the wheel kicks up. Coil shocks take preload - a threaded collar or a snap-ring position - and air shocks take pressure. Both are meant to be changed when the bike carries a different load, which is exactly why so many bikes are set up for a solo rider and then spend their life carrying a passenger.",
         fix: {
@@ -544,7 +546,7 @@ export const suspensionSymptoms: Symptom[] = [
         diyLevel: "basic",
         timeEst: "20 min",
         costEstUsd: [0, 40],
-        animation: "fork-damping",
+        animation: "rear-shock",
         explanation:
           "The opposite error, and it feels similar to a rider: harsh and skipping, and a clunk when the wheel is forced up. Too much preload keeps the suspension high in its travel, so the tire and the linkage take the hit instead of the spring. It also loses traction because the wheel skips across the bump rather than following it, which riders describe as the back end 'going light'.",
         fix: {
@@ -568,7 +570,7 @@ export const suspensionSymptoms: Symptom[] = [
         diyLevel: "pro-only",
         timeEst: "Shop job",
         costEstUsd: [45, 260],
-        animation: "fork-damping",
+        animation: "rear-shock",
         explanation:
           "Cheap coil-over shocks on commuter and kids' bikes often have very little damping at all from the factory - a spring and a sealed tube with oil enough to lubricate, not to control. When the seal weeps, even that goes. The tell is the rebound test: the spring returns whatever the oil is doing, so a shock that keeps oscillating or packs lower with each hit has lost control rather than support. Replacement is usually the honest answer on a budget shock; rebuilding one only makes sense if the unit is serviceable and worth the labor.",
         fix: {
@@ -647,6 +649,7 @@ export const suspensionSymptoms: Symptom[] = [
     title: "The handlebars wobble, or there's a click from the steering when I brake",
     blurb: "A knock or a notch when I brake or turn, and the bars feel loose or notchy at low speed.",
     urgent: true,
+    say: ["speed wobble", "death wobble", "handlebars shake", "handlebars wobble", "headset loose", "steering loose", "clunk when braking", "front end shakes", "play in steering"],
     animation: "steering-load",
     guideTitle: "Handlebar wobble or clicking from the steering under braking",
     guideIntro:

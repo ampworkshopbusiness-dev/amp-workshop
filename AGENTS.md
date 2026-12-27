@@ -70,15 +70,12 @@ of merged `main`, never from a feature branch.
 - **`BuildIssue` carries `kind` + `numbers`, never sentences.** Wording belongs in
   `copy.labs.build.panel.issues`. A new warning kind must also be
   added to `FIGURE_KEYS` in `scripts/check-builds.mjs`, which fails on purpose when it is missing.
-- **Scenes are hand-written SVG** in `src/components/anim/`, SMIL-driven so reduced-motion works
-  (`Scene.tsx` explains why not CSS). No animation library, no Lottie. The one exception is the home
-  hero's bodywork, which paints `public/img/hero-bike.png` through a mask — rebuild that asset with
-  `npm run hero:art` from `scripts/fixtures/hero-source.png` instead of editing the PNG. Its wheels
-  are still drawn, because the picture's own tyres cannot spin. Register the key in
-  `ANIMATION_KEYS` (`src/data/types.ts`) and in `Scene.tsx` — the typed registry fails the build on a
-  missing component, which is the point.
-- **Drawing conventions the owner has corrected repeatedly:** limb length is constant across every frame
-  (`workshop.tsx:45`), a hand is one flat mass and never individual fingers (`throttle.tsx:113`).
+- **Fault scenes are 3D** in `src/components/diorama/fault.ts` (`bench.ts` holds the cutaway parts). Register a new
+  key in `ANIMATION_KEYS` (`src/data/types.ts`) and caption it in `copy.scenes`; the typed caption list fails the
+  build on a missing one.
+- **Search changes are scored.** `npm run diagnosis:check` runs real rider phrasings through the search and fails when
+  the right guide comes up less often. Never tune against the `unseen` set.
+- **Sound stops when nobody is looking** (`src/lib/away.ts`). Any new `AudioContext` has to listen to it.
 - **Card order is deliberate:** a scene sits below the words that name it — except the lab boxes, which
   put the animation first on purpose. Do not "harmonise" them back.
 - **A new lab is wired in five places and only one of them is checked.** `LABS` in `LabTabs.tsx` defines

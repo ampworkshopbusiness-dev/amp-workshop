@@ -280,7 +280,6 @@ html body .awsh-main .build-rail .throttle-sticker { width: 100%; max-width: non
 html body .awsh-main :is(.t-h1, .t-page) { padding-bottom: 0.14em; margin-bottom: -0.14em; }
 html body .awsh-main .map-frame .map-zoom { left: auto; margin-block: 8px; }
 /* Scenes are drawn 16:10. Shown whole, not sliced. */
-html body .awsh-main .amp-problems .amp-thumb { aspect-ratio: 16 / 10; }
 html body .awsh-main .hmp-k::first-letter { text-transform: uppercase; }
 html body .awsh-main .lab-page .lab-list { padding: 0; border: 0; background: none; box-shadow: none; }
 @media (max-width: 560px) {

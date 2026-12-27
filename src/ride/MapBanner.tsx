@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Diorama } from "../components/diorama/Diorama";
 import { prefersStill } from "../components/labs/webgl";
 import { copy } from "../data/copy";
 import { bossBeaten, bossOf } from "../lib/blueprints";
-import type { BuildChoices } from "../lib/buildModel";
 import { STILL, warmStill } from "./LoadingScreen";
 import { STARS, type RideHow, type RideMap } from "./MapPicker";
 import { bossRider, statsOf } from "./course/rivals";
@@ -22,11 +20,10 @@ const MAPS: { id: RideMap; title: string; body: string; sky: string; hue: string
 /**
  * Every map, one at a time, on one big banner that turns by itself. The bar under the small picture
  * is the clock: when it fills up, the next map comes round. It waits while someone points at it or
- * tabs into it, and stops for good once they pick a map themselves. `live` puts the moving 3D scene
- * on top of the still, and only ever for the map on show. The city is too big to build for a card, so it
- * keeps its picture, taken in the game, and drifts. `locked` replaces the ride button.
+ * tabs into it, and stops for good once they pick a map themselves. Every map shows a
+ * picture taken in the game that drifts slowly. `locked` replaces the ride button.
  */
-export function MapBanner({ onRide, live, hold = false, first, locked }: { onRide: (id: RideMap, how?: RideHow) => void; live?: BuildChoices; hold?: boolean; first?: RideMap; locked?: (id: RideMap) => ReactNode }) {
+export function MapBanner({ onRide, hold = false, first, locked }: { onRide: (id: RideMap, how?: RideHow) => void; hold?: boolean; first?: RideMap; locked?: (id: RideMap) => ReactNode }) {
   const [at, setAt] = useState(() => Math.max(0, MAPS.findIndex((m) => m.id === first)));
   const [turning, setTurning] = useState(() => !first && !prefersStill());
   const [inView, setInView] = useState(true);
@@ -94,13 +91,8 @@ export function MapBanner({ onRide, live, hold = false, first, locked }: { onRid
         }}
       >
         {MAPS.map((m, i) => (
-          <img key={m.id} src={STILL[m.id]} alt="" draggable={false} data-on={i === at} data-map={m.id} loading={i === at ? "eager" : "lazy"} />
+          <img key={m.id} src={STILL[m.id]} alt="" draggable={false} data-on={i === at} loading={i === at ? "eager" : "lazy"} />
         ))}
-        {live && !hold && map.id !== "city" ? (
-          <div className="mapb-live" key={map.id}>
-            <Diorama kind={map.id} choices={live} label={map.title} />
-          </div>
-        ) : null}
         <div className="mapb-text" key={`${map.id}-text`} aria-live={turning ? "off" : "polite"}>
           <h3>{map.title}</h3>
           <p>{map.body}</p>

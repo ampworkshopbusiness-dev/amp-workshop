@@ -49,7 +49,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   const owned: { dispose(): void }[] = [];
   const own = <X extends { dispose(): void }>(x: X): X => (owned.push(x), x);
   const cols = [0, 1.4, 2.6, 4, 6, 8.5, 11.5, 15, 19, 24, 30, 37, 45, 54, 65, 78, 93, 111, 132, 157, 186, 220, 262];
-  const drops = [0, 1.6, 3.4, 5, 7, 9.5, 12, 15, 18, 21, 24, 27];
+  const drops = small ? [0, 1.6, 3.4, 5, 7, 9.5, 12, 15, 18, 21, 24, 27] : [0, 0.8, 1.7, 2.6, 3.6, 4.6, 5.6, 6.8, 8, 9.4, 11, 12.6, 14.4, 16.4, 18.6, 21, 24, 27];
   const step = small ? 10 : 6;
   /** A tile is laid in pieces short enough for the camera to skip the ones behind it. */
   const PIECES = 4;
@@ -57,7 +57,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   const mat = own(landscape(T, solid(T, !small, { vertexColors: true }), { dry: 0xb39a55, soil: 0x9a5f3c, rock: 0x94775b, dryness: 0.44, bare: 0.3, bump: 1.2 }));
   mat.userData.wet = 0.15;
   const kit = own(createTreeKit(T));
-  const [scrub, straw, red, moss] = [0x45592f, 0x8c8449, 0x8a5b3f, 0x5f7335].map((c) => new T.Color(c));
+  const [scrub, straw, red, moss, iceplant, stone] = [0x45592f, 0x8c8449, 0x8a5b3f, 0x5f7335, 0x7d7a3a, 0xa8977d].map((c) => new T.Color(c));
   const c = new T.Color();
   const build = (n: number) => {
     const g = new T.Group();
@@ -84,6 +84,9 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
       drops.forEach((over, i) => {
         pos.push(edge + over, cliffHeight(over, z), z + n * long);
         c.copy(scrub).lerp(straw, wrap(over, z, 40, 61) * 0.7).lerp(red, over > 3 ? 0.35 : 0.1);
+        /* Ice plant spilling over the lip, bare rock ribs below it, and layers of paler stone further down. */
+        c.lerp(iceplant, (over > 0.8 && over < 9 ? 0.75 : 0) * smooth(0.52, 0.68, wrap(over, z, 24, 71)));
+        if (over > 4) c.lerp(stone, 0.85 * smooth(0.46, 0.66, wrap(over * 0.5, z, 15, 75))).multiplyScalar(0.9 + 0.16 * Math.sin(cliffHeight(over, z) * 2.1));
         col.push(c.r, c.g, c.b);
         if (k && i) {
           const a = seen + k * drops.length + i;
@@ -143,6 +146,11 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   plant([[brush[1], kit.leaves]], Math.round(130 * k), () => spot(3.2, 50, 1.5), (out) => [0.7 + rand() * 0.9 + out * 0.012, 0.75 + rand() * 0.4], sage);
   plant([[brush[0], kit.leaves]], Math.round(110 * k), seaward, () => [0.5 + rand() * 0.8, 0.7], green);
   plant([[brush[1], kit.leaves]], Math.round(60 * k), seaward, () => [0.5 + rand() * 0.7, 0.6], sage);
+  /* The ocean side up close: more brush, rocks breaking through, and a few cypress leaning over the edge. */
+  const lip = (from: number, to: number) => () => ({ out: -(across + from + rand() ** 1.4 * (to - from)), z: -rand() * long });
+  plant([[brush[0], kit.leaves]], Math.round(130 * k), lip(1.2, 9), () => [0.35 + rand() * 0.55, 0.65], [0xa9b45c, 0xc4b860, 0xd8875a, 0x8fa552], 0.2);
+  plant([[own(boulderGeometry(T)), own(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))]], Math.round(90 * k), lip(1.4, 24), () => [0.25 + rand() ** 2 * 1.9, 0.85], [0xb7a68c, 0x9a8871, 0xc6b595, 0x857462], 0.35);
+  plant([[kit.parts.cypress.bark, kit.bark], [kit.parts.cypress.leaves, kit.leaves]], Math.max(1, Math.round(4 * k)), lip(3, 9), () => [0.6 + rand() * 0.35, 0.8 + rand() * 0.2], [0xffffff, 0xe6f0d0, 0xd2e4c4], 0.12, true);
   /* Far up the slope the same brush is only a rounded lump. */
   const lump = own(new T.IcosahedronGeometry(1, 0));
   const lumpMat = own(new T.MeshLambertMaterial({ color: 0xffffff, flatShading: false }));
@@ -167,7 +175,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   tuft.setAttribute("position", new T.Float32BufferAttribute(blade, 3));
   tuft.setAttribute("normal", new T.Float32BufferAttribute(blade.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   const grass = own(new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide }));
-  plant([[tuft, grass]], Math.round(420 * k), () => (rand() < 0.4 ? { out: -(across + 0.7 + rand() * 3), z: -rand() * long } : spot(1.4, 16, 1.6)), () => [0.5 + rand() * 0.8, 1], [0xb5a55c, 0x8f9650, 0xc9b56a, 0x74833f], 0.05);
+  plant([[tuft, grass]], Math.round(640 * k), () => (rand() < 0.6 ? { out: -(across + 0.7 + rand() ** 1.4 * 9), z: -rand() * long } : spot(1.4, 16, 1.6)), () => [0.5 + rand() * 0.8, 1], [0xb5a55c, 0x8f9650, 0xc9b56a, 0x74833f], 0.05);
 
   /* ---- laid end to end. Two of each piece, so any stretch of road can be covered; five show at a time. */
   const laid = [...pieces, ...pieces.map((g) => g.clone())].map((g, i) => {
@@ -178,6 +186,8 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   });
   let from = NaN;
   return {
+    kit,
+    brush,
     /** Keep one piece behind the rider and at least 900 m ahead covered. */
     step(z: number) {
       const at = Math.floor(-z / long);

@@ -14,6 +14,7 @@ export const batterySymptoms: Symptom[] = [
     blurb:
       "Bars read full when you stop. Hit a climb or make the motor pull hard, and the display drops to one bar or the bike cuts out. A few minutes later it works again.",
     common: true,
+    say: ["battery dies fast", "battery drains fast", "losing range", "less range", "dies on hills", "dies uphill", "voltage sag", "battery drops fast", "shuts off uphill", "cuts out on hills", "bad range", "battery percentage drops", "miles per charge", "range in cold"],
     animation: "voltage-sag",
     guideTitle: "Why your e-bike dies under load but recovers after resting",
     guideIntro:
@@ -655,6 +656,7 @@ export const batterySymptoms: Symptom[] = [
     blurb:
       "You plug in and nothing happens, the charger flashes, or it goes green in under a minute with the pack still low.",
     common: true,
+    say: ["battery not charging", "wont charge", "charger light green", "charger stays green", "charger stays red", "charger not working", "charge port", "charging port", "stops charging early", "charger no light", "wont take a charge", "wont hold a charge"],
     animation: "circuit-flow",
     guideTitle: "E-bike battery won't charge: the red-light / green-light split",
     guideIntro:

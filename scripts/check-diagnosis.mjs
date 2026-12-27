@@ -8,7 +8,7 @@
  * across updates; a required case fails non-zero if its expectation regresses.
  */
 import { createServer } from "vite";
-import { writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 const server = await createServer({
@@ -216,6 +216,23 @@ for (const c of CASES) {
       fail(`"${c.query}": ${ex.notAbove.cause} ranked above battery sag / range-collapse`);
     }
   }
+}
+
+/* How much of what riders type has a guide, and how often the right one comes up. */
+const bench = JSON.parse(readFileSync("scripts/fixtures/symptom-benchmark.json", "utf8"));
+for (const [name, rows, floor] of [["tuned", bench.rows, [0.85, 0.95]], ["unseen", bench.unseen, [0.65, 0.85]]]) {
+  let [covered, first, top3] = [0, 0, 0];
+  for (const [q, want] of rows) {
+    if (!want.length) continue;
+    covered++;
+    const got = nl.readSentence(q).paths.slice(0, 3).map((p) => p.symptom.id);
+    if (want.includes(got[0])) first++;
+    if (got.some((id) => want.includes(id))) top3++;
+  }
+  const pct = (n, of) => `${Math.round((n / of) * 100)}%`;
+  console.log(`${name}: ${rows.length} phrasings, ${pct(covered, rows.length)} have a guide, right one first ${pct(first, covered)}, in the top three ${pct(top3, covered)}`);
+  if (first / covered < floor[0]) fail(`${name} phrasings: right guide first fell to ${pct(first, covered)}`);
+  if (top3 / covered < floor[1]) fail(`${name} phrasings: right guide in the top three fell to ${pct(top3, covered)}`);
 }
 
 const out = "scripts/fixtures/diagnosis-regression.json";

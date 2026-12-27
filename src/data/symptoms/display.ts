@@ -19,6 +19,7 @@ export const displaySymptoms: Symptom[] = [
     blurb:
       "The display won't come on, or it drops out. It may dim or restart when you accelerate hard, or show a code while the bike rides oddly. Usually it's a plug, the power supply, or another part reporting through the screen - rarely the display itself.",
     common: true,
+    say: ["error code", "screen blank", "screen black", "display not working", "display flickers", "screen flickers", "display went out", "cracked screen", "shows an error", "screen white"],
     animation: "display-mock",
     guideTitle:
       "E-bike display blank, flickering, or showing an error code: what the screen is telling you",

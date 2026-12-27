@@ -414,7 +414,8 @@ const CAR_COUNTS: [CarVariant, number][] = [
   ["sedan", 12], ["suv", 8], ["taxi", 4], ["sports", 4], ["pickup", 4],
   ["van", 3], ["truck", 2], ["police", 5], ["ambulance", 1], ["bus", 5],
 ];
-const CYC_COUNT = 12;
+/** No computer bikes in the city: the draws and the traffic sums they took go to the frame rate instead. */
+const CYC_COUNT = 0;
 /** Only what is near the rider drives. Left behind by this much, a car moves to a street up ahead. */
 const RECYCLE_CAR = 290;
 /** How near a car may appear, and how far off. In between it has to be out of sight. */

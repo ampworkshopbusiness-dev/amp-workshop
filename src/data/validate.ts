@@ -102,7 +102,7 @@ export function validateContent(all: Symptom[]): string[] {
       if (c.animation && !VALID_ANIM.has(c.animation)) {
         problems.push(`${s.id}/${c.id}: unknown animation "${c.animation}"`);
       }
-      if (c.costEstUsd[0] > c.costEstUsd[1]) problems.push(`${s.id}/${c.id}: cost range inverted`);
+      if (c.costEstUsd && c.costEstUsd[0] > c.costEstUsd[1]) problems.push(`${s.id}/${c.id}: cost range inverted`);
       checkImage(c.image, `${s.id}/${c.id}`);
       for (const step of c.fix?.steps ?? []) checkImage(step.image, `${s.id}/${c.id}/${step.title.slice(0, 24)}`);
       for (const rel of c.relatedSymptoms ?? []) {

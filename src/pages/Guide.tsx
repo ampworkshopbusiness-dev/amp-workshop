@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { categoryById, symptomById, symptomBySlug, symptoms } from "../data";
 import type { Cause, ImageRef, Question, Symptom } from "../data/types";
 import { copy } from "../data/copy";
-import { Scene, sceneFault } from "../components/anim/Scene";
+import { FaultScene } from "../components/FaultScene";
 import { Photo } from "../components/ui/Photo";
 import { Disclosure, PartsList, rangeText } from "../components/money/Parts";
 import { DiyChip, KindBadge, SeverityChip } from "../components/ui/Badge";
@@ -221,7 +221,7 @@ function CauseArticle({
         <SeverityChip severity={cause.severity} />
         <DiyChip level={cause.diyLevel} />
         <Field name={copy.guide.timeLabel} value={cause.timeEst} />
-        <Field name={copy.guide.partsLabel} value={rangeText(cause.costEstUsd)} nowrap />
+        {cause.costEstUsd ? <Field name={copy.guide.partsLabel} value={rangeText(cause.costEstUsd)} nowrap /> : null}
       </div>
 
       {/* Closed by default after the first, so the list of suspects can be read as a list. */}
@@ -237,7 +237,7 @@ function CauseArticle({
 
         {(cause.animation || cause.image) && (
           <div className={cause.animation && cause.image ? "rd-media rd-media--pair no-print" : "rd-media no-print"}>
-            {cause.animation && <Scene animation={cause.animation} fault={sceneFault(cause.id)} label={cause.name} compact />}
+            {cause.animation && <FaultScene animation={cause.animation} fault={cause.id} label={cause.name} />}
             {cause.image && <Photo image={cause.image} gallery={gallery} />}
           </div>
         )}
@@ -327,6 +327,7 @@ function CauseArticle({
  */
 function jsonLd(symptom: Symptom) {
   const flow = flowOf(symptom);
+  const costs = symptom.causes.flatMap((c) => (c.costEstUsd ? [c.costEstUsd] : []));
 
   return {
     "@context": "https://schema.org",
@@ -334,12 +335,9 @@ function jsonLd(symptom: Symptom) {
     name: plain(symptom.guideTitle),
     description: plain(symptom.guideIntro),
     ...(absolute(`/guide/${symptom.slug}`) ? { url: absolute(`/guide/${symptom.slug}`) } : null),
-    estimatedCost: {
-      "@type": "MonetaryAmount",
-      currency: "USD",
-      minValue: Math.min(...symptom.causes.map((c) => c.costEstUsd[0])),
-      maxValue: Math.max(...symptom.causes.map((c) => c.costEstUsd[1])),
-    },
+    ...(costs.length
+      ? { estimatedCost: { "@type": "MonetaryAmount", currency: "USD", minValue: Math.min(...costs.map((c) => c[0])), maxValue: Math.max(...costs.map((c) => c[1])) } }
+      : null),
     tool: [...new Set(symptom.questions.flatMap((q) => q.tools ?? []))],
     step: flow.map((q, i) => ({
       "@type": "HowToStep",
@@ -435,7 +433,7 @@ export function Guide() {
               <p className="rd-suspect-sum">{rich(top.summary)}</p>
               <div className="rd-specs">
                 <Field name={copy.guide.timeLabel} value={top.timeEst} />
-                <Field name={copy.guide.partsLabel} value={rangeText(top.costEstUsd)} nowrap />
+                {top.costEstUsd ? <Field name={copy.guide.partsLabel} value={rangeText(top.costEstUsd)} nowrap /> : null}
               </div>
 
               {firstCheck && (
@@ -485,7 +483,7 @@ export function Guide() {
                 </div>
                 <div className="rd-rail-figs">
                   <Field name={copy.guide.timeLabel} value={top.timeEst} />
-                  <Field name={copy.guide.partsLabel} value={rangeText(top.costEstUsd)} nowrap />
+                  {top.costEstUsd ? <Field name={copy.guide.partsLabel} value={rangeText(top.costEstUsd)} nowrap /> : null}
                 </div>
               </>
             ) : null}
@@ -519,7 +517,7 @@ export function Guide() {
                     <span className="rd-suspect-meta">
                       <span className="muted rd-label">{priorWord(c.prior)}</span>
                       <Field name={copy.guide.timeLabel} value={c.timeEst} />
-                      <Field name={copy.guide.partsLabel} value={rangeText(c.costEstUsd)} nowrap />
+                      {c.costEstUsd ? <Field name={copy.guide.partsLabel} value={rangeText(c.costEstUsd)} nowrap /> : null}
                     </span>
                   </span>
                   <span aria-hidden className="muted rd-arrow">
@@ -530,7 +528,7 @@ export function Guide() {
             </div>
           </section>
 
-          <Scene animation={symptom.animation} label={symptom.title} className="no-print" />
+          <FaultScene animation={symptom.animation} label={symptom.title} className="no-print" />
 
           {/* ------------------------------------------------------------- checks */}
           <section id="checks" data-reveal className="prose-volt rd-section">

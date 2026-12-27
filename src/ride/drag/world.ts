@@ -45,7 +45,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const mid = -STRIP_LENGTH / 2 + BEHIND / 2;
   const long = STRIP_LENGTH + BEHIND;
 
-  /* A cliff road: surf far below on the right, bluffs on the left, and the strip between them. */
+  /* A cliff road: calm water far below on the right, bluffs on the left, and the strip between them. */
   const grains = (base: string, inks: string[], n = 1300) => (g: CanvasRenderingContext2D) => {
     g.fillStyle = base;
     g.fillRect(0, 0, 256, 256);
@@ -114,7 +114,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       g.fill();
     }
   });
-  /* Rocks standing in the surf, for the waves to break on. */
+  /* Rocks standing in the shallows, green on top, with a few smaller ones round their feet. */
   const stackGeo = [0, 1, 2].map((kind) => {
     const g = own(new T.CylinderGeometry(0.42, 1, 1, 9, 5));
     const p = g.attributes.position;
@@ -128,6 +128,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     return g;
   });
   const stackMat = lambert(0xffffff, { map: cliff, flatShading: true });
+  const capMat = lambert(0x6d7a3f, { flatShading: true });
   const stacks: { x: number; z: number; r: number; h: number }[] = [];
   for (let z = 60; z > -STRIP_LENGTH - 500; z -= 130 + rand() * 210)
     for (let n = 1 + Math.floor(rand() * 2.4); n > 0; n--) {
@@ -139,6 +140,17 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       m.rotation.y = rand() * 6;
       m.position.set(s.x, -5, s.z);
       shore.add(m);
+      const cap = new T.Mesh(stackGeo[(stacks.length + 1) % 3], capMat);
+      cap.scale.set(s.r * 0.62, 1.1, s.r * 0.56);
+      cap.position.set(s.x, s.h - 5.55, s.z);
+      shore.add(cap);
+      for (let i = small ? 1 : 3; i > 0; i--) {
+        const [a, r] = [rand() * 6.28, 0.6 + rand() * 1.5];
+        const low = new T.Mesh(stackGeo[i % 3], stackMat);
+        low.scale.set(r, 2.4 + rand() * 1.6, r * 1.2);
+        low.position.set(s.x + Math.cos(a) * (s.r + 1 + rand() * 4), -5, s.z + Math.sin(a) * (s.r + 1 + rand() * 4));
+        shore.add(low);
+      }
     }
   /* Headlands: the cliff pushes out to sea every few hundred metres, so its height shows from the road. */
   const headGeo = own(new T.CylinderGeometry(0.8, 1, 1, 22, 6));
@@ -155,14 +167,16 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     headGeo.computeVertexNormals();
   }
   const headMat = own(landscape(T, solid(T, !small, { color: 0x67703f }), { dry: 0xa9925a, soil: 0x8a5f40, rock: 0x9b8468, dryness: 0.5, bare: 0.34, bump: 1.3 }));
+  const heads: { x: number; y: number; z: number; reach: number; wide: number }[] = [];
   for (let z = -150; z > -STRIP_LENGTH - 700; z -= 330 + rand() * 260) {
     const m = new T.Mesh(headGeo, headMat);
     const [reach, wide] = [32 + rand() * 24, 24 + rand() * 26];
     m.scale.set(reach, DROP + 5, wide);
     m.position.set(E + 9, -1.4 - rand() * 1.6, z);
     root.add(m);
+    heads.push({ x: E + 9, y: m.position.y, z, reach, wide });
   }
-  const waves = createWaves(T, shore, { shore: E + 20, foam: foamTex, stacks, small, sea: ocean.uniforms });
+  const waves = createWaves(T, shore, { shore: E + 20, foam: foamTex, small, sea: ocean.uniforms });
   ocean.uniforms.seaWide.value = waves.wide;
   const road = paint(512, 512, (g) => {
     g.fillStyle = "#83868a";
@@ -242,6 +256,21 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const onSand = (out: number, up: number, turn: number, ...size: number[]) => at(E + out, beach(E + out) + up, along(), turn, ...size);
   put(70, new T.CylinderGeometry(0.16, 0.24, 1, 6).rotateX(Math.PI / 2), lambert(0xa99a86), () => onSand(13 + rand() * 9, 0.12, rand() * 6, 1, 1, 2 + rand() * 4), shore);
   put(260, new T.DodecahedronGeometry(1, 0), lambert(0x6d6155, { flatShading: true }), () => onSand(20 + rand() * 16, 0.05, rand() * 6, 0.5 + rand() * 1.6, 0.4 + rand() * 1.1), shore);
+  /* Dune plants under the cliff and a line of kelp left by the last tide. */
+  const some = small ? 0.4 : 1;
+  scatter(land.brush[1], land.kit.leaves, Array.from({ length: Math.round(420 * some) }, () => onSand(1 + rand() ** 1.6 * 11, -0.1, rand() * 6, 0.4 + rand() * 0.8, 0.35 + rand() * 0.4)), shore);
+  put(Math.round(700 * some), new T.IcosahedronGeometry(0.5, 0).scale(1, 0.16, 0.5), lambert(0x4a4024, { flatShading: true }), () => onSand(16.5 + rand() * 1.6, 0.05, rand() * 6, 0.4 + rand() * 1.4), shore);
+  /* Brush, rocks and wind-bent cypress on top of each headland. */
+  const onHead = (h: (typeof heads)[number], size: number, tall: number, edge = 0.72) => {
+    const [a, r] = [rand() * 3.14 - 1.57, Math.sqrt(rand()) * edge];
+    return at(h.x + Math.cos(a) * r * h.reach, h.y - 0.15 * size, h.z + Math.sin(a) * r * h.wide, rand() * 6, size, size * tall);
+  };
+  const perHead = (n: number, make: (h: (typeof heads)[number]) => THREE.Matrix4) => heads.flatMap((h) => Array.from({ length: n }, () => make(h)));
+  scatter(land.brush[0], land.kit.leaves, perHead(small ? 14 : 40, (h) => onHead(h, 0.7 + rand() * 1.3, 0.7)));
+  scatter(own(new T.DodecahedronGeometry(1, 0)), stackMat, perHead(small ? 4 : 12, (h) => onHead(h, 0.4 + rand() * 1.4, 0.7, 0.78)));
+  const bent = perHead(small ? 2 : 4, (h) => onHead(h, 0.8 + rand() * 0.5, 0.85, 0.55));
+  scatter(land.kit.parts.cypress.bark, land.kit.bark, bent);
+  scatter(land.kit.parts.cypress.leaves, land.kit.leaves, bent);
   /* Arches at the start and at each finish line. */
   const sign = (text: string, bg: string, fg: string) =>
     paint(1024, 160, (g) => {
@@ -283,7 +312,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     root.add(line);
   };
   arch(-1.4, "AMP WORKSHOP", "#0b1017");
-  const LABEL: Record<string, string> = { eighth: "1/8 MILE", quarter: "1/4 MILE", mile: "1 MILE" };
+  const LABEL: Record<string, string> = { eighth: "1/8 MILE", quarter: "1/4 MILE", half: "1/2 MILE" };
   for (const d of DISTANCES) arch(-d.meters, LABEL[d.id], "#c2342a");
   arch(-STRIP_LENGTH + 700, "BRAKE", "#f2c230", "#14181f");
 
@@ -310,7 +339,6 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     }
     skyGeo.setAttribute("color", new T.BufferAttribute(out, 3));
     ocean.set(day, rain, low, high);
-    waves.set(day, rain);
     scenery.set(day, rain);
     ranges.set(day, rain, low.getHex());
     scene.fog = new T.Fog(low.getHex(), day ? (rain ? 140 : 240) : 120, day ? (rain ? 760 : 900) : 760);

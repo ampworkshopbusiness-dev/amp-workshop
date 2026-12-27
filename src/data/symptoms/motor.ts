@@ -16,6 +16,7 @@ export const motorSymptoms: Symptom[] = [
     blurb:
       "A geared hub is never silent, but it has one normal sound. This is the noise that changed: a coarse grind when you pedal hard, a ratchet when you coast, a whine that rises with assist, or a knock each time the motor kicks in.",
     common: true,
+    say: ["motor noise", "motor grinding", "motor whine", "motor clicking", "noise from hub", "hub motor noise", "motor rattles", "stripped gears", "motor sounds rough", "grinding noise from rear wheel", "noise from rear wheel", "rear wheel grinding"],
     animation: "hub-motor",
     guideTitle: "Hub motor noise: separating gears, clutch, bearings and wiring",
     guideIntro:
@@ -797,6 +798,7 @@ export const motorSymptoms: Symptom[] = [
       "Throttle twisted, display on, and nothing happens. Or it pulls fine on the flat and gives up the moment the hill gets steep. Rarely a dead motor - usually an input, a connection, or heat.",
     common: true,
     urgent: true,
+    say: ["motor not working", "motor wont spin", "no power to motor", "throttle not working", "throttle does nothing", "no throttle", "no assist", "motor cuts out", "motor overheating", "controller overheating", "motor stops when hot", "stutters and wont go", "throttle stopped working", "throttle dead", "pedal assist and throttle not working", "brake light stays on"],
     animation: "hub-motor",
     guideTitle: "E-bike motor will not assist: the five-minute checks before you buy a hub",
     guideIntro:

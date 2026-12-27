@@ -240,23 +240,7 @@
   animation: amp-load var(--amp-slow) var(--amp-out) 1 both;
 }
 
-/* ------------------------------------------------------------------ *
- * 7. Scene craft that belongs to the drawing rather than to one scene.
- *
- * A scene scales from a 200px card to a full-width panel, so a hairline authored
- * at one user unit is sub-pixel at one end and a bar at the other. These rules
- * apply to the roots the scene components now mark `data-scene`, which is why
- * they cannot leak into anything another agent owns.
- * ------------------------------------------------------------------ */
-svg[data-scene] {
-  display: block;
-  overflow: visible;
-}
-/* Dashed guide rules are annotation, not metal: they should survive the shrink
-   to a thumbnail, and a non-scaling hairline is the only way they do. */
-svg[data-scene] [data-hairline] {
-  vector-effect: non-scaling-stroke;
-}
+
 
 /* ------------------------------------------------------------------ *
  * 8. The escapes.
@@ -294,7 +278,7 @@ svg[data-scene] [data-hairline] {
 /*
  * "Calm" and "off" are the system agent's levels, not mine, and the definitions live at
  * `index.css:1033` and `1418`: calm drops entrances, arrivals and ambient particles while
- * it leaves the mechanisms turning (`.vw-spin`, `.vw-dash`, `.vw-wind` all survive it), and
+ * it leaves the mechanisms turning (`.vw-dash` and `.vw-wind` survive it), and
  * off drops everything. Matching that here rather than inventing a stricter reading is the
  * difference between one vocabulary and two: a reader on calm who opens the rig lab should
  * see the same wheels turning as on the home page.

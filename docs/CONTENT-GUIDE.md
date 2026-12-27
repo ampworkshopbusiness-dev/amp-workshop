@@ -65,12 +65,19 @@ catches it at runtime. Open `/diagnose` in dev and watch the console - `validate
 
 ## Animations
 
-Scenes are hand-written SVG in `src/components/anim/{power,drive,mech,control}.tsx`, registered by
-key in `Scene.tsx`. Each takes a `fault` string to highlight a specific failure. To add one: draw it,
-add the key to `ANIMATION_KEYS` in `types.ts`, register it, and reference it from your data. The
-registry is typed `Record<AnimationKey, …>`, so a key without a component fails the build rather than
-rendering a blank box - which is why `validateContent` can derive its list instead of maintaining a
-second copy.
+Each fault has a moving 3D scene. `src/components/diorama/fault.ts` holds them: either a cutaway on the
+bench (`bench.ts`) or the real bike in glass with the bad part shown. A cause picks its scene with
+`animation`, and can point at its own version of it in `CAUSE_BENCH`. To add one: write the scene, add the
+key to `ANIMATION_KEYS` in `types.ts`, and give it a caption in `copy.scenes`, which fails the build when
+one is missing.
+
+## Search phrases
+
+`say` on a symptom or a cause lists what riders really type, three or four words each, no punctuation. The
+search reads them, corrects typos towards them, and offers them while someone types. Run
+`npm run diagnosis:check` after adding a guide: it prints how many test phrasings have a guide and how often
+the right one comes up first. Add new phrasings to `scripts/fixtures/symptom-benchmark.json`, including
+ones no guide answers yet, so the percentage stays honest.
 
 ## Images
 

@@ -8,7 +8,7 @@ type Three = typeof import("three");
 export const SEA_REACH = 5600;
 
 /**
- * The color of the Pacific, one set of lines for the breaking waves by the shore and the open water
+ * The color of the Pacific, one set of lines for the water by the shore and the open water
  * behind them, so there is no join: turquoise over the shallows, kelp beds, deep blue further out,
  * the sky lying on it, and sun on the ripples.
  */
@@ -39,9 +39,7 @@ vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
   c = mix(c, mix(seaLow, seaHigh, smoothstep(0.0, 0.5, abs(R.y))), shine * (1.0 - kelp * 0.5));
   float hot = max(0.0, dot(R, seaDir));
   c += seaSun * (pow(hot, 240.0) * 1.7 * step(0.5, b.x + 0.5) + pow(hot, 22.0) * 0.1);
-  /* A few white crests far out, and the surf the waves hand over. */
-  float cap = smoothstep(0.83, 0.93, texture2D(seaNoise, at.xz * vec2(0.012, 0.031) + seaClock * vec2(-0.012, 0.002)).a) * smoothstep(0.45, 0.7, mid.a) * exp(-far / 1100.0);
-  c = mix(c, vec3(0.86, 0.91, 0.93) * seaLight, clamp(foam + cap * 0.7, 0.0, 1.0));
+  c = mix(c, vec3(0.86, 0.91, 0.93) * seaLight, clamp(foam, 0.0, 1.0));
   /* Air between here and there, never quite hiding it: the line of the horizon stays blue. */
   return mix(c, seaLow, 0.34 * (1.0 - exp(-far / 3600.0)));
 }`;
@@ -59,7 +57,7 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
     seaShore: { value: 0 },
     seaClock: { value: 0 },
     seaLight: { value: 1 },
-    /** The stretch the breaking waves cover, which this sheet leaves to them. */
+    /** The stretch the near water covers, which this sheet leaves to them. */
     seaWaves: { value: new T.Vector3() },
     seaWide: { value: 0 },
   };

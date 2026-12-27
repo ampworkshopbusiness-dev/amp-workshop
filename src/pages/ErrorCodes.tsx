@@ -6,7 +6,7 @@ import type { FaultClass } from "../data/codes";
 import { symptomById } from "../data";
 import { site } from "../data/categories";
 import { copy } from "../data/copy";
-import { Scene } from "../components/anim/Scene";
+import { FaultScene } from "../components/FaultScene";
 import { rich } from "../components/ui/Rich";
 import { morphSource } from "../components/fx/RouteStage";
 import { SeverityChip } from "../components/ui/Badge";
@@ -28,14 +28,6 @@ const PART_CATEGORY: Record<string, string> = {
  * not, so the tint stays here and the text comes from `copy.codes.situations`.
  */
 const SITUATION_TONES = ["var(--danger)", "var(--warn)", "var(--info)"];
-
-/**
- * The scenes here sit inside full-width articles, and a 320x200 drawing left to
- * scale with them ends up larger than the text explaining it. Capped just above
- * its authored size, so the caption stays legible and nine of them stop adding up
- * to more scroll than the reference itself.
- */
-const SCENE_MAX = 360;
 
 /**
  * The fault-code reference.
@@ -172,7 +164,7 @@ function ClassCard({ f }: { f: FaultClass }) {
         )}
       </div>
 
-      <Scene animation={f.animation} fault={f.fault} label={`${f.name} explained`} compact maxWidth={SCENE_MAX} />
+      <FaultScene animation={f.animation} label={`${f.name} explained`} />
     </article>
   );
 }
@@ -251,7 +243,7 @@ export function ErrorCodes() {
       <section className="card-plain stack stack-3" style={{ marginBottom: 22 }}>
         <h2 className="t-h2">{copy.codes.beforeTitle}</h2>
         <p className="t-body">{copy.codes.beforeBody}</p>
-        <Scene animation="error-code" label={copy.codes.sceneLabel} compact maxWidth={SCENE_MAX} />
+        <FaultScene animation="error-code" label={copy.codes.sceneLabel} />
         <div className="situation-grid">
           {copy.codes.situations.map((c, i) => (
             <div
