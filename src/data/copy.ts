@@ -46,19 +46,27 @@ export const copy = {
     account: { to: "/account", label: "Account", tone: "var(--info)" },
     /** Net worth, beside the account button. */
     ranking: { to: "/ranking", label: "Leaderboard, your net worth" },
-    /** The menu under the account button, and the tabs on those pages. */
+    /** Two menus: one under the account button, one under net worth. They are also the tabs on those pages. */
     corner: {
-      title: "Your corner",
-      items: [
-        { to: "/account", label: "Account" },
-        { to: "/passes", label: "Membership" },
-        { to: "/stamps", label: "Stamp card" },
-        { to: "/rider", label: "Rider card" },
-        { to: "/inventory", label: "Inventory" },
-        { to: "/friends", label: "Friends" },
-        { to: "/achievements", label: "Achievements" },
-        { to: "/ranking", label: "Leaderboard" },
-      ],
+      label: "Your pages",
+      account: {
+        title: "Your account",
+        items: [
+          { to: "/account", label: "Account" },
+          { to: "/passes", label: "Membership" },
+          { to: "/stamps", label: "Stamp card" },
+        ],
+      },
+      game: {
+        title: "Your game",
+        items: [
+          { to: "/rider", label: "Rider card" },
+          { to: "/inventory", label: "Inventory" },
+          { to: "/friends", label: "Friends" },
+          { to: "/achievements", label: "Achievements" },
+          { to: "/ranking", label: "Leaderboard" },
+        ],
+      },
     },
   },
 

@@ -696,7 +696,8 @@ body:has(.nc-stage) .awsh-cta {
 }
 
 /* Account button + hover slide-out menu */
-.awsh-account {
+.awsh-account,
+.awsh-game {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -735,7 +736,9 @@ body:has(.nc-stage) .awsh-cta {
     visibility var(--ds-dur-2);
 }
 .awsh-account:hover .awsh-account-menu,
-.awsh-account:focus-within .awsh-account-menu {
+.awsh-account:focus-within .awsh-account-menu,
+.awsh-game:hover .awsh-account-menu,
+.awsh-game:focus-within .awsh-account-menu {
   opacity: 1;
   visibility: visible;
   transform: translateY(0) translateX(0);
