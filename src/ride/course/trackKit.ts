@@ -1,3 +1,5 @@
+import { createRanges } from "../ranges";
+import { DIRT } from "./layout";
 import type * as THREE from "three";
 import { isLow } from "../detail";
 import { createTreeKit, evenLight, type TreeKind } from "../trees";
@@ -186,6 +188,8 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   root.add(sky);
+  const ranges = createRanges(T, root, { map: track === DIRT ? "course" : "circuit", small: isLow(), tall: 270, mist: 1 });
+  ranges.root.position.set(INNER.x, 0, INNER.z);
   const paintSky = (low: number, high: number) => {
     const p = skyGeo.attributes.position;
     const a = new T.Color(low);
@@ -201,6 +205,7 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
   /** Paints the sky and fog for the hour, and says how bright the floodlights should be. */
   const setSky = (day: boolean, rain = false): number => {
     const grey = day && rain;
+    ranges.set(day, rain, grey ? 0xa3acb3 : day ? 0xcfdfe9 : 0x1a2436);
     paintSky(grey ? 0xa3acb3 : day ? 0xdce9f2 : 0x1a2436, grey ? 0x5b6671 : day ? 0x3f7fc0 : 0x05080f);
     scene.fog = new T.Fog(grey ? 0x98a2aa : day ? 0xcfdfe9 : 0x121a28, day ? 90 : 70, day ? 420 : 300);
     return day ? 0 : 1.05;
@@ -223,6 +228,7 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
       }),
     dispose() {
       scene.remove(root);
+      ranges.dispose();
       for (const o of owned) o.dispose();
     },
   };

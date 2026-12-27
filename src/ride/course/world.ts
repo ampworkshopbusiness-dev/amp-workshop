@@ -1,3 +1,5 @@
+import { dressHill } from "../ranges";
+import { isLow } from "../detail";
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, SurfaceKind } from "../city/layout";
 import { createExtraMeshes } from "./extraMeshes";
@@ -63,6 +65,12 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   }, true);
 
   /* ------------------------------------------------------------- ground and track */
+  /* Low hills well outside the fence, with mountains behind them, close off the horizon. */
+  const outside = (x: number, z: number) => Math.max(0, Math.hypot(Math.max(0, Math.abs(x - INNER.x) - (BOUNDS.maxX - BOUNDS.minX) / 2), Math.max(0, Math.abs(z - INNER.z) - (BOUNDS.maxZ - BOUNDS.minZ) / 2)) - 28);
+  const hillAt = (x: number, z: number) => {
+    const far = outside(x, z);
+    return Math.min(26, far * 0.22 * (0.7 + 0.6 * Math.sin(x * 0.045) * Math.cos(z * 0.06))) + Math.max(0, far - 70) * 0.42 * (0.75 + 0.45 * Math.sin(x * 0.021 + 1) * Math.cos(z * 0.027) + 0.2 * Math.sin(x * 0.07 + z * 0.05));
+  };
   const ground = new T.Mesh(own(new T.PlaneGeometry(900, 900, 70, 70)), lambert(0xffffff, { map: grassTex }));
   {
     const p = ground.geometry.attributes.position;
@@ -70,12 +78,16 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + INNER.x;
       const z = -p.getY(i) + INNER.z;
-      /* Low hills well outside the fence, with mountains behind them, close off the horizon. */
-      const far = Math.max(0, Math.hypot(Math.max(0, Math.abs(x - INNER.x) - (BOUNDS.maxX - BOUNDS.minX) / 2), Math.max(0, Math.abs(z - INNER.z) - (BOUNDS.maxZ - BOUNDS.minZ) / 2)) - 28);
-      p.setXYZ(i, x, Math.min(26, far * 0.22 * (0.7 + 0.6 * Math.sin(x * 0.045) * Math.cos(z * 0.06))) + Math.max(0, far - 70) * 0.42 * (0.75 + 0.45 * Math.sin(x * 0.021 + 1) * Math.cos(z * 0.027) + 0.2 * Math.sin(x * 0.07 + z * 0.05)), z);
+      p.setXYZ(i, x, hillAt(x, z), z);
       uv.setXY(i, x / 6, z / 6);
     }
     ground.geometry.computeVertexNormals();
+    /* Forest and bare rock on those hills. */
+    dressHill(T, root, own, { pines: isLow() ? 350 : 1100, rocks: isLow() ? 70 : 240 }, () => {
+      const [x, z] = [INNER.x + (rand() - 0.5) * 860, INNER.z + (rand() - 0.5) * 860];
+      const y = hillAt(x, z);
+      return y > 3 ? { x, y, z } : null;
+    }, 10);
   }
   root.add(ground);
 

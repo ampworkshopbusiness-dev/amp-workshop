@@ -46,19 +46,27 @@ export const copy = {
     account: { to: "/account", label: "Account", tone: "var(--info)" },
     /** Net worth, beside the account button. */
     ranking: { to: "/ranking", label: "Leaderboard, your net worth" },
-    /** The menu under the account button, and the tabs on those pages. */
+    /** Two menus: one under the account button, one under net worth. They are also the tabs on those pages. */
     corner: {
-      title: "Your corner",
-      items: [
-        { to: "/account", label: "Account" },
-        { to: "/passes", label: "Membership" },
-        { to: "/stamps", label: "Stamp card" },
-        { to: "/rider", label: "Rider card" },
-        { to: "/inventory", label: "Inventory" },
-        { to: "/friends", label: "Friends" },
-        { to: "/achievements", label: "Achievements" },
-        { to: "/ranking", label: "Leaderboard" },
-      ],
+      label: "Your pages",
+      account: {
+        title: "Your account",
+        items: [
+          { to: "/account", label: "Account" },
+          { to: "/passes", label: "Membership" },
+          { to: "/stamps", label: "Stamp card" },
+        ],
+      },
+      game: {
+        title: "Your game",
+        items: [
+          { to: "/rider", label: "Rider card" },
+          { to: "/inventory", label: "Inventory" },
+          { to: "/friends", label: "Friends" },
+          { to: "/achievements", label: "Achievements" },
+          { to: "/ranking", label: "Leaderboard" },
+        ],
+      },
     },
   },
 
@@ -567,6 +575,8 @@ export const copy = {
       },
       bigMap: "Open the full map",
       mapYou: "You",
+      mapOn: "Highway entrance",
+      mapOff: "Highway exit",
       mapPart: "Lost part",
       mapJob: "Next stop",
       mapTunnel: "Tunnel",
@@ -597,7 +607,6 @@ export const copy = {
           skipped: { title: "You skipped some road", note: "Go back to where you left it." },
         },
         turnBack: "That's as far as the map goes. Turn back",
-        tree: "Hit a tree or a rock",
         lake: "Into the lake",
         brief: "Stay in the right lane to be fast. Every 10% pays coins, and you keep them if you crash. Finish for loot.",
         done: "Level complete",
@@ -677,7 +686,7 @@ export const copy = {
         blur: { label: "Motion blur", options: { auto: "Automatic", on: "On", off: "Off" } },
         police: { label: "Police chases", options: { on: "On", off: "Off" } },
         texture: { label: "Texture detail", options: { auto: "Automatic", off: "Off", soft: "Light", normal: "Normal", strong: "Strong" } },
-        launch: { label: "0-30 and 0-60 timer", options: { on: "On", off: "Off" } },
+        launch: { label: "0-30, 0-60 and 0-100 timer", options: { on: "On", off: "Off" } },
       },
       options: { graphics: "Graphics and FPS", ride: "Camera and controls", world: "World", weather: "Weather", rain: "Rain (harder)", clear: "Dry", fpsLimit: "FPS limit", fpsNoLimit: "No limit", fpsLimitNote: "A limit saves battery and heat. To run faster, set Detail to low.", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, detailLow: "Low", detailHigh: "High", detailNote: "Used the next time a map loads." },
       /** The opening screen for each map, and the steps under its bar. */
@@ -692,7 +701,7 @@ export const copy = {
         turn: { title: "Turn your phone sideways", body: "You get more road and more room for the buttons.", go: "Turn it for me", stay: "Play upright" },
         steps: ["Loading the game", "Building the map", "Getting the bikes ready", "Setting the lights and shadows", "Ready to ride"],
       },
-      zeroTo: { names: { 30: "0-30 mph", 60: "0-60 mph" }, unit: " s", best: "Best", record: "New best", hide: "Hide the 0-30 and 0-60 times" },
+      zeroTo: { names: { 30: "0-30 mph", 60: "0-60 mph", 100: "0-100 mph" }, unit: " s", best: "Best", record: "New best", hide: "Hide the launch times" },
       bar: { sandbox: "Sandbox", options: "Options", pause: "Pause", resume: "Resume", exit: "Exit ride", changed: "changed" },
       live: {
         button: "Friends",
@@ -767,6 +776,8 @@ export const copy = {
       clockLabel: "Race time",
       vsBest: "against your best",
       missed: "You missed a gate. Go back for the green one.",
+      down: { wrecked: "Wrecked", busted: "Busted" },
+      hit: { car: "Hit a car", parked: "Hit a parked car", police: "Hit a police car", bike: "Hit another bike", tree: "Hit a tree", rock: "Hit a rock", post: "Hit a post", props: { bin: "Hit a trash can", planter: "Hit a planter", bench: "Hit a bench", hydrant: "Hit a fire hydrant", meter: "Hit a parking meter", news: "Hit a newspaper box", mailbox: "Hit a mailbox", fence: "Hit a fence", lamp: "Hit a street light" } },
       crashWall: "Rode straight into a wall",
       crashNose: "Nosedived the landing",
       crashFlip: "Landed on the back wheel and flipped",
@@ -2288,7 +2299,9 @@ export const copy = {
 
   inventory: {
     title: "Inventory",
-    lead: "Every part, frame and skin you have won or bought with coins. Sell what you don't use.",
+    lead: "Pick an item to see it up close. Keep it or cash it in.",
+    stage: "Picked item",
+    slots: "Your items",
     coins: "Coins",
     worth: "Items worth",
     count: "Items",
@@ -2303,6 +2316,9 @@ export const copy = {
     worthEach: "Worth ",
     sellsFor: "Sells for ",
     noSale: "Can't be sold",
+    sellOne: "Sell for ",
+    worthRow: "Worth",
+    sellRow: "Sells for",
     noSaleWhy: "Built from blueprints or bought with paid coins",
     quick: "Quick sell",
     quickHint: "Tap the items you want to sell.",

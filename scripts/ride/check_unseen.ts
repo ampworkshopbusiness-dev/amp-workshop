@@ -3,6 +3,7 @@
  * tests every point of every block the slow way: nothing in plain sight may be missing for long.
  */
 import * as L from "../../src/ride/city/layout";
+import { CROSS_Y } from "../../src/ride/city/skyway";
 import { createSight, hidden } from "../../src/ride/city/occlude";
 
 let bad = 0;
@@ -13,7 +14,7 @@ const ok = (pass: boolean, what: string) => {
 const REACH = 395;
 let [tested, shown, missing, big, lines, truly] = [0, 0, 0, 0, 0, 0];
 let spent = 0;
-for (const [x0, z0, dx, dz, y] of [[-300, 64, 1, 0, 0], [64, 330, 0, -1, 0], [-128, 420, 0, -1, 14], [330, -192, -1, 0, 0], [-64, -400, 0, 1, 0]] as const) {
+for (const [x0, z0, dx, dz, y] of [[-300, 64, 1, 0, 0], [64, 330, 0, -1, 0], [-128, 420, 0, -1, CROSS_Y], [330, -192, -1, 0, 0], [-64, -400, 0, 1, 0]] as const) {
   const sight = createSight();
   for (let f = 0; f < 60 * 14; f++) {
     const m = (f / 60) * 26;
@@ -38,7 +39,10 @@ for (const [x0, z0, dx, dz, y] of [[-300, 64, 1, 0, 0], [64, 330, 0, -1, 0], [-1
         const open = list.filter((p) => !hidden(eye, p)).length;
         if (open) missing++;
         /* More than a sliver of a block. */
-        if (open > list.length * 0.1) big++;
+        if (open <= list.length * 0.1) continue;
+        /* It may have come out from behind a corner this very frame. A fifth of a second is all it gets. */
+        for (let k = 0; k < 12; k++) sight.step(1 / 60, eye, REACH);
+        if (!sight.any(cx - 1, cx + 1, cz - 1, cz + 1)) big++;
       }
   }
 }

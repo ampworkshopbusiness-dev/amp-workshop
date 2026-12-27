@@ -355,7 +355,9 @@ export function createRideState(x = 0, z = 0, yaw = 0): RideState {
  */
 export function easeSteer(now: number, want: number, speedMps: number, dt: number): number {
   const step = (to: number, rate: number) => now + clamp(to - now, -rate * dt, rate * dt);
-  if (want === 0 || now * want < 0) return step(0, 4.5);
+  if (now * want < 0) return step(0, 4.5);
+  /* Let go of a small nudge and it eases off, so quick taps run together instead of twitching the bike. */
+  if (want === 0) return step(0, 1.2 + 4.1 * Math.min(1, Math.abs(now) / 0.7));
   if (Math.abs(now) < STEER_NUDGE) return step(want * STEER_NUDGE, 3);
   return step(want, (1 - STEER_NUDGE) / (0.25 + 0.65 * Math.min(1, speedMps / 13)));
 }
@@ -590,6 +592,9 @@ export function stepVertical(
   };
 }
 
+/** On a raised road the suspension follows the crest of a ramp, so getting on at speed never throws the bike. */
+export const deckHug = (speedMps: number): number => Math.max(2.2, speedMps * 0.09);
+
 /**
  * Carry the bike along the ground from one point to the next. Walked in short slices so a lip
  * throws the bike the same at 30 and 60 frames a second.
@@ -604,7 +609,8 @@ export function rideGround(
   hug = 0,
 ): { state: VerticalState; landing: number } {
   if (dt <= 0) return { state: vert, landing: 0 };
-  const slices = Math.max(1, Math.round(dt * 240));
+  /* Short enough steps, in time and in distance, that a curb at speed still reads as a step and not a ramp. */
+  const slices = Math.max(1, Math.round(dt * 240), Math.min(40, Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.08)));
   const h = dt / slices;
   let state = vert;
   let landing = 0;

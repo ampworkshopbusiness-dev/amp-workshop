@@ -1,4 +1,5 @@
 import { BLOCKS, GRID_MIN, blockPlan, type Parcel } from "./layout";
+import { DECKS } from "./skyway";
 
 /**
  * What the rider can't see behind other buildings. Every city block is tested with a few straight
@@ -56,10 +57,12 @@ function build() {
         for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1], [1, 0], [-1, 0]])
           for (const y of [2, p.h * 0.5, p.h * 0.85, p.h + 1.5, p.h > 34 ? p.h + 11 : p.h]) each(p.x + sx * w, p.x + sx * w, p.z + sz * d, p.z + sz * d, (n) => spots[n].push({ x: p.x + sx * w, y, z: p.z + sz * d }));
       }
-      /* The streets round the block, from the road up to the skyway. */
+      /* The streets round the block, at road height and above the cars. */
       const [x0, z0] = [GRID_MIN + i * CELL, GRID_MIN + j * CELL];
       for (let k = 0; k < CELL; k += 8) for (const y of [1, 6]) for (const [x, z] of [[x0 + k, z0 + 1], [x0 + 1, z0 + k], [x0 + k, z0 + CELL - 1], [x0 + CELL - 1, z0 + k], [x0 + k, z0 + 9], [x0 + 9, z0 + k]]) spots[i * BLOCKS + j].push({ x, y, z });
     }
+  /* The highway itself, high over the street. */
+  for (const d of DECKS) for (let i = 0; i < d.pts.length; i += 3) if (d.pts[i].y > 6) each(d.pts[i].x, d.pts[i].x, d.pts[i].z, d.pts[i].z, (n) => spots[n].push({ x: d.pts[i].x, y: d.pts[i].y + 1, z: d.pts[i].z }));
 }
 
 /** True when a building stands in the way of the straight line from `e` to `t`. */
@@ -104,7 +107,6 @@ export function hidden(e: Eye, t: Eye): boolean {
 export function createSight() {
   if (!built) build();
   const seen = new Float32Array(BLOCKS * BLOCKS);
-  const turn = new Uint16Array(BLOCKS * BLOCKS);
   let clock = LINGER;
   let from: Eye | null = null;
   let near: number[] = [];
@@ -137,9 +139,8 @@ export function createSight() {
         if (clock - seen[n] < 0.4) continue;
         left--;
         const list = spots[n];
-        turn[n] += 37;
         const from2 = { x: eye.x + (Math.random() - 0.5) * 3, y: eye.y + Math.random() * 1.5, z: eye.z + (Math.random() - 0.5) * 3 };
-        if (!hidden(from2, list[turn[n] % list.length])) seen[n] = clock;
+        if (!hidden(from2, list[Math.floor(Math.random() * list.length)])) seen[n] = clock;
       }
     },
     /** Is anything between these edges in sight? */

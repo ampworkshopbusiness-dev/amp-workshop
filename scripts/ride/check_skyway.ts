@@ -2,9 +2,9 @@
  * The raised roads: every meter of every deck can be ridden both ways, every ramp starts on a
  * street, no deck touches a building or the train, and an edge holds a bike in.
  */
-import { DECKS, PARAPET, RAMP_FEET, edgeOpen, skywayAt } from "../../src/ride/city/skyway";
+import { DECKS, PARAPET, RAMP_FEET, RAMP_TOPS, RING_Y, edgeOpen, skywayAt } from "../../src/ride/city/skyway";
 import { CITY_BOUND, RAIL, RAIL_LENGTH, blockIndex, blockPlan, collidesAt, heightAtPoint, railAt, surfaceAtPoint, terrainHeight } from "../../src/ride/city/layout";
-import { wallAhead } from "../../src/ride/rideModel";
+import { createVerticalState, deckHug, rideGround, wallAhead } from "../../src/ride/rideModel";
 
 let bad = 0;
 const ok = (pass: boolean, what: string) => {
@@ -69,11 +69,34 @@ for (const f of RAMP_FEET) {
   const ground = terrainHeight(x, z);
   ok(heightAtPoint(x, z, ground + 0.6) - ground < 0.3 && !collidesAt(x, z, 0.42, ground + 0.6) && Math.abs(x) < CITY_BOUND, `ramp at ${f.x}, ${f.z} starts on open ${surfaceAtPoint(x, z)}`);
 }
+ok(RAMP_TOPS.length === RAMP_FEET.length && RAMP_TOPS.every((p) => (skywayAt(p.x, p.z, 40) ?? 0) >= RING_Y - 0.5), "every exit on the map is up on the highway");
 /* Ride straight at the edge from the middle of the ring. */
-const edge = wallAhead({ x: 448 + 5.6, z: 200 }, 1, 0, 1.2, 9, (x, z) => heightAtPoint(x, z, 9.6));
+const edge = wallAhead({ x: 448 + 5.6, z: 200 }, 1, 0, 1.2, RING_Y, (x, z) => heightAtPoint(x, z, RING_Y + 0.6));
 ok(!!edge && edge.nx < 0, `a ${PARAPET} m parapet stops a bike at the edge`);
 ok(heightAtPoint(448, 200, 0.6) < 0.1 && !collidesAt(448 + 4, 200, 0.42, 0.6), "the street under the ring is still a street");
 ok(collidesAt(384, 0, 0.42, 0.6) === false && collidesAt(350, 0, 0.42, 0.6), "a ramp is solid from the side and clear once it is high enough");
+/* Ride up every straight ramp at every speed: the wheels stay down, so nobody is thrown getting on. */
+let most = 0;
+let where = "";
+RAMP_FEET.slice(0, 5).forEach((f, i) => {
+  const [fx, fz] = [Math.cos(f.yaw), -Math.sin(f.yaw)];
+  const long = Math.hypot(RAMP_TOPS[i].x - f.x, RAMP_TOPS[i].z - f.z);
+  for (const mps of [5, 9, 13, 20, 27, 40, 60])
+    for (const fps of [30, 60])
+      for (const side of [-0.7, 0, 0.7]) {
+        let [x, z] = [f.x - fx * 25 - fz * side * f.halfW, f.z - fz * 25 + fx * side * f.halfW];
+        let v = createVerticalState(terrainHeight(x, z));
+        for (let s = -25; s < long - 26; s += mps / fps) {
+          const from = { x, z };
+          [x, z] = [x + (fx * mps) / fps, z + (fz * mps) / fps];
+          const h = (px: number, pz: number) => heightAtPoint(px, pz, v.y + 0.6);
+          v = rideGround(from, { x, z }, v, h, 1 / fps, mps, v.y > 0.6 ? deckHug(mps) : 0).state;
+          const air = v.y - h(x, z);
+          if (air > most) [most, where] = [air, `ramp ${i} at ${(mps * 2.237).toFixed(0)} mph, ${s.toFixed(0)} m up`];
+        }
+      }
+});
+ok(most < 0.12, `getting on at 11 to 134 mph, the wheels leave the ramp by ${(most * 100).toFixed(0)} cm at most${where ? ` (${where})` : ""}`);
 void edgeOpen;
 console.log(`${DECKS.length} decks, ${(meters / 1609.34).toFixed(1)} miles`);
 console.log(bad ? `SKYWAY: ${bad} FAILED` : "SKYWAY: ALL OK");

@@ -21,7 +21,7 @@ import type { StreetProp } from "./street";
 import type { FelledTree } from "../damage";
 
 import type { ChaseUnit } from "./police";
-import { COLUMNS, BRIDGE, DECKS, HELIX, skywayAt, skywayBlocks } from "./skyway";
+import { COLUMNS, BRIDGE, DECKS, HELIX, isRamp, skywayAt, skywayBlocks } from "./skyway";
 
 export const CHUNK_SIZE = 64;
 export const ROAD_HALF = 8;
@@ -2237,11 +2237,14 @@ export interface MinimapData {
   bounds: { x1: number; z1: number; x2: number; z2: number };
   /** The raised roads. */
   decks?: MinimapRoad[];
+  /** The ramps up to them. */
+  slips?: MinimapRoad[];
   /** Sand ramps, one short line each pointing up the ramp. */
   ramps?: MinimapRoad[];
 }
 
 let minimapCache: MinimapData | null = null;
+const deckLines = (d: (typeof DECKS)[number]): MinimapRoad[] => d.pts.slice(1).map((p, i) => ({ x1: d.pts[i].x, z1: d.pts[i].z, x2: p.x, z2: p.z }));
 
 export function minimapData(): MinimapData {
   if (minimapCache) return minimapCache;
@@ -2289,7 +2292,8 @@ export function minimapData(): MinimapData {
     water: { x1: 0, z1: 0, x2: 0, z2: 0 },
     bounds: { x1: -CITY_BOUND, z1: -CITY_BOUND, x2: CITY_BOUND, z2: CITY_BOUND },
     ramps,
-    decks: DECKS.flatMap((d) => d.pts.slice(1).map((p, i) => ({ x1: d.pts[i].x, z1: d.pts[i].z, x2: p.x, z2: p.z }))),
+    decks: DECKS.filter((d) => !isRamp(d.id)).flatMap(deckLines),
+    slips: DECKS.filter((d) => isRamp(d.id)).flatMap(deckLines),
   };
   return minimapCache;
 }

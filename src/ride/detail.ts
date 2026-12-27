@@ -138,7 +138,13 @@ function createReach(T: Three, geo: THREE.BufferGeometry, m: THREE.Matrix4) {
   const squares = [...cells.values()].map((c) => ({ ...c, list: Uint32Array.from(c.list) }));
   const index = new T.BufferAttribute(new Uint32Array(count), 1);
   index.setUsage(T.DynamicDrawUsage);
+  /* Starts with everything listed, so nothing is ever missing before the first trim. */
+  let full = always.length;
   (index.array as Uint32Array).set(always);
+  for (const c of squares) {
+    (index.array as Uint32Array).set(c.list, full);
+    full += c.list.length;
+  }
   geo.setIndex(index);
   return (x: number, z: number, reach: number): void => {
     const out = index.array as Uint32Array;

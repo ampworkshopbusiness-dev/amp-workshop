@@ -1,7 +1,7 @@
 /**
  * The Neon Skyway: raised roads over the city, with nobody on them but the rider.
  *
- * A ring at 9 m, two decks across town at 14 m that meet it, four street ramps up to the ring,
+ * A ring at 14 m, two decks across town at 21 m that meet it, four street ramps up to the ring,
  * one downtown ramp, and a corkscrew out of the park. Everything follows a street line, so the
  * decks hang over streets and never through a building. No three.js and no imports from the
  * layout here: ./layout.ts asks this file for heights and walls.
@@ -20,8 +20,8 @@ export interface Deck {
 }
 
 const RING = 448;
-const RING_Y = 9;
-const CROSS_Y = 14;
+export const RING_Y = 14;
+export const CROSS_Y = 21;
 const MAIN = 7;
 const RAMP = 4.6;
 /** Corner radius. Any wider and the inside edge would reach the buildings. */
@@ -128,7 +128,7 @@ const helix = (): Deck[] => {
 };
 
 const ringRamp = (id: string, from: XZ, x: number, z: number, sx: number, sz: number): Deck[] => [
-  deck(id, RAMP, trace([from, [x, z]]), rampUp(0.15, RING_Y)),
+  deck(id, RAMP, trace([from, [x, z]]), rampUp(0.175, RING_Y)),
   ...corners(`${id}-`, RAMP, x, z, sx, sz, RING_Y),
 ];
 /** Where the ramps start, and the way they head. */
@@ -137,11 +137,22 @@ export const RAMP_FEET: { x: number; z: number; yaw: number; halfW: number }[] =
   { x: -330, z: 128, yaw: Math.PI, halfW: RAMP },
   { x: 64, z: 330, yaw: -Math.PI / 2, halfW: RAMP },
   { x: 256, z: -330, yaw: Math.PI / 2, halfW: RAMP },
-  { x: 192, z: 54, yaw: Math.PI / 2, halfW: RAMP },
+  { x: 192, z: 116, yaw: Math.PI / 2, halfW: RAMP },
   { x: -112, z: 50, yaw: 0, halfW: HELIX.halfW },
 ];
 /** Street segments a ramp stands in the middle of. Cars go round by another block. */
-export const RAMP_EDGES = new Set(["h:17:12", "h:6:14", "v:13:17", "v:16:6", "v:15:12"]);
+export const RAMP_EDGES = new Set(["h:17:12", "h:6:14", "v:13:17", "v:16:6", "v:15:13"]);
+/** Where each of those ramps meets the raised road: the way back down. */
+export const RAMP_TOPS: { x: number; z: number }[] = [
+  { x: RING, z: 0 },
+  { x: -RING, z: 128 },
+  { x: 64, z: RING },
+  { x: 256, z: -RING },
+  { x: 192, z: -64 },
+  { x: -125, z: 74 },
+];
+/** A ramp, and not the raised road itself. */
+export const isRamp = (id: string): boolean => /ramp|downtown|corkscrew/.test(id);
 
 export const DECKS: Deck[] = [
   deck("ring", MAIN, trace([[-RING, -RING], [RING, -RING], [RING, RING], [-RING, RING]], true), () => RING_Y),
@@ -158,7 +169,7 @@ export const DECKS: Deck[] = [
   ...ringRamp("west-ramp", [-330, 128], -RING, 128, 1, 0),
   ...ringRamp("south-ramp", [64, 330], 64, RING, 0, -1),
   ...ringRamp("north-ramp", [256, -330], 256, -RING, 0, 1),
-  deck("downtown-ramp", RAMP, trace([[192, 54], [192, -64]]), rampUp(0.172, CROSS_Y)),
+  deck("downtown-ramp", RAMP, trace([[192, 116], [192, -64]]), rampUp(0.155, CROSS_Y)),
   ...corners("downtown-", RAMP, 192, -64, 0, 1, CROSS_Y),
   ...helix(),
 ];
@@ -194,6 +205,7 @@ function hitsAt(x: number, z: number, pad: number): Hit[] {
   if (!list) return NONE;
   let out = NONE;
   let last = -1;
+  let past = 0;
   for (const [di, i] of list) {
     const d = DECKS[di];
     const [a, b] = [d.pts[i], d.pts[i + 1]];
@@ -206,13 +218,17 @@ function hitsAt(x: number, z: number, pad: number): Hit[] {
     const lat = Math.abs((x - a.x) * ez - (z - a.z) * ex) / Math.sqrt(len2);
     if (lat > d.halfW + pad) continue;
     const h = a.y + (b.y - a.y) * clamp01(t);
+    const over = Math.abs(t - clamp01(t));
     if (last === di) {
+      /* Where two segments overlap, the one this point is really beside wins. The other has already
+         run out and gone flat, and changing over late made a hidden step at every joint. */
       const had = out[out.length - 1];
-      if (lat < had.lat) [had.h, had.lat] = [h, lat];
+      if (over < past - 1e-6 || (over < past + 1e-6 && lat < had.lat)) [had.h, had.lat, past] = [h, lat, over];
       continue;
     }
     if (out === NONE) out = [];
     out.push({ deck: d, h, lat });
+    past = over;
     last = di;
   }
   return out;
@@ -248,7 +264,7 @@ export const skywayOver = (x: number, z: number, pad = 0): boolean => hitsAt(x, 
 export const edgeOpen = (d: Deck, x: number, z: number, h: number): boolean => hitsAt(x, z, 0).some((q) => q.deck !== d && inside(q) && Math.abs(q.h - h) < PARAPET);
 
 /** The cable-stayed bridge on the south deck: its towers, and the arch over the crosstown one. */
-export const BRIDGE = { x: -128, towers: [96, 224], reach: 60, top: 58 };
+export const BRIDGE = { x: -128, towers: [96, 224], reach: 60, top: 68 };
 export const ARCH = { z: -64, from: 56, to: 152, rise: 26 };
 
 /** Where the columns stand: down the middle of the street, clear of every junction. */

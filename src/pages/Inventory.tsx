@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { Diorama } from "../components/diorama/Diorama";
 import { CornerTabs } from "../components/ui/CornerTabs";
@@ -46,6 +46,34 @@ interface Item {
   fitted: boolean;
 }
 
+/** Rows are filled up with empty sockets. Twelve fits both three and four across. */
+const SOCKETS = 12;
+
+/** A score that rolls to its new value, like a machine counting coins. */
+function Score({ value }: { value: number }) {
+  const [now, setNow] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    if (start === value || prefersStill()) {
+      from.current = value;
+      setNow(value);
+      return;
+    }
+    const t0 = performance.now();
+    let id = 0;
+    const roll = () => {
+      const k = Math.min(1, (performance.now() - t0) / 700);
+      from.current = Math.round(start + (value - start) * (1 - (1 - k) ** 3));
+      setNow(from.current);
+      if (k < 1) id = requestAnimationFrame(roll);
+    };
+    id = requestAnimationFrame(roll);
+    return () => cancelAnimationFrame(id);
+  }, [value]);
+  return <>{n(now)}</>;
+}
+
 /** Everything the rider owns, and the quickest way to turn it back into coins. */
 export function Inventory() {
   useSeo(pageMeta("/inventory"));
@@ -57,6 +85,9 @@ export function Inventory() {
   const [paid, setPaid] = useState(0);
   /** Being sold: these fly off before they are gone. */
   const [going, setGoing] = useState<string[]>([]);
+  /** The one on the big stage. */
+  const [star, setStar] = useState("");
+  const stage = useRef<HTMLElement>(null);
   const b = saved.choices;
   const motor = allMotors.find((m) => m.id === b.motorId);
   const ctrl = allControllers.find((k) => k.id === b.controllerId);
@@ -80,8 +111,19 @@ export function Inventory() {
     setSelling(false);
     setPicked([]);
   };
-  const sell = () => {
-    const out = picked;
+  const top = shown.find((i) => i.id === star) ?? shown[0];
+  const look = (id: string) => {
+    setStar(id);
+    /* On a phone the stage is above the slots, so bring it back into view. */
+    if (window.innerWidth <= 860) stage.current?.scrollIntoView({ block: "nearest", behavior: prefersStill() ? "auto" : "smooth" });
+  };
+  const picture = (i: Item) => <Diorama key={i.id} kind={isMythic(i.id) ? "builder" : "item"} item={mythicOf(i.id) ?? i.id} choices={BUILD_DEFAULTS} label={i.name} />;
+  const icon = (i: Item) => (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d={ICON[i.kind]} />
+    </svg>
+  );
+  const sell = (out: string[]) => {
     setGoing(out);
     stop();
     fx("good");
@@ -97,102 +139,126 @@ export function Inventory() {
   return (
     <div className="page-narrow inv">
       <CornerTabs />
-      <header className="pg-head">
-        <h1 className="t-page">{c.title}</h1>
-        <p className="t-lead">{c.lead}</p>
+      <header className="inv-head">
+        <div>
+          <h1 className="t-page">{c.title}</h1>
+          <p>{c.lead}</p>
+        </div>
+        <dl className="inv-sum">
+          <div>
+            <dt>{c.coins}</dt>
+            <dd>{wallet.unlimited ? "∞" : <Score value={wallet.coins} />}</dd>
+          </div>
+          <div>
+            <dt>{c.worth}</dt>
+            <dd>
+              <Score value={items.reduce((sum, i) => sum + i.worth, 0)} />
+            </dd>
+          </div>
+          <div>
+            <dt>{c.count}</dt>
+            <dd>{items.length}</dd>
+          </div>
+        </dl>
       </header>
-      <dl className="inv-sum">
-        <div>
-          <dt>{c.coins}</dt>
-          <dd>{wallet.unlimited ? "∞" : n(wallet.coins)}</dd>
-        </div>
-        <div>
-          <dt>{c.worth}</dt>
-          <dd>{n(items.reduce((sum, i) => sum + i.worth, 0))}</dd>
-        </div>
-        <div>
-          <dt>{c.count}</dt>
-          <dd>{items.length}</dd>
-        </div>
-      </dl>
-      <p className="inv-kept">
-        {wallet.account?.signedIn ? c.synced : c.local}{" "}
-        {wallet.account && !wallet.account.signedIn && wallet.account.google ? <a href="/api/auth/google?to=inventory">{c.signIn}</a> : null}
-      </p>
       {items.length ? (
         <>
-          <div className="inv-bar">
-            <div className="inv-kinds" role="group" aria-label={c.title}>
-              {(["all", ...KINDS] as const).map((k) =>
-                k === "all" || items.some((i) => i.kind === k) ? (
-                  <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
-                    {c.kinds[k]}
+          <div className="inv-cab">
+            {top ? (
+              <section ref={stage} className="inv-stage" aria-label={c.stage} data-tier={top.tier} data-going={going.includes(top.id) || undefined} style={{ "--tier": colorOfRank(top.tier) } as CSSProperties}>
+                <div className="inv-show" key={top.id}>
+                  {icon(top)}
+                  {picture(top)}
+                </div>
+                <div className="inv-plate">
+                  <h2>{top.name}</h2>
+                  <Rarity tier={top.tier} />
+                  {top.fitted ? <em>{c.inUse}</em> : null}
+                  <dl>
+                    <div>
+                      <dt>{c.worthRow}</dt>
+                      <dd>{n(top.worth)}</dd>
+                    </div>
+                    <div>
+                      <dt>{c.sellRow}</dt>
+                      <dd>{top.sells ? n(top.sells) : "0"}</dd>
+                    </div>
+                  </dl>
+                  {top.sells ? (
+                    <button type="button" className="inv-cash" disabled={going.length > 0} onClick={() => sell([top.id])}>
+                      {c.sellOne}
+                      {n(top.sells)}
+                    </button>
+                  ) : (
+                    <p className="inv-fixed">
+                      {c.noSale}. {c.noSaleWhy}.
+                    </p>
+                  )}
+                </div>
+              </section>
+            ) : null}
+            <section className="inv-rack" aria-label={c.slots}>
+              <div className="inv-bar">
+                <div className="inv-kinds" role="group" aria-label={c.slots}>
+                  {(["all", ...KINDS] as const).map((k) =>
+                    k === "all" || items.some((i) => i.kind === k) ? (
+                      <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>
+                        {c.kinds[k]}
+                      </button>
+                    ) : null,
+                  )}
+                </div>
+              </div>
+              <div className="inv-line">
+                <p className="inv-say" role="status">
+                  {paid ? `${c.sold}${n(paid)} ${c.coins.toLowerCase()}.` : selling ? c.quickHint : ""}
+                </p>
+                {selling ? null : (
+                  <button type="button" className="inv-quick" onClick={() => (setSelling(true), setPaid(0))}>
+                    {c.quick}
                   </button>
-                ) : null,
-              )}
-            </div>
-            {selling ? null : (
-              <button type="button" className="btn btn-primary" onClick={() => (setSelling(true), setPaid(0))}>
-                {c.quick}
-              </button>
-            )}
+                )}
+              </div>
+              <ul className="inv-grid" data-selling={selling || undefined}>
+                {shown.map((i, at) => (
+                  <li key={i.id} className="inv-item" data-tier={i.tier} data-star={(!selling && i === top) || undefined} data-going={going.includes(i.id) || undefined} style={{ "--tier": colorOfRank(i.tier), "--at": Math.min(at, 14) } as CSSProperties}>
+                    <button
+                      type="button"
+                      aria-pressed={selling ? picked.includes(i.id) : i === top}
+                      disabled={selling && !i.sells}
+                      onClick={() => {
+                        if (selling) toggle(i.id);
+                        else look(i.id);
+                      }}
+                    >
+                      <span className="inv-pic">
+                        {icon(i)}
+                        {picture(i)}
+                      </span>
+                      <b>{i.name}</b>
+                      <span className="inv-worth">{selling ? (i.sells ? n(i.sells) : c.noSale) : copy.labs.ride.junk.tiers[i.tier]}</span>
+                    </button>
+                  </li>
+                ))}
+                {Array.from({ length: (SOCKETS - (shown.length % SOCKETS)) % SOCKETS }, (_, i) => (
+                  <li key={`empty-${i}`} className="inv-socket" aria-hidden="true" />
+                ))}
+              </ul>
+              {selling ? (
+                <div className="inv-till">
+                  <button type="button" className="btn btn-ghost" onClick={() => setPicked(items.filter((i) => i.sells && !i.fitted && (i.tier === "common" || i.tier === "uncommon")).map((i) => i.id))}>
+                    {c.pickLow}
+                  </button>
+                  <button type="button" className="btn btn-ghost" onClick={stop}>
+                    {c.cancel}
+                  </button>
+                  <button type="button" className="btn btn-primary" disabled={!picked.length} onClick={() => sell(picked)}>
+                    {picked.length ? `${c.sell} ${picked.length}${picked.length === 1 ? c.items.one : c.items.many}${c.forCoins}${n(total)}` : c.sell}
+                  </button>
+                </div>
+              ) : null}
+            </section>
           </div>
-          <p className="inv-say" role="status">
-            {paid ? `${c.sold}${n(paid)} ${c.coins.toLowerCase()}.` : selling ? c.quickHint : ""}
-          </p>
-          <ul className="inv-grid">
-            {shown.map((i, at) => {
-              const body = (
-                <>
-                  <span className="inv-pic">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d={ICON[i.kind]} />
-                    </svg>
-                    <Diorama kind={isMythic(i.id) ? "builder" : "item"} item={mythicOf(i.id) ?? i.id} choices={BUILD_DEFAULTS} label={i.name} />
-                  </span>
-                  <b>{i.name}</b>
-                  <Rarity tier={i.tier} />
-                  <span className="inv-worth">
-                    {c.worthEach}
-                    {n(i.worth)}
-                  </span>
-                  {selling ? <span className="inv-sells">{i.sells ? `${c.sellsFor}${n(i.sells)}` : c.noSale}</span> : null}
-                  {i.fitted ? <em>{c.inUse}</em> : null}
-                </>
-              );
-              return (
-                <li key={i.id} className="inv-item" data-tier={i.tier} data-going={going.includes(i.id) || undefined} style={{ "--tier": colorOfRank(i.tier), "--at": Math.min(at, 14) } as CSSProperties}>
-                  <button
-                    type="button"
-                    aria-pressed={selling ? picked.includes(i.id) : undefined}
-                    disabled={selling && !i.sells}
-                    title={i.sells ? undefined : c.noSaleWhy}
-                    onClick={() => {
-                      if (!i.sells) return;
-                      setSelling(true);
-                      setPaid(0);
-                      toggle(i.id);
-                    }}
-                  >
-                    {body}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {selling ? (
-            <div className="inv-till">
-              <button type="button" className="btn btn-ghost" onClick={() => setPicked(items.filter((i) => i.sells && !i.fitted && (i.tier === "common" || i.tier === "uncommon")).map((i) => i.id))}>
-                {c.pickLow}
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={stop}>
-                {c.cancel}
-              </button>
-              <button type="button" className="btn btn-primary" disabled={!picked.length} onClick={sell}>
-                {picked.length ? `${c.sell} ${picked.length}${picked.length === 1 ? c.items.one : c.items.many}${c.forCoins}${n(total)}` : c.sell}
-              </button>
-            </div>
-          ) : null}
           <p className="inv-note">{c.note}</p>
         </>
       ) : (
@@ -203,6 +269,10 @@ export function Inventory() {
           </Link>
         </div>
       )}
+      <p className="inv-kept">
+        {wallet.account?.signedIn ? c.synced : c.local}{" "}
+        {wallet.account && !wallet.account.signedIn && wallet.account.google ? <a href="/api/auth/google?to=inventory">{c.signIn}</a> : null}
+      </p>
     </div>
   );
 }

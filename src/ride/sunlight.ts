@@ -13,6 +13,8 @@ export const SUN: Record<SunMap, [number, number, number]> = {
 };
 /** The moon stays high, so night shadows are short. */
 const MOON: [number, number, number] = [-8, 16, 6];
+/** Over the water on the coast road, where it can be seen, and high everywhere else. */
+export const SUN_NIGHT: Record<SunMap, [number, number, number]> = { city: MOON, course: MOON, circuit: MOON, mountain: MOON, drag: [4.6, 3.6, -8] };
 /** How much of its color anything that moves keeps after dark: bikes, cars, trains and people. Lamps stay bright. */
 export const AFTER_DARK = 0.5;
 /** Things shorter than this are too small to be worth a shadow, unless they are part of a bike. */
@@ -66,6 +68,8 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
   const span = new T.Vector3();
   let resting = false;
   let shining = false;
+  /** Whether the merged scenery casts too. */
+  let sceneryCasts = false;
   let lookClock = 0;
   let reach = 0;
   const look = () => {
@@ -90,7 +94,7 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
             /* Every car and every tree in town is one shape repeated: drawn again for a moon shadow
                under the few that are close, they cost more than the road. Bikes keep theirs. */
             const big = !part && (!many || (o.map === "city" && !inBike));
-            m.castShadow = !resting && (!big || shining);
+            m.castShadow = !resting && (!big || sceneryCasts);
             (big ? heavy : casters).push(m);
           }
         }
@@ -196,11 +200,14 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
     /** Day brings the sun up, unless it rains. At night the same light is the moon. */
     set(day: boolean, rain: boolean) {
       shining = day && !rain;
-      aim(day ? SUN[o.map] : MOON);
+      aim(day ? SUN[o.map] : SUN_NIGHT[o.map]);
       /* Rain clouds spread the light, so shadows go soft and faint. */
       sun.shadow.intensity = day && rain ? 0.45 : 1;
+      sun.shadow.radius = day ? (rain ? 5 : 1.6) : 2.4;
       root.visible = shining;
-      for (const m of heavy) m.castShadow = shining && !resting;
+      /* On the mountain the headlamp throws the shadows of the trees after dark. */
+      sceneryCasts = shining || (!day && o.map === "mountain" && !o.phone);
+      for (const m of heavy) m.castShadow = sceneryCasts && !resting;
       /* A smaller window when the light is weak: sharper under the bike, and far less to draw. */
       reach = shining ? FULL : 18;
       const cam = sun.shadow.camera;

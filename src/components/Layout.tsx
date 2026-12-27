@@ -177,6 +177,23 @@ const CORNER_ICONS: Record<string, string> = {
   "/passes": "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3 10h18",
 };
 
+/** The menu that opens under the account button, or under net worth. */
+function CornerMenu({ of }: { of: { title: string; items: { to: string; label: string }[] } }) {
+  return (
+    <div className="awsh-account-menu" role="menu" aria-label={of.title}>
+      <span className="awsh-account-menu-kicker">{of.title}</span>
+      {of.items.map((n) => (
+        <Link key={n.to} to={n.to} role="menuitem">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d={CORNER_ICONS[n.to]} />
+          </svg>
+          {n.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const [editing, setEditing] = useState(devUnlocked);
@@ -313,9 +330,12 @@ export function Layout({ children }: { children: ReactNode }) {
              * it, so the account reads as "who am I here" rather than one more section.
              * The label stays in copy.ts - it is the accessible name and the tooltip.
              */}
-            <Link to={copy.nav.ranking.to} className="awsh-rating" aria-label={`${copy.nav.ranking.label} ${rating.toLocaleString("en-US")}`} title={copy.nav.ranking.label}>
-              <WorthBadge worth={rating} />
-            </Link>
+            <div className="awsh-game">
+              <Link to={copy.nav.ranking.to} className="awsh-rating" aria-label={`${copy.nav.ranking.label} ${rating.toLocaleString("en-US")}`}>
+                <WorthBadge worth={rating} />
+              </Link>
+              <CornerMenu of={copy.nav.corner.game} />
+            </div>
             <div className="awsh-account">
               <NavLink
                 to={copy.nav.account.to}
@@ -343,17 +363,7 @@ export function Layout({ children }: { children: ReactNode }) {
                     labelled pill. Same string as the accessible name, so nothing is invented. */}
                 <span className="tab-account-label">{copy.nav.account.label}</span>
               </NavLink>
-              <div className="awsh-account-menu" role="menu" aria-label="Account menu">
-                <span className="awsh-account-menu-kicker">{copy.nav.corner.title}</span>
-                {copy.nav.corner.items.map((n) => (
-                  <Link key={n.to} to={n.to} role="menuitem">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                      <path d={CORNER_ICONS[n.to]} />
-                    </svg>
-                    {n.label}
-                  </Link>
-                ))}
-              </div>
+              <CornerMenu of={copy.nav.corner.account} />
             </div>
           </nav>
           {/*
