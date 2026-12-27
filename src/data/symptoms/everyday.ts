@@ -16,7 +16,7 @@ export const everydaySymptoms: Symptom[] = [
     blurb: "The tire is flat, goes soft overnight, or goes flat again right after you fixed it.",
     common: true,
     animation: "tire-air",
-    say: ["puncture", "flat tyre", "tire wont hold air", "tire keeps going flat", "slow leak in tire", "leaking air", "nail in my tire", "popped tube", "inner tube", "tire is low every morning", "got a flat", "blowout", "tubeless tire leaking sealant", "tire deflates", "pump it up and it goes down again", "ran over a nail", "ran over glass", "change inner tube", "change a tire", "replace tire", "change tube"],
+    say: ["puncture", "flat tyre", "tire wont hold air", "tire keeps going flat", "slow leak in tire", "leaking air", "nail in my tire", "popped tube", "inner tube", "tire is low every morning", "got a flat", "blowout", "tubeless tire leaking sealant", "tire deflates", "pump it up and it goes down again", "ran over a nail", "ran over glass", "change inner tube", "change a tire", "replace tire", "change tube", "tube change", "remove rear wheel", "remove the wheel", "take wheel off", "rear wheel removal", "tire change", "tire came off rim", "tire pressure", "tire sealant", "presta", "pumping up", "tire bead", "remove tire", "tire stuck on rim", "tools to remove wheel"],
     guideTitle: "E-bike flat tire: find the leak and stop it coming back",
     guideIntro: "Most repeat flats come from something left behind: a wire still stuck in the tire, a spoke end poking through, or a tube pinched on the way in. Find out where the hole is before you put in a new tube. Its position tells you what caused it.",
     questions: [
@@ -246,7 +246,7 @@ export const everydaySymptoms: Symptom[] = [
     blurb: "The wheel swings side to side when it spins, spokes feel loose, or you heard one snap.",
     common: true,
     animation: "wheel-true",
-    say: ["wheel out of true", "broken spoke", "spoke snapped", "loose spokes", "rim is bent", "wheel is bent", "wheel not straight", "wheel moves side to side", "tire rubs the frame", "hop in the wheel", "taco", "spokes keep breaking", "buckled wheel", "truing"],
+    say: ["wheel out of true", "broken spoke", "spoke snapped", "loose spokes", "rim is bent", "wheel is bent", "wheel not straight", "wheel moves side to side", "tire rubs the frame", "hop in the wheel", "taco", "spokes keep breaking", "buckled wheel", "truing", "spokes broke", "broke a spoke", "spoke tension", "tighten spokes", "true the wheel", "bent rim", "cracked rim", "rim cracked", "wheel wobbling", "wheel bearing", "wheel bearings", "wheel play", "axle loose", "bent axle", "broken axle", "clunk in wheel", "rim", "spoke nipple", "loose spoke", "hub assembly", "axle nut"],
     guideTitle: "E-bike wheel out of true: loose spokes, broken spokes and bent rims",
     guideIntro: "A wheel stays straight because every spoke pulls on it evenly. E-bikes are heavy and the motor pulls hard on the rear wheel, so spokes come loose or snap sooner than on a normal bike. Fixed early, it's a quick job. Left alone, more spokes break.",
     questions: [
@@ -445,7 +445,7 @@ export const everydaySymptoms: Symptom[] = [
     common: true,
     urgent: true,
     animation: "throttle-twist",
-    say: ["runaway", "takes off by itself", "moves by itself", "wont stop accelerating", "keeps accelerating", "keeps going when i let go", "throttle stays on", "ghost throttle", "unintended acceleration", "throttle wont return", "motor wont turn off", "wheel spins by itself", "goes full speed on its own", "launches when i turn it on", "wheel spins when i turn it on", "wheel starts spinning"],
+    say: ["runaway", "takes off by itself", "moves by itself", "wont stop accelerating", "keeps accelerating", "keeps going when i let go", "throttle stays on", "ghost throttle", "unintended acceleration", "throttle wont return", "motor wont turn off", "wheel spins by itself", "goes full speed on its own", "launches when i turn it on", "wheel spins when i turn it on", "wheel starts spinning", "surges forward", "goes by itself", "lurches forward", "jumps forward", "moves on its own", "accelerates by itself", "takes off on its own", "throttle lag", "full throttle by itself"],
     guideTitle: "E-bike throttle stuck on or runaway: what to do first",
     guideIntro: "Pull a brake, switch the bike off and take the battery out before you do anything else. A bike that moves on its own can hurt you or someone nearby. Then find out if the grip is sticking, or if the throttle is sending the wrong signal.",
     questions: [
@@ -647,7 +647,7 @@ export const everydaySymptoms: Symptom[] = [
     blurb: "No lights, no screen, no beep. The bike is completely dead when you press the button or turn the key.",
     common: true,
     animation: "circuit-flow",
-    say: ["wont turn on", "doesnt turn on", "wont power on", "no power at all", "completely dead", "totally dead", "dead bike", "no lights nothing", "key does nothing", "power button does nothing", "wont start", "bike is dead", "doesnt start", "nothing happens when i press the button", "not turning on", "wont switch on", "bricked"],
+    say: ["wont turn on", "doesnt turn on", "wont power on", "no power at all", "completely dead", "totally dead", "dead bike", "no lights nothing", "key does nothing", "power button does nothing", "wont start", "bike is dead", "doesnt start", "nothing happens when i press the button", "not turning on", "wont switch on", "bricked", "no power", "does not turn on", "will not power on", "power button", "no response power button", "hold the power button", "start button", "wont wake up", "wont boot", "startup issue", "turns off right away", "turns on then off", "dead as a doornail", "dead with full battery", "cant start", "not turning on correctly", "blown main fuse"],
     guideTitle: "E-bike won't turn on at all: check it in this order",
     guideIntro: "A totally dead bike is usually good news. Something simple is stopping power from leaving the battery: a battery that isn't clicked in, a pack that has gone to sleep, a blown fuse or a bad switch. Start at the battery and follow the power forward.",
     questions: [
@@ -876,7 +876,7 @@ export const everydaySymptoms: Symptom[] = [
     blurb: "It got wet, and now it won't run, cuts out, shows a code or behaves strangely.",
     common: true,
     animation: "connector-corrosion",
-    say: ["got wet", "rode in the rain", "left it in the rain", "water damage", "after i washed it", "pressure washer", "went through a puddle", "dropped in water", "submerged", "flooded", "got soaked", "rode through a creek", "rain got in", "humidity", "fell in water", "fell in a lake", "fell in a river", "drove through deep water"],
+    say: ["got wet", "rode in the rain", "left it in the rain", "water damage", "after i washed it", "pressure washer", "went through a puddle", "dropped in water", "submerged", "flooded", "got soaked", "rode through a creek", "rain got in", "humidity", "fell in water", "fell in a lake", "fell in a river", "drove through deep water", "left in the rain", "rained on", "caught in rain", "caught in a storm", "water inside", "water got in", "soaked", "washed my bike", "pressure washed", "moisture in display", "condensation"],
     guideTitle: "E-bike got wet and stopped working: dry it, then find where the water went",
     guideIntro: "E-bikes handle light rain. They don't handle a pressure washer or deep water. Switch it off and let it dry before you try again, because turning on a wet connector is what does the lasting damage.",
     questions: [
@@ -1072,7 +1072,7 @@ export const everydaySymptoms: Symptom[] = [
     title: "The headlight, tail light or horn doesn't work",
     blurb: "The bike rides fine, but a light, brake light or the horn is dead or flickers.",
     animation: "headlight",
-    say: ["headlight not working", "light is out", "tail light dead", "brake light not working", "horn not working", "turn signals", "blinker", "lights flicker", "lights stopped working", "light wont turn on", "lamp", "headlight", "headlight wont turn on", "turn signal", "brake light stays on", "taillight", "tail light"],
+    say: ["headlight not working", "light is out", "tail light dead", "brake light not working", "horn not working", "turn signals", "blinker", "lights flicker", "lights stopped working", "light wont turn on", "lamp", "headlight", "headlight wont turn on", "turn signal", "brake light stays on", "taillight", "tail light", "light cable", "tail light cable", "brake light", "light flickers", "light problem", "light button", "light switch"],
     guideTitle: "E-bike lights or horn not working: find out why",
     guideIntro: "Lights run on low voltage from the controller or a small converter. If one light is out, look at that light and its plug. If they all went out together, look at the setting, the switch and the converter they share.",
     questions: [
@@ -1253,7 +1253,7 @@ export const everydaySymptoms: Symptom[] = [
     common: true,
     urgent: true,
     animation: "battery-pack",
-    say: ["battery is swollen", "battery bulging", "battery puffed up", "battery smells", "battery smoking", "battery on fire", "battery leaking", "battery hissing", "dropped my battery", "battery got damaged", "battery is hot when charging", "charger and battery hot", "is my battery safe", "battery case cracked", "battery expanding", "battery bloated", "battery puffy", "battery on fire", "battery sparks"],
+    say: ["battery is swollen", "battery bulging", "battery puffed up", "battery smells", "battery smoking", "battery on fire", "battery leaking", "battery hissing", "dropped my battery", "battery got damaged", "battery is hot when charging", "charger and battery hot", "is my battery safe", "battery case cracked", "battery expanding", "battery bloated", "battery puffy", "battery on fire", "battery sparks", "battery swollen", "battery got hot", "battery burning"],
     guideTitle: "Swollen, hot or damaged e-bike battery: what to do now",
     guideIntro: "Stop using it. Don't charge it. If it is smoking, hissing or too hot to touch, get away from it and call the fire department. If it's calm, move it outside onto concrete, away from anything that burns. None of this can be repaired at home.",
     questions: [
@@ -1445,7 +1445,7 @@ export const everydaySymptoms: Symptom[] = [
     title: "The battery rattles, won't lock or won't come out",
     blurb: "It moves when you ride, the key won't turn, or the battery is stuck in the frame.",
     animation: "connector-corrosion",
-    say: ["battery rattles", "battery wont lock", "battery wont come out", "battery stuck in frame", "battery lock broken", "lost battery key", "battery falls out", "battery loose", "battery wont click in", "battery doesnt fit", "key wont turn"],
+    say: ["battery rattles", "battery wont lock", "battery wont come out", "battery stuck in frame", "battery lock broken", "lost battery key", "battery falls out", "battery loose", "battery wont click in", "battery doesnt fit", "key wont turn", "remove battery", "cant remove battery", "battery stuck", "battery wont release", "battery lock", "lock battery", "battery key stuck", "battery mount", "battery rail", "rusted battery", "battery contacts"],
     guideTitle: "E-bike battery loose, stuck or won't lock",
     guideIntro: "A battery that moves will wear its contacts and cut out, and one day it can fall out. Most of the time it's dirt in the rail or a worn catch, not the battery.",
     questions: [
@@ -1636,7 +1636,7 @@ export const everydaySymptoms: Symptom[] = [
     blurb: "The bike is hard to push, the wheel stops quickly, or it feels heavy and jerky with the power off.",
     common: true,
     animation: "hub-motor",
-    say: ["hard to pedal", "hard to push", "wheel wont spin", "wheel is locked", "wheel is stuck", "wheel locked up", "motor locked up", "resistance when pedaling", "feels heavy", "wheel stops fast", "drag", "motor braking", "regen too strong", "wheel wont turn", "wont roll", "cogging", "feels like something is holding it back", "brakes are on all the time", "brakes stuck on", "brake wont release", "regen braking", "locked up"],
+    say: ["hard to pedal", "hard to push", "wheel wont spin", "wheel is locked", "wheel is stuck", "wheel locked up", "motor locked up", "resistance when pedaling", "feels heavy", "wheel stops fast", "drag", "motor braking", "regen too strong", "wheel wont turn", "wont roll", "cogging", "feels like something is holding it back", "brakes are on all the time", "brakes stuck on", "brake wont release", "regen braking", "locked up", "hard to spin", "wheel hard to spin", "feels like brakes are on", "bike feels heavy"],
     guideTitle: "E-bike wheel hard to turn: brake, motor or controller?",
     guideIntro: "First find out if the drag is there with the brakes and motor unplugged from the question. A brake that rubs makes a sound. A motor with crossed wires pushes back in steps you can feel.",
     questions: [
@@ -1856,7 +1856,7 @@ export const everydaySymptoms: Symptom[] = [
     blurb: "It runs fine but won't reach its old top speed, or it stops pulling at a certain speed.",
     common: true,
     animation: "current-limits",
-    say: ["slow top speed", "not as fast", "wont go over 20 mph", "speed limited", "stuck at 15 mph", "lost speed", "bike is slow", "speed limiter", "derestrict", "not reaching top speed", "slower than before", "used to go faster", "capped speed", "only goes 12 mph", "limp mode", "feels sluggish"],
+    say: ["slow top speed", "not as fast", "wont go over 20 mph", "speed limited", "stuck at 15 mph", "lost speed", "bike is slow", "speed limiter", "derestrict", "not reaching top speed", "slower than before", "used to go faster", "capped speed", "only goes 12 mph", "limp mode", "feels sluggish", "very slow", "goes slow", "slows down", "no speed", "stuck at low speed"],
     guideTitle: "E-bike lost top speed: limit, battery, drag or setting?",
     guideIntro: "Watch what happens at the top. A bike that hits a wall at the same number every time has a limit set. A bike that slowly runs out of push has less voltage, or something is dragging.",
     questions: [
@@ -2044,7 +2044,7 @@ export const everydaySymptoms: Symptom[] = [
     title: "The speed or distance is wrong",
     blurb: "The screen shows zero while you're moving, jumps around, or doesn't match your phone.",
     animation: "display-mock",
-    say: ["speedometer not working", "speedometer wrong", "speed shows 0", "speed shows zero", "odometer wrong", "speed is wrong", "shows wrong mph", "kmh instead of mph", "speed jumps around", "gps says different", "no speed reading", "error 21", "speed sensor", "odometer", "kilometers to miles", "change to mph", "changed tire size speed wrong", "display says 0", "0 mph while riding"],
+    say: ["speedometer not working", "speedometer wrong", "speed shows 0", "speed shows zero", "odometer wrong", "speed is wrong", "shows wrong mph", "kmh instead of mph", "speed jumps around", "gps says different", "no speed reading", "error 21", "speed sensor", "odometer", "kilometers to miles", "change to mph", "changed tire size speed wrong", "display says 0", "0 mph while riding", "speed sensor magnet", "magnet", "speed not showing", "speed reading wrong"],
     guideTitle: "E-bike speedometer wrong or stuck at zero",
     guideIntro: "The bike doesn't know its speed. It counts wheel turns and multiplies by the wheel size you told it. So a steady error is a setting, and a jumpy or zero reading is a sensor.",
     questions: [
@@ -2236,7 +2236,7 @@ export const everydaySymptoms: Symptom[] = [
     blurb: "The shifter clicks but nothing happens, it skips a gear, or it changes gear on its own.",
     common: true,
     animation: "chain-drive",
-    say: ["gears wont change", "cant shift", "wont shift", "shifter not working", "shifts by itself", "ghost shifting", "stuck in one gear", "derailleur", "wont go into low gear", "wont go into high gear", "gear cable", "shifter stuck", "gears slipping between", "changes gear on its own", "clicking gears", "shifter stuck", "shift lever stuck", "shifter lever"],
+    say: ["gears wont change", "cant shift", "wont shift", "shifter not working", "shifts by itself", "ghost shifting", "stuck in one gear", "derailleur", "wont go into low gear", "wont go into high gear", "gear cable", "shifter stuck", "gears slipping between", "changes gear on its own", "clicking gears", "shifter stuck", "shift lever stuck", "shifter lever", "rear derailleur", "derailleur adjustment", "shifting problem", "shifting issue", "bad shifting", "hard to shift", "shift cable", "bent derailleur", "derailleur hanger", "internal gear hub", "shifter broke", "gears slipping", "enviolo", "shift interface", "shifting stuck", "cable derailleur", "gear hub", "high gear", "low gear", "only some gears work"],
     guideTitle: "E-bike gears won't shift right: cable, hanger or shifter",
     guideIntro: "Shifting is a cable pulling a spring. When the cable stretches, sticks or frays, the chain lands between gears. E-bikes also bend the small metal tab that holds the derailleur, because the bike is heavy when it falls over.",
     questions: [
@@ -2420,7 +2420,7 @@ export const everydaySymptoms: Symptom[] = [
     blurb: "The chain comes off over bumps or when you take off, it broke, or it sags and slaps.",
     common: true,
     animation: "chain-drive",
-    say: ["chain came off", "chain fell off", "chain broke", "chain snapped", "loose chain", "chain too loose", "chain slack", "chain keeps coming off", "dropped chain", "chain slapping", "chain popped off", "chain jammed", "chain too tight", "chain slaps", "chain hits swingarm", "chain adjustment", "adjust chain"],
+    say: ["chain came off", "chain fell off", "chain broke", "chain snapped", "loose chain", "chain too loose", "chain slack", "chain keeps coming off", "dropped chain", "chain slapping", "chain popped off", "chain jammed", "chain too tight", "chain slaps", "chain hits swingarm", "chain adjustment", "adjust chain", "chain tensioner", "tensioner", "tensioner loose", "chain guide", "remove chain", "chain link", "chain tangled", "chain tool", "install new chain"],
     guideTitle: "E-bike chain keeps coming off: slack, line and wear",
     guideIntro: "A chain stays on because it's tight enough and runs straight. If it keeps coming off, one of those two is wrong. Putting it back on without finding out why is how it ends up jammed in the wheel.",
     questions: [
@@ -2612,7 +2612,7 @@ export const everydaySymptoms: Symptom[] = [
     blurb: "A creak, click or rattle you can hear but can't place, usually when you pedal or hit bumps.",
     common: true,
     animation: "frame-bolt",
-    say: ["creaking noise", "creaks when i pedal", "squeaky frame", "rattling noise", "something is loose", "clicking when pedaling", "seat creaks", "seat post slips", "seat wont stay up", "seat sinks", "pedal clicks", "loose bolt", "weird rattle", "squeaks when i sit", "crank is loose", "pedal loose", "bottom bracket", "crack in frame", "frame cracked", "kickstand rattles", "fender rattles", "seat slides down", "seat keeps dropping", "pedal fell off", "pedal came off", "stripped pedal"],
+    say: ["creaking noise", "creaks when i pedal", "squeaky frame", "rattling noise", "something is loose", "clicking when pedaling", "seat creaks", "seat post slips", "seat wont stay up", "seat sinks", "pedal clicks", "loose bolt", "weird rattle", "squeaks when i sit", "crank is loose", "pedal loose", "bottom bracket", "crack in frame", "frame cracked", "kickstand rattles", "fender rattles", "seat slides down", "seat keeps dropping", "pedal fell off", "pedal came off", "stripped pedal", "crackling when pedaling", "crackling noise", "clicking noise", "click when i pedal", "popping noise", "knocking when pedaling", "crank arm", "crank bolt", "crank arm fell off", "remove crank", "chainring loose", "squeaking noise", "creak", "seatpost clamp", "seat clamp bolt", "crank torque", "sound when i move it"],
     guideTitle: "Mystery creak on an e-bike: track it down step by step",
     guideIntro: "Sound travels through a frame, so the noise is rarely where you hear it. Don't guess. Change one thing at a time: sit, stand, pedal, coast. Most creaks are a dry seat post or a loose bolt. A few are a crack, and that's why it's worth finding.",
     questions: [
@@ -3001,7 +3001,7 @@ export const everydaySymptoms: Symptom[] = [
     blurb: "The bike fell or you crashed, and something feels off or you want to be sure it's safe.",
     common: true,
     animation: "frame-bolt",
-    say: ["crashed", "i fell", "fell off", "bike fell over", "dropped the bike", "hit a car", "got hit", "bars are bent", "handlebars are crooked", "fork is bent", "bent fork", "bent handlebar", "wheel is crooked after crash", "pulls to one side", "wont ride straight", "bent frame", "brake lever broke", "bike fell over", "lever broke", "pulls left", "pulls right", "pulls to the left", "pulls to the right"],
+    say: ["crashed", "i fell", "fell off", "bike fell over", "dropped the bike", "hit a car", "got hit", "bars are bent", "handlebars are crooked", "fork is bent", "bent fork", "bent handlebar", "wheel is crooked after crash", "pulls to one side", "wont ride straight", "bent frame", "brake lever broke", "bike fell over", "lever broke", "pulls left", "pulls right", "pulls to the left", "pulls to the right", "after falling", "after a fall", "after crash", "after i fell", "twisted after falling", "crooked after falling"],
     guideTitle: "E-bike crash check: what to look at before you ride again",
     guideIntro: "Check yourself first. Then check the bike in this order: battery, frame and fork, wheels, brakes, controls. Damage that matters is often small and easy to miss.",
     questions: [

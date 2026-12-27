@@ -7,6 +7,7 @@ import { brakeSymptoms } from "./symptoms/brakes";
 import { drivetrainSymptoms } from "./symptoms/drivetrain";
 import { suspensionSymptoms } from "./symptoms/suspension";
 import { everydaySymptoms } from "./symptoms/everyday";
+import { moreSymptoms } from "./symptoms/more";
 import { codeCount } from "./codes";
 import { controllerSymptoms } from "./symptoms/controller";
 
@@ -20,6 +21,7 @@ export const symptoms: Symptom[] = [
   ...suspensionSymptoms,
   ...controllerSymptoms,
   ...everydaySymptoms,
+  ...moreSymptoms,
 ];
 
 export const symptomById = new Map(symptoms.map((s) => [s.id, s]));

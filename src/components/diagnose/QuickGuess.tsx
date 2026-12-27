@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
 import { copy } from "../../data/copy";
-import { site } from "../../data";
 import type { Symptom } from "../../data/types";
 import { suggestFaults } from "../../engine/nlMatch";
 import type { NlRead } from "../../engine/nlMatch";
 import { initState, nextQuestion } from "../../engine/diagnose";
 import { ConfidenceBar, DiyChip, SeverityChip, severityOf } from "../ui/Badge";
 import { rich } from "../ui/Rich";
+import { ServicePitch } from "./ServicePitch";
 
 /**
  * What a typed sentence bought.
@@ -27,9 +27,6 @@ const MAX_SUGGESTIONS = 5;
 
 /** The plain-language note printed beside every result list. */
 export const POSSIBLE_NOTE = copy.diagnose.possibleNote;
-
-/** Digits only, for the tel: and sms: links. */
-const phoneDigits = (site.contactPhone ?? "").replace(/\D/g, "");
 
 /**
  * The small caps label the urgent banner opens with, same shape as the wizard's.
@@ -76,36 +73,6 @@ export function UrgentBanner() {
     >
       <span style={{ ...sectionTitle, color: "var(--danger)", display: "block" }}>{g.urgentTitle}</span>
       <p style={{ margin: 0, fontSize: "calc(14.8px * var(--text-scale))", lineHeight: 1.68, color: "var(--danger-soft)" }}>{g.urgentBody}</p>
-    </div>
-  );
-}
-
-/**
- * The closing line and direct line under every result list: if the rider is still not sure,
- * or the checks are beyond what they want to do themselves, they can call, text or email
- * the shop instead of guessing again. Uses the shop's real number and address. The lead is
- * a full sentence and the links are proper buttons, not helper-size text: this is the way
- * out for someone who is stuck, so it has to be easy to hit on a phone.
- */
-export function AskDirectly() {
-  return (
-    <div className="qg-contact">
-      <p className="qg-contact-lead">{copy.diagnose.askLead}</p>
-      <div className="qg-contact-actions">
-        {phoneDigits ? (
-          <>
-            <a className="qg-contact-link" href={`tel:${phoneDigits}`}>
-              {copy.diagnose.askWays.call}
-            </a>
-            <a className="qg-contact-link" href={`sms:${phoneDigits}`}>
-              {copy.diagnose.askWays.text}
-            </a>
-          </>
-        ) : null}
-        <a className="qg-contact-link" href={`mailto:${site.contactEmail}`}>
-          {copy.diagnose.askWays.email}
-        </a>
-      </div>
     </div>
   );
 }
@@ -190,6 +157,8 @@ export function QuickGuess({
           </div>
         ) : null}
 
+        <ServicePitch cause={suggestions[0].weak ? undefined : suggestions[0].cause} />
+
         <h2 className="qg-title">{g.resultsTitle}</h2>
         <p className="qg-possible">{POSSIBLE_NOTE}</p>
 
@@ -232,7 +201,6 @@ export function QuickGuess({
             {g.chanceNote}
           </p>
         </details>
-        <AskDirectly />
       </section>
     </div>
   );

@@ -46,6 +46,7 @@ import { TIRES_CATCH } from "./course/tireWall";
 import { createChargeFx, createDamage } from "./damage";
 import { createLightning } from "./lightning";
 import { createRain } from "./rain";
+import { blow } from "./trees";
 import { createTireSpray } from "./tireSpray";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
@@ -2148,6 +2149,7 @@ function Ride({
           spawnPuff(pose[F.sx], y, pose[F.sx + 2], fx, fz, ground);
         }
         stepPuffs(dt);
+        if (!prefersStill()) blow(elapsed, appliedRain ? 1.7 : 1);
         world.update(x, z, elapsed, y);
         headLight.position.set(x + fx * 3.4, y + 1.35, z + fz * 3.4);
         headBeam.position.set(x + fx * 0.9, y + 1.25, z + fz * 0.9);
@@ -4194,6 +4196,7 @@ function Ride({
         } else skids.lift();
 
         /* Chunk streaming around the bike. */
+        if (!prefersStill()) blow(elapsed, appliedRain ? 1.7 : 1);
         world.update(next.x, next.z, elapsed, vert.y, camera.position);
         host.dataset.chunks = String(world.activeChunks);
         host.dataset.pos = `${Math.round(next.x)},${Math.round(next.z)}`;

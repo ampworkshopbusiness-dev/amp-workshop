@@ -14,7 +14,7 @@ export const batterySymptoms: Symptom[] = [
     blurb:
       "Bars read full when you stop. Hit a climb or make the motor pull hard, and the display drops to one bar or the bike cuts out. A few minutes later it works again.",
     common: true,
-    say: ["battery dies fast", "battery drains fast", "losing range", "less range", "dies on hills", "dies uphill", "voltage sag", "battery drops fast", "shuts off uphill", "cuts out on hills", "bad range", "battery percentage drops", "miles per charge", "range in cold"],
+    say: ["battery dies fast", "battery drains fast", "losing range", "less range", "dies on hills", "dies uphill", "voltage sag", "battery drops fast", "shuts off uphill", "cuts out on hills", "bad range", "battery percentage drops", "miles per charge", "range in cold", "lasts half as long", "half the range", "battery dies early", "drains my battery", "kills my battery", "eats battery", "draining batteries", "low voltage", "bad battery", "defective battery", "weak battery", "bms cuts out", "bms trips", "battery cuts off", "dead cell", "old battery", "battery doesnt last", "not lasting", "killing my battery", "sucking the battery", "is it the battery", "battery life", "battery repair", "battery not working", "second battery not working", "dual battery", "battery dead"],
     animation: "voltage-sag",
     guideTitle: "Why your e-bike dies under load but recovers after resting",
     guideIntro:
@@ -656,7 +656,7 @@ export const batterySymptoms: Symptom[] = [
     blurb:
       "You plug in and nothing happens, the charger flashes, or it goes green in under a minute with the pack still low.",
     common: true,
-    say: ["battery not charging", "wont charge", "charger light green", "charger stays green", "charger stays red", "charger not working", "charge port", "charging port", "stops charging early", "charger no light", "wont take a charge", "wont hold a charge"],
+    say: ["battery not charging", "wont charge", "charger light green", "charger stays green", "charger stays red", "charger not working", "charge port", "charging port", "stops charging early", "charger no light", "wont take a charge", "wont hold a charge", "charging problem", "charging issue", "charger issue", "charge problem", "stops charging", "takes forever to charge", "charges slowly", "bms wont charge", "bms problem", "charger gets hot", "charger wont turn on", "battery problem", "battery issue", "charger"],
     animation: "circuit-flow",
     guideTitle: "E-bike battery won't charge: the red-light / green-light split",
     guideIntro:

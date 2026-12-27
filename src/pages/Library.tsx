@@ -22,6 +22,13 @@ const sevRank = (s: Severity) => SEVERITY_ORDER.indexOf(s);
 
 /** Short card labels (3-5 words). The full symptom title stays in the tooltip and blurb. */
 const SHORT: Record<string, string> = {
+  "ebike-replacement-part-which-one-fits": "Which part fits",
+  "ebike-chain-cassette-brake-pads-wear-out-fast": "Parts wear out fast",
+  "ebike-uncomfortable-seat-too-tall-sore-hands": "Doesn't fit or hurts",
+  "ebike-broken-fender-mirror-grip-kickstand-mount": "Broken add-on",
+  "ebike-usb-gps-app-remote-firmware-not-working": "USB, app or button",
+  "ebike-walk-mode-reverse-cruise-assist-levels-not-working": "Modes don't work",
+  "ebike-belt-drive-squeaks-slips-or-snapped": "Drive belt",
   "ebike-dies-under-load": "Dies on hills",
   "ebike-battery-wont-charge": "Battery won't charge",
   "ebike-brake-lever-spongy-weak": "Spongy brake lever",

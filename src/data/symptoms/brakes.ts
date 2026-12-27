@@ -22,7 +22,7 @@ export const brakeSymptoms: Symptom[] = [
       "The lever is soft, pulls further than it used to, or comes right up to the handlebar. You stop slower, and squeeze earlier and harder than before.",
     common: true,
     urgent: true,
-    say: ["brakes dont work", "brakes weak", "brakes soft", "brakes mushy", "brake lever to handlebar", "bleed brakes", "brake fluid leak", "no brakes", "wont stop well", "oil on brake pads", "new brake pads"],
+    say: ["brakes dont work", "brakes weak", "brakes soft", "brakes mushy", "brake lever to handlebar", "bleed brakes", "brake fluid leak", "no brakes", "wont stop well", "oil on brake pads", "new brake pads", "brake bleed", "bleeding brakes", "brake fluid", "brake fluid leaking", "leaking brake", "brake lost pressure", "no brake pressure", "soft brake", "mushy brake", "air in brake line", "brake hose", "brake line", "weak brakes", "brakes wont stop", "brakes fade", "brake lever goes to the bar", "adjust brakes", "mushy", "hydraulic brake", "brake not working", "brake issue", "brake problem", "brake lever stuck", "lever leaking", "leaking at lever"],
     animation: "brake-hydraulic",
     guideTitle: "Spongy or weak e-bike brake lever: fluid, pads, or cable",
     guideIntro:
@@ -818,7 +818,7 @@ export const brakeSymptoms: Symptom[] = [
     title: "Brakes squeal, squeak, or tick and rub all the time",
     blurb:
       "A high squeal when you brake, a squeal that only happens in the wet, a tick once per wheel turn while coasting, or a low groan you feel through the lever.",
-    say: ["brakes squeal", "brakes squeak", "brakes squeaking", "brakes grinding", "brake rubbing", "rotor rubbing", "disc rubbing", "warped rotor", "bent rotor", "warped disc", "noisy brakes", "ticking brake", "brake ticks"],
+    say: ["brakes squeal", "brakes squeak", "brakes squeaking", "brakes grinding", "brake rubbing", "rotor rubbing", "disc rubbing", "warped rotor", "bent rotor", "warped disc", "noisy brakes", "ticking brake", "brake ticks", "brakes are loud", "loud brakes", "brakes screech", "screeching brakes", "brakes grind", "grinding brakes", "brakes scrape", "pad rubbing", "pads drag", "pad dragging on rotor", "rotor bent", "brakes noisy when wet"],
     animation: "rotor-rub",
     guideTitle: "Why e-bike brakes squeal, tick, or grind - and which of those is a real problem",
     guideIntro:

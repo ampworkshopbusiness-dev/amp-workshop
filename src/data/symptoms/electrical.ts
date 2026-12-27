@@ -16,7 +16,7 @@ export const electricalSymptoms: Symptom[] = [
       "The bike runs fine until it hits a bump or a curb. Then the assist vanishes, or the whole bike goes dark for a second and comes back. Cold and wet make it worse. New parts do not fix it.",
     common: true,
     urgent: true,
-    say: ["cuts out over bumps", "cuts out randomly", "randomly shuts off", "turns off while riding", "loses power randomly", "loose connection", "loose wire", "cuts out when turning bars", "intermittent power", "cuts out when i turn the handlebars", "cuts out turning"],
+    say: ["cuts out over bumps", "cuts out randomly", "randomly shuts off", "turns off while riding", "loses power randomly", "loose connection", "loose wire", "cuts out when turning bars", "intermittent power", "cuts out when i turn the handlebars", "cuts out turning", "intermittent", "intermittent problem", "shuts off randomly", "random shut off", "power drops out", "dropping out", "drops out", "cuts in and out", "cutting out", "keeps cutting out", "shuts off over bumps", "hit a pothole and it shut off", "breaker trips", "breaker keeps tripping", "bad connection", "dirty contacts", "corroded contacts", "clean contacts", "broken wire", "dies while riding", "solder", "soldering", "terminal", "terminal block", "breaker switch", "switch turns off when riding", "blown fuse", "fuse", "loss of power", "wire came off", "crimp"],
     animation: "circuit-flow",
     guideTitle: "E-bike cutting out over bumps: finding a connection that comes and goes",
     guideIntro:
