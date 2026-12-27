@@ -75,6 +75,9 @@ of merged `main`, never from a feature branch.
   build on a missing one.
 - **Search changes are scored.** `npm run diagnosis:check` runs real rider phrasings through the search and fails when
   the right guide comes up less often. Never tune against the `unseen` set.
+- **A ride sends nothing big to the graphics card once it has started.** Re-sending lists of roads or trees as the bike moves
+  is felt as stutter, and so is a material first seen mid-ride: the loading screen draws everything once (`RideYourSetup.tsx`).
+  Test notes go through `testNotes`, never `host.dataset`, which restyles the whole page every frame.
 - **Sound stops when nobody is looking** (`src/lib/away.ts`). Any new `AudioContext` has to listen to it.
 - **Card order is deliberate:** a scene sits below the words that name it — except the lab boxes, which
   put the animation first on purpose. Do not "harmonise" them back.

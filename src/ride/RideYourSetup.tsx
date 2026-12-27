@@ -470,6 +470,12 @@ const FEET_PER_M = 3.28084;
 /** Past this a burnout has cooked the tire. */
 const TOO_HOT = 1.25;
 
+/** Shows or hides, and leaves the page alone when nothing changes. */
+const showIf = (el: HTMLElement, on: boolean) => void (el.hidden === on && (el.hidden = !on));
+/** "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, ...)" is the Apple M1. */
+const cardName = (raw: string): string =>
+  (raw.match(/Renderer: ([^,(]+)/)?.[1] ?? raw.match(/ANGLE \([^,]+, ([^,(]+)/)?.[1] ?? raw).replace(/Direct3D.*|\/PCIe.*|OpenGL.*/, "").trim();
+
 export default function RideYourSetup({ choices, onExit, start, how }: { choices: BuildChoices; onExit: () => void; start?: RideMap; how?: RideHow }) {
   const [map, setMap] = useState<RideMap | null>(start && start !== "course" ? start : null);
   const [auto, setAuto] = useState(start === "course");
@@ -691,6 +697,8 @@ function Ride({
     }
   });
   const fpsRef = useRef<HTMLElement | null>(null);
+  /** What the loading screen measured: the graphics card, one picture's time, and whether the browser holds the speed down. */
+  const [speed, setSpeed] = useState<{ card: string; ms: number; held: number; soft: boolean } | null>(null);
   const [fpsLimit, setFpsLimit] = useState(readFpsLimit);
   const fpsLimitRef = useRef(fpsLimit);
   fpsLimitRef.current = fpsLimit;
@@ -1123,7 +1131,7 @@ function Ride({
       const phone = isLow();
       /* Starts sharp and steps down only while the frames keep arriving late. */
       /* The city has the most to shade, above all on a big screen, so it starts a little softer. */
-      let sharp = Math.min(window.devicePixelRatio || 1, inTown ? (phone ? 1.4 : 1.25) : phone ? 1.6 : 2);
+      let sharp = Math.min(window.devicePixelRatio || 1, inTown ? (phone ? 1.4 : 1.5) : phone ? 1.6 : 2);
       let lateFor = 0;
       let pace = 1 / 60;
       let eased = 0;
@@ -1201,6 +1209,8 @@ function Ride({
       }
       /* Checks drive the ride on machines with no graphics card, where every frame is late. */
       const testing = location.search.includes("ridetest=1");
+      /** Notes for the automatic tests. On the page itself they would restyle all of it every frame, so a ride keeps them to itself. */
+      const testNotes: DOMStringMap = testing ? host.dataset : {};
       if (testing) (window as unknown as { rideInfo: unknown }).rideInfo = { info: renderer.info, scene, renderer, camera };
       const weather = createRain(T, scene, renderer, { small: phone, still: prefersStill() });
       const spray = createTireSpray(T, scene, renderer, phone);
@@ -1675,7 +1685,7 @@ function Ride({
         crashing = false;
         rootEl?.removeAttribute("data-down");
         if (veilRef.current) veilRef.current.dataset.on = "0";
-        host.dataset.crash = "";
+        testNotes.crash = "";
         setCrash(false);
       };
       let crashGroundY = 0;
@@ -1823,9 +1833,9 @@ function Ride({
         jolt = 0;
         towWant = tow = 0;
         wheelieBest = 0;
-        host.dataset.crash = kind;
-        if (wheelieRef.current) wheelieRef.current.hidden = true;
-        if (trickRef.current) trickRef.current.hidden = true;
+        testNotes.crash = kind;
+        wheelieRef.current?.toggleAttribute("hidden", true);
+        trickRef.current?.toggleAttribute("hidden", true);
         tricks.drop();
         keepBests(tricks.best());
         blurNow = 0;
@@ -1990,11 +2000,11 @@ function Ride({
         wasLoose = false;
         steerNow = 0;
         world.update(x, z, elapsed);
-        host.dataset.pos = `${Math.round(x)},${Math.round(z)}`;
-        host.dataset.yaw = yaw.toFixed(3);
-        host.dataset.speed = "0.00";
-        host.dataset.slide = "0.00";
-        host.dataset.spawnReady = "0";
+        testNotes.pos = `${Math.round(x)},${Math.round(z)}`;
+        testNotes.yaw = yaw.toFixed(3);
+        testNotes.speed = "0.00";
+        testNotes.slide = "0.00";
+        testNotes.spawnReady = "0";
         testHold = 0.35;
         invuln = 1.6;
         camInit = false;
@@ -2072,7 +2082,7 @@ function Ride({
           replayAt = now;
           /* Today's traffic is not where it was: the road is left empty instead. */
           world.setTrafficDensity(0);
-          if (wheelieRef.current) wheelieRef.current.hidden = true;
+          wheelieRef.current?.toggleAttribute("hidden", true);
           setWind(0);
           setReplay({ at: ask.play, view, rate: replayRate, saving: null, file: null, failed: false });
         }
@@ -2457,7 +2467,7 @@ function Ride({
         if (run.phase === "run") ghost?.tape(run.time - run.lapFrom, state.x, vert.y, state.z, state.yaw, wheeliePitch);
         ghost?.show(run.time - run.lapFrom, run.phase === "run");
         if (clockRef.current) clockRef.current.textContent = clockOf(run.time);
-        host.dataset.course = `${run.phase},${run.next},${run.time.toFixed(2)}`;
+        testNotes.course = `${run.phase},${run.next},${run.time.toFixed(2)}`;
         if (event === "go") {
           courseWorld?.setLights?.(0);
           goAt = elapsed;
@@ -2753,7 +2763,6 @@ function Ride({
           if (pose && Math.hypot(pose[0] - state.x, pose[2] - state.z) > 1.3) list.push({ key: "vs", name: sent.name, choices: buildOf(sent.build, 0), pose, color: "#59d8ff" });
         }
         riders.show(list, dt, camera.position);
-        fine.reach(camera.position.x, camera.position.z);
         if (elapsed - fineAt > 0.35) {
           fineAt = elapsed;
           /* New streets and trees arrive as the bike moves on. */
@@ -2912,7 +2921,7 @@ function Ride({
           foeTold = true;
           showToast(words.dragRivalDown);
         }
-        host.dataset.drag = `${strip.phase},${s.toFixed(0)},${strip.time.toFixed(2)}`;
+        testNotes.drag = `${strip.phase},${s.toFixed(0)},${strip.time.toFixed(2)}`;
         if (event === "finish" && finishFriendly(strip.time)) setDrag({ phase: "done", count: 0, result: null });
         else if (event === "finish") {
           const rival = foe ? { gear: foe.gear, time: foe.finish } : null;
@@ -2985,7 +2994,7 @@ function Ride({
             grounded: vert.grounded,
             crash: crashing,
             hold: testHold > 0,
-            surface: host.dataset.surface || "",
+            surface: testNotes.surface || "",
           }),
           near: (x: number, z: number, r: number) => world.trafficNear(x, z, r),
         };
@@ -2998,9 +3007,9 @@ function Ride({
         bikeRoot.position.set(state.x - fx * REAR_ABS, vert.y + 0.02, state.z - fz * REAR_ABS);
         bikeRoot.rotation.set(0, -state.yaw, 0);
         world.update(state.x, state.z, 0);
-        host.dataset.traffic = `${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
-        host.dataset.spawnReady = "1";
-        host.dataset.slide = "0.00";
+        testNotes.traffic = `${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
+        testNotes.spawnReady = "1";
+        testNotes.slide = "0.00";
       }
       if (speedRef.current) speedRef.current.textContent = "0";
       /* One bad frame must never freeze the ride: whatever broke, the bike goes back on the road. */
@@ -3008,6 +3017,26 @@ function Ride({
       /** While the opening picture is still up. */
       let opening = false;
       const onTime = createPacer();
+      /** One step lighter, the least missed first: corner shade, a softer picture, shadows, and the effects near the end. */
+      const ease = () => {
+        const step = eased++;
+        if (step === 0 || step === 4) finish?.rest();
+        else if (step === 2) (sunlight.rest(), lampShadows.rest());
+        else {
+          sharp = Math.max(0.65, sharp * 0.84);
+          renderer.setPixelRatio(sharp * picture);
+        }
+      };
+      const gl = renderer.getContext();
+      const dot = new Uint8Array(4);
+      /** How long something takes to draw, in ms, counting the graphics card: reading one dot back waits for it. */
+      const timed = (work: () => void): number => {
+        const from = performance.now();
+        work();
+        renderer.setRenderTarget(null);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+        return performance.now() - from;
+      };
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
         if (!onTime(now, fpsLimitRef.current)) return;
@@ -3039,20 +3068,12 @@ function Ride({
            and the good ones in between used to cancel the bad ones out, so it stayed there. */
         pace += (Math.min(real, 0.1) - pace) * 0.06;
         lateFor = pace > late ? lateFor + real : 0;
-        if (lateFor > 0.9 && (sharp > 0.65 || eased < 4) && !testing) {
-          lateFor = 0;
-          /* First the picture softens a step, then shadows go, then it softens the rest of the way.
-             Far behind takes two steps at once. */
-          for (let n = pace > 1 / 40 ? 2 : 1; n > 0; n--) {
-            if (eased === 1) (sunlight.rest(), lampShadows.rest(), finish?.rest());
-            else if (eased === 3) finish?.rest();
-            else {
-              /* The last bit of softness is only for a machine that is slow with everything else off. */
-              sharp = Math.max(eased < 4 ? 0.75 : 0.65, sharp * 0.8);
-              renderer.setPixelRatio(sharp * picture);
-            }
-            eased++;
-          }
+        if (lateFor > 3 && eased < 6 && !testing) {
+          /* Only when the picture itself is slow to draw. A browser saving battery holds every page to
+             30 a second, and a softer picture would not change that. */
+          const took = timed(draw);
+          if (took < 14) lateFor = -30;
+          else (ease(), (lateFor = 0));
         }
         const mine = settingsRef.current;
         if (settingOf(mine, "picture") !== picture) renderer.setPixelRatio(sharp * (picture = settingOf(mine, "picture")));
@@ -3087,7 +3108,7 @@ function Ride({
           show.step(dt, (host.clientWidth || 1) / (host.clientHeight || 1));
           if (finish) finish.draw(show.scene, show.camera, false, 0, 0);
           else renderer.render(show.scene, show.camera);
-          host.dataset.spin = show.phase;
+          testNotes.spin = show.phase;
           spinShown = show.phase === "show" ? spinShown + dt : 0;
           if (was === "show" && spinShown > 0.7 && spinShown - dt <= 0.7) setSpin((v) => (v ? { ...v, prize: show.prize } : v));
           state.speedMps = 0;
@@ -3111,7 +3132,7 @@ function Ride({
         }
         if (testHold > 0) {
           testHold = Math.max(0, testHold - dt);
-          if (testHold <= 0) host.dataset.spawnReady = "1";
+          if (testHold <= 0) testNotes.spawnReady = "1";
         }
 
         if (goRef.current) {
@@ -3194,7 +3215,7 @@ function Ride({
             clankClock = 0.17;
             audio.crash(0.2 + Math.min(0.55, rub.bang * 0.07), loose ? "ground" : "metal");
           }
-          host.dataset.grate = drag.toFixed(2);
+          testNotes.grate = drag.toFixed(2);
           wheelSpin -= dt * 6;
           rearWheel.rotation.z = wheelSpin;
           frontWheel.rotation.z = wheelSpin;
@@ -3204,8 +3225,8 @@ function Ride({
           world.update(bikeBody.pos.x, bikeBody.pos.z, elapsed, vert.y, camera.position);
 
           setWind(0);
-          host.dataset.streaks = "0";
-          host.dataset.burnout = "0";
+          testNotes.streaks = "0";
+          testNotes.burnout = "0";
           if (cameraRef.current === "first" && !still) {
             /* First person: the view is the rider's own, thrown off and tumbling until it comes to rest. */
             if (!thrown.off) {
@@ -3224,8 +3245,8 @@ function Ride({
             }
             camera.position.copy(fall.head);
             camera.quaternion.copy(fall.quat);
-            host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
-            host.dataset.camClip = "0";
+            testNotes.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
+            testNotes.camClip = "0";
             camInit = false;
             draw();
             crashOver();
@@ -3243,8 +3264,8 @@ function Ride({
               0.35,
             );
             camera.position.set(fpSafe.x, world.heightAt(fpSafe.x, fpSafe.z, bikeBody.pos.y + 0.6) + 1.3, fpSafe.z);
-            host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
-            host.dataset.camClip = tClear < 0.999 ? "1" : "0";
+            testNotes.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
+            testNotes.camClip = tClear < 0.999 ? "1" : "0";
             camera.up.set(0, 1, 0);
             camera.lookAt(
               camera.position.x + crashFw.x * 10,
@@ -3284,8 +3305,8 @@ function Ride({
             0.4,
           );
           camera.position.set(crashSafe.x, camPos.y, crashSafe.z);
-          host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
-          host.dataset.camClip = crashClear < 0.999 ? "1" : "0";
+          testNotes.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
+          testNotes.camClip = crashClear < 0.999 ? "1" : "0";
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
           draw();
@@ -3411,7 +3432,7 @@ function Ride({
         if ((inTown && !streetRace) || isCourse) specNow = sagSpec(specNow, chargeRef.current);
         if (flat) specNow = flatSpec(specNow);
         if (flat) noteFeat("empty");
-        host.dataset.charge = chargeRef.current.toFixed(3);
+        testNotes.charge = chargeRef.current.toFixed(3);
         /* Wheelie capability from the effective launch acceleration (the build's own plus
            sandbox torque). A logarithmic curve keeps responding across the whole
            100-2000% range: each step in torque lifts the front higher and at more speed,
@@ -3438,7 +3459,7 @@ function Ride({
         /* A peg drag is a trick of its own: the button there works the lean meter. */
         steerNow = easeSteer(steerNow, peg.dir ? pegSteer(peg, input.steer) : input.steer, state.speedMps, dt * settingOf(mine, "steering"));
         const driveInput = { ...input, steer: steerNow, throttle: input.throttle * stoppieDrive };
-        const underfoot = host.dataset.surface;
+        const underfoot = testNotes.surface;
         if (isDrag) {
           /* Dead straight: the bars do less as speed builds, and the bike lines itself up again. */
           driveInput.steer = steerNow / (1 + (state.speedMps / 18) ** 2);
@@ -3466,7 +3487,7 @@ function Ride({
             speed: state.speedMps, grounded: vert.grounded, hold: specNow.tread?.loose.hold ?? 1,
           }, dt);
           wasLoose = loose;
-          host.dataset.over = `${laid.dir},${laid.k.toFixed(2)}`;
+          testNotes.over = `${laid.dir},${laid.k.toFixed(2)}`;
           if (laid.k >= 1) {
             startCrash(state.speedMps, -laid.dir, "lowside");
             draw();
@@ -3483,7 +3504,7 @@ function Ride({
           showToast(grime.mud > grime.dirt ? words.grime.mud : words.grime.dirt);
         }
         grimeLook.show(grime, appliedDay ? 1 : 0.45);
-        host.dataset.grime = `${grime.dirt.toFixed(2)},${grime.mud.toFixed(2)},${grime.wet.toFixed(2)}`;
+        testNotes.grime = `${grime.dirt.toFixed(2)},${grime.mud.toFixed(2)},${grime.wet.toFixed(2)}`;
         const next = stepRide(state, driveInput, specNow, dt, setupNow.id, {
           loose,
           dirty: dirtyBy,
@@ -3498,8 +3519,8 @@ function Ride({
         const s = next.speedMps;
         const fx = Math.sin(next.yaw);
         const fz = -Math.cos(next.yaw);
-        host.dataset.brakeSetup = setupNow.id;
-        host.dataset.brake = next.brakeBuild.toFixed(2);
+        testNotes.brakeSetup = setupNow.id;
+        testNotes.brake = next.brakeBuild.toFixed(2);
         /* Squeeze the silver levers on the real bike with the brake input. */
         built.setBrake(Math.min(1, next.brakeBuild * input.brake));
         built.setDisplay(mphOf(s));
@@ -3507,11 +3528,11 @@ function Ride({
         const heat = next.brakeHeat;
         const most = Math.max(setupNow.frontShare, 1 - setupNow.frontShare);
         built.setHeat(heat * (0.6 + (0.4 * setupNow.frontShare) / most), heat * (0.6 + (0.4 * (1 - setupNow.frontShare)) / most));
-        host.dataset.heat = heat.toFixed(3);
+        testNotes.heat = heat.toFixed(3);
         const gauge = brakesRef.current;
         if (gauge) {
           /* Shown once the brakes are properly warm, and gone when they have cooled right down. */
-          gauge.hidden = heat < (gauge.hidden ? 0.2 : 0.12);
+          showIf(gauge, heat >= (gauge.hidden ? 0.2 : 0.12));
           if (!gauge.hidden) {
             const zone = heat > BRAKE_FADES ? "fading" : heat > BRAKE_GLOW ? "hot" : "warm";
             gauge.dataset.zone = zone;
@@ -3538,16 +3559,16 @@ function Ride({
               wheelieRate = Math.max(0, wheelieRate) + wheelieKick(capNow, s, s / specNow.topSpeedMps) * (specNow.frame?.kick ?? 1);
               wheelieWasUp = true;
               powerUp = false;
-              host.dataset.launch = "up";
+              testNotes.launch = "up";
             } else {
               /* Weak build: a small nose lift only, then normal acceleration. */
               wheelieRate += 0.45;
               wheelieWasUp = true;
-              host.dataset.launch = "weak";
+              testNotes.launch = "weak";
               showToast("This build has little launch torque - the front only lifts a little");
             }
           } else {
-            host.dataset.launch = "missed";
+            testNotes.launch = "missed";
           }
         }
         /* Power wheelie: a hard enough pull floats the front with no double-tap. Shutting the
@@ -3600,19 +3621,19 @@ function Ride({
           stoppieRef.current = false;
           if (stoppiePitch < 0.05 && wheeliePitch < 0.05 && vert.grounded && !crashing) {
             if (s < 6) {
-              host.dataset.stoppieLaunch = "too-slow";
+              testNotes.stoppieLaunch = "too-slow";
               showToast("Too slow for a stoppie - get up to speed first");
             } else if (input.brake < 0.5) {
-              host.dataset.stoppieLaunch = "missed";
+              testNotes.stoppieLaunch = "missed";
               showToast("Hold the brake after the second tap to lift the rear");
             } else {
               stoppieRate += (0.95 + setupNow.stoppie * (specNow.frame?.stoppie ?? 1) * 0.9) * (0.35 + 0.65 * clampNum((s - 4) / 12, 0, 1));
               stoppieHoldSpeed = s;
               stoppieWasUp = true;
-              host.dataset.stoppieLaunch = "up";
+              testNotes.stoppieLaunch = "up";
             }
           } else {
-            host.dataset.stoppieLaunch = "missed";
+            testNotes.stoppieLaunch = "missed";
           }
         }
         if (stoppiePitch > 0.001 || stoppieRate > 0.001) {
@@ -3645,15 +3666,15 @@ function Ride({
         /* Forward momentum stays intact: stepRide already moved the bike by its own
            speed and slowed it with brake and rolling resistance. Drive torque is
            suppressed while the rear is raised, so W cannot add speed. */
-        host.dataset.stoppie = stoppiePitch.toFixed(2);
-        host.dataset.stoppieDrive = stoppieDrive.toFixed(3);
+        testNotes.stoppie = stoppiePitch.toFixed(2);
+        testNotes.stoppieDrive = stoppieDrive.toFixed(3);
 
         /* Cornering slide: stepRide already moved the rear out by next.slideRad when the
            tyres were loaded past their grip. It is recoverable by design: no crash, no
            reset, no crash sound. The slide shows on the bike and scrubs a little speed. */
         nextSlide = next.slideRad;
         const slideAbs = Math.abs(nextSlide);
-        host.dataset.slide = nextSlide.toFixed(3);
+        testNotes.slide = nextSlide.toFixed(3);
 
         const wheelieAngle = wheeliePitch;
         if (wheelieRef.current) {
@@ -3662,7 +3683,7 @@ function Ride({
           const sOn = !wOn && stoppiePitch > 0.04;
           const oOn = !wOn && !sOn && laid.k > 0.04;
           const pOn = !wOn && !sOn && !oOn && peg.dig > 0.14;
-          wEl.hidden = !(wOn || sOn || pOn || oOn);
+          showIf(wEl, wOn || sOn || pOn || oOn);
           if (wOn || sOn || pOn || oOn) {
             if (oOn) {
               const zone = laid.k > TIP_RISK ? "high" : "rising";
@@ -3722,11 +3743,11 @@ function Ride({
             next.z += nz * 0.24;
             next.speedMps = Math.max(0, s * Math.max(0.4, 1 - 0.28 - closing * 0.05));
             invuln = 0.35;
-            host.dataset.impact = "glancing";
+            testNotes.impact = "glancing";
             showToast(`Glancing blow off the ${label}`);
             return false;
           }
-          host.dataset.impact = "hard";
+          testNotes.impact = "hard";
           startCrash(Math.max(2.6, closing), input.steer, kind);
           return true;
         };
@@ -3769,6 +3790,30 @@ function Ride({
               spawnPuff(next.x, vert.y + 0.15, next.z, fx, fz, "water");
             }
           }
+        }
+        /* Gold rush: a car the bike touches bursts, whether it is driving, waiting at a light or parked. */
+        if (golden && s > 0.6) {
+          const burst = (x: number, y: number, z: number) => {
+            cityFx?.smash(x, y, z, fx * s, fz * s, true);
+            audio.fx.smash(true);
+            jolt = 0.3;
+            slow(0.09, 0.15);
+            if (!modified) {
+              earnCoins(goldPay(GOLD_COINS.car));
+              daily?.note("gold");
+            }
+            smashed(goldPay(GOLD_COINS.car));
+          };
+          for (const v of world.trafficNear(probeX, probeZ, 6)) {
+            if (v.kind !== "car" || Math.abs(v.y - vert.y) > 2.2) continue;
+            const [cs, sn] = [Math.cos(v.yaw), Math.sin(v.yaw)];
+            const rel = clampNum((probeX - v.x) * cs + (probeZ - v.z) * sn, -v.halfLen, v.halfLen);
+            if (Math.hypot(probeX - v.x - cs * rel, probeZ - v.z - sn * rel) > 0.42 + v.radius) continue;
+            burst(v.x, v.y, v.z);
+            world.smash?.(v.id, next.x, next.z);
+          }
+          const still = vert.y > -1.6 && vert.y < 2.5 ? world.smashParked?.(probeX, probeZ) : null;
+          if (still) burst(still.x, still.y, still.z);
         }
         if (god) {
           /** Anything the bike can't go through, tested where its front wheel would be. */
@@ -3895,19 +3940,6 @@ function Ride({
                 const nx = ox / od;
                 const nz = oz / od;
                 const closing = -((fx * s - v.vx) * nx + (fz * s - v.vz) * nz);
-                if (golden && v.kind === "car") {
-                  cityFx?.smash(v.x, v.y, v.z, fx * s, fz * s, true);
-                  world.smash?.(v.id, next.x, next.z);
-                  audio.fx.smash(true);
-                  jolt = 0.3;
-                  slow(0.09, 0.15);
-                  if (!modified) {
-                    earnCoins(goldPay(GOLD_COINS.car));
-                    daily?.note("gold");
-                  }
-                  smashed(goldPay(GOLD_COINS.car));
-                  continue;
-                }
                 if (golden) {
                   world.knock?.(v.id);
                   continue;
@@ -3943,7 +3975,7 @@ function Ride({
         if (wall) {
           const closing = -(fx * wall.nx + fz * wall.nz) * s;
           if (!god && invuln <= 0 && closing > 3.4 * (specNow.frame?.tough ?? 1) && closing > s * Math.min(0.7, 0.5 * (specNow.frame?.tough ?? 1))) {
-            host.dataset.impact = "hard";
+            testNotes.impact = "hard";
             crackAhead(from.x, from.z, fx, fz, closing);
             startCrash(closing, input.steer, "wall");
             draw();
@@ -4006,7 +4038,7 @@ function Ride({
           }
           tip = stepTip(tip, input.throttle, input.brake, vert.vy, s, dt);
         }
-        host.dataset.tip = tip.angle.toFixed(2);
+        testNotes.tip = tip.angle.toFixed(2);
         if (vr.landing > 0) audio.landing(vr.landing);
         if (vr.landing > 4) jolt = Math.max(jolt, Math.min(0.3, vr.landing * 0.022));
         if (wasUp && vert.grounded) {
@@ -4028,7 +4060,7 @@ function Ride({
           stoppiePitch < 0.05 &&
           (burning || (input.throttle > 0.7 && input.brake > 0.7)) &&
           s < 2.5;
-        host.dataset.burnout = burnoutNow ? "1" : "0";
+        testNotes.burnout = burnoutNow ? "1" : "0";
 
         /* One skid event drives BOTH the rubber trail and the quiet screech, so they
            always agree: a hard brake lock at speed on pavement, a burnout patch, or the
@@ -4048,9 +4080,9 @@ function Ride({
         /* Rubber screeches on pavement; on sand and grass it only hisses. */
         const lock = skidding && !slideSkid ? clampNum((next.brakeBuild - 0.3) / 0.4, 0, 1) : 1;
         audio.setSkid(skidTrail ? skidStrength * lock : 0, burnoutNow ? 14 : s, surface === "dirt" || surface === "grass");
-        host.dataset.skid = skidTrail ? "1" : "0";
-        host.dataset.skidAudioStarts = String(audio.skidStarts);
-        host.dataset.skids = String(skids.count);
+        testNotes.skid = skidTrail ? "1" : "0";
+        testNotes.skidAudioStarts = String(audio.skidStarts);
+        testNotes.skids = String(skids.count);
         if (burnoutNow) {
           puffClock -= dt;
           if (puffClock <= 0) {
@@ -4093,7 +4125,7 @@ function Ride({
             sinkF = fork.x * feel.front * 0.905;
             sinkR = shock.x * feel.rear;
           }
-          host.dataset.shock = `${fork.x.toFixed(2)},${shock.x.toFixed(2)}`;
+          testNotes.shock = `${fork.x.toFixed(2)},${shock.x.toFixed(2)}`;
         }
         lastSpeed = s;
         lastVy = vert.vy;
@@ -4161,8 +4193,8 @@ function Ride({
         const rubbing = fire ? null : nearestPeg();
         if (rubbing) scrape.step(dt, rubbing[0], rubbing[1], rubbing[2], rubbing[3], Math.sin(rubbing[4]), -Math.cos(rubbing[4]), rubbing[5]);
         else scrape.step(dt, onLoose ? fire * 0.25 : fire, tailAt.x, vert.y, tailAt.z, fx, fz, s);
-        host.dataset.peg = `${peg.dir},${peg.dig.toFixed(2)}`;
-        host.dataset.scrape = scraping ? "1" : "0";
+        testNotes.peg = `${peg.dir},${peg.dig.toFixed(2)}`;
+        testNotes.scrape = scraping ? "1" : "0";
         /* A locked wheel does not turn. */
         wheelSpin -= ((burnoutNow ? 36 : skidding ? 0 : s) * dt) / WHEEL_R;
         frontSpin -= (s * dt) / built.frontRadius;
@@ -4191,7 +4223,7 @@ function Ride({
           rearWheel.getWorldPosition(rearSpot);
           const shake = burnoutNow ? (Math.random() - 0.5) * 0.3 : 0;
           skids.add(rearSpot.x + shake, rearSpot.z + shake * 0.6, vert.y + 0.6, nextSlide, skidStrength, surface === "dirt" || surface === "grass" ? surface : "road", rainRef.current && !sheltered);
-          host.dataset.skids = String(skids.count);
+          testNotes.skids = String(skids.count);
           if (!burnoutNow && surface !== "road" && s > 4) {
             puffClock -= dt;
             if (puffClock <= 0) {
@@ -4204,19 +4236,19 @@ function Ride({
         /* Chunk streaming around the bike. */
         if (!prefersStill()) blow(elapsed, appliedRain ? 1.7 : 1);
         world.update(next.x, next.z, elapsed, vert.y, camera.position);
-        host.dataset.chunks = String(world.activeChunks);
-        host.dataset.pos = `${Math.round(next.x)},${Math.round(next.z)}`;
-        host.dataset.yaw = next.yaw.toFixed(3);
-        host.dataset.speed = s.toFixed(2);
-        host.dataset.surface = surface;
-        host.dataset.air = vert.grounded ? "0" : "1";
-        host.dataset.traffic = `${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
-        host.dataset.wheelie = wheeliePitch.toFixed(2);
-        host.dataset.wheelieCap = capNow.toFixed(2);
-        host.dataset.speedOverride = sb.speedMph === null ? "saved" : String(sb.speedMph);
-        host.dataset.torqueOverride = String(sb.torqueScale);
-        host.dataset.time = sb.time;
-        host.dataset.density = String(sb.density);
+        testNotes.chunks = String(world.activeChunks);
+        testNotes.pos = `${Math.round(next.x)},${Math.round(next.z)}`;
+        testNotes.yaw = next.yaw.toFixed(3);
+        testNotes.speed = s.toFixed(2);
+        testNotes.surface = surface;
+        testNotes.air = vert.grounded ? "0" : "1";
+        testNotes.traffic = `${world.trafficCounts.cyclists},${world.trafficCounts.cars}`;
+        testNotes.wheelie = wheeliePitch.toFixed(2);
+        testNotes.wheelieCap = capNow.toFixed(2);
+        testNotes.speedOverride = sb.speedMph === null ? "saved" : String(sb.speedMph);
+        testNotes.torqueOverride = String(sb.torqueScale);
+        testNotes.time = sb.time;
+        testNotes.density = String(sb.density);
 
         /* Sandbox: daylight looks, headlamp and traffic density. */
         if (sb.density !== appliedDensity) {
@@ -4364,9 +4396,9 @@ function Ride({
           camera.fov += (fovTarget - camera.fov) * Math.min(1, dt * 3.2);
           camera.updateProjectionMatrix();
         }
-        host.dataset.fov = camera.fov.toFixed(1);
-        host.dataset.streaks = windLevel > 0.03 ? "1" : "0";
-        host.dataset.fx = fxOn ? "on" : "off";
+        testNotes.fov = camera.fov.toFixed(1);
+        testNotes.streaks = windLevel > 0.03 ? "1" : "0";
+        testNotes.fx = fxOn ? "on" : "off";
 
         /* Camera: third person by default, optional first person (no rider avatar). */
         const speedFactor = Math.min(1, s / 10);
@@ -4401,9 +4433,9 @@ function Ride({
             camDesired.z + fz * 10 * Math.cos(gaze),
           );
           camera.position.copy(camDesired);
-          host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
-          host.dataset.camClip = "0";
-          host.dataset.gaze = gaze.toFixed(2);
+          testNotes.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
+          testNotes.camClip = "0";
+          testNotes.gaze = gaze.toFixed(2);
           camera.up.set(0, 1, 0);
           camera.lookAt(camTarget);
           if (!still) camera.rotateZ((laid.dir ? tilt.rotation.z : next.leanRad) * 0.4);
@@ -4453,8 +4485,8 @@ function Ride({
           const camSafe = pushOut(next.x + (wantX - next.x) * tClear, next.z + (wantZ - next.z) * tClear, 0.4);
           camera.position.set(camSafe.x, camPos.y, camSafe.z);
           if (inCity) keepCameraInTunnel(next.x, next.z, vert.y, camera.position);
-          host.dataset.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
-          host.dataset.camClip = tClear < 0.999 ? "1" : "0";
+          testNotes.camPos = `${camera.position.x.toFixed(2)},${camera.position.y.toFixed(2)},${camera.position.z.toFixed(2)}`;
+          testNotes.camClip = tClear < 0.999 ? "1" : "0";
           if (!still && effectsRef.current && settingOf(mine, "shake") && jolt > 0.004) {
             camera.position.y += Math.sin(elapsed * 47) * jolt * 0.5;
             camera.position.x += Math.sin(elapsed * 61 + 1) * jolt * 0.3;
@@ -4463,8 +4495,8 @@ function Ride({
           camera.up.set(0, 1, 0);
           camera.lookAt(camLook);
           if (!still) camera.rotateZ(-(laid.dir ? tilt.rotation.z : next.leanRad) * 0.08);
-          host.dataset.zoom = camZoom.toFixed(2);
-          host.dataset.orbit = orbitYaw.toFixed(2);
+          testNotes.zoom = camZoom.toFixed(2);
+          testNotes.orbit = orbitYaw.toFixed(2);
         }
 
         pointWay();
@@ -4474,7 +4506,7 @@ function Ride({
         const trick = tricks.state();
         const tEl = trickRef.current;
         if (tEl && (trick || trickOn)) {
-          tEl.hidden = !trick;
+          showIf(tEl, !!trick);
           if (trick) {
             tEl.dataset.record = trick.record ? "1" : "0";
             tEl.dataset.max = trick.mult === TRICK_MAX ? "1" : "0";
@@ -4505,7 +4537,7 @@ function Ride({
             if (mark === 30) for (const m of [60, 100]) el.querySelector<HTMLElement>(`[data-mark="${m}"]`)!.hidden = true;
             row.hidden = false;
           }
-          el.hidden = zero.show <= 0 || settingOf(mine, "launch") === 0 || el.dataset.shut === "1";
+          showIf(el, zero.show > 0 && settingOf(mine, "launch") !== 0 && el.dataset.shut !== "1");
           if (zero.show <= 0) el.dataset.shut = "0";
         }
         /* The rider's own bests. The strip and sandbox settings don't count. */
@@ -4729,12 +4761,56 @@ function Ride({
         fine.scan(moves);
         await within(renderer.compileAsync(scene, camera), 10000);
         fine.trim(camera.position);
-        fine.reach(camera.position.x, camera.position.z, true);
         for (let i = 0; i < 3 && !disposed; i++) {
           oneFrame();
           sunlight.look();
           await breathe();
         }
+        /* Draw every last thing once, seen or not, so nothing has to be built or sent during the ride. */
+        const undo: (() => void)[] = [];
+        scene.traverse((o) => {
+          if ((o as import("three").Light).isLight) return;
+          /* Another lamp switched on would change every material. */
+          if (!o.visible && !o.getObjectByProperty("isLight", true)) (undo.push(() => (o.visible = false)), (o.visible = true));
+          const { frustumCulled, layers: { mask } } = o;
+          undo.push(() => ((o.frustumCulled = frustumCulled), (o.layers.mask = mask)));
+          o.frustumCulled = false;
+          if (!o.userData.empty) o.layers.enable(0);
+        });
+        /* The looks that only come later: motion blur, dirty tires and hot brakes. */
+        grimeLook.show({ dirt: 1, mud: 1, wet: 1 }, 1);
+        built.setHeat(1, 1);
+        setBlur(45, state.yaw, camera.position);
+        for (let i = 0; i < 2; i++) timed(draw);
+        grimeLook.show(grime, 1);
+        built.setHeat(0, 0);
+        for (const u of undo) u();
+        setStage(4);
+        await breathe();
+        /* Settle how much this computer can draw now, behind the picture, not in the first corner. */
+        const typical = (n: number) => Array.from({ length: n }, () => timed(oneFrame)).sort((a, b) => a - b)[n >> 1];
+        let took = typical(5);
+        const room = 800 / Math.min(60, fpsLimitRef.current || 60);
+        for (const from = performance.now(); took > room && eased < 6 && !testing && !disposed && performance.now() - from < 4000; ) {
+          ease();
+          timed(oneFrame);
+          took = typical(4);
+          await breathe();
+        }
+        /* And hold the picture until frames come evenly, for two seconds at most. */
+        const gaps: number[] = [];
+        for (const from = performance.now(); !disposed && !document.hidden && performance.now() - from < 2000; ) {
+          const was = performance.now();
+          await new Promise(requestAnimationFrame);
+          gaps.push(performance.now() - was);
+          oneFrame();
+          const recent = gaps.slice(-15).sort((a, b) => a - b);
+          if (recent.length === 15 && recent[14] < recent[7] * 1.5) break;
+        }
+        const beat = gaps.slice(-15).sort((a, b) => a - b)[Math.min(7, gaps.length >> 1)] ?? 16;
+        const info = gl.getExtension("WEBGL_debug_renderer_info");
+        const card = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+        setSpeed({ card: cardName(card), ms: Math.round(took * 10) / 10, held: beat > 25 && took < beat * 0.6 ? Math.round(1000 / beat) : 0, soft: /swiftshader|llvmpipe|basic render|software/i.test(card) });
       } catch (e) {
         console.error(e);
       }
@@ -5093,6 +5169,12 @@ function Ride({
                 </select>
               </label>
               <p className="ride-select-note">{words.options.fpsLimitNote}</p>
+              {speed ? (
+                <p className="ride-select-note">
+                  {words.options.speed.replace("{card}", speed.card).replace("{ms}", String(speed.ms))}
+                  {speed.soft ? ` ${words.options.speedSoft}` : speed.held ? ` ${words.options.speedHeld.replace("{n}", String(speed.held))}` : ""}
+                </p>
+              ) : null}
               <div className="ride-select-row">
                 <span id="ride-fps">{words.options.fps}</span>
                 <button

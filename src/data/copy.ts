@@ -687,7 +687,7 @@ export const copy = {
         launch: { label: "0-30, 0-60 and 0-100 timer", options: { on: "On", off: "Off" } },
         finish: { label: "Shading, fog and color", options: { on: "On", off: "Off (faster)" } },
       },
-      options: { graphics: "Graphics and FPS", ride: "Camera and controls", world: "World", weather: "Weather", rain: "Rain (harder)", clear: "Dry", fpsLimit: "FPS limit", fpsNoLimit: "No limit", fpsLimitNote: "A limit saves battery and heat. To run faster, set Detail to low.", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, detailLow: "Low", detailHigh: "High", detailNote: "Used the next time a map loads." },
+      options: { graphics: "Graphics and FPS", ride: "Camera and controls", world: "World", weather: "Weather", rain: "Rain (harder)", clear: "Dry", fpsLimit: "FPS limit", fpsNoLimit: "No limit", fpsLimitNote: "A limit saves battery and heat. To run faster, set Detail to low.", speed: "Drawn by {card}. One picture took {ms} ms at the start.", speedHeld: "Your browser is holding this page to {n} FPS. Turn off battery saver or Low Power Mode to go faster.", speedSoft: "Your browser is not using your graphics card. Turn on hardware acceleration in its settings.", rainNote: "Rain makes every map harder: less grip, longer stops and easier slides. Tread matters more in the wet.", feel: "Sound and effects", close: "Close", fps: "Show FPS", detail: "Detail", detailAuto: { low: "Automatic (low)", high: "Automatic (high)" }, detailLow: "Low", detailHigh: "High", detailNote: "Used the next time a map loads." },
       /** The opening screen for each map, and the steps under its bar. */
       opening: {
         city: { title: "Neon city", body: "Rain on the road and the whole city awake. Go find something to do." },
@@ -698,7 +698,7 @@ export const copy = {
         serpent: { title: "Serpent circuit", body: "Seventeen turns that keep folding back. Pick a line early and hold it." },
         needle: { title: "Needle circuit", body: "Twenty-two turns, no time to breathe. Smooth beats fast here." },
         turn: { title: "Turn your phone sideways", body: "You get more road and more room for the buttons.", go: "Turn it for me", stay: "Play upright" },
-        steps: ["Loading the game", "Building the map", "Getting the bikes ready", "Setting the lights and shadows", "Ready to ride"],
+        steps: ["Loading the game", "Building the map", "Getting the bikes ready", "Setting the lights and shadows", "Making it run smoothly", "Ready to ride"],
       },
       zeroTo: { names: { 30: "0-30 mph", 60: "0-60 mph", 100: "0-100 mph" }, unit: " s", best: "Best", record: "New best", hide: "Hide the launch times" },
       bar: { sandbox: "Sandbox", options: "Options", pause: "Pause", resume: "Resume", exit: "Exit ride", changed: "changed" },

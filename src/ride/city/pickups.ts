@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { sendDrawn } from "../detail";
 import { COINS, SCRAP, type Missions } from "./missions";
 import { JUNKYARD, terrainHeight } from "./layout";
 
@@ -113,7 +114,7 @@ export function createPickups(T: typeof import("three"), parent: THREE.Object3D)
         coins.setMatrixAt(n++, m);
       }
       coins.count = n;
-      coins.instanceMatrix.needsUpdate = true;
+      sendDrawn(coins);
       let g = 0;
       for (let i = 0; i < SCRAP.length; i++) {
         const c = SCRAP[i];
@@ -122,7 +123,7 @@ export function createPickups(T: typeof import("three"), parent: THREE.Object3D)
         shafts.setMatrixAt(g++, m.makeTranslation(c.x, c.y, c.z));
       }
       gears.count = shafts.count = g;
-      gears.instanceMatrix.needsUpdate = shafts.instanceMatrix.needsUpdate = true;
+      for (const q of [gears, shafts]) sendDrawn(q);
       yardLight.visible = missions.bag() > 0;
       yard.scale.setScalar(1.2 + Math.sin(time * 3) * 0.05);
       const to = missions.target();
