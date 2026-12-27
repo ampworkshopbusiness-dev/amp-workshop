@@ -1,4 +1,5 @@
 import { dressHill } from "../ranges";
+import { solid } from "../terrain";
 import { isLow } from "../detail";
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, SurfaceKind } from "../city/layout";
@@ -17,7 +18,7 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
   const { track: CIRCUIT, corners: CORNERS, extras: EXTRAS, gravel: GRAVEL, solids: SOLIDS, clearOfTrack } = plan;
   const { LAP, HALF_WIDTH: H, START, BOUNDS, pointAt, courseHeight, onTrack, locate } = CIRCUIT;
   const kit = createTrackKit(T, scene, CIRCUIT, opts.accent);
-  const { root, rand, own, lambert, paint, strip, scatter, place, metal, INNER } = kit;
+  const { root, rand, own, lambert, land, paint, strip, scatter, place, metal, INNER } = kit;
   const basic = (color: number, extra: THREE.MeshBasicMaterialParameters = {}) => own(new T.MeshBasicMaterial({ color, ...extra }));
   const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], x = 0, y = 0, z = 0, to: THREE.Object3D = root) => {
     const m = new T.Mesh(geo, mat);
@@ -32,9 +33,10 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
   /* Rolling hills outside the fence. */
   const hillAt = (x: number, z: number) => {
     const far = Math.max(0, Math.hypot(Math.max(0, Math.abs(x - INNER.x) - (BOUNDS.maxX - BOUNDS.minX) / 2), Math.max(0, Math.abs(z - INNER.z) - (BOUNDS.maxZ - BOUNDS.minZ) / 2)) - 46);
-    return Math.min(38, far * 0.2 * (0.7 + 0.6 * Math.sin(x * 0.03) * Math.cos(z * 0.04)));
+    const k = Math.min(1, Math.max(0, (330 - far) / 170));
+    return k * k * (3 - 2 * k) * Math.min(38, far * 0.2 * (0.7 + 0.6 * Math.sin(x * 0.03) * Math.cos(z * 0.04)));
   };
-  const ground = mesh(own(new T.PlaneGeometry(1300, 1300, 70, 70)), lambert(0xffffff, { map: grassTex }));
+  const ground = mesh(own(new T.PlaneGeometry(1300, 1300, 120, 120)), land({ map: grassTex }, { dry: 0xa9a55e, soil: 0x8d7450, rock: 0x857a6c, dryness: 0.42, bare: 0.26, bump: 0.9 }));
   {
     const p = ground.geometry.attributes.position;
     const uv = ground.geometry.attributes.uv;
@@ -75,7 +77,7 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
   };
   const lapStations = every(0, LAP, 1);
   const lanes = [-H, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, H];
-  const asphalt = lambert(0xffffff, { map: asphaltTex, vertexColors: true });
+  const asphalt = own(solid(T, !isLow(), { map: asphaltTex, vertexColors: true, roughness: 0.82 }));
   asphalt.userData.wet = 1;
   mesh(strip(lapStations, lanes, 0.012, 5, (s, d) => 1.04 - 0.3 * Math.exp(-(((d - lineAt(s)) / 1.7) ** 2)) + Math.sin(s * 0.21 + d) * 0.02), asphalt);
   /* The rim under the kerbs, down to the grass. */
@@ -92,7 +94,7 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
   }, true);
   const kerbMat = lambert(0xffffff, { map: kerbTex });
   const gravelTex = gravelTile(kit);
-  const gravelMat = lambert(0xffffff, { map: gravelTex });
+  const gravelMat = land({ map: gravelTex }, { dry: 0xd6c8a8, soil: 0x9d8b6c, rock: 0x857a6c, dryness: 0.4, bare: 0.3, bump: 2 });
   for (const q of CORNERS) {
     const inside = Math.sign(q.r);
     const ribbon = (from: number, to: number, a: number, b: number, lift: number, scale: number, mat: THREE.Material) => {
@@ -294,8 +296,8 @@ export function createCircuitWorld(T: Three, scene: THREE.Scene, opts: { accent:
     floods.push(l);
   }
   /* A tall wood all the way round, and more of it on the old infield. */
-  kit.plantTrees(620, 1.05, 2.6, (x, z) => clearOfTrack(x, z, H + 19) && !hitsBuilding(x, z, 9));
-  kit.plantGrass(6400, (x, z) => clearOfTrack(x, z, GRAVEL.to + 0.8) && !hitsBuilding(x, z, 1));
+  kit.plantTrees(620, 1.05, 2.6, (x, z) => clearOfTrack(x, z, H + 19) && !hitsBuilding(x, z, 9), (x, z) => clearOfTrack(x, z, GRAVEL.to + 5) && !hitsBuilding(x, z, 5));
+  kit.plantGrass(9000, (x, z) => clearOfTrack(x, z, GRAVEL.to + 0.8) && !hitsBuilding(x, z, 1));
   const extras = createExtraMeshes(T, kit, CIRCUIT, EXTRAS);
   fringe(T, kit, CIRCUIT, H + 1.7, H + 2.5, [84, 108]);
   const dressed = dressTrack(T, kit, CIRCUIT, {

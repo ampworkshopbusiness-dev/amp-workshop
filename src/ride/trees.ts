@@ -7,8 +7,8 @@ type Three = typeof import("three");
  * branches) and leaves (cards cut out of one drawn leaf sheet). A forest is therefore a few
  * instanced draws, and nothing is downloaded.
  */
-export type TreeKind = "oak" | "elm" | "pine" | "palm";
-export const TREE_KINDS: TreeKind[] = ["oak", "elm", "pine", "palm"];
+export type TreeKind = "oak" | "elm" | "pine" | "palm" | "fir" | "redwood" | "cypress" | "madrone" | "liveoak" | "poplar";
+export const TREE_KINDS: TreeKind[] = ["oak", "elm", "pine", "palm", "fir", "redwood", "cypress", "madrone", "liveoak", "poplar"];
 
 export interface TreeKit {
   bark: THREE.MeshLambertMaterial;
@@ -290,6 +290,56 @@ function pine(T: Three) {
   return { bark: wood.build(T), leaves: leaf.build(T), height: H };
 }
 
+/** Any other conifer: how tall, where the boughs start, how far they reach, how even they grow and how they hang. */
+function conifer(T: Three, seed: number, o: { tall: number; from: number; reach: number; rows: number; trunk: number; ragged: number; droop: number; taper: number; wood: V3 }) {
+  const r = rng(seed);
+  const wood = new Mesher();
+  const leaf = new Mesher();
+  const H = o.tall;
+  wood.limb([0, -0.3, 0], [0, 0.3, 0], o.trunk * 1.7, o.trunk * 1.1, 10, o.wood, 1);
+  wood.limb([0, 0.3, 0], [0, H * 0.5, 0], o.trunk * 1.1, o.trunk * 0.62, 10, o.wood, 1, 0.4);
+  wood.limb([0, H * 0.5, 0], [0, H * 0.97, 0], o.trunk * 0.62, 0.03, 8, o.wood, 1, 0.4 + (H * 0.5) / BARK_M);
+  for (let i = 0; i < o.rows; i++) {
+    const t = i / (o.rows - 1);
+    const y = o.from + t * (H - o.from - 0.5);
+    const wide = o.reach * (1 - t) ** o.taper + 0.3;
+    const n = t > 0.82 ? 4 : 5 + (i % 2);
+    for (let j = 0; j < n; j++) {
+      /* An old tree has lost some of its limbs, and no two are the same length. */
+      if (r() < o.ragged * 0.4 && t < 0.8) continue;
+      const a = (j / n) * Math.PI * 2 + i * 1.9 + r() * 0.7;
+      const len = wide * (1 - o.ragged * 0.5 + r() * o.ragged);
+      const dir: V3 = [Math.cos(a), -o.droop * (0.5 + r() * 0.8) * (1 - t * 0.7), Math.sin(a)];
+      const at = y + (r() - 0.5) * o.ragged;
+      const half: V3 = [dir[0] * len * 0.5, dir[1] * len * 0.5, dir[2] * len * 0.5];
+      const side: V3 = [-Math.sin(a), 0, Math.cos(a)];
+      const w = len * 0.34;
+      leaf.card([half[0], at + half[1], half[2]], [side[0] * w, (r() - 0.5) * 0.35, side[2] * w], half, unit([dir[0], 0.8, dir[2]]), 2, shadeOf(0.5 + t * 0.4 + r() * 0.2, (r() - 0.5) * 0.1));
+    }
+  }
+  for (const s of [[0.35, 0, 0], [0, 0, 0.35]] as V3[]) leaf.card([0, H - 0.35, 0], s, [0, 0.8, 0], [0, 1, 0], 2, shadeOf(1));
+  return { bark: wood.build(T), leaves: leaf.build(T), height: H };
+}
+
+/** Brush: a low mound of leaf cards with no trunk to speak of. Two sizes of leaf. */
+export function bush(T: Three, seed: number, cards: number, cell: 0 | 1): THREE.BufferGeometry {
+  const r = rng(seed);
+  const m = new Mesher();
+  for (let i = 0; i < cards; i++) {
+    const a = i * 2.39996 + r() * 0.6;
+    const up = ((i + 0.5) / cards) ** 0.8;
+    const ring = Math.sqrt(1 - up * up * 0.9);
+    const out = unit([Math.cos(a) * ring, up * 0.9 + 0.12, Math.sin(a) * ring]);
+    const k = 0.5 + r() * 0.26;
+    const face = unit(add(out, [r() - 0.5, r() - 0.3, r() - 0.5], 0.9));
+    const right = unit(cross(face, [0, 1, 0]));
+    const top = cross(right, face);
+    const size = 0.36 + r() * 0.2;
+    m.card([out[0] * k, out[1] * k * 0.95 + 0.08, out[2] * k], [right[0] * size, right[1] * size, right[2] * size], [top[0] * size, top[1] * size, top[2] * size], unit(add(out, [0, 0.6, 0])), cell, shadeOf(0.48 + 0.5 * out[1] + r() * 0.16, (r() - 0.5) * 0.14));
+  }
+  return m.build(T);
+}
+
 function palm(T: Three) {
   const r = rng(9);
   const wood = new Mesher();
@@ -355,6 +405,17 @@ export function createTreeKit(T: Three): TreeKit {
     elm: broadleaf(T, 12, { trunk: 3.1, crown: [0, 5.7, 0], radius: [1.75, 2.9, 1.75], cards: 66, size: 0.85, cell: 1 }),
     pine: pine(T),
     palm: palm(T),
+    /* Douglas fir: tall and ragged, with gaps the sky shows through. */
+    fir: conifer(T, 61, { tall: 13.5, from: 2.6, reach: 2.7, rows: 14, trunk: 0.24, ragged: 0.6, droop: 0.34, taper: 0.75, wood: [0.4, 0.33, 0.27] }),
+    /* Coast redwood: a straight red trunk, bare for a third of the way, short boughs. */
+    redwood: conifer(T, 83, { tall: 17, from: 5.2, reach: 2, rows: 15, trunk: 0.4, ragged: 0.4, droop: 0.5, taper: 0.6, wood: [0.5, 0.29, 0.2] }),
+    /* Monterey cypress: flat layers pushed over by the wind off the sea. */
+    cypress: broadleaf(T, 23, { trunk: 2.9, crown: [-1.5, 4.3, 0.2], radius: [3.3, 1.15, 2.3], cards: 70, size: 0.8, cell: 1 }),
+    /* Madrone: a slim leaning tree with a small open crown. */
+    madrone: broadleaf(T, 37, { trunk: 2.5, crown: [0.7, 4.1, 0.3], radius: [1.8, 1.7, 1.6], cards: 48, size: 0.8, cell: 0 }),
+    /* Coast live oak: low, wide and dense. */
+    liveoak: broadleaf(T, 49, { trunk: 1.5, crown: [0, 3.2, 0], radius: [3.5, 1.9, 3.3], cards: 92, size: 0.95, cell: 1 }),
+    poplar: broadleaf(T, 71, { trunk: 2.2, crown: [0, 6.4, 0], radius: [1.05, 4.1, 1.05], cards: 70, size: 0.7, cell: 0 }),
   };
   return {
     bark,

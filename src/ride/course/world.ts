@@ -43,7 +43,7 @@ export interface CourseWorld extends FreeWorld {
 /** The obstacle course drawn with the same world contract as the city, so the ride loop is shared. */
 export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: number }): CourseWorld {
   const kit = createTrackKit(T, scene, DIRT, opts.accent);
-  const { root, rand, own, lambert, paint, strip, scatter, place, metal, INNER } = kit;
+  const { root, rand, own, lambert, land, paint, strip, scatter, place, metal, INNER } = kit;
 
   const dirtTex = dirtTile(kit);
   const grassTex = grassTile(kit, true);
@@ -69,9 +69,11 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   const outside = (x: number, z: number) => Math.max(0, Math.hypot(Math.max(0, Math.abs(x - INNER.x) - (BOUNDS.maxX - BOUNDS.minX) / 2), Math.max(0, Math.abs(z - INNER.z) - (BOUNDS.maxZ - BOUNDS.minZ) / 2)) - 28);
   const hillAt = (x: number, z: number) => {
     const far = outside(x, z);
-    return Math.min(26, far * 0.22 * (0.7 + 0.6 * Math.sin(x * 0.045) * Math.cos(z * 0.06))) + Math.max(0, far - 70) * 0.42 * (0.75 + 0.45 * Math.sin(x * 0.021 + 1) * Math.cos(z * 0.027) + 0.2 * Math.sin(x * 0.07 + z * 0.05));
+    /* They sink away again before the fog swallows them, so the mountains behind stay in view. */
+    const k = Math.min(1, Math.max(0, (250 - far) / 130));
+    return k * k * (3 - 2 * k) * (Math.min(26, far * 0.22 * (0.7 + 0.6 * Math.sin(x * 0.045) * Math.cos(z * 0.06))) + Math.max(0, far - 70) * 0.42 * (0.75 + 0.45 * Math.sin(x * 0.021 + 1) * Math.cos(z * 0.027) + 0.2 * Math.sin(x * 0.07 + z * 0.05)));
   };
-  const ground = new T.Mesh(own(new T.PlaneGeometry(900, 900, 70, 70)), lambert(0xffffff, { map: grassTex }));
+  const ground = new T.Mesh(own(new T.PlaneGeometry(900, 900, 120, 120)), land({ map: grassTex }, { dry: 0xb7a263, soil: 0x9a6b48, rock: 0x857a6c, dryness: 0.62, bare: 0.5, bump: 1.1 }));
   {
     const p = ground.geometry.attributes.position;
     const uv = ground.geometry.attributes.uv;
@@ -98,7 +100,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   for (const f of FOLDS) stations.push(f - 0.002, f + 0.002);
   stations.sort((a, b) => a - b);
   const H = HALF_WIDTH;
-  const dirtMat = lambert(0xffffff, { map: dirtTex, vertexColors: true, side: T.DoubleSide });
+  const dirtMat = land({ map: dirtTex, vertexColors: true, side: T.DoubleSide }, { dry: 0xc79a62, soil: 0x6d452a, rock: 0x7a5236, dryness: 0.5, bare: 0.52, bump: 1.7 });
   const noise = (s: number, d: number) => Math.sin(s * 0.7 + d) * 0.03 + Math.sin(s * 0.23 - d * 2) * 0.04;
   const track = new T.Mesh(
     strip(stations, [-H - SKIRT, -H - 0.35, -H, -5.1, -4.2, -3.3, -2.4, -1.5, SPLIT.d - 0.01, SPLIT.d + 0.01, -0.6, 0.3, 1.2, 2.2, 3.2, 4.2, 5.1, H, H + 0.35, H + SKIRT], 0.012, 4, (s, d) => {
@@ -314,8 +316,8 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
   }
 
   /* ------------------------------------------------------------- trees and grass */
-  kit.plantTrees(470, 0.8, 1.7);
-  kit.plantGrass(5600, (x, z) => Math.abs(locate(x, z).d) >= H + SKIRT + 0.2);
+  kit.plantTrees(560, 0.8, 1.7, undefined, (x, z) => Math.abs(locate(x, z).d) >= H + SKIRT + 3);
+  kit.plantGrass(9000, (x, z) => Math.abs(locate(x, z).d) >= H + SKIRT + 0.2);
 
   const extras = createExtraMeshes(T, kit, DIRT, EXTRAS);
   fringe(T, kit, DIRT, H + 0.35, H + SKIRT + 0.55, [62, 92]);

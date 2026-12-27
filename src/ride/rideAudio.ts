@@ -50,10 +50,8 @@ export interface RideAudio {
   update(f: RideAudioFrame): void;
   /** Traffic, train, tunnel and terrain around the bike, plus the score. */
   scene(f: SceneFrame): void;
-  setMusic(on: boolean): void;
   /** The player's own levels, 1 is normal. */
   setMix(motor: number, music: number, ambience: number, wind: number): void;
-  readonly music: boolean;
   landing(strength: number): void;
   /** One-shot crash impact, separate from the jump-landing thud. */
   crash(strength: number, what: Material): void;
@@ -66,7 +64,7 @@ export interface RideAudio {
   /** Two short beeps: out of lane. Lower and rougher for off the road. */
   warn(off: boolean): void;
   /** Junkyard spin, boosts and breaking gold. */
-  fx: SpinSounds & { power(): void; smash(big: boolean): void; down(caught: boolean): void; grind(): void; whip(): void; thud(level: number): void };
+  fx: SpinSounds & { power(): void; smash(big: boolean): void; grind(): void; whip(): void; thud(level: number): void };
   /** Skid trail, every frame: above 0 the tyre screeches, or scrapes on `loose` ground. */
   setSkid(level: number, speed?: number, loose?: boolean): void;
   setMuted(m: boolean): void;
@@ -81,7 +79,6 @@ export interface RideAudio {
 }
 
 const MUTE_KEY = "amp.ride.muted";
-const MUSIC_KEY = "amp.ride.music";
 /** Master ceiling; multiplied by the reader's volume preference (0..1). */
 const CEILING = 0.32;
 const FADE = 0.025;
@@ -137,13 +134,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
 
   let city: CityAudio | null = null;
   let bike: BikeSounds | null = null;
-  let music = true;
   let mix = { motor: 1, music: 1, ambience: 1, wind: 1 };
-  try {
-    music = localStorage.getItem(MUSIC_KEY) !== "0";
-  } catch {
-    /* private mode: music starts on */
-  }
 
   let volume = 0.6;
   try {
@@ -292,8 +283,8 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       ambLfo.start();
       ambSrc.start();
       bike = createBikeSounds(ctx, master, noiseBuffer);
-      city = createCityAudio(ctx, master, noiseBuffer, music, genre);
-      city.setMusic(music, mix.music);
+      city = createCityAudio(ctx, master, noiseBuffer, mix.music > 0, genre);
+      city.setMusic(mix.music > 0, mix.music);
       return true;
     } catch {
       teardown();
@@ -524,13 +515,6 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       for (const [i, hz] of [523, 659, 784, 1047].entries()) note("square", hz, hz, i * 0.05, 0.14, 0.1);
       hiss(0, 0.35, 4200, 0.25, true);
     },
-    /** The end of a ride: everything drops out from under it. */
-    down(caught) {
-      note("sine", 150, 31, 0.06, 1.9, 0.75);
-      note("triangle", 92, 28, 0.06, 1.5, 0.35);
-      hiss(0.05, 1.3, 420, 0.35);
-      if (caught) for (const i of [0, 1]) note("sawtooth", 620, 1250, 0.35 + i * 0.42, 0.36, 0.07);
-    },
     grind() {
       /* A hard edge catching: a crack, a low thump and a short clang. */
       hiss(0, 0.13, 3600 + Math.random() * 2600, 0.4);
@@ -745,18 +729,8 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
   function setMix(motor: number, level: number, ambience: number, wind: number): void {
     if (mix.motor === motor && mix.music === level && mix.ambience === ambience && mix.wind === wind) return;
     mix = { motor, music: level, ambience, wind };
-    city?.setMusic(music, level);
+    city?.setMusic(level > 0, level);
     city?.setLevels(ambience, wind);
-  }
-
-  function setMusic(on: boolean): void {
-    music = on;
-    city?.setMusic(on, mix.music);
-    try {
-      localStorage.setItem(MUSIC_KEY, on ? "1" : "0");
-    } catch {
-      /* private mode */
-    }
   }
 
   function setMuted(m: boolean): void {
@@ -787,11 +761,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     resume,
     update,
     scene,
-    setMusic,
     setMix,
-    get music() {
-      return music;
-    },
     landing,
     chime,
     warn(off) {

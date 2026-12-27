@@ -1,7 +1,7 @@
 /**
- * The six small worlds shown on the front page and the Simulation page: the garage, the lab,
- * the city, the mountain road, the drag strip and the dirt race. The road, the strip and the race are the ride's own worlds
- * with the ride's own racers in them, so a preview can never show something the game lacks.
+ * The small worlds shown on the front page and the Simulation page: the garage, the lab, the
+ * mountain road, the drag strip and the race tracks. The rides are the game's own worlds with the
+ * game's own racers in them, so a preview can never show something the game lacks.
  */
 import type * as THREE from "three";
 import { npcBuilds } from "../../data/npcBuilds";
@@ -14,7 +14,6 @@ import { CIRCUITS, isCircuitId } from "../../ride/circuit/layout";
 import { createCircuitWorld } from "../../ride/circuit/world";
 import { createRivals, stepRivals } from "../../ride/course/rivals";
 import { createRivalMeshes } from "../../ride/course/rivalMeshes";
-import { createNeonSigns } from "../../ride/city/downtown";
 import { createDragWorld } from "../../ride/drag/world";
 import { LANE_X } from "../../ride/drag/layout";
 import { spanOf } from "../../ride/mountain/layout";
@@ -28,7 +27,7 @@ import { createItem } from "./item";
 import { createLabRoom } from "./labRoom";
 
 type Three = typeof import("three");
-export type DioramaKind = "garage" | "lab" | "city" | "drag" | "course" | "mountain" | "circuit" | "serpent" | "needle" | "builder" | "item";
+export type DioramaKind = "garage" | "lab" | "drag" | "course" | "mountain" | "circuit" | "serpent" | "needle" | "builder" | "item";
 
 export interface Diorama {
   scene: THREE.Scene;
@@ -98,164 +97,8 @@ function garage(T: Three, choices: BuildChoices): Diorama {
   };
 }
 
-function city(T: Three, choices: BuildChoices): Diorama {
-  const { scene, camera, own, free } = base(T, 58, 320);
-  scene.background = new T.Color(0x070716);
-  scene.fog = new T.Fog(0x130a26, 24, 190);
-  scene.add(new T.HemisphereLight(0x8fa6ff, 0x3a1140, 1.5));
-  const NEON = [0xff2e93, 0x19e3ff, 0x8a5bff, 0xffb02e, 0x2effa4];
-  const SPAN = 240;
-  const seeded = (n: number) => ((Math.sin(n * 127.1) * 43758.5453) % 1 + 1) % 1;
-
-  /* The road, its bike lanes and the walks. */
-  const road = new T.Mesh(own(new T.PlaneGeometry(16, SPAN * 2)), own(new T.MeshStandardMaterial({ color: 0x12141d, roughness: 0.35, metalness: 0.35 })));
-  road.rotation.x = -Math.PI / 2;
-  scene.add(road);
-  const flat = (w: number, l: number, color: number, x: number, y: number, lit = false) => {
-    const m = new T.Mesh(own(new T.BoxGeometry(w, 0.1, l)), own(lit ? new T.MeshBasicMaterial({ color }) : new T.MeshLambertMaterial({ color })));
-    m.position.set(x, y, 0);
-    scene.add(m);
-  };
-  for (const s of [-1, 1]) {
-    flat(2, SPAN * 2, 0x0f7a4b, s * 6.9, -0.035);
-    flat(5, SPAN * 2, 0x2a2c3a, s * 10.5, 0.06);
-    flat(0.1, SPAN * 2, s > 0 ? 0x19e3ff : 0xff2e93, s * 8.02, 0.1, true);
-  }
-  const m4 = new T.Matrix4();
-  const q = new T.Quaternion();
-  const e = new T.Euler();
-  const v = new T.Vector3();
-  const sc = new T.Vector3();
-  const tint = new T.Color();
-  /** Everything that repeats down the street sits in one group that slides toward the camera. */
-  const street = new T.Group();
-  scene.add(street);
-  const many = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, parent: THREE.Object3D = street) => {
-    const mesh = own(new T.InstancedMesh(own(geo), own(mat), n));
-    mesh.frustumCulled = false;
-    parent.add(mesh);
-    return mesh;
-  };
-  const dash = many(new T.PlaneGeometry(0.16, 3).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xd9dff0 }), 40);
-  for (let i = 0; i < 40; i++) dash.setMatrixAt(i, m4.makeTranslation(0, 0.02, -i * 9 + 60));
-
-  const win = document.createElement("canvas");
-  win.width = 128;
-  win.height = 256;
-  const g = win.getContext("2d");
-  if (g) {
-    g.fillStyle = "#07060f";
-    g.fillRect(0, 0, 128, 256);
-    for (let i = 0; i < 128; i++) {
-      const lit = seeded(i + 3);
-      g.fillStyle = lit < 0.5 ? "#110f20" : ["#ffd9a0", "#9fd8ff", "#ff8fd0", "#c4a8ff"][Math.floor(seeded(i * 7 + 1) * 4)];
-      g.globalAlpha = lit < 0.5 ? 1 : 0.55 + seeded(i * 3) * 0.45;
-      g.fillRect((i % 8) * 16 + 3, Math.floor(i / 8) * 16 + 3, 10, 9);
-    }
-  }
-  const map = own(new T.CanvasTexture(win));
-  map.colorSpace = T.SRGBColorSpace;
-  map.wrapS = map.wrapT = T.RepeatWrapping;
-  const LOTS = 24;
-  const PITCH = 15;
-  const signs = createNeonSigns(T);
-  own(signs.texture);
-  const signMat = own(new T.MeshBasicMaterial({ map: signs.texture }));
-  const edges = many(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), LOTS * 4);
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < LOTS; i++) {
-      const n = i * 2 + (s > 0 ? 1 : 0);
-      const h = 18 + seeded(n + 11) * 52;
-      const w = 11 + seeded(n + 5) * 3;
-      const geo = own(new T.BoxGeometry(12, h, w));
-      const uv = geo.attributes.uv;
-      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 2, uv.getY(k) * (h / 24));
-      const glow = own(new T.MeshStandardMaterial({ color: 0x1c1b2c, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.8, roughness: 0.6 }));
-      const z = 45 - i * PITCH;
-      const tower = new T.Mesh(geo, glow);
-      tower.position.set(s * 19.2, h / 2, z);
-      street.add(tower);
-      const hue = NEON[n % NEON.length];
-      for (const [k, y] of [h * 0.98, 4.4].entries()) {
-        edges.setMatrixAt(n * 2 + k, m4.compose(v.set(s * 13.15, y, z), q.identity(), sc.set(0.14, 0.16, w)));
-        edges.setColorAt(n * 2 + k, tint.setHex(k ? NEON[(n + 2) % NEON.length] : hue));
-      }
-      const blade = new T.Mesh(own(signs.card(n % 3 ? "blade" : "board", n)), signMat);
-      if (n % 3) {
-        blade.scale.set(1.9, 7.4, 0.3);
-        blade.position.set(s * 11.9, 9.5, z + w / 2 - 1.5);
-      } else {
-        blade.scale.set(9, 2.3, 0.3);
-        blade.rotation.y = (-s * Math.PI) / 2;
-        blade.position.set(s * 12.9, 6.6, z);
-      }
-      street.add(blade);
-    }
-  }
-  /* Street lamps with a pool of light under each. */
-  const lampAt = Array.from({ length: LOTS }, (_, i) => [i % 2 ? 8.6 : -8.6, 40 - i * PITCH] as const);
-  const post = many(new T.CylinderGeometry(0.06, 0.09, 6, 6), new T.MeshLambertMaterial({ color: 0x39405a }), LOTS);
-  const bulb = many(new T.BoxGeometry(1.6, 0.1, 0.3), new T.MeshBasicMaterial({ color: 0xfff0d2 }), LOTS);
-  lampAt.forEach(([x, z], i) => {
-    post.setMatrixAt(i, m4.makeTranslation(x, 3, z));
-    bulb.setMatrixAt(i, m4.makeTranslation(x - Math.sign(x) * 0.7, 6, z));
-  });
-
-  /* Traffic: two lanes away, two toward. */
-  const CARS = 12;
-  const shape = new T.Shape();
-  for (const [i, [x, y]] of [[-2.2, 0.3], [-2.2, 0.85], [-1.7, 0.98], [-1.1, 1.42], [0.45, 1.42], [1.15, 0.95], [2.1, 0.78], [2.2, 0.3]].entries()) i ? shape.lineTo(x, y) : shape.moveTo(x, y);
-  const shell = many(new T.ExtrudeGeometry(shape, { depth: 1.7, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 2 }).translate(0, 0, -0.85).rotateY(Math.PI / 2), new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.5 }), CARS, scene);
-  const glass = many(new T.BoxGeometry(1.74, 0.34, 1.9).translate(0, 1.18, 0.2), new T.MeshStandardMaterial({ color: 0x06080f, roughness: 0.1 }), CARS, scene);
-  const head = many(new T.BoxGeometry(1.5, 0.12, 0.08).translate(0, 0.66, -2.27), new T.MeshBasicMaterial({ color: 0xfaf6e4 }), CARS, scene);
-  const tail = many(new T.BoxGeometry(1.6, 0.1, 0.08).translate(0, 0.76, 2.27), new T.MeshBasicMaterial({ color: 0xff1f3d }), CARS, scene);
-  const cars = Array.from({ length: CARS }, (_, i) => ({ away: i % 2 === 0, x: (i % 2 ? -1 : 1) * (i % 4 < 2 ? 1.8 : 5), z: 30 - i * 19, v: 7 + seeded(i + 40) * 5 }));
-  cars.forEach((_, i) => shell.setColorAt(i, tint.setHex([0xe9edf5, 0x20242e, 0xb51f35, 0x1c4fbd, 0xf0b62a, 0x6a6f7d][i % 6])));
-
-  const fleet = createBikeFleet(T, scene, [{ choices }], 1);
-  const beam = new T.SpotLight(0xfff0cf, 90, 40, 0.42, 0.7, 1.4);
-  scene.add(beam, beam.target);
-  const X = 3.4;
-  let gone = 0;
-  let spin = 0;
-  return {
-    scene,
-    camera,
-    film: true,
-    step(dt, time, yaw) {
-      const speed = 13;
-      gone = (gone + speed * dt) % PITCH;
-      street.position.z = 0;
-      /* One lot forward, then back: every lot is the same width, and the fog hides the seam. */
-      street.position.z = gone;
-      cars.forEach((c, i) => {
-        c.z += (c.away ? speed - c.v * 1.6 : speed + c.v) * dt;
-        if (c.z > 30) c.z -= 230;
-        if (c.z < -200) c.z += 230;
-        m4.compose(v.set(c.x, 0.02, c.z), q.setFromEuler(e.set(0, c.away ? 0 : Math.PI, 0)), sc.set(1, 1, 1));
-        for (const m of [shell, glass, head, tail]) m.setMatrixAt(i, m4);
-      });
-      for (const m of [shell, glass, head, tail]) m.instanceMatrix.needsUpdate = true;
-      spin -= (speed * dt) / 0.3175;
-      const sway = Math.sin(time * 0.7);
-      fleet.place(0, 0, m4.compose(v.set(X + sway * 0.4, 0.03, 0), q.setFromEuler(e.set(Math.cos(time * 0.7) * 0.1, Math.PI / 2, 0, "YZX")), sc.set(1, 1, 1)), spin);
-      fleet.commit();
-      beam.position.set(X + sway * 0.4, 1.1, -0.8);
-      beam.target.position.set(X + sway * 0.4, 0, -14);
-      const a = 0.34 + Math.sin(time * 0.17) * 0.42 + yaw;
-      camera.position.set(X + Math.sin(a) * 4.2, 1.75 + Math.sin(time * 0.23) * 0.4, Math.cos(a) * 4.2);
-      camera.lookAt(X, 1.35, -4);
-      return 1;
-    },
-    dispose() {
-      fleet.dispose();
-      free();
-    },
-  };
-}
-
 function drag(T: Three, choices: BuildChoices): Diorama {
-  const { scene, camera, free } = base(T, 46, 1400);
+  const { scene, camera, free } = base(T, 46, 6000);
   night(T, scene);
   const world = createDragWorld(T, scene);
   const fleet = createBikeFleet(T, scene, [{ choices }, { choices: npcBuilds[2], paint: RACE_PAINT[3] }], 1);
@@ -474,7 +317,6 @@ export function buildDiorama(T: Three, kind: DioramaKind, choices: BuildChoices,
   if (kind === "item") return createItem(T, item);
   if (kind === "garage") return garage(T, choices);
   if (kind === "lab") return createLabRoom(T);
-  if (kind === "city") return city(T, choices);
   if (kind === "mountain") return mountain(T, choices);
   return kind === "drag" ? drag(T, choices) : course(T, kind);
 }

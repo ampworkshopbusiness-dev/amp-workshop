@@ -20,7 +20,6 @@ import type * as THREE from "three";
 import type { StreetProp } from "./street";
 import type { FelledTree } from "../damage";
 
-import type { ChaseUnit } from "./police";
 import { COLUMNS, BRIDGE, DECKS, HELIX, isRamp, skywayAt, skywayBlocks } from "./skyway";
 
 export const CHUNK_SIZE = 64;
@@ -2122,7 +2121,6 @@ export interface Obstacle {
 export interface TrafficNear {
   id: number;
   kind: "car" | "cyclist";
-  /** "police" is a patrol car, "chase" is one that is after the rider. */
   variant?: string;
   x: number;
   z: number;
@@ -2147,6 +2145,8 @@ export interface TrafficCounts {
 }
 
 export interface FreeWorld {
+  /** How far there is anything to see, for a map with an open horizon. */
+  readonly far?: number;
   /** Settles once everything that loads late, like the bikes in traffic, is standing in the world. */
   readonly ready?: Promise<void>;
   /** Metres to the nearest train, heard through the air rather than a tunnel roof. */
@@ -2201,8 +2201,6 @@ export interface FreeWorld {
   setTrafficDensity(scale: number): void;
   /** Clears the streets for a race, and gives them back. */
   holdTraffic?(on: boolean): void;
-  /** Police cars after the rider this frame. */
-  setChase?(units: ChaseUnit[]): void;
   /** Metres to the nearest plane and helicopter. */
   aircraft?(): { plane: number; heli: number };
   /** Switch the sky between the default night look and a readable day look. */

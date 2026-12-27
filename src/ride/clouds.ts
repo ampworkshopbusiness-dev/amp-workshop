@@ -1,98 +1,185 @@
 import type * as THREE from "three";
+import { SUN, SUN_NIGHT, type SunMap } from "./sunlight";
 
 type Three = typeof import("three");
 
-/**
- * Two layers of drifting cloud on a dome that follows the camera. The picture is painted once and
- * then only slides, so it costs next to nothing to draw.
- */
-export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; neon: boolean; dark?: boolean }) {
-  const W = 512;
-  const H = 256;
-  /* Smooth noise that repeats, so the seam never shows. */
-  const lattice = (n: number, seed: number) => Array.from({ length: n * n }, (_, i) => {
-    const v = Math.sin(i * 91.7 + seed * 47.3) * 43758.5453;
-    return v - Math.floor(v);
-  });
-  const layers = [[4, 0.5], [8, 0.27], [16, 0.14], [32, 0.09]].map(([n, k], s) => ({ n, k, g: lattice(n, s + 1) }));
-  const ease = (t: number) => t * t * (3 - 2 * t);
-  const field = (u: number, v: number) => {
-    let sum = 0;
-    for (const { n, k, g } of layers) {
-      const [x, y] = [u * n, v * n];
-      const [i, j] = [Math.floor(x), Math.floor(y)];
-      const [a, b] = [ease(x - i), ease(y - j)];
-      const at = (p: number, q: number) => g[(p % n) + (q % n) * n];
-      sum += k * ((at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b);
+/* Clouds with real depth: a ray is walked through a layer of noise once for every point of the sky,
+   while the map loads, and the result is kept as a picture. Riding under it costs one look-up. */
+const BAKE = /* glsl */ `
+varying vec2 vUv; uniform vec3 sun; uniform float cover; uniform int steps;
+float h3(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+/* Billows: flat underneath, heaped on top. h runs 0 to 1 through the layer. */
+float cloud(vec3 p, float h, bool fine){
+  float big = n3(p * 0.42 + 7.0) * 0.62 + n3(p * 1.05) * 0.38;
+  float shape = big - cover - 0.34 * h * h - 0.12 * (1.0 - smoothstep(0.0, 0.12, h));
+  if (shape < -0.12) return 0.0;
+  float bump = n3(p * 2.6) * 0.5 + n3(p * 5.7) * 0.26;
+  if (fine) bump += n3(p * 12.0) * 0.15 + n3(p * 25.0) * 0.09;
+  return clamp((shape + (bump - 0.5) * 0.36) * 5.5, 0.0, 1.0);
+}
+void main(){
+  float a = vUv.x * 6.2831853, el = pow(vUv.y, 1.7) * 1.5707963;
+  vec3 d = vec3(cos(a) * cos(el), sin(el), sin(a) * cos(el));
+  /* The layer bends down with the earth, so far clouds bunch up toward the horizon. */
+  float R = 90.0, lo = 1.6, hi = 2.75;
+  float b = R * d.y, t0 = -b + sqrt(b * b + 2.0 * R * lo + lo * lo), t1 = -b + sqrt(b * b + 2.0 * R * hi + hi * hi);
+  t1 = min(t1, t0 + 5.0);
+  float dt = (t1 - t0) / float(steps), t = t0 + dt * (0.35 + 0.3 * h3(vec3(gl_FragCoord.xy, 3.0)));
+  float through = 1.0, lit = 0.0, soft = 0.0;
+  float phase = 0.55 + 0.9 * pow(max(0.0, dot(d, sun)), 6.0);
+  for (int i = 0; i < steps; i++) {
+    vec3 p = d * t; float h = clamp((length(p + vec3(0.0, R, 0.0)) - R - lo) / (hi - lo), 0.0, 1.0);
+    float k = cloud(p, h, true);
+    if (k > 0.01) {
+      float shade = 0.0;
+      for (int j = 1; j < 4; j++) { float s = 0.17 * float(j); shade += cloud(p + sun * s, clamp(h + sun.y * s / (hi - lo), 0.0, 1.0), false); }
+      float w = through * (1.0 - exp(-k * dt * 7.0));
+      lit += w * (exp(-shade * 1.15) * phase + 0.12); soft += w * (0.45 + 0.55 * h);
+      through *= exp(-k * dt * 7.0);
+      if (through < 0.02) break;
     }
-    return sum;
-  };
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const g = canvas.getContext("2d");
-  if (g) {
-    const img = g.createImageData(W, H);
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) {
-        const d = field(x / W, y / H);
-        const a = Math.min(1, Math.max(0, (d - 0.47) * 4.6));
-        /* Lit from above: the side with less cloud over it is brighter. */
-        const lit = 0.68 + Math.min(0.32, Math.max(-0.3, (d - field(x / W, ((y + 6) % H) / H)) * 5));
-        const i = (y * W + x) * 4;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.round(255 * lit);
-        img.data[i + 3] = Math.round(255 * a);
-      }
-    g.putImageData(img, 0, 0);
+    t += dt;
   }
-  const make = (repeat: number, y: number) => {
-    const tex = new T.CanvasTexture(canvas);
-    tex.colorSpace = T.SRGBColorSpace;
-    tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    /* A shallow bowl: thick overhead, thinning away before the horizon. */
-    const rings = new T.RingGeometry(1, 620, 40, 6).rotateX(Math.PI / 2);
-    const p = rings.attributes.position;
-    const color = new Float32Array(p.count * 4);
-    const uv = rings.attributes.uv;
-    for (let i = 0; i < p.count; i++) {
-      const [x, z] = [p.getX(i), p.getZ(i)];
-      const r = Math.hypot(x, z) / 620;
-      p.setY(i, y * (1 - r * r * 0.86));
-      color.set([1, 1, 1, Math.min(1, Math.max(0, (1 - r) * 2.6))], i * 4);
-      uv.setXY(i, (x / 620) * repeat, (z / 620) * repeat);
-    }
-    rings.setAttribute("color", new T.BufferAttribute(color, 4));
-    const mat = new T.MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: T.DoubleSide });
-    const mesh = new T.Mesh(rings, mat);
-    mesh.renderOrder = -9;
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return { mesh, tex, mat, geo: rings };
+  float al = 1.0 - through;
+  gl_FragColor = vec4(lit / max(al, 1e-3), soft / max(al, 1e-3), 0.0, al);
+}`;
+
+const SKY = /* glsl */ `
+varying vec3 vDir; uniform sampler2D clouds; uniform vec3 sun, sunTint, ambTint, haze, halo; uniform float amount, turn;
+void main(){
+  vec3 d = normalize(vDir);
+  if (d.y < -0.02) discard;
+  float el = asin(clamp(d.y, 0.0, 1.0)) / 1.5707963;
+  vec4 c = texture2D(clouds, vec2(atan(d.z, d.x) / 6.2831853 + turn, pow(el, 0.588235)));
+  vec3 col = sunTint * c.r + ambTint * c.g;
+  float low = 1.0 - smoothstep(0.02, 0.3, d.y);
+  col = mix(col, haze, low * 0.72);
+  float a = c.a * amount * smoothstep(0.0, 0.07, d.y);
+  float near = max(0.0, dot(d, sun));
+  vec3 glow = halo * (0.5 * pow(near, 400.0) + 0.13 * pow(near, 40.0) + 0.06 * pow(near, 6.0)) * (1.0 - 0.75 * a);
+  gl_FragColor = vec4(LINES(col) * a + glow, a);
+}`;
+
+/** The sky's own light and everything in it: the cloud picture on a dome, the glow round the sun, and the light and reflections both throw on the world. */
+export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; map: SunMap; small: boolean; renderer: THREE.WebGLRenderer }) {
+  const { renderer, map } = o;
+  const [neon, dark] = [map === "city", map === "mountain"];
+  const owned: { dispose(): void }[] = [];
+  const own = <X extends { dispose(): void }>(x: X): X => (owned.push(x), x);
+
+  const target = own(new T.WebGLRenderTarget(o.small ? 1024 : 2048, o.small ? 256 : 512, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping }));
+  const bakeMat = own(new T.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { sun: { value: new T.Vector3(...SUN[map]).normalize() }, cover: { value: { city: 0.5, course: 0.53, circuit: 0.52, drag: 0.57, mountain: 0.52 }[map] }, steps: { value: o.small ? 14 : 30 } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: BAKE,
+  }));
+  const quad = own(new T.PlaneGeometry(2, 2));
+  const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const bench = new T.Mesh(quad, bakeMat);
+  bench.frustumCulled = false;
+  const was = renderer.getRenderTarget();
+  /* In strips, so no single one holds a slow graphics card up. */
+  target.scissorTest = true;
+  for (let i = 0; i < 8; i++) {
+    target.scissor.set((i * target.width) / 8, 0, target.width / 8, target.height);
+    renderer.setRenderTarget(target);
+    renderer.render(bench, flat);
+  }
+  renderer.setRenderTarget(was);
+
+  const u = {
+    clouds: { value: target.texture },
+    sun: { value: new T.Vector3() },
+    sunTint: { value: new T.Color() },
+    ambTint: { value: new T.Color() },
+    haze: { value: new T.Color() },
+    halo: { value: new T.Color() },
+    amount: { value: 1 },
+    turn: { value: 0 },
   };
-  const low = make(1.1, 170);
-  const high = make(0.6, 250);
-  const all = [low, high];
+  const domeGeo = own(new T.SphereGeometry(720, 32, 16));
+  /** `light` makes the one the world is lit by, in plain light instead of screen colors. */
+  const dome = (light: boolean) => {
+    const mat = own(new T.ShaderMaterial({
+      uniforms: u,
+      side: T.BackSide,
+      /* Not marked see-through, so it is painted with the sky and hills cover it. */
+      depthWrite: false,
+      fog: false,
+      blending: T.CustomBlending,
+      blendSrc: T.OneFactor,
+      blendDst: T.OneMinusSrcAlphaFactor,
+      vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: SKY.replace("LINES(col)", light ? "col" : "linearToOutputTexel(vec4(col, 1.0)).rgb"),
+    }));
+    const m = new T.Mesh(domeGeo, mat);
+    m.renderOrder = -9;
+    m.frustumCulled = false;
+    m.name = "sunlight-clouds";
+    return m;
+  };
+  const sky = dome(false);
+  scene.add(sky);
+
+  /* ---- light and reflections from the sky. Phones keep the plain sky and ground light. */
+  const maker = o.small ? null : own(new T.PMREMGenerator(renderer));
+  const studio = new T.Scene();
+  const back = { high: { value: new T.Color() }, low: { value: new T.Color() }, ground: { value: new T.Color() }, sun: u.sun, spark: { value: 0 }, signs: { value: 0 } };
+  if (maker) {
+    const shell = new T.Mesh(domeGeo, own(new T.ShaderMaterial({
+      uniforms: back,
+      side: T.BackSide,
+      depthWrite: false,
+      vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      /* Sky above, the ground's own color thrown back up from below, and after dark the signs all round. */
+      fragmentShader: `varying vec3 vDir; uniform vec3 high, low, ground, sun; uniform float spark, signs;
+        void main(){ vec3 d = normalize(vDir); vec3 c = mix(low, high, pow(max(d.y, 0.0), 0.55)); c = mix(ground, c, smoothstep(-0.05, 0.03, d.y));
+          c += spark * vec3(1.0, 0.9, 0.7) * pow(max(0.0, dot(d, sun)), 900.0);
+          float a = atan(d.z, d.x); float band = smoothstep(0.55, 0.05, abs(d.y - 0.22));
+          c += signs * band * (vec3(1.0, 0.18, 0.62) * pow(max(0.0, sin(a * 3.0 + 0.6)), 12.0) + vec3(0.1, 0.75, 1.0) * pow(max(0.0, sin(a * 4.0 + 2.1)), 12.0) + vec3(1.0, 0.62, 0.2) * pow(max(0.0, sin(a * 5.0 + 4.0)), 18.0));
+          gl_FragColor = vec4(c, 1.0); }`,
+    })));
+    shell.renderOrder = -10;
+    shell.frustumCulled = false;
+    studio.add(shell, dome(true));
+  }
+  let light: THREE.WebGLRenderTarget | null = null;
+
   return {
     /** Day or night, dry or raining. In the city the glow of the signs reaches the cloud base. */
     set(day: boolean, rain: boolean) {
-      low.mat.color.setHex(day ? (rain ? 0x8d979f : 0xffffff) : o.neon ? 0x4a2f6e : o.dark ? 0x0b0e15 : 0x2b3448);
-      high.mat.color.setHex(day ? (rain ? 0x7b868f : 0xf4f8ff) : o.neon ? 0x1d3a5c : o.dark ? 0x080a10 : 0x1f2738);
-      low.mat.opacity = day ? (rain ? 0.95 : 0.82) : 0.8;
-      high.mat.opacity = day ? 0.6 : 0.6;
+      u.sun.value.set(...(day ? SUN : SUN_NIGHT)[map]).normalize();
+      u.haze.value.copy((scene.fog as THREE.Fog).color);
+      u.halo.value.setHex(day ? (rain ? 0x20262b : 0xffdf9f) : neon ? 0x000000 : 0x0b1120);
+      u.sunTint.value.setHex(day ? (rain ? 0x9aa3aa : 0xfff3df) : neon ? 0x3d2350 : dark ? 0x0b0e15 : 0x3c4866).multiplyScalar(day && !rain ? 1.5 : 1);
+      u.ambTint.value.setHex(day ? (rain ? 0x4d565e : 0x8ba6c4) : neon ? 0x180d2c : dark ? 0x04060a : 0x0c1120);
+      u.amount.value = rain ? 1 : day ? 0.97 : 0.85;
+      if (!maker) return;
+      back.low.value.copy(u.haze.value);
+      back.high.value.setHex(day ? (rain ? 0x59646f : 0x2f6db8) : neon ? 0x05041a : 0x04070e);
+      back.ground.value.setHex(day ? (map === "drag" ? 0x5d6450 : map === "city" ? 0x6d6c6a : map === "circuit" ? 0x55663c : 0x6a5a40) : neon ? 0x0d0a16 : 0x05070a);
+      back.spark.value = day && !rain ? 24 : 0;
+      back.signs.value = neon && !day ? 1.3 : 0;
+      const next = maker.fromScene(studio, 0.015, 1, 900);
+      light?.dispose();
+      light = next;
+      scene.environment = next.texture;
+      scene.environmentIntensity = day ? (rain ? 0.5 : 0.42) : neon ? 0.8 : 0.3;
     },
     step(x: number, y: number, z: number, time: number) {
-      const t = o.still ? 0 : time;
-      for (const c of all) c.mesh.position.set(x, y, z);
-      low.tex.offset.set(x * 0.0006 + t * 0.0035, z * 0.0006 + t * 0.0012);
-      high.tex.offset.set(x * 0.0002 + t * 0.0016, z * 0.0002);
+      sky.position.set(x, y, z);
+      u.turn.value = o.still ? 0 : time * 0.00022;
     },
     dispose() {
-      for (const c of all) {
-        scene.remove(c.mesh);
-        c.geo.dispose();
-        c.tex.dispose();
-        c.mat.dispose();
-      }
+      scene.remove(sky);
+      scene.environment = null;
+      light?.dispose();
+      for (const x of owned) x.dispose();
     },
   };
 }

@@ -2,7 +2,8 @@ import { createRanges } from "../ranges";
 import { DIRT } from "./layout";
 import type * as THREE from "three";
 import { isLow } from "../detail";
-import { createTreeKit, evenLight, type TreeKind } from "../trees";
+import { landscape, solid, type LandLook } from "../terrain";
+import { bush, createTreeKit, evenLight, type TreeKind } from "../trees";
 import type { Track } from "./track";
 
 type Three = typeof import("three");
@@ -30,6 +31,8 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
   const lambert = (color: number, extra: THREE.MeshLambertMaterialParameters = {}) =>
     own(new T.MeshLambertMaterial({ color, ...extra }));
 
+  /** Real ground: a painted tile with drifts, bare patches and lumps laid over it by noise. */
+  const land = (p: THREE.MeshStandardMaterialParameters, look: LandLook) => own(landscape(T, solid(T, !isLow(), p), look));
   const paint = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat = false) => {
     const canvas = document.createElement("canvas");
     canvas.width = w;
@@ -123,14 +126,16 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
 
   /** Trees planted inside the fence, so the bike can hit them. */
   const planted: { x: number; z: number }[] = [];
-  /** A wood round the track, thinner with distance. `inside` says where trees may stand within the fence. */
-  const plantTrees = (count: number, small: number, tall: number, inside?: (x: number, z: number) => boolean) => {
+  /** A wood round the track, thinner with distance. `inside` says where trees may stand within the fence, `open` where brush may. */
+  const plantTrees = (count: number, small: number, tall: number, inside?: (x: number, z: number) => boolean, open?: (x: number, z: number) => boolean) => {
     const trees = own(createTreeKit(T));
-    const kinds: TreeKind[] = ["oak", "elm", "pine", "pine", "oak"];
+    const kinds: TreeKind[] = ["oak", "fir", "pine", "liveoak", "redwood", "elm", "fir", "madrone", "poplar", "liveoak"];
+    /* The big ones are drawn full size already. */
+    const cut: Partial<Record<TreeKind, number>> = { fir: 0.86, redwood: 0.82, poplar: 0.85 };
     const byKind = new Map<TreeKind, THREE.Matrix4[]>();
     const plant = (kind: TreeKind, x: number, z: number, size: number) => {
       const list = byKind.get(kind) ?? [];
-      list.push(place(x, -0.05, z, rand() * 6.28, size));
+      list.push(place(x, -0.05, z, rand() * 6.28, size * (cut[kind] ?? 1)));
       byKind.set(kind, list);
     };
     const total = isLow() ? count * 0.55 : count;
@@ -154,6 +159,26 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
       scatter(trees.parts[kind].bark, trees.bark, list);
       scatter(trees.parts[kind].leaves, trees.leaves, list, [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4]);
     }
+    /* Brush in clumps: under the trees outside, and wherever `inside` leaves room. */
+    const clumps = Array.from({ length: isLow() ? 60 : 170 }, () => {
+      const a = rand() * Math.PI * 2;
+      const k = (1.02 + rand() * 0.34) / Math.max(Math.abs(Math.cos(a)) / hw, Math.abs(Math.sin(a)) / hd);
+      return { x: INNER.x + Math.cos(a) * k, z: INNER.z + Math.sin(a) * k, r: 2 + rand() * 7 };
+    });
+    for (let i = 0; open && i < (isLow() ? 40 : 130); i++) clumps.push({ x: BOUNDS.minX + rand() * (BOUNDS.maxX - BOUNDS.minX), z: BOUNDS.minZ + rand() * (BOUNDS.maxZ - BOUNDS.minZ), r: 1 + rand() * 5 });
+    [0, 1].forEach((n) => {
+      const list: THREE.Matrix4[] = [];
+      clumps.forEach((c, i) => {
+        if (i % 2 !== n) return;
+        for (let j = 0; j < 9; j++) {
+          const [x, z] = [c.x + (rand() - 0.5) * c.r * 2, c.z + (rand() - 0.5) * c.r * 2];
+          const within = x > BOUNDS.minX && x < BOUNDS.maxX && z > BOUNDS.minZ && z < BOUNDS.maxZ;
+          if (within && !open?.(x, z)) continue;
+          list.push(place(x, -0.12, z, rand() * 6.28, (within ? 0.6 : 0.9) + rand() * (within ? 1.1 : 1.7)));
+        }
+      });
+      scatter(own(bush(T, 5 + n * 9, 15, n ? 1 : 0)), trees.leaves, list, n ? [0xc9d3b4, 0xf2e39a, 0xb7c4a0] : [0xe9f2c8, 0xcfe0a8, 0xf6ecb2]);
+    });
   };
   /** Tufts of grass wherever `free` says there is nothing else. */
   const plantGrass = (count: number, free: (x: number, z: number) => boolean) => {
@@ -188,7 +213,7 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   root.add(sky);
-  const ranges = createRanges(T, root, { map: track === DIRT ? "course" : "circuit", small: isLow(), tall: 270, mist: 1 });
+  const ranges = createRanges(T, root, { map: track === DIRT ? "course" : "circuit", small: isLow(), tall: 260, mist: 0.92 });
   ranges.root.position.set(INNER.x, 0, INNER.z);
   const paintSky = (low: number, high: number) => {
     const p = skyGeo.attributes.position;
@@ -207,12 +232,12 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
     const grey = day && rain;
     ranges.set(day, rain, grey ? 0xa3acb3 : day ? 0xcfdfe9 : 0x1a2436);
     paintSky(grey ? 0xa3acb3 : day ? 0xdce9f2 : 0x1a2436, grey ? 0x5b6671 : day ? 0x3f7fc0 : 0x05080f);
-    scene.fog = new T.Fog(grey ? 0x98a2aa : day ? 0xcfdfe9 : 0x121a28, day ? 90 : 70, day ? 420 : 300);
+    scene.fog = new T.Fog(grey ? 0x98a2aa : day ? 0xcfdfe9 : 0x121a28, day ? 120 : 70, day ? (rain ? 460 : 680) : 300);
     return day ? 0 : 1.05;
   };
 
   return {
-    root, rand, own, lambert, paint, strip, scatter, place, metal, buildGates, plantTrees, plantGrass, planted, setSky, INNER,
+    root, rand, own, lambert, land, paint, strip, scatter, place, metal, buildGates, plantTrees, plantGrass, planted, setSky, INNER,
     /** Nothing here moves once it is built. */
     settle() {
       root.updateMatrixWorld(true);

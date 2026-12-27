@@ -18,6 +18,9 @@ html body .mapb-stage {
 .mapb-stage[data-locked] { cursor: default; }
 .mapb-stage > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; scale: 1.05; transition: opacity 700ms, scale 1400ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 .mapb-stage > img[data-on="true"] { opacity: 1; scale: 1; }
+.mapb-stage > img[data-map="city"][data-on="true"] { animation: mapb-drift 26s ease-in-out infinite alternate; }
+.mapb[data-wait="true"] .mapb-stage > img { animation-play-state: paused; }
+@keyframes mapb-drift { from { transform: scale(1.02); } to { transform: scale(1.14) translate(-2.5%, 1.5%); } }
 .mapb-live { position: absolute; inset: 0; pointer-events: none; }
 .mapb-live .diorama { --pad-l: 34; --pad-b: 8; }
 .mapb-stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(5 7 13 / 0.72), rgb(5 7 13 / 0.12) 58%, transparent), linear-gradient(transparent 40%, rgb(5 7 13 / 0.82)); pointer-events: none; }
@@ -66,6 +69,7 @@ html body .mapb :is(button, a):focus-visible { outline: 3px solid #fff; outline-
 @media (prefers-reduced-motion: reduce) {
   .mapb-text { animation: none; }
   .mapb-stage > img { transition: none; scale: 1; }
+  .mapb-stage > img[data-map="city"][data-on="true"] { animation: none; }
 }
 
 /* Today's boss, on the one map it is waiting at, and a red dot on that map's tab. */

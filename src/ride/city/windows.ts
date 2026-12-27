@@ -25,11 +25,19 @@ const SHADER = `
     vec2 cell = vMapUv * 4.0;
     float blur = max(fwidth(cell.x), fwidth(cell.y));
     vec2 id = floor(cell), f = cell - id;
+    float a = winHash(id), b = winHash(id + 17.3), c = winHash(id + 41.9);
+    if (distance(vWallAt, cameraPosition) > 85.0) {
+      /* Far off, a window is one flat color: on or off. */
+      vec3 lampFar = c < 0.5 ? vec3(1.0, 0.72, 0.4) : c < 0.76 ? vec3(0.86, 0.93, 1.0) : c < 0.85 ? vec3(1.0, 0.25, 0.62) : c < 0.94 ? vec3(0.2, 0.85, 1.0) : vec3(0.62, 0.4, 1.0);
+      vec3 off = mix(vec3(0.045, 0.055, 0.065), vec3(0.006, 0.007, 0.012), uNight);
+      vec3 flat0 = mix(off, mix(vec3(0.1), lampFar * (0.38 + 0.36 * b), uNight), step(1.0 - uLitShare, a));
+      diffuseColor.rgb *= 1.0 - pane;
+      totalEmissiveRadiance += pane * mix(flat0, uSkyLow, mix(0.4, 0.2, uNight));
+    } else {
     vec3 N = normalize(vWallN);
     vec3 side = vec3(N.z, 0.0, -N.x);
     vec3 see = normalize(vWallAt - cameraPosition);
     float into = max(0.05, -dot(see, N));
-    float a = winHash(id), b = winHash(id + 17.3), c = winHash(id + 41.9);
 
     /* Where the line of sight lands inside a room one bay wide, one floor high and 4.6 m deep. */
     vec3 ray = vec3(dot(see, side) / 3.3, see.y / 3.5, into / 4.6);
@@ -77,6 +85,7 @@ const SHADER = `
     glass += uNight * 0.2 * gloss * lamp * smoothstep(9.0, 2.0, vWallAt.y);
     diffuseColor.rgb *= 1.0 - pane;
     totalEmissiveRadiance += glass * pane;
+    }
   }
 }`;
 

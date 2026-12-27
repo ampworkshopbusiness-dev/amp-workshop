@@ -10,6 +10,8 @@ type Three = typeof import("three");
  * Ground materials opt in with `userData.wet`: 1 is asphalt, lower is dirt or grass.
  */
 export interface Rain {
+  /** Keep the finished picture for the puddles to mirror. Call once it is on the screen. */
+  keep(camera: THREE.Camera): void;
   set(on: boolean, day: boolean): void;
   /** `covered` is inside a tunnel, where nothing falls. */
   step(dt: number, time: number, covered: boolean): void;
@@ -160,11 +162,9 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
   let seen = false;
   let on = false;
   const shift = mat.uniforms.uShift.value as THREE.Vector3;
-  const oldAfter = scene.onAfterRender;
   let beat = 0;
-  scene.onAfterRender = (...a) => {
-    oldAfter.apply(scene, a);
-    const cam = a[2] as THREE.Camera;
+  /** Keep the finished picture for the puddles to mirror. */
+  const keep = (cam: THREE.Camera) => {
     if (seen) move.copy(cam.position).sub(last);
     last.copy(cam.position);
     seen = true;
@@ -185,6 +185,7 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
   };
 
   return {
+    keep,
     set(want, day) {
       on = want;
       wet.value = want ? 1 : 0;
@@ -213,7 +214,6 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
       return Math.min(1, Math.max(0, (n - 0.565) / 0.05));
     },
     dispose() {
-      scene.onAfterRender = oldAfter;
       scene.remove(drops);
       geo.dispose();
       mat.dispose();

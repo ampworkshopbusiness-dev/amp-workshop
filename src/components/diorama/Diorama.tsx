@@ -13,7 +13,7 @@ export function Diorama({ kind, choices, label, item = "" }: { kind: DioramaKind
   const [on, setOn] = useState(false);
   const build = useRef(choices);
   build.current = choices;
-  const key = kind === "garage" || kind === "city" || kind === "drag" || kind === "mountain" ? JSON.stringify(choices) : item;
+  const key = kind === "garage" || kind === "drag" || kind === "mountain" ? JSON.stringify(choices) : item;
 
   useEffect(() => {
     const canvas = ref.current;
