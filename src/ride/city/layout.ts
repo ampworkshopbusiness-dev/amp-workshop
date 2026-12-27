@@ -2141,7 +2141,7 @@ export interface FreeWorld {
   readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   readonly ramps: SandRamp[];
   readonly obstacles: Obstacle[];
-  /** `py` is the rider's height, so people and lights know which level to keep to. */
+  /** `py` is the rider's height, so the lights know which level to keep to. */
   update(px: number, pz: number, now: number, py?: number): void;
   /** `hintY` (optional) selects the layer: the street, or the tunnel under it. */
   collides(x: number, z: number, radius: number, hintY?: number): boolean;
@@ -2170,12 +2170,11 @@ export interface FreeWorld {
   /** The bin, bench, fence or lamp at a point, and taking it off its spot: its shape is handed over. */
   propAt?(x: number, y: number, z: number, pad: number): StreetProp | null;
   breakProp?(p: StreetProp): { geo: THREE.BufferGeometry; mat: THREE.Material };
-  /** Gold rush: cars and people turn to gold and break when the bike hits them. */
+  /** Gold rush: cars turn to gold and break when the bike hits them. */
   setGold?(on: boolean): void;
   smash?(id: number, px: number, pz: number): void;
   /** This driver flashes the high beams. */
   beam?(id: number): void;
-  crush?(px: number, py: number, pz: number, r: number): { x: number; y: number; z: number }[];
   /** Moving traffic near (x, z) for vehicle collisions and deflection. */
   trafficNear(x: number, z: number, r: number): TrafficNear[];
   /** Scale the moving population 0..1: actors in front of the player are never hidden. */

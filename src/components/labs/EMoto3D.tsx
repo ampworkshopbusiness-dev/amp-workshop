@@ -109,8 +109,8 @@ export interface EMoto3DProps {
 }
 
 const garageCopy = copy.labs.build.panel.garage;
-/** Taking parts off and putting them on is heard piece by piece, from the garage itself. */
-const STEP_SOUND = { loosen: "unscrew", remove: null, scan: "servo", fit: null, lock: "torque" } as const;
+/** Tools and parts are heard one by one, from the garage itself. */
+const STEP_SOUND = { loosen: null, remove: null, scan: "servo", fit: null, lock: null } as const;
 
 const PART_KEYS: EMotoPart[] = ["battery", "motor", "controller", "frame", "suspension", "wheels"];
 
@@ -189,6 +189,7 @@ interface Handle {
   setSpin(v: number): void;
   setBrake(v: number): void;
   setSlack(mm: number): void;
+  setBars(mm: number): void;
   zoomBy(factor: number): void;
   resetView(): void;
   /** Push the bike down once and let it spring back. */
@@ -569,7 +570,7 @@ function mount(
   let ticket = 0;
   let timer = 0;
   let shotAfter: Shot | null = null;
-  const garage = createGarage(T, scene, renderer, () => accentColor("hi"), (s) => onSwap.current({ step: s }), (fitting) => fx(fitting ? "partOn" : "partOff"));
+  const garage = createGarage(T, scene, renderer, () => accentColor("hi"), (s) => onSwap.current({ step: s }), (fitting) => fx(fitting ? "partOn" : "partOff"), (tool) => fx(tool));
 
   /** The new bike takes over: from here on it is the one the lab talks to. */
   const adopt = () => {
@@ -580,6 +581,7 @@ function mount(
     coming = null;
     built.setBrake(Math.max(brakeNow, grip.f), Math.max(brakeNow, grip.r));
     built.setSlack(slackNow);
+    built.setBars(barsNow);
     if (shotAfter) goTo(shotAfter);
   };
   const finishSwap = () => {
@@ -649,6 +651,7 @@ function mount(
   };
   let brakeNow = clamp(initial.brake, 0, 100) / 100;
   let slackNow = initial.choices?.tune?.slackMm ?? TUNE_STOCK.slackMm;
+  let barsNow = initial.choices?.tune?.barMm ?? 0;
   let dragged = false;
   let dead = false;
 
@@ -1012,6 +1015,11 @@ function mount(
       built.setSlack(mm);
       if (still) paint();
     },
+    setBars: (mm) => {
+      barsNow = mm;
+      built.setBars(mm);
+      if (still) paint();
+    },
     zoomBy: (factor) => {
       settle = 1;
       zoom = clamp(zoom * factor, ZOOM_MIN, ZOOM_MAX);
@@ -1259,6 +1267,11 @@ export function EMoto3D({
   useEffect(() => {
     handleRef.current?.setSlack(slackMm);
   }, [slackMm]);
+
+  const barMm = choices?.tune?.barMm ?? 0;
+  useEffect(() => {
+    handleRef.current?.setBars(barMm);
+  }, [barMm]);
 
   const pct = Math.round(clamp(Number(spin) || 0, 0, 100));
   const windOn = pct > 2;

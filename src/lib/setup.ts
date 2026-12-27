@@ -78,7 +78,8 @@ export function applySetup(s: SpeedSetup, chain: boolean, tune: Tune = TUNE_STOC
     windingOhm: ((s.windingOhm * left("wire")) / (wound * wound)) * (1 + tune.field / 50),
     packOhm: s.packOhm * left("pack") * packHeat(tune.packF),
     crr: s.crr * pressureDrag(tune.psi) * left("roll"),
-    cda: s.cda * left("air"),
+    /* Sitting up catches more wind. */
+    cda: s.cda * left("air") * (1 + tune.barMm * 0.0012),
     weightLb: Math.max(100, s.weightLb + modWeight(mods)),
     motors: 1 + (modLevel("second", mods).motor ?? 0),
     gain: chain ? chainGain(tune) : 1,

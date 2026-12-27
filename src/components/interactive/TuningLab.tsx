@@ -5,7 +5,7 @@ import { allMotors, planBuild } from "../../lib/buildModel";
 import { useLabField, useLabFields } from "../../lib/customer";
 import { useSavedBuild, usePlannedBuild, useSetup } from "../../lib/savedBuild";
 import { chainGain, isStockTune } from "../../lib/setup";
-import { softGrip, suspensionFeel } from "../../ride/rideModel";
+import { barLean, barTurn, softGrip, suspensionFeel } from "../../ride/rideModel";
 import { Bays, PartCards, Vitals, type Bay } from "../garage/Bays";
 import { LabAbout } from "../garage/LabAbout";
 import { Gains } from "../garage/Gains";
@@ -22,6 +22,7 @@ const BAY_AT: Record<string, { look: EMotoHighlight; kind: SwapKind }> = {
   suspension: { look: "suspension", kind: "suspension" },
   chain: { look: "wheels", kind: "sprocket" },
   tires: { look: "wheels", kind: "tires" },
+  bars: { look: "frame", kind: "bars" },
   controller: { look: "controller", kind: "controller" },
   battery: { look: "battery", kind: "battery" },
 };
@@ -29,6 +30,7 @@ const KEYS: Record<string, (keyof Tune)[]> = {
   suspension: ["preload", "compression", "rebound"],
   chain: ["slackMm", "alignMm", "lube"],
   tires: ["psi"],
+  bars: ["barMm"],
   controller: ["launch", "power", "ramp", "regen", "limitMph", "field"],
   battery: ["chargePct", "cutoffV", "balanceMv", "packF"],
 };
@@ -176,6 +178,27 @@ export function TuningLab() {
       ),
     },
     {
+      id: "bars",
+      icon: "bars",
+      label: g.bays.bars,
+      value: tune.barMm ? `${tune.barMm > 0 ? "+" : ""}${tune.barMm} mm` : g.stock,
+      badge: changed("bars"),
+      body: (
+        <>
+          {dial("barMm", "mm")}
+          <Gains
+            title={p.gainTitle}
+            rows={[
+              { label: p.feel.lean, delta: Math.round((barLean(tune.barMm) - 1) * 100), unit: "%" },
+              { label: p.feel.turn, delta: Math.round((barTurn(tune.barMm) - 1) * 100), unit: "%" },
+              ...speedRows(before.top, now.top),
+            ]}
+          />
+          {foot("bars")}
+        </>
+      ),
+    },
+    {
       id: "controller",
       icon: "controller",
       label: g.bays.controller,
@@ -246,7 +269,7 @@ export function TuningLab() {
   );
 }
 
-const TUNE_LABEL: Record<string, string> = { suspension: g.bays.suspension, chain: g.bays.chain, tires: g.bays.tires, controller: g.bays.controller, battery: g.bays.battery };
+const TUNE_LABEL: Record<string, string> = { suspension: g.bays.suspension, chain: g.bays.chain, tires: g.bays.tires, bars: g.bays.bars, controller: g.bays.controller, battery: g.bays.battery };
 type Figures = { topMph: number; peakPowerW: number; launchTorqueNm: number };
 /** Speed, power and pull against the same bike before. */
 export const speedRows = (a: Figures, b: Figures) => [

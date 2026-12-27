@@ -29,7 +29,10 @@ export type SoundName =
   | "bad"
   | "warn"
   | "pop"
-  | "unscrew"
+  | "impact"
+  | "ratchet"
+  | "hex"
+  | "hammer"
   | "partOff"
   | "servo"
   | "partOn"
@@ -91,12 +94,26 @@ const VOICES: Record<SoundName, Step[]> = {
   ],
   pop: [{ f: 880, to: 560, d: 0.06, g: 0.55 }],
   /* ---- the garage. Metal rings at uneven intervals, which is what stops it sounding like a chime. */
-  unscrew: [
-    { f: 120, to: 215, d: 0.62, g: 0.16, type: "square" },
-    { f: 900, to: 2400, d: 0.6, g: 0.12, type: "noise" },
-    ...Array.from({ length: 9 }, (_, i): Step => ({ f: 2700 + (i % 3) * 260, d: 0.022, g: 0.3, type: "noise", delay: 0.05 + i * 0.062 })),
-    { f: 3130, d: 0.16, g: 0.12, delay: 0.66 },
-    { f: 4870, d: 0.1, g: 0.08, delay: 0.665 },
+  /* An impact driver: the motor winds up while the anvil rattles on the bolt. */
+  impact: [
+    { f: 130, to: 235, d: 0.24, g: 0.2, type: "square" },
+    { f: 1100, to: 2300, d: 0.24, g: 0.12, type: "noise" },
+    ...Array.from({ length: 8 }, (_, i): Step => ({ f: 2500 + (i % 3) * 290, d: 0.018, g: 0.4, type: "noise", delay: 0.03 + i * 0.026 })),
+    { f: 3130, d: 0.12, g: 0.1, delay: 0.23 },
+  ],
+  ratchet: Array.from({ length: 7 }, (_, i): Step => ({ f: 2100 + (i % 2) * 600, d: 0.016, g: 0.42, type: "noise", delay: i * 0.055 + (i > 3 ? 0.1 : 0) })),
+  /* A hex key: a small click home, then the thread turning. */
+  hex: [
+    { f: 3900, d: 0.03, g: 0.2 },
+    { f: 1900, to: 2700, d: 0.2, g: 0.13, type: "noise", delay: 0.03 },
+    { f: 2700, d: 0.02, g: 0.22, type: "noise", delay: 0.22 },
+  ],
+  hammer: [
+    { f: 210, to: 90, d: 0.09, g: 0.6, type: "triangle" },
+    { f: 2600, d: 0.02, g: 0.55, type: "noise" },
+    { f: 1987, d: 0.32, g: 0.2 },
+    { f: 3271, d: 0.24, g: 0.12 },
+    { f: 5310, d: 0.14, g: 0.06 },
   ],
   partOff: [
     { f: 1700, d: 0.03, g: 0.5, type: "noise" },

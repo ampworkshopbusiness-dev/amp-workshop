@@ -468,7 +468,7 @@ export const copy = {
         coins: { name: "Coins", got: "Coin boost" },
         speed: { name: "Speed", got: "Speed boost" },
         torque: { name: "Torque", got: "Torque boost" },
-        gold: { name: "Gold rush", got: "Gold rush: smash the statues" },
+        gold: { name: "Gold rush", got: "Gold rush: smash the cars" },
       },
       daily: {
         title: "Daily",
@@ -484,7 +484,7 @@ export const copy = {
           deliver: "Finish 2 delivery jobs",
           scrap: "Bring 3 parts to the junkyard",
           camera: "Trip the speed camera at 25 mph",
-          gold: "Smash 6 gold statues",
+          gold: "Smash 6 gold cars",
           misses: "8 close passes without a crash",
           clean: "Ride 3 km without a crash",
           deep: "Stay underground for a minute",
@@ -1111,6 +1111,7 @@ export const copy = {
         about: "About",
         chain: "Chain",
         tires: "Tires",
+        bars: "Handlebar",
         safety: "Safety",
       },
       same: "same",
@@ -1148,7 +1149,7 @@ export const copy = {
       tuning: {
         label: "Tune",
         name: "Dial in the bike you have",
-        blurb: "Suspension, chain, tire pressure, controller and battery settings. Nothing to buy.",
+        blurb: "Suspension, chain, tire pressure, handlebar height, controller and battery settings. Nothing to buy.",
       },
       mods: {
         label: "Mods and safety",
@@ -1687,6 +1688,7 @@ export const copy = {
             sprocket: "Rear sprocket",
             tires: "Tires",
             light: "Headlight",
+            bars: "Handlebar",
             plate: "Front plate",
             seat: "Seat cover",
             brakes: "Brakes",
@@ -1886,7 +1888,7 @@ export const copy = {
     },
     tuning: {
       h2: "Free speed, before you buy a part",
-      body: "Everything here is a setting: suspension clicks, chain, tire pressure, the controller and the battery. It changes the bike you built, so you feel it in the ride.",
+      body: "Everything here is a setting: suspension clicks, chain, tire pressure, handlebar height, the controller and the battery. It changes the bike you built, so you feel it in the ride.",
       ctaPrimary: "Diagnose a controller fault",
       ctaGhost: "See how the limits are set",
       disclaimer: [
@@ -1899,7 +1901,7 @@ export const copy = {
         clicks: "clicks",
         feelTitle: "In the ride",
         gainTitle: "Against stock",
-        feel: { landing: "Survives hard landings", soak: "Soaks up bumps", hold: "Turns on dirt", chain: "Power through the chain", loose: "Grip on dirt and wet" },
+        feel: { landing: "Survives hard landings", soak: "Soaks up bumps", hold: "Turns on dirt", chain: "Power through the chain", loose: "Grip on dirt and wet", lean: "How far it leans", turn: "How fast it turns" },
         lube: "Chain oil",
         noChainShort: "No chain",
         noChain: "This motor sits inside the wheel, so there is no drive chain to tune. Pick a mid drive in Build to use these.",

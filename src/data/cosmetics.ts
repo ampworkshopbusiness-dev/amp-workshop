@@ -258,10 +258,17 @@ export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
 export const COSMETIC_KEYS = Object.keys(COSMETIC_LISTS) as (keyof Cosmetics)[];
 
 /** One tap sets the whole bike. The rest of the build is left alone. */
-export const looksSetups: { id: string; label: string; set: Cosmetics }[] = [
+export const looksSetups: { id: string; label: string; set: Cosmetics; member?: boolean }[] = [
   { id: "blackout", label: "Full matte black", set: { frameFinishId: "blackout", wheelFinishId: "blackout", rimColorId: "black", spokeColorId: "black", plateDesignId: "black", seatId: "black", caseId: "black" } },
   { id: "chrome", label: "Full chrome", set: { frameFinishId: "chrome", wheelFinishId: "chrome", rimColorId: "silver", spokeColorId: "silver" } },
   { id: "powder", label: "Powdercoat", set: { frameFinishId: "powder", wheelFinishId: "powder" } },
+  {
+    id: "carbon", label: "Full carbon fiber", member: true,
+    set: {
+      frameFinishId: "carbon", panelColorId: "carbon", frontFenderColorId: "carbon", rearFenderColorId: "carbon", plateDesignId: "carbon", caseId: "carbon", seatId: "black",
+      wheelFinishId: "blackout", rimColorId: "black", spokeColorId: "black", sprocketColorId: "black", chainColorId: "black", pegColorId: "black",
+    },
+  },
   { id: "stock", label: "Stock", set: { frameFinishId: "gloss", wheelFinishId: "anodized", rimColorId: "black", spokeColorId: "silver" } },
 ];
 

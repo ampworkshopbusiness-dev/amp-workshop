@@ -1,6 +1,6 @@
 /**
  * What can be tuned on the bike as it stands, with nothing bought: suspension clicks, chain,
- * tire pressure, and the controller's and the battery's own settings. Parts are picked in Build, add-ons in Mods.
+ * tire pressure, handlebar height, and the controller's and the battery's own settings. Parts are picked in Build, add-ons in Mods.
  *
  * The tire pressure figures are a published bench test. Everything else is a game setting:
  * the direction is right, the size of it is not a measurement.
@@ -16,6 +16,8 @@ export interface Tune {
   alignMm: number;
   lube: LubeId;
   psi: number;
+  /** Handlebar height against how it arrives, millimetres. */
+  barMm: number;
   /** Share of the controller's launch current that is used, percent. Never above its rating. */
   launch: number;
   /** Controller speed limit in mph. 0 is off, -1 leaves the controller's own. */
@@ -49,6 +51,7 @@ export const TUNE_STOCK: Tune = {
   alignMm: 2,
   lube: "oiled",
   psi: 30,
+  barMm: 0,
   launch: 100,
   limitMph: -1,
   field: 0,
@@ -76,6 +79,7 @@ export const TUNE_DIALS: Record<TuneNumber, TuneDial> = {
   slackMm: { label: "Chain slack", does: "Best near 30 mm here. Too tight drags, too loose slaps. Your own bike's number is in its manual.", min: 10, max: 60, step: 1 },
   alignMm: { label: "Wheel off straight", does: "0 is straight. A crooked wheel wastes power and wears the chain.", min: 0, max: 6, step: 0.5 },
   psi: { label: "Tire pressure", does: "More rolls farther. Less grips better on dirt and wet roads. Stay inside the range printed on your tire.", min: 20, max: 60, step: 1 },
+  barMm: { label: "Handlebar height", does: "Higher leans farther and turns quicker. Lower tucks you out of the wind for more speed.", min: -30, max: 60, step: 10 },
   launch: { label: "Launch strength", does: "Share of the controller's launch current. Less is easier to hold off the line.", min: 40, max: 100, step: 5 },
   limitMph: { label: "Speed limit", does: "0 turns it off. Legal limits depend on where you ride.", min: 0, max: 120, step: 5 },
   field: { label: "Field weakening", does: "Spins the motor past its normal top speed. Adds heat and gives up some pull.", min: 0, max: 30, step: 1 },

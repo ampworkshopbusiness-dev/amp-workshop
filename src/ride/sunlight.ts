@@ -87,7 +87,9 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
           /* Ground sheets only catch shadows. On a phone the towers skip it too: they are most of the cost. */
           const casts = !mat.transparent && (part ? Math.max(span.y, wide) > (inBike ? 0.2 : 0.3) : span.y > SHORT && span.y > wide * 0.012 && !(o.phone && !many && span.y > 24));
           if (casts && !m.userData.noShade) {
-            const big = !part && !many;
+            /* Every car and every tree in town is one shape repeated: drawn again for a moon shadow
+               under the few that are close, they cost more than the road. Bikes keep theirs. */
+            const big = !part && (!many || (o.map === "city" && !inBike));
             m.castShadow = !resting && (!big || shining);
             (big ? heavy : casters).push(m);
           }

@@ -76,6 +76,8 @@ export interface UltraBeeControls {
   setTail(bend: number, reach: number): void;
   /** Chain slack, millimetres of play in the middle. */
   setSlack(mm: number): void;
+  /** Handlebar height against stock, millimetres. */
+  setBars(mm: number): void;
   /** Turns the cranks half way round, 0..1, so the left pedal is the low one. */
   setPeg(left: number): void;
 }
@@ -912,6 +914,35 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
       return out;
     },
   }, target.trackGeometry);
+  /* Handlebar height. The stem and the cables stretch from the clamp up, and what is bolted to the
+     bar goes up with it whole. Shapes are shared between bikes, so the ones that stretch are copied. */
+  let barsAt = 0;
+  let barParts: { o: THREE.Object3D; y: number; from?: Float32Array }[] | null = null;
+  const setBars = (mm: number) => {
+    if (mm === barsAt) return;
+    barsAt = mm;
+    barParts ??= steerRoot.children
+      .filter((o) => /^ub_(bar$|grip|throttle|display|lever|brake_line_f|cable_|baja_|bar_)/.test(o.name))
+      .map((o) => {
+        if (!/^ub_(bar$|throttle|brake_line_f|cable_)/.test(o.name)) return { o, y: o.position.y };
+        const mesh = o as THREE.Mesh;
+        mesh.geometry = mesh.geometry.clone();
+        target.trackGeometry(mesh.geometry);
+        const at = mesh.geometry.attributes.position;
+        return { o, y: o.position.y, from: Float32Array.from({ length: at.count }, (_, i) => at.getY(i)) };
+      });
+    const up = mm / 1000;
+    for (const { o, y, from } of barParts) {
+      if (!from) {
+        o.position.y = y + up;
+        continue;
+      }
+      const at = (o as THREE.Mesh).geometry.attributes.position;
+      for (let i = 0; i < from.length; i++) at.setY(i, from[i] + up * clamp((y + from[i] - 0.985 - spot.up) / 0.06, 0, 1));
+      at.needsUpdate = true;
+    }
+  };
+  setBars((choices.tune ?? TUNE_STOCK).barMm);
   /* The levers are thin, so a finger gets a bigger target than the metal. */
   const grabGeo = new T.BoxGeometry(0.15, 0.09, 0.13);
   target.trackGeometry(grabGeo);
@@ -949,6 +980,7 @@ export async function startUltraBeeUpgrade(target: UltraBeeTarget): Promise<void
     });
   };
   target.registerControls?.({
+    setBars,
     setSlack: (mm) => {
       slack.rest = chainHang(mm);
     },

@@ -369,6 +369,12 @@ ok(M.powerLift(9.5, 2, 30) > 0.15 && M.powerLift(400, 40, 220) < M.WHEELIE_BALAN
   for (let i = 0; i < 120; i++) { sh = M.stepShock(sh, 0.24, i ? 0 : 9, stock, 1 / 60); max = Math.max(max, sh.x); }
   ok(max > 0.45 && Math.abs(sh.x - 0.24) < 0.02, `a landing compresses the shock to ${f(max)} and it settles again`);
 }
+{
+  /* Handlebar height: a taller bar leans farther and turns quicker, a lower one is faster. */
+  const at = (barMm: number) => M.rideSpec({ ...BUILD_DEFAULTS, tune: { ...TUNE_STOCK, barMm } });
+  const [low, mid, high] = [at(-30), at(0), at(60)];
+  ok(high.tread.dry.lean > mid.tread.dry.lean && high.tread.wet.turn > mid.tread.wet.turn && low.topSpeedMph > mid.topSpeedMph && mid.topSpeedMph > high.topSpeedMph, `handlebar -30/0/+60 mm: lean ${low.tread.dry.lean}/${mid.tread.dry.lean}/${high.tread.dry.lean} deg, top ${f(low.topSpeedMph)}/${f(mid.topSpeedMph)}/${f(high.topSpeedMph)} mph`);
+}
 /* The strip. */
 for (let i = 0; i < 40; i++) {
   let seed = i * 7919 + 1;
