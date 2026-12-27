@@ -14,6 +14,8 @@ export interface Shown {
   paint?: number;
   pose: Pose;
   color: string;
+  /** Too far off to draw. The bike is kept: building it again when it comes back stops the ride for a moment. */
+  far?: boolean;
 }
 
 /** Friends, challengers and the mountain riders: any number of bikes that come and go, each with a name over it. */
@@ -78,6 +80,11 @@ export function createRiders(T: Three, scene: THREE.Scene) {
           fleet.dim(shade);
           all.set(s.key, (o = { fleet, tag: label(s.name, s.color), spin: 0, was: 0, name: s.name, from: s.choices }));
         }
+        if (s.far) {
+          o.tag.visible = false;
+          o.fleet.commit();
+          continue;
+        }
         const [x, y, z, yaw, lean, nose, speed, bars] = s.pose;
         o.spin -= (speed * dt) / WHEEL_R;
         const slow = dt > 0 ? (o.was - speed) / dt : 0;
@@ -98,6 +105,8 @@ export function createRiders(T: Three, scene: THREE.Scene) {
         o.tag.visible = far < 260 && far > 2.5;
       }
     },
+    /** Settles once every bike shown so far is built. */
+    ready: (): Promise<unknown> => Promise.all([...all.values()].map((o) => o.fleet.ready)),
     dim(k: number): void {
       shade = k;
       for (const o of all.values()) o.fleet.dim(k);

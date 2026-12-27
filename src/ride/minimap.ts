@@ -44,9 +44,11 @@ export function createMinimap(canvas: HTMLCanvasElement, data: MinimapData, o: {
   const slips = lines(data.slips ?? []);
   const lots = new Path2D();
   for (const l of data.lots) lots.rect(l.x1, l.z1, l.x2 - l.x1, l.z2 - l.z1);
+  /* Told when its size changes: asking every frame makes the browser lay out the page there and then. */
+  let css = canvas.clientWidth;
+  new ResizeObserver(() => (css = canvas.clientWidth)).observe(canvas);
   /** Sizes the canvas to its box and clears it. Null while it is hidden. */
   const open = (): number | null => {
-    const css = canvas.clientWidth;
     if (!g || !css) return null;
     const want = Math.round(css * Math.min(2, devicePixelRatio || 1));
     if (canvas.width !== want) canvas.width = canvas.height = want;

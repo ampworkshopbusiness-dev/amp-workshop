@@ -1327,3 +1327,5 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 @media (min-width: 821px) and (max-width: 1420px) {
   .ride-job { top: calc(max(14px, env(safe-area-inset-top)) + 58px); }
 }
+/* The page behind the ride is covered: its glows would only cost frames. */
+html.in-ride :is(.awsh-header, .awsh-foot, .awsh-docks), html.in-ride :is(.awsh-header, .awsh-foot, .awsh-docks) :is(*, ::before, ::after) { animation: none !important; }
