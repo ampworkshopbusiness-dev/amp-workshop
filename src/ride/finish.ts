@@ -129,6 +129,7 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
   const size = new T.Vector2();
   let shot: THREE.WebGLRenderTarget | null = null;
   let shade: THREE.WebGLRenderTarget | null = null;
+  let small: THREE.WebGLRenderTarget | null = null;
   const lens = { value: new T.Vector2() };
   const clip = { value: new T.Vector2() };
   const deep = { value: null as THREE.Texture | null };
@@ -155,6 +156,8 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
   const pass = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string) => new T.ShaderMaterial({ uniforms, vertexShader: FLAT, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
   const shadeMat = pass(a, SHADE);
   const endMat = pass(f, FINISH);
+  /** The picture as it is. */
+  const bareMat = pass({ shot: f.shot }, "varying vec2 vUv; uniform sampler2D shot; void main(){ gl_FragColor = vec4(texture2D(shot, vUv).rgb, 1.0); }");
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), endMat);
   quad.frustumCulled = false;
   const stage = new T.Scene();
@@ -164,15 +167,20 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
   const ahead = new T.Vector3();
   /** 0 everything, 1 without the corner shade, 2 off. */
   let tired = 0;
+  /** On a wet night the corners are dark already, so shading them only costs time. */
+  let dim = false;
   let thick = 0;
 
   const fit = () => {
     renderer.getDrawingBufferSize(size);
-    if (shot?.width === size.x && shot.height === size.y) return;
+    /* Half the edge smoothing once the machine has fallen behind. */
+    const samples = tired ? 2 : 4;
+    if (shot?.width === size.x && shot.height === size.y && shot.samples === samples) return;
+    shot?.depthTexture?.dispose();
     shot?.dispose();
     shade?.dispose();
     const depth = new T.DepthTexture(size.x, size.y, T.UnsignedIntType);
-    shot = new T.WebGLRenderTarget(size.x, size.y, { samples: 4, depthTexture: depth, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+    shot = new T.WebGLRenderTarget(size.x, size.y, { samples, depthTexture: depth, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
     /* Holds finished screen colors, exactly as they would have gone to the page. */
     shot.texture.colorSpace = T.SRGBColorSpace;
     shot.texture.internalFormat = "RGBA8";
@@ -191,6 +199,7 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
     rest: () => void tired++,
     set(day: boolean, rain: boolean, fog: THREE.Color, sun: THREE.Vector3) {
       const g = (day ? DAY : NIGHT)[map];
+      dim = rain && !day;
       f.low.value.set(...g.low);
       f.high.value.set(...g.high);
       f.film.value.set(rain ? g.contrast * 0.6 : g.contrast, rain && day ? 0.92 : g.color);
@@ -206,24 +215,40 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
       f.sunDir.value.copy(sun).normalize();
       f.sunAt.value.z = day && !rain ? 1 : 0;
     },
-    /** Draws the scene. `floor` is the height the fog lies at. */
+    /** The last picture at half size, for puddles to mirror. They can't read the full one: it is being drawn into. */
+    mirror(): THREE.Texture | null {
+      if (!shot) return null;
+      const [w, h] = [Math.ceil(size.x / 2), Math.ceil(size.y / 2)];
+      small ??= new T.WebGLRenderTarget(w, h, { depthBuffer: false });
+      small.setSize(w, h);
+      quad.material = bareMat;
+      renderer.setRenderTarget(small);
+      renderer.render(stage, flat);
+      renderer.setRenderTarget(null);
+      return small.texture;
+    },
+    /** Draws the scene, always with smooth edges: the page itself has none on a computer. `on` adds the effects. `floor` is the height the fog lies at. */
     draw(scene: THREE.Scene, camera: THREE.PerspectiveCamera, on: boolean, floor: number, time: number) {
-      if (!on || tired > 1) {
-        renderer.render(scene, camera);
-        return;
-      }
       fit();
       /* Counted as one picture. */
       renderer.info.reset();
       renderer.info.autoReset = false;
       renderer.setRenderTarget(shot);
       renderer.render(scene, camera);
+      if (!on || tired > 1) {
+        quad.material = bareMat;
+        renderer.setRenderTarget(null);
+        renderer.render(stage, flat);
+        renderer.info.autoReset = true;
+        return;
+      }
       const tall = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
       lens.value.set(tall * camera.aspect, tall);
       clip.value.set(camera.near, camera.far);
       a.tallPx.value = shade!.height / (2 * tall);
-      f.shadeOn.value = tired ? 0 : 1;
-      if (!tired) {
+      const shaded = !tired && !dim;
+      f.shadeOn.value = shaded ? 1 : 0;
+      if (shaded) {
         quad.material = shadeMat;
         renderer.setRenderTarget(shade);
         renderer.render(stage, flat);
@@ -246,8 +271,10 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
       shot?.depthTexture?.dispose();
       shot?.dispose();
       shade?.dispose();
+      small?.dispose();
       shadeMat.dispose();
       endMat.dispose();
+      bareMat.dispose();
       quad.geometry.dispose();
     },
   };

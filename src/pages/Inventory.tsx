@@ -6,7 +6,8 @@ import { prefersStill } from "../components/labs/webgl";
 import { Rarity } from "../components/ui/Rarity";
 import { itemValue } from "../config/coins";
 import { colorOfRank, tierOfPrice, type Rank } from "../config/junkyard";
-import { batteryPart, controllerPart, isMythic, motorPart, partPrice } from "../config/parts";
+import { batteryPart, controllerPart, holds, isMythic, motorPart, partPrice } from "../config/parts";
+import { motorUnlockName } from "../lib/partLabels";
 import { pageMeta } from "../config/pages";
 import { BUILD_DEFAULTS, allControllers, allMotors } from "../lib/buildModel";
 import { chassisItem, chassisList } from "../data/chassis";
@@ -99,8 +100,8 @@ export function Inventory() {
       const frame = chassisList.find((f) => chassisItem(f.id) === id);
       const kind: Kind = letter === "m" ? "motor" : letter === "c" ? "controller" : letter === "b" ? "battery" : frame ? "frame" : "skin";
       const name =
-        kind === "motor" ? `${n(Number(size))} W ${c.kinds.motor.toLowerCase().replace(/s$/, "")}` : kind === "controller" ? `${size}${c.controller}` : kind === "battery" ? `${packOf(Number(size)).size.volts}${c.battery}` : kind === "frame" ? `${frame!.label}${c.frame}` : `${skins.find((s) => s.id === id)?.label ?? id}${c.skin}`;
-      return { id, kind, name, tier: partPrice(id) ? rarityOfPart(id) : tierOfPrice(itemValue(id)), worth: itemValue(id), sells: sellPrice(id), fitted: fitted.includes(id) };
+        kind === "motor" ? motorUnlockName(Number(size), allMotors.filter((m) => m.watts === Number(size) && (motorPart(m) === id || holds([id], motorPart(m)))).map((m) => m.kind)) : kind === "controller" ? `${size}${c.controller}` : kind === "battery" ? `${packOf(Number(size)).size.volts}${c.battery}` : kind === "frame" ? `${frame!.label}${c.frame}` : `${skins.find((s) => s.id === id)?.label ?? id}${c.skin}`;
+      return { id, kind, name, tier: partPrice(id) ? rarityOfPart(id) : tierOfPrice(itemValue(id)), worth: itemValue(id), sells: sellPrice(id), fitted: fitted.some((f) => !!f && holds([id], f)) };
     })
     .filter((i) => i.worth > 0)
     .sort((x, y) => y.worth - x.worth || x.name.localeCompare(y.name));

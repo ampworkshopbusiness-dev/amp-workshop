@@ -1587,32 +1587,34 @@ export function createFreeWorld(
   const sigLampMat = basic(0xffffff);
   const sigLampMesh = new T.InstancedMesh(sigLampGeo, sigLampMat, Math.max(1, sigLamps.length));
   sigLampMesh.frustumCulled = false;
-  for (let i = 0; i < sigLamps.length; i++) {
-    dummy.position.set(sigLamps[i].x, sigLamps[i].y, sigLamps[i].z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    sigLampMesh.setMatrixAt(i, dummy.matrix);
-    sigLampMesh.setColorAt(i, new T.Color(0x201010));
-  }
-  sigLampMesh.count = sigLamps.length;
-  sigLampMesh.instanceMatrix.needsUpdate = true;
+  sigLampMesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  sigLampMesh.setColorAt(0, new T.Color(0x201010));
+  sigLampMesh.count = 0;
   staticRoot.add(sigLampMesh);
   ownedWorld.push(sigLampMesh);
   const SIG_ON = [new T.Color(0xff3b30), new T.Color(0xffb020), new T.Color(0x2ee65a)];
   const SIG_OFF = [new T.Color(0x3a1512), new T.Color(0x3a2c10), new T.Color(0x103a1c)];
   let lastSignalAt = -1;
-  const updateSignals = (now: number): void => {
+  /** Only the signals near enough to read are lit and drawn. */
+  const SIG_SEEN = high ? 230 : 150;
+  const updateSignals = (now: number, px: number, pz: number): void => {
     if (Math.abs(now - lastSignalAt) < 0.05) return;
     lastSignalAt = now;
-    for (let i = 0; i < sigLamps.length; i++) {
-      const L = sigLamps[i];
+    let n = 0;
+    for (const L of sigLamps) {
+      if (Math.abs(L.x - px) > SIG_SEEN || Math.abs(L.z - pz) > SIG_SEEN) continue;
       const c = signalColors(L.jx, L.jz, now);
       const col = L.head === 0 ? c.ns : c.ew;
       const lit = (col === "red" && L.slot === 0) || (col === "yellow" && L.slot === 1) || (col === "green" && L.slot === 2);
-      sigLampMesh.setColorAt(i, lit ? SIG_ON[L.slot] : SIG_OFF[L.slot]);
+      sigLampMesh.setColorAt(n, lit ? SIG_ON[L.slot] : SIG_OFF[L.slot]);
+      sigLampMesh.setMatrixAt(n++, tmpM.makeTranslation(L.x, L.y, L.z));
     }
-    if (sigLampMesh.instanceColor) sigLampMesh.instanceColor.needsUpdate = true;
+    sigLampMesh.count = n;
+    for (const [list, step] of [[sigLampMesh.instanceMatrix, 16], [sigLampMesh.instanceColor!, 3]] as const) {
+      list.clearUpdateRanges();
+      list.addUpdateRange(0, Math.max(1, n) * step);
+      list.needsUpdate = true;
+    }
   };
 
   /* ---------------------------------------------------------------- city content (buildings, landmarks, parks, lots) */
@@ -2464,7 +2466,7 @@ export function createFreeWorld(
       l.light.color.copy(lightAim.setHex(q.color));
     }
     for (const m of holos) m.rotation.y += dt * 0.35;
-    updateSignals(now);
+    updateSignals(now, px, pz);
   };
 
   const sampleMinimap = (_px: number, _pz: number, _radius: number): MinimapData => minimapCache;

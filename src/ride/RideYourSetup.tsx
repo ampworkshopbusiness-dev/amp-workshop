@@ -185,7 +185,7 @@ import { createClouds } from "./clouds";
 import { createFinish } from "./finish";
 import { createRush } from "./rush";
 import { TRICK_MAX, createTricks, keepBests, savedBests, trickText } from "./tricks";
-import { RECHARGE_COINS } from "../config/parts";
+import { RECHARGE_COINS, holds } from "../config/parts";
 import { useEntitlement } from "../components/money/PremiumGate";
 import { SandboxCode } from "./SandboxCode";
 import { streetBuilds } from "../data/npcBuilds";
@@ -1107,7 +1107,8 @@ function Ride({
 
       let renderer: WebGLRenderer;
       try {
-        renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        /* On a computer the finishing pass smooths the edges, so the page does not do it again. */
+        renderer = new T.WebGLRenderer({ antialias: isLow(), powerPreference: "high-performance" });
       } catch {
         if (!disposed) setWebgl("off");
         return;
@@ -1122,7 +1123,7 @@ function Ride({
       const phone = isLow();
       /* Starts sharp and steps down only while the frames keep arriving late. */
       /* The city has the most to shade, above all on a big screen, so it starts a little softer. */
-      let sharp = Math.min(window.devicePixelRatio || 1, inTown ? (phone ? 1.4 : 1.5) : phone ? 1.6 : 2);
+      let sharp = Math.min(window.devicePixelRatio || 1, inTown ? (phone ? 1.4 : 1.25) : phone ? 1.6 : 2);
       let lateFor = 0;
       let pace = 1 / 60;
       let eased = 0;
@@ -1553,7 +1554,7 @@ function Ride({
         glare.step(camera, sunlight.shining ? sunlight.dir : null, effectsRef.current, headLight);
         if (finish) finish.draw(scene, camera, effectsRef.current && settingOf(settingsRef.current, "finish") > 0, y, elapsed);
         else renderer.render(scene, camera);
-        weather.keep(camera);
+        weather.keep(camera, finish?.mirror);
         blur.draw(blurNow, blurTo, camera, player === null && cameraRef.current === "first");
       };
       if (testing) Object.assign((window as unknown as { rideInfo: object }).rideInfo, { draw, sky: (day: boolean, wet: boolean) => (sandboxRef.current = { ...sandboxRef.current, time: day ? "day" : "night" }) && applySky(day, wet) });
@@ -3038,16 +3039,20 @@ function Ride({
            and the good ones in between used to cancel the bad ones out, so it stayed there. */
         pace += (Math.min(real, 0.1) - pace) * 0.06;
         lateFor = pace > late ? lateFor + real : 0;
-        if (lateFor > 0.9 && sharp > 0.75 && !testing) {
+        if (lateFor > 0.9 && (sharp > 0.65 || eased < 4) && !testing) {
           lateFor = 0;
-          /* First the picture softens a step, then shadows go, then it softens the rest of the way. */
-          if (eased === 1) (sunlight.rest(), lampShadows.rest(), finish?.rest());
-          else if (eased === 3) finish?.rest();
-          else {
-            sharp = Math.max(0.75, sharp * 0.8);
-            renderer.setPixelRatio(sharp * picture);
+          /* First the picture softens a step, then shadows go, then it softens the rest of the way.
+             Far behind takes two steps at once. */
+          for (let n = pace > 1 / 40 ? 2 : 1; n > 0; n--) {
+            if (eased === 1) (sunlight.rest(), lampShadows.rest(), finish?.rest());
+            else if (eased === 3) finish?.rest();
+            else {
+              /* The last bit of softness is only for a machine that is slow with everything else off. */
+              sharp = Math.max(eased < 4 ? 0.75 : 0.65, sharp * 0.8);
+              renderer.setPixelRatio(sharp * picture);
+            }
+            eased++;
           }
-          eased++;
         }
         const mine = settingsRef.current;
         if (settingOf(mine, "picture") !== picture) renderer.setPixelRatio(sharp * (picture = settingOf(mine, "picture")));
@@ -3080,7 +3085,8 @@ function Ride({
           const was = show.phase;
           audio.update({ dt, speed: 0, topSpeed: specRef.current.topSpeedMps, throttle: 0, brake: 0, surface: "road", wheelie: false, airborne: false, paused: false });
           show.step(dt, (host.clientWidth || 1) / (host.clientHeight || 1));
-          renderer.render(show.scene, show.camera);
+          if (finish) finish.draw(show.scene, show.camera, false, 0, 0);
+          else renderer.render(show.scene, show.camera);
           host.dataset.spin = show.phase;
           spinShown = show.phase === "show" ? spinShown + dt : 0;
           if (was === "show" && spinShown > 0.7 && spinShown - dt <= 0.7) setSpin((v) => (v ? { ...v, prize: show.prize } : v));
@@ -5943,7 +5949,7 @@ function Ride({
           {spin ? (
             <JunkResult
               prize={spin.prize}
-              owned={spin.prize !== null && wallet.skins.includes(spin.prize.id)}
+              owned={spin.prize !== null && holds(wallet.skins, spin.prize.id)}
               left={spin.left}
               odds={spin.odds}
               onSkip={() => spinRef.current?.skip()}

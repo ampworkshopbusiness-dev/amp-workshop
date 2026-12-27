@@ -5,7 +5,10 @@ import { LOW_IS_BEST, NO_STATS, STAT_MAX, mergeStats, type RideStats } from "../
 import { chassisList, chassisItem } from "../../src/data/chassis";
 import { copy } from "../../src/data/copy";
 import { DEED_GLYPH } from "../../src/components/ui/DeedWall";
-import { isMythic } from "../../src/config/parts";
+import { TWO_KINDS, holds, isMythic, motorPart, partPrice } from "../../src/config/parts";
+import { allMotors } from "../../src/lib/buildModel";
+import { PRIZES } from "../../src/lib/junk";
+import { motorName } from "../../src/lib/partLabels";
 import { gearScore, gearScoreOf } from "../../src/lib/gear";
 import { withoutLight, type Wallet } from "../../src/lib/wallet";
 import { madeUpRiders, PICS, picOk, THEMES } from "../../src/lib/riders";
@@ -44,6 +47,13 @@ ok(all >= GEAR_BANDS[6] && all < GEAR_BANDS[6] * 1.12, "black gear score takes n
 ok(gearBand(free) === 4, "red gear score takes mythic parts");
 ok(gearScore(walletOf(Object.keys(COIN_SKINS))) === gearScore(walletOf([])), "skins never change gear score");
 ok(gearScore(walletOf(["m-5000", "frame-long"])) > gearScore(walletOf(["m-5000"])) && gearScore(walletOf(["m-5000", "m-3000"])) > gearScore(walletOf(["m-5000"])), "every part collected raises it, a smaller one too");
+/* A motor drop is a hub motor or a mid drive, never a guess, and the ones won before the split still cover both. */
+const both = [...new Set(allMotors.map((m) => m.watts))].filter((w) => new Set(allMotors.filter((m) => m.watts === w).map((m) => m.kind === "mid")).size === 2);
+ok(both.sort((x, y) => x - y).join() === TWO_KINDS.join(), "the sizes that come both ways are the ones that are split");
+const drops = PRIZES.filter((p) => p.kind === "motor");
+ok(drops.every((p) => / W (hub motor|mid drive)$/.test(p.name) && allMotors.filter((m) => motorPart(m) === p.id).every((m) => motorName(m) === p.name)), `${drops.length} motor drops, each named by its kind`);
+ok(Math.abs(PRIZES.reduce((n, p) => n + p.chance, 0) - 100) < 1e-6, "the chances still add up to 100%");
+ok(holds(["m-5000"], "m-5000-hub") && holds(["m-5000"], "m-5000-mid") && !holds(["m-5000-hub"], "m-5000-mid") && partPrice("m-5000-hub") === partPrice("m-5000") && partPrice("m-1200-mid") === undefined, "an old 5,000 W unlock keeps both kinds, a new one is one kind");
 /* Getting better at anything never takes EXP away. */
 const some: RideStats = { ...NO_STATS, topMph: 40, lapS: 120, races: 3, gear: 500 };
 ok((Object.keys(NO_STATS) as (keyof RideStats)[]).every((k) => {

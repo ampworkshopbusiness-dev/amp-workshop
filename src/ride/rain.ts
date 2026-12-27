@@ -5,13 +5,13 @@ type Three = typeof import("three");
 /**
  * Rain for the ride: falling drops, damp ground and puddles that mirror the scene.
  *
- * The mirror is the last finished frame, looked up where the reflected ray lands on screen. That
- * costs a copy every few frames instead of drawing the whole map a second time, so a phone can run it.
+ * The mirror is the last finished frame, looked up where the reflected ray lands on screen. A computer
+ * already has that frame as a texture. A phone copies the screen every few frames.
  * Ground materials opt in with `userData.wet`: 1 is asphalt, lower is dirt or grass.
  */
 export interface Rain {
-  /** Keep the finished picture for the puddles to mirror. Call once it is on the screen. */
-  keep(camera: THREE.Camera): void;
+  /** Keep the finished picture for the puddles to mirror. Call once it is on the screen. `drawn` hands that picture over as a texture, where there is one. */
+  keep(camera: THREE.Camera, drawn?: () => THREE.Texture | null): void;
   set(on: boolean, day: boolean): void;
   /** `covered` is inside a tunnel, where nothing falls. */
   step(dt: number, time: number, covered: boolean): void;
@@ -76,7 +76,8 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
   const wet = { value: 0 };
   const time = { value: 0 };
   const sky = { value: new T.Color(0x0c0a1c) };
-  const shot: { value: THREE.FramebufferTexture | null } = { value: null };
+  const shot: { value: THREE.Texture | null } = { value: null };
+  let copy: THREE.FramebufferTexture | null = null;
   const shotView = { value: new T.Matrix4() };
   /* Soft noise that tiles, worked out once instead of for every pixel of road. */
   const M = 128;
@@ -164,23 +165,28 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
   const shift = mat.uniforms.uShift.value as THREE.Vector3;
   let beat = 0;
   /** Keep the finished picture for the puddles to mirror. */
-  const keep = (cam: THREE.Camera) => {
+  const keep = (cam: THREE.Camera, drawn?: () => THREE.Texture | null) => {
     if (seen) move.copy(cam.position).sub(last);
     last.copy(cam.position);
     seen = true;
     if (!on) return;
+    if (drawn) {
+      if (beat++ % 2 && shot.value) return;
+      shot.value = drawn();
+      shotView.value.copy(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      return;
+    }
     /* Copying the finished picture is the dear part, above all on a phone, so it is done a few times a second.
        The look-up knows where the camera stood when it was taken, so an old one still lines up. */
-    if (beat++ % (opts.small ? 8 : 5) && shot.value) return;
+    if (beat++ % (opts.small ? 8 : 5) && copy) return;
     renderer.getDrawingBufferSize(size);
-    const now = shot.value;
-    if (!now || now.image.width !== size.x || now.image.height !== size.y) {
-      now?.dispose();
-      const next = new T.FramebufferTexture(size.x, size.y);
-      next.minFilter = next.magFilter = T.LinearFilter;
-      shot.value = next;
+    if (!copy || copy.image.width !== size.x || copy.image.height !== size.y) {
+      copy?.dispose();
+      copy = new T.FramebufferTexture(size.x, size.y);
+      copy.minFilter = copy.magFilter = T.LinearFilter;
     }
-    renderer.copyFramebufferToTexture(shot.value!);
+    shot.value = copy;
+    renderer.copyFramebufferToTexture(copy);
     shotView.value.copy(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   };
 
@@ -217,7 +223,7 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
       scene.remove(drops);
       geo.dispose();
       mat.dispose();
-      shot.value?.dispose();
+      copy?.dispose();
       noise.dispose();
     },
   };
