@@ -11,6 +11,7 @@
  * look-ahead. Fog and a camera-following skyline ring keep the distance readable.
  */
 import { createSkyline } from "./city/skyline";
+import { sendDrawn } from "./detail";
 import { AFTER_DARK, SUN } from "./sunlight";
 import type { FelledTree } from "./damage";
 import { createStreetMarks, type Plate, type Word } from "./city/streetMarks";
@@ -1595,11 +1596,17 @@ export function createFreeWorld(
   const SIG_ON = [new T.Color(0xff3b30), new T.Color(0xffb020), new T.Color(0x2ee65a)];
   const SIG_OFF = [new T.Color(0x3a1512), new T.Color(0x3a2c10), new T.Color(0x103a1c)];
   let lastSignalAt = -1;
+  let signalsSay = "";
   /** Only the signals near enough to read are lit and drawn. */
   const SIG_SEEN = high ? 230 : 150;
   const updateSignals = (now: number, px: number, pz: number): void => {
     if (Math.abs(now - lastSignalAt) < 0.05) return;
     lastSignalAt = now;
+    /* Sent again only when a light changes or the bike has moved on. */
+    let says = `${Math.round(px / 12)},${Math.round(pz / 12)}`;
+    for (const j of SIGNAL_JUNCTIONS) says += signalColors(j.ix, j.iz, now).ns[0] + signalColors(j.ix, j.iz, now).ew[0];
+    if (says === signalsSay) return;
+    signalsSay = says;
     let n = 0;
     for (const L of sigLamps) {
       if (Math.abs(L.x - px) > SIG_SEEN || Math.abs(L.z - pz) > SIG_SEEN) continue;
@@ -1610,15 +1617,12 @@ export function createFreeWorld(
       sigLampMesh.setMatrixAt(n++, tmpM.makeTranslation(L.x, L.y, L.z));
     }
     sigLampMesh.count = n;
-    for (const [list, step] of [[sigLampMesh.instanceMatrix, 16], [sigLampMesh.instanceColor!, 3]] as const) {
-      list.clearUpdateRanges();
-      list.addUpdateRange(0, Math.max(1, n) * step);
-      list.needsUpdate = true;
-    }
+    sendDrawn(sigLampMesh);
   };
 
   /* ---------------------------------------------------------------- city content (buildings, landmarks, parks, lots) */
   const winLitMarks: Matrix4[] = [];
+  const lotRoots: THREE.Group[] = [];
   const parkedList: { x: number; z: number; yaw: number; color: number; variant: number }[] = [];
   const shopSignMats = [
     ["CAFE", "#7a2f28"], ["MARKET", "#1f5a45"], ["BOOKS", "#2c4c74"], ["CYCLES", "#3b3f47"],
@@ -2222,6 +2226,7 @@ export function createFreeWorld(
     for (const q of lots.values()) {
       const group = new T.Group();
       staticRoot.add(group);
+      lotRoots.push(group);
       const lot = carKit.fleet(group, q.put.length, false, true);
       lot.begin();
       for (const put of q.put) put(lot);
@@ -2469,6 +2474,32 @@ export function createFreeWorld(
     updateSignals(now, px, pz);
   };
 
+  /** Gold rush reaches the parked cars too: hit one and it is gone, body and all, until the map loads again. */
+  const crushed: { box: { hx: number }; hx: number }[] = [];
+  const smashParked = (x: number, z: number): { x: number; y: number; z: number } | null => {
+    const car = parkedList.find((c) => Math.abs(c.x - x) < 1.6 && Math.abs(c.z - z) < 2.8);
+    if (!car) return null;
+    parkedList.splice(parkedList.indexOf(car), 1);
+    const m = new T.Matrix4();
+    for (const group of lotRoots)
+      for (const im of group.children as THREE.InstancedMesh[])
+        for (let i = 0; i < im.count; i++) {
+          im.getMatrixAt(i, m);
+          if (Math.abs(m.elements[12] - car.x) > 1.25 || Math.abs(m.elements[14] - car.z) > 2.6) continue;
+          im.setMatrixAt(i, m.scale(new T.Vector3(0, 0, 0)));
+          im.instanceMatrix.needsUpdate = true;
+        }
+    const [bx, bz] = [blockIndex(car.x), blockIndex(car.z)];
+    for (const i of [-1, 0, 1])
+      for (const j of [-1, 0, 1])
+        for (const box of blockPlan(bx + i, bz + j).colliders)
+          if (Math.abs(box.x - car.x) < 0.01 && Math.abs(box.z - car.z) < 0.01 && box.hx > 0) {
+            crushed.push({ box, hx: box.hx });
+            box.hx = -99;
+          }
+    return { x: car.x, y: terrainHeight(car.x, car.z), z: car.z };
+  };
+
   const sampleMinimap = (_px: number, _pz: number, _radius: number): MinimapData => minimapCache;
 
   applyDaylight(false);
@@ -2479,7 +2510,7 @@ export function createFreeWorld(
     const m = new T.Matrix4();
     for (const f of forest) {
       let found: Matrix4 | null = null;
-      for (const im of [...f.bark, ...f.leaves])
+      for (const im of [...f.bark, ...f.leaves].flatMap((q) => [q, ...(q.children as THREE.InstancedMesh[])]))
         for (let i = 0; i < im.count; i++) {
           im.getMatrixAt(i, m);
           if (Math.hypot(m.elements[12] - o.x, m.elements[14] - o.z) > 0.12) continue;
@@ -2499,6 +2530,7 @@ export function createFreeWorld(
 
   const dispose = (): void => {
     for (const q of stumps) q.o.h = q.h;
+    for (const q of crushed) q.box.hx = q.hx;
     for (const c of detailChunks.values()) {
       chunksRoot.remove(c.root);
       for (const m of c.meshes) m.dispose();
@@ -2541,6 +2573,7 @@ export function createFreeWorld(
       carKit.setGold(on);
     },
     smash: (id, px, pz) => traffic.smash(id, px, pz),
+    smashParked,
     beam: (id) => traffic.beam(id),
     glows,
     inTunnel,

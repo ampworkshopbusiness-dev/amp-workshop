@@ -739,7 +739,7 @@ function mount(
     endGlow();
     const pieces: THREE.Mesh[] = [];
     bike.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh && !o.name.startsWith("ub_glow") && spotOf(o)?.field === field) pieces.push(o as THREE.Mesh);
+      if ((o as THREE.Mesh).isMesh && spotOf(o)?.field === field) pieces.push(o as THREE.Mesh);
     });
     for (const piece of pieces) {
       const many = piece as THREE.InstancedMesh;

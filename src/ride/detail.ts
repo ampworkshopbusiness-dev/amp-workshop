@@ -57,6 +57,16 @@ export function autoDetail(): "low" | "high" {
 }
 export const isLow = (): boolean => (readDetail() === "auto" ? autoDetail() : readDetail()) === "low";
 
+/** Send only the part of a moving crowd that is drawn: the whole list goes every frame otherwise. */
+export function sendDrawn(mesh: THREE.InstancedMesh): void {
+  for (const [list, step] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]] as const) {
+    if (!list || !mesh.count) continue;
+    list.clearUpdateRanges();
+    list.addUpdateRange(0, mesh.count * step);
+    list.needsUpdate = true;
+  }
+}
+
 /** Past this many meters the grain has faded out and costs next to nothing. */
 const NEAR = 9;
 const FAR = 46;
@@ -103,101 +113,127 @@ function grainTile(T: Three): THREE.CanvasTexture {
   return t;
 }
 
-/** Meters to a side of the squares a map-sized mesh is sorted into. */
-const CELL = 32;
+/** Meters to a side of the tiles a map-sized crowd or mesh is cut into. */
+const TILE = 256;
+/** And of the strips a mesh tile is sorted in, west to east. */
+const STRIP = 32;
+/** Meters from north to south in one piece of a cut mesh. */
+const BAND = 512;
+/** Corners in a mesh before it is worth cutting. Below this an extra draw costs more than the triangles it saves. */
+const WORTH = 24000;
 /** Anything reaching this high still shows on the skyline through the fog. */
 const TALL = 12;
 
-/**
- * Streets and buildings are joined into a few map-sized meshes, which is quick to ask for but draws the
- * whole town every time. This sorts one mesh's triangles by square once, at load. After that only
- * the squares the fog lets through are listed for drawing. Nothing is loaded or thrown away on the way.
- */
-function createReach(T: Three, geo: THREE.BufferGeometry, m: THREE.Matrix4) {
-  const pos = geo.getAttribute("position");
-  const count = geo.index ? geo.index.count : pos.count;
-  const from = geo.index ? Uint32Array.from(geo.index.array as ArrayLike<number>) : Uint32Array.from({ length: count }, (_, k) => k);
-  const cells = new Map<string, { x: number; z: number; list: number[] }>();
-  const always: number[] = [];
-  const v = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
-  for (let k = 0; k < count; k += 3) {
-    for (let c = 0; c < 3; c++) v[c].fromBufferAttribute(pos, from[k + c]).applyMatrix4(m);
-    const x = (v[0].x + v[1].x + v[2].x) / 3;
-    const z = (v[0].z + v[1].z + v[2].z) / 3;
-    const wide = Math.max(...v.map((q) => Math.hypot(q.x - x, q.z - z)));
-    if (wide > CELL || Math.max(v[0].y, v[1].y, v[2].y) > TALL) {
-      always.push(from[k], from[k + 1], from[k + 2]);
-      continue;
-    }
-    const [i, j] = [Math.floor(x / CELL), Math.floor(z / CELL)];
-    const key = `${i},${j}`;
-    let cell = cells.get(key);
-    if (!cell) cells.set(key, (cell = { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, list: [] }));
-    cell.list.push(from[k], from[k + 1], from[k + 2]);
-  }
-  const squares = [...cells.values()].map((c) => ({ ...c, list: Uint32Array.from(c.list) }));
-  const index = new T.BufferAttribute(new Uint32Array(count), 1);
-  index.setUsage(T.DynamicDrawUsage);
-  /* Starts with everything listed, so nothing is ever missing before the first trim. */
-  let full = always.length;
-  (index.array as Uint32Array).set(always);
-  for (const c of squares) {
-    (index.array as Uint32Array).set(c.list, full);
-    full += c.list.length;
-  }
-  geo.setIndex(index);
-  return (x: number, z: number, reach: number): void => {
-    const out = index.array as Uint32Array;
-    let n = always.length;
-    for (const c of squares) {
-      /* The nearest corner of the square decides, and a triangle can hang over its edge. */
-      if (Math.hypot(c.x - x, c.z - z) - CELL * 1.7 > reach) continue;
-      out.set(c.list, n);
-      n += c.list.length;
-    }
-    geo.setDrawRange(0, n);
-    index.clearUpdateRanges();
-    index.addUpdateRange(0, n);
-    index.needsUpdate = true;
-  };
+const sorted = (add: (put: (key: string, item: number) => void) => void): number[][] => {
+  const tiles = new Map<string, number[]>();
+  add((key, item) => {
+    const list = tiles.get(key);
+    if (list) list.push(item);
+    else tiles.set(key, [item]);
+  });
+  return [...tiles.values()];
+};
+const tileOf = (x: number, z: number) => `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`;
+/** Leaves a mesh with nothing of its own out of the picture. What hangs from it still shows. */
+const empty = (mesh: THREE.Mesh) => {
+  mesh.userData.empty = true;
+  mesh.layers.disableAll();
+};
+const dress = <M extends THREE.Mesh>(part: M, from: THREE.Mesh): M => {
+  part.castShadow = from.castShadow;
+  part.receiveShadow = from.receiveShadow;
+  part.renderOrder = from.renderOrder;
+  part.layers.mask = from.layers.mask;
+  Object.assign(part.userData, from.userData);
+  part.matrixAutoUpdate = false;
+  from.add(part);
+  return part;
+};
+
+/** Where each strip of a mesh starts in its list, and the first strip's number. */
+interface Strips {
+  first: number;
+  starts: number[];
 }
 
 /**
- * The same for a crowd: one shape drawn at thousands of places, like trees, road dashes and lamp light.
- * The ones near enough are moved to the front of the list and only those are drawn.
+ * Streets and buildings are joined into a few map-sized meshes, which draws the whole town every time.
+ * This cuts one into bands from north to south at load, each sorted from west to east. Bands out of
+ * view are skipped, and of the rest only the strips the fog lets through are drawn. Every list goes
+ * to the graphics card once: sending them again during a ride makes the card wait, which is felt as a
+ * stutter every few meters. The tall and the very wide pieces stay in the mesh itself.
  */
-export function createCrowdReach(mesh: THREE.InstancedMesh) {
-  const places = mesh.instanceMatrix.array as Float32Array;
-  const inks = mesh.instanceColor?.array as Float32Array | undefined;
-  const all = mesh.count;
-  const keptPlaces = places.slice();
-  const keptInks = inks?.slice();
-  const near = ((mesh.material as THREE.Material).userData.near as number | undefined) ?? Infinity;
-  const ball = mesh.geometry.boundingSphere!;
-  const size = ball.center.length() + ball.radius;
-  const wide = Float32Array.from({ length: all }, (_, i) => size * Math.max(...[0, 4, 8].map((c) => Math.hypot(...places.subarray(i * 16 + c, i * 16 + c + 3)))));
-  /** Which one is drawn at each place in the list. */
-  const order = Uint32Array.from({ length: all }, (_, i) => i);
-  let shown = all;
-  return (x: number, z: number, reach: number): void => {
-    /* A tree knocked down since last time was changed in the list, so that is kept first. */
-    for (let n = 0; n < shown; n++) keptPlaces.set(places.subarray(n * 16, n * 16 + 16), order[n] * 16);
-    const far = Math.min(reach, near + 45);
-    shown = 0;
-    for (let i = 0; i < all; i++) {
-      if (Math.hypot(keptPlaces[i * 16 + 12] - x, keptPlaces[i * 16 + 14] - z) - wide[i] > far) continue;
-      places.set(keptPlaces.subarray(i * 16, i * 16 + 16), shown * 16);
-      if (inks && keptInks) inks.set(keptInks.subarray(i * 3, i * 3 + 3), shown * 3);
-      order[shown++] = i;
+function cutMesh(T: Three, mesh: THREE.Mesh): { part: THREE.Mesh; strips: Strips }[] {
+  const geo = mesh.geometry;
+  const pos = geo.getAttribute("position");
+  const count = geo.index ? geo.index.count : pos.count;
+  const from = geo.index ? Uint32Array.from(geo.index.array as ArrayLike<number>) : Uint32Array.from({ length: count }, (_, k) => k);
+  const always: number[] = [];
+  const strip = new Int16Array(count / 3);
+  const v = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
+  const tiles = sorted((put) => {
+    for (let k = 0; k < count; k += 3) {
+      for (let c = 0; c < 3; c++) v[c].fromBufferAttribute(pos, from[k + c]).applyMatrix4(mesh.matrixWorld);
+      const x = (v[0].x + v[1].x + v[2].x) / 3;
+      const z = (v[0].z + v[1].z + v[2].z) / 3;
+      const wide = Math.max(...v.map((q) => Math.hypot(q.x - x, q.z - z)));
+      if (wide > STRIP || Math.max(v[0].y, v[1].y, v[2].y) > TALL) always.push(from[k], from[k + 1], from[k + 2]);
+      else (put(String(Math.floor(z / BAND)), k), (strip[k / 3] = Math.floor(x / STRIP)));
     }
-    mesh.count = shown;
-    for (const [list, step] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]] as const) {
-      if (!list) continue;
-      list.clearUpdateRanges();
-      list.addUpdateRange(0, Math.max(1, shown) * step);
-      list.needsUpdate = true;
+  });
+  /* Mostly towers: the rest is too little to be worth more draws. */
+  if (count - always.length < WORTH) return [];
+  const parts = tiles.map((list) => {
+    const part = new T.BufferGeometry();
+    for (const [name, a] of Object.entries(geo.attributes)) part.setAttribute(name, a);
+    list.sort((a, b) => strip[a / 3] - strip[b / 3]);
+    const first = strip[list[0] / 3];
+    const starts: number[] = [];
+    list.forEach((k, n) => {
+      while (starts.length <= strip[k / 3] - first) starts.push(n * 3);
+    });
+    starts.push(list.length * 3);
+    const index = new Uint32Array(list.length * 3);
+    list.forEach((k, n) => index.set(from.subarray(k, k + 3), n * 3));
+    part.setIndex(new T.BufferAttribute(index, 1));
+    const box = new T.Box3();
+    for (const i of index) box.expandByPoint(v[0].fromBufferAttribute(pos, i));
+    part.boundingBox = box;
+    part.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    return { part: dress(new T.Mesh(part, mesh.material), mesh), strips: { first, starts } };
+  });
+  geo.setIndex(new T.BufferAttribute(Uint32Array.from(always), 1));
+  if (!always.length) empty(mesh);
+  return parts;
+}
+
+/** The same for a crowd: one shape drawn at thousands of places, like trees, road dashes and lamp light. */
+export function cutCrowd(T: Three, mesh: THREE.InstancedMesh, key = tileOf): THREE.InstancedMesh[] {
+  const m = new T.Matrix4();
+  const c = new T.Color();
+  const tiles = sorted((put) => {
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m);
+      put(key(m.elements[12], m.elements[14]), i);
     }
-  };
+  });
+  const parts = tiles.map((list) => {
+    const part = new T.InstancedMesh(mesh.geometry, mesh.material, list.length);
+    list.forEach((i, n) => {
+      mesh.getMatrixAt(i, m);
+      part.setMatrixAt(n, m);
+      if (!mesh.instanceColor) return;
+      mesh.getColorAt(i, c);
+      part.setColorAt(n, c);
+    });
+    part.computeBoundingSphere();
+    return dress(part, mesh);
+  });
+  /* Nothing is left in it to draw, but its tiles hang from it. */
+  mesh.count = 0;
+  empty(mesh);
+  mesh.addEventListener("dispose", () => parts.forEach((q) => q.dispose()));
+  return parts;
 }
 
 type Drawn = THREE.Mesh & { isInstancedMesh?: boolean; instanceMatrix?: THREE.InstancedBufferAttribute; boundingSphere?: THREE.Sphere | null; computeBoundingSphere?: () => void };
@@ -215,12 +251,9 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
   /** Everything that can take the grain, for when it is switched on in the middle of a ride. */
   const rough = new Set<THREE.Material>();
   const grained = new WeakSet<THREE.Material>();
-  const sorted = new WeakSet<THREE.BufferGeometry>();
+  const cut = new WeakSet<THREE.BufferGeometry>();
   const looked = new WeakSet<object>();
-  let still: { mesh: Drawn; x: number; y: number; z: number; r: number; on: boolean }[] = [];
-  const wide: ((x: number, z: number, reach: number) => void)[] = [];
-  let due: typeof wide = [];
-  const doneAt = { x: Infinity, z: Infinity, reach: 0 };
+  let still: { mesh: Drawn; x: number; y: number; z: number; r: number; on: boolean; most: number; strips?: Strips }[] = [];
   /** How far the fog lets anyone see. */
   const sight = () => (scene.fog && "far" in scene.fog ? (scene.fog as THREE.Fog).far + 12 : Infinity);
   /** Smaller than this share of its distance and nobody misses it. */
@@ -260,6 +293,15 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
     m.needsUpdate = true;
   };
 
+  /** Tiles go when the fog has closed over them, or past the distance their material asks for. */
+  const watch = (mesh: THREE.Mesh, strips?: Strips) => {
+    const ball = ((mesh as THREE.InstancedMesh).isInstancedMesh ? (mesh as THREE.InstancedMesh).boundingSphere : mesh.geometry.boundingSphere)!;
+    mesh.updateWorldMatrix(true, false);
+    const at = ball.center.clone().applyMatrix4(mesh.matrixWorld);
+    const most = ((mesh.material as THREE.Material).userData.near as number | undefined) ?? 1e5;
+    still.push({ mesh: mesh as Drawn, x: at.x, y: at.y, z: at.z, r: ball.radius * mesh.matrixWorld.getMaxScaleOnAxis(), on: true, most, strips });
+  };
+
   /** Look over whatever has been added since last time. Anything that moves is left alone. */
   const scan = (skip: (o: THREE.Object3D) => boolean): void => {
     still = still.filter((s) => {
@@ -285,19 +327,19 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
           const r = ball.radius * mesh.matrixWorld.getMaxScaleOnAxis();
           /* Big things that stand still get the grain. Small ones may be signs, cars or a bike. */
           if ((plain || lambert) && r > 14 && !(mat as THREE.Material).transparent && !(mat as THREE.Material).userData.noGrain) grain(mat as THREE.Material);
-          if (!mesh.isInstancedMesh && r > 200 && (plain || lambert || (mat as THREE.MeshBasicMaterial).isMeshBasicMaterial) && (mat as THREE.MeshLambertMaterial).fog && !mesh.geometry.groups.length && Number.isFinite(sight()) && mesh.geometry.drawRange.count === Infinity && !sorted.has(mesh.geometry)) {
-            sorted.add(mesh.geometry);
-            wide.push(createReach(T, mesh.geometry, mesh.matrixWorld));
-            doneAt.x = Infinity;
+          if (!mesh.isInstancedMesh && r > 200 && (plain || lambert || (mat as THREE.MeshBasicMaterial).isMeshBasicMaterial) && (mat as THREE.MeshLambertMaterial).fog && !mesh.geometry.groups.length && Number.isFinite(sight()) && mesh.geometry.drawRange.count === Infinity && !cut.has(mesh.geometry) && (mesh.geometry.index ?? mesh.geometry.attributes.position).count > WORTH) {
+            cut.add(mesh.geometry);
+            for (const { part, strips } of cutMesh(T, mesh)) looked.add(part), watch(part, strips);
           }
           /* What one object of a crowd measures decides, not how far the crowd spreads. */
           if (mesh.isInstancedMesh && !mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
           const crowd = mesh as unknown as THREE.InstancedMesh;
           if (mesh.isInstancedMesh && r > 200 && crowd.count > 40 && !Array.isArray(mat) && (mat as THREE.MeshBasicMaterial).fog && Number.isFinite(sight()) && !(mat as THREE.ShaderMaterial).isShaderMaterial) {
-            wide.push(createCrowdReach(crowd));
-            doneAt.x = Infinity;
-          }
-          if (Number.isFinite(r)) still.push({ mesh, x: at.x, y: at.y, z: at.z, r, on: true });
+            for (const part of cutCrowd(T, crowd)) looked.add(part), watch(part);
+          } else if (Number.isFinite(r) && !mesh.userData.empty) still.push({ mesh, x: at.x, y: at.y, z: at.z, r, on: true, most: Infinity });
+        } else if (!moving && mesh.isInstancedMesh && mesh.parent?.name === "ranges") {
+          /* The far mountains stand in a ring around the rider, so most of their trees are out of view. */
+          for (const part of cutCrowd(T, mesh as unknown as THREE.InstancedMesh, (x, z) => String(Math.floor((Math.atan2(z, x) / Math.PI) * 4)))) looked.add(part);
         }
       }
       for (const c of o.children) walk(c);
@@ -316,23 +358,21 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
       tile = grainTile(T);
       for (const m of rough) grain(m);
     },
-    /** Call every frame: relists a few meshes at a time once the bike has moved on. `all` does the lot. */
-    reach(x: number, z: number, all = false): void {
-      const far = sight();
-      if (Math.hypot(x - doneAt.x, z - doneAt.z) > 20 || far !== doneAt.reach) {
-        Object.assign(doneAt, { x, z, reach: far });
-        due = [...wide];
-      }
-      /* 20 meters of moving and a second or so of waiting are inside this margin. */
-      for (const list of due.splice(0, all ? due.length : 6)) list(x, z, far + 45);
-    },
     /** Leave out what is too small to see from here. Layers are used so nobody else's `visible` is touched. */
     trim(eye: THREE.Vector3): void {
+      const fog = sight();
       for (const s of still) {
         const far = Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z) - s.r;
         const size = s.mesh.isInstancedMesh ? Math.min(s.r, s.mesh.geometry.boundingSphere!.radius) : s.r;
         /* Comes back a little earlier than it goes, so nothing flickers at the edge. */
-        const on = far <= 0 || size / far > least * (s.on ? 0.88 : 1);
+        const on = far <= 0 || (size / far > least * (s.on ? 0.88 : 1) && (s.most === Infinity || far < Math.min(s.most, fog) + 25));
+        if (on && s.strips) {
+          const { first, starts } = s.strips;
+          const last = starts.length - 1;
+          const strip = (x: number) => Math.min(last, Math.max(0, Math.floor(x / STRIP) - first));
+          const [a, b] = Number.isFinite(fog) ? [strip(eye.x - fog - 60), strip(eye.x + fog + 60 + STRIP)] : [0, last];
+          s.mesh.geometry.setDrawRange(starts[a], starts[b] - starts[a]);
+        }
         if (on === s.on) continue;
         s.on = on;
         if (on) s.mesh.layers.enable(0);

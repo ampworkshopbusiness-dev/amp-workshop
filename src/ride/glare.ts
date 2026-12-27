@@ -52,7 +52,6 @@ export function createGlare(T: Three, scene: THREE.Scene, bike: THREE.Object3D, 
     { at: [0.42, 1.06, -0.22], along: [0, 0, 1], size: 0.3 },
     { at: [0.56, 0.62, 0.09], along: [-0.42, 0.9, 0], size: 0.3 },
     { at: [-0.08, 0.34, 0.12], along: [0.5, 0.1, 0.86], size: 0.26 },
-    { at: [-0.63, 0.33, 0.08], along: [0, 0, 1], size: 0.28 },
   ];
   const glints = METAL.map((m) => ({ ...m, sprite: flare(0xffffff) }));
 

@@ -1,45 +1,31 @@
 import * as T from "three";
-import { createCrowdReach } from "../../src/ride/detail";
+import { cutCrowd } from "../../src/ride/detail";
 
-/** Only the near part of a crowd is drawn, and what was changed while drawn stays changed. */
+/** A crowd cut into tiles still has every one in its place and color, and is sent once. */
 let bad = 0;
 const ok = (pass: boolean, what: string) => {
   if (!pass) bad++;
   console.log(`${pass ? "ok  " : "FAIL"} ${what}`);
 };
-const geo = new T.BoxGeometry();
-geo.computeBoundingSphere();
 const N = 400;
-const mesh = new T.InstancedMesh(geo, new T.MeshBasicMaterial(), N);
+const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), N);
 const m = new T.Matrix4();
+const c = new T.Color();
 for (let i = 0; i < N; i++) {
-  mesh.setMatrixAt(i, m.makeTranslation(i * 5, 0, 0));
+  mesh.setMatrixAt(i, m.makeTranslation(i * 5 - 700, 0, (i % 7) * 60));
   mesh.setColorAt(i, new T.Color(i / N, 0, 0));
 }
-const list = createCrowdReach(mesh);
-const drawn = () =>
-  Array.from({ length: mesh.count }, (_, n) => {
-    mesh.getMatrixAt(n, m);
-    const c = new T.Color();
-    mesh.getColorAt(n, c);
-    return { x: m.elements[12], flat: m.elements[0] === 0, red: c.r };
-  });
-const right = (x: number, reach: number) => {
-  const got = drawn();
-  const want = Array.from({ length: N }, (_, i) => i * 5).filter((v) => Math.abs(v - x) < reach);
-  return want.every((v) => got.some((g) => g.x === v)) && got.every((g) => Math.abs(g.x - x) < reach + 2 && Math.abs(g.red - g.x / 5 / N) < 1e-5);
-};
-list(0, 0, 200);
-ok(mesh.count < 50 && right(0, 200), `${mesh.count} of ${N} drawn at one end, in their own colors`);
-/* Knock the one at 100 down, the way the city does it. */
-const at = drawn().findIndex((g) => g.x === 100);
-mesh.getMatrixAt(at, m);
-mesh.setMatrixAt(at, m.scale(new T.Vector3(0, 0, 0)));
-list(1500, 0, 200);
-ok(right(1500, 200), "the other end is drawn after riding there");
-list(0, 0, 200);
-ok(right(0, 200) && drawn().filter((g) => g.flat).map((g) => g.x).join() === "100", "back again, only the tree that was knocked down is gone");
-list(0, 0, 1e6);
-ok(mesh.count === N, "with no fog everything is drawn");
+const parts = cutCrowd(T, mesh);
+const all = parts.flatMap((p) =>
+  Array.from({ length: p.count }, (_, n) => {
+    p.getMatrixAt(n, m);
+    p.getColorAt(n, c);
+    return { x: m.elements[12], red: c.r, inside: p.boundingSphere!.distanceToPoint(new T.Vector3().setFromMatrixPosition(m)) <= 0 };
+  }),
+);
+ok(all.length === N && new Set(all.map((a) => a.x)).size === N, `${N} in ${parts.length} tiles, none lost or doubled`);
+ok(all.every((a) => Math.abs(a.red - (a.x + 700) / 5 / N) < 1e-5), "each kept its own color");
+ok(all.every((a) => a.inside), "each tile knows how far it reaches, so none vanishes early");
+ok(mesh.count === 0 && parts.every((p) => p.parent === mesh && p.instanceMatrix.usage === T.StaticDrawUsage), "nothing is drawn twice, and tiles are sent once");
 console.log(bad ? `CROWD CHECK: ${bad} failed` : "CROWD CHECK OK");
 if (bad) process.exit(1);

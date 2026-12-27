@@ -1,4 +1,5 @@
 import { dent } from "../damage";
+import { sendDrawn } from "../detail";
 import type * as THREE from "three";
 import { AFTER_DARK } from "../sunlight";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -511,12 +512,14 @@ export function createCarKit(
     for (const h of halos) h.visible = true;
   };
 
+  /** Paint of the cars that have been hit: each has its own. */
+  const skins = new Set<THREE.MeshStandardMaterial>();
   const setGold = (on: boolean) => {
-    for (const m of [paintMat, trimMat, wheelMat]) {
+    for (const m of [paintMat, trimMat, wheelMat, ...skins]) {
       m.emissive.setHex(on ? 0xd98200 : 0x000000);
-      m.emissiveIntensity = on ? (m === paintMat ? 0.75 : 0.4) : 1;
+      m.emissiveIntensity = on ? (m === trimMat || m === wheelMat ? 0.4 : 0.75) : 1;
     }
-    paintMat.metalness = on ? 0.7 : 0.25;
+    for (const m of [paintMat, ...skins]) m.metalness = on ? 0.7 : 0.25;
   };
 
   const fleet = (parent: THREE.Object3D, max: number, lit: boolean, still = false): CarFleet => {
@@ -605,9 +608,12 @@ export function createCarKit(
       },
       end() {
         for (const m of all) {
+          if (!still) {
+            sendDrawn(m);
+            continue;
+          }
           m.instanceMatrix.needsUpdate = true;
           if (m.instanceColor) m.instanceColor.needsUpdate = true;
-          if (!still) continue;
           if (!m.count) m.removeFromParent();
           else m.computeBoundingSphere();
           m.frustumCulled = true;
@@ -619,6 +625,7 @@ export function createCarKit(
     const body = new T.Group();
     const skin = paintMat.clone();
     skin.color.multiply(paint);
+    skins.add(skin);
     const shapes = [dent(T, geo[variant].paint, at, dir, depth), dent(T, geo[variant].trim, at, dir, depth)];
     body.add(new T.Mesh(shapes[0], skin), new T.Mesh(shapes[1], trimMat));
     return {
@@ -626,6 +633,7 @@ export function createCarKit(
       dispose() {
         body.removeFromParent();
         skin.dispose();
+        skins.delete(skin);
         for (const g of shapes) g.dispose();
       },
     };
