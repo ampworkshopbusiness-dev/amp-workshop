@@ -67,7 +67,7 @@ function Doors() {
           <h2 className="t-h2">{d.rideTitle}</h2>
           <p>{d.rideBody}</p>
         </header>
-        <MapBanner live={saved.choices} hold={riding !== null} onRide={(id, how) => setRiding({ choices: saved.choices, map: id, how })} />
+        <MapBanner hold={riding !== null} onRide={(id, how) => setRiding({ choices: saved.choices, map: id, how })} />
         {slots.length ? (
           <ul aria-label={d.savedTitle}>
             {slots.map((s) => (
