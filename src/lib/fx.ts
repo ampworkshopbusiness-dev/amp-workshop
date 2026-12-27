@@ -14,6 +14,7 @@
  * then. Trying to play before that returns quietly instead of throwing, which is what a
  * reader who never taps anything should get: no console noise, no half-started context.
  */
+import { isAway, onAway } from "./away";
 import { DEFAULTS, getPrefs, subscribe, type Prefs } from "./prefs";
 
 export type SoundName =
@@ -208,6 +209,11 @@ if (typeof window !== "undefined") {
     prefs = p;
     if (master) master.gain.value = p.volume * MASTER_CEILING;
   });
+  onAway(() => {
+    if (!ctx) return;
+    if (isAway()) void ctx.suspend().catch(() => {});
+    else if (unlocked) void ctx.resume().catch(() => {});
+  });
 }
 
 function ensureCtx(): AudioContext | null {
@@ -290,7 +296,7 @@ export function fx(name: SoundName): void {
     }
   }
 
-  if (!prefs.sound) return;
+  if (!prefs.sound || isAway()) return;
   const c = ensureCtx();
   if (!c || (!unlocked && c.state !== "running")) return;
   if (c.state === "suspended") void c.resume();

@@ -3,60 +3,34 @@ import { SEA_GLSL } from "./ocean";
 
 type Three = typeof import("three");
 
-/** Metres between one wave and the next, how fast they come in, and how high the big ones stand. */
-const SPACING = 34;
-const PACE = 7.2;
-const TALL = 5.6;
 const LEVEL = -3.05;
-/** The crest sits here in each wave, 0 at its foot to 1 at the next one's. */
-const CREST = 0.42;
+/** Seconds between one small wash up the sand and the next. */
+const WASH = 7;
 
-const fract = (v: number) => v - Math.floor(v);
-const smooth = (a: number, b: number, v: number) => {
-  const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
-/* The same few lines as the shader below, so spray flies from where the water really is. */
-const bend = (z: number) => 0.34 * Math.sin(z * 0.0131) + 0.16 * Math.sin(z * 0.031 + 1.7);
-const sizeOf = (k: number, z: number) => (0.5 + 0.5 * fract(Math.sin(k * 12.9898) * 43758.5453)) * (0.72 + 0.28 * Math.sin(z * 0.021 + k * 2.3));
-const shoal = (d: number) => (0.3 + 0.7 * smooth(170, 48, d)) * smooth(316, 220, d) * (0.1 + 0.9 * smooth(3, 34, d));
-
+/* Three long, low swells crossing at different speeds. Nothing breaks: the water just breathes. */
 const GLSL = /* glsl */ `
 uniform float uTime;
-varying float vFoam; varying float vLift; varying vec2 vSea;
-float seaSize(float k, float z){ return (0.5 + 0.5 * fract(sin(k * 12.9898) * 43758.5453)) * (0.72 + 0.28 * sin(z * 0.021 + k * 2.3)); }
-vec3 seaAt(vec2 at, out float foam, out float lift){
-  float d = at.x;
-  float p = (d + uTime * ${PACE.toFixed(2)}) / ${SPACING.toFixed(1)} + 0.34 * sin(at.y * 0.0131) + 0.16 * sin(at.y * 0.031 + 1.7);
-  float k = floor(p); float f = fract(p);
-  float big = seaSize(k, at.y);
-  float env = (1.0 - smoothstep(220.0, 316.0, d)) * (0.3 + 0.7 * (1.0 - smoothstep(48.0, 170.0, d))) * (0.1 + 0.9 * smoothstep(3.0, 34.0, d));
-  /* A steep face toward the beach and a long back behind it. */
-  float s = smoothstep(0.2, ${CREST.toFixed(2)}, f) * pow(1.0 - smoothstep(${CREST.toFixed(2)}, 1.0, f), 1.5);
-  float h = ${TALL.toFixed(1)} * big * env * s;
-  float breaking = (1.0 - smoothstep(38.0, 88.0 - 30.0 * big, d)) * smoothstep(0.35, 0.6, big);
-  lift = h / ${TALL.toFixed(1)};
-  foam = breaking * smoothstep(0.2, 0.34, f) * (1.0 - smoothstep(0.44, 0.92, f)) + 0.8 * (1.0 - smoothstep(4.0, 30.0, d));
-  /* The top of a breaking wave throws itself forward over its own face. */
-  float curl = breaking * pow(s, 3.0) * 3.4 * big;
-  float swash = 0.42 * (1.0 - smoothstep(0.0, 34.0, d)) * (0.5 + 0.5 * sin(uTime * ${((PACE / SPACING) * Math.PI * 2).toFixed(3)} + at.y * 0.03));
-  float chop = 0.1 * sin(at.x * 0.9 + uTime * 1.7 + at.y * 0.35) + 0.08 * sin(at.y * 0.8 - uTime * 1.3 + at.x * 0.2);
-  return vec3(at.x - curl, h + swash + chop, at.y);
+varying float vEdge; varying float vLift; varying vec2 vSea;
+float seaUp(vec2 at){
+  float h = 0.26 * sin(at.x * 0.115 + at.y * 0.021 + uTime * 0.62)
+          + 0.17 * sin(at.x * 0.052 - at.y * 0.083 + uTime * 0.47 + 1.3)
+          + 0.07 * sin(at.x * 0.31 + at.y * 0.23 - uTime * 0.95);
+  float wash = 0.2 * sin(uTime * ${((Math.PI * 2) / WASH).toFixed(3)} + at.y * 0.017) * (1.0 - smoothstep(0.0, 26.0, at.x));
+  return h * (0.25 + 0.75 * smoothstep(2.0, 40.0, at.x)) * (1.0 - smoothstep(230.0, 316.0, at.x)) + wash;
 }
 `;
 
 /**
- * Surf rolling onto the beach beside the strip. The water is one sheet that follows the bike; the
- * waves belong to the coast, not to the sheet, so they stay put as it goes by. Spray blows off the
- * crests, and every wave that meets a sea stack goes up in a plume.
+ * The calm water beside the strip. One sheet that follows the bike; the swell belongs to the coast,
+ * not to the sheet, so it stays put as the bike goes by. A thin line of foam slides up the sand and back.
  */
-export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; foam: THREE.Texture; stacks: { x: number; z: number; r: number; h: number }[]; small: boolean; sea: Record<string, THREE.IUniform> }) {
+export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; foam: THREE.Texture; small: boolean; sea: Record<string, THREE.IUniform> }) {
   const cols: number[] = [];
-  for (let d = -5, step = o.small ? 2.4 : 1.5; d < 330; d += step) {
+  for (let d = -5, step = o.small ? 4 : 2.6; d < 330; d += step) {
     cols.push(d);
-    if (d > 108) step *= 1.12;
+    if (d > 60) step *= 1.1;
   }
-  const [near, far, gap] = [170, 820, o.small ? 10 : 6.5];
+  const [near, far, gap] = [170, 820, o.small ? 14 : 9];
   const rows = Math.round((near + far) / gap);
   const pos = new Float32Array(cols.length * (rows + 1) * 3);
   const idx: number[] = [];
@@ -70,28 +44,24 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
     });
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.BufferAttribute(pos, 3));
-  geo.setAttribute("normal", new T.BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   geo.setIndex(idx);
-  const [uTime, uAt, uGlow] = [{ value: 0 }, { value: 0 }, { value: 1 }];
+  const [uTime, uAt] = [{ value: 0 }, { value: 0 }];
   const mat = new T.ShaderMaterial({
-    uniforms: { ...o.sea, uTime, uAt, uGlow, uFoam: { value: o.foam } },
+    uniforms: { ...o.sea, uTime, uAt, uFoam: { value: o.foam } },
     vertexShader: `uniform float uAt; varying vec3 vAt, vN; ${GLSL}
       void main(){
-        vec2 seaP = vec2(position.x, position.z + uAt); float f0; float l0; float f1; float l1;
-        vec3 sea = seaAt(seaP, f0, l0); vec3 seaX = seaAt(seaP + vec2(0.7, 0.0), f1, l1); vec3 seaZ = seaAt(seaP + vec2(0.0, 2.0), f1, l1);
-        vN = normalize(cross(seaZ - sea, seaX - sea)); if (vN.y < 0.0) vN = -vN;
-        vFoam = f0; vLift = l0; vSea = seaP + vec2(uTime * ${PACE.toFixed(2)}, 0.0);
-        vec4 w = modelMatrix * vec4(sea.x, sea.y, position.z, 1.0); vAt = w.xyz;
+        vec2 p = vec2(position.x, position.z + uAt);
+        float h = seaUp(p);
+        vN = normalize(vec3((h - seaUp(p + vec2(1.5, 0.0))) / 1.5, 1.0, (h - seaUp(p + vec2(0.0, 1.5))) / 1.5));
+        vLift = h; vEdge = p.x; vSea = p;
+        vec4 w = modelMatrix * vec4(position.x, h, position.z, 1.0); vAt = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
-    fragmentShader: `uniform sampler2D uFoam; uniform float uGlow; varying float vFoam; varying float vLift; varying vec2 vSea; varying vec3 vAt, vN; ${SEA_GLSL}
+    fragmentShader: `uniform sampler2D uFoam; uniform float uTime; varying float vEdge; varying float vLift; varying vec2 vSea; varying vec3 vAt, vN; ${SEA_GLSL}
       void main(){
-        float lace = texture2D(uFoam, vSea * vec2(0.11, 0.075)).a * 0.6 + texture2D(uFoam, vSea.yx * vec2(0.031, 0.043)).a * 0.7;
-        float white = clamp(smoothstep(0.95 - vFoam, 1.35 - vFoam, lace + vFoam * 0.42), 0.0, 1.0);
-        vec3 c = seaColor(vAt, normalize(vN), white * 0.94, vLift);
-        /* Sun coming through the thin top of a wave. */
-        c += uGlow * (1.0 - white) * vec3(0.02, 0.2, 0.17) * smoothstep(0.34, 0.85, vLift);
-        gl_FragColor = vec4(c, 1.0);
+        float lace = texture2D(uFoam, vSea * vec2(0.09, 0.05) + vec2(uTime * 0.012, 0.0)).a * 0.6 + texture2D(uFoam, vSea.yx * vec2(0.031, 0.043)).a * 0.6;
+        float line = (1.0 - smoothstep(3.0, 13.0, vEdge)) * smoothstep(0.45, 1.0, lace);
+        gl_FragColor = vec4(seaColor(vAt, normalize(vN), line * 0.6, vLift * 0.35), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -101,120 +71,24 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
   mesh.userData.noShade = true;
   mesh.position.set(o.shore, LEVEL, 0);
   root.add(mesh);
-
-  /* ---- spray */
-  const N = o.small ? 170 : 420;
-  const [at, tone] = [new Float32Array(N * 3).fill(-999), new Float32Array(N * 4)];
-  const bits = Array.from({ length: N }, () => ({ vx: 0, vy: 0, vz: 0, life: 0, max: 1 }));
-  const mist = new T.BufferGeometry();
-  mist.setAttribute("position", new T.BufferAttribute(at, 3));
-  mist.setAttribute("color", new T.BufferAttribute(tone, 4));
-  const dot = document.createElement("canvas");
-  dot.width = dot.height = 32;
-  const g = dot.getContext("2d");
-  if (g) {
-    const grd = g.createRadialGradient(16, 16, 1, 16, 16, 15);
-    grd.addColorStop(0, "rgba(255,255,255,.9)");
-    grd.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 32, 32);
-  }
-  const dotTex = new T.CanvasTexture(dot);
-  const mistMat = new T.PointsMaterial({ map: dotTex, size: 3.4, vertexColors: true, transparent: true, depthWrite: false });
-  const points = new T.Points(mist, mistMat);
-  points.frustumCulled = false;
-  points.renderOrder = 2;
-  root.add(points);
-  let next = 0;
-  const throwUp = (x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number) => {
-    Object.assign(bits[next], { vx, vy, vz, life, max: life });
-    at.set([x, y, z], next * 3);
-    next = (next + 1) % N;
-  };
-  const met = o.stacks.map(() => -1);
-  let last = 0;
-  let roar = 0;
-  let owed = 0;
-
+  let now = 0;
   return {
-    mesh,
     /** How far out it goes. */
     wide: cols[cols.length - 1] - 3,
     /** Its two ends beside a rider at `z`. */
     span: (z: number): [number, number] => [Math.round(z / gap) * gap + near - 4, Math.round(z / gap) * gap - rows * gap + near + 4],
-    /** How loud the surf is beside the bike right now, 0 to 1. */
-    roar: () => roar,
-    set(day: boolean, rain: boolean) {
-      mistMat.color.setHex(day ? 0xffffff : 0x55657c);
-      uGlow.value = day ? (rain ? 0.3 : 1) : 0.05;
-    },
-    step(z: number, now: number) {
-      const dt = Math.min(0.1, Math.max(0, now - last));
-      last = now;
-      uTime.value = now;
+    /** How loud the water is beside the bike, 0 to 1: a soft wash that comes and goes. */
+    roar: () => 0.16 + 0.12 * Math.sin((now * Math.PI * 2) / WASH),
+    step(z: number, t: number) {
+      now = t;
+      uTime.value = t;
       const snap = Math.round(z / gap) * gap;
       uAt.value = snap;
       mesh.position.z = snap;
-      const travel = now * PACE;
-      /** How far out the crest of wave `k` is, level with `zz`. */
-      const crestAt = (k: number, zz: number) => (k + CREST - bend(zz)) * SPACING - travel;
-      const first = Math.ceil((travel + 30) / SPACING - CREST + bend(z));
-
-      owed = Math.min(12, owed + dt * (o.small ? 45 : 130));
-      for (; owed >= 1; owed--) {
-        const zz = z + 40 - Math.random() * 260;
-        const k = first + Math.floor(Math.random() * 3);
-        const d = crestAt(k, zz);
-        const big = sizeOf(k, zz);
-        if (d < 16 || d > 76 - 20 * big || big < 0.45) continue;
-        const h = TALL * big * shoal(d);
-        /* The wind off the land lifts it back over the wave. */
-        throwUp(o.shore + d - 3 * big, LEVEL + h * 0.95, zz, -2 + Math.random() * 6, 1.6 + Math.random() * 4 * big, (Math.random() - 0.5) * 2, 0.7 + Math.random() * 0.6);
-      }
-      o.stacks.forEach((s, i) => {
-        if (s.z > z + 60 || s.z < z - 420) return;
-        const d = s.x + s.r * 0.6 - o.shore;
-        const k = Math.floor((d + travel) / SPACING + bend(s.z) - CREST);
-        if (met[i] === k) return;
-        const fresh = met[i] >= 0;
-        met[i] = k;
-        const big = sizeOf(k + 1, s.z) * shoal(d);
-        if (!fresh || big < 0.2) return;
-        for (let n = 0; n < (o.small ? 16 : 38); n++) {
-          const a = (Math.random() - 0.5) * 2.4;
-          const up = (7 + Math.random() * 8.5) * (0.55 + big * 0.7);
-          throwUp(s.x + s.r * 0.9 * Math.cos(a), LEVEL + 1.4, s.z + s.r * 1.1 * Math.sin(a), 1 + Math.random() * 3 * Math.cos(a), up, Math.sin(a) * (2 + Math.random() * 3), 1.1 + Math.random() * 0.8);
-        }
-      });
-      bits.forEach((b, i) => {
-        if (b.life <= 0) return;
-        b.life -= dt;
-        b.vy -= 9.8 * dt;
-        b.vx *= 1 - 0.6 * dt;
-        at[i * 3] += b.vx * dt;
-        at[i * 3 + 1] += b.vy * dt;
-        at[i * 3 + 2] += b.vz * dt;
-        const k = Math.max(0, b.life / b.max);
-        tone.set([1, 1, 1, Math.min(1, (1 - k) * 8) * k * 0.62], i * 4);
-        if (b.life <= 0) at[i * 3 + 1] = -999;
-      });
-      mist.attributes.position.needsUpdate = true;
-      mist.attributes.color.needsUpdate = true;
-
-      /* Loudest as a big one comes down. */
-      let loud = 0;
-      for (let k = first - 1; k < first + 2; k++) {
-        const d = crestAt(k, z);
-        loud = Math.max(loud, sizeOf(k, z) * smooth(80, 34, d) * smooth(2, 24, d));
-      }
-      roar += (0.25 + 0.75 * loud - roar) * Math.min(1, dt * 2.4);
     },
     dispose() {
       geo.dispose();
       mat.dispose();
-      mist.dispose();
-      mistMat.dispose();
-      dotTex.dispose();
     },
   };
 }

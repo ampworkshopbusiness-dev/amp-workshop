@@ -4,7 +4,9 @@ import { site } from "../../data";
 import type { Symptom } from "../../data/types";
 import { suggestFaults } from "../../engine/nlMatch";
 import type { NlRead } from "../../engine/nlMatch";
-import { ConfidenceBar, severityOf } from "../ui/Badge";
+import { initState, nextQuestion } from "../../engine/diagnose";
+import { ConfidenceBar, DiyChip, SeverityChip, severityOf } from "../ui/Badge";
+import { rich } from "../ui/Rich";
 
 /**
  * What a typed sentence bought.
@@ -93,15 +95,15 @@ export function AskDirectly() {
         {phoneDigits ? (
           <>
             <a className="qg-contact-link" href={`tel:${phoneDigits}`}>
-              Call
+              {copy.diagnose.askWays.call}
             </a>
             <a className="qg-contact-link" href={`sms:${phoneDigits}`}>
-              Text
+              {copy.diagnose.askWays.text}
             </a>
           </>
         ) : null}
         <a className="qg-contact-link" href={`mailto:${site.contactEmail}`}>
-          Email
+          {copy.diagnose.askWays.email}
         </a>
       </div>
     </div>
@@ -116,7 +118,7 @@ export function QuickGuess({
 }: {
   sentence: string;
   read: NlRead;
-  onPick: (s: Symptom) => void;
+  onPick: (s: Symptom, answers?: Record<string, string>) => void;
   /** Replaces the typed sentence with a more specific example when the first one was vague. */
   onQuery?: (q: string) => void;
 }) {
@@ -124,19 +126,11 @@ export function QuickGuess({
   if (!suggestions.length) return null;
   const g = copy.diagnose.guess;
 
-  /*
-   * One useful follow-up when the words point at a pack that sags under load: the
-   * sentence cannot tell sag from a weak cell group on its own, so the battery checks
-   * open with the question that separates them.
-   */
-  const sag =
-    suggestions.find((s) => s.symptom.id === "range-collapse") ??
-    suggestions.find((s) => s.cause.id === "pack-sag");
-
-  /* A vague sentence earns a question, not a confident top card: offer concrete examples
-     the rider can tap to narrow it down. */
-  const vagueLead = !!suggestions[0]?.weak && !sag;
-  const followUps = copy.diagnose.examples.slice(0, 4);
+  /* Two guides this close means the sentence fits both, so ask which one instead of guessing. */
+  const rivals = read.paths.filter((p) => p.fit >= 0.8);
+  const lead = read.best?.symptom;
+  const first = lead && rivals.length < 2 && !suggestions[0].weak ? nextQuestion(lead, initState(lead)) : null;
+  const vague = suggestions[0].weak && rivals.length < 2;
 
   return (
     <div className="qg-root" style={{ gap: 14 }}>
@@ -148,6 +142,53 @@ export function QuickGuess({
         <p className="muted qg-quote" style={{ margin: "9px 0 0", lineHeight: 1.6 }}>
           {g.youBefore} <span style={{ color: "var(--text-2)" }}>&ldquo;{sentence}&rdquo;</span>
         </p>
+
+        {read.fixed.length ? (
+          <p className="muted qg-fixed">
+            {g.fixedLead}{" "}
+            {read.fixed.map(([from, to]) => (
+              <span key={from}>
+                <s>{from}</s> <b>{to}</b>{" "}
+              </span>
+            ))}
+          </p>
+        ) : null}
+
+        {rivals.length > 1 ? (
+          <div className="qg-ask">
+            <h2>{g.closerTitle}</h2>
+            <div>
+              {rivals.map((p) => (
+                <button key={p.symptom.id} type="button" onClick={() => onPick(p.symptom)}>
+                  {p.symptom.title}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : first && lead ? (
+          <div className="qg-ask">
+            <small>{g.askKicker}</small>
+            <h2>{first.prompt}</h2>
+            <div>
+              {first.answers.map((a) => (
+                <button key={a.id} type="button" onClick={() => onPick(lead, { [first.id]: a.id })}>
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : vague && onQuery ? (
+          <div className="qg-ask">
+            <h2>{g.vagueTitle}</h2>
+            <div>
+              {copy.diagnose.examples.slice(0, 5).map((ex) => (
+                <button key={ex} type="button" onClick={() => onQuery(ex)}>
+                  {ex}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         <h2 className="qg-title">{g.resultsTitle}</h2>
         <p className="qg-possible">{POSSIBLE_NOTE}</p>
@@ -161,6 +202,12 @@ export function QuickGuess({
                 <span className="qg-rank">{i + 1}</span>
                 {s.cause.name}
               </h3>
+              <p className="qg-sum">{rich(s.cause.summary)}</p>
+              <div className="qg-facts">
+                <SeverityChip severity={s.cause.severity} />
+                <DiyChip level={s.cause.diyLevel} />
+                <span>{s.cause.timeEst}</span>
+              </div>
               <ConfidenceBar
                 value={s.chance}
                 accent={severityOf(s.cause)}
@@ -179,39 +226,8 @@ export function QuickGuess({
           ))}
         </ol>
 
-        {sag ? (
-          <div className="qg-followup">
-            <p className="qg-followup-q">
-              Does the power drop mainly when you accelerate or climb?
-            </p>
-            <button type="button" className="btn btn-ghost qg-followup-btn" onClick={() => onPick(sag.symptom)}>
-              Run the battery checks
-            </button>
-          </div>
-        ) : null}
-
-        {vagueLead ? (
-          <div className="qg-followup">
-            <p className="qg-followup-q">
-              Those words could point several ways. Tell us where or when it happens:
-            </p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {followUps.map((ex) => (
-                <button
-                  key={ex}
-                  type="button"
-                  className="btn btn-ghost qg-followup-btn"
-                  onClick={() => (onQuery ? onQuery(ex) : undefined)}
-                >
-                  {ex}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
-
         <details className="ds-disclosure qg-foot-note">
-          <summary>How this score works</summary>
+          <summary>{g.chanceTitle}</summary>
           <p className="muted" style={{ margin: 0, padding: "0 16px 14px", lineHeight: 1.6 }}>
             {g.chanceNote}
           </p>

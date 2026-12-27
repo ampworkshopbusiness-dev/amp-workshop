@@ -19,6 +19,7 @@ export const drivetrainSymptoms: Symptom[] = [
     blurb:
       "You pedal and nothing happens for a beat. Then the motor arrives in a shove. Or assist cuts out at the same point in every stroke. Or it only kicks in once you're already spinning fast.",
     common: true,
+    say: ["pedal assist delay", "pedal assist not working", "pas not working", "assist lag", "pedal assist surges", "assist cuts in and out", "cadence sensor", "torque sensor", "motor surges when i pedal", "surges when pedaling"],
     animation: "sensor-ring",
     guideTitle: "Why e-bike pedal assist feels delayed, lurchy, or drops out",
     guideIntro:
@@ -736,7 +737,8 @@ export const drivetrainSymptoms: Symptom[] = [
     title: "Chain jumps, slips, or grinds when I pedal hard",
     blurb:
       "Under power the drivetrain suddenly lets go. The pedals jump forward, the chain rattles or clanks, and it feels like a missed gear. It is worst in the cogs you use most, and usually only when you're really pushing.",
-    animation: "signal-trace",
+    say: ["chain skips", "chain slips", "chain skipping", "worn chain", "chain jumps", "chain grinding", "worn cassette"],
+    animation: "chain-drive",
     guideTitle: "E-bike chain skipping under load: measure the chain before you buy anything",
     guideIntro:
       "Skipping under load is a pitch problem. A worn chain is slightly longer than it was, and a worn cassette has teeth shaped to match that longer pitch. So the two grip each other perfectly until you put one new part between them - then the chain climbs the teeth and jumps off. A chain checker settles which you have for about twelve dollars, and getting it wrong costs real money. Too early and you've replaced a cassette you could have kept. Too late and your new chain has already worn into the shape of the old cogs. E-bikes get there sooner: the motor's steady torque stretches a chain faster and hides the symptoms until the drivetrain is far gone.",
@@ -753,7 +755,7 @@ export const drivetrainSymptoms: Symptom[] = [
         prompt: "Which gears does it happen in, and only under load?",
         why: "Where it happens tells you what is worn. Skipping only in the two or three cogs you use most is cassette wear in those cogs. Skipping in every gear while you accelerate hard is chain wear, or a mismatch across the drivetrain. Skipping only on the biggest ring with the biggest cog points to the derailleur's limit and B-tension, not wear. A jump that happens whether or not you're pedaling, and comes from the hub, is not a chain problem at all.",
         kind: "feel",
-        animation: "signal-trace",
+        animation: "chain-drive",
         steps: [
           "Find a safe flat stretch and stand on the pedals in a high gear. Note whether it frees off.",
           "Repeat in each of the cogs you normally ride in, one at a time.",
@@ -826,7 +828,7 @@ export const drivetrainSymptoms: Symptom[] = [
         prompt: "Measure the chain with a checker. This is the test that decides the repair.",
         why: "A chain wears at the pin and bushing joints, so each link gets a little longer and the whole chain's pitch grows. A checker spans a fixed number of rollers and shows that growth as a percentage. At 0.5% a derailleur chain has stretched enough to start shaping your cassette's teeth - replace it then and you pay for a chain and keep your cassette. At 0.75% the cogs have already worn to match it, and a new chain won't sit on worn teeth. That's the skipping people then blame on the new part. On an e-bike the numbers come sooner: the motor pushes hard in the gears where a pedal bike would spin easily. Measure in three places or more - wear is never even, and the worst span is the honest number.",
         kind: "measure",
-        animation: "signal-trace",
+        animation: "chain-drive",
         steps: [
           "Clean the chain first - packed grime holds the tool out and reads low.",
           "Hook the checker onto the rollers, in line with the chain, on a free span well away from the derailleurs. Press with the weight of your hand. Don't force it.",
@@ -891,7 +893,7 @@ export const drivetrainSymptoms: Symptom[] = [
         prompt: "Look at the rear cogs' teeth in good light, and check the chainring too.",
         why: "Wear has a shape. A worn cog's teeth turn hooked - uneven, pointed on one edge, like a shark fin - because a stretched chain rides higher and cuts them away. You can feel that with a fingernail before you can photograph it. Look at the cogs you use most. If the middle ones are hooked and the outer ones are fine, the wear is real and the cassette goes with the chain.",
         kind: "look",
-        animation: "signal-trace",
+        animation: "chain-drive",
         steps: [
           "Wipe the cassette so you're looking at metal and not grease.",
           "Run a fingernail across a tooth on your most-used cogs. If it catches on a hook, that is wear.",
@@ -962,7 +964,7 @@ export const drivetrainSymptoms: Symptom[] = [
         prompt: "Does the jump happen at a repeatable point in the crank turn, or continuously?",
         why: "A jump once per crank revolution is one thing passing a fixed point: a stiff or pinned link, a bent chainring, a damaged tooth, or the quick link. A jump that happens whenever load arrives, anywhere in the stroke, is wear across the whole chain and cassette. Checking which you have is free, and it stops the most common wasted purchase here: a new cassette for a chain with one link pinched shut when it was fitted.",
         kind: "listen",
-        animation: "signal-trace",
+        animation: "chain-drive",
         steps: [
           "Lift the wheel off the ground and pedal slowly by hand. Watch the chain as it leaves the bottom of the chainring and as it wraps the cassette.",
           "Count the jumps per crank revolution. One per revolution, always at the same crank angle, is a single link or a single tooth.",
@@ -1024,7 +1026,7 @@ export const drivetrainSymptoms: Symptom[] = [
         prompt: "What sort of drivetrain is on the bike?",
         why: "The faults don't carry over. A derailleur drivetrain skips from chain and cog wear. An internal gear hub slips when its oil is old, its clutches are worn, or a motor has overloaded its cogs - and that slip feels the same as a chain jump. A belt drive doesn't stretch and must never be oiled: one with chain oil on it slips and howls, and a belt or sprocket worn past its limit jumps teeth. Single-speed and hub-motor setups put all their torque into one engagement, so they wear faster, without the warning shifting used to give you.",
         kind: "spec",
-        animation: "signal-trace",
+        animation: "chain-drive",
         answers: [
           {
             id: "derailleur",
@@ -1096,7 +1098,7 @@ export const drivetrainSymptoms: Symptom[] = [
         diyLevel: "basic",
         timeEst: "30–60 min",
         costEstUsd: [15, 80],
-        animation: "signal-trace",
+        animation: "chain-drive",
         explanation:
           "A chain is a row of pin-and-bushing joints, and they wear as metal rubs on metal with grit grinding in between. As the bushes thin, the pins sit further apart and the links get longer. Nothing looks different - it doesn't rust or kink - so riders ignore it while the pitch grows by half a percent or more. But a chain only pushes properly when its rollers sit between well-shaped teeth. A stretched chain rides high, and under enough torque it slides over the top. That is the skip. E-bikes get there faster: the torque is far higher and sustained in exactly the gears a pedal bike would spin through, and the motor hides the early warning. On a pedal bike you feel the rough drivetrain and ghost shifts for months. On an e-bike the first clear sign is a full slip under power at 15 mph - by which time the cogs have taken the shape of the worn chain.",
         fix: {
@@ -1153,7 +1155,7 @@ export const drivetrainSymptoms: Symptom[] = [
         diyLevel: "intermediate",
         timeEst: "45–90 min with a cassette tool and chain whip",
         costEstUsd: [35, 260],
-        animation: "signal-trace",
+        animation: "chain-drive",
         explanation:
           "Teeth wear to match the chain that runs on them. As the chain's pitch grows, the rollers sit higher on each tooth and cut it into a lopsided hook. Because both parts change together, an old chain and an old cassette fit each other perfectly - the wear is *shared*. Put a new chain on that cassette and its rollers sit low in the tooth valley, which the worn teeth no longer have. Under torque the chain climbs the hook and jumps. That is why a skip that starts the day after a chain change is not a faulty chain, and why a cassette replaced because 'the chain was only a bit worn' usually means the chain was well past 0.75% and nobody measured. Mid-drives suffer most: 1000 W through one small cog, over and over, wears down even a hardened steel cluster. A new cassette plus a new chain costs less than two chains worn out on a dying cassette.",
         fix: {
@@ -1213,7 +1215,7 @@ export const drivetrainSymptoms: Symptom[] = [
         diyLevel: "basic",
         timeEst: "10–25 min",
         costEstUsd: [0, 20],
-        animation: "signal-trace",
+        animation: "chain-drive",
         explanation:
           "Every link has to bend as it comes onto the chainring and leaves the cassette. If a chain tool pinched a link shut, or a quick link went in at an angle, or rust has welded the plates together, that link stays rigid and kinks instead of bending. Each time it passes a sprocket you get a clunk and a jump - one per revolution, always at the same point. That is why it is so often mistaken for something far worse, and it is the most common cause of a skip that starts right after a chain change. Rust is the other version: a chain left wet and dry gets stiff links along its whole length, and that chain is usually finished rather than fixable.",
         fix: {
@@ -1264,7 +1266,7 @@ export const drivetrainSymptoms: Symptom[] = [
         diyLevel: "basic",
         timeEst: "20–40 min",
         costEstUsd: [15, 90],
-        animation: "signal-trace",
+        animation: "chain-drive",
         explanation:
           "A chain's 'speed count' is really its width. A single-speed chain has 1/8 in between the inner plates. A derailleur chain is narrower, and gets narrower with each extra cog, because it has to slide sideways across closely spaced cogs. Put a 1/8 in chain on a derailleur drivetrain and it binds on the cassette and jumps under load. Put an 11-speed chain on an 8-speed cluster and it rattles, sits badly, and wears the cogs unevenly. Beyond width, e-bike-rated chains use harder bushes and often thicker plates to take the torque a motor delivers all the time. A standard bike chain on a mid-drive will reach 0.5% wear in a fraction of the distance. The other trap is internal gear hub and single-speed setups, where a wide chain on a narrow sprocket only grips part of the tooth. That skip is one no adjustment will fix. Belt drives are their own world: pitch and width must match the sprockets exactly, and there is no substitute.",
         fix: {
@@ -1312,7 +1314,7 @@ export const drivetrainSymptoms: Symptom[] = [
         diyLevel: "intermediate",
         timeEst: "30–60 min",
         costEstUsd: [0, 45],
-        animation: "signal-trace",
+        animation: "chain-drive",
         explanation:
           "Three settings get blamed for skipping, and sometimes they cause it. B-tension sets the gap between the upper pulley and the cassette. Too close and the pulley fights the cogs on the biggest one, and the chain runs crooked as it bends. Too far and shifts become slow and sloppy. Indexing decides how squarely the chain sits under each cog. A stretched cable, a kinked housing, or a barrel adjuster backed right off leaves the chain half on the neighbouring cog, and under torque it walks off. That feels exactly like a skip. And a hanger bent in a fall puts the whole cage out of line, so the derailleur can't hold the chain square on any cog. A worn or bent chainring, a stiff cage pivot, or a clutch that isn't engaged on a 1x bike make the same clunk. None of these wear metal out. They just put the chain in the wrong place, which is why they are worth ruling out before you spend money on a cluster.",
         fix: {
@@ -1371,7 +1373,7 @@ export const drivetrainSymptoms: Symptom[] = [
         diyLevel: "intermediate",
         timeEst: "1–3 hr, or a shop visit for the hub",
         costEstUsd: [20, 400],
-        animation: "signal-trace",
+        animation: "chain-drive",
         explanation:
           "An internal gear hub sends torque through planetary gears and, on most designs, a set of pawls or clutches that lock up under load. When they are dry, when the oil has broken down, or when a motor's torque has rounded off the teeth, they don't stop working. They slip for a moment, with a distinctive run-up sound, and it feels exactly like a chain jumping. That is why a hub diagnosed as 'skipping' often just needs a service: hub oil wears out and has a change interval, and e-bike use shortens it. Belt drives are different again. A carbon belt doesn't stretch like a chain. So a belt that slips or jumps teeth has worn teeth on the belt or the sprocket, tension that is too low, sprockets that are out of line, or contamination. And belt contamination nearly always means chain lube, flung or applied by someone who thought it needed oil. It will howl and slip until the belt is replaced. Measure belt stretch with the maker's gauge - you can't judge it by eye. Sprocket wear on a belt system shows as a hooked shape on the plastic-coated teeth.",
         fix: {
@@ -1430,7 +1432,7 @@ export const drivetrainSymptoms: Symptom[] = [
         diyLevel: "pro-only",
         timeEst: "Professional diagnosis; repair days to weeks",
         costEstUsd: [60, 500],
-        animation: "signal-trace",
+        animation: "chain-drive",
         explanation:
           "A rear hub motor has to let the wheel be pedalled forward while its shell drives it. An internal freewheel does that: a set of springs and pawls, or a roller clutch, inside the motor casing. When those pawls wear, chip, or lose spring tension, the drive lets go for a moment under load. You feel a jump and a clunk that is very convincing as a skipping chain. What separates it from a drivetrain fault is where and when. The noise and the slip come from the hub shell, not the cassette. The chain measures inside spec. The cogs look sharp. And it is worst at the moment of most torque - pulling away from a stop, or climbing, in your hardest gear. On a mid-drive it only happens if there is a one-way clutch somewhere else in the system. This is an expensive part of the bike, and riders who don't know the fault exists spend weeks buying chains, cassettes and freehubs before anyone lifts the wheel and spins the motor by hand to listen.",
         fix: {

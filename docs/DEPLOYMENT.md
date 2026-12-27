@@ -92,7 +92,7 @@ free requests are used, rather than billing. To try rooms locally, run
   own content plus its own `<title>`, description, `og:title`, `og:description`, canonical and
   `og:url`, and resolves the `%VITE_SITE_URL%` placeholder that `index.html` uses for `og:image`.
 - **`scripts/generate-seo.mjs`** writes `dist/sitemap.xml` and `dist/robots.txt` from the same
-  `ROUTES` list - 25 URLs today: the 10 static pages plus the 15 guides. It skips cleanly
+  `ROUTES` list - the static pages plus one per guide. It skips cleanly
   when `VITE_SITE_URL` is unset, so a preview build can't publish a localhost sitemap.
 - **Hidden routes stay out.** `src/routes.tsx` flags a route `hidden`, which drops it from
   `STATIC_PATHS` (so no file is pre-rendered and no sitemap entry) and into `NO_INDEX`,

@@ -87,14 +87,8 @@
   font-size: calc(16px * var(--text-scale));
 }
 
-/*
- * A scene is an `<svg>` with a `viewBox` and no width or height, which means it has an
- * intrinsic size and that size becomes the min-content floor of whatever card holds it —
- * the exact failure `index.css` documents at `.amp-thumb`. Thumbnails are already taken
- * out of the flow there, so they are left alone and only the in-flow drawings are pinned
- * to their column.
- */
-.disc figure:not(.amp-thumb) > svg {
+/* A drawing with no width of its own would set the width of its card. */
+.disc figure > svg {
   display: block;
   width: 100%;
   max-width: 100%;

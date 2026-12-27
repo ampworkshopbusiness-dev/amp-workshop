@@ -1,7 +1,8 @@
 import { noteDeed } from "../lib/deeds";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { categories, symptomsOf } from "../data";
+import { categories, symptoms, symptomsOf } from "../data";
+import { readSentence } from "../engine/nlMatch";
 import type { Cause, Severity, Symptom } from "../data/types";
 import { copy } from "../data/copy";
 import { EMoto3D } from "../components/labs/EMoto3D";
@@ -36,6 +37,22 @@ const SHORT: Record<string, string> = {
   "ebike-front-fork-dives-under-braking": "Front end dives",
   "ebike-rear-suspension-bottoming-out": "Rear bottoms out",
   "ebike-handlebars-wobble-or-click-when-braking": "Handlebars wobble",
+  "ebike-flat-tire-keeps-losing-air": "Flat tire",
+  "ebike-wheel-wobbles-broken-spoke": "Wheel wobbles",
+  "ebike-throttle-stuck-bike-takes-off": "Throttle sticks",
+  "ebike-wont-turn-on-no-power": "Won't turn on",
+  "ebike-stopped-working-after-rain": "Dead after rain",
+  "ebike-lights-or-horn-not-working": "Lights or horn out",
+  "ebike-battery-swollen-hot-or-smells": "Swollen or hot battery",
+  "ebike-battery-wont-lock-or-rattles": "Battery loose or stuck",
+  "ebike-wheel-hard-to-turn-feels-like-brakes-on": "Wheel drags",
+  "ebike-top-speed-too-low": "Lost top speed",
+  "ebike-speedometer-wrong-or-zero": "Wrong speed shown",
+  "ebike-gears-wont-shift": "Gears won't shift",
+  "ebike-chain-falls-off-or-snapped": "Chain falls off",
+  "ebike-creaking-clicking-noise-cant-find": "Mystery creak",
+  "ebike-alarm-key-or-remote-problem": "Key or alarm trouble",
+  "ebike-checks-after-a-crash": "After a crash",
 };
 
 /**
@@ -60,6 +77,7 @@ const SPOTS: Record<string, { at: [number, number, number]; view: Shot }> = {
   display: { at: [0.36, 1.1, 0], view: { at: [0.34, 1.02, 0], yaw: -0.7, pitch: 0.5, zoom: 0.5 } },
   suspension: { at: [0.43, 0.84, 0.1], view: { at: [0.42, 0.62, 0], yaw: 0.85, pitch: 0.12, zoom: 0.7 } },
   brakes: { at: [0.61, 0.33, 0.08], view: { at: [0.58, 0.35, 0], yaw: 0.7, pitch: 0.1, zoom: 0.55 } },
+  wheels: { at: [0.9, 0.55, 0.06], view: { at: [0.62, 0.36, 0], yaw: 0.75, pitch: 0.08, zoom: 0.62 } },
   drivetrain: { at: [-0.5, 0.3, 0.1], view: { at: [-0.4, 0.36, 0], yaw: 0.3, pitch: 0.1, zoom: 0.6 } },
 };
 
@@ -68,8 +86,8 @@ const SPOTS: Record<string, { at: [number, number, number]; view: Shot }> = {
  *
  * Tapping a marker moves the camera there and leaves only that area's problems in the list.
  * The full list is always in the page's HTML, so every guide stays findable by search engines
- * and by anyone whose browser cannot draw 3D. The search is a plain text match on purpose;
- * the real symptom reader lives in `/diagnose`.
+ * and by anyone whose browser cannot draw 3D. The search
+ * uses the same reader as `/diagnose`.
  */
 export function Library() {
   useSeo(pageMeta("/library"));
@@ -98,15 +116,21 @@ export function Library() {
     if (SPOTS[id]) setArea(id);
   }, []);
 
-  const words = term.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const hit = (s: Symptom, name: string) => {
-    const hay = `${s.title} ${s.blurb} ${s.guideTitle} ${s.guideIntro} ${name}`.toLowerCase();
-    return words.every((w) => hay.includes(w));
-  };
+  /* The same reader as the Diagnose box, so typos and everyday words work here too. Half a word
+     falls back to a plain match, which is what someone still typing wants to see. */
+  const query = term.trim();
+  const found = useMemo(() => {
+    if (!query) return null;
+    const read = readSentence(query).paths.map((p) => p.symptom.id);
+    if (read.length) return read;
+    const words = query.toLowerCase().split(/\s+/);
+    return symptoms.filter((s) => words.every((w) => `${s.title} ${s.blurb} ${(s.say ?? []).join(" ")}`.toLowerCase().includes(w))).map((s) => s.id);
+  }, [query]);
   const shown = groups
-    .filter((g) => words.length > 0 || !area || g.cat.id === area)
-    .map((g) => ({ ...g, guides: g.guides.filter(({ s }) => hit(s, g.cat.name)) }))
-    .filter((g) => g.guides.length > 0);
+    .filter((g) => found || !area || g.cat.id === area)
+    .map((g) => ({ ...g, guides: found ? g.guides.filter(({ s }) => found.includes(s.id)).sort((a, b) => found.indexOf(a.s.id) - found.indexOf(b.s.id)) : g.guides }))
+    .filter((g) => g.guides.length > 0)
+    .sort((a, b) => (found ? found.indexOf(a.guides[0].s.id) - found.indexOf(b.guides[0].s.id) : 0));
 
   const pick = (id: string | null) => {
     setArea(id);

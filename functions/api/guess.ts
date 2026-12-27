@@ -56,7 +56,7 @@ const CACHE_TTL_S = 14 * 24 * 60 * 60;
 const BUDGET_MESSAGE =
   "The instant guess is busy right now. The guide checks on this page still work without it - or call or text (669) 237-3734, or email ampworkshop.business@gmail.com.";
 /**
- * Below this a page is not being claimed, it is being guessed at. Fifteen options means a
+ * Below this a page is not being claimed, it is being guessed at. Thirty-odd options means a
  * model with no idea still hands back a distribution whose flat top is near 1/15, and local
  * runs on 2026-12-16 bore that out: "what are your opening hours" and "how do I book you to
  * come to my house" topped out at 0.13-0.18, while real faults scored 0.38-0.55. The floor

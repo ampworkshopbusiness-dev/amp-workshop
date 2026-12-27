@@ -16,17 +16,15 @@ export type CategoryId =
   | "display"
   | "brakes"
   | "drivetrain"
+  | "wheels"
   | "suspension";
 
-/** Keys of the SVG scenes in `src/components/anim`. Add a scene, then reference it here. */
 /**
- * Every scene the animation registry implements. Declared as a value so the
- * validator and the registry can't drift apart - `Scene.tsx` types its registry
- * as `Record<AnimationKey, …>`, so adding a key here without a component fails
- * the build instead of silently rendering nothing.
+ * The 3D pictures a fault can point at. `src/components/diorama/fault.ts` draws them on the real bike, or
+ * on a cutaway part from `bench.ts`. Each one also needs its caption in `copy.scenes`, which is typed
+ * against this list, so a key without words fails the build.
  */
 export const ANIMATION_KEYS = [
-  "wheelie",
   "battery-pack",
   "voltage-sag",
   "hub-motor",
@@ -43,13 +41,16 @@ export const ANIMATION_KEYS = [
   "config-params",
   "bluetooth-link",
   "fork-damping",
+  "rear-shock",
   "steering-load",
   "bearing-play",
   "error-code",
-  "axle-socket",
   "throttle-twist",
-  "build-rig",
-  "tune-gears",
+  "chain-drive",
+  "tire-air",
+  "wheel-true",
+  "headlight",
+  "frame-bolt",
 ] as const;
 
 export type AnimationKey = (typeof ANIMATION_KEYS)[number];
@@ -57,10 +58,7 @@ export type AnimationKey = (typeof ANIMATION_KEYS)[number];
 /**
  * The silhouettes the build lab knows how to draw.
  *
- * A value, not just a union, for the same reason as `ANIMATION_KEYS`: `rig.tsx` types
- * its registry as `Record<FrameBody, …>`, so a frame that names a body nobody has
- * traced fails `npm run typecheck` instead of quietly drawing a bicycle and looking
- * correct. The drawing is the only place a builder can see the frame they picked.
+ * The body only names the frame. The bike itself is always the real 3D model.
  */
 export const FRAME_BODIES = ["fat-tire", "minibike", "moto"] as const;
 
@@ -194,7 +192,10 @@ export interface Cause {
   severity: Severity;
   diyLevel: DiyLevel;
   timeEst: string;
-  costEstUsd: [number, number];
+  /** Left out until there is a source for it. The page then shows no figure at all. */
+  costEstUsd?: [number, number];
+  /** Other words riders use for exactly this. Search reads them, nobody sees them. */
+  say?: string[];
   /** The deep explainer - what fails, why it fails, and the physics around it. */
   explanation: string;
   animation?: AnimationKey;
@@ -214,6 +215,8 @@ export interface Symptom {
   /** Rider's words, not mechanic's words. "Bike dies over bumps" beats "intermittent open circuit". */
   title: string;
   blurb: string;
+  /** What riders type for this, in their own words. Search reads them, nobody sees them. */
+  say?: string[];
   /** Show first on the picker. */
   common?: boolean;
   /** Bigger prior on "this is urgent" framing. */

@@ -65,8 +65,6 @@ export interface FaultClass {
   aka: string[];
   tone: string;
   animation: AnimationKey;
-  /** Which framing the scene opens with. */
-  fault?: string;
   /** What the controller is doing, in one sentence. */
   what: string;
   /** The mechanism - why it happens rather than that it happens. */
@@ -98,7 +96,6 @@ export const faultClasses: FaultClass[] = [
     aka: ["under-voltage", "UVLO", "battery empty at half charge", "dies on hills"],
     tone: "var(--warn)",
     animation: "voltage-sag",
-    fault: "cutoff-high",
     severity: "moderate",
     costEstUsd: [0, 260],
     what: "The controller sees pack voltage dip below its cutoff threshold and stops driving the motor, even though the charge gauge says there is plenty left.",
@@ -129,7 +126,6 @@ export const faultClasses: FaultClass[] = [
     aka: ["OC", "cuts out when I go hard", "shuts off from a stop", "derating"],
     tone: "var(--danger)",
     animation: "current-limits",
-    fault: "battery-capped",
     severity: "moderate",
     costEstUsd: [0, 180],
     what: "Current through the controller exceeded a programmed ceiling, so it opened the output. Some firmware cuts for a few seconds, some derates to a trickle until the board cools.",
@@ -151,7 +147,6 @@ export const faultClasses: FaultClass[] = [
     aka: ["motor drags when off", "burnt smell", "wheel hard to spin"],
     tone: "var(--danger)",
     animation: "controller-board",
-    fault: "mosfet",
     severity: "dangerous",
     costEstUsd: [90, 400],
     what: "The switches that chop battery current into three-phase AC have failed shorted. A shorted low-side switch connects one winding straight to the negative rail, so the motor becomes a generator loading itself against its own magnets.",

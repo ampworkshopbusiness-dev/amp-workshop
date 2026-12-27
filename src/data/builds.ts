@@ -1779,11 +1779,7 @@ export interface FrameChoice {
   addedWeightLb: number;
   maxTireIn: number;
   rearShock: boolean;
-  /**
-   * Which silhouette the build lab draws for this frame. Structural, not prose: the
-   * registry in `src/components/anim/rig.tsx` is typed against it, so a new frame that
-   * does not name a traced body fails the build rather than showing a bicycle.
-   */
+  /** The kind of frame, by name only. The picture is always the real 3D bike. */
   body: FrameBody;
   note: string;
 }

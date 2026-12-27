@@ -22,6 +22,7 @@ export const brakeSymptoms: Symptom[] = [
       "The lever is soft, pulls further than it used to, or comes right up to the handlebar. You stop slower, and squeeze earlier and harder than before.",
     common: true,
     urgent: true,
+    say: ["brakes dont work", "brakes weak", "brakes soft", "brakes mushy", "brake lever to handlebar", "bleed brakes", "brake fluid leak", "no brakes", "wont stop well", "oil on brake pads", "new brake pads"],
     animation: "brake-hydraulic",
     guideTitle: "Spongy or weak e-bike brake lever: fluid, pads, or cable",
     guideIntro:
@@ -817,6 +818,7 @@ export const brakeSymptoms: Symptom[] = [
     title: "Brakes squeal, squeak, or tick and rub all the time",
     blurb:
       "A high squeal when you brake, a squeal that only happens in the wet, a tick once per wheel turn while coasting, or a low groan you feel through the lever.",
+    say: ["brakes squeal", "brakes squeak", "brakes squeaking", "brakes grinding", "brake rubbing", "rotor rubbing", "disc rubbing", "warped rotor", "bent rotor", "warped disc", "noisy brakes", "ticking brake", "brake ticks"],
     animation: "rotor-rub",
     guideTitle: "Why e-bike brakes squeal, tick, or grind - and which of those is a real problem",
     guideIntro:

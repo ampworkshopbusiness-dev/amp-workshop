@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { SUN_NIGHT } from "../sunlight";
-import { landHeight } from "./land";
+import { cliffHeight, landHeight } from "./land";
 import { HALF_WIDTH, STRIP_LENGTH } from "./layout";
 
 type Three = typeof import("three");
@@ -39,6 +39,24 @@ export function createScenery(T: Three, root: THREE.Object3D, o: { small: boolea
     obj.rotation.set(0, rand() * 6, 0);
     obj.scale.setScalar(0.7 + rand() * 0.8);
   }, (i) => flowers[(drift[i % drift.length].c + (i % 2) + (i % 11 === 0 ? 4 : 0)) % 5]);
+
+  /* Pink and yellow ice plant in bloom along the ocean edge. */
+  const blooms = [0xe85a9b, 0xf27db2, 0xf6d24a, 0xffffff].map((c) => new T.Color(c));
+  const mats = Array.from({ length: o.small ? 90 : 240 }, () => ({ over: 1.4 + rand() * 6, z: along() }));
+  scatter(new T.CircleGeometry(0.2, 6).rotateX(-1.2), new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide, emissive: 0x1a1014 }), mats.length * 22, (i) => {
+    const m = mats[i % mats.length];
+    const [over, z] = [Math.max(0.9, m.over + (rand() - 0.5) * 2.4), m.z + (rand() - 0.5) * 6];
+    obj.position.set(E + over, cliffHeight(over, z) + 0.12 + rand() * 0.16, z);
+    obj.rotation.set(0, rand() * 6, 0);
+    obj.scale.setScalar(0.7 + rand() * 0.7);
+  }, (i) => blooms[((i % mats.length) % 3) + (i % 13 === 0 ? 1 : 0)]);
+
+  /* Gulls riding the air above the cliff, circling slowly and keeping up with the bike. */
+  const wing = new T.BufferGeometry();
+  wing.setAttribute("position", new T.Float32BufferAttribute([0, 0, -0.22, 0, 0, 0.2, 0.85, 0.16, 0.02, 0.85, 0.16, 0.02, 0, 0, 0.2, 1.5, 0.04, 0.22, 0, 0, -0.22, -0.85, 0.16, 0.02, 0, 0, 0.2, -0.85, 0.16, 0.02, -1.5, 0.04, 0.22, 0, 0, 0.2, -0.09, 0, 0, 0, 0.02, -0.5, 0.09, 0, 0, -0.09, 0, 0, 0.09, 0, 0, 0, 0, 0.55], 3));
+  wing.computeVertexNormals();
+  const GULLS = o.small ? 6 : 12;
+  const gulls = scatter(wing, new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide, emissive: 0x55595c }), GULLS, () => {});
 
   /* A cabin on the hill now and then, lights on after dark. */
   const cabins = Array.from({ length: 9 }, (_, i) => ({ x: -E - 34 - rand() * 26, z: -160 - i * (STRIP_LENGTH / 9) - rand() * 120, w: 7 + rand() * 7, turn: 1.57 + (rand() - 0.5) * 0.5 }));
@@ -173,9 +191,20 @@ export function createScenery(T: Three, root: THREE.Object3D, o: { small: boolea
       lampMat.color.setHex(day ? 0xcfd8dc : 0xfff2c4);
       beamMat.opacity = day ? 0 : rain ? 0.5 : 0.34;
       masts.visible = night;
+      gulls.visible = day && !rain;
     },
     step(x: number, z: number, now: number) {
       sky.position.set(x, 0, z);
+      for (let i = 0; i < GULLS; i++) {
+        const a = now * (0.22 + (i % 4) * 0.05) * (i % 2 ? 1 : -1) + i * 2.4;
+        const r = 9 + (i % 5) * 5;
+        obj.position.set(E + 26 + (i % 3) * 16 + Math.cos(a) * r, 4 + (i % 4) * 2.6 + Math.sin(now * 0.5 + i) * 1.2, z - 40 - i * 15 + Math.sin(a) * r);
+        obj.rotation.set(0, -a + (i % 2 ? Math.PI : 0), (i % 2 ? 1 : -1) * 0.3);
+        obj.scale.set(1, 1 + 1.6 * Math.max(0, Math.sin(now * 5 + i * 1.7)) * (Math.sin(now * 0.4 + i) > 0.4 ? 1 : 0), 1);
+        obj.updateMatrix();
+        gulls.setMatrixAt(i, obj.matrix);
+      }
+      gulls.instanceMatrix.needsUpdate = true;
       if (!night) return;
       lights.forEach((l, i) => (l.rotation.y = now * 0.7 + i));
       glitter.forEach((m, i) => {

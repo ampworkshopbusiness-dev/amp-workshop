@@ -19,6 +19,7 @@ import "./styles/opening.css";
 import "./styles/atelier.css";
 import "./styles/neon.css";
 import "./styles/club.css";
+import "./styles/fault.css";
 
 /**
  * The build writes a full static page into `#root` (scripts/prerender.mjs) for

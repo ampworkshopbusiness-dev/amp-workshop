@@ -1,7 +1,7 @@
 /**
  * One clock for everything that moves because of a pointer or a scroll.
  *
- * The site already has a motion policy — `motionStill()` in `components/anim/kit.tsx`
+ * The site already has a motion policy — `motionStill()` below
  * folds together the OS reduced-motion setting and the reader's own motion switch — and
  * scenes drive themselves with SMIL. What it never needed was a *runtime* clock, because
  * nothing followed the cursor. Depth parallax, route morphs, a spinning wheel and pinned
@@ -23,8 +23,13 @@
  * module in Node to pre-render thirty pages, and a top-level `window` read would take the
  * build down. All access is guarded and lazy.
  */
-import { motionStill } from "../components/anim/kit";
-import { subscribe } from "./prefs";
+import { getPrefs, subscribe } from "./prefs";
+
+/** Whether anything should hold still: the device asks for less motion, or the reader switched it off. */
+export function motionStill(): boolean {
+  if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+  return getPrefs().motion === "off";
+}
 
 /** Whether anything animated may move right now. Read the policy, do not restate it. */
 export function mayMove(): boolean {

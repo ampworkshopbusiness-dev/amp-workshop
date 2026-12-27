@@ -19,6 +19,7 @@
  * disposing fades the master to zero and suspends the context, so no game sound
  * survives outside the ride.
  */
+import { isAway, onAway } from "../lib/away";
 import type { SpinSounds } from "./junkSpin";
 import { getPrefs, subscribe } from "../lib/prefs";
 import { createBikeSounds, type BikeSounds } from "./bikeAudio";
@@ -153,8 +154,10 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     applyMaster();
   });
 
+  const unwatch = onAway(() => applyMaster());
+
   function targetGain(): number {
-    if (disposed || !started || paused || muted) return 0;
+    if (disposed || !started || paused || muted || isAway()) return 0;
     return volume * CEILING;
   }
 
@@ -359,7 +362,6 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     started = true;
     paused = false;
     if (!build() || !ctx) return;
-    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
     applyMaster();
   }
 
@@ -742,7 +744,6 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
         applyMaster();
       } else if (started) {
         paused = false;
-        if (ctx.state === "suspended") void ctx.resume().catch(() => {});
         applyMaster();
       }
     }
@@ -754,6 +755,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     started = false;
     paused = true;
     unsub();
+    unwatch();
     teardown();
   }
 

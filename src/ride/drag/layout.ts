@@ -14,7 +14,7 @@ export const START = { x: LANE_X, z: 0, yaw: 0 };
 export const DISTANCES = [
   { id: "eighth", meters: 201.17 },
   { id: "quarter", meters: 402.34 },
-  { id: "mile", meters: 1609.34 },
+  { id: "half", meters: 804.67 },
 ] as const;
 export type DistanceId = (typeof DISTANCES)[number]["id"];
 export const metersOf = (id: DistanceId): number => (DISTANCES.find((d) => d.id === id) ?? DISTANCES[1]).meters;

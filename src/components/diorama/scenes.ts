@@ -4,11 +4,12 @@ import type { BuildChoices } from "../../lib/buildModel";
 import { buildBikeModel, type BikeMatFactory } from "../labs/emotoBuild";
 import { createGarageRoom } from "../labs/garageRoom";
 import { createBuilder } from "./builder";
+import { createFault } from "./fault";
 import { createItem } from "./item";
 import { createLabRoom } from "./labRoom";
 
 type Three = typeof import("three");
-export type DioramaKind = "garage" | "lab" | "builder" | "item";
+export type DioramaKind = "garage" | "lab" | "builder" | "item" | "fault";
 
 export interface Diorama {
   scene: THREE.Scene;
@@ -74,6 +75,7 @@ function garage(T: Three, choices: BuildChoices): Diorama {
 export function buildDiorama(T: Three, kind: DioramaKind, choices: BuildChoices, item = ""): Diorama {
   if (kind === "builder") return createBuilder(T, item);
   if (kind === "item") return createItem(T, item);
+  if (kind === "fault") return createFault(T, item);
   if (kind === "garage") return garage(T, choices);
   return createLabRoom(T);
 }

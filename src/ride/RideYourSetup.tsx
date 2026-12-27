@@ -516,8 +516,8 @@ function Ride({
   const isDrag = map === "drag";
   const isClimb = map === "mountain";
   const inTown = map === "city";
-  /** The city and the mountain road are ridden after dark unless the rider picks day. */
-  const usualTime: TimeOfDay = inTown || isClimb ? "night" : "day";
+  /** The city is ridden after dark unless the rider picks day. */
+  const usualTime: TimeOfDay = inTown ? "night" : "day";
   /** The two timed runs are ridden on the bike as built: no sandbox. */
   const isRace = isCourse || isClimb;
   const caps = isDrag ? CAPS.drag : CAPS.city;
@@ -566,6 +566,8 @@ function Ride({
   const mine = useMyProfile();
   const liveWords = words.live;
   const [friendsOpen, setFriendsOpen] = useState(startFriends);
+  const friendsOpenRef = useRef(false);
+  friendsOpenRef.current = friendsOpen;
   const [link] = useState(() => linkFor(map));
   const [vs, setVs] = useState<Tape | null>(null);
   const vsRef = useRef<Tape | null>(null);
@@ -609,7 +611,7 @@ function Ride({
   sandboxRef.current = sandbox;
   const [sandboxOpen, setSandboxOpen] = useState(isDrag);
   /* The strip: what the rider picked, and what the last race came to. */
-  const [distance, setDistance] = useState<Drag.DistanceId>("mile");
+  const [distance, setDistance] = useState<Drag.DistanceId>("half");
   const [opponent, setOpponent] = useState(true);
   const dragRef = useRef({ distance, opponent });
   dragRef.current = { distance, opponent };
@@ -1172,7 +1174,7 @@ function Ride({
           const mod = await import("./mountain/world");
           const land = await mod.loadMountain();
           if (disposed) return;
-          world = climbWorld = mod.createMountainWorld(T, scene, land, { quality: phone ? "low" : "high" });
+          world = climbWorld = mod.createMountainWorld(T, scene, land, { quality: phone ? "low" : "high", level: climbRef.current });
         } else {
           const mod = await import("./freeRoam");
           if (disposed) return;
@@ -2522,7 +2524,7 @@ function Ride({
       courseWorld?.setNextGate(0);
 
       /* ---------------- the drag strip */
-      let strip = Drag.newDragRun(Drag.metersOf("mile"));
+      let strip = Drag.newDragRun(Drag.metersOf("half"));
       let foe: Drag.DragRival | null = null;
       let foeBoss = false;
       /* A different bike lines up each race, so every design is loaded and one is shown. */
@@ -3048,7 +3050,10 @@ function Ride({
         const mine = settingsRef.current;
         if (settingOf(mine, "picture") !== picture) renderer.setPixelRatio(sharp * (picture = settingOf(mine, "picture")));
         fine.texture(settingOf(mine, "texture"));
-        audio.setMix(settingOf(mine, "motor"), settingOf(mine, "music"), settingOf(mine, "ambience"), settingOf(mine, "wind"));
+        /* The loot roll has its own sounds, and the friends window covers the ride: quiet under both. */
+        const rolling = !!spinRef.current && spinRef.current.phase !== "idle";
+        if (rolling || friendsOpenRef.current) audio.setMix(0, 0, 0, 0);
+        else audio.setMix(settingOf(mine, "motor"), settingOf(mine, "music"), settingOf(mine, "ambience"), settingOf(mine, "wind"));
         const dt = !crashing && slowFor > 0 && !spinRef.current?.prize ? real * slowTo : real;
         last = now;
         /* A race with friends can't be stopped for one of them. */
@@ -3071,6 +3076,7 @@ function Ride({
         const show = spinRef.current;
         if (show && show.phase !== "idle") {
           const was = show.phase;
+          audio.update({ dt, speed: 0, topSpeed: specRef.current.topSpeedMps, throttle: 0, brake: 0, surface: "road", wheelie: false, airborne: false, paused: false });
           show.step(dt, (host.clientWidth || 1) / (host.clientHeight || 1));
           renderer.render(show.scene, show.camera);
           host.dataset.spin = show.phase;

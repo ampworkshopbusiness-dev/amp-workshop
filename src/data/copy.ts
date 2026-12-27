@@ -23,6 +23,7 @@
  * entries rather than reordering them.
  */
 
+import type { AnimationKey } from "./types";
 import type { CategoryId } from "./types";
 
 export const copy = {
@@ -251,6 +252,7 @@ export const copy = {
       suspension: "A fork going down into a bump and coming back",
       brakes: "Lever, line and caliper, with fluid between them",
       drivetrain: "A magnet ring passing a sensor, one pulse at a time",
+      wheels: "A wheel losing air through a small hole",
       codes: "A screen throwing a code, and the wiring behind it",
     } satisfies Record<CategoryId | "codes", string>,
     correctionsTitle: "Spotted a mistake?",
@@ -279,6 +281,7 @@ export const copy = {
       suspension: "Suspension",
       brakes: "Brakes",
       drivetrain: "Drivetrain",
+      wheels: "Wheels",
     } as Record<string, string>,
     likely: "Most likely:",
     codesBanner: {
@@ -534,7 +537,7 @@ export const copy = {
       dragCta: "Race",
       dragClock: "Race time",
       dragDistance: "Race distance",
-      dragDistances: { eighth: "1/8 mile", quarter: "1/4 mile", mile: "1 mile" },
+      dragDistances: { eighth: "1/8 mile", quarter: "1/4 mile", half: "1/2 mile" },
       dragOpponent: "Computer opponent",
       dragGear: "Gear score",
       /** Read out with the stars under each map. */
@@ -688,7 +691,7 @@ export const copy = {
       /** The opening screen for each map, and the steps under its bar. */
       opening: {
         city: { title: "Neon city", body: "Rain on the road and the whole city awake. Go find something to do." },
-        mountain: { title: "Big Basin Way", body: "Tight turns under the redwoods, in the dark. Follow the lines. One crash and you start over." },
+        mountain: { title: "Big Basin Way", body: "Tight turns under the redwoods, with leaves drifting down. Follow the lines. One crash and you start over." },
         drag: { title: "Coast drag strip", body: "A dead straight road, the ocean on your right, and one bike to beat." },
         course: { title: "Dirt race", body: "Four racers, big jumps and loose sand. Get to the first turn first." },
         circuit: { title: "Race circuit", body: "Five bikes, one grid. Brake late, lean hard and stay off the gravel." },
@@ -2457,7 +2460,7 @@ export const copy = {
         speed: { name: "Flat out", what: "Highest speed. The drag strip and sandbox don't count." },
         dirt: { name: "Mud runner", what: "Quickest dirt race lap." },
         circuit: { name: "Apex hunter", what: "Quickest circuit lap." },
-        strip: { name: "Quarter king", what: "Quickest quarter mile on the drag strip. Mile runs count too." },
+        strip: { name: "Quarter king", what: "Quickest quarter mile on the drag strip. Half mile runs count too." },
         climb: { name: "Redwood", what: "How much of Big Basin Way you ride in one go. The last two tiers are for finishing it fast." },
         wins: { name: "Front runner", what: "Races won." },
         miles: { name: "Long hauler", what: "Miles ridden, all together." },
@@ -3040,6 +3043,37 @@ export const copy = {
   },
 
   /** `/diagnose`, including the wizard chrome around each question. */
+  /** One line under each 3D fault picture: what the reader is looking at. */
+  scenes: {
+    hint: "Drag to look around",
+    "battery-pack": "The cells inside the pack. Green is charged, red is nearly empty.",
+    "voltage-sag": "Open the throttle and the whole pack sags, then recovers when you let go.",
+    "hub-motor": "Inside the hub: the small gears carry all the power.",
+    "sensor-ring": "The sensor blinks for every magnet it sees. That is how the bike knows you're pedaling.",
+    "circuit-flow": "Power runs from the battery to the controller to the motor. A break anywhere stops it.",
+    "connector-corrosion": "A plug pulled apart. Heat, crust or a loose pin here cuts the power.",
+    "brake-hydraulic": "Pull the lever and fluid pushes the pads onto the rotor.",
+    "rotor-rub": "The rotor touches the pad once every turn. That is the tick you hear.",
+    "signal-trace": "The throttle signal on its way to the controller, dropping out part way.",
+    "display-mock": "The screen loses its connection for a moment and flickers.",
+    thermal: "The motor and controller heat up under load, then cut back to cool down.",
+    "controller-board": "Inside the controller. The row of black chips does the heavy work.",
+    "current-limits": "The controller decides how much power gets through.",
+    "config-params": "Settings inside the controller. One set too far changes how the bike rides.",
+    "bluetooth-link": "The phone calls the controller and gets no answer.",
+    "fork-damping": "Brake hard and the fork takes the weight.",
+    "rear-shock": "The rear shock using all of its travel.",
+    "steering-load": "Play in the steering shows up as a shake at the bars.",
+    "bearing-play": "The wheel rocks on its axle. It should not move at all.",
+    "error-code": "The screen is reporting a fault. The code says where to look first.",
+    "throttle-twist": "The throttle sends a small voltage. Too little or too much and the controller ignores it.",
+    "chain-drive": "Worn teeth let the chain ride up and jump.",
+    "tire-air": "Air leaving through a small hole. The tire flattens at the bottom.",
+    "wheel-true": "A wheel out of true, swinging side to side.",
+    headlight: "A light on a bad connection flickers before it dies.",
+    "frame-bolt": "The frame and its joints. A loose bolt here creaks every time weight moves.",
+  } satisfies Record<AnimationKey | "hint", string>,
+
   diagnose: {
     packTitle: "Inside a battery pack",
     packHint: "Drag to look around",
@@ -3053,16 +3087,22 @@ export const copy = {
      * with a box, one sentence on what the answer looks like, and real queries to try.
      */
     startLead:
-      "Type what your bike is doing. You get five likely faults and a few checks to narrow it down.",
+      "Type it the way you'd say it. Typos are fine. You get the likely faults and one question to narrow it down.",
     /** Plain-language limit shown next to the search box and on results. */
     possibleNote:
       "Describe what your bike is doing. We'll suggest possible causes, not a confirmed diagnosis.",
     /** The closing line at the end of every result list, right above the Call / Text / Email row. */
     askLead:
       "Still not sure, or not comfortable doing these checks? Call or text (669) 237-3734, or email.",
+    askWays: { call: "Call", text: "Text", email: "Email" },
+    /** Over the phrases offered while someone is still typing. */
+    typingLead: "Did you mean",
     examplesLead: "Try one of these",
     examples: [
+      "won't turn on",
       "power cuts out over bumps",
+      "tire keeps going flat",
+      "stopped working after rain",
       "brakes squeak",
       "motor grinding",
       "charger stays red",
@@ -3163,6 +3203,14 @@ export const copy = {
        * A number here would imply a measurement; this is the honest version of the same bar.
        */
       weakLabel: "possible",
+      chanceTitle: "How this score works",
+      /** Shown before the typos the search put right. */
+      fixedLead: "Read as:",
+      /** Over two or three guide titles, when the words fit more than one. */
+      closerTitle: "Which one sounds closer?",
+      /** Over the first check of the best guide, answered right here. */
+      askKicker: "Answer this to narrow it down",
+      vagueTitle: "That could be a few things. Is it one of these?",
       /** The rider has to be able to tell a model's pick from the site's own word score. */
       modelLabel: "picked by a model",
       /**

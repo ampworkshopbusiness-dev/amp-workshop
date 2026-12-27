@@ -16,6 +16,7 @@ export const electricalSymptoms: Symptom[] = [
       "The bike runs fine until it hits a bump or a curb. Then the assist vanishes, or the whole bike goes dark for a second and comes back. Cold and wet make it worse. New parts do not fix it.",
     common: true,
     urgent: true,
+    say: ["cuts out over bumps", "cuts out randomly", "randomly shuts off", "turns off while riding", "loses power randomly", "loose connection", "loose wire", "cuts out when turning bars", "intermittent power", "cuts out when i turn the handlebars", "cuts out turning"],
     animation: "circuit-flow",
     guideTitle: "E-bike cutting out over bumps: finding a connection that comes and goes",
     guideIntro:

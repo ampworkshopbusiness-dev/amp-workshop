@@ -1,0 +1,22 @@
+/* The 3D picture beside a fault. */
+.fault-scene { margin: 0; display: grid; gap: 8px; min-width: 0; }
+.fault-scene > div { position: relative; overflow: hidden; aspect-ratio: 16 / 10; max-height: 440px; width: 100%; border-radius: 16px; border: 1px solid color-mix(in oklab, var(--n-blue, #4aa3ff) 30%, transparent); background: radial-gradient(circle at 50% 55%, #12304f, #070d18 68%); touch-action: pan-y; cursor: grab; }
+.fault-scene > div:active { cursor: grabbing; }
+.fault-scene small { position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: #a9c4e4; pointer-events: none; opacity: 0.85; }
+.fault-scene figcaption { font-size: calc(14px * var(--text-scale, 1)); line-height: 1.5; color: var(--text-2); }
+/* What the search asks back, and the phrases offered while typing. */
+.qg-ask { margin: 16px 0 6px; padding: 16px; border-radius: 16px; border: 1px solid color-mix(in oklab, var(--n-blue, #4aa3ff) 45%, transparent); background: color-mix(in oklab, var(--n-blue, #4aa3ff) 9%, transparent); }
+.qg-ask small { display: block; margin-bottom: 4px; font-size: 13px; color: var(--n-blue, #7cc0ff); }
+.qg-ask h2 { margin: 0 0 12px; font-size: calc(18px * var(--text-scale, 1)); line-height: 1.35; }
+.qg-ask > div { display: grid; gap: 8px; }
+.qg-ask button { min-height: 46px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); font: inherit; font-size: calc(15px * var(--text-scale, 1)); line-height: 1.4; text-align: left; cursor: pointer; transition: border-color 0.18s, background 0.18s; }
+.qg-ask button:is(:hover, :focus-visible) { border-color: var(--n-blue, #4aa3ff); background: var(--panel-2); }
+.qg-fixed { margin: 8px 0 0; font-size: calc(14px * var(--text-scale, 1)); }
+.qg-fixed b { color: var(--text); }
+.qg-sum { margin: 2px 0 8px; font-size: calc(14.5px * var(--text-scale, 1)); line-height: 1.5; color: var(--text-2); }
+.qg-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; font-size: 13px; color: var(--text-2); }
+.dx-typing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.dx-typing span { font-size: 13px; color: var(--text-2); margin-right: 4px; }
+.dx-typing button { min-height: 40px; padding: 6px 13px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.dx-typing button:is(:hover, :focus-visible) { border-color: var(--n-blue, #4aa3ff); }
+@media (min-width: 760px) { .qg-ask > div { grid-template-columns: 1fr 1fr; } }

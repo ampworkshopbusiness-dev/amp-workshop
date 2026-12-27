@@ -1,5 +1,6 @@
 import type { RoadCar } from "./pack";
 import type * as THREE from "three";
+import { createLeaves } from "./leaves";
 import type { FreeWorld, Obstacle, TrafficNear } from "../city/layout";
 import { landscape, solid } from "../terrain";
 import { createRanges } from "../ranges";
@@ -69,7 +70,7 @@ class Sheet {
  * and forest, over hills taken from real elevation, with lakes, creeks and sand to find off the road. Same contract as the city, so the ride loop
  * is shared.
  */
-export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain, o: { quality: "low" | "high" }): MountainWorld {
+export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain, o: { quality: "low" | "high"; level: LevelId }): MountainWorld {
   const high = o.quality === "high";
   const root = new T.Group();
   scene.add(root);
@@ -747,6 +748,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   sky.frustumCulled = false;
   root.add(sky);
   const ranges = own(createRanges(T, sky, { map: "mountain", small: !high, tall: 260, mist: 0.92 }));
+  const leaves = own(createLeaves(T, root, !high));
   const setDaylight = (day: boolean, rain = false) => {
     const g = skyCanvas.getContext("2d");
     const [top, low, haze, far, near] = day ? (rain ? ["#66727b", "#aab4b9", "#a3adb1", "#7f8c90", "#56645f"] : ["#3f82c6", "#cfe0e6", "#bfd2d6", "#7f9ba4", "#47655a"]) : ["#010207", "#070a14", "#04060a", "#05070d", "#030508"];
@@ -779,6 +781,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     /* No street lamps out here: past the headlamp the forest closes in. */
     scene.fog = new T.Fog(new T.Color(haze).getHex(), day ? (rain ? 34 : 70) : 18, day ? (high ? 390 : 280) : 230);
     ranges.set(day, rain, new T.Color(haze).getHex());
+    leaves.set(day, rain);
     carKit.setNight(!day);
     steelMat.color.setHex(day ? 0xffffff : 0x7d8696);
   };
@@ -830,8 +833,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       s += Math.random() < 0.3 ? 36 + Math.random() * 20 : 80 + Math.random() * 130;
     }
   };
-  const spawn = startOf(map, "gap");
-  setLevel("gap");
+  const spawn = startOf(map, o.level);
+  setLevel(o.level);
   stream(spawn.x, spawn.z, true);
   let clock = Number.NaN;
   const line = Array.from({ length: Math.floor(map.length / 8) }, (_, i) => {
@@ -873,6 +876,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       clock = now;
       const y = map.levelAt(map.locate(x, z)?.s ?? 0);
       sky.position.set(x, y, z);
+      leaves.step(x, y, z, now);
       /* A jump to the other end of the road has nothing around it yet. */
       stream(x, z, !chunks.has(Math.min(last, Math.max(0, Math.floor((map.locate(x, z)?.s ?? 0) / CHUNK)))));
       drive(x, z, dt);

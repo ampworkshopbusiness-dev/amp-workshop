@@ -89,7 +89,7 @@ import {
 import { createCarKit, type CarVariant } from "./city/cars";
 import { createCitySurfaces, FACADE_CELLS, type FacadeStyle } from "./city/surfaces";
 import { createTreeKit, TREE_KINDS, type TreeKind } from "./trees";
-import { BIKE_SLOTS, createTraffic, PALETTE as CAR_PAINT, signalColors, type TrafficHandle } from "./city/traffic";
+import { createTraffic, PALETTE as CAR_PAINT, signalColors, type TrafficHandle } from "./city/traffic";
 import { createAds } from "./city/ads";
 import { NEON, buildUnderpasses, createNeonSigns, type DowntownKit } from "./city/downtown";
 import { buildTransit, createTrains } from "./city/transit";
@@ -98,8 +98,6 @@ import { createAircraft } from "./city/aircraft";
 import { createSight, type Eye } from "./city/occlude";
 import { buildSkyway } from "./city/skywayMesh";
 import { buildJunkyard } from "./city/junkyard";
-import { createBikeFleet } from "./npcBikes";
-import { streetBuilds } from "../data/npcBuilds";
 import { realWindows, type WindowLook } from "./city/windows";
 import { BUILDING_KIT, type KitGeo } from "./city/buildingKit";
 
@@ -2270,8 +2268,7 @@ export function createFreeWorld(
   instanced(dashMarks, yellowMat, flat);
 
   /* ---------------------------------------------------------------- traffic */
-  const bikeFleet = createBikeFleet(T, worldRoot, streetBuilds.map((choices) => ({ choices })), BIKE_SLOTS, high ? 0.009 : 0.016);
-  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 72, true), wreck: carKit.wreck, wreckRoot: worldRoot, bikes: { fleet: bikeFleet, designs: streetBuilds.length } }, opts.trafficSeed ?? seed);
+  const traffic: TrafficHandle = createTraffic({ T, unitBox, lambert, basic, trackGeo, cars: carKit.fleet(worldRoot, 72, true), wreck: carKit.wreck, wreckRoot: worldRoot }, opts.trafficSeed ?? seed);
   const minimapCache: MinimapData = minimapData();
 
   /* ---------------------------------------------------------------- streamed local detail with fast-ride look-ahead */
@@ -2507,7 +2504,6 @@ export function createFreeWorld(
     }
     detailChunks.clear();
     traffic.clear();
-    bikeFleet.dispose();
     scene.remove(worldRoot);
     chunksRoot.clear();
     worldRoot.clear();
@@ -2516,7 +2512,6 @@ export function createFreeWorld(
   };
 
   return {
-    ready: bikeFleet.ready,
     spawn: { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw },
     get activeChunks() {
       return detailChunks.size;
@@ -2558,8 +2553,6 @@ export function createFreeWorld(
     setTrafficDensity: (scale) => traffic.setDensity(scale),
     setDaylight: (day: boolean, rain?: boolean) => {
       applyDaylight(day, rain);
-      const k = day ? 1 : AFTER_DARK;
-      bikeFleet.dim(k);
     },
     districtAt,
     dispose,
