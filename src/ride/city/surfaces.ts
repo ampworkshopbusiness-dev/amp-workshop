@@ -18,7 +18,6 @@ export interface CitySurfaces {
   grass: THREE.Texture;
   /** Wind-rippled sand with grit and darker damp patches. */
   sand: THREE.Texture;
-  clouds: THREE.Texture;
   /** Road repairs: patch, cracks, manhole, oil stain in the four quarters. */
   scars: THREE.Texture;
   /** Soft round falloff: contact shadows, lamp pools and light halos. */
@@ -327,33 +326,6 @@ export function createCitySurfaces(T: Three, fine = true): CitySurfaces {
     }
     grain(g, w, h, 30, 92);
   });
-  const clouds = sheet(256, 256, (g, w, h) => {
-    /* Layered value noise that wraps, thresholded into cloud banks. */
-    const r = rng(80);
-    const M = 64;
-    const lattice = Float32Array.from({ length: M * M }, r);
-    const at = (x: number, y: number, cells: number) => {
-      const fx = (x / w) * cells;
-      const fy = (y / h) * cells;
-      const x0 = Math.floor(fx);
-      const y0 = Math.floor(fy);
-      const s = (t: number) => t * t * (3 - 2 * t);
-      const u = s(fx - x0);
-      const v = s(fy - y0);
-      const p = (i: number, j: number) => lattice[((j + cells) % cells) * M + ((i + cells) % cells)];
-      return (p(x0, y0) * (1 - u) + p(x0 + 1, y0) * u) * (1 - v) + (p(x0, y0 + 1) * (1 - u) + p(x0 + 1, y0 + 1) * u) * v;
-    };
-    const img = g.createImageData(w, h);
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const n = at(x, y, 4) * 0.46 + at(x, y, 8) * 0.26 + at(x, y, 16) * 0.15 + at(x, y, 32) * 0.08 + at(x, y, 64) * 0.05;
-        const c = Math.min(1, Math.max(0, (n - 0.44) / 0.2)) * 255;
-        const i = (y * w + x) * 4;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = c;
-        img.data[i + 3] = 255;
-      }
-    g.putImageData(img, 0, 0);
-  }, { data: true });
   const scars = sheet(512, 512, (g) => {
     const r = rng(90);
     /* Tar patch. */
@@ -433,7 +405,6 @@ export function createCitySurfaces(T: Three, fine = true): CitySurfaces {
     paving,
     grass,
     sand,
-    clouds,
     scars,
     soft,
     reflection,

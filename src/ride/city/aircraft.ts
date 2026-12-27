@@ -3,8 +3,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 type Three = typeof import("three");
 
-/** Planes coming in over downtown, and a helicopter that circles the rider or lights up a chase. */
-export function createAircraft(T: Three, parent: THREE.Object3D, own: <G extends { dispose(): void }>(g: G) => G, tex: { soft: THREE.Texture }) {
+/** Planes coming in over downtown, and a helicopter that circles the rider. */
+export function createAircraft(T: Three, parent: THREE.Object3D, own: <G extends { dispose(): void }>(g: G) => G) {
   const paint = (parts: [THREE.BufferGeometry, number][]) =>
     own(
       mergeGeometries(
@@ -77,30 +77,22 @@ export function createAircraft(T: Three, parent: THREE.Object3D, own: <G extends
   heli.add(new T.Mesh(heliGeo, body), new T.Mesh(heliLamps, lamp), rotor, heliBlink);
   heli.scale.setScalar(1.35);
 
-  /* The searchlight: a soft cone, and the spot it makes on the ground. */
-  const beamMat = own(new T.MeshBasicMaterial({ color: 0xbfe2ff, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false }));
-  const beam = new T.Mesh(own(new T.CylinderGeometry(0.4, 6, 1, 20, 1, true).translate(0, -0.5, 0)), beamMat);
-  const spotMat = own(new T.MeshBasicMaterial({ map: tex.soft, color: 0xbfe2ff, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
-  const spot = new T.Mesh(own(new T.PlaneGeometry(20, 20).rotateX(-Math.PI / 2)), spotMat);
-  for (const o of [plane, heli, beam, spot]) {
+  for (const o of [plane, heli]) {
     o.traverse((m) => (m.frustumCulled = false));
     parent.add(o);
   }
-  beam.renderOrder = spot.renderOrder = 4;
 
-  const down = new T.Vector3(0, -1, 0);
   const aim = new T.Vector3();
   const from = new T.Vector3();
   let wait = 9;
   let leg = 0;
   let trip = 0;
   let turn = 0;
-  let hunt = 0;
   let placed = false;
   const LONG = 1500;
   return {
     /** Metres to the plane and to the helicopter. */
-    step(dt: number, now: number, x: number, y: number, z: number, chase: boolean): { plane: number; heli: number } {
+    step(dt: number, now: number, x: number, y: number, z: number): { plane: number; heli: number } {
       lampFlash.color.setScalar(now % 1.1 < 0.12 ? 1 : 0.05);
       /* Planes come in from the south-east, down toward the airport north-west of town. */
       let planeGap = Infinity;
@@ -123,34 +115,20 @@ export function createAircraft(T: Three, parent: THREE.Object3D, own: <G extends
         planeGap = plane.position.distanceTo(aim.set(x, y, z));
         if (leg > LONG) wait = 24 + ((trip * 7.3) % 20);
       }
-      hunt += ((chase ? 1 : 0) - hunt) * Math.min(1, dt * 0.5);
-      turn += dt * (0.13 + hunt * 0.12);
-      const r = 105 - hunt * 78;
-      aim.set(x + Math.cos(turn) * r, y + 66 - hunt * 28, z + Math.sin(turn) * r);
+      turn += dt * 0.13;
+      const r = 105;
+      aim.set(x + Math.cos(turn) * r, y + 66, z + Math.sin(turn) * r);
       if (!placed || heli.position.distanceTo(aim) > 700) heli.position.copy(aim);
       placed = true;
       from.copy(heli.position);
-      heli.position.lerp(aim, 1 - Math.exp(-dt * (0.45 + hunt * 0.8)));
+      heli.position.lerp(aim, 1 - Math.exp(-dt * 0.45));
       const [vx, vz] = [heli.position.x - from.x, heli.position.z - from.z];
       if (Math.hypot(vx, vz) > 1e-4) {
         const want = Math.atan2(-vz, vx);
         heli.rotation.y += Math.atan2(Math.sin(want - heli.rotation.y), Math.cos(want - heli.rotation.y)) * Math.min(1, dt * 1.6);
       }
-      heli.rotation.z = -0.1 - hunt * 0.06;
+      heli.rotation.z = -0.1;
       rotor.rotation.y = now * 31;
-      const lit = Math.max(0, hunt - 0.15);
-      beam.visible = spot.visible = lit > 0.02;
-      if (beam.visible) {
-        beamMat.opacity = 0.075 * lit;
-        spotMat.opacity = 0.5 * lit;
-        aim.set(x + Math.sin(now * 1.3) * 1.6, y, z + Math.cos(now * 1.1) * 1.6);
-        beam.position.copy(heli.position).y -= 1.6;
-        spot.position.copy(aim).y += 0.12;
-        aim.sub(beam.position);
-        const len = aim.length();
-        beam.quaternion.setFromUnitVectors(down, aim.divideScalar(len));
-        beam.scale.set(1, len, 1);
-      }
       return { plane: planeGap, heli: heli.position.distanceTo(aim.set(x, y, z)) };
     },
   };

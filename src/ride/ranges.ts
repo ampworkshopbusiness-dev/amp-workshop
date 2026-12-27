@@ -4,10 +4,13 @@ import { SUN, type SunMap } from "./sunlight";
 type Three = typeof import("three");
 
 /**
- * The mountains round every map: one ring of real slopes that travels with the bike, with forest on
- * the gentle ground, bare rock where it is steep, and trees and boulders standing on the near side.
+ * The mountains round every map, travelling with the bike: three ridges one behind the other, each
+ * taller and paler than the one in front, with mist lying in the valleys between them. The trees and
+ * rocks on them are drawn as small as they would look from miles off, which is what makes them far.
  */
-const [NEAR, FAR] = [560, 960];
+const [NEAR, FAR] = [560, 980];
+/** Where each ridge stands, how wide it is, and its share of the full height. */
+const RIDGES: [at: number, wide: number, high: number][] = [[640, 78, 0.27], [770, 84, 0.5], [900, 92, 0.84]];
 
 const hash = (x: number, z: number) => {
   const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
@@ -106,20 +109,24 @@ export interface Ranges {
   dispose(): void;
 }
 
-export function createRanges(T: Three, parent: THREE.Object3D, o: { map: SunMap; small: boolean; tall?: number; /** How thick the haze lies at the foot, 0 to 1, so they rise out of the fog instead of floating on it. */ mist?: number; /** 0 to 1: how much mountain stands in a direction. */ mask?: (dx: number, dz: number) => number }): Ranges {
+export function createRanges(T: Three, parent: THREE.Object3D, o: { map: SunMap; small: boolean; tall?: number; /** How thick the mist lies in the valleys, 0 to 1. */ mist?: number; /** 0 to 1: how much mountain stands in a direction. */ mask?: (dx: number, dz: number) => number }): Ranges {
   const root = new T.Group();
   root.name = "ranges";
   parent.add(root);
   const owned: { dispose(): void }[] = [];
   const own = <X extends { dispose(): void }>(x: X): X => (owned.push(x), x);
   const tall = o.tall ?? 200;
-  const [around, rows] = o.small ? [220, 9] : [440, 15];
+  const [around, rows] = o.small ? [240, 15] : [560, 27];
   const shift = o.map.length * 731;
   const heightAt = (x: number, z: number) => {
     const r = Math.hypot(x, z);
     const share = o.mask ? o.mask(x / r, z / r) : 1;
-    const up = smooth(NEAR - 10, FAR - 70, r);
-    return -14 + share * tall * up * (0.3 + 0.95 * ridges(x + shift, z - shift)) + 14 * smooth(NEAR, NEAR + 60, r) * share;
+    let top = 0;
+    RIDGES.forEach(([at, wide, high], i) => {
+      const t = Math.min(1, Math.abs(r - at) / wide);
+      top = Math.max(top, high * (0.34 + 0.9 * ridges(x + shift + i * 911, z - shift + i * 577)) * (1 - t) ** 0.85);
+    });
+    return -14 - 45 * (1 - share) + share * (tall * top + 9 * smooth(NEAR, NEAR + 40, r));
   };
 
   const pos: number[] = [];
@@ -153,12 +160,14 @@ export function createRanges(T: Three, parent: THREE.Object3D, o: { map: SunMap;
       const bare = Math.min(1, cliff + top);
       c.lerp(d, bare);
       pos.push(x, y, z);
-      uv.push((a * r) / 46, (y + r * 0.6) / 46);
+      uv.push((a * r) / 20, (y + r * 0.6) / 20);
       base.push(c.r, c.g, c.b);
       sunny.push(Math.max(0, n.dot(sun)));
       hazy.push((r - NEAR) / (FAR - NEAR));
-      misty.push((o.mist ?? 0.2) * (1 - smooth(tall * 0.02, tall * 0.9, y)));
-      if (i < around && j > 0 && j < rows * 0.75 && y > 2) spots.push({ x, y, z, rock: bare > 0.45, at: pos.length / 3 - 1 });
+      /* Mist fills each valley up to a share of the ridge behind it. */
+      const step = RIDGES[Math.min(2, Math.max(0, Math.floor((r - 575) / 130)))][2] * tall;
+      misty.push((o.mist ?? 0.82) * (1 - smooth(step * 0.02, step * 0.4, y)));
+      if (i < around && j > 0 && r < 800 && y > 4) spots.push({ x, y, z, rock: bare > 0.45, at: pos.length / 3 - 1 });
       if (i < around && j < rows) {
         const [p, q] = [j * (around + 1) + i, (j + 1) * (around + 1) + i];
         idx.push(p, p + 1, q, q, p + 1, q + 1);
@@ -205,9 +214,9 @@ export function createRanges(T: Three, parent: THREE.Object3D, o: { map: SunMap;
     const of: number[] = [];
     for (let k = 0; k < mesh.count && list.length; k++) {
       const s = list[Math.floor(hash(k, rock ? 5 : 6) * list.length)];
-      const [x, z] = [s.x + (hash(k, 7) - 0.5) * 16, s.z + (hash(k, 8) - 0.5) * 16];
-      const size = rock ? 5 + hash(k, 9) ** 2 * 15 : 15 + hash(k, 9) * 15;
-      obj.position.set(x, heightAt(x, z) - (rock ? size * 0.25 : 1), z);
+      const [x, z] = [s.x + (hash(k, 7) - 0.5) * 12, s.z + (hash(k, 8) - 0.5) * 12];
+      const size = rock ? 1.6 + hash(k, 9) ** 2 * 4 : 4 + hash(k, 9) * 4.5;
+      obj.position.set(x, heightAt(x, z) - (rock ? size * 0.25 : 0.5), z);
       obj.rotation.set(rock ? hash(k, 3) : 0, hash(k, 4) * 6.28, 0);
       obj.scale.setScalar(size);
       obj.updateMatrix();
@@ -217,7 +226,7 @@ export function createRanges(T: Three, parent: THREE.Object3D, o: { map: SunMap;
     if (!list.length) mesh.count = 0;
     return { mesh, of, rock };
   };
-  const things = [stand(false, o.small ? 700 : 2600, pineGeometry(T)), stand(true, o.small ? 120 : 420, boulderGeometry(T))];
+  const things = [stand(false, o.small ? 900 : 4200, pineGeometry(T)), stand(true, o.small ? 60 : 260, boulderGeometry(T))];
   for (const m of [slopes, ...things.map((t) => t.mesh)]) {
     m.frustumCulled = false;
     m.renderOrder = -7.5;
@@ -225,19 +234,21 @@ export function createRanges(T: Three, parent: THREE.Object3D, o: { map: SunMap;
     root.add(m);
   }
 
-  const [haze, light, shade] = [new T.Color(), new T.Color(), new T.Color()];
+  const [haze, air, light, shade] = [new T.Color(), new T.Color(), new T.Color(), new T.Color()];
   /** One point's color for the hour. */
   const lit = (out: THREE.Color, at: number, day: boolean, thick: number, lift: number) => {
     const s = day ? sunny[at] : 0.35 + sunny[at] * 0.5;
     d.copy(shade).lerp(light, s);
     out.multiply(d).multiplyScalar(lift);
-    return out.lerp(haze, Math.min(1, Math.max(misty[at], thick + (o.mist ?? 0) * (day ? 0.34 : 0.1) + hazy[at] * 0.3 + misty[at] * 0.4)));
+    /* Blue air first, thicker with every ridge, then the mist lying low. */
+    return out.lerp(air, Math.min(0.94, thick + 0.26 + hazy[at] * 0.62)).lerp(haze, misty[at]);
   };
   const set = (day: boolean, rain: boolean, horizon: number) => {
     haze.setHex(horizon);
+    air.setHex(day ? (rain ? 0x8b97a1 : 0x86a9cc) : 0x18203a).lerp(haze, 0.35);
     light.setHex(day ? (rain ? 0xaab2b8 : 0xfff0d6) : 0x5a6aa2);
     shade.setHex(day ? (rain ? 0x8a949c : 0x7488a6) : 0x161c34);
-    const thick = day ? (rain ? 0.5 : 0.1) : 0.26;
+    const thick = day ? (rain ? 0.34 : 0) : 0.12;
     for (let i = 0; i < color.count; i++) {
       lit(c.setRGB(base[i * 3], base[i * 3 + 1], base[i * 3 + 2]), i, day, thick, 1.25);
       color.setXYZ(i, c.r, c.g, c.b);

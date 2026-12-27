@@ -1,0 +1,199 @@
+import type * as THREE from "three";
+import { boulderGeometry, pineGeometry } from "../ranges";
+import { landscape, solid } from "../terrain";
+import { bush, createTreeKit, type TreeKind } from "../trees";
+
+type Three = typeof import("three");
+
+/** The hillside repeats after this many metres, longer than the fog lets anyone see. */
+export const TILE = 1200;
+
+/* Noise that meets itself after one tile, so the end of one is the start of the next. */
+const hash = (i: number, j: number) => {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+const wrap = (x: number, z: number, cell: number, seed: number) => {
+  const n = Math.round(TILE / cell);
+  const [u, v] = [x / cell, (z / TILE) * n];
+  const [i, j] = [Math.floor(u), Math.floor(v)];
+  const [a, b] = [u - i, v - j].map((t) => t * t * (3 - 2 * t));
+  const at = (p: number, q: number) => hash(p + seed, ((q % n) + n) % n);
+  return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+};
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** Height of the hill `out` metres from the edge of the road: a cut bank, then long spurs with gullies between them. */
+export const landHeight = (out: number, z: number): number => {
+  if (out < 2.5) return -0.05;
+  const spur = 1 - Math.abs(wrap(out * 0.35, z, 200, 3) * 2 - 1);
+  const fold = 1 - Math.abs(wrap(out * 0.6, z, 75, 11) * 2 - 1);
+  const bank = 5.5 * smooth(3, 13, out) * (0.45 + 0.9 * wrap(0, z, 100, 7));
+  const slope = Math.max(0, out - 11) ** 1.04 * (0.3 + 0.34 * spur + 0.12 * fold);
+  return bank + slope + (wrap(out, z, 24, 5) - 0.5) * Math.min(5, out * 0.12) + (wrap(out, z, 8, 9) - 0.5) * Math.min(1.2, out * 0.05);
+};
+
+/** Height of the sea cliff `over` metres past the ocean edge of the road, down to where the beach takes over. */
+export const cliffHeight = (over: number, z: number): number =>
+  over < 3.4 ? -0.06 - over * 0.12 : -0.47 - (over - 3.4) * 1.32 + (wrap(over, z, 30, 51) - 0.5) * Math.min(8, (over - 3.4) * 1.1) + (wrap(over, z, 8, 55) - 0.5) * Math.min(1.6, (over - 3.4) * 0.3);
+
+/**
+ * The land side of the coast road: steep chaparral like Big Sur's, golden where the grass has dried
+ * and red where the bank is cut, with brush, cypress and firs. One stretch is built once and laid
+ * end to end around the rider, so a four mile road costs no more than the part in sight.
+ */
+export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; small: boolean; rand: () => number }) {
+  const { edge, small, rand } = o;
+  const owned: { dispose(): void }[] = [];
+  const own = <X extends { dispose(): void }>(x: X): X => (owned.push(x), x);
+  const cols = [0, 1.4, 2.6, 4, 6, 8.5, 11.5, 15, 19, 24, 30, 37, 45, 54, 65, 78, 93, 111, 132, 157, 186, 220, 262];
+  const drops = [0, 1.6, 3.4, 5, 7, 9.5, 12, 15, 18, 21, 24, 27];
+  const step = small ? 10 : 6;
+  /** A tile is laid in pieces short enough for the camera to skip the ones behind it. */
+  const PIECES = 4;
+  const long = TILE / PIECES;
+  const mat = own(landscape(T, solid(T, !small, { vertexColors: true }), { dry: 0xb39a55, soil: 0x9a5f3c, rock: 0x94775b, dryness: 0.44, bare: 0.3, bump: 1.2 }));
+  mat.userData.wet = 0.15;
+  const kit = own(createTreeKit(T));
+  const [scrub, straw, red, moss] = [0x45592f, 0x8c8449, 0x8a5b3f, 0x5f7335].map((c) => new T.Color(c));
+  const c = new T.Color();
+  const build = (n: number) => {
+    const g = new T.Group();
+    const [pos, col, idx]: number[][] = [[], [], []];
+    const rows = Math.round(long / step);
+    for (let k = 0; k <= rows; k++) {
+      const z = -(n * long + (k / rows) * long);
+      cols.forEach((out, i) => {
+        pos.push(-edge - out, landHeight(out, z), z + n * long);
+        const patch = wrap(out, z, 40, 21) * 0.6 + wrap(out, z, 15, 25) * 0.4;
+        c.copy(scrub).lerp(moss, smooth(0.4, 0.75, patch)).lerp(straw, smooth(0.62, 0.8, wrap(out, z, 60, 33)) * 0.85);
+        if (out < 12 && out > 2.5) c.lerp(red, 0.75 * smooth(0.3, 0.6, wrap(out, z, 30, 41)));
+        if (out <= 2.6) c.lerp(red, 0.5).multiplyScalar(1.15);
+        col.push(c.r, c.g, c.b);
+        if (k && i) {
+          const a = k * cols.length + i;
+          idx.push(a - 1, a, a - cols.length - 1, a, a - cols.length, a - cols.length - 1);
+        }
+      });
+    }
+    const seen = pos.length / 3;
+    for (let k = 0; k <= rows; k++) {
+      const z = -(n * long + (k / rows) * long);
+      drops.forEach((over, i) => {
+        pos.push(edge + over, cliffHeight(over, z), z + n * long);
+        c.copy(scrub).lerp(straw, wrap(over, z, 40, 61) * 0.7).lerp(red, over > 3 ? 0.35 : 0.1);
+        col.push(c.r, c.g, c.b);
+        if (k && i) {
+          const a = seen + k * drops.length + i;
+          idx.push(a - 1, a - drops.length - 1, a, a, a - drops.length - 1, a - drops.length);
+        }
+      });
+    }
+    const geo = own(new T.BufferGeometry());
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    g.add(new T.Mesh(geo, mat));
+    return g;
+  };
+  const pieces = Array.from({ length: PIECES }, (_, n) => build(n));
+
+  /* ---- what grows on it */
+  const obj = new T.Object3D();
+  const spot = (from: number, to: number, lean = 1) => {
+    const out = from + rand() ** lean * (to - from);
+    const z = -rand() * long;
+    return { out, z };
+  };
+  const plant = (parts: [THREE.BufferGeometry, THREE.Material][], count: number, where: () => { out: number; z: number }, size: (out: number) => [number, number], tint: number[], sink = 0.15, shade = false) =>
+    pieces.forEach((g, n) => {
+      const at: THREE.Matrix4[] = [];
+      for (let i = 0; i < count; i++) {
+        const p = where();
+        const [s, tall] = size(p.out);
+        const y = p.out < 0 ? cliffHeight(-p.out - across, p.z - n * long) : landHeight(p.out, p.z - n * long);
+        obj.position.set(-edge - p.out, y - sink * s, p.z);
+        obj.rotation.set(0, rand() * 6.283, 0);
+        obj.scale.set(s, s * tall, s);
+        obj.updateMatrix();
+        at.push(obj.matrix.clone());
+      }
+      for (const [geo, m] of parts) {
+        const mesh = own(new T.InstancedMesh(geo, m, at.length));
+        at.forEach((q, i) => {
+          mesh.setMatrixAt(i, q);
+          mesh.setColorAt(i, c.setHex(tint[i % tint.length]).multiplyScalar(0.85 + ((i * 7) % 10) * 0.03));
+        });
+        mesh.computeBoundingSphere();
+        if (!shade) mesh.userData.noShade = true;
+        g.add(mesh);
+      }
+    });
+  /** The seaward edge, where `out` is negative: past the rail and over the lip. */
+  const across = edge * 2;
+  const seaward = () => ({ out: -(across + 1 + rand() ** 1.5 * 19), z: -rand() * long });
+  const green = [0xe4efc4, 0xc6d79c, 0xf4ecb0, 0xb9cba0, 0xd9c98a];
+  const sage = [0xc9d2bd, 0xe6dfae, 0xb4c2a6];
+  const brush = [own(bush(T, 3, small ? 9 : 15, 1)), own(bush(T, 8, small ? 9 : 14, 0))];
+  const k = small ? 0.4 : 1;
+  plant([[brush[0], kit.leaves]], Math.round(230 * k), () => spot(3.5, 62, 1.5), (out) => [0.8 + rand() * 1 + out * 0.012, 0.8 + rand() * 0.4], green);
+  plant([[brush[1], kit.leaves]], Math.round(130 * k), () => spot(3.2, 50, 1.5), (out) => [0.7 + rand() * 0.9 + out * 0.012, 0.75 + rand() * 0.4], sage);
+  plant([[brush[0], kit.leaves]], Math.round(110 * k), seaward, () => [0.5 + rand() * 0.8, 0.7], green);
+  plant([[brush[1], kit.leaves]], Math.round(60 * k), seaward, () => [0.5 + rand() * 0.7, 0.6], sage);
+  /* Far up the slope the same brush is only a rounded lump. */
+  const lump = own(new T.IcosahedronGeometry(1, 0));
+  const lumpMat = own(new T.MeshLambertMaterial({ color: 0xffffff, flatShading: false }));
+  plant([[lump, lumpMat]], Math.round(620 * k), () => spot(52, 255), () => [1.4 + rand() * 2.6, 0.6 + rand() * 0.3], [0x3c5029, 0x4d6433, 0x6d7440, 0x33482a, 0x837d45], 0.2);
+  const tree = (kind: TreeKind, count: number, from: number, to: number, s: number) =>
+    plant([[kit.parts[kind].bark, kit.bark], [kit.parts[kind].leaves, kit.leaves]], Math.max(1, Math.round(count * k)), () => spot(from, to, 1.3), () => [s * (0.75 + rand() * 0.5), 0.9 + rand() * 0.25], [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4], 0.1, true);
+  tree("cypress", 5, 7, 40, 1.15);
+  tree("liveoak", 5, 9, 60, 1.05);
+  tree("fir", 4, 20, 90, 1);
+  tree("madrone", 3, 8, 50, 1);
+  tree("redwood", 3, 34, 100, 1);
+  plant([[own(pineGeometry(T)), own(new T.MeshLambertMaterial({ vertexColors: true }))]], Math.round(46 * k), () => spot(90, 250), () => [9 + rand() * 9, 1], [0x33502f, 0x3e5a35, 0x2c4429], 0.05);
+  plant([[own(boulderGeometry(T)), own(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))]], Math.round(42 * k), () => spot(3, 60, 1.4), (out) => [0.4 + rand() ** 2 * 2.2 + out * 0.01, 0.9], [0xa39078, 0x8c7a66, 0xb29a7c], 0.3);
+  /* Grass along both shoulders. */
+  const blade: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * 6.283;
+    const [x, z] = [Math.cos(a), Math.sin(a)];
+    blade.push(x * 0.1 - z * 0.05, 0, z * 0.1 + x * 0.05, x * 0.1 + z * 0.05, 0, z * 0.1 - x * 0.05, x * 0.5, 0.8 - (i % 3) * 0.2, z * 0.5);
+  }
+  const tuft = own(new T.BufferGeometry());
+  tuft.setAttribute("position", new T.Float32BufferAttribute(blade, 3));
+  tuft.setAttribute("normal", new T.Float32BufferAttribute(blade.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  const grass = own(new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide }));
+  plant([[tuft, grass]], Math.round(420 * k), () => (rand() < 0.4 ? { out: -(across + 0.7 + rand() * 3), z: -rand() * long } : spot(1.4, 16, 1.6)), () => [0.5 + rand() * 0.8, 1], [0xb5a55c, 0x8f9650, 0xc9b56a, 0x74833f], 0.05);
+
+  /* ---- laid end to end. Two of each piece, so any stretch of road can be covered; five show at a time. */
+  const laid = [...pieces, ...pieces.map((g) => g.clone())].map((g, i) => {
+    g.userData.moves = true;
+    g.visible = false;
+    root.add(g);
+    return { g, n: i % PIECES };
+  });
+  let from = NaN;
+  return {
+    /** Keep one piece behind the rider and at least 900 m ahead covered. */
+    step(z: number) {
+      const at = Math.floor(-z / long);
+      if (at === from) return;
+      from = at;
+      for (const l of laid) l.g.visible = false;
+      for (let slot = at - 1; slot < at + 4; slot++) {
+        const l = laid.find((o) => !o.g.visible && o.n === ((slot % PIECES) + PIECES) % PIECES);
+        if (!l) continue;
+        l.g.visible = true;
+        l.g.position.z = -slot * long;
+      }
+    },
+    dispose() {
+      for (const l of laid) root.remove(l.g);
+      for (const x of owned) x.dispose();
+    },
+  };
+}

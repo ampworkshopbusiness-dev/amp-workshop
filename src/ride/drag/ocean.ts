@@ -1,0 +1,126 @@
+import type * as THREE from "three";
+import { SUN } from "../sunlight";
+import { noiseSheet } from "../terrain";
+
+type Three = typeof import("three");
+
+/** Out to the horizon. */
+export const SEA_REACH = 5600;
+
+/**
+ * The color of the Pacific, one set of lines for the breaking waves by the shore and the open water
+ * behind them, so there is no join: turquoise over the shallows, kelp beds, deep blue further out,
+ * the sky lying on it, and sun on the ripples.
+ */
+export const SEA_GLSL = /* glsl */ `
+uniform sampler2D seaNoise; uniform vec3 seaDeep, seaMid, seaShoal, seaLow, seaHigh, seaSun, seaDir; uniform float seaShore, seaClock, seaLight;
+vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
+  vec3 to = cameraPosition - at; float far = length(to); vec3 V = to / far;
+  float out0 = at.x - seaShore;
+  vec4 big = texture2D(seaNoise, at.xz * 0.00071 + 0.2);
+  vec4 mid = texture2D(seaNoise, at.zx * 0.0043 + seaClock * 0.0009);
+  float calm = exp(-far / 520.0);
+  vec2 a = texture2D(seaNoise, at.xz * vec2(0.021, 0.034) + seaClock * vec2(-0.021, 0.009)).ga - 0.5;
+  vec2 b = texture2D(seaNoise, at.zx * vec2(0.083, 0.061) + seaClock * vec2(0.026, -0.031)).ab - 0.5;
+  N = normalize(N + vec3(a.x * 0.42 + b.x * 0.36 * calm, 0.0, a.y * 0.42 + b.y * 0.36 * calm) * (0.3 + 0.7 * calm));
+  float d = out0 + (big.g - 0.5) * 90.0 + (mid.r - 0.5) * 40.0;
+  vec3 c = mix(seaShoal, seaMid, smoothstep(24.0, 150.0, d));
+  c = mix(c, seaDeep, smoothstep(130.0, 620.0, d));
+  /* Kelp beds, brown and flat, a little way out. */
+  float kelp = smoothstep(0.6, 0.72, big.b * 0.55 + mid.g * 0.45) * smoothstep(90.0, 150.0, d) * (1.0 - smoothstep(420.0, 640.0, d));
+  c = mix(c, vec3(0.05, 0.043, 0.036), kelp * 0.55);
+  /* Wind on the water, lighter and darker lanes. */
+  c *= 0.84 + 0.34 * mid.b * (1.0 - kelp);
+  c = mix(c, seaShoal * 1.1, smoothstep(0.25, 0.8, lift) * 0.55);
+  c *= seaLight;
+  float face = max(0.1, dot(N, V));
+  float shine = 0.02 + 0.3 * pow(1.0 - face, 5.0);
+  vec3 R = reflect(-V, N);
+  c = mix(c, mix(seaLow, seaHigh, smoothstep(0.0, 0.5, abs(R.y))), shine * (1.0 - kelp * 0.5));
+  float hot = max(0.0, dot(R, seaDir));
+  c += seaSun * (pow(hot, 240.0) * 1.7 * step(0.5, b.x + 0.5) + pow(hot, 22.0) * 0.1);
+  /* A few white crests far out, and the surf the waves hand over. */
+  float cap = smoothstep(0.83, 0.93, texture2D(seaNoise, at.xz * vec2(0.012, 0.031) + seaClock * vec2(-0.012, 0.002)).a) * smoothstep(0.45, 0.7, mid.a) * exp(-far / 1100.0);
+  c = mix(c, vec3(0.86, 0.91, 0.93) * seaLight, clamp(foam + cap * 0.7, 0.0, 1.0));
+  /* Air between here and there, never quite hiding it: the line of the horizon stays blue. */
+  return mix(c, seaLow, 0.34 * (1.0 - exp(-far / 3600.0)));
+}`;
+
+export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; level: number; small: boolean }) {
+  const uniforms = {
+    seaNoise: { value: noiseSheet(T) },
+    seaDeep: { value: new T.Color() },
+    seaMid: { value: new T.Color() },
+    seaShoal: { value: new T.Color() },
+    seaLow: { value: new T.Color() },
+    seaHigh: { value: new T.Color() },
+    seaSun: { value: new T.Color() },
+    seaDir: { value: new T.Vector3(...SUN.drag).normalize() },
+    seaShore: { value: 0 },
+    seaClock: { value: 0 },
+    seaLight: { value: 1 },
+    /** The stretch the breaking waves cover, which this sheet leaves to them. */
+    seaWaves: { value: new T.Vector3() },
+    seaWide: { value: 0 },
+  };
+  /* Rings that grow with distance: detail near, almost nothing far. */
+  const [around, rings] = o.small ? [48, 10] : [72, 14];
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let j = 0; j <= rings; j++)
+    for (let i = 0; i <= around; i++) {
+      const r = j ? 90 * (SEA_REACH / 90) ** ((j - 1) / (rings - 1)) : 0;
+      const a = (i / around) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, 0, Math.sin(a) * r);
+      if (i && j) {
+        const [p, q] = [j * (around + 1) + i, (j - 1) * (around + 1) + i];
+        idx.push(p - 1, q - 1, p, p, q - 1, q);
+      }
+    }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  const mat = new T.ShaderMaterial({
+    uniforms,
+    side: T.DoubleSide,
+    vertexShader: "varying vec3 vAt; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: `varying vec3 vAt; uniform vec3 seaWaves; uniform float seaWide; ${SEA_GLSL}
+      void main(){
+        float d = vAt.x - seaWaves.x;
+        if (d < -4.0 || (d < seaWide && vAt.z < seaWaves.y && vAt.z > seaWaves.z)) discard;
+        gl_FragColor = vec4(seaColor(vAt, vec3(0.0, 1.0, 0.0), 0.0, 0.0), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new T.Mesh(geo, mat);
+  mesh.name = "ocean";
+  mesh.frustumCulled = false;
+  mesh.position.y = o.level;
+  root.add(mesh);
+  return {
+    uniforms,
+    set(day: boolean, rain: boolean, low: THREE.Color, high: THREE.Color) {
+      const u = uniforms;
+      u.seaDeep.value.setHex(day ? (rain ? 0x2a4658 : 0x0d4478) : 0x05101f);
+      u.seaMid.value.setHex(day ? (rain ? 0x3a5c68 : 0x156a92) : 0x081a2c);
+      u.seaShoal.value.setHex(day ? (rain ? 0x5b7f80 : 0x35a3a4) : 0x0e2a38);
+      u.seaLow.value.copy(low);
+      u.seaHigh.value.copy(high);
+      u.seaSun.value.setHex(day ? (rain ? 0x000000 : 0xffe7bd) : 0x3a4a72);
+      u.seaLight.value = 1;
+    },
+    /** `waves` is the wave sheet's near and far end, in world z. */
+    step(x: number, z: number, now: number, shoreX: number, waves: [number, number]) {
+      mesh.position.x = x;
+      mesh.position.z = z;
+      uniforms.seaClock.value = now;
+      uniforms.seaShore.value = shoreX;
+      uniforms.seaWaves.value.set(shoreX, waves[0], waves[1]);
+    },
+    dispose() {
+      root.remove(mesh);
+      geo.dispose();
+      mat.dispose();
+    },
+  };
+}

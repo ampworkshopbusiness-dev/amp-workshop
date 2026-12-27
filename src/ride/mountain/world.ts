@@ -1,6 +1,7 @@
 import type { RoadCar } from "./pack";
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, TrafficNear } from "../city/layout";
+import { landscape, solid } from "../terrain";
 import { createRanges } from "../ranges";
 import { createCarKit, CAR_SPEC, type CarVariant } from "../city/cars";
 import { createTreeKit, tallTrunk } from "../trees";
@@ -136,11 +137,11 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   });
   const lambert = (p: THREE.MeshLambertMaterialParameters) => own(new T.MeshLambertMaterial(p));
   const reflectors = createReflectors(T);
-  const roadMat = lambert({ map: roadTex });
+  const roadMat = own(solid(T, high, { map: roadTex, roughness: 0.86 }));
   reflectors.coat(roadMat, false);
   roadMat.userData.wet = 1;
-  const vergeMat = lambert({ map: dirtTex, vertexColors: true, side: T.DoubleSide });
-  const hillMat = lambert({ map: dirtTex, vertexColors: true });
+  const vergeMat = own(landscape(T, solid(T, high, { map: dirtTex, vertexColors: true, side: T.DoubleSide }), { dry: 0x9a7a48, soil: 0x5f4128, rock: 0x6f675d, dryness: 0.4, bare: 0.4, bump: 1.3 }));
+  const hillMat = own(landscape(T, solid(T, high, { map: dirtTex, vertexColors: true }), { dry: 0x8a7a45, soil: 0x5c4029, rock: 0x6f675d, dryness: 0.36, bare: 0.34, bump: 1.2 }));
   const steelMat = own(new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.5, side: T.DoubleSide }));
 
   /* Signs share one sheet: four advisory speeds, a chevron each way, two curve warnings. */
@@ -515,8 +516,12 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       group.add(mesh);
     };
     const near = trees.filter((t) => t.near && t.kind === "oak" && high);
-    stand(near, kit.parts.oak.bark, kit.bark, 1.2);
-    stand(near, kit.parts.oak.leaves, kit.leaves, 1.2);
+    (["oak", "madrone", "fir", "liveoak"] as const).forEach((kind, i) => {
+      const some = near.filter((_, n) => n % 4 === i);
+      const size = kind === "fir" ? 0.9 : 1.2;
+      stand(some, kit.parts[kind].bark, kit.bark, size);
+      stand(some, kit.parts[kind].leaves, kit.leaves, size);
+    });
     /* On a phone only the front row gets the long boughs. What stands behind it is plain. */
     const giants = trees.filter((t) => t.wide && (high || Math.abs(map.locate(t.x, t.z)?.d ?? 99) < 12));
     stand(giants, trunk, kit.bark, 1);
@@ -741,7 +746,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   sky.renderOrder = -10;
   sky.frustumCulled = false;
   root.add(sky);
-  const ranges = own(createRanges(T, sky, { map: "mountain", small: !high, tall: 300, mist: 1 }));
+  const ranges = own(createRanges(T, sky, { map: "mountain", small: !high, tall: 260, mist: 0.92 }));
   const setDaylight = (day: boolean, rain = false) => {
     const g = skyCanvas.getContext("2d");
     const [top, low, haze, far, near] = day ? (rain ? ["#66727b", "#aab4b9", "#a3adb1", "#7f8c90", "#56645f"] : ["#3f82c6", "#cfe0e6", "#bfd2d6", "#7f9ba4", "#47655a"]) : ["#010207", "#070a14", "#04060a", "#05070d", "#030508"];

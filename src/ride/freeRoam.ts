@@ -10,7 +10,7 @@
  * tufts, benches, bins, planters) streams per 64 m block around the player with a fast-ride
  * look-ahead. Fog and a camera-following skyline ring keep the distance readable.
  */
-import { createRanges } from "./ranges";
+import { createSkyline } from "./city/skyline";
 import { AFTER_DARK, SUN } from "./sunlight";
 import type { FelledTree } from "./damage";
 import { createStreetMarks, type Plate, type Word } from "./city/streetMarks";
@@ -316,7 +316,6 @@ export function createFreeWorld(
   const asphaltMat = tone(lambert(0x1e232a, { map: surfaces.asphalt }), 0x77787a, 0x363c45);
   asphaltMat.userData.wet = 1;
   const fencePanelMat = lambert(0x707c8a, { transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false });
-  const skylineMat = basic(0x1a2533, { fog: false, depthWrite: false });
   const clutterMat = tone(lambert(0xffffff, { vertexColors: true }), 0xffffff, 0x777f8a);
   const PARK_COLORS = CAR_PAINT.map((c) => new T.Color(c));
 
@@ -701,7 +700,7 @@ export function createFreeWorld(
     list.push(m);
   };
   /* ---------------------------------------------------------------- sky (follows the player) */
-  const skyDrift = { value: 0 };
+  let stepSkyline: (now: number) => void = () => {};
   const skyRoot = new T.Group();
   worldRoot.add(skyRoot);
   /** Lamp pools and halos, hidden by day. */
@@ -718,14 +717,11 @@ export function createFreeWorld(
         midColor: { value: new T.Color(0x142238) },
         horizonColor: { value: new T.Color(0x4a5568) },
         glowColor: { value: new T.Color(0xd9a066) },
-        cloudColor: { value: new T.Color(0xffffff) },
-        cloudMap: { value: surfaces.clouds },
         sunDir: windowLook.sun,
         sunAmount: { value: 0 },
-        drift: skyDrift,
       },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `varying vec3 vDir; uniform vec3 topColor; uniform vec3 midColor; uniform vec3 horizonColor; uniform vec3 glowColor; uniform vec3 cloudColor; uniform sampler2D cloudMap; uniform vec3 sunDir; uniform float sunAmount; uniform float drift;
+      fragmentShader: `varying vec3 vDir; uniform vec3 topColor; uniform vec3 midColor; uniform vec3 horizonColor; uniform vec3 glowColor; uniform vec3 sunDir; uniform float sunAmount;
         void main(){
           float h = clamp(vDir.y, -0.15, 1.0);
           vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.16, h));
@@ -738,11 +734,6 @@ export function createFreeWorld(
           vec3 d = normalize(vDir);
           float toSun = max(0.0, dot(d, sunDir));
           col += sunAmount * (vec3(1.0, 0.93, 0.78) * smoothstep(0.9992, 0.9997, toSun) + vec3(0.5, 0.42, 0.28) * pow(toSun, 90.0) + vec3(0.16, 0.14, 0.1) * pow(toSun, 8.0));
-          /* A flat cloud deck seen in perspective, shaded on the side away from the sun. */
-          vec2 uv = d.xz / (max(d.y, 0.0) + 0.16) * 0.13 + vec2(drift, drift * 0.4);
-          float c = texture2D(cloudMap, uv).r * smoothstep(0.03, 0.22, d.y);
-          float shade = texture2D(cloudMap, uv + sunDir.xz * 0.025).r;
-          col = mix(col, cloudColor * (1.04 - 0.3 * shade), c * 0.85);
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -785,55 +776,21 @@ export function createFreeWorld(
     const far = addMesh(skyRoot, farGeo, tone(basic(0x101713, { fog: false, depthWrite: false }), 0xa9bcb4, 0x0b1114), 0, -0.34, 0);
     far.renderOrder = -7;
 
-    /* The mountains round the valley. They and the skyline are painted before the city, so a real building always stands in front. */
-    const ranges = createRanges(T, skyRoot, { map: "city", small: !high, tall: 360, mist: 0.7 });
-    ranges.root.position.y = -4;
-    trackGeo(ranges);
-    /* Far skyline ring: a taller cluster toward the east and south so the city reads from afar. */
-    {
-      const n = 130;
-      const skyline = new T.InstancedMesh(unitBox, skylineMat, n);
-      skyline.frustumCulled = false;
-      skyline.renderOrder = -6.5;
-      const edges = new T.InstancedMesh(unitBox, basic(0xffffff, { fog: false, depthWrite: false }), n);
-      edges.frustumCulled = false;
-      edges.renderOrder = -6.4;
-      nightOnly.push(edges);
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + hash(seed, i, 8, 111) * 0.05;
-        const cluster = 0.3 + 0.45 * Math.max(0, Math.sin(a * 2.0 + 0.8)) + (i % 13 === 0 ? 0.25 : 0);
-        const r = 322 + hash(seed, i, 9, 112) * 72;
-        const w = 7 + hash(seed, i, 10, 113) * 9;
-        const h = 12 + hash(seed, i, 11, 114) * (16 + 34 * cluster);
-        const d = 7 + hash(seed, i, 12, 115) * 8;
-        dummy.position.set(Math.cos(a) * r, h / 2 - 0.5, Math.sin(a) * r);
-        dummy.rotation.set(0, -a, 0);
-        dummy.scale.set(w, h, d);
-        dummy.updateMatrix();
-        skyline.setMatrixAt(i, dummy.matrix);
-        /* A lit edge up the side that faces the city. */
-        dummy.position.set(Math.cos(a) * (r - w / 2), h * 0.52, Math.sin(a) * (r - w / 2));
-        dummy.scale.set(0.3, i % 2 ? h * 0.8 : 0.6, i % 2 ? 0.7 : d * 0.9);
-        dummy.updateMatrix();
-        edges.setMatrixAt(i, dummy.matrix);
-        edges.setColorAt(i, neonColor.setHex(NEON[i % NEON.length]).multiplyScalar(0.55));
-      }
-      skyline.instanceMatrix.needsUpdate = true;
-      skyRoot.add(skyline, edges);
-    }
+    /* The rest of the city stands all round, painted before the real one so a real building is always in front. */
+    const skyline = createSkyline(T, skyRoot, { small: !high, colors: NEON });
+    trackGeo(skyline);
+    stepSkyline = skyline.step;
     applyDaylight = (day: boolean, rain = false) => {
       const u = skyMat.uniforms;
       u.topColor.value.setHex(day ? 0x2f6db8 : 0x02020c);
       u.midColor.value.setHex(day ? 0x79aede : 0x0a0820);
       u.horizonColor.value.setHex(day ? 0xc6d9e6 : 0x24103a);
       u.glowColor.value.setHex(day ? 0xf4ead2 : 0xd1408c);
-      u.cloudColor.value.setHex(day ? 0xffffff : 0x2c1c48);
       if (day && rain) {
         u.topColor.value.setHex(0x59646f);
         u.midColor.value.setHex(0x7d8892);
         u.horizonColor.value.setHex(0xa3acb3);
         u.glowColor.value.setHex(0xa9b1b7);
-        u.cloudColor.value.setHex(0x8d969e);
       }
       u.sunAmount.value = day && !rain ? 1 : 0;
       const night = !day;
@@ -847,11 +804,10 @@ export function createFreeWorld(
       for (const n of nightOnly) n.visible = !day;
       stars.visible = !day && !rain;
       moon.visible = !day && !rain;
-      skylineMat.color.setHex(day ? 0x9db4c6 : 0x160e2c);
       fillLight.intensity = day ? 0.35 : 0.07;
       bounceLight.intensity = day ? 0.2 : 0.08;
       const f = day ? fogDay : fogNight;
-      ranges.set(day, rain, u.horizonColor.value.getHex());
+      skyline.set(day, rain, u.horizonColor.value);
       scene.fog = new T.Fog(day && rain ? 0x98a2aa : f.color, rain ? f.near * 0.6 : f.near, rain ? f.far * (high ? 0.68 : 0.6) : f.far);
     };
   }
@@ -991,7 +947,8 @@ export function createFreeWorld(
       batchBox(corniceMats[b.c % corniceMats.length], b.w + 0.4, 0.4, b.d + 0.4, b.x, y + b.h + 0.2, b.z);
       if (b.h > 30) glow(NEON[b.c % NEON.length], b.w + 0.6, 0.5, b.d + 0.6, b.x, y + b.h - 2, b.z);
     }
-    for (const t of bdTrees) plantTree(t.x * 31 < t.z * 17 ? "pine" : "oak", t.x, t.z, t.s * 0.9);
+    const mixed: TreeKind[] = ["pine", "oak", "poplar", "liveoak", "redwood", "fir", "madrone"];
+    for (const t of bdTrees) plantTree(mixed[Math.floor(hash(seed, Math.round(t.x), Math.round(t.z), 712) * mixed.length)], t.x, t.z, t.s * 0.9);
   }
 
   /* ---------------------------------------------------------------- signs */
@@ -2453,9 +2410,8 @@ export function createFreeWorld(
     window: winLitMat,
     neon: neonMat,
   });
-  const aircraft = createAircraft(T, worldRoot, trackGeo, surfaces);
+  const aircraft = createAircraft(T, worldRoot, trackGeo);
   let airGap = { plane: Infinity, heli: Infinity };
-  let hunted = false;
   let lightClock = 1;
   const update = (px: number, pz: number, now: number, py = 0, eye?: Eye): void => {
     const dt = Number.isNaN(prevNow) ? 0 : clamp(now - prevNow, 0, 0.1);
@@ -2472,7 +2428,7 @@ export function createFreeWorld(
     prevPx = px;
     prevPz = pz;
     skyRoot.position.set(px, 0, pz);
-    skyDrift.value = now * 0.0012;
+    stepSkyline(now);
     const pbx = clamp(blockIndex(px), 0, BLOCKS - 1);
     const pbz = clamp(blockIndex(pz), 0, BLOCKS - 1);
     const sp = Math.hypot(vxS, vzS);
@@ -2487,10 +2443,10 @@ export function createFreeWorld(
     /* Only what is near enough, and not behind other buildings. */
     sight.step(dt, eye ?? { x: px, y: py + 2.5, z: pz }, reach);
     for (const q of sectors) q.mesh.visible = Math.hypot(q.x - px, q.z - pz) - q.r < Math.min(reach, q.near) && sight.any(...q.box);
-    traffic.step(now, px, pz);
+    traffic.step(now, px, pz, py);
     cityTime.value = now;
     trains.step(dt);
-    airGap = aircraft.step(dt, now, px, py, pz, hunted);
+    airGap = aircraft.step(dt, now, px, py, pz);
     lightClock += dt;
     if (lightClock > 0.25) {
       lightClock = 0;
@@ -2594,10 +2550,6 @@ export function createFreeWorld(
     trainGap: (x, z) => trains.gap(x, z),
     aircraft: () => airGap,
     holdTraffic: (on) => traffic.hold(on),
-    setChase: (units) => {
-      hunted = units.length > 0;
-      traffic.chase(units);
-    },
     heightAt: heightAtFn,
     surfaceAt: surfaceAtFn,
     sampleMinimap,

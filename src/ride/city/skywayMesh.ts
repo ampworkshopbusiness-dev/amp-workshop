@@ -102,7 +102,7 @@ export function buildSkyway(k: DowntownKit): void {
   }
 
   /* The way up: a lit gate and arrows on the ramp. */
-  const plate = k.sign([{ text: "NEON SKYWAY", size: 76 }, { text: "RAISED ROAD · NO TRAFFIC", size: 34 }], { bg: "#0d0a18", fg: "#3dffa2", border: "#3dffa2" });
+  const plate = k.sign([{ text: "NEON SKYWAY", size: 76 }, { text: "RAISED ROAD · KEEP RIGHT", size: 34 }], { bg: "#0d0a18", fg: "#3dffa2", border: "#3dffa2" });
   for (const f of RAMP_FEET) {
     const [cx, cz] = [Math.cos(f.yaw), -Math.sin(f.yaw)];
     const ground = terrainHeight(f.x, f.z);

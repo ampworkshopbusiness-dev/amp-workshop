@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { SEA_GLSL } from "./ocean";
 
 type Three = typeof import("three");
 
@@ -18,7 +19,7 @@ const smooth = (a: number, b: number, v: number) => {
 /* The same few lines as the shader below, so spray flies from where the water really is. */
 const bend = (z: number) => 0.34 * Math.sin(z * 0.0131) + 0.16 * Math.sin(z * 0.031 + 1.7);
 const sizeOf = (k: number, z: number) => (0.5 + 0.5 * fract(Math.sin(k * 12.9898) * 43758.5453)) * (0.72 + 0.28 * Math.sin(z * 0.021 + k * 2.3));
-const shoal = (d: number) => (0.3 + 0.7 * smooth(170, 48, d)) * (0.1 + 0.9 * smooth(3, 34, d));
+const shoal = (d: number) => (0.3 + 0.7 * smooth(170, 48, d)) * smooth(316, 220, d) * (0.1 + 0.9 * smooth(3, 34, d));
 
 const GLSL = /* glsl */ `
 uniform float uTime;
@@ -29,7 +30,7 @@ vec3 seaAt(vec2 at, out float foam, out float lift){
   float p = (d + uTime * ${PACE.toFixed(2)}) / ${SPACING.toFixed(1)} + 0.34 * sin(at.y * 0.0131) + 0.16 * sin(at.y * 0.031 + 1.7);
   float k = floor(p); float f = fract(p);
   float big = seaSize(k, at.y);
-  float env = (0.3 + 0.7 * (1.0 - smoothstep(48.0, 170.0, d))) * (0.1 + 0.9 * smoothstep(3.0, 34.0, d));
+  float env = (1.0 - smoothstep(220.0, 316.0, d)) * (0.3 + 0.7 * (1.0 - smoothstep(48.0, 170.0, d))) * (0.1 + 0.9 * smoothstep(3.0, 34.0, d));
   /* A steep face toward the beach and a long back behind it. */
   float s = smoothstep(0.2, ${CREST.toFixed(2)}, f) * pow(1.0 - smoothstep(${CREST.toFixed(2)}, 1.0, f), 1.5);
   float h = ${TALL.toFixed(1)} * big * env * s;
@@ -49,7 +50,7 @@ vec3 seaAt(vec2 at, out float foam, out float lift){
  * waves belong to the coast, not to the sheet, so they stay put as it goes by. Spray blows off the
  * crests, and every wave that meets a sea stack goes up in a plume.
  */
-export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; foam: THREE.Texture; stacks: { x: number; z: number; r: number; h: number }[]; small: boolean }) {
+export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; foam: THREE.Texture; stacks: { x: number; z: number; r: number; h: number }[]; small: boolean; sea: Record<string, THREE.IUniform> }) {
   const cols: number[] = [];
   for (let d = -5, step = o.small ? 2.4 : 1.5; d < 330; d += step) {
     cols.push(d);
@@ -72,36 +73,28 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
   geo.setAttribute("normal", new T.BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   geo.setIndex(idx);
   const [uTime, uAt, uGlow] = [{ value: 0 }, { value: 0 }, { value: 1 }];
-  const mat = new T.MeshPhongMaterial({ color: 0xffffff, shininess: 120, specular: 0x8fa4ac, side: T.FrontSide });
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime, uAt, uGlow, uFoam: { value: o.foam } });
-    sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", `#include <common>\nuniform float uAt;\n${GLSL}`)
-      .replace(
-        "#include <beginnormal_vertex>",
-        `vec2 seaP = vec2(position.x, position.z + uAt); float f0; float l0; float f1; float l1;
+  const mat = new T.ShaderMaterial({
+    uniforms: { ...o.sea, uTime, uAt, uGlow, uFoam: { value: o.foam } },
+    vertexShader: `uniform float uAt; varying vec3 vAt, vN; ${GLSL}
+      void main(){
+        vec2 seaP = vec2(position.x, position.z + uAt); float f0; float l0; float f1; float l1;
         vec3 sea = seaAt(seaP, f0, l0); vec3 seaX = seaAt(seaP + vec2(0.7, 0.0), f1, l1); vec3 seaZ = seaAt(seaP + vec2(0.0, 2.0), f1, l1);
-        vec3 objectNormal = normalize(cross(seaZ - sea, seaX - sea)); if (objectNormal.y < 0.0) objectNormal = -objectNormal;
-        vFoam = f0; vLift = l0; vSea = seaP + vec2(uTime * ${PACE.toFixed(2)}, 0.0);`,
-      )
-      .replace("#include <begin_vertex>", "vec3 transformed = vec3(sea.x, sea.y, position.z);");
-    sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D uFoam; uniform float uGlow; varying float vFoam; varying float vLift; varying vec2 vSea;")
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
+        vN = normalize(cross(seaZ - sea, seaX - sea)); if (vN.y < 0.0) vN = -vN;
+        vFoam = f0; vLift = l0; vSea = seaP + vec2(uTime * ${PACE.toFixed(2)}, 0.0);
+        vec4 w = modelMatrix * vec4(sea.x, sea.y, position.z, 1.0); vAt = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `uniform sampler2D uFoam; uniform float uGlow; varying float vFoam; varying float vLift; varying vec2 vSea; varying vec3 vAt, vN; ${SEA_GLSL}
+      void main(){
         float lace = texture2D(uFoam, vSea * vec2(0.11, 0.075)).a * 0.6 + texture2D(uFoam, vSea.yx * vec2(0.031, 0.043)).a * 0.7;
         float white = clamp(smoothstep(0.95 - vFoam, 1.35 - vFoam, lace + vFoam * 0.42), 0.0, 1.0);
-        vec3 water = mix(vec3(0.012, 0.115, 0.19), vec3(0.03, 0.36, 0.38), smoothstep(0.05, 0.62, vLift));
-        diffuseColor.rgb *= mix(water, vec3(0.94, 0.97, 0.98), white);`,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
+        vec3 c = seaColor(vAt, normalize(vN), white * 0.94, vLift);
         /* Sun coming through the thin top of a wave. */
-        totalEmissiveRadiance += uGlow * (1.0 - white) * vec3(0.02, 0.2, 0.17) * smoothstep(0.34, 0.85, vLift);`,
-      );
-  };
+        c += uGlow * (1.0 - white) * vec3(0.02, 0.2, 0.17) * smoothstep(0.34, 0.85, vLift);
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
   const mesh = new T.Mesh(geo, mat);
   mesh.name = "waves";
   mesh.frustumCulled = false;
@@ -145,11 +138,13 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
 
   return {
     mesh,
+    /** How far out it goes. */
+    wide: cols[cols.length - 1] - 3,
+    /** Its two ends beside a rider at `z`. */
+    span: (z: number): [number, number] => [Math.round(z / gap) * gap + near - 4, Math.round(z / gap) * gap - rows * gap + near + 4],
     /** How loud the surf is beside the bike right now, 0 to 1. */
     roar: () => roar,
     set(day: boolean, rain: boolean) {
-      mat.color.setHex(day ? (rain ? 0xa7b4ba : 0xffffff) : 0x34435a);
-      mat.specular.setHex(day ? (rain ? 0x46525a : 0xcfc2a4) : 0x26344a);
       mistMat.color.setHex(day ? 0xffffff : 0x55657c);
       uGlow.value = day ? (rain ? 0.3 : 1) : 0.05;
     },

@@ -29,9 +29,9 @@ const TURN = 24;
 const STEP = 4;
 export const PARAPET = 1.1;
 
-type XZ = [number, number];
+export type XZ = [number, number];
 /** Rounds the corners of a line of streets and gives it a point every few metres. */
-function trace(corners: XZ[], closed = false): XZ[] {
+export function trace(corners: XZ[], closed = false): XZ[] {
   const out: XZ[] = [];
   const n = corners.length;
   const line = (a: XZ, b: XZ) => {
@@ -214,7 +214,9 @@ function hitsAt(x: number, z: number, pad: number): Hit[] {
     const t = ((x - a.x) * ex + (z - a.z) * ez) / len2;
     /* Segments reach past each other a little, so a bend has no cracks on its outside. */
     const slack = 0.9 / Math.sqrt(len2);
-    if (t < (i ? -slack : 0) || t > (i + 2 < d.pts.length ? 1 + slack : 1)) continue;
+    /* The ring closes on itself, so it has no ends to stop at. */
+    const loop = d.id === "ring";
+    if (t < (i || loop ? -slack : 0) || t > (i + 2 < d.pts.length || loop ? 1 + slack : 1)) continue;
     const lat = Math.abs((x - a.x) * ez - (z - a.z) * ex) / Math.sqrt(len2);
     if (lat > d.halfW + pad) continue;
     const h = a.y + (b.y - a.y) * clamp01(t);

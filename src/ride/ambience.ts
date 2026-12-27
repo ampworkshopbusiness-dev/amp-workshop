@@ -8,10 +8,8 @@ export interface PlaceFrame {
   night: boolean;
   raining: boolean;
   covered: boolean;
-  /** A police car after the rider, metres away and which side. Null when nobody is. */
   /** How far the bike is leaned, radians. Turns one ear into the wind. */
   lean?: number;
-  siren?: { gap: number; side: number } | null;
   plane: number;
   heli: number;
 }
@@ -132,7 +130,7 @@ export function createAmbience(c: AudioContext, out: AudioNode, noise: AudioBuff
   };
   const farHorn = () => {
     const [side, f, twice] = [rand(-1, 1), rand(330, 450), Math.random() < 0.5];
-    for (const t of twice ? [0, 0.3] : [0]) for (const k of [1, 1.26]) note("sawtooth", [f * k, f * k], twice ? 0.18 : rand(0.4, 0.9), 0.02, side, t, 1000);
+    for (const t of twice ? [0, 0.3] : [0]) for (const k of [1, 1.26]) note("sawtooth", [f * k, f * k], twice ? 0.18 : rand(0.4, 0.9), 0.045, side, t, 1300);
   };
   const airHorn = () => {
     const side = rand(-0.8, 0.8);
@@ -235,7 +233,7 @@ export function createAmbience(c: AudioContext, out: AudioNode, noise: AudioBuff
     play();
   };
   let clock = 0;
-  let farSiren = rand(8, 16);
+  let farSiren = rand(3, 7);
   let farSide = 0;
   return {
     setLevels(ambience: number, windLevel: number) {
@@ -286,21 +284,25 @@ export function createAmbience(c: AudioContext, out: AudioNode, noise: AudioBuff
         else if (f.night) now_and_then("cricket", f.dt, 0.6, 1.6, cricket);
         else now_and_then("bird", f.dt, 3, 8, () => bird(0.7));
       } else {
-        ease(low.level, 0.2 * open, 0.8);
-        now_and_then("horn", f.dt, 4, 12, () => open === 1 && farHorn());
+        /* A big city that never goes quiet: the hum of it, voices, horns, brakes, a siren somewhere. */
+        ease(low.level, 0.42 * open, 0.8);
+        ease(crowd.level, 0.07 * open * (0.7 + 0.5 * gust), 0.8);
+        now_and_then("horn", f.dt, 1.4, 4.5, () => open === 1 && farHorn());
+        now_and_then("speaker", f.dt, 9, 20, () => open === 1 && speaker());
+        now_and_then("whoosh", f.dt, 2.5, 6, () => open === 1 && swell("bandpass", rand(500, 900), 0.6, 0.12, rand(0.5, 1), rand(1.6, 2.6), rand(-0.9, 0.9)));
+        now_and_then("brakes", f.dt, 6, 15, () => open === 1 && note("sine", [rand(2300, 2700), 2100], rand(0.4, 0.8), 0.014, rand(-0.9, 0.9)));
         farSiren -= f.dt;
         if (farSiren < -9) {
-          farSiren = rand(14, 32);
+          farSiren = rand(5, 13);
           farSide = rand(-0.9, 0.9);
         }
       }
 
-      const cop = f.siren ?? null;
-      const far = place === "city" && farSiren < 0 && open === 1 ? 0.011 * Math.sin((Math.min(9, -farSiren) / 9) * Math.PI) : 0;
-      ease(sirenLevel.gain, cop ? 0.055 + 0.1 * clamp(1 - cop.gap / 80, 0, 1) : far, 0.25);
-      ease(sirenPan.pan, clamp(cop ? cop.side : farSide, -0.9, 0.9), 0.2);
-      ease(sirenTone.frequency, cop ? 2600 : 750, 0.3);
-      ease(wailRate.frequency, cop ? 0.42 : 0.24, 0.3);
+      const far = place === "city" && farSiren < 0 && open === 1 ? 0.034 * Math.sin((Math.min(9, -farSiren) / 9) * Math.PI) : 0;
+      ease(sirenLevel.gain, far, 0.25);
+      ease(sirenPan.pan, farSide, 0.2);
+      ease(sirenTone.frequency, 900, 0.3);
+      ease(wailRate.frequency, 0.24, 0.3);
       ease(chop.gain, 0.75 * clamp(1 - f.heli / 190, 0, 1) ** 2 * open, 0.3);
       ease(jet.level, 0.42 * clamp(1 - f.plane / 720, 0, 1) ** 2 * open, 0.4);
       ease(whine.level, 0.07 * clamp(1 - f.plane / 420, 0, 1) ** 2 * open, 0.4);
