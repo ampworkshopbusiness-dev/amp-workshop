@@ -41,6 +41,7 @@ export function createLampShadows(T: Three, scene: THREE.Scene, beam: THREE.Spot
   let resting = false;
   let on: Glow | null = null;
   let level = 0;
+  let turn = false;
   const distance = (g: Glow, x: number, z: number) => Math.hypot(g.x - x, g.z - z);
   const nearest = (x: number, y: number, z: number): Glow | null => {
     let best: Glow | null = null;
@@ -63,7 +64,8 @@ export function createLampShadows(T: Three, scene: THREE.Scene, beam: THREE.Spot
       night = !day;
       if (resting) return;
       for (const l of lamp ? [beam, lamp] : [beam]) {
-        l.shadow.autoUpdate = night;
+        /* In town two lamps throw shadows, so they take turns in `step`. */
+        l.shadow.autoUpdate = night && !lamp;
         l.shadow.intensity = night ? 1 : 0;
       }
       const taken = night && (o.map === "mountain" || o.map === "city");
@@ -83,6 +85,11 @@ export function createLampShadows(T: Three, scene: THREE.Scene, beam: THREE.Spot
       const goal = on && !swap && night ? Math.max(0, 1 - distance(on, x, z) / REACH) ** 0.7 : 0;
       level += (goal - level) * Math.min(1, dt * (swap ? 9 : 5));
       lamp.intensity = 105 * level;
+      if (night && !resting) {
+        turn = !turn;
+        beam.shadow.needsUpdate = turn || !beam.shadow.map;
+        lamp.shadow.needsUpdate = (!turn && level > 0.02) || !lamp.shadow.map;
+      }
       lamp.target.position.set(x, y + 0.4, z);
     },
     rest() {

@@ -162,6 +162,44 @@ function createReach(T: Three, geo: THREE.BufferGeometry, m: THREE.Matrix4) {
   };
 }
 
+/**
+ * The same for a crowd: one shape drawn at thousands of places, like trees, road dashes and lamp light.
+ * The ones near enough are moved to the front of the list and only those are drawn.
+ */
+export function createCrowdReach(mesh: THREE.InstancedMesh) {
+  const places = mesh.instanceMatrix.array as Float32Array;
+  const inks = mesh.instanceColor?.array as Float32Array | undefined;
+  const all = mesh.count;
+  const keptPlaces = places.slice();
+  const keptInks = inks?.slice();
+  const near = ((mesh.material as THREE.Material).userData.near as number | undefined) ?? Infinity;
+  const ball = mesh.geometry.boundingSphere!;
+  const size = ball.center.length() + ball.radius;
+  const wide = Float32Array.from({ length: all }, (_, i) => size * Math.max(...[0, 4, 8].map((c) => Math.hypot(...places.subarray(i * 16 + c, i * 16 + c + 3)))));
+  /** Which one is drawn at each place in the list. */
+  const order = Uint32Array.from({ length: all }, (_, i) => i);
+  let shown = all;
+  return (x: number, z: number, reach: number): void => {
+    /* A tree knocked down since last time was changed in the list, so that is kept first. */
+    for (let n = 0; n < shown; n++) keptPlaces.set(places.subarray(n * 16, n * 16 + 16), order[n] * 16);
+    const far = Math.min(reach, near + 45);
+    shown = 0;
+    for (let i = 0; i < all; i++) {
+      if (Math.hypot(keptPlaces[i * 16 + 12] - x, keptPlaces[i * 16 + 14] - z) - wide[i] > far) continue;
+      places.set(keptPlaces.subarray(i * 16, i * 16 + 16), shown * 16);
+      if (inks && keptInks) inks.set(keptInks.subarray(i * 3, i * 3 + 3), shown * 3);
+      order[shown++] = i;
+    }
+    mesh.count = shown;
+    for (const [list, step] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]] as const) {
+      if (!list) continue;
+      list.clearUpdateRanges();
+      list.addUpdateRange(0, Math.max(1, shown) * step);
+      list.needsUpdate = true;
+    }
+  };
+}
+
 type Drawn = THREE.Mesh & { isInstancedMesh?: boolean; instanceMatrix?: THREE.InstancedBufferAttribute; boundingSphere?: THREE.Sphere | null; computeBoundingSphere?: () => void };
 
 /**
@@ -254,6 +292,11 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
           }
           /* What one object of a crowd measures decides, not how far the crowd spreads. */
           if (mesh.isInstancedMesh && !mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+          const crowd = mesh as unknown as THREE.InstancedMesh;
+          if (mesh.isInstancedMesh && r > 200 && crowd.count > 40 && !Array.isArray(mat) && (mat as THREE.MeshBasicMaterial).fog && Number.isFinite(sight()) && !(mat as THREE.ShaderMaterial).isShaderMaterial) {
+            wide.push(createCrowdReach(crowd));
+            doneAt.x = Infinity;
+          }
           if (Number.isFinite(r)) still.push({ mesh, x: at.x, y: at.y, z: at.z, r, on: true });
         }
       }
