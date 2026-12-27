@@ -19,7 +19,7 @@ export const drivetrainSymptoms: Symptom[] = [
     blurb:
       "You pedal and nothing happens for a beat. Then the motor arrives in a shove. Or assist cuts out at the same point in every stroke. Or it only kicks in once you're already spinning fast.",
     common: true,
-    say: ["pedal assist delay", "pedal assist not working", "pas not working", "assist lag", "pedal assist surges", "assist cuts in and out", "cadence sensor", "torque sensor", "motor surges when i pedal", "surges when pedaling"],
+    say: ["pedal assist delay", "pedal assist not working", "pas not working", "assist lag", "pedal assist surges", "assist cuts in and out", "cadence sensor", "torque sensor", "motor surges when i pedal", "surges when pedaling", "pas sensor", "pedal assist failure", "pedal assist stopped", "assist cuts out", "assist comes and goes", "no pedal assist", "assist too strong", "assist is weak", "assist delay", "pedal sensor"],
     animation: "sensor-ring",
     guideTitle: "Why e-bike pedal assist feels delayed, lurchy, or drops out",
     guideIntro:
@@ -737,7 +737,7 @@ export const drivetrainSymptoms: Symptom[] = [
     title: "Chain jumps, slips, or grinds when I pedal hard",
     blurb:
       "Under power the drivetrain suddenly lets go. The pedals jump forward, the chain rattles or clanks, and it feels like a missed gear. It is worst in the cogs you use most, and usually only when you're really pushing.",
-    say: ["chain skips", "chain slips", "chain skipping", "worn chain", "chain jumps", "chain grinding", "worn cassette"],
+    say: ["chain skips", "chain slips", "chain skipping", "worn chain", "chain jumps", "chain grinding", "worn cassette", "skipping gears", "chain slipping", "sprocket worn", "worn sprocket", "sprocket problem", "rear sprocket", "freewheel slips", "freewheel broken", "freehub", "pedals spin freely", "cassette skips", "sprocket wobbles", "sprocket and hub", "hub and sprocket", "rear cog", "remove freehub", "remove freewheel", "chainring"],
     animation: "chain-drive",
     guideTitle: "E-bike chain skipping under load: measure the chain before you buy anything",
     guideIntro:

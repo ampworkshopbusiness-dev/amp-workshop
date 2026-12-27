@@ -10,6 +10,7 @@ import { DiyChip, KindBadge, SeverityChip } from "../components/ui/Badge";
 import { plain, rich, splitParagraphs } from "../components/ui/Rich";
 import { PremiumGate } from "../components/money/PremiumGate";
 import { GlossHint, ReadingProgress } from "../components/ui/ReadingAids";
+import { ServicePitch } from "../components/diagnose/ServicePitch";
 import { LeadForm } from "../components/money/LeadForm";
 import { useSeo } from "../lib/useSeo";
 import { pageMeta } from "../config/pages";
@@ -504,6 +505,7 @@ export function Guide() {
         </aside>
 
         <div className="rd-part-b">
+          <ServicePitch cause={top} />
           {/* ------------------------------------------------------- suspect table */}
           <section id="suspects" data-reveal className="prose-volt rd-section">
             <h2 className="rd-h2">{copy.guide.suspectsTitle}</h2>

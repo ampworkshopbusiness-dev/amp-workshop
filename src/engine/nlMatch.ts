@@ -162,10 +162,17 @@ export function tidy(text: string): string {
 
 /** Tokens of each thing riders say, kept with the list they came from so an edited guide is read again. */
 const spoken = new WeakMap<string[], string[][]>();
+const thin = new WeakSet<string[]>();
 function phrasesOf(say: string[] | undefined): string[][] {
   if (!say) return [];
   let out = spoken.get(say);
-  if (!out) spoken.set(say, (out = say.map((p) => [...new Set(tokens(p))]).filter((t) => t.length > 0)));
+  /* "No power" boils down to one common word, so on its own it is only worth something as the whole
+     sentence. A phrase that was one word to begin with ("odometer") always counts. */
+  if (!out) spoken.set(say, (out = say.flatMap((p) => {
+    const t = [...new Set(tokens(p))];
+    if (t.length === 1 && p.includes(" ") && /^(power|work|problem|issue|battery|motor|controller)$/.test(t[0])) thin.add(t);
+    return t.length ? [t] : [];
+  })));
   return out;
 }
 /** What a sentence scores for containing one of those phrases, in any word order. Longer phrases say more. */
@@ -174,7 +181,7 @@ function saidScore(say: string[] | undefined, heard: Set<string>): number {
   let best = 0;
   let hits = 0;
   for (const p of phrasesOf(say)) {
-    if (!p.every((w) => heard.has(w))) continue;
+    if (!p.every((w) => heard.has(w)) || (thin.has(p) && heard.size > 1)) continue;
     hits++;
     best = Math.max(best, PHRASE_PAY[Math.min(4, p.length)]);
   }
@@ -703,11 +710,13 @@ export function readSentence(
     const n = sheets.filter(({ fs }) => fs.some((f) => f.weight >= 2 && f.terms.has(term))).length;
     rarity.set(term, n <= 3 ? 1 : Math.max(0.4, 1 - (n - 3) * 0.07));
   }
+  /* "Replacement controller", "compatible display": shopping for a part, whatever the part is. */
+  const shopping = /\b(replac(e|ing|ement)|compatib\w+|purchase|upgrad(e|ing)|aftermarket|swap(ping)?|spare|changing (the |my )?(controller|battery|motor|display|charger))\b/.test(text) && [...terms.keys()].some((t) => partMap.has(t));
   const scored = sheets
     .map(({ s, fs }) => {
       let score = 0;
       const touched: string[] = [];
-      score += saidScore(s.say, said);
+      score += saidScore(s.say, said) + (shopping && s.id === "part-match" ? 8 : 0);
       /* The rider's words as a run in the guide's title, in the order they typed them. */
       if (heard.length >= 2) {
         const titleRun = ` ${tokens(s.title).join(" ")} `;

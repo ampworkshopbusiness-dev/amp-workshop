@@ -17,7 +17,7 @@ export const controllerSymptoms: Symptom[] = [
     title: "The bike behaves wrong but no part is broken",
     blurb:
       "Weak on hills, dies at half charge, jerks from a stop, or started acting up the day it was updated. Battery tests fine, motor tests fine - the numbers in the controller don't match the bike in front of you.",
-    say: ["controller settings", "more torque", "more power settings", "tune controller", "current limit", "low voltage cutoff", "after i tuned it", "jerky throttle", "field weakening", "cuts power at 40 percent", "cuts off early", "cuts off with battery left"],
+    say: ["controller settings", "more torque", "more power settings", "tune controller", "current limit", "low voltage cutoff", "after i tuned it", "jerky throttle", "field weakening", "cuts power at 40 percent", "cuts off early", "cuts off with battery left", "after changing settings", "changed settings", "bms settings", "parameter", "controller programming", "undervoltage", "voltage cutoff", "reprogram controller", "program controller", "controller tuning", "tuning", "settings menu", "wrong voltage setting", "set the voltage"],
     animation: "config-params",
     guideTitle: "E-bike controller settings wrong: what your programmable unit is really doing",
     guideIntro:
@@ -784,7 +784,7 @@ export const controllerSymptoms: Symptom[] = [
     title: "The app won't talk to the controller",
     blurb:
       "Adapter found, adapter spins, adapter connects then drops, or the device never appears at all. Nine times out of ten it's the link, not the board.",
-    say: ["app wont connect", "bluetooth wont connect", "wont pair", "cant pair phone", "app not finding", "fardriver app", "cant connect to controller"],
+    say: ["app wont connect", "bluetooth wont connect", "wont pair", "cant pair phone", "app not finding", "fardriver app", "cant connect to controller", "bluetooth controller", "controller bluetooth", "controller wont connect"],
     animation: "bluetooth-link",
     guideTitle: "E-bike programming app won't connect: checking the adapter, phone, cable and controller",
     guideIntro:

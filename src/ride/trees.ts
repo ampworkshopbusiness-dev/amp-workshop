@@ -392,6 +392,42 @@ export function evenLight(mat: THREE.MeshLambertMaterial): THREE.MeshLambertMate
   return mat;
 }
 
+/** One breeze for every tree on the map: seconds, and how hard it blows. */
+const wind = { uGust: { value: 0 }, uBlow: { value: 1 } };
+export function blow(now: number, hard: number) {
+  wind.uGust.value = now;
+  wind.uBlow.value = hard;
+}
+
+/**
+ * Crowns lean with the gusts and their leaves flutter. The graphics card moves them, so it costs no
+ * draws, and each tree starts at its own moment so a row never nods together. The trunk stands still,
+ * which is why the lean stays small.
+ */
+function sway(mat: THREE.MeshLambertMaterial) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    before.call(mat, shader, renderer);
+    Object.assign(shader.uniforms, wind);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uGust, uBlow;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        float gustAt = 0.0;
+        #ifdef USE_INSTANCING
+          gustAt = instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.17;
+        #endif
+        float swayUp = clamp(position.y, 0.0, 9.0) * uBlow;
+        float gust = 0.6 + 0.4 * sin(uGust * 0.31 + gustAt * 0.2);
+        transformed.x += (sin(uGust * 1.15 + gustAt) * 0.7 + sin(uGust * 2.3 + gustAt * 1.7) * 0.3) * gust * swayUp * 0.03;
+        transformed.z += sin(uGust * 0.93 + gustAt * 1.3) * gust * swayUp * 0.022;
+        transformed += vec3(sin(uGust * 3.7 + position.x * 2.1 + position.y * 3.0 + gustAt), sin(uGust * 4.3 + position.z * 2.6 + position.x), sin(uGust * 3.3 + position.z * 2.2 + position.y * 2.7)) * gust * uBlow * vec3(0.09, 0.07, 0.09);`,
+      );
+  };
+  mat.customProgramCacheKey = () => "sway";
+}
+
 export function createTreeKit(T: Three): TreeKit {
   const sheet = leafSheet(T);
   const skin = barkSheet(T);
@@ -400,6 +436,7 @@ export function createTreeKit(T: Three): TreeKit {
   /* Leaves keep the crown's round shading from both sides; a flipped normal turns half the
      cards black. */
   evenLight(leaves);
+  sway(leaves);
   const parts: TreeKit["parts"] = {
     oak: broadleaf(T, 5, { trunk: 2.6, crown: [0, 4.7, 0], radius: [2.7, 2.1, 2.7], cards: 74, size: 0.95, cell: 0 }),
     elm: broadleaf(T, 12, { trunk: 3.1, crown: [0, 5.7, 0], radius: [1.75, 2.9, 1.75], cards: 66, size: 0.85, cell: 1 }),

@@ -20,7 +20,7 @@ export const suspensionSymptoms: Symptom[] = [
     title: "The front end dives, then the bike wanders on the brakes",
     blurb: "It feels like the bars go light, and the bike wanders or clunks when I brake hard or hit a bump.",
     common: true,
-    say: ["fork leaking", "fork seal", "fork oil", "fork too soft", "fork stiff", "front suspension", "front end dives", "forks bottom out"],
+    say: ["fork leaking", "fork seal", "fork oil", "fork too soft", "fork stiff", "front suspension", "front end dives", "forks bottom out", "fork clunks", "front shock", "fork bottoms out", "fork stuck", "fork wont compress", "fork problem", "fork", "fork tubes", "inverted fork", "stanchion"],
     animation: "fork-damping",
     guideTitle: "Front fork dives and the bike feels unstable under braking",
     guideIntro:
@@ -346,7 +346,7 @@ export const suspensionSymptoms: Symptom[] = [
     slug: "ebike-rear-suspension-bottoming-out",
     title: "The rear suspension bottoms out over small bumps",
     blurb: "A hard clunk from the back over things that should not be big hits, and the bike feels kicked around.",
-    say: ["rear shock", "shock leaking", "back suspension", "rear suspension", "bottoms out", "too bouncy", "rear end sags"],
+    say: ["rear shock", "shock leaking", "back suspension", "rear suspension", "bottoms out", "too bouncy", "rear end sags", "shock blown", "suspension squeaks", "mushy suspension"],
     animation: "rear-shock",
     guideTitle: "Rear suspension bottoms out with a clunk over small bumps",
     guideIntro:
@@ -649,7 +649,7 @@ export const suspensionSymptoms: Symptom[] = [
     title: "The handlebars wobble, or there's a click from the steering when I brake",
     blurb: "A knock or a notch when I brake or turn, and the bars feel loose or notchy at low speed.",
     urgent: true,
-    say: ["speed wobble", "death wobble", "handlebars shake", "handlebars wobble", "headset loose", "steering loose", "clunk when braking", "front end shakes", "play in steering"],
+    say: ["speed wobble", "death wobble", "handlebars shake", "handlebars wobble", "headset loose", "steering loose", "clunk when braking", "front end shakes", "play in steering", "shimmy", "handlebar shake", "loose headset", "headset play", "front end clunk", "notchy steering", "stiff steering", "wobble on my", "shimmy wobble", "steering tube", "steering play", "steering wobble", "steering head"],
     animation: "steering-load",
     guideTitle: "Handlebar wobble or clicking from the steering under braking",
     guideIntro:

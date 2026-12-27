@@ -16,7 +16,7 @@ export const motorSymptoms: Symptom[] = [
     blurb:
       "A geared hub is never silent, but it has one normal sound. This is the noise that changed: a coarse grind when you pedal hard, a ratchet when you coast, a whine that rises with assist, or a knock each time the motor kicks in.",
     common: true,
-    say: ["motor noise", "motor grinding", "motor whine", "motor clicking", "noise from hub", "hub motor noise", "motor rattles", "stripped gears", "motor sounds rough", "grinding noise from rear wheel", "noise from rear wheel", "rear wheel grinding"],
+    say: ["motor noise", "motor grinding", "motor whine", "motor clicking", "noise from hub", "hub motor noise", "motor rattles", "stripped gears", "motor sounds rough", "grinding noise from rear wheel", "noise from rear wheel", "rear wheel grinding", "noisy motor", "motor making noise", "motor squealing", "motor squeals", "motor whining", "motor vibrates", "motor vibration", "motor is loud", "loud motor", "new motor noise", "mid drive noise", "motor knocking", "motor scraping", "stripped gear", "nylon gear", "motor bearing", "motor hums", "noisy vibrating", "very noisy", "strange noise", "weird sound", "whirring", "rumble", "knocking noise", "grinding sound", "inside the motor", "open the motor", "motor grease"],
     animation: "hub-motor",
     guideTitle: "Hub motor noise: separating gears, clutch, bearings and wiring",
     guideIntro:
@@ -798,7 +798,7 @@ export const motorSymptoms: Symptom[] = [
       "Throttle twisted, display on, and nothing happens. Or it pulls fine on the flat and gives up the moment the hill gets steep. Rarely a dead motor - usually an input, a connection, or heat.",
     common: true,
     urgent: true,
-    say: ["motor not working", "motor wont spin", "no power to motor", "throttle not working", "throttle does nothing", "no throttle", "no assist", "motor cuts out", "motor overheating", "controller overheating", "motor stops when hot", "stutters and wont go", "throttle stopped working", "throttle dead", "pedal assist and throttle not working", "brake light stays on"],
+    say: ["motor not working", "motor wont spin", "no power to motor", "throttle not working", "throttle does nothing", "no throttle", "no assist", "motor cuts out", "motor overheating", "controller overheating", "motor stops when hot", "stutters and wont go", "throttle stopped working", "throttle dead", "pedal assist and throttle not working", "brake light stays on", "motor stopped", "motor stopped working", "motor wont run", "motor quit", "motor issue", "motor problem", "no throttle response", "no assist and no throttle", "phase wires", "hall sensor", "hall error", "controller fried", "blown controller", "bad controller", "controller shot", "burnt controller", "power loss", "motor stutters", "motor jerks", "not responding", "non functional", "does not work", "quit working", "broken motor", "broken controller", "controller died", "motor troubleshooting", "throttle problem", "throttle issue", "throttle and pas"],
     animation: "hub-motor",
     guideTitle: "E-bike motor will not assist: the five-minute checks before you buy a hub",
     guideIntro:

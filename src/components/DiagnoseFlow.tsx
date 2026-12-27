@@ -19,7 +19,8 @@ import { Photo } from "./ui/Photo";
 import { Disclosure, PartsList, rangeText } from "./money/Parts";
 import { LeadForm } from "./money/LeadForm";
 import { PremiumGate } from "./money/PremiumGate";
-import { AskDirectly, GuessKicker, QuickGuess, UrgentBanner } from "./diagnose/QuickGuess";
+import { GuessKicker, QuickGuess, UrgentBanner } from "./diagnose/QuickGuess";
+import { ServicePitch } from "./diagnose/ServicePitch";
 import { morphSource } from "./fx/RouteStage";
 
 /* ------------------------------------------------------------------ pickers */
@@ -267,11 +268,15 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom, answers?: Record<strin
       {q && read?.urgent && !read.best && (
         <div className="dx-guess">
           <UrgentBanner />
+          <ServicePitch />
         </div>
       )}
 
       {q && !!read?.heard.length && !read.best && !read.urgent && !asking && !extra?.length && (
-        <p className="muted dx-empty">{copy.diagnose.noResults}</p>
+        <>
+          <p className="muted dx-empty">{copy.diagnose.noResults}</p>
+          <ServicePitch />
+        </>
       )}
 
       {/* A line, not a veil: the reading above it stayed reachable and correct while this ran. */}
@@ -610,6 +615,8 @@ function ResultPanel({
         <p className="dx-action">{copy.diagnose.bestGuess}</p>
       </div>
 
+      <ServicePitch cause={top?.cause} />
+
       {/*
         Tier two: everything else the evidence left in play. Same control, deliberately
         smaller, dimmer and hung under the headline by an indent — the ranking is one list,
@@ -682,8 +689,6 @@ function ResultPanel({
           </button>
         </div>
       </div>
-
-      <AskDirectly />
 
       <LeadForm
         symptomId={symptom.id}

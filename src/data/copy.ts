@@ -3091,10 +3091,32 @@ export const copy = {
     /** Plain-language limit shown next to the search box and on results. */
     possibleNote:
       "Describe what your bike is doing. We'll suggest possible causes, not a confirmed diagnosis.",
-    /** The closing line at the end of every result list, right above the Call / Text / Email row. */
-    askLead:
-      "Still not sure, or not comfortable doing these checks? Call or text (669) 237-3734, or email.",
-    askWays: { call: "Call", text: "Text", email: "Email" },
+    /** The card beside every answer that points to the shop. The level comes from the fault itself. */
+    pitch: {
+      label: "Get it fixed",
+      title: {
+        shop: "Let me do this one",
+        "try-then-shop": "Try the first check, then send it to me",
+        diy: "You can do this. If not, I will",
+        unsure: "Not sure? Ask me",
+      },
+      body: {
+        shop: "This isn't a safe one to guess at. Book a visit and I'll test it, tell you what's wrong and what it costs before I start.",
+        "try-then-shop": "If the first check doesn't settle it, book a visit. I come to you with the tools and find it.",
+        diy: "It's an easy fix with basic tools. Short on time, or it didn't work? I come to you.",
+        unsure: "Send a photo or a short video of what it's doing. I'll tell you if it needs a visit.",
+      },
+      book: "Book a visit",
+      text: "Text a photo",
+      call: "Call",
+      email: "Email",
+      hour: "an hour",
+      visitBefore: "Visits from",
+      free: "No visit fee",
+      dropoff: "if you drop it off in",
+      video: "Far away? Video call,",
+      videoAfter: "an hour",
+    },
     /** Over the phrases offered while someone is still typing. */
     typingLead: "Did you mean",
     examplesLead: "Try one of these",
