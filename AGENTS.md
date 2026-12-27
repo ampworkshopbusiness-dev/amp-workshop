@@ -78,6 +78,8 @@ of merged `main`, never from a feature branch.
 - **A ride sends nothing big to the graphics card once it has started.** Re-sending lists of roads or trees as the bike moves
   is felt as stutter, and so is a material first seen mid-ride: the loading screen draws everything once (`RideYourSetup.tsx`).
   Test notes go through `testNotes`, never `host.dataset`, which restyles the whole page every frame.
+  Write on the ride display with `say`, `flag` and `showIf` (`src/ride/hud.ts`), never `textContent`: the `:has()` style
+  rules make a swapped number restyle the whole page. Never build a bike mid-ride; hide it and keep it.
 - **Sound stops when nobody is looking** (`src/lib/away.ts`). Any new `AudioContext` has to listen to it.
 - **Card order is deliberate:** a scene sits below the words that name it — except the lab boxes, which
   put the animation first on purpose. Do not "harmonise" them back.

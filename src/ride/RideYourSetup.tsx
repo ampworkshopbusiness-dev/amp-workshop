@@ -98,6 +98,7 @@ import { CITY_BOUND, LANDMARKS as CITY_NAMES, blockIndex, blockPlan, inTunnel, k
 import { createRideAudio, type RideAudio } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
 import { copy } from "../data/copy";
+import { flag, say, showIf } from "./hud";
 import { createMinimap, type Blip } from "./minimap";
 import { levelBest, noteTry, type LevelBest } from "./mountain/best";
 import { HALF_WIDTH as ROAD_EDGE, HUG, LANE, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, roadShare, slipsOf, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
@@ -470,8 +471,6 @@ const FEET_PER_M = 3.28084;
 /** Past this a burnout has cooked the tire. */
 const TOO_HOT = 1.25;
 
-/** Shows or hides, and leaves the page alone when nothing changes. */
-const showIf = (el: HTMLElement, on: boolean) => void (el.hidden === on && (el.hidden = !on));
 /** "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, ...)" is the Apple M1. */
 const cardName = (raw: string): string =>
   (raw.match(/Renderer: ([^,(]+)/)?.[1] ?? raw.match(/ANGLE \([^,]+, ([^,(]+)/)?.[1] ?? raw).replace(/Direct3D.*|\/PCIe.*|OpenGL.*/, "").trim();
@@ -1684,7 +1683,7 @@ function Ride({
       const getUp = () => {
         crashing = false;
         rootEl?.removeAttribute("data-down");
-        if (veilRef.current) veilRef.current.dataset.on = "0";
+        if (veilRef.current) flag(veilRef.current, "on", "0");
         testNotes.crash = "";
         setCrash(false);
       };
@@ -1950,7 +1949,7 @@ function Ride({
         camera.fov = cameraRef.current === "first" ? 70 : 62;
         camera.updateProjectionMatrix();
         camInit = false;
-        if (speedRef.current) speedRef.current.textContent = "0";
+        if (speedRef.current) say(speedRef.current, "0");
       };
 
       /* Test hook (?ridetest=1): put the bike on any road point, with the same reset as a
@@ -2008,7 +2007,7 @@ function Ride({
         testHold = 0.35;
         invuln = 1.6;
         camInit = false;
-        if (speedRef.current) speedRef.current.textContent = "0";
+        if (speedRef.current) say(speedRef.current, "0");
       };
       /* ---------------- the course clock */
       let run = newRun(lapsRef.current);
@@ -2232,7 +2231,7 @@ function Ride({
         testHold = 0;
         courseWorld?.setNextGate(0);
         courseWorld?.setLights?.(3);
-        if (clockRef.current) clockRef.current.textContent = clockOf(0);
+        if (clockRef.current) say(clockRef.current, clockOf(0));
         setCourse({ count: 3, gate: 0, lap: 0, laps: run.laps, result: null });
       };
       /* ---------------- the mountain run */
@@ -2260,8 +2259,8 @@ function Ride({
         testHold = 0;
         invuln = 0;
         chargeRef.current = 1;
-        if (clockRef.current) clockRef.current.textContent = clockOf(0);
-        if (pctRef.current) pctRef.current.textContent = "0%";
+        if (clockRef.current) say(clockRef.current, clockOf(0));
+        if (pctRef.current) say(pctRef.current, "0%");
         climbBarRef.current?.style.setProperty("--at", "0");
         setClimbed(null);
       };
@@ -2321,7 +2320,7 @@ function Ride({
         if (climb.phase === "run" && !rolling) setMoving((rolling = true));
         const event = stepClimb(climb, climbWorld.map, state.x, state.z, state.speedMps, dt);
         if (climb.phase === "run" && modified) climbCounts = false;
-        if (clockRef.current && climb.phase === "run") clockRef.current.textContent = clockOf(climb.time);
+        if (clockRef.current && climb.phase === "run") say(clockRef.current, clockOf(climb.time));
         /* Every tenth of the level pays on the spot, and a crash doesn't take it back. */
         while (climb.phase === "run" && marks < MARKS - 1 && climb.at * MARKS >= marks + 1) {
           marks++;
@@ -2334,14 +2333,14 @@ function Ride({
           }
         }
         const pct = `${Math.floor(climb.at * 100)}%`;
-        if (pctRef.current && pctRef.current.textContent !== pct) pctRef.current.textContent = pct;
+        if (pctRef.current) say(pctRef.current, pct);
         climbBarRef.current?.style.setProperty("--at", climb.at.toFixed(4));
         const clean = Math.floor(cleanShare(climb) * 100);
         if (clean !== cleanShown && climbBarRef.current && cleanRef.current) {
           cleanShown = clean;
-          cleanRef.current.textContent = `${clean}%`;
+          say(cleanRef.current, `${clean}%`);
           climbBarRef.current.style.setProperty("--clean", String(clean / 100));
-          climbBarRef.current.dataset.clean = clean >= 90 ? "good" : clean >= 70 ? "fair" : "poor";
+          flag(climbBarRef.current, "clean", clean >= 90 ? "good" : clean >= 70 ? "fair" : "poor");
         }
         /* Each time out of the lane leaves its own mark on the progress bar, where it happened. */
         const slips = slipsOf(climb);
@@ -2361,12 +2360,12 @@ function Ride({
         const bar = climbBarRef.current;
         /* A wheel over the line for a blink says nothing. Coming back clears the sign at once. */
         if (bar && bar.dataset.lane !== seen && (seen === "lane" || laneHeld > 0.15)) {
-          bar.dataset.lane = seen;
+          flag(bar, "lane", seen);
           if (seen !== "lane") {
             /* Stays on after the sign clears, so it fades out in its own color. */
-            bar.dataset.warn = seen === "out" ? "out" : "off";
-            if (laneTitleRef.current) laneTitleRef.current.textContent = words.mountain.where[seen].title;
-            if (laneNoteRef.current) laneNoteRef.current.textContent = words.mountain.where[seen].note;
+            flag(bar, "warn", seen === "out" ? "out" : "off");
+            if (laneTitleRef.current) say(laneTitleRef.current, words.mountain.where[seen].title);
+            if (laneNoteRef.current) say(laneNoteRef.current, words.mountain.where[seen].note);
             if (elapsed - laneTold > 1.2) {
               laneTold = elapsed;
               audio.warn(seen !== "out");
@@ -2378,7 +2377,7 @@ function Ride({
           const back = climbWorld.map.pointAt(seen === "skipped" ? climb.reach : spot.s + 7, LANE);
           const turn = Math.atan2(back.x - state.x, -(back.z - state.z)) - state.yaw;
           bar.style.setProperty("--turn", `${((Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI).toFixed(0)}deg`);
-          bar.dataset.side = Math.sin(turn) > 0 ? "left" : "right";
+          flag(bar, "side", Math.sin(turn) > 0 ? "left" : "right");
         }
         if (event !== "finish") return;
         if (recordingRef.current) reel?.finish();
@@ -2404,7 +2403,7 @@ function Ride({
       /** The tumble is over: back to the start on the mountain, back on the road anywhere else. */
       const crashOver = () => {
         const left = downFor() - crashT;
-        if (left < 1 && veilRef.current) veilRef.current.dataset.on = "1";
+        if (left < 1 && veilRef.current) flag(veilRef.current, "on", "1");
         if (left > 0) return;
         /* Against friends a crash costs its time, not the whole road. */
         if (isClimb && friendlyRef.current !== "room") startClimb();
@@ -2414,7 +2413,7 @@ function Ride({
       const showPlace = (now: number) => {
         if (friendlyRef.current === "room") return;
         const label = `${now}/${rivals.length + 1}`;
-        if (placeRef.current && placeRef.current.textContent !== label) placeRef.current.textContent = label;
+        if (placeRef.current) say(placeRef.current, label);
       };
       const runCourse = (dt: number) => {
         if (run.phase === "count") showPlace(1);
@@ -2466,7 +2465,7 @@ function Ride({
         }
         if (run.phase === "run") ghost?.tape(run.time - run.lapFrom, state.x, vert.y, state.z, state.yaw, wheeliePitch);
         ghost?.show(run.time - run.lapFrom, run.phase === "run");
-        if (clockRef.current) clockRef.current.textContent = clockOf(run.time);
+        if (clockRef.current) say(clockRef.current, clockOf(run.time));
         testNotes.course = `${run.phase},${run.next},${run.time.toFixed(2)}`;
         if (event === "go") {
           courseWorld?.setLights?.(0);
@@ -2588,7 +2587,10 @@ function Ride({
       const beginPack = () => {
         if (!climbWorld) return;
         const count = friendlyRef.current === "room" ? botsHere() : friendlyRef.current === "vs" || !packRef.current ? 0 : PACK;
+        const before = pack;
         pack = newPack(climbRef.current, gearScore(walletNow()), streetBuilds.length, racers.length, count);
+        /* The same riders come back for the next try: new ones would have to be built, which stops the ride for a moment. */
+        for (const [i, r] of pack.entries()) if (before[i]) [r.design, r.who] = [before[i].design, before[i].who];
         packClock = 0;
         setPackPlace(null);
         if (pack.length && !friendlyRef.current) {
@@ -2607,7 +2609,7 @@ function Ride({
         countShown = 0;
         setStreet(0);
         beacon?.set(STREET[0], undefined, world.heightAt(...STREET[0]));
-        if (clockRef.current) clockRef.current.textContent = clockOf(0);
+        if (clockRef.current) say(clockRef.current, clockOf(0));
       };
       const endStreet = () => {
         sprint = null;
@@ -2730,7 +2732,7 @@ function Ride({
             total++;
             if (r.finish !== null || r.s > at) ahead++;
             const pose = packPose(r);
-            if (Math.hypot(pose[0] - state.x, pose[2] - state.z) < 340) list.push({ key: `m${i}`, name: racers[r.who].name, choices: streetBuilds[r.design], pose, color: "#ffffff" });
+            list.push({ key: `m${i}`, name: racers[r.who].name, choices: streetBuilds[r.design], pose, color: "#ffffff", far: Math.hypot(pose[0] - state.x, pose[2] - state.z) > 340 });
           }
         }
         if (room) {
@@ -2777,7 +2779,7 @@ function Ride({
           const label = total > 1 && (!inTown || sprint) ? `${ahead + 1 + (isCourse ? rivals.filter((r) => r.s > at).length : 0)}/${total + (isCourse ? rivals.length : 0)}` : "";
           if (label !== friendsShown && placeRef.current && !(sprint?.phase === "done" || climb?.phase === "done")) {
             friendsShown = label;
-            placeRef.current.textContent = label;
+            say(placeRef.current, label);
           }
         }
         if (hold > 0 || holdShown) {
@@ -2796,7 +2798,7 @@ function Ride({
           if (left !== countShown) setLiveCount((countShown = left));
           return;
         }
-        if (clockRef.current) clockRef.current.textContent = clockOf(sprint.time);
+        if (clockRef.current) say(clockRef.current, clockOf(sprint.time));
         if (event === "go") {
           setLiveCount(0);
           showToast(words.street.hint);
@@ -2842,7 +2844,7 @@ function Ride({
         countShown = 3;
         relocate(Drag.START.x, Drag.START.z, Drag.START.yaw);
         testHold = 0;
-        if (clockRef.current) clockRef.current.textContent = clockOf(0);
+        if (clockRef.current) say(clockRef.current, clockOf(0));
         setSandboxOpen(false);
         setDrag({ phase: "count", count: 3, result: null });
         setFoeTag(foe ? { name: foeBoss ? bossName : words.dragFoe, gear: foe.gear } : null);
@@ -2905,12 +2907,12 @@ function Ride({
         } else if (strip.phase !== "free") {
           strip.after = (strip.after ?? 0) + (strip.phase === "done" ? dt : 0);
           if (foe) Drag.stepDragRival(foe, strip.meters, strip.time + (strip.after ?? 0), dt);
-          if (clockRef.current) clockRef.current.textContent = clockOf(strip.time);
+          if (clockRef.current) say(clockRef.current, clockOf(strip.time));
         }
         drawFoe(dt);
         if (gapRef.current) {
           const gap = foe && strip.phase === "run" ? Math.round(foe.s - s) : 0;
-          gapRef.current.textContent = gap ? `${Math.abs(gap)}${gap > 0 ? words.dragAhead : words.dragBehind}` : "";
+          say(gapRef.current, gap ? `${Math.abs(gap)}${gap > 0 ? words.dragAhead : words.dragBehind}` : "");
         }
         if (event === "go") {
           foeTold = false;
@@ -3011,7 +3013,7 @@ function Ride({
         testNotes.spawnReady = "1";
         testNotes.slide = "0.00";
       }
-      if (speedRef.current) speedRef.current.textContent = "0";
+      if (speedRef.current) say(speedRef.current, "0");
       /* One bad frame must never freeze the ride: whatever broke, the bike goes back on the road. */
       let faultAt = -9e9;
       /** While the opening picture is still up. */
@@ -3056,7 +3058,7 @@ function Ride({
         /* Pictures drawn over the last half second, for the counter in the corner. */
         fpsCount++;
         if (now - fpsFrom >= 500) {
-          if (fpsRef.current) fpsRef.current.textContent = `${Math.round((fpsCount * 1000) / (now - fpsFrom))} FPS`;
+          if (fpsRef.current) say(fpsRef.current, `${Math.round((fpsCount * 1000) / (now - fpsFrom))} FPS`);
           fpsCount = 0;
           fpsFrom = now;
         }
@@ -3354,7 +3356,7 @@ function Ride({
         }
         if (lining && burnBoxRef.current) {
           burnBoxRef.current.style.setProperty("--warm", String(Math.min(1, warm / 1.6)));
-          burnBoxRef.current.dataset.zone = warm > TOO_HOT ? "hot" : warm > 0.7 ? "warm" : "cold";
+          flag(burnBoxRef.current, "zone", warm > TOO_HOT ? "hot" : warm > 0.7 ? "warm" : "cold");
         }
         /* Sandbox overrides are game-only: they never touch the saved build. */
         const sb = friendlyRef.current ? SANDBOX_DEFAULT : sandboxRef.current;
@@ -3535,11 +3537,11 @@ function Ride({
           showIf(gauge, heat >= (gauge.hidden ? 0.2 : 0.12));
           if (!gauge.hidden) {
             const zone = heat > BRAKE_FADES ? "fading" : heat > BRAKE_GLOW ? "hot" : "warm";
-            gauge.dataset.zone = zone;
+            flag(gauge, "zone", zone);
             const [label, temp, fill] = gauge.querySelectorAll<HTMLElement>("[data-b]");
             const words = copy.labs.ride.brakes;
-            if (label.textContent !== words[zone]) label.textContent = words[zone];
-            temp.textContent = `${brakeTempF(heat).toLocaleString("en-US")}\u00b0F`;
+            say(label, words[zone]);
+            say(temp, `${brakeTempF(heat).toLocaleString("en-US")}\u00b0F`);
             fill.style.transform = `scaleX(${Math.max(0.02, heat).toFixed(3)})`;
           }
         }
@@ -3687,20 +3689,20 @@ function Ride({
           if (wOn || sOn || pOn || oOn) {
             if (oOn) {
               const zone = laid.k > TIP_RISK ? "high" : "rising";
-              wEl.dataset.zone = zone;
+              flag(wEl, "zone", zone);
               if (wheelieFillRef.current) wheelieFillRef.current.style.transform = `scaleX(${laid.k.toFixed(3)})`;
-              if (wheelieLabelRef.current) wheelieLabelRef.current.textContent = zone === "high" ? words.tipping.risk : words.tipping.going;
+              if (wheelieLabelRef.current) say(wheelieLabelRef.current, zone === "high" ? words.tipping.risk : words.tipping.going);
             } else if (pOn) {
               const zone = peg.dig > PEG_RISK ? "high" : peg.dig >= PEG_DOWN ? "balanced" : "rising";
-              wEl.dataset.zone = zone;
+              flag(wEl, "zone", zone);
               if (wheelieFillRef.current) wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, peg.dig).toFixed(3)})`;
-              if (wheelieLabelRef.current) wheelieLabelRef.current.textContent = zone === "high" ? words.peg.risk : zone === "balanced" ? words.peg.down : words.peg.going;
+              if (wheelieLabelRef.current) say(wheelieLabelRef.current, zone === "high" ? words.peg.risk : zone === "balanced" ? words.peg.down : words.peg.going);
             } else if (sOn) {
-              wEl.dataset.zone = "stoppie";
+              flag(wEl, "zone", "stoppie");
               if (wheelieFillRef.current) {
                 wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, stoppiePitch / 0.9)).toFixed(3)})`;
               }
-              if (wheelieLabelRef.current) wheelieLabelRef.current.textContent = "Stoppie - ease the brake to set it down";
+              if (wheelieLabelRef.current) say(wheelieLabelRef.current, "Stoppie - ease the brake to set it down");
             } else {
               const zone =
                 wheeliePitch > WHEELIE_SCRAPE
@@ -3710,7 +3712,7 @@ function Ride({
                     : wheelieRate > 0.05
                       ? "rising"
                       : "falling";
-              wEl.dataset.zone = zone;
+              flag(wEl, "zone", zone);
               if (wheelieFillRef.current) {
                 wheelieFillRef.current.style.transform = `scaleX(${Math.max(0.02, Math.min(1, wheeliePitch / WHEELIE_LOOP)).toFixed(3)})`;
               }
@@ -4500,7 +4502,7 @@ function Ride({
         }
 
         pointWay();
-        if (speedRef.current) speedRef.current.textContent = String(Math.round(mphOf(s)));
+        if (speedRef.current) say(speedRef.current, String(Math.round(mphOf(s))));
 
         /* The trick in hand: how far, against the best so far, and what the next second pays. */
         const trick = tricks.state();
@@ -4508,11 +4510,11 @@ function Ride({
         if (tEl && (trick || trickOn)) {
           showIf(tEl, !!trick);
           if (trick) {
-            tEl.dataset.record = trick.record ? "1" : "0";
-            tEl.dataset.max = trick.mult === TRICK_MAX ? "1" : "0";
+            flag(tEl, "record", trick.record ? "1" : "0");
+            flag(tEl, "max", trick.mult === TRICK_MAX ? "1" : "0");
             const put = (t: string, v: string) => {
               const el = tEl.querySelector(`[data-t="${t}"]`);
-              if (el && el.textContent !== v) el.textContent = v;
+              if (el) say(el, v);
             };
             put("name", words.flow.moves[trick.trick]);
             put("time", trickText(trick.trick, trick.got));
@@ -4531,14 +4533,14 @@ function Ride({
             const record = !modified && (!launchBest[mark] || got < launchBest[mark]);
             if (record) keepLaunchBest(Object.assign(launchBest, { [mark]: got }));
             const row = el.querySelector<HTMLElement>(`[data-mark="${mark}"]`)!;
-            row.dataset.record = record ? "1" : "0";
-            row.querySelector("b")!.textContent = `${got.toFixed(2)}${words.zeroTo.unit}`;
-            row.querySelector("small")!.textContent = record ? words.zeroTo.record : `${words.zeroTo.best} ${launchBest[mark] ? `${launchBest[mark].toFixed(2)}${words.zeroTo.unit}` : "-"}`;
+            flag(row, "record", record ? "1" : "0");
+            say(row.querySelector("b")!, `${got.toFixed(2)}${words.zeroTo.unit}`);
+            say(row.querySelector("small")!, record ? words.zeroTo.record : `${words.zeroTo.best} ${launchBest[mark] ? `${launchBest[mark].toFixed(2)}${words.zeroTo.unit}` : "-"}`);
             if (mark === 30) for (const m of [60, 100]) el.querySelector<HTMLElement>(`[data-mark="${m}"]`)!.hidden = true;
             row.hidden = false;
           }
           showIf(el, zero.show > 0 && settingOf(mine, "launch") !== 0 && el.dataset.shut !== "1");
-          if (zero.show <= 0) el.dataset.shut = "0";
+          if (zero.show <= 0) flag(el, "shut", "0");
         }
         /* The rider's own bests. The strip and sandbox settings don't count. */
         if (!isDrag && !modified && invuln <= 0) {
@@ -4632,13 +4634,13 @@ function Ride({
           const part = missions.scrapTarget({ x: next.x, y: vert.y, z: next.z });
           if (bagArrowRef.current && bagWayRef.current) {
             bagArrowRef.current.style.transform = `rotate(${Math.atan2(part.x - next.x, next.z - part.z) - next.yaw}rad)`;
-            bagWayRef.current.textContent = `${Math.round(Math.hypot(part.x - next.x, part.z - next.z))} m`;
+            say(bagWayRef.current, `${Math.round(Math.hypot(part.x - next.x, part.z - next.z))} m`);
           }
           const to = missions.target();
           if (to && arrowRef.current && wayRef.current) {
             const far = Math.hypot(to.x - next.x, to.z - next.z);
             arrowRef.current.style.transform = `rotate(${Math.atan2(to.x - next.x, next.z - to.z) - next.yaw}rad)`;
-            wayRef.current.textContent = `${Math.round(far)} m`;
+            say(wayRef.current, `${Math.round(far)} m`);
           }
         }
 
@@ -4745,7 +4747,8 @@ function Ride({
          material ready, and a few whole frames drawn with their shadows. The clock starts after that. */
       const within = (p: Promise<unknown>, ms: number) => Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
       /* Your own bike is worth a longer wait on a slow connection than the rest of the scenery. */
-      await Promise.all([within(built.ready, 60000), within(Promise.all([world.ready, rivalMeshes?.ready, ghost?.ready, foeBike?.ready]), 15000)]);
+      if (pack.length) stepFriends(0);
+      await Promise.all([within(built.ready, 60000), within(Promise.all([world.ready, rivalMeshes?.ready, ghost?.ready, foeBike?.ready, riders.ready()]), 15000)]);
       if (disposed) return;
       setStage(3);
       await breathe();
