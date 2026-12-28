@@ -26,7 +26,7 @@ export const brakeSymptoms: Symptom[] = [
     animation: "brake-hydraulic",
     guideTitle: "Spongy or weak e-bike brake lever: fluid, pads, or cable",
     guideIntro:
-      "Three faults cause almost every 'my brakes feel weird' report. Gas in a hydraulic line gives a soft, springy lever that firms up when you pump it. Worn seals give a lever that keeps sinking. Contaminated or glazed pads give a lever like a stone and a bike that won't slow down. First work out whether you have hydraulic or cable brakes - the repairs share no parts. Then accept that e-bike brakes wear faster than the manuals say, because your bike is heavier, faster, and stops more often.",
+      "Three faults cause almost every 'my brakes feel weird' report. Gas in a hydraulic line gives a soft, springy lever that firms up when you pump it. Worn seals give a lever that keeps sinking. Contaminated or glazed pads give a lever like a stone and a bike that won't slow down. First work out whether you have hydraulic or cable brakes. The repairs share no parts. Then accept that e-bike brakes wear faster than the manuals say, because your bike is heavier, faster, and stops more often.",
     flow: [
       "q-brake-type",
       "q-lever-behavior",
@@ -38,13 +38,13 @@ export const brakeSymptoms: Symptom[] = [
       {
         id: "q-brake-type",
         prompt: "First: are these hydraulic or mechanical (cable) brakes?",
-        why: "This splits the repair in half, and on an e-bike you can't tell from the badge. A hydraulic lever pushes a piston in a sealed bore of fluid: look for a reservoir - a sight window, a rubber cap, a box on the bar - and a bleed nipple on the caliper. A cable lever pulls a wire: a bare inner wire at the lever, a barrel adjuster, a housing loop to the caliper. Plenty of cheap e-bikes hide cable calipers in a body that looks hydraulic, and a bleed kit on one of those wastes an afternoon and a set of parts.",
+        why: "This splits the repair in half, and on an e-bike you can't tell from the badge. A hydraulic lever pushes a piston in a sealed bore of fluid: look for a reservoir (a sight window, a rubber cap, a box on the bar) and a bleed nipple on the caliper. A cable lever pulls a wire: a bare inner wire at the lever, a barrel adjuster, a housing loop to the caliper. Plenty of cheap e-bikes hide cable calipers in a body that looks hydraulic, and a bleed kit on one of those wastes an afternoon and a set of parts.",
         kind: "look",
         animation: "brake-hydraulic",
         steps: [
           "Look where the lever clamps to the bar. A window with liquid in it, or a screw-on cap with a rubber bladder under it, means a fluid reservoir.",
           "Trace the line to the caliper. A sealed hose with a brass nipple means hydraulic. A wire with a metal ferrule and a barrel adjuster means cable.",
-          "Check the caliper. Two round piston faces facing each other across the rotor means hydraulic. A cam, a pivoting arm, or one pad moving toward a fixed pad means cable - though some cable calipers move both.",
+          "Check the caliper. Two round piston faces facing each other across the rotor means hydraulic. A cam, a pivoting arm, or one pad moving toward a fixed pad means cable, though some cable calipers move both.",
           "If it is hydraulic, find out which fluid it takes before you buy anything. Mineral oil (Shimano, Tektro, Magura, SRAM's mountain levers) and DOT fluid (SRAM and most road-style groupsets, Hope, Formula, motorcycle-derived levers) are not interchangeable. The lever body or the manual says which. DOT in a mineral-oil system swells the seals and ruins the lever; the other way round softens the wrong rubbers just as surely.",
         ],
         tools: ["A torch", "The model number stamped on the lever body"],
@@ -71,7 +71,7 @@ export const brakeSymptoms: Symptom[] = [
           },
           {
             id: "cable",
-            label: "Mechanical - I can see a wire and a barrel adjuster",
+            label: "Mechanical. I can see a wire and a barrel adjuster",
             evidence: [
               { cause: "cable-stretch", weight: 4 },
               { cause: "worn-pads", weight: 1 },
@@ -83,7 +83,7 @@ export const brakeSymptoms: Symptom[] = [
             id: "mixed",
             label: "Different front and back",
             meaning:
-              "Common on commuter and cargo bikes - hydraulic front, cable rear. Treat them as two separate problems. A soft lever at one end tells you nothing about the other.",
+              "Common on commuter and cargo bikes: hydraulic front, cable rear. Treat them as two separate problems. A soft lever at one end tells you nothing about the other.",
             evidence: [{ cause: "cable-stretch", weight: 2 }],
           },
           {
@@ -103,7 +103,7 @@ export const brakeSymptoms: Symptom[] = [
       {
         id: "q-lever-behavior",
         prompt: "Stand beside the bike, squeeze the lever hard, and hold it. What does it do?",
-        why: "Spongy and weak come from different places, and you can tell them apart by feel. Gas in the fluid compresses, so the lever is soft and bouncy but still stops the bike. Lost fluid, or a seal letting pressure past, gives a lever that keeps sinking until it hits the bar. Contaminated or glazed pads give a rock-hard lever - the hydraulics are fine - and a bike that keeps going. Get this right and you'll know where to look.",
+        why: "Spongy and weak come from different places, and you can tell them apart by feel. Gas in the fluid compresses, so the lever is soft and bouncy but still stops the bike. Lost fluid, or a seal letting pressure past, gives a lever that keeps sinking until it hits the bar. Contaminated or glazed pads give a rock-hard lever and a bike that keeps going. The hydraulics are fine. Get this right and you'll know where to look.",
         kind: "feel",
         animation: "brake-hydraulic",
         steps: [
@@ -114,7 +114,7 @@ export const brakeSymptoms: Symptom[] = [
           "For cable brakes, squeeze and watch the wire where it leaves the housing at the caliper. If the wire moves but the pad barely does, the force is going in the housing, not the pads.",
         ],
         safety:
-          "Do this with the bike parked, not on the road. Never do it with the wheel off the ground and the motor switched on - a spinning wheel plus a lever you're testing is how knuckles get dragged into a rotor.",
+          "Do this with the bike parked, not on the road. Never do it with the wheel off the ground and the motor switched on. A spinning wheel plus a lever you're testing is how knuckles get dragged into a rotor.",
         tools: ["Nothing"],
         answers: [
           {
@@ -130,7 +130,7 @@ export const brakeSymptoms: Symptom[] = [
           },
           {
             id: "collapses",
-            label: "It goes straight to the bar with no pressure at all - one finger does it",
+            label: "It goes straight to the bar with no pressure at all, one finger does it",
             evidence: [
               { cause: "air-in-line", weight: 4 },
               { cause: "master-cylinder-wear", weight: 4 },
@@ -138,7 +138,7 @@ export const brakeSymptoms: Symptom[] = [
             ],
             stop: true,
             stopMessage:
-              "Stop. Do not ride this bike, not even to the shop round the corner. A lever that gives nothing has lost nearly all its fluid, or lost the ability to push it: a burst or unseated hose, a bleed screw that has backed out, a cracked lever bore, a pad that has fallen out of the caliper, or a caliper bolt that has let the whole body shift. Wetness on the frame, the wheel or the ground tells you which. Topping up the reservoir and hoping is not a repair - whatever opened the system is still open. And an e-bike has two and a half times the energy of a pedal bike to stop, with one brake doing it. Walk it to a mechanic. Or, if you can see the leak and fix it properly, fix it and bleed the system before the bike goes back on the road.",
+              "Stop. Do not ride this bike, not even to the shop round the corner. A lever that gives nothing has lost nearly all its fluid, or lost the ability to push it: a burst or unseated hose, a bleed screw that has backed out, a cracked lever bore, a pad that has fallen out of the caliper, or a caliper bolt that has let the whole body shift. Wetness on the frame, the wheel or the ground tells you which. Topping up the reservoir won't fix it. Whatever opened the system is still open. And an e-bike has two and a half times the energy of a pedal bike to stop, with one brake doing it. Walk it to a mechanic. Or, if you can see the leak and fix it properly, fix it and bleed the system before the bike goes back on the road.",
             recommendService: true,
           },
           {
@@ -205,7 +205,7 @@ export const brakeSymptoms: Symptom[] = [
           "Look at the surface. A shiny, glassy or waxy sheen is glaze from overheating. Dark stains, a wet look or drip marks mean contamination.",
           "Look at the rotor face. You want even color, no grooves you can catch a fingernail in, no blue or straw-colored heat marks, and no crack where the arms meet the braking surface.",
           "Sight down the chainstay with the rotor edge-on and spin the wheel. A wobble of more than about a millimeter will drag once per turn.",
-          "Read the reservoir window or lift the diaphragm cap. Fluid should be clear to light amber. Milky means water in DOT fluid. Dark or gritty means a full fluid change, not just a bleed.",
+          "Read the reservoir window or lift the diaphragm cap. Fluid should be clear to light amber. Milky means water in DOT fluid. Dark or gritty means a full fluid change. A bleed isn't enough.",
         ],
         safety:
           "A rotor straight off a ride is hot enough to burn you through a glove. Disc brakes often reach 200°C or more on a long descent, and e-bikes run hotter because they are heavier. Let them cool before you touch them, and never judge rotor color while it is wet and hot.",
@@ -213,7 +213,7 @@ export const brakeSymptoms: Symptom[] = [
         answers: [
           {
             id: "thin",
-            label: "Pads are thin - under about half a millimeter, or one is far thinner than the other",
+            label: "Pads are thin: under about half a millimeter, or one is far thinner than the other",
             evidence: [
               { cause: "worn-pads", weight: 5 },
               { cause: "sticky-caliper", weight: 2 },
@@ -280,12 +280,12 @@ export const brakeSymptoms: Symptom[] = [
       {
         id: "q-cable-check",
         prompt: "For cable brakes: find where the lever's force is being thrown away.",
-        why: "A cable brake has no fluid and no bleed. Your hand pulls a wire. Force gets lost in four places, and the most common is not stretch. It is a housing end that is not seated square in its stop, or a cracked ferrule - the housing bends instead of passing the pull on. Then a wire rusted in a kinked housing, and a slipping anchor bolt. Real wire stretch comes last, and mostly happens in the first weeks of a new cable.",
+        why: "A cable brake has no fluid and no bleed. Your hand pulls a wire. Force gets lost in four places, and the most common is not stretch. A housing end isn't seated square in its stop, or a ferrule is cracked, so the housing bends instead of passing the pull on. Then a wire rusted in a kinked housing, and a slipping anchor bolt. Real wire stretch comes last, and mostly happens in the first weeks of a new cable.",
         kind: "measure",
         animation: "brake-hydraulic",
         steps: [
           "Squeeze the lever and watch the wire where it leaves the housing at the caliper. The pad arm should move with the lever. If the wire slides in the clamp, the anchor bolt is loose.",
-          "Run a fingertip along the last 10 cm of exposed wire at both ends, feeling for a 'whisker' - a single broken strand poking out. That wire is failing, not stretching.",
+          "Run a fingertip along the last 10 cm of exposed wire at both ends, feeling for a 'whisker', a single broken strand poking out. That wire is failing, not stretching.",
           "Check both housing ends. The ferrule must be undamaged and pushed fully home in the frame stop and the lever. A crushed or split end wastes most of your lever force.",
           "Wind the barrel adjuster nearly all the way in and reset the pad gap at the caliper. If someone wound it out to cover for wear, the lever now has less leverage.",
           "Flick the lever back after a squeeze. It should snap back. A lazy return means friction in the housing or a sticky caliper pivot.",
@@ -296,7 +296,7 @@ export const brakeSymptoms: Symptom[] = [
             id: "frayed",
             label: "There's a broken strand or a frayed end on the inner wire",
             meaning:
-              "A fraying brake wire lets go on a hard pull - usually the one you need most. Replace the wire and the housing as a set.",
+              "A fraying brake wire lets go on a hard pull, usually the one you need most. Replace the wire and the housing as a set.",
             evidence: [{ cause: "cable-stretch", weight: 5 }],
             recommendService: true,
           },
@@ -321,7 +321,7 @@ export const brakeSymptoms: Symptom[] = [
             id: "sticky-caliper-feel",
             label: "Cable and housing are smooth, but the caliper arm doesn't spring back",
             meaning:
-              "Then the wire is fine. A gummed pivot, or a pad stuck in its slot, means only one side of the rotor gets pushed - and it feels like a long, vague lever.",
+              "Then the wire is fine. A gummed pivot, or a pad stuck in its slot, means only one side of the rotor gets pushed, and it feels like a long, vague lever.",
             evidence: [
               { cause: "sticky-caliper", weight: 5 },
               { cause: "cable-stretch", weight: -2 },
@@ -423,7 +423,7 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [25, 140],
         animation: "brake-hydraulic",
         explanation:
-          "Hydraulic brakes work because liquid barely compresses: whatever your lever moves arrives at the caliper and pushes the pistons. Gas doesn't. A bubble in the line squashes under your squeeze, so lever travel goes into shrinking it instead of clamping the rotor - the springy feel. Pumping helps because it gathers the bubble and moves it to the reservoir. Gas gets in two ways: a reservoir that ran low, a leaking fitting, or a bleed stopped too soon; or, and most people miss this, DOT fluid soaking up moisture from the air. Water boils at around 100°C; DOT 4 boils above 230°C dry. On a long descent with an e-bike's weight behind it, that water flashes to vapor and the lever goes soft with no leak anywhere. That's why a scheduled fluid change beats an extra bleed.",
+          "Hydraulic brakes work because liquid barely compresses: whatever your lever moves arrives at the caliper and pushes the pistons. Gas doesn't. A bubble in the line squashes under your squeeze, so lever travel goes into shrinking it instead of clamping the rotor. That is the springy feel. Pumping helps because it gathers the bubble and moves it to the reservoir. Gas gets in two ways: a reservoir that ran low, a leaking fitting, or a bleed stopped too soon; or, and most people miss this, DOT fluid soaking up moisture from the air. Water boils at around 100°C; DOT 4 boils above 230°C dry. On a long descent with an e-bike's weight behind it, that water flashes to vapor and the lever goes soft with no leak anywhere. So a scheduled fluid change does more good than an extra bleed.",
         fix: {
           steps: [
             {
@@ -434,7 +434,7 @@ export const brakeSymptoms: Symptom[] = [
               title: "Set up and bleed with the right kit",
               body: "Level the bike so the reservoir sits upright. Fit the correct adapter to the caliper nipple, and put a bleed block or clean pad spacer in the caliper so the pistons can't shoot out. Keep the reservoir open and topped up so the master cylinder never runs dry. Pushing fluid up from the caliper with a syringe is the easiest one-person method: push clean fluid in slowly, watch for bubbles at the reservoir, cap it when they stop, then close the nipple while fluid is still flowing and wipe up with a clean rag.",
               caution:
-                "Never squeeze the lever with the pads and spacer out, unless you are pushing the pistons back and are ready to catch them. A piston with nothing in front of it can shoot out and spray fluid. Keep fluid off the rotor and pads - one drop of DOT on a pad means a new pad.",
+                "Never squeeze the lever with the pads and spacer out, unless you are pushing the pistons back and are ready to catch them. A piston with nothing in front of it can shoot out and spray fluid. Keep fluid off the rotor and pads. One drop of DOT on a pad means a new pad.",
             },
             {
               title: "Test it, then check again over two days",
@@ -443,7 +443,7 @@ export const brakeSymptoms: Symptom[] = [
             {
               title: "Bleed at the nipple, not by pumping on an open valve",
               body: "Stand the bike so the reservoir sits level, fit the adapter that actually fits your nipple, and run clear tubing into a jar. Crack the nipple, squeeze the lever slowly, then close the nipple *before* you let the lever come back. Pumping with the valve open pulls air back past the threads and you will chase bubbles all afternoon. Watch the stream instead of counting strokes: a clear, steady flow with no bubbles is the end point.",
-              caution: "Check the reservoir every few strokes and top it up before it reads low. If it runs dry, start again from the top - air in the master cylinder takes far longer to shift than air at the caliper.",
+              caution: "Check the reservoir every few strokes and top it up before it reads low. If it runs dry, start again from the top. Air in the master cylinder takes far longer to shift than air at the caliper.",
             },
             {
               title: "Protect the paint and the pads while the system is open",
@@ -461,9 +461,9 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               name: "Fresh, sealed fluid in the correct spec",
-              why: "You need enough to flush the whole circuit, not just top up.",
+              why: "You need enough to flush the whole circuit, so buy more than a top-up.",
               beforeBuying:
-                "DOT 4 and DOT 5.1 soak up water from the air. Buy small sealed bottles and never use one that's been open for months. Never use DOT 5 (silicone-based) unless the maker says it's compatible. Never put alcohol-based brake cleaner in a lever bore to 'clean' it - it foams in the master cylinder for days.",
+                "DOT 4 and DOT 5.1 soak up water from the air. Buy small sealed bottles and never use one that's been open for months. Never use DOT 5 (silicone-based) unless the maker says it's compatible. Never put alcohol-based brake cleaner in a lever bore to 'clean' it. It foams in the master cylinder for days.",
               search: "brake fluid DOT 4 sealed bottle small volume",
               estCostUsd: [8, 22],
             },
@@ -493,36 +493,36 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [15, 70],
         animation: "brake-hydraulic",
         explanation:
-          "Braking turns movement energy into heat in a couple of square centimeters of pad. Energy rises with the square of speed, so a 100 kg rider and bike at 15 mph has to dump roughly two and a half times the energy of a 75 kg cyclist at 11 mph - and an e-bike does it far more often, because it accelerates harder between stops. So pad material thins quickly, and unevenly: a piston that retracts less keeps its pad hotter and wears it faster, and on a cable caliper the moving pad does nearly all the work. Replace pads in pairs per wheel, because one thick and one thin clamp unevenly and make the lever feel wrong. Below about 0.5 mm you are close to the backing plate, and steel on steel is a fast, expensive, loud way to learn that.",
+          "Braking turns movement energy into heat in a couple of square centimeters of pad. Energy rises with the square of speed, so a 100 kg rider and bike at 15 mph has to dump roughly two and a half times the energy of a 75 kg cyclist at 11 mph. An e-bike also does it far more often, because it accelerates harder between stops. So pad material thins quickly, and unevenly: a piston that retracts less keeps its pad hotter and wears it faster, and on a cable caliper the moving pad does nearly all the work. Replace pads in pairs per wheel, because one thick and one thin clamp unevenly and make the lever feel wrong. Below about 0.5 mm you are close to the backing plate, and steel on steel is a fast, expensive, loud way to learn that.",
         fix: {
           steps: [
             {
-              title: "Measure rather than eyeball",
+              title: "Measure, don't eyeball",
               body: "Take the wheel out and remove the pads. Measure the friction material, not the backing plate, at the thickest point away from the wear slots, and compare the two. A 0.5 mm feeler gauge is a quick check: thinner than the gauge means finished.",
             },
             {
               title: "Clean and check the caliper while it's open",
-              body: "Blow out the dust, scrape the pad pocket clean, and check the pistons pull back evenly. With the pads out, press the lever *slowly* and watch the pistons come out. Stop before one leaves its bore, and never let one shoot out - the system then needs a full bleed.",
+              body: "Blow out the dust, scrape the pad pocket clean, and check the pistons pull back evenly. With the pads out, press the lever *slowly* and watch the pistons come out. Stop before one leaves its bore, and never let one shoot out. If it does, the system needs a full bleed.",
               caution:
                 "Do not press the lever with the pads out unless you are ready to push the pistons back square afterwards. A piston that shoots out means lost fluid and air in the line.",
             },
             {
               title: "Fit new pads and bed them in",
-              body: "Put a film of high-temperature paste on the pad backing ears only - never near the friction face. Refit the retaining pin and spring, center the caliper, then bed the pads in on a quiet road: ten or fifteen firm stops from around 15 mph, each down to walking pace, with a couple of minutes to cool between. This lays an even layer of pad material on the rotor. Skip it and new pads can squeal or feel weak for a few weeks.",
+              body: "Put a film of high-temperature paste on the pad backing ears only, never near the friction face. Refit the retaining pin and spring, center the caliper, then bed the pads in on a quiet road: ten or fifteen firm stops from around 15 mph, each down to walking pace, with a couple of minutes to cool between. This lays an even layer of pad material on the rotor. Skip it and new pads can squeal or feel weak for a few weeks.",
             },
           ],
           parts: [
             {
               name: "Pads for your caliper model, in the right compound",
-              why: "Fit by caliper, not by bike brand - the same lever model appears under dozens of frames.",
+              why: "Fit by caliper, not by bike brand. The same lever model appears under dozens of frames.",
               beforeBuying:
-                "Choose the compound on purpose. Resin/organic: quiet, bites hard cold, wears quickly on a heavy bike. Sintered/metallic: lasts longer and stays consistent hot, squeals until warm, and glazes if it never gets hot enough. Cargo riders and heavier riders usually want the harder compound. Gentle commuters often find metal pads never come alive.",
+                "Choose the compound for how you ride. Resin/organic: quiet, bites hard cold, wears quickly on a heavy bike. Sintered/metallic: lasts longer and stays consistent hot, squeals until warm, and glazes if it never gets hot enough. Cargo riders and heavier riders usually want the harder compound. Gentle commuters often find metal pads never come alive.",
               search: "sintered disc brake pads ebike pair",
               estCostUsd: [15, 45],
             },
             {
               name: "High-temperature pad paste or ceramic grease",
-              why: "Stops the pads seizing in their pocket - the difference between a pair that wears evenly and one that wears crooked.",
+              why: "Stops the pads seizing in their pocket, so the pair wears evenly.",
               beforeBuying:
                 "It must be rated for brake temperatures, and goes on the back and edges only. Any grease that reaches the friction face or the rotor ruins the pads you just bought.",
               search: "brake caliper paste high temperature ceramic anti squeal",
@@ -544,7 +544,7 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [20, 120],
         animation: "brake-hydraulic",
         explanation:
-          "Pad material is porous on purpose - sintered pads are bonded granules with gaps between them, resin pads are minerals in a rubber binder. Both act like a wick. Oil soaks deep in within a few braking cycles, so the contamination isn't on the surface, it's *in* the pad. Scuff the face and you get an hour of decent braking; then the oil works back out. A rotor is solid steel, so contamination sits on the surface and can be cleaned off - which is why a dirty rotor ruins the next pads you fit. Replace the pads and clean or replace the rotor together, and find the source or you'll do it twice. Usual sources: chain lube overspray, fork or shock oil, a leaking hub motor seal, and penetrating spray on a squeaking brake - the classic self-inflicted one. 'WD-40' products are penetrants and cleaners, not brake lubricants, and they travel.",
+          "Pad material is porous by design: sintered pads are bonded granules with gaps between them, resin pads are minerals in a rubber binder. Both act like a wick. Oil soaks deep in within a few braking cycles, so the contamination isn't on the surface, it's *in* the pad. Scuff the face and you get an hour of decent braking; then the oil works back out. A rotor is solid steel, so contamination sits on the surface and can be cleaned off. Leave it dirty and it ruins the next pads you fit. Replace the pads and clean or replace the rotor together, and find the source or you'll do it twice. Usual sources: chain lube overspray, fork or shock oil, a leaking hub motor seal, and penetrating spray used on a squeaking brake. 'WD-40' products are penetrants and cleaners, not brake lubricants, and they travel.",
         fix: {
           steps: [
             {
@@ -553,10 +553,10 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               title: "Clean the rotor properly",
-              body: "Wash the rotor with hot water and degreaser, or a dedicated disc brake cleaner. Scuff the face with a fresh scotch-brite pad or 240-grit paper on a flat block, working around the disc, then finish with a clean lint-free cloth and isopropyl. If the disc was hot and soaked, or is still deeply stained, replace it - a new rotor is cheaper than a second set of pads.",
+              body: "Wash the rotor with hot water and degreaser, or a dedicated disc brake cleaner. Scuff the face with a fresh scotch-brite pad or 240-grit paper on a flat block, working around the disc, then finish with a clean lint-free cloth and isopropyl. If the disc was hot and soaked, or is still deeply stained, replace it. A new rotor is cheaper than a second set of pads.",
             },
             {
-              title: "Decide honestly on the pads, then bed in the ones you keep",
+              title: "Decide which pads are worth keeping, then bed those in",
               body: "Light surface contamination can be scuffed off on a flat plate with 120–180 grit paper, then degreased and dried. Pads that were dripping, or that still smell of oil after scuffing, are finished: the oil is inside the material. Some riders bake pads to drive the oil out. It damages the binder, warps the plate, and rarely lasts as long as a new pair. Handle cleaned rotors and new pads by the edges, bed them in with a dozen firm stops, and check the surface again after a few rides. A shine that comes back that fast means the contamination is still there.",
               caution:
                 "Never sand a pad on a belt sander, and never go deeper than the wear slots allow. You can't put that material back, and thin pads fade early.",
@@ -590,7 +590,7 @@ export const brakeSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If contamination keeps coming back and you can't see a source, it is often a hub motor seal or a fork seal pushing oil out under load. That's a mechanical job with the wheel in your hand, not a parts question.",
+          "If contamination keeps coming back and you can't see a source, it is often a hub motor seal or a fork seal pushing oil out under load. You need the wheel in your hand for that one, and probably no parts.",
         relatedSymptoms: ["brake-noise"],
       },
       {
@@ -605,7 +605,7 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [20, 130],
         animation: "rotor-rub",
         explanation:
-          "Pad material works by tearing itself against the rotor and leaving a thin layer behind. Overheat it and the binder burns off the surface, and the minerals fuse into a hard, glassy skin. The rotor does the same, polishing into a slick band. Grip collapses, so you brake harder, which makes more heat and more glaze - a loop that ends with a shiny disc and a long, hard lever. Glazing also happens at the other extreme: sintered pads that never get hot enough collect resin from their own binder and from brake dust. That's why a gentle commuter with 'performance' metal pads often reports brakes that do nothing until they're warm. Look for the combination: glossy pad faces, a polished band on the rotor, a disc gone straw or blue, and pads that measure fine but do nothing.",
+          "Pad material works by tearing itself against the rotor and leaving a thin layer behind. Overheat it and the binder burns off the surface, and the minerals fuse into a hard, glassy skin. The rotor does the same, polishing into a slick band. Grip collapses, so you brake harder, which makes more heat and more glaze, until you have a shiny disc and a long, hard lever. Glazing also happens at the other extreme: sintered pads that never get hot enough collect resin from their own binder and from brake dust. Gentle commuters with 'performance' metal pads often report brakes that do nothing until they're warm, and this is the reason. Look for the combination: glossy pad faces, a polished band on the rotor, a disc gone straw or blue, and pads that measure fine but do nothing.",
         fix: {
           steps: [
             {
@@ -632,7 +632,7 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               name: "Replacement rotor, possibly larger diameter",
-              why: "Gives you a proper friction surface again, and one size up adds heat capacity - which is what an e-bike needs.",
+              why: "Gives you a proper friction surface again, and one size up adds the heat capacity an e-bike needs.",
               beforeBuying:
                 "Check the post-mount adapter size you already have, and the biggest rotor the maker allows, before ordering a larger disc. The wrong adapter leaves the caliper at the end of its adjustment range.",
               search: "brake rotor 180mm 203mm 6 bolt ebike adapter",
@@ -648,7 +648,7 @@ export const brakeSymptoms: Symptom[] = [
         id: "cable-stretch",
         name: "Stretched, frayed, or binding cable (mechanical brakes)",
         summary:
-          "On a cable brake, long travel almost always means force is being lost in the housing - not a soft lever.",
+          "On a cable brake, long travel almost always means force is being lost in the housing. The lever itself is rarely soft.",
         prior: 2,
         severity: "serious",
         diyLevel: "basic",
@@ -656,14 +656,14 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [10, 45],
         animation: "brake-hydraulic",
         explanation:
-          "A cable lever pulls a stainless wire through a sealed housing, and every joint on that route eats travel. New wire 'seats' as the strands settle around the ferrules and the housing ends compress - a few millimeters gone in the first weeks, often mistaken for a fault. After that the losses come from crushed or kinked housing, a ferrule that isn't square in its stop, grit and rust from a split end cap, and a slipping anchor bolt. A fraying wire is a different fault. Strands break at the clamp, or where the wire bends over the lever's pulley, and the rest carry the load until they can't - a lever that suddenly goes to the bar with a bang. So a whisker of broken wire means replacement, not lubrication. On an e-bike it takes more cable force for the same clamping, so housing friction costs you proportionally more stopping power.",
+          "A cable lever pulls a stainless wire through a sealed housing, and every joint on that route eats travel. New wire 'seats' as the strands settle around the ferrules and the housing ends compress. You lose a few millimeters in the first weeks, and it's often mistaken for a fault. After that the losses come from crushed or kinked housing, a ferrule that isn't square in its stop, grit and rust from a split end cap, and a slipping anchor bolt. A fraying wire is a different fault. Strands break at the clamp, or where the wire bends over the lever's pulley. The rest carry the load until they can't, and the lever suddenly goes to the bar with a bang. So a whisker of broken wire means replacement, not lubrication. On an e-bike it takes more cable force for the same clamping, so housing friction costs you proportionally more stopping power.",
         fix: {
           steps: [
             {
               title: "Replace wire and housing as a set",
-              body: "Old wire inside new housing just wears the new housing out. Pull both. Cut the housing square with proper cable cutters - side cutters crush the round wire inside. File the bore clean, then dry-fit so every end sits fully in its stop with the ferrule undamaged.",
+              body: "Old wire inside new housing just wears the new housing out. Pull both. Cut the housing square with proper cable cutters. Side cutters crush the round wire inside. File the bore clean, then dry-fit so every end sits fully in its stop with the ferrule undamaged.",
               caution:
-                "Never use a grinding wheel or pliers to cut housing - a deformed end won't seat and the brake loses travel before you ever notice.",
+                "Never use a grinding wheel or pliers to cut housing. A deformed end won't seat, and the brake loses travel before you notice.",
             },
             {
               title: "Lubricate the right places",
@@ -686,14 +686,14 @@ export const brakeSymptoms: Symptom[] = [
             {
               name: "Cable puller or a third-hand clamp",
               why: "Lets you pull the wire tight without stretching it with your thumbs, which is how anchoring goes wrong.",
-              beforeBuying: "Optional - a pair of pliers and patience work, but they also bruise the wire.",
+              beforeBuying: "Optional. A pair of pliers and patience work, but they also bruise the wire.",
               search: "bicycle cable puller tool brake",
               estCostUsd: [8, 25],
             },
           ],
         },
         escalate:
-          "If you're replacing cables every couple of months to keep the same poor power, cable brakes are the wrong system for your bike's weight. A proper e-bike hydraulic lever and caliper is the real upgrade - and it's cheaper than another year of wires.",
+          "If you're replacing cables every couple of months to keep the same poor power, cable brakes are the wrong system for your bike's weight. The real upgrade is a proper e-bike hydraulic lever and caliper, and it's cheaper than another year of wires.",
       },
       {
         id: "master-cylinder-wear",
@@ -707,7 +707,7 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [30, 260],
         animation: "brake-hydraulic",
         explanation:
-          "The pressure in a hydraulic brake comes from a small piston and rubber cup seal inside the lever body - the master cylinder, working like a motorcycle's. Two things go wrong there. The seal and bore wear, or the seal hardens with age and heat, and high pressure squeezes past the edge instead of reaching the caliper. Light pulls feel normal, but a hard grab sends the lever to the bar. That's why it's called a freebleed, and why it's so easy to mistake for air. The other fault is a scored or corroded bore: grit from a worn caliper, or the wrong fluid attacking the rubber, leaves a ring the seal can never close against. The tell-tale sign: after a proper bleed the lever is fine for a day, then the sinking comes back. Seals don't let air in, so the bleed fixed the symptom, not the cause. A bent pivot from a dropped bike, or a cracked reservoir-cap vent that draws air in on release, does the same. Check both before you blame the seals.",
+          "The pressure in a hydraulic brake comes from a small piston and rubber cup seal inside the lever body. This is the master cylinder, and it works like a motorcycle's. Two things go wrong there. The seal and bore wear, or the seal hardens with age and heat, and high pressure squeezes past the edge instead of reaching the caliper. Light pulls feel normal, but a hard grab sends the lever to the bar. So it's called a freebleed, and it's easy to mistake for air. The other fault is a scored or corroded bore: grit from a worn caliper, or the wrong fluid attacking the rubber, leaves a ring the seal can never close against. The tell-tale sign: after a proper bleed the lever is fine for a day, then the sinking comes back. Seals don't let air in, so the bleed fixed the symptom, not the cause. A bent pivot from a dropped bike, or a cracked reservoir-cap vent that draws air in on release, does the same. Check both before you blame the seals.",
         fix: {
           steps: [
             {
@@ -722,7 +722,7 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               title: "Rebuild or replace, then bleed",
-              body: "Rebuild only if your lever model really has a seal kit. Few do. Fit new seals with clean fluid on them, then bleed the whole circuit. On sealed motorcycle-derived levers with a scored bore, replacing the master cylinder is the honest answer - a seal kit will fail within weeks.",
+              body: "Rebuild only if your lever model really has a seal kit. Few do. Fit new seals with clean fluid on them, then bleed the whole circuit. On sealed motorcycle-derived levers with a scored bore, replace the master cylinder. A seal kit will fail within weeks.",
             },
           ],
           parts: [
@@ -738,21 +738,21 @@ export const brakeSymptoms: Symptom[] = [
               name: "Complete replacement lever/master cylinder",
               why: "The practical fix for a scored bore, a sealed lever, or a model with no seals available.",
               beforeBuying:
-                "Match the fluid type (mineral versus DOT - that decides the seals), the hose fitting and thread, the bar clamp diameter, and whether your bike needs the lever to carry an electrical cutoff connector. A lever without the cutoff can leave the assist running while you brake.",
+                "Match the fluid type (mineral or DOT, which decides the seals), the hose fitting and thread, the bar clamp diameter, and whether your bike needs the lever to carry an electrical cutoff connector. A lever without the cutoff can leave the assist running while you brake.",
               search: "ebike hydraulic brake lever mineral oil OR dot replacement",
               estCostUsd: [40, 200],
             },
           ],
         },
         escalate:
-          "A lever that sinks under load is a lever that will one day reach the bar. If you don't have bleed tools, the right fluid and a way to check the bore, have a shop replace and bleed it. This is the one brake fault where 'good enough' isn't.",
+          "A lever that sinks under load is a lever that will one day reach the bar. If you don't have bleed tools, the right fluid and a way to check the bore, have a shop replace and bleed it. Don't settle for 'good enough' on this one.",
         relatedSymptoms: ["brake-noise"],
       },
       {
         id: "sticky-caliper",
         name: "Sluggish pistons, seized pad, or a caliper that isn't centered",
         summary:
-          "Drag, heat, a long lever, and bite that arrives late - the pads never fully let go, or never fully arrive.",
+          "Drag, heat, a long lever, and bite that arrives late. The pads never fully let go, or never fully arrive.",
         prior: 2,
         severity: "moderate",
         diyLevel: "intermediate",
@@ -760,7 +760,7 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [10, 90],
         animation: "rotor-rub",
         explanation:
-          "Pressure pushes hydraulic pistons out. What pulls them back is the tiny twist of their square-section rubber seal - the whole retraction mechanism, and it fails quietly. Moisture and brake dust get past the seal lip, the aluminum bore corrodes, the piston stops moving freely, and the pad stays in contact. Now the caliper must fight its own drag to apply the other pad. So the lever feels long and vague, the rotor runs hot, and heat glazes the surface locally. That is how one sticky piston ends up costing you pads, a rotor *and* a bleed. The cable version is a pad rusted into its pocket, or an arm gummed with old grease: the pad doesn't move toward the rotor when it should, and doesn't come back when it should. A caliper bolted on off-center, or fitted over dirty mounting faces, clamps unevenly - it feels like a soft lever, but shows up as uneven pad wear.",
+          "Pressure pushes hydraulic pistons out. What pulls them back is the tiny twist of their square-section rubber seal. Nothing else does that job, and it wears out without any warning. Moisture and brake dust get past the seal lip, the aluminum bore corrodes, the piston stops moving freely, and the pad stays in contact. Now the caliper must fight its own drag to apply the other pad. So the lever feels long and vague, the rotor runs hot, and heat glazes the surface locally. One sticky piston can end up costing you pads, a rotor *and* a bleed. The cable version is a pad rusted into its pocket, or an arm gummed with old grease: the pad doesn't move toward the rotor when it should, and doesn't come back when it should. A caliper bolted on off-center, or fitted over dirty mounting faces, clamps unevenly. It feels like a soft lever, but shows up as uneven pad wear.",
         fix: {
           steps: [
             {
@@ -769,7 +769,7 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               title: "Free the pistons and clean the bores",
-              body: "Remove the pads and the caliper. Push the pistons back in square with a clean, flat tool while the reservoir is open, and watch for one that refuses. If a piston is sticky, take it out, clean the bore and the seal ring, and refit it with a film of fresh correct fluid on the seal. Never lever a piston back with a screwdriver against the pad pocket - you'll score the bore and chip the seal.",
+              body: "Remove the pads and the caliper. Push the pistons back in square with a clean, flat tool while the reservoir is open, and watch for one that refuses. If a piston is sticky, take it out, clean the bore and the seal ring, and refit it with a film of fresh correct fluid on the seal. Never lever a piston back with a screwdriver against the pad pocket. You'll score the bore and chip the seal.",
               caution:
                 "Do not use compressed air to blow a piston out unless you are holding it. It comes out with no warning and sprays the workshop with fluid.",
             },
@@ -820,9 +820,9 @@ export const brakeSymptoms: Symptom[] = [
       "A high squeal when you brake, a squeal that only happens in the wet, a tick once per wheel turn while coasting, or a low groan you feel through the lever.",
     say: ["brakes squeal", "brakes squeak", "brakes squeaking", "brakes grinding", "brake rubbing", "rotor rubbing", "disc rubbing", "warped rotor", "bent rotor", "warped disc", "noisy brakes", "ticking brake", "brake ticks", "brakes are loud", "loud brakes", "brakes screech", "screeching brakes", "brakes grind", "grinding brakes", "brakes scrape", "pad rubbing", "pads drag", "pad dragging on rotor", "rotor bent", "brakes noisy when wet"],
     animation: "rotor-rub",
-    guideTitle: "Why e-bike brakes squeal, tick, or grind - and which of those is a real problem",
+    guideTitle: "Why e-bike brakes squeal, tick, or grind, and which of those is a real problem",
     guideIntro:
-      "Brake noise is vibration, and vibration needs a force, a frequency, and something loose enough to ring. That's why most squealing brakes need adjustment, not parts - pad alignment, a rotor a fraction of a millimeter out, a shim that hasn't settled, or a compound that sings until it's hot. A few noises mean something is failing. Metal on metal means the pads are gone. A groan you can feel means a caliper that isn't clamped solid. A grind with a heat-blue rotor means a disc past its service life. This page sorts them by ear first and wallet second, and says which fixes are free.",
+      "Brake noise is vibration, and vibration needs a force, a frequency, and something loose enough to ring. Most squealing brakes need adjustment and no parts: pad alignment, a rotor a fraction of a millimeter out, a shim that hasn't settled, or a compound that sings until it's hot. A few noises mean something is failing. Metal on metal means the pads are gone. A groan you can feel means a caliper that isn't clamped solid. A grind with a heat-blue rotor means a disc past its service life. This page sorts them by ear first and wallet second, and says which fixes are free.",
     flow: [
       "q-noise-kind",
       "q-spin-test",
@@ -834,7 +834,7 @@ export const brakeSymptoms: Symptom[] = [
       {
         id: "q-noise-kind",
         prompt: "What does it sound like, and when exactly does it happen?",
-        why: "Each noise has its own cause, and the bike tells you which one you have. A tick once per wheel turn while coasting is geometry - something touches and lets go as the disc turns. A squeal only under braking is the pad material and the state of its surface. A squeal loudest on the first stop after rain, then gone, is normal for a metal pad. A harsh grinding you can feel through the lever is metal on metal - a repair, not a tune-up. A groan with a shudder is a loose part ringing.",
+        why: "Each noise has its own cause, and the bike tells you which one you have. A tick once per wheel turn while coasting is geometry: something touches and lets go as the disc turns. A squeal only under braking is the pad material and the state of its surface. A squeal loudest on the first stop after rain, then gone, is normal for a metal pad. A harsh grinding you can feel through the lever is metal on metal. That needs a repair, and a tune-up won't help. A groan with a shudder is a loose part ringing.",
         kind: "listen",
         animation: "rotor-rub",
         steps: [
@@ -866,7 +866,7 @@ export const brakeSymptoms: Symptom[] = [
           },
           {
             id: "squeal-wet",
-            label: "Only when wet, or on the first stops after rain - then it's silent",
+            label: "Only when wet, or on the first stops after rain, then it's silent",
             meaning:
               "Normal for sintered/metallic pads. A thin film of oxide and water sits between pad and rotor for a few stops until both boil off. Annoying, not wrong, and it needs no repair.",
             evidence: [
@@ -948,7 +948,7 @@ export const brakeSymptoms: Symptom[] = [
           },
           {
             id: "visible-wobble",
-            label: "I can see the rotor wobble - it touches and releases once per turn",
+            label: "I can see the rotor wobble, it touches and releases once per turn",
             evidence: [
               { cause: "alignment-rub", weight: 5 },
               { cause: "sticking-pistons", weight: -1 },
@@ -982,7 +982,7 @@ export const brakeSymptoms: Symptom[] = [
           },
           {
             id: "quiet-spin",
-            label: "Silent and clean when spinning - the noise only appears under braking",
+            label: "Silent and clean when spinning, the noise only appears under braking",
             evidence: [
               { cause: "alignment-rub", weight: -4 },
               { cause: "pad-resonance", weight: 3 },
@@ -995,7 +995,7 @@ export const brakeSymptoms: Symptom[] = [
       {
         id: "q-hardware-tight",
         prompt: "Check everything that clamps the brake together. Two minutes with a hex key.",
-        why: "Noise is vibration, and loose parts vibrate before anything else does. The caliper is held to the frame or fork by two bolts, often through an adapter that lines it up with your rotor size. The rotor is clamped to the hub by six small bolts or a lockring. All of those should be rigid, and any can be loose after a wheel change, a fork service, or a bike built from a box. A loose caliper isn't just noisy. The body shifts sideways under load, and the one bolt left takes the whole stopping force of a heavy bike. That is how it shears.",
+        why: "Noise is vibration, and loose parts vibrate before anything else does. The caliper is held to the frame or fork by two bolts, often through an adapter that lines it up with your rotor size. The rotor is clamped to the hub by six small bolts or a lockring. All of those should be rigid, and any can be loose after a wheel change, a fork service, or a bike built from a box. A loose caliper is dangerous as well as noisy. The body shifts sideways under load, and the one bolt left takes the whole stopping force of a heavy bike. The bolt shears that way.",
         kind: "measure",
         animation: "rotor-rub",
         steps: [
@@ -1016,7 +1016,7 @@ export const brakeSymptoms: Symptom[] = [
             ],
             stop: true,
             stopMessage:
-              "Stop. A caliper that rocks is held on by two bolts that are supposed to be clamped solid, and every hard brake now shifts the whole body sideways. One bolt takes the full load, hardens, and shears. Then the second follows, usually in the corner or on the downhill where you needed that brake. Don't ride the bike until the mount bolts and adapter bolts are clean, undamaged and properly tightened. Use a torque wrench and the maker's figure, not 'as hard as I can get it with this hex key' - over-tightening strips aluminum tabs and shears M5 bolts. If a hole has stretched out, a bolt has stretched, or the threads are chewed, the caliper, adapter or frame tab needs checking before the wheel goes back on. Loose rotor bolts are the same kind of problem: stop, fix them, and throw away any bolt you find yourself tightening more than once.",
+              "Stop. A caliper that rocks is held on by two bolts that are supposed to be clamped solid, and every hard brake now shifts the whole body sideways. One bolt takes the full load, hardens, and shears. Then the second follows, usually in the corner or on the downhill where you needed that brake. Don't ride the bike until the mount bolts and adapter bolts are clean, undamaged and properly tightened. Use a torque wrench and the maker's figure. Going as hard as you can with a hex key strips aluminum tabs and shears M5 bolts. If a hole has stretched out, a bolt has stretched, or the threads are chewed, the caliper, adapter or frame tab needs checking before the wheel goes back on. Loose rotor bolts are the same kind of problem: stop, fix them, and throw away any bolt you find yourself tightening more than once.",
             recommendService: true,
           },
           {
@@ -1066,7 +1066,7 @@ export const brakeSymptoms: Symptom[] = [
         kind: "look",
         animation: "rotor-rub",
         safety:
-          "Let the brakes cool first. A rotor after a hard ride will blister skin at once, and pads hold heat long after the wheel has stopped. Handle pads by the backing plate - oil from your fingers is enough to glaze a new pair.",
+          "Let the brakes cool first. A rotor after a hard ride will blister skin at once, and pads hold heat long after the wheel has stopped. Handle pads by the backing plate. Oil from your fingers is enough to glaze a new pair.",
         steps: [
           "Remove the wheel and lift the pads out with their retaining pin, noting which way the spring sits.",
           "Look at the friction face in daylight at a low angle. Shine, color and contamination show far better than under a torch.",
@@ -1191,7 +1191,7 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [0, 40],
         animation: "rotor-rub",
         explanation:
-          "A disc passes between two pads with a gap of well under a millimeter each side, so tiny position errors become contact. Three things cause it. The wheel isn't home in the dropouts, or the axle isn't fully closed, which moves the whole disc sideways. The caliper isn't centered - it was knocked, the mount bolts were tightened on the diagonal, or the pads favor one side. Or the rotor has been bent: a dropped bike, a hot disc sprayed with cold water, or a wheel clamped with the brake squeezed. Squeezing the lever while you tighten the bolts fixes most centering problems, because the caliper finds its own center under load instead of the one you guessed. A rotor a fraction of a millimeter out can be trued by hand: bend the thin braking surface back in tiny steps with a clean adjustable wrench, working from both sides as you find the high spot against the pads.",
+          "A disc passes between two pads with a gap of well under a millimeter each side, so tiny position errors become contact. Three things cause it. The wheel isn't home in the dropouts, or the axle isn't fully closed, which moves the whole disc sideways. The caliper isn't centered: it was knocked, the mount bolts were tightened on the diagonal, or the pads favor one side. Or the rotor has been bent: a dropped bike, a hot disc sprayed with cold water, or a wheel clamped with the brake squeezed. Squeezing the lever while you tighten the bolts fixes most centering problems, because the caliper finds its own center under load instead of the one you guessed. A rotor a fraction of a millimeter out can be trued by hand: bend the thin braking surface back in tiny steps with a clean adjustable wrench, working from both sides as you find the high spot against the pads.",
         fix: {
           steps: [
             {
@@ -1202,7 +1202,7 @@ export const brakeSymptoms: Symptom[] = [
               title: "Center the caliper with the squeeze method",
               body: "Loosen the two caliper mount bolts just enough that the body can shift. Squeeze the lever hard and hold it, then tighten the bolts evenly, a little at a time on each, while the lever is held. Release, spin, check. The clamping load pulls the body square between the pads. If it still rubs, repeat with one pad spacer in place, or slip a shim of paper under one bolt to move the body a tenth of a millimeter at a time.",
               caution:
-                "Do this with the wheel secure and the assist off. If you have to hold the lever while tightening, that's a two-person job. Don't wedge the lever with a stick - a wedged lever drags the pads, overheats the caliper, and can glaze a brand-new set.",
+                "Do this with the wheel secure and the assist off. If you have to hold the lever while tightening, that's a two-person job. Don't wedge the lever with a stick. A wedged lever drags the pads, overheats the caliper, and can glaze a brand-new set.",
             },
             {
               title: "True the rotor if it's the disc",
@@ -1229,14 +1229,14 @@ export const brakeSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "A rotor that won't come within about a millimeter of true, or that shows a crack at the arms, is finished. So is a fork or frame tab that moves when the caliper bolts are tight - that needs a machinist, not a wrench.",
+          "A rotor that won't come within about a millimeter of true, or that shows a crack at the arms, is finished. So is a fork or frame tab that moves when the caliper bolts are tight. That needs a machinist, not a wrench.",
         relatedSymptoms: ["brake-feel"],
       },
       {
         id: "pad-resonance",
-        name: "Pad vibration - the cheap fixes (toe-in, shims, bedding)",
+        name: "Pad vibration: the cheap fixes (toe-in, shims, bedding)",
         summary:
-          "Everything is sound, the pads are fine, and the brake still sings. This is a tuning problem, not a fault.",
+          "Everything is sound, the pads are fine, and the brake still sings. Nothing is broken here. It needs tuning.",
         prior: 2,
         severity: "cosmetic",
         diyLevel: "basic",
@@ -1244,16 +1244,16 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [0, 40],
         animation: "rotor-rub",
         explanation:
-          "A squeal is the pad and rotor ringing, like a bow drawn across a violin string: friction catches and lets go at a frequency the pad amplifies. Anything that changes how the two are joined changes the note. Toe-in - angling the pad so its leading edge touches a hair before its trailing edge - breaks the catching action, and it's the most effective free fix. Shims, a thin stainless or copper sheet behind the pad, keep the steel backing plate off the piston so it can't ring. Anti-rattle springs and a smear of high-temperature paste on the pad backs do the same job. A pad that was never properly bedded in keeps a glazed, uneven transfer layer, and will squeal until it has one. Compound sets the baseline too. Metallic pads are noisier when cold, and no adjustment changes that.",
+          "A squeal is the pad and rotor ringing, like a bow drawn across a violin string: friction catches and lets go at a frequency the pad amplifies. Anything that changes how the two are joined changes the note. Toe-in means angling the pad so its leading edge touches a hair before its trailing edge. It breaks the catching action, and it's the most effective free fix. Shims, a thin stainless or copper sheet behind the pad, keep the steel backing plate off the piston so it can't ring. Anti-rattle springs and a smear of high-temperature paste on the pad backs do the same job. A pad that was never properly bedded in keeps a glazed, uneven transfer layer, and will squeal until it has one. Compound sets the baseline too. Metallic pads are noisier when cold, and no adjustment changes that.",
         fix: {
           steps: [
             {
               title: "Toe the pads in",
-              body: "Loosen each pad's fixing enough that it can be angled. Set the pad so the front edge of the rotor face meets it a fraction before the rear - a piece of paper or a business card slipped under the rear edge is the classic gauge. Retighten with the spacer holding the angle. Spin, and check for rub as well as noise.",
+              body: "Loosen each pad's fixing enough that it can be angled. Set the pad so the front edge of the rotor face meets it a fraction before the rear. A piece of paper or a business card slipped under the rear edge is the classic gauge. Retighten with the spacer holding the angle. Spin, and check for rub as well as noise.",
             },
             {
               title: "Fit shims and quiet the hardware",
-              body: "Clean the pad backs and piston faces. Fit thin shims behind the pads where the caliper has room - some designs don't. Put a tiny amount of high-temperature paste on the backing plate ears and the pad-to-piston contact only. Replace a weak or missing anti-rattle spring. A pad that slides in its slot will always ring.",
+              body: "Clean the pad backs and piston faces. Fit thin shims behind the pads where the caliper has room. Some designs don't. Put a tiny amount of high-temperature paste on the backing plate ears and the pad-to-piston contact only. Replace a weak or missing anti-rattle spring. A pad that slides in its slot will always ring.",
               caution:
                 "Not one trace of paste, grease or oil on the friction face or the rotor. Get any there and the pads are contaminated, and now you have a real repair.",
             },
@@ -1281,7 +1281,7 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               name: "A different pad compound",
-              why: "Sometimes the honest answer is that this compound is noisy. A semi-metallic or e-bike-specific pad often silences what no amount of shimming will.",
+              why: "Sometimes the compound is just noisy. A semi-metallic or e-bike-specific pad often silences what no amount of shimming will.",
               beforeBuying:
                 "Expect a trade-off: quieter compounds usually wear faster on a heavy bike. Fit by caliper model number and change pads in pairs per wheel.",
               search: "low noise semi metallic disc brake pads caliper model ebike",
@@ -1303,7 +1303,7 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [20, 120],
         animation: "rotor-rub",
         explanation:
-          "When a pad overheats, the binder on its surface burns away and the minerals fuse into a smooth, hard skin with far less grip than the material under it. The rotor does the same, polishing into a slick band instead of holding the dull transfer layer it needs. Grip has dropped, so you brake harder and later, which makes more heat and more glaze. The sound comes from the same physics: a glazed surface slides and sticks at a higher frequency than a healthy one, and that's the scream. The other route to the same surface is running too cool. Sintered pads that never get hot enough collect resin and dust instead of cleaning themselves off. That's why a 'performance' pad that works on a mountain trail can be worthless on a 2-mile flat commute.",
+          "When a pad overheats, the binder on its surface burns away and the minerals fuse into a smooth, hard skin with far less grip than the material under it. The rotor does the same, polishing into a slick band instead of holding the dull transfer layer it needs. Grip has dropped, so you brake harder and later, which makes more heat and more glaze. The sound comes from the same physics: a glazed surface slides and sticks at a higher frequency than a healthy one, and that's the scream. The other route to the same surface is running too cool. Sintered pads that never get hot enough collect resin and dust instead of cleaning themselves off. So a 'performance' pad that works on a mountain trail can be worthless on a 2-mile flat commute.",
         fix: {
           steps: [
             {
@@ -1330,7 +1330,7 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               name: "Larger or thicker rotor within your mount's range",
-              why: "More mass and more area means more heat capacity, which is what causes glazing on heavy bikes.",
+              why: "More mass and more area hold more heat, and heat is what glazes pads on heavy bikes.",
               beforeBuying:
                 "Confirm the maximum rotor size your fork/frame supports and buy the matching adapter. Going up without the correct adapter leaves the caliper at the end of its adjustment range, which is worse than the glaze.",
               search: "brake rotor 203mm 180mm thick ebike adapter",
@@ -1354,7 +1354,7 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [20, 130],
         animation: "rotor-rub",
         explanation:
-          "Oil where the pad meets the rotor does two things at once, which is why it's so often misdiagnosed. It lubricates the contact and kills friction, and it makes the pad stick and slip, which causes the squeal and the juddering grab. On a rotor it can be cleaned off, because the surface is solid. Inside a pad it can't: pad material is porous and soaks contamination deep into the body. A soaked pad behaves normally for a day after sanding, then weeps oil back out as it heats. Find where the oil came from before anything else. Lube flung off a dry, over-oiled chain is the most common. Then fork seals weeping past the wiper, a rear shock, a hub motor seal, and someone's well-meant spray of penetrating oil onto a noisy brake.",
+          "Oil where the pad meets the rotor does two things at once, so it's often misdiagnosed. It lubricates the contact and kills friction, and it makes the pad stick and slip, which causes the squeal and the juddering grab. On a rotor it can be cleaned off, because the surface is solid. Inside a pad it can't: pad material is porous and soaks contamination deep into the body. A soaked pad behaves normally for a day after sanding, then weeps oil back out as it heats. Find where the oil came from before anything else. Lube flung off a dry, over-oiled chain is the most common. Then fork seals weeping past the wiper, a rear shock, a hub motor seal, and someone's well-meant spray of penetrating oil onto a noisy brake.",
         fix: {
           steps: [
             {
@@ -1375,7 +1375,7 @@ export const brakeSymptoms: Symptom[] = [
               name: "New pads for the wheel that was contaminated",
               why: "The pads are porous, so they are the part that has to go.",
               beforeBuying:
-                "Order for the caliper model. Don't mix compounds front and rear on purpose - different grip at each end changes how the bike dives and how the rear lifts under braking.",
+                "Order for the caliper model. Don't mix compounds front and rear. Different grip at each end changes how the bike dives and how the rear lifts under braking.",
               search: "disc brake pads caliper model replacement contaminated pair",
               estCostUsd: [15, 45],
             },
@@ -1398,14 +1398,14 @@ export const brakeSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If contamination recurs after a proper clean and new pads, the source is internal - a hub motor seal or a fork seal - and that's a repair, not a wash.",
+          "If contamination recurs after a proper clean and new pads, the source is internal: a hub motor seal or a fork seal. That needs a repair, since washing won't stop it.",
         relatedSymptoms: ["brake-feel"],
       },
       {
         id: "sticking-pistons",
         name: "Piston or pad not releasing, so the brake always drags",
         summary:
-          "A constant swish rather than a tick, a hot wheel, and pads that wear on one side.",
+          "A constant swish instead of a tick, a hot wheel, and pads that wear on one side.",
         prior: 2,
         severity: "moderate",
         diyLevel: "intermediate",
@@ -1413,14 +1413,14 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [10, 90],
         animation: "rotor-rub",
         explanation:
-          "A hydraulic caliper has no spring to pull its pistons back. The square-section seal does it, by twisting slightly and pulling the piston back a few hundredths of a millimeter when pressure drops. Corrosion, grit past the seal lip, or a seal that has hardened with age stops that movement, and the pad stays against the rotor. You hear it as a steady swish, feel it as a hot rim after a ride, and measure it as one pad much thinner than the other. Drag also puts constant heat into the disc, which glazes the surface and heats the fluid - so a sticking piston is behind a surprising number of 'soft lever' and 'screaming brake' complaints. The cable version is an arm gummed with old grease and grit, or a pad rusted into its pocket.",
+          "A hydraulic caliper has no spring to pull its pistons back. The square-section seal does it, by twisting slightly and pulling the piston back a few hundredths of a millimeter when pressure drops. Corrosion, grit past the seal lip, or a seal that has hardened with age stops that movement, and the pad stays against the rotor. You hear it as a steady swish, feel it as a hot rim after a ride, and measure it as one pad much thinner than the other. Drag also puts constant heat into the disc, which glazes the surface and heats the fluid, so a sticking piston is behind a surprising number of 'soft lever' and 'screaming brake' complaints. The cable version is an arm gummed with old grease and grit, or a pad rusted into its pocket.",
         fix: {
           steps: [
             {
               title: "Confirm which side is stuck",
               body: "With the wheel off and the pads out, press the lever slowly and watch the pistons come out. Then release and check how far back each one sits. A piston that stays proud is the sticky one. Stop before either piston leaves its bore.",
               caution:
-                "Never hold the lever with a piston out of its bore - it can eject, and you'll be bleeding the whole system afterwards.",
+                "Never hold the lever with a piston out of its bore. It can eject, and you'll be bleeding the whole system afterwards.",
             },
             {
               title: "Free and clean the piston",
@@ -1444,7 +1444,7 @@ export const brakeSymptoms: Symptom[] = [
               name: "Correct brake fluid, small sealed bottle",
               why: "You'll be opening the system, and you need clean fluid to flush the bore and re-bleed afterwards.",
               beforeBuying:
-                "Mineral oil or DOT - decided by the lever maker, not the color of the old fluid. The wrong one swells every rubber seal in the system.",
+                "Mineral oil or DOT. The lever maker decides that, and the color of the old fluid tells you nothing. The wrong one swells every rubber seal in the system.",
               search: "ebike brake fluid mineral oil OR DOT 4 sealed bottle",
               estCostUsd: [8, 22],
             },
@@ -1459,7 +1459,7 @@ export const brakeSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If the drag comes back within a month of a clean, the bore is corroding and the caliper needs replacing. Or find out why it's getting dirty - on a winter bike that usually means no seal anywhere is still intact.",
+          "If the drag comes back within a month of a clean, the bore is corroding and the caliper needs replacing. Or find out why it's getting dirty. On a winter bike that usually means the seals have all given up.",
         premium: true,
         relatedSymptoms: ["brake-feel"],
       },
@@ -1475,7 +1475,7 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [40, 200],
         animation: "rotor-rub",
         explanation:
-          "When the friction material is gone, the steel backing plate rides on the steel rotor. Friction doesn't vanish completely - that's why riders keep going for weeks - but it drops sharply, gets noisy, and starts cutting. The rotor gets grooved. The pad plate wears through and can start to touch the pistons. Heat in the caliper goes up, because steel carries heat far better than pad material does. That heat reaches the fluid, and a disc that has been ground on will fade and glaze for the rest of its short life. A plate that has worn unevenly can also jam in the caliper pocket, so the pads come out crooked. Check the pistons for scoring before you refit anything.",
+          "When the friction material is gone, the steel backing plate rides on the steel rotor. Friction drops sharply without vanishing completely, so riders keep going for weeks while it gets noisy and starts cutting. The rotor gets grooved. The pad plate wears through and can start to touch the pistons. Heat in the caliper goes up, because steel carries heat far better than pad material does. That heat reaches the fluid, and a disc that has been ground on will fade and glaze for the rest of its short life. A plate that has worn unevenly can also jam in the caliper pocket, so the pads come out crooked. Check the pistons for scoring before you refit anything.",
         fix: {
           steps: [
             {
@@ -1490,7 +1490,7 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               title: "Bed in, then check the mounting",
-              body: "Bed the new pads in with gradual stops. Then look for the reason it got this far. Pads that wear unevenly point to a sticking piston or a bent caliper mount. That's the fault to fix, so the next set lasts.",
+              body: "Bed the new pads in with gradual stops. Then look for the reason it got this far. Pads that wear unevenly point to a sticking piston or a bent caliper mount. Fix that fault so the next set lasts.",
             },
           ],
           parts: [
@@ -1528,7 +1528,7 @@ export const brakeSymptoms: Symptom[] = [
         id: "loose-hardware",
         name: "Loose caliper, adapter, or rotor bolts",
         summary:
-          "A groan or clunk under braking that you can feel. Not a noise problem - a clamping problem.",
+          "A groan or clunk under braking that you can feel. The noise is only a symptom. The clamping is wrong.",
         prior: 1,
         severity: "dangerous",
         diyLevel: "basic",
@@ -1536,7 +1536,7 @@ export const brakeSymptoms: Symptom[] = [
         costEstUsd: [0, 40],
         animation: "rotor-rub",
         explanation:
-          "Two bolts hold the caliper to the frame or fork. Two more hold the adapter that lines it up with your rotor size. Six bolts, or one lockring, hold the rotor to the hub. When any of them are loose, the part moves under load, and that movement is the noise: a groan, a click, sometimes a shudder through the lever. The danger isn't the sound. A loose caliper shifts sideways under braking, which puts everything through one bolt - and M5 and M6 steel bolts in aluminum do shear when one of them carries a heavy bike's stopping force alone. A loose six-bolt rotor is just as bad: it wobbles, it rubs, and in the end the bolts work themselves out or snap. Bolts come loose from vibration, from dirty or oily threads, and from being tightened on the diagonal so the parts never seat square.",
+          "Two bolts hold the caliper to the frame or fork. Two more hold the adapter that lines it up with your rotor size. Six bolts, or one lockring, hold the rotor to the hub. When any of them are loose, the part moves under load, and that movement is the noise: a groan, a click, sometimes a shudder through the lever. The danger isn't the sound. A loose caliper shifts sideways under braking, which puts everything through one bolt. M5 and M6 steel bolts in aluminum do shear when one of them carries a heavy bike's stopping force alone. A loose six-bolt rotor is just as bad: it wobbles, it rubs, and in the end the bolts work themselves out or snap. Bolts come loose from vibration, from dirty or oily threads, and from being tightened on the diagonal so the parts never seat square.",
         fix: {
           steps: [
             {
@@ -1545,7 +1545,7 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               title: "Refit and tighten in sequence",
-              body: "Fit clean bolts with a drop of medium-strength threadlocker on a bolt that has previously come loose, then tighten opposite bolts in small steps so the part seats square rather than cocked on one bolt.",
+              body: "Fit clean bolts with a drop of medium-strength threadlocker on a bolt that has previously come loose, then tighten opposite bolts in small steps so the part seats square.",
               torque:
                 "Use the figure printed by the brake maker. If you have nothing better, 4–5 Nm (roughly 35–45 lbf·in) for M6 rotor bolts; caliper and adapter bolts are usually a similar M5/M6 figure. If you can't get a torque wrench into the space, get a slim one. Guessing on a brake bolt is the wrong trade.",
               caution:
@@ -1553,7 +1553,7 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               title: "Check again after a ride",
-              body: "Any bolt that was loose should be checked again after the first ride and again a week later. A bolt that comes loose twice has a cause - wrong length, missing threadlocker, worn hole - not a coincidence.",
+              body: "Any bolt that was loose should be checked again after the first ride and again a week later. A bolt that comes loose twice has a cause: wrong length, missing threadlocker, or a worn hole.",
             },
           ],
           parts: [
@@ -1567,9 +1567,9 @@ export const brakeSymptoms: Symptom[] = [
             },
             {
               name: "Slim-profile torque wrench",
-              why: "The tool that makes this repair correct rather than hopeful, and useful on the whole bike.",
+              why: "You need it to do this repair right, and you'll use it on the whole bike.",
               beforeBuying:
-                "Check the head thickness against your caliper bolt recess - a standard wrench won't fit behind some mount bolts.",
+                "Check the head thickness against your caliper bolt recess. A standard wrench won't fit behind some mount bolts.",
               search: "torque wrench 2-14Nm slim head bicycle",
               estCostUsd: [25, 70],
             },

@@ -20,7 +20,7 @@ export const electricalSymptoms: Symptom[] = [
     animation: "circuit-flow",
     guideTitle: "E-bike cutting out over bumps: finding a connection that comes and goes",
     guideIntro:
-      "A fault that comes and goes has two families of cause, and the display tells you which you have. If the screen goes dark, the main power dropped out - the battery is not seated, the discharge connector is arcing, the lock switch opened for a moment, or the harness is chafed. If the screen stays lit and the assist goes, the power is fine and something in the signal chain is telling the controller to stop - brake cut-off, a throttle wire breaking inside its boot, or a pin backed out of a loom connector. Work that out first, then wiggle and heat the suspects one at a time. Most are found in under an hour, for free.",
+      "A fault that comes and goes has two families of cause, and the display tells you which you have. If the screen goes dark, the main power dropped out - the battery is not seated, the discharge connector is arcing, the lock switch opened for a moment, or the harness is chafed. If the screen stays lit and the assist goes, the power is fine and something in the signal chain is telling the controller to stop: brake cut-off, a throttle wire breaking inside its boot, or a pin backed out of a loom connector. Work that out first, then wiggle and heat the suspects one at a time. Most are found in under an hour, for free.",
     flow: [
       "q-display-goes-black",
       "q-what-sets-it-off",
@@ -33,7 +33,7 @@ export const electricalSymptoms: Symptom[] = [
         id: "q-display-goes-black",
         prompt:
           "When it cuts, does the display go dark too, or does the screen stay lit while the assist disappears?",
-        why: "This one observation splits the fault in two, so it is worth a proper test ride. The display and the motor share one battery feed. If the screen dies, no current is reaching the bike: check the pack mount, the discharge connector, the lock switch, a fuse, the main cable. If the screen stays bright, the power is fine and the controller has *chosen* to stop - a brake, throttle or pedal-sensor input told it to, or its own loom opened. Battery and controller get blamed for each other's faults. This question stops you guessing.",
+        why: "This one observation splits the fault in two, so it is worth a proper test ride. The display and the motor share one battery feed. If the screen dies, no current is reaching the bike: check the pack mount, the discharge connector, the lock switch, a fuse, the main cable. If the screen stays bright, the power is fine and the controller has *chosen* to stop: a brake, throttle or pedal-sensor input told it to, or its own loom opened. Battery and controller get blamed for each other's faults. This question stops you guessing.",
         kind: "look",
         animation: "circuit-flow",
         steps: [
@@ -46,7 +46,7 @@ export const electricalSymptoms: Symptom[] = [
         answers: [
           {
             id: "blackout",
-            label: "Everything goes dark - display, lights, assist - then comes back",
+            label: "Everything goes dark (display, lights, assist), then comes back",
             meaning:
               "The main power is dropping out. Nothing to do with sensors or the controller's logic.",
             evidence: [
@@ -100,11 +100,11 @@ export const electricalSymptoms: Symptom[] = [
         id: "q-what-sets-it-off",
         prompt:
           "What sets it off? A bump, the brake lever, the grip, wet weather, or nothing you can reproduce?",
-        why: "The trigger names the mechanism, because each input has its own route through the bike. Bumps: a connection opening under shock - a battery shifting in its cradle, a pin on the edge of contact, a cracked joint. Brake lever: that circuit closing, on purpose or by a worn wire touching the frame. Grip: a wire fatiguing where the throttle turns. Rain or a wash: water in a connector. A rack fitted last week: its bolt sitting on the harness.",
+        why: "The trigger names the mechanism, because each input has its own route through the bike. Bumps: a connection opening under shock, like a battery shifting in its cradle, a pin on the edge of contact, or a cracked joint. Brake lever: that circuit closing, on purpose or by a worn wire touching the frame. Grip: a wire fatiguing where the throttle turns. Rain or a wash: water in a connector. A rack fitted last week: its bolt sitting on the harness.",
         kind: "spec",
         animation: "circuit-flow",
         steps: [
-          "Test each one on purpose, somewhere safe and private. Run over a curb slowly. Squeeze each brake lever in turn while holding assist. Turn the grip through its full travel. Press the battery down in its cradle - parked, wheel clear, not riding.",
+          "Test each one on purpose, somewhere safe and private. Run over a curb slowly. Squeeze each brake lever in turn while holding assist. Turn the grip through its full travel. Press the battery down in its cradle while parked with the wheel clear. Don't do it riding.",
           "Note whether it is worse with you on the bike or on a stand. A cut that only happens under your weight is frame flex or a loose mount.",
           "Write down whether it started after rain, a wash, a knock, a drop or a new accessory. Dates matter.",
           "Check whether the bars, stem or headset move as it cuts. A harness clamped to a turning part flexes every time you steer.",
@@ -218,7 +218,7 @@ export const electricalSymptoms: Symptom[] = [
             id: "key-cycle",
             label: "Dead until I switch it off and on again",
             meaning:
-              "The controller shut itself down and needs restarting. That points at its own supply or loom, or an input that read wrong - not a loose connection.",
+              "The controller shut itself down and needs restarting. That points at its own supply or loom, or an input that read wrong. A loose connection doesn't do this.",
             evidence: [
               { cause: "controller-loom", weight: 4 },
               { cause: "throttle-boot-break", weight: 3 },
@@ -254,7 +254,7 @@ export const electricalSymptoms: Symptom[] = [
         kind: "measure",
         animation: "signal-trace",
         safety:
-          "The rear wheel will spin if you trigger assist by accident. Keep hands, cables and clothing clear, and never leave the bike running unattended on a stand. Never probe across the battery's discharge terminals - a screwdriver bridging them is a huge short that will weld itself and can throw molten metal. Use a hair dryer, not a heat gun. A heat gun softens the loom, the connector housings and the paint under them.",
+          "The rear wheel will spin if you trigger assist by accident. Keep hands, cables and clothing clear, and never leave the bike running unattended on a stand. Never probe across the battery's discharge terminals. A screwdriver bridging them is a huge short that will weld itself and can throw molten metal. Use a hair dryer, not a heat gun. A heat gun softens the loom, the connector housings and the paint under them.",
         steps: [
           "Bike on, rear wheel clear, display in view, and a second person if you have one.",
           "Go through the chain in order: battery to cradle, main discharge plug, key or lock switch, controller's small plug block, display plug at the stem, each brake sensor, the throttle, the pedal-assist or torque sensor. At each one, press the housing firmly, then flex the cable 50 mm either side. One connector at a time.",
@@ -263,7 +263,7 @@ export const electricalSymptoms: Symptom[] = [
           "Warm a suspect area with a hair dryer for five minutes and retest. For a fault you only get in the cold, blast the same spot with canned air held upside down.",
           "Finish with the brake-lever test, assist held. Squeeze each lever slowly and watch for the exact point where the motor stops. Let go and see whether it recovers at once or stays off.",
         ],
-        tools: ["Hair dryer", "Can of compressed air", "Multimeter if you want voltages rather than anecdotes"],
+        tools: ["Hair dryer", "Can of compressed air", "Multimeter, if you want actual voltages"],
         answers: [
           {
             id: "connector-found",
@@ -286,7 +286,7 @@ export const electricalSymptoms: Symptom[] = [
           },
           {
             id: "cold-only",
-            label: "Only cold - it works fine once the bike and I have been going a while",
+            label: "Only cold, it works fine once the bike and I have been going a while",
             evidence: [
               { cause: "throttle-boot-break", weight: 3 },
               { cause: "controller-loom", weight: 2 },
@@ -318,7 +318,7 @@ export const electricalSymptoms: Symptom[] = [
         id: "q-connector-and-heat",
         prompt:
           "Power off, battery out. Look closely at the heavy-current path: the cradle contacts, the discharge connector, and the cable to the controller.",
-        why: "This is the one part of the fault where the damage gets worse over time. A high-current connection that is half-made arcs every time it breaks. Each arc pits the metal. Pitted metal heats. Heat discolors and softens the plastic around it, until one day the connection does not come back. So look for what that cycle leaves behind - crust, soot, a pin shorter or more pitted than its neighbors, plastic that has lost its shine or changed color, insulation gone stiff near the plug. Cleaning a corroded contact is a repair. Re-using a heated housing is not.",
+        why: "The damage here gets worse over time. A high-current connection that is half-made arcs every time it breaks. Each arc pits the metal. Pitted metal heats. Heat discolors and softens the plastic around it, until one day the connection does not come back. So look for what that cycle leaves behind: crust, soot, a pin shorter or more pitted than its neighbors, plastic that has lost its shine or changed color, insulation gone stiff near the plug. Cleaning a corroded contact is a repair. Re-using a heated housing is not.",
         kind: "look",
         animation: "connector-corrosion",
         safety:
@@ -404,7 +404,7 @@ export const electricalSymptoms: Symptom[] = [
         costEstUsd: [0, 90],
         animation: "connector-corrosion",
         explanation:
-          "Keyed rails locate the pack and a lock holds it. The joint is a few pins pressed hard onto their sockets, with no room to move. Rails wear with every insertion. A cradle's plastic takes a set after years of sun and load. A lock barrel wears until the pack lifts a fraction under a bump. Then the contacts part for milliseconds at a curb. That is the whole fault, and it starts a second one: every break in a high-current circuit arcs, the arcing wears the pin, the worn pin heats, and the heat ruins the plastic around it. Also check for a pin pushed back into its housing by a pack fitted at an angle - continuous at rest, never touching under load. A lock that lets the pack lift is also how a bike loses its battery over a pothole.",
+          "Keyed rails locate the pack and a lock holds it. The joint is a few pins pressed hard onto their sockets, with no room to move. Rails wear with every insertion. A cradle's plastic takes a set after years of sun and load. A lock barrel wears until the pack lifts a fraction under a bump. Then the contacts part for milliseconds at a curb. It then starts a second fault: every break in a high-current circuit arcs, the arcing wears the pin, the worn pin heats, and the heat ruins the plastic around it. Also check for a pin pushed back into its housing by a pack fitted at an angle. It reads continuous at rest and never touches under load. A lock that lets the pack lift is also how a bike loses its battery over a pothole.",
         fix: {
           steps: [
             {
@@ -413,7 +413,7 @@ export const electricalSymptoms: Symptom[] = [
             },
             {
               title: "Inspect and clean the contacts, both halves",
-              body: "Switch off and remove the pack. Look for crust, dark marks and pins of unequal length. Clean with contact cleaner and a non-conducting brush, then dry fully. Straighten a bent pin only if the metal is not hardened and white at the bend - a pin whitened at a crease will snap and strand you, so replace it.",
+              body: "Switch off and remove the pack. Look for crust, dark marks and pins of unequal length. Clean with contact cleaner and a non-conducting brush, then dry fully. Straighten a bent pin only if the metal is not hardened and white at the bend. A pin whitened at a crease will snap and strand you, so replace it.",
               caution:
                 "Never force a pin back into its housing with pliers on a live circuit. Never clean a connector while the battery can still deliver current.",
             },
@@ -468,11 +468,11 @@ export const electricalSymptoms: Symptom[] = [
           steps: [
             {
               title: "Measure the volt-drop under load",
-              body: "With the bike working hard - rear wheel braced and assist applied, or on a hill - put a voltmeter across the two halves of the joined connector, probe to probe, not to the terminals. Anything near a volt is a bad joint. Compare it with the pack voltage at the same moment to see how much you are losing.",
+              body: "With the bike working hard (rear wheel braced and assist applied, or on a hill), put a voltmeter across the two halves of the joined connector, probe to probe, not to the terminals. Anything near a volt is a bad joint. Compare it with the pack voltage at the same moment to see how much you are losing.",
             },
             {
-              title: "Replace rather than re-use anything heated",
-              body: "Cut the old connector off and strip back to clean copper. Fit a new housing with new pins, using a real crimp tool sized to the terminal - or solder with a properly hot iron and a heat sink on the wire, so heat does not creep into the new housing. Replace both halves as a pair: their plating and wear differ, and a good half mated to a ruined one still fails.",
+              title: "Replace anything that got hot, don't re-use it",
+              body: "Cut the old connector off and strip back to clean copper. Fit a new housing with new pins, using a real crimp tool sized to the terminal. Or solder with a properly hot iron and a heat sink on the wire, so heat does not creep into the new housing. Replace both halves as a pair: their plating and wear differ, and a good half mated to a ruined one still fails.",
               caution:
                 "Keep the polarity keyed and check it before you ever load it. Reversing a lithium pack into a controller is not a part failure. It is an event.",
             },
@@ -493,7 +493,7 @@ export const electricalSymptoms: Symptom[] = [
             {
               name: "Ratcheting crimp tool for the terminal",
               why: "A gas-tight crimp is what makes the repair last; pliers are what makes it come back.",
-              beforeBuying: "Confirm the tool matches the terminal series and gauge, not just 'ring terminal'.",
+              beforeBuying: "Confirm the tool matches the terminal series and gauge. 'Ring terminal' on the label isn't enough.",
               search: "ratcheting crimp tool heavy gauge connector terminal",
               estCostUsd: [20, 65],
             },
@@ -522,7 +522,7 @@ export const electricalSymptoms: Symptom[] = [
         costEstUsd: [0, 35],
         animation: "circuit-flow",
         explanation:
-          "The brake input overrides throttle and pedal assist alike, so anything that closes that circuit cuts your drive and leaves the display bright - exactly the shape of most 'random power cut' complaints. Three things cause it, and all three come and go. A reed sensor's magnet has turned or crept, so the sensor sits at the edge of its window and a bump pushes it across. A lever returns slowly - stiff pivot, hardened boot, over-tight cable, weak pad spring - and sits close enough to the grip that the switch flickers on rough ground. Or the sensor's two wires are worn through where they leave the lever or run down the fork, and touch the frame or each other only when the bars or wheel move. A cut-off fault is also a brake fault in disguise: a lever that will not return fully is the same mechanical problem, and will rub a disc hot.",
+          "The brake input overrides throttle and pedal assist alike, so anything that closes that circuit cuts your drive and leaves the display bright. Most 'random power cut' complaints look like this. Three things cause it, and all three come and go. A reed sensor's magnet has turned or crept, so the sensor sits at the edge of its window and a bump pushes it across. A lever returns slowly (stiff pivot, hardened boot, over-tight cable, weak pad spring) and sits close enough to the grip that the switch flickers on rough ground. Or the sensor's two wires are worn through where they leave the lever or run down the fork, and touch the frame or each other only when the bars or wheel move. A cut-off fault is also a brake fault in disguise: a lever that will not return fully is the same mechanical problem, and will rub a disc hot.",
         fix: {
           steps: [
             {
@@ -531,7 +531,7 @@ export const electricalSymptoms: Symptom[] = [
             },
             {
               title: "Reset the sensor and free the lever",
-              body: "Refit or move the magnet so it pulls back properly at rest, with a gap of about 2 mm when the lever is released - check your maker's figure. Then free the lever: clean and oil the pivot, ease the cable so the lever has a little play, and check the pads and their return springs are not holding the piston out.",
+              body: "Refit or move the magnet so it pulls back properly at rest, with a gap of about 2 mm when the lever is released. Check your maker's figure. Then free the lever: clean and oil the pivot, ease the cable so the lever has a little play, and check the pads and their return springs are not holding the piston out.",
               caution:
                 "Fixing the cut-off is not permission to leave the brake dangerous. If the lever is stiff because of contamination, glazed pads or a swollen seal, that is a brake repair, not a wiring one.",
             },
@@ -543,7 +543,7 @@ export const electricalSymptoms: Symptom[] = [
           parts: [
             {
               name: "Brake cut-off sensor",
-              why: "The part that fails, and cheap enough to replace rather than persuade.",
+              why: "This is the part that fails, and it's cheap enough to just replace.",
               beforeBuying:
                 "Check whether your system uses a lever-mounted reed sensor, a magnet and sensor pair, or a caliper switch, and match the connector. The small two-pin housings look alike but are not interchangeable.",
               search: "ebike brake lever cut off sensor replacement two pin",
@@ -573,12 +573,12 @@ export const electricalSymptoms: Symptom[] = [
         costEstUsd: [0, 65],
         animation: "signal-trace",
         explanation:
-          "A twist throttle's three wires flex a few degrees every time you turn your wrist, thousands of times a season. The stress lands where the cable cannot move: inside the rubber boot, at the edge of the strain relief. The copper strands break there one at a time, until the signal comes and goes. You feel a cut, not a dead throttle, because the controller treats a bad reading - an open circuit drifting to full voltage, or a voltage outside its range - as a fault and refuses power. That is why it is worse with cold hands and a firm grip, worse when the bike is knocked, and better when the boot holds the broken ends together. Thumb throttles fail the same way, at their switch and solder joints. Before replacing anything, lift the boot and flex the wires with the key on and a meter on the signal wire. If the reading jumps as you bend it, you have found the fault.",
+          "A twist throttle's three wires flex a few degrees every time you turn your wrist, thousands of times a season. The stress lands where the cable cannot move: inside the rubber boot, at the edge of the strain relief. The copper strands break there one at a time, until the signal comes and goes. You feel a cut instead of a dead throttle because the controller treats a bad reading (an open circuit drifting to full voltage, or a voltage outside its range) as a fault and refuses power. It gets worse with cold hands and a firm grip, worse when the bike is knocked, and better when the boot holds the broken ends together. Thumb throttles fail the same way, at their switch and solder joints. Before replacing anything, lift the boot and flex the wires with the key on and a meter on the signal wire. If the reading jumps as you bend it, you have found the fault.",
         fix: {
           steps: [
             {
               title: "Prove it at the boot",
-              body: "Slide the boot back, key on, meter on the signal wire to ground. Turn the grip slowly and flex each wire where it enters. A reading that jumps, drops to full voltage or disappears while you hold the grip still is a broken strand. A healthy hall throttle sits around 0.8–1.2 V at rest and rises smoothly to about 4 V at full twist - check your own figures.",
+              body: "Slide the boot back, key on, meter on the signal wire to ground. Turn the grip slowly and flex each wire where it enters. A reading that jumps, drops to full voltage or disappears while you hold the grip still is a broken strand. A healthy hall throttle sits around 0.8–1.2 V at rest and rises smoothly to about 4 V at full twist. Check your own figures.",
             },
             {
               title: "Repair the wire properly, or replace the unit",
@@ -603,7 +603,7 @@ export const electricalSymptoms: Symptom[] = [
             {
               name: "Fine multi-core silicone wire and adhesive-lined heat-shrink",
               why: "Silicone stays flexible in the cold, which is where this fault lives.",
-              beforeBuying: "Do not use stiff PVC hook-up wire inside a flexing boot - it will fail again in the same place.",
+              beforeBuying: "Do not use stiff PVC hook-up wire inside a flexing boot. It will fail again in the same place.",
               search: "silicone multi core fine wire adhesive lined heat shrink",
               estCostUsd: [6, 18],
             },
@@ -624,7 +624,7 @@ export const electricalSymptoms: Symptom[] = [
         animation: "circuit-flow",
         premium: true,
         explanation:
-          "Connectors fail from how they are handled, not how they are made. A plug pulled by its wire instead of its housing stretches the wire inside the crimp until it sits on plastic, touching only when pressed. A pin pushed in crooked works back out and barely touches. A missing locking tab lets the whole plug walk out with vibration. A display plug at the top of the stem is twisted and yanked every time the bike is carried or the bars turn. On the board the failure is heat, not movement: repeated heating and cooling works a crack through a joint, most often on the big capacitors and the 5V regulator feeding every sensor. That is why these faults show up in hot weather or late in a ride - the crack closes when cold and opens as the case expands. Two warnings. Many controllers are potted solid in epoxy, so no joint inside can be repaired. And re-pinning a connector needs the right crimp tool, not pliers.",
+          "Connectors fail from how they are handled, not how they are made. A plug pulled by its wire instead of its housing stretches the wire inside the crimp until it sits on plastic, touching only when pressed. A pin pushed in crooked works back out and barely touches. A missing locking tab lets the whole plug walk out with vibration. A display plug at the top of the stem is twisted and yanked every time the bike is carried or the bars turn. On the board the failure is heat, not movement: repeated heating and cooling works a crack through a joint, most often on the big capacitors and the 5V regulator feeding every sensor. These faults show up in hot weather or late in a ride, because the crack closes when cold and opens as the case expands. Two warnings. Many controllers are potted solid in epoxy, so no joint inside can be repaired. And re-pinning a connector needs the right crimp tool, not pliers.",
         fix: {
           steps: [
             {
@@ -639,7 +639,7 @@ export const electricalSymptoms: Symptom[] = [
             },
             {
               title: "Decide about the board",
-              body: "If the fault points at the board - it comes back with heat, or the case shows discolored lacquer or leaking capacitors - check whether yours can be opened or is potted. If the potting is solid, or the crack is under the silicone, replace the controller. If a joint is truly reachable, reflow it with real heat and flux, clean the flux off, and support the part so the joint stops flexing.",
+              body: "If the fault points at the board (it comes back with heat, or the case shows discolored lacquer or leaking capacitors), check whether yours can be opened or is potted. If the potting is solid, or the crack is under the silicone, replace the controller. If a joint is truly reachable, reflow it with real heat and flux, clean the flux off, and support the part so the joint stops flexing.",
             },
             {
               title: "Map the plug block before you unpin anything",
@@ -670,7 +670,7 @@ export const electricalSymptoms: Symptom[] = [
             {
               name: "Flux, solder and isopropyl for reflowing joints",
               why: "Only useful for an unpotted board with a reachable cracked joint, which is a minority of units.",
-              beforeBuying: "Check your controller is not potted before spending anything here - poke a probe at a gap in the case seam.",
+              beforeBuying: "Check your controller is not potted before spending anything here. Poke a probe at a gap in the case seam.",
               search: "rosin core solder flux pen isopropyl electronics repair",
               estCostUsd: [8, 25],
             },
@@ -697,23 +697,23 @@ export const electricalSymptoms: Symptom[] = [
           steps: [
             {
               title: "Map the route and find every contact point",
-              body: "Push the loom aside along its whole length. Look for shiny marks on the frame, a flattened sheath, cut strands, or a bolt head under a cable. Take off or loosen any recently fitted accessory first - if the fault arrived with it, start there.",
+              body: "Push the loom aside along its whole length. Look for shiny marks on the frame, a flattened sheath, cut strands, or a bolt head under a cable. Take off or loosen any recently fitted accessory first. If the fault arrived with it, start there.",
             },
             {
-              title: "Repair the wire, not just the sleeve",
+              title: "Repair the wire as well as the sleeve",
               body: "Where a wire is nicked but the copper is sound, clean it, insulate it with adhesive-lined heat-shrink and add an outer guard. Where copper is exposed or discolored, or a strand is broken, cut the damaged section out and re-join it, or replace that run of cable. Never re-wrap a length that has gone stiff or glassy from heat.",
               caution:
                 "A single worn-through battery lead touching a frame is not cosmetic. Repair it before the next ride, not at the next service.",
             },
             {
               title: "Re-route with clearance and service loops",
-              body: "Give the harness a few millimeters of clearance from every edge and bolt. Pass it through a grommet or behind a guard where it crosses metal. Clip it at intervals so it cannot whip. Leave a loop where the bike flexes - at the stem, the swingarm pivot, and the hub where the motor cable comes out.",
+              body: "Give the harness a few millimeters of clearance from every edge and bolt. Pass it through a grommet or behind a guard where it crosses metal. Clip it at intervals so it cannot whip. Leave a loop where the bike flexes: at the stem, the swingarm pivot, and the hub where the motor cable comes out.",
             },
           ],
           parts: [
             {
               name: "Split loom, braided sleeve or a cable guard",
-              why: "This is the part that stops the repair failing in the same place.",
+              why: "This stops the repair failing in the same place.",
               beforeBuying: "Check the sleeve fits through any bracket or grommet you plan to reuse, and pick a wall thick enough to survive a bolt head beside it.",
               search: "split loom tubing braided cable sleeve guard bicycle",
               estCostUsd: [6, 22],
@@ -749,12 +749,12 @@ export const electricalSymptoms: Symptom[] = [
         costEstUsd: [0, 70],
         animation: "connector-corrosion",
         explanation:
-          "Most e-bike connectors are built for splashes and heavy rain, not a directed jet. A pressure washer forces water past the seals into display housings, connector bodies, the motor cable exit and the hub bearings - and once it is in, it stays. Water bridging a signal wire pulls a throttle or brake line to a voltage the controller rejects, so the bike cuts out with the display lit. That is exactly how a wet-day electrical fault looks. Worse, water wicks along the inside of a cable from any cut in the outer sheath and reaches a connector several centimeters from where it got in, so corrosion shows up days later in an unrelated place. Condensation does a gentler version: a cold bike rolled into a warm garage sweats inside the display and the controller. Drying is the repair; the corrosion it leaves is the next job. A bike should never meet a pressure washer, and a wet port should never meet a charger.",
+          "Most e-bike connectors are built for splashes and heavy rain, not a directed jet. A pressure washer forces water past the seals into display housings, connector bodies, the motor cable exit and the hub bearings, and once it is in, it stays. Water bridging a signal wire pulls a throttle or brake line to a voltage the controller rejects, so the bike cuts out with the display lit. A wet-day electrical fault looks like that. Worse, water wicks along the inside of a cable from any cut in the outer sheath and reaches a connector several centimeters from where it got in, so corrosion shows up days later in an unrelated place. Condensation does a gentler version: a cold bike rolled into a warm garage sweats inside the display and the controller. Drying is the repair; the corrosion it leaves is the next job. A bike should never meet a pressure washer, and a wet port should never meet a charger.",
         fix: {
           steps: [
             {
               title: "Dry it properly, once, not a bit every day",
-              body: "Unplug the affected connectors, blow them out with compressed air from a safe distance, and leave the bike upright in a warm, dry, airy space - overnight, not twenty minutes. Open any housing with a drain or a removable plug. Do not charge a pack whose port is wet, and do not use a heat gun on a connector: it deforms the seals you are trying to save.",
+              body: "Unplug the affected connectors, blow them out with compressed air from a safe distance, and leave the bike upright in a warm, dry, airy space overnight. Twenty minutes isn't enough. Open any housing with a drain or a removable plug. Do not charge a pack whose port is wet, and do not use a heat gun on a connector: it deforms the seals you are trying to save.",
             },
             {
               title: "Find how the water got in",
@@ -792,7 +792,7 @@ export const electricalSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If the cut-outs carry on after the bike is fully dry, or you find green crust in a connector you thought was sealed, the corrosion is now the fault and the part needs replacing. Any water in the pack itself - a battery that was submerged or jet-washed - needs a professional check, not patience and a bowl of rice.",
+          "If the cut-outs carry on after the bike is fully dry, or you find green crust in a connector you thought was sealed, the corrosion is now the fault and the part needs replacing. Any water in the pack itself, from being submerged or jet-washed, needs a professional check. Don't try a bowl of rice.",
         relatedSymptoms: ["range-collapse", "motor-dead"],
       },
     ],

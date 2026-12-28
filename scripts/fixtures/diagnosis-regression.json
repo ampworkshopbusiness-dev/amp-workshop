@@ -476,7 +476,7 @@
           },
           {
             "match": "brake-noise/pad-resonance",
-            "name": "Pad vibration - the cheap fixes (toe-in, shims, bedding)",
+            "name": "Pad vibration: the cheap fixes (toe-in, shims, bedding)",
             "chance": 0.152,
             "weak": false
           },
@@ -687,7 +687,7 @@
           {
             "match": "wheel-wobble/axle-play",
             "name": "Loose axle or worn wheel bearing",
-            "chance": 0.173,
+            "chance": 0.174,
             "weak": false
           },
           {
@@ -717,7 +717,7 @@
       "actual": {
         "top": "brake-noise/alignment-rub",
         "topName": "Caliper off-center, wheel not seated, or a slightly bent rotor",
-        "chance": 0.21,
+        "chance": 0.208,
         "weak": true,
         "allWeak": false,
         "urgent": false,
@@ -730,7 +730,7 @@
           {
             "match": "brake-noise/alignment-rub",
             "name": "Caliper off-center, wheel not seated, or a slightly bent rotor",
-            "chance": 0.21,
+            "chance": 0.208,
             "weak": true
           },
           {
@@ -738,6 +738,12 @@
             "name": "Worn nylon planetary reduction gears",
             "chance": 0.204,
             "weak": false
+          },
+          {
+            "match": "brake-noise/contaminated-pads",
+            "name": "Contamination on the friction surface",
+            "chance": 0.175,
+            "weak": true
           },
           {
             "match": "hub-noise/freewheel-clutch",
@@ -750,12 +756,6 @@
             "name": "Worn hub bearings",
             "chance": 0.166,
             "weak": false
-          },
-          {
-            "match": "brake-noise/contaminated-pads",
-            "name": "Contamination on the friction surface",
-            "chance": 0.164,
-            "weak": true
           }
         ]
       },
@@ -904,7 +904,7 @@
           },
           {
             "match": "assist-lag/cadence-design-lag",
-            "name": "Cadence sensor response time - a design characteristic, not a fault",
+            "name": "Cadence sensor response time, which is how it was designed",
             "chance": 0.18,
             "weak": true
           },

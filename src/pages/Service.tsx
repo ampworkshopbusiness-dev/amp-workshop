@@ -256,7 +256,7 @@ export function Service() {
         <img src="/img/bench-listing.jpg" alt={c.whoPhotoAlt} width={600} height={800} loading="lazy" decoding="async" />
         <div>
           <h2 className="t-h2">{c.whoTitle}</h2>
-          <p>{c.whoBody}</p>
+          <p>{c.whoStory}</p>
           <p className="muted">{copy.reviews.summary}</p>
           <div className="pg-acts">
             <a className="btn btn-ghost" href={`mailto:${site.contactEmail}`}>

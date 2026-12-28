@@ -16,12 +16,12 @@ export const controllerSymptoms: Symptom[] = [
     categoryId: "controller",
     title: "The bike behaves wrong but no part is broken",
     blurb:
-      "Weak on hills, dies at half charge, jerks from a stop, or started acting up the day it was updated. Battery tests fine, motor tests fine - the numbers in the controller don't match the bike in front of you.",
+      "Weak on hills, dies at half charge, jerks from a stop, or started acting up the day it was updated. Battery tests fine, motor tests fine, but the numbers in the controller don't match the bike in front of you.",
     say: ["controller settings", "more torque", "more power settings", "tune controller", "current limit", "low voltage cutoff", "after i tuned it", "jerky throttle", "field weakening", "cuts power at 40 percent", "cuts off early", "cuts off with battery left", "after changing settings", "changed settings", "bms settings", "parameter", "controller programming", "undervoltage", "voltage cutoff", "reprogram controller", "program controller", "controller tuning", "tuning", "settings menu", "wrong voltage setting", "set the voltage"],
     animation: "config-params",
     guideTitle: "E-bike controller settings wrong: what your programmable unit is really doing",
     guideIntro:
-      "A programmable controller decides when the bike is empty, how hard it may pull, how smoothly it starts, and whether it believes you turned the grip. Change one number and the bike's character changes with it. That is why so many 'failed battery' and 'dying motor' jobs end at a settings screen. Work out which limit you are hitting. It is an energy limit (undervoltage cutoff), a current limit (battery or phase), a calibration error (throttle or sensor range), or a control-mode choice (field-oriented control, with or without rotor feedback). Each has its own feel, its own test, and a fix that costs nothing. This page will not quote a target amperage or cutoff voltage. Those depend on your cell count, your battery management board and your wiring. Guessing them switches off a safety feature.",
+      "A programmable controller decides when the bike is empty, how hard it may pull, how smoothly it starts, and whether it believes you turned the grip. Change one number and the bike's character changes with it. A lot of 'failed battery' and 'dying motor' jobs end at a settings screen. Work out which limit you are hitting. It is an energy limit (undervoltage cutoff), a current limit (battery or phase), a calibration error (throttle or sensor range), or a control-mode choice (field-oriented control, with or without rotor feedback). Each has its own feel, its own test, and a fix that costs nothing. This page will not quote a target amperage or cutoff voltage. Those depend on your cell count, your battery management board and your wiring. Guessing them switches off a safety feature.",
     flow: [
       "q-what-changed",
       "q-dead-or-soft",
@@ -40,7 +40,7 @@ export const controllerSymptoms: Symptom[] = [
         steps: [
           "Match the fault to events: last firmware update, last app connection, controller or display swap, battery swap, crash, wash, or a wheel or motor re-fit.",
           "Note whether it came on suddenly after one job, or slowly. Sudden plus a date points to settings.",
-          "If someone else has had the app open on the bike, ask what they touched - and whether it was saved or only previewed.",
+          "If someone else has had the app open on the bike, ask what they touched, and whether it was saved or only previewed.",
           "Check whether another bike running the same profile behaves the same way. A shared template spreads mistakes fast.",
         ],
         tools: ["Whatever you remember about the last month"],
@@ -49,7 +49,7 @@ export const controllerSymptoms: Symptom[] = [
             id: "after-flash",
             label: "Right after a firmware update, a re-flash, or the app connecting",
             meaning:
-              "Updates and writes often leave a setting at its factory value instead of yours. Check the whole set, not just the one you were editing.",
+              "Updates and writes often leave a setting at its factory value instead of yours. Check the whole set, including the values you weren't editing.",
             evidence: [
               { cause: "profile-lost", weight: 5 },
               { cause: "throttle-calibration", weight: 2 },
@@ -77,7 +77,7 @@ export const controllerSymptoms: Symptom[] = [
           },
           {
             id: "gradual",
-            label: "No event - it got worse over weeks or months",
+            label: "No event, it got worse over weeks or months",
             meaning:
               "Then stop looking at settings. Slow change points at a connector, a wearing sensor, or a pack losing capacity.",
             evidence: [
@@ -126,14 +126,14 @@ export const controllerSymptoms: Symptom[] = [
             id: "bars-collapse",
             label: "Output stops and the charge bars collapse, then climb back after a couple of minutes",
             meaning:
-              "That is a voltage threshold being crossed under load, not charge being used up. Either the pack really sags, or the cutoff sits above what the pack can hold.",
+              "A voltage threshold is being crossed under load. The charge isn't used up. Either the pack really sags, or the cutoff sits above what the pack can hold.",
             evidence: [
               { cause: "cutoff-voltage", weight: 5 },
               { cause: "battery-current-low", weight: 1 },
               { cause: "phase-limit", weight: -2 },
             ],
             safety:
-              "Don't 'fix' this by lowering the cutoff until you know the pack's real cell count and chemistry. Below a safe floor you are not protecting the battery any more, you are damaging it - and a deeply drained lithium pack can fail without warning on the next charge.",
+              "Don't 'fix' this by lowering the cutoff until you know the pack's real cell count and chemistry. Below a safe floor you damage the battery instead of protecting it, and a deeply drained lithium pack can fail without warning on the next charge.",
           },
           {
             id: "strong-flat-weak-hill",
@@ -155,7 +155,7 @@ export const controllerSymptoms: Symptom[] = [
           },
           {
             id: "nothing-at-all",
-            label: "Nothing at all - no torque on throttle, no assist on the pedals",
+            label: "Nothing at all: no torque on throttle, no assist on the pedals",
             evidence: [
               { cause: "throttle-calibration", weight: 3 },
               { cause: "foc-mode", weight: 3 },
@@ -186,7 +186,7 @@ export const controllerSymptoms: Symptom[] = [
           "Pick a climb you can repeat and ride it three times at the same assist level: cold, mid-ride, and after a rest.",
           "Feel the controller case the moment output drops. If it is too hot to hold against your forearm, that is a clue.",
           "Note whether the drop comes in clear steps, all at once, or never recovers until the bike has been parked.",
-          "If your app shows temperatures or live current, note the reading at the moment power falls away - and the voltage at the same instant.",
+          "If your app shows temperatures or live current, note the reading at the moment power falls away, and the voltage at the same instant.",
         ],
         tools: ["Your forearm", "Repeatable hill"],
         answers: [
@@ -194,7 +194,7 @@ export const controllerSymptoms: Symptom[] = [
             id: "steps-down",
             label: "It eases back in steps as the climb goes on, then comes back after cooling",
             meaning:
-              "Thermal derating. Nothing has failed - the board has reached its heat limit, and the load you asked for pushed it there.",
+              "Thermal derating. Nothing has failed. The board has reached its heat limit, and the load you asked for pushed it there.",
             evidence: [
               { cause: "thermal-note", weight: 5 },
               { cause: "cutoff-voltage", weight: -2 },
@@ -230,7 +230,7 @@ export const controllerSymptoms: Symptom[] = [
           },
           {
             id: "noise-with-drop",
-            label: "It cuts along with a clunk, groan or jerk rather than quietly",
+            label: "It cuts along with a clunk, groan or jerk, never quietly",
             evidence: [
               { cause: "foc-mode", weight: 3 },
               { cause: "phase-limit", weight: 2 },
@@ -245,7 +245,7 @@ export const controllerSymptoms: Symptom[] = [
         id: "q-smoothness-and-start",
         prompt:
           "From a dead stop, how does it come in? Smooth, jerky, notchy, noisy, or does it grab before the wheel turns?",
-        why: "Field-oriented control has to know where the rotor is, and how it finds out changes the feel. Hall sensors tell it directly, from zero speed. Sensorless control works it out from back-electromotive force, which needs the motor turning to mean anything - so it hunts, hums and wastes current at walking pace, then smooths out. A jerk that follows the *grip* rather than speed is a different fault: an idle voltage outside the range the controller learned.",
+        why: "Field-oriented control has to know where the rotor is, and how it finds out changes the feel. Hall sensors tell it directly, from zero speed. Sensorless control works it out from back-electromotive force, which needs the motor turning to mean anything. So it hunts, hums and wastes current at walking pace, then smooths out. A jerk that follows the *grip* rather than speed is a different fault: an idle voltage outside the range the controller learned.",
         kind: "listen",
         animation: "sensor-ring",
         image: {
@@ -340,11 +340,11 @@ export const controllerSymptoms: Symptom[] = [
         ],
         tools: ["Phone with the app", "Battery label or a voltmeter", "Notebook"],
         safety:
-          "Reading is safe. Writing is not always. Never lower an undervoltage floor, or raise a current limit past what the weakest part in the chain is rated for. And never ride straight after an edit - do a controlled first test with the wheel clear.",
+          "Reading is safe. Writing is not always. Never lower an undervoltage floor, or raise a current limit past what the weakest part in the chain is rated for. Never ride straight after an edit. Do a controlled first test with the wheel clear.",
         answers: [
           {
             id: "mismatch-found",
-            label: "A limit clearly describes different parts - a different voltage basis, a different motor",
+            label: "A limit clearly describes different parts: a different voltage basis, a different motor",
             evidence: [
               { cause: "cutoff-voltage", weight: 4 },
               { cause: "profile-lost", weight: 3 },
@@ -409,7 +409,7 @@ export const controllerSymptoms: Symptom[] = [
         costEstUsd: [0, 120],
         animation: "voltage-sag",
         explanation:
-          "There is no fuel gauge, not the way riders imagine. The controller watches voltage at its own terminals and stops making torque below a stored threshold, because pulling more current from a low cell damages it. Terminal voltage is resting voltage minus internal losses times current, so the threshold is crossed under load long before the pack is empty. That is how a healthy battery reads dead. Set the floor too high, often a profile borrowed from a pack with fewer cells, and the bike quits at half charge on every hill. Or the pack has real high resistance and sags through a correct floor, which looks like a controller fault but is a battery fault. Log the voltage at rest, at the cut, and two minutes later, then compare with what your series count implies per cell.",
+          "There is no fuel gauge, not the way riders imagine. The controller watches voltage at its own terminals and stops making torque below a stored threshold, because pulling more current from a low cell damages it. Terminal voltage is resting voltage minus internal losses times current, so the threshold is crossed under load long before the pack is empty. A healthy battery reads dead that way. Set the floor too high, often a profile borrowed from a pack with fewer cells, and the bike quits at half charge on every hill. Or the pack has real high resistance and sags through a correct floor, which looks like a controller fault but is a battery fault. Log the voltage at rest, at the cut, and two minutes later, then compare with what your series count implies per cell.",
         fix: {
           steps: [
             {
@@ -422,7 +422,7 @@ export const controllerSymptoms: Symptom[] = [
             },
             {
               title: "Adjust, then check against the pack's own limits",
-              body: "If the floor sits well above what your measured sag explains, move it down in small steps and retest the same hill. If the pack really sags that far, the fix is the battery or its connections - not a lower number here.",
+              body: "If the floor sits well above what your measured sag explains, move it down in small steps and retest the same hill. If the pack really sags that far, fix the battery or its connections and leave this number alone.",
               caution:
                 "Lowering a cutoff to keep riding switches off a protection. Stay inside your cell maker's safe floor and your management board's limits. Treat a pack that sags to its cutoff while still showing charge as worn or damaged.",
             },
@@ -451,7 +451,7 @@ export const controllerSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If the pack sags to its floor while still showing plenty of charge, and the connections are clean, the battery has an internal fault - high resistance, a dropped group, or a failing board. Get it tested before you keep riding it flat. A pack with an internal fault is replaced, not repaired.",
+          "If the pack sags to its floor while still showing plenty of charge, and the connections are clean, the battery has an internal fault: high resistance, a dropped group, or a failing board. Get it tested before you keep riding it flat. A pack with an internal fault is replaced, not repaired.",
         relatedSymptoms: ["range-collapse", "power-cuts"],
       },
       {
@@ -466,7 +466,7 @@ export const controllerSymptoms: Symptom[] = [
         costEstUsd: [0, 60],
         animation: "current-limits",
         explanation:
-          "Programmable drives hold two current figures, and riders mix them up constantly. The battery-side limit is the most the controller may take from the pack. It sets the power available and protects the wiring, connector and management board. Lower it and the bike goes soft on climbs but stays fine on the flat, because speeding up a near-stalled motor draws little from the pack. Obeying a limit is not a fault: no code, no warning, just a ceiling. That is why people buy motors to fix a number. Raising it is a whole-system decision. Pack rating, board, connector, cable gauge, motor heat and heatsinking all have to take the new figure, and the weakest one sets it.",
+          "Programmable drives hold two current figures, and riders mix them up constantly. The battery-side limit is the most the controller may take from the pack. It sets the power available and protects the wiring, connector and management board. Lower it and the bike goes soft on climbs but stays fine on the flat, because speeding up a near-stalled motor draws little from the pack. Obeying a limit is not a fault: no code, no warning, just a ceiling. People buy motors to fix a number. Raising it is a whole-system decision. Pack rating, board, connector, cable gauge, motor heat and heatsinking all have to take the new figure, and the weakest one sets it.",
         fix: {
           steps: [
             {
@@ -495,7 +495,7 @@ export const controllerSymptoms: Symptom[] = [
             },
             {
               name: "Torque arm pair for the motor axle",
-              why: "More current through a hub motor is more torque trying to spin the axle in the dropout. An arm transfers that into the frame instead - the upgrade that protects every other part you just paid for.",
+              why: "More current through a hub motor is more torque trying to spin the axle in the dropout. An arm transfers that into the frame instead, and protects every other part you just paid for.",
               beforeBuying:
                 "Match the axle diameter (10 or 12 mm, sometimes M14/M16 on high-power motors) and the dropout style. Arms are sold as pairs for a reason: one arm and one clamped washer is half the help.",
               search: "ebike torque arm pair hub motor axle",
@@ -504,14 +504,14 @@ export const controllerSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If you don't know your pack's continuous rating - common on unlabelled kit batteries - get it measured or replaced before chasing more current from the controller. Guessing here is how connectors burn and cells swell.",
+          "If you don't know your pack's continuous rating (common on unlabelled kit batteries), get it measured or replaced before chasing more current from the controller. Guessing here is how connectors burn and cells swell.",
         relatedSymptoms: ["range-collapse"],
       },
       {
         id: "phase-limit",
         name: "Phase current confused with battery current",
         summary:
-          "The winding-side limit shapes low-speed torque. Set low, the bike feels soft from a stop but cruises normally - and the settings 'look right'.",
+          "The winding-side limit shapes low-speed torque. Set low, the bike feels soft from a stop but cruises normally, and the settings 'look right'.",
         prior: 2,
         severity: "minor",
         diyLevel: "intermediate",
@@ -520,7 +520,7 @@ export const controllerSymptoms: Symptom[] = [
         animation: "current-limits",
         premium: true,
         explanation:
-          "Torque in a permanent-magnet drive is roughly proportional to winding current. At low speed the controller can push far more current through the phases than the pack supplies, because it steps voltage down and current up. That gap is why two limits exist, and why they get mistaken for each other. Trimmed low, the phase limit costs starting pull, slow-gear climbing and loaded acceleration, but leaves flat cruising alone - so a rider who tests on the flat thinks the settings are fine. Set high, it costs heat: copper and magnets soak up that current as loss. Getting it right means knowing which figure your app shows, what your motor can take heat-wise, and what your pack can feed. There is no universal number. Anyone who offers one is describing their own build.",
+          "Torque in a permanent-magnet drive is roughly proportional to winding current. At low speed the controller can push far more current through the phases than the pack supplies, because it steps voltage down and current up. That gap is why two limits exist, and why they get mistaken for each other. Trimmed low, the phase limit costs starting pull, slow-gear climbing and loaded acceleration, but leaves flat cruising alone. A rider who tests on the flat thinks the settings are fine. Set high, it costs heat: copper and magnets soak up that current as loss. Getting it right means knowing which figure your app shows, what your motor can take heat-wise, and what your pack can feed. There is no universal number. Anyone who offers one is describing their own build.",
         fix: {
           steps: [
             {
@@ -548,7 +548,7 @@ export const controllerSymptoms: Symptom[] = [
               name: "Bluetooth adapter and app reinstall",
               why: "You can't tune what you can't reliably read, and a flaky link causes half-remembered edits.",
               beforeBuying:
-                "Check that the adapter matches your controller's protocol and physical port, not just the brand on the listing. Adapter quality varies more than the software does.",
+                "Check that the adapter matches your controller's protocol and physical port. The brand on the listing isn't enough. Adapter quality varies more than the software does.",
               search: "programmable ebike controller bluetooth programming adapter dongle",
               estCostUsd: [15, 60],
             },
@@ -625,7 +625,7 @@ export const controllerSymptoms: Symptom[] = [
         id: "foc-mode",
         name: "Wrong control mode or rotor-feedback setting",
         summary:
-          "Field-oriented control needs to know where the rotor is. Told to run without feedback on a motor that has sensors - or the other way round - it guesses. And you can hear it.",
+          "Field-oriented control needs to know where the rotor is. Told to run without feedback on a motor that has sensors, or the other way round, it guesses. And you can hear it.",
         prior: 2,
         severity: "moderate",
         diyLevel: "intermediate",
@@ -646,7 +646,7 @@ export const controllerSymptoms: Symptom[] = [
             },
             {
               title: "Check the halls work before blaming the mode",
-              body: "If halled running still judders, the sensors may be failing - the tuning may be fine. Turn the wheel slowly and watch each signal change in turn. Or swap in a known-good unit before you replace the controller.",
+              body: "If halled running still judders, the sensors may be failing and the tuning may be fine. Turn the wheel slowly and watch each signal change in turn. Or swap in a known-good unit before you replace the controller.",
             },
           ],
           parts: [
@@ -721,7 +721,7 @@ export const controllerSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If a profile won't stick - right when you read it back today, wrong tomorrow - suspect the board's memory, or a supply that sags during writes. That is a hardware fault, not a settings fault.",
+          "If a profile won't stick (right when you read it back today, wrong tomorrow), suspect the board's memory, or a supply that sags during writes. No setting will fix that. The hardware has failed.",
         relatedSymptoms: ["display-errors", "power-cuts"],
       },
       {
@@ -736,7 +736,7 @@ export const controllerSymptoms: Symptom[] = [
         costEstUsd: [0, 70],
         animation: "thermal",
         explanation:
-          "Losses in a power stage rise with the square of current, so the jump from cruising to a long climb is enormous, and heat builds rather than arriving at once. The firmware eases current back in steps, stops output if it keeps climbing, then starts again once it cools. It looks like a failing motor: strong, then weak, then fine in the car park. Time is the clue. Derating takes minutes to arrive and minutes to leave, worsens with each climb, and tracks a hot case. A voltage cutoff arrives in a second and recovers almost fully at rest. The cause is usually a small drive doing a big one's job, or a controller bolted to plastic.",
+          "Losses in a power stage rise with the square of current, so the jump from cruising to a long climb is enormous, and the heat builds as you go. The firmware eases current back in steps, stops output if it keeps climbing, then starts again once it cools. It looks like a failing motor: strong, then weak, then fine in the car park. Time is the clue. Derating takes minutes to arrive and minutes to leave, worsens with each climb, and tracks a hot case. A voltage cutoff arrives in a second and recovers almost fully at rest. The cause is usually a small drive doing a big one's job, or a controller bolted to plastic.",
         fix: {
           steps: [
             {
@@ -751,7 +751,7 @@ export const controllerSymptoms: Symptom[] = [
             },
             {
               title: "Redistribute the work",
-              body: "Lower assist, more pedaling and easier gearing draw far fewer amps for the same hill. Break long climbs with a short cool-down, and carry the load early in the ride while the parts are cool - not at the top.",
+              body: "Lower assist, more pedaling and easier gearing draw far fewer amps for the same hill. Break long climbs with a short cool-down, and carry the load early in the ride while the parts are still cool.",
             },
           ],
           parts: [
@@ -870,13 +870,13 @@ export const controllerSymptoms: Symptom[] = [
       {
         id: "q-second-device",
         prompt:
-          "Has any other phone, tablet or laptop ever paired with this adapter - including one in another room? Turn its Bluetooth off completely and retry.",
+          "Has any other phone, tablet or laptop ever paired with this adapter, including one in another room? Turn its Bluetooth off completely and retry.",
         why: "Many of these adapters serve one device at a time, and a remembered device takes the link back the moment it's in range. You lose at the bike to a tablet charging upstairs. So the fault looks random: it works when your partner leaves the house. Reinstalling the app, or a new phone, brings it back. Turning Bluetooth off everywhere else takes thirty seconds and fixes most 'broken adapter' complaints.",
         kind: "swap",
         animation: "bluetooth-link",
         steps: [
           "List every device that has ever opened the app with this adapter: old phones, tablets, a partner's phone, a laptop.",
-          "On each one, forget the adapter and switch Bluetooth off completely. Off, not just closing the app.",
+          "On each one, forget the adapter and switch Bluetooth off completely. Turn it off. Closing the app isn't enough.",
           "Power-cycle the adapter after clearing them, then retry from the one phone you intend to use.",
           "If it connects now, switch the other devices back on one at a time to find the thief before you trust the fix.",
         ],
@@ -924,11 +924,11 @@ export const controllerSymptoms: Symptom[] = [
         id: "q-port-and-power",
         prompt:
           "Look at the physical link: is the adapter really powered, is it in the right socket, and is the cable and plug sound?",
-        why: "The adapter runs off the controller's low-voltage side, so an unpowered board means a radio that never wakes - which looks the same as a dead dongle. These ports fail like every small outdoor connector: a pin backed out, corrosion bridging its neighbours, water creeping along the jacket, a socket loosened by years of unplugging. And several look-alike plugs on one loom carry different signals. Forcing the wrong one spreads the socket for good.",
+        why: "The adapter runs off the controller's low-voltage side, so an unpowered board means a radio that never wakes. It looks the same as a dead dongle. These ports fail like every small outdoor connector: a pin backed out, corrosion bridging its neighbours, water creeping along the jacket, a socket loosened by years of unplugging. And several look-alike plugs on one loom carry different signals. Forcing the wrong one spreads the socket for good.",
         kind: "measure",
         animation: "connector-corrosion",
         steps: [
-          "Confirm the bike is switched on and the display is alive before judging the adapter - no controller supply means no radio.",
+          "Confirm the bike is switched on and the display is alive before judging the adapter. No controller supply means no radio.",
           "Check which socket the adapter belongs in against your documentation or the vendor's guidance. Do not force any plug that resists.",
           "Inspect both halves of the connector: pin length and straightness, crust, dark marks, and whether the latch clicks home.",
           "Flex the cable either side of both connectors while the app searches. A connection that appears mid-flex is a broken conductor.",
@@ -1064,8 +1064,8 @@ export const controllerSymptoms: Symptom[] = [
       {
         id: "q-board-alive",
         prompt:
-          "Decide whether the controller's logic is alive at all. Power up, and look for any response anywhere on the bike - display, lights, a relay click, the motor cogging when pushed.",
-        why: "A programming link is the last thing a dying board loses and the first thing a sleeping one never gains. If its processor runs, something shows: a display booting, a rail rising, supply you can measure at the plug. If nothing responds anywhere while main power is present, you've stopped fixing Bluetooth - it's a power input or a failed board. A shorted output stage gives a third answer: electrically dead, mechanically locked.",
+          "Decide whether the controller's logic is alive at all. Power up, and look for any response anywhere on the bike: display, lights, a relay click, the motor cogging when pushed.",
+        why: "A programming link is the last thing a dying board loses and the first thing a sleeping one never gains. If its processor runs, something shows: a display booting, a rail rising, supply you can measure at the plug. If nothing responds anywhere while main power is present, Bluetooth isn't the problem. It's a power input or a failed board. A shorted output stage gives a third answer: electrically dead, mechanically locked.",
         kind: "measure",
         animation: "controller-board",
         safety:
@@ -1149,12 +1149,12 @@ export const controllerSymptoms: Symptom[] = [
         costEstUsd: [0, 0],
         animation: "bluetooth-link",
         explanation:
-          "Bluetooth Low Energy is odd among phone radios. On Android, scanning for nearby devices counts as a location ability, because nearby beacons can give away where you are. So an app never given that permission - or given it while location is off - sees nothing and reports \"no devices found\". That is the same message a dead adapter gives, which is why this costs people dongles. iOS asks for Bluetooth permission per app, and takes it back without telling you. The second cause is bookkeeping: the phone remembers a pairing the adapter no longer does, so the app asks for a link that isn't there and the handshake stalls. Forget the device, don't just disconnect.",
+          "Bluetooth Low Energy is odd among phone radios. On Android, scanning for nearby devices counts as a location ability, because nearby beacons can give away where you are. So an app never given that permission, or given it while location is off, sees nothing and reports \"no devices found\". A dead adapter gives the same message, so people buy new dongles they don't need. iOS asks for Bluetooth permission per app, and takes it back without telling you. The second cause is bookkeeping: the phone remembers a pairing the adapter no longer does, so the app asks for a link that isn't there and the handshake stalls. Forget the device, don't just disconnect.",
         fix: {
           steps: [
             {
               title: "Give permission, then check it at the system level",
-              body: "Check the app's permission list for Bluetooth and Nearby devices. Make sure location is on for the whole phone - don't assume it from the app's own prompt. On Android, a permission given \"only this time\" is taken back when the app is force-closed. That is exactly what people do after a failed connect.",
+              body: "Check the app's permission list for Bluetooth and Nearby devices. Make sure location is on for the whole phone. Don't assume it from the app's own prompt. On Android, a permission given \"only this time\" is taken back when the app is force-closed. People usually do this after a failed connect.",
             },
             {
               title: "Forget the pairing, don't just disconnect",
@@ -1172,7 +1172,7 @@ export const controllerSymptoms: Symptom[] = [
           parts: [],
         },
         escalate:
-          "Nothing to hand to a shop. If a second phone connects and the first never does, reinstall the app cleanly and sweep its permissions. If that fails too, it's a phone version the vendor no longer supports - a phone problem, not a bike problem.",
+          "Nothing to hand to a shop. If a second phone connects and the first never does, reinstall the app cleanly and sweep its permissions. If that fails too, the vendor no longer supports your phone's version. The bike is fine.",
         relatedSymptoms: ["display-errors", "motor-dead"],
       },
       {
@@ -1187,16 +1187,16 @@ export const controllerSymptoms: Symptom[] = [
         costEstUsd: [0, 0],
         animation: "bluetooth-link",
         explanation:
-          "These dongles are simple: one radio, one connection, no queue. Whatever pairs first wins. Every other phone sees \"device busy\", or a spinner that never stops. It looks random because the winner is out of sight: a tablet on a charger, a partner's phone in another room, an old handset in a drawer. Two patterns cover almost all of it: a bike more than one person tunes, and a phone upgrade or reinstall where the old device reconnects on its own in range. The takeover beats your app's retry, so you never see the rival - only the failure. The tell is a link that works when one particular phone leaves the house.",
+          "These dongles are simple: one radio, one connection, no queue. Whatever pairs first wins. Every other phone sees \"device busy\", or a spinner that never stops. It looks random because the winner is out of sight: a tablet on a charger, a partner's phone in another room, an old handset in a drawer. Two patterns cover almost all of it: a bike more than one person tunes, and a phone upgrade or reinstall where the old device reconnects on its own in range. The takeover beats your app's retry, so you never see the other device, only the failure. The tell is a link that works when one particular phone leaves the house.",
         fix: {
           steps: [
             {
               title: "List every device that knows this adapter",
-              body: "Old phones, tablets, a partner's handset, a laptop - whatever the vendor's software ever ran on. The list matters more than the settings, because the one you forget is the one that wins.",
+              body: "Old phones, tablets, a partner's handset, a laptop: whatever the vendor's software ever ran on. The list matters more than the settings, because the one you forget is the one that wins.",
             },
             {
               title: "Forget and disable, on all of them",
-              body: "Remove the adapter from saved devices and switch Bluetooth off completely - off at the radio. Just closing the app leaves the phone reconnecting in the background.",
+              body: "Remove the adapter from saved devices and switch Bluetooth off completely, at the radio. Just closing the app leaves the phone reconnecting in the background.",
             },
             {
               title: "Power-cycle the adapter, then connect once",
@@ -1232,7 +1232,7 @@ export const controllerSymptoms: Symptom[] = [
           kind: "illustrative",
         },
         explanation:
-          "A BLE dongle for an e-bike is a cheap module on the controller's low-voltage rail. It sits in a small box, outdoors, often under a seat where water collects. Its failures are ordinary: a cold solder joint that works warm and opens cold, corrosion at the plug, a regulator that sags when supply dips, or a radio that stopped advertising after a bad update. The adapter is normally invisible - you plug it in and the app finds it or doesn't - so there is no gauge between you and the fault. Rule it out first: swap in another adapter, or try this one on another bike. Most adapters run off the controller's logic side, so a main connector that isn't seated gives a dead radio and a Bluetooth complaint with no Bluetooth fault.",
+          "A BLE dongle for an e-bike is a cheap module on the controller's low-voltage rail. It sits in a small box, outdoors, often under a seat where water collects. Its failures are ordinary: a cold solder joint that works warm and opens cold, corrosion at the plug, a regulator that sags when supply dips, or a radio that stopped advertising after a bad update. You plug the adapter in and the app finds it or doesn't. There is no gauge between you and the fault. Rule it out first: swap in another adapter, or try this one on another bike. Most adapters run off the controller's logic side, so a main connector that isn't seated gives a dead radio and a Bluetooth complaint with no Bluetooth fault.",
         fix: {
           steps: [
             {
@@ -1257,7 +1257,7 @@ export const controllerSymptoms: Symptom[] = [
               name: "Replacement programming adapter for your controller family",
               why: "Swapping is the test, and a spare turns a two-hour mystery into a two-minute one.",
               beforeBuying:
-                "Match the adapter to the controller brand *and* the protocol generation, not just the plug shape. Several families use look-alike plugs with incompatible firmware. The seller's compatibility list is worth more than a few dollars saved.",
+                "Match the adapter to the controller brand *and* the protocol generation as well as the plug shape. Several families use look-alike plugs with incompatible firmware. The seller's compatibility list is worth more than a few dollars saved.",
               search: "ebike bluetooth programming adapter controller",
               estCostUsd: [15, 45],
             },
@@ -1271,7 +1271,7 @@ export const controllerSymptoms: Symptom[] = [
         id: "port-wiring",
         name: "Broken programming lead, pin or socket",
         summary:
-          "The data path between dongle and board is a thin, flexed, outdoor connector - and it fails the way every other outdoor connector fails.",
+          "The data path between dongle and board is a thin, flexed, outdoor connector, and it fails the way every other outdoor connector fails.",
         prior: 3,
         severity: "moderate",
         diyLevel: "intermediate",
@@ -1286,7 +1286,7 @@ export const controllerSymptoms: Symptom[] = [
           kind: "illustrative",
         },
         explanation:
-          "The programming port carries low-voltage logic signals on fine wires - the worst combination for a bike: thin wire, constant flexing, water, and a plug that gets yanked. Three failures dominate. Wires broken where the cable leaves the strain relief, which is why a link that appears at one particular angle is a diagnosis, not a coincidence. Corrosion inside an unsealed header, where the deposit bridges neighbouring pins and changes what they carry. And a terminal pushed back out of its chamber, usually by probing with a pin or forcing the wrong plug, so the tip stops short and only makes contact under pressure. Behind all three: several look-alike connectors on one loom carry different signals, and forcing the wrong one spreads the socket.",
+          "The programming port carries low-voltage logic signals on fine wires, a bad combination for a bike: thin wire, constant flexing, water, and a plug that gets yanked. Three failures dominate. The wires break where the cable leaves the strain relief, so if the link appears at one particular angle, you've found the break. Corrosion inside an unsealed header, where the deposit bridges neighbouring pins and changes what they carry. And a terminal pushed back out of its chamber, usually by probing with a pin or forcing the wrong plug, so the tip stops short and only makes contact under pressure. Behind all three: several look-alike connectors on one loom carry different signals, and forcing the wrong one spreads the socket.",
         fix: {
           steps: [
             {
@@ -1295,7 +1295,7 @@ export const controllerSymptoms: Symptom[] = [
             },
             {
               title: "Confirm the socket identity before refitting",
-              body: "Check which port the adapter belongs in against documentation or the vendor's guidance. If a plug needs force, it is the wrong socket - stop.",
+              body: "Check which port the adapter belongs in against documentation or the vendor's guidance. If a plug needs force, it is the wrong socket. Stop.",
             },
             {
               title: "Read both halves of the connector",
@@ -1324,7 +1324,7 @@ export const controllerSymptoms: Symptom[] = [
             {
               name: "Contact cleaner and dielectric grease",
               why: "The fix for the corrosion case, and it stops the corrosion coming back.",
-              beforeBuying: "Fast-evaporating electrical contact cleaner, not a general-purpose spray, and dielectric grease rather than petroleum-based lubricant, which swells rubber seals.",
+              beforeBuying: "Use fast-evaporating electrical contact cleaner instead of a general-purpose spray, and dielectric grease instead of petroleum-based lubricant, which swells rubber seals.",
               search: "electrical contact cleaner dielectric grease kit",
               estCostUsd: [10, 25],
             },
@@ -1345,7 +1345,7 @@ export const controllerSymptoms: Symptom[] = [
         id: "version-mismatch",
         name: "App, adapter firmware and controller revision out of agreement",
         summary:
-          "The link is healthy and the board is answering - in a language this app can't read. It connects and shows nothing useful.",
+          "The link is healthy and the board is answering, in a language this app can't read. It connects and shows nothing useful.",
         prior: 2,
         severity: "moderate",
         diyLevel: "zero-tools",
@@ -1353,12 +1353,12 @@ export const controllerSymptoms: Symptom[] = [
         costEstUsd: [0, 40],
         animation: "config-params",
         explanation:
-          "Programming software for these controllers moves fast and gets documented slowly. A working setup is really three pieces of software that happen to agree: the app, the firmware in the adapter, and the protocol the board answers on. If one moves ahead of the others, the signature is easy to spot. It pairs, the app says connected, then shows a blank screen, an \"unknown device\", or values that never refresh however much you change on the bike. That is the giveaway. A broken cable or dead board stays silent. A translation failure answers, and is unintelligible. Two usual triggers: an app update that drops an older board revision, and a bare controller shipped as a different revision from the listing - differences you often can't see from outside the case.",
+          "Programming software for these controllers moves fast and gets documented slowly. A working setup is really three pieces of software that happen to agree: the app, the firmware in the adapter, and the protocol the board answers on. If one moves ahead of the others, the signature is easy to spot. It pairs, the app says connected, then shows a blank screen, an \"unknown device\", or values that never refresh however much you change on the bike. Look for that one. A broken cable or dead board stays silent. A translation failure answers, and is unintelligible. Two usual triggers: an app update that drops an older board revision, and a bare controller shipped as a different revision from the listing. You often can't see the difference from outside the case.",
         fix: {
           steps: [
             {
               title: "Record what you're running before changing anything",
-              body: "App version, adapter model as bought, and the controller's own label - or the seller's listing - for its revision. Without that starting point you can't tell a real change from a coincidence.",
+              body: "App version, adapter model as bought, and the controller's own label (or the seller's listing) for its revision. Without that starting point you can't tell a real change from a coincidence.",
             },
             {
               title: "Read what the app says once linked",
@@ -1366,13 +1366,13 @@ export const controllerSymptoms: Symptom[] = [
             },
             {
               title: "Ask the seller which combination they support",
-              body: "Not which app is newest - which app and adapter they ship and test against your controller revision. Save the answer somewhere permanent. It will be the same question in a year.",
+              body: "Ask which app and adapter they ship and test against your controller revision. The newest app may not be it. Save the answer somewhere permanent. It will be the same question in a year.",
             },
             {
               title: "Update deliberately, one variable at a time",
               body: "If you do update firmware, use a steady power source with the pack well charged. Use a file checked for your exact model and revision. Do no other app work at the same time. Never interrupt a write, and export your settings file first.",
               caution:
-                "A firmware update cut off at the wrong moment can leave the controller unable to run at all. This is the one step here where the fix can create a worse fault. Do it carefully, or not at all.",
+                "A firmware update cut off at the wrong moment can leave the controller unable to run at all. Go slowly here, because this fix can create a worse fault. Do it carefully, or not at all.",
             },
           ],
           parts: [],
@@ -1396,12 +1396,12 @@ export const controllerSymptoms: Symptom[] = [
           src: "/img/controller/blown-lowside-mosfet-board.jpg",
           alt: "Opened controller showing a blown output device with a punctured package and charred surrounding lacquer near one phase leg",
           caption:
-            "A destroyed output device on one leg shorts that phase to the rail - which is why a powered-off motor suddenly feels like a locked wheel.",
+            "A destroyed output device on one leg shorts that phase to the rail, so a powered-off motor suddenly feels like a locked wheel.",
           kind: "illustrative",
           wide: true,
         },
         explanation:
-          "A controller is a logic section, a low-voltage supply and a power stage, and they fail differently. Logic dying means nothing boots - no display, no click - while the pack measures fine at the connector. The cause is a burnt track, a dead regulator, or water in the loom. A shorted output device is distinctive. The transistor fails switched on, so that phase is stuck to a rail, and pedaling turns the hub into a generator with one winding shorted through it. Push the bike with the power off and it drags or notches like a brake is on. Riders call that a seized motor, but the wheel is fine. Repeated overheating walks a board here: each cook wears the devices until one stops switching.",
+          "A controller is a logic section, a low-voltage supply and a power stage, and they fail differently. Logic dying means nothing boots (no display, no click) while the pack measures fine at the connector. The cause is a burnt track, a dead regulator, or water in the loom. A shorted output device is distinctive. The transistor fails switched on, so that phase is stuck to a rail, and pedaling turns the hub into a generator with one winding shorted through it. Push the bike with the power off and it drags or notches like a brake is on. Riders call that a seized motor, but the wheel is fine. Repeated overheating walks a board here: each cook wears the devices until one stops switching.",
         fix: {
           steps: [
             {
@@ -1432,7 +1432,7 @@ export const controllerSymptoms: Symptom[] = [
               name: "Replacement controller matched to the drive",
               why: "Where the board is proven dead, this is the repair.",
               beforeBuying:
-                "Write down the label on the old unit - voltage, current figures, model and revision - and match every one. If the old one was programmed, remember that a replacement arrives with default settings. The tuning you liked is gone unless you exported it first.",
+                "Write down the label on the old unit (voltage, current figures, model and revision) and match every one. If the old one was programmed, remember that a replacement arrives with default settings. The tuning you liked is gone unless you exported it first.",
               search: "ebike controller replacement voltage current match",
               estCostUsd: [90, 450],
             },
@@ -1446,7 +1446,7 @@ export const controllerSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "This is a shop job from the moment heat damage shows. Stop at once if the case is burnt, bulged or hot after a short ride: unplug the battery, leave it unplugged on something that won't burn, and don't charge it. Have the pack checked with the board. A controller that failed this way is often a sign of a battery or wiring fault, and swapping only the box invites the new one to fail the same way.",
+          "Once heat damage shows, take it to a shop. Stop at once if the case is burnt, bulged or hot after a short ride: unplug the battery, leave it unplugged on something that won't burn, and don't charge it. Have the pack checked with the board. A controller that failed this way is often a sign of a battery or wiring fault, and swapping only the box invites the new one to fail the same way.",
         relatedSymptoms: ["motor-dead", "power-cuts", "wont-charge"],
       },
     ],

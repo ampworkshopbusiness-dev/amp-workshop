@@ -24,7 +24,7 @@ export const suspensionSymptoms: Symptom[] = [
     animation: "fork-damping",
     guideTitle: "Front fork dives and the bike feels unstable under braking",
     guideIntro:
-      "A fork that uses up all its travel on normal bumps is a setup problem before it is a broken part. Work through the four checks in this order and you can tell a soft spring from worn bushings, dead oil, or simply under-inflated tires pretending to be both.",
+      "A fork that uses up all its travel on normal bumps is a setup problem before it is a broken part. Work through the four checks in this order. They separate a soft spring from worn bushings, dead oil, or tires that just need air.",
     questions: [
       {
         id: "when-it-happens",
@@ -39,7 +39,7 @@ export const suspensionSymptoms: Symptom[] = [
         answers: [
           {
             id: "under-braking",
-            label: "Under hard braking - the bars go light and the dive is sudden",
+            label: "Under hard braking, the bars go light and the dive is sudden",
             meaning: "The fork is using its whole travel to do the job a stiffer spring or more preload should do.",
             evidence: [
               { cause: "preload-too-soft", weight: 3 },
@@ -72,7 +72,7 @@ export const suspensionSymptoms: Symptom[] = [
         id: "bounce-test",
         kind: "feel",
         prompt: "Push down hard on the bars and let go. How does it come back?",
-        why: "This is the rebound test, and it separates a spring problem from an oil problem. A fork should settle after one return. Springing back up and down repeatedly means the oil that damps the movement has lost its thickness or level.",
+        why: "This checks rebound, and it separates a spring problem from an oil problem. A fork should settle after one return. Springing back up and down repeatedly means the oil that damps the movement has lost its thickness or level.",
         steps: [
           "Stand beside the bars, front brake held so the wheel can't roll.",
           "Push the bars down hard with both hands, then let go quickly.",
@@ -84,7 +84,7 @@ export const suspensionSymptoms: Symptom[] = [
           {
             id: "one-return",
             label: "Compresses and returns once, then settles",
-            meaning: "That is a fork doing what it should. The feeling is coming from somewhere else.",
+            meaning: "The fork is doing what it should. The feeling is coming from somewhere else.",
             evidence: [{ cause: "tyre-pressure-low", weight: 2 }],
           },
           {
@@ -103,7 +103,7 @@ export const suspensionSymptoms: Symptom[] = [
           {
             id: "notchy",
             label: "Moves in steps, or sticks and then frees",
-            meaning: "Stiction - the seals or the bushings are grabbing the stanchion instead of sliding on it.",
+            meaning: "Stiction: the seals or the bushings are grabbing the stanchion instead of sliding on it.",
             evidence: [{ cause: "bushings-worn", weight: 3 }],
           },
         ],
@@ -112,11 +112,11 @@ export const suspensionSymptoms: Symptom[] = [
         id: "fork-type",
         kind: "spec",
         prompt: "What kind of forks are on the bike?",
-        why: "The remedy depends entirely on this. A coil fork with a preload collar takes oil and spacers. An air fork takes a pump and a service kit. A basic no-name fork has no adjustment at all, and the honest answer is different parts.",
+        why: "The remedy depends entirely on this. A coil fork with a preload collar takes oil and spacers. An air fork takes a pump and a service kit. A basic no-name fork has no adjustment at all, so you'd need different parts.",
         answers: [
           {
             id: "air",
-            label: "Air - there's a valve like a tire valve on top of one side",
+            label: "Air, there's a valve like a tire valve on top of one side",
             evidence: [
               { cause: "preload-too-soft", weight: 2 },
               { cause: "rebound-oil-degraded", weight: 1 },
@@ -129,7 +129,7 @@ export const suspensionSymptoms: Symptom[] = [
           },
           {
             id: "no-adjust",
-            label: "Nothing to adjust - it's a plain fork",
+            label: "Nothing to adjust, it's a plain fork",
             evidence: [
               { cause: "bushings-worn", weight: 2 },
               { cause: "tyre-pressure-low", weight: 1 },
@@ -150,7 +150,7 @@ export const suspensionSymptoms: Symptom[] = [
         why: "Low pressure makes a bike feel soft, vague and unstable, and it is the single most common reason a rider arrives believing the suspension is broken. It costs nothing to rule out and takes a minute.",
         tools: ["A gauge that reads down to 5 psi"],
         steps: [
-          "Check cold - before riding, or within a few minutes of stopping.",
+          "Check cold, before riding or within a few minutes of stopping.",
           "Compare with the number on the tire sidewall, which is the maximum, not the target.",
           "Fat tires on commuters want far less than people assume; knobbies on a dirt bike want a different range again.",
         ],
@@ -163,7 +163,7 @@ export const suspensionSymptoms: Symptom[] = [
           {
             id: "right",
             label: "Inside the range, checked today",
-            meaning: "Pressure ruled out. That is worth knowing before spending anything.",
+            meaning: "Pressure ruled out. Find that out before spending anything.",
             evidence: [
               { cause: "preload-too-soft", weight: 2 },
               { cause: "rebound-oil-degraded", weight: 1 },
@@ -189,7 +189,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [0, 60],
         animation: "fork-damping",
         explanation:
-          "Preload is how much the spring is squeezed before the fork is even loaded. Add preload and the fork starts the ride higher in its travel, so the same bump uses less of it. It does not make the spring stiffer - a common confusion - it changes where in the travel you sit. Setting it means aiming for a measured *sag*: the amount the fork compresses with you on the bike. For trail riding, something near 25-30% of the travel is the usual starting point; a heavier rider needs more preload or a stiffer spring, and no amount of oil will substitute.",
+          "Preload is how much the spring is squeezed before the fork is even loaded. Add preload and the fork starts the ride higher in its travel, so the same bump uses less of it. It does not make the spring stiffer, which is a common mix-up. It changes where in the travel you sit. Setting it means aiming for a measured *sag*: the amount the fork compresses with you on the bike. For trail riding, something near 25-30% of the travel is the usual starting point; a heavier rider needs more preload or a stiffer spring, and no amount of oil will substitute.",
         fix: {
           steps: [
             {
@@ -199,7 +199,7 @@ export const suspensionSymptoms: Symptom[] = [
             {
               title: "Adjust preload in equal steps",
               body: "Turn the collar or add a spacer a few threads at a time, then re-measure. On a coil fork the collar usually needs a spanner or a hard punch; on an air fork, add pressure in 10 psi steps and re-measure.",
-              caution: "A collar that has been sitting can seize. Ease it free rather than forcing, which is how fork uppers get marked and bent.",
+              caution: "A collar that has been sitting can seize. Ease it free. Forcing it marks and bends the fork uppers.",
             },
             {
               title: "Repeat the bounce test",
@@ -217,7 +217,7 @@ export const suspensionSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If the fork still packs through at the top of its preload range, the spring rate is wrong for the weight. A rate change is a parts job, and on a sealed fork a full service is worth doing at the same time.",
+          "If the fork still packs through at the top of its preload range, the spring rate is wrong for the weight. A rate change needs new parts, and on a sealed fork it makes sense to do a full service at the same time.",
         relatedSymptoms: ["rear-shock-bottom"],
       },
       {
@@ -236,7 +236,7 @@ export const suspensionSymptoms: Symptom[] = [
           steps: [
             {
               title: "Look for the leak first",
-              body: "An oily film down the fork leg, or dirt stuck to it in a line, says the seal is past. A dry leg with the same symptoms says the oil has simply aged or the level was wrong at the last service.",
+              body: "An oily film down the fork leg, or dirt stuck to it in a line, says the seal is past. A dry leg with the same symptoms means the oil has aged or the level was wrong at the last service.",
             },
             {
               title: "Drain and measure what comes out",
@@ -245,7 +245,7 @@ export const suspensionSymptoms: Symptom[] = [
             },
             {
               title: "Refill to the model's volume, not to a guess",
-              body: "Set the oil height with a syringe or a marked tube if the fork calls for a level rather than a volume, then reassemble with new seals and a fresh wiper.",
+              body: "If the fork calls for an oil level instead of a volume, set the height with a syringe or a marked tube, then reassemble with new seals and a fresh wiper.",
             },
           ],
           parts: [
@@ -259,13 +259,13 @@ export const suspensionSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "A scored fork tube - a groove you can feel with a fingernail along the chrome - will destroy every new seal you fit. That is a replacement tube or a rebuild, not a service.",
+          "A scored fork tube, with a groove you can feel with a fingernail along the chrome, will destroy every new seal you fit. A service won't fix that. It needs a replacement tube or a rebuild.",
         relatedSymptoms: ["fork-pack-dive", "rear-shock-bottom"],
       },
       {
         id: "bushings-worn",
         name: "Worn fork bushings or a loose axle",
-        summary: "The fork slides on play rather than on fit, so the front end moves sideways as well as up and down.",
+        summary: "The fork slides with play in it, so the front end moves sideways as well as up and down.",
         prior: 2,
         severity: "moderate",
         diyLevel: "intermediate",
@@ -282,7 +282,7 @@ export const suspensionSymptoms: Symptom[] = [
             },
             {
               title: "Check the play is in the fork, not the steering",
-              body: "Hold the lower legs and rock while watching the head tube. If the movement is at the steering rather than the wheel, the answer is the headset.",
+              body: "Hold the lower legs and rock while watching the head tube. If the movement is at the steering and not the wheel, look at the headset.",
             },
             {
               title: "Replace bushings one pair at a time",
@@ -294,14 +294,14 @@ export const suspensionSymptoms: Symptom[] = [
             {
               name: "Fork bushing set",
               why: "Worn bushings let the wheel move sideways under load, which is the wander you are feeling.",
-              beforeBuying: "Diameter and length of the old bushings, measured - not the model's marketing name.",
+              beforeBuying: "Diameter and length of the old bushings, measured. Don't go by the model's marketing name.",
               search: "fork bushing set suspension",
               estCostUsd: [18, 60],
             },
           ],
         },
         escalate:
-          "If the play is in the casting rather than the bushings - a worn or ovalised bore - the fork needs machining or replacing. Keep riding on it and the next thing to fail is the axle.",
+          "If the play is in the casting, from a worn or ovalised bore, the fork needs machining or replacing. Keep riding on it and the next thing to fail is the axle.",
         relatedSymptoms: ["steering-wobble", "power-cuts"],
       },
       {
@@ -315,7 +315,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [0, 25],
         animation: "fork-damping",
         explanation:
-          "The tire is the first inch of suspension and it has no damping at all. A soft carcass deflects under braking, so the geometry slackens and the bars feel light. Fat-tire commuters make this worse because a big volume at a low number still looks and feels like a soft tire, and riders run them far below what they intend. It also hides: correct the pressure and the vague feel often vanishes on the same ride, which is why this is worth ruling out before buying parts for a fork that is fine.",
+          "The tire is the first inch of suspension and it has no damping at all. A soft carcass deflects under braking, so the geometry slackens and the bars feel light. Fat-tire commuters make this worse because a big volume at a low number still looks and feels like a soft tire, and riders run them far below what they intend. It also hides: correct the pressure and the vague feel often vanishes on the same ride. Rule this out before buying parts for a fork that is fine.",
         fix: {
           steps: [
             {
@@ -324,7 +324,7 @@ export const suspensionSymptoms: Symptom[] = [
             },
             {
               title: "Re-test the same corner",
-              body: "Ride the stretch that felt vague and compare directly rather than by memory. Suspension feel is easy to imagine fixed.",
+              body: "Ride the stretch that felt vague again right away, so you aren't comparing from memory. Suspension feel is easy to imagine fixed.",
             },
           ],
           parts: [
@@ -350,7 +350,7 @@ export const suspensionSymptoms: Symptom[] = [
     animation: "rear-shock",
     guideTitle: "Rear suspension bottoms out with a clunk over small bumps",
     guideIntro:
-      "Bottoming is almost always a setting that drifted rather than a part that failed. Measuring sag takes ten minutes and answers most of it; the rest is a shock that has lost its damping, or linkage bearings with play in them.",
+      "Bottoming is almost always a setting that drifted. It's rarely a failed part. Measuring sag takes ten minutes and answers most of it; the rest is a shock that has lost its damping, or linkage bearings with play in them.",
     questions: [
       {
         id: "when-bottoming",
@@ -398,13 +398,13 @@ export const suspensionSymptoms: Symptom[] = [
           "Park on level ground with the bike upright, no weight on it, and measure the eye-to-eye length of the shock, or the shaft showing.",
           "Sit on the bike in riding position, feet on the pegs or pedals, and read it again.",
           "Subtract. Divide by the total available travel if you know it, to get a percentage.",
-          "Bounce once or twice to settle it before reading, otherwise you measure stiction rather than sag.",
+          "Bounce once or twice to settle it before reading, otherwise you measure stiction and not sag.",
         ],
         safety: "Have someone hold the bike or lean it against a wall you trust. You are going to be sitting on it with a tape measure in hand.",
         answers: [
           {
             id: "hardly-any",
-            label: "Barely moves at all - under about 10%",
+            label: "Barely moves at all, under about 10%",
             meaning: "The spring is wound up hard and the wheel can't rise into a bump.",
             evidence: [{ cause: "preload-too-high", weight: 3 }],
           },
@@ -415,7 +415,7 @@ export const suspensionSymptoms: Symptom[] = [
           },
           {
             id: "sits-low",
-            label: "Sits very low - more like 35% or more",
+            label: "Sits very low, more like 35% or more",
             evidence: [{ cause: "preload-too-low", weight: 3 }],
           },
           {
@@ -430,7 +430,7 @@ export const suspensionSymptoms: Symptom[] = [
         id: "rebound-behavior",
         kind: "feel",
         prompt: "Compress the rear hard and let go. What does it do?",
-        why: "Same test as the forks: the spring's job is to store, the damper's job is to release. A shock that keeps moving after you let go, or that packs down and stays down, has lost its control rather than its spring.",
+        why: "Same test as the forks: the spring's job is to store, the damper's job is to release. A shock that keeps moving after you let go, or that packs down and stays down, has lost its damping. The spring is still working.",
         steps: [
           "Hold the bars, push the seat down hard and release.",
           "Do it three times and watch the tail of the bike.",
@@ -450,7 +450,7 @@ export const suspensionSymptoms: Symptom[] = [
           {
             id: "packs-down",
             label: "Gets lower and lower as I keep pushing",
-            meaning: "Packing down - the shock never fully returns between hits.",
+            meaning: "Packing down: the shock never fully returns between hits.",
             evidence: [{ cause: "damping-worn", weight: 3 }],
           },
           {
@@ -494,7 +494,7 @@ export const suspensionSymptoms: Symptom[] = [
           {
             id: "cracked-mount",
             label: "A mount is cracked, elongated, or a bolt is missing",
-            meaning: "That is a structural problem, not a setup problem.",
+            meaning: "Something structural is wrong, and no setting will fix it.",
             stop: true,
             stopMessage:
               "A cracked or ovalised shock mount means the suspension is no longer positively located to the frame. Stop riding it: the failure mode is the mount giving way under load. Get it welded or replaced properly before the next ride.",
@@ -505,7 +505,7 @@ export const suspensionSymptoms: Symptom[] = [
     causes: [
       {
         id: "preload-too-low",
-        name: "Sag set too low - preload or air pressure out",
+        name: "Sag set too low: preload or air pressure out",
         summary: "The shock is sitting at the bottom of its travel before you hit anything.",
         prior: 3,
         severity: "minor",
@@ -514,12 +514,12 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [0, 40],
         animation: "rear-shock",
         explanation:
-          "Rear travel is split: some of it is left for the bump to use, some is already taken by the rider's weight. Sag is that second number, and if it is too big there is nothing left when the wheel kicks up. Coil shocks take preload - a threaded collar or a snap-ring position - and air shocks take pressure. Both are meant to be changed when the bike carries a different load, which is exactly why so many bikes are set up for a solo rider and then spend their life carrying a passenger.",
+          "Rear travel is split: some of it is left for the bump to use, some is already taken by the rider's weight. Sag is that second number, and if it is too big there is nothing left when the wheel kicks up. Coil shocks take preload (a threaded collar or a snap-ring position) and air shocks take pressure. Both are meant to be changed when the bike carries a different load, but a lot of bikes are set up for a solo rider and then spend their life carrying a passenger.",
         fix: {
           steps: [
             {
               title: "Set the sag you want, not the sag you have",
-              body: "Add preload or pressure in small steps, bounce, and re-measure each time. Aim for the middle of the range the bike's type wants - around 25-30% is the usual starting point for trail use.",
+              body: "Add preload or pressure in small steps, bounce, and re-measure each time. Aim for the middle of the range the bike's type wants. Around 25-30% is the usual starting point for trail use.",
             },
             {
               title: "Re-test the bump that was clunking",
@@ -539,7 +539,7 @@ export const suspensionSymptoms: Symptom[] = [
       },
       {
         id: "preload-too-high",
-        name: "Sag set too high - wound up with no give left",
+        name: "Sag set too high: wound up with no give left",
         summary: "The shock is so preloaded that the wheel can't rise, so every bump goes into the frame instead.",
         prior: 1,
         severity: "minor",
@@ -548,7 +548,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [0, 40],
         animation: "rear-shock",
         explanation:
-          "The opposite error, and it feels similar to a rider: harsh and skipping, and a clunk when the wheel is forced up. Too much preload keeps the suspension high in its travel, so the tire and the linkage take the hit instead of the spring. It also loses traction because the wheel skips across the bump rather than following it, which riders describe as the back end 'going light'.",
+          "The opposite error, and it feels similar to a rider: harsh and skipping, and a clunk when the wheel is forced up. Too much preload keeps the suspension high in its travel, so the tire and the linkage take the hit instead of the spring. It also loses traction because the wheel skips across the bump instead of following it, which riders describe as the back end 'going light'.",
         fix: {
           steps: [
             {
@@ -572,7 +572,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [45, 260],
         animation: "rear-shock",
         explanation:
-          "Cheap coil-over shocks on commuter and kids' bikes often have very little damping at all from the factory - a spring and a sealed tube with oil enough to lubricate, not to control. When the seal weeps, even that goes. The tell is the rebound test: the spring returns whatever the oil is doing, so a shock that keeps oscillating or packs lower with each hit has lost control rather than support. Replacement is usually the honest answer on a budget shock; rebuilding one only makes sense if the unit is serviceable and worth the labor.",
+          "Cheap coil-over shocks on commuter and kids' bikes often have very little damping from the factory: a spring and a sealed tube with enough oil to lubricate it but not to control it. When the seal weeps, even that goes. The rebound test shows it. The spring returns whatever the oil is doing, so a shock that keeps oscillating or packs lower with each hit has lost control and not support. On a budget shock, replacing it usually makes more sense. Rebuild one only if the unit is serviceable and worth the labor.",
         fix: {
           steps: [
             {
@@ -595,7 +595,7 @@ export const suspensionSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "A remote-reservoir or a proper air shock is worth servicing rather than replacing, and that is a shop job with the right gas and tools.",
+          "A remote-reservoir or a proper air shock is worth servicing. That's a shop job with the right gas and tools.",
         relatedSymptoms: ["fork-pack-dive", "steering-wobble"],
       },
       {
@@ -609,7 +609,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [25, 160],
         animation: "bearing-play",
         explanation:
-          "Full-suspension frames multiply the wheel's movement through links and pivots, and every pivot is a bearing with a bolt through it. Water and grit get in at the seal, the races wear, and the arm starts to move sideways as well as rotating. The knock you hear is that movement taking up its slack under load. It is often mistaken for a failing shock because the bike feels soft and clunky at the same time - but a shock cannot be moved sideways by hand, and a worn pivot can.",
+          "Full-suspension frames multiply the wheel's movement through links and pivots, and every pivot is a bearing with a bolt through it. Water and grit get in at the seal, the races wear, and the arm starts to move sideways as well as rotating. The knock you hear is that movement taking up its slack under load. It is often mistaken for a failing shock because the bike feels soft and clunky at the same time. But a shock cannot be moved sideways by hand, and a worn pivot can.",
         fix: {
           steps: [
             {
@@ -619,7 +619,7 @@ export const suspensionSymptoms: Symptom[] = [
             {
               title: "Check the bolt before the bearing",
               body: "Pivot bolts loosen. Clean the threads, torque to a sensible number for the size and grade, and re-test.",
-              caution: "Do not run a pivot bolt at full torque on dry or dirty threads - you can stretch it and read a false 'tight'.",
+              caution: "Do not run a pivot bolt at full torque on dry or dirty threads. You can stretch it and read a false 'tight'.",
             },
             {
               title: "Press the bearings out and clean the housing",
@@ -630,7 +630,7 @@ export const suspensionSymptoms: Symptom[] = [
             {
               name: "Pivot bearing set",
               why: "The bearings take the side load the frame puts through the links.",
-              beforeBuying: "Bearing size stamped on the old race - usually a metric number like 6002 or 6804 - plus sealed versus open.",
+              beforeBuying: "Bearing size stamped on the old race (usually a metric number like 6002 or 6804), plus sealed or open.",
               search: "pivot bearing 6002 6804 sealed",
               estCostUsd: [12, 45],
             },
@@ -663,7 +663,7 @@ export const suspensionSymptoms: Symptom[] = [
         steps: [
           "Rest a palm on the frame where the fork enters the head tube.",
           "Rock the bike hard forward and backward with the front brake held.",
-          "Note where the movement is felt rather than where it is heard - noise travels along a frame.",
+          "Note where you feel the movement, not where you hear it. Noise travels along a frame.",
         ],
         animation: "steering-load",
         answers: [
@@ -687,7 +687,7 @@ export const suspensionSymptoms: Symptom[] = [
           },
           {
             id: "cant-tell",
-            label: "Can't tell - it's all round the front",
+            label: "Can't tell, it's all round the front",
             evidence: [{ cause: "headset-loose", weight: 1 }],
           },
         ],
@@ -696,7 +696,7 @@ export const suspensionSymptoms: Symptom[] = [
         id: "rock-test",
         kind: "feel",
         prompt: "Hold the front brake and rock the bike hard back and forth. Does the steering notch or click?",
-        why: "This is the standard headset test, and it works because the brake locks the wheel to the fork while the fork is loaded forward and back through the steering. A click or a distinct notch that you feel with your hand on the head tube is play that shouldn't be there.",
+        why: "This is the standard headset test. The brake locks the wheel to the fork while you load the fork forward and back through the steering. A click or a distinct notch that you feel with your hand on the head tube is play that shouldn't be there.",
         steps: [
           "Stand beside the bike, front brake clamped hard.",
           "Rock the bike forward and backward sharply.",
@@ -706,7 +706,7 @@ export const suspensionSymptoms: Symptom[] = [
         answers: [
           {
             id: "notch",
-            label: "Yes - a distinct click or notch each time",
+            label: "Yes, a distinct click or notch each time",
             evidence: [
               { cause: "headset-loose", weight: 3 },
               { cause: "headset-worn", weight: 2 },
@@ -720,7 +720,7 @@ export const suspensionSymptoms: Symptom[] = [
           {
             id: "gritty",
             label: "No click, but it feels grainy when I turn the bars",
-            meaning: "Racing or grit inside the bearing, rather than looseness.",
+            meaning: "Racing or grit inside the bearing. It isn't looseness.",
             evidence: [{ cause: "headset-worn", weight: 3 }],
           },
         ],
@@ -729,7 +729,7 @@ export const suspensionSymptoms: Symptom[] = [
         id: "notchy-steering",
         kind: "feel",
         prompt: "With the front wheel lifted off the ground, turn the bars slowly from lock to lock. Does it bind anywhere?",
-        why: "A worn headset has a comfortable spot where the bearings have brinelled - small dents from load - and a tight notch over the dents. It also tells us whether the problem follows the bars or the wheel, which separates steering from fork.",
+        why: "A worn headset has a comfortable spot where the bearings have brinelled (small dents from load) and a tight notch over the dents. It also tells us whether the problem follows the bars or the wheel, which separates steering from fork.",
         steps: [
           "Support the bike so the front wheel is off the ground safely.",
           "Let the bars swing down through the center and watch whether they settle off-centre.",
@@ -741,7 +741,7 @@ export const suspensionSymptoms: Symptom[] = [
           {
             id: "centre-notch",
             label: "A notch right at straight ahead",
-            meaning: "Classic brinelling - dents where the bearings sit under the most load.",
+            meaning: "Classic brinelling: dents where the bearings sit under the most load.",
             evidence: [{ cause: "headset-worn", weight: 3 }],
           },
           {
@@ -786,7 +786,7 @@ export const suspensionSymptoms: Symptom[] = [
           },
           {
             id: "new-bike",
-            label: "Since I got it - it's never felt right",
+            label: "Since I got it, it's never felt right",
             evidence: [{ cause: "headset-loose", weight: 3 }],
           },
           {
@@ -812,7 +812,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [0, 20],
         animation: "steering-load",
         explanation:
-          "A headset is two bearing races clamped between the frame and the fork, with a top cap and bolt that set the clamp load before the stem or the top yoke bolts pinch the fork. The preload bolt does the adjusting; the pinch bolts hold it. When only the pinch bolts are tight, the preload creeps loose with every bump, and the play comes back. This is the most common steering complaint on a new assembly, and it is the reason 'torque the bolts' is not the whole job - the preload has to be set first, then the pinch bolts hold what you set.",
+          "A headset is two bearing races clamped between the frame and the fork, with a top cap and bolt that set the clamp load before the stem or the top yoke bolts pinch the fork. The preload bolt does the adjusting; the pinch bolts hold it. When only the pinch bolts are tight, the preload creeps loose with every bump, and the play comes back. New assemblies come back with this steering complaint more than any other. Torquing the bolts is only half the job: the preload has to be set first, then the pinch bolts hold what you set.",
         fix: {
           steps: [
             {
@@ -826,7 +826,7 @@ export const suspensionSymptoms: Symptom[] = [
             },
             {
               title: "Re-tighten the pinch bolts, then re-test",
-              body: "Tighten the pinch bolts evenly, alternating sides, then do the rock test and the lock-to-lock turn again. If the notch came back after pinching, the stem is binding - check the spacers are clean and stacked correctly.",
+              body: "Tighten the pinch bolts evenly, alternating sides, then do the rock test and the lock-to-lock turn again. If the notch came back after pinching, the stem is binding. Check the spacers are clean and stacked correctly.",
             },
           ],
           parts: [],
@@ -888,7 +888,7 @@ export const suspensionSymptoms: Symptom[] = [
             {
               title: "Pull the fork and inspect",
               body: "Remove the front wheel and the spacers, note the order of the parts, and slide the fork out. Look at both races for pits, brown staining, or a ring of dents.",
-              caution: "The brake line and any wiring run down the fork. Free them before pulling, rather than pulling hard enough to find out how tight they are.",
+              caution: "The brake line and any wiring run down the fork. Free them before pulling. Don't find out how tight they are by pulling harder.",
             },
             {
               title: "Clean, regrease, or replace",
@@ -906,13 +906,13 @@ export const suspensionSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "Pressing races in and out of an aluminium frame needs a press and a steady hand. A damaged frame bore is a machining conversation rather than a parts order.",
+          "Pressing races in and out of an aluminium frame needs a press and a steady hand. A damaged frame bore needs machining. New parts won't fix it.",
         relatedSymptoms: ["fork-pack-dive", "rear-shock-bottom"],
       },
       {
         id: "hub-bearing-loose",
         name: "Wheel hub bearing play",
-        summary: "The knock is in the wheel rather than the steering, which feels identical until you test it.",
+        summary: "The knock is in the wheel, not the steering, but it feels identical until you test it.",
         prior: 1,
         severity: "moderate",
         diyLevel: "intermediate",
@@ -920,7 +920,7 @@ export const suspensionSymptoms: Symptom[] = [
         costEstUsd: [10, 120],
         animation: "bearing-play",
         explanation:
-          "Grab the wheel at the tire, opposite sides, and try to move it side to side with the bike up. Any click is hub bearing play - worn races, an under-adjusted cone, or on a hub motor the bearing that carries the torque as well as the load. It feels like steering wobble because the wheel is the thing at the end of the fork, and it is worse under braking because that is when the load through it is highest. On a motorised hub it deserves attention sooner: a bearing with play lets the rotor move against the stator, and the next stage is scoring the magnets or the casing.",
+          "Grab the wheel at the tire, opposite sides, and try to move it side to side with the bike up. Any click is hub bearing play: worn races, an under-adjusted cone, or on a hub motor the bearing that carries the torque as well as the load. It feels like steering wobble because the wheel is the thing at the end of the fork, and it is worse under braking because that is when the load through it is highest. On a motorised hub it deserves attention sooner: a bearing with play lets the rotor move against the stator, and the next stage is scoring the magnets or the casing.",
         fix: {
           steps: [
             {
@@ -930,7 +930,7 @@ export const suspensionSymptoms: Symptom[] = [
             {
               title: "Adjust a cone hub before replacing anything",
               body: "Back the locknut, adjust the cone until the wheel spins freely with no play, tighten the locknut while holding the cone, and re-check.",
-              caution: "On a hub motor, the phase and hall leads run inside the axle. Pulling a motor wheel is not like pulling a bicycle wheel - the cable has a length and a route you have to respect.",
+              caution: "On a hub motor, the phase and hall leads run inside the axle. Pulling a motor wheel is not like pulling a bicycle wheel. The cable has a length and a route you have to respect.",
             },
             {
               title: "Replace the bearing if adjustment doesn't hold",

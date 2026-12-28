@@ -17,7 +17,7 @@ export const displaySymptoms: Symptom[] = [
     categoryId: "display",
     title: "Screen is blank, flickering, or showing an error code",
     blurb:
-      "The display won't come on, or it drops out. It may dim or restart when you accelerate hard, or show a code while the bike rides oddly. Usually it's a plug, the power supply, or another part reporting through the screen - rarely the display itself.",
+      "The display won't come on, or it drops out. It may dim or restart when you accelerate hard, or show a code while the bike rides oddly. Usually it's a plug, the power supply, or another part reporting through the screen. It's rarely the display itself.",
     common: true,
     say: ["error code", "screen blank", "screen black", "display not working", "display flickers", "screen flickers", "display went out", "cracked screen", "shows an error", "screen white", "error message", "shows error", "code on screen", "display blank", "display went blank", "black screen", "blank screen", "screen is dead", "screen not working", "display problem", "display issue", "display froze", "screen froze", "screen cracked", "battery error", "error", "error number", "screen", "lcd", "screen problem", "reset display", "service reset", "service light"],
     animation: "display-mock",
@@ -36,7 +36,7 @@ export const displaySymptoms: Symptom[] = [
       {
         id: "q-screen-behavior",
         prompt: "Switch the bike on and watch the screen. What does it do?",
-        why: "Each behavior points at a different fault. No backlight at all means no power - a plug, or the supply. A screen that starts, goes blank and starts again is losing a connection, or the voltage that keeps its electronics alive. A screen that flickers only when the motor works hard is a battery fault that looks like a display fault. A screen that stays lit and shows a code has power and is talking to the controller - a different hunt.",
+        why: "Each behavior points at a different fault. No backlight at all means no power, so look at the plug or the supply. A screen that starts, goes blank and starts again is losing a connection, or the voltage that keeps its electronics alive. A screen that flickers only when the motor works hard is a battery fault that looks like a display fault. A screen that stays lit and shows a code has power and is talking to the controller, so you're looking for something else.",
         kind: "look",
         animation: "display-mock",
         steps: [
@@ -46,13 +46,13 @@ export const displaySymptoms: Symptom[] = [
           "Squeeze each brake lever and listen for the cutoff click. A cutoff stuck on holds assist off and can raise a code.",
           "Ride on the flat, then up a hill, and note which one brings the fault on.",
         ],
-        tools: ["Nothing - you're observing"],
+        tools: ["Nothing, you're only watching"],
         answers: [
           {
             id: "stone-dead",
-            label: "Nothing at all - no backlight, no segments, no beep",
+            label: "Nothing at all: no backlight, no segments, no beep",
             meaning:
-              "No power is reaching it: a joint, a broken wire, or a dead supply inside the controller - most likely in that order.",
+              "No power is reaching it: a joint, a broken wire, or a dead supply inside the controller, most likely in that order.",
             evidence: [
               { cause: "connector-pins", weight: 4 },
               { cause: "harness-fault", weight: 3 },
@@ -62,7 +62,7 @@ export const displaySymptoms: Symptom[] = [
           },
           {
             id: "boot-loop",
-            label: "Lights up, goes blank, then starts again - over and over",
+            label: "Lights up, goes blank, then starts again, over and over",
             meaning:
               "It's restarting, not switching off. The power is dropping too low, or vibration is breaking a joint.",
             evidence: [
@@ -76,7 +76,7 @@ export const displaySymptoms: Symptom[] = [
             id: "flicker-under-load",
             label: "Flickers or dims only when I accelerate hard, climb, or run low charge",
             meaning:
-              "That's the battery, not the screen. The display and the controller electronics share one supply. When the cells sag, the electronics give out before the motor does.",
+              "Look at the battery. The screen is fine. The display and the controller electronics share one supply. When the cells sag, the electronics give out before the motor does.",
             evidence: [
               { cause: "voltage-sag", weight: 5 },
               { cause: "display-failed", weight: -3 },
@@ -118,15 +118,15 @@ export const displaySymptoms: Symptom[] = [
         id: "q-connector-inspect",
         prompt:
           "Unplug the display connector and look at the pins. This check often finds it.",
-        why: "The display plugs into the wiring harness through one or two small connectors, usually at the head tube or under the stem - an 8-pin clip plug (sold as RJ65 on many bikes) or a 3- or 4-pin moulded plug. The pins are brass, held in plastic by friction and a small tab, so they can slide back. Force the plug in at an angle, or yank the cable during a fork change or battery swap, and one does. That short pin still touches - until vibration breaks it. This is the most common display fault I find, and it takes ten minutes to rule out.",
+        why: "The display plugs into the wiring harness through one or two small connectors, usually at the head tube or under the stem. It's an 8-pin clip plug (sold as RJ65 on many bikes) or a 3- or 4-pin moulded plug. The pins are brass, held in plastic by friction and a small tab, so they can slide back. Force the plug in at an angle, or yank the cable during a fork change or battery swap, and one does. That short pin still touches until vibration breaks it. I find this more than any other display fault, and it takes ten minutes to rule out.",
         kind: "measure",
         animation: "connector-corrosion",
         safety:
-          "Power off first: key out, battery switch off, or pack out. Never unplug a display cable while the bike is on - on many bikes that cable carries full battery voltage. A tool or half-pulled plug that bridges the wrong two pins will arc and weld, and can kill the controller.",
+          "Power off first: key out, battery switch off, or pack out. Never unplug a display cable while the bike is on. On many bikes that cable carries full battery voltage. A tool or half-pulled plug that bridges the wrong two pins will arc and weld, and can kill the controller.",
         steps: [
-          "Follow the cable to its first connector. Squeeze the clip squarely and pull straight. Don't twist against the display body - that breaks the solder joints inside.",
+          "Follow the cable to its first connector. Squeeze the clip squarely and pull straight. Don't twist against the display body. It breaks the solder joints inside.",
           "Hold the connector side-on under a light. Every pin should sit at the same depth and angle. One that is shorter, pushed back, splayed or a different color is your fault.",
-          "Smell it. An overheated pin leaves a sour smell that doesn't wash out - current has been flowing through a joint that was only partly made.",
+          "Smell it. An overheated pin leaves a sour smell that doesn't wash out, because current has been flowing through a joint that was only partly made.",
           "Check the clip and housing for cracks, and the cable where it enters the display. A stretched or kinked sleeve there means a broken wire is coming.",
           "Push it back until the clip clicks, then tug the cable, not the plug. A good fit isn't enough: if the cable runs tight, every turn of the bars works that joint.",
         ],
@@ -154,7 +154,7 @@ export const displaySymptoms: Symptom[] = [
           },
           {
             id: "burnt",
-            label: "The plastic is discolored, blistered, or melted - or it smells burnt",
+            label: "The plastic is discolored, blistered, or melted, or it smells burnt",
             evidence: [
               { cause: "connector-pins", weight: 5 },
               { cause: "harness-fault", weight: 4 },
@@ -162,7 +162,7 @@ export const displaySymptoms: Symptom[] = [
             ],
             stop: true,
             stopMessage:
-              "Stop, and take the battery off the bike. Melted or discolored plastic means current has been flowing through a joint that wasn't making proper contact. That resistance makes heat, inside a cable that runs past your hands and down the frame. Don't power it back up to see if it still works - every cycle makes the joint worse and the insulation more likely to catch fire. The damaged section must be cut out and replaced with a sealed, crimped or soldered joint - not cleaned, not taped. If you can't see the damage, this is a shop job, and a cheap one next to the frame it would ruin.",
+              "Stop, and take the battery off the bike. Melted or discolored plastic means current has been flowing through a joint that wasn't making proper contact. That resistance makes heat, inside a cable that runs past your hands and down the frame. Don't power it back up to see if it still works. Every cycle makes the joint worse and the insulation more likely to catch fire. Cut the damaged section out and replace it with a sealed, crimped or soldered joint. Cleaning or taping it isn't enough. If you can't see the damage, this is a shop job, and a cheap one next to the frame it would ruin.",
             recommendService: true,
           },
           {
@@ -175,9 +175,9 @@ export const displaySymptoms: Symptom[] = [
           },
           {
             id: "clean-but-taut",
-            label: "Clean and clicked in - but the cable is stretched tight between the bars and the frame",
+            label: "Clean and clicked in, but the cable is stretched tight between the bars and the frame",
             meaning:
-              "A tight cable pulls on the pins every time you turn the bars. That's how pins back out, and where a wire inside finally snaps.",
+              "A tight cable pulls on the pins every time you turn the bars. Pins back out that way, and it's where a wire inside finally snaps.",
             evidence: [
               { cause: "harness-fault", weight: 3 },
               { cause: "connector-pins", weight: 2 },
@@ -235,7 +235,7 @@ export const displaySymptoms: Symptom[] = [
           },
           {
             id: "after-rain",
-            label: "Only after heavy rain, a hose, or a wash - and the screen does it standing still",
+            label: "Only after heavy rain, a hose, or a wash, and the screen does it standing still",
             evidence: [
               { cause: "water-ingress", weight: 5 },
               { cause: "voltage-sag", weight: -2 },
@@ -256,16 +256,16 @@ export const displaySymptoms: Symptom[] = [
       },
       {
         id: "q-error-code",
-        prompt: "There's a code. Write it down - then do this instead of hunting for a table online.",
-        why: "Codes depend on the maker and the firmware. The same Chinese controller family is sold under dozens of bike brands with different numbers, so there is no universal table - anyone claiming one has guessed. Every code points at one of a few things - low voltage, too much current, throttle out of range, brake cutoff, motor position (Hall) sensors, too hot, or lost contact with the display. It's a pointer, not a part number - read it as a part number and you buy a display you never needed. So the useful test is substitution: unplug one suspect at a time and see whether the message changes.",
+        prompt: "There's a code. Write it down, then do this instead of hunting for a table online.",
+        why: "Codes depend on the maker and the firmware. The same Chinese controller family is sold under dozens of bike brands with different numbers, so there is no universal table. Anyone claiming one has guessed. Every code points at one of a few things: low voltage, too much current, throttle out of range, brake cutoff, motor position (Hall) sensors, too hot, or lost contact with the display. A code points at an area. Read it as a part number and you buy a display you never needed. So the useful test is substitution: unplug one suspect at a time and see whether the message changes.",
         kind: "spec",
         animation: "signal-trace",
         steps: [
           "Write down exactly what the screen does: any blinking icon, a second code flashing in turn, or a beep count. Some bikes signal faults with beeps, not numbers.",
-          "Read the model numbers off the controller and display themselves, not the bike's brand - the brand almost never makes either part. The controller's model number decides which code list you have.",
-          "With the bike off, unplug one part at a time - throttle, each brake cutoff, cadence/PAS sensor, speed sensor - then switch on. A code that changes or clears is your answer, not a hint.",
-          "Note whether assist still works. 'Code but it still rides' is often an old fault in memory you can ignore. 'Code and no assist' is a lockout the controller is applying on purpose.",
-          "Only then look for a service sheet, or the maker's app or dealer tool, for your exact pair. That's the only place the fault is written in plain words.",
+          "Read the model numbers off the controller and display themselves. The bike's brand almost never makes either part. The controller's model number decides which code list you have.",
+          "With the bike off, unplug one part at a time (throttle, each brake cutoff, cadence/PAS sensor, speed sensor), then switch on. A code that changes or clears is your answer, not a hint.",
+          "Note whether assist still works. 'Code but it still rides' is often an old fault in memory you can ignore. 'Code and no assist' means the controller has locked assist out on purpose.",
+          "Only then look for a service sheet, or the maker's app or dealer tool, for your exact pair. Nowhere else is the fault written in plain words.",
         ],
         tools: ["Phone camera for the labels", "Nothing else to start"],
         answers: [
@@ -293,7 +293,7 @@ export const displaySymptoms: Symptom[] = [
             id: "brake-or-throttle-icon",
             label: "There's a brake or throttle symbol lit on the screen",
             meaning:
-              "Most displays show brake cutoff and throttle state. A brake icon with the lever out means the cutoff sensor has moved or its magnet has come unglued, so the controller refuses to assist - as designed. A throttle icon means the controller sees an impossible throttle voltage and locks out to stop a runaway motor. That one is a safety fault.",
+              "Most displays show brake cutoff and throttle state. A brake icon with the lever out means the cutoff sensor has moved or its magnet has come unglued, so the controller refuses to assist, as designed. A throttle icon means the controller sees an impossible throttle voltage and locks out to stop a runaway motor. That one is a safety fault.",
             evidence: [
               { cause: "peripheral-code", weight: 5 },
               { cause: "harness-fault", weight: 2 },
@@ -311,7 +311,7 @@ export const displaySymptoms: Symptom[] = [
           },
           {
             id: "since-service",
-            label: "It started after the bike had work done - fork out, wheel out, cables rerouted",
+            label: "It started after the bike had work done: fork out, wheel out, cables rerouted",
             evidence: [
               { cause: "connector-pins", weight: 4 },
               { cause: "harness-fault", weight: 4 },
@@ -322,7 +322,7 @@ export const displaySymptoms: Symptom[] = [
             id: "cant-identify",
             label: "I can't identify the controller or display at all",
             meaning:
-              "That's normal. Photograph the labels and both connector faces, and count the pins. Pin count and plug shape tell you which family of parts you have - what you need before anyone quotes you.",
+              "That's normal. Photograph the labels and both connector faces, and count the pins. Pin count and plug shape tell you which family of parts you have. You'll need that before anyone can quote you.",
             evidence: [{ cause: "protocol-mismatch", weight: 2 }],
           },
         ],
@@ -331,7 +331,7 @@ export const displaySymptoms: Symptom[] = [
         id: "q-harness-flex",
         prompt:
           "Free the cable between display and controller, then bend it by hand with the screen on.",
-        why: "The data line carries little current and resists it a lot, so a break doesn't stop the bike - it only interrupts the conversation. Breaks are never random. They sit where the cable leaves the display, where the harness loops over the head tube and bends with the steering, and at the controller end, where a plug was left unclipped, pinched or corroded. Bending the cable with the power on brings the fault back in seconds - faster than staring at the screen, and it tells you whether the display is finally the suspect.",
+        why: "The data line carries little current and resists it a lot, so a break doesn't stop the bike. It only interrupts the conversation. Breaks are never random. They sit where the cable leaves the display, where the harness loops over the head tube and bends with the steering, and at the controller end, where a plug was left unclipped, pinched or corroded. Bending the cable with the power on brings the fault back in seconds. That's faster than staring at the screen, and it tells you whether the display is the suspect.",
         kind: "measure",
         animation: "signal-trace",
         steps: [
@@ -347,7 +347,7 @@ export const displaySymptoms: Symptom[] = [
             id: "flex-reproduces",
             label: "Bending or twisting the cable makes the screen come and go",
             meaning:
-              "A broken wire inside a sleeve that looks fine. The break spreads every week - repair it rather than live with it.",
+              "A broken wire inside a sleeve that looks fine. The break spreads every week, so repair it soon.",
             evidence: [
               { cause: "harness-fault", weight: 5 },
               { cause: "connector-pins", weight: 2 },
@@ -375,7 +375,7 @@ export const displaySymptoms: Symptom[] = [
             id: "loom-fine",
             label: "Cable and every joint look right and behave when flexed",
             meaning:
-              "Now you can suspect the display - but first check the controller is putting power on the right pins. A dead 5 V regulator in a controller looks exactly like a dead display, and the display is the cheaper mistake.",
+              "Now you can suspect the display, but first check the controller is putting power on the right pins. A dead 5 V regulator in a controller looks exactly like a dead display, and the display is the cheaper mistake.",
             evidence: [
               { cause: "harness-fault", weight: -4 },
               { cause: "display-failed", weight: 3 },
@@ -399,7 +399,7 @@ export const displaySymptoms: Symptom[] = [
         costEstUsd: [0, 45],
         animation: "connector-corrosion",
         explanation:
-          "Display connectors - the 8-pin clip type sold as RJ65, or a 3- or 4-pin moulded plug at the head tube - are built for assembly, not yanking. The brass pins sit in plastic, held only by friction and a small tab. Force the plug in at an angle, or pull the cable during a fork swap, and a pin slides back until it can't reach its partner. That contact comes and goes, so it arcs, and each arc leaves carbon. Resistance climbs until the data line can't switch cleanly, and the controller reads that as a broken conversation. That's why a display can come and go for months, then go blank a week after a service: the work broke the joint, not the screen.",
+          "Display connectors (the 8-pin clip type sold as RJ65, or a 3- or 4-pin moulded plug at the head tube) are built for assembly, not yanking. The brass pins sit in plastic, held only by friction and a small tab. Force the plug in at an angle, or pull the cable during a fork swap, and a pin slides back until it can't reach its partner. That contact comes and goes, so it arcs, and each arc leaves carbon. Resistance climbs until the data line can't switch cleanly, and the controller reads that as a broken conversation. So a display can come and go for months, then go blank a week after a service. The work broke the joint, not the screen.",
         fix: {
           steps: [
             {
@@ -410,7 +410,7 @@ export const displaySymptoms: Symptom[] = [
               title: "Read the pin face, then correct it",
               body: "Under a light, look along the connector to see how deep each pin sits. Straighten a bent pin with a needle and tweezers. A *recessed* pin has slid out of its housing: release the locking tab, push it forward until it seats, and check the plastic for a crack, or it will walk out again.",
               caution:
-                "Two or more backed-out pins means the plug has been forced too often. The honest repair is a new moulded plug, not a rescue.",
+                "Two or more backed-out pins means the plug has been forced too often. Fit a new moulded plug. Don't try to rescue the old one.",
             },
             {
               title: "Seat it and take the strain off",
@@ -430,7 +430,7 @@ export const displaySymptoms: Symptom[] = [
               name: "Contact cleaner and dielectric grease",
               why: "Cleans the carbon off an arcing pin. The grease slows the corrosion that follows.",
               beforeBuying:
-                "Use a cleaner safe on plastics and switch contacts. Not a carb or brake cleaner - some solvents crack the housing.",
+                "Use a cleaner safe on plastics and switch contacts. Don't use carb or brake cleaner. Some solvents crack the housing.",
               search: "electrical contact cleaner safe on plastics dielectric grease",
               estCostUsd: [8, 20],
             },
@@ -451,12 +451,12 @@ export const displaySymptoms: Symptom[] = [
         costEstUsd: [15, 180],
         animation: "signal-trace",
         explanation:
-          "The display talks to the controller over one or two signal wires, plus power and ground. Those wires are fine until they are bent again and again at one point - over the head tube, behind the stem, or where the cable leaves the frame. Stranded wire breaks from the outside in, so a cable that reads connected when straight goes open the moment you turn the bars. It also fails at joints: a half-seated plug corrodes quietly, and a strap pulled tight flattens the wires until they short. The signal is weak, so nothing blows a fuse. The screen just lies.",
+          "The display talks to the controller over one or two signal wires, plus power and ground. Those wires are fine until they are bent again and again at one point: over the head tube, behind the stem, or where the cable leaves the frame. Stranded wire breaks from the outside in, so a cable that reads connected when straight goes open the moment you turn the bars. It also fails at joints: a half-seated plug corrodes quietly, and a strap pulled tight flattens the wires until they short. The signal is weak, so nothing blows a fuse. The screen just lies.",
         fix: {
           steps: [
             {
               title: "Prove which wire is broken",
-              body: "Set a multimeter to continuity and probe the same-colored wire at both ends, one wire at a time, while someone bends the section between them - or bend it yourself against a frame stop. A reading that buzzes then drops out is the fault, and it tells you where. Check power and ground just as carefully: a ground that comes and goes makes the screen ghost, like a dying display.",
+              body: "Set a multimeter to continuity and probe the same-colored wire at both ends, one wire at a time, while someone bends the section between them. Or bend it yourself against a frame stop. A reading that buzzes then drops out is the fault, and it tells you where. Check power and ground just as carefully: a ground that comes and goes makes the screen ghost, like a dying display.",
             },
             {
               title: "Cut out the damaged section and repair it properly",
@@ -466,12 +466,12 @@ export const displaySymptoms: Symptom[] = [
             },
             {
               title: "Rebuild the loom if it's failed in more than one place",
-              body: "If the cable is worn in several places, or runs inside the frame with the break stuck in a tube, fit an outside cable of the right pin count instead of pulling one through the frame. Add ties that hold the cable - not a cable holding the ties.",
+              body: "If the cable is worn in several places, or runs inside the frame with the break stuck in a tube, fit an outside cable of the right pin count instead of pulling one through the frame. Add ties that hold the cable, so the cable isn't holding the ties.",
             },
             {
               title: "Put switches and lights on the signal side",
               body: "A brake-cutoff switch and a display feed are signals, not motor power. Join them at the plug made for them, never into a phase wire. If the controller has a lighting or accessory output, use it; otherwise a light needs its own fused feed switched from the battery side. Where your model's wiring diagram says something different, the diagram wins.",
-              caution: "Never branch a switch or a light into the three heavy phase leads - they carry motor current, not switched accessory power, and a tap there puts pack current through whatever you connected.",
+              caution: "Never branch a switch or a light into the three heavy phase leads. They carry motor current, not switched accessory power, and a tap there puts pack current through whatever you connected.",
             },
             {
               title: "Check the new branch with the wheel off the ground",
@@ -491,14 +491,14 @@ export const displaySymptoms: Symptom[] = [
               name: "Adhesive-lined heat-shrink and sealed crimp sleeves",
               why: "The only splice covering that stays watertight outdoors.",
               beforeBuying:
-                "Check the shrink diameter against the *insulated* wire, not the bare copper, and buy an assortment - one size always turns out wrong.",
+                "Check the shrink diameter against the *insulated* wire, not the bare copper, and buy an assortment, because one size always turns out wrong.",
               search: "adhesive lined marine heat shrink tubing assorted crimp sealed connectors",
               estCostUsd: [8, 25],
             },
             {
               name: "Multimeter with a continuity buzzer",
               why: "Without one, finding a cable fault is guesswork, and you'll buy parts to find it.",
-              beforeBuying: "It must buzz, not just show resistance - you're listening while you bend a cable.",
+              beforeBuying: "It must buzz as well as show resistance, because you're listening while you bend a cable.",
               search: "digital multimeter continuity auto ranging",
               estCostUsd: [20, 60],
             },
@@ -520,19 +520,19 @@ export const displaySymptoms: Symptom[] = [
         costEstUsd: [10, 130],
         animation: "connector-corrosion",
         explanation:
-          "A display is sealed for rain, not for a pressure washer or a winter in an open garage. Water gets in at three places: the cable grommet, the button membrane, and the lens edge if the unit has been dropped or the glue has lifted. Inside, the LCD connects to the board through a soft conductive strip - a 'zebra' - and corrosion does its quietest work there. No broken circuit is needed: a film of water across a weak signal trace leaks enough current to make segments ghost and the backlight flicker. The real damage comes weeks later, as corrosion creeps along the copper - why a wet ride in November becomes a dead display in February. Condensation that clears indoors is normal; condensation that leaves a residue means a failed seal.",
+          "A display is sealed for rain, not for a pressure washer or a winter in an open garage. Water gets in at three places: the cable grommet, the button membrane, and the lens edge if the unit has been dropped or the glue has lifted. Inside, the LCD connects to the board through a soft conductive strip called a 'zebra', and corrosion can work in there without you seeing it. No broken circuit is needed: a film of water across a weak signal trace leaks enough current to make segments ghost and the backlight flicker. The real damage comes weeks later, as corrosion creeps along the copper. A wet ride in November becomes a dead display in February. Condensation that clears indoors is normal; condensation that leaves a residue means a failed seal.",
         fix: {
           steps: [
             {
               title: "Dry it out fully before you test anything",
-              body: "Unplug it and leave the bike in a warm, dry room for a day - powering a wet board turns a recoverable soak into a burned track. No heat gun, no radiator: the LCD and zebra strip are damaged above about 60°C. Open the case only if it's meant to open; snap-fit and potted units can't be opened without ruining the lens seal. Inside, clean the board with 90%+ isopropyl and a soft brush, working on the connector and the zebra area, then let it air-dry.",
+              body: "Unplug it and leave the bike in a warm, dry room for a day. Powering a wet board turns a recoverable soak into a burned track. No heat gun, no radiator: the LCD and zebra strip are damaged above about 60°C. Open the case only if it's meant to open; snap-fit and potted units can't be opened without ruining the lens seal. Inside, clean the board with 90%+ isopropyl and a soft brush, working on the connector and the zebra area, then let it air-dry.",
             },
             {
               title: "Re-seal the entry points",
               body: "Run neutral-cure silicone round the cable entry and lens edge, or wrap the joint with self-amalgamating tape. Then route the cable so it loops *below* the connector: water runs down a cable, and a drip loop takes it to the ground, not into the housing.",
             },
             {
-              title: "Decide honestly whether the unit is worth keeping",
+              title: "Decide whether the unit is worth keeping",
               body: "Corrosion that has lifted a track or eaten a connector's plating will come back. On a sealed unit, replacing it with the same model is usually cheapest. On one that opens, cleaning and resealing often buys another two seasons.",
             },
           ],
@@ -547,7 +547,7 @@ export const displaySymptoms: Symptom[] = [
             },
             {
               name: "Neutral-cure silicone sealant or self-amalgamating tape",
-              why: "Restores the seal where the cable enters - where most displays let water in.",
+              why: "Restores the seal where the cable enters, which is where most displays let water in.",
               beforeBuying:
                 "Acetoxy (vinegar-smelling) silicone corrodes electronics. Use neutral-cure, or tape if you want the job reversible.",
               search: "neutral cure electronics silicone sealant self amalgamating tape",
@@ -578,22 +578,22 @@ export const displaySymptoms: Symptom[] = [
         costEstUsd: [25, 620],
         animation: "voltage-sag",
         explanation:
-          "The controller makes its low-voltage supply from the battery, and the display runs off it. Voltage looks fine at rest and collapses when current flows: cells that read 48 V parked may give only 41 V on a 20 A climb. How far they fall depends on internal resistance, which rises with age, cold and one weak group. The controller's low-voltage cut-off sits close to where the electronics misbehave, so the screen blinks or restarts just before assist would cut out. A loose or corroded main battery contact does the same, by adding resistance in the path. That's why the display gets blamed first.",
+          "The controller makes its low-voltage supply from the battery, and the display runs off it. Voltage looks fine at rest and collapses when current flows: cells that read 48 V parked may give only 41 V on a 20 A climb. How far they fall depends on internal resistance, which rises with age, cold and one weak group. The controller's low-voltage cut-off sits close to where the electronics misbehave, so the screen blinks or restarts just before assist would cut out. A loose or corroded main battery contact does the same, by adding resistance in the path. So the display gets blamed first.",
         fix: {
           steps: [
             {
               title: "Correlate, then measure",
-              body: "Ride the same climb at half charge with a multimeter clipped to the battery connector, leads secured so you're not holding them. Note the lowest voltage at the moment of the flicker. More than about 0.25 V of sag per cell that recovers at rest means high internal resistance. A sag that only shows near empty is normal - it just happens lower than your electronics like.",
+              body: "Ride the same climb at half charge with a multimeter clipped to the battery connector, leads secured so you're not holding them. Note the lowest voltage at the moment of the flicker. More than about 0.25 V of sag per cell that recovers at rest means high internal resistance. A sag that only shows near empty is normal. It just happens lower than your electronics like.",
               caution:
                 "Use insulated leads and one hand. Never do this on a battery that's hot, swollen or hissing. Nothing here needs the battery opened.",
             },
             {
               title: "Check the cheap series resistances, then borrow a pack",
-              body: "Check the main battery contacts, the discharge plug, and any added switch or fuse holder. A contact that's discolored or warm after a ride loses volts under load, exactly like a sagging cell, and costs nothing to clean or replace. Then borrow a good battery of the right rating and ride the same hill. If the screen behaves, the fault is the battery - proved for free. More new batteries come back for skipping this step than for any other.",
+              body: "Check the main battery contacts, the discharge plug, and any added switch or fuse holder. A contact that's discolored or warm after a ride loses volts under load, exactly like a sagging cell, and costs nothing to clean or replace. Then borrow a good battery of the right rating and ride the same hill. If the screen behaves, the fault is the battery, and it cost you nothing to find out. More new batteries come back for skipping this step than for any other.",
             },
             {
               title: "Reduce the load while you decide",
-              body: "A lower assist level, a lower gear on climbs and mild weather all cut the current, and can make the fault disappear. That's not a repair, but it keeps you riding safely while you arrange one.",
+              body: "A lower assist level, a lower gear on climbs and mild weather all cut the current, and can make the fault disappear. It isn't a repair, but it keeps you riding safely while you arrange one.",
             },
           ],
           parts: [
@@ -601,14 +601,14 @@ export const displaySymptoms: Symptom[] = [
               name: "Second or replacement pack of the same voltage and connector",
               why: "The sure fix once sag is confirmed and the battery is old or has a weak group.",
               beforeBuying:
-                "Match voltage, connector, physical fit and - most important - the BMS continuous and peak current against what your controller draws. A battery that's too small sags *sooner* than the tired one it replaces. Check your charger suits the new battery's chemistry and full-charge voltage.",
+                "Match voltage, connector, physical fit and, most important, the BMS continuous and peak current against what your controller draws. A battery that's too small sags *sooner* than the tired one it replaces. Check your charger suits the new battery's chemistry and full-charge voltage.",
               search: "ebike replacement battery same voltage connector high discharge",
               estCostUsd: [220, 620],
             },
             {
               name: "Multimeter with pinned test leads",
               why: "Turns 'my display is broken' into a measurement in about four minutes.",
-              beforeBuying: "Look for hook or clamp leads - you can't safely hold probes while riding.",
+              beforeBuying: "Look for hook or clamp leads, because you can't safely hold probes while riding.",
               search: "multimeter insulated test leads alligator clamp set",
               estCostUsd: [20, 55],
             },
@@ -630,7 +630,7 @@ export const displaySymptoms: Symptom[] = [
         costEstUsd: [0, 260],
         animation: "signal-trace",
         explanation:
-          "Bafang controllers and displays use Bafang's own signaling, and even within that range C-series and D-series units don't swap freely. Kits sold as VF, KLYUE and similar use a different data format and voltage thresholds on a plug that looks the same. Other kits expect their own protocol, and some cheap systems send no data at all - they read a voltage level or a string of pulses. All of them want 5 V, ground and a 'data' pin, so a mismatched pair can look correctly wired and even light the backlight, while never agreeing on what a byte means. Pin adaptors only re-map power and ground. They can't translate a protocol.",
+          "Bafang controllers and displays use Bafang's own signaling, and even within that range C-series and D-series units don't swap freely. Kits sold as VF, KLYUE and similar use a different data format and voltage thresholds on a plug that looks the same. Other kits expect their own protocol, and some cheap systems send no data at all. They read a voltage level or a string of pulses. All of them want 5 V, ground and a 'data' pin, so a mismatched pair can look correctly wired and even light the backlight, while never agreeing on what a byte means. Pin adaptors only re-map power and ground. They can't translate a protocol.",
         fix: {
           steps: [
             {
@@ -639,7 +639,7 @@ export const displaySymptoms: Symptom[] = [
             },
             {
               title: "Check compatibility with the maker, in writing",
-              body: "Ask the seller to confirm in writing that the two exact model numbers work together - not the product page headline. Protocol versions change between production runs, and the seller's notes are the only current source.",
+              body: "Ask the seller to confirm in writing that the two exact model numbers work together. Don't rely on the product page headline. Protocol versions change between production runs, and the seller's notes are the only current source.",
             },
             {
               title: "Configure the pair after fitting",
@@ -659,7 +659,7 @@ export const displaySymptoms: Symptom[] = [
               name: "Correctly paired display, sold by model number",
               why: "The only reliable fix when the pair really can't be made to talk.",
               beforeBuying:
-                "Do not buy a 'universal 8-pin' display - universal means the plug fits. Before ordering, confirm the protocol, wheel size range, cadence sensor type and pulse count, brake cutoff plugs, throttle type and voltage range.",
+                "Do not buy a 'universal 8-pin' display. Universal only means the plug fits. Before ordering, confirm the protocol, wheel size range, cadence sensor type and pulse count, brake cutoff plugs, throttle type and voltage range.",
               search: "ebike display protocol compatible specific controller model number",
               estCostUsd: [45, 180],
             },
@@ -680,7 +680,7 @@ export const displaySymptoms: Symptom[] = [
         costEstUsd: [45, 220],
         animation: "display-mock",
         explanation:
-          "There's little inside a display to go wrong: a voltage regulator, an LCD driver, a conductive strip pressed between glass and board, and a rubber keypad. A drop breaks the strip's pressure contact, showing as missing segments that return when you squeeze the case. Keypad membranes wear through, and a stuck button - the up-assist key - looks like an assist fault. The impostor that costs money is the controller's 5 V supply: if that regulator has died, every display you fit stays blank and the good original sits in a drawer. A real display failure is a diagnosis of exclusion. Rule out the connector, the cable, the supply and the protocol, and only then the display.",
+          "There's little inside a display to go wrong: a voltage regulator, an LCD driver, a conductive strip pressed between glass and board, and a rubber keypad. A drop breaks the strip's pressure contact, showing as missing segments that return when you squeeze the case. Keypad membranes wear through, and a stuck up-assist button looks like an assist fault. The impostor that costs money is the controller's 5 V supply: if that regulator has died, every display you fit stays blank and the good original sits in a drawer. A real display failure is a diagnosis of exclusion. Rule out the connector, the cable, the supply and the protocol, and only then the display.",
         fix: {
           steps: [
             {
@@ -689,7 +689,7 @@ export const displaySymptoms: Symptom[] = [
             },
             {
               title: "Exercise the buttons and the glass",
-              body: "Press every key and watch for a response. A stuck or dead key is a keypad failure, repairable on some units. If gentle pressure near the lens brings missing segments back, the strip contact has lifted - usually a new display, sometimes a reseat.",
+              body: "Press every key and watch for a response. A stuck or dead key is a keypad failure, repairable on some units. If gentle pressure near the lens brings missing segments back, the strip contact has lifted. That usually means a new display, sometimes a reseat.",
             },
             {
               title: "Swap to prove it",
@@ -699,7 +699,7 @@ export const displaySymptoms: Symptom[] = [
           parts: [
             {
               name: "Identical replacement display model",
-              why: "Same protocol, same plug, same settings - fit it and forget it.",
+              why: "Same protocol, same plug, same settings. Fit it and forget it.",
               beforeBuying:
                 "Match the model number and, where marked, the firmware generation. 'Fits the same bike' listings often ship a different protocol version, and you'll pay return postage on a part that was never going to talk to your controller.",
               search: "ebike LCD display exact model number replacement",
@@ -715,7 +715,7 @@ export const displaySymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If the display is dead *and* there's no power at the controller's display connector, you're inside a controller. That's a repair-or-replace job with the battery still connected nearby, and it belongs with someone who does it regularly.",
+          "If the display is dead *and* there's no power at the controller's display connector, you're inside a controller. Repair or replace, the battery is still connected nearby, so leave it to someone who does it regularly.",
       },
       {
         id: "peripheral-code",
@@ -729,12 +729,12 @@ export const displaySymptoms: Symptom[] = [
         costEstUsd: [10, 120],
         animation: "signal-trace",
         explanation:
-          "The controller decides whether to assist from several inputs: throttle voltage, brake cutoff, cadence or torque pulses, motor position (Hall) signals, battery voltage and its own temperature. If one stops making sense, it sets a fault and the display shows it. Two deserve real respect. A throttle whose voltage has drifted reads as 'not at zero', so the controller locks out assist rather than risk a motor running with no input - a safety decision, not a screen fault. A brake cutoff whose magnet has moved, or whose wire has rubbed through, tells it you're braking all the time, so assist never comes on. Both are cheap, and easy to prove: unplug the suspect and test again.",
+          "The controller decides whether to assist from several inputs: throttle voltage, brake cutoff, cadence or torque pulses, motor position (Hall) signals, battery voltage and its own temperature. If one stops making sense, it sets a fault and the display shows it. Two deserve real respect. A throttle whose voltage has drifted reads as 'not at zero', so the controller locks out assist to avoid running the motor with no input. It's a safety decision, and the screen is fine. A brake cutoff whose magnet has moved, or whose wire has rubbed through, tells it you're braking all the time, so assist never comes on. Both are cheap, and easy to prove: unplug the suspect and test again.",
         fix: {
           steps: [
             {
               title: "Isolate by disconnection",
-              body: "Switch off, unplug the throttle, switch on, and test the bike on pedal assist alone - parked, wheels on the ground. Repeat with each brake cutoff unplugged, then the cadence sensor, plugging each one back in before you touch the next. Whichever unplugging changes the code holds your fault. Do not ride with a cutoff unplugged - this is a test, not a repair.",
+              body: "Switch off, unplug the throttle, switch on, and test the bike on pedal assist alone, parked with the wheels on the ground. Repeat with each brake cutoff unplugged, then the cadence sensor, plugging each one back in before you touch the next. Whichever unplugging changes the code holds your fault. Do not ride with a cutoff unplugged. This is only a test.",
               caution:
                 "Never bypass a brake cutoff or a throttle and ride. Both are safety locks, and a motor that assists while you brake is a crash waiting for a corner.",
             },
@@ -752,7 +752,7 @@ export const displaySymptoms: Symptom[] = [
               name: "Replacement twist throttle for your protocol",
               why: "The usual fix for a throttle-range code, and a part that wears on a hard-used bike.",
               beforeBuying:
-                "Confirm the pin count *and* the output type - linear Hall or potentiometer - and whether your controller expects 5 V or 3.3 V. A throttle that reads high at rest will drive the motor without you touching it, so test the rest voltage before riding.",
+                "Confirm the pin count *and* the output type (linear Hall or potentiometer), and whether your controller expects 5 V or 3.3 V. A throttle that reads high at rest will drive the motor without you touching it, so test the rest voltage before riding.",
               search: "ebike twist throttle 5V hall replacement connector",
               estCostUsd: [12, 40],
             },
@@ -775,7 +775,7 @@ export const displaySymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If a code survives with every sensor unplugged one at a time, the fault is inside the controller - a power rail, a MOSFET driver or the firmware. Get the exact model before buying anything, and take it to someone who tests controllers rather than swapping them.",
+          "If a code survives with every sensor unplugged one at a time, the fault is inside the controller: a power rail, a MOSFET driver or the firmware. Get the exact model before buying anything, and take it to someone who tests controllers instead of swapping them.",
         relatedSymptoms: ["range-collapse"],
       },
     ],
