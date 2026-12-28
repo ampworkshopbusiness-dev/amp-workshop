@@ -98,6 +98,8 @@ export const copy = {
       ledeBefore: "I'm a student with a motorcycle and a toolbag, and I fix e-bikes at your door within",
       ledeAfter: ". You get the price before I start.",
       ask: "What's it doing?",
+      tip: "Tap a number on the bike, or type it.",
+      close: "Close",
       diagnose: "Find the fault, free",
       book: "Book a visit",
     },

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categories, site } from "../data";
 import { copy } from "../data/copy";
@@ -6,9 +6,11 @@ import { suggestFaults, readSentence } from "../engine/nlMatch";
 import { shopAsk } from "../engine/intent";
 import { Diorama } from "../components/diorama/Diorama";
 import { EMoto3D } from "../components/labs/EMoto3D";
+import { HOME } from "../components/labs/garage";
 import { AmbientReviews } from "../components/money/AmbientReviews";
 import { CoveragePanel } from "../components/ui/CoveragePanel";
 import { SuggestForm } from "../components/ui/SuggestForm";
+import { BikeSpots, SPOTS, SymptomItem, areaGroups } from "../components/ui/SymptomList";
 import { VerifiedModels } from "../components/ui/VerifiedModels";
 import { useSavedBuild } from "../lib/savedBuild";
 import { usePrefs } from "../lib/usePrefs";
@@ -161,6 +163,10 @@ export function Home() {
 const HUES = ["blue", "violet", "pink", "green"];
 const hue = (name: string) => ({ "--hue": `var(--n-${name})` }) as CSSProperties;
 
+/** Turned toward an area without closing in, so the bike stays clear of the words and every number stays in reach. */
+const LOOKS = Object.fromEntries(Object.entries(SPOTS).map(([id, { view }]) => [id, { ...HOME, yaw: view.yaw, pitch: view.pitch }]));
+const lookAt = (area: string | null) => (area ? LOOKS[area] : null);
+
 /** The bike, the headline, and a box that starts guessing while you type. */
 function Hero() {
   const c = copy.home;
@@ -177,42 +183,68 @@ function Hero() {
   }, []);
   const shop = useMemo(() => shopAsk(text), [text]);
   const read = useMemo(() => (text.trim() ? readSentence(shop ? shop.rest : text, site.brands) : null), [text, shop]);
-  const guesses = useMemo(() => (read ? suggestFaults(read, 3) : []), [read]);
+  const guesses = useMemo(() => {
+    if (!read) return [];
+    const all = suggestFaults(read, 30);
+    return read.paths.slice(0, 3).flatMap((p) => all.find((g) => g.symptom.id === p.symptom.id) ?? []);
+  }, [read]);
+  /* Tapping the box puts the numbers on the bike. A number, or what is typed, picks the area. */
+  const [asking, setAsking] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const answers = useRef<HTMLDivElement>(null);
+  const area = asking ? (picked ?? guesses[0]?.symptom.categoryId ?? null) : null;
+  const rows = picked
+    ? (areaGroups.find((g) => g.cat.id === picked)?.guides ?? []).map(({ s }) => ({ s, cause: undefined, note: undefined }))
+    : guesses.map((g) => ({ s: g.symptom, cause: g.cause, note: g.weak ? copy.diagnose.guess.weakLabel : `${Math.round(g.chance * 100)}%` }));
+  const shown = openId ?? rows[0]?.s.id;
+  const pick = (id: string | null) => {
+    setPicked(id);
+    setOpenId(null);
+    setText("");
+    /* On a phone the answer lands under the bike, so it is brought into view. */
+    if (id) requestAnimationFrame(() => answers.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  };
   /* With no match yet the words travel along, so nobody types their problem twice. */
-  const ask = !shop && !read?.danger && guesses[0] ? `/diagnose?s=${guesses[0].symptom.id}` : text.trim() ? `/diagnose?q=${encodeURIComponent(text.trim())}` : "/diagnose";
+  const ask = picked && rows[0] ? `/diagnose?s=${shown || rows[0].s.id}` : !shop && !read?.danger && guesses[0] ? `/diagnose?s=${guesses[0].symptom.id}` : text.trim() ? `/diagnose?q=${encodeURIComponent(text.trim())}` : "/diagnose";
   return (
-    <section className="home-hero">
-      <div className="home-stage">{bike ? <EMoto3D room scrollsPast quality={prefs.quality} choices={choices} label={copy.labs.build.panel.rigLabel} /> : null}</div>
+    <section className="home-hero" data-asking={asking ? (rows.length ? "answers" : "open") : undefined}>
+      <div className="home-stage">{bike ? <EMoto3D room scrollsPast quality={prefs.quality} choices={choices} label={asking ? copy.library.bikeLabel : copy.labs.build.panel.rigLabel} view={lookAt(area)}>{asking ? <BikeSpots area={area} onPick={pick} /> : null}</EMoto3D> : null}</div>
       <div className="home-words">
         <h1>{c.hero.title}</h1>
-        <p>
+        <p className="home-lede">
           {c.hero.ledeBefore} {s.radiusMiles} {c.ledeMiddle} {s.from}
           {c.hero.ledeAfter}
         </p>
         <div className="home-ask neon">
-          <label htmlFor="home-symptom">{c.hero.ask}</label>
-          <input id="home-symptom" className="field" type="text" value={text} autoComplete="off" placeholder={c.signPlaceholder} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") navigate(ask); }} />
+          <div className="home-ask-top">
+            <label htmlFor="home-symptom">{c.hero.ask}</label>
+            {asking ? (
+              <button type="button" onClick={() => { pick(null); setAsking(false); }}>
+                {c.hero.close}
+              </button>
+            ) : null}
+          </div>
+          {asking ? <p className="home-tip">{c.hero.tip}</p> : null}
+          <input id="home-symptom" className="field" type="text" value={text} autoComplete="off" placeholder={c.signPlaceholder} onFocus={() => setAsking(true)} onChange={(e) => { setText(e.target.value); setPicked(null); setOpenId(null); }} onKeyDown={(e) => { if (e.key === "Enter") navigate(ask); }} />
+          {asking ? (
+            <div className="symp-areas" role="group" aria-label={copy.library.areasLabel}>
+              {areaGroups.map(({ cat }) => (
+                <button key={cat.id} type="button" aria-pressed={cat.id === area} onClick={() => pick(cat.id === picked ? null : cat.id)}>
+                  {copy.library.areas[cat.id]}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {read?.urgent ? <p className="home-urgent">{read.danger ? `${copy.diagnose.danger[read.danger].title}. ${copy.diagnose.danger[read.danger].body}` : copy.diagnose.guess.urgentTitle}</p> : null}
           {shop ? (
             <p className="home-shop">
               <Link to={ask}>{copy.diagnose.shop[shop.topic].title}</Link>
             </p>
           ) : null}
-          <div aria-live="polite">
-            {guesses.length ? (
-              <ol>
-                {guesses.map((g) => (
-                  <li key={g.cause.id}>
-                    <Link to={`/diagnose?s=${g.symptom.id}`}>
-                      <b>
-                        {g.cause.name}
-                        <small>{g.symptom.title}</small>
-                      </b>
-                      <span>{g.weak ? copy.diagnose.guess.weakLabel : `${Math.round(g.chance * 100)}%`}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ol>
+          <div className="home-answers" ref={answers} aria-live="polite">
+            {rows.length ? (
+              rows.map((r) => <SymptomItem key={r.s.id} s={r.s} cause={r.cause} note={r.note} open={shown === r.s.id} onToggle={() => setOpenId(shown === r.s.id ? "" : r.s.id)} />)
             ) : text.trim().length > 3 && !shop && !read?.urgent ? (
               <p>{c.emptySuspects}</p>
             ) : null}

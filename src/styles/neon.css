@@ -315,3 +315,5 @@ html body .awsh-main .door-text .door-sky.is-wet { color: #7fd0ff; }
 .sv-towns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 0 28px; margin: 14px 0 20px; }
 .sv-towns div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .sv-towns dd { margin: 0; font-weight: 700; }
+/* Open answers must not fade out at the bottom edge. */
+.home-hero[data-asking] { mask: none; padding-block: 24px; }
