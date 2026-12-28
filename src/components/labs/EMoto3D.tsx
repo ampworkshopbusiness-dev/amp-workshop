@@ -99,7 +99,7 @@ export interface EMoto3DProps {
   scrollsPast?: boolean;
   /** A camera position to hold. Wins over `highlight`. */
   view?: Shot | null;
-  /** Markers over the bike: any child with `data-at="x,y,z"` follows that point. */
+  /** Markers over the bike: any child with `data-at="x,y,z"` follows that point. Add `data-wheel` to one on a wheel. */
   children?: ReactNode;
   /** Called when a piece is double-tapped or held, with the setting that changes it. */
   onSpot?: (spot: BikeSpot) => void;
@@ -114,6 +114,10 @@ export interface EMoto3DProps {
 const garageCopy = copy.labs.build.panel.garage;
 /** Tools and parts are heard one by one, from the garage itself. */
 const STEP_SOUND = { loosen: null, remove: null, scan: "servo", fit: null, lock: null } as const;
+
+/** Wheel speed in radians a second. Left alone the wheels roll at 10 mph (4.47 m/s on a 0.3175 m wheel), and full throttle doubles it. */
+const IDLE_SPIN = 14.1;
+const FULL_SPIN = 28;
 
 const PART_KEYS: EMotoPart[] = ["battery", "motor", "controller", "frame", "suspension", "wheels"];
 
@@ -348,8 +352,8 @@ function mount(
   let hoverPart: Highlight = null;
   let choicesNow = resolveBikeParts(initial.choices).choices;
   let spinTarget = clamp(initial.spin, 0, 100);
-  let spinCur = spinTarget / 100;
-  let wheelAngle = -spinCur * 0.6;
+  let spinCur = 0;
+  let wheelAngle = -(spinTarget / 100) * 0.6;
   let yaw = HOME.yaw;
   let pitch = HOME.pitch;
   let visible = true;
@@ -521,6 +525,8 @@ function mount(
     for (const el of stage.querySelectorAll<HTMLElement>("[data-at]")) {
       const [x, y, z] = (el.dataset.at ?? "").split(",").map(Number);
       spot.set(...framePoint([x, y, z]));
+      /* The body sinks on its suspension and takes its markers along. The wheels stay on the ground. */
+      if (el.dataset.wheel === undefined) spot.applyEuler(bike.rotation).add(bike.position);
       const far = spot.distanceTo(camera.position) - target.distanceTo(camera.position);
       spot.project(camera);
       el.style.transform = `translate(${((spot.x + 1) / 2) * stage.clientWidth}px, ${((1 - spot.y) / 2) * stage.clientHeight}px)`;
@@ -586,8 +592,8 @@ function mount(
     if (!visible || document.hidden) return;
     if (prefersStill()) {
       still = true;
-      spinCur = spinTarget / 100;
-      wheelAngle = -spinCur * 0.6;
+      spinCur = 0;
+      wheelAngle = -(spinTarget / 100) * 0.6;
         paint();
       return;
     }
@@ -595,19 +601,19 @@ function mount(
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016;
     last = t;
     /* The wheels stand still while a part is off. */
-    const want = swapping ? 0 : (spinTarget / 100) * (1 - Math.max(grip.f, grip.r) * 0.96);
+    const want = swapping ? 0 : (IDLE_SPIN + (spinTarget / 100) * (FULL_SPIN - IDLE_SPIN)) * (1 - Math.max(grip.f, grip.r) * 0.96);
     /* Eased acceleration: the wheels take a moment to pick up and to coast down. */
     spinCur += (want - spinCur) * Math.min(1, dt * (grip.f + grip.r > 0.3 ? 7 : 2.8));
     stepBrakes(dt);
     stepGlow(dt);
-    wheelAngle -= spinCur * dt * 15;
+    wheelAngle -= spinCur * dt;
     const step = garage.busy() ? garage.step(dt, camera) : null;
     if (garage.traded()) adopt();
     if (swapping && step === null) finishSwap();
     const load = press ?? (tapLeft > 0 ? { front: 1, rear: 1 } : { front: 0, rear: 0 });
     tapLeft -= dt;
     /* Braking with the wheels turning pushes the nose down. */
-    if (grip.f > 0.3 && spinCur > 0.08) load.front = Math.max(load.front, 0.45);
+    if (grip.f > 0.3 && spinCur > 1.2) load.front = Math.max(load.front, 0.45);
     if (press || tapLeft > 0 || load.front > 0 || fork.x + shock.x + Math.abs(fork.v) + Math.abs(shock.v) > 0.002) {
       const feel = suspensionFeel(choicesNow);
       fork = stepShock(fork, load.front, 0, feel, dt);
