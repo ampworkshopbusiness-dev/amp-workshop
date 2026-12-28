@@ -182,6 +182,7 @@ import type { Genre } from "./score";
 import { hasWebGL } from "../lib/webgl";
 import { LoadingScreen } from "./LoadingScreen";
 import { createLampShadows } from "./lampShadows";
+import { steadyMaterials } from "./steady";
 import { AFTER_DARK, createSunlight } from "./sunlight";
 import { createGlare } from "./glare";
 import { createClouds } from "./clouds";
@@ -3351,6 +3352,7 @@ function Ride({
       let faultAt = -9e9;
       /** While the opening picture is still up. */
       let opening = false;
+      let unsteady: (() => void) | undefined;
       const onTime = createPacer();
       /** One step lighter, the least missed first: corner shade, a softer picture, shadows, and the effects near the end. */
       const ease = () => {
@@ -5149,6 +5151,7 @@ function Ride({
           const mesh = obj as Mesh;
           if (mesh.geometry) mesh.geometry.dispose?.();
         });
+        unsteady?.();
         renderer.dispose();
         try {
           renderer.forceContextLoss();
@@ -5177,6 +5180,7 @@ function Ride({
         applySky(sandboxRef.current.time === "day", rainRef.current);
         sunlight.look();
         fine.scan(moves);
+        unsteady = steadyMaterials(T, scene);
         await within(renderer.compileAsync(scene, camera), 10000);
         fine.trim(camera.position);
         for (let i = 0; i < 3 && !disposed; i++) {

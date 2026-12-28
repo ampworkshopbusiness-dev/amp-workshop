@@ -32,6 +32,17 @@ function bake(T: Three, mesh: THREE.Mesh): THREE.BufferGeometry {
   return out;
 }
 
+/** The model from its gzipped copy, about half the download. Null when there is none, as in `npm run dev`, or the browser cannot unpack it. */
+async function unpacked(url: string): Promise<ArrayBuffer | null> {
+  try {
+    const res = await fetch(url.replace(/\.glb$/, ".bin"));
+    if (!res.ok || !res.body) return null;
+    return await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  } catch {
+    return null;
+  }
+}
+
 /** Load a model's named parts. Null on any failure, so callers keep their simple drawing. */
 export function loadGlbParts(url: string): Promise<GlbParts | null> {
   if (typeof window === "undefined") return Promise.resolve(null);
@@ -43,7 +54,9 @@ export function loadGlbParts(url: string): Promise<GlbParts | null> {
           import("three") as Promise<Three>,
           import("three/examples/jsm/loaders/GLTFLoader.js"),
         ]);
-        const { scene } = await new GLTFLoader().loadAsync(url);
+        const loader = new GLTFLoader();
+        const small = await unpacked(url);
+        const { scene } = small ? await loader.parseAsync(small, "") : await loader.loadAsync(url);
         scene.updateMatrixWorld(true);
         const parts: GlbParts = {};
         scene.traverse((o) => {
