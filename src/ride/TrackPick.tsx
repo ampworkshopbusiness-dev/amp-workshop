@@ -5,8 +5,8 @@ import { bestLap, clockOf } from "./course/best";
 import { useStep } from "./dialog";
 import { STARS, type RideMap } from "./MapPicker";
 import { levelBest } from "./mountain/best";
-import { LEVELS, spanOf, type LevelId } from "./mountain/layout";
-import { TRACE_BOX, traceOf } from "./mountain/trace";
+import { LEVELS, VIEWS, spanOf, type RoadPick } from "./mountain/layout";
+import { TRACE_BOX, dotOf, traceOf } from "./mountain/trace";
 import "../styles/track-pick.css";
 
 const c = copy.labs.ride;
@@ -28,7 +28,7 @@ export function Stars({ n }: { n: number }) {
 }
 
 /** Which race track, or which part of the mountain road, before any of it loads. */
-export function TrackPick({ map, onPick, onBack }: { map: RideMap; onPick: (map: RideMap, level?: LevelId) => void; onBack: () => void }) {
+export function TrackPick({ map, onPick, onBack }: { map: RideMap; onPick: (map: RideMap, level?: RoadPick) => void; onBack: () => void }) {
   const card = useRef<HTMLDivElement | null>(null);
   useStep(card, onBack);
   const climb = map === "mountain";
@@ -38,15 +38,17 @@ export function TrackPick({ map, onPick, onBack }: { map: RideMap; onPick: (map:
         <h2>{climb ? w.road : w.track}</h2>
         <ul>
           {climb
-            ? LEVELS.map((id) => {
-                const [a, b] = spanOf(id);
-                const best = levelBest(id);
+            ? [...LEVELS, "free" as const].map((id) => {
+                const line = id === "free" ? "full" : id;
+                const [a, b] = spanOf(line);
+                const best = id === "free" ? null : levelBest(id);
                 return (
                   <li key={id}>
                     <button type="button" onClick={() => onPick("mountain", id)}>
                       <svg viewBox={TRACE_BOX} aria-hidden="true">
                         <polyline points={traceOf("full")} />
-                        <polyline points={traceOf(id)} data-on />
+                        <polyline points={traceOf(line)} data-on />
+                        {id === "free" ? VIEWS.map(([s]) => <circle key={s} cx={dotOf(s)[0]} cy={dotOf(s)[1]} r="7" />) : null}
                       </svg>
                       <b>{c.mountain.levels[id].replace(/, .*/, "")}</b>
                       <span>
@@ -54,7 +56,7 @@ export function TrackPick({ map, onPick, onBack }: { map: RideMap; onPick: (map:
                         {w.miles}
                       </span>
                       <span>{w.levels[id]}</span>
-                      {best.pct ? (
+                      {best?.pct ? (
                         <em>
                           {w.best}
                           {Math.floor(best.pct)}%

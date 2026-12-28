@@ -36,6 +36,43 @@ for (let s = 20; s < map.length - 40; s += 1) {
   if (map.collides(p.x, p.z)) fail(`something solid in the lane at ${s}`);
 }
 
+/* Viewpoints: room to ride in, level with the road, a wall the bike cannot pass, and nothing in the view. */
+for (const [n, l] of map.lots.entries()) {
+  let open = 0;
+  const reach = M.HALF_WIDTH + M.SHOULDER + M.LOT.deep;
+  for (let u = -M.LOT.half + 2; u <= M.LOT.half - 2; u += 2)
+    for (let d = 2; d < reach - 1.2; d += 1) {
+      const p = map.pointAt(l.s + u, l.side * d);
+      if (map.surfaceAt(p.x, p.z) !== "road") fail(`viewpoint ${n} is not paved at ${u}, ${d}`);
+      if (map.collides(p.x, p.z, 0.3)) fail(`viewpoint ${n} is blocked at ${u}, ${d}`);
+      if (Math.abs(map.heightAt(p.x, p.z) - map.levelAt(l.s + u)) > 0.45) fail(`viewpoint ${n} is not level at ${u}, ${d}`);
+      if (map.standing(p.x, p.z).some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 1.5)) fail(`a tree stands in viewpoint ${n}`);
+      open++;
+    }
+  for (let u = -M.LOT.half - 6; u <= M.LOT.half + 6; u += 1) {
+    let stopped = false;
+    for (let d = 2; d < reach + 3; d += 0.2) {
+      const p = map.pointAt(l.s + u, l.side * d);
+      stopped ||= map.collides(p.x, p.z, 0.3);
+    }
+    if (!stopped) fail(`the wall of viewpoint ${n} has a hole at ${u}`);
+  }
+  /* Straight out from the wall, a rider's eyes meet no tree and no hill for 400 m. */
+  const yaw = map.yawAt(l.s);
+  for (const a of [-0.35, 0, 0.35])
+    for (let r = 6; r < 400; r += 6) {
+      const [x, z] = [l.x + Math.cos(yaw + a) * l.side * r, l.z + Math.sin(yaw + a) * l.side * r];
+      if (map.hill(x, z) > l.y + 1.2) fail(`a hill hides the view at viewpoint ${n}, ${r} m out`);
+      if (r < 100 && map.standing(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < 4 && t.y + t.k * (t.kind === "redwood" ? 32 : 9) > l.y + 1.6)) fail(`a tree hides the view at viewpoint ${n}, ${r} m out`);
+    }
+  for (const to of [String(n), "start", "end"]) {
+    const p = M.roamSpot(map, to);
+    if (map.outOfBounds(p.x, p.z) || map.collides(p.x, p.z, 0.5) || map.surfaceAt(p.x, p.z) !== "road") fail(`free roam starts somewhere bad: ${to}`);
+  }
+  if (!open) fail(`viewpoint ${n} is missing`);
+}
+console.log(`viewpoints: ${map.lots.length}, ${map.lots.map((l) => `${Math.round(map.feetAt(l.s))} ft`).join(", ")}`);
+
 /* Off the pavement in a lean: held it falls, let go it comes back up, upright nothing happens. */
 {
   const go = (lean: number, holdFor: number, hold: number, back = 99) => {

@@ -7,10 +7,13 @@ html body .tpick li button:focus-visible { outline: 3px solid #fff; outline-offs
 .tpick li svg { aspect-ratio: 316 / 240; background: #0f2219; }
 .tpick li polyline { fill: none; stroke: #4c6a5b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .tpick li polyline[data-on] { stroke: #ffd24a; stroke-width: 6; }
+.tpick li circle { fill: #5fd4ff; stroke: #0f2219; stroke-width: 2; }
 .tpick li b { color: #fff; font-size: calc(20px * var(--text-scale, 1)); line-height: 1.2; }
 .tpick li em { color: #8fe0ff; font-style: normal; font-weight: 650; }
 .tpick-stars { color: #ffd24a; letter-spacing: 0.1em; }
 .tpick-stars i { color: rgb(255 255 255 / 0.26); font-style: normal; }
+/* Six choices make two even rows. */
+@media (min-width: 621px) { .tpick ul:has(li:nth-child(6)) { grid-template-columns: repeat(3, 1fr); max-width: 860px; margin-inline: auto; } }
 /* On a phone each choice is a row, so all of them fit without much scrolling. */
 @media (max-width: 620px) {
   .tpick ul { grid-template-columns: 1fr; gap: 10px; }

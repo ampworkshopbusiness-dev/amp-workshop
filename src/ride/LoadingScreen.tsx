@@ -45,7 +45,7 @@ export const warmStill = (map: RideMap) => {
  * everything on building the game behind it. It goes the moment the first frame is up. `stage` counts the parts
  * that have really finished loading.
  */
-export function LoadingScreen({ map, stage, ready }: { map: RideMap; stage: number; ready: boolean }) {
+export function LoadingScreen({ map, stage, ready, body }: { map: RideMap; stage: number; ready: boolean; body?: string }) {
   const [gone, setGone] = useState(false);
   /* A phone held upright is asked to turn. The picture stays until it does, or until the rider says no. */
   const [upright, setUpright] = useState(() => !testing() && !stayed() && isUpright());
@@ -64,7 +64,7 @@ export function LoadingScreen({ map, stage, ready }: { map: RideMap; stage: numb
       <img src={STILL[map]} alt="" width={1600} height={900} fetchPriority="high" />
       <div className="ride-open-text">
         <strong>{c[map].title}</strong>
-        <p>{c[map].body}</p>
+        <p>{body ?? c[map].body}</p>
         <span className="ride-open-bar" aria-hidden="true">
           <i style={{ transform: `scaleX(${(done + 0.35) / (c.steps.length + 0.35)})` }} />
         </span>
