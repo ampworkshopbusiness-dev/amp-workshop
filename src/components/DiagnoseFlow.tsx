@@ -751,6 +751,27 @@ function SuspectRail({ symptom, table }: { symptom: Symptom; table: Ranked[] }) 
   );
 }
 
+/** On a phone the suspects sit under the question, so the leader rides along at the bottom of the screen until they come into view. */
+function LeadStrip({ lead }: { lead?: Ranked }) {
+  const [there, setThere] = useState(false);
+  const rail = () => document.querySelector(".dx-rail");
+  useEffect(() => {
+    const el = rail();
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const eye = new IntersectionObserver(([e]) => setThere(e.isIntersecting || e.boundingClientRect.top < 0));
+    eye.observe(el);
+    return () => eye.disconnect();
+  }, []);
+  if (!lead) return null;
+  return (
+    <button type="button" className="dx-strip" inert={there} data-there={there || undefined} style={{ "--sev": severityOf(lead.cause) } as CSSProperties} onClick={() => rail()?.scrollIntoView({ block: "center", behavior: "smooth" })}>
+      <small>{copy.diagnose.suspectsTitle}</small>
+      <strong>{lead.cause.name}</strong>
+      <b>{Math.round(lead.confidence * 100)}%</b>
+    </button>
+  );
+}
+
 export function DiagnoseFlow() {
   const [params, setParams] = useSearchParams();
   const symptomId = params.get("s");
@@ -977,18 +998,21 @@ export function DiagnoseFlow() {
           </details>
         </div>
 
-        <div className="dx-col">
-          <SuspectRail symptom={symptom} table={table} />
-          {state.servicePrompt && (
-            <LeadForm
-              symptomId={symptom.id}
-              suspectId={table[0]?.cause.id}
-              compact
-              context={`Symptom: ${symptom.title}`}
-            />
-          )}
+        <div className="dx-side">
+          <div>
+            <SuspectRail symptom={symptom} table={table} />
+            {state.servicePrompt && (
+              <LeadForm
+                symptomId={symptom.id}
+                suspectId={table[0]?.cause.id}
+                compact
+                context={`Symptom: ${symptom.title}`}
+              />
+            )}
+          </div>
         </div>
       </div>
+      <LeadStrip lead={table[0]} />
     </div>
   );
 }

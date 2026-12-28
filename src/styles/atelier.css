@@ -80,6 +80,7 @@ html .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: pan-y; ove
 .home-hero[data-asking] .symp-spot:nth-of-type(3n + 1) i { animation-delay: 260ms; }
 .home-hero[data-asking] .symp-spot:nth-of-type(3n + 2) i { animation-delay: 340ms; }
 .home-hero[data-asking] .symp-spot:nth-of-type(3n) i { animation-delay: 420ms; }
+.home-hero .symp-spot[data-far] { opacity: 0.8; }
 @keyframes spot-in { from { opacity: 0; scale: 0.3; } }
 @keyframes spot-out { to { opacity: 0; scale: 0.3; } }
 .home-ask label { font-weight: 600; }
