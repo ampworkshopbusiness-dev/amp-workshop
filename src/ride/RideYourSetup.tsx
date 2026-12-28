@@ -2044,6 +2044,15 @@ function Ride({
       };
 
       const respawn = () => {
+        const spot = backWithFriends();
+        if (spot) {
+          /* A throttle still held down carries on, as it does after any crash. */
+          const [keys, touch] = [keysRef.current, touchRef.current];
+          relocate(spot.x, spot.z, spot.yaw, spot.y);
+          keysRef.current = keys;
+          touchRef.current = touch;
+          return;
+        }
         getUp();
         invuln = 1.3;
         state.speedMps = 0;
@@ -2948,6 +2957,36 @@ function Ride({
         const sky = sandboxRef.current;
         tellPlace(() => ({ w: [clock(), sky.time === "day" ? 1 : 0, rainRef.current ? 1 : 0, sky.density], v: world.share?.() ?? [] }));
       };
+      const friendsHere = () => (liveNow().room ? others().filter((o) => o.bot === null) : []);
+      /** A clear spot next to a friend, facing the way they face. */
+      const beside = (lead: { pose: number[] }, near: { pose: number[] }[]) => {
+        const [x, y, z, yaw] = lead.pose;
+        const road = climbWorld?.map.locate(x, z);
+        const spots = [[-2.4, -3], [2.4, -3], [0, -6], [-2.4, -7], [2.4, -7], [0, -10], [0, 9]].map(([right, ahead]) =>
+              road
+                ? climbWorld!.map.pointAt(road.s + (ahead - Math.abs(right)) * (Math.cos(yaw - climbWorld!.map.yawAt(road.s)) < 0 ? -1 : 1), Math.sign(road.d || 1) * LANE)
+                : { x: x + Math.sin(yaw) * ahead + Math.cos(yaw) * right, z: z - Math.cos(yaw) * ahead + Math.sin(yaw) * right },
+            );
+        const free = spots.find(
+          (p) =>
+            !world.outOfBounds(p.x, p.z) &&
+            !world.inWater(p.x, p.z, y + 0.6) &&
+            !world.collides(p.x, p.z, 0.6, y + 0.6) &&
+            Math.abs(world.heightAt(p.x, p.z, y + 0.6) - y) < 1.5 &&
+            near.every((o) => Math.hypot(o.pose[0] - p.x, o.pose[2] - p.z) > 1.4),
+        );
+        return free ? { x: free.x, z: free.z, yaw, y: world.heightAt(free.x, free.z, y + 0.6) } : null;
+      };
+      /** After a crash: next to the closest friend. In a timed run you go on from your own spot, or the clock would mean nothing. */
+      const backWithFriends = () => {
+        if (raceClock() !== null || (friendlyRef.current === "room" && hold > 0)) return null;
+        const near = friendsHere().sort((a, b) => Math.hypot(a.pose[0] - state.x, a.pose[2] - state.z) - Math.hypot(b.pose[0] - state.x, b.pose[2] - state.z));
+        for (const f of near) {
+          const spot = beside(f, near);
+          if (spot) return spot;
+        }
+        return null;
+      };
       /* Joining a room: next to the friend who is already riding, or on the start line where there is one. */
       let placedIn = "";
       let joinWait = 0;
@@ -2955,7 +2994,7 @@ function Ride({
         const { room, code } = liveNow();
         if (!room || placedIn === code) return void (placedIn = room ? code : "");
         joinWait += dt;
-        const near = others().filter((o) => o.bot === null);
+        const near = friendsHere();
         const lead = near.find((o) => o.id === room.host) ?? near[0];
         if (!amHost() && !lead && joinWait < 3.5) return;
         /* The room's own road first, then the spot on it. */
@@ -2973,24 +3012,8 @@ function Ride({
           climbGrid();
         } else {
           if (isDrag) freeDrag();
-          const [x, y, z, yaw] = lead?.pose ?? [0, 0, 0, 0];
-          const road = climbWorld?.map.locate(x, z);
-          const spots = !lead
-            ? []
-            : [[-2.4, -3], [2.4, -3], [0, -6], [-2.4, -7], [2.4, -7], [0, -10], [0, 9]].map(([right, ahead]) =>
-                road
-                  ? climbWorld!.map.pointAt(road.s + (ahead - Math.abs(right)) * (Math.cos(yaw - climbWorld!.map.yawAt(road.s)) < 0 ? -1 : 1), Math.sign(road.d || 1) * LANE)
-                  : { x: x + Math.sin(yaw) * ahead + Math.cos(yaw) * right, z: z - Math.cos(yaw) * ahead + Math.sin(yaw) * right },
-              );
-          const free = spots.find(
-            (p) =>
-              !world.outOfBounds(p.x, p.z) &&
-              !world.inWater(p.x, p.z, y + 0.6) &&
-              !world.collides(p.x, p.z, 0.6, y + 0.6) &&
-              Math.abs(world.heightAt(p.x, p.z, y + 0.6) - y) < 1.5 &&
-              near.every((o) => Math.hypot(o.pose[0] - p.x, o.pose[2] - p.z) > 1.4),
-          );
-          if (free) relocate(free.x, free.z, yaw, world.heightAt(free.x, free.z, y + 0.6));
+          const free = lead && beside(lead, near);
+          if (free) relocate(free.x, free.z, free.yaw, free.y);
           else relocate(world.spawn.x, world.spawn.z, world.spawn.yaw);
           const name = room.players.find((p) => p.id === lead?.id)?.name;
           if (free && name) showToast(`${liveWords.beside}${name}.`);
