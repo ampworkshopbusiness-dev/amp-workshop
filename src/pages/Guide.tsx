@@ -1,6 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import type { CSSProperties } from "react";
-import { categoryById, symptomById, symptomBySlug, symptoms } from "../data";
+import { categoryById, site, symptomById, symptomBySlug, symptoms } from "../data";
 import type { Cause, ImageRef, Question, Symptom } from "../data/types";
 import { copy } from "../data/copy";
 import { FaultScene } from "../components/FaultScene";
@@ -330,12 +330,19 @@ function jsonLd(symptom: Symptom) {
   const flow = flowOf(symptom);
   const costs = symptom.causes.flatMap((c) => (c.costEstUsd ? [c.costEstUsd] : []));
 
-  return {
+  const at = absolute(`/guide/${symptom.slug}`);
+  const crumbs = [
+    { name: site.brand, item: absolute("/") },
+    { name: copy.guide.backLibrary, item: absolute("/library") },
+    { name: plain(symptom.title), item: at },
+  ];
+
+  return [{
     "@context": "https://schema.org",
     "@type": "HowTo",
     name: plain(symptom.guideTitle),
     description: plain(symptom.guideIntro),
-    ...(absolute(`/guide/${symptom.slug}`) ? { url: absolute(`/guide/${symptom.slug}`) } : null),
+    ...(at ? { url: at } : null),
     ...(costs.length
       ? { estimatedCost: { "@type": "MonetaryAmount", currency: "USD", minValue: Math.min(...costs.map((c) => c[0])), maxValue: Math.max(...costs.map((c) => c[1])) } }
       : null),
@@ -346,7 +353,11 @@ function jsonLd(symptom: Symptom) {
       name: plain(q.prompt),
       text: [q.why, ...(q.steps ?? [])].map(plain).join(" "),
     })),
-  };
+  }, ...(at ? [{
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, ...c })),
+  }] : [])];
 }
 
 export function Guide() {

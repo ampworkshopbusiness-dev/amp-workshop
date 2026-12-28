@@ -42,9 +42,11 @@ let routes;
 let hiddenRoutes;
 let pageMeta;
 let notFound;
+let served;
 try {
   const ssr = await server.ssrLoadModule("/src/ssr/render.tsx");
   const pages = await server.ssrLoadModule("/src/config/pages.ts");
+  served = (await server.ssrLoadModule("/src/config/seo.ts")).served;
   renderRoute = ssr.renderRoute;
   routes = pages.ROUTES;
   hiddenRoutes = pages.NO_INDEX;
@@ -74,7 +76,7 @@ function applyHead(html, meta) {
     injected.push(`<meta name="robots" content="noindex" />`);
   }
   if (origin) {
-    const url = `${origin}${meta.path}`;
+    const url = `${origin}${served(meta.path)}`;
     injected.push(
       `<meta property="og:url" content="${attr(url)}" />`,
       `<link rel="canonical" href="${attr(url)}" />`,

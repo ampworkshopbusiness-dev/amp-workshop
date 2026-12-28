@@ -7,6 +7,7 @@ import { FxLayer } from "./ui/FxLayer";
 import { EasterEggs } from "./fx/EasterEggs";
 import type { CSSProperties, ReactNode } from "react";
 import { site } from "../data/categories";
+import { TOWNS } from "../data/geo";
 import { copy } from "../data/copy";
 import { Prose } from "./ui/Prose";
 import { BrandMark } from "./ui/BrandMark";
@@ -69,7 +70,7 @@ function localBusinessJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "LocalBusiness",
-    "@id": `${absolute("/")}/#business`,
+    "@id": `${absolute("/")}#business`,
     name: site.brand,
     description: `Mobile e-bike diagnosis and repair within ${s.radiusMiles} miles of ${s.from}.`,
     email: site.contactEmail,
@@ -77,7 +78,7 @@ function localBusinessJsonLd() {
     url: absolute("/") || undefined,
     ...(site.instagram ? { sameAs: [`https://instagram.com/${site.instagram}`] } : {}),
     priceRange: `$${s.hourlyRateUsd}/hr + $${s.calloutUsd} minimum visit fee`,
-    areaServed: [s.from, ...s.hotspots].map((city) => ({
+    areaServed: [...new Set([s.from, ...TOWNS.map((t) => t.name), ...s.hotspots])].map((city) => ({
       "@type": "City",
       name: city,
     })),
@@ -483,6 +484,9 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="awsh-foot-legal-inner">
             <Link to="/requests" className="awsh-legal-link">
               {copy.requests.linkCta}
+            </Link>
+            <Link to="/electric-dirt-bike-repair" className="awsh-legal-link">
+              {copy.dirt.linkCta}
             </Link>
             <span className="awsh-legal-lead">{copy.legal.footerLead}</span>
             <Link to="/terms" className="awsh-legal-link">

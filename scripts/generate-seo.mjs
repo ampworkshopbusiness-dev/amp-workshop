@@ -41,8 +41,10 @@ const server = await createServer({
 });
 
 let pages;
+let seo;
 try {
   pages = await server.ssrLoadModule("/src/config/pages.ts");
+  seo = await server.ssrLoadModule("/src/config/seo.ts");
 } finally {
   await server.close();
 }
@@ -57,7 +59,7 @@ const url = (loc, priority, freq) =>
 
 const urls = pages.ROUTES.map((path) => {
   const w = pages.sitemapWeight(path);
-  return url(`${origin}${path}`.replace(/\/$/, ""), w.priority, w.freq);
+  return url(`${origin}${seo.served(path)}`, w.priority, w.freq);
 });
 
 mkdirSync(resolve(root, "dist"), { recursive: true });

@@ -69,7 +69,7 @@ function summarize(text: string, max = 185): string {
 function homeMeta(): PageMeta {
   const s = site.service;
   return {
-    title: `${site.brand} - ${site.tagline}`,
+    title: `Mobile e-bike repair near ${s.from} - ${site.brand}`,
     // Under ~190 characters: search results and Facebook both clip past that.
     // The radius is the reach claim the page still makes by prose; the town list is
     // what the coverage panel renders, so it is not quoted here.
@@ -122,7 +122,7 @@ function codesMeta(): PageMeta {
 function serviceMeta(): PageMeta {
   const s = site.service;
   return {
-    title: `Mobile e-bike repair near ${s.from} - ${site.brand}`,
+    title: `E-bike repair prices near ${s.from} - ${site.brand}`,
     // Grows with the hotspot list, so it goes through the same trim as the guides.
     // Kept under the trim budget with the rate rule inside it: a description that
     // says "$10 visit fee" without the trip clause is the contradiction again, only
@@ -156,7 +156,7 @@ const LABS: PageMeta = {
 
 function passesMeta(): PageMeta {
   return {
-    title: `Membership - ${site.brand}`,
+    title: `E-bike repair membership - ${site.brand}`,
     description:
       "Finding out what's wrong stays free. The membership opens every paid teardown, cuts 10% off the visit fee (15% on yearly), and gets email replies on your own diagnosis. $12/month or $99/year, cancel anytime.",
     path: "/passes",
@@ -173,7 +173,7 @@ function passesMeta(): PageMeta {
 function reviewsMeta(): PageMeta {
   const quotes = copy.reviews.items.length;
   return {
-    title: `Reviews - ${site.brand}`,
+    title: `Mobile e-bike repair reviews - ${site.brand}`,
     description: summarize(
       `What customers said after a mobile e-bike repair, quoted word for word: ${quotes} written reviews, and the form to leave one of your own.`,
     ),
@@ -282,12 +282,15 @@ const LEGAL_META: Record<string, PageMeta> = {
   },
 };
 
+/** The shop's name goes on the end only when the whole title still fits in a search result. */
+const named = (title: string) => (title.length + site.brand.length + 3 > 60 ? title : `${title} - ${site.brand}`);
+
 export function guideMeta(slug: string): PageMeta | undefined {
   const symptom = symptomBySlug.get(slug);
   if (!symptom) return undefined;
   return {
     // Authored prose uses *emphasis*, which a <title> would show as asterisks.
-    title: `${plain(symptom.guideTitle)} - ${site.brand}`,
+    title: named(plain(symptom.guideTitle)),
     description: summarize(symptom.guideIntro),
     path: `/guide/${symptom.slug}`,
     type: "article",
@@ -302,6 +305,13 @@ const STATIC: Record<string, () => PageMeta> = {
   "/library": libraryMeta,
   "/codes": codesMeta,
   "/service": serviceMeta,
+  "/electric-dirt-bike-repair": () => ({
+    title: `Electric dirt bike repair near ${site.service.from} - ${site.brand}`,
+    description: summarize(copy.dirt.meta),
+    path: "/electric-dirt-bike-repair",
+    type: "website",
+    image: absolute("/og.png"),
+  }),
   "/labs": () => LABS,
   "/passes": passesMeta,
   "/reviews": reviewsMeta,
@@ -400,7 +410,8 @@ const WEIGHTS: Record<string, { priority: string; freq: "weekly" | "monthly" }> 
   "/library": { priority: "0.8", freq: "weekly" },
   "/codes": { priority: "0.9", freq: "weekly" },
   "/labs": { priority: "0.85", freq: "weekly" },
-  "/service": { priority: "0.7", freq: "monthly" },
+  "/service": { priority: "1.0", freq: "monthly" },
+  "/electric-dirt-bike-repair": { priority: "0.9", freq: "monthly" },
   "/passes": { priority: "0.6", freq: "monthly" },
   /* Below the service pages: nine short quotes are a reason to trust the shop, not a
      reason to crawl it often. Left off the fallback above, which would file it with
