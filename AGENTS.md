@@ -80,6 +80,8 @@ of merged `main`, never from a feature branch.
 - **Fault scenes are 3D** in `src/components/diorama/fault.ts` (`bench.ts` holds the cutaway parts). Register a new
   key in `ANIMATION_KEYS` (`src/data/types.ts`) and caption it in `copy.scenes`; the typed caption list fails the
   build on a missing one.
+- **Danger and shop questions are read before faults** in `src/engine/intent.ts`. When a real one slips through, add it to
+  `scripts/fixtures/customer-questions.json` first, then fix the pattern.
 - **Search changes are scored.** `npm run diagnosis:check` runs real rider phrasings through the search and fails when
   the right guide comes up less often. Never tune against the `unseen` set.
 - **A ride sends nothing big to the graphics card once it has started.** Re-sending lists of roads or trees as the bike moves

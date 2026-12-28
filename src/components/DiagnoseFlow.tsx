@@ -7,6 +7,8 @@ import type { Cause, Question, Symptom } from "../data/types";
 import { choose, initState, nextQuestion, replay, rank, trail } from "../engine/diagnose";
 import type { EngineState, Ranked } from "../engine/diagnose";
 import { fx, spark } from "../lib/fx";
+import { shopAsk } from "../engine/intent";
+import { ShopAnswer } from "./diagnose/ShopAnswer";
 import { completions, readSentence, urgentIn } from "../engine/nlMatch";
 import { aiGuess } from "../lib/aiGuess";
 import { FaultScene } from "./FaultScene";
@@ -135,8 +137,11 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom, answers?: Record<strin
    * before anything was typed; now the answer is five faults, whatever the length of the
    * query, with the matching guides listed under them.
    */
-  const read = useMemo(() => (q ? readSentence(q, site.brands) : null), [q]);
-  const sentence = asSentence(query);
+  /* A question for the shop is answered first. What is left of it, if anything, is the fault. */
+  const ask = useMemo(() => (q ? shopAsk(q) : null), [q]);
+  const fault = ask ? ask.rest : q;
+  const read = useMemo(() => (q ? readSentence(fault, site.brands) : null), [q, fault]);
+  const sentence = ask ? null : asSentence(query);
   const more = useMemo(() => completions(q), [q]);
 
   /*
@@ -246,6 +251,12 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom, answers?: Record<strin
         </div>
       )}
 
+      {ask && (
+        <div className="dx-guess">
+          <ShopAnswer topic={ask.topic} />
+        </div>
+      )}
+
       {q && read?.best && (
         <div className="dx-guess">
           <QuickGuess sentence={q} read={read} onPick={onPick} onQuery={setQuery} />
@@ -267,12 +278,12 @@ function SymptomPicker({ onPick }: { onPick: (s: Symptom, answers?: Record<strin
 
       {q && read?.urgent && !read.best && (
         <div className="dx-guess">
-          <UrgentBanner />
-          <ServicePitch />
+          <UrgentBanner danger={read.danger} />
+          <ServicePitch danger={read.danger} />
         </div>
       )}
 
-      {q && !!read?.heard.length && !read.best && !read.urgent && !asking && !extra?.length && (
+      {q && !ask && q.length > 3 && !read?.best && !read?.urgent && !asking && !extra?.length && (
         <>
           <p className="muted dx-empty">{copy.diagnose.noResults}</p>
           <ServicePitch />

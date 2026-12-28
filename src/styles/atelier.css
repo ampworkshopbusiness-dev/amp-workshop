@@ -123,3 +123,4 @@ html body .awsh-main .map-zoom:hover { background: color-mix(in oklab, var(--tex
 .home-ask li small { display: block; color: var(--muted); font-weight: 400; font-size: 14px; }
 /* An underlined word sits in its sentence with no gap around it. */
 html body .rd-gl .rd-gl-term { padding: 0; margin: 0; }
+.home-ask .home-shop a { color: var(--n-green, #35e08a); font-weight: 700; }

@@ -574,6 +574,7 @@ export interface LogLead {
    * still read them.
    */
   context?: string;
+  photo?: boolean;
 }
 
 /** Something a rider did that has no list of its own: a new account, a message, a review. */

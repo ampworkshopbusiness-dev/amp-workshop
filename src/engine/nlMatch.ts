@@ -23,6 +23,7 @@
  */
 
 import { symptoms } from "../data";
+import { dangerIn, toEnglish, type Danger } from "./intent";
 import { categoryById } from "../data/categories";
 import type { Cause, CategoryId, Symptom } from "../data/types";
 
@@ -145,7 +146,7 @@ function slips(a: string, b: string, max: number): number {
 /** The sentence with its slang and typos put right. A word the guides already use is never touched. */
 export function tidy(text: string): string {
   const { known, targets } = vocabulary();
-  let out = text.toLowerCase().replace(/['’]/g, "");
+  let out = toEnglish(text);
   for (const [re, to] of SLANG) out = out.replace(re, to);
   return out.replace(/[a-z]{4,}/g, (w) => {
     if (known.has(canon(w))) return w;
@@ -663,6 +664,8 @@ export interface NlRead {
   brands: string[];
   /** The sentence touches something the site treats as stop-riding territory. */
   urgent: boolean;
+  /** What kind of danger the words name, when it is one that has its own first step. */
+  danger: Danger | null;
   /** The words this reading actually used, for the "I heard you" line. */
   heard: string[];
   /** Typos put right before reading, as [typed, read as]. */
@@ -693,7 +696,7 @@ export function readSentence(
 ): NlRead {
   const text = tidy(typed);
   const said = new Set(tokens(text));
-  const before = typed.toLowerCase().replace(/['’]/g, "").split(/\s+/);
+  const before = toEnglish(typed).split(/\s+/);
   const after = text.split(/\s+/);
   const fixed = before.length === after.length ? before.flatMap((w, i): [string, string][] => (w !== after[i] ? [[w, after[i]]] : [])) : [];
   const neg = negated(text);
@@ -702,7 +705,8 @@ export function readSentence(
   const clean = typed.toLowerCase().replace(/[^a-z0-9]/g, "");
   const brandHits = brands.filter((b) => clean.includes(b.name.toLowerCase().replace(/[^a-z0-9]/g, "")));
 
-  if (!terms.size) return { paths: [], best: null, brands: brandHits.map((b) => b.name), urgent: false, heard, fixed };
+  const danger = dangerIn(typed);
+  if (!terms.size) return { paths: [], best: null, brands: brandHits.map((b) => b.name), urgent: danger !== null, danger, heard, fixed };
   /* A word most guides use ("battery", "power") says less about which one fits than a rare one does. */
   const sheets = symptoms.map((s) => ({ s, fs: fields(s) }));
   const rarity = new Map<string, number>();
@@ -751,7 +755,7 @@ export function readSentence(
   /* Urgency comes from the surviving terms, bridged ones included, so "smell" reaching
      `burn` counts even though the rider never typed a word on the urgent list. Read here
      because the cause loop below consults it. */
-  const urgent = isUrgent(terms.keys());
+  const urgent = danger !== null || isUrgent(terms.keys());
   /* No part named and nothing observed: the words are a shrug, not a symptom. Every path
      is weak so the card asks for one more detail instead of showing a firm percentage. */
   const vague = heard.length > 0 && !hasConcreteSignal(heard) && !symptoms.some((s) => saidScore(s.say, said) > 5);
@@ -804,7 +808,7 @@ export function readSentence(
     };
   });
 
-  return { paths, best: paths[0] ?? null, brands: brandHits.map((b) => b.name), urgent, heard, fixed };
+  return { paths, best: paths[0] ?? null, brands: brandHits.map((b) => b.name), urgent, danger, heard, fixed };
 }
 
 /**
@@ -849,7 +853,14 @@ export function suggestFaults(read: NlRead, limit = 3): NlSuggestion[] {
       out.push({ ...c, weak: path.weak });
     }
   }
-  return out.sort((a, b) => b.chance - a.chance).slice(0, limit);
+  out.sort((a, b) => b.chance - a.chance);
+  /* Under a warning the closest guide's worst faults lead, never a setting from another guide. */
+  if (read.danger && read.best) {
+    const grave = (s: (typeof out)[number]) => (s.cause.severity === "dangerous" ? 2 : s.cause.severity === "serious" ? 1 : 0);
+    const own = out.filter((s) => s.symptom.id === read.best!.symptom.id);
+    return own.sort((a, b) => grave(b) - grave(a)).slice(0, limit);
+  }
+  return out.slice(0, limit);
 }
 
 /**
@@ -861,7 +872,7 @@ export function suggestFaults(read: NlRead, limit = 3): NlSuggestion[] {
  */
 export function urgentIn(text: string): boolean {
   const t = tidy(text);
-  return isUrgent(queryTerms(t, negated(t)).keys());
+  return dangerIn(text) !== null || isUrgent(queryTerms(t, negated(t)).keys());
 }
 
 /* ------------------------------------------------ what to do about it, honestly */

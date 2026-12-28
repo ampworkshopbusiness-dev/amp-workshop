@@ -2991,7 +2991,7 @@ export const copy = {
       },
       {
         q: "How soon can you come out?",
-        a: "I fit repairs around my classes. That's usually within a few hours during the day. Weekends are possible but not guaranteed. Email is the fastest way to reach me.",
+        a: "I work 7 days a week and fit repairs around my classes, so weekends are fine when I have the time free. I usually reply within a few hours during the day. Email is the fastest way to reach me.",
       },
     ],
     notNearBefore: "Not near me? The",
@@ -3139,15 +3139,53 @@ export const copy = {
     possibleNote:
       "Describe what your bike is doing. You'll get possible causes, not a confirmed diagnosis.",
     /** The card beside every answer that points to the shop. The level comes from the fault itself. */
+    /** The banner when the words name a danger that has its own first step. Same advice as the battery guide. */
+    danger: {
+      battery: {
+        title: "Stop using this battery",
+        body: "Don't charge it or ride it. If it is smoking, hissing or too hot to touch, get everyone away from it and call 911. If it's calm, move it outside onto concrete, away from anything that burns. I don't open or repair packs, but I can help you find a replacement.",
+        guide: "What to do now",
+      },
+      ride: {
+        title: "Don't ride it",
+        body: "What you typed can make you crash. Turn the bike off and leave it parked until it has been looked at. I can come to you, so you don't have to ride it anywhere.",
+        guide: "",
+      },
+    },
+    /** A question for the shop instead of a fault. Prices, towns and brands come from `site`. */
+    shop: {
+      label: "Your answer",
+      bookCta: "Book a visit",
+      price: { title: "What it costs", body: "I charge by the hour, plus a visit fee if I come to you. Send me the bike and the problem and you get a price before I start.", cta: "See prices", to: "/service" },
+      area: { title: "Yes, I come to you", body: "", cta: "Visit fee by town", to: "/service" },
+      areaBefore: "I ride out up to",
+      areaMiddle: "miles from",
+      areaVisits: "I'm often in",
+      areaAfter: "Type your ZIP in the booking form to see your visit fee.",
+      hours: { title: "When I work", body: "", cta: "Book a visit", to: "/service#service-book" },
+      book: { title: "Book a repair", body: "Send your bike, the problem and your ZIP. You can also text or call me.", cta: "Book a visit", to: "/service#service-book" },
+      battery: { title: "A new battery", body: "I can find a replacement pack that fits your bike and install it. I don't open or repair packs. Send me the make and model and I'll tell you what it costs.", cta: "Ask for a price", to: "/service#service-book" },
+      tuneup: { title: "Tune-ups and checks", body: "I do that at your place. Lube, chain tension, bolt torque, tire pressure, brake wear, and cleaned and greased connectors.", cta: "Book a check", to: "/service#service-book" },
+      parts: { title: "Getting a part installed", body: "Tell me the bike and the part and I'll say if I can install it and what it costs. If you already have the part, mention that too.", cta: "Ask for a price", to: "/service#service-book" },
+      vehicles: { title: "Not only e-bikes", body: "I specialize in e-bikes and electric dirt bikes. I also work on:", cta: "Ask about yours", to: "/service#service-book" },
+      brand: { title: "Ask me about your bike", body: "I specialize in e-bikes and electric dirt bikes. Send me the make and model and I'll tell you if I can work on it.", cta: "Ask about yours", to: "/service#service-book" },
+      upgrade: { title: "Upgrades", body: "Tell me what you want the bike to do. The battery, controller and motor have to match, so I check all three before you buy anything.", cta: "Ask about an upgrade", to: "/requests" },
+      codes: { title: "Error codes", body: "Look your code up by brand to see what it means and what to check first.", cta: "Open error codes", to: "/codes" },
+      ask: { title: "Ask me about that", body: "Send me the details and I'll tell you if I can do it and what it costs.", cta: "Send me the details", to: "/service#service-book" },
+    },
     pitch: {
       label: "Get it fixed",
       title: {
+        battery: "Need a replacement pack?",
+        ride: "I'll come to the bike",
         shop: "Let me do this one",
         "try-then-shop": "Try the first check, then send it to me",
         diy: "You can do this. If not, I will",
         unsure: "Not sure? Ask me",
       },
       body: {
+        battery: "Text or call me once everyone is safe. Don't bring me the pack.",
+        ride: "Book a visit and I'll ride over, find what's wrong and tell you what it costs before I start.",
         shop: "This isn't a safe one to guess at. Book a visit and I'll ride over, test it, and tell you what's wrong and what it costs before I start.",
         "try-then-shop": "If the first check doesn't settle it, book a visit. I'll ride over with my toolbag and find it.",
         diy: "It's an easy fix with basic tools. Short on time, or it didn't work? I come to you.",
@@ -3361,7 +3399,7 @@ export const copy = {
    */
   labels: {
     severity: {
-      cosmetic: "Cosmetic",
+      cosmetic: "Not urgent",
       minor: "Minor",
       moderate: "Fix soon",
       serious: "Fix now",
@@ -3490,6 +3528,7 @@ export const copy = {
     nameMissing: "Add a name or initials. A review with nobody on it can't be published.",
     ratingLegend: "How many stars?",
     ratingMissing: "Pick how many stars, between 1 and 5.",
+    bothMissing: "Pick your stars and add a name or initials.",
     /** `{n} star` / `{n} stars` - the accessible name for each button. */
     starOne: "1 star",
     starMany: "stars",
@@ -3594,6 +3633,11 @@ export const copy = {
     phoneLabel: "Mobile (optional)",
     phonePlaceholder: "(669) 555-0123",
     phoneHint: "Only if you'd rather text. A photo of the fault tells me more than a sentence.",
+    photoLabel: "Photo of the problem (optional)",
+    photoAdd: "Add a photo",
+    photoRemove: "Remove photo",
+    photoAlt: "The photo you are sending",
+    photoBad: "That photo didn't open. Try another one, or text it to me.",
     /** Either one satisfies the reply field, so the complaint sits on the pair. */
     replyError: "An email or a number. I need one of them to answer you.",
     emailError: "That email's a piece short. Check the @ and how it ends.",
@@ -3645,10 +3689,10 @@ export const copy = {
     farMiddle: " miles from ",
     farAfter: ", further than I ride for a house call. Drop the bike in ",
     farDrop:
-      " instead - no trip means no visit fee, and nothing to pay while it sits here. Send it anyway if you want a straight answer about whether I'd take it.",
+      " instead. No trip means no visit fee, and nothing to pay while it sits here. Send it anyway if you want a straight answer about whether I'd take it.",
     /** Only shown where `dropoffMode()` says the curb genuinely beats the ride. */
     curbBefore: " You're close enough to bring it to ",
-    curbAfter: " yourself - no trip, so no visit fee.",
+    curbAfter: " yourself. No trip, so no visit fee.",
     /* Send failures, one per way the endpoint can refuse, plus the fallback address. */
     failThrottleBefore: "This address has sent a few already, so the form is resting for about ",
     failThrottleAfter: " minutes.",
@@ -3740,7 +3784,7 @@ export const copy = {
     dropoffWhyNearBefore: "You're within ",
     dropoffWhyNearMiddle: " miles of the curb, and a visit to you still carries the $",
     dropoffWhyNearAfter:
-      " callout - that fee pays for the trip I make, not for the town you're in. Drop it at the curb and there is no trip, so there is no callout.",
+      " callout. That fee pays for the trip I make. Drop it at the curb and there is no trip, so there is no callout.",
     dropoffWhyPastBefore: "You're ",
     dropoffWhyPastMiddle:
       " miles outside the line I ride from, but the curb still takes the bike: about ",
@@ -3954,7 +3998,7 @@ export const copy = {
         {
           h: "What is collected, and why",
           list: [
-            "Booking form: your email or phone, the bike, your ZIP, your message, and which page you sent it from. It is what I need to reply, price the drive, and know which fault you mean.",
+            "Booking form: your email or phone, the bike, your ZIP, your message, which page you sent it from, and a photo if you add one. It is what I need to reply, price the drive, and know which fault you mean.",
             "Suggestion box: what you think is wrong or missing, the page it is on, and an optional email so I can answer you.",
             "Requests page: your email or phone, your bike or project, times that suit you, and your message, so I can reply with a price.",
             "Signing in with Google: your name and email, so I can see who joined.",

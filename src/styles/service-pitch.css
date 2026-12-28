@@ -1,6 +1,6 @@
 /* The card that points a rider to the shop, beside every diagnosis. */
 .pitch { --tone: var(--n-blue, #4aa3ff); display: grid; gap: 14px; margin: 16px 0; padding: 18px; border-radius: 16px; border: 1px solid color-mix(in oklab, var(--tone) 55%, transparent); background: linear-gradient(120deg, color-mix(in oklab, var(--tone) 16%, var(--panel)), var(--panel) 70%); }
-.pitch[data-level="shop"] { --tone: #ff8a3d; }
+.pitch:is([data-level="shop"], [data-level="ride"], [data-level="battery"]) { --tone: #ff8a3d; }
 .pitch h2 { margin: 0 0 4px; font-size: calc(20px * var(--text-scale, 1)); line-height: 1.25; }
 .pitch p { margin: 0; font-size: calc(15.5px * var(--text-scale, 1)); line-height: 1.55; color: var(--text-2); }
 .pitch-ways { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -9,3 +9,6 @@
 .pitch li b { color: var(--text); }
 .pitch li a { color: inherit; text-underline-offset: 3px; }
 @media print { .pitch-ways { display: none; } }
+.pitch.shop-ask { --tone: var(--n-green, #35e08a); }
+.lead-photo { position: relative; width: fit-content; min-height: 46px; cursor: pointer; }
+.lead-photo:focus-within { outline: 2px solid var(--n-blue, #4aa3ff); outline-offset: 2px; }
