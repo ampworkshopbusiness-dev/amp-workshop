@@ -14,13 +14,13 @@ export const motorSymptoms: Symptom[] = [
     categoryId: "motor",
     title: "Clicking, grinding or whining from the hub motor",
     blurb:
-      "A geared hub is never silent, but it has one normal sound. This is the noise that changed: a coarse grind when you pedal hard, a ratchet when you coast, a whine that rises with assist, or a knock each time the motor kicks in.",
+      "A geared hub is never silent, but it has one normal sound. Listen for a noise that changed: a coarse grind when you pedal hard, a ratchet when you coast, a whine that rises with assist, or a knock each time the motor kicks in.",
     common: true,
     say: ["motor noise", "motor grinding", "motor whine", "motor clicking", "noise from hub", "hub motor noise", "motor rattles", "stripped gears", "motor sounds rough", "grinding noise from rear wheel", "noise from rear wheel", "rear wheel grinding", "noisy motor", "motor making noise", "motor squealing", "motor squeals", "motor whining", "motor vibrates", "motor vibration", "motor is loud", "loud motor", "new motor noise", "mid drive noise", "motor knocking", "motor scraping", "stripped gear", "nylon gear", "motor bearing", "motor hums", "noisy vibrating", "very noisy", "strange noise", "weird sound", "whirring", "rumble", "knocking noise", "grinding sound", "inside the motor", "open the motor", "motor grease"],
     animation: "hub-motor",
     guideTitle: "Hub motor noise: separating gears, clutch, bearings and wiring",
     guideIntro:
-      "Most hub-motor noise is not a dying motor. More often it is one of a few cheap things - worn nylon gears, a dry or glazed one-way clutch, a position sensor that leaves the controller guessing, a bearing, or a wheel not clamped in the frame. Test in the right order and you name the fault before you spend anything. Watch what the noise follows - pedal load, cadence, road speed or assist level.",
+      "Most hub-motor noise is not a dying motor. More often it is one of a few cheap things: worn nylon gears, a dry or glazed one-way clutch, a position sensor that leaves the controller guessing, a bearing, or a wheel not clamped in the frame. Test in the right order and you name the fault before you spend anything. Watch what the noise follows: pedal load, cadence, road speed or assist level.",
     flow: [
       "q-noise-tracks-what",
       "q-power-off-spin",
@@ -49,7 +49,7 @@ export const motorSymptoms: Symptom[] = [
             label:
               "A coarse grind or ratcheting that only appears when power goes through the hub, and stops the instant I ease off",
             meaning:
-              "Teeth skipping under torque. That is the reduction gears, or the ring gear moving in its housing. The electric side does not care whether you are pedaling.",
+              "Teeth skipping under torque. That points at the reduction gears, or the ring gear moving in its housing. The electric side does not care whether you are pedaling.",
             evidence: [
               { cause: "planetary-gears", weight: 4 },
               { cause: "freewheel-clutch", weight: 2 },
@@ -139,7 +139,7 @@ export const motorSymptoms: Symptom[] = [
           },
           {
             id: "silent-smooth",
-            label: "Silent and smooth with the power off - the noise only exists when the motor is live",
+            label: "Silent and smooth with the power off, the noise only exists when the motor is live",
             meaning:
               "Then the wheel and its bearings are fine, and the fault is in the electrics or the gears. Do not buy bearings.",
             evidence: [
@@ -152,7 +152,7 @@ export const motorSymptoms: Symptom[] = [
           },
           {
             id: "dragging-notchy",
-            label: "It does not coast - the wheel stops quickly with a notchy, magnetic drag",
+            label: "It does not coast, the wheel stops quickly with a notchy, magnetic drag",
             evidence: [
               { cause: "freewheel-clutch", weight: 4 },
               { cause: "phase-chafe", weight: 3 },
@@ -183,13 +183,13 @@ export const motorSymptoms: Symptom[] = [
         id: "q-drive-slipping",
         prompt:
           "Standing behind the bike with the rear wheel on the ground, does the motor's pull reach the pavement?",
-        why: "A geared hub has two jobs: make torque, and pass it to the wheel through a one-way clutch so you can coast. They fail differently. Stripped nylon gears make noise and lose drive in bursts, and the hub revs up as the teeth skip. A glazed or over-greased clutch slips, quietly or with a tick, while the motor spins freely under you. Both look fine with the wheel in the air, which is why riders test on a stand, decide the hub is fine, and get stranded on the first hill.",
+        why: "A geared hub has two jobs: make torque, and pass it to the wheel through a one-way clutch so you can coast. They fail differently. Stripped nylon gears make noise and lose drive in bursts, and the hub revs up as the teeth skip. A glazed or over-greased clutch slips, quietly or with a tick, while the motor spins freely under you. Both look fine with the wheel in the air, so riders test on a stand, decide the hub is fine, and get stranded on the first hill.",
         kind: "feel",
         animation: "hub-motor",
         safety:
           "Stand clear of the wheel with the bike stable, ideally with a second person or a stand. A hub that suddenly bites after slipping will lurch the bike sideways.",
         steps: [
-          "Rear wheel on the ground, walking pace, and a short pulse of maximum assist. Feel for the bike being pushed, not just the hub changing pitch.",
+          "Rear wheel on the ground, walking pace, and a short pulse of maximum assist. Feel for the bike being pushed. A change in the hub's pitch isn't enough.",
           "If the hub's note climbs but the bike does not speed up, it is slipping. The rotor is turning faster than the wheel, which only the gears or the clutch can allow.",
           "Now repeat with the rear wheel lifted. If it spins freely in the air but will not drive on the ground, the fault is in the drive path, not the motor.",
           "With assist off, pedal hard standing up and listen for a fast ratchet. Then stop pedaling and push the bike: a clutch that will not release feels like gentle, constant braking.",
@@ -230,7 +230,7 @@ export const motorSymptoms: Symptom[] = [
           },
           {
             id: "uneven-pull",
-            label: "It pulls hard but unevenly - one tight spot or a clunk per revolution",
+            label: "It pulls hard but unevenly, with one tight spot or a clunk per revolution",
             evidence: [
               { cause: "planetary-gears", weight: 3 },
               { cause: "loose-axle", weight: 3 },
@@ -240,7 +240,7 @@ export const motorSymptoms: Symptom[] = [
           },
           {
             id: "pulls-normal",
-            label: "No slipping at all - it pulls hard and evenly, it is just noisy",
+            label: "No slipping at all, it pulls hard and evenly, it is just noisy",
             evidence: [
               { cause: "freewheel-clutch", weight: -4 },
               { cause: "planetary-gears", weight: -2 },
@@ -259,7 +259,7 @@ export const motorSymptoms: Symptom[] = [
           "Launch from a dead stop on the flat at maximum assist, then again at level 1. Note any judder, a hard grind, or the wheel briefly wanting to go backwards.",
           "Turn the cranks slowly by hand with the bike on and listen at the bottom bracket: a click per magnet, or a scrape if the ring is touching the frame or sensor.",
           "Look at the sensor and its magnet ring: gap about 1–3 mm, ring clean and not spinning on the spindle, every magnet present and glued, cable not pinched at the frame.",
-          "Read any error code the display shows and write down exactly when it appears - during the judder, or only after it.",
+          "Read any error code the display shows and write down exactly when it appears: during the judder, or only after it.",
           "If your kit has hall sensors, check whether the judder is the same at level 1 as at level 5. Position faults usually ignore load.",
         ],
         tools: ["Feeler gauge, or a folded business card for a rough gap check", "Display manual for the code list"],
@@ -291,7 +291,7 @@ export const motorSymptoms: Symptom[] = [
           },
           {
             id: "crank-noise",
-            label: "The noise is at the bottom bracket, not the wheel - clicking or scraping by the cranks",
+            label: "The noise is at the bottom bracket, not the wheel: clicking or scraping by the cranks",
             evidence: [
               { cause: "sts-position-sensor", weight: 4 },
               { cause: "freewheel-clutch", weight: -2 },
@@ -388,7 +388,7 @@ export const motorSymptoms: Symptom[] = [
         animation: "hub-motor",
         premium: true,
         explanation:
-          "A geared hub reduces speed in one or two stages. A steel sun gear on the motor shaft drives three or more nylon planet gears inside a steel ring gear pressed into the shell. Nylon is deliberate: it is quiet, and it shears before an expensive winding does. The failure is gradual. You get a coarse grind or ratchet under pedaling load that gets louder as the load rises and stops when you coast. Each skipped tooth is the noise. Two things speed it up: a factory grease smear instead of a full gear chamber, and full assist from a standstill on steep ground, where the gears take their worst torque. Fully worn, the hub revs without driving the wheel. Check the ring gear too - a worn nylon set often scores it.",
+          "A geared hub reduces speed in one or two stages. A steel sun gear on the motor shaft drives three or more nylon planet gears inside a steel ring gear pressed into the shell. Nylon is deliberate: it is quiet, and it shears before an expensive winding does. The failure is gradual. You get a coarse grind or ratchet under pedaling load that gets louder as the load rises and stops when you coast. Each skipped tooth is the noise. Two things speed it up: a factory grease smear instead of a full gear chamber, and full assist from a standstill on steep ground, where the gears take their worst torque. Fully worn, the hub revs without driving the wheel. Check the ring gear too, because a worn nylon set often scores it.",
         fix: {
           steps: [
             {
@@ -448,7 +448,7 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [20, 120],
         animation: "hub-motor",
         explanation:
-          "Every hub that coasts has a one-way clutch: an external freewheel body on most geared hubs, or an internal sprag - wedge-shaped rollers that jam between a race and the shell - on many others. Two failure modes, and they feel opposite. Worn or glazed wedges slip: the motor's note climbs under load while the bike stops accelerating, and you get a fast ratchet past the assist cut-off. Sticky wedges do the reverse: thick grease glues the clutch partly on, so you hear a crunch as pedaling starts and feel light braking while coasting. The sticky version is usually self-inflicted, because the rollers need thin oil to drop into their wedging angle. Watch the trap: a slipping clutch and stripped gears both show as revving with no pull, and one is a $30 part while the other is a full hub service.",
+          "Every hub that coasts has a one-way clutch: an external freewheel body on most geared hubs, or on many others an internal sprag, where wedge-shaped rollers jam between a race and the shell. Two failure modes, and they feel opposite. Worn or glazed wedges slip: the motor's note climbs under load while the bike stops accelerating, and you get a fast ratchet past the assist cut-off. Sticky wedges do the reverse: thick grease glues the clutch partly on, so you hear a crunch as pedaling starts and feel light braking while coasting. The sticky version is usually self-inflicted, because the rollers need thin oil to drop into their wedging angle. Watch the trap: a slipping clutch and stripped gears both show as revving with no pull, and one is a $30 part while the other is a full hub service.",
         fix: {
           steps: [
             {
@@ -462,8 +462,8 @@ export const motorSymptoms: Symptom[] = [
                 "Never pack grease into a sprag chamber. It is the most common way a clutch service comes back worse than it went in.",
             },
             {
-              title: "Replace rather than persevere if the race is scored",
-              body: "Pitted or blued races, or a freewheel body with rounded teeth, will chew up a new clutch. Fit the new unit, torque or clamp it the way the hub is designed, and re-check the drive under load on the ground, not just on a stand.",
+              title: "Replace it if the race is scored",
+              body: "Pitted or blued races, or a freewheel body with rounded teeth, will chew up a new clutch. Fit the new unit, torque or clamp it the way the hub is designed, and re-check the drive under load on the ground as well as on a stand.",
               caution:
                 "If the sprocket is threaded onto the clutch, check the thread and the locking method before you ride. A freewheel that comes loose under motor torque will unscrew itself.",
             },
@@ -479,9 +479,9 @@ export const motorSymptoms: Symptom[] = [
             },
             {
               name: "Light oil for the one-way clutch",
-              why: "The rollers need oil thin enough to let them wedge. This is the part people get wrong.",
+              why: "The rollers need oil thin enough to let them wedge. Most people get this wrong.",
               beforeBuying:
-                "Thin only. Anything thick - grease, heavy chain lube, wet oil - glues the rollers and turns a slipping clutch into a dragging one.",
+                "Thin only. Anything thick (grease, heavy chain lube, wet oil) glues the rollers and turns a slipping clutch into a dragging one.",
               search: "fork oil light machine oil one way clutch lubricant",
               estCostUsd: [5, 15],
             },
@@ -495,7 +495,7 @@ export const motorSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "A direct-drive hub whose sprag has failed inside usually needs the whole shell split and a press. If you do not already have the tools, the labor is worth more than the part - send it out.",
+          "A direct-drive hub whose sprag has failed inside usually needs the whole shell split and a press. If you do not already have the tools, the labor is worth more than the part, so send it out.",
         relatedSymptoms: ["motor-dead"],
       },
       {
@@ -510,7 +510,7 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [10, 200],
         animation: "sensor-ring",
         explanation:
-          "Assist from a dead stop needs to know where the rotor or cranks are. A magnet ring and sensor at the bottom bracket do that, or a strain-gauge torque ring does, and many kits use both. The gap is only a couple of millimeters - the same distance a ring can creep, a magnet can lift out, or a cable can be pinched away. If the signal drops a pulse or arrives late, the controller refuses to start or guesses, and a guess sounds like a grind or judder for the first half crank turn. It repeats: same crank angle every time, worst from a standstill, gone once you roll. Torque sensors fail differently: they measure a tiny flex in the spindle, so a loose crank, a dirty square taper, or a sensor never re-zeroed gives a lurching start, not a noise. Check the gap, the magnets and the cable first - this is the cheapest repair here.",
+          "Assist from a dead stop needs to know where the rotor or cranks are. A magnet ring and sensor at the bottom bracket do that, or a strain-gauge torque ring does, and many kits use both. The gap is only a couple of millimeters. A ring can creep that far, a magnet can lift out that far, or a cable can get pinched. If the signal drops a pulse or arrives late, the controller refuses to start or guesses, and a guess sounds like a grind or judder for the first half crank turn. It repeats: same crank angle every time, worst from a standstill, gone once you roll. Torque sensors fail differently: they measure a tiny flex in the spindle, so a loose crank, a dirty square taper, or a sensor never re-zeroed gives a lurching start, not a noise. Check the gap, the magnets and the cable first. No repair here is cheaper.",
         fix: {
           steps: [
             {
@@ -533,13 +533,13 @@ export const motorSymptoms: Symptom[] = [
               name: "Pedal-assist / magnet ring sensor set",
               why: "Cheap, and the ring is often the part that failed. Magnets lift out, and the plastic carrier cracks.",
               beforeBuying:
-                "Count the magnets (6, 12 and 24 are all common - the resolution changes, and the controller's setting must match). Confirm the mounting diameter and whether your sensor is a reed type or a hall type.",
+                "Count the magnets. 6, 12 and 24 are all common, the resolution changes, and the controller's setting must match. Confirm the mounting diameter and whether your sensor is a reed type or a hall type.",
               search: "ebike pedal assist sensor magnet ring 24 magnet hall",
               estCostUsd: [10, 40],
             },
             {
               name: "Torque sensor assembly",
-              why: "Only if the ring or its cable is confirmed dead - do not buy this to fix a gap problem.",
+              why: "Only if the ring or its cable is confirmed dead. Do not buy this to fix a gap problem.",
               beforeBuying:
                 "Match the spindle interface (square taper or cartridge/ISIS), the bottom bracket shell width, and the connector protocol. A torque sensor from another brand will often talk to your display but not your controller.",
               search: "ebike torque sensor square taper mid drive replacement",
@@ -561,7 +561,7 @@ export const motorSymptoms: Symptom[] = [
         id: "hall-sensors",
         name: "Failing hall sensors or a broken hall signal wire",
         summary:
-          "The controller is being told the wrong rotor position, so it fires the wrong phase pair - cogging, a harsh start, one dead spot per revolution.",
+          "The controller is being told the wrong rotor position, so it fires the wrong phase pair. You get cogging, a harsh start, and one dead spot per revolution.",
         prior: 2,
         severity: "moderate",
         diyLevel: "intermediate",
@@ -569,7 +569,7 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [15, 110],
         animation: "signal-trace",
         explanation:
-          "Three hall sensors, spaced 120 electrical degrees around the stator, tell the controller which rotor magnet sits over which slot. They share a 5V supply and ground, and each sends back a signal - which is why the small white connector on your motor loom has five or six wires, while the phase current runs through three fat ones. A dead hall sensor gives a wrong answer for a third of every turn. The motor still runs, but it cogges, starts harshly, whines, and has one hard spot per revolution. A sine-wave controller will often log a fault and cut output. The far more common failure is not the sensor. It is the hall cable flexing at the hub exit, a pin pushed out of that small connector, or 5V not arriving because the loom was pinched. Hall sensors also die of heat: a hub run hot for a season will cook them first.",
+          "Three hall sensors, spaced 120 electrical degrees around the stator, tell the controller which rotor magnet sits over which slot. They share a 5V supply and ground, and each sends back a signal. So the small white connector on your motor loom has five or six wires, while the phase current runs through three fat ones. A dead hall sensor gives a wrong answer for a third of every turn. The motor still runs, but it cogges, starts harshly, whines, and has one hard spot per revolution. A sine-wave controller will often log a fault and cut output. The far more common failure is not the sensor. It is the hall cable flexing at the hub exit, a pin pushed out of that small connector, or 5V not arriving because the loom was pinched. Hall sensors also die of heat: a hub run hot for a season will cook them first.",
         fix: {
           steps: [
             {
@@ -584,7 +584,7 @@ export const motorSymptoms: Symptom[] = [
             },
             {
               title: "Fix the cable before the board",
-              body: "When the fault is a wire, the break is nearly always at the hub exit or wherever the loom flexes. Repair it properly: solder or crimp, plus adhesive-lined heat-shrink, with a service loop so the joint never flexes again. Replacing the hall board means opening the hub and pulling the rotor out without smashing the magnets against the stator. That is a bench job.",
+              body: "When the fault is a wire, the break is nearly always at the hub exit or wherever the loom flexes. Repair it properly: solder or crimp, plus adhesive-lined heat-shrink, with a service loop so the joint never flexes again. Replacing the hall board means opening the hub and pulling the rotor out without smashing the magnets against the stator. Do that one on a bench.",
               caution:
                 "Inside the hub, keep steel fasteners and tools away from the magnets. They snap across a gap with enough force to break a knuckle or crack a stator lamination.",
             },
@@ -635,7 +635,7 @@ export const motorSymptoms: Symptom[] = [
           steps: [
             {
               title: "Find the chafe point and the extent",
-              body: "Work the whole cable route with a torch. Squeeze the loom along its length and flex it where it passes a frame edge, a bolt or a rack stay. Look for glazing, blackening, a flat spot, or bare copper. Then open the phase connector. Heat-discolored or pushed-back pins mean the damage is not only where you found it.",
+              body: "Work the whole cable route with a torch. Squeeze the loom along its length and flex it where it passes a frame edge, a bolt or a rack stay. Look for glazing, blackening, a flat spot, or bare copper. Then open the phase connector. Heat-discolored or pushed-back pins mean there is more damage than the spot you found.",
             },
             {
               title: "Test the motor electrically",
@@ -645,7 +645,7 @@ export const motorSymptoms: Symptom[] = [
             },
             {
               title: "Repair, re-route, and relieve the strain",
-              body: "Where the copper is sound beyond the nick, cut out the damaged section and re-join it with solder or a proper crimp inside adhesive-lined heat-shrink. Then re-route the cable so nothing it touches can cut it: away from bolt edges, through a grommet or a split-loom guard, with a service loop that lets the wheel move without pulling the joint. If the damage is at the hub exit itself, pull a new length of silicone three-core cable through from the motor rather than splicing at the shell.",
+              body: "Where the copper is sound beyond the nick, cut out the damaged section and re-join it with solder or a proper crimp inside adhesive-lined heat-shrink. Then re-route the cable so nothing it touches can cut it: away from bolt edges, through a grommet or a split-loom guard, with a service loop that lets the wheel move without pulling the joint. If the damage is at the hub exit itself, pull a new length of silicone three-core cable through from the motor. Don't splice at the shell.",
               caution:
                 "Do not re-insulate a charred, stiff length of wire and hope. Once silicone has gone glassy, the insulation next to the visible damage has already failed.",
             },
@@ -655,14 +655,14 @@ export const motorSymptoms: Symptom[] = [
               name: "Silicone three-core motor cable",
               why: "The phases must stay flexible at the hub, where ordinary PVC cable cracks within a season.",
               beforeBuying:
-                "Match or exceed the original wire thickness and check the connector type your controller uses. Buy it long - a cable pulled tight across a dropout is your next fault.",
+                "Match or exceed the original wire thickness and check the connector type your controller uses. Buy it long. A cable pulled tight across a dropout is your next fault.",
               search: "silicone wire 12 awg three core ebike motor phase cable",
               estCostUsd: [12, 45],
             },
             {
               name: "Replacement phase connector set",
               why: "The original connector is usually heat-damaged even when the cable looks fine. A fresh pair of properly crimped pins is what stops the fault coming back.",
-              beforeBuying: "Match gender, current rating and pin size, and buy the housing plus pins rather than hoping to clean a burnt set.",
+              beforeBuying: "Match gender, current rating and pin size, and buy the housing plus pins. Don't count on cleaning a burnt set.",
               search: "ebike motor phase connector 3 pin waterproof high current",
               estCostUsd: [6, 25],
             },
@@ -715,7 +715,7 @@ export const motorSymptoms: Symptom[] = [
               name: "Matched cartridge bearing pair",
               why: "Both sides of one hub age together, and a new bearing next to a worn one buys nothing.",
               beforeBuying:
-                "Measure the old part with calipers, and choose sealed (2RS) rather than open unless your hub was made to bathe its bearings in oil.",
+                "Measure the old part with calipers, and choose sealed (2RS) over open unless your hub was made to bathe its bearings in oil.",
               search: "6802 2RS bearing 6804 6903 skateboard hub matched pair",
               estCostUsd: [6, 25],
             },
@@ -729,14 +729,14 @@ export const motorSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If the axle journal is grooved or the dropout is worn oval, no bearing will fix it. That is a machining or frame-check job, and on an aluminum frame it is a safety one.",
+          "If the axle journal is grooved or the dropout is worn oval, no bearing will fix it. It needs machining or a frame check, and on an aluminum frame it is a safety issue.",
         relatedSymptoms: ["range-collapse"],
       },
       {
         id: "loose-axle",
         name: "Loose hub axle or missing torque arm",
         summary:
-          "The wheel is rotating inside the dropouts under motor torque. That is the knock, and it is the one on this page that can put you on the floor.",
+          "The wheel is rotating inside the dropouts under motor torque. You hear that as the knock, and it can put you on the floor.",
         prior: 2,
         severity: "dangerous",
         diyLevel: "basic",
@@ -744,13 +744,13 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [0, 60],
         animation: "hub-motor",
         explanation:
-          "A hub motor pushes against its own axle. The torque that drives the wheel forward tries to spin the hub backwards around the axle, and that push has to leave through the axle nuts, the washers, or a torque arm into the frame. On a vertical rear dropout, an axle that is too loose or has the wrong washers creeps a little on every hard pull. Each creep is a single knock, usually on the first pedal stroke of a hill. That is a wheel working itself loose: it wears the dropout, bends the axle, and on a carbon or thin drop-forged frame it can open a crack. The worst case is a front hub motor on a quick-release skewer, which is made to be undone by hand. A hub with 40 Nm of reaction torque will walk one open. Checking the axle nuts takes two minutes, and the fix is usually free.",
+          "A hub motor pushes against its own axle. The torque that drives the wheel forward tries to spin the hub backwards around the axle, and that push has to leave through the axle nuts, the washers, or a torque arm into the frame. On a vertical rear dropout, an axle that is too loose or has the wrong washers creeps a little on every hard pull. Each creep is a single knock, usually on the first pedal stroke of a hill. A wheel working itself loose wears the dropout, bends the axle, and on a carbon or thin drop-forged frame it can open a crack. The worst case is a front hub motor on a quick-release skewer, which is made to be undone by hand. A hub with 40 Nm of reaction torque will walk one open. Checking the axle nuts takes two minutes, and the fix is usually free.",
         fix: {
           steps: [
             {
               title: "Clamp it correctly and check what is actually there",
               body: "Take the wheel out. Check the dropouts are clean and undamaged, and that the correct torque washers are fitted on both sides. Refit the wheel square and tighten the axle nuts in stages, alternating sides. 35 Nm (26 ft-lb) is typical for an M10 bolt-on hub axle, but the hub maker's number wins, and on a cast aluminum dropout less is safer than more.",
-              torque: "35 Nm (26 ft-lb) typical for an M10 bolt-on hub axle - use the hub's own spec if you have it",
+              torque: "35 Nm (26 ft-lb) typical for an M10 bolt-on hub axle. Use the hub's own spec if you have it",
               caution:
                 "No impact gun. A hammer-blasted hub nut cracks shells, crushes dropouts and ruins bearings, and it will not tell you the dropout is already damaged.",
             },
@@ -768,7 +768,7 @@ export const motorSymptoms: Symptom[] = [
           parts: [
             {
               name: "Torque arm / anti-rotation washer set",
-              why: "Takes the reaction torque out of the axle and into the frame. This is what stops the knock coming back.",
+              why: "Takes the reaction torque out of the axle and into the frame. This stops the knock coming back.",
               beforeBuying:
                 "Match dropout style (vertical or horizontal), axle thickness and frame material. Carbon forks need a clamped arm made for carbon, not a bolt-through tab.",
               search: "ebike torque arm hub motor anti rotation washer dropout",
@@ -777,7 +777,7 @@ export const motorSymptoms: Symptom[] = [
             {
               name: "Replacement axle nuts with integrated washers",
               why: "Nyloc or serrated flange nuts hold where plain ones creep, and a nut that has already stretched should not be reused.",
-              beforeBuying: "Check thread pitch and length - M10 x 1 is common but not universal, and a short nut on a thick dropout is unsafe.",
+              beforeBuying: "Check thread pitch and length. M10 x 1 is common but not universal, and a short nut on a thick dropout is unsafe.",
               search: "m10 nylon insert axle nut serrated flange hub motor",
               estCostUsd: [4, 15],
             },
@@ -795,7 +795,7 @@ export const motorSymptoms: Symptom[] = [
     categoryId: "motor",
     title: "The motor gives me no help at all, or quits when I ask for power",
     blurb:
-      "Throttle twisted, display on, and nothing happens. Or it pulls fine on the flat and gives up the moment the hill gets steep. Rarely a dead motor - usually an input, a connection, or heat.",
+      "Throttle twisted, display on, and nothing happens. Or it pulls fine on the flat and gives up the moment the hill gets steep. Rarely a dead motor. Usually an input, a connection, or heat.",
     common: true,
     urgent: true,
     say: ["motor not working", "motor wont spin", "no power to motor", "throttle not working", "throttle does nothing", "no throttle", "no assist", "motor cuts out", "motor overheating", "controller overheating", "motor stops when hot", "stutters and wont go", "throttle stopped working", "throttle dead", "pedal assist and throttle not working", "brake light stays on", "motor stopped", "motor stopped working", "motor wont run", "motor quit", "motor issue", "motor problem", "no throttle response", "no assist and no throttle", "phase wires", "hall sensor", "hall error", "controller fried", "blown controller", "bad controller", "controller shot", "burnt controller", "power loss", "motor stutters", "motor jerks", "not responding", "non functional", "does not work", "quit working", "broken motor", "broken controller", "controller died", "motor troubleshooting", "throttle problem", "throttle issue", "throttle and pas"],
@@ -828,7 +828,7 @@ export const motorSymptoms: Symptom[] = [
         answers: [
           {
             id: "never-engages",
-            label: "Nothing, ever - no engagement at any assist level, throttle or pedaling",
+            label: "Nothing, ever: no engagement at any assist level, throttle or pedaling",
             evidence: [
               { cause: "brake-cutoff", weight: 4 },
               { cause: "controller-failed", weight: 3 },
@@ -838,7 +838,7 @@ export const motorSymptoms: Symptom[] = [
           },
           {
             id: "works-then-quits",
-            label: "Works normally, then cuts out - and comes back after a rest",
+            label: "Works normally, then cuts out, and comes back after a rest",
             evidence: [
               { cause: "thermal-cutoff", weight: 4 },
               { cause: "pack-sag", weight: 4 },
@@ -861,7 +861,7 @@ export const motorSymptoms: Symptom[] = [
           },
           {
             id: "weak-only",
-            label: "It assists, but only weakly - level 1 works and level 5 does nothing, or it will not pull at all from a stop",
+            label: "It assists, but only weakly: level 1 works and level 5 does nothing, or it will not pull at all from a stop",
             evidence: [
               { cause: "pack-sag", weight: 3 },
               { cause: "phase-connector", weight: 2 },
@@ -886,13 +886,13 @@ export const motorSymptoms: Symptom[] = [
         steps: [
           "Switch on and look for a brake symbol on the display, then squeeze each lever slowly and watch for it appearing and clearing.",
           "Release both levers and check they return fully. A lever held open by a stiff rubber boot, a gummed pivot, an over-tight cable or a pad spring keeps its switch on.",
-          "Find the cut-off connectors - usually a small two-pin plug near each lever, or at the caliper on hydraulic brakes - and unplug them one at a time.",
+          "Find the cut-off connectors, usually a small two-pin plug near each lever, or at the caliper on hydraulic brakes, and unplug them one at a time.",
           "Still parked, wheels on the ground: try assist again with each one unplugged. Instant return of assist names the fault without any measurement.",
           "Plug the cut-off back in before the bike moves another meter. A bike that only assists with its brake cut-off disconnected is a bike waiting to crash.",
         ],
-        tools: ["Nothing - you are unplugging, not disassembling"],
+        tools: ["Nothing, you're only unplugging"],
         safety:
-          "A cut-off unplugged is a test, not a repair, and it removes a safety interlock. Do it standing still or in a private space, and only with the mechanical brakes working - the switch only tells the controller you are braking; the pads are what stop the bike. If unplugging one is the only way the motor runs, that is where the test ends: replace the sensor or lever, or book the repair before riding again.",
+          "A cut-off unplugged is a test, not a repair, and it removes a safety interlock. Do it standing still or in a private space, and only with the mechanical brakes working. The switch only tells the controller you are braking; the pads are what stop the bike. If unplugging one is the only way the motor runs, that is where the test ends: replace the sensor or lever, or book the repair before riding again.",
         answers: [
           {
             id: "unplug-fixed-it",
@@ -934,7 +934,7 @@ export const motorSymptoms: Symptom[] = [
       {
         id: "q-throttle-versus-pas",
         prompt:
-          "Does the throttle work when pedal assist does not - and does assist return when you unplug the throttle?",
+          "Does the throttle work when pedal assist does not, and does assist return when you unplug the throttle?",
         why: "Most hub systems will not produce power if two demand inputs are active at once. A controller must never be caught between a held throttle and a pedal request. So a throttle that does not fully return sits just above idle and silently blocks all assist. That can be a crushed grip, a cracked twist tube, a twisted cable pulling the sleeve round, or a sensor worn off its idle voltage. Unplugging the throttle removes the conflict, so try it before you open anything else. If one input works and the other does not, the power stage is fine and you have a signal problem.",
         kind: "swap",
         animation: "signal-trace",
@@ -1002,23 +1002,23 @@ export const motorSymptoms: Symptom[] = [
         id: "q-push-drag-test",
         prompt:
           "The push test. Roll the bike with the battery off, then with it on, then with the three phase wires shorted together, and describe the resistance you feel.",
-        why: "This is the closest thing to a diagnosis you can get without a second bike. With the phases disconnected, a healthy hub turns with smooth magnetic cogging - the magnets passing the stator teeth - and nothing more. With the controller on but not asked for power, it should still turn freely. A shorted output transistor puts battery voltage straight across a phase pair, and the motor resists in a hard, pulsing pattern you will recognize at once. Shorting all three phases turns the motor into a generator feeding itself: an unbroken winding gives smooth, heavy, even drag, and a broken or shorted one gives notchy, uneven, or almost none. Three conditions, and the motor tells you which part of the chain is broken.",
+        why: "This is the closest you can get to a diagnosis without a second bike. With the phases disconnected, a healthy hub turns with smooth magnetic cogging, the magnets passing the stator teeth, and nothing more. With the controller on but not asked for power, it should still turn freely. A shorted output transistor puts battery voltage straight across a phase pair, and the motor resists in a hard, pulsing pattern you will recognize at once. Shorting all three phases turns the motor into a generator feeding itself: an unbroken winding gives smooth, heavy, even drag, and a broken or shorted one gives notchy, uneven, or almost none. Three conditions, and the motor tells you which part of the chain is broken.",
         kind: "feel",
         animation: "hub-motor",
         steps: [
-          "Battery off, on a clear stretch or with the wheel in a stand: push and note the feel - free, coggy, grinding, or notching.",
+          "Battery off, on a clear stretch or with the wheel in a stand: push and note the feel (free, coggy, grinding, or notching).",
           "Battery on but hands off the controls: push again and compare. Any new pulsing resistance means the controller is energising a winding when it should not.",
           "With the battery off and the phase connector unplugged, twist the three phase ends together and roll the wheel by hand. Expect smooth, uniform, heavy drag.",
           "Separate them again, then open the phase connector and look at the pins: pushed back, green, blackened, or melted. Feel the cable along its route for a hot or swollen section.",
         ],
         tools: ["Your hands", "Wire strippers or a connector to unplug"],
         safety:
-          "Shorting the phases is a safe test with the battery disconnected - you are loading the motor as a generator, not the battery. Do not bridge anything across the battery-side connector, which will deliver a very high current into your tool.",
+          "Shorting the phases is a safe test with the battery disconnected, because you are loading the motor as a generator, not the battery. Do not bridge anything across the battery-side connector, which will deliver a very high current into your tool.",
         answers: [
           {
             id: "free-when-shorted",
             label: "Nearly free when I short the three phases together",
-            meaning: "No current can flow, so a winding or a phase wire is broken somewhere. That is a break, not a dead motor.",
+            meaning: "No current can flow, so a winding or a phase wire is broken somewhere. Look for a break. The motor isn't dead.",
             evidence: [
               { cause: "phase-connector", weight: 5 },
               { cause: "motor-failed", weight: 3 },
@@ -1027,7 +1027,7 @@ export const motorSymptoms: Symptom[] = [
           },
           {
             id: "notchy-shorted",
-            label: "Uneven or notchy drag when shorted - hard spots, or one spot that catches",
+            label: "Uneven or notchy drag when shorted: hard spots, or one spot that catches",
             meaning:
               "With the controller unplugged, the drag comes only from the motor and its cable. Notchy or uneven means the fault is inside the hub, not on the board.",
             evidence: [
@@ -1040,7 +1040,7 @@ export const motorSymptoms: Symptom[] = [
             id: "smooth-heavy",
             label: "Smooth, heavy, even drag when shorted, and free cogging when open",
             meaning:
-              "The windings and the cable are unbroken. The motor is very likely fine - look at the controller and its inputs.",
+              "The windings and the cable are unbroken. The motor is very likely fine. Look at the controller and its inputs.",
             evidence: [
               { cause: "motor-failed", weight: -4 },
               { cause: "phase-connector", weight: -3 },
@@ -1070,8 +1070,8 @@ export const motorSymptoms: Symptom[] = [
       {
         id: "q-cutout-conditions",
         prompt:
-          "When it cuts out, what are the conditions - and what is the display doing at the same instant?",
-        why: "Heat and low voltage look the same at the wheel but need completely different repairs, and the display tells them apart. A heat trip needs a long rest, gets worse the longer you ride, and is worst on a hot day or a steep climb at full assist: the controller is cutting current to protect its own output stage. A low-voltage trip happens on the first hard pull, is worst when the pack is cold and low, and comes back within seconds as the surface charge recovers - usually with the bars collapsing at the same moment. Bars that drop and recover like that mean a battery that cannot deliver amps, not a motor that will not take them.",
+          "When it cuts out, what are the conditions, and what is the display doing at the same instant?",
+        why: "Heat and low voltage look the same at the wheel but need completely different repairs, and the display tells them apart. A heat trip needs a long rest, gets worse the longer you ride, and is worst on a hot day or a steep climb at full assist: the controller is cutting current to protect its own output stage. A low-voltage trip happens on the first hard pull, is worst when the pack is cold and low, and comes back within seconds as the surface charge recovers, usually with the bars collapsing at the same moment. Bars that drop and recover like that mean a battery that cannot deliver amps, not a motor that will not take them.",
         kind: "spec",
         animation: "voltage-sag",
         steps: [
@@ -1125,7 +1125,7 @@ export const motorSymptoms: Symptom[] = [
             label: "It has cut out and not come back at all, and something smells hot or the frame gave a tingling shock",
             stop: true,
             stopMessage:
-              "Leave it switched off. A motor or controller that has cut out for good, smells of burnt varnish, is hot enough to hurt your hand, or has made the frame tingle, has lost insulation somewhere. On a 36–52 V system the shock will not kill you, but that is the least of it. The short is now turning your battery into heat inside a frame full of cable ties, plastic guides and, often, a bag. Do not reset it to see if it comes back. Do not charge a pack that has been running hot. Do not ride it home. Get it to a bench where someone can measure insulation resistance between the windings and the shell, and check the controller's output stage. If the pack is warm or swollen, deal with that first - outside, on a non-combustible surface.",
+              "Leave it switched off. A motor or controller that has cut out for good, smells of burnt varnish, is hot enough to hurt your hand, or has made the frame tingle, has lost insulation somewhere. On a 36–52 V system the shock will not kill you, but that is the least of it. The short is now turning your battery into heat inside a frame full of cable ties, plastic guides and, often, a bag. Do not reset it to see if it comes back. Do not charge a pack that has been running hot. Do not ride it home. Get it to a bench where someone can measure insulation resistance between the windings and the shell, and check the controller's output stage. If the pack is warm or swollen, deal with that first, outside on a non-combustible surface.",
           },
         ],
       },
@@ -1143,7 +1143,7 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [0, 35],
         animation: "circuit-flow",
         explanation:
-          "The brake input has absolute priority on nearly every hub motor. Pull a lever and the controller stops making torque, whether you asked with the throttle or the pedals. That is a safety feature, and it is also why a shifted magnet, a sticky reed switch, two chafed wires shorting together, or a lever that does not fully return can make a perfect bike feel dead. The two common causes: a small magnet that has rotated or come unglued inside the lever body, so the sensor never sees it move away; and a caliper switch whose plunger is held in by pad wear, a stiff seal, or a lever resting against the grip. There is usually no error code, and the display may not even show a brake symbol if the fault is in the wiring. That is why it gets mistaken for a controller. Unplug the cut-off and the answer arrives in ten seconds.",
+          "The brake input has absolute priority on nearly every hub motor. Pull a lever and the controller stops making torque, whether you asked with the throttle or the pedals. It's a safety feature, but a shifted magnet, a sticky reed switch, two chafed wires shorting together, or a lever that does not fully return can make a perfect bike feel dead. The two common causes: a small magnet that has rotated or come unglued inside the lever body, so the sensor never sees it move away; and a caliper switch whose plunger is held in by pad wear, a stiff seal, or a lever resting against the grip. There is usually no error code, and the display may not even show a brake symbol if the fault is in the wiring. So it gets mistaken for a controller. Unplug the cut-off and the answer arrives in ten seconds.",
         fix: {
           steps: [
             {
@@ -1154,7 +1154,7 @@ export const motorSymptoms: Symptom[] = [
               title: "Reset the magnet and the gap",
               body: "On a reed-sensor lever, check the magnet is there, faces the right way, and actually moves away from the sensor when the lever is at rest. A gap of about 2 mm with the lever released is typical, but check yours. Refit or re-glue it so it cannot rotate, then check assist comes back with the connector plugged in.",
               caution:
-                "Do not flood a lever body with superglue to hold a magnet. It glues the lever's own pivot and ruins the brake. Use a couple of dots of the right adhesive, where it cannot run - or replace the sensor.",
+                "Do not flood a lever body with superglue to hold a magnet. It glues the lever's own pivot and ruins the brake. Use a couple of dots of the right adhesive, where it cannot run, or replace the sensor.",
             },
             {
               title: "Make the lever return fully, then fix the wiring",
@@ -1195,7 +1195,7 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [15, 120],
         animation: "circuit-flow",
         explanation:
-          "Three fat phase wires carry the full switched current, and they fail at their weakest point - nearly always a connection. A pin inserted slightly crooked sits on insulation instead of copper. It works until the bike heats, flexes and opens. A half-made connector carrying 30 A arcs, and arcing eats the plating and the plastic housing. And where the loom leaves the hub, the strands fatigue at the grommet until one wire goes open. An open phase can do several things, depending on the controller: a hard cogging refusal to start, an error code, total silence with a healthy display, or a motor that drags when powered, because the controller is pushing current into a winding it cannot switch out of. The push test tells a cable break from a dead motor. Short the three phase ends and roll the wheel: smooth, heavy drag means the windings are unbroken, so the break is outside the hub and is a repairable wire.",
+          "Three fat phase wires carry the full switched current, and they fail at their weakest point, nearly always a connection. A pin inserted slightly crooked sits on insulation instead of copper. It works until the bike heats, flexes and opens. A half-made connector carrying 30 A arcs, and arcing eats the plating and the plastic housing. And where the loom leaves the hub, the strands fatigue at the grommet until one wire goes open. An open phase can do several things, depending on the controller: a hard cogging refusal to start, an error code, total silence with a healthy display, or a motor that drags when powered, because the controller is pushing current into a winding it cannot switch out of. The push test tells a cable break from a dead motor. Short the three phase ends and roll the wheel: smooth, heavy drag means the windings are unbroken, so the break is outside the hub and is a repairable wire.",
         fix: {
           steps: [
             {
@@ -1218,14 +1218,14 @@ export const motorSymptoms: Symptom[] = [
               name: "High-current phase connector and pin set",
               why: "A fresh housing and fresh pins is the actual repair, and it removes the doubt about the old one having been overheated.",
               beforeBuying:
-                "Match gender, pin size, current rating and the original connector type. Also check the hall connector next to it is the right one - people buy a phase plug and try to fit it to the position sensors.",
+                "Match gender, pin size, current rating and the original connector type. Also check the hall connector next to it is the right one. People buy a phase plug and try to fit it to the position sensors.",
               search: "ebike motor phase connector 3 pin high current pins set",
               estCostUsd: [5, 25],
             },
             {
               name: "Silicone-insulated 12 AWG wire",
               why: "Phase runs need to stay flexible at the hub. Stiff PVC cracks at exactly the spot that failed before.",
-              beforeBuying: "Match or exceed the original gauge, and buy enough for the whole run rather than a splice in the middle.",
+              beforeBuying: "Match or exceed the original gauge, and buy enough for the whole run so there's no splice in the middle.",
               search: "12 awg silicone wire high current ebike phase lead",
               estCostUsd: [10, 30],
             },
@@ -1246,7 +1246,7 @@ export const motorSymptoms: Symptom[] = [
         id: "pack-sag",
         name: "Battery voltage collapsing under motor load",
         summary:
-          "The pack is not empty - it cannot deliver the amps, so its terminals fall below the controller's cut-off and assist stops.",
+          "The pack is not empty. It cannot deliver the amps, so its terminals fall below the controller's cut-off and assist stops.",
         prior: 2,
         severity: "moderate",
         diyLevel: "basic",
@@ -1254,12 +1254,12 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [120, 600],
         animation: "voltage-sag",
         explanation:
-          "The controller protects itself the way the battery does: when the terminals fall below its low-voltage threshold, it stops making torque. That threshold is about voltage, not charge left. Voltage at the terminals is the resting figure minus the pack's internal resistance times the current you ask for. That is why an old pack on a 25-minute climb looks like a dying motor: full bars at rest, assist vanishes on the steep part, the bars collapse, and two minutes later the bike is fine. Three questions pin it down. Does it happen only at full current? Does it recover quickly at rest? Is it worse when the pack is cold or low? A healthy pack should not cut out above its last bar. If it does, the pack has high resistance, one parallel group has dropped out, a connection is adding resistance, or the controller is being asked for more current than the motor will take. That last one is why you should not accept 'the new battery fixed it' until a month has passed.",
+          "The controller protects itself the way the battery does: when the terminals fall below its low-voltage threshold, it stops making torque. That threshold is about voltage, not charge left. Voltage at the terminals is the resting figure minus the pack's internal resistance times the current you ask for. On a 25-minute climb an old pack looks like a dying motor: full bars at rest, assist vanishes on the steep part, the bars collapse, and two minutes later the bike is fine. Three questions pin it down. Does it happen only at full current? Does it recover quickly at rest? Is it worse when the pack is cold or low? A healthy pack should not cut out above its last bar. If it does, the pack has high resistance, one parallel group has dropped out, a connection is adding resistance, or the controller is being asked for more current than the motor will take. That last one is why you should not accept 'the new battery fixed it' until a month has passed.",
         fix: {
           steps: [
             {
               title: "Measure rather than guess",
-              body: "Put a meter across the discharge port and watch it while someone loads the motor: rear wheel braced at full assist for ten seconds, or a hill you can repeat. Record the voltage at rest, at the cut, and one minute after. A drop of about 0.25 V or more per series cell that recovers most of the way at rest is internal resistance. That is a pack problem, not a motor problem.",
+              body: "Put a meter across the discharge port and watch it while someone loads the motor: rear wheel braced at full assist for ten seconds, or a hill you can repeat. Record the voltage at rest, at the cut, and one minute after. A drop of about 0.25 V or more per series cell that recovers most of the way at rest is internal resistance. The pack is the problem, and the motor is fine.",
             },
             {
               title: "Rule out the resistance that is not in the cells",
@@ -1267,7 +1267,7 @@ export const motorSymptoms: Symptom[] = [
             },
             {
               title: "Reduce the current the bike is asking for",
-              body: "Correct the tire pressure and remove brake drag. Use a lower assist level with more pedaling on long climbs, and let the pack warm up before a hard ride in cold weather. Then replace the pack with one whose continuous discharge rating really beats the controller's draw. Packs are not opened and rebuilt - the energy stored inside is too dangerous.",
+              body: "Correct the tire pressure and remove brake drag. Use a lower assist level with more pedaling on long climbs, and let the pack warm up before a hard ride in cold weather. Then replace the pack with one whose continuous discharge rating really beats the controller's draw. Don't open or rebuild a pack. The energy stored inside is too dangerous.",
               caution:
                 "Never chase this by fitting a pack with a lower amperage rating, or by defeating the controller's low-voltage cut-off. Both turn a nuisance fault into a damaged or dangerous battery.",
             },
@@ -1285,7 +1285,7 @@ export const motorSymptoms: Symptom[] = [
               name: "Replacement or rebuilt pack",
               why: "If the resistance test is confirmed and the connections are clean, the pack is the fault and no motor work will change that.",
               beforeBuying:
-                "Match voltage, the discharge connector, size and mount, and - most importantly - the BMS continuous and peak current ratings against your controller's actual draw. Buy a pack that out-rates the system, not one that merely fits.",
+                "Match voltage, the discharge connector, size and mount, and most importantly the BMS continuous and peak current ratings against your controller's actual draw. Buy a pack that out-rates the system, not one that merely fits.",
               search: "ebike replacement battery 48V matching discharge connector high current",
               estCostUsd: [150, 600],
             },
@@ -1307,7 +1307,7 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [0, 80],
         animation: "thermal",
         explanation:
-          "A controller's output transistors make heat in proportion to the square of the current, so the difference between cruising and a long climb is huge: double the amps is four times the heat. A thermistor on the heatsink, or a sensor in the motor winding, tells the firmware to cut the current back and then stop output altogether - usually around 90–110 °C at the heatsink. The bike then acts exactly like it has a dead motor for ten minutes, and works perfectly once it has cooled. That is the giveaway. The honest part is that cutting back is a symptom, not a fault. It happens when a hub is working below its efficient speed on a long hill, when a rider uses full assist where a lower level plus gears would do the same job at half the current, when the controller is bolted to plastic instead of the frame, or when a partly shorted phase is making heat with nowhere to go. Find which one, or you will just learn to ride slower.",
+          "A controller's output transistors make heat in proportion to the square of the current, so the difference between cruising and a long climb is huge: double the amps is four times the heat. A thermistor on the heatsink, or a sensor in the motor winding, tells the firmware to cut the current back and then stop output altogether, usually around 90–110 °C at the heatsink. The bike then acts exactly like it has a dead motor for ten minutes, and works perfectly once it has cooled. Look for that one. Cutting back is a symptom. Something else is making the heat. It happens when a hub is working below its efficient speed on a long hill, when a rider uses full assist where a lower level plus gears would do the same job at half the current, when the controller is bolted to plastic instead of the frame, or when a partly shorted phase is making heat with nowhere to go. Find which one, or you will just learn to ride slower.",
         fix: {
           steps: [
             {
@@ -1322,7 +1322,7 @@ export const motorSymptoms: Symptom[] = [
             },
             {
               title: "Change how the bike is worked, not how it is wired",
-              body: "Use the gears. A lower assist level with a faster pedal stroke in an easier gear draws far fewer amps up the same hill. Short bursts, instead of one long full-power pull, keep the heatsink within its budget. On a bike ridden hard all the time, or on cargo loads, the honest answer is a bigger hub or a mid-drive, not a hacked controller.",
+              body: "Use the gears. A lower assist level with a faster pedal stroke in an easier gear draws far fewer amps up the same hill. Short bursts, instead of one long full-power pull, keep the heatsink within its budget. On a bike ridden hard all the time, or on cargo loads, you need a bigger hub or a mid-drive. Don't hack the controller.",
             },
           ],
           parts: [
@@ -1356,7 +1356,7 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [0, 60],
         animation: "signal-trace",
         explanation:
-          "A controller has to decide what to do when the throttle and the pedal-assist signal disagree. The safe answer is to output nothing until one input is clearly at rest. On most systems that rule is absolute, so a demand signal that never returns to idle silences the whole bike. And because nothing looks broken, riders blame the motor. The usual causes: a twist grip whose sleeve is squeezed by a tight handlebar-bag clamp or a cable with no slack; a rubber boot that has gone hard and holds the sleeve turned; a cracked throttle tube spinning on the bar; or a hall sensor worn off its zero, sitting a few hundred millivolts above idle. Check the settings too: a throttle switched off in the display's advanced menu, or a walk-assist-only mode, behaves exactly like a fault. The test takes ten seconds - unplug the throttle and see whether the pedals come alive.",
+          "A controller has to decide what to do when the throttle and the pedal-assist signal disagree. The safe answer is to output nothing until one input is clearly at rest. On most systems that rule is absolute, so a demand signal that never returns to idle silences the whole bike. And because nothing looks broken, riders blame the motor. The usual causes: a twist grip whose sleeve is squeezed by a tight handlebar-bag clamp or a cable with no slack; a rubber boot that has gone hard and holds the sleeve turned; a cracked throttle tube spinning on the bar; or a hall sensor worn off its zero, sitting a few hundred millivolts above idle. Check the settings too: a throttle switched off in the display's advanced menu, or a walk-assist-only mode, behaves exactly like a fault. The test takes ten seconds: unplug the throttle and see whether the pedals come alive.",
         fix: {
           steps: [
             {
@@ -1407,7 +1407,7 @@ export const motorSymptoms: Symptom[] = [
         animation: "circuit-flow",
         premium: true,
         explanation:
-          "A controller fails in a short list of ways, and each has a signature. The big capacitors on the DC bus dry out after years of heat, so the board can no longer supply sudden bursts of current - that shows as cut-outs under hard acceleration with a healthy pack. A gate driver or output transistor shorts, and battery voltage lands permanently across one phase pair, so the motor resists you in a pulsed pattern when you coast. That one is dangerous: an uncontrolled brake and a heat source. A loose or corroded sense connection can make the firmware think the motor has stalled, and it shuts down for good. And many units are potted solid in epoxy, so part-level repair is out of reach however good your soldering is. Before you buy, prove the board is the problem. Check the inputs, confirm the pack under load, show the phases and windings are unbroken with the shorted-phase push test, and swap against a known-good controller of the same protocol. Also check the boring answers first: a fuse in-line or inside the case, and a 5V rail that has collapsed and taken every sensor signal with it.",
+          "A controller fails in a short list of ways, and each has a signature. The big capacitors on the DC bus dry out after years of heat, so the board can no longer supply sudden bursts of current. That shows as cut-outs under hard acceleration with a healthy pack. A gate driver or output transistor shorts, and battery voltage lands permanently across one phase pair, so the motor resists you in a pulsed pattern when you coast. That one is dangerous: an uncontrolled brake and a heat source. A loose or corroded sense connection can make the firmware think the motor has stalled, and it shuts down for good. And many units are potted solid in epoxy, so part-level repair is out of reach however good your soldering is. Before you buy, prove the board is the problem. Check the inputs, confirm the pack under load, show the phases and windings are unbroken with the shorted-phase push test, and swap against a known-good controller of the same protocol. Also check the boring answers first: a fuse in-line or inside the case, and a 5V rail that has collapsed and taken every sensor signal with it.",
         fix: {
           steps: [
             {
@@ -1430,7 +1430,7 @@ export const motorSymptoms: Symptom[] = [
             },
             {
               title: "Power up in the right order",
-              body: "Connect halls, phase leads and display first; connect the battery last. With the wheel off the ground, switch on and read the display before touching the throttle - an error on the screen is a wiring problem to fix now, not a ride to attempt. A wheel that turns backward wants two phase leads swapped, or the controller's own learn procedure if it has one. Stop if anything gets warm with the bike switched off.",
+              body: "Connect halls, phase leads and display first; connect the battery last. With the wheel off the ground, switch on and read the display before touching the throttle. If the screen shows an error, fix that wiring problem before you ride. A wheel that turns backward wants two phase leads swapped, or the controller's own learn procedure if it has one. Stop if anything gets warm with the bike switched off.",
               caution: "If the new board shows no display at all, do not keep powering it up to see whether it wakes. Recheck the supply and the plug order first.",
             },
           ],
@@ -1439,7 +1439,7 @@ export const motorSymptoms: Symptom[] = [
               name: "Replacement controller",
               why: "For when a failed output stage or the potting makes part-level repair impossible, which is most of the time.",
               beforeBuying:
-                "Confirm voltage, amp rating, protocol, sensor types, and every connector and mounting dimension against the old unit. Photograph the labels and both sides of the plug set before ordering - returns on these are slow and expensive.",
+                "Confirm voltage, amp rating, protocol, sensor types, and every connector and mounting dimension against the old unit. Photograph the labels and both sides of the plug set before ordering. Returns on these are slow and expensive.",
               search: "ebike controller replacement matching voltage protocol connector",
               estCostUsd: [45, 200],
             },
@@ -1468,14 +1468,14 @@ export const motorSymptoms: Symptom[] = [
         costEstUsd: [180, 650],
         animation: "thermal",
         explanation:
-          "Hub motors are simple and reliable, and the few ways they fail all trace back to heat or shock. Insulation breaks down when a hub is overloaded again and again on long climbs. The enamel on the winding wire softens, then bridges to the steel core or to the next turn, and the motor heats faster with each ride until it stops. A magnet glued with heat-sensitive adhesive, then cooked, lets go and drags - a loud scrape that ruins the stator surface within a few turns. A winding tail soldered to the hall board can also crack where it flexes. From outside that reads as an open phase, and gets mistaken for a cable fault. Watch for the signs that point at the motor, not the wiring: phase-pair resistance that does not match, continuity from any phase to the hub shell, a frame that gives a tingle, and - the decisive one - a hub that still drags unevenly and notchily when you short the phases and turn it by hand with the controller unplugged. Everything before that test has been the cable, the battery or the inputs.",
+          "Hub motors are simple and reliable, and the few ways they fail all trace back to heat or shock. Insulation breaks down when a hub is overloaded again and again on long climbs. The enamel on the winding wire softens, then bridges to the steel core or to the next turn, and the motor heats faster with each ride until it stops. A magnet glued with heat-sensitive adhesive, then cooked, lets go and drags. You hear a loud scrape, and it ruins the stator surface within a few turns. A winding tail soldered to the hall board can also crack where it flexes. From outside that reads as an open phase, and gets mistaken for a cable fault. Watch for the signs that point at the motor instead of the wiring: phase-pair resistance that does not match, continuity from any phase to the hub shell, a frame that gives a tingle, and (the decisive one) a hub that still drags unevenly and notchily when you short the phases and turn it by hand with the controller unplugged. Everything before that test has been the cable, the battery or the inputs.",
         fix: {
           steps: [
             {
               title: "Test the windings, and the windings alone",
               body: "Disconnect the motor completely from the controller. Measure resistance between each phase pair, with the shorted-phase push test as a cross-check. Then measure each phase to a bare metal point on the hub shell. Continuity to the shell at a few ohms or less means the insulation has failed, and no outside repair will change that.",
               caution:
-                "Do not use a mains-voltage insulation tester on an e-bike motor, and never test with the controller connected - the hall boards and any other electronics go first. A battery-powered meter on its highest resistance range is the right tool here.",
+                "Do not use a mains-voltage insulation tester on an e-bike motor, and never test with the controller connected. The hall boards and any other electronics go first. A battery-powered meter on its highest resistance range is the right tool here.",
             },
             {
               title: "Listen for a released magnet",
@@ -1483,7 +1483,7 @@ export const motorSymptoms: Symptom[] = [
             },
             {
               title: "Decide between rewind, replacement and salvage",
-              body: "A good rewinding shop can rebuild a stator for less than a new hub when the shell and bearings are sound. But it must match the original turns and wire gauge, or the motor's Kv and heat behavior change. Where the hub is proprietary or the shell is damaged, replacement is the honest answer - and the phase cable, hall connector and freewheel can be saved and moved across.",
+              body: "A good rewinding shop can rebuild a stator for less than a new hub when the shell and bearings are sound. But it must match the original turns and wire gauge, or the motor's Kv and heat behavior change. Where the hub is proprietary or the shell is damaged, replace it. The phase cable, hall connector and freewheel can be saved and moved across.",
             },
           ],
           parts: [
@@ -1505,7 +1505,7 @@ export const motorSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "This is a pro job, not because the wheel is hard to change but because the decision needs equipment: an insulation measurement, a rewind quote, and a judgement on whether the frame's dropouts were damaged by a hub running hot. If the bike is under warranty, a cooked winding is usually covered where a chafed cable is not. Get the measurement before anyone opens it.",
+          "Leave this to a pro. Changing the wheel is easy, but the decision needs equipment: an insulation measurement, a rewind quote, and a judgement on whether the frame's dropouts were damaged by a hub running hot. If the bike is under warranty, a cooked winding is usually covered where a chafed cable is not. Get the measurement before anyone opens it.",
         relatedSymptoms: ["hub-noise", "range-collapse"],
       },
     ],

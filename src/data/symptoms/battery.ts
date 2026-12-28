@@ -30,7 +30,7 @@ export const batterySymptoms: Symptom[] = [
       {
         id: "q-rest-vs-load",
         prompt: "Watch the battery display while the motor works hard. What do you see?",
-        why: "This tells a truly empty pack apart from one whose voltage drops when amps flow. A full pack shows full voltage until you pull current - then resistance eats some of it. Empty is gradual. Sag is instant.",
+        why: "This tells a truly empty pack apart from one whose voltage drops when amps flow. A full pack shows full voltage until you pull current. Then its resistance eats some of it. Empty is gradual. Sag is instant.",
         kind: "look",
         animation: "voltage-sag",
         steps: [
@@ -39,13 +39,13 @@ export const batterySymptoms: Symptom[] = [
           "Use full assist on the highest level for the climb, or hold the throttle with the wheel in the air.",
           "Watch the bars for the hardest 10 seconds, then again the moment you stop.",
         ],
-        tools: ["Nothing - you're observing, not measuring"],
+        tools: ["Nothing, you're only watching"],
         answers: [
           {
             id: "instant-collapse",
             label: "Bars drop several steps the instant I pull hard, then bounce back when I stop",
             meaning:
-              "Voltage sag. The energy is in the pack - it just can't get out fast enough.",
+              "Voltage sag. The energy is in the pack. It just can't get out fast enough.",
             evidence: [
               { cause: "cell-internal-resistance", weight: 4 },
               { cause: "weak-cell-group", weight: 2 },
@@ -65,7 +65,7 @@ export const batterySymptoms: Symptom[] = [
           },
           {
             id: "hard-cutoff",
-            label: "Fine one second, completely dead - display off, no assist, no throttle",
+            label: "Fine one second, completely dead the next: display off, no assist, no throttle",
             meaning:
               "The BMS opened the circuit. An empty pack usually warns you first.",
             evidence: [
@@ -87,7 +87,7 @@ export const batterySymptoms: Symptom[] = [
       },
       {
         id: "q-recovery-time",
-        prompt: "After it cuts out, how long until it works again - and what does it feel like?",
+        prompt: "After it cuts out, how long until it works again, and what does it feel like?",
         why: "How it recovers names the cause. A BMS heat trip needs minutes to cool. A cell group rebuilding surface charge takes seconds. A loose connector works again once the shaking stops.",
         kind: "feel",
         answers: [
@@ -143,7 +143,7 @@ export const batterySymptoms: Symptom[] = [
           },
           {
             id: "cold",
-            label: "Cold here - regularly under 10°C / 50°F",
+            label: "Cold here, regularly under 10°C / 50°F",
             evidence: [{ cause: "cold-derate", weight: 4 }],
           },
           {
@@ -201,14 +201,14 @@ export const batterySymptoms: Symptom[] = [
             id: "recovers-high",
             label: "Rides fine, but one cell-group lead reads much lower than the others",
             safety:
-              "Checking group voltages through the balance leads does not require opening the pack. If your pack does not expose balance leads, do not open it - a pack with a weak group is replaced, not repaired.",
+              "Checking group voltages through the balance leads does not require opening the pack. If your pack does not expose balance leads, do not open it. A pack with a weak group gets replaced, not repaired.",
             evidence: [{ cause: "weak-cell-group", weight: 5 }],
           },
           {
             id: "no-meter",
             label: "I don't have a multimeter or don't want to probe a lithium pack",
             meaning:
-              "That is fine. Skip it - what you noticed above usually ranks the causes.",
+              "That is fine. Skip it. What you noticed above usually ranks the causes.",
             evidence: [],
           },
         ],
@@ -223,7 +223,7 @@ export const batterySymptoms: Symptom[] = [
           "Power off, remove the key, then lift the battery out and look at both halves of the connector.",
           "Check pin length and straightness. A pin shorter than its neighbors has been arcing.",
           "Look for dark soot, green/white crust, or melted plastic around any pin.",
-          "Refit it and feel for the click. Wiggle it hard - the pack should not move in the cradle.",
+          "Refit it and feel for the click. Wiggle it hard. The pack should not move in the cradle.",
           "Check the lock or key switch is not worn enough to break contact.",
         ],
         answers: [
@@ -261,7 +261,7 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [180, 600],
         animation: "voltage-sag",
         explanation:
-          "A fresh cell might sit at 20–30 mΩ of internal resistance. After a few hundred cycles it climbs past 80 mΩ - faster with fast charging, heat, or storage at 100%. A 15 A draw across a 10S pack whose resistance tripled then loses several volts at the terminals. The BMS reads terminal voltage, not stored charge, so it calls the pack empty and shuts down. Stop, and the losses vanish: voltage returns and the display shows two bars. Nothing was refilled - the meter was lying about *available* energy. Capacity fade and resistance rise usually come together, but the resistance rise is what you notice under load, and the fade is what shows up as shorter range.",
+          "A fresh cell might sit at 20–30 mΩ of internal resistance. After a few hundred cycles it climbs past 80 mΩ, faster with fast charging, heat, or storage at 100%. A 15 A draw across a 10S pack whose resistance tripled then loses several volts at the terminals. The BMS reads terminal voltage, not stored charge, so it calls the pack empty and shuts down. Stop, and the losses vanish: voltage returns and the display shows two bars. Nothing was refilled. The meter was wrong about how much energy you could use. Capacity fade and resistance rise usually come together, but the resistance rise is what you notice under load, and the fade is what shows up as shorter range.",
         fix: {
           steps: [
             {
@@ -274,7 +274,7 @@ export const batterySymptoms: Symptom[] = [
             },
             {
               title: "Replace the pack",
-              body: "A pack with high internal resistance has cells that are past their useful life. The pack is replaced with a new one, or recycled if the cells are no longer safe to use. Packs are not opened and rebuilt - the energy stored inside is too dangerous to work on without specialized equipment and training.",
+              body: "A pack with high internal resistance has cells that are past their useful life. The pack is replaced with a new one, or recycled if the cells are no longer safe to use. Don't open or rebuild a pack. The energy stored inside is too dangerous to work on without specialized equipment and training.",
             },
           ],
           parts: [
@@ -304,20 +304,20 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [150, 500],
         animation: "battery-pack",
         explanation:
-          "A pack is parallel groups wired in series, and the same current flows through all of them. If group 4 has one high-resistance or worn cell, its voltage dives twice as deep as the others under load. The BMS protects each group, so when that one drops past the low-voltage limit it cuts the whole pack - though groups 1, 2, 3, and 5 still hold charge. On charge, the weak group hits the top limit first, so the BMS stops early and the pack never fills. That is why one fault reads as both 'the charger stopped too soon' and 'the bike died too soon'.",
+          "A pack is parallel groups wired in series, and the same current flows through all of them. If group 4 has one high-resistance or worn cell, its voltage dives twice as deep as the others under load. The BMS protects each group, so when that one drops past the low-voltage limit it cuts the whole pack, even though groups 1, 2, 3, and 5 still hold charge. On charge, the weak group hits the top limit first, so the BMS stops early and the pack never fills. That is why one fault reads as both 'the charger stopped too soon' and 'the bike died too soon'.",
         fix: {
           steps: [
             {
               title: "Get group-level readings",
-              body: "With the balance leads reachable, note every group voltage at rest, at full charge, and after a hard discharge. A spread over ~50 mV at rest after a long charge is an imbalance the BMS cannot fix - a weak group, not drift.",
+              body: "With the balance leads reachable, note every group voltage at rest, at full charge, and after a hard discharge. A spread over ~50 mV at rest after a long charge means a weak group. The BMS cannot balance that away.",
             },
             {
               title: "Confirm with a load test",
-              body: "Discharge at a steady 10 A and watch which group falls fastest. The one that sags hardest while the pack still looks healthy is the culprit - 'needs new cells', not 'needs balancing'.",
+              body: "Discharge at a steady 10 A and watch which group falls fastest. The one that sags hardest while the pack still looks healthy is the weak one. It needs new cells, and balancing won't help.",
             },
             {
               title: "Replace the pack",
-              body: "A pack with a weak cell group is replaced with a new one. Individual cell groups are not swapped inside a sealed pack - the energy stored inside is too dangerous, and mixing cell ages in a series string causes the new group to overwork and fail quickly.",
+              body: "A pack with a weak cell group is replaced with a new one. Individual cell groups are not swapped inside a sealed pack. The energy stored inside is too dangerous, and mixing cell ages in a series string causes the new group to overwork and fail quickly.",
               caution:
                 "Never mix cell ages, brands, or capacities in one series string. It is the most common reason a repair comes back broken.",
             },
@@ -340,7 +340,7 @@ export const batterySymptoms: Symptom[] = [
         id: "bms-cutoff",
         name: "BMS cutting out on current or temperature",
         summary:
-          "The cells are fine. The protection board is doing its job - maybe because something else on the bike is asking for too much.",
+          "The cells are fine. The protection board is doing its job, maybe because something else on the bike is asking for too much.",
         prior: 2,
         severity: "moderate",
         diyLevel: "intermediate",
@@ -348,7 +348,7 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [60, 220],
         animation: "thermal",
         explanation:
-          "The protection board sits between your pack and the bike. It stops over-discharge, over-charge, and over-current. Every trip looks like 'the bike randomly died'. Continuous and peak limits differ: a board rated 15 A continuous may take 25 A for a few seconds - exactly how long a hard climb lasts. If a controller pulls more than the pack is built for, or a phase wire is partly shorted, the BMS is the breaker that trips. Heat lowers those limits further, which is why the same hill cuts out in July and not April.",
+          "The protection board sits between your pack and the bike. It stops over-discharge, over-charge, and over-current. Every trip looks like 'the bike randomly died'. Continuous and peak limits differ: a board rated 15 A continuous may take 25 A for a few seconds, about as long as a hard climb lasts. If a controller pulls more than the pack is built for, or a phase wire is partly shorted, the BMS is the breaker that trips. Heat lowers those limits further, which is why the same hill cuts out in July and not April.",
         fix: {
           steps: [
             {
@@ -357,11 +357,11 @@ export const batterySymptoms: Symptom[] = [
             },
             {
               title: "Measure actual draw",
-              body: "A clamp meter on one DC lead shows whether the system pulls more than the BMS continuous rating. If it does, the BMS is innocent - the controller, motor, or a chafed phase wire is the fault.",
+              body: "A clamp meter on one DC lead shows whether the system pulls more than the BMS continuous rating. If it does, the BMS is fine and the fault is the controller, motor, or a chafed phase wire.",
             },
             {
               title: "Improve the pack's cooling",
-              body: "Take off any sleeve trapped against the case and keep the vent path clear. Never charge straight after a hard ride - let the pack cool first.",
+              body: "Take off any sleeve trapped against the case and keep the vent path clear. Never charge straight after a hard ride. Let the pack cool first.",
             },
             {
               title: "Fix the overdraw, not the BMS",
@@ -401,7 +401,7 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [0, 600],
         animation: "battery-pack",
         explanation:
-          "Fade and resistance rise are cousins, not the same fault. Fade is lost usable amp-hours: the lithium and the graphite that holds it are permanently reduced, so the discharge curve is shorter but still smooth. You feel it as range that dropped bit by bit over months, the same in any weather, with no drama on a climb. Resistance rise feels different - full bars, then a cliff under load. Most older packs have both. Fade alone is a comfort and budget choice; a sagging pack may still hold plenty of energy and only need the right charger, a cooler working range, or a lower-current controller.",
+          "Fade and resistance rise are cousins, not the same fault. Fade is lost usable amp-hours: the lithium and the graphite that holds it are permanently reduced, so the discharge curve is shorter but still smooth. You feel it as range that dropped bit by bit over months, the same in any weather, with no drama on a climb. Resistance rise feels different: full bars, then a cliff under load. Most older packs have both. Fade alone is a comfort and budget choice; a sagging pack may still hold plenty of energy and only need the right charger, a cooler working range, or a lower-current controller.",
         fix: {
           steps: [
             {
@@ -410,7 +410,7 @@ export const batterySymptoms: Symptom[] = [
             },
             {
               title: "Decide whether it's worth acting on",
-              body: "A pack at 70% of rated capacity that still covers your trips is not broken. Replacing it is a comfort purchase - say so before you spend.",
+              body: "A pack at 70% of rated capacity that still covers your trips is not broken. Replacing it buys you range, nothing more. Know that before you spend.",
             },
           ],
           parts: [
@@ -425,7 +425,7 @@ export const batterySymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "No rush. A faded pack is a budget choice, not a safety one - unless it also swells, gets hot at rest, or smells. Then stop and treat it as a fault.",
+          "No rush. A faded pack is safe to keep riding and only a question of budget, unless it also swells, gets hot at rest, or smells. Then stop and treat it as a fault.",
         relatedSymptoms: ["wont-charge"],
       },
       {
@@ -440,7 +440,7 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [10, 120],
         animation: "connector-corrosion",
         explanation:
-          "Everything between your pack and the controller is a connection until it becomes a part. A half-made connection acts just like a dying battery: it delivers until the load asks for more, then arcs, heats, and opens. The tell is that the fault answers to touch - a curb, a reseat, a wiggle of the pack in its cradle. A short or pushed-back pin carries less than its neighbors, overheats, and slowly works itself out. Worn key switches and locking cams let the pack move a hair, and that movement destroys a high-current connector.",
+          "Everything between your pack and the controller is a connection until it becomes a part. A half-made connection acts just like a dying battery: it delivers until the load asks for more, then arcs, heats, and opens. The clue is that the fault answers to touch: a curb, a reseat, a wiggle of the pack in its cradle. A short or pushed-back pin carries less than its neighbors, overheats, and slowly works itself out. Worn key switches and locking cams let the pack move a hair, and that movement destroys a high-current connector.",
         fix: {
           steps: [
             {
@@ -453,7 +453,7 @@ export const batterySymptoms: Symptom[] = [
             },
             {
               title: "Replace what's damaged",
-              body: "A pushed-back pin can sometimes be re-pinned. A burnt connector should be cut out and replaced, not cleaned. Match the amp rating, not just the shape.",
+              body: "A pushed-back pin can sometimes be re-pinned. A burnt connector should be cut out and replaced, not cleaned. Match the amp rating as well as the shape.",
               caution:
                 "Never trim a burnt pin and put it back. The contact area carries the current, and you have just made it smaller.",
             },
@@ -487,16 +487,16 @@ export const batterySymptoms: Symptom[] = [
         prior: 1,
         severity: "minor",
         diyLevel: "basic",
-        timeEst: "Immediate - behavior change",
+        timeEst: "Immediate, it's only a habit",
         costEstUsd: [0, 60],
         animation: "battery-pack",
         explanation:
-          "Two things happen in the cold, and riders mix them up. First, capacity falls: the electrolyte conducts worse and resistance climbs, so a pack rated 13 Ah may only give 8–9 Ah near freezing. Second, the higher resistance causes the voltage sag that triggers early cutoff, so the bike dies while energy remains. The first is temporary physics; the second is why an old pack collapses in winter when it was fine in autumn. **Discharging** in the cold costs capacity you get back on warming, but **charging** below 0°C plates metallic lithium onto the anode - permanent damage and a dendrite risk. Warm the pack before you plug it in.",
+          "Two things happen in the cold, and riders mix them up. First, capacity falls: the electrolyte conducts worse and resistance climbs, so a pack rated 13 Ah may only give 8–9 Ah near freezing. Second, the higher resistance causes the voltage sag that triggers early cutoff, so the bike dies while energy remains. The first is temporary physics; the second is why an old pack collapses in winter when it was fine in autumn. **Discharging** in the cold costs capacity you get back on warming, but **charging** below 0°C plates metallic lithium onto the anode, which is permanent damage and a dendrite risk. Warm the pack before you plug it in.",
         fix: {
           steps: [
             {
               title: "Charge indoors, at temperature",
-              body: "Bring the pack inside for 30–60 minutes before charging. It is the best winter habit, and it protects the cells, not just your range.",
+              body: "Bring the pack inside for 30–60 minutes before charging. It is the best winter habit, and it protects the cells as well as your range.",
             },
             {
               title: "Insulate, but don't heat blindly",
@@ -504,7 +504,7 @@ export const batterySymptoms: Symptom[] = [
             },
             {
               title: "Re-plan the ride",
-              body: "Plan for 25–40% less range below 5°C / 41°F. Use a lower assist level on the way out, so the return trip - when the pack is colder and lower - still has margin.",
+              body: "Plan for 25–40% less range below 5°C / 41°F. Use a lower assist level on the way out, so the return trip still has margin when the pack is colder and lower.",
             },
           ],
           parts: [
@@ -546,7 +546,7 @@ export const batterySymptoms: Symptom[] = [
             },
             {
               title: "Pressure, then drivetrain",
-              body: "Pump the tires to the sidewall range for your load. Then clean the chain and add a dry or wet lube for your weather - not more oil on grit.",
+              body: "Pump the tires to the sidewall range for your load. Then clean the chain and add a dry or wet lube for your weather. Don't put more oil on top of grit.",
             },
           ],
           parts: [
@@ -569,7 +569,7 @@ export const batterySymptoms: Symptom[] = [
         id: "phantom-draw",
         name: "Battery drain while parked",
         summary:
-          "The pack is fine - it's just being used by something you forgot was switched on.",
+          "The pack is fine. Something you forgot was switched on is using it.",
         prior: 1,
         severity: "minor",
         diyLevel: "basic",
@@ -577,14 +577,14 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [0, 35],
         animation: "circuit-flow",
         explanation:
-          "Displays, USB ports, alarms and trackers, lights on an always-live rail, even a half-pressed brake lever - they keep drawing milliamps to amps the whole time. A 100 mA standby drain sounds small until you do the sum: 2.4 Ah a day, about 12 Ah over a work week parked, enough for the controller's undervoltage lockout to trip on Saturday's first hill. Cold also speeds up self-discharge in an old pack, which muddies the diagnosis.",
+          "Displays, USB ports, alarms and trackers, lights on an always-live rail, even a half-pressed brake lever all keep drawing milliamps to amps the whole time. A 100 mA standby drain sounds small until you do the sum: 2.4 Ah a day, about 12 Ah over a work week parked, enough for the controller's undervoltage lockout to trip on Saturday's first hill. Cold also speeds up self-discharge in an old pack, which muddies the diagnosis.",
         fix: {
           steps: [
             {
               title: "Measure standby current",
               body: "With the bike off, put a multimeter in series on the negative lead (or a DC clamp on one wire). Anything above a few tens of milliamps once everything is asleep is worth chasing.",
               caution:
-                "Never put the probes across the pack terminals to measure current. That is a meter straight across a battery. Start on the lowest range with a fused lead.",
+                "Never put the probes across the pack terminals to measure current. That puts the meter straight across a battery. Start on the lowest range with a fused lead.",
             },
             {
               title: "Pull accessories one at a time",
@@ -629,7 +629,7 @@ export const batterySymptoms: Symptom[] = [
               body: "An extra hour lets the BMS finish balancing. If the display reads higher on the next ride, the pack was just unbalanced.",
             },
             {
-              title: "Check the charge port, not just the charger",
+              title: "Check the charge port as well as the charger",
               body: "A worn charge inlet or a loose DC jack can cut the charge short without any sign. Look for heat marks.",
             },
           ],
@@ -660,13 +660,13 @@ export const batterySymptoms: Symptom[] = [
     animation: "circuit-flow",
     guideTitle: "E-bike battery won't charge: the red-light / green-light split",
     guideIntro:
-      "Almost every no-charge fault is one of four things: a dead charger, a BMS protecting itself, a broken charge port, or a pack drained below the board's recovery point. Test them in order - the last one is dangerous to force.",
+      "Almost every no-charge fault is one of four things: a dead charger, a BMS protecting itself, a broken charge port, or a pack drained below the board's recovery point. Test them in order. The last one is dangerous to force.",
     flow: ["q-led-behavior", "q-port-and-cord", "q-deep-discharge", "q-temperature-gate"],
     questions: [
       {
         id: "q-led-behavior",
         prompt: "Plug it in and watch the charger brick. What do the lights do?",
-        why: "The charger's light shows whether the fault is outside the pack (dead charger, short detected) or inside it (BMS refusing current). One look halves the possibilities, which is why I ask before touching a multimeter.",
+        why: "The charger's light shows whether the fault is outside the pack (dead charger, short detected) or inside it (BMS refusing current). One look rules out half the possibilities, so I ask before touching a multimeter.",
         kind: "look",
         animation: "circuit-flow",
         steps: [
@@ -710,7 +710,7 @@ export const batterySymptoms: Symptom[] = [
       {
         id: "q-port-and-cord",
         prompt: "Look at the charge port on the pack and at both ends of the cord.",
-        why: "Charge inlets take the abuse: yanked cables, water, grit, plugs forced in at an angle. Resistance there makes the charger see an open or short circuit, so it shuts down - and the light makes it look like a battery problem.",
+        why: "Charge inlets take the abuse: yanked cables, water, grit, plugs forced in at an angle. Resistance there makes the charger see an open or short circuit, so it shuts down, and the light makes it look like a battery problem.",
         kind: "look",
         animation: "connector-corrosion",
         safety:
@@ -809,7 +809,7 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [35, 90],
         animation: "circuit-flow",
         explanation:
-          "Switch-mode chargers fail predictably. A main capacitor ages and the current limit drifts, or a rectifier dies and there is no output at all. A charger that shows 42 V with nothing connected but drops to 35 V the moment it meets a low pack goes green at once and never charges - so test a charger *loaded*. Also check the obvious: some have a fan that stalls, and the board shuts down from heat after a few minutes.",
+          "Switch-mode chargers fail predictably. A main capacitor ages and the current limit drifts, or a rectifier dies and there is no output at all. A charger that shows 42 V with nothing connected but drops to 35 V the moment it meets a low pack goes green at once and never charges, so test a charger *loaded*. Also check the obvious: some have a fan that stalls, and the board shuts down from heat after a few minutes.",
         fix: {
           steps: [
             {
@@ -836,7 +836,7 @@ export const batterySymptoms: Symptom[] = [
       {
         id: "charger-weak",
         name: "Charger undersized or aging",
-        summary: "It works - just too slowly or too weakly to reach full, which reads as a fault.",
+        summary: "It works, just too slowly or too weakly to reach full, and that looks like a fault.",
         prior: 2,
         severity: "cosmetic",
         diyLevel: "basic",
@@ -855,7 +855,7 @@ export const batterySymptoms: Symptom[] = [
           parts: [
             {
               name: "Higher-amperage charger",
-              why: "Cuts the taper time a lot - if your pack's BMS and cells can take the faster rate.",
+              why: "Cuts the taper time a lot, if your pack's BMS and cells can take the faster rate.",
               beforeBuying:
                 "Check the maker's maximum charge current. Charging above it wears the cells and, on a marginal pack, is a safety risk.",
               search: "ebike fast charger 48V 5A",
@@ -888,7 +888,7 @@ export const batterySymptoms: Symptom[] = [
             },
             {
               title: "Replace the pack if it will not reset",
-              body: "If all groups sit in a healthy range but the board won't close, the BMS has failed and the pack is replaced. A pack that refuses to charge and has a suspect group voltage should not be charged again and again - send it to a recycler.",
+              body: "If all groups sit in a healthy range but the board won't close, the BMS has failed and the pack is replaced. A pack that refuses to charge and has a suspect group voltage should not be charged again and again. Send it to a recycler.",
             },
           ],
           parts: [
@@ -915,7 +915,7 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [10, 60],
         animation: "connector-corrosion",
         explanation:
-          "Charge inlets are soldered or crimped to the pack's internal bus with short, stiff leads - exactly the shape that cracks when a cable is yanked sideways. Corrosion from a wet port raises contact resistance, which shows as heat and a charger that stops early. A port can also pass a visual check and still have a lifted solder pad inside.",
+          "Charge inlets are soldered or crimped to the pack's internal bus with short, stiff leads, and those crack when a cable is yanked sideways. Corrosion from a wet port raises contact resistance, which shows as heat and a charger that stops early. A port can also pass a visual check and still have a lifted solder pad inside.",
         fix: {
           steps: [
             {
@@ -924,7 +924,7 @@ export const batterySymptoms: Symptom[] = [
             },
             {
               title: "Replace the port if damaged",
-              body: "A charge port that is cracked, melted, or has broken solder joints means the pack is replaced. The port is soldered to the pack's internal bus, and repairing it requires opening the sealed pack - which is not safe without specialized equipment.",
+              body: "A charge port that is cracked, melted, or has broken solder joints means the pack is replaced. The port is soldered to the pack's internal bus, so repairing it means opening the sealed pack. That is not safe without specialized equipment.",
               caution:
                 "Do not attempt to open a sealed pack to repair a charge port. The energy stored inside can cause a fire or explosion if shorted.",
             },
@@ -958,7 +958,7 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [10, 90],
         animation: "connector-corrosion",
         explanation:
-          "A blinking charger light usually means the brick's own protection has tripped: over-current, short circuit, or reversed polarity at the plug. The usual cause is a charge cord with a broken inner wire that now and then touches the other one, an inlet that took water, or a plug forced in at an angle so its pins bridge. Here, trying again and again is the wrong instinct - every attempt pushes current through a defect that is heating something you cannot see.",
+          "A blinking charger light usually means the brick's own protection has tripped: over-current, short circuit, or reversed polarity at the plug. The usual cause is a charge cord with a broken inner wire that now and then touches the other one, an inlet that took water, or a plug forced in at an angle so its pins bridge. Don't keep trying. Every attempt pushes current through a defect that is heating something you cannot see.",
         fix: {
           steps: [
             {
@@ -1017,7 +1017,7 @@ export const batterySymptoms: Symptom[] = [
             },
             {
               title: "Charge right after the ride when you can",
-              body: "The cells are warm from discharging. That is the one time on a winter ride when charging is safest - as long as you stay under the board's upper limit.",
+              body: "The cells are warm from discharging. That is the safest time to charge on a winter ride, as long as you stay under the board's upper limit.",
             },
           ],
           parts: [],
@@ -1060,7 +1060,7 @@ export const batterySymptoms: Symptom[] = [
         costEstUsd: [150, 700],
         animation: "battery-pack",
         explanation:
-          "Below about 2.5 V per cell, copper from the anode's current collector starts dissolving into the electrolyte. When the cell is charged again, that copper plates back out as dendrites that can short it from inside - so the failure often shows up days later. The BMS cuts the pack off to stop exactly this, and a pack on a shelf self-discharges into it. That is why 'I left it in the shed over winter' is the most common thing said at a battery recycler.",
+          "Below about 2.5 V per cell, copper from the anode's current collector starts dissolving into the electrolyte. When the cell is charged again, that copper plates back out as dendrites that can short it from inside, so the failure often shows up days later. The BMS cuts the pack off to stop exactly this, and a pack on a shelf self-discharges into it. So \"I left it in the shed over winter\" is how a lot of packs end up at the recycler.",
         fix: {
           steps: [
             {

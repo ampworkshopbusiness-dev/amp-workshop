@@ -730,7 +730,7 @@ export const controllers: Controller[] = [
     voltMax: 84,
     app: false,
     limiterMph: 0,
-    note: "Sold on a number rather than a tune, and it is honest at exactly that number.",
+    note: "Sold on a number, not a tune.",
   },
   {
     id: "fardriver-nd72195",
@@ -1339,7 +1339,7 @@ export const batteryPacks: BatteryPack[] = [
     voltsLabel: "60V",
     ampHours: 60,
     priceUsd: null,
-    note: "Nexbat quotes by cell choice - Samsung 50S or Molicel P50B - so the same pack moves in price and weight.",
+    note: "Nexbat quotes by cell choice (Samsung 50S or Molicel P50B), so the same pack moves in price and weight.",
   },
   {
     id: "nexbat-ub-72",
@@ -1469,7 +1469,7 @@ export const batteryPacks: BatteryPack[] = [
     voltsLabel: "60V",
     ampHours: 79,
     priceUsd: null,
-    note: "Listed 70Ah and 79Ah, the largest used here. From EUR 1,996.50 at fabiride.com (December 2026) - a euro listing, so no US price is stored.",
+    note: "Listed 70Ah and 79Ah, the largest used here. From EUR 1,996.50 at fabiride.com (December 2026). It's a euro listing, so no US price is stored.",
   },
   {
     id: "fabi-72",
@@ -1489,7 +1489,7 @@ export const batteryPacks: BatteryPack[] = [
     voltsLabel: "80V",
     ampHours: 50,
     priceUsd: null,
-    note: "From EUR 2,151.38 (December 2026). FabiRide tops out at 80V and 79Ah - the 96V and 100Ah in the grouped line are Amorge and Electron Cycles.",
+    note: "From EUR 2,151.38 (December 2026). FabiRide tops out at 80V and 79Ah. The 96V and 100Ah in the grouped line are Amorge and Electron Cycles.",
   },
   {
     id: "amorge-16s-60",
@@ -1519,7 +1519,7 @@ export const batteryPacks: BatteryPack[] = [
     voltsLabel: "81V",
     ampHours: 54,
     priceUsd: null,
-    note: "340A continuous. The maker names the series count on the model, which is why it reads 22S here.",
+    note: "340A continuous. The maker names the series count on the model, so it reads 22S here.",
   },
   {
     id: "amorge-30s-108",
@@ -1569,7 +1569,7 @@ export const batteryPacks: BatteryPack[] = [
     voltsLabel: "96V",
     ampHours: 45,
     priceUsd: null,
-    note: "2,599 pounds (December 2026), sold as a combo with the EBMX X-9000 V3 - which is the only controller here that wants this voltage.",
+    note: "2,599 pounds (December 2026), sold as a combo with the EBMX X-9000 V3, the only controller here that wants this voltage.",
   },
   {
     id: "miink-72",
@@ -1738,7 +1738,7 @@ export const stockSprocket = { front: 14, rear: 44 };
 export const sprocketChoices: SprocketChoice[] = [
   { id: "t40", label: "40T rear", teeth: 40, priceUsd: 35, note: "Tallest gear here. More of the motor's revs go into speed, none into pull." },
   { id: "t42", label: "42T rear", teeth: 42, priceUsd: 35, note: "A small step up the range, for a bike that only ever runs flat road." },
-  { id: "t44", label: "44T rear - stock", teeth: 44, priceUsd: 0, note: "The pairing the maker advertises the top speed against, already on the bike - so nothing to buy and nothing changes." },
+  { id: "t44", label: "44T rear - stock", teeth: 44, priceUsd: 0, note: "The pairing the maker advertises the top speed against, already on the bike, so there's nothing to buy." },
   { id: "t46", label: "46T rear", teeth: 46, priceUsd: 35, note: "The first size that starts to buy back acceleration." },
   { id: "t48", label: "48T rear", teeth: 48, priceUsd: 35, note: "Where the Light Bee X and most 72V builds land." },
   { id: "t50", label: "50T rear", teeth: 50, priceUsd: 35, note: "Hill country. The speedometer reads lower and the motor reads cooler." },

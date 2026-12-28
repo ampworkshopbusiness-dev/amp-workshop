@@ -99,12 +99,12 @@ export const faultClasses: FaultClass[] = [
     severity: "moderate",
     costEstUsd: [0, 260],
     what: "The controller sees pack voltage dip below its cutoff threshold and stops driving the motor, even though the charge gauge says there is plenty left.",
-    why: "Under load the controller measures the *loaded* voltage: the pack's open-circuit volts minus the drop across every ohm in the path - cells, BMS, leads, connector, switch. A healthy 13S pack at 60% holds above 44V at 20A. If it falls to 39V, the extra few volts are resistance or a weak group, not emptiness. The gauge is still showing the resting voltage, so the bike dies while it reads 60%.",
+    why: "Under load the controller measures the *loaded* voltage: the pack's open-circuit volts minus the drop across every ohm in the path (cells, BMS, leads, connector, switch). A healthy 13S pack at 60% holds above 44V at 20A. If it falls to 39V, the extra few volts are resistance or a weak group, not emptiness. The gauge is still showing the resting voltage, so the bike dies while it reads 60%.",
     checks: [
       "Charge to full, then read pack voltage at rest with the charger off. A 13S pack is 54.6V full and about 48V at half.",
       "Read it again while holding a climb or a hard throttle. Note the lowest number you see before it cuts.",
       "Compare the two. More than about 3V of extra sag at 20A means resistance in the discharge path, not a flat pack.",
-      "Check the cutoff threshold in the tuning app if the controller has one - a number above about 41.5V on 13S makes the bike quit early and steals real range.",
+      "Check the cutoff threshold in the tuning app if the controller has one. A number above about 41.5V on 13S makes the bike quit early and steals real range.",
     ],
     fix: "Tighten and clean the discharge path first: the connector, the BMS board leads, any inline switch or fuse holder. That is free and it is the most common cause on a bike that has been rained on. Then either raise the pack's health (a balanced charge cycle) or set the cutoff back to a sane floor. 13S should not cut above 41.5V. A pack with a weak group is replaced, not opened and rebuilt.",
     parts: [
@@ -117,7 +117,7 @@ export const faultClasses: FaultClass[] = [
         estCostUsd: [12, 45],
       },
     ],
-    escalate: "A pack with one group sagging 0.5V or more under load is finished. Charging it repeatedly is a fire risk, not a repair - stop and get it opened by someone who does this for a living.",
+    escalate: "A pack with one group sagging 0.5V or more under load is finished. Charging it repeatedly is a fire risk. Stop, and get it opened by someone who does this for a living.",
     relatedSymptoms: ["range-collapse", "power-cuts", "wont-charge"],
   },
   {
@@ -129,16 +129,16 @@ export const faultClasses: FaultClass[] = [
     severity: "moderate",
     costEstUsd: [0, 180],
     what: "Current through the controller exceeded a programmed ceiling, so it opened the output. Some firmware cuts for a few seconds, some derates to a trickle until the board cools.",
-    why: "There are two separate ceilings and riders confuse them constantly. The battery-current limit protects the pack and its wiring; the phase-current limit protects the motor windings and the MOSFETs. Phase current can be several times battery current at low speed, which is why a bike can trip a phase limit while the pack is barely working. Heat raises both effective limits' trip rate because the sense resistor and the switches drift with temperature.",
+    why: "There are two separate ceilings and riders confuse them constantly. The battery-current limit protects the pack and its wiring; the phase-current limit protects the motor windings and the MOSFETs. Phase current can be several times battery current at low speed, so a bike can trip a phase limit while the pack is barely working. Heat raises both effective limits' trip rate because the sense resistor and the switches drift with temperature.",
     checks: [
-      "Time the cut-out. From a stop on a steep hill, or a wheelie, phase current legitimately hits the limit - that is the protection doing its job.",
+      "Time the cut-out. From a stop on a steep hill, or a wheelie, phase current legitimately hits the limit. The protection is doing its job.",
       "Flat road at speed with the same cut-out means the setting is below what the ride demands, or something is drawing more current than it should.",
       "Does it recover in seconds, or only after the board cools? Fast recovery is an electrical trip; slow recovery is thermal.",
       "Feel the controller after a ride. Too hot to hold a palm on it is the fault, not the code.",
       "If the bike is tunable, read both limits and compare them to what the pack's discharge rating and the motor's rating actually are.",
     ],
-    fix: "Set the battery limit at or below the pack's rated continuous discharge, and the phase limit at or below what the motor is built to take. Add airflow or a heatsink path if the board is cooking. A raised limit is never a fix for a cut-out - it is a way to move the failure into the pack or the windings.",
-    escalate: "If current is genuinely excessive at normal throttle - the bike pulls far more amps than the settings allow - that is a shorted winding or a failing controller, and needs a meter on the phase leads rather than a firmware change.",
+    fix: "Set the battery limit at or below the pack's rated continuous discharge, and the phase limit at or below what the motor is built to take. Add airflow or a heatsink path if the board is cooking. Raising the limit never fixes a cut-out. It moves the failure into the pack or the windings.",
+    escalate: "If the bike pulls far more amps at normal throttle than the settings allow, that is a shorted winding or a failing controller. It needs a meter on the phase leads, and firmware won't help.",
     relatedSymptoms: ["range-collapse", "motor-dead", "controller-config"],
   },
   {
@@ -157,18 +157,18 @@ export const faultClasses: FaultClass[] = [
       "Look and smell at the board if it opens with screws. Brown discoloration, a blown gate resistor, or a bulged solder joint is the failure visible.",
       "Check what killed it before replacing it: pinch in the phase cable, a corroded connector arcing, or settings above what the motor takes.",
     ],
-    fix: "Replace the controller, or have the board repaired by someone who has the right fets and a hot-air station. Filing the code away and re-setting the limits will not work - a shorted switch is a shorted switch.",
+    fix: "Replace the controller, or have the board repaired by someone who has the right fets and a hot-air station. Clearing the code and re-setting the limits will not work. A shorted switch stays shorted.",
     parts: [
       {
         name: "Replacement controller, matched to the bike",
-        why: "A shorted switch cannot be reset away; the board is the part. Matched honestly, it is also the cheaper half of a motor-and-controller pair.",
+        why: "A shorted switch cannot be reset away; the board is the part. If it's a true match, it is also the cheaper half of a motor-and-controller pair.",
         beforeBuying:
-          "Voltage (36/48/60/72V), rated current, and the connector family - phase, hall, display - all have to match the harness. A controller that pairs to its own display strand is the wrong part for a bike you want to keep.",
+          "Voltage (36/48/60/72V), rated current, and the connector family (phase, hall, display) all have to match the harness. A controller that pairs to its own display strand is the wrong part for a bike you want to keep.",
         search: "ebike brushless motor controller 48V replacement waterproof",
         estCostUsd: [35, 160],
       },
     ],
-    escalate: "Stop riding a bike that drags. A shorted phase leg pulls uncontrolled current from a pack with no BMS reason to cut it off. That is how a battery pack in a garage gets hot enough to vent.",
+    escalate: "Stop riding a bike that drags. A shorted phase leg pulls uncontrolled current from a pack with no BMS reason to cut it off. A battery pack in a garage gets hot enough to vent that way.",
     relatedSymptoms: ["motor-dead", "hub-noise"],
   },
   {
@@ -179,7 +179,7 @@ export const faultClasses: FaultClass[] = [
     animation: "sensor-ring",
     severity: "moderate",
     costEstUsd: [15, 220],
-    what: "The controller cannot tell where the rotors are, so it either refuses to commutate at all - a hum and no torque - or guesses and lurches until it gives up.",
+    what: "The controller cannot tell where the rotors are, so it either refuses to commutate at all, with a hum and no torque, or guesses and lurches until it gives up.",
     why: "Three hall elements in the hub give three square waves that identify six rotor positions per pole pair. The connector carries five wires: 5V, ground, and the three signals. One dead signal and the pattern is impossible to complete. It fails most often at the plug and at the point where the cable leaves the hub, because both see flex and water. A mis-plug does it too: the phase and hall connectors are nearly the same size and only keyed differently.",
     checks: [
       "Unplug and re-seat both hub connectors, then check the phase pairs are in the right sockets. This fixes a surprising number of these.",
@@ -187,25 +187,25 @@ export const faultClasses: FaultClass[] = [
       "Watch each signal wire while turning the wheel slowly. Each one should swing between near 0V and near 5V, several times per revolution. One that sits still is the faulty element or its wire.",
       "Note where in the rotation it fails. A dead spot at exactly one position per rev is a hall element; random is a connector.",
     ],
-    fix: "Repair the wire at the strain point rather than splicing mid-run, and replace the hall board if a signal is genuinely dead. Some controllers have a sensorless mode that runs without halls; it is a way to get home, not a repair, and it is rough at low speed.",
+    fix: "Repair the wire at the strain point instead of splicing mid-run, and replace the hall board if a signal is dead. Some controllers have a sensorless mode that runs without halls; it is a way to get home, not a repair, and it is rough at low speed.",
     parts: [
       {
         name: "Hall sensor board for the hub",
         why: "One dead element kills the whole pattern, and the board is a cheap part inside an expensive hub.",
         beforeBuying:
-          "Boards are sold by degree spacing - 60 or 120 - and by magnet pitch. Read the old board's markings or the motor's spec before ordering; a board with the right plug but the wrong spacing runs worse than the dead one.",
+          "Boards are sold by degree spacing (60 or 120) and by magnet pitch. Read the old board's markings or the motor's spec before ordering; a board with the right plug but the wrong spacing runs worse than the dead one.",
         search: "hub motor hall sensor board 120 degree replacement",
         estCostUsd: [8, 30],
       },
       {
         name: "Waterproof 5-pin hall connector set",
         why: "More of these faults are the plug than the element, and a fresh sealed connector at the strain point outlives a splice.",
-        beforeBuying: "Count the pins and match the keying - phase and hall plugs are near-twins and only the key differs.",
+        beforeBuying: "Count the pins and match the keying. Phase and hall plugs are near-twins and only the key differs.",
         search: "ebike hall connector 5 pin waterproof set",
         estCostUsd: [5, 20],
       },
     ],
-    escalate: "The hall board lives inside the hub under the stator. Opening a hub needs the right puller and a careful hand with the magnets, and a dropped rotor is a new bill. This is the check that is worth paying for.",
+    escalate: "The hall board lives inside the hub under the stator. Opening a hub needs the right puller and a careful hand with the magnets, and a dropped rotor is a new bill. If you pay for one check, pay for this one.",
     relatedSymptoms: ["motor-dead", "hub-noise", "assist-lag"],
   },
   {
@@ -217,15 +217,15 @@ export const faultClasses: FaultClass[] = [
     severity: "moderate",
     costEstUsd: [0, 90],
     what: "Current is going in and the rotor is not turning, so the controller opens the output after a timeout to keep the windings from cooking.",
-    why: "Usually the wheel genuinely cannot turn: a brake pad dragging or jammed, a seized bearing, a chain wound too tight, a freewheel that has stopped ratcheting. Sometimes the wheel turns but the controller cannot produce a rotating field - one phase lead broken or one connector pin pushed out - and it reads that as a stall. Rare and worse: the motor's internal clutch in a geared hub has shed teeth, so the wheel spins while the rotor does not.",
+    why: "Usually the wheel genuinely cannot turn: a brake pad dragging or jammed, a seized bearing, a chain wound too tight, a freewheel that has stopped ratcheting. Sometimes the wheel turns but the controller cannot produce a rotating field, because one phase lead is broken or one connector pin is pushed out, and it reads that as a stall. Rare and worse: the motor's internal clutch in a geared hub has shed teeth, so the wheel spins while the rotor does not.",
     checks: [
       "Lift the wheel and spin it. Feel for drag, grind, or a place where it stops hard.",
       "Loosen or unclip the brake and spin again. If drag vanishes, this is a brake job and the code was a symptom.",
       "Rock the crank arm or the chain while in gear. A tight spot once per revolution is a stiff link or a chain too short.",
-      " Wiggle the phase connector while holding throttle from a stop. Intermittent recovery points at the plug rather than the motor.",
+      " Wiggle the phase connector while holding throttle from a stop. Intermittent recovery points at the plug, not the motor.",
       "Listen for a rattle from a geared hub while spinning backwards. Shed planetary teeth feel like a hard stop in one direction only.",
     ],
-    fix: "Clear the mechanical bind, then clear the code. A stall that keeps coming back shortens motor life even when the protection saves it, so treat a repeat as a real fault rather than a nuisance.",
+    fix: "Clear the mechanical bind, then clear the code. A stall that keeps coming back shortens motor life even when the protection saves it, so treat a repeat as a real fault.",
     escalate: "A geared hub with broken planets, or a hub bearing that has play, is a wheel-off job. The planetary set is a cheap part; the labor and the wrong-parts risk are not.",
     relatedSymptoms: ["hub-noise", "motor-dead", "chain-skip", "brake-feel"],
   },
@@ -237,7 +237,7 @@ export const faultClasses: FaultClass[] = [
     animation: "brake-hydraulic",
     severity: "minor",
     costEstUsd: [0, 45],
-    what: "The controller is being told to zero assist because a brake switch says a lever is pulled. No fault, no code, and often no error on the display - the bike simply refuses to help.",
+    what: "The controller is being told to zero assist because a brake switch says a lever is pulled. No fault, no code, and often no error on the display. The bike simply refuses to help.",
     why: "Every lever has either a mechanical switch or a magnet-and-sensor pair, and the controller cuts assist when it sees ground (or loses it, depending on wiring). It reads as a dead bike when a lever stays a fraction forward: a hydraulic lever that has been bled with the piston not fully retracted, a mechanical lever with the rubber boot swollen from brake fluid, or a clamp that slipped around the bar after a tip-over. Fluid soaking a magnetic sensor also holds it in the cut state.",
     checks: [
       "Unplug the brake-sensor connector and ride briefly in a safe place. Assist returns means the fault is a lever or a switch, not a controller.",
@@ -246,7 +246,7 @@ export const faultClasses: FaultClass[] = [
       "Check the switch type. A mechanical switch mounted at the lever boss corrodes; a magnetic one has a gap that changes when the lever or the clamp moves.",
       "If the bike has a twist throttle with a cutoff in the grip, roll it with the connector unplugged to separate the two circuits.",
     ],
-    fix: "Adjust the lever so the pad clears the rotor, replace the switch, or clean and dry the connector. On a bike where the rider wants assist to survive a light brake touch - a dirt bike with a rear cutoff, say - the behavior is a firmware setting rather than a fault.",
+    fix: "Adjust the lever so the pad clears the rotor, replace the switch, or clean and dry the connector. On a bike where the rider wants assist to survive a light brake touch, say a dirt bike with a rear cutoff, the behavior is a firmware setting and not a fault.",
     parts: [
       {
         name: "Brake cutoff sensor pair",
@@ -257,7 +257,7 @@ export const faultClasses: FaultClass[] = [
         estCostUsd: [7, 25],
       },
     ],
-    escalate: "If assist stays dead with both brake connectors unplugged, the signal is coming from somewhere else - a throttle circuit or the controller's own input - and that belongs to the electrical wizard rather than this page.",
+    escalate: "If assist stays dead with both brake connectors unplugged, the signal is coming from somewhere else: a throttle circuit or the controller's own input. Use the electrical wizard for that.",
     relatedSymptoms: ["motor-dead", "brake-feel", "power-cuts"],
   },
   {
@@ -268,15 +268,15 @@ export const faultClasses: FaultClass[] = [
     animation: "display-mock",
     severity: "minor",
     costEstUsd: [0, 260],
-    what: "Wheel speed crossed a programmed ceiling and the controller stopped driving. It reads as a hard wall rather than a fade.",
-    why: "Most often the ceiling is a legal limit written into regional firmware - 25 km/h on European-market machines, and the bike behaves normally below it. When the wheel is over-spinning relative to what the drivetrain is doing, the cause is a geared hub whose internal clutch has failed: the outer shell races ahead, the measured speed jumps, and the controller does exactly what it should. Wrong wheel-size or pole-pair settings produce a limit that arrives early and a speedo that lies by the same ratio.",
+    what: "Wheel speed crossed a programmed ceiling and the controller stopped driving. It feels like a hard wall. It doesn't fade.",
+    why: "Most often the ceiling is a legal limit written into regional firmware, 25 km/h on European-market machines, and the bike behaves normally below it. When the wheel is over-spinning relative to what the drivetrain is doing, the cause is a geared hub whose internal clutch has failed: the outer shell races ahead, the measured speed jumps, and the controller does exactly what it should. Wrong wheel-size or pole-pair settings produce a limit that arrives early and a speedo that lies by the same ratio.",
     checks: [
       "Write down the speed where it cuts. A round 25 or 20 km/h, every single time, is firmware.",
-      "Does it cut while coasting downhill, with no throttle input? That is a measured-speed problem, not a demand problem.",
+      "Does it cut while coasting downhill, with no throttle input? The measured speed is wrong. The demand is fine.",
       "Spin the wheel by hand and watch the display. Erratic jumps, or a reading when nothing is being asked, points at a hub or sensor fault.",
       "Check the wheel-size and pole-pair settings against the motor's actual numbers. A 20-inch setting on a 26-inch wheel puts every limit in the wrong place.",
     ],
-    fix: "For a legal ceiling, the change is a firmware setting and it is your call to make - know what your road and path rules allow, because derestricting a bike makes it a different vehicle in most places. For a hub that over-spins, the fix is the internal clutch or planetary set, and the code will keep returning until it is replaced.",
+    fix: "For a legal ceiling, the change is a firmware setting and it is your call to make. Know what your road and path rules allow, because derestricting a bike makes it a different vehicle in most places. For a hub that over-spins, the fix is the internal clutch or planetary set, and the code will keep returning until it is replaced.",
     escalate: "A geared hub is opened with special tools and a press. If the planets are stripped, a replacement hub is usually cheaper and faster than rebuilding one.",
     relatedSymptoms: ["motor-dead", "assist-lag", "display-errors"],
   },
@@ -288,7 +288,7 @@ export const faultClasses: FaultClass[] = [
     animation: "signal-trace",
     severity: "minor",
     costEstUsd: [0, 70],
-    what: "The display and the controller talk over a single-wire serial bus. When the line drops, the screen shows a comms or low-voltage code, then goes dark - and assist follows the display down on the systems that gate on it.",
+    what: "The display and the controller talk over a single-wire serial bus. When the line drops, the screen shows a comms or low-voltage code, then goes dark, and assist follows the display down on the systems that gate on it.",
     why: "One data wire, 5V and ground, run through a coil cable from the bars down the frame and into a small modular plug. Three things break it: the pin sleeves back out of the plug housing when someone unplugs it by the cable, the cord gets pinched where it passes under a deck or through a handlebar clamp, and water gets into the plug and corrodes the contacts. After a wash or a rain ride is the tell.",
     checks: [
       "Wiggle the display plug with the bike on. A flicker you can trigger by hand is the fault, and you are done guessing.",
@@ -297,24 +297,24 @@ export const faultClasses: FaultClass[] = [
       "Check the cable's whole route for a pinch point: under a clamp, inside a stem, behind a deck plate. Pull the cable free and re-test.",
       "Unplug and re-seat every display and controller connector once with the power off. Corroded pins that were re-seated in the past can look fine and still be intermittent.",
     ],
-    fix: "Re-seat or re-crimp the pin, replace the coil cable, dry the connector and put a film of dielectric grease in it. A damaged data wire is usually repaired at the plug end rather than mid-cable, because mid-cable splices in a flexing harness come back.",
+    fix: "Re-seat or re-crimp the pin, replace the coil cable, dry the connector and put a film of dielectric grease in it. A damaged data wire is usually repaired at the plug end, because mid-cable splices in a flexing harness fail again.",
     parts: [
       {
         name: "Contact cleaner and dielectric grease",
         why: "Half of comms faults are a wet plug; cleaning and sealing one is the repair, not the preamble.",
-        beforeBuying: "Any electronics-grade contact cleaner works. The grease is dielectric - it seals without conducting, so a normal conductive grease is the wrong tube.",
+        beforeBuying: "Any electronics-grade contact cleaner works. The grease is dielectric. It seals without conducting, so a normal conductive grease is the wrong tube.",
         search: "electrical contact cleaner dielectric grease connector",
         estCostUsd: [8, 18],
       },
       {
         name: "Display extension or coil cable",
         why: "A pinched data line comes back every ride until the cable is replaced, and the run is the cheap part.",
-        beforeBuying: "Match the connector at both ends and the pin count - displays are not interchangeable across brands even when the plug looks the same.",
+        beforeBuying: "Match the connector at both ends and the pin count. Displays are not interchangeable across brands even when the plug looks the same.",
         search: "ebike display extension cable connector repair",
         estCostUsd: [8, 30],
       },
     ],
-    escalate: "If the 5V supply is missing, the short may be inside the controller's regulator rather than in the cable. That is a board-level question, and the cheapest test is a known-good display on the same plug.",
+    escalate: "If the 5V supply is missing, the short may be inside the controller's regulator instead of the cable. You'd have to test the board for that, and the cheapest test is a known-good display on the same plug.",
     relatedSymptoms: ["display-errors", "power-cuts", "vooc-no-connect"],
   },
 ];
@@ -338,7 +338,7 @@ export const codeGroups: CodeGroup[] = [
     where: "The blink counts live in the controller's own manual, and the two brands share controller families, so a table for one often covers the other.",
     note: "These machines have less screen and more light: the fastest read is the LED's rhythm at the controller, not a number on a display. Treat the blink count as a pointer to a mechanism, and test the mechanism.",
     quickRead: [
-      "Note whether the LED is steady, slowly blinking, or rapidly blinking - those are different families of problem before you count anything.",
+      "Note whether the LED is steady, slowly blinking, or rapidly blinking. Those are different families of problem before you count anything.",
       "Count blinks with the key on and the fault present. Many only latch a code after the fault actually occurs, not on a cold boot.",
       "Re-seat the phase and hall plugs at the controller before believing any code, because a loose hub connector reproduces several of them.",
     ],
@@ -349,7 +349,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "A fast pattern is an immediate trip rather than a thermal one - over-current, or a shorted phase leg. The rhythm carries the information here: fast means it happened the moment you asked for power.",
+          "A fast pattern is an immediate trip and not a thermal one: over-current, or a shorted phase leg. The rhythm carries the information here: fast means it happened the moment you asked for power.",
         test: "overcurrent",
       },
       {
@@ -357,7 +357,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "A slow repeating pattern reads as a fault the controller can live with but cannot resolve - most often a position signal it cannot trust, so it is refusing to commutate rather than protecting anything.",
+          "A slow repeating pattern is a fault the controller can live with but cannot resolve, most often a position signal it cannot trust, so it refuses to commutate.",
         test: "hall",
       },
       {
@@ -374,11 +374,11 @@ export const codeGroups: CodeGroup[] = [
     id: "ninebot-es",
     brand: "Ninebot ES / Eride Pro family",
     brands: ["eride-pro"],
-    format: "A number after an E on the screen - E06, E18, E22, E24 - or a short letter string such as ErL0.",
+    format: "A number after an E on the screen (E06, E18, E22, E24), or a short letter string such as ErL0.",
     where: "The scooter's own app and the vendor manual are the only tables worth trusting; firmware revisions changed some meanings.",
     note: "This family's screens show a code for a state as often as for a fault, so the first question is whether the number arrived with something happening or was already there. The letters matter too: **ErL0**-style strings are a different family from the plain E-numbers, and mixing the two up sends you down the wrong path.",
     quickRead: [
-      "Charge fully and restart before chasing a code that appeared on a low battery - the low-voltage protection on these trips early and prints something that reads like a fault.",
+      "Charge fully and restart before chasing a code that appeared on a low battery. The low-voltage protection on these trips early and prints something that reads like a fault.",
       "Check the display cable at the stem first. These route the harness through a hinge, and that is where it chafes.",
       "Note whether the code clears when the motor is warm or only when cold, which separates a thermal limit from an electrical one.",
     ],
@@ -388,7 +388,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "Most often reported here as a throttle or accelerator-signal fault: the hall throttle not returning to its rest voltage, or its 5V feed missing. Some firmware revisions use the same number for a motor-hall fault, which is why the number alone is not enough.",
+          "Most often reported here as a throttle or accelerator-signal fault: the hall throttle not returning to its rest voltage, or its 5V feed missing. Some firmware revisions use the same number for a motor-hall fault, so the number alone is not enough.",
       },
       {
         code: "E06",
@@ -427,7 +427,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "The **ErL** prefix belongs to a different family from the plain E-numbers, and reads as a state rather than a failure: the pack at or under its cutoff, or the display losing the controller on the single-wire bus. Charge it fully and see whether the code is still there.",
+          "The **ErL** prefix belongs to a different family from the plain E-numbers, and describes a state more than a failure: the pack at or under its cutoff, or the display losing the controller on the single-wire bus. Charge it fully and see whether the code is still there.",
         test: "comms",
       },
     ],
@@ -437,12 +437,12 @@ export const codeGroups: CodeGroup[] = [
     brand: "Bonnell / MotoTec kits",
     brands: ["bonnell", "mototec"],
     format: "A number on a small LCD, or a two-character code on the panels shipped with kit controllers.",
-    where: "The printed sheet in the kit box - the same one that shows the wiring diagram. It is the only table that matches the firmware actually shipped.",
-    note: "Kit bikes get the same controller rebadged by half a dozen sellers, and the sheet that comes in the box changes between production runs. If your kit came with a diagram taped inside the controller cover, photograph it before anything else - that photo is worth more than any list on the internet.",
+    where: "The printed sheet in the kit box, the same one that shows the wiring diagram. It is the only table that matches the firmware actually shipped.",
+    note: "Kit bikes get the same controller rebadged by half a dozen sellers, and the sheet that comes in the box changes between production runs. If your kit came with a diagram taped inside the controller cover, photograph it before anything else. It's worth more than any list on the internet.",
     quickRead: [
       "Confirm the throttle type. Kits ship both hall-effect and 1-5V throttles, and the wrong one produces a fault that looks electronic and is a part mismatch.",
       "Check the brake cutoffs by unplugging each lever, since a stuck cutoff shows as no-assist with a code on some firmware.",
-      "Inspect the connector pin sleeves on the display plug - kit crimps are inconsistent from the factory.",
+      "Inspect the connector pin sleeves on the display plug. Kit crimps are inconsistent from the factory.",
     ],
     codes: [
       {
@@ -450,7 +450,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "Kit LCDs disagree on this one. The two readings that turn up most are a throttle-signal fault and a display-to-controller communication fault - and on a kit build, where the crimps are inconsistent from the factory, both start at the same plug.",
+          "Kit LCDs disagree on this one. The two readings that turn up most are a throttle-signal fault and a display-to-controller communication fault. On a kit build, where the crimps are inconsistent from the factory, both start at the same plug.",
       },
       {
         code: "E02",
@@ -484,7 +484,7 @@ export const codeGroups: CodeGroup[] = [
     brands: ["macfox", "ridstar"],
     format: "An error number on the LCD bar display, sometimes only visible for a second after a restart.",
     where: "The vendor's support page for the exact model year, because the displays changed between revisions.",
-    note: "These bikes are usually sold direct, so the code table lives on a support page for one model year rather than in a manual. Screenshot the page when you find it and keep it - the listings disappear and change. The screen on these is also the display of the same comms bus every other bike has, so an intermittent blank plus a code is nearly always a connector.",
+    note: "These bikes are usually sold direct, so the code table lives on a support page for one model year and not in a manual. Screenshot the page when you find it and keep it. The listings disappear and change. The screen on these is also the display of the same comms bus every other bike has, so an intermittent blank plus a code is nearly always a connector.",
     quickRead: [
       "Photograph the code before it clears. Write down what you were doing when it appeared.",
       "Reseat the display plug and the main harness pass-through where the frame splits.",
@@ -510,14 +510,14 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "A bare two-digit number is the controller's own code rather than the display's translation of one. In the generic families behind these bikes, **03** is most often a brake-cutter or throttle input that is out of range at power-on.",
+          "A bare two-digit number is the controller's own code, not the display's translation of one. In the generic families behind these bikes, **03** is most often a brake-cutter or throttle input that is out of range at power-on.",
       },
       {
         code: "05",
         meaning: "",
         verify: "needs-check",
         likely:
-          "Listed in the generic families behind these bikes as a motor hall or phase fault. Note that the same two digits mean under-voltage on other controllers - which is the whole reason this table is per brand.",
+          "Listed in the generic families behind these bikes as a motor hall or phase fault. Note that the same two digits mean under-voltage on other controllers, so this table is split by brand.",
         test: "hall",
       },
     ],
@@ -527,8 +527,8 @@ export const codeGroups: CodeGroup[] = [
     brand: "EBOX / Tuttio",
     brands: ["ebox", "tuttio"],
     format: "A short code on the dash, or an LED count on controllers that have no screen at all.",
-    where: "The vendor listing page for the model, plus the controller's own label - note both the controller model and the display model when you ask for the table.",
-    note: "The moped-style machines tend to pair a generic controller with a screen from a different supplier, so the code you see is the display's translation rather than the controller's own number. If you can, get the controller model off its label; that is the thing with the real table behind it.",
+    where: "The vendor listing page for the model, plus the controller's own label. Note both the controller model and the display model when you ask for the table.",
+    note: "The moped-style machines tend to pair a generic controller with a screen from a different supplier, so the code you see is the display's translation and not the controller's own number. If you can, get the controller model off its label; that is the thing with the real table behind it.",
     quickRead: [
       "Find the controller's label and note the model. Two bikes sold as the same thing can have different boards in them.",
       "Check the main discharge connector for a browned or heat-discolored housing, which is the failure behind several cut-out codes.",
@@ -540,7 +540,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "The single-digit dash codes are usually the controller's basic input faults, and **E-1** most often means an input that is out of range the moment you switch on - a throttle not at rest, or a brake-cutter already held.",
+          "The single-digit dash codes are usually the controller's basic input faults, and **E-1** most often means an input that is out of range the moment you switch on: a throttle not at rest, or a brake-cutter already held.",
       },
       {
         code: "E-2",
@@ -566,9 +566,9 @@ export const codeGroups: CodeGroup[] = [
     brands: ["other-moto"],
     format: "A two-digit number on the display, and the same number readable from the controller with a tuning app.",
     where: "The table is republished all over the internet, and every copy is one generation away from a vendor document nobody has linked.",
-    note: "This is the controller family behind an enormous share of mid-drive and hub conversions, so a list of its codes is the single most-requested thing of this kind. Every copy of that list I can find online is a copy of a copy with no traceable source, so the meanings are not stated here as fact. What each row carries instead is the reading those copies agree on, labelled as an inference - agreement between copies of one unsourced list is not a source, but it is a sensible place to start measuring. The behavior underneath each one is real and testable, which is what the page gives you.",
+    note: "This controller family is behind an enormous share of mid-drive and hub conversions, so people ask for its code list more than any other. Every copy of that list I can find online is a copy of a copy with no traceable source, so the meanings are not stated here as fact. Each row carries the reading those copies agree on, labelled as an inference. Copies of one unsourced list agreeing isn't a source, but it is a sensible place to start measuring. The behavior underneath each one is real and testable, and the page covers that.",
     quickRead: [
-      "Plug a tuning app in if the controller has a Bluetooth or wired port - the live fault reason is more useful than a translated number.",
+      "Plug a tuning app in if the controller has a Bluetooth or wired port. The live fault reason is more useful than a translated number.",
       "Note whether the code appears on throttle input, at a standstill, or only after the bike has been working hard. Those three map to three different mechanisms.",
       "Test the free-spin and the 5V rail before replacing anything. Those two cover most of what these codes report.",
     ],
@@ -586,7 +586,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "A stall or locked-rotor timeout on most copies, and a phase-wiring fault on some - which is the same complaint from the controller's point of view, because it cannot build a rotating field either way.",
+          "A stall or locked-rotor timeout on most copies, and a phase-wiring fault on some. To the controller they are the same complaint, because it cannot build a rotating field either way.",
         test: "stall",
       },
       {
@@ -601,7 +601,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "Commonly the brake-cutter input - a lever switch or magnet sensor telling the controller a brake is applied when nothing is being pulled. On some firmware the same number is a controller internal fault, so unplug both levers before you believe it.",
+          "Commonly the brake-cutter input: a lever switch or magnet sensor telling the controller a brake is applied when nothing is being pulled. On some firmware the same number is a controller internal fault, so unplug both levers before you believe it.",
         test: "brake-cut",
       },
       {
@@ -609,7 +609,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "Under-voltage: pack voltage below the controller's cutoff. It shows under load rather than at rest, which is why a full charge seems to fix it for one hill.",
+          "Under-voltage: pack voltage below the controller's cutoff. It shows under load and not at rest, so a full charge seems to fix it for one hill.",
         test: "undervoltage",
       },
       {
@@ -633,7 +633,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "Power MOSFET failure - a shorted switch. The confirming sign needs no table: the wheel drags in regular steps with the phase leads unplugged and everything off.",
+          "Power MOSFET failure, a shorted switch. The confirming sign needs no table: the wheel drags in regular steps with the phase leads unplugged and everything off.",
         test: "mosfet",
       },
       {
@@ -641,7 +641,7 @@ export const codeGroups: CodeGroup[] = [
         meaning: "",
         verify: "needs-check",
         likely:
-          "Wheel speed over the programmed ceiling, or a wheel-size and pole-pair setting that makes the measured speed wrong - in which case the limit arrives early and the speedo lies by the same ratio.",
+          "Wheel speed over the programmed ceiling, or a wheel-size and pole-pair setting that makes the measured speed wrong. In that case the limit arrives early and the speedo lies by the same ratio.",
         test: "overspeed",
       },
     ],

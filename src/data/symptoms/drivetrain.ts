@@ -23,7 +23,7 @@ export const drivetrainSymptoms: Symptom[] = [
     animation: "sensor-ring",
     guideTitle: "Why e-bike pedal assist feels delayed, lurchy, or drops out",
     guideIntro:
-      "Most assist lag is how the sensor works, not a fault. A cadence sensor can't know you're pedaling until the magnets pass, which takes a few tenths of a second at walking pace. Once you know that, the real faults stand out. A missing or shifted magnet cuts assist out at one crank angle per revolution - a sign so specific it saves people buying sensors, controllers, even a torque-sensor assembly. In between are the free fixes: a sensor knocked out of line, or a start-speed and ramp setting doing what it was told.",
+      "Most assist lag is how the sensor works, not a fault. A cadence sensor can't know you're pedaling until the magnets pass, which takes a few tenths of a second at walking pace. Once you know that, the real faults stand out. A missing or shifted magnet cuts assist out at one crank angle per revolution. That sign is so specific it saves people buying sensors, controllers, even a torque-sensor assembly. In between are the free fixes: a sensor knocked out of line, or a start-speed and ramp setting doing what it was told.",
     flow: [
       "q-lag-signature",
       "q-crank-position",
@@ -61,7 +61,7 @@ export const drivetrainSymptoms: Symptom[] = [
             id: "same-crank-angle",
             label: "It cuts out or hesitates at the same crank angle, once per revolution",
             meaning:
-              "Once per revolution means a physical feature on the ring or disc, not an electrical fault. This is the most useful clue on this page.",
+              "Once per revolution means a physical feature on the ring or disc, not an electrical fault. Start with this one. It tells you the most.",
             evidence: [
               { cause: "missing-magnet", weight: 5 },
               { cause: "sensor-alignment", weight: 3 },
@@ -99,12 +99,12 @@ export const drivetrainSymptoms: Symptom[] = [
             ],
             stop: true,
             stopMessage:
-              "Stop, and take the battery off before you check anything else. Assist you didn't ask for - the motor driving the wheel while your feet are still - can hurt you badly: it comes without warning, at full torque. It comes from a torque sensor stuck at a nonzero reading, a shorted or crushed throttle signal line, a cadence sensor the controller thinks is turning, or a controller that has lost its input logic. Don't test it on a road or ride it to the shop in traffic. Disconnect the battery, then push it or take the wheel off and have the drive unit bench-tested. If the throttle is the cause, a chafed wire or wet connector is often the whole story.",
+              "Stop, and take the battery off before you check anything else. Assist you didn't ask for, where the motor drives the wheel while your feet are still, can hurt you badly: it comes without warning, at full torque. It comes from a torque sensor stuck at a nonzero reading, a shorted or crushed throttle signal line, a cadence sensor the controller thinks is turning, or a controller that has lost its input logic. Don't test it on a road or ride it to the shop in traffic. Disconnect the battery, then push it or take the wheel off and have the drive unit bench-tested. If the throttle is the cause, a chafed wire or wet connector is often the whole story.",
             recommendService: true,
           },
           {
             id: "erratic",
-            label: "Erratic - random drop-outs, or assist in unpredictable bands",
+            label: "Erratic: random drop-outs, or assist in unpredictable bands",
             evidence: [
               { cause: "sensor-alignment", weight: 3 },
               { cause: "missing-magnet", weight: 2 },
@@ -133,7 +133,7 @@ export const drivetrainSymptoms: Symptom[] = [
         id: "q-crank-position",
         prompt:
           "Find out whether the drop-out follows a crank position. This test takes three minutes and settles it.",
-        why: "This clue saves the most money: a fault that repeats once per crank revolution is a *missing or misplaced magnet*, almost never an electrical fault. A broken wire or a dying controller has no reason to follow your crank angle. A ring with twelve magnets has every reason to. And a magnet that has fallen out costs nothing to replace - or nothing at all, if the sensor can be moved to read the ones that are left.",
+        why: "This clue saves the most money: a fault that repeats once per crank revolution is a *missing or misplaced magnet*, almost never an electrical fault. A broken wire or a dying controller has no reason to follow your crank angle. A ring with twelve magnets has every reason to. A magnet that has fallen out costs little to replace, or nothing at all if the sensor can be moved to read the ones that are left.",
         kind: "look",
         animation: "sensor-ring",
         steps: [
@@ -145,7 +145,7 @@ export const drivetrainSymptoms: Symptom[] = [
         ],
         tools: ["Tape or marker", "Torch", "A stand, or a friend to hold the bike"],
         safety:
-          "Keep hands, gloves and sleeves away from the chainring and the chain while the assist is on. Turn the cranks from outside the ring, not across the teeth. Don't do this on the kickstand - the bike can topple when the motor kicks in.",
+          "Keep hands, gloves and sleeves away from the chainring and the chain while the assist is on. Turn the cranks from outside the ring, not across the teeth. Don't do this on the kickstand. The bike can topple when the motor kicks in.",
         answers: [
           {
             id: "same-spot-every-rev",
@@ -164,7 +164,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "wanders",
-            label: "It wanders - different point each time, or random",
+            label: "It wanders: different point each time, or random",
             evidence: [
               { cause: "missing-magnet", weight: -4 },
               { cause: "sensor-alignment", weight: 2 },
@@ -174,7 +174,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "no-dropout",
-            label: "No cut-out at all by hand - it's smooth when I turn the cranks",
+            label: "No cut-out at all by hand, it's smooth when I turn the cranks",
             meaning:
               "Then there is nothing positional to find. What's left is design lag, a threshold setting, or a sensor signal that depends on load.",
             evidence: [
@@ -256,7 +256,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "no-sensor-found",
-            label: "I can't find a cadence sensor - I think mine has a torque sensor",
+            label: "I can't find a cadence sensor, I think mine has a torque sensor",
             meaning:
               "Mid-drives from the big makers, and many torque-sensing hub bikes, have the sensor inside the bottom bracket or motor. There is no ring to look at. So the diagnosis moves to calibration and settings.",
             evidence: [
@@ -270,7 +270,7 @@ export const drivetrainSymptoms: Symptom[] = [
       {
         id: "q-system-and-settings",
         prompt: "What kind of sensing does your bike have, and has anyone changed its settings?",
-        why: "Makers put the ramp behavior in software because it's a setting, not a fault. Start speed, acceleration ramp, and whether the motor may push while the cranks are still decide how connected the bike feels. Many 'my assist is laggy' reports end here, and it's a free fix if you can find the menu. The other half is sensor type - a cadence system can never feel as instant as a torque-sensing one, and no part you bolt on changes that.",
+        why: "Makers put the ramp behavior in software because it's a setting, not a fault. Start speed, acceleration ramp, and whether the motor may push while the cranks are still decide how connected the bike feels. Many 'my assist is laggy' reports end here, and it's a free fix if you can find the menu. The other half is sensor type. A cadence system can never feel as instant as a torque-sensing one, and no part you bolt on changes that.",
         kind: "spec",
         animation: "signal-trace",
         steps: [
@@ -292,7 +292,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "cadence-only",
-            label: "Cadence sensor only - a ring on the crank and a sensor on the frame",
+            label: "Cadence sensor only: a ring on the crank and a sensor on the frame",
             meaning:
               "Then some delay is built in. You trade a few hundred milliseconds for a system that is simple, cheap to repair, and works no matter how hard you push the pedals.",
             evidence: [
@@ -303,7 +303,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "torque-sensing",
-            label: "Torque-sensing - mid-drive or a system with no ring I can see",
+            label: "Torque-sensing: mid-drive, or a system with no ring I can see",
             evidence: [
               { cause: "torque-calibration", weight: 4 },
               { cause: "torque-sensor-failure", weight: 3 },
@@ -341,7 +341,7 @@ export const drivetrainSymptoms: Symptom[] = [
       {
         id: "q-intermittent-check",
         prompt: "Last one: does the fault change when you touch, wiggle, or load the bike?",
-        why: "Faults that come and go and answer to touch are connection or mechanical faults. Faults that answer only to how hard you push are sensor faults. That separates a cheap alignment job from an expensive bottom-bracket assembly - $0 against $400. Torque sensors are strain gauges: they measure a tiny elastic twist, so anything that binds the axle, or lets a signal wire break now and then, spoils the reading in a way that looks exactly like an assist fault.",
+        why: "Faults that come and go and answer to touch are connection or mechanical faults. Faults that answer only to how hard you push are sensor faults. That separates a cheap alignment job from an expensive bottom-bracket assembly, $0 against $400. Torque sensors are strain gauges: they measure a tiny elastic twist, so anything that binds the axle, or lets a signal wire break now and then, spoils the reading in a way that looks exactly like an assist fault.",
         kind: "measure",
         animation: "signal-trace",
         steps: [
@@ -381,7 +381,7 @@ export const drivetrainSymptoms: Symptom[] = [
               { cause: "torque-sensor-failure", weight: -3 },
             ],
             meaning:
-              "That's a power supply problem showing up as hesitation. The controller cuts current before the pack shuts off, and it feels like the assist dropping away.",
+              "So the hesitation is really a power supply problem. The controller cuts current before the pack shuts off, and it feels like the assist dropping away.",
           },
           {
             id: "chain-binds",
@@ -408,7 +408,7 @@ export const drivetrainSymptoms: Symptom[] = [
     causes: [
       {
         id: "cadence-design-lag",
-        name: "Cadence sensor response time - a design characteristic, not a fault",
+        name: "Cadence sensor response time, which is how it was designed",
         summary:
           "The sensor can't know you're pedaling until the magnets pass it, so expect a 200–600 ms delay from a standstill.",
         prior: 3,
@@ -418,15 +418,15 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [0, 30],
         animation: "sensor-ring",
         explanation:
-          "A cadence sensor puts out pulses. It can't tell how hard you're pushing, and at low crank speed they arrive slowly: a one-magnet ring at 40 revolutions per minute gives one pulse every 1.5 seconds. So the controller waits, checks which way you're turning, and estimates your cadence before feeding the motor. That costs two to six tenths of a second - longer from a dead stop, shorter once you're spinning. The wait is deliberate: without it the bike would launch the moment you leaned on a pedal at a light. More magnets and Hall sensors shorten it; torque sensors skip it by reading force directly. A consistent, smooth, repeatable beat means nothing is broken. Pedal half a turn early at lights and launch in an easier gear.",
+          "A cadence sensor puts out pulses. It can't tell how hard you're pushing, and at low crank speed they arrive slowly: a one-magnet ring at 40 revolutions per minute gives one pulse every 1.5 seconds. So the controller waits, checks which way you're turning, and estimates your cadence before feeding the motor. That costs two to six tenths of a second, longer from a dead stop, shorter once you're spinning. The wait is deliberate: without it the bike would launch the moment you leaned on a pedal at a light. More magnets and Hall sensors shorten it; torque sensors skip it by reading force directly. A consistent, smooth, repeatable beat means nothing is broken. Pedal half a turn early at lights and launch in an easier gear.",
         fix: {
           steps: [
             {
               title: "Confirm it's uniform",
-              body: "Turn the cranks slowly with the wheel lifted and time the delay ten times at about the same cadence. A steady, repeatable delay is design. Anything that varies by more than a beat or two has a mechanical cause - check the magnet and the alignment.",
+              body: "Turn the cranks slowly with the wheel lifted and time the delay ten times at about the same cadence. A steady, repeatable delay is design. Anything that varies by more than a beat or two has a mechanical cause. Check the magnet and the alignment.",
             },
             {
-              title: "Ride the delay rather than fighting it",
+              title: "Learn to ride with the delay",
               body: "Shift to an easier gear before you stop so the first stroke spins up fast, and start the launch half a crank turn early. Riders who muscle away from lights in a high gear read normal sensor timing as a fault for years.",
             },
           ],
@@ -455,7 +455,7 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [5, 45],
         animation: "sensor-ring",
         explanation:
-          "The ring is a plastic carrier with small magnets pressed into holes, and those press-fits don't last. A knock from a curb or a boot pops one out. A ring refitted wrongly after a crank service can end up with a magnet backwards or in the wrong hole. Because the sensor reads a field, a missing magnet leaves a stretch of the revolution where the controller sees nothing. On many systems it decides you've stopped pedaling and drops assist until the next magnet. That is why the sign is so precise: one cut-out per revolution, at the same angle every time. No wiring fault, dying sensor or controller can do that - none of them know where your cranks are. Spoke magnets fail the same way after a wheel change: the magnet goes back in a different place, so the sensor reads it at an unexpected point in the rotation.",
+          "The ring is a plastic carrier with small magnets pressed into holes, and those press-fits don't last. A knock from a curb or a boot pops one out. A ring refitted wrongly after a crank service can end up with a magnet backwards or in the wrong hole. Because the sensor reads a field, a missing magnet leaves a stretch of the revolution where the controller sees nothing. On many systems it decides you've stopped pedaling and drops assist until the next magnet. So you get one cut-out per revolution, at the same angle every time. No wiring fault, dying sensor or controller can do that, because none of them know where your cranks are. Spoke magnets fail the same way after a wheel change: the magnet goes back in a different place, so the sensor reads it at an unexpected point in the rotation.",
         fix: {
           steps: [
             {
@@ -464,7 +464,7 @@ export const drivetrainSymptoms: Symptom[] = [
             },
             {
               title: "Replace or reposition the magnet",
-              body: "Pressed-in magnets can be popped out and replaced with the right size, driven in squarely with a punch and a block of wood behind the ring. With no spare magnet, some rings let you move the sensor so it reads the remaining magnets evenly. That's a workaround, and it changes the pulse count the controller sees.",
+              body: "Pressed-in magnets can be popped out and replaced with the right size, driven in squarely with a punch and a block of wood behind the ring. With no spare magnet, some rings let you move the sensor so it reads the remaining magnets evenly. It works around the fault, and it changes the pulse count the controller sees.",
               caution:
                 "Don't glue a magnet in with superglue and hope. It cures proud, changes the gap, and the ring becomes almost impossible to remove later. Press in the correct magnet, or replace the ring.",
             },
@@ -510,7 +510,7 @@ export const drivetrainSymptoms: Symptom[] = [
           steps: [
             {
               title: "Set the gap",
-              body: "Loosen the sensor bolt. Bring the face to within about 2 mm of the magnets - two stacked cards works as a gauge - and hold it there while you tighten. Then turn the cranks slowly and check the gap looks the same at every magnet. A ring out of line at only one point is bent, or the crank is.",
+              body: "Loosen the sensor bolt. Bring the face to within about 2 mm of the magnets (two stacked cards work as a gauge) and hold it there while you tighten. Then turn the cranks slowly and check the gap looks the same at every magnet. A ring out of line at only one point is bent, or the crank is.",
             },
             {
               title: "Lock the mounting",
@@ -532,9 +532,9 @@ export const drivetrainSymptoms: Symptom[] = [
             },
             {
               name: "Replacement cadence sensor",
-              why: "Only if the gap is right and the sensor still misses pulses - sensors do fail, but far less often than they get knocked.",
+              why: "Only if the gap is right and the sensor still misses pulses. Sensors do fail, but far less often than they get knocked.",
               beforeBuying:
-                "Match the connector pin count and the reed or Hall type. Check the wire length before you order - a loom too short to reach the controller is a common mistake.",
+                "Match the connector pin count and the reed or Hall type. Check the wire length before you order. A loom too short to reach the controller is a common mistake.",
               search: "ebike cadence pas sensor replacement connector",
               estCostUsd: [10, 25],
             },
@@ -576,7 +576,7 @@ export const drivetrainSymptoms: Symptom[] = [
               name: "Interface/config cable for your controller",
               why: "Without the lead you can't see or change the settings. It pays for itself against one part you didn't need.",
               beforeBuying:
-                "These are controller-specific, not bike-specific. Match the exact controller model. Some bikes need a dealer account for the software, which is worth knowing before you buy the cable.",
+                "These are controller-specific, not bike-specific. Match the exact controller model. Some bikes need a dealer account for the software, so check before you buy the cable.",
               search: "ebike controller configuration cable interface service software",
               estCostUsd: [15, 60],
             },
@@ -603,7 +603,7 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [0, 60],
         animation: "signal-trace",
         explanation:
-          "A torque sensor measures the tiny elastic twist in an axle, spindle, or chainring spider using strain gauges, and the controller turns that twist into current. That gives the natural feel people pay for, but it rests on two things riders rarely check: a calibration that matches a voltage to a force, and a curve that decides how much assist arrives per newton-meter. Makers often set it for an average rider, so a 50 kg rider and a 120 kg rider on the same bike get very different responses - one eager, one dead. Calibration drifts with age, with a re-torqued or replaced bottom bracket, and after a firmware update. A calibration problem, not a fault, shows up as *proportionality*: assist still arrives when you push, but the amount is wrong, or the ramp has a dead band at the start.",
+          "A torque sensor measures the tiny elastic twist in an axle, spindle, or chainring spider using strain gauges, and the controller turns that twist into current. That gives the natural feel people pay for, but it rests on two things riders rarely check: a calibration that matches a voltage to a force, and a curve that decides how much assist arrives per newton-meter. Makers often set it for an average rider, so a 50 kg rider and a 120 kg rider on the same bike get very different responses, one eager and one dead. Calibration drifts with age, with a re-torqued or replaced bottom bracket, and after a firmware update. A calibration problem, not a fault, shows up as *proportionality*: assist still arrives when you push, but the amount is wrong, or the ramp has a dead band at the start.",
         fix: {
           steps: [
             {
@@ -611,7 +611,7 @@ export const drivetrainSymptoms: Symptom[] = [
               body: "Many systems have a recalibration or 'sensor reset' in the app or display menu. It usually needs the cranks still and no pressure on the pedals, and sometimes a set sequence. Follow the instructions exactly, then retest on a route you know.",
             },
             {
-              title: "Adjust the response, not just the level",
+              title: "Adjust the response as well as the level",
               body: "If the bike has response or 'dynamics' settings for each assist level, raise the low end, not the peak. A dead band at the start of the stroke is what riders call lag. The top end rarely is.",
             },
             {
@@ -631,7 +631,7 @@ export const drivetrainSymptoms: Symptom[] = [
           ],
         },
         escalate:
-          "If recalibration and response settings don't help, or assist comes in bands no matter how hard you pedal, the sensor itself is the suspect. That's the next cause, and it takes the right meter to prove.",
+          "If recalibration and response settings don't help, or assist comes in bands no matter how hard you pedal, the sensor itself is the suspect. If so, look at the next cause, which takes the right meter to prove.",
       },
       {
         id: "sts-start",
@@ -645,7 +645,7 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [0, 40],
         animation: "sensor-ring",
         explanation:
-          "'Static start', also sold as zero-start, standing start, or walk assist, decides what happens while the cranks are not moving. Without it, a cadence system must see rotation before it feeds the motor, so you pedal a quarter turn, feel nothing, then get a shove. With it, the controller delivers at a known crank angle, so it needs a torque sensor or a ring with enough magnets to show position. Turn it on where the ring can't do that and you get the opposite complaint: uneven assist, or a lurch as the controller guesses. Gearing is what you feel: from a stop in a hard gear on a heavy bike the cranks barely turn, and a slow sensor plus a long ramp reads as the motor 'not responding'. Walk mode - throttle only, at walking pace - sits in the same menu and muddies the picture.",
+          "'Static start', also sold as zero-start, standing start, or walk assist, decides what happens while the cranks are not moving. Without it, a cadence system must see rotation before it feeds the motor, so you pedal a quarter turn, feel nothing, then get a shove. With it, the controller delivers at a known crank angle, so it needs a torque sensor or a ring with enough magnets to show position. Turn it on where the ring can't do that and you get the opposite complaint: uneven assist, or a lurch as the controller guesses. Gearing is what you feel: from a stop in a hard gear on a heavy bike the cranks barely turn, and a slow sensor plus a long ramp reads as the motor 'not responding'. Walk mode (throttle only, at walking pace) sits in the same menu and muddies the picture.",
         fix: {
           steps: [
             {
@@ -679,7 +679,7 @@ export const drivetrainSymptoms: Symptom[] = [
         id: "torque-sensor-failure",
         name: "Failing torque sensor or damaged signal wiring",
         summary:
-          "Random drop-outs, no pattern, and it changes when you wiggle a wire. Expensive - and a job for someone with the right meter.",
+          "Random drop-outs, no pattern, and it changes when you wiggle a wire. Expensive, and a job for someone with the right meter.",
         prior: 1,
         severity: "serious",
         diyLevel: "pro-only",
@@ -687,12 +687,12 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [60, 550],
         animation: "signal-trace",
         explanation:
-          "A torque sensor is a strain-gauge bridge bonded to a metal part. What makes it useful - measuring a few thousandths of a millimeter of twist - also makes it fragile. It fails in specific ways. The solder joints or gauge bonding crack from fatigue, the cable chafes where it flexes near the bottom bracket, water gets into the connector and corrodes the bridge, or the axle bushings wear so the spindle binds. The signal then sits at an impossible value or drifts, and the controller gives the wrong assist, cuts out as a safety measure, or throws a code. What separates it from an alignment or magnet problem is that it is *not* repeatable at a crank angle and often *does* answer to touch. A drop-out when you wiggle a cable is a broken wire. Grit or play in the spindle will ruin a new sensor if you fit one without fixing it first.",
+          "A torque sensor is a strain-gauge bridge bonded to a metal part. It measures a few thousandths of a millimeter of twist, which makes it useful and also fragile. It fails in specific ways. The solder joints or gauge bonding crack from fatigue, the cable chafes where it flexes near the bottom bracket, water gets into the connector and corrodes the bridge, or the axle bushings wear so the spindle binds. The signal then sits at an impossible value or drifts, and the controller gives the wrong assist, cuts out as a safety measure, or throws a code. What separates it from an alignment or magnet problem is that it is *not* repeatable at a crank angle and often *does* answer to touch. A drop-out when you wiggle a cable is a broken wire. Grit or play in the spindle will ruin a new sensor if you fit one without fixing it first.",
         fix: {
           steps: [
             {
               title: "Confirm it's the sensor and not the loom",
-              body: "Identify the exact model. Then measure the sensor's output at rest and under a known load with the system powered, and compare it with the maker's voltage range. A rest reading that wanders, or that jumps when you flex the cable near the bracket, is the fault - and it may be a wire you can repair rather than a sensor. Check the connector for corrosion first.",
+              body: "Identify the exact model. Then measure the sensor's output at rest and under a known load with the system powered, and compare it with the maker's voltage range. A rest reading that wanders, or that jumps when you flex the cable near the bracket, is the fault. It may be a wire you can repair, so check before you replace the sensor. Check the connector for corrosion first.",
               caution:
                 "This is one of the few brake-adjacent diagnostics where a wrong reading costs a $300 part. If you don't have the service spec for your drive system, don't guess at voltages.",
             },
@@ -702,7 +702,7 @@ export const drivetrainSymptoms: Symptom[] = [
             },
             {
               title: "Repair the cable or replace the assembly",
-              body: "If the damage is a chafed cable near the sensor, a proper splice with sealed connectors and strain relief is a real repair. If the gauge itself is at fault, most makers sell the sensor as a sealed unit. It gets replaced, not rebuilt - and on some frames it is built into the motor or the frame casting.",
+              body: "If the damage is a chafed cable near the sensor, a proper splice with sealed connectors and strain relief is a real repair. If the gauge itself is at fault, most makers sell the sensor as a sealed unit. It gets replaced, not rebuilt, and on some frames it is built into the motor or the frame casting.",
             },
           ],
           parts: [
@@ -741,7 +741,7 @@ export const drivetrainSymptoms: Symptom[] = [
     animation: "chain-drive",
     guideTitle: "E-bike chain skipping under load: measure the chain before you buy anything",
     guideIntro:
-      "Skipping under load is a pitch problem. A worn chain is slightly longer than it was, and a worn cassette has teeth shaped to match that longer pitch. So the two grip each other perfectly until you put one new part between them - then the chain climbs the teeth and jumps off. A chain checker settles which you have for about twelve dollars, and getting it wrong costs real money. Too early and you've replaced a cassette you could have kept. Too late and your new chain has already worn into the shape of the old cogs. E-bikes get there sooner: the motor's steady torque stretches a chain faster and hides the symptoms until the drivetrain is far gone.",
+      "Skipping under load is a pitch problem. A worn chain is slightly longer than it was, and a worn cassette has teeth shaped to match that longer pitch. So the two grip each other perfectly until you put one new part between them. Then the chain climbs the teeth and jumps off. A chain checker settles which you have for about twelve dollars, and getting it wrong costs real money. Too early and you've replaced a cassette you could have kept. Too late and your new chain has already worn into the shape of the old cogs. E-bikes get there sooner: the motor's steady torque stretches a chain faster and hides the symptoms until the drivetrain is far gone.",
     flow: [
       "q-where-skip",
       "q-chain-measure",
@@ -785,7 +785,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "extremes-only",
-            label: "Only in the extremes of the range - biggest-biggest or cross-chained",
+            label: "Only in the extremes of the range: biggest-biggest or cross-chained",
             evidence: [
               { cause: "derailleur-setup", weight: 4 },
               { cause: "wrong-chain-spec", weight: 2 },
@@ -825,17 +825,17 @@ export const drivetrainSymptoms: Symptom[] = [
       },
       {
         id: "q-chain-measure",
-        prompt: "Measure the chain with a checker. This is the test that decides the repair.",
-        why: "A chain wears at the pin and bushing joints, so each link gets a little longer and the whole chain's pitch grows. A checker spans a fixed number of rollers and shows that growth as a percentage. At 0.5% a derailleur chain has stretched enough to start shaping your cassette's teeth - replace it then and you pay for a chain and keep your cassette. At 0.75% the cogs have already worn to match it, and a new chain won't sit on worn teeth. That's the skipping people then blame on the new part. On an e-bike the numbers come sooner: the motor pushes hard in the gears where a pedal bike would spin easily. Measure in three places or more - wear is never even, and the worst span is the honest number.",
+        prompt: "Measure the chain with a checker. The result decides the repair.",
+        why: "A chain wears at the pin and bushing joints, so each link gets a little longer and the whole chain's pitch grows. A checker spans a fixed number of rollers and shows that growth as a percentage. At 0.5% a derailleur chain has stretched enough to start shaping your cassette's teeth. Replace it then and you pay for a chain and keep your cassette. At 0.75% the cogs have already worn to match it, and a new chain won't sit on worn teeth. People then blame the new part for the skipping. On an e-bike the numbers come sooner: the motor pushes hard in the gears where a pedal bike would spin easily. Measure in three places or more. Wear is never even, so go by the worst span.",
         kind: "measure",
         animation: "chain-drive",
         steps: [
-          "Clean the chain first - packed grime holds the tool out and reads low.",
+          "Clean the chain first. Packed grime holds the tool out and reads low.",
           "Hook the checker onto the rollers, in line with the chain, on a free span well away from the derailleurs. Press with the weight of your hand. Don't force it.",
           "Use the 0.5% end first. If that tip drops fully between the rollers, you're at or past 0.5% wear.",
           "If the 0.5% end didn't drop in, try the 0.75% end. If *that* drops in, the chain is well past its life and the cassette has worn with it.",
           "Read the two ends as a decision, not a score. 0.5% on a derailleur drivetrain means change the chain now and you'll probably save the cogs. 0.75% means the cogs have already worn to the chain's new pitch. On a single-speed or an internal gear hub, the replacement point is 0.75%, because those sprockets are hardened, expensive, and built to run a little long.",
-          "Repeat in three places - near the quick link, opposite it, and mid-span - and record the worst. Also note whether the tool drops in at the *front* of a roller and not the back. That means it is riding on worn teeth, so put it back on a clean span.",
+          "Repeat in three places (near the quick link, opposite it, and mid-span) and record the worst. Also note whether the tool drops in at the *front* of a roller and not the back. That means it is riding on worn teeth, so put it back on a clean span.",
         ],
         tools: ["Chain checker (the sort with 0.5% and 0.75% ends)", "Degreaser and a rag"],
         answers: [
@@ -860,7 +860,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "in-spec",
-            label: "Neither end drops in - the chain measures inside spec",
+            label: "Neither end drops in, the chain measures inside spec",
             evidence: [
               { cause: "worn-chain", weight: -5 },
               { cause: "worn-cassette", weight: -3 },
@@ -873,7 +873,7 @@ export const drivetrainSymptoms: Symptom[] = [
             id: "new-chain-checker",
             label: "The chain is new but the tool still drops in at 0.5%",
             meaning:
-              "That's the cassette, not the chain. A new chain on worn teeth sits high, so the tool measures a longer gap than the real pitch. Replace the cassette.",
+              "The cassette is doing it, not the chain. A new chain on worn teeth sits high, so the tool measures a longer gap than the real pitch. Replace the cassette.",
             evidence: [
               { cause: "worn-cassette", weight: 5 },
               { cause: "worn-chain", weight: -3 },
@@ -891,7 +891,7 @@ export const drivetrainSymptoms: Symptom[] = [
       {
         id: "q-cassette-look",
         prompt: "Look at the rear cogs' teeth in good light, and check the chainring too.",
-        why: "Wear has a shape. A worn cog's teeth turn hooked - uneven, pointed on one edge, like a shark fin - because a stretched chain rides higher and cuts them away. You can feel that with a fingernail before you can photograph it. Look at the cogs you use most. If the middle ones are hooked and the outer ones are fine, the wear is real and the cassette goes with the chain.",
+        why: "Wear has a shape. A worn cog's teeth turn hooked, uneven and pointed on one edge like a shark fin, because a stretched chain rides higher and cuts them away. You can feel that with a fingernail before you can photograph it. Look at the cogs you use most. If the middle ones are hooked and the outer ones are fine, the wear is real and the cassette goes with the chain.",
         kind: "look",
         animation: "chain-drive",
         steps: [
@@ -926,7 +926,7 @@ export const drivetrainSymptoms: Symptom[] = [
             evidence: [{ cause: "worn-cassette", weight: 4 }],
             stop: true,
             stopMessage:
-              "Stop. Cogs that rock mean the lockring has backed out, and that is not just a noise. A cluster moving on its freehub can lift the chain off under load, drop it into the spokes, or jam the rear wheel while you brake. Ride nothing until the lockring is off, the threads and splines are checked for chewed metal, and it is refitted with the right tool and real torque. If the splines are cut into, the cogs will keep moving even with a tight lockring, and the wheel needs a mechanic. Don't just tighten it a quarter-turn by feel and go for a ride.",
+              "Stop. Cogs that rock mean the lockring has backed out, and that needs fixing even if you can live with the noise. A cluster moving on its freehub can lift the chain off under load, drop it into the spokes, or jam the rear wheel while you brake. Ride nothing until the lockring is off, the threads and splines are checked for chewed metal, and it is refitted with the right tool and real torque. If the splines are cut into, the cogs will keep moving even with a tight lockring, and the wheel needs a mechanic. Don't just tighten it a quarter-turn by feel and go for a ride.",
             recommendService: true,
           },
           {
@@ -969,7 +969,7 @@ export const drivetrainSymptoms: Symptom[] = [
           "Lift the wheel off the ground and pedal slowly by hand. Watch the chain as it leaves the bottom of the chainring and as it wraps the cassette.",
           "Count the jumps per crank revolution. One per revolution, always at the same crank angle, is a single link or a single tooth.",
           "Flex each link sideways with your thumb along the top run. A link that resists, or snaps back stiffly, is pinned or crushed.",
-          "Check the quick link sits in the chain flat and is fully seated - a half-engaged link is stiff and will click once per turn.",
+          "Check the quick link sits in the chain flat and is fully seated. A half-engaged link is stiff and will click once per turn.",
           "Spin the cranks and look at the chainring edge-on for a wobble. Look for a tooth that has been hit.",
         ],
         tools: ["Your hands", "Chain tool or quick-link pliers if a link needs freeing"],
@@ -985,7 +985,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "bent-ring",
-            label: "The wobble follows the chainring - it's a bent ring or a damaged tooth",
+            label: "The wobble follows the chainring, it's a bent ring or a damaged tooth",
             evidence: [
               { cause: "stiff-link", weight: 2 },
               { cause: "derailleur-setup", weight: 2 },
@@ -994,7 +994,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "load-only",
-            label: "No pattern - it only frees off when I put real load on it, anywhere in the stroke",
+            label: "No pattern, it only frees off when I put real load on it, anywhere in the stroke",
             evidence: [
               { cause: "worn-chain", weight: 4 },
               { cause: "worn-cassette", weight: 4 },
@@ -1012,7 +1012,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "both",
-            label: "Both - a pattern and it's worst under load",
+            label: "Both: there's a pattern, and it's worst under load",
             evidence: [
               { cause: "stiff-link", weight: 3 },
               { cause: "worn-chain", weight: 3 },
@@ -1024,7 +1024,7 @@ export const drivetrainSymptoms: Symptom[] = [
       {
         id: "q-drivetrain-type",
         prompt: "What sort of drivetrain is on the bike?",
-        why: "The faults don't carry over. A derailleur drivetrain skips from chain and cog wear. An internal gear hub slips when its oil is old, its clutches are worn, or a motor has overloaded its cogs - and that slip feels the same as a chain jump. A belt drive doesn't stretch and must never be oiled: one with chain oil on it slips and howls, and a belt or sprocket worn past its limit jumps teeth. Single-speed and hub-motor setups put all their torque into one engagement, so they wear faster, without the warning shifting used to give you.",
+        why: "The faults don't carry over. A derailleur drivetrain skips from chain and cog wear. An internal gear hub slips when its oil is old, its clutches are worn, or a motor has overloaded its cogs. The slip feels the same as a chain jump. A belt drive doesn't stretch and must never be oiled: one with chain oil on it slips and howls, and a belt or sprocket worn past its limit jumps teeth. Single-speed and hub-motor setups put all their torque into one engagement, so they wear faster, without the warning shifting used to give you.",
         kind: "spec",
         animation: "chain-drive",
         answers: [
@@ -1039,7 +1039,7 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "igh",
-            label: "Internal gear hub - Rohloff, Pinion, Enviolo, Shimano Nexus/Alfine, or an e-bike hub",
+            label: "Internal gear hub: Rohloff, Pinion, Enviolo, Shimano Nexus/Alfine, or an e-bike hub",
             evidence: [
               { cause: "igh-belt", weight: 5 },
               { cause: "worn-chain", weight: 1 },
@@ -1075,9 +1075,9 @@ export const drivetrainSymptoms: Symptom[] = [
           },
           {
             id: "mid-motor",
-            label: "Mid-drive - the motor goes through the chain",
+            label: "Mid-drive, the motor goes through the chain",
             meaning:
-              "Then every watt the motor makes goes through that chain. That is why mid-drive chains and cassettes wear two or three times faster than on a pedal bike, and why a worn cassette skips even on flat ground.",
+              "Then every watt the motor makes goes through that chain. So mid-drive chains and cassettes wear two or three times faster than on a pedal bike, and a worn cassette skips even on flat ground.",
             evidence: [
               { cause: "worn-chain", weight: 4 },
               { cause: "worn-cassette", weight: 4 },
@@ -1100,7 +1100,7 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [15, 80],
         animation: "chain-drive",
         explanation:
-          "A chain is a row of pin-and-bushing joints, and they wear as metal rubs on metal with grit grinding in between. As the bushes thin, the pins sit further apart and the links get longer. Nothing looks different - it doesn't rust or kink - so riders ignore it while the pitch grows by half a percent or more. But a chain only pushes properly when its rollers sit between well-shaped teeth. A stretched chain rides high, and under enough torque it slides over the top. That is the skip. E-bikes get there faster: the torque is far higher and sustained in exactly the gears a pedal bike would spin through, and the motor hides the early warning. On a pedal bike you feel the rough drivetrain and ghost shifts for months. On an e-bike the first clear sign is a full slip under power at 15 mph - by which time the cogs have taken the shape of the worn chain.",
+          "A chain is a row of pin-and-bushing joints, and they wear as metal rubs on metal with grit grinding in between. As the bushes thin, the pins sit further apart and the links get longer. It looks the same, with no rust or kinks, so riders ignore it while the pitch grows by half a percent or more. But a chain only pushes properly when its rollers sit between well-shaped teeth. A stretched chain rides high, and under enough torque it slides over the top. You feel that as the skip. E-bikes get there faster: the torque is far higher and sustained in exactly the gears a pedal bike would spin through, and the motor hides the early warning. On a pedal bike you feel the rough drivetrain and ghost shifts for months. On an e-bike the first clear sign is a full slip under power at 15 mph. By then the cogs have taken the shape of the worn chain.",
         fix: {
           steps: [
             {
@@ -1109,7 +1109,7 @@ export const drivetrainSymptoms: Symptom[] = [
             },
             {
               title: "Fit the new chain to the correct length and the right direction",
-              body: "Size the new chain on the largest cog plus the largest ring, with the derailleur in its normal position: wrap it around those two and leave two full links of overlap. Then check the cage is not overstretched in the small-small gear. Some chains have a direction - fit it backwards and shifting suffers. Seat the quick link fully by pulling the chain tight with the cranks forward, then flex it sideways to check.",
+              body: "Size the new chain on the largest cog plus the largest ring, with the derailleur in its normal position: wrap it around those two and leave two full links of overlap. Then check the cage is not overstretched in the small-small gear. Some chains have a direction. Fit one backwards and shifting suffers. Seat the quick link fully by pulling the chain tight with the cranks forward, then flex it sideways to check.",
             },
             {
               title: "Break the chain in properly, then measure again in a month",
@@ -1147,7 +1147,7 @@ export const drivetrainSymptoms: Symptom[] = [
       },
       {
         id: "worn-cassette",
-        name: "Worn rear cogs - a new chain on an old cassette",
+        name: "Worn rear cogs: a new chain on an old cassette",
         summary:
           "The expensive lesson. Worn teeth grip an elongated chain perfectly and reject a new one.",
         prior: 3,
@@ -1157,7 +1157,7 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [35, 260],
         animation: "chain-drive",
         explanation:
-          "Teeth wear to match the chain that runs on them. As the chain's pitch grows, the rollers sit higher on each tooth and cut it into a lopsided hook. Because both parts change together, an old chain and an old cassette fit each other perfectly - the wear is *shared*. Put a new chain on that cassette and its rollers sit low in the tooth valley, which the worn teeth no longer have. Under torque the chain climbs the hook and jumps. That is why a skip that starts the day after a chain change is not a faulty chain, and why a cassette replaced because 'the chain was only a bit worn' usually means the chain was well past 0.75% and nobody measured. Mid-drives suffer most: 1000 W through one small cog, over and over, wears down even a hardened steel cluster. A new cassette plus a new chain costs less than two chains worn out on a dying cassette.",
+          "Teeth wear to match the chain that runs on them. As the chain's pitch grows, the rollers sit higher on each tooth and cut it into a lopsided hook. Because both parts change together, an old chain and an old cassette fit each other perfectly. The wear is *shared*. Put a new chain on that cassette and its rollers sit low in the tooth valley, which the worn teeth no longer have. Under torque the chain climbs the hook and jumps. So a skip that starts the day after a chain change is rarely a faulty chain. A cassette replaced because 'the chain was only a bit worn' usually means the chain was well past 0.75% and nobody measured. Mid-drives suffer most: 1000 W through one small cog, over and over, wears down even a hardened steel cluster. A new cassette plus a new chain costs less than two chains worn out on a dying cassette.",
         fix: {
           steps: [
             {
@@ -1172,7 +1172,7 @@ export const drivetrainSymptoms: Symptom[] = [
             },
             {
               title: "Fit, torque, and re-index",
-              body: "Refit the cogs and spacers in the right places. Tighten the lockring firmly with the right tool - about 40 Nm (30 lbf·ft) for a Shimano-type lockring, but use your maker's number if you have it. Then check the smallest cog is not rubbing the frame, and re-check the limit screws and B-tension, since a new cluster sits slightly differently.",
+              body: "Refit the cogs and spacers in the right places. Tighten the lockring firmly with the right tool, about 40 Nm (30 lbf·ft) for a Shimano-type lockring, but use your maker's number if you have it. Then check the smallest cog is not rubbing the frame, and re-check the limit screws and B-tension, since a new cluster sits slightly differently.",
             },
           ],
           parts: [
@@ -1209,7 +1209,7 @@ export const drivetrainSymptoms: Symptom[] = [
         id: "stiff-link",
         name: "Stiff or pinned link",
         summary:
-          "A link that won't flex clicks and jumps once per revolution - and it's fixed with a pair of hands, not a new drivetrain.",
+          "A link that won't flex clicks and jumps once per revolution. You can fix it with your hands, so don't buy a drivetrain.",
         prior: 2,
         severity: "minor",
         diyLevel: "basic",
@@ -1217,7 +1217,7 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [0, 20],
         animation: "chain-drive",
         explanation:
-          "Every link has to bend as it comes onto the chainring and leaves the cassette. If a chain tool pinched a link shut, or a quick link went in at an angle, or rust has welded the plates together, that link stays rigid and kinks instead of bending. Each time it passes a sprocket you get a clunk and a jump - one per revolution, always at the same point. That is why it is so often mistaken for something far worse, and it is the most common cause of a skip that starts right after a chain change. Rust is the other version: a chain left wet and dry gets stiff links along its whole length, and that chain is usually finished rather than fixable.",
+          "Every link has to bend as it comes onto the chainring and leaves the cassette. If a chain tool pinched a link shut, or a quick link went in at an angle, or rust has welded the plates together, that link stays rigid and kinks instead of bending. Each time it passes a sprocket you get a clunk and a jump, one per revolution, always at the same point. It often gets mistaken for something far worse, and it is the most common cause of a skip that starts right after a chain change. Rust is the other version: a chain left wet and dry gets stiff links along its whole length, and that chain is usually finished.",
         fix: {
           steps: [
             {
@@ -1287,7 +1287,7 @@ export const drivetrainSymptoms: Symptom[] = [
           parts: [
             {
               name: "Correctly specified chain (speed count and e-bike rating)",
-              why: "This is the entire repair.",
+              why: "There's nothing more to this repair.",
               beforeBuying:
                 "Don't be talked into 'fits all speeds'. Check the count for your cassette. For a hub motor or internal gear hub, check the inner width against the sprocket you actually run.",
               search: "ebike rated chain speed count inner width 1/8 OR 3/32",
@@ -1316,7 +1316,7 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [0, 45],
         animation: "chain-drive",
         explanation:
-          "Three settings get blamed for skipping, and sometimes they cause it. B-tension sets the gap between the upper pulley and the cassette. Too close and the pulley fights the cogs on the biggest one, and the chain runs crooked as it bends. Too far and shifts become slow and sloppy. Indexing decides how squarely the chain sits under each cog. A stretched cable, a kinked housing, or a barrel adjuster backed right off leaves the chain half on the neighbouring cog, and under torque it walks off. That feels exactly like a skip. And a hanger bent in a fall puts the whole cage out of line, so the derailleur can't hold the chain square on any cog. A worn or bent chainring, a stiff cage pivot, or a clutch that isn't engaged on a 1x bike make the same clunk. None of these wear metal out. They just put the chain in the wrong place, which is why they are worth ruling out before you spend money on a cluster.",
+          "Three settings get blamed for skipping, and sometimes they cause it. B-tension sets the gap between the upper pulley and the cassette. Too close and the pulley fights the cogs on the biggest one, and the chain runs crooked as it bends. Too far and shifts become slow and sloppy. Indexing decides how squarely the chain sits under each cog. A stretched cable, a kinked housing, or a barrel adjuster backed right off leaves the chain half on the neighbouring cog, and under torque it walks off. That feels exactly like a skip. And a hanger bent in a fall puts the whole cage out of line, so the derailleur can't hold the chain square on any cog. A worn or bent chainring, a stiff cage pivot, or a clutch that isn't engaged on a 1x bike make the same clunk. None of these wear metal out. They just put the chain in the wrong place, so rule them out before you spend money on a cluster.",
         fix: {
           steps: [
             {
@@ -1367,7 +1367,7 @@ export const drivetrainSymptoms: Symptom[] = [
         id: "igh-belt",
         name: "Internal gear hub or belt drive wear and slip",
         summary:
-          "On a hub or belt drive, 'skipping' is usually internal slip, low oil, a worn belt, or contamination - not chain stretch.",
+          "On a hub or belt drive, 'skipping' is usually internal slip, low oil, a worn belt, or contamination. Chain stretch doesn't come into it.",
         prior: 1,
         severity: "moderate",
         diyLevel: "intermediate",
@@ -1375,7 +1375,7 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [20, 400],
         animation: "chain-drive",
         explanation:
-          "An internal gear hub sends torque through planetary gears and, on most designs, a set of pawls or clutches that lock up under load. When they are dry, when the oil has broken down, or when a motor's torque has rounded off the teeth, they don't stop working. They slip for a moment, with a distinctive run-up sound, and it feels exactly like a chain jumping. That is why a hub diagnosed as 'skipping' often just needs a service: hub oil wears out and has a change interval, and e-bike use shortens it. Belt drives are different again. A carbon belt doesn't stretch like a chain. So a belt that slips or jumps teeth has worn teeth on the belt or the sprocket, tension that is too low, sprockets that are out of line, or contamination. And belt contamination nearly always means chain lube, flung or applied by someone who thought it needed oil. It will howl and slip until the belt is replaced. Measure belt stretch with the maker's gauge - you can't judge it by eye. Sprocket wear on a belt system shows as a hooked shape on the plastic-coated teeth.",
+          "An internal gear hub sends torque through planetary gears and, on most designs, a set of pawls or clutches that lock up under load. When they are dry, when the oil has broken down, or when a motor's torque has rounded off the teeth, they don't stop working. They slip for a moment, with a distinctive run-up sound, and it feels exactly like a chain jumping. A hub diagnosed as 'skipping' often just needs a service: hub oil wears out and has a change interval, and e-bike use shortens it. Belt drives are different again. A carbon belt doesn't stretch like a chain. So a belt that slips or jumps teeth has worn teeth on the belt or the sprocket, tension that is too low, sprockets that are out of line, or contamination. And belt contamination nearly always means chain lube, flung or applied by someone who thought it needed oil. It will howl and slip until the belt is replaced. Measure belt stretch with the maker's gauge. You can't judge it by eye. Sprocket wear on a belt system shows as a hooked shape on the plastic-coated teeth.",
         fix: {
           steps: [
             {
@@ -1384,7 +1384,7 @@ export const drivetrainSymptoms: Symptom[] = [
             },
             {
               title: "Service within the design's limits",
-              body: "Hub oil changes are simple on most designs. Drain it, refill with the maker's oil in the stated amount, and set the neutral position for shifting correctly. Clean belts with water and a soft brush, or plain isopropyl. Never use solvent degreaser - it attacks the cord casing. Re-tension to the maker's figure and check the belt runs straight after a short ride.",
+              body: "Hub oil changes are simple on most designs. Drain it, refill with the maker's oil in the stated amount, and set the neutral position for shifting correctly. Clean belts with water and a soft brush, or plain isopropyl. Never use solvent degreaser. It attacks the cord casing. Re-tension to the maker's figure and check the belt runs straight after a short ride.",
               caution:
                 "Do not oil a belt drive. Do not use a hub oil that isn't the maker's specified grade. Friction inside the hub is part of the design, and the wrong oil makes the clutches grab or slip.",
             },
@@ -1434,7 +1434,7 @@ export const drivetrainSymptoms: Symptom[] = [
         costEstUsd: [60, 500],
         animation: "chain-drive",
         explanation:
-          "A rear hub motor has to let the wheel be pedalled forward while its shell drives it. An internal freewheel does that: a set of springs and pawls, or a roller clutch, inside the motor casing. When those pawls wear, chip, or lose spring tension, the drive lets go for a moment under load. You feel a jump and a clunk that is very convincing as a skipping chain. What separates it from a drivetrain fault is where and when. The noise and the slip come from the hub shell, not the cassette. The chain measures inside spec. The cogs look sharp. And it is worst at the moment of most torque - pulling away from a stop, or climbing, in your hardest gear. On a mid-drive it only happens if there is a one-way clutch somewhere else in the system. This is an expensive part of the bike, and riders who don't know the fault exists spend weeks buying chains, cassettes and freehubs before anyone lifts the wheel and spins the motor by hand to listen.",
+          "A rear hub motor has to let the wheel be pedalled forward while its shell drives it. An internal freewheel does that: a set of springs and pawls, or a roller clutch, inside the motor casing. When those pawls wear, chip, or lose spring tension, the drive lets go for a moment under load. You feel a jump and a clunk that is very convincing as a skipping chain. What separates it from a drivetrain fault is where and when. The noise and the slip come from the hub shell, not the cassette. The chain measures inside spec. The cogs look sharp. It is worst at the moment of most torque: pulling away from a stop, or climbing, in your hardest gear. On a mid-drive it only happens if there is a one-way clutch somewhere else in the system. This is an expensive part of the bike, and riders who don't know the fault exists spend weeks buying chains, cassettes and freehubs before anyone lifts the wheel and spins the motor by hand to listen.",
         fix: {
           steps: [
             {
@@ -1443,7 +1443,7 @@ export const drivetrainSymptoms: Symptom[] = [
             },
             {
               title: "Isolate the noise",
-              body: "Lift the wheel and turn it forward by hand, feeling for a notch or a gritty catch through the drive. Then spin it and squeeze the assist briefly, somewhere safe. A click or a shudder from the shell, with no load on the chain, points to the motor's internal drive rather than the sprockets.",
+              body: "Lift the wheel and turn it forward by hand, feeling for a notch or a gritty catch through the drive. Then spin it and squeeze the assist briefly, somewhere safe. A click or a shudder from the shell, with no load on the chain, points to the motor's internal drive. The sprockets are fine.",
               caution:
                 "Do not stand the wheel in a fork and run a hub motor at full torque with the axle loose. It wants to spin itself out of your hands the first time a pawl engages.",
             },

@@ -79,15 +79,15 @@ export const copy = {
        so "your answers" alone would no longer cover what the page put on screen. */
     safeBody: [
       "The rankings are a best guess based on your answers and the words you type, not a certified diagnosis.",
-      "If you're not confident about the brakes or the steering, take it to us or a local shop. Batteries are tested externally and replaced, never opened.",
+      "If you're not confident about the brakes or the steering, bring it to me or a local shop. Batteries are tested externally and replaced, never opened.",
       "ALWAYS check bolt tightness and tire clearance before riding.",
     ],
     affiliateTitle: "Affiliate links",
     affiliateBody:
-      "Affiliate links are marked on every page that uses them. No one pays for a part to be recommended - the picks come from what works on the bench.",
+      "Affiliate links are marked on every page that uses them. No one pays for a part to be recommended. The picks come from what works on the bench.",
     reportTitle: "Report a mistake.",
     reportBody:
-      "A wrong price, a missing bike, a step that read badly - tell me and I'll fix it.",
+      "A wrong price, a missing bike, a step that read badly: tell me and I'll fix it.",
     suggestCta: "Suggest a change →",
   },
 
@@ -95,7 +95,7 @@ export const copy = {
     /** The front page's own words. The older keys below still feed other places. */
     hero: {
       title: "Don't walk it home",
-      ledeBefore: "I fix e-bikes at your door, within",
+      ledeBefore: "I'm a student with a motorcycle and a toolbag, and I fix e-bikes at your door within",
       ledeAfter: ". You get the price before I start.",
       ask: "What's it doing?",
       diagnose: "Find the fault, free",
@@ -140,7 +140,7 @@ export const copy = {
     alsoKicker: "Also on the table",
     alsoLead: "I specialize in e-bikes and electric dirt bikes, but I also work on:",
     alsoNote:
-      "The diagnosis paths on this site are written for e-bikes. For anything else on that list, send the bike model, the problem and your ZIP the same way as any other job - it is the same bench.",
+      "The diagnosis paths on this site are written for e-bikes. For anything else on that list, send the bike model, the problem and your ZIP the same way as any other job.",
     /** The one-line version, for the footer and the facts strip. */
     alsoShortBefore: "Also on the bench: ",
     alsoShortAfter: ".",
@@ -148,7 +148,7 @@ export const copy = {
     alsoNoteCta: "Ask about yours",
     /** Bullet 1: `site.founded` sits between these two. */
     visitSinceBefore: "Running since",
-    visitSinceAfter: ". No shopfront - the work comes to you, or you drop it at a curb.",
+    visitSinceAfter: ". No shopfront. I ride to you, or you drop it at a curb.",
     /** Bullet 2: the figures and the drop-off town all come from `site.service`. */
     visitRateMiddle: "/hr +",
     visitRateFee:
@@ -174,7 +174,7 @@ export const copy = {
     signCta: "Run this path",
     emptySuspects: "No match yet. Try describing what you hear or feel.",
     emptySuspectsNote:
-      "Say what it does the way you'd say it out loud - the words riders use are the ones this knows.",
+      "Say what it does the way you'd say it out loud. Those are the words this knows.",
     /** Shown only when `site.certifications` is filled in. */
     trainingLabel: "Training:",
     facts: {
@@ -210,7 +210,7 @@ export const copy = {
       points: [
         "Low-voltage cutoff that trips at half charge",
         "A code left in memory from last week",
-        "Shorted controller - the wheel that's hard to spin",
+        "Shorted controller, when the wheel is hard to spin",
       ],
     },
     labsKicker: "Try it before you read about it",
@@ -228,7 +228,7 @@ export const copy = {
     wontTwoTitle: "Build or open battery packs.",
     wontTwoAfter:
       "I don't cut through silicone or work on cells inside a pack. For internal battery issues, take it to a shop. I can check external wiring and do Bluetooth BMS tuning, and I'm happy to answer questions.",
-    wontThreeTitle: "Hide who pays us.",
+    wontThreeTitle: "Hide who pays me.",
     wontThreeAfter: "Parts links are affiliate links, and every list says so.",
     sceneConnection: "Where a connection fails",
     /**
@@ -318,16 +318,16 @@ export const copy = {
     formatsChip: "code formats",
     beforeTitle: "Before you search the number",
     beforeBody:
-      "Three different situations print the same characters, and only one of them means a part has failed. Work out which one you are in first - it is free, and it takes two minutes.",
+      "Three different situations print the same characters, and only one of them means a part has failed. Work out which one you are in first. It's free, and it takes two minutes.",
     sceneLabel: "What an error code on an e-bike display actually means",
     situations: [
       {
         h: "It's happening now",
-        p: "The fault is present while you ride. This is the only case where the code is a live description of a problem.",
+        p: "The fault is present while you ride. Only here is the code a live description of a problem.",
       },
       {
         h: "It's left from earlier",
-        p: "Controllers store faults. Clear it, ride, and see whether it returns - a code you can't reproduce describes history, not a broken part.",
+        p: "Controllers store faults. Clear it, ride, and see whether it returns. A code you can't reproduce is history and doesn't mean a broken part.",
       },
       {
         h: "It's a state, not a fault",
@@ -347,7 +347,7 @@ export const copy = {
     honestBefore: "The honest part.",
     honestMiddle: "of the",
     honestAfter:
-      "codes below have no confirmed meaning, because I could not trace the table they come from to a vendor document or a bench result. Each one carries the reading I think most likely, marked as a guess, alongside the mechanism to test - a guess that tells you what to measure beats a blank cell, but it is still a guess. Fill in a confirmed meaning and it replaces the guess here as fact.",
+      "codes below have no confirmed meaning, because I could not trace the table they come from to a vendor document or a bench result. Each one carries the reading I think most likely, marked as a guess, and what to test. It is still a guess, but it tells you what to measure. Fill in a confirmed meaning and it replaces the guess here as fact.",
     noBrands: "No brand code matches that.",
     severityDangerous: "Stop and read this first",
     typicalCost: "typical",
@@ -377,7 +377,7 @@ export const copy = {
     wizardCta: "Run the wizard instead",
     gotTitle: "Got the table for yours?",
     gotBody:
-      "If your bike came with a printed fault list - taped inside the controller cover counts - send a photo and the code goes on this page with its source named. Brands the bench works on:",
+      "If your bike came with a printed fault list (taped inside the controller cover counts), send a photo and the code goes on this page with its source named. Brands the bench works on:",
     gotCta: "Send it over",
     gotCtaGhost: "Or start from the symptom",
   },
@@ -428,7 +428,7 @@ export const copy = {
             { title: "Don't walk it home", sub: "Mobile e-bike repair" },
             { title: "Free diagnosis", sub: "Tap what's wrong" },
             { title: "Build it before you buy it", sub: "Open the garage" },
-            { title: "We come to you", sub: "Book a visit" },
+            { title: "I come to you", sub: "Book a visit" },
             { title: "Dead battery?", sub: "Get it checked" },
             { title: "Ride like a member", sub: "See the perks" },
             { title: "Learn the volts", sub: "Step into the Lab" },
@@ -598,7 +598,7 @@ export const copy = {
         go: "Ride the twisties",
         creditBefore: "Big Basin Way road line ©",
         creditLink: "OpenStreetMap contributors",
-        creditAfter: ". Hills from public USGS elevation data via AWS Terrain Tiles. The road is drawn wider than the real one. Trees, rails, signs, viewpoints, lakes, creeks and sand are our own guess.",
+        creditAfter: ". Hills from public USGS elevation data via AWS Terrain Tiles. The road is drawn wider than the real one. Trees, rails, signs, viewpoints, lakes, creeks and sand are my own guess.",
         clock: "Run time",
         levelLabel: "Level",
         levels: {
@@ -1050,7 +1050,7 @@ export const copy = {
       limit: {
         ok: { title: "Within its limits", body: "This load takes {asked} A. The battery holds {under} V, which is {spare} V above the cutoff, so the motor keeps pulling." },
         capped: { title: "Held by the battery limit", body: "{watts} W needs about {asked} A, and the limit allows {limit} A. The bike feels soft, with no error code. It's a setting, not a fault." },
-        trips: { title: "The bike cuts out", body: "The battery drops {lost} V to {under} V, under the {cutoff} V cutoff. The controller stops while there's still charge left. This is the fault people buy a new battery for. Check the plugs and the pack's resistance first." },
+        trips: { title: "The bike cuts out", body: "The battery drops {lost} V to {under} V, under the {cutoff} V cutoff. The controller stops while there's still charge left. People buy a new battery for this fault. Check the plugs and the pack's resistance first." },
         starved: { title: "The battery can't supply it", body: "This pack can't give {watts} W at any setting. That points to the cells, the leads or a plug, not a number to tune." },
       },
       notes: {
@@ -1063,7 +1063,7 @@ export const copy = {
       packs: [
         { what: "Voltage: cells in series x 3.6 V", sum: "13 x 3.6 = 46.8 V", note: "Sold as a 48 V pack." },
         { what: "Capacity: cells in parallel x cell Ah", sum: "4 x 3.5 = 14 Ah", note: "More rows means less strain on each cell." },
-        { what: "Energy: volts x amp-hours", sum: "46.8 x 14 = 655 Wh", note: "This is the number that sets range." },
+        { what: "Energy: volts x amp-hours", sum: "46.8 x 14 = 655 Wh", note: "This number sets range." },
         { what: "Range: watt-hours / watt-hours per mile", sum: "655 / 20 = 33 mi", note: "Hard riding can use twice as much per mile." },
       ],
       speed: [
@@ -1224,7 +1224,7 @@ export const copy = {
         label: "Build a bike",
         name: "Kit, pack and legs",
         blurb:
-          "Range in miles, hours in the saddle, top speed and a rough parts bill - from a kit list and how you actually ride.",
+          "Range in miles, hours in the saddle, top speed and a rough parts bill, from a kit list and how you actually ride.",
       },
       tuning: {
         label: "Tune",
@@ -1240,14 +1240,14 @@ export const copy = {
     limits: {
       h2: "Turn a knob into a symptom",
       body:
-        "Each setting above is one of the causes the troubleshooter looks for. If the lab showed what your bike does, you've already narrowed it down - the two flows below start from there.",
+        "Each setting above is one of the causes the troubleshooter looks for. If the lab showed what your bike does, you've already narrowed it down. The two flows below start from there.",
       ctaPrimary: "Diagnose a tuning fault",
       ctaGhost: "Diagnose a connection fault",
       sceneLabel: "Two ceilings, one shared pack",
       disclaimer: [
         "This covers programmable controllers like FarDriver and similar units, set up from a phone app or a cable.",
         "They all work the same way; only the menu names differ.",
-        "Nothing here replaces your maker's ratings - wire, fuse and connector sizes come from those ratings, never from a model like this.",
+        "Nothing here replaces your maker's ratings. Wire, fuse and connector sizes come from those ratings, never from a model like this.",
       ],
       /**
        * The panel's own wording. Figures stay out of these strings and are put back
@@ -1257,7 +1257,7 @@ export const copy = {
       panel: {
         chip: "teaching model",
         body:
-          "Move the limits and watch which problem you get. Real settings, deliberately simple physics - this is for understanding how the numbers relate, not for choosing a fuse. The pack sizes run **10S to 32S** - **36V to 120V** - with up to **200A** from the battery and **300A** at the phases. A commuter bike and a 120V drive use the same model.",
+          "Move the limits and watch which problem you get. Real settings, simple physics. This helps you understand how the numbers relate. Don't use it to choose a fuse. The pack sizes run **10S to 32S** - **36V to 120V** - with up to **200A** from the battery and **300A** at the phases. A commuter bike and a 120V drive use the same model.",
         loads: {
           flat: "Flat, max assist",
           hill: "Steady climb",
@@ -1328,7 +1328,7 @@ export const copy = {
           custom72: "72V custom build",
         },
         usableLocked: "locked out, not empty",
-        tripsLead: "This is the fault people buy a battery for. ",
+        tripsLead: "People buy a battery for this fault. ",
         tripsF1: "W off a ",
         tripsF2: "V pack wants about ",
         tripsF3: "A. The battery gives ",
@@ -1344,7 +1344,7 @@ export const copy = {
         starvedF5: "A, because past that point the pack loses more volts than it gains amps. That is the battery, the leads or a connection, not a number to tune.",
         /** The branch shown when the pack *can* supply the watts and only the cutoff is the problem. */
         tripsAlt:
-          "Two honest fixes: lower the cutoff only if the cells and the protection board allow it, or cut the current that causes the drop. If neither is possible, the resistance is the finding - not the controller's setting.",
+          "Two fixes: lower the cutoff only if the cells and the protection board allow it, or cut the current that causes the drop. If neither is possible, the resistance is the problem, not the controller's setting.",
         cappedLead: "This is a setting, not a fault. ",
         cappedF1: "W at ",
         cappedF2: "S wants about ",
@@ -1359,15 +1359,15 @@ export const copy = {
         footnote: [
           "Each request is a rough power figure, and the current comes from it and the pack voltage, so a real hill that slows the wheel changes the numbers again.",
           "The resistance is one lumped figure standing in for the cells, the leads and the connectors, fixed for the whole ride with no change for temperature or charge level.",
-          "There's no protection-board current limit and no cell imbalance, and the heat figures are proportional rather than measured.",
-          "Fuse and wire sizes come from the maker's ratings and the battery's own protection board - never from a slider.",
+          "There's no protection-board current limit and no cell imbalance, and the heat figures are proportional, not measured.",
+          "Fuse and wire sizes come from the maker's ratings and the battery's own protection board, never from a slider.",
         ],
       },
     },
     speed: {
       h2: "When the model isn't the bike",
       body:
-        "If a real bike is slower than its parts suggest, something is holding it back that this model doesn't include - voltage dropping under load, a limit set lower than you think, a connector adding resistance, or a motor easing off to protect itself. Those are faults, and the flows below start from there.",
+        "If a real bike is slower than its parts suggest, something is holding it back that this model doesn't include: voltage dropping under load, a limit set lower than you think, a connector adding resistance, or a motor easing off to protect itself. Those are faults, and the flows below start from there.",
       ctaPrimary: "Diagnose a tuning fault",
       ctaGhost: "Diagnose a range collapse",
       /** The speed lab's own drawing: the grip, not a gauge. */
@@ -1383,13 +1383,13 @@ export const copy = {
       disclaimer: [
         "Nothing here replaces your maker's ratings.",
         "Wire, fuse and connector sizes come from those ratings.",
-        "The battery's own protection board decides what it will give - a model like this can't see either one.",
+        "The battery's own protection board decides what it will give, and a model like this can't see either one.",
       ],
       panel: {
         h2: "What this setup would do",
         chip: "hypothetical model",
         body:
-          "Enter the parts and it works out the top speed, the speed after five seconds, and the time to 30 mph - then shows which limit you hit. It shows why one change helps and another does nothing.",
+          "Enter the parts and it works out the top speed, the speed after five seconds, and the time to 30 mph, then shows which limit you hit. It shows why one change helps and another does nothing.",
         groups: {
           controller: "Controller",
           motor: "Motor",
@@ -1420,13 +1420,13 @@ export const copy = {
         phaseHint:
           "How much the motor windings see. Sets how hard it pulls from a stop, and how much heat they carry. Reaches 300A for e-moto controllers; a hub motor never needs that.",
         limiterHint: "What the controller is told to stop at. Off means no limit is set.",
-        layoutHint: "A typical shape for that layout on a 48V pack - a starting point to edit, not a spec.",
+        layoutHint: "A typical shape for that layout on a 48V pack. Edit it to match yours.",
         kvLabel: "KV",
         kvHint: "No-load motor speed per volt. Higher KV spins faster and pulls softer; lower KV is the opposite.",
         ratioLabel: "Gear ratio",
         ratioHint: "Motor turns per wheel turn. A direct-drive hub is 1:1; geared hubs and mid-drives step it down.",
         windingLabel: "Winding resistance",
-        windingHint: "Per phase. This is what makes loaded speed lower than no-load speed.",
+        windingHint: "Per phase. It makes loaded speed lower than no-load speed.",
         seriesLabel: "Cells in series",
         seriesHint: "The size a pack is sold as: 36V is 10S, 48V is 13S, 52V is 14S, 120V is 32S. Voltage is what top speed is made of.",
         packStateHint: "How full the pack is. The same bike is slower on a half-empty pack.",
@@ -1435,7 +1435,7 @@ export const copy = {
           "A healthy pack is a few hundredths of an ohm, and a pack built for 200A is lower still. A cold, worn or badly connected one gives up volts under load.",
         tireLabel: "Tire outer diameter",
         tireHint:
-          "Measure the inflated tire, not the wheel's name - a 26-inch wheel is usually nearer 26.5 with the tire on.",
+          "Measure the inflated tire, not the wheel's name. A 26-inch wheel is usually nearer 26.5 with the tire on.",
         tirePickHint: "Rolling resistance. Knobby and fat tires cost real speed.",
         weightLabel: "Bike + rider + gear",
         weightHint: "Everything the motor has to move. Matters most on hills and off the line.",
@@ -1475,19 +1475,19 @@ export const copy = {
         stalledLead: "This combination won't move. ",
         stalledF1: "The hill and the weight ask for about ",
         stalledF2: " N before the bike has moved at all, and this setup can only make ",
-        stalledF3: " N. Lower the hill or the weight - or accept that a bike this heavy needs a bigger motor and a battery that can feed it.",
+        stalledF3: " N. Lower the hill or the weight, or accept that a bike this heavy needs a bigger motor and a battery that can feed it.",
         limiterLead: "The controller's speed limit is what's holding this. ",
         limiterF1: "With the limiter off, the same parts would run about ",
-        limiterF2: " mph. A limit is a setting, not a fault - but whether you may ride at that speed is a question for your local rules, not for a slider.",
+        limiterF2: " mph. A limit is only a setting, but whether you may ride at that speed depends on your local rules.",
         voltageLead: "The motor's own voltage is the ceiling. ",
         voltageF1: "At about ",
         voltageF2: " mph the motor's own voltage has used up everything the battery can add, so more current won't push it faster. This is the usual limit on flat ground: a higher pack voltage or a faster-winding motor buys speed, and a bigger current number mostly buys heat.",
         powerLead: "The battery current limit is the ceiling. ",
         powerF1: "The battery can give about ",
-        powerF2: " V at the limit you set, and the air and tires are asking for more than that at this speed. More phase current won't fix it - the watts have to come from the battery, and the battery, its board, the connectors and the cables all have to cope with whatever you ask for.",
+        powerF2: " V at the limit you set, and the air and tires are asking for more than that at this speed. More phase current won't fix it. The watts have to come from the battery, and the battery, its board, the connectors and the cables all have to cope with whatever you ask for.",
         phaseLead: "The phase current limit is the ceiling. ",
         phaseBody:
-          "There isn't enough current in the windings to push past what the air and the tires are asking for at this speed. It still pulls hard from a standstill - that part is fine - but it runs out of push before it runs out of voltage.",
+          "There isn't enough current in the windings to push past what the air and the tires are asking for at this speed. It still pulls hard from a standstill, but it runs out of push before it runs out of voltage.",
         neverLead: "It never reaches 30 mph",
         neverBody: " - it settles at ",
         neverTail: ", so there is no 0–30 time to give.",
@@ -1495,7 +1495,7 @@ export const copy = {
           "It was still accelerating when the model stopped at 90 seconds, so treat ",
         openTail: " as a floor.",
         footnote:
-          "What's left out, on purpose: full throttle from a stop with no pedaling, one overall 85% efficiency, no wheel or motor spin-up, no wind, no temperature, no field weakening (the extra push some controllers add at speed), no heat-based power cut, and a controller that fades the assist over the last mile per hour before its limit. The voltage line is pack voltage minus the motor's own voltage and the winding's drop. Treat the numbers as a shape to reason with, never as a prediction for your bike - and never as a reason to raise a limit. Sizes come from the maker's ratings and the battery's own protection board.",
+          "What's left out, on purpose: full throttle from a stop with no pedaling, one overall 85% efficiency, no wheel or motor spin-up, no wind, no temperature, no field weakening (the extra push some controllers add at speed), no heat-based power cut, and a controller that fades the assist over the last mile per hour before its limit. The voltage line is pack voltage minus the motor's own voltage and the winding's drop. Treat the numbers as a rough shape. Don't use them as a prediction for your bike or a reason to raise a limit. Sizes come from the maker's ratings and the battery's own protection board.",
       },
     },
     packs: {
@@ -1507,7 +1507,7 @@ export const copy = {
       sceneLabel: "A pack taken down too far",
       disclaimer: [
         "Nothing on this page is a build plan.",
-        "If a pack has failed cells or a faulty board, it is replaced or recycled - not opened and repaired.",
+        "If a pack has failed cells or a faulty board, it is replaced or recycled, never opened and repaired.",
       ],
       panel: {
         h2: "Reading the numbers on a pack label",
@@ -1521,18 +1521,18 @@ export const copy = {
           liion:
             "Li-ion stores the most energy for the weight, and its protection board is what decides where the top and bottom actually are.",
           lifepo4:
-            "LiFePO4 is heavier for the same watt-hours and holds a flatter voltage line, which is why its state-of-charge estimate is so often wrong.",
+            "LiFePO4 is heavier for the same watt-hours and holds a flatter voltage line, so its state-of-charge estimate is often wrong.",
           sla: "Lead-acid wants charging after every ride. Left discharged, the plates sulfate and the capacity does not come back.",
         },
         seriesLabel: "Units in series",
         seriesHintBefore: "Each ",
         seriesHintAfter:
-          " in a chain adds its voltage. This is the number that sets the bike's \"48V\" or \"52V\", and the ladder ends at the 32S pack sold as 120V.",
+          " in a chain adds its voltage. This number sets the bike's \"48V\" or \"52V\", and the ladder ends at the 32S pack sold as 120V.",
         parallelLabel: "Rows in parallel",
         parallelHint:
           "Same cells side by side: voltage stays put, capacity grows and the current splits across the rows.",
         ahLabelBefore: "Capacity per ",
-        ahHint: "Read it off the cell or block label - this is an input, not a recommendation.",
+        ahHint: "Read it off the cell or block label. It's yours to fill in, and I'm not recommending a value.",
         drawLabel: "Average draw on your rides",
         drawHint:
           "Assist level, wind, tires, hills and your weight all move this. Use a typical ride, not the steepest one.",
@@ -1577,13 +1577,13 @@ export const copy = {
         readbackF8: "out of that pack, split",
         readbackF9: "per row.",
         footnote:
-          "What this cannot tell you, on purpose: whether a pack is safe to build, charge or keep riding. Cell matching, the protection board's current limit, fuse and wire sizes, connector ratings and balance leads are a builder's job and the maker's numbers, not arithmetic. Range in miles is missing too - it depends on the rider and the weather more than the label. The build lab turns those watt-hours into miles.",
+          "This can't tell you whether a pack is safe to build, charge or keep riding. Cell matching, the protection board's current limit, fuse and wire sizes, connector ratings and balance leads are a builder's job and the maker's numbers, not arithmetic. Range in miles is missing too, because it depends on the rider and the weather more than the label. The build lab turns those watt-hours into miles.",
       },
     },
     build: {
       h2: "Where the miles come from",
       body:
-        "The pack lab stops at watt-hours on purpose. This is where they become distance, on the throttle and with your legs resting: the same 500Wh is about 15 miles above 25 mph. Cost is here too, because a build that gets you 12 miles and one that gets you 40 are not the same purchase.",
+        "The pack lab stops at watt-hours. Here they become distance, on the throttle and with your legs resting: the same 500Wh is about 15 miles above 25 mph. Cost is here too, because a build that gets you 12 miles and one that gets you 40 are not the same purchase.",
       ctaPrimary: "Diagnose a range collapse",
       ctaGhost: "See what the parts would do",
       sceneLabel: "A pack emptying itself along a ride",
@@ -1807,7 +1807,7 @@ export const copy = {
         sprocketStockNote:
           "The pairing the maker advertises the top speed against. Nothing here is changed until you move off it.",
         sprocketHint:
-          "A bigger rear sprocket is a lower gear: the same motor revs buy more pull at the wheel and less speed, and the range figure moves because the bike is holding a different cruise. A smaller one does the opposite. It changes no power, no current and no volts - only where the motor sits in its own rev band.",
+          "A bigger rear sprocket is a lower gear: the same motor revs buy more pull at the wheel and less speed, and the range figure moves because the bike is holding a different cruise. A smaller one does the opposite. It changes no power, no current and no volts, only where the motor sits in its own rev band.",
         sprocketNoChain:
           "A hub motor turns the wheel with the motor itself, so there is no rear sprocket here to re-size. Even a geared hub keeps its reduction sealed inside the shell, where it is not a part you choose. This picker appears on mid-drives, which are the builds with a chain you can actually change.",
         motorWoundBefore: "wound for ",
@@ -1828,7 +1828,7 @@ export const copy = {
         suspTravelBefore: "travel ",
         suspTravelTail: " mm",
         suspHint:
-          "Travel moves the picture, the weight and the price. It is not in the range model: extra suspension on a commuting bike costs watts rather than saving them, and the honest answer is that nobody has measured yours.",
+          "Travel moves the picture, the weight and the price. It is not in the range model. Extra suspension on a commuting bike costs watts, and nobody has measured yours.",
         partsWeighBefore: "The parts on this list weigh about ",
         partsWeighTail: " lb before you stand on it, so a lower number here is a lighter rider than the bike.",
         kitHint:
@@ -1849,13 +1849,13 @@ export const copy = {
           note: "Game settings, next to the best tread on each surface.",
         },
         wheelHint:
-          "The wheel's name, not the tire's measured diameter. A taller tire covers more ground per motor turn, which is why the same motor is faster on 29-inch wheels than on a fat 20.",
+          "The wheel's name, not the tire's measured diameter. A taller tire covers more ground per motor turn, so the same motor is faster on 29-inch wheels than on a fat 20.",
         seriesHint:
-          "Nominal volts, the same 3.6V cells the pack lab counts. A motor wound for 48V does not become a 96V build because the picker moved - the warning says so when that happens.",
-        batteryListedTail: " - the price off the listing",
-        batteryQuoteTail: " - quoted by the builder, so this is the per-watt-hour estimate",
+          "Nominal volts, the same 3.6V cells the pack lab counts. A motor wound for 48V does not become a 96V build because the picker moved. The warning says so when that happens.",
+        batteryListedTail: ", the price off the listing",
+        batteryQuoteTail: ", quoted by the builder, so this is the per-watt-hour estimate",
         batteryHint:
-          "The packs shops actually sell for these frames. Naming one sets the cell count and the capacity to what is printed on the case. Move either drag afterwards and it becomes a ladder pack again, because a price off a listing is only honest for the pack as sold.",
+          "The packs shops actually sell for these frames. Naming one sets the cell count and the capacity to what is printed on the case. Move either drag afterwards and it becomes a ladder pack again, because a listing price only applies to the pack as sold.",
 
         ahLabel: "Pack capacity",
         ahUnit: "Ah",
@@ -1869,7 +1869,7 @@ export const copy = {
         weightHint: "Everything the motor has to move. Matters most on hills and stop-start streets.",
         budgetLabel: "Your budget",
         budgetHint:
-          "The parts list gets compared against it. Going over is not a failure - it tells you which part to buy second.",
+          "The parts list gets compared against it. Going over is fine. It tells you which part to buy second.",
         resetCta: "Reset to a 48V commuter",
         tiles: {
           range: "range",
@@ -1926,7 +1926,7 @@ export const copy = {
           voltageFig2: "you picked",
           overvoltageLead: "That pack charges past this controller. ",
           overvoltageBody:
-            "A controller's voltage rating is tested against a full charge, not the name printed on the pack. Past that ceiling the parts inside are outside anything anyone rated them for, which is how a controller dies rather than how it gets tuned.",
+            "A controller's voltage rating is tested against a full charge, not the name printed on the pack. Past that ceiling the parts inside are beyond what anyone rated them for, and controllers die that way.",
           overvoltageFig: "controller rated to",
           overvoltageFig2: "full charge reaches",
           lightLead: "That weight is the machine, not the machine and the rider. ",
@@ -1953,7 +1953,7 @@ export const copy = {
           starvedFig2: "controller set to",
           clampedLead: "That cruise is past this build. ",
           clampedBody:
-            "The figures are plotted at the speed it can actually hold. Cruising at top speed is also the most expensive way to spend a charge - the wind takes almost everything above 20 mph.",
+            "The figures are plotted at the speed it can actually hold. Cruising at top speed is also the most expensive way to spend a charge. The wind takes almost everything above 20 mph.",
           clampedFig: "asked for",
           clampedFig2: "plotted at",
           footnoteLead: "What is left out, on purpose:",
@@ -1961,7 +1961,7 @@ export const copy = {
             "Wind, hills, stop-start traffic, tire pressure, a cold pack giving up capacity, and the last 15% of a charge the board will not let you have.",
             "Prices are rounded street prices from the date on the chip and move with sales and shipping.",
             "Every range figure here is throttle-only with your legs resting, which is the worst case a maker's claim usually leaves out. Add assist and the real number is higher.",
-            "Treat every figure as a range of possibilities rather than a prediction, and never as a reason to size a fuse or a cable from a slider.",
+            "Treat every figure as a range, never as a reason to size a fuse or a cable from a slider.",
           ],
         },
       },
@@ -2024,7 +2024,7 @@ export const copy = {
     /** The contextual booking CTA at the bottom of each lab. */
     bookingCta: {
       title: "Now you know what you need",
-      body: "You've explored the {lab} simulation and seen what your setup can do. Ready to make it real? Book a repair and we'll get your bike dialed in.",
+      body: "You've explored the {lab} simulation and seen what your setup can do. If you want the same on your real bike, book a repair and I'll set it up.",
       bookBtn: "Book a repair",
       moreLabsBtn: "See more simulations",
     },
@@ -2043,9 +2043,9 @@ export const copy = {
     notReadyLead: "Checkout isn't open yet.",
     notReadyBody:
       "No card can be charged right now. The free diagnosis works as usual.",
-    successTitle: "Welcome aboard — your membership is active.",
+    successTitle: "Welcome aboard. Your membership is active.",
     successBody:
-      "Every paid guide on this browser just unlocked. **Thank you for backing the bench** — *manage or cancel any time* from your account.",
+      "Every paid guide on this browser just unlocked. **Thank you for backing the bench.** You can manage or cancel any time from your account.",
     canceledTitle: "Checkout canceled.",
     canceledBody: "Nothing was charged. You can start again whenever you want.",
     confirming: "Confirming the payment with Stripe…",
@@ -2058,7 +2058,7 @@ export const copy = {
     memberHello: "Thank you, {name}.",
     memberPlan: "{plan} member",
     memberBody:
-      "This is a one-person shop, so every member counts. **Your support keeps the bench running** and the new guides coming. Everything below is yours.",
+      "I run this alone, so every member counts. **Your support keeps the bench running** and the new guides coming. Everything below is yours.",
     /** `{off}` is 10% or 15%, by plan. */
     memberPerks: [
       { title: "Every paid guide", body: "Teardowns, test readings and pinouts, all open.", to: "/library" },
@@ -2130,7 +2130,7 @@ export const copy = {
       "None written yet. The first ones come with the teardown guides that need real measurements to be worth following.",
     whyTitle: "Why some guides cost money",
     whyBody:
-      "The free half is what makes the paid half worth trusting. The paid ones are the jobs where one wrong step ruins a part - so the numbers and the order have to be exactly right.",
+      "The free half is what makes the paid half worth trusting. The paid ones are the jobs where one wrong step ruins a part, so the numbers and the order have to be right.",
     /** Kept so an older published overlay still has a home for this leaf. */
     clearUnlockCta: "Clear the dev unlock on this device",
     sceneLabel: "Planetary gear stage",
@@ -2181,7 +2181,7 @@ export const copy = {
      * standing on, and that the page they came from is one tap behind them.
      */
     fromPassesBody:
-      "You came from the membership page. Your plan sets this card's ladder — the card itself is open to everyone, free plan included.",
+      "You came from the membership page. Your plan sets this card's ladder. The card itself is open to everyone, free plan included.",
     arrivedBody: "The card lives on this page and your code opens it. Back out to your account or to the membership plans.",
     /** The card block's own heading: the page h1 is already `title`, and repeating it read as a bug. */
     currentCardTitle: "The card the bench stamps",
@@ -2621,7 +2621,7 @@ export const copy = {
     daysLeftOne: "day left in this period",
     daysLeftMany: "days left in this period",
     renewsUnknown:
-      "Stripe has not sent a renewal date for this subscription. Nothing changed on your account - press Check again in a moment.",
+      "Stripe has not sent a renewal date for this subscription. Nothing changed on your account. Press Check again in a moment.",
     unverifiedNote:
       "Stripe could not be reached for this read, so what you see is what the site last confirmed. Your access stands, and the next check re-reads it.",
     cancelsBody: "You keep access until then. Nothing else is charged.",
@@ -2640,7 +2640,7 @@ export const copy = {
     resumeNote: "Renewals start again from the date above. This does not charge you today.",
     changeToMonthly: "Switch to monthly",
     changeToYearly: "Switch to yearly",
-    changeNote: "A plan change is prorated on the next invoice rather than charged today.",
+    changeNote: "A plan change is prorated on the next invoice, not charged today.",
     /** The recovery for a subscription the site cannot price-match - see `visitFeeDiscount`. */
     switchUnknownNote:
       "This subscription did not start at the join button, so the site cannot tell monthly from yearly. Picking one sets it to a known price; the change is prorated on the next invoice.",
@@ -2671,7 +2671,7 @@ export const copy = {
     /* ---------------------------------------------------- not a member here */
     signedOutTitle: "This browser is not a member browser yet.",
     signedOutBody:
-      "The free half of the site works either way - the diagnosis, the labs, the stamp card. Paid on your phone or another computer? Sign in below and this page picks the membership back up.",
+      "The free half of the site works either way: the diagnosis, the labs, the stamp card. Paid on your phone or another computer? Sign in below and this page picks the membership back up.",
     signedInTitle: "Signed in, nothing running.",
     signedInBody:
       "Nothing is being billed and nothing is owed. Your saved bike, your stamp card and the free diagnosis are all still here.",
@@ -2717,15 +2717,15 @@ export const copy = {
     replyNounOne: "unread reply",
     replyNounMany: "unread replies",
     threadChecking: "Looking for the saved bike that belongs to your email…",
-    threadRestored: "Found it - your saved bike and the thread are on this device now.",
+    threadRestored: "Found it. Your saved bike and the thread are on this device now.",
     threadMissing: "No saved bike is linked to your email yet. Save one in the labs and it follows your sign-in.",
     threadStart: "Start a saved bike",
     threadLinkCta: "Link this device's saved bike to my email",
     threadLinked: "Linked. Your saved bike now follows your sign-in.",
-    threadLinkError: "That link did not save. Your bike is still on this device - try once more.",
+    threadLinkError: "That link did not save. Your bike is still on this device. Try once more.",
     /** A lookup that never answered is not the same as a bike that was never linked. */
     threadLookupError:
-      "That search did not finish. Nothing is wrong with your saved bike - press Check again to look once more.",
+      "That search did not finish. Nothing is wrong with your saved bike. Press Check again to look once more.",
     threadNote:
       "A saved bike belongs to a six-character code, not to a login. Linking it to your email is what lets a new device find it.",
     /* ------------------------------------------------------- loading, broken */
@@ -2750,7 +2750,7 @@ export const copy = {
     step2Title: "This page runs the membership",
     step2Body: "Plan, renewal date, cancel at the end of a paid period, or switch monthly and yearly. It reads live from Stripe, so a change made anywhere shows up here.",
     step3Title: "You can write back",
-    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. The visit fee is 10% lower on the monthly plan - 15% on yearly.",
+    step3Body: "Reply to the welcome email with what you measured on your own bike and I'll answer. The visit fee is 10% lower on the monthly plan, 15% on yearly.",
     nextCta: "Next",
     doneCta: "Done",
     dismiss: "Skip the tour",
@@ -2830,7 +2830,7 @@ export const copy = {
     h1: "I come to you",
     ledeBefore: "Within 30 miles of",
     ledeAfter:
-      ". You get the price before I start, and an honest no if it isn't worth fixing.",
+      ". You get the price before I start, and I'll tell you if it isn't worth fixing.",
     brandsKicker: "Brands I work on",
     moreBrands: "+10 others",
     stats: {
@@ -2848,13 +2848,14 @@ export const copy = {
     calloutAfter: "drop-off has no visit fee.",
     costsBody:
       "$10, or the cost of the trip if that's more. Charged once per visit. Bring the bike to the drop-off point and there's no visit fee. It can stay overnight at no charge. I send an hours estimate and stop if I'd go past it.",
-    memberDiscount: "Members save 10% on the visit fee - 15% on the yearly plan.",
+    memberDiscount: "Members save 10% on the visit fee, 15% on the yearly plan.",
     memberDiscountCta: "See the membership",
     memberPricesShown: "The visit-fee amounts above already include your active membership discount.",
     /** The person behind the invoices - the missing half of the trust story. */
     whoTitle: "Who you're booking",
-    whoBody:
-      "One mechanic, one backpack of tools, one motorcycle. The person who answers you is the person who fixes your bike.",
+    /** Named `whoStory` because an old phone edit of `whoBody` still sits in the live overlay and would cover it. */
+    whoStory:
+      "I'm a student and I run Amp Workshop on my own. I ride to you on my motorcycle with a toolbag, so whoever answers your message is also the one fixing your bike. I'm based in Cupertino, and I'm often in Santa Cruz and Redwood City.",
     /** The image comes from the owner's own Marketplace listing - never invented. */
     whoPhotoAlt: "Amp Workshop's mobile bench, from the Marketplace listing",
     marketplaceCta: "See the Marketplace listing",
@@ -2958,15 +2959,15 @@ export const copy = {
     faq: [
       {
         q: "Do you take conversion kits and DIY builds?",
-        a: "Yes. If the wiring has no sealed plugs or no right gauge, the first job is making it safe - say it's a DIY build when you write.",
+        a: "Yes. If the wiring has no sealed plugs or the wrong gauge, the first job is making it safe. Say it's a DIY build when you write.",
       },
       {
         q: "How long does a diagnosis take?",
         a: "An hour to a day for faults that come and go, because the only way to catch one is to catch it in the act. Tell me up front if it needs a certain road, temperature or battery level to appear.",
       },
       {
-        q: "My battery won't charge - can you help?",
-        a: "I can check charging wires and connectors outside the pack, and I do Bluetooth BMS tuning. But I don't build batteries or cut through silicone to work on cells. For internal pack issues, take it to a battery shop. Feel free to message me with questions - I can usually point you in the right direction.",
+        q: "My battery won't charge. Can you help?",
+        a: "I can check charging wires and connectors outside the pack, and I do Bluetooth BMS tuning. But I don't build batteries or cut through silicone to work on cells. For internal pack issues, take it to a battery shop. Feel free to message me with questions. I can usually point you in the right direction.",
       },
       {
         q: "Is it worth repairing my bike at all?",
@@ -2974,23 +2975,23 @@ export const copy = {
       },
       {
         q: "Can I drop the bike off instead of having you come out?",
-        a: "Yes. There's a curbside drop-off point, and the exact spot goes in the reply once we book a time. Drop it off and no visit fee applies, because I'm not riding out to you - the fee pays for the trip, and a visit to any town, the drop-off town included, still carries it. The bike can stay overnight or longer with no storage charge: you're billed for the hours I spend on it and nothing else. You get an hours estimate before I start, and I stop and tell you if I go past it.",
+        a: "Yes. There's a curbside drop-off point, and the exact spot goes in the reply once we book a time. Drop it off and no visit fee applies, because I'm not riding out to you. The fee pays for the trip, so a visit to any town still carries it, the drop-off town included. The bike can stay overnight or longer with no storage charge: you're billed for the hours I spend on it and nothing else. You get an hours estimate before I start, and I stop and tell you if I go past it.",
       },
       {
         q: "How much does a repair cost?",
-        a: "$40/hour labor plus the greater of $10 or the actual drive cost to reach you. Parts are at cost with no markup. You get an hours estimate before I start, and I stop and tell you if I go past it. The visit fee is charged once per visit and pays for the trip only - it never applies to a drop-off and it does not include labor.",
+        a: "$40/hour labor plus the greater of $10 or the actual drive cost to reach you. Parts are at cost with no markup. You get an hours estimate before I start, and I stop and tell you if I go past it. The visit fee is charged once per visit and pays for the trip only. It never applies to a drop-off and it does not include labor.",
       },
       {
         q: "What's your service area?",
-        a: "Cupertino and the surrounding 30 miles - Los Gatos, Mountain View, Sunnyvale, Saratoga, Redwood City, Santa Cruz. Further out by arrangement. The visit fee covers fuel and drive time, so it scales with distance.",
+        a: "I'm based in Cupertino and cover about 30 miles around it, including Los Gatos, Mountain View, Sunnyvale and Saratoga. I'm often in Santa Cruz and Redwood City. Ask me if you're further out. The visit fee pays for gas and riding time, so it goes up with distance.",
       },
       {
         q: "Do you offer a warranty on repairs?",
-        a: "Workmanship is covered for 30 days. If the same fault comes back within a month, I'll fix it at no charge. Parts follow the manufacturer's warranty. There is no warranty on pre-existing damage, another shop's work or DIY builds, but I'll give you an honest assessment of what's wrong.",
+        a: "Workmanship is covered for 30 days. If the same fault comes back within a month, I'll fix it at no charge. Parts follow the manufacturer's warranty. There is no warranty on pre-existing damage, another shop's work or DIY builds, but I'll tell you what's wrong.",
       },
       {
         q: "How soon can you come out?",
-        a: "Usually within a few hours during the day, sometimes same day if the schedule allows. Weekends are possible but not guaranteed. Email is the fastest way to reach me.",
+        a: "I fit repairs around my classes. That's usually within a few hours during the day. Weekends are possible but not guaranteed. Email is the fastest way to reach me.",
       },
     ],
     notNearBefore: "Not near me? The",
@@ -3009,7 +3010,7 @@ export const copy = {
   guide: {
     causeMore: "Why it happens and how to fix it",
     notTitle: "Guide not written yet",
-    notBody: "Try the troubleshooter instead - it covers the same ground faster.",
+    notBody: "Try the troubleshooter instead. It covers the same ground faster.",
     notCta: "Diagnose my bike",
     backLibrary: "← Library",
     /** Split around the check count, which the authored flow decides. */
@@ -3022,7 +3023,7 @@ export const copy = {
       "Order matters. Each check either points at a suspect or rules a whole group of them out.",
     /** One-time affordance hint for newcomers, shown on the first guide visit. */
     glossHint:
-      "New to e-bikes? Words with a dotted line under them explain themselves - tap or hover one.",
+      "New to e-bikes? Words with a dotted line under them have an explanation. Tap or hover one.",
     glossHintClose: "Got it",
     backTopLabel: "Back to top of guide",
     /** The hand-off at the top of a guide for riders who don't want the bench job. */
@@ -3076,7 +3077,7 @@ export const copy = {
     handoffCta: "Start the checks",
     /** `Question.tools` and `Cause.fix.steps` are authored lists, printed as written. */
     toolsLead: "Tools:",
-    whyLead: "Why we ask",
+    whyLead: "Why I ask",
     stepsLead: "Steps",
     /** Split around a repair's step count, from `fix.steps`. */
     stepWord: "steps",
@@ -3095,11 +3096,11 @@ export const copy = {
     "battery-pack": "The cells inside the pack. Green is charged, red is nearly empty.",
     "voltage-sag": "Open the throttle and the whole pack sags, then recovers when you let go.",
     "hub-motor": "Inside the hub: the small gears carry all the power.",
-    "sensor-ring": "The sensor blinks for every magnet it sees. That is how the bike knows you're pedaling.",
+    "sensor-ring": "The sensor blinks for every magnet it sees. The bike uses it to know you're pedaling.",
     "circuit-flow": "Power runs from the battery to the controller to the motor. A break anywhere stops it.",
     "connector-corrosion": "A plug pulled apart. Heat, crust or a loose pin here cuts the power.",
     "brake-hydraulic": "Pull the lever and fluid pushes the pads onto the rotor.",
-    "rotor-rub": "The rotor touches the pad once every turn. That is the tick you hear.",
+    "rotor-rub": "The rotor touches the pad once every turn. You hear that as the tick.",
     "signal-trace": "The throttle signal on its way to the controller, dropping out part way.",
     "display-mock": "The screen loses its connection for a moment and flickers.",
     thermal: "The motor and controller heat up under load, then cut back to cool down.",
@@ -3136,7 +3137,7 @@ export const copy = {
       "Type it the way you'd say it. Typos are fine. You get the likely faults and one question to narrow it down.",
     /** Plain-language limit shown next to the search box and on results. */
     possibleNote:
-      "Describe what your bike is doing. We'll suggest possible causes, not a confirmed diagnosis.",
+      "Describe what your bike is doing. You'll get possible causes, not a confirmed diagnosis.",
     /** The card beside every answer that points to the shop. The level comes from the fault itself. */
     pitch: {
       label: "Get it fixed",
@@ -3147,8 +3148,8 @@ export const copy = {
         unsure: "Not sure? Ask me",
       },
       body: {
-        shop: "This isn't a safe one to guess at. Book a visit and I'll test it, tell you what's wrong and what it costs before I start.",
-        "try-then-shop": "If the first check doesn't settle it, book a visit. I come to you with the tools and find it.",
+        shop: "This isn't a safe one to guess at. Book a visit and I'll ride over, test it, and tell you what's wrong and what it costs before I start.",
+        "try-then-shop": "If the first check doesn't settle it, book a visit. I'll ride over with my toolbag and find it.",
         diy: "It's an easy fix with basic tools. Short on time, or it didn't work? I come to you.",
         unsure: "Send a photo or a short video of what it's doing. I'll tell you if it needs a visit.",
       },
@@ -3185,10 +3186,10 @@ export const copy = {
     libTitle: "Symptom library",
     libNote: "The guides your words landed on. Run the checks on one to narrow it down.",
     /** Split around the contact address, which comes from `site`. */
-    noMatchBefore: "No match? Search doesn't catch everything -",
-    noMatchAfter: "answers the odd ones.",
+    noMatchBefore: "No match? Search doesn't catch everything. Write to",
+    noMatchAfter: "and I'll take a look.",
     noResults:
-      "Nothing written for that yet. I add problems one at a time - start with the closest one, or send yours in from the service page.",
+      "Nothing written for that yet. I add problems one at a time. Start with the closest one, or send yours in from the service page.",
     chipCommon: "Common",
     chipUrgent: "Don't ignore",
     /** "7 checks · 5 suspects" - both counts come from the data. */
@@ -3197,17 +3198,17 @@ export const copy = {
     whyTitle: "Why this question",
     moreLabel: "More",
     fullStepLabel: "Full step",
-    carefulLead: "Careful -",
+    carefulLead: "Careful:",
     /** "How to do it (3 steps)" - the count is the authored step list. */
     howToBefore: "How to do it",
     howToSteps: "steps",
     toolsLead: "Tools:",
     skipCta: "Can't do this check → skip it",
-    beforeLead: "Before you go further -",
-    tellsLead: "What that tells you -",
+    beforeLead: "Before you go further:",
+    tellsLead: "What that tells you:",
     happeningTitle: "What's happening",
     fixTitle: "Fix",
-    dontLead: "Don't -",
+    dontLead: "Don't:",
     torqueLead: "torque:",
     /** "≈$40 in parts" - the range is computed from the part list. */
     inParts: "in parts",
@@ -3226,13 +3227,13 @@ export const copy = {
     /** Split around the top cause name. */
     mostLikelyBefore: "Most likely:",
     bestGuess:
-      "It's a best guess, not a verdict - the checks you did are what make it worth trusting. Try the top one first.",
+      "It's a best guess, and the checks you did are what make it worth trusting. Try the top one first.",
     trailTitle: "Your trail",
     printCta: "Print this checklist",
     restartCta: "Start over",
     suspectsTitle: "Leading suspects",
     suspectsNote:
-      "Re-ranks as you answer. Nothing is hidden - a low score just means the evidence points away from it.",
+      "Re-ranks as you answer. Nothing is hidden. A low score just means the evidence points away from it.",
     backCta: "← change symptom",
     stopChip: "Stop before you ride",
     stopTitle: "What you just described is the dangerous fault",
@@ -3240,7 +3241,7 @@ export const copy = {
     orderTitle: "The checks come in order, not as a list",
     orderBody: [
       "A flat checklist makes you decide what matters.",
-      "Order matters a lot here - the cheap test that rules out half the list should come first.",
+      "Order matters a lot here. The cheap test that rules out half the list should come first.",
       "Each answer shifts the ranking, so the flow you're on fits what you've already seen.",
       "It also stops when the evidence says stop, instead of making you read about brake pads to fix a battery.",
     ],
@@ -3286,7 +3287,7 @@ export const copy = {
        * Number-neutral on purpose - the endpoint may return one guide or three.
        */
       modelNote:
-        "Your words didn't land on a guide, so these came from a model choosing among the pages I wrote - the checks are what settle it.",
+        "Your words didn't land on a guide, so these came from a model choosing among the pages I wrote. The checks are what settle it.",
       /** Only ever shown for ~4 seconds, while a request a rider cannot see is outstanding. */
       modelWaiting: "Nothing the bench wrote matches that. Asking which guide you meant…",
       /** Split around the guide the sentence landed on, which is the path the reading put first. */
@@ -3301,10 +3302,10 @@ export const copy = {
       /** Who holds the wrench, per `advise()` in the engine. The tints stay in the component. */
       adviceTitle: "Your call or mine?",
       advice: {
-        diy: "Yours. Start with the cheapest check in this guide - it either proves this fault or clears it, and it needs no parts.",
+        diy: "Yours. Start with the cheapest check in this guide. It either proves this fault or clears it, and it needs no parts.",
         "try-then-shop":
           "Try the first check today. If what you find doesn't match this fault, come back: the reading re-sorts, and that is the useful half.",
-        shop: "Mine. Don't ride it until this is checked - proving it wants a meter and a stand, and guessing here is how a small fault becomes an expensive one.",
+        shop: "Mine. Don't ride it until this is checked. Proving it takes a meter and a stand, and a wrong guess can turn a small fault into an expensive one.",
       },
       /**
        * The shop verdict for a reading the bar already labels "possible". Without it the card
@@ -3312,7 +3313,7 @@ export const copy = {
        * the two they liked. Same route, same reason to book, one honest grade of certainty.
        */
       adviceShopWeak:
-        "Mine, on a thin match - so run the checks before you park the bike. If they land here, proving it wants a meter and a stand, and guessing is how a small fault becomes an expensive one.",
+        "Mine, on a thin match, so run the checks before you park the bike. If they land here, proving it wants a meter and a stand, and guessing is how a small fault becomes an expensive one.",
       resultsTitle: "Faults that fit your words",
       partsTitle: "Parts for the top one",
       /** Split around how many part rows the guide carries that aren't printed here. */
@@ -3337,7 +3338,7 @@ export const copy = {
        */
       urgentTitle: "First, the safe read",
       urgentBody:
-        "What you typed touches the signs I never guess at over text. Park the bike and send it in - being wrong about this one costs more than the trip.",
+        "What you typed touches the signs I never guess at over text. Park the bike and send it in. Being wrong about this one costs more than the trip.",
       bookTitle: "Book a look",
       bookNote: "Send the bike and your ZIP and I'll say whether the trip is worth it.",
       /** The brand chips print `name` and `kind` from `site.brands`; this is what they don't mean. */
@@ -3390,7 +3391,7 @@ export const copy = {
       photo: "From the bench",
       screenshot: "App screenshot",
       diagram: "Diagram",
-      illustrative: "Illustration - not a real part",
+      illustrative: "Illustration, not a real part",
       logo: "Brand mark",
     },
     slotTitle: "Image slot open",
@@ -3435,11 +3436,11 @@ export const copy = {
 
   parts: {
     disclosure:
-      "As an Amazon Associate I earn from qualifying purchases. The parts below are picked for the repair, not the commission - where a cheaper part will do, the list says so.",
+      "As an Amazon Associate I earn from qualifying purchases. The parts below are picked for the repair. Where a cheaper part will do, the list says so.",
     /** `rangeText` extremes: a zero-cost fault and a free part. */
     noPartsNeeded: "No parts needed",
     free: "free",
-    emptyNote: "No parts for this one - it's an adjustment or a riding habit.",
+    emptyNote: "No parts for this one. It's an adjustment or a riding habit.",
     beforeOrderLead: "Before you order:",
     searchCta: "Search parts",
     /** The hover preview's last line: exactly what the link runs. */
@@ -3483,22 +3484,22 @@ export const copy = {
     /** The leave-a-review form. Held for approval - nothing here publishes itself. */
     formTitle: "Leave a review",
     formBody:
-      "If I worked on your bike, tell me how it went. It goes to me privately and I read every one. Nothing appears on this page until I choose to publish it, so say what actually happened - good or bad.",
+      "If I worked on your bike, tell me how it went. It goes to me privately and I read every one. Nothing appears on this page until I choose to publish it, so say what actually happened, good or bad.",
     namePlaceholder: "Your name or initials",
     nameAria: "Your name or initials",
-    nameMissing: "Add a name or initials - a review with nobody on it can't be published.",
+    nameMissing: "Add a name or initials. A review with nobody on it can't be published.",
     ratingLegend: "How many stars?",
-    ratingMissing: "Pick how many stars - between 1 and 5.",
+    ratingMissing: "Pick how many stars, between 1 and 5.",
     /** `{n} star` / `{n} stars` - the accessible name for each button. */
     starOne: "1 star",
     starMany: "stars",
     textPlaceholder: "What did I do, and how was it?",
     textAria: "Your review",
-    subjectPlaceholder: "The bike or the job - optional",
+    subjectPlaceholder: "The bike or the job (optional)",
     subjectAria: "The bike or job, optional",
-    emailPlaceholder: "Email - only if you want a reply",
+    emailPlaceholder: "Email, only if you want a reply",
     emailAria: "Your email address, optional",
-    tooShort: "Say a bit more - a sentence is plenty.",
+    tooShort: "Say a bit more. A sentence is plenty.",
     failed: "That didn't send.",
     /** Split around the contact address. */
     errorBefore: "You can also email",
@@ -3511,7 +3512,7 @@ export const copy = {
       "I read every review that comes in. If I publish it, it joins the list above with your name on it. If you left an email I'll write back either way.",
     againCta: "Write another",
     /** Falls back to the listing's own claim until real quotes are pasted in. */
-    fallback: "Positive customer reviews - see the Marketplace listing for the full set",
+    fallback: "Positive customer reviews. See the Marketplace listing for the full set",
     /** Verbatim quotes from the owner's Facebook page. Names as given, spelling untouched. */
     items: [
       "★★★★★ “Very professional and respectful person” — Doorhinge",
@@ -3571,7 +3572,7 @@ export const copy = {
     sentTitle: "Inquiry sent.",
     /** Follows `site.service.replyPromise`. */
     sentBody:
-      ". If a detail comes back afterwards, answer my reply rather than sending the form twice.",
+      ". If you remember a detail afterwards, answer my reply. No need to send the form twice.",
     /** What was actually filed, so the rider can see the form didn't invent anything. */
     sentBike: "Filed as:",
     notGiven: "not given",
@@ -3585,16 +3586,16 @@ export const copy = {
     zipPlaceholder: "95032",
     zipAria: "ZIP code, to check the service radius and price the drive",
     zipChecking: "Working out the drive…",
-    zipError: "Five numbers, like 95032 - the ZIP is what prices the drive.",
+    zipError: "Five numbers, like 95032. The ZIP is what prices the drive.",
     zipUnknown:
       "I couldn't look that ZIP up from here. Send it anyway and I'll work the distance out myself.",
     emailLabel: "Email",
     emailPlaceholder: "name@email.com",
     phoneLabel: "Mobile (optional)",
     phonePlaceholder: "(669) 555-0123",
-    phoneHint: "Only if you'd rather text - a photo of the fault tells me more than a sentence.",
+    phoneHint: "Only if you'd rather text. A photo of the fault tells me more than a sentence.",
     /** Either one satisfies the reply field, so the complaint sits on the pair. */
-    replyError: "An email or a number - I need one of them to answer you.",
+    replyError: "An email or a number. I need one of them to answer you.",
     emailError: "That email's a piece short. Check the @ and how it ends.",
     phoneError: "That number is short of digits.",
     contactLabel: "How to reach you",
@@ -3636,7 +3637,7 @@ export const copy = {
     feeVisitAfter: " at that distance.",
     /** Wraps the percentage from `VISIT_FEE_DISCOUNT`, after the fee it was applied to. */
     feeMemberBefore: "Your ",
-    feeMemberAfter: "% member discount is already off that fee - it never touches the hours.",
+    feeMemberAfter: "% member discount is already off that fee. It never touches the hours.",
     edgeBefore: " That's roughly ",
     edgeMiddle: " miles past the ",
     edgeTail: "-mile line, which I weigh against the job instead of refusing on sight.",
@@ -3653,11 +3654,11 @@ export const copy = {
     failThrottleAfter: " minutes.",
     failBot: "The bot check didn't clear. Tick the box and send it once more.",
     failFields:
-      "I couldn't file that. The email or number above is the usual reason - check it and send again.",
+      "I couldn't file that. The email or number above is the usual reason. Check it and send again.",
     failServer: "That didn't reach the shop, and it isn't something you did. Try once more.",
-    failOff: "Nothing got through - the form couldn't reach my server. Try again, or write to me below.",
+    failOff: "Nothing got through. The form couldn't reach my server. Try again, or write to me below.",
     failMailBefore: "Or email me at ",
-    failMailAfter: " - it lands in the same place.",
+    failMailAfter: ". It lands in the same place.",
     submitCta: "Request a quote",
     submitCtaCompact: "Ask the bench",
     /** Past the line the only honest ask is the drop-off, so the button says so. */
@@ -3684,9 +3685,9 @@ export const copy = {
     ],
     textPlaceholder: "What's wrong, and what should it say instead?",
     textAria: "Your suggestion",
-    emailPlaceholder: "Email - only if you want a reply",
+    emailPlaceholder: "Email, only if you want a reply",
     emailAria: "Your email address, optional",
-    tooShort: "Say a bit more - a sentence is plenty.",
+    tooShort: "Say a bit more. A sentence is plenty.",
     failed: "That didn't send.",
     /** Split around the contact address. */
     errorBefore: "You can also email",
@@ -3694,7 +3695,7 @@ export const copy = {
     submitCta: "Send it",
     sending: "Sending…",
     privacyNote: "Kept so I can review and act on it.",
-    sentTitle: "Got it - it's in the queue.",
+    sentTitle: "Got it. It's in the queue.",
     sentBody:
       "I read every one of these. A wrong fact gets corrected before the next publish. The rest join the same list as everything else I'm changing.",
     againCta: "Send another",
@@ -3722,7 +3723,7 @@ export const copy = {
     drivePastBefore: "The trip works out to $",
     drivePastMiddle: ", which is over the flat $",
     drivePastTail: " visit fee - so the usual visit fee becomes $",
-    drivePastAfter: ". It replaces the flat rate rather than adding to it.",
+    drivePastAfter: ". It replaces the flat rate.",
     /**
      * The alternative to the whole calculation, so it sits under it. The town is the
      * heading because it is the thing a reader scanning the panel is looking for.
@@ -3745,7 +3746,7 @@ export const copy = {
       " miles outside the line I ride from, but the curb still takes the bike: about ",
     dropoffWhyPastAfter: " miles of driving for you, and no callout to pay.",
     dropoffPushBody:
-      "The bike can stay overnight or longer with no storage charge - only the hours on it bill, and you get an hours estimate before I start.",
+      "The bike can stay overnight or longer with no storage charge. Only the hours on it bill, and you get an hours estimate before I start.",
     /** The drop-off offer beside the quote. {town} and {fee} are filled in by the panel. */
     drop: {
       near: "You're in the drop-off circle",
@@ -3809,10 +3810,10 @@ export const copy = {
     nearestLead: "nearest anchor",
     milesShort: "mi",
     insideBefore:
-      "Yes - I can come to you. Send the bike model, what's wrong and your ZIP, and you'll get a",
+      "Yes, I can come to you. Send the bike model, what's wrong and your ZIP, and you'll get a",
     edgeBefore: "About",
     edgeAfter:
-      "miles past the line. Still worth asking - I weigh a longer trip against the job instead of saying no on reflex.",
+      "miles past the line. Still worth asking. I weigh a longer trip against the job before I say no.",
     outsideBefore: "Too far for a house call. The",
     outsideLink: "symptom library",
     outsideAfter:
@@ -3884,7 +3885,7 @@ export const copy = {
             "The rate is $40 an hour, plus a visit fee (the greater of $10 or the trip cost).",
             "A curbside drop-off close to home carries no visit fee.",
             "Payment is Zelle or cash.",
-            "Work runs seven days a week around a class schedule. Email is the fastest way to reach me - I usually reply within a few hours during the day.",
+            "Work runs seven days a week around a class schedule. Email is the fastest way to reach me. I usually reply within a few hours during the day.",
           ],
         },
         {
@@ -4077,7 +4078,7 @@ export const copy = {
         {
           h: "If you would rather go through your bank",
           p: [
-            "You can dispute a charge with your card issuer, and Stripe's receipt is the paper trail for it. Please email me first - a dispute costs both of us more than the twelve dollars usually involved, and I would rather fix it.",
+            "You can dispute a charge with your card issuer, and Stripe's receipt is the paper trail for it. Please email me first. A dispute costs both of us more than the twelve dollars usually involved, and I would rather fix it.",
           ],
         },
       ],

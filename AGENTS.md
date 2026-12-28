@@ -21,6 +21,13 @@ flow, [docs/CONTENT-GUIDE.md](docs/CONTENT-GUIDE.md) for content and images,
   say so; if you cannot source one, leave the field alone and say so in the PR body.
 - `pnpm install` / `yarn`. npm owns `package-lock.json`.
 
+## Voice
+
+The owner is a student who runs the shop alone and rides to customers on a motorcycle with a toolbag. Home base is Cupertino,
+with frequent visits to Santa Cruz and Redwood City. Site text is first person ("I", never "we" or "us"), short and plain.
+Say the thing directly: no dash joining two sentences, no "not just X but Y", no closing line that repeats the point.
+Customer reviews stay word for word.
+
 ## Commands
 
 ```

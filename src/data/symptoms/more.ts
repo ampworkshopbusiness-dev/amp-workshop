@@ -717,7 +717,7 @@ export const moreSymptoms: Symptom[] = [
         explanation: "Motor buzz and bumps crack thin plastic and small tabs, usually right at the bolt.",
         fix: {
           steps: [
-            { title: "Take off everything that's loose", body: "Ride without it rather than with it hanging." },
+            { title: "Take off everything that's loose", body: "Ride without it. Don't leave it hanging." },
             { title: "Replace the part and use a wide washer", body: "A washer spreads the load so the new one lasts." },
           ],
           parts: [],

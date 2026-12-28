@@ -1615,7 +1615,7 @@ export const everydaySymptoms: Symptom[] = [
         diyLevel: "pro-only",
         timeEst: "Now",
         animation: "battery-pack",
-        explanation: "See the guide on swollen batteries. This is the one reason you must not force it.",
+        explanation: "See the guide on swollen batteries. Because of that, you must not force it.",
         fix: {
           steps: [
             { title: "Leave it alone", body: "Don't pry, charge or ride." },
@@ -1785,7 +1785,7 @@ export const everydaySymptoms: Symptom[] = [
           ],
           parts: [],
         },
-        escalate: "On a hub motor the case has to be opened. That's a shop job for most people.",
+        escalate: "On a hub motor the case has to be opened. Most people should take that one to a shop.",
         relatedSymptoms: ["hub-noise"],
       },
       {
