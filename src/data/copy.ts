@@ -413,6 +413,12 @@ export const copy = {
         done: "Unlimited coins and membership are on for this device for 12 hours.",
         failed: "That code didn't work.",
       },
+      luck: {
+        done: "Loot bars unlocked.",
+        drops: "Drops per roll",
+        rare: "Rare drop chance",
+        note: "For the junkyard, race wins and finished runs. Sandbox rides still don't count for records.",
+      },
       city: {
         /** The screens on the towers. Short words: they are read at speed. */
         ads: {
@@ -454,6 +460,7 @@ export const copy = {
         late: "Too late. That job went to someone else.",
         scrapFound: "Part found: ",
         scrapHint: "Take it to the junkyard, or keep looking",
+        scrapSandbox: "Sandbox is on, so parts and the junkyard don't count. Set it back to normal to use them.",
         scrapFull: "Your bag is full. Drop the parts at the junkyard first.",
         junked: "Parts turned in",
         bag: "Parts",
@@ -523,6 +530,7 @@ export const copy = {
         keep: "Keep it",
         keepNote: "Keep it to use in your builds, or salvage it for coins.",
         salvage: "Salvage",
+        all: "Collect all",
         collect: "Collect",
         owned: "You already have this one, so it goes for salvage.",
         chanceTail: " chance.",
@@ -742,6 +750,7 @@ export const copy = {
         joinCta: "Join room",
         backTo: "Back to room ",
         beside: "You're next to ",
+        kept: "Your prizes are kept. Race on!",
         hostSky: "The host picks the weather, time of day and traffic for the whole room.",
         code: "Room",
         invite: "Invite",

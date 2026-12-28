@@ -7,7 +7,7 @@ const store = new Map<string, string>();
 Object.assign(globalThis, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } });
 const { LOTS } = await import("../../src/lib/blueprints");
 const { earnCoins } = await import("../../src/lib/wallet");
-const { LAP_CHOICES, RACE_CHANCES, TIERS, raceChances } = await import("../../src/config/junkyard");
+const { LAP_CHOICES, RACE_CHANCES, TIERS, luckyChances, raceChances } = await import("../../src/config/junkyard");
 const { MYTHIC, partGoal } = await import("../../src/config/parts");
 const { PRIZES, prizesAt, rollPrize } = await import("../../src/lib/junk");
 const { BUILD_DEFAULTS, planBuild } = await import("../../src/lib/buildModel");
@@ -96,6 +96,11 @@ for (const hard of [0, 1, 2]) for (const place of [1, 2, 3, 4, 5]) {
   }
 }
 for (const [place, c] of Object.entries(RACE_CHANCES)) ok(Math.abs(TIERS.reduce((n, t) => n + c[t.id], 0) - 100) < 1e-9, `race loot chances for ${place} add up to 100%`);
+for (const luck of [1, 10, 100]) {
+  const c = luckyChances(RACE_CHANCES[1], luck)!;
+  const base = RACE_CHANCES[1];
+  ok(Math.abs(TIERS.reduce((n, t) => n + c[t.id], 0) - 100) < 1e-9 && Math.abs(c.legendary / c.common / (base.legendary / base.common) - luck) < 1e-6, `loot slider at ${luck}x: legendary ${c.legendary.toFixed(1)}%, and it adds up to 100%`);
+}
 const avg = (n: number) => {
   const list = prizesAt(RACE_CHANCES[n as 1]);
   let sum = 0;

@@ -94,7 +94,7 @@ import {
 } from "./rideModel";
 import type { FreeWorld } from "./freeRoam";
 import { PROP_SPECS } from "./city/street";
-import { CITY_BOUND, LANDMARKS as CITY_NAMES, blockIndex, blockPlan, inTunnel, keepCameraInTunnel } from "./city/layout";
+import { CITY_BOUND, JUNKYARD, LANDMARKS as CITY_NAMES, blockIndex, blockPlan, inTunnel, keepCameraInTunnel } from "./city/layout";
 import { createRideAudio, type RideAudio } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
 import { copy } from "../data/copy";
@@ -159,7 +159,7 @@ import { TAIL_TIP, tailBend, wheelieLook } from "../components/labs/ultraBee";
 import { createJunkSpin, type JunkSpin } from "./junkSpin";
 import JunkResult from "./JunkResult";
 import { prizesAt, rollPrize, type Prize } from "../lib/junk";
-import { BAG, raceChances, type Laps } from "../config/junkyard";
+import { BAG, DROPS_MAX, LUCK_MAX, luckyChances, raceChances, type Laps, type Tier } from "../config/junkyard";
 import { LapSelect, readLaps } from "./course/LapSelect";
 import { LAP_CHOICES } from "../config/junkyard";
 import { choicesOf, isStockSettings, keepSettings, readSettings, settingOf, type SettingId } from "./settings";
@@ -205,8 +205,11 @@ interface SandboxState {
   time: TimeOfDay;
   /** Nothing brings the bike down. It slides along whatever it hits. */
   safe: boolean;
+  /** Loot sliders: prizes for each roll, and how many times likelier a rare one is. */
+  drops: number;
+  luck: number;
 }
-const SANDBOX_DEFAULT: SandboxState = { speedMph: null, torqueScale: 1, density: 1, time: "night", safe: false };
+const SANDBOX_DEFAULT: SandboxState = { speedMph: null, torqueScale: 1, density: 1, time: "night", safe: false, drops: 1, luck: 1 };
 /* Game-only sandbox caps. 100% torque is the selected build's baseline. The strip is one long
    straight, so it can take far more than the streets can. */
 const SANDBOX_SPEED_MIN = 10;
@@ -450,6 +453,14 @@ function saveCharge(level: number) {
 /** The rider's own street race time, and whether computer riders join on the mountain. */
 const STREET_KEY = "amp.ride.street";
 const PACK_KEY = "amp.ride.pack";
+const LUCK_KEY = "amp.ride.luck";
+const readFlag = (key: string): boolean => {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+};
 const readNumber = (key: string): number | null => {
   try {
     const n = Number(localStorage.getItem(key));
@@ -603,7 +614,7 @@ function Ride({
   const who = useMemo(() => ({ name: mine.name === copy.ranking.you ? "Rider" : mine.name, gear: mine.gear, build: encodeBuild(choices) }), [mine.name, mine.gear, choices]);
   const whoRef = useRef(who);
   whoRef.current = who;
-  const [course, setCourse] = useState<{ count: number; gate: number; lap: number; laps: number; result: { time: number; best: number; record: boolean; place: number; laps: number; duel: boolean } | null }>({
+  const [course, setCourse] = useState<{ count: number; gate: number; lap: number; laps: number; result: { time: number; best: number; record: boolean; place: number; laps: number; duel: boolean; sandbox?: boolean } | null }>({
     count: 3,
     gate: 0,
     lap: 0,
@@ -627,6 +638,8 @@ function Ride({
   const hostSky = live.room && live.room.you !== live.room.host ? live.sky : null;
   sandboxRef.current = hostSky ? { ...sandbox, time: hostSky.day ? "day" : "night", density: hostSky.density } : sandbox;
   const racingNow = friendly === "room" && !!live.room?.racing && met === null;
+  /** The timed maps are ridden on the bike as built, unless it is just friends riding around. Never in a race with them. */
+  const noSandbox = racingNow || (isRace && !live.room);
   const [sandboxOpen, setSandboxOpen] = useState(isDrag);
   /* The strip: what the rider picked, and what the last race came to. */
   const [distance, setDistance] = useState<Drag.DistanceId>("half");
@@ -635,7 +648,7 @@ function Ride({
   dragRef.current = { distance, opponent };
   const [drag, setDrag] = useState<{ phase: Drag.DragPhase; count: number; result: DragResult | null }>({ phase: "free", count: 0, result: null });
   const sandboxDirty =
-    sandbox.speedMph !== null || sandbox.torqueScale !== 1 || sandbox.density !== 1 || sandbox.time !== usualTime || sandbox.safe;
+    sandbox.speedMph !== null || sandbox.torqueScale !== 1 || sandbox.density !== 1 || sandbox.time !== usualTime || sandbox.safe || sandbox.drops !== 1 || sandbox.luck !== 1;
   /* The mountain road: which level, how the tries are going, and what the last finish came to. */
   const [climbFrom, setClimbFrom] = useState<LevelId>(startLevel === "free" ? "full" : startLevel);
   const climbRef = useRef(climbFrom);
@@ -941,9 +954,17 @@ function Ride({
   const [paidPrints, setPaidPrints] = useState("");
   const printsLine = paidPrints ? <p className="ride-prints">{paidPrints}</p> : null;
   /** One roll, and sometimes a second one: each level adds a percent to the chance. */
-  const rollLoot = (odds?: ReturnType<typeof prizesAt>) => {
-    const roll = () => queueRef.current.push(rollPrize(Math.random, odds));
-    roll();
+  const [lucky, setLucky] = useState(() => readFlag(LUCK_KEY));
+  const drops = lucky && !noSandbox ? sandbox.drops : 1;
+  const luck = lucky && !noSandbox ? sandbox.luck : 1;
+  const luckyRef = useRef(false);
+  luckyRef.current = drops > 1 || luck > 1;
+  /** "One roll" is not true with the drops slider up. */
+  const rollsText = (t: string) => (drops > 1 ? t.replace("One roll", `${drops} rolls`) : t);
+  const rollLoot = (odds?: Record<Tier, number>, parts = 1) => {
+    const list = prizesAt(luckyChances(odds, luck));
+    const roll = () => queueRef.current.push(rollPrize(Math.random, list));
+    for (let i = 0; i < parts * drops; i++) roll();
     if (Math.random() * 100 < extraRollChance(progressNow().level)) {
       roll();
       showToast(copy.ranking.ride.bonus);
@@ -955,11 +976,11 @@ function Ride({
   /** EXP when this map was opened, so a result can say what the ride added. */
   const [expFrom] = useState(progressNow);
   const giveLoot = (place: number, rounds = 1) => {
-    rollLoot(prizesAt(raceChances(place, rounds, circuit?.hard)));
+    rollLoot(raceChances(place, rounds, circuit?.hard));
     setLoot(true);
   };
   const climbLoot = (level: LevelId, clean: number) => {
-    rollLoot(prizesAt(finishChances(level, clean)));
+    rollLoot(finishChances(level, clean));
     setLoot(true);
   };
   const climbLootRef = useRef(climbLoot);
@@ -1728,6 +1749,9 @@ function Ride({
       let golden = false;
       /* Sandbox speed or power: everything still plays, nothing pays or counts. */
       let modified = false;
+      /** Sandbox speed or power was used in this race or mountain try. */
+      let runMod = false;
+      let yardTold = false;
       /** The sandbox switch: the bike can't crash. */
       let god = false;
       let perch: Perch | null = null;
@@ -1880,8 +1904,10 @@ function Ride({
         } else if (e.kind === "picked") showToast(`${c.picked}${e.to}: ${e.seconds} s`);
         else if (e.kind === "delivered") {
           earnCoins(boosted(e.pay));
-          daily?.note("delivered");
-          addStat("jobs");
+          if (!modified) {
+            daily?.note("delivered");
+            addStat("jobs");
+          }
           showToast(`${c.delivered}${e.to}. +${boosted(e.pay)}${c.coinsTail}`);
         } else if (e.kind === "scrap") {
           audio.fx.tick(1);
@@ -1890,12 +1916,14 @@ function Ride({
         } else if (e.kind === "full") showToast(c.scrapFull);
         else if (e.kind === "junked") {
           earnCoins(e.pay);
-          daily?.note("scrap", e.parts);
-          addStat("parts", e.parts);
+          if (!modified) {
+            daily?.note("scrap", e.parts);
+            addStat("parts", e.parts);
+          }
           if (missions) keep(MISSION_KEY, missions.save());
           /* One spin a part, decided here and now. The show only plays it out. */
-          queueRef.current = Array.from({ length: e.parts - 1 }, () => rollPrize());
-          rollLootRef.current();
+          queueRef.current = [];
+          rollLootRef.current(undefined, e.parts);
           spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill(), renderer);
           state.speedMps = 0;
           setOptionsOpen(false);
@@ -2322,6 +2350,7 @@ function Ride({
         ghost?.restart();
         lapRecord = false;
         run = newRun(lapsRef.current);
+        runMod = false;
         extras?.reset();
         goAt = Number.NaN;
         launch = 0;
@@ -2391,6 +2420,7 @@ function Ride({
         if (roamRef.current) return startRoam();
         climb = newClimb(climbRef.current);
         climbCounts = !friendlyRef.current;
+        runMod = false;
         beginPack();
         marks = climbPaid = 0;
         setMoving((rolling = false));
@@ -2541,6 +2571,9 @@ function Ride({
           tellPrints(climb.level === "full" && slipsOf(climb).length === 0 ? earnPrints("road") : 0);
           spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill(), renderer);
           climbLootRef.current(climb.level, cleanShare(climb));
+        } else if (luckyRef.current && runMod && !friendlyRef.current) {
+          spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill(), renderer);
+          climbLootRef.current(climb.level, cleanShare(climb));
         }
         setClimbed({ paid: climbPaid, time: climb.time, best: best.time ?? null, record, counted: climbCounts, topMph: mphOf(climb.topMps), clean: Math.floor(cleanShare(climb) * 100), slips: slipsOf(climb).length });
       };
@@ -2574,6 +2607,7 @@ function Ride({
             const at = track.locate(state.x, state.z);
             inMud = vert.grounded && extras.inMud(at.s, at.d);
             for (const e of extras.step(at.s, at.d, vert.y, vert.grounded, dt)) {
+              if (modified && e.kind !== "pad") continue;
               if (e.kind === "coin") {
                 earnCoins(boosted(1));
                 audio.chime();
@@ -2633,8 +2667,8 @@ function Ride({
         } else if (event === "lap" || event === "finish") {
           /* Every lap can be the best one, however many the race has. */
           const lap = { time: run.lapTimes[run.lapTimes.length - 1], splits: run.splits, topMph: specRef.current.topSpeedMph };
-          const record = keepBest(lap, track.id) && (!best || lap.time < best.time);
-          noteStats({ [track.id === "dirt" ? "lapS" : `${track.id}S`]: lap.time });
+          const record = !runMod && keepBest(lap, track.id) && (!best || lap.time < best.time);
+          if (!runMod) noteStats({ [track.id === "dirt" ? "lapS" : `${track.id}S`]: lap.time });
           if (record) {
             best = lap;
             lapRecord = true;
@@ -2656,6 +2690,15 @@ function Ride({
             return;
           }
           place = 1 + rivals.filter((q) => q.finish !== null).length;
+          if (runMod) {
+            /* A sandbox run: the time is shown and nothing is kept. Only the loot sliders still pay out. */
+            if (luckyRef.current) {
+              spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill(), renderer);
+              giveLootRef.current(lootPlace(place, rivals.length === 1), run.laps);
+            }
+            setCourse((c) => ({ ...c, gate: track.GATES.length, result: { time: run.time, best: best?.time ?? lap.time, record: false, place, laps: run.laps, duel: rivals.length === 1, sandbox: true } }));
+            return;
+          }
           addStat("races");
           tellPrints(0);
           if (isCircuit && !trial.braked) noteFeat("coast");
@@ -2801,7 +2844,7 @@ function Ride({
       /** Across the line in a race with a friend. True when it was one, so nothing else is paid. */
       const finishFriendly = (time: number): boolean => {
         const kind = friendlyRef.current;
-        lastRunRef.current = modified || stripMod ? null : { time, ...tape.take() };
+        lastRunRef.current = modified || stripMod || runMod ? null : { time, ...tape.take() };
         if (!kind) return false;
         if (kind === "room") tellDone(time);
         setMet({ kind, time, best: null });
@@ -2954,6 +2997,21 @@ function Ride({
         }
       };
       const fallenYaw = new T.Euler();
+      const tellMe = (at: number) => {
+        /* A bike that is down is sent the way it is tumbling, not standing where it crashed. */
+        const down = crashing ? fallenYaw.setFromQuaternion(bikeRoot.quaternion, "YXZ") : null;
+        tellPose(() => ({
+          p: down
+            ? [bikeRoot.position.x - Math.sin(down.y) * REAR_ABS, bikeRoot.position.y - 0.02, bikeRoot.position.z - Math.cos(down.y) * REAR_ABS, -down.y, -down.z, down.x, 0, 0, at]
+            : [state.x, vert.y, state.z, state.yaw, -tilt.rotation.z, wheeliePitch - stoppiePitch, state.speedMps, barAngle, at],
+          b: friendlyRef.current === "room" && isHost() ? botPoses() : undefined,
+        }));
+      };
+      /** While something else fills the screen, so nobody in the room loses the streets or this bike. */
+      const stayInRoom = () => {
+        sharePlace();
+        tellMe(progress());
+      };
       const stepFriends = (dt: number) => {
         sharePlace();
         const list: Shown[] = [];
@@ -2993,14 +3051,7 @@ function Ride({
             total++;
             if (o.time !== null || (p && p.time !== null) || o.pose[8] > at + 0.3) ahead++;
           }
-          /* A bike that is down is sent the way it is tumbling, not standing where it crashed. */
-          const down = crashing ? fallenYaw.setFromQuaternion(bikeRoot.quaternion, "YXZ") : null;
-          tellPose(() => ({
-            p: down
-              ? [bikeRoot.position.x - Math.sin(down.y) * REAR_ABS, bikeRoot.position.y - 0.02, bikeRoot.position.z - Math.cos(down.y) * REAR_ABS, -down.y, -down.z, down.x, 0, 0, at]
-              : [state.x, vert.y, state.z, state.yaw, -tilt.rotation.z, wheeliePitch - stoppiePitch, state.speedMps, barAngle, at],
-            b: friendlyRef.current === "room" && isHost() ? botPoses() : undefined,
-          }));
+          tellMe(at);
         }
         const sent = friendlyRef.current === "vs" ? vsRef.current : null;
         if (sent) {
@@ -3192,7 +3243,7 @@ function Ride({
           }
           setDrag({ phase: "done", count: 0, result: { time: strip.time, trapMph: mphOf(strip.trap), rival } });
           /* Two bikes and a few seconds: a win here rolls like fourth in the dirt, a loss like last. */
-          if (foe && !stripMod) {
+          if (foe && (!stripMod || luckyRef.current)) {
             spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill(), renderer);
             giveLootRef.current(foe.finish === null || strip.time < foe.finish ? 4 : 5);
           }
@@ -3367,16 +3418,33 @@ function Ride({
         }
         /* The junkyard spin takes over the whole picture; the ride waits behind it. */
         const show = spinRef.current;
+        if (goRef.current && show && show.phase !== "idle") {
+          /* The host started a race: what was won is kept, and the race doesn't wait. */
+          show.stop();
+          claimHeld();
+          queueRef.current = [];
+          setSpin(null);
+          showToast(liveWords.kept);
+        }
+        if (goRef.current && player) endReplay();
         if (show && show.phase !== "idle") {
           const was = show.phase;
           audio.update({ dt, speed: 0, topSpeed: specRef.current.topSpeedMps, throttle: 0, brake: 0, surface: "road", wheelie: false, airborne: false, paused: false });
           show.step(dt, (host.clientWidth || 1) / (host.clientHeight || 1));
-          if (finish) finish.draw(show.scene, show.camera, false, 0, 0);
+          if (unseen) {
+            /* Catching up: only the last step is drawn. */
+          } else if (finish) finish.draw(show.scene, show.camera, false, 0, 0);
           else renderer.render(show.scene, show.camera);
           testNotes.spin = show.phase;
           spinShown = show.phase === "show" ? spinShown + dt : 0;
           if (was === "show" && spinShown > 0.7 && spinShown - dt <= 0.7) setSpin((v) => (v ? { ...v, prize: show.prize } : v));
           state.speedMps = 0;
+          if (together()) {
+            /* The room goes on behind it: the streets still run, and friends still see this bike. */
+            elapsed += dt;
+            world.update(state.x, state.z, clock(), vert.y, camera.position);
+            stayInRoom();
+          }
           return;
         }
         if (replayAskRef.current && !crashing) {
@@ -3386,6 +3454,7 @@ function Ride({
         }
         if (player) {
           playReplay(now);
+          if (together()) stayInRoom();
           return;
         }
         elapsed += dt;
@@ -3629,13 +3698,15 @@ function Ride({
         const sb = !racing ? shown : friendlyRef.current === "room" ? { ...SANDBOX_DEFAULT, time: shown.time, density: shown.density } : SANDBOX_DEFAULT;
         const baseSpec = specRef.current;
         /* Clamp even if a stored value bypassed the inputs. */
-        const sbSpeed = isRace || sb.speedMph === null ? null : clampSandboxSpeed(sb.speedMph);
-        const sbTorque = isRace ? 1 : clampSandboxTorquePct(sb.torqueScale * 100) / 100;
-        god = !isRace && sb.safe;
+        const locked = isRace && !liveNow().room;
+        const sbSpeed = locked || sb.speedMph === null ? null : clampSandboxSpeed(sb.speedMph);
+        const sbTorque = locked ? 1 : clampSandboxTorquePct(sb.torqueScale * 100) / 100;
+        god = !locked && sb.safe;
         modified = god || sbSpeed !== null || sbTorque !== 1;
         stripMod ||= modified;
+        runMod ||= modified;
         let specNow: RideSpec =
-          !isCourse && (sbSpeed !== null || sbTorque !== 1)
+          sbSpeed !== null || sbTorque !== 1
             ? {
                 ...baseSpec,
                 topSpeedMph: sbSpeed ?? baseSpec.topSpeedMph,
@@ -4906,7 +4977,14 @@ function Ride({
             slide: s > 3 && Math.abs(next.slideRad) > 0.12,
             air: !vert.grounded,
           };
-          if (!modified) for (const e of missions.step(heard)) onMission(e);
+          /* No parts or jobs in the middle of a race with friends: a spin would stop the bike. */
+          if ((!modified || luckyRef.current) && !(sprint && friendlyRef.current === "room")) for (const e of missions.step(heard)) onMission(e);
+          else if (modified) {
+            const spot = missions.scrapTarget({ x: next.x, y: vert.y, z: next.z });
+            const there = Math.hypot(spot.x - next.x, spot.z - next.z) < (spot.junkyard ? 7 : 3) || (missions.bag() > 0 && Math.hypot(JUNKYARD.drop.x - next.x, JUNKYARD.drop.z - next.z) < JUNKYARD.drop.r);
+            if (there && !yardTold) showToast(words.city.scrapSandbox);
+            yardTold = there;
+          }
           pickups?.update(missions, next.x, next.z, elapsed);
           if (powers && daily && cityFx) {
             for (const k of powers.step({ dt, x: next.x, y: vert.y, z: next.z, speed: s })) {
@@ -5409,7 +5487,7 @@ function Ride({
                     {words.dragFree}
                   </RideMode>
                 ) : null}
-                {isRace || racingNow ? null : (
+                {noSandbox ? null : (
                   <RideMode
                     icon="sliders"
                     open={sandboxOpen}
@@ -5677,7 +5755,7 @@ function Ride({
             </div>
           )}
 
-          {!isRace && !racingNow && sandboxOpen && (
+          {!noSandbox && sandboxOpen && (
             <div className="ride-sandbox" id="ride-sandbox" role="group" aria-label="Sandbox settings (game only)">
               <div className="ride-sandbox-head">
                 <strong>Sandbox</strong>
@@ -5788,7 +5866,33 @@ function Ride({
               >
                 Reset to saved build
               </button>
-              <SandboxCode open={wallet.unlimited} />
+              {lucky ? (
+                <>
+                  {(
+                    [
+                      ["drops", words.luck.drops, DROPS_MAX],
+                      ["luck", words.luck.rare, LUCK_MAX],
+                    ] as const
+                  ).map(([key, label, most]) => (
+                    <label className="ride-sandbox-row" key={key}>
+                      <span>
+                        {label} <b>{sandbox[key]}x</b>
+                      </span>
+                      <input type="range" min={1} max={most} step={1} value={sandbox[key]} onChange={(e) => setSandbox((v) => ({ ...v, [key]: clampNum(Number(e.target.value), 1, most) }))} />
+                    </label>
+                  ))}
+                  <p className="ride-select-note">{words.luck.note}</p>
+                </>
+              ) : null}
+              <SandboxCode
+                open={wallet.unlimited}
+                lucky={lucky}
+                onLucky={() => {
+                  keep(LUCK_KEY, 1);
+                  setLucky(true);
+                  showToast(words.luck.done);
+                }}
+              />
             </div>
           )}
 
@@ -6194,7 +6298,7 @@ function Ride({
                 {loot && !spin ? (
                   <button type="button" className="ride-btn ride-loot" onClick={openLoot}>
                     <b>{words.junk.lootCta}</b>
-                    <span>{words.junk.lootDrag}</span>
+                    <span>{rollsText(words.junk.lootDrag)}</span>
                   </button>
                 ) : null}
                 <ExpGain from={expFrom} />
@@ -6255,8 +6359,7 @@ function Ride({
                       {words.finishedAfter}
                     </>
                   )}{" "}
-                  {words.bestBefore}
-                  {clockOf(course.result.best)}.
+                  {course.result.sandbox ? words.mountain.noBest : `${words.bestBefore}${clockOf(course.result.best)}.`}
                 </p>
                 {watch}
                 <ExpGain from={expFrom} />
@@ -6264,7 +6367,7 @@ function Ride({
                 {loot && !spin ? (
                   <button type="button" className="ride-btn ride-loot" onClick={openLoot}>
                     <b>{words.junk.lootCta}</b>
-                    <span>{`${words.junk.lootBefore}${words.places[lootPlace(course.result.place, course.result.duel) - 1]}${words.junk.lootAfter}${course.result.laps > 1 ? `${words.junk.lootLaps}${course.result.laps}${words.junk.lootLapsAfter}` : ""}`}</span>
+                    <span>{`${rollsText(words.junk.lootBefore)}${words.places[lootPlace(course.result.place, course.result.duel) - 1]}${words.junk.lootAfter}${course.result.laps > 1 ? `${words.junk.lootLaps}${course.result.laps}${words.junk.lootLapsAfter}` : ""}`}</span>
                   </button>
                 ) : null}
                 <LapSelect value={laps} hard={circuit?.hard} onPick={pickLaps} />
@@ -6394,6 +6497,11 @@ function Ride({
               onHurry={() => spinRef.current?.hurry()}
               onKeep={() => spin.prize && settle(spin.prize, true)}
               onSalvage={() => spin.prize && settle(spin.prize, false)}
+              onAll={() => {
+                claimHeld();
+                queueRef.current = [];
+                nextSpin();
+              }}
             />
           ) : null}
 
