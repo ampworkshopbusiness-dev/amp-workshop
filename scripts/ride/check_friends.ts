@@ -5,7 +5,7 @@
  */
 import fs from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { CODE, cleanName, cleanSetup, cleanTape, isPose, newCode } from "../../src/config/rooms";
+import { CODE, cleanName, cleanSetup, cleanTape, isDeed, isPose, isShared, newCode, readCode } from "../../src/config/rooms";
 import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
 import { collidesAt, openCutAt, surfaceAtPoint } from "../../src/ride/city/layout";
 import { STREET, STREET_M, STREET_START, newSprint, sprintAt, stepSprint } from "../../src/ride/city/sprint";
@@ -19,6 +19,14 @@ const check = (ok: boolean, what: string) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   if (!ok) bad++;
 };
+
+/* What a room passes on: whole streets from the host, single hits from anyone, nothing odd or huge. */
+{
+  const code = newCode();
+  check(readCode(` ${code.slice(0, 3).toLowerCase()}-${code.slice(3)} `) === code, "a code can be typed in small letters, with a dash or spaces");
+  check(isShared({ w: [1, 0, 1, 1], v: Array(400).fill(9) }) && !isShared({ w: [1, 0, 1], v: [] }) && !isShared({ w: [1, 0, 1, 1], v: Array(701).fill(1) }) && !isShared({ w: [1, 0, 1, NaN], v: [] }), "the host's streets are numbers, and not too many");
+  check(isDeed([1, 4, 2.5]) && !isDeed(["1", 2]) && !isDeed([1]) && !isDeed(Array(10).fill(1)), "a hit is a few numbers");
+}
 
 /* The street race, ridden corner to corner at 45 mph. */
 {

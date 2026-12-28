@@ -76,8 +76,24 @@ export function createHighway() {
   for (const c of cars) for (let i = 0; i < 20; i++) seat(c);
   return {
     cars: cars as HighwayCar[],
-    step(dt: number, rider: { x: number; y: number; z: number }) {
-      for (const c of cars) {
+    /** Each car's place on its loop, its speed, and how long it stays gone. */
+    share: () => cars.flatMap((c) => [Math.round(c.s * 10), Math.round(c.speed * 10), Math.ceil(c.gone)]),
+    /** `words` is what the host shared `age` seconds ago: the cars follow that instead. */
+    step(dt: number, rider: { x: number; y: number; z: number }, words?: number[], age = 0) {
+      for (const [n, c] of cars.entries()) {
+        if (words && words.length >= cars.length * 3) {
+          const [s10, v10, gone] = words.slice(n * 3, n * 3 + 3);
+          const long = paths[c.loop].long;
+          c.speed = v10 / 10;
+          /* Smashed here a moment ago: the host has not heard yet. */
+          c.gone = c.gone > 24 && !gone ? c.gone - dt : gone;
+          const off = ((((s10 / 10 + c.speed * age - c.s) % long) + long * 1.5) % long) - long / 2;
+          const roll = Math.abs(off) > 14 ? off : Math.max(0, c.speed * dt + (off - c.speed * dt) * Math.min(1, dt * 4));
+          c.s += roll;
+          c.roll = (((c.roll + roll) % 1000) + 1000) % 1000;
+          seat(c);
+          continue;
+        }
         if (c.gone > 0) {
           c.gone -= dt;
           continue;

@@ -126,6 +126,17 @@ export function createTrains(
   });
   const ahead = (from: number, to: number) => (((to - from) % RAIL_LENGTH) + RAIL_LENGTH) % RAIL_LENGTH;
   return {
+    share: () => trains.flatMap((t) => [Math.round(t.s * 10), Math.round(t.v * 10), Math.ceil(t.dwell * 10)]),
+    follow(words: number[], age: number) {
+      trains.forEach((t, i) => {
+        const [s10, v10, d10] = words.slice(i * 3, i * 3 + 3);
+        if (d10 === undefined) return;
+        const off = s10 / 10 + (v10 / 10) * age - t.s;
+        t.s += Math.abs(off) > 20 ? off : off * 0.2;
+        t.v = v10 / 10;
+        t.dwell = Math.max(0, d10 / 10 - age);
+      });
+    },
     step(dt: number) {
       for (const t of trains) {
         /* `s` is the middle of the train. */

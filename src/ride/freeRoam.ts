@@ -2202,6 +2202,7 @@ export function createFreeWorld(
     });
   };
 
+  let leader: { x: number; y: number; z: number } | null = null;
   /* Parked cars in the surface lots use the same bodies as traffic. */
   {
     const KINDS: CarVariant[] = ["sedan", "suv", "van", "ambulance", "sports", "pickup", "truck"];
@@ -2452,7 +2453,7 @@ export function createFreeWorld(
     traffic.step(now, px, pz, py);
     cityTime.value = now;
     trains.step(dt);
-    airGap = aircraft.step(dt, now, px, py, pz);
+    airGap = aircraft.step(dt, now, leader?.x ?? px, leader?.y ?? py, leader?.z ?? pz, { x: px, y: py, z: pz });
     lightClock += dt;
     if (lightClock > 0.25) {
       lightClock = 0;
@@ -2586,6 +2587,16 @@ export function createFreeWorld(
     trainGap: (x, z) => trains.gap(x, z),
     aircraft: () => airGap,
     holdTraffic: (on) => traffic.hold(on),
+    crowd: (list, lead) => {
+      traffic.crowd(list);
+      leader = lead;
+    },
+    share: () => [...trains.share(), ...traffic.share()],
+    follow: (words, age) => {
+      const n = trains.share().length;
+      if (words) trains.follow(words.slice(0, n), age);
+      traffic.follow(words && words.slice(n), age);
+    },
     heightAt: heightAtFn,
     surfaceAt: surfaceAtFn,
     sampleMinimap,

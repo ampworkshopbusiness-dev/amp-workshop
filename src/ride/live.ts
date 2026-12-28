@@ -1,13 +1,15 @@
 import { useSyncExternalStore } from "react";
-import { BOT, CODE, POSE, SEND_HZ, TAPE_ID, TAPE_STEPS, areBots, isPose, type FromServer, type Pose, type RoomState, type Setup, type Tape } from "../config/rooms";
+import { BOT, CODE, POSE, ROOM_MAPS, SEND_HZ, SHARE_HZ, TAPE_ID, TAPE_STEPS, areBots, isDeed, isPose, isShared, readCode, type RoomMap, type Shared, type FromServer, type Pose, type RoomState, type Setup, type Tape } from "../config/rooms";
 
 /** The page's side of racing friends: one connection, who is in the room, and where they are. */
-export type LiveError = "gone" | "full" | "lost" | "off" | "busy";
+export type LiveError = "code" | "gone" | "full" | "lost" | "off" | "busy";
 export interface Live {
   code: string;
   joining: boolean;
   room: RoomState | null;
   error: LiveError | null;
+  /** The host's day, rain and traffic amount, for everyone else in the room. */
+  sky: { day: boolean; rain: boolean; density: number } | null;
 }
 /** Someone else on the road right now. `bot` is the computer bike they ride. */
 export interface Other {
@@ -19,7 +21,7 @@ export interface Other {
   pose: Pose;
 }
 
-const IDLE: Live = { code: "", joining: false, room: null, error: null };
+const IDLE: Live = { code: "", joining: false, room: null, error: null, sky: null };
 let now: Live = IDLE;
 let socket: WebSocket | null = null;
 let onGo: (() => void) | null = null;
@@ -30,6 +32,23 @@ const say = (next: Partial<Live>) => {
 };
 export const liveNow = (): Live => now;
 export const useLive = (): Live => useSyncExternalStore((l) => (heard.add(l), () => heard.delete(l)), liveNow, () => IDLE);
+export const amHost = (): boolean => now.room !== null && now.room.host === now.room.you;
+/** Two or more riders in a room: the place is shared and nothing can be paused. */
+export const together = (): boolean => now.room !== null && now.room.players.length > 1;
+/* The place as the host last sent it, and what the others did to it since. */
+let place: (Shared & { at: number }) | null = null;
+let deeds: number[][] = [];
+/** The host's last word on the streets, with how old it is in seconds. Null once it has gone quiet. */
+export function sharedPlace(): { clock: number; age: number; v: number[] } | null {
+  if (!place || amHost()) return null;
+  const old = (performance.now() - place.at) / 1000;
+  return old < 1.6 ? { clock: place.w[0] + old, age: old, v: place.v } : null;
+}
+export function takeDeeds(): number[][] {
+  const out = deeds;
+  if (out.length) deeds = [];
+  return out;
+}
 /** The ride on screen hears the start here. */
 export const hearGo = (f: (() => void) | null): void => void (onGo = f);
 
@@ -72,11 +91,58 @@ export function others(): Other[] {
   return out;
 }
 
+const forget = () => {
+  tracks.clear();
+  place = null;
+  deeds = [];
+};
+/** Which map a typed code belongs to, or why it can't be joined. */
+export async function findRoom(typed: string): Promise<{ code: string; map: RoomMap } | LiveError> {
+  const code = readCode(typed);
+  if (!CODE.test(code)) return "code";
+  try {
+    const res = await fetch(`/api/room?code=${code}`);
+    if (!res.ok) return res.status === 404 ? "gone" : res.status === 429 ? "busy" : "off";
+    return { code, map: ((await res.json()) as { map: RoomMap }).map };
+  } catch {
+    return "off";
+  }
+}
+
+/* The room outlives the ride: change the bike in the garage and come back to it. Only Leave room forgets it. */
+const ROOM_KEY = "amp.ride.room";
+/** Links already followed, so an old one in the address bar never pulls anyone back. */
+const spent = new Set<string>();
+const rawKept = (): string => {
+  try {
+    return sessionStorage.getItem(ROOM_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+const readKept = (raw: string): { map: RoomMap; code: string } | null => {
+  const [map, code] = raw.split(":");
+  return ROOM_MAPS.includes(map as RoomMap) && CODE.test(code ?? "") ? { map: map as RoomMap, code } : null;
+};
+export const keptRoom = () => readKept(rawKept());
+export function keepRoom(map: string, code: string): void {
+  try {
+    if (code) sessionStorage.setItem(ROOM_KEY, `${map}:${code}`);
+    else sessionStorage.removeItem(ROOM_KEY);
+  } catch {
+    /* Private mode: the room lasts for this ride. */
+  }
+  for (const l of heard) l();
+}
+export function useKeptRoom() {
+  return readKept(useSyncExternalStore((l) => (heard.add(l), () => heard.delete(l)), rawKept, () => ""));
+}
+
 const HI = { name: "", gear: 0, build: "" };
 let me = HI;
 
 export function join(code: string, who: typeof HI): void {
-  leave();
+  hangUp();
   me = who;
   if (!CODE.test(code)) return say({ error: "gone" });
   say({ code, joining: true, error: null });
@@ -97,7 +163,16 @@ export function join(code: string, who: typeof HI): void {
     } else if (m.t === "room") {
       const here = new Set(m.players.map((p) => `p${p.id}`));
       for (const key of tracks.keys()) if (key[0] === "p" && !here.has(key)) tracks.delete(key);
+      spent.add(code);
+      if (!now.room) keepRoom(m.setup.map, code);
       say({ joining: false, room: m });
+    } else if (m.t === "w") {
+      if (!isShared(m)) return;
+      place = { w: m.w, v: m.v, at: performance.now() };
+      const sky = { day: m.w[1] > 0, rain: m.w[2] > 0, density: Math.min(1, Math.max(0, m.w[3])) };
+      if (now.sky?.day !== sky.day || now.sky.rain !== sky.rain || now.sky.density !== sky.density) say({ sky });
+    } else if (m.t === "e") {
+      if (isDeed(m.e) && deeds.length < 60) deeds.push(m.e);
     } else if (m.t === "go") {
       for (const key of tracks.keys()) if (key[0] === "b") tracks.delete(key);
       onGo?.();
@@ -106,16 +181,23 @@ export function join(code: string, who: typeof HI): void {
   ws.onclose = (e) => {
     if (socket !== ws) return;
     socket = null;
-    tracks.clear();
+    forget();
+    if (e.code === 4004) keepRoom("", "");
     say({ ...IDLE, error: e.code === 4004 ? "gone" : e.code === 4001 ? "full" : "lost" });
   };
 }
-export function leave(): void {
+/** Out of the ride, but still in the room's book: coming back joins it again. */
+export function hangUp(): void {
   const ws = socket;
   socket = null;
-  tracks.clear();
+  forget();
   ws?.close();
   if (now !== IDLE) say(IDLE);
+}
+export function leave(): void {
+  spent.add(now.code);
+  hangUp();
+  keepRoom("", "");
 }
 export async function open(setup: Setup, who: typeof HI): Promise<void> {
   say({ joining: true, error: null });
@@ -133,6 +215,18 @@ const send = (what: unknown) => {
 export const setRoom = (setup: Setup): void => send({ t: "set", setup });
 export const startRoom = (): void => send({ t: "go" });
 export const tellDone = (time: number): void => send({ t: "done", time: Math.round(time * 1000) / 1000 });
+
+let placeAt = 0;
+/** The host's streets, a few times a second. */
+export function tellPlace(make: () => Shared): void {
+  const at = performance.now();
+  if (!together() || !amHost() || at - placeAt < 1000 / SHARE_HZ - 4) return;
+  placeAt = at;
+  send({ t: "w", ...make() });
+}
+export const tellDeed = (kind: number, ...how: number[]): void => {
+  if (together()) send({ t: "e", e: [kind, ...how.map((v) => Math.round(v * 100) / 100)] });
+};
 
 let sentAt = 0;
 let sentLast = "";
@@ -212,7 +306,7 @@ export function linkFor(map: string): { room: string; vs: string } {
   } catch {
     /* Private mode: the link still works when no sign-in is needed. */
   }
-  return link.map === map ? { room: link.room, vs: link.vs } : { room: "", vs: "" };
+  return link.map === map ? { room: spent.has(link.room) ? "" : link.room, vs: link.vs } : { room: "", vs: "" };
 }
 export function keepLink(): void {
   const q = new URLSearchParams(location.search);

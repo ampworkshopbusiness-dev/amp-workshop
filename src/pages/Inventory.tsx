@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Diorama } from "../components/diorama/Diorama";
 import { CornerTabs } from "../components/ui/CornerTabs";
 import { prefersStill } from "../components/labs/webgl";
@@ -82,6 +82,7 @@ export function Inventory() {
   const saved = useSavedBuild();
   const [kind, setKind] = useState<Kind | "all">("all");
   const [selling, setSelling] = useState(false);
+  const garage = (useLocation().state as { garage?: string } | null)?.garage ?? "build";
   const [picked, setPicked] = useState<string[]>([]);
   const [paid, setPaid] = useState(0);
   /** Being sold: these fly off before they are gone. */
@@ -142,6 +143,10 @@ export function Inventory() {
       <CornerTabs />
       <header className="inv-head">
         <div>
+          {/* Back to the garage tab this was opened from. */}
+          <Link to={`/labs?lab=${garage}`} className="inv-back">
+            {c.garage}
+          </Link>
           <h1 className="t-page">{c.title}</h1>
           <p>{c.lead}</p>
         </div>

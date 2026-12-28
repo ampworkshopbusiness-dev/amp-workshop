@@ -12,6 +12,8 @@ import { slotLabel, useSavedBuild, useSavedBuildSlots } from "../lib/savedBuild"
 import { useSeo } from "../lib/useSeo";
 import { LoadingScreen } from "../ride/LoadingScreen";
 import { PlayerHub } from "../components/ui/PlayerHub";
+import { JoinCode } from "../ride/JoinCode";
+import { keepRoom, useKeptRoom } from "../ride/live";
 import { MapBanner } from "../ride/MapBanner";
 import type { RideHow, RideMap } from "../ride/MapPicker";
 import "../styles/garage.css";
@@ -45,6 +47,7 @@ function Doors() {
   const navigate = useNavigate();
   const fromMap = (useLocation().state as { fromMap?: boolean } | null)?.fromMap === true;
   const asked = params.get("ride") ?? "";
+  const kept = useKeptRoom();
   const build = useRef(saved.choices);
   build.current = saved.choices;
   useEffect(() => {
@@ -68,6 +71,20 @@ function Doors() {
           <p>{d.rideBody}</p>
         </header>
         <MapBanner hold={riding !== null} onRide={(id, how) => setRiding({ choices: saved.choices, map: id, how })} />
+        <div className="doors-code">
+          {kept ? (
+            <button type="button" className="ride-btn ride-btn-go" onClick={() => setRiding({ choices: saved.choices, map: kept.map })}>
+              {copy.labs.ride.live.backTo}
+              {kept.code}
+            </button>
+          ) : null}
+          <JoinCode
+            onFound={(map, code) => {
+              keepRoom(map, code);
+              setRiding({ choices: saved.choices, map });
+            }}
+          />
+        </div>
         {slots.length ? (
           <ul aria-label={d.savedTitle}>
             {slots.map((s) => (

@@ -20,3 +20,15 @@
 .ride-run-foot strong:empty { display: none; }
 .ride-fps { position: absolute; top: max(2px, env(safe-area-inset-top)); left: 50%; z-index: 5; padding: 1px 8px; border-radius: 0 0 8px 8px; background: rgba(0, 0, 0, 0.6); color: #7dff8a; font-size: 12px; font-variant-numeric: tabular-nums; transform: translateX(-50%); pointer-events: none; }
 .ride-fps:empty { display: none; }
+
+.live-join { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; }
+.live-join label { color: #c9d6e6; }
+.live-join input { width: 13em; min-height: 44px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 10px; background: #05070b; color: #fff; font: 700 calc(16px * var(--text-scale)) / 1 ui-monospace, monospace; text-transform: uppercase; }
+.live-join input::placeholder { font: 500 calc(14px * var(--text-scale)) / 1 system-ui, sans-serif; text-transform: none; color: #8fa0b5; }
+.live-join p { flex-basis: 100%; margin: 0; text-align: center; }
+.doors-code { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; }
+.doors-code .live-join { margin: 0; justify-content: flex-start; }
+.doors-code .live-join p { text-align: left; }
+.doors-code button { min-height: 44px; padding: 0 18px; border: 1px solid #23e0ff; border-radius: 12px; background: transparent; color: #dff9ff; font: inherit; font-weight: 700; cursor: pointer; }
+.doors-code button.ride-btn-go { background: #23e0ff; color: #03141b; }
+.doors-code button:disabled { opacity: 0.5; cursor: default; }

@@ -2203,6 +2203,12 @@ export interface FreeWorld {
   trafficNear(x: number, z: number, r: number): TrafficNear[];
   /** Scale the moving population 0..1: actors in front of the player are never hidden. */
   setTrafficDensity(scale: number): void;
+  /** Riding together. The other people here: cars keep near them too, and aircraft circle `lead`, the host. */
+  crowd?(others: { x: number; y: number; z: number }[], lead: { x: number; y: number; z: number } | null): void;
+  /** What everything that moves is doing, in whole numbers, for the other pages in the room. */
+  share?(): number[];
+  /** Do what the host's streets did `age` seconds ago, or null to run them here. */
+  follow?(words: number[] | null, age: number): void;
   /** Clears the streets for a race, and gives them back. */
   holdTraffic?(on: boolean): void;
   /** Metres to the nearest plane and helicopter. */
