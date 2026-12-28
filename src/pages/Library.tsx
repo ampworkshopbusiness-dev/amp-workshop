@@ -85,9 +85,9 @@ export function Library() {
             <button type="button" aria-pressed={!area} onClick={() => pick(null)}>
               {c.areaAll}
             </button>
-            {groups.map(({ cat }) => (
+            {groups.map(({ cat }, n) => (
               <button key={cat.id} type="button" aria-pressed={cat.id === area} onClick={() => pick(cat.id)}>
-                {c.areas[cat.id]}
+                <i>{n + 1}</i> {c.areas[cat.id]}
               </button>
             ))}
           </div>

@@ -94,9 +94,9 @@ export const areaGroups = categories
   }))
   .filter((g) => g.guides.length > 0);
 
-/** The numbers on the bike: how many problems each area has. Goes inside `EMoto3D`. */
+/** The numbers on the bike, one per area, matching the numbers beside the area names. Goes inside `EMoto3D`. */
 export function BikeSpots({ area, onPick }: { area: string | null; onPick: (id: string | null) => void }) {
-  return areaGroups.map(({ cat, guides }) => (
+  return areaGroups.map(({ cat }, n) => (
     <button
       key={cat.id}
       type="button"
@@ -108,7 +108,7 @@ export function BikeSpots({ area, onPick }: { area: string | null; onPick: (id: 
       data-on={cat.id === area || undefined}
       onClick={() => onPick(cat.id === area ? null : cat.id)}
     >
-      <i>{guides.length}</i>
+      <i>{n + 1}</i>
       <span>{copy.library.areas[cat.id]}</span>
     </button>
   ));

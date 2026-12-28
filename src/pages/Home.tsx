@@ -229,9 +229,9 @@ function Hero() {
           <input id="home-symptom" className="field" type="text" value={text} autoComplete="off" placeholder={c.signPlaceholder} onFocus={() => setAsking(true)} onChange={(e) => { setText(e.target.value); setPicked(null); setOpenId(null); }} onKeyDown={(e) => { if (e.key === "Enter") navigate(ask); }} />
           {asking ? (
             <div className="symp-areas" role="group" aria-label={copy.library.areasLabel}>
-              {areaGroups.map(({ cat }) => (
+              {areaGroups.map(({ cat }, n) => (
                 <button key={cat.id} type="button" aria-pressed={cat.id === area} onClick={() => pick(cat.id === picked ? null : cat.id)}>
-                  {copy.library.areas[cat.id]}
+                  <i>{n + 1}</i> {copy.library.areas[cat.id]}
                 </button>
               ))}
             </div>
