@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ROOM_MAX, type Setup, type Tape } from "../config/rooms";
+import { ROOM_MAX, type RoomMap, type Setup, type Tape } from "../config/rooms";
 import { FriendsList } from "../components/ui/FriendsList";
 import { GearScore } from "../components/ui/Profile";
 import { inviteFriend } from "../lib/friends";
 import { copy } from "../data/copy";
 import { clockOf } from "./course/best";
-import { leave, open, roomLink, sendTape, setRoom, shareLink, startRoom, useLive } from "./live";
+import { JoinCode } from "./JoinCode";
+import { join, keepRoom, leave, open, roomLink, sendTape, setRoom, shareLink, startRoom, useLive } from "./live";
 import "../styles/live.css";
 
 const c = copy.labs.ride.live;
@@ -33,7 +34,7 @@ export function RoomList({ times = false }: { times?: boolean }) {
 }
 
 /** Open a room, send the link, start the race. */
-export function LivePanel({ setup, who, onClose }: { setup: Setup; who: { name: string; gear: number; build: string }; onClose: () => void }) {
+export function LivePanel({ setup, who, onRoom, onClose }: { setup: Setup; who: { name: string; gear: number; build: string }; /** The code was for another map. */ onRoom: (map: RoomMap) => void; onClose: () => void }) {
   const live = useLive();
   const [note, setNote] = useState("");
   const [tab, setTab] = useState<"race" | "friends">("race");
@@ -91,6 +92,13 @@ export function LivePanel({ setup, who, onClose }: { setup: Setup; who: { name: 
                 {c.close}
               </button>
             </div>
+            <JoinCode
+              onFound={(map, code) => {
+                if (map === setup.map) return join(code, who);
+                keepRoom(map, code);
+                onRoom(map);
+              }}
+            />
           </>
         ) : (
           <>

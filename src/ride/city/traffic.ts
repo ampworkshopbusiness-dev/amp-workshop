@@ -68,6 +68,12 @@ export interface TrafficDebug {
 
 export interface TrafficHandle {
   step(now: number, px: number, pz: number, py?: number): void;
+  /** Where the other people in the room are, so cars keep to their streets too. */
+  crowd(others: { x: number; z: number }[]): void;
+  /** What every car is doing, in whole numbers, for the other pages in a room. */
+  share(): number[];
+  /** Do what the host's cars did `age` seconds ago, or null to drive them here. */
+  follow(words: number[] | null, age: number): void;
   near(x: number, z: number, r: number): TrafficNear[];
   /** True when two nearby vehicles share a physical road layer (same lane, junction or road). */
   shareLayer(a: TrafficNear, b: TrafficNear): boolean;
@@ -405,6 +411,8 @@ interface Vehicle {
   shove?: { x: number; z: number; yaw: number; vx: number; vz: number; vyaw: number };
   wreck?: { body: THREE.Group; dispose(): void };
   stopped: number;
+  /** Smashed here, while the host finds it a new street: seconds left out of sight. */
+  away?: number;
   /** Bus: seconds left at the stop, and the lane whose stop it has already served. */
   dwell: number;
   served: number;
@@ -912,7 +920,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       : variant === "ambulance" ? 0xf4f5f7
       : variant === "bus" ? [0x18a0d8, 0xe0522a, 0x1f9d6b][salt % 3]
       : variant === "van" || variant === "truck" ? [0xe9e9e6, 0xe9e9e6, 0xa9afb4, 0x2d6190, 0x8e1f1c][salt % 5]
-      : PALETTE[Math.floor(hash(seed, salt, 1, 421) * PALETTE.length) % PALETTE.length];
+      : PALETTE[Math.floor(hash(20261218, salt, 1, 421) * PALETTE.length) % PALETTE.length];
     const temper = hash(seed, salt, 5, 431);
     /* Cars are instanced by the fleet; the group only carries the pose and visibility. */
     const g = new T.Group();
@@ -1050,7 +1058,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     const outs = nodeOut.get(toNode) ?? [];
     const c = JUNCTION_C;
     posOnLane(lane, lane.length - c, tmpA);
-    const opts: { idx: number; w: number; dot: number; tx: number; tz: number; x: number; z: number; y: number }[] = [];
+    const opts: { idx: number; w: number }[] = [];
     let total = 0;
     for (const oi of outs) {
       if (oi === lane.index) continue;
@@ -1062,7 +1070,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       if (v.kind === "cyclist") w = dot > 0.8 ? 1.0 : 0.24;
       if (v.variant === "bus") w = dot > 0.8 ? 1 : 0.05;
       total += w;
-      opts.push({ idx: oi, w, dot, tx: tmpB.tx, tz: tmpB.tz, x: tmpB.x, z: tmpB.z, y: tmpB.y });
+      opts.push({ idx: oi, w });
     }
     if (!opts.length) {
       v.next = -2;
@@ -1079,9 +1087,17 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         break;
       }
     }
+    turnTo(v, lane, chosen.idx);
+  }
+  /** Bends the way out of this lane into that one. */
+  function turnTo(v: Vehicle, lane: Lane, to: number): void {
+    const c = JUNCTION_C;
+    posOnLane(lane, lane.length - c, tmpA);
+    posOnLane(lanes[to], c, tmpB);
     const p0 = { x: tmpA.x, z: tmpA.z, y: tmpA.y };
-    const p2 = { x: chosen.x, z: chosen.z, y: chosen.y };
-    const det = tmpA.tx * -chosen.tz + chosen.tx * tmpA.tz;
+    const p2 = { x: tmpB.x, z: tmpB.z, y: tmpB.y };
+    const dot = tmpA.tx * tmpB.tx + tmpA.tz * tmpB.tz;
+    const det = tmpA.tx * -tmpB.tz + tmpB.tx * tmpA.tz;
     let p1x: number;
     let p1z: number;
     if (Math.abs(det) < 0.06) {
@@ -1090,14 +1106,13 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     } else {
       const dx = p2.x - p0.x;
       const dz = p2.z - p0.z;
-      const u = clamp((-dx * chosen.tz + chosen.tx * dz) / det, -c * 2, c * 4.5);
+      const u = clamp((-dx * tmpB.tz + tmpB.tx * dz) / det, -c * 2, c * 4.5);
       p1x = p0.x + tmpA.tx * u;
       p1z = p0.z + tmpA.tz * u;
     }
-    const sharp = chosen.dot > 0.8 ? 1 : chosen.dot > 0.2 ? 0.66 : 0.5;
-    v.next = chosen.idx;
-    v.sharp = sharp;
-    v.turn = { to: chosen.idx, c, p0, p1: { x: p1x, z: p1z, y: (p0.y + p2.y) / 2 }, p2 };
+    v.next = to;
+    v.sharp = dot > 0.8 ? 1 : dot > 0.2 ? 0.66 : 0.5;
+    v.turn = { to, c, p0, p1: { x: p1x, z: p1z, y: (p0.y + p2.y) / 2 }, p2 };
   }
 
   /** True when another vehicle already occupies this junction box (one clearance at a time). */
@@ -1266,6 +1281,56 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     v.speed = speed;
   };
 
+  function indicate(v: Vehicle): void {
+    v.signal = 0;
+    if (v.turn) {
+      const { p0, p1, p2 } = v.turn;
+      const ax = p1.x - p0.x;
+      const az = p1.z - p0.z;
+      const bx = p2.x - p1.x;
+      const bz = p2.z - p1.z;
+      const bend = (ax * bz - az * bx) / ((Math.hypot(ax, az) || 1) * (Math.hypot(bx, bz) || 1));
+      if (Math.abs(bend) > 0.35) v.signal = Math.sign(bend);
+    }
+  }
+  /** One car doing what the host's is: it rolls on at the last speed heard and eases onto the spot. */
+  function mirror(v: Vehicle, dt: number, word: number[], age: number): void {
+    const [to, s10, next, speed10] = word;
+    v.away = Math.max(0, (v.away ?? 0) - dt);
+    if (!lanes[to] || v.away > 0) {
+      v.parked = true;
+      v.group.visible = false;
+      return;
+    }
+    const speed = speed10 / 10;
+    const there = s10 / 10 + speed * age;
+    const lane = lanes[v.lane];
+    const end = lane.length + JUNCTION_C;
+    /* The same place, measured along the lane this one is on. */
+    const along = v.parked ? null : v.lane === to ? there : v.turn?.to === to ? end + there - JUNCTION_C : next === v.lane ? there - lanes[to].length : null;
+    if (along === null || Math.abs(along - v.s) > 14) {
+      v.parked = false;
+      v.group.visible = true;
+      v.down = 0;
+      v.wreck?.dispose();
+      v.wreck = undefined;
+      v.shove = undefined;
+      resetLane(v, to, there, speed);
+    } else {
+      v.brakeHold = v.speed - speed > 0.12 || speed < 0.2 ? 0.3 : Math.max(0, v.brakeHold - dt);
+      v.speed = speed;
+      const roll = Math.max(0, speed * dt + (along - v.s - speed * dt) * Math.min(1, dt * 4));
+      v.s += roll;
+      v.spin += roll;
+    }
+    if (v.lane === to && next >= 0 && lanes[next] && v.turn?.to !== next) turnTo(v, lanes[to], next);
+    const here = lanes[v.lane];
+    if (v.turn && v.s >= here.length + v.turn.c) resetLane(v, v.turn.to, v.turn.c + v.s - here.length - v.turn.c, speed);
+    else if (!v.turn) v.s = Math.min(v.s, here.length);
+    indicate(v);
+    computePos(v);
+  }
+
   function stepVehicle(v: Vehicle, dt: number, now: number): void {
     const lane = lanes[v.lane];
     if (!v.turn && lane.toNode && v.next < 0 && v.s >= lane.length - JUNCTION_C - 13) pickNext(v, lane);
@@ -1277,16 +1342,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     const drop = v.speed - desired;
     const rate = desired > v.speed ? v.pull : drop < 1 ? 2.6 : 7.2;
     v.brakeHold = drop > 0.12 || v.speed < 0.2 ? 0.3 : Math.max(0, v.brakeHold - dt);
-    v.signal = 0;
-    if (v.turn) {
-      const { p0, p1, p2 } = v.turn;
-      const ax = p1.x - p0.x;
-      const az = p1.z - p0.z;
-      const bx = p2.x - p1.x;
-      const bz = p2.z - p1.z;
-      const bend = (ax * bz - az * bx) / ((Math.hypot(ax, az) || 1) * (Math.hypot(bx, bz) || 1));
-      if (Math.abs(bend) > 0.35) v.signal = Math.sign(bend);
-    }
+    indicate(v);
     v.speed = desired > v.speed ? Math.min(desired, v.speed + rate * dt) : Math.max(desired, v.speed - rate * dt);
     const oldS = v.s;
     const stepLen = Math.max(0, v.speed * dt);
@@ -1340,7 +1396,16 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     if (v.speed < 0.05) v.stopped += dt;
     else v.stopped = 0;
   }
-  const relocateVehicle = (v: Vehicle, px: number, pz: number): boolean => {
+  /** Everyone else in the room. */
+  let others: { x: number; z: number }[] = [];
+  let words: number[] | null = null;
+  let wordAge = 0;
+  /** How far the nearest person is. */
+  const gapTo = (x: number, z: number, px: number, pz: number): number => others.reduce((d, o) => Math.min(d, Math.hypot(x - o.x, z - o.z)), Math.hypot(x - px, z - pz));
+  const relocateVehicle = (v: Vehicle, meX: number, meZ: number): boolean => {
+    /* Shared out between the people in the room, and never in sight of any of them. */
+    const mine = (v.id + v.trip) % (others.length + 1);
+    const [px, pz] = mine ? [others[mine - 1].x, others[mine - 1].z] : [meX, meZ];
     for (let attempt = 0; attempt < 240; attempt++) {
       const laneIdx = pickWeighted(surfaceIdx, surfaceCum, hash(seed, v.id + v.trip * 61, attempt, 853));
       const lane = lanes[laneIdx];
@@ -1348,7 +1413,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       if (!sClearOfBoxes(lane, s, v)) continue;
       lanePose(lane, s, v.extraLane, tmpPose);
       const d = Math.hypot(tmpPose.x - px, tmpPose.z - pz);
-      if (d < ENTER_MIN || d > ENTER_MAX) continue;
+      if (d < ENTER_MIN || d > ENTER_MAX || (others.length && gapTo(tmpPose.x, tmpPose.z, meX, meZ) < ENTER_MIN)) continue;
       /* On the rider's own street nothing hides it, so it has to be further off. */
       if (d < ENTER_OPEN && Math.min(Math.abs(tmpPose.x - px), Math.abs(tmpPose.z - pz)) < 22) continue;
       if (!slotFree(v, tmpPose.x, tmpPose.y, tmpPose.z, tmpPose.yaw, v.halfLen, v.radius, v.kind === "cyclist" ? 1.2 : 1.8)) continue;
@@ -1380,7 +1445,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     lastNow = now;
     if (held) return;
     if (dt > 0) {
-      highway.step(dt, { x: px, y: py, z: pz });
+      highway.step(dt, { x: px, y: py, z: pz }, words?.slice(vehicles.length * 4), wordAge);
       for (const arr of carsByLane) arr.length = 0;
       for (const arr of squares) arr.length = 0;
       for (const v of vehicles) {
@@ -1388,8 +1453,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         carsByLane[v.lane].push(v);
         file(v);
       }
-      for (const v of vehicles) {
-        if (v.parked) continue;
+      for (const [i, v] of vehicles.entries()) {
+        if (v.parked && !words) continue;
         if (v.shove) {
           const o = v.shove;
           const slow = Math.exp(-dt * 3.2);
@@ -1420,6 +1485,10 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
             continue;
           }
         }
+        if (words) {
+          mirror(v, dt, words.slice(i * 4, i * 4 + 4), wordAge);
+          continue;
+        }
         const [yaw, speed, trip] = [v.yaw, v.speed, v.trip];
         stepVehicle(v, dt, now);
         if (v.kind === "cyclist" && v.trip === trip) {
@@ -1436,8 +1505,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
         }
       }
       for (const v of vehicles) {
-        if (v.parked) continue;
-        const away = Math.hypot(v.px - px, v.pz - pz);
+        if (v.parked || words) continue;
+        const away = gapTo(v.px, v.pz, px, pz);
         /* A car that has sat still far too long, out of sight, starts again somewhere else, so a
            jam can never grow into a locked junction. */
         if (away > RECYCLE_CAR || (v.stopped > 40 && away > 150)) relocateVehicle(v, px, pz);
@@ -1497,7 +1566,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       ctx.cars.end();
     }
 
-    /* Density: park or wake actors only far from the player. */
+    /* Density: park or wake actors only far from the player. The host has the say in a room. */
+    if (words) return;
     const carList = vehicles.filter((v) => v.kind === "car");
     const cycList = vehicles.filter((v) => v.kind === "cyclist");
     const parkFar = <A extends { px: number; pz: number; parked: boolean }>(
@@ -1510,7 +1580,7 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
       for (const a of list) if (!a.parked) count += 1;
       if (count > target) {
         const far = list
-          .filter((a) => !a.parked && Math.hypot(a.px - px, a.pz - pz) > PARK_MIN_DIST)
+          .filter((a) => !a.parked && gapTo(a.px, a.pz, px, pz) > PARK_MIN_DIST)
           .sort((u, w2) => Math.hypot(w2.px - px, w2.pz - pz) - Math.hypot(u.px - px, u.pz - pz));
         for (const a of far) {
           if (count <= target) break;
@@ -1664,7 +1734,8 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
   const smash = (id: number, px: number, pz: number) => {
     if (id < 0) highway.cars[-1 - id].gone = 25;
     const v = vehicles.find((o) => o.id === id);
-    if (v?.kind === "car") relocateVehicle(v, px, pz);
+    if (v && words) v.away = 0.8;
+    else if (v?.kind === "car") relocateVehicle(v, px, pz);
   };
 
   const beam = (id: number) => {
@@ -1701,5 +1772,15 @@ export function createTraffic(ctx: TrafficCtx, seed: number): TrafficHandle {
     return true;
   };
 
-  return { ram, beam, knock, smash, step, near, shareLayer, counts, setDensity, hold, clear, debug };
+  const share = (): number[] => (held ? [] : [
+    ...vehicles.flatMap((v) => (v.parked ? [-1, 0, -1, 0] : [v.lane, Math.round(v.s * 10), v.turn ? v.turn.to : -1, Math.round(v.speed * 10)])),
+    ...highway.share(),
+  ]);
+
+  return {
+    crowd: (list) => void (others = list),
+    share,
+    follow: (list, age) => void ([words, wordAge] = [list, age]),
+    ram, beam, knock, smash, step, near, shareLayer, counts, setDensity, hold, clear, debug,
+  };
 }

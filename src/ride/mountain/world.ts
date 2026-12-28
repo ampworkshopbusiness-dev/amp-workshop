@@ -24,7 +24,8 @@ export interface MountainWorld extends FreeWorld {
   /** Where the cars are along the road, for the computer riders to look out for. */
   roadCars(): RoadCar[];
   /** Stand the start and finish arches at the ends of this level and clear the road ahead. None in free roam. */
-  setLevel(id: LevelId | null): void;
+  /** `deal` false leaves the cars where they are: someone else is on the road with them. */
+  setLevel(id: LevelId | null, deal?: boolean): void;
   /** Where the bike's headlamp points, for the lines and signs that shine back at it. */
   shine(lamp: THREE.SpotLight, power: number): void;
 }
@@ -726,6 +727,10 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const yaw = Math.PI / 2 - p.yaw + (c.dir < 0 ? Math.PI : 0);
     Object.assign(c, { x: p.x, z: p.z, y: map.heightAt(p.x, p.z), yaw, pitch: Math.atan2(map.levelAt(c.s + 2) - map.levelAt(c.s - 2), 4) * c.dir });
   };
+  /** The other people in the room, as places along the road, and the host's last word on the cars. */
+  let others: { s: number; d: number }[] = [];
+  let words: number[] | null = null;
+  let wordAge = 0;
   const drive = (px: number, pz: number, dt: number) => {
     const me = map.locate(px, pz);
     if (!me) return;
@@ -733,12 +738,24 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     if (Math.abs(moved) > 0.04 && Math.abs(moved) < 6 && Math.abs(me.d) < 12) way = moved > 0 ? 1 : -1;
     wasAt = me.s;
     cars.forEach((c, i) => {
+      if (words) {
+        const [dir, s10, speed10, held10] = words.slice(i * 4, i * 4 + 4);
+        c.on = dir !== 0;
+        if (!c.on) return;
+        const speed = speed10 / 10;
+        const off = s10 / 10 + speed * dir * wordAge - c.s;
+        const roll = dir !== c.dir || Math.abs(off) > 14 ? off * dir : Math.max(0, speed * dt + (off * dir - speed * dt) * Math.min(1, dt * 4));
+        Object.assign(c, { dir, s: c.s + roll * dir, brake: speed < c.speed - 0.1, speed, held: held10 / 10, beam: Math.max(0, c.beam - dt), spin: c.spin + Math.abs(roll) });
+        pose(c);
+        return;
+      }
       c.on = i < Math.round(CARS.length * density);
-      const gap = c.s - me.s;
+      const gap = others.reduce((g, o) => (Math.abs(c.s - o.s) < Math.abs(g) ? c.s - o.s : g), c.s - me.s);
       if (Math.abs(gap) > 430) {
         /* Back in from round the bends ahead, always coming the other way. */
-        const s = me.s + way * (270 + Math.random() * 150);
-        if (s > 30 && s < map.length - 30 && !cars.some((o) => o !== c && Math.abs(o.s - s) < 34)) Object.assign(c, { s, dir: -way, speed: 9, pace: 0.8 + Math.random() * 0.4 });
+        const near = [me, ...others][i % (others.length + 1)];
+        const s = near.s + way * (270 + Math.random() * 150);
+        if (s > 30 && s < map.length - 30 && !others.some((o) => Math.abs(o.s - s) < 220) && Math.abs(me.s - s) > 220 && !cars.some((o) => o !== c && Math.abs(o.s - s) < 34)) Object.assign(c, { s, dir: -way, speed: 9, pace: 0.8 + Math.random() * 0.4 });
       }
       let want = c.pace * Math.min(11, map.bendSpeed(c.s + c.dir * 14), map.bendSpeed(c.s + c.dir * 4));
       const room = (s: number, len: number) => {
@@ -746,7 +763,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
         if (ahead > 0 && ahead < 30) want = Math.min(want, Math.max(0, (ahead - len) * 0.6));
       };
       for (const o of cars) if (o !== c && o.on && o.dir === c.dir) room(o.s, 8);
-      if (Math.abs(me.d - c.dir * LANE) < 1.7) room(me.s, 6);
+      for (const o of [me, ...others]) if (Math.abs(o.d - c.dir * LANE) < 1.7) room(o.s, 6);
       c.beam = Math.max(0, c.beam - dt);
       c.held = Math.max(0, c.held - dt);
       if (c.held > 0) want = 0;
@@ -856,7 +873,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     root.add(g);
     return g;
   });
-  const setLevel = (id: LevelId | null) => {
+  const setLevel = (id: LevelId | null, deal = true) => {
     for (const g of arches) g.visible = id !== null;
     const [from, to] = spanOf(id ?? "full");
     way = 1;
@@ -867,6 +884,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     });
     /* Different cars in different places every attempt: some alone, some close together. The first
        stretch is always clear, so nobody meets one before the first bend. */
+    if (!deal) return;
     let s = from + 150 + Math.random() * 90;
     for (const c of [...cars].sort(() => Math.random() - 0.5)) {
       Object.assign(c, { s, dir: -1, speed: 9, beam: 0, held: 0, pace: 0.8 + Math.random() * 0.4 });
@@ -907,6 +925,11 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     activeChunks: 1,
     totalChunks: last + 1,
     trafficCounts: { cyclists: 0, cars: CARS.length },
+    crowd: (list) => {
+      others = list.flatMap((o) => map.locate(o.x, o.z) ?? []);
+    },
+    share: () => cars.flatMap((c) => (c.on ? [c.dir, Math.round(c.s * 10), Math.round(c.speed * 10), Math.ceil(c.held * 10)] : [0, 0, 0, 0])),
+    follow: (list, age) => void ([words, wordAge] = [list, age]),
     roadCars: () => cars.filter((c) => c.on),
     roadHalf: HALF_WIDTH,
     bounds: b,

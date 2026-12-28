@@ -54,10 +54,28 @@ export type Pose = number[];
 /** A computer rider: which bike, its time (0 until it finishes), then the pose. */
 export const BOT = POSE + 2;
 
-export type FromServer = RoomState | { t: "go" } | { t: "p"; i: number; p: Pose; b?: number[][] };
+/**
+ * What the host's page sends so every screen shows the same place: its clock, day, rain and traffic
+ * amount, then what every car and train is doing, in whole numbers the map packs and unpacks itself.
+ */
+export interface Shared {
+  w: [clock: number, day: number, rain: number, density: number];
+  v: number[];
+}
+/** Times a second. Cars roll on by themselves in between. */
+export const SHARE_HZ = 4;
+/** Something one rider did to the place, which everyone else's page does too: what, then where and how. */
+export const DEEDS = { ram: 1, prop: 2, smash: 3, parked: 4, crack: 5, tree: 6, strike: 7 } as const;
+
+export type FromServer = RoomState | { t: "go" } | ({ t: "w" } & Shared) | { t: "e"; i: number; e: number[] } | { t: "p"; i: number; p: Pose; b?: number[][] };
 
 const LIMIT = 1e6;
 const numbers = (v: unknown, n: number): v is number[] => Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < LIMIT);
+const upTo = (v: unknown, most: number): v is number[] => Array.isArray(v) && v.length <= most && numbers(v, v.length);
+export const isShared = (m: { w?: unknown; v?: unknown }): m is Shared => numbers(m.w, 4) && upTo(m.v, 700);
+export const isDeed = (v: unknown): v is number[] => upTo(v, 9) && v.length > 1;
+/** A code as someone types it: any case, with spaces or a dash. */
+export const readCode = (typed: string): string => typed.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
 export const isPose = (v: unknown): v is Pose => numbers(v, POSE);
 export const areBots = (v: unknown): v is number[][] => Array.isArray(v) && v.length < ROOM_MAX && v.every((b) => numbers(b, BOT));
 

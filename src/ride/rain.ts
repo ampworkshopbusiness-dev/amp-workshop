@@ -79,10 +79,10 @@ export function createRain(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRe
   const shot: { value: THREE.Texture | null } = { value: null };
   let copy: THREE.FramebufferTexture | null = null;
   const shotView = { value: new T.Matrix4() };
-  /* Soft noise that tiles, worked out once instead of for every pixel of road. */
+  /* Soft noise that tiles, worked out once instead of for every pixel of road. The same every time, so the puddles are too. */
   const M = 128;
   const CELLS = 16;
-  const lattice = Float32Array.from({ length: CELLS * CELLS * 2 }, () => Math.random());
+  const lattice = Float32Array.from({ length: CELLS * CELLS * 2 }, (_, i) => Math.abs(Math.sin(i * 127.1 + 3.7) * 43758.5453) % 1);
   const grid = new Uint8Array(M * M * 4);
   const soft = (v: number) => v * v * (3 - 2 * v);
   for (let y = 0; y < M; y++)

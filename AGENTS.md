@@ -82,6 +82,11 @@ of merged `main`, never from a feature branch.
   Write on the ride display with `say`, `flag` and `showIf` (`src/ride/hud.ts`), never `textContent`: the `:has()` style
   rules make a swapped number restyle the whole page. Never build a bike mid-ride; hide it and keep it.
 - **Sound stops when nobody is looking** (`src/lib/away.ts`). Any new `AudioContext` has to listen to it.
+- **A room shows everyone one world.** The host's page runs the streets and sends them (`share` / `follow` on the world, `tellPlace` in
+  `src/ride/live.ts`); a hit is sent as a deed (`tellDeed`) and done again on the other pages. Anything new that moves or breaks on a
+  map needs both, and must run off `clock()`, not `elapsed`. Pickups stay each rider's own. Try it with
+  `npx wrangler dev --config rooms/wrangler.toml --port 8790` beside `npm run serve`.
+- **Slow pictures never slow the bike.** `tick` rides lost time in steps of 50 ms and draws the last one, so every change in `frame` goes by `dt`.
 - **Card order is deliberate:** a scene sits below the words that name it — except the lab boxes, which
   put the animation first on purpose. Do not "harmonise" them back.
 - **A new lab is wired in five places and only one of them is checked.** `LABS` in `LabTabs.tsx` defines

@@ -84,38 +84,32 @@ export function createAircraft(T: Three, parent: THREE.Object3D, own: <G extends
 
   const aim = new T.Vector3();
   const from = new T.Vector3();
-  let wait = 9;
-  let leg = 0;
-  let trip = 0;
-  let turn = 0;
+  let trip = -1;
   let placed = false;
   const LONG = 1500;
   return {
-    /** Metres to the plane and to the helicopter. */
-    step(dt: number, now: number, x: number, y: number, z: number): { plane: number; heli: number } {
+    /** They fly around (x, y, z), the host in a room. Answers with metres from `ear` to the plane and to the helicopter. */
+    step(dt: number, now: number, x: number, y: number, z: number, ear = { x, y, z }): { plane: number; heli: number } {
       lampFlash.color.setScalar(now % 1.1 < 0.12 ? 1 : 0.05);
       /* Planes come in from the south-east, down toward the airport north-west of town. */
       let planeGap = Infinity;
-      if (wait > 0) {
-        wait -= dt;
-        plane.visible = false;
-        if (wait <= 0) {
-          leg = 0;
-          trip++;
-          /* The next one passes near wherever the rider is by then. */
+      /* Run off the clock, so everyone in a room sees the same one. */
+      const every = LONG / 62 + 30;
+      const leg = (now % every) * 62;
+      if (leg > LONG) plane.visible = false;
+      else {
+        if (Math.floor(now / every) !== trip) {
+          trip = Math.floor(now / every);
           plane.userData.at = [x + Math.sin(trip * 2.4) * 130, z + Math.cos(trip * 1.7) * 130];
         }
-      } else {
-        leg += dt * 62;
         const [cx, cz] = plane.userData.at as [number, number];
         const k = leg / LONG;
         plane.position.set(cx + (0.5 - k) * LONG * 0.78, 175 - k * 60, cz + (0.5 - k) * LONG * 0.62);
         plane.rotation.set(0, Math.atan2(0.62, -0.78), -0.04, "YZX");
         plane.visible = true;
-        planeGap = plane.position.distanceTo(aim.set(x, y, z));
-        if (leg > LONG) wait = 24 + ((trip * 7.3) % 20);
+        planeGap = plane.position.distanceTo(aim.set(ear.x, ear.y, ear.z));
       }
-      turn += dt * 0.13;
+      const turn = now * 0.13;
       const r = 105;
       aim.set(x + Math.cos(turn) * r, y + 66, z + Math.sin(turn) * r);
       if (!placed || heli.position.distanceTo(aim) > 700) heli.position.copy(aim);
@@ -129,7 +123,7 @@ export function createAircraft(T: Three, parent: THREE.Object3D, own: <G extends
       }
       heli.rotation.z = -0.1;
       rotor.rotation.y = now * 31;
-      return { plane: planeGap, heli: heli.position.distanceTo(aim.set(x, y, z)) };
+      return { plane: planeGap, heli: heli.position.distanceTo(aim.set(ear.x, ear.y, ear.z)) };
     },
   };
 }

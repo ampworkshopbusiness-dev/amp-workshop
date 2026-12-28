@@ -110,3 +110,6 @@ html body .awsh-main .page-narrow.inv { max-width: 1180px; }
 }
 @media (prefers-reduced-motion: reduce) { .inv *, .inv *::before, .inv *::after { animation: none !important; transition: none !important; } }
 [data-motion="off"] :is(.inv *, .inv *::before, .inv *::after) { animation: none !important; transition: none !important; }
+
+.inv-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 14px; padding: 0 18px; border: 1px solid var(--accent); border-radius: 12px; color: var(--accent); font-weight: 700; text-decoration: none; }
+.inv-back:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }

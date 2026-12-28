@@ -54,16 +54,22 @@ export function createLightning(T: Three, scene: THREE.Scene, opts: { still: boo
   let wait = 5 + Math.random() * 6;
   let t = 9;
   const ahead = new T.Vector3();
+  let asked: [number, number] | null = null;
+  let last: [number, number] = [0, 200];
   return {
     /** Returns seconds until the thunder, once, on the frame it strikes. */
-    step(dt: number, on: boolean, camera: THREE.Camera): number | null {
+    step(dt: number, on: boolean, camera: THREE.Camera, own = true): number | null {
       let thunder: number | null = null;
-      if (on) wait -= dt;
+      /* In a room only the host makes lightning: `own` false waits for it to be asked for. */
+      if (on && (own || wait <= 0)) wait -= dt;
       if (on && wait <= 0) {
         wait = 11 + Math.random() * 15;
         t = 0;
-        const far = 190 + Math.random() * 110;
-        camera.getWorldDirection(ahead).setY(0).normalize().applyAxisAngle(sky.up, (Math.random() - 0.5) * 1.1);
+        const far = asked?.[1] ?? 190 + Math.random() * 110;
+        if (asked) ahead.set(Math.sin(asked[0]), 0, -Math.cos(asked[0]));
+        else camera.getWorldDirection(ahead).setY(0).normalize().applyAxisAngle(sky.up, (Math.random() - 0.5) * 1.1);
+        last = [Math.atan2(ahead.x, -ahead.z), far];
+        asked = null;
         bolt.position.copy(camera.position).addScaledVector(ahead, far).setY(0);
         bolt.rotation.y = Math.atan2(-ahead.x, -ahead.z);
         if (!opts.still) draw();
@@ -80,9 +86,13 @@ export function createLightning(T: Three, scene: THREE.Scene, opts: { still: boo
       boltMat.opacity = Math.min(1, glow * 1.3);
       return thunder;
     },
-    now(): void {
+    /** Strikes at once: that way and that far off, or somewhere ahead. */
+    now(way?: number, far?: number): void {
       wait = 0;
+      asked = way === undefined || far === undefined ? null : [way, Math.min(400, Math.max(100, far))];
     },
+    /** Where the last bolt came down: heading and metres. */
+    last: () => last,
     dispose(): void {
       scene.remove(sky, veil, bolt);
       veil.geometry.dispose();

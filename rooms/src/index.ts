@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { COUNTDOWN, ROOM_MAX, areBots, cleanBuild, cleanGear, cleanName, cleanSetup, isPose, type Player, type RoomState, type Setup } from "../../src/config/rooms";
+import { COUNTDOWN, ROOM_MAX, areBots, cleanBuild, cleanGear, cleanName, cleanSetup, isDeed, isPose, isShared, type Player, type RoomState, type Setup } from "../../src/config/rooms";
 
 /** What a rider's connection remembers, so a room can sleep between messages without losing anyone. */
 interface Seat {
@@ -14,7 +14,7 @@ interface Seat {
 
 /** More messages a second than any honest page sends. */
 const FLOOD = 40;
-/** A room nobody joins is gone after this. */
+/** An empty room is gone after this: long enough for everyone to go and change their bike. */
 const EMPTY_MS = 60 * 60 * 1000;
 
 /** One room: up to five riders. It passes positions on and keeps the list of who finished when. */
@@ -52,7 +52,11 @@ export class Room extends DurableObject {
       await this.ctx.storage.setAlarm(Date.now() + EMPTY_MS);
       return new Response(null, { status: 201 });
     }
-    if (request.headers.get("upgrade") !== "websocket") return new Response(null, { status: 426 });
+    /* Someone typed the code: tell them which map it is. */
+    if (request.headers.get("upgrade") !== "websocket") {
+      const setup = await this.ctx.storage.get<Setup>("setup");
+      return setup ? Response.json({ map: setup.map }) : new Response(null, { status: 404 });
+    }
     const [mine, theirs] = Object.values(new WebSocketPair());
     /* A page can't read the status of a refused socket, so it is opened and closed with the reason. */
     const why = !(await this.ctx.storage.get("setup")) ? 4004 : this.ctx.getWebSockets().length >= ROOM_MAX ? 4001 : 0;
@@ -86,6 +90,14 @@ export class Room extends DurableObject {
     if (m.t === "p") {
       if (!seat.in || !isPose(m.p)) return;
       const out = JSON.stringify({ t: "p", i: seat.id, p: m.p, ...(isHost && areBots(m.b) ? { b: m.b } : null) });
+      for (const [other, s] of this.seats()) if (other !== ws && s.in) this.send(other, out);
+    } else if (m.t === "w" || m.t === "e") {
+      /* The place itself comes from the host, what happens to it from anyone. */
+      if (!seat.in) return;
+      let out: string;
+      if (m.t === "w" && isHost && isShared(m)) out = JSON.stringify({ t: "w", w: m.w, v: m.v });
+      else if (m.t === "e" && isDeed(m.e)) out = JSON.stringify({ t: "e", i: seat.id, e: m.e });
+      else return;
       for (const [other, s] of this.seats()) if (other !== ws && s.in) this.send(other, out);
     } else if (m.t === "hi") {
       if (seat.in) return;
@@ -121,7 +133,7 @@ export class Room extends DurableObject {
       /* Already closed. */
     }
     if (this.ctx.getWebSockets().some((o) => o !== ws)) await this.tell(ws);
-    else await this.ctx.storage.setAlarm(Date.now() + EMPTY_MS / 6);
+    else await this.ctx.storage.setAlarm(Date.now() + EMPTY_MS);
   }
   webSocketError(ws: WebSocket): Promise<void> {
     return this.webSocketClose(ws);
