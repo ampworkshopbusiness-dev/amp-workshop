@@ -101,6 +101,9 @@
   --on-tone: var(--on-accent);
   --warn: #fbbf24;
   --danger: #fb7185;
+  --sev-soon: #fde047;
+  --sev-now: #fb8c2e;
+  --sev-unsafe: #ff4d4d;
   --warn-soft: color-mix(in oklab, var(--warn) 55%, var(--ds-ink));
   --warn-dim: color-mix(in oklab, var(--warn) 16%, var(--panel));
   --on-warn: #1a1203;
@@ -123,6 +126,9 @@
 
 /* One dark base theme: a stored light preference cannot repaint. */
 html[data-theme="light"] {
+  --sev-soon: #8a6a00;
+  --sev-now: #b84a00;
+  --sev-unsafe: #c81e1e;
   color-scheme: dark;
 }
 

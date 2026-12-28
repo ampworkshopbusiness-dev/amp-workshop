@@ -55,9 +55,14 @@ html body .awsh-main .home > .page > h2 { margin: 0 0 28px; }
 .home-stage { position: absolute; inset: 0; }
 .home-stage .emoto3d { height: 100%; max-width: none; margin: 0; animation: home-lights 1.4s both; }
 .home-stage .emoto3d-stage { --pad-l: 560; --pad-r: 20; --pad-t: 30; --pad-b: 30; position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; min-height: 0; aspect-ratio: auto; border: 0; border-radius: 0; background: none; }
+html .home-hero[data-asking] .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: none; }
 /* The wheel and a swipe up or down over the bike move the page. Sideways still turns it. */
 html .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: pan-y; overscroll-behavior: auto; }
 .home-stage :is(.emoto3d-status, .emoto3d-ctrls) { display: none; }
+/* With the box open the bike can be zoomed: the wheel, two fingers, or these buttons. */
+.home-hero[data-asking] .home-stage .emoto3d-ctrls { display: grid; top: 24px; right: 20px; bottom: auto; }
+.home-hero[data-asking] .emoto3d-ctrl { min-width: 44px; min-height: 44px; }
+.home-hero[data-asking] .emoto3d-ctrl:nth-child(n + 3) { display: none; }
 .home-stage .emoto3d-credit { position: absolute; right: 20px; bottom: 8px; z-index: 2; margin: 0; max-width: 60ch; color: #8c9aae; font-size: 11px; text-align: right; }
 .home-stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #070b13 22%, #070b13b0 40%, transparent 58%); pointer-events: none; }
 @keyframes home-lights { 0%, 12%, 20% { opacity: 0; } 9%, 17% { opacity: 0.35; } 100% { opacity: 1; } }
@@ -124,6 +129,7 @@ html .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: pan-y; ove
   .home-stage { position: relative; inset: auto; height: 46svh; min-height: 300px; }
   .home-stage .emoto3d-stage { --pad-l: 0; --pad-r: 0; --pad-t: 10; --pad-b: 50; }
   .home-stage::after { background: linear-gradient(transparent 62%, #070b13); }
+  .home-hero[data-asking] .home-stage .emoto3d-ctrls { top: 38px; right: 10px; }
   .home-stage .emoto3d-credit { inset: 6px 12px auto; max-width: none; font-size: 10px; }
   .home-words { width: calc(100% - 36px); margin-top: -34px; }
   .home-ask { margin-block: 16px; }

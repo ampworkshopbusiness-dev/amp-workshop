@@ -214,7 +214,7 @@ function mount(
   quality: LabQuality,
   compact: boolean,
   room: boolean,
-  scrollsPast: boolean,
+  scrollsPast: { current: boolean },
   initial: { view: Shot | null; highlight: EMotoHighlight; spin: number; brake: number; choices?: BuildChoices },
   handleRef: { current: Handle | null },
   hoverRef: { current: (part: EMotoPart | null) => void },
@@ -889,7 +889,29 @@ function mount(
     if (spotRef.current && downAt.t === 0) e.preventDefault();
   };
 
+  /* Two fingers on the bike zoom it. */
+  const fingers = new Map<number, { x: number; y: number }>();
+  let spread = 0;
+  const apart = () => {
+    const [a, b] = [...fingers.values()];
+    return Math.max(20, Math.hypot(a.x - b.x, a.y - b.y));
+  };
   const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === "touch" && !scrollsPast.current) {
+      if (e.isPrimary) fingers.clear();
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 2) {
+        window.clearTimeout(holdTimer);
+        tapAt.t = downAt.t = 0;
+        dragging = braking = false;
+        press = null;
+        settle = 1;
+        spread = apart();
+        canvas.setPointerCapture?.(e.pointerId);
+        return;
+      }
+      if (fingers.size > 2) return;
+    }
     tapDown(e);
     const brake = brakeAt(e.clientX, e.clientY);
     if (brake) {
@@ -917,6 +939,16 @@ function mount(
   /** The garage can be looked at all the way round; the small viewers stay on the good side. */
   const turn = (to: number) => (room ? to : clamp(to, 0.1, 3.05));
   const onPointerMove = (e: PointerEvent) => {
+    if (fingers.has(e.pointerId)) {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size > 1) {
+        const now = apart();
+        zoom = clamp((zoom * spread) / now, ZOOM_MIN, ZOOM_MAX);
+        spread = now;
+        paint();
+        return;
+      }
+    }
     tapMove(e);
     if (dragging) {
       const dx = e.clientX - lastX;
@@ -939,6 +971,8 @@ function mount(
     setHover(pickPart(e.clientX, e.clientY));
   };
   const onPointerUp = (e: PointerEvent) => {
+    fingers.delete(e.pointerId);
+    if (fingers.size > 1) spread = apart();
     braking = dragging = false;
     if (still && (held.f || held.r)) (held.least = 0), stepBrakes(1), paint();
     press = null;
@@ -973,6 +1007,7 @@ function mount(
      stage (not the page) and calls preventDefault, so normal page scrolling is untouched
      everywhere else. */
   const onWheel = (e: WheelEvent) => {
+    if (scrollsPast.current) return;
     e.preventDefault();
     const dir = e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0;
     if (!dir) return;
@@ -988,7 +1023,7 @@ function mount(
   canvas.addEventListener("pointerleave", onPointerLeave);
   canvas.addEventListener("contextmenu", noMenu);
   stage.addEventListener("keydown", onKey);
-  if (!scrollsPast) stage.addEventListener("wheel", onWheel, { passive: false });
+  stage.addEventListener("wheel", onWheel, { passive: false });
 
   const io =
     typeof IntersectionObserver !== "undefined"
@@ -1191,6 +1226,8 @@ export function EMoto3D({
   const highlightRef = useRef<EMotoHighlight>(highlight);
   const spinRef = useRef(clamp(Number(spin) || 0, 0, 100));
   const hoverCbRef = useRef(onPartHover);
+  const pastRef = useRef(scrollsPast);
+  pastRef.current = scrollsPast;
   const spotRef = useRef(onSpot);
   spotRef.current = onSpot;
   const choicesRef = useRef<BuildChoices | undefined>(choices);
@@ -1281,7 +1318,7 @@ export function EMoto3D({
           quality,
           compact,
           room,
-          scrollsPast,
+          pastRef,
           { view: viewRef.current, highlight: highlightRef.current, spin: spinRef.current, brake: brakeRef.current, choices: choicesRef.current },
           handleRef,
           hoverBridgeRef,
@@ -1304,7 +1341,7 @@ export function EMoto3D({
       cancelled = true;
       cleanup?.();
     };
-  }, [quality, compact, room, scrollsPast]);
+  }, [quality, compact, room]);
 
   /* A different part is fitted on the bike that is already there. */
   useEffect(() => {
