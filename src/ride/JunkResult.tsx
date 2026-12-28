@@ -17,6 +17,7 @@ export default function JunkResult(props: {
   onHurry: () => void;
   onKeep: () => void;
   onSalvage: () => void;
+  onAll: () => void;
 }) {
   const { prize, owned, left } = props;
   const w = copy.labs.ride.junk;
@@ -62,6 +63,11 @@ export default function JunkResult(props: {
                 <i aria-hidden="true" />+{prize.coins.toLocaleString("en-US")}
               </span>
             </button>
+            {left > 0 ? (
+              <button type="button" className="ride-btn" onClick={props.onAll}>
+                {w.all}
+              </button>
+            ) : null}
           </div>
         </div>
       ) : (

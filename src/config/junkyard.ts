@@ -46,6 +46,18 @@ export function raceChances(place: number, laps = 1, hard = 0): Record<Tier, num
   return { common: Math.round((rest - uncommon) * 10) / 10, uncommon, rare, epic, legendary };
 }
 
+/** The sandbox code that opens the loot sliders, and how far they go. */
+export const LUCK_CODE = "ILOVEYOU";
+export const LUCK_MAX = 100;
+export const DROPS_MAX = 20;
+/** Rare and better come up `luck` times as often as before against the rest. The page shows these numbers, as always. */
+export function luckyChances(base: Record<Tier, number> | undefined, luck: number): Record<Tier, number> | undefined {
+  if (luck <= 1) return base;
+  const weight = TIERS.map((t, i) => (base?.[t.id] ?? t.chance) * (i >= 2 ? luck : 1));
+  const all = weight.reduce((a, b) => a + b, 0);
+  return Object.fromEntries(TIERS.map((t, i) => [t.id, (weight[i] / all) * 100])) as Record<Tier, number>;
+}
+
 /** Coins that turn up as prizes, by tier. */
 export const COIN_PRIZES: Record<Tier, number[]> = { common: [10, 15, 25], uncommon: [40, 60], rare: [120], epic: [300], legendary: [1000] };
 /** Which tier an unlock belongs to, from its coin price. */

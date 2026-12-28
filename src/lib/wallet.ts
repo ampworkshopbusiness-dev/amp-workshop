@@ -142,7 +142,7 @@ export function claimHeld() {
   let list: Held[] = [];
   try {
     const raw = JSON.parse(localStorage.getItem(HELD_KEY) ?? "[]") as Held[];
-    list = Array.isArray(raw) ? raw.slice(0, 20) : [];
+    list = Array.isArray(raw) ? raw.slice(0, 80) : [];
   } catch {
     /* A torn record holds nothing. */
   }
