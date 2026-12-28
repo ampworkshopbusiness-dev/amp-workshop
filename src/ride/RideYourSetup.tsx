@@ -4779,6 +4779,13 @@ function Ride({
           undo.push(() => ((o.frustumCulled = frustumCulled), (o.layers.mask = mask)));
           o.frustumCulled = false;
           if (!o.userData.empty) o.layers.enable(0);
+          /* Smoke, spray and the like start at none, and none is not drawn: show one. Shadows come and go
+             with distance, so everything solid throws one here. */
+          const m = o as import("three").InstancedMesh;
+          if (m.isInstancedMesh && m.count === 0) (undo.push(() => (m.count = 0)), (m.count = 1));
+          const range = m.geometry?.drawRange;
+          if (range && range.count === 0 && !o.userData.empty) (undo.push(() => (range.count = 0)), (range.count = 3));
+          if (m.isMesh && !m.castShadow && ![m.material].flat().every((x) => x.transparent)) (undo.push(() => (m.castShadow = false)), (m.castShadow = true));
         });
         /* The looks that only come later: motion blur, dirty tires and hot brakes. */
         grimeLook.show({ dirt: 1, mud: 1, wet: 1 }, 1);
