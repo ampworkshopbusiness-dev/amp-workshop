@@ -101,7 +101,7 @@ import { copy } from "../data/copy";
 import { flag, say, showIf } from "./hud";
 import { createMinimap, type Blip } from "./minimap";
 import { levelBest, noteTry, type LevelBest } from "./mountain/best";
-import { HALF_WIDTH as ROAD_EDGE, HUG, LANE, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, cleanShare, roadShare, slipsOf, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId } from "./mountain/layout";
+import { HALF_WIDTH as ROAD_EDGE, HUG, LANE, LIMIT, OFF_ROAD, SIDE_GRIP, LEVELS, LOT, cleanShare, roadShare, roamSpot, slipsOf, newRun as newClimb, startOf, stepRun as stepClimb, type LevelId, type RoadPick } from "./mountain/layout";
 import type { MountainWorld } from "./mountain/world";
 import { MapPicker, type RideHow, type RideMap } from "./MapPicker";
 import { TrackPick } from "./TrackPick";
@@ -227,10 +227,10 @@ const clampTorqueTo = (pct: number, max: number) => (Number.isFinite(pct) ? Math
  * every nearby building box, pulled in by `margin`. The camera never enters a wall, so a
  * crash against a wall or a corner shows the outside of the building, not an empty inside.
  */
-function LevelSelect({ value, onPick }: { value: LevelId; onPick: (id: LevelId) => void }) {
+function LevelSelect({ value, onPick }: { value: RoadPick; onPick: (id: RoadPick) => void }) {
   return (
-    <select className="ride-select" value={value} onChange={(e) => onPick(e.target.value as LevelId)}>
-      {LEVELS.map((id) => (
+    <select className="ride-select" value={value} onChange={(e) => onPick(e.target.value as RoadPick)}>
+      {[...LEVELS, "free" as const].map((id) => (
         <option key={id} value={id}>
           {copy.labs.ride.mountain.levels[id]}
         </option>
@@ -482,7 +482,7 @@ export default function RideYourSetup({ choices, onExit, start, how }: { choices
   const [ask, setAsk] = useState(how);
   /* The race tracks and the mountain road ask which part first. A boss race or a friend's link already knows. */
   const [known, setKnown] = useState(() => ["room", "vs", "boss"].some((k) => new URLSearchParams(window.location.search).has(k)));
-  const [level, setLevel] = useState<LevelId>("gap");
+  const [level, setLevel] = useState<RoadPick>("gap");
   const [fromMaps, setFromMaps] = useState(false);
   const toMaps = () => {
     setAsk(undefined);
@@ -506,7 +506,7 @@ function Ride({
   onMaps,
 }: {
   map: RideMap;
-  startLevel: LevelId;
+  startLevel: RoadPick;
   choices: BuildChoices;
   startBoss: boolean;
   startFriends: boolean;
@@ -625,16 +625,29 @@ function Ride({
   const sandboxDirty =
     sandbox.speedMph !== null || sandbox.torqueScale !== 1 || sandbox.density !== 1 || sandbox.time !== usualTime || sandbox.safe;
   /* The mountain road: which level, how the tries are going, and what the last finish came to. */
-  const [climbFrom, setClimbFrom] = useState<LevelId>(startLevel);
+  const [climbFrom, setClimbFrom] = useState<LevelId>(startLevel === "free" ? "full" : startLevel);
   const climbRef = useRef(climbFrom);
   climbRef.current = climbFrom;
+  /* Free roam: the same road with no run on it. `roamToRef` is where to put the bike next. */
+  const [roam, setRoam] = useState(startLevel === "free");
+  const roamRef = useRef(roam);
+  const roamToRef = useRef<string | null>("0");
+  const roamPlaceRef = useRef<HTMLElement | null>(null);
+  const roamFeetRef = useRef<HTMLElement | null>(null);
+  const roamNextRef = useRef<HTMLElement | null>(null);
+  const pickRoad = (id: RoadPick) => {
+    if (id === "free") roamToRef.current = "0";
+    else setClimbFrom((climbRef.current = id));
+    setRoam((roamRef.current = id === "free"));
+    restartRef.current = true;
+  };
   const pctRef = useRef<HTMLElement | null>(null);
   const climbBarRef = useRef<HTMLDivElement | null>(null);
   const laneTitleRef = useRef<HTMLElement>(null);
   const cleanRef = useRef<HTMLElement>(null);
   const slipsRef = useRef<HTMLElement>(null);
   const laneNoteRef = useRef<HTMLElement>(null);
-  const [tries, setTries] = useState<LevelBest>(() => levelBest(startLevel));
+  const [tries, setTries] = useState<LevelBest>(() => levelBest(climbRef.current));
   const mapRef = useRef<HTMLCanvasElement | null>(null);
   const [climbed, setClimbed] = useState<{ paid: number; time: number; best: number | null; record: boolean; counted: boolean; topMph: number; clean: number; slips: number } | null>(null);
   const setup: Setup = { map, laps, level: climbFrom, distance, bots: live.room?.setup.bots ?? false };
@@ -2235,11 +2248,51 @@ function Ride({
         setCourse({ count: 3, gate: 0, lap: 0, laps: run.laps, result: null });
       };
       /* ---------------- the mountain run */
-      let climb = climbWorld ? newClimb(climbRef.current) : null;
+      let climb = climbWorld && !roamRef.current ? newClimb(climbRef.current) : null;
       let climbCounts = true;
       let marks = 0;
       let climbPaid = 0;
       let rolling = false;
+      /** Free roam: to the spot that was picked, or back onto the nearest piece of road. */
+      let roamAt = -1;
+      let roamTold = 0;
+      const startRoam = () => {
+        const map = climbWorld!.map;
+        climb = null;
+        beginPack();
+        setMoving((rolling = false));
+        climbWorld!.setLevel(null);
+        setClimbed(null);
+        const to = roamToRef.current;
+        roamToRef.current = null;
+        const s = map.locate(state.x, state.z)?.s ?? 0;
+        const back = Math.cos(state.yaw - map.yawAt(s)) < 0;
+        const at = to !== null ? roamSpot(map, to) : ((p) => ({ ...p, yaw: p.yaw + (back ? Math.PI : 0) }))(map.pointAt(s, back ? -LANE : LANE));
+        relocate(at.x, at.z, at.yaw);
+        testHold = 0;
+        invuln = 0;
+        chargeRef.current = 1;
+        roamTold = 0;
+      };
+      const stepRoam = (dt: number) => {
+        roamTold -= dt;
+        if (roamTold > 0 || !climbWorld) return;
+        roamTold = 0.25;
+        const map = climbWorld.map;
+        const here = map.locate(state.x, state.z);
+        if (!here) return;
+        const { views, roam: say2 } = words.mountain;
+        if (roamPlaceRef.current) say(roamPlaceRef.current, map.placeAt(here.s));
+        if (roamFeetRef.current) say(roamFeetRef.current, `${(Math.round(map.feetAt(here.s) / 10) * 10).toLocaleString("en-US")}${say2.feet}`);
+        /* The next one the way the bike is facing, or the nearest behind when there are no more. */
+        const way = Math.cos(state.yaw - map.yawAt(here.s)) < 0 ? -1 : 1;
+        const inLot = map.lots.findIndex((l) => Math.abs(l.s - here.s) < LOT.half + 6 && here.d * l.side > ROAD_EDGE);
+        if (inLot >= 0 && inLot !== roamAt) showToast(`${views.names[inLot]}. ${Math.round(map.feetAt(here.s)).toLocaleString("en-US")}${say2.feet}.`);
+        roamAt = inLot;
+        const gaps = map.lots.map((l, i) => ({ i, gap: (l.s - here.s) * way })).filter((v) => v.i !== inLot && Math.abs(v.gap) > 30);
+        const next = gaps.filter((v) => v.gap > 0).sort((a, b) => a.gap - b.gap)[0] ?? gaps.sort((a, b) => b.gap - a.gap)[0];
+        if (roamNextRef.current && next) say(roamNextRef.current, `${views.names[next.i]}, ${(Math.abs(next.gap) / 1609.344).toFixed(1)}${next.gap > 0 ? say2.ahead : say2.behind}`);
+      };
       const startClimb = () => {
         if (!climbWorld) return;
         /* A crash only ends the try. What came before it can still be watched from the start line. */
@@ -2247,6 +2300,7 @@ function Ride({
         else reel?.stop();
         listMoments();
         freshStart();
+        if (roamRef.current) return startRoam();
         climb = newClimb(climbRef.current);
         climbCounts = !friendlyRef.current;
         beginPack();
@@ -2307,7 +2361,7 @@ function Ride({
         if (!canvas) return;
         const big = createMinimap(canvas, world.sampleMinimap(state.x, state.z, 0), { radius: 1, road: isClimb ? 8 : 15 });
         if (sprint && sprint.phase !== "done") big.route(streetLine.slice(sprint.next));
-        const names = isClimb && climbWorld ? climbWorld.map.sides.filter((q) => !q.name.endsWith("Trail")).map((q) => ({ ...climbWorld!.map.pointAt(q.s, 90), text: q.name })) : inTown ? CITY_NAMES.map((l) => ({ x: l.x, z: l.z, text: l.name })) : [];
+        const names = isClimb && climbWorld ? [...climbWorld.map.sides.filter((q) => !q.name.endsWith("Trail")).map((q) => ({ ...climbWorld!.map.pointAt(q.s, 90), text: q.name })), ...climbWorld.map.lots.map((l, i) => ({ ...climbWorld!.map.pointAt(l.s, l.side * 90), text: words.mountain.views.names[i] }))] : inTown ? CITY_NAMES.map((l) => ({ x: l.x, z: l.z, text: l.name })) : [];
         big.full(state, isDrag && foe ? [{ x: -Drag.LANE_X, z: -foe.s, color: "#ff7a6b" }] : blipsNow(true), names);
       };
       let laneSeen = "lane";
@@ -2316,6 +2370,7 @@ function Ride({
       let cleanShown = 100;
       let slipShown = "";
       const runClimb = (dt: number) => {
+        if (roamRef.current) return stepRoam(dt);
         if (!climb || !climbWorld || crashing) return;
         if (climb.phase === "run" && !rolling) setMoving((rolling = true));
         const event = stepClimb(climb, climbWorld.map, state.x, state.z, state.speedMps, dt);
@@ -2396,6 +2451,7 @@ function Ride({
           noteStats({ climbPct: roadShare(climb.level, 1), ...(climb.level === "full" ? { climbS: climb.time } : null) });
           addStat("races");
           tellPrints(climb.level === "full" && slipsOf(climb).length === 0 ? earnPrints("road") : 0);
+          spinRef.current ??= createJunkSpin(T, audio.fx, prefersStill(), renderer);
           climbLootRef.current(climb.level, cleanShare(climb));
         }
         setClimbed({ paid: climbPaid, time: climb.time, best: best.time ?? null, record, counted: climbCounts, topMph: mphOf(climb.topMps), clean: Math.floor(cleanShare(climb) * 100), slips: slipsOf(climb).length });
@@ -2406,7 +2462,7 @@ function Ride({
         if (left < 1 && veilRef.current) flag(veilRef.current, "on", "1");
         if (left > 0) return;
         /* Against friends a crash costs its time, not the whole road. */
-        if (isClimb && friendlyRef.current !== "room") startClimb();
+        if (isClimb && friendlyRef.current !== "room" && !roamRef.current) startClimb();
         else respawn();
       };
       /** Your place out of everyone here: two against the boss, five in a normal race. */
@@ -2586,7 +2642,7 @@ function Ride({
       const botsHere = () => (isHost() && liveNow().room!.setup.bots ? Math.max(0, 5 - liveNow().room!.players.length) : 0);
       const beginPack = () => {
         if (!climbWorld) return;
-        const count = friendlyRef.current === "room" ? botsHere() : friendlyRef.current === "vs" || !packRef.current ? 0 : PACK;
+        const count = friendlyRef.current === "room" ? botsHere() : friendlyRef.current === "vs" || roamRef.current || !packRef.current ? 0 : PACK;
         const before = pack;
         pack = newPack(climbRef.current, gearScore(walletNow()), streetBuilds.length, racers.length, count);
         /* The same riders come back for the next try: new ones would have to be built, which stops the ride for a moment. */
@@ -2641,6 +2697,7 @@ function Ride({
           startDrag();
           relocate([Drag.LANE_X, -Drag.LANE_X, 4.8, -4.8, 0][mySlot()], 0, 0);
         } else if (isClimb && climbWorld) {
+          setRoam((roamRef.current = false));
           startClimb();
           const [ahead, right] = [[0, LANE], [0, 3], [-3, 0.9], [-3, 2.4], [-6, LANE]][mySlot()];
           const at = climbWorld.map.pointAt(Math.max(3, spanOf(climbRef.current)[0] + ahead), right);
@@ -2825,7 +2882,8 @@ function Ride({
         if (friendlyRef.current !== "room") setFriendlyNow(vsRef.current ? "vs" : null);
       };
       let foeX = -Drag.LANE_X;
-      if (isClimb) beginPack();
+      if (roamRef.current) startClimb();
+      else if (isClimb) beginPack();
       const foeTurn = new T.Quaternion();
       /** The quarter mile has been timed on the way down a longer strip. */
       let split = true;
@@ -4956,7 +5014,7 @@ function Ride({
       aria-label={`Ride your setup: ${spec.motorLabel}`}
     >
       <div className="ride-stage" ref={hostRef} />
-      {webgl === "off" ? null : <LoadingScreen map={map} stage={stage} ready={ready} />}
+      {webgl === "off" ? null : <LoadingScreen body={isClimb && roam ? copy.labs.ride.choose.levels.free : undefined} map={map} stage={stage} ready={ready} />}
 
       {webgl === "off" ? (
         <div className="ride-fallback" role="alert">
@@ -5269,16 +5327,40 @@ function Ride({
                 <label className="ride-select-row">
                   <span>{words.mountain.levelLabel}</span>
                   <LevelSelect
-                    value={climbFrom}
-                    onPick={(id) => {
-                      climbRef.current = id;
-                      setClimbFrom(id);
-                      restartRef.current = true;
-                    }}
+                    value={roam ? "free" : climbFrom}
+                    onPick={pickRoad}
                   />
                 </label>
               ) : null}
-              {isClimb ? (
+              {isClimb && roam ? (
+                <>
+                  <label className="ride-select-row">
+                    <span>{words.mountain.roam.goTo}</span>
+                    <select
+                      className="ride-select"
+                      value=""
+                      onChange={(e) => {
+                        roamToRef.current = e.target.value;
+                        restartRef.current = true;
+                        e.target.blur();
+                      }}
+                    >
+                      <option value="" disabled>
+                        {words.mountain.roam.pick}
+                      </option>
+                      <option value="start">{words.mountain.roam.start}</option>
+                      {words.mountain.views.names.map((name, i) => (
+                        <option key={name} value={i}>
+                          {name}
+                        </option>
+                      ))}
+                      <option value="end">{words.mountain.roam.end}</option>
+                    </select>
+                  </label>
+                  <p className="ride-select-note">{words.mountain.roam.note}</p>
+                </>
+              ) : null}
+              {isClimb && !roam ? (
                 <>
                   <div className="ride-select-row">
                     <span id="ride-pack">{words.mountain.pack}</span>
@@ -5605,7 +5687,17 @@ function Ride({
           <button type="button" className={`ride-mini-tap${inTown ? " is-town" : ""}`} onClick={toggleMap} aria-label={words.bigMap}>
             <canvas ref={mapRef} className={`ride-mini${inTown ? " is-town" : ""}`} />
           </button>
-          {isClimb && (
+          {isClimb && roam && (
+            <div className="ride-run ride-roam">
+              <div className="ride-run-line">
+                <span>{words.mountain.levels.free}</span>
+                <b ref={roamPlaceRef} />
+                <span ref={roamFeetRef} />
+              </div>
+              <span ref={roamNextRef} />
+            </div>
+          )}
+          {isClimb && !roam && (
             <div className="ride-run" ref={climbBarRef} role="group" aria-label={words.mountain.progress}>
               <div className="ride-run-line">
                 <span>{words.mountain.levels[climbFrom]}</span>
@@ -5754,12 +5846,8 @@ function Ride({
                 <label className="ride-select-row">
                   <span>{words.mountain.levelLabel}</span>
                   <LevelSelect
-                    value={climbFrom}
-                    onPick={(id) => {
-                      climbRef.current = id;
-                      setClimbFrom(id);
-                      restartRef.current = true;
-                    }}
+                    value={roam ? "free" : climbFrom}
+                    onPick={pickRoad}
                   />
                 </label>
                 <div className="ride-select-row">
@@ -6008,7 +6096,7 @@ function Ride({
               <span>Scroll zoom · right-drag orbit</span>
               {!inTown ? (
                 <span>
-                  <kbd>R</kbd> {isDrag ? words.dragCta : isClimb ? words.mountain.restartKey : words.restartKey}
+                  <kbd>R</kbd> {isDrag ? words.dragCta : isClimb ? (roam ? words.mountain.roam.restartKey : words.mountain.restartKey) : words.restartKey}
                 </span>
               ) : null}
             </div>

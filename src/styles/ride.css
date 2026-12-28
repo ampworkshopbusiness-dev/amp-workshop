@@ -1132,6 +1132,9 @@
 .ride-run-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 10px; }
 .ride-run-line > :last-child { text-align: right; }
 .ride-run-foot > * { white-space: nowrap; }
+.ride-roam { text-align: center; }
+.ride-roam .ride-run-line > b { font-size: calc(clamp(17px, 2.2vw, 26px) * var(--text-scale)); }
+.ride-roam > span { color: #8fe0ff; }
 .ride-run-line b { color: #ffffff; font-size: calc(20px * var(--text-scale)); font-variant-numeric: tabular-nums; }
 .ride-run-line > b { font-size: calc(30px * var(--text-scale)); line-height: 1; }
 .ride-run-track { position: relative; height: 12px; border-radius: 6px; background: rgba(8, 11, 16, 0.72); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.32); }

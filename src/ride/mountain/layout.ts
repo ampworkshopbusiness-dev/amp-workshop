@@ -53,6 +53,19 @@ const PAST_END = 27;
 export const GRID = 6;
 export const RAIL_AT = HALF_WIDTH + 0.95;
 export const SECTION = 48;
+/** The viewpoints: a straight, level lot beside the road where the hill falls away and the valley is
+    open. Found by checking the sight lines over the real hills. Metres along the road, and the side. */
+export const VIEWS: [number, 1 | -1][] = [[1930, 1], [3910, -1], [5810, -1], [8090, -1], [9650, 1], [11550, 1]];
+/** Half as long as it is, how far out it reaches past the gravel, and the taper at each end. */
+export const LOT = { half: 21, deep: 13, ramp: 14 };
+export interface Lot {
+  s: number;
+  side: 1 | -1;
+  /** The middle of its outer wall. */
+  x: number;
+  y: number;
+  z: number;
+}
 const ease = (v: number) => {
   const t = Math.min(1, Math.max(0, v));
   return t * t * (3 - 2 * t);
@@ -216,12 +229,17 @@ export function readMountain(buffer: ArrayBuffer) {
     const flat = Math.max(-HALF_WIDTH - SHOULDER, Math.min(HALF_WIDTH + SHOULDER, spot.d));
     return levelAt(spot.s) - bank * flat;
   };
+  /** How much further than the gravel the level ground reaches here, for a viewpoint. */
+  const extraAt = (s: number, side: number): number => {
+    for (const [at, to] of VIEWS) if (to === Math.sign(side) && Math.abs(s - at) < LOT.half + LOT.ramp) return LOT.deep * (1 - ease((Math.abs(s - at) - LOT.half) / LOT.ramp));
+    return 0;
+  };
   const heightAt = (x: number, z: number): number => {
     let sum = 0;
     let weight = 0;
     let rest = 1;
     for (const leg of legs(x, z)) {
-      const k = 1 - ease((Math.abs(leg.d) - HALF_WIDTH - SHOULDER) / (VERGE - HALF_WIDTH - SHOULDER));
+      const k = 1 - ease((Math.abs(leg.d) - HALF_WIDTH - SHOULDER - extraAt(leg.s, leg.d)) / (VERGE - HALF_WIDTH - SHOULDER));
       if (k <= 0) continue;
       const on = k > 0.9999;
       if (on) return surfaceAcross(leg);
@@ -248,6 +266,7 @@ export function readMountain(buffer: ArrayBuffer) {
       let near = 0;
       for (let k = -4; k <= 4; k++) near += need[Math.min(n - 1, Math.max(0, i + k))];
       out[i] = near >= 5 || onBridge(i * step) ? 1 : 0;
+      if (extraAt(i * step, side) > 0) out[i] = 0;
       if (!onBridge(i * step) && sides.some((r) => Math.abs(r.s - i * step) < 14)) out[i] = 0;
     }
   }
@@ -257,6 +276,8 @@ export function readMountain(buffer: ArrayBuffer) {
     const spot = locate(x, z);
     if (!spot) return true;
     const a = Math.abs(spot.d);
+    const extra = extraAt(spot.s, spot.d);
+    if (extra > 2.4) return Math.abs(a - HALF_WIDTH - SHOULDER - extra + 0.35) < 0.25 + r;
     return a > RAIL_AT - 0.12 - r && a < RAIL_AT + 0.12 + r && railAt(spot.s, spot.d);
   };
   /** Off the end of the road, or further from it than the map goes. */
@@ -270,9 +291,37 @@ export function readMountain(buffer: ArrayBuffer) {
     return false;
   };
   const surfaceAt = (x: number, z: number): SurfaceKind => {
-    const a = Math.abs(locate(x, z)?.d ?? 99);
-    if (a <= HALF_WIDTH + 0.1) return "road";
+    const spot = locate(x, z);
+    const a = Math.abs(spot?.d ?? 99);
+    const extra = spot ? extraAt(spot.s, spot.d) : 0;
+    if (a <= HALF_WIDTH + 0.1 || (extra > 0 && a < HALF_WIDTH + SHOULDER + extra)) return "road";
     return a < HALF_WIDTH + SHOULDER + 0.6 || wild.sandAt(x, z) > 0.5 ? "dirt" : "grass";
+  };
+
+  const lots: Lot[] = VIEWS.map(([s, side]) => {
+    const p = pointAt(s, side * (HALF_WIDTH + SHOULDER + LOT.deep));
+    return { s, side, x: p.x, z: p.z, y: levelAt(s) };
+  });
+  /** Benches and a coin viewer, on the half of the lot without parked cars. */
+  const lotThings = (l: Lot) =>
+    ([["bench", 4], ["viewer", 8], ["bench", 12]] as const).map(([what, along]) => {
+      const p = pointAt(l.s + along, l.side * (HALF_WIDTH + SHOULDER + LOT.deep - 1.7));
+      return { what, x: p.x, z: p.z, y: heightAt(p.x, p.z) };
+    });
+  /** How tall something may stand here: nothing in a viewpoint, and below eye level where one looks out. */
+  const room = (x: number, z: number, y: number): number => {
+    for (const l of lots) {
+      if (Math.abs(x - l.x) > 190 || Math.abs(z - l.z) > 190) continue;
+      if (legs(x, z).some((q) => extraAt(q.s, q.d) > 0 && Math.abs(q.d) < HALF_WIDTH + SHOULDER + extraAt(q.s, q.d) + 2.5)) return 0;
+      const yaw = yawAt(l.s);
+      const [dx, dz] = [x - l.x, z - l.z];
+      const out = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) * l.side;
+      const along = Math.abs(dx * Math.sin(yaw) - dz * Math.cos(yaw));
+      if (out < -LOT.deep - 1) continue;
+      if (out < 4 && along < LOT.half + LOT.ramp + 3) return 0;
+      if (along < LOT.half + 6 + out * 0.8) return Math.max(0, l.y - 0.5 - y);
+    }
+    return 999;
   };
 
   /* The forest, worked out one stretch at a time and always the same. */
@@ -302,7 +351,10 @@ export function readMountain(buffer: ArrayBuffer) {
       const p = pointAt(s, side * d);
       /* Never on the road's other leg. */
       if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + (rock ? 5 : 2.9)) || wild.bare(p.x, p.z)) continue;
-      out.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), k, yaw, kind: rock ? "rock" : redwood ? "redwood" : "oak", near: d < 24 });
+      const y = heightAt(p.x, p.z);
+      const fits = Math.min(k, room(p.x, p.z, y) / (rock ? 1.6 : redwood ? 35 : 11));
+      if (fits < 0.24) continue;
+      out.push({ x: p.x, z: p.z, y, k: fits, yaw, kind: rock ? "rock" : redwood ? "redwood" : "oak", near: d < 24 });
     }
     /* Old redwoods in rows down both sides, close enough together that the sky hardly shows. */
     for (const side of [-1, 1])
@@ -315,7 +367,10 @@ export function readMountain(buffer: ArrayBuffer) {
           const p = pointAt(s, side * d);
           if (legs(p.x, p.z).some((q) => Math.abs(q.d) < HALF_WIDTH + 3.6) || wild.bare(p.x, p.z)) continue;
           if (out.some((t) => (t.x - p.x) ** 2 + (t.z - p.z) ** 2 < 6)) continue;
-          out.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), k, yaw, kind: "redwood", near: d < 24, wide: d < HALF_WIDTH + 20 });
+          const y = heightAt(p.x, p.z);
+          const fits = Math.min(k, room(p.x, p.z, y) / 35);
+          if (fits < 0.24) continue;
+          out.push({ x: p.x, z: p.z, y, k: fits, yaw, kind: "redwood", near: d < 24, wide: fits === k && d < HALF_WIDTH + 20 });
         }
     forest.set(section, out);
     if (forest.size > 300) forest.delete(forest.keys().next().value as number);
@@ -357,14 +412,24 @@ export function readMountain(buffer: ArrayBuffer) {
     const side = (k * 31) % 5 < 2 ? -1 : 1;
     const d = side * (HALF_WIDTH + 1.55);
     const near = Array.from({ length: 9 }, (_, i) => s - 12 + i * 3);
-    if (near.some((q) => Math.abs(bendAt(q)) > 0.022 || railAt(q, side) || onBridge(q)) || sides.some((r) => Math.abs(r.s - s) < 22)) continue;
+    if (near.some((q) => Math.abs(bendAt(q)) > 0.022 || railAt(q, side) || onBridge(q)) || sides.some((r) => Math.abs(r.s - s) < 22) || VIEWS.some(([v]) => Math.abs(v - s) < 60)) continue;
     const p = pointAt(s, d);
     if (legs(p.x, p.z).some((q) => Math.abs(q.s - s) > 30 && Math.abs(q.d) < HALF_WIDTH + 4) || wild.bare(p.x, p.z)) continue;
     parked.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), yaw: p.yaw + (side < 0 ? Math.PI : 0) + (((k * 13) % 7) - 3) * 0.012, pitch: Math.atan2(levelAt(s + 2) - levelAt(s - 2), 4) * side, s, d });
   }
 
+  /* And a few at each viewpoint, nose to the wall. */
+  lots.forEach((l, n) => {
+    for (const i of [0, 2, 3].slice(n % 2)) {
+      const s = l.s - LOT.half + 2.55 + i * 3.1;
+      const d = l.side * (LOT.deep + 1);
+      const p = pointAt(s, d);
+      parked.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), yaw: p.yaw + (l.side * Math.PI) / 2, pitch: 0, s, d });
+    }
+  });
+
   return {
-    parked,
+    parked, lots, lotThings, extraAt, room,
     length, step, count: n, sides, bridges, pointAt, yawAt, bendAt, levelAt, locate, legs, hill, heightAt, railAt, onBridge, collides, outOfBounds, surfaceAt,
     treesIn, trunkOf, standing, stretchesNear, wild, inWater: wild.inLake, inCreek: wild.inCreek, bendSpeed, placeAt, feetAt,
     bounds: { minX: x0, maxX: x0 + w * cell, minZ: z0, maxZ: z0 + h * cell },
@@ -379,10 +444,21 @@ export const MOUNTAIN_FILE = "/ride/big-basin.bin";
  */
 export const LEVELS = ["gap", "switchbacks", "china", "drop", "full"] as const;
 export type LevelId = (typeof LEVELS)[number];
+/** What the menus offer: a level, or the whole road with no clock and nowhere to be. */
+export type RoadPick = LevelId | "free";
 const SPAN: Record<LevelId, [number, number]> = { gap: [1990, 2960], switchbacks: [4080, 5060], china: [6830, 7830], drop: [12290, 13290], full: [16, 13340] };
 export const spanOf = (id: LevelId) => SPAN[id];
 /** How much of the whole road a try covered, in percent. `at` is how far through the level it got. */
 export const roadShare = (id: LevelId, at: number): number => (Math.min(1, Math.max(0, at)) * (SPAN[id][1] - SPAN[id][0]) * 100) / (SPAN.full[1] - SPAN.full[0]);
+/** Where free roam can put the bike: either end of the road, or a viewpoint by its number. */
+export function roamSpot(m: Mountain, to: string) {
+  if (to === "start") return m.pointAt(SPAN.full[0], LANE);
+  if (to === "end") return ((p) => ({ ...p, yaw: p.yaw + Math.PI }))(m.pointAt(SPAN.full[1], -LANE));
+  const l = m.lots[Number(to)] ?? m.lots[0];
+  /* On the open side of the lot, half turned toward the view. */
+  const p = m.pointAt(l.s - 3, l.side * (HALF_WIDTH + 3));
+  return { ...p, yaw: p.yaw + l.side * 0.6 };
+}
 /** In the right-hand lane, pointing down the road. */
 export function startOf(m: Mountain, id: LevelId) {
   return m.pointAt(SPAN[id][0], LANE);
