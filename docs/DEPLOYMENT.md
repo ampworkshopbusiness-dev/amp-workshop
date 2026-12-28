@@ -171,6 +171,8 @@ before the check existed, or edited straight into the namespace, would land.
 | `GET /api/membership` | member cookie | Plan, status, renewal date and days left, read live from Stripe with the KV webhook record as fallback |
 | `POST /api/membership` | member cookie + same-origin | `cancel` (at period end), `resume`, or `change` plan (prorated on the next invoice) |
 | `POST /api/track` | public, rate-limited | Anonymous page-view / parts-click / form-start counters, deduped client-side per browser per page per day before sending |
+| `POST /api/live` | public, same-origin | One open tab saying which page it shows, held in memory by the `Live` object in `rooms/`. Honors Do Not Track |
+| `GET /api/live` | session cookie, header, or the live key | Who is on the site now, the last 30 moves, and today's totals. The live key only opens this |
 | `POST /api/lead` | public, rate-limited + bot check | Stores a repair enquiry for the What's new list and the `/dev` inbox; `VITE_LEAD_ENDPOINT` can redirect it to a CRM |
 | `GET /api/log` | session cookie *or* header | What the `/dev` panel reads: events (new accounts, messages, reviews), views, parts clicks, form starts, checkout attempts, subscriptions, leads and Stripe-charged MRR |
 | `GET /api/auth/google` | public | Starts the Google sign-in: a signed one-use state, then Google's consent screen |

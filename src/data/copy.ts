@@ -3993,7 +3993,7 @@ export const copy = {
     privacy: {
       h1: "Privacy",
       lead:
-        "This site is built to need very little about you. It has no advertising pixels and no visitor ids, and the counters it keeps cannot be traced back to a person. Here is everything it does hold.",
+        "This site is built to need very little about you. It has no advertising pixels, and what it counts cannot be traced back to a person. Here is everything it does hold.",
       sections: [
         {
           h: "What is collected, and why",
@@ -4012,7 +4012,8 @@ export const copy = {
         {
           h: "What is not collected",
           p: [
-            "There are no marketing pixels, no social embeds on the pages, and no visitor id of any kind. Viewing counts are one number per page per day, stored as a daily total rather than as a list of visits.",
+            "There are no marketing pixels and no social embeds on the pages. Viewing counts are one number per page per day, stored as a daily total.",
+            "While a page is open I can see that someone is on it, whether it is a phone or a computer, the nearest city, the site they came from, and if they are filling in the booking form or riding a map. The open tab gets a random number that is never saved on your device and stops working when you close it. The last 30 page changes are kept for up to a day. I never see names, addresses or what you type this way, and a browser set to not be tracked is left out.",
             "The rate limiter needs to tell callers apart for an hour, and it does that with ten bytes of a one-way hash of your address. The stored key is not your address and cannot be turned back into one.",
           ],
         },

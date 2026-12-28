@@ -15,6 +15,7 @@ import {
 } from "../../data/geo";
 import { captchaConfigured, solve } from "../../lib/captcha";
 import { fx, spark } from "../../lib/fx";
+import { liveDoing } from "../../lib/live";
 import { trackLeadStart } from "../../lib/membership";
 import { Chip } from "../ui/Badge";
 import { useEntitlement } from "./PremiumGate";
@@ -193,6 +194,7 @@ export function LeadForm({
   function markStarted() {
     if (started.current) return;
     started.current = true;
+    liveDoing("form");
     try {
       trackLeadStart(window.location.pathname);
     } catch {
@@ -430,6 +432,7 @@ export function LeadForm({
       });
       if (res.ok) {
         setStatus("sent");
+        liveDoing("sent");
         return;
       }
       setFail(await describeFailure(res));
