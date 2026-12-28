@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { site } from "../data";
 import { copy } from "../data/copy";
-import { visitFee } from "../data/geo";
+import { townFees, visitFee } from "../data/geo";
 import { LeadForm } from "../components/money/LeadForm";
 import { rich } from "../components/ui/Rich";
 import { VehicleChips } from "../components/ui/AlsoVehicles";
@@ -207,6 +207,24 @@ export function Service() {
             </article>
           ))}
         </div>
+      </section>
+
+      <section>
+        <h2 className="t-h1">{c.townsTitle}</h2>
+        <p className="muted">{c.townsNote}</p>
+        <dl className="sv-towns">
+          {townFees(s.calloutUsd).map((t) => (
+            <div key={t.name}>
+              <dt>
+                {t.name} <small className="muted">{t.zip}</small>
+              </dt>
+              <dd>${t.fee}</dd>
+            </div>
+          ))}
+        </dl>
+        <Link to="/electric-dirt-bike-repair" className="btn btn-ghost">
+          {copy.dirt.linkCta}
+        </Link>
       </section>
 
       <section className="sv-how">

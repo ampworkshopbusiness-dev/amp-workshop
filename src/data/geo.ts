@@ -52,6 +52,31 @@ export const PLACES = [
 export const BASE = PLACES[0];
 
 /**
+ * Towns the service page quotes a visit fee for, at the position of the ZIP shown (Zippopotam, read
+ * 2026-12-28). Not drawn on the map: it already names them.
+ */
+export const TOWNS = [
+  { name: "Cupertino", zip: "95014", lat: 37.318, lon: -122.0449 },
+  { name: "Sunnyvale", zip: "94086", lat: 37.3764, lon: -122.0238 },
+  { name: "Saratoga", zip: "95070", lat: 37.2713, lon: -122.0227 },
+  { name: "Santa Clara", zip: "95050", lat: 37.3492, lon: -121.953 },
+  { name: "Campbell", zip: "95008", lat: 37.2803, lon: -121.9539 },
+  { name: "Mountain View", zip: "94040", lat: 37.3855, lon: -122.088 },
+  { name: "Los Gatos", zip: "95030", lat: 37.2296, lon: -121.9834 },
+  { name: "San Jose", zip: "95112", lat: 37.3476, lon: -121.887 },
+  { name: "Palo Alto", zip: "94301", lat: 37.4443, lon: -122.1497 },
+  { name: "Milpitas", zip: "95035", lat: 37.4352, lon: -121.895 },
+  { name: "Redwood City", zip: "94063", lat: 37.4815, lon: -122.2091 },
+  { name: "Fremont", zip: "94538", lat: 37.5308, lon: -121.9712 },
+  { name: "Santa Cruz", zip: "95060", lat: 37.0313, lon: -122.1198 },
+  { name: "Morgan Hill", zip: "95037", lat: 37.1353, lon: -121.6501 },
+];
+
+/** Each town with what a visit there costs, nearest first. */
+export const townFees = (calloutUsd: number) =>
+  TOWNS.map((t) => ({ name: t.name, zip: t.zip, fee: visitFee(milesBetween(BASE, t), calloutUsd) })).sort((a, b) => a.fee - b.fee);
+
+/**
  * The town the site names as its curb drop-off point, resolved from the same string
  * the prose quotes.
  *

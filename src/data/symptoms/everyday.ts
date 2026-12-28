@@ -4,8 +4,8 @@ import type { Symptom } from "../types";
  * The everyday problems: flats, dead bikes, rain, crashes, noises. Same shape as the other files, which
  * go deep on one system each.
  *
- * No `costEstUsd` and no parts here on purpose. The house rule is that a price needs a source, and
- * these have none yet, so the page leaves the figure out instead of printing a guess.
+ * No prices here on purpose. The house rule is that a price needs a source, and
+ * these have none yet, so a part is linked without a figure instead of with a guess.
  */
 export const everydaySymptoms: Symptom[] = [
   {
@@ -130,7 +130,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Patch or replace the tube", body: "Roughen the area, glue, wait until it is dry, then press the patch on. A new tube of the same size is quicker." },
             { title: "Pump and check", body: "Pump it up slowly and make sure the tire sits evenly on both sides of the rim." },
           ],
-          parts: [],
+          parts: [{ name: "Tube patch kit", why: "A patch fixes a small hole for less than a new tube.", beforeBuying: "Glue-on patches last longer than stick-on ones on a heavy bike.", search: "bike tube patch kit vulcanizing" }],
         },
         escalate: "Hub-motor wheels have a cable and washers that must go back the same way. If you're not sure, get help.",
         relatedSymptoms: ["wheel-wobble"],
@@ -152,7 +152,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Refit without tools at the end", body: "Push the last part of the tire on by hand. Tire levers pinch new tubes." },
             { title: "Keep the pressure up", body: "Use the range printed on the side of the tire and check it every week or two." },
           ],
-          parts: [],
+          parts: [{ name: "Floor pump with a gauge", why: "Pinch flats come from low pressure, and you can only fix that if you can read it.", beforeBuying: "It has to fit your valve: Schrader is the wide car type, Presta the thin one.", search: "bike floor pump with gauge schrader presta" }],
         },
         relatedSymptoms: ["wheel-wobble"],
       },
@@ -191,7 +191,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Look inside the rim", body: "Check the whole strip and feel for a spoke end standing up." },
             { title: "Replace the strip", body: "Use rim tape wide enough to cover every hole. File down any spoke end that sticks out." },
           ],
-          parts: [],
+          parts: [{ name: "Rim tape", why: "Covers the spoke holes so the ends can't reach the tube.", beforeBuying: "Match the width to the inside of your rim.", search: "bike rim tape" }],
         },
         relatedSymptoms: ["wheel-wobble"],
       },
@@ -212,7 +212,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Add fresh sealant", body: "Top it up, spin the wheel, then lean the bike on each side for a while." },
             { title: "Re-tape if it still leaks", body: "Take the tire off and replace the tape inside the rim." },
           ],
-          parts: [],
+          parts: [{ name: "Tubeless sealant", why: "Seals the small gaps around the edge of the tire.", beforeBuying: "Only for a tubeless tire on a tubeless rim.", search: "tubeless tire sealant" }],
         },
         escalate: "If the rim edge is bent, the tire will never seal. The rim needs repair first.",
       },
@@ -346,7 +346,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Adjust a little at a time", body: "With a spoke wrench, tighten the spokes on the opposite side by a quarter turn, then check again." },
             { title: "Go around again", body: "Finish when they all feel equally tight and the rim runs straight." },
           ],
-          parts: [],
+          parts: [{ name: "Spoke wrench", why: "Turns the spoke nuts without rounding them.", beforeBuying: "Sizes differ. Measure the flats on your own spoke nuts first.", search: "spoke wrench multi size ebike" }],
         },
         escalate: "If the nipples are seized or it gets worse as you go, stop and take it to someone with a truing stand.",
         relatedSymptoms: ["brake-noise"],
@@ -760,7 +760,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Clean the contacts", body: "Battery out. Use contact cleaner and a dry cloth." },
             { title: "Push it fully home", body: "It should click and not move when you pull on it." },
           ],
-          parts: [],
+          parts: [{ name: "Electrical contact cleaner", why: "Cleans the battery contacts without leaving a film.", beforeBuying: "Use it with the battery off the bike, and let it dry fully.", search: "electrical contact cleaner spray plastic safe" }],
         },
         escalate: "If the contacts are melted, they have been getting hot. Replace both sides before you ride.",
         relatedSymptoms: ["battery-loose", "power-cuts"],
@@ -979,7 +979,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Clean the pins", body: "Contact cleaner and a small brush until they shine." },
             { title: "Seal it", body: "A little dielectric grease on the rubber seal, and point the wire down so water drips off." },
           ],
-          parts: [],
+          parts: [{ name: "Dielectric grease", why: "Keeps water out of a plug once it is dry and clean.", beforeBuying: "Dry the plug first. Grease over water traps it inside.", search: "dielectric grease connector" }],
         },
         escalate: "If the plastic is melted or brown, replace the plug.",
         relatedSymptoms: ["power-cuts"],
@@ -1162,7 +1162,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Open it and clean it", body: "Battery out. Clean the pins and push them back together." },
             { title: "Tie the wire so it can't pull", body: "Leave slack for steering." },
           ],
-          parts: [],
+          parts: [{ name: "Electrical contact cleaner", why: "Clears light rust off the pins.", beforeBuying: "Turn the bike off and take the battery out first.", search: "electrical contact cleaner spray plastic safe" }],
         },
         relatedSymptoms: ["power-cuts"],
       },
@@ -1842,7 +1842,7 @@ export const everydaySymptoms: Symptom[] = [
           steps: [
             { title: "Pump them up", body: "Use the range printed on the side of the tire." },
           ],
-          parts: [],
+          parts: [{ name: "Floor pump with a gauge", why: "Lets you set the pressure printed on the tire instead of guessing.", beforeBuying: "It has to fit your valve: Schrader is the wide car type, Presta the thin one.", search: "bike floor pump with gauge schrader presta" }],
         },
         relatedSymptoms: ["flat-tire"],
       },
@@ -2185,7 +2185,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Slide it back in line", body: "It should pass close to the mark on the sensor without touching." },
             { title: "Tighten it", body: "Then spin the wheel and watch the screen." },
           ],
-          parts: [],
+          parts: [{ name: "Spoke magnet", why: "The speed sensor counts this magnet as it passes.", beforeBuying: "Check that your bike uses a magnet on a spoke. Many hub motors read speed from inside.", search: "ebike spoke magnet speed sensor" }],
         },
       },
       {
@@ -2349,7 +2349,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Look at both ends", body: "A frayed strand means replace it." },
             { title: "Fit a new cable and cover", body: "They come as a set. Clean the shifter while it's open." },
           ],
-          parts: [],
+          parts: [{ name: "Shift cable and housing kit", why: "A new cable in new housing brings back clean shifts.", beforeBuying: "Match the shifter brand, and check that the cable is long enough for your bike.", search: "bike shift cable and housing kit" }],
         },
       },
       {
@@ -2368,7 +2368,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Don't use the biggest gear", body: "It can swing into the spokes and lock the wheel." },
             { title: "Straighten or replace it", body: "Each frame uses its own shape. Bring the old one to match it." },
           ],
-          parts: [],
+          parts: [{ name: "Derailleur hanger", why: "It is made to bend so the frame doesn't.", beforeBuying: "Hangers are shaped for one frame. Match the shape and the bolt holes to your old one.", search: "derailleur hanger replacement" }],
         },
         escalate: "If it already touched the spokes, don't ride it.",
         relatedSymptoms: ["after-crash", "chain-skip"],
@@ -2539,7 +2539,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Measure it", body: "A cheap chain checker tells you in seconds." },
             { title: "Replace it with the same type", body: "Match the size and the number of links." },
           ],
-          parts: [],
+          parts: [{ name: "Chain wear gauge", why: "Tells you in seconds if the chain is worn out.", search: "bike chain wear gauge" }],
         },
         relatedSymptoms: ["chain-skip"],
       },
@@ -2598,7 +2598,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Fit a new chain", body: "A broken chain has been overloaded. Joining it again is only good for getting home." },
             { title: "Put the clip in the right way", body: "The closed end faces the way the chain moves." },
           ],
-          parts: [],
+          parts: [{ name: "Chain quick links", why: "Joins a chain without a press tool.", beforeBuying: "Match the link to your chain's speed or size. The wrong width will not hold.", search: "bike chain quick link" }],
         },
         escalate: "If it hit the motor case or a spoke, check those before you ride.",
       },
@@ -2734,7 +2734,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Grease metal posts, use paste on carbon", body: "Then tighten the clamp to the figure printed on it." },
             { title: "Stay above the minimum line", body: "Never raise the post past its mark." },
           ],
-          parts: [],
+          parts: [{ name: "Bike grease", why: "A dry seat post is one of the easiest creaks to stop.", beforeBuying: "Carbon posts need carbon paste, not grease.", search: "bicycle assembly grease" }],
         },
       },
       {
@@ -2916,7 +2916,7 @@ export const everydaySymptoms: Symptom[] = [
             { title: "Open the remote and read the number", body: "It's printed on the battery." },
             { title: "Fit the same type", body: "Check which way up the old one was." },
           ],
-          parts: [],
+          parts: [{ name: "Coin cell battery for the remote", why: "The cheapest thing to try first.", beforeBuying: "Open the remote and read the number on the old battery. Coin cells are dangerous if swallowed, so keep them away from children.", search: "coin cell battery key fob" }],
         },
       },
       {

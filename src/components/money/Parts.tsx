@@ -66,7 +66,7 @@ export function PartLinkRow({ part, categoryId }: { part: PartRef; categoryId?: 
           </span>
         ) : null}
         <span>{part.name}</span>
-        <span className="muted fl-row-cost">{rangeText(part.estCostUsd)}</span>
+        {part.estCostUsd && <span className="muted fl-row-cost">{rangeText(part.estCostUsd)}</span>}
       </AffiliateLink>
       <div className="part-pop fl-pop" role="tooltip">
         <strong className="fl-pop-name">{part.name}</strong>
@@ -104,7 +104,7 @@ export function PartsList({ parts }: { parts: PartRef[] }) {
         <div key={p.name} className="panel-flat fl-part">
           <div className="fl-part-top">
             <strong className="fl-part-name">{p.name}</strong>
-            <span className="muted fl-part-cost">{rangeText(p.estCostUsd)}</span>
+            {p.estCostUsd && <span className="muted fl-part-cost">{rangeText(p.estCostUsd)}</span>}
           </div>
           <p className="fl-part-why">{rich(p.why)}</p>
           {p.beforeBuying && (

@@ -11,6 +11,7 @@ import { Library, NotFound } from "../pages/Library";
 import { ErrorCodes } from "../pages/ErrorCodes";
 import { Passes } from "../pages/Passes";
 import { Service } from "../pages/Service";
+import { DirtBikes } from "../pages/DirtBikes";
 import { Requests } from "../pages/Requests";
 import { Reviews } from "../pages/Reviews";
 import { Labs } from "../pages/Labs";
@@ -56,6 +57,7 @@ const PAGES: Record<PageName, ComponentType> = {
   friends: Friends,
   achievements: Achievements,
   service: Service,
+  dirt: DirtBikes,
   requests: Requests,
   reviews: Reviews,
   legal: Legal,

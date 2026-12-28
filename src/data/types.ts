@@ -170,7 +170,8 @@ export interface PartRef {
   beforeBuying?: string;
   /** Query for the affiliate search link. Keep it part-number-ish, not brand-loyal. */
   search: string;
-  estCostUsd: [number, number];
+  /** Left out when there is no sourced figure: the row then shows no price at all. */
+  estCostUsd?: [number, number];
 }
 
 export interface FixStep {

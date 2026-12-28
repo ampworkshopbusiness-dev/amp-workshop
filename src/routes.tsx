@@ -26,6 +26,7 @@ export type PageName =
   | "friends"
   | "achievements"
   | "service"
+  | "dirt"
   | "reviews"
   | "requests"
   | "labs"
@@ -51,6 +52,7 @@ export const ROUTE_DEFS: RouteDef[] = [
   { path: "/codes", page: "codes" },
   { path: "/guide/:slug", page: "guide" },
   { path: "/service", page: "service" },
+  { path: "/electric-dirt-bike-repair", page: "dirt" },
   { path: "/labs", page: "labs" },
   /*
    * Listed, not hidden: the reviews are the shop's social proof and a customer sent a
