@@ -130,46 +130,68 @@ export function readMountain(buffer: ArrayBuffer) {
     else boxes.set(key, [i]);
   }
   const project = (x: number, z: number, i: number): RoadSpot => {
-    let best: RoadSpot = { s: 0, d: Infinity, i };
-    for (const a of [Math.max(0, i - 1), Math.min(n - 2, i)]) {
-      const [ex, ez] = [X(a + 1) - X(a), Z(a + 1) - Z(a)];
-      const len2 = ex * ex + ez * ez || 1;
-      const t = Math.min(1, Math.max(0, ((x - X(a)) * ex + (z - Z(a)) * ez) / len2));
-      const [dx, dz] = [x - X(a) - ex * t, z - Z(a) - ez * t];
-      const d = Math.hypot(dx, dz);
-      if (d < Math.abs(best.d)) best = { s: (a + t) * step, d: d * Math.sign(dz * ex - dx * ez || 1), i: a };
+    /* Asked hundreds of times a frame, so it makes one object, at the end. */
+    let s = 0;
+    let d = Infinity;
+    let at = i;
+    const to = Math.min(n - 2, i);
+    for (let a = Math.max(0, i - 1); a <= to; a++) {
+      const ex = X(a + 1) - X(a);
+      const ez = Z(a + 1) - Z(a);
+      const t = Math.min(1, Math.max(0, ((x - X(a)) * ex + (z - Z(a)) * ez) / (ex * ex + ez * ez || 1)));
+      const dx = x - X(a) - ex * t;
+      const dz = z - Z(a) - ez * t;
+      const gap = Math.hypot(dx, dz);
+      if (gap >= Math.abs(d)) continue;
+      s = (a + t) * step;
+      d = gap * Math.sign(dz * ex - dx * ez || 1);
+      at = a;
     }
     /* The road is a chain of straight pieces. Square to each piece, the inside of a bend would jump
        forward at every joint and leave a small step in the pavement, so settle on the spot whose own
        crossways line, which turns smoothly, runs through here. */
-    if (Math.abs(best.d) < VERGE)
+    if (Math.abs(d) < VERGE)
       for (let k = 0; k < 4; k++) {
-        const room = 1 - best.d * bendAt(best.s);
+        const room = 1 - d * bendAt(s);
         if (room < 0.3) break;
-        const p = pointAt(best.s);
-        const [dx, dz] = [x - p.x, z - p.z];
-        const [fx, fz] = [Math.sin(p.yaw), -Math.cos(p.yaw)];
-        const s = Math.min(length, Math.max(0, best.s + (dx * fx + dz * fz) / room));
-        best = { s, d: dz * fx - dx * fz, i: Math.min(n - 2, Math.floor(s / step)) };
+        const u = Math.min(n - 1.001, Math.max(0, s / step));
+        const j = Math.floor(u);
+        const yaw = yawAt(s);
+        const dx = x - (X(j) + (X(j + 1) - X(j)) * (u - j));
+        const dz = z - (Z(j) + (Z(j + 1) - Z(j)) * (u - j));
+        const fx = Math.sin(yaw);
+        const fz = -Math.cos(yaw);
+        s = Math.min(length, Math.max(0, s + (dx * fx + dz * fz) / room));
+        d = dz * fx - dx * fz;
+        at = Math.min(n - 2, Math.floor(s / step));
       }
-    return best;
+    return { s, d, i: at };
+  };
+  /** The nearest road point in the squares around, leaving out those within 36 m of `not` along the road. */
+  const nearest = (x: number, z: number, not: number): number => {
+    let a = -1;
+    let da = 1e9;
+    for (let p = -1; p <= 1; p++)
+      for (let q = -1; q <= 1; q++) {
+        const list = boxes.get(boxOf(x + p * BOX, z + q * BOX));
+        if (!list) continue;
+        for (let k = 0; k < list.length; k++) {
+          const i = list[k];
+          if (not >= 0 && Math.abs(i - not) * step < 36) continue;
+          const d = (X(i) - x) ** 2 + (Z(i) - z) ** 2;
+          if (d < da) {
+            a = i;
+            da = d;
+          }
+        }
+      }
+    return a;
   };
   /** The nearest piece of road, and the next nearest when a hairpin brings another leg close by. */
   const legs = (x: number, z: number): RoadSpot[] => {
-    let [a, b] = [-1, -1];
-    let [da, db] = [1e9, 1e9];
-    const near: number[] = [];
-    for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) near.push(...(boxes.get(boxOf(x + p * BOX, z + q * BOX)) ?? []));
-    for (const i of near) {
-      const d = (X(i) - x) ** 2 + (Z(i) - z) ** 2;
-      if (d < da) [a, da] = [i, d];
-    }
+    const a = nearest(x, z, -1);
     if (a < 0) return [];
-    for (const i of near) {
-      if (Math.abs(i - a) * step < 36) continue;
-      const d = (X(i) - x) ** 2 + (Z(i) - z) ** 2;
-      if (d < db) [b, db] = [i, d];
-    }
+    const b = nearest(x, z, a);
     return b < 0 ? [project(x, z, a)] : [project(x, z, a), project(x, z, b)];
   };
   /** Road points in the squares within `m` metres. */

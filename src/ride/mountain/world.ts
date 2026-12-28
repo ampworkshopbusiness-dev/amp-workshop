@@ -906,8 +906,18 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   /** A parked car as three rounds along its length. */
   const carsBeside: Obstacle[] = map.parked.flatMap((c) => [-1.5, 0, 1.5].map((k): Obstacle => ({ x: c.x + Math.sin(c.yaw) * k, z: c.z - Math.cos(c.yaw) * k, r: 0.86, kind: "prop", what: "car", h: c.y + 1.4 })));
   for (const p of map.lots.flatMap(map.lotThings)) carsBeside.push({ x: p.x, z: p.z, r: p.what === "bench" ? 0.7 : 0.25, kind: "prop", h: p.y + (p.what === "bench" ? 0.9 : 1.4) });
-  const near = (x: number, z: number): Obstacle[] =>
-    [...carsBeside.filter((o) => Math.abs(o.x - x) < 12 && Math.abs(o.z - z) < 12), ...map.standing(x, z).map((t) => (t.kind === "rock" ? { x: t.x, z: t.z, r: map.trunkOf(t), kind: "prop" as const, h: t.y + t.k * 0.7 } : { x: t.x, z: t.z, r: map.trunkOf(t), kind: "tree" as const }))];
+  /* What stands in a patch never changes, and a crash asks for it hundreds of times a frame. */
+  const standingAs = new WeakMap<object, Obstacle[]>();
+  const near = (x: number, z: number): Obstacle[] => {
+    const list = map.standing(x, z);
+    let trunks = standingAs.get(list);
+    if (!trunks) {
+      trunks = list.map((t): Obstacle => (t.kind === "rock" ? { x: t.x, z: t.z, r: map.trunkOf(t), kind: "prop", h: t.y + t.k * 0.7 } : { x: t.x, z: t.z, r: map.trunkOf(t), kind: "tree" }));
+      standingAs.set(list, trunks);
+    }
+    const cars = carsBeside.filter((o) => Math.abs(o.x - x) < 12 && Math.abs(o.z - z) < 12);
+    return cars.length ? [...cars, ...trunks] : trunks;
+  };
   const b = map.bounds;
   const box = { x1: b.minX, z1: b.minZ, x2: b.maxX, z2: b.maxZ };
   return {
