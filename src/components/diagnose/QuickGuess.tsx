@@ -1,8 +1,10 @@
 import type { CSSProperties } from "react";
+import { Link } from "react-router-dom";
 import { copy } from "../../data/copy";
 import type { Symptom } from "../../data/types";
 import { suggestFaults } from "../../engine/nlMatch";
 import type { NlRead } from "../../engine/nlMatch";
+import type { Danger } from "../../engine/intent";
 import { initState, nextQuestion } from "../../engine/diagnose";
 import { ConfidenceBar, DiyChip, SeverityChip, severityOf } from "../ui/Badge";
 import { rich } from "../ui/Rich";
@@ -56,8 +58,9 @@ export function GuessKicker({ text, tone = "var(--muted)" }: { text: string; ton
  * The stop-riding banner, exported because the picker shows it even when no guide matched
  * a dangerous word ("fire" clears no guide but still has to say park the bike).
  */
-export function UrgentBanner() {
+export function UrgentBanner({ danger }: { danger?: Danger | null }) {
   const g = copy.diagnose.guess;
+  const d = danger ? copy.diagnose.danger[danger] : null;
   return (
     <div
       className="panel"
@@ -71,8 +74,13 @@ export function UrgentBanner() {
         boxShadow: "inset 3px 0 0 var(--danger)",
       }}
     >
-      <span style={{ ...sectionTitle, color: "var(--danger)", display: "block" }}>{g.urgentTitle}</span>
-      <p style={{ margin: 0, fontSize: "calc(14.8px * var(--text-scale))", lineHeight: 1.68, color: "var(--danger-soft)" }}>{g.urgentBody}</p>
+      <span style={{ ...sectionTitle, color: "var(--danger)", display: "block" }}>{d?.title ?? g.urgentTitle}</span>
+      <p style={{ margin: 0, fontSize: "calc(14.8px * var(--text-scale))", lineHeight: 1.68, color: "var(--danger-soft)" }}>{d?.body ?? g.urgentBody}</p>
+      {d?.guide ? (
+        <Link className="btn btn-ghost" style={{ marginTop: 10 }} to="/guide/ebike-battery-swollen-hot-or-smells">
+          {d.guide}
+        </Link>
+      ) : null}
     </div>
   );
 }
@@ -94,14 +102,14 @@ export function QuickGuess({
   const g = copy.diagnose.guess;
 
   /* Two guides this close means the sentence fits both, so ask which one instead of guessing. */
-  const rivals = read.paths.filter((p) => p.fit >= 0.8);
+  const rivals = read.danger ? [] : read.paths.filter((p) => p.fit >= 0.8);
   const lead = read.best?.symptom;
   const first = lead && rivals.length < 2 && !suggestions[0].weak ? nextQuestion(lead, initState(lead)) : null;
   const vague = suggestions[0].weak && rivals.length < 2;
 
   return (
     <div className="qg-root" style={{ gap: 14 }}>
-      {read.urgent && <UrgentBanner />}
+      {read.urgent && <UrgentBanner danger={read.danger} />}
 
       <section className="panel qg-panel" aria-label={g.kicker}>
         <GuessKicker text={g.kicker} />
@@ -157,7 +165,7 @@ export function QuickGuess({
           </div>
         ) : null}
 
-        <ServicePitch cause={suggestions[0].weak ? undefined : suggestions[0].cause} />
+        <ServicePitch danger={read.danger} cause={suggestions[0].weak ? undefined : suggestions[0].cause} />
 
         <h2 className="qg-title">{g.resultsTitle}</h2>
         <p className="qg-possible">{POSSIBLE_NOTE}</p>
@@ -174,7 +182,7 @@ export function QuickGuess({
               <p className="qg-sum">{rich(s.cause.summary)}</p>
               <div className="qg-facts">
                 <SeverityChip severity={s.cause.severity} />
-                <DiyChip level={s.cause.diyLevel} />
+                {read.danger ? null : <DiyChip level={s.cause.diyLevel} />}
                 <span>{s.cause.timeEst}</span>
               </div>
               <ConfidenceBar

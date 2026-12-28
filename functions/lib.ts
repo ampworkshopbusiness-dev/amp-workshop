@@ -443,6 +443,8 @@ export const SUB_PREFIX = "pay:sub:";
 export const COINS_PREFIX = "coins:";
 export const PAY_EVENT_PREFIX = "pay:evt:";
 export const LEAD_PREFIX = "lead:";
+/** A rider's photo, kept beside its enquiry and for as long. Only the signed-in owner can open one. */
+export const LEAD_PHOTO_PREFIX = "leadpic:";
 /** What riders did, newest key first, for the owner's "What's new" list. */
 export const EVENT_PREFIX = "event:";
 export const STATS_PREFIX = "stat:";

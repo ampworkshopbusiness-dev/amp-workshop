@@ -19,11 +19,12 @@ const server = await createServer({
   appType: "custom",
 });
 
-let nl, cats;
+let nl, cats, intent;
 try {
-  [nl, cats] = await Promise.all([
+  [nl, cats, intent] = await Promise.all([
     server.ssrLoadModule("/src/engine/nlMatch.ts"),
     server.ssrLoadModule("/src/data/categories.ts"),
+    server.ssrLoadModule("/src/engine/intent.ts"),
   ]);
 } finally {
   await server.close();
@@ -234,6 +235,27 @@ for (const [name, rows, floor] of [["tuned", bench.rows, [0.85, 0.95]], ["unseen
   if (first / covered < floor[0]) fail(`${name} phrasings: right guide first fell to ${pct(first, covered)}`);
   if (top3 / covered < floor[1]) fail(`${name} phrasings: right guide in the top three fell to ${pct(top3, covered)}`);
 }
+
+/* Danger and shop questions, which have to be caught before a fault is guessed. */
+const asked = JSON.parse(readFileSync("scripts/fixtures/customer-questions.json", "utf8"));
+for (const kind of ["battery", "ride", "safe"])
+  for (const q of asked[kind]) {
+    const got = nl.readSentence(q).danger ?? "safe";
+    if (got !== kind) fail(`"${q}": expected ${kind}, got ${got}`);
+  }
+for (const [q, want] of Object.entries(asked.shop)) {
+  const got = intent.shopAsk(q)?.topic ?? "nothing";
+  if (got !== want) fail(`"${q}": expected the ${want} answer, got ${got}`);
+}
+for (const [q, want] of Object.entries(asked.guide)) {
+  const got = nl.readSentence(intent.shopAsk(q)?.rest ?? q).best?.symptom.id;
+  if (got !== want) fail(`"${q}": expected the ${want} guide, got ${got}`);
+}
+if (process.argv.includes("--list"))
+  for (const [q] of [...bench.rows, ...bench.unseen]) {
+    const [d, a] = [intent.dangerIn(q), intent.shopAsk(q)];
+    if (d || a) console.log(`LIST ${d ?? `${a.topic} [${a.rest}]`}: ${q}`);
+  }
 
 const out = "scripts/fixtures/diagnosis-regression.json";
 try {

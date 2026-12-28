@@ -150,6 +150,8 @@ export function LeadForm({
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   /** Send failures in the rider's words; field complaints in `bad`. Both name the fix. */
   const [fail, setFail] = useState("");
+  const [photo, setPhoto] = useState("");
+  const [photoBad, setPhotoBad] = useState(false);
   const [bad, setBad] = useState<Partial<Record<FieldKey, string>>>({});
   const [zipState, setZipState] = useState<"empty" | "checking" | "unknown" | "ready">("empty");
   const [point, setPoint] = useState<LatLng | null>(null);
@@ -424,7 +426,7 @@ export function LeadForm({
       const res = await fetch(ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, turnstile: token || undefined }),
+        body: JSON.stringify({ ...payload, photo: ENDPOINT === "/api/lead" && photo ? photo : undefined, turnstile: token || undefined }),
       });
       if (res.ok) {
         setStatus("sent");
@@ -528,7 +530,10 @@ export function LeadForm({
           className="field"
           placeholder={copy.lead.zipPlaceholder}
           value={zip}
-          onChange={(e) => setZip(e.target.value.replace(/[^0-9]/g, "").slice(0, 5))}
+          onChange={(e) => {
+            setZip(e.target.value.replace(/[^0-9]/g, "").slice(0, 5));
+            if (bad.zip) setBad((b) => ({ ...b, zip: undefined }));
+          }}
           inputMode="numeric"
           autoComplete="postal-code"
           aria-label={copy.lead.zipAria}
@@ -645,6 +650,41 @@ export function LeadForm({
         {bad.notes && <p style={{ ...hintStyle, color: "var(--danger)" }}>{bad.notes}</p>}
       </div>
 
+      {ENDPOINT === "/api/lead" ? (
+        <div>
+          <span style={labelStyle}>{copy.lead.photoLabel}</span>
+          {photo ? (
+            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+              <img src={photo} alt={copy.lead.photoAlt} style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 10 }} />
+              <button type="button" className="btn btn-ghost" onClick={() => setPhoto("")}>
+                {copy.lead.photoRemove}
+              </button>
+            </div>
+          ) : (
+            <label className="btn btn-ghost lead-photo">
+              {copy.lead.photoAdd}
+              <input
+                type="file"
+                accept="image/*"
+                className="hmp-sr"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  setPhotoBad(false);
+                  shrinkPhoto(file).then(setPhoto, () => setPhotoBad(true));
+                }}
+              />
+            </label>
+          )}
+          {photoBad ? (
+            <p role="alert" style={{ ...hintStyle, color: "var(--danger)" }}>
+              {copy.lead.photoBad}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
       {fail && (
         <div role="alert" style={{ ...hintStyle, color: "var(--danger)", lineHeight: 1.6, fontSize: "calc(13.6px * var(--text-scale))" }}>
           {fail} <ContactHelp />
@@ -675,6 +715,18 @@ export function LeadForm({
       </p>
     </form>
   );
+}
+
+/** Redrawn at 1280px as a new JPEG, which also drops the place and phone details a camera hides in the file. */
+async function shrinkPhoto(file: File): Promise<string> {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const box = document.createElement("canvas");
+  box.width = Math.round(img.width * k);
+  box.height = Math.round(img.height * k);
+  box.getContext("2d")!.drawImage(img, 0, 0, box.width, box.height);
+  img.close();
+  return box.toDataURL("image/jpeg", 0.78);
 }
 
 /**

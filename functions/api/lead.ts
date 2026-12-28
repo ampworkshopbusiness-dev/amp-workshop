@@ -1,5 +1,6 @@
 import { tellOwner } from "../alert";
 import {
+  LEAD_PHOTO_PREFIX,
   LEAD_PREFIX,
   LEAD_TTL_S,
   captchaConfigured,
@@ -7,6 +8,8 @@ import {
   captchaOk,
   clientKey,
   clipText,
+  allowed,
+  denied,
   gated,
   json,
   readJson,
@@ -43,10 +46,13 @@ interface Lead {
    * stops going through `mailto:`.
    */
   context: string;
+  photo?: true;
   status: "new";
 }
 
 const clean = (value: unknown, max: number) => clipText(value, max).trim();
+/** About 1.5 MB of picture. The form sends a fifth of that. */
+const PHOTO_MAX = 2_000_000;
 const emailish = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 export const onRequestPost: PagesFunction<Env> = async (ctx) => {
@@ -60,6 +66,7 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
     symptomId?: unknown;
     suspectId?: unknown;
     context?: unknown;
+    photo?: unknown;
     turnstile?: unknown;
   } = {};
   try {
@@ -79,6 +86,10 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
     return json({ error: "Add an email address or a phone number I can reply to." }, 400);
   }
 
+  /* A photo that is too big or not a JPEG is dropped: the enquiry matters more than its picture. */
+  const sent = typeof body.photo === "string" && body.photo.length < PHOTO_MAX ? body.photo : "";
+  const photo = /^data:image\/jpeg;base64,(\/9j\/[A-Za-z0-9+/]+=*)$/.exec(sent)?.[1] ?? "";
+
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
   const lead: Lead = {
     id,
@@ -91,10 +102,23 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
     symptomId: clean(body.symptomId, 80),
     suspectId: clean(body.suspectId, 80),
     context: clean(body.context, 600),
+    ...(photo ? { photo: true as const } : {}),
     status: "new",
   };
 
+  if (photo) await env.AMP_DEV.put(LEAD_PHOTO_PREFIX + id, photo, { expirationTtl: LEAD_TTL_S });
   await env.AMP_DEV.put(LEAD_PREFIX + id, JSON.stringify(lead), { expirationTtl: LEAD_TTL_S });
-  tellOwner(ctx, "", "New request", [["Contact", lead.contact], ["Bike", lead.bike], ["ZIP", lead.zip], ["Message", lead.message], ["About", lead.context]]);
+  tellOwner(ctx, "", "New request", [["Contact", lead.contact], ["Bike", lead.bike], ["ZIP", lead.zip], ["Message", lead.message], ["About", lead.context], ...(photo ? [["Photo", "Open it on /dev, under Requests"] as [string, string]] : [])]);
   return json({ ok: true, id }, 200, { "cache-control": "no-store" });
+};
+
+/** One rider's photo, for the owner's panel only. */
+export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+  if (!(await allowed(request, env))) return denied();
+  const id = new URL(request.url).searchParams.get("photo") ?? "";
+  const raw = /^[a-z0-9]{6,24}$/.test(id) ? await env.AMP_DEV.get(LEAD_PHOTO_PREFIX + id, "text") : null;
+  if (!raw) return json({ error: "No photo." }, 404);
+  return new Response(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0)), {
+    headers: { "content-type": "image/jpeg", "cache-control": "private, no-store", "x-content-type-options": "nosniff" },
+  });
 };

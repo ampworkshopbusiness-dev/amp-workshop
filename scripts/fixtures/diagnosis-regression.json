@@ -452,7 +452,7 @@
         "urgent": false,
         "paths": [
           "brake-noise(1.00)",
-          "brake-feel(0.51)",
+          "brake-feel(0.55)",
           "wheel-drag(0.37)"
         ],
         "suggestions": [
@@ -724,7 +724,7 @@
         "paths": [
           "brake-noise(1.00,weak)",
           "hub-noise(0.98)",
-          "brake-feel(0.51)"
+          "brake-feel(0.55)"
         ],
         "suggestions": [
           {
@@ -836,7 +836,7 @@
         "paths": [
           "wont-charge(1.00,weak)",
           "range-collapse(0.85)",
-          "battery-danger(0.48)"
+          "battery-danger(0.50)"
         ],
         "suggestions": [
           {
@@ -846,16 +846,16 @@
             "weak": false
           },
           {
+            "match": "battery-danger/charge-heat",
+            "name": "Too much heat while charging",
+            "chance": 0.2,
+            "weak": false
+          },
+          {
             "match": "wont-charge/cold-gate",
             "name": "Low-temperature charge lockout",
             "chance": 0.195,
             "weak": true
-          },
-          {
-            "match": "battery-danger/charge-heat",
-            "name": "Too much heat while charging",
-            "chance": 0.195,
-            "weak": false
           },
           {
             "match": "wont-charge/bms-refusing",
@@ -956,27 +956,21 @@
             "weak": false
           },
           {
-            "match": "battery-danger/charge-heat",
-            "name": "Too much heat while charging",
-            "chance": 0.281,
-            "weak": false
-          },
-          {
             "match": "battery-danger/cells-swollen",
             "name": "Swollen cells",
             "chance": 0.149,
             "weak": false
           },
           {
-            "match": "battery-loose/rail-worn",
-            "name": "Worn or loose battery mount",
-            "chance": 0.125,
-            "weak": false
-          },
-          {
             "match": "battery-danger/impact-damage",
             "name": "Hidden damage from a drop or crash",
             "chance": 0.096,
+            "weak": false
+          },
+          {
+            "match": "battery-danger/charge-heat",
+            "name": "Too much heat while charging",
+            "chance": 0.281,
             "weak": false
           }
         ]

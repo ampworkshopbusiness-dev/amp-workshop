@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categories, site } from "../data";
 import { copy } from "../data/copy";
 import { suggestFaults, readSentence } from "../engine/nlMatch";
+import { shopAsk } from "../engine/intent";
 import { Diorama } from "../components/diorama/Diorama";
 import { EMoto3D } from "../components/labs/EMoto3D";
 import { AmbientReviews } from "../components/money/AmbientReviews";
@@ -174,10 +175,11 @@ function Hero() {
     const id = window.setTimeout(() => setBike(true), 350);
     return () => window.clearTimeout(id);
   }, []);
-  const read = useMemo(() => (text.trim() ? readSentence(text, site.brands) : null), [text]);
+  const shop = useMemo(() => shopAsk(text), [text]);
+  const read = useMemo(() => (text.trim() ? readSentence(shop ? shop.rest : text, site.brands) : null), [text, shop]);
   const guesses = useMemo(() => (read ? suggestFaults(read, 3) : []), [read]);
   /* With no match yet the words travel along, so nobody types their problem twice. */
-  const ask = guesses[0] ? `/diagnose?s=${guesses[0].symptom.id}` : text.trim() ? `/diagnose?q=${encodeURIComponent(text.trim())}` : "/diagnose";
+  const ask = !shop && !read?.danger && guesses[0] ? `/diagnose?s=${guesses[0].symptom.id}` : text.trim() ? `/diagnose?q=${encodeURIComponent(text.trim())}` : "/diagnose";
   return (
     <section className="home-hero">
       <div className="home-stage">{bike ? <EMoto3D room scrollsPast quality={prefs.quality} choices={choices} label={copy.labs.build.panel.rigLabel} /> : null}</div>
@@ -190,7 +192,12 @@ function Hero() {
         <div className="home-ask neon">
           <label htmlFor="home-symptom">{c.hero.ask}</label>
           <input id="home-symptom" className="field" type="text" value={text} autoComplete="off" placeholder={c.signPlaceholder} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") navigate(ask); }} />
-          {read?.urgent ? <p className="home-urgent">{copy.diagnose.guess.urgentTitle}</p> : null}
+          {read?.urgent ? <p className="home-urgent">{read.danger ? `${copy.diagnose.danger[read.danger].title}. ${copy.diagnose.danger[read.danger].body}` : copy.diagnose.guess.urgentTitle}</p> : null}
+          {shop ? (
+            <p className="home-shop">
+              <Link to={ask}>{copy.diagnose.shop[shop.topic].title}</Link>
+            </p>
+          ) : null}
           <div aria-live="polite">
             {guesses.length ? (
               <ol>
@@ -206,7 +213,7 @@ function Hero() {
                   </li>
                 ))}
               </ol>
-            ) : text.trim().length > 3 ? (
+            ) : text.trim().length > 3 && !shop && !read?.urgent ? (
               <p>{c.emptySuspects}</p>
             ) : null}
           </div>

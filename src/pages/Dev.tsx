@@ -1227,6 +1227,11 @@ function LogTab({ view }: { view: "people" | "visitors" }) {
                     {new Date(lead.at).toLocaleString()}
                   </span>
                 </div>
+                {lead.photo ? (
+                  <a href={`/api/lead?photo=${lead.id}`} target="_blank" rel="noreferrer">
+                    <img src={`/api/lead?photo=${lead.id}`} alt="Photo from the rider" loading="lazy" style={{ maxWidth: 220, maxHeight: 220, borderRadius: 10 }} />
+                  </a>
+                ) : null}
                 {lead.context && (
                   <div style={{ display: "grid", gap: 2 }}>
                     {lead.context

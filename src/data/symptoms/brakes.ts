@@ -22,7 +22,7 @@ export const brakeSymptoms: Symptom[] = [
       "The lever is soft, pulls further than it used to, or comes right up to the handlebar. You stop slower, and squeeze earlier and harder than before.",
     common: true,
     urgent: true,
-    say: ["brakes dont work", "brakes weak", "brakes soft", "brakes mushy", "brake lever to handlebar", "bleed brakes", "brake fluid leak", "no brakes", "wont stop well", "oil on brake pads", "new brake pads", "brake bleed", "bleeding brakes", "brake fluid", "brake fluid leaking", "leaking brake", "brake lost pressure", "no brake pressure", "soft brake", "mushy brake", "air in brake line", "brake hose", "brake line", "weak brakes", "brakes wont stop", "brakes fade", "brake lever goes to the bar", "adjust brakes", "mushy", "hydraulic brake", "brake not working", "brake issue", "brake problem", "brake lever stuck", "lever leaking", "leaking at lever"],
+    say: ["brakes dont work", "brakes failed", "no brakes", "brake cable snapped", "brakes weak", "brakes soft", "brakes mushy", "brake lever to handlebar", "bleed brakes", "brake fluid leak", "no brakes", "wont stop well", "oil on brake pads", "new brake pads", "brake bleed", "bleeding brakes", "brake fluid", "brake fluid leaking", "leaking brake", "brake lost pressure", "no brake pressure", "soft brake", "mushy brake", "air in brake line", "brake hose", "brake line", "weak brakes", "brakes wont stop", "brakes fade", "brake lever goes to the bar", "adjust brakes", "mushy", "hydraulic brake", "brake not working", "brake issue", "brake problem", "brake lever stuck", "lever leaking", "leaking at lever"],
     animation: "brake-hydraulic",
     guideTitle: "Spongy or weak e-bike brake lever: fluid, pads, or cable",
     guideIntro:

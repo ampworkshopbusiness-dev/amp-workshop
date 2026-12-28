@@ -49,7 +49,7 @@ export function ReviewForm() {
     e.preventDefault();
     if (name.trim().length < 2) {
       setStatus("error");
-      setError(copy.reviews.nameMissing);
+      setError(rating < 1 ? copy.reviews.bothMissing : copy.reviews.nameMissing);
       return;
     }
     if (rating < 1) {

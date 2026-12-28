@@ -1,0 +1,18 @@
+{
+  "note": "What visitors type that is not an ordinary fault. battery and ride must show that warning, safe must show neither, shop must get that answer. Add a line when a real one slips through.",
+  "battery": ["battery is swollen", "battery is puffy", "pack is bulging", "battery is hot to touch", "battery getting really hot", "battery smells like nail polish", "battery is hissing", "battery leaking fluid", "charger melted", "battery popped and is smoking", "smoke from controller", "burnt smell when charging", "battery got crushed in a crash", "battery fell in water", "sparks when i plug the charger in", "la bateria esta hinchada", "电池鼓包"],
+  "ride": ["throttle stuck wide open", "bike accelerates by itself", "throttle stuck bike took off", "motor wont stop when i let go", "brakes failed", "no brakes", "brakes dont work at all", "brake cable snapped", "my bike wont stop", "front wheel is loose", "frame is cracked", "fork is cracked", "handlebar came loose while riding", "wheel almost fell off", "sin frenos"],
+  "safe": ["brakes squeak", "brakes wont stop squeaking", "no brake light", "battery dies fast", "battery wont charge", "alarm goes off by itself", "display turns off on its own", "frame creaks", "crackling noise when i pedal", "flat tire", "chain fell off", "motor cuts out uphill", "headlight not working", "wheel wobbles", "battery rattles", "cant get my battery out", "range got worse", "fork is too soft", "wont turn on"],
+  "shop": {
+    "need a tune up": "tuneup", "winterize my bike": "tuneup", "yearly service": "tuneup", "general maintenance": "tuneup", "basic safety check": "tuneup",
+    "assemble my new bike": "ask", "build my bike from the box": "ask", "inspect a used bike before i buy": "ask", "fleet of bikes": "ask", "company bikes": "ask", "rental bikes repair": "ask", "convert my bike to electric": "ask",
+    "how much do you charge": "price", "quote": "price", "how much to fix a flat tire": "price", "cuanto cuesta": "price",
+    "do you come to san jose": "area", "where are you located": "area", "are you open today": "hours", "do you work weekends": "hours",
+    "do you work on sur ron": "brand", "do you fix scooters": "vehicles", "onewheel wont turn on": "vehicles",
+    "can you install a new battery": "battery", "battery replacement cost": "battery", "install a controller": "parts", "install brakes": "parts", "swap my tires": "parts",
+    "can you upgrade my bike to 72v": "upgrade", "book a repair": "book", "error 21 lectric": "codes"
+  },
+  "guide": {
+    "how much to fix a flat tire": "flat-tire", "motor wont stop when i let go": "throttle-stuck", "pack is bulging": "battery-danger", "fork is cracked": "frame-creak", "no prende": "wont-turn-on", "no carga la bateria": "wont-charge", "llanta ponchada": "flat-tire", "los frenos rechinan": "brake-noise", "电池充不进电": "wont-charge", "刹车有异响": "brake-noise", "no brakes": "brake-feel"
+  }
+}

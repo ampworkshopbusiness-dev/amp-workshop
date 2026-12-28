@@ -3,6 +3,7 @@ import { site } from "../../data";
 import { copy } from "../../data/copy";
 import type { Cause } from "../../data/types";
 import { VIDEO_CALL_CENTS } from "../../config/videoCall";
+import type { Danger } from "../../engine/intent";
 import { advise } from "../../engine/nlMatch";
 import "../../styles/service-pitch.css";
 
@@ -14,10 +15,10 @@ const phone = (site.contactPhone ?? "").replace(/\D/g, "");
  * doesn't work. Never a scare for a job the rider can do, because that costs the next visit too.
  * Every figure is the shop's own, from `site.service`.
  */
-export function ServicePitch({ cause }: { cause?: Cause }) {
+export function ServicePitch({ cause, danger }: { cause?: Cause; danger?: Danger | null }) {
   const w = copy.diagnose.pitch;
   const s = site.service;
-  const level = cause ? advise(cause) : "unsure";
+  const level = danger ?? (cause ? advise(cause) : "unsure");
   return (
     <aside className="pitch" data-level={level} aria-label={w.label}>
       <div>
