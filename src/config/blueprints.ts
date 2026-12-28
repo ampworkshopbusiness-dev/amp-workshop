@@ -3,7 +3,7 @@ export const EARN = { road: 2, laps: 1, drag: 1, streak: 3, badge: 2, boss: 3 } 
 /** Most that repeat rides (road, laps, drag) can pay in a day. The boss, streaks and badges come on top. */
 export const DAY_CAP = 5;
 export const LONG_RACE = 5;
-export const DRAG_GEAR = 4000;
+export const DRAG_GEAR = 2600;
 /** One blueprint per this many coins of a part's value, so better parts take more. */
 export const PRINT_COINS = 250;
 /** Share of a part's value it costs in coins to put together. */

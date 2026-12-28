@@ -19,8 +19,11 @@ export interface Sprint {
   count: number;
   time: number;
   next: number;
+  /** Closest the bike has been to the next corner, and whether it has gone by without taking it. */
+  near: number;
+  missed: boolean;
 }
-export const newSprint = (): Sprint => ({ phase: "count", count: 3, time: 0, next: 0 });
+export const newSprint = (): Sprint => ({ phase: "count", count: 3, time: 0, next: 0, near: Infinity, missed: false });
 
 /** Meters ridden toward the finish. */
 export function sprintAt(s: Sprint, x: number, z: number): number {
@@ -41,8 +44,14 @@ export function stepSprint(s: Sprint, x: number, z: number, dt: number): "go" | 
   s.time += dt;
   const [gx, gz] = STREET[s.next];
   const last = s.next === STREET.length - 1;
+  /* It was close, and now it is getting farther away. */
+  const far = Math.hypot(x - gx, z - gz);
+  s.near = Math.min(s.near, far);
+  s.missed = s.near < 60 && far > s.near + 18;
   if (last ? !(x <= gx && x > gx - 40 && Math.abs(z - gz) < 10) : Math.hypot(x - gx, z - gz) > NEAR) return null;
   s.next++;
+  s.near = Infinity;
+  s.missed = false;
   if (!last) return "gate";
   s.phase = "done";
   return "finish";

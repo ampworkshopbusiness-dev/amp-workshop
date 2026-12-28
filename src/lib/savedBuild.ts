@@ -12,7 +12,7 @@ import {
 import { packOf } from "../data/packs";
 import { COSMETIC_KEYS, resolveCosmetics, skins } from "../data/cosmetics";
 import { motorName, packName } from "./partLabels";
-import { gearScore } from "./gear";
+import { buildScore } from "./buildScore";
 import { modsFromRecord, rideableMods, tuneFromRecord } from "./setup";
 import { chassisItem, chassisOf } from "../data/chassis";
 import { batteryPart, controllerPart, motorPart, ownsFrame, ownsPart, ownsSkin, useWallet, type Wallet } from "./wallet";
@@ -156,7 +156,7 @@ export function rideableChoices(c: BuildChoices, wallet: Wallet): BuildChoices {
     out.series = STARTER_PARTS.series;
     out.ampHours = Math.min(c.ampHours, STARTER_PARTS.maxAmpHours);
   }
-  out.mods = rideableMods(c.mods, gearScore(wallet));
+  out.mods = rideableMods(c.mods, c.mods?.second ? buildScore({ ...out, mods: { ...c.mods, second: 0 } }) : Infinity);
   const held = JSON.stringify(out.mods) === JSON.stringify({ ...rideableMods(c.mods, Infinity) });
   const same = held && out.motorId === c.motorId && out.controllerId === c.controllerId && out.series === c.series && out.chassisId === c.chassisId;
   return same ? c : out;

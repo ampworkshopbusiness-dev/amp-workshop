@@ -1,0 +1,31 @@
+/* Blueprints: the little sheet, the box that drops in when some are won, and the drawing-board lines in the builder. */
+.bpi { flex: none; width: 1.5em; height: 1.5em; overflow: visible; filter: drop-shadow(0 0 5px rgb(79 180 255 / 0.7)); }
+.bpi-sheet { fill: #0b57b8; stroke: #9fd6ff; stroke-width: 1.4; }
+.bpi-grid { fill: none; stroke: #6fbcff; stroke-width: 0.6; opacity: 0.55; }
+.bpi-line { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; }
+.bpi-curl { fill: #bfe3ff; }
+.bpd { --grid: rgb(120 200 255 / 0.2); position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 18px; min-height: 104px; padding: 16px 20px; border: 2px solid #7cc9ff; border-radius: 14px; background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(135deg, #0a4da8, #062a66); box-shadow: 0 0 34px rgb(60 160 255 / 0.55), inset 0 0 40px rgb(90 190 255 / 0.25); color: #e5f4ff; text-align: left; animation: bpd-in 520ms cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.bpd-draw { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+.bpd-draw path { fill: none; stroke: #a9dcff; stroke-width: 1.6; opacity: 0.55; stroke-dasharray: 1; animation: bpd-line 900ms calc(250ms + var(--i) * 170ms) both ease-in-out; }
+.bpd::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 34%; background: linear-gradient(90deg, transparent, rgb(200 236 255 / 0.5), transparent); animation: bpd-scan 1.5s 600ms both ease-in-out; }
+.bpd-sheets { display: flex; padding-left: 20px; }
+.bpd-sheets i { margin-left: -24px; font-size: 34px; animation: bpd-sheet 560ms calc(260ms + var(--i) * 150ms) both cubic-bezier(0.2, 1.4, 0.4, 1); }
+.ride-pause-card .bpd p { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.2; color: #e5f4ff; }
+.bpd p span { display: block; color: #bfe3ff; font-size: 15px; }
+.bpd p b { margin-right: 2px; font-family: var(--font-head); font-size: 44px; line-height: 1; color: #fff; text-shadow: 0 0 18px #4fb4ff; }
+@keyframes bpd-in { from { opacity: 0; transform: translateY(-26px) scale(0.9); } }
+@keyframes bpd-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes bpd-scan { from { transform: translateX(-110%); } to { transform: translateX(330%); } }
+@keyframes bpd-sheet { from { opacity: 0; transform: translateY(-70px) rotate(-28deg); } }
+
+/* The builder's panel is the drawing board. */
+.gar.bp .bp-panel { background: linear-gradient(rgb(90 180 255 / 0.07) 1px, transparent 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgb(90 180 255 / 0.07) 1px, transparent 1px) 0 0 / 22px 22px, rgb(7 16 34 / 0.92); border-color: rgb(79 180 255 / 0.45); }
+.bp-prints { font-weight: 650; }
+.bp-have .bp-prints { font-size: 19px; }
+.bp-bars > div:first-child { position: relative; padding: 14px; border: 1.5px solid #4fb4ff; border-radius: 12px; background: linear-gradient(rgb(120 200 255 / 0.16) 1px, transparent 1px) 0 0 / 14px 14px, linear-gradient(90deg, rgb(120 200 255 / 0.16) 1px, transparent 1px) 0 0 / 14px 14px, linear-gradient(135deg, #0a4da8, #062a66); box-shadow: 0 0 26px rgb(60 160 255 / 0.4); color: #dff1ff; }
+.bp-bars > div:first-child b { font-size: 22px; line-height: 1; }
+.bp-bars > div:first-child u { height: 16px; border-radius: 5px; background: rgb(0 14 44 / 0.7); }
+.bp-bars > div:first-child u::before { border-radius: 5px; background: repeating-linear-gradient(115deg, #4fb4ff 0 12px, #8fd8ff 12px 24px); background-size: 200% 100%; box-shadow: 0 0 14px #4fb4ff; animation: bp-flow 3s linear infinite; }
+@keyframes bp-flow { to { background-position: -53px 0; } }
+@media (prefers-reduced-motion: reduce) { .bpd, .bpd *, .bpd::after, .bp-bars u::before { animation: none !important; } .bpd::after { display: none; } }
+[data-motion="off"] :is(.bpd, .bpd *, .bp-bars u)::before, [data-motion="off"] :is(.bpd, .bpd *) { animation: none !important; }

@@ -71,6 +71,8 @@ of merged `main`, never from a feature branch.
   controller past its rating.
 - **EXP is added up, never stored.** `src/config/progress.ts` works out levels and badges from `RideStats` and what is
   unlocked, so a new source of EXP must be a number that only grows. `scripts/ride/check_progress.ts` checks it.
+- **Gear score is the bike as it stands** (`src/lib/buildScore.ts`, from `rideSpec`). `src/lib/gear.ts` is hardware points: what was
+  collected, which only grows and feeds EXP and one badge. Never show hardware points as gear score. Looks count in neither.
 - **Visible strings live in `src/data`.** A literal typed into JSX cannot be edited from a phone. A leaf
   must be registered in `src/data/content.ts` to be editable at all, and the panel edits an existing
   entry — it can never add one, so a new list needs its own content root.

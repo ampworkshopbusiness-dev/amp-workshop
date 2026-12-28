@@ -15,6 +15,8 @@ export interface PegState {
   dir: number;
   /** How far down: PEG_DOWN is the peg touching, 1 is a fall. */
   dig: number;
+  /** Seconds into it. */
+  t: number;
 }
 export interface PegInput {
   /** Side asked for by a double tap this frame, or 0. */
@@ -25,15 +27,19 @@ export interface PegInput {
   able: boolean;
   /** Full lean of the tire on this surface, degrees. Smoother tires give more time. */
   lean: number;
+  /** What the tires hold on here, 1.2 for a dry slick. With less, the bike squirms and the meter swings. */
+  grip?: number;
 }
-export const newPeg = (): PegState => ({ dir: 0, dig: 0 });
+export const newPeg = (): PegState => ({ dir: 0, dig: 0, t: 0 });
 export function stepPeg(p: PegState, i: PegInput, dt: number): PegState {
   const ok = i.able && i.speed > MIN_MPS;
   const dir = p.dir || (ok && i.ask && i.steer === i.ask ? i.ask : 0);
   if (!dir) return p.dig ? newPeg() : p;
   const holding = ok && i.steer === dir;
-  const dig = p.dig + dt * (holding ? 0.4 * (50 / i.lean) : ok && i.steer === 0 ? -0.8 : -2.4);
-  return dig <= 0 ? newPeg() : { dir, dig: Math.min(1, dig) };
+  const loose = Math.min(0.6, Math.max(0, 1.2 - (i.grip ?? 1.2)));
+  const squirm = loose * (1.5 * Math.sin(p.t * 6.1) + 1.1 * Math.sin(p.t * 10.7));
+  const dig = p.dig + dt * ((holding ? 0.4 * (50 / i.lean) : ok && i.steer === 0 ? -0.8 : -2.4) + squirm);
+  return dig <= 0 ? newPeg() : { dir, dig: Math.min(1, dig), t: p.t + dt };
 }
 /** While the bike is down there a short release still steers, so the lean can be held by tapping. */
 export const pegSteer = (p: PegState, steer: number): number => (p.dig > 0.2 && steer === 0 ? p.dir : steer);

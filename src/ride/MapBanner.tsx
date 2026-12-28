@@ -2,9 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { prefersStill } from "../components/labs/webgl";
 import { copy } from "../data/copy";
 import { bossBeaten, bossOf } from "../lib/blueprints";
+import { useMyProfile } from "../lib/progress";
+import { BOSS_MARKS } from "../components/ui/marks";
+import { GearScore } from "../components/ui/Profile";
 import { STILL, warmStill } from "./LoadingScreen";
 import { STARS, type RideHow, type RideMap } from "./MapPicker";
-import { bossRider, statsOf } from "./course/rivals";
+import { bossRider, gearOf, statsOf } from "./course/rivals";
 
 import "../styles/map-banner.css";
 
@@ -145,6 +148,7 @@ function BossCard({ day, onGo }: { day: ReturnType<typeof bossOf>; onGo?: () => 
   const w = c.bossCard;
   const b = copy.labs.builder.boss;
   const name = b.names[day.who % b.names.length];
+  const mine = useMyProfile().gear;
   /* The drag boss is the player's own bike with a bit more, not one of the riders. */
   const bike = day.map === "drag" ? null : statsOf(bossRider(day.who), true);
   const against = (k: number) => {
@@ -158,7 +162,7 @@ function BossCard({ day, onGo }: { day: ReturnType<typeof bossOf>; onGo?: () => 
   return (
     <div className="mapb-boss">
       <p className="mapb-boss-name">
-        {b.title}: <strong>{name}</strong>
+        {b.title}: <strong>{name}</strong> <GearScore score={gearOf(bossRider(day.who), mine, true)} mark={BOSS_MARKS[day.who % BOSS_MARKS.length]} />
       </p>
       <p>
         {name}

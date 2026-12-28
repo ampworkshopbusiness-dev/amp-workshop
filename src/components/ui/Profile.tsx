@@ -3,6 +3,7 @@ import { BADGES, BADGE_TIERS, BAND_COLORS, GEAR_BANDS, LEVEL_BANDS, TOP_PLACES, 
 import { LOW_IS_BEST, type RideStats } from "../../config/rating";
 import { copy } from "../../data/copy";
 import { picSrc, standing, type RiderProfile } from "../../lib/riders";
+import type { Mark } from "./marks";
 import { LevelMark, Medal, Rk, bandColor, tierColor } from "./Medal";
 import { placeOf, WorthBadge } from "./Rating";
 import "../../styles/profile.css";
@@ -135,24 +136,56 @@ export function Badge({ id, stats, size, theirs, children }: { id: string; stats
 
 /**
  * Gear score: a cog in the color of its band, with the number in the same color. The ring round
- * the cog fills up towards the next color.
+ * the cog fills up towards the next color. A rider's own `mark` takes the cog's place. With `live` the
+ * number counts up or down to a new one, with an arrow for which way it went.
  */
-export function GearScore({ score, size = "md" }: { score: number; size?: "sm" | "md" | "lg" }) {
+export function GearScore({ score, size = "md", mark, live = false }: { score: number; size?: "sm" | "md" | "lg"; mark?: Mark; live?: boolean }) {
+  const { now, step, n } = useCount(score, live);
   const at = gearBand(score);
   const from = GEAR_BANDS[at];
   const next = GEAR_BANDS[at + 1];
   const name = c.tiers[at];
   return (
-    <span className={`gs is-${size}`} data-band={at} style={{ "--gs": BAND_COLORS[at] } as CSSProperties} title={next ? `${name}. ${c.nextColor}${num(next)}` : name}>
+    <span className={`gs is-${size}`} data-band={at} data-mark={mark ? "" : undefined} style={{ "--gs": BAND_COLORS[at], "--mark": mark?.hue } as CSSProperties} title={next ? `${name}. ${c.nextColor}${num(next)}` : name}>
       <svg viewBox="0 0 40 40" aria-hidden="true">
         <circle className="gs-ring" cx="20" cy="20" r="17.5" pathLength="1" />
         <circle className="gs-fill" cx="20" cy="20" r="17.5" pathLength="1" strokeDasharray={`${next ? (score - from) / (next - from) : 1} 1`} />
-        <path className="gs-cog" d={COG} />
+        <path className="gs-cog" d={mark?.d ?? COG} />
       </svg>
-      <Rk at={at}>{num(score)}</Rk>
+      <Rk at={at}>{num(now)}</Rk>
+      {step ? (
+        <em key={n} className="gs-step" data-up={step > 0 || undefined} aria-hidden="true">
+          {step > 0 ? "▲" : "▼"} {num(Math.abs(step))}
+        </em>
+      ) : null}
       <span className="sr-only">{name}</span>
     </span>
   );
+}
+/** A number on its way to `to`, and how far it last moved. */
+function useCount(to: number, live: boolean): { now: number; step: number; n: number } {
+  const [state, set] = useState({ now: to, step: 0, n: 0 });
+  const at = useRef(to);
+  const goal = useRef(to);
+  useEffect(() => {
+    if (!live || goal.current === to) return;
+    const from = at.current;
+    const step = to - goal.current;
+    goal.current = to;
+    const t0 = performance.now();
+    const quick = document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let frame = 0;
+    const tick = (t: number) => {
+      const k = quick ? 1 : Math.min(1, (t - t0) / 750);
+      at.current = Math.round(from + (to - from) * (1 - (1 - k) ** 3));
+      set((s) => ({ ...s, now: at.current }));
+      if (k < 1) frame = requestAnimationFrame(tick);
+    };
+    set((s) => ({ now: from, step, n: s.n + 1 }));
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [to, live]);
+  return live ? state : { now: to, step: 0, n: 0 };
 }
 /** An eight-tooth cog with a hole through the middle, centred on 20, 20. */
 const COG = (() => {

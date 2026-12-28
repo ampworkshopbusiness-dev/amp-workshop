@@ -29,7 +29,8 @@ const KINDS = [
 ];
 
 /**
- * Gear score: the hardware a rider has collected, as one number, whatever the bike wears right now.
+ * Hardware points: everything a rider has collected, whatever the bike wears right now. EXP and the Full
+ * build badge run on it, since it only grows. The gear score people see is `buildScore`, the bike as it stands.
  * The best motor, controller, battery and frame count in full and every other one adds a tenth.
  * Skins, colors and other looks never count, and neither do parts that are free for everyone.
  */

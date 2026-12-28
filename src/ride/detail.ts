@@ -2,13 +2,15 @@ import type * as THREE from "three";
 
 type Three = typeof import("three");
 
-/** Low detail for phones and small machines, high for computers. Players can pick for themselves. */
-export type DetailMode = "auto" | "low" | "high";
+/** Low detail for phones and small machines, high for computers. Players can pick for themselves; ultra is never automatic. */
+export const DETAILS = ["low", "medium", "high", "ultra"] as const;
+export type Detail = (typeof DETAILS)[number];
+export type DetailMode = "auto" | Detail;
 const KEY = "amp.ride.detail";
 export function readDetail(): DetailMode {
   try {
     const v = localStorage.getItem(KEY);
-    return v === "low" || v === "high" ? v : "auto";
+    return DETAILS.find((d) => d === v) ?? "auto";
   } catch {
     return "auto";
   }
@@ -55,7 +57,13 @@ export function autoDetail(): "low" | "high" {
   const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 8;
   return matchMedia("(pointer: coarse)").matches || memory < 4 || (navigator.hardwareConcurrency || 8) < 4 ? "low" : "high";
 }
-export const isLow = (): boolean => (readDetail() === "auto" ? autoDetail() : readDetail()) === "low";
+export const detailNow = (): Detail => {
+  const mode = readDetail();
+  return mode === "auto" ? autoDetail() : mode;
+};
+export const isLow = (): boolean => detailNow() === "low";
+/** Trees and rocks against the usual number. */
+export const plenty = (): number => ({ low: 1, medium: 0.6, high: 1, ultra: 1.7 })[detailNow()];
 
 /** Send only the part of a moving crowd that is drawn: the whole list goes every frame otherwise. */
 export function sendDrawn(mesh: THREE.InstancedMesh): void {
@@ -245,7 +253,7 @@ type Drawn = THREE.Mesh & { isInstancedMesh?: boolean; instanceMatrix?: THREE.In
  * texture, fading to nothing by 46 meters. And on both settings, whatever has become too small on the
  * screen to matter is left out until the bike comes nearer.
  */
-export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
+export function createDetail(T: Three, scene: THREE.Scene, level: Detail) {
   let tile: THREE.CanvasTexture | null = null;
   const strength = { value: 0 };
   /** Everything that can take the grain, for when it is switched on in the middle of a ride. */
@@ -257,7 +265,7 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
   /** How far the fog lets anyone see. */
   const sight = () => (scene.fog && "far" in scene.fog ? (scene.fog as THREE.Fog).far + 12 : Infinity);
   /** Smaller than this share of its distance and nobody misses it. */
-  const least = low ? 0.011 : 0.0055;
+  const least = { low: 0.011, medium: 0.0085, high: 0.0055, ultra: 0.0025 }[level];
 
   const grain = (m: THREE.Material) => {
     rough.add(m);
@@ -351,7 +359,7 @@ export function createDetail(T: Three, scene: THREE.Scene, low: boolean) {
     scan,
     /** How strong the grain is. -1 follows the detail setting. */
     texture(k: number): void {
-      const want = k < 0 ? (low ? 0 : 1.5) : k;
+      const want = k < 0 ? { low: 0, medium: 1, high: 1.5, ultra: 2 }[level] : k;
       if (want === strength.value) return;
       strength.value = want;
       if (tile || !want) return;

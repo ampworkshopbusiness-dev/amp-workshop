@@ -3,10 +3,9 @@ import { copy } from "../../data/copy";
 import { MOD_LIST, NO_MODS, modLevel, type ModId } from "../../data/mods";
 import { planBuild } from "../../lib/buildModel";
 import { useLabField, useLabFields } from "../../lib/customer";
-import { gearScore } from "../../lib/gear";
-import { usePlannedBuild } from "../../lib/savedBuild";
+import { buildScore } from "../../lib/buildScore";
+import { usePlannedBuild, useSavedBuild } from "../../lib/savedBuild";
 import { modCount } from "../../lib/setup";
-import { useWallet } from "../../lib/wallet";
 import { Bays, PartCards, Vitals, type Bay, type BayIcon } from "../garage/Bays";
 import { Gains } from "../garage/Gains";
 import { LabAbout } from "../garage/LabAbout";
@@ -35,9 +34,11 @@ export function ModsLab() {
   /* The side sticker writes this field; the 3D preview below reads it for wheel spin and wind. */
   const [throttle] = useLabField("mods", "throttle", 0);
   const save = useLabFields("mods");
-  const gear = gearScore(useWallet());
   const build = usePlannedBuild();
   const mods = build.mods ?? NO_MODS;
+  /** The bike without a second motor, which is what a second motor is measured against. */
+  const ridden = useSavedBuild().choices;
+  const gear = buildScore({ ...ridden, mods: { ...NO_MODS, ...ridden.mods, second: 0 } });
   const now = useMemo(() => planBuild(build), [build]);
   const bare = useMemo(() => planBuild({ ...build, mods: NO_MODS }), [build]);
   /** The open mod taken off, with every other one left on. */

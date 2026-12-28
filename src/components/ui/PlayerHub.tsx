@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BADGES, badgeTier, extraRollChance, placeBand } from "../../config/progress";
 import { copy } from "../../data/copy";
+import { buildScore } from "../../lib/buildScore";
+import { usePlannedBuild } from "../../lib/savedBuild";
 import { progressNow, useMyProfile } from "../../lib/progress";
 import { Badge, CardSpot, Face, Bands, GearScore, LevelBar } from "./Profile";
 import { LevelMark, Rk } from "./Medal";
@@ -41,7 +43,7 @@ export function PlayerHub() {
           <Link to="/inventory">
             <dt>{p.gear}</dt>
             <dd>
-              <GearScore score={me.gear} size="lg" />
+              <GearScore score={me.gear} size="lg" live />
             </dd>
           </Link>
           <Link to="/ranking">
@@ -92,11 +94,13 @@ export function PlayerHub() {
 /** Level and gear score in one line, for the garage. */
 export function GearStrip() {
   const me = useMyProfile();
+  /* The bike on the stand, locked parts and all. The ride swaps those out, so its score can be lower. */
+  const score = buildScore(usePlannedBuild());
   return (
-    <Link to="/labs" className="gear-strip" aria-label={`${p.level} ${me.level}. ${p.gear} ${num(me.gear)}. ${c.title}`}>
+    <Link to="/labs" className="gear-strip" aria-label={`${p.level} ${me.level}. ${p.gear} ${num(score)}. ${c.title}`}>
       <LevelMark level={me.level} part={me.need ? me.into / me.need : 1} size={46} />
-      <GearScore score={me.gear} />
-      <small>{p.gear}</small>
+      <GearScore score={score} live />
+      <small>{score === me.gear ? p.gear : `${p.rides}${num(me.gear)}`}</small>
     </Link>
   );
 }

@@ -17,10 +17,10 @@ const GROUPS: { id: string; boards: BoardId[] }[] = [
 ];
 const c = copy.ranking;
 
-const scoreOf = (p: RiderProfile, id: BoardId): number => (id === "worth" ? p.worth : id === "level" ? p.level + (p.need ? p.into / p.need : 0) : p.stats[id]);
+const scoreOf = (p: RiderProfile, id: BoardId): number => (id === "worth" ? p.worth : id === "level" ? p.level + (p.need ? p.into / p.need : 0) : id === "gear" ? p.gear : p.stats[id]);
 const shown = (p: RiderProfile, id: BoardId): ReactNode => {
   if (id === "worth") return <WorthBadge worth={p.worth} />;
-  if (id === "gear") return <GearScore score={p.stats.gear} size="sm" />;
+  if (id === "gear") return <GearScore score={p.gear} size="sm" />;
   if (id === "level") return <Rk at={levelBand(p.level)}>{p.level}</Rk>;
   /* The whole road is a tie at 100%, so the time settles it. */
   if (id === "climbPct" && p.stats.climbS) return <StatValue stat="climbS" stats={p.stats} share={false} />;
@@ -47,8 +47,7 @@ export function StatBoard({ id, top }: { id: BoardId; top?: number }) {
     <div className="ride-board worth-board">
       <BoardList key={id} rows={rows} top={top} label={(r) => <RiderName p={r.p} />} value={(r) => shown(r.p, id)} />
       <p>
-        {empty ? `${c.boardEmpty} ` : ""}
-        {c.note}
+        {empty ? c.boardEmpty : ""}
       </p>
     </div>
   );

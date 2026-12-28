@@ -277,4 +277,22 @@ for (const [name, track, set, spec] of [
   console.log(`${name} extras: ${got.coin}/${set.coins.length} coins from the ground, ${got.pad} pads, ${got.apex} corners; a pad is ${BOOST.secs} s`);
   if (got.pad < set.pads.length || got.apex < set.apexes.length || got.coin < set.coins.length * 0.6) fail(`${name}: something cannot be reached`);
 }
+/* A gate ridden past is called out until the rider goes back for it, and never on a clean lap. */
+for (const track of [C.DIRT, ...Object.values(CIRCUITS).map((c) => c.track)]) {
+  const run = newRun(1);
+  run.phase = "run";
+  let [wrong, seen] = [0, 0];
+  for (let s = -3; s < track.LAP + 2; s += 0.5) {
+    const p = track.pointAt((s + track.LAP) % track.LAP);
+    track.stepRun(run, p.x, p.z, 1 / 60);
+    if (track.passed(run, p.x, p.z)) wrong++;
+  }
+  const skip = newRun(1);
+  [skip.phase, skip.next] = ["run", 2];
+  for (let s = track.GATES[2] - 20; s < track.GATES[2] + 60; s += 0.5) {
+    const p = track.pointAt((s + track.LAP) % track.LAP);
+    if (track.passed(skip, p.x, p.z)) seen++;
+  }
+  if (wrong || run.phase !== "done" || seen < 90) fail(`${track.id}: the missed gate warning is wrong (${wrong} false, ${seen} seen)`);
+}
 process.exit(bad ? 1 : 0);

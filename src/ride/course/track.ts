@@ -208,7 +208,7 @@ export function createTrack(o: TrackSpec) {
   })();
 
   /** Advance the clock and gates. Returns what just happened, if anything. */
-  function stepRun(run: Run, x: number, z: number, dt: number): "go" | "gate" | "lap" | "finish" | "missed" | null {
+  function stepRun(run: Run, x: number, z: number, dt: number): "go" | "gate" | "lap" | "finish" | null {
     if (run.phase === "done") return null;
     if (run.phase === "count") {
       run.count -= dt;
@@ -242,14 +242,21 @@ export function createTrack(o: TrackSpec) {
       run.splits.push(run.time - run.lapFrom);
       return "gate";
     }
-    return run.next + 1 < GATES.length && near(GATES[run.next + 1]) ? "missed" : null;
+    return null;
+  }
+
+  /** The next gate is behind the bike: ridden past, or cut round. */
+  function passed(run: Run, x: number, z: number): boolean {
+    if (run.phase !== "run" || run.next >= GATES.length) return false;
+    const by = (((locate(x, z).s - GATES[run.next] + LAP / 2) % LAP) + LAP) % LAP - LAP / 2;
+    return by > 6 && by < LAP * 0.3;
   }
 
   return {
     id: o.id, HALF_WIDTH, SKIRT: o.skirt, SEGMENTS, LAP, GATES, BOUNDS, drag: o.drag, crawl: o.crawl, side: o.side, brakes: o.brakes,
     /** The rider starts in the middle of the row; the others line up around them. */
     START: pointAt(-3),
-    at, lenOf, heightOn, pointAt, locate, courseHeight, onTrack, stepRun,
+    at, lenOf, heightOn, pointAt, locate, courseHeight, onTrack, stepRun, passed,
   };
 }
 export type Track = ReturnType<typeof createTrack>;
