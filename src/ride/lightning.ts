@@ -49,6 +49,8 @@ export function createLightning(T: Three, scene: THREE.Scene, opts: { still: boo
     bolt.geometry = new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   };
 
+  /* One bolt to begin with, so the loading screen has something to get ready. */
+  draw();
   let wait = 5 + Math.random() * 6;
   let t = 9;
   const ahead = new T.Vector3();

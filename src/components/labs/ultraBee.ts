@@ -1176,10 +1176,13 @@ function speedScreen(T: Three, target: UltraBeeTarget, parent: THREE.Object3D, g
   const cv = document.createElement("canvas");
   cv.width = 256;
   cv.height = 144;
-  const g = cv.getContext("2d");
+  /* Kept in ordinary memory: it is sent over at every new speed, and fetching it back off the graphics card is slow. */
+  const g = cv.getContext("2d", { willReadFrequently: true });
   if (!g) return () => {};
   const map = new T.CanvasTexture(cv);
   map.colorSpace = T.SRGBColorSpace;
+  map.generateMipmaps = false;
+  map.minFilter = T.LinearFilter;
   const mat = new T.MeshBasicMaterial({ map, toneMapped: false });
   const geo = new T.PlaneGeometry(0.088, 0.05);
   for (const o of [map, mat, geo]) target.trackGeometry(o);

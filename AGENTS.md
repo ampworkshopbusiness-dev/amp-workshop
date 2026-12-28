@@ -77,6 +77,7 @@ of merged `main`, never from a feature branch.
   the right guide comes up less often. Never tune against the `unseen` set.
 - **A ride sends nothing big to the graphics card once it has started.** Re-sending lists of roads or trees as the bike moves
   is felt as stutter, and so is a material first seen mid-ride: the loading screen draws everything once (`RideYourSetup.tsx`).
+  An effect that starts with none of something is not drawn there, so give it one, or a shape, before loading ends.
   Test notes go through `testNotes`, never `host.dataset`, which restyles the whole page every frame.
   Write on the ride display with `say`, `flag` and `showIf` (`src/ride/hud.ts`), never `textContent`: the `:has()` style
   rules make a swapped number restyle the whole page. Never build a bike mid-ride; hide it and keep it.
