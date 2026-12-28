@@ -5,8 +5,8 @@
 .bmap-frame[data-ready] canvas { opacity: 1; }
 .bmap-frame::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 70px 14px #050914; }
 .bmap-names { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; font-size: 13px; line-height: 1.2; }
-.bmap-names span { position: absolute; left: 0; top: 0; white-space: nowrap; color: #e7eefb; font-weight: 550; text-shadow: 0 0 3px #03060d, 0 0 6px #03060d, 0 1px 2px #03060d; transition: opacity 220ms; will-change: transform; }
-.bmap-names span[data-off] { opacity: 0; }
+.bmap-names span { position: absolute; left: 0; top: 0; white-space: nowrap; color: #e7eefb; font-weight: 550; text-shadow: 0 0 3px #03060d, 0 0 6px #03060d, 0 1px 2px #03060d; transition: opacity 220ms, visibility 220ms; will-change: transform; }
+.bmap-names span[data-off] { opacity: 0; visibility: hidden; }
 .bmap-names [data-kind="town"] { padding-top: 16px; }
 .bmap-names [data-kind="town"]::before { content: ""; position: absolute; left: 50%; top: 5px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #8fc4ff; }
 .bmap-names .r1.is-town { font-size: 16px; font-weight: 650; }

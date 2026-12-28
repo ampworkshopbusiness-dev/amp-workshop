@@ -220,55 +220,15 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
   const gem = new T.Mesh(own(new T.OctahedronGeometry(0.075)), own(new T.MeshBasicMaterial({ color: 0xbfe2ff, fog: false })));
   gem.position.copy(home);
   scene.add(gem);
-  /* Headlights running along the freeways. */
-  const lanes = data.roads
-    .filter((r) => r.k !== "S")
-    .flatMap((r) =>
-      open(r.p).map((p) => {
-        const pts = p.map((q) => at(...q));
-        const run = [0];
-        for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + pts[i].distanceTo(pts[i - 1]));
-        return { pts, run, long: run[run.length - 1], color: new T.Color(ROAD_COLOR).lerp(new T.Color("#fff"), 0.7), near: Math.min(...pts.map((q) => q.distanceTo(home))) < 4 };
-      }),
-    )
-    .filter((l) => l.long > 0.5);
-  const close = lanes.filter((l) => l.near);
   const town = PLAY_SPOTS.find((s) => s.map === "city")!;
   const city = valleyCity(own, place(town.at), data.roads.flatMap((r) => open(r.p).map((p) => p.map((q) => at(...q)))));
   scene.add(city.group);
-  const cars = lanes.length
-    ? Array.from({ length: opts.small ? 80 : 190 }, (_, i) => {
-        const from = i % 3 && close.length ? close : lanes;
-        const lane = from[(i * 7) % from.length];
-        return { lane, d: ((i * 0.618) % 1) * lane.long, k: 0, dir: i % 2 ? 1 : -1 };
-      })
-    : [];
-  const carGeo = own(new T.BufferGeometry());
-  const carPos = new Float32Array(cars.length * 3);
-  carGeo.setAttribute("position", new T.BufferAttribute(carPos, 3));
-  carGeo.setAttribute("color", new T.Float32BufferAttribute(cars.flatMap((c) => c.lane.color.toArray()), 3));
-  const dot = document.createElement("canvas");
-  dot.width = dot.height = 32;
-  const dg = dot.getContext("2d")!;
-  const soft = dg.createRadialGradient(16, 16, 1, 16, 16, 15);
-  soft.addColorStop(0, "#fff");
-  soft.addColorStop(0.35, "rgba(255,255,255,.75)");
-  soft.addColorStop(1, "rgba(255,255,255,0)");
-  dg.fillStyle = soft;
-  dg.fillRect(0, 0, 32, 32);
-  const traffic = new T.Points(carGeo, own(new T.PointsMaterial({ size: 5 * renderer.getPixelRatio(), sizeAttenuation: false, map: own(new T.CanvasTexture(dot)), vertexColors: true, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending })));
-  traffic.frustumCulled = false;
-  traffic.renderOrder = layer++;
-  scene.add(traffic);
-
   /* The point somebody asked about, and the trip to it. */
   const trip = new T.Group();
   scene.add(trip);
   let tripParts: { dispose(): void }[] = [];
   let tripBorn = 0;
   let tube: T.Mesh<T.TubeGeometry> | null = null;
-  let runner: T.Mesh | null = null;
-  let arc: T.QuadraticBezierCurve3 | null = null;
   const inside = (p: LatLng) => {
     const [u, v] = toUv(p);
     return { u: Math.min(0.995, Math.max(0.005, u)), v: Math.min(0.995, Math.max(0.005, v)) };
@@ -289,6 +249,8 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
     aim.z = Math.min(WZ * 0.5, Math.max(-WZ * 0.5, aim.z));
     aim.tilt = Math.min(1.5, Math.max(0.5, aim.tilt));
   };
+  /* The graphics card gets ready in the background, so the page does not stop for the first picture. */
+  let warm = false;
   const setCamera = () => {
     const r = now.r * shape;
     look = Math.max(1, (now.r / 7.4) ** 0.72);
@@ -308,9 +270,16 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
   let last = 0;
   let clock = 0;
   let seen = true;
+  /** The camera is on its way somewhere. */
+  let gliding = false;
   const draw = (t: number) => {
     raf = 0;
-    if (!seen || document.hidden) return;
+    if (!warm || !seen || document.hidden) return;
+    /* Left alone, only a slow ring moves: half speed looks the same and costs half. */
+    if (!changed && !gliding && t - last < 30) {
+      raf = requestAnimationFrame(draw);
+      return;
+    }
     const dt = Math.min(0.05, (t - last) / 1000 || 0.016);
     last = t;
     clock += dt;
@@ -321,7 +290,10 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
       moving += Math.abs(d);
       now[k] += d * ease;
     }
-    if (moving > 0.0005 || changed) {
+    /* Closer than half a pixel is there. */
+    gliding = moving > now.r * 0.0004;
+    if (!gliding) Object.assign(now, aim);
+    if (moving > 0 || changed) {
       changed = false;
       setCamera();
       opts.onView();
@@ -333,27 +305,18 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
       gem.rotation.y = clock * 1.4;
     }
     gem.position.y = home.y + (0.5 + Math.sin(clock * 2) * 0.03) * look;
-    cars.forEach((c, i) => {
-      const { pts, run, long } = c.lane;
-      c.d = (c.d + dt * 0.22 * c.dir * look + long) % long;
-      if (run[c.k] > c.d) c.k = 0;
-      while (c.k < run.length - 2 && run[c.k + 1] < c.d) c.k++;
-      spot.lerpVectors(pts[c.k], pts[c.k + 1], (c.d - run[c.k]) / (run[c.k + 1] - run[c.k] || 1)).toArray(carPos, i * 3);
-    });
-    carGeo.getAttribute("position").needsUpdate = true;
-    if (tube && arc && runner) {
+    if (tube) {
       const grown = opts.still ? 1 : Math.min(1, (clock - tripBorn) / 0.8);
       const count = tube.geometry.index!.count;
       tube.geometry.setDrawRange(0, Math.floor((count * (1 - (1 - grown) ** 3)) / 36) * 36);
-      runner.position.copy(arc.getPoint(((clock - tripBorn) * 0.55) % 1));
-      runner.visible = grown >= 1 && !opts.still;
     }
     renderer.render(scene, camera);
-    if (!opts.still || moving > 0.0005) raf = requestAnimationFrame(draw);
+    if (!opts.still || gliding) raf = requestAnimationFrame(draw);
   };
   const wake = () => {
-    if (raf || !seen) return;
+    if (raf || !warm || !seen) return;
     last = performance.now();
+    gliding = true;
     raf = requestAnimationFrame(draw);
   };
   const onShow = () => wake();
@@ -361,7 +324,16 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
 
   const ray = new T.Raycaster();
   const top = new T.Plane(new T.Vector3(0, 1, 0), -SLAB);
+  const ready = renderer
+    .compileAsync(scene, camera)
+    .catch(() => undefined)
+    .then(() => {
+      warm = true;
+      wake();
+    });
   return {
+    /** Settles once the first picture can be drawn without holding up the page. */
+    ready,
     resize(w: number, h: number) {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
@@ -425,25 +397,24 @@ export function createMapScene(canvas: HTMLCanvasElement, data: MapData, marks: 
       for (const p of tripParts) p.dispose();
       tripParts = [];
       trip.clear();
-      tube = runner = arc = null;
+      tube = null;
       if (to) {
         const { u, v } = inside(to);
         const end = at(u, v);
         const far = home.distanceTo(end);
         const big = Math.max(1, (far / 4) ** 0.72);
-        arc = new T.QuadraticBezierCurve3(home.clone(), home.clone().lerp(end, 0.5).setY(0.35 + far * 0.34), end);
+        const arc = new T.QuadraticBezierCurve3(home.clone(), home.clone().lerp(end, 0.5).setY(0.35 + far * 0.34), end);
         const keep = <O extends { dispose(): void }>(o: O): O => (tripParts.push(o), o);
         const m = keep(new T.MeshBasicMaterial({ color, fog: false }));
         tube = new T.Mesh(keep(new T.TubeGeometry(arc, 60, 0.014 * big, 6)), m);
-        runner = new T.Mesh(keep(new T.SphereGeometry(0.034, 12, 10)), keep(new T.MeshBasicMaterial({ color: 0xffffff, fog: false })));
         const pin = new T.Mesh(keep(new T.ConeGeometry(0.06, 0.18, 20).rotateX(Math.PI).translate(0, 0.09, 0)), m);
         const ball = new T.Mesh(keep(new T.SphereGeometry(0.062, 20, 14).translate(0, 0.2, 0)), m);
-        const eye = new T.Mesh(keep(new T.SphereGeometry(0.03, 14, 10).translate(0, 0.22, 0.045)), runner.material);
+        const eye = new T.Mesh(keep(new T.SphereGeometry(0.03, 14, 10).translate(0, 0.22, 0.045)), keep(new T.MeshBasicMaterial({ color: 0xffffff, fog: false })));
         pin.position.copy(end);
         ball.position.copy(end);
         eye.position.copy(end);
-        for (const o of [runner, pin, ball, eye]) o.scale.setScalar(big);
-        trip.add(tube, runner, pin, ball, eye);
+        for (const o of [pin, ball, eye]) o.scale.setScalar(big);
+        trip.add(tube, pin, ball, eye);
         tripBorn = clock;
         /* Both ends in frame. */
         Object.assign(aim, { x: (home.x + end.x) / 2, z: (home.z + end.z) / 2, r: Math.max(5, Math.min(FAR, far * 1.9 + 2.6)) });

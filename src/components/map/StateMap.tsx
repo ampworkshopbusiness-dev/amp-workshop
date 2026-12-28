@@ -97,6 +97,8 @@ export function StateMap({
       if (labels.current.get(key) === el) labels.current.delete(key);
     };
   };
+  /** How big each name is, measured once: asking again after every move made the browser restyle the page for each name. */
+  const sizes = useRef(new Map<string, [number, number]>());
   const live = useRef<Live | null>(null);
   const mod = useRef<Mod | null>(null);
   const [marks, setMarks] = useState<Mark[]>([]);
@@ -160,6 +162,7 @@ export function StateMap({
     if (!box) return;
     const [w, h] = [box.clientWidth, box.clientHeight];
     const taken: [number, number, number, number][] = [];
+    for (const [key, el] of labels.current) if (!sizes.current.has(key)) sizes.current.set(key, [el.offsetWidth, el.offsetHeight]);
     const mile = scale(w);
     /* No name is written across the skyline. */
     const city = onScreen(PLAY_SPOTS[0].at);
@@ -181,12 +184,11 @@ export function StateMap({
       const p = { lat: Number(m.lat), lon: Number(m.lon) };
       const spot = onScreen(p, Number(m.lift) || 0);
       if (!spot) {
-        el.hidden = true;
+        el.toggleAttribute("data-off", true);
         continue;
       }
-      el.hidden = false;
       const [x, y] = [spot[0] * w, spot[1] * h];
-      const [ew, eh] = [el.offsetWidth, el.offsetHeight];
+      const [ew, eh] = sizes.current.get(key) ?? [0, 0];
       const play = m.kind === "play";
       const mid = m.kind === "town" ? 8 : play ? 22 + (Number(m.drop) || 0) * mile : 0;
       const at: [number, number, number, number] = [x - ew / 2 - 3, y - eh / 2 + mid - 2, x + ew / 2 + 3, y + eh / 2 + mid + 2];
@@ -197,8 +199,9 @@ export function StateMap({
       /* A ride keeps its whole name inside the frame. */
       const left = play ? Math.min(w - ew - 6, Math.max(6, x - ew * Number(m.lean))) : x - ew / 2;
       if (play) [at[0], at[2]] = [left - 3, left + ew + 3];
-      el.style.transform = `translate(${left}px, ${y - eh / 2 + mid}px)`;
-      el.toggleAttribute("data-off", hit);
+      /* A name nobody can see waits where it is. */
+      if (!hit) el.style.transform = `translate(${left.toFixed(1)}px, ${(y - eh / 2 + mid).toFixed(1)}px)`;
+      if (hit !== el.hasAttribute("data-off")) el.toggleAttribute("data-off", hit);
       if (!hit) taken.push(at);
     }
   }, [onScreen, scale]);
@@ -214,6 +217,7 @@ export function StateMap({
     if (!cv || !box) return;
     let gone = false;
     let started = false;
+    const inView = { now: false };
     let size: ResizeObserver | null = null;
     const start = async () => {
       const [m, data] = await Promise.all([
@@ -226,6 +230,7 @@ export function StateMap({
       if (hasWebGL()) {
         try {
           live.current = m.createMapScene(cv, data, { base, curb, radiusMiles, curbMiles }, { small, still: prefersStill(), onView: layout });
+          live.current.see(inView.now);
         } catch {
           live.current = null;
         }
@@ -246,24 +251,36 @@ export function StateMap({
         ].sort((a, b) => a.rank - b.rank),
       );
       size = new ResizeObserver(() => {
+        sizes.current.clear();
         live.current?.resize(box.clientWidth, box.clientHeight);
         layout();
       });
       size.observe(box);
+      /* The site's own typeface can arrive after the names were measured. */
+      void document.fonts?.ready.then(() => {
+        sizes.current.clear();
+        layout();
+      });
+      await live.current?.ready;
+      if (gone) return;
       setReady(live.current ? "3d" : "flat");
       if (probeNow.current) live.current?.trip(probeNow.current, tone);
     };
     const watch = new IntersectionObserver(
       ([e]) => {
-        live.current?.see(e.isIntersecting);
         if (!e.isIntersecting || started) return;
         started = true;
-        /* If the map cannot load, the ZIP box beside it still answers. */
-        void start().catch(() => {});
+        /* After the page itself has settled. If the map cannot load, the ZIP box beside it still answers. */
+        const go = () => void (gone || start().catch(() => {}));
+        if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 1500 });
+        else window.setTimeout(go, 200);
       },
       { rootMargin: "300px" },
     );
     watch.observe(box);
+    /* Loaded a little early, but drawn only while some of it is on screen. */
+    const eyes = new IntersectionObserver(([e]) => live.current?.see((inView.now = e.isIntersecting)));
+    eyes.observe(box);
 
     /* Drag to move, one finger sideways on a phone so the page still scrolls. */
     let from: { x: number; y: number; far: number } | null = null;
@@ -317,6 +334,7 @@ export function StateMap({
     return () => {
       gone = true;
       watch.disconnect();
+      eyes.disconnect();
       size?.disconnect();
       cv.removeEventListener("pointerdown", down);
       cv.removeEventListener("pointermove", hover);
@@ -337,7 +355,11 @@ export function StateMap({
   useEffect(() => {
     live.current?.trip(probe, tone);
   }, [probe, tone]);
-  useEffect(layout, [layout, marks, probe, tag]);
+  useEffect(() => {
+    /* The price on the pin changes its width. */
+    sizes.current.delete("probe");
+    layout();
+  }, [layout, marks, probe, tag]);
 
   const all = useMemo(() => {
     const own: (Mark & { cls: string; lift: number })[] = [{ key: "base", text: base.name, at: base, rank: 0, kind: "town", cls: "is-base", lift: 0.68 }];
