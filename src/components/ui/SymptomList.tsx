@@ -72,16 +72,16 @@ function worstCause(s: Symptom): Cause | null {
 }
 
 /** Where each area sits on the bike, and the camera position that shows it. */
-export const SPOTS: Record<string, { at: [number, number, number]; view: Shot }> = {
+export const SPOTS: Record<string, { at: [number, number, number]; view: Shot; wheel?: true }> = {
   battery: { at: [0.1, 0.68, 0.1], view: { at: [0.06, 0.74, 0], yaw: 0.55, pitch: 0.26, zoom: 0.62 } },
   motor: { at: [0.02, 0.4, 0.13], view: { at: [-0.06, 0.4, 0.05], yaw: 0.42, pitch: 0.1, zoom: 0.55 } },
   electrical: { at: [-0.2, 0.62, 0.1], view: { at: [-0.15, 0.6, 0], yaw: 0.35, pitch: 0.2, zoom: 0.6 } },
   controller: { at: [-0.14, 0.9, 0.05], view: { at: [-0.09, 0.78, 0], yaw: 0.5, pitch: 0.42, zoom: 0.55 } },
   display: { at: [0.36, 1.1, 0], view: { at: [0.34, 1.02, 0], yaw: -0.7, pitch: 0.5, zoom: 0.5 } },
   suspension: { at: [0.43, 0.84, 0.1], view: { at: [0.42, 0.62, 0], yaw: 0.85, pitch: 0.12, zoom: 0.7 } },
-  brakes: { at: [0.61, 0.33, 0.08], view: { at: [0.58, 0.35, 0], yaw: 0.7, pitch: 0.1, zoom: 0.55 } },
-  wheels: { at: [0.9, 0.55, 0.06], view: { at: [0.62, 0.36, 0], yaw: 0.75, pitch: 0.08, zoom: 0.62 } },
-  drivetrain: { at: [-0.5, 0.3, 0.1], view: { at: [-0.4, 0.36, 0], yaw: 0.3, pitch: 0.1, zoom: 0.6 } },
+  brakes: { at: [0.61, 0.33, 0.08], wheel: true, view: { at: [0.58, 0.35, 0], yaw: 0.7, pitch: 0.1, zoom: 0.55 } },
+  wheels: { at: [0.9, 0.55, 0.06], wheel: true, view: { at: [0.62, 0.36, 0], yaw: 0.75, pitch: 0.08, zoom: 0.62 } },
+  drivetrain: { at: [-0.5, 0.3, 0.1], wheel: true, view: { at: [-0.4, 0.36, 0], yaw: 0.3, pitch: 0.1, zoom: 0.6 } },
 };
 
 /** Every area with its guides, worst first. */
@@ -104,6 +104,7 @@ export function BikeSpots({ area, onPick }: { area: string | null; onPick: (id: 
       aria-hidden="true"
       className="symp-spot"
       data-at={SPOTS[cat.id]?.at.join(",")}
+      data-wheel={SPOTS[cat.id]?.wheel}
       data-left={(SPOTS[cat.id]?.at[0] ?? 0) < -0.05 || undefined}
       data-on={cat.id === area || undefined}
       onClick={() => onPick(cat.id === area ? null : cat.id)}
