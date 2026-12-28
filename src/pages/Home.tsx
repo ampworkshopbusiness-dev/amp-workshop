@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { categories, site } from "../data";
 import { copy } from "../data/copy";
@@ -163,9 +163,20 @@ export function Home() {
 const HUES = ["blue", "violet", "pink", "green"];
 const hue = (name: string) => ({ "--hue": `var(--n-${name})` }) as CSSProperties;
 
-/** Turned toward an area without closing in, so the bike stays clear of the words and every number stays in reach. */
-const LOOKS = Object.fromEntries(Object.entries(SPOTS).map(([id, { view }]) => [id, { ...HOME, yaw: view.yaw, pitch: view.pitch }]));
-const lookAt = (area: string | null) => (area ? LOOKS[area] : null);
+/** A step closer while the box is open. An area only turns the bike from there, so it stays clear of the words and every number stays in reach. */
+const CLOSER = { ...HOME, zoom: 0.8 };
+const LOOKS = Object.fromEntries(Object.entries(SPOTS).map(([id, { view }]) => [id, { ...CLOSER, yaw: view.yaw, pitch: view.pitch }]));
+
+/** Something that folds away and back. What it held stays inside until it has closed. */
+function Fold({ open, children }: { open: boolean; children: ReactNode }) {
+  const kept = useRef(children);
+  if (open) kept.current = children;
+  return (
+    <div className="home-fold" data-open={open || undefined} inert={!open}>
+      <div>{kept.current}</div>
+    </div>
+  );
+}
 
 /** The bike, the headline, and a box that starts guessing while you type. */
 function Hero() {
@@ -193,6 +204,34 @@ function Hero() {
   const [picked, setPicked] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const answers = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLInputElement>(null);
+  const start = () => {
+    if (asking) return;
+    setAsking(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const leave = () => {
+    pick(null);
+    setAsking(false);
+    box.current?.blur();
+  };
+  /* The rest of the page steps aside, footer included. The numbers stay up long enough to fade. */
+  const [numbers, setNumbers] = useState(false);
+  useEffect(() => {
+    if (!asking) {
+      const id = window.setTimeout(() => setNumbers(false), 300);
+      return () => window.clearTimeout(id);
+    }
+    setNumbers(true);
+    document.documentElement.dataset.asking = "1";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && leave();
+    window.addEventListener("keydown", onKey);
+    return () => {
+      delete document.documentElement.dataset.asking;
+      window.removeEventListener("keydown", onKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asking]);
   const area = asking ? (picked ?? guesses[0]?.symptom.categoryId ?? null) : null;
   const rows = picked
     ? (areaGroups.find((g) => g.cat.id === picked)?.guides ?? []).map(({ s }) => ({ s, cause: undefined, note: undefined }))
@@ -209,25 +248,30 @@ function Hero() {
   const ask = picked && rows[0] ? `/diagnose?s=${shown || rows[0].s.id}` : !shop && !read?.danger && guesses[0] ? `/diagnose?s=${guesses[0].symptom.id}` : text.trim() ? `/diagnose?q=${encodeURIComponent(text.trim())}` : "/diagnose";
   return (
     <section className="home-hero" data-asking={asking ? (rows.length ? "answers" : "open") : undefined}>
-      <div className="home-stage">{bike ? <EMoto3D room scrollsPast quality={prefs.quality} choices={choices} label={asking ? copy.library.bikeLabel : copy.labs.build.panel.rigLabel} view={lookAt(area)}>{asking ? <BikeSpots area={area} onPick={pick} /> : null}</EMoto3D> : null}</div>
+      <div className="home-stage">{bike ? <EMoto3D room scrollsPast quality={prefs.quality} choices={choices} label={asking ? copy.library.bikeLabel : copy.labs.build.panel.rigLabel} view={area ? LOOKS[area] : asking ? CLOSER : null}>{numbers ? <BikeSpots area={area} onPick={pick} /> : null}</EMoto3D> : null}</div>
       <div className="home-words">
-        <h1>{c.hero.title}</h1>
-        <p className="home-lede">
-          {c.hero.ledeBefore} {s.radiusMiles} {c.ledeMiddle} {s.from}
-          {c.hero.ledeAfter}
-        </p>
+        <Fold open={!asking}>
+          <h1>{c.hero.title}</h1>
+          <p className="home-lede">
+            {c.hero.ledeBefore} {s.radiusMiles} {c.ledeMiddle} {s.from}
+            {c.hero.ledeAfter}
+          </p>
+        </Fold>
         <div className="home-ask neon">
           <div className="home-ask-top">
             <label htmlFor="home-symptom">{c.hero.ask}</label>
             {asking ? (
-              <button type="button" onClick={() => { pick(null); setAsking(false); }}>
+              <button type="button" onClick={leave}>
                 {c.hero.close}
               </button>
             ) : null}
           </div>
-          {asking ? <p className="home-tip">{c.hero.tip}</p> : null}
-          <input id="home-symptom" className="field" type="text" value={text} autoComplete="off" placeholder={c.signPlaceholder} onFocus={() => setAsking(true)} onChange={(e) => { setText(e.target.value); setPicked(null); setOpenId(null); }} onKeyDown={(e) => { if (e.key === "Enter") navigate(ask); }} />
-          {asking ? (
+          <Fold open={asking}>
+            <p className="home-tip">{c.hero.tip}</p>
+          </Fold>
+          {/* The first tap on a phone opens the bike with its numbers. The keyboard waits for a second one, or it would cover them. */}
+          <input ref={box} onMouseDown={(e) => { if (!asking && window.matchMedia("(pointer: coarse)").matches) (e.preventDefault(), start()); }} id="home-symptom" className="field" type="text" value={text} autoComplete="off" placeholder={c.signPlaceholder} onFocus={start} onChange={(e) => { setText(e.target.value); setPicked(null); setOpenId(null); }} onKeyDown={(e) => { if (e.key === "Enter") navigate(ask); }} />
+          <Fold open={asking}>
             <div className="symp-areas" role="group" aria-label={copy.library.areasLabel}>
               {areaGroups.map(({ cat }, n) => (
                 <button key={cat.id} type="button" aria-pressed={cat.id === area} onClick={() => pick(cat.id === picked ? null : cat.id)}>
@@ -235,7 +279,7 @@ function Hero() {
                 </button>
               ))}
             </div>
-          ) : null}
+          </Fold>
           {read?.urgent ? <p className="home-urgent">{read.danger ? `${copy.diagnose.danger[read.danger].title}. ${copy.diagnose.danger[read.danger].body}` : copy.diagnose.guess.urgentTitle}</p> : null}
           {shop ? (
             <p className="home-shop">
@@ -243,21 +287,24 @@ function Hero() {
             </p>
           ) : null}
           <div className="home-answers" ref={answers} aria-live="polite">
-            {rows.length ? (
-              rows.map((r) => <SymptomItem key={r.s.id} s={r.s} cause={r.cause} note={r.note} open={shown === r.s.id} onToggle={() => setOpenId(shown === r.s.id ? "" : r.s.id)} />)
-            ) : text.trim().length > 3 && !shop && !read?.urgent ? (
+            <Fold open={rows.length > 0}>
+              {rows.map((r) => <SymptomItem key={r.s.id} s={r.s} cause={r.cause} note={r.note} open={shown === r.s.id} onToggle={() => setOpenId(shown === r.s.id ? "" : r.s.id)} />)}
+            </Fold>
+            {!rows.length && text.trim().length > 3 && !shop && !read?.urgent ? (
               <p>{c.emptySuspects}</p>
             ) : null}
           </div>
         </div>
-        <div className="home-cta">
-          <Link to={ask} className="btn btn-primary">
-            {c.hero.diagnose}
-          </Link>
-          <Link to="/service" className="btn btn-ghost">
-            {c.hero.book}
-          </Link>
-        </div>
+        <Fold open={!asking}>
+          <div className="home-cta">
+            <Link to={ask} className="btn btn-primary">
+              {c.hero.diagnose}
+            </Link>
+            <Link to="/service" className="btn btn-ghost">
+              {c.hero.book}
+            </Link>
+          </div>
+        </Fold>
       </div>
     </section>
   );

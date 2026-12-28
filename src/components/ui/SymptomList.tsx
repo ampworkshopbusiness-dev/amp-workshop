@@ -106,6 +106,7 @@ export function BikeSpots({ area, onPick }: { area: string | null; onPick: (id: 
       data-at={SPOTS[cat.id]?.at.join(",")}
       data-wheel={SPOTS[cat.id]?.wheel}
       data-left={(SPOTS[cat.id]?.at[0] ?? 0) < -0.05 || undefined}
+      data-flip={cat.id === "wheels" || undefined}
       data-on={cat.id === area || undefined}
       onClick={() => onPick(cat.id === area ? null : cat.id)}
     >

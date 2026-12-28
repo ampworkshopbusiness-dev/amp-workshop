@@ -17,7 +17,7 @@ const BLOCKS =
   ".fx-route > section, .fx-route > article, .fx-route > .page > section, .fx-route > .page > article, .fx-route > .page > header, .fx-route > .page-narrow > section";
 
 /** Elements that own sticky or 3D controls are left alone so their layout is untouched. */
-const SKIP_INSIDE = ".lab-plate, .bikelab, .dx-pack, .throttle-sticker, .ride-shell";
+const SKIP_INSIDE = ".lab-plate, .bikelab, .throttle-sticker, .ride-shell";
 
 export function useScrollFade(key: string): void {
   useEffect(() => {

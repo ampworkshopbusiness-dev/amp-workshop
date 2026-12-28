@@ -243,6 +243,70 @@ export function ErrorCodes() {
       <section className="card-plain stack stack-3" style={{ marginBottom: 22 }}>
         <h2 className="t-h2">{copy.codes.beforeTitle}</h2>
         <p className="t-body">{copy.codes.beforeBody}</p>
+        {/*
+          The search reads as unforgiving because it is one substring test: a term that
+          misses has to be seen, counted and thrown away without reaching for a
+          browser-specific control. Nothing here changes what matches — the term is echoed
+          from `q`, the two figures are derived from the filtered arrays.
+
+          The count line is in the tree from the first render rather than only once a term
+          exists: a live region created in the same commit as its own text is a region no
+          screen reader reliably announces, which is the whole point of the line. `/library`
+          already ships it this way.
+        */}
+        <div
+          className="disc-search"
+          role="search"
+          aria-label={copy.codes.searchLabel}
+        >
+          <label className="t-kicker" htmlFor="code-search" style={{ "--tone": "var(--violet)" } as CSSProperties}>
+            {copy.codes.searchLabel}
+          </label>
+          <input
+            id="code-search"
+            ref={searchRef}
+            className="field"
+            type="search"
+            value={q}
+            /* A filter, not a form: there is nothing for the keyboard's action key to send,
+               and `search` is the label that matches what typing here already does. */
+            enterKeyHint="search"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && q) {
+                e.preventDefault();
+                clearTerm();
+              }
+            }}
+            placeholder={copy.codes.searchPlaceholder}
+            aria-describedby="code-search-state"
+            style={{ maxWidth: 460 }}
+          />
+          <div className="disc-term" id="code-search-state" aria-live="polite">
+            {needle && (
+              <span className="disc-term-chip" style={{ "--tone": "var(--violet)" } as CSSProperties}>
+                <span aria-hidden>“</span>
+                {q}
+                <span aria-hidden>”</span>
+              </span>
+            )}
+            <span className="disc-term-count">
+              {classes.length} {copy.codes.matchMiddle} {codeHits} {copy.codes.matchAfter}
+            </span>
+            {needle && (
+              <button type="button" className="disc-clear" onClick={clearTerm}>
+                <span className="disc-clear-x" aria-hidden>
+                  ×
+                </span>
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+        {/* The matches are listed below, so these step aside while a term is typed. */}
+        <div className="stack stack-3" hidden={!!needle}>
         <FaultScene animation="error-code" label={copy.codes.sceneLabel} />
         <div className="situation-grid">
           {copy.codes.situations.map((c, i) => (
@@ -260,73 +324,11 @@ export function ErrorCodes() {
             </div>
           ))}
         </div>
+        </div>
       </section>
 
-      {/*
-        The search reads as unforgiving because it is one substring test: a term that
-        misses has to be seen, counted and thrown away without reaching for a
-        browser-specific control. Nothing here changes what matches — the term is echoed
-        from `q`, the two figures are derived from the filtered arrays.
-
-        The count line is in the tree from the first render rather than only once a term
-        exists: a live region created in the same commit as its own text is a region no
-        screen reader reliably announces, which is the whole point of the line. `/library`
-        already ships it this way.
-      */}
-      <div
-        className="disc-search"
-        role="search"
-        aria-label={copy.codes.searchLabel}
-        style={{ marginBottom: 20 }}
-      >
-        <label className="t-kicker" htmlFor="code-search" style={{ "--tone": "var(--violet)" } as CSSProperties}>
-          {copy.codes.searchLabel}
-        </label>
-        <input
-          id="code-search"
-          ref={searchRef}
-          className="field"
-          type="search"
-          value={q}
-          /* A filter, not a form: there is nothing for the keyboard's action key to send,
-             and `search` is the label that matches what typing here already does. */
-          enterKeyHint="search"
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && q) {
-              e.preventDefault();
-              clearTerm();
-            }
-          }}
-          placeholder={copy.codes.searchPlaceholder}
-          aria-describedby="code-search-state"
-          style={{ maxWidth: 460 }}
-        />
-        <div className="disc-term" id="code-search-state" aria-live="polite">
-          {needle && (
-            <span className="disc-term-chip" style={{ "--tone": "var(--violet)" } as CSSProperties}>
-              <span aria-hidden>“</span>
-              {q}
-              <span aria-hidden>”</span>
-            </span>
-          )}
-          <span className="disc-term-count">
-            {classes.length} {copy.codes.matchMiddle} {codeHits} {copy.codes.matchAfter}
-          </span>
-          {needle && (
-            <button type="button" className="disc-clear" onClick={clearTerm}>
-              <span className="disc-clear-x" aria-hidden>
-                ×
-              </span>
-              Clear
-            </button>
-          )}
-        </div>
-      </div>
-
-      <section className="stack stack-4" style={{ marginBottom: 34 }}>
+      {/* A code that names no mechanism goes straight to its own row. */}
+      <section className="stack stack-4" style={{ marginBottom: 34 }} hidden={!classes.length && codeHits > 0}>
         <h2 className="t-h2" style={{ color: "var(--violet)" }}>
           {copy.codes.mechTitle}
         </h2>
