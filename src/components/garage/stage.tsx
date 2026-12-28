@@ -15,7 +15,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
   const [props, setProps] = useState<StageProps | null>(null);
   return (
     <Stage.Provider value={setProps}>
-      <div className="gar-stage">{props ? <EMoto3D {...props} room quality={prefs.quality} /> : null}</div>
+      <div className="gar-stage">{props ? <EMoto3D {...props} room film quality={prefs.quality} /> : null}</div>
       {children}
     </Stage.Provider>
   );

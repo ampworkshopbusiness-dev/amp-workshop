@@ -25,14 +25,15 @@
  * motion gets a single static frame. If WebGL is unavailable the component draws
  * a flat 2D silhouette instead of failing.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "../../styles/emoto.css";
 import { COSMETIC_KEYS } from "../../data/cosmetics";
 import { spotOf, type BikeSpot } from "./bikeSpots";
 import type { BuildChoices } from "../../lib/buildModel";
 import { copy } from "../../data/copy";
 import { stepShock, suspensionFeel, type Shock, type SuspensionFeel } from "../../ride/rideModel";
-import { fx } from "../../lib/fx";
+import { captureFx, fx } from "../../lib/fx";
+import { TAKE_MAX, canSaveClips, download, startClip, type ClipSaver } from "../../ride/clipSaver";
 import { addStudio } from "./glbParts";
 import { buildBikeModel, resolveBikeParts, type BikeMatFactory, type BuiltBike } from "./emotoBuild";
 import { TUNE_STOCK } from "../../data/tunes";
@@ -93,6 +94,8 @@ export interface EMoto3DProps {
   /** Stand the bike in the 3D garage instead of on a plain backdrop. */
   room?: boolean;
   /** The viewer sits in a scrolling page: the wheel moves the page, not the zoom. */
+  /** Offer a button that films the bike. */
+  film?: boolean;
   scrollsPast?: boolean;
   /** A camera position to hold. Wins over `highlight`. */
   view?: Shot | null;
@@ -195,6 +198,8 @@ interface Handle {
   /** Push the bike down once and let it spring back. */
   press(): void;
   paint(): void;
+  /** Starts a video of the bike, or ends it. `tell` hears each second, then how it went. */
+  film(tell: (at: number | "saved" | "failed") => void): void;
 }
 
 function mount(
@@ -438,6 +443,65 @@ function mount(
   };
   stage.style.setProperty("--wind-dir", String(windDir));
 
+  /* A video of the bike: its own wider shot, so the whole bike fits whatever the panels cover. */
+  let take: ClipSaver | null = null;
+  let tellTake: (at: number | "saved" | "failed") => void = () => {};
+  let taken = 0;
+  let filmedAt = 0;
+  let filmRaf = 0;
+  const endFilm = () => {
+    const done = take;
+    take = null;
+    cancelAnimationFrame(filmRaf);
+    done?.finish().then(
+      (blob) => {
+        const { url } = download(blob, "garage");
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        tellTake("saved");
+      },
+      () => tellTake("failed"),
+    );
+  };
+  const filmShot = () => {
+    const now = performance.now();
+    if (!take || now - filmedAt < 14) return;
+    taken += Math.min(0.5, (now - filmedAt) / 1000);
+    filmedAt = now;
+    const { fov, view } = camera;
+    /* `fit` stood the camera back to clear the panels. Undo that, then leave room for the bike in the shape of the video. */
+    const upright = innerHeight > innerWidth;
+    const cut = Math.max(1, (canvas.height / canvas.width) * (upright ? 9 / 16 : 16 / 9));
+    camera.fov = (Math.atan((Math.tan((fov * Math.PI) / 360) * (upright ? 2.4 : 1) * cut) / fit) * 360) / Math.PI;
+    if (view) view.enabled = false;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    take.draw();
+    camera.fov = fov;
+    if (view) view.enabled = true;
+    camera.updateProjectionMatrix();
+    tellTake(Math.min(TAKE_MAX, Math.floor(taken)));
+    if (taken >= TAKE_MAX) endFilm();
+  };
+  const film: Handle["film"] = (tell) => {
+    if (take) return endFilm();
+    tellTake = tell;
+    try {
+      take = startClip(canvas, captureFx(), null, copy.labs.ride.replay.brand);
+    } catch {
+      return tell("failed");
+    }
+    taken = 0;
+    filmedAt = performance.now();
+    tell(0);
+    /* A bike that is standing still is only painted when something changes: a video needs every picture. */
+    const roll = () => {
+      if (!take) return;
+      filmRaf = requestAnimationFrame(roll);
+      if (!raf && !document.hidden) paint();
+    };
+    roll();
+  };
+
   const paint = () => {
     for (const b of [built, coming?.built]) {
       if (b) b.rearWheel.rotation.z = b.frontWheel.rotation.z = wheelAngle;
@@ -447,6 +511,7 @@ function mount(
     garageRoom?.look(camera.position);
     applyWindDir();
     pinSpots();
+    filmShot();
     renderer.render(scene, camera);
   };
 
@@ -1034,10 +1099,12 @@ function mount(
       paint();
     },
     paint,
+    film,
   };
 
   return () => {
     dead = true;
+    endFilm();
     window.clearTimeout(timer);
     stop();
     garage.dispose();
@@ -1108,6 +1175,7 @@ export function EMoto3D({
   job,
   room = false,
   scrollsPast = false,
+  film = false,
   view = null,
   children,
 }: EMoto3DProps) {
@@ -1277,6 +1345,21 @@ export function EMoto3D({
   const windOn = pct > 2;
   const lit = hovered ?? highlight;
 
+  const words = copy.labs.ride.take;
+  const [taping, setTaping] = useState<number | null>(null);
+  const [tapeNote, setTapeNote] = useState("");
+  const canFilm = useMemo(() => film && canSaveClips(), [film]);
+  useEffect(() => {
+    if (!tapeNote) return;
+    const t = window.setTimeout(() => setTapeNote(""), 4000);
+    return () => window.clearTimeout(t);
+  }, [tapeNote]);
+  const toggleFilm = () =>
+    handleRef.current?.film((at) => {
+      setTaping(typeof at === "number" ? at : null);
+      setTapeNote(at === "saved" ? words.saved : at === "failed" ? words.failed : "");
+    });
+
   return (
     <div className={`emoto3d${compact ? " emoto3d--compact" : ""}${className ? ` ${className}` : ""}`}>
       <div
@@ -1327,6 +1410,15 @@ export function EMoto3D({
             </span>
           </>
         )}
+        {canFilm && !fallback && load === "ready" ? (
+          <div className="emoto3d-film">
+            <button type="button" aria-label={taping === null ? words.start : words.stop} title={taping === null ? words.start : words.stop} aria-pressed={taping !== null} onClick={toggleFilm}>
+              <i aria-hidden="true" />
+              <span>{taping === null ? words.short : `0:${String(Math.min(59, taping)).padStart(2, "0")}`}</span>
+            </button>
+            <p role="status">{tapeNote}</p>
+          </div>
+        ) : null}
         {!fallback && !compact ? (
           <div className="emoto3d-ctrls" role="group" aria-label="3D view controls">
             <button type="button" className="emoto3d-ctrl" aria-label="Zoom out" title="Zoom out" onClick={() => handleRef.current?.zoomBy(1.12)}>−</button>

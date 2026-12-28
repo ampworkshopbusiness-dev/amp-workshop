@@ -30,6 +30,13 @@ html.in-garage body > :not(#root), html.in-garage .city3d, html.in-garage .awsh-
 .gar-stage .emoto3d-canvas { touch-action: none; }
 .gar-stage .emoto3d-status { display: none; }
 .gar-stage .emoto3d-credit { position: absolute; left: 450px; right: 250px; bottom: 6px; z-index: 2; margin: 0; text-align: center; font-size: 11px; line-height: 1.35; color: #8c9aae; }
+.emoto3d-film { position: absolute; left: 456px; bottom: 44px; z-index: 5; display: flex; align-items: center; gap: 12px; }
+.emoto3d-film button { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 16px 0 13px; border: 0; border-radius: 22px; background: var(--glass); color: #eaf1fb; font: inherit; font-size: calc(14px * var(--text-scale, 1)); font-weight: 650; font-variant-numeric: tabular-nums; cursor: pointer; }
+.emoto3d-film button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.emoto3d-film i { width: 14px; height: 14px; border-radius: 50%; background: #ff5a5f; }
+.emoto3d-film button[aria-pressed="true"] { background: #c9353a; color: #fff; }
+.emoto3d-film button[aria-pressed="true"] i { border-radius: 3px; background: #fff; }
+.emoto3d-film p { margin: 0; color: #dbe4ef; font-size: calc(14px * var(--text-scale, 1)); }
 .gar-stage .emoto3d-ctrls { right: 24px; bottom: 24px; }
 .gar-stage .emoto3d-ctrl { border: 0; background: var(--glass); }
 .gar-stage .emoto3d-swap { left: 460px; top: 88px; }
@@ -111,6 +118,10 @@ html.in-garage body > :not(#root), html.in-garage .city3d, html.in-garage .awsh-
   .gar-stage::after { inset: auto 0 0; width: auto; height: 96px; background: linear-gradient(transparent, #070b13e6 60%); }
   .gar-stage .emoto3d-stage { --pad-l: 0; --pad-r: 34; --pad-t: 48; --pad-b: 64; }
   .gar-stage .emoto3d-ctrls { display: none; }
+  /* On a phone the word goes: the red dot says it, and the time shows while it runs. */
+  .emoto3d-film { left: 12px; top: 102px; bottom: auto; }
+  .emoto3d-film button { min-width: 44px; justify-content: center; padding: 0 14px; }
+  .emoto3d-film button[aria-pressed="false"] span { display: none; }
   .gar-stage .emoto3d-swap { left: 12px; top: 54px; padding: 8px 14px 11px; min-width: 150px; }
   .gar-stage .emoto3d-stage[data-swap]::after { inset: 52px 8px 66px; }
   .gar-stage .emoto3d-credit { position: fixed; inset: auto 0 0; padding: 3px 12px; background: #070b13; font-size: 10px; z-index: 7; }

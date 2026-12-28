@@ -134,7 +134,8 @@ export function useRouteIdentity(): RouteIdentity {
   const navType = useNavigationType();
   return useMemo(
     () => ({
-      pathKey: location.pathname,
+      /* The host serves /labs/ and links say /labs: one page, so it must not be rebuilt between them. */
+      pathKey: location.pathname.replace(/(.)\/+$/, "$1"),
       pop: navType === "POP",
       hash: location.hash.length > 1,
     }),
