@@ -150,8 +150,8 @@ import { F, GROUNDS, VIEWS, createPlayer, createReel, keepRecording, readRecordi
 import { finishChances, finishPay, markPay, MARKS } from "./mountain/rewards";
 import { isUpright, turnBack, turnPhone } from "./turnPhone";
 import { createSkidTrail } from "./skidTrail";
-import { TAKE_MAX, canSaveClips, download, startClip, type ClipSaver } from "./clipSaver";
-import { HOP, carPerch, climbs, lowCar, onPerch, perchAt, rockPerch, type Perch } from "./climb";
+import { TAKE_FPS, TAKE_MAX, canSaveClips, download, startClip, type ClipSaver } from "./clipSaver";
+import { HOP, carPerch, climbs, lowCar, onPerch, perchAt, rockPerch, wayOut, type Perch } from "./climb";
 import ReplayBar, { momentName, type MomentCard, type ReplayState } from "./ReplayBar";
 import { TIP_RISK, newOverlean, overleanAngle, stepOverlean } from "./overlean";
 import { PEG_DOWN, PEG_DRAG, PEG_RISK, TIRE_LIFT, drawnLean, newPeg, pegAngle, pegGap, pegSteer, stepPeg } from "./pegDrag";
@@ -3078,6 +3078,9 @@ function Ride({
             testPlace = { x, z, yaw, hintY };
             return true;
           },
+          lift: (angle: number) => {
+            wheeliePitch = angle;
+          },
           push: (mps: number) => {
             state.speedMps = mps;
             invuln = 0;
@@ -3147,7 +3150,9 @@ function Ride({
       };
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
-        if (!onTime(now, fpsLimitRef.current)) return;
+        /* A lower limit waits while a video is being made. */
+        const limit = fpsLimitRef.current;
+        if (!onTime(now, limit && (take || saver) ? Math.max(TAKE_FPS, limit) : limit)) return;
         try {
           frame(now);
         } catch (e) {
@@ -3944,7 +3949,8 @@ function Ride({
           const still = vert.y > -1.6 && vert.y < 2.5 ? world.smashParked?.(probeX, probeZ) : null;
           if (still) burst(still.x, still.y, still.z);
         }
-        if (easy) {
+        /* Nothing can crash the bike right now, so everything solid just holds it. */
+        if (easy || invuln > 0) {
           /** Anything the bike can't go through, tested where its front wheel would be. */
           const solid = (x: number, z: number): boolean => {
             const [px, pz] = [x + fx * 0.55, z + fz * 0.55];
@@ -3965,12 +3971,14 @@ function Ride({
               return true;
             });
           };
-          if (solid(next.x, next.z) && !solid(state.x, state.z)) {
+          if (solid(next.x, next.z)) {
             if (!solid(next.x, state.z)) next.z = state.z;
             else if (!solid(state.x, next.z)) next.x = state.x;
             else {
-              next.x = state.x;
-              next.z = state.z;
+              /* Turning on the spot can swing the front wheel into a wall: the bike is nudged back out, never let through. */
+              const spot = solid(state.x, state.z) ? wayOut(solid, state.x, state.z) : state;
+              next.x = (spot ?? state).x;
+              next.z = (spot ?? state).z;
               next.speedMps *= Math.max(0, 1 - dt * 5);
             }
             next.speedMps *= Math.max(0, 1 - dt * 0.8);
@@ -3981,7 +3989,7 @@ function Ride({
             damage.fling(geo, mat, prop, heading.set(fx, 0, fz), s, PROP_SPECS[prop.kind].drag);
             audio.crash(0.4, PROP_SPECS[prop.kind].what);
           }
-        } else if (invuln <= 0) {
+        } else {
           if (s > 1.2 && world.outOfBounds(probeX, probeZ)) {
             startCrash(s, input.steer, "boundary");
             draw();

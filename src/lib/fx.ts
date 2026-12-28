@@ -237,6 +237,17 @@ function ensureCtx(): AudioContext | null {
   return ctx;
 }
 
+/** The tap and tool sounds as a track for a video. Null when sound is off. */
+export function captureFx(): MediaStream | null {
+  if (!ctx || !master || !prefs.sound || !master.gain.value || ctx.state !== "running") return null;
+  const out = ctx.createMediaStreamDestination();
+  const level = ctx.createGain();
+  level.gain.value = 0.8 / master.gain.value;
+  master.connect(level).connect(out);
+  out.stream.getAudioTracks()[0]?.addEventListener("ended", () => level.disconnect());
+  return out.stream;
+}
+
 /** Safe to call on every gesture; the expensive part happens once. */
 export function unlock(): void {
   if (typeof window === "undefined") return;

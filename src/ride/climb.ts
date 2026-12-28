@@ -28,9 +28,8 @@ const LOW: Partial<Record<CarVariant, [number, number, number, number, number]>>
   police: [2.15, 0.9, 0.93, 1.42, 0.84],
   sports: [2.07, 0.94, 0.84, 1.17, 0.72],
 };
-/** Past this, 30 mph, a bike hits a car instead of climbing it. With the front wheel up, 45 mph. */
-const CLIMB = 13.4;
-const CLIMB_LIFTED = 20;
+/** Past this, 45 mph, a bike hits a car instead of climbing it, front wheel up or not. */
+const CLIMB = 20;
 /** A car is no ramp: the most upward speed a bike leaves one with, m/s. About half a meter of hop. */
 export const HOP = 3.2;
 /** The tallest rock a wheel rolls over, meters. */
@@ -48,6 +47,16 @@ export function carPerch(key: string, variant: string, c: { x: number; y: number
 export function rockPerch(x: number, y: number, z: number, r: number, tall: number): Perch | null {
   if (tall > ROCK || tall <= 0) return null;
   return { key: `r${x},${z}`, x, y, z, ax: 0, az: 0, long: r + 0.5, wide: r + 0.5, shape: [[0, tall]], vx: 0, vz: 0 };
+}
+
+/** The nearest clear spot to one that is inside something, or null when there is none within 3 m. */
+export function wayOut(solid: (x: number, z: number) => boolean, x: number, z: number): { x: number; z: number } | null {
+  for (let r = 0.08; r < 3; r *= 1.35)
+    for (let i = 0; i < 16; i++) {
+      const [a, b] = [x + r * Math.cos((i * Math.PI) / 8), z + r * Math.sin((i * Math.PI) / 8)];
+      if (!solid(a, b)) return { x: a, z: b };
+    }
+  return null;
 }
 
 const frame = (p: Perch, x: number, z: number) => {
@@ -68,14 +77,15 @@ export function perchAt(p: Perch, x: number, z: number): number | null {
   const [[s0, h0], [s1, h1]] = [p.shape[i - 1], p.shape[i]];
   return p.y + h0 + ((h1 - h0) * (along - s0)) / (s1 - s0);
 }
-/** Can the bike get up on it from here? From above always, along the ground only end on and not too fast. */
+/** Can the bike get up on it from here? From the air always. Along the ground only with the front wheel up, end on and not too fast. */
 export function climbs(p: Perch, b: { x: number; y: number; z: number; fx: number; fz: number; speed: number; lifted: boolean }): boolean {
   const top = perchAt(p, b.x, b.z);
-  if (top !== null && b.y > top - 0.35) return true;
+  if (top !== null && b.y > top - 0.35 && b.y > p.y + 0.4) return true;
+  if (!b.lifted) return false;
   const [dx, dz] = [p.x - b.x, p.z - b.z];
   if (dx * b.fx + dz * b.fz <= 0 || !onPerch(p, b.x, b.z, 2.2)) return false;
   const closing = b.speed - (p.vx * b.fx + p.vz * b.fz);
-  if (closing < 0.5 || closing > (b.lifted ? CLIMB_LIFTED : CLIMB)) return false;
+  if (closing < 0.5 || closing > CLIMB) return false;
   /* How far to the side of the middle it would meet it. */
   if (!p.ax && !p.az) return Math.abs(dx * b.fz - dz * b.fx) < p.wide * 0.8;
   return Math.abs(p.ax * b.fx + p.az * b.fz) > 0.85 && Math.abs(frame(p, b.x, b.z).across) < p.wide * 0.9 && Math.abs(frame(p, b.x, b.z).along) > p.long - 1;

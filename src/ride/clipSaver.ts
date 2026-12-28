@@ -1,9 +1,10 @@
 /** Turns a playing replay into a video file, on the rider's own device. Nothing is uploaded. */
-const TYPES = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4;codecs=avc1.42E01F", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+/** H.264 first, which every phone and app plays, at the level full HD at 60 pictures a second needs. */
+const TYPES = ["video/mp4;codecs=avc1.64002A,mp4a.40.2", "video/mp4;codecs=avc1.42E02A,mp4a.40.2", "video/mp4;codecs=avc1.64002A,opus", "video/mp4;codecs=avc1.64002A", "video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4;codecs=avc1.42E01F", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
 /** A video by the clock can be this long, seconds. */
 export const TAKE_MAX = 60;
-/** Longest side of the video. */
-const SIDE = 1280;
+/** Pictures a second. A device that draws fewer than this records what it drew. */
+export const TAKE_FPS = 60;
 
 export const canSaveClips = (): boolean =>
   typeof MediaRecorder !== "undefined" && typeof HTMLCanvasElement.prototype.captureStream === "function" && TYPES.some((t) => MediaRecorder.isTypeSupported(t));
@@ -30,32 +31,32 @@ export function download(blob: Blob, kind: string): { url: string; name: string 
   return file;
 }
 
-/** `title` null: a reel. Upright, 9 by 16, cut from the middle of the picture, with only a small name on it. */
+/** `title` null: a clean recording, with only a small name on it. */
 export function startClip(source: HTMLCanvasElement, sound: MediaStream | null, title: string | null, brand: string): ClipSaver {
   const type = TYPES.find((t) => MediaRecorder.isTypeSupported(t)) ?? "";
-  /* Never bigger than SIDE, and never so small that the words turn to mush. */
+  /* Always full HD, the way the screen is held. What doesn't fit the shape is cut off evenly at the edges. */
+  const upright = innerHeight > innerWidth;
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = upright ? [1080, 1920] : [1920, 1080];
   const part = () => {
     const { width: W, height: H } = source;
-    const [sw, sh] = title === null ? [Math.min(W, (H * 9) / 16), Math.min(H, (W * 16) / 9)] : [W, H];
+    const shape = canvas.width / canvas.height;
+    const [sw, sh] = [Math.min(W, H * shape), Math.min(H, W / shape)];
     return [(W - sw) / 2, (H - sh) / 2, sw, sh] as const;
   };
-  const [, , wide, tall] = part();
-  const long = Math.max(wide, tall);
-  const k = Math.min(SIDE, Math.max(960, long)) / long;
-  const canvas = document.createElement("canvas");
-  /* Video needs even sizes. */
-  canvas.width = Math.round((wide * k) / 2) * 2;
-  canvas.height = Math.round((tall * k) / 2) * 2;
   const g = canvas.getContext("2d", { alpha: false })!;
   const [w, h] = [canvas.width, canvas.height];
   const unit = Math.min(w, h) / 100;
   const draw = () => {
+    /* The garage picture is see-through where there is no wall. */
+    g.fillStyle = "#070b13";
+    g.fillRect(0, 0, w, h);
     g.drawImage(source, ...part(), 0, 0, w, h);
     if (title === null) {
       g.fillStyle = "rgba(255,255,255,.82)";
       g.font = `600 ${unit * 3.6}px Inter, system-ui, sans-serif`;
       g.textAlign = "center";
-      g.fillText(brand, w / 2, unit * 13);
+      g.fillText(brand, w / 2, unit * (upright ? 13 : 7));
       return;
     }
     const fade = g.createLinearGradient(0, h - unit * 26, 0, h);
@@ -70,9 +71,9 @@ export function startClip(source: HTMLCanvasElement, sound: MediaStream | null, 
     g.font = `600 ${unit * 4}px Inter, system-ui, sans-serif`;
     g.fillText(brand, unit * 5, h - unit * 4.5);
   };
-  const stream = canvas.captureStream(30);
+  const stream = canvas.captureStream(TAKE_FPS);
   for (const track of sound?.getAudioTracks() ?? []) stream.addTrack(track);
-  const rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 7_000_000 });
+  const rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 12_000_000 });
   const parts: Blob[] = [];
   rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
   /* Another tab on top stops the picture, so the video waits too. */
