@@ -689,6 +689,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const fleet = carKit.fleet(root, CARS.length, true);
   /* The parked ones, in groups of half a mile so only those nearby are drawn. */
   const LAYBY = 800;
+  const parkedKind = new Map<(typeof map.parked)[number], CarVariant>();
   const laybys = new Map<number, { group: THREE.Group; x: number; z: number }>();
   for (const at of new Set(map.parked.map((c) => Math.floor(c.s / LAYBY)))) {
     const here = map.parked.filter((c) => Math.floor(c.s / LAYBY) === at);
@@ -696,7 +697,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     root.add(group);
     const lot = carKit.fleet(group, here.length, false, true);
     lot.begin();
-    here.forEach((c, i) => lot.add({ variant: PARKED[(at * 3 + i) % PARKED.length], x: c.x, y: c.y, z: c.z, yaw: Math.PI / 2 - c.yaw, pitch: c.pitch, paint: new T.Color(CAR_PAINT[(at + i * 3) % CAR_PAINT.length]), spin: i }, null, true));
+    here.forEach((c, i) => parkedKind.set(c, PARKED[(at * 3 + i) % PARKED.length]));
+    here.forEach((c, i) => lot.add({ variant: parkedKind.get(c)!, x: c.x, y: c.y, z: c.z, yaw: Math.PI / 2 - c.yaw, pitch: c.pitch, paint: new T.Color(CAR_PAINT[(at + i * 3) % CAR_PAINT.length]), spin: i }, null, true));
     lot.end();
     const mid = here[Math.floor(here.length / 2)];
     laybys.set(at, { group, x: mid.x, z: mid.z });
@@ -931,6 +933,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     surfaceAt: (x, z) => map.surfaceAt(x, z),
     sampleMinimap: () => ({ roads: line, bridges: spurs, tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
     obstaclesNear: (x, z, r) => near(x, z).filter((t) => Math.abs(t.x - x) < r + t.r && Math.abs(t.z - z) < r + t.r),
+    parkedNear: (x, z) => map.parked.flatMap((c, i) => (Math.hypot(c.x - x, c.z - z) < 6 ? [{ key: `p${i}`, variant: parkedKind.get(c)!, x: c.x, y: c.y, z: c.z, ax: Math.sin(c.yaw), az: -Math.cos(c.yaw) }] : [])),
     trafficNear: (x, z, r): TrafficNear[] =>
       cars
         .filter((c) => c.on && Math.hypot(c.x - x, c.z - z) < r + 3)
@@ -938,7 +941,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
           const spec = CAR_SPEC[c.variant];
           /* Same frame as the city's traffic: yaw turns x toward z. */
           const yaw = -c.yaw;
-          return { id: c.id, kind: "car", x: c.x, y: c.y, z: c.z, yaw, speed: c.speed, radius: spec.wid / 2, halfLen: Math.max(0, spec.len / 2 - spec.wid / 2), vx: Math.cos(yaw) * c.speed, vz: Math.sin(yaw) * c.speed };
+          return { id: c.id, kind: "car", variant: c.variant, x: c.x, y: c.y, z: c.z, yaw, speed: c.speed, radius: spec.wid / 2, halfLen: Math.max(0, spec.len / 2 - spec.wid / 2), vx: Math.cos(yaw) * c.speed, vz: Math.sin(yaw) * c.speed };
         }),
     setTrafficDensity(scale) {
       density = scale;

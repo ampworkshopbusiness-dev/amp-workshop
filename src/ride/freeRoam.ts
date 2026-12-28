@@ -1623,6 +1623,7 @@ export function createFreeWorld(
   /* ---------------------------------------------------------------- city content (buildings, landmarks, parks, lots) */
   const winLitMarks: Matrix4[] = [];
   const lotRoots: THREE.Group[] = [];
+  let PARK_KINDS: readonly string[] = [];
   const parkedList: { x: number; z: number; yaw: number; color: number; variant: number }[] = [];
   const shopSignMats = [
     ["CAFE", "#7a2f28"], ["MARKET", "#1f5a45"], ["BOOKS", "#2c4c74"], ["CYCLES", "#3b3f47"],
@@ -2215,6 +2216,7 @@ export function createFreeWorld(
       lots.set(key, found);
       return found.put;
     };
+    PARK_KINDS = KINDS;
     parkedList.forEach((c, i) =>
       at(c.x, c.z).push((lot) => lot.add(
         { variant: KINDS[c.variant % 7] === "ambulance" ? "van" : KINDS[c.variant % 7], x: c.x, y: terrainHeight(c.x, c.z) + 0.075, z: c.z, yaw: c.yaw, pitch: 0, paint: PARK_COLORS[(c.color + i * 5) % PARK_COLORS.length], spin: i },
@@ -2574,6 +2576,10 @@ export function createFreeWorld(
     },
     smash: (id, px, pz) => traffic.smash(id, px, pz),
     smashParked,
+    parkedNear: (x, z) =>
+      parkedList
+        .filter((c) => Math.abs(c.x - x) < 6 && Math.abs(c.z - z) < 6)
+        .map((c) => ({ key: `p${c.x},${c.z}`, variant: PARK_KINDS[c.variant % 7], x: c.x, y: terrainHeight(c.x, c.z) + 0.075, z: c.z, ax: Math.cos(c.yaw), az: -Math.sin(c.yaw) })),
     beam: (id) => traffic.beam(id),
     glows,
     inTunnel,
