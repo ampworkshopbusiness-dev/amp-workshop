@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { GONE_MS, KEEP_MS, type LiveMove, type LivePing, type LiveView, type LiveVisitor } from "../../src/config/live";
 import { COUNTDOWN, ROOM_MAX, areBots, cleanBuild, cleanGear, cleanName, cleanSetup, isDeed, isPose, isShared, type Player, type RoomState, type Setup } from "../../src/config/rooms";
 
 /** What a rider's connection remembers, so a room can sleep between messages without losing anyone. */
@@ -143,6 +144,46 @@ export class Room extends DurableObject {
   async alarm(): Promise<void> {
     if (this.ctx.getWebSockets().length) await this.ctx.storage.setAlarm(Date.now() + EMPTY_MS);
     else await this.ctx.storage.deleteAll();
+  }
+}
+
+/** One object for the whole site: which tabs are open now, and the last moves they made. */
+export class Live extends DurableObject {
+  private tabs = new Map<string, LiveVisitor & { seen: number }>();
+  private rate = new Map<string, number>();
+  private window = 0;
+
+  async fetch(request: Request): Promise<Response> {
+    const now = Date.now();
+    for (const [id, t] of this.tabs) if (now - t.seen > GONE_MS) this.tabs.delete(id);
+    const moves = ((await this.ctx.storage.get<LiveMove[]>("moves")) ?? []).filter((m) => now - m.at < KEEP_MS);
+    if (request.method !== "POST") {
+      const seen = [...this.tabs.values()].map(({ seen: _, ...t }) => t).sort((a, b) => a.n - b.n);
+      return Response.json({ now: seen, moves } satisfies LiveView);
+    }
+    const p = (await request.json()) as LivePing & { area: string; key: string };
+    if (now - this.window > 60_000) {
+      this.window = now;
+      this.rate.clear();
+    }
+    /* Far more than one household reads in a minute, and far less than a flood. */
+    const asked = (this.rate.get(p.key) ?? 0) + 1;
+    this.rate.set(p.key, asked);
+    const was = this.tabs.get(p.id);
+    if (asked > 90 || (!was && this.tabs.size >= 300)) return new Response(null, { status: 204 });
+    /* A tab that slept keeps no number, so the count goes on from the last one shown. */
+    const n = was?.n ?? 1 + Math.max(0, moves.at(-1)?.n ?? 0, ...[...this.tabs.values()].map((t) => t.n), ...moves.map((m) => m.n));
+    this.tabs.set(p.id, { n, path: p.path, doing: p.doing, from: p.from, area: p.area, phone: p.phone, since: was?.since ?? now, seen: now });
+    if (was?.path !== p.path || (p.doing && was.doing !== p.doing)) {
+      await this.ctx.storage.put("moves", [...moves, { at: now, n, what: p.doing || p.path }].slice(-30));
+      await this.ctx.storage.setAlarm(now + KEEP_MS);
+    }
+    return new Response(null, { status: 204 });
+  }
+
+  /** A day without a visitor: forget the moves. */
+  async alarm(): Promise<void> {
+    await this.ctx.storage.deleteAll();
   }
 }
 

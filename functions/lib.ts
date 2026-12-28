@@ -30,6 +30,11 @@ export interface Env {
     idFromName(name: string): unknown;
     get(id: unknown): { fetch(input: Request | string, init?: { method: string; body: string }): Promise<Response> };
   };
+  /** The live view, held by the same Worker. Missing means nobody is counted. */
+  LIVE?: {
+    idFromName(name: string): unknown;
+    get(id: unknown): { fetch(input: Request | string, init?: { method: string; body: string }): Promise<Response> };
+  };
   /**
    * Set with `wrangler pages secret put DEV_TOKEN`. Never shipped in the bundle.
    *

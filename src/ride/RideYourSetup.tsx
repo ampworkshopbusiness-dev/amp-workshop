@@ -41,6 +41,7 @@
  * There is no rider avatar: both camera modes show the bike itself. Third person
  * is the default and shows the whole bike; first person looks over the bars.
  */
+import { liveDoing } from "../lib/live";
 import { LAUNCH_MARKS, keepLaunchBest, newLaunch, readLaunchBest, stepLaunch } from "./launch";
 import { TIRES_CATCH } from "./course/tireWall";
 import { createChargeFx, createDamage } from "./damage";
@@ -630,6 +631,11 @@ function Ride({
   const speedRef = useRef<HTMLSpanElement | null>(null);
   const [webgl, setWebgl] = useState<"checking" | "ok" | "off">("checking");
   const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!ready || !map) return;
+    liveDoing(`ride:${map}`);
+    return () => liveDoing("");
+  }, [ready, map]);
   /** Parts of the ride that have finished loading, for the opening screen. */
   const [stage, setStage] = useState(0);
   const [sandbox, setSandbox] = useState<SandboxState>(() => ({ ...SANDBOX_DEFAULT, time: usualTime }));

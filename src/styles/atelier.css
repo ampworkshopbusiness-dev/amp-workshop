@@ -63,20 +63,27 @@ html .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: pan-y; ove
 @keyframes home-lights { 0%, 12%, 20% { opacity: 0; } 9%, 17% { opacity: 0.35; } 100% { opacity: 1; } }
 .home-words { position: relative; z-index: 2; width: min(var(--shell-w), 100%); padding-inline: 20px; margin-inline: auto; display: grid; gap: 22px; pointer-events: none; }
 .home-words > * { max-width: 520px; margin: 0; pointer-events: auto; }
-.home-words h1 { font-family: var(--font-head); font-size: clamp(52px, 7vw, 100px); font-weight: 700; line-height: 0.9; letter-spacing: -0.025em; max-width: 7.2em; }
+.home-words h1 { font-family: var(--font-head); font-size: clamp(52px, 7vw, 100px); font-weight: 700; line-height: 0.9; letter-spacing: -0.025em; max-width: 5em; text-wrap: balance; }
 .home-words > p { font-size: 18px; line-height: 1.5; color: var(--text-2); }
 .home-ask { display: grid; gap: 8px; }
 .home-ask label { font-weight: 600; }
+.home-ask-top { display: flex; align-items: center; justify-content: space-between; }
+.home-ask-top button { min-height: 44px; margin: -12px 0; padding: 0 4px; border: 0; background: none; color: var(--accent-hi); font: inherit; font-weight: 600; cursor: pointer; }
+.home-ask .home-tip { margin: 0; font-size: 15px; }
+.home-ask .symp-areas { flex-wrap: nowrap; gap: 0 16px; margin: 0; overflow-x: auto; scrollbar-width: none; }
+.home-answers { max-height: min(330px, 40svh); overflow-y: auto; overscroll-behavior: contain; }
+.home-answers .symp-item h3 button { min-height: 48px; font-size: 16px; }
+@media (min-width: 901px) {
+  .home-hero[data-asking] .home-lede, .home-hero[data-asking="answers"] .home-cta { display: none; }
+  .home-ask .symp-areas { flex-wrap: wrap; overflow: visible; }
+  .home-ask .symp-areas button { min-height: 34px; min-width: 0; font-size: 15px; }
+}
+/* The bike keeps clear of the words, which move in from the left on a wide screen. */
+@media (min-width: 1500px) { .home-stage .emoto3d-stage { --pad-l: 700; } }
+@media (min-width: 1800px) { .home-stage .emoto3d-stage { --pad-l: 860; } }
 .home-ask .field { width: 100%; min-height: 56px; font-size: 18px; }
 .home-ask p { margin: 4px 0; color: var(--text-2); }
 .home-ask .home-urgent { color: #ffb0b8; }
-.home-ask ol { margin: 0; padding: 0; list-style: none; }
-.home-ask li { animation: at-in 360ms var(--move) both; }
-.home-ask li:nth-child(2) { animation-delay: 60ms; }
-.home-ask li:nth-child(3) { animation-delay: 120ms; }
-.home-ask li a { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); color: #fff; text-decoration: none; transition: padding 280ms var(--move); }
-.home-ask li a:hover { padding-left: 8px; }
-.home-ask li span { color: var(--accent-hi); font-variant-numeric: tabular-nums; }
 .home-cta { display: flex; flex-wrap: wrap; gap: 10px; }
 .home-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-block: 0; }
 .home-facts dt { color: var(--muted); }
@@ -104,12 +111,18 @@ html .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: pan-y; ove
   .home-stage .emoto3d-credit { inset: 6px 12px auto; max-width: none; font-size: 10px; }
   .home-words { width: calc(100% - 36px); margin-top: -34px; gap: 16px; }
   .home-words h1 { font-size: clamp(46px, 13.5vw, 68px); }
+  .home-answers { max-height: none; overflow: visible; }
+  /* Numbers here too: the name only shows on the one picked. */
+  .home-stage .symp-spot { gap: 5px; margin-left: -12px; }
+  .home-stage .symp-spot[data-left] { margin-left: 12px; }
+  .home-stage .symp-spot i { width: 24px; height: 24px; font-size: 12px; }
+  .home-stage .symp-spot:not([data-on]) span { display: none; }
   html body .awsh-main .home-cta .btn { flex: 1 1 140px; padding-inline: 12px; }
   .home-facts { grid-template-columns: 1fr 1fr; gap: 28px 20px; }
   .home-areas ul { columns: 1; }
   .home-wont div, .home-suggest { grid-template-columns: 1fr; gap: 24px; }
 }
-@media (prefers-reduced-motion: reduce) { .home-stage .emoto3d, .home-ask li { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .home-stage .emoto3d { animation: none; } }
 html body .awsh-main .map-zoom { width: auto; margin-inline: 0; background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text); }
 html body .awsh-main .map-zoom:hover { background: color-mix(in oklab, var(--text) 16%, transparent); }
 
@@ -119,8 +132,6 @@ html body .awsh-main .map-zoom:hover { background: color-mix(in oklab, var(--tex
 .rd-cause-more > summary::after { content: "+"; margin-left: 8px; font-size: 20px; }
 .rd-cause-more[open] > summary::after { content: "\2212"; }
 .dx-qcard { scroll-margin-top: 84px; }
-.home-ask li b { font-weight: 600; }
-.home-ask li small { display: block; color: var(--muted); font-weight: 400; font-size: 14px; }
 /* An underlined word sits in its sentence with no gap around it. */
 html body .rd-gl .rd-gl-term { padding: 0; margin: 0; }
 .home-ask .home-shop a { color: var(--n-green, #35e08a); font-weight: 700; }

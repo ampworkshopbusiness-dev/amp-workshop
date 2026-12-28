@@ -43,3 +43,8 @@ id = "44cefa36fb6b406889ffbd19bfd4fa5e"
 name = "ROOMS"
 class_name = "Room"
 script_name = "ampworkshop-rooms"
+
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "Live"
+script_name = "ampworkshop-rooms"

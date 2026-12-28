@@ -13,6 +13,7 @@ import { Prose } from "./ui/Prose";
 import { BrandMark } from "./ui/BrandMark";
 import { AlsoVehiclesLine } from "./ui/AlsoVehicles";
 import { absolute, seoLive } from "../config/seo";
+import { livePage } from "../lib/live";
 import { trackView } from "../lib/membership";
 import { pageForPath } from "../routes";
 import { useScrollFade } from "./home/useScrollFade";
@@ -224,7 +225,9 @@ export function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     /* The owner's own screens are not traffic, and neither is the member's private page. */
-    if (pathname !== "/dev" && pathname !== "/account") trackView(pathname);
+    const own = pathname.startsWith("/dev") || pathname.startsWith("/account");
+    if (!own) trackView(pathname);
+    livePage(own ? "" : pathname);
   }, [pathname]);
 
   /*
