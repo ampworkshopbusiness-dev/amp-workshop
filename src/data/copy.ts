@@ -3124,8 +3124,6 @@ export const copy = {
   } satisfies Record<AnimationKey | "hint", string>,
 
   diagnose: {
-    packTitle: "Inside a battery pack",
-    packHint: "Drag to look around",
     h1: "Diagnose my e-bike",
     /** Accessible name for the search field; the placeholder is too long to be one. */
     searchLabel: "Describe the symptom",

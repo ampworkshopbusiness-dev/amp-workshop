@@ -1479,42 +1479,8 @@ body:has(.nc-stage) .awsh-cta {
 
 /* ---- start diagnosis: flow + view-only pack ----------------------------- */
 
-.dx-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
-  gap: 24px;
-  align-items: start;
-}
 .dx-flow {
   min-width: 0;
-}
-.dx-pack {
-  position: sticky;
-  top: 84px;
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-.dx-pack-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-.dx-pack-group {
-  color: var(--ds-cyan-hi);
-  font-size: calc(13px * var(--text-scale));
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-@media (max-width: 1020px) {
-  .dx-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dx-pack {
-    position: static;
-    max-width: 520px;
-  }
 }
 
 /* ---- reduced motion / calm / off ---------------------------------------- */

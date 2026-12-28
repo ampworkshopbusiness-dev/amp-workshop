@@ -61,11 +61,27 @@ html .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: pan-y; ove
 .home-stage .emoto3d-credit { position: absolute; right: 20px; bottom: 8px; z-index: 2; margin: 0; max-width: 60ch; color: #8c9aae; font-size: 11px; text-align: right; }
 .home-stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #070b13 22%, #070b13b0 40%, transparent 58%); pointer-events: none; }
 @keyframes home-lights { 0%, 12%, 20% { opacity: 0; } 9%, 17% { opacity: 0.35; } 100% { opacity: 1; } }
-.home-words { position: relative; z-index: 2; width: min(var(--shell-w), 100%); padding-inline: 20px; margin-inline: auto; display: grid; gap: 22px; pointer-events: none; }
+.home-words { position: relative; z-index: 2; width: min(var(--shell-w), 100%); padding-inline: 20px; margin-inline: auto; display: grid; pointer-events: none; }
 .home-words > * { max-width: 520px; margin: 0; pointer-events: auto; }
 .home-words h1 { font-family: var(--font-head); font-size: clamp(52px, 7vw, 100px); font-weight: 700; line-height: 0.9; letter-spacing: -0.025em; max-width: 5em; text-wrap: balance; }
-.home-words > p { font-size: 18px; line-height: 1.5; color: var(--text-2); }
-.home-ask { display: grid; gap: 8px; }
+.home-ask { display: grid; gap: 8px; margin-block: 22px; }
+.home-ask > .home-fold:not([data-open]) { margin-top: -8px; }
+/* Tapping the box folds the headline, the buttons and the rest of the page away, and closing it folds them back. */
+.home-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 620ms var(--move), opacity 260ms, margin 620ms var(--move); }
+.home-fold[data-open] { grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 620ms var(--move), opacity 420ms 120ms, margin 620ms var(--move); }
+.home-fold > div { min-width: 0; min-height: 0; overflow: hidden; }
+.home-words .home-lede { margin: 22px 0 0; font-size: 18px; line-height: 1.5; color: var(--text-2); }
+.home > :not(.home-hero), .amp-footer { transition: opacity 380ms, display 380ms allow-discrete; }
+[data-asking] .home > :not(.home-hero), [data-asking] .amp-footer { display: none; opacity: 0; }
+@starting-style { .home > :not(.home-hero), .amp-footer { opacity: 0; } }
+.home-hero[data-asking] { min-height: calc(100svh - 72px); }
+.home-hero .symp-spot i { animation: spot-out 260ms both; }
+.home-hero[data-asking] .symp-spot i { animation: spot-in 460ms var(--move) both; }
+.home-hero[data-asking] .symp-spot:nth-of-type(3n + 1) i { animation-delay: 260ms; }
+.home-hero[data-asking] .symp-spot:nth-of-type(3n + 2) i { animation-delay: 340ms; }
+.home-hero[data-asking] .symp-spot:nth-of-type(3n) i { animation-delay: 420ms; }
+@keyframes spot-in { from { opacity: 0; scale: 0.3; } }
+@keyframes spot-out { to { opacity: 0; scale: 0.3; } }
 .home-ask label { font-weight: 600; }
 .home-ask-top { display: flex; align-items: center; justify-content: space-between; }
 .home-ask-top button { min-height: 44px; margin: -12px 0; padding: 0 4px; border: 0; background: none; color: var(--accent-hi); font: inherit; font-weight: 600; cursor: pointer; }
@@ -74,7 +90,6 @@ html .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: pan-y; ove
 .home-answers { max-height: min(330px, 40svh); overflow-y: auto; overscroll-behavior: contain; }
 .home-answers .symp-item h3 button { min-height: 48px; font-size: 16px; }
 @media (min-width: 901px) {
-  .home-hero[data-asking] .home-lede, .home-hero[data-asking="answers"] .home-cta { display: none; }
   .home-ask .symp-areas { flex-wrap: wrap; overflow: visible; }
   .home-ask .symp-areas button { min-height: 34px; min-width: 0; font-size: 15px; }
 }
@@ -109,7 +124,10 @@ html .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: pan-y; ove
   .home-stage .emoto3d-stage { --pad-l: 0; --pad-r: 0; --pad-t: 10; --pad-b: 50; }
   .home-stage::after { background: linear-gradient(transparent 62%, #070b13); }
   .home-stage .emoto3d-credit { inset: 6px 12px auto; max-width: none; font-size: 10px; }
-  .home-words { width: calc(100% - 36px); margin-top: -34px; gap: 16px; }
+  .home-words { width: calc(100% - 36px); margin-top: -34px; }
+  .home-ask { margin-block: 16px; }
+  .home-words .home-lede { margin-top: 16px; }
+  .home-hero[data-asking] { align-content: start; padding-top: 0; }
   .home-words h1 { font-size: clamp(46px, 13.5vw, 68px); }
   .home-answers { max-height: none; overflow: visible; }
   /* Numbers here too: the name only shows on the one picked. */
@@ -122,7 +140,7 @@ html .home-stage :is(.emoto3d-stage, .emoto3d-canvas) { touch-action: pan-y; ove
   .home-areas ul { columns: 1; }
   .home-wont div, .home-suggest { grid-template-columns: 1fr; gap: 24px; }
 }
-@media (prefers-reduced-motion: reduce) { .home-stage .emoto3d { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .home-stage .emoto3d, .home-hero .symp-spot i { animation: none !important; } .home-fold, .home > :not(.home-hero), .amp-footer { transition: none !important; } }
 html body .awsh-main .map-zoom { width: auto; margin-inline: 0; background: color-mix(in oklab, var(--text) 9%, transparent); color: var(--text); }
 html body .awsh-main .map-zoom:hover { background: color-mix(in oklab, var(--text) 16%, transparent); }
 

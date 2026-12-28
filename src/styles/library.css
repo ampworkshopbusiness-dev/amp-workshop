@@ -54,3 +54,5 @@
   .symp-spot span { opacity: 1; transform: none; padding: 2px 5px; pointer-events: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .symp-more, .symp-spot *, .symp-item h3 button { transition: none; } }
+/* The front wheel sits near the edge of the picture, so its name goes on the inside. */
+html .symp-spot[data-flip] { flex-direction: row-reverse; margin-left: 12px; translate: -100% 0; }
