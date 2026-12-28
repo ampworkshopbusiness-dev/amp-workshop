@@ -1011,10 +1011,70 @@
   gap: var(--sp-2);
   min-width: 0;
 }
+.dx-side > div {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.dx-strip {
+  position: sticky;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--sev);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--panel) 92%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 220ms, translate 320ms var(--move);
+}
+.dx-strip small {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.dx-strip strong {
+  grid-column: 1;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dx-strip b {
+  grid-area: 1 / 2 / 3;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.dx-strip[data-there] {
+  opacity: 0;
+  translate: 0 12px;
+}
+/* The column runs the full height of the question, which gives the box room to follow down the page. */
 @media (min-width: 940px) {
-  .dx-rail {
+  .dx-side {
+    align-self: stretch;
+    min-width: 0;
+  }
+  .dx-side > div {
     position: sticky;
     top: 84px;
+    max-height: calc(100svh - 100px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .dx-strip {
+    display: none;
   }
 }
 .dx-rail-note {

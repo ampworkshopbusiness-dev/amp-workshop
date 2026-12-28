@@ -163,9 +163,19 @@ export function Home() {
 const HUES = ["blue", "violet", "pink", "green"];
 const hue = (name: string) => ({ "--hue": `var(--n-${name})` }) as CSSProperties;
 
-/** A step closer while the box is open. An area only turns the bike from there, so it stays clear of the words and every number stays in reach. */
-const CLOSER = { ...HOME, zoom: 0.8 };
-const LOOKS = Object.fromEntries(Object.entries(SPOTS).map(([id, { view }]) => [id, { ...CLOSER, yaw: view.yaw, pitch: view.pitch }]));
+/** Looks a little ahead of the middle, since the front wheel comes nearest and grows the most. */
+const AHEAD: [number, number, number] = [0.17, 0.57, 0];
+/**
+ * While the box is open the camera swings round toward the front wheel and pushes in. The more the bike
+ * faces the camera the narrower it is, so the closer it can come and still stay clear of the words, with
+ * every number in reach. An area turns it from there.
+ */
+const closeUp = (yaw: number, pitch: number) => {
+  const turned = Math.sign(yaw) * Math.max(0.6, Math.abs(yaw));
+  return { ...HOME, at: AHEAD, yaw: turned, pitch, zoom: 0.98 * Math.cos(turned) };
+};
+const CLOSER = closeUp(0.9, 0.14);
+const LOOKS = Object.fromEntries(Object.entries(SPOTS).map(([id, { view }]) => [id, closeUp(view.yaw, view.pitch)]));
 
 /** Something that folds away and back. What it held stays inside until it has closed. */
 function Fold({ open, children }: { open: boolean; children: ReactNode }) {
@@ -202,6 +212,7 @@ function Hero() {
   /* Tapping the box puts the numbers on the bike. A number, or what is typed, picks the area. */
   const [asking, setAsking] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  /* Only the names at first. The details open when one is tapped. */
   const [openId, setOpenId] = useState<string | null>(null);
   const answers = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLInputElement>(null);
@@ -236,7 +247,6 @@ function Hero() {
   const rows = picked
     ? (areaGroups.find((g) => g.cat.id === picked)?.guides ?? []).map(({ s }) => ({ s, cause: undefined, note: undefined }))
     : guesses.map((g) => ({ s: g.symptom, cause: g.cause, note: g.weak ? copy.diagnose.guess.weakLabel : `${Math.round(g.chance * 100)}%` }));
-  const shown = openId ?? rows[0]?.s.id;
   const pick = (id: string | null) => {
     setPicked(id);
     setOpenId(null);
@@ -245,7 +255,7 @@ function Hero() {
     if (id) requestAnimationFrame(() => answers.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   };
   /* With no match yet the words travel along, so nobody types their problem twice. */
-  const ask = picked && rows[0] ? `/diagnose?s=${shown || rows[0].s.id}` : !shop && !read?.danger && guesses[0] ? `/diagnose?s=${guesses[0].symptom.id}` : text.trim() ? `/diagnose?q=${encodeURIComponent(text.trim())}` : "/diagnose";
+  const ask = openId ? `/diagnose?s=${openId}` : !shop && !read?.danger && guesses[0] ? `/diagnose?s=${guesses[0].symptom.id}` : text.trim() ? `/diagnose?q=${encodeURIComponent(text.trim())}` : "/diagnose";
   return (
     <section className="home-hero" data-asking={asking ? (rows.length ? "answers" : "open") : undefined}>
       <div className="home-stage">{bike ? <EMoto3D room scrollsPast quality={prefs.quality} choices={choices} label={asking ? copy.library.bikeLabel : copy.labs.build.panel.rigLabel} view={area ? LOOKS[area] : asking ? CLOSER : null}>{numbers ? <BikeSpots area={area} onPick={pick} /> : null}</EMoto3D> : null}</div>
@@ -288,7 +298,7 @@ function Hero() {
           ) : null}
           <div className="home-answers" ref={answers} aria-live="polite">
             <Fold open={rows.length > 0}>
-              {rows.map((r) => <SymptomItem key={r.s.id} s={r.s} cause={r.cause} note={r.note} open={shown === r.s.id} onToggle={() => setOpenId(shown === r.s.id ? "" : r.s.id)} />)}
+              {rows.map((r) => <SymptomItem key={r.s.id} s={r.s} cause={r.cause} note={r.note} open={openId === r.s.id} onToggle={() => setOpenId(openId === r.s.id ? null : r.s.id)} />)}
             </Fold>
             {!rows.length && text.trim().length > 3 && !shop && !read?.urgent ? (
               <p>{c.emptySuspects}</p>
