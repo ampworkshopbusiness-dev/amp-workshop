@@ -2188,6 +2188,8 @@ export interface FreeWorld {
   /** The bin, bench, fence or lamp at a point, and taking it off its spot: its shape is handed over. */
   propAt?(x: number, y: number, z: number, pad: number): StreetProp | null;
   breakProp?(p: StreetProp): { geo: THREE.BufferGeometry; mat: THREE.Material };
+  /** Parked cars within a few meters. `ax, az` is the way the nose points. */
+  parkedNear?(x: number, z: number): { key: string; variant: string; x: number; y: number; z: number; ax: number; az: number }[];
   /** Gold rush: takes away the parked car at this spot. Null when there is none. */
   smashParked?(x: number, z: number): { x: number; y: number; z: number } | null;
   /** Gold rush: cars turn to gold and break when the bike hits them. */

@@ -721,6 +721,13 @@ export const copy = {
       },
       zeroTo: { names: { 30: "0-30 mph", 60: "0-60 mph", 100: "0-100 mph" }, unit: " s", best: "Best", record: "New best", hide: "Hide the launch times" },
       bar: { sandbox: "Sandbox", options: "Options", pause: "Pause", resume: "Resume", exit: "Exit ride", changed: "changed" },
+      take: {
+        start: "Record a reel",
+        stop: "Stop and save the video",
+        begun: "Recording. Computer riders are hidden. It stops at 1 minute.",
+        saved: "Video saved to your downloads.",
+        failed: "The video didn't work this time. Try again.",
+      },
       live: {
         button: "Friends",
         title: "Race friends",
