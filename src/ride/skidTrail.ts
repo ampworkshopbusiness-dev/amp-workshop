@@ -1,7 +1,8 @@
 import type * as THREE from "three";
 
 type Three = typeof import("three");
-export type SkidGround = "road" | "dirt" | "grass";
+/** Rubber on three kinds of ground, then the scratches hard parts leave on pavement: bare metal and the plastic fender. */
+export type SkidGround = "road" | "dirt" | "grass" | "peg" | "fender";
 
 /** Pieces kept before the oldest are laid over, and how many ahead of the newest fade away. */
 const PIECES = 560;
@@ -14,6 +15,9 @@ const TONE: Record<SkidGround, { color: [number, number, number]; alpha: number;
   road: { color: [0.014, 0.013, 0.014], alpha: 0.97, half: 0.05 },
   dirt: { color: [0.44, 0.235, 0.032], alpha: 0.95, half: 0.085 },
   grass: { color: [0.15, 0.078, 0.026], alpha: 0.95, half: 0.075 },
+  /* A footpeg or pedal cuts a thin white line. The fender is softer and wider, and rubs off gray. */
+  peg: { color: [0.86, 0.86, 0.84], alpha: 0.9, half: 0.014 },
+  fender: { color: [0.075, 0.08, 0.09], alpha: 0.85, half: 0.026 },
 };
 /** Where each row of rubber touches, from one edge of the tire to the other. A locked wheel drags the same rows all the way. */
 const ROWS: Record<string, [number, number][]> = {
@@ -82,7 +86,7 @@ export interface SkidTrail {
 }
 
 /** One ribbon through every spot the rear tire dragged over, each piece starting on the edge the last one ended on. */
-export function createSkidTrail(T: Three, scene: THREE.Scene, heightAt: (x: number, z: number, hint: number) => number, treadId: string): SkidTrail {
+export function createSkidTrail(T: Three, scene: THREE.Scene, heightAt: (x: number, z: number, hint: number) => number, treadId: string, /** For a peg or the fender instead of a tire. */ thin = false): SkidTrail {
   const pos = new Float32Array(PIECES * 18);
   const up = new Float32Array(PIECES * 18).map((_, i) => (i % 3 === 1 ? 1 : 0));
   const col = new Float32Array(PIECES * 24);
@@ -103,7 +107,7 @@ export function createSkidTrail(T: Three, scene: THREE.Scene, heightAt: (x: numb
   scene.add(mesh);
 
   let [cursor, used, open, run] = [0, 0, false, 0];
-  const end = { x: 0, z: 0, L: [0, 0, 0], R: [0, 0, 0], a: 0, v: 0, dx: 0, dz: 0, hint: 0, slide: 0, ground: "road" as SkidGround };
+  const end = { x: 0, z: 0, L: [0, 0, 0], R: [0, 0, 0], a: 0, v: 0, dx: 0, dz: 0, hint: 0, half: 0.05, ground: "road" as SkidGround };
 
   const lay = (x: number, z: number, hint: number, half: number, alpha: number, ground: SkidGround, len: number): void => {
     const y = heightAt(x, z, hint) + LIFT;
@@ -119,7 +123,7 @@ export function createSkidTrail(T: Three, scene: THREE.Scene, heightAt: (x: numb
     pos.set([...end.L, ...end.R, ...R, ...end.L, ...R, ...L], cursor * 18);
     const c = TONE[ground].color;
     [end.a, end.a, alpha, end.a, alpha, alpha].forEach((a, k) => col.set([c[0], c[1], c[2], a], cursor * 24 + k * 4));
-    const lane = ["road", "dirt", "grass"].indexOf(ground);
+    const lane = Math.max(0, ["road", "dirt", "grass"].indexOf(ground));
     const [u0, u1] = [(lane + 0.02) / 3, (lane + 0.98) / 3];
     const v = end.v + len / REPEAT;
     uv.set([u0, end.v, u1, end.v, u1, v, u0, end.v, u1, v, u0, v], cursor * 12);
@@ -148,14 +152,14 @@ export function createSkidTrail(T: Three, scene: THREE.Scene, heightAt: (x: numb
       /* Rubber darkens as the tire heats up over the first metres. A wet road hardly marks. */
       const heat = ground === "road" ? Math.min(1, 0.6 + run / 4) * (wet ? 0.4 : 1) : Math.min(1, 0.6 + run / 1.5);
       /* Sideways, the long side of the contact patch does the wiping. */
-      const half = tone.half + 0.1 * Math.abs(Math.sin(slide));
+      const half = (tone.half + 0.1 * Math.abs(Math.sin(slide))) * (thin && tone.half > 0.04 ? 0.35 : 1);
+      end.half = half;
       lay(x, z, hint, half, tone.alpha * heat * Math.min(1, 0.4 + strength * 0.6), ground, len);
-      end.slide = slide;
     },
     lift() {
       if (open && run > 0.2) {
         const out = 0.45;
-        lay(end.x + end.dx * out, end.z + end.dz * out, end.hint, TONE[end.ground].half + 0.1 * Math.abs(Math.sin(end.slide)), 0, end.ground, out);
+        lay(end.x + end.dx * out, end.z + end.dz * out, end.hint, end.half, 0, end.ground, out);
       }
       open = false;
     },

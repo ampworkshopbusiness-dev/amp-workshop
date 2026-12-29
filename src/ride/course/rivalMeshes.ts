@@ -30,11 +30,11 @@ export function createRivalMeshes(T: Three, scene: THREE.Scene, track?: Track) {
   return {
     ready: fleet.ready,
     dim: fleet.dim,
-    update(field: Rival[], dt: number) {
+    update(field: Rival[], dt: number, burning?: (r: Rival) => boolean) {
       for (let i = 0; i < RIDERS.length; i++) if (!field.some((r) => r.who === i)) fleet.place(i, 0, null);
       for (const r of field) {
         const p = rivalPose(r, track);
-        spin[r.who] -= (r.speed * dt) / WHEEL_R;
+        spin[r.who] -= ((burning?.(r) ? 36 : r.speed) * dt) / WHEEL_R;
         /* Model faces +X. Yaw first, then nose up, then lean to the right. A bike on its side rests on its bars. */
         q.setFromEuler(e.set(r.lean, Math.PI / 2 - p.yaw - r.twist, r.tip.angle, "YZX"));
         at.compose(v.set(p.x, p.y + 0.02 + Math.max(0, Math.abs(r.lean) - 0.9) * 0.36, p.z), q, one);

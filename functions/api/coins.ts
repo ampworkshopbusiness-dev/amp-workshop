@@ -1,6 +1,6 @@
-import { packOfCoins, unlockPrice } from "../../src/config/coins";
+import { packOfCoins } from "../../src/config/coins";
 import { RECHARGE_COINS } from "../../src/config/parts";
-import { accountKey, creditCoins, readCoins, recordSkin, recordSpend, type CoinAccount } from "../coins";
+import { accountKey, creditCoins, readCoins, recordSpend, type CoinAccount } from "../coins";
 import { DEVICE_RE, syncPocket } from "../pocket";
 import {
   MEMBER_SESSION_RE,
@@ -21,7 +21,7 @@ import {
 import { stripeRequest } from "../stripe";
 
 /**
- * The signed-in rider's coins: read the balance, buy a pack, unlock a skin or a part, recharge.
+ * The signed-in rider's coins: read the balance, buy a pack, recharge.
  * The owner's dev password (the sandbox code in the ride) opens everything for that session.
  *
  * An account here is a Google-verified address and nothing else. Skins are paint in a game,
@@ -58,7 +58,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const user = await readGUser(request, env);
   if (!user) return json({ error: SIGN_IN }, 401, NO_STORE);
-  let body: { action?: unknown; pack?: unknown; skin?: unknown; earned?: unknown; turnstile?: unknown; device?: unknown; pocket?: unknown } = {};
+  let body: { action?: unknown; pack?: unknown; earned?: unknown; turnstile?: unknown; device?: unknown; pocket?: unknown } = {};
   try {
     body = await readJson<typeof body>(request);
   } catch {
@@ -88,21 +88,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (now.coins < owed) return json({ error: `You need ${owed - now.coins} more coins.` }, 402, NO_STORE);
     await recordSpend(env, account, "recharge", owed);
     now.coins -= owed;
-    return json({ open, google: true, signedIn: true, unlimited, ...now }, 200, NO_STORE);
-  }
-
-  if (body.action === "unlock") {
-    const skin = typeof body.skin === "string" ? body.skin : "";
-    const price = unlockPrice(skin);
-    if (price === undefined) return json({ error: "There is nothing to unlock under that name." }, 400);
-    const now = await readCoins(env, account);
-    if (!now.skins.includes(skin)) {
-      const owed = unlimited ? 0 : price - earnedFor(price);
-      if (now.coins < owed) return json({ error: `You need ${owed - now.coins} more coins.` }, 402, NO_STORE);
-      await recordSkin(env, account, skin, owed);
-      now.coins -= owed;
-      now.skins.push(skin);
-    }
     return json({ open, google: true, signedIn: true, unlimited, ...now }, 200, NO_STORE);
   }
 

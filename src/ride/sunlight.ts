@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { Detail } from "./detail";
 
 type Three = typeof import("three");
 export type SunMap = "city" | "circuit" | "course" | "drag" | "mountain";
@@ -39,16 +40,20 @@ function glow(T: Three, stops: [number, string][]): THREE.CanvasTexture {
  * The sun or moon: one light that casts real shadows in a window that follows the bike, the sun
  * itself in the sky, glare when looking into it, and beams through the trees on the mountain.
  */
-export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRenderer, sun: THREE.DirectionalLight, o: { phone: boolean; map: SunMap }) {
-  const FULL = o.phone ? 30 : 42;
-  const size = o.phone ? 1024 : 2048;
+export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.WebGLRenderer, sun: THREE.DirectionalLight, o: { level: Detail; map: SunMap }) {
+  const phone = o.level === "low";
+  /* The same light on every map: only the player's detail level changes how far and how finely it falls. */
+  const FULL = { low: 30, medium: 36, high: 46, ultra: 74 }[o.level];
+  const size = { low: 1024, medium: 1536, high: 2048, ultra: 4096 }[o.level];
+  /** How wide the edge of a shadow blurs. Finer maps need more to look as soft. */
+  const soft = { low: 1.6, medium: 2, high: 2.6, ultra: 3.6 }[o.level];
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   sun.castShadow = true;
   sun.shadow.mapSize.set(size, size);
   sun.shadow.camera = new T.OrthographicCamera(-FULL, FULL, FULL, -FULL, 1, 260);
   sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.05;
+  sun.shadow.normalBias = 0.04 * soft;
   scene.add(sun.target);
 
   const dir = new T.Vector3();
@@ -89,7 +94,7 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
           const many = m.isInstancedMesh || (n as THREE.BatchedMesh).isBatchedMesh;
           const part = !many && wide < 3;
           /* Ground sheets only catch shadows. On a phone the towers skip it too: they are most of the cost. */
-          const casts = !mat.transparent && (part ? Math.max(span.y, wide) > (inBike ? 0.2 : 0.3) : span.y > SHORT && span.y > wide * 0.012 && !(o.phone && !many && span.y > 24));
+          const casts = !mat.transparent && (part ? Math.max(span.y, wide) > (inBike ? 0.2 : 0.3) : span.y > SHORT && span.y > wide * 0.012 && !(phone && !many && span.y > 24));
           if (casts && !m.userData.noShade) {
             /* Every car and every tree in town is one shape repeated: drawn again for a moon shadow
                under the few that are close, they cost more than the road. Bikes keep theirs. */
@@ -143,7 +148,7 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
     }
     const tex = keep(new T.CanvasTexture(c));
     const geo = keep(new T.PlaneGeometry(1, 1));
-    for (let i = 0; i < (o.phone ? 7 : 12); i++) {
+    for (let i = 0; i < (phone ? 7 : 12); i++) {
       const mat = keep(new T.MeshBasicMaterial({ map: tex, color: 0xffe9bd, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, fog: false }));
       const mesh = new T.Mesh(geo, mat);
       mesh.matrixAutoUpdate = false;
@@ -203,13 +208,13 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
       aim(day ? SUN[o.map] : SUN_NIGHT[o.map]);
       /* Rain clouds spread the light, so shadows go soft and faint. */
       sun.shadow.intensity = day && rain ? 0.45 : 1;
-      sun.shadow.radius = day ? (rain ? 5 : 1.6) : 2.4;
+      sun.shadow.radius = day ? (rain ? soft * 2 : soft) : soft * 1.3;
       root.visible = shining;
-      /* On the mountain the headlamp throws the shadows of the trees after dark. */
-      sceneryCasts = shining || (!day && o.map === "mountain" && !o.phone);
+      /* After dark trees and buildings cast too, under the moon or in the headlamp. In town that is dear, so only on ultra. */
+      sceneryCasts = shining || (!day && !phone && (o.map !== "city" || o.level === "ultra") && (o.level !== "medium" || o.map === "mountain"));
       for (const m of heavy) m.castShadow = sceneryCasts && !resting;
-      /* A smaller window when the light is weak: sharper under the bike, and far less to draw. */
-      reach = shining ? FULL : 18;
+      /* A smaller window when the light is weak and only small things cast: sharper, and far less to draw. */
+      reach = shining || (sceneryCasts && o.map !== "mountain" && o.map !== "city") ? FULL : 18;
       const cam = sun.shadow.camera;
       [cam.left, cam.right, cam.top, cam.bottom] = [-reach, reach, reach, -reach];
       cam.updateProjectionMatrix();
@@ -234,7 +239,7 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
       for (const s of sky) s.position.copy(camera.position).addScaledVector(dir, FAR);
       /* Looking into it washes the view out a little. Trees and towers would block that, so only in the open. */
       const into = o.map === "drag" || o.map === "course" || o.map === "circuit" ? Math.max(0, (ahead.dot(dir) - 0.72) / 0.28) : 0;
-      glare.material.opacity = into * into * 0.34;
+      glare.material.opacity = into * into * (o.level === "ultra" ? 0.5 : 0.34);
       glare.visible = into > 0;
       glare.position.copy(camera.position).addScaledVector(dir, 1);
       if (beams.length) placeBeams(x, y, z, camera);

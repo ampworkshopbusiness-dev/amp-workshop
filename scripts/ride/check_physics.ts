@@ -1,5 +1,6 @@
 import { BRIDGE, COLUMNS, skywayAt } from "../../src/ride/city/skyway";
-import { cleanTires, grimeLoss, stepGrime } from "../../src/ride/tireGrime";
+import { kickOf, launchSpec, startOf, START_SECS, type Start } from "../../src/ride/burnout";
+import { cleanTires, grimeLoss, spinClean, stepGrime } from "../../src/ride/tireGrime";
 import { TUNE_STOCK } from "../../src/data/tunes";
 import * as THREE from "three";
 import { createRiderFall } from "../../src/ride/riderFall";
@@ -286,7 +287,7 @@ for (const mph of [15, 28, 45]) {
 {
   const spec = M.rideSpec(BUILD_DEFAULTS);
   const stop = (heat: number, mps: number, power = 1) => {
-    let s = { ...M.createRideState(0, 0, 0), speedMps: mps, brakeHeat: heat };
+    let s = { ...M.createRideState(0, 0, 0), speedMps: mps, brakeHeat: heat, rearHeat: heat };
     let t = 0;
     for (; s.speedMps > 0.1 && t < 20; t += 1 / 60) s = M.stepRide(s, { throttle: 0, brake: 1, steer: 0 }, { ...spec, topSpeedMps: 80, brakePower: power }, 1 / 60);
     return { t, heat: s.brakeHeat, dist: s.distanceM };
@@ -319,6 +320,23 @@ for (const mph of [15, 28, 45]) {
   let t = 0;
   for (; s.brakeHeat > 0.5 && t < 60; t += 1 / 60) s = M.stepRide(s, { throttle: 0.6, brake: 0, steer: 0 }, spec, 1 / 60);
   ok(t > 4 && t < 45, `ride on for ${t.toFixed(0)} s and the glow is gone`);
+}
+/* Front and rear brakes heat up and fade on their own. */
+{
+  const spec = { ...M.rideSpec(BUILD_DEFAULTS), topSpeedMps: 80 };
+  const slow = (only: "front" | "rear" | undefined, front = 0, rear = 0) => {
+    let s: M.RideState = { ...M.createRideState(0, 0, 0), speedMps: 25, brakeHeat: front, rearHeat: rear };
+    for (let t = 0; s.speedMps > 5 && t < 30; t += 1 / 60) s = M.stepRide(s, { throttle: 0, brake: 1, steer: 0 }, spec, 1 / 60, "balanced", { only });
+    return { f: s.brakeHeat, r: s.rearHeat ?? 0, d: s.distanceM };
+  };
+  const [both, wheelie, stoppie] = [slow(undefined), slow("rear"), slow("front")];
+  ok(Math.abs(both.f - both.r) < 0.01, "a normal stop warms both ends alike");
+  ok(wheelie.f === 0 && wheelie.r > both.r * 1.3, "braking in a wheelie heats the rear only, and quicker");
+  ok(stoppie.r === 0 && stoppie.f > both.f * 1.2, "a stoppie heats the front only, and quicker");
+  ok(slow(undefined, 0.95, 0).d > slow(undefined, 0, 0.95).d, "a red hot front brake costs more stopping distance than a red hot rear");
+  let burn = 0;
+  for (let t = 0; t < 4; t += 1 / 60) burn = M.burnHeat(burn, 1 / 60);
+  ok(burn > 0.2 && burn < M.BRAKE_GLOW, `a 4 second burnout takes the rear brake to ${M.brakeTempF(burn)} F`);
 }
 /* Wheelies. */
 for (const accel of [M.rideSpec(BUILD_DEFAULTS).accelMps2, 6]) {
@@ -558,6 +576,21 @@ for (const loose of [false, true]) {
   ok(loss(cleanTires()) === 0 && loss(dusty) > 0.08 && loss(muddy) > loss(dusty), `off road the tires pick it up: dirt costs ${Math.round(loss(dusty) * 100)}% of the grip, mud ${Math.round(loss(muddy) * 100)}%`);
   ok(loss(roll(dusty, "road", false, 120)) < 0.01 && loss(roll(muddy, "road", false, 60)) > 0.08 && loss(roll(muddy, "road", false, 200)) < 0.01, "they roll clean again on the road, mud slowest");
   ok(loss(roll(cleanTires(), "puddle", true, 10)) > 0.05 && loss(roll(cleanTires(), "puddle", true, 10), true) === 0, "a puddle leaves them wet, which only counts on a dry road");
+}
+/* A burnout on the line: too little does nothing, the green is best, and too long is worse than none. */
+{
+  const spec = M.rideSpec(BUILD_DEFAULTS);
+  const gone = (start: Start, wet = false) => {
+    let r = { ...M.createRideState(0, 0, 0), speedMps: kickOf(start, spec.topSpeedMps) };
+    for (let t = 0; t < START_SECS; t += 1 / 60) r = M.stepRide(r, { throttle: 1, brake: 0, steer: 0 }, launchSpec(spec, start), 1 / 60, "balanced", { wet });
+    return -r.z;
+  };
+  const [bad4, ok4, good4, best4] = (["bad", "ok", "good", "perfect"] as const).map((k) => gone(k));
+  ok(bad4 < ok4 && ok4 < good4 && good4 < best4 && gone("ok", true) < gone("perfect", true), `starts, meters after ${START_SECS} s: bad ${bad4.toFixed(1)}, ok ${ok4.toFixed(1)}, good ${good4.toFixed(1)}, perfect ${best4.toFixed(1)}`);
+  ok(startOf(0) === "ok" && startOf(0.5) === "good" && startOf(1) === "perfect" && startOf(1.5) === "bad", "the meter runs from ok to good, perfect and bad");
+  let filthy = { dirt: 1, mud: 1, wet: 1 };
+  for (let i = 0; i < 90; i++) filthy = spinClean(filthy, 1 / 60);
+  ok(grimeLoss(filthy, "road", false) === 0, "a second and a half of burnout cleans the tires");
 }
 
 console.log(bad ? `PHYSICS CHECK: ${bad} FAILURES` : "PHYSICS CHECK: PASS");

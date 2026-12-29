@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { Detail } from "./detail";
 import type { SunMap } from "./sunlight";
 import { noiseSheet } from "./terrain";
 
@@ -120,12 +121,23 @@ void main(){
   gl_FragColor = vec4(c + (jig - 0.5) / 255.0, 1.0);
 }`;
 
+const PLAIN = "vec3 c = texture2D(shot, vUv).rgb;";
+/** Ultra: every edge brought up a little against the four dots around it, never past them, so nothing gets a halo. */
+const SHARP = /* glsl */ `
+  vec2 o = 1.0 / vec2(textureSize(shot, 0));
+  vec3 c = texture2D(shot, vUv).rgb;
+  vec3 n = texture2D(shot, vUv + vec2(0.0, o.y)).rgb, s = texture2D(shot, vUv - vec2(0.0, o.y)).rgb;
+  vec3 e = texture2D(shot, vUv + vec2(o.x, 0.0)).rgb, w = texture2D(shot, vUv - vec2(o.x, 0.0)).rgb;
+  vec3 least = min(c, min(min(n, s), min(e, w))), most = max(c, max(max(n, s), max(e, w)));
+  c = clamp(c + (c - (n + s + e + w) * 0.25) * 0.9, least - 0.03, most + 0.03);`;
+
 /**
  * The last pass over the finished picture: soft shade where things meet, drifting ground fog, sun
  * shafts, and a color grade for the map and the hour. One extra picture's worth of work however
  * much is in the scene, so it stays on while the machine keeps up.
  */
-export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMap) {
+export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMap, level: Detail = "high") {
+  const ultra = level === "ultra";
   const size = new T.Vector2();
   let shot: THREE.WebGLRenderTarget | null = null;
   let shade: THREE.WebGLRenderTarget | null = null;
@@ -154,8 +166,8 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
     time: { value: 0 },
   };
   const pass = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string) => new T.ShaderMaterial({ uniforms, vertexShader: FLAT, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
-  const shadeMat = pass(a, SHADE);
-  const endMat = pass(f, FINISH);
+  const shadeMat = pass(a, ultra ? SHADE.replace("i < 10", "i < 20").replace("/ 10.0", "/ 20.0").replace("reach * 0.34", "reach * 0.17") : SHADE);
+  const endMat = pass(f, ultra ? FINISH.replace(PLAIN, SHARP).replace("i < 12", "i < 28").replace("/ 12.0", "/ 28.0").replace("/ 16.0", "/ 37.0").replace("/ 7.9", "/ 18.4").replaceAll("i < 5", "i < 9").replaceAll("/ 5.0", "/ 9.0") : FINISH);
   /** The picture as it is. */
   const bareMat = pass({ shot: f.shot }, "varying vec2 vUv; uniform sampler2D shot; void main(){ gl_FragColor = vec4(texture2D(shot, vUv).rgb, 1.0); }");
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), endMat);
@@ -166,7 +178,7 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
   const c = new T.Color();
   const ahead = new T.Vector3();
   /** 0 everything, 1 without the corner shade, 2 off. */
-  let tired = 0;
+  let tired = level === "medium" ? 1 : 0;
   /** On a wet night the corners are dark already, so shading them only costs time. */
   let dim = false;
   let thick = 0;
@@ -185,7 +197,8 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
     shot.texture.colorSpace = T.SRGBColorSpace;
     shot.texture.internalFormat = "RGBA8";
     (shot as unknown as { isXRRenderTarget: boolean }).isXRRenderTarget = true;
-    const [w, h] = [Math.ceil(size.x / 2), Math.ceil(size.y / 2)];
+    const part = ultra ? 1 : 2;
+    const [w, h] = [Math.ceil(size.x / part), Math.ceil(size.y / part)];
     shade = new T.WebGLRenderTarget(w, h, { depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
     deep.value = depth;
     f.shot.value = shot.texture;
@@ -199,7 +212,7 @@ export function createFinish(T: Three, renderer: THREE.WebGLRenderer, map: SunMa
     rest: () => void tired++,
     set(day: boolean, rain: boolean, fog: THREE.Color, sun: THREE.Vector3) {
       const g = (day ? DAY : NIGHT)[map];
-      dim = rain && !day;
+      dim = rain && !day && !ultra;
       f.low.value.set(...g.low);
       f.high.value.set(...g.high);
       f.film.value.set(rain ? g.contrast * 0.6 : g.contrast, rain && day ? 0.92 : g.color);

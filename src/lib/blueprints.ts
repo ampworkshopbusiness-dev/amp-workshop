@@ -94,17 +94,17 @@ export function badgePrints(stats: RideStats): number {
   return EARN.badge * fresh.length;
 }
 
-/** Today's boss: the same one for everyone, a new one each day, always on the race circuit. */
+/** Today's boss: the same one for everyone, a new one each day. It waits on the race circuit, and will race on the harder ones too. */
 export function bossOf(day = today()): { map: BossMap; who: number } {
   const n = Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
   return { map: BOSS_MAP, who: n };
 }
 export const bossBeaten = (day = today()): boolean => read().boss === day;
-export function beatBoss(day = today()): number {
+export function beatBoss(day = today(), harder = 0): number {
   const s = read();
   if (s.boss === day) return 0;
-  write({ ...s, have: s.have + EARN.boss, boss: day });
-  return EARN.boss;
+  write({ ...s, have: s.have + EARN.boss + harder, boss: day });
+  return EARN.boss + harder;
 }
 
 export const aimAt = (part: string) => write({ ...read(), aim: part });

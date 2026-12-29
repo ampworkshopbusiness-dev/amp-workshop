@@ -1,7 +1,14 @@
 import { useRef } from "react";
+import { PrintIcon } from "../components/ui/Blueprint";
+import { BOSS_MARKS } from "../components/ui/marks";
+import { GearScore } from "../components/ui/Profile";
+import { EARN } from "../config/blueprints";
 import { copy } from "../data/copy";
+import { bossOf } from "../lib/blueprints";
+import { useMyProfile } from "../lib/progress";
 import { CIRCUITS, type CircuitId } from "./circuit/layout";
 import { bestLap, clockOf } from "./course/best";
+import { bossRider, gearOf } from "./course/rivals";
 import { useStep } from "./dialog";
 import { STARS, type RideMap } from "./MapPicker";
 import { levelBest } from "./mountain/best";
@@ -11,6 +18,7 @@ import "../styles/track-pick.css";
 
 const c = copy.labs.ride;
 const w = c.choose;
+const b = copy.labs.builder.boss;
 const miles = (m: number) => (m / 1609.344).toFixed(m > 1609 ? 1 : 2);
 const NAMES: Record<CircuitId, { title: string; body: string }> = {
   circuit: { title: c.circuitTitle, body: w.circuit },
@@ -28,19 +36,27 @@ export function Stars({ n }: { n: number }) {
 }
 
 /** Which race track, or which part of the mountain road, before any of it loads. */
-export function TrackPick({ map, onPick, onBack }: { map: RideMap; onPick: (map: RideMap, level?: RoadPick) => void; onBack: () => void }) {
+export function TrackPick({ map, boss = false, onPick, onBack }: { map: RideMap; /** The race is against the boss of the day. */ boss?: boolean; onPick: (map: RideMap, level?: RoadPick) => void; onBack: () => void }) {
   const card = useRef<HTMLDivElement | null>(null);
   useStep(card, onBack);
   const climb = map === "mountain";
+  const day = bossOf().who;
+  const mine = useMyProfile().gear;
   return (
     <div className="ride-root ride-maps" role="dialog" aria-modal="true" aria-label={climb ? w.road : w.track} tabIndex={-1} ref={card}>
       <div className="ride-maps-inner tpick">
         <h2>{climb ? w.road : w.track}</h2>
+        {boss ? (
+          <p className="tpick-boss">
+            <b>{b.names[day % b.names.length]}</b> <GearScore score={gearOf(bossRider(day), mine, true)} mark={BOSS_MARKS[day % BOSS_MARKS.length]} />
+            <span>{b.pick}</span>
+          </p>
+        ) : null}
         <ul>
           {climb
             ? [...LEVELS, "free" as const].map((id) => {
                 const line = id === "free" ? "full" : id;
-                const [a, b] = spanOf(line);
+                const [from, to] = spanOf(line);
                 const best = id === "free" ? null : levelBest(id);
                 return (
                   <li key={id}>
@@ -52,7 +68,7 @@ export function TrackPick({ map, onPick, onBack }: { map: RideMap; onPick: (map:
                       </svg>
                       <b>{c.mountain.levels[id].replace(/, .*/, "")}</b>
                       <span>
-                        {miles(b - a)}
+                        {miles(to - from)}
                         {w.miles}
                       </span>
                       <span>{w.levels[id]}</span>
@@ -74,6 +90,12 @@ export function TrackPick({ map, onPick, onBack }: { map: RideMap; onPick: (map:
                       <img src={`/img/ride/top-${id}.webp`} width="800" height="450" alt="" />
                       <b>{NAMES[id].title}</b>
                       <Stars n={STARS[id]} />
+                      {boss ? (
+                        <strong className="tpick-prints">
+                          <PrintIcon /> +{EARN.boss + (CIRCUITS[id].hard ?? 0)}
+                          {b.prints}
+                        </strong>
+                      ) : null}
                       <span>
                         {CIRCUITS[id].corners.length}
                         {w.turns}

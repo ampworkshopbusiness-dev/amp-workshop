@@ -4,9 +4,11 @@ import { BADGES, WORN, badgeTier, expOf, playerLevel } from "../config/progress"
 import { worthOf, type RideStats } from "../config/rating";
 import { copy } from "../data/copy";
 import { deedsNow, expOfDeeds, useDeeds } from "./deeds";
+import { buildScore } from "./buildScore";
 import { gearScore } from "./gear";
 import { localStats, useRideStats } from "./rideStats";
 import { THEMES, picOk, topBadges, type RiderProfile, type ThemeId } from "./riders";
+import { useSavedBuild } from "./savedBuild";
 import { useWallet, walletNow } from "./wallet";
 
 /** How the rider wants their own card to look. Kept on this device. */
@@ -58,7 +60,7 @@ export const useCard = (): Card =>
     () => PLAIN,
   );
 
-/** The rider's bests, with gear score worked out from what they have collected rather than anything saved. */
+/** The rider's bests. `gear` in here is hardware points: what they have collected, not the bike they are on. */
 export function useMyStats(): RideStats {
   const stats = useRideStats();
   const wallet = useWallet();
@@ -73,6 +75,7 @@ export function useMyProfile(): RiderProfile {
   const look = useCard();
   const deeds = useDeeds();
   const { unlocked } = useEntitlement();
+  const bike = useSavedBuild().choices;
   return useMemo(() => {
     const theme = THEMES.find((t) => t.id === look.theme)!;
     const picked = look.worn.map((id) => ({ id, tier: badgeTier(BADGES.find((b) => b.id === id)!, stats) })).filter((b) => b.tier > 0);
@@ -81,14 +84,14 @@ export function useMyProfile(): RiderProfile {
       you: true,
       worth: worthOf(wallet.earned, wallet.skins),
       stats,
-      gear: stats.gear,
+      gear: buildScore(bike),
       ...playerLevel(expOf(stats, wallet.ever) + expOfDeeds(deeds)),
       theme: theme.member && !unlocked ? "volt" : theme.id,
       member: unlocked,
       pic: look.pic,
       worn: picked.length ? picked : topBadges(stats).slice(0, WORN),
     };
-  }, [stats, wallet, look, unlocked, deeds]);
+  }, [stats, wallet, look, unlocked, deeds, bike]);
 }
 
 /** EXP and level right now, for the ride loop. */

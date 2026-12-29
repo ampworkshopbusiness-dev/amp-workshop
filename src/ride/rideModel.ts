@@ -73,6 +73,8 @@ export interface RideState {
   brakeBuild: number;
   /** How hot the rotors are, 0 (cold) .. 1 (as hot as they get). Hot brakes stop the bike less. */
   brakeHeat: number;
+  /** The rear rotor, 0..1. `brakeHeat` is the front one. */
+  rearHeat?: number;
   /** Off-throttle slowdown blend, 0..1, eased so releasing the throttle never snaps. */
   coastBlend: number;
   /** Cornering slide, signed radians (same sign as steer): the rear steps out this far
@@ -151,6 +153,11 @@ export const BRAKE_FADES = 0.62;
 const BRAKE_SOAK = 3000;
 /** Share of the heat shed each second: standing still, and extra for each m/s of moving air. */
 const BRAKE_COOL = { still: 0.013, air: 0.0004 };
+/** How much of its usual stop the bike gets from the rear brake with the front wheel in the air. */
+const REAR_ALONE = 1.7;
+/** Heat a second of burnout puts in the rear brake, which is what holds the bike. */
+export const BURNOUT_HEAT = 0.11;
+export const burnHeat = (heat: number, dt: number): number => heat + (1 - heat) * BURNOUT_HEAT * dt;
 /** Stopping force left at this heat, 1 = all of it. */
 export const brakeFade = (heat: number, most = BRAKE_FADE): number => {
   /* They start going soft as they glow, and most of the bite is gone well before the top of the gauge. */
@@ -345,7 +352,7 @@ export function rideSpec(choices: BuildChoices): RideSpec {
 }
 
 export function createRideState(x = 0, z = 0, yaw = 0): RideState {
-  return { speedMps: 0, x, z, yaw, headingRad: 0, leanRad: 0, distanceM: 0, brakeBuild: 0, brakeHeat: 0, coastBlend: 0, slideRad: 0 };
+  return { speedMps: 0, x, z, yaw, headingRad: 0, leanRad: 0, distanceM: 0, brakeBuild: 0, brakeHeat: 0, rearHeat: 0, coastBlend: 0, slideRad: 0 };
 }
 
 /**
@@ -388,6 +395,8 @@ export interface Grip {
   sideMps2?: number;
   /** Brakes on this course: how many times quicker they heat up, and the bite lost once they fade. */
   brakes?: { heat: number; fade: number };
+  /** Only one wheel is on the ground, so only that brake does anything. */
+  only?: "front" | "rear";
   /** On a narrow road the back stays closer to in line under the brakes. */
   steady?: boolean;
 }
@@ -426,7 +435,14 @@ export function stepRide(
   const brakeBuild = holding
     ? Math.min(1, (state.brakeBuild ?? 0) + dt * 2.6)
     : Math.max(0, (state.brakeBuild ?? 0) - dt * 5);
-  const bite = brake * (BRAKE_INITIAL_SHARE + (1 - BRAKE_INITIAL_SHARE) * brakeBuild) * profile.strength * (spec.brakePower ?? 1) * brakeFade(state.brakeHeat ?? 0, grip.brakes?.fade);
+  const squeeze = brake * (BRAKE_INITIAL_SHARE + (1 - BRAKE_INITIAL_SHARE) * brakeBuild) * profile.strength * (spec.brakePower ?? 1);
+  /* Each end does its share, and loses its own bite as it gets hot. The rear alone stops the bike less. */
+  const share = grip.only === "front" ? 1 : grip.only === "rear" ? 0 : profile.frontShare;
+  const hotF = state.brakeHeat ?? 0;
+  const hotR = state.rearHeat ?? 0;
+  const biteF = squeeze * share * brakeFade(hotF, grip.brakes?.fade);
+  const biteR = squeeze * (1 - share) * brakeFade(hotR, grip.brakes?.fade) * (grip.only === "rear" ? REAR_ALONE : 1);
+  const bite = biteF + biteR;
 
   /* Off-throttle slowdown: stronger than plain drag, distinct from braking (no brake
      light, much softer than the brakes), eased in so a throttle release never snaps. */
@@ -446,9 +462,14 @@ export function stepRide(
   if (bite > 0) accel -= bite * BRAKE_PEAK_MPS2 * skate;
   /* Every bit of speed the brakes take off turns into heat. Bigger brakes soak up more of it,
      moving air carries it away, and the hotter they are the faster they shed it. */
-  const hot = state.brakeHeat ?? 0;
-  const work = grip.grounded === false ? 0 : Math.min(bite * BRAKE_PEAK_MPS2 * skate * dt, v) * v;
-  const brakeHeat = clamp(hot + (1 - hot) * (1 - Math.exp(-work / ((BRAKE_SOAK / (grip.brakes?.heat ?? 1)) * (spec.brakePower ?? 1)))) - hot * (BRAKE_COOL.still + BRAKE_COOL.air * v) * dt, 0, 1);
+  const soak = (BRAKE_SOAK / (grip.brakes?.heat ?? 1)) * (spec.brakePower ?? 1);
+  const warm = (hot: number, part: number, size: number) => {
+    const work = grip.grounded === false ? 0 : Math.min(part * BRAKE_PEAK_MPS2 * skate * dt, v) * v;
+    return clamp(hot + (1 - hot) * (1 - Math.exp(-work / (soak * size))) - hot * (BRAKE_COOL.still + BRAKE_COOL.air * v) * dt, 0, 1);
+  };
+  /* The rotors are sized for an even bike: ask one end for more than its share and it heats up quicker. */
+  const brakeHeat = warm(hotF, biteF, BRAKE_SETUPS.balanced.frontShare);
+  const rearHeat = warm(hotR, biteR, BRAKE_SETUPS.balanced.rearShare);
   let speed = Math.max(0, v + accel * dt);
   /* Riding off the pavement onto slower ground eases the speed down instead of cutting it. */
   if (speed > spec.topSpeedMps) speed = off < 1 ? Math.max(spec.topSpeedMps, Math.min(speed, v - 2 * dt)) : spec.topSpeedMps;
@@ -517,6 +538,7 @@ export function stepRide(
     distanceM: state.distanceM + speed * dt,
     brakeBuild,
     brakeHeat,
+    rearHeat,
     coastBlend,
     slideRad,
     open: throttle,

@@ -8,11 +8,16 @@ import { motorKind } from "../../lib/partLabels";
 import { aimAt, badgePrints, bossOf, buildPart, LOTS, today, usePrints, type Lot, type Prints } from "../../lib/blueprints";
 import { BUILD_DEFAULTS } from "../../lib/buildModel";
 import { fx } from "../../lib/fx";
+import { useMyProfile } from "../../lib/progress";
 import { useRideStats } from "../../lib/rideStats";
+import { bossRider, gearOf } from "../../ride/course/rivals";
 import { hasBuilt, useWallet, type Wallet } from "../../lib/wallet";
 import { FIRST, FLASH, LAST } from "../diorama/buildTimes";
 import { Diorama } from "../diorama/Diorama";
 import { prefersStill } from "../labs/webgl";
+import { PrintIcon } from "../ui/Blueprint";
+import { BOSS_MARKS } from "../ui/marks";
+import { GearScore } from "../ui/Profile";
 import { Rarity } from "../ui/Rarity";
 import { SoundToggle } from "./SoundToggle";
 import "../../styles/builder.css";
@@ -44,7 +49,7 @@ const Coins = ({ value }: { value: number }) => (
 
 const PrintCount = ({ value }: { value: string | number }) => (
   <span className="bp-prints">
-    <i aria-hidden="true" />
+    <PrintIcon />
     {value}
   </span>
 );
@@ -99,6 +104,7 @@ export function Builder() {
   const needCoins = Math.max(0, lot.fee - purse);
   const ready = prints.live && !needPrints && !needCoins;
   const boss = bossOf();
+  const mine = useMyProfile().gear;
   const beaten = prints.boss === today();
   const repeat = prints.day === today() ? prints.today : 0;
 
@@ -207,7 +213,7 @@ export function Builder() {
         )}
         <div className="bp-boss">
           <h3>
-            {a.boss.title}: {a.boss.names[boss.who % a.boss.names.length]}
+            {a.boss.title}: {a.boss.names[boss.who % a.boss.names.length]} <GearScore score={gearOf(bossRider(boss.who), mine, true)} size="sm" mark={BOSS_MARKS[boss.who % BOSS_MARKS.length]} />
           </h3>
           <p className="bp-note">{beaten ? a.boss.beaten : `${a.boss.bodyBefore}${trackName[boss.map]}${a.boss.bodyAfter}`}</p>
           {beaten ? null : <Link to={`/labs?ride=${boss.map}&boss=1`}>{a.boss.cta}</Link>}

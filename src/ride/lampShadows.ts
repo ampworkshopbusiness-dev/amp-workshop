@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { Detail } from "./detail";
 import type { SunMap } from "./sunlight";
 
 type Three = typeof import("three");
@@ -16,17 +17,18 @@ const REACH = 24;
  * riders sweep past in its beam. In town the nearest street lamp or sign also lights the bike, and
  * the bike's shadow swings round it going by. While these do the work the moon casts none.
  */
-export function createLampShadows(T: Three, scene: THREE.Scene, beam: THREE.SpotLight, sun: THREE.DirectionalLight, o: { map: SunMap; phone: boolean; glows: Glow[] }) {
-  if (o.phone) return { set() {}, step() {}, rest() {}, dispose() {} };
+export function createLampShadows(T: Three, scene: THREE.Scene, beam: THREE.SpotLight, sun: THREE.DirectionalLight, o: { map: SunMap; level: Detail; glows: Glow[] }) {
+  if (o.level === "low") return { set() {}, step() {}, rest() {}, dispose() {} };
+  const size = o.level === "ultra" ? 2048 : 1024;
   beam.castShadow = true;
-  beam.shadow.mapSize.set(1024, 1024);
+  beam.shadow.mapSize.set(size, size);
   beam.shadow.bias = -0.0012;
   beam.shadow.normalBias = 0.04;
-  beam.shadow.radius = 2;
+  beam.shadow.radius = o.level === "ultra" ? 4 : 2.6;
   const lamp = o.map === "city" ? new T.SpotLight(0xffffff, 0, 44, 0.82, 0.95, 1.2) : null;
   if (lamp) {
     lamp.castShadow = true;
-    lamp.shadow.mapSize.set(1024, 1024);
+    lamp.shadow.mapSize.set(size, size);
     lamp.shadow.bias = -0.0012;
     lamp.shadow.normalBias = 0.05;
     lamp.shadow.radius = 2.5;

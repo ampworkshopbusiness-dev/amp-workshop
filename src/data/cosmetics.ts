@@ -2,8 +2,8 @@
  * Looks-only parts for the bike: headlight, lens, fork plate, seat cover and battery case.
  *
  * None of these change a number on the page. Brakes and suspension setup are the parts here
- * that ride differently, in the ride only. `member: true` marks a finish that needs a
- * membership; the first entry of every list is the free default. Shapes and prints are
+ * that ride differently, in the ride only. The first entry of every list is the free default and
+ * every other look needs a membership code. Shapes and prints are
  * original drawings: a brand is named in plain letters only, never as a copied logo.
  */
 export interface CosmeticOption {
@@ -32,10 +32,10 @@ export const headlights: HeadlightOption[] = [
 
 export const lensColors: LensOption[] = [
   { id: "clear", label: "Clear", lens: 0xe6f3ff, beam: 0xfff1cf },
-  { id: "yellow", label: "Yellow", member: true, lens: 0xffa90a, beam: 0xffbd30 },
-  { id: "blue", label: "Blue", member: true, lens: 0x2f7dff, beam: 0x4d8dff },
-  { id: "red", label: "Red", member: true, lens: 0xff2a22, beam: 0xff4034 },
-  { id: "purple", label: "Purple", member: true, lens: 0x9a3cff, beam: 0xa65cff },
+  { id: "yellow", label: "Yellow", lens: 0xffa90a, beam: 0xffbd30 },
+  { id: "blue", label: "Blue", lens: 0x2f7dff, beam: 0x4d8dff },
+  { id: "red", label: "Red", lens: 0xff2a22, beam: 0xff4034 },
+  { id: "purple", label: "Purple", lens: 0x9a3cff, beam: 0xa65cff },
 ];
 
 export const forkPlates: CosmeticOption[] = [
@@ -46,28 +46,28 @@ export const forkPlates: CosmeticOption[] = [
 
 export const plateDesigns: CosmeticOption[] = [
   { id: "black", label: "Plain black" },
-  { id: "number", label: "Race number", member: true },
-  { id: "slash", label: "Volt slash", member: true },
-  { id: "stripes", label: "Racing stripes", member: true },
-  { id: "camo", label: "Night camo", member: true },
-  { id: "carbon", label: "Carbon fiber", member: true },
+  { id: "number", label: "Race number" },
+  { id: "slash", label: "Volt slash" },
+  { id: "stripes", label: "Racing stripes" },
+  { id: "camo", label: "Night camo" },
+  { id: "carbon", label: "Carbon fiber" },
 ];
 
 export const seatCovers: CosmeticOption[] = [
   { id: "black", label: "Plain black" },
-  { id: "ribbed", label: "Gripper, black with gray ribs", member: true },
-  { id: "red", label: "Gripper, red with white ribs", member: true },
-  { id: "redrib", label: "Gripper, black with red ribs", member: true },
-  { id: "white", label: "Gripper, white with red ribs", member: true },
-  { id: "blue", label: "Gripper, blue with white ribs", member: true },
-  { id: "tan", label: "Gripper, tan with brown ribs", member: true },
-  { id: "camo", label: "Night camo with black ribs", member: true },
-  { id: "checker", label: "Checkerboard with black ribs", member: true },
+  { id: "ribbed", label: "Gripper, black with gray ribs" },
+  { id: "red", label: "Gripper, red with white ribs" },
+  { id: "redrib", label: "Gripper, black with red ribs" },
+  { id: "white", label: "Gripper, white with red ribs" },
+  { id: "blue", label: "Gripper, blue with white ribs" },
+  { id: "tan", label: "Gripper, tan with brown ribs" },
+  { id: "camo", label: "Night camo with black ribs" },
+  { id: "checker", label: "Checkerboard with black ribs" },
 ];
 
 export const batteryCases: CosmeticOption[] = [
   { id: "black", label: "Black" },
-  { id: "carbon", label: "Carbon fiber", member: true },
+  { id: "carbon", label: "Carbon fiber" },
 ];
 
 export interface BrakeOption extends CosmeticOption {
@@ -142,7 +142,7 @@ const FINISHES = {
   anodized: { id: "anodized", label: "Anodized", metal: 0.92, rough: 0.3, shine: 0.7 },
   chrome: { id: "chrome", label: "Chrome", metal: 1, rough: 0.05, color: 0xf2f5f8, shine: 1.25 },
   blackout: { id: "blackout", label: "Matte black", metal: 0.05, rough: 0.92, color: 0x0b0c0e },
-  carbon: { id: "carbon", label: "Carbon fiber", metal: 0.35, rough: 0.24, color: 0x23272d, member: true },
+  carbon: { id: "carbon", label: "Carbon fiber", metal: 0.35, rough: 0.24, color: 0x23272d },
 } satisfies Record<string, FinishOption>;
 export const frameFinishes: FinishOption[] = [FINISHES.gloss, FINISHES.powder, FINISHES.chrome, FINISHES.blackout, FINISHES.carbon];
 export const wheelFinishes: FinishOption[] = [FINISHES.anodized, FINISHES.gloss, FINISHES.powder, FINISHES.chrome, FINISHES.blackout];
@@ -182,7 +182,7 @@ export const panelColors: PartColor[] = [{ id: "stock", label: "Match the frame"
 export const pegColors: PartColor[] = [{ id: "stock", label: "Polished" }, COLORS.black, WHITE, GOLD, ...OTHERS];
 
 /** Plastics also come in woven carbon. It goes last: share links store the position. */
-const CARBON: PartColor = { id: "carbon", label: "Carbon fiber", member: true };
+const CARBON: PartColor = { id: "carbon", label: "Carbon fiber" };
 export const fenderColors: PartColor[] = [...barColors, CARBON];
 
 /** Frame skins, bought with coins. Prices are in `src/config/coins.ts`, by the same id. */
@@ -231,7 +231,7 @@ export interface Cosmetics {
   pegColorId?: string;
 }
 
-export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
+const LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
   lightId: headlights,
   lensId: lensColors,
   plateId: forkPlates,
@@ -255,13 +255,22 @@ export const COSMETIC_LISTS: Record<keyof Cosmetics, CosmeticOption[]> = {
   panelColorId: [...panelColors, CARBON],
   pegColorId: pegColors,
 };
+/** These change how the ride feels, so they are parts and stay free. */
+const RIDES_DIFFERENTLY: (keyof Cosmetics)[] = ["brakeId", "valvingId", "rearShockId"];
+/** Every look past the stock one needs a code from a membership. */
+export const COSMETIC_LISTS = Object.fromEntries(
+  Object.entries(LISTS).map(([key, list]) => [
+    key,
+    RIDES_DIFFERENTLY.includes(key as keyof Cosmetics) ? list : list.map((o, i) => (i ? { ...o, member: true } : o)),
+  ]),
+) as Record<keyof Cosmetics, CosmeticOption[]>;
 export const COSMETIC_KEYS = Object.keys(COSMETIC_LISTS) as (keyof Cosmetics)[];
 
 /** One tap sets the whole bike. The rest of the build is left alone. */
 export const looksSetups: { id: string; label: string; set: Cosmetics; member?: boolean }[] = [
-  { id: "blackout", label: "Full matte black", set: { frameFinishId: "blackout", wheelFinishId: "blackout", rimColorId: "black", spokeColorId: "black", plateDesignId: "black", seatId: "black", caseId: "black" } },
-  { id: "chrome", label: "Full chrome", set: { frameFinishId: "chrome", wheelFinishId: "chrome", rimColorId: "silver", spokeColorId: "silver" } },
-  { id: "powder", label: "Powdercoat", set: { frameFinishId: "powder", wheelFinishId: "powder" } },
+  { id: "blackout", label: "Full matte black", member: true, set: { frameFinishId: "blackout", wheelFinishId: "blackout", rimColorId: "black", spokeColorId: "black", plateDesignId: "black", seatId: "black", caseId: "black" } },
+  { id: "chrome", label: "Full chrome", member: true, set: { frameFinishId: "chrome", wheelFinishId: "chrome", rimColorId: "silver", spokeColorId: "silver" } },
+  { id: "powder", label: "Powdercoat", member: true, set: { frameFinishId: "powder", wheelFinishId: "powder" } },
   {
     id: "carbon", label: "Full carbon fiber", member: true,
     set: {

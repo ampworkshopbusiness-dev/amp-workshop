@@ -1,3 +1,4 @@
+import { START_SECS, STARTS, kickOf, rollStart, type Start } from "../burnout";
 import type { RideSpec, Tip, VerticalState } from "../rideModel";
 import { createVerticalState, stepTip, stepVertical } from "../rideModel";
 import { DIRT, EXTRAS, SOLIDS, SPLIT } from "./layout";
@@ -44,6 +45,8 @@ export interface Rival {
   fall: number;
   /** Seconds of push left from a boost pad. */
   boost: number;
+  /** What the burnout on the line was worth. */
+  start: Start;
   /** Late off the line by this much. */
   react: number;
   /** Keeps two racers from ever moving in step. */
@@ -79,6 +82,8 @@ interface Rider {
   wide: number;
   /** Wheelies per lap. */
   show: number;
+  /** How often a burnout on the line comes out perfect. */
+  burn: number;
   /** Moves over in front of whoever is right behind. */
   blocks?: boolean;
 }
@@ -89,17 +94,17 @@ interface Rider {
  */
 export const RIDERS: Rider[] = [
   /* The blocker: guards the inside and never gives up a place for free. */
-  { top: 0.99, torque: 1.01, nerve: 0.99, late: 1.0, slide: 1, surge: 0, react: 0.3, line: 0.6, wander: 0.2, crash: 0.15, wide: 0.15, show: 1, blocks: true },
+  { top: 0.99, torque: 1.01, nerve: 0.99, late: 1.0, slide: 1, surge: 0, react: 0.3, line: 0.6, wander: 0.2, crash: 0.15, wide: 0.15, show: 1, burn: 0.35, blocks: true },
   /* The late braker: last on the brakes, and sometimes too late. */
-  { top: 1.0, torque: 1.0, nerve: 1.0, late: 1.03, slide: 1.4, surge: 0, react: 0.35, pads: true, line: -1.2, wander: 0.4, crash: 0.25, wide: 0.5, show: 1.4 },
+  { top: 1.0, torque: 1.0, nerve: 1.0, late: 1.03, slide: 1.4, surge: 0, react: 0.35, pads: true, line: -1.2, wander: 0.4, crash: 0.25, wide: 0.5, show: 1.4, burn: 0.2 },
   /* The smooth one: gives little away early, comes on strong at the end, hardly ever falls. */
-  { top: 0.98, torque: 0.98, nerve: 1.02, late: 0.98, slide: 0.6, surge: -1, react: 0.45, line: 1.5, wander: 0.1, crash: 0.05, wide: 0.08, show: 0.5 },
+  { top: 0.98, torque: 0.98, nerve: 1.02, late: 0.98, slide: 0.6, surge: -1, react: 0.45, line: 1.5, wander: 0.1, crash: 0.05, wide: 0.08, show: 0.5, burn: 0.6 },
   /* The corner rider: slow on the straights, quick through the bends. */
-  { top: 0.97, torque: 1.02, nerve: 1.03, late: 1.01, slide: 1, surge: 0, react: 0.3, pads: true, line: -2.1, wander: 0.3, crash: 0.15, wide: 0.2, show: 1.2 },
+  { top: 0.97, torque: 1.02, nerve: 1.03, late: 1.01, slide: 1, surge: 0, react: 0.3, pads: true, line: -2.1, wander: 0.3, crash: 0.15, wide: 0.2, show: 1.2, burn: 0.4 },
   /* The drag racer: first off the line and gone on the straights, careful everywhere else. */
-  { top: 1.03, torque: 1.03, nerve: 0.97, late: 0.97, slide: 0.9, surge: 1, react: 0.12, line: 0.2, wander: 0.3, crash: 0.25, wide: 0.25, show: 3 },
+  { top: 1.03, torque: 1.03, nerve: 0.97, late: 0.97, slide: 0.9, surge: 1, react: 0.12, line: 0.2, wander: 0.3, crash: 0.25, wide: 0.25, show: 3, burn: 0.8 },
   /* All or nothing. */
-  { top: 1.02, torque: 1.02, nerve: 1.01, late: 1.02, slide: 1.5, surge: 1, react: 0.2, pads: true, line: 2.2, wander: 0.8, crash: 0.7, wide: 0.6, show: 2.4 },
+  { top: 1.02, torque: 1.02, nerve: 1.01, late: 1.02, slide: 1.5, surge: 1, react: 0.2, pads: true, line: 2.2, wander: 0.8, crash: 0.7, wide: 0.6, show: 2.4, burn: 0.3 },
 ];
 export const RIVALS = 4;
 /** The most any racer's bike differs from the player's, the boss included (owner's rule). */
@@ -112,6 +117,11 @@ export function statsOf(who: number, boss = false): { top: number; torque: numbe
   return { top: near(top + k), torque: near(torque + k), nerve: near(nerve + k), late: near(late + k) };
 }
 export const SLOTS = [0, 2.4, -2.4, 4.7, -4.7];
+/** The gear score of a rider's bike, from how it compares with the player's. */
+export function gearOf(who: number, mine: number, boss = false): number {
+  const { top, torque, nerve, late } = statsOf(who, boss);
+  return Math.round(mine * (top * 0.5 + torque * 0.3 + nerve * 0.1 + late * 0.1));
+}
 /** Which rider the boss is. The same all day, so a rematch is against the same bike. */
 export const bossRider = (day: number): number => ((day % RIDERS.length) + RIDERS.length) % RIDERS.length;
 /** Places on the grid, all level with the rider. Drawn at random each race. */
@@ -166,6 +176,8 @@ export function createRivals(random: () => number = Math.random, laps = 1, track
       shake: 0,
       peg: 0,
       boost: 0,
+      /* The boss never cooks a tire. */
+      start: chief ? (random() < 0.7 ? "perfect" : "good") : rollStart(me.burn, random),
       react: 0.05 + random() * me.react,
       phase: random() * 50,
       finish: null,
@@ -266,9 +278,11 @@ export function stepRivals(field: Rival[], spec: RideSpec, player: PlayerSpot, t
     }
     if (slip !== undefined && !late) limit *= 0.8;
     if (time < r.react) limit = 0;
+    else if (time - dt < r.react) r.speed = Math.max(r.speed, kickOf(r.start, spec.topSpeedMps));
+    const launch = time < START_SECS ? STARTS[r.start].pull : 1;
     const ratio = Math.min(1, r.speed / Math.max(6, top * 1.03));
     if (r.vert.grounded) {
-      r.speed += r.speed < limit ? spec.accelMps2 * near(bike.torque + push) * (pushed > 1 ? BOOST.pull : 1) * (1 - ratio ** 4) * dt : -Math.min(Math.max(grip ? 8 : 6, brakes * 1.1) * dt, r.speed - limit);
+      r.speed += r.speed < limit ? spec.accelMps2 * launch * near(bike.torque + push) * (pushed > 1 ? BOOST.pull : 1) * (1 - ratio ** 4) * dt : -Math.min(Math.max(grip ? 8 : 6, brakes * 1.1) * dt, r.speed - limit);
     }
 
     /* Where to be: inside for the next corner, else the favorite line, never quite the same twice. */

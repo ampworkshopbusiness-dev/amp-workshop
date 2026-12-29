@@ -1,12 +1,10 @@
 import { useEffect, type CSSProperties } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { COIN_SKINS } from "../../config/coins";
 import { BUILD_DEFAULTS } from "../../lib/buildModel";
 import { copy } from "../../data/copy";
 import { clearFreshDeeds, noteDeed, useFreshDeeds } from "../../lib/deeds";
 import { useCard } from "../../lib/progress";
 import { useSavedBuild } from "../../lib/savedBuild";
-import { useWallet } from "../../lib/wallet";
 import { useEntitlement } from "../money/PremiumGate";
 import { DEED_GLYPH } from "./DeedWall";
 import { Medal, tierColor } from "./Medal";
@@ -16,7 +14,6 @@ import "../../styles/profile.css";
 export function DeedWatch() {
   const { pathname, search } = useLocation();
   const card = useCard();
-  const { skins } = useWallet();
   const { unlocked } = useEntitlement();
   const build = useSavedBuild().choices;
   const fresh = useFreshDeeds();
@@ -34,8 +31,8 @@ export function DeedWatch() {
     if (card.pic) noteDeed("card", "pic");
   }, [card]);
   useEffect(() => {
-    for (const s of skins) if (COIN_SKINS[s]) noteDeed("skins", s);
-  }, [skins]);
+    if (build.skinId) noteDeed("skins", build.skinId);
+  }, [build.skinId]);
   useEffect(() => {
     if (unlocked) noteDeed("member");
   }, [unlocked]);

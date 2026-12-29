@@ -28,6 +28,9 @@ export function stepGrime(g: Grime, ground: GrimeGround, raining: boolean, meter
   return { dirt: unit(g.dirt - (m * rub) / OFF.dirt), mud: unit(g.mud - (m * rub) / OFF.mud), wet: unit(g.wet + (raining || ground === "puddle" ? m / UP.wet : -(m * rub) / OFF.wet)) };
 }
 
+/** A burnout throws everything off and dries the tread, in about a second. */
+export const spinClean = (g: Grime, dt: number): Grime => stepGrime(g, "road", false, 36 * dt, true);
+
 /** Grip the tires have lost, 0 to about 0.3. Mud on pavement is the worst of it; on loose ground a coat of dirt changes little. */
 export function grimeLoss(g: Grime, ground: GrimeGround, raining: boolean): number {
   if (ground === "loose" || ground === "mud") return 0.1 * g.mud;

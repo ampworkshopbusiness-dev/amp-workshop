@@ -24,3 +24,8 @@ html body .tpick li button:focus-visible { outline: 3px solid #fff; outline-offs
 }
 @media (prefers-reduced-motion: reduce) { html body .tpick li button { transition: none; } html body .tpick li button:hover { translate: none; } }
 html body .ride-maps-inner.tpick { width: min(1180px, 100%); max-width: none; }
+.tpick-boss { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: 0; color: #dbe4f0; }
+.tpick-boss b { color: #fff; font-size: 22px; }
+.tpick-boss span:last-child { flex-basis: 100%; text-align: center; }
+.tpick-prints { display: inline-flex; align-items: center; gap: 7px; color: #bfe3ff; font-size: 16px; }
+html body .tpick li .tpick-prints svg { width: 26px; height: 26px; margin: 0; aspect-ratio: auto; background: none; grid-row: auto; }

@@ -258,7 +258,7 @@ function Hero() {
   const ask = openId ? `/diagnose?s=${openId}` : !shop && !read?.danger && guesses[0] ? `/diagnose?s=${guesses[0].symptom.id}` : text.trim() ? `/diagnose?q=${encodeURIComponent(text.trim())}` : "/diagnose";
   return (
     <section className="home-hero" data-asking={asking ? (rows.length ? "answers" : "open") : undefined}>
-      <div className="home-stage">{bike ? <EMoto3D room scrollsPast quality={prefs.quality} choices={choices} label={asking ? copy.library.bikeLabel : copy.labs.build.panel.rigLabel} view={area ? LOOKS[area] : asking ? CLOSER : null}>{numbers ? <BikeSpots area={area} onPick={pick} /> : null}</EMoto3D> : null}</div>
+      <div className="home-stage">{bike ? <EMoto3D room scrollsPast={!asking} quality={prefs.quality} choices={choices} label={asking ? copy.library.bikeLabel : copy.labs.build.panel.rigLabel} view={area ? LOOKS[area] : asking ? CLOSER : null}>{numbers ? <BikeSpots area={area} onPick={pick} /> : null}</EMoto3D> : null}</div>
       <div className="home-words">
         <Fold open={!asking}>
           <h1>{c.hero.title}</h1>

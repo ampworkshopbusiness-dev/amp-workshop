@@ -1,5 +1,5 @@
 import { dressHill } from "../ranges";
-import { isLow } from "../detail";
+import { isLow, plenty } from "../detail";
 import type * as THREE from "three";
 import type { FreeWorld, Obstacle, SurfaceKind } from "../city/layout";
 import { createExtraMeshes } from "./extraMeshes";
@@ -85,7 +85,7 @@ export function createCourseWorld(T: Three, scene: THREE.Scene, opts: { accent: 
     }
     ground.geometry.computeVertexNormals();
     /* Forest and bare rock on those hills. */
-    dressHill(T, root, own, { pines: isLow() ? 350 : 1100, rocks: isLow() ? 70 : 240 }, () => {
+    dressHill(T, root, own, { pines: isLow() ? 350 : Math.round(1100 * plenty()), rocks: isLow() ? 70 : Math.round(240 * plenty()) }, () => {
       const [x, z] = [INNER.x + (rand() - 0.5) * 860, INNER.z + (rand() - 0.5) * 860];
       const y = hillAt(x, z);
       return y > 3 ? { x, y, z } : null;

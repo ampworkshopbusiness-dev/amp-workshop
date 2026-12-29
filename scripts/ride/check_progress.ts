@@ -1,3 +1,6 @@
+import { BUILD_DEFAULTS } from "../../src/lib/buildModel";
+import { MOD_LIST } from "../../src/data/mods";
+import { buildScore } from "../../src/lib/buildScore";
 import { COIN_SKINS, itemValue } from "../../src/config/coins";
 import { DEEDS, deedExp } from "../../src/config/deeds";
 import { BADGES, BADGE_TIERS, BAND_COLORS, LEVEL_BANDS, MAX_LEVEL, badgeSteps, badgeTier, placeBand, topShare, expFor, expOf, extraRollChance, GEAR_BANDS, gearBand, playerLevel } from "../../src/config/progress";
@@ -8,6 +11,7 @@ import { DEED_GLYPH } from "../../src/components/ui/DeedWall";
 import { TWO_KINDS, holds, isMythic, motorPart, partPrice } from "../../src/config/parts";
 import { allMotors } from "../../src/lib/buildModel";
 import { PRIZES } from "../../src/lib/junk";
+import { COSMETIC_KEYS, COSMETIC_LISTS, resolveCosmetics } from "../../src/data/cosmetics";
 import { motorName } from "../../src/lib/partLabels";
 import { gearScore, gearScoreOf } from "../../src/lib/gear";
 import { withoutLight, type Wallet } from "../../src/lib/wallet";
@@ -38,18 +42,36 @@ ok(placeBand(1, 153) === "gold" && placeBand(2, 153) === "silver" && placeBand(3
 ok(topShare(1, 153) === 1 && topShare(153, 153) === 100, "top 1% to top 100%");
 ok(DEEDS.every((d) => copy.ranking.deeds.list[d.id] && DEED_GLYPH[d.id] && d.tier >= 1 && d.tier <= BADGE_TIERS && d.goal > 0) && new Set(DEEDS.map((d) => d.id)).size === DEEDS.length, `${DEEDS.length} site achievements, each with words and a medal`);
 ok(deedExp(DEEDS.find((d) => d.on === "member")!) === 0, "membership gives no EXP");
-/* Gear score is what was collected: hardware only, and it can only go up. */
+/* Hardware points are what was collected, and can only go up. */
 const all = gearScoreOf(() => true);
 const free = gearScoreOf((id) => !isMythic(id));
 const walletOf = (skins: string[]): Wallet => ({ coins: 0, earned: 0, unlimited: false, skins, account: null });
-console.log(`     gear score: ${gearScore(walletOf([]))} to start, ${free} with everything but mythic parts, ${all} with it all`);
-ok(all >= GEAR_BANDS[6] && all < GEAR_BANDS[6] * 1.12, "black gear score takes nearly every part there is");
-ok(gearBand(free) === 4, "red gear score takes mythic parts");
-ok(gearScore(walletOf(Object.keys(COIN_SKINS))) === gearScore(walletOf([])), "skins never change gear score");
+console.log(`     hardware points: ${gearScore(walletOf([]))} to start, ${free} with everything but mythic parts, ${all} with it all`);
+ok(all >= GEAR_BANDS[6] && all < GEAR_BANDS[6] * 1.12, "all hardware points fill the Full build badge");
+ok(gearBand(free) === 4, "red hardware points take mythic parts");
+ok(gearScore(walletOf(Object.keys(COIN_SKINS))) === gearScore(walletOf([])), "skins never change hardware points");
 ok(gearScore(walletOf(["m-5000", "frame-long"])) > gearScore(walletOf(["m-5000"])) && gearScore(walletOf(["m-5000", "m-3000"])) > gearScore(walletOf(["m-5000"])), "every part collected raises it, a smaller one too");
+/* Gear score is the bike as it stands. */
+{
+  const plain = { ...BUILD_DEFAULTS, batteryId: null };
+  const [start, fast, best] = [
+    buildScore({ ...plain, motorId: "qiwang-1000", controllerId: "votol-em100", series: 13, ampHours: 20 }),
+    buildScore({ ...plain, motorId: "fardriver-10kw", controllerId: "komoto-rush", series: 28, ampHours: 40 }),
+    buildScore({ ...plain, motorId: "mythic-m80", controllerId: "mythic-c3000", series: 66, ampHours: 60, mods: Object.fromEntries(MOD_LIST.map((m) => [m.id, m.levels.length - 1])) as never, treadId: "slick", chassisId: "short" }),
+  ];
+  console.log(`     gear score: ${start} to start, ${fast} at the top without mythic parts, ${best} with everything`);
+  ok(gearBand(start) === 0 && gearBand(fast) < 5 && gearBand(best) === 6, "only a mythic build reaches red or black");
+  ok(buildScore({ ...plain, colorId: "racing", rimColorId: "gold" }) === buildScore(plain), "colors never change gear score");
+  ok(buildScore({ ...plain, treadId: "slick" }) > buildScore(plain) && buildScore({ ...plain, chassisId: "heavy" }) !== buildScore(plain), "tires and frame do");
+}
 /* A motor drop is a hub motor or a mid drive, never a guess, and the ones won before the split still cover both. */
 const both = [...new Set(allMotors.map((m) => m.watts))].filter((w) => new Set(allMotors.filter((m) => m.watts === w).map((m) => m.kind === "mid")).size === 2);
 ok(both.sort((x, y) => x - y).join() === TWO_KINDS.join(), "the sizes that come both ways are the ones that are split");
+const best = Object.fromEntries(COSMETIC_KEYS.map((k) => [k, COSMETIC_LISTS[k].at(-1)!.id]));
+const shut = resolveCosmetics(best, false);
+const open = COSMETIC_KEYS.filter((k) => COSMETIC_LISTS[k].length > 1 && shut[k] !== COSMETIC_LISTS[k][0].id);
+ok(open.join() === "brakeId,valvingId,rearShockId", "without a code every look is the stock one, and brakes and shocks stay free");
+ok(Object.keys(COIN_SKINS).every((id) => PRIZES.some((p) => p.id === id)), "every skin can still be won in a spin");
 const drops = PRIZES.filter((p) => p.kind === "motor");
 ok(drops.every((p) => / W (hub motor|mid drive)$/.test(p.name) && allMotors.filter((m) => motorPart(m) === p.id).every((m) => motorName(m) === p.name)), `${drops.length} motor drops, each named by its kind`);
 ok(Math.abs(PRIZES.reduce((n, p) => n + p.chance, 0) - 100) < 1e-6, "the chances still add up to 100%");
@@ -63,7 +85,7 @@ ok((Object.keys(NO_STATS) as (keyof RideStats)[]).every((k) => {
 ok(expOf(some, ["frame-heavy"]) - expOf(some, []) === itemValue("frame-heavy") / 2, "unlocking a frame gives EXP once");
 ok(expOf(some, ["frame-heavy", "frame-heavy"]) === expOf(some, ["frame-heavy"]), "the same unlock twice counts once");
 ok(mergeStats(some, { lapS: 90, circuitS: 80 }).lapS === 90 && mergeStats({ ...some, circuitS: 70 }, { circuitS: 80 }).circuitS === 70, "times keep the quicker one");
-ok(chassisList.every((c) => c.id === "mid" || (itemValue(chassisItem(c.id)) > 0 && gearScore(walletOf([chassisItem(c.id)])) > gearScore(walletOf([])))), "every frame that costs coins raises the gear score");
+ok(chassisList.every((c) => c.id === "mid" || (itemValue(chassisItem(c.id)) > 0 && gearScore(walletOf([chassisItem(c.id)])) > gearScore(walletOf([])))), "every frame that costs coins raises hardware points");
 const swapped = [withoutLight({ earned: 10, skins: ["frame-light"] }), withoutLight({ earned: 10, skins: ["frame-short", "frame-light"] })];
 ok(JSON.stringify(swapped) === '[{"earned":410,"skins":["frame-short"]},{"earned":2010,"skins":["frame-short"]}]', "a Light frame turns into Short, and nobody loses coins");
 ok(extraRollChance(1) === 0 && extraRollChance(12) === 11 && extraRollChance(MAX_LEVEL) === 50, "one percent a level for a second roll, half at most");

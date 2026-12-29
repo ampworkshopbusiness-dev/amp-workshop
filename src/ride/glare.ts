@@ -34,7 +34,8 @@ function star(T: Three): THREE.CanvasTexture {
  * under the sun or a street lamp, and a flare on every lamp and sign in the city after dark. The
  * city's are one draw together, however many there are.
  */
-export function createGlare(T: Three, scene: THREE.Scene, bike: THREE.Object3D, steer: THREE.Object3D | undefined, o: { glows: Glow[]; lampColor: number }) {
+export function createGlare(T: Three, scene: THREE.Scene, bike: THREE.Object3D, steer: THREE.Object3D | undefined, o: { glows: Glow[]; lampColor: number; /** Ultra detail: brighter, wider glare. */ rich?: boolean }) {
+  const more = o.rich ? 1.35 : 1;
   const tex = star(T);
   const mats: THREE.Material[] = [];
   const flare = (color: number) => {
@@ -82,8 +83,8 @@ export function createGlare(T: Three, scene: THREE.Scene, bike: THREE.Object3D, 
     set(isDay: boolean, isRain: boolean) {
       [day, rain] = [isDay, isRain];
       lamps.visible = !day;
-      lampMat.opacity = rain ? 0.78 : 0.55;
-      lampMat.size = rain ? 13 : 10;
+      lampMat.opacity = (rain ? 0.78 : 0.55) * (o.rich ? 1.2 : 1);
+      lampMat.size = (rain ? 13 : 10) * more;
     },
     /** `sun` is the way to the sun, or null when it is not shining on the bike. */
     step(camera: THREE.Camera, sun: THREE.Vector3 | null, on: boolean, skip: THREE.Object3D | null) {
@@ -103,7 +104,7 @@ export function createGlare(T: Three, scene: THREE.Scene, bike: THREE.Object3D, 
       const glare = on ? facing ** 10 * (day ? 0.4 : 1) + facing ** 3 * (day ? 0.08 : 0.3) : 0;
       lamp.visible = glare > 0.02;
       lamp.material.opacity = Math.min(1, glare);
-      lamp.scale.setScalar(1.1 + 2.4 * glare);
+      lamp.scale.setScalar((1.1 + 2.4 * glare) * more);
 
       let best: THREE.PointLight | null = null;
       if (!sun) for (const l of near) if (l.intensity > 2 && l.visible && (!best || l.position.distanceToSquared(bike.position) < best.position.distanceToSquared(bike.position))) best = l;
@@ -123,7 +124,7 @@ export function createGlare(T: Three, scene: THREE.Scene, bike: THREE.Object3D, 
         g.sprite.visible = true;
         g.sprite.position.copy(at).addScaledVector(toEye, 0.06);
         g.sprite.material.opacity = shine * 0.85;
-        g.sprite.scale.setScalar(g.size * (0.6 + shine));
+        g.sprite.scale.setScalar(g.size * (0.6 + shine) * more);
         if (sun) g.sprite.material.color.setHex(0xfff0d2);
         else g.sprite.material.color.copy(best!.color);
       }

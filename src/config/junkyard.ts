@@ -35,12 +35,16 @@ export type Laps = (typeof LAP_CHOICES)[number];
 const LAP_BONUS = { rare: 0.15, epic: 0.35, legendary: 0.5 };
 /** Each step harder a circuit is counts like this many extra laps. */
 const HARD = 1;
+/** Beating the boss counts like a track this many steps harder. */
+export const BOSS_LOOT = 2;
 /** The odds for a place, in percent. A longer race or a harder track has better ones, and common and uncommon give way. */
 export function raceChances(place: number, laps = 1, hard = 0): Record<Tier, number> {
   const base = RACE_CHANCES[Math.min(5, Math.max(1, Math.round(place))) as 1 | 2 | 3 | 4 | 5];
   if (laps <= 1 && !hard) return base;
   const up = (id: "rare" | "epic" | "legendary") => Math.round(base[id] * (1 + LAP_BONUS[id] * (laps - 1 + hard * HARD)) * 10) / 10;
-  const [rare, epic, legendary] = [up("rare"), up("epic"), up("legendary")];
+  const [epic, legendary] = [up("epic"), up("legendary")];
+  /* Common and uncommon never quite run out. */
+  const rare = Math.min(up("rare"), Math.round((95 - epic - legendary) * 10) / 10);
   const rest = 100 - rare - epic - legendary;
   const uncommon = Math.round(((rest * base.uncommon) / (base.common + base.uncommon)) * 10) / 10;
   return { common: Math.round((rest - uncommon) * 10) / 10, uncommon, rare, epic, legendary };

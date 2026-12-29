@@ -129,6 +129,23 @@ ok(mergeStats({ lapS: 120, topMph: 30 }, { lapS: 100, topMph: 20 }).lapS === 100
   ok(pegSteer(q, 0) === 1, "and the bike keeps turning between taps");
   for (let i = 0; i < 120; i++) q = stepPeg(q, { ...on, steer: 0 }, 1 / 60);
   ok(q.dir === 0, "letting go stands the bike back up");
+  /* Less grip, more squirm: the meter swings, and can still be ridden. */
+  const wobble = (grip: number) => {
+    let r = stepPeg(newPeg(), { ...on, ask: 1, grip }, 1 / 60);
+    let [k, back, held] = [1, 0, 0];
+    for (let i = 0; i < 1200; i++) {
+      if (r.dig > 0.66) k = 0;
+      if (r.dig < 0.55) k = 1;
+      const was = r.dig;
+      r = stepPeg(r, { ...on, steer: k, grip }, 1 / 60);
+      back = Math.max(back, Math.abs(r.dig - was) * 60);
+      if (r.dig >= PEG_DOWN) held++;
+      if (r.dig >= 1) return { back, fell: true, held };
+    }
+    return { back, fell: false, held };
+  };
+  const [dry, wet] = [wobble(1.2), wobble(0.74)];
+  ok(wet.back > dry.back * 1.4 && !wet.fell && wet.held > 700, `the lean meter moves up to ${(wet.back / dry.back).toFixed(1)} times as fast on wet slicks, and can still be held`);
   const touch = pegAngle(0.22, 0.33);
   ok(Math.abs(pegGap(touch, 0.22, 0.33)) < 0.002, `the peg meets the road at ${((touch * 180) / Math.PI).toFixed(0)} degrees`);
   /* Quick taps to one side, and from one side to the other: the bike never snaps over. */

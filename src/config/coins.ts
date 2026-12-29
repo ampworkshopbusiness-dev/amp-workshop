@@ -19,7 +19,7 @@ export const COIN_PACKS: CoinPack[] = [
 ];
 export const packOfCoins = (id: unknown): CoinPack | undefined => COIN_PACKS.find((p) => p.id === id);
 
-/** Coin price per skin id. A skin that is not listed is free. */
+/** What a skin is worth in coins: its rarity, net worth and salvage. Coins can't buy one. */
 export const COIN_SKINS: Record<string, number> = {
   pinstripe: 200,
   tiger: 350,
@@ -39,7 +39,7 @@ export const COIN_SKINS: Record<string, number> = {
   prism: 2000,
 };
 
-/** Coin price of anything coins can buy, which is looks only. Undefined for everything else. */
+/** What a skin is worth in coins. Undefined for everything else. */
 export const unlockPrice = (id: string): number | undefined => (Object.hasOwn(COIN_SKINS, id) ? COIN_SKINS[id] : undefined);
 
 /**

@@ -32,7 +32,6 @@
 .bp-have { display: flex; align-items: center; gap: 16px; font-weight: 600; }
 .bp-have .bp-coins { color: #ffd76a; }
 .bp-prints { display: inline-flex; align-items: center; gap: 6px; color: #8fd0ff; font-variant-numeric: tabular-nums; }
-.bp-prints i { width: 0.8em; height: 0.95em; border: 1.5px solid #4fb4ff; border-radius: 2px; background: repeating-linear-gradient(0deg, transparent 0 3px, rgb(79 180 255 / 0.55) 3px 4px); }
 .bp-bars { display: grid; gap: 12px; }
 .bp-bars > div { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; color: #c6d2e2; font-size: 15px; }
 .bp-bars b { color: #fff; font-variant-numeric: tabular-nums; }

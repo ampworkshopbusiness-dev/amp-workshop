@@ -1,3 +1,4 @@
+import { START_SECS, STARTS, kickOf, rollStart, type Start } from "../burnout";
 import { MPH_TO_MPS, pullOf, type RideSpec } from "../rideModel";
 
 /**
@@ -33,6 +34,8 @@ export interface DragRival {
   finish: number | null;
   /** Seconds after the light before it moves. */
   reaction: number;
+  /** What the burnout on the line was worth. */
+  start: Start;
   /** How the run goes wrong, if it does, and where. */
   mistake: "none" | "spin" | "crash";
   at: number;
@@ -52,10 +55,10 @@ export const dragPlayer = (gear: number, spec: RideSpec, wet: boolean): DragPlay
  * leave the line, and how often they spin the tire or crash.
  */
 const STYLES = [
-  { top: 1, pull: 0.2, react: 0.18, spin: 0.15, crash: 0.05 },
-  { top: 0.2, pull: 1, react: 0.12, spin: 0.35, crash: 0.1 },
-  { top: 0.6, pull: 0.6, react: 0.05, spin: 0.1, crash: 0.3 },
-  { top: 0.8, pull: 0.8, react: 0.3, spin: 0.04, crash: 0.02 },
+  { burn: 0.3, top: 1, pull: 0.2, react: 0.18, spin: 0.15, crash: 0.05 },
+  { burn: 0.6, top: 0.2, pull: 1, react: 0.12, spin: 0.35, crash: 0.1 },
+  { burn: 0.4, top: 0.6, pull: 0.6, react: 0.05, spin: 0.1, crash: 0.3 },
+  { burn: 0.75, top: 0.8, pull: 0.8, react: 0.3, spin: 0.04, crash: 0.02 },
 ];
 /**
  * A new opponent every race, on a bike within `CLOSE` of the player's. Its gear score says which side
@@ -66,7 +69,10 @@ export function newDragRival(meters: number, me: DragPlayer, random: () => numbe
   const under = random() < 0.5;
   const gap = (0.3 + random() * 0.7) * CLOSE * (under ? -1 : 1);
   const luck = random();
+  /* A lower gear score never wins it on the line, so those riders can cook a tire but not get a good one. */
+  const start = rollStart(how.burn, random);
   return {
+    start: under && start !== "bad" ? "ok" : start,
     /* Always a different number from the player's, however small theirs is. */
     gear: under ? Math.max(0, Math.min(me.gear - 1, Math.round(me.gear * (1 + gap)))) : Math.max(me.gear + 1, Math.round(me.gear * (1 + gap))),
     topMph: me.topSpeedMph * (1 + gap * how.top),
@@ -83,12 +89,14 @@ export function newDragRival(meters: number, me: DragPlayer, random: () => numbe
 
 /** The boss of the day: your own bike's pace and a touch more, a quick start and no mistakes. */
 export function newDragBoss(meters: number, me: DragPlayer): DragRival {
-  return { ...newDragRival(meters, me), gear: Math.round(me.gear * 1.02), topMph: me.topSpeedMph * 1.02, accel: me.accelMps2 * 1.02, reaction: 0.16, mistake: "none" };
+  return { ...newDragRival(meters, me), gear: Math.round(me.gear * 1.02), topMph: me.topSpeedMph * 1.02, accel: me.accelMps2 * 1.02, reaction: 0.16, start: "good", mistake: "none" };
 }
 
 export function stepDragRival(r: DragRival, meters: number, time: number, dt: number): void {
   const top = r.topMph * MPH_TO_MPS;
   if (time < r.reaction) return;
+  if (time - dt < r.reaction) r.speed = Math.max(r.speed, kickOf(r.start, top));
+  const launch = time < START_SECS ? STARTS[r.start].pull : 1;
   if (r.mistake === "crash" && r.s > r.at && r.finish === null) {
     /* Down and sliding: it is out of the race. */
     r.down += dt;
@@ -97,7 +105,7 @@ export function stepDragRival(r: DragRival, meters: number, time: number, dt: nu
     r.speed = Math.max(0, r.speed - 11 * dt);
   } else {
     const spinning = r.mistake === "spin" && r.s > r.at && r.s < r.at + meters * 0.12;
-    r.speed = Math.min(top, r.speed + r.accel * (spinning ? 0.15 : 1) * (1 - (r.speed / top) ** 4) * dt);
+    r.speed = Math.min(top, r.speed + r.accel * launch * (spinning ? 0.15 : 1) * (1 - (r.speed / top) ** 4) * dt);
   }
   const before = r.s;
   r.s += r.speed * dt;

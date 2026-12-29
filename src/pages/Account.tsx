@@ -476,6 +476,13 @@ export function Account() {
             <p className="muted" style={bodyText}>{copy.account.renewsUnknown}</p>
           )}
 
+          {data.looksCode ? (
+            <p style={noteText}>
+              <span className="muted">{copy.account.looksCodeLead} </span>
+              <strong>{data.looksCode}</strong>
+            </p>
+          ) : null}
+
           {data.email && (
             <p style={noteText}>
               <span className="muted">{copy.account.emailLead} </span>
