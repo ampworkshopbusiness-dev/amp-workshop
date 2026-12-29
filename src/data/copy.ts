@@ -154,7 +154,7 @@ export const copy = {
     /** Bullet 2: the figures and the drop-off town all come from `site.service`. */
     visitRateMiddle: "/hr +",
     visitRateFee:
-      "visit fee (the greater of $10 or the trip cost) - and no visit fee at all for a",
+      "visit fee (the greater of $15 or the trip cost) - and no visit fee at all, and $40/hr labor, for a",
     visitRateAfter: "drop-off. Paid by",
     visitRateEnd: ".",
     /** Bullet 3: availability and the reply promise are settings, not prose. */
@@ -2864,7 +2864,7 @@ export const copy = {
     calloutDrop: "visit fee, or the trip cost if higher. A",
     calloutAfter: "drop-off has no visit fee.",
     costsBody:
-      "$10, or the cost of the trip if that's more. Charged once per visit. Bring the bike to the drop-off point and there's no visit fee. It can stay overnight at no charge. I send an hours estimate and stop if I'd go past it.",
+      "$15, or the cost of the trip if that's more. Charged once per visit. Bring the bike to the drop-off point and there's no visit fee. It can stay overnight at no charge. I send an hours estimate and stop if I'd go past it.",
     memberDiscount: "Members save 10% on the visit fee, 15% on the yearly plan.",
     memberDiscountCta: "See the membership",
     memberPricesShown: "The visit-fee amounts above already include your active membership discount.",
@@ -2880,7 +2880,7 @@ export const copy = {
     exampleNear: "90-minute wiring repair near the base",
     exampleFar: "Same job at the edge of the radius",
     exampleDropoff: "Same job as a drop-off",
-    exampleTail: "plus parts at cost",
+    exampleTail: "plus parts, which you usually buy yourself",
     pastRadiusBefore: "Just past the",
     pastRadiusAfter: "miles? Send your ZIP anyway. The",
     pastRadiusMap: "coverage map",
@@ -2996,7 +2996,7 @@ export const copy = {
       },
       {
         q: "How much does a repair cost?",
-        a: "$40/hour labor plus the greater of $10 or the actual drive cost to reach you. Parts are at cost with no markup. You get an hours estimate before I start, and I stop and tell you if I go past it. The visit fee is charged once per visit and pays for the trip only. It never applies to a drop-off and it does not include labor.",
+        a: "Mobile visits are $60/hour labor plus the greater of $15 or the actual drive cost to reach you. Drop-offs are $40/hour with no visit fee. Parts are usually bought by you, so you choose them and see the cost. A small Zelle deposit holds a mobile visit and comes off your final bill. You get an hours estimate before I start, and I stop and tell you if I go past it. The visit fee is charged once per visit and pays for the trip only. It never applies to a drop-off and it does not include labor.",
       },
       {
         q: "What's your service area?",
@@ -3377,7 +3377,7 @@ export const copy = {
       benchBefore: "At the bench that's $",
       benchRate: "/hr labor plus a $",
       benchFee: "visit fee. A",
-      benchDrop: "drop-off pays no visit fee at all, and parts go at cost.",
+      benchDrop: "drop-off pays no visit fee at all, and you usually buy the parts.",
       benchHours:
         "The time on the chip is what the job usually takes, not a quote: I send an hours estimate before I start and stop if I go past it.",
       /**
@@ -3475,7 +3475,7 @@ export const copy = {
       { title: "Stopped after rain or a wash", slug: "ebike-stopped-working-after-rain" },
     ],
     costTitle: "What it costs",
-    costRate: "an hour for labor, plus parts at cost.",
+    costRate: "an hour for labor, plus parts you usually buy yourself.",
     costVisitBefore: "Visit fee from",
     costVisitAfter: "by distance. No visit fee if you drop the bike off.",
     batteryTitle: "Batteries",
@@ -3937,9 +3937,9 @@ export const copy = {
             "Time starts on the bike, not on the trip or the nights it sits. I send an hours estimate before I start and stop if I go past it.",
           ],
           list: [
-            "The rate is $40 an hour, plus a visit fee (the greater of $10 or the trip cost).",
+            "The rate is $60 an hour for a visit, plus a visit fee (the greater of $15 or the trip cost). A curbside drop-off is $40 an hour with no visit fee.",
             "A curbside drop-off close to home carries no visit fee.",
-            "Payment is Zelle or cash.",
+            "Payment is Zelle, cash or Apple Pay in person. A small Zelle deposit holds a mobile visit and comes off the final bill.",
             "Work runs seven days a week around a class schedule. Email is the fastest way to reach me. I usually reply within a few hours during the day.",
           ],
         },
