@@ -288,6 +288,8 @@ export interface SiteMeta {
     /** Named places that actually convert - what people search by. */
     hotspots: string[];
     hourlyRateUsd: number;
+    /** Hourly labor for a curbside drop-off, where there is no travel. */
+    dropoffRateUsd: number;
     /**
      * The visit fee, and the floor the drive is measured against: a short trip pays
      * this, a long one pays its own drive cost instead, and the two never add up.

@@ -69,13 +69,15 @@ export const site: SiteMeta = {
     from: "Cupertino",
     radiusMiles: 30,
     hotspots: ["Los Gatos", "Redwood City", "Santa Cruz"],
-    hourlyRateUsd: 40,
-    calloutUsd: 10,
+    hourlyRateUsd: 60,
+    /** Labor rate when the bike is dropped off at the curb (no travel). */
+    dropoffRateUsd: 40,
+    calloutUsd: 15,
     // Not a typo: the curb is the same address the motorcycle leaves from, so the map draws
     // one marker inside two rings and the fee rule still separates a visit from a drop-off.
     dropoffTown: "Cupertino",
     dropoffMiles: 10,
-    payment: "Zelle or cash",
+    payment: "Zelle, cash or Apple Pay in person",
     availability: "7 days a week, around a class schedule",
     replyPromise: "Reply within a few hours during the day",
     marketplaceUrl: "https://www.facebook.com/marketplace/item/2758751707890862",
