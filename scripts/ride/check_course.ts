@@ -196,7 +196,7 @@ for (const [id, { track: K, corners: CORNERS, solids: CIRCUIT_SOLIDS }] of Objec
       const next = stepRide(st, { throttle: go && st.speedMps < limit ? 1 : 0, brake: st.speedMps > limit + 0.6 ? 1 : 0, steer }, spec, dt, "balanced", { sideMps2: K.side, brakes: K.brakes });
       vert = driveCourse(st, next, vert, dt, K).state;
       st = next;
-      heat = Math.max(heat, st.brakeHeat ?? 0);
+      heat = Math.max(heat, st.brakeHeat ?? 0, st.rearHeat ?? 0);
       if (heat > 0.95 && !hotAt) hotAt = run.time;
       if (go && !K.onTrack(st.x, st.z)) off += dt;
       K.stepRun(run, st.x, st.z, dt);

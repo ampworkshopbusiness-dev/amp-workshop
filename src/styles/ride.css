@@ -1242,6 +1242,9 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 .ride-pause-card .ride-laps legend { margin: 0 auto; }
 
 /* ---- brake temperature: sits over the balance meter and matches it --------- */
+.ride-brake-row { display: flex; justify-content: center; gap: 8px; }
+.ride-brake-row .ride-brakes { width: 164px; }
+.ride-brakes small { color: #dbe4f0; font-size: 13px; line-height: 1.2; text-align: left; }
 .ride-brakes .ride-wheelie-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-variant-numeric: tabular-nums; }
 .ride-brakes .ride-wheelie-track { background: linear-gradient(90deg, rgba(95, 212, 255, 0.45) 0 45%, rgba(255, 178, 62, 0.6) 45% 62%, rgba(255, 90, 54, 0.75) 62%); }
 .ride-brakes[data-zone="hot"] .ride-wheelie-label { color: #ffb23e; }

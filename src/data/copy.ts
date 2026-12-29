@@ -388,7 +388,10 @@ export const copy = {
     /** The ride's map picker and the timed obstacle course. */
     ride: {
       /** The brake temperature gauge. */
-      brakes: { warm: "Brakes warm", hot: "Brakes hot, getting weak", fading: "Brakes fading, let them cool" },
+      brakes: {
+        front: { name: "Front brake", warm: "Warm", hot: "Stops take longer", fading: "Long stops, weak stoppies" },
+        rear: { name: "Rear brake", warm: "Warm", hot: "Wheelies harder to catch", fading: "Can't catch a wheelie" },
+      },
       /** The first ride in the city, one small task at a time. */
       guide: {
         skip: "Skip",

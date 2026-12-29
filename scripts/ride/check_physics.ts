@@ -287,7 +287,7 @@ for (const mph of [15, 28, 45]) {
 {
   const spec = M.rideSpec(BUILD_DEFAULTS);
   const stop = (heat: number, mps: number, power = 1) => {
-    let s = { ...M.createRideState(0, 0, 0), speedMps: mps, brakeHeat: heat };
+    let s = { ...M.createRideState(0, 0, 0), speedMps: mps, brakeHeat: heat, rearHeat: heat };
     let t = 0;
     for (; s.speedMps > 0.1 && t < 20; t += 1 / 60) s = M.stepRide(s, { throttle: 0, brake: 1, steer: 0 }, { ...spec, topSpeedMps: 80, brakePower: power }, 1 / 60);
     return { t, heat: s.brakeHeat, dist: s.distanceM };
@@ -320,6 +320,23 @@ for (const mph of [15, 28, 45]) {
   let t = 0;
   for (; s.brakeHeat > 0.5 && t < 60; t += 1 / 60) s = M.stepRide(s, { throttle: 0.6, brake: 0, steer: 0 }, spec, 1 / 60);
   ok(t > 4 && t < 45, `ride on for ${t.toFixed(0)} s and the glow is gone`);
+}
+/* Front and rear brakes heat up and fade on their own. */
+{
+  const spec = { ...M.rideSpec(BUILD_DEFAULTS), topSpeedMps: 80 };
+  const slow = (only: "front" | "rear" | undefined, front = 0, rear = 0) => {
+    let s: M.RideState = { ...M.createRideState(0, 0, 0), speedMps: 25, brakeHeat: front, rearHeat: rear };
+    for (let t = 0; s.speedMps > 5 && t < 30; t += 1 / 60) s = M.stepRide(s, { throttle: 0, brake: 1, steer: 0 }, spec, 1 / 60, "balanced", { only });
+    return { f: s.brakeHeat, r: s.rearHeat ?? 0, d: s.distanceM };
+  };
+  const [both, wheelie, stoppie] = [slow(undefined), slow("rear"), slow("front")];
+  ok(Math.abs(both.f - both.r) < 0.01, "a normal stop warms both ends alike");
+  ok(wheelie.f === 0 && wheelie.r > both.r * 1.3, "braking in a wheelie heats the rear only, and quicker");
+  ok(stoppie.r === 0 && stoppie.f > both.f * 1.2, "a stoppie heats the front only, and quicker");
+  ok(slow(undefined, 0.95, 0).d > slow(undefined, 0, 0.95).d, "a red hot front brake costs more stopping distance than a red hot rear");
+  let burn = 0;
+  for (let t = 0; t < 4; t += 1 / 60) burn = M.burnHeat(burn, 1 / 60);
+  ok(burn > 0.2 && burn < M.BRAKE_GLOW, `a 4 second burnout takes the rear brake to ${M.brakeTempF(burn)} F`);
 }
 /* Wheelies. */
 for (const accel of [M.rideSpec(BUILD_DEFAULTS).accelMps2, 6]) {

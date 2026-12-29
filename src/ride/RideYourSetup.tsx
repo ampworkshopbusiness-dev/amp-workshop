@@ -60,6 +60,8 @@ import {
   BRAKE_SETUPS,
   BRAKE_FADES,
   BRAKE_GLOW,
+  brakeFade,
+  burnHeat,
   brakeTempF,
   createRideState,
   createVerticalState,
@@ -953,7 +955,8 @@ function Ride({
   /* Balance meter: DOM refs so the 3D loop can update it every frame without a React render. */
   const wheelieRef = useRef<HTMLDivElement | null>(null);
   const wheelieFillRef = useRef<HTMLElement | null>(null);
-  const brakesRef = useRef<HTMLDivElement | null>(null);
+  const brakeFrontRef = useRef<HTMLDivElement | null>(null);
+  const brakeRearRef = useRef<HTMLDivElement | null>(null);
   const trickRef = useRef<HTMLDivElement | null>(null);
   const zeroRef = useRef<HTMLButtonElement | null>(null);
   const bigMapRef = useRef<HTMLCanvasElement | null>(null);
@@ -2139,6 +2142,7 @@ function Ride({
         state.brakeBuild = 0;
         /* The rotors cool while the bike lies there. */
         state.brakeHeat *= 0.5;
+        state.rearHeat = (state.rearHeat ?? 0) * 0.5;
         state.coastBlend = 0;
         state.slideRad = 0;
         nextSlide = 0;
@@ -2171,7 +2175,7 @@ function Ride({
         state.headingRad = 0;
         state.slideRad = 0;
         state.brakeBuild = 0;
-        state.brakeHeat = 0;
+        state.brakeHeat = state.rearHeat = 0;
         state.coastBlend = 0;
         state.x = x;
         state.z = z;
@@ -2802,7 +2806,7 @@ function Ride({
           addStat("races");
           tellPrints(0);
           if (isCircuit && !trial.braked) noteFeat("coast");
-          if (state.brakeHeat > BRAKE_FADES) noteFeat("redhot");
+          if (Math.max(state.brakeHeat, state.rearHeat ?? 0) > BRAKE_FADES) noteFeat("redhot");
           if (place !== 1) streak = 0;
           let chief = 0;
           if (place === 1) {
@@ -3412,8 +3416,8 @@ function Ride({
           puddle: weather.puddle,
           strike: lightning.now,
           crash: startCrash,
-          heat: (h: number) => {
-            state.brakeHeat = h;
+          heat: (front: number, rear = front) => {
+            [state.brakeHeat, state.rearHeat] = [front, rear];
           },
           pos: () => ({
             x: state.x,
@@ -3989,7 +3993,9 @@ function Ride({
           brakes: isCourse ? track.brakes : undefined,
           steady: isClimb && underfoot === "road",
           grounded: vert.grounded,
+          only: wheeliePitch > 0.12 ? "rear" : stoppiePitch > 0.12 ? "front" : undefined,
         });
+        if (burnoutNow) next.rearHeat = burnHeat(next.rearHeat ?? 0, dt);
         const s = next.speedMps;
         const fx = Math.sin(next.yaw);
         const fz = -Math.cos(next.yaw);
@@ -3998,24 +4004,23 @@ function Ride({
         /* Squeeze the silver levers on the real bike with the brake input. */
         built.setBrake(Math.min(1, next.brakeBuild * input.brake));
         built.setDisplay(mphOf(s));
-        /* The end that does more of the braking gets hotter. */
-        const heat = next.brakeHeat;
-        const most = Math.max(setupNow.frontShare, 1 - setupNow.frontShare);
-        built.setHeat(heat * (0.6 + (0.4 * setupNow.frontShare) / most), heat * (0.6 + (0.4 * (1 - setupNow.frontShare)) / most));
-        testNotes.heat = heat.toFixed(3);
-        const gauge = brakesRef.current;
-        if (gauge) {
-          /* Shown once the brakes are properly warm, and gone when they have cooled right down. */
+        const heats = [next.brakeHeat, next.rearHeat ?? 0];
+        built.setHeat(heats[0], heats[1]);
+        testNotes.heat = heats.map((h) => h.toFixed(3)).join();
+        /* A box for each end, shown once it is properly warm and gone when it has cooled right down. */
+        for (const [i, gauge] of [brakeFrontRef.current, brakeRearRef.current].entries()) {
+          if (!gauge) continue;
+          const heat = heats[i];
           showIf(gauge, heat >= (gauge.hidden ? 0.2 : 0.12));
-          if (!gauge.hidden) {
-            const zone = heat > BRAKE_FADES ? "fading" : heat > BRAKE_GLOW ? "hot" : "warm";
-            flag(gauge, "zone", zone);
-            const [label, temp, fill] = gauge.querySelectorAll<HTMLElement>("[data-b]");
-            const words = copy.labs.ride.brakes;
-            say(label, words[zone]);
-            say(temp, `${brakeTempF(heat).toLocaleString("en-US")}\u00b0F`);
-            fill.style.transform = `scaleX(${Math.max(0.02, heat).toFixed(3)})`;
-          }
+          if (gauge.hidden) continue;
+          const zone = heat > BRAKE_FADES ? "fading" : heat > BRAKE_GLOW ? "hot" : "warm";
+          flag(gauge, "zone", zone);
+          const [label, temp, fill, note] = gauge.querySelectorAll<HTMLElement>("[data-b]");
+          const words = copy.labs.ride.brakes[i ? "rear" : "front"];
+          say(label, words.name);
+          say(temp, `${brakeTempF(heat).toLocaleString("en-US")}\u00b0F`);
+          fill.style.transform = `scaleX(${Math.max(0.02, heat).toFixed(3)})`;
+          say(note, words[zone]);
         }
 
         /* ---------------- wheelie: double-tap throttle at any speed, then balance.
@@ -4061,7 +4066,7 @@ function Ride({
           if (powerUp) wheelieDrop = true;
           powerUp = false;
           /* A balancing act, not a pose: see stepWheelie. */
-          const w = stepWheelie({ angle: wheeliePitch, rate: wheelieRate }, wheelieDrop ? 0 : input.throttle, input.brake, s, capNow, dt, s / lift.topSpeedMps, Math.sin(elapsed * 5.1) * 0.6 + Math.sin(elapsed * 11.3) * 0.4, specNow.frame?.tippy);
+          const w = stepWheelie({ angle: wheeliePitch, rate: wheelieRate }, wheelieDrop ? 0 : input.throttle, input.brake * brakeFade(next.rearHeat ?? 0), s, capNow, dt, s / lift.topSpeedMps, Math.sin(elapsed * 5.1) * 0.6 + Math.sin(elapsed * 11.3) * 0.4, specNow.frame?.tippy);
           wheeliePitch = w.angle;
           wheelieRate = w.rate;
           if (wheeliePitch > WHEELIE_LOOP) {
@@ -4119,7 +4124,7 @@ function Ride({
           /* Nothing holds the rear up once the bike has stopped: it falls back onto both
              wheels, brake held or not. */
           const rolling = clampNum((s - 0.4) / 2.2, 0, 1);
-          const rise = rearFirst ? 0 : input.brake * (0.85 + setupNow.stoppie * (specNow.frame?.stoppie ?? 1) * 0.8) * (0.3 + 0.7 * spd) * rolling;
+          const rise = rearFirst ? 0 : input.brake * brakeFade(next.brakeHeat) * (0.85 + setupNow.stoppie * (specNow.frame?.stoppie ?? 1) * 0.8) * (0.3 + 0.7 * spd) * rolling;
           const drop = (1 - input.brake) * 2.8 + 1.0 - 0.3 * (1 - spd) + (1 - rolling) * 7 + (rearFirst ? 12 : 0);
           stoppieRate += (rise - drop - stoppiePitch * 1.1 - stoppieRate * 2.6) * dt;
           stoppiePitch += stoppieRate * dt;
@@ -4883,7 +4888,7 @@ function Ride({
           airborne: !vert.grounded,
           paused: false,
           slip: burnoutNow ? 1 : 0,
-          heat: next.brakeHeat,
+          heat: Math.max(next.brakeHeat, next.rearHeat ?? 0),
         });
 
         /* Speed effects: streaks and a small dynamic FOV ease in with speed, and stop
@@ -6041,14 +6046,19 @@ function Ride({
           )}
 
           <div className="ride-dash" data-view={cameraMode}>
-          <div className="ride-wheelie ride-brakes" ref={brakesRef} hidden aria-hidden="true">
-            <span className="ride-wheelie-label">
-              <span data-b="label" />
-              <b data-b="temp" />
-            </span>
-            <span className="ride-wheelie-track">
-              <i className="ride-wheelie-fill" data-b="fill" />
-            </span>
+          <div className="ride-brake-row" aria-hidden="true">
+            {[brakeFrontRef, brakeRearRef].map((ref, i) => (
+              <div key={i} className="ride-wheelie ride-brakes" ref={ref} hidden>
+                <span className="ride-wheelie-label">
+                  <span data-b="label" />
+                  <b data-b="temp" />
+                </span>
+                <span className="ride-wheelie-track">
+                  <i className="ride-wheelie-fill" data-b="fill" />
+                </span>
+                <small data-b="note" />
+              </div>
+            ))}
           </div>
           <div className="ride-wheelie" ref={wheelieRef} hidden aria-hidden="true">
             <span className="ride-wheelie-label" ref={wheelieLabelRef}>
