@@ -7,7 +7,7 @@ import { createLand } from "./land";
 import { createOcean, SEA_REACH } from "./ocean";
 import { createScenery } from "./scenery";
 import { createWaves } from "./waves";
-import { DISTANCES, HALF_WIDTH, START, STRIP_LENGTH } from "./layout";
+import { DISTANCES, HALF_WIDTH, ROAD_END, START, STRIP_LENGTH } from "./layout";
 
 type Three = typeof import("three");
 const BEHIND = 160;
@@ -43,7 +43,6 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     tex.wrapS = tex.wrapT = T.RepeatWrapping;
     return tex;
   };
-  const mid = -STRIP_LENGTH / 2 + BEHIND / 2;
   const long = STRIP_LENGTH + BEHIND;
 
   /* A cliff road: calm water far below on the right, bluffs on the left, and the strip between them. */
@@ -202,10 +201,12 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     g.fillRect(247, 0, 5, 512);
     g.fillRect(260, 0, 5, 512);
   });
-  road.repeat.set(1, long / 16);
-  const strip = new T.Mesh(own(new T.PlaneGeometry(HALF_WIDTH * 2, long)), own(solid(T, !small, { map: road, roughness: 0.8 })));
+  const paved = ROAD_END + BEHIND;
+  const middle = BEHIND - paved / 2;
+  road.repeat.set(1, paved / 16);
+  const strip = new T.Mesh(own(new T.PlaneGeometry(HALF_WIDTH * 2, paved)), own(solid(T, !small, { map: road, roughness: 0.8 })));
   strip.rotation.x = -Math.PI / 2;
-  strip.position.set(0, 0, mid);
+  strip.position.set(0, 0, middle);
   root.add(strip);
   (strip.material as THREE.Material).userData.wet = 1;
   (sandMat as THREE.Material).userData.wet = 0.2;
@@ -219,14 +220,20 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     g.fillStyle = "rgba(30,36,42,.6)";
     g.fillRect(0, 0, 1.5, 64);
   });
-  railTex.repeat.set(long / 4, 1);
-  const railGeo = own(new T.BoxGeometry(long, 0.42, 0.09));
+  railTex.repeat.set(paved / 4, 1);
+  const railGeo = own(new T.BoxGeometry(paved, 0.42, 0.09));
   const railMat = lambert(0xffffff, { map: railTex });
+  const curbGeo = own(new T.BoxGeometry(0.34, 0.86, paved));
+  const curbMat = lambert(0xa9a89f);
   for (const x of [-1, 1]) {
     const w = new T.Mesh(railGeo, railMat);
     w.rotation.y = Math.PI / 2;
-    w.position.set(x * (HALF_WIDTH + 0.12), 0.72, mid);
+    w.position.set(x * (HALF_WIDTH + 0.12), 0.72, middle);
     root.add(w);
+    /* A concrete curb fills in under the rail, down past the edge of the pavement. */
+    const curb = new T.Mesh(curbGeo, curbMat);
+    curb.position.set(x * (HALF_WIDTH + 0.16), 0.11, middle);
+    root.add(curb);
   }
 
   const m4 = new T.Matrix4();
@@ -243,7 +250,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const metal = lambert(0x3a414b);
   const posts: THREE.Matrix4[] = [];
   const eyes: THREE.Matrix4[] = [];
-  for (let z = BEHIND; z > -STRIP_LENGTH; z -= 4)
+  for (let z = BEHIND; z > -ROAD_END; z -= 4)
     for (const x of [-1, 1]) {
       posts.push(at(x * (HALF_WIDTH + 0.27), 0.3, z));
       if (z % 12 === 0) eyes.push(at(x * (HALF_WIDTH + 0.06), 1, z));
@@ -317,6 +324,36 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   for (const d of DISTANCES) arch(-d.meters, LABEL[d.id], "#c2342a");
   arch(-STRIP_LENGTH + 700, "BRAKE", "#f2c230", "#14181f");
 
+  /* The end: a slide has taken the road. Cones across it, slabs broken loose, and the hill lying on the rest. */
+  {
+    const dirt = new T.Mesh(own(new T.PlaneGeometry(HALF_WIDTH * 2 + 1, 700).rotateX(-Math.PI / 2)), lambert(0x7a6246, { map: sand }));
+    dirt.position.set(0, -0.1, -ROAD_END - 349);
+    root.add(dirt);
+    const slab = own(solid(T, !small, { color: 0x6d7074, roughness: 0.9 }));
+    const slabs: THREE.Matrix4[] = [];
+    for (let i = 0; i < 26; i++) {
+      const [out, big] = [1.5 + (i / 26) * 12, 1.1 + rand() * 1.7];
+      const tip = Math.min(0.55, 0.08 + out * 0.04);
+      slabs.push(m4.compose(new T.Vector3((rand() - 0.5) * 14.5, -0.1 + tip * big * 0.25, -ROAD_END - out), q.setFromEuler(e.set((rand() - 0.5) * tip * 2, rand() * 6, (rand() - 0.5) * tip * 2)), new T.Vector3(big, 0.24, big * (0.6 + rand() * 0.5))).clone());
+    }
+    scatter(own(new T.BoxGeometry(1, 1, 1)), slab, slabs);
+    const slide = new T.Mesh(headGeo, headMat);
+    slide.scale.set(17, 13, 24);
+    slide.position.set(-5, 1.2, -ROAD_END - 36);
+    root.add(slide);
+    scatter(own(new T.DodecahedronGeometry(1, 0)), stackMat, Array.from({ length: small ? 24 : 60 }, () => {
+      const out = 9 + rand() * 14;
+      return at((rand() - 0.5) * 15, 0.1, -ROAD_END - out, rand() * 6, 0.25 + rand() * out * 0.06, 0.25 + rand() * out * 0.05);
+    }));
+    const cones: THREE.Matrix4[] = [];
+    for (let i = 0; i < 9; i++) cones.push(at(-7.2 + i * 1.8, 0, -ROAD_END));
+    /* Two lines of them close in from the rails, so the end is seen coming. */
+    for (let i = 1; i < 9; i++) for (const side of [-1, 1]) cones.push(at(side * Math.min(7.3, 4.6 + i * 0.4), 0, -ROAD_END + i * 9));
+    const profile = [[0.3, 0], [0.3, 0.05], [0.19, 0.06], [0.04, 0.86], [0, 0.86]].map(([r, y]) => new T.Vector2(r, y));
+    scatter(own(new T.LatheGeometry(profile, 12)), lambert(0xff5a14, { emissive: 0x3a1200 }), cones);
+    scatter(own(new T.CylinderGeometry(0.105, 0.145, 0.2, 12, 1, true).translate(0, 0.44, 0)), own(new T.MeshBasicMaterial({ color: 0xf4f6f8 })), cones);
+  }
+
   const scenery = createScenery(T, root, { small, rand, along, dropTo: -DROP });
 
   /* A sky that travels with the bike. */
@@ -361,6 +398,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     obstacles: [],
     update: (x, z, now) => {
       sky.position.set(x, 0, z);
+      /* The ranges ahead start twice as far off and creep closer all the way down the road. */
+      ranges.root.scale.z = 1.9 - 0.9 * Math.min(1, Math.max(0, -z / ROAD_END)) ** 0.6;
       land.step(z);
       waves.step(z, now);
       ocean.step(x, z, now, OUT + E + 20, waves.span(z));

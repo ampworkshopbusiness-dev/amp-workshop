@@ -10,6 +10,8 @@ export const LANE_X = 1.8;
 export const HALF_WIDTH = 8;
 /** Long enough to reach 500 mph and stop again. */
 export const STRIP_LENGTH = 6000;
+/** Where the pavement has fallen away, behind a row of cones. Nobody rides past it. */
+export const ROAD_END = STRIP_LENGTH - 260;
 export const START = { x: LANE_X, z: 0, yaw: 0 };
 
 export const DISTANCES = [
