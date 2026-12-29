@@ -47,13 +47,20 @@ const all = gearScoreOf(() => true);
 const free = gearScoreOf((id) => !isMythic(id));
 const walletOf = (skins: string[]): Wallet => ({ coins: 0, earned: 0, unlimited: false, skins, account: null });
 console.log(`     hardware points: ${gearScore(walletOf([]))} to start, ${free} with everything but mythic parts, ${all} with it all`);
-ok(all >= GEAR_BANDS[6] && all < GEAR_BANDS[6] * 1.12, "all hardware points fill the Full build badge");
-ok(gearBand(free) === 4, "red hardware points take mythic parts");
+const pile = BADGES.find((b) => b.id === "gear")!.steps;
+ok(all >= pile[6] && all < pile[6] * 1.12, "all hardware points fill the Full build badge");
+ok(free >= pile[3] && free < pile[5], "red hardware points take mythic parts");
 ok(gearScore(walletOf(Object.keys(COIN_SKINS))) === gearScore(walletOf([])), "skins never change hardware points");
 ok(gearScore(walletOf(["m-5000", "frame-long"])) > gearScore(walletOf(["m-5000"])) && gearScore(walletOf(["m-5000", "m-3000"])) > gearScore(walletOf(["m-5000"])), "every part collected raises it, a smaller one too");
 /* Gear score is the bike as it stands. */
 {
   const plain = { ...BUILD_DEFAULTS, batteryId: null };
+  const mods = Object.fromEntries(MOD_LIST.map((m) => [m.id, m.levels.length - 1]));
+  const top = { ...plain, motorId: "mythic-m80", controllerId: "mythic-c3000", series: 66, ampHours: 60, treadId: "slick" };
+  /* One thing short of the best is still black. A few mythic parts on a plain bike are red. */
+  for (const [what, b] of [["the second motor", { ...top, chassisId: "short", mods: { ...mods, second: 0 } }], ["the best frame", { ...top, chassisId: "heavy", mods }], ["the best controller", { ...top, chassisId: "short", controllerId: "mythic-c1000", mods }]] as const)
+    ok(gearBand(buildScore(b as never)) === 6, `everything but ${what} is still black, ${buildScore(b as never)}`);
+  ok(gearBand(buildScore(top)) === 5, `mythic parts with no mods are red, ${buildScore(top)}`);
   const [start, fast, best] = [
     buildScore({ ...plain, motorId: "qiwang-1000", controllerId: "votol-em100", series: 13, ampHours: 20 }),
     buildScore({ ...plain, motorId: "fardriver-10kw", controllerId: "komoto-rush", series: 28, ampHours: 40 }),

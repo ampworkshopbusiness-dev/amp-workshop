@@ -1,3 +1,4 @@
+import { detailNow } from "./detail";
 import type * as THREE from "three";
 
 type Three = typeof import("three");
@@ -109,9 +110,12 @@ function leafSheet(T: Three): THREE.CanvasTexture {
   const N = 512;
   const H = N / 2;
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = N;
+  /* Ultra draws the same picture with twice the dots. */
+  const k = detailNow() === "ultra" ? 2 : 1;
+  canvas.width = canvas.height = N * k;
   const g = canvas.getContext("2d");
   if (g) {
+    g.scale(k, k);
     const r = rng(77);
     const leaf = (x: number, y: number, len: number, wide: number, turn: number, light: number, hue: number) => {
       g.save();
@@ -161,7 +165,7 @@ function leafSheet(T: Three): THREE.CanvasTexture {
   }
   const tex = new T.CanvasTexture(canvas);
   tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = k > 1 ? 16 : 4;
   return tex;
 }
 
@@ -169,9 +173,12 @@ function leafSheet(T: Three): THREE.CanvasTexture {
 function barkSheet(T: Three): THREE.CanvasTexture {
   const N = 256;
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = N;
+  /* Ultra draws the same picture with twice the dots. */
+  const k = detailNow() === "ultra" ? 2 : 1;
+  canvas.width = canvas.height = N * k;
   const g = canvas.getContext("2d");
   if (g) {
+    g.scale(k, k);
     const r = rng(41);
     g.fillStyle = "#d6d0c8";
     g.fillRect(0, 0, N, N);
@@ -200,7 +207,7 @@ function barkSheet(T: Three): THREE.CanvasTexture {
   const tex = new T.CanvasTexture(canvas);
   tex.colorSpace = T.SRGBColorSpace;
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = k > 1 ? 16 : 4;
   return tex;
 }
 
