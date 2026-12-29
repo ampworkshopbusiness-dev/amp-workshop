@@ -3003,10 +3003,6 @@ export const copy = {
         a: "I'm based in Cupertino and cover about 30 miles around it, including Los Gatos, Mountain View, Sunnyvale and Saratoga. I'm often in Santa Cruz and Redwood City. Ask me if you're further out. The visit fee pays for gas and riding time, so it goes up with distance.",
       },
       {
-        q: "Do you offer a warranty on repairs?",
-        a: "Workmanship is covered for 30 days. If the same fault comes back within a month, I'll fix it at no charge. Parts follow the manufacturer's warranty. There is no warranty on pre-existing damage, another shop's work or DIY builds, but I'll tell you what's wrong.",
-      },
-      {
         q: "How soon can you come out?",
         a: "I work 7 days a week and fit repairs around my classes, so weekends are fine when I have the time free. I usually reply within a few hours during the day. Email is the fastest way to reach me.",
       },
@@ -4124,8 +4120,7 @@ export const copy = {
           h: "A repair that did not hold",
           p: [
             "Write before booking anything else. Tell me the bike, roughly when the job was, and what it is doing now.",
-            "Workmanship is covered for 30 days. If the same fault comes back within a month, I'll fix it at no charge. Parts follow the manufacturer's warranty. There is no warranty on pre-existing damage, another shop's work or DIY builds.",
-            "When a job falls outside that, I will still look at it again before either of us spends more money, and say plainly if the fault was mine.",
+            "I will look at it again before either of us spends more money, and say plainly if the fault was mine.",
             "If a job was never started, you are not billed for it. Time starts on the bike.",
           ],
         },

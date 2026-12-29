@@ -28,27 +28,12 @@ const FEATURED_BRANDS = new Set(["surron", "talaria", "eride-pro", "bonnell", "m
  *
  * The page is read on a phone by someone whose bike is dead right now. So the price
  * is a work order: the rate, the two worked examples as arithmetic in aligned
- * columns, and the guarantee beside them instead of eight questions further down.
+ * columns.
  * Nothing on this page scrolls sideways, and nothing shifts when a photograph
  * arrives. Presentation is in `src/styles/read.css`; the only inline value is
  * `--tone`, which no CSS can know in advance.
  */
 const EXAMPLE_HOURS = 1.5;
-
-
-/**
- * The warranty question, found by its subject rather than by its position.
- *
- * It is authored as one of `copy.service.faq`'s entries, and the answer is the
- * owner's sentence - imported, never retyped, never trimmed. It used to only exist
- * under the booking form, below the field a rider is deciding whether to fill in.
- * Matching on the question rather than the index means a reworded FAQ cannot
- * silently move a different answer into the price block, and the entry stays in the
- * list below exactly where the copy panel edits it.
- */
-function findGuarantee() {
-  return copy.service.faq.find((f) => /warranty/i.test(f.q));
-}
 
 export function Service() {
   const s = site.service;
@@ -65,7 +50,6 @@ export function Service() {
   const standardFarFee = visitFee(s.radiusMiles, s.calloutUsd);
   const farFee = discountVisitFee(standardFarFee, memberPlan);
   const nearFee = discountVisitFee(s.calloutUsd, memberPlan);
-  const guarantee = findGuarantee();
   /**
    * One row of the sheet, in the three terms a rider reads: the hours at the rate,
    * the trip fee, the total. The maths is the expression this page has always
@@ -108,7 +92,7 @@ export function Service() {
         </div>
       </header>
 
-      {/* Money first: the rate, what a visit really adds up to, and the guarantee beside it. */}
+      {/* Money first: the rate, what a visit really adds up to. */}
       <div className="sv-price">
         <div className="sv-side">
         <section className="neon box" style={hue(0)}>
@@ -147,12 +131,6 @@ export function Service() {
           <p className="muted">{c.exampleTail}</p>
           {memberDiscount && <p className="rd-member-flag">{c.memberPricesShown}</p>}
         </section>
-          {guarantee && (
-            <aside className="box">
-              <h2 className="t-h3">{guarantee.q}</h2>
-              <p>{rich(guarantee.a, { lead: true })}</p>
-            </aside>
-          )}
         </div>
         <div className="sv-side">
           <section className="box">
