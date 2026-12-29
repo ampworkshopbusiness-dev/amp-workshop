@@ -35,6 +35,26 @@ const FEATURED_BRANDS = new Set(["surron", "talaria", "eride-pro", "bonnell", "m
  */
 const EXAMPLE_HOURS = 1.5;
 
+/** Sample jobs: hours are rough ranges at the posted hourly rate, not quotes. Parts are bought by the customer. */
+const SAMPLE_JOBS: { job: string; lo: number; hi: number }[] = [
+  { job: "Flat tire or tube swap", lo: 0.5, hi: 0.5 },
+  { job: "Brake adjustment or pad swap", lo: 0.5, hi: 1 },
+  { job: "Chain and drivetrain service", lo: 1, hi: 1 },
+  { job: "Display or Bluetooth problem", lo: 0.5, hi: 1 },
+  { job: "Wiring or connector diagnosis", lo: 1, hi: 2 },
+  { job: "Controller or motor troubleshooting", lo: 1.5, hi: 2.5 },
+  { job: "Pre-purchase inspection of a used bike", lo: 1, hi: 1 },
+];
+
+const PRICE_FAQ: { q: string; a: string }[] = [
+  { q: "How do I pay?", a: "Zelle, cash or Apple Pay in person works best for repairs." },
+  { q: "Who buys the parts?", a: "Usually you do. It keeps things convenient and builds trust, since you choose the part and see exactly what it costs. I'll tell you what to get." },
+  {
+    q: "What if the job takes longer than the estimate?",
+    a: "It depends on why. If I just need more time, I charge for the extra time spent, and I tell you before going past the estimate. If I need extra time to figure out whether I can fix it, there's a small fee for that time. If I physically can't do the job, I put the bike back together for free.",
+  },
+];
+
 export function Service() {
   const s = site.service;
   const { member } = useEntitlement();
@@ -186,6 +206,33 @@ export function Service() {
           ))}
         </div>
       </section>
+
+      <details className="ds-disclosure sv-guide">
+        <summary>Sample prices and quick answers</summary>
+        <div style={{ padding: "4px 20px 20px", display: "grid", gap: 12 }}>
+          <p className="muted">
+            Rough labor at ${s.hourlyRateUsd}/hr, plus the visit fee. Parts are usually bought by you. Your hours estimate comes before I start.
+          </p>
+          <dl style={{ margin: 0, display: "grid", gap: 0 }}>
+            {SAMPLE_JOBS.map((j) => (
+              <div key={j.job} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                <dt>{j.job}</dt>
+                <dd style={{ margin: 0, whiteSpace: "nowrap", fontWeight: 600 }}>
+                  {j.lo === j.hi ? `$${j.lo * s.hourlyRateUsd}` : `$${j.lo * s.hourlyRateUsd} to $${j.hi * s.hourlyRateUsd}`}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div>
+            {PRICE_FAQ.map((f) => (
+              <details key={f.q} className="rd-faq-item">
+                <summary className="rd-faq-q">{f.q}</summary>
+                <p className="rd-faq-a">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </details>
 
       <section>
         <h2 className="t-h1">{c.townsTitle}</h2>
