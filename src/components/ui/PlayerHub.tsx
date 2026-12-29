@@ -9,7 +9,7 @@ import { usePlannedBuild } from "../../lib/savedBuild";
 import { progressNow, useMyProfile } from "../../lib/progress";
 import { Badge, CardSpot, Face, Bands, GearScore, LevelBar } from "./Profile";
 import { LevelMark, Rk } from "./Medal";
-import { placeOf } from "./Rating";
+import { usePlace } from "../../lib/riders";
 import { racers } from "../../data/racers";
 import { Drawer } from "./Drawer";
 
@@ -21,6 +21,7 @@ const num = (n: number) => n.toLocaleString("en-US");
 export function PlayerHub() {
   const log = useDeeds();
   const me = useMyProfile();
+  const rank = usePlace(me.worth);
   const have = BADGES.filter((b) => badgeTier(b, me.stats) > 0).length;
   return (
     <section className="hub" data-theme={me.theme} data-member={me.member || undefined} aria-label={c.title}>
@@ -49,7 +50,7 @@ export function PlayerHub() {
           <Link to="/ranking">
             <dt>{p.rank}</dt>
             <dd>
-              <Rk at={placeBand(placeOf(me.worth).place, placeOf(me.worth).of)}>#{placeOf(me.worth).place}</Rk>
+              <Rk at={placeBand(rank.place, rank.of)}>#{rank.place}</Rk>
               <small>
                 {copy.ranking.of}
                 {racers.length + 1}

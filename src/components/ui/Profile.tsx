@@ -2,10 +2,10 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, ty
 import { BADGES, BADGE_TIERS, BAND_COLORS, GEAR_BANDS, LEVEL_BANDS, TOP_PLACES, badgeSteps, badgeTier, gearBand, levelBand, placeBand, topShare } from "../../config/progress";
 import { LOW_IS_BEST, type RideStats } from "../../config/rating";
 import { copy } from "../../data/copy";
-import { picSrc, standing, type RiderProfile } from "../../lib/riders";
+import { picSrc, usePlace, useStanding, type RiderProfile } from "../../lib/riders";
 import type { Mark } from "./marks";
 import { LevelMark, Medal, Rk, bandColor, tierColor } from "./Medal";
-import { placeOf, WorthBadge } from "./Rating";
+import { WorthBadge } from "./Rating";
 import "../../styles/profile.css";
 
 const c = copy.ranking.profile;
@@ -49,7 +49,7 @@ export function BadgeMark({ id, tier, size = 40 }: { id: string; tier: number; s
 
 /** A stat in the color of its place on the leaderboard: the place itself in the top five, a top percent below that. */
 export function StatValue({ stat, stats, share = true }: { stat: keyof RideStats; stats: RideStats; share?: boolean }) {
-  const at = standing(stat, stats);
+  const at = useStanding(stat, stats);
   if (!at) return <>{statText(stat, stats)}</>;
   const band = placeBand(at.place, at.of);
   return (
@@ -262,7 +262,7 @@ export function Face({ p }: { p: Pick<RiderProfile, "name" | "pic" | "theme"> })
 /** A rider's card. Members' cards have a moving outline and their own backgrounds. */
 export function ProfileCard({ p }: { p: RiderProfile }) {
   const lines: (keyof RideStats)[] = ["topMph", "wheelieFt", "wins", "miles"];
-  const rank = placeOf(p.worth);
+  const rank = usePlace(p.worth);
   return (
     <div className="pcard" data-theme={p.theme} data-member={p.member || undefined}>
       <div className="pcard-in">

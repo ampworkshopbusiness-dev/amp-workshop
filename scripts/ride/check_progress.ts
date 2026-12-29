@@ -104,6 +104,19 @@ ok(riders.every((r) => Object.values(r.stats).every(Number.isFinite) && r.worn.l
 ok(riders.every((r) => (Object.keys(r.stats) as (keyof RideStats)[]).every((k) => r.stats[k] >= 0 && r.stats[k] <= STAT_MAX[k])), "their numbers are ones a real rider could have");
 const maxed = riders.map((r) => BADGES.filter((b) => badgeTier(b, r.stats) === BADGE_TIERS).length);
 ok(maxed.slice(0, 5).every((k) => k >= 5) && maxed.slice(5, 40).filter((k) => k > 0).length >= 20 && maxed.slice(40).every((k) => k === 0), `maxed badges by place: ${maxed.slice(0, 40).join(" ")}`);
+/* The boards move with the date, and nobody ever goes backwards. */
+{
+  const by = (t: number) => new Map(madeUpRiders(t).map((r, i) => [r.name, { r, i }]));
+  const days = [0, 28, 120, 720, 1460, 14600].map(by);
+  const back = days.slice(1).flatMap((now, d) => [...now.values()].filter(({ r }) => {
+    const was = days[d].get(r.name)!.r;
+    return r.worth < was.worth || r.level < was.level || (Object.keys(r.stats) as (keyof RideStats)[]).some((k) => (was.stats[k] ? (LOW_IS_BEST.has(k) ? r.stats[k] > was.stats[k] : r.stats[k] < was.stats[k]) : false) || r.stats[k] > STAT_MAX[k]);
+  }));
+  ok(!back.length, `riders only ever improve ${back.slice(0, 3).map(({ r }) => r.name).join(" ")}`);
+  const moved = days.map((d) => [...d].filter(([name, { i }]) => days[0].get(name)!.i !== i).length);
+  ok(moved[1] > 5 && moved[2] > moved[1], `riders in a new place after a week, a month, 6 months, a year and 10 years: ${moved.slice(1).join(" ")}`);
+  madeUpRiders(0);
+}
 const rung = (from: number) => riders.filter((r) => r.worth >= from).length;
 ok(rung(1e7) >= 5 && rung(1e6) >= 25 && rung(1e5) >= 55, `upper ranks are busy: ${rung(1e7)} Icons, ${rung(1e6) - rung(1e7)} Legends, ${rung(1e5) - rung(1e6)} Pros`);
 console.log(`     levels ${[90, 70, 50, 35, 20, 10, 1].map((l, i, a) => riders.filter((r) => r.level >= l && (!i || r.level < a[i - 1])).length).join(" ")} (black to gray), best laps ${riders.map((r) => r.stats.lapS).sort((x, y) => x - y).slice(0, 6).join(" ")}, circuit ${riders.map((r) => r.stats.circuitS).sort((x, y) => x - y).slice(0, 6).join(" ")}`);

@@ -3,7 +3,6 @@ import { placeBand } from "../../config/progress";
 import { Rk } from "./Medal";
 import { BANDS, levelOf, worthOf } from "../../config/rating";
 import { copy } from "../../data/copy";
-import { racers } from "../../data/racers";
 import { useWallet } from "../../lib/wallet";
 
 /** What this rider's garage is worth right now. */
@@ -26,9 +25,6 @@ export function WorthBadge({ worth, big = false }: { worth: number; big?: boolea
     </b>
   );
 }
-
-/** Where a net worth stands among everyone on the board, and how many that is. */
-export const placeOf = (worth: number) => ({ place: 1 + racers.filter((r) => r.worth > worth).length, of: racers.length + 1 });
 
 /**
  * A long board cut down to what matters: the top five, then the rider with whoever is just
