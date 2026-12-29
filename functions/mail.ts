@@ -154,6 +154,7 @@ export function confirmationEmail(
   plan: string,
   amount: number,
   currency: string,
+  code = "",
 ): { html: string; text: string } {
   const money = new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "usd" }).format(
     (amount || 0) / 100,
@@ -172,8 +173,11 @@ Every paid teardown on the site is open to you now, plus <strong>${visitDiscount
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px;border:1px solid ${COLORS.edge};border-radius:10px;padding:6px 14px;">
 ${row("Plan", planName)}
 ${row("Amount", money)}
+${code ? row("Looks code", code) : ""}
 ${row("Status", '<span style="color:' + COLORS.volt + ';">Active</span>')}
 </table>
+
+${code ? `<p style="margin:14px 0 0;font-size:14px;line-height:1.7;color:${COLORS.text};">Type the looks code in the garage under Looks or Skins to open every color, finish and skin. It works while your membership is active.</p>` : ""}
 
 ${emailButton(`${origin}/account`, "Open your account")}
 
@@ -192,6 +196,7 @@ Stripe sends the card receipt and every renewal invoice separately, so each paym
       ``,
       `${money} for the ${planName} plan. Every paid teardown on the site is open to you now, plus ${visitDiscount} on a mobile repair and email replies on your own diagnosis.`,
       ``,
+      ...(code ? [`Your looks code: ${code}. Type it in the garage under Looks or Skins to open every color, finish and skin. It works while your membership is active.`, ``] : []),
       `Open your account: ${origin}/account`,
       ``,
       `Stripe sends the card receipt and every renewal invoice separately. Cancel any time from the account page - access runs to the end of what you paid for.`,

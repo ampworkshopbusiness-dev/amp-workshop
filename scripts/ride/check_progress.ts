@@ -11,6 +11,7 @@ import { DEED_GLYPH } from "../../src/components/ui/DeedWall";
 import { TWO_KINDS, holds, isMythic, motorPart, partPrice } from "../../src/config/parts";
 import { allMotors } from "../../src/lib/buildModel";
 import { PRIZES } from "../../src/lib/junk";
+import { COSMETIC_KEYS, COSMETIC_LISTS, resolveCosmetics } from "../../src/data/cosmetics";
 import { motorName } from "../../src/lib/partLabels";
 import { gearScore, gearScoreOf } from "../../src/lib/gear";
 import { withoutLight, type Wallet } from "../../src/lib/wallet";
@@ -66,6 +67,11 @@ ok(gearScore(walletOf(["m-5000", "frame-long"])) > gearScore(walletOf(["m-5000"]
 /* A motor drop is a hub motor or a mid drive, never a guess, and the ones won before the split still cover both. */
 const both = [...new Set(allMotors.map((m) => m.watts))].filter((w) => new Set(allMotors.filter((m) => m.watts === w).map((m) => m.kind === "mid")).size === 2);
 ok(both.sort((x, y) => x - y).join() === TWO_KINDS.join(), "the sizes that come both ways are the ones that are split");
+const best = Object.fromEntries(COSMETIC_KEYS.map((k) => [k, COSMETIC_LISTS[k].at(-1)!.id]));
+const shut = resolveCosmetics(best, false);
+const open = COSMETIC_KEYS.filter((k) => COSMETIC_LISTS[k].length > 1 && shut[k] !== COSMETIC_LISTS[k][0].id);
+ok(open.join() === "brakeId,valvingId,rearShockId", "without a code every look is the stock one, and brakes and shocks stay free");
+ok(Object.keys(COIN_SKINS).every((id) => PRIZES.some((p) => p.id === id)), "every skin can still be won in a spin");
 const drops = PRIZES.filter((p) => p.kind === "motor");
 ok(drops.every((p) => / W (hub motor|mid drive)$/.test(p.name) && allMotors.filter((m) => motorPart(m) === p.id).every((m) => motorName(m) === p.name)), `${drops.length} motor drops, each named by its kind`);
 ok(Math.abs(PRIZES.reduce((n, p) => n + p.chance, 0) - 100) < 1e-6, "the chances still add up to 100%");

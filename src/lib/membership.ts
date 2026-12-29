@@ -27,6 +27,8 @@ export interface MembershipStatus extends MemberStatus {
   canChange: boolean;
   expiresInDays: number;
   cookieDays?: number;
+  /** The code that opens the looks and skins in the garage. */
+  looksCode?: string;
 }
 
 async function jsonCall<T>(path: string, init: RequestInit = {}): Promise<T> {

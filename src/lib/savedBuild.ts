@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useBike } from "./customer";
-import { useEntitlement } from "../components/money/PremiumGate";
+import { useLooks } from "./looks";
 import { allControllers, allMotors, BUILD_DEFAULTS, type BuildChoices } from "./buildModel";
 import {
   bikeColors,
@@ -162,13 +162,13 @@ export function rideableChoices(c: BuildChoices, wallet: Wallet): BuildChoices {
   return same ? c : out;
 }
 
-/* Frame colour and the printed finishes are member entitlements (see BuildLab). A device that
-   once stored one shows and launches the default finish while it is not a member. */
+/* Looks and skins need a code from a membership (see `lib/looks.ts`). A device that once stored
+   one shows and launches the default finish until a code is entered. */
 function lockFrame(full: SavedBuild, unlocked: boolean, wallet: Wallet): SavedBuild {
   const parts = rideableChoices(full.choices, wallet);
   const build = parts === full.choices ? full : savedBuildFromChoices(parts, full.hasBuild);
   const skin = build.choices.skinId ?? "";
-  const saved = ownsSkin(wallet, skin) ? build : savedBuildFromChoices({ ...build.choices, skinId: "" }, build.hasBuild);
+  const saved = unlocked || ownsSkin(wallet, skin) ? build : savedBuildFromChoices({ ...build.choices, skinId: "" }, build.hasBuild);
   if (unlocked) return saved;
   const free = { colorId: DEFAULT_BIKE_COLOR_ID, ...resolveCosmetics(saved.choices, false) };
   if (saved.choices.colorId === free.colorId && COSMETIC_KEYS.every((k) => saved.choices[k] === free[k])) return saved;
@@ -177,7 +177,7 @@ function lockFrame(full: SavedBuild, unlocked: boolean, wallet: Wallet): SavedBu
 
 export function useSavedBuild(): SavedBuild {
   const { labs } = useBike();
-  const { unlocked } = useEntitlement();
+  const unlocked = useLooks();
   const wallet = useWallet();
   return useMemo(() => lockFrame(buildFromLabs(labs), unlocked, wallet), [labs, unlocked, wallet]);
 }
@@ -221,7 +221,7 @@ export function slotsFromLabs(
 
 export function useSavedBuildSlots(): SavedBuildSlot[] {
   const { labs } = useBike();
-  const { unlocked } = useEntitlement();
+  const unlocked = useLooks();
   const wallet = useWallet();
   return useMemo(
     () => slotsFromLabs(labs).map((slot) => ({ ...slot, build: lockFrame(slot.build, unlocked, wallet) })),

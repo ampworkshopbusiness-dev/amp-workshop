@@ -231,19 +231,6 @@ export function sellItems(ids: string[]): number {
   return paid;
 }
 
-/** Spends earned coins first, then bought ones. Throws with a message when it can't. */
-export async function unlockItem(id: string): Promise<void> {
-  const price = unlockPrice(id);
-  const p = (pocket ??= read());
-  if (price === undefined || shown.unlimited || shown.skins.includes(id)) return;
-  if (p.earned >= price) {
-    store({ ...p, earned: p.earned - price, skins: [...p.skins, id] });
-    return;
-  }
-  account = await call({ method: "POST", body: JSON.stringify({ action: "unlock", skin: id, earned: p.earned }) });
-  store({ ...p, earned: 0 });
-}
-
 export async function buyCoins(pack: CoinPackId, turnstile = ""): Promise<string> {
   const res = await fetch("/api/coins", {
     method: "POST",

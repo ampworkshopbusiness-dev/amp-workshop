@@ -13,6 +13,7 @@ import {
 import { creditCoins } from "../coins";
 import { recordVideoCall } from "../videoCall";
 import { confirmationEmail, sendMail, welcomeEmail, type ShopEmail } from "../mail";
+import { looksCode } from "../looks";
 
 /**
  * Stripe webhook: the only place a payment becomes a record.
@@ -216,7 +217,7 @@ export const onRequestPost: PagesFunction<Env> = async (ctx) => {
       if (mailConfigured(env) && email) {
         const origin = new URL(request.url).origin;
         const planName = plan === "yearly" ? "yearly" : "monthly";
-        const confirmation = confirmationEmail(origin, planName, amount, currency);
+        const confirmation = confirmationEmail(origin, planName, amount, currency, await looksCode(env, subId));
         const confirmationMail: ShopEmail = {
           to: email,
           subject: "Your Amp Workshop membership is active",

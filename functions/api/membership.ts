@@ -23,6 +23,7 @@ import {
   updateSubscription,
   type StripeSubscription,
 } from "../stripe";
+import { looksCode } from "../looks";
 
 /**
  * What the member sees on `/account`, and the three things they can do about it.
@@ -204,6 +205,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         ? Math.max(0, Math.ceil((data.periodEnd - Date.now()) / 86_400_000))
         : Math.max(0, Math.ceil((member.exp * 1000 - Date.now()) / 86_400_000)),
       cookieDays: MEMBER_TTL_S / 86_400,
+      looksCode: data.active ? await looksCode(env, member.sub) : "",
     },
     200,
     headers,

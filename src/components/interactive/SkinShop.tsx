@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
-import { COIN_PACKS, COIN_SKINS, type CoinPackId } from "../../config/coins";
+import { COIN_PACKS, type CoinPackId } from "../../config/coins";
+import { Link } from "react-router-dom";
 import { copy } from "../../data/copy";
 import { skins } from "../../data/cosmetics";
 import { rarityOfSkin } from "../../data/rarity";
 import { peekProps } from "../garage/PeekBox";
+import { LooksLock } from "../money/LooksLock";
+import { MemberLock } from "../money/MemberBar";
 import { Rarity } from "../ui/Rarity";
 import { captchaConfigured, solve } from "../../lib/captcha";
-import { buyCoins, ownsSkin, refreshWallet, unlockItem, useWallet } from "../../lib/wallet";
+import { buyCoins, ownsSkin, refreshWallet, useWallet } from "../../lib/wallet";
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
-/** The coin balance, the frame skins it buys, and the packs that top it up. */
-export function SkinShop({ value, onPick, trying, onTry }: { value: string; onPick: (id: string) => void; /** The skin being looked at without owning it. */ trying?: string; onTry: (id: string) => void }) {
+/** The frame skins, which open with a membership code, then the coin balance and its packs. */
+export function SkinShop({ open, value, onPick, trying, onTry }: { /** A code has been entered. */ open: boolean; value: string; onPick: (id: string) => void; /** The skin being looked at without owning it. */ trying?: string; onTry: (id: string) => void }) {
   const c = copy.labs.build.panel.skins;
   const t = copy.labs.build.panel.preview;
   const wallet = useWallet();
@@ -30,20 +33,6 @@ export function SkinShop({ value, onPick, trying, onTry }: { value: string; onPi
       .catch(() => setNote(c.pending));
   }, [c]);
 
-  const unlock = async (id: string) => {
-    const short = COIN_SKINS[id] - wallet.coins;
-    if (short > 0 && !wallet.unlimited) return setNote(`${c.shortBefore}${short.toLocaleString("en-US")}${c.shortAfter}`);
-    setBusy(id);
-    setNote("");
-    try {
-      await unlockItem(id);
-      onPick(id);
-    } catch (err) {
-      setNote((err as Error).message || c.failed);
-    }
-    setBusy("");
-  };
-
   const buy = async (id: CoinPackId) => {
     setBusy(id);
     setNote(c.opening);
@@ -59,13 +48,11 @@ export function SkinShop({ value, onPick, trying, onTry }: { value: string; onPi
   const balance = wallet.unlimited ? c.unlimited : wallet.coins.toLocaleString("en-US");
   return (
     <>
-      <p className="skin-balance">
-        <b>{balance}</b> {c.coinsWord}
-      </p>
       <p className="lab-setnote">{c.note}</p>
+      {open ? null : <LooksLock />}
       <ul className="skin-list">
         {skins.map((s) => {
-          const mine = ownsSkin(wallet, s.id);
+          const mine = open || ownsSkin(wallet, s.id);
           const on = value === s.id;
           return (
             <li key={s.id || "none"} className="skin-row" {...peekProps("skin", s.id, s.label)}>
@@ -73,7 +60,7 @@ export function SkinShop({ value, onPick, trying, onTry }: { value: string; onPi
               <span>
                 <strong>{s.label}</strong>
                 <Rarity tier={rarityOfSkin(s.id)} />
-                {s.id && mine ? <small>{c.owned}</small> : null}
+                {s.id && ownsSkin(wallet, s.id) ? <small>{c.owned}</small> : null}
               </span>
               {mine ? (
                 <button type="button" className="look-chip" aria-pressed={on} onClick={() => onPick(s.id)}>
@@ -84,16 +71,18 @@ export function SkinShop({ value, onPick, trying, onTry }: { value: string; onPi
                   <button type="button" className="look-chip" aria-pressed={trying === s.id} onClick={() => onTry(s.id)}>
                     {trying === s.id ? t.on : t.cta}
                   </button>
-                  <button type="button" className="look-chip" disabled={busy !== ""} onClick={() => unlock(s.id)}>
-                    {c.unlockBefore}
-                    {COIN_SKINS[s.id].toLocaleString("en-US")}
-                  </button>
+                  <Link to="/passes" className="look-key" title={copy.labs.build.panel.looks.unlockOne} aria-label={`${s.label}: ${copy.labs.build.panel.looks.unlockOne}`}>
+                    <MemberLock size={15} />
+                  </Link>
                 </div>
               )}
             </li>
           );
         })}
       </ul>
+      <p className="skin-balance">
+        <b>{balance}</b> {c.coinsWord}
+      </p>
       {wallet.unlimited ? null : (
         <section className="skin-packs">
           <h4>{c.packsTitle}</h4>

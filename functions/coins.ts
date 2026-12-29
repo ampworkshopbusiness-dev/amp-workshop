@@ -1,4 +1,4 @@
-import { packOfCoins, unlockPrice } from "../src/config/coins";
+import { packOfCoins } from "../src/config/coins";
 import { COINS_PREFIX, type Env } from "./lib";
 
 /**
@@ -56,12 +56,6 @@ export async function creditCoins(env: Env, session: Record<string, unknown>): P
     metadata: { n: pack.coins },
   });
   return pack.coins;
-}
-
-export async function recordSkin(env: Env, account: string, skin: string, paid: number): Promise<void> {
-  await env.AMP_DEV.put(`${COINS_PREFIX}${account}:skin:${skin}`, JSON.stringify({ at: Date.now(), price: unlockPrice(skin) }), {
-    metadata: { n: paid },
-  });
 }
 
 /** A spend that leaves nothing behind to own, such as a battery recharge. */

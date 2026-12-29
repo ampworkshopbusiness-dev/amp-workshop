@@ -18,14 +18,15 @@ import {
   buildEstimates,
   batteryPacks,
 } from "../../data/builds";
-import { MemberBar, MemberLock } from "../money/MemberBar";
+import { LooksLock } from "../money/LooksLock";
+import { MemberLock } from "../money/MemberBar";
+import { useLooks } from "../../lib/looks";
 import { copy } from "../../data/copy";
 import { useLabField } from "../../lib/customer";
 import { fx } from "../../lib/fx";
 import { packOf } from "../../data/packs";
 import { allPacks, planBuild, stockControllerOf, BUILD_DEFAULTS, type BuildIssue, type BuildChoices } from "../../lib/buildModel";
 import { Slider, Tiles } from "./LabControls";
-import { useEntitlement } from "../money/PremiumGate";
 import { rich } from "../ui/Rich";
 import { Prose } from "../ui/Prose";
 import { ThrottleSticker } from "./ThrottleSticker";
@@ -352,7 +353,7 @@ function issueText(issue: BuildIssue): { lead: string; body: string; figures: st
 
 export function BuildLab() {
   const savedSlots = useSavedBuildSlots();
-  const { unlocked, loading: checkingMember } = useEntitlement();
+  const unlocked = useLooks();
   const [rigHighlight, setRigHighlight] = useState<EMotoHighlight>(null);
   /* The ride always launches the exact choices object on screen; a saved slot launches its
      own snapshot, so picking Build 2 never loads whichever build was edited last. */
@@ -394,7 +395,7 @@ export function BuildLab() {
   const [panelColorId, setPanelColorId] = useLabField("build", "panelColorId", COSMETIC_LISTS.panelColorId[0].id);
   const [pegColorId, setPegColorId] = useLabField("build", "pegColorId", COSMETIC_LISTS.pegColorId[0].id);
   const wallet = useWallet();
-  const skinEff = ownsSkin(wallet, skinId) ? skinId : "";
+  const skinEff = unlocked || ownsSkin(wallet, skinId) ? skinId : "";
   const setLook: Record<keyof Cosmetics, (id: string) => void> = {
     lightId: setLightId,
     lensId: setLensId,
@@ -461,17 +462,19 @@ export function BuildLab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   /* Back from the course's Google sign-in: reopen the ride with the build that was left here. */
   useEffect(() => {
-    if (checkingMember) return;
+    if (!ready) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("ride") !== "course") return;
     url.searchParams.delete("ride");
     window.history.replaceState(window.history.state, "", url);
     setRidingChoices(rideableChoices(choices, wallet));
-    // Runs once, when the membership answer (which decides the finishes) is in.
+    // Runs once, after this browser's looks code (which decides the finishes) has been read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checkingMember]);
+  }, [ready]);
 
   useEffect(() => {
     if (!shareOpen) return;
@@ -483,7 +486,7 @@ export function BuildLab() {
     return () => window.removeEventListener("keydown", onShareKey);
   }, [shareOpen]);
 
-  /* Frame colour is a member entitlement: non-members see a locked state and the bike
+  /* Frame color needs a looks code: without one it shows as locked and the bike
      renders and saves with the default finish. Frame paint stays separate from the
      component brand finishes, which follow the hardware. */
   const colorEff = unlocked ? colorId : DEFAULT_BIKE_COLOR_ID;
@@ -1007,6 +1010,7 @@ export function BuildLab() {
       body: (
         <>
           <p className="lab-setnote">{p.looks.note}</p>
+          {unlocked ? null : <LooksLock />}
           <div className="look-drops">
             <LookPick
               kind="color"
@@ -1037,7 +1041,7 @@ export function BuildLab() {
               onPick={(id) => {
                 setTryOn({});
                 for (const [k, v] of Object.entries(looksSetups.find((o) => o.id === id)?.set ?? {})) setLook[k as keyof Cosmetics](v);
-                /* A coin skin would cover the new finish. */
+                /* A skin would cover the new finish. */
                 setSkinId("");
                 setRigHighlight(null);
               }}
@@ -1067,9 +1071,6 @@ export function BuildLab() {
               );
             })}
           </div>
-            {unlocked ? null : (
-              <MemberBar title={p.looks.unlockTitle} note={p.looks.unlockNote} cta={p.looks.unlockCta} />
-            )}
         </>
       ),
     },
@@ -1078,7 +1079,7 @@ export function BuildLab() {
       icon: "skins",
       label: g.bays.skins,
       body: (
-          <SkinShop value={skinEff} trying={tryOn.skinId} onTry={(id) => tryLook("skinId", id)} onPick={(id) => {
+          <SkinShop open={unlocked} value={skinEff} trying={tryOn.skinId} onTry={(id) => tryLook("skinId", id)} onPick={(id) => {
             dropTry("skinId");
             setSkinId(id);
             setRigHighlight(null);
