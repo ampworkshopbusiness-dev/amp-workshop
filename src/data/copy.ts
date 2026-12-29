@@ -603,7 +603,7 @@ export const copy = {
         go: "Ride the twisties",
         creditBefore: "Big Basin Way road line ©",
         creditLink: "OpenStreetMap contributors",
-        creditAfter: ". Hills from public USGS elevation data via AWS Terrain Tiles. The road is drawn wider than the real one. Trees, rails, signs, viewpoints, lakes, creeks and sand are my own guess.",
+        creditAfter: ". Hills from public USGS elevation data via AWS Terrain Tiles. The road is drawn wider than the real one. Trees, signs, viewpoints, lakes, creeks and sand are my own guess.",
         clock: "Run time",
         levelLabel: "Level",
         levels: {

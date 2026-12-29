@@ -3,6 +3,7 @@ import { kickOf, launchSpec, startOf, START_SECS, type Start } from "../../src/r
 import { cleanTires, grimeLoss, spinClean, stepGrime } from "../../src/ride/tireGrime";
 import { TUNE_STOCK } from "../../src/data/tunes";
 import * as THREE from "three";
+import { cliffHeight } from "../../src/ride/drag/land";
 import { createRiderFall } from "../../src/ride/riderFall";
 import { createCrashBody } from "../../src/ride/crashBody";
 /**
@@ -239,6 +240,32 @@ for (const u of L.UNDERPASSES) {
 }
 /* No part of either tyre goes under the road, however the bike lands: checked on a dense ring of
    points the crash itself does not use. */
+/* Off the coast road: bike and rider both go all the way down the cliff, and never into it. */
+{
+  const floor = (x: number, z: number) => (x < 0 ? 0 : Math.max(-29, cliffHeight(x, z)));
+  const cliff = { steep: true, floor, solid: () => false };
+  let [short, deep, eye] = [0, 0, 0];
+  for (const speed of [5, 14, 30, 60])
+    for (const z of [0, 37, 81, 140]) {
+      const body = createCrashBody(THREE, cliff);
+      const root = new THREE.Object3D();
+      root.position.set(2.8, floor(2.8, z) + 0.02, z);
+      body.start(root, { x: 0, z: 1 });
+      body.vel.set(5.5, 1.5, -speed);
+      body.ang.set(-1, 0.5, 3);
+      const fall = createRiderFall(THREE, cliff);
+      const look = new THREE.Quaternion();
+      fall.start(new THREE.Vector3(2.8, 1.5, z), look, new THREE.Vector3(0, 0, -1), body.vel.clone(), 2, 2);
+      for (let i = 0; i < 60 * 4.4; i++) {
+        body.step(1 / 60);
+        fall.step(1 / 60, body.pos);
+        deep = Math.max(deep, body.depth());
+        eye = Math.max(eye, floor(fall.head.x, fall.head.z) - fall.head.y);
+      }
+      if (body.pos.y > -20 || fall.head.y > -20) short++;
+    }
+  ok(!short && deep < 0.3 && eye <= 0, `over the cliff ${16 - short} of 16 reach the beach, bike ${(deep * 100).toFixed(0)} cm and eyes ${(eye * 100).toFixed(0)} cm into the ground at worst`);
+}
 {
   let [worst, seed] = [0, 11];
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

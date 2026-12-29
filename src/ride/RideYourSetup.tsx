@@ -1862,10 +1862,14 @@ function Ride({
       let crashing = false;
       let crashT = 0;
       /** How long the ending lasts, seconds. Short on the mountain, where every crash is a new try. */
-      const downFor = () => (friendlyRef.current === "room" ? 1.9 : isClimb ? 1.9 : isCourse || isDrag ? 2.4 : 2.7);
+      const downFor = () => (friendlyRef.current === "room" ? 1.9 : isClimb ? 1.9 : isCourse || isDrag ? 2.4 : 2.7) + (plunged ? 2.2 : 0);
+      /** This crash went over an edge, so it gets the time to reach the bottom. */
+      let plunged = false;
       const goDown = () => {
         crashing = true;
+        plunged = false;
         crashT = 0;
+        if (burnBoxRef.current) for (const k of ["line", "on"]) flag(burnBoxRef.current, k, "0");
         rootEl?.setAttribute("data-down", "");
       };
       const getUp = () => {
@@ -1882,7 +1886,7 @@ function Ride({
       const crashLook = new T.Vector3();
       /** Everything a tumbling bike has to stay out of: what the ride itself crashes into, and cars. */
       const crashSolid = (x: number, z: number, y: number, hint = bikeBody.pos.y - 0.4): boolean => {
-        if (isDrag && ((Math.abs(x) > Drag.HALF_WIDTH && y < 1.1) || -z > Drag.ROAD_END + 13)) return true;
+        if (isDrag && -z > Drag.ROAD_END + 13) return true;
         if (world.outOfBounds(x, z) || world.collides(x, z, 0.06, hint)) return true;
         if (hint > -1.6)
           for (const o of world.obstaclesNear(x, z, 0.2)) {
@@ -1903,6 +1907,7 @@ function Ride({
         }));
       const bikeBody = createCrashBody(T, {
         floor: (x, z, y) => world.heightAt(x, z, y),
+        steep: isDrag || isClimb,
         solid: (x, z, y) => crashSolid(x, z, y),
         movers: crashMovers,
         /* A bike that is down still hits traffic, and traffic still hits it: a moving car keeps some
@@ -1920,10 +1925,11 @@ function Ride({
           audio.crash(0.3 + Math.min(0.8, closing / 20), "metal");
         },
       });
-      /* In first person the view comes off the bike with the rider, and stays this side of the drag strip's rail. */
+      /* In first person the view comes off the bike with the rider, and goes down the cliff with them. */
       const fall = createRiderFall(T, {
         floor: (x, z, y) => world.heightAt(x, z, y),
-        solid: (x, z, y) => (isDrag && Math.abs(x) > Drag.HALF_WIDTH) || crashSolid(x, z, y, y - 0.4),
+        steep: isDrag || isClimb,
+        solid: (x, z, y) => crashSolid(x, z, y, y - 0.4),
         movers: (x, z) => crashMovers(x, z),
       });
       const thrown = { off: false, pitch: 0, roll: 0, eye: new T.Vector3() };
@@ -3681,6 +3687,8 @@ function Ride({
           bikeBody.step(dt);
           bikeBody.place(bikeRoot);
           audio.setSkid(0);
+          if (!plunged && (isDrag || isClimb) && crashGroundY - bikeBody.pos.y > 2.5) plunged = true;
+          if (world.inWater(bikeBody.pos.x, bikeBody.pos.z) && bikeBody.vel.length() > 2 && bikeBody.pos.y < world.heightAt(bikeBody.pos.x, bikeBody.pos.z, bikeBody.pos.y) + 1.2) spawnPuff(bikeBody.pos.x, bikeBody.pos.y, bikeBody.pos.z, crashFw.x, crashFw.z, "water");
           /* Down and sliding: bars, pegs and frame drag on the ground until it stops. */
           const { rub } = bikeBody;
           const under = world.inWater(rub.x, rub.z) ? "water" : world.surfaceAt(rub.x, rub.z, rub.y + 0.5);
@@ -3773,7 +3781,7 @@ function Ride({
             crashCamBase.y += (world.heightAt(crashCamBase.x, crashCamBase.z, bikeBody.pos.y + 0.6) + 2.6 - crashCamBase.y) * Math.min(1, dt * 6);
           }
           crashLook.copy(bikeBody.pos);
-          crashLook.y = Math.max(crashLook.y + 0.8, 0.8);
+          crashLook.y = isDrag ? crashLook.y + 0.8 : Math.max(crashLook.y + 0.8, 0.8);
           if (!camInit) {
             camPos.copy(crashCamBase);
             camLook.copy(crashLook);
@@ -3975,8 +3983,9 @@ function Ride({
         steerNow = easeSteer(steerNow, peg.dir ? pegSteer(peg, input.steer) : input.steer, state.speedMps, dt * settingOf(mine, "steering"));
         const driveInput = { ...input, steer: steerNow, throttle: input.throttle * stoppieDrive };
         const underfoot = testNotes.surface;
-        if (isDrag) {
-          /* Dead straight: the bars do less as speed builds, and the bike lines itself up again. */
+        if (isDrag && Math.abs(state.x) <= Drag.HALF_WIDTH) {
+          /* Dead straight on the pavement: the bars do less as speed builds, and the bike lines itself
+             up again. Out on the sand it goes where it is pointed. */
           driveInput.steer = steerNow / (1 + (state.speedMps / 18) ** 2);
           if (!input.steer) state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw)) * Math.exp(-dt * 2.2);
         }
@@ -4291,13 +4300,15 @@ function Ride({
           return true;
         };
         if (isDrag) {
-          /* The walls: scrape along at a shallow angle, crash into them at a steep one. */
-          const edge = Drag.HALF_WIDTH - 0.55;
+          /* The hill on one side, which stops a bike, and the cliff on the other, which does not. */
+          const sea = next.x > 0;
+          const edge = Drag.HALF_WIDTH + Drag.SAND + (sea ? 2.6 : 2);
           if (Math.abs(next.x) > edge) {
             const into = Math.abs(fx) * s;
-            if (!easy && invuln <= 0 && into > 5 && fx * next.x > 0) {
-              crackAhead(next.x, next.z, fx, fz, s);
-              startCrash(Math.min(s, 40), input.steer, "wall");
+            if (!easy && invuln <= 0 && fx * next.x > 0 && (sea || into > 5)) {
+              startCrash(Math.min(s, 40), sea ? 0 : input.steer, sea ? "boundary" : "wall");
+              /* Over the lip with everything it had, and never just balanced on it. */
+              if (crashing && sea) bikeBody.vel.x = Math.max(bikeBody.vel.x, 5.5);
               draw();
               return;
             }
@@ -4576,7 +4587,7 @@ function Ride({
         const nextSurface = world.surfaceAt(next.x, next.z, layerHint);
         if (safeClock > 0.6 && s > 0.5 && nextSurface === "road" && (isClimb || vert.y < 3.4)) {
           safeClock = 0;
-          safe = { x: next.x, z: next.z, yaw: next.yaw };
+          safe = isDrag ? { x: clampNum(next.x, -6, 6), z: next.z, yaw: 0 } : { x: next.x, z: next.z, yaw: next.yaw };
           safeHintY = vert.y + 0.6;
         }
 
