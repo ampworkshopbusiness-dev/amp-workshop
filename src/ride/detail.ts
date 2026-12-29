@@ -79,12 +79,13 @@ export function sendDrawn(mesh: THREE.InstancedMesh): void {
 const NEAR = 9;
 const FAR = 46;
 
-/** One small tile that wraps: fine grit, pebbles and a few hairline cracks. */
-function grainTile(T: Three): THREE.CanvasTexture {
+/** One small tile that wraps: fine grit, pebbles and a few hairline cracks. `k` is how many times sharper it is drawn. */
+function grainTile(T: Three, k = 1): THREE.CanvasTexture {
   const n = 256;
   const cv = document.createElement("canvas");
-  cv.width = cv.height = n;
+  cv.width = cv.height = n * k;
   const g = cv.getContext("2d")!;
+  g.scale(k, k);
   let seed = 9187;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   g.fillStyle = "#808080";
@@ -115,11 +116,51 @@ function grainTile(T: Three): THREE.CanvasTexture {
       g.stroke();
     });
   }
+  /* The extra dots go into stones and grit too small for the plain tile to hold. */
+  if (k > 1)
+    for (let i = 0; i < 16000; i++) {
+      const [x, y, r] = [rand() * n, rand() * n, 0.18 + rand() ** 2 * 0.75];
+      const up = rand() < 0.5;
+      g.fillStyle = up ? "rgba(255,255,255,.34)" : "rgba(0,0,0,.36)";
+      g.beginPath();
+      g.ellipse(x, y, r, r * 0.7, i, 0, 7);
+      g.fill();
+    }
   const t = new T.CanvasTexture(cv);
   t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.anisotropy = 4;
+  t.anisotropy = k > 1 ? 16 : 4;
   return t;
 }
+
+/** How far ultra's grain reaches, in meters, and how far its bumps do. */
+const FINE_FAR = 95;
+const BUMP_FAR = 30;
+/**
+ * Ultra lays the grain on at three sizes, down to single grains of sand, and reaches twice as far. The
+ * slopes are worked out before the distance test, because the card can't work them out inside one.
+ */
+const FINE_COLOR = `#include <map_fragment>
+  vec3 gdx = dFdx(vGrain); vec3 gdy = dFdy(vGrain);
+  vec3 gn = abs(cross(gdx, gdy));
+  int gAxis = gn.y >= max(gn.x, gn.z) ? 1 : gn.x > gn.z ? 0 : 2;
+  vec2 gu = gAxis == 1 ? vGrain.xz : gAxis == 0 ? vGrain.zy : vGrain.xy;
+  vec2 gux = gAxis == 1 ? gdx.xz : gAxis == 0 ? gdx.zy : gdx.xy;
+  vec2 guy = gAxis == 1 ? gdy.xz : gAxis == 0 ? gdy.zy : gdy.xy;
+  if (vGrainFar < ${FINE_FAR.toFixed(1)}) {
+    float gk = 1.0 - smoothstep(${(NEAR * 2).toFixed(1)}, ${FINE_FAR.toFixed(1)}, vGrainFar);
+    float gd = textureGrad(grainTile, gu * 0.62, gux * 0.62, guy * 0.62).r * 0.5 + textureGrad(grainTile, gu.yx * 0.17, gux.yx * 0.17, guy.yx * 0.17).r * 0.3 + textureGrad(grainTile, gu * 2.1 + 0.37, gux * 2.1, guy * 2.1).r * 0.2;
+    diffuseColor.rgb *= 1.0 + (gd - 0.5) * grainStrength * 1.25 * gk;
+  }`;
+/** And it tips the surface at every stone, so sun, lamps and the headlight catch each one. */
+const FINE_BUMPS = `#include <normal_fragment_maps>
+  if (vGrainFar < ${BUMP_FAR.toFixed(1)}) {
+    vec2 ge = vec2(0.0045, 0.0);
+    #define GRAIN_H(o) (textureGrad(grainTile, (gu + (o)) * 0.62, gux * 0.62, guy * 0.62).r + 0.35 * textureGrad(grainTile, (gu + (o)) * 2.1 + 0.37, gux * 2.1, guy * 2.1).r)
+    float gh = GRAIN_H(vec2(0.0));
+    vec2 gs = vec2(GRAIN_H(ge.xy) - gh, GRAIN_H(ge.yx) - gh);
+    vec3 gw = gAxis == 1 ? vec3(gs.x, 0.0, gs.y) : gAxis == 0 ? vec3(0.0, gs.y, gs.x) : vec3(gs, 0.0);
+    normal = normalize(normal - (viewMatrix * vec4(gw, 0.0)).xyz * grainStrength * 0.8 * (1.0 - smoothstep(8.0, ${BUMP_FAR.toFixed(1)}, vGrainFar)));
+  }`;
 
 /** Meters to a side of the tiles a map-sized crowd or mesh is cut into. */
 const TILE = 256;
@@ -285,7 +326,7 @@ export function createDetail(T: Three, scene: THREE.Scene, level: Detail) {
         .replace("#include <common>", "#include <common>\nuniform sampler2D grainTile; uniform float grainStrength; varying vec3 vGrain; varying float vGrainFar;")
         .replace(
           "#include <map_fragment>",
-          `#include <map_fragment>
+          level === "ultra" ? FINE_COLOR : `#include <map_fragment>
           if (vGrainFar < ${FAR.toFixed(1)}) {
             vec3 gn = abs(cross(dFdx(vGrain), dFdy(vGrain)));
             vec2 gu = gn.y >= max(gn.x, gn.z) ? vGrain.xz : gn.x > gn.z ? vGrain.zy : vGrain.xy;
@@ -296,6 +337,7 @@ export function createDetail(T: Three, scene: THREE.Scene, level: Detail) {
             if (vGrainFar < 14.0) diffuseColor.rgb *= 1.0 + (textureLod(grainTile, gu * 0.62, vGrainFar * 0.11).r - textureLod(grainTile, gu * 0.62 + vec2(0.006, 0.008), vGrainFar * 0.11).r) * grainStrength * (1.0 - vGrainFar / 14.0);
           }`,
         );
+      if (level === "ultra") shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", FINE_BUMPS);
     };
     m.customProgramCacheKey = () => `${key}|grain`;
     m.needsUpdate = true;
@@ -363,7 +405,7 @@ export function createDetail(T: Three, scene: THREE.Scene, level: Detail) {
       if (want === strength.value) return;
       strength.value = want;
       if (tile || !want) return;
-      tile = grainTile(T);
+      tile = grainTile(T, level === "ultra" ? 4 : 1);
       for (const m of rough) grain(m);
     },
     /** Leave out what is too small to see from here. Layers are used so nobody else's `visible` is touched. */

@@ -51,8 +51,8 @@ export function badgeTier(b: BadgeRule, stats: RideStats): number {
   const miss = badgeSteps(b).findIndex(({ stat, v }) => !stats[stat] || (LOW_IS_BEST.has(stat) ? stats[stat] > v : stats[stat] < v));
   return miss < 0 ? BADGE_TIERS : miss;
 }
-/** Where each color starts: gear score, level, and place on the board. */
-export const GEAR_BANDS = [0, 400, 900, 1600, 2600, 4000, 5000];
+/** Where each color starts: gear score, level, and place on the board. Red takes mythic parts, black a bike with nearly the best of everything. */
+export const GEAR_BANDS = [0, 400, 900, 1600, 2600, 3200, 4300];
 export const gearBand = (score: number): number => bandOf(GEAR_BANDS, score);
 export const LEVEL_BANDS = [1, 10, 20, 35, 50, 70, 90];
 export const levelBand = (level: number): number => bandOf(LEVEL_BANDS, level);
