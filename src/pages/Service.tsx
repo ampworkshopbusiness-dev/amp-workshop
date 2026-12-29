@@ -206,25 +206,29 @@ export function Service() {
 
       <details className="ds-disclosure sv-guide">
         <summary>Sample prices and quick answers</summary>
-        <p className="muted">
-          Rough labor at ${s.hourlyRateUsd}/hr, plus the visit fee. Parts are extra, at cost. Your hours estimate comes before I start.
-        </p>
-        <dl className="sv-rows">
-          {SAMPLE_JOBS.map((j) => (
-            <div key={j.job}>
-              <dt>{j.job}</dt>
-              <dd>
-                {j.lo === j.hi ? `$${j.lo * s.hourlyRateUsd}` : `$${j.lo * s.hourlyRateUsd} to $${j.hi * s.hourlyRateUsd}`} labor
-              </dd>
-            </div>
-          ))}
-        </dl>
-        {PRICE_FAQ.map((f) => (
-          <details key={f.q} className="rd-faq-item">
-            <summary className="rd-faq-q">{f.q}</summary>
-            <p className="rd-faq-a">{f.a}</p>
-          </details>
-        ))}
+        <div style={{ padding: "4px 20px 20px", display: "grid", gap: 12 }}>
+          <p className="muted">
+            Rough labor at ${s.hourlyRateUsd}/hr, plus the visit fee. Parts are extra, at cost. Your hours estimate comes before I start.
+          </p>
+          <dl style={{ margin: 0, display: "grid", gap: 0 }}>
+            {SAMPLE_JOBS.map((j) => (
+              <div key={j.job} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                <dt>{j.job}</dt>
+                <dd style={{ margin: 0, whiteSpace: "nowrap", fontWeight: 600 }}>
+                  {j.lo === j.hi ? `$${j.lo * s.hourlyRateUsd}` : `$${j.lo * s.hourlyRateUsd} to $${j.hi * s.hourlyRateUsd}`}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div>
+            {PRICE_FAQ.map((f) => (
+              <details key={f.q} className="rd-faq-item">
+                <summary className="rd-faq-q">{f.q}</summary>
+                <p className="rd-faq-a">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
       </details>
 
       <section>
