@@ -4120,8 +4120,7 @@ export const copy = {
           h: "A repair that did not hold",
           p: [
             "Write before booking anything else. Tell me the bike, roughly when the job was, and what it is doing now.",
-            "Workmanship is covered for 30 days. If the same fault comes back within a month, I'll fix it at no charge. Parts follow the manufacturer's warranty. There is no warranty on pre-existing damage, another shop's work or DIY builds.",
-            "When a job falls outside that, I will still look at it again before either of us spends more money, and say plainly if the fault was mine.",
+            "I will look at it again before either of us spends more money, and say plainly if the fault was mine.",
             "If a job was never started, you are not billed for it. Time starts on the bike.",
           ],
         },
