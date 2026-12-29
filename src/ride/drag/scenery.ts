@@ -1,10 +1,10 @@
 import type * as THREE from "three";
 import { SUN_NIGHT } from "../sunlight";
 import { cliffHeight, landHeight } from "./land";
-import { HALF_WIDTH, STRIP_LENGTH } from "./layout";
+import { HALF_WIDTH, SAND, STRIP_LENGTH } from "./layout";
 
 type Three = typeof import("three");
-const E = HALF_WIDTH + 0.2;
+const E = HALF_WIDTH + SAND;
 
 /** What makes the coast road worth looking at: wildflowers, cabins, a lighthouse, boats, and a moon over the water. */
 export function createScenery(T: Three, root: THREE.Object3D, o: { small: boolean; rand: () => number; along: () => number; dropTo: number }) {

@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import type { CrashGround } from "./crashBody";
+import { groundNormal, type CrashGround } from "./crashBody";
 
 type Three = typeof import("three");
 
@@ -81,6 +81,11 @@ export function createRiderFall(T: Three, world: CrashGround) {
       const keep = v > 1e-7 ? Math.max(0, 1 - (SCRUB * h * h) / v) : 0;
       q.x = p.x - vx * keep;
       q.z = p.z - vz * keep;
+      if (world.steep) {
+        groundNormal(world, p.x, p.z, level(p.y), d);
+        q.x -= d.x * d.y * GRAVITY * h * h;
+        q.z -= d.z * d.y * GRAVITY * h * h;
+      }
     }
     s.copy(p);
   };

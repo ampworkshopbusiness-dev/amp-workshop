@@ -2,12 +2,21 @@ import type * as THREE from "three";
 
 type Three = typeof import("three");
 
+/** Straight out of the ground here, not straight up: what makes a steep slope slide. */
+export function groundNormal(world: CrashGround, x: number, z: number, y: number, out: THREE.Vector3): THREE.Vector3 {
+  if (!world.steep) return out.set(0, 1, 0);
+  const D = 0.7;
+  return out.set(world.floor(x - D, z, y) - world.floor(x + D, z, y), 2 * D, world.floor(x, z - D, y) - world.floor(x, z + D, y)).normalize();
+}
+
 /** What a tumbling bike can touch. Both answers are for one point in the world. */
 export interface CrashGround {
   /** Height of the floor under the point. `y` picks the level: a tunnel or the street over it. */
   floor(x: number, z: number, y: number): number;
   /** Inside something a bike cannot go through: a wall, a trunk, a car, the city limit. */
   solid(x: number, z: number, y: number): boolean;
+  /** The ground has steep hills and cliffs, so what lies on one slides down it. */
+  steep?: boolean;
   /** Traffic close enough to matter: it moves, so it can drive into a bike that is lying still. */
   movers?(x: number, z: number): CrashMover[];
   /** The hardest knock of this step with one of them. `nx, nz` points from it to the bike. */
@@ -298,7 +307,7 @@ export function createCrashBody(T: Three, world: CrashGround) {
             rub.y = pos.y + a.y + under;
             rub.z = pos.z + a.z;
           }
-          n.set(0, 1, 0);
+          groundNormal(world, pos.x + a.x, pos.z + a.z, pos.y, n);
           knock(a, 0.3, hard ? GRIP.metal : GRIP.tyre);
         }
         pos.y += deep;

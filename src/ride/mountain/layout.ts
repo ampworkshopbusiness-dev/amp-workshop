@@ -35,25 +35,26 @@ export interface Tree {
 /** Pieces each stretch between two points of the file is cut into, so bends are round. */
 const FINER = 4;
 /** Centre line to the edge of the pavement. */
-export const HALF_WIDTH = 3.8;
+export const HALF_WIDTH = 4.4;
 /** Sideways grip on the mountain, m/s²: below about 16 mph the bike turns as it does everywhere else,
     and only a bend taken much too fast runs wide. */
 export const SIDE_GRIP = 13;
 /** The suspension keeps the tyres on the ground until it drops away faster than this, m/s. */
 export const HUG = 2.2;
 /** Middle of a lane. */
-export const LANE = 1.9;
-/** Gravel beside the pavement. */
-export const SHOULDER = 1.1;
+export const LANE = 2.1;
+/** Sand beside the pavement, before the plants. */
+export const SHOULDER = 2.3;
 /** Where the graded roadside has melted into the hill. */
-export const VERGE = 15;
+export const VERGE = 17;
 /** How far off the road the map goes: about 100 m each way. */
 export const LIMIT = 100;
 /** Past either end of the road there is only this much. */
 const PAST_END = 27;
 /** The drawn ground is a mesh of this size, and the bike rides on exactly that mesh. */
 export const GRID = 6;
-export const RAIL_AT = HALF_WIDTH + 0.95;
+/** Where the sand ends: signs stand just past it. */
+export const EDGE_AT = HALF_WIDTH + SHOULDER - 0.15;
 export const SECTION = 48;
 /** The viewpoints: a straight, level lot beside the road where the hill falls away and the valley is
     open. Found by checking the sight lines over the real hills. Metres along the road, and the side. */
@@ -287,8 +288,8 @@ export function readMountain(buffer: ArrayBuffer) {
     return (sum / weight) * (1 - rest) + land2(x, z) * rest;
   };
 
-  /* Guard rail where the hill drops away, never across a side road. */
-  const rails: Record<"-1" | "1", Uint8Array> = { "-1": new Uint8Array(n), "1": new Uint8Array(n) };
+  /* Where the hill drops away beside the road. Nothing stands there: a bike that leaves the road goes down it. */
+  const drops: Record<"-1" | "1", Uint8Array> = { "-1": new Uint8Array(n), "1": new Uint8Array(n) };
   const onBridge = (s: number) => bridges.some(([a, b]) => s > a - 6 && s < b + 6);
   for (const side of [-1, 1] as const) {
     const need = new Uint8Array(n);
@@ -296,7 +297,7 @@ export function readMountain(buffer: ArrayBuffer) {
       const p = pointAt(i * step, side * 17);
       need[i] = hill(p.x, p.z) < levelAt(i * step) - 4.5 || onBridge(i * step) ? 1 : 0;
     }
-    const out = rails[String(side) as "1"];
+    const out = drops[String(side) as "1"];
     for (let i = 0; i < n; i++) {
       let near = 0;
       for (let k = -4; k <= 4; k++) near += need[Math.min(n - 1, Math.max(0, i + k))];
@@ -305,15 +306,14 @@ export function readMountain(buffer: ArrayBuffer) {
       if (!onBridge(i * step) && sides.some((r) => Math.abs(r.s - i * step) < 14)) out[i] = 0;
     }
   }
-  const railAt = (s: number, side: number) => rails[side < 0 ? "-1" : "1"][Math.round(Math.min(length, Math.max(0, s)) / step)] === 1;
+  const dropAt = (s: number, side: number) => drops[side < 0 ? "-1" : "1"][Math.round(Math.min(length, Math.max(0, s)) / step)] === 1;
 
   const collides = (x: number, z: number, r: number): boolean => {
     const spot = locate(x, z);
     if (!spot) return true;
     const a = Math.abs(spot.d);
     const extra = extraAt(spot.s, spot.d);
-    if (extra > 2.4) return Math.abs(a - HALF_WIDTH - SHOULDER - extra + 0.35) < 0.25 + r;
-    return a > RAIL_AT - 0.12 - r && a < RAIL_AT + 0.12 + r && railAt(spot.s, spot.d);
+    return extra > 2.4 && Math.abs(a - HALF_WIDTH - SHOULDER - extra + 0.35) < 0.25 + r;
   };
   /** Off the end of the road, or further from it than the map goes. */
   const outOfBounds = (x: number, z: number): boolean => {
@@ -447,7 +447,7 @@ export function readMountain(buffer: ArrayBuffer) {
     const side = (k * 31) % 5 < 2 ? -1 : 1;
     const d = side * (HALF_WIDTH + 1.55);
     const near = Array.from({ length: 9 }, (_, i) => s - 12 + i * 3);
-    if (near.some((q) => Math.abs(bendAt(q)) > 0.022 || railAt(q, side) || onBridge(q)) || sides.some((r) => Math.abs(r.s - s) < 22) || VIEWS.some(([v]) => Math.abs(v - s) < 60)) continue;
+    if (near.some((q) => Math.abs(bendAt(q)) > 0.022 || dropAt(q, side) || onBridge(q)) || sides.some((r) => Math.abs(r.s - s) < 22) || VIEWS.some(([v]) => Math.abs(v - s) < 60)) continue;
     const p = pointAt(s, d);
     if (legs(p.x, p.z).some((q) => Math.abs(q.s - s) > 30 && Math.abs(q.d) < HALF_WIDTH + 4) || wild.bare(p.x, p.z)) continue;
     parked.push({ x: p.x, z: p.z, y: heightAt(p.x, p.z), yaw: p.yaw + (side < 0 ? Math.PI : 0) + (((k * 13) % 7) - 3) * 0.012, pitch: Math.atan2(levelAt(s + 2) - levelAt(s - 2), 4) * side, s, d });
@@ -465,7 +465,7 @@ export function readMountain(buffer: ArrayBuffer) {
 
   return {
     parked, lots, lotThings, extraAt, room,
-    length, step, count: n, sides, bridges, pointAt, yawAt, bendAt, levelAt, locate, legs, hill, heightAt, railAt, onBridge, collides, outOfBounds, surfaceAt,
+    length, step, count: n, sides, bridges, pointAt, yawAt, bendAt, levelAt, locate, legs, hill, heightAt, dropAt, onBridge, collides, outOfBounds, surfaceAt,
     treesIn, trunkOf, standing, stretchesNear, wild, inWater: wild.inLake, inCreek: wild.inCreek, bendSpeed, placeAt, feetAt,
     bounds: { minX: x0, maxX: x0 + w * cell, minZ: z0, maxZ: z0 + h * cell },
   };

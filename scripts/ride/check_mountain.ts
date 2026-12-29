@@ -180,7 +180,7 @@ for (const mps of [8, 12.5, 20, 30]) {
   let [frames, air] = [0, 0];
   for (let s = 40; s < map.length - 40; s += 29)
     for (const side of [-1, 1]) {
-      if ([-8, 0, 8].some((k) => map.railAt(s + k, side))) continue;
+      if ([-8, 0, 8].some((k) => map.dropAt(s + k, side))) continue;
       rides++;
       const p = map.pointAt(s, side * 3);
       let st = createRideState(p.x, p.z, p.yaw + (side * Math.PI) / 2);

@@ -6,8 +6,9 @@ import { MPH_TO_MPS, pullOf, type RideSpec } from "../rideModel";
  * here, so scripts/ride/check_physics.ts can run it in Node.
  */
 export const LANE_X = 1.8;
-/** Wall to centre line. */
-export const HALF_WIDTH = 8;
+/** Centre line to the edge of the pavement, then level sand to where the plants start. */
+export const HALF_WIDTH = 10;
+export const SAND = 4;
 /** Long enough to reach 500 mph and stop again. */
 export const STRIP_LENGTH = 6000;
 /** Where the pavement has fallen away, behind a row of cones. Nobody rides past it. */

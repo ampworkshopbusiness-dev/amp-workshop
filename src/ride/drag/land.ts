@@ -102,6 +102,24 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     g.add(new T.Mesh(geo, mat));
     return g;
   };
+  /** Height of the ground exactly as it is drawn, for whatever falls on it. Level between the two edges. */
+  const heightAt = (x: number, z: number): number => {
+    const out = Math.abs(x) - edge;
+    if (out <= 0) return 0;
+    const [list, up] = x < 0 ? ([cols, landHeight] as const) : ([drops, cliffHeight] as const);
+    const i = Math.max(1, list.findIndex((c) => c >= out));
+    if (out >= list[list.length - 1]) return up(out, z);
+    const k = Math.floor(-z / step);
+    const [u, w] = [(out - list[i - 1]) / (list[i] - list[i - 1]), -z / step - k];
+    const at = (row: number, col: number) => up(list[col], -row * step);
+    const [near, far] = [at(k, i - 1), at(k + 1, i)];
+    if (w >= u) {
+      const c = at(k + 1, i - 1);
+      return near + (c - near) * w + (far - c) * u;
+    }
+    const c = at(k, i);
+    return near + (c - near) * u + (far - c) * w;
+  };
   const pieces = Array.from({ length: PIECES }, (_, n) => build(n));
 
   /* ---- what grows on it */
@@ -188,6 +206,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   return {
     kit,
     brush,
+    heightAt,
     /** Keep one piece behind the rider and at least 900 m ahead covered. */
     step(z: number) {
       const at = Math.floor(-z / long);

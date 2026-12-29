@@ -7,7 +7,7 @@ import { landscape, solid } from "../terrain";
 import { createRanges } from "../ranges";
 import { createCarKit, CAR_SPEC, type CarVariant } from "../city/cars";
 import { createTreeKit, tallTrunk } from "../trees";
-import { GRID, HALF_WIDTH, LANE, MOUNTAIN_FILE, RAIL_AT, SECTION, SHOULDER, VERGE, readMountain, spanOf, startOf, type LevelId, type Mountain } from "./layout";
+import { GRID, HALF_WIDTH, LANE, MOUNTAIN_FILE, EDGE_AT, SECTION, SHOULDER, VERGE, readMountain, spanOf, startOf, type LevelId, type Mountain } from "./layout";
 import { createReflectors } from "./reflect";
 import { createViews } from "./views";
 import { CREEK_HALF, shoreOf } from "./wild";
@@ -81,7 +81,7 @@ const boxInto = (sheet: Sheet, at: RGB, yaw: number, size: RGB, c: RGB) => {
 };
 
 /**
- * Big Basin Way drawn a stretch at a time around the rider: pavement, cut banks, guard rail, signs
+ * Big Basin Way drawn a stretch at a time around the rider: pavement, cut banks, signs
  * and forest, over hills taken from real elevation, with lakes, creeks and sand to find off the road. Same contract as the city, so the ride loop
  * is shared.
  */
@@ -356,14 +356,14 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const v = new T.Vector3();
   const sv = new T.Vector3();
   const tint = (up: number, d: number, slope: number, sand = 0): RGB => {
-    /* Gravel by the road, duff and fern under the trees, dry grass near the top, bare cut banks. */
+    /* Sand by the road, duff and fern under the trees, dry grass near the top, bare cut banks. */
     const g = Math.min(1, Math.max(0, (d - HALF_WIDTH - SHOULDER) / 2.4));
     const dry = Math.min(1, Math.max(0, (up - 0.55) * 2.6));
     const floor: RGB = [0.115 + dry * 0.17, 0.12 + dry * 0.11, 0.05 + dry * 0.03];
     const rock = Math.min(1, Math.max(0, (slope - 0.7) * 1.6)) * (d < 15 ? 1 : 0.5);
     const mixed = floor.map((c, i) => c + ([0.27, 0.2, 0.14][i] - c) * rock);
     const soft: RGB = [0.56, 0.4, 0.17];
-    return mixed.map((c, i) => ([0.23, 0.2, 0.165][i] * (1 - g) + c * g) * (1 - sand) + soft[i] * sand) as RGB;
+    return mixed.map((c, i) => ([0.5, 0.39, 0.22][i] * (1 - g) + c * g) * (1 - sand) + soft[i] * sand) as RGB;
   };
   const buildChunk = (index: number): Chunk => {
     const group = new T.Group();
@@ -388,7 +388,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const verge = new Sheet();
     /* Far enough out to meet the hill where the coarse squares are no longer tucked under it. */
     /* It starts under the pavement, whose edge is cut finer than the verge. */
-    const out = [HALF_WIDTH - 0.35, HALF_WIDTH + SHOULDER, 7, 9.5, 12, VERGE, 18, 21.5, 25, 26.5];
+    const out = [HALF_WIDTH - 0.35, HALF_WIDTH + SHOULDER, 8.5, 11, 14, VERGE, 19.5, 22, 25, 26.5];
     const lift = [-0.05, -0.03, 0, 0, 0, 0.02, 0.03, 0.03, 0.03, -1.4];
     for (let r = 0; r <= rows; r++) {
       const s = s0 + ((s1 - s0) * r) / rows;
@@ -424,32 +424,21 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     add(road, roadMat);
     add(verge, vergeMat);
 
-    /* Guard rail: a folded steel beam on posts, or a concrete parapet on a bridge. */
+    /* The side of a bridge deck, under a low curb. */
     const steel = new Sheet();
     const box = (at: RGB, yaw: number, size: RGB, c: RGB) => boxInto(steel, at, yaw, size, c);
     for (const side of [-1, 1])
       for (let r = 0; r < rows; r++) {
         const [a, b] = [s0 + ((s1 - s0) * r) / rows, s0 + ((s1 - s0) * (r + 1)) / rows];
-        if (!map.railAt(a, side) || !map.railAt(b, side)) continue;
-        const [pa, pb] = [spot(a, side * RAIL_AT), spot(b, side * RAIL_AT)];
+        if (!map.onBridge(a) || !map.onBridge(b)) continue;
+        const [pa, pb] = [spot(a, side * EDGE_AT), spot(b, side * EDGE_AT)];
         const at = (p: RGB, h: number, inward: number, s: number): RGB => {
           const yaw = map.yawAt(s);
           return [p[0] - Math.cos(yaw) * side * inward, p[1] + h, p[2] - Math.sin(yaw) * side * inward];
         };
-        if (map.onBridge(a) && map.onBridge(b)) {
-          const c: RGB = [0.5, 0.49, 0.46];
-          steel.quad(at(pa, 0, 0.15, a), at(pb, 0, 0.15, b), at(pb, 0.95, 0.15, b), at(pa, 0.95, 0.15, a), undefined, c);
-          steel.quad(at(pa, 0.95, 0.15, a), at(pb, 0.95, 0.15, b), at(pb, 0.95, -0.15, b), at(pa, 0.95, -0.15, a), undefined, [0.58, 0.57, 0.54]);
-          steel.quad(at(pa, 0.95, -0.15, a), at(pb, 0.95, -0.15, b), at(pb, -2, -0.15, b), at(pa, -2, -0.15, a), undefined, c);
-          continue;
-        }
-        const fold: [number, number, number][] = [[0.78, 0.02, 0.62], [0.7, 0.1, 0.5], [0.62, 0.03, 0.4], [0.54, 0.1, 0.52], [0.46, 0.02, 0.36]];
-        for (let k = 0; k + 1 < fold.length; k++) {
-          const c = fold[k][2];
-          steel.quad(at(pa, fold[k + 1][0], fold[k + 1][1], a), at(pb, fold[k + 1][0], fold[k + 1][1], b), at(pb, fold[k][0], fold[k][1], b), at(pa, fold[k][0], fold[k][1], a), undefined, [c, c * 1.01, c * 1.04]);
-        }
-        const p = at(pa, -0.3, -0.1, a);
-        box(p, map.yawAt(a), [0.16, 1.05, 0.16], [0.26, 0.19, 0.13]);
+        const c: RGB = [0.5, 0.49, 0.46];
+        steel.quad(at(pa, 0.06, 0.15, a), at(pb, 0.06, 0.15, b), at(pb, 0.06, -0.15, b), at(pa, 0.06, -0.15, a), undefined, [0.58, 0.57, 0.54]);
+        steel.quad(at(pa, 0.06, -0.15, a), at(pb, 0.06, -0.15, b), at(pb, -2, -0.15, b), at(pa, -2, -0.15, a), undefined, c);
       }
 
     /* Bend signs: a warning with its speed on the way in, chevrons round the outside. */
@@ -473,8 +462,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       if (Math.abs(bend) > 1 / 52 && Math.round(s / 4) % 3 === 0) {
         const yaw = map.yawAt(s);
         /* One for each direction, on the same post. */
-        plate(s, outside * (RAIL_AT + 0.55), yaw + outside * 0.5, bend > 0 ? 5 : 4, 0.95, 0.62);
-        plate(s + 0.6, outside * (RAIL_AT + 0.55), yaw + Math.PI - outside * 0.5, bend > 0 ? 4 : 5, 0.95, 0.62);
+        plate(s, outside * (EDGE_AT + 0.55), yaw + outside * 0.5, bend > 0 ? 5 : 4, 0.95, 0.62);
+        plate(s + 0.6, outside * (EDGE_AT + 0.55), yaw + Math.PI - outside * 0.5, bend > 0 ? 4 : 5, 0.95, 0.62);
       }
       for (const dir of [1, -1]) {
         const [ahead, before] = [map.bendAt(s + dir * 44), map.bendAt(s + dir * 40)];
@@ -482,8 +471,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
         const mph = Math.min(30, Math.max(15, Math.round((map.bendSpeed(s + dir * 56) * 2.237) / 5) * 5));
         const face = map.yawAt(s) + (dir > 0 ? 0 : Math.PI);
         const right = ahead * dir > 0;
-        plate(s, dir * (RAIL_AT + 0.7), face, right ? 7 : 6, 1.85, 0.8);
-        plate(s, dir * (RAIL_AT + 0.7), face, (mph - 15) / 5, 1.2, 0.58);
+        plate(s, dir * (EDGE_AT + 0.7), face, right ? 7 : 6, 1.85, 0.8);
+        plate(s, dir * (EDGE_AT + 0.7), face, (mph - 15) / 5, 1.2, 0.58);
       }
     }
     add(signs, signMat);
@@ -505,10 +494,10 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       for (const x of [-1, 1]) box([p.x + Math.cos(face) * w * 0.36 * x, y - 0.4, p.z + Math.sin(face) * w * 0.36 * x], face, [0.1, y0 + w / 4 + 0.4, 0.1], [0.33, 0.25, 0.18]);
     };
     for (const r of map.sides)
-      if (r.s - 16 >= s0 && r.s - 16 < s1 && r.s < map.length - 60) board(r.s - 16, RAIL_AT + 1.5, map.yawAt(r.s - 16), nameMat(r.name), 2.6, 1.7);
+      if (r.s - 16 >= s0 && r.s - 16 < s1 && r.s < map.length - 60) board(r.s - 16, EDGE_AT + 1.5, map.yawAt(r.s - 16), nameMat(r.name), 2.6, 1.7);
     const feet = (s: number) => `ELEV ${Math.round(map.feetAt(s)).toLocaleString("en-US")} FT`;
-    if (index === 0) board(34, RAIL_AT + 1.9, map.yawAt(34), nameMat("Big Basin Way", `State park ${(map.length / 1609.34).toFixed(1)} mi`), 4);
-    for (const s of [Math.round(map.length / 2), map.length - 40]) if (s >= s0 && s < s1) board(s, RAIL_AT + 1.9, map.yawAt(s), nameMat(s > map.length - 50 ? "Big Basin Redwoods" : "Halfway to the park", feet(s)), 3.4);
+    if (index === 0) board(34, EDGE_AT + 1.9, map.yawAt(34), nameMat("Big Basin Way", `State park ${(map.length / 1609.34).toFixed(1)} mi`), 4);
+    for (const s of [Math.round(map.length / 2), map.length - 40]) if (s >= s0 && s < s1) board(s, EDGE_AT + 1.9, map.yawAt(s), nameMat(s > map.length - 50 ? "Big Basin Redwoods" : "Halfway to the park", feet(s)), 3.4);
     /* Both ends are closed off with striped barricades. */
     for (const [s, lo, hi] of [[1.5, s0, s1], [map.length - 1.5, s0, s1]] as const) {
       if (s < lo || s > hi) continue;
@@ -867,7 +856,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       c.textBaseline = "middle";
       c.fillText(end ? "FINISH" : "START", 512, 82);
     }, false);
-    const wide = (RAIL_AT + 0.75) * 2;
+    const wide = (EDGE_AT + 0.75) * 2;
     const bar = new T.Mesh(own(new T.BoxGeometry(wide, wide * 0.156, 0.3)), own(new T.MeshBasicMaterial({ map: face })));
     bar.position.y = 5.2;
     g.add(bar);
