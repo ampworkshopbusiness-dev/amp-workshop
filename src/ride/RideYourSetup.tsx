@@ -99,6 +99,7 @@ import { kickOf, launchSpec, startOf as startGrade, spinsAt, STARTS, START_SECS,
 import type { FreeWorld } from "./freeRoam";
 import { PROP_SPECS } from "./city/street";
 import { CITY_BOUND, JUNKYARD, LANDMARKS as CITY_NAMES, blockIndex, blockPlan, inTunnel, keepCameraInTunnel } from "./city/layout";
+import type { HeardBike } from "./otherBikes";
 import { createRideAudio, type RideAudio } from "./rideAudio";
 import { buildBikeModel, type BikeMatFactory } from "../components/labs/emotoBuild";
 import { copy } from "../data/copy";
@@ -1655,6 +1656,8 @@ function Ride({
       let bumpClock = 0;
       let puffClock = 0;
       let burnoutNow = false;
+      /** A burnout away from any start line, still going. */
+      let spun = false;
       /* Tires warmed on the start line. `startGrade` says what that is worth. */
       let warm = 0;
       let start: Start = "ok";
@@ -1879,7 +1882,7 @@ function Ride({
       const crashLook = new T.Vector3();
       /** Everything a tumbling bike has to stay out of: what the ride itself crashes into, and cars. */
       const crashSolid = (x: number, z: number, y: number, hint = bikeBody.pos.y - 0.4): boolean => {
-        if (isDrag && Math.abs(x) > Drag.HALF_WIDTH && y < 1.1) return true;
+        if (isDrag && ((Math.abs(x) > Drag.HALF_WIDTH && y < 1.1) || -z > Drag.ROAD_END + 13)) return true;
         if (world.outOfBounds(x, z) || world.collides(x, z, 0.06, hint)) return true;
         if (hint > -1.6)
           for (const o of world.obstaclesNear(x, z, 0.2)) {
@@ -2090,7 +2093,7 @@ function Ride({
         stoppieDrive = 1;
         stoppieRef.current = false;
         nextSlide = 0;
-        burnoutNow = false;
+        burnoutNow = spun = false;
         invuln = 0;
         setCrash(true);
         /* One crash cue per impact, louder for faster hits. Separate from landing. */
@@ -2248,6 +2251,14 @@ function Ride({
       if (isCourse) tellField();
       /** Smoke off the back tire of a rider warming it up. */
       let foeSmoke = 0;
+      /* Every other bike says where it is as it moves, and the sound picks out the nearest. */
+      const heard: HeardBike[] = [];
+      const hear = (b: Pick<HeardBike, "id" | "x" | "z" | "speed"> & Partial<HeardBike>) => heard.push({ top: specRef.current.topSpeedMps, slip: 0, scrape: 0, loose: false, ...b });
+      const playOthers = (dt: number) => {
+        audio.others(heard, state, dt);
+        testNotes.others = heard.map((b) => `${b.id}:${b.slip.toFixed(1)}/${b.scrape.toFixed(1)}`).join(" ");
+        heard.length = 0;
+      };
       const smokeFoes = (dt: number, at: { x: number; y: number; z: number; yaw: number }[]) => {
         foeSmoke -= dt;
         if (foeSmoke > 0 || !at.length) return;
@@ -2547,7 +2558,7 @@ function Ride({
         if (!canvas) return;
         corner ??= createMinimap(canvas, world.sampleMinimap(state.x, state.z, 0), isClimb ? { radius: 190, road: 10 } : isCourse ? { radius: isCircuit ? 170 : 130, road: isCircuit ? 14 : 11 } : { radius: 150, road: 15 });
         if (isDrag) {
-          const long = strip.phase === "free" ? Drag.STRIP_LENGTH - 260 : strip.meters;
+          const long = strip.phase === "free" ? Drag.ROAD_END : strip.meters;
           corner.bar([-state.z / long, ...(foe ? [foe.s / long] : [])], strip.phase === "free" ? "" : words.dragDistances[dragRef.current.distance]);
           return;
         }
@@ -2734,6 +2745,11 @@ function Ride({
         }
         const burning = (r: { start: Start }) => run.phase === "count" && spinsAt(r.start, run.count);
         rivalMeshes?.update(take ? [] : rivals, dt, burning);
+        for (const [i, r] of (take ? [] : rivals).entries()) {
+          const at = rivalPose(r, track);
+          const sliding = Math.abs(r.twist) > 0.1 ? Math.min(0.5, Math.abs(r.twist) * 1.5) : 0;
+          hear({ id: `r${i}`, x: at.x, z: at.z, speed: r.speed, slip: burning(r) ? 1 : sliding, scrape: r.down > 0 ? Math.min(1, r.speed / 6) : r.peg > 0.4 ? r.peg : 0, loose: track === DIRT });
+        }
         if (!take && run.phase === "count") smokeFoes(dt, rivals.filter(burning).map((r) => rivalPose(r, track)));
         markBoss(dt);
         courseWorld?.drawExtras(extras, elapsed);
@@ -3185,6 +3201,10 @@ function Ride({
         /* Filming: only real friends stay in the picture. */
         if (take) list.splice(0, list.length, ...list.filter((q) => q.color !== "#ffffff"));
         riders.show(list, dt, camera.position);
+        for (const q of list) {
+          const peg = q.key.startsWith("m") ? pack[Number(q.key.slice(1))].peg : Math.abs(q.pose[4]) > 0.8 ? 0.7 : 0;
+          hear({ id: q.key, x: q.pose[0], z: q.pose[2], speed: Math.abs(q.pose[6]), scrape: peg > 0.4 ? peg : 0 });
+        }
         if (elapsed - fineAt > 0.35) {
           fineAt = elapsed;
           /* New streets and trees arrive as the bike moves on. */
@@ -3297,6 +3317,7 @@ function Ride({
         const nose = (foeNose += (lift - foeNose) * Math.min(1, dt * 5));
         const burning = strip.phase === "count" && spinsAt(foe.start, strip.count);
         if (burning) smokeFoes(dt, [{ x: foeX, y: 0, z: -foe.s, yaw: 0 }]);
+        hear({ id: "foe", x: foeX, z: -foe.s, speed: foe.speed, top: foe.topMph * MPH_TO_MPS, slip: burning ? 1 : 0, scrape: foe.down ? Math.min(1, foe.speed / 6) : 0 });
         foeSpin -= ((burning ? 36 : foe.speed) * dt) / WHEEL_R;
         foeTurn.setFromEuler(new T.Euler(over, Math.PI / 2, 0, "YZX"));
         /* The nose comes up about the rear axle, not the middle of the bike. */
@@ -3373,8 +3394,8 @@ function Ride({
             giveLootRef.current(foe.finish === null || strip.time < foe.finish ? 4 : 5);
           }
         }
-        if (s > Drag.STRIP_LENGTH - 260) {
-          /* Out of road: back to the line. */
+        if (!crashing && s >= Drag.ROAD_END) {
+          /* Rolled up to the cones, or cannot crash: back to the line. */
           strip = Drag.newDragRun(strip.meters);
           relocate(Drag.START.x, Drag.START.z, Drag.START.yaw);
           setDrag((d) => (d.result ? d : { phase: "free", count: 0, result: null }));
@@ -3656,6 +3677,7 @@ function Ride({
           if (climb?.phase === "run" && friendlyRef.current === "room") climb.time += dt;
           runStreet(dt);
           stepFriends(dt);
+          playOthers(dt);
           bikeBody.step(dt);
           bikeBody.place(bikeRoot);
           audio.setSkid(0);
@@ -3819,7 +3841,24 @@ function Ride({
           if (!friendlyRef.current && isCourse) run.count += dt;
           if (!friendlyRef.current && isDrag) strip.count += dt;
         }
-        if (lining && burnBoxRef.current) {
+        /* Anywhere else it works the same, on pavement: spin the tire warm, let go and leave quicker. */
+        if (burnoutNow && !lining && world.surfaceAt(state.x, state.z, vert.y + 0.5) === "road") {
+          warm = Math.min(WARM_MAX, (spun ? warm : 0) + dt / 1.6);
+          spun = true;
+        } else if (spun) {
+          spun = false;
+          if (!lining && startGrade(warm) !== "ok") {
+            start = startGrade(warm);
+            warmFor = START_SECS;
+            kicked = false;
+            setLaunched(start);
+          }
+        }
+        if (burnBoxRef.current) {
+          flag(burnBoxRef.current, "line", lining && !lineupRef.current ? "1" : "0");
+          flag(burnBoxRef.current, "on", spun || (lining && warm > 0) ? "1" : "0");
+        }
+        if ((lining || spun) && burnBoxRef.current) {
           burnBoxRef.current.style.setProperty("--warm", String(Math.min(1, warm / WARM_MAX)));
           flag(burnBoxRef.current, "zone", startGrade(warm));
         }
@@ -4267,6 +4306,22 @@ function Ride({
             next.speedMps *= Math.max(0, 1 - dt * 0.6);
           }
           if (next.z > 120) next.z = 120;
+          /* The road is gone past the cones. The rider gets up back at the line. */
+          if (-next.z > Drag.ROAD_END) {
+            next.z = -Drag.ROAD_END;
+            state.z = next.z;
+            startCrash(Math.min(s, 40), input.steer, "hard");
+            if (crashing) {
+              Object.assign(safe, Drag.START);
+              strip = Drag.newDragRun(strip.meters);
+              foe = null;
+              setFoeTag(null);
+              setDrag({ phase: "free", count: 0, result: null });
+              draw();
+              return;
+            }
+            next.speedMps = 0;
+          }
         }
         if (climbWorld) {
           const { map } = climbWorld;
@@ -4514,6 +4569,7 @@ function Ride({
         if (isClimb) runClimb(dt);
         runStreet(dt);
         stepFriends(dt);
+        playOthers(dt);
         drawCorner();
         traveled += s * dt;
         safeClock += dt;
@@ -6401,7 +6457,6 @@ function Ride({
               </div>
             </div>
           )}
-          {(isDrag && drag.count > 0) || (isCourse && !lineup && course.count > 0) ? (
             <div className="ride-burn" ref={burnBoxRef}>
               <button
                 type="button"
@@ -6411,7 +6466,8 @@ function Ride({
                 onPointerCancel={() => (burnRef.current = false)}
                 onContextMenu={(e) => e.preventDefault()}
               >
-                <b>{words.burnout.cta}</b>
+                <b className="burn-cta">{words.burnout.cta}</b>
+                <b className="burn-live">{words.burnout.live}</b>
                 <i aria-hidden="true">
                   <u />
                 </i>
@@ -6427,7 +6483,6 @@ function Ride({
                 ))}
               </ul>
             </div>
-          ) : null}
           {isDrag && drag.count > 0 && (
             <div className="ride-count" key={`d${drag.count}`} role="status">
               {drag.count}

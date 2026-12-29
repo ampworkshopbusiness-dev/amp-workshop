@@ -77,7 +77,7 @@ export function createScenery(T: Three, root: THREE.Object3D, o: { small: boolea
     obj.scale.set(c.w * 0.2, 1.5, 0.12);
   });
 
-  /* A lighthouse on a rock every mile or so, its lamp going round. */
+  /* Two tall lighthouses on rocks, over two miles apart, their lamps going round. */
   const white = own(new T.MeshLambertMaterial({ color: 0xf3f1ea }));
   const red = own(new T.MeshLambertMaterial({ color: 0xc2342a }));
   const lampMat = own(new T.MeshBasicMaterial({ color: 0xfff2c4 }));
@@ -107,20 +107,23 @@ export function createScenery(T: Three, root: THREE.Object3D, o: { small: boolea
   }
   const rockMat = own(new T.MeshLambertMaterial({ color: 0x7b6a58, flatShading: true }));
   const lights: THREE.Mesh[] = [];
-  for (let z = -430; z > -STRIP_LENGTH; z -= 1500) {
+  for (const z of [-480, -4200]) {
     const g = new T.Group();
-    g.add(new T.Mesh(rockGeo, rockMat));
+    const rock = new T.Mesh(rockGeo, rockMat);
+    rock.scale.y = 0.5;
+    g.add(rock);
     for (const { g: geo, m } of parts) {
       const mesh = new T.Mesh(geo, m);
-      mesh.position.y = 11;
+      mesh.position.y = 5.5;
       g.add(mesh);
     }
     const beam = new T.Mesh(beamGeo, beamMat);
-    beam.position.y = 32.4;
+    beam.position.y = 26.9;
     beam.frustumCulled = false;
     g.add(beam);
     lights.push(beam);
-    g.position.set(E + 128, o.dropTo + 3, z);
+    g.scale.setScalar(3.4);
+    g.position.set(E + 165, o.dropTo + 5, z);
     root.add(g);
   }
 

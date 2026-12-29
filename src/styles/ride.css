@@ -1307,6 +1307,10 @@ html .ride-run-foot { grid-template-columns: 1fr 1fr; }
 
 /* Burnout on the start line: hold it, fill to the green, let go. */
 .ride-burn { --warm: 0; position: absolute; right: 16px; top: 50%; z-index: 5; width: 190px; transform: translateY(-50%); }
+/* The list belongs to the start line. The meter comes up with the first burnout, wherever that is. */
+.ride-burn:not([data-line="1"], [data-on="1"]), .ride-burn:not([data-on="1"]) i, .ride-burn:not([data-line="1"]) :is(ul, span) { display: none; }
+.ride-burn[data-line="1"] .burn-live, .ride-burn:not([data-line="1"]) .burn-cta { display: none; }
+.ride-burn:not([data-line="1"]) { pointer-events: none; }
 .ride-burn button { display: grid; gap: 8px; width: 100%; padding: 14px; border: 1px solid rgba(255, 178, 62, 0.7); border-radius: 16px; background: rgba(10, 14, 20, 0.88); color: #ffffff; text-align: left; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ride-burn button:active { background: rgba(70, 34, 8, 0.92); }
 .ride-burn b { font-size: 16px; }
@@ -1365,3 +1369,5 @@ html.in-ride :is(.awsh-header, .awsh-foot, .awsh-docks), html.in-ride :is(.awsh-
 .ride-miss strong { font-family: var(--font-head); font-size: calc(27px * var(--text-scale)); line-height: 1; }
 @keyframes ride-miss { from { box-shadow: 0 0 60px 10px rgb(255 59 48 / 0.9); } }
 @media (prefers-reduced-motion: reduce) { .ride-miss { animation: none; } }
+/* Away from a start line the phone has its map up there, so the meter sits lower. */
+@media (max-width: 700px) and (min-height: 481px) { .ride-burn:not([data-line="1"]) { top: 48%; } }

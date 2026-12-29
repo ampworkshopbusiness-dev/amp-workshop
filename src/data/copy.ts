@@ -696,6 +696,7 @@ export const copy = {
       mapsCta: "Change map",
       burnout: {
         cta: "Hold for a burnout",
+        live: "Burnout",
         how: "Let go in the green. It cleans your tires too.",
         keys: "Keys: hold W and S.",
         starts: { ok: "OK start", good: "GOOD start", perfect: "PERFECT start", bad: "BAD start" },

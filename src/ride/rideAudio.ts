@@ -26,6 +26,7 @@ import { createBikeSounds, type BikeSounds } from "./bikeAudio";
 import { createCityAudio, type CityAudio, type SceneFrame } from "./cityAudio";
 import { playImpact, type Material } from "./impactAudio";
 import { createMotorLoops, loadMotor, type MotorLoops } from "./motorLoops";
+import { createOtherBikes, type Ear, type HeardBike, type OtherBikes } from "./otherBikes";
 import type { Genre } from "./score";
 
 export interface RideAudioFrame {
@@ -75,6 +76,8 @@ export interface RideAudio {
   readonly muted: boolean;
   /** A crashed bike dragging along the ground: 0 to 1, every frame. `loose` is sand or grass. */
   setGrate(level: number, loose: boolean): void;
+  /** Every other bike on the road, every frame. The nearest few are heard. */
+  others(bikes: readonly HeardBike[], ear: Ear, dt: number): void;
   /** How many skids have been heard (one per trail event). */
   readonly skidStarts: number;
 }
@@ -217,6 +220,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
         .then((buffer) => {
           if (ctx !== c || !motorGain || !motorCore) return;
           motorLoops = createMotorLoops(c, motorGain, buffer);
+          recording = buffer;
         })
         .catch(() => {
           /* No recording: the stand-in is only ever heard now, never under the real one. */
@@ -295,7 +299,22 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     }
   }
 
+  /* The other bikes. Made the first time there is one, and quiet again when nobody says where they are. */
+  let recording: AudioBuffer | null = null;
+  let crowd: OtherBikes | null = null;
+  let crowdAt = 0;
+  function others(bikes: readonly HeardBike[], ear: Ear, dt: number): void {
+    if (disposed || !started || paused || muted || !ctx || ctx.state !== "running" || !master || !noiseBuffer || !recording) return;
+    if (!bikes.length && !crowd) return;
+    crowd ??= createOtherBikes(ctx, master, noiseBuffer, recording);
+    crowd.step(bikes, ear, dt, mix.motor);
+    crowdAt = ctx.currentTime;
+  }
+
   function teardown(): void {
+    crowd?.dispose();
+    crowd = null;
+    recording = null;
     try {
       grate?.stop();
     } catch {
@@ -643,6 +662,10 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       paused = false;
       applyMaster();
     }
+    if (crowd && ctx && ctx.currentTime - crowdAt > 0.3) {
+      crowd.hush();
+      crowdAt = Infinity;
+    }
     if (f.silent) {
       /* Crash tumble: fade the motor, tyres, city bed and skid loop to zero, but do not
          pause the master. Pausing here would drop the master gain within a few ms and
@@ -784,6 +807,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     },
     setSkid,
     setGrate,
+    others,
     setMuted,
     capture() {
       if (disposed || !ctx || !master || muted || ctx.state !== "running" || targetGain() <= 0) return null;
