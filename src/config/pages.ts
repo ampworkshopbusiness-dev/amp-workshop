@@ -306,8 +306,8 @@ const STATIC: Record<string, () => PageMeta> = {
   "/codes": codesMeta,
   "/service": serviceMeta,
   "/fleet": () => ({
-    title: `E-bike fleet maintenance for rental shops - ${site.brand}`,
-    description: `Monthly on-site checks for every e-bike in your fleet, $25 a bike, with priority repairs. Mobile, within ${site.service.radiusMiles} miles of ${site.service.from}. First visit free.`,
+    title: `${copy.fleet.metaTitle} - ${site.brand}`,
+    description: `${copy.fleet.metaBefore} $${copy.fleet.perBikeUsd} ${copy.fleet.metaAfter} ${site.service.radiusMiles} miles of ${site.service.from}.`,
     path: "/fleet",
     type: "website",
     image: absolute("/og.png"),

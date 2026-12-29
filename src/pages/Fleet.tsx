@@ -13,13 +13,14 @@ import "../styles/fleet.css";
  * One offer, one price: a monthly visit that checks every e-bike on site, plus priority
  * booking when one breaks. Repairs bill at the normal hourly rate; parts are bought by
  * the business. The quote form posts to the same `/api/lead` endpoint as the repair
- * form, so a fleet enquiry lands in the Log with the rest.
+ * form, so a fleet inquiry lands in the Log with the rest.
  */
-export const FLEET_PER_BIKE_USD = 25;
-export const FLEET_MIN_BIKES = 3;
+const c = copy.fleet;
+const FLEET_PER_BIKE_USD = c.perBikeUsd;
+const FLEET_MIN_BIKES = c.minBikes;
 const FLEET_MAX_SLIDER = 20;
 
-const CHECKS = ["Brakes", "Tires", "Chain", "Wiring", "Bolts"] as const;
+const CHECKS = c.sheet.checks;
 /** The demo sheet: one bike gets flagged, the rest pass. Index into CHECKS. */
 const BOARD = [
   { id: "01", flag: -1 },
@@ -30,21 +31,6 @@ const BOARD = [
   { id: "06", flag: -1 },
   { id: "07", flag: -1 },
   { id: "08", flag: -1 },
-];
-
-const COVERS = [
-  { t: "Brakes", d: "Pads, rotors, lever feel and cable or hydraulic bite." },
-  { t: "Tires", d: "Pressure, wear, cuts and sidewall damage." },
-  { t: "Chain and drivetrain", d: "Stretch, lube, shifting and pedal-assist sensors." },
-  { t: "Wiring and connectors", d: "Loose plugs, chafed cables, water in the display." },
-  { t: "Bolts and torque", d: "Stem, bars, axles, racks and kickstands." },
-  { t: "Test ride", d: "Every bike gets ridden before it goes back on the floor." },
-];
-
-const STEPS = [
-  { t: "Tell me about your fleet", d: "How many e-bikes, which models, and where they live." },
-  { t: "First visit is free", d: "I check every bike on site and tell you what each one needs." },
-  { t: "Then once a month", d: "Same day each month, billed by Zelle. Broken bikes jump my queue." },
 ];
 
 type Status = "idle" | "sending" | "sent" | "error";
@@ -59,56 +45,56 @@ export function Fleet() {
     <div className="fl">
       <section className="fl-hero">
         <div className="fl-hero-words">
-          <p className="fl-kicker">Fleet care for rental shops and businesses</p>
+          <p className="fl-kicker">{c.kicker}</p>
           <h1 className="fl-title">
-            Keep every rental <span>e‑bike</span> earning.
+            {c.titleBefore} <span>{c.titleMark}</span> {c.titleAfter}
           </h1>
           <p className="fl-lede">
-            Once a month I come to you and check every e-bike in your fleet. When one breaks between visits, it goes to the front of my queue.
+            {c.lede}
           </p>
           <div className="fl-acts">
             <a className="btn btn-primary" href="#fleet-quote">
-              Book a free first visit
+              {c.bookCta}
             </a>
             <a className="btn btn-ghost" href="#fleet-price">
-              ${FLEET_PER_BIKE_USD} a bike, monthly
+              ${FLEET_PER_BIKE_USD} {c.priceCta}
             </a>
           </div>
           <dl className="fl-proof">
             <div>
-              <dt>Rating</dt>
+              <dt>{c.proof.rating}</dt>
               <dd>
                 {copy.home.ratingValue}★ <small>{copy.home.reviewCount}</small>
               </dd>
             </div>
             <div>
-              <dt>Clients</dt>
+              <dt>{c.proof.clients}</dt>
               <dd>{s.clientsServed}+</dd>
             </div>
             <div>
-              <dt>Models</dt>
+              <dt>{c.proof.models}</dt>
               <dd>{s.modelsWorkedOn}+</dd>
             </div>
             <div>
-              <dt>Range</dt>
+              <dt>{c.proof.range}</dt>
               <dd>
-                {s.radiusMiles} mi <small>from {s.from}</small>
+                {s.radiusMiles} mi <small>{c.proof.from} {s.from}</small>
               </dd>
             </div>
           </dl>
         </div>
 
-        <figure className="fl-sheet" aria-label="Example inspection sheet: eight bikes checked, one flagged for brake pads">
+        <figure className="fl-sheet" aria-label={c.sheet.label}>
           <header className="fl-sheet-head">
-            <span>Monthly check</span>
-            <span className="fl-sheet-date">Fleet of 8</span>
+            <span>{c.sheet.title}</span>
+            <span className="fl-sheet-date">{c.sheet.size}</span>
           </header>
           <div className="fl-grid" role="table">
             <div className="fl-row fl-row-head" role="row">
-              <span role="columnheader">Bike</span>
-              {CHECKS.map((c) => (
-                <span key={c} role="columnheader">
-                  {c}
+              <span role="columnheader">{c.sheet.bike}</span>
+              {CHECKS.map((k) => (
+                <span key={k} role="columnheader">
+                  {k}
                 </span>
               ))}
             </div>
@@ -117,41 +103,40 @@ export function Fleet() {
                 <span className="fl-bike" role="cell">
                   #{b.id}
                 </span>
-                {CHECKS.map((c, i) => (
+                {CHECKS.map((k, i) => (
                   <span
-                    key={c}
+                    key={k}
                     role="cell"
                     className={i === b.flag ? "fl-cell fl-flag" : "fl-cell"}
                     style={{ "--i": r * CHECKS.length + i } as CSSProperties}
-                    aria-label={i === b.flag ? `${c}: needs attention` : `${c}: passed`}
+                    aria-label={i === b.flag ? `${k}: ${c.sheet.flagged}` : `${k}: ${c.sheet.passed}`}
                   >
                     {i === b.flag ? "!" : "✓"}
                   </span>
                 ))}
               </div>
             ))}
-            <span className="fl-scan" aria-hidden="true" />
           </div>
           <figcaption className="fl-sheet-foot">
-            <span>8 of 8 checked</span>
-            <span className="fl-sheet-flag">#04 brake pads worn, flagged for you</span>
+            <span>{c.sheet.done}</span>
+            <span className="fl-sheet-flag">{c.sheet.note}</span>
           </figcaption>
         </figure>
       </section>
 
       <section className="fl-covers">
         <header className="fl-head">
-          <h2>What every visit covers</h2>
-          <p>The same checks on every bike, every month, so small problems never become a bike sitting in the back.</p>
+          <h2>{c.coversTitle}</h2>
+          <p>{c.coversNote}</p>
         </header>
         <ul>
-          {COVERS.map((c) => (
-            <li key={c.t}>
+          {c.covers.map((x) => (
+            <li key={x.t}>
               <span className="fl-tick" aria-hidden="true">
                 ✓
               </span>
-              <strong>{c.t}</strong>
-              <span>{c.d}</span>
+              <strong>{x.t}</strong>
+              <span>{x.d}</span>
             </li>
           ))}
         </ul>
@@ -159,9 +144,9 @@ export function Fleet() {
 
       <section className="fl-price" id="fleet-price">
         <div className="fl-price-calc">
-          <h2>One price per bike</h2>
+          <h2>{c.priceTitle}</h2>
           <label htmlFor="fleet-bikes" className="fl-slider-label">
-            Bikes in your fleet <output htmlFor="fleet-bikes">{bikes}</output>
+            {c.sliderLabel} <output htmlFor="fleet-bikes">{bikes}</output>
           </label>
           <input
             id="fleet-bikes"
@@ -174,42 +159,41 @@ export function Fleet() {
           />
           <p className="fl-total">
             <strong>${monthly}</strong>
-            <span>a month</span>
+            <span>{c.perMonth}</span>
           </p>
           <p className="fl-muted">
-            {bikes} × ${FLEET_PER_BIKE_USD}. Less than a dollar a day per bike. More than {FLEET_MAX_SLIDER} bikes? Ask me for a quote.
+            {bikes} × ${FLEET_PER_BIKE_USD}. {c.dayNote} {c.moreBefore} {FLEET_MAX_SLIDER} {c.moreAfter}
           </p>
         </div>
         <dl className="fl-terms">
           <div>
-            <dt>Included</dt>
-            <dd>A monthly check of every bike, on site, plus priority booking for breakdowns.</dd>
+            <dt>{c.includedLabel}</dt>
+            <dd>{c.included}</dd>
           </div>
           <div>
-            <dt>Repairs</dt>
+            <dt>{c.repairsLabel}</dt>
             <dd>
-              Billed at ${s.hourlyRateUsd}/hr with an estimate first. You buy the parts, so you always see what they cost.
+              {c.repairsBefore} ${s.hourlyRateUsd}/hr {c.repairsAfter}
             </dd>
           </div>
           <div>
-            <dt>Payment</dt>
-            <dd>Zelle, monthly. Month to month.</dd>
+            <dt>{c.paymentLabel}</dt>
+            <dd>{c.payment}</dd>
           </div>
           <div>
-            <dt>Minimum</dt>
-            <dd>{FLEET_MIN_BIKES} bikes. All your bikes are checked in one visit, so you're never waiting on a second trip.</dd>
+            <dt>{c.minimumLabel}</dt>
+            <dd>{FLEET_MIN_BIKES} {c.minimum}</dd>
           </div>
         </dl>
         <p className="fl-why">
-          Local shops rent e-bikes for about $70 to $120 a day. One day off the floor costs roughly what three months of checks
-          cost for that bike.
+          {c.why}
         </p>
       </section>
 
       <section className="fl-steps">
-        <h2>How it starts</h2>
+        <h2>{c.stepsTitle}</h2>
         <ol>
-          {STEPS.map((x) => (
+          {c.steps.map((x) => (
             <li key={x.t}>
               <strong>{x.t}</strong>
               <span>{x.d}</span>
@@ -220,17 +204,17 @@ export function Fleet() {
 
       <section className="fl-quote" id="fleet-quote">
         <div className="fl-quote-side">
-          <h2>Book your free first visit</h2>
+          <h2>{c.quoteTitle}</h2>
           <p>
-            I'm a student mechanic based in {s.from}, covering {s.radiusMiles} miles around it, including San Jose and Santa Cruz.{" "}
+            {c.aboutBefore} {s.from}, {c.aboutMiddle} {s.radiusMiles} {c.aboutAfter}{" "}
             {s.replyPromise}.
           </p>
           <p className="fl-muted">
-            Rather talk? <a href={`tel:${site.contactPhone.replace(/\D/g, "")}`}>{site.contactPhone}</a> or{" "}
+            {c.talk} <a href={`tel:${site.contactPhone.replace(/\D/g, "")}`}>{site.contactPhone}</a> {c.or}{" "}
             <a href={`mailto:${site.contactEmail}?subject=Fleet%20care`}>{site.contactEmail}</a>
           </p>
           <p className="fl-muted">
-            Just one bike? <Link to="/service">See regular repairs</Link>.
+            {c.oneBike} <Link to="/service">{c.oneBikeLink}</Link>.
           </p>
         </div>
         <FleetForm />
@@ -252,8 +236,8 @@ function FleetForm() {
   async function send(e: FormEvent) {
     e.preventDefault();
     const digits = contact.replace(/\D/g, "").length;
-    if (!business.trim()) return (setFail("Add your business name."), setStatus("error"));
-    if (!/@/.test(contact) && digits < 7) return (setFail("Add an email address or a phone number I can reply to."), setStatus("error"));
+    if (!business.trim()) return (setFail(c.form.needBusiness), setStatus("error"));
+    if (!/@/.test(contact) && digits < 7) return (setFail(c.form.needContact), setStatus("error"));
     setStatus("sending");
     setFail("");
     try {
@@ -275,10 +259,10 @@ function FleetForm() {
       });
       if (res.ok) return setStatus("sent");
       const data = (await res.json().catch(() => ({}))) as { error?: string };
-      setFail(data.error || "That didn't go through. Try again, or email me instead.");
+      setFail(data.error || c.form.failed);
       setStatus("error");
     } catch {
-      setFail("You look offline. Try again, or email me instead.");
+      setFail(c.form.offline);
       setStatus("error");
     }
   }
@@ -289,8 +273,8 @@ function FleetForm() {
         <span className="fl-tick fl-tick-big" aria-hidden="true">
           ✓
         </span>
-        <h3>Got it</h3>
-        <p>I'll reply with a time for your free first visit. {site.service.replyPromise}.</p>
+        <h3>{c.form.sentTitle}</h3>
+        <p>{c.form.sent} {site.service.replyPromise}.</p>
       </div>
     );
   }
@@ -298,29 +282,29 @@ function FleetForm() {
   return (
     <form className="fl-form" onSubmit={send} noValidate>
       <label>
-        <span>Business name</span>
+        <span>{c.form.business}</span>
         <input className="field" value={business} onChange={(e) => setBusiness(e.target.value)} autoComplete="organization" required />
       </label>
       <label>
-        <span>Your name</span>
+        <span>{c.form.name}</span>
         <input className="field" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
       </label>
       <label>
-        <span>Email or phone</span>
+        <span>{c.form.contact}</span>
         <input className="field" value={contact} onChange={(e) => setContact(e.target.value)} autoComplete="email" required />
       </label>
       <div className="fl-form-pair">
         <label>
-          <span>Number of e-bikes</span>
+          <span>{c.form.count}</span>
           <input className="field" value={count} onChange={(e) => setCount(e.target.value)} inputMode="numeric" />
         </label>
         <label>
-          <span>Town or ZIP</span>
+          <span>{c.form.zip}</span>
           <input className="field" value={zip} onChange={(e) => setZip(e.target.value)} autoComplete="postal-code" />
         </label>
       </div>
       <label>
-        <span>Models, or anything I should know</span>
+        <span>{c.form.notes}</span>
         <textarea className="field" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       {status === "error" && fail ? (
@@ -329,7 +313,7 @@ function FleetForm() {
         </p>
       ) : null}
       <button className="btn btn-primary" type="submit" disabled={status === "sending"}>
-        {status === "sending" ? "Sending…" : "Request my free visit"}
+        {status === "sending" ? c.form.sending : c.form.send}
       </button>
     </form>
   );

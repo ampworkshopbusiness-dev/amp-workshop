@@ -492,7 +492,7 @@ export function Layout({ children }: { children: ReactNode }) {
               {copy.dirt.linkCta}
             </Link>
             <Link to="/fleet" className="awsh-legal-link">
-              Fleet care for businesses
+              {copy.fleet.linkCta}
             </Link>
             <span className="awsh-legal-lead">{copy.legal.footerLead}</span>
             <Link to="/terms" className="awsh-legal-link">
