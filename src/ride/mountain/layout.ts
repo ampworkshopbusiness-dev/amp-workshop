@@ -32,6 +32,8 @@ export interface Tree {
   wide?: boolean;
 }
 
+/** Pieces each stretch between two points of the file is cut into, so bends are round. */
+const FINER = 4;
 /** Centre line to the edge of the pavement. */
 export const HALF_WIDTH = 3.8;
 /** Sideways grip on the mountain, m/s²: below about 16 mph the bike turns as it does everywhere else,
@@ -77,9 +79,20 @@ export function readMountain(buffer: ArrayBuffer) {
     step: number; n: number; cell: number; x0: number; z0: number; w: number; h: number; low: number; sea: number;
     bridges: [number, number][]; sides: SideRoad[];
   };
-  const { step, n, cell, x0, z0, w, h, low, bridges, sides } = head;
-  const road = new Float32Array(buffer.slice(4 + size, 4 + size + n * 12));
-  const land = new Uint16Array(buffer.slice(4 + size + n * 12, 4 + size + n * 12 + w * h * 2));
+  const { cell, x0, z0, w, h, low, bridges, sides } = head;
+  const rough = new Float32Array(buffer.slice(4 + size, 4 + size + head.n * 12));
+  const land = new Uint16Array(buffer.slice(4 + size + head.n * 12, 4 + size + head.n * 12 + w * h * 2));
+  /* The file has a point every few meters. A curve through them (Catmull-Rom) turns the corners into bends. */
+  const step = head.step / FINER;
+  const n = (head.n - 1) * FINER + 1;
+  const road = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const [j, t] = [Math.floor(i / FINER), (i % FINER) / FINER];
+    for (let k = 0; k < 3; k++) {
+      const [a, b, c, d] = [-1, 0, 1, 2].map((o) => rough[Math.min(head.n - 1, Math.max(0, j + o)) * 3 + k]);
+      road[i * 3 + k] = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    }
+  }
   const length = (n - 1) * step;
   /* The lowest point of the road is zero, so nothing here looks like a tunnel to the ride. */
   let floor = Infinity;
@@ -97,7 +110,7 @@ export function readMountain(buffer: ArrayBuffer) {
   const bends = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     let sum = 0;
-    for (let k = -2; k <= 2; k++) sum += (yaws[Math.min(n - 1, Math.max(0, i + k + 1))] - yaws[Math.min(n - 1, Math.max(0, i + k - 1))]) / (2 * step);
+    for (let k = -2; k <= 2; k++) sum += (yaws[Math.min(n - 1, Math.max(0, i + (k + 1) * FINER))] - yaws[Math.min(n - 1, Math.max(0, i + (k - 1) * FINER))]) / (2 * head.step);
     bends[i] = sum / 5;
   }
   const mix = (a: ArrayLike<number>, s: number) => {

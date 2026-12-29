@@ -1,5 +1,6 @@
 import type { RoadCar } from "./pack";
 import type * as THREE from "three";
+import { further } from "../detail";
 import { createLeaves } from "./leaves";
 import type { FreeWorld, Obstacle, TrafficNear } from "../city/layout";
 import { landscape, solid } from "../terrain";
@@ -386,11 +387,11 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     const cut = [-HALF_WIDTH, -HALF_WIDTH / 2, 0, HALF_WIDTH / 2, HALF_WIDTH];
     const verge = new Sheet();
     /* Far enough out to meet the hill where the coarse squares are no longer tucked under it. */
-    const out = [HALF_WIDTH, HALF_WIDTH + SHOULDER, 7, 9.5, 12, VERGE, 18, 21.5, 25, 26.5];
-    const lift = [0, -0.03, 0, 0, 0, 0.02, 0.03, 0.03, 0.03, -1.4];
+    /* It starts under the pavement, whose edge is cut finer than the verge. */
+    const out = [HALF_WIDTH - 0.35, HALF_WIDTH + SHOULDER, 7, 9.5, 12, VERGE, 18, 21.5, 25, 26.5];
+    const lift = [-0.05, -0.03, 0, 0, 0, 0.02, 0.03, 0.03, 0.03, -1.4];
     for (let r = 0; r <= rows; r++) {
       const s = s0 + ((s1 - s0) * r) / rows;
-      for (const d of cut) road.vert(spot(s, d), (d + HALF_WIDTH) / (HALF_WIDTH * 2), s / 16);
       for (const side of [-1, 1])
         out.forEach((from, k) => {
           /* At a viewpoint the bank starts past the lot. */
@@ -402,8 +403,6 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
           verge.vert(p, p[0] / 5, p[2] / 5, tint(p[1] / 640, from, slope, d > VERGE ? map.wild.sandAt(p[0], p[2]) : 0));
         });
       if (!r) continue;
-      const [a, b] = [(r - 1) * cut.length, r * cut.length];
-      for (let k = 0; k + 1 < cut.length; k++) road.idx.push(a + k, a + k + 1, b + k + 1, a + k, b + k + 1, b + k);
       const w = out.length;
       for (let half = 0; half < 2; half++) {
         const [c, d] = [(r - 1) * w * 2 + half * w, r * w * 2 + half * w];
@@ -412,6 +411,15 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
           verge.idx.push(...f);
         }
       }
+    }
+    /* The painted lines are part of the pavement, so it is cut short enough for them to look round in a hairpin. */
+    const fine = rows * (high ? 4 : 2);
+    for (let r = 0; r <= fine; r++) {
+      const s = s0 + ((s1 - s0) * r) / fine;
+      for (const d of cut) road.vert(spot(s, d), (d + HALF_WIDTH) / (HALF_WIDTH * 2), s / 16);
+      if (!r) continue;
+      const [a, b] = [(r - 1) * cut.length, r * cut.length];
+      for (let k = 0; k + 1 < cut.length; k++) road.idx.push(a + k, a + k + 1, b + k + 1, a + k, b + k + 1, b + k);
     }
     add(road, roadMat);
     add(verge, vergeMat);
@@ -638,7 +646,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const last = Math.ceil(map.length / CHUNK) - 1;
   /* The forest closes the view long before the end of what is loaded. */
   const AHEAD = high ? 4 : 2;
-  const REACH = high ? 400 : 290;
+  const REACH = high ? 400 * further() : 290;
   /* A hairpin's other leg can be a long way off by road and still right there through the trees. */
   let beside = new Set<number>();
   let besideAt = "";
@@ -646,7 +654,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const stream = (x: number, z: number, all: boolean) => {
     const at = Math.floor((map.locate(x, z)?.s ?? 0) / CHUNK);
     const here = `${Math.floor(x / 24)},${Math.floor(z / 24)}`;
-    if (here !== besideAt) [besideAt, beside] = [here, map.stretchesNear(x, z, high ? 230 : 170, CHUNK)];
+    if (here !== besideAt) [besideAt, beside] = [here, map.stretchesNear(x, z, high ? 230 * further() : 170, CHUNK)];
     const want: [number, () => void][] = [];
     for (const k of beside) if (k <= last && Math.abs(k - at) > AHEAD && !chunks.has(k)) want.push([200, () => (chunks.set(k, buildChunk(k)), root.add(chunks.get(k)!.group))]);
     for (let k = Math.max(0, at - AHEAD); k <= Math.min(last, at + AHEAD); k++)
@@ -832,7 +840,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       skyTex.needsUpdate = true;
     }
     /* No street lamps out here: past the headlamp the forest closes in. */
-    air = { near: day ? (rain ? 34 : 70) : 18, far: day ? (high ? 390 : 280) : 230, openNear: day ? 50 : 26, openFar: day ? (rain ? 640 : 880) : 560, color: new T.Color(haze), open: new T.Color(day ? (rain ? 0x8f9db0 : 0xa4bbd8) : haze) };
+    air = { near: day ? (rain ? 34 : 70) : 18, far: (day ? (high ? 390 : 280) : 230) * further(), openNear: day ? 50 : 26, openFar: day ? (rain ? 640 : 880) : 560, color: new T.Color(haze), open: new T.Color(day ? (rain ? 0x8f9db0 : 0xa4bbd8) : haze) };
     scene.fog = new T.Fog(new T.Color(haze).getHex(), air.near, air.far);
     clearAir();
     ranges.set(day, rain, new T.Color(haze).getHex());

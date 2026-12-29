@@ -1,4 +1,4 @@
-import { BADGES, badgeTier, expOf, playerLevel, WORN } from "../config/progress";
+import { BADGES, BADGE_TIERS, badgeTier, expOf, playerLevel, WORN } from "../config/progress";
 import { LOW_IS_BEST, NO_STATS, type RideStats } from "../config/rating";
 import { circuitLap, racers, type Racer } from "../data/racers";
 
@@ -52,11 +52,14 @@ export const topBadges = (stats: RideStats): { id: string; tier: number }[] =>
     .filter((b) => b.tier > 0)
     .sort((a, b) => b.tier - a.tier);
 
+/** Badges the top riders can have maxed out: the ones that count up. */
+const MASTERED = BADGES.filter((b) => !b.then && !LOW_IS_BEST.has(b.stat));
+
 /**
  * A made-up rider's numbers, worked out from their name and net worth so they are the same on every
  * visit and every device. None of it belongs to a real person, and every card says so.
  */
-function madeUp(r: Racer): RiderProfile {
+function madeUp(r: Racer, place: number): RiderProfile {
   const n = (key: string) => hash(`${r.name}:${key}`);
   /* 0 for the bottom of the board, 1 for the top. */
   const rank = Math.min(1, Math.log10(r.worth + 10) / 6.1);
@@ -87,6 +90,15 @@ function madeUp(r: Racer): RiderProfile {
     parts: whole("parts", 1, 1200, 4, time),
     gear: whole("gear", 200, 5300, 2, time),
   };
+  /* The first forty have each taken a few things as far as they go. Lap times are left alone: those boards have their own order. */
+  if (place < 40) {
+    const many = place < 5 ? 5 : place < 15 ? 3 + Math.floor(n("many") * 2) : Math.floor(n("many") * 4);
+    for (const b of [...MASTERED].sort((a, c) => n(`best:${a.id}`) - n(`best:${c.id}`)).slice(0, many)) {
+      const v = b.steps[BADGE_TIERS - 1] * (1 + 0.06 * n(`over:${b.id}`));
+      stats[b.stat] = Math.max(stats[b.stat], b.stat === "pegS" || b.stat === "airS" || b.stat === "topMph" ? Math.ceil(v * 10) / 10 : Math.ceil(v));
+    }
+    stats.races = Math.max(stats.races, Math.round(stats.wins * 1.5));
+  }
   if (stats.climbPct === 100) stats.climbS = Math.round((1080 - 330 * n("climbS")) * 100) / 100;
   /* Their unlocks are not listed one by one, so the part of their worth that would be gear counts. */
   const exp = expOf(stats, []) + Math.min(30000, r.worth * 0.6) * 0.5;

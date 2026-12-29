@@ -102,6 +102,8 @@ const riders = madeUpRiders();
 ok(riders.length >= 210 && new Set(riders.map((r) => r.name)).size === riders.length, `${riders.length} riders, all different`);
 ok(riders.every((r) => Object.values(r.stats).every(Number.isFinite) && r.worn.length <= 3 && THEMES.find((t) => t.id === r.theme)!.member === r.member), "their cards are complete");
 ok(riders.every((r) => (Object.keys(r.stats) as (keyof RideStats)[]).every((k) => r.stats[k] >= 0 && r.stats[k] <= STAT_MAX[k])), "their numbers are ones a real rider could have");
+const maxed = riders.map((r) => BADGES.filter((b) => badgeTier(b, r.stats) === BADGE_TIERS).length);
+ok(maxed.slice(0, 5).every((k) => k >= 5) && maxed.slice(5, 40).filter((k) => k > 0).length >= 20 && maxed.slice(40).every((k) => k === 0), `maxed badges by place: ${maxed.slice(0, 40).join(" ")}`);
 const rung = (from: number) => riders.filter((r) => r.worth >= from).length;
 ok(rung(1e7) >= 5 && rung(1e6) >= 25 && rung(1e5) >= 55, `upper ranks are busy: ${rung(1e7)} Icons, ${rung(1e6) - rung(1e7)} Legends, ${rung(1e5) - rung(1e6)} Pros`);
 console.log(`     levels ${[90, 70, 50, 35, 20, 10, 1].map((l, i, a) => riders.filter((r) => r.level >= l && (!i || r.level < a[i - 1])).length).join(" ")} (black to gray), best laps ${riders.map((r) => r.stats.lapS).sort((x, y) => x - y).slice(0, 6).join(" ")}, circuit ${riders.map((r) => r.stats.circuitS).sort((x, y) => x - y).slice(0, 6).join(" ")}`);
