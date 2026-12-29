@@ -58,10 +58,9 @@
 .gs > b { padding: 0.06em 0; background: linear-gradient(180deg, color-mix(in oklab, var(--gs) 45%, #fff) 12%, var(--gs) 78%); background-clip: text; -webkit-background-clip: text; color: transparent; font-variant-numeric: tabular-nums; }
 .gs[data-mark] .gs-cog { fill: var(--mark); animation: none !important; transform: rotate(90deg); }
 .gs { position: relative; }
-/* The change after a new part: green and up, or red and down. */
-.gs-step { position: absolute; left: 100%; top: 50%; margin-left: 8px; color: #ff6b5e; font-family: var(--font-body, inherit); font-size: max(13px, 0.68em); font-style: normal; font-weight: 700; opacity: 0; translate: 0 -50%; animation: gs-down 2.4s ease-out; pointer-events: none; }
-.gear-strip .gs-step { left: auto; right: 0; top: 100%; margin: 0; translate: 0 -3px; }
-.gs-step[data-up] { color: #3dff9a; animation-name: gs-up; }
+/* The change after a new part: green above the number, or red below it. */
+.gs-step { position: absolute; right: 0; top: 100%; margin-top: 2px; color: #ff6b5e; font-family: var(--font-body, inherit); font-size: max(13px, 0.68em); font-style: normal; font-weight: 700; opacity: 0;  animation: gs-down 2.4s ease-out; pointer-events: none; }
+.gs-step[data-up] { top: auto; bottom: 100%; margin: 0 0 2px; color: #3dff9a; animation-name: gs-up; }
 @keyframes gs-up { 0% { opacity: 0; transform: translateY(9px); } 14%, 74% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-7px); } }
 @keyframes gs-down { 0% { opacity: 0; transform: translateY(-9px); } 14%, 74% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(7px); } }
 .gs.is-sm { font-size: 18px; }

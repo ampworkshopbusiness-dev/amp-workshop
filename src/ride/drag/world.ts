@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import { further } from "../detail";
 import type { FreeWorld } from "../city/layout";
 import { createRanges } from "../ranges";
 import { landscape, solid } from "../terrain";
@@ -341,7 +342,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     ocean.set(day, rain, low, high);
     scenery.set(day, rain);
     ranges.set(day, rain, low.getHex());
-    scene.fog = new T.Fog(low.getHex(), day ? (rain ? 140 : 240) : 120, day ? (rain ? 760 : 900) : 760);
+    scene.fog = new T.Fog(low.getHex(), day ? (rain ? 140 : 240) : 120, (day ? (rain ? 760 : 900) : 760) * further());
   };
   setDaylight(false);
   land.step(START.z);

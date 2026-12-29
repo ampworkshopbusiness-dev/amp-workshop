@@ -95,7 +95,7 @@ export const copy = {
     /** The front page's own words. The older keys below still feed other places. */
     hero: {
       title: "Don't walk it home",
-      ledeBefore: "I'm a student with a motorcycle and a toolbag, and I fix e-bikes at your door within",
+      ledeBefore: "I'm a student with a bike and a toolbag, and I fix e-bikes at your door within",
       ledeAfter: ". You get the price before I start.",
       ask: "What's it doing?",
       tip: "Tap a number on the bike, or type it.",
@@ -2871,7 +2871,7 @@ export const copy = {
     whoTitle: "Who you're booking",
     /** Named `whoStory` because an old phone edit of `whoBody` still sits in the live overlay and would cover it. */
     whoStory:
-      "I'm a student and I run Amp Workshop on my own. I ride to you on my motorcycle with a toolbag, so whoever answers your message is also the one fixing your bike. I'm based in Cupertino, and I'm often in Santa Cruz and Redwood City.",
+      "I'm a student and I run Amp Workshop on my own. I ride to you on my bike with a toolbag, so whoever answers your message is also the one fixing your bike. I'm based in Cupertino, and I'm often in Santa Cruz and Redwood City.",
     /** The image comes from the owner's own Marketplace listing - never invented. */
     whoPhotoAlt: "Amp Workshop's mobile bench, from the Marketplace listing",
     marketplaceCta: "See the Marketplace listing",

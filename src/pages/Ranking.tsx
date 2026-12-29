@@ -5,7 +5,8 @@ import { StatBoards } from "../components/ui/Boards";
 import { PlayerHub } from "../components/ui/PlayerHub";
 import { Rk } from "../components/ui/Medal";
 import { StatValue } from "../components/ui/Profile";
-import { WorthBadge, placeOf, useNetWorth } from "../components/ui/Rating";
+import { usePlace } from "../lib/riders";
+import { WorthBadge, useNetWorth } from "../components/ui/Rating";
 import { placeBand } from "../config/progress";
 import { BANDS, levelOf, type RideStats } from "../config/rating";
 import { pageMeta } from "../config/pages";
@@ -29,7 +30,7 @@ export function Ranking() {
   const level = levelOf(worth);
   const next = BANDS[level + 1];
   const from = BANDS[level].from;
-  const { place, of } = placeOf(worth);
+  const { place, of } = usePlace(worth);
   const lines: [string, string, keyof RideStats | null][] = [
     [c.topSpeed, stats.topMph ? `${stats.topMph.toFixed(1)} mph` : c.none, "topMph"],
     [c.wheelie, stats.wheelieFt ? `${Math.round(stats.wheelieFt).toLocaleString("en-US")} ft` : c.none, "wheelieFt"],

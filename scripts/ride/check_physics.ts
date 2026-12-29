@@ -591,6 +591,7 @@ for (const loose of [false, true]) {
   let filthy = { dirt: 1, mud: 1, wet: 1 };
   for (let i = 0; i < 90; i++) filthy = spinClean(filthy, 1 / 60);
   ok(grimeLoss(filthy, "road", false) === 0, "a second and a half of burnout cleans the tires");
+  ok(stepGrime({ dirt: 0.5, mud: 0, wet: 0 }, "loose", false, 36).dirt === 1, "a burnout on dirt picks up more instead");
 }
 
 console.log(bad ? `PHYSICS CHECK: ${bad} FAILURES` : "PHYSICS CHECK: PASS");

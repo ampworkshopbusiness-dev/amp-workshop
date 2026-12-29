@@ -11,7 +11,7 @@
  * look-ahead. Fog and a camera-following skyline ring keep the distance readable.
  */
 import { createSkyline } from "./city/skyline";
-import { sendDrawn } from "./detail";
+import { further, sendDrawn } from "./detail";
 import { AFTER_DARK, SUN } from "./sunlight";
 import type { FelledTree } from "./damage";
 import { createStreetMarks, type Plate, type Word } from "./city/streetMarks";
@@ -155,8 +155,8 @@ export function createFreeWorld(
 
   /* Distance: fog reaches further than before, and setDaylight keeps it that way. */
   /* A phone sees a shorter way down the street, so it draws far fewer buildings. */
-  const fogNight = { color: 0x0c0719, near: high ? 90 : 55, far: high ? 395 : 225 };
-  const fogDay = { color: 0xb4cbdd, near: high ? 150 : 95, far: high ? 430 : 250 };
+  const fogNight = { color: 0x0c0719, near: high ? 90 : 55, far: high ? 395 * further() : 225 };
+  const fogDay = { color: 0xb4cbdd, near: high ? 150 : 95, far: high ? 430 * further() : 250 };
   scene.fog = new T.Fog(fogNight.color, fogNight.near, fogNight.far);
 
   /* ---------------------------------------------------------------- materials */
@@ -649,7 +649,7 @@ export function createFreeWorld(
     if (bounds) sectors.push({ mesh, x: bounds.center.x, z: bounds.center.z, r: bounds.radius, near: nearOf(mesh.material as Mat), box });
   };
   /** Small detail is cut finer and drawn only this close: `userData.near`, in metres. */
-  const nearOf = (mat: Mat): number => (mat.userData.near as number | undefined) ?? Infinity;
+  const nearOf = (mat: Mat): number => ((mat.userData.near as number | undefined) ?? Infinity) * further();
   const sectorOf = (x: number, z: number): number => Math.floor((x + SECTOR * 6) / SECTOR) * 100 + Math.floor((z + SECTOR * 6) / SECTOR);
   const flush = (from: Map<Mat, THREE.BufferGeometry[]>, root: THREE.Object3D): void => {
     for (const [mat, parts] of from) {
@@ -2234,7 +2234,7 @@ export function createFreeWorld(
       lot.begin();
       for (const put of q.put) put(lot);
       lot.end();
-      sectors.push({ mesh: group, x: q.x, z: q.z, r: BLOCK * 0.71, near: high ? 240 : 160, box: [q.x - 20, q.x + 20, q.z - 20, q.z + 20] });
+      sectors.push({ mesh: group, x: q.x, z: q.z, r: BLOCK * 0.71, near: high ? 240 * further() : 160, box: [q.x - 20, q.x + 20, q.z - 20, q.z + 20] });
     }
   }
 

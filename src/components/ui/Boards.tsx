@@ -3,7 +3,7 @@ import { levelBand } from "../../config/progress";
 import { LOW_IS_BEST, type RideStats } from "../../config/rating";
 import { copy } from "../../data/copy";
 import { useMyProfile } from "../../lib/progress";
-import { madeUpRiders, type RiderProfile } from "../../lib/riders";
+import { useRiders, type RiderProfile } from "../../lib/riders";
 import { Rk } from "./Medal";
 import { GearScore, RiderName, StatValue } from "./Profile";
 import { BoardList, WorthBadge } from "./Rating";
@@ -30,14 +30,15 @@ const shown = (p: RiderProfile, id: BoardId): ReactNode => {
 /** Riders in order on one board, with this rider slotted in once they have a number for it. */
 export function useBoard(id: BoardId): { rows: { name: string; you: boolean; p: RiderProfile }[]; empty: boolean } {
   const me = useMyProfile();
+  const riders = useRiders();
   return useMemo(() => {
     const empty = !scoreOf(me, id) && id !== "worth";
     const low = LOW_IS_BEST.has(id as keyof RideStats);
-    const all = (empty ? madeUpRiders() : [...madeUpRiders(), me]).sort(
+    const all = (empty ? [...riders] : [...riders, me]).sort(
       (a, b) => (low ? scoreOf(a, id) - scoreOf(b, id) : scoreOf(b, id) - scoreOf(a, id)) || (a.stats.climbS || Infinity) - (b.stats.climbS || Infinity) || 0,
     );
     return { rows: all.map((p) => ({ name: p.name, you: p.you, p })), empty };
-  }, [me, id]);
+  }, [me, id, riders]);
 }
 
 /** One board. `top` keeps it to that many places, with the rider's own under them. */

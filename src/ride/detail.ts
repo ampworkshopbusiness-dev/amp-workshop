@@ -65,6 +65,9 @@ export const isLow = (): boolean => detailNow() === "low";
 /** Trees and rocks against the usual number. */
 export const plenty = (): number => ({ low: 1, medium: 0.6, high: 1, ultra: 1.7 })[detailNow()];
 
+/** How much further everything is drawn and the fog lies back, against the usual. */
+export const further = (): number => (detailNow() === "ultra" ? 1.5 : 1);
+
 /** Send only the part of a moving crowd that is drawn: the whole list goes every frame otherwise. */
 export function sendDrawn(mesh: THREE.InstancedMesh): void {
   for (const [list, step] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]] as const) {
@@ -133,10 +136,10 @@ function grainTile(T: Three, k = 1): THREE.CanvasTexture {
 }
 
 /** How far ultra's grain reaches, in meters, and how far its bumps do. */
-const FINE_FAR = 95;
+const FINE_FAR = 420;
 const BUMP_FAR = 30;
 /**
- * Ultra lays the grain on at three sizes, down to single grains of sand, and reaches twice as far. The
+ * Ultra lays the grain on at three sizes, down to single grains of sand, and carries on out to the hills. The
  * slopes are worked out before the distance test, because the card can't work them out inside one.
  */
 const FINE_COLOR = `#include <map_fragment>
@@ -150,6 +153,9 @@ const FINE_COLOR = `#include <map_fragment>
     float gk = 1.0 - smoothstep(${(NEAR * 2).toFixed(1)}, ${FINE_FAR.toFixed(1)}, vGrainFar);
     float gd = textureGrad(grainTile, gu * 0.62, gux * 0.62, guy * 0.62).r * 0.5 + textureGrad(grainTile, gu.yx * 0.17, gux.yx * 0.17, guy.yx * 0.17).r * 0.3 + textureGrad(grainTile, gu * 2.1 + 0.37, gux * 2.1, guy * 2.1).r * 0.2;
     diffuseColor.rgb *= 1.0 + (gd - 0.5) * grainStrength * 1.25 * gk;
+    /* Stones blur to nothing far off, so patches meters across take over there. */
+    float gw1 = textureGrad(grainTile, gu * 0.041, gux * 0.041, guy * 0.041).r + textureGrad(grainTile, gu.yx * 0.011, gux.yx * 0.011, guy.yx * 0.011).r - 1.0;
+    diffuseColor.rgb *= 1.0 + gw1 * grainStrength * 0.8 * smoothstep(12.0, 60.0, vGrainFar) * gk;
   }`;
 /** And it tips the surface at every stone, so sun, lamps and the headlight catch each one. */
 const FINE_BUMPS = `#include <normal_fragment_maps>
@@ -306,7 +312,7 @@ export function createDetail(T: Three, scene: THREE.Scene, level: Detail) {
   /** How far the fog lets anyone see. */
   const sight = () => (scene.fog && "far" in scene.fog ? (scene.fog as THREE.Fog).far + 12 : Infinity);
   /** Smaller than this share of its distance and nobody misses it. */
-  const least = { low: 0.011, medium: 0.0085, high: 0.0055, ultra: 0.0025 }[level];
+  const least = { low: 0.011, medium: 0.0085, high: 0.0055, ultra: 0.0016 }[level];
 
   const grain = (m: THREE.Material) => {
     rough.add(m);
@@ -348,7 +354,7 @@ export function createDetail(T: Three, scene: THREE.Scene, level: Detail) {
     const ball = ((mesh as THREE.InstancedMesh).isInstancedMesh ? (mesh as THREE.InstancedMesh).boundingSphere : mesh.geometry.boundingSphere)!;
     mesh.updateWorldMatrix(true, false);
     const at = ball.center.clone().applyMatrix4(mesh.matrixWorld);
-    const most = ((mesh.material as THREE.Material).userData.near as number | undefined) ?? 1e5;
+    const most = (((mesh.material as THREE.Material).userData.near as number | undefined) ?? 1e5) * further();
     still.push({ mesh: mesh as Drawn, x: at.x, y: at.y, z: at.z, r: ball.radius * mesh.matrixWorld.getMaxScaleOnAxis(), on: true, most, strips });
   };
 

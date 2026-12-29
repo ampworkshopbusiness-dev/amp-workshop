@@ -1,3 +1,4 @@
+import { further } from "../detail";
 import type * as THREE from "three";
 
 type Three = typeof import("three");
@@ -74,6 +75,8 @@ export function createSkyline(T: Three, parent: THREE.Object3D, o: { small: bool
       }`,
   });
   const mesh = new T.InstancedMesh(box, mat, list.length);
+  /* It stands just past the fog, wherever that is. */
+  mesh.scale.setScalar(further());
   const m = new T.Object3D();
   const [tint, look] = [new Float32Array(list.length * 3), new Float32Array(list.length * 4)];
   const c = new T.Color();

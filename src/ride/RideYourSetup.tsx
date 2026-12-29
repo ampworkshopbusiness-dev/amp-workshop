@@ -167,7 +167,7 @@ import { BOSS_LOOT, BAG, DROPS_MAX, LUCK_MAX, luckyChances, raceChances, type La
 import { LapSelect, readLaps } from "./course/LapSelect";
 import { LAP_CHOICES } from "../config/junkyard";
 import { choicesOf, isStockSettings, keepSettings, readSettings, settingOf, type SettingId } from "./settings";
-import { DETAILS, FPS_LIMITS, autoDetail, detailNow, createDetail, createPacer, isLow, keepDetail, keepFpsLimit, readDetail, readFpsLimit, type DetailMode } from "./detail";
+import { DETAILS, FPS_LIMITS, autoDetail, detailNow, createDetail, createPacer, further, isLow, keepDetail, keepFpsLimit, readDetail, readFpsLimit, type DetailMode } from "./detail";
 import { addStat, localStats, noteStats, syncStats } from "../lib/rideStats";
 import { ExpGain } from "../components/ui/PlayerHub";
 import { extraRollChance } from "../config/progress";
@@ -1277,7 +1277,7 @@ function Ride({
       scene.fog = new T.Fog(0x0a1016, 80, 235);
 
       /* Far plane reaches past the far skyline ring (about 400 m) so the skyline is visible. */
-      const camera = new T.PerspectiveCamera(62, width / height, 0.08, 1100);
+      const camera = new T.PerspectiveCamera(62, width / height, 0.08, 1100 * further());
       camera.position.set(0, 2.9, 6.4);
       camera.lookAt(0, 1.0, -10);
 
@@ -1331,7 +1331,7 @@ function Ride({
       }
 
       if (world.far) {
-        camera.far = world.far;
+        camera.far = Math.max(camera.far, world.far);
         camera.updateProjectionMatrix();
       }
       /* Checks drive the ride on machines with no graphics card, where every frame is late. */
@@ -3974,7 +3974,8 @@ function Ride({
         /* What the tires have picked up, and what it costs them. */
         const rainOn = wetNow && rainRef.current;
         const under: GrimeGround = inMud || (isClimb && climbWorld?.map.inCreek(state.x, state.z)) ? "mud" : loose ? "loose" : rainOn && weather.puddle(state.x, state.z) > 0.15 ? "puddle" : "road";
-        if (burnoutNow) grime = spinClean(grime, dt);
+        /* On pavement a burnout scrubs the tire. On dirt it only digs up more. */
+        if (burnoutNow) grime = under === "road" ? spinClean(grime, dt) : stepGrime(grime, under, rainOn, 36 * dt);
         else if (vert.grounded) grime = stepGrime(grime, under, rainOn, state.speedMps * dt, Math.abs(state.slideRad ?? 0) > 0.25);
         const dirtyBy = grimeLoss(grime, under, rainOn);
         if (dirtyBy > 0.12 && under === "road" && elapsed > grimeTold) {
