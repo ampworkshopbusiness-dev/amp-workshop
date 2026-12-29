@@ -3453,6 +3453,10 @@ export const copy = {
     perBikeUsd: 25,
     minBikes: 3,
     linkCta: "Fleet care for businesses",
+    /** The row on `/requests`. */
+    shortTitle: "Fleet care",
+    shortPrice: "a bike, monthly",
+    shortBody: "Monthly checks for rental shops and businesses. See the fleet page.",
     metaTitle: "E-bike fleet maintenance for rental shops",
     metaBefore: "Monthly on-site checks for every e-bike in your fleet,",
     metaAfter: "a bike, with priority repairs. First visit free. Mobile, within",
