@@ -35,6 +35,23 @@ const FEATURED_BRANDS = new Set(["surron", "talaria", "eride-pro", "bonnell", "m
  */
 const EXAMPLE_HOURS = 1.5;
 
+/** Sample jobs: hours are rough ranges at the posted hourly rate, not quotes. Parts are at cost. */
+const SAMPLE_JOBS: { job: string; lo: number; hi: number }[] = [
+  { job: "Flat tire or tube swap", lo: 0.5, hi: 0.5 },
+  { job: "Brake adjustment or pad swap", lo: 0.5, hi: 1 },
+  { job: "Chain and drivetrain service", lo: 1, hi: 1 },
+  { job: "Display or Bluetooth problem", lo: 0.5, hi: 1 },
+  { job: "Wiring or connector diagnosis", lo: 1, hi: 2 },
+  { job: "Controller or motor troubleshooting", lo: 1.5, hi: 2.5 },
+  { job: "Pre-purchase inspection of a used bike", lo: 1, hi: 1 },
+];
+
+const PRICE_FAQ: { q: string; a: string }[] = [
+  { q: "How do I pay?", a: "Stripe, Zelle or cash." },
+  { q: "Do you charge extra for parts?", a: "Parts are at cost with no markup. You see the price before I order anything." },
+  { q: "What if the job takes longer than the estimate?", a: "I stop and tell you before going past the hours estimate." },
+];
+
 export function Service() {
   const s = site.service;
   const { member } = useEntitlement();
@@ -186,6 +203,29 @@ export function Service() {
           ))}
         </div>
       </section>
+
+      <details className="ds-disclosure sv-guide">
+        <summary>Sample prices and quick answers</summary>
+        <p className="muted">
+          Rough labor at ${s.hourlyRateUsd}/hr, plus the visit fee. Parts are extra, at cost. Your hours estimate comes before I start.
+        </p>
+        <dl className="sv-rows">
+          {SAMPLE_JOBS.map((j) => (
+            <div key={j.job}>
+              <dt>{j.job}</dt>
+              <dd>
+                {j.lo === j.hi ? `$${j.lo * s.hourlyRateUsd}` : `$${j.lo * s.hourlyRateUsd} to $${j.hi * s.hourlyRateUsd}`} labor
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {PRICE_FAQ.map((f) => (
+          <details key={f.q} className="rd-faq-item">
+            <summary className="rd-faq-q">{f.q}</summary>
+            <p className="rd-faq-a">{f.a}</p>
+          </details>
+        ))}
+      </details>
 
       <section>
         <h2 className="t-h1">{c.townsTitle}</h2>
