@@ -147,7 +147,8 @@ html body .awsh-main .rq-kind[aria-pressed="true"] { background: color-mix(in ok
 .rq-kind strong { font-family: var(--font-head); font-size: 24px; line-height: 1.1; }
 .rq-kind b { margin: 0; color: color-mix(in oklab, var(--hue) 55%, var(--text)); font-size: 15.5px; white-space: nowrap; }
 .rq-kind span { grid-column: 1 / -1; display: none; color: var(--text-2); font-size: 15.5px; }
-.rq-kind[aria-pressed="true"] span { display: block; }
+.rq-kind[aria-pressed="true"] span, .rq-link span { display: block; }
+html body .awsh-main .rq-link { --hue: var(--accent); display: grid; color: inherit; text-decoration: none; }
 .rq-desk .rq-form { align-content: start; padding: 28px; }
 .rq-next { display: grid; gap: 16px; }
 .rq-next > * { margin: 0; }

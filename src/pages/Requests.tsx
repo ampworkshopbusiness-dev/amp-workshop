@@ -108,6 +108,13 @@ export function Requests() {
                 <span>{c.kinds[id].body}</span>
               </button>
             ))}
+            <Link to="/fleet" className="rq-kind rq-link">
+              <strong>{copy.fleet.shortTitle}</strong>
+              <b>
+                ${copy.fleet.perBikeUsd} {copy.fleet.shortPrice}
+              </b>
+              <span>{copy.fleet.shortBody}</span>
+            </Link>
           </div>
         </div>
       {status === "sent" ? (
