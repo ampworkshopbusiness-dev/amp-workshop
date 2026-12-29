@@ -36,18 +36,24 @@ const FEATURED_BRANDS = new Set(["surron", "talaria", "eride-pro", "bonnell", "m
 const EXAMPLE_HOURS = 1.5;
 
 /** Sample jobs: hours are rough ranges at the posted hourly rate, not quotes. Parts are bought by the customer. */
+const PACKAGES: { name: string; price: string; note: string }[] = [
+  { name: "Diagnosis", price: "$59", note: "Find out what is wrong and what it takes to fix it." },
+  { name: "Safety check", price: "$59", note: "Brakes, tires, wiring, bolts and a test ride." },
+  { name: "Flat repair", price: "$65 + parts", note: "Tube or tire, fitted and checked." },
+  { name: "Tune-up", price: "$99", note: "Safety check plus drivetrain, brakes and settings." },
+];
+
 const SAMPLE_JOBS: { job: string; lo: number; hi: number }[] = [
-  { job: "Flat tire or tube swap", lo: 0.5, hi: 0.5 },
   { job: "Brake adjustment or pad swap", lo: 0.5, hi: 1 },
   { job: "Chain and drivetrain service", lo: 1, hi: 1 },
   { job: "Display or Bluetooth problem", lo: 0.5, hi: 1 },
   { job: "Wiring or connector diagnosis", lo: 1, hi: 2 },
   { job: "Controller or motor troubleshooting", lo: 1.5, hi: 2.5 },
-  { job: "Pre-purchase inspection of a used bike", lo: 1, hi: 1 },
 ];
 
 const PRICE_FAQ: { q: string; a: string }[] = [
   { q: "How do I pay?", a: "Zelle, cash or Apple Pay in person works best for repairs." },
+  { q: "Is there a deposit?", a: "Yes. A small Zelle deposit holds a mobile visit and comes off your final bill. Drop-offs do not need one." },
   { q: "Who buys the parts?", a: "Usually you do. It keeps things convenient and builds trust, since you choose the part and see exactly what it costs. I'll tell you what to get." },
   {
     q: "What if the job takes longer than the estimate?",
@@ -76,10 +82,10 @@ export function Service() {
    * printed. A drop-off has no fee term, so the fee column stays empty instead of
    * writing `+ $0` - the absent number is the point of that row.
    */
-  const example = (fee: number) => ({
-    hours: `${EXAMPLE_HOURS} × $${s.hourlyRateUsd}`,
+  const example = (fee: number, rate: number) => ({
+    hours: `${EXAMPLE_HOURS} × $${rate}`,
     fee: fee ? `$${fee}` : "",
-    total: EXAMPLE_HOURS * s.hourlyRateUsd + fee,
+    total: EXAMPLE_HOURS * rate + fee,
   });
   useSeo(pageMeta("/service"));
   const c = copy.service;
@@ -128,11 +134,11 @@ export function Service() {
           </div>
           <ul className="rd-wo">
             {[
-              { l: c.exampleNear, fee: nearFee },
-              { l: c.exampleFar, fee: farFee },
-              { l: c.exampleDropoff, fee: 0 },
+              { l: c.exampleNear, fee: nearFee, rate: s.hourlyRateUsd },
+              { l: c.exampleFar, fee: farFee, rate: s.hourlyRateUsd },
+              { l: c.exampleDropoff, fee: 0, rate: s.dropoffRateUsd },
             ].map((row) => {
-              const h = example(row.fee);
+              const h = example(row.fee, row.rate);
               return (
                 <li key={row.l} className="rd-wo-row">
                   <span className="rd-wo-label">{row.l}</span>
@@ -211,9 +217,17 @@ export function Service() {
         <summary>Sample prices and quick answers</summary>
         <div style={{ padding: "4px 20px 20px", display: "grid", gap: 12 }}>
           <p className="muted">
-            Rough labor at ${s.hourlyRateUsd}/hr, plus the visit fee. Parts are usually bought by you. Your hours estimate comes before I start.
+            Packages are set prices. Other jobs are rough labor at ${s.hourlyRateUsd}/hr, plus the visit fee (${s.dropoffRateUsd}/hr and no visit fee for a drop-off). Parts are usually bought by you. Your hours estimate comes before I start.
           </p>
           <dl style={{ margin: 0, display: "grid", gap: 0 }}>
+            {PACKAGES.map((k) => (
+              <div key={k.name} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                <dt>
+                  <strong>{k.name}</strong> <small className="muted">{k.note}</small>
+                </dt>
+                <dd style={{ margin: 0, whiteSpace: "nowrap", fontWeight: 600 }}>{k.price}</dd>
+              </div>
+            ))}
             {SAMPLE_JOBS.map((j) => (
               <div key={j.job} style={{ display: "flex", justifyContent: "space-between", gap: 16, padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
                 <dt>{j.job}</dt>
