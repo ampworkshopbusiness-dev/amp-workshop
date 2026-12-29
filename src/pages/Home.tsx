@@ -314,7 +314,7 @@ function Hero() {
               {c.hero.book}
             </Link>
           </div>
-          <p className="muted">Pay with Stripe, Zelle or cash.</p>
+          <p className="muted" style={{ marginTop: 28 }}>Pay with Zelle, cash or Apple Pay in person.</p>
         </Fold>
       </div>
     </section>
