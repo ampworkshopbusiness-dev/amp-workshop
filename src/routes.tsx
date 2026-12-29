@@ -26,6 +26,7 @@ export type PageName =
   | "friends"
   | "achievements"
   | "service"
+  | "fleet"
   | "dirt"
   | "reviews"
   | "requests"
@@ -52,6 +53,7 @@ export const ROUTE_DEFS: RouteDef[] = [
   { path: "/codes", page: "codes" },
   { path: "/guide/:slug", page: "guide" },
   { path: "/service", page: "service" },
+  { path: "/fleet", page: "fleet" },
   { path: "/electric-dirt-bike-repair", page: "dirt" },
   { path: "/labs", page: "labs" },
   /*

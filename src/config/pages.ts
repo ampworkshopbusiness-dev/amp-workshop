@@ -305,6 +305,13 @@ const STATIC: Record<string, () => PageMeta> = {
   "/library": libraryMeta,
   "/codes": codesMeta,
   "/service": serviceMeta,
+  "/fleet": () => ({
+    title: `${copy.fleet.metaTitle} - ${site.brand}`,
+    description: `${copy.fleet.metaBefore} $${copy.fleet.perBikeUsd} ${copy.fleet.metaAfter} ${site.service.radiusMiles} miles of ${site.service.from}.`,
+    path: "/fleet",
+    type: "website",
+    image: absolute("/og.png"),
+  }),
   "/electric-dirt-bike-repair": () => ({
     title: `Electric dirt bike repair near ${site.service.from} - ${site.brand}`,
     description: summarize(copy.dirt.meta),
@@ -411,6 +418,7 @@ const WEIGHTS: Record<string, { priority: string; freq: "weekly" | "monthly" }> 
   "/codes": { priority: "0.9", freq: "weekly" },
   "/labs": { priority: "0.85", freq: "weekly" },
   "/service": { priority: "1.0", freq: "monthly" },
+  "/fleet": { priority: "0.8", freq: "monthly" },
   "/electric-dirt-bike-repair": { priority: "0.9", freq: "monthly" },
   "/passes": { priority: "0.6", freq: "monthly" },
   /* Below the service pages: nine short quotes are a reason to trust the shop, not a
