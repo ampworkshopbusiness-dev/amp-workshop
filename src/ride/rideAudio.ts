@@ -57,6 +57,8 @@ export interface RideAudio {
   landing(strength: number): void;
   /** One-shot crash impact, separate from the jump-landing thud. */
   crash(strength: number, what: Material): void;
+  /** A bike going into the sea: a heavy slap, spray and the hiss after. */
+  splash(strength: number): void;
   /** A driver leans on the horn: -1 (left) to 1 (right), metres away. */
   honk(side: number, gap: number, big: boolean): void;
   /** Another second held: 0 to 1 of the way up the combo, a step higher every time. */
@@ -70,6 +72,8 @@ export interface RideAudio {
   /** Skid trail, every frame: above 0 the tyre screeches, or scrapes on `loose` ground. */
   setSkid(level: number, speed?: number, loose?: boolean): void;
   setMuted(m: boolean): void;
+  /** Below the water: the whole mix goes muffled, as heard from under the sea. */
+  setUnderwater(on: boolean): void;
   /** The game's sound for a video being made, or null when it is off. */
   capture(): MediaStream | null;
   dispose(): void;
@@ -85,6 +89,8 @@ export interface RideAudio {
 const MUTE_KEY = "amp.ride.muted";
 /** Master ceiling; multiplied by the reader's volume preference (0..1). */
 const CEILING = 0.32;
+/** Cut-off of the low-pass that muffles everything while the camera is under water. */
+const MUFFLE_HZ = 420;
 const FADE = 0.025;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -117,6 +123,9 @@ function audioCtor(): typeof AudioContext | null {
 export function createRideAudio(genre: Genre = "techno"): RideAudio {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
+  /** Sits after the master: wide open in air, a low-pass under water. */
+  let muffle: BiquadFilterNode | null = null;
+  let underwater = false;
   let noiseBuffer: AudioBuffer | null = null;
 
   let motorOsc: OscillatorNode | null = null;
@@ -211,7 +220,12 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       ctx = new Ctor();
       master = ctx.createGain();
       master.gain.value = 0;
-      master.connect(ctx.destination);
+      muffle = ctx.createBiquadFilter();
+      muffle.type = "lowpass";
+      muffle.frequency.value = underwater ? MUFFLE_HZ : 20000;
+      muffle.Q.value = 0.7;
+      master.connect(muffle);
+      muffle.connect(ctx.destination);
       noiseBuffer = makeNoise(ctx);
 
       /* ---------------- electric motor: the recording, over a synthesized stand-in ---------------- */
@@ -344,7 +358,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     stop(tireSrc);
     stop(ambSrc);
     stop(ambLfo);
-    for (const n of [motorGain, motorCore, tireFilter, tireGain, ambFilter, ambGain, ambLfoGain, master]) {
+    for (const n of [motorGain, motorCore, tireFilter, tireGain, ambFilter, ambGain, ambLfoGain, master, muffle]) {
       try {
         n?.disconnect();
       } catch {
@@ -364,6 +378,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     ambLfo = null;
     ambLfoGain = null;
     master = null;
+    muffle = null;
     noiseBuffer = null;
     const c = ctx;
     ctx = null;
@@ -564,6 +579,12 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     if (disposed || !ctx || !master || !noiseBuffer) return;
     if (!started || paused || muted) return;
     playImpact(ctx, master, noiseBuffer, what, clamp(strength, 0.25, 1.4));
+  }
+
+  function splash(strength: number): void {
+    if (disposed || !ctx || !master || !noiseBuffer) return;
+    if (!started || paused || muted) return;
+    playImpact(ctx, master, noiseBuffer, "water", clamp(strength, 0.25, 1.4));
   }
 
   /* Metal over tarmac: a deep growl, a harsh rasp, two notes the metal rings at, a high tearing edge
@@ -772,6 +793,17 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     }
   }
 
+  function setUnderwater(on: boolean): void {
+    if (underwater === on) return;
+    underwater = on;
+    if (!ctx || !muffle) return;
+    try {
+      muffle.frequency.setTargetAtTime(on ? MUFFLE_HZ : 20000, ctx.currentTime, 0.06);
+    } catch {
+      muffle.frequency.value = on ? MUFFLE_HZ : 20000;
+    }
+  }
+
   function dispose(): void {
     if (disposed) return;
     disposed = true;
@@ -801,6 +833,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     },
     fx,
     crash,
+    splash,
     honk(side, gap, big) {
       if (disposed || !started || paused || muted || ctx?.state !== "running") return;
       city?.honk(side, gap, big);
@@ -809,6 +842,7 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     setGrate,
     others,
     setMuted,
+    setUnderwater,
     capture() {
       if (disposed || !ctx || !master || muted || ctx.state !== "running" || targetGain() <= 0) return null;
       const out = ctx.createMediaStreamDestination();

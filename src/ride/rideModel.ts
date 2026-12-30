@@ -659,14 +659,17 @@ export function wallAhead(
   distance: number,
   y: number,
   height: HeightAt,
+  /** Override the rise and its run: a steeper wall or a gentler one for this call only. */
+  reach = WALL_REACH,
+  rise = WALL_RISE,
 ): { nx: number; nz: number } | null {
   for (let d = 0; d <= distance + 1e-6; d += 0.2) {
     const x = from.x + fx * d;
     const z = from.z + fz * d;
     const base = Math.max(height(x, z), y);
-    if (height(x + fx * WALL_REACH, z + fz * WALL_REACH) - base <= WALL_RISE) continue;
-    const mx = x + fx * WALL_REACH * 0.5;
-    const mz = z + fz * WALL_REACH * 0.5;
+    if (height(x + fx * reach, z + fz * reach) - base <= rise) continue;
+    const mx = x + fx * reach * 0.5;
+    const mz = z + fz * reach * 0.5;
     const gx = height(mx + 0.3, mz) - height(mx - 0.3, mz);
     const gz = height(mx, mz + 0.3) - height(mx, mz - 0.3);
     const l = Math.hypot(gx, gz);

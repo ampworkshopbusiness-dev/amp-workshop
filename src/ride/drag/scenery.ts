@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { SUN_NIGHT } from "../sunlight";
-import { cliffHeight, landHeight } from "./land";
+import { cliffHeight, cliffTrail, landHeight } from "./land";
 import { HALF_WIDTH, SAND, STRIP_LENGTH } from "./layout";
 
 type Three = typeof import("three");
@@ -48,7 +48,8 @@ export function createScenery(T: Three, root: THREE.Object3D, o: { small: boolea
     const [over, z] = [Math.max(0.9, m.over + (rand() - 0.5) * 2.4), m.z + (rand() - 0.5) * 6];
     obj.position.set(E + over, cliffHeight(over, z) + 0.12 + rand() * 0.16, z);
     obj.rotation.set(0, rand() * 6, 0);
-    obj.scale.setScalar(0.7 + rand() * 0.7);
+    /* No ice plant on the dirt trail down to the beach. */
+    obj.scale.setScalar(cliffTrail(over, z).w > 0.12 ? 0.0001 : 0.7 + rand() * 0.7);
   }, (i) => blooms[((i % mats.length) % 3) + (i % 13 === 0 ? 1 : 0)]);
 
   /* Gulls riding the air above the cliff, circling slowly and keeping up with the bike. */

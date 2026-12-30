@@ -13,7 +13,7 @@ export const SEA_REACH = 5600;
  * the sky lying on it, and sun on the ripples.
  */
 export const SEA_GLSL = /* glsl */ `
-uniform sampler2D seaNoise; uniform vec3 seaDeep, seaMid, seaShoal, seaLow, seaHigh, seaSun, seaDir; uniform float seaShore, seaClock, seaLight;
+uniform sampler2D seaNoise; uniform vec3 seaDeep, seaMid, seaShoal, seaLow, seaHigh, seaSun, seaDir; uniform float seaShore, seaClock, seaLight, seaDay;
 vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
   vec3 to = cameraPosition - at; float far = length(to); vec3 V = to / far;
   float out0 = at.x - seaShore;
@@ -57,6 +57,7 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
     seaShore: { value: 0 },
     seaClock: { value: 0 },
     seaLight: { value: 1 },
+    seaDay: { value: 0 },
     /** The stretch the near water covers, which this sheet leaves to them. */
     seaWaves: { value: new T.Vector3() },
     seaWide: { value: 0 },
@@ -106,6 +107,7 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
       u.seaHigh.value.copy(high);
       u.seaSun.value.setHex(day ? (rain ? 0x000000 : 0xffe7bd) : 0x3a4a72);
       u.seaLight.value = 1;
+      u.seaDay.value = day ? 1 : 0;
     },
     /** `waves` is the wave sheet's near and far end, in world z. */
     step(x: number, z: number, now: number, shoreX: number, waves: [number, number]) {

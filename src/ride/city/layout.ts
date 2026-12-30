@@ -2185,6 +2185,10 @@ export interface FreeWorld {
   glows?: { x: number; y: number; z: number; color: number; size: number }[];
   /** How loud the surf is here, 0 to 1. */
   roar?(): number;
+  /** Water thrown up where a bike goes in, at (x, z). `power` is 0 to 1. */
+  splash?(x: number, z: number, power?: number): void;
+  /** Height of the water surface, where a world has rideable water. */
+  waterTop?: number;
   /** The bin, bench, fence or lamp at a point, and taking it off its spot: its shape is handed over. */
   propAt?(x: number, y: number, z: number, pad: number): StreetProp | null;
   breakProp?(p: StreetProp): { geo: THREE.BufferGeometry; mat: THREE.Material };
