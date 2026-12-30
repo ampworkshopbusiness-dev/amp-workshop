@@ -1,5 +1,5 @@
 /** What the bike ran into, by sound: each one is built from scratch, so no two hits are quite the same. */
-export type Material = "metal" | "wood" | "glass" | "stone" | "ground" | "rubber";
+export type Material = "metal" | "wood" | "glass" | "stone" | "ground" | "rubber" | "water";
 
 const rnd = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
@@ -69,6 +69,16 @@ export function playImpact(c: AudioContext, out: AudioNode, noise: AudioBuffer, 
     ping("sine", 105, 30, 0, 0.42, 0.9);
     grit("lowpass", 1200, 240, 0, 0.32, 0.9);
     for (let i = 0; i < 10; i++) grit("bandpass", rnd(500, 1800), rnd(350, 600), rnd(0.1, 0.8), rnd(0.02, 0.06), rnd(0.08, 0.3), 1.4);
+  } else if (what === "water") {
+    /* Into the sea: a deep slap, a wide sheet of spray that falls away, then bubbles under it. */
+    ping("sine", 82, 30, 0, 0.42, 0.85);
+    grit("lowpass", 900, 180, 0, 0.22, 0.75);
+    grit("bandpass", 3200, 700, 0.01, 0.55, 0.9, 0.6);
+    grit("highpass", 5200, 2800, 0.06, 0.9, 0.32);
+    for (let i = 0; i < 9; i++) {
+      const f = rnd(320, 880);
+      ping("sine", f, f * rnd(1.5, 2.4), rnd(0.05, 0.7), rnd(0.04, 0.1), rnd(0.05, 0.14));
+    }
   } else {
     /* Off into the dirt. */
     ping("sine", 96, 30, 0, 0.45, 0.62);

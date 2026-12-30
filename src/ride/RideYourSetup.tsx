@@ -814,6 +814,8 @@ function Ride({
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [crash, setCrash] = useState(false);
   const veilRef = useRef<HTMLDivElement | null>(null);
+  /** The blue under-water tint over the view; on while the camera is below the sea. */
+  const waterRef = useRef<HTMLDivElement | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [guide, setGuide] = useState<GuideStep | null>(null);
   const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -1693,6 +1695,8 @@ function Ride({
       let scrapeClock = 0;
       let clankClock = 0;
       let splashClock = 0;
+      /** The drag bike is wading through shallow sea water. */
+      let wading = false;
       let edgeTold = 0;
       let tail: import("three").Object3D | null = null;
       /* 0..1: how deep in another vehicle's slipstream the bike is. */
@@ -1734,8 +1738,23 @@ function Ride({
       };
       /** Catching up on lost time: this step is ridden but not shown. */
       let unseen = false;
+      /* Under water: the whole mix goes muffled and a blue gradient fades in over the view. */
+      let under = false;
+      const wetCheck = () => {
+        const top = world.waterTop;
+        const on = top !== undefined && world.inWater(camera.position.x, camera.position.z) && camera.position.y < top - 0.02;
+        if (on === under) return;
+        under = on;
+        audio.setUnderwater(on);
+        const el = waterRef.current;
+        if (el) {
+          flag(el, "on", on && top !== undefined ? "1" : "0");
+          el.style.setProperty("--wet", on && top !== undefined ? Math.min(0.97, 0.62 + Math.max(0, top - camera.position.y) * 0.035).toFixed(2) : "0");
+        }
+      };
       const draw = () => {
         if (unseen) return;
+        wetCheck();
         const at = performance.now();
         const { x, y, z } = bikeRoot.position;
         lampShadows.step(x, y, z, Math.min(0.1, (at - drawnAt) / 1000));
@@ -1865,9 +1884,12 @@ function Ride({
       const downFor = () => (friendlyRef.current === "room" ? 1.9 : isClimb ? 1.9 : isCourse || isDrag ? 2.4 : 2.7) + (plunged ? 2.2 : 0);
       /** This crash went over an edge, so it gets the time to reach the bottom. */
       let plunged = false;
+      /** The sea has already been hit in this tumble, so it splashes once. */
+      let splashed = false;
       const goDown = () => {
         crashing = true;
         plunged = false;
+        splashed = false;
         crashT = 0;
         if (burnBoxRef.current) for (const k of ["line", "on"]) flag(burnBoxRef.current, k, "0");
         rootEl?.setAttribute("data-down", "");
@@ -2082,8 +2104,11 @@ function Ride({
           .multiplyScalar(carry * (struck ? 0.85 : 0.95) + 0.8)
           .addScaledVector(crashRight, past)
           .add(new T.Vector3(0, (struck ? 1.8 : 1) + Math.min(1.6, carry * 0.07), 0));
+        /* Into the sea the bike stops pushing forward and goes under. */
+        if (kind === "water") bikeBody.vel.multiplyScalar(0.45).add(new T.Vector3(0, -2.4, 0));
         if (over) bikeBody.ang.copy(crashRight).multiplyScalar(2.2 + Math.min(1.4, carry * 0.08));
         else bikeBody.ang.set(0, -steerDir * 1.6 - past * 0.12, 0).addScaledVector(crashFw, (steerDir ? Math.sign(steerDir) : flip) * (3.4 + Math.abs(chance) * 1.6)).addScaledVector(crashRight, struck || kind === "endo" || kind === "nosedive" ? -2.4 : 0);
+        if (kind === "water") bikeBody.ang.multiplyScalar(0.55);
         /* The rider: over the bars when the front stops, off the back when it loops, and down on the inside when it lets go. */
         const front = struck || kind === "endo" || kind === "nosedive";
         thrown.pitch = over ? -2.6 : front ? 3 + Math.min(2, carry * 0.08) : 1.2;
@@ -2102,8 +2127,10 @@ function Ride({
         burnoutNow = spun = false;
         invuln = 0;
         setCrash(true);
-        /* One crash cue per impact, louder for faster hits. Separate from landing. */
-        audio.crash(0.35 + Math.min(1, speed / 18) * 0.75 + (kind === "loopout" ? -0.1 : 0.1), ["loopout", "endo", "nosedive", "flipped", "hard", "water"].includes(kind) ? "ground" : kind === "car" ? "metal" : kind === "tree" ? hitWhat : into);
+        /* One crash cue per impact, louder for faster hits. Separate from landing. Water gets its own splash. */
+        const bang = 0.35 + Math.min(1, speed / 18) * 0.75 + (kind === "loopout" ? -0.1 : 0.1);
+        if (kind === "water") audio.splash(bang);
+        else audio.crash(bang, ["loopout", "endo", "nosedive", "flipped", "hard"].includes(kind) ? "ground" : kind === "car" ? "metal" : kind === "tree" ? hitWhat : into);
         /* A car is bodywork and windows. */
         if (kind === "car" && !isCourse && speed > 5) audio.crash(0.25 + Math.min(0.6, speed / 30), "glass");
       };
@@ -3688,7 +3715,20 @@ function Ride({
           bikeBody.place(bikeRoot);
           audio.setSkid(0);
           if (!plunged && (isDrag || isClimb) && crashGroundY - bikeBody.pos.y > 2.5) plunged = true;
-          if (world.inWater(bikeBody.pos.x, bikeBody.pos.z) && bikeBody.vel.length() > 2 && bikeBody.pos.y < world.heightAt(bikeBody.pos.x, bikeBody.pos.z, bikeBody.pos.y) + 1.2) spawnPuff(bikeBody.pos.x, bikeBody.pos.y, bikeBody.pos.z, crashFw.x, crashFw.z, "water");
+          /* A bike that falls or slides into the sea throws up one splash: spray, rings and the sound.
+             The splash is at the surface; where the water has a surface of its own, use that. */
+          const seaTop = world.waterTop;
+          const surfaceY = seaTop ?? world.heightAt(bikeBody.pos.x, bikeBody.pos.z, bikeBody.pos.y);
+          const inSea = world.inWater(bikeBody.pos.x, bikeBody.pos.z);
+          const sunk = seaTop !== undefined ? bikeBody.pos.y <= seaTop + 0.35 : bikeBody.pos.y < surfaceY + 1.2;
+          if (!splashed && testNotes.crash !== "water" && inSea && sunk) {
+            splashed = true;
+            const power = 0.55 + Math.min(0.55, bikeBody.vel.length() * 0.03);
+            world.splash?.(bikeBody.pos.x, bikeBody.pos.z, power);
+            audio.splash(power);
+            damage.burst(chest.set(bikeBody.pos.x, surfaceY + 0.4, bikeBody.pos.z), heading.set(0, 1, 0), surfaceY - 1, [0xf2fbff, 0xbfe6ff, 0x8fd4e6], 34, 3.4 + Math.min(3.5, bikeBody.vel.length() * 0.14));
+          }
+          if (inSea && bikeBody.vel.length() > 2 && sunk) spawnPuff(bikeBody.pos.x, bikeBody.pos.y, bikeBody.pos.z, crashFw.x, crashFw.z, "water");
           /* Down and sliding: bars, pegs and frame drag on the ground until it stops. */
           const { rub } = bikeBody;
           const under = world.inWater(rub.x, rub.z) ? "water" : world.surfaceAt(rub.x, rub.z, rub.y + 0.5);
@@ -3778,7 +3818,10 @@ function Ride({
               crashCamBase.x += dx * (1 - 7.5 / far);
               crashCamBase.z += dz * (1 - 7.5 / far);
             }
-            crashCamBase.y += (world.heightAt(crashCamBase.x, crashCamBase.z, bikeBody.pos.y + 0.6) + 2.6 - crashCamBase.y) * Math.min(1, dt * 6);
+            const floorY = world.heightAt(crashCamBase.x, crashCamBase.z, bikeBody.pos.y + 0.6);
+            /* Over the endless sea the camera goes down with the bike, not to the sea bed far below it. */
+            const camWant = world.waterTop !== undefined && world.inWater(crashCamBase.x, crashCamBase.z) ? Math.max(floorY + 2.6, bikeBody.pos.y + 1.8) : floorY + 2.6;
+            crashCamBase.y += (camWant - crashCamBase.y) * Math.min(1, dt * 6);
           }
           crashLook.copy(bikeBody.pos);
           crashLook.y = isDrag ? crashLook.y + 0.8 : Math.max(crashLook.y + 0.8, 0.8);
@@ -3983,9 +4026,9 @@ function Ride({
         steerNow = easeSteer(steerNow, peg.dir ? pegSteer(peg, input.steer) : input.steer, state.speedMps, dt * settingOf(mine, "steering"));
         const driveInput = { ...input, steer: steerNow, throttle: input.throttle * stoppieDrive };
         const underfoot = testNotes.surface;
-        if (isDrag && Math.abs(state.x) <= Drag.HALF_WIDTH) {
-          /* Dead straight on the pavement: the bars do less as speed builds, and the bike lines itself
-             up again. Out on the sand it goes where it is pointed. */
+        if (isDrag && strip.phase !== "free" && Math.abs(state.x) <= Drag.HALF_WIDTH) {
+          /* In a race, dead straight on the pavement: the bars do less as speed builds, and the bike
+             lines itself up again. In free roam it steers like any bike, on the road or off it. */
           driveInput.steer = steerNow / (1 + (state.speedMps / 18) ** 2);
           if (!input.steer) state.yaw = Math.atan2(Math.sin(state.yaw), Math.cos(state.yaw)) * Math.exp(-dt * 2.2);
         }
@@ -4300,21 +4343,68 @@ function Ride({
           return true;
         };
         if (isDrag) {
-          /* The hill on one side, which stops a bike, and the cliff on the other, which does not. */
-          const sea = next.x > 0;
-          const edge = Drag.HALF_WIDTH + Drag.SAND + (sea ? 2.6 : 2);
-          if (Math.abs(next.x) > edge) {
-            const into = Math.abs(fx) * s;
-            if (!easy && invuln <= 0 && fx * next.x > 0 && (sea || into > 5)) {
-              startCrash(Math.min(s, 40), sea ? 0 : input.steer, sea ? "boundary" : "wall");
-              /* Over the lip with everything it had, and never just balanced on it. */
-              if (crashing && sea) bikeBody.vel.x = Math.max(bikeBody.vel.x, 5.5);
-              draw();
-              return;
+          /* Off the pavement is sand, then the cliff, the beach and the sea. The hillside on the left
+             can be climbed: a steep one scrubs speed, but it never throws the bike. Only a face too
+             steep to ride (caught by wallAhead below) stops it. */
+          const off = Drag.HALF_WIDTH + Drag.SAND;
+          if (vert.grounded && s > 2) {
+            const climb = (world.heightAt(next.x + fx * 0.5, next.z + fz * 0.5) - world.heightAt(next.x, next.z)) * 2;
+            if (climb > 0.25) next.speedMps *= Math.max(0.25, 1 - dt * (climb - 0.25) * 1.15);
+          }
+          /* The sea: wade through the shallows with spray and drag while the water is below the seat.
+             A fast bike skips off the surface like a stone and loses speed each time; once it is slow,
+             or plunges in steeply, or the water comes over the seat, it goes under. */
+          if (next.x > off && world.inWater(probeX, probeZ)) {
+            const seaTop = world.waterTop ?? world.heightAt(probeX, probeZ) + 0.15;
+            const depth = seaTop - world.heightAt(probeX, probeZ);
+            if (!wading) {
+              wading = true;
+              world.splash?.(probeX, probeZ, 0.4);
+              audio.splash(0.3);
             }
-            next.x = Math.sign(next.x) * edge;
-            next.yaw *= Math.pow(0.9, dt * 60);
-            next.speedMps *= Math.max(0, 1 - dt * 0.6);
+            const atSurface = vert.y <= seaTop + 0.35;
+            if (!easy && invuln <= 0 && atSurface && depth > 0.9) {
+              const speed = Math.max(s, next.speedMps);
+              /* Planing off the surface: enough speed, a flat enough landing, and not falling in too steeply. */
+              const skip = speed >= 14 && tip.angle > -0.5 && vert.vy > -(6 + speed * 0.45);
+              if (skip) {
+                const hit = Math.min(1, Math.max(0.25, Math.abs(vert.vy) / 18 + speed / 90));
+                world.splash?.(probeX, probeZ, 0.5 + 0.4 * hit);
+                audio.splash(0.35);
+                damage.burst(chest.set(probeX, seaTop + 0.2, probeZ), heading.set(fx * 0.6, 0.7, fz * 0.6), seaTop - 0.5, [0xf2fbff, 0xbfe6ff, 0x9fd0de], 18, 2.2 + Math.min(2.5, speed * 0.06));
+                /* Off the surface again, nose up a little; the water takes a share of the speed. */
+                vert = { y: seaTop + 0.18, vy: Math.min(8.5, 3.2 + speed * 0.15 + Math.max(0, -vert.vy) * 0.12), grounded: false };
+                tip = { angle: Math.max(-0.2, Math.min(tip.angle, 0.14)), rate: 1.4 };
+                next.speedMps = Math.max(0, next.speedMps * 0.78);
+                testNotes.impact = "skip";
+                wading = true;
+              } else {
+                const power = 0.55 + Math.min(0.55, s * 0.022);
+                world.splash?.(probeX, probeZ, power);
+                damage.burst(chest.set(probeX, seaTop + 0.35, probeZ), heading.set(0, 1, 0), seaTop - 1, [0xf2fbff, 0xbfe6ff, 0x9fd0de, 0x6fb0c4], 34, 3.4 + Math.min(4, s * 0.22));
+                testNotes.impact = "water";
+                startCrash(Math.max(2.6, Math.min(s, 30)), input.steer, "water");
+                draw();
+                return;
+              }
+            }
+            /* The water drags at the wheels and throws spray while the bike pushes through it. */
+            if (vert.grounded && s > 1.5) {
+              next.speedMps = Math.max(0, next.speedMps - (2.2 + depth * 1.5) * dt);
+              splashClock -= dt;
+              if (splashClock <= 0) {
+                splashClock = 0.05;
+                spawnPuff(probeX, seaTop + 0.1, probeZ, fx, fz, "water");
+              }
+            }
+          } else wading = false;
+          /* Over the seaward lip the bike leaves the ground and falls. Until then it rides the sand. */
+          if (next.x > off + 1.2 && next.x < off + 42 && vert.grounded) vert = { ...vert, grounded: false, vy: Math.min(vert.vy, 0) };
+          /* Far up the hillside, out of sight of the strip: turn the rider back. */
+          if (next.x < -260) {
+            next.x = state.x;
+            next.z = state.z;
+            next.speedMps *= Math.max(0, 1 - dt * 5);
           }
           if (next.z > 120) next.z = 120;
           /* The road is gone past the cones. The rider gets up back at the line. */
@@ -4435,8 +4525,10 @@ function Ride({
             draw();
             return;
           }
-          if (s > 1.2 && world.inWater(probeX, probeZ, layerHint)) {
-            damage.burst(chest.set(probeX, vert.y + 0.4, probeZ), heading.set(0, 1, 0), vert.y - 1, [0xd8f0f6, 0x9fd0de, 0x6fb0c4], 26, 3 + Math.min(4, s * 0.2));
+          if (!isDrag && s > 1.2 && world.inWater(probeX, probeZ, layerHint) && vert.y <= world.heightAt(probeX, probeZ, layerHint) + 1.5) {
+            const power = 0.55 + Math.min(0.55, s * 0.022);
+            world.splash?.(probeX, probeZ, power);
+            damage.burst(chest.set(probeX, vert.y + 0.4, probeZ), heading.set(0, 1, 0), vert.y - 1, [0xf2fbff, 0xbfe6ff, 0x9fd0de, 0x6fb0c4], 34, 3.4 + Math.min(4, s * 0.22));
             startCrash(s, input.steer, "water");
             draw();
             return;
@@ -4554,7 +4646,7 @@ function Ride({
         const from = { x: state.x, z: state.z };
         /* Faces too steep to climb: ramp backs and sides, tunnel walls. Hit one square and the bike crashes; brush it and the bike slides along. */
         const heightHere = (x: number, z: number) => Math.max(world.heightAt(x, z, vert.y + 0.6), (perch && perchAt(perch, x, z)) ?? -1e3);
-        const wall = s > 0.4 ? wallAhead(from, fx, fz, s * dt + 0.45, vert.y, heightHere) : null;
+        const wall = s > 0.4 ? (isDrag ? wallAhead(from, fx, fz, s * dt + 0.45, vert.y, heightHere, 0.5, 0.85) : wallAhead(from, fx, fz, s * dt + 0.45, vert.y, heightHere)) : null;
         if (wall) {
           const closing = -(fx * wall.nx + fz * wall.nz) * s;
           if (!easy && invuln <= 0 && closing > 3.4 * (specNow.frame?.tough ?? 1) && closing > s * Math.min(0.7, 0.5 * (specNow.frame?.tough ?? 1))) {
@@ -6619,6 +6711,7 @@ function Ride({
           )}
 
           <div className="ride-veil" ref={veilRef} aria-hidden="true" />
+          <div className="ride-water" ref={waterRef} data-on="0" aria-hidden="true" />
           {guide && !crash && (
             <div className="ride-guide" role="status" key={guide}>
               <b>{words.guide.steps[guide].title}</b>
