@@ -67,7 +67,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     for (let k = 0; k <= steps; k++) {
       const z = BEHIND + 400 - ((long + 900) * k) / steps;
       rows.forEach(([x, y], r) => {
-        const w = wobble && r > 0 && r < rows.length - 1 ? Math.sin(z * 0.013 + r * 1.9) * 0.55 + Math.sin(z * 0.041 + r) * 0.3 : 0;
+        /* Only sand above the waterline wobbles: rows under the sea stay below it, so no sand pokes up through the waves. */
+        const w = wobble && r > 0 && r < rows.length - 1 && y > -3.0 ? Math.sin(z * 0.013 + r * 1.9) * 0.55 + Math.sin(z * 0.041 + r) * 0.3 : 0;
         pos.push(x + w * wobble * 2.2, y * (1 + w * wobble * 0.32), z);
         uv.push((steep ? x - y : x) * perM, z * perM);
         if (k && r) {
@@ -105,6 +106,10 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       break;
     }
   shore.add(ribbon(BEACH, sandMat, 0.11, 1));
+  /* The sea bed under the open water: a dark shelf falling away at the slope the ride uses, so
+     the view from under the surface never shows the empty edge of the world. */
+  const bedMat = lambert(0x76857f, { map: sand });
+  shore.add(ribbon(Array.from([48, 58, 72, 90, 115, 150, 200, 270, 360, 500, 700, 1000, 1500, 2400, 3600], (o): [number, number] => [E + o, o > 48 ? -3.7 - (o - 48) * 0.11 : -3.7]), bedMat, 0.11));
   /* Sand on both sides, from under the pavement out to the first plants. */
   for (const side of [-1, 1]) ribbon((side < 0 ? [[-E - 0.4, -0.04], [-HALF_WIDTH + 0.2, -0.015]] : [[HALF_WIDTH - 0.2, -0.015], [E + 0.4, -0.04]]) as [number, number][], sandMat, 0.11);
   const cliff = paint(256, 256, (g) => {
@@ -183,7 +188,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   for (let z = -150; z > -STRIP_LENGTH - 700; z -= 330 + rand() * 260) {
     const m = new T.Mesh(headGeo, headMat);
     /* Slim headlands: they stay back from the waterline, so the whole beach can be ridden along. */
-    const [reach, wide] = [13 + rand() * 10, 24 + rand() * 26];
+    const [reach, wide] = [10 + rand() * 8, 24 + rand() * 26];
     /* Keep clear of the beach trail at every tile. */
     let clash = false;
     for (let k = 0; k * TILE < STRIP_LENGTH + 900; k++) if (z - wide * 1.3 < -(k * TILE + 20) && z + wide * 1.3 > -(k * TILE + 240)) clash = true;
@@ -521,6 +526,42 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   root.add(sky);
   /* Mountains on the land side, coming down to the sea in capes far ahead. */
   const ranges = createRanges(T, sky, { map: "drag", small, tall: 300, mask: (dx) => Math.min(1, Math.max(0, (0.34 - dx) / 0.5)) });
+  /* Fog above water, and the dark blue haze that closes in from below the surface. */
+  let fogColor = 0xd4e6ee;
+  let fogNear = 240;
+  let fogFar = 900;
+  let sunk = false;
+  let wantWet = false;
+  let bgAbove = 0x0a1016;
+  const DEEP = 0x010811;
+  /* Under the surface everything ahead and below turns to dark water: a short fog, dark background,
+     no sky and no far ranges, so no light blue shows through anywhere. */
+  const setWet = (wet: boolean) => {
+    wantWet = wet;
+    if (wet === sunk) return;
+    sunk = wet;
+    ocean.uniforms.seaUnder.value = wet ? 1 : 0;
+    /* The ranges are children of the sky, so they hide with it. */
+    sky.visible = !wet;
+    if (scene.background instanceof T.Color) {
+      if (wet) {
+        bgAbove = scene.background.getHex();
+        scene.background.setHex(DEEP);
+      } else scene.background.setHex(bgAbove);
+    }
+    const f = scene.fog;
+    if (f instanceof T.Fog) {
+      if (wet) {
+        f.color.setHex(DEEP);
+        f.near = 0.2;
+        f.far = 5;
+      } else {
+        f.color.setHex(fogColor);
+        f.near = fogNear;
+        f.far = fogFar;
+      }
+    }
+  };
   const setDaylight = (day: boolean, rain = false) => {
     const grey = day && rain;
     const p = skyGeo.attributes.position;
@@ -536,7 +577,12 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     ocean.set(day, rain, low, high);
     scenery.set(day, rain);
     ranges.set(day, rain, low.getHex());
-    scene.fog = new T.Fog(low.getHex(), day ? (rain ? 140 : 240) : 120, (day ? (rain ? 760 : 900) : 760) * further());
+    fogColor = low.getHex();
+    fogNear = day ? (rain ? 140 : 240) : 120;
+    fogFar = (day ? (rain ? 760 : 900) : 760) * further();
+    scene.fog = new T.Fog(fogColor, fogNear, fogFar);
+    sunk = false;
+    if (wantWet) setWet(true);
   };
   setDaylight(false);
   land.step(START.z);
@@ -585,6 +631,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     },
     splash: (x, z, power) => splash.splash(x, z, power),
     waterTop: SEA,
+    setUnderwater: (on: boolean) => setWet(on),
     roar: waves.roar,
     collides: () => false,
     inWater: (x, z) => x > E && groundAt(x, z) <= SEA,

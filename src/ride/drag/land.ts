@@ -36,7 +36,15 @@ export const landHeight = (out: number, z: number): number => {
 };
 
 /* A dirt trail cut into the cliff, leading gently down from the shoulder and flaring out onto the beach. It repeats with the tile. */
-export const TRAIL = { over: 0.8, t: 46, y: -0.156, run: 22 - 0.8, along: 210 - 46, half: 4.2, flare: 3.2, blend: 6, bottom: -26.02, end: 34, slope: 0.0733 };
+export const TRAIL = { over: 0.4, t: 46, y: -0.108, run: 22 - 0.4, along: 210 - 46, half: 4.2, flare: 3.2, blend: 8.5, bottom: -26.02, end: 34 };
+/* The beach profile past the cliff foot, in world height: the apron of the trail lies on it. */
+const BEACH_ROWS: [number, number][] = [[0, -0.06], [6, -0.5], [14, -1.7], [24, -2.7], [48, -3.7]];
+const apronY = (out: number) => {
+  const x = Math.min(48, Math.max(0, out));
+  const i = Math.max(1, BEACH_ROWS.findIndex((b) => b[0] >= x));
+  const [[x0, y0], [x1, y1]] = [BEACH_ROWS[i - 1], BEACH_ROWS[i]];
+  return -26 + y0 + ((y1 - y0) * (x - x0)) / (x1 - x0) + 0.03;
+};
 /** How much the trail shapes the cliff at (`over`, `z`): 1 on the track, 0 on the untouched cliff, and the track's own height there. */
 export const cliffTrail = (over: number, z: number): { w: number; y: number } => {
   if (over < TRAIL.over || over > TRAIL.end) return { w: 0, y: 0 };
@@ -49,15 +57,24 @@ export const cliffTrail = (over: number, z: number): { w: number; y: number } =>
   const dist = Math.hypot(over - (TRAIL.over + TRAIL.run * u), dt - TRAIL.along * u);
   /* The track widens into an apron where it meets the sand. */
   const half = TRAIL.half + TRAIL.flare * smooth(0.82, 1, u);
-  const w = 1 - smooth(half, half + TRAIL.blend, dist);
+  /* The apron fades out along the sand too, so its end is no slab edge. */
+  const w = (1 - smooth(half, half + TRAIL.blend, dist)) * (u >= 1 ? 1 - smooth(TRAIL.end - 9, TRAIL.end, over) : 1);
   if (w <= 0) return { w: 0, y: 0 };
-  /* From the cliff foot on it lies just above the sand, at the beach's own slope, all the way to the waterline side. */
-  const y = u < 1 ? TRAIL.y + (TRAIL.bottom - TRAIL.y) * u : TRAIL.bottom - (over - 22) * TRAIL.slope;
+  /* The fall eases in from the shoulder and flattens out at the beach, so neither end has a sharp kink.
+     From the cliff foot on it lies just above the sand, following the same beach profile all the way
+     down, so it never stands proud of the beach. */
+  const fall = u * u * (3 - 2 * u);
+  const y = u < 1 ? TRAIL.y + (TRAIL.bottom - TRAIL.y) * fall : apronY(over - 22);
   return { w, y };
 };
 /** Height of the sea cliff `over` metres past the ocean edge of the road, down to where the beach takes over. */
 export const cliffHeight = (over: number, z: number): number => {
-  const base = over < 3.4 ? -0.06 - over * 0.12 : -0.47 - (over - 3.4) * 1.32 + (wrap(over, z, 30, 51) - 0.5) * Math.min(8, (over - 3.4) * 1.1) + (wrap(over, z, 8, 55) - 0.5) * Math.min(1.6, (over - 3.4) * 0.3);
+  /* The shoulder rounds over into the cliff face instead of breaking on a hard lip. */
+  const past = Math.max(0, over - 2.4);
+  const k = smooth(2.4, 6.2, over);
+  const base =
+    -0.06 - over * 0.12 - past * 1.45 * k +
+    ((wrap(over, z, 30, 51) - 0.5) * Math.min(8, past * 1.1) + (wrap(over, z, 8, 55) - 0.5) * Math.min(1.6, past * 0.3)) * k;
   const tr = cliffTrail(over, z);
   return tr.w > 0 ? base + (tr.y - base) * tr.w : base;
 };
@@ -73,7 +90,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   const own = <X extends { dispose(): void }>(x: X): X => (owned.push(x), x);
   const cols = [0, 1.4, 2.6, 4, 6, 8.5, 11.5, 15, 19, 24, 30, 37, 45, 54, 65, 78, 93, 111, 132, 157, 186, 220, 262];
   const drops = small ? [0, 0.8, 1.7, 2.6, 3.6, 4.6, 5.6, 6.8, 8, 9.4, 11, 12.6, 14.4, 16.4, 18.6, 21, 24, 27, 30, 34] : [0, 0.8, 1.7, 2.6, 3.6, 4.6, 5.6, 6.8, 8, 9.4, 11, 12.6, 14.4, 16.4, 18.6, 21, 22.6, 24.5, 26.5, 28.5, 31, 34, 37, 45, 54, 65, 78, 93, 111, 132, 157, 186, 220, 262];
-  const step = small ? 10 : 6;
+  const step = small ? 10 : 4;
   /** A tile is laid in pieces short enough for the camera to skip the ones behind it. */
   const PIECES = 4;
   const long = TILE / PIECES;

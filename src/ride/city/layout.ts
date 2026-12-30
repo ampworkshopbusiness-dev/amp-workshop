@@ -2189,6 +2189,8 @@ export interface FreeWorld {
   splash?(x: number, z: number, power?: number): void;
   /** Height of the water surface, where a world has rideable water. */
   waterTop?: number;
+  /** Tell the world the camera has gone under the water (or come back up). */
+  setUnderwater?(on: boolean): void;
   /** The bin, bench, fence or lamp at a point, and taking it off its spot: its shape is handed over. */
   propAt?(x: number, y: number, z: number, pad: number): StreetProp | null;
   breakProp?(p: StreetProp): { geo: THREE.BufferGeometry; mat: THREE.Material };

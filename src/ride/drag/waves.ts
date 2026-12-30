@@ -58,6 +58,8 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
   geo.setIndex(idx);
   const [uTime, uAt] = [{ value: 0 }, { value: 0 }];
   const mat = new T.ShaderMaterial({
+    /* Both faces: from under water the surface must still hide the sky. */
+    side: T.DoubleSide,
     uniforms: { ...o.sea, uTime, uAt, uFoam: { value: o.foam }, uLine: { value: o.waterline } },
     vertexShader: `uniform float uAt; varying vec3 vAt, vN; ${GLSL}
       void main(){
@@ -75,11 +77,11 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
         float crest = smoothstep(0.3, 1.0, vLift);
         float trough = smoothstep(0.05, -0.4, vLift);
         /* White water breaks along the crests and trails down their faces. */
-        float cap = smoothstep(0.2, 0.58, vLift) * smoothstep(0.26, 0.64, lace + streak * 0.3);
+        float cap = smoothstep(0.16, 0.52, vLift) * smoothstep(0.2, 0.56, lace + streak * 0.3);
         float trail = smoothstep(0.06, 0.45, vLift) * smoothstep(0.5, 0.86, streak);
         float out0 = vEdge - uLine;
-        float line = (1.0 - smoothstep(3.0, 22.0, out0)) * smoothstep(0.36, 0.92, lace + 0.25 * streak);
-        float foam = clamp(max(max(cap * 1.1, trail * 0.45), line * 0.8), 0.0, 1.0);
+        float line = (1.0 - smoothstep(4.0, 34.0, out0)) * smoothstep(0.24, 0.78, lace + 0.3 * streak);
+        float foam = clamp(max(max(cap * 1.15, trail * 0.5), line * 0.95), 0.0, 1.0);
         vec3 c = seaColor(vAt, normalize(vN), foam, vLift * 0.55);
         /* Crests catch the light; troughs sink into deep blue. */
         c *= 1.0 - 0.28 * trough;
@@ -90,6 +92,8 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
         c = mix(c, aqua, shallow * 0.62 * (0.35 + 0.65 * seaDay));
         c = mix(c, vec3(0.56, 0.46, 0.3) * (0.3 + 0.7 * seaDay), (1.0 - smoothstep(3.0, 15.0, out0)) * 0.32);
         c = mix(c, vec3(0.88, 0.94, 0.95) * (0.42 + 0.58 * seaDay), foam);
+        /* From below the sheet is the dark underside of the sea, not the sunny top. */
+        if (!gl_FrontFacing) c = seaUnderColor(vAt, foam * 0.7);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
