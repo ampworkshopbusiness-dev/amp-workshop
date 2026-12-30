@@ -519,7 +519,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     }
   }
 
-  const scenery = createScenery(T, root, { small, rand, along, dropTo: -DROP });
+  const scenery = createScenery(T, root, { small, rand, along, dropTo: -DROP, kit: land.kit });
 
   /* A sky that travels with the bike. */
   const skyGeo = own(new T.SphereGeometry(900, 24, 12));
