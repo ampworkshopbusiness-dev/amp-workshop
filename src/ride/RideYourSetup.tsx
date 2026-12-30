@@ -1746,15 +1746,16 @@ function Ride({
         const top = world.waterTop;
         const on = top !== undefined && world.inWater(camera.position.x, camera.position.z) && camera.position.y < top - 0.02;
         world.setUnderwater?.(on);
-        /* The cloud dome is part of the sky: it goes too while the camera is under water. */
+        /* The cloud dome and the sun with its glare are part of the sky: they go too while the camera is under water. */
         clouds.show(!on);
+        sunlight.show(!on);
         if (on === under) return;
         under = on;
         audio.setUnderwater(on);
         const el = waterRef.current;
         if (el) {
           flag(el, "on", on && top !== undefined ? "1" : "0");
-          el.style.setProperty("--wet", on && top !== undefined ? Math.min(1, 0.96 + Math.max(0, top - camera.position.y) * 0.05).toFixed(2) : "0");
+          el.style.setProperty("--wet", on && top !== undefined ? Math.min(0.92, 0.6 + Math.max(0, top - camera.position.y) * 0.05).toFixed(2) : "0");
         }
       };
       const draw = () => {
@@ -4375,9 +4376,9 @@ function Ride({
             const atSurface = vert.y <= seaTop + 0.35;
             if (!easy && invuln <= 0 && atSurface && depth > 1.45) {
               const speed = Math.max(s, next.speedMps);
-              /* Planing: fast enough and flat enough, the bike rides on top of the water like a stone
-                 skipping. It keeps going while it stays fast; slow down or dig the nose in and it goes under. */
-              const skip = speed >= 11 && tip.angle > -0.6 && vert.vy > -(9 + speed * 0.6);
+              /* Planing: at 150 mph (67 m/s) or more, with the bike flat, it rides on top of the water like a
+                 stone skipping. It keeps going while it stays that fast; slow down or dig the nose in and it goes under. */
+              const skip = speed >= 67 && tip.angle > -0.6 && vert.vy > -(9 + speed * 0.6);
               if (skip) {
                 if (!planing) {
                   const hit = Math.min(1, Math.max(0.25, Math.abs(vert.vy) / 18 + speed / 90));

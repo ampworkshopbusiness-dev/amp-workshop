@@ -4,6 +4,7 @@ import type { FreeWorld } from "../city/layout";
 import { createRanges } from "../ranges";
 import { landscape, solid } from "../terrain";
 import { cliffHeight, cliffTrail, createLand, TILE, TRAIL } from "./land";
+import { createFish } from "./fish";
 import { createOcean, SEA_REACH } from "./ocean";
 import { createScenery } from "./scenery";
 import { createShoreMat } from "./shore";
@@ -65,7 +66,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     const uv: number[] = [];
     const idx: number[] = [];
     for (let k = 0; k <= steps; k++) {
-      const z = BEHIND + 400 - ((long + 900) * k) / steps;
+      /* Long enough that neither end shows inside the fog, even from the end of the strip. */
+      const z = BEHIND + 400 - ((long + 1700) * k) / steps;
       rows.forEach(([x, y], r) => {
         /* Only sand above the waterline wobbles: rows under the sea stay below it, so no sand pokes up through the waves. */
         const w = wobble && r > 0 && r < rows.length - 1 && y > -3.0 ? Math.sin(z * 0.013 + r * 1.9) * 0.55 + Math.sin(z * 0.041 + r) * 0.3 : 0;
@@ -204,6 +206,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const shoreMat = own(createShoreMat(T, { foam: foamTex, sea: ocean.uniforms, waterline: SHORE_X }));
   shore.add(ribbon(([E + 12, E + 17, E + 22, E + 26, E + 29, E + 31.5, E + 34, E + 38, E + 43, E + 48] as number[]).map((x): [number, number] => [x, beach(x) + 0.05]), shoreMat, 0.1));
   const splash = createSplash(T, root, SEA);
+  const fish = createFish(T, root, { sea: SEA, shoreX: OUT + SHORE_X, fromZ: 120, toZ: -STRIP_LENGTH - 150, small });
   const road = paint(512, 512, (g) => {
     g.fillStyle = "#83868a";
     g.fillRect(0, 0, 512, 512);
@@ -619,7 +622,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     bounds,
     ramps: [],
     obstacles: [],
-    update: (x, z, now) => {
+    update: (x, z, now, _py?, eye?) => {
       sky.position.set(x, 0, z);
       /* The ranges ahead start twice as far off and creep closer all the way down the road. */
       ranges.root.scale.z = 1.9 - 0.9 * Math.min(1, Math.max(0, -z / ROAD_END)) ** 0.6;
@@ -628,6 +631,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       splash.step(now);
       ocean.step(x, z, now, OUT + E + 20, waves.span(z));
       scenery.step(x, z, now);
+      fish.step(now, eye ? eye.x : x, eye ? eye.y : SEA, eye ? eye.z : z, sunk);
     },
     splash: (x, z, power) => splash.splash(x, z, power),
     waterTop: SEA,
@@ -645,6 +649,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     setDaylight,
     districtAt: () => "Drag strip",
     dispose() {
+      fish.dispose();
       splash.dispose();
       waves.dispose();
       ocean.dispose();

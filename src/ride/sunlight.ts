@@ -219,6 +219,10 @@ export function createSunlight(T: Three, scene: THREE.Scene, renderer: THREE.Web
       [cam.left, cam.right, cam.top, cam.bottom] = [-reach, reach, reach, -reach];
       cam.updateProjectionMatrix();
     },
+    /** Hide the sun, its halo and its glare from the sky (under water, where no sky must show). */
+    show(on: boolean) {
+      root.visible = on && shining;
+    },
     step(x: number, y: number, z: number, camera: THREE.PerspectiveCamera, dt: number) {
       lookClock -= dt;
       /* A jump to another place: what is there has only just been built. */
