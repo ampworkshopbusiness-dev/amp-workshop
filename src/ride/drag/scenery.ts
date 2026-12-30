@@ -7,12 +7,23 @@ type Three = typeof import("three");
 const E = HALF_WIDTH + SAND;
 
 /** What makes the coast road worth looking at: wildflowers, cabins, a lighthouse, boats, and a moon over the water. */
-export function createScenery(T: Three, root: THREE.Object3D, o: { small: boolean; rand: () => number; along: () => number; dropTo: number }) {
+export function createScenery(
+  T: Three,
+  root: THREE.Object3D,
+  o: {
+    small: boolean;
+    rand: () => number;
+    along: () => number;
+    dropTo: number;
+    /** Trees to plant on the lighthouse islands. */
+    kit?: { parts: Record<string, { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry }>; bark: THREE.Material; leaves: THREE.Material };
+  },
+) {
   const { rand, along } = o;
   const owned: { dispose(): void }[] = [];
   const own = <X extends { dispose(): void }>(x: X): X => (owned.push(x), x);
   const obj = new T.Object3D();
-  const scatter = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, place: (i: number) => void, tint?: (i: number) => THREE.Color) => {
+  const scatter = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, place: (i: number) => void, tint?: (i: number) => THREE.Color, to: THREE.Object3D = root) => {
     const m = own(new T.InstancedMesh(own(geo), own(mat), n));
     for (let i = 0; i < n; i++) {
       obj.rotation.set(0, 0, 0);
@@ -24,7 +35,7 @@ export function createScenery(T: Three, root: THREE.Object3D, o: { small: boolea
     }
     m.frustumCulled = false;
     m.userData.noShade = true;
-    root.add(m);
+    to.add(m);
     return m;
   };
 
@@ -107,6 +118,56 @@ export function createScenery(T: Three, root: THREE.Object3D, o: { small: boolea
     rockGeo.computeVertexNormals();
   }
   const rockMat = own(new T.MeshLambertMaterial({ color: 0x7b6a58, flatShading: true }));
+  /* Greenery for the island tops: a grassy crown, tufts of grass, low shrubs and small flowers. */
+  const grassMat = own(new T.MeshLambertMaterial({ vertexColors: true }));
+  const capGeo = own((() => {
+    const SEG = 28;
+    const pos: number[] = [0, 0, 0];
+    const col: number[] = [0.48, 0.6, 0.3];
+    const idx: number[] = [];
+    const greens = [new T.Color(0x5f7f3d), new T.Color(0x76944c), new T.Color(0x8c9c58)];
+    const tc = new T.Color();
+    for (let ring = 1; ring <= 2; ring++)
+      for (let s = 0; s < SEG; s++) {
+        const a = (s / SEG) * Math.PI * 2;
+        const k = 1 + 0.12 * Math.sin(a * 3) + 0.08 * Math.sin(a * 5 + 11);
+        const rad = (ring === 1 ? 0.55 : 0.985) * 14.8 * k;
+        pos.push(Math.cos(a) * rad, 0, Math.sin(a) * rad);
+        tc.copy(greens[0]).lerp(greens[2], 0.3 + 0.5 * Math.sin(a * 4 + ring));
+        col.push(tc.r, tc.g, tc.b);
+      }
+    for (let s = 0; s < SEG; s++) {
+      const a = 1 + s;
+      const b = 1 + ((s + 1) % SEG);
+      idx.push(0, b, a, a, b, a + SEG, b, b + SEG, a + SEG);
+    }
+    const g2 = new T.BufferGeometry();
+    g2.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g2.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+    g2.setIndex(idx);
+    g2.computeVertexNormals();
+    return g2;
+  })());
+  const tuftGeo = own((() => {
+    const pos: number[] = [];
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * 6.283;
+      const [cx, cz] = [Math.cos(a) * 0.13, Math.sin(a) * 0.13];
+      const [px, pz] = [-Math.sin(a) * 0.07, Math.cos(a) * 0.07];
+      pos.push(cx - px, 0, cz - pz, cx + px, 0, cz + pz, cx * 2.1 + Math.cos(a) * 0.1, 0.34 + (i % 3) * 0.11, cz * 2.1 + Math.sin(a) * 0.1);
+    }
+    const g2 = new T.BufferGeometry();
+    g2.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g2.computeVertexNormals();
+    return g2;
+  })());
+  const tuftMat = own(new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide }));
+  const bushGeo = own(new T.IcosahedronGeometry(0.75, 1).scale(1, 0.72, 1));
+  const bushMat = own(new T.MeshLambertMaterial({ color: 0xffffff, flatShading: true }));
+  const petalGeo = own(new T.CircleGeometry(0.16, 5).rotateX(-1.1));
+  const petalMat = own(new T.MeshLambertMaterial({ color: 0xffffff, side: T.DoubleSide, emissive: 0x1a1410 }));
+  const grassTints = [0xb5a55c, 0x8f9650, 0xc9b56a, 0x74833f].map((c) => new T.Color(c));
+  const bushTints = [0x45592f, 0x5f7335, 0x6d7a3f, 0x3c4f2b, 0x7a8446].map((c) => new T.Color(c));
   const lights: THREE.Mesh[] = [];
   for (const z of [-480, -4200]) {
     const g = new T.Group();
@@ -117,6 +178,59 @@ export function createScenery(T: Three, root: THREE.Object3D, o: { small: boolea
       const mesh = new T.Mesh(geo, m);
       mesh.position.y = 5.5;
       g.add(mesh);
+    }
+    /* ---- a green top on the island: grass over the rock, then tufts, flowers, shrubs and trees.
+       Coordinates below are in the lighthouse group's own scale (1 unit = 3.4 m), the top at y 5.5. */
+    const cap = new T.Mesh(capGeo, grassMat);
+    cap.position.y = 5.535;
+    cap.userData.noShade = true;
+    g.add(cap);
+    const topR = (a: number) => 14.6 * (1 + 0.12 * Math.sin(a * 3) + 0.08 * Math.sin(a * 5 + 11));
+    /* Clear of the lighthouse tower and the keeper's house. */
+    const free = (x: number, z: number) => Math.hypot(x, z) > 3.4 && Math.hypot(x - 5.6, z - 1.6) > 7.4;
+    const spot = (near: number, far: number) => {
+      for (let t = 0; t < 14; t++) {
+        const a = rand() * 6.283;
+        const r = (near + Math.sqrt(rand()) * (far - near)) * topR(a);
+        const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+        if (free(x, z)) return { x, z };
+      }
+      return { x: -9, z: 6 };
+    };
+    scatter(tuftGeo, tuftMat, o.small ? 80 : 150, () => {
+      const p = spot(0.12, 0.97);
+      obj.position.set(p.x, 5.535, p.z);
+      obj.rotation.set(0, rand() * 6.283, 0);
+      obj.scale.setScalar(0.7 + rand() * 0.8);
+    }, (i) => grassTints[i % grassTints.length], g);
+    scatter(bushGeo, bushMat, o.small ? 8 : 16, () => {
+      const p = spot(0.2, 0.92);
+      const k = 0.55 + rand() * 0.55;
+      obj.position.set(p.x, 5.5, p.z);
+      obj.rotation.set(0, rand() * 6.283, 0);
+      obj.scale.set(k, k * (0.7 + rand() * 0.4), k);
+    }, (i) => bushTints[i % bushTints.length], g);
+    scatter(petalGeo, petalMat, o.small ? 20 : 42, () => {
+      const p = spot(0.15, 0.92);
+      obj.position.set(p.x, 5.57 + rand() * 0.08, p.z);
+      obj.rotation.set(0, rand() * 6, 0);
+      obj.scale.setScalar(0.8 + rand() * 0.9);
+    }, (i) => flowers[i % flowers.length], g);
+    if (o.kit) {
+      const kinds = ["cypress", "liveoak", "fir", "madrone"];
+      for (let i = 0, n = o.small ? 3 : 5; i < n; i++) {
+        const part = o.kit.parts[kinds[i % kinds.length]];
+        if (!part) continue;
+        const p = spot(0.28, 0.72);
+        const tg = new T.Group();
+        tg.position.set(p.x, 5.5, p.z);
+        tg.rotation.y = rand() * 6.283;
+        /* The island group is scaled 3.4 times, so a tree of world scale 1 takes a local scale of 1/3.4. */
+        tg.scale.setScalar((0.8 + rand() * 0.35) / 3.4);
+        tg.add(new T.Mesh(part.bark, o.kit.bark));
+        tg.add(new T.Mesh(part.leaves, o.kit.leaves));
+        g.add(tg);
+      }
     }
     const beam = new T.Mesh(beamGeo, beamMat);
     beam.position.y = 26.9;
