@@ -45,6 +45,8 @@ const apronY = (out: number) => {
   const [[x0, y0], [x1, y1]] = [BEACH_ROWS[i - 1], BEACH_ROWS[i]];
   return -26 + y0 + ((y1 - y0) * (x - x0)) / (x1 - x0) + 0.03;
 };
+/* World height of the sand and sea bed past the cliff foot, with the slope the ride uses under open water. */
+const sandFloor = (over: number) => (over <= 22 ? apronY(0) : over <= 70 ? apronY(over - 22) : apronY(48) - (over - 70) * 0.11);
 /** How much the trail shapes the cliff at (`over`, `z`): 1 on the track, 0 on the untouched cliff, and the track's own height there. */
 export const cliffTrail = (over: number, z: number): { w: number; y: number } => {
   if (over < TRAIL.over || over > TRAIL.end) return { w: 0, y: 0 };
@@ -72,9 +74,12 @@ export const cliffHeight = (over: number, z: number): number => {
   /* The shoulder rounds over into the cliff face instead of breaking on a hard lip. */
   const past = Math.max(0, over - 2.4);
   const k = smooth(2.4, 6.2, over);
-  const base =
+  const rock =
     -0.06 - over * 0.12 - past * 1.45 * k +
     ((wrap(over, z, 30, 51) - 0.5) * Math.min(8, past * 1.1) + (wrap(over, z, 8, 55) - 0.5) * Math.min(1.6, past * 0.3)) * k;
+  /* At the foot the rock stops just under the sand and sea bed instead of plunging into the void:
+     the cliff mesh hugs the beach all the way out, so no gap opens at the bottom of the cliff. */
+  const base = Math.max(rock, over > 17 ? sandFloor(over) - 0.06 : -Infinity);
   const tr = cliffTrail(over, z);
   return tr.w > 0 ? base + (tr.y - base) * tr.w : base;
 };

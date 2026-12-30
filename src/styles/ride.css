@@ -501,7 +501,7 @@
 .ride-veil { position: absolute; inset: 0; z-index: 6; background: #000; opacity: 0; transition: opacity 650ms ease-out; pointer-events: none; }
 .ride-veil[data-on="1"] { opacity: 1; transition: opacity 850ms ease-in; }
 /* Under the sea: a blue gradient from the bright surface down to the dark depths. */
-.ride-water { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 240ms ease-out; background: linear-gradient(180deg, rgba(4, 26, 60, 0.97) 0%, rgba(2, 16, 40, 0.99) 30%, rgba(1, 9, 24, 1) 60%, rgba(1, 4, 10, 1) 100%); }
+.ride-water { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 240ms ease-out; background: linear-gradient(180deg, rgb(5, 30, 66) 0%, rgb(3, 18, 44) 30%, rgb(1, 10, 26) 60%, rgb(1, 5, 12) 100%); }
 .ride-water[data-on="1"] { opacity: var(--wet, 0.8); transition: opacity 320ms ease-in; }
 
 
