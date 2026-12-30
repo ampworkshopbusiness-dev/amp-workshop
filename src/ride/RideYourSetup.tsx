@@ -1697,6 +1697,8 @@ function Ride({
       let splashClock = 0;
       /** The drag bike is wading through shallow sea water. */
       let wading = false;
+      /** The drag bike is fast enough to ride on top of the sea. */
+      let planing = false;
       let edgeTold = 0;
       let tail: import("three").Object3D | null = null;
       /* 0..1: how deep in another vehicle's slipstream the bike is. */
@@ -1743,13 +1745,16 @@ function Ride({
       const wetCheck = () => {
         const top = world.waterTop;
         const on = top !== undefined && world.inWater(camera.position.x, camera.position.z) && camera.position.y < top - 0.02;
+        world.setUnderwater?.(on);
+        /* The cloud dome is part of the sky: it goes too while the camera is under water. */
+        clouds.show(!on);
         if (on === under) return;
         under = on;
         audio.setUnderwater(on);
         const el = waterRef.current;
         if (el) {
           flag(el, "on", on && top !== undefined ? "1" : "0");
-          el.style.setProperty("--wet", on && top !== undefined ? Math.min(0.97, 0.62 + Math.max(0, top - camera.position.y) * 0.035).toFixed(2) : "0");
+          el.style.setProperty("--wet", on && top !== undefined ? Math.min(1, 0.96 + Math.max(0, top - camera.position.y) * 0.05).toFixed(2) : "0");
         }
       };
       const draw = () => {
@@ -2105,7 +2110,7 @@ function Ride({
           .addScaledVector(crashRight, past)
           .add(new T.Vector3(0, (struck ? 1.8 : 1) + Math.min(1.6, carry * 0.07), 0));
         /* Into the sea the bike stops pushing forward and goes under. */
-        if (kind === "water") bikeBody.vel.multiplyScalar(0.45).add(new T.Vector3(0, -2.4, 0));
+        if (kind === "water") bikeBody.vel.multiplyScalar(0.45).add(new T.Vector3(2.8, -3, 0));
         if (over) bikeBody.ang.copy(crashRight).multiplyScalar(2.2 + Math.min(1.4, carry * 0.08));
         else bikeBody.ang.set(0, -steerDir * 1.6 - past * 0.12, 0).addScaledVector(crashFw, (steerDir ? Math.sign(steerDir) : flip) * (3.4 + Math.abs(chance) * 1.6)).addScaledVector(crashRight, struck || kind === "endo" || kind === "nosedive" ? -2.4 : 0);
         if (kind === "water") bikeBody.ang.multiplyScalar(0.55);
@@ -3819,8 +3824,13 @@ function Ride({
               crashCamBase.z += dz * (1 - 7.5 / far);
             }
             const floorY = world.heightAt(crashCamBase.x, crashCamBase.z, bikeBody.pos.y + 0.6);
-            /* Over the endless sea the camera goes down with the bike, not to the sea bed far below it. */
-            const camWant = world.waterTop !== undefined && world.inWater(crashCamBase.x, crashCamBase.z) ? Math.max(floorY + 2.6, bikeBody.pos.y + 1.8) : floorY + 2.6;
+            /* In the sea the camera goes down with the bike; in deep water it follows the bike under
+               the surface, so the sinking bike and the dark blue water fill the view. */
+            let camWant = floorY + 2.6;
+            if (world.waterTop !== undefined && world.inWater(crashCamBase.x, crashCamBase.z)) {
+              const deep = world.waterTop - Math.min(floorY, world.heightAt(bikeBody.pos.x, bikeBody.pos.z, bikeBody.pos.y + 0.6));
+              camWant = deep > 1.9 ? Math.max(floorY + 0.9, bikeBody.pos.y + 1.3) : Math.max(floorY + 2.6, bikeBody.pos.y + 1.8);
+            }
             crashCamBase.y += (camWant - crashCamBase.y) * Math.min(1, dt * 6);
           }
           crashLook.copy(bikeBody.pos);
@@ -4363,22 +4373,32 @@ function Ride({
               audio.splash(0.3);
             }
             const atSurface = vert.y <= seaTop + 0.35;
-            if (!easy && invuln <= 0 && atSurface && depth > 0.9) {
+            if (!easy && invuln <= 0 && atSurface && depth > 1.45) {
               const speed = Math.max(s, next.speedMps);
-              /* Planing off the surface: enough speed, a flat enough landing, and not falling in too steeply. */
-              const skip = speed >= 14 && tip.angle > -0.5 && vert.vy > -(6 + speed * 0.45);
+              /* Planing: fast enough and flat enough, the bike rides on top of the water like a stone
+                 skipping. It keeps going while it stays fast; slow down or dig the nose in and it goes under. */
+              const skip = speed >= 11 && tip.angle > -0.6 && vert.vy > -(9 + speed * 0.6);
               if (skip) {
-                const hit = Math.min(1, Math.max(0.25, Math.abs(vert.vy) / 18 + speed / 90));
-                world.splash?.(probeX, probeZ, 0.5 + 0.4 * hit);
-                audio.splash(0.35);
-                damage.burst(chest.set(probeX, seaTop + 0.2, probeZ), heading.set(fx * 0.6, 0.7, fz * 0.6), seaTop - 0.5, [0xf2fbff, 0xbfe6ff, 0x9fd0de], 18, 2.2 + Math.min(2.5, speed * 0.06));
-                /* Off the surface again, nose up a little; the water takes a share of the speed. */
-                vert = { y: seaTop + 0.18, vy: Math.min(8.5, 3.2 + speed * 0.15 + Math.max(0, -vert.vy) * 0.12), grounded: false };
-                tip = { angle: Math.max(-0.2, Math.min(tip.angle, 0.14)), rate: 1.4 };
-                next.speedMps = Math.max(0, next.speedMps * 0.78);
+                if (!planing) {
+                  const hit = Math.min(1, Math.max(0.25, Math.abs(vert.vy) / 18 + speed / 90));
+                  world.splash?.(probeX, probeZ, 0.5 + 0.4 * hit);
+                  audio.splash(0.45);
+                  damage.burst(chest.set(probeX, seaTop + 0.2, probeZ), heading.set(fx * 0.6, 0.7, fz * 0.6), seaTop - 0.5, [0xf2fbff, 0xbfe6ff, 0x9fd0de], 20, 2.4 + Math.min(2.5, speed * 0.06));
+                }
+                planing = true;
+                /* Held on the surface, nose a little up, skimming with a rooster tail of spray. */
+                vert = { y: seaTop + 0.12, vy: 1.2, grounded: false };
+                tip = { angle: Math.max(-0.14, Math.min(tip.angle, 0.16)), rate: 0.6 };
+                next.speedMps = Math.max(0, next.speedMps - (1.4 + speed * 0.02) * dt);
+                splashClock -= dt;
+                if (splashClock <= 0) {
+                  splashClock = 0.045;
+                  spawnPuff(probeX, seaTop + 0.12, probeZ, fx, fz, "water");
+                  if (speed > 20) world.splash?.(probeX, probeZ, 0.24);
+                }
                 testNotes.impact = "skip";
-                wading = true;
               } else {
+                planing = false;
                 const power = 0.55 + Math.min(0.55, s * 0.022);
                 world.splash?.(probeX, probeZ, power);
                 damage.burst(chest.set(probeX, seaTop + 0.35, probeZ), heading.set(0, 1, 0), seaTop - 1, [0xf2fbff, 0xbfe6ff, 0x9fd0de, 0x6fb0c4], 34, 3.4 + Math.min(4, s * 0.22));
@@ -4387,9 +4407,9 @@ function Ride({
                 draw();
                 return;
               }
-            }
+            } else if (depth <= 1.45) planing = false;
             /* The water drags at the wheels and throws spray while the bike pushes through it. */
-            if (vert.grounded && s > 1.5) {
+            if (!planing && vert.grounded && s > 1.5) {
               next.speedMps = Math.max(0, next.speedMps - (2.2 + depth * 1.5) * dt);
               splashClock -= dt;
               if (splashClock <= 0) {
@@ -4397,7 +4417,10 @@ function Ride({
                 spawnPuff(probeX, seaTop + 0.1, probeZ, fx, fz, "water");
               }
             }
-          } else wading = false;
+          } else {
+            wading = false;
+            planing = false;
+          }
           /* Over the seaward lip the bike leaves the ground and falls. Until then it rides the sand. */
           if (next.x > off + 1.2 && next.x < off + 42 && vert.grounded) vert = { ...vert, grounded: false, vy: Math.min(vert.vy, 0) };
           /* Far up the hillside, out of sight of the strip: turn the rider back. */

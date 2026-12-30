@@ -175,6 +175,10 @@ export function createClouds(T: Three, scene: THREE.Scene, o: { still: boolean; 
       sky.position.set(x, y, z);
       u.turn.value = o.still ? 0 : time * 0.00022;
     },
+    /** Hide the cloud dome (under water, where no sky must show). */
+    show(on: boolean) {
+      sky.visible = on;
+    },
     dispose() {
       scene.remove(sky);
       scene.environment = null;

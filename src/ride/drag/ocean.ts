@@ -13,7 +13,16 @@ export const SEA_REACH = 5600;
  * the sky lying on it, and sun on the ripples.
  */
 export const SEA_GLSL = /* glsl */ `
-uniform sampler2D seaNoise; uniform vec3 seaDeep, seaMid, seaShoal, seaLow, seaHigh, seaSun, seaDir; uniform float seaShore, seaClock, seaLight, seaDay;
+uniform sampler2D seaNoise; uniform vec3 seaDeep, seaMid, seaShoal, seaLow, seaHigh, seaSun, seaDir; uniform float seaShore, seaClock, seaLight, seaDay, seaUnder;
+/* Seen from below: dark water with lighter, moving patches, never the sky. */
+vec3 seaUnderColor(vec3 at, float foam){
+  vec4 mid = texture2D(seaNoise, at.zx * 0.0043 + seaClock * 0.0009);
+  vec2 b = texture2D(seaNoise, at.zx * vec2(0.083, 0.061) + seaClock * vec2(0.026, -0.031)).ab - 0.5;
+  vec3 c = seaDeep * 0.3 + seaShoal * (0.08 + 0.2 * mid.g) * seaLight;
+  c *= 0.8 + 0.45 * (b.x + 0.5);
+  c = mix(c, seaShoal * 1.25, clamp(foam, 0.0, 1.0) * 0.5);
+  return c;
+}
 vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
   vec3 to = cameraPosition - at; float far = length(to); vec3 V = to / far;
   float out0 = at.x - seaShore;
@@ -40,8 +49,10 @@ vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
   float hot = max(0.0, dot(R, seaDir));
   c += seaSun * (pow(hot, 240.0) * 1.7 * step(0.5, b.x + 0.5) + pow(hot, 22.0) * 0.1);
   c = mix(c, vec3(0.86, 0.91, 0.93) * seaLight, clamp(foam, 0.0, 1.0));
+  /* Under water the distance turns to deep blue water instead of haze. */
+  c = mix(c, vec3(0.004, 0.02, 0.05), (1.0 - exp(-far / 3.5)) * seaUnder);
   /* Air between here and there, never quite hiding it: the line of the horizon stays blue. */
-  return mix(c, seaLow, 0.34 * (1.0 - exp(-far / 3600.0)));
+  return mix(c, seaLow, 0.34 * (1.0 - exp(-far / 3600.0)) * (1.0 - seaUnder));
 }`;
 
 export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; level: number; small: boolean }) {
@@ -58,6 +69,8 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
     seaClock: { value: 0 },
     seaLight: { value: 1 },
     seaDay: { value: 0 },
+    /** 1 while the camera is under water. */
+    seaUnder: { value: 0 },
     /** The stretch the near water covers, which this sheet leaves to them. */
     seaWaves: { value: new T.Vector3() },
     seaWide: { value: 0 },
@@ -87,7 +100,7 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
       void main(){
         float d = vAt.x - seaWaves.x;
         if (d < -4.0 || (d < seaWide && vAt.z < seaWaves.y && vAt.z > seaWaves.z)) discard;
-        gl_FragColor = vec4(seaColor(vAt, vec3(0.0, 1.0, 0.0), 0.0, 0.0), 1.0);
+        gl_FragColor = vec4(gl_FrontFacing ? seaColor(vAt, vec3(0.0, 1.0, 0.0), 0.0, 0.0) : seaUnderColor(vAt, 0.0), 1.0);
         #include <colorspace_fragment>
       }`,
   });
@@ -100,8 +113,8 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
     uniforms,
     set(day: boolean, rain: boolean, low: THREE.Color, high: THREE.Color) {
       const u = uniforms;
-      u.seaDeep.value.setHex(day ? (rain ? 0x2a4658 : 0x0d4478) : 0x05101f);
-      u.seaMid.value.setHex(day ? (rain ? 0x3a5c68 : 0x156a92) : 0x081a2c);
+      u.seaDeep.value.setHex(day ? (rain ? 0x2a4658 : 0x083566) : 0x040d1a);
+      u.seaMid.value.setHex(day ? (rain ? 0x3a5c68 : 0x0e5680) : 0x071828);
       u.seaShoal.value.setHex(day ? (rain ? 0x5b7f80 : 0x35a3a4) : 0x0e2a38);
       u.seaLow.value.copy(low);
       u.seaHigh.value.copy(high);
