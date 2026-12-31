@@ -1605,7 +1605,7 @@ function Ride({
         p.size = 0.22 + Math.random() * 0.14;
         p.mesh.scale.setScalar(p.size);
         /* In first person the spray lands on the view: water beads, or mud and sand. */
-        if (cameraRef.current === "first" && ground !== "road") addSplat(ground, ground === "water" ? 1 : Math.random() < 0.55 ? 1 : 0);
+        if (cameraRef.current === "first" && ground !== "road") addSplat(ground, 1);
       };
       const stepPuffs = (dt: number) => {
         for (const p of puffs) {
@@ -1668,7 +1668,10 @@ function Ride({
         const unit = Math.min(w, h) / 900;
         for (let i = splats.length - 1; i >= 0; i--) {
           const p0 = splats[i];
-          p0.life += step;
+          /* At speed the wind strips the screen: the faster the ride, the faster the marks fly off. */
+          const spd = mphOf(state.speedMps);
+          const blow = spd > 55 ? 1 + (spd - 55) / 9 : 1;
+          p0.life += step * blow;
           if (p0.life >= p0.max) {
             splats.splice(i, 1);
             continue;
@@ -1811,6 +1814,8 @@ function Ride({
       let scrapeClock = 0;
       let clankClock = 0;
       let splashClock = 0;
+      /** How soon the next handful of dirt leaves the back wheel for the first-person view. */
+      let mudClock = 0;
       /** The drag bike is wading through shallow sea water. */
       let wading = false;
       /** The drag bike is fast enough to ride on top of the sea. */
@@ -4875,6 +4880,14 @@ function Ride({
           airTime = 0;
         } else if (!vert.grounded) airTime += dt;
         const surface = world.surfaceAt(next.x, next.z, layerHint);
+        /* Anywhere off the road, the back wheel throws dirt, sand or mud up onto the first-person view. */
+        if (cameraRef.current === "first" && vert.grounded && s > 2 && (surface === "dirt" || surface === "grass")) {
+          mudClock -= dt;
+          if (mudClock <= 0) {
+            mudClock = 0.05 + Math.random() * 0.07;
+            addSplat(surface, s > 12 && Math.random() < 0.45 ? 2 : 1);
+          }
+        } else mudClock = Math.min(mudClock, 0.04);
 
         /* Burnout: brake held with the throttle open at a standstill. The bike stays put,
            the rear tyre spins up, smoke puffs rise and a dark rubber patch grows under it.
@@ -5271,9 +5284,11 @@ function Ride({
           camera.up.set(0, 1, 0);
           camera.lookAt(camTarget);
           if (!still) camera.rotateZ((laid.dir ? tilt.rotation.z : next.leanRad) * 0.4);
-          /* First person sits on the rider's head: knocks, landings and the buzz of the motor shake it harder. */
-          if (!still && effectsRef.current && settingOf(mine, "shake") && (jolt > 0.004 || (vert.grounded && s > 2))) {
-            const kick = jolt * 1.9 + (vert.grounded ? Math.min(0.07, s * 0.002) : 0);
+          /* First person: a gentle shake that grows with speed. The most it reaches, at 200 mph, is
+             no more than the old shake at 15 mph; knocks and landings add a little on top. */
+          const speedShake = (clampNum(mph / 200, 0, 1) * 0.0134) * (vert.grounded ? 1 : 0.35);
+          const kick = Math.min(0.028, jolt * 0.35 + speedShake);
+          if (!still && effectsRef.current && settingOf(mine, "shake") && kick > 0.0006) {
             camera.position.x += Math.sin(elapsed * 67 + 0.7) * kick * 0.6;
             camera.position.y += Math.sin(elapsed * 83) * kick * 0.85;
             camera.position.z += Math.sin(elapsed * 59 + 2.1) * kick * 0.35;
