@@ -626,7 +626,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       sky.position.set(x, 0, z);
       /* The ranges ahead start twice as far off and creep closer all the way down the road. */
       ranges.root.scale.z = 1.9 - 0.9 * Math.min(1, Math.max(0, -z / ROAD_END)) ** 0.6;
-      land.step(z);
+      land.step(z, eye ? eye.x : x);
       waves.step(z, now);
       splash.step(now);
       ocean.step(x, z, now, OUT + E + 20, waves.span(z));

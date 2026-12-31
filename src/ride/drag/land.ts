@@ -382,37 +382,136 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   const lump = own(new T.IcosahedronGeometry(1, 0));
   const lumpMat = own(new T.MeshLambertMaterial({ color: 0xffffff, flatShading: false }));
   plant([[lump, lumpMat]], Math.round(620 * k), () => spot(52, 255), () => [1.4 + rand() * 2.6, 0.6 + rand() * 0.3], [0x3c5029, 0x4d6433, 0x6d7440, 0x33482a, 0x837d45], 0.2);
-  const tree = (kind: TreeKind, count: number, from: number, to: number, s: number) =>
-    plant([[kit.parts[kind].bark, kit.bark], [kit.parts[kind].leaves, kit.leaves]], Math.max(1, Math.round(count * k)), () => spot(from, to, 1.3), () => [s * (0.75 + rand() * 0.5), 0.9 + rand() * 0.25], [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4], 0.1, true);
-  tree("cypress", 22, 7, 42, 1.15);
-  tree("liveoak", 22, 9, 62, 1.05);
-  tree("fir", 20, 20, 95, 1);
-  tree("madrone", 15, 8, 52, 1);
-  tree("redwood", 16, 34, 105, 1);
-  /* ---- the forest on the hills: thousands of trees reaching back up the slopes.
-     The full kit trees stand nearest. Behind them are trees of six flat picture cards, and farthest
-     of all trees of four flat picture cards: twelve triangles each, four tree pictures in all. */
+  /* ---- forest with distance detail. Every tree is drawn three ways: the full tree kit when the
+     camera is close, six flat picture cards at mid distance, and four flat picture cards (twelve
+     triangles) when far. Each tree always uses its nearest copy along the repeating tile, and
+     moves between the three detail sets as the camera rides nearer or farther. */
   const widths = [0.5, 0.42, 1.0, 0.95];
   const spans: [number, number][] = [[15, 25], [20, 32], [9, 15], [8, 14]];
   const farCards = widths.map((w) => own(cardTree(T, 4, w)));
   const midCards = widths.map((w) => own(cardTree(T, 6, w)));
   const cardMats = [0, 1, 2, 3].map((i) => own(new T.MeshLambertMaterial({ map: own(treePicture(T, i)), alphaTest: 0.42, side: T.DoubleSide })));
   const cardTints = [0xdbe6bd, 0xc8d8ae, 0xe6dcae, 0xbdd0a0, 0xd2e0c0];
-  const woods = (cards: THREE.BufferGeometry[], count: number, from: number, to: number) => {
-    const n = Math.max(1, Math.round(count * k));
-    cards.forEach((geo, i) => {
-      const [lo, hi] = spans[i];
-      const where = () => {
-        const out = from + rand() ** 1.2 * (to - from);
-        return { out, z: -rand() * long };
-      };
-      plant([[geo, cardMats[i]]], n, where, () => [lo + rand() * (hi - lo), 1], cardTints, 0.28);
-    });
+  const kitTints = [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4];
+  /* Which full tree stands in for each picture card when the camera comes close. */
+  const cardKind: TreeKind[] = ["fir", "redwood", "liveoak", "cypress"];
+  type Tree = { out: number; x: number; z0: number; yaw: number; s: number; sy: number; sink: number; variant: number; kind: TreeKind; tier: number; slot: number; lastZ: number };
+  type Bucket = { meshes: THREE.InstancedMesh[]; free: number[]; tints: THREE.Color[] | null };
+  const ZERO = new T.Matrix4().makeScale(0, 0, 0);
+  const treeGroup = new T.Group();
+  root.add(treeGroup);
+  const makeTreeMesh = (geo: THREE.BufferGeometry, mat: THREE.Material, cap: number) => {
+    const m = own(new T.InstancedMesh(geo, mat, Math.max(1, cap)));
+    for (let i = 0; i < m.count; i++) m.setMatrixAt(i, ZERO);
+    m.frustumCulled = false;
+    m.userData.noShade = true;
+    treeGroup.add(m);
+    return m;
   };
-  /* Mid distance: six cards, a little more body. */
-  woods(midCards, 80, 115, 265);
-  /* Far distance: four cards and twelve triangles, well over two thousand along the road. */
-  woods(farCards, 170, 230, 520);
+  const makeBucket = (meshes: THREE.InstancedMesh[], cap: number, tints: number[] | null = null): Bucket => ({
+    meshes,
+    free: Array.from({ length: cap }, (_, i) => cap - 1 - i),
+    tints: tints ? tints.map((c) => new T.Color(c)) : null,
+  });
+  /* Close: the full tree kit, a free place kept for each kind of tree. */
+  const nearBuckets: Record<string, Bucket> = {};
+  for (const [kind, cap0] of [["cypress", 14], ["liveoak", 14], ["fir", 14], ["madrone", 10], ["redwood", 10]] as [TreeKind, number][]) {
+    const cap = Math.max(8, Math.round(cap0 * k));
+    nearBuckets[kind] = makeBucket([makeTreeMesh(kit.parts[kind].bark, kit.bark, cap), makeTreeMesh(kit.parts[kind].leaves, kit.leaves, cap)], cap, kitTints);
+  }
+  /* Mid: six picture cards. Far: four picture cards, twelve triangles each. */
+  const cardCap = Math.max(40, Math.round(1320 * k));
+  const midCap = Math.max(20, Math.round(360 * k));
+  const midBuckets = midCards.map((geo, i) => makeBucket([makeTreeMesh(geo, cardMats[i], midCap)], midCap, cardTints));
+  const farBuckets = farCards.map((geo, i) => makeBucket([makeTreeMesh(geo, cardMats[i], cardCap)], cardCap, cardTints));
+  const trees: Tree[] = [];
+  const addTree = (out: number, kind: TreeKind, variant: number, s: number, sy: number, sink: number) =>
+    trees.push({ out, x: -edge - out, z0: rand() * TILE, yaw: rand() * 6.283, s, sy, sink, variant, kind, tier: -1, slot: -1, lastZ: NaN });
+  /* Near the road: the kit's own species, as before. */
+  for (const [kind, variant, count, from, to, s0] of [
+    ["cypress", 3, 88, 7, 42, 1.15],
+    ["liveoak", 2, 88, 9, 62, 1.05],
+    ["fir", 0, 80, 20, 95, 1],
+    ["madrone", 2, 60, 8, 52, 1],
+    ["redwood", 1, 64, 34, 105, 1],
+  ] as [TreeKind, number, number, number, number, number][]) {
+    for (let i = 0, n = Math.max(2, Math.round(count * k)); i < n; i++)
+      addTree(from + rand() ** 1.3 * (to - from), kind, variant, s0 * (0.75 + rand() * 0.5), 0.9 + rand() * 0.25, 0.1);
+  }
+  /* The forest that climbs the hills: four pictures, each tree swaps to the full kit as the camera nears. */
+  for (let v = 0; v < 4; v++) {
+    const [lo, hi] = spans[v];
+    for (let i = 0, n = Math.round(1000 * k); i < n; i++) addTree(100 + rand() ** 1.15 * 420, cardKind[v], v, lo + rand() * (hi - lo), 1, 0.28);
+  }
+  const NEAR_D = 58;
+  const MID_D = 165;
+  const m4 = new T.Matrix4();
+  const q4 = new T.Quaternion();
+  const e4 = new T.Euler();
+  const p4 = new T.Vector3();
+  const s4 = new T.Vector3();
+  const c4 = new T.Color();
+  const bucketOf = (t: Tree, tier: number) => (tier === 0 ? nearBuckets[t.kind] : tier === 1 ? midBuckets[t.variant] : farBuckets[t.variant]);
+  const release = (t: Tree, tier: number) => {
+    if (t.slot < 0) return;
+    const b = bucketOf(t, tier);
+    for (const mesh of b.meshes) {
+      mesh.setMatrixAt(t.slot, ZERO);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    b.free.push(t.slot);
+    t.slot = -1;
+  };
+  const acquire = (t: Tree, tier: number): boolean => {
+    const b = bucketOf(t, tier);
+    const slot = b.free.pop();
+    if (slot === undefined) return false;
+    t.slot = slot;
+    if (b.tints) {
+      const tint = b.tints[(slot * 7 + t.variant + Math.floor(t.z0)) % b.tints.length];
+      for (const mesh of b.meshes) {
+        c4.copy(tint);
+        mesh.setColorAt(slot, c4);
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    }
+    return true;
+  };
+  const writeTree = (t: Tree, z: number) => {
+    if (t.slot < 0) return;
+    p4.set(t.x, landHeight(t.out, z) - t.sink * t.s, z);
+    q4.setFromEuler(e4.set(0, t.yaw, 0));
+    if (t.tier === 0) s4.set(t.s, t.s * t.sy, t.s);
+    else s4.setScalar(t.s);
+    m4.compose(p4, q4, s4);
+    for (const mesh of bucketOf(t, t.tier).meshes) {
+      mesh.setMatrixAt(t.slot, m4);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    t.lastZ = z;
+  };
+  /** Pick each tree's nearest repeating copy and its level of detail for where the camera is now. */
+  const stepTrees = (camX: number, camZ: number) => {
+    for (const t of trees) {
+      const z = t.z0 - Math.round((t.z0 - camZ) / TILE) * TILE;
+      const dx = t.x - camX;
+      const dz = z - camZ;
+      const d2 = dx * dx + dz * dz;
+      let want = d2 < NEAR_D * NEAR_D ? 0 : d2 < MID_D * MID_D ? 1 : 2;
+      if (want !== t.tier) {
+        if (t.slot >= 0) release(t, t.tier);
+        /* If the closer detail has no free place, step one level coarser. */
+        let got = acquire(t, want);
+        while (!got && want < 2) {
+          want++;
+          got = acquire(t, want);
+        }
+        t.tier = got ? want : -1;
+        t.lastZ = NaN;
+      }
+      if (t.lastZ !== z) writeTree(t, z);
+    }
+  };
   plant([[own(boulderGeometry(T)), own(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))]], Math.round(42 * k), () => spot(3, 60, 1.4), (out) => [0.4 + rand() ** 2 * 2.2 + out * 0.01, 0.9], [0xa39078, 0x8c7a66, 0xb29a7c], 0.3);
   /* Grass along both shoulders. */
   const blade: number[] = [];
@@ -439,8 +538,9 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     kit,
     brush,
     heightAt,
-    /** Keep one piece behind the rider and at least 900 m ahead covered. */
-    step(z: number) {
+    /** Keep one piece behind the rider and at least 900 m ahead covered, and the trees at the right detail. */
+    step(z: number, camX = 0) {
+      stepTrees(camX, z);
       const at = Math.floor(-z / long);
       if (at === from) return;
       from = at;
@@ -454,6 +554,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
     },
     dispose() {
       for (const l of laid) root.remove(l.g);
+      root.remove(treeGroup);
       for (const x of owned) x.dispose();
     },
   };
