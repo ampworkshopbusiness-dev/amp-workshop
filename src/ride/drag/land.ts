@@ -33,13 +33,13 @@ function treePicture(T: Three, kind: number): THREE.CanvasTexture {
       const red = kind === 1;
       const top = red ? 16 : 10;
       const row0 = red ? 26 : 22;
-      const row1 = red ? 150 : 182;
-      const trunkTop = red ? 142 : 124;
-      const rows = 16;
+      const row1 = red ? 176 : 204;
+      const trunkTop = red ? 166 : 140;
+      const rows = 24;
       for (let i = 0; i < rows; i++) {
         const t = i / (rows - 1);
         const y = row0 + t * (row1 - row0);
-        const half = red ? 5 + t * 32 : 7 + t * 52;
+        const half = red ? 8 + t * 40 : 10 + t * 60;
         for (const side of [-1, 1]) {
           const len = half * (0.75 + r() * 0.4);
           const droop = 4 + t * 6;
@@ -86,12 +86,12 @@ function treePicture(T: Three, kind: number): THREE.CanvasTexture {
       g.moveTo(60, 154);
       g.quadraticCurveTo(88, 132, 104, 118);
       g.stroke();
-      for (let i = 0; i < 74; i++) {
+      for (let i = 0; i < 150; i++) {
         const a = r() * 6.283;
-        const d = Math.sqrt(r()) * 52;
-        const x = 64 + Math.cos(a) * d * 1.08;
-        const y = 96 + Math.sin(a) * d * 0.86;
-        blotch(g, x, y, 10 + r() * 10, 96 + r() * 20, 16 + (i / 74) * 15 + (y < 90 ? 6 : 0) + r() * 5);
+        const d = Math.sqrt(r()) * 60;
+        const x = 64 + Math.cos(a) * d * 1.06;
+        const y = 92 + Math.sin(a) * d * 0.88;
+        blotch(g, x, y, 13 + r() * 12, 96 + r() * 20, 15 + (i / 150) * 17 + (y < 86 ? 6 : 0) + r() * 5);
       }
     } else {
       /* Monterey cypress: flat layers of foliage swept to one side by the sea wind. */
@@ -109,12 +109,12 @@ function treePicture(T: Three, kind: number): THREE.CanvasTexture {
         g.quadraticCurveTo((58 + x) / 2, 138, x, y);
         g.stroke();
       }
-      for (let i = 0; i < 68; i++) {
+      for (let i = 0; i < 135; i++) {
         const a = r() * 6.283;
         const d = Math.sqrt(r());
-        const x = 54 + Math.cos(a) * d * 56 - d * 8;
-        const y = 90 + Math.sin(a) * d * 30 + r() * 8;
-        blotch(g, x, y, 9 + r() * 10, 84 + r() * 16, 16 + (i / 68) * 13 + r() * 5);
+        const x = 54 + Math.cos(a) * d * 58 - d * 8;
+        const y = 88 + Math.sin(a) * d * 34 + r() * 8;
+        blotch(g, x, y, 12 + r() * 12, 84 + r() * 16, 15 + (i / 135) * 15 + r() * 5);
       }
     }
   }
@@ -387,7 +387,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
      triangles) when far. Each tree always uses its nearest copy along the repeating tile, and
      moves between the three detail sets as the camera rides nearer or farther. */
   const widths = [0.5, 0.42, 1.0, 0.95];
-  const spans: [number, number][] = [[15, 25], [20, 32], [9, 15], [8, 14]];
+  const spans: [number, number][] = [[21, 33], [28, 42], [12, 19], [11, 18]];
   const farCards = widths.map((w) => own(cardTree(T, 4, w)));
   const midCards = widths.map((w) => own(cardTree(T, 6, w)));
   const cardMats = [0, 1, 2, 3].map((i) => own(new T.MeshLambertMaterial({ map: own(treePicture(T, i)), alphaTest: 0.42, side: T.DoubleSide })));

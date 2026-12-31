@@ -236,22 +236,23 @@ function broadleaf(T: Three, seed: number, o: { trunk: number; crown: V3; radius
   wood.limb([0, -0.25, 0], [0, 0.14, 0], 0.38, 0.255, 12, bark, 1);
   wood.limb([0, 0.14, 0], knee, 0.255, 0.185, 12, bark, 1, 0.26);
   wood.limb(knee, bend, 0.185, 0.14, 12, bark, 1, 0.26 + (o.trunk * 0.3) / BARK_M);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + r();
-    const from = add([0, 0, 0], bend, 0.78 + r() * 0.22);
+  /* A full spread of boughs, so the crown has a real frame under its leaves. */
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + r();
+    const from = add([0, 0, 0], bend, 0.72 + r() * 0.26);
     const to: V3 = [
-      o.crown[0] + Math.cos(a) * o.radius[0] * 0.62,
-      o.crown[1] + (r() - 0.35) * o.radius[1] * 0.9,
-      o.crown[2] + Math.sin(a) * o.radius[2] * 0.62,
+      o.crown[0] + Math.cos(a) * o.radius[0] * (0.62 + r() * 0.2),
+      o.crown[1] + (r() - 0.35) * o.radius[1] * 0.95,
+      o.crown[2] + Math.sin(a) * o.radius[2] * (0.62 + r() * 0.2),
     ];
-    wood.limb(from, to, 0.1, 0.03, 6, bark, 1);
+    wood.limb(from, to, 0.135, 0.035, 6, bark, 1);
   }
   for (let i = 0; i < o.cards; i++) {
     /* Even spread over a lumpy ball, denser on the outside, like a real crown. */
     const y = 1 - ((i + 0.5) / o.cards) * 1.82;
     const ring = Math.sqrt(Math.max(0, 1 - y * y));
     const a = i * 2.39996 + r() * 0.5;
-    const k = 0.62 + r() * 0.36;
+    const k = 0.4 + r() * 0.58;
     const out = unit([Math.cos(a) * ring, y, Math.sin(a) * ring]);
     const c: V3 = [
       o.crown[0] + out[0] * o.radius[0] * k,
@@ -272,15 +273,15 @@ function pine(T: Three) {
   const r = rng(31);
   const wood = new Mesher();
   const leaf = new Mesher();
-  const H = 9.4;
-  wood.limb([0, -0.25, 0], [0, 0.2, 0], 0.36, 0.23, 12, [0.44, 0.33, 0.25], 1);
-  wood.limb([0, 0.2, 0], [0, H * 0.96, 0], 0.23, 0.03, 12, [0.46, 0.34, 0.26], 1, 0.3);
-  const rows = 13;
+  const H = 13;
+  wood.limb([0, -0.25, 0], [0, 0.2, 0], 0.4, 0.26, 12, [0.44, 0.33, 0.25], 1);
+  wood.limb([0, 0.2, 0], [0, H * 0.96, 0], 0.26, 0.03, 12, [0.46, 0.34, 0.26], 1, 0.3);
+  const rows = 20;
   for (let i = 0; i < rows; i++) {
     const t = i / (rows - 1);
     const y = 1.5 + t * (H - 1.9);
-    const reach = 2.35 * Math.pow(1 - t, 0.85) + 0.35;
-    const n = t > 0.8 ? 4 : 6;
+    const reach = 3.0 * Math.pow(1 - t, 0.85) + 0.35;
+    const n = t > 0.8 ? 6 : 8;
     for (let j = 0; j < n; j++) {
       const a = (j / n) * Math.PI * 2 + i * 1.1 + r() * 0.4;
       const dir: V3 = [Math.cos(a), -0.28 - r() * 0.14, Math.sin(a)];
@@ -310,7 +311,7 @@ function conifer(T: Three, seed: number, o: { tall: number; from: number; reach:
     const t = i / (o.rows - 1);
     const y = o.from + t * (H - o.from - 0.5);
     const wide = o.reach * (1 - t) ** o.taper + 0.3;
-    const n = t > 0.82 ? 4 : 5 + (i % 2);
+    const n = t > 0.82 ? 6 : 7 + (i % 2);
     for (let j = 0; j < n; j++) {
       /* An old tree has lost some of its limbs, and no two are the same length. */
       if (r() < o.ragged * 0.4 && t < 0.8) continue;
@@ -320,7 +321,7 @@ function conifer(T: Three, seed: number, o: { tall: number; from: number; reach:
       const at = y + (r() - 0.5) * o.ragged;
       const half: V3 = [dir[0] * len * 0.5, dir[1] * len * 0.5, dir[2] * len * 0.5];
       const side: V3 = [-Math.sin(a), 0, Math.cos(a)];
-      const w = len * 0.34;
+      const w = len * 0.42;
       leaf.card([half[0], at + half[1], half[2]], [side[0] * w, (r() - 0.5) * 0.35, side[2] * w], half, unit([dir[0], 0.8, dir[2]]), 2, shadeOf(0.5 + t * 0.4 + r() * 0.2, (r() - 0.5) * 0.1));
     }
   }
@@ -445,21 +446,21 @@ export function createTreeKit(T: Three): TreeKit {
   evenLight(leaves);
   sway(leaves);
   const parts: TreeKit["parts"] = {
-    oak: broadleaf(T, 5, { trunk: 2.6, crown: [0, 4.7, 0], radius: [2.7, 2.1, 2.7], cards: 74, size: 0.95, cell: 0 }),
-    elm: broadleaf(T, 12, { trunk: 3.1, crown: [0, 5.7, 0], radius: [1.75, 2.9, 1.75], cards: 66, size: 0.85, cell: 1 }),
+    oak: broadleaf(T, 5, { trunk: 3.4, crown: [0, 6.5, 0], radius: [3.6, 2.8, 3.6], cards: 160, size: 1.15, cell: 0 }),
+    elm: broadleaf(T, 12, { trunk: 4.2, crown: [0, 7.8, 0], radius: [2.4, 3.8, 2.4], cards: 150, size: 1.05, cell: 1 }),
     pine: pine(T),
     palm: palm(T),
-    /* Douglas fir: tall and ragged, with gaps the sky shows through. */
-    fir: conifer(T, 61, { tall: 13.5, from: 2.6, reach: 2.7, rows: 14, trunk: 0.24, ragged: 0.6, droop: 0.34, taper: 0.75, wood: [0.4, 0.33, 0.27] }),
-    /* Coast redwood: a straight red trunk, bare for a third of the way, short boughs. */
-    redwood: conifer(T, 83, { tall: 17, from: 5.2, reach: 2, rows: 15, trunk: 0.4, ragged: 0.4, droop: 0.5, taper: 0.6, wood: [0.5, 0.29, 0.2] }),
+    /* Douglas fir: tall and ragged, with boughs that mostly close the sky out. */
+    fir: conifer(T, 61, { tall: 18, from: 2.8, reach: 3.5, rows: 22, trunk: 0.28, ragged: 0.45, droop: 0.34, taper: 0.75, wood: [0.4, 0.33, 0.27] }),
+    /* Coast redwood: a straight red trunk, bare low down, then a long full crown. */
+    redwood: conifer(T, 83, { tall: 24, from: 6, reach: 2.7, rows: 24, trunk: 0.45, ragged: 0.3, droop: 0.5, taper: 0.6, wood: [0.5, 0.29, 0.2] }),
     /* Monterey cypress: flat layers pushed over by the wind off the sea. */
-    cypress: broadleaf(T, 23, { trunk: 2.9, crown: [-1.5, 4.3, 0.2], radius: [3.3, 1.15, 2.3], cards: 70, size: 0.8, cell: 1 }),
-    /* Madrone: a slim leaning tree with a small open crown. */
-    madrone: broadleaf(T, 37, { trunk: 2.5, crown: [0.7, 4.1, 0.3], radius: [1.8, 1.7, 1.6], cards: 48, size: 0.8, cell: 0 }),
+    cypress: broadleaf(T, 23, { trunk: 3.8, crown: [-1.8, 5.9, 0.3], radius: [4.5, 1.6, 3.1], cards: 160, size: 1.05, cell: 1 }),
+    /* Madrone: a leaning tree with a broad, leafy crown. */
+    madrone: broadleaf(T, 37, { trunk: 3.3, crown: [0.8, 5.4, 0.4], radius: [2.4, 2.3, 2.2], cards: 120, size: 1.0, cell: 0 }),
     /* Coast live oak: low, wide and dense. */
-    liveoak: broadleaf(T, 49, { trunk: 1.5, crown: [0, 3.2, 0], radius: [3.5, 1.9, 3.3], cards: 92, size: 0.95, cell: 1 }),
-    poplar: broadleaf(T, 71, { trunk: 2.2, crown: [0, 6.4, 0], radius: [1.05, 4.1, 1.05], cards: 70, size: 0.7, cell: 0 }),
+    liveoak: broadleaf(T, 49, { trunk: 2.0, crown: [0, 4.3, 0], radius: [4.8, 2.6, 4.5], cards: 190, size: 1.15, cell: 1 }),
+    poplar: broadleaf(T, 71, { trunk: 3.0, crown: [0, 8.6, 0], radius: [1.5, 5.2, 1.5], cards: 150, size: 0.9, cell: 0 }),
   };
   return {
     bark,
