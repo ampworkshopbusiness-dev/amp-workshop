@@ -1,9 +1,166 @@
 import type * as THREE from "three";
-import { boulderGeometry, pineGeometry } from "../ranges";
+import { boulderGeometry } from "../ranges";
 import { landscape, solid } from "../terrain";
 import { bush, createTreeKit, type TreeKind } from "../trees";
 
 type Three = typeof import("three");
+
+/** A soft round leaf blotch for the flat tree pictures. */
+const blotch = (g: CanvasRenderingContext2D, x: number, y: number, r: number, hue: number, lum: number) => {
+  g.fillStyle = `hsl(${hue} 34% ${lum}%)`;
+  g.beginPath();
+  g.arc(x, y, r, 0, 6.283);
+  g.fill();
+};
+
+/**
+ * Four flat pictures of whole trees, drawn once: fir, redwood, coast live oak and Monterey cypress.
+ * The far forest stands on these picture cards instead of solid cones.
+ */
+function treePicture(T: Three, kind: number): THREE.CanvasTexture {
+  const W = 128;
+  const H = 256;
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext("2d");
+  let s = 101 + kind * 37;
+  const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  if (g) {
+    g.clearRect(0, 0, W, H);
+    if (kind < 2) {
+      /* Conifers: a coast fir (0) and a taller redwood (1), each with ragged drooping boughs. */
+      const red = kind === 1;
+      const top = red ? 16 : 10;
+      const row0 = red ? 26 : 22;
+      const row1 = red ? 150 : 182;
+      const trunkTop = red ? 142 : 124;
+      const rows = 16;
+      for (let i = 0; i < rows; i++) {
+        const t = i / (rows - 1);
+        const y = row0 + t * (row1 - row0);
+        const half = red ? 5 + t * 32 : 7 + t * 52;
+        for (const side of [-1, 1]) {
+          const len = half * (0.75 + r() * 0.4);
+          const droop = 4 + t * 6;
+          g.fillStyle = `hsl(${red ? 142 : 132} ${red ? 26 : 30}% ${15 + t * 13 + r() * 6}%)`;
+          g.beginPath();
+          g.moveTo(64, y - 4);
+          g.lineTo(64 + side * len, y + droop);
+          g.lineTo(64 + side * len * 0.82, y + droop + 5 + t * 4);
+          g.lineTo(64 + side * len * 0.35, y + droop * 0.55 + 4);
+          g.lineTo(64, y + 4);
+          g.closePath();
+          g.fill();
+        }
+      }
+      blotch(g, 64, row0 + 2, red ? 7 : 9, red ? 142 : 132, 22);
+      /* The trunk in front of the lower boughs, flaring at the foot. */
+      g.fillStyle = red ? "#834a32" : "#503c2c";
+      g.beginPath();
+      g.moveTo(56, H - 2);
+      g.lineTo(61, trunkTop);
+      g.lineTo(67, trunkTop);
+      g.lineTo(72, H - 2);
+      g.closePath();
+      g.fill();
+      if (red) {
+        g.fillStyle = "#8a4e35";
+        g.fillRect(62, top, 4, row1 - top - 20);
+      }
+    } else if (kind === 2) {
+      /* Coast live oak: a wide, dense, rounded crown on a thick forked trunk. */
+      g.strokeStyle = "#5d4734";
+      g.lineCap = "round";
+      g.lineWidth = 10;
+      g.beginPath();
+      g.moveTo(64, H - 2);
+      g.quadraticCurveTo(60, 196, 58, 148);
+      g.stroke();
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(58, 162);
+      g.quadraticCurveTo(38, 138, 26, 122);
+      g.stroke();
+      g.beginPath();
+      g.moveTo(60, 154);
+      g.quadraticCurveTo(88, 132, 104, 118);
+      g.stroke();
+      for (let i = 0; i < 74; i++) {
+        const a = r() * 6.283;
+        const d = Math.sqrt(r()) * 52;
+        const x = 64 + Math.cos(a) * d * 1.08;
+        const y = 96 + Math.sin(a) * d * 0.86;
+        blotch(g, x, y, 10 + r() * 10, 96 + r() * 20, 16 + (i / 74) * 15 + (y < 90 ? 6 : 0) + r() * 5);
+      }
+    } else {
+      /* Monterey cypress: flat layers of foliage swept to one side by the sea wind. */
+      g.strokeStyle = "#594636";
+      g.lineCap = "round";
+      g.lineWidth = 9;
+      g.beginPath();
+      g.moveTo(74, H - 2);
+      g.quadraticCurveTo(64, 190, 58, 138);
+      g.stroke();
+      g.lineWidth = 5;
+      for (const [x, y] of [[26, 118], [92, 110], [52, 96]] as const) {
+        g.beginPath();
+        g.moveTo(58, 148);
+        g.quadraticCurveTo((58 + x) / 2, 138, x, y);
+        g.stroke();
+      }
+      for (let i = 0; i < 68; i++) {
+        const a = r() * 6.283;
+        const d = Math.sqrt(r());
+        const x = 54 + Math.cos(a) * d * 56 - d * 8;
+        const y = 90 + Math.sin(a) * d * 30 + r() * 8;
+        blotch(g, x, y, 9 + r() * 10, 84 + r() * 16, 16 + (i / 68) * 13 + r() * 5);
+      }
+    }
+  }
+  const tex = new T.CanvasTexture(cv);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * A tree made of flat picture cards that cross on the trunk axis, each card a pentagon of three
+ * triangles (body plus a tapered tip). Four cards give twelve triangles.
+ */
+function cardTree(T: Three, cards: number, width: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const hw = width / 2;
+  for (let i = 0; i < cards; i++) {
+    const a = (i / cards) * Math.PI;
+    const [rx, rz] = [Math.cos(a), Math.sin(a)];
+    const b = pos.length / 3;
+    const pts: [number, number, number, number][] = [
+      [-hw, 0, 0, 0],
+      [hw, 0, 1, 0],
+      [hw, 0.86, 1, 0.86],
+      [-hw, 0.86, 0, 0.86],
+      [0, 1, 0.5, 1],
+    ];
+    for (const [x, y, u, v] of pts) {
+      pos.push(rx * x, y, rz * x);
+      /* Sky-facing normals, so every card takes the same soft light from above. */
+      nor.push(0, 1, 0);
+      uv.push(u, v);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3, b + 3, b + 2, b + 4);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
+  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
 
 /** The hillside repeats after this many metres, longer than the fog lets anyone see. */
 export const TILE = 1200;
@@ -93,7 +250,7 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   const { edge, small, rand } = o;
   const owned: { dispose(): void }[] = [];
   const own = <X extends { dispose(): void }>(x: X): X => (owned.push(x), x);
-  const cols = [0, 1.4, 2.6, 4, 6, 8.5, 11.5, 15, 19, 24, 30, 37, 45, 54, 65, 78, 93, 111, 132, 157, 186, 220, 262];
+  const cols = [0, 1.4, 2.6, 4, 6, 8.5, 11.5, 15, 19, 24, 30, 37, 45, 54, 65, 78, 93, 111, 132, 157, 186, 220, 262, 300, 345, 395, 455, 520, 600];
   const drops = small ? [0, 0.8, 1.7, 2.6, 3.6, 4.6, 5.6, 6.8, 8, 9.4, 11, 12.6, 14.4, 16.4, 18.6, 21, 24, 27, 30, 34] : [0, 0.8, 1.7, 2.6, 3.6, 4.6, 5.6, 6.8, 8, 9.4, 11, 12.6, 14.4, 16.4, 18.6, 21, 22.6, 24.5, 26.5, 28.5, 31, 34, 37, 45, 54, 65, 78, 93, 111, 132, 157, 186, 220, 262];
   const step = small ? 10 : 4;
   /** A tile is laid in pieces short enough for the camera to skip the ones behind it. */
@@ -227,12 +384,35 @@ export function createLand(T: Three, root: THREE.Object3D, o: { edge: number; sm
   plant([[lump, lumpMat]], Math.round(620 * k), () => spot(52, 255), () => [1.4 + rand() * 2.6, 0.6 + rand() * 0.3], [0x3c5029, 0x4d6433, 0x6d7440, 0x33482a, 0x837d45], 0.2);
   const tree = (kind: TreeKind, count: number, from: number, to: number, s: number) =>
     plant([[kit.parts[kind].bark, kit.bark], [kit.parts[kind].leaves, kit.leaves]], Math.max(1, Math.round(count * k)), () => spot(from, to, 1.3), () => [s * (0.75 + rand() * 0.5), 0.9 + rand() * 0.25], [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4], 0.1, true);
-  tree("cypress", 5, 7, 40, 1.15);
-  tree("liveoak", 5, 9, 60, 1.05);
-  tree("fir", 4, 20, 90, 1);
-  tree("madrone", 3, 8, 50, 1);
-  tree("redwood", 3, 34, 100, 1);
-  plant([[own(pineGeometry(T)), own(new T.MeshLambertMaterial({ vertexColors: true }))]], Math.round(46 * k), () => spot(90, 250), () => [9 + rand() * 9, 1], [0x33502f, 0x3e5a35, 0x2c4429], 0.05);
+  tree("cypress", 22, 7, 42, 1.15);
+  tree("liveoak", 22, 9, 62, 1.05);
+  tree("fir", 20, 20, 95, 1);
+  tree("madrone", 15, 8, 52, 1);
+  tree("redwood", 16, 34, 105, 1);
+  /* ---- the forest on the hills: thousands of trees reaching back up the slopes.
+     The full kit trees stand nearest. Behind them are trees of six flat picture cards, and farthest
+     of all trees of four flat picture cards: twelve triangles each, four tree pictures in all. */
+  const widths = [0.5, 0.42, 1.0, 0.95];
+  const spans: [number, number][] = [[15, 25], [20, 32], [9, 15], [8, 14]];
+  const farCards = widths.map((w) => own(cardTree(T, 4, w)));
+  const midCards = widths.map((w) => own(cardTree(T, 6, w)));
+  const cardMats = [0, 1, 2, 3].map((i) => own(new T.MeshLambertMaterial({ map: own(treePicture(T, i)), alphaTest: 0.42, side: T.DoubleSide })));
+  const cardTints = [0xdbe6bd, 0xc8d8ae, 0xe6dcae, 0xbdd0a0, 0xd2e0c0];
+  const woods = (cards: THREE.BufferGeometry[], count: number, from: number, to: number) => {
+    const n = Math.max(1, Math.round(count * k));
+    cards.forEach((geo, i) => {
+      const [lo, hi] = spans[i];
+      const where = () => {
+        const out = from + rand() ** 1.2 * (to - from);
+        return { out, z: -rand() * long };
+      };
+      plant([[geo, cardMats[i]]], n, where, () => [lo + rand() * (hi - lo), 1], cardTints, 0.28);
+    });
+  };
+  /* Mid distance: six cards, a little more body. */
+  woods(midCards, 80, 115, 265);
+  /* Far distance: four cards and twelve triangles, well over two thousand along the road. */
+  woods(farCards, 170, 230, 520);
   plant([[own(boulderGeometry(T)), own(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))]], Math.round(42 * k), () => spot(3, 60, 1.4), (out) => [0.4 + rand() ** 2 * 2.2 + out * 0.01, 0.9], [0xa39078, 0x8c7a66, 0xb29a7c], 0.3);
   /* Grass along both shoulders. */
   const blade: number[] = [];
