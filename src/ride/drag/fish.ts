@@ -198,6 +198,24 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
     };
   });
 
+  /* ---- bubbles: streams rising from the sea bed in the shallows and out in the deeper water */
+  const bubbleGeo = own(new T.IcosahedronGeometry(1, 0));
+  const bubbleMat = own(new T.MeshBasicMaterial({ color: 0xcdeffb, transparent: true, opacity: 0.55, depthWrite: false }));
+  const BUBBLES = o.small ? 130 : 280;
+  const bubbleMesh = own(new T.InstancedMesh(bubbleGeo, bubbleMat, BUBBLES));
+  bubbleMesh.frustumCulled = false;
+  bubbleMesh.userData.noShade = true;
+  bubbleMesh.renderOrder = 2;
+  root.add(bubbleMesh);
+  const VENTS = o.small ? 26 : 54;
+  const vents = Array.from({ length: VENTS }, (_, i) => ({
+    x: o.shoreX + 3 + rand() ** 1.4 * 115 + (i % 5 === 0 ? 85 : 0),
+    z: o.fromZ + (o.toZ - o.fromZ) * ((i + rand()) / VENTS),
+    d: 1.2 + rand() * 2.2,
+    sp: 0.35 + rand() * 0.45,
+    ph: rand(),
+  }));
+
   const m = new T.Matrix4();
   const p = new T.Vector3();
   const q = new T.Quaternion();
@@ -287,6 +305,26 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
       });
       dolfMesh.instanceMatrix.needsUpdate = true;
 
+      /* ---- bubbles: rising streams, and a swirl around the camera while the view is under water */
+      const nearB = under ? 60 : 0;
+      for (let b = 0; b < BUBBLES; b++) {
+        if (b < nearB) {
+          const a = b * 2.39996 + now * 0.22;
+          const r = 0.7 + (b % 5) * 0.6;
+          const t = ((((now * (0.35 + (b % 4) * 0.08) + b * 0.37) % 1) + 1) % 1);
+          const y = Math.min(o.sea - 0.08, camY - 1.3 + t * 2.5);
+          put(bubbleMesh, b, camX + Math.cos(a) * r, y, camZ + Math.sin(a) * r, 0, 0, 0, (0.045 + (b % 4) * 0.014) * (0.7 + 0.5 * t));
+          continue;
+        }
+        const v = vents[b % VENTS];
+        const k = Math.floor(b / VENTS);
+        const t = ((((now * v.sp + v.ph + k * 0.29) % 1) + 1) % 1);
+        const x = v.x + Math.sin(now * 0.8 + b * 1.7) * 0.14;
+        const z = v.z + Math.cos(now * 0.6 + b * 0.9) * 0.14;
+        put(bubbleMesh, b, x, o.sea - v.d + t * (v.d - 0.12), z, 0, 0, 0, (0.05 + (b % 5) * 0.016) * (0.75 + 0.45 * t));
+      }
+      bubbleMesh.instanceMatrix.needsUpdate = true;
+
       /* ---- whales */
       for (const w of whales) {
         const t = ((((now + w.phase) % w.period) + w.period) % w.period) / w.period;
@@ -332,7 +370,7 @@ export function createFish(T: Three, root: THREE.Object3D, o: { sea: number; sho
         root.remove(w.g, w.spout);
         w.mat.dispose();
       }
-      root.remove(fishMesh, dolfMesh);
+      root.remove(fishMesh, dolfMesh, bubbleMesh);
       for (const x of owned) x.dispose();
     },
   };
