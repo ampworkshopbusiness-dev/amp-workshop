@@ -816,6 +816,8 @@ function Ride({
   const veilRef = useRef<HTMLDivElement | null>(null);
   /** The blue under-water tint over the view; on while the camera is below the sea. */
   const waterRef = useRef<HTMLDivElement | null>(null);
+  /** Water and mud thrown onto the first-person view: it sticks to the screen and dries away. */
+  const splatRef = useRef<HTMLCanvasElement | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [guide, setGuide] = useState<GuideStep | null>(null);
   const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
@@ -1602,6 +1604,8 @@ function Ride({
         p.max = 0.65 + Math.random() * 0.45;
         p.size = 0.22 + Math.random() * 0.14;
         p.mesh.scale.setScalar(p.size);
+        /* In first person the spray lands on the view: water beads, or mud and sand. */
+        if (cameraRef.current === "first" && ground !== "road") addSplat(ground, ground === "water" ? 1 : Math.random() < 0.55 ? 1 : 0);
       };
       const stepPuffs = (dt: number) => {
         for (const p of puffs) {
@@ -1616,6 +1620,118 @@ function Ride({
           p.vel.multiplyScalar(Math.max(0, 1 - dt * 1.6));
           p.mesh.scale.setScalar(p.size * (1 + k * 3.4));
           p.mesh.quaternion.copy(camera.quaternion);
+        }
+      };
+      /* ---- first-person lens splatter. Drops and mud blobs land on the screen and stay for some
+         seconds before they dry away, so a splash through the sea or the dirt leaves its mark. */
+      const splats: { x: number; y: number; r: number; kind: "water" | "mud" | "sand"; life: number; max: number; seed: number; run: number }[] = [];
+      const SPLAT_MAX = 170;
+      const addSplat = (ground: string, n = 1) => {
+        if (!splatRef.current || prefersStill()) return;
+        const kind = ground === "water" ? "water" : ground === "dirt" ? (Math.random() < 0.5 ? "mud" : "sand") : ground === "grass" ? "mud" : null;
+        if (!kind || n <= 0) return;
+        for (let i = 0; i < n; i++) {
+          if (splats.length >= SPLAT_MAX) splats.shift();
+          splats.push({
+            /* Mostly on the lower half and the corners, where the wheels throw it from. */
+            x: Math.random(),
+            y: Math.random() ** 0.7 * 0.96,
+            r: kind === "water" ? 6 + Math.random() * 17 : 5 + Math.random() * 13,
+            kind,
+            life: 0,
+            max: kind === "water" ? 5 + Math.random() * 5 : 8 + Math.random() * 6,
+            seed: Math.random() * 6.283,
+            run: kind === "water" ? 0.006 + Math.random() * 0.012 : Math.random() * 0.002,
+          });
+        }
+      };
+      /** Redraws the lens once a frame while splats are on it. */
+      const paintSplats = (dt: number) => {
+        const cv = splatRef.current;
+        const g2 = cv?.getContext("2d");
+        if (!cv || !g2) return;
+        const show = cameraRef.current === "first" && !prefersStill();
+        if (!show || !splats.length) {
+          if (cv.dataset.on !== "0") {
+            splats.length = 0;
+            g2.clearRect(0, 0, cv.width, cv.height);
+            cv.dataset.on = "0";
+          }
+          return;
+        }
+        cv.dataset.on = "1";
+        const w = cv.width;
+        const h = cv.height;
+        if (w < 2 || h < 2) return;
+        g2.clearRect(0, 0, w, h);
+        const step = Number.isFinite(dt) ? Math.min(0.1, dt) : 0;
+        const unit = Math.min(w, h) / 900;
+        for (let i = splats.length - 1; i >= 0; i--) {
+          const p0 = splats[i];
+          p0.life += step;
+          if (p0.life >= p0.max) {
+            splats.splice(i, 1);
+            continue;
+          }
+          p0.y += p0.run * step;
+          const age = p0.life / p0.max;
+          /* It holds full strength for most of its life, then dries. */
+          const fade = age < 0.72 ? 1 : 1 - (age - 0.72) / 0.28;
+          const r = Math.max(1.5, p0.r * unit) * (p0.kind === "water" ? 1 - 0.22 * age : 1 - 0.08 * age);
+          const cx = p0.x * w;
+          const cy = p0.y * h;
+          g2.save();
+          g2.globalAlpha = fade;
+          if (p0.kind === "water") {
+            /* A clear bead of water: bright rim, soft middle, and a little drip below it. */
+            const bead = g2.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+            bead.addColorStop(0, "rgba(255,255,255,0.5)");
+            bead.addColorStop(0.55, "rgba(205,235,248,0.34)");
+            bead.addColorStop(0.86, "rgba(170,220,240,0.64)");
+            bead.addColorStop(1, "rgba(210,240,250,0)");
+            g2.fillStyle = bead;
+            g2.beginPath();
+            g2.arc(cx, cy, r, 0, 6.283);
+            g2.fill();
+            g2.fillStyle = "rgba(255,255,255,0.78)";
+            g2.beginPath();
+            g2.arc(cx - r * 0.32, cy - r * 0.34, r * 0.2, 0, 6.283);
+            g2.fill();
+            if (p0.r > 12) {
+              g2.strokeStyle = "rgba(205,235,248,0.32)";
+              g2.lineWidth = Math.max(1, r * 0.2);
+              g2.lineCap = "round";
+              g2.beginPath();
+              g2.moveTo(cx, cy + r * 0.6);
+              g2.lineTo(cx + Math.sin(p0.seed) * r * 0.3, cy + r * 0.6 + r * (0.9 + age * 2.2));
+              g2.stroke();
+            }
+          } else {
+            /* Mud or sand: an uneven blob with loose drops thrown round it. */
+            const cols = p0.kind === "sand" ? ["#d6bd8f", "#bfa172", "#a88a5d"] : ["#8a6a44", "#6f5233", "#5b4329"];
+            g2.fillStyle = cols[Math.floor(p0.seed * 10) % 3];
+            g2.beginPath();
+            const rays = 9;
+            for (let j = 0; j <= rays; j++) {
+              const a = (j / rays) * 6.283;
+              const rr = r * (0.62 + 0.5 * Math.abs(Math.sin(a * 2 + p0.seed)) + (j % 3 === 0 ? 0.45 : 0));
+              const px = cx + Math.cos(a) * rr;
+              const py = cy + Math.sin(a) * rr * 0.85;
+              if (j) g2.lineTo(px, py);
+              else g2.moveTo(px, py);
+            }
+            g2.closePath();
+            g2.fill();
+            g2.globalAlpha = fade * 0.85;
+            for (let j = 0; j < 4; j++) {
+              const a = p0.seed + j * 1.7;
+              const d = r * (1.2 + j * 0.22);
+              g2.beginPath();
+              g2.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, Math.max(1, r * (0.14 + (j % 2) * 0.08)), 0, 6.283);
+              g2.fill();
+            }
+          }
+          g2.restore();
         }
       };
             let safe = { x: world.spawn.x, z: world.spawn.z, yaw: world.spawn.yaw };
@@ -1762,6 +1878,7 @@ function Ride({
         if (unseen) return;
         wetCheck();
         const at = performance.now();
+        paintSplats((at - drawnAt) / 1000);
         const { x, y, z } = bikeRoot.position;
         lampShadows.step(x, y, z, Math.min(0.1, (at - drawnAt) / 1000));
         sunlight.step(x, y, z, camera, Math.min(0.1, (at - drawnAt) / 1000));
@@ -1977,6 +2094,11 @@ function Ride({
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
+        const sc = splatRef.current;
+        if (sc) {
+          sc.width = Math.max(2, w);
+          sc.height = Math.max(2, h);
+        }
       };
       window.addEventListener("resize", onResize);
       /* Opened straight from a link, the page can still be settling when the size is first read.
@@ -3732,6 +3854,7 @@ function Ride({
             const power = 0.55 + Math.min(0.55, bikeBody.vel.length() * 0.03);
             world.splash?.(bikeBody.pos.x, bikeBody.pos.z, power);
             audio.splash(power);
+            addSplat("water", 36);
             damage.burst(chest.set(bikeBody.pos.x, surfaceY + 0.4, bikeBody.pos.z), heading.set(0, 1, 0), surfaceY - 1, [0xf2fbff, 0xbfe6ff, 0x8fd4e6], 34, 3.4 + Math.min(3.5, bikeBody.vel.length() * 0.14));
           }
           if (inSea && bikeBody.vel.length() > 2 && sunk) spawnPuff(bikeBody.pos.x, bikeBody.pos.y, bikeBody.pos.z, crashFw.x, crashFw.z, "water");
@@ -4372,6 +4495,7 @@ function Ride({
               wading = true;
               world.splash?.(probeX, probeZ, 0.4);
               audio.splash(0.3);
+              addSplat("water", 18);
             }
             const atSurface = vert.y <= seaTop + 0.35;
             if (!easy && invuln <= 0 && atSurface && depth > 1.45) {
@@ -4385,6 +4509,7 @@ function Ride({
                   world.splash?.(probeX, probeZ, 0.5 + 0.4 * hit);
                   audio.splash(0.45);
                   damage.burst(chest.set(probeX, seaTop + 0.2, probeZ), heading.set(fx * 0.6, 0.7, fz * 0.6), seaTop - 0.5, [0xf2fbff, 0xbfe6ff, 0x9fd0de], 20, 2.4 + Math.min(2.5, speed * 0.06));
+                  addSplat("water", 26);
                 }
                 planing = true;
                 /* Held on the surface, nose a little up, skimming with a rooster tail of spray. */
@@ -4403,6 +4528,7 @@ function Ride({
                 const power = 0.55 + Math.min(0.55, s * 0.022);
                 world.splash?.(probeX, probeZ, power);
                 damage.burst(chest.set(probeX, seaTop + 0.35, probeZ), heading.set(0, 1, 0), seaTop - 1, [0xf2fbff, 0xbfe6ff, 0x9fd0de, 0x6fb0c4], 34, 3.4 + Math.min(4, s * 0.22));
+                addSplat("water", 42);
                 testNotes.impact = "water";
                 startCrash(Math.max(2.6, Math.min(s, 30)), input.steer, "water");
                 draw();
@@ -5145,6 +5271,17 @@ function Ride({
           camera.up.set(0, 1, 0);
           camera.lookAt(camTarget);
           if (!still) camera.rotateZ((laid.dir ? tilt.rotation.z : next.leanRad) * 0.4);
+          /* First person sits on the rider's head: knocks, landings and the buzz of the motor shake it harder. */
+          if (!still && effectsRef.current && settingOf(mine, "shake") && (jolt > 0.004 || (vert.grounded && s > 2))) {
+            const kick = jolt * 1.9 + (vert.grounded ? Math.min(0.07, s * 0.002) : 0);
+            camera.position.x += Math.sin(elapsed * 67 + 0.7) * kick * 0.6;
+            camera.position.y += Math.sin(elapsed * 83) * kick * 0.85;
+            camera.position.z += Math.sin(elapsed * 59 + 2.1) * kick * 0.35;
+            camera.rotateX(Math.sin(elapsed * 71 + 1.3) * kick * 0.6);
+            camera.rotateY(Math.sin(elapsed * 89) * kick * 0.42);
+            camera.rotateZ(Math.sin(elapsed * 63 + 0.4) * kick * 0.65);
+          }
+          jolt *= Math.exp(-real * 7);
           camInit = false;
         } else {
           /* Third person: wheel zoom and right-drag orbit around the bike. */
@@ -6735,6 +6872,7 @@ function Ride({
           )}
 
           <div className="ride-veil" ref={veilRef} aria-hidden="true" />
+          <canvas className="ride-splat" ref={splatRef} aria-hidden="true" />
           <div className="ride-water" ref={waterRef} data-on="0" aria-hidden="true" />
           {guide && !crash && (
             <div className="ride-guide" role="status" key={guide}>
