@@ -145,6 +145,16 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
   let ambLfo: OscillatorNode | null = null;
   let ambLfoGain: GainNode | null = null;
 
+  /* The sound of being under water: a deep rolling bed with rising bubbles, heard only below the surface.
+     It runs round the muffle filter and straight to the speakers, behind the master's volume and mute. */
+  let waterSrc: AudioBufferSourceNode | null = null;
+  let waterFilter: BiquadFilterNode | null = null;
+  let waterSwell: BiquadFilterNode | null = null;
+  let waterOut: GainNode | null = null;
+  let waterLfo: OscillatorNode | null = null;
+  let waterLfoGain: GainNode | null = null;
+  let bubbleAt = 0;
+
   let city: CityAudio | null = null;
   let bike: BikeSounds | null = null;
   let mix = { motor: 1, music: 1, ambience: 1, wind: 1 };
@@ -187,11 +197,52 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     } catch {
       master.gain.value = target;
     }
+    applyWater();
     if (target === 0) {
       if (ctx.state === "running") void ctx.suspend().catch(() => {});
     } else if (ctx.state === "suspended") {
       void ctx.resume().catch(() => {});
     }
+  }
+
+  /** Fades the under-water bed in below the surface and out again above it. */
+  function applyWater(): void {
+    if (!waterOut || !ctx) return;
+    const on = underwater && targetGain() > 0;
+    const target = on ? targetGain() * 1.35 : 0;
+    try {
+      waterOut.gain.setTargetAtTime(target, ctx.currentTime, on ? 0.14 : 0.08);
+    } catch {
+      waterOut.gain.value = target;
+    }
+  }
+
+  /** One bubble: a short sine rising in pitch, heard only under water. */
+  function bubble(): void {
+    if (disposed || !ctx || !waterOut || ctx.state !== "running" || !started || paused || muted || !underwater) return;
+    const c = ctx;
+    const t = c.currentTime + Math.random() * 0.03;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    const from = 170 + Math.random() * 230;
+    const len = 0.09 + Math.random() * 0.09;
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(from * (1.6 + Math.random() * 1.1), t + len);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.08 + Math.random() * 0.07, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.05);
+    osc.connect(g).connect(waterOut);
+    osc.start(t);
+    osc.stop(t + len + 0.08);
+    osc.onended = () => {
+      try {
+        osc.disconnect();
+        g.disconnect();
+      } catch {
+        /* cleaned up */
+      }
+    };
   }
 
   function makeNoise(c: AudioContext): AudioBuffer {
@@ -303,6 +354,34 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       ambLfoGain.connect(ambGain.gain);
       ambLfo.start();
       ambSrc.start();
+
+      /* ---------------- under the water: deep rolling noise with rising bubbles ---------------- */
+      waterSrc = ctx.createBufferSource();
+      waterSrc.buffer = noiseBuffer;
+      waterSrc.loop = true;
+      waterFilter = ctx.createBiquadFilter();
+      waterFilter.type = "lowpass";
+      waterFilter.frequency.value = 560;
+      waterFilter.Q.value = 1.2;
+      waterSwell = ctx.createBiquadFilter();
+      waterSwell.type = "lowpass";
+      waterSwell.frequency.value = 150;
+      waterOut = ctx.createGain();
+      waterOut.gain.value = 0;
+      waterSrc.connect(waterFilter);
+      waterFilter.connect(waterSwell);
+      waterSwell.connect(waterOut);
+      waterOut.connect(ctx.destination);
+      /* A slow swell on the filter, so the water breathes and rolls. */
+      waterLfo = ctx.createOscillator();
+      waterLfo.type = "sine";
+      waterLfo.frequency.value = 0.23;
+      waterLfoGain = ctx.createGain();
+      waterLfoGain.gain.value = 210;
+      waterLfo.connect(waterLfoGain);
+      waterLfoGain.connect(waterFilter.frequency);
+      waterLfo.start();
+      waterSrc.start();
       bike = createBikeSounds(ctx, master, noiseBuffer);
       city = createCityAudio(ctx, master, noiseBuffer, mix.music > 0, genre);
       city.setMusic(mix.music > 0, mix.music);
@@ -358,7 +437,9 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     stop(tireSrc);
     stop(ambSrc);
     stop(ambLfo);
-    for (const n of [motorGain, motorCore, tireFilter, tireGain, ambFilter, ambGain, ambLfoGain, master, muffle]) {
+    stop(waterSrc);
+    stop(waterLfo);
+    for (const n of [motorGain, motorCore, tireFilter, tireGain, ambFilter, ambGain, ambLfoGain, waterFilter, waterSwell, waterOut, waterLfoGain, master, muffle]) {
       try {
         n?.disconnect();
       } catch {
@@ -377,6 +458,12 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
     ambGain = null;
     ambLfo = null;
     ambLfoGain = null;
+    waterSrc = null;
+    waterFilter = null;
+    waterSwell = null;
+    waterOut = null;
+    waterLfo = null;
+    waterLfoGain = null;
     master = null;
     muffle = null;
     noiseBuffer = null;
@@ -687,6 +774,13 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       crowd.hush();
       crowdAt = Infinity;
     }
+    if (underwater && f.dt > 0) {
+      bubbleAt -= f.dt;
+      if (bubbleAt <= 0) {
+        bubbleAt = 0.14 + Math.random() * 0.5;
+        bubble();
+      }
+    }
     if (f.silent) {
       /* Crash tumble: fade the motor, tyres, city bed and skid loop to zero, but do not
          pause the master. Pausing here would drop the master gain within a few ms and
@@ -801,6 +895,13 @@ export function createRideAudio(genre: Genre = "techno"): RideAudio {
       muffle.frequency.setTargetAtTime(on ? MUFFLE_HZ : 20000, ctx.currentTime, 0.06);
     } catch {
       muffle.frequency.value = on ? MUFFLE_HZ : 20000;
+    }
+    applyWater();
+    /* Going under: a couple of bubbles gurgle up at once. */
+    if (on) {
+      bubbleAt = 0;
+      bubble();
+      bubble();
     }
   }
 
