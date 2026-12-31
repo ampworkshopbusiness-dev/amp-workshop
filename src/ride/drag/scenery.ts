@@ -1,4 +1,5 @@
 import type * as THREE from "three";
+import type { Obstacle } from "../city/layout";
 import { SUN_NIGHT } from "../sunlight";
 import { cliffHeight, cliffTrail, landHeight } from "./land";
 import { HALF_WIDTH, SAND, STRIP_LENGTH } from "./layout";
@@ -23,6 +24,8 @@ export function createScenery(
   const owned: { dispose(): void }[] = [];
   const own = <X extends { dispose(): void }>(x: X): X => (owned.push(x), x);
   const obj = new T.Object3D();
+  /* Moored boats and the lighthouse islands: solid at sea level. */
+  const solids: Obstacle[] = [];
   const scatter = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, place: (i: number) => void, tint?: (i: number) => THREE.Color, to: THREE.Object3D = root) => {
     const m = own(new T.InstancedMesh(own(geo), own(mat), n));
     for (let i = 0; i < n; i++) {
@@ -240,6 +243,8 @@ export function createScenery(
     g.scale.setScalar(3.4);
     g.position.set(E + 165, o.dropTo + 5, z);
     root.add(g);
+    /* The rock is about 72 m across at the waterline. */
+    solids.push({ x: E + 165, z, r: 72, h: o.dropTo + 24, kind: "prop", what: "island" });
   }
 
   /* Boats out past the surf. */
@@ -253,6 +258,13 @@ export function createScenery(
   scatter(sail, new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide }), boats.length, moor, (i) => new T.Color([0xf6f3ea, 0xe2574c, 0x5fd4ff][i % 3]).multiplyScalar(0.8));
   const boatLamp = own(new T.MeshBasicMaterial({ color: 0xffdf9e }));
   const masts = scatter(new T.SphereGeometry(0.4, 6, 4).translate(0, 11.4, 0), boatLamp, boats.length, moor);
+  /* Three circles along each hull make every moored boat solid. */
+  for (const b of boats) {
+    const dx = Math.sin(b.turn);
+    const dz = Math.cos(b.turn);
+    for (const f of [-3.1, 0, 3.1])
+      solids.push({ x: b.x + dx * f * b.k, z: b.z + dz * f * b.k, r: 1.9 * b.k, h: o.dropTo - 2.5 + 0.7 * b.k, kind: "prop", what: "boat" });
+  }
 
   /* ---- big ships far out on the water: container ships, tankers and a ferry, crossing slowly past the coast */
   const SEA_Y = o.dropTo - 3.05;
@@ -385,13 +397,13 @@ export function createScenery(
     /* The white wake trailing behind the stern. */
     const wake = addPart(g, sWakeGeo, sWake, 0, 0.08, len / 2 + len * 0.45, beam * 1.7, 1, len * 1.1);
     wake.renderOrder = 1;
-    return { g, len };
+    return { g, len, beam };
   };
   const shipSpecs: [number, number][] = o.small ? [[0, 540], [2, 660]] : [[0, 455], [1, 545], [0, 665], [2, 420], [1, 780]];
   const ships = shipSpecs.map(([kind, away]) => {
-    const { g, len } = makeShip(kind);
+    const { g, len, beam } = makeShip(kind);
     root.add(g);
-    return { g, len, x: E + away + rand() * 70, off: rand() * 2900, speed: (2.2 + rand() * 2.6) * (rand() < 0.5 ? -1 : 1), phase: rand() * 6.283 };
+    return { g, len, beam, x: E + away + rand() * 70, off: rand() * 2900, speed: (2.2 + rand() * 2.6) * (rand() < 0.5 ? -1 : 1), phase: rand() * 6.283, wz: 0 };
   });
 
   /* ---- the night sky over the water, travelling with the bike */
@@ -469,7 +481,8 @@ export function createScenery(
       /* Big ships cross the far water, their nearest copy staying along the coast with the rider. */
       for (const s of ships) {
         const rel = ((((s.off + now * s.speed) % 2900) + 2900) % 2900) - 1450;
-        s.g.position.set(s.x, SEA_Y + Math.sin(now * 0.5 + s.phase) * 0.22, z + rel);
+        s.wz = z + rel;
+        s.g.position.set(s.x, SEA_Y + Math.sin(now * 0.5 + s.phase) * 0.22, s.wz);
         s.g.rotation.set(Math.sin(now * 0.38 + s.phase) * 0.008, s.speed < 0 ? 0 : Math.PI, Math.sin(now * 0.31 + s.phase * 2) * 0.012);
       }
       if (!night) return;
@@ -479,6 +492,20 @@ export function createScenery(
         const wet = x + m.position.x > E + 45 ? 1 : 0;
         (m.material as THREE.MeshBasicMaterial).opacity = wet * (0.1 + 0.42 * Math.max(0, Math.sin(now * (1.3 + (i % 7) * 0.23) + i * 2.1)));
       });
+    },
+    /* Solid things at sea near (x, z): moored boats, the lighthouse islands and the moving ships. */
+    near(x: number, z: number, r: number, out: Obstacle[] = []): Obstacle[] {
+      for (const s of solids) if (Math.hypot(s.x - x, s.z - z) < r + s.r) out.push(s);
+      for (const s of ships) {
+        const rad = s.beam * 0.5 + 1.2;
+        const half = s.len * 0.5 + 11;
+        if (Math.abs(s.wz - z) > r + half + rad || Math.abs(s.x - x) > r + rad) continue;
+        for (let off = -half; off <= half + 0.01; off += s.beam * 0.72) {
+          const cz = s.wz + off;
+          if (Math.abs(cz - z) < r + rad) out.push({ x: s.x, z: cz, r: rad, h: SEA_Y + 9, kind: "prop", what: "ship" });
+        }
+      }
+      return out;
     },
     dispose() {
       for (const s of ships) root.remove(s.g);

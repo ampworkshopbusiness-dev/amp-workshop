@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import { further } from "../detail";
-import type { FreeWorld } from "../city/layout";
+import type { FreeWorld, Obstacle } from "../city/layout";
 import { createRanges } from "../ranges";
 import { landscape, solid } from "../terrain";
 import { cliffHeight, cliffTrail, createLand, TILE, TRAIL } from "./land";
@@ -33,6 +33,10 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     owned.push(o);
     return o;
   };
+  /* Solid things on the sand and in the shallows: logs, rocks and sea stacks. */
+  const blockers: Obstacle[] = [];
+  /* Bushes that drag at the bike. */
+  const brushes: { x: number; z: number; r: number }[] = [];
   const lambert = (color: number, extra: THREE.MeshLambertMaterialParameters = {}) => own(new T.MeshLambertMaterial({ color, ...extra }));
   let seed = 9173;
   const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -154,6 +158,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       const k = rand();
       const s = { x: E + 38 + rand() * 62, z: z + (rand() - 0.5) * 60, r: 3 + k * 5, h: 5 + k * 13 };
       stacks.push(s);
+      blockers.push({ x: OUT + s.x, z: s.z, r: s.r * 1.08, h: -DROP - 5 + s.h, kind: "prop", what: "rock" });
       const m = new T.Mesh(stackGeo[stacks.length % 3], stackMat);
       m.scale.set(s.r, s.h, s.r * (0.8 + rand() * 0.6));
       m.rotation.y = rand() * 6;
@@ -165,10 +170,15 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       shore.add(cap);
       for (let i = small ? 1 : 3; i > 0; i--) {
         const [a, r] = [rand() * 6.28, 0.6 + rand() * 1.5];
+        const lh = 2.4 + rand() * 1.6;
+        const lx = s.x + Math.cos(a) * (s.r + 1 + rand() * 4);
+        const lz = s.z + Math.sin(a) * (s.r + 1 + rand() * 4);
         const low = new T.Mesh(stackGeo[i % 3], stackMat);
-        low.scale.set(r, 2.4 + rand() * 1.6, r * 1.2);
-        low.position.set(s.x + Math.cos(a) * (s.r + 1 + rand() * 4), -5, s.z + Math.sin(a) * (s.r + 1 + rand() * 4));
+        low.scale.set(r, lh, r * 1.2);
+        low.position.set(lx, -5, lz);
         shore.add(low);
+        const ltop = -DROP - 5 + lh;
+        if (ltop > SEA - 0.1) blockers.push({ x: OUT + lx, z: lz, r: r * 0.95, h: ltop, kind: "prop", what: "rock" });
       }
     }
   /* Headlands: the cliff pushes out to sea every few hundred metres, so its height shows from the road. */
@@ -256,8 +266,27 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   const put = (n: number, geo: THREE.BufferGeometry, mat: THREE.Material, place: () => THREE.Matrix4, to?: THREE.Object3D) => scatter(own(geo), mat, Array.from({ length: n }, place), to);
   const along = () => BEHIND - rand() * long;
   const onSand = (out: number, up: number, turn: number, ...size: number[]) => at(E + out, beach(E + out) + up, along(), turn, ...size);
-  put(70, new T.CylinderGeometry(0.16, 0.24, 1, 6).rotateX(Math.PI / 2), lambert(0xa99a86), () => onSand(13 + rand() * 9, 0.12, rand() * 6, 1, 1, 2 + rand() * 4), shore);
-  put(260, new T.DodecahedronGeometry(1, 0), lambert(0x6d6155, { flatShading: true }), () => onSand(20 + rand() * 16, 0.05, rand() * 6, 0.5 + rand() * 1.6, 0.4 + rand() * 1.1), shore);
+  put(70, new T.CylinderGeometry(0.16, 0.24, 1, 6).rotateX(Math.PI / 2), lambert(0xa99a86), () => {
+    const out = 13 + rand() * 9;
+    const turn = rand() * 6;
+    const len = 2 + rand() * 4;
+    const z = along();
+    /* Three circles along each trunk make the driftwood solid. */
+    for (const f of [-0.34, 0, 0.34])
+      blockers.push({ x: OUT + E + out + Math.sin(turn) * len * f, z: z + Math.cos(turn) * len * f, r: 0.4, h: -DROP + beach(E + out) + 0.42, kind: "prop", what: "log" });
+    return at(E + out, beach(E + out) + 0.12, z, turn, 1, 1, len);
+  }, shore);
+  put(260, new T.DodecahedronGeometry(1, 0), lambert(0x6d6155, { flatShading: true }), () => {
+    const out = 20 + rand() * 16;
+    const turn = rand() * 6;
+    const sx = 0.5 + rand() * 1.6;
+    const sy = 0.4 + rand() * 1.1;
+    const z = along();
+    const top = -DROP + beach(E + out) + 0.05 + sy;
+    /* Only rocks that show above the water or sand can be hit. */
+    if (top > SEA + 0.05) blockers.push({ x: OUT + E + out, z, r: Math.max(0.5, sx * 0.85), h: top, kind: "prop", what: "rock" });
+    return at(E + out, beach(E + out) + 0.05, z, turn, sx, sy);
+  }, shore);
   /* Dune plants under the cliff and a line of kelp left by the last tide. */
   const some = small ? 0.4 : 1;
   /* Dune brush, kept off the lower end of the beach trail. */
@@ -270,6 +299,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     }
     return { out, z, turn: rand() * 6, a: 0.4 + rand() * 0.8, b: 0.35 + rand() * 0.4 };
   });
+  for (const d of duneSpots) brushes.push({ x: OUT + E + d.out, z: d.z, r: 0.8 + d.a * 0.8 });
   scatter(land.brush[1], land.kit.leaves, duneSpots.map((d) => at(E + d.out, beach(E + d.out) - 0.1, d.z, d.turn, d.a, d.b)), shore);
   put(Math.round(700 * some), new T.IcosahedronGeometry(0.5, 0).scale(1, 0.16, 0.5), lambert(0x4a4024, { flatShading: true }), () => onSand(16.5 + rand() * 1.6, 0.05, rand() * 6, 0.4 + rand() * 1.4), shore);
   /* Brush, rocks and wind-bent cypress on top of each headland. */
@@ -643,7 +673,22 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     heightAt: groundAt,
     surfaceAt: (x) => (Math.abs(x) <= HALF_WIDTH ? "road" : "dirt"),
     sampleMinimap: () => ({ roads: [], bridges: [], tunnels: [], intersections: [], lots: [], mounds: [], water: box, bounds: box }),
-    obstaclesNear: (x, z, r) => legs.filter((o) => Math.hypot(o.x - x, o.z - z) < r + o.r),
+    obstaclesNear: (x, z, r) => {
+      const out: Obstacle[] = [];
+      for (const o of legs) if (Math.hypot(o.x - x, o.z - z) < r + o.r) out.push(o);
+      for (const o of blockers) if (Math.hypot(o.x - x, o.z - z) < r + o.r) out.push(o);
+      return scenery.near(x, z, r, out);
+    },
+    brushAt: (x, z) => {
+      let k = 0;
+      for (const b of brushes) {
+        const dx = b.x - x;
+        const dz = b.z - z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < b.r * b.r) k = Math.max(k, 1.25 - Math.sqrt(d2) / b.r);
+      }
+      return Math.min(1, k);
+    },
     trafficNear: () => [],
     setTrafficDensity: () => {},
     setDaylight,

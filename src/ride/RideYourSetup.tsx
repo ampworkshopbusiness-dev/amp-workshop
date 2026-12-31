@@ -2038,9 +2038,9 @@ function Ride({
       const crashSolid = (x: number, z: number, y: number, hint = bikeBody.pos.y - 0.4): boolean => {
         if (isDrag && -z > Drag.ROAD_END + 13) return true;
         if (world.outOfBounds(x, z) || world.collides(x, z, 0.06, hint)) return true;
-        if (hint > -1.6)
+        if (isDrag || hint > -1.6)
           for (const o of world.obstaclesNear(x, z, 0.2)) {
-            if (o.h !== undefined && y > crashGroundY + o.h) continue;
+            if (o.h !== undefined && (isDrag ? y > o.h + 0.5 : y > crashGroundY + o.h)) continue;
             if (Math.hypot(o.x - x, o.z - z) < o.r + 0.05) return true;
           }
         return false;
@@ -4490,6 +4490,18 @@ function Ride({
             const climb = (world.heightAt(next.x + fx * 0.5, next.z + fz * 0.5) - world.heightAt(next.x, next.z)) * 2;
             if (climb > 0.25) next.speedMps *= Math.max(0.25, 1 - dt * (climb - 0.25) * 1.15);
           }
+          /* Bushes catch the bike: they drag hard and hold it to a walking pace while it is inside one. */
+          const brush = world.brushAt?.(next.x, next.z) ?? 0;
+          if (brush > 0 && vert.grounded && s > 0.6) {
+            next.speedMps *= Math.exp(-dt * 3.8);
+            if (next.speedMps > 10) next.speedMps = Math.max(10, next.speedMps - Math.min(next.speedMps - 10, s * 0.9));
+            jolt = Math.max(jolt, 0.03 * brush);
+            splashClock -= dt;
+            if (splashClock <= 0) {
+              splashClock = 0.06;
+              spawnPuff(next.x, vert.y + 0.1, next.z, fx, fz, "grass");
+            }
+          }
           /* The sea: wade through the shallows with spray and drag while the water is below the seat.
              A fast bike skips off the surface like a stone and loses speed each time; once it is slow,
              or plunges in steeply, or the water comes over the seat, it goes under. */
@@ -4636,7 +4648,7 @@ function Ride({
           const solid = (x: number, z: number): boolean => {
             const [px, pz] = [x + fx * 0.55, z + fz * 0.55];
             if (world.outOfBounds(px, pz) || world.inWater(px, pz, layerHint) || (!rideOver(px, pz) && world.collides(px, pz, 0.42, layerHint))) return true;
-            if (vert.y >= -1.6 && world.obstaclesNear(px, pz, 1.4).some((o) => !rideOver(o.x, o.z, 0) && !(o.h !== undefined && vert.y > o.h + 0.5) && Math.hypot(px - o.x, pz - o.z) < 0.45 + o.r)) return true;
+            if ((isDrag || vert.y >= -1.6) && world.obstaclesNear(px, pz, 1.4).some((o) => !rideOver(o.x, o.z, 0) && !(o.h !== undefined && vert.y > o.h + 0.5) && Math.hypot(px - o.x, pz - o.z) < 0.45 + o.r)) return true;
             return world.trafficNear(px, pz, 6).some((v) => {
               if (perch?.key === `c${v.id}`) return false;
               if (Math.abs(v.y - vert.y) > 2.2) return false;
@@ -4711,7 +4723,7 @@ function Ride({
               jolt = Math.max(jolt, 0.12 + spec.drag * 0.5);
             }
             /* Static obstacles: trees, rocks and lamp posts, none of them down in a tunnel. */
-            for (const o of vert.y < -1.6 ? [] : world.obstaclesNear(probeX, probeZ, 1.4)) {
+            for (const o of !isDrag && vert.y < -1.6 ? [] : world.obstaclesNear(probeX, probeZ, 1.4)) {
               if ((o.h !== undefined && vert.y > o.h + 0.5) || rideOver(o.x, o.z, 0)) continue;
               const ox = probeX - o.x;
               const oz = probeZ - o.z;
@@ -4738,9 +4750,10 @@ function Ride({
                 draw();
                 return;
               }
-              hitWhat = o.what === "car" ? "metal" : o.kind === "tree" ? "wood" : isCircuit && o.r > 0.4 ? "wood" : isCircuit ? "metal" : isCourse ? "wood" : isClimb ? "stone" : "metal";
-              /* A tree or post stops the bike head-on; a shallow clip only deflects it. */
-              if (collideAt(nx, nz, closing, o.what === "car" ? "car" : "tree", o.kind === "tree" ? "tree" : isCourse ? "barrier" : o.what === "car" ? "parked car" : isClimb ? "rock" : "post")) {
+              const what = o.what;
+              hitWhat = what === "car" || what === "boat" || what === "ship" ? "metal" : what === "log" ? "wood" : what === "rock" || what === "island" ? "stone" : o.kind === "tree" ? "wood" : isCircuit && o.r > 0.4 ? "wood" : isCircuit ? "metal" : isCourse ? "wood" : isClimb ? "stone" : "metal";
+              /* A tree, post, rock or boat stops the bike head-on; a shallow clip only deflects it. */
+              if (collideAt(nx, nz, closing, what === "car" ? "car" : "tree", what === "boat" ? "boat" : what === "ship" ? "ship" : what === "island" ? "island" : what === "rock" ? "rock" : what === "log" ? "log" : o.kind === "tree" ? "tree" : isCourse ? "barrier" : what === "car" ? "parked car" : isClimb ? "rock" : "post")) {
                 const felled = o.kind === "tree" && closing > 5 ? world.fellTree?.(o) : null;
                 heading.set(fx, 0, fz);
                 if (felled) {
@@ -5284,11 +5297,11 @@ function Ride({
           camera.up.set(0, 1, 0);
           camera.lookAt(camTarget);
           if (!still) camera.rotateZ((laid.dir ? tilt.rotation.z : next.leanRad) * 0.4);
-          /* First person: a gentle shake that grows with speed. The most it reaches, at 200 mph, is
-             no more than the old shake at 15 mph; knocks and landings add a little on top. */
+          /* First person: a gentle shake that grows with speed, 40% softer than the first pass.
+             Knocks and landings add a little on top. */
           const speedShake = (clampNum(mph / 200, 0, 1) * 0.0134) * (vert.grounded ? 1 : 0.35);
-          const kick = Math.min(0.028, jolt * 0.35 + speedShake);
-          if (!still && effectsRef.current && settingOf(mine, "shake") && kick > 0.0006) {
+          const kick = Math.min(0.028, jolt * 0.35 + speedShake) * 0.6;
+          if (!still && effectsRef.current && settingOf(mine, "shake") && kick > 0.0004) {
             camera.position.x += Math.sin(elapsed * 67 + 0.7) * kick * 0.6;
             camera.position.y += Math.sin(elapsed * 83) * kick * 0.85;
             camera.position.z += Math.sin(elapsed * 59 + 2.1) * kick * 0.35;

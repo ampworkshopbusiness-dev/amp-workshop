@@ -2114,8 +2114,8 @@ export interface Obstacle {
   r: number;
   kind: "tree" | "prop" | "building";
   h?: number;
-  /** A parked car, or a tire wall that gives. */
-  what?: "car" | "tires";
+  /** A parked car, a tire wall that gives, or a solid at sea or on the sand. */
+  what?: "car" | "tires" | "boat" | "ship" | "island" | "rock" | "log";
 }
 
 export interface TrafficNear {
@@ -2175,6 +2175,8 @@ export interface FreeWorld {
   sampleMinimap(px: number, pz: number, radius: number): MinimapData;
   /** Static solid obstacles (trees, rocks, lamps) within `r` of (x, z). */
   obstaclesNear(x: number, z: number, r: number): Obstacle[];
+  /** How thick the bushes are at (x, z): 0 outside, up to 1 in the middle of one. */
+  brushAt?(x: number, z: number): number;
   /** Tip over one of the city's e-bikes. */
   knock?(id: number): void;
   /** The rider hit a car: shove it, crumple it. False when there is no such car. */
