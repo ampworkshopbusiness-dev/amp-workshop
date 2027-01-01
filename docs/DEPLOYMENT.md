@@ -35,36 +35,15 @@ the site it was minted for. Anyone who lifts it gets hours, not the deployment.
 
 ## Domain → host
 
-**Decided 2026-12-04: launch on the free Cloudflare Pages subdomain**, no registrar purchase. The
-project name *is* the URL, so create the project as `ampworkshop` and the site lives at
-`https://ampworkshop.pages.dev`. Verified free that day by DNS lookup (existing Pages projects
-resolve, unclaimed names return nothing).
+The main address is `https://ampworkshop.org`, attached to the Cloudflare Pages project `ampworkshop`.
+`https://ampworkshop.pages.dev` still serves the same site, so old links work. Every page names the .org
+address as the real one, which is how search engines know which to list.
 
-1. Create a **Pages** project in the Cloudflare dashboard, name it `ampworkshop`.
-2. Build command `npm run build`, build output directory `dist`.
-3. Under Settings → Environment variables, add `VITE_SITE_URL` = `https://ampworkshop.pages.dev`
-   as a plain **variable, not a secret** - Vite inlines it at build time, so a secret would arrive
-   empty and the sitemap, robots and canonical tags would silently switch themselves off.
-4. Deploy. Then confirm both return 200 before submitting to Search Console:
-   `https://ampworkshop.pages.dev/sitemap.xml` and `/robots.txt`.
-
-No CNAME, no HTTPS config, no card. `public/_redirects` is already in place for deep links.
-
-### If you never want to pay, stop here. If you might move later, read this
-
-`_redirects` matches **paths only**. Cloudflare's own support table lists domain-level redirects as
-unsupported, and Bulk Redirects run on zones you control - `pages.dev` is Cloudflare's zone, not
-yours. So there is no supported way to 301 `ampworkshop.pages.dev` to a custom domain later.
-
-That costs nothing today, while the URL has no inbound links and no index history. It costs real
-momentum later. So the practical rule: **decide the permanent URL before you print it anywhere** -
-the Facebook Marketplace listing, a QR code, an ad, a guide citation. Moving before promotion is a
-rebuild with one env var changed; moving after is asking people to forget your old address.
-
-Migration, when it happens: attach the domain to the same Pages project, change `VITE_SITE_URL` to
-it, redeploy so every canonical and the sitemap flip together, then update the listing and any
-external mentions. Old pages.dev URLs keep serving the same content (they don't break), they just
-split authority with the new host.
+- `npm run deploy` sets `VITE_SITE_URL` to the .org address. Vite writes it into the canonical tags, the
+  sitemap and robots.txt when it builds, so a build without it has none of them.
+- Sign-ins, game progress and the cart belong to one address. Someone who used the pages.dev site as a
+  guest starts fresh on the .org one.
+- Pages can't redirect its own pages.dev address from `_redirects`, which matches paths only.
 
 ### Known soft-404 caveat
 
@@ -234,7 +213,7 @@ npx wrangler pages secret put DEV_PASSCODE --project-name ampworkshop
 # The bot check. Create the widget, then pipe its secret straight into the secret store - the site key
 # that comes back from the same command is the value for VITE_TURNSTILE_SITE_KEY.
 npx wrangler turnstile widget create amp-workshop --mode managed \
-  --domains ampworkshop.pages.dev --json
+  --domains ampworkshop.org --json
 
 # Membership billing. Create the two recurring Prices in the Stripe dashboard first ($12/month and
 # $99/year), then set all four values. Checkout stays closed until the secret key and BOTH price ids
@@ -262,7 +241,9 @@ browser's cookie to go on.
    email, add yourself as a test user, publish. Google shows an unverified warning for
    the first week or so; that is fine for a consent screen whose only scope is email.
 3. APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
-   Authorized redirect URI: `https://ampworkshop.pages.dev/api/auth/google/callback`
+   Authorized redirect URIs: `https://ampworkshop.org/api/auth/google/callback`,
+   `https://www.ampworkshop.org/api/auth/google/callback` and
+   `https://ampworkshop.pages.dev/api/auth/google/callback`
    (add `http://localhost:8788/api/auth/google/callback` for local runs).
 4. The client ID and secret are the site's `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
 
@@ -313,11 +294,11 @@ That cookie is the whole credential, and `grep ampdev dist/assets/*.js` finds no
 ### Verifying a deploy actually works
 
 ```bash
-curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://ampworkshop.pages.dev/diagnose   # 200 text/html
-curl -si https://ampworkshop.pages.dev/api/content | head -5      # 200 application/json, not the HTML shell
-curl -si https://ampworkshop.pages.dev/api/session | head -8      # JSON, and the CSP header on the same response
-curl -s  https://ampworkshop.pages.dev/robots.txt                 # Disallow: /dev + /account, Sitemap line
-curl -s  https://ampworkshop.pages.dev/api/checkout               # {"configured":true,...} once Stripe is set
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://ampworkshop.org/diagnose   # 200 text/html
+curl -si https://ampworkshop.org/api/content | head -5      # 200 application/json, not the HTML shell
+curl -si https://ampworkshop.org/api/session | head -8      # JSON, and the CSP header on the same response
+curl -s  https://ampworkshop.org/robots.txt                 # Disallow: /dev + /account, Sitemap line
+curl -s  https://ampworkshop.org/api/checkout               # {"configured":true,...} once Stripe is set
 ```
 
 The middle check is the one that can silently regress: `public/_redirects` sends unmatched paths to

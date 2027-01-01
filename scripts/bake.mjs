@@ -21,7 +21,7 @@ import { createServer } from "vite";
 import { execSync } from "node:child_process";
 
 const root = resolve(import.meta.dirname, "..");
-const ORIGIN = process.env.BAKE_ORIGIN || "https://ampworkshop.pages.dev";
+const ORIGIN = process.env.BAKE_ORIGIN || "https://ampworkshop.org";
 
 /**
  * Paths the owner has decided against keeping.
