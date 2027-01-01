@@ -1,41 +1,19 @@
 import type * as THREE from "three";
+import { FOAM_GLSL, SWELL_GLSL } from "./foam";
 import { SEA_GLSL } from "./ocean";
 
 type Three = typeof import("three");
 
 const LEVEL = -3.05;
-/** Seconds between one small wash up the sand and the next. */
-const WASH = 7;
-const WASH_RATE = (Math.PI * 2) / WASH;
-
-/*
- * Rolling swells coming in to the shore: a sharp main swell, a longer second one behind it and
- * shorter cross chop on top. The crests are sharp and white; the troughs are wide and dark. Near
- * the sand the swell lies down into a wash up the beach and back. `at.x` is metres out to sea,
- * `at.y` is along the shore.
- */
-const GLSL = /* glsl */ `
-uniform float uTime;
-varying float vEdge; varying float vLift; varying vec2 vSea;
-float seaUp(vec2 at){
-  float phase = at.x * 0.13 + sin(at.y * 0.022) * 1.1 + uTime * 0.92;
-  float peak = pow(max(0.0, sin(phase)) + 1e-4, 1.8) - 0.3;
-  float second = pow(max(0.0, sin(phase * 0.53 + at.y * 0.031 + 1.7)) + 1e-4, 2.4) - 0.24;
-  float cross = 0.16 * sin(at.x * 0.21 + at.y * 0.061 + uTime * 1.15 + 0.7);
-  float chop = 0.06 * sin(at.x * 0.53 - at.y * 0.34 - uTime * 1.7);
-  float shoreFade = smoothstep(0.0, 24.0, at.x) * (1.0 - smoothstep(560.0, 780.0, at.x));
-  float wash = 0.34 * sin(uTime * ${WASH_RATE.toFixed(3)} + at.y * 0.018) * (1.0 - smoothstep(0.0, 30.0, at.x));
-  return (0.86 * peak + 0.42 * second + cross + chop) * shoreFade + wash;
-}
-`;
+/** Seconds between one wave and the next. */
+const WASH = 6.83;
 
 /**
  * The breaking water beside the strip. One sheet that follows the bike; the swell belongs to the
- * coast, not to the sheet, so it stays put as the bike goes by. Crests roll in to the shore with
- * white water on top and foam trails on their faces; the shallows near the sand turn turquoise and
- * pick up the warm colour of the beach, and a thin line of foam slides up the sand and back.
+ * coast, not to the sheet, so it stays put as the bike goes by. Waves break over the shallows: solid
+ * white on the front, thinning to lace behind. The water clears to the sand as it gets shallow.
  */
-export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; waterline: number; foam: THREE.Texture; small: boolean; sea: Record<string, THREE.IUniform> }) {
+export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; waterline: number; small: boolean; sea: Record<string, THREE.IUniform> }) {
   const cols: number[] = [];
   for (let d = -5, step = o.small ? 4 : 2.6; d < 780; d += step) {
     cols.push(d);
@@ -56,45 +34,52 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.BufferAttribute(pos, 3));
   geo.setIndex(idx);
-  const [uTime, uAt] = [{ value: 0 }, { value: 0 }];
+  const uAt = { value: 0 };
   const mat = new T.ShaderMaterial({
     /* Both faces: from under water the surface must still hide the sky. */
     side: T.DoubleSide,
-    uniforms: { ...o.sea, uTime, uAt, uFoam: { value: o.foam }, uLine: { value: o.waterline } },
-    vertexShader: `uniform float uAt; varying vec3 vAt, vN; ${GLSL}
+    uniforms: { ...o.sea, uAt, uLine: { value: o.waterline } },
+    vertexShader: `uniform float uAt; varying vec3 vAt; varying vec2 vSea; ${SWELL_GLSL}
       void main(){
-        vec2 p = vec2(position.x, position.z + uAt);
-        float h = seaUp(p);
-        vN = normalize(vec3((h - seaUp(p + vec2(1.5, 0.0))) / 1.5, 1.0, (h - seaUp(p + vec2(0.0, 1.5))) / 1.5));
-        vLift = h; vEdge = p.x; vSea = p;
-        vec4 w = modelMatrix * vec4(position.x, h, position.z, 1.0); vAt = w.xyz;
+        vSea = vec2(position.x, position.z + uAt);
+        vec4 w = modelMatrix * vec4(position.x, seaUp(vSea), position.z, 1.0); vAt = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
-    fragmentShader: `uniform sampler2D uFoam; uniform float uTime; uniform float uLine; varying float vEdge; varying float vLift; varying vec2 vSea; varying vec3 vAt, vN; ${SEA_GLSL}
+    fragmentShader: `uniform float uLine; varying vec3 vAt; varying vec2 vSea; ${SWELL_GLSL} ${FOAM_GLSL} ${SEA_GLSL}
       void main(){
-        float lace = texture2D(uFoam, vSea * vec2(0.09, 0.05) + vec2(uTime * 0.012, 0.0)).a * 0.6 + texture2D(uFoam, vSea.yx * vec2(0.031, 0.043)).a * 0.6;
-        float streak = texture2D(uFoam, vSea * vec2(0.021, 0.026) - vec2(0.0, uTime * 0.02)).a;
-        float crest = smoothstep(0.3, 1.0, vLift);
-        float trough = smoothstep(0.05, -0.4, vLift);
-        /* White water breaks along the crests and trails down their faces. */
-        float cap = smoothstep(0.16, 0.52, vLift) * smoothstep(0.2, 0.56, lace + streak * 0.3);
-        float trail = smoothstep(0.06, 0.45, vLift) * smoothstep(0.5, 0.86, streak);
-        float out0 = vEdge - uLine;
-        float line = (1.0 - smoothstep(4.0, 34.0, out0)) * smoothstep(0.24, 0.78, lace + 0.3 * streak);
-        float foam = clamp(max(max(cap * 1.15, trail * 0.5), line * 0.95), 0.0, 1.0);
-        vec3 c = seaColor(vAt, normalize(vN), foam, vLift * 0.55);
-        /* Crests catch the light; troughs sink into deep blue. */
-        c *= 1.0 - 0.28 * trough;
-        c += vec3(0.04, 0.1, 0.11) * crest * (0.35 + 0.65 * seaDay);
-        /* Turquoise shallows over the sand, with the warm sand showing through at the waterline. */
-        float shallow = 1.0 - smoothstep(6.0, 46.0, out0);
-        vec3 aqua = mix(seaShoal * 1.4, vec3(0.42, 0.72, 0.68), 0.35 + 0.25 * seaDay);
-        c = mix(c, aqua, shallow * 0.62 * (0.35 + 0.65 * seaDay));
-        c = mix(c, vec3(0.56, 0.46, 0.3) * (0.3 + 0.7 * seaDay), (1.0 - smoothstep(3.0, 15.0, out0)) * 0.32);
-        c = mix(c, vec3(0.88, 0.94, 0.95) * (0.42 + 0.58 * seaDay), foam);
-        /* From below the sheet is the dark underside of the sea, not the sunny top. */
-        if (!gl_FrontFacing) c = seaUnderColor(vAt, foam * 0.7);
-        gl_FragColor = vec4(c, 1.0);
+        vec3 w = swell(vSea);
+        float h = seaUp(vSea);
+        vec3 N = normalize(vec3(h - seaUp(vSea + vec2(0.8, 0.0)), 0.8, h - seaUp(vSea + vec2(0.0, 0.8))));
+        float out0 = vSea.x - uLine;
+        /* How much water there is over the sand: the beach, then the shelf. */
+        float deep = max(0.0, h + (vSea.x < 28.0 ? out0 / 24.0 : 0.65 + (vSea.x - 28.0) * 0.11));
+        vec4 wind = texture2D(seaNoise, vSea * 0.0052 + vec2(seaClock * 0.0012, 0.0));
+        /* White water: solid down the front of a broken wave, thinning out behind it. */
+        float broke = (1.0 - smoothstep(44.0, 78.0, out0 + 15.0 * sin(w.z * 3.3 + vSea.y * 0.023) + 26.0 * (wind.b - 0.5))) * smoothstep(0.22, 0.6, w.y);
+        float much = broke * smoothstep(-1.25, -0.45, w.x) * (w.x < 0.0 ? 1.0 : 1.0 * exp(-w.x * 0.85) * (1.0 - smoothstep(2.0, 3.1, w.x)));
+        /* What the last ones left lying on the water. */
+        much = max(much, 0.56 * smoothstep(0.3, 0.75, wind.g) * (1.0 - smoothstep(26.0, 84.0, out0)));
+        /* Out at sea the wind takes the top off a big one here and there. */
+        much = max(much, 0.8 * smoothstep(0.6, 0.78, wind.r) * smoothstep(0.7, 0.95, w.y) * smoothstep(-0.35, 0.0, w.x) * exp(-max(0.0, w.x) * 1.6));
+        /* And a line of it where the water meets the sand. */
+        much = max(much, 0.95 * (1.0 - smoothstep(0.02, 0.13, deep)));
+        float web = foamWeb(vSea);
+        float foam = foamAt(web, much);
+        if (!gl_FrontFacing) {
+          /* From below the sheet is the dark underside of the sea, not the sunny top. */
+          gl_FragColor = vec4(seaUnderColor(vAt, foam * 0.7), 1.0);
+        } else {
+          float day = 0.3 + 0.7 * seaDay;
+          vec3 c = seaColor(vAt, N, 0.0, 0.0);
+          /* Light comes through the thin top of a wave as it stands up. */
+          float thin = smoothstep(0.3, 1.2, h) * smoothstep(0.02, 0.4, length(N.xz));
+          c += seaShoal * vec3(0.5, 0.9, 0.75) * thin * 0.5 * seaLight;
+          /* The sand shows through, turning green as the water gets deeper. */
+          c = mix(c, seaShoal * 1.15, 0.5 * exp(-deep * 0.55));
+          c = mix(c, vec3(0.3, 0.235, 0.14) * day, 0.9 * exp(-deep * 3.2));
+          float lit = 0.78 + 0.3 * max(0.0, dot(N, seaDir));
+          gl_FragColor = vec4(mix(c, foamColor(web, much, seaDay) * lit, foam * 0.95), 1.0);
+        }
         #include <colorspace_fragment>
       }`,
   });
@@ -114,7 +99,6 @@ export function createWaves(T: Three, root: THREE.Object3D, o: { shore: number; 
     roar: () => 0.2 + 0.14 * Math.sin((now * Math.PI * 2) / WASH),
     step(z: number, t: number) {
       now = t;
-      uTime.value = t;
       const snap = Math.round(z / gap) * gap;
       uAt.value = snap;
       mesh.position.z = snap;

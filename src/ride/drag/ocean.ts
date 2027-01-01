@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { SUN } from "../sunlight";
 import { noiseSheet } from "../terrain";
+import { foamSheet } from "./foam";
 
 type Three = typeof import("three");
 
@@ -13,7 +14,7 @@ export const SEA_REACH = 5600;
  * the sky lying on it, and sun on the ripples.
  */
 export const SEA_GLSL = /* glsl */ `
-uniform sampler2D seaNoise; uniform vec3 seaDeep, seaMid, seaShoal, seaLow, seaHigh, seaSun, seaDir; uniform float seaShore, seaClock, seaLight, seaDay, seaUnder;
+uniform sampler2D seaNoise; uniform vec3 seaDeep, seaMid, seaShoal, seaLow, seaHigh, seaSun, seaDir; uniform float seaShore, seaLight, seaDay, seaUnder;
 /* Seen from below: dark water with lighter, moving patches, never the sky. */
 vec3 seaUnderColor(vec3 at, float foam){
   vec4 mid = texture2D(seaNoise, at.zx * 0.0043 + seaClock * 0.0009);
@@ -56,8 +57,10 @@ vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
 }`;
 
 export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; level: number; small: boolean }) {
+  const foam = foamSheet(T);
   const uniforms = {
     seaNoise: { value: noiseSheet(T) },
+    seaFoam: { value: foam },
     seaDeep: { value: new T.Color() },
     seaMid: { value: new T.Color() },
     seaShoal: { value: new T.Color() },
@@ -96,7 +99,7 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
     uniforms,
     side: T.DoubleSide,
     vertexShader: "varying vec3 vAt; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: `varying vec3 vAt; uniform vec3 seaWaves; uniform float seaWide; ${SEA_GLSL}
+    fragmentShader: `varying vec3 vAt; uniform vec3 seaWaves; uniform float seaWide, seaClock; ${SEA_GLSL}
       void main(){
         float d = vAt.x - seaWaves.x;
         if (d < -4.0 || (d < seaWide && vAt.z < seaWaves.y && vAt.z > seaWaves.z)) discard;
@@ -134,6 +137,7 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
       root.remove(mesh);
       geo.dispose();
       mat.dispose();
+      foam.dispose();
     },
   };
 }

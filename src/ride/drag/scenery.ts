@@ -3,6 +3,7 @@ import type { Obstacle } from "../city/layout";
 import { SUN_NIGHT } from "../sunlight";
 import { cliffHeight, cliffTrail, landHeight } from "./land";
 import { HALF_WIDTH, SAND, STRIP_LENGTH } from "./layout";
+import { SEA_ROCK } from "./rockFoam";
 
 type Three = typeof import("three");
 const E = HALF_WIDTH + SAND;
@@ -175,6 +176,7 @@ export function createScenery(
   for (const z of [-480, -4200]) {
     const g = new T.Group();
     const rock = new T.Mesh(rockGeo, rockMat);
+    rock.name = SEA_ROCK;
     rock.scale.y = 0.5;
     g.add(rock);
     for (const { g: geo, m } of parts) {

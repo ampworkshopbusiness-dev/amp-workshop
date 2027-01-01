@@ -8,6 +8,7 @@ import { createFish } from "./fish";
 import { createOcean, SEA_REACH } from "./ocean";
 import { createScenery } from "./scenery";
 import { createShoreMat } from "./shore";
+import { createRockFoam, SEA_ROCK } from "./rockFoam";
 import { createSplash } from "./splash";
 import { createWaves } from "./waves";
 import { DISTANCES, HALF_WIDTH, ROAD_END, SAND, START, STRIP_LENGTH } from "./layout";
@@ -65,7 +66,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   };
   /** A ribbon along the whole road: `rows` are [x, y] from one side to the other. */
   const ribbon = (rows: [number, number][], mat: THREE.Material, perM: number, wobble = 0, steep = false) => {
-    const steps = wobble ? Math.round(long / 24) : 1;
+    /* In short pieces: one piece miles long is drawn inches out of place, and sand shows through the wet sand on it. */
+    const steps = Math.round(long / 24);
     const pos: number[] = [];
     const uv: number[] = [];
     const idx: number[] = [];
@@ -73,8 +75,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       /* Long enough that neither end shows inside the fog, even from the end of the strip. */
       const z = BEHIND + 400 - ((long + 1700) * k) / steps;
       rows.forEach(([x, y], r) => {
-        /* Only sand above the waterline wobbles: rows under the sea stay below it, so no sand pokes up through the waves. */
-        const w = wobble && r > 0 && r < rows.length - 1 && y > -3.0 ? Math.sin(z * 0.013 + r * 1.9) * 0.55 + Math.sin(z * 0.041 + r) * 0.3 : 0;
+        /* Only sand above the wash wobbles, so none pokes up through the waves. */
+        const w = wobble && r > 0 && r < rows.length - 1 && y > -1.5 ? Math.sin(z * 0.013 + r * 1.9) * 0.55 + Math.sin(z * 0.041 + r) * 0.3 : 0;
         pos.push(x + w * wobble * 2.2, y * (1 + w * wobble * 0.32), z);
         uv.push((steep ? x - y : x) * perM, z * perM);
         if (k && r) {
@@ -111,7 +113,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       SHORE_X = x;
       break;
     }
-  shore.add(ribbon(BEACH, sandMat, 0.11, 1));
+  /* A touch higher where the slope changes, or the land under it shows as a dark line. */
+  shore.add(ribbon(BEACH.map(([x, y]): [number, number] => [x, x === E + 14 ? y + 0.07 : y]), sandMat, 0.11, 1));
   /* The sea bed under the open water: a dark shelf falling away at the slope the ride uses, so
      the view from under the surface never shows the empty edge of the world. */
   const bedMat = lambert(0x76857f, { map: sand });
@@ -127,16 +130,8 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   });
   const land = createLand(T, root, { edge: E, small, rand });
   const ocean = createOcean(T, root, { shore: OUT + E + 20, level: SEA, small });
-  const foamTex = paint(256, 64, (g) => {
-    g.clearRect(0, 0, 256, 64);
-    for (let i = 0; i < 520; i++) {
-      const y = 64 * rand() ** 0.55;
-      g.fillStyle = `rgba(255,255,255,${0.12 + (y / 64) * 0.5})`;
-      g.beginPath();
-      g.arc(rand() * 256, y, 1 + rand() * 4.5, 0, 7);
-      g.fill();
-    }
-  });
+  /* Everything after this was placed with these numbers already drawn. Without them every rock on the coast moves. */
+  for (let i = 0; i < 1560; i++) rand();
   /* Rocks standing in the shallows, green on top, with a few smaller ones round their feet. */
   const stackGeo = [0, 1, 2].map((kind) => {
     const g = own(new T.CylinderGeometry(0.42, 1, 1, 9, 5));
@@ -160,6 +155,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
       stacks.push(s);
       blockers.push({ x: OUT + s.x, z: s.z, r: s.r * 1.08, h: -DROP - 5 + s.h, kind: "prop", what: "rock" });
       const m = new T.Mesh(stackGeo[stacks.length % 3], stackMat);
+      m.name = SEA_ROCK;
       m.scale.set(s.r, s.h, s.r * (0.8 + rand() * 0.6));
       m.rotation.y = rand() * 6;
       m.position.set(s.x, -5, s.z);
@@ -174,6 +170,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
         const lx = s.x + Math.cos(a) * (s.r + 1 + rand() * 4);
         const lz = s.z + Math.sin(a) * (s.r + 1 + rand() * 4);
         const low = new T.Mesh(stackGeo[i % 3], stackMat);
+        low.name = SEA_ROCK;
         low.scale.set(r, lh, r * 1.2);
         low.position.set(lx, -5, lz);
         shore.add(low);
@@ -210,10 +207,10 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
     root.add(m);
     heads.push({ x: E + 9, y: m.position.y, z, reach, wide });
   }
-  const waves = createWaves(T, shore, { shore: E + 20, waterline: SHORE_X - E - 20, foam: foamTex, small, sea: ocean.uniforms });
+  const waves = createWaves(T, shore, { shore: E + 20, waterline: SHORE_X - E - 20, small, sea: ocean.uniforms });
   ocean.uniforms.seaWide.value = waves.wide;
   /* The wet sand at the water's edge: dry to damp to dark wet sand, with sky sheen and a moving foam line. */
-  const shoreMat = own(createShoreMat(T, { foam: foamTex, sea: ocean.uniforms, waterline: SHORE_X }));
+  const shoreMat = own(createShoreMat(T, { sea: ocean.uniforms, waterline: SHORE_X, shore: E + 20 }));
   shore.add(ribbon(([E + 12, E + 17, E + 22, E + 26, E + 29, E + 31.5, E + 34, E + 38, E + 43, E + 48] as number[]).map((x): [number, number] => [x, beach(x) + 0.05]), shoreMat, 0.1));
   const splash = createSplash(T, root, SEA);
   const fish = createFish(T, root, { sea: SEA, shoreX: OUT + SHORE_X, fromZ: 120, toZ: -STRIP_LENGTH - 150, small });
@@ -550,6 +547,7 @@ export function createDragWorld(T: Three, scene: THREE.Scene, small = false): Fr
   }
 
   const scenery = createScenery(T, root, { small, rand, along, dropTo: -DROP, kit: land.kit });
+  own(createRockFoam(T, root, { level: SEA, shore: OUT + E + 20, small, sea: ocean.uniforms }));
 
   /* A sky that travels with the bike. */
   const skyGeo = own(new T.SphereGeometry(900, 24, 12));
