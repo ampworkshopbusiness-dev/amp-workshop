@@ -115,7 +115,7 @@ ${bodyHtml}
 <tr><td style="background:${COLORS.panel};border:1px solid ${COLORS.edge};border-top:0;border-radius:0 0 14px 14px;padding:0 26px;">
 <div style="height:1px;background:${COLORS.edge};margin:0 -26px 14px;"></div>
 <p style="margin:0 0 4px;font-size:12px;line-height:1.6;color:${COLORS.muted};text-align:center;">
-Amp Workshop &middot; <a href="https://ampworkshop.pages.dev" style="color:${COLORS.muted};text-decoration:underline;">ampworkshop.pages.dev</a> &middot; reply reaches a person
+Amp Workshop &middot; <a href="https://ampworkshop.org" style="color:${COLORS.muted};text-decoration:underline;">ampworkshop.org</a> &middot; reply reaches a person
 </p>
 <p style="margin:0 0 18px;font-size:11.5px;line-height:1.6;color:${COLORS.muted};text-align:center;opacity:0.75;">
 You are receiving this because a membership was bought with this email address.

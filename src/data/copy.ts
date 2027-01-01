@@ -428,7 +428,7 @@ export const copy = {
         /** The screens on the towers. Short words: they are read at speed. */
         ads: {
           name: "AMP WORKSHOP",
-          site: "ampworkshop.pages.dev",
+          site: "ampworkshop.org",
           list: [
             { title: "Don't walk it home", sub: "Mobile e-bike repair" },
             { title: "Free diagnosis", sub: "Tap what's wrong" },
@@ -832,7 +832,7 @@ export const copy = {
         saved: "Your video is ready. If it didn't download, tap the button again.",
         failed: "The video didn't work this time. Try again.",
         cannot: "This browser can't make videos. You can still watch.",
-        brand: "ampworkshop.pages.dev",
+        brand: "ampworkshop.org",
         record: "Record highlights",
         recordNote: "Saves your best moments in the dirt race and on Big Basin Way to replay. Turn it off if the game runs slowly.",
       },

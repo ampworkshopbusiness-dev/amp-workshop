@@ -28,7 +28,7 @@ const root = resolve(import.meta.dirname, "..");
  * Without a fallback the fetch below resolves against nothing and the brief comes out
  * claiming rev 0, which reads exactly like an empty overlay.
  */
-const origin = (process.env.AMP_ORIGIN ?? resolveOrigin(root) ?? "").replace(/\/+$/, "") || "https://ampworkshop.pages.dev";
+const origin = (process.env.AMP_ORIGIN ?? resolveOrigin(root) ?? "").replace(/\/+$/, "") || "https://ampworkshop.org";
 
 /**
  * The brief tells a contributor where to clone from, so it has to be the real remote rather than a

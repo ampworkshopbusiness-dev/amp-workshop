@@ -185,7 +185,7 @@ export function dressTrack(
         g.fillText("Mobile e-bike repair", 256, 178);
         g.fillStyle = "#ffc53d";
         g.font = "700 26px Arial, sans-serif";
-        g.fillText("ampworkshop.pages.dev", 256, 228);
+        g.fillText("ampworkshop.org", 256, 228);
       }),
     }));
     const dark = lambert(0x14181e);

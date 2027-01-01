@@ -76,7 +76,7 @@ async function deploy() {
 
   running = false;
   if (code === 0) {
-    log("published to https://ampworkshop.pages.dev");
+    log("published to https://ampworkshop.org");
   } else {
     log("build or upload failed - the live site was left on the last good build");
   }

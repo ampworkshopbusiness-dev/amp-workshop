@@ -53,7 +53,7 @@ Merging `main` is what the owner reads as "shipped", so publish immediately afte
 to be asked. `npm run deploy` builds with `VITE_SITE_URL` set and uploads `dist`; run it from a checkout
 of merged `main`, never from a feature branch.
 
-- Prove the live host, not the upload. Fetch `https://ampworkshop.pages.dev/<page>/` and the per-deployment
+- Prove the live host, not the upload. Fetch `https://ampworkshop.org/<page>/` and the per-deployment
   hostname the deploy prints, and confirm both show the change.
 - Then fetch one `/assets/index-*.js` and check `content_type` is `application/javascript`. A `text/html`
   answer means the alias is serving a module as a page — the site looks fine and never hydrates.

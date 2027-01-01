@@ -42,7 +42,7 @@ const RULES = [
   "Plain language. This site explains fault mechanisms to riders who do not know what a FET is. Short sentences, and any technical term either avoided or explained where it stands alone.",
   "No copyrighted photography embedded, and no AI-generated image ever presented as a real screenshot or a real bench photo. The image license field on each asset records the provenance - keep it truthful. Brand logos are the same problem in a different shape: the slots under `site.brands[].logo` are empty on purpose, nothing renders a logo until the owner supplies one sourced from that brand's own press or dealer kit, and the brands are named in prose rather than as a logo band.",
   "The animation and audio layers are hand-rolled on purpose. Adding a dependency needs the owner's agreement.",
-  "Hosting is Cloudflare Pages (`*.pages.dev` for now). Do not move the project to another host or a different publishing tool without being asked.",
+  "Hosting is Cloudflare Pages, at ampworkshop.org. Do not move the project to another host or a different publishing tool without being asked.",
   "Secrets never enter the bundle, the handoff document, or a chat window. `DEV_TOKEN` and `DEV_PASSCODE` live in the Cloudflare dashboard, `.dev.vars` is gitignored, and nothing in `src/` may read or store either one - the panel authenticates with the httpOnly cookie `/api/session` sets.",
   "Report honestly what was actually run. A layout seen in the DOM is not a screenshot; a typecheck is not a test on a phone; nothing here has been verified on real hardware.",
 ];

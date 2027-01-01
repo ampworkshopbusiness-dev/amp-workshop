@@ -28,7 +28,7 @@ function get(obj, path) {
   }, obj);
 }
 
-const live = await fetch("https://ampworkshop.pages.dev/api/content").then((r) => r.json());
+const live = await fetch("https://ampworkshop.org/api/content").then((r) => r.json());
 const rows = Object.entries(live.patches).map(([key, value]) => {
   const fromSource = get(source, key);
   const same = JSON.stringify(fromSource) === JSON.stringify(value);
