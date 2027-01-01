@@ -56,7 +56,7 @@ export function LabTabs({ current }: { current: LabId | null }) {
   /* The live host adds a trailing slash. */
   const onLabs = pathname.replace(/\/$/, "") === "/labs";
   return (
-    <nav aria-label="Simulation" className="tabbox">
+    <nav aria-label={copy.labs.h1} className="tabbox">
       {LABS.filter((l) => !isGarage(l.id)).map((l) => (
         <Link
           key={l.id}

@@ -3,7 +3,7 @@ import { copy } from "../data/copy";
 import { fetchMembership } from "../lib/membership";
 import { Drawer } from "../components/ui/Drawer";
 import { StatBoards } from "../components/ui/Boards";
-import { WorthBadge, useNetWorth } from "../components/ui/Rating";
+import { WorthBadge, useNetWorth, usePlayed } from "../components/ui/Rating";
 import { useStep } from "./dialog";
 import { MapBanner } from "./MapBanner";
 import { keepLink } from "./live";
@@ -21,6 +21,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
   const c = copy.labs.ride;
   const [account, setAccount] = useState<Account>("checking");
   const rating = useNetWorth();
+  const played = usePlayed();
   const card = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -65,7 +66,7 @@ export function MapPicker({ onPick, onExit, auto = false }: { onPick: (map: Ride
           }
         />
         <div className="ride-maps-rank">
-          <WorthBadge worth={rating} />
+          {played ? <WorthBadge worth={rating} /> : null}
           <Drawer title={copy.ranking.board}>
             <StatBoards />
           </Drawer>

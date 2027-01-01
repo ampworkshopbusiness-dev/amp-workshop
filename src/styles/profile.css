@@ -1,4 +1,4 @@
-/* Levels, badges and rider cards. Used on the Simulation tab, the leaderboard, the account and in the game. */
+/* Levels, badges and rider cards. Used on the Arcade tab, the leaderboard, the account and in the game. */
 @property --spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
 /* Card backgrounds: two colors each. */
@@ -134,7 +134,7 @@
 .badge-box { display: grid; gap: 14px; }
 .badge-box .boards-pick { align-items: center; }
 
-/* ---- the rider, first on the Simulation tab */
+/* ---- the rider, first on the Arcade tab */
 .hub { display: grid; gap: 14px; padding: 20px 24px; border: 1px solid color-mix(in oklab, var(--c1) 45%, transparent); border-radius: 22px; background: radial-gradient(120% 160% at 0 0, color-mix(in oklab, var(--c1) 20%, transparent), transparent 55%), radial-gradient(90% 140% at 100% 0, color-mix(in oklab, var(--c2) 26%, transparent), transparent 60%), var(--panel); }
 .hub-top { display: grid; grid-template-columns: minmax(230px, 1.1fr) auto auto; gap: 20px 40px; align-items: center; }
 .hub-level { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }

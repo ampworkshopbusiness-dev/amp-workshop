@@ -17,7 +17,7 @@ const c = copy.ranking.hub;
 const p = copy.ranking.profile;
 const num = (n: number) => n.toLocaleString("en-US");
 
-/** Where the rider stands, first thing on the Simulation tab. */
+/** Where the rider stands, first thing on the Arcade tab. */
 export function PlayerHub() {
   const log = useDeeds();
   const me = useMyProfile();

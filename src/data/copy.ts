@@ -34,7 +34,7 @@ export const copy = {
     book: { title: "Bike acting up?", body: "Book a visit and get it fixed at your door, or find the fault first for free." },
     items: [
       { to: "/library", label: "Symptoms", tone: "var(--cyan)" },
-      { to: "/labs", label: "Simulation", tone: "var(--violet)" },
+      { to: "/labs", label: "Arcade", tone: "var(--violet)" },
       { to: "/service", label: "Repairs", tone: "var(--volt)" },
       { to: "/requests", label: "Requests", tone: "var(--orange, var(--warn))" },
       { to: "/passes", label: "Membership", tone: "var(--rose)" },
@@ -108,7 +108,7 @@ export const copy = {
       faultsNote: "The three I see most. Each one opens the likely causes and what they cost to fix.",
       faultsMore: "See more options",
       reach: "Get a quote",
-      reachNote: "Tap where you are for the visit fee. Or pick a track and ride it.",
+      reachNote: "Tap where you are for the visit fee.",
       play: "Then try it in the garage",
       playNote: "Build a bike in 3D, see what the parts change, and take it for a ride.",
       ways: "Not a repair?",
@@ -218,7 +218,7 @@ export const copy = {
     labsKicker: "Try it before you read about it",
     /** Split around the two inline links. */
     labsNoteBefore: "One setting of many.",
-    labsNoteLabs: "The simulation",
+    labsNoteLabs: "The Arcade",
     labsNoteMiddle: "goes deeper;",
     labsNoteWizard: "the troubleshooter",
     labsNoteAfter: "ranks causes.",
@@ -869,7 +869,7 @@ export const copy = {
       topSpeedTail: " mph top speed",
       detailsCta: "Build details",
     },
-    h1: "Simulation",
+    h1: "Arcade",
     lead:
       "Every model here is one you can push around. Change the numbers and each one shows the fault, the range or the bill that follows.",
     meta:
@@ -945,7 +945,7 @@ export const copy = {
       sliderBefore: "Throttle twist, ",
       sliderAfter: " percent",
     },
-    /** The two ways into the Simulation page. */
+    /** The two ways into the Arcade page. */
     /** The sums behind each lab, one worked example per line. The arithmetic is exact; the inputs are examples. */
     room: {
       stage: "The Lab in 3D: a {pack} battery at {v} volts on the bench, and three monitors. Top speed {top} mph.",
@@ -3904,16 +3904,6 @@ export const copy = {
     map: {
       label: "3D map of California with highways, lakes and rivers, opened on the Bay Area. Tap a spot to see the visit fee there, or use the ZIP code box.",
       hint: "Tap anywhere for a quote",
-      /** The rides that start from the map. */
-      play: {
-        cta: "Play now",
-        quote: "Get a quote here instead",
-        city: { title: "Neon city", body: "Free roam in the rain. Deliveries, coins and traffic." },
-        mountain: { title: "Big Basin Way", body: "The real road through the redwoods. One crash and you start over." },
-        drag: { title: "Coast race", body: "A dead straight run on Highway 1 against one bike." },
-        course: { title: "Dirt race", body: "Four racers, big jumps and loose sand. Needs a free Google account." },
-        circuit: { title: "Race circuit", body: "Thirteen turns on smooth asphalt against four racers." },
-      },
       here: "You",
       zoomIn: "Zoom in",
       zoomOut: "Zoom out",
@@ -3922,13 +3912,12 @@ export const copy = {
       keyRadius: "-mile service area",
       keyRoad: "Highway",
       keyWater: "Lakes and rivers",
-      keyPlay: "Play it in the game",
     },
     mapCurbNote: "The tighter circle is how near the curb you have to be to drop the bike off instead.",
     dropoffBookTitle: "Book a curb drop-off",
     mapCreditBefore: "Distances are straight-line from",
     mapCreditAfter:
-      "; the road will be longer. Map: US Census Bureau (public domain). Big Basin Way: © OpenStreetMap contributors. ZIP centroids: GeoNames via zippopotam.us.",
+      "; the road will be longer. Map: US Census Bureau (public domain). ZIP centroids: GeoNames via zippopotam.us.",
     milesLead: "miles from",
     sideNoteTail: ", straight-line. Enter a ZIP, use your location, or tap the map.",
     zipLabel: "Your ZIP code",

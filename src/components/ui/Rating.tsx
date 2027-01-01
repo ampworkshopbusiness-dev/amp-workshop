@@ -3,12 +3,19 @@ import { placeBand } from "../../config/progress";
 import { Rk } from "./Medal";
 import { BANDS, levelOf, worthOf } from "../../config/rating";
 import { copy } from "../../data/copy";
+import { useRideStats } from "../../lib/rideStats";
 import { useWallet } from "../../lib/wallet";
 
 /** What this rider's garage is worth right now. */
 export function useNetWorth(): number {
   const w = useWallet();
   return worthOf(w.earned, w.skins);
+}
+
+/** Whether this rider has been on any map yet. Net worth stays hidden until then. Gear is left out, since building a bike is not a ride. */
+export function usePlayed(): boolean {
+  const { gear: _, ...rides } = useRideStats();
+  return Object.values(rides).some((n) => n > 0);
 }
 
 /** Net worth as a little battery: one cell per level, in that level's color. */
