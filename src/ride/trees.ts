@@ -16,6 +16,8 @@ export interface TreeKit {
   leaves: THREE.MeshLambertMaterial;
   /** Unit scale is a full-grown tree in metres, foot at y = 0. */
   parts: Record<TreeKind, { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry; height: number }>;
+  /** What a tree turns into with distance: its own picture on three crossed cards, same size, same foot. */
+  pictures<K extends string>(trees: Record<K, { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry[] }>): { mat: THREE.MeshLambertMaterial; cards: Record<K, THREE.BufferGeometry> };
   dispose(): void;
 }
 
@@ -106,13 +108,16 @@ class Mesher {
 }
 
 /** Sheet cells: 0 broad leaves, 1 small leaves, 2 pine bough, 3 palm frond. */
-function leafSheet(T: Three): THREE.CanvasTexture {
+function leafSheet(T: Three): { tex: THREE.CanvasTexture; clean: HTMLCanvasElement } {
   const N = 512;
   const H = N / 2;
   const canvas = document.createElement("canvas");
-  /* Ultra draws the same picture with twice the dots. */
-  const k = detailNow() === "ultra" ? 2 : 1;
+  /* Finer pictures for the finer settings. */
+  const level = detailNow();
+  const k = level === "ultra" ? 4 : level === "high" ? 2 : 1;
   canvas.width = canvas.height = N * k;
+  const clean = document.createElement("canvas");
+  clean.width = clean.height = CELL * 2;
   const g = canvas.getContext("2d");
   if (g) {
     g.scale(k, k);
@@ -144,16 +149,30 @@ function leafSheet(T: Three): THREE.CanvasTexture {
     };
     cluster(0, 0, 190, 42, 13, 88);
     cluster(H, 0, 330, 25, 8, 78);
-    /* Pine bough: a stem along the card with needles swept toward the tip. */
-    for (let i = 0; i < 520; i++) {
-      const t = r();
-      const s = r() < 0.5 ? -1 : 1;
-      const reach = (1 - t * 0.75) * H * 0.42;
-      const x = H / 2 + s * r() * reach * 0.75;
-      leaf(x, H + (1 - t) * H * 0.92 + 14, 34, 2.6, s * (0.5 + r() * 0.6), 15 + r() * 17, 118 + r() * 25);
+    /* Conifer bough: side twigs leave the stem in pairs, shorter toward the tip, each set with its own needles. */
+    g.strokeStyle = "#3a2c1e";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(H / 2, N);
+    g.lineTo(H / 2, H + 14);
+    g.stroke();
+    for (let i = 0; i < 19; i++) {
+      const t = i / 18;
+      const y0 = N - 6 - t * (H - 26);
+      const long = H * 0.47 * Math.sin(Math.PI * (0.2 + t * 0.76)) + 6;
+      for (const s of [-1, 1]) {
+        const turn = s * (1.18 - t * 0.55 + (r() - 0.5) * 0.24);
+        const reach = long * (0.8 + r() * 0.28);
+        const [dx, dy] = [Math.sin(turn), -Math.cos(turn)];
+        for (let n = 0, all = Math.ceil(reach / 3.4); n <= all; n++) {
+          const u = n / all;
+          const [x, y] = [H / 2 + dx * reach * u, y0 + dy * reach * u];
+          /* New growth at the ends is paler. */
+          const light = 13 + u * 12 + r() * 9;
+          for (const side of [-1, 1]) leaf(x, y, 10.5 - u * 3.5, 1.9, turn + side * (0.62 + r() * 0.3), light, 96 + r() * 22);
+        }
+      }
     }
-    g.fillStyle = "#3a2c1e";
-    g.fillRect(H / 2 - 3, H + 24, 6, H * 0.9);
     /* Palm frond: blades down both sides of a rib. */
     for (let i = 0; i < 46; i++) {
       const t = i / 46;
@@ -163,10 +182,23 @@ function leafSheet(T: Three): THREE.CanvasTexture {
     g.fillStyle = "#7b8a45";
     g.fillRect(H * 1.5 - 2, H + 16, 4, H - 20);
   }
+  clean.getContext("2d")?.drawImage(canvas, 0, 0, CELL * 2, CELL * 2);
+  if (g) backdrop(g, N, N);
   const tex = new T.CanvasTexture(canvas);
   tex.colorSpace = T.SRGBColorSpace;
   tex.anisotropy = k > 1 ? 16 : 4;
-  return tex;
+  return { tex, clean };
+}
+
+/** Dots to a side of one drawing, in the small copy the far pictures are made from. */
+const CELL = 128;
+
+/** A faint green behind a cut-out. Without it the empty dots count as black and every leaf gets a dark edge. */
+function backdrop(g: CanvasRenderingContext2D, w: number, h: number) {
+  g.globalCompositeOperation = "destination-over";
+  g.fillStyle = "rgba(52, 74, 32, 0.12)";
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = "source-over";
 }
 
 /** Bark: deep upright cracks between raised plates, drawn once and wrapped round every trunk. */
@@ -214,7 +246,7 @@ function barkSheet(T: Three): THREE.CanvasTexture {
 /** A tall bare conifer trunk: buttressed at the foot, then a long slow taper. */
 export function tallTrunk(T: Three, radius: number, height: number, sides: number): THREE.BufferGeometry {
   const m = new Mesher();
-  const steps: [number, number][] = [[-1.5, 1.95], [0.1, 1.5], [1.1, 1.14], [3, 1], [height * 0.45, 0.76], [height, 0.4]];
+  const steps: [number, number][] = [[-1.5, 1.95], [0.1, 1.5], [1.1, 1.14], [3, 1], [height * 0.45, 0.76], [height * 0.8, 0.4], [height, 0.06]];
   for (let i = 0; i + 1 < steps.length; i++) {
     const [[y0, r0], [y1, r1]] = [steps[i], steps[i + 1]];
     const k = Math.min(1, 0.62 + i * 0.12);
@@ -293,8 +325,8 @@ function pine(T: Three) {
       leaf.card(mid, [side[0] * w, (r() - 0.5) * 0.3, side[2] * w], half, unit([dir[0], 0.9, dir[2]]), 2, shadeOf(0.6 + t * 0.35 + r() * 0.12));
     }
   }
-  leaf.card([0, H - 0.3, 0], [0.4, 0, 0], [0, 0.75, 0], [0, 1, 0], 2, shadeOf(1));
-  leaf.card([0, H - 0.3, 0], [0, 0, 0.4], [0, 0.75, 0], [0, 1, 0], 2, shadeOf(1));
+  leaf.card([0, H - 0.3, 0], [0.24, 0, 0], [0, 0.75, 0], [0, 1, 0], 2, shadeOf(1));
+  leaf.card([0, H - 0.3, 0], [0, 0, 0.24], [0, 0.75, 0], [0, 1, 0], 2, shadeOf(1));
   return { bark: wood.build(T), leaves: leaf.build(T), height: H };
 }
 
@@ -400,6 +432,127 @@ export function evenLight(mat: THREE.MeshLambertMaterial): THREE.MeshLambertMate
   return mat;
 }
 
+/** Shrinking a leaf picture blurs its holes shut or its leaves away. This keeps a crown as full far off as it is close up. */
+function keepFull(mat: THREE.MeshLambertMaterial) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    before.call(mat, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <alphatest_fragment>",
+      `vec2 dots = vMapUv * vec2(textureSize(map, 0));
+      vec2 dotX = dFdx(dots), dotY = dFdy(dots);
+      diffuseColor.a *= 1.0 + 0.19 * clamp(0.5 * log2(max(dot(dotX, dotX), dot(dotY, dotY))), 0.0, 6.0);
+      #include <alphatest_fragment>`,
+    );
+  };
+}
+
+/**
+ * Draws each tree, from its real trunk and leaves, into one sheet of pictures. Far trees wear them on
+ * three crossed cards: six triangles in place of several hundred, and the same tree when it gets close.
+ */
+function drawPictures<K extends string>(T: Three, clean: HTMLCanvasElement, trees: Record<K, { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry[] }>) {
+  const names = Object.keys(trees) as K[];
+  const [W, H] = [256, 512];
+  const canvas = document.createElement("canvas");
+  canvas.width = W * names.length;
+  canvas.height = H;
+  const g = canvas.getContext("2d");
+  /* The leaf drawings at eight strengths of light, since a canvas cannot tint as it draws. */
+  const STEPS = 8;
+  const lit = Array.from({ length: STEPS }, (_, i) => {
+    const c = document.createElement("canvas");
+    c.width = clean.width;
+    c.height = clean.height;
+    const q = c.getContext("2d");
+    if (q) {
+      q.drawImage(clean, 0, 0);
+      q.globalCompositeOperation = "source-atop";
+      q.fillStyle = `rgba(8, 14, 6, ${0.66 * (1 - i / (STEPS - 1))})`;
+      q.fillRect(0, 0, c.width, c.height);
+    }
+    return c;
+  });
+  const cards = {} as Record<K, THREE.BufferGeometry>;
+  names.forEach((name, n) => {
+    const { bark, leaves } = trees[name];
+    let [half, top] = [0.5, 1];
+    for (const l of leaves) {
+      const p = l.getAttribute("position");
+      for (let i = 0; i < p.count; i++) [half, top] = [Math.max(half, Math.abs(p.getX(i)), Math.abs(p.getZ(i))), Math.max(top, p.getY(i))];
+    }
+    half *= 1.01;
+    top *= 1.01;
+    const X = (x: number) => n * W + ((x / half) * 0.5 + 0.5) * W;
+    const Y = (y: number) => H - (y / top) * H;
+    const draws: [number, () => void][] = [];
+    if (g) {
+      const bp = bark.getAttribute("position");
+      const bc = bark.getAttribute("color");
+      const bn = bark.getAttribute("normal");
+      const ink = (v: number) => Math.round(255 * Math.min(1, v * 0.46) ** (1 / 2.2));
+      for (let i = 0; i + 2 < bp.count; i += 3) {
+        const side = 0.62 + 0.38 * bn.getX(i);
+        const tone = `rgb(${ink(bc.getX(i) * side)},${ink(bc.getY(i) * side)},${ink(bc.getZ(i) * side)})`;
+        draws.push([(bp.getZ(i) + bp.getZ(i + 1) + bp.getZ(i + 2)) / 3, () => {
+          g.fillStyle = g.strokeStyle = tone;
+          g.beginPath();
+          for (let k = 0; k < 3; k++) g.lineTo(X(bp.getX(i + k)), Y(bp.getY(i + k)));
+          g.closePath();
+          g.fill();
+          g.stroke();
+          /* A crack up each side, so the trunk still reads as bark. */
+          g.strokeStyle = "rgba(14, 8, 5, 0.5)";
+          g.beginPath();
+          g.moveTo(X(bp.getX(i)), Y(bp.getY(i)));
+          g.lineTo(X(bp.getX(i + 1)), Y(bp.getY(i + 1)));
+          g.stroke();
+        }]);
+      }
+      for (const l of leaves) {
+        const [p, uv, c] = [l.getAttribute("position"), l.getAttribute("uv"), l.getAttribute("color")];
+        /* Six corners to a card: 0 is its foot on the left, 1 on the right, 5 its head on the left. */
+        for (let i = 0; i + 5 < p.count; i += 6) {
+          const z = (p.getZ(i) + p.getZ(i + 2)) / 2;
+          const [x0, y0, x1, y1, x2, y2] = [i, i + 1, i + 5].flatMap((k) => [X(p.getX(k)), Y(p.getY(k))]);
+          const [u, v, wide, tall] = [uv.getX(i), uv.getY(i), uv.getX(i + 1) - uv.getX(i), uv.getY(i + 5) - uv.getY(i)].map((q) => q * CELL * 2);
+          /* Leaves at the back of the crown sit in its shade. */
+          const light = c.getY(i) ** (1 / 2.2) * (0.72 + 0.28 * Math.min(1, z / half + 0.6));
+          const sheet = lit[Math.max(0, Math.min(STEPS - 1, Math.round(light * (STEPS - 1))))];
+          draws.push([z, () => {
+            g.setTransform((x1 - x0) / wide, (y1 - y0) / wide, (x0 - x2) / tall, (y0 - y2) / tall, x2, y2);
+            g.drawImage(sheet, u, CELL * 2 - v - tall, wide, tall, 0, 0, wide, tall);
+            g.setTransform(1, 0, 0, 1, 0, 0);
+          }]);
+        }
+      }
+      g.save();
+      g.beginPath();
+      g.rect(n * W + 1, 0, W - 2, H);
+      g.clip();
+      for (const [, draw] of draws.sort((a, b) => a[0] - b[0])) draw();
+      g.restore();
+    }
+    const m = new Mesher();
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI;
+      const [rx, rz] = [Math.cos(a), Math.sin(a)];
+      const corner = (s: number, y: number) => m.vert([rx * half * s, top * y, rz * half * s], unit([rx * s * 0.6, 0.45 + y * 0.5, rz * s * 0.6]), (n + 0.5 + s * 0.492) / names.length, y, [1, 1, 1]);
+      for (const [s, y] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) corner(s, y);
+    }
+    cards[name] = m.build(T);
+  });
+  if (g) backdrop(g, canvas.width, H);
+  const tex = new T.CanvasTexture(canvas);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const mat = new T.MeshLambertMaterial({ map: tex, alphaTest: 0.42, side: T.DoubleSide });
+  evenLight(mat);
+  keepFull(mat);
+  mat.customProgramCacheKey = () => "tree-picture";
+  return { mat, cards, tex };
+}
+
 /** One breeze for every tree on the map: seconds, and how hard it blows. */
 const wind = { uGust: { value: 0 }, uBlow: { value: 1 } };
 export function blow(now: number, hard: number) {
@@ -437,13 +590,15 @@ function sway(mat: THREE.MeshLambertMaterial) {
 }
 
 export function createTreeKit(T: Three): TreeKit {
-  const sheet = leafSheet(T);
+  const { tex: sheet, clean } = leafSheet(T);
+  const extra: { dispose(): void }[] = [];
   const skin = barkSheet(T);
   const bark = new T.MeshLambertMaterial({ map: skin, vertexColors: true });
   const leaves = new T.MeshLambertMaterial({ map: sheet, vertexColors: true, alphaTest: 0.42, side: T.DoubleSide });
   /* Leaves keep the crown's round shading from both sides; a flipped normal turns half the
      cards black. */
   evenLight(leaves);
+  keepFull(leaves);
   sway(leaves);
   const parts: TreeKit["parts"] = {
     oak: broadleaf(T, 5, { trunk: 3.4, crown: [0, 6.5, 0], radius: [3.6, 2.8, 3.6], cards: 160, size: 1.15, cell: 0 }),
@@ -466,7 +621,13 @@ export function createTreeKit(T: Three): TreeKit {
     bark,
     leaves,
     parts,
+    pictures(trees) {
+      const { mat, cards, tex } = drawPictures(T, clean, trees);
+      extra.push(mat, tex, ...(Object.values(cards) as THREE.BufferGeometry[]));
+      return { mat, cards };
+    },
     dispose() {
+      for (const x of extra) x.dispose();
       sheet.dispose();
       skin.dispose();
       bark.dispose();
