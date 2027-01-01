@@ -2,7 +2,7 @@
  * The Lab's room: a battery on a bench in a dark warehouse, with three live monitors behind it.
  *
  * `set()` takes the settings from the panel. A new battery drops onto the bench while the old
- * one fades, and every monitor redraws from the same figures the panel shows. The Simulation
+ * one fades, and every monitor redraws from the same figures the panel shows. The Arcade
  * page uses the same room with the starting settings as its preview.
  */
 import type * as THREE from "three";

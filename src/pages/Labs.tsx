@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Builder, BuilderDoor } from "../components/garage/Builder";
 import { Garage } from "../components/garage/Garage";
 import { LabRoom } from "../components/garage/LabRoom";
@@ -21,7 +21,7 @@ import "../styles/garage.css";
 const RideYourSetup = lazy(() => import("../ride/RideYourSetup"));
 
 /**
- * The Simulation page: two doors, then whichever room was picked.
+ * The Arcade page: two doors, then whichever room was picked.
  *
  * The Garage is one 3D bike filling the screen, with Build, Tune and Mods as its tabs. The
  * Lab is laid out the same way around a battery on a bench and three live monitors. Every tab keeps its own
@@ -44,8 +44,6 @@ function Doors() {
   const slots = useSavedBuildSlots();
   const [riding, setRiding] = useState<{ choices: BuildChoices; map?: RideMap; how?: RideHow } | null>(null);
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
-  const fromMap = (useLocation().state as { fromMap?: boolean } | null)?.fromMap === true;
   const asked = params.get("ride") ?? "";
   const kept = useKeptRoom();
   const build = useRef(saved.choices);
@@ -58,8 +56,7 @@ function Doors() {
   }, [asked]);
   const leave = () => {
     setRiding(null);
-    if (fromMap) navigate("/#service-area", { replace: true });
-    else if (asked) setParams({}, { replace: true });
+    if (asked) setParams({}, { replace: true });
   };
   return (
     <div className="page lab-page doors">

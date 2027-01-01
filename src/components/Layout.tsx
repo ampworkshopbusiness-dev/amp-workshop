@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { WorthBadge, useNetWorth } from "./ui/Rating";
+import { WorthBadge, useNetWorth, usePlayed } from "./ui/Rating";
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { SettingsDock } from "./ui/SettingsDock";
 import { MessageDock } from "./ui/MessageDock";
@@ -295,6 +295,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const cta = booking ? { to: "/diagnose", label: copy.nav.cta } : { to: "/service", label: copy.home.heroCtaBook };
 
   const rating = useNetWorth();
+  const played = usePlayed();
   const telHref = site.contactPhone ? `tel:${site.contactPhone.replace(/\D/g, "")}` : "";
 
   return (
@@ -334,12 +335,14 @@ export function Layout({ children }: { children: ReactNode }) {
              * it, so the account reads as "who am I here" rather than one more section.
              * The label stays in copy.ts - it is the accessible name and the tooltip.
              */}
-            <div className="awsh-game">
-              <Link to={copy.nav.ranking.to} className="awsh-rating" aria-label={`${copy.nav.ranking.label} ${rating.toLocaleString("en-US")}`}>
-                <WorthBadge worth={rating} />
-              </Link>
-              <CornerMenu of={copy.nav.corner.game} />
-            </div>
+            {played ? (
+              <div className="awsh-game">
+                <Link to={copy.nav.ranking.to} className="awsh-rating" aria-label={`${copy.nav.ranking.label} ${rating.toLocaleString("en-US")}`}>
+                  <WorthBadge worth={rating} />
+                </Link>
+                <CornerMenu of={copy.nav.corner.game} />
+              </div>
+            ) : null}
             <div className="awsh-account">
               <NavLink
                 to={copy.nav.account.to}

@@ -64,7 +64,7 @@ function useBadgePay() {
 /** What the stage shows. In steps of ten, so the picture is not rebuilt for every blueprint. */
 const stageOf = (l: Lot, have: number, owned: boolean) => (owned ? l.id : `${l.id}~${Math.floor((Math.min(1, have / l.prints) * 10)) * 10}`);
 
-/** The card on the Simulation page. */
+/** The card on the Arcade page. */
 export function BuilderDoor() {
   const prints = usePrints();
   const wallet = useWallet();
