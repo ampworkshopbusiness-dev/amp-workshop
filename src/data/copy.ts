@@ -34,9 +34,9 @@ export const copy = {
     book: { title: "Bike acting up?", body: "Book a visit and get it fixed at your door, or find the fault first for free." },
     items: [
       { to: "/library", label: "Symptoms", tone: "var(--cyan)" },
-      { to: "/labs", label: "Arcade", tone: "var(--violet)" },
       { to: "/service", label: "Repairs", tone: "var(--volt)" },
       { to: "/requests", label: "Requests", tone: "var(--orange, var(--warn))" },
+      { to: "/labs", label: "Arcade", tone: "var(--violet)" },
       { to: "/passes", label: "Membership", tone: "var(--rose)" },
     ],
     /*
