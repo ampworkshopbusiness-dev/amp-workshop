@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { AmbientReviews } from "../components/money/AmbientReviews";
 import { ReviewForm } from "../components/ui/ReviewForm";
 import { pageMeta } from "../config/pages";
@@ -22,6 +23,13 @@ import { useSeo } from "../lib/useSeo";
 export function Reviews() {
   useSeo(pageMeta("/reviews"));
 
+  /* After the page's own jump to the top, go where the "Leave a review" button pointed. */
+  useEffect(() => {
+    if (window.location.hash !== "#leave-a-review") return;
+    const t = window.setTimeout(() => document.getElementById("leave-a-review")?.scrollIntoView({ behavior: "instant" }), 250);
+    return () => window.clearTimeout(t);
+  }, []);
+
   return (
     <div className="page rd-prose rv-page">
       <header className="rd-hero">
@@ -39,7 +47,7 @@ export function Reviews() {
         </a>
       </p>
 
-      <div className="rv-ask">
+      <div className="rv-ask" id="leave-a-review">
         <ReviewForm />
       </div>
     </div>

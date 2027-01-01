@@ -133,10 +133,11 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
     /* The big ones are drawn full size already. */
     const cut: Partial<Record<TreeKind, number>> = { fir: 0.86, redwood: 0.82, poplar: 0.85 };
     const byKind = new Map<TreeKind, THREE.Matrix4[]>();
-    const plant = (kind: TreeKind, x: number, z: number, size: number) => {
-      const list = byKind.get(kind) ?? [];
+    const farther = new Map<TreeKind, THREE.Matrix4[]>();
+    const plant = (kind: TreeKind, x: number, z: number, size: number, to = byKind) => {
+      const list = to.get(kind) ?? [];
       list.push(place(x, -0.05, z, rand() * 6.28, size * (cut[kind] ?? 1)));
-      byKind.set(kind, list);
+      to.set(kind, list);
     };
     const total = isLow() ? count * 0.55 : count;
     const hw = (BOUNDS.maxX - BOUNDS.minX) / 2 + 6;
@@ -146,7 +147,7 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
       const deep = rand();
       const k = (1.03 + deep * 0.5) / Math.max(Math.abs(Math.cos(a)) / hw, Math.abs(Math.sin(a)) / hd);
       /* Taller toward the back, so the wood rises behind itself. */
-      plant(kinds[Math.floor(rand() * kinds.length)], INNER.x + Math.cos(a) * k, INNER.z + Math.sin(a) * k, small + (tall - small) * (deep * 0.7 + rand() * 0.3));
+      plant(kinds[Math.floor(rand() * kinds.length)], INNER.x + Math.cos(a) * k, INNER.z + Math.sin(a) * k, small + (tall - small) * (deep * 0.7 + rand() * 0.3), deep > (isLow() ? 0.2 : 0.4) ? farther : byKind);
     }
     if (inside)
       for (let i = 0; i < total * 0.5; i++) {
@@ -159,6 +160,9 @@ export function createTrackKit(T: Three, scene: THREE.Scene, track: Track, accen
       scatter(trees.parts[kind].bark, trees.bark, list);
       scatter(trees.parts[kind].leaves, trees.leaves, list, [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4]);
     }
+    /* No one gets near the back of the wood, so pictures of the same trees stand there. */
+    const back = trees.pictures(Object.fromEntries([...farther.keys()].map((k) => [k, { bark: trees.parts[k].bark, leaves: [trees.parts[k].leaves] }])) as Record<TreeKind, { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry[] }>);
+    for (const [kind, list] of farther) scatter(back.cards[kind], back.mat, list, [0xffffff, 0xe6f0d0, 0xf6e6b8, 0xd2e4c4]);
     /* Brush in clumps: under the trees outside, and wherever `inside` leaves room. */
     const clumps = Array.from({ length: isLow() ? 60 : 170 }, () => {
       const a = rand() * Math.PI * 2;

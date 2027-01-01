@@ -315,6 +315,9 @@ export function AmbientReviews({ teaser = false }: { teaser?: boolean }) {
               {every.length}
               {copy.reviews.seeAllAfter}
             </Link>
+            <Link className="btn btn-primary" to="/reviews#leave-a-review">
+              {copy.reviews.formTitle}
+            </Link>
           </p>
           <p className="hmp-quotes-note">{copy.reviews.panelLead}</p>
         </>

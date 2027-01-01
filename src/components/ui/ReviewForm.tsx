@@ -32,7 +32,7 @@ export function ReviewForm() {
   const [website, setWebsite] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState("");
-  const form = useRef<HTMLFormElement | null>(null);
+  const form = useRef<HTMLElement | null>(null);
 
   /* The one moment a form is allowed to make a noise: it answers a request that
      left the device. */
@@ -40,6 +40,8 @@ export function ReviewForm() {
     if (status === "sent") {
       fx("good");
       spark(form.current);
+      /* The thank-you is much shorter than the form, so a phone would be left looking at the footer. */
+      form.current?.scrollIntoView({ block: "center" });
     } else if (status === "error") {
       fx("bad");
     }
@@ -88,7 +90,7 @@ export function ReviewForm() {
 
   if (status === "sent") {
     return (
-      <div className="panel rv-form">
+      <div ref={(el) => void (form.current = el)} className="panel rv-form">
         <strong className="rv-form-title">{copy.reviews.sentTitle}</strong>
         <p className="muted rv-form-text">{copy.reviews.sentBody}</p>
         <button type="button" className="btn btn-ghost" onClick={() => setStatus("idle")}>
@@ -99,7 +101,7 @@ export function ReviewForm() {
   }
 
   return (
-    <form ref={form} onSubmit={submit} className="panel rv-form">
+    <form ref={(el) => void (form.current = el)} onSubmit={submit} className="panel rv-form">
       <div>
         <h3 className="rv-form-title">{copy.reviews.formTitle}</h3>
         <p className="muted rv-form-text">{copy.reviews.formBody}</p>
@@ -109,7 +111,7 @@ export function ReviewForm() {
         <legend className="rv-rating-legend">{copy.reviews.ratingLegend}</legend>
         <div className="rv-stars">
           {[1, 2, 3, 4, 5].map((n) => (
-            <label className="rv-star" key={n}>
+            <label className="rv-star" key={n} data-lit={n <= rating || undefined}>
               {/* Visually hidden, still focusable: the arrows move between stars and the
                   screen reader reads the number rather than five shapes. */}
               <input
@@ -128,6 +130,9 @@ export function ReviewForm() {
               </span>
             </label>
           ))}
+          <span className="rv-stars-said" aria-hidden="true">
+            {rating === 0 ? "" : rating === 1 ? copy.reviews.starOne : `${rating} ${copy.reviews.starMany}`}
+          </span>
         </div>
       </fieldset>
 

@@ -641,7 +641,7 @@ export function createFreeWorld(
   };
   /** Meshes hidden once they are wholly past the fog. */
   const sight = createSight();
-  const sectors: { mesh: THREE.Object3D; x: number; z: number; r: number; near: number; box: [number, number, number, number] }[] = [];
+  const sectors: { mesh: THREE.Object3D; x: number; z: number; r: number; near: number; past?: number; box: [number, number, number, number] }[] = [];
   const inSector = (mesh: THREE.Mesh | THREE.InstancedMesh, bounds: THREE.Sphere | null): void => {
     const whole = mesh instanceof T.InstancedMesh ? (mesh.computeBoundingBox(), mesh.boundingBox!) : (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox!);
     /* A little inside its edges, so a kerb on the line does not count as the block next door. */
@@ -2251,6 +2251,21 @@ export function createFreeWorld(
       leaves: instanced(treeMarks[k], treeKit.leaves, treeKit.parts[k].leaves),
     });
   }
+  /* Past that distance each block's trees turn into their own pictures. Both share one list of places, so a felled tree is gone from both. */
+  {
+    const far = treeKit.pictures(Object.fromEntries(forest.map((f) => [f.kind, { bark: treeKit.parts[f.kind].bark, leaves: [treeKit.parts[f.kind].leaves] }])) as Record<TreeKind, { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry[] }>);
+    tone(far.mat, 0xffffff, null, 0.3);
+    for (const f of forest)
+      for (const near of f.leaves) {
+        const im = new T.InstancedMesh(far.cards[f.kind], far.mat, near.count);
+        im.instanceMatrix = near.instanceMatrix;
+        im.boundingSphere = near.boundingSphere!.clone();
+        inSector(im, im.boundingSphere);
+        sectors[sectors.length - 1].past = nearOf(treeKit.leaves);
+        staticRoot.add(im);
+        ownedWorld.push(im);
+      }
+  }
   const flat = trackGeo(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
   const softMat = basic(0x000000, { map: surfaces.soft, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   instanced(shadeMarks, softMat, flat, 1);
@@ -2449,7 +2464,7 @@ export function createFreeWorld(
     const reach = (scene.fog as THREE.Fog | null)?.far ?? 430;
     /* Only what is near enough, and not behind other buildings. */
     sight.step(dt, eye ?? { x: px, y: py + 2.5, z: pz }, reach);
-    for (const q of sectors) q.mesh.visible = Math.hypot(q.x - px, q.z - pz) - q.r < Math.min(reach, q.near) && sight.any(...q.box);
+    for (const q of sectors) q.mesh.visible = Math.hypot(q.x - px, q.z - pz) - q.r < Math.min(reach, q.near) && (q.past === undefined || Math.hypot(q.x - px, q.z - pz) - q.r >= q.past) && sight.any(...q.box);
     traffic.step(now, px, pz, py);
     cityTime.value = now;
     trains.step(dt);

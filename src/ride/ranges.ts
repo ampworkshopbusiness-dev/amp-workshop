@@ -75,23 +75,24 @@ export function boulderGeometry(T: Three): THREE.BufferGeometry {
 }
 
 /** Pines and boulders over a stretch of open hillside. `spot` gives a place, or null to skip one. */
-export function dressHill(T: Three, to: THREE.Object3D, own: <X extends { dispose(): void }>(x: X) => X, count: { pines: number; rocks: number }, spot: () => { x: number; y: number; z: number } | null, tall = 11): void {
+export function dressHill(T: Three, to: THREE.Object3D, own: <X extends { dispose(): void }>(x: X) => X, count: { pines: number; rocks: number }, spot: () => { x: number; y: number; z: number } | null, tall = 11, pictured?: { geo: THREE.BufferGeometry; mat: THREE.Material; height: number }): void {
   const o = new T.Object3D();
   const tint = new T.Color();
   const lay = (n: number, geo: THREE.BufferGeometry, rock: boolean) => {
-    const mesh = own(new T.InstancedMesh(own(geo), own(new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, flatShading: rock })), n));
+    const pic = rock ? undefined : pictured;
+    const mesh = own(new T.InstancedMesh(pic?.geo ?? own(geo), pic?.mat ?? own(new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, flatShading: rock })), n));
     let k = 0;
     for (let i = 0; i < n; i++) {
       const at = spot();
       if (!at) continue;
       const r = hash(i, n);
-      const s = rock ? 1 + r * r * 5 : tall * (0.6 + r * 0.8);
+      const s = rock ? 1 + r * r * 5 : (tall * (0.6 + r * 0.8)) / (pic?.height ?? 1);
       o.position.set(at.x, at.y - (rock ? s * 0.2 : 0.4), at.z);
       o.rotation.set(rock ? r : 0, r * 40, 0);
       o.scale.set(s, s, rock ? s * (0.7 + r * 0.5) : s);
       o.updateMatrix();
       mesh.setMatrixAt(k, o.matrix);
-      mesh.setColorAt(k++, rock ? tint.setHSL(0.08, 0.07 + r * 0.06, 0.42 + r * 0.14) : tint.setHSL(0.29 + r * 0.07, 0.24 + r * 0.12, 0.2 + hash(n, i) * 0.1));
+      mesh.setColorAt(k++, rock ? tint.setHSL(0.08, 0.07 + r * 0.06, 0.42 + r * 0.14) : pic ? tint.setHSL(0.24 + r * 0.08, 0.3, 0.72 + hash(n, i) * 0.24) : tint.setHSL(0.29 + r * 0.07, 0.24 + r * 0.12, 0.2 + hash(n, i) * 0.1));
     }
     mesh.count = k;
     mesh.frustumCulled = false;

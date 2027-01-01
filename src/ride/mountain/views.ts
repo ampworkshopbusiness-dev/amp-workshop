@@ -20,7 +20,7 @@ interface Kit {
   plain: THREE.Material;
   sign(top: string, sub?: string): THREE.Material;
   /** Leafy crowns and their bark, for brush and young firs close to the wall. */
-  leaf: { brush: THREE.BufferGeometry; fir: THREE.BufferGeometry; trunk: THREE.BufferGeometry; leaves: THREE.Material; bark: THREE.Material };
+  leaf: { brush: THREE.BufferGeometry; fir: THREE.BufferGeometry; trunk: THREE.BufferGeometry; leaves: THREE.Material; bark: THREE.Material; far: { geo: THREE.BufferGeometry; mat: THREE.Material; height: number } };
   boulder: THREE.BufferGeometry;
   /** How far out the ordinary hills are loaded, metres. */
   loaded: number;
@@ -215,7 +215,7 @@ export function createViews(T: Three, map: Mountain, high: boolean, k: Kit) {
       const y = Math.max(r < k.loaded ? map.heightAt(p.x, p.z) : -999, height(r, a, p.x, p.z));
       /* Nothing as tall as the wall: the whole point is to see over it. */
       return y + 20 > lot.y && r < 240 ? null : { ...p, y };
-    }, 19);
+    }, 19, k.leaf.far);
     return group;
   });
   return {

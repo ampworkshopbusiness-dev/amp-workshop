@@ -54,3 +54,30 @@ html body .awsh-main .hmp-q-slide[data-active="true"] { transition: opacity 1ms 
 @keyframes rev-in { from { opacity: 0; } }
 
 .hmp-q-stage { overflow: visible; padding-bottom: 10px; }
+
+/* The leave-a-review form. */
+.hmp-quotes-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.rv-ask { scroll-margin-top: 120px; }
+.rv-form { display: grid; gap: 14px; max-width: 640px; }
+.rv-form > * { margin: 0; }
+.rv-form-title { font-size: 24px; }
+.rv-form-text { margin-top: 6px; }
+.rv-rating-set { border: 0; padding: 0; min-width: 0; }
+.rv-rating-legend { padding: 0; font-weight: 600; }
+.rv-stars { display: flex; align-items: center; margin-left: -6px; }
+.rv-star { position: relative; display: grid; place-items: center; width: 52px; height: 52px; cursor: pointer; }
+.rv-star-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rv-star-glyph { font-size: 40px; line-height: 1; color: color-mix(in oklab, var(--n-amber) 24%, #39404f); transition: color 140ms, transform 180ms cubic-bezier(0.2, 1.5, 0.4, 1), text-shadow 140ms; }
+.rv-star[data-lit] .rv-star-glyph { color: var(--n-amber); text-shadow: 0 0 18px color-mix(in oklab, var(--n-amber) 65%, transparent); }
+.rv-star:has(:checked) .rv-star-glyph { transform: scale(1.14); }
+.rv-star:has(:focus-visible) { outline: 2px solid var(--n-amber); outline-offset: -3px; border-radius: 10px; }
+@media (hover: hover) {
+  .rv-stars:has(.rv-star:hover) .rv-star-glyph { color: var(--n-amber); }
+  .rv-stars .rv-star:hover ~ .rv-star .rv-star-glyph { color: color-mix(in oklab, var(--n-amber) 24%, #39404f); text-shadow: none; }
+}
+.rv-stars-said { margin-left: 8px; font-weight: 600; white-space: nowrap; }
+.rv-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+@media (max-width: 430px) {
+  html body .hmp-quotes-more { flex-wrap: nowrap; gap: 8px; }
+  html body .hmp-quotes-more .btn { flex: 1 1 auto; padding-inline: 8px; font-size: 15px; white-space: nowrap; }
+  .rv-star { width: 46px; } .rv-star-glyph { font-size: 36px; } }

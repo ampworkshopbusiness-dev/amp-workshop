@@ -240,27 +240,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     return m;
   };
 
-  /* Trees: real leaves beside the road, simple shapes further up the hill. */
+  /* Trees: real leaves beside the road, and pictures of the same trees further up the hill. */
   const kit = createTreeKit(T);
-  const cone = (levels: [number, number, number][], trunk: [number, number], leaf: RGB) => {
-    const s = new Sheet();
-    const ring = (y0: number, r0: number, y1: number, r1: number, sides: number, a: RGB, b: RGB, wob = 0) => {
-      for (let i = 0; i < sides; i++) {
-        const [t0, t1] = [(i / sides) * 6.2832, ((i + 1) / sides) * 6.2832];
-        const w = (t: number) => 1 + wob * Math.sin(t * 3 + y0);
-        const v = (t: number, r: number, y: number, c: RGB) => s.vert([Math.cos(t) * r * w(t), y, Math.sin(t) * r * w(t)], 0, 0, c);
-        const k = [v(t1, r0, y0, a), v(t0, r0, y0, a), v(t0, r1, y1, b), v(t1, r1, y1, b)];
-        s.idx.push(k[0], k[1], k[2], k[0], k[2], k[3]);
-      }
-    };
-    const bark: RGB = [0.2, 0.105, 0.07];
-    ring(-1.5, trunk[0] * 1.35, 1.2, trunk[0], 7, [0.13, 0.07, 0.05], bark);
-    ring(1.2, trunk[0], trunk[1], trunk[0] * 0.45, 7, bark, [0.25, 0.14, 0.09]);
-    const dark: RGB = [leaf[0] * 0.42, leaf[1] * 0.42, leaf[2] * 0.42];
-    for (const [y, r, h] of levels) ring(y, r, y + h, 0.04, 8, dark, leaf, 0.18);
-    return own(s.build(T));
-  };
-  const redwood = cone([[8, 2.5, 5], [11, 2.6, 5.5], [14.5, 2.3, 5.5], [18, 1.9, 5.5], [21.5, 1.4, 6]], [0.5, 24], [0.1, 0.2, 0.09]);
   const kitTall = high;
   /* Close up: a tall bare trunk with feathered boughs from a third of the way up. */
   const boughs = own(kit.parts.pine.leaves.clone().scale(1.7, 2.35, 1.7).translate(0, 5.4, 0));
@@ -273,7 +254,9 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     /* Two rows of six boughs, each two triangles. */
     const corners = 12 * 6;
     const g = own(new T.BufferGeometry());
-    const tiers = high ? [[8.6, 3.1, 0], [11.4, 3.3, 0.9], [14.6, 2.7, 2.1], [18.2, 2, 3.3]] : [[8.8, 3.3, 0], [13, 3, 0.9]];
+    const tiers = high
+      ? [[8.4, 2.5, 0], [10, 2.9, 0.9], [11.8, 3, 2.1], [13.8, 2.7, 3.3], [16, 2.3, 4.2], [18.4, 1.9, 5.3], [20.9, 1.4, 0.4], [23.4, 0.9, 1.6]]
+      : [[8.8, 3.1, 0], [13, 2.9, 0.9], [18, 2, 2.1], [22.6, 1.1, 3.3]];
     for (const n of ["position", "normal", "uv", "color"]) {
       const a = src.getAttribute(n);
       const data: number[] = [];
@@ -342,7 +325,12 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     }
   });
   const waterMat = own(new T.MeshPhongMaterial({ map: rippleTex, vertexColors: true, specular: 0x7fa3b4, shininess: 70, transparent: true, opacity: 0.88, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -20 }));
-  const oak = cone([[2.2, 3, 3.6], [3.6, 2.6, 3.2]], [0.26, 4], [0.17, 0.23, 0.08]);
+  const FAR_OAKS = ["oak", "madrone", "fir", "liveoak"] as const;
+  const far = kit.pictures({
+    redwood: { bark: trunk, leaves: [boughs, lower] },
+    giant: { bark: trunk, leaves: [canopy] },
+    ...(Object.fromEntries(FAR_OAKS.map((k) => [k, { bark: kit.parts[k].bark, leaves: [kit.parts[k].leaves] }])) as Record<(typeof FAR_OAKS)[number], { bark: THREE.BufferGeometry; leaves: THREE.BufferGeometry[] }>),
+  });
   const farMat = own(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
 
   /* ---- one stretch of road and everything beside it */
@@ -523,7 +511,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       group.add(mesh);
     };
     const near = trees.filter((t) => t.near && t.kind === "oak" && high);
-    (["oak", "madrone", "fir", "liveoak"] as const).forEach((kind, i) => {
+    FAR_OAKS.forEach((kind, i) => {
       const some = near.filter((_, n) => n % 4 === i);
       const size = kind === "fir" ? 0.9 : 1.2;
       stand(some, kit.parts[kind].bark, kit.bark, size);
@@ -538,7 +526,9 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     stand(close, trunk, kit.bark, 1);
     stand(close, boughs, kit.leaves, 1);
     stand(close, lower, kit.leaves, 1);
-    stand(tall.filter((t) => !close.includes(t)), redwood, farMat, 1);
+    const behind = tall.filter((t) => !close.includes(t));
+    stand(behind.filter((_, n) => n % 3 > 0), far.cards.redwood, far.mat, 1);
+    stand(behind.filter((_, n) => n % 3 === 0), far.cards.giant, far.mat, 1);
     stand(trees.filter((t) => t.kind === "rock"), boulder, farMat, 1);
     /* Ferns under the trees. */
     const ferns: typeof trees = [];
@@ -552,7 +542,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       ferns.push({ x: p.x, z: p.z, y: map.heightAt(p.x, p.z) + 0.08, k: 0.55 + ((n * 0.37) % 1) * 0.55, yaw: n % 6.28, kind: "oak", near: true });
     }
     stand(ferns, fern, farMat, 1);
-    stand(trees.filter((t) => t.kind === "oak" && !(t.near && high)), oak, farMat, 1.15);
+    const back = trees.filter((t) => t.kind === "oak" && !(t.near && high));
+    FAR_OAKS.forEach((kind, i) => stand(back.filter((_, n) => n % 4 === i), far.cards[kind], far.mat, kind === "fir" ? 0.9 : 1.2));
     return { group, geos };
   };
 
@@ -708,7 +699,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   });
   const paveMat = own(solid(T, high, { map: paveTex, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
   paveMat.userData.wet = 1;
-  const views = createViews(T, map, high, { root, own, sheet: () => new Sheet(), box: boxInto, pave: paveMat, plain: farMat, sign: nameMat, leaf: { brush: kit.parts.liveoak.leaves, fir: kit.parts.fir.leaves, trunk: kit.parts.fir.bark, leaves: kit.leaves, bark: kit.bark }, boulder, loaded: REACH });
+  const views = createViews(T, map, high, { root, own, sheet: () => new Sheet(), box: boxInto, pave: paveMat, plain: farMat, sign: nameMat, leaf: { brush: kit.parts.liveoak.leaves, fir: kit.parts.fir.leaves, trunk: kit.parts.fir.bark, leaves: kit.leaves, bark: kit.bark, far: { geo: far.cards.fir, mat: far.mat, height: kit.parts.fir.height } }, boulder, loaded: REACH });
   let density = 1;
   /** Which way along the road the rider is going: cars come from there. */
   let way: 1 | -1 = 1;
