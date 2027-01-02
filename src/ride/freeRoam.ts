@@ -18,7 +18,7 @@ import type { FelledTree } from "./damage";
 import { createStreetMarks, type Plate, type Word } from "./city/streetMarks";
 import type * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { PROP_KINDS, mendProps, propHit, propsOf, type StreetProp } from "./city/street";
+import { PROP_KINDS, benchesNear, mendProps, propHit, propsOf, type StreetProp } from "./city/street";
 import {
   BLOCKS,
   CHUNK_SIZE,
@@ -68,6 +68,8 @@ import {
   minimapData,
   obstaclesNear,
   outOfBounds,
+  roadNear,
+  roofAt,
   rampBaseHalf,
   rampSideRun,
   sidewalkCornerPads,
@@ -2593,10 +2595,13 @@ export function createFreeWorld(
     collides: collidesFn,
     inWater: inWaterFn,
     outOfBounds: outOfBoundsFn,
+    roofAt,
+    roadNear,
     knock: (id) => traffic.knock(id),
     ram: (...hit) => traffic.ram(...hit),
     fellTree,
     propAt: propHit,
+    seatsNear: benchesNear,
     breakProp,
     setGold: (on) => {
       carKit.setGold(on);

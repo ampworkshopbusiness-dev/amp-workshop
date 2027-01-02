@@ -29,6 +29,26 @@ float seaUp(vec2 at){
 }
 `;
 
+/** `seaUp` again, for what floats: how far the swell lifts the water at one spot. Keep the two the same. */
+export function seaUpAt(x: number, y: number, clock: number): number {
+  const { exp, sin, floor, max, min } = Math;
+  const ease = (a: number, b: number, v: number) => {
+    const t = min(1, max(0, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const p = (x * 0.13 - 2.2 * exp(-max(x, -5) / 38) + 0.9 * sin(y * 0.022) + 0.5 * sin(y * 0.057 + x * 0.011 + 2) + clock * 0.92) / 6.28319;
+  const n = floor(p);
+  const wx = (p - n - 0.5) * 6.28319;
+  const wy = min(1.1, max(0.1, 0.6 + 0.3 * sin(n * 2.4 + y * 0.013) + 0.24 * sin(n * 4.1 - y * 0.031)));
+  const over = (x - 64) / 34;
+  const stand = exp(-over * over);
+  const body = exp(-wx * wx * (wx < 0 ? 1 + 2.6 * stand : 0.6));
+  const roll = (1.3 * body * wy - 0.36) * (0.75 + 0.8 * stand) * ease(2, 50, x);
+  const cross = 0.25 * sin(x * 0.071 + y * 0.047 + clock * 0.7) + 0.14 * sin(x * 0.19 - y * 0.11 + clock * 1.2);
+  const wash = 0.3 * sin(0.9 * sin(y * 0.022) + 0.5 * sin(y * 0.057 + 2) + clock * 0.92 + 1.2) + 0.05 * sin(y * 0.21 + clock * 0.5);
+  return (roll + cross * ease(8, 40, x)) * (1 - ease(560, 780, x)) + wash * (1 - ease(0, 34, x));
+}
+
 /*
  * Foam is a web of bubbles. The less of it there is, the more the web opens up, so a patch thins
  * out into lace and threads. Full at 1, gone at 0.

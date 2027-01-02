@@ -1,7 +1,9 @@
 import type * as THREE from "three";
 import { copy } from "../../data/copy";
 import { CAR_SPEC, createCarKit, type CarVariant } from "../city/cars";
+import type { Seat } from "../benches";
 import type { Obstacle } from "../city/layout";
+import { shopRoof, steadRoof } from "../roofs";
 import { Sheet } from "../sheet";
 import { createShops, frontOf, STEEL, WHITE, WOOD, type Front, type Painted, type RGB } from "../shops";
 import { landHeight } from "./land";
@@ -39,6 +41,7 @@ const PAINT = [0xd8a713, 0xe9ebee, 0x24466f, 0x8c1f22, 0x4b5a48, 0xc9ced6, 0x202
 /** Two places after Davenport: at the start a main street of wooden shops with a white church on the hill, and at the far end a working village under the old cement works. */
 export function createCoastTowns(T: Three, root: THREE.Object3D, o: { high: boolean; own: <X extends { dispose(): void }>(x: X) => X; paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): THREE.Texture }) {
   const solids: Obstacle[] = [];
+  const seats: Seat[] = [];
   const coats: [string, string][] = [["#efe7d2", "#7a1d1a"], ["#20302a", "#e8dcb8"], ["#8a3a1c", "#fbe9c8"], ["#123a55", "#f2f2ea"], ["#d9a62a", "#2a1a14"], ["#2c6f73", "#f4efe0"], ["#b8322a", "#ffffff"], ["#26292d", "#f0c440"]];
   const rows: Painted[] = [...copy.labs.ride.coastTown.shops, ...copy.labs.ride.coastTown.village].map((t, i) => [t, ...coats[i % coats.length]]);
   const plainMat = o.own(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
@@ -52,16 +55,16 @@ export function createCoastTowns(T: Three, root: THREE.Object3D, o: { high: bool
     g.fillRect(0, 0, 64, 64);
   });
   const kit = createCarKit(T, o.own, { soft, reflection: soft });
-  const walls: { x: number; z: number; ix: number; iz: number; wide: number; deep: number }[] = [];
+  const walls: { x: number; y: number; z: number; ix: number; iz: number; wide: number; deep: number; roof?: (across: number) => number }[] = [];
   const spot = (x: number, z: number, up = 0): RGB => [x + bend(z), rise(z) + up, z];
   /** Facing the sea, `x` inland from the centre line. */
   const inland = (x: number, z: number, up = 0) => {
     const [cs, sn] = [Math.cos(heading(z)), Math.sin(heading(z))];
     return { f: frontOf(-x + bend(z), rise(z) + up, z, -cs, -sn), ix: -cs, iz: -sn };
   };
-  const wall = (f: (a: number, r: number, y: number) => RGB, ix: number, iz: number, wide: number, deep: number) => {
+  const wall = (f: (a: number, r: number, y: number) => RGB, ix: number, iz: number, wide: number, deep: number, roof?: (across: number) => number) => {
     const p = f(0, 0, 0);
-    walls.push({ x: p[0], z: p[2], ix, iz, wide, deep });
+    walls.push({ x: p[0], y: p[1], z: p[2], ix, iz, wide, deep, roof });
   };
   const post = (p: RGB, r: number, h: number) => solids.push({ x: p[0], z: p[2], r, h: p[1] + h, kind: "prop" });
   /** A motel, a boat yard, a farm stand, a barn and a water tower, strung along a gravel shoulder. */
@@ -214,6 +217,8 @@ export function createCoastTowns(T: Three, root: THREE.Object3D, o: { high: bool
       for (const a of [-0.75, 0.75]) block(plain, f, a - 0.05, a + 0.05, -0.22, 0.34, 0, 0.42, WHITE);
       const p = f(0, 0, 0);
       solids.push({ x: p[0], z: p[2], r: 0.7, h: p[1] + 0.9, kind: "prop" });
+      const q = f(0, -1, 0);
+      seats.push({ x: p[0], y: p[1], z: p[2], yaw: Math.atan2(q[0] - p[0], -(q[2] - p[2])) });
     }
   };
   const groups = TOWNS.map(({ z: middle, plots }, n) => {
@@ -225,8 +230,7 @@ export function createCoastTowns(T: Three, root: THREE.Object3D, o: { high: bool
       const x = back ? EDGE + back : FRONT;
       const { f, ix, iz } = inland(x, z, back ? landHeight(x - EDGE, z) : 0);
       shops.build(f, { wide, deep, tall, look, sign, kind });
-      const p = f(0, 0, 0);
-      walls.push({ x: p[0], z: p[2], ix, iz, wide, deep });
+      wall(f, ix, iz, wide, deep, (across) => shopRoof({ wide, tall, look, kind }, across));
     }
     if (n) village(middle);
     else mainStreet(middle);
@@ -275,10 +279,7 @@ export function createCoastTowns(T: Three, root: THREE.Object3D, o: { high: bool
       const x = p[0] - bend(p[2]);
       return [p[0], rise(p[2]) + ground(x, p[2]) + up, p[2]];
     });
-    for (const [a, r, wide, deep] of footprints(kind)) {
-      const p = f(a, r, 0);
-      walls.push({ x: p[0], z: p[2], ix, iz, wide, deep });
-    }
+    footprints(kind).forEach(([a, r, wide, deep], n) => wall((x, y, up) => f(a + x, r + y, up), ix, iz, wide, deep, (across) => steadRoof(kind, n, wide, across)));
     const group = new T.Group();
     group.name = "stead";
     shops.finish(group);
@@ -286,6 +287,16 @@ export function createCoastTowns(T: Three, root: THREE.Object3D, o: { high: bool
   });
   return {
     solids,
+    seats,
+    roofAt: (x: number, z: number): number | null => {
+      for (const q of walls) {
+        if (!q.roof || Math.abs(z - q.z) > 30) continue;
+        const [dx, dz] = [x - q.x, z - q.z];
+        const [deep, across] = [dx * q.ix + dz * q.iz, dx * q.iz - dz * q.ix];
+        if (deep > -0.5 && deep < q.deep + 0.5 && Math.abs(across) < q.wide / 2 + 0.5) return q.y + q.roof(across);
+      }
+      return null;
+    },
     /** Inside a building. */
     hit: (x: number, z: number, r: number): boolean =>
       x < bend(z) - HALF_WIDTH &&

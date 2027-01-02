@@ -1,5 +1,6 @@
 import type * as THREE from "three";
 import type { Obstacle } from "../city/layout";
+import { choppy } from "../chop";
 import { bend, lifted, ROAD_END } from "./layout";
 
 type Three = typeof import("three");
@@ -69,7 +70,8 @@ export function createRivers(T: Three, root: THREE.Object3D, o: {
     }
   });
   flow.wrapS = flow.wrapT = T.RepeatWrapping;
-  const water = own(new T.MeshLambertMaterial({ map: flow, vertexColors: true, side: T.DoubleSide }));
+  const clock = { value: 0 };
+  const water = choppy(own(new T.MeshPhongMaterial({ map: flow, bumpMap: flow, bumpScale: 3, specular: 0x6f8f96, shininess: 60, vertexColors: true, side: T.DoubleSide })), clock, 3);
   const puff = o.paint(64, 64, (g) => {
     const s = g.createRadialGradient(32, 32, 2, 32, 32, 32);
     s.addColorStop(0, "rgba(255,255,255,.5)");
@@ -168,7 +170,9 @@ export function createRivers(T: Three, root: THREE.Object3D, o: {
   return {
     solids,
     step(z: number, now: number) {
-      flow.offset.y = (now * 0.62) % 1;
+      clock.value = now;
+      /* The picture is laid from the spring to the sea, so it has to slide back along itself to run down. */
+      flow.offset.y = 1 - ((now * 0.62) % 1);
       groups.forEach(({ group, mist }, i) => {
         group.visible = Math.abs(z - RIVERS[i].z) < 1500;
         mist.position.y = Math.sin(now * 0.7 + i) * 0.5;

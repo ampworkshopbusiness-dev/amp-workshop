@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import { copy } from "../../data/copy";
 import { CAR_SPEC, createCarKit, type CarVariant } from "../city/cars";
+import type { Seat } from "../benches";
 import type { Obstacle } from "../city/layout";
 import { bend, climbAt, heading, rise } from "./layout";
 
@@ -31,7 +32,8 @@ export const onOverlook = (x: number, z: number, pad = 0): boolean => {
 };
 
 /** Gravelly old parking lots above the beach: a long strip of worn tar beside the highway, wooden posts along it, and cars nosed up to the curb. */
-export function createOverlooks(T: Three, root: THREE.Object3D, own: <X extends { dispose(): void }>(x: X) => X, bush: THREE.BufferGeometry, leaves: THREE.Material): Obstacle[] {
+export function createOverlooks(T: Three, root: THREE.Object3D, own: <X extends { dispose(): void }>(x: X) => X, bush: THREE.BufferGeometry, leaves: THREE.Material) {
+  const seats: Seat[] = [];
   let seed = 6151;
   const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
   const words = copy.labs.ride.overlook;
@@ -262,6 +264,7 @@ export function createOverlooks(T: Three, root: THREE.Object3D, own: <X extends 
       box.add(23.55, 0.22, z - 32 + s * 0.75, 0.46, 0.44, 0.08, STEEL);
       solid.push({ x: 23.55, z: z - 32 + s * 0.5, r: 0.32, h: 0.9, kind: "prop" });
     }
+    seats.push({ x: 23.6 + bend(z - 32), y: rise(z - 32), z: z - 32, yaw: Math.PI / 2 + heading(z - 32) });
     post.add(24.5, 0.55, z - 34.5, 0.12, 1.1, 0.12, STEEL);
     box.add(24.52, 1.2, z - 34.5, 0.42, 0.26, 0.34, 0x5f7f8c);
     solid.push({ x: 24.5, z: z - 34.5, r: 0.18, h: 1.3, kind: "prop" });
@@ -353,5 +356,5 @@ export function createOverlooks(T: Three, root: THREE.Object3D, own: <X extends 
     mesh.material.userData.noGrain = true;
     root.add(mesh);
   }
-  return solid;
+  return { solid, seats };
 }

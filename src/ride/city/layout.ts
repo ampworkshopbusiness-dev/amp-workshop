@@ -16,6 +16,7 @@
  *   street segments are closed, four rounded corners, Maple Crescent, Southbank Diagonal.
  * - Gentle hills in the Foothills (NW, +5 m) and Southbank (SE, +3.5 m).
  */
+import type { Seat } from "../benches";
 import type { TimeOfDay } from "../../config/rooms";
 import type * as THREE from "three";
 import type { StreetProp } from "./street";
@@ -2024,6 +2025,43 @@ function solidAt(x: number, z: number, radius: number): boolean {
   return false;
 }
 
+/** The top of the building standing here: flat on a block, a ridge on a house, and the setbacks of a tower. */
+export function roofAt(x: number, z: number): number | null {
+  const bx = blockIndex(x);
+  const bz = blockIndex(z);
+  for (let nx = Math.max(0, bx - 1); nx <= Math.min(BLOCKS - 1, bx + 1); nx++)
+    for (let nz = Math.max(0, bz - 1); nz <= Math.min(BLOCKS - 1, bz + 1); nz++)
+      for (const p of blockPlan(nx, nz).parcels) {
+        const [dx, dz] = [Math.abs(x - p.x), Math.abs(z - p.z)];
+        if (dx < p.w / 2 + 0.3 && dz < p.d / 2 + 0.3) {
+          const base = terrainHeight(p.x, p.z) + p.h;
+          if (p.front) {
+            const half = Math.min(p.w, p.d) / 2;
+            return base + 0.16 + Math.min(3.2, half * 0.62) * Math.max(0, 1 - (p.w >= p.d ? dz : dx) / half);
+          }
+          let top = base + 0.46;
+          if (p.h > 17 && dx < p.w * 0.34 && dz < p.d * 0.34) top = base + p.h * 0.2 + 0.3;
+          if (p.h > 34 && dx < p.w * 0.231 && dz < p.d * 0.231) top += p.h * 0.13;
+          return top;
+        }
+        const g = p.garage;
+        if (g && Math.abs(x - g.x) < g.w / 2 + 0.3 && Math.abs(z - g.z) < g.d / 2 + 0.3) return terrainHeight(g.x, g.z) + 3.11;
+      }
+  return null;
+}
+
+/** The closest open street, in its right-hand lane, looking along it. */
+export function roadNear(x: number, z: number): { x: number; z: number; yaw: number } {
+  const lane = 3.2;
+  const in_ = (v: number) => clamp(v, -CITY_BOUND + 30, CITY_BOUND - 30);
+  return CITY_LINES.flatMap((line) => [
+    { x: line + lane, z: in_(z), yaw: 0 },
+    { x: in_(x), z: line + lane, yaw: Math.PI / 2 },
+  ])
+    .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
+    .find((p) => !openCutAt(p.x, p.z, 3) && !collidesAt(p.x, p.z, 1)) ?? { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw };
+}
+
 export function collidesAt(x: number, z: number, radius: number, hintY?: number): boolean {
   if (outOfBounds(x, z)) return true;
   if (inWaterAt(x, z, hintY)) return true;
@@ -2197,8 +2235,16 @@ export interface FreeWorld {
   splash?(x: number, z: number, power?: number): void;
   /** Height of the water surface, where a world has rideable water. */
   waterTop?: number;
+  /** The same at one spot right now, swell and all. */
+  waterAt?(x: number, z: number): number;
+  /** The top of the building at a point, for somebody climbing it. */
+  roofAt?(x: number, z: number): number | null;
+  /** The nearest place on a road, and the way it runs there. */
+  roadNear?(x: number, z: number): { x: number; z: number; yaw: number };
   /** Tell the world the camera has gone under the water (or come back up). */
   setUnderwater?(on: boolean): void;
+  /** Benches within `r` of a point, for sitting on. */
+  seatsNear?(x: number, z: number, r: number): Seat[];
   /** The bin, bench, fence or lamp at a point, and taking it off its spot: its shape is handed over. */
   propAt?(x: number, y: number, z: number, pad: number): StreetProp | null;
   breakProp?(p: StreetProp): { geo: THREE.BufferGeometry; mat: THREE.Material };

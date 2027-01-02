@@ -1,6 +1,7 @@
 import type * as THREE from "three";
 import type { TimeOfDay } from "../../config/rooms";
 import { lowSun, sunAt } from "../sunlight";
+import { CHOP_GLSL } from "../chop";
 import { noiseSheet } from "../terrain";
 import { foamSheet } from "./foam";
 import { BEND_GLSL } from "./layout";
@@ -15,8 +16,8 @@ export const SEA_REACH = 5600;
  * behind them, so there is no join: turquoise over the shallows, kelp beds, deep blue further out,
  * the sky lying on it, and sun on the ripples.
  */
-export const SEA_GLSL = /* glsl */ `
-uniform sampler2D seaNoise; uniform vec3 seaDeep, seaMid, seaShoal, seaLow, seaHigh, seaSun, seaDir; uniform float seaShore, seaLight, seaDay, seaUnder;
+export const SEA_GLSL = /* glsl */ `${CHOP_GLSL}
+uniform sampler2D seaNoise; uniform vec3 seaDeep, seaMid, seaShoal, seaLow, seaHigh, seaSun, seaDir; uniform float seaShore, seaLight, seaDay, seaUnder; uniform vec4 seaHaze;
 /* Seen from below: dark water with lighter, moving patches, never the sky. */
 vec3 seaUnderColor(vec3 at, float foam){
   vec4 mid = texture2D(seaNoise, at.zx * 0.0043 + seaClock * 0.0009);
@@ -24,7 +25,10 @@ vec3 seaUnderColor(vec3 at, float foam){
   vec3 c = seaDeep * 0.3 + seaShoal * (0.08 + 0.2 * mid.g) * seaLight;
   c *= 0.8 + 0.45 * (b.x + 0.5);
   c = mix(c, seaShoal * 1.25, clamp(foam, 0.0, 1.0) * 0.5);
-  return c;
+  /* The bright round window straight up, then the water closes in. */
+  float off = distance(at.xz, cameraPosition.xz) / max(0.3, at.y - cameraPosition.y);
+  c += mix(seaShoal, seaHigh, 0.4) * seaLight * (0.06 + 0.5 * seaDay) * (1.0 - smoothstep(0.5, 1.25, off + b.x * 0.5));
+  return mix(c, seaHaze.rgb, smoothstep(0.0, seaHaze.a, distance(at, cameraPosition)));
 }
 vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
   vec3 to = cameraPosition - at; float far = length(to); vec3 V = to / far;
@@ -35,6 +39,10 @@ vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
   vec2 a = texture2D(seaNoise, at.xz * vec2(0.021, 0.034) + seaClock * vec2(-0.021, 0.009)).ga - 0.5;
   vec2 b = texture2D(seaNoise, at.zx * vec2(0.083, 0.061) + seaClock * vec2(0.026, -0.031)).ab - 0.5;
   N = normalize(N + vec3(a.x * 0.42 + b.x * 0.36 * calm, 0.0, a.y * 0.42 + b.y * 0.36 * calm) * (0.3 + 0.7 * calm));
+  /* Close by, every ripple has a shape of its own. */
+  float by = 1.0 - smoothstep(60.0, 140.0, far);
+  vec3 chop = far < 140.0 ? chopAt(at.xz, seaClock, far) : vec3(0.0);
+  N = normalize(N - vec3(chop.x, 0.0, chop.y));
   float d = out0 + (big.g - 0.5) * 90.0 + (mid.r - 0.5) * 40.0;
   vec3 c = mix(seaShoal, seaMid, smoothstep(24.0, 150.0, d));
   c = mix(c, seaDeep, smoothstep(130.0, 620.0, d));
@@ -49,9 +57,11 @@ vec3 seaColor(vec3 at, vec3 N, float foam, float lift){
     c += seaShoal * 0.3 * smoothstep(0.5, 0.78, drift) * (1.0 - smoothstep(300.0, 900.0, d)) * (1.0 - kelp);
   }
   c = mix(c, seaShoal * 1.1, smoothstep(0.25, 0.8, lift) * 0.55);
+  /* Light gets into the top of a ripple and not into the trough. */
+  c = mix(c, c * (0.5 + 0.75 * chop.z) + seaShoal * 0.22 * chop.z * chop.z, by);
   c *= seaLight;
-  float face = max(0.1, dot(N, V));
-  float shine = 0.02 + 0.3 * pow(1.0 - face, 5.0);
+  float face = max(0.1 * (1.0 - by) + 0.02, dot(N, V));
+  float shine = 0.02 + (0.3 + 0.5 * by) * pow(1.0 - face, 5.0);
   vec3 R = reflect(-V, N);
   c = mix(c, mix(seaLow, seaHigh, smoothstep(0.0, 0.5, abs(R.y))), shine * (1.0 - kelp * 0.5));
   float hot = max(0.0, dot(R, seaDir));
@@ -92,6 +102,8 @@ export function createOcean(T: Three, root: THREE.Object3D, o: { shore: number; 
     seaDay: { value: 0 },
     /** 1 while the camera is under water. */
     seaUnder: { value: 0 },
+    /** The color the water closes into under the surface, and how far off. */
+    seaHaze: { value: new T.Vector4(0, 0, 0, 5) },
     /** The stretch the near water covers, which this sheet leaves to them. */
     seaWaves: { value: new T.Vector3() },
     seaWide: { value: 0 },

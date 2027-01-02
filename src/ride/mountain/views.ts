@@ -141,8 +141,8 @@ export function createViews(T: Three, map: Mountain, high: boolean, k: Kit) {
       const u = lot.s + (a - 0.5) * 2 * (span + 4);
       const p = at(u, edge(u) + 0.9 + b * b * 34);
       const pick = hash(i * 23 + n);
-      /* Up to a meter and a half over the wall, never into the view. A bush stands 2.7 times its size. */
-      const size = Math.min(0.36 + c * 0.5, Math.max(0.2, (lot.y + (lot.s === LAKE_VIEW.s ? 0 : pick < 0.42 ? 1.45 : 1) - p[1]) / 2.7));
+      /* Below the eyes of somebody sitting on a bench, and never into the view. A bush stands 2.7 times its size. */
+      const size = Math.min(0.36 + c * 0.5, Math.max(0.2, (lot.y + (lot.s === LAKE_VIEW.s ? 0 : pick < 0.42 ? 0.95 : 0.75) - p[1]) / 2.7));
       o.position.set(p[0], p[1] - size * 1.6, p[2]);
       o.rotation.set(0, c * 6.3, 0);
       o.scale.set(size, (size * 0.85) / 1.5, size);

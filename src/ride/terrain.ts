@@ -59,6 +59,8 @@ export interface LandLook {
   bare: number;
   /** How strongly the lumps catch the light. */
   bump: number;
+  /** Gray rock faces starting this many metres inland (toward -x), for the coast's closing wall. */
+  crag?: number;
 }
 
 /**
@@ -73,6 +75,7 @@ export function landscape<M extends Solid>(T: Three, m: M, o: LandLook): M {
     landDry: { value: new T.Color(o.dry) },
     landSoil: { value: new T.Color(o.soil) },
     landRock: { value: new T.Color(o.rock) },
+    landCrag: { value: o.crag ?? 0 },
     landMix: { value: new T.Vector3(o.dryness, o.bare, o.bump) },
   };
   m.onBeforeCompile = (sh, r) => {
@@ -82,7 +85,7 @@ export function landscape<M extends Solid>(T: Three, m: M, o: LandLook): M {
       .replace("#include <common>", "#include <common>\nvarying vec3 vLand; varying vec2 vLandUp;")
       .replace("#include <project_vertex>", "#include <project_vertex>\nvLand = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvLandUp = vec2(normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).y, -mvPosition.z);");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D landNoise; uniform vec3 landDry, landSoil, landRock, landMix; varying vec3 vLand; varying vec2 vLandUp;")
+      .replace("#include <common>", "#include <common>\nuniform sampler2D landNoise; uniform vec3 landDry, landSoil, landRock, landMix; uniform float landCrag; varying vec3 vLand; varying vec2 vLandUp;")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -99,7 +102,17 @@ export function landscape<M extends Solid>(T: Three, m: M, o: LandLook): M {
           diffuseColor.rgb = mix(diffuseColor.rgb, landSoil * light, bare * 0.88);
           float steep = smoothstep(0.84, 0.62, vLandUp.x + (land1.b - 0.5) * 0.24);
           float strata = 0.8 + 0.4 * texture2D(landNoise, vec2(vLand.y * 0.09, (vLand.x + vLand.z) * 0.006)).b;
-          diffuseColor.rgb = mix(diffuseColor.rgb, landRock * strata, steep * 0.85);
+          vec3 rock = landRock * strata;
+          float crag = landCrag > 0.0 ? smoothstep(landCrag, landCrag + 25.0, -vLand.x) : 0.0;
+          if (crag > 0.0) {
+            /* Laid on the face from the side, so it does not smear down it: big stains, then upright cracks. */
+            float stain = texture2D(landNoise, vLand.zy * vec2(0.0061, 0.0043)).r;
+            vec4 face = texture2D(landNoise, vLand.zy * vec2(0.034, 0.013) + stain * 0.15);
+            float crack = smoothstep(0.3, 0.52, face.g);
+            rock = mix(rock, vec3(0.19, 0.195, 0.19) * (0.6 + 0.75 * stain) * (0.45 + 0.55 * crack) * (0.75 + 0.5 * face.b), crag);
+            steep = max(steep, crag * smoothstep(0.93, 0.8, vLandUp.x));
+          }
+          diffuseColor.rgb = mix(diffuseColor.rgb, rock, steep * mix(0.85, 1.0, crag));
           diffuseColor.rgb *= 0.74 + 0.3 * land1.a + 0.24 * mix(0.5, land2.g, landNear);
         }`,
       )

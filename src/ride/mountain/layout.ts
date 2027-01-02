@@ -1,4 +1,7 @@
-import { inStead, isFarm, STEAD_HALF, type Stead } from "../steads";
+import { createTrails } from "../trails";
+import { TRAILS } from "./trails";
+import { shopRoof, steadRoof } from "../roofs";
+import { footprints, inStead, isFarm, STEAD_HALF, type Stead } from "../steads";
 import type { SurfaceKind } from "../city/layout";
 import { growWild, shoreOf } from "./wild";
 
@@ -49,9 +52,14 @@ export const SHOULDER = 2.3;
 /** Where the graded roadside has melted into the hill. */
 export const VERGE = 17;
 /** How far off the road the map goes: about 100 m each way. */
-export const LIMIT = 100;
+const LIMIT = 100;
 /** Past either end of the road there is only this much. */
 const PAST_END = 27;
+/** The cliffs round the valley: how far from the road they start, the same in front of a viewpoint, how wide and tall the face is, and the strip along the edge of the map. */
+const RIM = { from: 270, view: 620, wide: 95, tall: 125, edge: 130 };
+/** One square of the hills, metres, and how far apart the trees out there stand. */
+export const WILD = 192;
+const EVERY = 16;
 /** The drawn ground is a mesh of this size, and the bike rides on exactly that mesh. */
 export const GRID = 6;
 /** Where the sand ends: signs stand just past it. */
@@ -280,19 +288,71 @@ export function readMountain(buffer: ArrayBuffer) {
     for (let p = -reach; p <= reach; p++) for (let q = -reach; q <= reach; q++) out.push(...(boxes.get(boxOf(x + p * BOX, z + q * BOX)) ?? []));
     return out;
   };
-  /** The nearest piece of road, up to about 120 m away. */
-  const locate = (x: number, z: number): RoadSpot | null => {
+  /* The road point nearest to each square of the land, handed from square to square in two passes. Anywhere on the map knows its way back. */
+  const home = new Int32Array(w * h).fill(-1);
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [Math.round((X(i) - x0) / cell), Math.round((Z(i) - z0) / cell)];
+    if (p >= 0 && q >= 0 && p < w && q < h) home[q * w + p] = i;
+  }
+  const gapTo = (i: number, x: number, z: number) => (i < 0 ? Infinity : Math.hypot(X(i) - x, Z(i) - z));
+  for (const way of [1, -1])
+    for (let k = way > 0 ? 0 : w * h - 1; k >= 0 && k < w * h; k += way) {
+      const [p, q] = [k % w, Math.floor(k / w)];
+      const [x, z] = [x0 + p * cell, z0 + q * cell];
+      let best = gapTo(home[k], x, z);
+      for (const [a, b] of [[-1, 0], [-1, -1], [0, -1], [1, -1]]) {
+        const [i, j] = [p + a * way, q + b * way];
+        if (i < 0 || j < 0 || i >= w || j >= h) continue;
+        const d = gapTo(home[j * w + i], x, z);
+        if (d < best) [best, home[k]] = [d, home[j * w + i]];
+      }
+    }
+  /** The nearest piece of road, however far off it is. */
+  const locate = (x: number, z: number): RoadSpot => {
     const close = legs(x, z)[0];
     if (close && Math.abs(close.d) <= BOX) return close;
-    let [a, da] = [-1, 1e9];
-    for (const i of around(x, z, LIMIT + 20)) {
-      const d = (X(i) - x) ** 2 + (Z(i) - z) ** 2;
-      if (d < da) [a, da] = [i, d];
-    }
-    return a < 0 ? null : project(x, z, a);
+    const [p, q] = [Math.min(w - 2, Math.max(0, Math.floor((x - x0) / cell))), Math.min(h - 2, Math.max(0, Math.floor((z - z0) / cell)))];
+    let [a, da] = [0, Infinity];
+    for (const k of [q * w + p, q * w + p + 1, (q + 1) * w + p, (q + 1) * w + p + 1])
+      for (let i = Math.max(0, home[k] - 8); i <= Math.min(n - 1, home[k] + 8); i++) {
+        const d = (X(i) - x) ** 2 + (Z(i) - z) ** 2;
+        if (d < da) [a, da] = [i, d];
+      }
+    return project(x, z, a);
   };
 
-  const raw = (i: number, j: number) => land[Math.min(h - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))] / 10 + low - floor;
+  const lakeAt = pointAt(LAKE_VIEW.s, LAKE_VIEW.side * (HALF_WIDTH + SHOULDER + LOT.deep + LAKE_VIEW.out));
+  const big = { x: lakeAt.x, z: lakeAt.z, r: LAKE_VIEW.r, y: levelAt(LAKE_VIEW.s) - LAKE_VIEW.below, shore: LAKE_VIEW.shore };
+  /* The valley ends in cliffs, well back from the road, further back in front of a viewpoint and behind the big lake. 0 is the real land, 1 the top of them. */
+  const rim = new Float32Array(w * h);
+  const looks = VIEWS.map(([s, side]) => ((p) => ({ x: p.x, z: p.z, fx: Math.cos(p.yaw) * side, fz: Math.sin(p.yaw) * side }))(pointAt(s, 0)));
+  for (let k = 0; k < w * h; k++) {
+    const [p, q] = [k % w, Math.floor(k / w)];
+    const [x, z] = [x0 + p * cell, z0 + q * cell];
+    const gap = gapTo(home[k], x, z);
+    if (gap < RIM.from) continue;
+    let from = RIM.from + 12 * Math.sin(x / 61) + 10 * Math.sin(z / 47 + 1);
+    for (const v of looks) {
+      const far = Math.hypot(x - v.x, z - v.z) || 1;
+      from = Math.max(from, RIM.from + (RIM.view - RIM.from) * ease((((x - v.x) * v.fx + (z - v.z) * v.fz) / far - 0.5) / 0.3) * ease((RIM.view + 250 - far) / 100));
+    }
+    const edge = Math.min(p, q, w - 1 - p, h - 1 - q) * cell;
+    const lake = ease((Math.hypot(x - big.x, z - big.z) - big.r - big.shore - 40) / 60);
+    rim[k] = Math.max(ease((gap - from) / RIM.wide) * lake, ease((RIM.edge - edge) / RIM.wide));
+  }
+  const rimAt = (x: number, z: number): number => {
+    const [u, v] = [(x - x0) / cell, (z - z0) / cell];
+    if (u < 0 || v < 0 || u > w - 1 || v > h - 1) return 1;
+    const [i, j] = [Math.min(w - 2, Math.floor(u)), Math.min(h - 2, Math.floor(v))];
+    const [a, b, k] = [u - i, v - j, j * w + i];
+    return (rim[k] * (1 - a) + rim[k + 1] * a) * (1 - b) + (rim[k + w] * (1 - a) + rim[k + w + 1] * a) * b;
+  };
+  const raw = (i: number, j: number) => {
+    const [p, q] = [Math.min(w - 1, Math.max(0, i)), Math.min(h - 1, Math.max(0, j))];
+    const up = rim[q * w + p];
+    /* A broken crest, so it reads as a ridge and not a wall. */
+    return land[q * w + p] / 10 + low - floor + (up && up * RIM.tall * (1 + 0.16 * Math.sin(p * 1.9 + q * 0.7) + 0.14 * Math.sin(q * 1.3 - p * 0.9)));
+  };
   const hill = (x: number, z: number) => {
     const [u, v] = [(x - x0) / cell, (z - z0) / cell];
     const [i, j] = [Math.floor(u), Math.floor(v)];
@@ -302,9 +362,18 @@ export function readMountain(buffer: ArrayBuffer) {
     const near = by ? dips[Math.round(Math.min(length, Math.max(0, by.s)) / step)] * (1 - ease((Math.abs(by.d) - HALF_WIDTH) / 24)) : 0;
     return (raw(i, j) * (1 - a) + raw(i + 1, j) * a) * (1 - b) + (raw(i, j + 1) * (1 - a) + raw(i + 1, j + 1) * a) * b + near;
   };
-  const lakeAt = pointAt(LAKE_VIEW.s, LAKE_VIEW.side * (HALF_WIDTH + SHOULDER + LOT.deep + LAKE_VIEW.out));
-  const big = { x: lakeAt.x, z: lakeAt.z, r: LAKE_VIEW.r, y: levelAt(LAKE_VIEW.s) - LAKE_VIEW.below, shore: LAKE_VIEW.shore };
-  const wild = growWild({ length, pointAt, hill, big, roadGap: (x, z) => Math.abs(locate(x, z)?.d ?? 99) });
+  const grown = growWild({ length, pointAt, hill, big, roadGap: (x, z) => Math.abs(locate(x, z).d) });
+  const trails = createTrails(TRAILS);
+  /** The bench at the top of each trail, turned to face the longest drop, or null where a trail has none. */
+  const rests = trails.lines.map(({ top }) => {
+    if (!top) return null;
+    const falls = Array.from({ length: 16 }, (_, k) => (k / 16) * 6.28318).map((yaw) => ({ yaw, low: [30, 60, 100, 140].reduce((sum, m) => sum + hill(top.x + Math.sin(yaw) * m, top.z - Math.cos(yaw) * m), 0) }));
+    const { yaw } = falls.reduce((a, b) => (b.low < a.low ? b : a));
+    const [x, z] = [top.x + Math.sin(yaw) * 1.7, top.z - Math.cos(yaw) * 1.7];
+    return { x, z, yaw, y: hill(x, z) };
+  });
+  /** Nothing grows in the water, on its banks or on a trail. */
+  const wild = { ...grown, bare: (x: number, z: number) => grown.bare(x, z) || trails.gap(x, z) < 2.6 };
   /* The town's own corner: where its streets are laid out from. */
   const start = pointAt(0);
   const [sn0, cs0] = [Math.sin(start.yaw), Math.cos(start.yaw)];
@@ -442,6 +511,19 @@ export function readMountain(buffer: ArrayBuffer) {
       const deep = dx * q.ix + dz * q.iz;
       return deep > -r && deep < q.deep + r && Math.abs(dx * q.iz - dz * q.ix) < q.wide / 2 + r;
     });
+  /** The top of the building standing here, for somebody climbing it. */
+  const roofAt = (x: number, z: number): number | null => {
+    for (const q of buildings) {
+      const [dx, dz] = [x - q.x, z - q.z];
+      const [deep, across] = [dx * q.ix + dz * q.iz, dx * q.iz - dz * q.ix];
+      if (deep > -0.5 && deep < q.deep + 0.5 && Math.abs(across) < q.wide / 2 + 0.5) return q.y + shopRoof(q, across);
+    }
+    const farm = steadAt(x, z);
+    if (farm)
+      for (const [n, [a, r, wide, deep]] of footprints(farm.q.kind).entries())
+        if (Math.abs(farm.a - a) < wide / 2 + 0.5 && farm.r > r - 0.5 && farm.r < r + deep + 0.5) return farm.q.level + steadRoof(farm.q.kind, n, wide, farm.a - a);
+    return null;
+  };
   const collides = (x: number, z: number, r: number): boolean => {
     const spot = locate(x, z);
     if (!spot) return true;
@@ -452,10 +534,9 @@ export function readMountain(buffer: ArrayBuffer) {
     const extra = lotAt(spot.s, spot.d);
     return extra > 2.4 && Math.abs(a - HALF_WIDTH - SHOULDER - extra + 0.35) < 0.25 + r;
   };
-  /** Off the end of the road, or further from it than the map goes. */
+  /** Off the end of the road, or high up the cliffs round the valley. */
   const outOfBounds = (x: number, z: number): boolean => {
-    const spot = locate(x, z);
-    if (!spot || Math.abs(spot.d) > LIMIT + 8) return true;
+    if (rimAt(x, z) > 0.72) return true;
     for (const [end, dir] of [[0, -1], [length, 1]] as const) {
       if (!end && plainAt(x, z) > 0) continue;
       const p = pointAt(end);
@@ -469,10 +550,10 @@ export function readMountain(buffer: ArrayBuffer) {
       if (STREETS.some((t) => [[t.a0, t.a1, t.r0, t.r1], ...t.walks].some(([a0, a1, r0, r1]) => a > a0 && a < a1 && r > r0 && r < r1))) return "road";
     }
     const spot = locate(x, z);
-    const a = Math.abs(spot?.d ?? 99);
-    const extra = spot ? extraAt(spot.s, spot.d) : 0;
-    if (a <= HALF_WIDTH + 0.1 || (extra > 0 && a < HALF_WIDTH + SHOULDER + extra && !(spot && spot.s > WORKS.from - 20 && spot.s < WORKS.to + 20))) return "road";
-    return a < HALF_WIDTH + SHOULDER + 0.6 || wild.sandAt(x, z) > 0.5 ? "dirt" : "grass";
+    const a = Math.abs(spot.d);
+    const extra = extraAt(spot.s, spot.d);
+    if (a <= HALF_WIDTH + 0.1 || (extra > 0 && a < HALF_WIDTH + SHOULDER + extra && !(spot.s > WORKS.from - 20 && spot.s < WORKS.to + 20))) return "road";
+    return a < HALF_WIDTH + SHOULDER + 0.6 || wild.sandAt(x, z) > 0.5 || trails.gap(x, z) < 1 ? "dirt" : "grass";
   };
 
   const lots: Lot[] = VIEWS.map(([s, side]) => {
@@ -483,7 +564,7 @@ export function readMountain(buffer: ArrayBuffer) {
   const lotThings = (l: Lot) =>
     ([["bench", 4], ["viewer", 8], ["bench", 12]] as const).map(([what, along]) => {
       const p = pointAt(l.s + along, l.side * (HALF_WIDTH + SHOULDER + LOT.deep - 1.7));
-      return { what, x: p.x, z: p.z, y: heightAt(p.x, p.z) };
+      return { what, x: p.x, z: p.z, y: heightAt(p.x, p.z), yaw: yawAt(l.s) + (l.side * Math.PI) / 2 };
     });
   /** How tall something may stand here: nothing in a viewpoint, and below eye level where one looks out. */
   const [townAt, worksAt] = [pointAt(TOWN.to / 2), pointAt((WORKS.from + WORKS.to) / 2)];
@@ -505,6 +586,13 @@ export function readMountain(buffer: ArrayBuffer) {
       const drop = l.s === LAKE_VIEW.s && out < near + 24 ? (LAKE_VIEW.below * Math.min(out, near)) / near : 0;
       if (along < LOT.half + 6 + out * 0.8) return Math.max(0, l.y - 0.5 - drop - y);
     }
+    /* Nor in front of a bench, higher than it looks out. */
+    for (const r of rests) {
+      if (!r || Math.abs(x - r.x) > 150 || Math.abs(z - r.z) > 150) continue;
+      const [dx, dz] = [x - r.x, z - r.z];
+      const ahead = dx * Math.sin(r.yaw) - dz * Math.cos(r.yaw);
+      if (ahead > -3 && ahead < 140 && Math.abs(dx * Math.cos(r.yaw) + dz * Math.sin(r.yaw)) < 5 + ahead * 0.55) return Math.max(0, r.y + 0.3 - y);
+    }
     return 999;
   };
 
@@ -521,12 +609,12 @@ export function readMountain(buffer: ArrayBuffer) {
         const r = shoreOf(big, a) + back + (wander(2) - 0.5) * 6;
         const [x, z] = [big.x + Math.cos(a) * r, big.z + Math.sin(a) * r];
         const spot = locate(x, z);
-        if ((spot && Math.abs(spot.d) < HALF_WIDTH + 6) || wild.bare(x, z)) continue;
+        if (Math.abs(spot.d) < HALF_WIDTH + 6 || wild.bare(x, z)) continue;
         const redwood = wander(3) < 0.72;
         const y = heightAt(x, z);
         const k2 = Math.min(0.62 + wander(4) * 0.55, room(x, z, y) / (redwood ? 52 : 25));
         if (k2 < 0.24) continue;
-        ringed.push({ x, z, y, k: k2, yaw: wander(5) * 6.283, kind: redwood ? "redwood" : "oak", near: false, section: spot ? Math.floor(spot.s / SECTION) : home });
+        ringed.push({ x, z, y, k: k2, yaw: wander(5) * 6.283, kind: redwood ? "redwood" : "oak", near: false, section: Math.abs(spot.d) < 120 ? Math.floor(spot.s / SECTION) : home });
       }
     return ringed;
   };
@@ -606,8 +694,33 @@ export function readMountain(buffer: ArrayBuffer) {
     if (forest.size > 300) forest.delete(forest.keys().next().value as number);
     return out;
   };
+  /** The forest beyond the trees along the road, one square of hills at a time. */
+  const deepWoods = new Map<string, Tree[]>();
+  const wildIn = (tx: number, tz: number): Tree[] => {
+    const key = `${tx},${tz}`;
+    const have = deepWoods.get(key);
+    if (have) return have;
+    const out: Tree[] = [];
+    for (let k = 0; k < (WILD / EVERY) ** 2; k++) {
+      const wander = (m: number) => ((Math.sin(k * 12.9898 + tx * 78.233 + tz * 37.719 + m * 53.17) * 43758.5453) % 1 + 1) % 1;
+      const x = tx * WILD + ((k % (WILD / EVERY)) + 0.1 + wander(1) * 0.8) * EVERY;
+      const z = tz * WILD + (Math.floor(k / (WILD / EVERY)) + 0.1 + wander(2) * 0.8) * EVERY;
+      const steep = Math.hypot(hill(x + 8, z) - hill(x - 8, z), hill(x, z + 8) - hill(x, z - 8)) / 16;
+      if (steep > 1.05 || rimAt(x, z) > 0.6 || Math.abs(locate(x, z).d) < 98 || wild.bare(x, z) || Math.hypot(x - big.x, z - big.z) < big.r + 75) continue;
+      const redwood = wander(3) < 0.7;
+      const y = heightAt(x, z);
+      const k2 = Math.min(0.6 + wander(4) * 0.8, room(x, z, y) / (redwood ? 52 : 25));
+      if (k2 > 0.24) out.push({ x, z, y, k: k2, yaw: wander(5) * 6.283, kind: redwood ? "redwood" : "oak", near: false });
+    }
+    deepWoods.set(key, out);
+    if (deepWoods.size > 120) deepWoods.delete(deepWoods.keys().next().value as string);
+    return out;
+  };
+  const roadNear = (x: number, z: number) => ((p) => ({ x: p.x, z: p.z, yaw: p.yaw }))(pointAt(Math.min(length - 40, Math.max(20, locate(x, z).s)), LANE));
   const trunkOf = (t: Tree) => (t.kind === "rock" ? 0.85 : t.kind === "redwood" ? 0.5 : 0.24) * t.k;
   /** Every trunk and boulder that could be within a few metres, whichever stretch of road it belongs to. */
+  /* A bench is as solid as a small boulder. */
+  const benches: Tree[] = rests.flatMap((r) => (r ? [{ x: r.x, z: r.z, y: r.y, k: 0.9, yaw: 0, kind: "rock" as const, near: false }] : []));
   const stands = new Map<string, Tree[]>();
   const PATCH = 16;
   const standing = (x: number, z: number): Tree[] => {
@@ -617,7 +730,7 @@ export function readMountain(buffer: ArrayBuffer) {
     if (!have) {
       const [cx, cz] = [(i + 0.5) * PATCH, (j + 0.5) * PATCH];
       const sections = new Set(around(cx, cz, LIMIT + 30).map((k) => Math.floor((k * step) / SECTION)));
-      have = [...sections].flatMap(treesIn).filter((t) => Math.abs(t.x - cx) < PATCH && Math.abs(t.z - cz) < PATCH);
+      have = [...[...sections].flatMap(treesIn), ...lakeside(), ...wildIn(Math.floor(cx / WILD), Math.floor(cz / WILD)), ...benches].filter((t) => Math.abs(t.x - cx) < PATCH && Math.abs(t.z - cz) < PATCH);
       if (stands.size > 500) stands.clear();
       stands.set(key, have);
     }
@@ -676,7 +789,7 @@ export function readMountain(buffer: ArrayBuffer) {
 
   return {
     corner: corner0, steads, steadAt, buildings, parked, lots, lotThings, extraAt, room,
-    length, step, count: n, sides, bridges, pointAt, yawAt, bendAt, levelAt, locate, legs, hill, heightAt, dropAt, onBridge, collides, outOfBounds, surfaceAt,
+    length, step, count: n, sides, bridges, pointAt, yawAt, bendAt, levelAt, locate, legs, hill, heightAt, dropAt, onBridge, collides, roofAt, roadNear, rimAt, trails, rests, wildIn, outOfBounds, surfaceAt,
     big, treesIn, trunkOf, standing, stretchesNear, wild, inWater: wild.inLake, inCreek: wild.inCreek, bendSpeed, placeAt, feetAt,
     bounds: { minX: x0, maxX: x0 + w * cell, minZ: z0, maxZ: z0 + h * cell },
   };

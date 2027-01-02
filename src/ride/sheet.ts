@@ -1,7 +1,7 @@
 import type * as THREE from "three";
 
 type Three = typeof import("three");
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 
 /** Quads collected into one mesh. */
 export class Sheet {
@@ -32,3 +32,15 @@ export class Sheet {
     return g;
   }
 }
+
+/** One box standing on `at`, turned by `yaw`. */
+export const boxInto = (sheet: Sheet, at: RGB, yaw: number, size: RGB, c: RGB) => {
+  const [cs, sn] = [Math.cos(yaw), Math.sin(yaw)];
+  const p = (x: number, y: number, z: number): RGB => [at[0] + x * size[0] * cs - z * size[2] * sn, at[1] + y * size[1], at[2] + x * size[0] * sn + z * size[2] * cs];
+  const H = 0.5;
+  sheet.quad(p(-H, 0, H), p(H, 0, H), p(H, 1, H), p(-H, 1, H), undefined, c);
+  sheet.quad(p(H, 0, -H), p(-H, 0, -H), p(-H, 1, -H), p(H, 1, -H), undefined, c);
+  sheet.quad(p(H, 0, H), p(H, 0, -H), p(H, 1, -H), p(H, 1, H), undefined, c);
+  sheet.quad(p(-H, 0, -H), p(-H, 0, H), p(-H, 1, H), p(-H, 1, -H), undefined, c);
+  sheet.quad(p(-H, 1, H), p(H, 1, H), p(H, 1, -H), p(-H, 1, -H), undefined, c);
+};
