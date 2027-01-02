@@ -1,3 +1,5 @@
+import type { TimeOfDay } from "../../config/rooms";
+import { lowSun } from "../sunlight";
 import type { RoadCar } from "./pack";
 import type * as THREE from "three";
 import { further } from "../detail";
@@ -244,9 +246,9 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const kit = createTreeKit(T);
   const kitTall = high;
   /* Close up: a tall bare trunk with feathered boughs from a third of the way up. */
-  const boughs = own(kit.parts.pine.leaves.clone().scale(1.7, 2.35, 1.7).translate(0, 5.4, 0));
-  const lower = own(kit.parts.pine.leaves.clone().rotateY(1.3).scale(1.45, 1.1, 1.45).translate(0, 3.6, 0));
-  const trunk = own(tallTrunk(T, 0.52, 25, high ? 14 : 10));
+  const boughs = own(kit.parts.pine.leaves.clone().scale(1.7, 2.35, 1.7).translate(0, 8.1, 0));
+  const lower = own(kit.parts.pine.leaves.clone().rotateY(1.3).scale(1.45, 1.1, 1.45).translate(0, 5.4, 0));
+  const trunk = own(tallTrunk(T, 0.52, 37.5, high ? 14 : 10));
   /* The roadside giants: tiers of long boughs that reach right over the road, cut from the widest
      rows of the pine. Few big leaves, so a whole avenue of them stays cheap. */
   const canopy = (() => {
@@ -266,7 +268,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
           const c = Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k));
           if (n === "position" || n === "normal") {
             const w = n === "position" ? wide : 1;
-            [c[0], c[1], c[2]] = [(c[0] * cs - c[2] * sn) * w, n === "position" ? y + (c[1] - 1.5) * 1.7 : c[1], (c[0] * sn + c[2] * cs) * w];
+            [c[0], c[1], c[2]] = [(c[0] * cs - c[2] * sn) * w, n === "position" ? y * 1.5 + (c[1] / 1.5 - 1.5) * 1.7 : c[1], (c[0] * sn + c[2] * cs) * w];
           }
           data.push(...c);
         }
@@ -325,7 +327,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     }
   });
   const waterMat = own(new T.MeshPhongMaterial({ map: rippleTex, vertexColors: true, specular: 0x7fa3b4, shininess: 70, transparent: true, opacity: 0.88, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -20 }));
-  const FAR_OAKS = ["oak", "madrone", "fir", "liveoak"] as const;
+  const FAR_OAKS = ["oak", "madrone", "fir", "liveoak", "cypress"] as const;
   const far = kit.pictures({
     redwood: { bark: trunk, leaves: [boughs, lower] },
     giant: { bark: trunk, leaves: [canopy] },
@@ -512,7 +514,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     };
     const near = trees.filter((t) => t.near && t.kind === "oak" && high);
     FAR_OAKS.forEach((kind, i) => {
-      const some = near.filter((_, n) => n % 4 === i);
+      const some = near.filter((_, n) => n % FAR_OAKS.length === i);
       const size = kind === "fir" ? 0.9 : 1.2;
       stand(some, kit.parts[kind].bark, kit.bark, size);
       stand(some, kit.parts[kind].leaves, kit.leaves, size);
@@ -543,7 +545,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     }
     stand(ferns, fern, farMat, 1);
     const back = trees.filter((t) => t.kind === "oak" && !(t.near && high));
-    FAR_OAKS.forEach((kind, i) => stand(back.filter((_, n) => n % 4 === i), far.cards[kind], far.mat, kind === "fir" ? 0.9 : 1.2));
+    FAR_OAKS.forEach((kind, i) => stand(back.filter((_, n) => n % FAR_OAKS.length === i), far.cards[kind], far.mat, kind === "fir" ? 0.9 : 1.2));
     return { group, geos };
   };
 
@@ -624,8 +626,8 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     for (const g of c.geos) g.dispose();
   };
   const last = Math.ceil(map.length / CHUNK) - 1;
-  /* The forest closes the view long before the end of what is loaded. */
-  const AHEAD = high ? 4 : 2;
+  /* Loaded to just past the fog, so nothing is seen to appear. */
+  const AHEAD = high ? Math.ceil(4.5 * further()) : 3;
   const REACH = high ? 400 * further() : 290;
   /* A hairpin's other leg can be a long way off by road and still right there through the trees. */
   let beside = new Set<number>();
@@ -634,7 +636,7 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
   const stream = (x: number, z: number, all: boolean) => {
     const at = Math.floor((map.locate(x, z)?.s ?? 0) / CHUNK);
     const here = `${Math.floor(x / 24)},${Math.floor(z / 24)}`;
-    if (here !== besideAt) [besideAt, beside] = [here, map.stretchesNear(x, z, high ? 230 * further() : 170, CHUNK)];
+    if (here !== besideAt) [besideAt, beside] = [here, map.stretchesNear(x, z, high ? 400 * further() : 280, CHUNK)];
     const want: [number, () => void][] = [];
     for (const k of beside) if (k <= last && Math.abs(k - at) > AHEAD && !chunks.has(k)) want.push([200, () => (chunks.set(k, buildChunk(k)), root.add(chunks.get(k)!.group))]);
     for (let k = Math.max(0, at - AHEAD); k <= Math.min(last, at + AHEAD); k++)
@@ -790,9 +792,10 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
     /* Softer, lower mountains behind the forested ridges. */
     ranges.root.scale.y = 1 - 0.5 * sees;
   };
-  const setDaylight = (day: boolean, rain = false) => {
+  const setDaylight = (time: TimeOfDay, rain = false) => {
+    const [day, dusky, dawn] = [time !== "night", lowSun(time), time === "sunrise"];
     const g = skyCanvas.getContext("2d");
-    const [top, low, haze, far, near] = day ? (rain ? ["#66727b", "#aab4b9", "#a3adb1", "#7f8c90", "#56645f"] : ["#3f82c6", "#cfe0e6", "#bfd2d6", "#7f9ba4", "#47655a"]) : ["#010207", "#070a14", "#04060a", "#05070d", "#030508"];
+    const [top, low, haze, far, near] = day ? (rain ? ["#66727b", "#aab4b9", "#a3adb1", "#7f8c90", "#56645f"] : dawn ? ["#8294b0", "#e5c4ac", "#d3bdb2", "#a99da0", "#6d7773"] : dusky ? ["#392e59", "#bd87a0", "#967d96", "#695f78", "#444e51"] : ["#3f82c6", "#cfe0e6", "#bfd2d6", "#7f9ba4", "#47655a"]) : ["#010207", "#070a14", "#04060a", "#05070d", "#030508"];
     if (g) {
       const grd = g.createLinearGradient(0, 0, 0, 262);
       grd.addColorStop(0, top);
@@ -820,15 +823,15 @@ export function createMountainWorld(T: Three, scene: THREE.Scene, map: Mountain,
       skyTex.needsUpdate = true;
     }
     /* No street lamps out here: past the headlamp the forest closes in. */
-    air = { near: day ? (rain ? 34 : 70) : 18, far: (day ? (high ? 390 : 280) : 230) * further(), openNear: day ? 50 : 26, openFar: day ? (rain ? 640 : 880) : 560, color: new T.Color(haze), open: new T.Color(day ? (rain ? 0x8f9db0 : 0xa4bbd8) : haze) };
+    air = { near: day ? (rain ? 34 : dawn ? 24 : dusky ? 55 : 70) : 18, far: (day ? (dawn ? (high ? 260 : 190) : high ? 390 : 280) : 230) * further(), openNear: day ? (dawn ? 32 : 50) : 26, openFar: day ? (rain ? 640 : dawn ? 560 : dusky ? 740 : 880) : 560, color: new T.Color(haze), open: new T.Color(day ? (rain ? 0x8f9db0 : dawn ? 0xd7bdb5 : dusky ? 0xa6829d : 0xa4bbd8) : haze) };
     scene.fog = new T.Fog(new T.Color(haze).getHex(), air.near, air.far);
     clearAir();
-    ranges.set(day, rain, new T.Color(haze).getHex());
+    ranges.set(time, rain, new T.Color(haze).getHex());
     leaves.set(day, rain);
     carKit.setNight(!day);
     steelMat.color.setHex(day ? 0xffffff : 0x7d8696);
   };
-  setDaylight(true);
+  setDaylight("day");
 
   /* ---- the arches a level runs between */
   const arches = [0, 1].map((end) => {

@@ -1,5 +1,6 @@
 import type * as THREE from "three";
-import { SUN, type SunMap } from "./sunlight";
+import type { TimeOfDay } from "../config/rooms";
+import { lowSun, sunAt, type SunMap } from "./sunlight";
 
 type Three = typeof import("three");
 
@@ -75,7 +76,7 @@ export function boulderGeometry(T: Three): THREE.BufferGeometry {
 }
 
 /** Pines and boulders over a stretch of open hillside. `spot` gives a place, or null to skip one. */
-export function dressHill(T: Three, to: THREE.Object3D, own: <X extends { dispose(): void }>(x: X) => X, count: { pines: number; rocks: number }, spot: () => { x: number; y: number; z: number } | null, tall = 11, pictured?: { geo: THREE.BufferGeometry; mat: THREE.Material; height: number }): void {
+export function dressHill(T: Three, to: THREE.Object3D, own: <X extends { dispose(): void }>(x: X) => X, count: { pines: number; rocks: number }, spot: () => { x: number; y: number; z: number } | null, tall = 16.5, pictured?: { geo: THREE.BufferGeometry; mat: THREE.Material; height: number }): void {
   const o = new T.Object3D();
   const tint = new T.Color();
   const lay = (n: number, geo: THREE.BufferGeometry, rock: boolean) => {
@@ -106,7 +107,7 @@ export function dressHill(T: Three, to: THREE.Object3D, own: <X extends { dispos
 export interface Ranges {
   root: THREE.Group;
   /** Paints them for the hour: `haze` is the color of the sky at the horizon. */
-  set(day: boolean, rain: boolean, haze: number): void;
+  set(time: TimeOfDay, rain: boolean, haze: number): void;
   dispose(): void;
 }
 
@@ -138,7 +139,7 @@ export function createRanges(T: Three, parent: THREE.Object3D, o: { map: SunMap;
   const sunny: number[] = [];
   const hazy: number[] = [];
   const misty: number[] = [];
-  const sun = new T.Vector3(...SUN[o.map]).normalize();
+  const sun = new T.Vector3(...sunAt(o.map, "day")).normalize();
   const n = new T.Vector3();
   const forest = [new T.Color(0x2c4a30), new T.Color(0x456339)];
   const meadow = new T.Color(0x94895a);
@@ -216,7 +217,7 @@ export function createRanges(T: Three, parent: THREE.Object3D, o: { map: SunMap;
     for (let k = 0; k < mesh.count && list.length; k++) {
       const s = list[Math.floor(hash(k, rock ? 5 : 6) * list.length)];
       const [x, z] = [s.x + (hash(k, 7) - 0.5) * 12, s.z + (hash(k, 8) - 0.5) * 12];
-      const size = rock ? 1.6 + hash(k, 9) ** 2 * 4 : 4 + hash(k, 9) * 4.5;
+      const size = rock ? 1.6 + hash(k, 9) ** 2 * 4 : 6 + hash(k, 9) * 6.75;
       obj.position.set(x, heightAt(x, z) - (rock ? size * 0.25 : 0.5), z);
       obj.rotation.set(rock ? hash(k, 3) : 0, hash(k, 4) * 6.28, 0);
       obj.scale.setScalar(size);
@@ -244,11 +245,12 @@ export function createRanges(T: Three, parent: THREE.Object3D, o: { map: SunMap;
     /* Blue air first, thicker with every ridge, then the mist lying low. */
     return out.lerp(air, Math.min(0.94, thick + 0.26 + hazy[at] * 0.62)).lerp(haze, misty[at]);
   };
-  const set = (day: boolean, rain: boolean, horizon: number) => {
+  const set = (time: TimeOfDay, rain: boolean, horizon: number) => {
+    const [day, low, dawn] = [time !== "night", lowSun(time) && !rain, time === "sunrise"];
     haze.setHex(horizon);
-    air.setHex(day ? (rain ? 0x8b97a1 : 0x86a9cc) : 0x18203a).lerp(haze, 0.35);
-    light.setHex(day ? (rain ? 0xaab2b8 : 0xfff0d6) : 0x5a6aa2);
-    shade.setHex(day ? (rain ? 0x8a949c : 0x7488a6) : 0x161c34);
+    air.setHex(day ? (rain ? 0x8b97a1 : low ? (dawn ? 0xb39aa6 : 0x77598a) : 0x86a9cc) : 0x18203a).lerp(haze, 0.35);
+    light.setHex(day ? (rain ? 0xaab2b8 : low ? (dawn ? 0xffd3a6 : 0xffa476) : 0xfff0d6) : 0x5a6aa2);
+    shade.setHex(day ? (rain ? 0x8a949c : low ? (dawn ? 0x77708e : 0x4b4168) : 0x7488a6) : 0x161c34);
     const thick = day ? (rain ? 0.34 : 0) : 0.12;
     for (let i = 0; i < color.count; i++) {
       lit(c.setRGB(base[i * 3], base[i * 3 + 1], base[i * 3 + 2]), i, day, thick, 1.25);
@@ -263,7 +265,7 @@ export function createRanges(T: Three, parent: THREE.Object3D, o: { map: SunMap;
       if (t.mesh.instanceColor) t.mesh.instanceColor.needsUpdate = true;
     }
   };
-  set(false, false, 0x1b2236);
+  set("night", false, 0x1b2236);
   return {
     root,
     set,

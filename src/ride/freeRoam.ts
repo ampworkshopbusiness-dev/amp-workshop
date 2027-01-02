@@ -12,7 +12,8 @@
  */
 import { createSkyline } from "./city/skyline";
 import { further, sendDrawn } from "./detail";
-import { AFTER_DARK, SUN } from "./sunlight";
+import type { TimeOfDay } from "../config/rooms";
+import { AFTER_DARK, lowSun, sunAt } from "./sunlight";
 import type { FelledTree } from "./damage";
 import { createStreetMarks, type Plate, type Word } from "./city/streetMarks";
 import type * as THREE from "three";
@@ -274,7 +275,7 @@ export function createFreeWorld(
     metal: [0xb6c0c4, 0x8aa1b0, 0xc9b897],
     shop: [0xe2dccf, 0xc3bdb2, 0xcdb69c, 0xb4b9bd],
   };
-  const windowLook: WindowLook = { time: cityTime, night: { value: 1 }, high: { value: new T.Color() }, low: { value: new T.Color() }, sun: { value: new T.Vector3(...SUN.city).normalize() }, flash: { value: 0 } };
+  const windowLook: WindowLook = { time: cityTime, night: { value: 1 }, high: { value: new T.Color() }, low: { value: new T.Color() }, sun: { value: new T.Vector3(...sunAt("city", "day")).normalize() }, flash: { value: 0 } };
   const LIT: Record<FacadeStyle, number> = { brick: 0.36, concrete: 0.34, glass: 0.4, siding: 0.45, metal: 0.24, shop: 0.8 };
   const facadeMats = {} as Record<FacadeStyle, THREE.MeshLambertMaterial[]>;
   for (const style of Object.keys(WALLS) as FacadeStyle[])
@@ -704,7 +705,7 @@ export function createFreeWorld(
   worldRoot.add(skyRoot);
   /** Lamp pools and halos, hidden by day. */
   const nightOnly: THREE.Object3D[] = [];
-  let applyDaylight: (day: boolean, rain?: boolean) => void = () => {};
+  let applyDaylight: (time: TimeOfDay, rain?: boolean) => void = () => {};
   {
     const skyGeo = trackGeo(new T.SphereGeometry(380, 24, 12));
     const skyMat = new T.ShaderMaterial({
@@ -779,23 +780,30 @@ export function createFreeWorld(
     const skyline = createSkyline(T, skyRoot, { small: !high, colors: NEON });
     trackGeo(skyline);
     stepSkyline = skyline.step;
-    applyDaylight = (day: boolean, rain = false) => {
+    applyDaylight = (time: TimeOfDay, rain = false) => {
+      const [day, low, dawn] = [time !== "night", lowSun(time), time === "sunrise"];
       const u = skyMat.uniforms;
       u.topColor.value.setHex(day ? 0x2f6db8 : 0x02020c);
       u.midColor.value.setHex(day ? 0x79aede : 0x0a0820);
       u.horizonColor.value.setHex(day ? 0xc6d9e6 : 0x24103a);
       u.glowColor.value.setHex(day ? 0xf4ead2 : 0xd1408c);
+      if (low) {
+        u.topColor.value.setHex(dawn ? 0x778bb9 : 0x302b55);
+        u.midColor.value.setHex(dawn ? 0xc3abb2 : 0x74578e);
+        u.horizonColor.value.setHex(dawn ? 0xe5cab8 : 0xb78891);
+        u.glowColor.value.setHex(dawn ? 0xf3b884 : 0xe69b91);
+      }
       if (day && rain) {
-        u.topColor.value.setHex(0x59646f);
-        u.midColor.value.setHex(0x7d8892);
-        u.horizonColor.value.setHex(0xa3acb3);
-        u.glowColor.value.setHex(0xa9b1b7);
+        const grey = new T.Color();
+        for (const [to, hex] of [[u.topColor, 0x59646f], [u.midColor, 0x7d8892], [u.horizonColor, 0xa3acb3], [u.glowColor, 0xa9b1b7]] as const) to.value.lerp(grey.setHex(hex), low ? 0.35 : 1);
       }
       u.sunAmount.value = day && !rain ? 1 : 0;
       const night = !day;
       for (const l of cityLights) l.visible = night;
       for (const t of tones) t.mat.color.copy(day ? t.day : t.night);
-      windowLook.night.value = day ? 0 : 1;
+      /* A few windows are lit early and late in the day. */
+      windowLook.night.value = day ? (dawn ? 0.2 : low ? 0.5 : 0) : 1;
+      if (day) windowLook.sun.value.set(...sunAt("city", time)).normalize();
       windowLook.flash.value = day && !rain ? 1 : 0;
       windowLook.high.value.copy(u.topColor.value);
       windowLook.low.value.copy(u.horizonColor.value).lerp(u.glowColor.value, day ? 0 : 0.18);
@@ -807,7 +815,9 @@ export function createFreeWorld(
       bounceLight.intensity = day ? 0.2 : 0.08;
       const f = day ? fogDay : fogNight;
       skyline.set(day, rain, u.horizonColor.value);
-      scene.fog = new T.Fog(day && rain ? 0x98a2aa : f.color, rain ? f.near * 0.6 : f.near, rain ? f.far * (high ? 0.68 : 0.6) : f.far);
+      const near = dawn ? 0.4 : rain ? 0.6 : low ? 0.8 : 1;
+      const far = Math.min(rain ? (high ? 0.68 : 0.6) : 1, dawn ? 0.65 : low ? 0.88 : 1);
+      scene.fog = new T.Fog(low ? u.horizonColor.value.getHex() : day && rain ? 0x98a2aa : f.color, f.near * near, f.far * far);
     };
   }
 
@@ -875,6 +885,7 @@ export function createFreeWorld(
   /* Every tree in the city ends up in one list per kind, drawn as instances. */
   const treeMarks = Object.fromEntries(TREE_KINDS.map((k) => [k, [] as Matrix4[]])) as Record<TreeKind, Matrix4[]>;
   const shadeMarks: Matrix4[] = [];
+  const pickKind = (r: number, upTo: [number, TreeKind][], rest: TreeKind): TreeKind => upTo.find(([v]) => r < v)?.[1] ?? rest;
   const plantTree = (kind: TreeKind, x: number, z: number, scale: number): void => {
     const y = terrainHeight(x, z);
     pushMark(treeMarks[kind], x, y, z, scale, scale * (0.92 + hash(seed, Math.round(x), Math.round(z), 58) * 0.2), scale, hash(seed, Math.round(z), Math.round(x), 59) * 6.28);
@@ -946,7 +957,7 @@ export function createFreeWorld(
       batchBox(corniceMats[b.c % corniceMats.length], b.w + 0.4, 0.4, b.d + 0.4, b.x, y + b.h + 0.2, b.z);
       if (b.h > 30) glow(NEON[b.c % NEON.length], b.w + 0.6, 0.5, b.d + 0.6, b.x, y + b.h - 2, b.z);
     }
-    const mixed: TreeKind[] = ["pine", "oak", "poplar", "liveoak", "redwood", "fir", "madrone"];
+    const mixed: TreeKind[] = ["pine", "oak", "poplar", "liveoak", "redwood", "fir", "madrone", "cypress"];
     for (const t of bdTrees) plantTree(mixed[Math.floor(hash(seed, Math.round(t.x), Math.round(t.z), 712) * mixed.length)], t.x, t.z, t.s * 0.9);
   }
 
@@ -2167,9 +2178,9 @@ export function createFreeWorld(
         const r = hash(seed, Math.round(t.x) + bx, Math.round(t.z) + bz, 57);
         const kind: TreeKind =
           palms ? "palm"
-          : wide ? (r < 0.62 ? "oak" : r < 0.82 ? "pine" : "elm")
-          : plan.kind === "homes" ? (r < 0.42 ? "oak" : r < 0.7 ? "elm" : "pine")
-          : r < 0.7 ? "elm" : "oak";
+          : wide ? pickKind(r, [[0.24, "liveoak"], [0.4, "oak"], [0.54, "madrone"], [0.68, "redwood"], [0.8, "fir"], [0.9, "cypress"]], "elm")
+          : plan.kind === "homes" ? pickKind(r, [[0.32, "oak"], [0.52, "elm"], [0.66, "madrone"], [0.78, "liveoak"], [0.9, "cypress"]], "pine")
+          : pickKind(r, [[0.48, "elm"], [0.72, "oak"], [0.86, "liveoak"]], "cypress");
         plantTree(kind, t.x, t.z, t.scale * 1.12);
       }
     }
@@ -2520,7 +2531,7 @@ export function createFreeWorld(
 
   const sampleMinimap = (_px: number, _pz: number, _radius: number): MinimapData => minimapCache;
 
-  applyDaylight(false);
+  applyDaylight("day");
 
   const stumps: { o: Obstacle; h: number | undefined }[] = [];
   const fellTree = (o: Obstacle): FelledTree | null => {
@@ -2618,8 +2629,8 @@ export function createFreeWorld(
     obstaclesNear,
     trafficNear: (x, z, r) => traffic.near(x, z, r),
     setTrafficDensity: (scale) => traffic.setDensity(scale),
-    setDaylight: (day: boolean, rain?: boolean) => {
-      applyDaylight(day, rain);
+    setDaylight: (time: TimeOfDay, rain?: boolean) => {
+      applyDaylight(time, rain);
     },
     districtAt,
     dispose,

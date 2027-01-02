@@ -4,6 +4,7 @@
  */
 export const SETTING_CHOICES = {
   picture: { full: 1, medium: 0.75, low: 0.5 },
+  shadows: { sharp: 3, soft: 2, fast: 1, off: 0 },
   shake: { on: 1, off: 0 },
   distance: { close: 0.8, normal: 1, far: 1.35 },
   view: { narrow: -8, normal: 0, wide: 10 },
@@ -24,7 +25,7 @@ export const SETTING_CHOICES = {
 export type SettingId = keyof typeof SETTING_CHOICES;
 export type RideSettings = { [K in SettingId]: string };
 
-export const SETTINGS_STOCK: RideSettings = { picture: "full", shake: "on", distance: "normal", view: "normal", steering: "normal", touch: "normal", motor: "normal", music: "normal", ambience: "normal", wind: "normal", blur: "auto", texture: "auto", launch: "on", finish: "on" };
+export const SETTINGS_STOCK: RideSettings = { picture: "full", shadows: "sharp", shake: "on", distance: "normal", view: "normal", steering: "normal", touch: "normal", motor: "normal", music: "normal", ambience: "normal", wind: "normal", blur: "auto", texture: "auto", launch: "on", finish: "on" };
 const IDS = Object.keys(SETTINGS_STOCK) as SettingId[];
 const KEY = "amp.ride.settings";
 

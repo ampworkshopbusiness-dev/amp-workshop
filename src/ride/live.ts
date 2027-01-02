@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { BOT, CODE, POSE, ROOM_MAPS, SEND_HZ, SHARE_HZ, TAPE_ID, TAPE_STEPS, areBots, isDeed, isPose, isShared, readCode, type RoomMap, type Shared, type FromServer, type Pose, type RoomState, type Setup, type Tape } from "../config/rooms";
+import { BOT, CODE, POSE, ROOM_MAPS, SEND_HZ, SHARE_HZ, TAPE_ID, TAPE_STEPS, TIMES, areBots, isDeed, isPose, isShared, readCode, type RoomMap, type Shared, type FromServer, type Pose, type RoomState, type Setup, type Tape, type TimeOfDay } from "../config/rooms";
 
 /** The page's side of racing friends: one connection, who is in the room, and where they are. */
 export type LiveError = "code" | "gone" | "full" | "lost" | "off" | "busy";
@@ -9,7 +9,7 @@ export interface Live {
   room: RoomState | null;
   error: LiveError | null;
   /** The host's day, rain and traffic amount, for everyone else in the room. */
-  sky: { day: boolean; rain: boolean; density: number } | null;
+  sky: { time: TimeOfDay; rain: boolean; density: number } | null;
 }
 /** Someone else on the road right now. `bot` is the computer bike they ride. */
 export interface Other {
@@ -169,8 +169,8 @@ export function join(code: string, who: typeof HI): void {
     } else if (m.t === "w") {
       if (!isShared(m)) return;
       place = { w: m.w, v: m.v, at: performance.now() };
-      const sky = { day: m.w[1] > 0, rain: m.w[2] > 0, density: Math.min(1, Math.max(0, m.w[3])) };
-      if (now.sky?.day !== sky.day || now.sky.rain !== sky.rain || now.sky.density !== sky.density) say({ sky });
+      const sky = { time: TIMES[m.w[1]] ?? "day", rain: m.w[2] > 0, density: Math.min(1, Math.max(0, m.w[3])) };
+      if (now.sky?.time !== sky.time || now.sky.rain !== sky.rain || now.sky.density !== sky.density) say({ sky });
     } else if (m.t === "e") {
       if (isDeed(m.e) && deeds.length < 60) deeds.push(m.e);
     } else if (m.t === "go") {

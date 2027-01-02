@@ -16,6 +16,7 @@
  *   street segments are closed, four rounded corners, Maple Crescent, Southbank Diagonal.
  * - Gentle hills in the Foothills (NW, +5 m) and Southbank (SE, +3.5 m).
  */
+import type { TimeOfDay } from "../../config/rooms";
 import type * as THREE from "three";
 import type { StreetProp } from "./street";
 import type { FelledTree } from "../damage";
@@ -2116,6 +2117,11 @@ export interface Obstacle {
   h?: number;
   /** A parked car, a tire wall that gives, or a solid at sea or on the sand. */
   what?: "car" | "tires" | "boat" | "ship" | "island" | "rock" | "log";
+  /** A log: the way it points, and half its length and width. */
+  ax?: number;
+  az?: number;
+  long?: number;
+  wide?: number;
 }
 
 export interface TrafficNear {
@@ -2221,8 +2227,8 @@ export interface FreeWorld {
   holdTraffic?(on: boolean): void;
   /** Metres to the nearest plane and helicopter. */
   aircraft?(): { plane: number; heli: number };
-  /** Switch the sky between the default night look and a readable day look. */
-  setDaylight(day: boolean, rain?: boolean): void;
+  /** Paint the sky, the fog and the lamps for the hour. */
+  setDaylight(time: TimeOfDay, rain?: boolean): void;
   districtAt(x: number, z: number): string;
   dispose(): void;
 }
